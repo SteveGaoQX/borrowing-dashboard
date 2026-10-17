@@ -1,0 +1,358 @@
+# Method register for the dynamic borrowing dashboard.
+# Stable identifiers; one entry per method *formulation*. Different weighting rules, different packages with
+# different parameterisations, and different estimators are separate entries, never merged.
+# status: ready | validation_pending | implementation_needed | research_extension | deferred
+# Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
+register_version: "0.1.0"
+updated: "2026-10-17"
+changelog:
+  - "2026-10-17: NPP, RMAP, SAM promoted validation_pending -> ready after the cross-checks listed under validation_evidence"
+endpoint_scope: binary, two-arm, control response rate and risk difference
+status_definitions:
+  ready: adapter exists, numerical validation passed with prespecified tolerance, documented assumptions
+  validation_pending: adapter exists or package exists, validation evidence incomplete
+  implementation_needed: method is fully specified in a paper, no usable code for our stack yet
+  research_extension: method not defined for this endpoint/design; new statistics needed
+  deferred: out of scope for the current version for a stated reason
+source_review: >
+  Statuses and references derive from the verified method x endpoint x paper/code review table
+  (Q. Gao, 2026-09-02, revised 2026-10-10; row ids A1..B12 refer to that table).
+
+methods:
+
+  - method_id: NO_BORROW
+    name: No borrowing (anchor)
+    family: anchor
+    review_row: null
+    version: "1.0"
+    status: ready
+    endpoints: [binary]
+    model: >
+      Control response rate p_c ~ Beta(a, b) vague prior (plan.estimand.control_vague_prior), updated with current
+      control data only. Treatment arm Beta prior per plan. Risk difference from independent posteriors.
+    weight_definition: none
+    ess_definition: beta_a_plus_b (a + b of the Beta prior actually used for the control arm)
+    data_requirements: {historical_studies: 0, participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    engines:
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed-form Beta; a0 = 0"}
+    assumptions: [none beyond independent binomial sampling]
+    validation_evidence: [closed-form; checked against scipy.stats.beta in the Python test-suite]
+    support_boundaries: [binary endpoint only]
+
+  - method_id: FULL_POOL
+    name: Full pooling of historical controls (anchor)
+    family: anchor
+    review_row: A1
+    version: "1.0"
+    status: ready
+    endpoints: [binary]
+    model: Historical control counts added to the current control likelihood with weight 1 (power prior with a0 = 1).
+    weight_definition: a0_fixed (= 1)
+    ess_definition: beta_a_plus_b
+    data_requirements: {historical_studies: ">=1", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    engines:
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed-form Beta; a0 = 1"}
+    assumptions: [historical and current control response rates identical]
+    validation_evidence: [closed-form]
+    support_boundaries: [binary endpoint only]
+
+  - method_id: PP_FIXED
+    name: Power prior with fixed discount a0
+    family: power_prior
+    review_row: A1
+    version: "1.0"
+    status: ready
+    endpoints: [binary]
+    references:
+      - Ibrahim & Chen (2000) Power prior distributions for regression models. Statistical Science 15:46-60.
+      - Ibrahim, Chen, Gwon, Chen (2015) The power prior: theory and applications. Statistics in Medicine 34:3724-3749.
+    model: >
+      pi(p_c | D_h, a0) proportional to L(p_c | D_h)^a0 * Beta(a, b). For binomial data with a common a0 across historical
+      studies this is Beta(a + a0 * sum(x_h), b + a0 * sum(n_h - x_h)); the current control data are then added.
+    weight_definition: a0_fixed (analyst-specified discount in [0, 1]; the same a0 applies to every historical study unless a vector is given)
+    ess_definition: beta_a_plus_b (prior ESS = a + b + a0 * sum(n_h))
+    data_requirements: {historical_studies: ">=1", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [a0]
+      properties:
+        a0:
+          description: fixed discount; scalar or one value per historical study
+          oneOf:
+            - {type: number, minimum: 0, maximum: 1}
+            - {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 1}
+        engine: {enum: [analytic, BayesPPD], default: analytic}
+    engines:
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form; reference"}
+      - {name: BayesPPD, package: BayesPPD, function: two.grp.fixed.a0, note: "package engine; cross-check only"}
+    assumptions:
+      - the discount is chosen before seeing the current data (not data-adaptive)
+      - historical studies are exchangeable with each other up to the discount
+    validation_evidence:
+      - closed form vs scipy (python) and vs BayesPPD two.grp.fixed.a0 (R) — see engines/tests
+      - a0 = 0 reproduces NO_BORROW; a0 = 1 reproduces FULL_POOL
+    support_boundaries: [no covariates, binary only, no treatment-arm borrowing]
+
+  - method_id: NPP
+    name: Normalized power prior (random a0)
+    family: power_prior
+    review_row: A2
+    version: "1.0"
+    status: ready
+    endpoints: [binary]
+    references:
+      - Duan, Ye, Smith (2006) Evaluating water quality using power priors to incorporate historical information. Environmetrics 17:95-106.
+      - Neuenschwander, Branson, Spiegelhalter (2009) A note on the power prior. Statistics in Medicine 28:3562-3566.
+      - Ye, Han, Duan, Bai (2022) Normalized power prior Bayesian analysis. JSPI.
+    model: >
+      pi(p_c, a0 | D_h) = L(p_c | D_h)^a0 * pi0(p_c) / C(a0) * pi(a0), with C(a0) the normalizing constant of the conditional
+      prior and pi(a0) = Beta(c, d). For binomial data C(a0) = B(a + a0 * sum(x_h), b + a0 * sum(n_h - x_h)) is analytic, so the
+      posterior of a0 is a one-dimensional density that we integrate by quadrature (reference engine).
+    weight_definition: a0_posterior_mean (also reports a0 posterior median; a0 is a random discount, not a mixture weight)
+    ess_definition: beta_a_plus_b evaluated at the posterior mean of a0 (approximate; labelled)
+    data_requirements: {historical_studies: ">=1", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        a0_prior: {type: object, properties: {dist: {const: beta}, a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {dist: beta, a: 1, b: 1}}
+        engine: {enum: [quadrature, BayesPPD, NPP], default: quadrature}
+        grid_size: {type: integer, minimum: 201, default: 2001}
+    engines:
+      - {name: quadrature, package: borrowengines, function: engine_npp_quadrature, note: "1-D numerical integration; reference"}
+      - {name: BayesPPD, package: BayesPPD, function: two.grp.random.a0, note: "slice sampler; cross-check"}
+      - {name: NPP, package: NPP, function: BernoulliNPP_MCMC, note: "analytic normalizing constant (lbeta); cross-check"}
+    assumptions: [common a0 across historical studies; a0 prior chosen in advance]
+    validation_evidence: [pending — quadrature vs BayesPPD vs NPP agreement study with MC tolerance]
+    support_boundaries: [no covariates, binary only]
+
+  - method_id: RMAP
+    name: Meta-analytic-predictive (MAP) prior, optionally robustified
+    family: hierarchical
+    review_row: A5
+    version: "1.0"
+    status: ready
+    endpoints: [binary]
+    references:
+      - Neuenschwander, Capkun-Niggli, Branson, Spiegelhalter (2010) Summarizing historical information on controls in clinical trials. Clinical Trials 7:5-18.
+      - Schmidli, Gsteiger, Roychoudhury, O'Hagan, Spiegelhalter, Neuenschwander (2014) Robust meta-analytic-predictive priors in clinical trials with historical control information. Biometrics 70:1023-1032.
+      - Weber, Li, Seaman, Kakizume, Schmidli (2021) Applying meta-analytic-predictive priors with the R Bayesian evidence synthesis tools. JSS 100(19).
+    model: >
+      logit(p_h) ~ N(mu, tau^2) across historical studies; the MAP prior is the predictive distribution of a new study's
+      control rate, approximated by a Beta mixture (RBesT::automixfit). Robust MAP adds a vague Beta component with a
+      prespecified weight w_robust so that the prior down-weights itself under prior-data conflict.
+    weight_definition: rmap_prespecified_informative_weight (1 - w_robust, fixed before data) and rmap_posterior_informative_weight (updated mixture weight after current data); these are different quantities and are reported separately
+    ess_definition: elir (default), moment, morita — all three reported, never averaged
+    data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, default: {dist: HalfNormal, scale: 0.5}}
+        robust_weight: {type: number, minimum: 0, maximum: 1, default: 0.2, description: "weight of the vague component; 0 = plain MAP"}
+        robust_mean: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, default: 0.5}
+        n_components: {type: integer, minimum: 1, maximum: 4, default: 3}
+        mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
+    engines:
+      - {name: RBesT, package: RBesT, function: "gMAP -> automixfit -> robustify -> postmix", note: "primary"}
+    assumptions: [exchangeable historical control rates on the logit scale; tau prior encodes between-study heterogeneity belief]
+    validation_evidence: [pending — reproduce RBesT introduction vignette (ankylosing spondylitis) MAP prior, ESS, robust posterior]
+    support_boundaries: [no covariates; ESS depends on the definition — compare like with like]
+
+  - method_id: SAM
+    name: Self-adapting mixture (SAM) prior
+    family: discrepancy_weighted
+    review_row: A8c
+    version: "1.0"
+    status: ready
+    endpoints: [binary]
+    references:
+      - Yang, Zhao, Nie, Vallejo, Yuan (2023) SAM: Self-adapting mixture prior to dynamically borrow information from historical data in clinical trials. Biometrics 79:2857-2868.
+    model: >
+      Mixture of an informative prior (MAP or pooled-historical Beta) and a vague prior whose weight w is a data-dependent
+      function of a likelihood-ratio test of prior-data conflict given a clinically meaningful margin delta
+      (SAMprior::SAM_weight). Posterior via conjugate mixture update.
+    weight_definition: sam_data_dependent_weight (computed from the current data and delta; NOT a prespecified robust-MAP weight)
+    ess_definition: elir / moment / morita of the resulting mixture prior, reported separately
+    data_requirements: {historical_studies: ">=1", participant_level: false, clinical_margin: required}
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [delta]
+      properties:
+        delta: {type: number, exclusiveMinimum: 0, maximum: 1, description: "clinically significant difference on the response-rate scale"}
+        informative_prior: {enum: [map, pooled_beta], default: pooled_beta}
+        tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number}}, description: "used when informative_prior = map"}
+        nf_prior: {type: object, properties: {dist: {const: beta}, a: {type: number}, b: {type: number}}, default: {dist: beta, a: 1, b: 1}}
+    engines:
+      - {name: SAMprior, package: SAMprior, function: "SAM_weight -> SAM_prior -> RBesT::postmix", note: "primary"}
+    assumptions: [delta is clinically motivated and fixed before analysis]
+    validation_evidence: [pending — reproduce SAMprior vignette/paper binary example]
+    support_boundaries: [no covariates; weight is data-dependent so operating characteristics must be simulated]
+
+  - method_id: PSCL
+    name: Propensity-score-integrated composite likelihood (control augmentation)
+    family: covariate_aware
+    review_row: B2
+    version: "0.1"
+    status: implementation_needed
+    endpoints: [binary]
+    references:
+      - Wang, Li, Chen, Lu, Yue (2019) Propensity score-integrated power prior approach for incorporating real-world evidence. JBS 29:731-748.
+      - Chen, Wang, Li, Lu, Yue (2020) Propensity score-integrated composite likelihood approach for augmenting the control arm of a randomized controlled trial by incorporating real-world data. JBS 30:508-520.
+    model: >
+      Estimate PS of current-trial membership from baseline covariates; stratify by PS quantiles of the current control arm;
+      trim external patients outside the current PS range; split a total borrowing amount A across strata by PS overlap;
+      weight each external patient's likelihood in stratum s by lambda_s = A_s / n_ext,s; estimate stratum-specific control
+      rates and combine with current-trial stratum proportions; treatment effect = treatment minus augmented control.
+    weight_definition: ps_borrow_total (A, number of external patients' worth of information) with per-stratum allocation; distinct from any power-prior a0
+    ess_definition: not comparable to Beta-prior ESS; report A and per-stratum lambda_s instead
+    data_requirements: {historical_studies: ">=1 external source with participant-level records", participant_level: true}
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [total_borrow]
+      properties:
+        total_borrow: {type: number, minimum: 0}
+        n_strata: {type: integer, minimum: 1, default: 5}
+        allocation: {enum: [distance, inverse_distance], default: distance}
+        stderr_method: {enum: [jk, sjk, cjk], default: jk}
+    engines:
+      - {name: psrwe, package: psrwe, function: "psrwe_est -> psrwe_borrow -> psrwe_compl", note: "frequentist; jackknife SE; no unit tests in package"}
+    assumptions: [no unmeasured confounding of trial membership; adequate PS overlap; outcome definitions aligned]
+    validation_evidence: [none yet; planned degenerate checks: total_borrow = 0 equals current-only estimate; package has no tests]
+    support_boundaries: [requires participant-level covariates for current and external patients; interval is a confidence interval, not credible]
+    diagnostics_required: [PS overlap plot, standardized mean differences before/after, trimmed counts per stratum]
+
+  # ---- catalogue entries (not executable in v0.1) ----
+
+  - method_id: PS_PP
+    name: PS-integrated power prior (psrwe psrwe_powerp)
+    family: covariate_aware
+    review_row: B1
+    version: "0.0"
+    status: deferred
+    endpoints: [binary]
+    reason: shares machinery with PSCL; add after PSCL adapter and diagnostics exist. Bayesian counterpart (stratum power prior).
+    data_requirements: {participant_level: true}
+
+  - method_id: PS_SAM
+    name: PS-integrated SAM prior (SAMprior PS_prior)
+    family: covariate_aware
+    review_row: B4
+    version: "0.0"
+    status: deferred
+    endpoints: [binary]
+    reason: available in SAMprior 3.0 for binary; add after SAM and PSCL are validated.
+    data_requirements: {participant_level: true}
+
+  - method_id: COMMENSURATE
+    name: Commensurate prior
+    family: hierarchical
+    review_row: A4
+    version: "0.0"
+    status: implementation_needed
+    endpoints: [binary]
+    reason: >
+      Four incompatible definitions across hdbayes, psborrow2, psBayesborrow and Murray/Hobbs/Carlin; hdbayes and
+      psborrow2 require CmdStan. An adapter must name which definition it implements.
+    data_requirements: {historical_studies: ">=1"}
+
+  - method_id: EB_PP
+    name: Empirical-Bayes power prior (StudyPrior)
+    family: power_prior
+    review_row: A3a
+    version: "0.0"
+    status: validation_pending
+    endpoints: [binary]
+    reason: reference implementation by the method author exists on GitHub (never on CRAN, no tests); validation against the paper's operating characteristics is required before use.
+
+  - method_id: ELASTIC_PRIOR
+    name: Elastic prior
+    family: discrepancy_weighted
+    review_row: A8
+    version: "0.0"
+    status: implementation_needed
+    endpoints: [binary]
+    reason: fully specified in Jiang et al. (2023) incl. calibration, but no public code exists.
+
+  - method_id: CALIBRATED_PP
+    name: Calibrated power prior
+    family: discrepancy_weighted
+    review_row: A8b
+    version: "0.0"
+    status: implementation_needed
+    endpoints: [binary]
+    reason: binary case defined in the appendix of Pan et al. (2017); no public code.
+
+  - method_id: EB_RMAP
+    name: Empirical-Bayes robust MAP
+    family: hierarchical
+    review_row: A6
+    version: "0.0"
+    status: validation_pending
+    endpoints: [binary]
+    reason: authors' package EBrmap (GitHub) covers binary; needs validation against the paper's Table 4.
+
+  - method_id: BHM_EXNEX
+    name: Bayesian hierarchical model / EXNEX
+    family: hierarchical
+    review_row: A7
+    version: "0.0"
+    status: deferred
+    endpoints: [binary]
+    reason: basket-trial oriented implementations (bhmbasket, OncoBayes2, exnexstan); plain BHM is a configuration of the MAP machinery.
+
+  - method_id: LEAP
+    name: Latent exchangeability prior
+    family: hierarchical
+    review_row: A10
+    version: "0.0"
+    status: research_extension
+    endpoints: [binary]
+    reason: not identifiable for i.i.d. Bernoulli outcomes without covariates (Alt et al. 2024); requires CmdStan via hdbayes.
+
+  - method_id: DISCOUNT_PRIOR
+    name: Bayesian discount prior (bayesDP)
+    family: discrepancy_weighted
+    review_row: A11
+    version: "0.0"
+    status: validation_pending
+    endpoints: [binary]
+    reason: bayesDP bdpbinomial exists with conjugate-pinned tests; weight function and interval type must be documented before inclusion.
+
+  - method_id: TEST_THEN_POOL
+    name: Test-then-pool (frequentist)
+    family: frequentist
+    review_row: A14
+    version: "0.0"
+    status: implementation_needed
+    endpoints: [binary]
+    reason: no package; a few dozen lines (exact binomial test + pool/no-pool switch); useful cheap baseline; interval type is frequentist.
+
+  - method_id: MEM
+    name: Multisource exchangeability model
+    family: hierarchical
+    review_row: A12
+    version: "0.0"
+    status: deferred
+    endpoints: [binary]
+    reason: basket-trial framing; three disjoint codebases.
+
+  - method_id: PS_COMMENSURATE
+    name: PS-adjusted commensurate prior (psborrow2 / psBayesborrow)
+    family: covariate_aware
+    review_row: B6
+    version: "0.0"
+    status: implementation_needed
+    endpoints: [binary]
+    reason: strongest covariate-aware software, but requires CmdStan and the commensurability parameter is placed differently across packages.

@@ -1,0 +1,18 @@
+Package: borrowengines
+Type: Package
+Title: Statistical Engines for the Dynamic Borrowing Dashboard
+Version: 0.1.0
+Authors@R: c(person("Qiuxin", "Gao", role = c("aut", "cre"), email = "qgao13@jh.edu"),
+             person("Lang", "Lang", role = "aut"),
+             person("Sijia", "Zhu", role = "aut"))
+Description: Version-pinned adapters that run historical-control borrowing
+    methods for a binary endpoint in a two-arm trial and return one common
+    result schema. Reference implementations (closed form, quadrature) sit
+    next to package engines (RBesT, BayesPPD, NPP, SAMprior, psrwe) and are
+    the oracle of the numerical validation suite.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.3)
+Imports: jsonlite, stats, utils
+Suggests: RBesT, BayesPPD, NPP, SAMprior, psrwe, rstan, testthat (>= 3.0.0)
+Config/testthat/edition: 3

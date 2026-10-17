@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dynborrow/dataset.schema.json",
+  "title": "BorrowingDataset",
+  "description": "Current two-arm trial counts plus historical/external control counts for one binary endpoint. x <= n is checked by code, not by the schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "dataset_id", "endpoint", "design", "current", "historical", "provenance"],
+  "properties": {
+    "schema_version": {"const": "0.1"},
+    "dataset_id": {"type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_.-]+$"},
+    "title": {"type": "string"},
+    "endpoint": {
+      "type": "object", "additionalProperties": false, "required": ["type", "name"],
+      "properties": {
+        "type": {"enum": ["binary"]},
+        "name": {"type": "string", "minLength": 1},
+        "definition": {"type": "string"},
+        "direction": {"enum": ["higher_is_better", "lower_is_better"], "default": "higher_is_better"},
+        "timepoint": {"type": ["string", "null"]}
+      }
+    },
+    "design": {
+      "type": "object", "additionalProperties": false, "required": ["arms", "randomized"],
+      "properties": {
+        "arms": {"const": 2},
+        "randomized": {"type": "boolean"},
+        "allocation_ratio": {"type": ["string", "null"]}
+      }
+    },
+    "current": {
+      "type": "object", "additionalProperties": false, "required": ["treatment", "control"],
+      "properties": {
+        "treatment": {"$ref": "#/$defs/binomial_count"},
+        "control": {"$ref": "#/$defs/binomial_count"}
+      }
+    },
+    "historical": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/historical_study"}
+    },
+    "participant_level": {
+      "description": "Optional participant-level records for covariate-aware routes. Required by propensity-score methods.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["path", "columns"],
+      "properties": {
+        "path": {"type": "string"},
+        "format": {"enum": ["csv"], "default": "csv"},
+        "columns": {
+          "type": "object", "additionalProperties": false, "required": ["id", "source", "arm", "outcome", "covariates"],
+          "properties": {
+            "id": {"type": "string"},
+            "source": {"type": "string", "description": "column with values current / historical"},
+            "arm": {"type": "string", "description": "column with values treatment / control"},
+            "outcome": {"type": "string", "description": "0/1 column"},
+            "covariates": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object", "additionalProperties": false, "required": ["source", "created_at"],
+      "properties": {
+        "source": {"enum": ["synthetic", "package_example", "literature", "user_upload"]},
+        "created_at": {"type": "string"},
+        "reference": {"type": "string"},
+        "notes": {"type": "string"},
+        "truth": {
+          "description": "Known truth for synthetic data; never shown to the agent.",
+          "type": ["object", "null"], "additionalProperties": false,
+          "properties": {
+            "p_control": {"type": "number", "minimum": 0, "maximum": 1},
+            "p_treatment": {"type": "number", "minimum": 0, "maximum": 1},
+            "historical_p": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}},
+            "scenario": {"type": "string"}
+          }
+        },
+        "generator": {"type": ["object", "null"]}
+      }
+    }
+  },
+  "$defs": {
+    "binomial_count": {
+      "type": "object", "additionalProperties": false, "required": ["n", "x"],
+      "properties": {
+        "n": {"type": "integer", "minimum": 1},
+        "x": {"type": "integer", "minimum": 0}
+      }
+    },
+    "historical_study": {
+      "type": "object", "additionalProperties": false, "required": ["study_id", "arm", "n", "x"],
+      "properties": {
+        "study_id": {"type": "string", "minLength": 1},
+        "arm": {"const": "control"},
+        "n": {"type": "integer", "minimum": 1},
+        "x": {"type": "integer", "minimum": 0},
+        "label": {"type": "string"},
+        "year": {"type": ["integer", "null"]},
+        "source": {"type": "string"},
+        "endpoint_definition_matches": {"type": ["boolean", "null"], "description": "null = not checked"}
+      }
+    }
+  }
+}

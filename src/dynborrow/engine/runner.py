@@ -1,0 +1,149 @@
+"""Deterministic execution of a confirmed plan through the R engines, with gates and provenance."""
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import json
+import os
+import shutil
+import subprocess
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field, asdict
+from pathlib import Path
+
+from .. import ENGINES_DIR, RUNS_DIR
+from ..provenance import config_hash, dataset_hash, plan_hash
+from ..register import MethodRegister
+from ..schemas import check_dataset, check_plan, schema_errors
+
+RSCRIPT = shutil.which("Rscript") or "/usr/local/bin/Rscript"
+RUN_SCRIPT = ENGINES_DIR / "exec" / "run.R"
+
+
+class ExecutionRefused(RuntimeError):
+    """A gate refused to execute the plan. The message says which gate."""
+
+
+@dataclass
+class RunRecord:
+    run_id: str
+    plan_id: str
+    plan_hash: str
+    data_hash: str
+    started_at: str
+    finished_at: str | None = None
+    gate_notes: list[str] = field(default_factory=list)
+    executed_calls: list[dict] = field(default_factory=list)
+    results: list[dict] = field(default_factory=list)
+    allow_pending: bool = False
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def expand_configurations(plan: dict) -> list[dict]:
+    """Materialise sensitivity grids into concrete configurations (role = sensitivity)."""
+    configs = [copy.deepcopy(c) for c in plan["configurations"]]
+    by_id = {c["config_id"]: c for c in configs}
+    for s in plan.get("sensitivity", []):
+        base = by_id[s["base_config_id"]]
+        for v in s["values"]:
+            c = copy.deepcopy(base)
+            c["config_id"] = f"{base['config_id']}__{s['param']}_{str(v).replace('.', 'p')}"
+            c["role"] = "sensitivity"
+            c["params"] = dict(base.get("params", {}), **{s["param"]: v})
+            c["label"] = f"{base['label']} ({s['param']} = {v})"
+            configs.append(c)
+    return configs
+
+
+def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending: bool = False,
+              dataset_dir: Path | None = None) -> list[str]:
+    """All deterministic pre-execution checks. Raises ExecutionRefused with the first violated gate."""
+    notes: list[str] = []
+    check_plan(plan)
+    warnings = check_dataset(dataset)
+    notes += [f"dataset warning: {w}" for w in warnings]
+    if plan["status"] != "confirmed":
+        raise ExecutionRefused(f"gate: plan status is {plan['status']!r}; only confirmed plans execute")
+    dh = dataset_hash(dataset, dataset_dir)
+    if plan["dataset_ref"]["data_hash"] != dh:
+        raise ExecutionRefused("gate: dataset changed since the plan was drafted (hash mismatch); redraft the plan")
+    blocking = [m for m in plan.get("missing_specifications", []) if m.get("blocking", True)]
+    if blocking:
+        raise ExecutionRefused("gate: plan has blocking missing specifications: " + "; ".join(m["field"] for m in blocking))
+    for c in expand_configurations(plan):
+        m = register.get(c["method_id"])
+        if m.status != "ready":
+            if allow_pending and m.status == "validation_pending":
+                notes.append(f"development mode: {c['config_id']} uses {m.method_id} with status validation_pending")
+            else:
+                raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id} with status {m.status}; not executable")
+        register.validate_params(m.method_id, c.get("params"))
+    return notes
+
+
+def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str) -> dict:
+    params = register.validate_params(cfg["method_id"], cfg.get("params"))
+    cfg = dict(cfg, params=params)
+    return {
+        "config": cfg,
+        "estimand": plan["estimand"],
+        "execution": plan["execution"],
+        "decision_rules": plan.get("decision_rules", []),
+        "method_version": register.get(cfg["method_id"]).version,
+        "data_hash": data_hash,
+        "config_hash": config_hash(cfg, plan["estimand"], plan["execution"], plan.get("decision_rules")),
+    }
+
+
+def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800) -> dict:
+    cid = envelope["config"]["config_id"]
+    env_path = run_dir / f"{cid}.envelope.json"
+    data_path = run_dir / "dataset.json"
+    out_path = run_dir / f"{cid}.result.json"
+    env_path.write_text(json.dumps(envelope, indent=1))
+    if not data_path.exists():
+        data_path.write_text(json.dumps(dataset, indent=1))
+    env = dict(os.environ, BORROWENGINES_ROOT=str(ENGINES_DIR))
+    proc = subprocess.run([RSCRIPT, str(RUN_SCRIPT), "--envelope", str(env_path), "--data", str(data_path), "--out", str(out_path)],
+                          cwd=str(ENGINES_DIR), env=env, capture_output=True, text=True, timeout=timeout)
+    (run_dir / f"{cid}.stderr.log").write_text(proc.stderr)
+    if not out_path.exists():
+        return {"schema_version": "0.1", "config_id": cid, "method_id": envelope["config"]["method_id"],
+                "method_version": envelope["method_version"], "engine": {"name": "none", "package": "borrowengines", "package_version": "0"},
+                "status": "failed", "error": f"R process exited with {proc.returncode}: {proc.stderr[-2000:]}",
+                "provenance": {"data_hash": envelope["data_hash"], "config_hash": envelope["config_hash"],
+                               "seed": envelope["execution"]["seed"], "n_draws": envelope["execution"]["n_draws"],
+                               "r_version": "unknown", "timestamp": dt.datetime.now().isoformat(), "runtime_s": 0.0}}
+    result = json.loads(out_path.read_text())
+    errs = schema_errors(result, "result")
+    if errs:
+        result["status"] = "failed"
+        result["error"] = "result failed schema validation: " + "; ".join(errs)
+    return result
+
+
+def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, out_root: Path | None = None,
+             allow_pending: bool = False, workers: int = 1, dataset_dir: Path | None = None) -> RunRecord:
+    register = register or MethodRegister()
+    notes = gate_plan(plan, dataset, register, allow_pending=allow_pending, dataset_dir=dataset_dir)
+    dh = dataset_hash(dataset, dataset_dir)
+    run_id = dt.datetime.now().strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:6]
+    run_dir = (out_root or RUNS_DIR) / run_id
+    run_dir.mkdir(parents=True, exist_ok=False)
+    rec = RunRecord(run_id=run_id, plan_id=plan["plan_id"], plan_hash=plan_hash(plan), data_hash=dh,
+                    started_at=dt.datetime.now().isoformat(), gate_notes=notes, allow_pending=allow_pending)
+    envelopes = [_envelope(c, plan, register, dh) for c in expand_configurations(plan)]
+    rec.executed_calls = [{"config_id": e["config"]["config_id"], "method_id": e["config"]["method_id"],
+                           "method_version": e["method_version"], "config_hash": e["config_hash"], "params": e["config"]["params"]} for e in envelopes]
+    if workers > 1:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            rec.results = list(ex.map(lambda e: run_one(e, dataset, run_dir), envelopes))
+    else:
+        rec.results = [run_one(e, dataset, run_dir) for e in envelopes]
+    rec.finished_at = dt.datetime.now().isoformat()
+    (run_dir / "plan.json").write_text(json.dumps(plan, indent=1))
+    (run_dir / "record.json").write_text(json.dumps(rec.to_dict(), indent=1))
+    return rec

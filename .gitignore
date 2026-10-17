@@ -1,0 +1,32 @@
+# python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+# R
+.Rhistory
+.RData
+.Rproj.user/
+engines/renv/library/
+engines/renv/staging/
+engines/renv/local/
+engines/renv/cellar/
+engines/renv/python/
+engines/renv/sandbox/
+engines/renv_bootstrap.R
+engines/src/*.o
+engines/src/*.so
+# runs & logs
+logs/
+examples/runs/*/raw/
+runs/
+# secrets
+.env
+*.key
+.Renviron
+# os
+.DS_Store

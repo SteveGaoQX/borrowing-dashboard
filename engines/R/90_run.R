@@ -1,0 +1,61 @@
+# Dispatcher: one configuration envelope + one dataset -> one result (common schema).
+run_configuration <- function(envelope, dataset) {
+  cfg <- envelope$config
+  est <- envelope$estimand
+  exec <- envelope$execution
+  rules <- envelope$decision_rules %||% list()
+  t0 <- Sys.time()
+  warns <- character()
+  res <- withCallingHandlers(
+    tryCatch({
+      v <- validate_dataset(dataset)
+      if (!v$ok) stop(paste(v$errors, collapse = "; "))
+      warns <- c(warns, v$warnings)
+      params <- cfg$params %||% list()
+      out <- switch(cfg$method_id,
+        NO_BORROW = engine_pp_fixed_analytic(dataset, list(a0 = 0), est, exec, rules),
+        FULL_POOL = engine_pp_fixed_analytic(dataset, list(a0 = 1), est, exec, rules),
+        PP_FIXED = switch(params$engine %||% "analytic",
+          analytic = engine_pp_fixed_analytic(dataset, params, est, exec, rules),
+          BayesPPD = engine_pp_fixed_bayesppd(dataset, params, est, exec, rules),
+          stop("unknown engine for PP_FIXED")),
+        NPP = switch(params$engine %||% "quadrature",
+          quadrature = engine_npp_quadrature(dataset, params, est, exec, rules),
+          BayesPPD = engine_npp_bayesppd(dataset, params, est, exec, rules),
+          NPP = engine_npp_npp(dataset, params, est, exec, rules),
+          stop("unknown engine for NPP")),
+        RMAP = engine_rmap_rbest(dataset, params, est, exec, rules),
+        SAM = engine_sam_samprior(dataset, params, est, exec, rules),
+        stop(sprintf("method '%s' has no executable engine", cfg$method_id)))
+      out$status <- "ok"
+      out
+    }, error = function(e) list(status = "failed", error = conditionMessage(e))),
+    warning = function(w) { warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning") })
+  if (identical(res$status, "ok")) {
+    # NO_BORROW ignores historical data by construction; say so explicitly.
+    if (identical(cfg$method_id, "NO_BORROW")) res$borrowing$weight <- list(value = 0, definition = "none", note = "historical data not used")
+  }
+  result <- list(
+    schema_version = "0.1",
+    config_id = cfg$config_id,
+    method_id = cfg$method_id,
+    method_version = envelope$method_version %||% "unversioned",
+    engine = res$engine %||% engine_meta("none", "borrowengines", "run_configuration"),
+    status = res$status,
+    error = res$error,
+    estimates = res$estimates,
+    decision_probabilities = res$decision_probabilities %||% list(),
+    borrowing = res$borrowing,
+    warnings = I(unique(c(warns, res$warnings))),
+    provenance = list(
+      data_hash = envelope$data_hash %||% "unknown",
+      config_hash = envelope$config_hash %||% "unknown",
+      seed = as.integer(exec$seed),
+      n_draws = as.integer(exec$n_draws),
+      r_version = R.version.string,
+      package_versions = package_versions(),
+      timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
+      runtime_s = as.numeric(difftime(Sys.time(), t0, units = "secs")),
+      mc_se_mean_risk_difference = res$mc_se_mean_rd))
+  result[!vapply(result, is.null, logical(1))]
+}

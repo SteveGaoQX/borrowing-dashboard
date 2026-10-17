@@ -1,0 +1,64 @@
+# Dynamic Borrowing Dashboard (EN.553.734 final project 07)
+
+An AI-agent-assisted dashboard that lets an analyst **configure, run, and compare methods for
+borrowing historical / external control information** in a two-arm trial with one binary endpoint,
+while keeping statistical correctness and provenance under deterministic control.
+
+Team: Qiuxin Gao, Lang Lang, Sijia Zhu. Instructor brief: `docs/brief/07_AI_Agent_Dashboard_for_Dynamic_Borrowing.md`.
+
+## What the first version does (binary endpoint, two arms)
+
+| Layer | Role | Technology |
+|---|---|---|
+| Statistical engines | compute posteriors; the only place numbers come from | R package `engines/` (`borrowengines`): RBesT, BayesPPD, NPP, SAMprior, psrwe + analytic/quadrature reference implementations |
+| Method register | what each method is, what it needs, how far it is validated | `src/dynborrow/register/methods.yaml` (versioned, stable IDs, status labels) |
+| Orchestrator | validates inputs, runs engines through version-pinned adapters, records provenance, enforces gates | Python `dynborrow.engine` |
+| Planning agent | turns an analyst request into a **structured analysis plan** (never computes) | Python `dynborrow.agent`; backends: Claude Agent SDK (development/testing, subscription auth) and Gemini (end-user default) |
+| Dashboard | import data, browse catalogue, preview/confirm plan, compare results, sensitivity, export | Shiny for Python `dynborrow.app` |
+
+Target quantities: control response rate `p_control` and the risk difference `p_treatment - p_control`.
+Only configurations that estimate these same quantities are ever compared side by side.
+
+## Non-negotiables (from the brief and the course)
+
+1. **Engines compute, the agent coordinates and explains.** No number shown in the UI is produced by an LLM.
+2. **Plan preview before execution.** A plan is executed only after an analyst confirms it; the confirmed plan and the
+   executed calls are recorded and compared.
+3. **Missing information blocks execution.** Unspecified fields are listed as `missing_specifications`; the agent never fills them silently.
+4. **Same-quantity comparisons only.** Interval types, borrowing weights, and effective-sample-size definitions are labelled;
+   different definitions are never pooled into one column.
+5. **Provenance on every result.** Dataset hash, configuration hash, seed, package versions, warnings, runtime.
+   A change to the inputs invalidates affected results.
+6. **Visible support boundaries.** Methods carry one of: `ready`, `validation_pending`, `implementation_needed`,
+   `research_extension`, `deferred`. Only `ready` methods are in the executable set.
+
+## Repository layout
+
+```
+engines/            R package borrowengines + renv.lock (statistical engines, validation tests)
+src/dynborrow/      Python package: schemas/, register/, engine/, agent/, sim/, app/, validation/
+benchmark/          annotated analyst requests for agent evaluation (answers kept out of agent retrieval)
+examples/           example datasets (synthetic + package examples) and reproducible example runs
+docs/               architecture decisions (ADR-*), brief, slides
+```
+
+## Quick start (development)
+
+```bash
+# Python (uv)
+uv venv --python 3.13 .venv && uv pip install -e ".[dev]"
+# R engines (renv restores the pinned library)
+Rscript -e 'setwd("engines"); renv::restore()'
+# self-test: analytic checks + package round trips
+.venv/bin/pytest -q
+Rscript -e 'setwd("engines"); testthat::test_local()'
+# dashboard
+.venv/bin/shiny run src/dynborrow/app/app.py
+```
+
+LLM credentials are read from the environment only (`ANTHROPIC_*` is not needed for the Claude Agent SDK backend when the
+Claude Code CLI is logged in; `GEMINI_API_KEY` for the Gemini backend). Never commit keys.
+
+## Status
+
+See `docs/STATUS.md` for the current state of each deliverable and `docs/ADR-001-architecture.md` for the design decisions.

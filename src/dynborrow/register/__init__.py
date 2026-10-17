@@ -1,0 +1,145 @@
+"""Versioned method register: stable identifiers, status labels, parameter schemas, compatibility rules."""
+from __future__ import annotations
+
+import copy
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+from jsonschema import Draft202012Validator
+
+REGISTER_PATH = Path(__file__).resolve().parent / "methods.yaml"
+STATUSES = ("ready", "validation_pending", "implementation_needed", "research_extension", "deferred")
+
+
+class UnknownMethod(KeyError):
+    pass
+
+
+class ParamError(ValueError):
+    pass
+
+
+@dataclass
+class Method:
+    method_id: str
+    name: str
+    family: str
+    status: str
+    version: str
+    endpoints: list[str]
+    params_schema: dict | None
+    data_requirements: dict
+    engines: list[dict]
+    raw: dict = field(repr=False)
+
+    @property
+    def executable(self) -> bool:
+        return self.status == "ready"
+
+    @property
+    def weight_definition(self) -> str:
+        return self.raw.get("weight_definition", "")
+
+    @property
+    def ess_definition(self) -> str:
+        return self.raw.get("ess_definition", "")
+
+    def doc(self) -> dict:
+        """Everything the agent is allowed to read about the method (no benchmark answers live here)."""
+        keys = ("method_id", "name", "family", "status", "version", "review_row", "endpoints", "model",
+                "weight_definition", "ess_definition", "data_requirements", "params_schema", "engines",
+                "assumptions", "validation_evidence", "support_boundaries", "references", "reason", "diagnostics_required")
+        return {k: self.raw[k] for k in keys if k in self.raw}
+
+
+def _apply_defaults(schema: dict, params: dict) -> dict:
+    out = copy.deepcopy(params)
+    for key, prop in (schema.get("properties") or {}).items():
+        if key not in out and isinstance(prop, dict) and "default" in prop:
+            out[key] = copy.deepcopy(prop["default"])
+    return out
+
+
+def _min_required(spec: Any) -> int:
+    """Parse data_requirements.historical_studies like 0, '>=1', '>=1 (...)'."""
+    if spec is None:
+        return 0
+    if isinstance(spec, (int, float)):
+        return int(spec)
+    m = re.search(r">=\s*(\d+)", str(spec))
+    return int(m.group(1)) if m else 0
+
+
+class MethodRegister:
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path) if path else REGISTER_PATH
+        data = yaml.safe_load(self.path.read_text())
+        self.version: str = str(data.get("register_version", "0"))
+        self.updated: str = str(data.get("updated", ""))
+        self.status_definitions: dict = data.get("status_definitions", {})
+        self.methods: dict[str, Method] = {}
+        for m in data["methods"]:
+            if m["status"] not in STATUSES:
+                raise ValueError(f"{m['method_id']}: unknown status {m['status']!r}")
+            self.methods[m["method_id"]] = Method(
+                method_id=m["method_id"], name=m["name"], family=m.get("family", ""), status=m["status"],
+                version=str(m.get("version", "0")), endpoints=list(m.get("endpoints", [])),
+                params_schema=m.get("params_schema"), data_requirements=m.get("data_requirements", {}) or {},
+                engines=m.get("engines", []) or [], raw=m)
+
+    def get(self, method_id: str) -> Method:
+        try:
+            return self.methods[method_id]
+        except KeyError as e:
+            raise UnknownMethod(method_id) from e
+
+    def ids(self) -> list[str]:
+        return list(self.methods)
+
+    def executable(self, allow_pending: bool = False) -> list[Method]:
+        ok = {"ready", "validation_pending"} if allow_pending else {"ready"}
+        return [m for m in self.methods.values() if m.status in ok]
+
+    def validate_params(self, method_id: str, params: dict | None) -> dict:
+        m = self.get(method_id)
+        params = params or {}
+        if m.params_schema is None:
+            if params:
+                raise ParamError(f"{method_id} is not executable and takes no parameters")
+            return {}
+        full = _apply_defaults(m.params_schema, params)
+        errs = sorted(Draft202012Validator(m.params_schema).iter_errors(full), key=lambda e: list(e.absolute_path))
+        if errs:
+            raise ParamError(f"{method_id} params: " + "; ".join(f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}" for e in errs))
+        return full
+
+    def compatibility(self, dataset: dict, allow_pending: bool = False) -> list[dict]:
+        """For each method: can it run on this dataset, and if not, why (catalogue evidence for exclusions)."""
+        n_hist = len(dataset.get("historical", []))
+        has_pl = dataset.get("participant_level") is not None
+        endpoint = dataset["endpoint"]["type"]
+        rows = []
+        for m in self.methods.values():
+            reasons: list[str] = []
+            if endpoint not in m.endpoints:
+                reasons.append(f"endpoint {endpoint!r} not supported")
+            need = _min_required(m.data_requirements.get("historical_studies"))
+            if n_hist < need:
+                reasons.append(f"needs >= {need} historical stud{'y' if need == 1 else 'ies'}, dataset has {n_hist}")
+            if m.data_requirements.get("participant_level") is True and not has_pl:
+                reasons.append("needs participant-level covariates; dataset has aggregate counts only")
+            status_ok = m.status == "ready" or (allow_pending and m.status == "validation_pending")
+            if not status_ok:
+                reasons.append(f"status {m.status}: not in the executable set" + (f" ({m.raw['reason']})" if m.raw.get("reason") else ""))
+            rows.append({"method_id": m.method_id, "name": m.name, "family": m.family, "status": m.status,
+                         "version": m.version, "compatible": not reasons, "reasons": reasons,
+                         "weight_definition": m.weight_definition, "ess_definition": m.ess_definition})
+        return rows
+
+    def table(self) -> list[dict]:
+        return [{"method_id": m.method_id, "name": m.name, "family": m.family, "status": m.status,
+                 "version": m.version, "review_row": m.raw.get("review_row"),
+                 "engines": ", ".join(e.get("package", "") for e in m.engines) or "-"} for m in self.methods.values()]

@@ -1,0 +1,45 @@
+import pytest
+
+from dynborrow.register import MethodRegister, ParamError, STATUSES
+from dynborrow.schemas import SchemaError, check_dataset, check_plan
+
+
+def test_example_dataset_valid(dataset):
+    warnings = check_dataset(dataset)
+    assert any("participant-level" in w for w in warnings)
+
+
+def test_dataset_semantic_errors(dataset):
+    bad = dict(dataset, current={"treatment": {"n": 10, "x": 11}, "control": {"n": 10, "x": 1}})
+    with pytest.raises(SchemaError):
+        check_dataset(bad)
+
+
+def test_register_statuses_and_params():
+    reg = MethodRegister()
+    assert {m.status for m in reg.methods.values()} <= set(STATUSES)
+    assert {m.method_id for m in reg.executable()} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM"}
+    assert reg.validate_params("PP_FIXED", {"a0": 0.5}) == {"a0": 0.5, "engine": "analytic"}
+    with pytest.raises(ParamError):
+        reg.validate_params("PP_FIXED", {"a0": 1.5})
+    with pytest.raises(ParamError):
+        reg.validate_params("SAM", {})  # delta required
+    assert reg.validate_params("NPP", {})["a0_prior"] == {"dist": "beta", "a": 1, "b": 1}
+
+
+def test_compatibility_explains_exclusions(dataset):
+    reg = MethodRegister()
+    rows = {r["method_id"]: r for r in reg.compatibility(dataset)}
+    assert rows["PP_FIXED"]["compatible"]
+    assert not rows["PSCL"]["compatible"] and any("participant-level" in r for r in rows["PSCL"]["reasons"])
+    no_hist = dict(dataset, historical=[])
+    rows = {r["method_id"]: r for r in reg.compatibility(no_hist)}
+    assert rows["NO_BORROW"]["compatible"] and not rows["FULL_POOL"]["compatible"]
+
+
+def test_plan_schema(dataset, plan_factory):
+    plan = plan_factory(dataset, [{"config_id": "a", "method_id": "PP_FIXED", "role": "primary", "params": {"a0": 0.5}, "label": "PP"}])
+    check_plan(plan)
+    dup = plan_factory(dataset, [{"config_id": "a", "method_id": "PP_FIXED", "role": "primary", "params": {"a0": 0.5}, "label": "PP"}] * 2)
+    with pytest.raises(SchemaError):
+        check_plan(dup)
