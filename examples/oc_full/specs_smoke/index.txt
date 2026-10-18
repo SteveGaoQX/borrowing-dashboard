@@ -1,0 +1,2 @@
+nc30_homog_eff0.00_shiftm0.20
+nc30_homog_eff0.00_shiftm0.10

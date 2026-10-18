@@ -16,6 +16,7 @@ from .. import ENGINES_DIR, RUNS_DIR
 from ..provenance import config_hash, dataset_hash, plan_hash
 from ..register import MethodRegister
 from ..schemas import check_dataset, check_plan, participant_level_path, schema_errors
+from .remote import RockfishConfig, RockfishRunner
 
 RSCRIPT = shutil.which("Rscript") or "/usr/local/bin/Rscript"
 RUN_SCRIPT = ENGINES_DIR / "exec" / "run.R"
@@ -162,6 +163,30 @@ def _snapshot_participant_level(dataset: dict, dataset_dir: Path | None, run_dir
     return out
 
 
+def _check_sites(sites: list[str], rec: "RunRecord", run_dir: Path) -> None:
+    """Gate: a plan routed (even partly) to Rockfish is refused up front when the cluster is not usable from this machine,
+    instead of failing minutes later inside a job. DYNBORROW_SKIP_SITE_CHECK=1 disables the probe."""
+    n_remote = sum(s == "rockfish" for s in sites)
+    if not n_remote or os.environ.get("DYNBORROW_SKIP_SITE_CHECK") == "1":
+        return
+    cfg = RockfishConfig()
+    try:
+        chk = RockfishRunner(cfg).check()
+    except Exception as e:  # ssh failure, timeout, unknown host
+        shutil.rmtree(run_dir, ignore_errors=True)
+        raise ExecutionRefused(
+            f"site check: {n_remote} configuration(s) are routed to Rockfish (host '{cfg.host}') but it is not reachable from this machine: "
+            f"{str(e).strip()[:200]}. Point DYNBORROW_ROCKFISH_HOST/PROJECT/JOBS at your own clone (.env.example), or set "
+            f"DYNBORROW_FORCE_SITE=local to run everything here (Stan engines then need DYNBORROW_LOCAL_STAN=1).") from e
+    if not (chk.get("project_ok") and chk.get("library_ok")):
+        shutil.rmtree(run_dir, ignore_errors=True)
+        raise ExecutionRefused(
+            f"site check: Rockfish is reachable but {cfg.project} has no engines checkout or no R library "
+            f"(project_ok={chk.get('project_ok')}, library_ok={chk.get('library_ok')}); run rockfish/setup_env.slurm there, "
+            f"or set DYNBORROW_ROCKFISH_PROJECT to a clone that has it.")
+    rec.gate_notes.append(f"site check: rockfish reachable via {chk.get('host')} ({chk.get('queued_jobs')} jobs queued for this user)")
+
+
 def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, out_root: Path | None = None,
              allow_pending: bool = False, workers: int = 1, dataset_dir: Path | None = None, on_status=None) -> RunRecord:
     register = register or MethodRegister()
@@ -176,6 +201,7 @@ def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, 
     envelopes = [_envelope(c, plan, register, dh) for c in expand_configurations(plan)]
     force = os.environ.get("DYNBORROW_FORCE_SITE")
     sites = [force or register.get(e["config"]["method_id"]).site_for(e["config"]["params"].get("engine")) for e in envelopes]
+    _check_sites(sites, rec, run_dir)
     rec.executed_calls = [{"config_id": e["config"]["config_id"], "method_id": e["config"]["method_id"],
                            "method_version": e["method_version"], "config_hash": e["config_hash"], "params": e["config"]["params"], "site": s}
                           for e, s in zip(envelopes, sites)]

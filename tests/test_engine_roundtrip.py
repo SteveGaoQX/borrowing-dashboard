@@ -64,3 +64,21 @@ def test_npp_quadrature_matches_python_oracle(dataset, plan_factory, tmp_path):
     assert math.isclose(r["estimates"]["p_control"]["mean"], ref["pc_mean"], abs_tol=1e-8)
     assert math.isclose(r["estimates"]["p_control"]["sd"], ref["pc_sd"], abs_tol=1e-8)
     assert math.isclose(r["borrowing"]["weight"]["value"], ref["a0_mean"], abs_tol=1e-8)
+
+
+def test_site_check_refuses_unreachable_cluster_before_running(dataset, plan_factory, tmp_path, monkeypatch):
+    from dynborrow.engine import runner as R
+
+    def unreachable(self):
+        raise RuntimeError("ssh: Could not resolve hostname rockfish")
+
+    monkeypatch.setenv("DYNBORROW_FORCE_SITE", "rockfish")
+    monkeypatch.delenv("DYNBORROW_SKIP_SITE_CHECK", raising=False)
+    monkeypatch.setattr(R.RockfishRunner, "check", unreachable)
+    plan = plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing")])
+    with pytest.raises(ExecutionRefused, match="Rockfish.*not reachable"):
+        run_plan(plan, dataset, MethodRegister(), out_root=tmp_path)
+    assert not any(tmp_path.iterdir())  # the refused run leaves no run directory behind
+    monkeypatch.setattr(R.RockfishRunner, "check", lambda self: {"host": "login03", "project_ok": True, "library_ok": False, "queued_jobs": 0})
+    with pytest.raises(ExecutionRefused, match="no R library"):
+        run_plan(plan, dataset, MethodRegister(), out_root=tmp_path)

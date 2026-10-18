@@ -8,7 +8,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 |---|---|---|---|
 | 0.1 | Repository, environments (renv 108 pkgs, uv), README, ADR | done | `SteveGaoQX/borrowing-dashboard` (private) |
 | 0.2 | Kickoff slides | in progress | deck being built 10/17–18; upload to Canvas "Final project presentation 1" before class |
-| 0.3 | Add teammates as GitHub collaborators | not started | need Lang Lang's and Sijia Zhu's GitHub usernames |
+| 0.3 | Add teammates as GitHub collaborators | done | 10/18: invitations (write) sent to ChesleaZ (Sijia Zhu) and thepianistalex (Lang Lang); pending acceptance |
 | 0.4 | Agree division of labour + timeline with the team | not started | proposal in slide 11 |
 
 ## 1. Method register (deliverable: versioned method register)
@@ -34,7 +34,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 2.9 | PSCL diagnostics: PS overlap plot, standardized mean differences before/after, trimmed counts per stratum, per-stratum λ_s | done (data) | `borrowing.ps_diagnostics`: strata table (overlap, A_s, λ_s, stratum estimates), trimming, SMD before / after trimming / within strata, PS histogram counts, flags; plotting in the dashboard is 5.7 |
 | 2.10 | PSCL degenerate checks: total_borrow = 0 equals current-only; allocation strategies recorded separately | done | test-pscl.R: A = 0 → post-stratified current-only (crude rate with equal strata), unchanged when external outcomes are flipped; single stratum → pooled composite likelihood; allocation in `ps_diagnostics.allocation` |
 | 2.11 | Persistent R worker (avoid 2–5 s start-up per call) | dropped | not needed (decision 2026-10-17) |
-| 2.12 | Continuous integration (GitHub Actions: pytest + testthat, renv cache) | written, not yet run on GitHub | `.github/workflows/ci.yml`: Ubuntu 24.04, R 4.5.1, PPM binaries, renv library cache |
+| 2.12 | Continuous integration (GitHub Actions: pytest + testthat incl. Stan, renv cache) | done | green on every push since 10/18 (e.g. runs 39139331784, 39142573943); ~12 min |
 
 ## 3. Statistical behaviour by simulation (deliverable: synthetic scenario generator, evaluation report)
 | # | Task | Status | Notes |
@@ -42,7 +42,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 3.1 | Scenario generator with known truth (agreement, directional conflict, sample sizes) | done (basic) | `sim/scenarios.py` |
 | 3.2 | In-process R simulation runner (bias, RMSE, coverage, type I error / power, mean weight, MC SE, failed fits) | done | `engines/exec/simulate.R` |
 | 3.3 | Demo: 6 scenarios × 6 methods, 500 reps (rMAP 100) + figure | done | `examples/oc_demo/`, `docs/figures/oc_demo.png` |
-| 3.4 | Full suite: ≥1000 reps per scenario; grid over p_c, history shift (±), between-study heterogeneity, number/size of historical studies; rMAP at full reps | not started | parallelise (furrr) or run on Rockfish |
+| 3.4 | Full suite: ≥1000 reps per scenario; grid over history shift, heterogeneity, current control size; all 8 non-PS configurations incl. TEST_THEN_POOL and COMMENSURATE | in progress | 10/18: `scripts/make_oc_grid.py` (40 scenarios x 1000 reps), `rockfish/oc_array.slurm` (one scenario per array task), `scripts/collect_oc.py` (fetch + CSV + figures); smoke on the cluster, then the full array |
 | 3.5 | Add PSCL scenarios with covariate imbalance and poor overlap | done | 5 scenarios × effect {0, 0.7 logit} × total_borrow {0, 25, 50, 100} + NO_BORROW/FULL_POOL, 1000 reps: `scripts/run_oc_pscl.py`, `engines/exec/simulate_pscl.R`, `examples/oc_demo_pscl/FINDINGS.md`, `docs/figures/oc_pscl.png`. Key: unexplained drift toward worse external controls inflates type I to 0.25 at A = 100; Wald anti-conservative (≈0.04) at A = 0 |
 | 3.6 | OC results in the dashboard, clearly separated from observed-data results | not started | |
 
@@ -80,13 +80,13 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 5b.1 | Remote execution on Rockfish: job scripts, tar-over-ssh sync, RockfishRunner (submit/poll/fetch, provenance), engine sites, Mac default = rockfish | done | `scripts/smoke_remote.py` 2026-10-18: run `20261018T110435-a2e1ff`, NO_BORROW / PP_FIXED / RMAP 3/3 ok in 89 s, provenance carries slurm job id + node; dashboard restarted with the Rockfish default |
 | 5b.2 | Cluster R library (own renv library under /scratch4; CmdStan 2.40 installed; cmdstanr 0.9.0, hdbayes 0.2.0, psborrow2 0.0.5.1) | done | job 32153274 completed 2026-10-18 (15 min); first two attempts failed (no cmake; MAKEFLAGS jobserver clash). Full suite with Stan on the cluster: `rockfish/run_tests.slurm` job 32154338 — 541/542 (the one failure was an exact-zero divergence assertion since relaxed), job 32154842 on the fixed tree 27/27 incl. the psborrow2 cross-check; pscl 418, reference-runs 21, all other files green |
 | 5b.3 | Daily Time-Machine-style snapshots of /scratch4/yxu70/qgao13 into ~/backups (14 kept) | done | self-resubmitting job `bd_backup`; first snapshot verified (604 files) |
-| 5b.4 | Dashboard: non-blocking remote runs (queued state, refresh) | not started | runs currently block with a progress bar |
-| 5b.5 | Site availability check: refuse or warn at plan validation when a configuration's engine site is `rockfish` and the cluster is not reachable from this machine (teammates without Rockfish access) | not started | today the failure surfaces only at execution time as an ssh error |
+| 5b.4 | Dashboard: non-blocking remote runs (queued state, refresh) | done (code) | `execute_async` + 5 s polling since f7a7dc3; verified with forced-local runs; a remote run clicked through the dashboard still to be exercised |
+| 5b.5 | Site availability check: refuse at execution time when a configuration is routed to `rockfish` and the cluster is not usable from this machine | done | 10/18: `_check_sites` in runner.run_plan (ssh probe + project/library check, message names the env vars; `DYNBORROW_SKIP_SITE_CHECK=1` disables); test in tests/test_engine_roundtrip.py |
 | 5b.6 | Cluster scripts usable by every member of group yxu70 from their own clone (`rockfish/env.sh`: project = submit dir, scratch = /scratch4/yxu70/$USER, conda or module R, shared CmdStan; teammate section in rockfish/README.md) | done | Steve's route re-verified 10/18 (run_tests 13/13, runner smoke 2/2); teammate route verified from scratch in a clean directory with the module R and an empty cache: job 32158332, 46 min incl. the full suite, 543 passed / 0 failed (rstan + psborrow2 via the shared CmdStan) |
 
 ## 6. Reproducibility & reporting (deliverable: code, lockfiles, evaluation report)
 | # | Task | Status | Notes |
 |---|---|---|---|
-| 6.1 | renv.lock; uv-managed Python env | done / `uv lock` file not yet committed | |
+| 6.1 | renv.lock; uv-managed Python env | done | `uv.lock` committed 10/18 (119 packages) |
 | 6.2 | Evaluation report separating statistical, agent and workflow results | not started | |
 | 6.3 | Final presentation + written report | not started | |
