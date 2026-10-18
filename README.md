@@ -10,7 +10,7 @@ Team: Qiuxin Gao, Lang Lang, Sijia Zhu. Instructor brief: `docs/brief/07_AI_Agen
 
 | Layer | Role | Technology |
 |---|---|---|
-| Statistical engines | compute posteriors; the only place numbers come from | R package `engines/` (`borrowengines`): RBesT, BayesPPD, NPP, SAMprior, psrwe + analytic/quadrature reference implementations |
+| Statistical engines | compute posteriors; the only place numbers come from | R package `engines/` (`borrowengines`): RBesT, BayesPPD, NPP, SAMprior, psrwe, own Stan program (commensurate) + analytic/quadrature reference implementations |
 | Method register | what each method is, what it needs, how far it is validated | `src/dynborrow/register/methods.yaml` (versioned, stable IDs, status labels) |
 | Orchestrator | validates inputs, runs engines through version-pinned adapters, records provenance, enforces gates | Python `dynborrow.engine` |
 | Planning agent | turns an analyst request into a **structured analysis plan** (never computes) | Python `dynborrow.agent`; backends: Claude Agent SDK (development/testing, subscription auth) and Gemini (end-user default) |
@@ -53,11 +53,28 @@ Rscript -e 'setwd("engines"); renv::restore()'
 .venv/bin/pytest -q
 Rscript -e 'setwd("engines"); testthat::test_local()'
 # dashboard
-.venv/bin/shiny run src/dynborrow/app/app.py
+.venv/bin/shiny run --port 8766 dynborrow.app.app:app
 ```
 
 LLM credentials are read from the environment only (`ANTHROPIC_*` is not needed for the Claude Agent SDK backend when the
 Claude Code CLI is logged in; `GEMINI_API_KEY` for the Gemini backend). Never commit keys.
+
+## Teammates: three steps
+
+1. **Laptop.** Clone, create the Python env (two lines above), copy `.env.example` to `.env`. Everything except the R engines
+   runs here: dashboard, agent, benchmark, docs. The agent needs a logged-in `claude` CLI or `GEMINI_API_KEY` in `.env`.
+2. **Rockfish** (group `yxu70`, your own clone, once):
+   ```bash
+   cd /scratch4/yxu70/$USER && git clone git@github.com:SteveGaoQX/borrowing-dashboard.git && cd borrowing-dashboard
+   sbatch rockfish/setup_env.slurm      # builds your own R library with the cluster's R 4.4.1 and runs the tests (~45 min; log in rockfish/logs/)
+   sbatch rockfish/run_tests.slurm      # later, after every git pull: must end with "0 failed, 0 errors"
+   ```
+3. **Connect them.** In the laptop `.env`: `DYNBORROW_DEFAULT_SITE=rockfish`, `DYNBORROW_ROCKFISH_HOST=<your ssh alias>`,
+   `DYNBORROW_ROCKFISH_PROJECT=/scratch4/yxu70/<user>/borrowing-dashboard`, `DYNBORROW_ROCKFISH_JOBS=/scratch4/yxu70/<user>/borrowing-jobs`.
+   Engine runs from the dashboard or `scripts/` then execute on the cluster and come back with the Slurm job id in the provenance.
+
+Rules: code changes go through GitHub (branch, push, CI green, merge); on the cluster only `git pull`, never edit in place;
+`/scratch4/yxu70/qgao13/borrowing-dashboard` is Steve's laptop mirror, read-only for everyone else. Details: `rockfish/README.md`.
 
 ## Handoff
 

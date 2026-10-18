@@ -82,7 +82,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 5b.3 | Daily Time-Machine-style snapshots of /scratch4/yxu70/qgao13 into ~/backups (14 kept) | done | self-resubmitting job `bd_backup`; first snapshot verified (604 files) |
 | 5b.4 | Dashboard: non-blocking remote runs (queued state, refresh) | not started | runs currently block with a progress bar |
 | 5b.5 | Site availability check: refuse or warn at plan validation when a configuration's engine site is `rockfish` and the cluster is not reachable from this machine (teammates without Rockfish access) | not started | today the failure surfaces only at execution time as an ssh error |
-| 5b.6 | Cluster scripts usable by every member of group yxu70 from their own clone (`rockfish/env.sh`: project = submit dir, scratch = /scratch4/yxu70/$USER, conda or module R, shared CmdStan; teammate section in rockfish/README.md) | done (Steve's route re-verified 10/18: run_tests 13/13 + runner smoke 2/2); module-R route being verified in a clean directory (job 32158332) | |
+| 5b.6 | Cluster scripts usable by every member of group yxu70 from their own clone (`rockfish/env.sh`: project = submit dir, scratch = /scratch4/yxu70/$USER, conda or module R, shared CmdStan; teammate section in rockfish/README.md) | done | Steve's route re-verified 10/18 (run_tests 13/13, runner smoke 2/2); teammate route verified from scratch in a clean directory with the module R and an empty cache: job 32158332, 46 min incl. the full suite, 543 passed / 0 failed (rstan + psborrow2 via the shared CmdStan) |
 
 ## 6. Reproducibility & reporting (deliverable: code, lockfiles, evaluation report)
 | # | Task | Status | Notes |

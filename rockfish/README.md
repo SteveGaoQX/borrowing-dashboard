@@ -49,5 +49,8 @@ On the laptop, `.env` points the remote runner at that clone (see `.env.example`
 `DYNBORROW_ROCKFISH_JOBS=/scratch4/yxu70/<user>/borrowing-jobs`. The dashboard itself runs on each laptop; it is not hosted.
 Backups (`backup.slurm`) snapshot `/scratch4/yxu70/$USER` into that user's own home directory.
 
+Verified 2026-10-18 exactly this way (clean directory, module R, empty cache, shared CmdStan): job 32158332, 46 min including the
+full test suite, 543 passed / 0 failed; the reference copy is kept at `/scratch4/yxu70/qgao13/teammate-sim/borrowing-dashboard`.
+
 Slurm: account `yxu70`, partition `shared` (qos `normal`, 64-core 256 GB nodes, 36 h limit); `express` (8 h, 128-core
 nodes) for short jobs; `parallel` (3 d) for big grids.
