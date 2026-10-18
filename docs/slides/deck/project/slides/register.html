@@ -1,0 +1,18 @@
+<section id="register" data-transition="fade" style="background:#F6F4EE;color:#1C2433;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#C7612B">Deliverable: versioned method register</p>
+<h2 style="font-family:'Source Serif 4', Georgia, serif;font-size:64px;font-weight:600;line-height:1.1;color:#15213B">Method register</h2>
+</div>
+<table style="font-size:24px;color:#1C2433;border:1px solid #D9D4C7">
+<tr style="background:#ECE8DD"><th style="width:14%;text-align:left;padding:12px 16px">Method</th><th style="width:34%;text-align:left">What sets the borrowing</th><th style="width:22%;text-align:left">Weight reported as</th><th style="width:16%;text-align:left">ESS reported as</th><th style="width:14%;text-align:left">Evidence</th></tr>
+<tr><td style="font-family:'JetBrains Mono', 'Courier New', monospace">NO_BORROW</td><td>Anchor: current control data only</td><td>none</td><td>Beta a + b</td><td>closed form</td></tr>
+<tr style="background:#FFFDF8"><td style="font-family:'JetBrains Mono', 'Courier New', monospace">FULL_POOL</td><td>Anchor: history counted in full</td><td>a0 fixed</td><td>Beta a + b</td><td>closed form</td></tr>
+<tr><td style="font-family:'JetBrains Mono', 'Courier New', monospace">PP_FIXED</td><td>Analyst-set discount a0</td><td>a0 fixed</td><td>Beta a + b</td><td>closed form = BayesPPD</td></tr>
+<tr style="background:#FFFDF8"><td style="font-family:'JetBrains Mono', 'Courier New', monospace">NPP</td><td>Random discount a0 ~ Beta(1,1), normalized</td><td>posterior mean of a0</td><td>Beta a + b at mean a0 (approx.)</td><td>quadrature = BayesPPD, NPP</td></tr>
+<tr><td style="font-family:'JetBrains Mono', 'Courier New', monospace">RMAP</td><td>Random effects across studies; vague component with set weight</td><td>prespecified weight; posterior weight separately</td><td>elir · moment · morita</td><td>RBesT; vignette reproduced</td></tr>
+<tr style="background:#FFFDF8"><td style="font-family:'JetBrains Mono', 'Courier New', monospace">SAM</td><td>Likelihood-ratio test at clinical margin delta</td><td>data-dependent weight</td><td>elir · moment · morita</td><td>SAMprior; formula reproduced</td></tr>
+</table>
+<p style="font-size:26px;line-height:1.4;color:#4A5568">Fourteen further entries carry a status and a reason: implementation needed 6, validation pending 3, deferred 4, research extension 1. A status changes only with validation evidence.</p>
+<p style="position:absolute;left:128px;bottom:64px;font-size:24px;color:#6B7280">Dynamic Borrowing Dashboard · Kickoff · 5 / 12</p>
+<aside>Six methods are executable today. The register records for each one what drives the borrowing, how its weight and effective sample size are defined, and which evidence we have. The remaining fourteen entries are visible with their status and the reason, which is what the brief calls visible support boundaries. The register builds on our earlier verified review of the methods, forty-five code repositories and seventy-two papers.</aside>
+</section>

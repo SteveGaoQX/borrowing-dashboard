@@ -1,0 +1,18 @@
+{
+  "v": 4,
+  "createdOnFiles": {"v": 1, "at": "2026-10-18T00:46:00Z"},
+  "lists": "css",
+  "title": "Dynamic Borrowing Dashboard — Kickoff",
+  "order": ["cover", "why", "scope", "architecture", "register", "labelled", "validation", "oc", "agent", "evaluation", "plan", "risks"],
+  "sections": {
+    "s1": {"description": "The problem and the scope we commit to.", "start": "cover"},
+    "s2": {"description": "How the system is built and how its numbers are validated.", "start": "architecture"},
+    "s3": {"description": "The planning agent, its evaluation, and the plan to December.", "start": "agent"}
+  },
+  "faces": {
+    "source-serif-4": {"family": "Source Serif 4", "href": "https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&display=swap"},
+    "ibm-plex-sans": {"family": "IBM Plex Sans", "href": "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"},
+    "jetbrains-mono": {"family": "JetBrains Mono", "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"}
+  },
+  "designSystems": []
+}

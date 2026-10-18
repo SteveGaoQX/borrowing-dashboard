@@ -1,0 +1,41 @@
+<section id="agent" data-transition="fade" style="background:#F6F4EE;color:#1C2433;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#C7612B">Deliverable: agent plan preview</p>
+<h2 style="font-family:'Source Serif 4', Georgia, serif;font-size:64px;font-weight:600;line-height:1.1;color:#15213B">The planning agent</h2>
+</div>
+<div style="display:flex;gap:48px;align-items:start">
+<div style="width:880px;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<h3 style="font-size:32px;font-weight:600;color:#15213B">One planning conversation</h3>
+<ol style="font-size:26px;line-height:1.45;color:#4A5568">
+<li>describe_dataset: counts, rates, warnings</li>
+<li>list_methods: compatible methods and exclusions</li>
+<li>get_method_doc: assumptions, parameters, evidence</li>
+<li>validate_plan: all problems at once</li>
+<li>submit_plan: structured plan, status draft</li>
+<li>Analyst confirms; engines run; executed calls are compared with the plan</li>
+</ol>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<h3 style="font-size:32px;font-weight:600;color:#15213B">Gates are code, not prompts</h3>
+<ul style="font-size:26px;line-height:1.45;color:#4A5568">
+<li>Only confirmed plans run, and only if the data hash still matches</li>
+<li>Blocking missing specifications stop execution</li>
+<li>Only ready methods; parameters validated against the register</li>
+</ul>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:24px;background:#15213B;border-radius:12px;padding:40px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#E39A5B">First live run · 17 October</p>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:6px"><p style="font-size:84px;font-weight:600;line-height:1;color:#F6F4EE">4</p><p style="font-size:24px;line-height:1.35;color:#C9D3E6">configurations, exactly as requested</p></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:6px"><p style="font-size:84px;font-weight:600;line-height:1;color:#F6F4EE">0</p><p style="font-size:24px;line-height:1.35;color:#C9D3E6">invented parameters</p></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:6px"><p style="font-size:84px;font-weight:600;line-height:1;color:#F6F4EE">4</p><p style="font-size:24px;line-height:1.35;color:#C9D3E6">questions for statistical review</p></div>
+</div>
+<p style="font-size:26px;line-height:1.45;color:#C9D3E6">9 turns, 8 tool calls, 47 seconds, Claude Opus 5.5. All four configurations ran; the executed calls matched the confirmed plan.</p>
+<p style="font-size:26px;line-height:1.45;color:#F6F4EE">One review question pointed at a stale line in our own method register. It was right, and the register was corrected.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;font-size:24px;color:#6B7280">Dynamic Borrowing Dashboard · Kickoff · 9 / 12</p>
+<aside>The agent never computes. Its tools are read-only views of the dataset and the register, and the only way to finish is to submit a plan that passes the same checks the executor will run. In the first live run it reproduced the request exactly, asked four sensible questions, and caught an inconsistency in our documentation.</aside>
+</section>

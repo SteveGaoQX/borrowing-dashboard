@@ -1,0 +1,22 @@
+<section id="why" data-transition="fade" style="background:#F6F4EE;color:#1C2433;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#C7612B">Motivation</p>
+<h2 style="font-family:'Source Serif 4', Georgia, serif;font-size:64px;font-weight:600;line-height:1.1;color:#15213B">The problem</h2>
+</div>
+<div style="display:flex;gap:48px;align-items:start">
+<div style="width:820px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:28px;line-height:1.4;color:#1C2433">Small control arms invite borrowing from past trials. When history and present disagree, pooling pulls the estimate toward the past.</p>
+<table style="font-size:24px;color:#1C2433;border:1px solid #D9D4C7">
+<tr style="background:#ECE8DD"><th style="width:36%;text-align:left;padding:12px 16px">Analysis</th><th style="width:44%;text-align:left">Risk difference (95% CrI)</th><th style="width:20%;text-align:left">P(RD &gt; 0)</th></tr>
+<tr><td>No borrowing</td><td>+0.02 (−0.17, +0.21)</td><td>0.61</td></tr>
+<tr style="background:#FFFDF8"><td>Full pooling</td><td style="color:#C7612B">−0.15 (−0.27, −0.02)</td><td style="color:#C7612B">0.01</td></tr>
+<tr><td>Robust MAP, w = 0.2</td><td>−0.05 (−0.25, +0.17)</td><td>0.32</td></tr>
+<tr style="background:#FFFDF8"><td>SAM, delta = 0.15</td><td>+0.02 (−0.19, +0.21)</td><td>0.59</td></tr>
+</table>
+<p style="font-size:24px;line-height:1.4;color:#6B7280">Synthetic data: true risk difference +0.15; three historical studies with a control rate 20 points above the current control arm.</p>
+</div>
+<img src="/_blob/c967409b0be9bb44e0954eae70e6486b" alt="Forest plot of the risk difference under no borrowing, pooling, fixed and normalized power priors, robust MAP and SAM for the conflicting-history example" style="width:760px;height:560px;object-fit:contain;background:#FFFDF8;border:1px solid #D9D4C7;border-radius:12px">
+</div>
+<p style="position:absolute;left:128px;bottom:64px;font-size:24px;color:#6B7280">Dynamic Borrowing Dashboard · Kickoff · 2 / 12</p>
+<aside>This is our conflicting-history example, generated with a known truth of plus fifteen points. Without borrowing the estimate is noisy but centred; pooling flips the sign and would declare the treatment worse. The adaptive methods sit between, each by a different mechanism. The dashboard exists to make those mechanisms, and their assumptions, visible side by side.</aside>
+</section>

@@ -1,0 +1,24 @@
+<section id="oc" data-transition="fade" style="background:#F6F4EE;color:#1C2433;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#C7612B">Deliverable: scenario generator and evaluation report</p>
+<h2 style="font-family:'Source Serif 4', Georgia, serif;font-size:64px;font-weight:600;line-height:1.1;color:#15213B">Operating characteristics, first pass</h2>
+</div>
+<div style="display:flex;gap:48px;align-items:start">
+<img src="/_blob/62e6b93e12cd8724c7d827e098c25575" alt="Four panels of simulation results: rejection rate, interval coverage, RMSE and mean borrowing weight across six scenarios for six methods" style="width:920px;height:600px;object-fit:contain;background:#FFFDF8;border:1px solid #D9D4C7;border-radius:12px">
+<div style="flex:1;display:flex;flex-direction:column;gap:20px">
+<h3 style="font-size:32px;font-weight:600;line-height:1.25;color:#15213B">Type I error when history is 20 points lower than the current control</h3>
+<table style="font-size:26px;color:#1C2433;border:1px solid #D9D4C7">
+<tr style="background:#ECE8DD"><th style="width:66%;text-align:left;padding:12px 16px">Method</th><th style="width:34%;text-align:left">Rejection rate</th></tr>
+<tr><td>No borrowing</td><td>0.03</td></tr>
+<tr style="background:#FFFDF8"><td>Full pooling</td><td style="color:#C7612B">0.92</td></tr>
+<tr><td>Power prior, a0 = 0.5</td><td style="color:#C7612B">0.81</td></tr>
+<tr style="background:#FFFDF8"><td>Normalized power prior</td><td>0.24</td></tr>
+<tr><td>Robust MAP, w = 0.2</td><td>0.14</td></tr>
+<tr style="background:#FFFDF8"><td>SAM, delta = 0.15</td><td>0.08</td></tr>
+</table>
+<p style="font-size:24px;line-height:1.4;color:#6B7280">500 replicates per scenario (robust MAP 100); Monte Carlo SE up to 0.04; nominal level 0.025. Next: 1,000 or more replicates and a wider scenario grid.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;font-size:24px;color:#6B7280">Dynamic Borrowing Dashboard · Kickoff · 8 / 12</p>
+<aside>The simulator runs the engines in one R process, so a scenario with five hundred replicates takes seconds for the conjugate methods and about half a minute for the MAP prior. The figure separates null from alternative scenarios and concordant from conflicting history. The headline is the familiar one: static borrowing inflates the type I error when the history is optimistic, and the adaptive methods pay for protection with power under agreement.</aside>
+</section>
