@@ -59,5 +59,10 @@ minutes) because `/scratch4/yxu70` is not readable from outside the group. On th
 Verified 2026-10-18 exactly this way (clean directory, module R, empty cache, shared CmdStan): job 32158332, 46 min including the
 full test suite, 543 passed / 0 failed; the reference copy is kept at `/scratch4/yxu70/qgao13/teammate-sim/borrowing-dashboard`.
 
+Two cluster-specific settings in `env.sh` matter for throughput: **renv's sandbox is disabled** (`RENV_CONFIG_SANDBOX_ENABLED=FALSE`;
+with it on, every R start-up rebuilt a private base-R library on /scratch4 and took 30 s to 4 min when many jobs started together,
+2026-10-18), and **BLAS / OpenMP / TBB threads are capped at the job's CPU count** (otherwise each R process spawns one thread per
+core of the node and array tasks crawl).
+
 Slurm: account `yxu70`, partition `shared` (qos `normal`, 64-core 256 GB nodes, 36 h limit); `express` (8 h, 128-core
 nodes) for short jobs; `parallel` (3 d) for big grids.

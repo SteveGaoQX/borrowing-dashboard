@@ -27,6 +27,10 @@ esac
 module load cmake/3.27.7 2>/dev/null || module load cmake 2>/dev/null || true   # RcppParallel's configure needs cmake >= 3.5
 unset R_HOME                                   # the R module exports R_HOME; R's launcher warns about it on every call and ignores it anyway
 export RENV_PATHS_LIBRARY="$PROJECT/engines/renv/library"
+# renv's sandbox (a private copy of the base-R library) is built at every activation; on /scratch4 with many concurrent
+# R processes that took minutes per process ("renv took longer than expected (30 seconds) to activate the sandbox").
+# The project library is complete, so the sandbox adds nothing here. The update / sync checks only print noise in jobs.
+export RENV_CONFIG_SANDBOX_ENABLED=FALSE RENV_CONFIG_UPDATES_CHECK=FALSE RENV_CONFIG_SYNCHRONIZED_CHECK=FALSE
 export RENV_PATHS_CACHE="$SCRATCH/renv-cache"
 export R_LIBS_USER="$RENV_PATHS_LIBRARY"
 export BORROWENGINES_ROOT="$PROJECT/engines"
@@ -35,6 +39,10 @@ export DYNBORROW_LOCAL_STAN=1
 # handshake of a newer make ('invalid --jobserver-auth string fifo:...'). Parallelism comes from R_INSTALL_NCPUS / Ncpus.
 unset MAKEFLAGS
 export R_INSTALL_NCPUS="${SLURM_CPUS_PER_TASK:-4}"
+# One job = the cores Slurm gave it: cap BLAS / OpenMP / TBB threads, otherwise every R process spawns one thread per
+# core of the node and 40 array tasks on one node crawl (and so does every other job on it).
+export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}" OPENBLAS_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}" MKL_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}"
+export RCPP_PARALLEL_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}" STAN_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}"
 # CmdStan: an install under $SCRATCH/cmdstan if present, else the group-readable one under qgao13 (read-only is fine:
 # cmdstanr compiles models next to the .stan file, not inside CmdStan). setup_env installs into CMDSTAN_DIR when neither exists.
 export CMDSTAN_DIR="${CMDSTAN_DIR:-$SCRATCH/cmdstan}"

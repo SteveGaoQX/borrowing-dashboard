@@ -68,6 +68,7 @@ Never commit secrets. Locally, keys live in `.env` (gitignored); in the cloud, i
 7. **SAMprior `summary(mix)`** emits a quantile-precision warning on tiny samples; the SAM engine computes the mixture mean directly instead.
 8. **This Mac cannot compile Stan programs**: `~/.R/Makevars` points at Homebrew LLVM with a missing SDK (`MacOSX26.sdk`), so `rstan::stan_model()` fails at link time (`ld: library not found for -lSystem`, TBB symbol errors). Precompiled packages (RBesT) are unaffected. The commensurate engine therefore runs on Rockfish from the Mac (`site: local_if_stan`); on Linux/CI/Rockfish set `DYNBORROW_LOCAL_STAN=1` to run it locally.
 9. The benchmark runner buffers stdout; per-request JSON files appear in `benchmark/runs/<ts>-<backend>/` as they finish.
+10. **renv sandbox on the cluster.** With the default `RENV_CONFIG_SANDBOX_ENABLED=TRUE`, each R start-up on Rockfish rebuilt renv's sandbox library on /scratch4; under concurrent jobs this took minutes per process ("renv took longer than expected (98 seconds) to activate the sandbox"). `rockfish/env.sh` disables it; do not re-enable. The same file caps BLAS/OpenMP/TBB threads at the job's CPUs.
 
 ## 5. Immediate next steps (in order)
 
