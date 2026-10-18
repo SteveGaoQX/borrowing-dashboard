@@ -60,6 +60,7 @@ def results_table(results: list[dict]) -> pd.DataFrame:
                      "RD basis": rd.get("basis", ""),
                      "weight": None if not w else round(w["value"], 4), "weight definition": w.get("definition", ""),
                      "prior ESS": json.dumps(ess), "P(rules)": "; ".join(f"{d['name']}={d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", [])),
+                     "site": (r.get("provenance", {}).get("executed_on") or "local") + (f" (job {r['provenance'].get('slurm_job_id')})" if r.get("provenance", {}).get("slurm_job_id") else ""),
                      "warnings": " | ".join(r.get("warnings", []))[:160], "status": "ok", "error": ""})
     return pd.DataFrame(rows)
 

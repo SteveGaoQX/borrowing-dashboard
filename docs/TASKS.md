@@ -73,6 +73,14 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 5.8 | Example runs packaged with provenance manifest (RBesT AS data source noted) | done (basic) | `examples/runs/` |
 | 5.9 | Workflow value study: tasks, protocol, timing instrument, qualified reviewers, three arms (scripted R / manual dashboard / agent dashboard) | not started | ask Prof. Xu about reviewers |
 
+## 5b. Cluster execution and backups (added 2026-10-18)
+| # | Task | Status | Notes |
+|---|---|---|---|
+| 5b.1 | Remote execution on Rockfish: job scripts, tar-over-ssh sync, RockfishRunner (submit/poll/fetch, provenance), engine sites, Mac default = rockfish | done (code) | end-to-end plumbing test pending the cluster library (`scripts/smoke_remote.py`) |
+| 5b.2 | Cluster R library (own renv library under /scratch4; CmdStan 2.40 installed; hdbayes 0.2.0, psborrow2 0.0.5.1 installed) | in progress | restore of the Stan stack failed twice (no cmake; MAKEFLAGS jobserver clash) — third run 32153274 running |
+| 5b.3 | Daily Time-Machine-style snapshots of /scratch4/yxu70/qgao13 into ~/backups (14 kept) | done | self-resubmitting job `bd_backup`; first snapshot verified (604 files) |
+| 5b.4 | Dashboard: non-blocking remote runs (queued state, refresh) | not started | runs currently block with a progress bar |
+
 ## 6. Reproducibility & reporting (deliverable: code, lockfiles, evaluation report)
 | # | Task | Status | Notes |
 |---|---|---|---|
