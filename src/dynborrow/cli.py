@@ -19,7 +19,7 @@ app = typer.Typer(add_completion=False, help="Dynamic borrowing dashboard — or
 def validate_dataset(path: Path):
     ds = json.loads(path.read_text())
     try:
-        warnings = check_dataset(ds)
+        warnings = check_dataset(ds, path.parent)
     except SchemaError as e:
         typer.echo(f"INVALID: {e}")
         raise typer.Exit(code=2)

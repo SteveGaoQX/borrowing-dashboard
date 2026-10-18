@@ -59,6 +59,10 @@ Rscript -e 'setwd("engines"); testthat::test_local()'
 LLM credentials are read from the environment only (`ANTHROPIC_*` is not needed for the Claude Agent SDK backend when the
 Claude Code CLI is logged in; `GEMINI_API_KEY` for the Gemini backend). Never commit keys.
 
+## Handoff
+
+Starting in a fresh session (local or cloud)? Read `docs/HANDOFF.md` and run `bash scripts/bootstrap_cloud.sh`.
+
 ## Status
 
 See `docs/STATUS.md` for the current state of each deliverable and `docs/ADR-001-architecture.md` for the design decisions.

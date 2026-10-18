@@ -1,0 +1,74 @@
+# Handoff — how to pick this project up in a fresh session (local or cloud)
+
+Repository: https://github.com/SteveGaoQX/borrowing-dashboard (private). Kickoff deck: https://claude.ai/artifact/JnyBcXMCqD1WjDuNjNaP8z (private; export PPTX/PDF from Share).
+Brief: `docs/brief/`. Decisions: `docs/ADR-001-architecture.md`. Status: `docs/STATUS.md`. Full task list with owners: `docs/TASKS.md`.
+
+## 1. First ten minutes
+
+```bash
+bash scripts/bootstrap_cloud.sh            # what this machine can run: Python, R, compilers, CRAN/PyPI/LLM endpoints, credentials present?
+bash scripts/bootstrap_cloud.sh --setup-python   # create .venv with uv and install the package
+bash scripts/bootstrap_cloud.sh --restore-r      # restore the pinned R library (compiles rstan on Linux: 20–40 min)
+bash scripts/bootstrap_cloud.sh --test           # pytest + testthat (needs both of the above)
+```
+
+What runs where:
+
+| Work | Needs | Cloud session | Local Mac | Rockfish |
+|---|---|---|---|---|
+| schemas, register, orchestrator, agent code, benchmark scorer, docs, slides | Python only | yes | yes | – |
+| R engines, numerical validation, OC simulation | R 4.3+ with renv library (rstan compiled) | only if `--restore-r` succeeds | yes (library already restored) | yes for big grids |
+| live agent runs (Claude backend) | `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or a logged-in `claude` CLI | with the token as a secret | yes | no |
+| live agent runs (Gemini backend) | `GEMINI_API_KEY` | with the key as a secret | yes | – |
+| dashboard click-through | a browser on the same machine | no port preview | yes | no |
+
+Never commit secrets. Locally, keys live in `.env` (gitignored); in the cloud, in the environment's secrets.
+
+## 2. Commands
+
+```bash
+# tests
+.venv/bin/pytest -q tests
+( cd engines && Rscript -e 'testthat::test_dir("tests/testthat")' )
+# deterministic demo on the three example datasets (writes examples/runs/, docs/figures/)
+.venv/bin/python scripts/demo_run.py
+# operating characteristics: 500 reps, rMAP 100, history shifts 0 and +0.20 (args: reps rmap_reps shifts seed)
+.venv/bin/python scripts/run_oc_demo.py 500 100 0,0.20 7 && .venv/bin/python scripts/oc_figure.py
+# live agent smoke test and benchmark
+.venv/bin/python scripts/smoke_agent.py claude
+.venv/bin/python scripts/run_benchmark.py --backend claude            # results under benchmark/runs/<timestamp>-claude/
+# dashboard
+.venv/bin/shiny run --port 8765 dynborrow.app.app:app
+# CLI
+.venv/bin/dynborrow methods | validate-dataset <json> | run <plan.json> <dataset.json>
+```
+
+## 3. Conventions that must hold
+
+- **Engines compute, the agent plans, the analyst confirms.** No LLM output ever becomes a number in a result.
+- **Register statuses change only with validation evidence** written under `validation_evidence` (see `src/dynborrow/register/methods.yaml`, changelog at the top).
+- **Contracts**: `src/dynborrow/schemas/*.json`. A new engine returns the result schema with `basis`, interval `type`, `weight.definition`, `prior_ess[].definition` filled in. Different formulations are different register entries.
+- **Provenance**: Python computes `data_hash` / `config_hash` (canonical JSON, sorted keys); R echoes them. Seeds come from `plan.execution.seed`.
+- **Gates** live in `src/dynborrow/engine/runner.py::gate_plan`; do not bypass them for convenience. `allow_pending=True` is development only and is recorded in the run record.
+- Treatment arm prior Beta(1,1) in every configuration (ADR-001 §6).
+- Commit messages end with the co-author line used so far; keep `renv.lock` and `pyproject.toml` in sync with what you install.
+
+## 4. Known gotchas
+
+1. **renv library path.** The R project is also an R *package*, so renv would relocate the library to `~/Library/Caches` (macOS) or `~/.cache` (Linux). `.Rprofile`, `exec/run.R`, `exec/simulate.R` and the test helper pin `RENV_PATHS_LIBRARY` to `engines/renv/library`. Keep that when adding scripts.
+2. **BayesPPD random a0** uses one independent a0 per historical study; the quadrature reference uses a common a0. They agree only with one historical study; results label the formulation.
+3. **One-sided rule and history direction.** Type I error inflation from pooling shows when historical controls are *lower* than the current control (shift −0.20). With history *higher*, rejection rates drop toward 0 instead.
+4. **Claude CLI login expires.** Symptom: `Failed to authenticate: OAuth session expired` from any `claude -p` or Agent SDK call. Fix: `claude auth login` (local) or a `CLAUDE_CODE_OAUTH_TOKEN` secret (cloud). The desktop-app session can look healthy while the CLI is expired.
+5. **Shiny reactive effects**: never read and set the same `reactive.Value` inside one effect (self-triggering loop); use `with reactive.isolate()` (see `bump()` in `app.py`). Plotly HTML injected via `render.ui` does not execute; plots are server-rendered PNGs.
+6. **psrwe has no unit tests**; validate degenerate cases (`total_borrow = 0`, single stratum) before calling PSCL ready.
+7. **SAMprior `summary(mix)`** emits a quantile-precision warning on tiny samples; the SAM engine computes the mixture mean directly instead.
+8. The benchmark runner buffers stdout; per-request JSON files appear in `benchmark/runs/<ts>-<backend>/` as they finish.
+
+## 5. Immediate next steps (in order)
+
+1. Fix the two annotation/scorer issues from benchmark round 1 (`benchmark/score.py`: match params against *any* configuration of a method; V05 should accept a missing-spec question about the decision probability; X02 should accept a missing-spec/review question instead of requiring the anchor), then re-score the saved plans without re-running the agent.
+2. Add teammates as collaborators; agree the A/B/C split (slide 11, `docs/TASKS.md`).
+3. PSCL route (tasks 2.7–2.10) with a synthetic participant-level generator.
+4. OC suite at ≥1000 replicates over the scenario grid (task 3.4); run large grids on Rockfish.
+5. Held-out benchmark + robustness tests (tasks 4.7–4.8); test the Gemini backend once a key exists.
+6. Dashboard: sensitivity controls with invalidation (5.6); audit report export (5.5).

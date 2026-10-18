@@ -7,6 +7,7 @@ import datetime as dt
 import json
 import uuid
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 from ..provenance import dataset_hash
@@ -34,20 +35,22 @@ class ToolCall:
 class PlanningToolbox:
     """Holds the dataset under analysis and the register; records every tool call; captures the submitted plan."""
 
-    def __init__(self, dataset: dict, register: MethodRegister | None = None, backend_name: str = "unknown", model: str = "unknown"):
+    def __init__(self, dataset: dict, register: MethodRegister | None = None, backend_name: str = "unknown", model: str = "unknown",
+                 dataset_dir: Path | None = None):
         self.dataset = dataset
+        self.dataset_dir = dataset_dir
         self.register = register or MethodRegister()
         self.backend_name = backend_name
         self.model = model
         self.calls: list[ToolCall] = []
         self.submitted_plan: dict | None = None
-        self.data_hash = dataset_hash(dataset)
+        self.data_hash = dataset_hash(dataset, dataset_dir)
 
     # ---- tool implementations -------------------------------------------------------------------------------
     def describe_dataset(self) -> dict:
         ds = self.dataset
         try:
-            warnings = check_dataset(ds)
+            warnings = check_dataset(ds, self.dataset_dir)
             errors: list[str] = []
         except SchemaError as e:
             errors, warnings = [str(e)], []

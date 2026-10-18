@@ -118,7 +118,7 @@ def server(input, output, session):
     def ds_validation():
         ds = req(dataset())
         try:
-            warnings = check_dataset(ds)
+            warnings = check_dataset(ds, dataset_dir())
             items = [ui.tags.li(w) for w in warnings] or [ui.tags.li("no warnings")]
             return ui.div(ui.p("Dataset is valid."), ui.tags.ul(*items))
         except SchemaError as e:
@@ -164,7 +164,7 @@ def server(input, output, session):
     def _example_plan():
         ds = req(dataset())
         s = PlanningSession(ds, _NullBackend(), REGISTER, dataset_dir=dataset_dir())
-        s.plan = example_plan(ds, clinical_margin=0.15)
+        s.plan = example_plan(ds, clinical_margin=0.15, dataset_dir=dataset_dir())
         plan_session.set(s); bump()
         ui.notification_show("Example plan loaded (deterministic, no agent). Review it, then confirm to run.", duration=6)
 

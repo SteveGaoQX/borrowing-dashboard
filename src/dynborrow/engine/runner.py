@@ -15,7 +15,7 @@ from pathlib import Path
 from .. import ENGINES_DIR, RUNS_DIR
 from ..provenance import config_hash, dataset_hash, plan_hash
 from ..register import MethodRegister
-from ..schemas import check_dataset, check_plan, schema_errors
+from ..schemas import check_dataset, check_plan, participant_level_path, schema_errors
 
 RSCRIPT = shutil.which("Rscript") or "/usr/local/bin/Rscript"
 RUN_SCRIPT = ENGINES_DIR / "exec" / "run.R"
@@ -63,7 +63,7 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
     """All deterministic pre-execution checks. Raises ExecutionRefused with the first violated gate."""
     notes: list[str] = []
     check_plan(plan)
-    warnings = check_dataset(dataset)
+    warnings = check_dataset(dataset, dataset_dir)
     notes += [f"dataset warning: {w}" for w in warnings]
     if plan["status"] != "confirmed":
         raise ExecutionRefused(f"gate: plan status is {plan['status']!r}; only confirmed plans execute")
@@ -125,6 +125,23 @@ def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800) -
     return result
 
 
+def _snapshot_participant_level(dataset: dict, dataset_dir: Path | None, run_dir: Path) -> dict:
+    """Copy the participant-level file into the run directory and point the run's dataset copy at it.
+
+    The engines resolve a relative path against the directory of the dataset.json they are given, so a run directory
+    is self-contained; the gate has already checked that this exact file matches the plan's data hash.
+    """
+    pl = dataset.get("participant_level")
+    if not pl:
+        return dataset
+    src = participant_level_path(dataset, dataset_dir)
+    dst = run_dir / src.name
+    shutil.copy2(src, dst)
+    out = copy.deepcopy(dataset)
+    out["participant_level"]["path"] = dst.name
+    return out
+
+
 def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, out_root: Path | None = None,
              allow_pending: bool = False, workers: int = 1, dataset_dir: Path | None = None) -> RunRecord:
     register = register or MethodRegister()
@@ -135,6 +152,7 @@ def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, 
     run_dir.mkdir(parents=True, exist_ok=False)
     rec = RunRecord(run_id=run_id, plan_id=plan["plan_id"], plan_hash=plan_hash(plan), data_hash=dh,
                     started_at=dt.datetime.now().isoformat(), gate_notes=notes, allow_pending=allow_pending)
+    dataset = _snapshot_participant_level(dataset, dataset_dir, run_dir)
     envelopes = [_envelope(c, plan, register, dh) for c in expand_configurations(plan)]
     rec.executed_calls = [{"config_id": e["config"]["config_id"], "method_id": e["config"]["method_id"],
                            "method_version": e["method_version"], "config_hash": e["config_hash"], "params": e["config"]["params"]} for e in envelopes]

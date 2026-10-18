@@ -54,7 +54,8 @@
             "source": {"type": "string", "description": "column with values current / historical"},
             "arm": {"type": "string", "description": "column with values treatment / control"},
             "outcome": {"type": "string", "description": "0/1 column"},
-            "covariates": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+            "covariates": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+            "study": {"type": "string", "description": "optional column of study ids; historical rows must match historical[].study_id"}
           }
         }
       }
@@ -73,6 +74,9 @@
             "p_control": {"type": "number", "minimum": 0, "maximum": 1},
             "p_treatment": {"type": "number", "minimum": 0, "maximum": 1},
             "historical_p": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}},
+            "risk_difference": {"type": "number", "minimum": -1, "maximum": 1},
+            "estimand": {"type": "string", "description": "which population the true rates are marginal over"},
+            "method": {"type": "string", "description": "how the truth was computed"},
             "scenario": {"type": "string"}
           }
         },

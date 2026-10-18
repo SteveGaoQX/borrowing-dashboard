@@ -55,14 +55,14 @@ class PlanningSession:
         return "\n".join(parts)
 
     def draft(self, request_text: str, max_turns: int = 16) -> DraftResult:
-        toolbox = PlanningToolbox(self.dataset, self.register)
+        toolbox = PlanningToolbox(self.dataset, self.register, dataset_dir=self.dataset_dir)
         trace = self.backend.run(system_prompt(), self._user_message(request_text, None, None), toolbox, max_turns=max_turns)
         return self._finish(toolbox, trace, request_text, None)
 
     def revise(self, correction: str, max_turns: int = 16) -> DraftResult:
         if not self.plan:
             raise RuntimeError("no plan to revise")
-        toolbox = PlanningToolbox(self.dataset, self.register)
+        toolbox = PlanningToolbox(self.dataset, self.register, dataset_dir=self.dataset_dir)
         trace = self.backend.run(system_prompt(), self._user_message(self.plan["request"]["text"], self.plan, correction), toolbox, max_turns=max_turns)
         return self._finish(toolbox, trace, self.plan["request"]["text"], correction)
 

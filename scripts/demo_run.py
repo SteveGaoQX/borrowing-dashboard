@@ -37,7 +37,7 @@ def forest_png(results, quantity, path, title, truth=None):
 
 for name in ["synthetic_concordant_v1", "synthetic_conflict_v1", "rbest_as_placebo"]:
     ds_path = EXAMPLES_DIR / "datasets" / f"{name}.json"; ds = json.loads(ds_path.read_text())
-    plan = example_plan(ds, status="confirmed", include_sensitivity=(name != "rbest_as_placebo"))
+    plan = example_plan(ds, status="confirmed", include_sensitivity=(name != "rbest_as_placebo"), dataset_dir=ds_path.parent)
     plan["confirmation"] = {"confirmed_by": "demo", "confirmed_at": "2026-10-17T20:00:00", "plan_hash": "demo"}
     out = EXAMPLES_DIR / "runs" / name
     if out.exists(): shutil.rmtree(out)

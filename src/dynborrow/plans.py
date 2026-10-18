@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import datetime as dt
+from pathlib import Path
 
 from .provenance import dataset_hash
 
 
 def example_plan(dataset: dict, clinical_margin: float = 0.15, a0: float = 0.5, robust_weight: float = 0.2,
                  seed: int = 20261020, n_draws: int = 20000, plan_id: str | None = None, request_text: str | None = None,
-                 include_sensitivity: bool = True, status: str = "draft") -> dict:
+                 include_sensitivity: bool = True, status: str = "draft", dataset_dir: Path | None = None) -> dict:
     """Anchors + fixed PP + NPP + rMAP + SAM on the same estimand, with a superiority rule and an a0 sensitivity grid."""
     has_hist = bool(dataset.get("historical"))
     cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "No borrowing",
@@ -30,7 +31,7 @@ def example_plan(dataset: dict, clinical_margin: float = 0.15, a0: float = 0.5, 
         "schema_version": "0.1", "plan_id": plan_id or f"example-{dataset['dataset_id']}",
         "request": {"text": request_text or "Example plan: compare the executable borrowing methods against the anchors on the same estimand.",
                     "received_at": dt.datetime.now().isoformat(timespec="seconds")},
-        "dataset_ref": {"dataset_id": dataset["dataset_id"], "data_hash": dataset_hash(dataset)},
+        "dataset_ref": {"dataset_id": dataset["dataset_id"], "data_hash": dataset_hash(dataset, dataset_dir)},
         "estimand": {"quantities": ["p_control", "p_treatment", "risk_difference"], "treatment_prior": {"dist": "beta", "a": 1, "b": 1},
                      "control_vague_prior": {"dist": "beta", "a": 1, "b": 1}, "clinical_margin": clinical_margin},
         "configurations": cfgs,
