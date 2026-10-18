@@ -49,6 +49,13 @@ On the laptop, `.env` points the remote runner at that clone (see `.env.example`
 `DYNBORROW_ROCKFISH_JOBS=/scratch4/yxu70/<user>/borrowing-jobs`. The dashboard itself runs on each laptop; it is not hosted.
 Backups (`backup.slurm`) snapshot `/scratch4/yxu70/$USER` into that user's own home directory.
 
+**No yxu70 account?** Ask Prof. Xu to add you to the `yxu70` allocation (PI action in the ARCH portal). Until then everything
+except the R engines runs on the laptop, the non-Stan engines run locally after `renv::restore()`, and CI runs the whole suite
+(including Stan) on every push. If you have a Rockfish account under another PI, the scripts work unchanged: submit with
+`SBATCH_ACCOUNT=<that allocation>` (sbatch's environment variables override the `#SBATCH --account` line) and
+`DYNBORROW_SCRATCH=/scratch4/<that allocation>/$USER`; `setup_env.slurm` then installs CmdStan into your own scratch (about 10 extra
+minutes) because `/scratch4/yxu70` is not readable from outside the group. On the laptop add `DYNBORROW_ROCKFISH_SBATCH="--account=<that allocation>"`.
+
 Verified 2026-10-18 exactly this way (clean directory, module R, empty cache, shared CmdStan): job 32158332, 46 min including the
 full test suite, 543 passed / 0 failed; the reference copy is kept at `/scratch4/yxu70/qgao13/teammate-sim/borrowing-dashboard`.
 
