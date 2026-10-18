@@ -16,6 +16,7 @@ module purge; module load gcc anaconda3/2024.02-1
 source "$(conda info --base)/etc/profile.d/conda.sh"; conda activate RWD_survival
 export RENV_PATHS_LIBRARY=$PROJECT/engines/renv/library
 export BORROWENGINES_ROOT=$PROJECT/engines
+export DYNBORROW_LOCAL_STAN=1
 CMD=$(ls -d /scratch4/yxu70/qgao13/cmdstan/cmdstan-* 2>/dev/null | tail -1); [ -n "$CMD" ] && export CMDSTAN="$CMD"
 cd "$PROJECT/engines"
 echo "{\"slurm_job_id\": \"${SLURM_JOB_ID:-}\", \"node\": \"$(hostname)\", \"started\": \"$(date -Is)\"}" > "$JOB_DIR/job.json"

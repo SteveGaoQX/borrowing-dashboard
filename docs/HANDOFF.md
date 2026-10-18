@@ -62,7 +62,8 @@ Never commit secrets. Locally, keys live in `.env` (gitignored); in the cloud, i
 5. **Shiny reactive effects**: never read and set the same `reactive.Value` inside one effect (self-triggering loop); use `with reactive.isolate()` (see `bump()` in `app.py`). Plotly HTML injected via `render.ui` does not execute; plots are server-rendered PNGs.
 6. **psrwe has no unit tests**; validate degenerate cases (`total_borrow = 0`, single stratum) before calling PSCL ready.
 7. **SAMprior `summary(mix)`** emits a quantile-precision warning on tiny samples; the SAM engine computes the mixture mean directly instead.
-8. The benchmark runner buffers stdout; per-request JSON files appear in `benchmark/runs/<ts>-<backend>/` as they finish.
+8. **This Mac cannot compile Stan programs**: `~/.R/Makevars` points at Homebrew LLVM with a missing SDK (`MacOSX26.sdk`), so `rstan::stan_model()` fails at link time (`ld: library not found for -lSystem`, TBB symbol errors). Precompiled packages (RBesT) are unaffected. The commensurate engine therefore runs on Rockfish from the Mac (`site: local_if_stan`); on Linux/CI/Rockfish set `DYNBORROW_LOCAL_STAN=1` to run it locally.
+9. The benchmark runner buffers stdout; per-request JSON files appear in `benchmark/runs/<ts>-<backend>/` as they finish.
 
 ## 5. Immediate next steps (in order)
 

@@ -28,6 +28,10 @@ run_configuration <- function(envelope, dataset) {
         SAM = engine_sam_samprior(dataset, params, est, exec, rules),
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
         TEST_THEN_POOL = engine_test_then_pool(dataset, params, est, exec, rules),
+        COMMENSURATE = switch(params$engine %||% "rstan",
+          rstan = engine_commensurate_rstan(dataset, params, est, exec, rules),
+          psborrow2 = engine_commensurate_psborrow2(dataset, params, est, exec, rules),
+          stop("unknown engine for COMMENSURATE")),
         stop(sprintf("method '%s' has no executable engine", cfg$method_id)))
       out$status <- "ok"
       out

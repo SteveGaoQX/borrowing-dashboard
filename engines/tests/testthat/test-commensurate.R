@@ -1,0 +1,63 @@
+# Commensurate prior: internal consistency of the rstan engine (degenerate limits), behaviour under conflict,
+# dispatcher round trip, and (where CmdStan + psborrow2 exist, i.e. on Rockfish) the psborrow2 cross-check.
+skip_if_not_installed("rstan")
+skip_if(Sys.getenv("DYNBORROW_LOCAL_STAN") != "1", "Stan models are not compiled on this machine (set DYNBORROW_LOCAL_STAN=1 where R can build them)")
+
+com_est <- example_estimand()
+com_ex <- function(seed = 3) list(seed = seed, n_draws = 6000, credible_level = 0.95)
+fast <- list(mcmc = list(chains = 2, iter = 3000, warmup = 1000))
+conc <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 150, x = 45), list(study_id = "H2", arm = "control", n = 150, x = 46)), xc = 9, nc = 30)
+conf <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 150, x = 105), list(study_id = "H2", arm = "control", n = 150, x = 104)), xc = 9, nc = 30)
+
+test_that("fixed-tau limits reproduce pooling and no borrowing within Monte Carlo error", {
+  # tau huge: alpha_c == alpha_ext, i.e. a single control log-odds fitted to current + external controls
+  pooled_data <- example_dataset(hist = list(), xc = 9 + 91, nc = 30 + 300)
+  # no-external comparison: same program with n_h = 0 and tau irrelevant
+  lone_data <- example_dataset(hist = list(), xc = 9, nc = 30)
+  r_big <- engine_commensurate_rstan(conc, c(fast, list(tau_fixed = 1e6)), com_est, com_ex())
+  r_pool <- engine_commensurate_rstan(pooled_data, c(fast, list(tau_fixed = 1e6)), com_est, com_ex(4))   # n_h = 0 branch
+  r_small <- engine_commensurate_rstan(conc, c(fast, list(tau_fixed = 1e-6)), com_est, com_ex())
+  r_lone <- engine_commensurate_rstan(lone_data, c(fast, list(tau_fixed = 1e-6)), com_est, com_ex(4))
+  expect_lt(abs(r_big$estimates$p_control$mean - r_pool$estimates$p_control$mean), 0.01)
+  expect_lt(abs(r_small$estimates$p_control$mean - r_lone$estimates$p_control$mean), 0.015)
+  expect_lt(r_big$estimates$p_control$sd, r_small$estimates$p_control$sd)
+})
+
+test_that("estimated tau: more borrowing under agreement than under conflict; p_c between the anchors", {
+  r1 <- engine_commensurate_rstan(conc, fast, com_est, com_ex())
+  r2 <- engine_commensurate_rstan(conf, fast, com_est, com_ex())
+  expect_equal(r1$borrowing$weight$definition, "commensurate_tau_posterior_median")
+  expect_gt(r1$borrowing$weight$value, r2$borrowing$weight$value)
+  expect_lt(r1$estimates$p_control$sd, r2$estimates$p_control$sd)
+  # conflict: current control 30% vs external 70% -> p_c stays nearer the current data than the external rate
+  expect_lt(r2$estimates$p_control$mean, 0.5)
+  expect_gt(r1$estimates$p_control$mean, 0.25); expect_lt(r1$estimates$p_control$mean, 0.33)
+  expect_true(is.finite(r1$borrowing$conflict_diagnostics$max_rhat))
+})
+
+test_that("dispatcher runs COMMENSURATE and the result carries decision probabilities and MCMC diagnostics", {
+  env <- list(config = list(config_id = "com", method_id = "COMMENSURATE", role = "comparator", params = fast, label = "commensurate"),
+              estimand = com_est, execution = com_ex(), decision_rules = list(list(name = "sup", quantity = "risk_difference", direction = "greater", threshold = 0, probability = 0.975)),
+              data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.0")
+  r <- run_configuration(env, conc)
+  expect_equal(r$status, "ok")
+  expect_equal(r$decision_probabilities[[1]]$name, "sup")
+  expect_equal(r$estimates$p_control$basis, "mcmc")
+  expect_true(all(c("tau_posterior_median", "logit_gap_posterior_mean", "divergent_transitions") %in% names(r$borrowing$conflict_diagnostics)))
+  expect_error(engine_commensurate_rstan(example_dataset(hist = list()), fast, com_est, com_ex()), "requires at least one")
+})
+
+test_that("psborrow2 (CmdStan) agrees with the rstan engine on the same model", {
+  skip_if_not_installed("psborrow2"); skip_if_not_installed("cmdstanr")
+  skip_if(is.null(tryCatch(cmdstanr::cmdstan_path(), error = function(e) NULL)), "CmdStan not available")
+  p <- list(mcmc = list(chains = 4, iter = 6000, warmup = 1000), baseline_prior = list(dist = "normal", mean = 0, sd = 10),
+            trt_prior = list(dist = "normal", mean = 0, sd = 10), tau_prior = list(dist = "gamma", shape = 0.001, rate = 0.001))
+  for (d in list(conc, conf)) {
+    a <- engine_commensurate_rstan(d, p, com_est, com_ex(21))
+    b <- engine_commensurate_psborrow2(d, p, com_est, com_ex(21))
+    expect_lt(abs(a$estimates$p_control$mean - b$estimates$p_control$mean), 0.01)
+    expect_lt(abs(a$estimates$risk_difference$mean - b$estimates$risk_difference$mean), 0.012)
+    expect_lt(abs(a$estimates$p_control$sd - b$estimates$p_control$sd), 0.01)
+    expect_lt(abs(log(a$borrowing$weight$value) - log(b$borrowing$weight$value)), 0.5)  # tau posterior median, heavy-tailed
+  }
+})

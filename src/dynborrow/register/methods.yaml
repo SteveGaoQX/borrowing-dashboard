@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-10-17"
 changelog:
+  - "2026-10-18: COMMENSURATE implementation_needed -> validation_pending (rstan engine + psborrow2 cross-check engine written; waiting for the Rockfish cross-check)"
   - "2026-10-18: TEST_THEN_POOL implementation_needed -> ready (base-R engine, Wilson/Newcombe intervals, reference checks)"
   - "2026-10-17: PSCL implementation_needed -> ready (psrwe adapter v1.0, diagnostics, validation against pscl_reference)"
   - "2026-10-17: NPP, RMAP, SAM promoted validation_pending -> ready after the cross-checks listed under validation_evidence"
@@ -277,16 +278,45 @@ methods:
     data_requirements: {participant_level: true}
 
   - method_id: COMMENSURATE
-    name: Commensurate prior
+    name: Hierarchical commensurate prior (control-baseline commensurability)
     family: hierarchical
     review_row: A4
-    version: "0.0"
-    status: implementation_needed
+    version: "1.0"
+    status: validation_pending
     endpoints: [binary]
-    reason: >
-      Four incompatible definitions across hdbayes, psborrow2, psBayesborrow and Murray/Hobbs/Carlin; hdbayes and
-      psborrow2 require CmdStan. An adapter must name which definition it implements.
-    data_requirements: {historical_studies: ">=1"}
+    references:
+      - Hobbs, Carlin, Mandrekar, Sargent (2011) Hierarchical commensurate and power prior models for adaptive incorporation of historical information in clinical trials. Biometrics 67:1047-1056.
+      - Viele et al. (2014) Use of historical control data for assessing treatment effects in clinical trials. Pharmaceutical Statistics 13:41-54.
+      - psborrow2 (Roche/Genentech, CRAN): logistic model with a hierarchical commensurate prior on the control baseline.
+    model: >
+      Logistic model with separate control log-odds for the external cohort (alpha_ext) and the current trial (alpha_c)
+      and an unborrowed treatment log-odds ratio beta: logit p_ext = alpha_ext, logit p_c = alpha_c, logit p_t = alpha_c + beta.
+      The commensurate prior alpha_c ~ N(alpha_ext, 1/tau) ties the two baselines with precision tau ~ Gamma(shape, rate);
+      a large posterior tau means the current control is pulled toward the external controls, a small one means little
+      borrowing. Historical studies are pooled into one external cohort (as in psborrow2). This is the psborrow2
+      formulation (one scalar precision on the baseline); hdbayes' per-coefficient spike-and-slab commensurate prior is
+      a different formulation and would be a separate entry.
+    weight_definition: commensurate_tau_posterior_median (precision of the commensurability prior; larger = more borrowing; not a 0-1 weight)
+    ess_definition: none (no closed-form prior ESS; report tau and the posterior logit gap alpha_c - alpha_ext instead)
+    data_requirements: {historical_studies: ">=1", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        tau_prior: {type: object, properties: {dist: {const: gamma}, shape: {type: number, exclusiveMinimum: 0}, rate: {type: number, exclusiveMinimum: 0}}, default: {dist: gamma, shape: 0.001, rate: 0.001}}
+        baseline_prior: {type: object, properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 10}, description: "prior on the external control log-odds"}
+        trt_prior: {type: object, properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 10}, description: "prior on the treatment log-odds ratio"}
+        tau_fixed: {type: number, minimum: 0, default: 0, description: "0 = estimate tau; a positive value holds tau fixed (rstan engine only; used for degenerate checks)"}
+        engine: {enum: [rstan, psborrow2], default: rstan}
+        mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.95}}}
+    engines:
+      - {name: rstan, package: rstan, function: "sampling(engines/inst/stan/commensurate_logit.stan)", site: local_if_stan, note: "our own Stan program, compiled once and cached; primary. Runs locally where R can compile Stan models (set DYNBORROW_LOCAL_STAN=1: CI, Linux, Rockfish), otherwise on Rockfish"}
+      - {name: psborrow2, package: psborrow2, function: "create_analysis_obj -> borrowing_hierarchical_commensurate -> mcmc_sample", site: rockfish, note: "CmdStan; cross-check engine, runs on Rockfish (ADR-002)"}
+    assumptions: [external controls exchangeable with each other (pooled); the Gamma prior on tau sets how quickly borrowing is withdrawn under conflict and is a design choice to prespecify; priors on the logit scale, so the no-borrowing limit is logit-normal rather than Beta(1,1)]
+    validation_evidence:
+      - "pending: psborrow2 (CmdStan, Rockfish) vs rstan engine on concordant and conflicting data — p_c and RD posterior means within 0.01 (test-commensurate.R, runs where CmdStan exists)"
+      - fixed-tau limits of the rstan engine reproduce the pooled (tau = 1e6) and current-only (tau = 1e-6) fits of the same program within Monte Carlo error; tau posterior larger under agreement than under conflict (test-commensurate.R, 2026-10-18)
+    support_boundaries: [no covariates; treatment effect never borrowed; MCMC (minutes, not seconds) — Rhat and divergences are reported and should be checked; sensitivity to the tau prior must be shown, not assumed]
 
   - method_id: EB_PP
     name: Empirical-Bayes power prior (StudyPrior)

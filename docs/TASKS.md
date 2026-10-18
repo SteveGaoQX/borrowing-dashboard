@@ -17,7 +17,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 1.1 | Register YAML: 20 entries, stable IDs, status labels, params schemas, data requirements, weight/ESS definitions | done | 6 `ready`: NO_BORROW, FULL_POOL, PP_FIXED, NPP, RMAP, SAM |
 | 1.2 | Validation evidence written per ready method | done | corrected 10/17 after the agent flagged a stale "pending" line |
 | 1.3 | Promote further methods with evidence: TEST_THEN_POOL ✅ (10/18: base-R engine, Wilson/Newcombe intervals, reference checks), DISCOUNT_PRIOR (bayesDP, validate), EB_PP (StudyPrior, validate), PS_PP / PS_SAM | in progress | each needs adapter + tests + evidence lines; see docs/ADDING_A_METHOD.md |
-| 1.4 | CmdStan-dependent methods (COMMENSURATE, PS_COMMENSURATE, LEAP) — decide in/out for v1 | design proposed | run them on Rockfish through a remote runner: docs/ADR-002-remote-execution-rockfish.md (open questions listed there); still confirm scope with Prof. Xu |
+| 1.4 | CmdStan-dependent methods: COMMENSURATE implemented 10/18 (own Stan program via rstan locally; psborrow2 cross-check on Rockfish, status validation_pending until it runs); PS_COMMENSURATE, LEAP still open | in progress | run them on Rockfish through a remote runner: docs/ADR-002-remote-execution-rockfish.md (open questions listed there); still confirm scope with Prof. Xu |
 | 1.5 | "How to add a method" guide (adapter template, register entry, tests, status rules) | done | docs/ADDING_A_METHOD.md (10/18) |
 
 ## 2. Statistical engines & numerical validation (deliverable: validated adapters, validation suite)

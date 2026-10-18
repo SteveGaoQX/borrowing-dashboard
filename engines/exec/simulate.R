@@ -26,6 +26,7 @@ engine_for <- function(cfg) {
     RMAP = function(d, est, ex, rules) engine_rmap_rbest(d, p, est, ex, rules),
     SAM = function(d, est, ex, rules) engine_sam_samprior(d, p, est, ex, rules),
     TEST_THEN_POOL = function(d, est, ex, rules) engine_test_then_pool(d, p, est, ex, rules),
+    COMMENSURATE = function(d, est, ex, rules) engine_commensurate_rstan(d, p, est, ex, rules),
     stop("no simulation engine for ", cfg$method_id))
 }
 

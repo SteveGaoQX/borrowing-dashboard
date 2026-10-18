@@ -30,3 +30,5 @@ runs/
 .Renviron
 # os
 .DS_Store
+# rstan compiled model cache
+engines/inst/stan/*.rds

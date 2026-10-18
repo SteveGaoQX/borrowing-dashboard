@@ -49,9 +49,13 @@ class Method:
 
     def site_for(self, engine_name: str | None) -> str:
         """Execution site of an engine ('local' default, or 'rockfish' for CmdStan-dependent engines)."""
+        import os
         for e in self.engines:
             if engine_name is None or e.get("name") == engine_name:
-                return e.get("site", "local")
+                site = e.get("site", "local")
+                if site == "local_if_stan":
+                    return "local" if os.environ.get("DYNBORROW_LOCAL_STAN") == "1" else "rockfish"
+                return site
         return "local"
 
     def doc(self) -> dict:

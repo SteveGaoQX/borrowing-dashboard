@@ -12,16 +12,19 @@
 set -uo pipefail
 PROJECT=/scratch4/yxu70/qgao13/borrowing-dashboard
 module purge; module load gcc anaconda3/2024.02-1
+module load cmake 2>/dev/null || true   # RcppParallel's configure needs cmake >= 3.5 (not in the conda env)
 source "$(conda info --base)/etc/profile.d/conda.sh"; conda activate RWD_survival
 export RENV_PATHS_LIBRARY=$PROJECT/engines/renv/library
 export RENV_PATHS_CACHE=/scratch4/yxu70/qgao13/renv-cache
 export MAKEFLAGS=-j${SLURM_CPUS_PER_TASK:-4}
 export R_LIBS_USER=$RENV_PATHS_LIBRARY
+export DYNBORROW_LOCAL_STAN=1
 export CMDSTAN_DIR=/scratch4/yxu70/qgao13/cmdstan
 mkdir -p "$RENV_PATHS_LIBRARY" "$RENV_PATHS_CACHE" "$CMDSTAN_DIR"
 cd "$PROJECT/engines"
-echo "== R: $(which R) $(R --version | head -1)"; echo "== node: $(hostname)  cpus: ${SLURM_CPUS_PER_TASK:-?}"
-REPOS='c(PPM = "https://packagemanager.posit.co/cran/__linux__/rhel8/latest", CRAN = "https://cloud.r-project.org")'
+echo "== R: $(which R) $(R --version | head -1)"; echo "== cmake: $(command -v cmake || echo MISSING) $(cmake --version 2>/dev/null | head -1)"; echo "== node: $(hostname)  cpus: ${SLURM_CPUS_PER_TASK:-?}"
+# CRAN first: on 2026-10-18 the compute node could not read PPM's package index, and every package built from source anyway.
+REPOS='c(CRAN = "https://cloud.r-project.org", PPM = "https://packagemanager.posit.co/cran/__linux__/rhel8/latest")'
 echo "== 1/4 renv restore"
 Rscript -e "options(repos = $REPOS); if (!requireNamespace('renv', quietly = TRUE)) install.packages('renv'); renv::restore(prompt = FALSE, repos = $REPOS)" || echo "!! renv restore reported errors (see above)"
 echo "== 2/4 CmdStan"

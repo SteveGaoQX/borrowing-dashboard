@@ -21,6 +21,8 @@ jobs:
       # Posit Package Manager Linux binaries: rstan and friends install in minutes instead of compiling for 20-40.
       RENV_CONFIG_PPM_ENABLED: "TRUE"
       R_LOCKFILE_VERSION: "4.5.1"
+      # Linux toolchain compiles Stan programs; enables the rstan-based tests and local execution of the commensurate engine
+      DYNBORROW_LOCAL_STAN: "1"
     steps:
       - uses: actions/checkout@v4
 

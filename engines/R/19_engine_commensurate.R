@@ -1,0 +1,107 @@
+# Commensurate prior (psborrow2 formulation): one precision tau ties the current control log-odds to the external
+# control log-odds; the treatment effect is never borrowed. Primary engine: our own Stan program via rstan
+# (compiled once, cached next to the .stan file). Cross-check engine: psborrow2 (CmdStan; runs on Rockfish).
+
+commensurate_stan_model <- function() {
+  file <- file.path(engines_root(), "inst", "stan", "commensurate_logit.stan")
+  if (!file.exists(file)) stop("Stan program not found: ", file)
+  need_package("rstan")
+  rstan::stan_model(file = file, model_name = "commensurate_logit", auto_write = TRUE)
+}
+
+commensurate_params <- function(params) {
+  list(baseline_prior = params$baseline_prior %||% list(dist = "normal", mean = 0, sd = 10),
+       trt_prior = params$trt_prior %||% list(dist = "normal", mean = 0, sd = 10),
+       tau_prior = params$tau_prior %||% list(dist = "gamma", shape = 0.001, rate = 0.001),
+       tau_fixed = params$tau_fixed %||% 0,
+       mcmc = params$mcmc %||% list())
+}
+
+commensurate_summarise <- function(draws, dataset, estimand, execution, rules, engine, tau_prior, tau_fixed, hc, extra_diag = list()) {
+  # draws: data.frame with columns p_control, p_treatment, p_external, risk_difference, tau, alpha_c, alpha_ext, beta_trt
+  level <- execution$credible_level %||% 0.95
+  est <- list(p_control = draw_summary(draws$p_control, level, basis = "mcmc"),
+              p_treatment = draw_summary(draws$p_treatment, level, basis = "mcmc"),
+              risk_difference = draw_summary(draws$risk_difference, level, basis = "mcmc"))
+  dp <- decision_probs(rules, list(p_control = draws$p_control, p_treatment = draws$p_treatment, risk_difference = draws$risk_difference))
+  tau_q <- stats::quantile(draws$tau, c(0.05, 0.5, 0.95))
+  list(estimates = est, decision_probabilities = dp,
+       borrowing = list(
+         weight = list(value = unname(tau_q[[2]]), definition = "commensurate_tau_posterior_median",
+                       note = sprintf("posterior median of the commensurability precision tau (90%% interval %.3g to %.3g); larger = control log-odds pulled harder toward the external log-odds; not a 0-1 weight",
+                                      tau_q[[1]], tau_q[[3]])),
+         conflict_diagnostics = c(list(tau_posterior_median = unname(tau_q[[2]]), tau_posterior_q05 = unname(tau_q[[1]]), tau_posterior_q95 = unname(tau_q[[3]]),
+                                       tau_prior = if (tau_fixed > 0) list(fixed = tau_fixed) else tau_prior,
+                                       logit_gap_posterior_mean = mean(draws$alpha_c - draws$alpha_ext),
+                                       p_external_posterior_mean = mean(draws$p_external),
+                                       n_external_pooled = sum(hc$n), n_historical_studies = hc$H), extra_diag),
+         prior_description = sprintf("commensurate prior: alpha_c ~ N(alpha_ext, 1/tau), %s; external controls from %d stud%s pooled into one cohort; treatment effect not borrowed",
+                                     if (tau_fixed > 0) sprintf("tau fixed at %g", tau_fixed) else sprintf("tau ~ Gamma(shape %g, rate %g)", tau_prior$shape, tau_prior$rate),
+                                     hc$H, if (hc$H == 1) "y" else "ies")),
+       mc_se_mean_rd = stats::sd(draws$risk_difference) / sqrt(nrow(draws)),
+       engine = engine)
+}
+
+engine_commensurate_rstan <- function(dataset, params, estimand, execution, rules = list()) {
+  hc <- hist_counts(dataset)
+  if (hc$H == 0) stop("COMMENSURATE requires at least one historical study")
+  pr <- commensurate_params(params)
+  mc <- pr$mcmc
+  chains <- as.integer(mc$chains %||% 4); iter <- as.integer(mc$iter %||% 3000); warmup <- as.integer(mc$warmup %||% 1000)
+  stan_data <- list(n_c = dataset$current$control$n, x_c = dataset$current$control$x,
+                    n_t = dataset$current$treatment$n, x_t = dataset$current$treatment$x,
+                    n_h = sum(hc$n), x_h = sum(hc$x),
+                    mu0 = pr$baseline_prior$mean, sd0 = pr$baseline_prior$sd, sd_trt = pr$trt_prior$sd,
+                    tau_a = pr$tau_prior$shape, tau_b = pr$tau_prior$rate, tau_fixed = pr$tau_fixed)
+  mod <- commensurate_stan_model()
+  fit <- rstan::sampling(mod, data = stan_data, chains = chains, iter = iter, warmup = warmup, seed = execution$seed,
+                         refresh = 0, control = list(adapt_delta = mc$adapt_delta %||% 0.95))
+  pars <- c("p_control", "p_treatment", "p_external", "risk_difference", "tau", "alpha_c", "alpha_ext", "beta_trt")
+  draws <- as.data.frame(rstan::extract(fit, pars = pars, permuted = TRUE))
+  sm <- rstan::summary(fit, pars = c("alpha_c", "alpha_ext", "beta_trt", "tau"))$summary
+  diag <- list(max_rhat = max(sm[, "Rhat"], na.rm = TRUE), min_n_eff = min(sm[, "n_eff"], na.rm = TRUE),
+               divergent_transitions = sum(sapply(rstan::get_sampler_params(fit, inc_warmup = FALSE), function(m) sum(m[, "divergent__"]))),
+               chains = chains, iter = iter, warmup = warmup)
+  out <- commensurate_summarise(draws, dataset, estimand, execution, rules,
+                                engine_meta("rstan", "rstan", "sampling(commensurate_logit.stan)"), pr$tau_prior, pr$tau_fixed, hc, diag)
+  warns <- character()
+  if (is.finite(diag$max_rhat) && diag$max_rhat > 1.05) warns <- c(warns, sprintf("max Rhat %.3f > 1.05", diag$max_rhat))
+  if (diag$divergent_transitions > 0) warns <- c(warns, sprintf("%d divergent transitions", diag$divergent_transitions))
+  out$warnings <- warns
+  out
+}
+
+# psborrow2 engine (CmdStan). Expands counts to one row per patient as psborrow2 expects.
+engine_commensurate_psborrow2 <- function(dataset, params, estimand, execution, rules = list()) {
+  need_package("psborrow2"); need_package("cmdstanr")
+  hc <- hist_counts(dataset)
+  if (hc$H == 0) stop("COMMENSURATE requires at least one historical study")
+  pr <- commensurate_params(params)
+  if (pr$tau_fixed > 0) stop("psborrow2 estimates tau; tau_fixed is only supported by the rstan engine")
+  mc <- pr$mcmc
+  chains <- as.integer(mc$chains %||% 4); iter <- as.integer(mc$iter %||% 3000); warmup <- as.integer(mc$warmup %||% 1000)
+  rows <- function(n, x, trt, ext) if (n > 0) data.frame(y = c(rep(1L, x), rep(0L, n - x)), trt = trt, ext = ext) else NULL
+  df <- rbind(rows(dataset$current$control$n, dataset$current$control$x, 0L, 0L),
+              rows(dataset$current$treatment$n, dataset$current$treatment$x, 1L, 0L),
+              rows(sum(hc$n), sum(hc$x), 0L, 1L))
+  dm <- psborrow2::create_data_matrix(df, outcome = "y", trt_flag_col = "trt", ext_flag_col = "ext")
+  an <- psborrow2::create_analysis_obj(
+    data_matrix = dm,
+    outcome = psborrow2::outcome_bin_logistic("y", baseline_prior = psborrow2::prior_normal(pr$baseline_prior$mean, pr$baseline_prior$sd)),
+    borrowing = psborrow2::borrowing_hierarchical_commensurate("ext", tau_prior = psborrow2::prior_gamma(pr$tau_prior$shape, pr$tau_prior$rate)),
+    treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(pr$trt_prior$mean, pr$trt_prior$sd)),
+    quiet = TRUE)
+  fit <- psborrow2::mcmc_sample(an, iter_warmup = warmup, iter_sampling = iter - warmup, chains = chains, seed = execution$seed, verbose = FALSE)
+  dr <- posterior::as_draws_df(fit$draws(c("alpha[1]", "alpha[2]", "beta_trt", "tau")))
+  alpha_c <- dr[["alpha[1]"]]; alpha_ext <- dr[["alpha[2]"]]; beta <- dr[["beta_trt"]]
+  draws <- data.frame(alpha_c = alpha_c, alpha_ext = alpha_ext, beta_trt = beta, tau = dr[["tau"]],
+                      p_control = stats::plogis(alpha_c), p_treatment = stats::plogis(alpha_c + beta), p_external = stats::plogis(alpha_ext))
+  draws$risk_difference <- draws$p_treatment - draws$p_control
+  sm <- posterior::summarise_draws(dr, "rhat", "ess_bulk")
+  diag <- list(max_rhat = max(sm$rhat, na.rm = TRUE), min_ess_bulk = min(sm$ess_bulk, na.rm = TRUE), chains = chains, iter = iter, warmup = warmup,
+               cmdstan_version = tryCatch(as.character(cmdstanr::cmdstan_version()), error = function(e) NA_character_))
+  out <- commensurate_summarise(draws, dataset, estimand, execution, rules,
+                                engine_meta("psborrow2", "psborrow2", "create_analysis_obj/borrowing_hierarchical_commensurate/mcmc_sample"), pr$tau_prior, 0, hc, diag)
+  out$warnings <- if (is.finite(diag$max_rhat) && diag$max_rhat > 1.05) sprintf("max Rhat %.3f > 1.05", diag$max_rhat) else character()
+  out
+}
