@@ -1,0 +1,39 @@
+#!/bin/bash
+# Shared environment for the Rockfish job scripts. Sourced by setup_env / run_tests / run_envelope / backup.
+# Works for any member of group yxu70: nothing here is tied to one account.
+#   PROJECT  = the checkout a job was submitted from (sbatch is run from the checkout root), or $PROJECT if preset
+#   SCRATCH  = this user's area on the group allocation (/scratch4/yxu70/$USER); renv cache, CmdStan and job folders live here
+#   R        = DYNBORROW_R=conda -> the personal conda env RWD_survival (Steve's; R 4.4.1); DYNBORROW_R=module -> the
+#              cluster module R/4.4.1-gfbf-2023b (default for everyone else). Auto: conda if ~/.conda/envs/RWD_survival exists.
+PROJECT="${PROJECT:-${SLURM_SUBMIT_DIR:-$(pwd)}}"
+SCRATCH="${DYNBORROW_SCRATCH:-/scratch4/yxu70/$USER}"
+if [ -z "${DYNBORROW_R:-}" ]; then
+  if [ -d "$HOME/.conda/envs/RWD_survival" ]; then DYNBORROW_R=conda; else DYNBORROW_R=module; fi
+fi
+unset R_HOME                                   # a stale R_HOME in the login environment makes R warn and can misroute
+module purge
+case "$DYNBORROW_R" in
+  conda)
+    module load gcc anaconda3/2024.02-1
+    source "$(conda info --base)/etc/profile.d/conda.sh"; conda activate RWD_survival ;;
+  module)
+    module load gfbf/2023b R/4.4.1-gfbf-2023b ;;   # Lmod hierarchy: the toolchain first, then R (GCC 13.2, OpenBLAS)
+  *) echo "DYNBORROW_R must be conda or module (got '$DYNBORROW_R')" >&2; exit 2 ;;
+esac
+module load cmake/3.27.7 2>/dev/null || module load cmake 2>/dev/null || true   # RcppParallel's configure needs cmake >= 3.5
+export RENV_PATHS_LIBRARY="$PROJECT/engines/renv/library"
+export RENV_PATHS_CACHE="$SCRATCH/renv-cache"
+export R_LIBS_USER="$RENV_PATHS_LIBRARY"
+export BORROWENGINES_ROOT="$PROJECT/engines"
+export DYNBORROW_LOCAL_STAN=1
+# Do NOT export MAKEFLAGS=-jN: RcppParallel's bundled TBB build runs an older sub-make that rejects the jobserver
+# handshake of a newer make ('invalid --jobserver-auth string fifo:...'). Parallelism comes from R_INSTALL_NCPUS / Ncpus.
+unset MAKEFLAGS
+export R_INSTALL_NCPUS="${SLURM_CPUS_PER_TASK:-4}"
+# CmdStan: an install under $SCRATCH/cmdstan if present, else the group-readable one under qgao13 (read-only is fine:
+# cmdstanr compiles models next to the .stan file, not inside CmdStan). setup_env installs into CMDSTAN_DIR when neither exists.
+export CMDSTAN_DIR="${CMDSTAN_DIR:-$SCRATCH/cmdstan}"
+CMD=$(ls -d "$CMDSTAN_DIR"/cmdstan-* /scratch4/yxu70/qgao13/cmdstan/cmdstan-* 2>/dev/null | head -1 || true)
+[ -n "$CMD" ] && export CMDSTAN="$CMD"
+mkdir -p "$RENV_PATHS_CACHE" "$PROJECT/rockfish/logs"
+echo "== $(date '+%F %T')  user: $USER  node: $(hostname)  cpus: ${SLURM_CPUS_PER_TASK:-?}  R(${DYNBORROW_R}): $(R --version | head -1)  project: $PROJECT  CMDSTAN: ${CMDSTAN:-none}"

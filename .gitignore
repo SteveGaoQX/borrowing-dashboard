@@ -21,7 +21,8 @@ engines/renv_bootstrap.R
 engines/src/*.o
 engines/src/*.so
 # runs & logs
-logs/
+logs/*
+!rockfish/logs/.gitkeep
 examples/runs/*/raw/
 runs/
 # secrets

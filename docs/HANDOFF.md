@@ -26,7 +26,7 @@ Never commit secrets. Locally, keys live in `.env` (gitignored); in the cloud, i
 
 **Execution site.** `DYNBORROW_DEFAULT_SITE=rockfish` in the Mac's `.env` sends every engine run to Rockfish (decision 2026-10-18: no R compilation on the laptop). The test-suite forces `local`; CI runs local on Linux. `DYNBORROW_FORCE_SITE` overrides everything for one process.
 
-**Teammates / other machines.** Copy `.env.example` to `.env`. Without `DYNBORROW_DEFAULT_SITE` everything runs locally; the Rockfish paths in `rockfish/` and `src/dynborrow/engine/remote.py` are Steve's (`/scratch4/yxu70/qgao13`), so on a machine without that ssh alias the Stan engines (COMMENSURATE) either need `DYNBORROW_LOCAL_STAN=1` with an R toolchain that compiles Stan, or they fail at execution with an ssh error (task 5b.5). Every other ready method runs locally once `renv::restore()` has finished (CI on Ubuntu does exactly this).
+**Teammates / other machines.** Copy `.env.example` to `.env`. Without `DYNBORROW_DEFAULT_SITE` everything runs locally; the job scripts in `rockfish/` work for any member of group yxu70 from their own clone (`rockfish/README.md`, section Teammates); the remote runner's defaults are Steve's paths, override them with `DYNBORROW_ROCKFISH_*` in `.env`. On a machine without Rockfish access the Stan engines (COMMENSURATE) either need `DYNBORROW_LOCAL_STAN=1` with an R toolchain that compiles Stan, or they fail at execution with an ssh error (task 5b.5). Every other ready method runs locally once `renv::restore()` has finished (CI on Ubuntu does exactly this).
 
 ## 2. Commands
 

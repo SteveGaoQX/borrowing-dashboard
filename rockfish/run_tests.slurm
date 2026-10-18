@@ -7,20 +7,14 @@
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
-#SBATCH --output=/scratch4/yxu70/qgao13/borrowing-dashboard/rockfish/logs/%x.%j.out
+#SBATCH --output=rockfish/logs/%x.%j.out
 # Engine self-test + full testthat suite on the cluster, with Stan enabled (rstan compiles, psborrow2 via CmdStan).
-# Usage: sbatch rockfish/run_tests.slurm              (all files)
-#        sbatch --export=ALL,FILTER=commensurate rockfish/run_tests.slurm   (one test file, testthat filter)
+# Submit from the checkout root:  sbatch rockfish/run_tests.slurm
+# One test file only:             sbatch --export=ALL,FILTER=commensurate rockfish/run_tests.slurm
 set -uo pipefail
-PROJECT=/scratch4/yxu70/qgao13/borrowing-dashboard
-module purge; module load gcc anaconda3/2024.02-1
-source "$(conda info --base)/etc/profile.d/conda.sh"; conda activate RWD_survival
-export RENV_PATHS_LIBRARY=$PROJECT/engines/renv/library
-export BORROWENGINES_ROOT=$PROJECT/engines
-export DYNBORROW_LOCAL_STAN=1
-CMD=$(ls -d /scratch4/yxu70/qgao13/cmdstan/cmdstan-* 2>/dev/null | tail -1); [ -n "$CMD" ] && export CMDSTAN="$CMD"
+source "${SLURM_SUBMIT_DIR:-$(pwd)}/rockfish/env.sh"
 cd "$PROJECT/engines"
-echo "== node: $(hostname)  cpus: ${SLURM_CPUS_PER_TASK:-?}  R: $(R --version | head -1)  CMDSTAN: ${CMDSTAN:-none}  filter: ${FILTER:-<all>}"
+echo "== filter: ${FILTER:-<all>}"
 Rscript exec/run.R --selftest || true
 Rscript -e '
   library(testthat)
