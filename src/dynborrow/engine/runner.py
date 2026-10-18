@@ -126,16 +126,28 @@ def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800, s
         data_path.write_text(json.dumps(dataset, indent=1))
     env = dict(os.environ, BORROWENGINES_ROOT=str(ENGINES_DIR))
     notify("RUNNING")
-    proc = subprocess.run([RSCRIPT, str(RUN_SCRIPT), "--envelope", str(env_path), "--data", str(data_path), "--out", str(out_path)],
-                          cwd=str(ENGINES_DIR), env=env, capture_output=True, text=True, timeout=timeout)
-    (run_dir / f"{cid}.stderr.log").write_text(proc.stderr)
-    if not out_path.exists():
+
+    def failed(msg: str) -> dict:
+        notify("FAILED")
         return {"schema_version": "0.1", "config_id": cid, "method_id": envelope["config"]["method_id"],
                 "method_version": envelope["method_version"], "engine": {"name": "none", "package": "borrowengines", "package_version": "0"},
-                "status": "failed", "error": f"R process exited with {proc.returncode}: {proc.stderr[-2000:]}",
+                "status": "failed", "error": msg,
                 "provenance": {"data_hash": envelope["data_hash"], "config_hash": envelope["config_hash"],
                                "seed": envelope["execution"]["seed"], "n_draws": envelope["execution"]["n_draws"],
-                               "r_version": "unknown", "timestamp": dt.datetime.now().isoformat(), "runtime_s": 0.0}}
+                               "r_version": "unknown", "timestamp": dt.datetime.now().isoformat(), "runtime_s": 0.0, "executed_on": "local"}}
+
+    t0 = dt.datetime.now()
+    try:
+        proc = subprocess.run([RSCRIPT, str(RUN_SCRIPT), "--envelope", str(env_path), "--data", str(data_path), "--out", str(out_path)],
+                              cwd=str(ENGINES_DIR), env=env, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:  # a hung engine fails this configuration only; the other configurations still run
+        (run_dir / f"{cid}.stderr.log").write_text(f"timed out after {timeout} s")
+        return failed(f"engine timed out after {timeout} s")
+    except OSError as e:  # Rscript missing or not executable
+        return failed(f"could not start the R engine ({RSCRIPT}): {e}")
+    (run_dir / f"{cid}.stderr.log").write_text(proc.stderr)
+    if not out_path.exists():
+        return failed(f"R process exited with {proc.returncode} after {(dt.datetime.now() - t0).total_seconds():.1f} s: {proc.stderr[-2000:]}")
     result = json.loads(out_path.read_text())
     result.setdefault("provenance", {}).setdefault("executed_on", "local")
     errs = schema_errors(result, "result")

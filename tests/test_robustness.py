@@ -1,0 +1,101 @@
+"""Robustness (task 4.8): failures stay local to one configuration or one tool call and are reported, never raised
+through the run or the dashboard thread."""
+import subprocess
+
+import pytest
+
+from dynborrow.agent.backends.base import LLMBackend
+from dynborrow.agent.orchestrator import PlanningSession
+from dynborrow.agent.tools import PlanningToolbox
+from dynborrow.engine import runner as R
+from dynborrow.engine.remote import RemoteExecutionError
+from dynborrow.register import MethodRegister
+
+
+def _cfg(cid, method, params, role="comparator"):
+    return {"config_id": cid, "method_id": method, "role": role, "params": params, "label": cid}
+
+
+def _two_config_plan(dataset, plan_factory):
+    return plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing"), _cfg("pp50", "PP_FIXED", {"a0": 0.5}, "primary")])
+
+
+def _patched_run(monkeypatch, failing_cid, behaviour):
+    """Replace subprocess.run inside the runner: the configuration whose envelope path names failing_cid misbehaves."""
+    real = R.subprocess.run
+
+    def fake(args, **kw):
+        if any(str(a).endswith(f"{failing_cid}.envelope.json") for a in args):
+            return behaviour(args, kw)
+        return real(args, **kw)
+
+    monkeypatch.setattr(R.subprocess, "run", fake)
+
+
+def test_engine_crash_fails_only_that_configuration(dataset, plan_factory, tmp_path, monkeypatch):
+    _patched_run(monkeypatch, "pp50", lambda args, kw: subprocess.CompletedProcess(args, 1, stdout="", stderr="Error: simulated engine crash"))
+    rec = R.run_plan(_two_config_plan(dataset, plan_factory), dataset, MethodRegister(), out_root=tmp_path)
+    by = {r["config_id"]: r for r in rec.results}
+    assert by["nb"]["status"] == "ok"
+    assert by["pp50"]["status"] == "failed" and "simulated engine crash" in by["pp50"]["error"]
+    assert {c["config_id"] for c in rec.executed_calls} == {"nb", "pp50"}
+    assert (tmp_path / rec.run_id / "record.json").exists()
+
+
+def test_engine_timeout_is_reported_not_raised(dataset, plan_factory, tmp_path, monkeypatch):
+    def hang(args, kw):
+        raise subprocess.TimeoutExpired(cmd=args, timeout=kw.get("timeout"))
+
+    _patched_run(monkeypatch, "pp50", hang)
+    rec = R.run_plan(_two_config_plan(dataset, plan_factory), dataset, MethodRegister(), out_root=tmp_path, workers=2)
+    by = {r["config_id"]: r for r in rec.results}
+    assert by["nb"]["status"] == "ok"
+    assert by["pp50"]["status"] == "failed" and "timed out" in by["pp50"]["error"]
+
+
+def test_missing_r_runtime_is_reported(dataset, plan_factory, tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "RSCRIPT", "/nonexistent/Rscript")
+    rec = R.run_plan(plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing")]), dataset, MethodRegister(), out_root=tmp_path)
+    assert rec.results[0]["status"] == "failed" and "could not start the R engine" in rec.results[0]["error"]
+
+
+def test_remote_failure_is_reported_per_configuration(dataset, plan_factory, tmp_path, monkeypatch):
+    monkeypatch.setenv("DYNBORROW_FORCE_SITE", "rockfish")
+    monkeypatch.setattr(R.RockfishRunner, "check", lambda self: {"host": "login03", "project_ok": True, "library_ok": True, "queued_jobs": 0})
+
+    def boom(self, *a, **k):
+        raise RemoteExecutionError("sbatch: error: Batch job submission failed: Invalid account")
+
+    monkeypatch.setattr(R.RockfishRunner, "run_one", boom)
+    rec = R.run_plan(_two_config_plan(dataset, plan_factory), dataset, MethodRegister(), out_root=tmp_path)
+    assert all(r["status"] == "failed" and "remote execution failed" in r["error"] for r in rec.results)
+    assert all(r["provenance"]["executed_on"] == "rockfish" for r in rec.results)
+    assert any("site check: rockfish reachable" in n for n in rec.gate_notes)
+
+
+def test_tool_exception_is_returned_to_the_agent(dataset, monkeypatch):
+    tb = PlanningToolbox(dataset, MethodRegister())
+    monkeypatch.setattr(tb, "list_methods", lambda: (_ for _ in ()).throw(RuntimeError("register unavailable")))
+    out = tb.dispatch("list_methods", {})
+    assert "error" in out and "register unavailable" in out["error"]
+    assert tb.dispatch("no_such_tool", {})["error"].startswith("unknown tool")
+    assert [c.name for c in tb.calls] == ["list_methods", "no_such_tool"]
+    assert tb.plan is None if hasattr(tb, "plan") else True
+
+
+class _OfflineBackend(LLMBackend):
+    name = "offline"
+    model = "none"
+
+    def run(self, system_prompt, user_message, toolbox, max_turns=16):
+        toolbox.dispatch("describe_dataset", {})
+        raise ConnectionError("LLM endpoint unreachable")
+
+
+def test_backend_failure_yields_error_trace(dataset):
+    s = PlanningSession(dataset, _OfflineBackend())
+    res = s.draft("Compare no borrowing with full pooling.")
+    assert res.plan is None and res.accepted is False
+    assert "LLM endpoint unreachable" in res.trace.error
+    assert res.trace.tool_calls and res.trace.tool_calls[0]["name"] == "describe_dataset" and res.trace.tool_calls[0]["ok"]
+    assert "no plan submitted" in res.summary()

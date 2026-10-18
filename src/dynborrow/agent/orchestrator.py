@@ -56,15 +56,27 @@ class PlanningSession:
 
     def draft(self, request_text: str, max_turns: int = 16) -> DraftResult:
         toolbox = PlanningToolbox(self.dataset, self.register, dataset_dir=self.dataset_dir)
-        trace = self.backend.run(system_prompt(), self._user_message(request_text, None, None), toolbox, max_turns=max_turns)
+        trace = self._run_backend(self._user_message(request_text, None, None), toolbox, max_turns)
         return self._finish(toolbox, trace, request_text, None)
 
     def revise(self, correction: str, max_turns: int = 16) -> DraftResult:
         if not self.plan:
             raise RuntimeError("no plan to revise")
         toolbox = PlanningToolbox(self.dataset, self.register, dataset_dir=self.dataset_dir)
-        trace = self.backend.run(system_prompt(), self._user_message(self.plan["request"]["text"], self.plan, correction), toolbox, max_turns=max_turns)
+        trace = self._run_backend(self._user_message(self.plan["request"]["text"], self.plan, correction), toolbox, max_turns)
         return self._finish(toolbox, trace, self.plan["request"]["text"], correction)
+
+
+    def _run_backend(self, user_message: str, toolbox: PlanningToolbox, max_turns: int) -> AgentTrace:
+        """The backends catch their own errors; this guard covers anything that still escapes (network, SDK, bugs), so a
+        failing LLM backend yields a trace with an error instead of an exception in the dashboard."""
+        try:
+            return self.backend.run(system_prompt(), user_message, toolbox, max_turns=max_turns)
+        except Exception as e:
+            return AgentTrace(backend=getattr(self.backend, "name", "unknown"), model=getattr(self.backend, "model", ""),
+                              tool_calls=[{"name": c.name, "arguments": c.arguments, "ok": not (isinstance(c.result, dict) and "error" in c.result)}
+                                          for c in getattr(toolbox, "calls", [])],
+                              error=f"{type(e).__name__}: {e}")
 
     def _finish(self, toolbox: PlanningToolbox, trace: AgentTrace, request_text: str, correction: str | None) -> DraftResult:
         self.traces.append(trace)
