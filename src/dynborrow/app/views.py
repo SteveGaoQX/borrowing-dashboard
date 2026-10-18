@@ -155,3 +155,100 @@ def weights_png_uri(results: list[dict]) -> str:
     ax.set_ylim(0, 1.18); ax.set_ylabel("weight", fontsize=8); ax.grid(axis="y", alpha=0.3)
     ax.set_title("Borrowing weight by configuration — the definitions differ; read the labels, do not compare values across definitions", fontsize=9)
     return _png_data_uri(fig)
+
+
+# ---- interactive figures (plotly, rendered through shinywidgets) ---------------------------------------------------
+_FONT = dict(family="IBM Plex Sans, system-ui, sans-serif", size=12, color="#15213B")
+_METHOD_COLORS = {"NO_BORROW": "#6B7280", "FULL_POOL": "#111827", "PP_FIXED": "#9CA3AF", "NPP": "#1F5FA8", "RMAP": "#C7612B", "SAM": "#2F855A",
+                  "TEST_THEN_POOL": "#B7791F", "COMMENSURATE": "#7C3AED", "DISCOUNT_PRIOR": "#DB2777", "PSCL": "#0E7490"}
+
+
+def _style(fig: go.Figure, height: int, title: str | None = None) -> go.Figure:
+    fig.update_layout(template="plotly_white", font=_FONT, height=height, margin=dict(l=16, r=16, t=48 if title else 16, b=40),
+                      title=dict(text=title, x=0, xanchor="left", font=dict(size=13, color="#334155")) if title else None,
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", hoverlabel=dict(bgcolor="#15213B", font=dict(color="#F6F4EE", size=12)),
+                      legend=dict(orientation="h", y=-0.18, x=0, font=dict(size=11)))
+    fig.update_xaxes(gridcolor="#ECE9E0", zeroline=False, tickfont=dict(size=11)); fig.update_yaxes(gridcolor="#ECE9E0", zeroline=False, tickfont=dict(size=11))
+    return fig
+
+
+def wilson(x: int, n: int, z: float = 1.959964) -> tuple[float, float]:
+    if n == 0:
+        return (float("nan"), float("nan"))
+    p = x / n; d = 1 + z * z / n; c = (p + z * z / (2 * n)) / d; h = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return (max(0.0, c - h), min(1.0, c + h))
+
+
+def rates_fig(ds: dict) -> go.Figure:
+    """Observed response rates with 95% Wilson intervals: current arms, each historical study, pooled history."""
+    cur = ds["current"]; hist = ds.get("historical", [])
+    rows = [("current treatment", cur["treatment"]["x"], cur["treatment"]["n"], "#1F5FA8"), ("current control", cur["control"]["x"], cur["control"]["n"], "#15213B")]
+    rows += [(f"historical {h['study_id']}", h["x"], h["n"], "#9CA3AF") for h in hist]
+    if hist:
+        rows.append(("historical pooled", sum(h["x"] for h in hist), sum(h["n"] for h in hist), "#C7612B"))
+    labels = [r[0] for r in rows][::-1]; rates = [r[1] / r[2] for r in rows][::-1]; cols = [r[3] for r in rows][::-1]
+    ci = [wilson(r[1], r[2]) for r in rows][::-1]
+    fig = go.Figure(go.Scatter(x=rates, y=labels, mode="markers", marker=dict(size=11, color=cols, line=dict(width=1, color="#fff")),
+                               error_x=dict(type="data", symmetric=False, array=[hi - r for (lo, hi), r in zip(ci, rates)], arrayminus=[r - lo for (lo, hi), r in zip(ci, rates)], thickness=1.6, color="#9CA3AF"),
+                               customdata=[[r[1], r[2]] for r in rows][::-1],
+                               hovertemplate="%{y}<br>%{customdata[0]} / %{customdata[1]} = %{x:.3f}<br>95% Wilson %{error_x.arrayminus:.3f}/%{error_x.array:.3f}<extra></extra>"))
+    fig.update_xaxes(title="observed response rate", range=[0, 1], tickformat=".0%")
+    return _style(fig, 60 * len(rows) + 90)
+
+
+def forest_fig(results: list[dict], quantity: str, truth: float | None = None) -> go.Figure:
+    ok = [r for r in results if r["status"] == "ok"][::-1]
+    labels = [f"{r['config_id']}  ·  {r['method_id']}" for r in ok]
+    means = [point(r["estimates"][quantity]) for r in ok]
+    lo = [r["estimates"][quantity]["interval"]["lower"] for r in ok]; hi = [r["estimates"][quantity]["interval"]["upper"] for r in ok]
+    itypes = [r["estimates"][quantity]["interval"]["type"].replace("_", " ") for r in ok]
+    weights = [((r.get("borrowing") or {}).get("weight") or {}) for r in ok]
+    custom = [[lo[i], hi[i], itypes[i], ("posterior mean" if "mean" in ok[i]["estimates"][quantity] else "estimate"),
+               (f"{w.get('value'):.3f} ({w.get('definition')})" if w and w.get("value") is not None and w.get("definition") not in (None, "none") else "—")] for i, w in enumerate(weights)]
+    fig = go.Figure(go.Scatter(x=means, y=labels, mode="markers", marker=dict(size=11, color=[_METHOD_COLORS.get(r["method_id"], "#1F5FA8") for r in ok], line=dict(width=1, color="#fff")),
+                               error_x=dict(type="data", symmetric=False, array=[h - m for h, m in zip(hi, means)], arrayminus=[m - l for l, m in zip(lo, means)], thickness=1.8, color="#8A94A6"),
+                               customdata=custom, hovertemplate="<b>%{y}</b><br>%{customdata[3]} %{x:.4f}<br>%{customdata[2]} [%{customdata[0]:.4f}, %{customdata[1]:.4f}]<br>weight %{customdata[4]}<extra></extra>"))
+    if quantity == "risk_difference":
+        fig.add_vline(x=0, line=dict(color="#9CA3AF", dash="dot", width=1))
+    if truth is not None:
+        fig.add_vline(x=truth, line=dict(color="#B42318", dash="dash", width=1), annotation_text="truth (synthetic)", annotation_position="top", annotation_font=dict(size=10, color="#B42318"))
+    xt = "risk difference (treatment − control)" if quantity == "risk_difference" else quantity.replace("_", " ")
+    fig.update_xaxes(title=f"{xt} — {point_label(ok)}; {', '.join(sorted(set(itypes)))} interval")
+    return _style(fig, 46 * max(len(ok), 2) + 110)
+
+
+def weights_fig(results: list[dict]) -> go.Figure:
+    ok = [r for r in results if r["status"] == "ok" and (r.get("borrowing", {}).get("weight") or {}).get("definition") in FRACTION_WEIGHTS]
+    fig = go.Figure(go.Bar(x=[r["config_id"] for r in ok], y=[r["borrowing"]["weight"]["value"] for r in ok],
+                           marker_color=[_METHOD_COLORS.get(r["method_id"], "#1F5FA8") for r in ok], marker_line_width=0,
+                           text=[f"{r['borrowing']['weight']['value']:.2f}" for r in ok], textposition="outside", textfont=dict(size=11),
+                           customdata=[[r["method_id"], r["borrowing"]["weight"]["definition"]] for r in ok],
+                           hovertemplate="<b>%{x}</b> (%{customdata[0]})<br>weight %{y:.4f}<br>definition: %{customdata[1]}<extra></extra>"))
+    fig.update_yaxes(range=[0, 1.15], title="weight on the [0, 1] scale")
+    fig.update_xaxes(title="definitions differ by method — hover to read them; values are not comparable across definitions")
+    return _style(fig, 340)
+
+
+def results_display(results: list[dict]) -> pd.DataFrame:
+    """Human-readable version of results_table for the dashboard grid (the CSV export keeps the full table)."""
+    rows = []
+    for r in results:
+        if r["status"] != "ok":
+            rows.append({"configuration": r["config_id"], "method": r["method_id"], "p_control": "failed", "risk difference": (r.get("error") or "")[:80],
+                         "interval": "", "weight": "", "prior ESS": "", "P(rule)": "", "site": "", "warnings": ""})
+            continue
+        e = r["estimates"]; b = r.get("borrowing", {}) or {}
+        pc, rd = e["p_control"], e["risk_difference"]
+        w = b.get("weight") or {}
+        ess = " · ".join(f"{x['definition'].replace('_', ' ')} {x['value']:.1f}" for x in b.get("prior_ess", []) if x.get("value") is not None)
+        prob = "; ".join(f"{d['name']} {d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", []) or [])
+        prob = prob or "; ".join(f"{d['name']} p={d['p_value']:.3f}" for d in r.get("frequentist_decisions", []) or [])
+        prov = r.get("provenance", {}) or {}
+        site = (prov.get("executed_on") or "local") + (f" · job {prov.get('slurm_job_id')}" if prov.get("slurm_job_id") else "")
+        rows.append({"configuration": r["config_id"], "method": r["method_id"],
+                     "p_control": f"{point(pc):.3f}  [{pc['interval']['lower']:.3f}, {pc['interval']['upper']:.3f}]",
+                     "risk difference": f"{point(rd):+.3f}  [{rd['interval']['lower']:+.3f}, {rd['interval']['upper']:+.3f}]",
+                     "interval": f"{int(rd['interval']['level'] * 100)}% {rd['interval']['type'].replace('_', ' ')}" + ("" if "mean" in rd else " (frequentist)"),
+                     "weight": (f"{w['value']:.3f}  {w['definition'].replace('_', ' ')}" if w and w.get("value") is not None and w.get("definition") not in (None, "none") else "—"),
+                     "prior ESS": ess or "—", "P(rule)": prob or "—", "site": site, "warnings": " | ".join(r.get("warnings", []))[:120] or ""})
+    return pd.DataFrame(rows)

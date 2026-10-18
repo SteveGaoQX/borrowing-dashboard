@@ -73,6 +73,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 5.7 | Participant-level import and PSCL diagnostic views | not started | after 2.7–2.9 |
 | 5.8 | Example runs packaged with provenance manifest (RBesT AS data source noted) | done (basic) | `examples/runs/` |
 | 5.9 | Workflow value study: tasks, protocol, timing instrument, qualified reviewers, three arms (scripted R / manual dashboard / agent dashboard) | not started | ask Prof. Xu about reviewers |
+| 5.10 | Dashboard visual redesign: design system (theme.py: tokens, Bootstrap theme via Sass, pills, KPI tiles, stepper, timeline, callouts, empty states), page headers, interactive plotly charts (shinywidgets), data grid for results, method cards + structured documentation | done (10/18) | consistent with the kickoff deck's palette; checked page by page in the browser at 1440x900; Rockfish run + agent explanation exercised through the new UI |
 
 ## 5b. Cluster execution and backups (added 2026-10-18)
 | # | Task | Status | Notes |
