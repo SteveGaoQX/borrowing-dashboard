@@ -1,0 +1,312 @@
+{
+  "scenario": {
+    "scenario_id": "nc60_hetero_eff0.15_shiftp0.20",
+    "seed": 2065,
+    "reps": 1000,
+    "n_treatment": 120,
+    "n_control": 60,
+    "p_treatment": 0.45,
+    "p_control": 0.3,
+    "historical": [
+      {
+        "study_id": "H1",
+        "n": 100,
+        "p": 0.45
+      },
+      {
+        "study_id": "H2",
+        "n": 100,
+        "p": 0.5
+      },
+      {
+        "study_id": "H3",
+        "n": 100,
+        "p": 0.55
+      }
+    ],
+    "design": {
+      "history": "hetero",
+      "note": "hetero = study rates spread -0.05/0/+0.05 around the shifted rate"
+    },
+    "estimand": {
+      "quantities": [
+        "p_control",
+        "p_treatment",
+        "risk_difference"
+      ],
+      "treatment_prior": {
+        "dist": "beta",
+        "a": 1,
+        "b": 1
+      },
+      "control_vague_prior": {
+        "dist": "beta",
+        "a": 1,
+        "b": 1
+      }
+    },
+    "execution": {
+      "n_draws": 4000,
+      "credible_level": 0.95
+    },
+    "rule": {
+      "threshold": 0,
+      "probability": 0.975
+    }
+  },
+  "true_rd": 0.15,
+  "results": [
+    {
+      "config_id": "no_borrow",
+      "method_id": "NO_BORROW",
+      "params": {},
+      "reps": 1000,
+      "fitted": 1000,
+      "failed": 0,
+      "bias_rd": -0.00518105679160383,
+      "rmse_rd": 0.0721371461676522,
+      "sd_rd_estimate": 0.0719868502877417,
+      "bias_pc": 0.00688709677419358,
+      "coverage_rd": 0.958,
+      "coverage_mc_se": 0.00634318531969546,
+      "rejection_rate": 0.513,
+      "rejection_mc_se": 0.0158060431481127,
+      "rejection_is": "power",
+      "rejection_rule": "posterior probability > 0.975",
+      "mean_interval_width": 0.285039511448982,
+      "mean_weight": 0,
+      "weight_definition": "none",
+      "seconds": 2.02617716789246
+    },
+    {
+      "config_id": "full_pool",
+      "method_id": "FULL_POOL",
+      "params": {},
+      "reps": 1000,
+      "fitted": 1000,
+      "failed": 0,
+      "bias_rd": -0.16645572573527,
+      "rmse_rd": 0.174173601857676,
+      "sd_rd_estimate": 0.0512987964823842,
+      "bias_pc": 0.168176795580111,
+      "coverage_rd": 0.1,
+      "coverage_mc_se": 0.00948683298050514,
+      "rejection_rate": 0.009,
+      "rejection_mc_se": 0.00298646948753876,
+      "rejection_is": "power",
+      "rejection_rule": "posterior probability > 0.975",
+      "mean_interval_width": 0.202491804867807,
+      "mean_weight": 1,
+      "weight_definition": "a0_fixed",
+      "seconds": 1.91471147537231
+    },
+    {
+      "config_id": "pp_a0_0.5",
+      "method_id": "PP_FIXED",
+      "params": {
+        "a0": 0.5
+      },
+      "reps": 1000,
+      "fitted": 1000,
+      "failed": 0,
+      "bias_rd": -0.142874677564742,
+      "rmse_rd": 0.151909148979599,
+      "sd_rd_estimate": 0.0516321792723616,
+      "bias_pc": 0.144591981132075,
+      "coverage_rd": 0.262,
+      "coverage_mc_se": 0.0139052508067996,
+      "rejection_rate": 0.028,
+      "rejection_mc_se": 0.0052168956286282,
+      "rejection_is": "power",
+      "rejection_rule": "posterior probability > 0.975",
+      "mean_interval_width": 0.2195522990792,
+      "mean_weight": 0.5,
+      "weight_definition": "a0_fixed",
+      "seconds": 1.95591187477112
+    },
+    {
+      "config_id": "npp",
+      "method_id": "NPP",
+      "params": {
+        "a0_prior": {
+          "dist": "beta",
+          "a": 1,
+          "b": 1
+        },
+        "grid_size": 1001
+      },
+      "reps": 1000,
+      "fitted": 1000,
+      "failed": 0,
+      "bias_rd": -0.0774757493457581,
+      "rmse_rd": 0.109235749793375,
+      "sd_rd_estimate": 0.0770447479678113,
+      "bias_pc": 0.0791945155538207,
+      "coverage_rd": 0.814,
+      "coverage_mc_se": 0.01230463327369,
+      "rejection_rate": 0.133,
+      "rejection_mc_se": 0.0107382959542006,
+      "rejection_is": "power",
+      "rejection_rule": "posterior probability > 0.975",
+      "mean_interval_width": 0.296998214942164,
+      "mean_weight": 0.270365272813504,
+      "weight_definition": "a0_posterior_mean",
+      "seconds": 12.0341868400574
+    },
+    {
+      "config_id": "sam_d0.15",
+      "method_id": "SAM",
+      "params": {
+        "delta": 0.15,
+        "informative_prior": "pooled_beta"
+      },
+      "reps": 1000,
+      "fitted": 1000,
+      "failed": 0,
+      "bias_rd": -0.00977341206102145,
+      "rmse_rd": 0.077965020610829,
+      "sd_rd_estimate": 0.0773887192645148,
+      "bias_pc": 0.0114564622154568,
+      "coverage_rd": 0.941,
+      "coverage_mc_se": 0.00745110730026082,
+      "rejection_rate": 0.495,
+      "rejection_mc_se": 0.0158105977116616,
+      "rejection_is": "power",
+      "rejection_rule": "posterior probability > 0.975",
+      "mean_interval_width": 0.285574165397157,
+      "mean_weight": 0.0598999519234001,
+      "weight_definition": "sam_data_dependent_weight",
+      "seconds": 8.47661638259888
+    },
+    {
+      "config_id": "rmap_w0.2",
+      "method_id": "RMAP",
+      "params": {
+        "tau_prior": {
+          "dist": "HalfNormal",
+          "scale": 0.5
+        },
+        "robust_weight": 0.2,
+        "mcmc": {
+          "chains": 2,
+          "iter": 2000,
+          "warmup": 500
+        }
+      },
+      "reps": 1000,
+      "fitted": 1000,
+      "failed": 0,
+      "bias_rd": -0.0361380148292865,
+      "rmse_rd": 0.0857008951009978,
+      "sd_rd_estimate": 0.0777478748092053,
+      "bias_pc": 0.0378277243082736,
+      "coverage_rd": 0.923,
+      "coverage_mc_se": 0.00843036179532053,
+      "rejection_rate": 0.297,
+      "rejection_mc_se": 0.0144496020706454,
+      "rejection_is": "power",
+      "rejection_rule": "posterior probability > 0.975",
+      "mean_interval_width": 0.297962763026665,
+      "mean_weight": 0.8,
+      "weight_definition": "rmap_prespecified_informative_weight",
+      "seconds": 414.942395210266
+    },
+    {
+      "config_id": "ttp_a0.05",
+      "method_id": "TEST_THEN_POOL",
+      "params": {
+        "alpha_test": 0.05,
+        "test": "chisq"
+      },
+      "reps": 1000,
+      "fitted": 1000,
+      "failed": 0,
+      "bias_rd": -0.0132638888888889,
+      "rmse_rd": 0.0935611059979282,
+      "sd_rd_estimate": 0.0926624850910119,
+      "bias_pc": 0.0141972222222222,
+      "coverage_rd": 0.83,
+      "coverage_mc_se": 0.0118785521003193,
+      "rejection_rate": 0.527,
+      "rejection_mc_se": 0.0157883184665119,
+      "rejection_is": "power",
+      "rejection_rule": "one-sided test, p < 0.025",
+      "mean_interval_width": 0.269813515406569,
+      "mean_weight": 0.161,
+      "weight_definition": "pooling_indicator",
+      "seconds": 0.422046899795532
+    },
+    {
+      "config_id": "commensurate",
+      "method_id": "COMMENSURATE",
+      "params": {
+        "tau_prior": {
+          "dist": "gamma",
+          "shape": 0.001,
+          "rate": 0.001
+        },
+        "mcmc": {
+          "chains": 2,
+          "iter": 1500,
+          "warmup": 500,
+          "adapt_delta": 0.95
+        }
+      },
+      "reps": 1000,
+      "fitted": 1000,
+      "failed": 0,
+      "bias_rd": -0.0306501138470409,
+      "rmse_rd": 0.0860680898900615,
+      "sd_rd_estimate": 0.0804659019701326,
+      "bias_pc": 0.0314118976639951,
+      "coverage_rd": 0.919,
+      "coverage_mc_se": 0.00862780389206894,
+      "rejection_rate": 0.323,
+      "rejection_mc_se": 0.0147875285291356,
+      "rejection_is": "power",
+      "rejection_rule": "posterior probability > 0.975",
+      "mean_interval_width": 0.30020830479325,
+      "mean_weight": 3.32660788981203,
+      "weight_definition": null,
+      "seconds": 315.046594381332
+    },
+    {
+      "config_id": "discount_weibull",
+      "method_id": "DISCOUNT_PRIOR",
+      "params": {
+        "discount_function": "weibull",
+        "alpha_max": 1
+      },
+      "reps": 1000,
+      "fitted": 1000,
+      "failed": 0,
+      "bias_rd": -0.0152904818874479,
+      "rmse_rd": 0.0855508708182405,
+      "sd_rd_estimate": 0.0842154671441964,
+      "bias_pc": 0.0169959912417549,
+      "coverage_rd": 0.869,
+      "coverage_mc_se": 0.0106695360723885,
+      "rejection_rate": 0.501,
+      "rejection_mc_se": 0.0158113566780337,
+      "rejection_is": "power",
+      "rejection_rule": "posterior probability > 0.975",
+      "mean_interval_width": 0.273836360143462,
+      "mean_weight": 0.0844118599727839,
+      "weight_definition": "discount_alpha",
+      "seconds": 2.22032594680786
+    }
+  ],
+  "provenance": {
+    "r_version": "R version 4.4.1 (2024-06-14)",
+    "package_versions": {
+      "RBesT": "1.12.0",
+      "BayesPPD": "1.1.3",
+      "NPP": "0.7.0",
+      "SAMprior": "3.0.0",
+      "psrwe": "3.2.2",
+      "rstan": "2.32.7"
+    },
+    "timestamp": "2026-10-18T14:02:32-0400",
+    "seconds": 759.12055850029
+  }
+}

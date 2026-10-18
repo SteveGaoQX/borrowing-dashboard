@@ -38,7 +38,31 @@ Simulator: `engines/exec/simulate.R` (one R process per scenario, identical repl
   measured imbalance; an outcome drift no covariate explains passes through (type I 0.25 at A = 100).
 - **Full grid** (`examples/oc_full/`, task 3.4): 40 scenarios (effect 0 / +0.15; historical shift -0.20 ... +0.20; homogeneous vs
   heterogeneous history; n_c 30 / 60) x 9 configurations x 1000 replicates, run as a Slurm array on Rockfish
-  (`rockfish/oc_array.slurm`, job 32160924). Results and figures: `examples/oc_full/grid_v1/` — _pending; filled in when the array finishes_.
+  (`rockfish/oc_array.slurm`, job 32160924; 40 tasks, median 9.4 min each, 0 failed fits). Results: `examples/oc_full/grid_v1/oc_summary.csv`
+  (360 rows), figures `oc_rejection_rate.png`, `oc_coverage.png`, `oc_rmse.png` there and `docs/figures/oc_full_nc30_homog.png`.
+  Monte Carlo SE of every rejection rate <= 0.016.
+
+  Type I error (true RD = 0) by historical shift, n_c = 30, homogeneous history, one-sided rule P(RD > 0) > 0.975:
+
+  | configuration | -0.20 | -0.10 | 0 | +0.10 | +0.20 |
+  |---|---|---|---|---|---|
+  | no borrowing | 0.028 | 0.019 | 0.019 | 0.029 | 0.019 |
+  | full pooling | 0.918 | 0.349 | 0.026 | 0.002 | 0.000 |
+  | power prior a0 = 0.5 | 0.796 | 0.255 | 0.019 | 0.002 | 0.000 |
+  | normalized power prior | 0.196 | 0.126 | 0.012 | 0.003 | 0.000 |
+  | robust MAP w = 0.2 | 0.111 | 0.078 | 0.011 | 0.010 | 0.005 |
+  | SAM delta = 0.15 | 0.072 | 0.095 | 0.027 | 0.027 | 0.018 |
+  | test-then-pool alpha = 0.05 | 0.159 | 0.208 | 0.032 | 0.040 | 0.035 |
+  | commensurate prior | 0.095 | 0.062 | 0.013 | 0.018 | 0.008 |
+  | discount prior (Weibull) | 0.140 | 0.223 | 0.031 | 0.026 | 0.019 |
+
+  Power at RD = +0.15 under agreement (shift 0): no borrowing 0.26, full pooling 0.63, power prior 0.58, NPP 0.50, robust MAP 0.43,
+  SAM 0.47, test-then-pool 0.59, commensurate 0.41, discount 0.60. Readings: (i) static borrowing buys power under agreement and
+  pays for it with type I error up to 0.92 when the history is optimistic; (ii) every adaptive method is worst at the *moderate*
+  shift of -0.10, where the conflict is hard to detect — test-then-pool (0.21) and the discount prior (0.22) still pool most of the
+  history there, SAM is near its margin (0.10), robust MAP and commensurate stay below 0.08; (iii) doubling the current control arm
+  (n_c = 60) halves the inflation of the data-adaptive methods; (iv) a +-0.05 spread between the three historical studies changes
+  nothing material at this scale. Coverage and RMSE panels are in the figures.
 
 ## 3. Agent reliability
 

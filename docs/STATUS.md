@@ -15,5 +15,6 @@ Updated 2026-10-18.
 | PSCL (psrwe) covariate route + diagnostics | done: participant-level generator, adapter, diagnostics, validation vs independent implementation; register status ready; OC simulation done (examples/oc_demo_pscl/FINDINGS.md: bias removed under measured imbalance; unmeasured drift passes through, type I up to 0.25); dashboard views (5.7) still open |
 | COMMENSURATE (hierarchical commensurate prior, psborrow2 formulation) | done: own Stan program (rstan) + psborrow2/CmdStan cross-check engine; agreement on concordant and conflicting data (Rockfish job 32154842, 2026-10-18); status ready; executes on Rockfish by default (the Mac does not compile Stan) |
 | DISCOUNT_PRIOR (Bayesian discount prior, bayesDP formulation) | done: analytic engine (exact p_hat by quadrature, conjugate posterior) + bayesDP cross-check engine; agreement on three histories x two discount functions; fixed-alpha limits equal PP_FIXED; status ready (2026-10-18) |
+| OC full grid (task 3.4) | done 10/18: 40 scenarios x 1000 replicates x 9 configurations on Rockfish (array job, ~1 h wall); CSV, figures and headline table in docs/EVALUATION.md |
 | Continuous integration | workflow written (`.github/workflows/ci.yml`), not yet run on GitHub |
 | Kickoff slides (due 2026-10-20 15:00 ET) | outline in docs/slides/outline.md |

@@ -192,16 +192,22 @@ def server(input, output, session):
             ui.notification_show(f"Execution refused or failed: {e}", type="error", duration=15)
             busy.set(""); bump()
 
+    seen = {"exec": None, "explain": None}   # last state reported by the two pollers (so a finished run is announced exactly once)
+
     @reactive.effect
     def _poll_execution():
-        s = plan_session()
+        # Depends on tick(): the run is started by _confirm_run (which bumps), so this effect must wake up on bumps and not
+        # only on a new session; while the background thread runs it re-schedules itself every 5 s and bumps the views.
+        tick(); s = plan_session()
         st = getattr(s, "exec_state", None) if s else None
         if st is None:
             return
         if st["status"] == "running":
+            seen["exec"] = "running"
             reactive.invalidate_later(5)
             bump()
-        elif busy():
+        elif seen["exec"] == "running":
+            seen["exec"] = st["status"]
             busy.set(""); bump()
             if st["status"] == "done" and s.record:
                 rec = s.record
@@ -214,6 +220,8 @@ def server(input, output, session):
     async def _explain():
         s = req(plan_session()); req(s.record)
         try:
+            if isinstance(s.backend, _NullBackend):          # example plan: no agent was involved; use the backend chosen in the sidebar
+                s.backend = make_backend(input.backend())
             s.explain_async()
             busy.set("Explaining results"); bump()
             ui.notification_show("The agent is reading the results; the explanation appears below in about a minute.", duration=6)
@@ -222,14 +230,16 @@ def server(input, output, session):
 
     @reactive.effect
     def _poll_explain():
-        s = plan_session()
+        tick(); s = plan_session()
         st = getattr(s, "explain_state", None) if s else None
         if st is None:
             return
         if st["status"] == "running":
+            seen["explain"] = "running"
             reactive.invalidate_later(5)
             bump()
-        elif busy() == "Explaining results":
+        elif seen["explain"] == "running":
+            seen["explain"] = st["status"]
             busy.set(""); bump()
             if st["status"] != "done":
                 ui.notification_show(f"Explanation failed: {st.get('error')}", type="error", duration=15)
