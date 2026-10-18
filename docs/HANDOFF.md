@@ -40,7 +40,7 @@ Never commit secrets. Locally, keys live in `.env` (gitignored); in the cloud, i
 .venv/bin/python scripts/smoke_agent.py claude
 .venv/bin/python scripts/run_benchmark.py --backend claude            # results under benchmark/runs/<timestamp>-claude/
 # dashboard
-.venv/bin/shiny run --port 8765 dynborrow.app.app:app
+.venv/bin/shiny run --port 8766 dynborrow.app.app:app   # 8765 is taken by another local service on this Mac
 # CLI
 .venv/bin/dynborrow methods | validate-dataset <json> | run <plan.json> <dataset.json>
 ```

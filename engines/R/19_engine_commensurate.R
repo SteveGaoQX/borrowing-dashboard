@@ -2,11 +2,17 @@
 # control log-odds; the treatment effect is never borrowed. Primary engine: our own Stan program via rstan
 # (compiled once, cached next to the .stan file). Cross-check engine: psborrow2 (CmdStan; runs on Rockfish).
 
+# Compiled once per R session: a fresh stan_model() call per fit made rstan recompile ("recompiling to avoid crashing
+# R session") every time, about a minute each. Across processes the rds written by auto_write is reused when its DSO
+# still exists; a cold process pays one compile.
+.commensurate_cache <- new.env(parent = emptyenv())
 commensurate_stan_model <- function() {
+  if (!is.null(.commensurate_cache$model)) return(.commensurate_cache$model)
   file <- file.path(engines_root(), "inst", "stan", "commensurate_logit.stan")
   if (!file.exists(file)) stop("Stan program not found: ", file)
   need_package("rstan")
-  rstan::stan_model(file = file, model_name = "commensurate_logit", auto_write = TRUE)
+  .commensurate_cache$model <- rstan::stan_model(file = file, model_name = "commensurate_logit", auto_write = TRUE)
+  .commensurate_cache$model
 }
 
 commensurate_params <- function(params) {

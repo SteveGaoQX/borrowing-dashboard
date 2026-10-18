@@ -76,8 +76,8 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 ## 5b. Cluster execution and backups (added 2026-10-18)
 | # | Task | Status | Notes |
 |---|---|---|---|
-| 5b.1 | Remote execution on Rockfish: job scripts, tar-over-ssh sync, RockfishRunner (submit/poll/fetch, provenance), engine sites, Mac default = rockfish | done (code) | end-to-end plumbing test pending the cluster library (`scripts/smoke_remote.py`) |
-| 5b.2 | Cluster R library (own renv library under /scratch4; CmdStan 2.40 installed; hdbayes 0.2.0, psborrow2 0.0.5.1 installed) | in progress | restore of the Stan stack failed twice (no cmake; MAKEFLAGS jobserver clash) — third run 32153274 running |
+| 5b.1 | Remote execution on Rockfish: job scripts, tar-over-ssh sync, RockfishRunner (submit/poll/fetch, provenance), engine sites, Mac default = rockfish | done | `scripts/smoke_remote.py` 2026-10-18: run `20261018T110435-a2e1ff`, NO_BORROW / PP_FIXED / RMAP 3/3 ok in 89 s, provenance carries slurm job id + node; dashboard restarted with the Rockfish default |
+| 5b.2 | Cluster R library (own renv library under /scratch4; CmdStan 2.40 installed; cmdstanr 0.9.0, hdbayes 0.2.0, psborrow2 0.0.5.1) | done | job 32153274 completed 2026-10-18 (15 min); first two attempts failed (no cmake; MAKEFLAGS jobserver clash). Full suite with Stan: `rockfish/run_tests.slurm` (job 32154338, result below) |
 | 5b.3 | Daily Time-Machine-style snapshots of /scratch4/yxu70/qgao13 into ~/backups (14 kept) | done | self-resubmitting job `bd_backup`; first snapshot verified (604 files) |
 | 5b.4 | Dashboard: non-blocking remote runs (queued state, refresh) | not started | runs currently block with a progress bar |
 
