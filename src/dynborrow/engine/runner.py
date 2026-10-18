@@ -98,13 +98,19 @@ def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str) -
     }
 
 
-def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800, site: str = "local", run_id: str | None = None) -> dict:
+def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800, site: str = "local", run_id: str | None = None,
+            on_status=None) -> dict:
     cid = envelope["config"]["config_id"]
+    notify = (lambda st: on_status(cid, st)) if on_status else (lambda st: None)
     if site == "rockfish":
         from .remote import RemoteExecutionError, RockfishRunner
         try:
-            return RockfishRunner().run_one(envelope, dataset, run_id or run_dir.name, run_dir / f"{cid}.rockfish")
+            notify("SUBMITTING")
+            res = RockfishRunner().run_one(envelope, dataset, run_id or run_dir.name, run_dir / f"{cid}.rockfish", on_status=notify)
+            notify("DONE" if res.get("status") == "ok" else "FAILED")
+            return res
         except RemoteExecutionError as e:
+            notify("FAILED")
             return {"schema_version": "0.1", "config_id": cid, "method_id": envelope["config"]["method_id"],
                     "method_version": envelope["method_version"], "engine": {"name": "none", "package": "borrowengines", "package_version": "0"},
                     "status": "failed", "error": f"remote execution failed: {e}",
@@ -118,6 +124,7 @@ def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800, s
     if not data_path.exists():
         data_path.write_text(json.dumps(dataset, indent=1))
     env = dict(os.environ, BORROWENGINES_ROOT=str(ENGINES_DIR))
+    notify("RUNNING")
     proc = subprocess.run([RSCRIPT, str(RUN_SCRIPT), "--envelope", str(env_path), "--data", str(data_path), "--out", str(out_path)],
                           cwd=str(ENGINES_DIR), env=env, capture_output=True, text=True, timeout=timeout)
     (run_dir / f"{cid}.stderr.log").write_text(proc.stderr)
@@ -134,6 +141,7 @@ def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800, s
     if errs:
         result["status"] = "failed"
         result["error"] = "result failed schema validation: " + "; ".join(errs)
+    notify("DONE" if result["status"] == "ok" else "FAILED")
     return result
 
 
@@ -155,7 +163,7 @@ def _snapshot_participant_level(dataset: dict, dataset_dir: Path | None, run_dir
 
 
 def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, out_root: Path | None = None,
-             allow_pending: bool = False, workers: int = 1, dataset_dir: Path | None = None) -> RunRecord:
+             allow_pending: bool = False, workers: int = 1, dataset_dir: Path | None = None, on_status=None) -> RunRecord:
     register = register or MethodRegister()
     notes = gate_plan(plan, dataset, register, allow_pending=allow_pending, dataset_dir=dataset_dir)
     dh = dataset_hash(dataset, dataset_dir)
@@ -174,9 +182,9 @@ def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, 
     jobs = list(zip(envelopes, sites))
     if workers > 1:
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            rec.results = list(ex.map(lambda js: run_one(js[0], dataset, run_dir, site=js[1], run_id=run_id), jobs))
+            rec.results = list(ex.map(lambda js: run_one(js[0], dataset, run_dir, site=js[1], run_id=run_id, on_status=on_status), jobs))
     else:
-        rec.results = [run_one(e, dataset, run_dir, site=s, run_id=run_id) for e, s in jobs]
+        rec.results = [run_one(e, dataset, run_dir, site=s, run_id=run_id, on_status=on_status) for e, s in jobs]
     rec.finished_at = dt.datetime.now().isoformat()
     (run_dir / "plan.json").write_text(json.dumps(plan, indent=1))
     (run_dir / "record.json").write_text(json.dumps(rec.to_dict(), indent=1))

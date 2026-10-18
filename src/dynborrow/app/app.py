@@ -183,21 +183,37 @@ def server(input, output, session):
             ui.notification_show("Cannot run: " + "; ".join(issues), type="error", duration=12); return
         try:
             s.confirm(input.analyst() or "analyst")
+            s.execute_async(out_root=RUNS_DIR, workers=4)
             busy.set("Running engines"); bump()
-            with ui.Progress(min=0, max=1) as p:
-                p.set(0.3, message="Running engines", detail="R engines run one configuration at a time")
-                await asyncio.to_thread(lambda: s.execute(out_root=RUNS_DIR, workers=2))
-                p.set(1.0)
-            rec = s.record
-            ui.notification_show(f"run {rec.run_id}: {sum(r['status']=='ok' for r in rec.results)}/{len(rec.results)} configurations ok", duration=8)
+            ui.notification_show("Plan confirmed. Engines are running (remote configurations queue on Rockfish); this page refreshes every 5 s.", duration=6)
         except Exception as e:
             ui.notification_show(f"Execution refused or failed: {e}", type="error", duration=15)
-        finally:
             busy.set(""); bump()
+
+    @reactive.effect
+    def _poll_execution():
+        s = plan_session()
+        st = getattr(s, "exec_state", None) if s else None
+        if st is None:
+            return
+        if st["status"] == "running":
+            reactive.invalidate_later(5)
+            bump()
+        elif busy():
+            busy.set(""); bump()
+            if st["status"] == "done" and s.record:
+                rec = s.record
+                ui.notification_show(f"run {rec.run_id}: {sum(r['status']=='ok' for r in rec.results)}/{len(rec.results)} configurations ok", duration=8)
+            else:
+                ui.notification_show(f"Execution failed: {st.get('error')}", type="error", duration=15)
 
     @render.ui
     def plan_status():
         tick(); s = plan_session()
+        st = getattr(s, "exec_state", None) if s else None
+        if st and st["status"] == "running":
+            rows = [ui.tags.li(f"{cid}: {state}") for cid, state in st["latest"].items()] or [ui.tags.li("submitting…")]
+            return ui.div(ui.p(ui.tags.em(f"Running since {st['started_at'][11:]} — refreshing every 5 s")), ui.tags.ul(*rows))
         if busy():
             return ui.p(ui.tags.em(busy() + "…"))
         if not s or not s.plan:

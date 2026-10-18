@@ -96,11 +96,34 @@ class PlanningSession:
         self.plan["confirmation"] = {"confirmed_by": confirmed_by, "confirmed_at": dt.datetime.now().isoformat(timespec="seconds"), "plan_hash": plan_hash(self.plan)}
         return self.plan
 
-    def execute(self, out_root: Path | None = None, workers: int = 1) -> RunRecord:
+    def execute(self, out_root: Path | None = None, workers: int = 1, on_status=None) -> RunRecord:
         if not self.plan or self.plan.get("status") != "confirmed":
             raise RuntimeError("plan must be confirmed before execution")
-        self.record = run_plan(self.plan, self.dataset, self.register, out_root=out_root, workers=workers, dataset_dir=self.dataset_dir)
+        self.record = run_plan(self.plan, self.dataset, self.register, out_root=out_root, workers=workers, dataset_dir=self.dataset_dir, on_status=on_status)
         return self.record
+
+    def execute_async(self, out_root: Path | None = None, workers: int = 1) -> dict:
+        """Start execution in a background thread; progress is readable from `exec_state` (events per configuration)."""
+        import threading
+        if not self.plan or self.plan.get("status") != "confirmed":
+            raise RuntimeError("plan must be confirmed before execution")
+        state = {"status": "running", "started_at": dt.datetime.now().isoformat(timespec="seconds"), "events": [], "latest": {}, "error": None}
+        self.exec_state = state
+
+        def cb(config_id: str, st: str) -> None:
+            state["events"].append((dt.datetime.now().strftime("%H:%M:%S"), config_id, st))
+            state["latest"][config_id] = st
+
+        def target() -> None:
+            try:
+                self.execute(out_root=out_root, workers=workers, on_status=cb)
+                state["status"] = "done"
+            except Exception as e:  # surfaced in the UI
+                state["status"] = "failed"; state["error"] = f"{type(e).__name__}: {e}"
+            state["finished_at"] = dt.datetime.now().isoformat(timespec="seconds")
+
+        threading.Thread(target=target, daemon=True).start()
+        return state
 
     def correspondence(self) -> dict:
         """Does what ran equal what was confirmed? (configuration ids, methods, parameters after defaults)."""
