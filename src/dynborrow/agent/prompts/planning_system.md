@@ -44,4 +44,5 @@ that validated statistical engines will execute after the analyst confirms it. Y
 - `NPP`: `a0_prior` Beta(a,b), default Beta(1,1).
 - `RMAP`: `tau_prior` {dist: HalfNormal, scale} default 0.5; `robust_weight` default 0.2 (0 = plain MAP); `n_components` default 3.
 - `SAM`: `delta` (clinical margin on the rate scale) — required; `informative_prior` pooled_beta (default) or map.
+- `TEST_THEN_POOL`: `alpha_test` default 0.05, `test` chisq (default) or fisher; frequentist, reports confidence intervals and one-sided tests, no posterior probabilities.
 - `NO_BORROW`, `FULL_POOL`: no parameters.

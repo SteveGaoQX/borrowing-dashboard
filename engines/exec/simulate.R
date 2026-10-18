@@ -25,6 +25,7 @@ engine_for <- function(cfg) {
     NPP = function(d, est, ex, rules) engine_npp_quadrature(d, p, est, ex, rules),
     RMAP = function(d, est, ex, rules) engine_rmap_rbest(d, p, est, ex, rules),
     SAM = function(d, est, ex, rules) engine_sam_samprior(d, p, est, ex, rules),
+    TEST_THEN_POOL = function(d, est, ex, rules) engine_test_then_pool(d, p, est, ex, rules),
     stop("no simulation engine for ", cfg$method_id))
 }
 
@@ -53,7 +54,7 @@ for (cfg in spec$configurations) {
     r <- tryCatch(suppressMessages(suppressWarnings(fn(d, est, ex_i, rules))), error = function(e) NULL)
     if (is.null(r)) { fails <- fails + 1L; next }
     rd_mean[i] <- r$estimates$risk_difference$mean; rd_lo[i] <- r$estimates$risk_difference$interval$lower; rd_hi[i] <- r$estimates$risk_difference$interval$upper
-    pc_mean[i] <- r$estimates$p_control$mean; w[i] <- r$borrowing$weight$value %||% NA_real_; prob[i] <- r$decision_probabilities[[1]]$posterior_probability
+    pc_mean[i] <- r$estimates$p_control$mean; w[i] <- r$borrowing$weight$value %||% NA_real_; prob[i] <- if (length(r$decision_probabilities)) r$decision_probabilities[[1]]$posterior_probability else if (length(r$frequentist_decisions)) 1 - r$frequentist_decisions[[1]]$p_value else NA_real_
   }
   ok <- !is.na(rd_mean); n_ok <- sum(ok)
   reject <- mean(prob[ok] > rule$probability); cover <- mean(rd_lo[ok] <= true_rd & true_rd <= rd_hi[ok])
@@ -64,6 +65,7 @@ for (cfg in spec$configurations) {
     coverage_rd = cover, coverage_mc_se = sqrt(cover * (1 - cover) / n_ok),
     rejection_rate = reject, rejection_mc_se = sqrt(reject * (1 - reject) / n_ok),
     rejection_is = if (abs(true_rd) < 1e-12) "type_I_error" else "power",
+    rejection_rule = if (cfg$method_id %in% c("TEST_THEN_POOL")) sprintf("one-sided test, p < %g", 1 - rule$probability) else sprintf("posterior probability > %g", rule$probability),
     mean_interval_width = mean(rd_hi[ok] - rd_lo[ok]), mean_weight = if (all(is.na(w[ok]))) NULL else mean(w[ok], na.rm = TRUE),
     weight_definition = tryCatch(fn(simulate_dataset(spec, 1), est, ex, rules)$borrowing$weight$definition, error = function(e) NA),
     seconds = as.numeric(difftime(Sys.time(), t0, units = "secs")))

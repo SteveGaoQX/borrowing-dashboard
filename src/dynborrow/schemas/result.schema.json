@@ -5,129 +5,448 @@
   "description": "Output of one engine run for one configuration. Every quantity carries its definition so that the dashboard never pools different definitions.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "config_id", "method_id", "method_version", "engine", "status", "provenance"],
+  "required": [
+    "schema_version",
+    "config_id",
+    "method_id",
+    "method_version",
+    "engine",
+    "status",
+    "provenance"
+  ],
   "properties": {
-    "schema_version": {"const": "0.1"},
-    "config_id": {"type": "string"},
-    "method_id": {"type": "string"},
-    "method_version": {"type": "string"},
+    "schema_version": {
+      "const": "0.1"
+    },
+    "config_id": {
+      "type": "string"
+    },
+    "method_id": {
+      "type": "string"
+    },
+    "method_version": {
+      "type": "string"
+    },
     "engine": {
-      "type": "object", "additionalProperties": false, "required": ["name", "package", "package_version"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "package",
+        "package_version"
+      ],
       "properties": {
-        "name": {"type": "string", "description": "e.g. analytic, quadrature, BayesPPD, RBesT"},
-        "package": {"type": "string"},
-        "package_version": {"type": "string"},
-        "function": {"type": "string"}
+        "name": {
+          "type": "string",
+          "description": "e.g. analytic, quadrature, BayesPPD, RBesT"
+        },
+        "package": {
+          "type": "string"
+        },
+        "package_version": {
+          "type": "string"
+        },
+        "function": {
+          "type": "string"
+        }
       }
     },
-    "status": {"enum": ["ok", "failed"]},
-    "error": {"type": ["string", "null"]},
+    "status": {
+      "enum": [
+        "ok",
+        "failed"
+      ]
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "estimates": {
-      "type": "object", "additionalProperties": false,
+      "type": "object",
+      "additionalProperties": false,
       "properties": {
-        "p_control": {"$ref": "#/$defs/summary"},
-        "p_treatment": {"$ref": "#/$defs/summary"},
-        "risk_difference": {"$ref": "#/$defs/summary"}
+        "p_control": {
+          "$ref": "#/$defs/summary"
+        },
+        "p_treatment": {
+          "$ref": "#/$defs/summary"
+        },
+        "risk_difference": {
+          "$ref": "#/$defs/summary"
+        }
       }
     },
     "decision_probabilities": {
       "type": "array",
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["name", "quantity", "direction", "threshold", "posterior_probability"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "quantity",
+          "direction",
+          "threshold",
+          "posterior_probability"
+        ],
         "properties": {
-          "name": {"type": "string"}, "quantity": {"type": "string"}, "direction": {"enum": ["greater", "less"]},
-          "threshold": {"type": "number"}, "posterior_probability": {"type": "number", "minimum": 0, "maximum": 1}
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "greater",
+              "less"
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "posterior_probability": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
         }
       }
     },
     "borrowing": {
-      "type": "object", "additionalProperties": false,
+      "type": "object",
+      "additionalProperties": false,
       "properties": {
         "prior_ess": {
-          "type": "array", "description": "one entry per ESS definition that was computed",
+          "type": "array",
+          "description": "one entry per ESS definition that was computed",
           "items": {
-            "type": "object", "additionalProperties": false, "required": ["value", "definition"],
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "value",
+              "definition"
+            ],
             "properties": {
-              "value": {"type": "number"},
-              "definition": {"enum": ["beta_a_plus_b", "elir", "moment", "morita"]},
-              "note": {"type": "string"}
+              "value": {
+                "type": "number"
+              },
+              "definition": {
+                "enum": [
+                  "beta_a_plus_b",
+                  "elir",
+                  "moment",
+                  "morita",
+                  "historical_n_pooled"
+                ]
+              },
+              "note": {
+                "type": "string"
+              }
             }
           }
         },
         "weight": {
-          "type": ["object", "null"], "additionalProperties": false, "required": ["value", "definition"],
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "definition"
+          ],
           "properties": {
-            "value": {"type": "number"},
-            "definition": {"enum": ["a0_fixed", "a0_posterior_mean", "a0_posterior_median", "rmap_prespecified_informative_weight", "rmap_posterior_informative_weight", "sam_data_dependent_weight", "ps_borrow_total", "none"]},
-            "note": {"type": "string"}
+            "value": {
+              "type": "number"
+            },
+            "definition": {
+              "enum": [
+                "a0_fixed",
+                "a0_posterior_mean",
+                "a0_posterior_median",
+                "rmap_prespecified_informative_weight",
+                "rmap_posterior_informative_weight",
+                "sam_data_dependent_weight",
+                "ps_borrow_total",
+                "pooling_indicator",
+                "none"
+              ]
+            },
+            "note": {
+              "type": "string"
+            }
           }
         },
-        "conflict_diagnostics": {"type": "object"},
-        "ps_diagnostics": {"type": "object", "description": "covariate-aware routes: per-stratum table, trimming, PS overlap, standardized mean differences, PS histogram"},
-        "prior_description": {"type": "string"},
+        "conflict_diagnostics": {
+          "type": "object"
+        },
+        "ps_diagnostics": {
+          "type": "object",
+          "description": "covariate-aware routes: per-stratum table, trimming, PS overlap, standardized mean differences, PS histogram"
+        },
+        "prior_description": {
+          "type": "string"
+        },
         "control_prior_mixture": {
           "type": "array",
           "items": {
-            "type": "object", "additionalProperties": false, "required": ["weight", "a", "b"],
-            "properties": {"weight": {"type": "number"}, "a": {"type": "number"}, "b": {"type": "number"}, "component": {"type": "string"}}
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "weight",
+              "a",
+              "b"
+            ],
+            "properties": {
+              "weight": {
+                "type": "number"
+              },
+              "a": {
+                "type": "number"
+              },
+              "b": {
+                "type": "number"
+              },
+              "component": {
+                "type": "string"
+              }
+            }
           }
         }
       }
     },
-    "warnings": {"type": "array", "items": {"type": "string"}},
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "provenance": {
-      "type": "object", "additionalProperties": false, "required": ["data_hash", "config_hash", "seed", "n_draws", "r_version", "timestamp", "runtime_s"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "data_hash",
+        "config_hash",
+        "seed",
+        "n_draws",
+        "r_version",
+        "timestamp",
+        "runtime_s"
+      ],
       "properties": {
-        "data_hash": {"type": "string"},
-        "config_hash": {"type": "string"},
-        "seed": {"type": "integer"},
-        "n_draws": {"type": "integer"},
-        "r_version": {"type": "string"},
-        "package_versions": {"type": "object", "additionalProperties": {"type": "string"}},
-        "timestamp": {"type": "string"},
-        "runtime_s": {"type": "number"},
-        "mc_se_mean_risk_difference": {"type": ["number", "null"]}
+        "data_hash": {
+          "type": "string"
+        },
+        "config_hash": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "n_draws": {
+          "type": "integer"
+        },
+        "r_version": {
+          "type": "string"
+        },
+        "package_versions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "timestamp": {
+          "type": "string"
+        },
+        "runtime_s": {
+          "type": "number"
+        },
+        "mc_se_mean_risk_difference": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "frequentist_decisions": {
+      "type": "array",
+      "description": "Frequentist counterpart of decision_probabilities: one-sided tests of each decision rule. Never a posterior probability.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "quantity",
+          "direction",
+          "threshold",
+          "p_value",
+          "test"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "greater",
+              "less"
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "p_value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "statistic": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "test": {
+            "type": "string"
+          }
+        }
       }
     }
   },
   "$defs": {
-    "summary": {"oneOf": [{"$ref": "#/$defs/posterior_summary"}, {"$ref": "#/$defs/frequentist_summary"}]},
+    "summary": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/posterior_summary"
+        },
+        {
+          "$ref": "#/$defs/frequentist_summary"
+        }
+      ]
+    },
     "frequentist_summary": {
       "description": "Point estimate, standard error and confidence interval of a frequentist engine (e.g. PSCL); never labelled posterior.",
-      "type": "object", "additionalProperties": false, "required": ["estimate", "se", "interval", "basis"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "estimate",
+        "se",
+        "interval",
+        "basis"
+      ],
       "properties": {
-        "estimate": {"type": "number"},
-        "se": {"type": "number"},
-        "se_method": {"type": "string"},
+        "estimate": {
+          "type": "number"
+        },
+        "se": {
+          "type": "number"
+        },
+        "se_method": {
+          "type": "string"
+        },
         "interval": {
-          "type": "object", "additionalProperties": false, "required": ["type", "level", "lower", "upper"],
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "level",
+            "lower",
+            "upper"
+          ],
           "properties": {
-            "type": {"enum": ["wald_confidence", "jackknife_confidence"]},
-            "level": {"type": "number"},
-            "lower": {"type": "number"},
-            "upper": {"type": "number"}
+            "type": {
+              "enum": [
+                "wald_confidence",
+                "jackknife_confidence",
+                "wilson_score_confidence",
+                "newcombe_hybrid_score_confidence"
+              ]
+            },
+            "level": {
+              "type": "number"
+            },
+            "lower": {
+              "type": "number"
+            },
+            "upper": {
+              "type": "number"
+            }
           }
         },
-        "basis": {"enum": ["composite_likelihood"]},
-        "note": {"type": "string"}
+        "basis": {
+          "enum": [
+            "composite_likelihood",
+            "maximum_likelihood"
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
       }
     },
     "posterior_summary": {
-      "type": "object", "additionalProperties": false, "required": ["mean", "median", "sd", "interval"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mean",
+        "median",
+        "sd",
+        "interval"
+      ],
       "properties": {
-        "mean": {"type": "number"},
-        "median": {"type": "number"},
-        "sd": {"type": "number"},
+        "mean": {
+          "type": "number"
+        },
+        "median": {
+          "type": "number"
+        },
+        "sd": {
+          "type": "number"
+        },
         "interval": {
-          "type": "object", "additionalProperties": false, "required": ["type", "level", "lower", "upper"],
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "level",
+            "lower",
+            "upper"
+          ],
           "properties": {
-            "type": {"enum": ["equal_tailed_credible", "hpd_credible", "wald_confidence", "jackknife_confidence"]},
-            "level": {"type": "number"},
-            "lower": {"type": "number"},
-            "upper": {"type": "number"}
+            "type": {
+              "enum": [
+                "equal_tailed_credible",
+                "hpd_credible",
+                "wald_confidence",
+                "jackknife_confidence"
+              ]
+            },
+            "level": {
+              "type": "number"
+            },
+            "lower": {
+              "type": "number"
+            },
+            "upper": {
+              "type": "number"
+            }
           }
         },
-        "basis": {"enum": ["closed_form", "quadrature", "mixture_exact", "mcmc", "monte_carlo"]}
+        "basis": {
+          "enum": [
+            "closed_form",
+            "quadrature",
+            "mixture_exact",
+            "mcmc",
+            "monte_carlo"
+          ]
+        }
       }
     }
   }

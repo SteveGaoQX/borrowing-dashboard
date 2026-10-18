@@ -27,6 +27,7 @@ run_configuration <- function(envelope, dataset) {
         RMAP = engine_rmap_rbest(dataset, params, est, exec, rules),
         SAM = engine_sam_samprior(dataset, params, est, exec, rules),
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
+        TEST_THEN_POOL = engine_test_then_pool(dataset, params, est, exec, rules),
         stop(sprintf("method '%s' has no executable engine", cfg$method_id)))
       out$status <- "ok"
       out
@@ -46,6 +47,7 @@ run_configuration <- function(envelope, dataset) {
     error = res$error,
     estimates = res$estimates,
     decision_probabilities = res$decision_probabilities %||% list(),
+    frequentist_decisions = res$frequentist_decisions,
     borrowing = res$borrowing,
     warnings = I(unique(c(warns, res$warnings))),
     provenance = list(

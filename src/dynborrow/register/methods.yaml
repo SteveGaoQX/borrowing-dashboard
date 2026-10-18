@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-10-17"
 changelog:
+  - "2026-10-18: TEST_THEN_POOL implementation_needed -> ready (base-R engine, Wilson/Newcombe intervals, reference checks)"
   - "2026-10-17: PSCL implementation_needed -> ready (psrwe adapter v1.0, diagnostics, validation against pscl_reference)"
   - "2026-10-17: NPP, RMAP, SAM promoted validation_pending -> ready after the cross-checks listed under validation_evidence"
 endpoint_scope: binary, two-arm, control response rate and risk difference
@@ -351,13 +352,39 @@ methods:
     reason: bayesDP bdpbinomial exists with conjugate-pinned tests; weight function and interval type must be documented before inclusion.
 
   - method_id: TEST_THEN_POOL
-    name: Test-then-pool (frequentist)
+    name: Test-then-pool (frequentist dynamic pooling)
     family: frequentist
     review_row: A14
-    version: "0.0"
-    status: implementation_needed
+    version: "1.0"
+    status: ready
     endpoints: [binary]
-    reason: no package; a few dozen lines (exact binomial test + pool/no-pool switch); useful cheap baseline; interval type is frequentist.
+    references:
+      - Viele, Berry, Neuenschwander, Amzal, Chen, Enas, Hobbs, Ibrahim, Kinnersley, Lindborg, Micallef, Roychoudhury, Thompson (2014) Use of historical control data for assessing treatment effects in clinical trials. Pharmaceutical Statistics 13:41-54.
+      - Newcombe (1998) Interval estimation for the difference between independent proportions: comparison of eleven methods. Statistics in Medicine 17:873-890 (method 10).
+      - Wilson (1927) Probable inference, the law of succession, and statistical inference. JASA 22:209-212.
+    model: >
+      Two-sided test of equal control rates between the pooled historical controls and the current control arm
+      (Pearson chi-square without continuity correction, or Fisher exact). p > alpha_test: historical controls are pooled
+      into the current control arm; otherwise the current controls stand alone. Rates are maximum-likelihood proportions;
+      single-rate intervals are Wilson score intervals, the risk-difference interval is Newcombe's hybrid score interval.
+      Decision rules are reported as one-sided Wald z-tests, not posterior probabilities.
+    weight_definition: pooling_indicator (1 = history pooled in full, 0 = not used); a binary, data-dependent decision, not a discount or a mixture weight
+    ess_definition: historical_n_pooled (number of historical control patients actually pooled); not a Beta-prior ESS
+    data_requirements: {historical_studies: ">=1", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        alpha_test: {type: number, minimum: 0, maximum: 1, default: 0.05, description: "significance level of the equality test; 0 always pools, 1 never pools"}
+        test: {enum: [chisq, fisher], default: chisq}
+    engines:
+      - {name: analytic, package: borrowengines, function: engine_test_then_pool, note: "base R: prop.test / fisher.test, Wilson, Newcombe"}
+    assumptions: [historical studies are exchangeable with each other (pooled before testing); the equality test has limited power with small current control arms, so pooling can happen under real conflict]
+    validation_evidence:
+      - Wilson interval equals prop.test(correct = FALSE) to 1e-10; Newcombe method 10 reproduces the published example 56/70 vs 48/80 -> (0.0524, 0.3339) within 5e-4 (engines/tests/testthat/test-test-then-pool.R, 2026-10-18)
+      - pooled estimate equals (x_c + sum x_h) / (n_c + sum n_h) under agreement and x_c / n_c under conflict; p-values equal prop.test / fisher.test; alpha_test = 0 always pools, alpha_test = 1 never pools
+      - end-to-end through the Python gates with schema validation (tests/test_test_then_pool.py)
+    support_boundaries: [frequentist confidence intervals, never credible; no posterior probabilities (decision rules become one-sided Wald tests); the all-or-nothing pooling makes operating characteristics discontinuous in the historical rate]
 
   - method_id: MEM
     name: Multisource exchangeability model
