@@ -16,7 +16,10 @@ module load cmake 2>/dev/null || true   # RcppParallel's configure needs cmake >
 source "$(conda info --base)/etc/profile.d/conda.sh"; conda activate RWD_survival
 export RENV_PATHS_LIBRARY=$PROJECT/engines/renv/library
 export RENV_PATHS_CACHE=/scratch4/yxu70/qgao13/renv-cache
-export MAKEFLAGS=-j${SLURM_CPUS_PER_TASK:-4}
+# Do NOT export MAKEFLAGS=-jN: RcppParallel's bundled TBB build runs an older sub-make that rejects the
+# jobserver handshake of the conda env's newer make ('invalid --jobserver-auth string fifo:...').
+unset MAKEFLAGS
+export R_INSTALL_NCPUS=${SLURM_CPUS_PER_TASK:-4}
 export R_LIBS_USER=$RENV_PATHS_LIBRARY
 export DYNBORROW_LOCAL_STAN=1
 export CMDSTAN_DIR=/scratch4/yxu70/qgao13/cmdstan
@@ -26,7 +29,7 @@ echo "== R: $(which R) $(R --version | head -1)"; echo "== cmake: $(command -v c
 # CRAN first: on 2026-10-18 the compute node could not read PPM's package index, and every package built from source anyway.
 REPOS='c(CRAN = "https://cloud.r-project.org", PPM = "https://packagemanager.posit.co/cran/__linux__/rhel8/latest")'
 echo "== 1/4 renv restore"
-Rscript -e "options(repos = $REPOS); if (!requireNamespace('renv', quietly = TRUE)) install.packages('renv'); renv::restore(prompt = FALSE, repos = $REPOS)" || echo "!! renv restore reported errors (see above)"
+Rscript -e "options(repos = $REPOS, Ncpus = as.integer(Sys.getenv('R_INSTALL_NCPUS', '4'))); if (!requireNamespace('renv', quietly = TRUE)) install.packages('renv'); renv::restore(prompt = FALSE, repos = $REPOS)" || echo "!! renv restore reported errors (see above)"
 echo "== 2/4 CmdStan"
 Rscript -e "options(repos = c(stan = 'https://stan-dev.r-universe.dev', $REPOS)); if (!requireNamespace('cmdstanr', quietly = TRUE)) renv::install('cmdstanr', prompt = FALSE); library(cmdstanr); d <- Sys.getenv('CMDSTAN_DIR'); ex <- list.files(d, pattern = '^cmdstan-', full.names = TRUE); if (length(ex)) set_cmdstan_path(ex[length(ex)]) else install_cmdstan(dir = d, cores = ${SLURM_CPUS_PER_TASK:-4}, quiet = FALSE); cat('CmdStan', as.character(cmdstan_version()), 'at', cmdstan_path(), '\n')" || echo "!! CmdStan step failed"
 echo "== 3/4 CmdStan-dependent packages into the project library"
