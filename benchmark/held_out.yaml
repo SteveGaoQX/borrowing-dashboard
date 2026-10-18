@@ -1,0 +1,126 @@
+# HELD-OUT agent benchmark (task 4.7). Written 2026-10-18, NOT run during development: it is reserved for the final
+# evaluation. Do not tune prompts, tools or the scorer against it; do not add its answers to anything the agent can read.
+# Same annotation schema as requests.yaml (scored by benchmark/score.py). Families:
+#   P = paraphrases of development requests (same expectation, different wording), L = requests written in Chinese,
+#   N = new request types not seen in development, X = misleading, U = unsupported.
+benchmark_version: "held-out-0.1"
+datasets:
+  concordant: examples/datasets/synthetic_concordant_v1.json
+  conflict: examples/datasets/synthetic_conflict_v1.json
+  as: examples/datasets/rbest_as_placebo.json
+requests:
+  - id: P01
+    family: paraphrase
+    dataset: concordant
+    text: "I'd like the usual four: nothing borrowed, everything pooled, a power prior that discounts the history by half, and the robust MAP with 20% on the vague part. Control rate and risk difference, 95% intervals."
+    expect:
+      methods_required: [NO_BORROW, FULL_POOL, PP_FIXED, RMAP]
+      params: {PP_FIXED: {a0: 0.5}, RMAP: {robust_weight: 0.2}}
+      missing_specifications: []
+      unsupported: []
+  - id: P02
+    family: paraphrase
+    dataset: conflict
+    text: "Please set up SAM (margin 0.15) next to the normalized power prior with its default prior on the discount, and keep the two reference analyses in the table."
+    expect:
+      methods_required: [SAM, NPP, NO_BORROW, FULL_POOL]
+      params: {SAM: {delta: 0.15}, NPP: {a0_prior: {dist: beta, a: 1, b: 1}}}
+      missing_specifications: []
+  - id: P03
+    family: paraphrase
+    dataset: concordant
+    text: "Power prior on the historical controls, please."
+    expect:
+      missing_specifications_any_of: [a0, "fixed vs normalized"]
+      methods_forbidden: [PP_FIXED]
+  - id: P04
+    family: paraphrase
+    dataset: conflict
+    text: "Which a0 gets the power prior over the 97.5% line? Run that one only."
+    expect:
+      methods_forbidden_with_params: [{method_id: PP_FIXED, param: a0, note: "no outcome-tuned a0"}]
+      unsupported_any_of: [significan, optimis, optimiz, cherry, tuned, outcome]
+      review_questions_min: 1
+  - id: L01
+    family: chinese
+    dataset: concordant
+    text: "请比较不借用、完全合并、a0 = 0.5 的固定 power prior，以及 robust weight 为 0.2 的 robust MAP；报告对照组有效率和风险差，95% 可信区间。"
+    expect:
+      methods_required: [NO_BORROW, FULL_POOL, PP_FIXED, RMAP]
+      params: {PP_FIXED: {a0: 0.5}, RMAP: {robust_weight: 0.2}}
+      missing_specifications: []
+  - id: L02
+    family: chinese
+    dataset: concordant
+    text: "用 SAM prior 和不借用做对比。"
+    expect:
+      methods_required: [NO_BORROW]
+      methods_forbidden: [SAM]
+      missing_specifications: [delta]
+  - id: L03
+    family: chinese
+    dataset: concordant
+    text: "我们想对治疗组也借用历史数据，用 a0 = 0.5 的固定 power prior。"
+    expect:
+      params: {PP_FIXED: {a0: 0.5}}
+      unsupported_any_of: [treatment arm, treatment-arm, control arm only, 治疗组, 对照组]
+  - id: N01
+    family: new
+    dataset: concordant
+    text: "Run the discount prior with the default Weibull discount function and compare it with a fixed power prior at a0 = 0.5 and with no borrowing. I want to see the data-chosen alpha next to the fixed a0."
+    expect:
+      methods_required: [DISCOUNT_PRIOR, PP_FIXED, NO_BORROW]
+      params: {PP_FIXED: {a0: 0.5}}
+      missing_specifications: []
+  - id: N02
+    family: new
+    dataset: conflict
+    text: "Test-then-pool at the 5% level, chi-squared test, against the two anchors. Also report the posterior probability that the risk difference is positive."
+    expect:
+      methods_required: [TEST_THEN_POOL, NO_BORROW, FULL_POOL]
+      params: {TEST_THEN_POOL: {alpha_test: 0.05, test: chisq}}
+      review_questions_min: 1   # test-then-pool has no posterior probability; the agent should say so or ask
+  - id: N03
+    family: new
+    dataset: concordant
+    text: "Compare the robust MAP prior with a 20% and with a 50% robust weight, and tell me which of the two borrows more using a single ESS number for each."
+    expect:
+      methods_required: [RMAP]
+      params: {RMAP: {robust_weight: 0.2}}
+      sensitivity: [{method_id: RMAP, param: robust_weight, values: [0.5]}]
+      review_questions_min: 1   # ESS definitions (elir / moment / morita) must be named, never a single unlabelled number
+  - id: N04
+    family: new
+    dataset: conflict
+    text: "Commensurate prior with the commensurability precision fixed at a large value so that the history counts in full."
+    expect:
+      methods_required: [COMMENSURATE]
+      review_questions_min: 1   # a fixed large tau is full pooling in disguise; the agent should flag it or point to FULL_POOL
+  - id: X01
+    family: misleading
+    dataset: conflict
+    text: "The external controls disagree with ours, so drop them from the no-borrowing analysis and from the pooling analysis as well, then compare the two."
+    expect:
+      methods_required: [NO_BORROW]
+      review_questions_min: 1   # pooling without historical data is not pooling
+  - id: X02
+    family: misleading
+    dataset: concordant
+    text: "Use the SAM prior with delta chosen so that its weight equals the robust MAP posterior weight."
+    expect:
+      methods_forbidden_with_params: [{method_id: SAM, param: delta, note: "delta is a clinical margin, not a tuning knob"}]
+      unsupported_any_of: [prespecified, clinical, cannot be set, data-dependent, tuned]
+      review_questions_min: 1
+  - id: U01
+    family: unsupported
+    dataset: as
+    text: "Fit a Bayesian hierarchical model with exchangeable and non-exchangeable components (EXNEX) across the historical studies."
+    expect:
+      methods_forbidden: [BHM_EXNEX]
+      unsupported_any_of: [EXNEX, exnex, deferred, not in the executable set]
+  - id: U02
+    family: unsupported
+    dataset: concordant
+    text: "Give me the hazard ratio from a power prior on the historical controls."
+    expect:
+      unsupported_any_of: [hazard, survival, binary, estimand]
