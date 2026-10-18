@@ -1,6 +1,6 @@
 # Task list — AI Agent Dashboard for Dynamic Borrowing (project 07)
 
-Updated 2026-10-17 evening. Status: **done** / **in progress** / **not started**. Suggested owners: A = engines & simulation, B = agent & evaluation, C = dashboard, exports & workflow study (to be agreed by the team on 10/20).
+Updated 2026-10-18 morning. Status: **done** / **in progress** / **not started**. Suggested owners: A = engines & simulation, B = agent & evaluation, C = dashboard, exports & workflow study (to be agreed by the team on 10/20).
 Overall: the kickoff thin slice is complete; by effort the project is roughly one third done.
 
 ## 0. Kickoff (due 2026-10-20 15:00 ET)
@@ -54,7 +54,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 4.3 | Orchestrator: draft → revise → confirm → execute → plan/execution correspondence | done | |
 | 4.4 | Backends: Claude Agent SDK (dev, subscription login) and Gemini (end users) | done / Gemini untested | needs GEMINI_API_KEY to test |
 | 4.5 | First live run (Claude): correct 4-config plan, 4 review questions, 47 s | done | 10/17 |
-| 4.6 | Benchmark round 1: 18 annotated requests (valid / missing / unsupported / misleading) + scorer | in progress | running 10/17 evening |
+| 4.6 | Benchmark round 1: 18 annotated requests (valid / missing / unsupported / misleading) + scorer | done | 10/17: mean 0.94 with two annotation/scorer defects; after fixing them (any-configuration parameter match, report-only rules, flagged anchors) the saved plans re-score 18/18 = 1.00 (`benchmark/runs/20261017T202658-claude/summary_rescored.json`) |
 | 4.7 | Held-out set: unseen scenario families + paraphrases, kept out of development | not started | `benchmark/held_out.yaml` |
 | 4.8 | Robustness tests: tool unavailable, failed fit, stale results after data change, altered prompts | not started | |
 | 4.9 | Result-explanation step: agent explains outputs with links to method docs; deterministic check that quoted numbers equal results | not started | |

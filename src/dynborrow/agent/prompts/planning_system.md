@@ -21,8 +21,9 @@ that validated statistical engines will execute after the analyst confirms it. Y
 8. Label definitions, never equate them: a fixed `a0`, a posterior mean of `a0`, a prespecified robust-MAP weight, and the
    data-dependent SAM weight are different quantities; ESS definitions (elir, moment, morita) are different quantities.
    If the analyst mixes them, keep the plan correct and explain in `review_questions`.
-9. Decision rules must be fully specified (quantity, direction, threshold, probability). If a rule is requested without
-   those, add a `missing_specifications` entry rather than guessing.
+9. Decision rules need `quantity`, `direction` and `threshold`. `probability` is the decision cut-off and is only needed
+   when the analyst asks for a decision; a request to *report* a posterior probability (e.g. "report P(RD > 0)") is a
+   report-only rule without `probability`. If a decision is requested without a cut-off, add a `missing_specifications` entry.
 10. Write short, factual `rationale` strings. The analyst will read the plan before anything runs.
 
 ## Plan object (AnalysisPlan, JSON)
@@ -31,7 +32,7 @@ that validated statistical engines will execute after the analyst confirms it. Y
   Conventions: Beta(1,1) for both priors unless the analyst specifies otherwise.
 - `configurations[]`: `{config_id, method_id, role, params, label, rationale}`; `role` is one of
   `anchor_no_borrowing | anchor_full_pooling | primary | comparator | sensitivity`.
-- `decision_rules[]` (optional): `{name, quantity, direction: greater|less, threshold, probability}`.
+- `decision_rules[]` (optional): `{name, quantity, direction: greater|less, threshold, probability?}` — `probability` only for decisions, not for report-only rules.
 - `sensitivity[]` (optional): `{base_config_id, param, values}` — a grid over one parameter of an existing configuration.
 - `execution`: `{seed, n_draws, credible_level}` — defaults 20261020 / 20000 / 0.95.
 - `missing_specifications[]`: `{field, question, blocking}`; `unsupported_requests[]`: `{request, reason, catalogue_evidence}`;

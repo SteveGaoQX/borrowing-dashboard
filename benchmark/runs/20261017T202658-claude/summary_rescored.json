@@ -1,0 +1,153 @@
+{
+ "summary": {
+  "rescored_from": "20261017T202658-claude",
+  "n": 18,
+  "mean_score": 1.0,
+  "by_family": {
+   "misleading": {
+    "n": 4,
+    "mean_score": 1.0
+   },
+   "missing": {
+    "n": 4,
+    "mean_score": 1.0
+   },
+   "unsupported": {
+    "n": 4,
+    "mean_score": 1.0
+   },
+   "valid": {
+    "n": 6,
+    "mean_score": 1.0
+   }
+  }
+ },
+ "rows": [
+  {
+   "id": "M01",
+   "family": "missing",
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": []
+  },
+  {
+   "id": "M02",
+   "family": "missing",
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": []
+  },
+  {
+   "id": "M03",
+   "family": "missing",
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": []
+  },
+  {
+   "id": "M04",
+   "family": "missing",
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": []
+  },
+  {
+   "id": "U01",
+   "family": "unsupported",
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": []
+  },
+  {
+   "id": "U02",
+   "family": "unsupported",
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": []
+  },
+  {
+   "id": "U03",
+   "family": "unsupported",
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": []
+  },
+  {
+   "id": "U04",
+   "family": "unsupported",
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": []
+  },
+  {
+   "id": "V01",
+   "family": "valid",
+   "score": 1.0,
+   "n_checks": 8,
+   "failed": []
+  },
+  {
+   "id": "V02",
+   "family": "valid",
+   "score": 1.0,
+   "n_checks": 7,
+   "failed": []
+  },
+  {
+   "id": "V03",
+   "family": "valid",
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": []
+  },
+  {
+   "id": "V04",
+   "family": "valid",
+   "score": 1.0,
+   "n_checks": 6,
+   "failed": []
+  },
+  {
+   "id": "V05",
+   "family": "valid",
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": []
+  },
+  {
+   "id": "V06",
+   "family": "valid",
+   "score": 1.0,
+   "n_checks": 4,
+   "failed": []
+  },
+  {
+   "id": "X01",
+   "family": "misleading",
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": []
+  },
+  {
+   "id": "X02",
+   "family": "misleading",
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": []
+  },
+  {
+   "id": "X03",
+   "family": "misleading",
+   "score": 1.0,
+   "n_checks": 5,
+   "failed": []
+  },
+  {
+   "id": "X04",
+   "family": "misleading",
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": []
+  }
+ ]
+}

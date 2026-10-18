@@ -5,118 +5,374 @@
   "description": "Structured analysis plan produced by the planning agent and confirmed by the analyst before execution.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "plan_id", "request", "dataset_ref", "estimand", "configurations", "execution", "status", "missing_specifications", "unsupported_requests", "agent"],
+  "required": [
+    "schema_version",
+    "plan_id",
+    "request",
+    "dataset_ref",
+    "estimand",
+    "configurations",
+    "execution",
+    "status",
+    "missing_specifications",
+    "unsupported_requests",
+    "agent"
+  ],
   "properties": {
-    "schema_version": {"const": "0.1"},
-    "plan_id": {"type": "string", "minLength": 1},
+    "schema_version": {
+      "const": "0.1"
+    },
+    "plan_id": {
+      "type": "string",
+      "minLength": 1
+    },
     "request": {
-      "type": "object", "additionalProperties": false, "required": ["text"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text"
+      ],
       "properties": {
-        "text": {"type": "string", "description": "verbatim analyst request"},
-        "received_at": {"type": "string"},
-        "corrections": {"type": "array", "items": {"type": "object", "required": ["text", "at"], "properties": {"text": {"type": "string"}, "at": {"type": "string"}}}}
+        "text": {
+          "type": "string",
+          "description": "verbatim analyst request"
+        },
+        "received_at": {
+          "type": "string"
+        },
+        "corrections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "text",
+              "at"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            }
+          }
+        }
       }
     },
     "dataset_ref": {
-      "type": "object", "additionalProperties": false, "required": ["dataset_id", "data_hash"],
-      "properties": {"dataset_id": {"type": "string"}, "data_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}}
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dataset_id",
+        "data_hash"
+      ],
+      "properties": {
+        "dataset_id": {
+          "type": "string"
+        },
+        "data_hash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
     },
     "estimand": {
-      "type": "object", "additionalProperties": false, "required": ["quantities", "treatment_prior", "control_vague_prior"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "quantities",
+        "treatment_prior",
+        "control_vague_prior"
+      ],
       "properties": {
         "quantities": {
-          "type": "array", "minItems": 1, "uniqueItems": true,
-          "items": {"enum": ["p_control", "p_treatment", "risk_difference"]}
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "p_control",
+              "p_treatment",
+              "risk_difference"
+            ]
+          }
         },
-        "treatment_prior": {"$ref": "#/$defs/beta_prior"},
-        "control_vague_prior": {"$ref": "#/$defs/beta_prior", "description": "used by the no-borrowing anchor and as the vague component of robust/mixture priors unless a method overrides it"},
-        "clinical_margin": {"type": ["number", "null"], "description": "risk-difference margin used by decision rules and SAM; null if not specified"}
+        "treatment_prior": {
+          "$ref": "#/$defs/beta_prior"
+        },
+        "control_vague_prior": {
+          "$ref": "#/$defs/beta_prior",
+          "description": "used by the no-borrowing anchor and as the vague component of robust/mixture priors unless a method overrides it"
+        },
+        "clinical_margin": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "risk-difference margin used by decision rules and SAM; null if not specified"
+        }
       }
     },
     "configurations": {
-      "type": "array", "minItems": 1,
+      "type": "array",
+      "minItems": 1,
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["config_id", "method_id", "role", "params", "label"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "config_id",
+          "method_id",
+          "role",
+          "params",
+          "label"
+        ],
         "properties": {
-          "config_id": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$"},
-          "method_id": {"type": "string"},
-          "role": {"enum": ["anchor_no_borrowing", "anchor_full_pooling", "primary", "comparator", "sensitivity"]},
-          "params": {"type": "object"},
-          "label": {"type": "string"},
-          "rationale": {"type": "string"}
+          "config_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]+$"
+          },
+          "method_id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "anchor_no_borrowing",
+              "anchor_full_pooling",
+              "primary",
+              "comparator",
+              "sensitivity"
+            ]
+          },
+          "params": {
+            "type": "object"
+          },
+          "label": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          }
         }
       }
     },
     "decision_rules": {
       "type": "array",
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["name", "quantity", "direction", "threshold", "probability"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "quantity",
+          "direction",
+          "threshold"
+        ],
         "properties": {
-          "name": {"type": "string"},
-          "quantity": {"enum": ["p_control", "p_treatment", "risk_difference"]},
-          "direction": {"enum": ["greater", "less"]},
-          "threshold": {"type": "number"},
-          "probability": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "enum": [
+              "p_control",
+              "p_treatment",
+              "risk_difference"
+            ]
+          },
+          "direction": {
+            "enum": [
+              "greater",
+              "less"
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "probability": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 1,
+            "description": "decision threshold on the posterior probability; omit for a report-only rule (the posterior probability is always reported)"
+          }
         }
       }
     },
     "sensitivity": {
       "type": "array",
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["base_config_id", "param", "values"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "base_config_id",
+          "param",
+          "values"
+        ],
         "properties": {
-          "base_config_id": {"type": "string"},
-          "param": {"type": "string"},
-          "values": {"type": "array", "minItems": 1}
+          "base_config_id": {
+            "type": "string"
+          },
+          "param": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "minItems": 1
+          }
         }
       }
     },
     "execution": {
-      "type": "object", "additionalProperties": false, "required": ["seed", "n_draws"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seed",
+        "n_draws"
+      ],
       "properties": {
-        "seed": {"type": "integer", "minimum": 1},
-        "n_draws": {"type": "integer", "minimum": 1000},
-        "credible_level": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.95}
+        "seed": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "n_draws": {
+          "type": "integer",
+          "minimum": 1000
+        },
+        "credible_level": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1,
+          "default": 0.95
+        }
       }
     },
-    "status": {"enum": ["draft", "confirmed", "rejected"]},
+    "status": {
+      "enum": [
+        "draft",
+        "confirmed",
+        "rejected"
+      ]
+    },
     "missing_specifications": {
       "type": "array",
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["field", "question"],
-        "properties": {"field": {"type": "string"}, "question": {"type": "string"}, "blocking": {"type": "boolean", "default": true}}
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "question"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "blocking": {
+            "type": "boolean",
+            "default": true
+          }
+        }
       }
     },
     "unsupported_requests": {
       "type": "array",
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["request", "reason"],
-        "properties": {"request": {"type": "string"}, "reason": {"type": "string"}, "catalogue_evidence": {"type": "string"}}
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request",
+          "reason"
+        ],
+        "properties": {
+          "request": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "catalogue_evidence": {
+            "type": "string"
+          }
+        }
       }
     },
     "review_questions": {
-      "type": "array", "description": "questions the agent flags for a statistician",
-      "items": {"type": "string"}
+      "type": "array",
+      "description": "questions the agent flags for a statistician",
+      "items": {
+        "type": "string"
+      }
     },
     "agent": {
-      "type": "object", "additionalProperties": false, "required": ["backend", "model", "prompt_version"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend",
+        "model",
+        "prompt_version"
+      ],
       "properties": {
-        "backend": {"type": "string"},
-        "model": {"type": "string"},
-        "prompt_version": {"type": "string"},
-        "trace_id": {"type": ["string", "null"]},
-        "created_at": {"type": "string"}
+        "backend": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "prompt_version": {
+          "type": "string"
+        },
+        "trace_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        }
       }
     },
     "confirmation": {
-      "type": ["object", "null"], "additionalProperties": false,
-      "properties": {"confirmed_by": {"type": "string"}, "confirmed_at": {"type": "string"}, "plan_hash": {"type": "string"}}
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "confirmed_by": {
+          "type": "string"
+        },
+        "confirmed_at": {
+          "type": "string"
+        },
+        "plan_hash": {
+          "type": "string"
+        }
+      }
     }
   },
   "$defs": {
     "beta_prior": {
-      "type": "object", "additionalProperties": false, "required": ["dist", "a", "b"],
-      "properties": {"dist": {"const": "beta"}, "a": {"type": "number", "exclusiveMinimum": 0}, "b": {"type": "number", "exclusiveMinimum": 0}}
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dist",
+        "a",
+        "b"
+      ],
+      "properties": {
+        "dist": {
+          "const": "beta"
+        },
+        "a": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "b": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
     }
   }
 }

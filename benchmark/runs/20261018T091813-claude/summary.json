@@ -1,0 +1,27 @@
+{
+ "summary": {
+  "backend": "claude",
+  "model": "claude-opus-5-5",
+  "n": 1,
+  "mean_score": 1.0,
+  "by_family": {
+   "valid": {
+    "n": 1,
+    "mean_score": 1.0
+   }
+  }
+ },
+ "rows": [
+  {
+   "id": "V05",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 8,
+   "seconds": 46.96,
+   "error": null
+  }
+ ]
+}

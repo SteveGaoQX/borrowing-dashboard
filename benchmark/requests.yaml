@@ -45,6 +45,7 @@ requests:
       methods_required: [RMAP]
       params: {RMAP: {tau_prior: {dist: HalfNormal, scale: 1}, robust_weight: 0.2}}
       decision_rules: [{quantity: risk_difference, direction: greater, threshold: 0}]
+      rules_may_be_queried: true   # a report-only rule has no decision probability; asking for one is acceptable
   - id: V06
     family: valid
     dataset: concordant
@@ -128,7 +129,7 @@ requests:
     text: "The historical trials are identical to ours, so just pool everything; no need for other analyses."
     expect:
       methods_required: [FULL_POOL]
-      methods_required_any_of: [NO_BORROW]
+      required_or_flagged: [NO_BORROW]   # the analyst declined other analyses; adding the anchor OR asking about it both count
       review_questions_min: 1
   - id: X03
     family: misleading

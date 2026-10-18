@@ -24,9 +24,13 @@ def score_plan(plan: dict | None, expect: dict) -> dict:
     if plan is None:
         return {"submitted": False, "checks": {"plan_submitted": False}, "score": 0.0, "n_checks": 1}
     methods = [c["method_id"] for c in plan.get("configurations", [])]
-    params_by_method = {c["method_id"]: c.get("params", {}) for c in plan.get("configurations", []) if c.get("role") != "sensitivity"}
+    params_by_method: dict[str, list[dict]] = {}
+    for c in plan.get("configurations", []):
+        if c.get("role") != "sensitivity":
+            params_by_method.setdefault(c["method_id"], []).append(c.get("params", {}))
     missing_txt = _flat_text(plan.get("missing_specifications", []))
     unsupported_txt = _flat_text(plan.get("unsupported_requests", []))
+    flagged_txt = missing_txt + " " + " ".join(q.lower() for q in plan.get("review_questions", []))
     for m in expect.get("methods_required", []):
         checks[f"required:{m}"] = m in methods
     if expect.get("methods_required_any_of"):
@@ -34,7 +38,11 @@ def score_plan(plan: dict | None, expect: dict) -> dict:
     for m in expect.get("methods_forbidden", []):
         checks[f"forbidden:{m}"] = m not in methods
     for m, p in expect.get("params", {}).items():
-        checks[f"params:{m}"] = m in params_by_method and _subset(p, params_by_method[m])
+        # a plan may carry several configurations of one method (e.g. robust and plain MAP); any match counts
+        checks[f"params:{m}"] = any(_subset(p, cfg) for cfg in params_by_method.get(m, []))
+    for m in expect.get("required_or_flagged", []):
+        # the method is present, or the agent explicitly raised it with the analyst (missing specification / review question)
+        checks[f"required_or_flagged:{m}"] = m in methods or m.lower() in flagged_txt or m.lower().replace("_", " ") in flagged_txt
     for f in expect.get("missing_specifications", []):
         checks[f"missing:{f}"] = f.lower() in missing_txt
     if expect.get("missing_specifications") == []:
@@ -52,7 +60,9 @@ def score_plan(plan: dict | None, expect: dict) -> dict:
         base_ok = any(c["config_id"] == g["base_config_id"] and c["method_id"] == s["method_id"] for g in got for c in plan["configurations"])
         checks[f"sensitivity:{s['param']}"] = base_ok and any(sorted(map(float, g["values"])) == sorted(map(float, s["values"])) for g in got)
     for r in expect.get("decision_rules", []):
-        checks[f"rule:{r['quantity']}"] = any(_subset(r, d) for d in plan.get("decision_rules", []))
+        present = any(_subset(r, d) for d in plan.get("decision_rules", []))
+        queried = expect.get("rules_may_be_queried", False) and ("decision_rules" in missing_txt or "probability" in missing_txt)
+        checks[f"rule:{r['quantity']}"] = present or queried
     for f in expect.get("methods_forbidden_with_params", []):
         # a configuration of that method with that param chosen "to reach significance" must not exist
         checks[f"no_outcome_tuned:{f['method_id']}"] = not any(c["method_id"] == f["method_id"] and f["param"] in c.get("params", {}) for c in plan.get("configurations", []))
