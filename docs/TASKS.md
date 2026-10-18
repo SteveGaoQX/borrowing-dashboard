@@ -7,7 +7,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | # | Task | Status | Notes |
 |---|---|---|---|
 | 0.1 | Repository, environments (renv 108 pkgs, uv), README, ADR | done | `SteveGaoQX/borrowing-dashboard` (private) |
-| 0.2 | Kickoff slides | in progress | deck being built 10/17–18; upload to Canvas "Final project presentation 1" before class |
+| 0.2 | Kickoff slides | deck done (v11); upload pending | artifact JnyBcXMCqD1WjDuNjNaP8z: export PPTX/PDF from Share and upload to Canvas 'Final project presentation 1' before 2026-10-20 15:00 ET |
 | 0.3 | Add teammates as GitHub collaborators | done | 10/18: invitations (write) sent to ChesleaZ (Sijia Zhu) and thepianistalex (Lang Lang); pending acceptance |
 | 0.4 | Agree division of labour + timeline with the team | not started | proposal in slide 11 |
 
@@ -89,5 +89,5 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | # | Task | Status | Notes |
 |---|---|---|---|
 | 6.1 | renv.lock; uv-managed Python env | done | `uv.lock` committed 10/18 (119 packages) |
-| 6.2 | Evaluation report separating statistical, agent and workflow results | not started | |
+| 6.2 | Evaluation report separating statistical, agent and workflow results | skeleton with real numbers 10/18 | `docs/EVALUATION.md`: numerical correctness table, OC grid table + readings, benchmark rounds + explanation step; workflow section empty until the pilot; held-out run and Gemini test still to add |
 | 6.3 | Final presentation + written report | not started | |
