@@ -33,3 +33,17 @@ conf = make_dataset("synthetic_conflict_v1", seed=2027, p_treatment=0.45, p_cont
 for d in (conc, conf):
     (out / f"{d['dataset_id']}.json").write_text(json.dumps(d, indent=1))
 print("wrote", sorted(p.name for p in out.glob("*.json")))
+
+# Participant-level scenarios for the PSCL covariate route (truth by quadrature; see dynborrow.sim.participants)
+from dynborrow.sim.participants import PSCL_SCENARIOS, make_participant_dataset
+
+pscl_titles = {
+    "balanced": "Synthetic participant-level: external controls exchangeable with current controls",
+    "imbalanced": "Synthetic participant-level: covariate imbalance (external shifted 0.5 SD), outcome model shared",
+    "poor_overlap": "Synthetic participant-level: poor PS overlap (external shifted 1.5 SD, spread x0.6)",
+    "imbalanced_drift": "Synthetic participant-level: covariate imbalance plus an outcome drift no covariate explains",
+    "imbalanced_drift_neg": "Synthetic participant-level: covariate imbalance plus a negative outcome drift (external controls worse)",
+}
+for i, (name, sc) in enumerate(PSCL_SCENARIOS.items()):
+    make_participant_dataset(f"synthetic_pscl_{name}_v1", seed=3001 + i, sc=sc, out_dir=out, scenario=name, title=pscl_titles[name])
+print("wrote", sorted(p.name for p in out.glob("synthetic_pscl_*")))

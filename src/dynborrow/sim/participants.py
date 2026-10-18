@@ -131,7 +131,7 @@ def make_participant_dataset(dataset_id: str, seed: int, sc: ParticipantScenario
 
     def count(source: str, arm: str) -> dict:
         s = df[(df.source == source) & (df.arm == arm)]
-        return {"n": int(len(s)), "x": int(s.outcome.sum())}
+        return {"n": len(s), "x": int(s.outcome.sum())}
 
     ext = df[df.source == "historical"]
     ds = {
@@ -139,7 +139,7 @@ def make_participant_dataset(dataset_id: str, seed: int, sc: ParticipantScenario
         "endpoint": {"type": "binary", "name": "response", "definition": "synthetic binary response", "direction": "higher_is_better"},
         "design": {"arms": 2, "randomized": True},
         "current": {"treatment": count("current", "treatment"), "control": count("current", "control")},
-        "historical": [{"study_id": external_study_id, "arm": "control", "n": int(len(ext)), "x": int(ext.outcome.sum()),
+        "historical": [{"study_id": external_study_id, "arm": "control", "n": len(ext), "x": int(ext.outcome.sum()),
                         "endpoint_definition_matches": True, "source": "synthetic external control (participant-level)"}],
         "participant_level": {"path": csv_name, "format": "csv",
                               "columns": {"id": "id", "source": "source", "arm": "arm", "outcome": "outcome",
@@ -166,4 +166,6 @@ PSCL_SCENARIOS: dict[str, ParticipantScenario] = {
     "imbalanced": ParticipantScenario(ext_shift=0.5),
     "poor_overlap": ParticipantScenario(ext_shift=1.5, ext_scale=0.6),
     "imbalanced_drift": ParticipantScenario(ext_shift=0.5, outcome_drift=0.6),
+    # external controls do worse than any covariate explains: the direction that inflates the type I error
+    "imbalanced_drift_neg": ParticipantScenario(ext_shift=0.5, outcome_drift=-0.6),
 }

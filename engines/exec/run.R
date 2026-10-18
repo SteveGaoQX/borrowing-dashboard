@@ -24,6 +24,7 @@ env_path <- get_arg("--envelope"); data_path <- get_arg("--data"); out_path <- g
 if (is.null(env_path) || is.null(data_path) || is.null(out_path)) stop("usage: run.R --envelope <json> --data <json> --out <json>")
 envelope <- read_json_file(env_path)
 dataset <- read_json_file(data_path)
+attr(dataset, "base_dir") <- dirname(normalizePath(data_path))  # participant-level paths are relative to dataset.json
 result <- run_configuration(envelope, dataset)
 write_result_json(result, out_path)
 cat(sprintf("%s %s -> %s\n", result$config_id, result$status, out_path))

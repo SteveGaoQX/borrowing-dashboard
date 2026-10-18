@@ -29,12 +29,12 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 2.4 | Cross-checks with prespecified tolerances; a0=0 / a0=1 degenerate checks; invalid-input handling | done | 74 testthat assertions |
 | 2.5 | Reference runs: RBesT vignette (AS) reproduced; SAM weight = paper formula | done | `test-reference-runs.R` |
 | 2.6 | Python (scipy) independent oracle vs R engines | done | 8 pytest incl. round trip |
-| 2.7 | PSCL covariate route: synthetic participant-level data generator (covariates, imbalance, poor overlap) | not started | dataset schema already has `participant_level` |
-| 2.8 | PSCL adapter: psrwe_est → psrwe_borrow → psrwe_compl (two-arm control augmentation), confidence interval labelled as frequentist | not started | psrwe has no unit tests — validate ourselves |
-| 2.9 | PSCL diagnostics: PS overlap plot, standardized mean differences before/after, trimmed counts per stratum, per-stratum λ_s | not started | required by the brief |
-| 2.10 | PSCL degenerate checks: total_borrow = 0 equals current-only; allocation strategies recorded separately | not started | |
-| 2.11 | Persistent R worker (avoid 2–5 s start-up per call) | not started | optimisation, optional |
-| 2.12 | Continuous integration (GitHub Actions: pytest + testthat, renv cache) | not started | |
+| 2.7 | PSCL covariate route: synthetic participant-level data generator (covariates, imbalance, poor overlap) | done | `dynborrow.sim.participants`; truth by Gauss-Hermite quadrature (checked against Monte Carlo); 4 example datasets `examples/datasets/synthetic_pscl_*` (balanced, imbalanced, poor overlap, imbalance + outcome drift) |
+| 2.8 | PSCL adapter: psrwe_est → psrwe_borrow → psrwe_compl (two-arm control augmentation), confidence interval labelled as frequentist | done | `engines/R/16_engine_pscl.R`; matches the independent `pscl_reference()` (17_reference_pscl.R) to 1e-12; result schema gained `frequentist_summary`; participant file snapshotted into each run dir; register PSCL → ready |
+| 2.9 | PSCL diagnostics: PS overlap plot, standardized mean differences before/after, trimmed counts per stratum, per-stratum λ_s | done (data) | `borrowing.ps_diagnostics`: strata table (overlap, A_s, λ_s, stratum estimates), trimming, SMD before / after trimming / within strata, PS histogram counts, flags; plotting in the dashboard is 5.7 |
+| 2.10 | PSCL degenerate checks: total_borrow = 0 equals current-only; allocation strategies recorded separately | done | test-pscl.R: A = 0 → post-stratified current-only (crude rate with equal strata), unchanged when external outcomes are flipped; single stratum → pooled composite likelihood; allocation in `ps_diagnostics.allocation` |
+| 2.11 | Persistent R worker (avoid 2–5 s start-up per call) | dropped | not needed (decision 2026-10-17) |
+| 2.12 | Continuous integration (GitHub Actions: pytest + testthat, renv cache) | written, not yet run on GitHub | `.github/workflows/ci.yml`: Ubuntu 24.04, R 4.5.1, PPM binaries, renv library cache |
 
 ## 3. Statistical behaviour by simulation (deliverable: synthetic scenario generator, evaluation report)
 | # | Task | Status | Notes |
@@ -43,7 +43,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 3.2 | In-process R simulation runner (bias, RMSE, coverage, type I error / power, mean weight, MC SE, failed fits) | done | `engines/exec/simulate.R` |
 | 3.3 | Demo: 6 scenarios × 6 methods, 500 reps (rMAP 100) + figure | done | `examples/oc_demo/`, `docs/figures/oc_demo.png` |
 | 3.4 | Full suite: ≥1000 reps per scenario; grid over p_c, history shift (±), between-study heterogeneity, number/size of historical studies; rMAP at full reps | not started | parallelise (furrr) or run on Rockfish |
-| 3.5 | Add PSCL scenarios with covariate imbalance and poor overlap | not started | after 2.7–2.10 |
+| 3.5 | Add PSCL scenarios with covariate imbalance and poor overlap | done | 5 scenarios × effect {0, 0.7 logit} × total_borrow {0, 25, 50, 100} + NO_BORROW/FULL_POOL, 1000 reps: `scripts/run_oc_pscl.py`, `engines/exec/simulate_pscl.R`, `examples/oc_demo_pscl/FINDINGS.md`, `docs/figures/oc_pscl.png`. Key: unexplained drift toward worse external controls inflates type I to 0.25 at A = 100; Wald anti-conservative (≈0.04) at A = 0 |
 | 3.6 | OC results in the dashboard, clearly separated from observed-data results | not started | |
 
 ## 4. Planning agent (deliverable: agent plan preview, annotated agent benchmark)

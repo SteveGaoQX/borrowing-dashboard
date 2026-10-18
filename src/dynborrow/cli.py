@@ -56,7 +56,7 @@ def run(plan: Path, dataset: Path, out: Path = typer.Option(None, help="runs roo
     for r in rec.results:
         if r["status"] == "ok":
             rd = r["estimates"]["risk_difference"]
-            typer.echo(f"  {r['config_id']:<28} {r['method_id']:<10} RD {rd['mean']:+.4f} [{rd['interval']['lower']:+.4f}, {rd['interval']['upper']:+.4f}]  w={r.get('borrowing', {}).get('weight', {}).get('value')}")
+            typer.echo(f"  {r['config_id']:<28} {r['method_id']:<10} RD {rd.get('mean', rd.get('estimate')):+.4f} {rd['interval']['type']} [{rd['interval']['lower']:+.4f}, {rd['interval']['upper']:+.4f}]  w={r.get('borrowing', {}).get('weight', {}).get('value')}")
         else:
             typer.echo(f"  {r['config_id']:<28} {r['method_id']:<10} FAILED: {r['error'][:200]}")
 

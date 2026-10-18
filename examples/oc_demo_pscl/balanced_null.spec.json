@@ -1,0 +1,55 @@
+{
+ "cell_id": "balanced_null",
+ "scenario": "balanced",
+ "gamma": 0.0,
+ "seed": 1100,
+ "reps": 1000,
+ "scenario_parameters": {
+  "n_treatment": 100,
+  "n_control": 50,
+  "n_external": 300,
+  "b0": -0.85,
+  "beta": [
+   0.6,
+   -0.4,
+   0.5,
+   0.3
+  ],
+  "gamma": 0.0,
+  "ext_shift": 0.0,
+  "ext_scale": 1.0,
+  "outcome_drift": 0.0,
+  "current": {
+   "mean": [
+    0.0,
+    0.0
+   ],
+   "sd": [
+    1.0,
+    1.0
+   ],
+   "prev": [
+    0.4,
+    0.5
+   ]
+  }
+ },
+ "truth": {
+  "p_control": 0.3913093014691654,
+  "p_treatment": 0.3913093014691654,
+  "risk_difference": 0.0,
+  "external_p_control": 0.3913093014691654,
+  "estimand": "marginal response rates over the current-trial covariate distribution"
+ },
+ "total_borrow": [
+  0,
+  25,
+  50,
+  100
+ ],
+ "allocation": "distance",
+ "n_strata": 5,
+ "level": 0.95,
+ "n_draws": 4000,
+ "rule_probability": 0.975
+}

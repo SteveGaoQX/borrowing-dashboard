@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-10-17"
 changelog:
+  - "2026-10-17: PSCL implementation_needed -> ready (psrwe adapter v1.0, diagnostics, validation against pscl_reference)"
   - "2026-10-17: NPP, RMAP, SAM promoted validation_pending -> ready after the cross-checks listed under validation_evidence"
 endpoint_scope: binary, two-arm, control response rate and risk difference
 status_definitions:
@@ -213,35 +214,44 @@ methods:
     name: Propensity-score-integrated composite likelihood (control augmentation)
     family: covariate_aware
     review_row: B2
-    version: "0.1"
-    status: implementation_needed
+    version: "1.0"
+    status: ready
     endpoints: [binary]
     references:
       - Wang, Li, Chen, Lu, Yue (2019) Propensity score-integrated power prior approach for incorporating real-world evidence. JBS 29:731-748.
       - Chen, Wang, Li, Lu, Yue (2020) Propensity score-integrated composite likelihood approach for augmenting the control arm of a randomized controlled trial by incorporating real-world data. JBS 30:508-520.
     model: >
-      Estimate PS of current-trial membership from baseline covariates; stratify by PS quantiles of the current control arm;
-      trim external patients outside the current PS range; split a total borrowing amount A across strata by PS overlap;
-      weight each external patient's likelihood in stratum s by lambda_s = A_s / n_ext,s; estimate stratum-specific control
-      rates and combine with current-trial stratum proportions; treatment effect = treatment minus augmented control.
+      Estimate the PS of current-trial membership by main-effects logistic regression on the listed covariates; form
+      n_strata strata at quantiles of the current-control PS; trim external controls outside the current-control PS range
+      (current participants outside it join the first / last stratum); split a total borrowing amount A across strata in
+      proportion to the PS overlapping coefficient (allocation = distance) or to 1/(1 - overlap) (inverse_distance), capped
+      at each stratum's external count and not redistributed; strata with fewer than 10 external controls borrow nothing.
+      In stratum s the external likelihood is raised to lambda_s = A_s / n_ext,s, giving the control-rate estimate
+      (n_1 ybar_1 + A_s ybar_0) / (n_1 + A_s). Overall control rate weights strata by current-control counts, treatment
+      rate by current-treatment counts, risk difference by all current counts (so RD need not equal p_t - p_c exactly).
+      Jackknife SE within strata (PS, strata and A_s held fixed), binomial Wald SE where nothing is borrowed; Wald interval.
     weight_definition: ps_borrow_total (A, number of external patients' worth of information) with per-stratum allocation; distinct from any power-prior a0
-    ess_definition: not comparable to Beta-prior ESS; report A and per-stratum lambda_s instead
+    ess_definition: not comparable to Beta-prior ESS; report A (requested and realised) and per-stratum lambda_s instead
     data_requirements: {historical_studies: ">=1 external source with participant-level records", participant_level: true}
     params_schema:
       type: object
       additionalProperties: false
       required: [total_borrow]
       properties:
-        total_borrow: {type: number, minimum: 0}
-        n_strata: {type: integer, minimum: 1, default: 5}
+        total_borrow: {type: number, minimum: 0, description: "external controls' worth of information to borrow in total"}
+        n_strata: {type: integer, minimum: 1, maximum: 10, default: 5}
         allocation: {enum: [distance, inverse_distance], default: distance}
-        stderr_method: {enum: [jk, sjk, cjk], default: jk}
+        stderr_method: {enum: [jk], default: jk, description: "psrwe's sjk / cjk / bootstrap variants are not validated and not exposed"}
     engines:
-      - {name: psrwe, package: psrwe, function: "psrwe_est -> psrwe_borrow -> psrwe_compl", note: "frequentist; jackknife SE; no unit tests in package"}
-    assumptions: [no unmeasured confounding of trial membership; adequate PS overlap; outcome definitions aligned]
-    validation_evidence: [none yet; planned degenerate checks: total_borrow = 0 equals current-only estimate; package has no tests]
-    support_boundaries: [requires participant-level covariates for current and external patients; interval is a confidence interval, not credible]
-    diagnostics_required: [PS overlap plot, standardized mean differences before/after, trimmed counts per stratum]
+      - {name: psrwe, package: psrwe, function: "psrwe_est -> psrwe_borrow -> psrwe_compl -> psrwe_ci(wald)", note: "frequentist; jackknife SE; psrwe ships no unit tests, so it is validated against pscl_reference()"}
+    assumptions: [no unmeasured confounding of trial membership; adequate PS overlap; outcome definitions aligned; total_borrow fixed before seeing outcomes]
+    validation_evidence:
+      - estimates, SEs, Wald limits, per-stratum A_s and lambda_s equal an independent base-R implementation (pscl_reference, 17_reference_pscl.R) to 1e-12 on 3 synthetic scenarios x 2 allocations x total_borrow in {0, 40, 150}; overlap by independent kernel-density integration within 1e-3 (test-pscl.R, 2026-10-17)
+      - "degenerate check: total_borrow = 0 gives the post-stratified current-only analysis (equals the crude control rate when strata are equal), with binomial Wald SEs, and is unchanged when every external outcome is flipped (test-pscl.R)"
+      - input rejection (non-0/1 outcome, missing covariate value, historical treatment row, counts disagreeing with the aggregate view, missing column/file) in R and in Python
+      - "operating characteristics, 1000 reps x 5 scenarios (examples/oc_demo_pscl/FINDINGS.md, 2026-10-17): unbiased with type I 0.025-0.037 for A > 0 under measured imbalance and poor overlap; an outcome drift no covariate explains passes through (type I 0.25 at A = 100 when external controls are worse); Wald test anti-conservative at A = 0 (type I about 0.04, 10 controls per stratum)"
+    support_boundaries: [requires participant-level covariates for current and external patients; interval is a frequentist confidence interval, not credible; no decision probabilities; SE ignores PS-estimation uncertainty; total_borrow does not react to prior-data conflict, so run it as a sensitivity grid over A]
+    diagnostics_required: [PS overlap plot, standardized mean differences before/after, trimmed counts per stratum, per-stratum lambda_s]
 
   # ---- catalogue entries (not executable in v0.1) ----
 

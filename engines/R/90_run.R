@@ -26,6 +26,7 @@ run_configuration <- function(envelope, dataset) {
           stop("unknown engine for NPP")),
         RMAP = engine_rmap_rbest(dataset, params, est, exec, rules),
         SAM = engine_sam_samprior(dataset, params, est, exec, rules),
+        PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
         stop(sprintf("method '%s' has no executable engine", cfg$method_id)))
       out$status <- "ok"
       out

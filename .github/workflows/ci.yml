@@ -1,0 +1,59 @@
+# Continuous integration: R engine tests (testthat) and the Python suite (pytest, which drives the R engines end to end).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # Same pinned library location as engines/.Rprofile and exec/run.R (see docs/HANDOFF.md, gotcha 1).
+      RENV_PATHS_LIBRARY: ${{ github.workspace }}/engines/renv/library
+      # Posit Package Manager Linux binaries: rstan and friends install in minutes instead of compiling for 20-40.
+      RENV_CONFIG_PPM_ENABLED: "TRUE"
+      R_LOCKFILE_VERSION: "4.5.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ env.R_LOCKFILE_VERSION }}
+          use-public-rspm: true
+
+      - name: Cache the renv library
+        uses: actions/cache@v4
+        with:
+          path: engines/renv/library
+          key: renv-${{ runner.os }}-r${{ env.R_LOCKFILE_VERSION }}-${{ hashFiles('engines/renv.lock') }}
+          restore-keys: renv-${{ runner.os }}-r${{ env.R_LOCKFILE_VERSION }}-
+
+      - name: Restore the pinned R library
+        working-directory: engines
+        run: Rscript -e 'renv::restore(prompt = FALSE)'
+
+      - name: Engine self-test (package versions)
+        working-directory: engines
+        run: Rscript exec/run.R --selftest
+
+      - name: testthat
+        working-directory: engines
+        run: Rscript -e 'testthat::test_dir("tests/testthat", stop_on_failure = TRUE)'
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Python environment
+        run: |
+          uv venv --python 3.13 .venv
+          uv pip install --python .venv -e ".[dev]"
+
+      - name: pytest
+        run: .venv/bin/pytest -q

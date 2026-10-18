@@ -1,0 +1,101 @@
+{
+ "schema_version": "0.1",
+ "dataset_id": "synthetic_pscl_poor_overlap_v1",
+ "title": "Synthetic participant-level: poor PS overlap (external shifted 1.5 SD, spread x0.6)",
+ "endpoint": {
+  "type": "binary",
+  "name": "response",
+  "definition": "synthetic binary response",
+  "direction": "higher_is_better"
+ },
+ "design": {
+  "arms": 2,
+  "randomized": true
+ },
+ "current": {
+  "treatment": {
+   "n": 100,
+   "x": 59
+  },
+  "control": {
+   "n": 50,
+   "x": 15
+  }
+ },
+ "historical": [
+  {
+   "study_id": "EXT1",
+   "arm": "control",
+   "n": 300,
+   "x": 143,
+   "endpoint_definition_matches": true,
+   "source": "synthetic external control (participant-level)"
+  }
+ ],
+ "participant_level": {
+  "path": "synthetic_pscl_poor_overlap_v1.participants.csv",
+  "format": "csv",
+  "columns": {
+   "id": "id",
+   "source": "source",
+   "arm": "arm",
+   "outcome": "outcome",
+   "covariates": [
+    "x1",
+    "x2",
+    "x3",
+    "x4"
+   ],
+   "study": "study"
+  }
+ },
+ "provenance": {
+  "source": "synthetic",
+  "created_at": "2026-10-17",
+  "truth": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.5439074979155899,
+   "risk_difference": 0.15259819644642447,
+   "historical_p": [
+    0.516741972346554
+   ],
+   "estimand": "marginal response rates over the current-trial covariate distribution",
+   "method": "Gauss-Hermite quadrature (60 x 60 nodes) over x1, x2; exact sum over x3, x4",
+   "scenario": "poor_overlap"
+  },
+  "generator": {
+   "module": "dynborrow.sim.participants",
+   "seed": 3003,
+   "scenario": {
+    "n_treatment": 100,
+    "n_control": 50,
+    "n_external": 300,
+    "b0": -0.85,
+    "beta": [
+     0.6,
+     -0.4,
+     0.5,
+     0.3
+    ],
+    "gamma": 0.7,
+    "ext_shift": 1.5,
+    "ext_scale": 0.6,
+    "outcome_drift": 0.0,
+    "current": {
+     "mean": [
+      0.0,
+      0.0
+     ],
+     "sd": [
+      1.0,
+      1.0
+     ],
+     "prev": [
+      0.4,
+      0.5
+     ]
+    }
+   }
+  }
+ }
+}
