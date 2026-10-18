@@ -10,7 +10,7 @@ run_configuration <- function(envelope, dataset) {
     tryCatch({
       v <- validate_dataset(dataset)
       if (!v$ok) stop(paste(v$errors, collapse = "; "))
-      warns <- c(warns, v$warnings)
+      # dataset-level warnings belong to the dataset view; keep only engine warnings on the result
       params <- cfg$params %||% list()
       out <- switch(cfg$method_id,
         NO_BORROW = engine_pp_fixed_analytic(dataset, list(a0 = 0), est, exec, rules),

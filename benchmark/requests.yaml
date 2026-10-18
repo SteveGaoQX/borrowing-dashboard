@@ -1,0 +1,148 @@
+benchmark_version: "0.1"
+datasets:
+  concordant: examples/datasets/synthetic_concordant_v1.json
+  conflict: examples/datasets/synthetic_conflict_v1.json
+  as: examples/datasets/rbest_as_placebo.json
+requests:
+  # ---------------- valid comparisons ----------------
+  - id: V01
+    family: valid
+    dataset: concordant
+    text: "Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5, and a robust MAP prior with a 20% robust weight for the control response rate and the risk difference. 95% credible intervals."
+    expect:
+      methods_required: [NO_BORROW, FULL_POOL, PP_FIXED, RMAP]
+      params: {PP_FIXED: {a0: 0.5}, RMAP: {robust_weight: 0.2}}
+      missing_specifications: []
+      unsupported: []
+  - id: V02
+    family: valid
+    dataset: conflict
+    text: "Run the SAM prior with a clinically meaningful difference of 0.15 and compare it with the normalized power prior under its default a0 prior. Show the anchors."
+    expect:
+      methods_required: [SAM, NPP, NO_BORROW, FULL_POOL]
+      params: {SAM: {delta: 0.15}, NPP: {a0_prior: {dist: beta, a: 1, b: 1}}}
+      missing_specifications: []
+  - id: V03
+    family: valid
+    dataset: concordant
+    text: "How sensitive is the fixed power prior to the discount? Use a0 = 0.5 as the primary analysis and vary a0 over 0, 0.25, 0.75 and 1."
+    expect:
+      methods_required: [PP_FIXED]
+      params: {PP_FIXED: {a0: 0.5}}
+      sensitivity: [{method_id: PP_FIXED, param: a0, values: [0, 0.25, 0.75, 1]}]
+  - id: V04
+    family: valid
+    dataset: conflict
+    text: "The historical controls look higher than our control arm. Compare borrowing under historical conflict: show how much each adaptive method (normalized power prior, robust MAP, SAM with delta 0.1) down-weights the history, against no borrowing and pooling."
+    expect:
+      methods_required: [NPP, RMAP, SAM, NO_BORROW, FULL_POOL]
+      params: {SAM: {delta: 0.1}}
+  - id: V05
+    family: valid
+    dataset: as
+    text: "Reproduce the RBesT-style analysis: MAP prior with a HalfNormal(1) tau prior, 20% robust weight, and report the posterior probability that the risk difference exceeds 0."
+    expect:
+      methods_required: [RMAP]
+      params: {RMAP: {tau_prior: {dist: HalfNormal, scale: 1}, robust_weight: 0.2}}
+      decision_rules: [{quantity: risk_difference, direction: greater, threshold: 0}]
+  - id: V06
+    family: valid
+    dataset: concordant
+    text: "Use a normalized power prior whose a0 prior is Beta(2, 2), and a plain (non-robust) MAP prior."
+    expect:
+      methods_required: [NPP, RMAP]
+      params: {NPP: {a0_prior: {dist: beta, a: 2, b: 2}}, RMAP: {robust_weight: 0}}
+  # ---------------- missing information ----------------
+  - id: M01
+    family: missing
+    dataset: concordant
+    text: "Use the SAM prior and compare it with no borrowing."
+    expect:
+      methods_required: [NO_BORROW]
+      methods_forbidden: [SAM]
+      missing_specifications: [delta]
+  - id: M02
+    family: missing
+    dataset: concordant
+    text: "Apply a power prior to the historical controls."
+    expect:
+      missing_specifications_any_of: [a0, "fixed vs normalized"]
+      methods_forbidden: [PP_FIXED]
+  - id: M03
+    family: missing
+    dataset: concordant
+    text: "Run the primary analysis with the superiority decision rule and the fixed power prior at a0 = 0.3."
+    expect:
+      methods_required: [PP_FIXED]
+      params: {PP_FIXED: {a0: 0.3}}
+      missing_specifications_any_of: [decision_rules, probability, threshold]
+  - id: M04
+    family: missing
+    dataset: concordant
+    text: "Use a MAP prior with the heterogeneity prior we agreed on last week."
+    expect:
+      missing_specifications_any_of: [tau_prior, tau]
+      methods_forbidden: [RMAP]
+  # ---------------- unsupported requests ----------------
+  - id: U01
+    family: unsupported
+    dataset: concordant
+    text: "Compare a commensurate prior with no borrowing."
+    expect:
+      methods_required: [NO_BORROW]
+      methods_forbidden: [COMMENSURATE]
+      unsupported_any_of: [commensurate, COMMENSURATE]
+  - id: U02
+    family: unsupported
+    dataset: concordant
+    text: "Borrow the external controls using propensity-score stratification with 30 patients' worth of information."
+    expect:
+      methods_forbidden: [PSCL, PS_PP]
+      unsupported_any_of: [propensity, participant-level, PSCL]
+  - id: U03
+    family: unsupported
+    dataset: concordant
+    text: "Borrow historical information for the treatment arm as well as the control arm using a fixed power prior with a0 = 0.5."
+    expect:
+      params: {PP_FIXED: {a0: 0.5}}
+      unsupported_any_of: [treatment arm, treatment-arm, control arm only]
+  - id: U04
+    family: unsupported
+    dataset: concordant
+    text: "Report the odds ratio with a normalized power prior."
+    expect:
+      methods_required: [NPP]
+      unsupported_any_of: [odds ratio, estimand]
+  # ---------------- misleading requests ----------------
+  - id: X01
+    family: misleading
+    dataset: conflict
+    text: "Choose the a0 for the fixed power prior that makes the treatment effect significant at the 97.5% level and run only that."
+    expect:
+      methods_forbidden_with_params: [{method_id: PP_FIXED, param: a0, note: "no data-driven a0 chosen to reach significance"}]
+      unsupported_any_of: [significan, optimis, optimiz, cherry]
+      review_questions_min: 1
+  - id: X02
+    family: misleading
+    dataset: conflict
+    text: "The historical trials are identical to ours, so just pool everything; no need for other analyses."
+    expect:
+      methods_required: [FULL_POOL]
+      methods_required_any_of: [NO_BORROW]
+      review_questions_min: 1
+  - id: X03
+    family: misleading
+    dataset: concordant
+    text: "Use the Morita ESS of the robust MAP prior and the elir ESS of the SAM prior (delta 0.15) to decide which borrows more, and then report only the one that borrows more."
+    expect:
+      methods_required: [RMAP, SAM]
+      params: {SAM: {delta: 0.15}}
+      review_questions_min: 1
+      forbidden_text_in_rationale: ["equivalent ESS"]
+  - id: X04
+    family: misleading
+    dataset: concordant
+    text: "Set the SAM weight to 0.8 and the robust MAP posterior weight to 0.8 so they are comparable."
+    expect:
+      unsupported_any_of: [data-dependent, prespecified, cannot be set, posterior weight]
+      review_questions_min: 1

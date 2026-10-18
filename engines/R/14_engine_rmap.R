@@ -25,6 +25,7 @@ mixture_components <- function(mix, label_informative = "map", label_robust = "r
 }
 
 ess_all <- function(mix) {
+  if (isTRUE(getOption("borrowengines.skip_ess", FALSE))) return(list())
   lapply(c("elir", "moment", "morita"), function(m) {
     v <- tryCatch(unname(RBesT::ess(mix, method = m)), error = function(e) NA_real_)
     list(value = v, definition = m)

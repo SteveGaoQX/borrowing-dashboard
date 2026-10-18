@@ -1,0 +1,114 @@
+"""Planning session: request -> draft plan (agent) -> analyst confirmation -> deterministic execution -> correspondence check."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from dataclasses import dataclass, field, asdict
+from pathlib import Path
+
+from ..engine.runner import RunRecord, run_plan
+from ..provenance import plan_hash
+from ..register import MethodRegister
+from .backends.base import AgentTrace, LLMBackend
+from .tools import PlanningToolbox
+
+PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "planning_system.md"
+
+
+def system_prompt() -> str:
+    return PROMPT_PATH.read_text()
+
+
+@dataclass
+class DraftResult:
+    plan: dict | None
+    trace: AgentTrace
+    accepted: bool
+
+    def summary(self) -> str:
+        if not self.plan:
+            return f"no plan submitted ({self.trace.error or 'agent stopped without submit_plan'})"
+        cfgs = ", ".join(f"{c['config_id']}={c['method_id']}{json.dumps(c.get('params', {})) if c.get('params') else ''}" for c in self.plan["configurations"])
+        return (f"plan {self.plan['plan_id']}: {len(self.plan['configurations'])} configurations [{cfgs}]; "
+                f"missing={len(self.plan.get('missing_specifications', []))} unsupported={len(self.plan.get('unsupported_requests', []))} "
+                f"review={len(self.plan.get('review_questions', []))}; {self.trace.turns} turns, {len(self.trace.tool_calls)} tool calls, {self.trace.duration_s}s")
+
+
+@dataclass
+class PlanningSession:
+    dataset: dict
+    backend: LLMBackend
+    register: MethodRegister = field(default_factory=MethodRegister)
+    dataset_dir: Path | None = None
+    plan: dict | None = None
+    traces: list[AgentTrace] = field(default_factory=list)
+    record: RunRecord | None = None
+    history: list[dict] = field(default_factory=list)
+
+    def _user_message(self, request_text: str, prior_plan: dict | None, correction: str | None) -> str:
+        parts = [f"Analyst request:\n{request_text}", f"\nDataset under analysis: {self.dataset['dataset_id']} — call describe_dataset for details."]
+        if prior_plan:
+            parts.append("\nA previous draft exists (JSON below). The analyst asked for a correction; revise the plan accordingly and resubmit. "
+                         "Keep request.text verbatim and append the correction to request.corrections.\n" + json.dumps(prior_plan))
+        if correction:
+            parts.append(f"\nAnalyst correction:\n{correction}")
+        return "\n".join(parts)
+
+    def draft(self, request_text: str, max_turns: int = 16) -> DraftResult:
+        toolbox = PlanningToolbox(self.dataset, self.register)
+        trace = self.backend.run(system_prompt(), self._user_message(request_text, None, None), toolbox, max_turns=max_turns)
+        return self._finish(toolbox, trace, request_text, None)
+
+    def revise(self, correction: str, max_turns: int = 16) -> DraftResult:
+        if not self.plan:
+            raise RuntimeError("no plan to revise")
+        toolbox = PlanningToolbox(self.dataset, self.register)
+        trace = self.backend.run(system_prompt(), self._user_message(self.plan["request"]["text"], self.plan, correction), toolbox, max_turns=max_turns)
+        return self._finish(toolbox, trace, self.plan["request"]["text"], correction)
+
+    def _finish(self, toolbox: PlanningToolbox, trace: AgentTrace, request_text: str, correction: str | None) -> DraftResult:
+        self.traces.append(trace)
+        plan = toolbox.submitted_plan
+        if plan:
+            plan["request"]["text"] = request_text  # verbatim, whatever the agent wrote
+            plan["request"].setdefault("received_at", dt.datetime.now().isoformat(timespec="seconds"))
+            if correction:
+                plan["request"].setdefault("corrections", []).append({"text": correction, "at": dt.datetime.now().isoformat(timespec="seconds")})
+            plan["agent"]["trace_id"] = trace.raw.get("session_id")
+            plan["status"] = "draft"
+            self.plan = plan
+            self.record = None
+        self.history.append({"request": request_text, "correction": correction, "accepted": plan is not None, "trace": asdict(trace)})
+        return DraftResult(plan=plan, trace=trace, accepted=plan is not None)
+
+    def blocking_issues(self) -> list[str]:
+        if not self.plan:
+            return ["no plan"]
+        return [f"{m['field']}: {m['question']}" for m in self.plan.get("missing_specifications", []) if m.get("blocking", True)]
+
+    def confirm(self, confirmed_by: str) -> dict:
+        if not self.plan:
+            raise RuntimeError("no plan to confirm")
+        issues = self.blocking_issues()
+        if issues:
+            raise RuntimeError("plan has blocking missing specifications: " + "; ".join(issues))
+        self.plan["status"] = "confirmed"
+        self.plan["confirmation"] = {"confirmed_by": confirmed_by, "confirmed_at": dt.datetime.now().isoformat(timespec="seconds"), "plan_hash": plan_hash(self.plan)}
+        return self.plan
+
+    def execute(self, out_root: Path | None = None, workers: int = 1) -> RunRecord:
+        if not self.plan or self.plan.get("status") != "confirmed":
+            raise RuntimeError("plan must be confirmed before execution")
+        self.record = run_plan(self.plan, self.dataset, self.register, out_root=out_root, workers=workers, dataset_dir=self.dataset_dir)
+        return self.record
+
+    def correspondence(self) -> dict:
+        """Does what ran equal what was confirmed? (configuration ids, methods, parameters after defaults)."""
+        if not self.plan or not self.record:
+            return {"checked": False}
+        from ..engine.runner import expand_configurations
+        planned = {c["config_id"]: (c["method_id"], self.register.validate_params(c["method_id"], c.get("params"))) for c in expand_configurations(self.plan)}
+        executed = {c["config_id"]: (c["method_id"], c["params"]) for c in self.record.executed_calls}
+        mismatches = [cid for cid in set(planned) | set(executed) if planned.get(cid) != executed.get(cid)]
+        return {"checked": True, "n_planned": len(planned), "n_executed": len(executed), "mismatches": sorted(mismatches),
+                "plan_hash_confirmed": self.plan.get("confirmation", {}).get("plan_hash"), "plan_hash_executed": self.record.plan_hash}

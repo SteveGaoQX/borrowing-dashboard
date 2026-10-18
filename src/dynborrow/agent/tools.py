@@ -1,0 +1,196 @@
+"""Read-only tools exposed to the planning agent. They are plain functions taking and returning JSON-serialisable
+dicts so that every backend (Claude Agent SDK, Gemini) calls exactly the same code. Nothing here computes a
+posterior; nothing here reads the benchmark answers."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import uuid
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from ..provenance import dataset_hash
+from ..register import MethodRegister, ParamError, UnknownMethod
+from ..schemas import SchemaError, check_dataset, plan_semantic_issues, schema_errors, dataset_semantic_issues
+
+PROMPT_VERSION = "planning-v0.1"
+
+
+@dataclass
+class ToolSpec:
+    name: str
+    description: str
+    input_schema: dict
+
+
+@dataclass
+class ToolCall:
+    name: str
+    arguments: dict
+    result: dict
+    at: str = field(default_factory=lambda: dt.datetime.now().isoformat(timespec="seconds"))
+
+
+class PlanningToolbox:
+    """Holds the dataset under analysis and the register; records every tool call; captures the submitted plan."""
+
+    def __init__(self, dataset: dict, register: MethodRegister | None = None, backend_name: str = "unknown", model: str = "unknown"):
+        self.dataset = dataset
+        self.register = register or MethodRegister()
+        self.backend_name = backend_name
+        self.model = model
+        self.calls: list[ToolCall] = []
+        self.submitted_plan: dict | None = None
+        self.data_hash = dataset_hash(dataset)
+
+    # ---- tool implementations -------------------------------------------------------------------------------
+    def describe_dataset(self) -> dict:
+        ds = self.dataset
+        try:
+            warnings = check_dataset(ds)
+            errors: list[str] = []
+        except SchemaError as e:
+            errors, warnings = [str(e)], []
+        cur = ds["current"]
+        hist = ds.get("historical", [])
+        pooled_n = sum(h["n"] for h in hist)
+        pooled_x = sum(h["x"] for h in hist)
+        return {
+            "dataset_id": ds["dataset_id"], "title": ds.get("title", ""), "data_hash": self.data_hash,
+            "endpoint": ds["endpoint"], "design": ds["design"],
+            "current": {"treatment": dict(cur["treatment"], rate=round(cur["treatment"]["x"] / cur["treatment"]["n"], 4)),
+                        "control": dict(cur["control"], rate=round(cur["control"]["x"] / cur["control"]["n"], 4))},
+            "historical": [dict(study_id=h["study_id"], n=h["n"], x=h["x"], rate=round(h["x"] / h["n"], 4),
+                                endpoint_definition_matches=h.get("endpoint_definition_matches")) for h in hist],
+            "historical_pooled": {"n": pooled_n, "x": pooled_x, "rate": round(pooled_x / pooled_n, 4) if pooled_n else None},
+            "participant_level_available": ds.get("participant_level") is not None,
+            "validation": {"ok": not errors, "errors": errors, "warnings": warnings},
+            "note": "rates are descriptive summaries of the inputs, not estimates; engines compute all estimates",
+        }
+
+    def list_methods(self) -> dict:
+        rows = self.register.compatibility(self.dataset)
+        return {"register_version": self.register.version,
+                "executable_and_compatible": [r for r in rows if r["compatible"]],
+                "excluded": [{"method_id": r["method_id"], "name": r["name"], "status": r["status"], "reasons": r["reasons"]} for r in rows if not r["compatible"]],
+                "status_definitions": self.register.status_definitions}
+
+    def get_method_doc(self, method_id: str) -> dict:
+        try:
+            return self.register.get(method_id).doc()
+        except UnknownMethod:
+            return {"error": f"unknown method_id {method_id!r}", "known": self.register.ids()}
+
+    def validate_plan(self, plan: dict) -> dict:
+        """Dry-run of the deterministic gates for a *draft* plan. Returns all problems at once."""
+        problems: list[str] = []
+        plan = self._fill_plan_defaults(plan)
+        problems += schema_errors(plan, "plan")
+        if not problems:
+            problems += plan_semantic_issues(plan)
+            if plan["dataset_ref"]["data_hash"] != self.data_hash:
+                problems.append("dataset_ref.data_hash does not match the dataset under analysis")
+            seen = set()
+            for c in plan["configurations"]:
+                try:
+                    m = self.register.get(c["method_id"])
+                except UnknownMethod:
+                    problems.append(f"{c['config_id']}: unknown method_id {c['method_id']!r}")
+                    continue
+                if m.status != "ready":
+                    problems.append(f"{c['config_id']}: {m.method_id} has status {m.status} and is not executable; list it under unsupported_requests instead")
+                try:
+                    self.register.validate_params(m.method_id, c.get("params"))
+                except ParamError as e:
+                    problems.append(f"{c['config_id']}: {e}")
+                comp = {r["method_id"]: r for r in self.register.compatibility(self.dataset)}.get(m.method_id)
+                if comp and not comp["compatible"]:
+                    problems.append(f"{c['config_id']}: {m.method_id} is not compatible with this dataset: {'; '.join(comp['reasons'])}")
+                seen.add(m.method_id)
+            for s in plan.get("sensitivity", []):
+                base = next((c for c in plan["configurations"] if c["config_id"] == s["base_config_id"]), None)
+                if base:
+                    for v in s["values"]:
+                        try:
+                            self.register.validate_params(base["method_id"], dict(base.get("params", {}), **{s["param"]: v}))
+                        except ParamError as e:
+                            problems.append(f"sensitivity on {s['base_config_id']}: {e}")
+            if plan["configurations"] and self.dataset.get("historical") and "NO_BORROW" not in seen:
+                problems.append("advice: include a NO_BORROW anchor so borrowing can be read against the current data alone (omit only if the analyst declined it)")
+        return {"ok": not [p for p in problems if not p.startswith("advice:")], "problems": problems, "normalised_plan": plan}
+
+    def submit_plan(self, plan: dict) -> dict:
+        check = self.validate_plan(plan)
+        if not check["ok"]:
+            return {"accepted": False, "problems": check["problems"]}
+        plan = check["normalised_plan"]
+        plan["status"] = "draft"
+        plan["agent"] = {"backend": self.backend_name, "model": self.model, "prompt_version": PROMPT_VERSION,
+                         "trace_id": None, "created_at": dt.datetime.now().isoformat(timespec="seconds")}
+        self.submitted_plan = plan
+        return {"accepted": True, "plan_id": plan["plan_id"], "advice": [p for p in check["problems"] if p.startswith("advice:")]}
+
+    # ---- helpers --------------------------------------------------------------------------------------------
+    def _fill_plan_defaults(self, plan: dict) -> dict:
+        plan = json.loads(json.dumps(plan))  # deep copy, JSON-clean
+        plan.setdefault("schema_version", "0.1")
+        plan.setdefault("plan_id", f"plan-{uuid.uuid4().hex[:8]}")
+        plan.setdefault("dataset_ref", {"dataset_id": self.dataset["dataset_id"], "data_hash": self.data_hash})
+        est = plan.setdefault("estimand", {})
+        est.setdefault("quantities", ["p_control", "p_treatment", "risk_difference"])
+        est.setdefault("treatment_prior", {"dist": "beta", "a": 1, "b": 1})
+        est.setdefault("control_vague_prior", {"dist": "beta", "a": 1, "b": 1})
+        plan.setdefault("execution", {"seed": 20261020, "n_draws": 20000, "credible_level": 0.95})
+        plan.setdefault("status", "draft")
+        plan.setdefault("missing_specifications", [])
+        plan.setdefault("unsupported_requests", [])
+        plan.setdefault("agent", {"backend": self.backend_name, "model": self.model, "prompt_version": PROMPT_VERSION})
+        for c in plan.get("configurations", []):
+            c.setdefault("params", {})
+            c.setdefault("label", c.get("config_id", ""))
+        return plan
+
+    # ---- registry of tool specs + dispatch -------------------------------------------------------------------
+    def specs(self) -> list[ToolSpec]:
+        plan_schema = {"type": "object", "description": "an AnalysisPlan object (see system prompt); defaults are filled for schema_version, plan_id, dataset_ref, estimand, execution"}
+        return [
+            ToolSpec("describe_dataset", "Validated summary of the dataset under analysis: arms, counts, historical studies, descriptive rates, warnings. Call this first.",
+                     {"type": "object", "properties": {}, "additionalProperties": False}),
+            ToolSpec("list_methods", "Methods in the register with their status, and for this dataset which are executable and compatible; excluded methods come with the reasons (catalogue evidence).",
+                     {"type": "object", "properties": {}, "additionalProperties": False}),
+            ToolSpec("get_method_doc", "Documentation of one method: model, assumptions, parameter schema with defaults, weight and ESS definitions, validation evidence, support boundaries.",
+                     {"type": "object", "properties": {"method_id": {"type": "string"}}, "required": ["method_id"], "additionalProperties": False}),
+            ToolSpec("validate_plan", "Dry-run the deterministic gates on a draft plan and return every problem (schema, unknown methods, bad parameters, incompatibilities, missing anchors). Use it before submit_plan.",
+                     {"type": "object", "properties": {"plan": plan_schema}, "required": ["plan"], "additionalProperties": False}),
+            ToolSpec("submit_plan", "Submit the final draft plan for analyst preview. Rejected plans come back with problems; fix them and submit again. You must end by calling this tool.",
+                     {"type": "object", "properties": {"plan": plan_schema}, "required": ["plan"], "additionalProperties": False}),
+        ]
+
+    def dispatch(self, name: str, arguments: dict) -> dict:
+        fn: Callable[..., dict] = {
+            "describe_dataset": lambda: self.describe_dataset(),
+            "list_methods": lambda: self.list_methods(),
+            "get_method_doc": lambda: self.get_method_doc(str(arguments.get("method_id", ""))),
+            "validate_plan": lambda: self.validate_plan(_as_dict(arguments.get("plan"))),
+            "submit_plan": lambda: self.submit_plan(_as_dict(arguments.get("plan"))),
+        }.get(name)
+        if fn is None:
+            result = {"error": f"unknown tool {name}"}
+        else:
+            try:
+                result = fn()
+            except Exception as e:  # tools must never crash the loop; the agent sees the error
+                result = {"error": f"{type(e).__name__}: {e}"}
+        self.calls.append(ToolCall(name=name, arguments=arguments, result=result))
+        return result
+
+
+def _as_dict(x: Any) -> dict:
+    if isinstance(x, dict):
+        return x
+    if isinstance(x, str):
+        try:
+            return json.loads(x)
+        except json.JSONDecodeError:
+            return {"_parse_error": "plan must be a JSON object"}
+    return {}
