@@ -10,6 +10,10 @@ SCRATCH="${DYNBORROW_SCRATCH:-/scratch4/yxu70/$USER}"
 if [ -z "${DYNBORROW_R:-}" ]; then
   if [ -d "$HOME/.conda/envs/RWD_survival" ]; then DYNBORROW_R=conda; else DYNBORROW_R=module; fi
 fi
+# Lmod is initialised in login shells only; make `module` available when this file is sourced from `ssh host 'bash -c ...'`
+if ! type module >/dev/null 2>&1; then
+  for f in /etc/profile.d/lmod.sh /etc/profile.d/modules.sh /usr/share/lmod/lmod/init/bash; do [ -r "$f" ] && source "$f" && break; done
+fi
 unset R_HOME                                   # a stale R_HOME in the login environment makes R warn and can misroute
 module purge
 case "$DYNBORROW_R" in
@@ -21,6 +25,7 @@ case "$DYNBORROW_R" in
   *) echo "DYNBORROW_R must be conda or module (got '$DYNBORROW_R')" >&2; exit 2 ;;
 esac
 module load cmake/3.27.7 2>/dev/null || module load cmake 2>/dev/null || true   # RcppParallel's configure needs cmake >= 3.5
+unset R_HOME                                   # the R module exports R_HOME; R's launcher warns about it on every call and ignores it anyway
 export RENV_PATHS_LIBRARY="$PROJECT/engines/renv/library"
 export RENV_PATHS_CACHE="$SCRATCH/renv-cache"
 export R_LIBS_USER="$RENV_PATHS_LIBRARY"
@@ -36,4 +41,4 @@ export CMDSTAN_DIR="${CMDSTAN_DIR:-$SCRATCH/cmdstan}"
 CMD=$(ls -d "$CMDSTAN_DIR"/cmdstan-* /scratch4/yxu70/qgao13/cmdstan/cmdstan-* 2>/dev/null | head -1 || true)
 [ -n "$CMD" ] && export CMDSTAN="$CMD"
 mkdir -p "$RENV_PATHS_CACHE" "$PROJECT/rockfish/logs"
-echo "== $(date '+%F %T')  user: $USER  node: $(hostname)  cpus: ${SLURM_CPUS_PER_TASK:-?}  R(${DYNBORROW_R}): $(R --version | head -1)  project: $PROJECT  CMDSTAN: ${CMDSTAN:-none}"
+echo "== $(date '+%F %T')  user: $USER  node: $(hostname)  cpus: ${SLURM_CPUS_PER_TASK:-?}  R(${DYNBORROW_R}): $(R --version 2>/dev/null | head -1)  project: $PROJECT  CMDSTAN: ${CMDSTAN:-none}"
