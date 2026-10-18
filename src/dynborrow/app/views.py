@@ -325,3 +325,14 @@ def oc_metric_fig(df: pd.DataFrame, metric: str, ylab: str, ref: float | None = 
     fig.update_yaxes(title=ylab, rangemode="tozero")
     fig.update_layout(legend=dict(orientation="v", y=1, x=1.02, font=dict(size=11)))
     return _style(fig, 440)
+
+
+def plotly_html(fig: go.Figure, height: int | None = None):
+    """Plotly figure as inline HTML + script (plotly.js is loaded once from /www/plotly.min.js); interactive, no widget comm."""
+    import uuid
+    from shiny import ui as _ui
+    if height:
+        fig.update_layout(height=height)
+    div_id = "plt-" + uuid.uuid4().hex[:10]
+    html = fig.to_html(full_html=False, include_plotlyjs=False, div_id=div_id, config={"responsive": True, "displaylogo": False, "modeBarButtonsToRemove": ["select2d", "lasso2d"]})
+    return _ui.HTML(html)

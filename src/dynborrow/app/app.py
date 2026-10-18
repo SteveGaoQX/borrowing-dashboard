@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pandas as pd
 from shiny import App, reactive, render, req, ui
-from shinywidgets import output_widget, render_plotly
 
 from .. import EXAMPLES_DIR, RUNS_DIR, REPO_ROOT
 from ..agent.backends import make_backend
@@ -26,7 +25,7 @@ from ..register import MethodRegister
 from ..schemas import SchemaError, check_dataset
 from .theme import CSS, FONTS, METHOD_COLORS, callout, empty, kpi, make_theme, page_head, pill, role_pill, status_pill, stepper, table, timeline
 from .views import (dataset_tables, forest_fig, oc_metric_fig, plan_tables, point, ps_hist_fig, rates_fig, reproduce_r_script, results_display,
-                    results_table, sens_fig, smd_fig, weights_fig)
+                    results_table, sens_fig, smd_fig, weights_fig, plotly_html)
 
 try:
     from dotenv import load_dotenv
@@ -61,7 +60,7 @@ app_ui = ui.page_navbar(
                        ui.input_file("upload", "Or upload a dataset JSON (+ participant CSV)", accept=[".json", ".csv"], multiple=True),
                        ui.p("One binary endpoint, two current arms, historical control counts; participant-level files enable the propensity-score route.", class_="meta"), width=320),
             ui.output_ui("ds_head"), ui.output_ui("ds_kpis"),
-            ui.layout_columns(_card("Observed response rates with 95% Wilson intervals", output_widget("rates_plot")),
+            ui.layout_columns(_card("Observed response rates with 95% Wilson intervals", ui.output_ui("rates_plot")),
                               _card("Historical control studies", ui.output_ui("ds_hist_tbl")), col_widths=(7, 5)),
             ui.layout_columns(_card("Validation", ui.output_ui("ds_validation")), _card("Which methods this dataset supports", ui.output_ui("ds_compat")), col_widths=(5, 7)),
         )),
@@ -89,15 +88,7 @@ app_ui = ui.page_navbar(
             ui.accordion(ui.accordion_panel("Plan JSON (what the gates and engines read)", ui.output_code("plan_json")), open=False),
         )),
     ui.nav_panel("Results",
-        ui.output_ui("results_head"), ui.output_ui("run_header"),
-        _card("Explanation — written by the agent after the run; every number it quotes is checked against the results",
-              ui.input_action_button("explain_btn", "Explain results", class_="btn-outline-primary btn-sm", style="width:max-content"), ui.output_ui("explanation_view")),
-        ui.layout_columns(_card("Risk difference (treatment − control)", output_widget("rd_plot")), _card("Control response rate", output_widget("pc_plot")), col_widths=(6, 6)),
-        _card("Borrowing weights", output_widget("w_plot")),
-        _card("Sensitivity — vary one parameter of a configuration, re-run on the same data, compare", ui.output_ui("sens_controls"), ui.output_ui("sens_view")),
-        ui.output_ui("pscl_card"),
-        _card("Aligned estimates — interval types, weight and ESS definitions are labelled, never pooled", ui.output_data_frame("results_grid")),
-        ui.accordion(ui.accordion_panel("Provenance (package versions, seeds, hashes, execution site)", ui.output_code("provenance")), open=False)),
+        ui.output_ui("results_head"), ui.output_ui("run_header"), ui.output_ui("results_body")),
     ui.nav_panel("Simulations",
         ui.layout_sidebar(
             ui.sidebar(ui.input_select("oc_metric", "Metric", choices={k: k.replace("_", " ") for k in OC_METRICS}),
@@ -106,7 +97,7 @@ app_ui = ui.page_navbar(
                        ui.input_select("oc_history", "Historical studies", choices={"homog": "3 x 100, same rate", "hetero": "3 x 100, spread +-0.05"}),
                        ui.p("Synthetic data with known truth; 1,000 replicates per cell. These numbers describe the methods, not the observed trial.", class_="meta"), width=300),
             ui.output_ui("oc_head"), ui.output_ui("oc_kpis"),
-            ui.layout_columns(_card("Metric against the historical shift — one line per configuration, error bars = Monte Carlo SE", output_widget("oc_plot")),
+            ui.layout_columns(_card("Metric against the historical shift — one line per configuration, error bars = Monte Carlo SE", ui.output_ui("oc_plot")),
                               _card("Selected cell", ui.output_ui("oc_table")), col_widths=(8, 4)),
             ui.output_ui("oc_pscl"),
             ui.accordion(ui.accordion_panel("How the grid was produced, and how to run a new one",
@@ -118,7 +109,7 @@ app_ui = ui.page_navbar(
               ui.div(ui.download_button("dl_results_json", "results.json"), ui.download_button("dl_results_csv", "results.csv"),
                      ui.download_button("dl_plan", "plan.json"), ui.download_button("dl_record", "run_record.json"), ui.download_button("dl_r", "reproduce.R"), class_="chips"))),
     title=ui.span(ui.span(class_="brand-mark"), "Dynamic Borrowing Dashboard"), id="nav", fillable=False, theme=THEME,
-    header=ui.head_content(FONTS, ui.tags.style(CSS)),
+    header=ui.head_content(FONTS, ui.tags.style(CSS), ui.tags.script(src="/www/plotly.min.js")),
 )
 
 
@@ -156,6 +147,12 @@ def server(input, output, session):
     tick = reactive.Value(0)   # bumped whenever the PlanningSession mutates
     busy = reactive.Value("")
     record_rv = reactive.Value(None)   # the finished run record; set once per run so plots and grids do not re-render on every tick
+    kick = reactive.Value(0)           # bumped when a background job starts; the pollers depend on this, NOT on tick (a poller that
+                                       # reads tick and bumps it invalidates itself inside one flush and the client never gets updates)
+
+    def start_polling():
+        with reactive.isolate():
+            kick.set(kick() + 1)
 
     def bump():
         with reactive.isolate():
@@ -214,9 +211,9 @@ def server(input, output, session):
             kpi("History minus current control", f"{gap:+.3f}" if gap is not None else "—", "observed gap in response rate; large gaps mean prior-data conflict" if gap is not None else "", gap_tone),
             col_widths=(3, 3, 3, 3))
 
-    @render_plotly
+    @render.ui
     def rates_plot():
-        return rates_fig(req(dataset()))
+        return plotly_html(rates_fig(req(dataset())))
 
     @render.ui
     def ds_hist_tbl():
@@ -336,7 +333,7 @@ def server(input, output, session):
         try:
             s.confirm(input.analyst() or "analyst")
             s.execute_async(out_root=RUNS_DIR, workers=4)
-            busy.set("Running engines"); bump()
+            busy.set("Running engines"); start_polling(); bump()
             ui.notification_show("Plan confirmed. Engines are running (remote configurations queue on Rockfish); this page refreshes every 5 s.", duration=6)
         except Exception as e:
             ui.notification_show(f"Execution refused or failed: {e}", type="error", duration=15)
@@ -346,9 +343,9 @@ def server(input, output, session):
 
     @reactive.effect
     def _poll_execution():
-        # Depends on tick(): the run is started by _confirm_run (which bumps), so this effect must wake up on bumps and not
-        # only on a new session; while the background thread runs it re-schedules itself every 5 s and bumps the views.
-        tick(); s = plan_session()
+        # Woken by start_polling() when a run starts; while the background thread runs it re-schedules itself every 5 s
+        # (invalidate_later) and bumps the views. It must not read tick() itself.
+        kick(); s = plan_session()
         st = getattr(s, "exec_state", None) if s else None
         if st is None:
             return
@@ -376,14 +373,14 @@ def server(input, output, session):
             if isinstance(s.backend, _NullBackend):          # example plan: no agent was involved; use the backend chosen in the sidebar
                 s.backend = make_backend(input.backend())
             s.explain_async()
-            busy.set("Explaining results"); bump()
+            busy.set("Explaining results"); start_polling(); bump()
             ui.notification_show("The agent is reading the results; the explanation appears below in about a minute.", duration=6)
         except Exception as e:
             ui.notification_show(f"Explanation not started: {e}", type="error", duration=12)
 
     @reactive.effect
     def _poll_explain():
-        tick(); s = plan_session()
+        kick(); s = plan_session()
         st = getattr(s, "explain_state", None) if s else None
         if st is None:
             return
@@ -512,6 +509,10 @@ def server(input, output, session):
     @render.ui
     def run_header():
         tick(); s = plan_session()
+        st = getattr(s, "exec_state", None) if s else None
+        if st and st["status"] == "running":
+            rows = [ui.tags.li(ui.span(cid, class_="mono"), " ", pill(state.lower(), "info" if state in ("RUNNING", "DONE") else "muted")) for cid, state in st["latest"].items()] or [ui.tags.li("submitting…")]
+            return callout(ui.p(ui.span(class_="spinner-border spinner-border-sm", style="margin-right:.5rem"), ui.tags.b(f"Engines running since {st['started_at'][11:]}"), " — this page fills in when they finish."), ui.tags.ul(*rows, class_="small", style="margin:0"))
         if not s or not s.record:
             return empty("No run yet", "Confirm a plan on the Plan page; results appear here when the engines finish.")
         rec = s.record; corr = s.correspondence()
@@ -519,6 +520,21 @@ def server(input, output, session):
         return ui.card(ui.div(ui.div(pill("plan ↔ execution match", "ok", dot=True) if match else pill(f"MISMATCH {corr.get('mismatches')}", "bad", dot=True),
                                      pill(f"started {rec.started_at[11:19]}", "muted"), pill(f"plan hash {rec.plan_hash[7:19]}…", "muted"), class_="chips"),
                               (ui.p("Gate notes: " + "; ".join(rec.gate_notes), class_="meta", style="margin:.5rem 0 0") if rec.gate_notes else None), class_="card-body"))
+
+    @render.ui
+    def results_body():
+        """The result cards exist only once a run has finished, so nothing spins while the engines work."""
+        if record_rv() is None:
+            return None
+        return ui.div(
+            _card("Explanation — written by the agent after the run; every number it quotes is checked against the results",
+                  ui.input_action_button("explain_btn", "Explain results", class_="btn-outline-primary btn-sm", style="width:max-content"), ui.output_ui("explanation_view")),
+            ui.layout_columns(_card("Risk difference (treatment − control)", ui.output_ui("rd_plot")), _card("Control response rate", ui.output_ui("pc_plot")), col_widths=(6, 6)),
+            _card("Borrowing weights", ui.output_ui("w_plot")),
+            _card("Sensitivity — vary one parameter of a configuration, re-run on the same data, compare", ui.output_ui("sens_controls"), ui.output_ui("sens_view")),
+            ui.output_ui("pscl_card"),
+            _card("Aligned estimates — interval types, weight and ESS definitions are labelled, never pooled", ui.output_data_frame("results_grid")),
+            ui.accordion(ui.accordion_panel("Provenance (package versions, seeds, hashes, execution site)", ui.output_code("provenance")), open=False))
 
     @render.ui
     def explanation_view():
@@ -542,17 +558,17 @@ def server(input, output, session):
             return (t["p_treatment"] - t["p_control"]) if t.get("p_treatment") is not None and t.get("p_control") is not None else None
         return t.get(key)
 
-    @render_plotly
+    @render.ui
     def rd_plot():
-        return forest_fig(_record().results, "risk_difference", _truth("risk_difference"))
+        return plotly_html(forest_fig(_record().results, "risk_difference", _truth("risk_difference")))
 
-    @render_plotly
+    @render.ui
     def pc_plot():
-        return forest_fig(_record().results, "p_control", _truth("p_control"))
+        return plotly_html(forest_fig(_record().results, "p_control", _truth("p_control")))
 
-    @render_plotly
+    @render.ui
     def w_plot():
-        return weights_fig(_record().results)
+        return plotly_html(weights_fig(_record().results))
 
     @render.data_frame
     def results_grid():
@@ -627,7 +643,7 @@ def server(input, output, session):
         plan["confirmation"] = {"confirmed_by": (input.analyst() or "analyst") + " (sensitivity grid from the dashboard)",
                                 "confirmed_at": dt.datetime.now().isoformat(timespec="seconds"), "plan_hash": plan_hash(plan)}
         key = (rec.run_id, c["config_id"], prm, tuple(vals))
-        sens_state.update({"status": "running", "error": None, "key": key}); busy.set("Running sensitivity grid"); bump()
+        sens_state.update({"status": "running", "error": None, "key": key}); busy.set("Running sensitivity grid"); start_polling(); bump()
         ds, ddir = dataset(), dataset_dir()
 
         def target():
@@ -643,7 +659,7 @@ def server(input, output, session):
 
     @reactive.effect
     def _poll_sens():
-        tick()
+        kick()
         if sens_state["status"] == "running":
             reactive.invalidate_later(5); bump()
         elif sens_state["status"] in ("done", "failed") and busy() == "Running sensitivity grid":
@@ -679,16 +695,16 @@ def server(input, output, session):
                      (f"{(r.get('borrowing') or {}).get('weight', {}).get('value'):.3f}" if (r.get('borrowing') or {}).get('weight', {}).get('value') is not None else "—")]
                     for x, r in sorted(rows, key=lambda t: t[0])]
         return ui.div(ui.div(*chips, class_="chips", style="margin:.8rem 0"),
-                      ui.layout_columns(output_widget("sens_plot"), table(tbl_rows, [res["param"], "p_control", "risk difference", "P(rule)", "weight"], ["num", "num", "num", "", "num"]), col_widths=(8, 4)),
+                      ui.layout_columns(ui.output_ui("sens_plot"), table(tbl_rows, [res["param"], "p_control", "risk difference", "P(rule)", "weight"], ["num", "num", "num", "", "num"]), col_widths=(8, 4)),
                       style="opacity:.55" if stale else None)
 
-    @render_plotly
+    @render.ui
     def sens_plot():
         res = sens_rv(); req(res)
         from ..engine.runner import expand_configurations
         cfgs = {c["config_id"]: c for c in expand_configurations({"configurations": [res["base"]], "sensitivity": [{"base_config_id": res["base"]["config_id"], "param": res["param"], "values": list(res["key"][3])}]})}
         rows = [(float(cfgs[r["config_id"]]["params"][res["param"]]), r) for r in res["record"].results if r["status"] == "ok" and r["config_id"] in cfgs]
-        return sens_fig(rows, res["param"], res.get("base_value"))
+        return plotly_html(sens_fig(rows, res["param"], res.get("base_value")))
 
     # ---- PSCL diagnostics (task 5.7) -------------------------------------------------------------------------
     def _pscl_results():
@@ -714,21 +730,21 @@ def server(input, output, session):
                         f"{st['overlap']:.2f}", f"{st['n_borrow']:.1f}", f"{st['lambda']:.3f}", (pill("ignored", "warn") if st.get("external_ignored") else pill("used", "ok"))] for st in d.get("strata", [])]
         return ui.card(ui.card_header(f"Propensity-score diagnostics — {r['config_id']} (PSCL): {d.get('ps_model', '')}"),
                        ui.div(kpis, style="margin-bottom:1rem"),
-                       ui.layout_columns(ui.div(ui.h6("Propensity-score distributions", class_="small", style="text-transform:uppercase;letter-spacing:.08em;font-size:.7rem;color:var(--muted)"), output_widget("ps_hist_plot")),
-                                         ui.div(ui.h6("Covariate balance", class_="small", style="text-transform:uppercase;letter-spacing:.08em;font-size:.7rem;color:var(--muted)"), output_widget("smd_plot")), col_widths=(7, 5)),
+                       ui.layout_columns(ui.div(ui.h6("Propensity-score distributions", class_="small", style="text-transform:uppercase;letter-spacing:.08em;font-size:.7rem;color:var(--muted)"), ui.output_ui("ps_hist_plot")),
+                                         ui.div(ui.h6("Covariate balance", class_="small", style="text-transform:uppercase;letter-spacing:.08em;font-size:.7rem;color:var(--muted)"), ui.output_ui("smd_plot")), col_widths=(7, 5)),
                        ui.h6("Strata", class_="small", style="text-transform:uppercase;letter-spacing:.08em;font-size:.7rem;color:var(--muted);margin-top:1rem"),
                        table(strata_rows, ["stratum", "PS range", "external", "current control", "current treatment", "overlap", "borrowed n", "lambda", ""], ["num", "", "num", "num", "num", "num", "num", "num", ""]),
                        ui.p(d.get("stratification", ""), class_="meta", style="margin-top:.6rem"))
 
-    @render_plotly
+    @render.ui
     def ps_hist_plot():
         ps = _pscl_results(); req(ps)
-        return ps_hist_fig(ps[0]["borrowing"]["ps_diagnostics"])
+        return plotly_html(ps_hist_fig(ps[0]["borrowing"]["ps_diagnostics"]))
 
-    @render_plotly
+    @render.ui
     def smd_plot():
         ps = _pscl_results(); req(ps)
-        return smd_fig(ps[0]["borrowing"]["ps_diagnostics"])
+        return plotly_html(smd_fig(ps[0]["borrowing"]["ps_diagnostics"]))
 
     # ---- Simulations (task 3.6) ------------------------------------------------------------------------------
     def _oc_sub():
@@ -762,12 +778,12 @@ def server(input, output, session):
             kpi("Failed fits in this grid", f"{int(OC_DF.failed.sum())}", f"of {int((OC_DF.reps + OC_DF.failed).sum()):,} fits", "ok" if int(OC_DF.failed.sum()) == 0 else "accent2"),
             col_widths=(3, 3, 3, 3))
 
-    @render_plotly
+    @render.ui
     def oc_plot():
         df = _oc_sub(); metric = input.oc_metric(); ylab, ref = OC_METRICS[metric]
         if metric == "rejection_rate" and float(input.oc_effect()) != 0:
             ref = None
-        return oc_metric_fig(df, metric, ylab, ref)
+        return plotly_html(oc_metric_fig(df, metric, ylab, ref))
 
     @render.ui
     def oc_table():
@@ -823,4 +839,4 @@ def server(input, output, session):
         rec = _record(); yield reproduce_r_script(str(RUNS_DIR / rec.run_id), [r["config_id"] for r in rec.results])
 
 
-app = App(app_ui, server)
+app = App(app_ui, server, static_assets={"/www": Path(__file__).parent / "www"})
