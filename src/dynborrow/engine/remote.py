@@ -66,7 +66,7 @@ class RockfishRunner:
                 "queued_jobs": int(lines[-1]) if lines and lines[-1].isdigit() else None}
 
     # ---- job lifecycle --------------------------------------------------------------------------------------
-    def submit(self, envelope: dict, dataset: dict, run_id: str, config_id: str) -> RemoteJob:
+    def submit(self, envelope: dict, dataset: dict, run_id: str, config_id: str, extra_files: list[Path] | None = None) -> RemoteJob:
         job_dir = f"{self.cfg.jobs_root}/{run_id}/{config_id}"
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w:gz") as tar:
@@ -74,6 +74,8 @@ class RockfishRunner:
                 data = json.dumps(obj, indent=1).encode()
                 info = tarfile.TarInfo(name); info.size = len(data); info.mtime = int(time.time())
                 tar.addfile(info, io.BytesIO(data))
+            for f in extra_files or []:   # participant-level files live next to dataset.json (relative path in the dataset)
+                tar.add(str(f), arcname=Path(f).name)
         q = shlex.quote
         extra = " ".join(q(x) for x in self.cfg.sbatch_extra)
         cmd = (f"mkdir -p {q(job_dir)} && tar -xzf - -C {q(job_dir)} && cd {q(self.cfg.project)} && "
@@ -117,8 +119,8 @@ class RockfishRunner:
         prov["node"] = jobinfo.get("node")
         return result
 
-    def run_one(self, envelope: dict, dataset: dict, run_id: str, local_dir: Path, on_status=None) -> dict:
-        job = self.submit(envelope, dataset, run_id, envelope["config"]["config_id"])
+    def run_one(self, envelope: dict, dataset: dict, run_id: str, local_dir: Path, on_status=None, extra_files: list[Path] | None = None) -> dict:
+        job = self.submit(envelope, dataset, run_id, envelope["config"]["config_id"], extra_files=extra_files)
         (local_dir / "remote_job.json").parent.mkdir(parents=True, exist_ok=True)
         (local_dir / "remote_job.json").write_text(json.dumps(job.__dict__, indent=1))
         t0 = time.time()

@@ -44,7 +44,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 3.3 | Demo: 6 scenarios × 6 methods, 500 reps (rMAP 100) + figure | done | `examples/oc_demo/`, `docs/figures/oc_demo.png` |
 | 3.4 | Full suite: ≥1000 reps per scenario; grid over history shift, heterogeneity, current control size; all 9 non-PS configurations | done (10/18) | Rockfish array 32160924: 40 scenarios x 1000 reps x 9 configurations, 0 failed fits, median 9.4 min per scenario; `examples/oc_full/grid_v1/oc_summary.csv` + figures; headline table in docs/EVALUATION.md §2. Next: wider grid (p_c, number/size of historical studies, weaker/stronger priors) and PS-route scenarios |
 | 3.5 | Add PSCL scenarios with covariate imbalance and poor overlap | done | 5 scenarios × effect {0, 0.7 logit} × total_borrow {0, 25, 50, 100} + NO_BORROW/FULL_POOL, 1000 reps: `scripts/run_oc_pscl.py`, `engines/exec/simulate_pscl.R`, `examples/oc_demo_pscl/FINDINGS.md`, `docs/figures/oc_pscl.png`. Key: unexplained drift toward worse external controls inflates type I to 0.25 at A = 100; Wald anti-conservative (≈0.04) at A = 0 |
-| 3.6 | OC results in the dashboard, clearly separated from observed-data results | not started | |
+| 3.6 | OC results in the dashboard, clearly separated from observed-data results | done (10/18) | Simulations page: metric vs historical shift per configuration (MC-SE bars), KPI tiles, selected-cell table, PSCL simulation table; reads examples/oc_full/grid_v1/oc_summary.csv; banner 'simulation — synthetic truth' |
 
 ## 4. Planning agent (deliverable: agent plan preview, annotated agent benchmark)
 | # | Task | Status | Notes |
@@ -69,10 +69,10 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 5.3 | Plan preview, corrections, confirmation gate, agent trace | done | |
 | 5.4 | Comparison views: forest plots (RD, p_control), weights with definitions, aligned table, provenance | done | |
 | 5.5 | Exports: results JSON/CSV, plan, run record, reproduce.R | done (basic) | audit report (PDF/markdown) not started |
-| 5.6 | Sensitivity controls (sliders for a0, robust weight, delta) with re-run and invalidation when inputs change | not started | |
-| 5.7 | Participant-level import and PSCL diagnostic views | not started | after 2.7–2.9 |
+| 5.6 | Sensitivity controls (sliders for a0, robust weight, delta, alpha, alpha_max / Weibull scale, A) with re-run and invalidation when inputs change | done (10/18) | Results page card: pick a finished configuration and a parameter, slider range + grid size, re-runs a derived confirmed plan (same data hash) on the usual sites, shows RD / p_c curves with intervals and a table; result is marked stale when the main run changes |
+| 5.7 | Participant-level import and PSCL diagnostic views | done (10/18) | multi-file upload (JSON + CSV kept together); Results page card with overlap / trimming / borrowed / worst-SMD tiles, PS histogram by group with stratum boundaries, SMD dot plot against the threshold, strata table; example plan adds PSCL (A = 80% of n_c) for participant-level datasets; remote runner now ships the participant file |
 | 5.8 | Example runs packaged with provenance manifest (RBesT AS data source noted) | done (basic) | `examples/runs/` |
-| 5.9 | Workflow value study: tasks, protocol, timing instrument, qualified reviewers, three arms (scripted R / manual dashboard / agent dashboard) | not started | ask Prof. Xu about reviewers |
+| 5.9 | Workflow value study: tasks, protocol, timing instrument, qualified reviewers, three arms (scripted R / manual dashboard / agent dashboard) | protocol drafted 10/18 | `docs/WORKFLOW_STUDY.md` + `docs/workflow_study/` (timing log, task sets with traps and gold plans, questionnaire); open: reviewers and timing — ask Prof. Xu; pilot with the two teammates |
 | 5.10 | Dashboard visual redesign: design system (theme.py: tokens, Bootstrap theme via Sass, pills, KPI tiles, stepper, timeline, callouts, empty states), page headers, interactive plotly charts (shinywidgets), data grid for results, method cards + structured documentation | done (10/18) | consistent with the kickoff deck's palette; checked page by page in the browser at 1440x900; Rockfish run + agent explanation exercised through the new UI |
 
 ## 5b. Cluster execution and backups (added 2026-10-18)

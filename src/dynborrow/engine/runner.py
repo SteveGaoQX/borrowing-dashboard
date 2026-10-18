@@ -107,7 +107,9 @@ def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800, s
         from .remote import RemoteExecutionError, RockfishRunner
         try:
             notify("SUBMITTING")
-            res = RockfishRunner().run_one(envelope, dataset, run_id or run_dir.name, run_dir / f"{cid}.rockfish", on_status=notify)
+            pl = dataset.get("participant_level") or {}
+            extra = [run_dir / pl["path"]] if pl.get("path") and (run_dir / pl["path"]).exists() else []
+            res = RockfishRunner().run_one(envelope, dataset, run_id or run_dir.name, run_dir / f"{cid}.rockfish", on_status=notify, extra_files=extra)
             notify("DONE" if res.get("status") == "ok" else "FAILED")
             return res
         except RemoteExecutionError as e:

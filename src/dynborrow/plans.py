@@ -27,6 +27,11 @@ def example_plan(dataset: dict, clinical_margin: float = 0.15, a0: float = 0.5, 
             {"config_id": "sam", "method_id": "SAM", "role": "comparator", "params": {"delta": clinical_margin, "informative_prior": "pooled_beta"},
              "label": f"SAM prior (delta = {clinical_margin})", "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin."},
         ]
+    if has_hist and dataset.get("participant_level"):
+        a_total = max(10, int(round(0.8 * dataset["current"]["control"]["n"])))
+        cfgs.append({"config_id": f"pscl_a{a_total}", "method_id": "PSCL", "role": "comparator", "params": {"total_borrow": a_total},
+                     "label": f"PS-integrated composite likelihood (A = {a_total})",
+                     "rationale": "Propensity-score stratified borrowing of a prespecified number of external patients' worth of information (80% of the current control arm)."})
     plan = {
         "schema_version": "0.1", "plan_id": plan_id or f"example-{dataset['dataset_id']}",
         "request": {"text": request_text or "Example plan: compare the executable borrowing methods against the anchors on the same estimand.",

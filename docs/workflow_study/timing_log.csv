@@ -1,0 +1,2 @@
+participant_id,session_date,arm,task_set,task,started_at,done_said_at,plan_correct_at,errors_count,trap_handled,clarifications,notes
+P01,,A,,1,,,,,,,

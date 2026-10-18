@@ -252,3 +252,76 @@ def results_display(results: list[dict]) -> pd.DataFrame:
                      "weight": (f"{w['value']:.3f}  {w['definition'].replace('_', ' ')}" if w and w.get("value") is not None and w.get("definition") not in (None, "none") else "—"),
                      "prior ESS": ess or "—", "P(rule)": prob or "—", "site": site, "warnings": " | ".join(r.get("warnings", []))[:120] or ""})
     return pd.DataFrame(rows)
+
+
+from plotly.subplots import make_subplots
+
+
+def sens_fig(rows: list[tuple[float, dict]], param: str, base_value: float | None = None) -> go.Figure:
+    """rows: (parameter value, result) for one method; RD and p_control against the parameter, with intervals."""
+    rows = sorted(rows, key=lambda t: t[0])
+    fig = make_subplots(rows=1, cols=2, subplot_titles=("risk difference (treatment − control)", "control response rate"), horizontal_spacing=0.1)
+    for col, q in ((1, "risk_difference"), (2, "p_control")):
+        xs = [x for x, _ in rows]; m = [point(r["estimates"][q]) for _, r in rows]
+        lo = [r["estimates"][q]["interval"]["lower"] for _, r in rows]; hi = [r["estimates"][q]["interval"]["upper"] for _, r in rows]
+        fig.add_trace(go.Scatter(x=xs, y=hi, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"), row=1, col=col)
+        fig.add_trace(go.Scatter(x=xs, y=lo, mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(31,95,168,0.12)", showlegend=False, hoverinfo="skip"), row=1, col=col)
+        fig.add_trace(go.Scatter(x=xs, y=m, mode="lines+markers", line=dict(color="#1F5FA8", width=2), marker=dict(size=8, color="#1F5FA8"), name=q.replace("_", " "),
+                                 customdata=list(zip(lo, hi)), hovertemplate=f"{param} = %{{x}}<br>point %{{y:.4f}}<br>interval [%{{customdata[0]:.4f}}, %{{customdata[1]:.4f}}]<extra></extra>", showlegend=False), row=1, col=col)
+        if base_value is not None:
+            fig.add_vline(x=base_value, line=dict(color="#C7612B", dash="dot", width=1), row=1, col=col)
+        fig.update_xaxes(title_text=param, row=1, col=col)
+    if any(point(r["estimates"]["risk_difference"]) is not None for _, r in rows):
+        fig.add_hline(y=0, line=dict(color="#9CA3AF", dash="dot", width=1), row=1, col=1)
+    fig.update_annotations(font=dict(size=12, color="#334155"))
+    return _style(fig, 380)
+
+
+def ps_hist_fig(diag: dict) -> go.Figure:
+    h = diag.get("ps_histogram") or {}
+    br = h.get("breaks") or []
+    if len(br) < 2:
+        return _style(go.Figure(), 260)
+    centers = [(a + b) / 2 for a, b in zip(br[:-1], br[1:])]; width = [(b - a) for a, b in zip(br[:-1], br[1:])]
+    groups = [("current control", "current_control", "#15213B"), ("current treatment", "current_treatment", "#1F5FA8"),
+              ("external, retained", "external_retained", "#C7612B"), ("external, trimmed", "external_trimmed", "#D8D4C8")]
+    fig = go.Figure()
+    for name, key, col in groups:
+        if key in h:
+            fig.add_trace(go.Bar(x=centers, y=h[key], width=width, name=name, marker_color=col, opacity=0.55, hovertemplate=f"{name}<br>PS %{{x:.2f}}: %{{y}}<extra></extra>"))
+    for st in diag.get("strata") or []:
+        fig.add_vline(x=st["ps_lower"], line=dict(color="#9CA3AF", dash="dot", width=1))
+    if diag.get("strata"):
+        fig.add_vline(x=diag["strata"][-1]["ps_upper"], line=dict(color="#9CA3AF", dash="dot", width=1))
+    fig.update_layout(barmode="overlay", bargap=0.02)
+    fig.update_xaxes(title="propensity score (probability of being in the current trial); dotted lines = stratum boundaries"); fig.update_yaxes(title="patients")
+    return _style(fig, 330)
+
+
+def smd_fig(diag: dict) -> go.Figure:
+    rows = (diag.get("smd") or {}).get("rows") or []
+    thr = (diag.get("thresholds") or {}).get("abs_smd", 0.1)
+    fig = go.Figure()
+    for key, name, col, sym in (("before", "before trimming", "#9CA3AF", "circle"), ("after_trimming", "after trimming", "#C7612B", "diamond"), ("within_strata", "within strata (pooled)", "#2F855A", "square")):
+        fig.add_trace(go.Scatter(x=[abs(r[key]) for r in rows], y=[r["covariate"] for r in rows], mode="markers", name=name, marker=dict(size=11, color=col, symbol=sym),
+                                 hovertemplate=f"{name}<br>%{{y}}: |SMD| %{{x:.3f}}<extra></extra>"))
+    fig.add_vline(x=thr, line=dict(color="#B42318", dash="dash", width=1), annotation_text=f"threshold {thr}", annotation_position="top", annotation_font=dict(size=10, color="#B42318"))
+    fig.update_xaxes(title="absolute standardised mean difference, external vs current control", rangemode="tozero"); fig.update_yaxes(autorange="reversed")
+    return _style(fig, 60 * max(len(rows), 2) + 120)
+
+
+def oc_metric_fig(df: pd.DataFrame, metric: str, ylab: str, ref: float | None = None) -> go.Figure:
+    fig = go.Figure()
+    se_col = metric + "_mc_se"
+    for cfg, sub in df.groupby("config", sort=False):
+        sub = sub.sort_values("hist_shift"); method = sub["method"].iloc[0]
+        fig.add_trace(go.Scatter(x=sub["hist_shift"], y=sub[metric], mode="lines+markers", name=f"{cfg} ({method})", line=dict(color=_METHOD_COLORS.get(method, "#1F5FA8"), width=2),
+                                 marker=dict(size=7, color=_METHOD_COLORS.get(method, "#1F5FA8")),
+                                 error_y=dict(type="data", array=sub[se_col], visible=True, thickness=1, color="#8A94A6") if se_col in sub else None,
+                                 hovertemplate=f"<b>{cfg}</b> ({method})<br>shift %{{x:+.2f}}: {metric.replace('_', ' ')} %{{y:.3f}}<extra></extra>"))
+    if ref is not None:
+        fig.add_hline(y=ref, line=dict(color="#9CA3AF", dash="dot", width=1))
+    fig.update_xaxes(title="true historical control rate minus true current control rate", tickvals=[-0.2, -0.1, 0, 0.1, 0.2])
+    fig.update_yaxes(title=ylab, rangemode="tozero")
+    fig.update_layout(legend=dict(orientation="v", y=1, x=1.02, font=dict(size=11)))
+    return _style(fig, 440)

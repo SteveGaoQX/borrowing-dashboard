@@ -3,9 +3,13 @@ Layout and components come from theme.py; figures from views.py; all statistics 
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import io
 import json
 import os
+import shutil
+import tempfile
+import threading
 from pathlib import Path
 
 import pandas as pd
@@ -15,11 +19,14 @@ from shinywidgets import output_widget, render_plotly
 from .. import EXAMPLES_DIR, RUNS_DIR, REPO_ROOT
 from ..agent.backends import make_backend
 from ..agent.orchestrator import PlanningSession
+from ..engine.runner import run_plan
+from ..provenance import plan_hash
 from ..plans import example_plan
 from ..register import MethodRegister
 from ..schemas import SchemaError, check_dataset
 from .theme import CSS, FONTS, METHOD_COLORS, callout, empty, kpi, make_theme, page_head, pill, role_pill, status_pill, stepper, table, timeline
-from .views import dataset_tables, forest_fig, plan_tables, rates_fig, reproduce_r_script, results_display, results_table, weights_fig
+from .views import (dataset_tables, forest_fig, oc_metric_fig, plan_tables, point, ps_hist_fig, rates_fig, reproduce_r_script, results_display,
+                    results_table, sens_fig, smd_fig, weights_fig)
 
 try:
     from dotenv import load_dotenv
@@ -28,6 +35,17 @@ except Exception:
     pass
 REGISTER = MethodRegister()
 DATASETS = {p.stem: p for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json"))}
+# Parameters that the Results page can vary on a slider: method -> {param: (min, max, step, label)}
+SENS_PARAMS = {"PP_FIXED": {"a0": (0.0, 1.0, 0.05, "discount a0")}, "RMAP": {"robust_weight": (0.0, 1.0, 0.05, "robust (vague) weight")},
+               "SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")}, "TEST_THEN_POOL": {"alpha_test": (0.005, 0.3, 0.005, "test level alpha")},
+               "DISCOUNT_PRIOR": {"alpha_max": (0.0, 1.0, 0.05, "alpha_max"), "weibull_scale": (0.05, 0.5, 0.005, "Weibull scale")},
+               "PSCL": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}}
+OC_PATH = REPO_ROOT / "examples" / "oc_full" / "grid_v1" / "oc_summary.csv"
+OC_DF = pd.read_csv(OC_PATH) if OC_PATH.exists() else None
+OC_PSCL_PATH = next(iter(sorted((REPO_ROOT / "examples" / "oc_demo_pscl").glob("*.csv"))), None)
+OC_PSCL_DF = pd.read_csv(OC_PSCL_PATH) if OC_PSCL_PATH else None
+OC_METRICS = {"rejection_rate": ("P(declare superiority): type I error at effect 0, power at effect 0.15", 0.025), "coverage": ("95% interval coverage of the true risk difference", 0.95),
+              "rmse": ("RMSE of the risk-difference estimate", None), "width": ("mean interval width", None), "bias": ("bias of the risk-difference estimate", 0.0)}
 BACKENDS = {"claude": "Claude Agent SDK (developer login)", "gemini": "Gemini (GEMINI_API_KEY)"}
 THEME = make_theme()
 
@@ -40,7 +58,7 @@ app_ui = ui.page_navbar(
     ui.nav_panel("Data",
         ui.layout_sidebar(
             ui.sidebar(ui.input_select("dataset", "Example dataset", choices=list(DATASETS)),
-                       ui.input_file("upload", "Or upload a dataset JSON", accept=[".json"]),
+                       ui.input_file("upload", "Or upload a dataset JSON (+ participant CSV)", accept=[".json", ".csv"], multiple=True),
                        ui.p("One binary endpoint, two current arms, historical control counts; participant-level files enable the propensity-score route.", class_="meta"), width=320),
             ui.output_ui("ds_head"), ui.output_ui("ds_kpis"),
             ui.layout_columns(_card("Observed response rates with 95% Wilson intervals", output_widget("rates_plot")),
@@ -76,8 +94,24 @@ app_ui = ui.page_navbar(
               ui.input_action_button("explain_btn", "Explain results", class_="btn-outline-primary btn-sm", style="width:max-content"), ui.output_ui("explanation_view")),
         ui.layout_columns(_card("Risk difference (treatment − control)", output_widget("rd_plot")), _card("Control response rate", output_widget("pc_plot")), col_widths=(6, 6)),
         _card("Borrowing weights", output_widget("w_plot")),
+        _card("Sensitivity — vary one parameter of a configuration, re-run on the same data, compare", ui.output_ui("sens_controls"), ui.output_ui("sens_view")),
+        ui.output_ui("pscl_card"),
         _card("Aligned estimates — interval types, weight and ESS definitions are labelled, never pooled", ui.output_data_frame("results_grid")),
         ui.accordion(ui.accordion_panel("Provenance (package versions, seeds, hashes, execution site)", ui.output_code("provenance")), open=False)),
+    ui.nav_panel("Simulations",
+        ui.layout_sidebar(
+            ui.sidebar(ui.input_select("oc_metric", "Metric", choices={k: k.replace("_", " ") for k in OC_METRICS}),
+                       ui.input_select("oc_effect", "True effect", choices={"0.0": "0 (null: type I error)", "0.15": "+0.15 (power)"}),
+                       ui.input_select("oc_nc", "Current control arm", choices={"30": "n_c = 30", "60": "n_c = 60"}),
+                       ui.input_select("oc_history", "Historical studies", choices={"homog": "3 x 100, same rate", "hetero": "3 x 100, spread +-0.05"}),
+                       ui.p("Synthetic data with known truth; 1,000 replicates per cell. These numbers describe the methods, not the observed trial.", class_="meta"), width=300),
+            ui.output_ui("oc_head"), ui.output_ui("oc_kpis"),
+            ui.layout_columns(_card("Metric against the historical shift — one line per configuration, error bars = Monte Carlo SE", output_widget("oc_plot")),
+                              _card("Selected cell", ui.output_ui("oc_table")), col_widths=(8, 4)),
+            ui.output_ui("oc_pscl"),
+            ui.accordion(ui.accordion_panel("How the grid was produced, and how to run a new one",
+                ui.markdown("`python scripts/make_oc_grid.py --reps 1000` writes the scenario specs; on Rockfish `sbatch --array=1-40%40 --export=ALL,SPEC_DIR=examples/oc_full/specs,OUT_DIR=/scratch4/yxu70/$USER/borrowing-oc/grid_v2 rockfish/oc_array.slurm` runs one scenario per task (about 10 minutes each); `python scripts/collect_oc.py grid_v2` fetches the results, writes the CSV this page reads and the figures. The simulator `engines/exec/simulate.R` runs the same engines as the observed-data analyses, with identical replicate datasets for every configuration.")), open=False),
+        )),
     ui.nav_panel("Export",
         ui.output_ui("export_head"),
         _card("Reproducible exports", ui.output_ui("export_body"),
@@ -131,8 +165,18 @@ def server(input, output, session):
     def _load_dataset():
         f = input.upload()
         if f:
-            p = Path(f[0]["datapath"])
-            dataset.set(json.loads(p.read_text())); dataset_dir.set(p.parent)
+            # keep the uploaded files together under their original names so a participant-level CSV resolves next to the JSON
+            d = Path(tempfile.mkdtemp(prefix="dynborrow-upload-"))
+            for item in f:
+                shutil.copy(item["datapath"], d / Path(item["name"]).name)
+            js = [x for x in f if x["name"].lower().endswith(".json")]
+            if not js:
+                ui.notification_show("Upload needs the dataset JSON (plus the participant CSV it points to, if any).", type="error", duration=10); return
+            p = d / Path(js[0]["name"]).name
+            try:
+                dataset.set(json.loads(p.read_text())); dataset_dir.set(d)
+            except Exception as e:
+                ui.notification_show(f"Could not read {p.name}: {e}", type="error", duration=10); return
         else:
             p = DATASETS[input.dataset()]
             dataset.set(json.loads(p.read_text())); dataset_dir.set(p.parent)
@@ -520,6 +564,230 @@ def server(input, output, session):
         prov = [{"config_id": r["config_id"], **{k: v for k, v in r["provenance"].items() if k != "package_versions"}, "engine": r["engine"]} for r in rec.results]
         pv = next((r["provenance"].get("package_versions") for r in rec.results if r["status"] == "ok"), {})
         return json.dumps({"package_versions": pv, "per_configuration": prov}, indent=1)
+
+    # ---- Sensitivity (task 5.6) ------------------------------------------------------------------------------
+    sens_rv = reactive.Value(None)          # {"key": (run_id, cfg, param, values), "record": RunRecord, "base": cfg_dict, "param": str}
+    sens_state = {"status": "idle", "error": None}
+
+    def _sens_candidates(rec, plan):
+        cfgs = {c["config_id"]: c for c in plan.get("configurations", [])}
+        return {cid: c for cid, c in cfgs.items() if c["method_id"] in SENS_PARAMS and any(r["config_id"] == cid and r["status"] == "ok" for r in rec.results)}
+
+    @render.ui
+    def sens_controls():
+        s = plan_session(); rec = record_rv()
+        if not s or not rec:
+            return empty("Run a plan first", "Then pick a configuration and a parameter to vary here.")
+        cands = _sens_candidates(rec, s.plan)
+        if not cands:
+            return empty("No configuration with a slider parameter in this run", "Sliders exist for a0 (power prior), the robust weight (MAP), delta (SAM), alpha (test-then-pool), alpha_max and the Weibull scale (discount prior), A (PSCL).")
+        return ui.layout_columns(
+            ui.input_select("sens_cfg", "Configuration", choices={cid: f"{cid} · {c['method_id']}" for cid, c in cands.items()}),
+            ui.output_ui("sens_param_ui"), ui.output_ui("sens_range_ui"),
+            ui.input_select("sens_n", "Grid points", choices={"3": "3", "5": "5", "7": "7", "9": "9"}, selected="5"),
+            ui.div(ui.input_action_button("sens_run", "Run sensitivity grid", class_="btn-primary"), style="padding-top:1.7rem"),
+            col_widths=(3, 2, 3, 1, 3))
+
+    @render.ui
+    def sens_param_ui():
+        s = plan_session(); rec = record_rv(); req(s and rec)
+        cid = input.sens_cfg(); c = _sens_candidates(rec, s.plan).get(cid); req(c)
+        params = SENS_PARAMS[c["method_id"]]
+        return ui.input_select("sens_param", "Parameter", choices={k: v[3] for k, v in params.items()})
+
+    @render.ui
+    def sens_range_ui():
+        s = plan_session(); rec = record_rv(); req(s and rec)
+        cid = input.sens_cfg(); c = _sens_candidates(rec, s.plan).get(cid); req(c)
+        prm = input.sens_param(); spec = SENS_PARAMS[c["method_id"]].get(prm); req(spec)
+        lo, hi, step, label = spec
+        return ui.input_slider("sens_range", f"Range of {label}", min=lo, max=hi, value=(lo, hi), step=step)
+
+    def _sens_values(c, prm, rng, n):
+        lo, hi = float(rng[0]), float(rng[1]); n = int(n)
+        vals = [lo + (hi - lo) * i / (n - 1) for i in range(n)] if n > 1 else [lo]
+        spec = SENS_PARAMS[c["method_id"]][prm]; nd = max(0, -int(f"{spec[2]:e}".split("e")[1])) + 1
+        base = c.get("params", {}).get(prm)
+        if base is not None:
+            vals.append(float(base))
+        vals = sorted({round(v, nd) for v in vals})
+        if spec[2] >= 1:
+            vals = [int(round(v)) for v in vals]
+        return [v for v in vals if v != base] or vals, base
+
+    @reactive.effect
+    @reactive.event(input.sens_run)
+    def _sens_run():
+        s = req(plan_session()); rec = req(record_rv()); req(s.plan)
+        c = _sens_candidates(rec, s.plan).get(input.sens_cfg()); req(c)
+        prm = input.sens_param(); vals, base = _sens_values(c, prm, input.sens_range(), input.sens_n())
+        plan = json.loads(json.dumps(s.plan))
+        plan["configurations"] = [c]; plan["sensitivity"] = [{"base_config_id": c["config_id"], "param": prm, "values": vals}]
+        plan["plan_id"] = f"{s.plan['plan_id']}-sens-{c['config_id']}-{prm}"; plan["status"] = "confirmed"
+        plan["confirmation"] = {"confirmed_by": (input.analyst() or "analyst") + " (sensitivity grid from the dashboard)",
+                                "confirmed_at": dt.datetime.now().isoformat(timespec="seconds"), "plan_hash": plan_hash(plan)}
+        key = (rec.run_id, c["config_id"], prm, tuple(vals))
+        sens_state.update({"status": "running", "error": None, "key": key}); busy.set("Running sensitivity grid"); bump()
+        ds, ddir = dataset(), dataset_dir()
+
+        def target():
+            try:
+                r = run_plan(plan, ds, REGISTER, out_root=RUNS_DIR, workers=4, dataset_dir=ddir)
+                sens_state["result"] = {"key": key, "record": r, "base": c, "param": prm, "base_value": base}
+                sens_state["status"] = "done"
+            except Exception as e:
+                sens_state["status"] = "failed"; sens_state["error"] = f"{type(e).__name__}: {e}"
+
+        threading.Thread(target=target, daemon=True).start()
+        ui.notification_show(f"Sensitivity grid for {c['config_id']} over {prm}: {len(vals)} values; remote configurations queue on Rockfish.", duration=6)
+
+    @reactive.effect
+    def _poll_sens():
+        tick()
+        if sens_state["status"] == "running":
+            reactive.invalidate_later(5); bump()
+        elif sens_state["status"] in ("done", "failed") and busy() == "Running sensitivity grid":
+            busy.set("")
+            if sens_state["status"] == "done":
+                sens_rv.set(sens_state.pop("result"))
+            else:
+                ui.notification_show(f"Sensitivity run failed: {sens_state.get('error')}", type="error", duration=15)
+            sens_state["status"] = "idle"; bump()
+
+    @render.ui
+    def sens_view():
+        tick(); res = sens_rv(); rec = record_rv()
+        if sens_state["status"] == "running":
+            return ui.p(ui.span(class_="spinner-border spinner-border-sm", style="margin-right:.5rem"), "running the grid…", class_="meta", style="margin-top:.8rem")
+        if not res:
+            return None
+        stale = rec is None or res["key"][0] != rec.run_id
+        rows = []
+        for r in res["record"].results:
+            if r["status"] != "ok":
+                continue
+            cfg = next((c for c in __import__("dynborrow.engine.runner", fromlist=["expand_configurations"]).expand_configurations({"configurations": [res["base"]], "sensitivity": [{"base_config_id": res["base"]["config_id"], "param": res["param"], "values": list(res["key"][3])}]}) if c["config_id"] == r["config_id"]), None)
+            if cfg:
+                rows.append((float(cfg["params"][res["param"]]), r))
+        n_fail = sum(r["status"] != "ok" for r in res["record"].results)
+        chips = [pill(f"{res['base']['config_id']} · {res['base']['method_id']}", "ink"), pill(f"{res['param']}: {len(rows)} values", "info"),
+                 (pill("stale — the main run changed; re-run to refresh", "warn", dot=True) if stale else pill("current", "ok", dot=True)),
+                 (pill(f"{n_fail} failed", "bad") if n_fail else None), pill(f"run {res['record'].run_id}", "muted")]
+        tbl_rows = [[f"{x:g}", f"{point(r['estimates']['p_control']):.3f}  [{r['estimates']['p_control']['interval']['lower']:.3f}, {r['estimates']['p_control']['interval']['upper']:.3f}]",
+                     f"{point(r['estimates']['risk_difference']):+.3f}  [{r['estimates']['risk_difference']['interval']['lower']:+.3f}, {r['estimates']['risk_difference']['interval']['upper']:+.3f}]",
+                     "; ".join(f"{d['name']} {d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", []) or []) or "—",
+                     (f"{(r.get('borrowing') or {}).get('weight', {}).get('value'):.3f}" if (r.get('borrowing') or {}).get('weight', {}).get('value') is not None else "—")]
+                    for x, r in sorted(rows, key=lambda t: t[0])]
+        return ui.div(ui.div(*chips, class_="chips", style="margin:.8rem 0"),
+                      ui.layout_columns(output_widget("sens_plot"), table(tbl_rows, [res["param"], "p_control", "risk difference", "P(rule)", "weight"], ["num", "num", "num", "", "num"]), col_widths=(8, 4)),
+                      style="opacity:.55" if stale else None)
+
+    @render_plotly
+    def sens_plot():
+        res = sens_rv(); req(res)
+        from ..engine.runner import expand_configurations
+        cfgs = {c["config_id"]: c for c in expand_configurations({"configurations": [res["base"]], "sensitivity": [{"base_config_id": res["base"]["config_id"], "param": res["param"], "values": list(res["key"][3])}]})}
+        rows = [(float(cfgs[r["config_id"]]["params"][res["param"]]), r) for r in res["record"].results if r["status"] == "ok" and r["config_id"] in cfgs]
+        return sens_fig(rows, res["param"], res.get("base_value"))
+
+    # ---- PSCL diagnostics (task 5.7) -------------------------------------------------------------------------
+    def _pscl_results():
+        rec = record_rv()
+        return [r for r in (rec.results if rec else []) if r["method_id"] == "PSCL" and r["status"] == "ok" and (r.get("borrowing") or {}).get("ps_diagnostics")]
+
+    @render.ui
+    def pscl_card():
+        ps = _pscl_results()
+        if not ps:
+            return None
+        r = ps[0]; d = r["borrowing"]["ps_diagnostics"]; thr = d.get("thresholds", {})
+        trim = d.get("trimming", {}); tf = (trim.get("n_trimmed", 0) / trim["n_external"]) if trim.get("n_external") else 0
+        worst = max((abs(x["within_strata"]) for x in d.get("smd", {}).get("rows", [])), default=0)
+        alloc = d.get("allocation", {})
+        kpis = ui.layout_columns(
+            kpi("Overlap (overall)", f"{d.get('overlap_overall', float('nan')):.2f}", d.get("overlap_metric", "")[:70] + "…", "ok" if d.get("overlap_overall", 0) >= thr.get("stratum_overlap", 0.5) else "accent2"),
+            kpi("External trimmed", f"{trim.get('n_trimmed', 0)} / {trim.get('n_external', 0)}", f"{tf:.0%} outside the current PS range (threshold {thr.get('trimmed_fraction', 0.2):.0%})", "ok" if tf <= thr.get("trimmed_fraction", 0.2) else "accent2"),
+            kpi("Borrowed", f"{alloc.get('total_borrow_realised', 0):g}", f"patients' worth of information, requested {alloc.get('total_borrow_requested', 0):g}; {alloc.get('method')} allocation", "accent"),
+            kpi("Worst |SMD| within strata", f"{worst:.3f}", f"threshold {thr.get('abs_smd', 0.1)}; before trimming up to {max((abs(x['before']) for x in d.get('smd', {}).get('rows', [])), default=0):.2f}", "ok" if worst <= thr.get("abs_smd", 0.1) else "accent2"),
+            col_widths=(3, 3, 3, 3))
+        strata_rows = [[str(st["stratum"]), f"{st['ps_lower']:.2f} – {st['ps_upper']:.2f}", str(st["n_external"]), str(st["n_current_control"]), str(st["n_current_treatment"]),
+                        f"{st['overlap']:.2f}", f"{st['n_borrow']:.1f}", f"{st['lambda']:.3f}", (pill("ignored", "warn") if st.get("external_ignored") else pill("used", "ok"))] for st in d.get("strata", [])]
+        return ui.card(ui.card_header(f"Propensity-score diagnostics — {r['config_id']} (PSCL): {d.get('ps_model', '')}"),
+                       ui.div(kpis, style="margin-bottom:1rem"),
+                       ui.layout_columns(ui.div(ui.h6("Propensity-score distributions", class_="small", style="text-transform:uppercase;letter-spacing:.08em;font-size:.7rem;color:var(--muted)"), output_widget("ps_hist_plot")),
+                                         ui.div(ui.h6("Covariate balance", class_="small", style="text-transform:uppercase;letter-spacing:.08em;font-size:.7rem;color:var(--muted)"), output_widget("smd_plot")), col_widths=(7, 5)),
+                       ui.h6("Strata", class_="small", style="text-transform:uppercase;letter-spacing:.08em;font-size:.7rem;color:var(--muted);margin-top:1rem"),
+                       table(strata_rows, ["stratum", "PS range", "external", "current control", "current treatment", "overlap", "borrowed n", "lambda", ""], ["num", "", "num", "num", "num", "num", "num", "num", ""]),
+                       ui.p(d.get("stratification", ""), class_="meta", style="margin-top:.6rem"))
+
+    @render_plotly
+    def ps_hist_plot():
+        ps = _pscl_results(); req(ps)
+        return ps_hist_fig(ps[0]["borrowing"]["ps_diagnostics"])
+
+    @render_plotly
+    def smd_plot():
+        ps = _pscl_results(); req(ps)
+        return smd_fig(ps[0]["borrowing"]["ps_diagnostics"])
+
+    # ---- Simulations (task 3.6) ------------------------------------------------------------------------------
+    def _oc_sub():
+        req(OC_DF is not None)
+        df = OC_DF[(OC_DF.n_control == int(input.oc_nc())) & (OC_DF.history == input.oc_history()) & (OC_DF.effect.round(2) == round(float(input.oc_effect()), 2))]
+        return df
+
+    @render.ui
+    def oc_head():
+        chips = [pill("simulation — synthetic truth", "warn", dot=True), pill("kept apart from observed-data results", "muted")]
+        if OC_DF is not None:
+            chips += [pill(f"{OC_DF.scenario.nunique()} scenarios", "info"), pill(f"{int(OC_DF.reps.min())} replicates per cell", "info"), pill(f"{OC_DF.config.nunique()} configurations", "info")]
+        return page_head("Operating characteristics", "How the methods behave when the truth is known",
+                         "Type I error, power, coverage and error of every configuration across historical shifts, from the simulation grid run on the cluster.", *chips)
+
+    @render.ui
+    def oc_kpis():
+        if OC_DF is None:
+            return empty("No simulation results found", f"Expected {OC_PATH.relative_to(REPO_ROOT)}; run scripts/collect_oc.py after the cluster grid.")
+        df = _oc_sub(); eff = float(input.oc_effect())
+        def cell(cfg, shift):
+            v = df[(df.config == cfg) & (df.hist_shift.round(2) == shift)]
+            return v.iloc[0] if len(v) else None
+        nb = cell("no_borrow", 0.0); fp = cell("full_pool", -0.2)
+        best = df[(df.hist_shift.round(2) == -0.1) & (~df.config.isin(["no_borrow", "full_pool", "pp_a0_0.5"]))].sort_values("rejection_rate")
+        label = "type I error" if eff == 0 else "power"
+        return ui.layout_columns(
+            kpi(f"No borrowing, shift 0 — {label}", f"{nb.rejection_rate:.3f}" if nb is not None else "—", f"MC SE {nb.rejection_mc_se:.3f}" if nb is not None else "", "ink"),
+            kpi(f"Full pooling, shift −0.20 — {label}", f"{fp.rejection_rate:.3f}" if fp is not None else "—", "static borrowing against an optimistic history", "accent2"),
+            kpi(f"Best adaptive method at shift −0.10 — {label}", f"{best.iloc[0].rejection_rate:.3f}" if len(best) else "—", f"{best.iloc[0].config}" if len(best) else "", "ok" if eff == 0 else "accent"),
+            kpi("Failed fits in this grid", f"{int(OC_DF.failed.sum())}", f"of {int((OC_DF.reps + OC_DF.failed).sum()):,} fits", "ok" if int(OC_DF.failed.sum()) == 0 else "accent2"),
+            col_widths=(3, 3, 3, 3))
+
+    @render_plotly
+    def oc_plot():
+        df = _oc_sub(); metric = input.oc_metric(); ylab, ref = OC_METRICS[metric]
+        if metric == "rejection_rate" and float(input.oc_effect()) != 0:
+            ref = None
+        return oc_metric_fig(df, metric, ylab, ref)
+
+    @render.ui
+    def oc_table():
+        df = _oc_sub(); metric = input.oc_metric()
+        piv = df.pivot_table(index="config", columns="hist_shift", values=metric).round(3)
+        rows = [[ui.span(cfg, class_="mono"), *[f"{piv.loc[cfg, c]:.3f}" for c in piv.columns]] for cfg in piv.index]
+        return ui.div(table(rows, ["configuration", *[f"{c:+.2f}" for c in piv.columns]], ["", *["num"] * len(piv.columns)]),
+                      ui.p(f"{metric.replace('_', ' ')} by historical shift; n_c = {input.oc_nc()}, {dict(homog='homogeneous', hetero='heterogeneous')[input.oc_history()]} history, true effect {float(input.oc_effect()):+.2f}.", class_="meta", style="margin-top:.5rem"))
+
+    @render.ui
+    def oc_pscl():
+        if OC_PSCL_DF is None:
+            return None
+        df = OC_PSCL_DF
+        def num(x, fmt):
+            return "—" if x is None or (isinstance(x, float) and x != x) else format(x, fmt)
+        rows = [[ui.span(str(r.cell), class_="mono"), ui.span(str(r.config), class_="mono"), num(r.total_borrow, "g"), num(r.rejection_rate, ".3f"), num(r.rd_coverage, ".3f"), num(r.rd_bias, "+.4f"), num(r.rd_rmse, ".4f"), num(r.mean_trimmed_frac, ".2f")] for r in df.itertuples()]
+        return _card("Propensity-score route (PSCL) — separate simulation on participant-level data (1,000 replicates per cell)",
+                     table(rows, ["scenario", "configuration", "A", "rejection", "RD coverage", "RD bias", "RD RMSE", "trimmed"], ["", "", "num", "num", "num", "num", "num", "num"]),
+                     ui.p("From examples/oc_demo_pscl (FINDINGS.md): unbiased under measured imbalance; an outcome drift that no covariate explains passes through.", class_="meta", style="margin-top:.5rem"))
 
     # ---- Export ----------------------------------------------------------------------------------------------
     @render.ui
