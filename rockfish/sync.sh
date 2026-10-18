@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Sync this working tree to the Rockfish checkout with a tar stream over ssh (macOS ships openrsync, which does not
+# interoperate with the cluster's rsync). Excludes environments and run outputs. Usage: rockfish/sync.sh [host] [dest]
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+HOST="${1:-rockfish}"
+DEST="${2:-/scratch4/yxu70/qgao13/borrowing-dashboard}"
+cd "$HERE"
+export COPYFILE_DISABLE=1
+tar --no-xattrs -czf - \
+  --exclude './.venv' --exclude './engines/renv/library' --exclude './engines/renv/staging' --exclude './engines/renv/cellar' \
+  --exclude './runs' --exclude './benchmark/runs' --exclude './logs' --exclude './.pytest_cache' --exclude '__pycache__' \
+  --exclude '.DS_Store' --exclude './.env' . \
+  | ssh -o BatchMode=yes "$HOST" "mkdir -p '$DEST' && tar --warning=no-unknown-keyword -xzf - -C '$DEST'"
+echo "synced $(git -C "$HERE" rev-parse --short HEAD 2>/dev/null || echo '?') to $HOST:$DEST"

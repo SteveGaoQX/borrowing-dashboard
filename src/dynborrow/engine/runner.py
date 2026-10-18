@@ -98,8 +98,19 @@ def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str) -
     }
 
 
-def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800) -> dict:
+def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800, site: str = "local", run_id: str | None = None) -> dict:
     cid = envelope["config"]["config_id"]
+    if site == "rockfish":
+        from .remote import RemoteExecutionError, RockfishRunner
+        try:
+            return RockfishRunner().run_one(envelope, dataset, run_id or run_dir.name, run_dir / f"{cid}.rockfish")
+        except RemoteExecutionError as e:
+            return {"schema_version": "0.1", "config_id": cid, "method_id": envelope["config"]["method_id"],
+                    "method_version": envelope["method_version"], "engine": {"name": "none", "package": "borrowengines", "package_version": "0"},
+                    "status": "failed", "error": f"remote execution failed: {e}",
+                    "provenance": {"data_hash": envelope["data_hash"], "config_hash": envelope["config_hash"],
+                                   "seed": envelope["execution"]["seed"], "n_draws": envelope["execution"]["n_draws"],
+                                   "r_version": "unknown", "timestamp": dt.datetime.now().isoformat(), "runtime_s": 0.0, "executed_on": "rockfish"}}
     env_path = run_dir / f"{cid}.envelope.json"
     data_path = run_dir / "dataset.json"
     out_path = run_dir / f"{cid}.result.json"
@@ -118,6 +129,7 @@ def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800) -
                                "seed": envelope["execution"]["seed"], "n_draws": envelope["execution"]["n_draws"],
                                "r_version": "unknown", "timestamp": dt.datetime.now().isoformat(), "runtime_s": 0.0}}
     result = json.loads(out_path.read_text())
+    result.setdefault("provenance", {}).setdefault("executed_on", "local")
     errs = schema_errors(result, "result")
     if errs:
         result["status"] = "failed"
@@ -154,13 +166,17 @@ def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, 
                     started_at=dt.datetime.now().isoformat(), gate_notes=notes, allow_pending=allow_pending)
     dataset = _snapshot_participant_level(dataset, dataset_dir, run_dir)
     envelopes = [_envelope(c, plan, register, dh) for c in expand_configurations(plan)]
+    force = os.environ.get("DYNBORROW_FORCE_SITE")
+    sites = [force or register.get(e["config"]["method_id"]).site_for(e["config"]["params"].get("engine")) for e in envelopes]
     rec.executed_calls = [{"config_id": e["config"]["config_id"], "method_id": e["config"]["method_id"],
-                           "method_version": e["method_version"], "config_hash": e["config_hash"], "params": e["config"]["params"]} for e in envelopes]
+                           "method_version": e["method_version"], "config_hash": e["config_hash"], "params": e["config"]["params"], "site": s}
+                          for e, s in zip(envelopes, sites)]
+    jobs = list(zip(envelopes, sites))
     if workers > 1:
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            rec.results = list(ex.map(lambda e: run_one(e, dataset, run_dir), envelopes))
+            rec.results = list(ex.map(lambda js: run_one(js[0], dataset, run_dir, site=js[1], run_id=run_id), jobs))
     else:
-        rec.results = [run_one(e, dataset, run_dir) for e in envelopes]
+        rec.results = [run_one(e, dataset, run_dir, site=s, run_id=run_id) for e, s in jobs]
     rec.finished_at = dt.datetime.now().isoformat()
     (run_dir / "plan.json").write_text(json.dumps(plan, indent=1))
     (run_dir / "record.json").write_text(json.dumps(rec.to_dict(), indent=1))

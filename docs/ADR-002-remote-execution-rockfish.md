@@ -1,6 +1,6 @@
 # ADR-002: Remote execution of heavy engines on Rockfish
 
-Date: 2026-10-18. Status: proposed (design only; implementation after the open questions are answered).
+Date: 2026-10-18. Status: accepted; environment being built (see `rockfish/`).
 
 ## Context
 
@@ -43,9 +43,16 @@ the shared folder (a file-queue worker) and is resubmitted by cron; the client c
 - Reproducibility needs the Rockfish side pinned too: the same `renv.lock` restored there, plus the CmdStan version in provenance.
 - Secrets are not involved; SSH access is the developer's own.
 
-## Open questions (needed before implementing)
+## Answers from the 2026-10-18 survey
 
-1. SSH alias / hostname and whether non-interactive SSH (keys) works from the laptop; is there a jump host?
-2. Is R ≥ 4.3 available on Rockfish (module name?) and is CmdStan already installed in the user's home?
-3. Slurm account and partition to use; typical queue wait; wall-clock limit per job.
-4. A shared scratch path for the job folders (e.g. under `/scratch4/<pi>/`), and its retention policy.
+1. **Access**: `ssh rockfish` (alias in `~/.ssh/config`, user qgao13, key installed 2026-10-18; no jump host). Login node runs Rocky Linux 8.8.
+2. **R**: the shared conda environment `/home/qgao13/.conda/envs/RWD_survival` provides R 4.4.1 (RBesT 1.8.2, SAMprior 2.0.0, psrwe 3.2, rstan 2.32.7, cmdstanr 0.9.0.9000 installed there; CmdStan itself **not** installed; hdbayes / psborrow2 absent). We use that R but a **separate renv library** for the project (`engines/renv/library` under the cluster checkout) so the shared environment stays untouched; versions therefore match the laptop's lockfile (RBesT 1.12.0 etc.) except R itself (4.4.1 vs 4.5.1, recorded in provenance). Compilers: conda g++ and system gcc 9.3 — enough to build CmdStan.
+3. **Slurm**: account `yxu70`, qos `normal`; partitions `shared` (64 cores / 256 GB per node, 36 h limit; ~580 jobs queued at survey time), `express` (8 h, 128-core nodes), `parallel` (3 d), `bigmem`. Account `yxu70_gpu` exists for GPU partitions (not needed).
+4. **Storage**: the group's `/data/yxu70` quota was full on 2026-10-18 (writes fail), so code, renv library, CmdStan and job folders all live under `/scratch4/yxu70/qgao13/` (`borrowing-dashboard/`, `cmdstan/`, `borrowing-jobs/`). Scratch may be purged; everything there is rebuildable from the repository plus `setup_env.slurm`. Group-readable: Lang Lang (`llang7`) is in the same group.
+
+## Implementation (in progress)
+
+- `rockfish/setup_env.slurm`: one-off build job (renv restore from PPM rhel8 binaries with CRAN fallback, CmdStan install, hdbayes + psborrow2, test suite).
+- `rockfish/run_envelope.slurm`: one envelope per job; writes `result.json`, `job.json` (job id, node), logs and exit code into the job folder.
+- `rockfish/sync.sh`: rsync of the working tree to the cluster checkout.
+- Python side (next): `dynborrow.engine.remote` — `RockfishRunner.run_one(envelope, dataset)` = rsync job folder → `sbatch --export=ALL,JOB_DIR=…` → poll `squeue`/`exit_code` → fetch `result.json` → schema validation → provenance `executed_on = "rockfish"`, `slurm_job_id`, `node`, remote package versions. Register engines gain `site`.

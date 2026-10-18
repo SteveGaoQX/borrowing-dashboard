@@ -47,6 +47,13 @@ class Method:
     def ess_definition(self) -> str:
         return self.raw.get("ess_definition", "")
 
+    def site_for(self, engine_name: str | None) -> str:
+        """Execution site of an engine ('local' default, or 'rockfish' for CmdStan-dependent engines)."""
+        for e in self.engines:
+            if engine_name is None or e.get("name") == engine_name:
+                return e.get("site", "local")
+        return "local"
+
     def doc(self) -> dict:
         """Everything the agent is allowed to read about the method (no benchmark answers live here)."""
         keys = ("method_id", "name", "family", "status", "version", "review_row", "endpoints", "model",
