@@ -121,6 +121,7 @@ def server(input, output, session):
     plan_session = reactive.Value(None)
     tick = reactive.Value(0)   # bumped whenever the PlanningSession mutates
     busy = reactive.Value("")
+    record_rv = reactive.Value(None)   # the finished run record; set once per run so plots and grids do not re-render on every tick
 
     def bump():
         with reactive.isolate():
@@ -135,7 +136,7 @@ def server(input, output, session):
         else:
             p = DATASETS[input.dataset()]
             dataset.set(json.loads(p.read_text())); dataset_dir.set(p.parent)
-        plan_session.set(None); bump()
+        plan_session.set(None); record_rv.set(None); bump()
 
     # ---- Data ------------------------------------------------------------------------------------------------
     def _validation():
@@ -263,7 +264,7 @@ def server(input, output, session):
     async def _draft():
         ds = req(dataset())
         s = PlanningSession(ds, make_backend(input.backend()), REGISTER, dataset_dir=dataset_dir())
-        plan_session.set(s)
+        plan_session.set(s); record_rv.set(None)
         await _run_agent(lambda: s.draft(input.request()), "Drafting plan")
 
     @reactive.effect
@@ -272,7 +273,7 @@ def server(input, output, session):
         ds = req(dataset())
         s = PlanningSession(ds, _NullBackend(), REGISTER, dataset_dir=dataset_dir())
         s.plan = example_plan(ds, clinical_margin=0.15, dataset_dir=dataset_dir())
-        plan_session.set(s); bump()
+        plan_session.set(s); record_rv.set(None); bump()
         ui.notification_show("Example plan loaded (deterministic, no agent). Review it, then confirm to run.", duration=6)
 
     @reactive.effect
@@ -313,7 +314,10 @@ def server(input, output, session):
             bump()
         elif seen["exec"] == "running":
             seen["exec"] = st["status"]
-            busy.set(""); bump()
+            busy.set("")
+            if st["status"] == "done" and s.record:
+                record_rv.set(s.record)
+            bump()
             if st["status"] == "done" and s.record:
                 rec = s.record
                 ui.notification_show(f"run {rec.run_id}: {sum(r['status']=='ok' for r in rec.results)}/{len(rec.results)} configurations ok", duration=8)
@@ -445,8 +449,11 @@ def server(input, output, session):
 
     # ---- Results ---------------------------------------------------------------------------------------------
     def _record():
-        tick(); s = plan_session(); req(s and s.record)
-        return s.record
+        """The finished run; depends on record_rv (one change per run), not on the 5-second tick."""
+        rec = record_rv()
+        if rec is None:   # e.g. a run finished while this session was created elsewhere
+            s = plan_session(); req(s and s.record); return s.record
+        return rec
 
     @render.ui
     def results_head():
