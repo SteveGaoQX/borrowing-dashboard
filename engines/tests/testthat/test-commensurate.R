@@ -10,17 +10,17 @@ conc <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 1
 conf <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 150, x = 105), list(study_id = "H2", arm = "control", n = 150, x = 104)), xc = 9, nc = 30)
 
 test_that("fixed-tau limits reproduce pooling and no borrowing within Monte Carlo error", {
-  # tau huge: alpha_c == alpha_ext, i.e. a single control log-odds fitted to current + external controls
-  pooled_data <- example_dataset(hist = list(), xc = 9 + 91, nc = 30 + 300)
-  # no-external comparison: same program with n_h = 0 and tau irrelevant
-  lone_data <- example_dataset(hist = list(), xc = 9, nc = 30)
+  pr <- commensurate_params(fast)
+  # tau huge: alpha_c == alpha_ext, i.e. one control log-odds fitted to current + external controls together
   r_big <- engine_commensurate_rstan(conc, c(fast, list(tau_fixed = 1e6)), com_est, com_ex())
-  r_pool <- engine_commensurate_rstan(pooled_data, c(fast, list(tau_fixed = 1e6)), com_est, com_ex(4))   # n_h = 0 branch
+  f_pool <- commensurate_fit_counts(n_c = 30 + 300, x_c = 9 + 91, n_t = 60, x_t = 30, n_h = 0, x_h = 0, modifyList(pr, list(tau_fixed = 1e6)), seed = 4)
+  # tau tiny: the external data no longer inform alpha_c; compare with the same program without external data
   r_small <- engine_commensurate_rstan(conc, c(fast, list(tau_fixed = 1e-6)), com_est, com_ex())
-  r_lone <- engine_commensurate_rstan(lone_data, c(fast, list(tau_fixed = 1e-6)), com_est, com_ex(4))
-  expect_lt(abs(r_big$estimates$p_control$mean - r_pool$estimates$p_control$mean), 0.01)
-  expect_lt(abs(r_small$estimates$p_control$mean - r_lone$estimates$p_control$mean), 0.015)
+  f_lone <- commensurate_fit_counts(n_c = 30, x_c = 9, n_t = 60, x_t = 30, n_h = 0, x_h = 0, modifyList(pr, list(tau_fixed = 1e-6)), seed = 4)
+  expect_lt(abs(r_big$estimates$p_control$mean - mean(f_pool$draws$p_control)), 0.01)
+  expect_lt(abs(r_small$estimates$p_control$mean - mean(f_lone$draws$p_control)), 0.015)
   expect_lt(r_big$estimates$p_control$sd, r_small$estimates$p_control$sd)
+  expect_equal(r_big$borrowing$conflict_diagnostics$divergent_transitions, 0)
 })
 
 test_that("estimated tau: more borrowing under agreement than under conflict; p_c between the anchors", {
@@ -33,6 +33,8 @@ test_that("estimated tau: more borrowing under agreement than under conflict; p_
   expect_lt(r2$estimates$p_control$mean, 0.5)
   expect_gt(r1$estimates$p_control$mean, 0.25); expect_lt(r1$estimates$p_control$mean, 0.33)
   expect_true(is.finite(r1$borrowing$conflict_diagnostics$max_rhat))
+  expect_lte(r1$borrowing$conflict_diagnostics$max_rhat, 1.05)
+  expect_equal(r2$borrowing$conflict_diagnostics$divergent_transitions, 0)
 })
 
 test_that("dispatcher runs COMMENSURATE and the result carries decision probabilities and MCMC diagnostics", {

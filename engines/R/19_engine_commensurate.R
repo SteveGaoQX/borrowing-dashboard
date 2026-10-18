@@ -42,31 +42,39 @@ commensurate_summarise <- function(draws, dataset, estimand, execution, rules, e
        engine = engine)
 }
 
+# Fit the Stan program on counts. Used by the engine and, with n_h = 0 or tau_fixed > 0, by the reference checks.
+commensurate_fit_counts <- function(n_c, x_c, n_t, x_t, n_h, x_h, pr, seed) {
+  mc <- pr$mcmc
+  chains <- as.integer(mc$chains %||% 4); iter <- as.integer(mc$iter %||% 3000); warmup <- as.integer(mc$warmup %||% 1000)
+  stan_data <- list(n_c = n_c, x_c = x_c, n_t = n_t, x_t = x_t, n_h = n_h, x_h = x_h,
+                    mu0 = pr$baseline_prior$mean, sd0 = pr$baseline_prior$sd, sd_trt = pr$trt_prior$sd,
+                    tau_a = pr$tau_prior$shape, tau_b = pr$tau_prior$rate, tau_fixed = pr$tau_fixed)
+  mod <- commensurate_stan_model()
+  fit <- suppressWarnings(rstan::sampling(mod, data = stan_data, chains = chains, iter = iter, warmup = warmup, seed = seed,
+                                          refresh = 0, control = list(adapt_delta = mc$adapt_delta %||% 0.95, max_treedepth = mc$max_treedepth %||% 12)))
+  pars <- c("p_control", "p_treatment", "p_external", "risk_difference", "tau", "alpha_c", "alpha_ext", "beta_trt")
+  draws <- as.data.frame(rstan::extract(fit, pars = pars, permuted = TRUE))
+  sm <- rstan::summary(fit, pars = c("alpha_c", "alpha_ext", "beta_trt", "tau"))$summary
+  sp <- rstan::get_sampler_params(fit, inc_warmup = FALSE)
+  diag <- list(max_rhat = max(sm[, "Rhat"], na.rm = TRUE), min_n_eff = min(sm[, "n_eff"], na.rm = TRUE),
+               divergent_transitions = sum(sapply(sp, function(m) sum(m[, "divergent__"]))),
+               max_treedepth_hits = sum(sapply(sp, function(m) sum(m[, "treedepth__"] >= (mc$max_treedepth %||% 12)))),
+               chains = chains, iter = iter, warmup = warmup)
+  list(draws = draws, diag = diag)
+}
+
 engine_commensurate_rstan <- function(dataset, params, estimand, execution, rules = list()) {
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("COMMENSURATE requires at least one historical study")
   pr <- commensurate_params(params)
-  mc <- pr$mcmc
-  chains <- as.integer(mc$chains %||% 4); iter <- as.integer(mc$iter %||% 3000); warmup <- as.integer(mc$warmup %||% 1000)
-  stan_data <- list(n_c = dataset$current$control$n, x_c = dataset$current$control$x,
-                    n_t = dataset$current$treatment$n, x_t = dataset$current$treatment$x,
-                    n_h = sum(hc$n), x_h = sum(hc$x),
-                    mu0 = pr$baseline_prior$mean, sd0 = pr$baseline_prior$sd, sd_trt = pr$trt_prior$sd,
-                    tau_a = pr$tau_prior$shape, tau_b = pr$tau_prior$rate, tau_fixed = pr$tau_fixed)
-  mod <- commensurate_stan_model()
-  fit <- rstan::sampling(mod, data = stan_data, chains = chains, iter = iter, warmup = warmup, seed = execution$seed,
-                         refresh = 0, control = list(adapt_delta = mc$adapt_delta %||% 0.95))
-  pars <- c("p_control", "p_treatment", "p_external", "risk_difference", "tau", "alpha_c", "alpha_ext", "beta_trt")
-  draws <- as.data.frame(rstan::extract(fit, pars = pars, permuted = TRUE))
-  sm <- rstan::summary(fit, pars = c("alpha_c", "alpha_ext", "beta_trt", "tau"))$summary
-  diag <- list(max_rhat = max(sm[, "Rhat"], na.rm = TRUE), min_n_eff = min(sm[, "n_eff"], na.rm = TRUE),
-               divergent_transitions = sum(sapply(rstan::get_sampler_params(fit, inc_warmup = FALSE), function(m) sum(m[, "divergent__"]))),
-               chains = chains, iter = iter, warmup = warmup)
-  out <- commensurate_summarise(draws, dataset, estimand, execution, rules,
-                                engine_meta("rstan", "rstan", "sampling(commensurate_logit.stan)"), pr$tau_prior, pr$tau_fixed, hc, diag)
+  f <- commensurate_fit_counts(dataset$current$control$n, dataset$current$control$x, dataset$current$treatment$n, dataset$current$treatment$x,
+                               sum(hc$n), sum(hc$x), pr, execution$seed)
+  out <- commensurate_summarise(f$draws, dataset, estimand, execution, rules,
+                                engine_meta("rstan", "rstan", "sampling(commensurate_logit.stan)"), pr$tau_prior, pr$tau_fixed, hc, f$diag)
   warns <- character()
-  if (is.finite(diag$max_rhat) && diag$max_rhat > 1.05) warns <- c(warns, sprintf("max Rhat %.3f > 1.05", diag$max_rhat))
-  if (diag$divergent_transitions > 0) warns <- c(warns, sprintf("%d divergent transitions", diag$divergent_transitions))
+  if (is.finite(f$diag$max_rhat) && f$diag$max_rhat > 1.05) warns <- c(warns, sprintf("max Rhat %.3f > 1.05", f$diag$max_rhat))
+  if (f$diag$divergent_transitions > 0) warns <- c(warns, sprintf("%d divergent transitions", f$diag$divergent_transitions))
+  if (f$diag$max_treedepth_hits > 0) warns <- c(warns, sprintf("%d iterations hit max treedepth", f$diag$max_treedepth_hits))
   out$warnings <- warns
   out
 }
