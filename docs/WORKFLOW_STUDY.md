@@ -15,14 +15,27 @@ Three arms, within-participant, order randomised (Latin square over the three ta
 | C · agent dashboard | The full dashboard: request in free text → agent plan preview → confirm → run → explanation step |
 
 Each participant does three task sets (one per arm); task sets are matched in difficulty and rotated across arms so every
-task set is seen in every arm across participants. Target: 6 participants (2 per Latin-square row); minimum useful: 3.
+task set is seen in every arm across participants. Three participants (the team) fill the Latin square exactly; classmates, if any, extend it.
 
-## 2. Participants ("qualified reviewers")
+## 2. Participants — the team runs it itself (decision 2026-10-18)
 
-Biostatistics PhD students or postdocs who have taken a Bayesian course and know what a power prior and a MAP prior are
-(screening: three multiple-choice questions). Ask Prof. Xu for names; the two teammates may pilot but are excluded from the
-main analysis (they know the system). Participation is a course-project exercise, not research with human subjects in the
-IRB sense (no personal data recorded beyond an anonymous id; confirm with the instructor).
+The three team members are the participants and the raters; all three are biostatistics graduate students who know what
+a power prior and a MAP prior are, which is the "qualified reviewer" the brief asks for. The 3 × 3 Latin square fits exactly:
+
+| participant | task set 1 | task set 2 | task set 3 |
+|---|---|---|---|
+| Qiuxin | A (scripted R) | B (manual dashboard) | C (agent dashboard) |
+| Lang | B | C | A |
+| Sijia | C | A | B |
+
+So every arm is used once by every person and every task set is seen in every arm. If two or three classmates from the
+course are willing, they are added as extra rows (same rotation, continued) — that is the only way to grow n, and it is
+optional. No personal data is recorded beyond a participant id; confirm with the instructor that no further approval is needed.
+
+**Bias control, because we built the tool.** (1) Tasks and gold plans are fixed and committed before the sessions
+(`docs/workflow_study/task_sets.md`, scored by `benchmark/score.py`). (2) Each task set is scored by the teammate who did *not*
+run it in that arm. (3) The explanation task is rated blind to the arm (texts are pooled and shuffled before rating).
+(4) The result is reported as a within-team pilot with paired differences, not as evidence about analysts in general.
 
 ## 3. Tasks (each task set = one dataset + three tasks, 25 minutes budget)
 
@@ -75,7 +88,7 @@ anonymous ids.
 - `docs/workflow_study/questionnaire.md` — TLX short form + trust items.
 - Scoring: `benchmark/score.py` scores plans against the gold annotations; explanations are scored by two raters with the rubric.
 
-## 8. Open points for Prof. Xu
+## 8. Open points
 
-Who can serve as reviewers and how many; whether 25 minutes per task set is realistic for the scripted arm; whether the
-explanation task should be scored blind to the arm.
+Whether 25 minutes per task set is realistic for the scripted arm (pilot one task set first); whether to invite classmates
+for extra rows; the instructor only needs to know that the team is its own participant pool.
