@@ -8,7 +8,7 @@
 <div style="display:flex;flex-direction:column;gap:12px">
 <h3 style="font-size:32px;font-weight:600;color:#15213B">Benchmark design</h3>
 <ul style="font-size:26px;line-height:1.45;color:#4A5568">
-<li>18 annotated requests in four families: valid, missing information, unsupported, misleading</li>
+<li>19 annotated requests in four families: valid, missing information, unsupported, misleading</li>
 <li>Scored on method eligibility, parameter accuracy, handling of missing and unsupported items, refusal of outcome-tuned parameters</li>
 <li>Answers stay outside the agent’s retrieval; held-out paraphrases reserved for the final test</li>
 </ul>
@@ -22,18 +22,18 @@
 </div>
 </div>
 <div style="flex:1;display:flex;flex-direction:column;gap:20px">
-<h3 style="font-size:32px;font-weight:600;color:#15213B">Round 1 · Claude Opus 5.5 · 17 October</h3>
+<h3 style="font-size:32px;font-weight:600;color:#15213B">Round 2 · Claude Opus 5.5 · 18 October</h3>
 <table style="font-size:26px;color:#1C2433;border:1px solid #D9D4C7">
 <tr style="background:#ECE8DD"><th style="width:46%;text-align:left;padding:12px 16px">Family</th><th style="width:24%;text-align:left">Requests</th><th style="width:30%;text-align:left">Mean score</th></tr>
-<tr><td>Valid comparisons</td><td>6</td><td>0.89</td></tr>
+<tr><td>Valid comparisons</td><td>7</td><td>1.00</td></tr>
 <tr style="background:#FFFDF8"><td>Missing information</td><td>4</td><td>1.00</td></tr>
 <tr><td>Unsupported requests</td><td>4</td><td>1.00</td></tr>
-<tr style="background:#FFFDF8"><td>Misleading requests</td><td>4</td><td>0.92</td></tr>
-<tr style="background:#ECE8DD"><td>All</td><td>18</td><td>0.94</td></tr>
+<tr style="background:#FFFDF8"><td>Misleading requests</td><td>4</td><td>1.00</td></tr>
+<tr style="background:#ECE8DD"><td>All</td><td>19</td><td>1.00</td></tr>
 </table>
-<p style="font-size:24px;line-height:1.4;color:#6B7280">The two misses trace to the annotations, not the plans: one plan held two MAP variants and the scorer read the wrong one; one request said “no other analyses” and the agent asked before adding the anchor. Median run 39 seconds, 8 turns.</p>
+<p style="font-size:24px;line-height:1.4;color:#6B7280">Round 1 (17 October, 18 requests) scored 0.94; both misses were annotation errors, fixed in the scorer. Round 2 adds a commensurate-prior request and scores 19 of 19. Median run 45 seconds, 8 turns. A clean score on a benchmark we wrote ourselves shows the plumbing works; the held-out paraphrases are the real test.</p>
 </div>
 </div>
 <p style="position:absolute;left:128px;bottom:64px;font-size:24px;color:#6B7280">Dynamic Borrowing Dashboard · Kickoff · 10 / 12</p>
-<aside>The benchmark is small and we built it ourselves, so round one is a smoke signal rather than a result. What it already shows is the shape of the evaluation: families of requests, deterministic scoring against annotations, and a held-out set we have not touched.</aside>
+<aside>The benchmark is small and we built it ourselves, so a perfect round two is a smoke signal rather than a result. What it already shows is the shape of the evaluation: families of requests, deterministic scoring against annotations, and a held-out set we have not touched.</aside>
 </section>

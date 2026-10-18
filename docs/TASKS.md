@@ -55,6 +55,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 4.4 | Backends: Claude Agent SDK (dev, subscription login) and Gemini (end users) | done / Gemini untested | needs GEMINI_API_KEY to test |
 | 4.5 | First live run (Claude): correct 4-config plan, 4 review questions, 47 s | done | 10/17 |
 | 4.6 | Benchmark round 1: 18 annotated requests (valid / missing / unsupported / misleading) + scorer | done | 10/17: mean 0.94 with two annotation/scorer defects; after fixing them (any-configuration parameter match, report-only rules, flagged anchors) the saved plans re-score 18/18 = 1.00 (`benchmark/runs/20261017T202658-claude/summary_rescored.json`) |
+| 4.6b | Benchmark v0.2 (19 requests: U01 now targets the elastic prior, V07 = commensurate vs anchors) and round 2 | done | 10/18: 19/19 = 1.00 across all four families, median 45 s, 8 turns; V07 plan used the register defaults and raised the tau-prior sensitivity as a blocking question; U01 refused the elastic prior with the catalogue reason |
 | 4.7 | Held-out set: unseen scenario families + paraphrases, kept out of development | not started | `benchmark/held_out.yaml` |
 | 4.8 | Robustness tests: tool unavailable, failed fit, stale results after data change, altered prompts | not started | |
 | 4.9 | Result-explanation step: agent explains outputs with links to method docs; deterministic check that quoted numbers equal results | not started | |
@@ -80,6 +81,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 5b.2 | Cluster R library (own renv library under /scratch4; CmdStan 2.40 installed; cmdstanr 0.9.0, hdbayes 0.2.0, psborrow2 0.0.5.1) | done | job 32153274 completed 2026-10-18 (15 min); first two attempts failed (no cmake; MAKEFLAGS jobserver clash). Full suite with Stan on the cluster: `rockfish/run_tests.slurm` job 32154338 — 541/542 (the one failure was an exact-zero divergence assertion since relaxed), job 32154842 on the fixed tree 27/27 incl. the psborrow2 cross-check; pscl 418, reference-runs 21, all other files green |
 | 5b.3 | Daily Time-Machine-style snapshots of /scratch4/yxu70/qgao13 into ~/backups (14 kept) | done | self-resubmitting job `bd_backup`; first snapshot verified (604 files) |
 | 5b.4 | Dashboard: non-blocking remote runs (queued state, refresh) | not started | runs currently block with a progress bar |
+| 5b.5 | Site availability check: refuse or warn at plan validation when a configuration's engine site is `rockfish` and the cluster is not reachable from this machine (teammates without Rockfish access) | not started | today the failure surfaces only at execution time as an ssh error |
 
 ## 6. Reproducibility & reporting (deliverable: code, lockfiles, evaluation report)
 | # | Task | Status | Notes |

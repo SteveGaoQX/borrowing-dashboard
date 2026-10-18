@@ -8,8 +8,8 @@ Updated 2026-10-18.
 | R engines: NO_BORROW, FULL_POOL, PP_FIXED (analytic + BayesPPD), NPP (quadrature + BayesPPD + NPP), RMAP (RBesT), SAM (SAMprior), PSCL (psrwe) | done, 492 testthat assertions |
 | Reference runs: RBesT vignette reproduced; BayesPPD/NPP vs quadrature; SAM vs paper formula; Python/R cross-check | done |
 | Python orchestrator: gates, provenance, run records, plan/execution correspondence | done, 19 pytest |
-| Planning agent: tools, system prompt (v0.2), orchestrator, Claude SDK + Gemini backends | Claude backend live-tested (smoke run + 18-request benchmark); Gemini untested (no key) |
-| Agent benchmark: 18 annotated requests + scorer + runner | round 1 run 10/17 (0.94); re-scored 1.00 after scorer/annotation fixes; held-out set not started |
+| Planning agent: tools, system prompt (v0.2), orchestrator, Claude SDK + Gemini backends | Claude backend live-tested (smoke run + two benchmark rounds); Gemini untested (no key) |
+| Agent benchmark: 19 annotated requests (v0.2) + scorer + runner | round 1 10/17 (18 requests, 0.94; re-scored 1.00 after scorer/annotation fixes); round 2 10/18 after COMMENSURATE became ready: 19/19 = 1.00, median 45 s / 8 turns (`benchmark/runs/20261018T112131-claude/summary.json`); held-out set not started |
 | Dashboard (Shiny for Python): data, methods, plan preview/confirm, results, export; example plan without agent | working end to end (run 20261017T201400) |
 | Operating characteristics simulator (in-process R) + demo: 6 scenarios, 500 reps (rMAP 100) | done (examples/oc_demo, docs/figures/oc_demo.png) |
 | PSCL (psrwe) covariate route + diagnostics | done: participant-level generator, adapter, diagnostics, validation vs independent implementation; register status ready; OC simulation done (examples/oc_demo_pscl/FINDINGS.md: bias removed under measured imbalance; unmeasured drift passes through, type I up to 0.25); dashboard views (5.7) still open |
