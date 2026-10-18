@@ -1,5 +1,8 @@
 import json
+import os
 from pathlib import Path
+
+os.environ["DYNBORROW_FORCE_SITE"] = "local"   # the test-suite exercises the local R engines; cluster execution is tested separately
 
 import pytest
 

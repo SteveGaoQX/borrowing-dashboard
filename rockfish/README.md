@@ -10,7 +10,10 @@ R comes from the shared conda environment `RWD_survival` (R 4.4.1); the project 
   cmdstanr / hdbayes / psborrow2 to the project library, run the engine test suite. Submit from the checkout:
   `sbatch rockfish/setup_env.slurm`.
 - `run_envelope.slurm` — runs one configuration envelope through `engines/exec/run.R` (used by the remote runner).
-- `sync.sh` — rsync the working tree to the cluster (excludes virtualenvs, libraries, run outputs).
+- `sync.sh` — copy the working tree to the cluster (tar over ssh; excludes virtualenvs, libraries, run outputs).
+- `backup.sh` / `backup.slurm` — Time-Machine-style daily snapshots of `/scratch4/yxu70/qgao13` into `~/backups/scratch4-qgao13/<stamp>/`
+  (hard-linked against the previous snapshot, 14 kept, `latest` symlink). The Slurm job re-submits itself every 24 h; `scancel -n bd_backup` stops it.
+  Run `bash rockfish/backup.sh` by hand for an immediate snapshot.
 
 Slurm: account `yxu70`, partition `shared` (qos `normal`, 64-core 256 GB nodes, 36 h limit); `express` (8 h, 128-core
 nodes) for short jobs; `parallel` (3 d) for big grids.

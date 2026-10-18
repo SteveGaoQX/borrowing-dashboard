@@ -24,6 +24,8 @@ What runs where:
 
 Never commit secrets. Locally, keys live in `.env` (gitignored); in the cloud, in the environment's secrets.
 
+**Execution site.** `DYNBORROW_DEFAULT_SITE=rockfish` in the Mac's `.env` sends every engine run to Rockfish (decision 2026-10-18: no R compilation on the laptop). The test-suite forces `local`; CI runs local on Linux. `DYNBORROW_FORCE_SITE` overrides everything for one process.
+
 ## 2. Commands
 
 ```bash

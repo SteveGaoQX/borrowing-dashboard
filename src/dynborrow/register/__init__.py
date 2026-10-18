@@ -50,13 +50,14 @@ class Method:
     def site_for(self, engine_name: str | None) -> str:
         """Execution site of an engine ('local' default, or 'rockfish' for CmdStan-dependent engines)."""
         import os
+        default = os.environ.get("DYNBORROW_DEFAULT_SITE", "local")
         for e in self.engines:
             if engine_name is None or e.get("name") == engine_name:
-                site = e.get("site", "local")
+                site = e.get("site", default)
                 if site == "local_if_stan":
-                    return "local" if os.environ.get("DYNBORROW_LOCAL_STAN") == "1" else "rockfish"
+                    return "local" if (os.environ.get("DYNBORROW_LOCAL_STAN") == "1" and default == "local") else "rockfish"
                 return site
-        return "local"
+        return default
 
     def doc(self) -> dict:
         """Everything the agent is allowed to read about the method (no benchmark answers live here)."""
