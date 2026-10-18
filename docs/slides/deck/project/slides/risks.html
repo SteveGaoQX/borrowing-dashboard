@@ -7,8 +7,8 @@
 <div style="flex:1;display:flex;flex-direction:column;gap:16px">
 <h3 style="font-size:34px;font-weight:600;color:#E39A5B">Risks we see</h3>
 <ul style="font-size:28px;line-height:1.5;color:#C9D3E6">
-<li>psrwe ships no unit tests: we validate its degenerate cases ourselves before the covariate route is called ready</li>
-<li>Methods that need CmdStan stay out of version 1 unless the course wants them</li>
+<li>The covariate route only adjusts for measured covariates: an outcome drift no covariate explains passes straight through (type I error 0.25 in our simulation)</li>
+<li>MCMC methods depend on the cluster: a laptop-only user cannot run them, so every result states where it was computed</li>
 <li>Simulation budget: the MAP prior costs about a quarter second per fit; large grids move to the cluster</li>
 <li>LLM access: a free Gemini tier for users and a developer login for testing; both are documented, neither is in the repository</li>
 </ul>
@@ -19,7 +19,7 @@
 <li>How deep should the propensity-score route go in version 1: diagnostics only, or full operating characteristics with synthetic participant-level data?</li>
 <li>Who can serve as qualified reviewers for the workflow study, and how many?</li>
 <li>Is the benchmark size adequate, or should we aim for a larger annotated set?</li>
-<li>Should commensurate priors be in scope despite the CmdStan dependency?</li>
+<li>Of the three pending methods (empirical-Bayes power prior, empirical-Bayes robust MAP, discount prior), which should version 1 include?</li>
 </ul>
 </div>
 </div>
