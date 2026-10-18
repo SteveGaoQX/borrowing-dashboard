@@ -51,6 +51,8 @@ refusal of outcome-tuned parameters, review questions). Answers are never in the
 | 1 | 2026-10-17 | Claude Opus 5.5 | 18 | 0.94 (1.00 after fixing two annotation/scorer defects) | `benchmark/runs/20261017T202658-claude/` |
 | 2 | 2026-10-18 | Claude Opus 5.5 | 19 | 1.00 in every family; median 45 s, 8 turns | `benchmark/runs/20261018T112131-claude/summary.json` |
 
+**Explanation step** (task 4.9, 2026-10-18): the agent explains an executed run from a `get_results` view and submits the text through a gate that checks every quoted number against the results at its quoted rounding; a rejected submission lists the offending numbers. Live smoke on the conflict example (5 configurations, Claude Opus 5.5): verified on the first attempt, 49 numbers checked, 29 s; the text labelled interval types and weight/ESS definitions and declined to compare them across definitions (`scripts/smoke_explain.py`). Correspondence check (plan vs executed calls): part of every run record.
+
 A clean score on a benchmark we wrote ourselves shows the plumbing works, not that the agent is reliable. The held-out set
 (`benchmark/held_out.yaml`: 15 requests — paraphrases, Chinese-language requests, new request types, misleading, unsupported)
 is reserved for the final evaluation and is never tuned against. Robustness (task 4.8): engine crash / timeout / missing R /

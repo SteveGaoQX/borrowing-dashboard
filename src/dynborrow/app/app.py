@@ -56,6 +56,8 @@ app_ui = ui.page_navbar(
         )),
     ui.nav_panel("4 · Results",
         ui.card(ui.card_header("Run"), ui.output_ui("run_header")),
+        ui.card(ui.card_header("Explanation — written by the agent after the run; every number it quotes is checked against the results"),
+                ui.input_action_button("explain_btn", "Explain results", class_="btn-outline-primary btn-sm"), ui.output_ui("explanation_view")),
         ui.card(ui.card_header("Risk difference (treatment − control)"), ui.output_ui("rd_plot")),
         ui.card(ui.card_header("Control response rate"), ui.output_ui("pc_plot")),
         ui.card(ui.card_header("Borrowing weights"), ui.output_ui("w_plot")),
@@ -206,6 +208,48 @@ def server(input, output, session):
                 ui.notification_show(f"run {rec.run_id}: {sum(r['status']=='ok' for r in rec.results)}/{len(rec.results)} configurations ok", duration=8)
             else:
                 ui.notification_show(f"Execution failed: {st.get('error')}", type="error", duration=15)
+
+    @reactive.effect
+    @reactive.event(input.explain_btn)
+    async def _explain():
+        s = req(plan_session()); req(s.record)
+        try:
+            s.explain_async()
+            busy.set("Explaining results"); bump()
+            ui.notification_show("The agent is reading the results; the explanation appears below in about a minute.", duration=6)
+        except Exception as e:
+            ui.notification_show(f"Explanation not started: {e}", type="error", duration=12)
+
+    @reactive.effect
+    def _poll_explain():
+        s = plan_session()
+        st = getattr(s, "explain_state", None) if s else None
+        if st is None:
+            return
+        if st["status"] == "running":
+            reactive.invalidate_later(5)
+            bump()
+        elif busy() == "Explaining results":
+            busy.set(""); bump()
+            if st["status"] != "done":
+                ui.notification_show(f"Explanation failed: {st.get('error')}", type="error", duration=15)
+
+    @render.ui
+    def explanation_view():
+        tick(); s = plan_session(); req(s)
+        st = getattr(s, "explain_state", None)
+        exp = getattr(s, "explanation", None)
+        if st and st["status"] == "running":
+            return ui.p(ui.tags.small("agent working…"))
+        if not exp:
+            return ui.p(ui.tags.small("No explanation yet. Run a plan, then press the button; the agent may only quote numbers that appear in the results."))
+        if exp.text is None:
+            return ui.p(ui.tags.b("No explanation submitted. "), exp.trace.error or "the agent stopped before submit_explanation")
+        chk = exp.check or {}
+        badge = (ui.span(f"verified — {chk.get('numbers_checked', 0)} numbers checked against the results", class_="badge bg-success") if exp.verified
+                 else ui.span(f"UNVERIFIED — not in the results: {', '.join(chk.get('unverified', []))}", class_="badge bg-danger"))
+        meta = f"{exp.trace.backend} / {exp.trace.model}; {exp.attempts} submission(s); {exp.trace.turns} turns, {exp.trace.duration_s}s; run {exp.run_id}"
+        return ui.div(ui.p(badge), ui.markdown(exp.text), ui.p(ui.tags.small(meta)))
 
     @render.ui
     def plan_status():

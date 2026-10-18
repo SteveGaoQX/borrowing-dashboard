@@ -10,6 +10,7 @@ from ..engine.runner import RunRecord, run_plan
 from ..provenance import plan_hash
 from ..register import MethodRegister
 from .backends.base import AgentTrace, LLMBackend
+from .explain import EXPLAIN_PROMPT_PATH, ExplanationToolbox
 from .tools import PlanningToolbox
 
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "planning_system.md"
@@ -17,6 +18,16 @@ PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "planning_system.md"
 
 def system_prompt() -> str:
     return PROMPT_PATH.read_text()
+
+
+@dataclass
+class ExplainResult:
+    text: str | None
+    check: dict | None
+    trace: AgentTrace
+    verified: bool
+    attempts: int
+    run_id: str
 
 
 @dataclass
@@ -67,11 +78,11 @@ class PlanningSession:
         return self._finish(toolbox, trace, self.plan["request"]["text"], correction)
 
 
-    def _run_backend(self, user_message: str, toolbox: PlanningToolbox, max_turns: int) -> AgentTrace:
+    def _run_backend(self, user_message: str, toolbox, max_turns: int, system: str | None = None) -> AgentTrace:
         """The backends catch their own errors; this guard covers anything that still escapes (network, SDK, bugs), so a
         failing LLM backend yields a trace with an error instead of an exception in the dashboard."""
         try:
-            return self.backend.run(system_prompt(), user_message, toolbox, max_turns=max_turns)
+            return self.backend.run(system or system_prompt(), user_message, toolbox, max_turns=max_turns)
         except Exception as e:
             return AgentTrace(backend=getattr(self.backend, "name", "unknown"), model=getattr(self.backend, "model", ""),
                               tool_calls=[{"name": c.name, "arguments": c.arguments, "ok": not (isinstance(c.result, dict) and "error" in c.result)}
@@ -129,6 +140,39 @@ class PlanningSession:
         def target() -> None:
             try:
                 self.execute(out_root=out_root, workers=workers, on_status=cb)
+                state["status"] = "done"
+            except Exception as e:  # surfaced in the UI
+                state["status"] = "failed"; state["error"] = f"{type(e).__name__}: {e}"
+            state["finished_at"] = dt.datetime.now().isoformat(timespec="seconds")
+
+        threading.Thread(target=target, daemon=True).start()
+        return state
+
+    def explain(self, max_turns: int = 10) -> "ExplainResult":
+        """Agent explanation of the executed run; every quoted number is checked against the results (task 4.9)."""
+        if not self.plan or not self.record:
+            raise RuntimeError("nothing to explain: execute a confirmed plan first")
+        toolbox = ExplanationToolbox(self.plan, self.record.results, self.dataset, self.register)
+        msg = (f"Explain the executed results of plan {self.plan['plan_id']} (run {self.record.run_id}) to the analyst. "
+               f"The original request was: {self.plan['request']['text']!r}. Call get_results first, then submit_explanation.")
+        trace = self._run_backend(msg, toolbox, max_turns, system=EXPLAIN_PROMPT_PATH.read_text())
+        self.traces.append(trace)
+        exp = toolbox.explanation
+        self.explanation = ExplainResult(text=exp["text"] if exp else None, check=exp["check"] if exp else None, trace=trace,
+                                         verified=bool(exp and exp["check"]["verified"]), attempts=toolbox.attempts, run_id=self.record.run_id)
+        return self.explanation
+
+    def explain_async(self, max_turns: int = 10) -> dict:
+        """Run explain() in a background thread; progress in `explain_state` (running / done / failed)."""
+        import threading
+        if not self.plan or not self.record:
+            raise RuntimeError("nothing to explain: execute a confirmed plan first")
+        state = {"status": "running", "started_at": dt.datetime.now().isoformat(timespec="seconds"), "error": None}
+        self.explain_state = state
+
+        def target() -> None:
+            try:
+                self.explain(max_turns=max_turns)
                 state["status"] = "done"
             except Exception as e:  # surfaced in the UI
                 state["status"] = "failed"; state["error"] = f"{type(e).__name__}: {e}"
