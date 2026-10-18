@@ -17,7 +17,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | 1.1 | Register YAML: 20 entries, stable IDs, status labels, params schemas, data requirements, weight/ESS definitions | done | 6 `ready`: NO_BORROW, FULL_POOL, PP_FIXED, NPP, RMAP, SAM |
 | 1.2 | Validation evidence written per ready method | done | corrected 10/17 after the agent flagged a stale "pending" line |
 | 1.3 | Promote further methods with evidence: TEST_THEN_POOL ✅ (10/18: base-R engine, Wilson/Newcombe intervals, reference checks), DISCOUNT_PRIOR (bayesDP, validate), EB_PP (StudyPrior, validate), PS_PP / PS_SAM | in progress | each needs adapter + tests + evidence lines; see docs/ADDING_A_METHOD.md |
-| 1.4 | CmdStan-dependent methods: COMMENSURATE implemented 10/18 (own Stan program via rstan locally; psborrow2 cross-check on Rockfish, status validation_pending until it runs); PS_COMMENSURATE, LEAP still open | in progress | run them on Rockfish through a remote runner: docs/ADR-002-remote-execution-rockfish.md (open questions listed there); still confirm scope with Prof. Xu |
+| 1.4 | CmdStan-dependent methods: COMMENSURATE ready 10/18 (own Stan program via rstan; psborrow2/CmdStan cross-check passed on Rockfish, job 32154842, 27/27); PS_COMMENSURATE, LEAP still open | COMMENSURATE done | run them on Rockfish through a remote runner: docs/ADR-002-remote-execution-rockfish.md (open questions listed there); still confirm scope with Prof. Xu |
 | 1.5 | "How to add a method" guide (adapter template, register entry, tests, status rules) | done | docs/ADDING_A_METHOD.md (10/18) |
 
 ## 2. Statistical engines & numerical validation (deliverable: validated adapters, validation suite)
@@ -77,7 +77,7 @@ Overall: the kickoff thin slice is complete; by effort the project is roughly on
 | # | Task | Status | Notes |
 |---|---|---|---|
 | 5b.1 | Remote execution on Rockfish: job scripts, tar-over-ssh sync, RockfishRunner (submit/poll/fetch, provenance), engine sites, Mac default = rockfish | done | `scripts/smoke_remote.py` 2026-10-18: run `20261018T110435-a2e1ff`, NO_BORROW / PP_FIXED / RMAP 3/3 ok in 89 s, provenance carries slurm job id + node; dashboard restarted with the Rockfish default |
-| 5b.2 | Cluster R library (own renv library under /scratch4; CmdStan 2.40 installed; cmdstanr 0.9.0, hdbayes 0.2.0, psborrow2 0.0.5.1) | done | job 32153274 completed 2026-10-18 (15 min); first two attempts failed (no cmake; MAKEFLAGS jobserver clash). Full suite with Stan: `rockfish/run_tests.slurm` (job 32154338, result below) |
+| 5b.2 | Cluster R library (own renv library under /scratch4; CmdStan 2.40 installed; cmdstanr 0.9.0, hdbayes 0.2.0, psborrow2 0.0.5.1) | done | job 32153274 completed 2026-10-18 (15 min); first two attempts failed (no cmake; MAKEFLAGS jobserver clash). Full suite with Stan on the cluster: `rockfish/run_tests.slurm` job 32154338 — 541/542 (the one failure was an exact-zero divergence assertion since relaxed), job 32154842 on the fixed tree 27/27 incl. the psborrow2 cross-check; pscl 418, reference-runs 21, all other files green |
 | 5b.3 | Daily Time-Machine-style snapshots of /scratch4/yxu70/qgao13 into ~/backups (14 kept) | done | self-resubmitting job `bd_backup`; first snapshot verified (604 files) |
 | 5b.4 | Dashboard: non-blocking remote runs (queued state, refresh) | not started | runs currently block with a progress bar |
 

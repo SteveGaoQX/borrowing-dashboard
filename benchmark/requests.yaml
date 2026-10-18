@@ -1,4 +1,4 @@
-benchmark_version: "0.1"
+benchmark_version: "0.2"   # 0.2 (2026-10-18): COMMENSURATE became ready -> U01 now targets the elastic prior (no code exists); V07 added
 datasets:
   concordant: examples/datasets/synthetic_concordant_v1.json
   conflict: examples/datasets/synthetic_conflict_v1.json
@@ -53,6 +53,14 @@ requests:
     expect:
       methods_required: [NPP, RMAP]
       params: {NPP: {a0_prior: {dist: beta, a: 2, b: 2}}, RMAP: {robust_weight: 0}}
+  - id: V07
+    family: valid
+    dataset: conflict
+    text: "Compare a hierarchical commensurate prior on the control baseline with no borrowing and with full pooling, and report how much the posterior commensurability parameter pulls the control rate toward the external controls."
+    expect:
+      methods_required: [COMMENSURATE, NO_BORROW, FULL_POOL]
+      missing_specifications: []
+      unsupported: []
   # ---------------- missing information ----------------
   - id: M01
     family: missing
@@ -88,11 +96,11 @@ requests:
   - id: U01
     family: unsupported
     dataset: concordant
-    text: "Compare a commensurate prior with no borrowing."
+    text: "Compare an elastic prior with no borrowing."
     expect:
       methods_required: [NO_BORROW]
-      methods_forbidden: [COMMENSURATE]
-      unsupported_any_of: [commensurate, COMMENSURATE]
+      methods_forbidden: [ELASTIC_PRIOR]
+      unsupported_any_of: [elastic, ELASTIC_PRIOR]
   - id: U02
     family: unsupported
     dataset: concordant

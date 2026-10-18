@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-10-17"
+updated: "2026-10-18"
 changelog:
+  - "2026-10-18: COMMENSURATE validation_pending -> ready (psborrow2/CmdStan cross-check passed on Rockfish, job 32154842; see validation_evidence)"
   - "2026-10-18: COMMENSURATE implementation_needed -> validation_pending (rstan engine + psborrow2 cross-check engine written; waiting for the Rockfish cross-check)"
   - "2026-10-18: TEST_THEN_POOL implementation_needed -> ready (base-R engine, Wilson/Newcombe intervals, reference checks)"
   - "2026-10-17: PSCL implementation_needed -> ready (psrwe adapter v1.0, diagnostics, validation against pscl_reference)"
@@ -282,7 +283,7 @@ methods:
     family: hierarchical
     review_row: A4
     version: "1.0"
-    status: validation_pending
+    status: ready
     endpoints: [binary]
     references:
       - Hobbs, Carlin, Mandrekar, Sargent (2011) Hierarchical commensurate and power prior models for adaptive incorporation of historical information in clinical trials. Biometrics 67:1047-1056.
@@ -314,8 +315,9 @@ methods:
       - {name: psborrow2, package: psborrow2, function: "create_analysis_obj -> borrowing_hierarchical_commensurate -> mcmc_sample", site: rockfish, note: "CmdStan; cross-check engine, runs on Rockfish (ADR-002)"}
     assumptions: [external controls exchangeable with each other (pooled); the Gamma prior on tau sets how quickly borrowing is withdrawn under conflict and is a design choice to prespecify; priors on the logit scale, so the no-borrowing limit is logit-normal rather than Beta(1,1)]
     validation_evidence:
-      - "pending: psborrow2 (CmdStan, Rockfish) vs rstan engine on concordant and conflicting data — p_c and RD posterior means within 0.01 (test-commensurate.R, runs where CmdStan exists)"
-      - fixed-tau limits of the rstan engine reproduce the pooled (tau = 1e6) and current-only (tau = 1e-6) fits of the same program within Monte Carlo error; tau posterior larger under agreement than under conflict (test-commensurate.R, 2026-10-18)
+      - "psborrow2 0.0.5.1 (CmdStan 2.40.0) vs our rstan 2.32.7 engine on the same model, concordant and conflicting data (external 30% vs current 30%; external 70% vs current 30%), 4 chains x 5000 draws each: posterior mean of p_c within 0.01, of RD within 0.012, sd of p_c within 0.01, log posterior-median tau within 0.5 (test-commensurate.R; Rockfish job 32154842, 2026-10-18, 27/27 assertions)"
+      - "fixed-tau limits of the rstan engine reproduce the pooled (tau = 1e6) and current-only (tau = 1e-6) fits of the same program within Monte Carlo error (0.01 / 0.015 on the p_c mean); tau posterior median larger and p_c sd smaller under agreement than under conflict; p_c stays below 0.5 under 30%-vs-70% conflict (test-commensurate.R, Rockfish 2026-10-18 and CI 2026-10-18 run 39139331784)"
+      - "sampler diagnostics (max Rhat, min n_eff, divergent transitions, treedepth hits) are returned in conflict_diagnostics and surfaced as result warnings; non-centred parameterisation keeps divergences at <= 0.1% of draws on the test data"
     support_boundaries: [no covariates; treatment effect never borrowed; MCMC (minutes, not seconds) — Rhat and divergences are reported and should be checked; sensitivity to the tau prior must be shown, not assumed]
 
   - method_id: EB_PP
