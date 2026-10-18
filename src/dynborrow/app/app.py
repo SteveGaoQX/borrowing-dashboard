@@ -16,7 +16,7 @@ from ..agent.orchestrator import PlanningSession
 from ..plans import example_plan
 from ..register import MethodRegister
 from ..schemas import SchemaError, check_dataset
-from .views import dataset_tables, forest_plot, plan_tables, reproduce_r_script, results_table, weights_plot
+from .views import dataset_tables, forest_png_uri, plan_tables, reproduce_r_script, results_table, weights_png_uri
 
 try:
     from dotenv import load_dotenv
@@ -251,17 +251,26 @@ def server(input, output, session):
                            + ("**match**" if corr.get("checked") and not corr["mismatches"] else f"MISMATCH {corr.get('mismatches')}")
                            + (f"; gate notes: {'; '.join(rec.gate_notes)}" if rec.gate_notes else ""))
 
+    def _truth(key):
+        ds = dataset() or {}
+        t = (ds.get("provenance") or {}).get("truth") or {}
+        if key == "risk_difference":
+            return (t["p_treatment"] - t["p_control"]) if t.get("p_treatment") is not None and t.get("p_control") is not None else None
+        return t.get(key)
+
     @render.ui
     def rd_plot():
-        return ui.HTML(forest_plot(_record().results, "risk_difference").to_html(include_plotlyjs="cdn", full_html=False))
+        rec = _record()
+        return ui.img(src=forest_png_uri(rec.results, "risk_difference", "Risk difference (treatment − control)", _truth("risk_difference")), style="max-width:100%")
 
     @render.ui
     def pc_plot():
-        return ui.HTML(forest_plot(_record().results, "p_control").to_html(include_plotlyjs="cdn", full_html=False))
+        rec = _record()
+        return ui.img(src=forest_png_uri(rec.results, "p_control", "Control response rate", _truth("p_control")), style="max-width:100%")
 
     @render.ui
     def w_plot():
-        return ui.HTML(weights_plot(_record().results).to_html(include_plotlyjs="cdn", full_html=False))
+        return ui.img(src=weights_png_uri(_record().results), style="max-width:100%")
 
     @render.table
     def results_tbl():

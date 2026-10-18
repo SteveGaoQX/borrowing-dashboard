@@ -90,3 +90,51 @@ def reproduce_r_script(run_dir: str, config_ids: list[str]) -> str:
              '  cat(sprintf("%s: %s  RD mean %.4f\\n", cid, res$status, res$estimates$risk_difference$mean))',
              "}"]
     return "\n".join(lines) + "\n"
+
+
+# ---- static figures (matplotlib) — robust inside Shiny and identical to the exported figures ----
+def _png_data_uri(fig) -> str:
+    import base64, io
+    buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=150, bbox_inches="tight"); import matplotlib.pyplot as plt; plt.close(fig)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def forest_png_uri(results: list[dict], quantity: str, title: str, truth: float | None = None) -> str:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    ok = [r for r in results if r["status"] == "ok"][::-1]
+    labels = [f"{r['config_id']} ({r['method_id']})" for r in ok]
+    means = [r["estimates"][quantity]["mean"] for r in ok]
+    lo = [r["estimates"][quantity]["interval"]["lower"] for r in ok]
+    hi = [r["estimates"][quantity]["interval"]["upper"] for r in ok]
+    itypes = sorted({r["estimates"][quantity]["interval"]["type"] for r in ok})
+    fig, ax = plt.subplots(figsize=(8.5, 0.42 * max(len(ok), 2) + 1.5))
+    ax.errorbar(means, range(len(ok)), xerr=[[m - l for m, l in zip(means, lo)], [h - m for h, m in zip(hi, means)]], fmt="o", color="#1f5fa8", capsize=3)
+    for i, (m, h) in enumerate(zip(means, hi)):
+        w = (ok[i]["borrowing"].get("weight") or {})
+        ax.annotate(f"{m:.3f}" + (f"   w={w['value']:.2f} ({w['definition']})" if w and w.get("definition") not in (None, "none") else ""), (h, i), xytext=(6, -3), textcoords="offset points", fontsize=7, color="#444")
+    if quantity == "risk_difference":
+        ax.axvline(0, color="#888", ls=":")
+    if truth is not None:
+        ax.axvline(truth, color="#c0392b", ls="--", lw=1, label="truth (synthetic data)"); ax.legend(loc="lower right", fontsize=7)
+    ax.set_yticks(range(len(ok))); ax.set_yticklabels(labels, fontsize=8)
+    ax.set_xlabel(f"{quantity.replace('_', ' ')} — posterior mean and {', '.join(itypes)} interval", fontsize=8)
+    ax.set_title(title, fontsize=9); ax.grid(axis="x", alpha=0.3)
+    return _png_data_uri(fig)
+
+
+def weights_png_uri(results: list[dict]) -> str:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    ok = [r for r in results if r["status"] == "ok" and (r.get("borrowing", {}).get("weight") or {}).get("definition") not in (None, "none")]
+    fig, ax = plt.subplots(figsize=(8.5, 3.4))
+    xs = range(len(ok))
+    ax.bar(xs, [r["borrowing"]["weight"]["value"] for r in ok], color="#6a994e")
+    for i, r in enumerate(ok):
+        ax.annotate(r["borrowing"]["weight"]["definition"], (i, r["borrowing"]["weight"]["value"]), xytext=(0, 4), textcoords="offset points", ha="center", fontsize=6.5, rotation=0)
+    ax.set_xticks(list(xs)); ax.set_xticklabels([r["config_id"] for r in ok], fontsize=8, rotation=15, ha="right")
+    ax.set_ylim(0, 1.18); ax.set_ylabel("weight", fontsize=8); ax.grid(axis="y", alpha=0.3)
+    ax.set_title("Borrowing weight by configuration — the definitions differ; read the labels, do not compare values across definitions", fontsize=9)
+    return _png_data_uri(fig)

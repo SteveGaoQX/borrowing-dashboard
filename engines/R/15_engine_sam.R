@@ -19,7 +19,7 @@ engine_sam_samprior <- function(dataset, params, estimand, execution, rules = li
     if_prior <- fm$map_mix; map_info <- list(max_rhat = fm$max_rhat, n_components = ncol(fm$map_mix))
     if_desc <- sprintf("MAP prior (%d components) from %d studies", ncol(fm$map_mix), hc$H)
   } else stop("informative_prior must be 'pooled_beta' or 'map'")
-  theta_h <- params$theta_h %||% unname(summary(if_prior)["mean"])
+  theta_h <- params$theta_h %||% sum(if_prior[1, ] * if_prior[2, ] / (if_prior[2, ] + if_prior[3, ]))  # mixture mean; same value as summary(if_prior)["mean"]
   method_w <- params$method_w %||% "LRT"
   w <- suppressMessages(SAMprior::SAM_weight(if.prior = if_prior, theta.h = theta_h, method.w = method_w,
                                              prior.odds = params$prior_odds %||% 1, delta = delta, n = nc, r = xc))
