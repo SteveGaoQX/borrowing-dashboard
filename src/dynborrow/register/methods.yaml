@@ -132,7 +132,11 @@ methods:
       - {name: BayesPPD, package: BayesPPD, function: two.grp.random.a0, note: "slice sampler; cross-check"}
       - {name: NPP, package: NPP, function: BernoulliNPP_MCMC, note: "analytic normalizing constant (lbeta); cross-check"}
     assumptions: [common a0 across historical studies; a0 prior chosen in advance]
-    validation_evidence: [pending — quadrature vs BayesPPD vs NPP agreement study with MC tolerance]
+    validation_evidence:
+      - quadrature reference vs BayesPPD::two.grp.random.a0 (slice sampler) vs NPP::BerNPP_MCMC, one historical study — p_c posterior mean within 0.01, a0 posterior mean within 0.03 (engines/tests/testthat/test-package-engines.R, 2026-10-17)
+      - grid refinement 501 -> 4001 changes the p_c mean by < 1e-4; a0 rises under concordant and falls under conflicting history
+      - Python (scipy) re-implementation agrees with the R engine to 1e-8 (tests/test_engine_roundtrip.py)
+      - "NOTE: BayesPPD uses an independent a0 per historical dataset; with > 1 study it is a different formulation from the common-a0 reference and results say so"
     support_boundaries: [no covariates, binary only]
 
   - method_id: RMAP
@@ -165,7 +169,10 @@ methods:
     engines:
       - {name: RBesT, package: RBesT, function: "gMAP -> automixfit -> robustify -> postmix", note: "primary"}
     assumptions: [exchangeable historical control rates on the logit scale; tau prior encodes between-study heterogeneity belief]
-    validation_evidence: [pending — reproduce RBesT introduction vignette (ankylosing spondylitis) MAP prior, ESS, robust posterior]
+    validation_evidence:
+      - RBesT introduction vignette (ankylosing spondylitis placebo, 8 studies) reproduced with the vignette seed — tau mean 0.387 (+/-0.04), predictive mean 0.258 (+/-0.01), ESS elir 35 / moment 23 / morita 82 (+/-3, +/-3, +/-10), robust ESS 25 (+/-3), P(RD > 0) = 0.9915 (+/-0.005) (engines/tests/testthat/test-reference-runs.R, 2026-10-17)
+      - engine output on the same data agrees with the direct RBesT calls; robust component is Beta(1,1) as in robustify(mean = 0.5)
+      - posterior informative weight falls under prior-data conflict (test-package-engines.R)
     support_boundaries: [no covariates; ESS depends on the definition — compare like with like]
 
   - method_id: SAM
@@ -196,7 +203,10 @@ methods:
     engines:
       - {name: SAMprior, package: SAMprior, function: "SAM_weight -> SAM_prior -> RBesT::postmix", note: "primary"}
     assumptions: [delta is clinically motivated and fixed before analysis]
-    validation_evidence: [pending — reproduce SAMprior vignette/paper binary example]
+    validation_evidence:
+      - weight equals SAMprior::SAM_weight and the paper's LRT formula w = 1/(1+R) to 1e-10; falls below 0.1 under a 30-point conflict with delta = 0.15 (test-package-engines.R, 2026-10-17)
+      - posterior equals the conjugate mixture update of the SAM prior to 1e-8; delta = 0.9 drives the weight above 0.99 (test-reference-runs.R)
+      - "NOTE: the SAM weight is a function of the current data; frequentist operating characteristics must come from simulation, not from the weight"
     support_boundaries: [no covariates; weight is data-dependent so operating characteristics must be simulated]
 
   - method_id: PSCL
