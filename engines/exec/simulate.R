@@ -26,6 +26,7 @@ engine_for <- function(cfg) {
     RMAP = function(d, est, ex, rules) engine_rmap_rbest(d, p, est, ex, rules),
     SAM = function(d, est, ex, rules) engine_sam_samprior(d, p, est, ex, rules),
     TEST_THEN_POOL = function(d, est, ex, rules) engine_test_then_pool(d, p, est, ex, rules),
+    DISCOUNT_PRIOR = function(d, est, ex, rules) engine_discount_prior(d, p, est, ex, rules),
     COMMENSURATE = function(d, est, ex, rules) engine_commensurate_rstan(d, p, est, ex, rules),
     stop("no simulation engine for ", cfg$method_id))
 }
@@ -50,12 +51,14 @@ for (cfg in spec$configurations) {
   fn <- engine_for(cfg)
   rd_mean <- rd_lo <- rd_hi <- pc_mean <- w <- prob <- rep(NA_real_, reps); fails <- 0L; t0 <- Sys.time()
   for (i in seq_len(reps)) {
-    d <- simulate_dataset(spec, spec$seed * 1000 + i)   # same datasets for every configuration
-    ex_i <- ex; ex_i$seed <- spec$seed * 1000 + i
+    rep_seed <- (spec$seed * 1000 + i) %% 2147483647        # keep inside R's integer range for any spec seed
+    d <- simulate_dataset(spec, rep_seed)   # same datasets for every configuration
+    ex_i <- ex; ex_i$seed <- rep_seed
     r <- tryCatch(suppressMessages(suppressWarnings(fn(d, est, ex_i, rules))), error = function(e) NULL)
     if (is.null(r)) { fails <- fails + 1L; next }
-    rd_mean[i] <- r$estimates$risk_difference$mean; rd_lo[i] <- r$estimates$risk_difference$interval$lower; rd_hi[i] <- r$estimates$risk_difference$interval$upper
-    pc_mean[i] <- r$estimates$p_control$mean; w[i] <- r$borrowing$weight$value %||% NA_real_; prob[i] <- if (length(r$decision_probabilities)) r$decision_probabilities[[1]]$posterior_probability else if (length(r$frequentist_decisions)) 1 - r$frequentist_decisions[[1]]$p_value else NA_real_
+    erd <- r$estimates$risk_difference; epc <- r$estimates$p_control   # Bayesian summaries carry $mean, frequentist ones $estimate
+    rd_mean[i] <- erd$mean %||% erd$estimate; rd_lo[i] <- erd$interval$lower; rd_hi[i] <- erd$interval$upper
+    pc_mean[i] <- epc$mean %||% epc$estimate; w[i] <- r$borrowing$weight$value %||% NA_real_; prob[i] <- if (length(r$decision_probabilities)) r$decision_probabilities[[1]]$posterior_probability else if (length(r$frequentist_decisions)) 1 - r$frequentist_decisions[[1]]$p_value else NA_real_
   }
   ok <- !is.na(rd_mean); n_ok <- sum(ok)
   reject <- mean(prob[ok] > rule$probability); cover <- mean(rd_lo[ok] <= true_rd & true_rd <= rd_hi[ok])

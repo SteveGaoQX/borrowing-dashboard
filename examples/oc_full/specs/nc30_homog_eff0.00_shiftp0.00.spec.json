@@ -1,6 +1,6 @@
 {
  "scenario_id": "nc30_homog_eff0.00_shiftp0.00",
- "seed": 20261020,
+ "seed": 2028,
  "reps": 1000,
  "n_treatment": 60,
  "n_control": 30,
@@ -104,6 +104,14 @@
      "warmup": 500,
      "adapt_delta": 0.95
     }
+   }
+  },
+  {
+   "config_id": "discount_weibull",
+   "method_id": "DISCOUNT_PRIOR",
+   "params": {
+    "discount_function": "weibull",
+    "alpha_max": 1
    }
   }
  ],

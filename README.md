@@ -10,7 +10,7 @@ Team: Qiuxin Gao, Lang Lang, Sijia Zhu. Instructor brief: `docs/brief/07_AI_Agen
 
 | Layer | Role | Technology |
 |---|---|---|
-| Statistical engines | compute posteriors; the only place numbers come from | R package `engines/` (`borrowengines`): RBesT, BayesPPD, NPP, SAMprior, psrwe, own Stan program (commensurate) + analytic/quadrature reference implementations |
+| Statistical engines | compute posteriors; the only place numbers come from | R package `engines/` (`borrowengines`): RBesT, BayesPPD, NPP, SAMprior, psrwe, bayesDP, own Stan program (commensurate) + analytic/quadrature reference implementations |
 | Method register | what each method is, what it needs, how far it is validated | `src/dynborrow/register/methods.yaml` (versioned, stable IDs, status labels) |
 | Orchestrator | validates inputs, runs engines through version-pinned adapters, records provenance, enforces gates | Python `dynborrow.engine` |
 | Planning agent | turns an analyst request into a **structured analysis plan** (never computes) | Python `dynborrow.agent`; backends: Claude Agent SDK (development/testing, subscription auth) and Gemini (end-user default) |

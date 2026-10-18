@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-10-18"
 changelog:
+  - "2026-10-18: DISCOUNT_PRIOR validation_pending -> ready (analytic engine = bayesDP bdpbinomial method fixed; degenerate limits equal PP_FIXED; see validation_evidence)"
   - "2026-10-18: COMMENSURATE validation_pending -> ready (psborrow2/CmdStan cross-check passed on Rockfish, job 32154842; see validation_evidence)"
   - "2026-10-18: COMMENSURATE implementation_needed -> validation_pending (rstan engine + psborrow2 cross-check engine written; waiting for the Rockfish cross-check)"
   - "2026-10-18: TEST_THEN_POOL implementation_needed -> ready (base-R engine, Wilson/Newcombe intervals, reference checks)"
@@ -375,13 +376,46 @@ methods:
     reason: not identifiable for i.i.d. Bernoulli outcomes without covariates (Alt et al. 2024); requires CmdStan via hdbayes.
 
   - method_id: DISCOUNT_PRIOR
-    name: Bayesian discount prior (bayesDP)
+    name: Bayesian discount prior (stochastic-comparison power prior)
     family: discrepancy_weighted
     review_row: A11
-    version: "0.0"
-    status: validation_pending
+    version: "1.0"
+    status: ready
     endpoints: [binary]
-    reason: bayesDP bdpbinomial exists with conjugate-pinned tests; weight function and interval type must be documented before inclusion.
+    references:
+      - Haddad, Himes, Thompson, Irony, Nair (2017) Incorporation of stochastic engineering models as prior information in Bayesian medical device trials. Journal of Biopharmaceutical Statistics 27:1089-1103.
+      - bayesDP (CRAN; Balcome, Musgrove, Haddad): bdpbinomial, discount_function weibull / scaledweibull / identity.
+    model: >
+      Power prior on the pooled historical controls whose exponent alpha is chosen by the data. A stochastic comparison
+      of the current and the historical control rate under their independent Beta posteriors gives
+      p_hat = 2 min{P(theta_c < theta_h), P(theta_c > theta_h)}; the discount function maps it to alpha = alpha_max x F(p_hat),
+      with F the Weibull cdf (shape 3, scale 0.135 by default; scaled Weibull and identity are alternatives). The control
+      posterior is Beta(a + x_c + alpha y_0, b + n_c - x_c + alpha (n_0 - y_0)); the treatment arm is never borrowed. This is
+      bayesDP's method = "fixed" (one alpha); bayesDP's method = "mc" (one alpha per draw) is a different estimator and is not offered.
+    weight_definition: discount_alpha (data-dependent power-prior exponent on the pooled historical controls, in [0, alpha_max]; never prespecified)
+    ess_definition: beta_a_plus_b of the control prior (a + b + alpha n_0), comparable to the fixed power prior's
+    data_requirements: {historical_studies: ">=1", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        discount_function: {enum: [weibull, scaledweibull, identity], default: weibull}
+        alpha_max: {type: number, minimum: 0, maximum: 1, default: 1, description: "cap on alpha; 0 = no borrowing"}
+        weibull_shape: {type: number, exclusiveMinimum: 0, default: 3}
+        weibull_scale: {type: number, exclusiveMinimum: 0, default: 0.135}
+        fix_alpha: {type: boolean, default: false, description: "true holds alpha at alpha_max (a fixed power prior; degenerate check)"}
+        p_hat_method: {enum: [exact, monte_carlo], default: exact, description: "exact = quadrature; monte_carlo reproduces bayesDP's estimate"}
+        number_mcmc: {type: integer, minimum: 1000, default: 10000, description: "draws for the Monte Carlo p_hat and for the bayesDP engine"}
+        engine: {enum: [analytic, bayesDP], default: analytic}
+    engines:
+      - {name: analytic, package: borrowengines, function: engine_discount_prior, site: local, note: "exact p_hat by quadrature, conjugate posterior; primary"}
+      - {name: bayesDP, package: bayesDP, function: "bdpbinomial(method = 'fixed')", site: local, note: "cross-check engine; Monte Carlo p_hat"}
+    assumptions: [historical studies pooled into one external cohort; alpha reacts to the difference in rates only (through p_hat), so a small historical sample with a similar rate borrows fully; Weibull shape and scale set how fast borrowing is withdrawn and must be prespecified; p_hat is a two-sided tail probability, not a probability of exchangeability]
+    validation_evidence:
+      - "bayesDP 1.3.8 bdpbinomial(method = 'fixed', 200,000 draws) vs the analytic engine on concordant, conflicting and mildly shifted history, Weibull and identity discount functions: p_hat within 0.01, alpha within 0.02, p_c posterior mean and sd within 0.005, RD mean within 0.01; with fix_alpha the two agree to 0.003 (test-discount-prior.R, 65 assertions, R 4.5.1 2026-10-18)"
+      - fix_alpha with alpha_max 1 / 0.5 equals PP_FIXED a0 = 1 / 0.5 to 1e-10 (posterior, interval, ESS); alpha_max = 0 equals no borrowing; exact p_hat equals the Monte Carlo p_hat within 0.005 (test-discount-prior.R)
+      - alpha near 1 under agreement (p_hat > 0.5) and below 1e-6 under 30% vs 70% conflict; Weibull withdraws borrowing faster than the identity function under a mild shift (test-discount-prior.R)
+    support_boundaries: [one alpha for all historical studies (pooled); no treatment-arm borrowing; alpha_max < 1 caps borrowing but does not change the comparison; operating characteristics depend strongly on the Weibull scale, so report a sensitivity grid over it]
 
   - method_id: TEST_THEN_POOL
     name: Test-then-pool (frequentist dynamic pooling)

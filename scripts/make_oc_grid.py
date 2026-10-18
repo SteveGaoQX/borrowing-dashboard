@@ -2,8 +2,9 @@
 
 Grid (40 scenarios): effect {0, +0.15} x historical shift {-0.20, -0.10, 0, +0.10, +0.20} x history design
 {3 studies of 100 at the same rate; 3 studies of 100 spread +-0.05 around the shifted rate} x current control size {30, 60}
-(treatment arm twice the control arm). Every scenario runs the same 8 configurations: the two anchors, fixed power prior
-a0 = 0.5, normalized power prior, SAM (delta 0.15), robust MAP (w = 0.2), test-then-pool (alpha 0.05), commensurate prior.
+(treatment arm twice the control arm). Every scenario runs the same 9 configurations: the two anchors, fixed power prior
+a0 = 0.5, normalized power prior, SAM (delta 0.15), robust MAP (w = 0.2), test-then-pool (alpha 0.05), commensurate prior,
+discount prior (Weibull).
 Usage: python scripts/make_oc_grid.py [--reps 1000] [--out examples/oc_full/specs] [--limit N]"""
 import argparse, json
 from pathlib import Path
@@ -13,7 +14,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--reps", type=int, default=1000)
 ap.add_argument("--out", default="examples/oc_full/specs")
 ap.add_argument("--limit", type=int, default=0, help="write only the first N scenarios (smoke runs)")
-ap.add_argument("--seed", type=int, default=20261018)
+ap.add_argument("--seed", type=int, default=2026, help="per-scenario seeds are seed + index; keep small (simulate.R derives replicate seeds as seed*1000 + i)")
 a = ap.parse_args()
 out = REPO_ROOT / a.out; out.mkdir(parents=True, exist_ok=True)
 
@@ -28,6 +29,7 @@ configurations = [
     {"config_id": "ttp_a0.05", "method_id": "TEST_THEN_POOL", "params": {"alpha_test": 0.05, "test": "chisq"}},
     {"config_id": "commensurate", "method_id": "COMMENSURATE", "params": {"tau_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001},
                                                                          "mcmc": {"chains": 2, "iter": 1500, "warmup": 500, "adapt_delta": 0.95}}},
+    {"config_id": "discount_weibull", "method_id": "DISCOUNT_PRIOR", "params": {"discount_function": "weibull", "alpha_max": 1}},
 ]
 p_c = 0.30
 scenarios = []

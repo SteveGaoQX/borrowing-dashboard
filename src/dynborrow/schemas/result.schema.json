@@ -171,7 +171,7 @@
                 "sam_data_dependent_weight",
                 "ps_borrow_total",
                 "pooling_indicator",
-                "commensurate_tau_posterior_median",
+                "commensurate_tau_posterior_median", "discount_alpha",
                 "none"
               ]
             },
