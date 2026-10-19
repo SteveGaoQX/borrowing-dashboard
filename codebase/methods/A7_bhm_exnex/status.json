@@ -1,0 +1,74 @@
+{
+  "row_id": "A7",
+  "slug": "bhm_exnex",
+  "method_id": "BHM_EXNEX",
+  "name": "BHM / EXNEX",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "OncoBayes2 blrm_exnex",
+      "kind": "cran",
+      "version": "0.10.0",
+      "url": "https://github.com/Novartis/OncoBayes2",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "Novartis; stratum-specific EX probabilities; precompiled Stan, runs on the Mac; requires intercept + log-slope (dose) design"
+    },
+    {
+      "name": "bhmbasket",
+      "kind": "cran",
+      "version": "1.1.0",
+      "url": "https://cran.r-project.org/package=bhmbasket",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "JAGS (rjags 4.17 works on the Mac); one EX weight shared by all strata; vignette reproduces the 2016 sarcoma example inputs"
+    },
+    {
+      "name": "exnexstan",
+      "kind": "github package",
+      "version": "0.1.0",
+      "url": "https://github.com/maxdrohde/exnexstan",
+      "endpoints": [
+        "binary",
+        "count"
+      ],
+      "note": "cmdstanr (not installable here); generated p_mix swaps the EX/NEX prior weights (inst/stan/exnex.stan:42)"
+    }
+  ],
+  "chosen": "OncoBayes2::blrm_exnex (EXNEX); plain BHM = RBesT::gMAP (A5 machinery)",
+  "chosen_reason": "Plain BHM is a configuration of the MAP machinery (RBesT gMAP, MAC = MAP two-step). For EXNEX, OncoBayes2 is from the method authors' group, precompiled (runs here) and takes stratum-specific EX probabilities, so BHM, robust MAP and full EXNEX are all expressible; bhmbasket (shared weight) is the cross-check; exnexstan needs cmdstanr and has a p_mix bug.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/OncoBayes2; codebase/packages/bhmbasket; codebase/packages/exnexstan; codebase/packages/RBesT",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A7_bhm_exnex/smoke_test.R",
+    "package_version": "0.10.0",
+    "summary": "smoke status ok on StevedeMBP.hsd1.md.comcast.net: current-control posterior mean: BHM gMAP-MAC 0.330 / MAP 2-step 0.331 / OncoBayes2 p_EX=1 0.328; robust-MAP config 0.379; full EXNEX OncoBayes2 0.383 vs bhmbasket 0.385"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "No engines test. Smoke-level agreement only (no tolerance set): BHM current-stratum mean 0.330 (gMAP MAC) / 0.331 (MAP two-step) / 0.328 (OncoBayes2 p=1); full EXNEX 0.383 (OncoBayes2) vs 0.385 (bhmbasket), EX probabilities within 0.025.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "continuous": "BHM via RBesT/hdbayes/historicalborrow; no EXNEX-normal code among candidates",
+    "survival": "per-interval EXNEX = Roychoudhury & Neuenschwander 2020 BUGS code (A5 T5-5 port); hdbayes PWE BHM leaves interval hazards independent",
+    "covariates": "no EXNEX implementation with covariates"
+  },
+  "todos": [
+    "reproduce the 2016 sarcoma example (inputs in bhmbasket vignette reproduceExNex.Rmd) with bhmbasket and OncoBayes2; obtain the paper PDF",
+    "degenerate checks p=1 (BHM) and p=1e-6 (stratified)",
+    "confirm the exnexstan p_mix issue on Rockfish with p_exch != 0.5 and report upstream",
+    "decide register status (deferred) and Family-B use",
+    "three-way BHM agreement RBesT / hdbayes glm.bhm / historicalborrow"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

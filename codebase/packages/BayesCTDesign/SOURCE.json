@@ -1,0 +1,18 @@
+{
+  "name": "BayesCTDesign",
+  "scope": "kept",
+  "rows": "A1",
+  "role": "design simulation with historical controls (fixed power prior)",
+  "upstream": "https://github.com/begglest/BayesCTDesign",
+  "commit": "1933631e5b749329a8b152b0d9c65022cb06993d",
+  "commit_date": "2021-11-27",
+  "kind": "R package",
+  "package": "BayesCTDesign",
+  "version": "0.6.1",
+  "license": "GPL-3",
+  "snapshot_date": "2026-10-19",
+  "n_files": "35",
+  "mb": "0.7",
+  "excluded": "0",
+  "status": "snapshot"
+}

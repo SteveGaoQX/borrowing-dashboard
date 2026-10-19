@@ -1,0 +1,28 @@
+{
+  "row_id": "A8", "slug": "elastic_prior", "method_id": "ELASTIC_PRIOR", "name": "Elastic prior",
+  "endpoints_in_scope": ["binary", "continuous", "survival"],
+  "codebase_links": [],
+  "chosen": null,
+  "chosen_reason": "no implementation exists: none on CRAN/GitHub/MD Anderson/trialdesign.org (review 2026-09-15; CRAN list and Yuan code page re-checked 2026-10-19); no in-house file found by grep of ~/Documents/Codex on the MacBook (2026-10-19). Related but different code, not counted: the-code-of-ECP (README only, elastic commensurate prior), NAPrior 0.2.0 (elastic NAP on log-HR summaries).",
+  "local_status": "not saved", "local_path": null,
+  "confirm_status": "not checked",
+  "confirm_evidence": {"where": "mac", "date": "2026-10-19", "command": "Rscript codebase/methods/A8_elastic_prior/smoke_test.R", "package_version": null, "summary": "not_run: no implementation exists"},
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "none; acceptance targets listed in runs/README.md (main-text Tables 1-2, SI Table 1)",
+  "metadata_status": "draft", "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "binary": "fully specified (main text 2.1, SI A-B); no code",
+    "continuous": "fully specified (main text 2.2, SI C-D); no code",
+    "survival": "fully specified (SI E, F, I; PWE, scaled log-rank); no code; censoring mechanism of the simulation unstated",
+    "count": "not defined in the paper; gamma-Poisson analogue of SI E needs a count congruence statistic"
+  },
+  "todos": [
+    "T5-1 implement binary EP1/EP2 and reproduce main-text Table 2",
+    "T5-2 continuous, reproduce Table 1",
+    "T5-3 survival J=3 cutpoints 16,28, reproduce SI Table 1",
+    "T5-4 define a count version",
+    "locate Steve's preliminary implementation (not found on the MacBook) and record it as in-house, unvalidated",
+    "resolve ambiguities: alpha0/beta0 used, calibration R, g=0 limit of eq. (1), sign of T, survival censoring"
+  ],
+  "updated": "2026-10-19", "updated_by": "round-1 agent"
+}

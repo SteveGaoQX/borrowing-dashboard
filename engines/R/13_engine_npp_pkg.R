@@ -28,7 +28,8 @@ engine_npp_npp <- function(dataset, params, estimand, execution, rules = list())
     conflict_diagnostics = list(a0_posterior_mean = mean(d), a0_posterior_median = median(d), a0_posterior_sd = sd(d),
                                 historical_pooled = hc$H > 1, n_iter = nsample, burnin = burnin),
     prior_description = sprintf("NPP::BerNPP_MCMC, common a0 (delta), initial Beta(%g, %g), %d historical studies pooled into one dataset",
-                                cp$a, cp$b, hc$H))
+                                cp$a, cp$b, hc$H),
+    control_prior_mixture = list(list(weight = 1, a = cp$a + mean(d) * sum(hc$x), b = cp$b + mean(d) * sum(hc$n - hc$x), component = "npp_plug_in_a0_posterior_mean")))
   out$warnings <- if (hc$H > 1) "NPP::BerNPP_MCMC takes one historical dataset; historical studies were pooled" else character()
   out$engine <- engine_meta("NPP", "NPP", "BerNPP_MCMC")
   out

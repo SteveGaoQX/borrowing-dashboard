@@ -67,7 +67,8 @@ engine_npp_bayesppd <- function(dataset, params, estimand, execution, rules = li
     conflict_diagnostics = list(a0_posterior_mean_by_study = as.list(setNames(a0_mean, hc$id)),
                                 a0_posterior_sd_by_study = as.list(setNames(apply(a0s, 2, sd), hc$id)),
                                 formulation = "independent a0 per historical dataset (BayesPPD)", n_iter = nMC, burnin = nBI),
-    prior_description = sprintf("BayesPPD two.grp.random.a0 (normalized power prior, independent a0_k), initial Beta(%g, %g)", cp$a, cp$b))
+    prior_description = sprintf("BayesPPD two.grp.random.a0 (normalized power prior, independent a0_k), initial Beta(%g, %g)", cp$a, cp$b),
+    control_prior_mixture = list(list(weight = 1, a = cp$a + sum(a0_mean * hc$x), b = cp$b + sum(a0_mean * (hc$n - hc$x)), component = "npp_plug_in_a0_posterior_means")))
   out$warnings <- if (hc$H > 1) "BayesPPD uses one independent a0 per historical dataset; not the same formulation as the common-a0 reference" else character()
   out$engine <- engine_meta("BayesPPD", "BayesPPD", "two.grp.random.a0")
   out

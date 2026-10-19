@@ -1,0 +1,18 @@
+{
+  "name": "basket",
+  "scope": "parked",
+  "rows": "A12",
+  "role": "MEM for basket trials (CRAN)",
+  "upstream": "https://github.com/kaneplusplus/basket",
+  "commit": "a665c37a79a193dbc8af33fb40f750b12abefaf4",
+  "commit_date": "2023-07-17",
+  "kind": "R package",
+  "package": "basket",
+  "version": "0.12.2",
+  "license": "LGPL-2",
+  "snapshot_date": "2026-10-19",
+  "n_files": "62",
+  "mb": "0.5",
+  "excluded": "0",
+  "status": "snapshot"
+}

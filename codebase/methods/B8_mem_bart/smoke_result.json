@@ -1,0 +1,49 @@
+{
+  "row_id": "B8",
+  "chosen": "borrowr",
+  "package": "borrowr",
+  "package_version": "0.2.0",
+  "status": "ok",
+  "summary": "pate(BART) ran: PATE 0.924 [0.640, 1.203] (truth 1.0); P(exchangeable) ec_ok 1.00, ec_bad 0.00; OLS primary-only 0.907; bayesian_lm on controls-only sources: error: 0 (non-NA) cases",
+  "numbers": {
+    "n_primary": 120,
+    "n_ec_ok": 150,
+    "n_ec_bad": 150,
+    "true_pate": 1,
+    "drift_ec_bad": 1.5,
+    "bart_pate_mean": 0.92366086,
+    "bart_pate_sd": 0.14835879,
+    "bart_pate_ci95": [0.63955245, 1.20302656],
+    "bart_post_prob_mems": [4.06061957e-28, 1.59606871e-20, 0.99999451, 5.48817462e-06],
+    "mems_columns": ["primary=1,ec_ok=1,ec_bad=1", "primary=1,ec_ok=0,ec_bad=1", "primary=1,ec_ok=1,ec_bad=0", "primary=1,ec_ok=0,ec_bad=0"],
+    "bart_p_exch": {
+      "ec_ok": 0.99999451,
+      "ec_bad": 1.59606875e-20
+    },
+    "bart_mem_pate_means": [0.34758876, -0.07470214, 0.92366086, 0.93331076],
+    "lm_pate_mean": "NA",
+    "lm_pate_sd": "NA",
+    "lm_p_exch": [
+      null,
+      null
+    ],
+    "lm_error": "0 (non-NA) cases",
+    "ols_primary_only": 0.90747765,
+    "ols_primary_only_se": 0.19901458,
+    "settings": {
+      "ntree": 50,
+      "nskip": 200,
+      "ndpost": 400,
+      "nprior": 50,
+      "exch_prob": [0.5, 0.5],
+      "seed": 20261019
+    }
+  },
+  "error": null,
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:54 EDT",
+  "runtime_s": 9
+}

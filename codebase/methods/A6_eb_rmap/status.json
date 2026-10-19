@@ -1,0 +1,78 @@
+{
+  "row_id": "A6",
+  "slug": "eb_rmap",
+  "method_id": "EB_RMAP",
+  "name": "Empirical-Bayes robust MAP (EB-rMAP)",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "EBrmap",
+      "kind": "github package",
+      "version": "1.0",
+      "url": "https://github.com/squallteo/EBrmap",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count",
+        "survival"
+      ],
+      "note": "authors' package (not on CRAN), pure R on RBesT; survival = exponential (Poisson-gamma)"
+    },
+    {
+      "name": "EB_rMAP scripts",
+      "kind": "authors' scripts",
+      "version": "commit ff85dfc (2023-05-04)",
+      "url": "https://github.com/squallteo/EB_rMAP",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "note": "paper simulation code (01-Sim_Bin.R, 02-Sim_Normal.R, 03-Sim_TTE.R)"
+    },
+    {
+      "name": "MDS-1 M2 reference script",
+      "kind": "in-house",
+      "version": "2026-07",
+      "url": "stat_ai/master_dataset/reference/run_M2_EBrMAP.R (local)",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "deterministic beta-branch reference with pinned MAP prior and tolerances"
+    }
+  ],
+  "chosen": "EBrmap",
+  "chosen_reason": "Authors' own implementation covering all four endpoints of the paper's Table 1; pure R, installs from the snapshot and runs on the Mac.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/EBrmap; codebase/packages/EB_rMAP_scripts",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A6_eb_rmap/smoke_test.R",
+    "package_version": "1.0",
+    "summary": "smoke status ok on StevedeMBP.hsd1.md.comcast.net: EB_rMAP + wEB ran (binary); vague weight at y=13/30 is 0.71 (independent recheck 0.71); posterior p_c mean 0.409"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "None against a trusted reference yet. MDS-1 M2 (answers + tolerances) exists but re-implements the same beta branch on the same RBesT calls; the smoke test's independent grid search for the observed y agrees (w = 0.71).",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "survival": "exponential (constant hazard) only; no PWE/Weibull",
+    "count": "EB_rMAP gamma branch passes the vague Gamma's shape and rate as robustify(mean, n): wrong vague component unless rate = 1 (verified numerically)",
+    "continuous": "grid over y_range (nearest grid point)"
+  },
+  "todos": [
+    "reproduce the paper's TTE results (vignette TTE.Rmd / 03-Sim_TTE.R; review T3-5 / register say Table 4 — confirm)",
+    "count path vs Poisson-gamma closed form, incl. rate != 1 (gamma-branch bug)",
+    "wire MDS-1 M2 replicates 1-5 as runs/1 and pin gamma (0.80 paper vs 0.75 in WAIC_gated/func/EB_rMAP_func.R)",
+    "write an engines/ adapter for EB_RMAP (register validation_pending)",
+    "EBrmap NAMESPACE imports nothing: smoke test attaches dplyr and tibble"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

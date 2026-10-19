@@ -1,0 +1,32 @@
+{
+  "row_id": "A15",
+  "chosen": "hdbayes::compute.ensemble.weights + sample.ensemble",
+  "package": "hdbayes",
+  "package_version": null,
+  "status": "not_run",
+  "summary": "hdbayes is not installed on this machine (CmdStan); only the closed-form loo-layer check ran (numbers$local_loo_check)",
+  "numbers": {
+    "local_loo_check": {
+      "ok": true,
+      "models": ["noborrow", "pp_a0_0.5", "pooled"],
+      "stacking_exact_loo": [0.68677082, 0.23960372, 0.07362546],
+      "stacking_psis_loo": [0.71514748, 0.00008811, 0.28476441],
+      "max_abs_diff_stacking": 0.23951561,
+      "stacking_objective_exact_at_w_exact": -21.3833546,
+      "stacking_objective_exact_at_w_psis": -21.38336778,
+      "pseudobma_exact_loo": [0.474593, 0.29443136, 0.23097564],
+      "pseudobma_psis_loo": [0.47941012, 0.28761126, 0.23297863],
+      "max_abs_diff_pseudobma": 0.00682011,
+      "elpd_exact": [-21.51064764, -21.98805932, -22.230793],
+      "elpd_psis": [-21.49485811, -22.00580478, -22.21646781],
+      "loo_version": "2.10.1"
+    }
+  },
+  "error": "hdbayes not installed here (CmdStan); run on Rockfish",
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:48 EDT",
+  "runtime_s": 0.3
+}

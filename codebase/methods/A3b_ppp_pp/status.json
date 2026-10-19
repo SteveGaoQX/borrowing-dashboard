@@ -1,0 +1,63 @@
+{
+  "row_id": "A3b",
+  "slug": "ppp_pp",
+  "method_id": null,
+  "name": "Prior-predictive-p-value power prior (PDCCPP)",
+  "endpoints_in_scope": [
+    "continuous"
+  ],
+  "codebase_links": [
+    {
+      "name": "Nikolakopoulos et al. 2018 Biometrics Supplementary Material (R code)",
+      "kind": "journal supplement",
+      "version": null,
+      "url": "https://doi.org/10.1111/biom.12835",
+      "endpoints": [
+        "continuous"
+      ],
+      "note": "not retrieved; DOI redirects to academic.oup.com/biometrics/article/74/3/874-880/7526091, curl HEAD returns 403 (publisher bot protection); described in the paper as an algorithm for finding z_{1-c/2}"
+    },
+    {
+      "name": "reference_impl.R (in-house, unvalidated)",
+      "kind": "in-house",
+      "version": null,
+      "url": "codebase/methods/A3b_ppp_pp/reference_impl.R",
+      "endpoints": [
+        "continuous"
+      ],
+      "note": "written 2026-10-19 from eqs. 4, 6-10, 12 of the paper; normal mean, known variance, flat initial prior, one historical study"
+    }
+  ],
+  "chosen": "in-house codebase/methods/A3b_ppp_pp/reference_impl.R (unvalidated)",
+  "chosen_reason": "No package exists and the authors' supplement has not been retrieved; the rule is fully specified in closed form for the normal known-variance case (eq. 9), so a short in-house reference was written and run. It reproduces the paper's Table 1 gamma_hat / posterior means and the section-6 type I errors to the third decimal, but it is not the authors' code.",
+  "local_status": "not saved",
+  "local_path": "codebase/methods/A3b_ppp_pp/reference_impl.R (in-house; not in engines/); supplement not saved",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A3b_ppp_pp/smoke_test.R",
+    "package_version": "in-house reference_impl.R; cross-check StudyPrior 0.0.16 normal.PP.EB",
+    "summary": "in-house PDCCPP: Table 1 gamma_hat 0.557 / 0.992 (paper 0.557 / 0.992, n1 = 42); section-6 alphas 0.0652 / 0.0653 / 0.0650 (paper 0.065); z=1 equals normal.PP.EB to 4.9e-07"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "None formal. smoke_test.R reproduces the paper's Table 1 (gamma_hat 0.557/0.992, posterior means 0.619/0.640, z^m 1.63, alpha(gamma=1) 0.255, alpha_d 0.035/0.040) and section 6 (alpha 0.065 for PDCCPP z=0.326, PTtP z*=0.397, fixed gamma 0.647) within 0.0005-0.001, and z=1 equals StudyPrior normal.PP.EB to 5e-7; Table 1 reproduces only with n1 = 42 (text says 41) and its credible intervals match variance 1/(gamma n0 + n1), not eq. 12's 2/(gamma n0 + n1).",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "binary": "not defined in the paper (beta-binomial mentioned only); research extension",
+    "count": "not defined; research extension",
+    "survival": "not defined; research extension",
+    "continuous": "normal known variance covered by the paper (in-house reference here, supplement not retrieved); unknown variance: paper says tractable but gives no rule"
+  },
+  "todos": [
+    "retrieve the Biometrics Supplementary Material (R code) and snapshot it (scripts/vendor_packages.py or a documented manual drop into codebase/packages/)",
+    "compare the supplement's z_{1-c/2} search with reference_impl.R",
+    "resolve Table 1 inconsistencies (n1 41 vs 42; CrI variance) against the supplement",
+    "decide on a methods.yaml entry (proposed PDCCPP_PP) and a continuous-endpoint engine",
+    "shared harness with A3a (z = 1 equals EB)",
+    "formalize runs/1-4 as runs/<k>/ folders"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

@@ -1,0 +1,77 @@
+{
+  "row_id": "B6",
+  "slug": "ps_commensurate",
+  "method_id": "PS_COMMENSURATE",
+  "name": "PS-adjusted commensurate prior",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "psborrow2",
+      "kind": "cran",
+      "version": "0.0.5.1",
+      "url": "https://github.com/Genentech/psborrow2",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "note": "official Genentech route; PS via weights column + borrowing_hierarchical_commensurate; tau = precision on the control-baseline difference; needs CmdStan (Rockfish)"
+    },
+    {
+      "name": "psBayesborrow",
+      "kind": "cran",
+      "version": "1.1.0",
+      "url": "https://cran.r-project.org/package=psBayesborrow",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "note": "psmatch + commensurate.bin/.cont/.t2e; tau = SD with half-normal or half-Cauchy prior; precompiled Stan in the CRAN binary; runs on the Mac"
+    },
+    {
+      "name": "BayesFBHborrow",
+      "kind": "cran",
+      "version": "2.0.20 on CRAN (2.0.19 installed, 2.0.14 snapshot)",
+      "url": "https://cran.r-project.org/package=BayesFBHborrow",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "AstraZeneca; commensurate-type prior on piecewise baseline log-hazards with RJMCMC split points and covariates; no PS stage"
+    }
+  ],
+  "chosen": "psBayesborrow",
+  "chosen_reason": "psborrow2 is the official route but needs CmdStan (Rockfish only); psBayesborrow ships precompiled Stan models and runs here. They use different tau parameterisations (psborrow2: precision; psBayesborrow: standard deviation) and different PS integration (weighting vs matching), so they are different models.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/psBayesborrow",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/B6_ps_commensurate/smoke_test.R",
+    "package_version": "1.1.0",
+    "summary": "psmatch + commensurate.bin/.t2e ran (precompiled Stan). Binary log-OR mean: noborrow 0.346, fullborrow 0.655, normal0.5 0.542, cauchy2 0.386 (truth 0.588); flat-prior fits within 0.06 / 0.03 MLE-SE of glm; t2e log-HR noborrow -0.592, normal0.5 -0.547 (truth -0.357)"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "None for B6. The smoke test only checks that psBayesborrow's flat-prior no-borrow / full-borrow fits agree with glm (0.06 and 0.03 MLE-SE). The A4 COMMENSURATE engine was cross-checked against psborrow2 on Rockfish (methods.yaml, job 32154842) but without a PS stage, so it does not validate B6.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "count": "no package",
+    "continuous": "code exists in both packages; paper side unverified (Lin 2018 paywalled, a PS-matching case study)",
+    "psborrow2": "not run on this Mac (CmdStan); confirm on Rockfish"
+  },
+  "todos": [
+    "Run psborrow2 PS-weighting + hierarchical commensurate on Rockfish on the same simulated data",
+    "Build the one aligned psBayesborrow vs psborrow2 configuration (SD vs precision transform explicit) and compare within MCSE",
+    "Decide whether B6 reuses the A4 COMMENSURATE engine plus a PS stage",
+    "Update methods.yaml PS_COMMENSURATE once an engine exists",
+    "Production MCMC settings: smoke-scale chains gave divergent transitions in the commensurate fits"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

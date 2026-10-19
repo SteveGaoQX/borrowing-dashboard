@@ -1,0 +1,18 @@
+{
+  "name": "BayesPPDSurv",
+  "scope": "kept",
+  "rows": "A1;A2",
+  "role": "power prior for stratified PWE survival (Rcpp)",
+  "upstream": "https://github.com/cran/BayesPPDSurv",
+  "commit": "6b3d4849e81d20fac53b30cffc56eea3f41d1c3d",
+  "commit_date": "2026-08-24",
+  "kind": "R package",
+  "package": "BayesPPDSurv",
+  "version": "1.0.4",
+  "license": "GPL (>= 3)",
+  "snapshot_date": "2026-10-19",
+  "n_files": "23",
+  "mb": "0.2",
+  "excluded": "0",
+  "status": "snapshot"
+}

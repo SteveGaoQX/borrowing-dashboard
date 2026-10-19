@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from ..compare import anchor_positions, comparison_summary
 from ..register import MethodRegister, UnknownMethod
 from .tools import ToolCall, ToolSpec
 
@@ -36,10 +37,12 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
     arm = lambda a: {"n": a["n"], "x": a["x"], "rate": _r(a["x"] / a["n"]) if a["n"] else None}
     pooled_n = sum(h["n"] for h in hist); pooled_x = sum(h["x"] for h in hist)
     cfg_by_id = {c["config_id"]: c for c in plan.get("configurations", [])}
+    positions = {p["config_id"]: p for p in anchor_positions(results)}
     configurations = []
     for r in results:
         c = cfg_by_id.get(r["config_id"], {})
         b = r.get("borrowing") or {}
+        pos = positions.get(r["config_id"], {})
         configurations.append({
             "config_id": r["config_id"], "method_id": r["method_id"], "role": c.get("role"), "label": c.get("label"),
             "params": c.get("params", {}), "status": r.get("status"), "error": r.get("error"),
@@ -48,7 +51,10 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
             "frequentist_decisions": [{"name": d.get("name"), "p_value": _r(d.get("p_value"))} for d in r.get("frequentist_decisions", []) or []],
             "borrowing": {"weight": {"value": _r((b.get("weight") or {}).get("value")), "definition": (b.get("weight") or {}).get("definition"), "note": (b.get("weight") or {}).get("note")},
                           "prior_ess": [{"value": _r(e.get("value")), "definition": e.get("definition")} for e in b.get("prior_ess", []) or []],
-                          "conflict_diagnostics": {k: _r(v) for k, v in (b.get("conflict_diagnostics") or {}).items() if isinstance(v, (int, float, str))}},
+                          "conflict_diagnostics": {k: _r(v) for k, v in (b.get("conflict_diagnostics") or {}).items() if isinstance(v, (int, float, str))},
+                          # common currency across methods (same definitions for every configuration; see get_method_doc / compare.py)
+                          "comparison": {k: _r(v) for k, v in comparison_summary(r).items()},
+                          "anchor_position": {k: _r(pos.get(k)) for k in ("position_p_control", "position_decision_probability", "precision_fraction", "ess_position")}},
             "warnings": r.get("warnings", []),
         })
     return {

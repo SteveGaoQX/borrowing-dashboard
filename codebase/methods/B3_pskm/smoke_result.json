@@ -1,0 +1,51 @@
+{
+  "row_id": "B3",
+  "chosen": "psrwe::psrwe_survkm / psrwe_survlrk / psrwe_survrmst",
+  "package": "psrwe",
+  "package_version": "3.2.2",
+  "status": "ok",
+  "summary": "A=50, 5 strata: S_T(12)-S_C(12) 0.1245 (sjk SE 0.0678); log-rank O-E -1.47, RMST diff 0.726; nstrata=1/A=0 reduces to survfit/survdiff/rmean (max diff 5.8e-15); MDS-1 M7 rep 1: reproduced to 4.3e-14",
+  "numbers": {
+    "A50_n_trimmed_external": 2,
+    "A50_overlap_s": [0.73325135, 0.76904052, 0.76542078, 0.83356716, 0.70359456],
+    "A50_n_borrow_s": [9.63568415, 10.10599098, 10.05842376, 10.95393804, 9.24596307],
+    "A50_alpha_s": [0.12513876, 0.24648758, 0.30480072, 0.377722, 0.51366462],
+    "A50_km_diff_S12": 0.1245383,
+    "A50_km_diff_S12_se_sjk": 0.06782779,
+    "A50_km_diff_S12_ci": [-0.00840172, 0.25747832],
+    "A50_km_diff_S12_p_two_sided": 0.06634352,
+    "A50_logrank_o_minus_e_tau": -1.47346184,
+    "A50_logrank_sd_tau": 0.90474409,
+    "A50_rmst_diff_tau": 0.72619347,
+    "A50_rmst_diff_tau_se": 0.57060183,
+    "deg_km_maxabs_vs_survfit": 0,
+    "deg_logrank_maxabs_vs_survdiff": 5.77315973e-15,
+    "deg_logrank_chisq_psrwe": 0.79135902,
+    "deg_logrank_chisq_survdiff": 0.79135902,
+    "deg_rmst_diff_absdiff_vs_survfit": 9.99200722e-16,
+    "deg_rmst_se_psrwe": 0.64539893,
+    "deg_rmst_se_survfit_independent_arms": 0.63849453,
+    "mds1_m7_rep1_theta_hat": 0.10898812,
+    "mds1_m7_rep1_theta_hat_reference": 0.10898812,
+    "mds1_m7_rep1_maxabs_diff": 4.26325641e-14,
+    "mds1_m7_rep1_diffs": {
+      "theta_hat": 2.77555756e-16,
+      "se_jk": 3.46944695e-17,
+      "se_naive": 3.46944695e-17,
+      "distance": 4.4408921e-16,
+      "n_borrow": 4.26325641e-14
+    },
+    "parts": {
+      "borrowing_run": "ok",
+      "degenerate_check": "ok",
+      "mds1_m7_rep1": "ok"
+    }
+  },
+  "error": null,
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:37 EDT",
+  "runtime_s": 12.8
+}

@@ -1,0 +1,16 @@
+{
+  "row_id": "A8",
+  "chosen": "none",
+  "package": "none",
+  "package_version": null,
+  "status": "not_run",
+  "summary": "no implementation of the elastic prior found (review table 2026-09-15: CRAN, GitHub, MD Anderson, trialdesign.org; re-checked 2026-10-19: in-house grep of ~/Documents/Codex, CRAN package list, Yuan code page); nothing to run",
+  "numbers": [],
+  "error": "no implementation exists; see README",
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:35 EDT",
+  "runtime_s": 0
+}

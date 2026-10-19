@@ -1,0 +1,65 @@
+{
+  "row_id": "B4",
+  "slug": "ps_sam",
+  "method_id": "PS_SAM",
+  "name": "PS-integrated self-adapting mixture prior (PS-SAM)",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "SAMprior",
+      "kind": "cran",
+      "version": "3.0.0",
+      "url": "https://github.com/pengyang0411/SAMprior",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "note": "PS_prior (Weighting / Matching via MatchIt) + SAM_weight + SAM_prior; authors of Zhao 2025 / Yang 2023; CRAN https://cran.r-project.org/package=SAMprior; snapshot identical to loaded"
+    },
+    {
+      "name": "engines/R/15_engine_sam.R (engine_sam_samprior)",
+      "kind": "in-house",
+      "version": "borrowengines 0.1.0",
+      "url": "engines/R/15_engine_sam.R",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "platform SAM engine (SAM step only, no PS step); register SAM ready, validated against SAMprior and closed form"
+    }
+  ],
+  "chosen": "SAMprior::PS_prior + SAM_weight + SAM_prior (RBesT::postmix for the posterior)",
+  "chosen_reason": "The authors' implementation and the only code with the PS step; the platform SAM engine already reproduces the SAM step, so a PS_SAM adapter only needs PS_prior's informative prior.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/SAMprior",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/B4_ps_sam/smoke_test.R",
+    "package_version": "SAMprior 3.0.0; MatchIt 4.8.1; RBesT 1.12.0",
+    "summary": "PS_prior Weighting: Beta(50.17, 68.94) (Kish ESS 119.1 of 300 external; matches recomputation); Matching: Beta(25, 22); SAM LRT weight 0.965 (delta 0.2, closed form match); posterior mean p_control 0.4269 (no borrowing 0.4423)"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "No saved run. smoke_test.R: PS_prior Weighting equals an independent glm / trim / Kish recomputation exactly and SAM_weight equals the closed-form LRT weight; the SAM step alone is validated in engines tests (test-package-engines.R, test-reference-runs.R) but the PS-SAM chain has no reference run.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "survival": "no code and no paper; T5-7 student task: PS_prior.gamma with mixgamma(likelihood='exp'), four modelling choices not covered by either paper",
+    "count": "no paper, no code",
+    "continuous": "in PS_prior.norm but not smoke-tested here"
+  },
+  "todos": [
+    "T5-7 survival (exponential) PS-SAM with internal acceptance checks",
+    "continuous smoke run (PS_prior.norm, e.g. PS_SAM_data$Y_continuous)",
+    "reproduce a Zhao 2025 simulation table; calibrate cutoffs under the one-decision-rule convention",
+    "ask the authors whether the missing Beta(1,1) base prior in PS_prior.beta (documented, not coded) is intended",
+    "absolute trim bounds [0.1, 0.9] trimmed 140/300 external controls in the smoke test; decide platform default",
+    "engine adapter for register entry PS_SAM (deferred)"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

@@ -1,0 +1,18 @@
+{
+  "name": "hdbayes",
+  "scope": "kept",
+  "rows": "A1;A2;A4;A5;A7;A10;A15",
+  "role": "Stan (CmdStan) GLM/PWE/AFT/cure: PP, NPP, NAPP, commensurate, rMAP, BHM, LEAP, ensemble",
+  "upstream": "https://github.com/ethan-alt/hdbayes",
+  "commit": "c2454d671eb6b9c44c854312687933e61e8fc6dd",
+  "commit_date": "2025-11-14",
+  "kind": "R package",
+  "package": "hdbayes",
+  "version": "0.2.0",
+  "license": "MIT + file LICENSE",
+  "snapshot_date": "2026-10-19",
+  "n_files": "261",
+  "mb": "1.7",
+  "excluded": "0",
+  "status": "snapshot"
+}

@@ -1,0 +1,55 @@
+{
+  "row_id": "A3a",
+  "slug": "eb_pp",
+  "method_id": "EB_PP",
+  "name": "Empirical-Bayes power prior",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous"
+  ],
+  "codebase_links": [
+    {
+      "name": "StudyPrior",
+      "kind": "github package",
+      "version": "0.0.16",
+      "url": "https://github.com/igrave/StudyPrior",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "note": "method author's package (Gravestock); never on CRAN; last commit 2022-07-26; no tests; binom.PP.EB (Combined), binom.PP.EB.Sep (Separate), get_eb_powers, normal.PP.EB; older home cited by the 2019 paper: https://r-forge.r-project.org/projects/studyprior/"
+    }
+  ],
+  "chosen": "StudyPrior::binom.PP.EB",
+  "chosen_reason": "The only implementation, written by the method's author. Its delta_hat agrees with an independent optimize() of the closed-form beta-binomial marginal and reproduces the worked examples of Gravestock & Held 2017 and 2019.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/StudyPrior/StudyPrior",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A3a_eb_pp/smoke_test.R",
+    "package_version": "StudyPrior 0.0.16 (optimr 2019-12.16 from CRAN archive, BB 2019.10.1, VGAM 1.1.14)",
+    "summary": "delta_hat = 0.0803 (optimize reference 0.0803); Gravestock & Held 2017 examples: 0.441 (paper 0.44), 1.000 (paper 1); 2019 Table 1 cure reproduced to 0.001, mortality values reproduced with study labels swapped; P(p_t>p_c | delta_hat) = 0.9445"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "None formal yet. smoke_test.R reproduces the papers' worked examples (2017 sec. 3: delta_hat 0.441 vs 0.44 and 1 vs 1; 2019 Table 1 cure: Sep/Comb/Pool to 2 dp; 2019 Table 1 mortality: same values with the two study rows swapped) and agrees with an independent optimizer to < 1e-3. The operating-characteristic validation the register requires has not been run.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "binary": "no platform engine (register status validation_pending); OC validation missing",
+    "continuous": "paper closed form; only StudyPrior normal.PP.EB (known SE, numerical); no engine",
+    "count": "no paper, no code (research extension)",
+    "survival": "no paper, no code (research extension)"
+  },
+  "todos": [
+    "reproduce Gravestock & Held 2017 sec. 4 and 2019 simulation operating characteristics",
+    "write engine_eb_pp (binary) and cross-check against StudyPrior",
+    "check the published Biom J Table 1 mortality rows against arXiv 1708.08239",
+    "decide Combined vs Separate vs Pooled for H > 1",
+    "review-table correction: binom.Beta.EB and binom.MAP.EB are not exported (NAMESPACE lines 8, 10 commented out)",
+    "formalize runs/ (see runs/README.md)"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

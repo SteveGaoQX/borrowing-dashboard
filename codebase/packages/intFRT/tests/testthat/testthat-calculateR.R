@@ -1,0 +1,68 @@
+original <- function(dat, max_r, family) {
+  if (family == "gaussian") {
+    r1 <- glm(Y ~ X1*X2, family = family, dat, subset = dat$A == 0 & dat$S == 1) %>%
+      resid(type = "response") %>% var
+    r0 <- glm(Y ~ X1*X2, family = family, dat, subset = dat$S == 0) %>%
+      resid(type = "response") %>% var
+    r <- min(r1 / r0, max_r)
+    r
+  } else if (family == "binomial") {
+    # for binary outcome, under exchangeablity assumption, r=1 (Li et al., 2023)
+    r <- 1
+  }
+  
+}
+
+n <- 1000L
+data_rct <- dataInput(
+  data = withr::with_seed(
+    2342,
+    data.frame(Y = rnorm(n, 10, 1.4),
+               X1 = rnorm(n),
+               X2 = rnorm(n, 3, 8),
+               A = rbinom(n, 1, 0.2))),
+  models = list(outcome = Y~X1*X2 + A*X1*X2,
+                ps = A ~ 1,
+                ss = ~X1*X2,
+                cf = ~X1*X2))
+data_rct$outcome.type <- "cont"
+
+n_ec <- 100L
+data_ec <- dataInput(
+  data = withr::with_seed(
+    2342,
+    data.frame(Y = rnorm(n_ec, 10, 1.4),
+               X1 = rnorm(n_ec),
+               X2 = rnorm(n_ec, 3, 8),
+               A = 0L)),
+  models = list(outcome = Y~X1*X2 + A*X1*X2,
+                ps = A ~ 1,
+                ss = ~X1*X2,
+                cf = ~X1*X2))
+data_ec$outcome.type <- "cont"
+
+dat <- rbind(data_rct$data, data_ec$data)
+dat$A <- c(data_rct$A, data_ec$A)
+dat$Y <- c(data_rct$Y, data_ec$Y)
+dat$S <- c(rep(1L, n), rep(0L, n_ec))
+
+test_that("`.calculateR()` returns expected results", {
+  expect_equal(unname(original(dat, 0.001, "gaussian")), 
+               unname(.calculateR(data_rct, data_ec,
+                                  max.r = 0.001,
+                                  outcome.regressor = Regressor("glm"))))
+})
+
+test_that("`.calculateR()` returns expected results", {
+  expect_equal(unname(original(dat, 1, "gaussian")), 
+               unname(.calculateR(data_rct, data_ec,
+                                  max.r = 1,
+                                  outcome.regressor = Regressor("glm"))))
+})
+
+test_that("`.calculateR()` returns expected results", {
+  expect_equal(unname(original(dat, Inf, "gaussian")), 
+               unname(.calculateR(data_rct, data_ec,
+                                  max.r = Inf,
+                                  outcome.regressor = Regressor("glm"))))
+})

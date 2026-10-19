@@ -10,6 +10,7 @@ export COPYFILE_DISABLE=1
 tar --no-xattrs -czf - \
   --exclude './.venv' --exclude './engines/renv/library' --exclude './engines/renv/staging' --exclude './engines/renv/cellar' \
   --exclude './runs' --exclude './benchmark/runs' --exclude './logs' --exclude './.pytest_cache' --exclude '__pycache__' \
+  --exclude './codebase/.library' \
   --exclude '.DS_Store' --exclude './.env' . \
   | ssh -o BatchMode=yes "$HOST" "mkdir -p '$DEST' && tar --warning=no-unknown-keyword -xzf - -C '$DEST'"
 echo "synced $(git -C "$HERE" rev-parse --short HEAD 2>/dev/null || echo '?') to $HOST:$DEST"

@@ -1,0 +1,78 @@
+{
+  "row_id": "A5",
+  "slug": "rmap",
+  "method_id": "RMAP",
+  "name": "MAP / robust MAP",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "RBesT",
+      "kind": "cran",
+      "version": "1.12-0 installed (snapshot 1.11-0)",
+      "url": "https://github.com/Novartis/RBesT",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count"
+      ],
+      "note": "reference implementation (Novartis); gMAP precompiled, runs on the Mac; survival only via approximations"
+    },
+    {
+      "name": "hdbayes glm.rmap",
+      "kind": "cran",
+      "version": "0.2.0",
+      "url": "https://github.com/ethan-alt/hdbayes",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count"
+      ],
+      "note": "posterior-level mixture, weight w is on the MAP part (opposite convention to RBesT robustify); no survival rMAP; CmdStan"
+    },
+    {
+      "name": "historicalborrow",
+      "kind": "cran",
+      "version": "1.1.1 installed (snapshot 1.1.1.9000)",
+      "url": "https://github.com/wlandau/historicalborrow",
+      "endpoints": [
+        "continuous"
+      ],
+      "note": "Eli Lilly; BHM + mixture, JAGS (rjags loads on the Mac)"
+    }
+  ],
+  "chosen": "RBesT",
+  "chosen_reason": "Reference implementation by the method authors' group; CRAN with precompiled gMAP Stan model (runs on the Mac); binary/continuous/count; analytic mixture posteriors, ESS and OCs; already the platform engine (engines/R/14_engine_rmap.R).",
+  "local_status": "saved",
+  "local_path": "codebase/packages/RBesT",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A5_rmap/smoke_test.R",
+    "package_version": "1.12.0",
+    "summary": "smoke status ok on StevedeMBP.hsd1.md.comcast.net: gMAP + robustify(w=0.2) + postmix ran; MAP mean 0.264, robust posterior p_c mean 0.354, P(p_t > p_c) = 0.968"
+  },
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "engines/tests/testthat/test-reference-runs.R reproduces the RBesT introduction vignette (ankylosing spondylitis, 8 studies; tau, predictive mean, ESS elir/moment/morita, robust ESS, P(RD > 0) within stated tolerances) and the engine agrees with direct RBesT calls; test-package-engines.R checks the robust weight under conflict. Binary only. Smoke test: conjugate mixture update matches the closed form to 1e-8.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "survival": "no package has a censored-likelihood rMAP: (a) port Roychoudhury & Neuenschwander 2020 Appendix B (PWE) to JAGS and reproduce journal Table 2; (b) hdbayes-recipe AFT rMAP port; (c) AFT rMAP in the published sense has no paper. RE_MA_AD_Roever (classified here) is an aggregate-event competing-risk rMAP, not runnable as-is",
+    "continuous": "RBesT supports it; platform engine wired for binary only"
+  },
+  "todos": [
+    "engines owner: engines/R/14_engine_rmap.R:17 reads map_mcmc$fit, which is NULL in RBesT (1.11-0 snapshot R/gMAP.R:977 and 1.12.0) -> max_rhat always NA; use map_mcmc$Rhat.max",
+    "T3-2 RBesT vs hdbayes glm.rmap on binary/continuous/count (Rockfish); mind the weight conventions",
+    "T5-5 PWE robust MAP port (student), T3-10 AFT port",
+    "wire MDS-1 M3 Mix50 as a run",
+    "continuous smoke check with historicalborrow (JAGS present)",
+    "re-vendor RBesT to match installed 1.12-0",
+    "RE_MA_AD_Roever: request input data from the authors if wanted"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

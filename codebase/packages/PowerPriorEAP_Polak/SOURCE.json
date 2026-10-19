@@ -1,0 +1,18 @@
+{
+  "name": "PowerPriorEAP_Polak",
+  "scope": "kept",
+  "rows": "B1",
+  "role": "propensity-score-weighted normalized power prior (03Estimation.R); secondary code for B1, not in its top three (classified 2026-10-19)",
+  "upstream": "https://github.com/TobiasPolak/PowerPriorEAP",
+  "commit": "2fd3c036efcd524a70c5759073c2cb292df192ec",
+  "commit_date": "2023-08-01",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "7",
+  "mb": "0.0",
+  "excluded": "0",
+  "status": "snapshot"
+}

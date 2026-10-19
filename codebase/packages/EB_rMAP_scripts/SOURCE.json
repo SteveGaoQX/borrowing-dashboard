@@ -1,0 +1,18 @@
+{
+  "name": "EB_rMAP_scripts",
+  "scope": "kept",
+  "rows": "A6",
+  "role": "authors' simulation scripts for the EB-rMAP paper",
+  "upstream": "https://github.com/squallteo/EB_rMAP",
+  "commit": "ff85dfc00824dd7de2733a887c0529cf3892ae2c",
+  "commit_date": "2023-05-04",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "9",
+  "mb": "0.0",
+  "excluded": "0",
+  "status": "snapshot"
+}

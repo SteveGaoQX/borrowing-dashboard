@@ -1,0 +1,18 @@
+{
+  "name": "RBesT",
+  "scope": "kept",
+  "rows": "A5;A7;A8c",
+  "role": "MAP / robust MAP via gMAP + mixtures; ESS; OCs; reference for mixture posteriors",
+  "upstream": "https://github.com/Novartis/RBesT",
+  "commit": "3d5fa1dda74f9d68360094a11983f32dd1b61c10",
+  "commit_date": "2026-08-04",
+  "kind": "R package",
+  "package": "RBesT",
+  "version": "1.11-0",
+  "license": "GPL (>=3)",
+  "snapshot_date": "2026-10-19",
+  "n_files": "311",
+  "mb": "1.2",
+  "excluded": "0",
+  "status": "snapshot"
+}

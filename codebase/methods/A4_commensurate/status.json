@@ -1,0 +1,81 @@
+{
+  "row_id": "A4",
+  "slug": "commensurate",
+  "method_id": "COMMENSURATE",
+  "name": "Commensurate prior",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "psborrow2",
+      "kind": "cran",
+      "version": "0.0.5.1",
+      "url": "https://github.com/Genentech/psborrow2",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "note": "Genentech; one scalar precision tau on the external-vs-current control baseline; CmdStan; cross-check engine on Rockfish"
+    },
+    {
+      "name": "hdbayes",
+      "kind": "cran",
+      "version": "0.2.0",
+      "url": "https://github.com/ethan-alt/hdbayes",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count",
+        "survival"
+      ],
+      "note": "per-coefficient precision tau with spike-and-slab prior; different definition; CmdStan"
+    },
+    {
+      "name": "psBayesborrow",
+      "kind": "cran",
+      "version": "1.1.0",
+      "url": "https://cran.r-project.org/package=psBayesborrow",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "note": "tau is an SD (half-normal / half-Cauchy); different definition; precompiled Stan, runs on the Mac; used for the smoke test only"
+    }
+  ],
+  "chosen": "in-house engines/inst/stan/commensurate_logit.stan (rstan; psborrow2 formulation), cross-checked against psborrow2",
+  "chosen_reason": "Platform primary engine (register COMMENSURATE, ready); same model as psborrow2 logit_hcp with a non-centred parameterisation; validated against psborrow2 on Rockfish. psBayesborrow and hdbayes implement different commensurate definitions. The Mac smoke test runs psBayesborrow because rstan compilation is not allowed here and psborrow2/hdbayes need CmdStan.",
+  "local_status": "saved",
+  "local_path": "engines/inst/stan/commensurate_logit.stan; engines/R/19_engine_commensurate.R; codebase/packages/psborrow2; codebase/packages/psBayesborrow; codebase/packages/hdbayes",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A4_commensurate/smoke_test.R",
+    "package_version": "1.1.0",
+    "summary": "smoke status ok on StevedeMBP.hsd1.md.comcast.net: commensurate.bin ran 4 configurations; posterior mean log-OR: noborrow 0.695, fullborrow 1.363, HN(0.5) 1.008, HC(0.5) 0.985 | smoke_result.json status ok, but for psBayesborrow (a different definition), not for the primary engine; the primary engine was confirmed on Rockfish (job 32154842, 2026-10-18) and CI (run 39139331784) per register validation_evidence. See README."
+  },
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "engines/tests/testthat/test-commensurate.R: psborrow2 0.0.5.1 (CmdStan) vs the rstan engine on concordant and conflicting binary data, 27/27 assertions (Rockfish job 32154842, 2026-10-18); fixed-tau limits reproduce pooling / no borrowing. Binary only; skipped on this Mac (DYNBORROW_LOCAL_STAN unset).",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "continuous": "engine binary only; psborrow2 normal path not tested by us",
+    "survival": "engine binary only; psborrow2 Exp/WeibPH/PWE, hdbayes PWE/AFT/cure, BayesFBHborrow and Murray JAGS are different definitions",
+    "count": "only hdbayes (different definition)"
+  },
+  "todos": [
+    "T3-1 alignment run on Rockfish: hdbayes glm.commensurate(p.spike = 0) vs psborrow2 prior_half_normal, binary, one historical set, intercept-only",
+    "decide how continuous/survival are served (extend in-house Stan program or call psborrow2 on Rockfish)",
+    "write the tau-conversion note (precision vs SD) for the platform",
+    "download counterpointstat JAGS archives (Murray 2014/2015) and snapshot via scripts/vendor_packages.py",
+    "re-vendor BayesFBHborrow (installed 2.0.19 vs snapshot 2.0.14) and read its source",
+    "psBayesborrow requires >= 1 covariate and shows divergences (centred parameterisation): document if it is ever exposed"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

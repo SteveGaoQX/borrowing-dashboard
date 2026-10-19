@@ -1,0 +1,87 @@
+{
+  "row_id": "A3b",
+  "chosen": "in-house codebase/methods/A3b_ppp_pp/reference_impl.R (unvalidated)",
+  "package": "StudyPrior",
+  "package_version": "0.0.16",
+  "status": "ok",
+  "summary": "in-house PDCCPP: Table 1 gamma_hat 0.557 / 0.992 (paper 0.557 / 0.992, n1 = 42); section-6 alphas 0.0652 / 0.0653 / 0.0650 (paper 0.065); z=1 equals normal.PP.EB to 4.9e-07",
+  "numbers": {
+    "check1_closed_form_vs_numeric_maxdiff": 2.60902411e-15,
+    "check2_z1_gamma_reference": 0.71428571,
+    "check2_z1_gamma_StudyPrior_normal_PP_EB": 0.7142862,
+    "check2_source": "StudyPrior 0.0.16",
+    "table1_n1_42": {
+      "gamma": [0.5570536, 0.99224891],
+      "post_mean": [0.61921296, 0.63968915, 0.58, 0.64],
+      "z_m": 1.63025267,
+      "alpha_gamma1": 0.25492314,
+      "pr_delta_gt0_var2": [0.9993329, 0.99606847],
+      "ci95_var2_eq12": {
+        "z0.385": [0.241, 0.997],
+        "none": [0.152, 1.008],
+        "full": [0.291, 0.989]
+      },
+      "ci95_var1": {
+        "z0.385": [0.352, 0.887],
+        "z0.475": [0.392, 0.887],
+        "none": [0.278, 0.882],
+        "full": [0.393, 0.887]
+      }
+    },
+    "table1_n1_41_for_comparison": {
+      "gamma": [0.56086374, 1],
+      "post_mean": [0.62016938, 0.64096774, 0.58, 0.64096774],
+      "z_m": 1.6256892,
+      "alpha_gamma1": 0.25858728,
+      "pr_delta_gt0_var2": [0.9992783, 0.99568104],
+      "ci95_var2_eq12": {
+        "z0.385": [0.239, 1.002],
+        "none": [0.147, 1.013],
+        "full": [0.289, 0.993]
+      },
+      "ci95_var1": {
+        "z0.385": [0.35, 0.89],
+        "z0.475": [0.392, 0.89],
+        "none": [0.274, 0.886],
+        "full": [0.392, 0.89]
+      }
+    },
+    "table1_alpha_d_numeric_n1_42": {
+      "z0.385": 0.03454353,
+      "z0.475": 0.03971097
+    },
+    "table1_alpha_d_paper": {
+      "z0.385": 0.035,
+      "z0.475": 0.04
+    },
+    "section6_alpha": {
+      "pdccpp": 0.06516841,
+      "pttp": 0.06530192,
+      "fixed": 0.06498357
+    },
+    "section6_alpha_paper": 0.065,
+    "abs_differences": {
+      "check3": {
+        "gamma_0.385": 0.0000536,
+        "gamma_0.475": 0.00024891,
+        "mean_0.385": 0.00021296,
+        "mean_0.475": 0.00031085,
+        "z_m": 0.00025267,
+        "alpha_gamma1": 0.00007686
+      },
+      "check4": {
+        "pdccpp": 0.00016841,
+        "pttp": 0.00030192,
+        "fixed": 0.00001643
+      }
+    },
+    "note": "package field is StudyPrior only because normal.PP.EB is the cross-check in check 2; the chosen code is in-house. Binary endpoint not run: the paper does not define PDCCPP for binary data."
+  },
+  "error": null,
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:43 EDT",
+  "runtime_s": 5.5
+}

@@ -1,0 +1,18 @@
+{
+  "name": "NAPrior",
+  "scope": "kept",
+  "rows": "A5;A8",
+  "role": "network MAP incl. an elastic mixing weight on log-HR summaries",
+  "upstream": "https://github.com/cran/NAPrior",
+  "commit": "805745c80795ab09a78f2bc7138fdfe4757833a4",
+  "commit_date": "2026-02-14",
+  "kind": "R package",
+  "package": "NAPrior",
+  "version": "0.2.0",
+  "license": "MIT + file LICENSE",
+  "snapshot_date": "2026-10-19",
+  "n_files": "28",
+  "mb": "0.2",
+  "excluded": "0",
+  "status": "snapshot"
+}

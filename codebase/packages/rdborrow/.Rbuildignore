@@ -1,0 +1,10 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^LICENSE\.md$
+^NOTES\.md$
+^\.github$
+^\.lintr$
+^_pkgdown\.yml$
+^docs$
+^data-raw$
+^\.claude$

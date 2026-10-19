@@ -1,0 +1,18 @@
+{
+  "name": "powerprior",
+  "scope": "kept",
+  "rows": "A1",
+  "role": "conjugate normal power prior (CRAN)",
+  "upstream": "https://github.com/cran/powerprior",
+  "commit": "bc51aa1f29441fa034744affbc755e7bb167e047",
+  "commit_date": "2025-11-11",
+  "kind": "R package",
+  "package": "powerprior",
+  "version": "1.0.0",
+  "license": "MIT + file LICENSE",
+  "snapshot_date": "2026-10-19",
+  "n_files": "33",
+  "mb": "0.2",
+  "excluded": "0",
+  "status": "snapshot"
+}

@@ -44,6 +44,11 @@ run_configuration <- function(envelope, dataset) {
   if (identical(res$status, "ok")) {
     # NO_BORROW ignores historical data by construction; say so explicitly.
     if (identical(cfg$method_id, "NO_BORROW")) res$borrowing$weight <- list(value = 0, definition = "none", note = "historical data not used")
+    # Common currency across methods (21_comparison_metrics.R): ELIR ESS of the effective control prior and the
+    # prior-predictive tail of the current control count. Absent when the engine has no Beta-mixture effective prior.
+    cmp <- tryCatch(comparison_block(res$borrowing %||% list(), dataset, est), error = function(e) {
+      warns <<- c(warns, paste("comparison metrics not computed:", conditionMessage(e))); NULL })
+    if (!is.null(cmp)) res$borrowing$comparison <- cmp
   }
   result <- list(
     schema_version = "0.1",

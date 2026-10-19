@@ -1,0 +1,18 @@
+{
+  "name": "historicalborrowlong",
+  "scope": "kept",
+  "rows": "A7",
+  "role": "longitudinal version of historicalborrow (Stan)",
+  "upstream": "https://github.com/wlandau/historicalborrowlong",
+  "commit": "c4397c919f8cf8f7331abdc2e817c2018bc2f0a0",
+  "commit_date": "2025-02-25",
+  "kind": "R package",
+  "package": "historicalborrowlong",
+  "version": "0.1.0.9000",
+  "license": "MIT + file LICENSE",
+  "snapshot_date": "2026-10-19",
+  "n_files": "93",
+  "mb": "0.5",
+  "excluded": "0",
+  "status": "snapshot"
+}

@@ -1,0 +1,70 @@
+# A2 — Normalized power prior (random a0)
+
+Register id: `NPP` (status `ready`, binary only) in `src/dynborrow/register/methods.yaml`.
+Review row A2 of `stat_ai/borrowing_review/borrowing_methods_table.md` (refs [4] Duan et al. 2006, [5] Neuenschwander
+et al. 2009, [6] Carvalho & Ibrahim 2021; NAPP in [2]).
+
+**Method.** a0 becomes a parameter with its own prior (usually Beta), and the conditional power prior is divided by its
+normalizing constant C(a0) = ∫ L(θ | D0)^a0 π0(θ) dθ so that the joint prior is proper and a0 is learned from the
+agreement between current and historical data. For a binary rate with a Beta initial prior C(a0) is a Beta function,
+so the a0 posterior is a one-dimensional density that can be integrated exactly by quadrature.
+
+## Candidate code (up to three)
+
+| # | Name | Kind | Version (snapshot / CRAN now / loaded here) | URL (checked 2026-10-19) | Endpoints | Snapshot |
+|---|---|---|---|---|---|---|
+| 1 | NPP (`BerNPP_MCMC`, `NormalNPP_MCMC`, `PoissonNPP_MCMC`, `MultinomialNPP_MCMC`, `LMNPP_MCMC`, multi-study `*MNPP_*`) | cran (pure R) | 0.7.0 / 0.7.0 / 0.7.0 (engines renv) | https://cran.r-project.org/package=NPP (200) · mirror https://github.com/cran/NPP (200) | binary, continuous (+ linear regression), count (+ multinomial); no survival | `codebase/packages/NPP` |
+| 2 | BayesPPD (`two.grp.random.a0`, `glm.random.a0`) | cran (Ibrahim group; Rcpp) | 1.1.3 / 1.1.3 / 1.1.3 (engines renv) | https://cran.r-project.org/package=BayesPPD (200) | binary, continuous, count | `codebase/packages/BayesPPD` |
+| 3 | hdbayes (`glm.npp` + `glm.npp.lognc`, `lm.npp`, `glm.napp`, `pwe.npp`, `aft.npp`, `curepwe.npp`) | cran (CmdStan) | 0.2.0 / 0.2.0 / not installable here | https://github.com/ethan-alt/hdbayes (200) | binary, continuous, count, survival (PWE, AFT, cure) | `codebase/packages/hdbayes` |
+
+Other code (snapshotted): BayesPPDSurv 1.0.5 loaded (snapshot 1.0.4) `phm.random.a0` — a two-stage multivariate-normal
+mixture **approximation**, not the NPP posterior (review trap list); npowerPrioR 0.0.0.9000
+(https://github.com/maxbiostat/npowerPrioR, 200; Carvalho & Ibrahim's normalizing-constant estimation; installed as pure R
+but every use compiles Stan models — not runnable on this Mac); propriety_power_priors
+(https://github.com/maxbiostat/propriety_power_priors, 200; the paper's scripts). `PowerPriorEAP_Polak` was examined
+and is a propensity-score-weighted NPP (Group B), not A2 — see `../A1_pp_fixed/README.md`.
+
+The three implementations compute C(a0) three different ways: NPP analytic (all four endpoint functions; the hdbayes
+paper's statement that NPP uses a Laplace approximation is wrong per the review), BayesPPD analytic in the two-group functions (`src/PP_random.cpp` lines 105–124 use `R::lbeta` / `lgamma`)
+but the PWK estimator plus a fitted polynomial surface in `glm.random.a0`, hdbayes bridge sampling on an a0 grid with interpolation. Their accuracy has never been
+compared (T2 / configuration C5).
+
+## What we use and why
+
+**Primary: the in-house quadrature engine** `engines/R/11_engine_npp.R::engine_npp_quadrature` (borrowengines 0.1.0):
+common a0 across historical studies, a0 ~ Beta(c, d), analytic log C(a0) = lbeta, midpoint grid of 2001 points.
+It is deterministic and exact up to the grid. Cross-check packages: **NPP::BerNPP_MCMC** (analytic constant; best
+external reference) and **BayesPPD::two.grp.random.a0** (slice sampler), via `engines/R/13_engine_npp_pkg.R` and
+`12_engine_bayesppd.R`. Formulation differences the engines label: BayesPPD gives each historical study its own
+independent a0; NPP takes one historical dataset, so several studies are pooled.
+
+## Smoke test
+
+```
+cd /Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard && Rscript codebase/methods/A2_npp/smoke_test.R
+```
+
+Historical 20/80, current control 13/30, treatment 18/30, Beta(1, 1) initial prior, a0 ~ Beta(1, 1). Last result
+(2026-10-19, this Mac): status `ok`; quadrature E[a0 | D] = 0.4353 (median 0.3986), E[p_c | D] = 0.3516, 95% CrI
+(0.2329, 0.5143); an independent `integrate()` of the analytic a0 posterior agrees to 1.5e-7; NPP 0.7.0 (0.4374, 0.3502)
+and BayesPPD 1.1.3 (0.4265, 0.3500) short chains (2000 draws after 500 burn-in) are within the smoke bounds
+(0.02 on p_c, 0.06 on a0). hdbayes block skipped here (Rockfish). Runtime under 1 s.
+
+## Endpoint gaps
+
+| Endpoint | Platform engine | Code that exists | Gap |
+|---|---|---|---|
+| binary | ready (quadrature + NPP + BayesPPD) | NPP, BayesPPD, hdbayes, npowerPrioR | none |
+| continuous | none | NPP (`NormalNPP_MCMC`, improper reference prior → a0 lower bound; restrict to a0 ≥ 0.05), BayesPPD, hdbayes `lm.npp` (exact) / `glm.npp` | engine; C6/C7 comparisons |
+| count | none | NPP `PoissonNPP_MCMC` (analytic constant), BayesPPD, hdbayes | engine (Poisson-Gamma constant is analytic) |
+| survival | none | hdbayes `pwe.npp`, `aft.npp` (non-PH), `curepwe.npp` (CmdStan); BayesPPDSurv `phm.random.a0` (approximation only) | Rockfish; no exact NPP for PWE outside hdbayes |
+
+## TODOs
+
+- T2 configuration C5: Bernoulli NPP log C(a0) accuracy — NPP analytic vs hdbayes bridge sampling vs BayesPPD (PWK in `glm.random.a0`) vs
+  npowerPrioR (the last two need Stan/Rockfish for npowerPrioR and hdbayes).
+- C6 / C7: hdbayes `lm.npp` vs `glm.npp`, and hdbayes `lm.npp` vs NPP `LMNPP_MCMC` (Rockfish).
+- Multi-study formulations: common a0 (engine) vs independent a0 per study (BayesPPD, NPP `BerMNPP_MCMC1/2`) — document
+  which estimand the dashboard exposes.
+- Run the hdbayes block of `smoke_test.R` on Rockfish.
+- Continuous and count engines.

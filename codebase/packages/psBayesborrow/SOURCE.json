@@ -1,0 +1,18 @@
+{
+  "name": "psBayesborrow",
+  "scope": "kept",
+  "rows": "A4;B6",
+  "role": "PS matching + commensurate prior (binary, continuous, TTE; Stan)",
+  "upstream": "https://github.com/cran/psBayesborrow",
+  "commit": "8725238a7f4ef288896f6e062d7eaaac06f3f071",
+  "commit_date": "2024-03-05",
+  "kind": "R package",
+  "package": "psBayesborrow",
+  "version": "1.1.0",
+  "license": "MIT + file LICENSE",
+  "snapshot_date": "2026-10-19",
+  "n_files": "78",
+  "mb": "0.7",
+  "excluded": "0",
+  "status": "snapshot"
+}

@@ -1,0 +1,82 @@
+{
+  "row_id": "A1",
+  "slug": "pp_fixed",
+  "method_id": "PP_FIXED",
+  "name": "Power prior, fixed a0",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "count",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "BayesPPD",
+      "kind": "cran",
+      "version": "1.1.3",
+      "url": "https://cran.r-project.org/package=BayesPPD",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count"
+      ],
+      "note": "Ibrahim group, Rcpp; two.grp.fixed.a0 / glm.fixed.a0 (also uncensored exponential); the only A1 code checked against an external reference (SAS PROC MCMC, per the review); mirror https://github.com/cran/BayesPPD"
+    },
+    {
+      "name": "hdbayes",
+      "kind": "cran",
+      "version": "0.2.0",
+      "url": "https://github.com/ethan-alt/hdbayes",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count",
+        "survival"
+      ],
+      "note": "glm.pp, pwe.pp, aft.pp (non-PH), curepwe.pp; needs CmdStan (Rockfish); no tests shipped"
+    },
+    {
+      "name": "psborrow2",
+      "kind": "cran",
+      "version": "0.0.5.1",
+      "url": "https://github.com/Genentech/psborrow2",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "note": "borrowing_fixed_power_prior (scalar a0; logistic, normal, Exp, WeibPH, PWE); needs CmdStan; that path untested (T3-7)"
+    }
+  ],
+  "chosen": "engines/R/10_engine_pp_fixed.R::engine_pp_fixed_analytic",
+  "chosen_reason": "Binary posterior is conjugate Beta, so the in-house closed form is exact; BayesPPD::two.grp.fixed.a0 (12_engine_bayesppd.R) is the package cross-check and agrees exactly. hdbayes / psborrow2 are needed for survival and covariates but require CmdStan.",
+  "local_status": "saved",
+  "local_path": "engines/R/10_engine_pp_fixed.R (cross-check engines/R/12_engine_bayesppd.R; packages codebase/packages/BayesPPD, hdbayes, psborrow2)",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A1_pp_fixed/smoke_test.R",
+    "package_version": "BayesPPD 1.1.3; StudyPrior 0.0.16; borrowengines 0.1.0",
+    "summary": "closed-form engine p_c mean 0.333333 = Beta(24,48); BayesPPD and StudyPrior agree to 0.0e+00; P(p_t>p_c) = 0.9938; hdbayes skipped"
+  },
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "engines/tests/testthat/test-pp-fixed-analytic.R (closed form to 1e-12, a0 = 0 / 1 limits, per-study a0) and test-package-engines.R (BayesPPD two.grp.fixed.a0 equals the closed form to 1e-10) — binary only; methods.yaml PP_FIXED also cites a scipy re-implementation. No continuous / count / survival run.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "continuous": "no platform engine; BayesPPD (per-dataset variance) and hdbayes/psborrow2/powerprior (common variance) fit different models",
+    "count": "no platform engine; BayesPPD Poisson or hdbayes poisson GLM; paper side GLM-general only",
+    "survival": "no platform engine; hdbayes PWE/AFT/cure and psborrow2 need CmdStan (Rockfish); BayesPPDSurv PWE borrows on the treatment effect by default"
+  },
+  "todos": [
+    "T2 C1-C4 closed-form configurations and C8 three-package GLM comparison (C8 on Rockfish)",
+    "T3-7 psborrow2 borrowing_fixed_power_prior vs borrowing_full + weights (Rockfish)",
+    "run the hdbayes block of smoke_test.R on Rockfish",
+    "continuous and count engines",
+    "reclassify PowerPriorEAP_Polak to B1 or park it (INDEX.csv is outside this folder)",
+    "formalize runs/1-4 as runs/<k>/ folders"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

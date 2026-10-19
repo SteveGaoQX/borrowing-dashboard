@@ -1,0 +1,18 @@
+{
+  "name": "groupseqMEM",
+  "scope": "parked",
+  "rows": "A12",
+  "role": "group-sequential MEM",
+  "upstream": "https://github.com/akotalik/groupseqMEM",
+  "commit": "6164932ca92b4a0db9e7aef6b5eff9428352b863",
+  "commit_date": "2020-07-07",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "1",
+  "mb": "0.0",
+  "excluded": "0",
+  "status": "snapshot"
+}

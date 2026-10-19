@@ -52,7 +52,7 @@ class _ScriptedExplainer(LLMBackend):
         text = (f"Without borrowing the control response rate is {nb['point']} ({nb['interval_type']} interval {nb['lower']} to {nb['upper']}); "
                 f"with full pooling it is {pool['point']} ({pool['lower']} to {pool['upper']}). The {f['dataset']['pooled_historical']['studies']} historical "
                 f"studies contribute {f['dataset']['pooled_historical']['n']} patients at a pooled rate of {f['dataset']['pooled_historical']['rate']}.")
-        first = toolbox.dispatch("submit_explanation", {"text": text + " Roughly 42% of the information is borrowed."})
+        first = toolbox.dispatch("submit_explanation", {"text": text + " Roughly 97.531% of the information is borrowed."})
         assert first["accepted"] is False
         toolbox.dispatch("submit_explanation", {"text": text})
         return AgentTrace(backend=self.name, model=self.model, turns=3)

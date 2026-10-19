@@ -1,0 +1,72 @@
+{
+  "row_id": "B2",
+  "slug": "pscl",
+  "method_id": "PSCL",
+  "name": "PS-integrated composite likelihood (PSCL)",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous"
+  ],
+  "codebase_links": [
+    {
+      "name": "psrwe",
+      "kind": "cran",
+      "version": "3.2-2",
+      "url": "https://github.com/olssol/psrwe",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "note": "psrwe_compl; authors of Wang 2020 / Chen 2020 (FDA CDRH); CRAN https://cran.r-project.org/package=psrwe; composite-likelihood code identical in snapshot 3.2 and CRAN 3.2-2; psrwe ships no unit tests"
+    },
+    {
+      "name": "engines/R/16_engine_pscl.R (engine_pscl_psrwe)",
+      "kind": "in-house",
+      "version": "borrowengines 0.1.0 (PSCL method 1.0, 2026-10-17)",
+      "url": "engines/R/16_engine_pscl.R",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "platform adapter over psrwe with PS diagnostics; register PSCL status ready"
+    },
+    {
+      "name": "engines/R/17_reference_pscl.R (pscl_reference)",
+      "kind": "in-house",
+      "version": "2026-10-17",
+      "url": "engines/R/17_reference_pscl.R",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "independent base-R oracle, calls no psrwe code"
+    }
+  ],
+  "chosen": "engines/R/16_engine_pscl.R::engine_pscl_psrwe (psrwe_est -> psrwe_borrow -> psrwe_compl -> psrwe_ci)",
+  "chosen_reason": "The platform's registered route; validated to 1e-12 against the independent oracle pscl_reference on 3 scenarios x 2 allocations x 3 values of A, plus degenerate checks; adds the overlap / trimming / balance diagnostics.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/psrwe; engines/R/16_engine_pscl.R; engines/R/17_reference_pscl.R",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/B2_pscl/smoke_test.R",
+    "package_version": "psrwe 3.2-2",
+    "summary": "PSCL on synthetic_pscl_imbalanced_v1: p_control 0.4400 (A=0) -> 0.4195 (A=40, SE 0.0681 -> 0.0436); RD 0.1197; equals pscl_reference to 4.2e-17; engines test-pscl.R re-run 2026-10-19: 418 expectations, 0 failures"
+  },
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "engines/tests/testthat/test-pscl.R (psrwe adapter equals pscl_reference to 1e-12; A = 0 and single-stratum degenerate checks to 1e-14) and examples/oc_demo_pscl/FINDINGS.md (1000-rep OCs, 5 scenarios) - binary only; continuous not covered.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "continuous": "supported by psrwe_compl and the papers; not in the platform engine or oracle; not smoke-tested",
+    "count": "no paper, no code",
+    "survival": "no paper, no code for PSCL (survival analogue is B3 PSKM)"
+  },
+  "todos": [
+    "continuous PSCL in the adapter and pscl_reference (engines/ owner)",
+    "validate or keep hidden psrwe sjk / cjk / bootstrap SEs",
+    "OC extensions listed in FINDINGS.md: sample sizes, number of strata, inverse_distance, PS-model misspecification",
+    "copy the test-pscl.R checks into runs/1-3 folders"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

@@ -1,0 +1,36 @@
+{
+  "row_id": "A7",
+  "chosen": "OncoBayes2::blrm_exnex (EXNEX candidate) + RBesT::gMAP (plain BHM)",
+  "package": "OncoBayes2",
+  "package_version": "0.10.0",
+  "status": "ok",
+  "summary": "current-control posterior mean: BHM gMAP-MAC 0.330 / MAP 2-step 0.331 / OncoBayes2 p_EX=1 0.328; robust-MAP config 0.379; full EXNEX OncoBayes2 0.383 vs bhmbasket 0.385",
+  "numbers": {
+    "p_c_bhm_gmap_mac": 0.33028781,
+    "p_c_bhm_map_two_step": 0.33129271,
+    "p_c_bhm_oncobayes2": 0.32809594,
+    "p_hist_bhm_gmap_mac": [0.27031615, 0.27435736, 0.28312444],
+    "p_hist_bhm_oncobayes2": [0.2708466, 0.27222472, 0.28163098],
+    "p_c_rmap_config_oncobayes2": 0.37885973,
+    "ex_post_current_rmap_config": 0.50783053,
+    "p_all_exnex_oncobayes2": [0.26027902, 0.26212994, 0.27872991, 0.38321123],
+    "ex_post_exnex_oncobayes2": [0.75287081, 0.77152768, 0.77344308, 0.53555416],
+    "p_all_exnex_bhmbasket": [0.26168751, 0.26150217, 0.27833571, 0.38453247],
+    "ex_post_exnex_bhmbasket": [0.77577803, 0.75571804, 0.78421447, 0.53712036],
+    "gmap_rhat_max": [1.00541362, 1.00292693],
+    "oncobayes2_rhat_max": [1.00250345, 1.00220127, 1.00353487],
+    "versions": {
+      "RBesT": "1.12.0",
+      "bhmbasket": "1.1.0",
+      "rjags": "4.17"
+    },
+    "settings": "mu ~ N(0,2), tau ~ HalfNormal(0.5), NEX ~ N(logit 0.3, 2); RBesT/OncoBayes2 2 chains x 2000 iter (500 warmup), bhmbasket 4000 JAGS iterations; set.seed(20261019) before each fit"
+  },
+  "error": null,
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:48 EDT",
+  "runtime_s": 17.3
+}

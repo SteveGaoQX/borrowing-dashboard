@@ -1,0 +1,18 @@
+{
+  "name": "psioda_hist_cure_rate",
+  "scope": "kept",
+  "rows": "A1",
+  "role": "Psioda & Ibrahim design code: cure-rate models with historical data",
+  "upstream": "https://github.com/psioda/bayes-design-hist-cure-rate",
+  "commit": "60aab96f36ccd0cc0d4a268d1d4a638f99b104e2",
+  "commit_date": "2018-06-14",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "53",
+  "mb": "0.8",
+  "excluded": "0",
+  "status": "snapshot"
+}

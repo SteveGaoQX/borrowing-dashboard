@@ -1,0 +1,18 @@
+{
+  "name": "EBrmap",
+  "scope": "kept",
+  "rows": "A6",
+  "role": "EB-rMAP package (binary, normal, TTE)",
+  "upstream": "https://github.com/squallteo/EBrmap",
+  "commit": "1092266be6658645080740fb3dbbd720f47d56e2",
+  "commit_date": "2023-05-08",
+  "kind": "R package",
+  "package": "EBrmap",
+  "version": "1.0",
+  "license": "GPL-3",
+  "snapshot_date": "2026-10-19",
+  "n_files": "16",
+  "mb": "0.0",
+  "excluded": "0",
+  "status": "snapshot"
+}

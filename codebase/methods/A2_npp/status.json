@@ -1,0 +1,82 @@
+{
+  "row_id": "A2",
+  "slug": "npp",
+  "method_id": "NPP",
+  "name": "Normalized power prior (random a0)",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "count",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "NPP",
+      "kind": "cran",
+      "version": "0.7.0",
+      "url": "https://cran.r-project.org/package=NPP",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count"
+      ],
+      "note": "pure R; analytic normalizing constants; single and multiple historical datasets; no survival; mirror https://github.com/cran/NPP"
+    },
+    {
+      "name": "BayesPPD",
+      "kind": "cran",
+      "version": "1.1.3",
+      "url": "https://cran.r-project.org/package=BayesPPD",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count"
+      ],
+      "note": "two.grp.random.a0 (analytic lbeta constant, slice sampler, independent a0 per historical study); glm.random.a0 uses the PWK estimator"
+    },
+    {
+      "name": "hdbayes",
+      "kind": "cran",
+      "version": "0.2.0",
+      "url": "https://github.com/ethan-alt/hdbayes",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count",
+        "survival"
+      ],
+      "note": "glm.npp / lm.npp / glm.napp / pwe.npp / aft.npp / curepwe.npp; bridge-sampled log C(a0) on a grid; needs CmdStan (Rockfish)"
+    }
+  ],
+  "chosen": "engines/R/11_engine_npp.R::engine_npp_quadrature",
+  "chosen_reason": "Binary NPP has an analytic normalizing constant, so 1-D quadrature over a0 is deterministic and exact up to the grid; NPP::BerNPP_MCMC and BayesPPD::two.grp.random.a0 are the package cross-checks (13_engine_npp_pkg.R, 12_engine_bayesppd.R). hdbayes covers survival but needs CmdStan.",
+  "local_status": "saved",
+  "local_path": "engines/R/11_engine_npp.R (cross-checks engines/R/12_engine_bayesppd.R, 13_engine_npp_pkg.R; packages codebase/packages/NPP, BayesPPD, hdbayes)",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A2_npp/smoke_test.R",
+    "package_version": "NPP 0.7.0; BayesPPD 1.1.3; borrowengines 0.1.0",
+    "summary": "quadrature engine: E[a0|D] = 0.4353, E[p_c|D] = 0.3516 (integrate() reference agrees to 1.5e-07); NPP and BayesPPD short chains within smoke bounds: TRUE; hdbayes skipped"
+  },
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "engines/tests/testthat/test-package-engines.R: quadrature vs BayesPPD two.grp.random.a0 vs NPP BerNPP_MCMC, one historical study (40/150 -> 9/30), 40000 draws, p_c mean within 0.01 and a0 mean within 0.03; test-npp-quadrature.R: grid refinement 501 -> 4001 changes p_c by < 1e-4, a0 rises/falls under concordant/conflicting history — binary only.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "continuous": "no platform engine; NPP NormalNPP_MCMC uses an improper reference prior (a0 lower bound, restrict to a0 >= 0.05); hdbayes lm.npp exact",
+    "count": "no platform engine; NPP PoissonNPP_MCMC analytic constant",
+    "survival": "no platform engine; exact NPP only in hdbayes pwe/aft/curepwe.npp (CmdStan, Rockfish); BayesPPDSurv phm.random.a0 is a two-stage MVN mixture approximation"
+  },
+  "todos": [
+    "T2 C5: log C(a0) accuracy of NPP analytic vs hdbayes bridge sampling vs BayesPPD PWK vs npowerPrioR (Rockfish for the Stan-based ones)",
+    "C6/C7 hdbayes lm.npp vs glm.npp vs NPP LMNPP_MCMC (Rockfish)",
+    "decide and document the multi-study estimand (common a0 vs independent a0 per study)",
+    "run the hdbayes block of smoke_test.R on Rockfish",
+    "continuous and count engines",
+    "formalize runs/1-5 as runs/<k>/ folders"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

@@ -34,6 +34,12 @@ engine_<id> <- function(dataset, params, estimand, execution, rules = list())
   - `borrowing$weight` = `{value, definition, note}` with a `definition` from the result schema's enum. If none fits,
     **extend the enum** (`src/dynborrow/schemas/result.schema.json`) rather than reuse a wrong label. Same for
     `prior_ess[].definition` (report every ESS definition you compute, never one average) and interval `type`.
+  - `borrowing$control_prior_mixture` = the **effective control prior** as Beta-mixture components `{weight, a, b,
+    component}`: the prior the method applies to the current control data once any data-dependent weight or exponent is
+    set (plug-in at the posterior mean for random-a0 engines; pooled-or-not for test-then-pool). The dispatcher derives
+    the cross-method comparison block from it (`21_comparison_metrics.R`: ELIR ESS, borrowed fraction on the
+    no-borrowing → full-pooling scale, Box's prior-predictive tail). An engine without it is reported as "not comparable"
+    on those metrics (the commensurate Stan engine today), so provide it whenever a Beta mixture exists.
   - `engine = engine_meta("<name>", "<package>", "<function>")` so the package version lands in provenance.
   - Use `need_package("pkg")` for optional packages; use `set.seed(execution$seed)` before anything stochastic.
 - Register the method id in the dispatcher `engines/R/90_run.R` (`switch(cfg$method_id, ...)`) and in the simulation

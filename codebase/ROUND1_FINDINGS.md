@@ -1,0 +1,129 @@
+# Round 1 (2026-10-19) — what the code organisation turned up
+
+Five Opus 5.5 agents (effort high) built `codebase/methods/<row>/` for the 24 rows kept in version one, each with a
+smoke test run on this Mac (StevedeMBP, R 4.5.1). Their per-row reports are condensed here: corrections to the review
+table, defects in upstream packages, open decisions, and the questions they asked. Statuses are in `CHECKLIST.csv`.
+
+## Headline
+
+| | rows |
+|---|---|
+| smoke test `ok` on this Mac | A1, A2, A3a, A3b (in-house), A4 (psBayesborrow definition), A5, A6, A7, A8c, A11, A14, B1, B2, B3, B4, B5 (glm path only), B6, B8, B9, B10 |
+| `not_run` here, needs Rockfish (CmdStan) | A10 LEAP, A15 model averaging (hdbayes); the primary A4 engine and the Stan paths of B5 are also Rockfish-only |
+| no implementation exists anywhere | A8 elastic prior, A8b calibrated power prior (Steve's preliminary Claude version is not on this MacBook: not found under ~/Documents/Codex) |
+
+## Corrections to `stat_ai/borrowing_review/borrowing_methods_table.md` (to apply there)
+
+- A3a: StudyPrior does **not** export `binom.Beta.EB` or `binom.MAP.EB` (commented out in NAMESPACE lines 8 and 10);
+  `binom.PP.EB.Sep` lives in `R/binom.PP.EB.Sep.Mix.R`, and `R/binom.PP.EB.Sep.R` is entirely commented out.
+- B1: beastt's survival model is not "WeibPH": it fits a separate Weibull per arm and reports S_T(t) − S_C(t); there
+  is no proportional-hazards term.
+- A5: `RE_MA_AD_Roever` is a robust MAP for trial-level event counts under competing constant hazards, not "log-HR
+  random effects"; it cannot run as-is (Windows paths, data not in the repository, needs Stan) and does not close the
+  survival gap.
+- A14: only the arXiv main text of Viele 2014 uses an unscaled chi-square; the journal/PMC text scales it. The PMC main
+  text has the SI Appendix C/D labels swapped.
+- `PowerPriorEAP_Polak` is a propensity-score-weighted normalized power prior: belongs to B1 (secondary), not A1/A2.
+- New on CRAN, not reviewed: `fdb` 0.2.2 (penalized-Cox frequentist borrowing, survival), `BDIB` 0.1.1 (SAM-type prior
+  for longitudinal data).
+- Versions moved since the review: RBesT 1.12.0 (table 1.11-0), psrwe 3.2-2 (snapshot 3.2: `psrwe_powerp` now reseeds the
+  global RNG without restoring it, and `rwe_ana_bin`'s default starting prior changed from Beta(0.01, 0.01) to Beta(1, 1)),
+  BayesPPDSurv 1.0.5 (table 1.0.4), BayesFBHborrow 2.0.19 (snapshot 2.0.14), historicalborrow 1.1.1.
+
+## Defects found in upstream packages (not fixed; snapshots are read-only)
+
+| Package | Defect | Where recorded |
+|---|---|---|
+| StudyPrior 0.0.16 | `binom.PP.EB` with a single current count and `mix = FALSE` fails ("subscript out of bounds"); `binom.PP.EB.Sep` always uses a Beta(1, 1) starting prior whatever prior is passed | methods/A3a_eb_pp/README.md |
+| EBrmap 1.0 | NAMESPACE imports nothing, so `EB_rMAP()` fails unless dplyr and tibble are attached; the count / TTE branch builds the wrong vague prior unless its rate is 1 (Gamma(1, 2) becomes Gamma(2, 2)) | methods/A6_eb_rmap/README.md |
+| psBayesborrow 1.1.0 | errors with no covariates (`y ~ 1`); 71–94 of 2000 divergent transitions on the smoke example; its tau is a standard deviation, not a precision | methods/A4_commensurate/README.md |
+| exnexstan 0.1.0 | reported exchangeability probabilities swap the prior weights (`inst/stan/exnex.stan:42`), correct only at weight 0.5 — read from the code, not run (needs CmdStan) | methods/A7_bhm_exnex/README.md |
+| SAMprior 3.0.0 `PS_prior` | builds Beta(x*, n* − x*) with no Beta(1, 1) base although the documentation says it is included; trims at fixed PS bounds [0.1, 0.9] (dropped 140 of 300 external controls in the example); matching caliper hard-coded at 0.2 | methods/B4_ps_sam/README.md |
+| psrwe 3.2-2 | no-borrowing RMST SE about 1 % off the root-sum-of-squares of `survfit`'s per-arm SEs (0.6454 vs 0.6385); cause not investigated | methods/B3_pskm/README.md |
+| ElasticIntegrative 1.0 | runs on control-only external data but does not fit test-then-pool: degenerate-propensity messages, comparability statistic ≈ 0 so it always pools, and it estimates an effect-modifier parameter, not a pooled control rate | methods/A14_test_then_pool/README.md |
+| bhmbasket 1.1.0 | one exchangeability weight shared across all studies; cannot express the robust-MAP setup | methods/A7_bhm_exnex/README.md |
+
+## Defects found in our own code (fixed the same day)
+
+- `engines/R/14_engine_rmap.R`: read `map_mcmc$fit`, which RBesT leaves NULL, so `max_rhat` was always NA and the
+  R-hat > 1.05 warning could never fire. Now reads `Rhat.max`. (A4–A15 agent)
+
+## Paper-level issues worth an email or a note in the paper
+
+- A3b Nikolakopoulos 2018, Table 1: reproduces only with n1 = 42 (text says 41 per group); its credible intervals use
+  variance 1/(γ n0 + n1), not the 2/(γ n0 + n1) of eq. 12. The Biometrics R supplement has not been retrieved (publisher
+  blocks automated access; JHU library).
+- A3a Gravestock & Held 2019, Table 1 (arXiv version): the mortality outcome matches StudyPrior only with the two study
+  rows swapped; the cure outcome matches. Check the journal version.
+- A8 Jiang et al. 2023: eq. (1) with g → 0 gives Beta(0, 0), not the vague prior the text claims; the simulations'
+  Beta(α0, β0), number of calibration replicates and survival censoring mechanism are not stated.
+- A8b Pan, Yuan & Xia 2017: the binary γ scale is ambiguous (γ_c = 0 impossible as a ratio; 0.223 = log 1.25); a quick
+  recalibration gave b between 9.3 and 17.4 where the paper has b ≈ 6.2, so Table 1 is not a validation target yet.
+  Strictly the CPP is a fixed-exponent power prior; the normalizing-constant discussion concerns the random-δ comparator.
+- A14 Viele 2014: the engine reproduces the pooling region (109–149 responses) only with `test = "fisher"`; its default
+  chi-square gives 111–148.
+- A15: stacking weights are not identified on a single binary arm (objective flat to 1.3e-5 while weights differ by
+  0.24); compare the stacked posterior, not the weights.
+
+## Decisions taken when consolidating (Steve to confirm or overrule)
+
+1. `confirm_status` = "codebase confirmed" means the *chosen* code ran here, including in-house code (A3b, A14, B9) and an
+   alternate definition (A4 via psBayesborrow). The README of each such row says what ran; the primary Rockfish-only
+   engines are listed as TODO. Yao's column is about the code existing and running, not about which definition.
+2. `simulation_validation_status` = "validated" only once a `runs/<k>/` folder holds the input, seed, settings, the
+   reference numbers and a check that passed. Paper-table reproductions inside a smoke test (A3a, A3b, A8c) stay
+   "partially validated" until moved into `runs/` (that is task 4 of Yao's list, round 2).
+3. A8 / A8b keep `codebase_links` empty; related-but-different code (the-code-of-ECP README, NAPrior's elastic NAP) is
+   listed in the README only.
+4. Count endpoint is not in scope for version one (binary first, then continuous; survival where code exists).
+5. A14's engine default stays chi-square (as registered and tested); Fisher reproduces Viele and is available via
+   `test = "fisher"`. Changing the default is a register decision.
+6. A15 stays one folder until the row split (hdbayes ensemble vs Schwartz SPx) is agreed.
+7. Smoke tests may read `stat_ai/master_dataset` (MDS-1) when present and skip that part otherwise; the skip is logged
+   in smoke_result.json. On Rockfish the MDS-1 reference files are not present unless copied.
+
+## Questions for Steve / the group
+
+- Where is the preliminary elastic-prior code (Mac mini? Rockfish? only in a chat transcript)? It is not on this MacBook.
+- Can the Biometrics supplement of Nikolakopoulos 2018 and the journal version of Gravestock & Held 2019 be fetched
+  through the JHU library?
+- Email the SAMprior authors about `PS_prior` (missing Beta(1, 1) base, fixed trimming) before the PS_SAM adapter
+  changes the defaults?
+- Email Pan or Yuan about the CPP binary γ scale and the Table 1 calibration settings?
+- A6 EB-rMAP: use the paper's γ = 0.80 for binary, or the 0.75 in the authors' `WAIC_gated/func/EB_rMAP_func.R`?
+- A7 EXNEX: keep OncoBayes2 (needs a dose term set to zero) or wrap a corrected copy of the small exnexstan model on
+  Rockfish?
+
+## B5–B10 (hybrid-control rows)
+
+- **B5 case-weighted power prior runs without Stan**: the headline estimator is plain R (`ks::kde` weights + weighted
+  Poisson glm); only the two commensurate comparators need CmdStan (Rockfish). The journal-supplement code
+  (2023-12-31) is newer than the GitHub snapshot and was copied into `methods/B5_case_weighted_pp/code/`; `hesim`,
+  `nleqslv` (+ flexsurv, lsoda, mstate, muhaz, rstpm2) were installed as CRAN binaries. `com_a0.stan` needs migration
+  to the current array syntax before the case-weighted commensurate variant can run.
+- **B6** is already registered as `PS_COMMENSURATE` (implementation_needed). psBayesborrow (matching, tau = SD) runs
+  here; psborrow2 (weights, tau = precision) is Rockfish-only; they are different models.
+- **B10**: the installed SelectiveIntegrative 2.0 comes from Gaochenyin/SelectiveIntegrative (head `c126485d`,
+  installed 2025-07-21) and sits in the **system** R library, not `codebase/.library`; it includes `srEC_Surv`, so the
+  survival code exists (a local copy was in `stat_ai/workspace 2/RDB_008_…`, now in `methods/B10_srec/code/`). The 0.5
+  snapshot agrees with 2.0 to 1e-15 on the continuous example. `srEC_Surv` returns no standard error (bootstrap needed).
+  `sources.md` line 55 wrongly says the two SelectiveIntegrative repositories are the same.
+- **B9**: no authors' code; the chosen code is the closed-form exponential two-step in MDS-1 `run_M6_TAN.R` plus the
+  Cox version `TAN_method.R` (copied into `methods/B9_tan_two_step/code/`). The "validated on Rockfish 2026-09-15"
+  statement in the review table could not be matched to any script or output on this Mac (the StatsBench RDB_006 run
+  used a wrong baseline hazard); the paper's power 0.885 / type I 0.097 anchors have not been reproduced here.
+  Consolidation: status set to **partially validated** (implementation-level checks only) until `runs/` holds it.
+- **B8 borrowr defects**: `bayesian_lm` errors when an external source has only control patients; BART errors with one
+  covariate and a controls-only source; every BART fit prints "subscript out of bounds" warnings from compiled code.
+  B8 is continuous-only; whether it stays in version one while A12 (MEM) is parked is Steve's call.
+- Versions: BayesFBHborrow 2.0.20 on CRAN vs 2.0.19 installed vs 2.0.14 snapshot; `ks` 1.15.1 from the system library.
+- TODO: clone + snapshot Gaochenyin/SelectiveIntegrative and jeffrey-boatman/asymmetric-borrowing-simulation; extend
+  `scripts/vendor_packages.py` to journal-supplement archives (B5); Rockfish: B5 Stan comparators, psborrow2 route for
+  B6 with one aligned psBayesborrow comparison, B9 paper-anchor reproduction (T3-8).
+
+## Consolidation rules added after the reports
+
+- `local_status = saved` also covers code copied into `methods/<row>/code/` with a SOURCE note (B5, B9, B10), not only
+  `codebase/packages/` and `engines/`. `codebase/README.md` says so now.
+- A smoke test counts as `codebase confirmed` when the chosen (main) code ran here even if optional comparators need
+  Rockfish (B5), consistent with decision 1 above.

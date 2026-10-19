@@ -1,0 +1,15 @@
+Package: EBrmap
+Type: Package
+Title: Robust Meta-Analytical-Predictive Prior with Empirical Bayes
+Version: 1.0
+Author: Hongtao Zhang
+Maintainer: Hongtao Zhang <squallteo@gmail.com>
+Description: An R package to implement the empirical Bayes robust meta-analytical-predictive (EB-rMAP) prior by Zhang et al. (2023).
+License: GPL-3
+Encoding: UTF-8
+LazyData: true
+Imports: RBesT, assertthat, ggplot2, dplyr, tibble, magrittr, tidyverse
+Suggests: rmarkdown, knitr, kableExtra
+VignetteBuilder: knitr
+RoxygenNote: 7.2.2
+URL: https://squallteo.github.io/EBrmap/

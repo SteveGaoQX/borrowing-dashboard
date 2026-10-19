@@ -14,7 +14,10 @@ fit_map_mixture <- function(hc, params, execution) {
                           warmup = as.integer(mc$warmup %||% 2000))
   map_mix <- RBesT::automixfit(map_mcmc, Nc = seq_len(Nc))
   s <- tryCatch(summary(map_mcmc), error = function(e) NULL)
-  rhat <- tryCatch(max(rstan::summary(map_mcmc$fit)$summary[, "Rhat"], na.rm = TRUE), error = function(e) NA_real_)
+  # RBesT stores the maximum split R-hat in Rhat.max and leaves $fit NULL (the stanfit is not kept); reading $fit made
+  # max_rhat always NA, so the convergence warning below could never fire (found by the round-1 code audit, 2026-10-19).
+  rhat <- tryCatch(as.numeric(map_mcmc$Rhat.max), error = function(e) NA_real_)
+  if (!length(rhat) || !is.finite(rhat)) rhat <- tryCatch(max(rstan::summary(map_mcmc$fit)$summary[, "Rhat"], na.rm = TRUE), error = function(e) NA_real_)
   list(map_mcmc = map_mcmc, map_mix = map_mix, summary = s, max_rhat = rhat, tau_prior = tau)
 }
 

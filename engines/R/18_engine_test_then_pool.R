@@ -71,7 +71,14 @@ engine_test_then_pool <- function(dataset, params, estimand, execution, rules = 
          conflict_diagnostics = list(test = test_label, statistic = stat, p_value = pval, alpha_test = alpha, pooled = pooled,
                                      historical_rate = Xh / Nh, current_control_rate = xc / nc, rate_difference = Xh / Nh - xc / nc,
                                      n_historical = Nh, n_current_control = nc),
-         prior_description = sprintf("test-then-pool: %s at alpha = %g; %s", test_label, alpha, pool_note)),
+         prior_description = sprintf("test-then-pool: %s at alpha = %g; %s", test_label, alpha, pool_note),
+         # Beta-prior equivalent of the pooling decision (for the cross-method comparison only; the estimator itself is frequentist):
+         # pooled = vague prior plus all historical controls, not pooled = vague prior alone.
+         control_prior_mixture = local({
+           cp <- estimand$control_vague_prior %||% list(a = 1, b = 1)
+           list(list(weight = 1, a = cp$a + if (pooled) Xh else 0, b = cp$b + if (pooled) Nh - Xh else 0,
+                     component = if (pooled) "pooled_historical_equivalent" else "vague_only"))
+         })),
        warnings = if (length(rules)) "decision rules reported as one-sided Wald z-tests (frequentist), not posterior probabilities" else character(),
        engine = engine_meta("analytic", "borrowengines", "engine_test_then_pool"))
 }

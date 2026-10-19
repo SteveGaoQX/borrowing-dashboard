@@ -1,0 +1,4 @@
+
+Version 0.7.0
+- update to accommodate the case with IRT model
+

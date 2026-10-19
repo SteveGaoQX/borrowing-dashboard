@@ -1,0 +1,18 @@
+{
+  "name": "the-code-of-ECP",
+  "scope": "kept",
+  "rows": "A8",
+  "role": "elastic commensurate prior repository: README only, scripts never pushed",
+  "upstream": "https://github.com/xiaoxiao647/the-code-of-ECP",
+  "commit": "4250b71f7884f3770a3068fbffc0cce2a86ebf28",
+  "commit_date": "2024-07-08",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "1",
+  "mb": "0.0",
+  "excluded": "0",
+  "status": "snapshot"
+}

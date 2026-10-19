@@ -1,0 +1,18 @@
+{
+  "name": "borrowr",
+  "scope": "kept",
+  "rows": "B8",
+  "role": "MEM + BART causal borrowing (continuous)",
+  "upstream": "https://github.com/cran/borrowr",
+  "commit": "810befe2e68ec21803f894b5855d59b4d9778451",
+  "commit_date": "2020-12-08",
+  "kind": "R package",
+  "package": "borrowr",
+  "version": "0.2.0",
+  "license": "GPL (>= 3)",
+  "snapshot_date": "2026-10-19",
+  "n_files": "48",
+  "mb": "0.3",
+  "excluded": "0",
+  "status": "snapshot"
+}

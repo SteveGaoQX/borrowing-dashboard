@@ -1,0 +1,80 @@
+{
+  "row_id": "B1",
+  "slug": "ps_pp",
+  "method_id": "PS_PP",
+  "name": "PS-integrated power prior (psrwe stratified power prior; beastt IPW power prior + robust mixture)",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "psrwe",
+      "kind": "cran",
+      "version": "3.2-2",
+      "url": "https://github.com/olssol/psrwe",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "note": "psrwe_powerp / psrwe_powerp_watt; authors of Wang 2019 / Lu 2022 (FDA CDRH); precompiled rstan models; CRAN https://cran.r-project.org/package=psrwe; GitHub master is 3.2 (snapshot), CRAN 3.2-2 is newer"
+    },
+    {
+      "name": "beastt",
+      "kind": "cran",
+      "version": "0.0.3",
+      "url": "https://github.com/GSK-Biostatistics/beastt",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "note": "GSK, package of Psioda et al. 2025; ATT IPW power prior + robust mixture; Weibull per arm (not a PH model); ships independent Stan reference tests (need compilation); snapshot is dev 0.0.3.9000"
+    },
+    {
+      "name": "psborrow2",
+      "kind": "cran",
+      "version": "0.0.5.1",
+      "url": "https://github.com/Genentech/psborrow2",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "note": "generic Bayesian borrowing with per-patient weight_var (e.g. ATT weights from MatchIt; vignette 5); needs CmdStan (Rockfish)"
+    }
+  ],
+  "chosen": "psrwe::psrwe_powerp (binary/continuous) + beastt (survival; also run on binary)",
+  "chosen_reason": "Two different methods share this row. psrwe is the method authors' code and shares PS/strata/budget machinery with the validated B2 PSCL adapter; beastt is the only code with a survival PS-integrated power prior and the only one with independent numerical tests. psborrow2 needs CmdStan.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/psrwe; codebase/packages/beastt (also codebase/packages/psborrow2)",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/B1_ps_pp/smoke_test.R",
+    "package_version": "psrwe 3.2-2; beastt 0.0.3; rstan 2.32.7",
+    "summary": "psrwe_powerp binary A=40: p_control post mean 0.4282 (closed form 0.4280, max |z| 1.27); beastt binary IPW-PP+RMP: p_control 0.4349 (closed form match); beastt Weibull: Laplace mode within 6.1e-04 of weighted survreg, S_C(12) 0.515"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "No saved run. smoke_test.R checks psrwe_powerp binary stratum means against the conjugate closed form (within 1.27 MCSE) and beastt binary against an independent closed-form recomputation (exact), beastt Weibull Laplace mode against a weighted survreg fit (6e-4); beastt's own Stan-reference tests not run (need compilation).",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "count": "no code and no paper for a PS-integrated power prior with a count endpoint",
+    "survival": "psrwe has no survival power prior; beastt (IPW, Weibull per arm, Psioda 2025) and psborrow2 (weights, CmdStan) only; no PWE / non-PH version",
+    "continuous": "in psrwe_powerp and beastt but not smoke-tested here"
+  },
+  "todos": [
+    "T3 three-route comparison psrwe vs beastt vs psborrow2 weighted power prior (psborrow2 on Rockfish), reported as different methods",
+    "run beastt tests/testthat (test-tte.R, test-normal.R; compile Stan) on Rockfish",
+    "continuous psrwe_powerp smoke run, incl. a stratum with a_s = 0 while A > 0 (prior SD 0 in powerps.stan)",
+    "promote smoke-test closed-form checks to runs/1 and runs/2",
+    "correct review-table wording 'beastt WeibPH': per-arm Weibull, effect as S_T(t) - S_C(t)",
+    "decide whether PowerPriorEAP_Polak (PS-weighted normalized power prior) is listed under B1",
+    "engine adapter for register entry PS_PP (deferred)"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

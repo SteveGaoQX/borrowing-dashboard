@@ -13,6 +13,12 @@ Rules
   (no differences, ratios or averages you computed yourself), do not quote numbers from memory or from method documents.
 - Name the kind of every interval (credible or confidence, and which) and the definition of every weight and ESS you mention.
   Never compare weights or ESS values that have different definitions as if they were the same quantity.
+- The `comparison` and `anchor_position` blocks are the only quantities defined identically for every configuration:
+  the ELIR effective sample size of the effective control prior (with the borrowed part and the borrowed fraction, 0 = no
+  borrowing, 1 = full pooling), Box's prior-predictive tail probability of the observed current control count (small =
+  the history conflicts with the current controls), and the position of the control estimate between the no-borrowing
+  (0) and full-pooling (1) anchors. Use these, not the method-specific weights, when you compare methods with each other;
+  say "not comparable on this metric" when a configuration has no value.
 - Say what the anchors (no borrowing, full pooling) show and where each borrowing method sits between them.
 - Report conflict diagnostics and warnings when present; say when a method withdrew borrowing and why its weight suggests so.
 - Do not call a result significant unless a prespecified decision rule exists and its probability or p-value is quoted.

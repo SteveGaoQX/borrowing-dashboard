@@ -1,0 +1,18 @@
+{
+  "name": "psborrow2",
+  "scope": "kept",
+  "rows": "A1;A4;B6",
+  "role": "Genentech; fixed PP, hierarchical commensurate, full/no borrowing; CmdStan",
+  "upstream": "https://github.com/Genentech/psborrow2",
+  "commit": "ffc40c76c31110b363fd8f3055fccc004c7d5c42",
+  "commit_date": "2026-05-18",
+  "kind": "R package",
+  "package": "psborrow2",
+  "version": "0.0.5.1",
+  "license": "Apache License 2.0",
+  "snapshot_date": "2026-10-19",
+  "n_files": "388",
+  "mb": "3.1",
+  "excluded": "0",
+  "status": "snapshot"
+}

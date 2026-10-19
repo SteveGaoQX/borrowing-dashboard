@@ -1,0 +1,33 @@
+{
+  "row_id": "A8c",
+  "chosen": "SAMprior",
+  "package": "SAMprior",
+  "package_version": "3.0.0",
+  "status": "ok",
+  "summary": "SAM_weight (LRT) w = 0.1029 equals the paper's formula; SAM prior posterior p_c mean 0.4268 equals the conjugate update; P(p_t > p_c) = 0.9063",
+  "numbers": {
+    "theta_h": 0.25609756,
+    "lrt_R_paper": 0.11473361,
+    "sam_weight": 0.10292469,
+    "sam_weight_paper_formula": 0.10292469,
+    "prior_ess_elir": 2.08312136,
+    "informative_ess": 82,
+    "posterior_informative_weight": 0.08022667,
+    "posterior_informative_weight_closed_form": 0.08022667,
+    "p_c_post_mean": 0.42675536,
+    "p_c_post_mean_closed_form": 0.42675536,
+    "p_c_post_sd": 0.09128402,
+    "p_c_q025": 0.25717926,
+    "p_c_q975": 0.60614968,
+    "p_superiority": 0.90627509,
+    "rbest_version": "1.12.0",
+    "settings": "if.prior Beta(21,61) (pooled 20/80 on Beta(1,1)), nf.prior Beta(1,1), method.w LRT, prior.odds 1, delta 0.15, theta.h = mean(if.prior); treatment Beta(1,1); seed 20261019 (no RNG used)"
+  },
+  "error": null,
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:34 EDT",
+  "runtime_s": 1.2
+}

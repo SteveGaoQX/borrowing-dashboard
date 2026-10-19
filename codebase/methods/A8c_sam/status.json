@@ -1,0 +1,30 @@
+{
+  "row_id": "A8c", "slug": "sam", "method_id": "SAM", "name": "SAM prior (self-adapting mixture prior)",
+  "endpoints_in_scope": ["binary", "continuous", "survival"],
+  "codebase_links": [
+    {"name": "SAMprior", "kind": "cran", "version": "3.0.0", "url": "https://github.com/pengyang0411/SAMprior", "endpoints": ["binary", "continuous", "survival"], "note": "authors' package; CRAN https://cran.r-project.org/package=SAMprior; survival = exponential only (gammaMix), no survival OC functions"},
+    {"name": "Yang et al. 2023 supplement code.R", "kind": "journal supplement", "version": "written for SAMprior 1.0.0", "url": "https://doi.org/10.1111/biom.13927", "endpoints": ["binary", "continuous"], "note": "example script calling SAMprior; local copy stat_ai/borrowing_review/papers/31_Yang2023_SAM_code_biom13927.zip; not in codebase/packages"},
+    {"name": "engine_sam_samprior", "kind": "in-house", "version": "borrowengines 0.1.0", "url": "engines/R/15_engine_sam.R", "endpoints": ["binary"], "note": "platform adapter around SAMprior + RBesT::postmix"}
+  ],
+  "chosen": "SAMprior",
+  "chosen_reason": "authors' CRAN package, no compilation, already in engines renv library; the platform engine wraps the same call chain",
+  "local_status": "saved", "local_path": "codebase/packages/SAMprior",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {"where": "mac", "date": "2026-10-19", "command": "Rscript codebase/methods/A8c_sam/smoke_test.R", "package_version": "3.0.0", "summary": "SAM_weight (LRT) w = 0.1029 equals the paper's formula to 1e-10; posterior p_c mean 0.4268 equals the conjugate mixture update to 1e-10; P(p_t > p_c) = 0.906 (hist 20/80, ctrl 13/30, trt 18/30, delta 0.15; RBesT 1.12.0)"},
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "binary only: engines/tests/testthat/test-package-engines.R (weight = SAMprior::SAM_weight, 1e-10) and test-reference-runs.R (conjugate mixture update, 1e-8), re-run 2026-10-19 all pass; MDS-1 M1_SAM reference with independent base-R reimplementation (stat_ai/master_dataset/reference/run_M1_SAM.R, answers/M1_SAM.csv, tolerances.csv); SAM paper Table 1 Case 1 reproduced by base-R exact enumeration within 0.0115 (stat_ai/workspace 2/RDB_001, reproduce_sam_table1_case1.R). No run saved under runs/ yet.",
+  "metadata_status": "draft", "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "continuous": "package supports normMix; no platform adapter or validation run",
+    "survival": "exponential only (gammaMix, likelihood='exp'); SI Table S4 not yet reproduced; PWE/Weibull/AFT not defined (tier iii); package vague Gamma(0.001,0.001) vs SI Gamma(0.1,0.1)",
+    "count": "not in the paper; gammaMix works only with a user-supplied Poisson nf.prior"
+  },
+  "todos": [
+    "save binary runs under runs/ (MDS-1 M1_SAM, paper Table 1 Case 1 through SAMprior, engine tests)",
+    "T3-3: reproduce SI Table S4 exponential survival with SAM_weight.gammaMix",
+    "T3-4: count endpoint via gammaMix with Poisson nf.prior; document default-path failure",
+    "continuous adapter and reproduction of paper Table 2",
+    "operating characteristics by simulation only (data-dependent weight)"
+  ],
+  "updated": "2026-10-19", "updated_by": "round-1 agent"
+}

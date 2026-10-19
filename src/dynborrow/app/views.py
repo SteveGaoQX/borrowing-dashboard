@@ -230,16 +230,28 @@ def weights_fig(results: list[dict]) -> go.Figure:
 
 
 def results_display(results: list[dict]) -> pd.DataFrame:
-    """Human-readable version of results_table for the dashboard grid (the CSV export keeps the full table)."""
+    """Human-readable version of results_table for the dashboard grid (the CSV export keeps the full table).
+
+    The three right-hand columns are the cross-method currency (same definition for every row): ELIR ESS of the effective
+    control prior with the borrowed part, Box's two-sided prior-predictive tail of the current control count, and the
+    position of the control estimate between the no-borrowing (0) and full-pooling (1) anchors of this run.
+    """
+    from ..compare import anchor_positions, comparison_summary
+    positions = {p["config_id"]: p for p in anchor_positions(results)}
     rows = []
     for r in results:
         if r["status"] != "ok":
             rows.append({"configuration": r["config_id"], "method": r["method_id"], "p_control": "failed", "risk difference": (r.get("error") or "")[:80],
-                         "interval": "", "weight": "", "prior ESS": "", "P(rule)": "", "site": "", "warnings": ""})
+                         "interval": "", "weight": "", "prior ESS": "", "P(rule)": "", "ELIR ESS (borrowed)": "", "PP tail": "", "anchor position": "",
+                         "site": "", "warnings": ""})
             continue
         e = r["estimates"]; b = r.get("borrowing", {}) or {}
         pc, rd = e["p_control"], e["risk_difference"]
         w = b.get("weight") or {}
+        cmp = comparison_summary(r); pos = positions.get(r["config_id"], {})
+        elir = (f"{cmp['prior_ess_elir']:.1f}  (+{cmp['borrowed_ess']:.1f})" if cmp.get("prior_ess_elir") is not None and cmp.get("borrowed_ess") is not None else "—")
+        pp_tail = f"{cmp['prior_predictive_two_sided']:.3f}" if cmp.get("prior_predictive_two_sided") is not None else "—"
+        anchor_pos = f"{pos['position_p_control']:.2f}" if pos.get("position_p_control") is not None else "—"
         ess = " · ".join(f"{x['definition'].replace('_', ' ')} {x['value']:.1f}" for x in b.get("prior_ess", []) if x.get("value") is not None)
         prob = "; ".join(f"{d['name']} {d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", []) or [])
         prob = prob or "; ".join(f"{d['name']} p={d['p_value']:.3f}" for d in r.get("frequentist_decisions", []) or [])
@@ -250,7 +262,8 @@ def results_display(results: list[dict]) -> pd.DataFrame:
                      "risk difference": f"{point(rd):+.3f}  [{rd['interval']['lower']:+.3f}, {rd['interval']['upper']:+.3f}]",
                      "interval": f"{int(rd['interval']['level'] * 100)}% {rd['interval']['type'].replace('_', ' ')}" + ("" if "mean" in rd else " (frequentist)"),
                      "weight": (f"{w['value']:.3f}  {w['definition'].replace('_', ' ')}" if w and w.get("value") is not None and w.get("definition") not in (None, "none") else "—"),
-                     "prior ESS": ess or "—", "P(rule)": prob or "—", "site": site, "warnings": " | ".join(r.get("warnings", []))[:120] or ""})
+                     "prior ESS": ess or "—", "P(rule)": prob or "—", "ELIR ESS (borrowed)": elir, "PP tail": pp_tail, "anchor position": anchor_pos,
+                     "site": site, "warnings": " | ".join(r.get("warnings", []))[:120] or ""})
     return pd.DataFrame(rows)
 
 

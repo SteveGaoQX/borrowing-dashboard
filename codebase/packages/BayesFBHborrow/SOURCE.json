@@ -1,0 +1,18 @@
+{
+  "name": "BayesFBHborrow",
+  "scope": "kept",
+  "rows": "A4;B6",
+  "role": "AstraZeneca; commensurate-type borrowing on piecewise baseline hazards",
+  "upstream": "https://github.com/cran/BayesFBHborrow",
+  "commit": "9e04ca261edd3e1f1a8b99f3dc2ebdb19046986f",
+  "commit_date": "2026-07-17",
+  "kind": "R package",
+  "package": "BayesFBHborrow",
+  "version": "2.0.14",
+  "license": "Apache License (>= 2)",
+  "snapshot_date": "2026-10-19",
+  "n_files": "27",
+  "mb": "2.2",
+  "excluded": "2",
+  "status": "snapshot"
+}

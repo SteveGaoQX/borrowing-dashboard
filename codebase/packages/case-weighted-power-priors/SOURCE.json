@@ -1,0 +1,18 @@
+{
+  "name": "case-weighted-power-priors",
+  "scope": "kept",
+  "rows": "B5",
+  "role": "authors' R + Stan simulation code for case-weighted power priors (survival)",
+  "upstream": "https://github.com/kwiatkowski-evan/case-weighted-power-priors",
+  "commit": "7570e7dd7e8ebf40bb4fabb0ee23b193c00a4c50",
+  "commit_date": "2022-06-30",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "2411",
+  "mb": "3.4",
+  "excluded": "4",
+  "status": "snapshot"
+}

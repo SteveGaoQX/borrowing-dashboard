@@ -1,0 +1,96 @@
+{
+  "row_id": "A3a",
+  "chosen": "StudyPrior::binom.PP.EB",
+  "package": "StudyPrior",
+  "package_version": "0.0.16",
+  "status": "ok",
+  "summary": "delta_hat = 0.0803 (optimize reference 0.0803); Gravestock & Held 2017 examples: 0.441 (paper 0.44), 1.000 (paper 1); 2019 Table 1 cure reproduced to 0.001, mortality values reproduced with study labels swapped; P(p_t>p_c | delta_hat) = 0.9445",
+  "numbers": {
+    "input": {
+      "hist": "20/80",
+      "control": "13/30",
+      "treatment": "18/30",
+      "initial_prior": "Beta(1,1)"
+    },
+    "delta_hat_studyprior": 0.08027054,
+    "delta_hat_optimize_reference": 0.080272,
+    "delta_hat_binom_PP_EB_Sep": 0.08027023,
+    "control_posterior_given_delta_hat": [15.60541073, 22.81623218],
+    "p_control_mean": 0.40616198,
+    "prior_ess_delta_hat_n0": 6.42164291,
+    "prob_p_t_gt_p_c_exact": 0.94445649,
+    "gravestock2017_mortality_49of193_to_61of302": {
+      "sp": 0.44088217,
+      "ref": 0.4408148,
+      "paper": 0.44
+    },
+    "gravestock2017_cure_62of91_to_111of171": {
+      "sp": 1,
+      "ref": 0.99999998,
+      "paper": 1
+    },
+    "gravestock_held2019_table1": {
+      "cure_18of34": {
+        "comb": [1, 0, 0],
+        "comb_multistart": [1, -1.53050553e-17, 5.1684385e-17],
+        "sep": [0.99993389, 0.12011263, 0.51083165],
+        "pool": 0.25145863
+      },
+      "mortality_7of34": {
+        "comb": [1, 0],
+        "comb_multistart": [1, -1.15951589e-17],
+        "sep": [0.99992493, 0.22374195],
+        "pool": 0.21353527
+      },
+      "mortality_study_order": "Kollef 13/88, Freire 15/122",
+      "mortality_rows_match_table_labels": false,
+      "paper": {
+        "cure": {
+          "sep": [1, 0.12, 0.51],
+          "comb": [1, 0, 0],
+          "pool": 0.25
+        },
+        "mortality": {
+          "sep": [0.22, 1],
+          "comb": [0, 1],
+          "pool": 0.21
+        }
+      }
+    },
+    "abs_differences": {
+      "tiny_sp_vs_ref": 1.46226365e-06,
+      "sep_vs_joint": 3.08138052e-07,
+      "mortality_sp_vs_paper": 0.00088217,
+      "cure_sp_vs_paper": 0,
+      "mortality_sp_vs_ref": 0.00006737
+    },
+    "abs_differences_2019": {
+      "cure_sep": 0.00083165,
+      "cure_comb": 0,
+      "cure_pool": 0.00145863,
+      "cure_comb_vs_multistart": 5.1684385e-17,
+      "mort_sep_unlabelled": 0.00374195,
+      "mort_comb_unlabelled": 0,
+      "mort_pool": 0.00353527,
+      "mort_comb_vs_multistart": 1.15951589e-17
+    },
+    "tolerances": {
+      "sp_vs_optimize": 0.001,
+      "vs_paper_2dp": 0.005,
+      "sep_vs_joint": 0.001
+    },
+    "versions": {
+      "StudyPrior": "0.0.16",
+      "BB": "2019.10.1",
+      "VGAM": "1.1.14",
+      "optimr": "2019.12.16"
+    }
+  },
+  "error": null,
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:43 EDT",
+  "runtime_s": 0.2
+}

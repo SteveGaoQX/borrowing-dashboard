@@ -1,0 +1,18 @@
+{
+  "name": "StudyPrior",
+  "scope": "kept",
+  "rows": "A1;A3a;A5",
+  "role": "Gravestock's empirical-Bayes power prior (binary, normal); reference implementation of A3a",
+  "upstream": "https://github.com/igrave/StudyPrior",
+  "commit": "b300f7de3444c388484078f6912b9cf60c0b3028",
+  "commit_date": "2022-07-26",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "121",
+  "mb": "3.3",
+  "excluded": "0",
+  "status": "snapshot"
+}

@@ -1,0 +1,62 @@
+{
+  "row_id": "B3",
+  "slug": "pskm",
+  "method_id": null,
+  "name": "PS-stratified Kaplan-Meier / PS-integrated survival tests (PSKM)",
+  "endpoints_in_scope": [
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "psrwe",
+      "kind": "cran",
+      "version": "3.2-2",
+      "url": "https://github.com/olssol/psrwe",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "psrwe_survkm / psrwe_survlrk / psrwe_survrmst; authors of Chen 2022 / 2024 (FDA CDRH); CRAN https://cran.r-project.org/package=psrwe; survival code identical in snapshot 3.2 and CRAN 3.2-2"
+    },
+    {
+      "name": "MDS-1 reference run_M7_PSKM.R",
+      "kind": "in-house",
+      "version": "psrwe 3.2 (built from snapshot)",
+      "url": "stat_ai/master_dataset/reference/run_M7_PSKM.R",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "pinned-settings wrapper over psrwe with stored answers (M7_PSKM.csv); not an independent implementation; lives outside codebase/"
+    }
+  ],
+  "chosen": "psrwe::psrwe_survkm / psrwe_survlrk / psrwe_survrmst",
+  "chosen_reason": "The only implementation of PSKM (method authors' code); survival::survfit / survdiff serve as the independent reference for the no-borrowing degenerate case.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/psrwe",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/B3_pskm/smoke_test.R",
+    "package_version": "psrwe 3.2-2; survival 3.8.3",
+    "summary": "A=50, 5 strata: S_T(12)-S_C(12) 0.1245 (sjk SE 0.0678); log-rank O-E -1.47, RMST diff 0.726; nstrata=1/A=0 reduces to survfit/survdiff/rmean (max diff 5.8e-15); MDS-1 M7 rep 1: reproduced to 4.3e-14"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "No saved run yet. smoke_test.R: nstrata = 1 / total_borrow = 0 equals survfit (KM, Greenwood SE), survdiff (O-E, variance) and the survfit RMST difference to 6e-15 (T3-6), and reproduces MDS-1 M7 replicate 1 (null) answers made with psrwe 3.2 to 4.3e-14 (same software, version check). MDS-1 M7 answers exist for 25 reps x 3 settings (stat_ai/master_dataset/reference/answers/M7_PSKM.csv).",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "binary": "not applicable (survival-only row)",
+    "continuous": "not applicable",
+    "count": "not applicable",
+    "survival": "single pooled external source only; no covariate adjustment beyond the PS; no Bayesian / dynamic version"
+  },
+  "todos": [
+    "save T3-6 degenerate check and MDS-1 replicate check as runs/1-2; rerun all 25 x 3 MDS-1 replicates with 3.2-2",
+    "MDS-1 1000-rep M7 bias / type I error against truth/mds1_truth.json on Rockfish",
+    "independent base-R weighted KM + jackknife (runs/4)",
+    "investigate the ~1% RMST-difference SE gap vs survfit per-arm SEs in the degenerate case",
+    "register entry and engine adapter for PSKM (none in methods.yaml)"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

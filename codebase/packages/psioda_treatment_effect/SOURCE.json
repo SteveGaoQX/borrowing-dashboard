@@ -1,0 +1,18 @@
+{
+  "name": "psioda_treatment_effect",
+  "scope": "kept",
+  "rows": "A1",
+  "role": "Psioda & Ibrahim design code: borrowing on the treatment effect",
+  "upstream": "https://github.com/psioda/bayes-design-treatment-effect",
+  "commit": "72d8b1f8445b92045961865fff1718f79fa419dc",
+  "commit_date": "2018-01-10",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "46",
+  "mb": "2.1",
+  "excluded": "0",
+  "status": "snapshot"
+}

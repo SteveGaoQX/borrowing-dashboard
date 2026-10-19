@@ -1,0 +1,46 @@
+{
+  "row_id": "A1",
+  "chosen": "engines/R/10_engine_pp_fixed.R::engine_pp_fixed_analytic",
+  "package": "BayesPPD",
+  "package_version": "1.1.3",
+  "status": "ok",
+  "summary": "closed-form engine p_c mean 0.333333 = Beta(24,48); BayesPPD and StudyPrior agree to 0.0e+00; P(p_t>p_c) = 0.9938; hdbayes skipped",
+  "numbers": {
+    "input": {
+      "hist": "20/80",
+      "control": "13/30",
+      "treatment": "18/30",
+      "a0": 0.5,
+      "initial_prior": "Beta(1,1)"
+    },
+    "closed_form_control_posterior": [24, 48],
+    "p_control_mean_engine": 0.33333333,
+    "p_control_ci95_engine": [0.22997013, 0.44546757],
+    "p_control_mean_bayesppd": 0.33333333,
+    "prior_ess_engine": 42,
+    "risk_difference_mean_mc": 0.26096652,
+    "prob_p_t_gt_p_c_exact": 0.99381187,
+    "abs_differences": {
+      "engine_vs_closed_form": 0,
+      "engine_vs_bayesppd": 0,
+      "studyprior_prior_density_maxdiff": 0
+    },
+    "tolerance": 1e-10,
+    "versions": {
+      "BayesPPD": "1.1.3",
+      "StudyPrior": "0.0.16",
+      "borrowengines": "0.1.0"
+    },
+    "hdbayes": {
+      "status": "skipped",
+      "reason": "hdbayes / cmdstanr not installed here (CmdStan); run on Rockfish"
+    }
+  },
+  "error": null,
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:43 EDT",
+  "runtime_s": 0.3
+}

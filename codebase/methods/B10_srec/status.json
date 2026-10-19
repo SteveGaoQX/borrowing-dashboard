@@ -1,0 +1,75 @@
+{
+  "row_id": "B10",
+  "slug": "srec",
+  "method_id": null,
+  "name": "Selective / doubly-protected integrative estimation (srEC family; conformal selective borrowing)",
+  "endpoints_in_scope": [
+    "continuous",
+    "survival",
+    "binary"
+  ],
+  "codebase_links": [
+    {
+      "name": "Gaochenyin/SelectiveIntegrative (srEC, srEC_Surv)",
+      "kind": "github package",
+      "version": "2.0 (HEAD c126485d, 2025-05-14)",
+      "url": "https://github.com/Gaochenyin/SelectiveIntegrative",
+      "endpoints": [
+        "continuous",
+        "survival"
+      ],
+      "note": "authors' repository cited by the survival paper; installed in the system R library from GitHub on 2025-07-21; srEC_Surv returns no SE"
+    },
+    {
+      "name": "IntegrativeStats/SelectiveIntegrative (dataInput, srEC)",
+      "kind": "github package",
+      "version": "0.5 (commit 9aa23352, 2024-12-15)",
+      "url": "https://github.com/IntegrativeStats/SelectiveIntegrative",
+      "endpoints": [
+        "continuous"
+      ],
+      "note": "refactored code base; no survival code; agreed with 2.0 to 1.2e-15 on the smoke continuous data"
+    },
+    {
+      "name": "IntegrativeStats/intFRT (ec_borrow)",
+      "kind": "github package",
+      "version": "0.3 (commit 036dc9d6, 2025-10-03)",
+      "url": "https://github.com/IntegrativeStats/intFRT",
+      "endpoints": [
+        "continuous",
+        "binary"
+      ],
+      "note": "conformal selective borrowing + Fisher randomization tests (Zhu, Yang, Wang 2025)"
+    }
+  ],
+  "chosen": "SelectiveIntegrative 2.0 (Gaochenyin/SelectiveIntegrative)",
+  "chosen_reason": "Only code base with survival (srEC_Surv); the repository the survival paper cites; used by MDS-1 M8; installed here and verified identical to the local source copy.",
+  "local_status": "saved",
+  "local_path": "codebase/methods/B10_srec/code/Gaochenyin_SelectiveIntegrative-main",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/B10_srec/smoke_test.R",
+    "package_version": "2.0",
+    "summary": "installed 2.0 == bundled source (10 functions). srEC cont: AIPW 0.801 (sd 0.126), final 0.807 (sd 0.074), 6/300 ECs kept (33% of kept are biased; truth ATE 1). srEC_Surv RMST(4): RCT-only 0.279, ACW 0.389, selective 0.236, 261 ECs kept (truth 0.253). v0.5 final 0.807 (max |diff| vs 2.0 1.2e-15, same selected set TRUE). intFRT RD no-borrow 0.176, CSB 0.215 (133 ECs kept)"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "Code-level only: on the smoke continuous data the IntegrativeStats v0.5 code base reproduced Gaochenyin 2.0 to 1.2e-15 with the identical selected set (two code bases, same algorithm and authors' group, so not fully independent). MDS-1 M8_srEC reference answers exist (master_dataset/reference/answers/M8_srEC.csv) but were produced by the same srEC_Surv code, so they test reproducibility, not correctness. No comparison with the papers' tables yet.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "survival": "code exists (srEC_Surv) but returns no SE (paper bootstraps, B = 50); nuisance learners hard-coded glm/coxph; +h/2 offset quirk in the lasso response",
+    "binary": "intFRT has code; neither srEC paper defines the binary estimand",
+    "count": "none"
+  },
+  "todos": [
+    "Clone Gaochenyin/SelectiveIntegrative and snapshot it via scripts/vendor_packages.py (add to fetch_sources.sh)",
+    "Correct sources.md line 55 (the two repositories are not the same) and LIBRARY_LOG.md (SelectiveIntegrative 2.0 is in the system library, not codebase/.library)",
+    "Bootstrap SE wrapper for srEC_Surv",
+    "Replicated simulation of selection quality (biased vs unbiased ECs kept)",
+    "Reproduce a table cell of Gao et al. 2025 (Biometrika) and of the ICML survival paper"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

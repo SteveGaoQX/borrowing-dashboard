@@ -1,0 +1,96 @@
+{
+  "row_id": "B10",
+  "chosen": "SelectiveIntegrative 2.0 (Gaochenyin/SelectiveIntegrative)",
+  "package": "SelectiveIntegrative",
+  "package_version": "2.0",
+  "status": "ok",
+  "summary": "installed 2.0 == bundled source (10 functions). srEC cont: AIPW 0.801 (sd 0.126), final 0.807 (sd 0.074), 6/300 ECs kept (33% of kept are biased; truth ATE 1). srEC_Surv RMST(4): RCT-only 0.279, ACW 0.389, selective 0.236, 261 ECs kept (truth 0.253). v0.5 final 0.807 (max |diff| vs 2.0 1.2e-15, same selected set TRUE). intFRT RD no-borrow 0.176, CSB 0.215 (133 ECs kept)",
+  "numbers": {
+    "source_check": {
+      "functions_compared": ["cal_eqs", "cal_eqs.GMM", "cal_eqs.gradient", "estimate_hc", "expit", "remove_backticks", "RMST", "RMST.surv", "srEC", "srEC_Surv"],
+      "identical": {
+        "cal_eqs": true,
+        "cal_eqs.GMM": true,
+        "cal_eqs.gradient": true,
+        "estimate_hc": true,
+        "expit": true,
+        "remove_backticks": true,
+        "RMST": true,
+        "RMST.surv": true,
+        "srEC": true,
+        "srEC_Surv": true
+      },
+      "RemoteUrl": "github.com/Gaochenyin/SelectiveIntegrative",
+      "RemoteSha": "c126485dda959982198b3deb93487e1a0a24350f",
+      "Packaged": "2025-07-21 18:08:56 UTC; stevegao",
+      "lib": "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"
+    },
+    "continuous": {
+      "n_rt": 300,
+      "n_ec": 300,
+      "true_ate": 1,
+      "n_biased_ec": 98,
+      "est": {
+        "AIPW": 0.80127301,
+        "ACW": 0.46426292,
+        "ACW.lasso": 0.80661361,
+        "ACW.final": 0.80655437
+      },
+      "sd": {
+        "AIPW": 0.12572744,
+        "ACW": 0.0964049,
+        "ACW.lasso": 0.07427418,
+        "ACW.final": 0.07426547
+      },
+      "n_selected": 6,
+      "frac_biased_among_selected": 0.33333333,
+      "frac_biased_among_rejected": 0.32653061,
+      "runtime_s": 0.31
+    },
+    "survival": {
+      "k_grid": [1, 2, 3, 4],
+      "tau": 4,
+      "events_rt": 98,
+      "events_ec": 169,
+      "rmst_rct_only": 0.27853287,
+      "rmst_acw_all": 0.38914318,
+      "rmst_selective": 0.23575472,
+      "rmst_true_mc": 0.25333716,
+      "n_selected": 261,
+      "frac_biased_among_selected": 0.29885057,
+      "se_returned": false,
+      "runtime_s": 8.087
+    },
+    "v05_IntegrativeStats": {
+      "version": "0.5",
+      "est": {
+        "aipw": [0.80127301, 0.12572744],
+        "acw": [0.46426292, 0.0964049],
+        "acw.lasso": [0.80661361, 0.07427418],
+        "acw.final": [0.80655437, 0.07426547]
+      },
+      "n_sel": 6,
+      "same_selected_set_as_v2": true,
+      "max_abs_diff_vs_v2": 1.22124533e-15
+    },
+    "intFRT_binary": {
+      "names_returned": ["data.info", "CfAIPW", "gamma.select", "id.sel", "times", "seed", "outcome.type"],
+      "RD_nb": 0.17596034,
+      "RD_csb": 0.21479945,
+      "sd_nb": 0.0610091,
+      "sd_csb": 0.04265829,
+      "n_sel": 133,
+      "ess_sel": 129.02865,
+      "frac_bad_selected": 0.30827068,
+      "frac_bad_rejected": 0.34131737,
+      "RD_true_mc": 0.18038546
+    }
+  },
+  "error": null,
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:54 EDT",
+  "runtime_s": 12.7
+}

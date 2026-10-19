@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
 from .. import ENGINES_DIR, RUNS_DIR
+from ..compare import anchor_positions
 from ..provenance import config_hash, dataset_hash, plan_hash
 from ..register import MethodRegister
 from ..schemas import check_dataset, check_plan, participant_level_path, schema_errors
@@ -38,6 +39,7 @@ class RunRecord:
     executed_calls: list[dict] = field(default_factory=list)
     results: list[dict] = field(default_factory=list)
     allow_pending: bool = False
+    comparison: list[dict] = field(default_factory=list)   # anchor positions per configuration (dynborrow.compare)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -226,6 +228,7 @@ def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, 
     else:
         rec.results = [run_one(e, dataset, run_dir, site=s, run_id=run_id, on_status=on_status) for e, s in jobs]
     rec.finished_at = dt.datetime.now().isoformat()
+    rec.comparison = anchor_positions(rec.results)
     (run_dir / "plan.json").write_text(json.dumps(plan, indent=1))
     (run_dir / "record.json").write_text(json.dumps(rec.to_dict(), indent=1))
     return rec

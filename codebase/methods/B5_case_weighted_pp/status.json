@@ -1,0 +1,73 @@
+{
+  "row_id": "B5",
+  "slug": "case_weighted_pp",
+  "method_id": null,
+  "name": "Case-weighted power prior (Kwiatkowski et al. 2024)",
+  "endpoints_in_scope": [
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "case-weighted power priors, journal supplement code",
+      "kind": "journal supplement",
+      "version": "2023-12-31 (2023-12-31-Code.zip)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10968526/",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "authors' scripts as published with Biometrics 80(2):ujae019; headline estimator = ks::kde Box p-value weights + weighted Poisson GLM (PWE PH); Stan only for commensurate comparators"
+    },
+    {
+      "name": "kwiatkowski-evan/case-weighted-power-priors",
+      "kind": "authors' scripts",
+      "version": "HEAD 7570e7dd (2022-06-30)",
+      "url": "https://github.com/kwiatkowski-evan/case-weighted-power-priors",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "authors' scripts, older than the supplement; not an R package (no DESCRIPTION)"
+    },
+    {
+      "name": "MDS-1 M5_CWPP reference (run_M5_CWPP.R)",
+      "kind": "in-house",
+      "version": "stat_ai/master_dataset/reference/run_M5_CWPP.R",
+      "url": "stat_ai/master_dataset/reference/run_M5_CWPP.R",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "re-implementation following the GitHub version (t = 0.95, M = 10) with a closed-form Box p-value instead of ks::kde"
+    }
+  ],
+  "chosen": "case-weighted-power-priors journal supplement code (2023-12-31)",
+  "chosen_reason": "It is the code published with the paper and is newer than the GitHub HEAD. The headline estimator is R (ks::kde + glm poisson with weights) and runs on this Mac; only the commensurate comparators need CmdStan.",
+  "local_status": "saved",
+  "local_path": "codebase/methods/B5_case_weighted_pp/code/supplement_2023-12-31",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/B5_case_weighted_pp/smoke_test.R",
+    "package_version": "authors' scripts 2023-12-31; ks 1.15.1, hesim 0.5.8, survival 3.8.3",
+    "summary": "authors' code ran (headline glm path; Stan comparators not run: need CmdStan (Rockfish)). No drift: mean a0 0.440, HR 0.632 [0.510, 0.784]; drift x3: mean a0 0.424, HR 0.644 [0.515, 0.805]; true HR 0.729"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "None for the chosen code. MDS-1 M5_CWPP reference answers exist (stat_ai/master_dataset/reference/answers/M5_CWPP.csv, tolerances in reference/tolerances.csv) but come from a re-implementation of the older GitHub version, not from the supplement code; the supplement code itself reproduces the paper's numbers only by construction (platform_todo_evidence.md, row B5-survival-code).",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "continuous": "contested: normal endpoint only as a theoretical device in Web Appendices B/C; unknown-variance handling and calibration not given (platform_todo_detail.md section 9 item 2)",
+    "binary": "needs new derivation: discrete predictive makes Box's p-value degenerate (T6-1)",
+    "count": "needs new derivation (T6-2)",
+    "stan_comparators": "com_cauchy.stan / com_a0.stan need cmdstanr + CmdStan: needs rockfish"
+  },
+  "todos": [
+    "Run smoke_test.R on Rockfish so the Stan commensurate comparator (02B-commensurate-prior.R, com_cauchy.stan) is also exercised",
+    "Migrate com_a0.stan to array syntax before using the case-weighted commensurate variant; document the E indicator coding (1 = trial row in the R driver)",
+    "Generalise the scripts into a function (hard-coded covariates age/sex2, two intervals)",
+    "Vendor the supplement into codebase/packages (vendor_packages.py handles only clones)",
+    "Build runs: supplement code on MDS-1 vs the M5 reference; reproduce a paper table cell",
+    "Decide B5-continuous (student vs research)"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

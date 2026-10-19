@@ -1,0 +1,18 @@
+{
+  "name": "RE_MA_AD_Roever",
+  "scope": "kept",
+  "rows": "A5",
+  "role": "robust MAP for trial-level event counts under competing constant hazards (Stan, MAP mixed with a vague prior at weight mw); cannot run as-is: Windows paths, data not in repo, needs Stan (classified 2026-10-19)",
+  "upstream": "https://github.com/wuqiongruby/RE_MA_AD",
+  "commit": "498277def41944fb728e934d1f938f11868c3a76",
+  "commit_date": "2025-01-17",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "18",
+  "mb": "0.1",
+  "excluded": "0",
+  "status": "snapshot"
+}

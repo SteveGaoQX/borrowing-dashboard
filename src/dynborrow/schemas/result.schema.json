@@ -171,7 +171,8 @@
                 "sam_data_dependent_weight",
                 "ps_borrow_total",
                 "pooling_indicator",
-                "commensurate_tau_posterior_median", "discount_alpha",
+                "commensurate_tau_posterior_median",
+                "discount_alpha",
                 "none"
               ]
             },
@@ -213,6 +214,84 @@
               "component": {
                 "type": "string"
               }
+            }
+          }
+        },
+        "comparison": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Common currency across methods (engines/R/21_comparison_metrics.R): ELIR ESS of the effective control prior and Box's prior-predictive tails of the current control count. Absent when the engine has no Beta-mixture effective prior.",
+          "additionalProperties": false,
+          "properties": {
+            "effective_control_prior_definition": {
+              "type": "string"
+            },
+            "historical_n_total": {
+              "type": "number"
+            },
+            "prior_ess_elir": {
+              "type": "number"
+            },
+            "vague_prior_ess_elir": {
+              "type": "number"
+            },
+            "borrowed_ess": {
+              "type": "number"
+            },
+            "borrowed_fraction": {
+              "type": "number"
+            },
+            "ess_definition": {
+              "type": "string"
+            },
+            "prior_predictive": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x_control",
+                "n_control",
+                "p_lower",
+                "p_upper",
+                "p_two_sided",
+                "definition"
+              ],
+              "properties": {
+                "x_control": {
+                  "type": "number"
+                },
+                "n_control": {
+                  "type": "number"
+                },
+                "expected_x": {
+                  "type": "number"
+                },
+                "p_lower": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "p_upper": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "p_two_sided": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "definition": {
+                  "type": "string"
+                }
+              }
+            },
+            "note": {
+              "type": "string"
+            },
+            "full_pooling_ess_elir": {
+              "type": "number"
             }
           }
         }

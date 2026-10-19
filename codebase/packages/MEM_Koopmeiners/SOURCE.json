@@ -1,0 +1,18 @@
+{
+  "name": "MEM_Koopmeiners",
+  "scope": "parked",
+  "rows": "A12",
+  "role": "authors' MEM code (continuous)",
+  "upstream": "https://github.com/JSKoopmeiners/Multi-Source-Exchangeability-Models",
+  "commit": "bbcc5ecbca110111a0a18c2879436c4cf1d6478a",
+  "commit_date": "2016-11-09",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "28",
+  "mb": "1.6",
+  "excluded": "0",
+  "status": "snapshot"
+}

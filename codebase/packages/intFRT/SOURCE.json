@@ -1,0 +1,18 @@
+{
+  "name": "intFRT",
+  "scope": "kept",
+  "rows": "B10",
+  "role": "conformal selective borrowing with Fisher randomization tests",
+  "upstream": "https://github.com/IntegrativeStats/intFRT",
+  "commit": "036dc9d6fb31e2ae37fc9a728d8b00015a76b5b8",
+  "commit_date": "2025-10-03",
+  "kind": "R package",
+  "package": "intFRT",
+  "version": "0.3",
+  "license": "MIT + file LICENSE",
+  "snapshot_date": "2026-10-19",
+  "n_files": "71",
+  "mb": "1.9",
+  "excluded": "0",
+  "status": "snapshot"
+}

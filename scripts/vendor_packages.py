@@ -1,0 +1,241 @@
+"""Snapshot every package / author-code repository used by the borrowing review into codebase/packages/<name>/.
+
+Source: the shallow clones in <stat_ai>/borrowing_review/src/<name>/ (made by borrowing_review/fetch_sources.sh).
+Each snapshot is the clone minus .git, pkgdown sites and files above --max-size; SOURCE.md records the upstream URL,
+commit, commit date, package name/version (from DESCRIPTION) and every excluded file, so the snapshot is reproducible.
+codebase/packages/INDEX.csv lists all snapshots with the review rows that use them and the version pinned in engines/renv.lock.
+
+Re-runnable: an existing snapshot is replaced only with --force.
+
+    python3 scripts/vendor_packages.py            # snapshot everything listed in PACKAGES
+    python3 scripts/vendor_packages.py --only RBesT hdbayes
+    python3 scripts/vendor_packages.py --force
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+DEFAULT_SRC = Path("/Users/stevegao/Documents/Codex/stat_ai/borrowing_review/src")
+DEST = REPO / "codebase" / "packages"
+
+# name in borrowing_review/src  ->  (scope, review rows that use it, one-line role)
+# scope: kept = in the platform's candidate set; parked = belongs to a method dropped from version one (A12 MEM, B7, B11)
+PACKAGES: dict[str, tuple[str, str, str]] = {
+    "hdbayes":                 ("kept",   "A1;A2;A4;A5;A7;A10;A15", "Stan (CmdStan) GLM/PWE/AFT/cure: PP, NPP, NAPP, commensurate, rMAP, BHM, LEAP, ensemble"),
+    "RBesT":                   ("kept",   "A5;A7;A8c",             "MAP / robust MAP via gMAP + mixtures; ESS; OCs; reference for mixture posteriors"),
+    "psborrow2":               ("kept",   "A1;A4;B6",              "Genentech; fixed PP, hierarchical commensurate, full/no borrowing; CmdStan"),
+    "NPP":                     ("kept",   "A2",                    "normalized power prior MCMC, analytic normalizing constants"),
+    "BayesPPD":                ("kept",   "A1;A2",                 "fixed / random a0 power prior, design OCs (Rcpp)"),
+    "BayesPPDSurv":            ("kept",   "A1;A2",                 "power prior for stratified PWE survival (Rcpp)"),
+    "psrwe":                   ("kept",   "B1;B2;B3",              "PS-integrated power prior, composite likelihood, PS-stratified KM"),
+    "SAMprior":                ("kept",   "A8c;B4",                "SAM prior (binary, continuous, exp survival) and PS-SAM"),
+    "bayesDP":                 ("kept",   "A11",                   "Bayesian discount prior (binomial, normal, survival)"),
+    "BayesCTDesign":           ("kept",   "A1",                    "design simulation with historical controls (fixed power prior)"),
+    "historicalborrow":        ("kept",   "A5;A7",                 "JAGS hierarchical / mixture / pool / independent borrowing (continuous)"),
+    "historicalborrowlong":    ("kept",   "A7",                    "longitudinal version of historicalborrow (Stan)"),
+    "borrowr":                 ("kept",   "B8",                    "MEM + BART causal borrowing (continuous)"),
+    "StudyPrior":              ("kept",   "A1;A3a;A5",             "Gravestock's empirical-Bayes power prior (binary, normal); reference implementation of A3a"),
+    "EBrmap":                  ("kept",   "A6",                    "EB-rMAP package (binary, normal, TTE)"),
+    "EB_rMAP_scripts":         ("kept",   "A6",                    "authors' simulation scripts for the EB-rMAP paper"),
+    "psBayesborrow":           ("kept",   "A4;B6",                 "PS matching + commensurate prior (binary, continuous, TTE; Stan)"),
+    "BayesFBHborrow":          ("kept",   "A4;B6",                 "AstraZeneca; commensurate-type borrowing on piecewise baseline hazards"),
+    "beastt":                  ("kept",   "B1",                    "GSK; IPW power prior -> robust mixture (binary, normal, Weibull)"),
+    "tipmap":                  ("kept",   "A5",                    "tipping-point analysis on the robust-MAP weight"),
+    "bhmbasket":               ("kept",   "A7",                    "BHM / EXNEX for basket trials (binary)"),
+    "OncoBayes2":              ("kept",   "A7",                    "Novartis; blrm_exnex (EXNEX)"),
+    "exnexstan":               ("kept",   "A7",                    "EXNEX in Stan (binary, Poisson)"),
+    "NAPrior":                 ("kept",   "A5;A8",                 "network MAP incl. an elastic mixing weight on log-HR summaries"),
+    "powerprior":              ("kept",   "A1",                    "conjugate normal power prior (CRAN)"),
+    "npowerPrioR":             ("kept",   "A2",                    "normalized power prior: normalizing-constant estimation (Grinsztajn-style)"),
+    "propriety_power_priors":  ("kept",   "A2",                    "scripts behind the normalized-power-prior propriety / normalizing-constant paper"),
+    "case-weighted-power-priors": ("kept", "B5",                   "authors' R + Stan simulation code for case-weighted power priors (survival)"),
+    "SelectiveIntegrative":    ("kept",   "B10",                   "srEC selective integrative estimation (continuous)"),
+    "intFRT":                  ("kept",   "B10",                   "conformal selective borrowing with Fisher randomization tests"),
+    "ElasticIntegrative":      ("kept",   "A14;B10",               "elastic integrative analysis (test-then-integrate); closest public code to test-then-pool"),
+    "the-code-of-ECP":         ("kept",   "A8",                    "elastic commensurate prior repository: README only, scripts never pushed"),
+    "psioda_hist_control":     ("kept",   "A1",                    "Psioda & Ibrahim design code: Bayesian design with historical controls"),
+    "psioda_hist_cure_rate":   ("kept",   "A1",                    "Psioda & Ibrahim design code: cure-rate models with historical data"),
+    "psioda_treatment_effect": ("kept",   "A1",                    "Psioda & Ibrahim design code: borrowing on the treatment effect"),
+    "psioda_BMA_basket":       ("kept",   "A15",                   "Psioda BMA for basket trials (model averaging over borrowing)"),
+    "PowerPriorEAP_Polak":     ("kept",   "B1",                    "propensity-score-weighted normalized power prior (03Estimation.R); secondary code for B1, not in its top three (classified 2026-10-19)"),
+    "RE_MA_AD_Roever":         ("kept",   "A5",                    "robust MAP for trial-level event counts under competing constant hazards (Stan, MAP mixed with a vague prior at weight mw); cannot run as-is: Windows paths, data not in repo, needs Stan (classified 2026-10-19)"),
+    # ---- parked (methods dropped from version one; kept so they can be found later) ----
+    "basket":                  ("parked", "A12",                   "MEM for basket trials (CRAN)"),
+    "MEM_Koopmeiners":         ("parked", "A12",                   "authors' MEM code (continuous)"),
+    "MEM_platform_Kaizer":     ("parked", "A12",                   "MEM platform-design code"),
+    "groupseqMEM":             ("parked", "A12",                   "group-sequential MEM"),
+    "PW-MEM":                  ("parked", "B7",                    "PS-weighted MEM author scripts"),
+    "rdborrow":                ("parked", "B11",                   "Genentech doubly-robust borrowing (longitudinal continuous)"),
+    "InfluenceBorrowing":      ("parked", "B11",                   "influence-score subset selection + AIPW"),
+}
+
+EXCLUDE_DIRS = {".git", ".github", "docs", ".Rproj.user", "renv", "__pycache__", ".ipynb_checkpoints"}
+EXCLUDE_SUFFIXES = {".DS_Store"}
+# top-level directories of one repository that are not code (job logs, simulation output, bundled third-party packages)
+PER_PACKAGE_EXCLUDE: dict[str, set[str]] = {
+    "case-weighted-power-priors": {"logs", "output", "rpkgs", "slurm"},
+}
+
+
+def sh(cmd: list[str], cwd: Path) -> str:
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=False).stdout.strip()
+
+
+def find_description(root: Path) -> Path | None:
+    cands = [root / "DESCRIPTION"] + sorted(root.glob("*/DESCRIPTION"))
+    for c in cands:
+        if c.is_file():
+            return c
+    return None
+
+
+def parse_description(path: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    key = None
+    for line in path.read_text(errors="replace").splitlines():
+        m = re.match(r"^([A-Za-z][A-Za-z0-9/@._-]*):\s*(.*)$", line)
+        if m:
+            key = m.group(1)
+            out[key] = m.group(2).strip()
+        elif key and line.startswith((" ", "\t")):
+            out[key] += " " + line.strip()
+    return out
+
+
+def renv_lock_versions() -> dict[str, str]:
+    lock = REPO / "engines" / "renv.lock"
+    if not lock.is_file():
+        return {}
+    data = json.loads(lock.read_text())
+    return {k: v.get("Version", "") for k, v in data.get("Packages", {}).items()}
+
+
+def snapshot(name: str, src_root: Path, max_size: int, force: bool) -> dict[str, str]:
+    scope, rows, role = PACKAGES[name]
+    src = src_root / name
+    dest = DEST / name
+    if not src.is_dir():
+        return {"name": name, "scope": scope, "status": "MISSING clone", "rows": rows, "role": role}
+    if dest.exists():
+        if not force:
+            # keep the existing snapshot; still report it
+            meta = json.loads((dest / "SOURCE.json").read_text()) if (dest / "SOURCE.json").is_file() else {}
+            meta.update({"status": "exists (kept)"})
+            return meta
+        shutil.rmtree(dest)
+
+    excluded: list[tuple[str, int]] = []
+    n_files = 0
+    total = 0
+
+    per_pkg = PER_PACKAGE_EXCLUDE.get(name, set())
+
+    def ignore(dirpath: str, names: list[str]) -> set[str]:
+        nonlocal n_files, total
+        skip: set[str] = set()
+        for n in names:
+            p = Path(dirpath) / n
+            rel = str(p.relative_to(src))
+            if n in EXCLUDE_DIRS and p.is_dir():
+                skip.add(n)
+                continue
+            if p.is_dir() and Path(dirpath) == src and n in per_pkg:
+                skip.add(n)
+                excluded.append((rel + "/ (directory, not code)", sum(f.stat().st_size for f in p.rglob("*") if f.is_file())))
+                continue
+            if any(n.endswith(s) for s in EXCLUDE_SUFFIXES):
+                skip.add(n)
+                continue
+            if p.is_file():
+                size = p.stat().st_size
+                if size > max_size:
+                    skip.add(n)
+                    excluded.append((rel, size))
+                else:
+                    n_files += 1
+                    total += size
+        return skip
+
+    shutil.copytree(src, dest, ignore=ignore, symlinks=False)
+
+    url = sh(["git", "remote", "get-url", "origin"], src)
+    commit = sh(["git", "rev-parse", "HEAD"], src)
+    cdate = sh(["git", "log", "-1", "--format=%cs"], src)
+    desc_path = find_description(src)
+    desc = parse_description(desc_path) if desc_path else {}
+    pkg = desc.get("Package", "")
+    ver = desc.get("Version", "")
+    lic = desc.get("License", "")
+    kind = "R package" if desc_path else "scripts / repository"
+    today = dt.date.today().isoformat()
+
+    lines = [
+        f"# {name} — vendored snapshot",
+        "",
+        f"- Upstream: {url}",
+        f"- Commit: `{commit}` ({cdate})",
+        f"- Kind: {kind}" + (f"; package `{pkg}` version {ver}" if pkg else ""),
+        f"- License (DESCRIPTION): {lic or 'see LICENSE file in the tree, if any'}",
+        f"- Snapshot taken: {today} by scripts/vendor_packages.py from borrowing_review/src/{name}",
+        f"- Scope: {scope}; used by review rows: {rows}",
+        f"- Role: {role}",
+        f"- Files copied: {n_files} ({total/1e6:.1f} MB). Excluded: `.git`, `docs/` (pkgdown), `.github`, and files above {max_size/1e6:.1f} MB.",
+        "",
+        "Do not edit files inside this folder: it is a snapshot. Fixes go into engines/ or codebase/methods/<row>/ with a note here.",
+    ]
+    if excluded:
+        lines += ["", "## Excluded files (above the size limit)", ""]
+        lines += [f"- `{rel}` ({size/1e6:.1f} MB)" for rel, size in sorted(excluded)]
+    (dest / "SOURCE.md").write_text("\n".join(lines) + "\n")
+    meta = {
+        "name": name, "scope": scope, "rows": rows, "role": role, "upstream": url, "commit": commit,
+        "commit_date": cdate, "kind": kind, "package": pkg, "version": ver, "license": lic,
+        "snapshot_date": today, "n_files": str(n_files), "mb": f"{total/1e6:.1f}",
+        "excluded": str(len(excluded)), "status": "snapshot",
+    }
+    (dest / "SOURCE.json").write_text(json.dumps(meta, indent=2) + "\n")
+    return meta
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--src", type=Path, default=DEFAULT_SRC)
+    ap.add_argument("--only", nargs="*", default=None)
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--max-size", type=int, default=1_500_000, help="bytes; larger files are listed in SOURCE.md and not copied")
+    a = ap.parse_args()
+    DEST.mkdir(parents=True, exist_ok=True)
+    names = a.only or list(PACKAGES)
+    lock = renv_lock_versions()
+    rows = []
+    for n in names:
+        if n not in PACKAGES:
+            print(f"unknown package {n}", file=sys.stderr)
+            return 2
+        m = snapshot(n, a.src, a.max_size, a.force)
+        m["renv_lock_version"] = lock.get(m.get("package") or n, "")
+        rows.append(m)
+        print(f"{m['status']:16s} {n:28s} {m.get('package','')} {m.get('version','')}  rows={m['rows']}  {m.get('mb','')}MB")
+    cols = ["name", "scope", "rows", "package", "version", "renv_lock_version", "kind", "upstream", "commit", "commit_date",
+            "snapshot_date", "n_files", "mb", "excluded", "license", "role", "status"]
+    with (DEST / "INDEX.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        for m in rows:
+            w.writerow({c: m.get(c, "") for c in cols})
+    print(f"\nINDEX written: {DEST / 'INDEX.csv'} ({len(rows)} entries)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

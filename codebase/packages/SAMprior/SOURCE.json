@@ -1,0 +1,18 @@
+{
+  "name": "SAMprior",
+  "scope": "kept",
+  "rows": "A8c;B4",
+  "role": "SAM prior (binary, continuous, exp survival) and PS-SAM",
+  "upstream": "https://github.com/pengyang0411/SAMprior",
+  "commit": "903e2e3b7b16c1eefc6a7e3e5a2cb526d67e820c",
+  "commit_date": "2026-04-27",
+  "kind": "R package",
+  "package": "SAMprior",
+  "version": "3.0.0",
+  "license": "GPL (>= 3)",
+  "snapshot_date": "2026-10-19",
+  "n_files": "55",
+  "mb": "0.6",
+  "excluded": "0",
+  "status": "snapshot"
+}

@@ -1,0 +1,64 @@
+{
+  "row_id": "A10",
+  "slug": "leap",
+  "method_id": "LEAP",
+  "name": "Latent exchangeability prior (LEAP)",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "hdbayes glm.leap / pwe.leap / aft.leap / curepwe.leap",
+      "kind": "cran",
+      "version": "0.2.0",
+      "url": "https://github.com/ethan-alt/hdbayes",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count",
+        "survival"
+      ],
+      "note": "only implementation; binary needs covariates (not identifiable for i.i.d. Bernoulli); CmdStan"
+    },
+    {
+      "name": "Alt et al. 2025 supplementary code",
+      "kind": "journal supplement",
+      "version": null,
+      "url": "https://doi.org/10.1093/biostatistics/kxaf021",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "not saved; doi.org redirects (302), publisher blocks curl (403)"
+    }
+  ],
+  "chosen": "hdbayes::glm.leap",
+  "chosen_reason": "Authors' package and the only implementation.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/hdbayes",
+  "confirm_status": "needs rockfish",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A10_leap/smoke_test.R",
+    "package_version": null,
+    "summary": "smoke status not_run on StevedeMBP.hsd1.md.comcast.net: hdbayes is not installed on this machine (needs CmdStan + cmdstanr + compiled models); run on Rockfish | hdbayes needs CmdStan (instantiate) and cannot be installed on this Mac; smoke_test.R is written for Rockfish and records not_run here."
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "None.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "binary": "i.i.d. Bernoulli without covariates is not identifiable — platform must not offer it",
+    "survival": "PWE per paper; AFT and cure-PWE software only (no paper)"
+  },
+  "todos": [
+    "run smoke_test.R on Rockfish",
+    "degenerate checks (gamma = 1 vs glm.pp a0 = 1; gamma ~ 0 vs glm.post)",
+    "record the identifiability constraint in the register support_boundaries (src/ owner)",
+    "obtain Alt 2025 supplement"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

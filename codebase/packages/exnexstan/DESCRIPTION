@@ -1,0 +1,29 @@
+Package: exnexstan
+Type: Package
+Title: Fit EXNEX models with Stan
+Version: 0.1.0
+Author: Maximilian Rohde
+Maintainer: Maximilian Rohde <maxdrohde@gmail.com>
+Description: R package for fitting Bayesian EXNEX models with Stan.
+    Based on the original paper "Robust exchangeability designs for early phase clinical trials with multiple strata" by Neuenschwander et al. 
+License: MIT + file LICENSE
+Encoding: UTF-8
+LazyData: true
+URL: https://github.com/maxdrohde/exnexstan
+BugReports: https://github.com/maxdrohde/exnexstan/issues
+RoxygenNote: 7.2.3
+Imports: 
+    cmdstanr,
+    dplyr,
+    fs,
+    gt,
+    rlang (>= 0.4.11),
+    stringr,
+    instantiate (>= 0.0.1)
+Suggests: 
+    roxygen2
+Roxygen: list(markdown = TRUE)
+Additional_repositories:
+    https://mc-stan.org/r-packages/
+Remotes:  
+    wlandau/instantiate

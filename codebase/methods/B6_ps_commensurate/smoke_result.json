@@ -1,0 +1,86 @@
+{
+  "row_id": "B6",
+  "chosen": "psBayesborrow",
+  "package": "psBayesborrow",
+  "package_version": "1.1.0",
+  "status": "ok",
+  "summary": "psmatch + commensurate.bin/.t2e ran (precompiled Stan). Binary log-OR mean: noborrow 0.346, fullborrow 0.655, normal0.5 0.542, cauchy2 0.386 (truth 0.588); flat-prior fits within 0.06 / 0.03 MLE-SE of glm; t2e log-HR noborrow -0.592, normal0.5 -0.547 (truth -0.357)",
+  "numbers": {
+    "n_CT": 100,
+    "n_CC": 50,
+    "n_ECpool": 300,
+    "n_EC_matched": 50,
+    "smd_before": {
+      "cov1": -0.25929163,
+      "cov2": -0.20152796,
+      "cov3": -0.13974013
+    },
+    "smd_after": {
+      "cov1": -0.12864493,
+      "cov2": -0.04039859,
+      "cov3": -0.1096933
+    },
+    "binary_logOR_mean": {
+      "noborrow": 0.34607413,
+      "fullborrow": 0.65492027,
+      "normal0.5": 0.54197886,
+      "cauchy2": 0.38581438
+    },
+    "binary_logOR_sd": {
+      "noborrow": 0.37932228,
+      "fullborrow": 0.33221298,
+      "normal0.5": 0.36822184,
+      "cauchy2": 0.38574639
+    },
+    "binary_reject": {
+      "noborrow": false,
+      "fullborrow": true,
+      "normal0.5": false,
+      "cauchy2": false
+    },
+    "binary_tau_sd_median": {
+      "normal0.5": 0.41596447,
+      "cauchy2": 1.11877752
+    },
+    "glm_logOR_noborrow": 0.32465074,
+    "glm_logOR_fullborrow": 0.66482146,
+    "check_noborrow_diff_in_mle_se": 0.05556821,
+    "check_fullborrow_diff_in_mle_se": 0.03050144,
+    "t2e_logHR_mean": {
+      "noborrow": -0.59192388,
+      "normal0.5": -0.54688203
+    },
+    "t2e_logHR_sd": {
+      "noborrow": 0.21259107,
+      "normal0.5": 0.20289015
+    },
+    "cox_logHR_noborrow": -0.60801828,
+    "divergent_transitions_binary": {
+      "noborrow": 0,
+      "fullborrow": 0,
+      "normal0.5": 24,
+      "cauchy2": 3
+    },
+    "divergent_transitions_t2e": {
+      "noborrow": 0,
+      "normal0.5": 27
+    },
+    "truth": {
+      "logOR": 0.58778666,
+      "logHR": -0.35667494
+    },
+    "mcmc": {
+      "chains": 2,
+      "iter": 600,
+      "warmup": 300,
+      "seeds": [101, 102]
+    }
+  },
+  "error": null,
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:54 EDT",
+  "runtime_s": 4.4
+}

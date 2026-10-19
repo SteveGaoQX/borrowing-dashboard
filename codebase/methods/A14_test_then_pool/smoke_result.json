@@ -1,0 +1,51 @@
+{
+  "row_id": "A14",
+  "chosen": "borrowengines::engine_test_then_pool (in-house)",
+  "package": "borrowengines",
+  "package_version": null,
+  "status": "ok",
+  "summary": "engine_test_then_pool: chi-square p = 0.0617 -> pooled, p_c = 0.3000, RD = 0.3000 (Newcombe 0.101 to 0.473); Viele 65/100 region at size 0.10: chisq 111-148, fisher 109-149 (paper 109-149)",
+  "numbers": {
+    "borrowengines_version": "0.1.0",
+    "chisq_p_value": 0.06166368,
+    "chisq_p_value_prop_test": 0.06166368,
+    "chisq_statistic": 3.49206349,
+    "pooled_chisq_alpha05": true,
+    "fisher_p_value": 0.1005194,
+    "pooled_fisher_alpha05": true,
+    "pooled_chisq_alpha10": false,
+    "historical_rate": 0.25,
+    "current_control_rate": 0.43333333,
+    "p_control": 0.3,
+    "p_control_wilson": [0.22229896, 0.39119861],
+    "p_treatment": 0.6,
+    "risk_difference": 0.3,
+    "risk_difference_newcombe": [0.10106747, 0.47257556],
+    "historical_n_pooled": 80,
+    "viele2014_region_size010_chisq": [111, 148],
+    "viele2014_region_size010_fisher": [109, 149],
+    "viele2014_region_paper": [109, 149],
+    "elastic_integrative_probe": {
+      "ran": true,
+      "psi": {
+        "p": 0.3364698,
+        "eff": 0.3364698,
+        "rt": 0.33647224,
+        "elastic": 0.3364698
+      },
+      "Tstat": 5.46585442e-25,
+      "n_messages": 82,
+      "distinct_messages": ["All treatments are the same, propensity set as 1", "no A = 1 cases; fitted outcome set to 0.0"],
+      "version": "1.0",
+      "verdict": "API does not fit test-then-pool with external controls: data.rwe must contain both arms (here A = 0 only, so the RWE propensity is set to 1 and the RWE treated-arm outcome model to 0), and the target is the HTE coefficient psi of a semiparametric model, not a pooled control rate or a risk difference"
+    },
+    "settings": "alpha_test 0.05 (also 0.10), test chisq (no continuity correction) and fisher; Wilson / Newcombe 95% intervals; seed 20261019"
+  },
+  "error": null,
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:46 EDT",
+  "runtime_s": 0.9
+}

@@ -1,0 +1,16 @@
+{
+  "row_id": "A10",
+  "chosen": "hdbayes::glm.leap",
+  "package": "hdbayes",
+  "package_version": null,
+  "status": "not_run",
+  "summary": "hdbayes is not installed on this machine (needs CmdStan + cmdstanr + compiled models); run on Rockfish",
+  "numbers": [],
+  "error": "hdbayes not installed here (CmdStan); run on Rockfish",
+  "where": "StevedeMBP.hsd1.md.comcast.net",
+  "platform": "aarch64-apple-darwin20",
+  "r_version": "R version 4.5.1 (2025-06-13)",
+  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
+  "date": "2026-10-19 19:48 EDT",
+  "runtime_s": 0
+}

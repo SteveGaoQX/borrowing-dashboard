@@ -1,0 +1,18 @@
+{
+  "name": "OncoBayes2",
+  "scope": "kept",
+  "rows": "A7",
+  "role": "Novartis; blrm_exnex (EXNEX)",
+  "upstream": "https://github.com/Novartis/OncoBayes2",
+  "commit": "b14ad9287b0ec31fdc5266d68dd0657bc2b4646c",
+  "commit_date": "2026-08-04",
+  "kind": "R package",
+  "package": "OncoBayes2",
+  "version": "0.10-0",
+  "license": "GPL (>=3)",
+  "snapshot_date": "2026-10-19",
+  "n_files": "177",
+  "mb": "0.9",
+  "excluded": "1",
+  "status": "snapshot"
+}

@@ -1,0 +1,11 @@
+package,version,file,sha256,source,bytes
+RBesT,1.12-0,RBesT_1.12-0.tar.gz,95dc0557c0a01115d8e97008b8e09281c3fe9d568afd878347d0e3cd2e761239,https://cloud.r-project.org/src/contrib/RBesT_1.12-0.tar.gz,774677
+BayesPPD,1.1.3,BayesPPD_1.1.3.tar.gz,5fc881411f15e31b62d337621cf2cdbc75246cdaba57dbd408171e1ad5df95b2,https://cloud.r-project.org/src/contrib/BayesPPD_1.1.3.tar.gz,108033
+NPP,0.7.0,NPP_0.7.0.tar.gz,85cf522eb1148bf158b83d5b21a54646d4e684861dcf99cc93db87101d000c3a,https://cloud.r-project.org/src/contrib/NPP_0.7.0.tar.gz,38772
+SAMprior,3.0.0,SAMprior_3.0.0.tar.gz,3e025bfc90f17ec207937e1065ecc1283345f70b8170aff9b0ca3b0daa64889f,https://cloud.r-project.org/src/contrib/SAMprior_3.0.0.tar.gz,240682
+psrwe,3.2-2,psrwe_3.2-2.tar.gz,7d1580a5aaa7fa5ec2fceb80d00a779b2ccd9010b3bcbed9f928fca71c2b51e0,https://cloud.r-project.org/src/contrib/psrwe_3.2-2.tar.gz,211911
+bayesDP,1.3.8,bayesDP_1.3.8.tar.gz,f830721f803bf882b23379b4820cbeb9e1b9b12609ae5c22bae4af4be699fa1f,https://cloud.r-project.org/src/contrib/bayesDP_1.3.8.tar.gz,1879067
+hdbayes,0.2.0,hdbayes_0.2.0.tar.gz,4fcf717025d37c7033a351ee4a47c3eaefe4b1803d4c51be85baf38620c4c094,https://cloud.r-project.org/src/contrib/hdbayes_0.2.0.tar.gz,484975
+psborrow2,0.0.5.1,psborrow2_0.0.5.1.tar.gz,4844bca376ba92644e1c9016522634661dcbe88fbd6373dae51183e79052461b,https://cloud.r-project.org/src/contrib/psborrow2_0.0.5.1.tar.gz,3546271
+BayesPPDSurv,1.0.5,BayesPPDSurv_1.0.5.tar.gz,6832d604dd0f1b9994c29548b680864a4d8d4e1d47c968f474d932913d828ba1,https://cloud.r-project.org/src/contrib/BayesPPDSurv_1.0.5.tar.gz,33776
+psBayesborrow,1.1.0,psBayesborrow_1.1.0.tar.gz,1608c105665f2068226d0948cfb11f9fb4c543ff0ac65a11bf6afabe675abccf,https://cloud.r-project.org/src/contrib/psBayesborrow_1.1.0.tar.gz,82420

@@ -1,0 +1,78 @@
+{
+  "row_id": "A15",
+  "slug": "model_averaging",
+  "method_id": null,
+  "name": "Model averaging / stacking over borrowing priors",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "hdbayes compute.ensemble.weights / sample.ensemble",
+      "kind": "cran",
+      "version": "0.2.0",
+      "url": "https://github.com/ethan-alt/hdbayes",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count",
+        "survival"
+      ],
+      "note": "BMA (bridge sampling), pseudo-BMA(+), stacking over hdbayes fits; no paper; CmdStan"
+    },
+    {
+      "name": "loo",
+      "kind": "cran",
+      "version": "2.10.1",
+      "url": "https://cran.r-project.org/package=loo",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count",
+        "survival"
+      ],
+      "note": "the routines hdbayes delegates to; installed in engines renv"
+    },
+    {
+      "name": "Schwartz, Ji & Wang 2026 SPx supplement",
+      "kind": "journal supplement",
+      "version": null,
+      "url": "https://doi.org/10.1002/sim.70567",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "a different method bundled in this row (categorical BMA over three prior components); not saved"
+    }
+  ],
+  "chosen": "hdbayes::compute.ensemble.weights + sample.ensemble",
+  "chosen_reason": "Only implementation of averaging over fitted borrowing priors; fits the component models itself with current-data pointwise log-likelihoods and delegates to loo.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/hdbayes",
+  "confirm_status": "needs rockfish",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A15_model_averaging/smoke_test.R",
+    "package_version": null,
+    "summary": "smoke status not_run on StevedeMBP.hsd1.md.comcast.net: hdbayes is not installed on this machine (CmdStan); only the closed-form loo-layer check ran (numbers$local_loo_check) | hdbayes needs CmdStan; smoke_test.R Part 2 is written for Rockfish. Part 1 (closed-form loo-layer check, not hdbayes) ran here."
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "None for hdbayes. Local loo-layer check (smoke Part 1): PSIS-LOO pseudo-BMA weights within 0.007 of exact-LOO weights; stacking weights differ by 0.24 but the stacking objective by 1.3e-5 (weights not identified on a single binary arm).",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "survival": "available via hdbayes PWE/AFT/cure fits; robust MAP cannot enter (no log-lik in glm.rmap, no survival rMAP)",
+    "all": "no paper for the hdbayes ensemble; row bundles two methods and should be split"
+  },
+  "todos": [
+    "split row into A15a (hdbayes ensemble) and A15b (Schwartz SPx); obtain SPx supplement",
+    "run Part 2 on Rockfish",
+    "hdbayes vs exact-LOO validation run",
+    "decide what the platform reports (stacked posterior, not weights)",
+    "no register entry: add one in src/dynborrow/register/methods.yaml if adopted (not edited here)"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

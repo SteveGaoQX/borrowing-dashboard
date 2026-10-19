@@ -1,0 +1,71 @@
+{
+  "row_id": "B8",
+  "slug": "mem_bart",
+  "method_id": null,
+  "name": "MEM + BART causal borrowing (Boatman, Vock, Koopmeiners 2021)",
+  "endpoints_in_scope": [
+    "continuous"
+  ],
+  "codebase_links": [
+    {
+      "name": "borrowr",
+      "kind": "cran",
+      "version": "0.2.0",
+      "url": "https://cran.r-project.org/package=borrowr",
+      "endpoints": [
+        "continuous"
+      ],
+      "note": "authors' package; pate(estimator = 'BART' or 'bayesian_lm'); GitHub mirror github.com/cran/borrowr"
+    },
+    {
+      "name": "jeffrey-boatman/asymmetric-borrowing-simulation",
+      "kind": "authors' scripts",
+      "version": "last push 2021-01-02",
+      "url": "https://github.com/jeffrey-boatman/asymmetric-borrowing-simulation",
+      "endpoints": [
+        "continuous"
+      ],
+      "note": "paper's simulation code (stated in arXiv 2003.09680); not cloned, content not inspected"
+    },
+    {
+      "name": "Stat Med supplement (Boatman 2021)",
+      "kind": "journal supplement",
+      "version": "2021",
+      "url": "https://doi.org/10.1002/sim.9114",
+      "endpoints": [],
+      "note": "PDF of ACIC simulation figures only, no code (local copy stat_ai/borrowing_review/papers/39_Boatman2021_supplement.pdf)"
+    }
+  ],
+  "chosen": "borrowr",
+  "chosen_reason": "The authors' own package and the only MEM implementation with covariates in the outcome model; CRAN binary runs here.",
+  "local_status": "saved",
+  "local_path": "codebase/packages/borrowr",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/B8_mem_bart/smoke_test.R",
+    "package_version": "0.2.0",
+    "summary": "pate(BART) ran: PATE 0.924 [0.640, 1.203] (truth 1.0); P(exchangeable) ec_ok 1.00, ec_bad 0.00; OLS primary-only 0.907; bayesian_lm on controls-only sources: error: 0 (non-NA) cases"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "None. The smoke test is a single simulated data set (PATE 0.924 vs truth 1.0; shifted source given posterior exchangeability ~0). No comparison with the paper's ACIC results or a second implementation yet.",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "binary": "pate() has no binary option; no paper",
+    "count": "none",
+    "survival": "none",
+    "bayesian_lm_controls_only": "estimator = 'bayesian_lm' errors when a supplemental source has only untreated patients (hybrid-control design)",
+    "bart_one_covariate_controls_only": "estimator = 'BART' errors with one covariate and a controls-only source"
+  },
+  "todos": [
+    "Clone and snapshot jeffrey-boatman/asymmetric-borrowing-simulation via scripts/vendor_packages.py (add to fetch_sources.sh first)",
+    "Reproduce one ACIC scenario cell of the paper",
+    "Guard or report the bayesian_lm controls-only failure and the one-covariate BART failure",
+    "Investigate the 'subscript out of bounds (index 0 >= vector size 0)' warnings from every BART fit",
+    "Decide whether B8 stays in version one (continuous only; A12 MEM is deferred)"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}

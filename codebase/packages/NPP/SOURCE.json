@@ -1,0 +1,18 @@
+{
+  "name": "NPP",
+  "scope": "kept",
+  "rows": "A2",
+  "role": "normalized power prior MCMC, analytic normalizing constants",
+  "upstream": "https://github.com/cran/NPP",
+  "commit": "9b48aa60ec480324ee81c3870771fb7c7febf996",
+  "commit_date": "2025-08-20",
+  "kind": "R package",
+  "package": "NPP",
+  "version": "0.7.0",
+  "license": "GPL (>= 2)",
+  "snapshot_date": "2026-10-19",
+  "n_files": "59",
+  "mb": "0.2",
+  "excluded": "0",
+  "status": "snapshot"
+}

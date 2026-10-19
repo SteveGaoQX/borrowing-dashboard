@@ -1,0 +1,18 @@
+{
+  "name": "PW-MEM",
+  "scope": "parked",
+  "rows": "B7",
+  "role": "PS-weighted MEM author scripts",
+  "upstream": "https://github.com/smartbenben/PW-MEM",
+  "commit": "ab1422eccc141719795add826883d899b638eb02",
+  "commit_date": "2024-04-07",
+  "kind": "R package",
+  "package": "",
+  "version": "",
+  "license": "",
+  "snapshot_date": "2026-10-19",
+  "n_files": "5",
+  "mb": "0.7",
+  "excluded": "0",
+  "status": "snapshot"
+}

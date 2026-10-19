@@ -1,0 +1,73 @@
+{
+  "row_id": "B9",
+  "slug": "tan_two_step",
+  "method_id": null,
+  "name": "Frequentist two-step hybrid control arm (Tan et al. 2022)",
+  "endpoints_in_scope": [
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "tan_exp_twostep (run_M6_TAN.R, MDS-1 reference)",
+      "kind": "in-house",
+      "version": "file 2026-07-24, sha256 5f8dd6ac",
+      "url": "stat_ai/master_dataset/reference/run_M6_TAN.R",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "exponential model in both steps, closed-form MLE; the model the paper used for its Section 3 simulations"
+    },
+    {
+      "name": "TAN_method (TAN_method.R, RWD_survival project)",
+      "kind": "in-house",
+      "version": "file 2026-04-02, md5 9e375d32",
+      "url": "stat_ai/tmp/reference/multi_type_data/R/func/TAN_method.R",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "Cox model in both steps (paper-named alternative); coxph with non-integer weights gives a robust SE by default"
+    },
+    {
+      "name": "run_exponential_twostep_simulation.R (StatsBench RDB_006)",
+      "kind": "in-house",
+      "version": "2026-07-03",
+      "url": "stat_ai/workspace 2/RDB_006_all-artifacts_codex_gpt-5.5_medium_seq20260703-082240_live/workspace/outputs/codes/run_exponential_twostep_simulation.R",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "agent-written harness with wrong baseline hazard, eps=0.5 continuity correction and fitted c; not a reference; not saved"
+    }
+  ],
+  "chosen": "tan_exp_twostep (in-house, MDS-1 reference run_M6_TAN.R)",
+  "chosen_reason": "The authors released no code. The paper's simulations used an exponential model in both steps (section 2.2.2); this function is that model in closed form, and an independently written implementation matched its MDS-1 output bit for bit on 22 columns (master_dataset/README.md).",
+  "local_status": "saved",
+  "local_path": "codebase/methods/B9_tan_two_step/code",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/B9_tan_two_step/smoke_test.R",
+    "package_version": "in-house file; survival 3.8.3",
+    "summary": "exp two-step: beta_ext -0.047 -> w 0.626, log-HR -0.517 (se 0.135, z -3.82); glm-Poisson refit agrees (|d beta| 3.1e-12, rel d se 8.1e-07); Cox two-step log-HR -0.498 (w 0.660)"
+  },
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "Implementation level, documented not re-run this round: MDS-1 M6_TAN reference answers (master_dataset/reference/answers/M6_TAN.csv, 25 reps x 3 settings) with tolerances (reference/tolerances.csv, M6_TAN rows); an independent re-implementation from the method description matched all 22 columns in strict mode (master_dataset/README.md); the closed form equals glm(poisson, offset) and survreg(dist='exponential') to 1e-10 (adapters/M6_TAN.md). The smoke test re-checks the glm equality (3e-12). NOT located: the Rockfish run that reproduces the paper's operating-characteristic anchors (power 0.885, max type I error 0.097) claimed in borrowing_methods_table.md row B9. | consolidation 2026-10-19: downgraded from 'validated' — no runs/<k>/ folder yet and the 2026-09-15 Rockfish validation run was not located; implementation-level checks only",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "binary": "no paper, no code; recipe is model-agnostic but c must be recalibrated",
+    "continuous": "no paper, no code",
+    "count": "no paper, no code",
+    "survival_weibull_pwe": "two-step with Weibull/PWE working models not written",
+    "covariates": "paper models are unadjusted; covariate balancing is a prerequisite, a covariate-adjusted two-step is not defined"
+  },
+  "todos": [
+    "locate or rerun the Rockfish paper-anchor reproduction (power 0.885 / type I 0.097, Web Appendix C) and save it as runs/1/",
+    "Locate the Rockfish run validated 2026-09-15 (paper anchors 0.885 / 0.097, Web Appendix C parameters, c = 8.25) and copy script + output into runs/; otherwise run task T3-8 of platform_todo_detail.md",
+    "Copy the MDS-1 M6 reference run into runs/1 with input, params, expected and CHECK.md",
+    "Wrap tan_exp_twostep as an engine and add a methods.yaml entry (no method_id yet)",
+    "If the Cox variant is exposed, pin robust = FALSE in coxph"
+  ],
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent"
+}
