@@ -1,7 +1,7 @@
 # Install the packages that the smoke tests in codebase/methods/*/ need into codebase/.library (git-ignored).
-# Mac rule (docs/ADR-002): never compile. CRAN packages are installed as binaries; GitHub-only packages are installed
+# Mac rule (this Mac only; docs/ADR-002, docs/HANDOFF.md item 8): never compile. CRAN packages are installed as binaries; GitHub-only packages are installed
 # from the snapshot in codebase/packages/<name>/ only when they have no src/ directory. Everything else is listed as
-# "needs rockfish". The outcome is written to codebase/LIBRARY_LOG.md (committed) so the status is visible.
+# "needs compilation" (Rockfish or any computer with a toolchain). The outcome is written to codebase/LIBRARY_LOG.md (committed) so the status is visible.
 #
 #   Rscript codebase/setup_library.R            # from the repository root
 #
@@ -34,7 +34,7 @@ note <- function(pkg, outcome, detail = "") log[[length(log) + 1]] <<- data.fram
 avail <- tryCatch(available.packages(type = "binary"), error = function(e) NULL)
 for (p in cran_wanted) {
   if (is_installed(p)) { note(p, "already installed", if (dir.exists(file.path(renv_lib, p))) "engines/renv" else "codebase/.library"); next }
-  if (is.null(avail) || !(p %in% rownames(avail))) { note(p, "no CRAN binary", "needs rockfish (or not on CRAN)"); next }
+  if (is.null(avail) || !(p %in% rownames(avail))) { note(p, "no CRAN binary", "needs a source build (or not on CRAN)"); next }
   res <- tryCatch({ install.packages(p, lib = lib, type = "binary", dependencies = c("Depends", "Imports", "LinkingTo"), quiet = TRUE); is_installed(p) }, error = function(e) FALSE)
   note(p, if (isTRUE(res)) "installed (binary)" else "binary install failed", "")
 }
@@ -51,7 +51,7 @@ for (p in names(github_wanted)) {
   src <- file.path(root, "codebase", "packages", github_wanted[[p]])
   if (!file.exists(file.path(src, "DESCRIPTION"))) { note(p, "no DESCRIPTION in snapshot", src); next }
   if (is_installed(p)) { note(p, "already installed", "codebase/.library"); next }
-  if (dir.exists(file.path(src, "src"))) { note(p, "has src/ (compiled code)", "needs rockfish"); next }
+  if (dir.exists(file.path(src, "src"))) { note(p, "has src/ (compiled code)", "needs compilation"); next }
   deps <- read_deps(file.path(src, "DESCRIPTION"))
   missing <- deps[!vapply(deps, is_installed, logical(1))]
   if (length(missing)) {

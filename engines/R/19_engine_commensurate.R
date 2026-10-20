@@ -1,6 +1,6 @@
 # Commensurate prior (psborrow2 formulation): one precision tau ties the current control log-odds to the external
 # control log-odds; the treatment effect is never borrowed. Primary engine: our own Stan program via rstan
-# (compiled once, cached next to the .stan file). Cross-check engine: psborrow2 (CmdStan; runs on Rockfish).
+# (compiled once, cached next to the .stan file). Cross-check engine: psborrow2 (CmdStan; runs wherever CmdStan is installed, e.g. Rockfish).
 
 # Compiled once per R session: a fresh stan_model() call per fit made rstan recompile ("recompiling to avoid crashing
 # R session") every time, about a minute each. Across processes the rds written by auto_write is reused when its DSO

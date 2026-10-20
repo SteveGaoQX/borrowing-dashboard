@@ -15,7 +15,7 @@ R comes from the shared conda environment `RWD_survival` (R 4.4.1); the project 
 - `run_envelope.slurm` — runs one configuration envelope through `engines/exec/run.R` (used by the remote runner).
 - `run_tests.slurm` — engine self-test + the full testthat suite with Stan enabled (rstan compiles on the node, psborrow2 runs
   through CmdStan). `sbatch rockfish/run_tests.slurm`; one file only: `sbatch --export=ALL,FILTER=commensurate rockfish/run_tests.slurm`.
-  This is the authoritative run of the Stan-dependent tests: the laptop skips them (`DYNBORROW_LOCAL_STAN` unset) and CI has no CmdStan.
+  This is where the Stan-dependent tests run today: the laptop skips them (`DYNBORROW_LOCAL_STAN` unset) and CI has no CmdStan; any computer with CmdStan can run them too.
 - `sync.sh` — copy the working tree to the cluster (tar over ssh; excludes virtualenvs, libraries, run outputs).
 - `backup.sh` / `backup.slurm` — Time-Machine-style daily snapshots of `/scratch4/yxu70/qgao13` into `~/backups/scratch4-qgao13/<stamp>/`
   (hard-linked against the previous snapshot, 14 kept, `latest` symlink). The Slurm job re-submits itself every 24 h; `scancel -n bd_backup` stops it.

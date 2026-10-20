@@ -47,7 +47,7 @@ PS / strata / budget machinery with B2 PSCL, which the platform already validate
 only code with a survival PS-integrated power prior, and the only one with independent numerical tests — Stan reference
 models in `tests/testthat/code_for_tte_tests_Stan.R` — which need Stan compilation, i.e. Rockfish). beastt is also run
 on the binary example because it is a genuinely different estimator (IPW + robust mixture vs strata + budget).
-psborrow2 needs CmdStan, so it is a Rockfish-only cross-check (T3).
+psborrow2 needs CmdStan, so it is a cross-check for Rockfish or any computer with CmdStan (T3).
 
 ## Smoke test
 

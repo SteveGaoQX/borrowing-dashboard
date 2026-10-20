@@ -23,7 +23,7 @@ Roychoudhury & Neuenschwander 2020 (A5 TODO T5-5), not a separate item.
 
 Plain-BHM code: RBesT `gMAP` (A5; runs here), hdbayes `glm.bhm` / `pwe.bhm` / `aft.bhm` / `curepwe.bhm` (CmdStan;
 Rockfish), historicalborrow (continuous, JAGS; installed and loadable here), historicalborrowlong (longitudinal,
-compiled Stan — needs Rockfish; https://github.com/wlandau/historicalborrowlong (200)).
+compiled Stan — needs compilation, not available on this Mac; https://github.com/wlandau/historicalborrowlong (200)).
 
 ## Which one we use, and why
 
@@ -84,7 +84,7 @@ estimates come from `fitted()`.
 |---|---|---|---|
 | binary | RBesT, hdbayes, OncoBayes2 (p = 1) | OncoBayes2, bhmbasket, exnexstan | not validated against the 2016 paper |
 | continuous | RBesT (gaussian), hdbayes, historicalborrow | none of the three candidates (EXNEX-normal paper only on arXiv per review table) | EXNEX continuous code |
-| count | RBesT (poisson), hdbayes | exnexstan (Poisson with exposure; cmdstanr) | needs Rockfish; p_mix bug |
+| count | RBesT (poisson), hdbayes | exnexstan (Poisson with exposure; cmdstanr) | needs CmdStan; p_mix bug |
 | survival | hdbayes `pwe/aft/curepwe.bhm` (PWE BHM leaves interval hazards independent) | Roychoudhury & Neuenschwander 2020 BUGS code (per-interval EXNEX) | = A5 T5-5 port |
 | covariates | hdbayes, historicalborrow, RBesT (study-level) | none (OncoBayes2 covariate = dose) | EXNEX with covariates (review: real gap) |
 

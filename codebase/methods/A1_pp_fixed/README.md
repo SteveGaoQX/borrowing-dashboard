@@ -46,7 +46,7 @@ cd /Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard && Rscrip
 Historical 20/80, current control 13/30, treatment 18/30, a0 = 0.5, Beta(1, 1) priors. Last result (2026-10-19, this
 Mac): status `ok`; control posterior Beta(24, 48), mean 0.3333, 95% CrI (0.2300, 0.4455); engine, BayesPPD 1.1.3 and
 StudyPrior 0.0.16 (`binom.PP.FIX` prior density) agree exactly (difference 0); P(p_t > p_c) = 0.9938 (exact integral).
-The hdbayes block is skipped here and runs on Rockfish (where its output is approximate by design: N(0, 10²) prior on
+The hdbayes block is skipped on this Mac and runs wherever CmdStan is installed, e.g. Rockfish (where its output is approximate by design: N(0, 10²) prior on
 the logit intercept instead of Beta(1, 1)). Runtime under 1 s.
 
 ## Endpoint gaps
@@ -61,7 +61,7 @@ the logit intercept instead of Beta(1, 1)). Runtime under 1 s.
 ## TODOs
 
 - T2 configurations C1–C4 and C8 (`platform_todo_detail.md` §5.1): closed-form cells and the three-package GLM
-  comparison (hdbayes, BayesPPD, psborrow2) at a0 ∈ {0, .25, .5, .75, 1}; C8 needs Rockfish.
+  comparison (hdbayes, BayesPPD, psborrow2) at a0 ∈ {0, .25, .5, .75, 1}; C8 needs CmdStan (Rockfish or any computer with CmdStan).
 - T3-7: psborrow2 `borrowing_fixed_power_prior('ext', w)` vs `borrowing_full('ext')` + weight column (Rockfish).
 - Run the hdbayes block of `smoke_test.R` on Rockfish and record the result.
 - Add continuous / count engines (closed form exists for normal known variance and Poisson-Gamma).

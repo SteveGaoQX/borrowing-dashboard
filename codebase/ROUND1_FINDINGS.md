@@ -9,7 +9,7 @@ table, defects in upstream packages, open decisions, and the questions they aske
 | | rows |
 |---|---|
 | smoke test `ok` on this Mac | A1, A2, A3a, A3b (in-house), A4 (psBayesborrow definition), A5, A6, A7, A8c, A11, A14, B1, B2, B3, B4, B5 (glm path only), B6, B8, B9, B10 |
-| `not_run` here, needs Rockfish (CmdStan) | A10 LEAP, A15 model averaging (hdbayes); the primary A4 engine and the Stan paths of B5 are also Rockfish-only |
+| `not_run` on this Mac, needs CmdStan (Rockfish or any computer with CmdStan) | A10 LEAP, A15 model averaging (hdbayes); the primary A4 engine and the Stan paths of B5 also need CmdStan |
 | no implementation exists anywhere | A8 elastic prior, A8b calibrated power prior (Steve's preliminary Claude version is not on this MacBook: not found under ~/Documents/Codex) |
 
 ## Corrections to `stat_ai/borrowing_review/borrowing_methods_table.md` (to apply there)
@@ -70,8 +70,8 @@ table, defects in upstream packages, open decisions, and the questions they aske
 ## Decisions taken when consolidating (Steve to confirm or overrule)
 
 1. `confirm_status` = "codebase confirmed" means the *chosen* code ran here, including in-house code (A3b, A14, B9) and an
-   alternate definition (A4 via psBayesborrow). The README of each such row says what ran; the primary Rockfish-only
-   engines are listed as TODO. Yao's column is about the code existing and running, not about which definition.
+   alternate definition (A4 via psBayesborrow). The README of each such row says what ran; the primary engines that
+   need CmdStan are listed as TODO. Yao's column is about the code existing and running, not about which definition.
 2. `simulation_validation_status` (revised 2026-10-19 evening, after the audit of Steve's own research code): `validated` = every endpoint that has code anywhere has a documented check: (a) the engines test-suite against a closed form, a second implementation or a published example; (b) the official package (the method authors' or the reference implementation) called in the standard way in one of our completed studies (WOW, T-RECS, multi_type); or (c) an in-house implementation checked against an independent implementation, the authors' code, a closed form or a published table, with the numbers recorded in the repository (smoke_result.json, MDS-1, own_projects/evidence). `partially validated` = true for some of those endpoints only; `not validated` = none (agreement between implementations without a reference, or runs without a check, do not count). Endpoints with no code anywhere are gaps, not validation failures. Round 2 turns every check into a re-runnable `runs/<k>/` folder (Yao's task 4).
 3. A8 / A8b keep `codebase_links` empty; related-but-different code (the-code-of-ECP README, NAPrior's elastic NAP) is
    listed in the README only.
@@ -105,7 +105,7 @@ table, defects in upstream packages, open decisions, and the questions they aske
   `nleqslv` (+ flexsurv, lsoda, mstate, muhaz, rstpm2) were installed as CRAN binaries. `com_a0.stan` needs migration
   to the current array syntax before the case-weighted commensurate variant can run.
 - **B6** is already registered as `PS_COMMENSURATE` (implementation_needed). psBayesborrow (matching, tau = SD) runs
-  here; psborrow2 (weights, tau = precision) is Rockfish-only; they are different models.
+  here; psborrow2 (weights, tau = precision) needs CmdStan; they are different models.
 - **B10**: the installed SelectiveIntegrative 2.0 comes from Gaochenyin/SelectiveIntegrative (head `c126485d`,
   installed 2025-07-21) and sits in the **system** R library, not `codebase/.library`; it includes `srEC_Surv`, so the
   survival code exists (a local copy was in `stat_ai/workspace 2/RDB_008_…`, now in `methods/B10_srec/code/`). The 0.5

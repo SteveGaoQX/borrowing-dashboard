@@ -37,7 +37,7 @@
   "chosen_reason": "Authors' package and the only implementation.",
   "local_status": "saved",
   "local_path": "codebase/packages/hdbayes",
-  "confirm_status": "needs rockfish",
+  "confirm_status": "needs CmdStan",
   "confirm_evidence": {
     "where": "mac",
     "date": "2026-10-19",
@@ -62,7 +62,7 @@
   "updated": "2026-10-19",
   "updated_by": "round-1 agent",
   "validation_by_endpoint": {
-    "binary": "not run: hdbayes (needs Rockfish); not identifiable for i.i.d. Bernoulli without covariates",
+    "binary": "not run: hdbayes (needs CmdStan); not identifiable for i.i.d. Bernoulli without covariates",
     "continuous": "not run: hdbayes",
     "survival": "not run: hdbayes"
   }

@@ -45,7 +45,7 @@
     }
   ],
   "chosen": "psBayesborrow",
-  "chosen_reason": "psborrow2 is the official route but needs CmdStan (Rockfish only); psBayesborrow ships precompiled Stan models and runs here. They use different tau parameterisations (psborrow2: precision; psBayesborrow: standard deviation) and different PS integration (weighting vs matching), so they are different models.",
+  "chosen_reason": "psborrow2 is the official route but needs CmdStan (not installed on this Mac); psBayesborrow ships precompiled Stan models and runs here. They use different tau parameterisations (psborrow2: precision; psBayesborrow: standard deviation) and different PS integration (weighting vs matching), so they are different models.",
   "local_status": "saved",
   "local_path": "codebase/packages/psBayesborrow",
   "confirm_status": "codebase confirmed",

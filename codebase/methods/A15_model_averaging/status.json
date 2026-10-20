@@ -50,7 +50,7 @@
   "chosen_reason": "Only implementation of averaging over fitted borrowing priors; fits the component models itself with current-data pointwise log-likelihoods and delegates to loo.",
   "local_status": "saved",
   "local_path": "codebase/packages/hdbayes",
-  "confirm_status": "needs rockfish",
+  "confirm_status": "needs CmdStan",
   "confirm_evidence": {
     "where": "mac",
     "date": "2026-10-19",
@@ -76,7 +76,7 @@
   "updated": "2026-10-19",
   "updated_by": "round-1 agent",
   "validation_by_endpoint": {
-    "binary": "not run: hdbayes ensemble (needs Rockfish); loo layer checked in the smoke test",
+    "binary": "not run: hdbayes ensemble (needs CmdStan); loo layer checked in the smoke test",
     "continuous": "not run",
     "survival": "not run"
   }

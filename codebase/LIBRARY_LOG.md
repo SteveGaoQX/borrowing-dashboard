@@ -30,7 +30,7 @@ Generated 2026-10-19 19:24 EDT by codebase/setup_library.R on StevedeMBP.hsd1.md
 | ElasticIntegrative | installed (pure-R source from snapshot) | 1.0 |  |
 | npowerPrioR | installed (pure-R source from snapshot) | 0.0.0.9000 |  |
 | exnexstan | dependency unavailable as binary |  | cmdstanr |
-| historicalborrowlong | has src/ (compiled code) |  | needs rockfish |
+| historicalborrowlong | has src/ (compiled code) |  | needs compilation |
 
 ## Additions by the round-1 agents (2026-10-19)
 

@@ -58,7 +58,7 @@
     "continuous": "contested: normal endpoint only as a theoretical device in Web Appendices B/C; unknown-variance handling and calibration not given (platform_todo_detail.md section 9 item 2)",
     "binary": "needs new derivation: discrete predictive makes Box's p-value degenerate (T6-1)",
     "count": "needs new derivation (T6-2)",
-    "stan_comparators": "com_cauchy.stan / com_a0.stan need cmdstanr + CmdStan: needs rockfish"
+    "stan_comparators": "com_cauchy.stan / com_a0.stan need cmdstanr + CmdStan (not on this Mac; Rockfish or any computer with CmdStan)"
   },
   "todos": [
     "Run smoke_test.R on Rockfish so the Stan commensurate comparator (02B-commensurate-prior.R, com_cauchy.stan) is also exercised",

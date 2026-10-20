@@ -20,7 +20,7 @@ library can be rebuilt without CRAN or GitHub.
 
 - `renv::status()` reports the project out of sync only because `cmdstanr` and `psborrow2` are referenced in
   `engines/R/19_engine_commensurate.R` but not installed on the Mac. That is by design (docs/ADR-002): both need
-  CmdStan and run on Rockfish. Nothing else is out of sync.
+  CmdStan, which this Mac does not install; they run on Rockfish or on any computer with CmdStan. Nothing else is out of sync.
 - Snapshot version vs. lockfile version differ for two engine packages: RBesT (snapshot 1.11-0 from the GitHub master of
   2026-08-04, lockfile 1.12-0) and psrwe (snapshot 3.2 from the author repository, lockfile 3.2-2). Layer 3 holds the
   lockfile versions; layer 2 is for reading. RBesT's GitHub tags stop at v1.9-0 and psrwe's repository has no tags, so
@@ -33,6 +33,10 @@ library can be rebuilt without CRAN or GitHub.
   on CRAN — see codebase/methods/A3a_eb_pp/README.md for how it was resolved.
 - Not vendored: generic infrastructure (rstan, StanHeaders, Rcpp, jsonlite, testthat, posterior, loo). They are pinned
   in `engines/renv.lock`; CRAN's Archive keeps every version.
+- Not vendored either: CmdStan itself (a compiler toolchain, not an R package). Rockfish uses CmdStan 2.40.0 with
+  cmdstanr 0.9.0 (`rockfish/README.md`); any other computer that runs the CmdStan-based packages should install the same
+  version (`cmdstanr::install_cmdstan(version = "2.40.0")`) and record it with the result. The snapshot freezes package
+  versions, not the machine: results may come from different computers as long as the packages come from this snapshot.
 
 ## How to rebuild the library with no network
 

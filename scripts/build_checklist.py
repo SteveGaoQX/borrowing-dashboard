@@ -45,7 +45,7 @@ LEGEND = [
     ("code_availability", "Kinds of code that exist for the method: CRAN, GitHub package, authors' scripts, journal supplement, in-house (ours)"),
     ("codebase_links", "Yao Zhao column 1. Up to three code bases, official / most used first: name (kind, version): link"),
     ("local_status", "Yao Zhao column 2. saved = the code is in our repository (codebase/packages snapshot, engines/, or codebase/methods/<row>/code with a SOURCE note); not saved = it is not"),
-    ("confirm_status", "Yao Zhao column 3. codebase confirmed = the chosen code ran on a small example (smoke test) on our machines; needs rockfish = it needs CmdStan / compilation and has not run here yet; not checked = nothing to run or not run"),
+    ("confirm_status", "Yao Zhao column 3. codebase confirmed = the chosen code ran on a small example (smoke test) on our machines; needs CmdStan = it needs CmdStan or another compile step that Steve's Mac does not have, so it has not run yet (Rockfish or any computer with CmdStan can confirm it); not checked = nothing to run or not run"),
     ("simulation_validation_status", "Yao Zhao column 4. validated = every endpoint that has code anywhere has a documented check: (a) the engines test-suite against a closed form, a second implementation or a published example; (b) the official package (the method authors' or the reference implementation) called in the standard way in one of our completed studies (WOW, T-RECS, multi_type); or (c) an in-house implementation checked against an independent implementation, the authors' code, a closed form or a published table, with the numbers recorded in the repository (smoke_result.json, MDS-1, own_projects/evidence). partially validated = true for some of those endpoints only; not validated = none (agreement between implementations without a reference, or runs without a check, do not count). Endpoints with no code anywhere are gaps, not validation failures. Round 2 turns every check into a re-runnable runs/<k>/ folder (Yao's task 4)"),
     ("validation_by_endpoint", "The same verdict endpoint by endpoint, with the kind of evidence: validated (check) / validated (package) / used, unchecked / used, flagged / defect found / not run (code exists, we have not run it) / no code (no implementation anywhere)"),
     ("own_project_use", "Where the method already runs in our own research code on Rockfish (~/research_project): WAIC_gated = WOW paper (Biometrics R1), RWD_survival = T-RECS survival paper, multi_type_data = Type I / II survival borrowing; endpoints; scale; strength of the correctness evidence (STRONG / MODERATE / WEAK)"),
@@ -208,7 +208,7 @@ def main() -> int:
     ws.append(COLS)
     for r in rows:
         ws.append([r.get(c, "") for c in COLS])
-    fill = {"codebase confirmed": "C6EFCE", "saved": "C6EFCE", "validated": "C6EFCE", "partially validated": "FFEB9C", "needs rockfish": "FFEB9C",
+    fill = {"codebase confirmed": "C6EFCE", "saved": "C6EFCE", "validated": "C6EFCE", "partially validated": "FFEB9C", "needs CmdStan": "FFEB9C",
             "not checked": "FFC7CE", "not saved": "FFC7CE", "not validated": "FFC7CE", "draft": "FFEB9C", "reviewed": "C6EFCE", "missing": "FFC7CE"}
     status_cols = {COLS.index(c) + 1 for c in ("local_status", "confirm_status", "simulation_validation_status", "metadata_status", "hyperparams_status")}
     paper_col, link_col = COLS.index("key_paper") + 1, COLS.index("key_paper_link") + 1

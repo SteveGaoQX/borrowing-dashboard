@@ -1,7 +1,7 @@
 """Download the exact-version CRAN source tarballs of the engine packages into codebase/packages/cran_tarballs/.
 
 Versions come from engines/renv.lock (the platform's pinned versions); packages that the Mac lockfile does not hold
-(hdbayes, psborrow2: CmdStan, Rockfish only) use the version in PINNED below. CRAN keeps every released version under
+(hdbayes, psborrow2: need CmdStan, not installed on this Mac) use the version in PINNED below. CRAN keeps every released version under
 src/contrib/Archive/<pkg>/, so this works after an upstream package is updated or removed from the main index.
 A MANIFEST.csv with SHA-256 sums is written next to the tarballs; `--check` verifies the existing files against it.
 

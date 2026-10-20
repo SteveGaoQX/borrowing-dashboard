@@ -37,7 +37,7 @@ res <- tryCatch({
   r_npp <- engine_npp_npp(ds, par_mc, est, ex)
   r_bp <- engine_npp_bayesppd(ds, par_mc, est, ex)
 
-  # 4. hdbayes (Rockfish only): log C(a0) on a grid by bridge sampling, then glm.npp. Logistic intercept with N(0, 10^2)
+  # 4. hdbayes (needs CmdStan: Rockfish or any computer with CmdStan): log C(a0) on a grid by bridge sampling, then glm.npp. Logistic intercept with N(0, 10^2)
   #    initial prior, so the numbers are close to but not equal to the Beta(1,1) reference by construction.
   hd <- list(status = "skipped", reason = "hdbayes / cmdstanr not installed here (CmdStan); run on Rockfish")
   if (requireNamespace("hdbayes", quietly = TRUE) && requireNamespace("cmdstanr", quietly = TRUE)) {

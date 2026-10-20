@@ -15,7 +15,7 @@
 | `get.loglik` | return pointwise log-likelihood (needed for A15 stacking) | FALSE | TRUE when the fit enters an ensemble | — |
 | `iter_warmup`, `iter_sampling`, `chains`, `...` | CmdStan sampling (seed via `seed =`) | 1000, 1000, 4 | increase if R-hat > 1.01 | — |
 
-## Settings used in the smoke test (Rockfish only; not run here)
+## Settings used in the smoke test (needs CmdStan; not run on this Mac)
 
 Simulated data with `set.seed(20261019)`: current 60 subjects (30/30), historical 230 controls, x ~ N(0,1),
 logit p = −1 + 0.8 x + 0.5 treat, 30% of historical subjects with intercept shift +1.5.

@@ -46,16 +46,18 @@ codebase/
 |---|---|---|
 | `codebase_links` | up to three `name (kind, version): url` | the most popular code for the method, official first: CRAN package, GitHub package, authors' scripts, journal supplement, in-house implementation |
 | `local_status` | `saved` / `not saved` | the chosen code (and the other candidates when they are small) is in `codebase/packages/` with SOURCE.md, is an in-house file in `engines/`, or is a copy in `methods/<row>/code/` with a SOURCE note (authors' supplement code, in-house scripts) |
-| `confirm_status` | `codebase confirmed` / `not checked` / `needs rockfish` | `smoke_test.R` ran the chosen code on a tiny example on this Mac (`codebase confirmed`), or it cannot run here (needs CmdStan / compilation / JAGS) and must be confirmed on Rockfish |
+| `confirm_status` | `codebase confirmed` / `not checked` / `needs CmdStan` | `codebase confirmed` = `smoke_test.R` ran the chosen code on a tiny example on a named machine (`confirm_where`: this Mac, Rockfish or a teammate's computer); `needs CmdStan` = the chosen code needs CmdStan or another compile step that this Mac does not have, so it has not run yet (it can be confirmed on Rockfish or any computer with CmdStan); `not checked` = not run yet |
 | `simulation_validation_status` | `validated` / `partially validated` / `not validated` | `validated` = every endpoint that has code anywhere has a documented check: (a) the engines test-suite against a closed form, a second implementation or a published example; (b) the official package (the method authors' or the reference implementation) called in the standard way in one of our completed studies (WOW, T-RECS, multi_type); or (c) an in-house implementation checked against an independent implementation, the authors' code, a closed form or a published table, with the numbers recorded in the repository (smoke_result.json, MDS-1, own_projects/evidence). `partially validated` = true for some of those endpoints only; `not validated` = none (agreement between implementations without a reference, or runs without a check, do not count). Endpoints with no code anywhere are gaps, not validation failures. Round 2 turns every check into a re-runnable `runs/<k>/` folder (Yao's task 4) |
 | `validation_by_endpoint` | per endpoint in scope: `validated` / `not validated` / `no code` + evidence | the same rule applied endpoint by endpoint, so a method validated for binary and continuous but with no survival code anywhere reads as such |
 | `own_project_use` | list of {project, file, commit, endpoints, scale, evidence, verdict} | where the method was already implemented and run in Steve's own research projects (WAIC_gated / WOW paper, RWD_survival / T-RECS, multi_type_data, on Rockfish `~/research_project/`): an implementation used in a completed simulation study with a documented check counts as validation evidence |
 | `metadata_status`, `hyperparams_status` | `draft` / `reviewed` / `missing` | task 2 and 3 documents |
 
-Rules that apply on this Mac: no R package compilation (the Mac toolchain cannot build Stan or Rcpp sources; see
-`docs/ADR-002-remote-execution-rockfish.md`). Smoke tests may install CRAN **binaries** (`type = "binary"`) or pure-R
+Rules that apply on this Mac (Steve's MacBook, not on other computers): no R package compilation (its toolchain cannot
+build Stan or Rcpp sources, `docs/HANDOFF.md` item 8, and `docs/ADR-002-remote-execution-rockfish.md` keeps CmdStan off
+the laptop). Smoke tests may install CRAN **binaries** (`type = "binary"`) or pure-R
 source packages into `codebase/.library`; anything with a `src/` directory that is not already in `engines/renv/library`
-is `needs rockfish`. The same `smoke_test.R` runs unchanged on Rockfish through `rockfish/env.sh`.
+needs compilation and cannot be confirmed here. The same `smoke_test.R` runs unchanged on Rockfish through
+`rockfish/env.sh`, or on any computer with a working toolchain and CmdStan (record that machine in `confirm_where`).
 
 ## status.json
 

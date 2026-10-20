@@ -24,4 +24,4 @@ grid of log C(a0) from `glm.npp.lognc` (bridge sampling) — its grid density is
 Historical 20/80, current control 13/30, treatment 18/30; `a0_prior = Beta(1, 1)`, control and treatment initial priors
 Beta(1, 1); `grid_size = 2001`; package engines `mcmc = list(n_iter = 2000, burnin = 500)`;
 `execution = list(seed = 20261019, n_draws = 2000, credible_level = 0.95)`; NPP `MCMCmethod = "IND"`; BayesPPD slice
-width 0.1. hdbayes block (Rockfish only): 21-point a0 grid, `glm.npp.lognc` 500 + 500 iterations, `glm.npp` 500 + 1000, one chain.
+width 0.1. hdbayes block (needs CmdStan; not run on this Mac): 21-point a0 grid, `glm.npp.lognc` 500 + 500 iterations, `glm.npp` 500 + 1000, one chain.

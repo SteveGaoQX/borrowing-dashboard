@@ -42,7 +42,7 @@ res <- tryCatch({
   # exact P(p_t > p_c) under the closed form, by 1-D integration
   pr_sup <- integrate(function(p) dbeta(p, a_cf, b_cf) * pbeta(p, 1 + xt, 1 + nt - xt, lower.tail = FALSE), 0, 1)$value
 
-  # 5. hdbayes (Rockfish only). Logistic intercept-only model; hdbayes puts N(0, 10^2) on the intercept, not Beta(1,1),
+  # 5. hdbayes (needs CmdStan: Rockfish or any computer with CmdStan). Logistic intercept-only model; hdbayes puts N(0, 10^2) on the intercept, not Beta(1,1),
   #    so agreement is approximate by design (trap 1 in platform_todo_detail.md section 5.1).
   hd <- list(status = "skipped", reason = "hdbayes / cmdstanr not installed here (CmdStan); run on Rockfish")
   if (requireNamespace("hdbayes", quietly = TRUE) && requireNamespace("cmdstanr", quietly = TRUE)) {

@@ -22,5 +22,5 @@ Package-specific settings that matter when cross-checking (not used by the engin
 
 Historical control 20/80, current control 13/30, treatment 18/30; `a0 = 0.5`; Beta(1, 1) control initial prior and
 treatment prior; `execution = list(seed = 20261019, n_draws = 20000, credible_level = 0.95)`; StudyPrior
-`binom.PP.FIX(x = 20, n = 80, d = 0.5)`; hdbayes block (Rockfish only): `glm.pp(y ~ 1, binomial("logit"),
+`binom.PP.FIX(x = 20, n = 80, d = 0.5)`; hdbayes block (needs CmdStan; not run on this Mac): `glm.pp(y ~ 1, binomial("logit"),
 a0.vals = 0.5, iter_warmup = 500, iter_sampling = 500, chains = 1, seed = 20261019)`.

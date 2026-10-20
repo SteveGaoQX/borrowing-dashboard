@@ -1,6 +1,6 @@
 source(file.path(dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1]))), "..", "..", "smoke_env.R"))
 # A15 model averaging / stacking over borrowing priors — smoke test of hdbayes::compute.ensemble.weights +
-# hdbayes::sample.ensemble (CmdStan via instantiate: cannot run on this Mac; correct as written for Rockfish).
+# hdbayes::sample.ensemble (CmdStan via instantiate: cannot run on this Mac; correct as written for Rockfish or any computer with CmdStan).
 #
 # Part 1 (runs everywhere, does NOT exercise hdbayes): a closed-form check of the loo layer hdbayes delegates to.
 #   compute.ensemble.weights(type = "stacking" | "pseudobma" | "pseudobma+") calls loo::loo() on each fit's pointwise

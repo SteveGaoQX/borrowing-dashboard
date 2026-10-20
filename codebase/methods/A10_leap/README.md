@@ -28,8 +28,8 @@ cd /Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard
 Rscript codebase/methods/A10_leap/smoke_test.R      # here: writes status "not_run" immediately
 ```
 
-On this Mac the script records `not_run` ("hdbayes not installed here (CmdStan); run on Rockfish"). On Rockfish it
-simulates a current trial (30 control + 30 treated) and 230 historical controls with a continuous covariate x
+On this Mac the script records `not_run` ("hdbayes not installed here (CmdStan); run on Rockfish"). On Rockfish (or any
+computer with CmdStan) it simulates a current trial (30 control + 30 treated) and 230 historical controls with a continuous covariate x
 (logit p = −1 + 0.8 x + 0.5 treat; 30% of historical subjects shifted by +1.5 on the intercept) and fits
 `glm.leap(y ~ treat + x, binomial, K = 2)` with 2 chains × (500 warmup + 500 draws), seed 20261019; it reports the
 posterior of γ = `probs[1]` against the simulated exchangeable fraction (≈ 0.7) and the treatment coefficient.
@@ -46,7 +46,7 @@ is not identified (Alt et al. 2024) — a platform design constraint (review pla
 | count | ✓ (Poisson GLM; paper has only an illustrative Poisson example) | not validated |
 | survival | ✓ PWE (paper: Alt 2025), AFT and cure-PWE (software only, no paper) | not validated; AFT/cure have no published definition |
 
-Nothing runs here; all checks need Rockfish.
+Nothing runs on this Mac; all checks need CmdStan (Rockfish or any computer with CmdStan).
 
 ## TODO
 
