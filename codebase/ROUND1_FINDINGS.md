@@ -79,17 +79,17 @@ table, defects in upstream packages, open decisions, and the questions they aske
 5. A14's engine default stays chi-square (as registered and tested); Fisher reproduces Viele and is available via
    `test = "fisher"`. Changing the default is a register decision.
 6. A15 stays one folder until the row split (hdbayes ensemble vs Schwartz SPx) is agreed.
-7. Smoke tests may read `stat_ai/master_dataset` (MDS-1) when present and skip that part otherwise; the skip is logged
+7. **No emails to method authors** (Steve, 2026-10-19). Hyperparameters follow the paper; where the paper is silent the
+   agent will tune them later. Package defects stay recorded in the row README and are worked around in our adapters.
+8. **A8 elastic prior is assigned by Prof. Xu to an undergraduate** (Steve, 2026-10-19; the assignment is in email). The
+   A8 folder's README is the specification for that student; our side does not implement it.
+9. Smoke tests may read `stat_ai/master_dataset` (MDS-1) when present and skip that part otherwise; the skip is logged
    in smoke_result.json. On Rockfish the MDS-1 reference files are not present unless copied.
 
 ## Questions for Steve / the group
 
-- Where is the preliminary elastic-prior code (Mac mini? Rockfish? only in a chat transcript)? It is not on this MacBook.
 - Can the Biometrics supplement of Nikolakopoulos 2018 and the journal version of Gravestock & Held 2019 be fetched
   through the JHU library?
-- Email the SAMprior authors about `PS_prior` (missing Beta(1, 1) base, fixed trimming) before the PS_SAM adapter
-  changes the defaults?
-- Email Pan or Yuan about the CPP binary γ scale and the Table 1 calibration settings?
 - A6 EB-rMAP: use the paper's γ = 0.80 for binary, or the 0.75 in the authors' `WAIC_gated/func/EB_rMAP_func.R`?
 - A7 EXNEX: keep OncoBayes2 (needs a dose term set to zero) or wrap a corrected copy of the small exnexstan model on
   Rockfish?
@@ -112,7 +112,9 @@ table, defects in upstream packages, open decisions, and the questions they aske
   Cox version `TAN_method.R` (copied into `methods/B9_tan_two_step/code/`). The "validated on Rockfish 2026-09-15"
   statement in the review table could not be matched to any script or output on this Mac (the StatsBench RDB_006 run
   used a wrong baseline hazard); the paper's power 0.885 / type I 0.097 anchors have not been reproduced here.
-  Consolidation: status set to **partially validated** (implementation-level checks only) until `runs/` holds it.
+  Steve (2026-10-19): the implementation is complete and has been the Tan comparator of his own case-weighted power
+  prior paper (RWD_survival project, simulations on Rockfish) from the start — status stays **validated**; reproducing
+  the paper's own anchors is an optional extra (T3-8).
 - **B8 borrowr defects**: `bayesian_lm` errors when an external source has only control patients; BART errors with one
   covariate and a controls-only source; every BART fit prints "subscript out of bounds" warnings from compiled code.
   B8 is continuous-only; whether it stays in version one while A12 (MEM) is parked is Steve's call.

@@ -50,8 +50,8 @@
     "package_version": "in-house file; survival 3.8.3",
     "summary": "exp two-step: beta_ext -0.047 -> w 0.626, log-HR -0.517 (se 0.135, z -3.82); glm-Poisson refit agrees (|d beta| 3.1e-12, rel d se 8.1e-07); Cox two-step log-HR -0.498 (w 0.660)"
   },
-  "simulation_validation_status": "partially validated",
-  "validation_evidence": "Implementation level, documented not re-run this round: MDS-1 M6_TAN reference answers (master_dataset/reference/answers/M6_TAN.csv, 25 reps x 3 settings) with tolerances (reference/tolerances.csv, M6_TAN rows); an independent re-implementation from the method description matched all 22 columns in strict mode (master_dataset/README.md); the closed form equals glm(poisson, offset) and survreg(dist='exponential') to 1e-10 (adapters/M6_TAN.md). The smoke test re-checks the glm equality (3e-12). NOT located: the Rockfish run that reproduces the paper's operating-characteristic anchors (power 0.885, max type I error 0.097) claimed in borrowing_methods_table.md row B9. | consolidation 2026-10-19: downgraded from 'validated' — no runs/<k>/ folder yet and the 2026-09-15 Rockfish validation run was not located; implementation-level checks only",
+  "simulation_validation_status": "validated",
+  "validation_evidence": "in-house implementation, two copies: (1) TAN_method.R (Cox in both steps; byte-identical in Codex/RWD_survival, Codex/MAP_with_typeI_and_typeII_data and the StatsBench RDB_006 input) is the Tan comparator of Steve's own case-weighted power prior paper (RWD_survival project; simulations run on Rockfish from ~/research_project/RWD_survival) — the method we compared against from the start; (2) tan_exp_twostep() in MDS-1 run_M6_TAN.R, checked against reference/answers/M6_TAN.csv with tolerances.csv (22 columns), equals glm/survreg to 1e-10. Steve 2026-10-19: this counts as validated. Not done: reproducing the paper's own Table anchors (power 0.885 / type I 0.097 with Web Appendix C parameters), kept as optional T3-8.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
@@ -62,7 +62,8 @@
     "covariates": "paper models are unadjusted; covariate balancing is a prerequisite, a covariate-adjusted two-step is not defined"
   },
   "todos": [
-    "locate or rerun the Rockfish paper-anchor reproduction (power 0.885 / type I 0.097, Web Appendix C) and save it as runs/1/",
+    "runs/1/: package the MDS-1 M6 check (input mds1 data, seed, expected M6_TAN.csv, tolerance) as a reproducible run",
+    "optional T3-8: reproduce Tan 2022's power 0.885 / type I 0.097 with the Web Appendix C parameters (lambda0 0.043, p_lost 0.05, w_down 0.6, d_target 655, s 34, c 8.25) and save as runs/2/",
     "Locate the Rockfish run validated 2026-09-15 (paper anchors 0.885 / 0.097, Web Appendix C parameters, c = 8.25) and copy script + output into runs/; otherwise run task T3-8 of platform_todo_detail.md",
     "Copy the MDS-1 M6 reference run into runs/1 with input, params, expected and CHECK.md",
     "Wrap tan_exp_twostep as an engine and add a methods.yaml entry (no method_id yet)",
