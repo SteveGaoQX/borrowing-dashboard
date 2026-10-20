@@ -2,7 +2,7 @@
 
 One row per method folder: the method and its key papers (codebase/PAPERS.json), Yao Zhao's four status columns
 (codebase links, local status, confirm status, simulation validation status), validation per endpoint, where the method
-already runs in Steve's own research projects, then the details (chosen code, evidence, gaps and to-dos per endpoint).
+the details (chosen code, evidence, gaps and to-dos per endpoint), and last where the method already runs in Steve's own projects.
 Parked rows are appended from codebase/parked/README.md with scope = parked (Chinese notes from parked/notes_zh.json).
 
 Since 2026-10-20 (Steve) the explanatory cells are plain-language Chinese, gaps and to-dos have one column per endpoint
@@ -34,17 +34,18 @@ OUT_CSV = REPO / "codebase" / "CHECKLIST.csv"
 OUT_XLSX = REPO / "codebase" / "CHECKLIST.xlsx"
 ENDPOINTS = ("binary", "continuous", "survival")
 
-# reading order: what the method is -> its paper -> Yao Zhao's four columns -> our own evidence -> details
+# reading order: what the method is -> its paper -> Yao Zhao's four columns -> details -> Steve's own projects (last)
 COLS = ["row_id", "scope", "name", "key_paper", "key_paper_citation", "key_paper_link", "other_papers",
         "code_availability", "codebase_links",
         "local_status", "confirm_status", "simulation_validation_status",
-        "validation_by_endpoint", "own_project_use",
+        "validation_by_endpoint",
         "endpoints_in_scope", "method_id", "chosen", "chosen_reason", "local_path", "folder",
         "confirm_where", "confirm_date", "confirm_summary", "validation_evidence",
         "metadata_status", "hyperparams_status",
         "gap_binary", "gap_continuous", "gap_survival",
         "todo_binary", "todo_continuous", "todo_survival", "todo_general",
-        "notes", "updated", "updated_by"]
+        "notes", "updated", "updated_by",
+        "own_project_use"]  # last column since 2026-10-20 (Steve): supporting detail, its key points are in validation_evidence
 
 LABEL_ZH = {
     "row_id": "编号", "scope": "范围", "name": "方法", "key_paper": "关键论文", "key_paper_citation": "论文出处",
@@ -74,7 +75,6 @@ LEGEND = [
     ("confirm_status", "Yao Zhao 定的第 3 列，回答“这份代码我们自己跑通过吗”，不回答结果对不对。codebase confirmed 表示我们在某台写明的机器上用一个小例子跑通了选定的代码，机器写在“确认机器”一列。needs CmdStan 表示这份代码需要 CmdStan 或者需要编译，Steve 的 Mac 上没有，所以还没跑过；它可以在 Rockfish 或任何装了 CmdStan 的电脑上确认。not checked 表示还没有可跑的代码，或者还没跑。"),
     ("simulation_validation_status", "Yao Zhao 定的第 4 列，回答“结果对不对”。validated 表示每个有代码的终点都有成文的核对，满足下面三条之一：(a) 平台的测试集拿它和闭式解、第二个独立实现或论文里的例子对上了；(b) 官方包（方法作者的，或公认的参考实现）以标准方式在我们已完成的研究里用过，比如 WOW、T-RECS、multi_type；(c) 我们自己写的实现和独立实现、作者代码、闭式解或论文表格对上了，而且数字记在仓库里。partially validated 表示只有部分终点满足。not validated 表示都不满足。两个实现互相一致但没有参照，或者只是跑过没核对，都不算验证。某个终点哪里都没有代码，算缺口，不算验证失败。"),
     ("validation_by_endpoint", "上一列按终点拆开写。validated (check) 表示按 (a) 或 (c) 核对过；validated (package) 表示按 (b) 官方包在我们的研究里用过；used, unchecked 表示我们用过但没核对；used, flagged 表示用过而且发现了需要注意的问题；defect found 表示发现了缺陷；not run 表示有代码但我们没跑过；no code 表示哪里都没有实现。每一格的具体依据写在“验证依据”一列。"),
-    ("own_project_use", "这个方法在 Steve 自己的研究代码里有没有用过、用的什么代码、规模多大、算不算验证。项目对应关系：WAIC_gated 是 WOW 论文，RWD_survival 是 T-RECS 论文，multi_type_data 是多类型生存数据借用，RWD_lang 是和 Lang Lang 合作的连续终点研究，RWD_two_steps 是 2024 年的生存一类错误研究。代码副本和证据在 codebase/own_projects/。"),
     ("endpoints_in_scope", "这个方法在我们平台上要覆盖哪些终点。标准是这个方法在这个终点上有定义：论文里有，或者有人写过代码。它不管我们现在有没有代码；有定义但还没代码的终点，会在对应的“缺口”列里写出来。count 终点按 2026-10-19 的决定不放进第一版，所以表里不显示。"),
     ("method_id", "方法在平台登记表 src/dynborrow/register/methods.yaml 里的编号。登记表决定 dashboard 能运行哪些方法，只有状态为 ready 的方法能运行。空着表示还没登记。"),
     ("chosen", "第一轮之后保留的那一个实现。第二轮会再核对这个选择。"),
@@ -89,6 +89,7 @@ LEGEND = [
     ("todo_general", "不属于某一个终点的事，比如重新存一份包的快照、在登记表里加条目、整理 runs/ 文件夹。"),
     ("notes", "其他需要知道的事。"),
     ("updated / updated_by", "这一行最后一次修改的日期和来源。以后谁改了这一行，请写“名字 + 做了什么”。"),
+    ("own_project_use", "放在最后一列。这个方法在 Steve 自己的研究代码里有没有用过、用的什么代码、规模多大、算不算验证。项目对应关系：WAIC_gated 是 WOW 论文，RWD_survival 是 T-RECS 论文，multi_type_data 是多类型生存数据借用，RWD_lang 是和 Lang Lang 合作的连续终点研究，RWD_two_steps 是 2024 年的生存一类错误研究。代码副本和证据在 codebase/own_projects/。"),
 ]
 
 TASKS = [
