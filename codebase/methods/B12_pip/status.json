@@ -1,0 +1,79 @@
+{
+  "row_id": "B12",
+  "slug": "pip",
+  "method_id": null,
+  "name": "PIP: mixture prior against prior-data conflict (Egidi, Pauli & Torelli 2022)",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous"
+  ],
+  "codebase_links": [
+    {
+      "name": "PIP_functions.R (WOW competitor)",
+      "kind": "in-house",
+      "version": "WAIC_gated dd676e87",
+      "url": "codebase/methods/B12_pip/code/steve_waic_gated/PIP_functions.R",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "note": "organised by an AI assistant from code Steve was given (Steve, 2026-10-19)"
+    },
+    {
+      "name": "Egidi et al. 2022 supplement R / Stan code",
+      "kind": "journal supplement",
+      "version": "2020",
+      "url": "https://doi.org/10.1002/cjs.11637",
+      "endpoints": [
+        "regression (normal, logistic)"
+      ],
+      "note": "copy in code/authors_supplement/"
+    }
+  ],
+  "chosen": "PIP_functions.R (WOW, in-house)",
+  "chosen_reason": "the code behind the WOW PIP results; no package exists; checked against exact p-values and the authors' closed form",
+  "local_status": "saved",
+  "local_path": "codebase/methods/B12_pip/code/",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "StevedeMBP.hsd1.md.comcast.net",
+    "date": "2026-10-20 09:33 EDT",
+    "command": "Rscript codebase/methods/B12_pip/smoke_test.R",
+    "package_version": "RBesT 1.12.0",
+    "summary": "binary psi exact 0.00 / 0.24, MC median 0.00 / 0.16 (within one grid step in 100% / 10% of 20 seeds); normal psi exact 0.00 / 0.05, MC median 0.00 / 0.05; authors' closed form reproduced to 1.1e-14"
+  },
+  "simulation_validation_status": "partially validated",
+  "validation_by_endpoint": {
+    "binary": "used, flagged: rule correct, but the Monte Carlo p-value (S = 2000) with first-passing selection picks a smaller psi than the exact rule under conflict (24/30: median 0.16 vs exact 0.24)",
+    "continuous": "validated (check): matches the exact HPD-type p-value rule (0 / 0.05 vs Monte Carlo 0 / 0.04-0.05); the exact reference equals the authors' closed form to 1e-14"
+  },
+  "validation_evidence": "smoke_result.json (2026-10-19): exact beta-binomial and mixture-CDF references, authors' priorconflictcheck.R closed form, conjugate posterior check",
+  "own_project_use": [
+    {
+      "project": "WAIC_gated (WOW paper, Biometrics R1)",
+      "file": "rockfish:~/research_project/WAIC_gated/func/PIP_functions.R; copy codebase/methods/B12_pip/code/steve_waic_gated/",
+      "commit": "dd676e87",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "scale": "all WOW simulations (added at R1)",
+      "evidence": "binary Monte Carlo selection biased under conflict; continuous agrees with the exact rule",
+      "verdict": "MODERATE (continuous), flagged (binary)"
+    }
+  ],
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "binary": "exact computation available; Monte Carlo version biased under conflict",
+    "survival": "not defined",
+    "count": "not defined"
+  },
+  "todos": [
+    "platform adapter with the exact binary p-value (WOW file unchanged)",
+    "save the four checks as runs/1-4/"
+  ],
+  "notes": "reopened from parked 2026-10-19 (Steve)",
+  "updated": "2026-10-19",
+  "updated_by": "B12 reopening"
+}

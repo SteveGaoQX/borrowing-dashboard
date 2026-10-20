@@ -1,0 +1,13 @@
+beca43b8473572a37b7de9d686b120d4 4.1 logistic regression.R.R
+703f1a13d6df52117603025a3b2d3c1d 4.2 bioassay experiment.R
+cf9e27da665701e2e9aa0e14f6aece11 4.3 Multiple linear regresssion.R
+e2778330c3cccf6799e84ed35c2dbea5 bioassay_function.R
+68e34a489ff5d7bb37497e9555438514 priorconflictcheck.R
+7ad9c093e3e1f6111f2f613f9e58029c prostate.stan
+1f4de93a1f80d962fa07f9c93457aec4 prostate_function.R
+593e0b9aab412bf7e8a96b2f3366fde1 prostate_mix.stan
+2a78df0c6748de2a83fe8c58c9e0408a racine.stan
+b09695f6ec280b45b4baa6316e5f99fa racine_mix.stan
+7881cbbd2a21a722dcdf7825172194d7 separation.stan
+87c021f2a0f04fb4ed37cf7d16a1f36e separation_function.R
+f17777a59957161787f663617cc9733f separation_mix.stan

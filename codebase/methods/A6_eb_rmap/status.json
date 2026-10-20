@@ -23,6 +23,17 @@
       "note": "authors' package (not on CRAN), pure R on RBesT; survival = exponential (Poisson-gamma)"
     },
     {
+      "name": "EB_rMAP_func.R (Steve's WOW copy)",
+      "kind": "in-house",
+      "version": "WAIC_gated dd676e87",
+      "url": "codebase/methods/A6_eb_rmap/code/steve_waic_gated/EB_rMAP_func.R",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "note": "near line-by-line the authors' EB_rMAP(); binary identical, continuous predictive uses the vague prior's SD"
+    },
+    {
       "name": "EB_rMAP scripts",
       "kind": "authors' scripts",
       "version": "commit ff85dfc (2023-05-04)",
@@ -33,22 +44,12 @@
         "survival"
       ],
       "note": "paper simulation code (01-Sim_Bin.R, 02-Sim_Normal.R, 03-Sim_TTE.R)"
-    },
-    {
-      "name": "MDS-1 M2 reference script",
-      "kind": "in-house",
-      "version": "2026-07",
-      "url": "stat_ai/master_dataset/reference/run_M2_EBrMAP.R (local)",
-      "endpoints": [
-        "binary"
-      ],
-      "note": "deterministic beta-branch reference with pinned MAP prior and tolerances"
     }
   ],
-  "chosen": "EBrmap",
-  "chosen_reason": "Authors' own implementation covering all four endpoints of the paper's Table 1; pure R, installs from the snapshot and runs on the Mac.",
+  "chosen": "EBrmap::EB_rMAP (authors); Steve's WOW copy saved alongside (identical for binary)",
+  "chosen_reason": "the authors' function is the reference; Steve's WOW copy equals it exactly for binary and differs for continuous only when the vague prior's SD differs from the data sigma",
   "local_status": "saved",
-  "local_path": "codebase/packages/EBrmap; codebase/packages/EB_rMAP_scripts",
+  "local_path": "codebase/packages/EBrmap (authors); codebase/methods/A6_eb_rmap/code/steve_waic_gated/EB_rMAP_func.R (WOW copy)",
   "confirm_status": "codebase confirmed",
   "confirm_evidence": {
     "where": "mac",
@@ -57,8 +58,8 @@
     "package_version": "1.0",
     "summary": "smoke status ok on StevedeMBP.hsd1.md.comcast.net: EB_rMAP + wEB ran (binary); vague weight at y=13/30 is 0.71 (independent recheck 0.71); posterior p_c mean 0.409"
   },
-  "simulation_validation_status": "not validated",
-  "validation_evidence": "None against a trusted reference yet. MDS-1 M2 (answers + tolerances) exists but re-implements the same beta branch on the same RBesT calls; the smoke test's independent grid search for the observed y agrees (w = 0.71).",
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "compare_steve_vs_authors.R / compare_result.json (2026-10-19): binary identical; continuous differs when vague SD != sigma",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
@@ -67,6 +68,7 @@
     "continuous": "grid over y_range (nearest grid point)"
   },
   "todos": [
+    "continuous: validate the authors' normal branch against the paper (Zhang et al. 2023) before using it as the reference; the WOW copy needs sigma(rmap) in preddist when the vague SD differs from sigma",
     "binary validation target: Zhang et al. 2023 Table 3 (gamma = 0.80); TTE: Table 4 (gamma = 0.75) — audit 2026-10-19",
     "reproduce the paper's TTE results (vignette TTE.Rmd / 03-Sim_TTE.R; review T3-5 / register say Table 3 for binary (gamma = 0.80); Table 4 is the TTE simulation (gamma = 0.75)",
     "count path vs Poisson-gamma closed form, incl. rate != 1 (gamma-branch bug)",
@@ -86,13 +88,24 @@
         "continuous"
       ],
       "scale": "same grid as Mix50 (all WOW simulations)",
-      "evidence": "in-house, about 110 lines on RBesT robustify / preddist / pmix; no comparison with the authors' EBrmap. Binary runs used gamma = 0.75 (the supplement text says 0.8) and the upper tail 2*P(Y > y) instead of P(Y >= y). Continuous: the prior-predictive check uses sigma = 10 (the vague prior's SD) instead of the data sigma = 3, so it is about 3x too wide and leans towards borrowing (found by reading the code; effect not measured)",
-      "verdict": "binary WEAK; continuous BUGGY"
+      "evidence": "the WOW copy is the authors' EB_rMAP() with two edits: class(...)[1] instead of [3] (accepts a plain mixture), and in the normal branch preddist(..., sigma = vague SD) instead of sigma(rmap); binary results identical to the authors' function, continuous differ when the vague SD (10) differs from the data sigma (3): weights differ by up to 0.64 in a WOW-like setting (compare_result.json)",
+      "verdict": "binary STRONG (= authors' code); continuous BUGGY (vague SD in the predictive)"
+    },
+    {
+      "project": "stat_ai MDS-1 benchmark (master_dataset)",
+      "file": "stat_ai/master_dataset/reference/run_M2_EBrMAP.R (beta branch on the pre-fitted multi-study MAP prior, gamma 0.80)",
+      "commit": "not in git; files of 2026-07-24",
+      "endpoints": [
+        "binary"
+      ],
+      "scale": "25 replicates x 3 settings",
+      "evidence": "reference answers come from a re-implementation of the same beta branch with the same RBesT calls (not independent)",
+      "verdict": "MODERATE"
     }
   ],
   "validation_by_endpoint": {
-    "binary": "used, unchecked: WOW in-house EB_rMAP_func.R, never compared with the authors' EBrmap",
-    "continuous": "defect found: WOW EB_rMAP_func.R predictive check uses sigma = 10 instead of 3",
-    "survival": "not run: the authors' EBrmap exponential (TTE) branch"
+    "binary": "validated (check + WOW use): Steve's WOW EB_rMAP() equals the authors' EBrmap::EB_rMAP() exactly (max |w difference| 0 over y = 0..30, compare_result.json) and ran in all WOW binary simulations",
+    "continuous": "defect found in the WOW copy: its predictive uses the vague prior's SD instead of the data sigma; with vague SD 10 and sigma 3 the EB weight differs by up to 0.64 (mean robust weight 0.594 vs 0.769 for the authors' version); identical when the vague SD equals sigma; the authors' version itself is not checked against a reference",
+    "survival": "not run: the authors' EBrmap exponential branch"
   }
 }

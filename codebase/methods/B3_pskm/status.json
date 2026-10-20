@@ -18,6 +18,16 @@
       "note": "psrwe_survkm / psrwe_survlrk / psrwe_survrmst; authors of Chen 2022 / 2024 (FDA CDRH); CRAN https://cran.r-project.org/package=psrwe; survival code identical in snapshot 3.2 and CRAN 3.2-2"
     },
     {
+      "name": "PSKM.R (T-RECS: pskm_core / pskm_rmst)",
+      "kind": "in-house",
+      "version": "RWD_survival 8842fa3",
+      "url": "codebase/methods/B3_pskm/code/steve_rwd_survival/PSKM.R",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "psrwe strata and weights + own weighted-KM RMST and stratified bootstrap; point estimate equals psrwe_survrmst"
+    },
+    {
       "name": "MDS-1 reference run_M7_PSKM.R",
       "kind": "in-house",
       "version": "psrwe 3.2 (built from snapshot)",
@@ -41,7 +51,7 @@
     "summary": "A=50, 5 strata: S_T(12)-S_C(12) 0.1245 (sjk SE 0.0678); log-rank O-E -1.47, RMST diff 0.726; nstrata=1/A=0 reduces to survfit/survdiff/rmean (max diff 5.8e-15); MDS-1 M7 rep 1: reproduced to 4.3e-14"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "No saved run yet. smoke_test.R: nstrata = 1 / total_borrow = 0 equals survfit (KM, Greenwood SE), survdiff (O-E, variance) and the survfit RMST difference to 6e-15 (T3-6), and reproduces MDS-1 M7 replicate 1 (null) answers made with psrwe 3.2 to 4.3e-14 (same software, version check). MDS-1 M7 answers exist for 25 reps x 3 settings (stat_ai/master_dataset/reference/answers/M7_PSKM.csv).",
+  "validation_evidence": "compare_pskm_vs_psrwe.R / compare_result.json (2026-10-19) + smoke_result.json (degenerate case) + T-RECS exp 25-27 null type I",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
@@ -73,6 +83,7 @@
     }
   ],
   "validation_by_endpoint": {
-    "survival": "validated (package + check): chosen code = psrwe (the method authors' package); degenerate case equals survfit / survdiff to 6e-15 (round-1 smoke test); T-RECS uses psrwe weights with nominal null type I 0.042-0.058"
-  }
+    "survival": "validated (check): Steve's T-RECS PSKM.R point estimate equals psrwe's own psrwe_survrmst to 5.6e-16 on 18 simulated datasets (borrowing 0 / 0.5 / 1, with and without covariate shift; compare_result.json); the degenerate case equals survfit / survdiff to 6e-15; T-RECS null type I 0.042-0.058"
+  },
+  "notes": "standard errors differ by design: T-RECS uses a stratified bootstrap (1000), psrwe defaults to the naive / jackknife SE"
 }

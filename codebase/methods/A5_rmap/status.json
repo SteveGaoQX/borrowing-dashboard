@@ -87,10 +87,21 @@
       "scale": "binary 4 scenarios x 42 theta points x 2000 / 5000 replicates; continuous 5 x 82 x 2000 / 5000",
       "evidence": "official RBesT 1.8-2, standard call (Mix50); single-source robust MAP: informative part = conjugate posterior of one historical study, no gMAP; robust part Beta(1,1) / N(ybar_h, 3^2); in the paper's main and supplementary figures and tables; MDS-1 congruent setting (200 replicates) bias +0.0003, within Monte Carlo error",
       "verdict": "MODERATE (package, standard call)"
+    },
+    {
+      "project": "stat_ai MDS-1 benchmark (master_dataset)",
+      "file": "stat_ai/master_dataset/mds1_prefit_map.R (RBesT::gMAP on the 4 external studies, tau ~ HalfNormal(0.25), beta prior 2, automixfit Nc 1-4) + reference/run_M3_Mix50.R (robustify 0.5 + postmix)",
+      "commit": "not in git (stat_ai is not a repository); files of 2026-07-24",
+      "endpoints": [
+        "binary"
+      ],
+      "scale": "25 replicates x 3 settings (null / alt / congruent); the MAP prior is fitted once per replicate and shipped in data/mds1_map_priors.csv",
+      "evidence": "multi-study MAP fitted with gMAP; Mix50 reference answers re-derived independently in base R, agreement 8.3e-16 (map_mean) and 3.3e-15 (map_sd), reference/tolerances.csv",
+      "verdict": "STRONG"
     }
   ],
   "validation_by_endpoint": {
-    "binary": "validated (check + package): engines tests reproduce the RBesT vignette; WOW Mix50 through RBesT",
+    "binary": "validated (check + package): engines tests reproduce the RBesT vignette (8-study MAP); MDS-1 multi-study gMAP + Mix50 with an independent base-R re-derivation (8.3e-16); WOW Mix50 through RBesT",
     "continuous": "validated (package): WOW Mix50 through RBesT normMix (single source, no gMAP)",
     "survival": "no code: no censored-likelihood rMAP exists anywhere"
   }
