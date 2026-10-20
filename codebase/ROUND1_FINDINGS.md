@@ -158,3 +158,24 @@ Checks run this morning (numbers recorded in each folder):
   Cloud project from the WOW period may hold a run (projects there need an OS upgrade before they open; not opened beyond one).
 
 Status changes: B2, B3, B4 -> validated; A6 -> partially validated; B12 reopened as partially validated.
+
+Power-prior search (afternoon; Steve remembered running BayesPPD for WOW): no run exists in any place checked.
+
+- **Posit Cloud** "Power table follow SAM binary" (Historical data space, opened with Steve's approval; Posit upgraded the
+  project's OS and its package reinstall succeeded): the same repository as Rockfish Incorp_His (github
+  SteveGaoQX/Incorporate_Hist_Data_WAIC; its history starts 2025-06-10, after the calls were commented out).
+  `library(BayesPPD)` is in 13 scripts; both `two.grp.random.a0(data.type = "Bernoulli", ...)` call sites
+  (check_code "... every time 4.11.R":330 and "... once 11.26.R":323) are commented out; the saved results are only
+  eta_*.RDS and t_c_diff_*.RData; the restored session's last power table has EB, gated EB, gated Mix50, gated SAM, Mix50,
+  no-borrow and SAM columns and no power prior.
+- **MacBook research folders** (`~/Documents/Study/JHU/Research`): three scripts load BayesPPD and never call it; there is
+  no call in 1,325 R/Rmd files, in 105 non-empty R histories (this tree and `~/Documents/Codex`) or in the WOW revision
+  `project.zip`. The WAIC-gated paper folder "reference calibrated power" holds the simulation code behind Hupf et al.
+  2021 (Stat Med, doi 10.1002/sim.8970, BaSe-MAP): a fixed power prior in JAGS (alpha 0.1) and a correctly normalised
+  binary NPP ("modified power prior", a0 ~ Beta(1,1), Metropolis). It was never run there (empty history, no outputs) and
+  is not copied.
+- **Not opened:** the older Posit projects whose dates match the script names, "theta_ctr VS power(fix theta_h, theta_t -
+  theta_ctr =0.1) Calibrate differently" (created 2024-04-11) and the November 2023 projects. Opening each one upgrades
+  its OS. A2 binary is already validated by the engines test-suite, so these projects matter only for the history.
+
+A2 `own_project_use` now lists all three places with verdict "not run"; no status changed.

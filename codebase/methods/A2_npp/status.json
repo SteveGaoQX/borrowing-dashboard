@@ -76,8 +76,8 @@
     "continuous and count engines",
     "formalize runs/1-5 as runs/<k>/ folders"
   ],
-  "updated": "2026-10-19",
-  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "updated": "2026-10-20",
+  "updated_by": "power-prior search: Posit Cloud project + MacBook research folders",
   "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged",
   "own_project_use": [
     {
@@ -88,7 +88,29 @@
         "binary"
       ],
       "scale": "never run",
-      "evidence": "only commented-out calls; the WOW paper has no power-prior comparator (the referee raised it; the response defers it)",
+      "evidence": "only commented-out calls; the WOW paper has no power-prior comparator by design (Steve, 2026-10-20)",
+      "verdict": "not run"
+    },
+    {
+      "project": "Posit Cloud copy of Incorp_His (\"Power table follow SAM binary\", Historical data space)",
+      "file": "posit.cloud/spaces/453643/content/7185165: check_code/power table following SAM setting do the calibration every time 4.11.R:330 and check_code/MH method main power following SAM setting do the calibration once 11.26.R:323 (BayesPPD::two.grp.random.a0, Bernoulli, a0 ~ Beta(1,1), commented out); library(BayesPPD) in 13 scripts",
+      "commit": "56ba784 / 19cdce6 / bb29adf (2025-06-10; cloned from github SteveGaoQX/Incorporate_Hist_Data_WAIC, the same repository as Rockfish Incorp_His)",
+      "endpoints": [
+        "binary"
+      ],
+      "scale": "never run",
+      "evidence": "opened 2026-10-20 (Posit upgraded the project OS; package reinstall succeeded): every two.grp.random.a0 call is commented out, the only live PPD lines initialise empty result vectors, saved results are eta_*.RDS and t_c_diff_*.RData only, and the restored session's last power table has EB, gated EB, gated Mix50, gated SAM, Mix50, no-borrow and SAM columns; the git history starts after the calls were commented out; older Posit projects (Nov 2023, Apr 2024) not opened",
+      "verdict": "not run"
+    },
+    {
+      "project": "MacBook research folders (~/Documents/Study/JHU/Research, 2022-2026)",
+      "file": "Sep/April update/5.11/Rcode/investigate wh distribution.R (2024-05-11); WOW_revision1/code/project/investigate n_h , theta_h , improve EB.R and ... improve ZM.R (2024-11): library(BayesPPD) only, no call",
+      "commit": "not a git repository",
+      "endpoints": [
+        "binary"
+      ],
+      "scale": "never run",
+      "evidence": "searched 2026-10-20: no BayesPPD call in 1,325 R/Rmd files, in 105 non-empty .Rhistory files (this tree and ~/Documents/Codex) or in WOW_revision1/code/project.zip",
       "verdict": "not run"
     }
   ],

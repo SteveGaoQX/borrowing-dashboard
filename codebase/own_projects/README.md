@@ -1,6 +1,6 @@
 # own_projects/ — borrowing methods already implemented in Steve's research code
 
-Added 2026-10-19 (extended 2026-10-20 with RWD_lang, RWD_two_steps and MDS-1) after Steve pointed out that his own projects on Rockfish (`~/research_project/`) already run many of
+Added 2026-10-19 (extended 2026-10-20 with RWD_lang, RWD_two_steps and MDS-1, and a search of Posit Cloud and the MacBook research folders for power-prior runs) after Steve pointed out that his own projects on Rockfish (`~/research_project/`) already run many of
 the checklist's methods. Three read-only audits (one per project) mapped every borrowing method in that code to a
 checklist row and graded the correctness evidence; this folder keeps a copy of each competitor / baseline
 implementation and the evidence files, so the checklist's `own_project_use` column points at something in the
@@ -46,4 +46,4 @@ before changing anything there), then re-copy.
 | A7 | `map.stan`, two-group BHM, continuous (RWD_lang) | in-house Stan, no check | WEAK |
 | A1 | `Powerprior_Exp.stan`, PWE power prior with data-derived weight (RWD_two_steps, 2024) | in-house rstan, no check | WEAK |
 | A5 | multi-study `gMAP` (MDS-1 prefit, stat_ai/master_dataset) | Mix50 answers re-derived independently, 8.3e-16 | STRONG |
-| A1 / A2 | BayesPPD / NPP | never called in any project (Incorp_His has only commented-out calls); a Posit Cloud project from the WOW period may hold a BayesPPD run (not opened) | — |
+| A1 / A2 | BayesPPD / NPP | never called anywhere: Incorp_His on Rockfish and its Posit Cloud copy ("Power table follow SAM binary", opened 2026-10-20) have only commented-out `two.grp.random.a0` calls and no power-prior results; the MacBook research folders (`~/Documents/Study/JHU/Research`) load BayesPPD in three scripts without calling it; older Posit projects (Nov 2023, Apr 2024) not opened | — |
