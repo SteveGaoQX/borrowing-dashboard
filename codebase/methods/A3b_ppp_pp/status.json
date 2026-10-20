@@ -30,8 +30,8 @@
   ],
   "chosen": "in-house codebase/methods/A3b_ppp_pp/reference_impl.R (unvalidated)",
   "chosen_reason": "No package exists and the authors' supplement has not been retrieved; the rule is fully specified in closed form for the normal known-variance case (eq. 9), so a short in-house reference was written and run. It reproduces the paper's Table 1 gamma_hat / posterior means and the section-6 type I errors to the third decimal, but it is not the authors' code.",
-  "local_status": "not saved",
-  "local_path": "codebase/methods/A3b_ppp_pp/reference_impl.R (in-house; not in engines/); supplement not saved",
+  "local_status": "saved",
+  "local_path": "codebase/methods/A3b_ppp_pp/code/ (reference_impl.R in-house; journal_supplement/ authors' code)",
   "confirm_status": "codebase confirmed",
   "confirm_evidence": {
     "where": "mac",
@@ -51,6 +51,7 @@
     "continuous": "normal known variance covered by the paper (in-house reference here, supplement not retrieved); unknown variance: paper says tractable but gives no rule"
   },
   "todos": [
+    "journal supplement retrieved 2026-10-19 (authors' calibration code); next: compare reference_impl.R against it",
     "retrieve the Biometrics Supplementary Material (R code) and snapshot it (scripts/vendor_packages.py or a documented manual drop into codebase/packages/)",
     "compare the supplement's z_{1-c/2} search with reference_impl.R",
     "resolve Table 1 inconsistencies (n1 41 vs 42; CrI variance) against the supplement",
@@ -59,5 +60,5 @@
     "formalize runs/1-4 as runs/<k>/ folders"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "consolidation (supplements retrieved)"
 }

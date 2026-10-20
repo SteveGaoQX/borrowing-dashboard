@@ -18,6 +18,16 @@
         "continuous"
       ],
       "note": "method author's package (Gravestock); never on CRAN; last commit 2022-07-26; no tests; binom.PP.EB (Combined), binom.PP.EB.Sep (Separate), get_eb_powers, normal.PP.EB; older home cited by the 2019 paper: https://r-forge.r-project.org/projects/studyprior/"
+    },
+    {
+      "name": "Biometrical Journal supplement (StudyPrior 0.0.15 + paper scripts)",
+      "kind": "journal supplement",
+      "version": "2018-09",
+      "url": "https://doi.org/10.1002/bimj.201700246",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "retrieved 2026-10-19; codebase/methods/A3a_eb_pp/code/journal_supplement/"
     }
   ],
   "chosen": "StudyPrior::binom.PP.EB",
@@ -43,6 +53,7 @@
     "survival": "no paper, no code (research extension)"
   },
   "todos": [
+    "journal version + supplement retrieved 2026-10-19; next: check Table 1 row order in the journal PDF and run Code/Examples/Section_3.R",
     "reproduce Gravestock & Held 2017 sec. 4 and 2019 simulation operating characteristics",
     "write engine_eb_pp (binary) and cross-check against StudyPrior",
     "check the published Biom J Table 1 mortality rows against arXiv 1708.08239",
@@ -51,5 +62,5 @@
     "formalize runs/ (see runs/README.md)"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "consolidation (supplements retrieved)"
 }
