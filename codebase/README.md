@@ -105,7 +105,9 @@ then `uv run --with openpyxl python3 scripts/build_checklist.py`, commit, and re
 `codebase/CHECKLIST.xlsx` → "Replace current sheet" on each of the three tabs (or "Insert new sheet(s)" and delete the old
 tabs). Alternatively `build_checklist.py --sheet DIR` writes `checklist/legend/tasks.html` (+ `.tsv`): put the HTML on the
 clipboard and paste it into cell A1 of each tab; the paste keeps fills, the paper links and the line breaks inside cells
-(then set wrapping, column widths and the frozen header). Never edit the Google Sheet by hand: the next refresh overwrites it. The table it replaced (8 rows: WOW and T-RECS
+(then select all → Format → Wrapping → Wrap; set every column to 260 px and the short ones narrower — A:B 60, J:L 110,
+O:P and U:V 120, Y:Z 110, AI:AJ 140 — through right-click on the column header → Resize columns; Sheets ignores widths in
+pasted HTML; the frozen header row and columns A–C survive a clear). Never edit the Google Sheet by hand: the next refresh overwrites it. The table it replaced (8 rows: WOW and T-RECS
 comparators, June 2026) is kept as the last tab, "Old table (2026-06)".
 
 ## Where the evidence comes from

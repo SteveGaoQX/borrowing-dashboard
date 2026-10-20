@@ -100,6 +100,13 @@ TASKS = [
     (6, "动态借用的 agent 流程", "src/dynborrow/agent/orchestrator.py", "-"),
 ]
 
+# column widths in characters (xlsx); in the Google Sheet the columns are set by hand (260 px, short columns 60-140 px)
+WIDTHS = {"row_id": 7, "scope": 8, "name": 30, "key_paper": 44, "key_paper_citation": 30, "key_paper_link": 22, "other_papers": 40,
+          "code_availability": 24, "codebase_links": 60, "local_status": 12, "confirm_status": 16, "simulation_validation_status": 18,
+          "validation_by_endpoint": 30, "own_project_use": 50, "method_id": 16, "chosen": 34, "chosen_reason": 50, "local_path": 34,
+          "folder": 30, "confirm_summary": 50, "validation_evidence": 60, "gap_binary": 45, "gap_continuous": 45, "gap_survival": 45,
+          "todo_binary": 55, "todo_continuous": 55, "todo_survival": 55, "todo_general": 55, "notes": 45}
+
 KIND_LABEL = [("cran", "CRAN 包"), ("github", "GitHub 包"), ("authors", "作者脚本"), ("supplement", "期刊附件代码"), ("in-house", "我们自己写的")]
 STATUS_COLS = ("local_status", "confirm_status", "simulation_validation_status", "metadata_status", "hyperparams_status")
 FILL = {"codebase confirmed": "C6EFCE", "saved": "C6EFCE", "validated": "C6EFCE", "partially validated": "FFEB9C",
@@ -274,6 +281,7 @@ def write_sheet_files(rows: list[dict], out: Path) -> None:
     flat = lambda v: " / ".join(str(v).replace("\t", " ").splitlines())
     th = 'style="background:#DDDDDD;font-weight:bold;vertical-align:top;white-space:normal"'
     table = '<meta charset="utf-8"><table border="1" style="border-collapse:collapse;font-family:Arial;font-size:10pt">'
+    # Google Sheets ignores column widths in pasted HTML: after pasting, set them by hand (codebase/README.md, "Shared copy")
     h = [table, "<tr>" + "".join(f"<th {th}>{esc(header(c))}</th>" for c in COLS) + "</tr>"]
     for r in rows:
         tds = []
@@ -340,13 +348,8 @@ def main() -> int:
             for cell in row:
                 if cell.column not in status_cols:
                     cell.font = Font(color="777777")
-    widths = {"row_id": 7, "scope": 8, "name": 30, "key_paper": 44, "key_paper_citation": 30, "key_paper_link": 22, "other_papers": 40,
-              "code_availability": 24, "codebase_links": 60, "local_status": 12, "confirm_status": 16, "simulation_validation_status": 18,
-              "validation_by_endpoint": 30, "own_project_use": 50, "method_id": 16, "chosen": 34, "chosen_reason": 50, "local_path": 34,
-              "folder": 30, "confirm_summary": 50, "validation_evidence": 60, "gap_binary": 45, "gap_continuous": 45, "gap_survival": 45,
-              "todo_binary": 55, "todo_continuous": 55, "todo_survival": 55, "todo_general": 55, "notes": 45}
     for i, c in enumerate(COLS, start=1):
-        ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = widths.get(c, 16)
+        ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = WIDTHS.get(c, 16)
     ws.freeze_panes = "D2"
     ws.auto_filter.ref = ws.dimensions
     wsl = wb.create_sheet("Legend")
