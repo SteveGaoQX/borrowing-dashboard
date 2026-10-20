@@ -107,7 +107,7 @@ tabs). Alternatively `build_checklist.py --sheet DIR` writes `checklist/legend/t
 clipboard and paste it into cell A1 of each tab; the paste keeps fills, the paper links and the line breaks inside cells
 (then select all → Format → Wrapping → Wrap; set every column to 260 px and the short ones narrower — A:B 60, J:L 110,
 N:O and T:U 120, X:Y 110, AH:AI 140 — through right-click on the column header → Resize columns; Sheets ignores widths in
-pasted HTML; the frozen header row and columns A–C survive a clear). Never edit the Google Sheet by hand: the next refresh overwrites it. The table it replaced (8 rows: WOW and T-RECS
+pasted HTML; then select rows 2:32 → right-click → Resize rows → specify 120 px, so a long cell does not stretch the whole row (the full text shows in the formula bar when the cell is selected); the frozen header row and columns A–C survive a clear). Never edit the Google Sheet by hand: the next refresh overwrites it. The table it replaced (8 rows: WOW and T-RECS
 comparators, June 2026) is kept as the last tab, "Old table (2026-06)".
 
 ## Where the evidence comes from
