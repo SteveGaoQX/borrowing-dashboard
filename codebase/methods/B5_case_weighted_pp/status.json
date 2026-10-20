@@ -39,7 +39,7 @@
     }
   ],
   "chosen": "case-weighted-power-priors journal supplement code (2023-12-31)",
-  "chosen_reason": "It is the code published with the paper and is newer than the GitHub HEAD. The headline estimator is R (ks::kde + glm poisson with weights) and runs on this Mac; only the commensurate comparators need CmdStan.",
+  "chosen_reason": "选作者随论文发表的期刊补充材料代码（2023-12-31 版），因为它就是论文正式发布的代码，而且比 GitHub 上的版本（HEAD 7570e7dd，2022-06-30）更新（多了单独的删失分区、新的 rotate3 收缩函数、a0 == 0 的保护和折扣阈值 {0.99, 0}）。主估计量是纯 R：用 ks::kde 算每个外部病人的 Box p 值（先验预测 p 值）作为借用权重，再拟合带权重的 Poisson glm（即 PWE 分段指数比例风险模型），所以在这台 Mac（Steve 的 MacBook）上就能跑；只有两个 commensurate 对照模型需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
   "local_status": "saved",
   "local_path": "codebase/methods/B5_case_weighted_pp/code/supplement_2023-12-31",
   "confirm_status": "codebase confirmed",
@@ -48,28 +48,35 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/B5_case_weighted_pp/smoke_test.R",
     "package_version": "authors' scripts 2023-12-31; ks 1.15.1, hesim 0.5.8, survival 3.8.3",
-    "summary": "authors' code ran (headline glm path; Stan comparators not run: need CmdStan (Rockfish)). No drift: mean a0 0.440, HR 0.632 [0.510, 0.784]; drift x3: mean a0 0.424, HR 0.644 [0.515, 0.805]; true HR 0.729"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上跑了 smoke_test.R（作者 2023-12-31 版脚本；ks 1.15.1、hesim 0.5.8、survival 3.8.3），作者代码的主估计量（加权 glm 路线）跑通了，按规则主代码跑通就算 codebase confirmed。用的是作者自己设计里的两个格子，每格 200 个治疗、100 个同期对照、100 个外部病人：无漂移时平均借用权重 a0（power prior 的幂）为 0.440，HR（风险比）0.632 [0.510, 0.784]；外部风险乘 3 的漂移下平均 a0 为 0.424，HR 0.644 [0.515, 0.805]；真实 HR 为 0.729。跳过了两个 Stan commensurate 对照模型，因为它们需要 CmdStan，这台 Mac 上没有，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
   },
   "simulation_validation_status": "not validated",
-  "validation_evidence": "None for the chosen code. MDS-1 M5_CWPP reference answers exist (stat_ai/master_dataset/reference/answers/M5_CWPP.csv, tolerances in reference/tolerances.csv) but come from a re-implementation of the older GitHub version, not from the supplement code; the supplement code itself reproduces the paper's numbers only by construction (platform_todo_evidence.md, row B5-survival-code).",
+  "validation_evidence": "整体是 not validated：选用的补充材料代码目前没有任何算数的核对。MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）里虽然有 M5_CWPP 的参考答案（reference/answers/M5_CWPP.csv，容差在 reference/tolerances.csv），但那是按较旧的 GitHub 版本重写的实现算的，不是补充材料代码的结果。补充材料代码能复现论文里的数字，只是因为论文的数字本来就是它算出来的，所以不算独立验证（stat_ai/borrowing_review/platform_todo_evidence.md 的 B5-survival-code 一行）。生存终点在 validation_by_endpoint 里记为 used, flagged：Steve 的 T-RECS 里用过（used）一个自己重写的版本，但被标记了问题（flagged），它和作者代码有几处不同、在原假设下有偏差，而且从没在我们的数据生成器上和作者代码对比过。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "continuous": "contested: normal endpoint only as a theoretical device in Web Appendices B/C; unknown-variance handling and calibration not given (platform_todo_detail.md section 9 item 2)",
-    "binary": "needs new derivation: discrete predictive makes Box's p-value degenerate (T6-1)",
-    "count": "needs new derivation (T6-2)",
-    "stan_comparators": "com_cauchy.stan / com_a0.stan need cmdstanr + CmdStan (not on this Mac; Rockfish or any computer with CmdStan)"
+    "binary": "不适用：这一行第一版只做生存。binary 还需要新的方法推导：binary 结局的预测分布只有两个取值，Box p 值（先验预测 p 值，这里用作每个病人的借用权重）会退化成 π̂ 或 1 - π̂ 这样的值，“完全相容时权重服从均匀分布”这个前提不成立，向 0.5 的收缩和折扣函数都得重新定义。工作计划把它列为研究课题（工作计划编号 T6-1）。",
+    "continuous": "不适用：第一版这一行只做生存。continuous 能不能做目前有争议：论文只在 Web Appendix B/C 里把正态终点当作论证一类错误的理论工具，没有给出方差未知时怎么处理，也没有给校准方法（工作计划 platform_todo_detail.md §9 第 2 条）。RWD_lang 项目里有一个 continuous 版本，但不在第一版范围内。",
+    "survival": "有代码，主估计量能在这台 Mac（Steve 的 MacBook）上跑，但有两点限制。一是作者脚本把模型写死了：PWE（分段指数）PH（比例风险）模型固定两个区间，协变量固定为 age 和 sex2，R 公式和 Stan 数据块里都是写死的。二是两个 Stan 对照模型 com_cauchy.stan / com_a0.stan 需要 cmdstanr + CmdStan，这台 Mac 上没有，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
+    "count": "需要新的方法推导：计数结局的预测分布是格点分布，会遇到和 binary 一样的问题，只是没那么严重（工作计划编号 T6-2）。"
   },
-  "todos": [
-    "Run smoke_test.R on Rockfish so the Stan commensurate comparator (02B-commensurate-prior.R, com_cauchy.stan) is also exercised",
-    "Migrate com_a0.stan to array syntax before using the case-weighted commensurate variant; document the E indicator coding (1 = trial row in the R driver)",
-    "Generalise the scripts into a function (hard-coded covariates age/sex2, two intervals)",
-    "Vendor the supplement into codebase/packages (vendor_packages.py handles only clones)",
-    "Build runs: supplement code on MDS-1 vs the M5 reference; reproduce a paper table cell",
-    "Decide B5-continuous (student vs research)"
-  ],
+  "todos": {
+    "binary": [],
+    "continuous": [
+      "（可选，第一版不做）决定 continuous 版本是学生任务（照论文实现，工作计划编号 T5-10）还是研究课题（需要新推导）。决定所需的事实已经清楚：论文 Web Appendix B 报告了正态终点上一个“自适应” case-weighted power prior 的一类错误 0.036，但没说这些自适应权重怎么算，也没说方差 σ² 未知时 case 权重的指数是否作用在方差项上（如果作用，会重新引出 power prior 归一化常数的问题），以及针对生存终点调好的校准能不能直接沿用。完成标准是组里给出决定（工作计划 platform_todo_detail.md §9 第 2 条）。"
+    ],
+    "survival": [
+      "在 Rockfish 或任何装了 CmdStan 的电脑上重跑 smoke_test.R，让 Stan 的 commensurate 对照模型也跑一遍（02B-commensurate-prior.R 拟合 com_cauchy.stan，这个文件已经是新的 array[N] 语法）；脚本检测到 cmdstanr + CmdStan 时会自动打开这部分。完成标准：smoke_result.json 里有 com_cauchy 的结果（现在 stan_comparators_run 是 false，HR_com_cauchy 是 NA）。",
+      "要用 case-weighted commensurate 变体之前，先把 com_a0.stan 改成新的数组语法：它还是 Stan 2.33 之前的写法（int trt[N]），在 02B-commensurate-prior.R 里被注释掉了；改完要用 CmdStan 编译，可以在 Rockfish 或任何装了 CmdStan 的电脑上做。同时把 E 指示变量的编码写进文档：R 驱动脚本传入的是 E = as.numeric(sim.split$external == 0)（1 = 试验行），而 Stan 注释说 E 是外部数据来源指示，两者相反只会让漂移参数变号，但复用前必须写清楚。",
+      "把作者的脚本改写成一个函数：现在协变量名（age、sex2）、区间个数（两个）和切点都写死在 R 公式和 Stan 数据块里，代码只是模拟驱动脚本，不是可调用的接口。完成标准：协变量名、区间数和切点都能作为参数传入。",
+      "建两个可重复运行的 runs/ 文件夹。runs/1：用补充材料代码跑 MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的 25 个重复，和 M5（MDS-1 里这个方法的编号）参考答案 reference/answers/M5_CWPP.csv 对比；两个版本在 rotate3 的形式、t 的网格和删失分区上本来就不同，所以结果是一张一致性对照表，不是通过/不通过。runs/2：用作者的数据生成程序（02A-data-gen.R、args_model-2022.RData）跑论文里一个设计格子 500 次重复，和论文报告的一类错误 / power / 偏差在 MC（Monte Carlo）误差内比较；一个格子在这台 Mac（Steve 的 MacBook）上约 11 分钟，完整网格（作者用的是 2400 个任务的 SLURM 阵列，batch.sh）要放到 Rockfish 这样的集群上跑。"
+    ],
+    "general": [
+      "把补充材料代码正式收进 codebase/packages/，再让本文件夹指向那里；现在的 scripts/vendor_packages.py 只能处理 git 克隆的仓库，要先扩展它，让它能处理期刊补充材料压缩包。完成标准：codebase/packages/ 里有这份代码和 SOURCE.md。"
+    ]
+  },
   "updated": "2026-10-20",
-  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
@@ -116,8 +123,9 @@
       "verdict": "WEAK (run, unchecked)"
     }
   ],
+  "own_project_summary": "用过四处，都不算验证（生存终点记为 used, flagged）：① T-RECS（RWD_survival）的 R/func/ppp_method/freq_ppp.R（fit_adaptive_ph、one_box_p、f_p、g_c、calc_marginal_rmst；提交 8842fa3，已含 2026-03-19 的 RMST 区间映射修复）是对 Kwiatkowski et al. 2024 的自写重写，用在论文的 exp 25-27（16 个场景 × 500 个种子，p* = 1，另有 exp 13、19-24），最终模型和收缩函数 f_p 与作者代码一致，但和作者的 02-full-sims.R 有五处不同：（1）外部存活者不做剩余时间插补，（2）删失模型建在事件区间上且没有 theta > 0 的上限，（3）全局折扣用 1/(1+exp(-20(A-0.5)))，作者用 1/(1+exp(-200(2A-0.99)))，（4）收缩指数 p* = 1，作者是 3，（5）切点固定，作者用事件时间中位数。它在原假设、PH（比例风险）、无偏移的 exp 25/26 里偏差 -0.128、一类错误 0.008-0.010，固定权重检查（n = 300）显示加权 GLM 无偏、Box 权重带来 +0.029，所以偏差出在权重构造上；另外稿子写的是对 RMST（限制平均生存时间）做检验，代码检验的是 log-HR，它也从没在我们的数据生成器上和作者代码比较过，评级 MODERATE, with deviations。② multi_type_data 的 freq_ppp.R + competitors/adapt_freq_ppp.R（提交 8c60626 / c4d407b）是更旧的副本，用在 exp/7（nc 50/100/150 × 4 种偏移 × HR 1 / 0.72 × 500 个种子，exp/10 复用）：calc_marginal_rmst 查的是 interval<k>，而 GLM 把区间命名为 interval0、interval1（RWD 副本在 2026-03-19 已改为 k - 1），所以第一段用了第二个区间的风险，exp/7 两段基线相同、影响小且决策用 log-HR，但干净数据、HR = 1 时 RMST 偏差 -0.23 到 -0.53，原因不明，原假设下检验水平 0.2-1.6 %，评级 BUGGY (interval mapping)。③ 两个项目里的 case-weighted commensurate 变体（commensurate_ppp.R + com_a0.stan，提交 8842fa3 / 8c60626）有错（区间哑变量错位一格，int_d_1 标的是第二个区间且没有第一区间截距，只有一个协变量时第二个协变量不可识别，a0 向量假定 RCT 行排在前面），但从没用过（run_stan = FALSE），评级 BUGGY, unused；④ RWD_lang（R/func/methods/bayes_ppp_func.R + weighted_lm.stan，提交 56a78e45，2025-04-28，作者 thepianistalex 即 Lang Lang）里有一个 continuous 的贝叶斯 case-weighted power prior（对照组 Gibbs 抽样，每个外部病人一个后验预测相容性权重，Stan 加权似然拟合），用在 exp 16-27，没有任何参照核对，评级 WEAK (run, unchecked)，而综述表把 continuous 版标为有争议（论文没给方差未知时权重怎么算）。",
   "validation_by_endpoint": {
     "survival": "used, flagged: T-RECS in-house rewrite deviates from the authors' code and shows a null bias; not compared with the authors' code on our generator"
   },
-  "notes": "continuous version exists in RWD_lang (out of version-one scope, survival only)"
+  "notes": "RWD_lang 项目里有一个 continuous 版本（Lang Lang 写的贝叶斯 case-weighted power prior），但第一版这一行只做生存，所以不在范围内。"
 }

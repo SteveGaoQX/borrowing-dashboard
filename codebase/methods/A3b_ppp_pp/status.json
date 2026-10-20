@@ -29,7 +29,7 @@
     }
   ],
   "chosen": "in-house codebase/methods/A3b_ppp_pp/reference_impl.R (unvalidated)",
-  "chosen_reason": "No package exists and the authors' supplement (retrieved 2026-10-19, code/journal_supplement/) is a calibration script, not a general implementation; the rule is fully specified in closed form for the normal known-variance case (eq. 9), so a short in-house reference was written and run. It reproduces the paper's Table 1 gamma_hat / posterior means and the section-6 type I errors to the third decimal, but it is not the authors' code.",
+  "chosen_reason": "选的是我们自写的参考实现 reference_impl.R（在 codebase/methods/A3b_ppp_pp/），因为没有任何包实现 PDCCPP（按先验预测 p 值选折扣、并能校准一类错误的 power prior），而作者的期刊补充材料（2026-10-19 取回，放在 code/journal_supplement/）只是一个求校准参数 z_{1−c/2} 的脚本，不是通用实现。正态、已知方差的情形下这个规则有闭式解（论文 eq. 9），所以照论文写了一个简短的参考实现并跑通。它能把论文 Table 1 的 γ̂（数据决定的 power prior 折扣）和后验均值、第 6 节的一类错误复现到小数点后第三位，但它不是作者的代码。chosen 字段里它标注为 unvalidated，README.md 解释为登记表意义上的未验证。",
   "local_status": "saved",
   "local_path": "codebase/methods/A3b_ppp_pp/reference_impl.R (in-house); codebase/methods/A3b_ppp_pp/code/journal_supplement/ (authors' calibration script, retrieved 2026-10-19)",
   "confirm_status": "codebase confirmed",
@@ -38,31 +38,39 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/A3b_ppp_pp/smoke_test.R",
     "package_version": "in-house reference_impl.R; cross-check StudyPrior 0.0.16 normal.PP.EB",
-    "summary": "in-house PDCCPP: Table 1 gamma_hat 0.557 / 0.992 (paper 0.557 / 0.992, n1 = 42); section-6 alphas 0.0652 / 0.0653 / 0.0650 (paper 0.065); z=1 equals normal.PP.EB to 4.9e-07"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上运行 Rscript codebase/methods/A3b_ppp_pp/smoke_test.R，冒烟测试（在一个小例子上把代码跑通）结果为 ok，用时 5.5 秒，跑的是我们自写的 PDCCPP 参考实现 reference_impl.R，交叉核对用 StudyPrior 0.0.16 的 normal.PP.EB。按论文 Table 1 的设定（两组，n1 = 42）算出 γ̂（数据决定的折扣）= 0.557 / 0.992，与论文的 0.557 / 0.992 一致。按第 6 节设定算出三种规则的一类错误为 0.0652 / 0.0653 / 0.0650，论文是 0.065。取 z = 1 时与 normal.PP.EB 一致到 4.9e-07；binary 没有跑，因为论文没有定义 binary 版本。"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "None formal. smoke_test.R reproduces the paper's Table 1 (gamma_hat 0.557/0.992, posterior means 0.619/0.640, z^m 1.63, alpha(gamma=1) 0.255, alpha_d 0.035/0.040) and section 6 (alpha 0.065 for PDCCPP z=0.326, PTtP z*=0.397, fixed gamma 0.647) within 0.0005-0.001, and z=1 equals StudyPrior normal.PP.EB to 5e-7; Table 1 reproduces only with n1 = 42 (text says 41) and its credible intervals match variance 1/(gamma n0 + n1), not eq. 12's 2/(gamma n0 + n1).",
+  "validation_evidence": "整体状态是 validated：这一行范围内只有 continuous，按 codebase/README.md 验证规则的第（c）条，自写实现只要和发表的表格核对过、数字记在仓库里（smoke_result.json），就算有记录在案的核对。记录里另外两种说法和这个结论不矛盾：“None formal”指的是还没有正式的 runs/<k>/ 文件夹，chosen 里的“unvalidated”指的是这个方法还没进平台登记表，都不是说结果没核对过。smoke_test.R 复现了论文 Table 1 和第 6 节的数字，误差在 0.0005-0.001 以内：Table 1 的 γ̂（数据决定的折扣）为 0.557/0.992，后验均值 0.619/0.640，z^m（一类错误等同完全借用时的 z 上限）1.63，γ = 1 时的一类错误 0.255，α_d（每个 z 对应的一类错误）0.035/0.040；第 6 节里 PDCCPP（z = 0.326）、PTtP（论文 eq. 10 的预测型先检验再合并，γ 只取 0 或 1，z* = 0.397）和固定 γ = 0.647 三种规则的一类错误都是 0.065，取 z = 1 时和 StudyPrior normal.PP.EB 一致到 5e-7。复现中发现论文两处不一致：Table 1 只有在 n1 = 42 时才能复现（正文写每组 41 人），而且它的可信区间对应方差 1/(gamma n0 + n1)，不是 eq. 12 写的 2/(gamma n0 + n1)。另外，作者的校准脚本算出 z = 0.3315，论文印的是 0.326，差异原因还要查。binary 是 no code（任何地方都没有代码）：论文没有定义 binary 版本。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "not defined in the paper (beta-binomial mentioned only); research extension",
-    "count": "not defined; research extension",
-    "survival": "not defined; research extension",
-    "continuous": "normal known variance covered by the paper (in-house reference here, supplement not retrieved); unknown variance: paper says tractable but gives no rule"
+    "binary": "不适用：论文没有定义 binary 版本，讨论部分只提到 beta-binomial 预测分布可以作为一个框架。原记录把它列为可选的研究扩展，目前没有对应待办：要做的话，得先定义离散预测分布上的双侧 prior predictive p 值怎么算（mid-p 还是随机化）。",
+    "continuous": "已知方差的正态情形论文有完整定义（单组和两组、一个历史研究），我们有自写参考实现 reference_impl.R，但这个方法还没有进平台的方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行），也没有 continuous 引擎。作者的补充材料（R 代码）已于 2026-10-19 取回，存在 codebase/methods/A3b_ppp_pp/code/journal_supplement/，但还没和我们的实现对比。方差未知的情形论文只说可以处理，没有给出规则，所以目前没有对应代码。",
+    "survival": "不适用：论文没有定义 survival 版本。原记录把它列为可选的研究扩展，目前没有对应待办。",
+    "count": "（不在第一版范围内）论文没有定义 count 版本，原记录列为研究扩展。"
   },
-  "todos": [
-    "journal supplement retrieved 2026-10-19 (authors' calibration code); next: compare reference_impl.R against it",
-    "authors' find.S(R=1e6, n0=5, n1=50, m0=.4, aD=.065, seed=1010) gives z = 0.3315 while the paper prints 0.326 (audit 2026-10-19): trace the difference before using either as the reference",
-    "compare the supplement's z_{1-c/2} search with reference_impl.R",
-    "resolve Table 1 inconsistencies (n1 41 vs 42; CrI variance) against the supplement",
-    "decide on a methods.yaml entry (proposed PDCCPP_PP) and a continuous-endpoint engine",
-    "shared harness with A3a (z = 1 equals EB)",
-    "formalize runs/1-4 as runs/<k>/ folders"
-  ],
-  "updated": "2026-10-19",
-  "updated_by": "consolidation (supplements retrieved)",
+  "todos": {
+    "binary": [],
+    "continuous": [
+      "作者的期刊补充材料（求校准参数 z_{1−c/2} 的 R 代码，主函数 find.S）已于 2026-10-19 取回，放在 code/journal_supplement/，下一步是拿 reference_impl.R 和它对比。runs/README.md 第 5 项拟定把作者代码当作第二个实现，在 runs 第 1–2 项的输入上运行来核对。",
+      "先查清一处差异，再决定用哪一个当参照：作者代码 find.S(R=1e6, n0=5, n1=50, m0=.4, aD=.065, seed=1010) 算出 z = 0.3315，而论文印的是 0.326（2026-10-19 核对时发现）。做完的标志是差异原因查清，在此之前两个数都不能当参照值。",
+      "比较两边求 z_{1−c/2} 的方法：作者的 find.S 在 R 个（示例里 R = 1e6）模拟数据集上搜索 z，我们的 reference_impl.R 是对抽样分布上的拒绝域做数值积分（不是论文 eq. 11 的截断正态分解）。做完的标志是同一设定下两边给出的 z 能对上，或者差异有解释。",
+      "对照作者补充材料，解决论文 Table 1 的两处不一致。一是正文说当前研究每组 41 人，但 Table 1 只有按 n1 = 42 才能复现（按 41 算，第二个 γ̂ 会被截到 1 而不是 0.992，γ = 1 时的一类错误为 0.259）；二是 Table 1 的 95% 可信区间对应方差 1/(γ̂n0 + n1)，而 eq. 12 写的是 2/(γ̂n0 + n1)（P(δ > 0) 那一列则和 eq. 12 一致），做完的标志是确定作者实际用的是哪一种。",
+      "决定是否给 PDCCPP 在方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里建条目（拟定 id PDCCPP_PP），以及是否为 continuous 终点写一个平台引擎（engine，即平台里调用这个方法的代码）。README.md 提醒平台目前的终点范围只有 binary，做完的标志是这两件事定下来并记录在案。",
+      "和 A3a 共用一套测试框架（harness）：两者用同一个先验预测分布，只是取 γ 的规则不同，PDCCPP 取 z = 1 时就等于 A3a 的 EB 估计。runs/README.md 第 4 项拟定在 x̄ 和 n0 的网格上比较 z = 1 的结果和 StudyPrior::normal.PP.EB，容差 1e-4（冒烟测试里一个点已经一致到 4.9e-7）。"
+    ],
+    "survival": [],
+    "general": [
+      "把 runs/README.md 里拟定的第 1–4 项复现运行做成正式的 runs/<k>/ 文件夹，每个文件夹放 input.json、params.json、seed、expected.json、actual.json 和 CHECK.md（Yao Zhao 清单的第 4 项任务）。第 1、2 项（论文 Table 1 和第 6 节）在冒烟测试里已经通过，第 3 项需要作者代码或数字化的论文图，第 4 项是 z = 1 对 EB 的网格比较。"
+    ]
+  },
+  "updated": "2026-10-20",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "validation_by_endpoint": {
     "continuous": "validated (check): the in-house reference reproduces the paper's Table 1 (gamma_hat 0.557 / 0.992) and section 6 type I errors (0.065) to 3 decimals (smoke_result.json); the authors' calibration script gives z = 0.3315 where the paper prints 0.326 (to trace)",
     "binary": "no code: not defined in the paper"
-  }
+  },
+  "own_project_summary": "",
+  "notes": ""
 }

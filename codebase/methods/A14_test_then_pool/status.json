@@ -31,7 +31,7 @@
     }
   ],
   "chosen": "engine_test_then_pool",
-  "chosen_reason": "no package implements test-then-pool; the in-house base-R engine is registered ready with reference checks; ElasticIntegrative targets a different estimand",
+  "chosen_reason": "我们选自己写的引擎 engine_test_then_pool（engines/R/18_engine_test_then_pool.R，borrowengines 0.1.0，engine 指平台里调用这个方法的 R 代码），因为没有任何 R 包实现先检验再合并（TTP，test-then-pool）。它只有几十行基础 R（prop.test / fisher.test 加闭式区间），已经在平台登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里登记为 ready，并有参照核对。唯一的另一个候选 ElasticIntegrative 估计的是另一个量：它要求外部研究两个臂都有，目标是半参数模型里的异质性治疗效应系数 ψ，不是合并后的对照率，冒烟测试 smoke_test.R 已经确认它不适用于只有历史对照的情形。",
   "local_status": "saved",
   "local_path": "engines/R/18_engine_test_then_pool.R",
   "confirm_status": "codebase confirmed",
@@ -40,25 +40,32 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/A14_test_then_pool/smoke_test.R",
     "package_version": "borrowengines 0.1.0 (sourced from engines/R, not installed)",
-    "summary": "hist 20/80, ctrl 13/30, trt 18/30, alpha_test 0.05: chisq p 0.0617 -> pooled, p_c 0.300, RD 0.300 (Newcombe 0.101 to 0.473); p-value = prop.test to 1e-12; Viele 2014 region 109-149 reproduced with test='fisher' (default chisq gives 111-148)"
+    "summary": "结论是 codebase confirmed，即所选代码在一个小例子上跑通了。2026-10-19 在这台 Mac（Steve 的 MacBook，StevedeMBP）上运行冒烟测试 smoke_test.R（在一个很小的例子上把所选代码跑一遍），例子是历史 20/80、当前对照 13/30、治疗 18/30、alpha_test（先检验那一步的检验水平）= 0.05：chi-square 检验 p = 0.0617，没有拒绝，于是合并，合并后对照率 p_c = 0.300，风险差 RD = 0.300（Newcombe 区间 0.101 到 0.473），p 值与 prop.test 一致到 1e-12，而同样的数据在 alpha_test = 0.10 时就不合并。脚本还核对了 Viele et al. 2014 的合并区间：用 test = 'fisher' 复现了论文的 109–149，默认的 chi-square（无连续性校正）给出 111–148。没有跳过什么，只是平台引擎本来就只做 binary，所以只测了 binary。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "binary only: engines/tests/testthat/test-test-then-pool.R (24 expectations, re-run 2026-10-19 all pass): Wilson = prop.test to 1e-10, Newcombe published example 56/70 vs 48/80 -> (0.0524, 0.3339) within 5e-4, pooled/separate estimates and alpha_test limits. Smoke test reproduces Viele et al. 2014 Section 2.3 pooling region (109-149) with test='fisher'. No run saved under runs/ yet.",
+  "validation_evidence": "整体记为 partially validated（只有部分终点有验证）：只有 binary 有核对。binary 记为 validated (check)，依据是 engines 测试（engines/tests/testthat/ 下的平台测试）test-test-then-pool.R 的 24 项检查，2026-10-19 重跑全部通过：单个率的 Wilson 区间与 prop.test 一致到 1e-10，Newcombe 论文里的例子 56/70 对 48/80 得到 (0.0524, 0.3339)，误差在 5e-4 以内，合并和分开两种估计以及 alpha_test（先检验的检验水平）取 0 和 1 的两个极限也都对。冒烟测试（smoke_test.R）还用 test = 'fisher' 复现了 Viele et al. 2014 第 2.3 节的合并区间（109–149）。continuous 记为 used, unchecked（用过但没核对）：只有 WOW 代码里的 TestAndPool_normal z 检验用过，是闭式计算、风险低，但没有核对，不算验证。生存在任何地方都没有代码（no code），而且不在 A14 第一版的范围内。以上核对都还没有存成 runs/ 下的可重跑文件夹。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "continuous": "Li, Liu & Snavely 2020 paywalled and unread; not implemented",
-    "survival": "only an arXiv two-step on log-HR; see row B9",
-    "count": "not defined"
+    "binary": "无缺口：平台引擎（engine，即平台里调用这个方法的 R 代码）engines/R/18_engine_test_then_pool.R 已登记为 ready，并有 engines 测试（engines/tests/testthat/ 下的平台测试）和 Viele 2014 合并区间的核对。",
+    "continuous": "平台还没有 continuous 版本，现有引擎只做 binary。定义 continuous 版本的论文 Li, Liu & Snavely 2020（Pharm Stat）在付费墙后面，我们还没读，README 认为最直接的类比是两样本 t / z 检验加合并均值。Steve 的 WOW 代码里有一个 continuous 的 z 检验版本（TestAndPool_normal），但没有核对过（used, unchecked）。",
+    "survival": "不适用：A14 第一版只包括 binary 和 continuous。生存方面只有一篇 arXiv 文章在 log-HR 上做的两步法，相关方法见 B9（Tan 两步法，已有内部实现）。",
+    "count": "不在第一版范围内，count 版本的先检验再合并没有定义。"
   },
-  "todos": [
-    "decide whether the engine default test should be fisher (reproduces Viele 2014); engines/ owner",
-    "save runs under runs/ incl. the Viele region check",
-    "continuous version after reading Li et al. 2020",
-    "optional equivalence-test variant"
-  ],
-  "updated": "2026-10-19",
-  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "todos": {
+    "binary": [
+      "决定平台引擎的默认检验要不要从 chi-square 改成 Fisher 精确检验：只有 test = 'fisher' 能复现 Viele et al. 2014 的合并区间（109–149），默认的无连续性校正 chi-square 给出 111–148。按第一轮的决定，默认值保持 chi-square（登记和测试都按它做），改默认值属于登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）层面的决定，代码要由 engines/ 的负责人来改。做完的标志是这个决定被记录下来，如果决定改，engines/R/18_engine_test_then_pool.R 的默认值也已改好。",
+      "把 binary 已有的核对存成 runs/ 下可重跑的文件夹（每个 runs/<k>/ 放 input.json、params.json、seed、expected.json、actual.json、CHECK.md），包括 engines 测试（engines/tests/testthat/ 下的平台测试）test-test-then-pool.R 的 24 项检查，以及冒烟测试 smoke_test.R 里做过的 Viele et al. 2014 §2.3 合并区间核对（历史 65/100，当前对照 n = 200，检验水平 0.10，论文在 109–149 个应答时合并，要求整数边界完全一致）。runs/README.md 还列了两项待做的 binary run：Viele 2014 Figure 4 的精确枚举核对，以及 alpha_test = 0 和 1 的退化极限（分别应等于完全合并和完全分开）。做完的标志是这些核对各有自己的 runs/<k>/ 文件夹，并能重跑通过。",
+      "（可选）加一个等价性检验（equivalence test）版本的先检验再合并，Viele et al. 2014 §2.3 提到过这种做法。做完的标志是有了这个变体的实现。"
+    ],
+    "continuous": [
+      "先通过图书馆渠道读 Li, Liu & Snavely 2020（Pharm Stat 19(5):498–517，付费墙，还没读），再写 continuous 版本的先检验再合并，并用那篇论文的表格核对（runs/README.md 第 5 项）。做完的标志是有了 continuous 版本的实现，并且结果与 Li et al. 2020 的表格一致。"
+    ],
+    "survival": [],
+    "general": []
+  },
+  "updated": "2026-10-20",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "own_project_use": [
     {
       "project": "WAIC_gated (WOW paper, Biometrics R1)",
@@ -73,9 +80,11 @@
       "verdict": "WEAK (low risk)"
     }
   ],
+  "own_project_summary": "用过一处：WOW 论文（WAIC_gated 项目，Biometrics R1）在 R1 修改时加入了先检验再合并（论文里叫 TTP），代码是 func/TAP_function.R，约 120 行的内部实现。binary 用 Fisher 精确检验（TestAndPool_binary），continuous 用 z 检验（TestAndPool_normal），检验水平 alpha = 0.05，合并时 binary 用 Beta(1,1)、continuous 用正态，模拟网格与 Mix50（权重 0.5 的 robust MAP）相同。它是闭式计算、风险低，但没有任何测试，评级 WEAK (low risk)，所以不算验证。",
   "validation_by_endpoint": {
     "binary": "validated (check): engines tests (Wilson / Newcombe, prop.test, Viele pooling region with test = 'fisher')",
     "continuous": "used, unchecked: WOW TestAndPool_normal z-test (closed form, low risk)",
     "survival": "no code"
-  }
+  },
+  "notes": ""
 }

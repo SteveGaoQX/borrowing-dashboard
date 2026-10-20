@@ -47,7 +47,7 @@
     }
   ],
   "chosen": "EBrmap::EB_rMAP (authors); Steve's WOW copy saved alongside (identical for binary)",
-  "chosen_reason": "the authors' function is the reference; Steve's WOW copy equals it exactly for binary and differs for continuous only when the vague prior's SD differs from the data sigma",
+  "chosen_reason": "选作者自己的包 EBrmap 里的 EB_rMAP()（Zhang 等 2023 的作者实现），把它当参考；EB-rMAP 是经验贝叶斯 robust MAP，vague 成分的权重不预先固定，而是按当前对照数据的先验预测 p 值在 0, 0.01, …, 1 的网格上选。它是纯 R 代码、建在 RBesT 上，从快照安装不用编译，在这台 Mac（Steve 的 MacBook）上能跑，覆盖论文 Table 1 的四种终点（binary、continuous、count、指数分布的 TTE 即生存）；作者的论文脚本 EB_rMAP scripts 是复现论文表格的目标。Steve 在 WOW 项目里用的 EB_rMAP_func.R 也存在本行的 code/steve_waic_gated/ 里：binary 上它和作者的函数结果完全一样，continuous 只有在 vague 先验（robust MAP 里那个几乎不含信息的宽成分）的标准差不等于数据 sigma 时才不同。",
   "local_status": "saved",
   "local_path": "codebase/packages/EBrmap (authors); codebase/methods/A6_eb_rmap/code/steve_waic_gated/EB_rMAP_func.R (WOW copy)",
   "confirm_status": "codebase confirmed",
@@ -56,28 +56,39 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/A6_eb_rmap/smoke_test.R",
     "package_version": "1.0",
-    "summary": "smoke status ok on StevedeMBP.hsd1.md.comcast.net: EB_rMAP + wEB ran (binary); vague weight at y=13/30 is 0.71 (independent recheck 0.71); posterior p_c mean 0.409"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook，主机名 StevedeMBP）上用 EBrmap 1.0、RBesT 1.12.0 跑通了冒烟测试（smoke test：用很小的例子确认代码能跑通），所以状态是 codebase confirmed。例子只做 binary：用和 A5 相同的历史对照 20/80、15/60、25/90 拟合 MAP 先验（历史研究 meta 分析得到的预测先验；gMAP，τ ~ HalfNormal(0.5)，seed 20261019），vague 先验（几乎不含信息的宽成分）取 Beta(1,1)，γ（先验预测 p 值的门槛，即 ppp_cut）取 0.80，当前对照 n = 30，再用 EB_rMAP + wEB 读出当前观测 y = 13 对应的权重。结果是 y = 13/30 时 vague 权重 0.71（脚本里独立重算网格搜索也得到 0.71），当前对照率 p_c 的后验均值 0.409（sd 0.095），P(p_t > p_c) = 0.922；权重随 y 跳得很厉害（y = 8 时 0.02，y = 0 和 y = 20 时为 1），31 个可能的 y 里只有 1 个得到完全借用。continuous、count 和 survival 没有在冒烟测试里跑。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "compare_steve_vs_authors.R / compare_result.json (2026-10-19): binary identical; continuous differs when vague SD != sigma",
+  "validation_evidence": "结论是 partially validated：只有 binary 有成文的核对，continuous 发现了 WOW 副本的缺陷、作者版本也没核对，survival 还没跑。binary 是 validated (check + WOW use)，即和作者代码核对过、也在 WOW 里用过：compare_steve_vs_authors.R（结果在 compare_result.json）在同样输入下比较了 Steve 的 WOW 副本 EB_rMAP() 和作者的 EBrmap::EB_rMAP()，y = 0..30 上权重最大差 0，这份代码也跑过全部 WOW binary 模拟，但还没有对照论文 Table 3 复现。continuous 是 defect found（发现缺陷）：WOW 副本的先验预测分布用的是 vague 先验（几乎不含信息的宽成分）的 SD 而不是数据 sigma，在 vague SD 10、sigma 3 时 EB 权重（按数据选出的 vague 权重）最多差 0.64（平均 robust 权重 0.594，作者版本 0.769），vague SD 等于 sigma 时两者完全一致，而作者版本本身也还没有对照任何参考检查过。survival 是 not run（有代码但我们没跑过）：作者 EBrmap 的指数分支。这次对比是 2026-10-20 09:30 跑的（compare_result.json 里的记录）。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "survival": "exponential (constant hazard) only; no PWE/Weibull",
-    "count": "EB_rMAP gamma branch passes the vague Gamma's shape and rate as robustify(mean, n): wrong vague component unless rate = 1 (verified numerically)",
-    "continuous": "grid over y_range (nearest grid point)"
+    "binary": "代码有：作者的 EBrmap 冒烟测试已跑通，Steve 的 WOW 副本和它结果完全一样。还缺两样：没有对照论文 Table 3 复现过，平台也还没有调用它的 engine（平台里调用这个方法的 R 代码，在 engines/R/），所以它在 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里还是 validation_pending（待验证），不能在 dashboard 上运行。",
+    "continuous": "作者 EBrmap 的 normal 分支（已知标准差）不是对每个观测值精确算权重，而是在 y_range 上等距取 nbreak 个点（默认 100）先算好权重表，观测值取最近网格点的权重，所以是近似。这个分支还没有对照论文或任何参考验证过，而 Steve 的 WOW 副本的预测分布用的是 vague 先验（几乎不含信息的宽成分）的 SD 而不是数据 sigma（见验证依据），所以 continuous 目前没有经过确认的实现。",
+    "survival": "EBrmap 只有指数分布（常数风险）版本：把事件数和总暴露时间当作 Poisson–gamma 来算，没有 PWE（分段指数）、Weibull 或患者层面带删失的版本，而且这条路径我们还没跑过。它和 count 共用同一个 gamma 分支，vague Gamma 的 rate 不等于 1 时构造出来的 vague 成分（几乎不含信息的宽先验）是错的，论文 TTE vignette 用的 Gamma(0.38, 1) rate 正好是 1，所以不受影响。",
+    "count": "（第一版不做 count）EBrmap 的 gamma 分支把 vague Gamma 的 shape 和 rate 当成 robustify(mean, n) 的 mean 和 n 传进去，而 RBesT 把这两个数理解为均值和样本量（shape = m·s，rate = s），所以只有 rate = 1 时 vague 成分才是对的。这台 Mac（Steve 的 MacBook）上数值验证过：vague Gamma(shape 1, rate 2)（均值 0.5）在网格里变成了 Gamma(2, 2)（均值 1）。"
   },
-  "todos": [
-    "continuous: validate the authors' normal branch against the paper (Zhang et al. 2023) before using it as the reference; the WOW copy needs sigma(rmap) in preddist when the vague SD differs from sigma",
-    "binary validation target: Zhang et al. 2023 Table 3 (gamma = 0.80); TTE: Table 4 (gamma = 0.75) — audit 2026-10-19",
-    "reproduce the paper's TTE results (vignette TTE.Rmd / 03-Sim_TTE.R; review T3-5 / register say Table 3 for binary (gamma = 0.80); Table 4 is the TTE simulation (gamma = 0.75)",
-    "count path vs Poisson-gamma closed form, incl. rate != 1 (gamma-branch bug)",
-    "wire MDS-1 M2 replicates 1-5 as runs/1 and pin gamma (0.80 paper vs 0.75 in WAIC_gated/func/EB_rMAP_func.R)",
-    "write an engines/ adapter for EB_RMAP (register validation_pending)",
-    "EBrmap NAMESPACE imports nothing: smoke test attaches dplyr and tibble"
-  ],
-  "updated": "2026-10-19",
-  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "todos": {
+    "binary": [
+      "对照论文验证 binary：目标是 Zhang et al. 2023 的 Table 3（γ = 0.80，γ 是先验预测 p 值的门槛），用作者论文脚本 01-Sim_Bin.R 跑 binary 模拟并和 Table 3 比较，差异在论文模拟的 Monte Carlo 误差内就算完成。目前论文自己的 binary 例子（RBesT::AS 数据，论文先验 τ ~ HN(1)、μ ~ N(0, 2²)）用 gMAP 算出的 ESS(elir)（有效样本量，按 elir 即 expected local-information-ratio 定义）是 35.5，论文写的是 37.7，这是 MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的 adapter 脚本测得的。生存（TTE）的目标表是 Table 4（γ = 0.75），见 survival 一栏，这两个表号是 2026-10-19 审计时核对的。",
+      "把 MDS-1 的 M2（EB-rMAP，即经验贝叶斯 robust MAP）第 1–5 个重复复制到 codebase/methods/A6_eb_rmap/runs/1/，用固定好的 MAP 先验（历史研究 meta 分析得到的预测先验）data/mds1_map_priors.csv 直接跑作者的 EBrmap::EB_rMAP，结果和 reference/answers/M2_EBrMAP.csv 在 reference/tolerances.csv 的容差内（w_EB 允许差一个网格步长 0.01，θ_c 后验均值 1e-10，分位数 1e-4，p_success 1e-6）就算完成。同时平台要定死一个 γ：论文 binary 用 0.80（MDS-1 也要求 0.80），WOW 的代码里 γ 不是在 EB_rMAP_func.R 里写死的，而是主脚本传进去的 ppp_cut：Simulation/7/main_script.R 默认 0.8，Simulation/9/main_script.R 默认 0.75，命令行参数可以覆盖。注意 MDS-1 的参考脚本是用同样的 RBesT 调用重写的 beta 分支，对上只说明计算可复现，不等于独立证明正确。"
+    ],
+    "continuous": [
+      "先把作者 EBrmap 的 normal（continuous）分支对照论文 Zhang et al. 2023 验证一遍，再拿它当 continuous 的参考：论文正态模拟的脚本是作者的 02-Sim_Normal.R，复现结果在论文模拟的 Monte Carlo 误差内就算完成。事实记录：Steve 的 WOW 副本要和作者版本一致，在 vague 先验（几乎不含信息的宽成分）的 SD 不等于数据 sigma 时，需要在 preddist 里用 sigma(rmap)。"
+    ],
+    "survival": [
+      "复现论文的 TTE（time-to-event，生存）结果：用作者包里的 vignettes/TTE.Rmd 和作者论文脚本 03-Sim_TTE.R（沿用脚本里固定的 seed），和论文 Table 4（TTE 模拟，γ = 0.75，γ 是先验预测 p 值的门槛）比较，差异在论文模拟的 Monte Carlo 误差内就算完成（工作计划编号 T3-5）。表号以 2026-10-19 的审计为准：binary 是 Table 3（γ = 0.80），TTE 是 Table 4。"
+    ],
+    "general": [
+      "给 EB_RMAP 写一个平台 engine（也叫 adapter：平台里调用这个方法的 R 代码，放在 engines/R/）。在这之前，它在 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里一直是 validation_pending（待验证，目前只登记了 binary），不能在 dashboard 上运行；adapter 写好、binary 对照论文 Table 3 验证通过后，才能改成 ready。",
+      "EBrmap 的 NAMESPACE（R 包声明导入导出的文件）只导出了 EB_rMAP、wEB 和 plot 方法，没有导入任何包（DESCRIPTION 里倒是列了 dplyr、tibble、magrittr），所以不先加载 dplyr 和 tibble 时 EB_rMAP() 会报 could not find function \"%>%\"，冒烟测试现在是先手动加载这两个包。README 写的是“问作者或者记录下来”，按 ROUND1_FINDINGS 决定第 7 条，包的缺陷只在 README 里记录、在我们的 adapter 里绕过；adapter 自己加载 dplyr 和 tibble、不依赖使用者手动加载，就算完成。"
+    ],
+    "count": [
+      "（可选，第一版不做 count）用 Poisson–gamma 闭式解（负二项预测分布）检查 count 路径，特意包括 vague Gamma（几乎不含信息的宽成分）的 rate ≠ 1 的情形，把 gamma 分支的问题记录下来，修正后的包装函数和闭式解一致到 1e-10 就算完成。要不要在平台里用修正过的 gamma 分支包装 EB_rMAP 需要决定，如果做，修正放在 engines/ 里我们自己的副本中，不改快照；指数 TTE（survival）也走同一个 gamma 分支（工作计划编号 T3-5 的 count 部分）。"
+    ]
+  },
+  "updated": "2026-10-20",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "own_project_use": [
     {
       "project": "WAIC_gated (WOW paper, Biometrics R1)",
@@ -103,9 +114,11 @@
       "verdict": "MODERATE"
     }
   ],
+  "own_project_summary": "用过。WOW 论文（WAIC_gated 项目，Biometrics R1）用的是 Steve 自己的 func/EB_rMAP_func.R（提交 dd676e87，2026-03-08；supplement 副本 2e8acaef），binary 和 continuous 都在全部 WOW 模拟里跑过（和 Mix50，即 vague 权重 0.5 的 robust MAP，用同一网格）。这份代码就是作者的 EB_rMAP() 加两处改动：用 class(...)[1] 代替 [3]（可以接受普通混合分布对象），以及 normal 分支的 preddist 用 vague 先验（几乎不含信息的宽成分）的 SD 代替 sigma(rmap)；所以 binary 与作者函数结果完全相同，审计评级 STRONG（等于作者代码），continuous 在 vague SD（10）不等于数据 sigma（3）时权重最多差 0.64，审计评级 BUGGY（预测分布里用了 vague SD）。另外 MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的 run_M2_EBrMAP.R 在预先拟合的多研究 MAP（多个历史研究 meta 分析得到的预测先验）上跑了 beta 分支（γ 即先验预测 p 值门槛取 0.80，25 次重复 × 3 个设定），但它的参考答案是用同样的 RBesT 调用重写的，不独立，评级 MODERATE。",
   "validation_by_endpoint": {
     "binary": "validated (check + WOW use): Steve's WOW EB_rMAP() equals the authors' EBrmap::EB_rMAP() exactly (max |w difference| 0 over y = 0..30, compare_result.json) and ran in all WOW binary simulations",
     "continuous": "defect found in the WOW copy: its predictive uses the vague prior's SD instead of the data sigma; with vague SD 10 and sigma 3 the EB weight differs by up to 0.64 (mean robust weight 0.594 vs 0.769 for the authors' version); identical when the vague SD equals sigma; the authors' version itself is not checked against a reference",
     "survival": "not run: the authors' EBrmap exponential branch"
-  }
+  },
+  "notes": ""
 }

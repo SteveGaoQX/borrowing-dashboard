@@ -77,11 +77,22 @@ needs compilation and cannot be confirmed here. The same `smoke_test.R` runs unc
   "validation_by_endpoint": {"binary": "validated: engines tests + WOW paper simulations", "continuous": "validated: WOW paper simulations", "survival": "no code: no censored-likelihood rMAP exists"},
   "own_project_use": [{"project": "WAIC_gated (WOW, Biometrics R1)", "file": "rockfish:~/research_project/WAIC_gated/...", "commit": "…", "endpoints": ["binary", "continuous"], "scale": "…", "evidence": "…", "verdict": "STRONG"}],
   "metadata_status": "draft", "hyperparams_status": "draft",
-  "endpoint_gaps": {"survival": "no package has a censored-likelihood rMAP; port Roychoudhury 2020 WinBUGS"},
-  "todos": ["…"],
-  "updated": "2026-10-19", "updated_by": "round-1 agent"
+  "own_project_summary": "（中文）Steve 自己的项目里用过什么、规模、算不算验证",
+  "endpoint_gaps": {"binary": "（中文）无缺口：…", "continuous": "（中文）…", "survival": "（中文）没有任何包实现带删失似然的 rMAP …", "count": "（可选，不显示）"},
+  "todos": {"binary": ["…"], "continuous": ["…"], "survival": ["…"], "general": ["不属于任何一个终点的待办"], "count": ["（可选，不显示）"]},
+  "notes": "（中文）",
+  "updated": "2026-10-20", "updated_by": "名字 + 做了什么"
 }
 ```
+
+Since 2026-10-20 (Steve): the explanatory fields (`chosen_reason`, `confirm_evidence.summary`, `validation_evidence`,
+`own_project_summary`, `endpoint_gaps`, `todos`, `notes`) are written in plain-language Chinese, the way you would
+explain them to a colleague: conclusion first, then why, then (for to-dos) what to do, where, and what counts as done.
+Package, function and file names stay in English, numbers are copied exactly, and jargon is explained on first use.
+`endpoint_gaps` and `todos` are keyed by endpoint (`binary` / `continuous` / `survival`, plus `general` for to-dos that
+belong to no endpoint); the checklist shows one column per key, and `count` (out of version one) is kept but not shown.
+Status values (`codebase confirmed`, `validated`, …) stay in English; the sheet's Legend tab explains them in Chinese.
+The English wording before this change is in git history (commit `07bb283`).
 
 `method_id` is the identifier in `src/dynborrow/register/methods.yaml` when the method is registered there, else `null`.
 
@@ -92,7 +103,9 @@ The checklist replaces the earlier shared table: Google Sheet **"Borrowing metho
 The repository is the source of truth: every change goes into `methods/<row>/status.json` (or `PAPERS.json`, `parked/README.md`),
 then `uv run --with openpyxl python3 scripts/build_checklist.py`, commit, and refresh the sheet with File → Import → Upload
 `codebase/CHECKLIST.xlsx` → "Replace current sheet" on each of the three tabs (or "Insert new sheet(s)" and delete the old
-tabs). Never edit the Google Sheet by hand: the next import overwrites it. The table it replaced (8 rows: WOW and T-RECS
+tabs). Alternatively `build_checklist.py --sheet DIR` writes `checklist/legend/tasks.html` (+ `.tsv`): put the HTML on the
+clipboard and paste it into cell A1 of each tab; the paste keeps fills, the paper links and the line breaks inside cells
+(then set wrapping, column widths and the frozen header). Never edit the Google Sheet by hand: the next refresh overwrites it. The table it replaced (8 rows: WOW and T-RECS
 comparators, June 2026) is kept as the last tab, "Old table (2026-06)".
 
 ## Where the evidence comes from

@@ -48,7 +48,7 @@
     }
   ],
   "chosen": "in-house engines/inst/stan/commensurate_logit.stan (rstan; psborrow2 formulation), cross-checked against psborrow2",
-  "chosen_reason": "Platform primary engine (register COMMENSURATE, ready); same model as psborrow2 logit_hcp with a non-centred parameterisation; validated against psborrow2 on Rockfish. psBayesborrow and hdbayes implement different commensurate definitions. The Mac smoke test runs psBayesborrow because rstan compilation is not allowed here and psborrow2/hdbayes need CmdStan.",
+  "chosen_reason": "选的是平台自己的主引擎（engine，即平台里调用这个方法的代码）：Stan 程序 engines/inst/stan/commensurate_logit.stan，用 rstan 运行，R 端在 engines/R/19_engine_commensurate.R，它在方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里是 COMMENSURATE，状态 ready。模型和 psborrow2 的 logit_hcp 相同（一个标量精度 τ 把当前对照和合并后的外部对照的 log-odds 连起来，治疗效应不借用），只是改成了非中心化参数化，以避免 τ 和对照 log-odds 之间的漏斗形后验带来的采样发散，并且已在 Rockfish 上和 psborrow2 对比验证。psBayesborrow 和 hdbayes 实现的是不同的 commensurate 定义（前者 τ 是标准差，后者每个回归系数一个 τ、用 spike-and-slab 先验），不能替代主引擎。这台 Mac（Steve 的 MacBook）上不允许编译 rstan 模型，psborrow2 和 hdbayes 又需要 CmdStan（Stan 的命令行编译环境），所以 Mac 上的冒烟测试只能跑 psBayesborrow。",
   "local_status": "saved",
   "local_path": "engines/inst/stan/commensurate_logit.stan; engines/R/19_engine_commensurate.R; codebase/packages/psborrow2; codebase/packages/psBayesborrow; codebase/packages/hdbayes",
   "confirm_status": "codebase confirmed",
@@ -57,30 +57,41 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/A4_commensurate/smoke_test.R",
     "package_version": "1.1.0",
-    "summary": "Mac smoke test: psBayesborrow::commensurate.bin (a different tau parameterisation) ran here; the chosen in-house Stan engine (psborrow2 formulation) cannot compile on this Mac and was confirmed on Rockfish (job 32154842, 2026-10-18, 27/27 assertions vs psborrow2/CmdStan) and in GitHub CI (ci.yml runs the Stan tests)"
+    "summary": "状态是 codebase confirmed（选定代码已在一台具名机器上用小例子跑通），但确认分两处完成。选定的主引擎在这台 Mac（Steve 的 MacBook）上编译不了，是 2026-10-18 在 Rockfish 上确认的（作业 32154842，和 psborrow2/CmdStan 对比 27/27 条断言通过），在 GitHub CI 里也确认过（ci.yml 会跑这些 Stan 测试）。2026-10-19 在这台 Mac 上运行的冒烟测试（Rscript codebase/methods/A4_commensurate/smoke_test.R）用的是 psBayesborrow::commensurate.bin，它的 τ 参数化不同，属于另一种定义：外部对照合并为 60/230、当前对照 13/30、治疗组 18/30，四种配置的 log-OR 后验均值为不借用 0.695、完全借用 1.363、τ ~ HalfNormal(0, 0.5) 1.008、τ ~ HalfCauchy(0, 0.5) 0.985。这次运行有 94/2000 和 71/2000 个发散转移（该包用中心化参数化），而且因为它不接受没有协变量的 y ~ 1，测试里加了一个系数恰为 0 的平衡哑变量。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "engines/tests/testthat/test-commensurate.R: psborrow2 0.0.5.1 (CmdStan) vs the rstan engine on concordant and conflicting binary data, 27/27 assertions (Rockfish job 32154842, 2026-10-18); fixed-tau limits reproduce pooling / no borrowing. Binary only; skipped on this Mac (DYNBORROW_LOCAL_STAN unset).",
+  "validation_evidence": "整体状态是 partially validated，意思是只有部分终点有记录在案的核对。binary 是 validated (check)：engines 测试集的 test-commensurate.R 在一致（外部 30% 对当前 30%）和冲突（外部 70% 对当前 30%）两组 binary 数据上，把我们的 rstan 引擎和 psborrow2 0.0.5.1（需要 CmdStan，即 Stan 的命令行编译环境）比较，27/27 条断言通过（Rockfish 作业 32154842，2026-10-18），容差是 p_c（对照组反应率）均值差 0.01、RD（率差）均值差 0.012、p_c 标准差差 0.01、τ 后验中位数的对数差 0.5。固定 τ 的两个极限（τ = 1e6 和 τ = 1e-6）分别复现了完全合并和不借用的结果。这个测试在这台 Mac（Steve 的 MacBook）上会自动跳过，因为没有设置 DYNBORROW_LOCAL_STAN。continuous 是 not run（有代码但我们没跑过）：psborrow2 的正态路径和 hdbayes 都没跑。survival 也是 not run：psborrow2、hdbayes、BayesFBHborrow 都没跑，而且它们实现的是不同的定义。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "continuous": "engine binary only; psborrow2 normal path not tested by us",
-    "survival": "engine binary only; psborrow2 Exp/WeibPH/PWE, hdbayes PWE/AFT/cure, BayesFBHborrow and Murray JAGS are different definitions",
-    "count": "only hdbayes (different definition)"
+    "binary": "无缺口：平台的 binary 引擎（自写 Stan 程序，psborrow2 写法）在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行，并已和 psborrow2 交叉核对。hdbayes 和 psBayesborrow 也能做 binary，但定义不同。",
+    "continuous": "我们平台自己的 commensurate 引擎（按 psborrow2 的公式写的一个 Stan 模型）目前只处理 binary，continuous 还做不了。psborrow2 包本身支持正态结局，但我们从没跑过它这条路，所以 continuous 现在没有经过我们确认的实现。hdbayes 和 psBayesborrow 也有 continuous 代码，但它们是不同的 commensurate 定义。",
+    "survival": "平台引擎只处理 binary，survival 还做不了。现有的 survival 代码有 psborrow2（指数、Weibull PH 即比例风险、PWE 即分段指数）、hdbayes（PWE、AFT 即加速失效时间、cure 治愈模型）、psBayesborrow（Weibull PH）、BayesFBHborrow（PWE）以及 Murray 等人的 JAGS 代码（还没下载保存），我们一个都没跑过。原记录指出这些是不同的 commensurate 定义（待确认：psborrow2 的 survival 路径和我们 binary 引擎同属 psborrow2 写法，是否也算不同定义）。",
+    "count": "（不在第一版范围内）只有 hdbayes 能做 count，而且是不同的定义（每个回归系数各一个 τ，用 spike-and-slab 先验），没有 psborrow2 写法的 count 代码。"
   },
-  "todos": [
-    "T3-1 alignment run on Rockfish: hdbayes glm.commensurate(p.spike = 0) vs psborrow2 prior_half_normal, binary, one historical set, intercept-only",
-    "decide how continuous/survival are served (extend in-house Stan program or call psborrow2 on Rockfish)",
-    "write the tau-conversion note (precision vs SD) for the platform",
-    "download counterpointstat JAGS archives (Murray 2014/2015) and snapshot via scripts/vendor_packages.py",
-    "re-vendor BayesFBHborrow (installed 2.0.19 vs snapshot 2.0.14) and read its source",
-    "psBayesborrow requires >= 1 covariate and shows divergences (centred parameterisation): document if it is ever exposed"
-  ],
-  "updated": "2026-10-19",
-  "updated_by": "round-1 agent",
+  "todos": {
+    "binary": [
+      "做一次对齐比较，这是四种 commensurate 定义之间唯一能对齐的配置：同一份 binary 数据（一个历史数据集、只有截距，runs/README.md 拟定用历史 60/230、当前对照 13/30），分别用 hdbayes 的 glm.commensurate（p.spike = 0，slab.mean = 0，slab.sd = s）和 psborrow2 的 borrowing_hierarchical_commensurate 配 prior_half_normal(0, s) 拟合，检查 hdbayes 的 β[1] 和 psborrow2 的 α[1] 在 Monte Carlo 误差内一致（拟定标准是均值差小于合并 MCSE 的 3 倍，MCSE 即 Monte Carlo 标准误；seed 20261019，4 × 5000 次抽样）。两个包都需要 CmdStan（Stan 的命令行编译环境），在 Rockfish 或任何装了 CmdStan 的电脑上跑（工作计划编号 T3-1）。其他配置的结果都只能当作不同方法之间的比较来报告。",
+      "如果将来要在平台上开放 psBayesborrow，需要先在文档里写明它的两个问题：它要求模型里至少有 1 个协变量（y ~ 1 会报错），以及它用中心化参数化，冒烟测试里出现了 94/2000 和 71/2000 个发散转移。目前它只用于这台 Mac（Steve 的 MacBook）上的冒烟测试，不开放就不需要做。"
+    ],
+    "continuous": [
+      "决定 continuous 怎么提供（这条原待办同样适用于 survival）：要么扩展我们自己的 Stan 程序，要么直接调用 psborrow2（需要 CmdStan，即 Stan 的命令行编译环境，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑）。做完的标志是方案选定并记录在案。"
+    ],
+    "survival": [
+      "下载 counterpointstat.com 上 Murray 等人 2014/2015 年 survival 版 commensurate 先验的两个 JAGS 压缩包（spbayesmodel.zip、gmcpriors_simulation.zip），用 scripts/vendor_packages.py 做成快照（目前状态是 not saved，即还没存进仓库）。按工作计划 §10，拿到后可以用 rjags 4.3.2 运行，A4 的 survival 就从“学生照论文实现”变成“对现成代码写脚本调用”。做完的标志是快照连同 SOURCE.md 进了 codebase/packages/。"
+    ],
+    "general": [
+      "给平台写一份 τ 换算说明：psborrow2、hdbayes 和我们的引擎里 τ 是精度（precision，越大借用越多），psBayesborrow 里 τ 是标准差（越大借用越少），标准差上的半正态先验并不等于精度上的 Gamma 先验。做完的标志是说明写好，用户给的 τ 先验不会被原封不动地传给另一个包。",
+      "重新快照 BayesFBHborrow 并读它的源代码：这是 AstraZeneca 的 survival 包（在分段基线对数风险上用 commensurate 型先验，分割点用 RJMCMC），已安装的是 2.0.19，仓库快照还是 2.0.14，综述表对它的描述目前只来自网页。做完的标志是快照更新，并根据源码核对它的 RJMCMC 分割点 PWE（分段指数）说法（工作计划附录 A 提到可以这样核对）。"
+    ]
+  },
+  "updated": "2026-10-20",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "validation_by_endpoint": {
     "binary": "validated (check): rstan engine vs psborrow2 / CmdStan on Rockfish, 27/27 assertions (engines test-suite)",
     "continuous": "not run: psborrow2 normal path, hdbayes",
     "survival": "not run: psborrow2 / hdbayes / BayesFBHborrow (different definitions)"
-  }
+  },
+  "own_project_summary": "",
+  "notes": ""
 }

@@ -48,7 +48,7 @@
     }
   ],
   "chosen": "engines/R/10_engine_pp_fixed.R::engine_pp_fixed_analytic",
-  "chosen_reason": "Binary posterior is conjugate Beta, so the in-house closed form is exact; BayesPPD::two.grp.fixed.a0 (12_engine_bayesppd.R) is the package cross-check and agrees exactly. hdbayes / psborrow2 are needed for survival and covariates but require CmdStan.",
+  "chosen_reason": "选的是平台自己的闭式解引擎 engine_pp_fixed_analytic（在 engines/R/10_engine_pp_fixed.R；引擎即 engine，指平台里调用这个方法的 R 代码，都放在 engines/R/）。原因是 binary 终点下 fixed a0 的 power prior 后验是共轭的 Beta 分布，闭式解本身就是精确答案，不需要任何抽样。包层面的交叉核对用 BayesPPD::two.grp.fixed.a0（通过 engines/R/12_engine_bayesppd.R 调用），它和闭式解完全一致，而且据综述，BayesPPD 是这一行唯一和外部实现（SAS PROC MCMC）核对过的代码。要做 survival 或带协变量的分析需要 hdbayes 或 psborrow2，这两个包都需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
   "local_status": "saved",
   "local_path": "engines/R/10_engine_pp_fixed.R (cross-check engines/R/12_engine_bayesppd.R; packages codebase/packages/BayesPPD, hdbayes, psborrow2)",
   "confirm_status": "codebase confirmed",
@@ -57,27 +57,35 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/A1_pp_fixed/smoke_test.R",
     "package_version": "BayesPPD 1.1.3; StudyPrior 0.0.16; borrowengines 0.1.0",
-    "summary": "closed-form engine p_c mean 0.333333 = Beta(24,48); BayesPPD and StudyPrior agree to 0.0e+00; P(p_t>p_c) = 0.9938; hdbayes skipped"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上运行 Rscript codebase/methods/A1_pp_fixed/smoke_test.R，冒烟测试（在一个小例子上把代码跑通）结果为 ok，用时 0.3 秒。例子是历史对照 20/80、当前对照 13/30、治疗组 18/30，a0 = 0.5，两组初始先验都是 Beta(1,1)：闭式解引擎给出对照组后验 Beta(24,48)，p_c（对照组反应率）后验均值 0.333333，用精确积分算出 P(p_t>p_c) = 0.9938。BayesPPD 1.1.3 算出的 p_c 后验均值和 StudyPrior 0.0.16（binom.PP.FIX）给出的先验密度都和闭式解一致，差为 0.0e+00。hdbayes 那一段被跳过，因为它需要 CmdStan（Stan 的命令行编译环境），这台 Mac 上没有，可以在 Rockfish 或任何装了 CmdStan 的电脑上补跑。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "engines/tests/testthat/test-pp-fixed-analytic.R (closed form to 1e-12, a0 = 0 / 1 limits, per-study a0) and test-package-engines.R (BayesPPD two.grp.fixed.a0 equals the closed form to 1e-10) — binary only; methods.yaml PP_FIXED also cites a scipy re-implementation. No continuous / count / survival run.",
+  "validation_evidence": "整体状态是 partially validated，意思是只有部分终点有记录在案的核对。binary 是 validated (check)，即有一项记录在案的核对：engines 测试集里 test-pp-fixed-analytic.R 把引擎和闭式解比到 1e-12，并检查了 a0 = 0 / 1 两个极限和每个历史研究各用一个 a0 的情形，test-package-engines.R 显示 BayesPPD two.grp.fixed.a0 和闭式解一致到 1e-10。平台的方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 PP_FIXED 条目还引用了一个 scipy（Python）重写版本的核对。continuous 是 not run：BayesPPD、hdbayes、psborrow2、powerprior 都有现成代码，但我们一个都没跑过。survival 是 used, unchecked，即在 Steve 自己的项目里用过但没有和参照核对：RWD_two_steps 里自写的 rstan 分段指数（PWE）power prior 用的是从数据算出的权重，hdbayes、psborrow2、BayesPPDSurv 我们都没跑过，RWD_survival 里固定权重的加权 GLM 在 300 次重复中无偏，但它检查的不是 power prior 包。count 也没有任何验证运行。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "continuous": "no platform engine; BayesPPD (per-dataset variance) and hdbayes/psborrow2/powerprior (common variance) fit different models",
-    "count": "no platform engine; BayesPPD Poisson or hdbayes poisson GLM; paper side GLM-general only",
-    "survival": "no platform engine; hdbayes PWE/AFT/cure and psborrow2 need CmdStan (Rockfish); BayesPPDSurv PWE borrows on the treatment effect by default"
+    "binary": "无缺口：平台已经有 binary 引擎（闭式解，在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行），并用 BayesPPD 做过交叉核对。",
+    "continuous": "平台还没有 continuous 引擎（engine，即平台里调用这个方法的 R 代码）。现成的包有 BayesPPD、hdbayes、psborrow2、powerprior，但它们拟合的不是同一个模型：BayesPPD 给每个历史数据集各自一个方差，另外三个假设所有数据共用一个方差，所以后验本来就不同，不能直接拿来互相当参照（这是工作计划 platform_todo_detail.md §5.1 列出的“看似可比、其实不可比”的陷阱之一）。",
+    "survival": "平台还没有 survival 引擎。hdbayes（PWE 即分段指数、AFT 即加速失效时间、cure 治愈模型）和 psborrow2（指数、Weibull PH 即比例风险、PWE）都能做，但都需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。BayesPPDSurv 也能做分段指数，但它默认连治疗效应也借用历史数据，而且没有开关可以关掉。",
+    "count": "（不在第一版范围内）平台没有 count 引擎。现成代码有 BayesPPD 的 Poisson 模型和 hdbayes 的 poisson GLM，论文方面只有一般 GLM 的定义，没有专门针对计数终点的应用。"
   },
-  "todos": [
-    "T2 C1-C4 closed-form configurations and C8 three-package GLM comparison (C8 on Rockfish)",
-    "T3-7 psborrow2 borrowing_fixed_power_prior vs borrowing_full + weights (Rockfish)",
-    "run the hdbayes block of smoke_test.R on Rockfish",
-    "continuous and count engines",
-    "formalize runs/1-4 as runs/<k>/ folders"
-  ],
+  "todos": {
+    "binary": [
+      "按工作计划 T2 做 fixed a0 power prior 的跨包核对，以 BayesPPD 为参照（它是唯一和外部实现核对过的包）：先做有闭式解参照的 C1–C4，其中 C1（Bernoulli 加 Beta 初始先验，比较 BayesPPD two.grp.fixed.a0 和 StudyPrior binom.PP.FIX）属于 binary，另外 C4（方差未知的正态）属于 continuous、C3（无删失的指数）属于 survival、C2（Poisson）属于不在第一版的 count。再做 C8，即 hdbayes、BayesPPD、psborrow2 三个包在 logit 和 Poisson 两种 GLM 上、a0 取 0、0.25、0.5、0.75、1 的比较（runs/README.md 拟定三个包统一用 N(0, 10²) 初始先验），C8 需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。完成标准是闭式解格子一致到机器精度、MCMC 格子在 MCSE（Monte Carlo 标准误）内一致，每一处差异都能归因到先验或参数化的不同（工作计划编号 T2 C1–C4、C8）。",
+      "在 psborrow2 里把同一份 binary（logistic）数据拟合两次，一次用 borrowing_fixed_power_prior('ext', w)，一次用 borrowing_full('ext') 加一列权重，a0 = 0.5，检查两次的后验在 MCSE（Monte Carlo 标准误）内相同。这样做是因为 psborrow2 的 vignette 6 只走过“borrowing_full 加权重”这条路（在 logistic 和无删失指数数据上和 BayesPPD、加权 glm 对到约 0.005），borrowing_fixed_power_prior 这条路本身从没测过。psborrow2 需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑（工作计划编号 T3-7）。",
+      "在 Rockfish 或任何装了 CmdStan（Stan 的命令行编译环境）的电脑上补跑 smoke_test.R 里的 hdbayes 部分，并记录结果（smoke_test.R 会写进 smoke_result.json）。这一段用 glm.pp(y ~ 1, binomial(\"logit\"), a0.vals = 0.5) 拟合 logit 截距模型（500 次 warmup、500 次抽样、1 条链、seed 20261019）。因为 hdbayes 在截距上用的是 N(0, 10²) 先验而不是 Beta(1,1)，按设计它只会接近、不会等于闭式解。"
+    ],
+    "continuous": [
+      "给平台写 continuous 引擎（engine，即平台里调用这个方法的 R 代码），README.md 注明已知方差的正态模型有闭式解。同一条原待办还包括 count 引擎（Poisson-Gamma 也有闭式解），但 count 不在第一版范围内。按平台的验证规则，新引擎还要有一项记录在案的核对（例如对闭式解）之后，continuous 才能记为 validated。"
+    ],
+    "survival": [],
+    "general": [
+      "把 runs/README.md 里拟定的第 1–4 项复现运行做成正式的 runs/<k>/ 文件夹，每个文件夹放 input.json、params.json、seed、expected.json、actual.json 和 CHECK.md（这是 Yao Zhao 清单的第 4 项任务：3–5 个保存了输入、固定了种子和超参数、并和可信参照核对过的可复现运行）。其中第 1、2 项已经存在于 engines 测试集，第 3 项的 a0 = 0.5 已在 smoke_test.R 里跑过，第 4 项就是上面的 C8。"
+    ]
+  },
   "updated": "2026-10-20",
-  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
-  "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "notes": "count 终点不在第一版范围内（2026-10-19 决定）。综述表 stat_ai/borrowing_review/borrowing_methods_table.md 里 count 那一格保持原样，没有改。",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
@@ -113,6 +121,7 @@
       "verdict": "WEAK (run, unchecked)"
     }
   ],
+  "own_project_summary": "Steve 自己的项目里有三处相关记录，但都不是对 power prior 包本身的验证。RWD_survival（T-RECS 生存分析论文）在 Rockfish 的 ~/tmp_plots/cwpp_fixedw_par.R（不在 git 仓库里，副本在 codebase/own_projects/RWD_survival/evidence/tmp_plots/）用固定权重 0、0.37、1 跑了病例加权（case-weighted）Poisson GLM，共 300 次重复，偏差为 -0.0074 / -0.0039 / -0.0041（SD 0.09-0.11，真值 -0.2），评级 STRONG（仅限固定权重 GLM），它说明固定权重的加权似然无偏，检查的是加权 GLM 的机制。RWD_two_steps（2024 年生存研究）有一个自写的 rstan 分段指数 power prior（Powerprior_Exp.stan），把历史对数似然乘以 alpha = |ratio_C_RWD - 1|，这个权重是拟合前从数据算出的 plug-in 值而不是事先定好的 a0，共产出 34 个结果文件（2024-04-11 至 04-15），没有和参照核对，评级 WEAK（跑过、未核对）。Incorp_His（WOW 的前身）里只有被注释掉的 BayesPPD 调用，从没运行过（not run）。",
   "validation_by_endpoint": {
     "binary": "validated (check): closed form and BayesPPD in the engines test-suite",
     "continuous": "not run: BayesPPD / hdbayes / psborrow2 / powerprior exist, none run by us",

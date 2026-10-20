@@ -14,7 +14,7 @@ A3a, different rule; with z_{1−c/2} = 1 it coincides with the A3a EB estimate.
 
 | # | Name | Kind | Version | URL (checked 2026-10-19) | Endpoints | Snapshot |
 |---|---|---|---|---|---|---|
-| 1 | Authors' R code ("An algorithm for finding z_{1−c/2}, programmed in R, can be found in the Supplementary material", paper p. 876; §9) | journal supplement | — | https://doi.org/10.1111/biom.12835 → https://academic.oup.com/biometrics/article/74/3/874-880/7526091 (curl HEAD returns 403 = publisher bot protection, the redirect resolves; the Wiley URL in the paper, https://onlinelibrary.wiley.com/doi/10.1111/biom.12835, also returns 403) | continuous (normal, known variance; one- and two-group) | **not saved** (not retrieved) |
+| 1 | Authors' R code ("An algorithm for finding z_{1−c/2}, programmed in R, can be found in the Supplementary material", paper p. 876; §9) | journal supplement | — | https://doi.org/10.1111/biom.12835 → https://academic.oup.com/biometrics/article/74/3/874-880/7526091 (curl HEAD returns 403 = publisher bot protection, the redirect resolves; the Wiley URL in the paper, https://onlinelibrary.wiley.com/doi/10.1111/biom.12835, also returns 403) | continuous (normal, known variance; one- and two-group) | saved (retrieved 2026-10-19, `code/journal_supplement/`) |
 | 2 | `reference_impl.R` in this folder | in-house (written 2026-10-19 from the paper; **unvalidated** in the register sense) | — | `codebase/methods/A3b_ppp_pp/reference_impl.R` | continuous (normal, known variance) | in this folder, not in `engines/` |
 
 No package implements PDCCPP (review §1 row A3b; §2 package matrix). The supplement is described in the paper as an
@@ -60,7 +60,7 @@ beta-binomial predictive "provides a framework"). Last result (2026-10-19, this 
 
 | Endpoint | Paper | Code | Gap |
 |---|---|---|---|
-| continuous | ✓ normal, known variance, one- and two-group, single historical study | supplement (not retrieved); in-house reference | retrieve supplement; unknown variance not covered (paper says the extension is tractable but does not give it) |
+| continuous | ✓ normal, known variance, one- and two-group, single historical study | supplement (retrieved 2026-10-19, not yet compared); in-house reference | compare reference_impl.R with the supplement; unknown variance not covered (paper says the extension is tractable but does not give it) |
 | binary | ✗ (beta-binomial mentioned in discussion only) | ✗ | research extension: a two-sided ppp on a discrete predictive needs a definition (mid-p? randomization?) |
 | count | ✗ | ✗ | research extension |
 | survival | ✗ | ✗ | research extension |
@@ -69,7 +69,7 @@ Multiple historical studies: the paper says the approach is "not directly genera
 
 ## TODOs
 
-- Retrieve the Biometrics Supplementary Material (R code + Figures S1, S2) via the Johns Hopkins library and snapshot
+- (Done 2026-10-19: the supplement is in `code/journal_supplement/`.) Retrieve the Biometrics Supplementary Material (R code + Figures S1, S2) via the Johns Hopkins library and snapshot
   it into `codebase/packages/` through `scripts/vendor_packages.py` (or a SOURCE.md-documented manual drop if the
   script only handles repositories); compare its z_{1−c/2} search with ours.
 - Decide whether PDCCPP gets a `methods.yaml` entry (proposed id `PDCCPP_PP`) and an engine for the continuous endpoint

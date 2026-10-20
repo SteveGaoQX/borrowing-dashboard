@@ -48,7 +48,7 @@
     }
   ],
   "chosen": "engines/R/11_engine_npp.R::engine_npp_quadrature",
-  "chosen_reason": "Binary NPP has an analytic normalizing constant, so 1-D quadrature over a0 is deterministic and exact up to the grid; NPP::BerNPP_MCMC and BayesPPD::two.grp.random.a0 are the package cross-checks (13_engine_npp_pkg.R, 12_engine_bayesppd.R). hdbayes covers survival but needs CmdStan.",
+  "chosen_reason": "选的是平台自己的积分引擎 engine_npp_quadrature（在 engines/R/11_engine_npp.R；引擎即 engine，指平台里调用这个方法的 R 代码，都放在 engines/R/）。原因是 binary 终点下 NPP（normalized power prior，把 a0 当作随机参数、并除以归一化常数的 power prior）的归一化常数 C(a0) 是 Beta 函数，有解析式，所以 a0 的后验只是一个一维密度，在 a0 上做一维数值积分就能得到确定性的结果，除网格误差外是精确的。包层面的交叉核对用 NPP::BerNPP_MCMC 和 BayesPPD::two.grp.random.a0（分别通过 13_engine_npp_pkg.R 和 12_engine_bayesppd.R 调用）。hdbayes 能做 survival，但需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
   "local_status": "saved",
   "local_path": "engines/R/11_engine_npp.R (cross-checks engines/R/12_engine_bayesppd.R, 13_engine_npp_pkg.R; packages codebase/packages/NPP, BayesPPD, hdbayes)",
   "confirm_status": "codebase confirmed",
@@ -57,28 +57,36 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/A2_npp/smoke_test.R",
     "package_version": "NPP 0.7.0; BayesPPD 1.1.3; borrowengines 0.1.0",
-    "summary": "quadrature engine: E[a0|D] = 0.4353, E[p_c|D] = 0.3516 (integrate() reference agrees to 1.5e-07); NPP and BayesPPD short chains within smoke bounds: TRUE; hdbayes skipped"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上运行 Rscript codebase/methods/A2_npp/smoke_test.R，冒烟测试（在一个小例子上把代码跑通）结果为 ok，用时 0.2 秒。例子是历史对照 20/80、当前对照 13/30、治疗组 18/30，对照初始先验和 a0 的先验都是 Beta(1,1)：积分引擎给出 E[a0|D] = 0.4353、E[p_c|D] = 0.3516（p_c 为对照组反应率），和一个独立的 integrate() 参考计算相差 1.5e-07。NPP 0.7.0（a0 均值 0.4374、p_c 均值 0.3502）和 BayesPPD 1.1.3（0.4265、0.3500）的短链（500 次 burn-in 后 2000 次抽样）都落在冒烟测试允许的范围内，即 p_c 差 0.02 以内、a0 差 0.06 以内。hdbayes 那一段被跳过，因为它需要 CmdStan（Stan 的命令行编译环境），这台 Mac 上没有，可以在 Rockfish 或任何装了 CmdStan 的电脑上补跑。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "engines/tests/testthat/test-package-engines.R: quadrature vs BayesPPD two.grp.random.a0 vs NPP BerNPP_MCMC, one historical study (40/150 -> 9/30), 40000 draws, p_c mean within 0.01 and a0 mean within 0.03; test-npp-quadrature.R: grid refinement 501 -> 4001 changes p_c by < 1e-4, a0 rises/falls under concordant/conflicting history — binary only.",
+  "validation_evidence": "整体状态是 partially validated，意思是只有部分终点有记录在案的核对。binary 是 validated (check)：engines 测试集的 test-package-engines.R 用一个历史研究（40/150，当前对照 9/30）、40000 次抽样，把我们的积分引擎和 BayesPPD two.grp.random.a0、NPP BerNPP_MCMC 两个包比较，p_c（对照组反应率）后验均值差在 0.01 以内、a0 后验均值差在 0.03 以内。test-npp-quadrature.R 显示积分网格从 501 加密到 4001 时 p_c 的变化小于 1e-4，并且历史与当前一致时 a0 上升、冲突时 a0 下降。continuous 是 not run（有现成代码但我们没跑过）：NPP 包和 hdbayes 都有。survival 也是 not run：hdbayes 和 BayesPPDSurv 都有代码，我们没跑过。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "continuous": "no platform engine; NPP NormalNPP_MCMC uses an improper reference prior (a0 lower bound, restrict to a0 >= 0.05); hdbayes lm.npp exact",
-    "count": "no platform engine; NPP PoissonNPP_MCMC analytic constant",
-    "survival": "no platform engine; exact NPP only in hdbayes pwe/aft/curepwe.npp (CmdStan, Rockfish); BayesPPDSurv phm.random.a0 is a two-stage MVN mixture approximation"
+    "binary": "无缺口：平台已经有 binary 引擎（一维积分，在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行），并用 NPP 和 BayesPPD 两个包交叉核对过。",
+    "continuous": "平台还没有 continuous 引擎（engine，即平台里调用这个方法的 R 代码）。现成代码里，NPP 包的 NormalNPP_MCMC 用的是不正常（improper）的参考先验，它让 a0 有一个下界，所以和它比较时要把 a0 限制在 ≥ 0.05，而 hdbayes 的 lm.npp 是精确的。hdbayes 内部、以及 hdbayes 和 NPP 之间的两组比较（C6/C7）也还没做。",
+    "survival": "平台还没有 survival 引擎。精确的 NPP（归一化 power prior）只在 hdbayes 里有（pwe.npp、aft.npp、curepwe.npp，分别对应 PWE 分段指数、AFT 加速失效时间、cure 治愈模型），需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。BayesPPDSurv 的 phm.random.a0 只是两阶段的多元正态混合近似，不是真正的 NPP 后验。",
+    "count": "（不在第一版范围内）平台没有 count 引擎。NPP 包的 PoissonNPP_MCMC 有解析的归一化常数（Poisson-Gamma 的常数是解析的）。"
   },
-  "todos": [
-    "T2 C5: log C(a0) accuracy of NPP analytic vs hdbayes bridge sampling vs BayesPPD PWK vs npowerPrioR (Rockfish for the Stan-based ones)",
-    "C6/C7 hdbayes lm.npp vs glm.npp vs NPP LMNPP_MCMC (Rockfish)",
-    "decide and document the multi-study estimand (common a0 vs independent a0 per study)",
-    "run the hdbayes block of smoke_test.R on Rockfish",
-    "continuous and count engines",
-    "formalize runs/1-5 as runs/<k>/ folders"
-  ],
+  "todos": {
+    "binary": [
+      "做归一化常数 log C(a0) 的精度比较：在 Bernoulli（binary）数据、Beta(1,1) 初始先验下 log C(a0) 精确等于 lbeta，用这条解析曲线当标准，检查四种算法，即 NPP 包的解析式、hdbayes 的 bridge sampling（桥抽样，在 a0 网格上估计再插值）、BayesPPD glm.random.a0 里的 PWK 估计量（加多项式曲面拟合）和 npowerPrioR。runs/README.md 拟定 n0 取 50、200、1000，a0 网格从 0.05 到 1，每种估计的误差都和它的 MCSE（Monte Carlo 标准误）对比，完成标准是解析算法一致到机器精度、抽样类算法在 MCSE 内，并且差异都能归因到先验或参数化。hdbayes 需要 CmdStan（Stan 的命令行编译环境），npowerPrioR 每次使用都要现场编译 Stan 模型，这两个可以在 Rockfish 或任何装了 CmdStan、能编译 Stan 模型的电脑上跑（工作计划编号 T2 C5）。",
+      "决定并写明有多个历史研究时 dashboard 用哪种估计目标（estimand）：我们的积分引擎让所有历史研究共用一个 a0，而 BayesPPD 和 NPP 的多研究函数（BerMNPP_MCMC1/2）给每个研究各自独立的 a0，这是两个不同的模型，研究数大于 1 时结果会不同（目前引擎会在结果里注明这一点）。做完的标志是选定一种并记录在案。",
+      "在 Rockfish 或任何装了 CmdStan（Stan 的命令行编译环境）的电脑上补跑 smoke_test.R 里的 hdbayes 部分，并记录结果：先用 glm.npp.lognc 在 21 个 a0 网格点上用 bridge sampling（桥抽样）估计 log C(a0)（500 次 warmup、500 次抽样），再用 glm.npp 拟合 logit 截距模型（500 次 warmup、1000 次抽样，1 条链）。hdbayes 在截距上用 N(0, 10²) 先验而不是 Beta(1,1)，所以按设计它只会接近、不会等于积分引擎的参考值。"
+    ],
+    "continuous": [
+      "做正态线性模型（continuous）的两组比较：C6 检查 hdbayes 内部，精确的 lm.npp 和基于网格的 glm.npp 应给出一致的结果，C7 用同一个模型比较 hdbayes 的 lm.npp 和 NPP 包的 LMNPP_MCMC，a0 限制在 [0.05, 1]（NPP 不正常先验带来的下界）。完成标准是在 MCSE（Monte Carlo 标准误）内一致。hdbayes 需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑（工作计划编号 T2 C6、C7）。",
+      "给平台写 continuous 引擎（engine，即平台里调用这个方法的 R 代码）。同一条原待办还包括 count 引擎（README.md 注明 Poisson-Gamma 的归一化常数是解析的），但 count 不在第一版范围内。按平台的验证规则，新引擎还要有一项记录在案的核对（对闭式解或第二个实现）之后，continuous 才能记为 validated。"
+    ],
+    "survival": [],
+    "general": [
+      "把 runs/README.md 里拟定的第 1–5 项复现运行做成正式的 runs/<k>/ 文件夹，每个文件夹放 input.json、params.json、seed、expected.json、actual.json 和 CHECK.md（Yao Zhao 清单的第 4 项任务）。其中第 1、2 项已经存在于 engines 测试集，第 3 项（对 integrate() 的核对）已在 smoke_test.R 里算过、一致到 1.5e-7，第 4 项就是 C5，第 5 项就是 C7。"
+    ]
+  },
   "updated": "2026-10-20",
-  "updated_by": "power-prior search: two Posit Cloud projects + MacBook research folders",
-  "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "notes": "count 终点不在第一版范围内（2026-10-19 决定）。综述表 stat_ai/borrowing_review/borrowing_methods_table.md 里 count 那一格保持原样，没有改。",
   "own_project_use": [
     {
       "project": "Incorp_His (WOW predecessor)",
@@ -125,6 +133,7 @@
       "verdict": "not run"
     }
   ],
+  "own_project_summary": "没有用过：四个可能的地方都查过，结论都是 not run（从没运行）。Rockfish 上的 Incorp_His（WOW 的前身）、它在 Posit Cloud 上的副本（“Power table follow SAM binary”）以及 2024-04-11 建的 Posit Cloud 项目“theta_ctr VS power(fix theta_h, theta_t - theta_ctr =0.1) Calibrate differently”里，BayesPPD::two.grp.random.a0 的调用全部被注释掉（后者有 6 处），保存的结果里没有 power prior 的数字，后者保存的 2023 年 12 月工作区里 power_matrix_PPD 是 NULL（建了空位、从没填）。MacBook 研究文件夹（~/Documents/Study/JHU/Research）只有 library(BayesPPD)，在 1,325 个 R/Rmd 文件和 105 个非空 .Rhistory 里都找不到调用。按 Steve（2026-10-20）的说明，WOW 论文本来就没有设计 power prior 对照，2023 年 11-12 月的 Posit 项目则没有打开查看。",
   "validation_by_endpoint": {
     "binary": "validated (check): quadrature vs BayesPPD vs NPP in the engines test-suite",
     "continuous": "not run: NPP / hdbayes exist, none run by us",

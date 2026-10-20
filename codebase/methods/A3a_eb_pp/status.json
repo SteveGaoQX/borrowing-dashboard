@@ -31,7 +31,7 @@
     }
   ],
   "chosen": "StudyPrior::binom.PP.EB",
-  "chosen_reason": "The only implementation, written by the method's author. Its delta_hat agrees with an independent optimize() of the closed-form beta-binomial marginal and reproduces the worked examples of Gravestock & Held 2017 and 2019.",
+  "chosen_reason": "选的是 StudyPrior::binom.PP.EB，因为它是这个方法唯一的实现，作者就是方法作者 Gravestock 本人（GitHub 包，从没上过 CRAN）。它估出的 delta_hat（δ̂，让当前对照数据的边际似然最大的 power prior 折扣）和我们用 optimize() 独立最大化 beta-binomial 边际似然闭式的结果一致。它还能复现 Gravestock & Held 2017 和 2019 两篇论文里的算例。",
   "local_status": "saved",
   "local_path": "codebase/packages/StudyPrior/StudyPrior",
   "confirm_status": "codebase confirmed",
@@ -40,32 +40,39 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/A3a_eb_pp/smoke_test.R",
     "package_version": "StudyPrior 0.0.16 (optimr 2019-12.16 from CRAN archive, BB 2019.10.1, VGAM 1.1.14)",
-    "summary": "delta_hat = 0.0803 (optimize reference 0.0803); Gravestock & Held 2017 examples: 0.441 (paper 0.44), 1.000 (paper 1); 2019 Table 1 cure reproduced to 0.001, mortality values reproduced with study labels swapped; P(p_t>p_c | delta_hat) = 0.9445"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上运行 Rscript codebase/methods/A3a_eb_pp/smoke_test.R，冒烟测试（在一个小例子上把代码跑通）结果为 ok，用的是 StudyPrior 0.0.16（依赖的 optimr 2019-12.16 取自 CRAN 存档，另有 BB 2019.10.1、VGAM 1.1.14）。小例子是历史 20/80、当前对照 13/30、治疗组 18/30、Beta(1,1) 初始先验：delta_hat（δ̂，数据估出的折扣）= 0.0803，独立的 optimize() 参考值也是 0.0803，给定 δ̂ 时 P(p_t>p_c) = 0.9445。论文算例方面，Gravestock & Held 2017 的两个例子得到 0.441（论文 0.44）和 1.000（论文 1），2019 年论文 Table 1 的治愈率（cure）部分和论文的差别是 Separate 0.00083165、Combined 0、Pooled 0.00145863，都在两位小数上一致。死亡率（mortality）部分的数值都能复现，但和 arXiv 版表格相比两个研究的标签是对调的，后来核对的期刊正式版没有这个问题（见备注）。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "None formal yet. smoke_test.R reproduces the papers' worked examples (2017 sec. 3: delta_hat 0.441 vs 0.44 and 1 vs 1; 2019 Table 1 cure: Sep/Comb/Pool to 2 dp; 2019 Table 1 mortality: the arXiv table had the two study rows swapped; the journal Table 1 (papers/09b_…_journal.pdf, checked 2026-10-19) matches StudyPrior with no swap (Kollef Sep 1.00 / Comb 1.00, Freire 0.22 / 0.00)) and agrees with an independent optimizer to < 1e-3. The operating-characteristic validation the register requires has not been run.",
+  "validation_evidence": "整体状态是 partially validated，意思是只有部分终点有记录在案的核对。binary 是 validated (check)：smoke_result.json 记录了 StudyPrior 复现论文算例的结果，Gravestock & Held 2017 第 3 节的两个例子 δ̂ 为 0.441（论文 0.44）和 1（论文 1），2019 年 Table 1 的治愈率部分 Separate、Combined、Pooled 三种做法都在两位小数上一致，δ̂ 和独立优化器的差在 1e-3 以内。2019 年 Table 1 的死亡率部分在 arXiv 版里两行研究对调了，2026-10-19 核对的期刊正式版 Table 1（papers/09b_…_journal.pdf）和 StudyPrior 一致、不需要对调（Kollef：Separate 1.00、Combined 1.00；Freire：0.22、0.00）。不过这些都还不是正式的验证运行（原文“None formal yet”，即还没有 runs/<k>/ 文件夹），而且方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）要求的 OC（operating characteristics，即一类错误、power 等模拟性质）验证还没跑。continuous 是 not run（有代码但没跑过）：StudyPrior 有 normal.PP.EB。survival 是 no code（任何地方都没有代码）。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "no platform engine (register status validation_pending); OC validation missing",
-    "continuous": "paper closed form; only StudyPrior normal.PP.EB (known SE, numerical); no engine",
-    "count": "no paper, no code (research extension)",
-    "survival": "no paper, no code (research extension)"
+    "binary": "平台还没有 binary 引擎（engine，即平台里调用这个方法的 R 代码）。这个方法在方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里是 EB_PP，状态 validation_pending（待验证），所以 dashboard 上还不能用。缺的是 OC（operating characteristics，即一类错误、power 等模拟性质）验证：目前只核对了论文里的算例，还没有复现论文的模拟研究。",
+    "continuous": "论文（Gravestock & Held 2017 附录 A）给出了已知方差正态情形的闭式解，但现成代码只有 StudyPrior 的 normal.PP.EB（输入是已知标准误，用数值优化求 δ̂），平台也没有 continuous 引擎（engine，即平台里调用这个方法的 R 代码）。normal.PP.EB 在 A3b 的冒烟测试里作为交叉核对跑过一个例子（和 A3b 那一行的方法 PDCCPP 取 z = 1 的结果一致到 5e-7），但 A3a 这一行的 continuous 本身仍记为 not run。",
+    "survival": "不适用：两篇论文都没有定义 survival 版本，任何地方也没有代码。原记录把它列为可选的研究扩展，目前没有对应待办。",
+    "count": "（不在第一版范围内）没有论文定义，也没有代码，原记录列为研究扩展。README.md 注明 Poisson-Gamma 的边际似然是解析的，但没有论文。"
   },
-  "todos": [
-    "run the authors' Code/Examples/Section_3.R (journal supplement, StudyPrior 0.0.15) and save the Table 1 reproduction as runs/1/",
-    "reproduce Gravestock & Held 2017 sec. 4 and 2019 simulation operating characteristics",
-    "write engine_eb_pp (binary) and cross-check against StudyPrior",
-    "decide Combined vs Separate vs Pooled for H > 1",
-    "review-table correction: binom.Beta.EB and binom.MAP.EB are not exported (NAMESPACE lines 8, 10 commented out)",
-    "formalize runs/ (see runs/README.md)"
-  ],
-  "updated": "2026-10-19",
-  "updated_by": "consolidation (supplements retrieved)",
-  "notes": "journal Table 1 matches StudyPrior without the row swap seen in the arXiv version (audit 2026-10-19)",
+  "todos": {
+    "binary": [
+      "复现两篇论文的模拟研究结果，即 OC（operating characteristics，一类错误、power 等模拟性质）：Gravestock & Held 2017 第 4 节，以及 2019 年论文比较 Combined、Separate、Pooled 三种多研究做法的模拟研究。这是方法登记表（register，即 src/dynborrow/register/methods.yaml）要求的验证，做完之前 EB_PP 不能从 validation_pending 改成 ready，runs/README.md 拟定的完成标准是在论文重复次数对应的 Monte Carlo 误差内和论文图表一致。2019 年论文的模拟脚本在期刊补充材料 code/journal_supplement/Code/Simulation/ 里，作者的 README.txt 说完整模拟在 32 核机器上要跑 48 小时以上，补充材料里也附了中间结果。",
+      "运行期刊补充材料里作者自己的 Code/Examples/Section_3.R（它配套的是 StudyPrior 0.0.15，补充材料附了这个版本的源码包，而仓库快照是 0.0.16），把 2019 年论文 Table 1 的复现结果存成 runs/1/。做完的标志是 runs/1/ 按标准格式（input.json、params.json、seed、expected.json、actual.json、CHECK.md）存好。",
+      "写平台的 binary 引擎 engine_eb_pp（engine 即平台里调用这个方法的 R 代码，放在 engines/R/）：只有一个历史研究时用 optimize() 在闭式的 beta-binomial 边际似然上求 δ̂，多个历史研究时用多起点优化，然后在 δ̂ 处套用 A1 的闭式后验。写好后和 StudyPrior 交叉核对，冒烟测试已经显示 StudyPrior 和 optimize() 求出的 δ̂ 一致。",
+      "决定有多个历史研究（H > 1）时 dashboard 提供哪种做法：Combined（每个研究一个 δ、联合最大化，是 StudyPrior 的默认，也是论文推荐的 EB 做法）、Separate（每个研究各自做单研究 EB）还是 Pooled（所有研究共用一个 δ）。METADATA.md 记录了三者的差别：Separate 会过度借用，Combined 往往把权重全给结果最接近的研究，Pooled 强制等权。做完的标志是选定一种并记录在案。"
+    ],
+    "continuous": [],
+    "survival": [],
+    "general": [
+      "更正综述表 stat_ai/borrowing_review/borrowing_methods_table.md 里的一处错误：StudyPrior 并没有导出 binom.Beta.EB 和 binom.MAP.EB（NAMESPACE 第 8、10 行被注释掉了），实际导出的 binary EB 函数只有 binom.PP.EB、binom.PP.EB.Sep 和 get_eb_powers。做完的标志是综述表那一格改正。",
+      "把 runs/README.md 里拟定的 5 项复现运行做成正式的 runs/<k>/ 文件夹，每个文件夹放 input.json、params.json、seed、expected.json、actual.json 和 CHECK.md（Yao Zhao 清单的第 4 项任务）。这 5 项分别是 2017 年第 3 节算例、2019 年 Table 1、2017 年 Figure 1、2019 年模拟研究（即登记表要求的验证），以及 continuous 的 normal.PP.EB 对 2017 附录 A 闭式解的核对。"
+    ]
+  },
+  "updated": "2026-10-20",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "notes": "期刊正式版的 Table 1 和 StudyPrior 的结果一致，没有 arXiv 版里那种两行研究对调的问题（2026-10-19 核对）。",
   "validation_by_endpoint": {
     "binary": "validated (check): StudyPrior reproduces Gravestock & Held 2017 worked examples (0.441 vs 0.44, 1 vs 1) and the 2019 journal Table 1 (smoke_result.json); delta_hat equals an independent optimize()",
     "continuous": "not run: StudyPrior normal.PP.EB exists",
     "survival": "no code"
-  }
+  },
+  "own_project_summary": ""
 }

@@ -25,7 +25,7 @@
       "endpoints": [
         "survival"
       ],
-      "note": "Cox model in both steps (paper-named alternative); coxph with non-integer weights gives a robust SE by default | maintained copy in the RWD_survival project (Steve's case-weighted power prior paper); byte-identical copies in MAP_with_typeI_and_typeII_data/R/func and stat_ai/tmp/reference"
+      "note": "Cox model in both steps (paper-named alternative); coxph with non-integer weights gives a robust SE by default | maintained copy in the RWD_survival project (Steve's T-RECS paper); byte-identical copies in MAP_with_typeI_and_typeII_data/R/func and stat_ai/tmp/reference"
     },
     {
       "name": "run_exponential_twostep_simulation.R (StatsBench RDB_006)",
@@ -39,7 +39,7 @@
     }
   ],
   "chosen": "tan_exp_twostep (in-house, MDS-1 reference run_M6_TAN.R)",
-  "chosen_reason": "The authors released no code. The paper's simulations used an exponential model in both steps (section 2.2.2); this function is that model in closed form, and an independently written implementation matched its MDS-1 output bit for bit on 22 columns (master_dataset/README.md).",
+  "chosen_reason": "选的是我们自己写的 tan_exp_twostep()，它在 MDS-1 的参考脚本 run_M6_TAN.R 里（MDS-1 是我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）。原因是作者没有公开代码，而论文第 3 节的模拟在两步里都用指数模型（§2.2.2），这个函数就是该模型的闭式解。另外，有一个只按方法描述独立写出的实现在 MDS-1 上和它的输出在 22 列上逐位一致（master_dataset/README.md）。",
   "local_status": "saved",
   "local_path": "codebase/methods/B9_tan_two_step/code",
   "confirm_status": "codebase confirmed",
@@ -48,29 +48,33 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/B9_tan_two_step/smoke_test.R",
     "package_version": "in-house file; survival 3.8.3",
-    "summary": "exp two-step: beta_ext -0.047 -> w 0.626, log-HR -0.517 (se 0.135, z -3.82); glm-Poisson refit agrees (|d beta| 3.1e-12, rel d se 8.1e-07); Cox two-step log-HR -0.498 (w 0.660)"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上跑通了 smoke test（小例子试跑，in-house 代码，survival 包 3.8.3）：模拟 150 名治疗、75 名同期对照、150 名外部对照（外部对照的风险乘以 1.10），衰减常数 c = 10（权重 w = exp(-c·|β_ext|)）。指数两步法得到外部对照相对同期对照的 log-HR β_ext = -0.047，由此权重 w = 0.626，治疗 log-HR 为 -0.517（SE 即标准误 0.135，z = -3.82），用 glm（Poisson，offset = log(time)，带权重 w）独立重拟合同一模型，β 相差 3.1e-12，SE 相对差 8.1e-07，估计值也落在不借用（-0.542）和完全合并（-0.512）之间。两步都用 Cox（比例风险回归）的 TAN_method.R 得到 log-HR -0.498（w = 0.660）。run_M6_TAN.R 里读取 MDS-1（我们自己的基准数据集）数据的驱动部分没有在 smoke test 里执行，只加载了函数定义。"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "in-house implementation, two copies: (1) TAN_method.R (Cox in both steps; byte-identical in Codex/RWD_survival, Codex/MAP_with_typeI_and_typeII_data and the StatsBench RDB_006 input) is the Tan comparator of Steve's own case-weighted power prior paper (RWD_survival project; simulations run on Rockfish from ~/research_project/RWD_survival) — the method we compared against from the start; (2) tan_exp_twostep() in MDS-1 run_M6_TAN.R, checked against reference/answers/M6_TAN.csv with tolerances.csv (22 columns), equals glm/survreg to 1e-10. Steve 2026-10-19: this counts as validated. Not done: reproducing the paper's own Table anchors (power 0.885 / type I 0.097 with Web Appendix C parameters), kept as optional T3-8.",
+  "validation_evidence": "结论：survival（B9 唯一的终点）是 validated (check)，即我们自己的实现与独立实现对照过，数字记在仓库里。依据一：选定的指数两步法 tan_exp_twostep() 在 MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据）上按 reference/answers/M6_TAN.csv 和 tolerances.csv 检查，一个独立写出的实现在 22 列输出上与它逐位一致，它与 glm / survreg 的结果相差在 1e-10 以内。依据二：两步都用 Cox（比例风险回归）的 TAN_method.R 从一开始就是 Steve 的 T-RECS 论文（RWD_survival 项目，模拟在 Rockfish 上从 ~/research_project/RWD_survival 运行）里的 Tan 对照方法，它在 Codex/RWD_survival、Codex/MAP_with_typeI_and_typeII_data 和 StatsBench RDB_006 输入里的三份副本逐字节相同。这个 Cox 版本零假设下的检验水平在 T-RECS 中为 0.044–0.066，在 multi_type exp/7 中为 3.2–4.4%，status.json 称之为名义水平（multi_type 这一处是否算名义水平待确认），但它本身没有用独立实现对照过。Steve 2026-10-19 认定这些算 validated；还没做的是复现论文自己的数字（用 Web Appendix C 参数时 power 0.885、最大一类错误 0.097），作为可选任务保留（工作计划编号 T3-8）。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "no paper, no code; recipe is model-agnostic but c must be recalibrated",
-    "continuous": "no paper, no code",
-    "count": "no paper, no code",
-    "survival_weibull_pwe": "two-step with Weibull/PWE working models not written",
-    "covariates": "paper models are unadjusted; covariate balancing is a prerequisite, a covariate-adjusted two-step is not defined"
+    "binary": "不适用：B9 第一版只做 survival，binary 既没有论文也没有代码。两步法的思路本身不依赖具体模型（任何能加权的回归都可以），但衰减常数 c 要针对 binary 重新校准。",
+    "continuous": "不适用：B9 第一版只做 survival，continuous 既没有论文也没有代码。",
+    "survival": "已有代码：选定的指数模型闭式解，以及两步都用 Cox（比例风险回归）的版本 TAN_method.R。还没写的是用 Weibull 或 PWE（分段指数）作工作模型的两步法。另外，论文的模型里没有协变量：协变量平衡是用这个方法之前要先做的一步，带协变量调整的两步法论文没有定义。",
+    "count": "不适用（第一版不做 count）：既没有论文也没有代码。"
   },
-  "todos": [
-    "runs/1/: package the MDS-1 M6 check (input mds1 data, seed, expected M6_TAN.csv, tolerance) as a reproducible run",
-    "optional T3-8: reproduce Tan 2022's power 0.885 / type I 0.097 with the Web Appendix C parameters (lambda0 0.043, p_lost 0.05, w_down 0.6, d_target 655, s 34, c 8.25) and save as runs/2/",
-    "Locate the Rockfish run validated 2026-09-15 (paper anchors 0.885 / 0.097, Web Appendix C parameters, c = 8.25) and copy script + output into runs/; otherwise run task T3-8 of platform_todo_detail.md",
-    "Copy the MDS-1 M6 reference run into runs/1 with input, params, expected and CHECK.md",
-    "Wrap tan_exp_twostep as an engine and add a methods.yaml entry (no method_id yet)",
-    "If the Cox variant is exposed, pin robust = FALSE in coxph"
-  ],
-  "updated": "2026-10-19",
-  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "todos": {
+    "binary": [],
+    "continuous": [],
+    "survival": [
+      "把 MDS-1（我们自己的基准数据集）的 M6_TAN 检查做成可重跑的 runs/1/：输入用 MDS-1 数据（stat_ai/master_dataset/data/mds1_ipd_<setting>.rds），写明参数和种子（c = 10，单侧 α = 0.025，RMST 时间上限 τ = 24，两步都用指数模型；runs/README 说这个检查本身没有随机性），期望值用 reference/answers/M6_TAN.csv，容差用 reference/tolerances.csv 里 M6_TAN 的行，并写 CHECK.md。在 runs/1/ 里用 Rscript check_submission.R M6_TAN <csv> 检查通过就算完成。",
+      "找到综述表里说的 2026-09-15 在 Rockfish 上“已验证”的那次运行（用 Web Appendix C 参数和 c = 8.25 复现论文的 power 0.885 和最大一类错误 0.097），把脚本和输出复制进 runs/。这台 Mac（Steve 的 MacBook）上找不到它，可能在 Rockfish 的 ~/research_project/RWD_survival 或 /scratch4/yxu70/… 下。找到并复制进去就算完成，找不到就做下一条（工作计划编号 T3-8）。",
+      "（可选）复现 Tan 2022 论文自己的数字：按 Web Appendix C 的参数（lambda0 0.043，p_lost 0.05，w_down 0.6，d_target 655，s 34 即每月入组 34 人，c 8.25）模拟，单侧 α = 0.025，每个场景至少 1000 次重复并固定种子，结果存为 runs/2/（runs/README 把它编为第 3 个 run，待确认）。工作计划 T3-8 原文是用本地的 run_exponential_twostep_simulation.R 按这些参数重跑（原来那次把基线风险设成了 log(2)/18 = 0.0385），但 SOURCE.md 记录这个脚本还有 eps = 0.5 的连续性校正和在网格上拟合 c 的问题，用哪个脚本待确认。不经校准就得到无偏时 power 0.885、偏差范围内最大一类错误 0.097（1000 次重复时 power 的 Monte Carlo 误差约 ±0.01）就算完成，这样 B9 就不再有缺口（工作计划编号 T3-8）。",
+      "如果平台要提供 Cox（比例风险回归）版本，就在 coxph 里明确写 robust = FALSE：coxph 在权重不是整数时默认给稳健（sandwich）方差，与指数版本基于模型的 SE（标准误）不一样。代码里固定了 robust = FALSE 就算完成。"
+    ],
+    "general": [
+      "把 tan_exp_twostep 包装成平台引擎（engine / wrapper：平台里调用这个方法的 R 代码，在 engines/R/），并在 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里加一个条目，B9 目前还没有 method_id。引擎能被平台调用、登记表里有 B9 的条目就算完成。"
+    ]
+  },
+  "updated": "2026-10-20",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
@@ -95,7 +99,9 @@
       "verdict": "MODERATE"
     }
   ],
+  "own_project_summary": "用过：RWD_survival（T-RECS 生存论文）和 multi_type_data（Type I / II 生存借用）用的都是两步都用 Cox（比例风险回归）的 TAN_method.R（同一个文件，md5 9e375d32），Steve 2026-10-19 以它从一开始就是 RWD_survival 论文的 Tan 对照方法为由认定 B9 为 validated，但 Cox 版本本身没有独立实现对照过（MDS-1 的 22 列对照针对的是指数版本）。RWD_survival 在实验 18–27 中用它（c 取 {5, 10, 15, 20}，论文里用 c = 5，16 个场景 × 500 个种子），权重 exp(-c|logHR_ext|) 来自外部对照与同期对照的 Cox 拟合，再做加权 Cox，与 Tan et al. 2022 一致，零假设下一类错误 0.044–0.066，非 PH（比例风险不成立）的备择下因 PH 设定错误有 -0.42 / -0.37 的偏差，评级 MODERATE（正确性证据中等），另外稿件写的是对 RMST（限制平均生存时间）做检验，代码检验的是 log-HR。multi_type_data 通过 adapt_tan.R（run_tan，c = 10）调用它，exp/7 网格为 nc 50/100/150 × 4 种偏移 × HR 1 / 0.72 × 500 个种子，截断随访和完整随访各跑一遍，干净数据零假设下检验水平 3.2–4.4%，RMST 偏差 ≤ 0.014，评级 MODERATE。adapt_tan.R 里把 c = 10 称为 {5, 10, 15, 20} 的中位数，而实际中位数是 12.5。",
   "validation_by_endpoint": {
     "survival": "validated (check): chosen exponential two-step matches an independent re-implementation on 22 MDS-1 columns; the Cox version has nominal null size in T-RECS (0.044-0.066) and multi_type exp/7 (3.2-4.4 %)"
-  }
+  },
+  "notes": ""
 }

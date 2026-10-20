@@ -45,7 +45,7 @@
     }
   ],
   "chosen": "psBayesborrow",
-  "chosen_reason": "psborrow2 is the official route but needs CmdStan (not installed on this Mac); psBayesborrow ships precompiled Stan models and runs here. They use different tau parameterisations (psborrow2: precision; psBayesborrow: standard deviation) and different PS integration (weighting vs matching), so they are different models.",
+  "chosen_reason": "选的是 psBayesborrow 1.1.0，因为它能在这台 Mac（Steve 的 MacBook）上直接运行：它的 CRAN 二进制包里自带 12 个预编译好的 Stan 模型，不需要现场编译。官方路线是 Genentech 的 psborrow2，但它要用 CmdStan（编译和运行 Stan 模型的命令行工具）现场编译 Stan 模板，这台 Mac 没有装 CmdStan。psborrow2 需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。要注意这两个包不是同一个模型的两份实现，而是两个不同的模型：psborrow2 里的 commensurability 参数 τ（决定外部对照与同期对照的基线能差多少）是精度，PS（倾向评分）通过权重列进入；psBayesborrow 里的 τ 是标准差，PS 通过匹配进入。",
   "local_status": "saved",
   "local_path": "codebase/packages/psBayesborrow",
   "confirm_status": "codebase confirmed",
@@ -54,29 +54,39 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/B6_ps_commensurate/smoke_test.R",
     "package_version": "1.1.0",
-    "summary": "psmatch + commensurate.bin/.t2e ran (precompiled Stan). Binary log-OR mean: noborrow 0.346, fullborrow 0.655, normal0.5 0.542, cauchy2 0.386 (truth 0.588); flat-prior fits within 0.06 / 0.03 MLE-SE of glm; t2e log-HR noborrow -0.592, normal0.5 -0.547 (truth -0.357)"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上用 psBayesborrow 1.1.0 跑通了 smoke test（小例子试跑，命令 Rscript codebase/methods/B6_ps_commensurate/smoke_test.R，用的是包里预编译的 Stan）：模拟一个试验（100 名治疗、50 名同期对照）和 300 名协变量有偏移的外部对照，先用 psmatch() 按 PS（倾向评分）与治疗组做最优匹配，选出 50 名外部对照，再用 commensurate.bin() 和 commensurate.t2e() 拟合。binary 的 log-OR 后验均值为：不借用 0.346，完全借用 0.655，τ（commensurability 参数，决定外部与同期对照基线能差多少）取 half-normal(0.5) 先验时 0.542，取 half-Cauchy(2) 先验时 0.386（真值 0.588），平坦先验下的不借用和完全借用两种拟合与对应的 glm 只差 0.06 和 0.03 个 MLE 标准误（glm 最大似然估计的标准误）。survival 的 log-HR 后验均值为：不借用 -0.592，half-normal(0.5) -0.547（真值 -0.357）。这次没有跑 continuous（commensurate.cont），也没有跑 psborrow2，因为它需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
   },
   "simulation_validation_status": "not validated",
-  "validation_evidence": "None for B6. The smoke test only checks that psBayesborrow's flat-prior no-borrow / full-borrow fits agree with glm (0.06 and 0.03 MLE-SE). The A4 COMMENSURATE engine was cross-checked against psborrow2 on Rockfish (methods.yaml, job 32154842) but without a PS stage, so it does not validate B6.",
+  "validation_evidence": "结论：B6 目前是 not validated，也就是没有任何终点有符合规则的验证。binary 是 used, unchecked（跑过，但没有和可信参照比对）：smoke test（小例子试跑）只检查了平坦先验下 psBayesborrow 的“不借用”和“完全借用”两个极端与 glm 一致（差 0.06 和 0.03 个 MLE 标准误，即 glm 最大似然估计的标准误），真正用 commensurate 先验（外部对照与同期对照的基线用一个宽度由数据估计的正态分布联系起来）借用时的行为还没有检查过。survival 也是 used, unchecked：commensurate.t2e 在 smoke test 里跑通了，但没有做任何检查。continuous 是 not run：代码存在，我们还没跑过。平台为 A4 写的 COMMENSURATE 引擎（engine：平台里调用这个方法的 R 代码，在 engines/R/，内部是我们自己写的 Stan 程序）在 Rockfish 上和 psborrow2 对照过（methods.yaml 记录的作业号 32154842），但那次对照没有 PS（倾向评分）步骤，所以不能算 B6 的验证。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "count": "no package",
-    "continuous": "code exists in both packages; paper side unverified (Lin 2018 paywalled, a PS-matching case study)",
-    "psborrow2": "not run on this Mac (CmdStan); confirm on Rockfish"
+    "binary": "无缺口：代码已经有了。psBayesborrow 的 commensurate.bin 在这台 Mac（Steve 的 MacBook）上跑通了，psborrow2 也有 logistic 模型，但它需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑，我们还没跑过（见备注）。验证情况另见“验证依据”。",
+    "continuous": "代码有，但我们没跑过，论文依据也没有核实。psborrow2（正态模型）和 psBayesborrow（commensurate.cont）都支持 continuous。论文方面，Lin 2018 我们拿不到全文（付费墙），而且它是一个 PS（倾向评分）匹配的案例研究，不是新的先验方法，所以 continuous 的论文依据记为“未核实”。",
+    "survival": "无缺口：代码已经有了。psBayesborrow 的 commensurate.t2e（Weibull PH，即满足比例风险的 Weibull 模型）在这台 Mac（Steve 的 MacBook）上跑通了。psborrow2 有 Exp、Weibull PH 和 PWE（分段指数）三种生存模型，它需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。BayesFBHborrow 也有 PWE，但它没有 PS（倾向评分）步骤，第一轮没有跑。",
+    "count": "不适用（第一版不做 count）：没有任何包支持 count。"
   },
-  "todos": [
-    "Run psborrow2 PS-weighting + hierarchical commensurate on Rockfish on the same simulated data",
-    "Build the one aligned psBayesborrow vs psborrow2 configuration (SD vs precision transform explicit) and compare within MCSE",
-    "Decide whether B6 reuses the A4 COMMENSURATE engine plus a PS stage",
-    "Update methods.yaml PS_COMMENSURATE once an engine exists",
-    "Production MCMC settings: smoke-scale chains gave divergent transitions in the commensurate fits"
-  ],
-  "updated": "2026-10-19",
-  "updated_by": "round-1 agent",
+  "todos": {
+    "binary": [
+      "在 Rockfish 或任何装了 CmdStan（编译和运行 Stan 模型的命令行工具）的电脑上，用 smoke test（小例子试跑）的同一份模拟数据跑 psborrow2 的 PS（倾向评分）加权路线：用 create_data_matrix(..., weight_var = ...) 传入权重列，再用 borrowing_hierarchical_commensurate 拟合。可以另写一个 smoke 脚本，或者在现有 smoke_test.R 里加一段只在有 CmdStan 时运行的分支，脚本跑通并记下结果就算完成。这份数据同时有 binary 和 survival 结局，原文没说只跑 binary 还是两个都跑（待确认）。",
+      "做唯一一种能把 psBayesborrow 和 psborrow2 对齐的比较：同一份 binary 数据（试验 100 名治疗、50 名对照，加 50 名已经选好的外部对照，只放截距或两边用相同协变量，不做 PS 步骤，权重全为 1），psBayesborrow 用 normal 先验（commensurability 参数 τ 当作标准差，尺度为 s），psborrow2 用 borrowing_hierarchical_commensurate，并按 τ_prec = 1/τ_SD² 把这个先验换算到精度上（写出换算后的密度，或用重要性重加权把两者放到同一网格上），其余参数用匹配的平坦或弱信息先验，各跑 4 条链 × 5000。两边治疗效应 θ 的后验均值和标准差相差在 2 个 MCSE（Monte Carlo 标准误）以内就算通过。psborrow2 需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
+    ],
+    "continuous": [],
+    "survival": [
+      "定好正式运行用的 MCMC 设置，因为 smoke test（小例子试跑）的短链（2 条链 × 600 次迭代）在 commensurate 拟合里出现了 divergent transitions（Stan 采样器的发散警告，README 认为在这种链长下，commensurability 参数 τ 的“漏斗”形后验出现发散是预料之中的）：survival 那次有 27 个，binary 的两次分别有 24 个和 3 个。psBayesborrow 不开放 adapt_delta，只能加长链，并在返回的 stan.obj 上检查 R-hat 和 divergent transitions。定出一套正式设置并检查过这些诊断就算完成（原文没有给出具体合格线）。"
+    ],
+    "general": [
+      "决定 B6 是否直接复用 A4 的 COMMENSURATE 引擎（engine：平台里调用这个方法的 R 代码，在 engines/R/；A4 的引擎用 rstan，commensurability 参数 τ 是控制组基线差异上的精度），只在前面加一个 PS（倾向评分）步骤，也就是“B6 = A4 + PS 步骤”。做出这个决定就算完成。",
+      "等 B6 有了引擎之后，更新 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里的 PS_COMMENSURATE 条目：它现在的状态是 implementation_needed，endpoints 只写了 [binary]，要补上终点和引擎。条目里的终点和引擎与实际引擎一致就算完成。"
+    ]
+  },
+  "updated": "2026-10-20",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "validation_by_endpoint": {
     "binary": "used, unchecked: psBayesborrow no-borrow / full-borrow limits agree with glm; borrowing behaviour unchecked",
     "survival": "used, unchecked: psBayesborrow commensurate.t2e ran (smoke)",
     "continuous": "not run"
-  }
+  },
+  "own_project_summary": "",
+  "notes": "psborrow2 这条官方路线（binary、continuous、survival 都支持）需要 CmdStan（编译和运行 Stan 模型的命令行工具），所以没有在这台 Mac（Steve 的 MacBook）上跑过，可以在 Rockfish 或任何装了 CmdStan 的电脑上确认。"
 }

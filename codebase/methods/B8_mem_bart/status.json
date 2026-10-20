@@ -29,7 +29,7 @@
     }
   ],
   "chosen": "borrowr",
-  "chosen_reason": "The authors' own package and the only MEM implementation with covariates in the outcome model; CRAN binary runs here.",
+  "chosen_reason": "选的是 borrowr 0.2.0，因为它是论文作者（Boatman、Vock、Koopmeiners）自己写的包，也是 MEM（多源可交换性模型：每个外部来源要么与主数据可交换而合并、要么不合并，再按后验概率对所有组合加权）这一类方法里唯一在结局模型中放协变量的实现。它的 CRAN 二进制包已经把 BART（贝叶斯加性回归树）的 C++ 采样器编译好了，所以能在这台 Mac（Steve 的 MacBook）上直接安装运行。",
   "local_status": "saved",
   "local_path": "codebase/packages/borrowr",
   "confirm_status": "codebase confirmed",
@@ -38,29 +38,36 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/B8_mem_bart/smoke_test.R",
     "package_version": "0.2.0",
-    "summary": "pate(BART) ran: PATE 0.924 [0.640, 1.203] (truth 1.0); P(exchangeable) ec_ok 1.00, ec_bad 0.00; OLS primary-only 0.907; bayesian_lm on controls-only sources: error: 0 (non-NA) cases"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上用 borrowr 0.2.0 跑通了 smoke test（小例子试跑）：模拟一个随机化的主数据（n = 120）和两个只有对照病人的外部来源（各 150 人），其中一个可交换，另一个结局整体偏移 +1.5（协变量解释不了），真值 PATE（主数据人群的总体平均治疗效应）为 1.0，BART（贝叶斯加性回归树）用的是比默认小的设置（ntree 50、nskip 200、ndpost 400、nprior 50）。pate(estimator = 'BART') 给出 PATE 0.924，95% 区间 [0.640, 1.203]，可交换来源的后验可交换概率是 1.00，偏移来源是 0.00，只用主数据的 OLS 估计是 0.907。estimator = 'bayesian_lm' 在这种只有对照的外部来源下直接报错（“0 (non-NA) cases”），所以贝叶斯线性模型这条路没有结果。"
   },
   "simulation_validation_status": "not validated",
-  "validation_evidence": "None. The smoke test is a single simulated data set (PATE 0.924 vs truth 1.0; shifted source given posterior exchangeability ~0). No comparison with the paper's ACIC results or a second implementation yet.",
+  "validation_evidence": "结论：not validated。B8 只做 continuous，状态是 used, unchecked，也就是跑过，但没有和任何可信参照比对。唯一的依据是 smoke test（小例子试跑）的一份模拟数据：PATE（主数据人群的总体平均治疗效应）0.924，真值 1.0，偏移的外部来源后验可交换概率约为 0。按我们的验证规则，没有参照的单次运行不算验证。还没有和论文基于 ACIC（Atlantic Causal Inference Conference 的因果推断数据挑战）的模拟结果比较过，也没有和第二个实现比较过。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "pate() has no binary option; no paper",
-    "count": "none",
-    "survival": "none",
-    "bayesian_lm_controls_only": "estimator = 'bayesian_lm' errors when a supplemental source has only untreated patients (hybrid-control design)",
-    "bart_one_covariate_controls_only": "estimator = 'BART' errors with one covariate and a controls-only source"
+    "binary": "不适用：B8 第一版只做 continuous。borrowr 的 pate() 没有 binary 选项，论文也没有 binary 版本。",
+    "continuous": "代码有（borrowr 的 pate()，结局模型可选 BART 即贝叶斯加性回归树，或贝叶斯线性模型），但在混合对照设计（外部来源只提供对照病人）下，包本身有两处会报错。estimator = 'bayesian_lm' 只要有一个补充来源只含未治疗病人就报错（“0 (non-NA) cases”），原因是它先对每个来源单独拟合，而这个来源里治疗变量是常数，标准化时除以了 sd = 0。estimator = 'BART' 在只有一个协变量、又有只含对照的来源时报错（“'dimnames' applied to non-array”），协变量有 2 个及以上、或每个来源两臂都有时可以跑。",
+    "survival": "不适用：B8 第一版只做 continuous，包和论文都没有 survival。",
+    "count": "不适用（第一版不做 count）：包和论文都没有 count。"
   },
-  "todos": [
-    "Clone and snapshot jeffrey-boatman/asymmetric-borrowing-simulation via scripts/vendor_packages.py (add to fetch_sources.sh first)",
-    "Reproduce one ACIC scenario cell of the paper",
-    "Guard or report the bayesian_lm controls-only failure and the one-covariate BART failure",
-    "Investigate the 'subscript out of bounds (index 0 >= vector size 0)' warnings from every BART fit",
-    "Decide whether B8 stays in version one (continuous only; A12 MEM is deferred)"
-  ],
-  "updated": "2026-10-19",
-  "updated_by": "round-1 agent",
+  "todos": {
+    "binary": [],
+    "continuous": [
+      "复现论文里一个基于 ACIC（Atlantic Causal Inference Conference 的因果推断数据挑战）的模拟场景：先完成“克隆作者模拟仓库”那条通用待办，再用作者的代码按补充材料 Figure 1 中某个场景的设定跑 100 次 Monte Carlo 重复（与补充材料相同）。结果与补充材料图上该场景的数值在 Monte Carlo 误差和读图精度内一致就算完成。",
+      "处理 borrowr 的两个已知报错（bayesian_lm 遇到只含对照的来源，以及只有一个协变量、又有只含对照的来源时的 BART）：做法是在平台的包装层（engine / wrapper：平台里调用这个方法的 R 代码，在 engines/R/）里事先拦住这两种输入，并给出明确提示（这个包最后一次发布是 2020-12）。包装层能识别这两种情况并提示，就算完成。按 Steve 2026-10-19 的决定，不给方法作者发邮件；如果以后确实需要联系作者或向上游报告，先问 Steve。",
+      "查明每次 BART（贝叶斯加性回归树）拟合都会打印的警告“subscript out of bounds (index 0 >= vector size 0)”从哪里来：它来自包里编译过的代码，外部来源只含对照或两臂都有时都会出现。查清来源，并弄清它对结果有没有影响（目前未知），就算完成。"
+    ],
+    "survival": [],
+    "general": [
+      "把作者的模拟代码仓库 github.com/jeffrey-boatman/asymmetric-borrowing-simulation 克隆下来并做快照（把上游代码复制进 codebase/packages/，附 SOURCE.md 说明来源）：先把它加进 borrowing_review/fetch_sources.sh，再运行 scripts/vendor_packages.py。快照生成就算完成，之后才能做 ACIC 场景的复现。",
+      "由 Steve 决定 B8 是否留在第一版：B8 只有 continuous，而 MEM（多源可交换性模型）本身那一行 A12 已经暂停，它在 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里的状态是 deferred。做出决定就算完成。"
+    ]
+  },
+  "updated": "2026-10-20",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "validation_by_endpoint": {
     "continuous": "used, unchecked: one simulated data set, PATE 0.924 vs truth 1.0; no reference comparison"
-  }
+  },
+  "own_project_summary": "",
+  "notes": ""
 }

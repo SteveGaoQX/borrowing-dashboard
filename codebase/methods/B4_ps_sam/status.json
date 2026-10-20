@@ -31,7 +31,7 @@
     }
   ],
   "chosen": "SAMprior::PS_prior + SAM_weight + SAM_prior (RBesT::postmix for the posterior)",
-  "chosen_reason": "The authors' implementation and the only code with the PS step; the platform SAM engine already reproduces the SAM step, so a PS_SAM adapter only needs PS_prior's informative prior.",
+  "chosen_reason": "选 SAMprior 的 PS_prior + SAM_weight + SAM_prior（后验用 RBesT::postmix），因为这是方法作者（Zhao 2025 / Yang 2023）自己的实现，也是唯一带 PS（倾向评分）这一步的代码。平台已有的 SAM（自适应混合先验）引擎 engines/R/15_engine_sam.R 已经能复现 SAM 那一步，所以以后给方法登记表里的 PS_SAM 写平台适配器时，只需要把 PS_prior 给出的信息先验接进去。",
   "local_status": "saved",
   "local_path": "codebase/packages/SAMprior",
   "confirm_status": "codebase confirmed",
@@ -40,28 +40,37 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/B4_ps_sam/smoke_test.R",
     "package_version": "SAMprior 3.0.0; MatchIt 4.8.1; RBesT 1.12.0",
-    "summary": "PS_prior Weighting: Beta(50.17, 68.94) (Kish ESS 119.1 of 300 external; matches recomputation); Matching: Beta(25, 22); SAM LRT weight 0.965 (delta 0.2, closed form match); posterior mean p_control 0.4269 (no borrowing 0.4423)"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上跑了 smoke_test.R（SAMprior 3.0.0、MatchIt 4.8.1、RBesT 1.12.0），用的是 binary 数据 synthetic_pscl_imbalanced_v1 里的对照组（50 个当前对照、300 个外部对照）。PS（倾向评分）加权法（Weighting）给出信息先验 Beta(50.17, 68.94)：300 个外部对照修剪后剩 160 个，Kish 有效样本量 119.1，和独立重算一致；PS 匹配法（Matching）给出 Beta(25, 22)。SAM（自适应混合先验）的似然比检验（LRT）权重为 0.965（δ = 0.2），和闭式解一致，对照组率后验均值 0.4269（不借用时 0.4423）。continuous 没有跑。"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "No saved run. smoke_test.R: PS_prior Weighting equals an independent glm / trim / Kish recomputation exactly and SAM_weight equals the closed-form LRT weight; the SAM step alone is validated in engines tests (test-package-engines.R, test-reference-runs.R) but the PS-SAM chain has no reference run.",
+  "validation_evidence": "整体是 validated：binary 和 continuous 都有记录在案的核对，生存没有任何代码，按规则算缺口而不算验证失败。binary 是 validated (check)，即用独立计算核对过：smoke_test.R 里 PS_prior 的加权结果和独立的 glm / 修剪 / Kish 有效样本量重算完全相等，SAM_weight 和闭式的似然比检验权重相等（smoke_result.json）。SAM（自适应混合先验）这一步单独在 engines 测试（test-package-engines.R、test-reference-runs.R）里也验证过，但 PS 步加 SAM 步的整条链还没有参考运行，也还没有保存成 runs/ 文件夹的运行。continuous 是 validated (package)，即官方包以标准方式在我们完成的研究里跑过：SAMprior 的 PS_prior.norm + SAM 在 RWD_lang 的 exp 26/27 里跑过，1000 个种子 × 8 个格子。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "survival": "no code and no paper; T5-7 student task: PS_prior.gamma with mixgamma(likelihood='exp'), four modelling choices not covered by either paper",
-    "count": "no paper, no code",
-    "continuous": "in PS_prior.norm but not smoke-tested here"
+    "binary": "无缺口：方法作者的 SAMprior 有 binary 代码，在这台 Mac（Steve 的 MacBook）上跑过小例子，PS（倾向评分）这一步和 SAM（自适应混合先验）这一步分别和独立重算、闭式解对上了。",
+    "continuous": "代码有，但这台 Mac（Steve 的 MacBook）上没测。SAMprior 的 PS_prior.norm 支持 continuous，可是 smoke test（用很小的例子确认代码能跑通）只跑了 binary；continuous 目前的依据是 RWD_lang 项目里对 SAMprior 的标准调用。",
+    "survival": "不适用：生存终点不在这一行的范围内，因为 PS-SAM 的论文和代码都没有生存版本（SAMprior 的 PS_prior 没有 .gamma 方法，Zhao 2025 只指向 Yang 2023 的指数 SAM）。工作计划里留了一个可选的学生任务（工作计划编号 T5-7）：仿照 PS_prior.beta 写一个 PS_prior.gamma，把 PS（倾向评分）加权后的外部对照数据交给 mixgamma(likelihood = 'exp')，其中有四个建模选择两篇论文都没说清楚。",
+    "count": "没有论文，也没有代码。"
   },
-  "todos": [
-    "T5-7 survival (exponential) PS-SAM with internal acceptance checks",
-    "continuous smoke run (PS_prior.norm, e.g. PS_SAM_data$Y_continuous)",
-    "reproduce a Zhao 2025 simulation table; calibrate cutoffs under the one-decision-rule convention",
-    "ask the authors whether the missing Beta(1,1) base prior in PS_prior.beta (documented, not coded) is intended",
-    "absolute trim bounds [0.1, 0.9] trimmed 140/300 external controls in the smoke test; decide platform default",
-    "engine adapter for register entry PS_SAM (deferred)"
-  ],
+  "todos": {
+    "binary": [
+      "复现 Zhao 2025 论文里的一张模拟表（论文的模拟设定还要去读），和论文报告的一类错误 / power / 偏差在 MC（Monte Carlo）误差内一致才算完成（计划中的 runs/4）。同时按平台“所有方法用同一个决策规则，并把阈值校准到数据相容时一类错误达标”的约定，用 SAMprior 的 calibrate_cutoff_bin_2arm 校准决策阈值。",
+      "记录一个代码和文档不一致的地方（不联系作者）：SAMprior 3.0.0 的 PS_prior.beta 构造的信息先验是 Beta(Σw*y, n* - Σw*y)（匹配法是 Beta(x_h, n_h - x_h)），没有 roxygen 文档里写的 Beta(1, 1) 底先验，这是不是有意的；外部结局全是 0 或全是 1 时，代码会得到形状参数为 0 的 Beta（没测过）。做法是在 README 里写明这两点，平台按代码的实际行为处理。按 Steve 2026-10-19 的决定，不给方法作者发邮件；如果以后确实需要联系作者或向上游报告，先问 Steve。",
+      "决定平台默认的 PS（倾向评分）修剪界：PS_prior 的加权法默认按绝对 PS 区间 [0.1, 0.9] 修剪，而 PS 是在当前加外部对照上估计的“属于当前试验”的概率，外部对照远多于当前对照时大多数 PS 都很小，smoke test 里 300 个外部对照被剪掉了 140 个。README 和 HYPERPARAMS.md 的建议是按当前/外部样本量之比设界、降低界限或改用分位数界；continuous 的 PS_prior.norm 用的是同一个 trim 参数。完成标准：平台默认值定下来并写进 HYPERPARAMS.md。"
+    ],
+    "continuous": [
+      "在这台 Mac（Steve 的 MacBook）上补跑一个 continuous 的小例子：用 PS_prior.norm，数据可以用 SAMprior 包自带的 PS_SAM_data$Y_continuous。完成标准：smoke_result.json 里有 continuous 的结果，并像 binary 一样和独立重算核对（计划中 runs/1 的参照是 base-R 的 glm 倾向评分、修剪、odds 权重、Kish 有效样本量和加权正态先验参数，绝对误差 1e-10）。"
+    ],
+    "survival": [
+      "（可选扩展，不在这一行的范围内）做生存终点（指数模型）的 PS-SAM，这是学生任务（工作计划编号 T5-7）：仿照 PS_prior.beta 写一个 PS_prior.gamma，把 PS（倾向评分）加权后的外部对照生存数据（工作计划记作 (Q_h, r_h)，代替二项数据的 (n_h, x_h)）交给 mixgamma(..., param = 'ab', likelihood = 'exp')。要先定下两篇论文都没覆盖的四个选择：两个充分统计量（事件数和暴露时间）怎么加权（同一个 w_i 加权两者，还是缩放到 Kish 有效样本量）、δ 改放在风险尺度上、随访长度不一致时是否做行政截断、以及显式设定模糊成分的似然（SAM_prior.gammaMix 写死 likelihood = 'exp'，而 RBesT 的 mixgamma 默认是 poisson）。完成标准是内部验收：权重全为 1 时退化为普通 SAM（自适应混合先验），完全平衡时等于不加权的拟合，极端冲突时权重 w 趋于 0、完全相容时趋于 1。"
+    ],
+    "general": [
+      "给平台方法登记表 src/dynborrow/register/methods.yaml（只有状态为 ready 的方法能在 dashboard 上运行）里的 PS_SAM 写引擎适配器（平台里调用这个方法的 R 代码，放在 engines/R/）。SAM（自适应混合先验）这一步可以直接用已验证的 engines/R/15_engine_sam.R，适配器只需把 PS_prior 给出的信息先验接进去；PS_SAM 目前在登记表里的状态是 deferred（暂缓），按登记表规则要有验证证据才能改成 ready。"
+    ]
+  },
   "updated": "2026-10-20",
-  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
-  "notes": "survival removed from endpoints_in_scope (no paper, no code; stays in endpoint_gaps as the T5-7 student task)",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "notes": "生存终点已从这一行的范围（endpoints_in_scope）里去掉，因为没有论文也没有代码；它作为学生任务 T5-7 留在生存缺口那一栏。",
   "validation_by_endpoint": {
     "binary": "validated (check): PS_prior equals an independent glm / trim / Kish recomputation exactly; SAM weight equals the closed-form LRT (smoke_result.json)",
     "continuous": "validated (package): SAMprior PS_prior.norm + SAM run in RWD_lang exp 26/27, 1000 seeds x 8 cells (official package, standard calls)",
@@ -79,5 +88,6 @@
       "evidence": "SAMprior 2.0.0 standard calls: PS_prior.norm(formula G ~ X + X_cat, distance 'glm', ps.method 'Weighting', trim c(0.1, 0.9)) -> SAM_weight(delta = 0.2 sigma) -> SAM_prior(nf.prior N(0, 5^2), sigma 0.5) -> postmix / pmixdiff; results processed and rendered (analyze_res_26/27.html). sigma fixed at 0.5",
       "verdict": "MODERATE (package, standard call)"
     }
-  ]
+  ],
+  "own_project_summary": "用过：在 RWD_lang（和 Lang Lang 合作的 2025 年 continuous 混合对照研究）的 exp 26（有处理效应）和 exp 27（原假设）里，代码在 R/experiment/{26,27}/parallel_comparison.R 的 PS_SAM 段（提交 98dd9b79，2025-06-12，结果 2025-06-10；副本在 codebase/own_projects/RWD_lang/R/experiment/）。用的是 SAMprior 2.0.0 的标准调用：PS_prior.norm（公式 G ~ X + X_cat，distance 'glm'，ps.method 'Weighting'，trim c(0.1, 0.9)）→ SAM_weight（delta = 0.2 sigma）→ SAM_prior（nf.prior N(0, 5^2)，sigma 0.5）→ postmix / pmixdiff，sigma 固定为 0.5。规模是每个实验 4 个 X / Y 偏移格子 × 1000 个种子，结果已处理并生成报告（analyze_res_26/27.html）。评级 MODERATE（官方包、标准调用），按验证规则算 continuous 的验证依据，即 validated (package)。"
 }

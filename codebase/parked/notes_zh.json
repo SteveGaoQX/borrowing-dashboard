@@ -1,0 +1,9 @@
+{
+  "_about": "Plain-language Chinese notes for the parked rows, shown in the shared checklist (scripts/build_checklist.py). The English table in README.md stays the record; keep both in step.",
+  "A3d": "暂停。等价概率加权 power prior（Bennett et al. 2021）只针对一个历史研究，而且只有 binary，本质上是 power prior 的一种应用，不是值得单独做基准比较的加权规则。代码只能向作者索取，我们手上没有。什么时候重新考虑：有设计问题需要用等价界值来定权重时。",
+  "A12": "暂停。多源可交换模型 MEM（Kaizer et al. 2018；Koopmeiners）主要用于篮式试验。现有四处代码来自三个课题组，互不兼容，其中 continuous 版本依赖已经停止维护的 OpenBUGS。篮式试验算不算这个平台的范围还没定。我们存了四份代码快照：packages/basket（GitHub 开发版 0.12.2，这台 Mac 上装的是 CRAN 的 0.10.11）、packages/MEM_Koopmeiners（continuous）、packages/MEM_platform_Kaizer 和 packages/groupseqMEM。什么时候重新考虑：篮式试验被纳入范围时。",
+  "A13": "暂停。单位信息先验 UIP（Yin 的课题组）是基于汇总统计量的方法，哪里都没有找到实现。什么时候重新考虑：有人需要一个基于汇总数据的借用基准方法时。",
+  "A16": "暂停。自适应贝叶斯借用 ABB（Mukhopadhyay et al. 2026，AbbVie）有一个能用的私有 R 包 abb，但没有公开，论文写的是可以向作者索取。按 Steve 2026-10-19 的决定，不给作者发邮件，所以这里缺的不是代码，而是拿不到代码。论文和附件已经存在 stat_ai/borrowing_review/papers/（45_Mukhopadhyay2026_ABB_PharmStat.pdf 和 45_Mukhopadhyay2026_ABB_supplement.pdf，附件里有复现图 1 到图 7 的输入）。什么时候重新考虑：这个包出现在 CRAN 上时，到时候就是验证工作；否则一直暂停。",
+  "B7": "暂停。倾向评分加权的 MEM（PW-MEM）只通过倾向评分用到协变量，原论文要付费才能看，代码只有作者的脚本。我们存了 packages/PW-MEM（R 脚本）。什么时候重新考虑：A12 重新启用时。",
+  "B11": "暂停。这一行把四个互不相关的估计量放在了一起（rdborrow、InfluenceBorrowing 和论文附件代码）。它们是估计量，不是借用先验，分配任务之前必须先拆开。我们存了 packages/rdborrow（Genentech，纵向连续终点的外部对照 AIPW 和 DID）和 packages/InfluenceBorrowing（按影响分数选子集再做 AIPW）。什么时候重新考虑：这一行拆开、并选出一个估计量作为频率学派的对照方法时。"
+}

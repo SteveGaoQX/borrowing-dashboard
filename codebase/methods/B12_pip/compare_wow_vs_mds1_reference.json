@@ -1,0 +1,31 @@
+{
+  "matched_replicates": 75,
+  "settings": {
+    "alt": {
+      "n": 25,
+      "psi_identical": 23,
+      "psi_within_one_grid_step": 25,
+      "theta_c_identical": 23,
+      "max_abs_theta_c_diff": 0.007456,
+      "mean_psi_reference": 0.004
+    },
+    "congruent": {
+      "n": 25,
+      "psi_identical": 24,
+      "psi_within_one_grid_step": 25,
+      "theta_c_identical": 24,
+      "max_abs_theta_c_diff": 0.001341,
+      "mean_psi_reference": 0.0
+    },
+    "null": {
+      "n": 25,
+      "psi_identical": 23,
+      "psi_within_one_grid_step": 25,
+      "theta_c_identical": 23,
+      "max_abs_theta_c_diff": 0.007456,
+      "mean_psi_reference": 0.004
+    }
+  },
+  "same_inputs": true,
+  "note": "MDS-1 has little prior-data conflict (reference psi near 0), so this does not test the high-conflict case; see smoke_test.R (24/30 vs 20/80: exact psi 0.24, MC median 0.16)."
+}

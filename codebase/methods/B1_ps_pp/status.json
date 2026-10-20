@@ -46,7 +46,7 @@
     }
   ],
   "chosen": "psrwe::psrwe_powerp (binary/continuous) + beastt (survival; also run on binary)",
-  "chosen_reason": "Two different methods share this row. psrwe is the method authors' code and shares PS/strata/budget machinery with the validated B2 PSCL adapter; beastt is the only code with a survival PS-integrated power prior and the only one with independent numerical tests. psborrow2 needs CmdStan.",
+  "chosen_reason": "这一行其实装着两个不同的方法，所以选了两份代码。binary 和 continuous 用 psrwe 的 psrwe_powerp：它是方法作者（Wang 2019 / Lu 2022，FDA CDRH）自己的代码，而且 PS（倾向评分）分层、借用预算这套机制和已经验证过的 B2 PSCL（倾向评分整合的复合似然）平台适配器是同一套。生存终点用 beastt：它是唯一实现了生存终点 PS 整合 power prior 的代码，也是唯一自带独立数值测试的包；binary 也用 beastt 跑了一遍，因为它是另一种估计量（IPW 逆概率加权加稳健混合先验，而不是分层加预算）。psborrow2 需要 CmdStan，而这台 Mac（Steve 的 MacBook）上没有 CmdStan，所以它只当交叉核对，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
   "local_status": "saved",
   "local_path": "codebase/packages/psrwe; codebase/packages/beastt (also codebase/packages/psborrow2)",
   "confirm_status": "codebase confirmed",
@@ -55,32 +55,42 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/B1_ps_pp/smoke_test.R",
     "package_version": "psrwe 3.2-2; beastt 0.0.3; rstan 2.32.7",
-    "summary": "psrwe_powerp binary A=40: p_control post mean 0.4282 (closed form 0.4280, max |z| 1.27); beastt binary IPW-PP+RMP: p_control 0.4349 (closed form match); beastt Weibull: Laplace mode within 6.1e-04 of weighted survreg, S_C(12) 0.515"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上跑了 smoke_test.R（psrwe 3.2-2、beastt 0.0.3、rstan 2.32.7），三个小例子都通过，而且每个都和独立计算核对过。psrwe_powerp 的 binary 例子（150 个当前病人、300 个外部病人、5 层、借用预算 A=40）：对照组率后验均值 0.4282，闭式解 0.4280，各层 MCMC 结果与闭式解之差最大 1.27 个 MCSE（Monte Carlo 标准误）；beastt 在同一份数据上用 IPW（逆概率加权）power prior 加稳健混合先验，对照组率 0.4349，与闭式解完全一致。beastt 的 Weibull 生存例子：Laplace 近似的众数与加权 survreg 拟合相差在 6.1e-04 以内，对照组 12 个月生存率 S_C(12) 为 0.515。没跑的部分是 continuous 终点、beastt 自带的 Stan 参考测试（要编译 Stan，这台 Mac 做不了）和 psborrow2（需要 CmdStan，这台 Mac 上没装）。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "No saved run. smoke_test.R checks psrwe_powerp binary stratum means against the conjugate closed form (within 1.27 MCSE) and beastt binary against an independent closed-form recomputation (exact), beastt Weibull Laplace mode against a weighted survreg fit (6e-4); beastt's own Stan-reference tests not run (need compilation).",
+  "validation_evidence": "整体是 partially validated（部分验证）：binary 和生存都有我们自己的核对，continuous 有代码但还没跑过，按规则整体只能算部分验证。binary 是 validated (check)，意思是我们用独立计算核对过：smoke_test.R 里 psrwe_powerp 各层后验均值与共轭闭式解（Beta 后验）之差在 1.27 个 MCSE（Monte Carlo 标准误）以内，beastt 的 binary 结果与独立的闭式重算完全相等（smoke_result.json）。生存也是 validated (check)：beastt 的 Weibull 先验（Laplace 众数）与一个独立的加权 survreg 拟合相差 6e-4。continuous 是 not run：psrwe 支持，但我们没跑过。另外，目前还没有任何保存成 runs/ 文件夹的可重复运行，beastt 自带的 Stan 参考测试也没跑（需要编译 Stan）。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "count": "no code and no paper for a PS-integrated power prior with a count endpoint",
-    "survival": "psrwe has no survival power prior; beastt (IPW, Weibull per arm, Psioda 2025) and psborrow2 (weights, CmdStan) only; no PWE / non-PH version",
-    "continuous": "in psrwe_powerp and beastt but not smoke-tested here"
+    "binary": "无缺口：psrwe_powerp 和 beastt 都有 binary 代码，都在这台 Mac（Steve 的 MacBook）上跑过小例子，并且和闭式解对上了。",
+    "continuous": "有代码，但我们还没跑过。psrwe_powerp 和 beastt 都支持 continuous，可是这台 Mac（Steve 的 MacBook）上的 smoke test（用一个很小的例子确认代码能跑通）用的是 binary 数据，continuous 没有测。",
+    "survival": "生存终点只有两份代码。psrwe 没有生存终点的 power prior（psrwe 的生存函数属于 B3 PSKM，是非参数方法）；生存的 PS（倾向评分）整合 power prior 只有 beastt（IPW 逆概率加权，每个臂各拟合一个 Weibull，对应 Psioda 2025）和 psborrow2（按病人加权，需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑）。目前记录为没有 PWE（分段指数）或非比例风险（non-PH）版本；不过 README 的候选表写 psborrow2 的生存模型包括 Exp、Weibull PH 和 PWE，这两处说法不一致（待确认）。",
+    "count": "没有代码，也没有论文：没有人做过计数终点的 PS 整合 power prior。"
   },
-  "todos": [
-    "T3 three-route comparison psrwe vs beastt vs psborrow2 weighted power prior (psborrow2 on Rockfish), reported as different methods",
-    "run beastt tests/testthat (test-tte.R, test-normal.R; compile Stan) on Rockfish",
-    "continuous psrwe_powerp smoke run, incl. a stratum with a_s = 0 while A > 0 (prior SD 0 in powerps.stan)",
-    "promote smoke-test closed-form checks to runs/1 and runs/2",
-    "correct review-table wording 'beastt WeibPH': per-arm Weibull, effect as S_T(t) - S_C(t)",
-    "decide whether PowerPriorEAP_Polak (PS-weighted normalized power prior) is listed under B1",
-    "engine adapter for register entry PS_PP (deferred)"
-  ],
+  "todos": {
+    "binary": [
+      "做三条路线的比较（工作计划编号 T3：不同实现之间的模型对应检查）：在同一份 binary 数据（examples/datasets 里的 synthetic_pscl_imbalanced_v1 和 _balanced_v1）上分别跑 psrwe（PS 倾向评分分层加借用预算）、beastt（原始 IPW 逆概率加权加稳健混合先验）和 psborrow2（用 weight_var 传入 ATT 权重的加权固定 power prior，ATT 权重即以当前试验人群为目标的加权，例如由 MatchIt 算出）。三者是不同的方法，所以这不是一致性检验：要把差异报告出来并用构造上的不同来解释，退化检查是外部权重全为 0 时三者都应等于只用当前数据的结果。psborrow2 需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
+      "把 smoke_test.R 里已经通过的两个闭式核对存成可重复运行 runs/1 和 runs/2（每个文件夹包含 input.json、params.json、seed、expected.json、actual.json、CHECK.md）。runs/1 是 psrwe_powerp binary、固定 a_s，A 取 0、40、150，4 条链 × 4000 次迭代，各层和总体后验均值与共轭闭式解之差要小于 4 个 MCSE（Monte Carlo 标准误），且 A = 0 必须等于只用当前数据的 Beta(1,1) 后验。runs/2 是 beastt binary 的 IPW power prior 和稳健混合后验，与独立重算一致到绝对误差 1e-10。",
+      "决定要不要把 PowerPriorEAP_Polak 列为 B1 的候选代码：它是 Polak et al. 2023 作者的脚本，做的是 binary 结局的 PS 加权归一化 power prior（03Estimation.R::estimateProPP），已经存进 codebase/packages/PowerPriorEAP_Polak，但没跑过。ROUND1_FINDINGS 的看法是它属于 B1（次要候选），不属于 A1/A2。"
+    ],
+    "continuous": [
+      "在这台 Mac（Steve 的 MacBook）上跑一个 continuous 的 psrwe_powerp 小例子，并专门测一种情形：总借用量 A > 0，但某一层的 a_s = 0（这一层不借用）。这时 continuous 的 Stan 模型 powerps.stan 会把先验 SD 设成 0，可能让抽样报错，目前没测过。完成标准：smoke_result.json 里有 continuous 的结果，并记录这种情形是正常运行还是报错。"
+    ],
+    "survival": [
+      "运行 beastt 自带的测试 tests/testthat/test-tte.R（生存）和 test-normal.R（continuous）：它们拿 beastt 的结果和独立写的 Stan 参考模型（如 tests/testthat/code_for_tte_tests_Stan.R）对比，运行时要编译 Stan 模型，这台 Mac（Steve 的 MacBook）编译不了，可以在 Rockfish 或任何能编译 Stan 的电脑上跑。完成标准：测试全部通过，并按 runs/README.md 第 3 项（beastt Weibull IPW 逆概率加权 power prior 对它自己的 Stan 参考模型，容差沿用包内测试）存成 runs/3。"
+    ],
+    "general": [
+      "更正综述表 stat_ai/borrowing_review/borrowing_methods_table.md 里把 beastt 的生存模型写成 'WeibPH' 的说法：代码（calc_post_weibull、vignette tte.Rmd）里每个臂各有一个 Weibull 后验（log-shape 和截距），效应报告为 S_T(t) - S_C(t)，没有共享形状参数的 PH（比例风险）系数。完成标准：综述表里的措辞改正。",
+      "给平台方法登记表 src/dynborrow/register/methods.yaml（只有状态为 ready 的方法能在 dashboard 上运行）里的 PS_PP 写引擎适配器（平台里调用这个方法的 R 代码，放在 engines/R/），可以仿照 B2 的 engines/R/16_engine_pscl.R。PS_PP 在登记表里目前的状态是 deferred（暂缓，不在可运行的方法里），按登记表规则要有验证证据才能改成 ready。"
+    ]
+  },
   "updated": "2026-10-20",
-  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "validation_by_endpoint": {
     "binary": "validated (check): psrwe_powerp stratum means equal the conjugate closed form within 1.27 MCSE; beastt binary equals an independent closed-form recomputation (smoke_result.json)",
     "continuous": "not run: psrwe supports it",
     "survival": "validated (check): beastt Weibull prior within 6e-4 of an independent weighted survreg fit (smoke_result.json)"
   },
-  "notes": "not run in any of Steve's projects (2026-10-20 search): psrwe_powerp is exported by the installed psrwe but never called; no beastt or in-house PS-weighted power prior"
+  "notes": "2026-10-20 的搜索结果：这个方法没在 Steve 的任何项目里跑过（psrwe_powerp 装了但没调用过，也没有 beastt 或自己写的 PS 加权 power prior）。",
+  "own_project_summary": "没有用过，所以 Steve 自己的项目不能为这一行提供验证依据。2026-10-20 搜索了 Steve 的所有项目：装着的 psrwe 导出了 psrwe_powerp，但从来没被调用过，也没有用过 beastt，也没有自己写的 PS（倾向评分）加权 power prior。"
 }

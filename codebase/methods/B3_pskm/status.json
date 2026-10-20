@@ -39,7 +39,7 @@
     }
   ],
   "chosen": "psrwe::psrwe_survkm / psrwe_survlrk / psrwe_survrmst",
-  "chosen_reason": "The only implementation of PSKM (method authors' code); survival::survfit / survdiff serve as the independent reference for the no-borrowing degenerate case.",
+  "chosen_reason": "选 psrwe 的 psrwe_survkm / psrwe_survlrk / psrwe_survrmst，因为这是 PSKM（倾向评分分层的 Kaplan-Meier 借用方法）唯一的实现，而且是方法作者（Chen 2022 / 2024，FDA CDRH）自己的代码。另用 survival 包的 survfit / survdiff 作为独立参照，核对不借用的退化情形。",
   "local_status": "saved",
   "local_path": "codebase/packages/psrwe",
   "confirm_status": "codebase confirmed",
@@ -48,27 +48,33 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/B3_pskm/smoke_test.R",
     "package_version": "psrwe 3.2-2; survival 3.8.3",
-    "summary": "A=50, 5 strata: S_T(12)-S_C(12) 0.1245 (sjk SE 0.0678); log-rank O-E -1.47, RMST diff 0.726; nstrata=1/A=0 reduces to survfit/survdiff/rmean (max diff 5.8e-15); MDS-1 M7 rep 1: reproduced to 4.3e-14"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上用 psrwe 3.2-2 和 survival 3.8.3 跑了 smoke_test.R，三部分都通过。借用例子（模拟数据：75 + 75 个当前病人、200 个外部病人，A=50，5 层，τ=12）：12 个月生存率差 S_T(12)-S_C(12) 为 0.1245（sjk 即简单 jackknife 留一重抽样的 SE 0.0678），PS（倾向评分）整合 log-rank 的 O-E 为 -1.47，RMST（限制平均生存时间）差 0.726。退化检查：nstrata=1、A=0（不分层、不借用）时结果等于 survfit / survdiff / rmean，最大差 5.8e-15。MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的 M7（PSKM 在 MDS-1 里的编号，带固定设定）第 1 个重复复现到 4.3e-14。"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "compare_pskm_vs_psrwe.R / compare_result.json (2026-10-19) + smoke_result.json (degenerate case) + T-RECS exp 25-27 null type I",
+  "validation_evidence": "整体是 validated，这一行唯一的终点生存是 validated (check)，即用独立实现核对过，依据有三条。第一，compare_pskm_vs_psrwe.R / compare_result.json：Steve 在 T-RECS 里写的 PSKM.R 和 psrwe 自己的 psrwe_survrmst 在 18 个模拟数据集上（借用比例 0 / 0.5 / 1，有无协变量偏移）算出的 RMST（限制平均生存时间）差点估计（τ = 5）相差最多 5.6e-16（这次对比是 2026-10-20 09:35 跑的）。第二，smoke_result.json 里不借用的退化情形和 survfit / survdiff 相差 6e-15。第三，T-RECS exp 25-27 在原假设下的一类错误为 0.042-0.058。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "not applicable (survival-only row)",
-    "continuous": "not applicable",
-    "count": "not applicable",
-    "survival": "single pooled external source only; no covariate adjustment beyond the PS; no Bayesian / dynamic version"
+    "binary": "不适用：这一行只做生存终点（PSKM 是基于 Kaplan-Meier 曲线的借用方法）。",
+    "continuous": "不适用：这一行只做生存终点。",
+    "survival": "有代码，但有三个限制：一是外部数据只能是一个来源，多个外部研究要先合并（psrwe 本身就是把外部数据合并处理）；二是协变量只进入 PS（倾向评分）模型，结局模型里没有额外的协变量调整；三是没有贝叶斯或动态借用（借用量随数据冲突自动调整）的版本。",
+    "count": "不适用：这一行只做生存终点。"
   },
-  "todos": [
-    "save T3-6 degenerate check and MDS-1 replicate check as runs/1-2; rerun all 25 x 3 MDS-1 replicates with 3.2-2",
-    "MDS-1 1000-rep M7 bias / type I error against truth/mds1_truth.json on Rockfish",
-    "independent base-R weighted KM + jackknife (runs/4)",
-    "investigate the ~1% RMST-difference SE gap vs survfit per-arm SEs in the degenerate case",
-    "register entry and engine adapter for PSKM (none in methods.yaml)"
-  ],
-  "updated": "2026-10-19",
-  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "todos": {
+    "binary": [],
+    "continuous": [],
+    "survival": [
+      "把两项已经在 smoke_test.R 里通过的检查存成可重复运行：runs/1 是退化情形检查（nstrata = 1、total_borrow = 0 即不分层、不借用时，psrwe_survkm 要等于 survfit、psrwe_survlrk 要等于 survdiff、RMST 差等于 survfit 的 rmean，绝对误差 1e-10；工作计划编号 T3-6），runs/2 是 MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）里 M7（PSKM 在 MDS-1 的编号）参考答案的检查。同时用 psrwe 3.2-2 把 MDS-1 全部 25 个重复 × 3 个设定（null / alt / congruent）重跑一遍（约 8 分钟），和 reference/answers/M7_PSKM.csv 比较，全部落在 reference/tolerances.csv 的容差内（θ̂ 和 SE 绝对误差 1e-12，p 值相对误差 1e-6）才算完成。参考答案是 psrwe 3.2 算的，所以这是版本复现检查，不是独立核对。",
+      "在 Rockfish 上用 MDS-1 跑 1000 个重复的 M7 固定设定（K = 5、A = 100、τ = 12），算偏差和一类错误，和 truth/mds1_truth.json 里的精确真值比较，并报告 MC（Monte Carlo）标准误。M7 适配器文档给的参照是：概率极限偏差约等于 [A/(n_c + A)] × 残余差距，K = 5、A = 100 时实测 0.0385、预测 0.0375。完成标准：结果存成 runs/3。",
+      "写一个独立的 base-R 实现，做加权乘积极限（KM，Kaplan-Meier）估计加留一 jackknife（每次去掉一个病人重算，用来估计标准误），类似 B2 的 pscl_reference。在 MDS-1 第 1-5 个重复上用 M7 设定和 psrwe 对比，容差按 M7 对独立实现的规定（θ̂ 绝对误差 1e-7，z 绝对误差 1e-5），存成 runs/4。",
+      "查清一个小差异的原因：不借用的退化情形下，psrwe 给的 RMST（限制平均生存时间）差的 SE（标准误）是 0.6454，而 survfit 两臂各自的 se(rmean) 平方和开根号是 0.6385，差约 1%，点估计却一致到 1e-15。完成标准：找到原因并写进 README。"
+    ],
+    "general": [
+      "如果要让 agent 能调用 B3，就在平台方法登记表 src/dynborrow/register/methods.yaml（只有状态为 ready 的方法能在 dashboard 上运行）里新增 PSKM 一条，并写引擎适配器（平台里调用这个方法的 R 代码，放在 engines/R/）。目前登记表里没有 PSKM，这一行的 method_id 也是空的。"
+    ]
+  },
+  "updated": "2026-10-20",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
@@ -82,8 +88,9 @@
       "verdict": "MODERATE"
     }
   ],
+  "own_project_summary": "用过：T-RECS 生存论文（RWD_survival 项目）的 R/func/PSKM.R（pskm_rmst、pskm_core，提交 8842fa3；副本在 codebase/own_projects/RWD_survival/R/func/），用在 exp 25-27，16 个场景 × 500 个种子，论文里借用比例 prop = 0.5（网格 0.1-1）。它用 psrwe 3.2 的 psrwe_est + psrwe_borrow(method = 'distance') 做分层和权重（每个病人的权重和 psrwe 自己的 RMST 代码相同），再用自己写的分层 RMST（限制平均生存时间）合并和分层 bootstrap（1000 次重抽样）算 SE，原假设下一类错误 0.042-0.058；另外记录了 prop 0.1 在 exp 23 的 XF_YT 格子里 falls back（原文如此，含义待确认）。评级 MODERATE；它的点估计已经和 psrwe_survrmst 对上（见验证依据），算这一行生存终点验证依据的一部分。",
   "validation_by_endpoint": {
     "survival": "validated (check): Steve's T-RECS PSKM.R point estimate equals psrwe's own psrwe_survrmst to 5.6e-16 on 18 simulated datasets (borrowing 0 / 0.5 / 1, with and without covariate shift; compare_result.json); the degenerate case equals survfit / survdiff to 6e-15; T-RECS null type I 0.042-0.058"
   },
-  "notes": "standard errors differ by design: T-RECS uses a stratified bootstrap (1000), psrwe defaults to the naive / jackknife SE"
+  "notes": "两边的标准误按设计就不同：T-RECS 用分层 bootstrap（1000 次重抽样），psrwe 默认用 naive（Greenwood 型）或 jackknife SE，所以上面的一致性只针对点估计。\n代码细节（2026-10-20 核实）：Steve 的 PSKM.R 里 pskm_core 接收参数 K（默认 4），但调用 psrwe::psrwe_est 时没有把它传成 nstrata，所以实际总是用 psrwe 的默认 5 层。T-RECS 的 exp 25 调用时传的是 K = 5，结果不受影响；以后如果用别的 K，要先把 nstrata = K 加上。"
 }

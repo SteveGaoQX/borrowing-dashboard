@@ -43,7 +43,7 @@
     }
   ],
   "chosen": "SelectiveIntegrative 2.0 (Gaochenyin/SelectiveIntegrative)",
-  "chosen_reason": "Only code base with survival (srEC_Surv); the repository the survival paper cites; used by MDS-1 M8; installed here and verified identical to the local source copy.",
+  "chosen_reason": "选的是 Gaochenyin/SelectiveIntegrative 2.0，即 srEC（选择性整合外部对照）作者的原始仓库。它是三个候选里唯一有 survival 代码（srEC_Surv）的，也是 survival 论文（Gao et al., ICML 2025）引用的仓库，MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的 M8 方法用的也是它。它已经装在这台 Mac（Steve 的 MacBook）的系统 R 库里，smoke test（小例子试跑）核对过装好的 10 个函数与文件夹里保存的源码副本完全一致。",
   "local_status": "saved",
   "local_path": "codebase/methods/B10_srec/code/Gaochenyin_SelectiveIntegrative-main",
   "confirm_status": "codebase confirmed",
@@ -52,25 +52,33 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/B10_srec/smoke_test.R",
     "package_version": "2.0",
-    "summary": "installed 2.0 == bundled source (10 functions). srEC cont: AIPW 0.801 (sd 0.126), final 0.807 (sd 0.074), 6/300 ECs kept (33% of kept are biased; truth ATE 1). srEC_Surv RMST(4): RCT-only 0.279, ACW 0.389, selective 0.236, 261 ECs kept (truth 0.253). v0.5 final 0.807 (max |diff| vs 2.0 1.2e-15, same selected set TRUE). intFRT RD no-borrow 0.176, CSB 0.215 (133 ECs kept)"
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上跑通了 smoke test（小例子试跑，SelectiveIntegrative 2.0），第一步先确认装好的 2.0 与文件夹里的源码在 10 个函数上完全一致。continuous（试验 300 人，EC 即外部对照 300 人，其中 30% 有协变量解释不了的 +2 偏移，真值 ATE 即平均治疗效应为 1）：只用试验数据的 AIPW（增广逆概率加权）估计为 0.801（sd 0.126），srEC（选择性整合外部对照）最终估计为 0.807（sd 0.074），300 个 EC 只保留了 6 个，保留者中 33% 是有偏的，IntegrativeStats 的 v0.5 代码库在同一份数据上最终估计也是 0.807（与 2.0 最大差 1.2e-15，选出的 EC 完全相同）。survival（RMST(4)，即到时间 4 为止的限制平均生存时间之差，真值 0.253）：只用试验数据 0.279，用全部 EC 的 ACW（增广校准加权）0.389，选择性估计 0.236，保留了 261 个 EC，srEC_Surv 不返回标准误。binary 用的是 intFRT 的 ec_borrow()：不借用时风险差 RD 为 0.176，保形选择性借用（CSB）为 0.215，保留了 133 个 EC（真值 0.180）。"
   },
   "simulation_validation_status": "not validated",
-  "validation_evidence": "Code-level only: on the smoke continuous data the IntegrativeStats v0.5 code base reproduced Gaochenyin 2.0 to 1.2e-15 with the identical selected set (two code bases, same algorithm and authors' group, so not fully independent). MDS-1 M8_srEC reference answers exist (master_dataset/reference/answers/M8_srEC.csv) but were produced by the same srEC_Surv code, so they test reproducibility, not correctness. No comparison with the papers' tables yet.",
+  "validation_evidence": "结论：not validated，目前只有代码层面的核对。continuous 是 used, unchecked（跑过，但没有和可信参照比对）：在 smoke test（小例子试跑）的 continuous 数据上，IntegrativeStats v0.5 代码库与 Gaochenyin 2.0 的结果最大差 1.2e-15，选出的 EC（外部对照）集合完全相同，但两者是同一作者团队的同一算法，不算完全独立，而按规则，没有参照的实现之间一致不算验证。survival 是 used, flagged（用过，但发现了问题）：作者代码在 T-RECS 和 multi_type 中用过，但 T-RECS 的实验 26 出现了原因不明的偏差。MDS-1（我们自己的基准数据集）虽然有 M8_srEC 的参考答案（master_dataset/reference/answers/M8_srEC.csv），但它们是同一份 srEC_Surv 代码算出来的，只能检查可重复性，不能检查正确性。binary 是 used, unchecked（跑过但没核对）：只在 smoke test 里跑过一次 intFRT 的 binary（RD 0.215，不借用 0.176，真值 0.180）。还没有和任何一篇论文的表格比较过。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "survival": "code exists (srEC_Surv) but returns no SE (paper bootstraps, B = 50); nuisance learners hard-coded glm/coxph; +h/2 offset quirk in the lasso response",
-    "binary": "intFRT has code; neither srEC paper defines the binary estimand",
-    "count": "none"
+    "binary": "有代码，但 srEC（选择性整合外部对照）方法本身没有定义 binary。intFRT 的 ec_borrow() 能做 binary（RD / RR / OR），用的是另一种选择规则（保形 p 值）；两篇 srEC 论文都没有定义 binary 的估计目标，srEC 的代码也只有 continuous 和 survival。",
+    "continuous": "无缺口：三个代码库都能做 continuous（Gaochenyin 2.0 的 srEC、IntegrativeStats v0.5、intFRT），前两个在 smoke test（小例子试跑）里跑通且结果一致。",
+    "survival": "代码有（srEC_Surv，估计生存曲线和 RMST 即限制平均生存时间之差，不假设比例风险），但它不返回 SE（标准误）：论文用 bootstrap（重抽样，B = 50）算 SE，我们需要自己包一层。另外有两个代码细节：干扰模型（结局、删失等辅助模型）写死为 glm / coxph，而论文用的是 SuperLearner（一种集成学习方法）；lasso 的响应量因为 RMST.surv 在前面补了 S(0) = 1，带有一个 +h/2 的偏移（h 是时间网格的间距）。",
+    "count": "不适用（第一版不做 count）：没有 count 版本。"
   },
-  "todos": [
-    "Clone Gaochenyin/SelectiveIntegrative and snapshot it via scripts/vendor_packages.py (add to fetch_sources.sh)",
-    "Bootstrap SE wrapper for srEC_Surv",
-    "Replicated simulation of selection quality (biased vs unbiased ECs kept)",
-    "Reproduce a table cell of Gao et al. 2025 (Biometrika) and of the ICML survival paper"
-  ],
+  "todos": {
+    "binary": [],
+    "continuous": [
+      "用重复模拟检查选择的质量：在已知哪些 EC（外部对照）有偏的模拟数据上重复多次，统计被保留和被剔除的 EC 中有偏者各占多少。原因是 smoke test（小例子试跑）只有一份数据，30% 的 EC 有偏，而保留者和剔除者里有偏的比例几乎一样（continuous 都是 33%，survival 也没有分开），所以在下任何结论之前要先做重复模拟。拿到跨重复的统计结果就算完成。"
+    ],
+    "survival": [
+      "给 srEC_Surv 写一个 bootstrap（重抽样）标准误的包装函数：按来源和治疗臂分层，B = 50，与论文和 MDS-1（我们自己的基准数据集）的 adapter 说明一致。计算量不小，MDS-1 规模下每次拟合约 25–36 秒。包装后能返回 SE（标准误）和置信区间就算完成。",
+      "复现论文表格里的格子：survival 用 Gao et al. ICML 2025 的模拟设计（可以先从 README Example 2 的数据生成方式开始，k_grid 按论文，bootstrap 即重抽样 B = 50），对照论文报告的 RMST（限制平均生存时间）偏差和覆盖率；continuous 用 Gao et al. 2025（Biometrika）的一个模拟格子，对照论文报告的偏差、SE 和覆盖率。结果在 Monte Carlo 误差内一致就算完成。survival 这一格计算量大（每次拟合约 25–36 秒，每个重复要拟合 51 次），runs/README 计划放在 Rockfish 上跑。"
+    ],
+    "general": [
+      "把 Gaochenyin/SelectiveIntegrative 克隆下来并做快照（把上游代码复制进 codebase/packages/，附 SOURCE.md 说明来源）：先加进 borrowing_review/fetch_sources.sh，再运行 scripts/vendor_packages.py。现在 codebase/packages/SelectiveIntegrative 里放的是另一个仓库（IntegrativeStats v0.5），选定的代码只是从 StatsBench 复制来的一份副本；快照做好后，这份副本就可以删掉，这时就算完成。"
+    ]
+  },
   "updated": "2026-10-20",
-  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
@@ -106,8 +114,11 @@
       "verdict": "WEAK (run, patched copy unaudited)"
     }
   ],
+  "own_project_summary": "用过三处，按 status.json，这些使用都没有让 B10 算作已验证（总体状态 not validated）。RWD_survival（T-RECS 生存论文）在实验 14、17–27 中用 SelectiveIntegrative 2.0（c126485）的修补副本（相对包源码只改了 drop = FALSE），用的是 LASSO 版本，论文中 bootstrap（重抽样）B = 50；在实验 26 无偏移的备择情形里出现了原因不明的偏差（PH 即比例风险成立时 +0.087，非 PH 时 +0.176），连只用试验数据的版本也有（实验 28 的结果指向 AIPCW 即增广逆删失概率加权的增广项），另外 RMST.surv 假设时间网格等距，tau = 5.7 时最后一步不等距（手算约 +0.009），评级 MODERATE, flagged（正确性证据中等，但发现了问题）。multi_type_data（Type I / II 生存借用）通过 adapt_srec.R 调用同样两个文件，exp/7 网格，B = 50，null covariate，干净数据零假设下的检验水平在截断 Type I 时为 4.6–5.8%（约为名义 2.5% 的 2 倍），完整随访时为 2.4–3.0%，评级 MODERATE, flagged。RWD_lang（与 Lang Lang 合作的 continuous 混合对照研究，2025）在实验 16–27 中用了一个“corrected”的 srEC continuous 副本（SelectiveIntegrative_corrected_func.R），相对包的改动没有审计过，评级 WEAK（跑过，但修改过的副本未审计）。",
   "validation_by_endpoint": {
+    "binary": "used, unchecked: intFRT ec_borrow() binary ran once in the smoke test (RD 0.215 vs no borrowing 0.176, truth 0.180); not compared with a published table",
     "continuous": "used, unchecked: v0.5 and v2.0 code bases agree to 1e-15 (same authors' group, not independent)",
     "survival": "used, flagged: the authors' code in T-RECS and multi_type; unexplained bias in exp 26"
-  }
+  },
+  "notes": ""
 }

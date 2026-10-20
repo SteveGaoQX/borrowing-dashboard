@@ -33,7 +33,7 @@
     }
   ],
   "chosen": "bayesDP",
-  "chosen_reason": "reference implementation co-authored by the method's first author, on CRAN, conjugate-pinned upstream tests; binary already in engines renv library",
+  "chosen_reason": "我们选 bayesDP 1.3.8。它是这个方法的参考实现：方法论文的第一作者 Haddad 是包的合作者，包在 CRAN 上，还自带把后验钉在共轭闭式解上的测试。它已经以预编译二进制包的形式装在 engines 的 renv 库（平台锁定版本的 R 包库）里，因为包里有需要编译的 src/ 代码，不能在这台 Mac（Steve 的 MacBook）上从源码安装。平台实际用的主引擎是我们自己写的解析引擎 engines/R/20_engine_discount_prior.R（engine 指平台里调用这个方法的 R 代码），它和 bayesDP 交叉核对过。",
   "local_status": "saved",
   "local_path": "codebase/packages/bayesDP",
   "confirm_status": "codebase confirmed",
@@ -42,29 +42,41 @@
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/A11_discount_prior/smoke_test.R",
     "package_version": "1.3.8",
-    "summary": "bdpbinomial(method='fixed', weibull 3/0.135): p_hat 0.0646 (exact 0.0637), alpha 0.104 (exact 0.0995), p_c mean 0.3993 (exact 0.4001), P(p_t > p_c) 0.953; upstream test-suite 122 expectations, 0 failures"
+    "summary": "结论是 codebase confirmed，即所选代码在一个小例子上跑通了。2026-10-19 在这台 Mac（Steve 的 MacBook，StevedeMBP，R 4.5.1）上运行冒烟测试 smoke_test.R（在一个很小的例子上把所选代码跑一遍），例子是 binary：历史对照 20/80，当前对照 13/30，治疗组 18/30，调用 bdpbinomial(method = 'fixed')，Weibull 折扣函数（shape 3，scale 0.135），初始先验 Beta(1,1)（a0 = b0 = 1），Monte Carlo 抽样数 number_mcmc = 20000，seed 20261019。结果是 p̂（当前对照与历史对照两个后验的“随机比较”概率，越小说明越不一致）= 0.0646（精确值 0.0637），α（由折扣函数从 p̂ 算出的幂先验指数，即借用多少历史数据）= 0.104（精确值 0.0995），对照率 p_c 的后验均值 0.3993（精确值 0.4001），P(p_t > p_c) = 0.953，前三个数都在 engines 测试（engines/tests/testthat/ 下的平台测试）的容差内（p̂ 0.01，α 0.02，均值 0.005），精确值由脚本用数值积分算出。同一天还在这台 Mac 上把 bayesDP 快照自带的测试（8 个文件，122 项检查）从一份临时副本对装好的 1.3.8 跑了一遍，0 个失败，冒烟测试本身只跑了 binary（bdpbinomial）。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "binary only: engines/tests/testthat/test-discount-prior.R (65 expectations, re-run 2026-10-19 all pass): bayesDP method='fixed' vs analytic engine, fix_alpha = PP_FIXED to 1e-10, alpha_max = 0 = no borrowing. Upstream bayesDP tests (conjugate-pinned one-arm binomial/normal) pass against installed 1.3.8. No run saved under runs/ yet.",
+  "validation_evidence": "整体记为 partially validated（只有部分终点有验证）：只有 binary 有核对。binary 记为 validated (check)，依据是 engines 测试（engines/tests/testthat/ 下的平台测试）test-discount-prior.R 的 65 项检查，2026-10-19 重跑全部通过：bayesDP（method = 'fixed'）与我们的解析引擎（engine，即平台里调用这个方法的 R 代码）一致，p̂ 相差在 0.01 内，α 相差在 0.02 内，后验均值和标准差在 0.005 内（p̂ 是当前对照与历史对照两个后验的“随机比较”概率，α 是由折扣函数从 p̂ 算出的幂先验指数）。fix_alpha = TRUE（把 α 固定在上限 alpha_max）时与固定幂先验 PP_FIXED 的闭式解一致到 1e-10，alpha_max = 0 时等于不借用，精确 p̂ 与 Monte Carlo p̂ 相差在 0.005 内。bayesDP 包自带的测试把单臂 binomial 和 normal 的后验钉在共轭闭式解上，对装好的 1.3.8 也全部通过。continuous（bdpnormal，上游有共轭测试）和生存（bdpsurvival）都记为 not run（代码存在，但我们自己还没跑过），不算验证（待确认：上游的 bdpnormal 共轭测试是否应算 continuous 的核对）。以上核对都还没有存成 runs/ 下的可重跑文件夹。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "continuous": "bdpnormal exists and is conjugate-tested upstream; no platform adapter or run of ours",
-    "survival": "bdpsurvival (PWE) only smoke-tested upstream; paper side mentioned only and unread",
-    "count": "absent from bayesDP; paper (Haddad 2017) paywalled, unread"
+    "binary": "无缺口：平台有自己的解析引擎（engine，即平台里调用这个方法的 R 代码）engines/R/20_engine_discount_prior.R，用数值积分精确算 p̂（当前对照与历史对照两个后验的“随机比较”概率，越小说明越不一致）再做共轭后验，并且和 bayesDP 的 bdpbinomial（method = 'fixed'）交叉核对过。",
+    "continuous": "bayesDP 有 continuous 的函数 bdpnormal，包自带的测试把它的结果和共轭闭式解对过，但平台还没有给它写适配器（engine，即平台里调用这个方法的 R 代码），我们自己也没有跑过它。",
+    "survival": "bayesDP 有生存函数 bdpsurvival（PWE，分段指数模型），但包自带的测试对它只做了冒烟测试（只检查输出是有限值），没有和闭式解对过数，我们自己也没跑过。论文这边对生存只是提到（review 表里标为 ◐），原文（Haddad 2017，在付费墙后面）我们还没读。",
+    "count": "不在第一版范围内。bayesDP 没有 count 版本，论文 Haddad 2017 在付费墙后面、还没读，所以不知道论文是否定义了 count 版本。"
   },
-  "todos": [
-    "save runs under runs/",
-    "closed-form check of bdpsurvival with fix_alpha against gamma-exponential conjugate posterior",
-    "read Haddad 2017 for the count question",
-    "continuous adapter around bdpnormal",
-    "decide on method='mc' (different estimator from 'fixed')"
-  ],
-  "updated": "2026-10-19",
-  "updated_by": "round-1 agent",
+  "todos": {
+    "binary": [],
+    "continuous": [
+      "为 continuous 写平台适配器（engine，即平台里调用这个方法的 R 代码，放在 engines/R/），调用 bayesDP 的 bdpnormal。做完的标志是平台能通过这个适配器在 continuous 数据上运行折扣先验。"
+    ],
+    "survival": [
+      "给 bdpsurvival 做一次闭式核对：在一个小的分段指数（PWE）数据集上设 fix_alpha = TRUE（把 α，即幂先验指数，固定在 alpha_max），与每个区间的 gamma–指数共轭后验对比（历史的事件数和暴露时间都乘以 α），固定种子。做完的标志是两者相差在 3 倍 Monte Carlo 标准误以内（runs/README.md 第 4 项）。"
+    ],
+    "general": [
+      "把已有的核对存成 runs/ 下可重跑的文件夹（每个 runs/<k>/ 放 input.json、params.json、seed、expected.json、actual.json、CHECK.md），清单在 runs/README.md：binary 的两项 engines 测试（engines/tests/testthat/ 下的平台测试，一项是 bayesDP 与解析引擎一致，另一项是 fix_alpha 等于固定幂先验 PP_FIXED、alpha_max = 0 等于不借用），以及 bayesDP 上游测试（含 bdpnormal，覆盖 continuous，要记下种子和期望值）。runs/README.md 还提议了一条 binary 的 OC（operating characteristics，即一类错误、power 等模拟性质）曲线：对冒烟测试 smoke_test.R 的设计（历史 n_h = 80，当前对照和治疗各 30 人）在真实对照率 0.15–0.45 上用解析引擎精确枚举，并在几个格点上与 bayesDP 对比（容差 0.01）。做完的标志是这些核对各有自己的 runs/<k>/ 文件夹，并能重跑通过。",
+      "决定平台要不要提供 bayesDP 的 method = 'mc'：它对每个 Monte Carlo 抽样各算一次 p̂（当前对照与历史对照两个后验的“随机比较”概率，越小说明越不一致）和 α（幂先验指数），是和 'fixed'（只算一个 α）不同的估计量，结果更嘈杂，也不是平台验证的那个估计量。另外 bayesDP 的默认值是 method = 'mc' 和 discount_function = 'identity'，平台用的是 'fixed' 和 'weibull'，所以调用时两个参数都要显式写明。做完的标志是这个决定被记录下来。"
+    ],
+    "count": [
+      "（第一版不做，可选）通过图书馆渠道读 Haddad et al. 2017（J Biopharm Stat 27(6):1089–1103，付费墙），读完才能判断论文有没有定义 count 版本。做完的标志是有了明确结论：论文定义了或没定义 count 版本。"
+    ]
+  },
+  "updated": "2026-10-20",
+  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
   "validation_by_endpoint": {
     "binary": "validated (check): analytic engine vs bayesDP, fixed alpha = PP_FIXED to 1e-10 (engines test-suite, 65 expectations)",
     "continuous": "not run: bayesDP bdpnormal (conjugate-tested upstream)",
     "survival": "not run: bayesDP bdpsurvival"
-  }
+  },
+  "own_project_summary": "",
+  "notes": ""
 }
