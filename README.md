@@ -40,6 +40,8 @@ src/dynborrow/      Python package: schemas/, register/, engine/, agent/, sim/, 
 benchmark/          annotated analyst requests for agent evaluation (answers kept out of agent retrieval)
 examples/           example datasets (synthetic + package examples) and reproducible example runs
 docs/               architecture decisions (ADR-*), brief, slides
+codebase/           one folder per borrowing method with its vendored code, smoke test and status (Prof. Xu, 2026-10-19);
+                    packages/ = source snapshots + pinned CRAN tarballs, CHECKLIST.csv = the shared status table, ROUND1_FINDINGS.md
 ```
 
 ## Quick start (development)
@@ -75,6 +77,13 @@ Claude Code CLI is logged in; `GEMINI_API_KEY` for the Gemini backend). Never co
 
 Rules: code changes go through GitHub (branch, push, CI green, merge); on the cluster only `git pull`, never edit in place;
 `/scratch4/yxu70/qgao13/borrowing-dashboard` is Steve's laptop mirror, read-only for everyone else. Details: `rockfish/README.md`.
+
+## Method collection (Lang Lang, Sijia Zhu)
+
+Start from `codebase/README.md` (the contract), `codebase/CHECKLIST.csv` (status per method, Yao Zhao's columns) and the
+TODO list in each `codebase/methods/<row>/README.md`. Smoke tests run with `Rscript codebase/methods/<row>/smoke_test.R`
+(on the Mac without compiling anything; Stan-dependent rows on Rockfish under `rockfish/env.sh`). Nothing in
+`codebase/packages/` is edited by hand: it is a snapshot (`scripts/vendor_packages.py`).
 
 ## Handoff
 

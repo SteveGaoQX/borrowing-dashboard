@@ -11,8 +11,8 @@
   "version": "2.0.14",
   "license": "Apache License (>= 2)",
   "snapshot_date": "2026-10-19",
-  "n_files": "27",
-  "mb": "2.2",
+  "n_files": "24",
+  "mb": "1.5",
   "excluded": "2",
   "status": "snapshot"
 }

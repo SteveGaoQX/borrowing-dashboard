@@ -7,6 +7,6 @@
 - Snapshot taken: 2026-10-19 by scripts/vendor_packages.py from borrowing_review/src/StudyPrior
 - Scope: kept; used by review rows: A1;A3a;A5
 - Role: Gravestock's empirical-Bayes power prior (binary, normal); reference implementation of A3a
-- Files copied: 121 (3.3 MB). Excluded: `.git`, `docs/` (pkgdown), `.github`, and files above 1.5 MB.
+- Files copied: 121 (3.3 MB). Excluded: `.git`, `.github`, pkgdown / rendered-doc / figure / presentation directories, compiled objects and executables, SAS datasets, and files above 1.5 MB.
 
 Do not edit files inside this folder: it is a snapshot. Fixes go into engines/ or codebase/methods/<row>/ with a note here.

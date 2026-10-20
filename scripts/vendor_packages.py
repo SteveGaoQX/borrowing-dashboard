@@ -79,8 +79,23 @@ PACKAGES: dict[str, tuple[str, str, str]] = {
     "InfluenceBorrowing":      ("parked", "B11",                   "influence-score subset selection + AIPW"),
 }
 
-EXCLUDE_DIRS = {".git", ".github", "docs", ".Rproj.user", "renv", "__pycache__", ".ipynb_checkpoints"}
-EXCLUDE_SUFFIXES = {".DS_Store"}
+# directories that never hold method code: VCS metadata, pkgdown sites, rendered vignettes (inst/doc, doc), figure
+# dumps, slide decks, R project state
+EXCLUDE_DIRS = {".git", ".github", "docs", "doc", ".Rproj.user", "renv", "__pycache__", ".ipynb_checkpoints",
+                "figures", "figure", "plots", "Presentation", "presentation"}
+# compiled objects, executables and raw SAS datasets are not code
+EXCLUDE_SUFFIXES = {".DS_Store", ".o", ".so", ".dll", ".dylib", ".exe", ".sas7bdat", ".sas7bcat", ".Rhistory",
+                    ".err", ".out", ".Rout", ".log"}   # job logs and console output are not code
+BINARY_MAGIC = (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"MZ")
+
+
+def is_binary_executable(p: Path) -> bool:
+    try:
+        with p.open("rb") as f:
+            head = f.read(4)
+    except OSError:
+        return False
+    return any(head.startswith(m) for m in BINARY_MAGIC)
 # top-level directories of one repository that are not code (job logs, simulation output, bundled third-party packages)
 PER_PACKAGE_EXCLUDE: dict[str, set[str]] = {
     "case-weighted-power-priors": {"logs", "output", "rpkgs", "slurm"},
@@ -158,6 +173,10 @@ def snapshot(name: str, src_root: Path, max_size: int, force: bool) -> dict[str,
                 continue
             if p.is_file():
                 size = p.stat().st_size
+                if is_binary_executable(p):
+                    skip.add(n)
+                    excluded.append((rel + " (compiled binary)", size))
+                    continue
                 if size > max_size:
                     skip.add(n)
                     excluded.append((rel, size))
@@ -189,7 +208,7 @@ def snapshot(name: str, src_root: Path, max_size: int, force: bool) -> dict[str,
         f"- Snapshot taken: {today} by scripts/vendor_packages.py from borrowing_review/src/{name}",
         f"- Scope: {scope}; used by review rows: {rows}",
         f"- Role: {role}",
-        f"- Files copied: {n_files} ({total/1e6:.1f} MB). Excluded: `.git`, `docs/` (pkgdown), `.github`, and files above {max_size/1e6:.1f} MB.",
+        f"- Files copied: {n_files} ({total/1e6:.1f} MB). Excluded: `.git`, `.github`, pkgdown / rendered-doc / figure / presentation directories, compiled objects and executables, SAS datasets, and files above {max_size/1e6:.1f} MB.",
         "",
         "Do not edit files inside this folder: it is a snapshot. Fixes go into engines/ or codebase/methods/<row>/ with a note here.",
     ]
