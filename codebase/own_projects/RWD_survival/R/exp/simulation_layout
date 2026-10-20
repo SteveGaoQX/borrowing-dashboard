@@ -1,0 +1,290 @@
+1. original setting, cuts = c(0,12,200)  
+if(PH == TRUE){
+    ctr_hzd = 0.15
+    if(treat == TRUE){trt_hzd = 0.1}else{trt_hzd = ctr_hzd}
+    his_hzd_only_X = 0.1
+    his_hzd_only_Y = 0.1
+    his_hzd_X_Y = 0.06
+  }else{
+    ctr_hzd = c(0.2,0.15)
+    if(treat == TRUE){trt_hzd = c(0.15,0.1)}else{trt_hzd = ctr_hzd}
+    his_hzd_only_X = c(0.15, 0.15)
+    his_hzd_only_Y = c(0.2, 0.1)
+    his_hzd_X_Y = c(0.13, 0.07)
+  }
+  
+
+  
+2. change the truth cutoff,cuts = c(0,6,200)  
+  if(PH == TRUE){
+    ctr_hzd = 0.1
+    if(treat == TRUE){trt_hzd = 0.06}else{trt_hzd = ctr_hzd}
+    his_hzd_only_X = 0.05
+    his_hzd_only_Y = 0.05
+    his_hzd_X_Y = 0.03
+  }else{
+    ctr_hzd = c(0.2,0.15)
+    if(treat == TRUE){trt_hzd = c(0.15,0.1)}else{trt_hzd = ctr_hzd}
+    his_hzd_only_X = c(0.15, 0.15)
+    his_hzd_only_Y = c(0.2, 0.1)
+    his_hzd_X_Y = c(0.13, 0.07)
+  }
+  
+  
+  3. new design based on covariates, cuts = c(0,6,200) 
+  
+    if (PH) {
+    # 单段指数率
+    beta0 <- -1
+    beta1 <-  0.2
+    alpha <- if (treat) 0.2 else 0      # 治疗效应
+    xi    <-  0.3                       # external shift 效应
+    K     <- 1
+  } else {
+    K <- length(cutpts) - 1
+    
+    # 这里随便给默认值，想改就改这几行即可
+    beta0_vec <- rep_len(c(-1, -1.2), K)     # baseline log-hazard
+    beta1_vec <- rep_len(0.2, K)             # X 的效应
+    alpha_vec <- rep_len(c(0.2, -0.2), K)    # 治疗效应
+    xi_vec    <- rep_len(0.3, K)             # external shift 效应
+    if (!treat) alpha_vec <- rep(0, K)
+    
+    stopifnot(K == length(beta0_vec),
+              K == length(beta1_vec),
+              K == length(alpha_vec),
+              K == length(xi_vec))
+  }
+  
+  the original power is too high, change to difference in 0.2 of log lambda
+  
+  also here include the overlap and balance weight, and change the measure of Y shift using diff of RMST
+  
+  
+  need to find the optimal number of interval(currently decide to be 4)
+  
+  
+  4. try to calibrate the TypeI error for both method to 0.05 (just rewrite the script for grid searching for optimal hyperparameters)
+  
+  5. realize that it is the nc, nt, and your baseline hazard ratio problems that lead to restrict the TypeI of TAN under 0.02(since our target is to calibrate all of them to 0.05)
+  
+  ~/research_project/RWD_survival/R/func/exp_sim_data/5/sim_data.R
+    if (PH) {
+    # 单段指数率
+    beta0 <- -1.6
+    beta1 <-  0.4
+    alpha <- if (treat) 0.4 else 0      # 治疗效应
+    xi    <-  0.2                       # external shift 效应
+    K     <- 1
+  } else {
+    K <- length(cutpts) - 1
+    
+    # 这里随便给默认值，想改就改这几行即可
+    beta0_vec <- rep_len(c(-1.5, -1.7), K)     # baseline log-hazard
+    beta1_vec <- rep_len(0.4, K)             # X 的效应
+    alpha_vec <- rep_len(c(0.2, -0.2), K)    # 治疗效应
+    xi_vec    <- rep_len(0.4, K)             # external shift 效应
+    if (!treat) alpha_vec <- rep(0, K)
+    
+    stopifnot(K == length(beta0_vec),
+              K == length(beta1_vec),
+              K == length(alpha_vec),
+              K == length(xi_vec))
+  }
+  
+  这时候PH == TRUE 的对于TAN 来说只有0.032 还不到0.05, 然后bayes_two_step 已经可以控制在0.05了
+  其实PH == FALSE 的setting 也不应该修改的, 但是我把他顺便一起变动了
+  
+  然后缩小了nc = nt to 150, ne to 300
+  
+  
+    6. 继续降低baseline 的hazard ratio
+  
+  ~/research_project/RWD_survival/R/func/exp_sim_data/6/sim_data.R
+  ## ------------ 1. 参数块（不要放接口里） -------------
+  if (PH) {
+    # 单段指数率
+    beta0 <- -2
+    beta1 <-  0.4
+    alpha <- if (treat) 0.4 else 0      # 治疗效应
+    xi    <-  0.3                       # external shift 效应
+    K     <- 1
+  } else {
+    K <- length(cutpts) - 1
+    # 这里随便给默认值，想改就改这几行即可
+    beta0_vec <- rep_len(c(-1.5, -1.7), K)     # baseline log-hazard
+    beta1_vec <- rep_len(0.4, K)             # X 的效应
+    alpha_vec <- rep_len(c(0.2, -0.2), K)    # 治疗效应
+    xi_vec    <- rep_len(0.4, K)             # external shift 效应
+    if (!treat) alpha_vec <- rep(0, K)
+    
+    stopifnot(K == length(beta0_vec),
+              K == length(beta1_vec),
+              K == length(alpha_vec),
+              K == length(xi_vec))
+  }
+  
+  保持nc = nt to 150, ne to 300
+  
+  7. 5是对的，应该差不多控制type I 在0.025 instead of 0.05, use 97.5 CI
+  change CI of bayesian method to 97.5%
+  同时修改了slurm script 使其能接受job > 15000 (分批次错开来跑)
+  
+  
+  
+  8, improve the script, 首先把循环顺序改成每个seed run所有senarios, 省去load 以及重复generate data 的时间
+  同时修改不要在script 里面才修改nc nt ne
+  
+  
+  9. 通过调试发现ne 不能太高 ，最佳的setting 是 nc, nt = 200, ne = 300, 然后把记录好的hyper parameter 
+  
+  
+  10. try add comparison method 
+  
+  
+  11. 去掉censor, 改成2 段, 取消fitting 的影响, try to explain under PH we don't have enough power compare to TAN
+  figure out 这是我们repeated 次数不够的问题
+  
+  12. copy 8 senarios, 现在的12 允许run 不同的method (有不同Method 的控制开关)，允许只run 你想要的method, 并且每个方法都允许有自己的parameter range
+  需要解决PSKM performance too good 以及case_ppp 无法处理non PH case
+  然后PSKM 的weight 应该是RCT 上的每层的占比，我写成了only 计算 treatment 每层在treatment 上的占比
+  
+  case 12 直接复制case 8,这时候加入20% censored data
+  
+
+  13, 补充8没完成的casew 的result, no censor
+  2026-04-22 revisit: result checked again; power is too high, and the setup tweak guessed at the time looks unnecessary.
+  
+  
+  14 加入yangshu method, no censored, 同时overlap 的PH =F 重新run了
+  15 try to figure out 为什么同样是FFF, overlap weight 不一样(已经figure out, 就是fit MCMC 有randomness)
+  现在15需要看看 under 没有bias (在PH = TRUE/FALSE), 如果对齐power, type I error 会是什么样子
+  
+  16 补run yanshu censored result
+  
+  
+  
+  17 重新跑SrEC first non-censor
+  18 需要rerun 所有的， 现在把rmst time 改成fixed, 而不是从max time 乘以0.5 或者取50% , 18 first test non censored result, 同时每个方法存储z_score instead of only calculate decision , 然后你需要思考treatment effect 大小多少合适
+  　
+  　
+  19 发现case 18 这个treatment effect 其实太大了， 想着能不能缩小一点treatment difference ，这样的话 when XF_YF 大家的power 就不会非常高, 但是这对应着也需要稍微调小一点 Xshift Yshift (现在18是orginal diff of treatment effect 是0.3, Xshift 0.1*mean1, Y shift 0.2, 19缩小成0.15, 然后 Xshift 0.1*1, Y shift 0.1) case 19 先改 PH = TRUE 的case
+  然后 PH = FALSE 的case 情况下也稍微减少一点 treatment effect , 18是 cross 0.4 (-1.6 ,  -2.4), Xshift 0.4*1, Yshift 0.2, cross 差
+  nph_beta0 = c(-1.6, -2.4), nph_beta1 = 0.4, nph_alpha = c(0.5, -0.5) (18)
+  nph_beta0 = c(-1.6, -2.2), nph_beta1 = 0.3, nph_alpha = c(0.2, -0.2)  (19)
+  19 这个power 过低了, 
+  5% censored rate
+  
+  19 的PH = FALSE 需要重新run 一次
+  nph_beta0 = c(-1.6, -2), nph_beta1 = 0.3, nph_alpha = c(0.4, -0.4)  (19)
+Yshift 0.2
+  20 adjust to 20% censored rate (先只跑了PH = TRUE 和不包括SrEC 的method)
+  21 探究casew_ppp 如果increase sample size 还会有这么大的bias 么，从 XF_YF_ PH T 出发，但是发现并不是
+  22 现在19, 20 的generation 方向是 external data 不管是X shift 还是Y shift 都比 concurrent control 更好，需要一个更差的方向（不需要考虑 一个变好一个变差的情况
+  22: 设置 X shift 和 Y shift 同时 让concurrent control 变差的情况，然后先run 5% censored 
+  23: external-better direction, 5% censored. 2026-04-19 DGP 重新标定 (v3)：按 τ=8 上的 ΔRMST 目标重调参数，让 single X 和 single Y 各 ≈ 70% × T-C，combined ≈ 110% × T-C。解析验证通过，在 output/survival_calib_v3_{PH,NPH}.png 里可视化。
+    新参数（23.yml）：
+        ph_beta0=-1.6,  ph_beta1=0.4,  ph_alpha=0.45
+        nph_beta0=[-1.6,-2.0],  nph_beta1=0.4,  nph_alpha=[0.5,-0.5]   (β1 harmonized)
+        x_shift_mag (single):     {ph: 0.78,  nph: 0.78}
+        y_shift_mag (single):     0.31
+        x_shift_mag_combined:     {ph: 0.625, nph: 0.625}
+        y_shift_mag_combined:     0.25
+        rmst_tau=8, p_cens=0.05
+        nc=200, nt=200, ne=500, seeds=800   (2026-04-19 update: bumped ne 400→500 and seeds 600→800 for more MC stability)
+        srec_b=50   (bootstrap iterations for SrEC SE; kept at 50 not 100 because function default runs too slow in practice)
+    YAML schema 改动：
+    • x_shift_mag 现在支持标量或 {ph, nph} dict（per-mode flexibility）
+    • 新增 x_shift_mag_combined / y_shift_mag_combined，只在 (x_shift=TRUE AND y_shift=TRUE) scenario 生效；否则 fallback 到 single 值
+    • 老标量 schema 仍向后兼容（submit_all_common.sh 里的 resolve_mode fallback）
+    已应用的代码改动：
+    • 配置驱动：YAML + slurm/General/submit_all_common.sh（见下 "24." 段）
+    • w_Y: 从后验 mean 改为对后验 draw 逐个算 RMST 再取均值后应用 exp(-|·|) — commit 9d2f033
+    • calc_truth: 经检查 sim_data.R:259-294 没有算法 bug；topic 1 唯一的修正是 process.R 里 bias 去 abs() — 但只能在 R/res/23/process.R 创建时落地（见 exp23_pending_bias_fix memory）
+    • Per-mode shift + single/combined override 支持 (submit_all_common.sh + run_method.R); 测试见 R/exp/23/test_permode_shift.R
+    待讨论：
+    • DGP 其他假设 (RCT 与 external 共享 censoring、xi 跨段均匀、unmeasured U 只在 external)
+    • 方向 (better/worse) 和 censor 等级不并入同一个 exp，仍用 copy-fork（19/20 → 22/23 模式）
+  
+  
+  24. from exp 23 onward, submission becomes config-driven (General mode)
+  use: sbatch slurm/23/submit_all.sh
+  entrypoint: slurm/23/submit_all.sh (thin wrapper) -> slurm/General/submit_all_common.sh
+  config file: R/exp/23/23.yml
+  scenario defaults such as censor rate (p_cens), X/Y shift magnitude, cov/model defaults are now controlled in yml.
+
+  25. exp24 pilot (2026-04-22): start with SrEC_B sensitivity only, not the full experiment yet.
+  fixed pilot setup:
+    treat = FALSE only
+    nc = 200, nt = 200, ne = 400
+    cutpts = c(0, 3, 200), rmst_tau = 7
+    x_shift_mag = 1.0, y_shift_mag = 0.1
+    x_shift_prop = 1.0, y_shift_prop = 1.0
+    cov_params: mu_x = 0, sigma_x = 0.5
+    model_params:
+      ph_beta0 = -1.6, ph_beta1 = 0.1, ph_alpha = 0.2
+      nph_beta0 = c(-1.6, -2.0), nph_beta1 = 0.3, nph_alpha = c(0.4, -0.4)
+  pilot grid:
+    seeds = 2 per cell
+    x_shift in {FALSE, TRUE}
+    y_shift in {FALSE, TRUE}
+    PH in {TRUE, FALSE}
+    beta0_shift in {-0.2, 0, +0.2}
+    SrEC_B in {5, 10, 50}
+
+
+  26. exp 25 power_test pilot (2026-04-26): tune ph_alpha + nph_alpha to land bayes_ov power in 0.7-0.85 (no-shift, treat=TRUE).
+  triggered by: exp 24 NPH power too low (max 0.47 in PHF, 0.65 in PHT for bayes_ov ov_param=1.0).
+  approach: only bayes_ov + bayes_no, only XF_YF_TreatT scenario (PHT for PH pilot, PHF for NPH pilot), 500 seeds per candidate.
+  PH pilot:  ph_alpha in {0.22, 0.25, 0.28, 0.31, 0.34}      -- scenario PHT
+  NPH pilot: nph_alpha in {[0.45,-0.45], [0.55,-0.55], [0.30,-0.55], [0.20,-0.55], [0.30,-0.70]}  -- scenario PHF
+             (2 symmetric + 3 asymmetric: less early harm / more late benefit; designed so #2/#3/#4 form an
+              early-harm gradient at fixed late=-0.55, and #3/#5 form a late-benefit gradient at fixed early=0.30.)
+  implementation:
+    slurm/25/effect_pilot_submit.sh {ph|nph}  -- self-contained, NOT via slurm/General
+    generates per-candidate tmp YAML in slurm/25/tmp_yamls/pilot_<TAG>.yml + sets RES_ROOT_OVERRIDE
+    -> output lands in R/res/25/power_test/pilot_<TAG>/<scenario>/<method>/<param>/results.csv
+  exp 25 vs exp 24 code diff:
+    R/exp/25/run_method.R: adds RES_ROOT_OVERRIDE env-var support (opt-in, empty=default).
+    other 6 files (25.yml / make_job_table.R / process.R / summary_plot_skimm.R / sim_data.R / array_worker.sh)
+    are byte-identical to 24 except for header comment "exp 24 version" -> "exp 25 version".
+    submit_all.sh: only EXP_ID=24 -> 25 (still routes to slurm/General/submit_all_common.sh for full exp).
+  full exp 25 (TBD after pilot picks alphas): port slurm/24/sbatch_all_16.sh -> slurm/25/sbatch_all_16.sh,
+    update 25.yml ph_alpha + nph_alpha to chosen values, then sbatch all 16 scenarios as usual.
+
+
+  27. exp 26 (2026-04-30): exp 25 + censor 5% -> 20%, 沿用 exp 25 锁定的 alpha (ph_alpha=0.32, nph_alpha=c(0.55,-0.10)).
+  motivation: 对照 exp 22/19 模式 (同 scenario, 不同 censor 等级用 copy-fork). 不重做 alpha pilot.
+  copy 自 exp 25: R/exp/26/{26.yml, make_job_table.R, run_method.R}, R/func/exp_sim_data/26/sim_data.R,
+    slurm/26/{submit_all.sh, sbatch_all_16.sh, array_worker.sh}, R/res/26/{process.R, summary_plot_skimm.R}.
+  实质改动: 26.yml 的 p_cens 0.05 -> 0.20; 其余仅 path/header 25 -> 26.
+  unported (exp 25 临时产物): slurm/25/effect_pilot_submit.sh / scenario_sweep_v*.sh / *_log.md / tmp_yamls/.
+  expected: 20% censor 减少有效样本量, no-shift power 会比 exp 25 baseline (bayes_no=0.812, ov_0.8=0.940) 低些.
+    full exp 26: bash slurm/26/sbatch_all_16.sh (16 scenarios x 500 seeds, 与 exp 25 一致).
+
+
+  28. exp 28 (2026-05-15): Cox OR diagnostic for SrEC Alt bias root-cause analysis.
+  motivation: exp 26 PHT NoShift TreatT cell, SrEC_aipcw_RCT (trial-only AIPCW, NO external
+    borrowing) bias = +0.087 RMST. bayes_two_step_no (Bayesian piecewise, also trial-only)
+    bias ~ -0.022 ≈ 0. Empirical Cox PH alpha_hat is unbiased (mean -0.321 vs sim true
+    convention +0.32). So bias is NOT from Cox alpha shrinkage. Need to decompose into
+    (a) Cox/Breslow plug-in OR vs (b) AIPCW augmentation + IPCW residual.
+  method: pure Cox PH outcome-regression (OR) plug-in, no IPCW, no augmentation.
+    Run on identical seeds as exp 26 (preflight digest check confirms sim_data byte-equal).
+    Aggregator joins exp 28 OR results with exp 26 SrEC_aipcw_RCT results by seed.
+  scope this round: PHT only (PH=TRUE), 2 cells XF_YF_TreatT_PHT + XF_YF_TreatF_PHT.
+  files:
+    R/exp/28/cox_or_diagnostic.R — single self-contained Rscript (no sbatch, ~30s on login).
+    R/func/exp_sim_data/28/sim_data.R — byte copy from exp 26 (verified md5 match).
+    R/res/28/cox_or_PHT_NoShift_{Alt,Null}.csv — per-seed OR estimates.
+  NO modifications to R/func/SrEC_orginal_func.R / Selective_integrate.R / SelectiveIntegrative
+    package (verified md5 unchanged). Diagnostic is fully self-contained via survival::coxph().
+  findings (2026-05-15):
+    PHT NoShift Alt (truth=0.4773): OR bias=-0.015, SrEC bias=+0.087, paired delta=+0.102.
+    PHT NoShift Null (truth=0):      OR bias=-0.015, SrEC bias=-0.022, paired delta=-0.007.
+  verdict: Cox/Breslow plug-in NOT the source. Bias localized to AIPCW IPCW residual term
+    /augmentation. Under Null both layers cancel symmetrically; under Alt the IPCW term
+    systematically pushes hat S_1 upward by ~0.10 vs the OR baseline.
+  next: (a) probe SrEC's censoring model pi_C(t,X) for A-stratification, (b) pure IPCW
+    estimator (no augmentation) for further decomposition, (c) PHF (NPH) version to see
+    how Cox PH misspecification compounds.

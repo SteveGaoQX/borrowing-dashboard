@@ -70,5 +70,33 @@
     "Reproduce a table cell of Gao et al. 2025 (Biometrika) and of the ICML survival paper"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "own_project_use": [
+    {
+      "project": "RWD_survival (T-RECS survival paper)",
+      "file": "rockfish:~/research_project/RWD_survival/R/func/{Selective_integrate.R, SrEC_orginal_func.R}; copies codebase/own_projects/RWD_survival/R/func/",
+      "commit": "8842fa3",
+      "endpoints": [
+        "survival"
+      ],
+      "scale": "T-RECS exp 14, 17-27; LASSO variant, B = 50 in the paper",
+      "evidence": "patched copy of SelectiveIntegrative 2.0 @ c126485 (only drop = FALSE fixes vs the package source); unexplained bias in exp 26 no-shift alternative cells (+0.087 PH, +0.176 non-PH) even for the trial-only variant (exp 28 points at the AIPCW augmentation term); RMST.surv assumes an equal grid, tau = 5.7 gives an unequal last step (about +0.009 by hand)",
+      "verdict": "MODERATE, flagged"
+    },
+    {
+      "project": "multi_type_data (Type I / II survival borrowing)",
+      "file": "rockfish:~/research_project/multi_type_data/R/func/competitors/adapt_srec.R + the same two files; copies codebase/own_projects/multi_type_data/R/func/",
+      "commit": "9e60870",
+      "endpoints": [
+        "survival"
+      ],
+      "scale": "exp/7 grid, B = 50, null covariate",
+      "evidence": "clean null size 4.6-5.8 % under truncated Type I (about 2x nominal 2.5 %), 2.4-3.0 % under full follow-up",
+      "verdict": "MODERATE, flagged"
+    }
+  ],
+  "validation_by_endpoint": {
+    "continuous": "used, unchecked: v0.5 and v2.0 code bases agree to 1e-15 (same authors' group, not independent)",
+    "survival": "used, flagged: the authors' code in T-RECS and multi_type; unexplained bias in exp 26"
+  }
 }

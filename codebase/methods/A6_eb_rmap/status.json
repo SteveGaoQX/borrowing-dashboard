@@ -75,5 +75,24 @@
     "EBrmap NAMESPACE imports nothing: smoke test attaches dplyr and tibble"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "own_project_use": [
+    {
+      "project": "WAIC_gated (WOW paper, Biometrics R1)",
+      "file": "rockfish:~/research_project/WAIC_gated/func/EB_rMAP_func.R (EB_rMAP, wEB_robust); copy codebase/own_projects/WAIC_gated/func/; commented supplement copy codebase/own_projects/WAIC_gated/supplement_biometrics/R/",
+      "commit": "dd676e87 (2026-03-08); supplement 2e8acaef",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "scale": "same grid as Mix50 (all WOW simulations)",
+      "evidence": "in-house, about 110 lines on RBesT robustify / preddist / pmix; no comparison with the authors' EBrmap. Binary runs used gamma = 0.75 (the supplement text says 0.8) and the upper tail 2*P(Y > y) instead of P(Y >= y). Continuous: the prior-predictive check uses sigma = 10 (the vague prior's SD) instead of the data sigma = 3, so it is about 3x too wide and leans towards borrowing (found by reading the code; effect not measured)",
+      "verdict": "binary WEAK; continuous BUGGY"
+    }
+  ],
+  "validation_by_endpoint": {
+    "binary": "used, unchecked: WOW in-house EB_rMAP_func.R, never compared with the authors' EBrmap",
+    "continuous": "defect found: WOW EB_rMAP_func.R predictive check uses sigma = 10 instead of 3",
+    "survival": "not run: the authors' EBrmap exponential (TTE) branch"
+  }
 }

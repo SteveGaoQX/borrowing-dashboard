@@ -1,0 +1,438 @@
+{
+ "source": "stat_ai/borrowing_review/borrowing_methods_table.md §8 (reference numbers in brackets); titles of [55], [67] and the journal version of [9b] from Crossref 2026-10-19",
+ "rows": {
+  "A1": [
+   {
+    "citation": "Ibrahim & Chen (2000), Stat Sci 15(1):46–60",
+    "title": "Power prior distributions for regression models",
+    "url": "https://doi.org/10.1214/ss/1009212673",
+    "year": "2000",
+    "ref": "1"
+   },
+   {
+    "citation": "Ibrahim et al. (2015), Stat Med 34(28):3724–3749",
+    "title": "The power prior: theory and applications",
+    "url": "https://doi.org/10.1002/sim.6728",
+    "year": "2015",
+    "ref": "2"
+   }
+  ],
+  "A2": [
+   {
+    "citation": "Duan et al. (2006), Environmetrics 17(1):95–106",
+    "title": "Evaluating water quality using power priors to incorporate historical information",
+    "url": "https://doi.org/10.1002/env.752",
+    "year": "2006",
+    "ref": "4"
+   },
+   {
+    "citation": "Neuenschwander et al. (2009), Stat Med 28(28):3562–3566",
+    "title": "A note on the power prior",
+    "url": "https://doi.org/10.1002/sim.3722",
+    "year": "2009",
+    "ref": "5"
+   },
+   {
+    "citation": "Carvalho & Ibrahim (2021), Stat Med 40(24):5251–5275",
+    "title": "On the normalized power prior",
+    "url": "https://doi.org/10.1002/sim.9124",
+    "year": "2021",
+    "ref": "6"
+   }
+  ],
+  "A3a": [
+   {
+    "citation": "Gravestock & Held (2017), Pharm Stat 16(5):349–360",
+    "title": "Adaptive power priors with empirical Bayes for clinical trials",
+    "url": "https://doi.org/10.1002/pst.1814",
+    "year": "2017",
+    "ref": "9"
+   },
+   {
+    "citation": "Gravestock & Held (2019), Biom J 61(5):1201–1218",
+    "title": "Power priors based on multiple historical studies for binary outcomes",
+    "url": "https://doi.org/10.1002/bimj.201700246",
+    "year": "2019",
+    "ref": "9b"
+   }
+  ],
+  "A3b": [
+   {
+    "citation": "Nikolakopoulos et al. (2018), Biometrics 74(3):874–880",
+    "title": "Dynamic borrowing through empirical power priors that control type I error",
+    "url": "https://doi.org/10.1111/biom.12835",
+    "year": "2018",
+    "ref": "12"
+   }
+  ],
+  "A3d": [
+   {
+    "citation": "Bennett et al. (2021), Pharm Stat 20(3):462–484",
+    "title": "A novel equivalence probability weighted power prior for using historical control data in an adaptive clinical trial design",
+    "url": "https://doi.org/10.1002/pst.2088",
+    "year": "2021",
+    "ref": "11"
+   }
+  ],
+  "A4": [
+   {
+    "citation": "Hobbs et al. (2011), Biometrics 67(3):1047–1056",
+    "title": "Hierarchical commensurate and power prior models for adaptive incorporation of historical information in clinical trials",
+    "url": "https://doi.org/10.1111/j.1541-0420.2011.01564.x",
+    "year": "2011",
+    "ref": "13"
+   },
+   {
+    "citation": "Hobbs et al. (2012), Bayesian Anal 7(3):639–674",
+    "title": "Commensurate priors for incorporating historical information in clinical trials using general and generalized linear models",
+    "url": "https://doi.org/10.1214/12-BA722",
+    "year": "2012",
+    "ref": "14"
+   }
+  ],
+  "A5": [
+   {
+    "citation": "Schmidli et al. (2014), Biometrics 70(4):1023–1032",
+    "title": "Robust meta-analytic-predictive priors in clinical trials with historical control information",
+    "url": "https://doi.org/10.1111/biom.12242",
+    "year": "2014",
+    "ref": "19"
+   },
+   {
+    "citation": "Neuenschwander et al. (2010), Clin Trials 7(1):5–18",
+    "title": "Summarizing historical information on controls in clinical trials",
+    "url": "https://doi.org/10.1177/1740774509356002",
+    "year": "2010",
+    "ref": "18"
+   },
+   {
+    "citation": "Weber et al. (2021), J Stat Softw 100(19):1–32",
+    "title": "Applying meta-analytic-predictive priors with the R Bayesian evidence synthesis tools",
+    "url": "https://doi.org/10.18637/jss.v100.i19",
+    "year": "2021",
+    "ref": "20"
+   }
+  ],
+  "A6": [
+   {
+    "citation": "Zhang et al. (2023), Pharm Stat 22(5):846–860",
+    "title": "Adaptively leveraging external data with robust meta-analytical-predictive prior using empirical Bayes",
+    "url": "https://doi.org/10.1002/pst.2315",
+    "year": "2023",
+    "ref": "26"
+   }
+  ],
+  "A7": [
+   {
+    "citation": "Neuenschwander et al. (2016), Pharm Stat 15(2):123–134",
+    "title": "Robust exchangeability designs for early phase clinical trials with multiple strata",
+    "url": "https://doi.org/10.1002/pst.1730",
+    "year": "2016",
+    "ref": "27"
+   }
+  ],
+  "A8": [
+   {
+    "citation": "Jiang et al. (2023), Biometrics 79(1):49–60",
+    "title": "Elastic priors to dynamically borrow information from historical data in clinical trials",
+    "url": "https://doi.org/10.1111/biom.13551",
+    "year": "2023",
+    "ref": "28"
+   },
+   {
+    "citation": "Zhang et al. (2021), Contemp Clin Trials 110:106559",
+    "title": "Elastic meta-analytic-predictive prior for dynamically borrowing information from historical data with application to biosimilar clinical trials",
+    "url": "https://doi.org/10.1016/j.cct.2021.106559",
+    "year": "2021",
+    "ref": "29"
+   },
+   {
+    "citation": "Huang et al. (2025), Stat Med 44(13–14):e70129",
+    "title": "Dynamic information borrowing from external data in clinical trials: The elastic commensurate prior approach",
+    "url": "https://doi.org/10.1002/sim.70129",
+    "year": "2025",
+    "ref": "30"
+   }
+  ],
+  "A8b": [
+   {
+    "citation": "Pan et al. (2017), J R Stat Soc C 66(5):979–996",
+    "title": "A calibrated power prior approach to borrow information from historical data with application to biosimilar clinical trials",
+    "url": "https://doi.org/10.1111/rssc.12204",
+    "year": "2017",
+    "ref": "10"
+   }
+  ],
+  "A8c": [
+   {
+    "citation": "Yang et al. (2023), Biometrics 79(4):2857–2868",
+    "title": "SAM: Self-adapting mixture prior to dynamically borrow information from historical data in clinical trials",
+    "url": "https://doi.org/10.1111/biom.13927",
+    "year": "2023",
+    "ref": "31"
+   }
+  ],
+  "A10": [
+   {
+    "citation": "Alt et al. (2024), Biometrics 80(3):ujae083",
+    "title": "LEAP: the latent exchangeability prior for borrowing information from historical data",
+    "url": "https://doi.org/10.1093/biomtc/ujae083",
+    "year": "2024",
+    "ref": "33"
+   },
+   {
+    "citation": "Alt et al. (2025), Biostatistics 26(1):kxaf021",
+    "title": "Control arm augmentation and hierarchical modeling in time-to-event trials: advantages and pitfalls",
+    "url": "https://doi.org/10.1093/biostatistics/kxaf021",
+    "year": "2025",
+    "ref": "34"
+   }
+  ],
+  "A11": [
+   {
+    "citation": "Haddad et al. (2017), J Biopharm Stat 27(6):1089–1103",
+    "title": "Incorporation of stochastic engineering models as prior information in Bayesian medical device trials",
+    "url": "https://doi.org/10.1080/10543406.2017.1300907",
+    "year": "2017",
+    "ref": "35"
+   }
+  ],
+  "A12": [
+   {
+    "citation": "Kaizer et al. (2018), Biostatistics 19(2):169–184",
+    "title": "Bayesian hierarchical modeling based on multisource exchangeability",
+    "url": "https://doi.org/10.1093/biostatistics/kxx031",
+    "year": "2018",
+    "ref": "36"
+   },
+   {
+    "citation": "Kaizer et al. (2018), Biometrics 74(3):1082–1094",
+    "title": "A multi-source adaptive platform design for testing sequential combinatorial therapeutic strategies",
+    "url": "https://doi.org/10.1111/biom.12841",
+    "year": "2018",
+    "ref": "37"
+   }
+  ],
+  "A13": [
+   {
+    "citation": "Jin & Yin (2021), Stat Med 40(25):5657–5672",
+    "title": "Unit information prior for adaptive information borrowing from multiple historical datasets",
+    "url": "https://doi.org/10.1002/sim.9146",
+    "year": "2021",
+    "ref": "40"
+   }
+  ],
+  "A14": [
+   {
+    "citation": "Viele et al. (2014), Pharm Stat 13(1):41–54",
+    "title": "Use of historical control data for assessing treatment effects in clinical trials",
+    "url": "https://doi.org/10.1002/pst.1589",
+    "year": "2014",
+    "ref": "41"
+   },
+   {
+    "citation": "Li et al. (2020), Pharm Stat 19(5):498–517",
+    "title": "Revisit of test-then-pool methods and some practical considerations",
+    "url": "https://doi.org/10.1002/pst.2009",
+    "year": "2020",
+    "ref": "42"
+   }
+  ],
+  "A15": [
+   {
+    "citation": "Alt et al. (2026), R Journal 18(1):69–93",
+    "title": "hdbayes: An R package for Bayesian analysis of generalized linear models using historical data",
+    "url": "https://doi.org/10.32614/RJ-2026-010",
+    "year": "2026",
+    "ref": "43"
+   },
+   {
+    "citation": "Schwartz et al. (2026), Stat Med 45:e70567",
+    "title": "Dynamic borrowing from historical controls via the synthetic prior with covariates in randomized clinical trials",
+    "url": "https://doi.org/10.1002/sim.70567",
+    "year": "2026",
+    "ref": "44"
+   }
+  ],
+  "A16": [
+   {
+    "citation": "Mukhopadhyay et al. (2026), Pharm Stat 25(1):e70051",
+    "title": "Prospectively specified adaptive Bayesian borrowing: considerations, methodologies, and implementations",
+    "url": "https://doi.org/10.1002/pst.70051",
+    "year": "2026",
+    "ref": "45"
+   }
+  ],
+  "B1": [
+   {
+    "citation": "Wang et al. (2019), J Biopharm Stat 29(5):731–748",
+    "title": "Propensity score-integrated power prior approach for incorporating real-world evidence in single-arm clinical studies",
+    "url": "https://doi.org/10.1080/10543406.2019.1657133",
+    "year": "2019",
+    "ref": "46"
+   },
+   {
+    "citation": "Lu et al. (2022), J Biopharm Stat 32(1):158–169",
+    "title": "Propensity score-integrated power prior approach for augmenting the control arm of a randomized controlled trial by incorporating multiple external data sources",
+    "url": "https://doi.org/10.1080/10543406.2021.1998098",
+    "year": "2022",
+    "ref": "47"
+   },
+   {
+    "citation": "Wang et al. (2024), Stat Biopharm Res 16(2):182–191",
+    "title": "A propensity-score integrated approach to Bayesian dynamic power prior borrowing",
+    "url": "https://doi.org/10.1080/19466315.2023.2223533",
+    "year": "2024",
+    "ref": "67"
+   }
+  ],
+  "B2": [
+   {
+    "citation": "Wang et al. (2020), J Biopharm Stat 30(3):495–507",
+    "title": "Propensity score-integrated composite likelihood approach for incorporating real-world evidence in single-arm clinical studies",
+    "url": "https://doi.org/10.1080/10543406.2019.1684309",
+    "year": "2020",
+    "ref": "48"
+   },
+   {
+    "citation": "Chen et al. (2020), J Biopharm Stat 30(3):508–520",
+    "title": "Propensity score-integrated composite likelihood approach for augmenting the control arm of a randomized controlled trial by incorporating real-world data",
+    "url": "https://doi.org/10.1080/10543406.2020.1730877",
+    "year": "2020",
+    "ref": "49"
+   }
+  ],
+  "B3": [
+   {
+    "citation": "Chen et al. (2024), Pharm Stat 23(5):645–661",
+    "title": "A propensity score-integrated approach for leveraging external data in a randomized controlled trial with time-to-event endpoints",
+    "url": "https://doi.org/10.1002/pst.2377",
+    "year": "2024",
+    "ref": "51"
+   },
+   {
+    "citation": "Chen et al. (2022), J Biopharm Stat 32(3):400–413",
+    "title": "Propensity score-integrated approach to survival analysis: leveraging external evidence in single-arm studies",
+    "url": "https://doi.org/10.1080/10543406.2022.2080701",
+    "year": "2022",
+    "ref": "50"
+   }
+  ],
+  "B4": [
+   {
+    "citation": "Zhao et al. (2025), J Biopharm Stat 35(6):1067–1082",
+    "title": "PS-SAM: propensity-score-integrated self-adapting mixture prior to dynamically and efficiently borrow information from historical data",
+    "url": "https://doi.org/10.1080/10543406.2025.2489284",
+    "year": "2025",
+    "ref": "32"
+   }
+  ],
+  "B5": [
+   {
+    "citation": "Kwiatkowski et al. (2024), Biometrics 80(2):ujae019",
+    "title": "Case weighted power priors for hybrid control analyses with time-to-event data",
+    "url": "https://doi.org/10.1093/biomtc/ujae019",
+    "year": "2024",
+    "ref": "52"
+   }
+  ],
+  "B6": [
+   {
+    "citation": "Wang et al. (2022), J Biopharm Stat 32(1):170–190",
+    "title": "Propensity score-integrated Bayesian prior approaches for augmented control designs: a simulation study",
+    "url": "https://doi.org/10.1080/10543406.2021.2011743",
+    "year": "2022",
+    "ref": "55"
+   },
+   {
+    "citation": "Zhao et al. (2016), Health Serv Outcomes Res Methodol 16(3):154–171",
+    "title": "Combining non-randomized and randomized data in clinical trials using commensurate priors",
+    "url": "https://doi.org/10.1007/s10742-016-0155-7",
+    "year": "2016",
+    "ref": "56"
+   },
+   {
+    "citation": "Lewis et al. (2019), Stat Biopharm Res 11(1):67–78",
+    "title": "Borrowing from historical control data in cancer drug development: a cautionary tale and practical guidelines",
+    "url": "https://doi.org/10.1080/19466315.2018.1497533",
+    "year": "2019",
+    "ref": "53"
+   }
+  ],
+  "B7": [
+   {
+    "citation": "Wei et al. (2024), Stat Med 43(20):3815–3829",
+    "title": "Propensity score weighted multi-source exchangeability models for incorporating external control data in randomized clinical trials",
+    "url": "https://doi.org/10.1002/sim.10158",
+    "year": "2024",
+    "ref": "38"
+   }
+  ],
+  "B8": [
+   {
+    "citation": "Boatman et al. (2021), Stat Med 40(24):5115–5130",
+    "title": "Borrowing from supplemental sources to estimate causal effects from a primary data source",
+    "url": "https://doi.org/10.1002/sim.9114",
+    "year": "2021",
+    "ref": "39"
+   }
+  ],
+  "B9": [
+   {
+    "citation": "Tan et al. (2022), Contemp Clin Trials Commun 30:101000",
+    "title": "Augmenting control arms with real-world data for cancer trials: Hybrid control arm methods and considerations",
+    "url": "https://doi.org/10.1016/j.conctc.2022.101000",
+    "year": "2022",
+    "ref": "62"
+   }
+  ],
+  "B10": [
+   {
+    "citation": "Gao et al. (2025), Biometrika 112(2):asae069",
+    "title": "Improving randomized controlled trial analysis via data-adaptive borrowing",
+    "url": "https://doi.org/10.1093/biomet/asae069",
+    "year": "2025",
+    "ref": "57"
+   },
+   {
+    "citation": "Gao et al. (2025), ICML 2025",
+    "title": "Doubly protected estimation for survival outcomes utilizing external controls for randomized clinical trials",
+    "url": "https://arxiv.org/abs/2410.18409",
+    "year": "2025",
+    "ref": "58"
+   },
+   {
+    "citation": "Zhu et al. (2025), ICML 2025",
+    "title": "Enhancing statistical validity and power in hybrid controlled trials: a randomization inference approach with conformal selective borrowing",
+    "url": "https://arxiv.org/abs/2410.11713",
+    "year": "2025",
+    "ref": "61"
+   }
+  ],
+  "B11": [
+   {
+    "citation": "Li et al. (2023), Biometrics 79(1):394–403",
+    "title": "Improving efficiency of inference in clinical trials with external control data",
+    "url": "https://doi.org/10.1111/biom.13583",
+    "year": "2023",
+    "ref": "59"
+   },
+   {
+    "citation": "Valancius et al. (2024), Biometrics 80(4):ujae095",
+    "title": "A causal inference framework for leveraging external controls in hybrid trials",
+    "url": "https://doi.org/10.1093/biomtc/ujae095",
+    "year": "2024",
+    "ref": "60"
+   }
+  ],
+  "B12": [
+   {
+    "citation": "Egidi et al. (2022), Can J Stat 50(2):491–510",
+    "title": "Avoiding prior–data conflict in regression models via mixture priors",
+    "url": "https://doi.org/10.1002/cjs.11637",
+    "year": "2022",
+    "ref": "63"
+   }
+  ]
+ }
+}

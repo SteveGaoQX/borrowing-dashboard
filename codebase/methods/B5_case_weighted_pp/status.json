@@ -69,5 +69,43 @@
     "Decide B5-continuous (student vs research)"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "own_project_use": [
+    {
+      "project": "RWD_survival (T-RECS survival paper)",
+      "file": "rockfish:~/research_project/RWD_survival/R/func/ppp_method/freq_ppp.R (fit_adaptive_ph, one_box_p, f_p, g_c, calc_marginal_rmst); copy codebase/own_projects/RWD_survival/R/func/ppp_method/",
+      "commit": "8842fa3 (RMST interval-mapping fix of 2026-03-19 included)",
+      "endpoints": [
+        "survival"
+      ],
+      "scale": "T-RECS exp 25-27 (the paper), 16 scenarios x 500 seeds, p* = 1; also exp 13, 19-24",
+      "evidence": "in-house rewrite of Kwiatkowski et al. 2024: final model and shrinkage f_p match the authors' code. Five deviations from the authors' 02-full-sims.R: no residual-time imputation for external survivors; censoring model on the event intervals and no theta > 0 cap; global discount 1/(1+exp(-20(A-0.5))) vs the authors' 1/(1+exp(-200(2A-0.99))); p* = 1 vs 3; fixed cutpoints vs the median event time. Null bias -0.128 (exp 25/26, PH, no shift) with type I 0.008-0.010. Fixed-weight check (n = 300): weighted GLM unbiased, Box weights +0.029, so the bias sits in the weight construction. The manuscript says the test is on RMST; the code tests log-HR. Never compared with the authors' code on our data generator",
+      "verdict": "MODERATE, with deviations"
+    },
+    {
+      "project": "multi_type_data (Type I / II survival borrowing)",
+      "file": "rockfish:~/research_project/multi_type_data/R/func/ppp_method/freq_ppp.R + competitors/adapt_freq_ppp.R; copies codebase/own_projects/multi_type_data/R/func/",
+      "commit": "8c60626 / c4d407b",
+      "endpoints": [
+        "survival"
+      ],
+      "scale": "exp/7: nc 50/100/150 x 4 shifts x HR 1 / 0.72 x 500 seeds; reused in exp/10",
+      "evidence": "older copy: calc_marginal_rmst looks up interval<k> although the GLM names the intervals interval0, interval1 (the RWD copy has the 2026-03-19 fix k - 1), so the first segment uses the second interval's hazard; exp/7 baselines are equal, so the effect is small, and decisions use log-HR. Clean-data RMST bias -0.23 to -0.53 at HR = 1, unexplained; null size 0.2-1.6 %",
+      "verdict": "BUGGY (interval mapping); bias unexplained"
+    },
+    {
+      "project": "RWD_survival (T-RECS survival paper) / multi_type_data (Type I / II survival borrowing)",
+      "file": "R/func/ppp_method/commensurate_ppp.R + com_a0.stan (case-weighted commensurate variant)",
+      "commit": "8842fa3 / 8c60626",
+      "endpoints": [
+        "survival"
+      ],
+      "scale": "never used (run_stan = FALSE)",
+      "evidence": "interval dummies off by one (int_d_1 flags the second interval, no first-interval intercept); second covariate unidentified with one covariate; a0 vector assumes RCT rows first",
+      "verdict": "BUGGY, unused"
+    }
+  ],
+  "validation_by_endpoint": {
+    "survival": "used, flagged: T-RECS in-house rewrite deviates from the authors' code and shows a null bias; not compared with the authors' code on our generator"
+  }
 }

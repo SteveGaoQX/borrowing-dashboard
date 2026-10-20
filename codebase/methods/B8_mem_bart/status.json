@@ -59,5 +59,8 @@
     "Decide whether B8 stays in version one (continuous only; A12 MEM is deferred)"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "validation_by_endpoint": {
+    "continuous": "used, unchecked: one simulated data set, PATE 0.924 vs truth 1.0; no reference comparison"
+  }
 }

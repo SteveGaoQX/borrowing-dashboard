@@ -71,5 +71,10 @@
     "three-way BHM agreement RBesT / hdbayes glm.bhm / historicalborrow"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "validation_by_endpoint": {
+    "binary": "used, unchecked: OncoBayes2, bhmbasket and RBesT agree on the smoke example (no tolerance, no reference)",
+    "continuous": "not run: RBesT / hdbayes BHM",
+    "survival": "not run: Roychoudhury & Neuenschwander 2020 BUGS code (port needed)"
+  }
 }

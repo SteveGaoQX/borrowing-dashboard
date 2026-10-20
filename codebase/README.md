@@ -47,7 +47,9 @@ codebase/
 | `codebase_links` | up to three `name (kind, version): url` | the most popular code for the method, official first: CRAN package, GitHub package, authors' scripts, journal supplement, in-house implementation |
 | `local_status` | `saved` / `not saved` | the chosen code (and the other candidates when they are small) is in `codebase/packages/` with SOURCE.md, is an in-house file in `engines/`, or is a copy in `methods/<row>/code/` with a SOURCE note (authors' supplement code, in-house scripts) |
 | `confirm_status` | `codebase confirmed` / `not checked` / `needs rockfish` | `smoke_test.R` ran the chosen code on a tiny example on this Mac (`codebase confirmed`), or it cannot run here (needs CmdStan / compilation / JAGS) and must be confirmed on Rockfish |
-| `simulation_validation_status` | `validated` / `partially validated` / `not validated` | `validated` = every endpoint in the row's scope has a documented check against an independent implementation or a trusted published reference with a stated tolerance; `partially validated` = such a check exists for the binary endpoint only (today: the engines/ test-suite); `not validated` = smoke-level agreement or paper examples inside a smoke test only. Round 2 moves every check into `runs/<k>/` |
+| `simulation_validation_status` | `validated` / `partially validated` / `not validated` | `validated` = every endpoint that has code anywhere has a documented check: (a) the engines test-suite against a closed form, a second implementation or a published example; (b) the official package (the method authors' or the reference implementation) called in the standard way in one of our completed studies (WOW, T-RECS, multi_type); or (c) an in-house implementation checked against an independent implementation, the authors' code, a closed form or a published table, with the numbers recorded in the repository (smoke_result.json, MDS-1, own_projects/evidence). `partially validated` = true for some of those endpoints only; `not validated` = none (agreement between implementations without a reference, or runs without a check, do not count). Endpoints with no code anywhere are gaps, not validation failures. Round 2 turns every check into a re-runnable `runs/<k>/` folder (Yao's task 4) |
+| `validation_by_endpoint` | per endpoint in scope: `validated` / `not validated` / `no code` + evidence | the same rule applied endpoint by endpoint, so a method validated for binary and continuous but with no survival code anywhere reads as such |
+| `own_project_use` | list of {project, file, commit, endpoints, scale, evidence, verdict} | where the method was already implemented and run in Steve's own research projects (WAIC_gated / WOW paper, RWD_survival / T-RECS, multi_type_data, on Rockfish `~/research_project/`): an implementation used in a completed simulation study with a documented check counts as validation evidence |
 | `metadata_status`, `hyperparams_status` | `draft` / `reviewed` / `missing` | task 2 and 3 documents |
 
 Rules that apply on this Mac: no R package compilation (the Mac toolchain cannot build Stan or Rcpp sources; see
@@ -70,6 +72,8 @@ is `needs rockfish`. The same `smoke_test.R` runs unchanged on Rockfish through 
   "confirm_evidence": {"where": "mac", "date": "2026-10-19", "command": "Rscript codebase/methods/A5_rmap/smoke_test.R", "package_version": "1.12-0", "summary": "…"},
   "simulation_validation_status": "partially validated",
   "validation_evidence": "engines/tests/testthat/test-reference-runs.R reproduces the RBesT vignette (binary)",
+  "validation_by_endpoint": {"binary": "validated: engines tests + WOW paper simulations", "continuous": "validated: WOW paper simulations", "survival": "no code: no censored-likelihood rMAP exists"},
+  "own_project_use": [{"project": "WAIC_gated (WOW, Biometrics R1)", "file": "rockfish:~/research_project/WAIC_gated/...", "commit": "…", "endpoints": ["binary", "continuous"], "scale": "…", "evidence": "…", "verdict": "STRONG"}],
   "metadata_status": "draft", "hyperparams_status": "draft",
   "endpoint_gaps": {"survival": "no package has a censored-likelihood rMAP; port Roychoudhury 2020 WinBUGS"},
   "todos": ["…"],
@@ -78,6 +82,16 @@ is `needs rockfish`. The same `smoke_test.R` runs unchanged on Rockfish through 
 ```
 
 `method_id` is the identifier in `src/dynborrow/register/methods.yaml` when the method is registered there, else `null`.
+
+## Shared copy (Google Sheet)
+
+The checklist replaces the earlier shared table: Google Sheet **"Borrowing method comparison"**
+(https://docs.google.com/spreadsheets/d/1QGsNnYTjf3c9wTiRigmw4k3Eht4Yg1jCmzmZdTxuV50/edit), tabs Checklist / Legend / Tasks.
+The repository is the source of truth: every change goes into `methods/<row>/status.json` (or `PAPERS.json`, `parked/README.md`),
+then `uv run --with openpyxl python3 scripts/build_checklist.py`, commit, and refresh the sheet with File → Import → Upload
+`codebase/CHECKLIST.xlsx` → "Replace current sheet" on each of the three tabs (or "Insert new sheet(s)" and delete the old
+tabs). Never edit the Google Sheet by hand: the next import overwrites it. The table it replaced (8 rows: WOW and T-RECS
+comparators, June 2026) is kept as the last tab, "Old table (2026-06)".
 
 ## Where the evidence comes from
 

@@ -42,7 +42,7 @@
     "package_version": "StudyPrior 0.0.16 (optimr 2019-12.16 from CRAN archive, BB 2019.10.1, VGAM 1.1.14)",
     "summary": "delta_hat = 0.0803 (optimize reference 0.0803); Gravestock & Held 2017 examples: 0.441 (paper 0.44), 1.000 (paper 1); 2019 Table 1 cure reproduced to 0.001, mortality values reproduced with study labels swapped; P(p_t>p_c | delta_hat) = 0.9445"
   },
-  "simulation_validation_status": "not validated",
+  "simulation_validation_status": "partially validated",
   "validation_evidence": "None formal yet. smoke_test.R reproduces the papers' worked examples (2017 sec. 3: delta_hat 0.441 vs 0.44 and 1 vs 1; 2019 Table 1 cure: Sep/Comb/Pool to 2 dp; 2019 Table 1 mortality: the arXiv table had the two study rows swapped; the journal Table 1 (papers/09b_…_journal.pdf, checked 2026-10-19) matches StudyPrior with no swap (Kollef Sep 1.00 / Comb 1.00, Freire 0.22 / 0.00)) and agrees with an independent optimizer to < 1e-3. The operating-characteristic validation the register requires has not been run.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
@@ -62,5 +62,10 @@
   ],
   "updated": "2026-10-19",
   "updated_by": "consolidation (supplements retrieved)",
-  "notes": "journal Table 1 matches StudyPrior without the row swap seen in the arXiv version (audit 2026-10-19)"
+  "notes": "journal Table 1 matches StudyPrior without the row swap seen in the arXiv version (audit 2026-10-19)",
+  "validation_by_endpoint": {
+    "binary": "validated (check): StudyPrior reproduces Gravestock & Held 2017 worked examples (0.441 vs 0.44, 1 vs 1) and the 2019 journal Table 1 (smoke_result.json); delta_hat equals an independent optimize()",
+    "continuous": "not run: StudyPrior normal.PP.EB exists",
+    "survival": "no code"
+  }
 }

@@ -1,15 +1,29 @@
 {
-  "row_id": "A8b", "slug": "calibrated_pp", "method_id": "CALIBRATED_PP", "name": "Calibrated power prior (CPP)",
-  "endpoints_in_scope": ["binary", "continuous"],
+  "row_id": "A8b",
+  "slug": "calibrated_pp",
+  "method_id": "CALIBRATED_PP",
+  "name": "Calibrated power prior (CPP)",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous"
+  ],
   "codebase_links": [],
   "chosen": null,
   "chosen_reason": "no implementation exists: the software promised in the paper is not on Yuan's MD Anderson code page (re-checked 2026-10-19; only CBHM matches 'calibrated'); no CRAN package; no in-house file (grep 2026-10-19 found only A3b's PDCCPP and psrwe's covariate KS distance, both different methods)",
-  "local_status": "not saved", "local_path": null,
+  "local_status": "not saved",
+  "local_path": null,
   "confirm_status": "not checked",
-  "confirm_evidence": {"where": "mac", "date": "2026-10-19", "command": "Rscript codebase/methods/A8b_calibrated_pp/smoke_test.R", "package_version": null, "summary": "not_run: no implementation exists"},
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A8b_calibrated_pp/smoke_test.R",
+    "package_version": null,
+    "summary": "not_run: no implementation exists"
+  },
   "simulation_validation_status": "not validated",
   "validation_evidence": "none; acceptance targets listed in runs/README.md (Pan 2017 Tables 1-3, closed-form limits)",
-  "metadata_status": "draft", "hyperparams_status": "draft",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "specified in the Appendix (calibration with D ~ Ber(gamma*mu0)); gamma scale ambiguous; no code",
     "continuous": "main development (Section 2.2, eqs. 3-8); no code",
@@ -22,5 +36,10 @@
     "resolve binary gamma scale (log-ratio vs ratio vs odds) by reproducing Table 3 scenario 1",
     "cross-check against A8 elastic power prior (Jiang 2023 arXiv K1) once A8 exists"
   ],
-  "updated": "2026-10-19", "updated_by": "round-1 agent"
+  "updated": "2026-10-19",
+  "updated_by": "round-1 agent",
+  "validation_by_endpoint": {
+    "binary": "no code",
+    "continuous": "no code"
+  }
 }

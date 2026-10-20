@@ -1,0 +1,17 @@
+R/func/TAN_method.R	8c60626 2026-04-02	9e375d32b134e09b09f9b82f708d892a	codex/type1-only-bayes-multi-type
+R/func/SrEC_orginal_func.R	8c60626 2026-04-02	c35bb2b1bd2f7a5d6731fbc115ebb633	codex/type1-only-bayes-multi-type
+R/func/Selective_integrate.R	8c60626 2026-04-02	52afbd8ef4a35b407f13c2ffa184d00f	codex/type1-only-bayes-multi-type
+R/func/ppp_method/freq_ppp.R	8c60626 2026-04-02	6f9ffe46673c620db9ea833980ea69a5	codex/type1-only-bayes-multi-type
+R/func/ppp_method/orig_ppp.R	8c60626 2026-04-02	bd3b027c8fd78577092a2560d8e0ba48	codex/type1-only-bayes-multi-type
+R/func/ppp_method/commensurate_ppp.R	8c60626 2026-04-02	a2758ef1a0c7ce3fe238e51897d3a69b	codex/type1-only-bayes-multi-type
+R/func/ppp_method/com_a0.stan	8c60626 2026-04-02	010e3595edfdcdf981e0902a7ae90ff5	codex/type1-only-bayes-multi-type
+R/func/competitors/adapt_tan.R	c4d407b 2026-07-18	17bc61be81edff69cb3adbc412aad3fc	codex/type1-only-bayes-multi-type
+R/func/competitors/adapt_srec.R	9e60870 2026-07-12	79ab6b7ed6ca5a416f023d2d674eb4f9	codex/type1-only-bayes-multi-type
+R/func/competitors/adapt_freq_ppp.R	c4d407b 2026-07-18	cccc8e3575df6e4208d607ef53df297c	codex/type1-only-bayes-multi-type
+R/func/competitors/adapt_cwpp.R	139dae2 2026-07-18	8872b46e8d63e58f928783fd8b9cb432	codex/type1-only-bayes-multi-type
+R/func/competitors/build_competitor_data.R	d76754a 2026-07-12	e5a547ea045e99c7d5a901ab7d40ee72	codex/type1-only-bayes-multi-type
+R/func/competitors/competitor_decision.R	a073f68 2026-07-12	a00a48004fe76aee139bb52c92e5b8d3	codex/type1-only-bayes-multi-type
+R/func/competitors/competitor_rmst_glm.R	9e60870 2026-07-12	cbd35049c8ebd6178fef244d286c9b40	codex/type1-only-bayes-multi-type
+R/func/competitors/competitors_registry.R	9e60870 2026-07-12	cca91733e982a8ab95b9ff814c6a8cd9	codex/type1-only-bayes-multi-type
+R/func/competitors/test_adapters.R	9e60870 2026-07-12	0f0ae0696daa04f830073e619a0b4563	codex/type1-only-bayes-multi-type
+R/func/competitors/test_build_competitor_data.R	d76754a 2026-07-12	b96cdd3d051e090ec1e9d35317f7688f	codex/type1-only-bayes-multi-type

@@ -1,0 +1,10 @@
+Warning message:
+package ‘survival’ was built under R version 4.4.2 
+starting mclapply n_sim=300 cores=12
+done: 300/300 seeds ok, elapsed=191.8 min
+=== Fixed-weight comparison (n_sim=300, truth gamma=-0.2) ===
+g_rct      mean=-0.2074  bias=-0.0074  SD=0.112  n=300
+g_unif37   mean=-0.2039  bias=-0.0039  SD=0.092  n=300
+g_full     mean=-0.2041  bias=-0.0041  SD=0.090  n=300
+g_box      mean=-0.1708  bias=+0.0292  SD=0.102  n=300
+mean Box w_avg: 0.366

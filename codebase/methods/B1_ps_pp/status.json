@@ -57,7 +57,7 @@
     "package_version": "psrwe 3.2-2; beastt 0.0.3; rstan 2.32.7",
     "summary": "psrwe_powerp binary A=40: p_control post mean 0.4282 (closed form 0.4280, max |z| 1.27); beastt binary IPW-PP+RMP: p_control 0.4349 (closed form match); beastt Weibull: Laplace mode within 6.1e-04 of weighted survreg, S_C(12) 0.515"
   },
-  "simulation_validation_status": "not validated",
+  "simulation_validation_status": "partially validated",
   "validation_evidence": "No saved run. smoke_test.R checks psrwe_powerp binary stratum means against the conjugate closed form (within 1.27 MCSE) and beastt binary against an independent closed-form recomputation (exact), beastt Weibull Laplace mode against a weighted survreg fit (6e-4); beastt's own Stan-reference tests not run (need compilation).",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
@@ -76,5 +76,10 @@
     "engine adapter for register entry PS_PP (deferred)"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "validation_by_endpoint": {
+    "binary": "validated (check): psrwe_powerp stratum means equal the conjugate closed form within 1.27 MCSE; beastt binary equals an independent closed-form recomputation (smoke_result.json)",
+    "continuous": "not run: psrwe supports it",
+    "survival": "validated (check): beastt Weibull prior within 6e-4 of an independent weighted survreg fit (smoke_result.json)"
+  }
 }

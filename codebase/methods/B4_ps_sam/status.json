@@ -42,7 +42,7 @@
     "package_version": "SAMprior 3.0.0; MatchIt 4.8.1; RBesT 1.12.0",
     "summary": "PS_prior Weighting: Beta(50.17, 68.94) (Kish ESS 119.1 of 300 external; matches recomputation); Matching: Beta(25, 22); SAM LRT weight 0.965 (delta 0.2, closed form match); posterior mean p_control 0.4269 (no borrowing 0.4423)"
   },
-  "simulation_validation_status": "not validated",
+  "simulation_validation_status": "partially validated",
   "validation_evidence": "No saved run. smoke_test.R: PS_prior Weighting equals an independent glm / trim / Kish recomputation exactly and SAM_weight equals the closed-form LRT weight; the SAM step alone is validated in engines tests (test-package-engines.R, test-reference-runs.R) but the PS-SAM chain has no reference run.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
@@ -61,5 +61,10 @@
   ],
   "updated": "2026-10-19",
   "updated_by": "round-1 agent",
-  "notes": "survival removed from endpoints_in_scope (no paper, no code; stays in endpoint_gaps as the T5-7 student task)"
+  "notes": "survival removed from endpoints_in_scope (no paper, no code; stays in endpoint_gaps as the T5-7 student task)",
+  "validation_by_endpoint": {
+    "binary": "validated (check): PS_prior equals an independent glm / trim / Kish recomputation exactly; SAM weight equals the closed-form LRT (smoke_result.json)",
+    "continuous": "not run: PS_prior.norm",
+    "survival": "no code"
+  }
 }

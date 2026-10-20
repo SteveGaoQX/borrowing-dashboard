@@ -76,6 +76,35 @@
     "formalize runs/1-4 as runs/<k>/ folders"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent",
-  "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged"
+  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged",
+  "own_project_use": [
+    {
+      "project": "RWD_survival (T-RECS survival paper)",
+      "file": "rockfish:~/tmp_plots/cwpp_fixedw_par.R (outside the repository); copy codebase/own_projects/RWD_survival/evidence/tmp_plots/",
+      "commit": "not in git",
+      "endpoints": [
+        "survival"
+      ],
+      "scale": "300 replicates; fixed weights 0, 0.37, 1 on the case-weighted Poisson GLM",
+      "evidence": "bias -0.0074 / -0.0039 / -0.0041 (SD 0.09-0.11, truth -0.2): a fixed-weight weighted likelihood is unbiased; this checks the weighted-GLM machinery, not a power-prior package",
+      "verdict": "STRONG (fixed-weight GLM only)"
+    },
+    {
+      "project": "Incorp_His (WOW predecessor)",
+      "file": "rockfish:~/research_project/Incorp_His/binary_power/R/recycle_code/ (BayesPPD calls, commented out)",
+      "commit": "bb29adf / 56ba784 (2025-06-10)",
+      "endpoints": [
+        "binary"
+      ],
+      "scale": "never run",
+      "evidence": "only commented-out code; no results anywhere",
+      "verdict": "not run"
+    }
+  ],
+  "validation_by_endpoint": {
+    "binary": "validated (check): closed form and BayesPPD in the engines test-suite",
+    "continuous": "not run: BayesPPD / hdbayes / psborrow2 / powerprior exist, none run by us",
+    "survival": "not run: hdbayes / psborrow2 / BayesPPDSurv; related check: fixed-weight weighted GLM unbiased in RWD_survival (n = 300)"
+  }
 }

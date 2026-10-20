@@ -74,5 +74,10 @@
     "no register entry: add one in src/dynborrow/register/methods.yaml if adopted (not edited here)"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "validation_by_endpoint": {
+    "binary": "not run: hdbayes ensemble (needs Rockfish); loo layer checked in the smoke test",
+    "continuous": "not run",
+    "survival": "not run"
+  }
 }

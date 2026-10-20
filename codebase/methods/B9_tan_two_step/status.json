@@ -70,5 +70,32 @@
     "If the Cox variant is exposed, pin robust = FALSE in coxph"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "own_project_use": [
+    {
+      "project": "RWD_survival (T-RECS survival paper)",
+      "file": "rockfish:~/research_project/RWD_survival/R/func/TAN_method.R (TAN_method); copy codebase/own_projects/RWD_survival/R/func/",
+      "commit": "8842fa3 (md5 9e375d32, same as multi_type and the local RWD_survival copy)",
+      "endpoints": [
+        "survival"
+      ],
+      "scale": "T-RECS exp 18-27, c in {5, 10, 15, 20}; c = 5 in the paper; 16 scenarios x 500 seeds",
+      "evidence": "weight exp(-c|logHR_ext|) from a Cox fit of external vs concurrent controls, then weighted Cox: matches Tan et al. 2022; null type I 0.044-0.066; non-PH alternative bias -0.42 / -0.37 from PH misspecification; the manuscript says the test is on RMST, the code tests log-HR",
+      "verdict": "MODERATE"
+    },
+    {
+      "project": "multi_type_data (Type I / II survival borrowing)",
+      "file": "rockfish:~/research_project/multi_type_data/R/func/competitors/adapt_tan.R (run_tan, c = 10) + TAN_method.R; copies codebase/own_projects/multi_type_data/R/func/",
+      "commit": "c4d407b",
+      "endpoints": [
+        "survival"
+      ],
+      "scale": "exp/7: nc 50/100/150 x 4 shifts x HR 1 / 0.72 x 500 seeds, truncated and full follow-up",
+      "evidence": "clean null size 3.2-4.4 %; clean RMST bias <= 0.014; adapt_tan.R calls c = 10 the median of {5, 10, 15, 20} (it is 12.5)",
+      "verdict": "MODERATE"
+    }
+  ],
+  "validation_by_endpoint": {
+    "survival": "validated (check): chosen exponential two-step matches an independent re-implementation on 22 MDS-1 columns; the Cox version has nominal null size in T-RECS (0.044-0.066) and multi_type exp/7 (3.2-4.4 %)"
+  }
 }

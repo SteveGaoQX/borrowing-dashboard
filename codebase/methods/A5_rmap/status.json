@@ -56,7 +56,7 @@
     "package_version": "1.12.0",
     "summary": "smoke status ok on StevedeMBP.hsd1.md.comcast.net: gMAP + robustify(w=0.2) + postmix ran; MAP mean 0.264, robust posterior p_c mean 0.354, P(p_t > p_c) = 0.968"
   },
-  "simulation_validation_status": "partially validated",
+  "simulation_validation_status": "validated",
   "validation_evidence": "engines/tests/testthat/test-reference-runs.R reproduces the RBesT introduction vignette (ankylosing spondylitis, 8 studies; tau, predictive mean, ESS elir/moment/morita, robust ESS, P(RD > 0) within stated tolerances) and the engine agrees with direct RBesT calls; test-package-engines.R checks the robust weight under conflict. Binary only. Smoke test: conjugate mixture update matches the closed form to 1e-8.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
@@ -73,6 +73,25 @@
     "RE_MA_AD_Roever: request input data from the authors if wanted"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent",
-  "notes": "engine R-hat bug (map_mcmc$fit) fixed 2026-10-19 (reads Rhat.max)"
+  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "notes": "engine R-hat bug (map_mcmc$fit) fixed 2026-10-19 (reads Rhat.max)",
+  "own_project_use": [
+    {
+      "project": "WAIC_gated (WOW paper, Biometrics R1)",
+      "file": "rockfish:~/research_project/WAIC_gated/Simulation/{7,8,9,10}/main_script.R, inline RBesT::robustify(if.prior, weight = 0.5); copies of 7 and 9 in codebase/own_projects/WAIC_gated/Simulation/",
+      "commit": "fa2fdc5a (sim 9), 3e6f62f7 (sim 7)",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "scale": "binary 4 scenarios x 42 theta points x 2000 / 5000 replicates; continuous 5 x 82 x 2000 / 5000",
+      "evidence": "official RBesT 1.8-2, standard call (Mix50); single-source robust MAP: informative part = conjugate posterior of one historical study, no gMAP; robust part Beta(1,1) / N(ybar_h, 3^2); in the paper's main and supplementary figures and tables; MDS-1 congruent setting (200 replicates) bias +0.0003, within Monte Carlo error",
+      "verdict": "MODERATE (package, standard call)"
+    }
+  ],
+  "validation_by_endpoint": {
+    "binary": "validated (check + package): engines tests reproduce the RBesT vignette; WOW Mix50 through RBesT",
+    "continuous": "validated (package): WOW Mix50 through RBesT normMix (single source, no gMAP)",
+    "survival": "no code: no censored-likelihood rMAP exists anywhere"
+  }
 }

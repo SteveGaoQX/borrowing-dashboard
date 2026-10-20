@@ -40,7 +40,7 @@
     "package_version": "psrwe 3.2-2; survival 3.8.3",
     "summary": "A=50, 5 strata: S_T(12)-S_C(12) 0.1245 (sjk SE 0.0678); log-rank O-E -1.47, RMST diff 0.726; nstrata=1/A=0 reduces to survfit/survdiff/rmean (max diff 5.8e-15); MDS-1 M7 rep 1: reproduced to 4.3e-14"
   },
-  "simulation_validation_status": "not validated",
+  "simulation_validation_status": "validated",
   "validation_evidence": "No saved run yet. smoke_test.R: nstrata = 1 / total_borrow = 0 equals survfit (KM, Greenwood SE), survdiff (O-E, variance) and the survfit RMST difference to 6e-15 (T3-6), and reproduces MDS-1 M7 replicate 1 (null) answers made with psrwe 3.2 to 4.3e-14 (same software, version check). MDS-1 M7 answers exist for 25 reps x 3 settings (stat_ai/master_dataset/reference/answers/M7_PSKM.csv).",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
@@ -58,5 +58,21 @@
     "register entry and engine adapter for PSKM (none in methods.yaml)"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "own_project_use": [
+    {
+      "project": "RWD_survival (T-RECS survival paper)",
+      "file": "rockfish:~/research_project/RWD_survival/R/func/PSKM.R (pskm_rmst, pskm_core); copy codebase/own_projects/RWD_survival/R/func/",
+      "commit": "8842fa3",
+      "endpoints": [
+        "survival"
+      ],
+      "scale": "T-RECS exp 25-27: 16 scenarios x 500 seeds; prop 0.5 in the paper (grid 0.1-1)",
+      "evidence": "psrwe 3.2 psrwe_est + psrwe_borrow(method = 'distance') for strata and weights (same per-subject weight as psrwe's own RMST code); in-house stratified RMST combination and stratified bootstrap SE (1000); null type I 0.042-0.058; prop 0.1 falls back in exp 23 XF_YT cells",
+      "verdict": "MODERATE"
+    }
+  ],
+  "validation_by_endpoint": {
+    "survival": "validated (package + check): chosen code = psrwe (the method authors' package); degenerate case equals survfit / survdiff to 6e-15 (round-1 smoke test); T-RECS uses psrwe weights with nominal null type I 0.042-0.058"
+  }
 }

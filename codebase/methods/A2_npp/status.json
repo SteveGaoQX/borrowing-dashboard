@@ -77,6 +77,24 @@
     "formalize runs/1-5 as runs/<k>/ folders"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent",
-  "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged"
+  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged",
+  "own_project_use": [
+    {
+      "project": "Incorp_His (WOW predecessor)",
+      "file": "rockfish:~/research_project/Incorp_His/binary_power/R/recycle_code/ (BayesPPD::two.grp.random.a0 with a0 ~ Beta(1,1), commented out)",
+      "commit": "bb29adf / 56ba784 (2025-06-10)",
+      "endpoints": [
+        "binary"
+      ],
+      "scale": "never run",
+      "evidence": "only commented-out calls; the WOW paper has no power-prior comparator (the referee raised it; the response defers it)",
+      "verdict": "not run"
+    }
+  ],
+  "validation_by_endpoint": {
+    "binary": "validated (check): quadrature vs BayesPPD vs NPP in the engines test-suite",
+    "continuous": "not run: NPP / hdbayes exist, none run by us",
+    "survival": "not run: hdbayes / BayesPPDSurv"
+  }
 }

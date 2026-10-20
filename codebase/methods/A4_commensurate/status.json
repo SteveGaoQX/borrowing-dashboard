@@ -77,5 +77,10 @@
     "psBayesborrow requires >= 1 covariate and shows divergences (centred parameterisation): document if it is ever exposed"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "validation_by_endpoint": {
+    "binary": "validated (check): rstan engine vs psborrow2 / CmdStan on Rockfish, 27/27 assertions (engines test-suite)",
+    "continuous": "not run: psborrow2 normal path, hdbayes",
+    "survival": "not run: psborrow2 / hdbayes / BayesFBHborrow (different definitions)"
+  }
 }

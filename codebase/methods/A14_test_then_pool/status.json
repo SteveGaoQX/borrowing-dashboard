@@ -1,18 +1,51 @@
 {
-  "row_id": "A14", "slug": "test_then_pool", "method_id": "TEST_THEN_POOL", "name": "Test-then-pool (frequentist dynamic pooling)",
-  "endpoints_in_scope": ["binary", "continuous"],
+  "row_id": "A14",
+  "slug": "test_then_pool",
+  "method_id": "TEST_THEN_POOL",
+  "name": "Test-then-pool (frequentist dynamic pooling)",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous"
+  ],
   "codebase_links": [
-    {"name": "engine_test_then_pool", "kind": "in-house", "version": "borrowengines 0.1.0", "url": "engines/R/18_engine_test_then_pool.R", "endpoints": ["binary"], "note": "base R: prop.test / fisher.test, Wilson and Newcombe intervals"},
-    {"name": "ElasticIntegrative", "kind": "github package", "version": "1.0", "url": "https://github.com/IntegrativeStats/ElasticIntegrative", "endpoints": ["binary", "continuous"], "note": "test-based elastic integration of RCT + RWE for the HTE psi; needs both arms in the external study, so it does NOT fit historical-control test-then-pool (smoke-tested 2026-10-19)"}
+    {
+      "name": "engine_test_then_pool",
+      "kind": "in-house",
+      "version": "borrowengines 0.1.0",
+      "url": "engines/R/18_engine_test_then_pool.R",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "base R: prop.test / fisher.test, Wilson and Newcombe intervals"
+    },
+    {
+      "name": "ElasticIntegrative",
+      "kind": "github package",
+      "version": "1.0",
+      "url": "https://github.com/IntegrativeStats/ElasticIntegrative",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "note": "test-based elastic integration of RCT + RWE for the HTE psi; needs both arms in the external study, so it does NOT fit historical-control test-then-pool (smoke-tested 2026-10-19)"
+    }
   ],
   "chosen": "engine_test_then_pool",
   "chosen_reason": "no package implements test-then-pool; the in-house base-R engine is registered ready with reference checks; ElasticIntegrative targets a different estimand",
-  "local_status": "saved", "local_path": "engines/R/18_engine_test_then_pool.R",
+  "local_status": "saved",
+  "local_path": "engines/R/18_engine_test_then_pool.R",
   "confirm_status": "codebase confirmed",
-  "confirm_evidence": {"where": "mac", "date": "2026-10-19", "command": "Rscript codebase/methods/A14_test_then_pool/smoke_test.R", "package_version": "borrowengines 0.1.0 (sourced from engines/R, not installed)", "summary": "hist 20/80, ctrl 13/30, trt 18/30, alpha_test 0.05: chisq p 0.0617 -> pooled, p_c 0.300, RD 0.300 (Newcombe 0.101 to 0.473); p-value = prop.test to 1e-12; Viele 2014 region 109-149 reproduced with test='fisher' (default chisq gives 111-148)"},
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A14_test_then_pool/smoke_test.R",
+    "package_version": "borrowengines 0.1.0 (sourced from engines/R, not installed)",
+    "summary": "hist 20/80, ctrl 13/30, trt 18/30, alpha_test 0.05: chisq p 0.0617 -> pooled, p_c 0.300, RD 0.300 (Newcombe 0.101 to 0.473); p-value = prop.test to 1e-12; Viele 2014 region 109-149 reproduced with test='fisher' (default chisq gives 111-148)"
+  },
   "simulation_validation_status": "partially validated",
   "validation_evidence": "binary only: engines/tests/testthat/test-test-then-pool.R (24 expectations, re-run 2026-10-19 all pass): Wilson = prop.test to 1e-10, Newcombe published example 56/70 vs 48/80 -> (0.0524, 0.3339) within 5e-4, pooled/separate estimates and alpha_test limits. Smoke test reproduces Viele et al. 2014 Section 2.3 pooling region (109-149) with test='fisher'. No run saved under runs/ yet.",
-  "metadata_status": "draft", "hyperparams_status": "draft",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
   "endpoint_gaps": {
     "continuous": "Li, Liu & Snavely 2020 paywalled and unread; not implemented",
     "survival": "only an arXiv two-step on log-HR; see row B9",
@@ -24,5 +57,25 @@
     "continuous version after reading Li et al. 2020",
     "optional equivalence-test variant"
   ],
-  "updated": "2026-10-19", "updated_by": "round-1 agent"
+  "updated": "2026-10-19",
+  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "own_project_use": [
+    {
+      "project": "WAIC_gated (WOW paper, Biometrics R1)",
+      "file": "rockfish:~/research_project/WAIC_gated/func/TAP_function.R (TestAndPool_binary: Fisher exact; TestAndPool_normal: z-test); copy codebase/own_projects/WAIC_gated/func/",
+      "commit": "dd676e87",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "scale": "same grid as Mix50 (added at R1, shown as TTP in the paper)",
+      "evidence": "in-house, about 120 lines; alpha = 0.05; pools with Beta(1,1) / normal; closed form, no test",
+      "verdict": "WEAK (low risk)"
+    }
+  ],
+  "validation_by_endpoint": {
+    "binary": "validated (check): engines tests (Wilson / Newcombe, prop.test, Viele pooling region with test = 'fisher')",
+    "continuous": "used, unchecked: WOW TestAndPool_normal z-test (closed form, low risk)",
+    "survival": "no code"
+  }
 }

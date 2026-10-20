@@ -60,5 +60,10 @@
     "obtain Alt 2025 supplement"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "validation_by_endpoint": {
+    "binary": "not run: hdbayes (needs Rockfish); not identifiable for i.i.d. Bernoulli without covariates",
+    "continuous": "not run: hdbayes",
+    "survival": "not run: hdbayes"
+  }
 }

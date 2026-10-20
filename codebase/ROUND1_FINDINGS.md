@@ -72,12 +72,7 @@ table, defects in upstream packages, open decisions, and the questions they aske
 1. `confirm_status` = "codebase confirmed" means the *chosen* code ran here, including in-house code (A3b, A14, B9) and an
    alternate definition (A4 via psBayesborrow). The README of each such row says what ran; the primary Rockfish-only
    engines are listed as TODO. Yao's column is about the code existing and running, not about which definition.
-2. `simulation_validation_status`: "validated" = every endpoint in the row's scope has a documented check against an
-   independent implementation or a trusted published reference (B9: survival-only scope, from-scratch re-implementation
-   matched on 22 columns, and the same code is the Tan comparator in Steve's own paper); "partially validated" = such a
-   check exists for the binary endpoint only (the engines test-suite: A1, A2, A4, A5, A8c, A11, A14, B2); "not validated" =
-   smoke-level agreement or paper examples inside a smoke test only (A3a, A3b, A6, A7, B1, B3, B4, B5, B6, B8, B10).
-   Round 2 moves every check into `runs/<k>/` (Yao's task 4) so the status can be re-derived from files.
+2. `simulation_validation_status` (revised 2026-10-19 evening, after the audit of Steve's own research code): `validated` = every endpoint that has code anywhere has a documented check: (a) the engines test-suite against a closed form, a second implementation or a published example; (b) the official package (the method authors' or the reference implementation) called in the standard way in one of our completed studies (WOW, T-RECS, multi_type); or (c) an in-house implementation checked against an independent implementation, the authors' code, a closed form or a published table, with the numbers recorded in the repository (smoke_result.json, MDS-1, own_projects/evidence). `partially validated` = true for some of those endpoints only; `not validated` = none (agreement between implementations without a reference, or runs without a check, do not count). Endpoints with no code anywhere are gaps, not validation failures. Round 2 turns every check into a re-runnable `runs/<k>/` folder (Yao's task 4).
 3. A8 / A8b keep `codebase_links` empty; related-but-different code (the-code-of-ECP README, NAPrior's elastic NAP) is
    listed in the README only.
 4. Count endpoint is not in scope for version one (binary first, then continuous; survival where code exists).

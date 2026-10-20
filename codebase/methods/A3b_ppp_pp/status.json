@@ -40,7 +40,7 @@
     "package_version": "in-house reference_impl.R; cross-check StudyPrior 0.0.16 normal.PP.EB",
     "summary": "in-house PDCCPP: Table 1 gamma_hat 0.557 / 0.992 (paper 0.557 / 0.992, n1 = 42); section-6 alphas 0.0652 / 0.0653 / 0.0650 (paper 0.065); z=1 equals normal.PP.EB to 4.9e-07"
   },
-  "simulation_validation_status": "not validated",
+  "simulation_validation_status": "validated",
   "validation_evidence": "None formal. smoke_test.R reproduces the paper's Table 1 (gamma_hat 0.557/0.992, posterior means 0.619/0.640, z^m 1.63, alpha(gamma=1) 0.255, alpha_d 0.035/0.040) and section 6 (alpha 0.065 for PDCCPP z=0.326, PTtP z*=0.397, fixed gamma 0.647) within 0.0005-0.001, and z=1 equals StudyPrior normal.PP.EB to 5e-7; Table 1 reproduces only with n1 = 42 (text says 41) and its credible intervals match variance 1/(gamma n0 + n1), not eq. 12's 2/(gamma n0 + n1).",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
@@ -60,5 +60,9 @@
     "formalize runs/1-4 as runs/<k>/ folders"
   ],
   "updated": "2026-10-19",
-  "updated_by": "consolidation (supplements retrieved)"
+  "updated_by": "consolidation (supplements retrieved)",
+  "validation_by_endpoint": {
+    "continuous": "validated (check): the in-house reference reproduces the paper's Table 1 (gamma_hat 0.557 / 0.992) and section 6 type I errors (0.065) to 3 decimals (smoke_result.json); the authors' calibration script gives z = 0.3315 where the paper prints 0.326 (to trace)",
+    "binary": "no code: not defined in the paper"
+  }
 }

@@ -1,0 +1,10 @@
+R/func/ppp_method/freq_ppp.R	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	d2ebd1d57445b5d1d0ed78f914761a6b	main
+R/func/TAN_method.R	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	9e375d32b134e09b09f9b82f708d892a	main
+R/func/PSKM.R	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	f0fb42aa3582209a3e8224e995f3979b	main
+R/func/Selective_integrate.R	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	52afbd8ef4a35b407f13c2ffa184d00f	main
+R/func/SrEC_orginal_func.R	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	c35bb2b1bd2f7a5d6731fbc115ebb633	main
+R/func/SAM_survival.R	68558ef 2025-07-22	30d90fdd0bcdaa3b61a94f2be23ad5c9	main
+R/func/ppp_method/commensurate_ppp.R	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	a2758ef1a0c7ce3fe238e51897d3a69b	main
+R/exp/25/run_method.R	b991caf	37267f9e7d03741b1a0bcda9621995c4	main
+R/func/exp_sim_data/25/sim_data.R	a74698b	6dedf013d8fa01834e06a695e43e407a	main
+R/exp/simulation_layout	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	ec2cfb8de0eb80f34320d1e55b36c898	main

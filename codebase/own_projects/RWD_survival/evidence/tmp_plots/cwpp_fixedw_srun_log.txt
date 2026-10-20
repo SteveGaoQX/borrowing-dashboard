@@ -1,0 +1,12 @@
+srun: job 22452091 queued and waiting for resources
+srun: job 22452091 has been allocated resources
+Warning message:
+package ‘survival’ was built under R version 4.4.2 
+starting mclapply n_sim=60 cores=12
+done: 60/60 seeds ok, elapsed=1.2 min
+=== Fixed-weight comparison (n_sim=60, truth gamma=-0.2) ===
+g_rct      mean=-0.1985  bias=+0.0015  SD=0.106  n=60
+g_unif37   mean=-0.2017  bias=-0.0017  SD=0.083  n=60
+g_full     mean=-0.2053  bias=-0.0053  SD=0.081  n=60
+g_box      mean=-0.1666  bias=+0.0334  SD=0.092  n=60
+mean Box w_avg: 0.366

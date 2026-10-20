@@ -73,5 +73,10 @@
     "Production MCMC settings: smoke-scale chains gave divergent transitions in the commensurate fits"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "validation_by_endpoint": {
+    "binary": "used, unchecked: psBayesborrow no-borrow / full-borrow limits agree with glm; borrowing behaviour unchecked",
+    "survival": "used, unchecked: psBayesborrow commensurate.t2e ran (smoke)",
+    "continuous": "not run"
+  }
 }
