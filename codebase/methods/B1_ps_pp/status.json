@@ -75,11 +75,12 @@
     "decide whether PowerPriorEAP_Polak (PS-weighted normalized power prior) is listed under B1",
     "engine adapter for register entry PS_PP (deferred)"
   ],
-  "updated": "2026-10-19",
-  "updated_by": "round-1 agent",
+  "updated": "2026-10-20",
+  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
   "validation_by_endpoint": {
     "binary": "validated (check): psrwe_powerp stratum means equal the conjugate closed form within 1.27 MCSE; beastt binary equals an independent closed-form recomputation (smoke_result.json)",
     "continuous": "not run: psrwe supports it",
     "survival": "validated (check): beastt Weibull prior within 6e-4 of an independent weighted survreg fit (smoke_result.json)"
-  }
+  },
+  "notes": "not run in any of Steve's projects (2026-10-20 search): psrwe_powerp is exported by the installed psrwe but never called; no beastt or in-house PS-weighted power prior"
 }

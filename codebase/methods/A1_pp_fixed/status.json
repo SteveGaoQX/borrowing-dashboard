@@ -75,8 +75,8 @@
     "continuous and count engines",
     "formalize runs/1-4 as runs/<k>/ folders"
   ],
-  "updated": "2026-10-19",
-  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "updated": "2026-10-20",
+  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
   "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged",
   "own_project_use": [
     {
@@ -100,11 +100,22 @@
       "scale": "never run",
       "evidence": "only commented-out code; no results anywhere",
       "verdict": "not run"
+    },
+    {
+      "project": "RWD_two_steps (2024 survival study)",
+      "file": "rockfish:~/research_project/RWD_two_steps/4_8_TypeIE/Powerprior_Exp.stan + TypeErr_calculation_for_parrallel.R (copies codebase/own_projects/RWD_two_steps/4_8_TypeIE/)",
+      "commit": "not in git; files dated 2024-04-08 / 04-10",
+      "endpoints": [
+        "survival"
+      ],
+      "scale": "34 result files, 2024-04-11 to 04-15",
+      "evidence": "in-house rstan piecewise-exponential power prior: historical log-likelihood x alpha, alpha = |ratio_C_RWD - 1| computed from the data before the fit (a plug-in weight, not a prespecified a0); no reference check",
+      "verdict": "WEAK (run, unchecked)"
     }
   ],
   "validation_by_endpoint": {
     "binary": "validated (check): closed form and BayesPPD in the engines test-suite",
     "continuous": "not run: BayesPPD / hdbayes / psborrow2 / powerprior exist, none run by us",
-    "survival": "not run: hdbayes / psborrow2 / BayesPPDSurv; related check: fixed-weight weighted GLM unbiased in RWD_survival (n = 300)"
+    "survival": "used, unchecked: RWD_two_steps in-house PWE power prior (rstan) with a data-derived weight; hdbayes / psborrow2 / BayesPPDSurv not run by us; fixed-weight weighted GLM unbiased in RWD_survival (n = 300)"
   }
 }

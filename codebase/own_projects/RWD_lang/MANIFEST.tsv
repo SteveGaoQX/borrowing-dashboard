@@ -1,0 +1,10 @@
+R/experiment/26/parallel_comparison.R	98dd9b79 2025-06-12	be5e6f042f4e886cb3c8598b872b9cf3	main
+R/experiment/27/parallel_comparison.R	98dd9b79 2025-06-12	891017a8f0a1db1b39dd5fad52f1d282	main
+R/func/methods/PS_SAM.R	98dd9b79 2025-06-12	719141154a4eff92a226f03ce658d50c	main
+R/func/methods/pslik_func.R	34e77c07 2025-06-02	33940efc7e09c88f885dce96760dfb21	main
+R/func/methods/bayes_ppp_func.R	56a78e45 2025-04-28	80bc924dcddbde1d5e0ce05c7d754dd3	main
+R/func/methods/weighted_lm.stan	56a78e45 2025-04-28	cba7f409fb65d2d47bddfb409b5b7966	main
+R/func/methods/map.stan	56a78e45 2025-04-28	30d80fcc8f7ff7f35799c3cbc2c11403	main
+R/func/methods/map_func.R	56a78e45 2025-04-28	e071ac644676954eb263fb0025459db7	main
+R/func/methods/golchi_func.R	09592b1e 2025-05-10	de3cf46a978b5d884686f906f6abaedc	main
+R/func/methods/SelectiveIntegrative_corrected_func.R	81b67d79 2025-05-19	af883316c47a1b78caf38c6207a87090	main

@@ -69,8 +69,8 @@
     "Replicated simulation of selection quality (biased vs unbiased ECs kept)",
     "Reproduce a table cell of Gao et al. 2025 (Biometrika) and of the ICML survival paper"
   ],
-  "updated": "2026-10-19",
-  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "updated": "2026-10-20",
+  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
@@ -93,6 +93,17 @@
       "scale": "exp/7 grid, B = 50, null covariate",
       "evidence": "clean null size 4.6-5.8 % under truncated Type I (about 2x nominal 2.5 %), 2.4-3.0 % under full follow-up",
       "verdict": "MODERATE, flagged"
+    },
+    {
+      "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",
+      "file": "rockfish:~/research_project/RWD_lang/R/func/methods/SelectiveIntegrative_corrected_func.R (acw.final; copy codebase/own_projects/RWD_lang/R/func/methods/)",
+      "commit": "81b67d79 (2025-05-19)",
+      "endpoints": [
+        "continuous"
+      ],
+      "scale": "exp 16-27",
+      "evidence": "a 'corrected' copy of the srEC continuous code; changes against the package not audited",
+      "verdict": "WEAK (run, patched copy unaudited)"
     }
   ],
   "validation_by_endpoint": {

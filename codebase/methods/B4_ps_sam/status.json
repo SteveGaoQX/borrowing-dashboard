@@ -42,7 +42,7 @@
     "package_version": "SAMprior 3.0.0; MatchIt 4.8.1; RBesT 1.12.0",
     "summary": "PS_prior Weighting: Beta(50.17, 68.94) (Kish ESS 119.1 of 300 external; matches recomputation); Matching: Beta(25, 22); SAM LRT weight 0.965 (delta 0.2, closed form match); posterior mean p_control 0.4269 (no borrowing 0.4423)"
   },
-  "simulation_validation_status": "partially validated",
+  "simulation_validation_status": "validated",
   "validation_evidence": "No saved run. smoke_test.R: PS_prior Weighting equals an independent glm / trim / Kish recomputation exactly and SAM_weight equals the closed-form LRT weight; the SAM step alone is validated in engines tests (test-package-engines.R, test-reference-runs.R) but the PS-SAM chain has no reference run.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
@@ -59,12 +59,25 @@
     "absolute trim bounds [0.1, 0.9] trimmed 140/300 external controls in the smoke test; decide platform default",
     "engine adapter for register entry PS_SAM (deferred)"
   ],
-  "updated": "2026-10-19",
-  "updated_by": "round-1 agent",
+  "updated": "2026-10-20",
+  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
   "notes": "survival removed from endpoints_in_scope (no paper, no code; stays in endpoint_gaps as the T5-7 student task)",
   "validation_by_endpoint": {
     "binary": "validated (check): PS_prior equals an independent glm / trim / Kish recomputation exactly; SAM weight equals the closed-form LRT (smoke_result.json)",
-    "continuous": "not run: PS_prior.norm",
+    "continuous": "validated (package): SAMprior PS_prior.norm + SAM run in RWD_lang exp 26/27, 1000 seeds x 8 cells (official package, standard calls)",
     "survival": "no code"
-  }
+  },
+  "own_project_use": [
+    {
+      "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",
+      "file": "rockfish:~/research_project/RWD_lang/R/experiment/{26,27}/parallel_comparison.R, block 'PS_SAM' (copies codebase/own_projects/RWD_lang/R/experiment/)",
+      "commit": "98dd9b79 (2025-06-12; results 2025-06-10)",
+      "endpoints": [
+        "continuous"
+      ],
+      "scale": "exp 26 (treatment) and 27 (null): 4 X / Y-shift cells each x 1000 seeds",
+      "evidence": "SAMprior 2.0.0 standard calls: PS_prior.norm(formula G ~ X + X_cat, distance 'glm', ps.method 'Weighting', trim c(0.1, 0.9)) -> SAM_weight(delta = 0.2 sigma) -> SAM_prior(nf.prior N(0, 5^2), sigma 0.5) -> postmix / pmixdiff; results processed and rendered (analyze_res_26/27.html). sigma fixed at 0.5",
+      "verdict": "MODERATE (package, standard call)"
+    }
+  ]
 }

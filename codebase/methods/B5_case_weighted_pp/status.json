@@ -68,8 +68,8 @@
     "Build runs: supplement code on MDS-1 vs the M5 reference; reproduce a paper table cell",
     "Decide B5-continuous (student vs research)"
   ],
-  "updated": "2026-10-19",
-  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "updated": "2026-10-20",
+  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
@@ -103,9 +103,21 @@
       "scale": "never used (run_stan = FALSE)",
       "evidence": "interval dummies off by one (int_d_1 flags the second interval, no first-interval intercept); second covariate unidentified with one covariate; a0 vector assumes RCT rows first",
       "verdict": "BUGGY, unused"
+    },
+    {
+      "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",
+      "file": "rockfish:~/research_project/RWD_lang/R/func/methods/bayes_ppp_func.R + weighted_lm.stan (copies codebase/own_projects/RWD_lang/R/func/methods/)",
+      "commit": "56a78e45 (2025-04-28), author thepianistalex",
+      "endpoints": [
+        "continuous"
+      ],
+      "scale": "exp 16-27",
+      "evidence": "continuous Bayesian case-weighted power prior: Gibbs on the controls, per-external-subject posterior-predictive compatibility weight, weighted-likelihood Stan fit; the review table marks the continuous case-weighted prior as contested (weights under unknown variance not given in the paper); no reference check",
+      "verdict": "WEAK (run, unchecked)"
     }
   ],
   "validation_by_endpoint": {
     "survival": "used, flagged: T-RECS in-house rewrite deviates from the authors' code and shows a null bias; not compared with the authors' code on our generator"
-  }
+  },
+  "notes": "continuous version exists in RWD_lang (out of version-one scope, survival only)"
 }

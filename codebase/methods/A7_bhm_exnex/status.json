@@ -70,11 +70,24 @@
     "decide register status (deferred) and Family-B use",
     "three-way BHM agreement RBesT / hdbayes glm.bhm / historicalborrow"
   ],
-  "updated": "2026-10-19",
-  "updated_by": "round-1 agent",
+  "updated": "2026-10-20",
+  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
   "validation_by_endpoint": {
     "binary": "used, unchecked: OncoBayes2, bhmbasket and RBesT agree on the smoke example (no tolerance, no reference)",
-    "continuous": "not run: RBesT / hdbayes BHM",
+    "continuous": "used, unchecked: RWD_lang two-group BHM (map.stan), in-house Stan, no reference check",
     "survival": "not run: Roychoudhury & Neuenschwander 2020 BUGS code (port needed)"
-  }
+  },
+  "own_project_use": [
+    {
+      "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",
+      "file": "rockfish:~/research_project/RWD_lang/R/func/methods/map.stan + map_func.R::compute_map (copies codebase/own_projects/RWD_lang/R/func/methods/)",
+      "commit": "56a78e45 (2025-04-28), author thepianistalex",
+      "endpoints": [
+        "continuous"
+      ],
+      "scale": "exp 5, 16, 17, 22-25",
+      "evidence": "in-house Stan: trial and external intercepts exchangeable, beta0[2] ~ normal(mu, tau), tau ~ cauchy(0, 1000); a two-group BHM with one external source, not a multi-study MAP; no reference check",
+      "verdict": "WEAK (run, unchecked)"
+    }
+  ]
 }

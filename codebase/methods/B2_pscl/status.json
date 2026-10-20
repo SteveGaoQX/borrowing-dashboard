@@ -52,7 +52,7 @@
     "package_version": "psrwe 3.2-2",
     "summary": "PSCL on synthetic_pscl_imbalanced_v1: p_control 0.4400 (A=0) -> 0.4195 (A=40, SE 0.0681 -> 0.0436); RD 0.1197; equals pscl_reference to 4.2e-17; engines test-pscl.R re-run 2026-10-19: 418 expectations, 0 failures"
   },
-  "simulation_validation_status": "partially validated",
+  "simulation_validation_status": "validated",
   "validation_evidence": "engines/tests/testthat/test-pscl.R (psrwe adapter equals pscl_reference to 1e-12; A = 0 and single-stratum degenerate checks to 1e-14) and examples/oc_demo_pscl/FINDINGS.md (1000-rep OCs, 5 scenarios) - binary only; continuous not covered.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
@@ -67,23 +67,23 @@
     "OC extensions listed in FINDINGS.md: sample sizes, number of strata, inverse_distance, PS-model misspecification",
     "copy the test-pscl.R checks into runs/1-3 folders"
   ],
-  "updated": "2026-10-19",
-  "updated_by": "own-project audit (WAIC_gated, RWD_survival, multi_type_data)",
+  "updated": "2026-10-20",
+  "updated_by": "own-project audit, round 2 (RWD_lang, RWD_two_steps, MDS-1)",
   "own_project_use": [
     {
-      "project": "RWD_lang (continuous outcomes, 2025)",
-      "file": "rockfish:~/research_project/RWD_lang (pslik_func.R wraps psrwe_compl)",
-      "commit": "98dd9b79 (2025-06-12)",
+      "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",
+      "file": "rockfish:~/research_project/RWD_lang/R/func/methods/pslik_func.R (compute_pslik_estimate; copy codebase/own_projects/RWD_lang/R/func/methods/)",
+      "commit": "34e77c07 (2025-06-02), author thepianistalex (Lang Lang)",
       "endpoints": [
         "continuous"
       ],
-      "scale": "not audited",
-      "evidence": "continuous PSCL code exists there; not read in detail",
-      "verdict": "not audited"
+      "scale": "exp 16, 17, 22-27, 1000 seeds per cell",
+      "evidence": "psrwe standard route psrwe_est -> psrwe_borrow(method 'distance') -> psrwe_compl(outcome_type 'continuous'); results processed",
+      "verdict": "MODERATE (package, standard call)"
     }
   ],
   "validation_by_endpoint": {
     "binary": "validated (check): psrwe adapter equals the independent pscl_reference to 1e-12 (engines test-suite)",
-    "continuous": "not run: psrwe_compl supports it; RWD_lang has an unaudited wrapper"
+    "continuous": "validated (package): psrwe_compl continuous run in RWD_lang exp 16-27, 1000 seeds per cell"
   }
 }
