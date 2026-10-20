@@ -77,7 +77,7 @@
     "formalize runs/1-5 as runs/<k>/ folders"
   ],
   "updated": "2026-10-20",
-  "updated_by": "power-prior search: Posit Cloud project + MacBook research folders",
+  "updated_by": "power-prior search: two Posit Cloud projects + MacBook research folders",
   "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged",
   "own_project_use": [
     {
@@ -99,7 +99,7 @@
         "binary"
       ],
       "scale": "never run",
-      "evidence": "opened 2026-10-20 (Posit upgraded the project OS; package reinstall succeeded): every two.grp.random.a0 call is commented out, the only live PPD lines initialise empty result vectors, saved results are eta_*.RDS and t_c_diff_*.RData only, and the restored session's last power table has EB, gated EB, gated Mix50, gated SAM, Mix50, no-borrow and SAM columns; the git history starts after the calls were commented out; older Posit projects (Nov 2023, Apr 2024) not opened",
+      "evidence": "opened 2026-10-20 (Posit upgraded the project OS; package reinstall succeeded): every two.grp.random.a0 call is commented out, the only live PPD lines initialise empty result vectors, saved results are eta_*.RDS and t_c_diff_*.RData only, and the restored session's last power table has EB, gated EB, gated Mix50, gated SAM, Mix50, no-borrow and SAM columns; the git history starts after the calls were commented out; the November-December 2023 Posit projects were not opened",
       "verdict": "not run"
     },
     {
@@ -111,6 +111,17 @@
       ],
       "scale": "never run",
       "evidence": "searched 2026-10-20: no BayesPPD call in 1,325 R/Rmd files, in 105 non-empty .Rhistory files (this tree and ~/Documents/Codex) or in WOW_revision1/code/project.zip",
+      "verdict": "not run"
+    },
+    {
+      "project": "Posit Cloud \"theta_ctr VS power(fix theta_h, theta_t - theta_ctr =0.1) Calibrate differently\" (Historical data space, created 2024-04-11)",
+      "file": "posit.cloud/spaces/453643/content/7994878: library(BayesPPD) in 7 scripts; BayesPPD::two.grp.random.a0(data.type = \"Bernoulli\", ...) commented out at 6 sites (theta h vs power add bayesian.R:437, theta h vs power speed up version.R:421, TypeIE vs power plot.R:433, theta h vs power speed up only SAM and gated SAM.R:419, Check mix100.R:295, test_100.R:313)",
+      "commit": "not a git repository",
+      "endpoints": [
+        "binary"
+      ],
+      "scale": "never run",
+      "evidence": "opened 2026-10-20 with Steve's OK (Posit upgraded the project OS): no live call and nothing in the project's .Rhistory; the three April 2024 result files contain no PPD or power-prior names; in the two December 2023 workspaces (nh = 300 / 600 result.Rdata) power is stored for NP, MH, Mix50, Mix100, SAM and the gated variants, while power_matrix_PPD is NULL (initialised, never filled)",
       "verdict": "not run"
     }
   ],

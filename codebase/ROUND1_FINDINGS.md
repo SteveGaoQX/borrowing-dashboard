@@ -174,8 +174,13 @@ Power-prior search (afternoon; Steve remembered running BayesPPD for WOW): no ru
   2021 (Stat Med, doi 10.1002/sim.8970, BaSe-MAP): a fixed power prior in JAGS (alpha 0.1) and a correctly normalised
   binary NPP ("modified power prior", a0 ~ Beta(1,1), Metropolis). It was never run there (empty history, no outputs) and
   is not copied.
-- **Not opened:** the older Posit projects whose dates match the script names, "theta_ctr VS power(fix theta_h, theta_t -
-  theta_ctr =0.1) Calibrate differently" (created 2024-04-11) and the November 2023 projects. Opening each one upgrades
-  its OS. A2 binary is already validated by the engines test-suite, so these projects matter only for the history.
+- **April 2024 Posit project** "theta_ctr VS power(fix theta_h, theta_t - theta_ctr =0.1) Calibrate differently" (created
+  2024-04-11, opened with Steve's approval; OS upgraded): `library(BayesPPD)` in 7 scripts and the same
+  `two.grp.random.a0(data.type = "Bernoulli", ...)` call commented out at 6 sites; nothing in the project's R history. The
+  saved results are uncompressed `save()` files: the three April 2024 ones contain no PPD or power-prior names; the two
+  December 2023 workspaces ("nh = 300 / 600 result.Rdata") store power for NP, MH, Mix50, Mix100, SAM and the
+  gated variants, and `power_matrix_PPD` is NULL there, i.e. the slot was initialised and never filled.
+- **Not opened:** the November-December 2023 Posit projects. Each would need an OS upgrade, and the December 2023
+  workspaces above already show the PPD slot empty.
 
-A2 `own_project_use` now lists all three places with verdict "not run"; no status changed.
+A2 `own_project_use` now lists all four places with verdict "not run"; no status changed.
