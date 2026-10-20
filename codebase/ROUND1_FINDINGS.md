@@ -132,3 +132,29 @@ table, defects in upstream packages, open decisions, and the questions they aske
   `codebase/packages/` and `engines/`. `codebase/README.md` says so now.
 - A smoke test counts as `codebase confirmed` when the chosen (main) code ran here even if optional comparators need
   Rockfish (B5), consistent with decision 1 above.
+
+## 2026-10-20 — Steve's answers and the second pass over his own code
+
+Decisions (Steve): the validation rule above is accepted; B12 PIP is reopened as a kept row (WOW uses it); this work stays
+within the stat_ai / borrowing-platform scope — no recommendations about Steve's papers (WOW, T-RECS).
+
+Checks run this morning (numbers recorded in each folder):
+
+- **A6 EB-rMAP** (`methods/A6_eb_rmap/compare_steve_vs_authors.R`): Steve's WOW `EB_rMAP()` is the authors' `EBrmap::EB_rMAP()`
+  with two edits (`class(...)[1]` for `[3]`; in the normal branch `preddist(..., sigma = vague SD)` for `sigma(rmap)`). Binary
+  weights identical to the authors' (max difference 0 over y = 0..30). Continuous identical when the vague SD equals the data
+  sigma; with vague SD 10 and sigma 3 the weights differ by up to 0.64 (mean robust weight 0.594 vs 0.769).
+- **B12 PIP** (`methods/B12_pip/smoke_test.R`): exact references (beta-binomial mixture; normal mixture CDF, equal to the
+  authors' closed form in `priorconflictcheck.R` to 1e-14). Normal: the WOW Monte Carlo rule agrees with the exact rule.
+  Binary: under conflict (24/30 vs 20/80) the Monte Carlo p-value (S = 2000) with first-passing selection picks psi 0.16
+  (median over 20 seeds) where the exact rule gives 0.24, i.e. more borrowing.
+- **B3 PSKM** (`methods/B3_pskm/compare_pskm_vs_psrwe.R`): Steve's T-RECS `PSKM.R` equals `psrwe_survrmst` to 5.6e-16 on 18
+  simulated data sets.
+- **Rockfish search** of every project: PS-SAM (B4) ran in RWD_lang exp 26/27 (SAMprior, continuous, 1000 seeds x 8 cells);
+  psrwe PSCL continuous (B2) ran in RWD_lang exp 16–27; RWD_lang also has a two-group BHM (A7), a continuous case-weighted
+  power prior (B5 variant), a continuous srEC copy and Golchi covariate-similarity weights (no checklist row); RWD_two_steps
+  (2024) has a PWE power prior with a data-derived weight (A1, survival). **B1 was never run** (psrwe_powerp never called).
+  Multi-study MAP exists only in the MDS-1 prefit (stat_ai/master_dataset). BayesPPD was never called on Rockfish; a Posit
+  Cloud project from the WOW period may hold a run (projects there need an OS upgrade before they open; not opened beyond one).
+
+Status changes: B2, B3, B4 -> validated; A6 -> partially validated; B12 reopened as partially validated.
