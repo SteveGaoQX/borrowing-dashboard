@@ -86,15 +86,14 @@ table, defects in upstream packages, open decisions, and the questions they aske
 6. A15 stays one folder until the row split (hdbayes ensemble vs Schwartz SPx) is agreed.
 7. **No emails to method authors** (Steve, 2026-10-19). Hyperparameters follow the paper; where the paper is silent the
    agent will tune them later. Package defects stay recorded in the row README and are worked around in our adapters.
-8. **A8 elastic prior is assigned by Prof. Xu to an undergraduate** (Steve, 2026-10-19; the assignment is in email). The
+8. **A16 ABB stays parked; no email to the authors** (Steve, 2026-10-19).
+9. **A8 elastic prior is assigned by Prof. Xu to an undergraduate** (Steve, 2026-10-19; the assignment is in email). The
    A8 folder's README is the specification for that student; our side does not implement it.
-9. Smoke tests may read `stat_ai/master_dataset` (MDS-1) when present and skip that part otherwise; the skip is logged
+10. Smoke tests may read `stat_ai/master_dataset` (MDS-1) when present and skip that part otherwise; the skip is logged
    in smoke_result.json. On Rockfish the MDS-1 reference files are not present unless copied.
 
 ## Questions for Steve / the group
 
-- A16 ABB: the package is "available on request"; no email has been sent. Decision 7 (no emails to authors) was about
-  hyperparameters and defects — does it also cover asking the ABB authors for their package?
 - A4 / B6: `chosen` = the platform's primary engine (A4, in-house Stan, confirmed on Rockfish + CI) or the code that runs on
   the Mac (B6, psBayesborrow)? Tonight's rule: the primary engine where one is registered, otherwise the code that runs
   here; A4's confirm_summary now names the Rockfish job.
