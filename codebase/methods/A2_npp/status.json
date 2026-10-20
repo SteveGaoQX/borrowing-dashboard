@@ -6,7 +6,6 @@
   "endpoints_in_scope": [
     "binary",
     "continuous",
-    "count",
     "survival"
   ],
   "codebase_links": [
@@ -78,5 +77,6 @@
     "formalize runs/1-5 as runs/<k>/ folders"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged"
 }

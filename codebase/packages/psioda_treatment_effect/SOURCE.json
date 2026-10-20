@@ -6,7 +6,7 @@
   "upstream": "https://github.com/psioda/bayes-design-treatment-effect",
   "commit": "72d8b1f8445b92045961865fff1718f79fa419dc",
   "commit_date": "2018-01-10",
-  "kind": "R package",
+  "kind": "scripts / repository",
   "package": "",
   "version": "",
   "license": "",

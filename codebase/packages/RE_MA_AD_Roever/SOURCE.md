@@ -2,7 +2,7 @@
 
 - Upstream: https://github.com/wuqiongruby/RE_MA_AD
 - Commit: `498277def41944fb728e934d1f938f11868c3a76` (2025-01-17)
-- Kind: R package
+- Kind: scripts / repository
 - License (DESCRIPTION): see LICENSE file in the tree, if any
 - Snapshot taken: 2026-10-19 by scripts/vendor_packages.py from borrowing_review/src/RE_MA_AD_Roever
 - Scope: kept; used by review rows: A5

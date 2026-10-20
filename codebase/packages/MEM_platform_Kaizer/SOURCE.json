@@ -6,7 +6,7 @@
   "upstream": "https://github.com/alexbiostats/Multi-Source-Adaptive-Platform-Design",
   "commit": "863c7354ac11d0adb65141fb0e664a1bdd7b88c5",
   "commit_date": "2017-09-28",
-  "kind": "R package",
+  "kind": "scripts / repository",
   "package": "",
   "version": "",
   "license": "",

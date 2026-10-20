@@ -135,7 +135,7 @@ methods:
     engines:
       - {name: quadrature, package: borrowengines, function: engine_npp_quadrature, note: "1-D numerical integration; reference"}
       - {name: BayesPPD, package: BayesPPD, function: two.grp.random.a0, note: "slice sampler; cross-check"}
-      - {name: NPP, package: NPP, function: BernoulliNPP_MCMC, note: "analytic normalizing constant (lbeta); cross-check"}
+      - {name: NPP, package: NPP, function: BerNPP_MCMC, note: "analytic normalizing constant (lbeta); cross-check"}
     assumptions: [common a0 across historical studies; a0 prior chosen in advance]
     validation_evidence:
       - quadrature reference vs BayesPPD::two.grp.random.a0 (slice sampler) vs NPP::BerNPP_MCMC, one historical study — p_c posterior mean within 0.01, a0 posterior mean within 0.03 (engines/tests/testthat/test-package-engines.R, 2026-10-17)
@@ -355,7 +355,7 @@ methods:
     version: "0.0"
     status: validation_pending
     endpoints: [binary]
-    reason: authors' package EBrmap (GitHub) covers binary; needs validation against the paper's Table 4.
+    reason: authors' package EBrmap (GitHub) covers binary; needs validation against the paper's Table 3 (binary, gamma = 0.80); Table 4 is the time-to-event simulation.
 
   - method_id: BHM_EXNEX
     name: Bayesian hierarchical model / EXNEX

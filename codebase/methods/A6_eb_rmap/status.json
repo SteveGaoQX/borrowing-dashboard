@@ -67,7 +67,8 @@
     "continuous": "grid over y_range (nearest grid point)"
   },
   "todos": [
-    "reproduce the paper's TTE results (vignette TTE.Rmd / 03-Sim_TTE.R; review T3-5 / register say Table 4 — confirm)",
+    "binary validation target: Zhang et al. 2023 Table 3 (gamma = 0.80); TTE: Table 4 (gamma = 0.75) — audit 2026-10-19",
+    "reproduce the paper's TTE results (vignette TTE.Rmd / 03-Sim_TTE.R; review T3-5 / register say Table 3 for binary (gamma = 0.80); Table 4 is the TTE simulation (gamma = 0.75)",
     "count path vs Poisson-gamma closed form, incl. rate != 1 (gamma-branch bug)",
     "wire MDS-1 M2 replicates 1-5 as runs/1 and pin gamma (0.80 paper vs 0.75 in WAIC_gated/func/EB_rMAP_func.R)",
     "write an engines/ adapter for EB_RMAP (register validation_pending)",

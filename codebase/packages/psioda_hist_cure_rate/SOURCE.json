@@ -6,7 +6,7 @@
   "upstream": "https://github.com/psioda/bayes-design-hist-cure-rate",
   "commit": "60aab96f36ccd0cc0d4a268d1d4a638f99b104e2",
   "commit_date": "2018-06-14",
-  "kind": "R package",
+  "kind": "scripts / repository",
   "package": "",
   "version": "",
   "license": "",

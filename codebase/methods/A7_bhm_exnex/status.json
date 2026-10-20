@@ -20,6 +20,18 @@
       "note": "Novartis; stratum-specific EX probabilities; precompiled Stan, runs on the Mac; requires intercept + log-slope (dose) design"
     },
     {
+      "name": "RBesT gMAP (plain BHM / MAP)",
+      "kind": "cran",
+      "version": "1.12-0",
+      "url": "https://github.com/Novartis/RBesT",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count"
+      ],
+      "note": "the BHM half of the row; exnexstan (CmdStan, swapped-weight bug) is listed in the README only"
+    },
+    {
       "name": "bhmbasket",
       "kind": "cran",
       "version": "1.1.0",
@@ -28,17 +40,6 @@
         "binary"
       ],
       "note": "JAGS (rjags 4.17 works on the Mac); one EX weight shared by all strata; vignette reproduces the 2016 sarcoma example inputs"
-    },
-    {
-      "name": "exnexstan",
-      "kind": "github package",
-      "version": "0.1.0",
-      "url": "https://github.com/maxdrohde/exnexstan",
-      "endpoints": [
-        "binary",
-        "count"
-      ],
-      "note": "cmdstanr (not installable here); generated p_mix swaps the EX/NEX prior weights (inst/stan/exnex.stan:42)"
     }
   ],
   "chosen": "OncoBayes2::blrm_exnex (EXNEX); plain BHM = RBesT::gMAP (A5 machinery)",
@@ -63,7 +64,7 @@
     "covariates": "no EXNEX implementation with covariates"
   },
   "todos": [
-    "reproduce the 2016 sarcoma example (inputs in bhmbasket vignette reproduceExNex.Rmd) with bhmbasket and OncoBayes2; obtain the paper PDF",
+    "reproduce the 2016 sarcoma example (inputs in bhmbasket vignette reproduceExNex.Rmd; paper at papers/27_Neuenschwander2016_EXNEX_PharmStat.pdf) with bhmbasket and OncoBayes2",
     "degenerate checks p=1 (BHM) and p=1e-6 (stratified)",
     "confirm the exnexstan p_mix issue on Rockfish with p_exch != 0.5 and report upstream",
     "decide register status (deferred) and Family-B use",

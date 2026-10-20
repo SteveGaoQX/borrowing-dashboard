@@ -21,11 +21,11 @@
       "name": "TAN_method (TAN_method.R, RWD_survival project)",
       "kind": "in-house",
       "version": "file 2026-04-02, md5 9e375d32",
-      "url": "stat_ai/tmp/reference/multi_type_data/R/func/TAN_method.R",
+      "url": "/Users/stevegao/Documents/Codex/RWD_survival/TAN_method.R",
       "endpoints": [
         "survival"
       ],
-      "note": "Cox model in both steps (paper-named alternative); coxph with non-integer weights gives a robust SE by default"
+      "note": "Cox model in both steps (paper-named alternative); coxph with non-integer weights gives a robust SE by default | maintained copy in the RWD_survival project (Steve's case-weighted power prior paper); byte-identical copies in MAP_with_typeI_and_typeII_data/R/func and stat_ai/tmp/reference"
     },
     {
       "name": "run_exponential_twostep_simulation.R (StatsBench RDB_006)",

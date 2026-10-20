@@ -20,7 +20,7 @@ files by `cmdstan_model()` on Rockfish.
 | `02A-data-gen.R` | `1b1c02ed…` | data generation (`hesim::rpwexp`) |
 | `02A1-fit-initial-models.R` | `edef7659…` | survSplit at the median event time; Poisson GLMs for events (RCT, external) and censoring (external) |
 | `02B-commensurate-prior.R` | `c5651026…` | Stan comparators via cmdstanr (com_cauchy fitted; com_a0 commented out in this version) |
-| `com_a0.stan`, `com_cauchy.stan` | `7367bdb3…`, `0d2aea5f…` | case-weighted commensurate prior; commensurate prior (old Stan array syntax) |
+| `com_a0.stan`, `com_cauchy.stan` | `7367bdb3…`, `0d2aea5f…` | case-weighted commensurate prior (old Stan array syntax, needs migration); commensurate prior (current array syntax) |
 | `args_model-2022.RData` | `ab496cd1…` | `X.all` (1397 rows: treat, age, sex2, ecog, external), fitted `mu2` (log-hazard coefficients) and `theta2` (censoring); per the authors' README these are covariates and fitted values derived from Flatiron data |
 | `README.md`, `batch.sh` | `cd158b21…`, `7a07a674…` | authors' instructions; SLURM array 1–2400 |
 

@@ -5,8 +5,7 @@
   "name": "PS-integrated self-adapting mixture prior (PS-SAM)",
   "endpoints_in_scope": [
     "binary",
-    "continuous",
-    "survival"
+    "continuous"
   ],
   "codebase_links": [
     {
@@ -61,5 +60,6 @@
     "engine adapter for register entry PS_SAM (deferred)"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "notes": "survival removed from endpoints_in_scope (no paper, no code; stays in endpoint_gaps as the T5-7 student task)"
 }

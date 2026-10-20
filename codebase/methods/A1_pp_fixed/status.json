@@ -6,7 +6,6 @@
   "endpoints_in_scope": [
     "binary",
     "continuous",
-    "count",
     "survival"
   ],
   "codebase_links": [
@@ -74,9 +73,9 @@
     "T3-7 psborrow2 borrowing_fixed_power_prior vs borrowing_full + weights (Rockfish)",
     "run the hdbayes block of smoke_test.R on Rockfish",
     "continuous and count engines",
-    "reclassify PowerPriorEAP_Polak to B1 or park it (INDEX.csv is outside this folder)",
     "formalize runs/1-4 as runs/<k>/ folders"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "notes": "count endpoint kept out of version one (decision 2026-10-19); the review table's count cell is unchanged"
 }

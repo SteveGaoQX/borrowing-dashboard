@@ -24,6 +24,8 @@ table, defects in upstream packages, open decisions, and the questions they aske
 - A14: only the arXiv main text of Viele 2014 uses an unscaled chi-square; the journal/PMC text scales it. The PMC main
   text has the SI Appendix C/D labels swapped.
 - `PowerPriorEAP_Polak` is a propensity-score-weighted normalized power prior: belongs to B1 (secondary), not A1/A2.
+- A8b: the table's "built on the normalized power prior" is misleading: the CPP's δ is a fixed function of the data, so
+  the normalizing constant C(δ) never enters the posterior of θ (the A8b README says so).
 - New on CRAN, not reviewed: `fdb` 0.2.2 (penalized-Cox frequentist borrowing, survival), `BDIB` 0.1.1 (SAM-type prior
   for longitudinal data).
 - Versions moved since the review: RBesT 1.12.0 (table 1.11-0), psrwe 3.2-2 (snapshot 3.2: `psrwe_powerp` now reseeds the
@@ -51,10 +53,10 @@ table, defects in upstream packages, open decisions, and the questions they aske
 ## Paper-level issues worth an email or a note in the paper
 
 - A3b Nikolakopoulos 2018, Table 1: reproduces only with n1 = 42 (text says 41 per group); its credible intervals use
-  variance 1/(γ n0 + n1), not the 2/(γ n0 + n1) of eq. 12. The Biometrics R supplement has not been retrieved (publisher
-  blocks automated access; JHU library).
-- A3a Gravestock & Held 2019, Table 1 (arXiv version): the mortality outcome matches StudyPrior only with the two study
-  rows swapped; the cure outcome matches. Check the journal version.
+  variance 1/(γ n0 + n1), not the 2/(γ n0 + n1) of eq. 12. The Biometrics R supplement was retrieved 2026-10-19; the
+  authors' `find.S` gives z = 0.3315 where the paper prints 0.326 (to trace).
+- A3a Gravestock & Held 2019, Table 1: the arXiv table has the mortality rows swapped; the journal Table 1 (retrieved
+  2026-10-19) matches StudyPrior without any swap. Resolved.
 - A8 Jiang et al. 2023: eq. (1) with g → 0 gives Beta(0, 0), not the vague prior the text claims; the simulations'
   Beta(α0, β0), number of calibration replicates and survival censoring mechanism are not stated.
 - A8b Pan, Yuan & Xia 2017: the binary γ scale is ambiguous (γ_c = 0 impossible as a ratio; 0.223 = log 1.25); a quick
@@ -70,9 +72,12 @@ table, defects in upstream packages, open decisions, and the questions they aske
 1. `confirm_status` = "codebase confirmed" means the *chosen* code ran here, including in-house code (A3b, A14, B9) and an
    alternate definition (A4 via psBayesborrow). The README of each such row says what ran; the primary Rockfish-only
    engines are listed as TODO. Yao's column is about the code existing and running, not about which definition.
-2. `simulation_validation_status` = "validated" only once a `runs/<k>/` folder holds the input, seed, settings, the
-   reference numbers and a check that passed. Paper-table reproductions inside a smoke test (A3a, A3b, A8c) stay
-   "partially validated" until moved into `runs/` (that is task 4 of Yao's list, round 2).
+2. `simulation_validation_status`: "validated" = every endpoint in the row's scope has a documented check against an
+   independent implementation or a trusted published reference (B9: survival-only scope, from-scratch re-implementation
+   matched on 22 columns, and the same code is the Tan comparator in Steve's own paper); "partially validated" = such a
+   check exists for the binary endpoint only (the engines test-suite: A1, A2, A4, A5, A8c, A11, A14, B2); "not validated" =
+   smoke-level agreement or paper examples inside a smoke test only (A3a, A3b, A6, A7, B1, B3, B4, B5, B6, B8, B10).
+   Round 2 moves every check into `runs/<k>/` (Yao's task 4) so the status can be re-derived from files.
 3. A8 / A8b keep `codebase_links` empty; related-but-different code (the-code-of-ECP README, NAPrior's elastic NAP) is
    listed in the README only.
 4. Count endpoint is not in scope for version one (binary first, then continuous; survival where code exists).
@@ -88,9 +93,13 @@ table, defects in upstream packages, open decisions, and the questions they aske
 
 ## Questions for Steve / the group
 
-- Can the Biometrics supplement of Nikolakopoulos 2018 and the journal version of Gravestock & Held 2019 be fetched
-  through the JHU library?
-- A6 EB-rMAP: use the paper's γ = 0.80 for binary, or the 0.75 in the authors' `WAIC_gated/func/EB_rMAP_func.R`?
+- A16 ABB: the package is "available on request"; no email has been sent. Decision 7 (no emails to authors) was about
+  hyperparameters and defects — does it also cover asking the ABB authors for their package?
+- A4 / B6: `chosen` = the platform's primary engine (A4, in-house Stan, confirmed on Rockfish + CI) or the code that runs on
+  the Mac (B6, psBayesborrow)? Tonight's rule: the primary engine where one is registered, otherwise the code that runs
+  here; A4's confirm_summary now names the Rockfish job.
+
+- (resolved) A6 EB-rMAP γ: the paper uses 0.80 for binary (Table 3) and 0.75 for time-to-event (Table 4).
 - A7 EXNEX: keep OncoBayes2 (needs a dose term set to zero) or wrap a corrected copy of the small exnexstan model on
   Rockfish?
 

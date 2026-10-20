@@ -53,11 +53,11 @@
   "local_path": "engines/inst/stan/commensurate_logit.stan; engines/R/19_engine_commensurate.R; codebase/packages/psborrow2; codebase/packages/psBayesborrow; codebase/packages/hdbayes",
   "confirm_status": "codebase confirmed",
   "confirm_evidence": {
-    "where": "mac",
+    "where": "mac (psBayesborrow) + rockfish/CI (primary engine)",
     "date": "2026-10-19",
     "command": "Rscript codebase/methods/A4_commensurate/smoke_test.R",
     "package_version": "1.1.0",
-    "summary": "smoke status ok on StevedeMBP.hsd1.md.comcast.net: commensurate.bin ran 4 configurations; posterior mean log-OR: noborrow 0.695, fullborrow 1.363, HN(0.5) 1.008, HC(0.5) 0.985 | smoke_result.json status ok, but for psBayesborrow (a different definition), not for the primary engine; the primary engine was confirmed on Rockfish (job 32154842, 2026-10-18) and CI (run 39139331784) per register validation_evidence. See README."
+    "summary": "Mac smoke test: psBayesborrow::commensurate.bin (a different tau parameterisation) ran here; the chosen in-house Stan engine (psborrow2 formulation) cannot compile on this Mac and was confirmed on Rockfish (job 32154842, 2026-10-18, 27/27 assertions vs psborrow2/CmdStan) and in GitHub CI (ci.yml runs the Stan tests)"
   },
   "simulation_validation_status": "partially validated",
   "validation_evidence": "engines/tests/testthat/test-commensurate.R: psborrow2 0.0.5.1 (CmdStan) vs the rstan engine on concordant and conflicting binary data, 27/27 assertions (Rockfish job 32154842, 2026-10-18); fixed-tau limits reproduce pooling / no borrowing. Binary only; skipped on this Mac (DYNBORROW_LOCAL_STAN unset).",

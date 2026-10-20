@@ -2,7 +2,7 @@
 
 - Upstream: https://github.com/alexbiostats/Multi-Source-Adaptive-Platform-Design
 - Commit: `863c7354ac11d0adb65141fb0e664a1bdd7b88c5` (2017-09-28)
-- Kind: R package
+- Kind: scripts / repository
 - License (DESCRIPTION): see LICENSE file in the tree, if any
 - Snapshot taken: 2026-10-19 by scripts/vendor_packages.py from borrowing_review/src/MEM_platform_Kaizer
 - Scope: parked; used by review rows: A12

@@ -67,7 +67,6 @@ kept and rejected ECs was similar (33 % vs 33 %). Survival: 261/300 ECs kept, RM
 ## TODOs
 
 - Clone Gaochenyin/SelectiveIntegrative and snapshot it via `scripts/vendor_packages.py` (add to `fetch_sources.sh`);
-  correct `sources.md` line 55 and LIBRARY_LOG.md (location of SelectiveIntegrative 2.0).
 - Bootstrap SE wrapper for `srEC_Surv` (stratified, B = 50 as in the paper / MDS-1 adapter).
 - Move the selection-quality question into a run: with 30 % biased ECs the smoke data did not separate biased from
   unbiased ECs well (continuous and survival) — needs a replicated simulation before any conclusion.

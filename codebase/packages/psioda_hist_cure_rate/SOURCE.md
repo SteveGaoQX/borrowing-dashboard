@@ -2,7 +2,7 @@
 
 - Upstream: https://github.com/psioda/bayes-design-hist-cure-rate
 - Commit: `60aab96f36ccd0cc0d4a268d1d4a638f99b104e2` (2018-06-14)
-- Kind: R package
+- Kind: scripts / repository
 - License (DESCRIPTION): see LICENSE file in the tree, if any
 - Snapshot taken: 2026-10-19 by scripts/vendor_packages.py from borrowing_review/src/psioda_hist_cure_rate
 - Scope: kept; used by review rows: A1

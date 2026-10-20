@@ -25,7 +25,7 @@ algorithm for *finding z_{1−c/2}* (the calibration), not the rule itself; the 
 The rule is fully specified for the setting the paper covers: eq. (4) (general), eq. (8)/(9) (normal mean, known
 variance, flat initial prior — closed form), eq. (6) posterior, eq. (7) type I error for fixed γ, eq. (12) two-group
 posterior. So the smoke test runs the **in-house** `reference_impl.R`, clearly labelled as such. It does not replace the
-authors' code: retrieving the supplement remains TODO, and the calibration search for z_{1−c/2} is ours (numerical
+authors' code: the supplement was retrieved on 2026-10-19 (code/journal_supplement/); comparing reference_impl.R against it is the next step, and the calibration search for z_{1−c/2} is ours (numerical
 integration of the rejection region over the sampling distribution, instead of the truncated-normal decomposition of
 eq. 11).
 

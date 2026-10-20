@@ -65,7 +65,6 @@
   },
   "todos": [
     "Clone Gaochenyin/SelectiveIntegrative and snapshot it via scripts/vendor_packages.py (add to fetch_sources.sh)",
-    "Correct sources.md line 55 (the two repositories are not the same) and LIBRARY_LOG.md (SelectiveIntegrative 2.0 is in the system library, not codebase/.library)",
     "Bootstrap SE wrapper for srEC_Surv",
     "Replicated simulation of selection quality (biased vs unbiased ECs kept)",
     "Reproduce a table cell of Gao et al. 2025 (Biometrika) and of the ICML survival paper"

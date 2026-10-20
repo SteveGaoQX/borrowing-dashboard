@@ -43,7 +43,7 @@
     "summary": "delta_hat = 0.0803 (optimize reference 0.0803); Gravestock & Held 2017 examples: 0.441 (paper 0.44), 1.000 (paper 1); 2019 Table 1 cure reproduced to 0.001, mortality values reproduced with study labels swapped; P(p_t>p_c | delta_hat) = 0.9445"
   },
   "simulation_validation_status": "not validated",
-  "validation_evidence": "None formal yet. smoke_test.R reproduces the papers' worked examples (2017 sec. 3: delta_hat 0.441 vs 0.44 and 1 vs 1; 2019 Table 1 cure: Sep/Comb/Pool to 2 dp; 2019 Table 1 mortality: same values with the two study rows swapped) and agrees with an independent optimizer to < 1e-3. The operating-characteristic validation the register requires has not been run.",
+  "validation_evidence": "None formal yet. smoke_test.R reproduces the papers' worked examples (2017 sec. 3: delta_hat 0.441 vs 0.44 and 1 vs 1; 2019 Table 1 cure: Sep/Comb/Pool to 2 dp; 2019 Table 1 mortality: the arXiv table had the two study rows swapped; the journal Table 1 (papers/09b_…_journal.pdf, checked 2026-10-19) matches StudyPrior with no swap (Kollef Sep 1.00 / Comb 1.00, Freire 0.22 / 0.00)) and agrees with an independent optimizer to < 1e-3. The operating-characteristic validation the register requires has not been run.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
@@ -53,14 +53,14 @@
     "survival": "no paper, no code (research extension)"
   },
   "todos": [
-    "journal version + supplement retrieved 2026-10-19; next: check Table 1 row order in the journal PDF and run Code/Examples/Section_3.R",
+    "run the authors' Code/Examples/Section_3.R (journal supplement, StudyPrior 0.0.15) and save the Table 1 reproduction as runs/1/",
     "reproduce Gravestock & Held 2017 sec. 4 and 2019 simulation operating characteristics",
     "write engine_eb_pp (binary) and cross-check against StudyPrior",
-    "check the published Biom J Table 1 mortality rows against arXiv 1708.08239",
     "decide Combined vs Separate vs Pooled for H > 1",
     "review-table correction: binom.Beta.EB and binom.MAP.EB are not exported (NAMESPACE lines 8, 10 commented out)",
     "formalize runs/ (see runs/README.md)"
   ],
   "updated": "2026-10-19",
-  "updated_by": "consolidation (supplements retrieved)"
+  "updated_by": "consolidation (supplements retrieved)",
+  "notes": "journal Table 1 matches StudyPrior without the row swap seen in the arXiv version (audit 2026-10-19)"
 }

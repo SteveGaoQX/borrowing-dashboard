@@ -2,7 +2,7 @@
 
 - Upstream: https://github.com/kwiatkowski-evan/case-weighted-power-priors
 - Commit: `7570e7dd7e8ebf40bb4fabb0ee23b193c00a4c50` (2022-06-30)
-- Kind: R package
+- Kind: scripts / repository
 - License (DESCRIPTION): see LICENSE file in the tree, if any
 - Snapshot taken: 2026-10-19 by scripts/vendor_packages.py from borrowing_review/src/case-weighted-power-priors
 - Scope: kept; used by review rows: B5

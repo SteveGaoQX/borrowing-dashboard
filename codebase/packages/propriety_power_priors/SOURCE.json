@@ -6,7 +6,7 @@
   "upstream": "https://github.com/maxbiostat/propriety_power_priors",
   "commit": "a84cc718e988acd851182aafe1f74fd33d0ee084",
   "commit_date": "2023-07-20",
-  "kind": "R package",
+  "kind": "scripts / repository",
   "package": "",
   "version": "",
   "license": "",

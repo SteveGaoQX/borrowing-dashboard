@@ -6,7 +6,7 @@
   "upstream": "https://github.com/JSKoopmeiners/Multi-Source-Exchangeability-Models",
   "commit": "bbcc5ecbca110111a0a18c2879436c4cf1d6478a",
   "commit_date": "2016-11-09",
-  "kind": "R package",
+  "kind": "scripts / repository",
   "package": "",
   "version": "",
   "license": "",

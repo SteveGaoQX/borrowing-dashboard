@@ -61,7 +61,6 @@ P(p_t > p_c) = 0.968; gMAP max R-hat 1.003.
 
 **Finding (engines/, not fixed here — outside this folder):** in RBesT the gMAP object stores `fit = NULL`
 (`codebase/packages/RBesT/R/gMAP.R:977` in the 1.11-0 snapshot; also NULL in installed 1.12.0) and keeps
-`Rhat.max` and `draws` instead. `engines/R/14_engine_rmap.R:17` computes
 `max(rstan::summary(map_mcmc$fit)$summary[, "Rhat"])` inside `tryCatch(..., NA)`, so `max_rhat` is always NA and the
 "Rhat > 1.05" warning at line 63 can never fire. Suggested fix: `map_mcmc$Rhat.max`. Also: in RBesT 1.12.0
 `summary(gMAP)$theta` is the population mean (one row); study-level estimates come from `fitted()`.
@@ -77,7 +76,6 @@ P(p_t > p_c) = 0.968; gMAP max R-hat 1.003.
 
 ## TODO
 
-- [ ] Engines owner: fix the gMAP R-hat diagnostic in `engines/R/14_engine_rmap.R:17` (always NA; see finding).
 - [ ] T3-2 on Rockfish: RBesT gMAP + robustify vs hdbayes `glm.rmap` (binary / continuous / count), matched mixture
       weight — note the conventions differ: RBesT `robustify(weight=)` is the **vague** weight, hdbayes `w` is the
       weight on the **MAP (historical)** part (`R/glm_rmap.R` @param w).

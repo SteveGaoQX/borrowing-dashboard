@@ -107,7 +107,9 @@ def sh(cmd: list[str], cwd: Path) -> str:
 
 
 def find_description(root: Path) -> Path | None:
-    cands = [root / "DESCRIPTION"] + sorted(root.glob("*/DESCRIPTION"))
+    """The repository's own package DESCRIPTION: at the root, or in a subfolder named like the repository (StudyPrior/StudyPrior).
+    DESCRIPTION files of bundled third-party packages (e.g. an rpkgs/ directory) do not count."""
+    cands = [root / "DESCRIPTION", root / root.name / "DESCRIPTION"]
     for c in cands:
         if c.is_file():
             return c

@@ -2,7 +2,7 @@
 
 - Upstream: https://github.com/psioda/BIOSTS-BMA-BASKET
 - Commit: `ac41c19085730a826fb064abd1b7c87b319e7308` (2019-03-05)
-- Kind: R package
+- Kind: scripts / repository
 - License (DESCRIPTION): see LICENSE file in the tree, if any
 - Snapshot taken: 2026-10-19 by scripts/vendor_packages.py from borrowing_review/src/psioda_BMA_basket
 - Scope: kept; used by review rows: A15

@@ -2,7 +2,7 @@
 
 - Upstream: https://github.com/psioda/bayes-design-hist-control
 - Commit: `170f0f79274d8a8e69cb65a22d918008b7ed45bd` (2018-01-31)
-- Kind: R package
+- Kind: scripts / repository
 - License (DESCRIPTION): see LICENSE file in the tree, if any
 - Snapshot taken: 2026-10-19 by scripts/vendor_packages.py from borrowing_review/src/psioda_hist_control
 - Scope: kept; used by review rows: A1

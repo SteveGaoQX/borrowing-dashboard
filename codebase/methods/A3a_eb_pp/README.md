@@ -15,6 +15,7 @@ per study separately ("Separate"), or common ("Pooled").
 | # | Name | Kind | Version (snapshot / loaded here) | URL (checked 2026-10-19) | Endpoints | Snapshot |
 |---|---|---|---|---|---|---|
 | 1 | StudyPrior (`binom.PP.EB`, `binom.PP.EB.Sep`, `get_eb_powers`, `normal.PP.EB`) | github package (method author Isaac Gravestock; never on CRAN — https://cran.r-project.org/package=StudyPrior returns 404) | 0.0.16 (commit b300f7d, 2022-07-26) / 0.0.16 | https://github.com/igrave/StudyPrior (200); the 2019 paper cites the older home https://r-forge.r-project.org/projects/studyprior/ (200; contents not compared) | binary (EB power prior, H ≥ 1), continuous (`normal.PP.EB`, known SE) | `codebase/packages/StudyPrior` (package in `StudyPrior/StudyPrior/`) |
+| Biometrical Journal supplement: StudyPrior 0.0.15 source + the paper's example and simulation scripts | journal supplement | 2018-09 (retrieved 2026-10-19) | https://doi.org/10.1002/bimj.201700246 | binary | `code/journal_supplement/` (copy; zip in stat_ai/borrowing_review/papers/) |  |
 
 No second implementation exists (review §1 row A3a; `borrowing_methods_explained.md` §1.9). Wang, Zhang & Tiwari
 (2024, *Stat Biopharm Res*; ref [67]) combine IPW with an EB power prior and print R code in an appendix, but that is

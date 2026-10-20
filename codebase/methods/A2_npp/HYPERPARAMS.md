@@ -12,7 +12,7 @@ Chosen implementation: `engines/R/11_engine_npp.R::engine_npp_quadrature` (param
 | `grid_size` | `params$grid_size` | midpoint grid on a0 for the quadrature | 2001 (schema minimum 201) | 2001 is accurate to < 1e-4 on p_c (test-npp-quadrature.R: 501 vs 4001) | raise if n0 is very large (a0 posterior very concentrated) |
 | `engine` | `params$engine` | `quadrature` (reference), `NPP`, `BayesPPD` | `quadrature` | keep `quadrature` | cross-check only |
 | `mcmc$n_iter`, `mcmc$burnin` | `params$mcmc` (package engines only) | MCMC length | n_iter = `execution$n_draws`, burnin 2000 | ≥ 40000 draws for 0.01 accuracy on p_c (test-package-engines.R) | — |
-| `MCMCmethod`, `rw.logit.delta`, `ind.delta.alpha/beta` | NPP `BerNPP_MCMC` | δ (= a0) proposal: independence ('IND', Beta(1,1) proposal) or random walk on logit δ (sd 0.1) | 'IND', 0.1, 1, 1 | IND is fine for one parameter | RW if acceptance is low |
+| `MCMCmethod`, `rw.logit.delta`, `ind.delta.alpha/beta` | NPP `BerNPP_MCMC` | δ (= a0) proposal: independence ('IND', Beta(1,1) proposal) or random walk on logit δ (variance (NPP man page: variance of the random-walk proposal on logit(delta)) 0.1) | 'IND', 0.1, 1, 1 | IND is fine for one parameter | RW if acceptance is low |
 | `lower.limits`, `upper.limits`, `slice.widths` | BayesPPD | bounds and slice width per a0 | 0, 1, 0.1 | defaults | restrict lower bound for improper-prior normal models |
 | `n_draws`, `seed`, `credible_level` | `execution` | MC draws for the risk difference and the package samplers | caller | 20000 | — |
 

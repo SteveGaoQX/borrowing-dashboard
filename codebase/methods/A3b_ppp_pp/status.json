@@ -15,7 +15,7 @@
       "endpoints": [
         "continuous"
       ],
-      "note": "not retrieved; DOI redirects to academic.oup.com/biometrics/article/74/3/874-880/7526091, curl HEAD returns 403 (publisher bot protection); described in the paper as an algorithm for finding z_{1-c/2}"
+      "note": "retrieved 2026-10-19; code/journal_supplement/biom12835-sup-0002-SuppData-Code.R; DOI redirects to academic.oup.com/biometrics/article/74/3/874-880/7526091, curl HEAD returns 403 (publisher bot protection); described in the paper as an algorithm for finding z_{1-c/2}"
     },
     {
       "name": "reference_impl.R (in-house, unvalidated)",
@@ -29,9 +29,9 @@
     }
   ],
   "chosen": "in-house codebase/methods/A3b_ppp_pp/reference_impl.R (unvalidated)",
-  "chosen_reason": "No package exists and the authors' supplement has not been retrieved; the rule is fully specified in closed form for the normal known-variance case (eq. 9), so a short in-house reference was written and run. It reproduces the paper's Table 1 gamma_hat / posterior means and the section-6 type I errors to the third decimal, but it is not the authors' code.",
+  "chosen_reason": "No package exists and the authors' supplement (retrieved 2026-10-19, code/journal_supplement/) is a calibration script, not a general implementation; the rule is fully specified in closed form for the normal known-variance case (eq. 9), so a short in-house reference was written and run. It reproduces the paper's Table 1 gamma_hat / posterior means and the section-6 type I errors to the third decimal, but it is not the authors' code.",
   "local_status": "saved",
-  "local_path": "codebase/methods/A3b_ppp_pp/code/ (reference_impl.R in-house; journal_supplement/ authors' code)",
+  "local_path": "codebase/methods/A3b_ppp_pp/reference_impl.R (in-house); codebase/methods/A3b_ppp_pp/code/journal_supplement/ (authors' calibration script, retrieved 2026-10-19)",
   "confirm_status": "codebase confirmed",
   "confirm_evidence": {
     "where": "mac",
@@ -52,7 +52,7 @@
   },
   "todos": [
     "journal supplement retrieved 2026-10-19 (authors' calibration code); next: compare reference_impl.R against it",
-    "retrieve the Biometrics Supplementary Material (R code) and snapshot it (scripts/vendor_packages.py or a documented manual drop into codebase/packages/)",
+    "authors' find.S(R=1e6, n0=5, n1=50, m0=.4, aD=.065, seed=1010) gives z = 0.3315 while the paper prints 0.326 (audit 2026-10-19): trace the difference before using either as the reference",
     "compare the supplement's z_{1-c/2} search with reference_impl.R",
     "resolve Table 1 inconsistencies (n1 41 vs 42; CrI variance) against the supplement",
     "decide on a methods.yaml entry (proposed PDCCPP_PP) and a continuous-endpoint engine",

@@ -2,7 +2,7 @@
 
 - Upstream: https://github.com/maxbiostat/propriety_power_priors
 - Commit: `a84cc718e988acd851182aafe1f74fd33d0ee084` (2023-07-20)
-- Kind: R package
+- Kind: scripts / repository
 - License (DESCRIPTION): see LICENSE file in the tree, if any
 - Snapshot taken: 2026-10-19 by scripts/vendor_packages.py from borrowing_review/src/propriety_power_priors
 - Scope: kept; used by review rows: A2

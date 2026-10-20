@@ -26,14 +26,6 @@
         "continuous"
       ],
       "note": "paper's simulation code (stated in arXiv 2003.09680); not cloned, content not inspected"
-    },
-    {
-      "name": "Stat Med supplement (Boatman 2021)",
-      "kind": "journal supplement",
-      "version": "2021",
-      "url": "https://doi.org/10.1002/sim.9114",
-      "endpoints": [],
-      "note": "PDF of ACIC simulation figures only, no code (local copy stat_ai/borrowing_review/papers/39_Boatman2021_supplement.pdf)"
     }
   ],
   "chosen": "borrowr",

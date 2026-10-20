@@ -2,7 +2,7 @@
 
 - Upstream: https://github.com/TobiasPolak/PowerPriorEAP
 - Commit: `2fd3c036efcd524a70c5759073c2cb292df192ec` (2023-08-01)
-- Kind: R package
+- Kind: scripts / repository
 - License (DESCRIPTION): see LICENSE file in the tree, if any
 - Snapshot taken: 2026-10-19 by scripts/vendor_packages.py from borrowing_review/src/PowerPriorEAP_Polak
 - Scope: kept; used by review rows: B1

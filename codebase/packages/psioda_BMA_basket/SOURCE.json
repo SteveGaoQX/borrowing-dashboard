@@ -6,7 +6,7 @@
   "upstream": "https://github.com/psioda/BIOSTS-BMA-BASKET",
   "commit": "ac41c19085730a826fb064abd1b7c87b319e7308",
   "commit_date": "2019-03-05",
-  "kind": "R package",
+  "kind": "scripts / repository",
   "package": "",
   "version": "",
   "license": "",

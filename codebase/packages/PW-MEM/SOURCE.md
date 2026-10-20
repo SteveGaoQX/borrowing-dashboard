@@ -2,7 +2,7 @@
 
 - Upstream: https://github.com/smartbenben/PW-MEM
 - Commit: `ab1422eccc141719795add826883d899b638eb02` (2024-04-07)
-- Kind: R package
+- Kind: scripts / repository
 - License (DESCRIPTION): see LICENSE file in the tree, if any
 - Snapshot taken: 2026-10-19 by scripts/vendor_packages.py from borrowing_review/src/PW-MEM
 - Scope: parked; used by review rows: B7
