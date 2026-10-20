@@ -65,7 +65,6 @@
     "continuous": "RBesT supports it; platform engine wired for binary only"
   },
   "todos": [
-    "engines owner: engines/R/14_engine_rmap.R:17 reads map_mcmc$fit, which is NULL in RBesT (1.11-0 snapshot R/gMAP.R:977 and 1.12.0) -> max_rhat always NA; use map_mcmc$Rhat.max",
     "T3-2 RBesT vs hdbayes glm.rmap on binary/continuous/count (Rockfish); mind the weight conventions",
     "T5-5 PWE robust MAP port (student), T3-10 AFT port",
     "wire MDS-1 M3 Mix50 as a run",
@@ -74,5 +73,6 @@
     "RE_MA_AD_Roever: request input data from the authors if wanted"
   ],
   "updated": "2026-10-19",
-  "updated_by": "round-1 agent"
+  "updated_by": "round-1 agent",
+  "notes": "engine R-hat bug (map_mcmc$fit) fixed 2026-10-19 (reads Rhat.max)"
 }
