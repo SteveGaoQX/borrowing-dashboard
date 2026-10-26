@@ -113,7 +113,9 @@ def test_rmap_tool_robust_component_and_intercept_sd(tmp_path):
     assert out["param_sources"]["beta_prior_sd"] == "caller" and out["param_sources"]["robust_mean"] == "register_default"
     mixture = out["result"]["borrowing"]["control_prior_mixture"]
     robust = mixture[-1]
-    assert (robust["component"], robust["weight"], robust["a"], robust["b"]) == ("robust", 0.2, 1, 1)   # not Beta(2, 2)
+    # not Beta(2, 2); the weight is renormalised inside RBesT, so it is 0.2 only to rounding (0.200000000000001 on Rockfish)
+    assert (robust["component"], robust["a"], robust["b"]) == ("robust", 1, 1)
+    assert robust["weight"] == pytest.approx(0.2, abs=1e-12)
     # N(0, 0.5^2) on the logit intercept pulls the MAP towards 50%: mean 0.256 with the default SD 2 (the saved run), about
     # 0.27 with SD 0.5; the Monte Carlo error of these means is about 0.001
     assert _map_mean(mixture) > _map_mean(saved["borrowing"]["control_prior_mixture"]) + 0.01
