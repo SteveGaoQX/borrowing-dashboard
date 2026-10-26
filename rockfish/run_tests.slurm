@@ -8,22 +8,40 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --output=rockfish/logs/%x.%j.out
-# Engine self-test + full testthat suite on the cluster, with Stan enabled (rstan compiles, psborrow2 via CmdStan).
+# Engine self-test + full testthat suite on the cluster, with Stan enabled (rstan compiles, psborrow2 via CmdStan), then
+# the Python suite (schemas, register, gates, runner -> R engines end to end) from the project .venv.
 # Submit from the checkout root:  sbatch rockfish/run_tests.slurm
-# One test file only:             sbatch --export=ALL,FILTER=commensurate rockfish/run_tests.slurm
+# One R test file only:           sbatch --export=ALL,FILTER=commensurate rockfish/run_tests.slurm      (skips pytest)
+# Python tests only:              sbatch --export=ALL,RTESTS=0,PYTEST_ARGS=tests/test_continuous.py rockfish/run_tests.slurm
+# The .venv is built once on a login node: uv sync --frozen --all-extras --python "$(which python3)" (rockfish/README.md).
 set -uo pipefail
 source "${SLURM_SUBMIT_DIR:-$(pwd)}/rockfish/env.sh"
-cd "$PROJECT/engines"
-echo "== filter: ${FILTER:-<all>}"
-Rscript exec/run.R --selftest || true
-Rscript -e '
-  library(testthat)
-  f <- Sys.getenv("FILTER", ""); if (!nzchar(f)) f <- NULL
-  res <- test_dir("tests/testthat", filter = f, reporter = "summary", stop_on_failure = FALSE)
-  df <- as.data.frame(res)
-  agg <- aggregate(cbind(passed, failed, error = as.integer(error), skipped = as.integer(skipped)) ~ file, df, sum)
-  print(agg, row.names = FALSE)
-  cat(sprintf("\nTESTS: %d passed, %d failed, %d errors, %d skipped (%.0fs)\n", sum(df$passed), sum(df$failed), sum(df$error), sum(df$skipped), sum(df$real)))
-  quit(status = as.integer(sum(df$failed) + sum(df$error) > 0))
-'
-echo "== exit $? at $(date)"
+r_status=0
+if [ "${RTESTS:-1}" = 1 ]; then
+  cd "$PROJECT/engines"
+  echo "== filter: ${FILTER:-<all>}"
+  Rscript exec/run.R --selftest || true
+  Rscript -e '
+    library(testthat)
+    f <- Sys.getenv("FILTER", ""); if (!nzchar(f)) f <- NULL
+    res <- test_dir("tests/testthat", filter = f, reporter = "summary", stop_on_failure = FALSE)
+    df <- as.data.frame(res)
+    agg <- aggregate(cbind(passed, failed, error = as.integer(error), skipped = as.integer(skipped)) ~ file, df, sum)
+    print(agg, row.names = FALSE)
+    cat(sprintf("\nTESTS: %d passed, %d failed, %d errors, %d skipped (%.0fs)\n", sum(df$passed), sum(df$failed), sum(df$error), sum(df$skipped), sum(df$real)))
+    quit(status = as.integer(sum(df$failed) + sum(df$error) > 0))
+  '
+  r_status=$?
+  echo "== R exit $r_status at $(date)"
+fi
+py_status=0
+if [ "${PYTEST:-$([ -n "${FILTER:-}" ] && echo 0 || echo 1)}" = 1 ]; then
+  cd "$PROJECT"
+  if [ -x .venv/bin/python ]; then
+    .venv/bin/python -m pytest -q -p no:cacheprovider ${PYTEST_ARGS:-}; py_status=$?
+  else
+    echo "== no .venv in $PROJECT: build it once on a login node (rockfish/README.md)"; py_status=1
+  fi
+  echo "== pytest exit $py_status at $(date)"
+fi
+exit $(( r_status != 0 || py_status != 0 ))

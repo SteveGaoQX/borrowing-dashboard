@@ -1,0 +1,121 @@
+{
+  "schema_version": "0.1",
+  "config_id": "full_pool",
+  "method_id": "FULL_POOL",
+  "method_version": "1.0",
+  "engine": {
+    "name": "analytic",
+    "package": "borrowengines",
+    "package_version": "0.1.0",
+    "function": "engine_pp_fixed_analytic"
+  },
+  "status": "ok",
+  "estimates": {
+    "p_control": {
+      "mean": 0.247600767754319,
+      "median": 0.247277602904242,
+      "sd": 0.0188914335003175,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": 0.211515372241597,
+        "upper": 0.285521413980488
+      },
+      "basis": "closed_form"
+    },
+    "p_treatment": {
+      "mean": 0.576923076923077,
+      "median": 0.578924950987092,
+      "sd": 0.0950794677832777,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": 0.38665349625684,
+        "upper": 0.755976334852792
+      },
+      "basis": "closed_form"
+    },
+    "risk_difference": {
+      "mean": 0.328830601828123,
+      "median": 0.330849398166369,
+      "sd": 0.0964741674548287,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": 0.134042370911507,
+        "upper": 0.511078100276747
+      },
+      "basis": "monte_carlo"
+    }
+  },
+  "decision_probabilities": [
+    {
+      "name": "superiority",
+      "quantity": "risk_difference",
+      "direction": "greater",
+      "threshold": 0,
+      "posterior_probability": 0.99975
+    }
+  ],
+  "borrowing": {
+    "prior_ess": [
+      {
+        "value": 515,
+        "definition": "beta_a_plus_b",
+        "note": "initial Beta(a,b) plus a0-weighted historical sample size"
+      }
+    ],
+    "weight": {
+      "value": 1,
+      "definition": "a0_fixed",
+      "note": "common a0 for all historical studies"
+    },
+    "prior_description": "control prior Beta(128, 387) = Beta(1, 1) x prod_h L_h^a0 with a0 = 1,1,1,1,1,1,1,1",
+    "control_prior_mixture": [
+      {
+        "weight": 1,
+        "a": 128,
+        "b": 387,
+        "component": "power_prior"
+      }
+    ],
+    "comparison": {
+      "effective_control_prior_definition": "the Beta mixture the method applies to the current control data after any data-dependent weight or exponent is set (see control_prior_mixture); plug-in at the posterior mean a0 for NPP engines",
+      "historical_n_total": 513,
+      "prior_predictive": {
+        "x_control": 1,
+        "n_control": 6,
+        "expected_x": 1.49126213592233,
+        "p_lower": 0.53795222806904,
+        "p_upper": 0.818209247066323,
+        "p_two_sided": 1,
+        "definition": "Box (1980) prior-predictive tail probabilities of the observed current control count under the effective control prior; two-sided = min(1, 2 * min(lower, upper))"
+      },
+      "ess_definition": "ELIR effective sample size (Neuenschwander et al. 2020) of the effective control prior, binomial likelihood; RBesT::ess(method = 'elir')",
+      "prior_ess_elir": 514.999999999513,
+      "vague_prior_ess_elir": 0,
+      "full_pooling_ess_elir": 514.999999999513,
+      "borrowed_ess": 514.999999999513,
+      "borrowed_fraction": 1
+    }
+  },
+  "warnings": [],
+  "provenance": {
+    "data_hash": "sha256:69711221906e5386e729a3e361e58956c4d4bcf6882b4df815a899bc2a6142af",
+    "config_hash": "sha256:70b6fba192d3ae9665f059c1b2223e2612dd73a9c0b83b3a1957dcda141f855c",
+    "seed": 20261020,
+    "n_draws": 20000,
+    "r_version": "R version 4.5.1 (2025-06-13)",
+    "package_versions": {
+      "RBesT": "1.12.0",
+      "BayesPPD": "1.1.3",
+      "NPP": "0.7.0",
+      "SAMprior": "3.0.0",
+      "psrwe": "3.2.2",
+      "rstan": "2.32.7"
+    },
+    "timestamp": "2026-10-19T19:52:09-0400",
+    "runtime_s": 1.82068514823914,
+    "mc_se_mean_risk_difference": 0.000682175380166359
+  }
+}

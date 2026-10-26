@@ -54,5 +54,6 @@ the shared folder (a file-queue worker) and is resubmitted by cron; the client c
 
 - `rockfish/setup_env.slurm`: one-off build job (renv restore from PPM rhel8 binaries with CRAN fallback, CmdStan install, hdbayes + psborrow2, test suite).
 - `rockfish/run_envelope.slurm`: one envelope per job; writes `result.json`, `job.json` (job id, node), logs and exit code into the job folder.
-- `rockfish/sync.sh`: rsync of the working tree to the cluster checkout.
+- `rockfish/sync.sh`: rsync of the working tree to the cluster checkout. *Retired 2026-10-26: the cluster checkout became the
+  only working copy (edits, tests and commits happen there and it pushes to GitHub); see `rockfish/README.md`.*
 - Python side (next): `dynborrow.engine.remote` — `RockfishRunner.run_one(envelope, dataset)` = rsync job folder → `sbatch --export=ALL,JOB_DIR=…` → poll `squeue`/`exit_code` → fetch `result.json` → schema validation → provenance `executed_on = "rockfish"`, `slurm_job_id`, `node`, remote package versions. Register engines gain `site`.

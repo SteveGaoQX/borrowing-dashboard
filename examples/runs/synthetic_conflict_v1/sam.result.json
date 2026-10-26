@@ -1,0 +1,143 @@
+{
+  "schema_version": "0.1",
+  "config_id": "sam",
+  "method_id": "SAM",
+  "method_version": "1.0",
+  "engine": {
+    "name": "SAMprior",
+    "package": "SAMprior",
+    "package_version": "3.0.0",
+    "function": "SAM_weight/SAM_prior + RBesT::postmix"
+  },
+  "status": "ok",
+  "estimates": {
+    "p_control": {
+      "mean": 0.286478998822808,
+      "median": 0.279698366518914,
+      "sd": 0.0828395298274546,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": 0.142954383143808,
+        "upper": 0.4666678564565
+      },
+      "basis": "mixture_exact"
+    },
+    "p_treatment": {
+      "mean": 0.306451612903226,
+      "median": 0.304358574974446,
+      "sd": 0.0580830032582323,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": 0.19903359311728,
+        "upper": 0.425695032348071
+      },
+      "basis": "closed_form"
+    },
+    "risk_difference": {
+      "mean": 0.0191418669416586,
+      "median": 0.0228814476803383,
+      "sd": 0.100585482960478,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": -0.188951119569421,
+        "upper": 0.205914226769601
+      },
+      "basis": "monte_carlo"
+    }
+  },
+  "decision_probabilities": [
+    {
+      "name": "superiority",
+      "quantity": "risk_difference",
+      "direction": "greater",
+      "threshold": 0,
+      "posterior_probability": 0.5892
+    }
+  ],
+  "borrowing": {
+    "prior_ess": [
+      {
+        "value": 5.76560937361151,
+        "definition": "elir"
+      },
+      {
+        "value": 2.23624246484928,
+        "definition": "moment"
+      },
+      {
+        "value": 159.265951600168,
+        "definition": "morita"
+      }
+    ],
+    "weight": {
+      "value": 0.07418569746437,
+      "definition": "sam_data_dependent_weight",
+      "note": "w = 1/(1+R), R = 12.48 from the LRT with theta_h = 0.4768 and delta = 0.15; this weight depends on the current data"
+    },
+    "conflict_diagnostics": {
+      "likelihood_ratio_R": 12.4796872467268,
+      "theta_h": 0.47682119205298,
+      "delta": 0.15,
+      "method": "LRT",
+      "informative_prior": "pooled historical Beta(144, 158)",
+      "nf_prior": "Beta(1, 1)",
+      "posterior_informative_weight": 0.0296124112438745
+    },
+    "prior_description": "SAM prior: pooled historical Beta(144, 158) mixed with Beta(1, 1), data-dependent weight 0.07419",
+    "control_prior_mixture": [
+      {
+        "weight": 0.07418569746437,
+        "a": 144,
+        "b": 158,
+        "component": "informative_1"
+      },
+      {
+        "weight": 0.92581430253563,
+        "a": 1,
+        "b": 1,
+        "component": "vague"
+      }
+    ],
+    "comparison": {
+      "effective_control_prior_definition": "the Beta mixture the method applies to the current control data after any data-dependent weight or exponent is set (see control_prior_mixture); plug-in at the posterior mean a0 for NPP engines",
+      "historical_n_total": 300,
+      "prior_predictive": {
+        "x_control": 8,
+        "n_control": 30,
+        "expected_x": 14.9484139189817,
+        "p_lower": 0.270257256947025,
+        "p_upper": 0.760519082164475,
+        "p_two_sided": 0.540514513894051,
+        "definition": "Box (1980) prior-predictive tail probabilities of the observed current control count under the effective control prior; two-sided = min(1, 2 * min(lower, upper))"
+      },
+      "ess_definition": "ELIR effective sample size (Neuenschwander et al. 2020) of the effective control prior, binomial likelihood; RBesT::ess(method = 'elir')",
+      "prior_ess_elir": 5.76560937361151,
+      "vague_prior_ess_elir": 0,
+      "full_pooling_ess_elir": 301.999999999715,
+      "borrowed_ess": 5.76560937361151,
+      "borrowed_fraction": 0.0190914217669435
+    }
+  },
+  "warnings": [],
+  "provenance": {
+    "data_hash": "sha256:f6da8897e172c307a4adb29c87af38e8bf4718f6f8ae7b66d11c4d9e58ae0fa9",
+    "config_hash": "sha256:424c473a9543b52bfe062ab01247120e6ff8840536f3c4ab6d29ac4952c61a3c",
+    "seed": 20261020,
+    "n_draws": 20000,
+    "r_version": "R version 4.5.1 (2025-06-13)",
+    "package_versions": {
+      "RBesT": "1.12.0",
+      "BayesPPD": "1.1.3",
+      "NPP": "0.7.0",
+      "SAMprior": "3.0.0",
+      "psrwe": "3.2.2",
+      "rstan": "2.32.7"
+    },
+    "timestamp": "2026-10-19T19:52:00-0400",
+    "runtime_s": 1.73313498497009,
+    "mc_se_mean_risk_difference": 0.000711246770902782
+  }
+}

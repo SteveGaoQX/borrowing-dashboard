@@ -1,0 +1,126 @@
+{
+ "schema_version": "0.1",
+ "plan_id": "example-rbest_as_placebo",
+ "request": {
+  "text": "Example plan: compare the executable borrowing methods against the anchors on the same estimand.",
+  "received_at": "2026-10-19T19:52:04"
+ },
+ "dataset_ref": {
+  "dataset_id": "rbest_as_placebo",
+  "data_hash": "sha256:69711221906e5386e729a3e361e58956c4d4bcf6882b4df815a899bc2a6142af"
+ },
+ "estimand": {
+  "quantities": [
+   "p_control",
+   "p_treatment",
+   "risk_difference"
+  ],
+  "treatment_prior": {
+   "dist": "beta",
+   "a": 1,
+   "b": 1
+  },
+  "control_vague_prior": {
+   "dist": "beta",
+   "a": 1,
+   "b": 1
+  },
+  "clinical_margin": 0.15
+ },
+ "configurations": [
+  {
+   "config_id": "no_borrow",
+   "method_id": "NO_BORROW",
+   "role": "anchor_no_borrowing",
+   "params": {},
+   "label": "No borrowing",
+   "rationale": "Current control data only; reference for every borrowing result."
+  },
+  {
+   "config_id": "full_pool",
+   "method_id": "FULL_POOL",
+   "role": "anchor_full_pooling",
+   "params": {},
+   "label": "Full pooling",
+   "rationale": "Historical controls treated as exchangeable with the current controls (a0 = 1)."
+  },
+  {
+   "config_id": "pp_a0_0.5",
+   "method_id": "PP_FIXED",
+   "role": "primary",
+   "params": {
+    "a0": 0.5
+   },
+   "label": "Power prior a0 = 0.5",
+   "rationale": "Fixed discount chosen before seeing the current data."
+  },
+  {
+   "config_id": "npp",
+   "method_id": "NPP",
+   "role": "comparator",
+   "params": {
+    "a0_prior": {
+     "dist": "beta",
+     "a": 1,
+     "b": 1
+    }
+   },
+   "label": "Normalized power prior",
+   "rationale": "Random discount, uniform prior on a0; adapts to prior-data conflict."
+  },
+  {
+   "config_id": "rmap",
+   "method_id": "RMAP",
+   "role": "comparator",
+   "params": {
+    "tau_prior": {
+     "dist": "HalfNormal",
+     "scale": 0.5
+    },
+    "robust_weight": 0.2
+   },
+   "label": "Robust MAP (w_robust = 0.2)",
+   "rationale": "Meta-analytic-predictive prior with a prespecified vague component."
+  },
+  {
+   "config_id": "sam",
+   "method_id": "SAM",
+   "role": "comparator",
+   "params": {
+    "delta": 0.15,
+    "informative_prior": "pooled_beta"
+   },
+   "label": "SAM prior (delta = 0.15)",
+   "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin."
+  }
+ ],
+ "decision_rules": [
+  {
+   "name": "superiority",
+   "quantity": "risk_difference",
+   "direction": "greater",
+   "threshold": 0.0,
+   "probability": 0.975
+  }
+ ],
+ "sensitivity": [],
+ "execution": {
+  "seed": 20261020,
+  "n_draws": 20000,
+  "credible_level": 0.95
+ },
+ "status": "confirmed",
+ "missing_specifications": [],
+ "unsupported_requests": [],
+ "review_questions": [],
+ "agent": {
+  "backend": "none",
+  "model": "deterministic example",
+  "prompt_version": "n/a"
+ },
+ "confirmation": {
+  "confirmed_by": "demo",
+  "confirmed_at": "2026-10-17T20:00:00",
+  "plan_hash": "demo"
+ }
+}

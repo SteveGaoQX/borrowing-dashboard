@@ -22,9 +22,15 @@ engines/src/*.o
 engines/src/*.so
 # runs & logs
 logs/*
+rockfish/logs/*
 !rockfish/logs/.gitkeep
+slurm-*.out
 examples/runs/*/raw/
-runs/
+# only the top-level runs/ (default output of `dynborrow run`); examples/runs/ holds packaged example runs that tests replay
+/runs/
+# benchmark: only the run summaries are kept
+benchmark/runs/*/*
+!benchmark/runs/*/summary*.json
 # secrets
 .env
 *.key

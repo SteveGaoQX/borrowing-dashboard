@@ -1,0 +1,128 @@
+{
+  "schema_version": "0.1",
+  "config_id": "npp",
+  "method_id": "NPP",
+  "method_version": "1.0",
+  "engine": {
+    "name": "quadrature",
+    "package": "borrowengines",
+    "package_version": "0.1.0",
+    "function": "engine_npp_quadrature"
+  },
+  "status": "ok",
+  "estimates": {
+    "p_control": {
+      "mean": 0.309899741338321,
+      "median": 0.307619243709403,
+      "sd": 0.0394374744192602,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": 0.23837467663669,
+        "upper": 0.396444145284184
+      },
+      "basis": "quadrature"
+    },
+    "p_treatment": {
+      "mean": 0.387096774193548,
+      "median": 0.385875230220513,
+      "sd": 0.0613670794329898,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": 0.270728921069816,
+        "upper": 0.510366941205278
+      },
+      "basis": "closed_form"
+    },
+    "risk_difference": {
+      "mean": 0.07724875419768,
+      "median": 0.0768144755989101,
+      "sd": 0.0731762773456934,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": -0.0667035952872992,
+        "upper": 0.219860651433469
+      },
+      "basis": "monte_carlo"
+    }
+  },
+  "decision_probabilities": [
+    {
+      "name": "superiority",
+      "quantity": "risk_difference",
+      "direction": "greater",
+      "threshold": 0,
+      "posterior_probability": 0.8562
+    }
+  ],
+  "borrowing": {
+    "prior_ess": [
+      {
+        "value": 160.327546822647,
+        "definition": "beta_a_plus_b",
+        "note": "evaluated at the posterior mean of a0; approximation, the NPP prior is a continuous mixture"
+      }
+    ],
+    "weight": {
+      "value": 0.527758489408822,
+      "definition": "a0_posterior_mean",
+      "note": "a0 ~ Beta(1, 1) prior; posterior median 0.5345, sd 0.2789"
+    },
+    "conflict_diagnostics": {
+      "a0_posterior_mean": 0.527758489408822,
+      "a0_posterior_median": 0.53448275862069,
+      "a0_posterior_sd": 0.27893547975823,
+      "a0_prior_mean": 0.5,
+      "grid_size": 2001
+    },
+    "prior_description": "normalized power prior, a0 ~ Beta(1, 1), initial Beta(1, 1), 3 historical studies pooled under a common a0",
+    "control_prior_mixture": [
+      {
+        "weight": 1,
+        "a": 48.498264046794,
+        "b": 111.829282775853,
+        "component": "npp_plug_in_a0_posterior_mean"
+      }
+    ],
+    "comparison": {
+      "effective_control_prior_definition": "the Beta mixture the method applies to the current control data after any data-dependent weight or exponent is set (see control_prior_mixture); plug-in at the posterior mean a0 for NPP engines",
+      "historical_n_total": 300,
+      "prior_predictive": {
+        "x_control": 10,
+        "n_control": 30,
+        "expected_x": 9.07484677610189,
+        "p_lower": 0.706396286565772,
+        "p_upper": 0.42578932050536,
+        "p_two_sided": 0.85157864101072,
+        "definition": "Box (1980) prior-predictive tail probabilities of the observed current control count under the effective control prior; two-sided = min(1, 2 * min(lower, upper))"
+      },
+      "ess_definition": "ELIR effective sample size (Neuenschwander et al. 2020) of the effective control prior, binomial likelihood; RBesT::ess(method = 'elir')",
+      "prior_ess_elir": 160.327546822511,
+      "vague_prior_ess_elir": 0,
+      "full_pooling_ess_elir": 301.999999999719,
+      "borrowed_ess": 160.327546822511,
+      "borrowed_fraction": 0.530885916631325
+    }
+  },
+  "warnings": [],
+  "provenance": {
+    "data_hash": "sha256:7cfa18c53d00ac5ad3e17267c8efab407108d3a17650da7eff6cdf5497278971",
+    "config_hash": "sha256:0e090267303d3cd932770cb1476c0c32e165bf53267438069e91250210b8070a",
+    "seed": 20261020,
+    "n_draws": 20000,
+    "r_version": "R version 4.5.1 (2025-06-13)",
+    "package_versions": {
+      "RBesT": "1.12.0",
+      "BayesPPD": "1.1.3",
+      "NPP": "0.7.0",
+      "SAMprior": "3.0.0",
+      "psrwe": "3.2.2",
+      "rstan": "2.32.7"
+    },
+    "timestamp": "2026-10-19T19:51:47-0400",
+    "runtime_s": 1.80556797981262,
+    "mc_se_mean_risk_difference": 0.000517434419331273
+  }
+}

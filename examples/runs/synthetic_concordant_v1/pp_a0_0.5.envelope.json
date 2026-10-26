@@ -1,0 +1,48 @@
+{
+ "config": {
+  "config_id": "pp_a0_0.5",
+  "method_id": "PP_FIXED",
+  "role": "primary",
+  "params": {
+   "a0": 0.5,
+   "engine": "analytic"
+  },
+  "label": "Power prior a0 = 0.5",
+  "rationale": "Fixed discount chosen before seeing the current data."
+ },
+ "estimand": {
+  "quantities": [
+   "p_control",
+   "p_treatment",
+   "risk_difference"
+  ],
+  "treatment_prior": {
+   "dist": "beta",
+   "a": 1,
+   "b": 1
+  },
+  "control_vague_prior": {
+   "dist": "beta",
+   "a": 1,
+   "b": 1
+  },
+  "clinical_margin": 0.15
+ },
+ "execution": {
+  "seed": 20261020,
+  "n_draws": 20000,
+  "credible_level": 0.95
+ },
+ "decision_rules": [
+  {
+   "name": "superiority",
+   "quantity": "risk_difference",
+   "direction": "greater",
+   "threshold": 0.0,
+   "probability": 0.975
+  }
+ ],
+ "method_version": "1.0",
+ "data_hash": "sha256:7cfa18c53d00ac5ad3e17267c8efab407108d3a17650da7eff6cdf5497278971",
+ "config_hash": "sha256:d595df1201937872040dfca9c7290a87258b3096f52144525d7143499c9a9453"
+}

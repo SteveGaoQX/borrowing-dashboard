@@ -1,0 +1,101 @@
+{
+ "schema_version": "0.1",
+ "dataset_id": "rbest_as_placebo",
+ "title": "RBesT vignette: ankylosing spondylitis placebo response (ASAS20 at week 6)",
+ "endpoint": {
+  "type": "binary",
+  "name": "ASAS20 response",
+  "definition": "ASAS20 response at week 6",
+  "direction": "higher_is_better",
+  "timepoint": "week 6"
+ },
+ "design": {
+  "arms": 2,
+  "randomized": true,
+  "allocation_ratio": "4:1"
+ },
+ "current": {
+  "treatment": {
+   "n": 24,
+   "x": 14
+  },
+  "control": {
+   "n": 6,
+   "x": 1
+  }
+ },
+ "historical": [
+  {
+   "study_id": "Study 1",
+   "arm": "control",
+   "n": 107,
+   "x": 23,
+   "source": "RBesT::AS (Baeten et al. 2013 and references therein)",
+   "endpoint_definition_matches": true
+  },
+  {
+   "study_id": "Study 2",
+   "arm": "control",
+   "n": 44,
+   "x": 12,
+   "source": "RBesT::AS (Baeten et al. 2013 and references therein)",
+   "endpoint_definition_matches": true
+  },
+  {
+   "study_id": "Study 3",
+   "arm": "control",
+   "n": 51,
+   "x": 19,
+   "source": "RBesT::AS (Baeten et al. 2013 and references therein)",
+   "endpoint_definition_matches": true
+  },
+  {
+   "study_id": "Study 4",
+   "arm": "control",
+   "n": 39,
+   "x": 9,
+   "source": "RBesT::AS (Baeten et al. 2013 and references therein)",
+   "endpoint_definition_matches": true
+  },
+  {
+   "study_id": "Study 5",
+   "arm": "control",
+   "n": 139,
+   "x": 39,
+   "source": "RBesT::AS (Baeten et al. 2013 and references therein)",
+   "endpoint_definition_matches": true
+  },
+  {
+   "study_id": "Study 6",
+   "arm": "control",
+   "n": 20,
+   "x": 6,
+   "source": "RBesT::AS (Baeten et al. 2013 and references therein)",
+   "endpoint_definition_matches": true
+  },
+  {
+   "study_id": "Study 7",
+   "arm": "control",
+   "n": 78,
+   "x": 9,
+   "source": "RBesT::AS (Baeten et al. 2013 and references therein)",
+   "endpoint_definition_matches": true
+  },
+  {
+   "study_id": "Study 8",
+   "arm": "control",
+   "n": 35,
+   "x": 10,
+   "source": "RBesT::AS (Baeten et al. 2013 and references therein)",
+   "endpoint_definition_matches": true
+  }
+ ],
+ "participant_level": null,
+ "provenance": {
+  "source": "package_example",
+  "created_at": "2026-10-17",
+  "reference": "RBesT introduction vignette (Weber et al. 2021, JSS 100(19)); r_placebo = 1 of 6, r_treat = 14 of 24",
+  "truth": null,
+  "generator": null
+ }
+}

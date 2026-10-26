@@ -2,7 +2,14 @@
 
 Project checkout on the cluster: `/scratch4/yxu70/qgao13/borrowing-dashboard` (the group's `/data/yxu70` quota was full on
 2026-10-18, so everything lives on scratch4; the renv library and CmdStan can be rebuilt with `setup_env.slurm` if scratch is purged).
-Synced from the laptop with `rockfish/sync.sh`. Job folders: `/scratch4/yxu70/qgao13/borrowing-jobs/<run_id>/`.
+**Since 2026-10-26 this checkout is the project's only working copy** (Steve's decision): code is edited, tested
+(`sbatch rockfish/run_tests.slurm`) and committed here, and pushed to GitHub from here (`ssh -T git@github.com` works for
+qgao13); the laptop no longer edits, it only pulls from GitHub to run the dashboard UI. Before that the checkout was a tar
+mirror of the laptop (`sync.sh`, now retired), and keeping laptop, Rockfish and GitHub in step was the problem.
+`/scratch4` can be purged, so commit and push at the end of every piece of work; the daily `backup.slurm` snapshot is the
+second line of defence. Files that only the old mirror had (stale vendored-package files) were moved, not deleted, to
+`/scratch4/yxu70/qgao13/stale-checkout-files-2026-10-26/` when the checkout was switched.
+Job folders: `/scratch4/yxu70/qgao13/borrowing-jobs/<run_id>/`.
 R comes from the shared conda environment `RWD_survival` (R 4.4.1); the project keeps its **own** renv library under
 `engines/renv/library` so the shared environment is never modified. CmdStan is installed once under `/scratch4/yxu70/qgao13/cmdstan`.
 
@@ -14,9 +21,15 @@ R comes from the shared conda environment `RWD_survival` (R 4.4.1); the project 
   `sbatch rockfish/setup_env.slurm`.
 - `run_envelope.slurm` — runs one configuration envelope through `engines/exec/run.R` (used by the remote runner).
 - `run_tests.slurm` — engine self-test + the full testthat suite with Stan enabled (rstan compiles on the node, psborrow2 runs
-  through CmdStan). `sbatch rockfish/run_tests.slurm`; one file only: `sbatch --export=ALL,FILTER=commensurate rockfish/run_tests.slurm`.
+  through CmdStan), then the Python suite (pytest) from the project `.venv`. `sbatch rockfish/run_tests.slurm`; one R file only:
+  `sbatch --export=ALL,FILTER=commensurate rockfish/run_tests.slurm` (skips pytest); Python only:
+  `sbatch --export=ALL,RTESTS=0,PYTEST_ARGS=tests/test_continuous.py rockfish/run_tests.slurm`. Result in `rockfish/logs/bd_tests.<job>.out`.
+- Python environment: `.venv` in the checkout, built once on a login node from `uv.lock` with the cluster's anaconda Python 3.11:
+  `pip install --user uv` (once), then `UV_CACHE_DIR=/scratch4/yxu70/qgao13/uv-cache ~/.local/bin/uv sync --frozen --all-extras --python "$(which python3)"`
+  (2026-10-26; rerun after `uv.lock` changes).
   This is where the Stan-dependent tests run today: the laptop skips them (`DYNBORROW_LOCAL_STAN` unset) and CI has no CmdStan; any computer with CmdStan can run them too.
-- `sync.sh` — copy the working tree to the cluster (tar over ssh; excludes virtualenvs, libraries, run outputs).
+- `sync.sh` — retired 2026-10-26: it copied the laptop working tree over this checkout and would now overwrite work done here;
+  it refuses to run unless `FORCE_LAPTOP_TO_ROCKFISH=1`.
 - `backup.sh` / `backup.slurm` — Time-Machine-style daily snapshots of `/scratch4/yxu70/qgao13` into `~/backups/scratch4-qgao13/<stamp>/`
   (hard-linked against the previous snapshot, 14 kept, `latest` symlink). The Slurm job re-submits itself every 24 h; `scancel -n bd_backup` stops it.
   Run `bash rockfish/backup.sh` by hand for an immediate snapshot.
@@ -30,9 +43,9 @@ are ~22 MB because rebuildable bulk is excluded.
 
 ## Teammates (anyone in group yxu70)
 
-Each person works from their **own clone** under their own scratch directory; the clone is updated with `git pull`, never edited in
-place (code changes go through GitHub, where CI runs). Steve's checkout `/scratch4/yxu70/qgao13/borrowing-dashboard` is a tar
-mirror of his laptop working tree: group-readable, not writable, and overwritten by his next sync, so do not work in it.
+Each person works from their **own clone** under their own scratch directory and exchanges code through GitHub, where CI runs.
+Steve's checkout `/scratch4/yxu70/qgao13/borrowing-dashboard` is his own working copy (edited by him and his agent, pushed to
+GitHub from there): group-readable, not writable for others, so do not work in it.
 
 ```bash
 # on Rockfish, once
