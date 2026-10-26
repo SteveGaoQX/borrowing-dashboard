@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 from ..compare import anchor_positions, comparison_summary
 from ..register import MethodRegister, UnknownMethod
+from ..schemas import ENDPOINT_QUANTITIES
 from .tools import ToolCall, ToolSpec
 
 EXPLAIN_PROMPT_PATH = Path(__file__).parent / "prompts" / "explanation_system.md"
@@ -34,8 +35,20 @@ def _summary(est: dict | None) -> dict | None:
 def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
     """The compact, rounded view of a run that the agent explains from; also the universe of numbers it may quote."""
     cur = dataset["current"]; hist = dataset.get("historical", [])
-    arm = lambda a: {"n": a["n"], "x": a["x"], "rate": _r(a["x"] / a["n"]) if a["n"] else None}
-    pooled_n = sum(h["n"] for h in hist); pooled_x = sum(h["x"] for h in hist)
+    endpoint = dataset["endpoint"]["type"]
+    quantities = ENDPOINT_QUANTITIES[endpoint]
+    pooled_n = sum(h["n"] for h in hist)
+    if endpoint == "continuous":
+        arm = lambda a: {"n": a["n"], "mean": _r(a["mean"]), "sd": _r(a["sd"])}
+        hist_rows = [{"study_id": h["study_id"], "n": h["n"], "mean": _r(h["mean"]), "sd": _r(h["sd"])} for h in hist]
+        pooled = {"studies": len(hist), "n": pooled_n, "mean": _r(sum(h["n"] * h["mean"] for h in hist) / pooled_n) if pooled_n else None}
+        position_keys = ("position_control_estimate", "position_decision_probability", "precision_fraction", "ess_position")
+    else:
+        arm = lambda a: {"n": a["n"], "x": a["x"], "rate": _r(a["x"] / a["n"]) if a["n"] else None}
+        hist_rows = [{"study_id": h["study_id"], "n": h["n"], "x": h["x"], "rate": _r(h["x"] / h["n"]) if h["n"] else None} for h in hist]
+        pooled_x = sum(h["x"] for h in hist)
+        pooled = {"studies": len(hist), "n": pooled_n, "x": pooled_x, "rate": _r(pooled_x / pooled_n) if pooled_n else None}
+        position_keys = ("position_p_control", "position_decision_probability", "precision_fraction", "ess_position")
     cfg_by_id = {c["config_id"]: c for c in plan.get("configurations", [])}
     positions = {p["config_id"]: p for p in anchor_positions(results)}
     configurations = []
@@ -46,7 +59,7 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
         configurations.append({
             "config_id": r["config_id"], "method_id": r["method_id"], "role": c.get("role"), "label": c.get("label"),
             "params": c.get("params", {}), "status": r.get("status"), "error": r.get("error"),
-            "estimates": {k: _summary((r.get("estimates") or {}).get(k)) for k in ("p_control", "p_treatment", "risk_difference")},
+            "estimates": {k: _summary((r.get("estimates") or {}).get(k)) for k in quantities},
             "decision_probabilities": [{"name": d.get("name"), "posterior_probability": _r(d.get("posterior_probability"))} for d in r.get("decision_probabilities", []) or []],
             "frequentist_decisions": [{"name": d.get("name"), "p_value": _r(d.get("p_value"))} for d in r.get("frequentist_decisions", []) or []],
             "borrowing": {"weight": {"value": _r((b.get("weight") or {}).get("value")), "definition": (b.get("weight") or {}).get("definition"), "note": (b.get("weight") or {}).get("note")},
@@ -54,16 +67,15 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
                           "conflict_diagnostics": {k: _r(v) for k, v in (b.get("conflict_diagnostics") or {}).items() if isinstance(v, (int, float, str))},
                           # common currency across methods (same definitions for every configuration; see get_method_doc / compare.py)
                           "comparison": {k: _r(v) for k, v in comparison_summary(r).items()},
-                          "anchor_position": {k: _r(pos.get(k)) for k in ("position_p_control", "position_decision_probability", "precision_fraction", "ess_position")}},
+                          "anchor_position": {k: _r(pos.get(k)) for k in position_keys}},
             "warnings": r.get("warnings", []),
         })
     return {
         "request": plan.get("request", {}).get("text"),
         "estimand": {"quantities": plan.get("estimand", {}).get("quantities"), "credible_level": plan.get("execution", {}).get("credible_level")},
         "decision_rules": plan.get("decision_rules", []),
-        "dataset": {"current": {"treatment": arm(cur["treatment"]), "control": arm(cur["control"])},
-                    "historical": [{"study_id": h["study_id"], "n": h["n"], "x": h["x"], "rate": _r(h["x"] / h["n"]) if h["n"] else None} for h in hist],
-                    "pooled_historical": {"studies": len(hist), "n": pooled_n, "x": pooled_x, "rate": _r(pooled_x / pooled_n) if pooled_n else None}},
+        "dataset": {"endpoint": endpoint, "current": {"treatment": arm(cur["treatment"]), "control": arm(cur["control"])},
+                    "historical": hist_rows, "pooled_historical": pooled},
         "configurations": configurations,
         "missing_specifications": plan.get("missing_specifications", []),
         "review_questions": plan.get("review_questions", []),

@@ -1,6 +1,7 @@
 # Power prior with fixed discount a0 (reference engine, closed form).
 # Control prior: Beta(a + sum(a0_h x_h), b + sum(a0_h (n_h - x_h))), then current control data added.
 engine_pp_fixed_analytic <- function(dataset, params, estimand, execution, rules = list()) {
+  if (is_continuous(dataset)) return(engine_pp_fixed_normal(dataset, params, estimand, execution, rules))  # 22_engines_continuous.R
   hc <- hist_counts(dataset)
   a0 <- params$a0
   if (is.null(a0)) stop("PP_FIXED requires params$a0")

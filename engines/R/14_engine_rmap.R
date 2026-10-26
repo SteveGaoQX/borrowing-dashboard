@@ -47,7 +47,8 @@ rmap_robustify <- function(map_mix, robust_weight, robust_mean) {
 # The ELIR ESS that every result reports is undefined when a Beta parameter is below 1 (RBesT::ess refuses it), and the
 # RBesT rule gives one below 1 for every robust_mean other than 0.5. So for the binary endpoint robust_mean is fixed at 0.5
 # (Steve, 2026-10-25): the register allows only 0.5, and this check refuses anything else before the MCMC for callers
-# that bypass the register. A continuous endpoint will reopen the choice.
+# that bypass the register. The continuous endpoint (engine_rmap_rbest_normal) has no such restriction: its robust
+# component is the unit-information normal RBesT builds around robust_mean, whose ELIR ESS is always defined.
 rmap_check_robust_component <- function(robust_weight, robust_mean) {
   if (robust_weight <= 0) return(invisible(TRUE))
   ab <- unname(RBesT::robustify(RBesT::mixbeta(c(1, 1, 1)), weight = robust_weight, mean = robust_mean)[2:3, 2])
@@ -60,6 +61,7 @@ rmap_check_robust_component <- function(robust_weight, robust_mean) {
 }
 
 engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list()) {
+  if (is_continuous(dataset)) return(engine_rmap_rbest_normal(dataset, params, estimand, execution, rules))  # 22_engines_continuous.R
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("RMAP requires at least one historical study")
   w_rob <- params$robust_weight %||% 0.2

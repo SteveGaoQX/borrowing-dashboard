@@ -43,13 +43,24 @@ def validate(obj: Any, name: str) -> None:
         raise SchemaError(f"{name} schema violations: " + "; ".join(errs))
 
 
+# estimand quantities and prior families per endpoint (docs/design/CONTINUOUS_ENDPOINT.md)
+ENDPOINT_QUANTITIES = {"binary": ("p_control", "p_treatment", "risk_difference"),
+                       "continuous": ("mean_control", "mean_treatment", "mean_difference")}
+ENDPOINT_PRIOR = {"binary": "beta", "continuous": "normal"}
+
+
+def endpoint_type(ds: dict) -> str:
+    return ds["endpoint"]["type"]
+
+
 def dataset_semantic_issues(ds: dict) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) for rules the JSON Schema cannot express. Mirrors engines/R/02_validate.R."""
     errors: list[str] = []
     warnings: list[str] = []
+    binary = endpoint_type(ds) == "binary"
 
     def chk(obj: dict, label: str) -> None:
-        if obj["x"] > obj["n"]:
+        if binary and obj["x"] > obj["n"]:
             errors.append(f"{label}: x={obj['x']} exceeds n={obj['n']}")
 
     chk(ds["current"]["treatment"], "current.treatment")
@@ -81,8 +92,9 @@ def participant_level_path(ds: dict, base_dir: Path | None = None) -> Path | Non
 def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str]:
     """Errors in the participant-level records. Mirrors pl_issues() in engines/R/02_validate.R.
 
-    Rejects: missing file or columns, labels outside current/historical and treatment/control, non-0/1 outcomes,
-    missing or non-numeric covariates, historical treatment rows, and counts that disagree with the aggregate view.
+    Rejects: missing file or columns, labels outside current/historical and treatment/control, outcomes that are not 0/1
+    (binary) or not numeric (continuous), missing or non-numeric covariates, historical treatment rows, and records that
+    disagree with the aggregate view (counts for binary; n, mean and sd to 1e-6 relative for continuous).
     """
     import pandas as pd  # local import: the rest of the module stays dependency-light
 
@@ -106,8 +118,11 @@ def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str
         errors.append("participant_level: source must be 'current' or 'historical'")
     if not arm.isin(["treatment", "control"]).all():
         errors.append("participant_level: arm must be 'treatment' or 'control'")
-    if not y.isin([0, 1]).all():
+    binary = endpoint_type(ds) == "binary"
+    if binary and not y.isin([0, 1]).all():
         errors.append("participant_level: outcome must be 0/1 with no missing values")
+    if not binary and (y.isna().any() or not pd.api.types.is_numeric_dtype(y)):
+        errors.append("participant_level: outcome must be numeric with no missing values (continuous endpoint)")
     for c in cols["covariates"]:
         if df[c].isna().any():
             errors.append(f"participant_level: covariate {c!r} has {int(df[c].isna().sum())} missing value(s)")
@@ -119,9 +134,17 @@ def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str
         return errors
 
     def agree(mask, agg: dict, label: str) -> None:
-        n, x = int(mask.sum()), int(y[mask].sum())
-        if (n, x) != (agg["n"], agg["x"]):
-            errors.append(f"participant_level: {label} has n={n}, x={x} but the aggregate view says n={agg['n']}, x={agg['x']}")
+        if binary:
+            n, x = int(mask.sum()), int(y[mask].sum())
+            if (n, x) != (agg["n"], agg["x"]):
+                errors.append(f"participant_level: {label} has n={n}, x={x} but the aggregate view says n={agg['n']}, x={agg['x']}")
+            return
+        v = y[mask].astype(float)
+        n, m, s = int(mask.sum()), float(v.mean()) if mask.any() else float("nan"), float(v.std(ddof=1)) if mask.sum() > 1 else float("nan")
+        close = lambda a, b: abs(a - b) <= 1e-6 * max(1.0, abs(b))
+        if n != agg["n"] or not close(m, agg["mean"]) or not close(s, agg["sd"]):
+            errors.append(f"participant_level: {label} has n={n}, mean={m:.6g}, sd={s:.6g} but the aggregate view says "
+                          f"n={agg['n']}, mean={agg['mean']}, sd={agg['sd']}")
 
     agree((src == "current") & (arm == "treatment"), ds["current"]["treatment"], "current treatment")
     agree((src == "current") & (arm == "control"), ds["current"]["control"], "current control")
@@ -133,8 +156,12 @@ def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str
             errors.append(f"participant_level: historical study id(s) not in the aggregate view: {', '.join(sorted(extra))}")
         for h in hist:
             agree((src == "historical") & (df[cols["study"]].astype(str) == h["study_id"]), h, f"historical study {h['study_id']}")
-    else:
+    elif binary:
         agree(src == "historical", {"n": sum(h["n"] for h in hist), "x": sum(h["x"] for h in hist)}, "historical (all studies)")
+    elif len(hist) == 1:
+        agree(src == "historical", hist[0], f"historical study {hist[0]['study_id']}")
+    else:
+        errors.append("participant_level: with a continuous endpoint and several historical studies the records need a study column")
     return errors
 
 
@@ -149,6 +176,22 @@ def check_dataset(ds: dict, base_dir: Path | None = None) -> list[str]:
     if errors:
         raise SchemaError("dataset errors: " + "; ".join(errors))
     return warnings
+
+
+def estimand_endpoint_issues(plan: dict, endpoint: str) -> list[str]:
+    """Quantities, decision rules and prior families must belong to the dataset's endpoint (binary: rates and the risk
+    difference with Beta priors; continuous: means and the mean difference with normal priors)."""
+    allowed = ENDPOINT_QUANTITIES.get(endpoint, ())
+    est = plan.get("estimand", {})
+    errors = [f"estimand quantity {q!r} does not belong to a {endpoint} endpoint (use {', '.join(allowed)})"
+              for q in est.get("quantities", []) if q not in allowed]
+    errors += [f"decision rule {r.get('name')!r} uses {r['quantity']!r}, not a {endpoint} quantity"
+               for r in plan.get("decision_rules", []) if r.get("quantity") not in allowed]
+    for key in ("treatment_prior", "control_vague_prior"):
+        dist = (est.get(key) or {}).get("dist")
+        if dist and dist != ENDPOINT_PRIOR.get(endpoint):
+            errors.append(f"estimand.{key} is a {dist} prior; a {endpoint} endpoint needs a {ENDPOINT_PRIOR.get(endpoint)} prior")
+    return errors
 
 
 def plan_semantic_issues(plan: dict) -> list[str]:

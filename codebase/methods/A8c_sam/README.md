@@ -52,7 +52,7 @@ RBesT 1.11-0. Both binaries were built under R 4.5.2 and load in R 4.5.1 with a 
 
 ## Endpoint gaps
 
-- **Continuous:** package supports it (`normMix`); no platform adapter and no validation run yet.
+- **Continuous:** platform adapter since 2026-10-26 (`engine_sam_samprior_normal`, engines/R/22_engines_continuous.R, SAMprior `normMix`), checked in test-continuous.R (weight = `SAM_weight` and the closed-form LRT, also from raw records; prior = `SAM_prior`; posterior = `postmix`); paper Table 2 not reproduced yet.
 - **Survival:** exponential (constant hazard) only, via `gammaMix` with `likelihood = "exp"`; `get_OC` returns the string
   "Unknown density" for gammaMix (review table §2). Supporting Information Web Appendix D + Table S4 define the exponential
   case; PWE is one sentence, Weibull/AFT nowhere (tier iii, `platform_todo_detail.md` T6-3). Package vague component is
@@ -65,5 +65,5 @@ RBesT 1.11-0. Both binaries were built under R 4.5.2 and load in R 4.5.1 with a 
 1. Save the binary runs under `runs/` (input.json, params.json, expected.json, actual.json, CHECK.md) — see `runs/README.md`.
 2. T3-3: reproduce Supporting Information Table S4 (exponential survival) with `SAM_weight.gammaMix`.
 3. T3-4: count endpoint through `gammaMix` with a Poisson `nf.prior`; document the default-path failure.
-4. Continuous adapter + reproduction of paper Table 2 (normal endpoint).
+4. Reproduce paper Table 2 (normal endpoint) with the continuous adapter (adapter done 2026-10-26; needs a continuous OC run, e.g. SAMprior `get_OC`).
 5. Operating characteristics must be simulated (weight is data-dependent); `get_OC`/`eval_oc_bin_2arm` cover binary/continuous only.

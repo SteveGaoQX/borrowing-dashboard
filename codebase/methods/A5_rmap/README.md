@@ -70,7 +70,7 @@ P(p_t > p_c) = 0.968; gMAP max R-hat 1.003.
 | endpoint | RBesT | gap |
 |---|---|---|
 | binary | ✓ (platform engine, validated vs vignette) | none |
-| continuous | ✓ (`family = gaussian`, known sigma) | engine wired for binary only |
+| continuous | ✓ (`family = gaussian`, known sigma) | none since 2026-10-26: `engine_rmap_rbest_normal` (engines/R/22_engines_continuous.R) runs the RBesT normal-endpoint article (Crohn) equal to the direct RBesT calls (test-continuous.R) |
 | count | ✓ (`family = poisson`); review flags A5 count paper side as unverified ([21], [22] paywalled) | engine binary only |
 | survival | ◐ approximations only | **no package has a censored-likelihood rMAP**. Three separate gaps (review §3): (a) PWE rMAP — port Roychoudhury & Neuenschwander 2020 Appendix B to JAGS and reproduce journal Table 2 (median 2.01 y EX, 2.51 y EXNEX; do not use the arXiv "2.59 months" misprint); (b) hdbayes-recipe AFT rMAP (port `glm_rmap.R` to `aft.bhm`, ~90 lines); (c) an AFT rMAP in the published sense has no paper |
 

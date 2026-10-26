@@ -186,7 +186,8 @@ class PlanningSession:
         if not self.plan or not self.record:
             return {"checked": False}
         from ..engine.runner import expand_configurations
-        planned = {c["config_id"]: (c["method_id"], self.register.validate_params(c["method_id"], c.get("params"))) for c in expand_configurations(self.plan)}
+        ep = self.dataset["endpoint"]["type"]
+        planned = {c["config_id"]: (c["method_id"], self.register.validate_params(c["method_id"], c.get("params"), ep)) for c in expand_configurations(self.plan)}
         executed = {c["config_id"]: (c["method_id"], c["params"]) for c in self.record.executed_calls}
         mismatches = [cid for cid in set(planned) | set(executed) if planned.get(cid) != executed.get(cid)]
         return {"checked": True, "n_planned": len(planned), "n_executed": len(executed), "mismatches": sorted(mismatches),

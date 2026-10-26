@@ -1,6 +1,8 @@
 # PS-integrated composite likelihood (PSCL; Chen et al. 2020) for control-arm augmentation via psrwe:
 # psrwe_est -> psrwe_borrow -> psrwe_compl -> psrwe_ci. Frequentist: point estimate, SE and Wald confidence interval.
 # The oracle is pscl_reference() (17_reference_pscl.R); the diagnostics below are computed here, not by psrwe.
+# Binary and continuous outcomes share the code: psrwe_compl(outcome_type = ...) changes only the within-stratum SE
+# without borrowing (binomial Wald vs sample sd / sqrt(n)); the estimates are reported as p_* or mean_*.
 
 PSCL_THRESHOLDS <- list(abs_smd = 0.1, stratum_overlap = 0.5, trimmed_fraction = 0.2, min_external_per_stratum = 10)
 
@@ -18,31 +20,35 @@ engine_pscl_psrwe <- function(dataset, params, estimand, execution, rules = list
   alloc <- params$allocation %||% "distance"
   se_m <- params$stderr_method %||% "jk"
   level <- execution$credible_level %||% 0.95
+  cont <- is_continuous(dataset)
+  wald0 <- if (cont) "sample sd / sqrt(n)" else "binomial Wald"
+  q <- if (cont) c("mean_control", "mean_treatment", "mean_difference") else c("p_control", "p_treatment", "risk_difference")
   set.seed(execution$seed)
   ps_obj <- psrwe::psrwe_est(af$frame, v_covs = af$covariates, v_grp = "grp", cur_grp_level = 1, v_arm = "arm",
                              ctl_arm_level = "control", ps_method = "logistic", nstrata = S, trim_ab = "both", stra_ctl_only = TRUE)
   bor <- psrwe::psrwe_borrow(ps_obj, total_borrow = A, method = alloc)
-  fit <- psrwe::psrwe_compl(bor, v_outcome = "y", outcome_type = "binary", stderr_method = se_m)
+  fit <- psrwe::psrwe_compl(bor, v_outcome = "y", outcome_type = if (cont) "continuous" else "binary", stderr_method = se_m)
   fit <- psrwe::psrwe_ci(fit, method_ci = "wald", conf_int = level)
   tb <- fit$Borrow
   borrowed <- tb$N_Borrow > 0
-  se_desc <- if (!any(borrowed)) "binomial Wald within stratum (no external information borrowed)" else
-    sprintf("%s within stratum where external controls are borrowed (PS model, strata and borrowing amounts held fixed), binomial Wald elsewhere; strata combined as independent", se_m)
+  se_desc <- if (!any(borrowed)) sprintf("%s within stratum (no external information borrowed)", wald0) else
+    sprintf("%s within stratum where external controls are borrowed (PS model, strata and borrowing amounts held fixed), %s elsewhere; strata combined as independent", se_m, wald0)
   fsum <- function(part, se_method, note) {
     o <- fit[[part]]$Overall_Estimate; ci <- fit$CI[[part]]$Overall_Estimate
     list(estimate = o$Mean, se = o$StdErr, se_method = se_method,
          interval = list(type = "wald_confidence", level = level, lower = ci$Lower, upper = ci$Upper),
          basis = "composite_likelihood", note = note)
   }
-  est <- list(
-    p_control = fsum("Control", se_desc, "stratum composite-likelihood estimates weighted by current-control counts per stratum"),
-    p_treatment = fsum("Treatment", "binomial Wald within stratum", "current treatment arm only; stratum rates weighted by current-treatment counts"),
-    risk_difference = fsum("Effect", paste("stratum treatment-minus-control; SE", se_desc), "stratum differences weighted by current-trial counts per stratum"))
-  diag <- pscl_diagnostics(ps_obj, fit, af$labels, A, alloc, level)
+  est <- setNames(list(
+    fsum("Control", se_desc, "stratum composite-likelihood estimates weighted by current-control counts per stratum"),
+    fsum("Treatment", paste(wald0, "within stratum"), sprintf("current treatment arm only; stratum %s weighted by current-treatment counts", if (cont) "means" else "rates")),
+    fsum("Effect", paste("stratum treatment-minus-control; SE", se_desc), "stratum differences weighted by current-trial counts per stratum")), q)
+  diag <- pscl_diagnostics(ps_obj, fit, af$labels, A, alloc, level, cont)
   warns <- diag$flags
-  gap <- est$risk_difference$estimate - (est$p_treatment$estimate - est$p_control$estimate)
-  if (abs(gap) > 1e-12)
-    warns <- c(warns, sprintf("PSCL weights strata differently for p_control (current controls), p_treatment (current treated) and the risk difference (all current); the reported risk difference differs from p_treatment - p_control by %.4g", gap))
+  gap <- est[[q[3]]]$estimate - (est[[q[2]]]$estimate - est[[q[1]]]$estimate)
+  if (abs(gap) > 1e-12 * max(1, abs(est[[q[3]]]$estimate)))
+    warns <- c(warns, sprintf("PSCL weights strata differently for %s (current controls), %s (current treated) and %s (all current); the reported %s differs from %s - %s by %.4g",
+                              q[1], q[2], q[3], q[3], q[2], q[1], gap))
   if (length(rules))
     warns <- c(warns, "decision rules are posterior probabilities; PSCL is frequentist, so none were computed")
   realised <- sum(tb$N_Borrow)
@@ -59,7 +65,7 @@ engine_pscl_psrwe <- function(dataset, params, estimand, execution, rules = list
 
 # Diagnostics required before a PSCL result is read: per-stratum table, trimming, PS overlap,
 # standardized mean differences (before trimming, after trimming, within strata) and a PS histogram.
-pscl_diagnostics <- function(ps_obj, fit, labels, total_borrow, allocation, level) {
+pscl_diagnostics <- function(ps_obj, fit, labels, total_borrow, allocation, level, continuous = FALSE) {
   d <- ps_obj$data
   ps <- d[["_ps_"]]; grp <- d[["_grp_"]]; arm <- d[["_arm_"]]; st <- as.integer(d[["_strata_"]])
   S <- ps_obj$nstrata
@@ -102,7 +108,8 @@ pscl_diagnostics <- function(ps_obj, fit, labels, total_borrow, allocation, leve
   bad <- Filter(function(r) is.finite(r$within_strata) && abs(r$within_strata) > thr$abs_smd, smd)
   if (length(bad)) flags <- c(flags, sprintf("residual imbalance within strata: %s (|SMD| > %.1f)", paste(vapply(bad, function(r) sprintf("%s %.2f", r$covariate, r$within_strata), ""), collapse = ", "), thr$abs_smd))
   zero <- which(tb$N_Borrow == 0 & (se("Control")$StdErr == 0))
-  if (length(zero)) flags <- c(flags, sprintf("stratum %s: control rate 0 or 1 without borrowing, binomial Wald SE is 0", paste(zero, collapse = ", ")))
+  if (length(zero)) flags <- c(flags, sprintf("stratum %s: %s without borrowing, so its SE is 0", paste(zero, collapse = ", "),
+                                              if (continuous) "all current-control outcomes equal" else "control rate 0 or 1, binomial Wald"))
   list(flags = flags, table = list(
     ps_model = sprintf("logistic regression of current-trial membership on %s (psrwe ps_method = logistic)", paste(unname(labels), collapse = ", ")),
     stratification = sprintf("%d strata at quantiles of the current-control PS; trim_ab = both", S),

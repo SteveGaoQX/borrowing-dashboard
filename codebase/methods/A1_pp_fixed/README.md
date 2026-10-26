@@ -54,7 +54,7 @@ the logit intercept instead of Beta(1, 1)). Runtime under 1 s.
 | Endpoint | Platform engine | Code that exists | Gap |
 |---|---|---|---|
 | binary | ready (closed form + BayesPPD) | BayesPPD, hdbayes, psborrow2, StudyPrior | none |
-| continuous | none | BayesPPD (separate variance per historical dataset), hdbayes, psborrow2, powerprior (common variance) | engine + adapter; the packages fit different variance models (trap 2 in platform_todo_detail.md §5.1) |
+| continuous | ready since 2026-10-26 (closed form, arm sd known: `engine_pp_fixed_normal`, engines/R/22_engines_continuous.R; checked in test-continuous.R) | BayesPPD (separate variance per historical dataset), hdbayes, psborrow2, powerprior (common variance) | none for the engine; a cross-package comparison would need matching variance models (trap 2 in platform_todo_detail.md §5.1) |
 | count | none | BayesPPD (Poisson), hdbayes (poisson GLM) | engine; paper side only GLM-general (no dedicated count application) |
 | survival | none | hdbayes (PWE, AFT, cure; CmdStan), BayesPPDSurv (PWE), psborrow2 (Exp, WeibPH, PWE) | engine; Rockfish for hdbayes / psborrow2; BayesPPDSurv borrows on the treatment effect by default |
 
@@ -64,6 +64,6 @@ the logit intercept instead of Beta(1, 1)). Runtime under 1 s.
   comparison (hdbayes, BayesPPD, psborrow2) at a0 ∈ {0, .25, .5, .75, 1}; C8 needs CmdStan (Rockfish or any computer with CmdStan).
 - T3-7: psborrow2 `borrowing_fixed_power_prior('ext', w)` vs `borrowing_full('ext')` + weight column (Rockfish).
 - Run the hdbayes block of `smoke_test.R` on Rockfish and record the result.
-- Add continuous / count engines (closed form exists for normal known variance and Poisson-Gamma).
+- Add a count engine (Poisson-Gamma closed form); the continuous engine (normal, known variance) was added 2026-10-26.
 - Reclassify `PowerPriorEAP_Polak` to B1 (or park it) in `codebase/packages/INDEX.csv` — not done here (outside this folder).
 - Formalize `runs/` (see `runs/README.md`).

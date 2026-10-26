@@ -75,6 +75,15 @@
         },
         "risk_difference": {
           "$ref": "#/$defs/summary"
+        },
+        "mean_control": {
+          "$ref": "#/$defs/summary"
+        },
+        "mean_treatment": {
+          "$ref": "#/$defs/summary"
+        },
+        "mean_difference": {
+          "$ref": "#/$defs/summary"
         }
       }
     },
@@ -138,7 +147,8 @@
                   "elir",
                   "moment",
                   "morita",
-                  "historical_n_pooled"
+                  "historical_n_pooled",
+                  "normal_precision_sigma_ref"
                 ]
               },
               "note": {
@@ -197,9 +207,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "weight",
-              "a",
-              "b"
+              "weight"
             ],
             "properties": {
               "weight": {
@@ -213,8 +221,30 @@
               },
               "component": {
                 "type": "string"
+              },
+              "mean": {
+                "type": "number"
+              },
+              "sd": {
+                "type": "number",
+                "exclusiveMinimum": 0
               }
-            }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "a",
+                  "b"
+                ]
+              },
+              {
+                "required": [
+                  "mean",
+                  "sd"
+                ]
+              }
+            ],
+            "description": "Beta component {weight, a, b} for a binary endpoint, normal component {weight, mean, sd} for a continuous one"
           }
         },
         "comparison": {
@@ -222,7 +252,7 @@
             "object",
             "null"
           ],
-          "description": "Common currency across methods (engines/R/21_comparison_metrics.R): ELIR ESS of the effective control prior and Box's prior-predictive tails of the current control count. Absent when the engine has no Beta-mixture effective prior.",
+          "description": "Common currency across methods (engines/R/21_comparison_metrics.R): ELIR ESS of the effective control prior and Box's prior-predictive tails of the current control count (binary) or mean (continuous). Absent when the engine has no Beta- or normal-mixture effective prior.",
           "additionalProperties": false,
           "properties": {
             "effective_control_prior_definition": {
@@ -250,8 +280,6 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "x_control",
-                "n_control",
                 "p_lower",
                 "p_upper",
                 "p_two_sided",
@@ -284,14 +312,41 @@
                 },
                 "definition": {
                   "type": "string"
+                },
+                "mean_control": {
+                  "type": "number"
+                },
+                "se_control": {
+                  "type": "number"
+                },
+                "expected_mean": {
+                  "type": "number"
                 }
-              }
+              },
+              "oneOf": [
+                {
+                  "required": [
+                    "x_control",
+                    "n_control"
+                  ]
+                },
+                {
+                  "required": [
+                    "mean_control",
+                    "se_control"
+                  ]
+                }
+              ]
             },
             "note": {
               "type": "string"
             },
             "full_pooling_ess_elir": {
               "type": "number"
+            },
+            "sigma_ref": {
+              "type": "number",
+              "description": "continuous endpoint: reference SD (the current-control sd); every continuous ESS is in units of patients with this SD"
             }
           }
         }
@@ -348,6 +403,13 @@
             "number",
             "null"
           ]
+        },
+        "mc_se_mean_difference": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Monte Carlo SE of the posterior mean of mean_difference (continuous endpoint)"
         },
         "executed_on": {
           "enum": [

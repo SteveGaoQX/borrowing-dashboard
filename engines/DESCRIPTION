@@ -6,8 +6,8 @@ Authors@R: c(person("Qiuxin", "Gao", role = c("aut", "cre"), email = "qgao13@jh.
              person("Lang", "Lang", role = "aut"),
              person("Sijia", "Zhu", role = "aut"))
 Description: Version-pinned adapters that run historical-control borrowing
-    methods for a binary endpoint in a two-arm trial and return one common
-    result schema. Reference implementations (closed form, quadrature) sit
+    methods for a binary or continuous endpoint in a two-arm trial and return
+    one common result schema. Reference implementations (closed form, quadrature) sit
     next to package engines (RBesT, BayesPPD, NPP, SAMprior, psrwe) and are
     the oracle of the numerical validation suite.
 License: MIT + file LICENSE

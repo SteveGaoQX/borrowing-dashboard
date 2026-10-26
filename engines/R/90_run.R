@@ -1,4 +1,16 @@
 # Dispatcher: one configuration envelope + one dataset -> one result (common schema).
+
+# Methods with a continuous-endpoint engine (stage 1, docs/design/CONTINUOUS_ENDPOINT.md); every other method refuses a
+# continuous dataset here instead of failing somewhere inside a binary engine.
+CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL")
+
+check_continuous_engine <- function(method_id, params) {
+  if (!(method_id %in% CONTINUOUS_METHODS))
+    stop(sprintf("method '%s' has no engine for a continuous endpoint yet (continuous: %s)", method_id, paste(CONTINUOUS_METHODS, collapse = ", ")), call. = FALSE)
+  if (identical(method_id, "PP_FIXED") && !identical(params$engine %||% "analytic", "analytic"))
+    stop(sprintf("PP_FIXED engine '%s' has no continuous-endpoint path; use engine 'analytic'", params$engine), call. = FALSE)
+  invisible(TRUE)
+}
 run_configuration <- function(envelope, dataset) {
   cfg <- envelope$config
   est <- envelope$estimand
@@ -12,6 +24,7 @@ run_configuration <- function(envelope, dataset) {
       if (!v$ok) stop(paste(v$errors, collapse = "; "))
       # dataset-level warnings belong to the dataset view; keep only engine warnings on the result
       params <- cfg$params %||% list()
+      if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       out <- switch(cfg$method_id,
         NO_BORROW = engine_pp_fixed_analytic(dataset, list(a0 = 0), est, exec, rules),
         FULL_POOL = engine_pp_fixed_analytic(dataset, list(a0 = 1), est, exec, rules),
@@ -45,8 +58,9 @@ run_configuration <- function(envelope, dataset) {
     # NO_BORROW ignores historical data by construction; say so explicitly.
     if (identical(cfg$method_id, "NO_BORROW")) res$borrowing$weight <- list(value = 0, definition = "none", note = "historical data not used")
     # Common currency across methods (21_comparison_metrics.R): ELIR ESS of the effective control prior and the
-    # prior-predictive tail of the current control count. Absent when the engine has no Beta-mixture effective prior.
-    cmp <- tryCatch(comparison_block(res$borrowing %||% list(), dataset, est), error = function(e) {
+    # prior-predictive tail of the current control count (binary) or mean (continuous). Absent when the engine has no
+    # mixture effective prior (Beta for binary, normal for continuous).
+    cmp <- tryCatch((if (is_continuous(dataset)) comparison_block_normal else comparison_block)(res$borrowing %||% list(), dataset, est), error = function(e) {
       warns <<- c(warns, paste("comparison metrics not computed:", conditionMessage(e))); NULL })
     if (!is.null(cmp)) res$borrowing$comparison <- cmp
   }
@@ -72,6 +86,8 @@ run_configuration <- function(envelope, dataset) {
       package_versions = package_versions(),
       timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
       runtime_s = as.numeric(difftime(Sys.time(), t0, units = "secs")),
-      mc_se_mean_risk_difference = res$mc_se_mean_rd))
+      mc_se_mean_risk_difference = if (!is_continuous(dataset)) res$mc_se_mean_rd,
+      mc_se_mean_difference = if (is_continuous(dataset)) res$mc_se_mean_rd))
+  result$provenance <- result$provenance[!vapply(result$provenance, is.null, logical(1))]
   result[!vapply(result, is.null, logical(1))]
 }

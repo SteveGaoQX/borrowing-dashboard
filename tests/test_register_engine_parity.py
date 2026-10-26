@@ -30,8 +30,8 @@ def _engine_reads(*functions: tuple[str, str]) -> set[str]:
     return set().union(*(READ.findall(_function_body((ENGINE_R / f).read_text(), fn)) for f, fn in functions))
 
 
-def _schema_params(method_id: str) -> set[str]:
-    return set(MethodRegister().get(method_id).params_schema["properties"])
+def _schema_params(method_id: str, endpoint: str | None = None) -> set[str]:
+    return set(MethodRegister().get(method_id).params_schema_for(endpoint)["properties"])
 
 
 def test_rmap_register_parameters_equal_engine_reads():
@@ -60,10 +60,32 @@ def test_intercept_prior_sd_is_validated():
 
 def test_robust_mean_is_fixed_at_one_half_for_binary():
     # Another centre gives a robust component with a Beta parameter below 1, where the ELIR ESS is undefined, so Steve
-    # fixed it at 0.5, i.e. Beta(1, 1), for the binary endpoint (2026-10-25); a continuous endpoint will reopen it.
+    # fixed it at 0.5, i.e. Beta(1, 1), for the binary endpoint (2026-10-25); the continuous endpoint has its own, free
+    # robust_mean (test_continuous_robust_mean_is_free_and_binary_names_are_refused below).
     reg = MethodRegister()
     assert reg.validate_params("RMAP", {})["robust_mean"] == 0.5
     assert reg.validate_params("RMAP", {"robust_mean": 0.5})["robust_mean"] == 0.5
     for bad in (0.3, 0.7, 0.4999):
         with pytest.raises(ParamError):
             reg.validate_params("RMAP", {"robust_mean": bad})
+
+
+# Continuous endpoint (docs/design/CONTINUOUS_ENDPOINT.md): the engines in 22_engines_continuous.R read the parameters of
+# params_schema_by_endpoint.continuous, and the binary entry points hand over to them without reading any parameter.
+def test_continuous_register_parameters_equal_engine_reads():
+    assert _engine_reads(("22_engines_continuous.R", "engine_pp_fixed_normal")) == _schema_params("PP_FIXED", "continuous")
+    assert _engine_reads(("22_engines_continuous.R", "engine_rmap_rbest_normal"),
+                         ("22_engines_continuous.R", "fit_map_mixture_normal")) == _schema_params("RMAP", "continuous")
+    reads = _engine_reads(("22_engines_continuous.R", "engine_sam_samprior_normal"), ("22_engines_continuous.R", "fit_map_mixture_normal"))
+    schema = _schema_params("SAM", "continuous")
+    assert schema <= reads, schema - reads
+    assert reads - schema == {"n_components", "mcmc"}   # the same MAP-branch settings the binary SAM entry leaves out
+
+
+def test_continuous_robust_mean_is_free_and_binary_names_are_refused():
+    reg = MethodRegister()
+    assert reg.validate_params("RMAP", {"robust_mean": -50}, "continuous")["robust_mean"] == -50
+    assert reg.validate_params("RMAP", {}, "continuous") == {"robust_weight": 0.2, "robust_n": 1, "n_components": 3}
+    for bad in ({"beta_prior_sd": 2}, {"robust_n": 0}, {"tau_prior": {"dist": "HalfNormal", "scale": 0}}):
+        with pytest.raises(ParamError):
+            reg.validate_params("RMAP", bad, "continuous")

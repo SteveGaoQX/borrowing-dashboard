@@ -33,7 +33,19 @@ try:
 except Exception:
     pass
 REGISTER = MethodRegister()
-DATASETS = {p.stem: p for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json"))}
+
+
+def _endpoint_type(path: Path) -> str | None:
+    try:
+        return json.loads(path.read_text())["endpoint"]["type"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+# The pages are written for the binary endpoint (counts, rates, risk difference). Continuous datasets run through the
+# runner, the agent and the R engines, but stay out of the picker until the pages learn means
+# (docs/design/CONTINUOUS_ENDPOINT.md, stage 2).
+DATASETS = {p.stem: p for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json")) if _endpoint_type(p) == "binary"}
 # Parameters that the Results page can vary on a slider: method -> {param: (min, max, step, label)}
 SENS_PARAMS = {"PP_FIXED": {"a0": (0.0, 1.0, 0.05, "discount a0")}, "RMAP": {"robust_weight": (0.0, 1.0, 0.05, "robust (vague) weight")},
                "SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")}, "TEST_THEN_POOL": {"alpha_test": (0.005, 0.3, 0.005, "test level alpha")},
@@ -313,7 +325,7 @@ def server(input, output, session):
     def _example_plan():
         ds = req(dataset())
         s = PlanningSession(ds, _NullBackend(), REGISTER, dataset_dir=dataset_dir())
-        s.plan = example_plan(ds, clinical_margin=0.15, dataset_dir=dataset_dir())
+        s.plan = example_plan(ds, dataset_dir=dataset_dir())  # margin: 0.15 for binary, sigma_ref / 2 for continuous
         plan_session.set(s); record_rv.set(None); bump()
         ui.notification_show("Example plan loaded (deterministic, no agent). Review it, then confirm to run.", duration=6)
 

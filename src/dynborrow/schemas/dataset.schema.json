@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dynborrow/dataset.schema.json",
   "title": "BorrowingDataset",
-  "description": "Current two-arm trial counts plus historical/external control counts for one binary endpoint. x <= n is checked by code, not by the schema.",
+  "description": "Current two-arm trial data plus historical/external control data for one endpoint: counts {n, x} for a binary endpoint, summaries {n, mean, sd} for a continuous one (the arm SD is treated as known). x <= n is checked by code, not by the schema.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "dataset_id", "endpoint", "design", "current", "historical", "provenance"],
@@ -13,7 +13,7 @@
     "endpoint": {
       "type": "object", "additionalProperties": false, "required": ["type", "name"],
       "properties": {
-        "type": {"enum": ["binary"]},
+        "type": {"enum": ["binary", "continuous"]},
         "name": {"type": "string", "minLength": 1},
         "definition": {"type": "string"},
         "direction": {"enum": ["higher_is_better", "lower_is_better"], "default": "higher_is_better"},
@@ -31,13 +31,13 @@
     "current": {
       "type": "object", "additionalProperties": false, "required": ["treatment", "control"],
       "properties": {
-        "treatment": {"$ref": "#/$defs/binomial_count"},
-        "control": {"$ref": "#/$defs/binomial_count"}
+        "treatment": {"type": "object", "description": "binomial_count (binary) or normal_summary (continuous); see allOf"},
+        "control": {"type": "object", "description": "binomial_count (binary) or normal_summary (continuous); see allOf"}
       }
     },
     "historical": {
       "type": "array",
-      "items": {"$ref": "#/$defs/historical_study"}
+      "description": "historical_study (binary) or historical_study_continuous items; see allOf"
     },
     "participant_level": {
       "description": "Optional participant-level records for covariate-aware routes. Required by propensity-score methods.",
@@ -53,7 +53,7 @@
             "id": {"type": "string"},
             "source": {"type": "string", "description": "column with values current / historical"},
             "arm": {"type": "string", "description": "column with values treatment / control"},
-            "outcome": {"type": "string", "description": "0/1 column"},
+            "outcome": {"type": "string", "description": "0/1 column (binary) or numeric column (continuous)"},
             "covariates": {"type": "array", "items": {"type": "string"}, "minItems": 1},
             "study": {"type": "string", "description": "optional column of study ids; historical rows must match historical[].study_id"}
           }
@@ -75,6 +75,11 @@
             "p_treatment": {"type": "number", "minimum": 0, "maximum": 1},
             "historical_p": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}},
             "risk_difference": {"type": "number", "minimum": -1, "maximum": 1},
+            "mean_control": {"type": "number"},
+            "mean_treatment": {"type": "number"},
+            "mean_difference": {"type": "number"},
+            "historical_mean": {"type": "array", "items": {"type": "number"}},
+            "sigma": {"type": "number", "exclusiveMinimum": 0, "description": "continuous: outcome SD used by the generator"},
             "estimand": {"type": "string", "description": "which population the true rates are marginal over"},
             "method": {"type": "string", "description": "how the truth was computed"},
             "scenario": {"type": "string"}
@@ -84,7 +89,38 @@
       }
     }
   },
+  "allOf": [
+    {
+      "if": {"properties": {"endpoint": {"properties": {"type": {"const": "continuous"}}, "required": ["type"]}}, "required": ["endpoint"]},
+      "then": {"properties": {"current": {"properties": {"treatment": {"$ref": "#/$defs/normal_summary"}, "control": {"$ref": "#/$defs/normal_summary"}}},
+                              "historical": {"items": {"$ref": "#/$defs/historical_study_continuous"}}}},
+      "else": {"properties": {"current": {"properties": {"treatment": {"$ref": "#/$defs/binomial_count"}, "control": {"$ref": "#/$defs/binomial_count"}}},
+                              "historical": {"items": {"$ref": "#/$defs/historical_study"}}}}
+    }
+  ],
   "$defs": {
+    "normal_summary": {
+      "type": "object", "additionalProperties": false, "required": ["n", "mean", "sd"],
+      "properties": {
+        "n": {"type": "integer", "minimum": 2},
+        "mean": {"type": "number"},
+        "sd": {"type": "number", "exclusiveMinimum": 0, "description": "observed SD of the outcome in the arm; treated as the known sampling SD"}
+      }
+    },
+    "historical_study_continuous": {
+      "type": "object", "additionalProperties": false, "required": ["study_id", "arm", "n", "mean", "sd"],
+      "properties": {
+        "study_id": {"type": "string", "minLength": 1},
+        "arm": {"const": "control"},
+        "n": {"type": "integer", "minimum": 2},
+        "mean": {"type": "number"},
+        "sd": {"type": "number", "exclusiveMinimum": 0},
+        "label": {"type": "string"},
+        "year": {"type": ["integer", "null"]},
+        "source": {"type": "string"},
+        "endpoint_definition_matches": {"type": ["boolean", "null"], "description": "null = not checked"}
+      }
+    },
     "binomial_count": {
       "type": "object", "additionalProperties": false, "required": ["n", "x"],
       "properties": {

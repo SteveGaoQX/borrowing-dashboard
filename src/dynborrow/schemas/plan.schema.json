@@ -94,15 +94,33 @@
             "enum": [
               "p_control",
               "p_treatment",
-              "risk_difference"
+              "risk_difference",
+              "mean_control",
+              "mean_treatment",
+              "mean_difference"
             ]
           }
         },
         "treatment_prior": {
-          "$ref": "#/$defs/beta_prior"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/beta_prior"
+            },
+            {
+              "$ref": "#/$defs/normal_prior"
+            }
+          ],
+          "description": "Beta prior for a binary endpoint, normal prior for a continuous one (on the outcome mean)"
         },
         "control_vague_prior": {
-          "$ref": "#/$defs/beta_prior",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/beta_prior"
+            },
+            {
+              "$ref": "#/$defs/normal_prior"
+            }
+          ],
           "description": "used by the no-borrowing anchor and as the vague component of robust/mixture priors unless a method overrides it"
         },
         "clinical_margin": {
@@ -110,7 +128,7 @@
             "number",
             "null"
           ],
-          "description": "risk-difference margin used by decision rules and SAM; null if not specified"
+          "description": "margin on the scale of the endpoint's effect (risk difference for binary, mean difference for continuous) used by decision rules and SAM; null if not specified"
         }
       }
     },
@@ -175,7 +193,10 @@
             "enum": [
               "p_control",
               "p_treatment",
-              "risk_difference"
+              "risk_difference",
+              "mean_control",
+              "mean_treatment",
+              "mean_difference"
             ]
           },
           "direction": {
@@ -369,6 +390,27 @@
           "exclusiveMinimum": 0
         },
         "b": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "normal_prior": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dist",
+        "mean",
+        "sd"
+      ],
+      "properties": {
+        "dist": {
+          "const": "normal"
+        },
+        "mean": {
+          "type": "number"
+        },
+        "sd": {
           "type": "number",
           "exclusiveMinimum": 0
         }

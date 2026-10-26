@@ -16,7 +16,7 @@ from .. import ENGINES_DIR, RUNS_DIR
 from ..compare import anchor_positions
 from ..provenance import config_hash, dataset_hash, plan_hash
 from ..register import MethodRegister
-from ..schemas import check_dataset, check_plan, participant_level_path, schema_errors
+from ..schemas import check_dataset, check_plan, estimand_endpoint_issues, participant_level_path, schema_errors
 from .remote import RockfishConfig, RockfishRunner
 
 RSCRIPT = shutil.which("Rscript") or "/usr/local/bin/Rscript"
@@ -76,6 +76,10 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
     blocking = [m for m in plan.get("missing_specifications", []) if m.get("blocking", True)]
     if blocking:
         raise ExecutionRefused("gate: plan has blocking missing specifications: " + "; ".join(m["field"] for m in blocking))
+    endpoint = dataset["endpoint"]["type"]
+    mismatch = estimand_endpoint_issues(plan, endpoint)
+    if mismatch:
+        raise ExecutionRefused("gate: estimand does not match the dataset's endpoint: " + "; ".join(mismatch))
     for c in expand_configurations(plan):
         m = register.get(c["method_id"])
         if m.status != "ready":
@@ -83,12 +87,14 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
                 notes.append(f"development mode: {c['config_id']} uses {m.method_id} with status validation_pending")
             else:
                 raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id} with status {m.status}; not executable")
-        register.validate_params(m.method_id, c.get("params"))
+        if endpoint not in m.endpoints:
+            raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id}, which has no {endpoint} engine")
+        register.validate_params(m.method_id, c.get("params"), endpoint)
     return notes
 
 
-def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str) -> dict:
-    params = register.validate_params(cfg["method_id"], cfg.get("params"))
+def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str, endpoint: str = "binary") -> dict:
+    params = register.validate_params(cfg["method_id"], cfg.get("params"), endpoint)
     cfg = dict(cfg, params=params)
     return {
         "config": cfg,
@@ -214,7 +220,7 @@ def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, 
     rec = RunRecord(run_id=run_id, plan_id=plan["plan_id"], plan_hash=plan_hash(plan), data_hash=dh,
                     started_at=dt.datetime.now().isoformat(), gate_notes=notes, allow_pending=allow_pending)
     dataset = _snapshot_participant_level(dataset, dataset_dir, run_dir)
-    envelopes = [_envelope(c, plan, register, dh) for c in expand_configurations(plan)]
+    envelopes = [_envelope(c, plan, register, dh, dataset["endpoint"]["type"]) for c in expand_configurations(plan)]
     force = os.environ.get("DYNBORROW_FORCE_SITE")
     sites = [force or register.get(e["config"]["method_id"]).site_for(e["config"]["params"].get("engine")) for e in envelopes]
     _check_sites(sites, rec, run_dir)

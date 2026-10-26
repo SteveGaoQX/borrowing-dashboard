@@ -1,0 +1,107 @@
+{
+ "schema_version": "0.1",
+ "dataset_id": "synthetic_pscl_continuous_imbalanced_v1",
+ "title": "Synthetic participant-level (continuous): covariate imbalance (external shifted 0.5 SD), outcome model shared",
+ "endpoint": {
+  "type": "continuous",
+  "name": "outcome score",
+  "definition": "synthetic continuous outcome (higher is better)",
+  "direction": "higher_is_better"
+ },
+ "design": {
+  "arms": 2,
+  "randomized": true
+ },
+ "current": {
+  "treatment": {
+   "n": 100,
+   "mean": 24.94813709,
+   "sd": 7.652062757169398
+  },
+  "control": {
+   "n": 50,
+   "mean": 21.80204818,
+   "sd": 6.589233775410203
+  }
+ },
+ "historical": [
+  {
+   "study_id": "EXT1",
+   "arm": "control",
+   "n": 300,
+   "mean": 22.207132243333334,
+   "sd": 7.3683659083751545,
+   "endpoint_definition_matches": true,
+   "source": "synthetic external control (participant-level)"
+  }
+ ],
+ "participant_level": {
+  "path": "synthetic_pscl_continuous_imbalanced_v1.participants.csv",
+  "format": "csv",
+  "columns": {
+   "id": "id",
+   "source": "source",
+   "arm": "arm",
+   "outcome": "outcome",
+   "covariates": [
+    "x1",
+    "x2",
+    "x3",
+    "x4"
+   ],
+   "study": "study"
+  }
+ },
+ "provenance": {
+  "source": "synthetic",
+  "created_at": "2026-10-26",
+  "truth": {
+   "mean_control": 21.55,
+   "mean_treatment": 24.55,
+   "mean_difference": 3.0,
+   "historical_mean": [
+    22.48092127235668
+   ],
+   "sigma": 6.0,
+   "estimand": "marginal outcome means over the current-trial covariate distribution",
+   "method": "closed form (outcome model linear in the covariates); sigma is the residual SD",
+   "scenario": "continuous_imbalanced"
+  },
+  "generator": {
+   "module": "dynborrow.sim.participants",
+   "seed": 3101,
+   "scenario": {
+    "n_treatment": 100,
+    "n_control": 50,
+    "n_external": 300,
+    "b0": 20.0,
+    "beta": [
+     3.0,
+     -2.0,
+     2.0,
+     1.5
+    ],
+    "gamma": 3.0,
+    "ext_shift": 0.5,
+    "ext_scale": 1.0,
+    "outcome_drift": 0.0,
+    "current": {
+     "mean": [
+      0.0,
+      0.0
+     ],
+     "sd": [
+      1.0,
+      1.0
+     ],
+     "prev": [
+      0.4,
+      0.5
+     ]
+    },
+    "outcome": "continuous",
+    "sigma_e": 6.0
+   }
+  }
+ }
+}

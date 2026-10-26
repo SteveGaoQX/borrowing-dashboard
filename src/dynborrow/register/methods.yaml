@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-10-25"
+updated: "2026-10-26"
 changelog:
+  - "2026-10-26: continuous endpoint, stage 1 (docs/design/CONTINUOUS_ENDPOINT.md): NO_BORROW, FULL_POOL, PP_FIXED, SAM and PSCL 1.0 -> 1.1, RMAP 1.1 -> 1.2 gain endpoints [binary, continuous]. Arms are {n, mean, sd} with the sd treated as the known sampling SD; estimand mean_control, mean_treatment, mean_difference with normal priors. RMAP and SAM take their continuous parameters from params_schema_by_endpoint.continuous (RBesT gaussian gMAP, unit-information robust component around robust_mean; SAMprior normal methods). Binary engines and binary results are unchanged"
   - "2026-10-25: RMAP 1.0 -> 1.1 (Steve): the engine reads robust_mean and builds the robust component with RBesT robustify(), Beta(2m, 2(1-m)), instead of copying estimand.control_vague_prior; beta_prior_sd (SD of the MAP intercept prior, default 2) added to the RMAP and SAM params_schema; n_components documented as the upper bound of the AIC choice. A robust_mean other than 0.5 gives a Beta parameter below 1, where RBesT refuses the ELIR ESS, so Steve fixed robust_mean at 0.5 for the binary endpoint (schema const; the engine refuses other values too, as a second guard); a continuous endpoint will reopen it. Every saved plan used robust_mean 0.5 and control_vague_prior Beta(1,1), so no saved result changes"
   - "2026-10-18: DISCOUNT_PRIOR validation_pending -> ready (analytic engine = bayesDP bdpbinomial method fixed; degenerate limits equal PP_FIXED; see validation_evidence)"
   - "2026-10-18: COMMENSURATE validation_pending -> ready (psborrow2/CmdStan cross-check passed on Rockfish, job 32154842; see validation_evidence)"
@@ -13,7 +14,9 @@ changelog:
   - "2026-10-18: TEST_THEN_POOL implementation_needed -> ready (base-R engine, Wilson/Newcombe intervals, reference checks)"
   - "2026-10-17: PSCL implementation_needed -> ready (psrwe adapter v1.0, diagnostics, validation against pscl_reference)"
   - "2026-10-17: NPP, RMAP, SAM promoted validation_pending -> ready after the cross-checks listed under validation_evidence"
-endpoint_scope: binary, two-arm, control response rate and risk difference
+endpoint_scope: >
+  two-arm. binary (control response rate, risk difference) for every ready method; continuous (control mean, mean
+  difference, arm SD treated as known) for NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM and PSCL; survival not yet
 status_definitions:
   ready: adapter exists, numerical validation passed with prespecified tolerance, documented assumptions
   validation_pending: adapter exists or package exists, validation evidence incomplete
@@ -30,61 +33,67 @@ methods:
     name: No borrowing (anchor)
     family: anchor
     review_row: null
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary]
+    endpoints: [binary, continuous]
     model: >
       Control response rate p_c ~ Beta(a, b) vague prior (plan.estimand.control_vague_prior), updated with current
       control data only. Treatment arm Beta prior per plan. Risk difference from independent posteriors.
+      Continuous: control mean mu_c ~ N(m0, s0^2) vague prior updated with the current control mean (arm sd known);
+      mean difference from independent normal posteriors.
     weight_definition: none
-    ess_definition: beta_a_plus_b (a + b of the Beta prior actually used for the control arm)
+    ess_definition: beta_a_plus_b (a + b of the Beta prior actually used for the control arm); continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd)
     data_requirements: {historical_studies: 0, participant_level: false}
     params_schema:
       type: object
       additionalProperties: false
       properties: {}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed-form Beta; a0 = 0"}
-    assumptions: [none beyond independent binomial sampling]
-    validation_evidence: [closed-form; checked against scipy.stats.beta in the Python test-suite]
-    support_boundaries: [binary endpoint only]
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed-form Beta; a0 = 0; continuous: closed-form normal (engine_pp_fixed_normal)"}
+    assumptions: [none beyond independent binomial sampling (binary) or normal sampling of the arm mean with known sd (continuous)]
+    validation_evidence: [closed-form; checked against scipy.stats.beta in the Python test-suite, "continuous: closed-form normal posterior (test-continuous.R, 2026-10-26)"]
+    support_boundaries: [binary and continuous endpoints; no survival]
 
   - method_id: FULL_POOL
     name: Full pooling of historical controls (anchor)
     family: anchor
     review_row: A1
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary]
-    model: Historical control counts added to the current control likelihood with weight 1 (power prior with a0 = 1).
+    endpoints: [binary, continuous]
+    model: >
+      Historical control counts added to the current control likelihood with weight 1 (power prior with a0 = 1).
+      Continuous: every historical arm mean enters with its full precision n_h / sd_h^2.
     weight_definition: a0_fixed (= 1)
-    ess_definition: beta_a_plus_b
+    ess_definition: beta_a_plus_b; continuous normal_precision_sigma_ref
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
       additionalProperties: false
       properties: {}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed-form Beta; a0 = 1"}
-    assumptions: [historical and current control response rates identical]
-    validation_evidence: [closed-form]
-    support_boundaries: [binary endpoint only]
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed-form Beta; a0 = 1; continuous: closed-form normal (engine_pp_fixed_normal)"}
+    assumptions: [historical and current control response rates (binary) or means (continuous) identical]
+    validation_evidence: [closed-form, "continuous: closed-form normal posterior (test-continuous.R, 2026-10-26)"]
+    support_boundaries: [binary and continuous endpoints; no survival]
 
   - method_id: PP_FIXED
     name: Power prior with fixed discount a0
     family: power_prior
     review_row: A1
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary]
+    endpoints: [binary, continuous]
     references:
       - Ibrahim & Chen (2000) Power prior distributions for regression models. Statistical Science 15:46-60.
       - Ibrahim, Chen, Gwon, Chen (2015) The power prior: theory and applications. Statistics in Medicine 34:3724-3749.
     model: >
       pi(p_c | D_h, a0) proportional to L(p_c | D_h)^a0 * Beta(a, b). For binomial data with a common a0 across historical
       studies this is Beta(a + a0 * sum(x_h), b + a0 * sum(n_h - x_h)); the current control data are then added.
+      Continuous (arm sd known): N(m0, s0^2) prior times each historical normal likelihood raised to a0 is normal with
+      precision 1/s0^2 + sum(a0_h n_h / sd_h^2) and the precision-weighted mean; the current control mean is then added.
     weight_definition: a0_fixed (analyst-specified discount in [0, 1]; the same a0 applies to every historical study unless a vector is given)
-    ess_definition: beta_a_plus_b (prior ESS = a + b + a0 * sum(n_h))
+    ess_definition: beta_a_plus_b (prior ESS = a + b + a0 * sum(n_h)); continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd)
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -97,16 +106,29 @@ methods:
             - {type: number, minimum: 0, maximum: 1}
             - {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 1}
         engine: {enum: [analytic, BayesPPD], default: analytic}
+    params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        required: [a0]
+        properties:
+          a0:
+            description: fixed discount; scalar or one value per historical study
+            oneOf:
+              - {type: number, minimum: 0, maximum: 1}
+              - {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 1}
+          engine: {enum: [analytic], default: analytic, description: "the BayesPPD cross-check engine is binary-only here"}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form; reference"}
-      - {name: BayesPPD, package: BayesPPD, function: two.grp.fixed.a0, note: "package engine; cross-check only"}
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form; reference; continuous: engine_pp_fixed_normal"}
+      - {name: BayesPPD, package: BayesPPD, function: two.grp.fixed.a0, note: "package engine; cross-check only; binary"}
     assumptions:
       - the discount is chosen before seeing the current data (not data-adaptive)
       - historical studies are exchangeable with each other up to the discount
     validation_evidence:
       - closed form vs scipy (python) and vs BayesPPD two.grp.fixed.a0 (R) — see engines/tests
       - a0 = 0 reproduces NO_BORROW; a0 = 1 reproduces FULL_POOL
-    support_boundaries: [no covariates, binary only, no treatment-arm borrowing]
+      - "continuous: closed-form normal power prior and posterior, per-study a0, a0 = 0 / 1 equal NO_BORROW / FULL_POOL, prior ESS = sigma_ref^2 / prior variance (test-continuous.R, 2026-10-26)"
+    support_boundaries: [no covariates, binary or continuous (arm sd known), no treatment-arm borrowing]
 
   - method_id: NPP
     name: Normalized power prior (random a0)
@@ -149,9 +171,9 @@ methods:
     name: Meta-analytic-predictive (MAP) prior, optionally robustified
     family: hierarchical
     review_row: A5
-    version: "1.1"
+    version: "1.2"
     status: ready
-    endpoints: [binary]
+    endpoints: [binary, continuous]
     references:
       - Neuenschwander, Capkun-Niggli, Branson, Spiegelhalter (2010) Summarizing historical information on controls in clinical trials. Clinical Trials 7:5-18.
       - Schmidli, Gsteiger, Roychoudhury, O'Hagan, Spiegelhalter, Neuenschwander (2014) Robust meta-analytic-predictive priors in clinical trials with historical control information. Biometrics 70:1023-1032.
@@ -160,8 +182,12 @@ methods:
       logit(p_h) ~ N(mu, tau^2) across historical studies; the MAP prior is the predictive distribution of a new study's
       control rate, approximated by a Beta mixture (RBesT::automixfit). Robust MAP adds a vague Beta component with a
       prespecified weight w_robust so that the prior down-weights itself under prior-data conflict.
+      Continuous (RBesT normal-endpoint article): historical arm means with standard errors sd_h / sqrt(n_h), normal
+      random effects mu_h ~ N(mu, tau^2) (RBesT gMAP family = gaussian), normal-mixture MAP prior; the robust component is
+      the unit-information normal N(robust_mean, sigma_h^2 / robust_n) RBesT robustify() builds, with sigma_h =
+      sqrt(sum n_h / sum(1 / se_h^2)), RBesT's reference scale of the fit.
     weight_definition: rmap_prespecified_informative_weight (1 - w_robust, fixed before data) and rmap_posterior_informative_weight (updated mixture weight after current data); these are different quantities and are reported separately
-    ess_definition: elir (default), moment, morita — all three reported, never averaged
+    ess_definition: elir (default), moment, morita — all three reported, never averaged; continuous in patients with SD sigma_h (RBesT's reference scale of the MAP fit); the cross-method comparison block uses the current-control sd
     data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: false}
     params_schema:
       type: object
@@ -169,33 +195,49 @@ methods:
       properties:
         tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, default: {dist: HalfNormal, scale: 0.5}}
         robust_weight: {type: number, minimum: 0, maximum: 1, default: 0.2, description: "weight of the vague component; 0 = plain MAP"}
-        robust_mean: {type: number, const: 0.5, default: 0.5, description: "centre m of the vague (robust) component, built by RBesT robustify(): Beta(2m, 2(1-m)). Fixed at 0.5 for the binary endpoint, which gives the uniform Beta(1, 1): every other centre gives a Beta parameter below 1, where the ELIR ESS that every result reports is undefined (Steve, 2026-10-25; to be reopened with a continuous endpoint). Unused when robust_weight = 0"}
+        robust_mean: {type: number, const: 0.5, default: 0.5, description: "centre m of the vague (robust) component, built by RBesT robustify(): Beta(2m, 2(1-m)). Fixed at 0.5 for the binary endpoint, which gives the uniform Beta(1, 1): every other centre gives a Beta parameter below 1, where the ELIR ESS that every result reports is undefined (Steve, 2026-10-25). The continuous endpoint has its own, free robust_mean (params_schema_by_endpoint.continuous). Unused when robust_weight = 0"}
         beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "SD of the normal prior N(0, sd^2) on the MAP intercept mu, the mean control rate on the logit scale (RBesT gMAP beta.prior); 2 is the RBesT default for binary data, about one patient's information at p = 0.5; matters with few historical studies or rare events"}
         n_components: {type: integer, minimum: 1, maximum: 4, default: 3, description: "maximum number of Beta components in the mixture approximation of the MAP prior: RBesT automixfit fits 1..n_components components and keeps the lowest AIC (penalty k = 6, favours fewer components); the number used is reported as conflict_diagnostics.n_mixture_components_map"}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
+    params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        properties:
+          tau_prior: {type: object, additionalProperties: false, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, description: "between-study SD prior in outcome units; default HalfNormal(sigma_h / 2), the conservative choice of the RBesT article (sigma_h = sqrt(sum n_h / sum(1 / se_h^2)))"}
+          robust_weight: {type: number, minimum: 0, maximum: 1, default: 0.2, description: "weight of the robust component; 0 = plain MAP"}
+          robust_mean: {type: number, description: "centre of the robust component N(robust_mean, sigma_h^2 / robust_n); default the MAP prior mean (RBesT robustify default). The RBesT article recommends choosing it explicitly (it uses -50 for the Crohn data). Unused when robust_weight = 0"}
+          robust_n: {type: number, exclusiveMinimum: 0, default: 1, description: "information of the robust component in patients with SD sigma_h; 1 = unit-information prior (RBesT default)"}
+          beta_prior: {type: object, additionalProperties: false, properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "normal prior on the MAP intercept mu, the mean control outcome (RBesT gMAP beta.prior); default N(0, (100 sigma_h)^2), effectively flat; the RBesT article uses the unit-information N(0, sigma^2)"}
+          n_components: {type: integer, minimum: 1, maximum: 4, default: 3, description: "maximum number of normal components in the mixture approximation of the MAP prior (RBesT automixfit, lowest AIC)"}
+          mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
     engines:
-      - {name: RBesT, package: RBesT, function: "gMAP -> automixfit -> robustify -> postmix", note: "primary"}
+      - {name: RBesT, package: RBesT, function: "gMAP -> automixfit -> robustify -> postmix", note: "primary; continuous: gMAP(family = gaussian), engine_rmap_rbest_normal"}
     assumptions: [exchangeable historical control rates on the logit scale; tau prior encodes between-study heterogeneity belief]
     validation_evidence:
       - RBesT introduction vignette (ankylosing spondylitis placebo, 8 studies) reproduced with the vignette seed — tau mean 0.387 (+/-0.04), predictive mean 0.258 (+/-0.01), ESS elir 35 / moment 23 / morita 82 (+/-3, +/-3, +/-10), robust ESS 25 (+/-3), P(RD > 0) = 0.9915 (+/-0.005) (engines/tests/testthat/test-reference-runs.R, 2026-10-17)
       - engine output on the same data agrees with the direct RBesT calls; robust component is Beta(1,1) as in robustify(mean = 0.5)
       - "2026-10-25: the robust component is RBesT::robustify(mean = robust_mean), independent of estimand.control_vague_prior; robust_mean is fixed at 0.5 for binary because 0.3 would give Beta(0.6, 1.4), whose ELIR ESS is undefined; the register refuses other values and so does the engine, before the MCMC (test-package-engines.R, tests/test_mcp_method_tool.py); register parameters equal the parameters the engine reads (tests/test_register_engine_parity.py)"
       - posterior informative weight falls under prior-data conflict (test-package-engines.R)
-    support_boundaries: [no covariates; ESS depends on the definition — compare like with like]
+      - "continuous: RBesT normal-endpoint article (Crohn's disease, 6 studies, sigma 88) with the article's tau prior HalfNormal(44), intercept prior N(0, 88^2), robust weight 0.2 at mean -50: prior and posterior mixtures equal the direct RBesT calls with the same seed, P(mean_difference < 0) and P(mean_difference < -50) within Monte Carlo error of RBesT::pmixdiff (test-continuous.R, 2026-10-26)"
+    support_boundaries: [no covariates; ESS depends on the definition — compare like with like; continuous arm sd treated as known]
 
   - method_id: SAM
     name: Self-adapting mixture (SAM) prior
     family: discrepancy_weighted
     review_row: A8c
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary]
+    endpoints: [binary, continuous]
     references:
       - Yang, Zhao, Nie, Vallejo, Yuan (2023) SAM: Self-adapting mixture prior to dynamically borrow information from historical data in clinical trials. Biometrics 79:2857-2868.
     model: >
       Mixture of an informative prior (MAP or pooled-historical Beta) and a vague prior whose weight w is a data-dependent
       function of a likelihood-ratio test of prior-data conflict given a clinically meaningful margin delta
       (SAMprior::SAM_weight). Posterior via conjugate mixture update.
+      Continuous (SAMprior normal methods): informative prior pooled-historical normal or the gaussian MAP mixture; LRT
+      weight from the current control mean, n and sd at margin delta (outcome units); non-informative component SAMprior's
+      unit-information N(theta_h, sigma_h^2) unless nf_prior is given.
     weight_definition: sam_data_dependent_weight (computed from the current data and delta; NOT a prespecified robust-MAP weight)
     ess_definition: elir / moment / morita of the resulting mixture prior, reported separately
     data_requirements: {historical_studies: ">=1", participant_level: false, clinical_margin: required}
@@ -209,22 +251,34 @@ methods:
         tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number}}, description: "used when informative_prior = map"}
         beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "used when informative_prior = map: SD of the normal prior on the MAP intercept (logit scale, RBesT gMAP beta.prior), as for RMAP"}
         nf_prior: {type: object, properties: {dist: {const: beta}, a: {type: number}, b: {type: number}}, default: {dist: beta, a: 1, b: 1}}
+    params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        required: [delta]
+        properties:
+          delta: {type: number, exclusiveMinimum: 0, description: "clinically significant difference on the outcome-mean scale (outcome units)"}
+          informative_prior: {enum: [map, pooled_normal], default: pooled_normal, description: "pooled_normal: precision-weighted historical means, N(sum(ybar_h / se_h^2) / sum(1 / se_h^2), 1 / sum(1 / se_h^2)); map: gaussian MAP mixture as for RMAP"}
+          tau_prior: {type: object, additionalProperties: false, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, description: "used when informative_prior = map; as for RMAP (default HalfNormal(sigma_h / 2))"}
+          beta_prior: {type: object, additionalProperties: false, properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "used when informative_prior = map; as for RMAP"}
+          nf_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "non-informative component N(mean, sd^2); default SAMprior's unit-information N(theta_h, sigma_h^2)"}
     engines:
-      - {name: SAMprior, package: SAMprior, function: "SAM_weight -> SAM_prior -> RBesT::postmix", note: "primary"}
+      - {name: SAMprior, package: SAMprior, function: "SAM_weight -> SAM_prior -> RBesT::postmix", note: "primary; continuous: SAM_weight.normMix / SAM_prior.normMix, engine_sam_samprior_normal"}
     assumptions: [delta is clinically motivated and fixed before analysis]
     validation_evidence:
       - weight equals SAMprior::SAM_weight and the paper's LRT formula w = 1/(1+R) to 1e-10; falls below 0.1 under a 30-point conflict with delta = 0.15 (test-package-engines.R, 2026-10-17)
       - posterior equals the conjugate mixture update of the SAM prior to 1e-8; delta = 0.9 drives the weight above 0.99 (test-reference-runs.R)
       - "NOTE: the SAM weight is a function of the current data; frequentist operating characteristics must come from simulation, not from the weight"
-    support_boundaries: [no covariates; weight is data-dependent so operating characteristics must be simulated]
+      - "continuous: weight equals SAMprior::SAM_weight (summary data) and the closed-form LRT to 1e-10 and SAMprior::SAM_weight on the raw current-control records to 1e-8; prior equals SAMprior::SAM_prior and the posterior RBesT::postmix (test-continuous.R, 2026-10-26)"
+    support_boundaries: [no covariates; weight is data-dependent so operating characteristics must be simulated; continuous arm sd treated as known]
 
   - method_id: PSCL
     name: Propensity-score-integrated composite likelihood (control augmentation)
     family: covariate_aware
     review_row: B2
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary]
+    endpoints: [binary, continuous]
     references:
       - Wang, Li, Chen, Lu, Yue (2019) Propensity score-integrated power prior approach for incorporating real-world evidence. JBS 29:731-748.
       - Chen, Wang, Li, Lu, Yue (2020) Propensity score-integrated composite likelihood approach for augmenting the control arm of a randomized controlled trial by incorporating real-world data. JBS 30:508-520.
@@ -238,6 +292,8 @@ methods:
       (n_1 ybar_1 + A_s ybar_0) / (n_1 + A_s). Overall control rate weights strata by current-control counts, treatment
       rate by current-treatment counts, risk difference by all current counts (so RD need not equal p_t - p_c exactly).
       Jackknife SE within strata (PS, strata and A_s held fixed), binomial Wald SE where nothing is borrowed; Wald interval.
+      Continuous: the same estimator on the outcome mean (psrwe outcome_type = continuous); the SE where nothing is
+      borrowed is the sample sd / sqrt(n); estimates are reported as mean_control, mean_treatment, mean_difference.
     weight_definition: ps_borrow_total (A, number of external patients' worth of information) with per-stratum allocation; distinct from any power-prior a0
     ess_definition: not comparable to Beta-prior ESS; report A (requested and realised) and per-stratum lambda_s instead
     data_requirements: {historical_studies: ">=1 external source with participant-level records", participant_level: true}
@@ -258,6 +314,7 @@ methods:
       - "degenerate check: total_borrow = 0 gives the post-stratified current-only analysis (equals the crude control rate when strata are equal), with binomial Wald SEs, and is unchanged when every external outcome is flipped (test-pscl.R)"
       - input rejection (non-0/1 outcome, missing covariate value, historical treatment row, counts disagreeing with the aggregate view, missing column/file) in R and in Python
       - "operating characteristics, 1000 reps x 5 scenarios (examples/oc_demo_pscl/FINDINGS.md, 2026-10-17): unbiased with type I 0.025-0.037 for A > 0 under measured imbalance and poor overlap; an outcome drift no covariate explains passes through (type I 0.25 at A = 100 when external controls are worse); Wald test anti-conservative at A = 0 (type I about 0.04, 10 controls per stratum)"
+      - "continuous: estimates, SEs, Wald limits and per-stratum A_s equal pscl_reference(outcome_type = continuous) to 1e-12 (synthetic_pscl_continuous_imbalanced_v1, 2 allocations x total_borrow in {0, 40, 150}); total_borrow = 0 is the post-stratified current-only analysis with sd / sqrt(n) SEs; records disagreeing with the aggregate n, mean or sd are refused (test-continuous.R, 2026-10-26). Operating characteristics for continuous outcomes not yet simulated"
     support_boundaries: [requires participant-level covariates for current and external patients; interval is a frequentist confidence interval, not credible; no decision probabilities; SE ignores PS-estimation uncertainty; total_borrow does not react to prior-data conflict, so run it as a sensitivity grid over A]
     diagnostics_required: [PS overlap plot, standardized mean differences before/after, trimmed counts per stratum, per-stratum lambda_s]
 

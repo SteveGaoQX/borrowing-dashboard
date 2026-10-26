@@ -119,7 +119,7 @@ class MethodTool:
             return self._refused("compatibility", comp["reasons"])
         given = args.get("params") or {}
         try:
-            params = self.register.validate_params(self.method_id, given)
+            params = self.register.validate_params(self.method_id, given, self.endpoint)
         except ParamError as e:
             return self._refused("params", [str(e)])
         plan_part = {"estimand": args.get("estimand") or copy.deepcopy(DEFAULT_ESTIMAND),
@@ -129,7 +129,7 @@ class MethodTool:
         return {"tool": self._meta(), "status": "prepared", "dataset": dataset, "dataset_warnings": ds_warnings,
                 "params_resolved": params,
                 "param_sources": {k: "caller" if k in given else "register_default" for k in params},
-                "envelope": _envelope(cfg, plan_part, self.register, dataset_hash(dataset))}
+                "envelope": _envelope(cfg, plan_part, self.register, dataset_hash(dataset), self.endpoint)}
 
     def call(self, arguments: dict, run_root: Path | None = None) -> dict:
         """Run the tool. Returns {tool, params_resolved, param_sources, dataset_warnings, run_dir, result} where `result` is

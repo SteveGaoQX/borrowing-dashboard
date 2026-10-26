@@ -57,12 +57,12 @@
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook，主机名 StevedeMBP）上用 RBesT 1.12.0 跑通了冒烟测试（smoke test：用很小的例子确认代码能跑通，命令 Rscript codebase/methods/A5_rmap/smoke_test.R），所以状态是 codebase confirmed。例子是 binary：历史对照 20/80、15/60、25/90，当前对照 13/30、治疗组 18/30，先用 gMAP 拟合 MAP 先验（τ ~ HalfNormal(0.5)，seed 20261019），再用 robustify 混入权重 w = 0.2 的 vague 成分 Beta(1,1)（几乎不含信息的宽先验），最后用 postmix 做后验更新。结果是 MAP 均值 0.264（ESS 即有效样本量按 elir（expected local-information-ratio）定义是 77.6，加入 vague 成分后降到 56.1），当前对照率 p_c 的后验均值 0.354（95% 可信区间 0.232–0.549），P(p_t > p_c) = 0.968，后验 vague 权重 0.216 与闭式 beta-binomial 计算一致到 1e-8，gMAP 最大 R-hat（收敛诊断）1.003。冒烟测试只跑了 binary，continuous 和 survival 没有跑。"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "结论是 validated：有代码的两个终点（binary、continuous）都有成文的核对，survival 哪里都没有代码，按规则算缺口，不算验证失败。binary 是 validated (check + package)，意思是既有核对、也有官方包在我们研究里的标准调用：平台测试 engines/tests/testthat/test-reference-runs.R 复现了 RBesT 入门 vignette（包自带的教程示例：强直性脊柱炎安慰剂组，8 个研究）里的 τ、预测均值、三种 ESS（有效样本量：elir 即 expected local-information-ratio、moment、morita）、robust ESS 和 P(RD > 0)，都在设定的容差内，同一文件还确认平台 engine 与直接调用 RBesT 的结果一致，test-package-engines.R 检查了先验与数据冲突时后验 informative 权重（MAP 部分的权重）会下降（这些平台测试只覆盖 binary）。binary 还有其他证据：MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）里多研究 gMAP + Mix50（vague 权重 0.5 的 robust MAP）的答案用 base R 独立重算，一致到 8.3e-16，WOW 论文也用 RBesT 跑了 Mix50，冒烟测试里共轭混合更新与闭式解一致到 1e-8。continuous 是 validated (package)：WOW 里用官方 RBesT 的 normMix 以标准方式跑了 Mix50（单一历史来源，没有用 gMAP）。survival 是 no code：任何地方都没有带删失似然的 rMAP（robust MAP）。",
+  "validation_evidence": "结论是 validated：有代码的两个终点（binary、continuous）都有成文的核对，survival 哪里都没有代码，按规则算缺口，不算验证失败。binary 是 validated (check + package)，意思是既有核对、也有官方包在我们研究里的标准调用：平台测试 engines/tests/testthat/test-reference-runs.R 复现了 RBesT 入门 vignette（包自带的教程示例：强直性脊柱炎安慰剂组，8 个研究）里的 τ、预测均值、三种 ESS（有效样本量：elir 即 expected local-information-ratio、moment、morita）、robust ESS 和 P(RD > 0)，都在设定的容差内，同一文件还确认平台 engine 与直接调用 RBesT 的结果一致，test-package-engines.R 检查了先验与数据冲突时后验 informative 权重（MAP 部分的权重）会下降（这几个文件只覆盖 binary，continuous 的测试在 test-continuous.R）。binary 还有其他证据：MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）里多研究 gMAP + Mix50（vague 权重 0.5 的 robust MAP）的答案用 base R 独立重算，一致到 8.3e-16，WOW 论文也用 RBesT 跑了 Mix50，冒烟测试里共轭混合更新与闭式解一致到 1e-8。continuous 是 validated (check + package)：2026-10-26 平台接上了 continuous（engines/R/22_engines_continuous.R 的 engine_rmap_rbest_normal，流程是 RBesT 的 gMAP(family = gaussian) → automixfit → robustify → postmix），engines 测试 test-continuous.R 用 RBesT 正态终点文章的 Crohn 例子（6 个历史安慰剂组，σ = 88，文章的 τ 先验 HalfNormal(44)、截距先验 N(0, 88²)、vague 权重 0.2、robust 成分均值 −50）核对：同一个 seed 下平台 engine 给出的先验和后验混合分布与直接调用 RBesT 一致到 1e-10，三种 ESS 等于 RBesT::ess，决策概率和 RBesT::pmixdiff 的差在 Monte Carlo 误差以内；另外 WOW 里也用官方 RBesT 的 normMix 以标准方式跑了 Mix50（单一历史来源，没有用 gMAP）。survival 是 no code：任何地方都没有带删失似然的 rMAP（robust MAP）。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "无缺口：RBesT 的 binary 路径已经接进平台 engine（平台里调用这个方法的 R 代码，engines/R/14_engine_rmap.R），在 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里是 ready，并且对照 RBesT 的入门 vignette（包自带的教程示例）和 MDS-1（我们自己的基准数据集，在 stat_ai/master_dataset）验证过。",
-    "continuous": "RBesT 本身支持 continuous（family = gaussian，抽样标准差已知），WOW 里也用它跑过，但平台 engine（平台里调用这个方法的 R 代码，engines/R/14_engine_rmap.R）目前只接了 binary。register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 RMAP 也只登记了 binary，所以 continuous 还不能在 dashboard 上跑。",
+    "continuous": "无缺口（2026-10-26 起）：平台 engine（平台里调用这个方法的 R 代码）已经接上 continuous，是 engines/R/22_engines_continuous.R 的 engine_rmap_rbest_normal，走 RBesT 的 gaussian 路线（抽样标准差当作已知），register（平台的方法登记表 src/dynborrow/register/methods.yaml）里 RMAP 1.2 登记了 binary 和 continuous。continuous 的参数单独列在 params_schema_by_endpoint.continuous：τ 先验和截距先验用结局的原始单位，默认 τ ~ HalfNormal(σ_h/2)（σ_h 是 RBesT 从历史臂算出的参考尺度），截距先验默认 N(0, (100σ_h)²)，robust 成分是以 robust_mean 为中心、信息量相当于 robust_n 个病人的正态分布；robust_mean 在 continuous 下可以自由设定（binary 才固定在 0.5）。dashboard 网页的数据选择框暂时只列 binary 数据（网页还只会显示计数和率，要等下一阶段改），continuous 目前通过 runner、agent 的规划工具和 R engine 运行。",
     "survival": "目前哪里都没有代码：没有任何包实现带删失似然的 rMAP（robust MAP：在由历史研究 meta 分析得到的 MAP 先验上，按预设权重混入一个 vague 成分）。Jiayue（GitHub zjy3535）正在实现 survival 的 rMAP，快完成了，但代码还没进仓库。要补的其实是三件不同的事：(a) PWE（分段指数）rMAP，需要把 Roychoudhury & Neuenschwander 2020 附录 B 的代码移植到 JAGS 并复现期刊版 Table 2，(b) 按 hdbayes 的写法移植一个 AFT（加速失效时间模型）rMAP，(c) 真正由论文定义的 AFT rMAP，这一项连论文都还没有。归到本行的 RE_MA_AD_Roever 是试验层面汇总事件数据的竞争风险 rMAP，不能直接运行，也补不上这个缺口。"
   },
   "todos": {
@@ -82,8 +82,8 @@
       "重新做 RBesT 的本地快照（vendor：把上游代码复制一份冻结在 codebase/packages/ 里）：现在快照是 1.11-0，而实际安装、平台在用的是 1.12-0（R 里显示为 1.12.0）。快照只能用 scripts/vendor_packages.py 生成、不能手改，快照版本变成 1.12-0 就算完成。"
     ]
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-10-26",
+  "updated_by": "平台接上 continuous 终点（Steve 2026-10-26 要求）",
   "notes": "平台 engine（平台里调用这个方法的 R 代码，engines/R/14_engine_rmap.R）原来从 map_mcmc$fit 读 R-hat，但 RBesT 把这个字段存成 NULL，所以 max_rhat 一直是 NA，R-hat > 1.05 的警告从不触发。2026-10-19 已改为读 Rhat.max。",
   "own_project_use": [
     {
@@ -113,7 +113,7 @@
   "own_project_summary": "用过，两处都算验证证据。WOW 论文（WAIC_gated 项目，Biometrics R1）的 Mix50（vague 权重 0.5 的 robust MAP）在 Simulation/{7,8,9,10}/main_script.R 里直接调用官方 RBesT 1.8-2 的 robustify(weight = 0.5)，binary 的规模是 4 个场景 × 42 个 θ 点 × 2000/5000 次重复，continuous 是 5 × 82 × 2000/5000；它是单一历史来源的 robust MAP（informative 部分是一个历史研究的共轭后验，没有用 gMAP，vague 部分是 Beta(1,1) 或 N(ybar_h, 3^2)），评级 MODERATE（官方包、标准调用）。这套 WOW 代码在 MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的一致场景上跑了 200 次重复，偏差 +0.0003，在 Monte Carlo 误差内。MDS-1 本身也用 gMAP 在 4 个外部研究上拟合多研究 MAP 再做 Mix50（binary，25 次重复 × 3 个设定 null / alt / congruent，MAP 先验每个重复拟合一次，存在 data/mds1_map_priors.csv），参考答案用 base R 独立重算，map_mean 一致到 8.3e-16、map_sd 一致到 3.3e-15，评级 STRONG（独立重算对上）。",
   "validation_by_endpoint": {
     "binary": "validated (check + package): engines tests reproduce the RBesT vignette (8-study MAP); MDS-1 multi-study gMAP + Mix50 with an independent base-R re-derivation (8.3e-16); WOW Mix50 through RBesT",
-    "continuous": "validated (package): WOW Mix50 through RBesT normMix (single source, no gMAP)",
+    "continuous": "validated (check + package): engines test-continuous.R runs the RBesT normal-endpoint article (Crohn, 6 studies) through the platform engine, equal to the direct RBesT calls to 1e-10 (2026-10-26); WOW Mix50 through RBesT normMix",
     "survival": "no code: no censored-likelihood rMAP exists anywhere"
   }
 }

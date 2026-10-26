@@ -1,6 +1,7 @@
 # SAM prior (Yang et al. 2023) via SAMprior: data-dependent mixture weight from a likelihood-ratio test
 # of prior-data conflict at a clinically significant margin delta.
 engine_sam_samprior <- function(dataset, params, estimand, execution, rules = list()) {
+  if (is_continuous(dataset)) return(engine_sam_samprior_normal(dataset, params, estimand, execution, rules))  # 22_engines_continuous.R
   need_package("SAMprior"); need_package("RBesT")
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("SAM requires at least one historical study")

@@ -39,6 +39,12 @@ class Method:
     def executable(self) -> bool:
         return self.status == "ready"
 
+    def params_schema_for(self, endpoint: str | None = None) -> dict | None:
+        """The parameter schema for one endpoint: params_schema_by_endpoint[endpoint] when the method's parameters differ by
+        endpoint (RMAP, SAM), else the common params_schema (docs/design/CONTINUOUS_ENDPOINT.md)."""
+        by = self.raw.get("params_schema_by_endpoint") or {}
+        return by.get(endpoint, self.params_schema) if endpoint else self.params_schema
+
     @property
     def weight_definition(self) -> str:
         return self.raw.get("weight_definition", "")
@@ -62,7 +68,7 @@ class Method:
     def doc(self) -> dict:
         """Everything the agent is allowed to read about the method (no benchmark answers live here)."""
         keys = ("method_id", "name", "family", "status", "version", "review_row", "endpoints", "model",
-                "weight_definition", "ess_definition", "data_requirements", "params_schema", "engines",
+                "weight_definition", "ess_definition", "data_requirements", "params_schema", "params_schema_by_endpoint", "engines",
                 "assumptions", "validation_evidence", "support_boundaries", "references", "reason", "diagnostics_required")
         return {k: self.raw[k] for k in keys if k in self.raw}
 
@@ -115,15 +121,20 @@ class MethodRegister:
         ok = {"ready", "validation_pending"} if allow_pending else {"ready"}
         return [m for m in self.methods.values() if m.status in ok]
 
-    def validate_params(self, method_id: str, params: dict | None) -> dict:
+    def validate_params(self, method_id: str, params: dict | None, endpoint: str | None = None) -> dict:
+        """Fill defaults and validate against the method's parameter schema for `endpoint` (None = the common schema, which
+        is the binary one for methods whose parameters differ by endpoint)."""
         m = self.get(method_id)
         params = params or {}
-        if m.params_schema is None:
+        if endpoint and m.endpoints and endpoint not in m.endpoints:
+            raise ParamError(f"{method_id} has no {endpoint} engine (endpoints: {', '.join(m.endpoints)})")
+        schema = m.params_schema_for(endpoint)
+        if schema is None:
             if params:
                 raise ParamError(f"{method_id} is not executable and takes no parameters")
             return {}
-        full = _apply_defaults(m.params_schema, params)
-        errs = sorted(Draft202012Validator(m.params_schema).iter_errors(full), key=lambda e: list(e.absolute_path))
+        full = _apply_defaults(schema, params)
+        errs = sorted(Draft202012Validator(schema).iter_errors(full), key=lambda e: list(e.absolute_path))
         if errs:
             raise ParamError(f"{method_id} params: " + "; ".join(f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}" for e in errs))
         return full

@@ -44,13 +44,13 @@ interval limit and λ_s against `pscl_reference()` with psrwe's overlaps plugged
 
 ## Endpoint gaps
 
-- **continuous:** in psrwe (`outcome_type = "continuous"`) and in the papers, but not in the platform engine or the
-  oracle; not smoke-tested.
+- **continuous:** in the platform engine and in the oracle `pscl_reference(outcome_type = "continuous")` since
+  2026-10-26; equal to 1e-12 on `synthetic_pscl_continuous_imbalanced_v1` (test-continuous.R); no continuous OC simulation yet.
 - **count, survival:** no paper, no code (the survival analogue is B3 PSKM, a different estimator).
 
 ## TODOs
 
-- Continuous PSCL: extend `pscl_reference` and the adapter (engines/ is outside this folder — a task for the engines owner).
+- Continuous OC simulation: `scripts/run_oc_pscl.py` generates binary outcomes only; `dynborrow.sim.participants` has a continuous outcome since 2026-10-26.
 - psrwe's `sjk` / `cjk` / bootstrap SEs are not validated and not exposed by the register; validate or keep hidden.
 - OC limits listed in `examples/oc_demo_pscl/FINDINGS.md`: other sample sizes, number of strata, `inverse_distance`,
   PS-model misspecification.
