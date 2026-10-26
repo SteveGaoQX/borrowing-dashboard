@@ -1,0 +1,9 @@
+# B4 PS-SAM — proposed validated reproducible runs (task 4)
+
+| k | Run | Input | Fixed seed / hyperparameters | Trusted reference and tolerance | Status |
+|---|---|---|---|---|---|
+| 1 | PS step: `PS_prior` Weighting vs an independent recomputation | `examples/datasets/synthetic_pscl_{balanced,imbalanced,poor_overlap}_v1` (control rows) | trim ∈ {(0.1, 0.9), (0.01, 0.99)}; no randomness | base-R glm PS, trimming, odds weights, Kish ESS, weighted Beta / normal parameters; abs 1e-10 | TODO as a saved run (imbalanced, (0.1, 0.9) passes inside `smoke_test.R`, diff 0) |
+| 2 | SAM step: weight and posterior vs closed form | same | δ ∈ {0.1, 0.2}; LRT and PPR | w = 1/(1 + R) and conjugate mixture posterior; abs 1e-10. The SAM step alone already has **exists:** `engines/tests/testthat/test-package-engines.R` ("SAM weight falls under conflict …") and `test-reference-runs.R` (platform SAM engine, aggregate prior) | TODO for the PS-SAM chain |
+| 3 | Degenerate checks | covariates independent of source (balanced, constant PS) and extreme conflict (flip external outcomes) | δ = 0.2 | constant PS (inside the trim bounds) → Kish n* = number kept and the prior equals Beta(x_h, n_h − x_h) of the raw external data (the platform SAM engine uses Beta(1 + x_h, 1 + n_h − x_h), so compare with the base prior removed); extreme conflict → w < 0.1; δ large → w → 1 | TODO |
+| 4 | Paper reproduction | Zhao et al. 2025 simulation settings; package example `PS_SAM_data` for a worked example | as in the paper | the paper's tables (type I error / power / bias) within MC error | TODO (paper settings to be read) |
+| 5 | Survival PS-SAM (T5-7) internal acceptance | simulated exponential survival with covariates | to fix | unit weights reduce to `SAM_prior.gammaMix` on raw (Q_h, r_h); perfect balance equals the unweighted fit; w → 0 / 1 limits | TODO (student implementation) |
