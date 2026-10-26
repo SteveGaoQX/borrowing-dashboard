@@ -31,6 +31,10 @@ R comes from the shared conda environment `RWD_survival` (R 4.4.1); the project 
   `pip install --user uv` (once), then `UV_CACHE_DIR=/scratch4/yxu70/qgao13/uv-cache ~/.local/bin/uv sync --frozen --all-extras --python "$(which python3)"`
   (2026-10-26; rerun after `uv.lock` changes).
   This is where the Stan-dependent tests run today: the laptop skips them (`DYNBORROW_LOCAL_STAN` unset) and CI has no CmdStan; any computer with CmdStan can run them too.
+- `run_app.slurm` — the dashboard on a compute node, to look at the pages from the laptop: `sbatch rockfish/run_app.slurm`,
+  read the node in `rockfish/logs/bd_app.<job>.out`, then on the laptop `ssh -N -L 8777:<node>:8766 rockfish` and open
+  http://localhost:8777; `scancel <job>` when done. Configurations run on that node; the planning agent has no login there,
+  so use the example plan.
 - `sync.sh` — retired 2026-10-26: it copied the laptop working tree over this checkout and would now overwrite work done here;
   it refuses to run unless `FORCE_LAPTOP_TO_ROCKFISH=1`.
 - `backup.sh` / `backup.slurm` — Time-Machine-style daily snapshots of `/scratch4/yxu70/qgao13` into `~/backups/scratch4-qgao13/<stamp>/`

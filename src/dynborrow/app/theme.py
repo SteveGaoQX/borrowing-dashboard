@@ -88,6 +88,8 @@ body{background:var(--paper);color:var(--ink);font-family:var(--sans)}
 .method-card .def b{color:var(--muted);font-weight:600;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;margin-right:.3rem}
 .doc-section h6{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:.9rem 0 .35rem}
 .doc-section ul{padding-left:1.1rem;margin:0} .doc-section li{margin:.15rem 0;font-size:.88rem}
+/* long unbroken tokens (e.g. params_schema_by_endpoint.continuous) must wrap inside the column, not run under the next one */
+.doc-section{min-width:0} .doc-section .tbl td{overflow-wrap:anywhere}
 .meta{font-size:.8rem;color:var(--muted)}
 .shiny-notification{border-radius:12px;border:1px solid var(--line);box-shadow:0 6px 24px rgba(21,33,59,.12)}
 .progress{border-radius:999px}

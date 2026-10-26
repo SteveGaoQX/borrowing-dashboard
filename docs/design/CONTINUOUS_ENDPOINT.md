@@ -13,11 +13,9 @@ planning tools) for the methods whose continuous version is either closed form o
 | PSCL | psrwe `psrwe_compl(outcome_type = "continuous")` | estimates, SEs, Wald limits, per-stratum A_s and lambda_s equal the independent `pscl_reference(outcome_type = "continuous")` to 1e-12; total_borrow = 0 is the post-stratified current-only analysis |
 
 Not in stage 1: NPP, DISCOUNT_PRIOR, TEST_THEN_POOL and COMMENSURATE for continuous data (the R runner refuses them
-with a clear message, the register lists only binary for them); the Shiny pages (they show counts and rates, so the
-dataset picker lists binary datasets only until they learn means); the planning prompt (`planning-v0.3` still describes
-a binary endpoint; the tools already describe a continuous dataset, fill continuous defaults and refuse a binary
-estimand); the operating-characteristics simulator; the per-(method, endpoint) MCP tools. Survival comes after
-continuous; its estimand (which log HR, or RMST) is still open (docs/design/AGENT_DESIGN.md Q3).
+with a clear message, the register lists only binary for them); the operating-characteristics simulator; the
+per-(method, endpoint) MCP tools. The Shiny pages and the planning prompt followed the same day (stage 2, at the end).
+Survival comes after continuous; its estimand (which log HR, or RMST) is still open (docs/design/AGENT_DESIGN.md Q3).
 
 ## Data
 
@@ -92,3 +90,21 @@ parameters; continuous SAM leaves out the same MAP-branch settings as binary SAM
 - `examples/datasets/synthetic_pscl_continuous_imbalanced_v1.json` (+ participants CSV): the PSCL covariate scenario with
   an identity-link outcome (residual SD 6, treatment effect 3, external covariates shifted 0.5 SD); truth in closed form.
 - Both are written by `scripts/make_examples.py` (continuous section at the end).
+
+## Stage 2: pages and prompts (2026-10-26)
+
+- Data page: the summary tiles show means (current arms, the precision-weighted historical mean, the gap in
+  current-control SDs), the chart shows observed means with 95% intervals (arm sd treated as known), the historical
+  table shows n, mean and sd. Both continuous examples are in the picker, and the default request follows the endpoint.
+- Results page: forest plots of the mean difference (zero line; the synthetic truth when the dataset has one) and of
+  the control mean; the aligned-estimates grid and the CSV export use control mean / mean difference, printed to the
+  precision of each interval; the SAM delta slider runs from 0.05 to 1.5 current-control SD in outcome units, and the
+  grid keeps the configuration's own delta instead of re-running a rounded copy of it. The PSCL diagnostics need no change.
+- Methods page: the endpoints each method runs on, and for PP_FIXED, RMAP and SAM the continuous parameter table next
+  to the binary one (long parameter descriptions now wrap inside their column).
+- Agent: planning prompt `planning-v0.4` (estimand, priors, decision direction and parameters by endpoint; which
+  methods run on continuous data); the explanation prompt speaks of counts or means. Not yet run against an LLM: the
+  agent benchmark is binary.
+- Checked on Rockfish: `tests/test_app_continuous.py` (7 tests) with the full suites, and the pages clicked through on a
+  compute node (`rockfish/run_app.slurm` + an ssh tunnel): the Crohn and the continuous PSCL examples from data to
+  results and sensitivity grids, the Methods page, and a binary dataset for comparison.

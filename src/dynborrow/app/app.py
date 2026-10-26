@@ -24,8 +24,8 @@ from ..plans import example_plan
 from ..register import MethodRegister
 from ..schemas import SchemaError, check_dataset
 from .theme import CSS, FONTS, METHOD_COLORS, callout, empty, kpi, make_theme, page_head, pill, role_pill, status_pill, stepper, table, timeline
-from .views import (dataset_tables, forest_fig, oc_metric_fig, plan_tables, point, ps_hist_fig, rates_fig, reproduce_r_script, results_display,
-                    results_table, sens_fig, smd_fig, weights_fig, plotly_html)
+from .views import (QUANTITY_LABELS, dataset_tables, fmt_estimate, forest_fig, means_fig, oc_metric_fig, plan_tables, ps_hist_fig,
+                    quantity_keys, rates_fig, reproduce_r_script, results_display, results_table, sens_fig, smd_fig, weights_fig, plotly_html)
 
 try:
     from dotenv import load_dotenv
@@ -33,24 +33,26 @@ try:
 except Exception:
     pass
 REGISTER = MethodRegister()
-
-
-def _endpoint_type(path: Path) -> str | None:
-    try:
-        return json.loads(path.read_text())["endpoint"]["type"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-
-
-# The pages are written for the binary endpoint (counts, rates, risk difference). Continuous datasets run through the
-# runner, the agent and the R engines, but stay out of the picker until the pages learn means
-# (docs/design/CONTINUOUS_ENDPOINT.md, stage 2).
-DATASETS = {p.stem: p for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json")) if _endpoint_type(p) == "binary"}
+# Binary and continuous example datasets; the pages show counts and rates or means and SDs according to the endpoint.
+DATASETS = {p.stem: p for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json"))}
+DEFAULT_REQUESTS = {
+    "binary": "Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5, and a robust MAP prior with a 20% robust weight for the control response rate and the risk difference. 95% credible intervals.",
+    "continuous": "Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5, and a robust MAP prior with a 20% robust weight for the control mean and the mean difference. 95% credible intervals.",
+}
 # Parameters that the Results page can vary on a slider: method -> {param: (min, max, step, label)}
 SENS_PARAMS = {"PP_FIXED": {"a0": (0.0, 1.0, 0.05, "discount a0")}, "RMAP": {"robust_weight": (0.0, 1.0, 0.05, "robust (vague) weight")},
                "SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")}, "TEST_THEN_POOL": {"alpha_test": (0.005, 0.3, 0.005, "test level alpha")},
                "DISCOUNT_PRIOR": {"alpha_max": (0.0, 1.0, 0.05, "alpha_max"), "weibull_scale": (0.05, 0.5, 0.005, "Weibull scale")},
                "PSCL": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}}
+
+
+def sens_params(method_id: str, ds: dict | None) -> dict:
+    """Slider parameters of one method on this dataset. SAM's delta is on the outcome scale, so for a continuous endpoint
+    its range comes from the current-control sd: 0.05 to 1.5 sd in steps of 0.05 sd."""
+    if method_id == "SAM" and ds and ds["endpoint"]["type"] == "continuous":
+        step = float(f"{float(ds['current']['control']['sd']) / 20:.2g}")
+        return {"delta": (step, round(30 * step, 10), step, "clinical margin delta (outcome units)")}
+    return SENS_PARAMS.get(method_id, {})
 OC_PATH = REPO_ROOT / "examples" / "oc_full" / "grid_v1" / "oc_summary.csv"
 OC_DF = pd.read_csv(OC_PATH) if OC_PATH.exists() else None
 OC_PSCL_PATH = next(iter(sorted((REPO_ROOT / "examples" / "oc_demo_pscl").glob("*.csv"))), None)
@@ -70,9 +72,9 @@ app_ui = ui.page_navbar(
         ui.layout_sidebar(
             ui.sidebar(ui.input_select("dataset", "Example dataset", choices=list(DATASETS)),
                        ui.input_file("upload", "Or upload a dataset JSON (+ participant CSV)", accept=[".json", ".csv"], multiple=True),
-                       ui.p("One binary endpoint, two current arms, historical control counts; participant-level files enable the propensity-score route.", class_="meta"), width=320),
+                       ui.p("One endpoint (binary: counts; continuous: n, mean and sd per arm), two current arms, historical control arms; participant-level files enable the propensity-score route.", class_="meta"), width=320),
             ui.output_ui("ds_head"), ui.output_ui("ds_kpis"),
-            ui.layout_columns(_card("Observed response rates with 95% Wilson intervals", ui.output_ui("rates_plot")),
+            ui.layout_columns(_card(ui.output_text("obs_title", inline=True), ui.output_ui("obs_plot")),
                               _card("Historical control studies", ui.output_ui("ds_hist_tbl")), col_widths=(7, 5)),
             ui.layout_columns(_card("Validation", ui.output_ui("ds_validation")), _card("Which methods this dataset supports", ui.output_ui("ds_compat")), col_widths=(5, 7)),
         )),
@@ -87,7 +89,7 @@ app_ui = ui.page_navbar(
         ui.layout_sidebar(
             ui.sidebar(ui.input_select("backend", "Planning agent", choices=BACKENDS, selected=os.environ.get("DYNBORROW_BACKEND") or ("gemini" if os.environ.get("GEMINI_API_KEY") else "claude")),
                        ui.p(("Gemini key found in .env" if os.environ.get("GEMINI_API_KEY") else "No GEMINI_API_KEY in .env — Gemini will refuse") + "; Claude uses the developer login of the claude CLI.", class_="meta"),
-                       ui.input_text_area("request", "Analyst request", rows=7, value="Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5, and a robust MAP prior with a 20% robust weight for the control response rate and the risk difference. 95% credible intervals."),
+                       ui.input_text_area("request", "Analyst request", rows=7, value=DEFAULT_REQUESTS["binary"]),
                        ui.input_action_button("draft", "Draft plan with the agent", class_="btn-primary"),
                        ui.input_action_button("example_plan", "Use the example plan (no agent)", class_="btn-outline-secondary"),
                        ui.hr(), ui.input_text_area("correction", "Correction for the agent (optional)", rows=3), ui.input_action_button("revise", "Revise plan", class_="btn-outline-primary"),
@@ -183,13 +185,19 @@ def server(input, output, session):
                 ui.notification_show("Upload needs the dataset JSON (plus the participant CSV it points to, if any).", type="error", duration=10); return
             p = d / Path(js[0]["name"]).name
             try:
-                dataset.set(json.loads(p.read_text())); dataset_dir.set(d)
+                new = json.loads(p.read_text()); dataset.set(new); dataset_dir.set(d)
             except Exception as e:
                 ui.notification_show(f"Could not read {p.name}: {e}", type="error", duration=10); return
         else:
             p = DATASETS[input.dataset()]
-            dataset.set(json.loads(p.read_text())); dataset_dir.set(p.parent)
+            new = json.loads(p.read_text()); dataset.set(new); dataset_dir.set(p.parent)
         plan_session.set(None); record_rv.set(None); bump()
+        # keep the example request in step with the endpoint, unless the analyst has written their own
+        ep = (new.get("endpoint") or {}).get("type") if isinstance(new, dict) else None
+        with reactive.isolate():
+            cur = input.request()
+        if ep in DEFAULT_REQUESTS and cur in DEFAULT_REQUESTS.values() and cur != DEFAULT_REQUESTS[ep]:
+            ui.update_text_area("request", value=DEFAULT_REQUESTS[ep])
 
     # ---- Data ------------------------------------------------------------------------------------------------
     def _validation():
@@ -205,7 +213,7 @@ def server(input, output, session):
         chips = [pill("invalid", "bad", dot=True) if err else pill("valid", "ok", dot=True),
                  pill(f"{ds['endpoint']['type']} endpoint · {ds['endpoint']['name']}", "info"),
                  pill(f"{ds['design']['arms']} arms · {'randomized' if ds['design']['randomized'] else 'non-randomized'}", "muted"),
-                 pill("participant-level data" if ds.get("participant_level") else "aggregate counts only", "muted"),
+                 pill("participant-level data" if ds.get("participant_level") else ("aggregate summaries only" if ds["endpoint"]["type"] == "continuous" else "aggregate counts only"), "muted"),
                  pill(f"source: {ds['provenance']['source']}", "muted")]
         return page_head("Dataset", ds.get("title", ds["dataset_id"]), ds.get("description") or f"dataset id {ds['dataset_id']}", *chips)
 
@@ -213,6 +221,19 @@ def server(input, output, session):
     def ds_kpis():
         ds = req(dataset()); cur = ds["current"]; hist = ds.get("historical", [])
         pt, pc = cur["treatment"], cur["control"]
+        if ds["endpoint"]["type"] == "continuous":
+            n0 = sum(h["n"] for h in hist)
+            w = [h["n"] / h["sd"] ** 2 for h in hist]
+            m0 = sum(wi * h["mean"] for wi, h in zip(w, hist)) / sum(w) if hist else None
+            gap = (m0 - pc["mean"]) if hist else None
+            g = abs(gap) / pc["sd"] if gap is not None else None   # in current-control SDs
+            return ui.layout_columns(
+                kpi("Current treatment", f"{pt['mean']:.4g}", f"mean of {pt['n']} · sd {pt['sd']:.3g}", "accent"),
+                kpi("Current control", f"{pc['mean']:.4g}", f"mean of {pc['n']} · sd {pc['sd']:.3g}", "ink"),
+                kpi("Historical controls", f"{m0:.4g}" if hist else "none", f"{len(hist)} stud{'y' if len(hist)==1 else 'ies'}, n {n0}; precision-weighted mean" if hist else "no borrowing possible", "warn" if hist else "accent2"),
+                kpi("History minus current control", f"{gap:+.4g}" if gap is not None else "—", f"{gap / pc['sd']:+.2f} current-control SD; large gaps mean prior-data conflict" if gap is not None else "",
+                    "ok" if g is not None and g < 0.1 else ("warn" if g is not None and g < 0.3 else "accent2")),
+                col_widths=(3, 3, 3, 3))
         n0 = sum(h["n"] for h in hist); x0 = sum(h["x"] for h in hist)
         gap = (x0 / n0 - pc["x"] / pc["n"]) if n0 else None
         gap_tone = "ok" if gap is not None and abs(gap) < 0.05 else ("warn" if gap is not None and abs(gap) < 0.15 else "accent2")
@@ -223,17 +244,27 @@ def server(input, output, session):
             kpi("History minus current control", f"{gap:+.3f}" if gap is not None else "—", "observed gap in response rate; large gaps mean prior-data conflict" if gap is not None else "", gap_tone),
             col_widths=(3, 3, 3, 3))
 
+    @render.text
+    def obs_title():
+        ds = req(dataset())
+        return ("Observed means with 95% intervals (arm sd treated as known)" if ds["endpoint"]["type"] == "continuous"
+                else "Observed response rates with 95% Wilson intervals")
+
     @render.ui
-    def rates_plot():
-        return plotly_html(rates_fig(req(dataset())))
+    def obs_plot():
+        ds = req(dataset())
+        return plotly_html(means_fig(ds) if ds["endpoint"]["type"] == "continuous" else rates_fig(ds))
 
     @render.ui
     def ds_hist_tbl():
-        _, hist = dataset_tables(req(dataset()))
+        ds = req(dataset()); _, hist = dataset_tables(ds)
         if hist.empty:
             return empty("No historical studies", "Only the no-borrowing analysis is available for this dataset.")
-        rows = [[ui.span(r["study"], class_="mono"), str(r["n"]), str(r["responders"]), f"{r['rate']:.3f}",
-                 pill("endpoint matches", "ok") if r["endpoint match"] else pill("endpoint match unknown", "warn")] for r in hist.to_dict("records")]
+        match = lambda r: pill("endpoint matches", "ok") if r["endpoint match"] else pill("endpoint match unknown", "warn")
+        if ds["endpoint"]["type"] == "continuous":
+            rows = [[ui.span(r["study"], class_="mono"), str(r["n"]), f"{r['mean']:.4g}", f"{r['sd']:.4g}", match(r)] for r in hist.to_dict("records")]
+            return table(rows, ["study", "n", "mean", "sd", "endpoint"], ["", "num", "num", "num", ""])
+        rows = [[ui.span(r["study"], class_="mono"), str(r["n"]), str(r["responders"]), f"{r['rate']:.3f}", match(r)] for r in hist.to_dict("records")]
         return table(rows, ["study", "n", "responders", "rate", "endpoint"], ["", "num", "num", "num", ""])
 
     @render.ui
@@ -266,13 +297,23 @@ def server(input, output, session):
     @render.ui
     def method_detail():
         d = REGISTER.get(input.method_doc()).doc()
-        props = (d.get("params_schema") or {}).get("properties") or {}
-        prow = [[ui.span(k, class_="mono"), ui.span(json.dumps(v.get("default")) if "default" in v else ("required" if k in ((d.get("params_schema") or {}).get("required") or []) else "—"), class_="mono"),
-                 ui.span(v.get("description") or (f"enum {v['enum']}" if "enum" in v else v.get("type", "")), class_="small muted")] for k, v in props.items()]
+
+        def ptable(schema):
+            props = (schema or {}).get("properties") or {}; required = (schema or {}).get("required") or []
+            rows = [[ui.span(k, class_="mono"), ui.span(json.dumps(v.get("default")) if "default" in v else ("required" if k in required else "—"), class_="mono"),
+                     ui.span(v.get("description") or (f"enum {v['enum']}" if "enum" in v else v.get("type", "")), class_="small muted")] for k, v in props.items()]
+            return table(rows, ["parameter", "default", "meaning"]) if rows else ui.p("no parameters", class_="meta")
+
+        # methods whose parameters differ by endpoint (PP_FIXED, RMAP, SAM) show one table per endpoint
+        by_ep = d.get("params_schema_by_endpoint") or {}
+        param_tables = [ui.h6("Parameters and defaults" + (" — binary" if by_ep else "")), ptable(d.get("params_schema"))]
+        for ep, schema in by_ep.items():
+            param_tables += [ui.h6(f"Parameters and defaults — {ep}"), ptable(schema)]
         engines = [pill(f"{e.get('name')} · {e.get('package')} · {e.get('site', 'local')}", "info") for e in d.get("engines", [])]
-        head = ui.div(ui.div(ui.span(d["method_id"], class_="mono muted"), " ", status_pill(d["status"]), " ", pill(d["family"].replace("_", " "), "muted"), " ", pill(f"v{d['version']}" + (f" · review row {d['review_row']}" if d.get('review_row') else ""), "muted"), class_="chips", style="margin:0 0 .4rem"),
+        head = ui.div(ui.div(ui.span(d["method_id"], class_="mono muted"), " ", status_pill(d["status"]), " ", pill(d["family"].replace("_", " "), "muted"), " ",
+                             pill("endpoints: " + (", ".join(d.get("endpoints") or []) or "none"), "info"), " ", pill(f"v{d['version']}" + (f" · review row {d['review_row']}" if d.get('review_row') else ""), "muted"), class_="chips", style="margin:0 0 .4rem"),
                       ui.h4(d["name"], style="font-family:var(--serif);font-weight:600;margin:0 0 .6rem"), ui.p(d.get("model", ""), class_="small", style="max-width:95ch"))
-        left = ui.div(ui.h6("Parameters and defaults"), (table(prow, ["parameter", "default", "meaning"]) if prow else ui.p("no parameters", class_="meta")),
+        left = ui.div(*param_tables,
                       ui.h6("Weight reported as"), ui.p(d.get("weight_definition", "—"), class_="small"), ui.h6("ESS reported as"), ui.p(d.get("ess_definition", "—"), class_="small"),
                       ui.h6("Engines"), ui.div(*engines, class_="chips"), class_="doc-section")
         right = ui.div(ui.h6("Validation evidence"), _list(d.get("validation_evidence", [])), ui.h6("Assumptions"), _list(d.get("assumptions", [])),
@@ -538,10 +579,12 @@ def server(input, output, session):
         """The result cards exist only once a run has finished, so nothing spins while the engines work."""
         if record_rv() is None:
             return None
+        ctrl, eff = quantity_keys(record_rv().results)
+        title = lambda q: QUANTITY_LABELS[q][0].upper() + QUANTITY_LABELS[q][1:]
         return ui.div(
             _card("Explanation — written by the agent after the run; every number it quotes is checked against the results",
                   ui.input_action_button("explain_btn", "Explain results", class_="btn-outline-primary btn-sm", style="width:max-content"), ui.output_ui("explanation_view")),
-            ui.layout_columns(_card("Risk difference (treatment − control)", ui.output_ui("rd_plot")), _card("Control response rate", ui.output_ui("pc_plot")), col_widths=(6, 6)),
+            ui.layout_columns(_card(title(eff), ui.output_ui("rd_plot")), _card(title(ctrl), ui.output_ui("pc_plot")), col_widths=(6, 6)),
             _card("Borrowing weights", ui.output_ui("w_plot")),
             _card("Sensitivity — vary one parameter of a configuration, re-run on the same data, compare", ui.output_ui("sens_controls"), ui.output_ui("sens_view")),
             ui.output_ui("pscl_card"),
@@ -572,11 +615,13 @@ def server(input, output, session):
 
     @render.ui
     def rd_plot():
-        return plotly_html(forest_fig(_record().results, "risk_difference", _truth("risk_difference")))
+        res = _record().results; _, eff = quantity_keys(res)
+        return plotly_html(forest_fig(res, eff, _truth(eff)))
 
     @render.ui
     def pc_plot():
-        return plotly_html(forest_fig(_record().results, "p_control", _truth("p_control")))
+        res = _record().results; ctrl, _ = quantity_keys(res)
+        return plotly_html(forest_fig(res, ctrl, _truth(ctrl)))
 
     @render.ui
     def w_plot():
@@ -620,26 +665,27 @@ def server(input, output, session):
     def sens_param_ui():
         s = plan_session(); rec = record_rv(); req(s and rec)
         cid = input.sens_cfg(); c = _sens_candidates(rec, s.plan).get(cid); req(c)
-        params = SENS_PARAMS[c["method_id"]]
+        params = sens_params(c["method_id"], dataset())
         return ui.input_select("sens_param", "Parameter", choices={k: v[3] for k, v in params.items()})
 
     @render.ui
     def sens_range_ui():
         s = plan_session(); rec = record_rv(); req(s and rec)
         cid = input.sens_cfg(); c = _sens_candidates(rec, s.plan).get(cid); req(c)
-        prm = input.sens_param(); spec = SENS_PARAMS[c["method_id"]].get(prm); req(spec)
+        prm = input.sens_param(); spec = sens_params(c["method_id"], dataset()).get(prm); req(spec)
         lo, hi, step, label = spec
         return ui.input_slider("sens_range", f"Range of {label}", min=lo, max=hi, value=(lo, hi), step=step)
 
     def _sens_values(c, prm, rng, n):
         lo, hi = float(rng[0]), float(rng[1]); n = int(n)
         vals = [lo + (hi - lo) * i / (n - 1) for i in range(n)] if n > 1 else [lo]
-        spec = SENS_PARAMS[c["method_id"]][prm]; nd = max(0, -int(f"{spec[2]:e}".split("e")[1])) + 1
+        spec = sens_params(c["method_id"], dataset())[prm]; nd = max(0, -int(f"{spec[2]:e}".split("e")[1])) + 1
         base = c.get("params", {}).get(prm)
         if base is not None:
+            nd = max(nd, len(f"{float(base):.6f}".rstrip("0").split(".")[1]))
             vals.append(float(base))
         vals = sorted({round(v, nd) for v in vals})
-        if spec[2] >= 1:
+        if all(isinstance(x, int) for x in spec[:3]):   # a count of patients (PSCL total_borrow)
             vals = [int(round(v)) for v in vals]
         return [v for v in vals if v != base] or vals, base
 
@@ -701,13 +747,13 @@ def server(input, output, session):
         chips = [pill(f"{res['base']['config_id']} · {res['base']['method_id']}", "ink"), pill(f"{res['param']}: {len(rows)} values", "info"),
                  (pill("stale — the main run changed; re-run to refresh", "warn", dot=True) if stale else pill("current", "ok", dot=True)),
                  (pill(f"{n_fail} failed", "bad") if n_fail else None), pill(f"run {res['record'].run_id}", "muted")]
-        tbl_rows = [[f"{x:g}", f"{point(r['estimates']['p_control']):.3f}  [{r['estimates']['p_control']['interval']['lower']:.3f}, {r['estimates']['p_control']['interval']['upper']:.3f}]",
-                     f"{point(r['estimates']['risk_difference']):+.3f}  [{r['estimates']['risk_difference']['interval']['lower']:+.3f}, {r['estimates']['risk_difference']['interval']['upper']:+.3f}]",
+        ctrl, eff = quantity_keys([r for _, r in rows]); cont = ctrl == "mean_control"
+        tbl_rows = [[f"{x:g}", fmt_estimate(r["estimates"][ctrl], cont), fmt_estimate(r["estimates"][eff], cont, signed=True),
                      "; ".join(f"{d['name']} {d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", []) or []) or "—",
                      (f"{(r.get('borrowing') or {}).get('weight', {}).get('value'):.3f}" if (r.get('borrowing') or {}).get('weight', {}).get('value') is not None else "—")]
                     for x, r in sorted(rows, key=lambda t: t[0])]
         return ui.div(ui.div(*chips, class_="chips", style="margin:.8rem 0"),
-                      ui.layout_columns(ui.output_ui("sens_plot"), table(tbl_rows, [res["param"], "p_control", "risk difference", "P(rule)", "weight"], ["num", "num", "num", "", "num"]), col_widths=(8, 4)),
+                      ui.layout_columns(ui.output_ui("sens_plot"), table(tbl_rows, [res["param"], "control mean" if cont else "p_control", "mean difference" if cont else "risk difference", "P(rule)", "weight"], ["num", "num", "num", "", "num"]), col_widths=(8, 4)),
                       style="opacity:.55" if stale else None)
 
     @render.ui

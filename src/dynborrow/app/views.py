@@ -18,6 +18,40 @@ def point_label(results: list[dict]) -> str:
     return " / ".join(sorted(kinds)) or "estimate"
 
 
+# Binary results carry p_control / p_treatment / risk_difference, continuous ones mean_control / mean_treatment /
+# mean_difference (docs/design/CONTINUOUS_ENDPOINT.md); the views read the pair off the results themselves.
+QUANTITY_LABELS = {"p_control": "control response rate", "risk_difference": "risk difference (treatment − control)",
+                   "mean_control": "control mean", "mean_difference": "mean difference (treatment − control)"}
+EFFECT_QUANTITIES = ("risk_difference", "mean_difference")
+
+
+def quantity_keys(results: list[dict]) -> tuple[str, str]:
+    """(control quantity, effect quantity) of a run: ("p_control", "risk_difference") or ("mean_control", "mean_difference")."""
+    for r in results:
+        e = r.get("estimates") or {}
+        if "mean_difference" in e or "mean_control" in e:
+            return "mean_control", "mean_difference"
+        if e:
+            break
+    return "p_control", "risk_difference"
+
+
+def _decimals(width: float) -> int:
+    """Decimals that show an interval of this width with about three significant digits (continuous outcomes)."""
+    import math
+    if not width or not math.isfinite(width) or width <= 0:
+        return 2
+    return max(0, min(6, 2 - math.floor(math.log10(width))))
+
+
+def fmt_estimate(s: dict, continuous: bool, signed: bool = False) -> str:
+    """'point  [lower, upper]': rates and risk differences to 3 decimals, continuous outcomes to the interval's precision."""
+    lo, hi = s["interval"]["lower"], s["interval"]["upper"]
+    d = _decimals(hi - lo) if continuous else 3
+    f = (lambda v: f"{v:+.{d}f}") if signed else (lambda v: f"{v:.{d}f}")
+    return f"{f(point(s))}  [{f(lo)}, {f(hi)}]"
+
+
 # Weights on the [0, 1] scale; ps_borrow_total is a number of patients and is shown in the table only.
 FRACTION_WEIGHTS = {"a0_fixed", "a0_posterior_mean", "a0_posterior_median", "rmap_prespecified_informative_weight",
                     "rmap_posterior_informative_weight", "sam_data_dependent_weight"}
@@ -25,6 +59,11 @@ FRACTION_WEIGHTS = {"a0_fixed", "a0_posterior_mean", "a0_posterior_median", "rma
 
 def dataset_tables(ds: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     cur = ds["current"]
+    if ds["endpoint"]["type"] == "continuous":
+        current = pd.DataFrame([{"arm": a, "n": cur[a]["n"], "mean": cur[a]["mean"], "sd": cur[a]["sd"]} for a in ("treatment", "control")])
+        hist = pd.DataFrame([{"study": h["study_id"], "n": h["n"], "mean": h["mean"], "sd": h["sd"],
+                              "endpoint match": h.get("endpoint_definition_matches")} for h in ds.get("historical", [])])
+        return current, hist
     current = pd.DataFrame([
         {"arm": "treatment", "n": cur["treatment"]["n"], "responders": cur["treatment"]["x"], "rate": round(cur["treatment"]["x"] / cur["treatment"]["n"], 3)},
         {"arm": "control", "n": cur["control"]["n"], "responders": cur["control"]["x"], "rate": round(cur["control"]["x"] / cur["control"]["n"], 3)},
@@ -45,19 +84,21 @@ def plan_tables(plan: dict) -> dict[str, pd.DataFrame]:
 
 
 def results_table(results: list[dict]) -> pd.DataFrame:
+    ctrl, eff = quantity_keys(results)
+    el, eb = ("risk diff", "RD") if eff == "risk_difference" else ("mean diff", "MD")
     rows = []
     for r in results:
         if r["status"] != "ok":
             rows.append({"config_id": r["config_id"], "method": r["method_id"], "status": "FAILED", "error": (r.get("error") or "")[:120]})
             continue
         e = r["estimates"]; b = r.get("borrowing", {})
-        pc, rd = e["p_control"], e["risk_difference"]
+        pc, rd = e[ctrl], e[eff]
         w = b.get("weight") or {}
         ess = {x["definition"]: round(x["value"], 1) for x in b.get("prior_ess", []) if x.get("value") is not None}
         rows.append({"config_id": r["config_id"], "method": r["method_id"], "engine": r["engine"]["name"],
-                     "p_control point": round(point(pc), 4), f"p_control {int(pc['interval']['level']*100)}% {pc['interval']['type']}": f"[{pc['interval']['lower']:.4f}, {pc['interval']['upper']:.4f}]",
-                     "risk diff point": round(point(rd), 4), "point type": "posterior mean" if "mean" in rd else "frequentist estimate", "risk diff interval": f"[{rd['interval']['lower']:.4f}, {rd['interval']['upper']:.4f}]",
-                     "RD basis": rd.get("basis", ""),
+                     f"{ctrl} point": round(point(pc), 4), f"{ctrl} {int(pc['interval']['level']*100)}% {pc['interval']['type']}": f"[{pc['interval']['lower']:.4f}, {pc['interval']['upper']:.4f}]",
+                     f"{el} point": round(point(rd), 4), "point type": "posterior mean" if "mean" in rd else "frequentist estimate", f"{el} interval": f"[{rd['interval']['lower']:.4f}, {rd['interval']['upper']:.4f}]",
+                     f"{eb} basis": rd.get("basis", ""),
                      "weight": None if not w else round(w["value"], 4), "weight definition": w.get("definition", ""),
                      "prior ESS": json.dumps(ess), "P(rules)": "; ".join(f"{d['name']}={d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", [])),
                      "site": (r.get("provenance", {}).get("executed_on") or "local") + (f" (job {r['provenance'].get('slurm_job_id')})" if r.get("provenance", {}).get("slurm_job_id") else ""),
@@ -76,7 +117,7 @@ def forest_plot(results: list[dict], quantity: str = "risk_difference", title: s
     fig.add_trace(go.Scatter(x=means, y=labels, mode="markers", marker=dict(size=10, color="#1f5fa8"),
                              error_x=dict(type="data", symmetric=False, array=[h - m for h, m in zip(hi, means)], arrayminus=[m - l for l, m in zip(lo, means)], thickness=1.5),
                              hovertemplate="%{y}<br>point %{x:.4f}<extra></extra>"))
-    if quantity == "risk_difference":
+    if quantity in EFFECT_QUANTITIES:
         fig.add_vline(x=0, line=dict(color="#888", dash="dot"))
     fig.update_layout(title=title or f"{quantity.replace('_', ' ')} — {point_label(ok)} and {', '.join(sorted(itypes)) or 'interval'}",
                       yaxis=dict(autorange="reversed"), height=max(300, 60 * len(ok) + 120), margin=dict(l=20, r=20, t=60, b=40), template="plotly_white")
@@ -104,7 +145,8 @@ def reproduce_r_script(run_dir: str, config_ids: list[str]) -> str:
              "for (cid in configs) {",
              '  env <- read_json_file(file.path(run_dir, paste0(cid, ".envelope.json")))',
              "  res <- run_configuration(env, dataset)",
-             '  cat(sprintf("%s: %s  RD %.4f\\n", cid, res$status, with(res$estimates$risk_difference, if (is.null(mean)) estimate else mean)))',
+             '  d <- res$estimates$risk_difference %||% res$estimates$mean_difference   # binary or continuous effect',
+             '  cat(sprintf("%s: %s  effect %.4f\\n", cid, res$status, if (is.null(d)) NA_real_ else if (is.null(d$mean)) d$estimate else d$mean))',
              "}"]
     return "\n".join(lines) + "\n"
 
@@ -131,7 +173,7 @@ def forest_png_uri(results: list[dict], quantity: str, title: str, truth: float 
     for i, (m, h) in enumerate(zip(means, hi)):
         w = (ok[i]["borrowing"].get("weight") or {})
         ax.annotate(f"{m:.3f}" + (f"   w={w['value']:.2f} ({w['definition']})" if w and w.get("definition") not in (None, "none") else ""), (h, i), xytext=(6, -3), textcoords="offset points", fontsize=7, color="#444")
-    if quantity == "risk_difference":
+    if quantity in EFFECT_QUANTITIES:
         ax.axvline(0, color="#888", ls=":")
     if truth is not None:
         ax.axvline(truth, color="#c0392b", ls="--", lw=1, label="truth (synthetic data)"); ax.legend(loc="lower right", fontsize=7)
@@ -196,6 +238,27 @@ def rates_fig(ds: dict) -> go.Figure:
     return _style(fig, 60 * len(rows) + 90)
 
 
+def means_fig(ds: dict) -> go.Figure:
+    """Observed arm means with 95% intervals mean ± 1.96 sd / sqrt(n), the arm sd treated as known as in the engines:
+    current arms, each historical study and the pooled history (precision-weighted, the full-pooling mean)."""
+    cur = ds["current"]; hist = ds.get("historical", [])
+    pts = [(label, a["mean"], a["sd"] / a["n"] ** 0.5, a["n"], f"{a['sd']:.4g}", col)
+           for label, a, col in [("current treatment", cur["treatment"], "#1F5FA8"), ("current control", cur["control"], "#15213B")]
+           + [(f"historical {h['study_id']}", h, "#9CA3AF") for h in hist]]
+    if hist:
+        w = [h["n"] / h["sd"] ** 2 for h in hist]
+        pts.append(("historical pooled", sum(wi * h["mean"] for wi, h in zip(w, hist)) / sum(w), sum(w) ** -0.5, sum(h["n"] for h in hist), "precision-weighted", "#C7612B"))
+    pts = pts[::-1]
+    z = 1.959964
+    fig = go.Figure(go.Scatter(x=[p[1] for p in pts], y=[p[0] for p in pts], mode="markers",
+                               marker=dict(size=11, color=[p[5] for p in pts], line=dict(width=1, color="#fff")),
+                               error_x=dict(type="data", array=[z * p[2] for p in pts], thickness=1.6, color="#9CA3AF"),
+                               customdata=[[p[3], p[4], p[2]] for p in pts],
+                               hovertemplate="%{y}<br>mean %{x:.4g} · n %{customdata[0]} · sd %{customdata[1]}<br>SE %{customdata[2]:.3g}<extra></extra>"))
+    fig.update_xaxes(title=f"observed mean of {ds['endpoint'].get('name', 'the outcome')} (95% interval)")
+    return _style(fig, 60 * len(pts) + 90)
+
+
 def forest_fig(results: list[dict], quantity: str, truth: float | None = None) -> go.Figure:
     ok = [r for r in results if r["status"] == "ok"][::-1]
     labels = [f"{r['config_id']}  ·  {r['method_id']}" for r in ok]
@@ -208,11 +271,11 @@ def forest_fig(results: list[dict], quantity: str, truth: float | None = None) -
     fig = go.Figure(go.Scatter(x=means, y=labels, mode="markers", marker=dict(size=11, color=[_METHOD_COLORS.get(r["method_id"], "#1F5FA8") for r in ok], line=dict(width=1, color="#fff")),
                                error_x=dict(type="data", symmetric=False, array=[h - m for h, m in zip(hi, means)], arrayminus=[m - l for l, m in zip(lo, means)], thickness=1.8, color="#8A94A6"),
                                customdata=custom, hovertemplate="<b>%{y}</b><br>%{customdata[3]} %{x:.4f}<br>%{customdata[2]} [%{customdata[0]:.4f}, %{customdata[1]:.4f}]<br>weight %{customdata[4]}<extra></extra>"))
-    if quantity == "risk_difference":
+    if quantity in EFFECT_QUANTITIES:
         fig.add_vline(x=0, line=dict(color="#9CA3AF", dash="dot", width=1))
     if truth is not None:
         fig.add_vline(x=truth, line=dict(color="#B42318", dash="dash", width=1), annotation_text="truth (synthetic)", annotation_position="top", annotation_font=dict(size=10, color="#B42318"))
-    xt = "risk difference (treatment − control)" if quantity == "risk_difference" else quantity.replace("_", " ")
+    xt = QUANTITY_LABELS.get(quantity, quantity.replace("_", " "))
     fig.update_xaxes(title=f"{xt} — {point_label(ok)}; {', '.join(sorted(set(itypes)))} interval")
     return _style(fig, 46 * max(len(ok), 2) + 110)
 
@@ -233,33 +296,34 @@ def results_display(results: list[dict]) -> pd.DataFrame:
     """Human-readable version of results_table for the dashboard grid (the CSV export keeps the full table).
 
     The three right-hand columns are the cross-method currency (same definition for every row): ELIR ESS of the effective
-    control prior with the borrowed part, Box's two-sided prior-predictive tail of the current control count, and the
-    position of the control estimate between the no-borrowing (0) and full-pooling (1) anchors of this run.
+    control prior with the borrowed part, Box's two-sided prior-predictive tail of the current control count (binary) or
+    mean (continuous), and the position of the control estimate between the no-borrowing (0) and full-pooling (1) anchors.
     """
     from ..compare import anchor_positions, comparison_summary
     positions = {p["config_id"]: p for p in anchor_positions(results)}
+    ctrl, eff = quantity_keys(results); cont = ctrl == "mean_control"
+    cn, en = ("control mean", "mean difference") if cont else ("p_control", "risk difference")
     rows = []
     for r in results:
         if r["status"] != "ok":
-            rows.append({"configuration": r["config_id"], "method": r["method_id"], "p_control": "failed", "risk difference": (r.get("error") or "")[:80],
+            rows.append({"configuration": r["config_id"], "method": r["method_id"], cn: "failed", en: (r.get("error") or "")[:80],
                          "interval": "", "weight": "", "prior ESS": "", "P(rule)": "", "ELIR ESS (borrowed)": "", "PP tail": "", "anchor position": "",
                          "site": "", "warnings": ""})
             continue
         e = r["estimates"]; b = r.get("borrowing", {}) or {}
-        pc, rd = e["p_control"], e["risk_difference"]
+        pc, rd = e[ctrl], e[eff]
         w = b.get("weight") or {}
         cmp = comparison_summary(r); pos = positions.get(r["config_id"], {})
         elir = (f"{cmp['prior_ess_elir']:.1f}  (+{cmp['borrowed_ess']:.1f})" if cmp.get("prior_ess_elir") is not None and cmp.get("borrowed_ess") is not None else "—")
         pp_tail = f"{cmp['prior_predictive_two_sided']:.3f}" if cmp.get("prior_predictive_two_sided") is not None else "—"
-        anchor_pos = f"{pos['position_p_control']:.2f}" if pos.get("position_p_control") is not None else "—"
+        anchor_pos = f"{pos['position_control_estimate']:.2f}" if pos.get("position_control_estimate") is not None else "—"
         ess = " · ".join(f"{x['definition'].replace('_', ' ')} {x['value']:.1f}" for x in b.get("prior_ess", []) if x.get("value") is not None)
         prob = "; ".join(f"{d['name']} {d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", []) or [])
         prob = prob or "; ".join(f"{d['name']} p={d['p_value']:.3f}" for d in r.get("frequentist_decisions", []) or [])
         prov = r.get("provenance", {}) or {}
         site = (prov.get("executed_on") or "local") + (f" · job {prov.get('slurm_job_id')}" if prov.get("slurm_job_id") else "")
         rows.append({"configuration": r["config_id"], "method": r["method_id"],
-                     "p_control": f"{point(pc):.3f}  [{pc['interval']['lower']:.3f}, {pc['interval']['upper']:.3f}]",
-                     "risk difference": f"{point(rd):+.3f}  [{rd['interval']['lower']:+.3f}, {rd['interval']['upper']:+.3f}]",
+                     cn: fmt_estimate(pc, cont), en: fmt_estimate(rd, cont, signed=True),
                      "interval": f"{int(rd['interval']['level'] * 100)}% {rd['interval']['type'].replace('_', ' ')}" + ("" if "mean" in rd else " (frequentist)"),
                      "weight": (f"{w['value']:.3f}  {w['definition'].replace('_', ' ')}" if w and w.get("value") is not None and w.get("definition") not in (None, "none") else "—"),
                      "prior ESS": ess or "—", "P(rule)": prob or "—", "ELIR ESS (borrowed)": elir, "PP tail": pp_tail, "anchor position": anchor_pos,
@@ -271,10 +335,12 @@ from plotly.subplots import make_subplots
 
 
 def sens_fig(rows: list[tuple[float, dict]], param: str, base_value: float | None = None) -> go.Figure:
-    """rows: (parameter value, result) for one method; RD and p_control against the parameter, with intervals."""
+    """rows: (parameter value, result) for one method; the effect (risk or mean difference) and the control estimate against
+    the parameter, with intervals."""
     rows = sorted(rows, key=lambda t: t[0])
-    fig = make_subplots(rows=1, cols=2, subplot_titles=("risk difference (treatment − control)", "control response rate"), horizontal_spacing=0.1)
-    for col, q in ((1, "risk_difference"), (2, "p_control")):
+    ctrl, eff = quantity_keys([r for _, r in rows])
+    fig = make_subplots(rows=1, cols=2, subplot_titles=(QUANTITY_LABELS[eff], QUANTITY_LABELS[ctrl]), horizontal_spacing=0.1)
+    for col, q in ((1, eff), (2, ctrl)):
         xs = [x for x, _ in rows]; m = [point(r["estimates"][q]) for _, r in rows]
         lo = [r["estimates"][q]["interval"]["lower"] for _, r in rows]; hi = [r["estimates"][q]["interval"]["upper"] for _, r in rows]
         fig.add_trace(go.Scatter(x=xs, y=hi, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"), row=1, col=col)
@@ -284,7 +350,7 @@ def sens_fig(rows: list[tuple[float, dict]], param: str, base_value: float | Non
         if base_value is not None:
             fig.add_vline(x=base_value, line=dict(color="#C7612B", dash="dot", width=1), row=1, col=col)
         fig.update_xaxes(title_text=param, row=1, col=col)
-    if any(point(r["estimates"]["risk_difference"]) is not None for _, r in rows):
+    if any(point(r["estimates"][eff]) is not None for _, r in rows):
         fig.add_hline(y=0, line=dict(color="#9CA3AF", dash="dot", width=1), row=1, col=1)
     fig.update_annotations(font=dict(size=12, color="#334155"))
     return _style(fig, 380)
