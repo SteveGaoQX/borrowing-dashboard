@@ -6,8 +6,11 @@ Project checkout on the cluster: `/scratch4/yxu70/qgao13/borrowing-dashboard` (t
 (`sbatch rockfish/run_tests.slurm`) and committed here, and pushed to GitHub from here (`ssh -T git@github.com` works for
 qgao13); the laptop no longer edits, it only pulls from GitHub to run the dashboard UI. Before that the checkout was a tar
 mirror of the laptop (`sync.sh`, now retired), and keeping laptop, Rockfish and GitHub in step was the problem.
-`/scratch4` can be purged, so commit and push at the end of every piece of work; the daily `backup.slurm` snapshot is the
-second line of defence. Files that only the old mirror had (stale vendored-package files) were moved, not deleted, to
+`/scratch4` is purged about every three months (Steve, 2026-10-26), so commit and push at the end of every piece of work:
+GitHub is the lasting copy, and it is cold-copied every 3 days to the T7 drive on Steve's Mac mini
+(`/Volumes/T7/github_coldcopy`: a mirror, a dated `git bundle` with the full history and a plain-file archive per copy;
+launchd job `com.stevegao.github-coldcopy`, script `~/.local/bin/github_coldcopy.zsh` on the mini). The daily
+`backup.slurm` snapshot into the Rockfish home directory is the second line of defence for uncommitted work. Files that only the old mirror had (stale vendored-package files) were moved, not deleted, to
 `/scratch4/yxu70/qgao13/stale-checkout-files-2026-10-26/` when the checkout was switched.
 Job folders: `/scratch4/yxu70/qgao13/borrowing-jobs/<run_id>/`.
 R comes from the shared conda environment `RWD_survival` (R 4.4.1); the project keeps its **own** renv library under
