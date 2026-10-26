@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-10-18"
+updated: "2026-10-25"
 changelog:
+  - "2026-10-25: RMAP 1.0 -> 1.1 (Steve): the engine reads robust_mean and builds the robust component with RBesT robustify(), Beta(2m, 2(1-m)), instead of copying estimand.control_vague_prior; beta_prior_sd (SD of the MAP intercept prior, default 2) added to the RMAP and SAM params_schema; n_components documented as the upper bound of the AIC choice. A robust_mean other than 0.5 gives a Beta parameter below 1, where RBesT refuses the ELIR ESS, so Steve fixed robust_mean at 0.5 for the binary endpoint (schema const; the engine refuses other values too, as a second guard); a continuous endpoint will reopen it. Every saved plan used robust_mean 0.5 and control_vague_prior Beta(1,1), so no saved result changes"
   - "2026-10-18: DISCOUNT_PRIOR validation_pending -> ready (analytic engine = bayesDP bdpbinomial method fixed; degenerate limits equal PP_FIXED; see validation_evidence)"
   - "2026-10-18: COMMENSURATE validation_pending -> ready (psborrow2/CmdStan cross-check passed on Rockfish, job 32154842; see validation_evidence)"
   - "2026-10-18: COMMENSURATE implementation_needed -> validation_pending (rstan engine + psborrow2 cross-check engine written; waiting for the Rockfish cross-check)"
@@ -148,7 +149,7 @@ methods:
     name: Meta-analytic-predictive (MAP) prior, optionally robustified
     family: hierarchical
     review_row: A5
-    version: "1.0"
+    version: "1.1"
     status: ready
     endpoints: [binary]
     references:
@@ -168,8 +169,9 @@ methods:
       properties:
         tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, default: {dist: HalfNormal, scale: 0.5}}
         robust_weight: {type: number, minimum: 0, maximum: 1, default: 0.2, description: "weight of the vague component; 0 = plain MAP"}
-        robust_mean: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, default: 0.5}
-        n_components: {type: integer, minimum: 1, maximum: 4, default: 3}
+        robust_mean: {type: number, const: 0.5, default: 0.5, description: "centre m of the vague (robust) component, built by RBesT robustify(): Beta(2m, 2(1-m)). Fixed at 0.5 for the binary endpoint, which gives the uniform Beta(1, 1): every other centre gives a Beta parameter below 1, where the ELIR ESS that every result reports is undefined (Steve, 2026-10-25; to be reopened with a continuous endpoint). Unused when robust_weight = 0"}
+        beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "SD of the normal prior N(0, sd^2) on the MAP intercept mu, the mean control rate on the logit scale (RBesT gMAP beta.prior); 2 is the RBesT default for binary data, about one patient's information at p = 0.5; matters with few historical studies or rare events"}
+        n_components: {type: integer, minimum: 1, maximum: 4, default: 3, description: "maximum number of Beta components in the mixture approximation of the MAP prior: RBesT automixfit fits 1..n_components components and keeps the lowest AIC (penalty k = 6, favours fewer components); the number used is reported as conflict_diagnostics.n_mixture_components_map"}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
     engines:
       - {name: RBesT, package: RBesT, function: "gMAP -> automixfit -> robustify -> postmix", note: "primary"}
@@ -177,6 +179,7 @@ methods:
     validation_evidence:
       - RBesT introduction vignette (ankylosing spondylitis placebo, 8 studies) reproduced with the vignette seed — tau mean 0.387 (+/-0.04), predictive mean 0.258 (+/-0.01), ESS elir 35 / moment 23 / morita 82 (+/-3, +/-3, +/-10), robust ESS 25 (+/-3), P(RD > 0) = 0.9915 (+/-0.005) (engines/tests/testthat/test-reference-runs.R, 2026-10-17)
       - engine output on the same data agrees with the direct RBesT calls; robust component is Beta(1,1) as in robustify(mean = 0.5)
+      - "2026-10-25: the robust component is RBesT::robustify(mean = robust_mean), independent of estimand.control_vague_prior; robust_mean is fixed at 0.5 for binary because 0.3 would give Beta(0.6, 1.4), whose ELIR ESS is undefined; the register refuses other values and so does the engine, before the MCMC (test-package-engines.R, tests/test_mcp_method_tool.py); register parameters equal the parameters the engine reads (tests/test_register_engine_parity.py)"
       - posterior informative weight falls under prior-data conflict (test-package-engines.R)
     support_boundaries: [no covariates; ESS depends on the definition — compare like with like]
 
@@ -204,6 +207,7 @@ methods:
         delta: {type: number, exclusiveMinimum: 0, maximum: 1, description: "clinically significant difference on the response-rate scale"}
         informative_prior: {enum: [map, pooled_beta], default: pooled_beta}
         tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number}}, description: "used when informative_prior = map"}
+        beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "used when informative_prior = map: SD of the normal prior on the MAP intercept (logit scale, RBesT gMAP beta.prior), as for RMAP"}
         nf_prior: {type: object, properties: {dist: {const: beta}, a: {type: number}, b: {type: number}}, default: {dist: beta, a: 1, b: 1}}
     engines:
       - {name: SAMprior, package: SAMprior, function: "SAM_weight -> SAM_prior -> RBesT::postmix", note: "primary"}

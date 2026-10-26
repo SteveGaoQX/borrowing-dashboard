@@ -42,6 +42,24 @@ test_that("rMAP engine runs, labels ESS definitions, and robust weight updates u
   expect_true(abs(sum(vapply(r_conc$borrowing$control_prior_mixture, `[[`, numeric(1), "weight")) - 1) < 1e-8)
 })
 
+test_that("rMAP robust component follows robust_mean by the RBesT rule, Beta(2m, 2(1 - m))", {
+  skip_if_not_installed("RBesT")
+  map <- RBesT::mixbeta(c(0.6, 20, 60), c(0.4, 5, 12))
+  for (m in c(0.5, 0.3, 0.9)) {
+    rob <- rmap_robustify(map, 0.2, m)
+    expect_equal(rob, RBesT::robustify(map, weight = 0.2, mean = m))
+    expect_equal(unname(rob[, ncol(rob)]), c(0.2, 2 * m, 2 * (1 - m)))
+    expect_equal(unname(rob[1, 1:2]), 0.8 * c(0.6, 0.4))
+  }
+  expect_identical(rmap_robustify(map, 0, 0.3), map)   # robust_weight 0 = plain MAP
+  # ELIR ESS is undefined for a Beta parameter below 1, which the rule gives for every mean other than 0.5
+  expect_error(RBesT::ess(rmap_robustify(map, 0.2, 0.3), method = "elir"), "less than 1")
+  expect_error(rmap_check_robust_component(0.2, 0.3), "Beta\\(0.6, 1.4\\).*ELIR")
+  expect_error(rmap_check_robust_component(0.2, 0.7), "ELIR")
+  expect_true(rmap_check_robust_component(0.2, 0.5))
+  expect_true(rmap_check_robust_component(0, 0.3))      # no robust component, nothing to check
+})
+
 test_that("SAM weight falls under conflict and the engine reproduces SAMprior::SAM_weight", {
   skip_if_not_installed("SAMprior")
   est <- example_estimand(); ex <- example_execution()

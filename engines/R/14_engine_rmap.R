@@ -35,31 +35,57 @@ ess_all <- function(mix) {
   })
 }
 
+# Robust component by RBesT's own rule (robustify.betaMix): mean robust_mean with a + b = 2, i.e. Beta(2m, 2(1 - m));
+# m = 0.5 gives the uniform Beta(1, 1), the only centre allowed for binary (see rmap_check_robust_component). Until
+# 2026-10-25 the engine ignored robust_mean and copied estimand$control_vague_prior (the anchors' vague prior) into the
+# robust component; Steve chose the RBesT rule.
+rmap_robustify <- function(map_mix, robust_weight, robust_mean) {
+  if (robust_weight <= 0) return(map_mix)
+  RBesT::robustify(map_mix, weight = robust_weight, mean = robust_mean)
+}
+
+# The ELIR ESS that every result reports is undefined when a Beta parameter is below 1 (RBesT::ess refuses it), and the
+# RBesT rule gives one below 1 for every robust_mean other than 0.5. So for the binary endpoint robust_mean is fixed at 0.5
+# (Steve, 2026-10-25): the register allows only 0.5, and this check refuses anything else before the MCMC for callers
+# that bypass the register. A continuous endpoint will reopen the choice.
+rmap_check_robust_component <- function(robust_weight, robust_mean) {
+  if (robust_weight <= 0) return(invisible(TRUE))
+  ab <- unname(RBesT::robustify(RBesT::mixbeta(c(1, 1, 1)), weight = robust_weight, mean = robust_mean)[2:3, 2])
+  if (any(ab < 1))
+    stop(sprintf(paste("robust_mean = %g: the RBesT rule gives the robust component Beta(%g, %g), which has a parameter below 1,",
+                       "so the ELIR ESS that every result reports is undefined (RBesT::ess refuses it).",
+                       "For the binary endpoint robust_mean is fixed at 0.5, the uniform Beta(1, 1)."),
+                 robust_mean, ab[1], ab[2]), call. = FALSE)
+  invisible(TRUE)
+}
+
 engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list()) {
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("RMAP requires at least one historical study")
   w_rob <- params$robust_weight %||% 0.2
-  cp <- estimand$control_vague_prior
-  rp <- params$robust_prior %||% list(dist = "beta", a = cp$a, b = cp$b)
+  m_rob <- params$robust_mean %||% 0.5
+  rmap_check_robust_component(w_rob, m_rob)
   xc <- dataset$current$control$x; nc <- dataset$current$control$n
   fm <- fit_map_mixture(hc, params, execution)
   map_mix <- fm$map_mix
-  prior <- if (w_rob > 0) RBesT::mixcombine(map_mix, RBesT::mixbeta(c(1, rp$a, rp$b)), weight = c(1 - w_rob, w_rob)) else map_mix
+  prior <- rmap_robustify(map_mix, w_rob, m_rob)
   post <- RBesT::postmix(prior, r = xc, n = nc)
   K <- ncol(post); n_rob <- if (w_rob > 0) 1 else 0
+  rob_ab <- if (n_rob) unname(prior[2:3, ncol(prior)]) else c(NA_real_, NA_real_)
+  rob_desc <- if (n_rob) sprintf("robust component Beta(%g, %g) = RBesT robustify(mean = %g) with prespecified weight %g", rob_ab[1], rob_ab[2], m_rob, w_rob) else "no robust component (robust_weight = 0, plain MAP)"
   out <- assemble_from_control_mixture(post[1, ], post[2, ], post[3, ], dataset, estimand, execution, rules, basis_control = "mixture_exact")
   post_inf_w <- if (n_rob) 1 - unname(post[1, K]) else 1
   tau_sum <- tryCatch(as.list(fm$summary$tau[1, ]), error = function(e) NULL)
   out$borrowing <- list(
     prior_ess = ess_all(prior),
     weight = list(value = 1 - w_rob, definition = "rmap_prespecified_informative_weight",
-                  note = sprintf("robust component Beta(%g, %g) with prespecified weight %g; posterior informative weight %.4g (reported separately in conflict_diagnostics)", rp$a, rp$b, w_rob, post_inf_w)),
+                  note = sprintf("%s; posterior informative weight %.4g (reported separately in conflict_diagnostics)", rob_desc, post_inf_w)),
     conflict_diagnostics = list(posterior_informative_weight = post_inf_w, posterior_informative_weight_definition = "rmap_posterior_informative_weight",
                                 tau_posterior = tau_sum, tau_prior = fm$tau_prior, n_mixture_components_map = ncol(map_mix),
                                 max_rhat = fm$max_rhat, map_ess = ess_all(map_mix)),
     prior_description = sprintf("MAP prior from %d historical studies (logit-normal random effects, tau ~ %s(%g)), %d-component Beta mixture%s",
                                 hc$H, fm$tau_prior$dist %||% "HalfNormal", fm$tau_prior$scale, ncol(map_mix),
-                                if (w_rob > 0) sprintf(", robustified with weight %g on Beta(%g, %g)", w_rob, rp$a, rp$b) else ""),
+                                if (n_rob) sprintf(", robustified with weight %g on Beta(%g, %g) (RBesT robustify, mean %g)", w_rob, rob_ab[1], rob_ab[2], m_rob) else ""),
     control_prior_mixture = mixture_components(prior, "map", "robust", n_rob))
   warns <- character()
   if (hc$H < 3) warns <- c(warns, sprintf("only %d historical stud%s: between-study heterogeneity tau is driven by its prior", hc$H, if (hc$H == 1) "y" else "ies"))

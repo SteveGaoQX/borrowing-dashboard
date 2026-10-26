@@ -1,0 +1,69 @@
+"""Register-engine parameter parity (docs/design/AGENT_DESIGN.md §2 and §5).
+
+Every parameter in a method's params_schema must be read by its R engine, and every parameter the engine reads must be in
+the schema. Otherwise a value is accepted and silently ignored, or a setting exists that no plan or tool can reach. Both
+happened in RMAP (robust_mean ignored, beta_prior_sd unreachable), found while writing the rmap_binary prototype and fixed
+on 2026-10-25. The check is static: it collects `params$<name>` in the engine's R functions.
+"""
+import re
+from pathlib import Path
+
+import pytest
+
+from dynborrow.register import MethodRegister, ParamError
+
+ENGINE_R = Path(__file__).resolve().parents[1] / "engines" / "R"
+READ = re.compile(r"params\$([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def _function_body(src: str, name: str) -> str:
+    start = src.index(f"{name} <- function(")
+    depth = 0
+    for j in range(src.index("{", start), len(src)):
+        depth += {"{": 1, "}": -1}.get(src[j], 0)
+        if depth == 0:
+            return src[start:j + 1]
+    raise ValueError(f"unbalanced braces in {name}")
+
+
+def _engine_reads(*functions: tuple[str, str]) -> set[str]:
+    return set().union(*(READ.findall(_function_body((ENGINE_R / f).read_text(), fn)) for f, fn in functions))
+
+
+def _schema_params(method_id: str) -> set[str]:
+    return set(MethodRegister().get(method_id).params_schema["properties"])
+
+
+def test_rmap_register_parameters_equal_engine_reads():
+    reads = _engine_reads(("14_engine_rmap.R", "engine_rmap_rbest"), ("14_engine_rmap.R", "fit_map_mixture"))
+    assert reads == _schema_params("RMAP")
+
+
+def test_sam_register_parameters_are_read_and_known_gaps_are_listed():
+    reads = _engine_reads(("15_engine_sam.R", "engine_sam_samprior"), ("14_engine_rmap.R", "fit_map_mixture"))
+    schema = _schema_params("SAM")
+    assert schema <= reads, schema - reads
+    # Engine settings the SAM entry does not expose (found 2026-10-25, not yet decided): theta_h, method_w and prior_odds
+    # of SAMprior::SAM_weight, and n_components and mcmc of the MAP branch. Listed so that a new gap or a fix shows up here.
+    assert reads - schema == {"theta_h", "method_w", "prior_odds", "n_components", "mcmc"}
+
+
+def test_intercept_prior_sd_is_validated():
+    reg = MethodRegister()
+    assert reg.validate_params("RMAP", {})["beta_prior_sd"] == 2
+    assert reg.validate_params("RMAP", {"beta_prior_sd": 0.5})["beta_prior_sd"] == 0.5
+    assert reg.validate_params("SAM", {"delta": 0.15, "informative_prior": "map", "beta_prior_sd": 5})["beta_prior_sd"] == 5
+    for bad in (0, -1, "2"):
+        with pytest.raises(ParamError):
+            reg.validate_params("RMAP", {"beta_prior_sd": bad})
+
+
+def test_robust_mean_is_fixed_at_one_half_for_binary():
+    # Another centre gives a robust component with a Beta parameter below 1, where the ELIR ESS is undefined, so Steve
+    # fixed it at 0.5, i.e. Beta(1, 1), for the binary endpoint (2026-10-25); a continuous endpoint will reopen it.
+    reg = MethodRegister()
+    assert reg.validate_params("RMAP", {})["robust_mean"] == 0.5
+    assert reg.validate_params("RMAP", {"robust_mean": 0.5})["robust_mean"] == 0.5
+    for bad in (0.3, 0.7, 0.4999):
+        with pytest.raises(ParamError):
+            reg.validate_params("RMAP", {"robust_mean": bad})
