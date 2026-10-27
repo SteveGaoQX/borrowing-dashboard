@@ -75,8 +75,8 @@ def test_register_parameters_and_compatibility_by_endpoint():
         reg.validate_params("NPP", {}, "continuous")
     assert reg.validate_params("PSCL", {"total_borrow": 40}, "continuous")["n_strata"] == 5
     rows = {r["method_id"]: r for r in reg.compatibility(_load("rbest_crohn"))}
-    assert all(rows[m]["compatible"] for m in ("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM"))
-    for m in ("NPP", "COMMENSURATE", "TEST_THEN_POOL", "DISCOUNT_PRIOR"):
+    assert all(rows[m]["compatible"] for m in ("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR"))
+    for m in ("NPP", "COMMENSURATE"):
         assert "endpoint 'continuous' not supported" in rows[m]["reasons"]
     assert not rows["PSCL"]["compatible"]
     assert {r["method_id"]: r for r in reg.compatibility(_load("synthetic_pscl_continuous_imbalanced_v1"))}["PSCL"]["compatible"]

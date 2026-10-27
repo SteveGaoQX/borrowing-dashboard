@@ -304,7 +304,7 @@ def server(input, output, session):
                      ui.span(v.get("description") or (f"enum {v['enum']}" if "enum" in v else v.get("type", "")), class_="small muted")] for k, v in props.items()]
             return table(rows, ["parameter", "default", "meaning"]) if rows else ui.p("no parameters", class_="meta")
 
-        # methods whose parameters differ by endpoint (PP_FIXED, RMAP, SAM) show one table per endpoint
+        # methods whose parameters differ by endpoint (params_schema_by_endpoint) show one table per endpoint
         by_ep = d.get("params_schema_by_endpoint") or {}
         param_tables = [ui.h6("Parameters and defaults" + (" — binary" if by_ep else "")), ptable(d.get("params_schema"))]
         for ep, schema in by_ep.items():

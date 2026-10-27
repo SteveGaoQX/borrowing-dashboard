@@ -14,9 +14,10 @@
       "version": "borrowengines 0.1.0",
       "url": "engines/R/18_engine_test_then_pool.R",
       "endpoints": [
-        "binary"
+        "binary",
+        "continuous"
       ],
-      "note": "base R: prop.test / fisher.test, Wilson and Newcombe intervals"
+      "note": "base R: prop.test / fisher.test, Wilson and Newcombe intervals; continuous: z-test of the control means and Wald z intervals (engine_test_then_pool_normal, engines/R/23_engines_continuous_stage3.R)"
     },
     {
       "name": "ElasticIntegrative",
@@ -42,13 +43,13 @@
     "package_version": "borrowengines 0.1.0 (sourced from engines/R, not installed)",
     "summary": "结论是 codebase confirmed，即所选代码在一个小例子上跑通了。2026-10-19 在这台 Mac（Steve 的 MacBook，StevedeMBP）上运行冒烟测试 smoke_test.R（在一个很小的例子上把所选代码跑一遍），例子是历史 20/80、当前对照 13/30、治疗 18/30、alpha_test（先检验那一步的检验水平）= 0.05：chi-square 检验 p = 0.0617，没有拒绝，于是合并，合并后对照率 p_c = 0.300，风险差 RD = 0.300（Newcombe 区间 0.101 到 0.473），p 值与 prop.test 一致到 1e-12，而同样的数据在 alpha_test = 0.10 时就不合并。脚本还核对了 Viele et al. 2014 的合并区间：用 test = 'fisher' 复现了论文的 109–149，默认的 chi-square（无连续性校正）给出 111–148。没有跳过什么，只是平台引擎本来就只做 binary，所以只测了 binary。"
   },
-  "simulation_validation_status": "partially validated",
-  "validation_evidence": "整体记为 partially validated（只有部分终点有验证）：只有 binary 有核对。binary 记为 validated (check)，依据是 engines 测试（engines/tests/testthat/ 下的平台测试）test-test-then-pool.R 的 24 项检查，2026-10-19 重跑全部通过：单个率的 Wilson 区间与 prop.test 一致到 1e-10，Newcombe 论文里的例子 56/70 对 48/80 得到 (0.0524, 0.3339)，误差在 5e-4 以内，合并和分开两种估计以及 alpha_test（先检验的检验水平）取 0 和 1 的两个极限也都对。冒烟测试（smoke_test.R）还用 test = 'fisher' 复现了 Viele et al. 2014 第 2.3 节的合并区间（109–149）。continuous 记为 used, unchecked（用过但没核对）：只有 WOW 代码里的 TestAndPool_normal z 检验用过，是闭式计算、风险低，但没有核对，不算验证。生存在任何地方都没有代码（no code），而且不在 A14 第一版的范围内。以上核对都还没有存成 runs/ 下的可重跑文件夹。",
+  "simulation_validation_status": "validated",
+  "validation_evidence": "整体记为 validated：范围内的两个终点（binary 和 continuous）都有核对，生存不在 A14 的范围内。binary 记为 validated (check)，依据是 engines 测试（engines/tests/testthat/ 下的平台测试）test-test-then-pool.R 的 24 项检查，2026-10-19 重跑全部通过：单个率的 Wilson 区间与 prop.test 一致到 1e-10，Newcombe 论文里的例子 56/70 对 48/80 得到 (0.0524, 0.3339)，误差在 5e-4 以内，合并和分开两种估计以及 alpha_test（先检验的检验水平）取 0 和 1 的两个极限也都对。冒烟测试（smoke_test.R）还用 test = 'fisher' 复现了 Viele et al. 2014 第 2.3 节的合并区间（109–149）。continuous 记为 validated (check)：2026-10-27 给平台写了 continuous 引擎 engine_test_then_pool_normal（engines/R/23_engines_continuous_stage3.R），做法是先把历史各臂按精度加权合成一个均值，再用已知标准差的两样本 z 检验比较当前对照均值和它，不拒绝就把所有对照臂按精度加权合并，拒绝就只用当前对照，区间用 Wald z 区间。engines 测试 test-continuous-test-then-pool.R 在 Rockfish 上全部通过：z 值、p 值、合并与否、估计值、标准误和区间端点都与手算的闭式解一致到 1e-12；和 Steve 的 WOW 代码里的 TestAndPool_normal（codebase/own_projects/WAIC_gated/func/TAP_function.R）对比 12 组数据和检验水平，p 值、合并与否、合并和不合并时的对照均值及标准误都一致到 1e-10；alpha_test（先检验那一步的检验水平）取 0 和 1 时分别等于完全合并（FULL_POOL）和不借用（NO_BORROW）；|z| 越过临界值 qnorm(1 − alpha_test/2) 的地方正好从合并跳到不合并；多个历史臂、标准差不同时按精度（n/sd²）加权，和一个一个臂依次做共轭更新的结果一样。Python 端到端测试 tests/test_continuous_methods.py 在 RBesT 的 Crohn 例子上通过平台的检查和结果格式校验。以上核对都还没有存成 runs/ 下的可重跑文件夹。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "无缺口：平台引擎（engine，即平台里调用这个方法的 R 代码）engines/R/18_engine_test_then_pool.R 已登记为 ready，并有 engines 测试（engines/tests/testthat/ 下的平台测试）和 Viele 2014 合并区间的核对。",
-    "continuous": "平台还没有 continuous 版本，现有引擎只做 binary。定义 continuous 版本的论文 Li, Liu & Snavely 2020（Pharm Stat）在付费墙后面，我们还没读，README 认为最直接的类比是两样本 t / z 检验加合并均值。Steve 的 WOW 代码里有一个 continuous 的 z 检验版本（TestAndPool_normal），但没有核对过（used, unchecked）。",
+    "continuous": "无缺口：平台已有 continuous 引擎 engine_test_then_pool_normal（engines/R/23_engines_continuous_stage3.R），在方法登记表 src/dynborrow/register/methods.yaml 里是 ready（只有 ready 的方法能在 dashboard 上运行），并有 engines 测试和与 WOW 代码 TestAndPool_normal 的对比。这个 continuous 版本依据的是 Viele et al. 2014 的一般定义（先检验当前对照和历史对照的参数是否相等，不拒绝就合并，拒绝就只用当前数据），检验用已知标准差的两样本 z 检验，与 WOW 代码一致。Li, Liu & Snavely 2020（Pharm Stat）这台 Mac 上没有，我们仍没读；据一篇引用它的 2026 年预印本（arXiv 2603.11867），它把相等检验换成了等价性检验，这个变体没有实现。",
     "survival": "不适用：A14 第一版只包括 binary 和 continuous。生存方面只有一篇 arXiv 文章在 log-HR 上做的两步法，相关方法见 B9（Tan 两步法，已有内部实现）。",
     "count": "不在第一版范围内，count 版本的先检验再合并没有定义。"
   },
@@ -59,13 +60,14 @@
       "（可选）加一个等价性检验（equivalence test）版本的先检验再合并，Viele et al. 2014 §2.3 提到过这种做法。做完的标志是有了这个变体的实现。"
     ],
     "continuous": [
-      "先通过图书馆渠道读 Li, Liu & Snavely 2020（Pharm Stat 19(5):498–517，付费墙，还没读），再写 continuous 版本的先检验再合并，并用那篇论文的表格核对（runs/README.md 第 5 项）。做完的标志是有了 continuous 版本的实现，并且结果与 Li et al. 2020 的表格一致。"
+      "（可选）通过图书馆渠道读 Li, Liu & Snavely 2020（Pharm Stat 19(5):498–517），确认它定义的 continuous 版本是不是等价性检验，再决定要不要把等价性检验版本作为一个新变体加进平台（和 binary 待办里的等价性检验版本一起做）。做完的标志是读完并记录决定。",
+      "把 continuous 的核对存成 runs/ 下的可重跑文件夹（每个 runs/<k>/ 放 input.json、params.json、seed、expected.json、actual.json、CHECK.md），至少包括与 TestAndPool_normal 的对比和临界值处从合并跳到不合并的那一处。做完的标志是这些文件夹能重跑通过。"
     ],
     "survival": [],
     "general": []
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-10-27",
+  "updated_by": "Claude（Steve 2026-10-27 要求把四个方法都做成 continuous）：加上 continuous 平台引擎和核对",
   "own_project_use": [
     {
       "project": "WAIC_gated (WOW paper, Biometrics R1)",
@@ -83,7 +85,7 @@
   "own_project_summary": "用过一处：WOW 论文（WAIC_gated 项目，Biometrics R1）在 R1 修改时加入了先检验再合并（论文里叫 TTP），代码是 func/TAP_function.R，约 120 行的内部实现。binary 用 Fisher 精确检验（TestAndPool_binary），continuous 用 z 检验（TestAndPool_normal），检验水平 alpha = 0.05，合并时 binary 用 Beta(1,1)、continuous 用正态，模拟网格与 Mix50（权重 0.5 的 robust MAP）相同。它是闭式计算、风险低，但没有任何测试，评级 WEAK (low risk)，所以不算验证。",
   "validation_by_endpoint": {
     "binary": "validated (check): engines tests (Wilson / Newcombe, prop.test, Viele pooling region with test = 'fisher')",
-    "continuous": "used, unchecked: WOW TestAndPool_normal z-test (closed form, low risk)",
+    "continuous": "validated (check): closed form to 1e-12 and the WOW TestAndPool_normal to 1e-10 (engines test-continuous-test-then-pool.R)",
     "survival": "no code"
   },
   "notes": ""

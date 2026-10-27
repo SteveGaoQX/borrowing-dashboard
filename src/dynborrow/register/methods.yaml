@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-10-26"
+updated: "2026-10-27"
 changelog:
+  - "2026-10-27: continuous endpoint, stage 3 (docs/design/CONTINUOUS_ENDPOINT.md): TEST_THEN_POOL and DISCOUNT_PRIOR 1.0 -> 1.1 gain endpoints [binary, continuous] with params_schema_by_endpoint.continuous. Test-then-pool: two-sided z-test of the current control mean against the precision-weighted pooled historical mean (arm sds known), pooling = precision-weighted mean of all control arms, Wald z intervals. Discount prior: p_hat in closed form from independent normal posteriors under the control vague prior, control prior = the fixed power prior with a0 = alpha; engine analytic only (bayesDP bdpnormal treats the arm variances as unknown and is the cross-check in the tests). Binary engines and binary results are unchanged"
   - "2026-10-26: continuous endpoint, stage 1 (docs/design/CONTINUOUS_ENDPOINT.md): NO_BORROW, FULL_POOL, PP_FIXED, SAM and PSCL 1.0 -> 1.1, RMAP 1.1 -> 1.2 gain endpoints [binary, continuous]. Arms are {n, mean, sd} with the sd treated as the known sampling SD; estimand mean_control, mean_treatment, mean_difference with normal priors. RMAP and SAM take their continuous parameters from params_schema_by_endpoint.continuous (RBesT gaussian gMAP, unit-information robust component around robust_mean; SAMprior normal methods). Binary engines and binary results are unchanged"
   - "2026-10-25: RMAP 1.0 -> 1.1 (Steve): the engine reads robust_mean and builds the robust component with RBesT robustify(), Beta(2m, 2(1-m)), instead of copying estimand.control_vague_prior; beta_prior_sd (SD of the MAP intercept prior, default 2) added to the RMAP and SAM params_schema; n_components documented as the upper bound of the AIC choice. A robust_mean other than 0.5 gives a Beta parameter below 1, where RBesT refuses the ELIR ESS, so Steve fixed robust_mean at 0.5 for the binary endpoint (schema const; the engine refuses other values too, as a second guard); a continuous endpoint will reopen it. Every saved plan used robust_mean 0.5 and control_vague_prior Beta(1,1), so no saved result changes"
   - "2026-10-18: DISCOUNT_PRIOR validation_pending -> ready (analytic engine = bayesDP bdpbinomial method fixed; degenerate limits equal PP_FIXED; see validation_evidence)"
@@ -16,7 +17,8 @@ changelog:
   - "2026-10-17: NPP, RMAP, SAM promoted validation_pending -> ready after the cross-checks listed under validation_evidence"
 endpoint_scope: >
   two-arm. binary (control response rate, risk difference) for every ready method; continuous (control mean, mean
-  difference, arm SD treated as known) for NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM and PSCL; survival not yet
+  difference, arm SD treated as known) for NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM, PSCL, TEST_THEN_POOL and
+  DISCOUNT_PRIOR; survival not yet
 status_definitions:
   ready: adapter exists, numerical validation passed with prespecified tolerance, documented assumptions
   validation_pending: adapter exists or package exists, validation evidence incomplete
@@ -440,12 +442,12 @@ methods:
     name: Bayesian discount prior (stochastic-comparison power prior)
     family: discrepancy_weighted
     review_row: A11
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary]
+    endpoints: [binary, continuous]
     references:
       - Haddad, Himes, Thompson, Irony, Nair (2017) Incorporation of stochastic engineering models as prior information in Bayesian medical device trials. Journal of Biopharmaceutical Statistics 27:1089-1103.
-      - bayesDP (CRAN; Balcome, Musgrove, Haddad): bdpbinomial, discount_function weibull / scaledweibull / identity.
+      - bayesDP (CRAN; Balcome, Musgrove, Haddad): bdpbinomial and bdpnormal, discount_function weibull / scaledweibull / identity.
     model: >
       Power prior on the pooled historical controls whose exponent alpha is chosen by the data. A stochastic comparison
       of the current and the historical control rate under their independent Beta posteriors gives
@@ -453,8 +455,13 @@ methods:
       with F the Weibull cdf (shape 3, scale 0.135 by default; scaled Weibull and identity are alternatives). The control
       posterior is Beta(a + x_c + alpha y_0, b + n_c - x_c + alpha (n_0 - y_0)); the treatment arm is never borrowed. This is
       bayesDP's method = "fixed" (one alpha); bayesDP's method = "mc" (one alpha per draw) is a different estimator and is not offered.
+      Continuous (arm sd known): the historical arms are pooled into their precision-weighted mean; p_hat compares the
+      independent normal posteriors of the current and the pooled historical control mean under the control vague prior,
+      in closed form (with a flat vague prior p_hat is the two-sided p-value of test-then-pool's z-test); the control prior
+      is the vague prior times the pooled historical likelihood raised to alpha, i.e. the fixed power prior with a0 = alpha.
+      bayesDP's bdpnormal draws each arm's variance from its posterior instead (t-type posteriors of the means).
     weight_definition: discount_alpha (data-dependent power-prior exponent on the pooled historical controls, in [0, alpha_max]; never prespecified)
-    ess_definition: beta_a_plus_b of the control prior (a + b + alpha n_0), comparable to the fixed power prior's
+    ess_definition: beta_a_plus_b of the control prior (a + b + alpha n_0), comparable to the fixed power prior's; continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd)
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -468,23 +475,38 @@ methods:
         p_hat_method: {enum: [exact, monte_carlo], default: exact, description: "exact = quadrature; monte_carlo reproduces bayesDP's estimate"}
         number_mcmc: {type: integer, minimum: 1000, default: 10000, description: "draws for the Monte Carlo p_hat and for the bayesDP engine"}
         engine: {enum: [analytic, bayesDP], default: analytic}
+    params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        properties:
+          discount_function: {enum: [weibull, scaledweibull, identity], default: weibull}
+          alpha_max: {type: number, minimum: 0, maximum: 1, default: 1, description: "cap on alpha; 0 = no borrowing"}
+          weibull_shape: {type: number, exclusiveMinimum: 0, default: 3}
+          weibull_scale: {type: number, exclusiveMinimum: 0, default: 0.135}
+          fix_alpha: {type: boolean, default: false, description: "true holds alpha at alpha_max (a fixed power prior; degenerate check)"}
+          p_hat_method: {enum: [exact, monte_carlo], default: exact, description: "exact = closed form from the two normal posteriors; monte_carlo = the same comparison by simulation"}
+          number_mcmc: {type: integer, minimum: 1000, default: 10000, description: "draws for the Monte Carlo p_hat"}
+          engine: {enum: [analytic], default: analytic, description: "the bayesDP engine is binary-only here: bdpnormal treats the arm variances as unknown (it is the continuous cross-check in the tests)"}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_discount_prior, site: local, note: "exact p_hat by quadrature, conjugate posterior; primary"}
-      - {name: bayesDP, package: bayesDP, function: "bdpbinomial(method = 'fixed')", site: local, note: "cross-check engine; Monte Carlo p_hat"}
+      - {name: analytic, package: borrowengines, function: engine_discount_prior, site: local, note: "exact p_hat by quadrature, conjugate posterior; primary; continuous: closed-form p_hat and normal power prior, engine_discount_prior_normal"}
+      - {name: bayesDP, package: bayesDP, function: "bdpbinomial(method = 'fixed')", site: local, note: "cross-check engine; Monte Carlo p_hat; binary only"}
     assumptions: [historical studies pooled into one external cohort; alpha reacts to the difference in rates only (through p_hat), so a small historical sample with a similar rate borrows fully; Weibull shape and scale set how fast borrowing is withdrawn and must be prespecified; p_hat is a two-sided tail probability, not a probability of exchangeability]
     validation_evidence:
       - "bayesDP 1.3.8 bdpbinomial(method = 'fixed', 200,000 draws) vs the analytic engine on concordant, conflicting and mildly shifted history, Weibull and identity discount functions: p_hat within 0.01, alpha within 0.02, p_c posterior mean and sd within 0.005, RD mean within 0.01; with fix_alpha the two agree to 0.003 (test-discount-prior.R, 65 assertions, R 4.5.1 2026-10-18)"
       - fix_alpha with alpha_max 1 / 0.5 equals PP_FIXED a0 = 1 / 0.5 to 1e-10 (posterior, interval, ESS); alpha_max = 0 equals no borrowing; exact p_hat equals the Monte Carlo p_hat within 0.005 (test-discount-prior.R)
       - alpha near 1 under agreement (p_hat > 0.5) and below 1e-6 under 30% vs 70% conflict; Weibull withdraws borrowing faster than the identity function under a mild shift (test-discount-prior.R)
-    support_boundaries: [one alpha for all historical studies (pooled); no treatment-arm borrowing; alpha_max < 1 caps borrowing but does not change the comparison; operating characteristics depend strongly on the Weibull scale, so report a sensitivity grid over it]
+      - "continuous: p_hat, alpha, the control prior and posterior equal the closed form to 1e-12; fix_alpha with alpha_max 1 / 0.5 equals PP_FIXED a0 = 1 / 0.5 and alpha_max = 0 equals NO_BORROW to 1e-12; with a flat vague prior p_hat equals the two-sided p-value of the test-then-pool z-test; the Monte Carlo p_hat agrees with the closed form within Monte Carlo error (test-continuous-discount-prior.R, 2026-10-27)"
+      - "continuous vs bayesDP 1.3.8 bdpnormal(method = 'fixed'): bdpnormal draws each arm's variance from its posterior (sigma^2 ~ Inv-Gamma((N - 1) / 2, (N - 1) s^2 / 2), mean ~ N(ybar, sigma^2 / N)), so its posteriors of the means are t-type, while the engine treats the sds as known. With each arm's n multiplied by 10^4 and its sd by 100 (same standard errors, variance pinned) bdpnormal equals the engine within Monte Carlo error: p_hat, alpha, and the control posterior mean and sd at bdpnormal's alpha. On the data as given, bdpnormal's p_hat equals the exact t-based p_hat computed by numerical integration and its no-borrowing posterior sd is the t factor sqrt((N - 1) / (N - 3)) larger, so the remaining difference is the variance treatment and nothing else (test-continuous-discount-prior.R, 2026-10-27)"
+    support_boundaries: [one alpha for all historical studies (pooled); no treatment-arm borrowing; alpha_max < 1 caps borrowing but does not change the comparison; operating characteristics depend strongly on the Weibull scale, so report a sensitivity grid over it; continuous arm sd treated as known]
 
   - method_id: TEST_THEN_POOL
     name: Test-then-pool (frequentist dynamic pooling)
     family: frequentist
     review_row: A14
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary]
+    endpoints: [binary, continuous]
     references:
       - Viele, Berry, Neuenschwander, Amzal, Chen, Enas, Hobbs, Ibrahim, Kinnersley, Lindborg, Micallef, Roychoudhury, Thompson (2014) Use of historical control data for assessing treatment effects in clinical trials. Pharmaceutical Statistics 13:41-54.
       - Newcombe (1998) Interval estimation for the difference between independent proportions: comparison of eleven methods. Statistics in Medicine 17:873-890 (method 10).
@@ -495,6 +517,12 @@ methods:
       into the current control arm; otherwise the current controls stand alone. Rates are maximum-likelihood proportions;
       single-rate intervals are Wilson score intervals, the risk-difference interval is Newcombe's hybrid score interval.
       Decision rules are reported as one-sided Wald z-tests, not posterior probabilities.
+      Continuous (arm sd known): two-sided z-test of the current control mean against the precision-weighted pooled
+      historical mean, z = (ybar_c - m_h) / sqrt(se_c^2 + se_h^2) with se = sd / sqrt(n); p > alpha_test pools every historical
+      arm with the current control (precision-weighted mean of all control arms, the maximum-likelihood estimate of one
+      common mean), otherwise the current control mean stands alone; Wald z intervals. This is Viele et al.'s equality test
+      on the mean, the same test as the WOW project's TestAndPool_normal; the equivalence-test variant attributed to
+      Li, Liu & Snavely (2020) is not implemented.
     weight_definition: pooling_indicator (1 = history pooled in full, 0 = not used); a binary, data-dependent decision, not a discount or a mixture weight
     ess_definition: historical_n_pooled (number of historical control patients actually pooled); not a Beta-prior ESS
     data_requirements: {historical_studies: ">=1", participant_level: false}
@@ -504,14 +532,21 @@ methods:
       properties:
         alpha_test: {type: number, minimum: 0, maximum: 1, default: 0.05, description: "significance level of the equality test; 0 always pools, 1 never pools"}
         test: {enum: [chisq, fisher], default: chisq}
+    params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        properties:
+          alpha_test: {type: number, minimum: 0, maximum: 1, default: 0.05, description: "significance level of the two-sided z-test of equal control means (arm sds treated as known); 0 always pools, 1 never pools"}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_test_then_pool, note: "base R: prop.test / fisher.test, Wilson, Newcombe"}
-    assumptions: [historical studies are exchangeable with each other (pooled before testing); the equality test has limited power with small current control arms, so pooling can happen under real conflict]
+      - {name: analytic, package: borrowengines, function: engine_test_then_pool, note: "base R: prop.test / fisher.test, Wilson, Newcombe; continuous: z-test and Wald z intervals, engine_test_then_pool_normal"}
+    assumptions: [historical studies are exchangeable with each other (pooled before testing); the equality test has limited power with small current control arms, so pooling can happen under real conflict; continuous arm sds are treated as known, so the test is a z-test (no t correction for small arms)]
     validation_evidence:
       - Wilson interval equals prop.test(correct = FALSE) to 1e-10; Newcombe method 10 reproduces the published example 56/70 vs 48/80 -> (0.0524, 0.3339) within 5e-4 (engines/tests/testthat/test-test-then-pool.R, 2026-10-18)
       - pooled estimate equals (x_c + sum x_h) / (n_c + sum n_h) under agreement and x_c / n_c under conflict; p-values equal prop.test / fisher.test; alpha_test = 0 always pools, alpha_test = 1 never pools
       - end-to-end through the Python gates with schema validation (tests/test_test_then_pool.py)
-    support_boundaries: [frequentist confidence intervals, never credible; no posterior probabilities (decision rules become one-sided Wald tests); the all-or-nothing pooling makes operating characteristics discontinuous in the historical rate]
+      - "continuous: z, p-value, pooling decision, estimates, SEs and Wald limits equal the closed form to 1e-12; the p-value, the decision and the pooled / unpooled mean and SE equal the WOW project's TestAndPool_normal (codebase/own_projects/WAIC_gated/func/TAP_function.R) to 1e-10; alpha_test = 0 / 1 equal FULL_POOL / NO_BORROW with a flat vague prior; pooling stops exactly where |z| crosses qnorm(1 - alpha_test / 2) (test-continuous-test-then-pool.R, tests/test_continuous_methods.py, 2026-10-27)"
+    support_boundaries: [frequentist confidence intervals, never credible; continuous arm sd treated as known; no posterior probabilities (decision rules become one-sided Wald tests); the all-or-nothing pooling makes operating characteristics discontinuous in the historical rate]
 
   - method_id: MEM
     name: Multisource exchangeability model

@@ -21,6 +21,7 @@ newcombe_interval <- function(x1, n1, x2, n2, level = 0.95) {
 }
 
 engine_test_then_pool <- function(dataset, params, estimand, execution, rules = list()) {
+  if (is_continuous(dataset)) return(engine_test_then_pool_normal(dataset, params, estimand, execution, rules))  # 23_engines_continuous_stage3.R
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("TEST_THEN_POOL requires at least one historical study")
   alpha <- params$alpha_test %||% 0.05

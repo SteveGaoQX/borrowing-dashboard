@@ -27,9 +27,10 @@
       "version": "borrowengines 0.1.0",
       "url": "engines/R/20_engine_discount_prior.R",
       "endpoints": [
-        "binary"
+        "binary",
+        "continuous"
       ],
-      "note": "exact p_hat by quadrature + conjugate posterior; cross-checked against bayesDP method='fixed'"
+      "note": "exact p_hat by quadrature + conjugate posterior; cross-checked against bayesDP method='fixed'; continuous: closed-form p_hat and normal power prior (engine_discount_prior_normal, engines/R/23_engines_continuous_stage3.R), cross-checked against bdpnormal"
     }
   ],
   "chosen": "bayesDP",
@@ -45,19 +46,20 @@
     "summary": "结论是 codebase confirmed，即所选代码在一个小例子上跑通了。2026-10-19 在这台 Mac（Steve 的 MacBook，StevedeMBP，R 4.5.1）上运行冒烟测试 smoke_test.R（在一个很小的例子上把所选代码跑一遍），例子是 binary：历史对照 20/80，当前对照 13/30，治疗组 18/30，调用 bdpbinomial(method = 'fixed')，Weibull 折扣函数（shape 3，scale 0.135），初始先验 Beta(1,1)（a0 = b0 = 1），Monte Carlo 抽样数 number_mcmc = 20000，seed 20261019。结果是 p̂（当前对照与历史对照两个后验的“随机比较”概率，越小说明越不一致）= 0.0646（精确值 0.0637），α（由折扣函数从 p̂ 算出的幂先验指数，即借用多少历史数据）= 0.104（精确值 0.0995），对照率 p_c 的后验均值 0.3993（精确值 0.4001），P(p_t > p_c) = 0.953，前三个数都在 engines 测试（engines/tests/testthat/ 下的平台测试）的容差内（p̂ 0.01，α 0.02，均值 0.005），精确值由脚本用数值积分算出。同一天还在这台 Mac 上把 bayesDP 快照自带的测试（8 个文件，122 项检查）从一份临时副本对装好的 1.3.8 跑了一遍，0 个失败，冒烟测试本身只跑了 binary（bdpbinomial）。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "整体记为 partially validated（只有部分终点有验证）：只有 binary 有核对。binary 记为 validated (check)，依据是 engines 测试（engines/tests/testthat/ 下的平台测试）test-discount-prior.R 的 65 项检查，2026-10-19 重跑全部通过：bayesDP（method = 'fixed'）与我们的解析引擎（engine，即平台里调用这个方法的 R 代码）一致，p̂ 相差在 0.01 内，α 相差在 0.02 内，后验均值和标准差在 0.005 内（p̂ 是当前对照与历史对照两个后验的“随机比较”概率，α 是由折扣函数从 p̂ 算出的幂先验指数）。fix_alpha = TRUE（把 α 固定在上限 alpha_max）时与固定幂先验 PP_FIXED 的闭式解一致到 1e-10，alpha_max = 0 时等于不借用，精确 p̂ 与 Monte Carlo p̂ 相差在 0.005 内。bayesDP 包自带的测试把单臂 binomial 和 normal 的后验钉在共轭闭式解上，对装好的 1.3.8 也全部通过。continuous（bdpnormal，上游有共轭测试）和生存（bdpsurvival）都记为 not run（代码存在，但我们自己还没跑过），不算验证（待确认：上游的 bdpnormal 共轭测试是否应算 continuous 的核对）。以上核对都还没有存成 runs/ 下的可重跑文件夹。",
+  "validation_evidence": "整体记为 partially validated（只有部分终点有验证）：binary 和 continuous 有核对，生存没有。binary 记为 validated (check)，依据是 engines 测试（engines/tests/testthat/ 下的平台测试）test-discount-prior.R 的 65 项检查，2026-10-19 重跑全部通过：bayesDP（method = 'fixed'）与我们的解析引擎（engine，即平台里调用这个方法的 R 代码）一致，p̂ 相差在 0.01 内，α 相差在 0.02 内，后验均值和标准差在 0.005 内（p̂ 是当前对照与历史对照两个后验的“随机比较”概率，α 是由折扣函数从 p̂ 算出的幂先验指数）。fix_alpha = TRUE（把 α 固定在上限 alpha_max）时与固定幂先验 PP_FIXED 的闭式解一致到 1e-10，alpha_max = 0 时等于不借用，精确 p̂ 与 Monte Carlo p̂ 相差在 0.005 内。bayesDP 包自带的测试把单臂 binomial 和 normal 的后验钉在共轭闭式解上，对装好的 1.3.8 也全部通过。continuous 记为 validated (check)：2026-10-27 给平台写了 continuous 引擎 engine_discount_prior_normal（engines/R/23_engines_continuous_stage3.R），p̂ 用两个正态后验（当前对照均值、历史各臂按精度加权的合并均值，都在计划的模糊先验下）直接算闭式解，对照先验就是 a0 = α 的固定幂先验。engines 测试 test-continuous-discount-prior.R 在 Rockfish 上全部通过：p̂、α、对照先验和后验与手算闭式解一致到 1e-12；fix_alpha 时等于固定幂先验 PP_FIXED、alpha_max = 0 时等于不借用，都到 1e-12；模糊先验取得很平时，p̂ 就是先检验再合并那一步 z 检验的双侧 p 值。和 bayesDP 1.3.8 的 bdpnormal（method = 'fixed'）对比时要注意：bdpnormal 把每个臂的方差当作未知、从后验里抽（sigma² ~ Inv-Gamma((N−1)/2, (N−1)s²/2)，所以均值的后验是 t 分布型），而平台按 continuous 的约定把标准差当作已知。所以分两步对：(a) 把每个臂的 n 乘以 10^4、sd 乘以 100，标准误不变而方差几乎被钉死，这时 bdpnormal 与平台引擎在 Monte Carlo 误差内一致（p̂、α 的折扣函数、以及在 bdpnormal 的 α 下对照均值的后验均值和标准差，20 万次抽样，4 种情形、3 种折扣函数）；(b) 在原始数据上，bdpnormal 的 p̂ 等于用两个 t 后验做数值积分得到的精确值，不借用时它的后验标准差正好是已知标准差版本的 sqrt((N−1)/(N−3)) 倍。所以两者唯一的差别就是方差的处理。差别的大小：一个历史臂（n 150、sd 4、均值 11.6）对当前对照（n 30、sd 4.2、均值 10.4），p̂ 在已知标准差下是 0.1499，用 t 后验是 0.1599（bdpnormal 0.1589），默认 Weibull 下 α 分别是 0.746 和 0.805；n 为 12 和 40 时 p̂ 是 0.5585 和 0.5735，两边 α 都是 1。生存（bdpsurvival）记为 not run（代码存在，但我们自己还没跑过），不算验证。以上核对都还没有存成 runs/ 下的可重跑文件夹。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "无缺口：平台有自己的解析引擎（engine，即平台里调用这个方法的 R 代码）engines/R/20_engine_discount_prior.R，用数值积分精确算 p̂（当前对照与历史对照两个后验的“随机比较”概率，越小说明越不一致）再做共轭后验，并且和 bayesDP 的 bdpbinomial（method = 'fixed'）交叉核对过。",
-    "continuous": "bayesDP 有 continuous 的函数 bdpnormal，包自带的测试把它的结果和共轭闭式解对过，但平台还没有给它写适配器（engine，即平台里调用这个方法的 R 代码），我们自己也没有跑过它。",
+    "continuous": "无缺口：平台已有 continuous 引擎 engine_discount_prior_normal（engines/R/23_engines_continuous_stage3.R），在方法登记表 src/dynborrow/register/methods.yaml 里是 ready，和 bayesDP 的 bdpnormal 交叉核对过；两者只在方差的处理上不同（平台把标准差当作已知，bdpnormal 当作未知），把方差钉住后结果一致，见验证依据。",
     "survival": "bayesDP 有生存函数 bdpsurvival（PWE，分段指数模型），但包自带的测试对它只做了冒烟测试（只检查输出是有限值），没有和闭式解对过数，我们自己也没跑过。论文这边对生存只是提到（review 表里标为 ◐），原文（Haddad 2017，在付费墙后面）我们还没读。",
     "count": "不在第一版范围内。bayesDP 没有 count 版本，论文 Haddad 2017 在付费墙后面、还没读，所以不知道论文是否定义了 count 版本。"
   },
   "todos": {
     "binary": [],
     "continuous": [
-      "为 continuous 写平台适配器（engine，即平台里调用这个方法的 R 代码，放在 engines/R/），调用 bayesDP 的 bdpnormal。做完的标志是平台能通过这个适配器在 continuous 数据上运行折扣先验。"
+      "决定 continuous 要不要另外提供 bdpnormal 那种“方差未知”的版本（均值的后验是 t 分布型）。平台现在按已知标准差算，小样本时 p̂ 偏小、借得略少（n = 30 的例子里 α 是 0.746，bdpnormal 是 0.805），不借用时后验标准差也窄一点（n = 30 时窄约 3.5%）。如果要提供，应作为登记表里的另一个条目（另一种公式）。做完的标志是决定被记录下来。",
+      "把 continuous 的核对存成 runs/ 下的可重跑文件夹（每个 runs/<k>/ 放 input.json、params.json、seed、expected.json、actual.json、CHECK.md），包括钉住方差后与 bdpnormal 的对比和原始数据上的 t 分布对比。做完的标志是这些文件夹能重跑通过。"
     ],
     "survival": [
       "给 bdpsurvival 做一次闭式核对：在一个小的分段指数（PWE）数据集上设 fix_alpha = TRUE（把 α，即幂先验指数，固定在 alpha_max），与每个区间的 gamma–指数共轭后验对比（历史的事件数和暴露时间都乘以 α），固定种子。做完的标志是两者相差在 3 倍 Monte Carlo 标准误以内（runs/README.md 第 4 项）。"
@@ -70,11 +72,11 @@
       "（第一版不做，可选）通过图书馆渠道读 Haddad et al. 2017（J Biopharm Stat 27(6):1089–1103，付费墙），读完才能判断论文有没有定义 count 版本。做完的标志是有了明确结论：论文定义了或没定义 count 版本。"
     ]
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-10-27",
+  "updated_by": "Claude（Steve 2026-10-27 要求把四个方法都做成 continuous）：加上 continuous 平台引擎和核对",
   "validation_by_endpoint": {
     "binary": "validated (check): analytic engine vs bayesDP, fixed alpha = PP_FIXED to 1e-10 (engines test-suite, 65 expectations)",
-    "continuous": "not run: bayesDP bdpnormal (conjugate-tested upstream)",
+    "continuous": "validated (check): closed form to 1e-12; bayesDP bdpnormal with the variances pinned within Monte Carlo error; on raw data the difference is the t-vs-normal variance treatment (engines test-continuous-discount-prior.R)",
     "survival": "not run: bayesDP bdpsurvival"
   },
   "own_project_summary": "",

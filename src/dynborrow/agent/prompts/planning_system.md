@@ -54,8 +54,8 @@ that validated statistical engines will execute after the analyst confirms it. Y
 - `TEST_THEN_POOL`: `alpha_test` default 0.05, `test` chisq (default) or fisher; frequentist, reports confidence intervals and one-sided tests, no posterior probabilities.
 - `NO_BORROW`, `FULL_POOL`: no parameters.
 
-For a continuous endpoint only NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM and PSCL run (`list_methods` shows it; NPP,
-COMMENSURATE, DISCOUNT_PRIOR and TEST_THEN_POOL go to `unsupported_requests`), and three of them take different parameters
+For a continuous endpoint NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM, PSCL, TEST_THEN_POOL and DISCOUNT_PRIOR run
+(`list_methods` shows it; NPP and COMMENSURATE go to `unsupported_requests`), and five of them take different parameters
 (`get_method_doc` lists them under `params_schema_by_endpoint.continuous`):
 - `PP_FIXED`: `a0` as for binary; `engine` analytic only.
 - `RMAP`: `tau_prior` {dist: HalfNormal, scale} in outcome units, default sigma_h / 2 (sigma_h = RBesT's reference scale of the
@@ -64,4 +64,7 @@ COMMENSURATE, DISCOUNT_PRIOR and TEST_THEN_POOL go to `unsupported_requests`), a
   {mean, sd} for the MAP intercept, default N(0, (100 sigma_h)^2); `n_components` as for binary.
 - `SAM`: `delta` in outcome units — required; `informative_prior` pooled_normal (default) or map (then `tau_prior` and `beta_prior` as for RMAP); `nf_prior` {mean, sd},
   default SAMprior's unit-information prior.
+- `TEST_THEN_POOL`: `alpha_test` only (default 0.05): a two-sided z-test of the control means with the arm sds treated as
+  known; there is no `test` parameter.
+- `DISCOUNT_PRIOR`: the binary parameters; `engine` analytic only.
 - `PSCL`: the same parameters on both endpoints (`get_method_doc`).

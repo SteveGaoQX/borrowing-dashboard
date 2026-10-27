@@ -1,5 +1,6 @@
 benchmark_version: "0.3-continuous"   # 2026-10-27: first continuous requests (RBesT Crohn example, continuous PSCL example), same scorer as requests.yaml
-# On 2026-10-27 NPP, COMMENSURATE, TEST_THEN_POOL and DISCOUNT_PRIOR run on binary data only; when NPP gains the continuous endpoint, CU02 must change.
+# On 2026-10-27 NPP, COMMENSURATE, TEST_THEN_POOL and DISCOUNT_PRIOR ran on binary data only; TEST_THEN_POOL and DISCOUNT_PRIOR gained the continuous
+# endpoint the same day (stage 3a); when NPP gains it, CU02 must change.
 datasets:
   crohn: examples/datasets/rbest_crohn.json
   pscl_cont: examples/datasets/synthetic_pscl_continuous_imbalanced_v1.json

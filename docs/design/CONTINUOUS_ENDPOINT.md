@@ -12,8 +12,8 @@ planning tools) for the methods whose continuous version is either closed form o
 | SAM | SAMprior `SAM_weight.normMix` (summary-data LRT) + `SAM_prior.normMix` + RBesT `postmix` | weight equals `SAM_weight` and 1 / (1 + R) with the closed-form normal LRT to 1e-10, and `SAM_weight` on the raw current-control records to 1e-8; prior equals `SAM_prior`, posterior equals `postmix` |
 | PSCL | psrwe `psrwe_compl(outcome_type = "continuous")` | estimates, SEs, Wald limits, per-stratum A_s and lambda_s equal the independent `pscl_reference(outcome_type = "continuous")` to 1e-12; total_borrow = 0 is the post-stratified current-only analysis |
 
-Not in stage 1: NPP, DISCOUNT_PRIOR, TEST_THEN_POOL and COMMENSURATE for continuous data (the R runner refuses them
-with a clear message, the register lists only binary for them); the operating-characteristics simulator; the
+Not in stage 1: NPP, DISCOUNT_PRIOR, TEST_THEN_POOL and COMMENSURATE for continuous data (the R runner refused them
+with a clear message, the register listed only binary for them; added in stage 3, at the end); the operating-characteristics simulator; the
 per-(method, endpoint) MCP tools. The Shiny pages and the planning prompt followed the same day (stage 2, at the end).
 Survival comes after continuous; its estimand (which log HR, or RMST) is still open (docs/design/AGENT_DESIGN.md Q3).
 
@@ -77,7 +77,7 @@ two-sided = min(1, 2 min(p_lower, p_upper)). The block carries `sigma_ref`. At r
 ## Register
 
 Methods keep one `method_id` across endpoints. `endpoints` lists both, and a method whose parameters differ by endpoint
-carries `params_schema_by_endpoint: {continuous: ...}` (PP_FIXED, RMAP, SAM); the plain `params_schema` stays the binary
+carries `params_schema_by_endpoint: {continuous: ...}` (PP_FIXED, RMAP, SAM; stage 3 adds TEST_THEN_POOL and DISCOUNT_PRIOR); the plain `params_schema` stays the binary
 one. `validate_params(method_id, params, endpoint)` picks the schema; the gate refuses a plan whose quantities or priors
 do not belong to the dataset's endpoint, and a method without that endpoint. Register-engine parity
 (tests/test_register_engine_parity.py) covers the continuous engines: RMAP and PP_FIXED read exactly their continuous
@@ -119,3 +119,41 @@ parameters; continuous SAM leaves out the same MAP-branch settings as binary SAM
   whose configurations all failed keeps the endpoint's column names. The binary pages were compared with the version
   before stage 2 on the three tracked example runs (tables, CSV export, figures, slider grids): unchanged except the
   axis title of the control-rate forest plot ("control response rate" instead of "p control").
+
+## Stage 3: TEST_THEN_POOL and DISCOUNT_PRIOR (2026-10-27)
+
+Steve asked for the continuous versions of the four methods that still ran on binary data only ("全做", 2026-10-27);
+this part adds two of them (NPP and COMMENSURATE follow). Same conventions as stage 1: the arm sds are known (plug-in),
+every ESS in the comparison block counts current-control patients (sigma_ref), priors are in outcome units, and
+`control_vague_prior` is the no-borrowing prior. Both methods pool the historical arms first, as their binary versions
+pool the counts: precision-weighted mean m_h with standard error se_h = 1 / sqrt(sum n_h / sd_h^2), the likelihood of one
+common mean from all historical arms. Engines: `engines/R/23_engines_continuous_stage3.R`; the binary entry points hand
+over when the endpoint is continuous; the dispatcher refuses the binary-only bayesDP engine with a clear message.
+
+| Method | Continuous version | Checked against (engines/tests/testthat/test-continuous-*.R, tests/test_continuous_methods.py) |
+|---|---|---|
+| TEST_THEN_POOL | two-sided z-test of the current control mean against m_h, z = (ybar_c - m_h) / sqrt(se_c^2 + se_h^2); p > alpha_test pools (precision-weighted mean of all control arms, the maximum-likelihood estimate of one common mean), otherwise ybar_c alone; Wald z intervals; decision rules as one-sided Wald z-tests; the only parameter is alpha_test | closed form to 1e-12; the WOW project's `TestAndPool_normal` (`codebase/own_projects/WAIC_gated/func/TAP_function.R`) to 1e-10: p-value, decision, pooled and unpooled control mean and SE; alpha_test = 0 / 1 equal FULL_POOL / NO_BORROW with a flat vague prior; pooling stops exactly where \|z\| crosses qnorm(1 - alpha_test / 2); several arms with different sds pool by precision |
+| DISCOUNT_PRIOR | p_hat = 2 min{P(theta_c < theta_h), P(theta_c > theta_h)} from the independent normal posteriors of ybar_c and m_h under `control_vague_prior`, in closed form (with a flat vague prior it is the test-then-pool p-value); alpha = alpha_max F(p_hat) as for binary; control prior = the vague prior times the pooled historical likelihood raised to alpha, i.e. PP_FIXED with a0 = alpha; engine analytic only | closed form to 1e-12; fix_alpha = PP_FIXED and alpha_max = 0 = NO_BORROW to 1e-12; Monte Carlo p_hat within Monte Carlo error; bayesDP `bdpnormal(method = "fixed")`, see below |
+
+**What the continuous test-then-pool rests on.** Viele et al. (2014, Section 2.1 item 4 and Section 2.3) define
+test-then-pool for any control parameter: test H0: current = historical, pool if not rejected, otherwise analyse the
+current trial alone; they work the binary case. The engine applies the same equality test to the mean; with the
+known-sd convention it is a z-test, the test of Steve's WOW code (`TestAndPool_normal`), which the engine reproduces.
+Li, Liu & Snavely (2020, Pharm Stat 19:498-517), which the checklist names for the continuous case, is not on this Mac
+and was not read; a 2026 preprint citing it (arXiv 2603.11867) describes it as replacing the equality test with an
+equivalence test. That variant is not implemented (A14 to-do, together with the binary equivalence variant).
+
+**bdpnormal and the variance.** bayesDP 1.3.8 (`posterior_normal`) gives each arm the posterior under p(mu, sigma^2)
+proportional to 1 / sigma^2: sigma^2 ~ Inv-Gamma((N - 1) / 2, (N - 1) s^2 / 2) and mu | sigma^2 ~ N(ybar, sigma^2 / N), so
+the posteriors of the means are t(N - 1) and the discounted posterior mixes the conjugate normal update over the variance
+draws; the engine treats the sds as known. The cross-check therefore has two parts. (a) Every arm's n multiplied by
+10^4 and its sd by 100: the standard errors are unchanged and the variances are pinned, and bdpnormal equals the engine
+within Monte Carlo error (p_hat, alpha as the same function of p_hat, and the control posterior mean and sd at
+bdpnormal's alpha; 200,000 draws; four scenarios, three discount functions, one with two historical arms fed to
+bdpnormal as their precision-weighted pool). (b) On the data as given bdpnormal equals the exact t-based quantities: its
+p_hat equals 2 min{P, 1 - P} with P computed by numerical integration over the two t posteriors, and with no borrowing
+its posterior sd of the control mean is sqrt((N - 1) / (N - 3)) times the known-sd one. So the variance treatment is the
+only difference. Its size: one historical arm (n 150, sd 4, mean 11.6) and a current control (n 30, sd 4.2, mean 10.4)
+give p_hat 0.1499 with known sds, 0.1599 with t posteriors (bdpnormal 0.1589), hence alpha 0.746 vs 0.805 with the
+default Weibull; with n 12 and 40 the p_hats are 0.5585 / 0.5735 and both alphas are 1. The known-sd answer is a little
+more cautious about borrowing when arms are small and narrower with no borrowing (by the t factor, 1.036 at n = 30).

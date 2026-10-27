@@ -82,6 +82,14 @@ def test_continuous_register_parameters_equal_engine_reads():
     assert reads - schema == {"n_components", "mcmc"}   # the same MAP-branch settings the binary SAM entry leaves out
 
 
+def test_continuous_stage3_register_parameters_equal_engine_reads():
+    # stage 3 (2026-10-27): the continuous engines in 23_engines_continuous_stage3.R, plus the parameter helpers they share
+    # with the binary engines; `engine` is read by the continuous engines themselves as a guard (one engine only).
+    assert _engine_reads(("23_engines_continuous_stage3.R", "engine_test_then_pool_normal")) == _schema_params("TEST_THEN_POOL", "continuous")
+    assert _engine_reads(("23_engines_continuous_stage3.R", "engine_discount_prior_normal"),
+                         ("20_engine_discount_prior.R", "discount_params")) == _schema_params("DISCOUNT_PRIOR", "continuous")
+
+
 def test_continuous_robust_mean_is_free_and_binary_names_are_refused():
     reg = MethodRegister()
     assert reg.validate_params("RMAP", {"robust_mean": -50}, "continuous")["robust_mean"] == -50

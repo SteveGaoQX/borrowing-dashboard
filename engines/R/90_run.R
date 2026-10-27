@@ -1,14 +1,17 @@
 # Dispatcher: one configuration envelope + one dataset -> one result (common schema).
 
-# Methods with a continuous-endpoint engine (stage 1, docs/design/CONTINUOUS_ENDPOINT.md); every other method refuses a
-# continuous dataset here instead of failing somewhere inside a binary engine.
-CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL")
+# Methods with a continuous-endpoint engine (stages 1 and 3, docs/design/CONTINUOUS_ENDPOINT.md); every other method
+# refuses a continuous dataset here instead of failing somewhere inside a binary engine. For methods with several
+# engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first is the default).
+CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "TEST_THEN_POOL", "DISCOUNT_PRIOR")
+CONTINUOUS_ENGINES <- list(PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic")
 
 check_continuous_engine <- function(method_id, params) {
   if (!(method_id %in% CONTINUOUS_METHODS))
     stop(sprintf("method '%s' has no engine for a continuous endpoint yet (continuous: %s)", method_id, paste(CONTINUOUS_METHODS, collapse = ", ")), call. = FALSE)
-  if (identical(method_id, "PP_FIXED") && !identical(params$engine %||% "analytic", "analytic"))
-    stop(sprintf("PP_FIXED engine '%s' has no continuous-endpoint path; use engine 'analytic'", params$engine), call. = FALSE)
+  ok <- CONTINUOUS_ENGINES[[method_id]]
+  if (!is.null(ok) && !((params$engine %||% ok[1]) %in% ok))
+    stop(sprintf("%s engine '%s' has no continuous-endpoint path; use engine '%s'", method_id, params$engine, paste(ok, collapse = "' or '")), call. = FALSE)
   invisible(TRUE)
 }
 run_configuration <- function(envelope, dataset) {

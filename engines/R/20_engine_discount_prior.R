@@ -6,6 +6,7 @@
 #   control posterior = Beta(a + x_c + alpha y0,  b + n_c - x_c + alpha (n0 - y0))
 # The treatment arm is never borrowed. bayesDP's method = "mc" (one alpha per posterior draw) is a different estimator
 # and is not implemented; the bayesDP engine below runs method = "fixed" and is the cross-check.
+# Continuous endpoint: engine_discount_prior_normal (23_engines_continuous_stage3.R); bdpnormal is cross-checked in the tests.
 
 discount_params <- function(params) {
   list(discount_function = params$discount_function %||% "weibull",
@@ -38,6 +39,7 @@ discount_counts <- function(dataset, estimand) {
 }
 
 engine_discount_prior <- function(dataset, params, estimand, execution, rules = list()) {
+  if (is_continuous(dataset)) return(engine_discount_prior_normal(dataset, params, estimand, execution, rules))  # 23_engines_continuous_stage3.R
   pr <- discount_params(params); d <- discount_counts(dataset, estimand); cp <- d$cp
   a_c <- cp$a + d$xc; b_c <- cp$b + d$nc - d$xc; a_h <- cp$a + d$y0; b_h <- cp$b + d$n0 - d$y0
   if (identical(pr$p_hat_method, "exact")) {
@@ -70,6 +72,7 @@ engine_discount_prior <- function(dataset, params, estimand, execution, rules = 
 # Cross-check engine: bayesDP's own implementation (Monte Carlo p_hat, method = "fixed"). Control draws only; the
 # treatment arm is assembled from our estimand so both engines compare like with like.
 engine_discount_prior_bayesdp <- function(dataset, params, estimand, execution, rules = list()) {
+  if (is_continuous(dataset)) stop("the bayesDP engine is binary only; use engine 'analytic' for a continuous endpoint", call. = FALSE)
   need_package("bayesDP")
   pr <- discount_params(params); d <- discount_counts(dataset, estimand); cp <- d$cp
   set.seed(execution$seed)
