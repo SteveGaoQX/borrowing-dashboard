@@ -64,7 +64,7 @@
   "endpoint_gaps": {
     "binary": "无缺口：psrwe_powerp 和 beastt 都有 binary 代码，都在这台 Mac（Steve 的 MacBook）上跑过小例子，并且和闭式解对上了。",
     "continuous": "有代码，但我们还没跑过。psrwe_powerp 和 beastt 都支持 continuous，可是这台 Mac（Steve 的 MacBook）上的 smoke test（用一个很小的例子确认代码能跑通）用的是 binary 数据，continuous 没有测。",
-    "survival": "生存终点只有两份代码。psrwe 没有生存终点的 power prior（psrwe 的生存函数属于 B3 PSKM，是非参数方法）；生存的 PS（倾向评分）整合 power prior 只有 beastt（IPW 逆概率加权，每个臂各拟合一个 Weibull，对应 Psioda 2025）和 psborrow2（按病人加权，需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑）。目前记录为没有 PWE（分段指数）或非比例风险（non-PH）版本；不过 README 的候选表写 psborrow2 的生存模型包括 Exp、Weibull PH 和 PWE，这两处说法不一致（待确认）。",
+    "survival": "生存终点只有两份代码。psrwe 没有生存终点的 power prior（psrwe 的生存函数属于 B3 PSKM，是非参数方法）；生存的 PS（倾向评分）整合 power prior 只有 beastt（IPW 逆概率加权，每个臂各拟合一个 Weibull，对应 Psioda 2025）和 psborrow2（按病人加权，需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑）。psborrow2 的生存模型有指数、Weibull PH 和 PWE（分段指数，outcome_surv_pem，CRAN 0.0.5.1 里也有）三种，PWE 也支持按病人权重（weight_var）加固定 power prior，所以“PS 加权 power prior + PWE”这条路线是有的（2026-10-27 读源码核实，以前记的“没有 PWE”不对；PWE 路径要求时间列名叫 time）。但模型里只有一个治疗效应 beta_trt，仍是比例风险，没有非比例风险（non-PH）版本。",
     "count": "没有代码，也没有论文：没有人做过计数终点的 PS 整合 power prior。"
   },
   "todos": {
@@ -84,8 +84,8 @@
       "给平台方法登记表 src/dynborrow/register/methods.yaml（只有状态为 ready 的方法能在 dashboard 上运行）里的 PS_PP 写引擎适配器（平台里调用这个方法的 R 代码，放在 engines/R/），可以仿照 B2 的 engines/R/16_engine_pscl.R。PS_PP 在登记表里目前的状态是 deferred（暂缓，不在可运行的方法里），按登记表规则要有验证证据才能改成 ready。"
     ]
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-10-27",
+  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
   "validation_by_endpoint": {
     "binary": "validated (check): psrwe_powerp stratum means equal the conjugate closed form within 1.27 MCSE; beastt binary equals an independent closed-form recomputation (smoke_result.json)",
     "continuous": "not run: psrwe supports it",

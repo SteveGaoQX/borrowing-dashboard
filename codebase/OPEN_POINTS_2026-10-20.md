@@ -161,3 +161,9 @@
 - “save the four checks as runs/1-4/” 同时涉及 binary（run 1、2）和 continuous（run 3、4），我放在了 binary 下。
 - binary 适配器那条待办的完成标准是我按 runs/README 的期望值写的，原文没有明确的完成标准。
 - MDS-1 里有 M4_PIP 的参考实现（stat_ai/master_dataset/reference/run_M4_PIP.R），B12 的文件里没有提到它，是否与 PIP_functions.R 对照过需要核对。
+
+## 2026-10-27 核实结果
+
+表格里标“待确认”的 12 处，9 处这天读源码、PDF 和 Rockfish 上的结果查实，改进了对应的 status.json：A4（psborrow2 的生存路径和我们 binary 引擎是同一种 commensurate 定义）、A7（对照正文 Table I 和 Table III）、A8b（硬目标是 Table 3 和 Table 2，Table 1 只作软核对）、B1（psborrow2 有 PWE，但仍是比例风险）、B2（exp 16、17、22–27）、B3（“falls back”找不到出处，换成核实过的事实）、B9 三处（multi_type 的检验水平在单侧 0.025 下略高于名义水平；复现存为 runs/3；用 tan_exp_twostep() 另写脚本，不用 run_exponential_twostep_simulation.R）。
+
+还剩 3 处：A5（Jiayue 的包是 PWE 还是 AFT，等核对 Jiayue 包的 session）、A11（bdpnormal 的共轭测试算不算 continuous 的核对，由补 continuous 方法的 session 直接和 bdpnormal 对）、B6（用同一份数据跑 psborrow2 的 PS 加权路线时只跑 binary 还是两种结局都跑，等 Steve 定）。

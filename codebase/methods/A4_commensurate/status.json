@@ -66,7 +66,7 @@
   "endpoint_gaps": {
     "binary": "无缺口：平台的 binary 引擎（自写 Stan 程序，psborrow2 写法）在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行，并已和 psborrow2 交叉核对。hdbayes 和 psBayesborrow 也能做 binary，但定义不同。",
     "continuous": "我们平台自己的 commensurate 引擎（按 psborrow2 的公式写的一个 Stan 模型）目前只处理 binary，continuous 还做不了。psborrow2 包本身支持正态结局，但我们从没跑过它这条路，所以 continuous 现在没有经过我们确认的实现。hdbayes 和 psBayesborrow 也有 continuous 代码，但它们是不同的 commensurate 定义。",
-    "survival": "平台引擎只处理 binary，survival 还做不了。现有的 survival 代码有 psborrow2（指数、Weibull PH 即比例风险、PWE 即分段指数）、hdbayes（PWE、AFT 即加速失效时间、cure 治愈模型）、psBayesborrow（Weibull PH）、BayesFBHborrow（PWE）以及 Murray 等人的 JAGS 代码（还没下载保存），我们一个都没跑过。原记录指出这些是不同的 commensurate 定义（待确认：psborrow2 的 survival 路径和我们 binary 引擎同属 psborrow2 写法，是否也算不同定义）。",
+    "survival": "平台引擎只处理 binary，survival 还做不了。现有的 survival 代码有 psborrow2（指数、Weibull PH 即比例风险、PWE 即分段指数）、hdbayes（PWE、AFT 即加速失效时间、cure 治愈模型）、psBayesborrow（Weibull PH）、BayesFBHborrow（PWE）以及 Murray 等人的 JAGS 代码（还没下载保存），我们一个都没跑过。其中 psborrow2 的 survival 路径和我们 binary 引擎是同一种 commensurate 定义（2026-10-27 读 psborrow2 源码核实：当前对照的基线参数以外部对照为中心、精度是一个标量 τ，三种生存模型的 Stan 程序里这一行和 binary 的完全相同，只是似然换成对数风险；细节上 Weibull 的形状参数内外直接共用、不经过 τ，PWE 每段一个对数风险、共用一个 τ，但它的数据准备把内外角色对调了，用信息性的 baseline prior 时结果会不同，而且外部对照的列名写死为 ext）；hdbayes、psBayesborrow、BayesFBHborrow 和 Murray 的 JAGS 代码才是不同的 commensurate 定义。",
     "count": "（不在第一版范围内）只有 hdbayes 能做 count，而且是不同的定义（每个回归系数各一个 τ，用 spike-and-slab 先验），没有 psborrow2 写法的 count 代码。"
   },
   "todos": {
@@ -85,8 +85,8 @@
       "重新快照 BayesFBHborrow 并读它的源代码：这是 AstraZeneca 的 survival 包（在分段基线对数风险上用 commensurate 型先验，分割点用 RJMCMC），已安装的是 2.0.19，仓库快照还是 2.0.14，综述表对它的描述目前只来自网页。做完的标志是快照更新，并根据源码核对它的 RJMCMC 分割点 PWE（分段指数）说法（工作计划附录 A 提到可以这样核对）。"
     ]
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-10-27",
+  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
   "validation_by_endpoint": {
     "binary": "validated (check): rstan engine vs psborrow2 / CmdStan on Rockfish, 27/27 assertions (engines test-suite)",
     "continuous": "not run: psborrow2 normal path, hdbayes",

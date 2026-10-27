@@ -53,7 +53,7 @@
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上用 psrwe 3.2-2 跑了 smoke_test.R，结果正常。数据是 synthetic_pscl_imbalanced_v1（协变量不平衡的合成 binary 数据：100 个治疗、50 个当前对照、300 个外部对照）：不借用（A=0）时对照组率 0.4400、SE（标准误）0.0681，借 A=40 时对照组率 0.4195、SE 0.0436，风险差 0.1197，所有数和独立参考实现 pscl_reference 相差最多 4.2e-17。同一天还在这台 Mac 上重跑了 engines 的整个测试文件 test-pscl.R：418 个检查，0 个失败。只跑了 binary，continuous 没跑，因为平台引擎目前只做 binary。"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "整体是 validated：binary 和 continuous 都有记录在案的核对。binary 是 validated (check)，即用独立实现核对过：engines/tests/testthat/test-pscl.R 里平台的 psrwe 适配器和独立参考实现 pscl_reference 对到 1e-12，A = 0 和只有一层这两个退化情形对到 1e-14，另外 examples/oc_demo_pscl/FINDINGS.md 做了 5 个场景、每个 1000 次重复的 OC（operating characteristics，即一类错误、power 等模拟性质）研究。这些证据只覆盖 binary。continuous 是 validated (check + package)：2026-10-26 平台的 PSCL 引擎和独立参考实现 pscl_reference 都加上了 continuous（psrwe_compl 的 outcome_type = continuous；没有借用的层里 SE 用样本标准差除以根号 n），engines 测试 test-continuous.R 在 continuous 合成数据 synthetic_pscl_continuous_imbalanced_v1 上、2 种借用分配方式 × A ∈ {0, 40, 150}，估计值、SE、Wald 区间端点、每层借用量和 λ 都和参考实现对到 1e-12，A = 0 等于只用当前数据的分层分析；另外方法作者的官方包 psrwe 的 psrwe_compl 也在 RWD_lang 里以标准方式跑过（exp 16-27，每个格子 1000 个种子；own_project_use 的规模一栏写的是 exp 16, 17, 22-27，待确认）。continuous 的 OC 模拟还没做。",
+  "validation_evidence": "整体是 validated：binary 和 continuous 都有记录在案的核对。binary 是 validated (check)，即用独立实现核对过：engines/tests/testthat/test-pscl.R 里平台的 psrwe 适配器和独立参考实现 pscl_reference 对到 1e-12，A = 0 和只有一层这两个退化情形对到 1e-14，另外 examples/oc_demo_pscl/FINDINGS.md 做了 5 个场景、每个 1000 次重复的 OC（operating characteristics，即一类错误、power 等模拟性质）研究。这些证据只覆盖 binary。continuous 是 validated (check + package)：2026-10-26 平台的 PSCL 引擎和独立参考实现 pscl_reference 都加上了 continuous（psrwe_compl 的 outcome_type = continuous；没有借用的层里 SE 用样本标准差除以根号 n），engines 测试 test-continuous.R 在 continuous 合成数据 synthetic_pscl_continuous_imbalanced_v1 上、2 种借用分配方式 × A ∈ {0, 40, 150}，估计值、SE、Wald 区间端点、每层借用量和 λ 都和参考实现对到 1e-12，A = 0 等于只用当前数据的分层分析；另外方法作者的官方包 psrwe 的 psrwe_compl 也在 RWD_lang 里以标准方式跑过（exp 16、17、22–27，每个格子 1000 个种子；exp 18–21 没有调用复合似然，exp 1 是只跑 2 个种子的概念验证；2026-10-27 在 Rockfish 上核实）。continuous 的 OC 模拟还没做。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
@@ -74,8 +74,8 @@
     "survival": [],
     "general": []
   },
-  "updated": "2026-10-26",
-  "updated_by": "平台接上 continuous 终点（Steve 2026-10-26 要求）",
+  "updated": "2026-10-27",
+  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
   "own_project_use": [
     {
       "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",

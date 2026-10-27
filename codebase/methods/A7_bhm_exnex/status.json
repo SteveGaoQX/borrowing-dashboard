@@ -65,7 +65,7 @@
   },
   "todos": {
     "binary": [
-      "复现 2016 年 EXNEX 论文（Neuenschwander et al. 2016；EXNEX 指每个层以一定先验概率与其他层可交换，否则用自己的弱信息先验）的肉瘤例子：Chugh 2009 的数据和附录 5.3 的先验已经转录在 codebase/packages/bhmbasket/vignettes/reproduceExNex.Rmd，论文 PDF 在 stat_ai/borrowing_review/papers/27_Neuenschwander2016_EXNEX_PharmStat.pdf。用 bhmbasket 和 OncoBayes2 各跑一遍（seed 123，5e4 次迭代，两个包在这台 Mac（Steve 的 MacBook）上都能跑），和论文的结果表比较（具体对照哪张表，来源说法不一，待确认），后验均值相差 ≤ 0.01、EX 概率相差 ≤ 0.02 就算完成，容差还要按 MCSE（Monte Carlo 标准误）再确认。",
+      "复现 2016 年 EXNEX 论文（Neuenschwander et al. 2016；EXNEX 指每个层以一定先验概率与其他层可交换，否则用自己的弱信息先验）的肉瘤例子：Chugh 2009 的数据和附录 5.3 的先验已经转录在 codebase/packages/bhmbasket/vignettes/reproduceExNex.Rmd，论文 PDF 在 stat_ai/borrowing_review/papers/27_Neuenschwander2016_EXNEX_PharmStat.pdf。用 bhmbasket 和 OncoBayes2 各跑一遍（seed 123，5e4 次迭代，两个包在这台 Mac（Steve 的 MacBook）上都能跑），和论文正文的 Table I（各层后验中位数，EX、EXNEX、STRAT 三种分析）和 Table III（τ 的后验中位数和 95% 区间、各层属于 EX 的后验权重）比较。模型是一个 EX 成分加 NEX，先验权重各 0.5（bhmbasket 写成 w = (0.5, 0, 0.5)）；Table II 只是 τ 先验的参照表，“三层”是 3.2 节的剂量递增例子（2026-10-27 读 PDF 核实）。Table I 给的是两位有效数字的中位数，所以各层后验中位数按论文的舍入对上、EX 后验权重相差 ≤ 0.02 就算完成，容差还要按 MCSE（Monte Carlo 标准误）再确认。",
       "做两种退化情形检查（用 OncoBayes2）：所有层 p_EX = 1 时应当等于普通 BHM（贝叶斯分层模型），和 RBesT gMAP 的一步法 MAC（历史和当前数据一起拟合）比较（冒烟测试里已经是 0.328 对 0.330）；p_EX = 1e-6 时（OncoBayes2 不允许 0，只能用 1e-6 近似）应当等于各层在 NEX（不可交换成分）先验下分开拟合、不借用，参考是 logit 正态先验乘二项似然的一维数值积分（精确到 1e-8）。两种情形都落在 3 × MCSE（Monte Carlo 标准误）以内就算完成，在这台 Mac（Steve 的 MacBook）上就能跑。",
       "确认 exnexstan 的 p_mix 问题：读代码发现它报告的后验 EX 概率把先验权重弄反了（inst/stan/exnex.stan:42 用的是 bernoulli_lpmf(0 | p_exch)，即 log(1 − p_exch)），只有 p_exch = 0.5 时才对，后验率本身不受影响。用 p_exch = 0.2 拟合 exnex.stan，把它的 p_mix 与从边缘化抽样算出的后验 EX 概率（以及 OncoBayes2 的 beta_EX_prob）对比，数值上确认（或排除）权重对调就算完成，之后把结论记在 README 里。按 Steve 2026-10-19 的决定，不给方法作者发邮件；如果以后确实需要联系作者或向上游报告，先问 Steve。exnexstan 需要 CmdStan（Stan 的命令行编译运行环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
     ],
@@ -77,8 +77,8 @@
       "决定 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 BHM_EXNEX 的状态，它现在是 deferred（暂缓）。要定的是平台是否只在 Family B 场景里提供 EXNEX：Family B 指只有一个外部研究整体偏移（“被污染”）的冲突场景，只有 EXNEX 这类允许历史研究“脱离”整体的方法有对应机制，结果单独报告、不并入方法排名（review §T4）。决定写进 register 就算完成。"
     ]
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-10-27",
+  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
   "validation_by_endpoint": {
     "binary": "used, unchecked: OncoBayes2, bhmbasket and RBesT agree on the smoke example (no tolerance, no reference)",
     "continuous": "used, unchecked: RWD_lang two-group BHM (map.stan), in-house Stan, no reference check",
