@@ -47,8 +47,9 @@ log-odds for the pooled external controls (α_ext) and the current trial (α_c),
 
 ## Endpoints
 
-Binary (engine, validated against psborrow2). Continuous, count and survival exist only in other packages with
-different definitions (README endpoint table); survival versions in the literature are Weibull (Hobbs 2012),
+Binary (engine, validated against psborrow2) and continuous (engine since 2026-10-27, arm sds known; tau integrated
+numerically by default or sampled with Stan; checked against the exact matrix-form posterior and psborrow2's normal
+outcome). Count and survival exist only in other packages with different definitions (README endpoint table); survival versions in the literature are Weibull (Hobbs 2012),
 PWE (Hobbs 2013), Cox / PWE-mixture with a smoothed baseline (Murray 2014, 2015).
 
 ## References

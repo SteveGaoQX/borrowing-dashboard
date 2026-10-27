@@ -3,6 +3,7 @@
 #   p(a0 | D) ∝ Beta(a0; c, d) * B(a + a0 Sx + xc, b + a0 Sf + nc - xc) / B(a + a0 Sx, b + a0 Sf)
 # and p_c | a0, D ~ Beta(a + a0 Sx + xc, b + a0 Sf + nc - xc). We integrate on a midpoint grid.
 engine_npp_quadrature <- function(dataset, params, estimand, execution, rules = list()) {
+  if (is_continuous(dataset)) return(engine_npp_quadrature_normal(dataset, params, estimand, execution, rules))  # 23_engines_continuous_stage3.R
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("NPP requires at least one historical study")
   ap <- params$a0_prior %||% list(dist = "beta", a = 1, b = 1)

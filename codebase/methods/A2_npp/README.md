@@ -55,7 +55,7 @@ and BayesPPD 1.1.3 (0.4265, 0.3500) short chains (2000 draws after 500 burn-in) 
 | Endpoint | Platform engine | Code that exists | Gap |
 |---|---|---|---|
 | binary | ready (quadrature + NPP + BayesPPD) | NPP, BayesPPD, hdbayes, npowerPrioR | none |
-| continuous | none | NPP (`NormalNPP_MCMC`, improper reference prior → a0 lower bound; restrict to a0 ≥ 0.05), BayesPPD, hdbayes `lm.npp` (exact) / `glm.npp` | engine; C6/C7 comparisons |
+| continuous | platform engine `engine_npp_quadrature_normal` (2026-10-27, arm sds known, closed-form C(a0)), equal to numerical integration of the definition | NPP (`NormalNPP_MCMC`), BayesPPD, hdbayes `lm.npp` / `glm.npp`: one shared unknown variance, a different formulation (a0 also reacts to the sample variances) | decide on a shared-variance entry; optional C6/C7 comparisons |
 | count | none | NPP `PoissonNPP_MCMC` (analytic constant), BayesPPD, hdbayes | engine (Poisson-Gamma constant is analytic) |
 | survival | none | hdbayes `pwe.npp`, `aft.npp` (non-PH), `curepwe.npp` (CmdStan); BayesPPDSurv `phm.random.a0` (approximation only) | Rockfish; no exact NPP for PWE outside hdbayes |
 
@@ -67,4 +67,4 @@ and BayesPPD 1.1.3 (0.4265, 0.3500) short chains (2000 draws after 500 burn-in) 
 - Multi-study formulations: common a0 (engine) vs independent a0 per study (BayesPPD, NPP `BerMNPP_MCMC1/2`) — document
   which estimand the dashboard exposes.
 - Run the hdbayes block of `smoke_test.R` on Rockfish.
-- Continuous and count engines.
+- Count engine (continuous done 2026-10-27).

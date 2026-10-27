@@ -15,8 +15,8 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
 
     Binary: rates and the risk difference with Beta(1, 1) priors; clinical_margin defaults to 0.15. Continuous
     (docs/design/CONTINUOUS_ENDPOINT.md): means and the mean difference with flat normal priors N(0, (100 sigma_ref)^2),
-    sigma_ref = current-control sd; clinical_margin defaults to half of sigma_ref; NPP has no continuous engine yet; PS-SAM
-    keeps its own default delta, 0.2 sigma_ref."""
+    sigma_ref = current-control sd; clinical_margin defaults to half of sigma_ref; PS-SAM keeps its own default
+    delta, 0.2 sigma_ref."""
     if dataset["endpoint"]["type"] == "continuous":
         return _example_plan_continuous(dataset, clinical_margin, a0, robust_weight, seed, n_draws, plan_id, request_text,
                                         include_sensitivity, status, dataset_dir)
@@ -78,6 +78,8 @@ def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: f
              "rationale": "Historical controls treated as exchangeable with the current controls (a0 = 1)."},
             {"config_id": f"pp_a0_{a0}", "method_id": "PP_FIXED", "role": "primary", "params": {"a0": a0}, "label": f"Power prior a0 = {a0}",
              "rationale": "Fixed discount chosen before seeing the current data."},
+            {"config_id": "npp", "method_id": "NPP", "role": "comparator", "params": {"a0_prior": {"dist": "beta", "a": 1, "b": 1}}, "label": "Normalized power prior",
+             "rationale": "Random discount, uniform prior on a0; adapts to prior-data conflict."},
             {"config_id": "rmap", "method_id": "RMAP", "role": "comparator", "params": {"robust_weight": robust_weight},
              "label": f"Robust MAP (w_robust = {robust_weight})",
              "rationale": "Meta-analytic-predictive prior (normal random effects) with a prespecified unit-information vague component."},

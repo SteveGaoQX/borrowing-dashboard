@@ -88,6 +88,9 @@ def test_continuous_stage3_register_parameters_equal_engine_reads():
     assert _engine_reads(("23_engines_continuous_stage3.R", "engine_test_then_pool_normal")) == _schema_params("TEST_THEN_POOL", "continuous")
     assert _engine_reads(("23_engines_continuous_stage3.R", "engine_discount_prior_normal"),
                          ("20_engine_discount_prior.R", "discount_params")) == _schema_params("DISCOUNT_PRIOR", "continuous")
+    assert _engine_reads(("23_engines_continuous_stage3.R", "engine_npp_quadrature_normal")) == _schema_params("NPP", "continuous")
+    assert _engine_reads(("23_engines_continuous_stage3.R", "engine_commensurate_normal"), ("23_engines_continuous_stage3.R", "commensurate_params_normal"),
+                         ("23_engines_continuous_stage3.R", "commensurate_fit_normal")) == _schema_params("COMMENSURATE", "continuous")
 
 
 def test_ps_sam_register_parameters_equal_engine_reads():

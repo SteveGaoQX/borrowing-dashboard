@@ -41,7 +41,7 @@ initial prior, C(a0) = B(a + a0·x0, b + a0·(n0 − x0)) / B(a, b), so everythi
   estimates agree, so the posterior of a0 under agreement stays close to its prior shape rather than going to 1.
 - **Approximations sold as NPP.** BayesPPDSurv `phm.random.a0` is a two-stage multivariate-normal mixture approximation,
   not the NPP posterior; hdbayes `glm.napp` is the normalized *asymptotic* power prior (Gaussian approximation).
-- **Endpoints.** Defined for any likelihood; platform engine binary only; code exists for continuous, count, survival.
+- **Endpoints.** Defined for any likelihood; platform engines binary and continuous (arm sds known, 2026-10-27); code exists for count and survival.
 
 ## References
 

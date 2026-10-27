@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-10-27"
 changelog:
+  - "2026-10-27: continuous endpoint, stage 3b (docs/design/CONTINUOUS_ENDPOINT.md): NPP and COMMENSURATE 1.0 -> 1.1 gain endpoints [binary, continuous] with params_schema_by_endpoint.continuous, so every ready method now runs on both endpoints. NPP: closed-form normalising constant with the arm sds known, the a0 grid of the binary engine; engine quadrature only (the NPP / BayesPPD normal models share one unknown variance between current and historical data, a different formulation). COMMENSURATE: the binary model on the means; engine quadrature (default; tau integrated numerically, everything else exact) or rstan (commensurate_normal.stan); default priors in outcome units, tau ~ Gamma(0.001, 0.001 sigma_ref^2). Binary engines and binary results are unchanged"
   - "2026-10-27: PS_SAM deferred -> ready (1.0, binary + continuous): SAMprior PS_prior (Weighting) + SAM_weight (LRT) + SAM_prior, participant-level data required (as PSCL); defaults = the RWD_lang setup (codebase/methods/B4_ps_sam/HYPERPARAMS.md, docs/design/PS_SAM.md): PS on every covariate, trim [0.1, 0.9], continuous delta 0.2 x current-control sd, vague component = the plan's control_vague_prior; binary delta required. Evidence under validation_evidence"
   - "2026-10-27: continuous endpoint, stage 3 (docs/design/CONTINUOUS_ENDPOINT.md): TEST_THEN_POOL and DISCOUNT_PRIOR 1.0 -> 1.1 gain endpoints [binary, continuous] with params_schema_by_endpoint.continuous. Test-then-pool: two-sided z-test of the current control mean against the precision-weighted pooled historical mean (arm sds known), pooling = precision-weighted mean of all control arms, Wald z intervals. Discount prior: p_hat in closed form from independent normal posteriors under the control vague prior, control prior = the fixed power prior with a0 = alpha; engine analytic only (bayesDP bdpnormal treats the arm variances as unknown and is the cross-check in the tests). Binary engines and binary results are unchanged"
   - "2026-10-26: continuous endpoint, stage 1 (docs/design/CONTINUOUS_ENDPOINT.md): NO_BORROW, FULL_POOL, PP_FIXED, SAM and PSCL 1.0 -> 1.1, RMAP 1.1 -> 1.2 gain endpoints [binary, continuous]. Arms are {n, mean, sd} with the sd treated as the known sampling SD; estimand mean_control, mean_treatment, mean_difference with normal priors. RMAP and SAM take their continuous parameters from params_schema_by_endpoint.continuous (RBesT gaussian gMAP, unit-information robust component around robust_mean; SAMprior normal methods). Binary engines and binary results are unchanged"
@@ -17,9 +18,8 @@ changelog:
   - "2026-10-17: PSCL implementation_needed -> ready (psrwe adapter v1.0, diagnostics, validation against pscl_reference)"
   - "2026-10-17: NPP, RMAP, SAM promoted validation_pending -> ready after the cross-checks listed under validation_evidence"
 endpoint_scope: >
-  two-arm. binary (control response rate, risk difference) for every ready method; continuous (control mean, mean
-  difference, arm SD treated as known) for NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM, PSCL, PS_SAM, TEST_THEN_POOL
-  and DISCOUNT_PRIOR; survival not yet
+  two-arm. binary (control response rate, risk difference) and continuous (control mean, mean difference, arm SD treated
+  as known) for every ready method; survival not yet
 status_definitions:
   ready: adapter exists, numerical validation passed with prespecified tolerance, documented assumptions
   validation_pending: adapter exists or package exists, validation evidence incomplete
@@ -137,9 +137,9 @@ methods:
     name: Normalized power prior (random a0)
     family: power_prior
     review_row: A2
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary]
+    endpoints: [binary, continuous]
     references:
       - Duan, Ye, Smith (2006) Evaluating water quality using power priors to incorporate historical information. Environmetrics 17:95-106.
       - Neuenschwander, Branson, Spiegelhalter (2009) A note on the power prior. Statistics in Medicine 28:3562-3566.
@@ -148,8 +148,14 @@ methods:
       pi(p_c, a0 | D_h) = L(p_c | D_h)^a0 * pi0(p_c) / C(a0) * pi(a0), with C(a0) the normalizing constant of the conditional
       prior and pi(a0) = Beta(c, d). For binomial data C(a0) = B(a + a0 * sum(x_h), b + a0 * sum(n_h - x_h)) is analytic, so the
       posterior of a0 is a one-dimensional density that we integrate by quadrature (reference engine).
+      Continuous (arm sd known): the conditional prior N(m0, s0^2) x prod_h N(ybar_h; mu, se_h^2)^a0 / C(a0) is normal with
+      precision P(a0) = 1/s0^2 + a0 W (W = sum n_h / sd_h^2) and mean (m0/s0^2 + a0 W m_h) / P(a0), so C(a0) is closed form and
+      p(a0 | D) is proportional to Beta(a0; c, d) N(ybar_c; mean, se_c^2 + 1/P(a0)); the same midpoint quadrature as for
+      binary, the control posterior a normal mixture over the a0 grid. The NPP package (NormalNPP_MCMC), hdbayes (lm.npp)
+      and BayesPPD give the current and historical data one shared unknown variance, so their a0 also reacts to how well the
+      sample variances agree; that is a different formulation (see validation_evidence).
     weight_definition: a0_posterior_mean (also reports a0 posterior median; a0 is a random discount, not a mixture weight)
-    ess_definition: beta_a_plus_b evaluated at the posterior mean of a0 (approximate; labelled)
+    ess_definition: beta_a_plus_b evaluated at the posterior mean of a0 (approximate; labelled); continuous normal_precision_sigma_ref (sigma_ref^2 x prior precision, sigma_ref = current-control sd) at the posterior mean of a0
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -158,17 +164,27 @@ methods:
         a0_prior: {type: object, properties: {dist: {const: beta}, a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {dist: beta, a: 1, b: 1}}
         engine: {enum: [quadrature, BayesPPD, NPP], default: quadrature}
         grid_size: {type: integer, minimum: 201, default: 2001}
+    params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        properties:
+          a0_prior: {type: object, properties: {dist: {const: beta}, a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {dist: beta, a: 1, b: 1}}
+          engine: {enum: [quadrature], default: quadrature, description: "the BayesPPD and NPP engines are binary-only here: their normal models give the current and historical data one shared unknown variance"}
+          grid_size: {type: integer, minimum: 201, default: 2001}
     engines:
-      - {name: quadrature, package: borrowengines, function: engine_npp_quadrature, note: "1-D numerical integration; reference"}
-      - {name: BayesPPD, package: BayesPPD, function: two.grp.random.a0, note: "slice sampler; cross-check"}
-      - {name: NPP, package: NPP, function: BerNPP_MCMC, note: "analytic normalizing constant (lbeta); cross-check"}
+      - {name: quadrature, package: borrowengines, function: engine_npp_quadrature, note: "1-D numerical integration; reference; continuous: engine_npp_quadrature_normal (closed-form normalising constant)"}
+      - {name: BayesPPD, package: BayesPPD, function: two.grp.random.a0, note: "slice sampler; cross-check; binary only"}
+      - {name: NPP, package: NPP, function: BerNPP_MCMC, note: "analytic normalizing constant (lbeta); cross-check; binary only"}
     assumptions: [common a0 across historical studies; a0 prior chosen in advance]
     validation_evidence:
       - quadrature reference vs BayesPPD::two.grp.random.a0 (slice sampler) vs NPP::BerNPP_MCMC, one historical study — p_c posterior mean within 0.01, a0 posterior mean within 0.03 (engines/tests/testthat/test-package-engines.R, 2026-10-17)
       - grid refinement 501 -> 4001 changes the p_c mean by < 1e-4; a0 rises under concordant and falls under conflicting history
       - Python (scipy) re-implementation agrees with the R engine to 1e-8 (tests/test_engine_roundtrip.py)
       - "NOTE: BayesPPD uses an independent a0 per historical dataset; with > 1 study it is a different formulation from the common-a0 reference and results say so"
-    support_boundaries: [no covariates, binary only]
+      - "continuous: the a0 posterior mean and the control posterior mean and sd equal numerical integration of the definition (C(a0) and C*(a0) by optimize() + integrate(), arm by arm, no closed form) to 1e-7 / 1e-7 / 1e-6 on three datasets x two a0 priors; Beta(1e5, 1) / Beta(1, 1e5) a0 priors give FULL_POOL / NO_BORROW within 1% of a posterior sd; a0 falls under conflict; grid 501 -> 4001 changes the control mean by < 1e-4 posterior sd; several arms equal one arm with their pooled mean and precision (test-continuous-npp.R, 2026-10-27)"
+      - "continuous vs NPP 0.7.0 NormalNPP_MCMC (Jeffreys prior on one variance shared by the current and historical data): with equal sample sds its a0 is higher than the engine's (0.608 vs 0.560 in the test case) and with sds 14 vs 10 much lower (0.170 vs 0.549), because a shared unknown variance makes a0 react to the sample variances too, while the engine reacts to the means only; a different formulation, not a numerical disagreement (test-continuous-npp.R, 2026-10-27)"
+    support_boundaries: [no covariates; binary or continuous (arm sd known; a0 reacts to the means only)]
 
   - method_id: RMAP
     name: Meta-analytic-predictive (MAP) prior, optionally robustified
@@ -401,9 +417,9 @@ methods:
     name: Hierarchical commensurate prior (control-baseline commensurability)
     family: hierarchical
     review_row: A4
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary]
+    endpoints: [binary, continuous]
     references:
       - Hobbs, Carlin, Mandrekar, Sargent (2011) Hierarchical commensurate and power prior models for adaptive incorporation of historical information in clinical trials. Biometrics 67:1047-1056.
       - Viele et al. (2014) Use of historical control data for assessing treatment effects in clinical trials. Pharmaceutical Statistics 13:41-54.
@@ -416,8 +432,14 @@ methods:
       borrowing. Historical studies are pooled into one external cohort (as in psborrow2). This is the psborrow2
       formulation (one scalar precision on the baseline); hdbayes' per-coefficient spike-and-slab commensurate prior is
       a different formulation and would be a separate entry.
-    weight_definition: commensurate_tau_posterior_median (precision of the commensurability prior; larger = more borrowing; not a 0-1 weight)
-    ess_definition: none (no closed-form prior ESS; report tau and the posterior logit gap alpha_c - alpha_ext instead)
+      Continuous (arm sd known): the same model on the means, ybar_ext ~ N(mu_ext, se_ext^2), ybar_c ~ N(mu_c, se_c^2),
+      ybar_t ~ N(mu_c + beta, se_t^2), mu_c ~ N(mu_ext, 1/tau). Given tau everything is normal, so engine quadrature (the
+      default) integrates tau numerically and the rest exactly (seconds, on any computer); engine rstan samples the same model
+      (commensurate_normal.stan, mu_c integrated out analytically). Priors in outcome units: baseline_prior defaults to the
+      plan's control_vague_prior, trt_prior to N(0, (100 sigma_ref)^2), tau_prior to Gamma(0.001, 0.001 sigma_ref^2), i.e. the
+      binary default for tau x sigma_ref^2, so that the borrowing does not depend on the units of the outcome.
+    weight_definition: commensurate_tau_posterior_median (precision of the commensurability prior; larger = more borrowing; not a 0-1 weight; continuous in 1 / outcome units^2)
+    ess_definition: none for binary (no closed-form prior ESS; report tau and the posterior logit gap alpha_c - alpha_ext instead); continuous normal_precision_sigma_ref of the plug-in effective prior N(m_e, 1 / E[1 / (v_e + 1/tau) | data]), the posterior mean of the prior precision of mu_c given tau (for NPP the same rule is the posterior mean of a0)
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -429,15 +451,29 @@ methods:
         tau_fixed: {type: number, minimum: 0, default: 0, description: "0 = estimate tau; a positive value holds tau fixed (rstan engine only; used for degenerate checks)"}
         engine: {enum: [rstan, psborrow2], default: rstan}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.95}}}
+    params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        properties:
+          tau_prior: {type: object, additionalProperties: false, required: [shape, rate], properties: {dist: {const: gamma}, shape: {type: number, exclusiveMinimum: 0}, rate: {type: number, exclusiveMinimum: 0}}, description: "Gamma prior on the precision tau of mu_c around mu_ext, in 1 / outcome units^2; default Gamma(0.001, 0.001 sigma_ref^2) (sigma_ref = current-control sd), the binary default applied to tau x sigma_ref^2, so the borrowing does not depend on the units of the outcome"}
+          baseline_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "normal prior on the external control mean mu_ext (outcome units); default the plan's control_vague_prior"}
+          trt_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "normal prior on the treatment effect mu_t - mu_c (outcome units); default N(0, (100 sigma_ref)^2), flat on the scale of the data"}
+          tau_fixed: {type: number, minimum: 0, default: 0, description: "0 = estimate tau; a positive value (1 / outcome units^2) holds tau fixed (degenerate checks)"}
+          engine: {enum: [quadrature, rstan], default: quadrature, description: "quadrature: tau integrated numerically, everything else exact (seconds, any computer); rstan: the same model sampled with Stan, where Stan compiles; the psborrow2 engine is binary-only here (its normal outcome is the continuous cross-check in the tests)"}
+          mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.95}}, description: "rstan engine only"}
     engines:
-      - {name: rstan, package: rstan, function: "sampling(engines/inst/stan/commensurate_logit.stan)", site: local_if_stan, note: "our own Stan program, compiled once and cached; primary. Runs locally where R can compile Stan models (set DYNBORROW_LOCAL_STAN=1: CI, Linux, Rockfish), otherwise on Rockfish"}
-      - {name: psborrow2, package: psborrow2, function: "create_analysis_obj -> borrowing_hierarchical_commensurate -> mcmc_sample", site: rockfish, note: "CmdStan; cross-check engine, runs on Rockfish (ADR-002)"}
-    assumptions: [external controls exchangeable with each other (pooled); the Gamma prior on tau sets how quickly borrowing is withdrawn under conflict and is a design choice to prespecify; priors on the logit scale, so the no-borrowing limit is logit-normal rather than Beta(1,1)]
+      - {name: rstan, package: rstan, function: "sampling(engines/inst/stan/commensurate_logit.stan)", site: local_if_stan, note: "our own Stan program, compiled once and cached; primary. Runs locally where R can compile Stan models (set DYNBORROW_LOCAL_STAN=1: CI, Linux, Rockfish), otherwise on Rockfish; continuous: commensurate_normal.stan"}
+      - {name: psborrow2, package: psborrow2, function: "create_analysis_obj -> borrowing_hierarchical_commensurate -> mcmc_sample", site: rockfish, note: "CmdStan; cross-check engine, runs on Rockfish (ADR-002); binary only"}
+      - {name: quadrature, package: borrowengines, function: engine_commensurate_normal, site: local, note: "continuous only (the default there): tau integrated numerically, everything else exact"}
+    assumptions: [external controls exchangeable with each other (pooled); the Gamma prior on tau sets how quickly borrowing is withdrawn under conflict and is a design choice to prespecify; priors on the logit scale, so the no-borrowing limit is logit-normal rather than Beta(1,1); continuous arm sds are treated as known and the default tau prior is set relative to sigma_ref (the current-control sd)]
     validation_evidence:
       - "psborrow2 0.0.5.1 (CmdStan 2.40.0) vs our rstan 2.32.7 engine on the same model, concordant and conflicting data (external 30% vs current 30%; external 70% vs current 30%), 4 chains x 5000 draws each: posterior mean of p_c within 0.01, of RD within 0.012, sd of p_c within 0.01, log posterior-median tau within 0.5 (test-commensurate.R; Rockfish job 32154842, 2026-10-18, 27/27 assertions)"
       - "fixed-tau limits of the rstan engine reproduce the pooled (tau = 1e6) and current-only (tau = 1e-6) fits of the same program within Monte Carlo error (0.01 / 0.015 on the p_c mean); tau posterior median larger and p_c sd smaller under agreement than under conflict; p_c stays below 0.5 under 30%-vs-70% conflict (test-commensurate.R, Rockfish 2026-10-18 and CI 2026-10-18 run 39139331784)"
       - "sampler diagnostics (max Rhat, min n_eff, divergent transitions, treedepth hits) are returned in conflict_diagnostics and surfaced as result warnings; non-centred parameterisation keeps divergences at <= 0.1% of draws on the test data"
-    support_boundaries: [no covariates; treatment effect never borrowed; MCMC (minutes, not seconds) — Rhat and divergences are reported and should be checked; sensitivity to the tau prior must be shown, not assumed]
+      - "continuous: with tau fixed the quadrature engine equals the joint normal posterior of (mu_ext, mu_c, beta) solved as a 3 x 3 matrix problem to 1e-10, and tau = 1e10 / 1e-10 equal FULL_POOL / NO_BORROW within 1e-4 of a posterior sd; with tau random it equals integrate() over log tau of the matrix-form posterior (marginal likelihood by Bayes' rule, not the engine's scalar reduction): control mean to 1e-6, sd to 1e-5, log of the tau median to 1e-3, on three datasets x two tau priors; rescaling the outcome by 10 or 0.01 rescales the estimates and leaves the borrowed fraction unchanged under the default tau prior (test-continuous-commensurate.R, 2026-10-27)"
+      - "continuous cross-checks (Rockfish, CmdStan 2.40.0): the Stan engine (commensurate_normal.stan) agrees with the quadrature engine within 5% of a posterior sd for the means and 5% for the sds; psborrow2 0.0.5.1's normal outcome on pseudo-patients with each arm's exact mean and sd, the outcome sd held at the common value 10, agrees within 6% of a posterior sd (control mean, treatment effect) and 6% (sd) (test-continuous-commensurate.R, 2026-10-27)"
+    support_boundaries: [no covariates; continuous arm sd treated as known; treatment effect never borrowed; MCMC (minutes, not seconds) — Rhat and divergences are reported and should be checked; sensitivity to the tau prior must be shown, not assumed]
 
   - method_id: EB_PP
     name: Empirical-Bayes power prior (StudyPrior)

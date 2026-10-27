@@ -77,7 +77,7 @@ two-sided = min(1, 2 min(p_lower, p_upper)). The block carries `sigma_ref`. At r
 ## Register
 
 Methods keep one `method_id` across endpoints. `endpoints` lists both, and a method whose parameters differ by endpoint
-carries `params_schema_by_endpoint: {continuous: ...}` (PP_FIXED, RMAP, SAM; stage 3 adds TEST_THEN_POOL and DISCOUNT_PRIOR); the plain `params_schema` stays the binary
+carries `params_schema_by_endpoint: {continuous: ...}` (PP_FIXED, RMAP, SAM; stage 3 adds TEST_THEN_POOL, DISCOUNT_PRIOR, NPP and COMMENSURATE); the plain `params_schema` stays the binary
 one. `validate_params(method_id, params, endpoint)` picks the schema; the gate refuses a plan whose quantities or priors
 do not belong to the dataset's endpoint, and a method without that endpoint. Register-engine parity
 (tests/test_register_engine_parity.py) covers the continuous engines: RMAP and PP_FIXED read exactly their continuous
@@ -120,19 +120,23 @@ parameters; continuous SAM leaves out the same MAP-branch settings as binary SAM
   before stage 2 on the three tracked example runs (tables, CSV export, figures, slider grids): unchanged except the
   axis title of the control-rate forest plot ("control response rate" instead of "p control").
 
-## Stage 3: TEST_THEN_POOL and DISCOUNT_PRIOR (2026-10-27)
+## Stage 3: TEST_THEN_POOL, DISCOUNT_PRIOR, NPP and COMMENSURATE (2026-10-27)
 
 Steve asked for the continuous versions of the four methods that still ran on binary data only ("全做", 2026-10-27);
-this part adds two of them (NPP and COMMENSURATE follow). Same conventions as stage 1: the arm sds are known (plug-in),
+since then every ready method runs on both endpoints. Same conventions as stage 1: the arm sds are known (plug-in),
 every ESS in the comparison block counts current-control patients (sigma_ref), priors are in outcome units, and
-`control_vague_prior` is the no-borrowing prior. Both methods pool the historical arms first, as their binary versions
+`control_vague_prior` is the no-borrowing prior. All four pool the historical arms first, as their binary versions
 pool the counts: precision-weighted mean m_h with standard error se_h = 1 / sqrt(sum n_h / sd_h^2), the likelihood of one
 common mean from all historical arms. Engines: `engines/R/23_engines_continuous_stage3.R`; the binary entry points hand
-over when the endpoint is continuous; the dispatcher refuses the binary-only bayesDP engine with a clear message.
+over when the endpoint is continuous; the dispatcher refuses the binary-only package engines (BayesPPD and NPP for NPP,
+bayesDP for DISCOUNT_PRIOR, psborrow2 for COMMENSURATE) with a clear message. The continuous example plan now includes NPP,
+like the binary one; planning prompt planning-v0.7.
 
 | Method | Continuous version | Checked against (engines/tests/testthat/test-continuous-*.R, tests/test_continuous_methods.py) |
 |---|---|---|
 | TEST_THEN_POOL | two-sided z-test of the current control mean against m_h, z = (ybar_c - m_h) / sqrt(se_c^2 + se_h^2); p > alpha_test pools (precision-weighted mean of all control arms, the maximum-likelihood estimate of one common mean), otherwise ybar_c alone; Wald z intervals; decision rules as one-sided Wald z-tests; the only parameter is alpha_test | closed form to 1e-12; the WOW project's `TestAndPool_normal` (`codebase/own_projects/WAIC_gated/func/TAP_function.R`) to 1e-10: p-value, decision, pooled and unpooled control mean and SE; alpha_test = 0 / 1 equal FULL_POOL / NO_BORROW with a flat vague prior; pooling stops exactly where \|z\| crosses qnorm(1 - alpha_test / 2); several arms with different sds pool by precision |
+| NPP | common random a0 with the arm sds known: the conditional prior is normal, so C(a0) is closed form and p(a0 \| D) ∝ Beta(a0) N(ybar_c; M(a0), se_c^2 + 1 / P(a0)); the binary engine's midpoint grid; control posterior = normal mixture over the grid; effective prior for the comparison block = the plug-in at the posterior mean of a0, as for binary; engine quadrature only | numerical integration of the definition (optimize + integrate, arm by arm, no closed-form constant) to 1e-7 (a0 and control mean) and 1e-6 (sd); Beta(1e5, 1) / Beta(1, 1e5) a0 priors = FULL_POOL / NO_BORROW within 1% of a posterior sd; grid 501 vs 4001; several arms = one arm with their pooled mean and precision; the NPP package, see below |
+| COMMENSURATE | the binary model on the means; engine `quadrature` (default): tau integrated numerically on the log scale (a wide grid finds the mass, a uniform grid over it integrates), everything else exact; engine `rstan`: the same model in Stan (`engines/inst/stan/commensurate_normal.stan`, mu_c integrated out analytically and drawn afterwards); priors in outcome units (below); effective prior N(m_e, 1 / E[1 / (v_e + 1/tau) \| data]) | the 3 x 3 joint normal posterior of (mu_ext, mu_c, beta) at fixed tau to 1e-10; tau = 1e10 / 1e-10 = FULL_POOL / NO_BORROW; integrate() over log tau of the matrix-form posterior (marginal likelihood by Bayes' rule) to 1e-6; outcome rescaled by 10 and 0.01; the Stan engine; psborrow2's normal outcome with the sd pinned (CmdStan) |
 | DISCOUNT_PRIOR | p_hat = 2 min{P(theta_c < theta_h), P(theta_c > theta_h)} from the independent normal posteriors of ybar_c and m_h under `control_vague_prior`, in closed form (with a flat vague prior it is the test-then-pool p-value); alpha = alpha_max F(p_hat) as for binary; control prior = the vague prior times the pooled historical likelihood raised to alpha, i.e. PP_FIXED with a0 = alpha; engine analytic only | closed form to 1e-12; fix_alpha = PP_FIXED and alpha_max = 0 = NO_BORROW to 1e-12; Monte Carlo p_hat within Monte Carlo error; bayesDP `bdpnormal(method = "fixed")`, see below |
 
 **What the continuous test-then-pool rests on.** Viele et al. (2014, Section 2.1 item 4 and Section 2.3) define
@@ -157,3 +161,27 @@ only difference. Its size: one historical arm (n 150, sd 4, mean 11.6) and a cur
 give p_hat 0.1499 with known sds, 0.1599 with t posteriors (bdpnormal 0.1589), hence alpha 0.746 vs 0.805 with the
 default Weibull; with n 12 and 40 the p_hats are 0.5585 / 0.5735 and both alphas are 1. The known-sd answer is a little
 more cautious about borrowing when arms are small and narrower with no borrowing (by the t factor, 1.036 at n = 30).
+
+**NPP and the variance.** No package implements the known-variance normal NPP. NPP 0.7.0 (`NormalNPP_MCMC`), hdbayes
+(`lm.npp`) and BayesPPD (`two.grp.random.a0`) give the current and historical data one shared unknown variance, so the power
+prior also carries the historical variance and a0 reacts to how well the sample variances agree. With equal sample sds
+`NormalNPP_MCMC` gives a higher a0 than the engine (0.608 vs 0.560; n 200 and 100, sd 10, means 0 and 0.5), with sds 14 and
+10 a much lower one (0.170 vs 0.549), and the gap does not shrink with n (0.568 vs 0.513 at n 2000 and 1000). The engine,
+like every continuous method here, reacts to the means only. The exact check of the engine is therefore numerical
+integration of its definition; the package comparison confirms the direction of the difference. A shared-variance NPP
+would be a separate register entry (A2 to-do).
+
+**COMMENSURATE: engine and defaults.** The binary engine needs MCMC because the logistic likelihood is not conjugate. With
+the arm sds known the continuous model is normal given tau, so the default engine integrates tau numerically and is exact
+and fast (seconds, also on a laptop where Stan models are not compiled); the Stan program is kept as a second engine and as
+the bridge to psborrow2. Default priors in outcome units: baseline_prior = the plan's control_vague_prior,
+trt_prior = N(0, (100 sigma_ref)^2), tau_prior = Gamma(0.001, 0.001 sigma_ref^2). The last is the binary default
+Gamma(0.001, 0.001) for tau x sigma_ref^2, the precision in units of one current-control patient's variance; a
+Gamma(0.001, 0.001) on tau itself would make the amount of borrowing depend on the units of the outcome (a test rescales
+the outcome by 10 and 0.01 and gets the same borrowed fraction). The comparison block, which the binary engine cannot fill
+(its effective prior given tau is logit-normal, not a Beta mixture), uses a plug-in: the external arms alone give
+mu_ext ~ N(m_e, v_e), so given tau the prior of mu_c is N(m_e, v_e + 1/tau), and the plug-in takes the posterior mean of
+its precision, N(m_e, 1 / E[1 / (v_e + 1/tau) | data]), the rule that for NPP is the posterior mean of a0. psborrow2 fits
+patient records with one outcome sd for every arm; the cross-check gives it pseudo-patients with each arm's exact mean and
+sd (all sds equal) and holds that sd at the common value with a N(10, 0.01^2) prior, every chain started there, which
+makes its likelihood for the means the engine's (with a N(10, 0.001^2) prior the chains stayed where they started).

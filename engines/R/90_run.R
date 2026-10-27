@@ -4,8 +4,8 @@
 # docs/design/PS_SAM.md); every other method refuses a continuous dataset here instead of failing somewhere inside a
 # binary engine. For methods with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first
 # is the default).
-CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR")
-CONTINUOUS_ENGINES <- list(PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic")
+CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE")
+CONTINUOUS_ENGINES <- list(PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic", NPP = "quadrature", COMMENSURATE = c("quadrature", "rstan"))
 
 check_continuous_engine <- function(method_id, params) {
   if (!(method_id %in% CONTINUOUS_METHODS))
@@ -50,7 +50,7 @@ run_configuration <- function(envelope, dataset) {
                                 analytic = engine_discount_prior(dataset, params, est, exec, rules),
                                 bayesDP = engine_discount_prior_bayesdp(dataset, params, est, exec, rules),
                                 stop("unknown DISCOUNT_PRIOR engine: ", params$engine)),
-        COMMENSURATE = switch(params$engine %||% "rstan",
+        COMMENSURATE = if (is_continuous(dataset)) engine_commensurate_normal(dataset, params, est, exec, rules) else switch(params$engine %||% "rstan",
           rstan = engine_commensurate_rstan(dataset, params, est, exec, rules),
           psborrow2 = engine_commensurate_psborrow2(dataset, params, est, exec, rules),
           stop("unknown engine for COMMENSURATE")),

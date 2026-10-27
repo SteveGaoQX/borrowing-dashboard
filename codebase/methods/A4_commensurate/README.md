@@ -77,7 +77,7 @@ Findings from running it:
 | endpoint | platform engine | other code | gap |
 |---|---|---|---|
 | binary | ✓ (in-house + psborrow2 cross-check) | hdbayes, psBayesborrow | none (definitions differ) |
-| continuous | ✗ | psborrow2 (normal), hdbayes, psBayesborrow | engine not extended; psborrow2 path untested by us |
+| continuous | ✓ (2026-10-27) | platform engine (quadrature over tau, or Stan); psborrow2 (normal) is its cross-check; hdbayes, psBayesborrow (other definitions) | none |
 | count | ✗ | hdbayes only (different definition) | no psborrow2-type code |
 | survival | ✗ | psborrow2 (Exp, WeibPH, PWE), hdbayes (PWE, AFT, cure), psBayesborrow (WeibPH), BayesFBHborrow (PWE), Murray JAGS (not saved) | engine binary only |
 
@@ -85,7 +85,8 @@ Findings from running it:
 
 - [ ] T3-1 alignment run on Rockfish: hdbayes `glm.commensurate(p.spike = 0, ...)` vs psborrow2 `prior_half_normal`,
       binary, one historical data set, intercept-only; agreement within MCSE (see `runs/README.md` run 3).
-- [ ] Decide how continuous / survival are served: extend the in-house Stan program, or call psborrow2 on Rockfish.
+- [x] Continuous (2026-10-27): in-house engine, tau integrated numerically by default, Stan program as a second engine; psborrow2 normal outcome as the cross-check.
+- [ ] Decide how survival is served: extend the in-house program, or call psborrow2.
 - [ ] Write the τ-conversion note for the platform (precision vs SD; a half-normal on the SD is not a Gamma on the
       precision), so that a user-supplied τ prior is never passed across packages unchanged.
 - [ ] Download the counterpointstat JAGS archives (Murray 2014/2015), snapshot via `scripts/vendor_packages.py`.

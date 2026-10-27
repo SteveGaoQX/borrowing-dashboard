@@ -58,8 +58,7 @@ that validated statistical engines will execute after the analyst confirms it. Y
   the plan's `control_vague_prior`. Its defaults are the RWD_lang setup: say so in the rationale.
 - `NO_BORROW`, `FULL_POOL`: no parameters.
 
-For a continuous endpoint NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM, PSCL, PS_SAM, TEST_THEN_POOL and DISCOUNT_PRIOR run
-(`list_methods` shows it; NPP and COMMENSURATE go to `unsupported_requests`), and six of them take different parameters
+Every ready method also runs on a continuous endpoint (`list_methods` shows it), and eight of them take different parameters
 (`get_method_doc` lists them under `params_schema_by_endpoint.continuous`):
 - `PP_FIXED`: `a0` as for binary; `engine` analytic only.
 - `RMAP`: `tau_prior` {dist: HalfNormal, scale} in outcome units, default sigma_h / 2 (sigma_h = RBesT's reference scale of the
@@ -71,6 +70,11 @@ For a continuous endpoint NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM, PSCL, PS_SA
 - `TEST_THEN_POOL`: `alpha_test` only (default 0.05): a two-sided z-test of the control means with the arm sds treated as
   known; there is no `test` parameter.
 - `DISCOUNT_PRIOR`: the binary parameters; `engine` analytic only.
+- `NPP`: `a0_prior` as for binary; `engine` quadrature only.
+- `COMMENSURATE`: `engine` quadrature (default; exact, seconds) or rstan (MCMC); `tau_prior` Gamma(shape, rate) on the
+  precision in 1 / outcome units^2, default Gamma(0.001, 0.001 x sigma_ref^2) with sigma_ref the current-control sd (say so in
+  the rationale); `baseline_prior` and `trt_prior` {mean, sd} in outcome units, defaults flat (the control vague prior;
+  N(0, (100 sigma_ref)^2)); `mcmc` only with rstan.
 - `PSCL`: the same parameters on both endpoints (`get_method_doc`).
 - `PS_SAM`: `delta` in outcome units, default 0.2 x the current-control sd (the RWD_lang setup; say so in the rationale);
   `trim` as for binary; `nf_prior` {mean, sd}, default the plan's `control_vague_prior`.

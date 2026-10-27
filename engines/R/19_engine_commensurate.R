@@ -1,6 +1,7 @@
 # Commensurate prior (psborrow2 formulation): one precision tau ties the current control log-odds to the external
 # control log-odds; the treatment effect is never borrowed. Primary engine: our own Stan program via rstan
 # (compiled once, cached next to the .stan file). Cross-check engine: psborrow2 (CmdStan; runs wherever CmdStan is installed, e.g. Rockfish).
+# Continuous endpoint: engine_commensurate_normal (23_engines_continuous_stage3.R; quadrature over tau, or Stan).
 
 # Compiled once per R session: a fresh stan_model() call per fit made rstan recompile ("recompiling to avoid crashing
 # R session") every time, about a minute each. Across processes the rds written by auto_write is reused when its DSO
@@ -70,6 +71,7 @@ commensurate_fit_counts <- function(n_c, x_c, n_t, x_t, n_h, x_h, pr, seed) {
 }
 
 engine_commensurate_rstan <- function(dataset, params, estimand, execution, rules = list()) {
+  if (is_continuous(dataset)) return(engine_commensurate_normal(dataset, params, estimand, execution, rules))  # 23_engines_continuous_stage3.R
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("COMMENSURATE requires at least one historical study")
   pr <- commensurate_params(params)
@@ -87,6 +89,7 @@ engine_commensurate_rstan <- function(dataset, params, estimand, execution, rule
 
 # psborrow2 engine (CmdStan). Expands counts to one row per patient as psborrow2 expects.
 engine_commensurate_psborrow2 <- function(dataset, params, estimand, execution, rules = list()) {
+  if (is_continuous(dataset)) stop("the psborrow2 engine is binary only; use engine 'quadrature' or 'rstan' for a continuous endpoint", call. = FALSE)
   need_package("psborrow2"); need_package("cmdstanr")
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("COMMENSURATE requires at least one historical study")

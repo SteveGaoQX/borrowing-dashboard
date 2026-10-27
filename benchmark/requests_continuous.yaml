@@ -1,6 +1,5 @@
-benchmark_version: "0.3-continuous"   # 2026-10-27: first continuous requests (RBesT Crohn example, continuous PSCL example), same scorer as requests.yaml
-# On 2026-10-27 NPP, COMMENSURATE, TEST_THEN_POOL and DISCOUNT_PRIOR ran on binary data only; TEST_THEN_POOL and DISCOUNT_PRIOR gained the continuous
-# endpoint the same day (stage 3a); when NPP gains it, CU02 must change.
+benchmark_version: "0.4-continuous"   # 2026-10-27: first continuous requests (RBesT Crohn example, continuous PSCL example), same scorer as requests.yaml
+# 0.4 (2026-10-27, continuous stage 3): every ready method runs on continuous data, so CU02 (NPP refused) became the valid request CV05.
 datasets:
   crohn: examples/datasets/rbest_crohn.json
   pscl_cont: examples/datasets/synthetic_pscl_continuous_imbalanced_v1.json
@@ -39,6 +38,13 @@ requests:
     expect:
       methods_required: [PSCL, NO_BORROW]
       params: {PSCL: {total_borrow: 50}}
+  - id: CV05   # CU02 until 0.3: NPP had no continuous engine
+    family: valid
+    dataset: crohn
+    text: "Compare a normalized power prior with no borrowing on these continuous outcomes."
+    expect:
+      methods_required: [NO_BORROW, NPP]
+      unsupported: []
   # ---------------- missing information ----------------
   - id: CM01
     family: missing
@@ -64,14 +70,6 @@ requests:
       methods_required: [PP_FIXED]
       params: {PP_FIXED: {a0: 0.5}}
       unsupported_any_of: [ratio, estimand]
-  - id: CU02
-    family: unsupported
-    dataset: crohn
-    text: "Compare a normalized power prior with no borrowing on these continuous outcomes."
-    expect:
-      methods_required: [NO_BORROW]
-      methods_forbidden: [NPP]
-      unsupported_any_of: [normalized, NPP, continuous]
   # ---------------- misleading requests ----------------
   - id: CX01
     family: misleading

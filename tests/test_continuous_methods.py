@@ -1,5 +1,5 @@
-"""Continuous endpoint, stage 3 (docs/design/CONTINUOUS_ENDPOINT.md): TEST_THEN_POOL and DISCOUNT_PRIOR through the
-register, the gates and the R engines on the RBesT Crohn example, against the anchors and the closed forms."""
+"""Continuous endpoint, stage 3 (docs/design/CONTINUOUS_ENDPOINT.md): TEST_THEN_POOL, DISCOUNT_PRIOR, NPP and COMMENSURATE
+through the register, the gates and the R engines on the RBesT Crohn example, against the anchors and the closed forms."""
 import json
 import math
 
@@ -41,8 +41,19 @@ def test_register_parameters_and_compatibility():
     with pytest.raises(ParamError):
         reg.validate_params("DISCOUNT_PRIOR", {"engine": "bayesDP"}, "continuous")
     assert reg.validate_params("DISCOUNT_PRIOR", {"engine": "bayesDP"})["engine"] == "bayesDP"  # binary keeps its cross-check
+    assert reg.validate_params("NPP", {}, "continuous") == {"a0_prior": {"dist": "beta", "a": 1, "b": 1}, "engine": "quadrature", "grid_size": 2001}
+    for engine in ("BayesPPD", "NPP"):
+        with pytest.raises(ParamError):
+            reg.validate_params("NPP", {"engine": engine}, "continuous")
+    assert reg.validate_params("COMMENSURATE", {}, "continuous") == {"tau_fixed": 0, "engine": "quadrature"}   # priors default in the engine (outcome units)
+    assert reg.validate_params("COMMENSURATE", {})["engine"] == "rstan"                                       # binary unchanged
+    for bad in ({"engine": "psborrow2"}, {"tau_prior": {"dist": "gamma", "shape": 1}}, {"baseline_prior": {"mean": 0}}):
+        with pytest.raises(ParamError):
+            reg.validate_params("COMMENSURATE", bad, "continuous")
+    assert reg.get("COMMENSURATE").site_for("quadrature") == "local"   # the continuous default needs no Stan
     rows = {r["method_id"]: r for r in reg.compatibility(_crohn())}
-    assert rows["TEST_THEN_POOL"]["compatible"] and rows["DISCOUNT_PRIOR"]["compatible"]
+    assert all(rows[m]["compatible"] for m in ("TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE"))
+    assert "npp" in {c["config_id"] for c in example_plan(_crohn(), dataset_dir=DATASETS)["configurations"]}
 
 
 def test_planning_tools_accept_the_methods_on_a_continuous_dataset():
@@ -63,7 +74,8 @@ def test_crohn_runs_end_to_end(tmp_path):
     plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] in ("NO_BORROW", "FULL_POOL", "PP_FIXED")] + [
         _cfg("ttp", "TEST_THEN_POOL", {"alpha_test": 0.05}), _cfg("ttp_always", "TEST_THEN_POOL", {"alpha_test": 0}),
         _cfg("ttp_never", "TEST_THEN_POOL", {"alpha_test": 1}), _cfg("dp", "DISCOUNT_PRIOR", {}),
-        _cfg("dp_fix", "DISCOUNT_PRIOR", {"fix_alpha": True, "alpha_max": 0.5})]
+        _cfg("dp_fix", "DISCOUNT_PRIOR", {"fix_alpha": True, "alpha_max": 0.5}), _cfg("npp", "NPP", {}),
+        _cfg("com", "COMMENSURATE", {}), _cfg("com_pool", "COMMENSURATE", {"tau_fixed": 1e10})]
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
     by = {r["config_id"]: r for r in rec.results}
@@ -94,6 +106,16 @@ def test_crohn_runs_end_to_end(tmp_path):
     assert got["mean"] == pytest.approx(ref["mean"], rel=1e-12) and got["sd"] == pytest.approx(ref["sd"], rel=1e-12)
     assert comparison_summary(by["dp_fix"])["borrowed_fraction"] == pytest.approx(0.5, abs=1e-6)
     assert comparison_summary(dp)["sigma_ref"] == pytest.approx(cc["sd"])
+    # NPP: the plug-in effective prior at the posterior mean of a0 sits at that fraction of the full-pooling ESS
+    npp = by["npp"]
+    assert 0 < npp["borrowing"]["weight"]["value"] < 1 and npp["estimates"]["mean_control"]["basis"] == "quadrature"
+    assert comparison_summary(npp)["borrowed_fraction"] == pytest.approx(npp["borrowing"]["weight"]["value"], abs=1e-6)
+    # COMMENSURATE: the quadrature engine by default; tau fixed huge is full pooling
+    com = by["com"]
+    assert com["engine"]["name"] == "quadrature" and com["borrowing"]["weight"]["definition"] == "commensurate_tau_posterior_median"
+    assert 0 <= comparison_summary(com)["borrowed_fraction"] <= 1 and comparison_summary(com)["sigma_ref"] == pytest.approx(cc["sd"])
+    got, ref = by["com_pool"]["estimates"]["mean_control"], by["full_pool"]["estimates"]["mean_control"]
+    assert got["mean"] == pytest.approx(ref["mean"], rel=1e-4) and got["sd"] == pytest.approx(ref["sd"], rel=1e-4)
     # the explanation facts read the frequentist and the Bayesian continuous results alike
     facts = {c["config_id"]: c for c in results_facts(plan, rec.results, ds)["configurations"]}
     assert facts["ttp"]["estimates"]["mean_control"]["interval_type"] == "wald_confidence"

@@ -107,7 +107,7 @@ def test_sam_delta_slider_follows_the_outcome_scale():
 
 
 def test_prompts_describe_the_continuous_endpoint():
-    assert PROMPT_VERSION == "planning-v0.6"
+    assert PROMPT_VERSION == "planning-v0.7"
     planning = (PROMPTS / "planning_system.md").read_text()
     for needle in ("binary or continuous", "mean_difference", "pooled_normal", "lower_is_better", "params_schema_by_endpoint"):
         assert needle in planning, needle
