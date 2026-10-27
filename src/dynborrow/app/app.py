@@ -165,7 +165,7 @@ app_ui = ui.page_navbar(
                            ui.input_select("oc_c_nc", "Current control arm", choices={"20": "n_c = 20", "50": "n_c = 50"}),
                            ui.input_select("oc_c_history", "Fixed historical studies", choices=OC_C_HISTORIES),
                            ui.input_select("oc_c_sd", "Arm SD in the analysis", choices={"sampled": "observed SD (as in practice)", "true": "known SD (benchmark)"}),
-                           ui.p("Synthetic current trials with known truth, 2,000 replicates per cell; effect 0.4 SD for power. The historical studies are FIXED (one realised history), so every number is conditional on that history. Homogeneous: means 49/50/51; heterogeneous: 47/50/53 (3 x 100, SD 10); Crohn: RBesT's 6 placebo arms, lower is better. The known-SD benchmark covers the homogeneous history. MD = treatment - control; benefit is declared when P(MD > 0) > 0.975 (Crohn: P(MD < 0) > 0.975). RMAP w = weight of the robust (vague) component. Precision gain = posterior precision of the control mean beyond no borrowing, in current-control patients (negative when a conflict widens the posterior). Hover a point or a table cell for its Monte Carlo SE. These numbers describe the methods, not the observed trial.", class_="meta")),
+                           ui.p("Synthetic current trials with known truth, 2,000 replicates per cell; effect 0.4 SD for power. The historical studies are FIXED (one realised history), so every number is conditional on that history. Homogeneous: means 49/50/51; heterogeneous: 47/50/53 (3 x 100, SD 10); Crohn: RBesT's 6 placebo arms, lower is better. The known-SD benchmark covers the homogeneous history. MD = treatment - control; benefit is declared when P(MD > 0) > 0.975 (Crohn: P(MD < 0) > 0.975). RMAP w = weight of the robust (vague) component; test-then-pool decides by a frequentist one-sided Wald test (p < 0.025). Precision gain = posterior precision of the control mean beyond no borrowing, in current-control patients (negative when a conflict widens the posterior). Hover a point or a table cell for its Monte Carlo SE. These numbers describe the methods, not the observed trial.", class_="meta")),
                        width=300),
             ui.output_ui("oc_head"), ui.output_ui("oc_kpis"),
             ui.layout_columns(_card("Metric against the historical shift — one line per configuration, error bars = Monte Carlo SE", ui.output_ui("oc_plot")),
@@ -936,16 +936,16 @@ def server(input, output, session):
             v = df[(df.config == cfg) & (df.hist_shift_sd.round(3) == drift)]
             return v.iloc[0] if len(v) else None
         nb = cell("no_borrow", 0.0); fp = cell("full_pool", -0.5)
-        adaptive = df[df.method.isin(["RMAP", "SAM"]) & df.rejection_rate.notna()]
+        adaptive = df[~df.method.isin(["NO_BORROW", "FULL_POOL", "PP_FIXED"]) & df.rejection_rate.notna()]   # data-adaptive borrowing
         if eff != 0:
             adaptive = adaptive[adaptive.hist_shift_sd.round(3) == 0.0]
         pick = adaptive.sort_values("rejection_rate").iloc[-1] if len(adaptive) else None   # eff 0: largest over the drifts; else highest at drift 0
         return ui.layout_columns(
             kpi(f"No borrowing, drift 0 — {label}", f"{nb.rejection_rate:.3f}" if nb is not None else "—", f"MC SE {nb.rejection_rate_mc_se:.3f}" if nb is not None else "", "ink"),
             kpi(f"Full pooling, history 0.5 SD worse — {label}", f"{fp.rejection_rate:.3f}" if fp is not None else "—", "static borrowing against a history that favours the treatment", "accent2"),
-            kpi("Largest type I error of RMAP / SAM over the drifts" if eff == 0 else "Highest power of RMAP / SAM at drift 0",
+            kpi("Largest type I error of an adaptive method over the drifts" if eff == 0 else "Highest power of an adaptive method at drift 0",
                 f"{pick.rejection_rate:.3f}" if pick is not None else "—", f"{pick.config}, drift {pick.hist_shift_sd:+.3f} SD" if pick is not None else "", "accent" if eff == 0 else "ok"),
-            kpi("Failed fits in this grid", f"{int(OC_C_DF.failed.sum())}", f"of {int(OC_C_DF.attempted.sum()):,} fits; {int(OC_C_DF.warned.fillna(0).sum())} with engine warnings", "ok" if int(OC_C_DF.failed.sum()) == 0 else "accent2"),
+            kpi("Failed fits in this grid", f"{int(OC_C_DF.failed.sum())}", f"of {int(OC_C_DF.attempted.sum()):,} fits; engine warnings only from {', '.join(sorted(OC_C_DF[OC_C_DF.warned.fillna(0) > 0].config.unique())) or 'none'}", "ok" if int(OC_C_DF.failed.sum()) == 0 else "accent2"),
             col_widths=(3, 3, 3, 3))
 
     @render.ui

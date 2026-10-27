@@ -73,13 +73,15 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   compare methods). 3 histories (homogeneous 3 x 100; heterogeneous 3 x 100 with the same pooled mean; the RBesT Crohn
   placebo arms, lower is better) x 13 drifts (the pooled historical mean is better than the true current-control mean by
   -1 ... +1 current-control SDs; negative = history worse, which favours the treatment) x n_c 20 / 50 (n_t = 2 n_c) x
-  effect 0 / 0.4 SD, plus a known-SD block for the homogeneous history: 208 scenarios x 10 configurations x 2,000
+  effect 0 / 0.4 SD, plus a known-SD block for the homogeneous history: 208 scenarios x 14 configurations x 2,000
   replicates, the same replicate datasets for every configuration and scenario, MAP priors prefit once per history
-  (`engines/exec/prefit_map.R`). Rockfish array 32611761 (52 tasks x 4 scenarios, median 15 min per scenario), 0 failed
-  fits of 4,160,000, no engine warnings; Monte Carlo SE <= 0.011 for every rate: a rate p from 2,000
+  (`engines/exec/prefit_map.R`). Rockfish array 32611761 (10 configurations; 52 tasks x 4 scenarios, median 15 min per scenario) and
+  array 32614483 (the four stage-3 methods with the same seeds, merged: its no-borrowing reference matched the first run
+  in every field), 0 failed fits of 5,824,000; the only engine warnings are test-then-pool's standing note that its
+  decisions are frequentist one-sided Wald tests (it reports no posterior, hence no precision gain); Monte Carlo SE <= 0.011 for every rate: a rate p from 2,000
   replicates has MC SE sqrt(p(1 - p) / 2000), 0.0035 at 0.025, 0.0067 at 0.10, 0.0089 at 0.20 (the CSV has each one).
   Results:
-  `oc_summary.csv` (2,080 rows, every metric with its MC SE), `oc_results.tar.gz`, `map_priors.json`, figures
+  `oc_summary.csv` (2,912 rows, every metric with its MC SE), `oc_results.tar.gz`, `map_priors.json`, figures
   `oc_type1.png`, `oc_power.png`, `oc_coverage.png`, `oc_rmse.png`, `oc_precision_gain.png`, `oc_known_sd.png`; the
   Simulations page has an endpoint selector.
 
@@ -97,6 +99,10 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   | robust MAP w = 0.5, tau HN(SD/8) | 0.092 | 0.085 | 0.065 | 0.039 | 0.014 | 0.009 |
   | SAM delta = 0.25 SD | 0.084 | 0.100 | 0.082 | 0.054 | 0.027 | 0.024 |
   | SAM delta = 0.5 SD | 0.108 | 0.134 | 0.113 | 0.068 | 0.031 | 0.025 |
+  | test-then-pool alpha = 0.05 | 0.343 | 0.362 | 0.243 | 0.096 | 0.030 | 0.031 |
+  | discount prior (Weibull) | 0.298 | 0.315 | 0.220 | 0.089 | 0.029 | 0.032 |
+  | normalized power prior | 0.309 | 0.249 | 0.138 | 0.061 | 0.013 | 0.001 |
+  | commensurate prior | 0.082 | 0.077 | 0.057 | 0.035 | 0.015 | 0.009 |
 
   Largest type I error over the 13 evaluated drifts (the drift where it occurs; the rate at that drift with its pointwise
   MC SE, not the SE of a maximum, and not a guaranteed worst case):
@@ -113,17 +119,22 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   | robust MAP w = 0.5, tau HN(SD/8) | 0.092 (-0.5) | 0.084 (-0.375) | 0.072 (-0.5) | 0.060 (-0.5) | 0.093 (-0.5) | 0.086 (-0.375) |
   | SAM delta = 0.25 SD | 0.100 (-0.375) | 0.122 (-0.25) | 0.100 (-0.375) | 0.122 (-0.25) | 0.107 (-0.375) | 0.138 (-0.25) |
   | SAM delta = 0.5 SD | 0.134 (-0.375) | 0.200 (-0.25) | 0.134 (-0.375) | 0.200 (-0.25) | 0.153 (-0.375) | 0.231 (-0.25) |
+  | test-then-pool alpha = 0.05 | 0.362 (-0.375) | 0.327 (-0.25) | 0.362 (-0.375) | 0.327 (-0.25) | 0.399 (-0.375) | 0.390 (-0.25) |
+  | discount prior (Weibull) | 0.315 (-0.375) | 0.265 (-0.25) | 0.315 (-0.375) | 0.265 (-0.25) | 0.366 (-0.375) | 0.327 (-0.25) |
+  | normalized power prior | 0.309 (-0.5) | 0.225 (-0.375) | 0.309 (-0.5) | 0.225 (-0.375) | 0.423 (-0.5) | 0.307 (-0.375) |
+  | commensurate prior | 0.082 (-0.5) | 0.071 (-0.375) | 0.082 (-0.5) | 0.071 (-0.375) | 0.091 (-0.5) | 0.079 (-0.375) |
 
   Power (effect 0.4 SD) at drift 0, n_c = 20 / 50: no borrowing 0.32 / 0.63, full pooling 0.67 / 0.96, power prior
   a0 = 0.5 0.63 / 0.94, robust MAP w = 0.2 0.44 / 0.78 (homogeneous history) and 0.36 / 0.68 (heterogeneous), robust
-  MAP w = 0.2 with HN(SD/8) 0.50 / 0.84, SAM delta = 0.5 SD 0.55 / 0.90 (homogeneous history; the Crohn history, with
-  671 historical patients, gives the static methods more: power prior a0 = 0.5 0.67 / 0.97).
+  MAP w = 0.2 with HN(SD/8) 0.50 / 0.84, SAM delta = 0.5 SD 0.55 / 0.90, test-then-pool 0.66 / 0.95, discount prior 0.65 / 0.94, normalized power prior
+  0.57 / 0.89, commensurate prior 0.41 / 0.76 (homogeneous history; the Crohn history, with 671 historical patients, gives
+  the static methods more: power prior a0 = 0.5 0.67 / 0.97).
 
   Readings, all conditional on the fixed histories and the 0.975 threshold:
   (i) static borrowing gains the most power under agreement and is badly exposed when the history is worse than the
   current control: at 0.25 SD the type I error is 0.15-0.32 and at 0.5 SD 0.54-0.86 (n_c = 20); a0 = 0.25 of 300
   historical patients still outweighs a current control of 20;
-  (ii) the adaptive methods bound the inflation without removing it: largest type I error 0.045-0.12 for robust MAP with
+  (ii) robust MAP and SAM bound the inflation without removing it: largest type I error 0.045-0.12 for robust MAP with
   the platform's tau prior, 0.06-0.16 with HN(SD/8), 0.10-0.14 (delta 0.25 SD) and 0.13-0.23 (delta 0.5 SD) for SAM.
   SAM peaks at a moderate drift (0.25-0.375 SD) and its peak grows with n_c (delta 0.5 SD: 0.13 to 0.20 homogeneous,
   0.15 to 0.23 Crohn), because a larger current control makes the "consistent" verdict sharper inside the margin;
@@ -133,9 +144,8 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   a common type I error;
   (iv) heterogeneity among the historical studies matters only to robust MAP: with the heterogeneous history its MAP prior
   holds 6-19 patients instead of 46-88 (ELIR, `map_priors.json`), its posterior precision gain at drift 0 falls from
-  15-66 to 5-20 patients and its power from 0.44 to 0.36 (n_c = 20); full pooling, the power priors and SAM (pooled
-  informative prior) give identical numbers for the two synthetic histories, which see only the pooled mean and total
-  information;
+  15-66 to 5-20 patients and its power from 0.44 to 0.36 (n_c = 20); every other configuration gives identical numbers for
+  the two synthetic histories: they see only the pooled mean and the total information;
   (v) at drift 0 the history equals the truth, so static borrowing is conservative (full pooling 0.012-0.024, known-SD
   closed form 0.019 at n_c = 20), robust MAP ranges from 0.004 to 0.023 and on the Crohn history is
   below both anchors (0.004-0.010: its MAP prior centres 0.05-0.06 SD on the side that favours the control) and SAM stays near no borrowing (0.020-0.031): a data-dependent
@@ -143,12 +153,20 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   (vi) the plug-in SD alone lifts no borrowing's type I error to 0.029 (n_c = 20) and 0.026 (n_c = 50) by numerical
   integration (simulated 0.018-0.032 across the two tails of the same replicates); with known SDs it is 0.025;
   (vii) under conflict (drift -0.25 SD, effect 0) the 95% interval of the mean difference covers 0.41-0.85 for static
-  borrowing, 0.74-0.90 for SAM and 0.88-0.96 for robust MAP;
+  borrowing, 0.58-0.76 for test-then-pool and the discount prior, 0.75-0.86 for the normalized power prior, 0.74-0.90
+  for SAM, 0.88-0.96 for robust MAP and 0.92-0.94 for the commensurate prior;
   (viii) the other direction costs power: with the history 0.5 SD better than the current control (n_c = 20,
-  homogeneous), power is 0.004-0.016 for static borrowing, 0.12-0.18 for robust MAP and 0.26-0.27 for SAM, against 0.32
-  without borrowing; under large conflict robust MAP's control posterior can be wider than without borrowing (posterior
-  precision gain down to -8.9 patients, Crohn, n_c = 50, drift +0.5 SD), while SAM's never falls below zero;
-  (ix) estimation (effect 0, homogeneous history, n_c = 20; SDs; bias positive = favours the treatment; MC SE <= 0.008):
+  homogeneous), power is 0.004-0.016 for static borrowing, 0.06 for the normalized power prior (it keeps borrowing), 0.12-0.18 for
+  robust MAP, 0.17 for the commensurate prior, 0.26-0.27 for SAM and 0.29-0.30 for test-then-pool and the discount prior,
+  against 0.32 without borrowing; under large conflict robust MAP's control posterior can be wider than without borrowing (posterior
+  precision gain down to -8.9 patients, Crohn, n_c = 50, drift +0.5 SD; the normalized power prior down to -10.7 at
+  -0.75 SD), while SAM's never falls below zero;
+  (ix) the three methods that test or discount the history as a whole, test-then-pool (alpha 0.05), the discount prior
+  (Weibull) and the normalized power prior, keep most of full pooling's power under agreement (n_c = 20: 0.57-0.68)
+  but let the most through at moderate drift: largest type I error 0.33-0.40, 0.27-0.37 and 0.23-0.42, at 0.25-0.5 SD,
+  where the conflict is real but the test or the discount does not yet see it; the commensurate prior behaves like
+  robust MAP (largest type I error 0.07-0.09, power 0.41 / 0.76);
+  (x) estimation (effect 0, homogeneous history, n_c = 20; SDs; bias positive = favours the treatment; MC SE <= 0.008):
   borrowing lowers the RMSE only near agreement, and at a quarter-SD conflict every method is back at or near no
   borrowing's RMSE, the static ones with the largest bias:
 
@@ -164,14 +182,19 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   | robust MAP w = 0.5, tau HN(SD/8) | 0.253 | 0.201 | 0.256 | +0.093 | -0.098 | 0.889 |
   | SAM delta = 0.25 SD | 0.268 | 0.220 | 0.269 | +0.065 | -0.070 | 0.860 |
   | SAM delta = 0.5 SD | 0.274 | 0.215 | 0.276 | +0.072 | -0.077 | 0.803 |
+  | test-then-pool alpha = 0.05 | 0.304 | 0.191 | 0.304 | +0.125 | -0.131 | 0.671 |
+  | discount prior (Weibull) | 0.293 | 0.189 | 0.293 | +0.121 | -0.128 | 0.677 |
+  | normalized power prior | 0.256 | 0.164 | 0.259 | +0.183 | -0.184 | 0.735 |
+  | commensurate prior | 0.250 | 0.208 | 0.252 | +0.086 | -0.088 | 0.912 |
 
   Checks: the known-SD block against closed forms for no borrowing, full pooling and both power priors (rejection,
   coverage, bias, RMSE and width in 208 cells: none beyond 3 SEs, using for the rates the binomial SE at the
   closed-form probability, since the estimated SE is near 0 for rare events; the precision gain equals a0 x 300 to 1e-14); no
-  borrowing's plug-in type I error against a numerical integral; the non-RMAP configurations identical between the two
-  synthetic histories (common random numbers); two scenarios re-run with the final code identical field by field; the
-  binary simulator unchanged on grid_v1 specs. Not yet in this grid: the continuous TEST_THEN_POOL, DISCOUNT_PRIOR, NPP
-  and COMMENSURATE (parallel session; add them when they are on main) and PSCL.
+  borrowing's plug-in type I error against a numerical integral; all 12 non-RMAP configurations identical between the
+  two synthetic histories (common random numbers; the four stage-3 methods, too, see the history only through its pooled
+  mean and total information); two scenarios re-run with the final code identical field by field; the
+  binary simulator unchanged on grid_v1 specs. Not in this grid: PSCL, which needs participant-level data
+  (checklist B2).
 
 
 ## 3. Agent reliability
@@ -213,4 +236,4 @@ and the explanation; see `docs/TASKS.md` 5.9 and the question to Prof. Xu on the
 ## 5. Open items that change these numbers
 
 Full OC grid results (section 2); the binary grid with fixed histories, comparable with the continuous one (Steve to
-decide); the continuous grid with TEST_THEN_POOL, DISCOUNT_PRIOR, NPP and COMMENSURATE once they are on main; held-out benchmark run (section 3); Gemini backend test; workflow pilot (section 4).
+decide); held-out benchmark run (section 3); Gemini backend test; workflow pilot (section 4).

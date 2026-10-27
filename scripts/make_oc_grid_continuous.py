@@ -2,8 +2,11 @@
 
 The historical studies are FIXED (one realised history per scenario, used unchanged in every replicate) and only the
 current trial is simulated; the operating characteristics are conditional on that history. Scenario table: 3 fixed
-histories x 13 drifts x 2 current-control sizes x 2 effects = 156 scenarios, each running the same 10 configurations on
+histories x 13 drifts x 2 current-control sizes x 2 effects = 156 scenarios, each running the same 14 configurations on
 the same replicate datasets (one seed for the whole grid, so every scenario sees the same standardised deviates).
+--configs writes a subset: the first run of 2026-10-27 had the first 10, the follow-up the four stage-3 methods (with
+no_borrow as the paired reference); scripts/collect_oc.py --add merges them, which equals one run of all 14 because a
+configuration's results depend only on the replicate's data and seeds.
   history   homog3 / hetero3: 3 studies x 100, sd = sigma = 10, means 49/50/51 (spread = sampling noise, I^2 = 0) or
             47/50/53 (I^2 = 0.89), pooled mean 50 in both; crohn: examples/datasets/rbest_crohn.json (6 placebo arms,
             sd 88, lower is better).
@@ -60,10 +63,15 @@ def configurations(sigma: float) -> list:
         {"config_id": "rmap_w0.5_tau8", "method_id": "RMAP", "params": rmap(0.5, 8)},
         {"config_id": "sam_d0.25sd", "method_id": "SAM", "params": {"delta": round(0.25 * sigma, 10), "informative_prior": "pooled_normal"}},
         {"config_id": "sam_d0.5sd", "method_id": "SAM", "params": {"delta": round(0.5 * sigma, 10), "informative_prior": "pooled_normal"}},
+        # stage 3a / 3b continuous engines, register defaults (as the binary grid's ttp / discount / npp / commensurate)
+        {"config_id": "ttp_a0.05", "method_id": "TEST_THEN_POOL", "params": {"alpha_test": 0.05}},
+        {"config_id": "discount_weibull", "method_id": "DISCOUNT_PRIOR", "params": {"discount_function": "weibull", "alpha_max": 1}},
+        {"config_id": "npp", "method_id": "NPP", "params": {"a0_prior": {"dist": "beta", "a": 1, "b": 1}}},
+        {"config_id": "commensurate", "method_id": "COMMENSURATE", "params": {}},
     ]
 
 
-def scenarios_for(hname: str, h: dict, current_sd: str, history_mode: str, reps: int, seed: int) -> list:
+def scenarios_for(hname: str, h: dict, current_sd: str, history_mode: str, reps: int, seed: int, configs: list | None = None) -> list:
     sigma = h["sigma"]; sign = 1.0 if h["direction"] == "higher_is_better" else -1.0; hist_mean = pooled_mean(h["studies"])
     out = []
     for n_c in N_CONTROL:
@@ -82,7 +90,7 @@ def scenarios_for(hname: str, h: dict, current_sd: str, history_mode: str, reps:
                     "design": {"history": hname, "history_label": h["label"], "sigma": sigma, "hist_mean": round(hist_mean, 10),
                                "hist_shift_sd": s, "effect_sd": eff, "direction": h["direction"], "current_sd": current_sd,
                                "note": "hist_shift_sd: the pooled historical mean is better than the true current-control mean by this many SDs"},
-                    "configurations": configurations(sigma),
+                    "configurations": [c for c in configurations(sigma) if configs is None or c["config_id"] in configs],
                     "estimand": {"quantities": ["mean_control", "mean_treatment", "mean_difference"],
                                  "treatment_prior": {"dist": "normal", "mean": 0.0, "sd": 100 * sigma},
                                  "control_vague_prior": {"dist": "normal", "mean": 0.0, "sd": 100 * sigma}},
@@ -102,15 +110,21 @@ def main():
     ap.add_argument("--known-sd-histories", default="homog3",
                     help="histories that also get the known-SD benchmark block (arm sds = sigma, same deviates); empty for none")
     ap.add_argument("--seed", type=int, default=2027, help="one seed for every scenario (common random numbers); simulate.R uses seed*1000 + i")
+    ap.add_argument("--configs", default="", help="comma-separated configuration ids to write (default: all 14); keep no_borrow, the paired reference")
     a = ap.parse_args()
+    configs = [c for c in a.configs.split(",") if c] or None
     out = REPO_ROOT / a.out; out.mkdir(parents=True, exist_ok=True)
     hs = histories()
     keep, known = [x for x in a.histories.split(",") if x], [x for x in a.known_sd_histories.split(",") if x]
     unknown = set(keep + known) - set(hs)
     if unknown:
         raise SystemExit(f"unknown histories: {sorted(unknown)} (known: {', '.join(hs)})")
-    scenarios = [sc for name in keep for sc in scenarios_for(name, hs[name], "sampled", a.history_mode, a.reps, a.seed)]
-    scenarios += [sc for name in known for sc in scenarios_for(name, hs[name], "true", a.history_mode, a.reps, a.seed)]
+    if configs:
+        unknown_cfg = set(configs) - {c["config_id"] for c in configurations(1.0)}
+        if unknown_cfg:
+            raise SystemExit(f"unknown configurations: {sorted(unknown_cfg)}")
+    scenarios = [sc for name in keep for sc in scenarios_for(name, hs[name], "sampled", a.history_mode, a.reps, a.seed, configs)]
+    scenarios += [sc for name in known for sc in scenarios_for(name, hs[name], "true", a.history_mode, a.reps, a.seed, configs)]
     if a.limit:
         scenarios = scenarios[:a.limit]
     # one bundle instead of one file per scenario: the group's /scratch4 quota counts files (rockfish/oc_bundle.slurm)

@@ -75,7 +75,8 @@ def test_histories_and_configurations(bundle):
     assert cochran_q(hs["crohn"]["studies"]) == pytest.approx(11.2673, abs=1e-4)
     assert grid.pooled_mean(hs["homog3"]["studies"]) == grid.pooled_mean(hs["hetero3"]["studies"]) == 50.0
     ids = [c["config_id"] for c in specs[0]["configurations"]]
-    assert ids == ["no_borrow", "full_pool", "pp_a0_0.25", "pp_a0_0.5", "rmap_w0.2", "rmap_w0.5", "rmap_w0.2_tau8", "rmap_w0.5_tau8", "sam_d0.25sd", "sam_d0.5sd"]
+    assert ids == ["no_borrow", "full_pool", "pp_a0_0.25", "pp_a0_0.5", "rmap_w0.2", "rmap_w0.5", "rmap_w0.2_tau8", "rmap_w0.5_tau8", "sam_d0.25sd", "sam_d0.5sd",
+                   "ttp_a0.05", "discount_weibull", "npp", "commensurate"]
     for s in specs:
         sigma = s["sd_control"]; by = {c["config_id"]: c["params"] for c in s["configurations"]}
         assert [c["config_id"] for c in s["configurations"]] == ids
@@ -110,6 +111,17 @@ def test_collector_rows_standardise_in_the_benefit_direction(tmp_path):
     assert [r["scenario"]["scenario_id"] for r in collect.load_results(tmp_path)] == ["a", "b"]
 
 
+def test_collector_merges_runs_of_the_same_scenarios():
+    collect = _script("collect_oc")
+    a, b = _oc(), _oc()
+    b["results"] = [dict(a["results"][0], seconds=9.9), dict(a["results"][0], config_id="npp", method_id="NPP")]
+    m = collect.merge_runs(a, b, "x")
+    assert [r["config_id"] for r in m["results"]] == ["full_pool", "npp"] and len(m["merged_runs"]) == 1
+    bad = _oc(); bad["results"] = [dict(bad["results"][0], rejection_rate=0.5)]
+    with pytest.raises(SystemExit, match="differs between the runs"):
+        collect.merge_runs(_oc(), bad, "x")
+
+
 def test_collector_refuses_an_incomplete_bundle_before_replacing_results(tmp_path):
     collect = _script("collect_oc")
     collect.check_complete(["a", "b"], ["b", "a"], False)
@@ -133,10 +145,12 @@ def test_oc_figure_has_error_bars_for_both_endpoints():
 @pytest.mark.skipif(not (GRID_DIR / "oc_summary.csv").exists(), reason="continuous_v1 results not collected yet")
 def test_committed_continuous_results():
     df = pd.read_csv(GRID_DIR / "oc_summary.csv")
-    assert df.scenario.nunique() == 208 and len(df) == 2080 and int(df.failed.sum()) == 0
+    assert df.scenario.nunique() == 208 and len(df) == 208 * 14 and int(df.failed.sum()) == 0
     assert (df.reps == 2000).all() and set(df.current_sd) == {"sampled", "true"}
     nb = df[(df.config == "no_borrow") & (df.current_sd == "true") & (df.rejection_is == "type_I_error")]
     assert ((nb.rejection_rate - 0.025).abs() <= 4 * nb.rejection_rate_mc_se + 1e-9).all()   # known SD, no borrowing: exactly 2.5%
+    # every method but RMAP sees the history only through its pooled mean and total information (the NPP normalising
+    # constant and the commensurate marginal likelihood drop the between-study dispersion)
     pooled_only = df[(df.history.isin(["homog3", "hetero3"])) & (df.current_sd == "sampled") & (~df.method.isin(["RMAP"]))]
     wide = pooled_only.pivot_table(index=["n_control", "effect_sd", "hist_shift_sd", "config"], columns="history", values="rejection_rate")
     assert (wide["homog3"] == wide["hetero3"]).all()         # same pooled history information and the same replicates

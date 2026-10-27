@@ -3,7 +3,9 @@ Binary grids (grid_v1: one <scenario>.oc.json per array task) and bundled grids 
 e.g. the continuous grid continuous_v1) are both read; a bundled grid is kept in the repository as one archive,
 oc_results.tar.gz, plus the MAP-prior report map_priors.json when the job folder has one.
 Usage: python scripts/collect_oc.py grid_v1 [--remote /scratch4/yxu70/qgao13/borrowing-oc/grid_v1] [--host rockfish] [--local-only]
---host local reads the job folder on this machine (e.g. collecting on Rockfish itself)."""
+--host local reads the job folder on this machine (e.g. collecting on Rockfish itself).
+--add merges a run's configurations into the grid's existing oc_results.tar.gz (same scenarios; a configuration present in
+both runs, e.g. the no_borrow reference, must agree in every field but its run time)."""
 import argparse, glob, io, json, subprocess, tarfile
 from pathlib import Path
 import pandas as pd
@@ -26,7 +28,23 @@ def check_complete(expected: list | None, got: list, allow_incomplete: bool) -> 
         print("WARNING:", msg)
 
 
-def fetch(remote: str, host: str, dest: Path, allow_incomplete: bool = False) -> None:
+def merge_runs(old: dict, new: dict, name: str) -> dict:
+    """One scenario's results from two runs with the same seeds: the configurations of `new` appended to `old`; a
+    configuration in both must agree in every field except seconds (it is then the same computation)."""
+    if old["scenario"] != new["scenario"]:
+        raise SystemExit(f"{name}: the two runs simulated different scenarios")
+    have = {r["config_id"]: r for r in old["results"]}
+    for r in new["results"]:
+        o = have.get(r["config_id"])
+        if o is None:
+            old["results"].append(r)
+        elif {k: v for k, v in o.items() if k != "seconds"} != {k: v for k, v in r.items() if k != "seconds"}:
+            raise SystemExit(f"{name}: configuration {r['config_id']} differs between the runs")
+    old.setdefault("merged_runs", []).append(new["provenance"])
+    return old
+
+
+def fetch(remote: str, host: str, dest: Path, allow_incomplete: bool = False, add: bool = False) -> None:
     """Copy the results of a finished grid into dest: loose *.oc.json files as they are, task tarballs merged into
     dest/oc_results.tar.gz (the per-replicate files stay in the job folder: about 250 MB, reproducible from the seed).
     A bundled grid is checked against its specs/index.txt before anything in dest is replaced."""
@@ -61,7 +79,13 @@ def fetch(remote: str, host: str, dest: Path, allow_incomplete: bool = False) ->
             except (tarfile.TarError, EOFError, OSError) as e:
                 raise SystemExit(f"{m.name} is not a readable tarball ({e}); check that array task") from e
     check_complete(expected, [name[: -len(".oc.json")] for name in members], allow_incomplete)
-    if map_priors is not None:
+    if add:
+        with tarfile.open(dest / "oc_results.tar.gz", "r:gz") as t:
+            existing = {m.name: t.extractfile(m).read() for m in t.getmembers() if m.name.endswith(".oc.json")}
+        if set(existing) != set(members):
+            raise SystemExit(f"--add needs the same scenarios: {len(set(members) - set(existing))} new, {len(set(existing) - set(members))} missing")
+        members = {n: json.dumps(merge_runs(json.loads(existing[n]), json.loads(members[n]), n), indent=1).encode() for n in members}
+    if map_priors is not None and not add:
         (dest / "map_priors.json").write_bytes(map_priors)
     with tarfile.open(dest / "oc_results.tar.gz", "w:gz") as out:
         for name in sorted(members):
@@ -157,7 +181,8 @@ def binary_report(df: pd.DataFrame, dest: Path) -> None:
 # line style per continuous configuration: one colour per method family, dashed = the second setting
 CONT_STYLE = {"no_borrow": ("#6B7280", "-"), "full_pool": ("#111827", "-"), "pp_a0_0.25": ("#2563EB", "--"), "pp_a0_0.5": ("#2563EB", "-"),
               "rmap_w0.2": ("#059669", "-"), "rmap_w0.5": ("#059669", "--"), "rmap_w0.2_tau8": ("#84CC16", "-"), "rmap_w0.5_tau8": ("#84CC16", "--"),
-              "sam_d0.25sd": ("#EA580C", "--"), "sam_d0.5sd": ("#EA580C", "-")}
+              "sam_d0.25sd": ("#EA580C", "--"), "sam_d0.5sd": ("#EA580C", "-"), "ttp_a0.05": ("#B7791F", "-"),
+              "discount_weibull": ("#DB2777", "-"), "npp": ("#1F5FA8", "-"), "commensurate": ("#7C3AED", "-")}
 HISTORY_TITLES = {"homog3": "homogeneous 3 x 100", "hetero3": "heterogeneous 3 x 100", "crohn": "Crohn placebo history (6 studies)"}
 
 
@@ -226,10 +251,11 @@ def main():
     ap.add_argument("--host", default="rockfish")
     ap.add_argument("--local-only", action="store_true")
     ap.add_argument("--allow-incomplete", action="store_true", help="collect even when scenarios of the spec bundle are missing")
+    ap.add_argument("--add", action="store_true", help="merge the fetched configurations into the existing oc_results.tar.gz")
     a = ap.parse_args()
     dest = REPO_ROOT / "examples" / "oc_full" / a.grid; dest.mkdir(parents=True, exist_ok=True)
     if not a.local_only:
-        fetch(a.remote or f"/scratch4/yxu70/qgao13/borrowing-oc/{a.grid}", a.host, dest, a.allow_incomplete)
+        fetch(a.remote or f"/scratch4/yxu70/qgao13/borrowing-oc/{a.grid}", a.host, dest, a.allow_incomplete, a.add)
     results = load_results(dest)
     check_complete(None, [d["scenario"]["scenario_id"] for d in results], a.allow_incomplete)
     rows = [continuous_row(d, r) if d.get("endpoint") == "continuous" else binary_row(d, r) for d in results for r in d["results"]]

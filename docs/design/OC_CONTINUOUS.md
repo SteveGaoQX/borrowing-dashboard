@@ -84,7 +84,8 @@ calibrated, so no "best method" claim follows from power alone.
 
 ## 5. Scenario table
 
-Every scenario runs the same 10 configurations on the same replicate datasets, 2,000 replicates.
+Every scenario runs the same 14 configurations on the same replicate datasets, 2,000 replicates (the first run had the
+first 10; the four stage-3 methods followed the same evening with the same seeds, see section 8).
 
 | dimension | values | why |
 |---|---|---|
@@ -95,7 +96,7 @@ Every scenario runs the same 10 configurations on the same replicate datasets, 2
 | treatment effect | 0 (type I error) and 0.4 SD in the benefit direction (power) | with known SDs and fixed history, power is 0.31 / 0.64 without borrowing and 0.67 / 0.96 with full pooling at drift 0 (n_c = 20 / 50): borrowing's gain is visible at both sizes; full pooling saturates at n_c = 50 |
 | arm SD in the analysis | plug-in (main grid, as in practice); known SD for homog3 (52 more scenarios) | separates the plug-in approximation from borrowing: with the plug-in SD, no borrowing's type I error is about 0.029 (n_c = 20) and 0.026 (n_c = 50) instead of 0.025 |
 
-208 scenarios = 3 histories x 13 drifts x 2 n_c x 2 effects (156) + the known-SD block (52); 10 configurations;
+208 scenarios = 3 histories x 13 drifts x 2 n_c x 2 effects (156) + the known-SD block (52); 14 configurations;
 2,000 replicates per cell: Monte Carlo SE 0.0035 at a 2.5% type I error, 0.011 at power 0.5, 0.005 at 95% coverage.
 
 **Configurations** (settings with units in outcome units):
@@ -108,6 +109,10 @@ Every scenario runs the same 10 configurations on the same replicate datasets, 2
 | rmap_w0.2, rmap_w0.5 | RMAP | robust weight 0.2 / 0.5; tau ~ HalfNormal(sigma / 2) | the platform's RMAP default: tau prior as in the RBesT normal-endpoint article; intercept N(0, (100 sigma)^2) and robust component N(MAP mean, sigma^2) (the article uses N(0, sigma^2) and robust mean -50) |
 | rmap_w0.2_tau8, rmap_w0.5_tau8 | RMAP | the same with tau ~ HalfNormal(sigma / 8) | labelled sensitivity: with three studies the tau prior decides how much RMAP borrows (for homog3 under HN(sigma / 2) the MAP prior holds 46 of 300 patients, the robustified prior with w = 0.2 33); crossed with both robust weights |
 | sam_d0.25sd, sam_d0.5sd | SAM | delta = 0.25 / 0.5 sigma (2.5 / 5; 22 / 44 for Crohn), pooled normal informative prior, LRT weight | the margin decides where SAM stops borrowing; 0.5 sigma is the dashboard default. At observed agreement the SAM weight is 0.65 / 0.92 (n_c = 20) and 0.83 / 1.00 (n_c = 50) |
+| ttp_a0.05 | TEST_THEN_POOL | two-sided z-test of the current-control mean against the pooled historical mean at alpha 0.05; pool if not rejected | register default, as in the binary grid; frequentist: one-sided Wald decision, no posterior |
+| discount_weibull | DISCOUNT_PRIOR | Weibull discount function (shape 3, scale 0.135), alpha_max 1, exact p_hat | register default, as in the binary grid |
+| npp | NPP | a0 ~ Beta(1, 1), known-variance normalized power prior (quadrature over a0) | register default, as in the binary grid |
+| commensurate | COMMENSURATE | tau ~ Gamma(0.001, 0.001 sigma_ref^2) (the binary default made unit-free; its confirmation is open with Steve), quadrature over tau | register default, as in the binary grid |
 
 Fallback components are not the no-borrowing prior: RMAP's robust component and SAM's non-informative component are
 unit-information normals centred on the history (one historical-equivalent patient), so an adaptive method that stops
@@ -119,6 +124,11 @@ borrowing is close to, not equal to, no borrowing.
 python scripts/make_oc_grid_continuous.py --out /scratch4/yxu70/$USER/borrowing-oc/continuous_v1/specs   # 208 specs, one bundle
 sbatch --wrap "source rockfish/env.sh; cd engines; Rscript exec/prefit_map.R --specs <job>/specs/specs.jsonl --out <job>/map_cache.rds --report <job>/map_priors.json"
 sbatch --array=1-52%52 --export=ALL,SPECS=<job>/specs/specs.jsonl,OUT_DIR=<job>,PER_TASK=4,MAP_CACHE=<job>/map_cache.rds,REPS_OUT=1 rockfish/oc_bundle.slurm
+# configurations added later (the stage-3 methods, 2026-10-27): the same scenarios and seeds, only the new configurations
+# plus no_borrow (the paired reference), merged into the archive; the merge refuses a configuration that differs between runs
+python scripts/make_oc_grid_continuous.py --out <job2>/specs --configs no_borrow,ttp_a0.05,discount_weibull,npp,commensurate
+sbatch --array=1-26%26 --export=ALL,SPECS=<job2>/specs/specs.jsonl,OUT_DIR=<job2>,PER_TASK=8 rockfish/oc_bundle.slurm
+python scripts/collect_oc.py continuous_v1 --host local --remote <job2> --add
 python scripts/collect_oc.py continuous_v1 --host local --remote <job>   # on Rockfish (from the laptop: --host rockfish);
                                                                       # examples/oc_full/continuous_v1: CSV, archive, map_priors.json, figures
 ```
@@ -135,15 +145,16 @@ three months; everything in it is reproducible from the generator, the code and 
 gains the most power under agreement and its type I error climbs to 0.15-0.32 at a 0.25-SD drift and 0.54-0.86 at 0.5 SD
 (n_c = 20) when the history is worse than the current control; robust MAP and SAM bound the inflation (largest type I
 error over the evaluated drifts 0.045-0.16 and 0.10-0.23) and pay for it in power under agreement; SAM's peak sits at a
-moderate drift and grows with n_c, robust MAP's sits further out and shrinks with n_c; history heterogeneity changes only
-robust MAP; at drift 0 every number is conditional on a history that happens to equal the truth, so static borrowing is
+moderate drift and grows with n_c, robust MAP's sits further out and shrinks with n_c; test-then-pool, the discount
+prior and the normalized power prior keep most of full pooling's power under agreement but let the most through at
+moderate drift (largest type I error 0.23-0.42), and the commensurate prior behaves like robust MAP; history
+heterogeneity changes only robust MAP; at drift 0 every number is conditional on a history that happens to equal the truth, so static borrowing is
 conservative there.
 
 ## 7. Not covered here
 
-PSCL (participant-level; checklist row B2 keeps the continuous PSCL OC study as a to-do); the continuous TEST_THEN_POOL,
-DISCOUNT_PRIOR, NPP and COMMENSURATE until they are on main (then add their configurations and re-run); unequal
-historical and current SDs; a single-study history; type-I-error-calibrated power; exact (draw-free) continuous
+PSCL (participant-level; checklist row B2 keeps the continuous PSCL OC study as a to-do); unequal historical and current
+SDs; a single-study history; type-I-error-calibrated power; exact (draw-free) continuous
 posterior summaries in the shared helper.
 
 ## 8. Review record: three self-checks, three rounds with Codex
@@ -230,3 +241,14 @@ gain and RMAP's w; the SE convention of the closed-form check stated; stale numb
 33 for the robustified prior; second-seed means within 0.13; R-hat <= 1.003); the precision-gain figure's labels
 shortened; the collector prints where each maximum occurs. Not adopted: an MC SE printed next to every number of the
 report tables, which would double their width; each table states its SE scale instead, and the CSV has every SE.
+
+**Follow-up run: the four stage-3 methods (2026-10-27 evening).** Continuous TEST_THEN_POOL and DISCOUNT_PRIOR (stage 3a)
+and NPP and COMMENSURATE (stage 3b) reached main after the first run. They ran on the same 208 scenarios with the same
+seed and engine-seed offset (array 32614483, 26 tasks x 8 scenarios, about 3 min per scenario), together with no_borrow
+as the paired reference, and `collect_oc.py --add` merged them into the archive: a configuration's results depend only on
+the replicate's data and seeds, so the merge equals one run of all 14. Checks: the merge compares the configuration both
+runs share (no_borrow) field by field and refuses any difference (it passed for all 208 scenarios); all 12 non-RMAP
+configurations, the four new ones included, are identical between the two synthetic histories, as the algebra predicts
+(their normalising constants and marginal likelihoods drop the between-study dispersion); 0 failures in 1,664,000 more
+fits. The 416,000 engine warnings are test-then-pool's note on every replicate that its decisions are frequentist
+one-sided Wald tests; nothing else warned.
