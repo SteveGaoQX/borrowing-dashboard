@@ -116,6 +116,27 @@ def test_dashboard_figures_read_ps_sam_and_pscl_diagnostics():
     assert len(hp.layout.shapes) == 3 and "stratum boundaries" in hp.layout.xaxis.title.text
 
 
+def test_sensitivity_rows_resolve_a_default_delta(tmp_path):
+    """Codex review 2026-10-27: a continuous PS-SAM configuration leaves delta to the engine's default (0.2 x current-control
+    sd), and the sensitivity view indexed params['delta'] of the base configuration (KeyError)."""
+    from dynborrow.app import app
+    ds = _load("synthetic_pscl_continuous_imbalanced_v1")
+    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
+    base = next(c for c in plan["configurations"] if c["method_id"] == "PS_SAM")
+    assert "delta" not in base["params"]
+    plan["configurations"] = [base]
+    plan["sensitivity"] = [{"base_config_id": base["config_id"], "param": "delta", "values": [0.5, 2.0]}]
+    rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
+    rows = app.sens_rows(base, "delta", [0.5, 2.0], rec.results, "continuous")
+    default = 0.2 * ds["current"]["control"]["sd"]
+    assert [v for v, _ in rows][1:] == [0.5, 2.0] and rows[0][0] == pytest.approx(default, rel=1e-6)
+    assert app.effective_param(base, "delta", rec.results, "continuous") == pytest.approx(default, rel=1e-6)
+    # a register default fills a parameter the plan left out; an explicit value wins; unknown -> None
+    assert app.effective_param({"config_id": "r", "method_id": "RMAP", "params": {}}, "robust_weight", [], "binary") == 0.2
+    assert app.effective_param({"config_id": "s", "method_id": "SAM", "params": {"delta": 0.1}}, "delta", [], "binary") == 0.1
+    assert app.effective_param({"config_id": "p", "method_id": "PS_SAM", "params": {}}, "delta", [], "continuous") is None
+
+
 def test_ps_sam_delta_slider_follows_the_outcome_scale():
     from dynborrow.app import app
     cont = _load("synthetic_pscl_continuous_imbalanced_v1")

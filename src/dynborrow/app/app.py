@@ -18,7 +18,7 @@ from shiny import App, reactive, render, req, ui
 from .. import EXAMPLES_DIR, RUNS_DIR, REPO_ROOT
 from ..agent.backends import make_backend
 from ..agent.orchestrator import PlanningSession
-from ..engine.runner import run_plan
+from ..engine.runner import expand_configurations, run_plan
 from ..provenance import plan_hash
 from ..plans import example_plan
 from ..register import MethodRegister
@@ -53,6 +53,38 @@ def sens_params(method_id: str, ds: dict | None) -> dict:
         step = float(f"{float(ds['current']['control']['sd']) / 20:.2g}")
         return {"delta": (step, round(30 * step, 10), step, "clinical margin delta (outcome units)")}
     return SENS_PARAMS.get(method_id, {})
+
+
+def effective_param(cfg: dict, param: str, results: list[dict], endpoint: str | None = None):
+    """The value of `param` a configuration ran with: its own, else the register default, else the value the engine
+    recorded in conflict_diagnostics (a default it derives from the data, such as PS-SAM's continuous delta = 0.2 x the
+    current-control sd); None when none of these has it."""
+    params = cfg.get("params") or {}
+    if param in params:
+        return params[param]
+    try:
+        full = REGISTER.validate_params(cfg["method_id"], params, endpoint)
+    except Exception:
+        full = {}
+    if param in full:
+        return full[param]
+    r = next((r for r in results if r.get("config_id") == cfg["config_id"] and r.get("status") == "ok"), None)
+    return (((r or {}).get("borrowing") or {}).get("conflict_diagnostics") or {}).get(param)
+
+
+def sens_rows(base: dict, param: str, values, results: list[dict], endpoint: str | None = None) -> list[tuple[float, dict]]:
+    """(value of `param`, result) for every successful configuration of a sensitivity run: the base configuration and its
+    grid (expand_configurations), each value resolved with effective_param."""
+    cfgs = {c["config_id"]: c for c in expand_configurations({"configurations": [base], "sensitivity": [{"base_config_id": base["config_id"], "param": param, "values": list(values)}]})}
+    rows = []
+    for r in results:
+        c = cfgs.get(r["config_id"])
+        if r["status"] != "ok" or c is None:
+            continue
+        v = effective_param(c, param, [r], endpoint)
+        if v is not None:
+            rows.append((float(v), r))
+    return rows
 OC_PATH = REPO_ROOT / "examples" / "oc_full" / "grid_v1" / "oc_summary.csv"
 OC_DF = pd.read_csv(OC_PATH) if OC_PATH.exists() else None
 OC_PSCL_PATH = next(iter(sorted((REPO_ROOT / "examples" / "oc_demo_pscl").glob("*.csv"))), None)
@@ -681,25 +713,26 @@ def server(input, output, session):
         lo, hi, step, label = spec
         return ui.input_slider("sens_range", f"Range of {label}", min=lo, max=hi, value=(lo, hi), step=step)
 
-    def _sens_values(c, prm, rng, n):
+    def _sens_values(c, prm, rng, n, base=None):
+        """Grid values; `base` = the value the base configuration ran with (effective_param), which it runs with again."""
         lo, hi = float(rng[0]), float(rng[1]); n = int(n)
         vals = [lo + (hi - lo) * i / (n - 1) for i in range(n)] if n > 1 else [lo]
         spec = sens_params(c["method_id"], dataset())[prm]; nd = max(0, -int(f"{spec[2]:e}".split("e")[1])) + 1
-        base = c.get("params", {}).get(prm)
         if base is not None:
             nd = max(nd, len(f"{float(base):.6f}".rstrip("0").split(".")[1]))
             vals.append(float(base))
         vals = sorted({round(v, nd) for v in vals})
         if all(isinstance(x, int) for x in spec[:3]):   # a count of patients (PSCL total_borrow)
             vals = [int(round(v)) for v in vals]
-        return [v for v in vals if v != base] or vals, base
+        return [v for v in vals if base is None or v != round(float(base), nd)] or vals, base
 
     @reactive.effect
     @reactive.event(input.sens_run)
     def _sens_run():
         s = req(plan_session()); rec = req(record_rv()); req(s.plan)
         c = _sens_candidates(rec, s.plan).get(input.sens_cfg()); req(c)
-        prm = input.sens_param(); vals, base = _sens_values(c, prm, input.sens_range(), input.sens_n())
+        prm = input.sens_param()
+        vals, base = _sens_values(c, prm, input.sens_range(), input.sens_n(), effective_param(c, prm, rec.results, _endpoint()))
         plan = json.loads(json.dumps(s.plan))
         plan["configurations"] = [c]; plan["sensitivity"] = [{"base_config_id": c["config_id"], "param": prm, "values": vals}]
         plan["plan_id"] = f"{s.plan['plan_id']}-sens-{c['config_id']}-{prm}"; plan["status"] = "confirmed"
@@ -741,13 +774,7 @@ def server(input, output, session):
         if not res:
             return None
         stale = rec is None or res["key"][0] != rec.run_id
-        rows = []
-        for r in res["record"].results:
-            if r["status"] != "ok":
-                continue
-            cfg = next((c for c in __import__("dynborrow.engine.runner", fromlist=["expand_configurations"]).expand_configurations({"configurations": [res["base"]], "sensitivity": [{"base_config_id": res["base"]["config_id"], "param": res["param"], "values": list(res["key"][3])}]}) if c["config_id"] == r["config_id"]), None)
-            if cfg:
-                rows.append((float(cfg["params"][res["param"]]), r))
+        rows = sens_rows(res["base"], res["param"], res["key"][3], res["record"].results, _endpoint())
         n_fail = sum(r["status"] != "ok" for r in res["record"].results)
         chips = [pill(f"{res['base']['config_id']} · {res['base']['method_id']}", "ink"), pill(f"{res['param']}: {len(rows)} values", "info"),
                  (pill("stale — the main run changed; re-run to refresh", "warn", dot=True) if stale else pill("current", "ok", dot=True)),
@@ -764,9 +791,7 @@ def server(input, output, session):
     @render.ui
     def sens_plot():
         res = sens_rv(); req(res)
-        from ..engine.runner import expand_configurations
-        cfgs = {c["config_id"]: c for c in expand_configurations({"configurations": [res["base"]], "sensitivity": [{"base_config_id": res["base"]["config_id"], "param": res["param"], "values": list(res["key"][3])}]})}
-        rows = [(float(cfgs[r["config_id"]]["params"][res["param"]]), r) for r in res["record"].results if r["status"] == "ok" and r["config_id"] in cfgs]
+        rows = sens_rows(res["base"], res["param"], res["key"][3], res["record"].results, _endpoint())
         return plotly_html(sens_fig(rows, res["param"], res.get("base_value")))
 
     # ---- PSCL diagnostics (task 5.7) -------------------------------------------------------------------------
