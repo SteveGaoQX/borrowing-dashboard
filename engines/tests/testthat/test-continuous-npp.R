@@ -79,7 +79,7 @@ test_that("a0 near 1 / near 0 gives FULL_POOL / NO_BORROW; conflict lowers a0; t
     nb <- run_configuration(cont_env("NO_BORROW"), ds)$estimates$mean_control
     r1 <- run_configuration(cont_env("NPP", list(a0_prior = list(dist = "beta", a = 1e5, b = 1))), ds)
     r0 <- run_configuration(cont_env("NPP", list(a0_prior = list(dist = "beta", a = 1, b = 1e5))), ds)
-    # the midpoint grid's end nodes are 1 / (2 G) from 0 and 1 (2.5e-4 with the default 2001 nodes)
+    # Beta(1e5, 1) / Beta(1, 1e5) put a0 within about 1e-5 of 1 / 0; the bounds leave room for the quadrature
     expect_gt(r1$borrowing$weight$value, 0.9995); expect_lt(r0$borrowing$weight$value, 5e-4)
     expect_lt(abs(r1$estimates$mean_control$mean - fp$mean), 0.01 * fp$sd)
     expect_lt(abs(r1$estimates$mean_control$sd / fp$sd - 1), 0.01)

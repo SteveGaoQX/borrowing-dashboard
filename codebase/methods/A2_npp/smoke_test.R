@@ -58,7 +58,7 @@ res <- tryCatch({
                  quadrature_vs_integrate_a0 = abs(r_q$borrowing$weight$value - a0_mean_ref))
   chk_mc <- c(npp_pc = abs(r_npp$estimates$p_control$mean - pc_mean_ref), bayesppd_pc = abs(r_bp$estimates$p_control$mean - pc_mean_ref),
               npp_a0 = abs(r_npp$borrowing$weight$value - a0_mean_ref), bayesppd_a0 = abs(r_bp$borrowing$weight$value - a0_mean_ref))
-  # prespecified smoke tolerances: 1e-5 for the deterministic pair (midpoint grid of 2001 points); for 2000 MCMC draws
+  # prespecified smoke tolerances: 1e-5 for the deterministic pair (two-pass logit grid, 2001 points per pass since 2026-10-27); for 2000 MCMC draws
   # 0.02 on p_c (posterior sd about 0.07) and 0.06 on a0 (posterior sd about 0.29). These are smoke bounds, not validation.
   ok <- all(chk_exact < 1e-5) && all(chk_mc[c("npp_pc", "bayesppd_pc")] < 0.02) && all(chk_mc[c("npp_a0", "bayesppd_a0")] < 0.06)
   list(ok = ok, chk_exact = chk_exact, chk_mc = chk_mc, a0_mean_ref = a0_mean_ref, pc_mean_ref = pc_mean_ref,

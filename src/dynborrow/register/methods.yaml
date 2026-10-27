@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-10-27"
 changelog:
+  - "2026-10-27: NPP 1.1 -> 1.2: the binary quadrature engine integrates a0 on the logit scale in two passes, like the continuous one. Its midpoint grid in a0 (first node 1/4002) forced borrowing when a large history conflicts with the current data (100,000 historical patients at 50% against 3/30: p_c mean 0.485, sd 0.054, instead of 0.407, sd 0.151). On ordinary data the exact summaries of p_c and a0 change by less than 1e-6; Monte Carlo quantities (risk difference, decision probabilities) are drawn from the new node set and move within Monte Carlo error"
   - "2026-10-27: continuous endpoint, stage 3b (docs/design/CONTINUOUS_ENDPOINT.md): NPP and COMMENSURATE 1.0 -> 1.1 gain endpoints [binary, continuous] with params_schema_by_endpoint.continuous, so every ready method now runs on both endpoints. NPP: closed-form normalising constant with the arm sds known, the a0 grid of the binary engine; engine quadrature only (the NPP / BayesPPD normal models share one unknown variance between current and historical data, a different formulation). COMMENSURATE: the binary model on the means; engine quadrature (default; tau integrated numerically, everything else exact) or rstan (commensurate_normal.stan); default priors in outcome units, tau ~ Gamma(0.001, 0.001 sigma_ref^2). Binary engines and binary results are unchanged"
   - "2026-10-27: PS_SAM deferred -> ready (1.0, binary + continuous): SAMprior PS_prior (Weighting) + SAM_weight (LRT) + SAM_prior, participant-level data required (as PSCL); defaults = the RWD_lang setup (codebase/methods/B4_ps_sam/HYPERPARAMS.md, docs/design/PS_SAM.md): PS on every covariate, trim [0.1, 0.9], continuous delta 0.2 x current-control sd, vague component = the plan's control_vague_prior; binary delta required. Evidence under validation_evidence"
   - "2026-10-27: continuous endpoint, stage 3 (docs/design/CONTINUOUS_ENDPOINT.md): TEST_THEN_POOL and DISCOUNT_PRIOR 1.0 -> 1.1 gain endpoints [binary, continuous] with params_schema_by_endpoint.continuous. Test-then-pool: two-sided z-test of the current control mean against the precision-weighted pooled historical mean (arm sds known), pooling = precision-weighted mean of all control arms, Wald z intervals. Discount prior: p_hat in closed form from independent normal posteriors under the control vague prior, control prior = the fixed power prior with a0 = alpha; engine analytic only (bayesDP bdpnormal treats the arm variances as unknown and is the cross-check in the tests). Binary engines and binary results are unchanged"
@@ -137,7 +138,7 @@ methods:
     name: Normalized power prior (random a0)
     family: power_prior
     review_row: A2
-    version: "1.1"
+    version: "1.2"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -147,7 +148,8 @@ methods:
     model: >
       pi(p_c, a0 | D_h) = L(p_c | D_h)^a0 * pi0(p_c) / C(a0) * pi(a0), with C(a0) the normalizing constant of the conditional
       prior and pi(a0) = Beta(c, d). For binomial data C(a0) = B(a + a0 * sum(x_h), b + a0 * sum(n_h - x_h)) is analytic, so the
-      posterior of a0 is a one-dimensional density that we integrate by quadrature (reference engine).
+      posterior of a0 is a one-dimensional density that we integrate by quadrature on the logit scale in two passes (a wide pass
+      finds the mass, a uniform pass over it integrates; reference engine).
       Continuous (arm sd known): the conditional prior N(m0, s0^2) x prod_h N(ybar_h; mu, se_h^2)^a0 / C(a0) is normal with
       precision P(a0) = 1/s0^2 + a0 W (W = sum n_h / sd_h^2) and mean (m0/s0^2 + a0 W m_h) / P(a0), so C(a0) is closed form and
       p(a0 | D) is proportional to Beta(a0; c, d) N(ybar_c; mean, se_c^2 + 1/P(a0)), integrated on the logit scale in two
@@ -165,7 +167,7 @@ methods:
       properties:
         a0_prior: {type: object, properties: {dist: {const: beta}, a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {dist: beta, a: 1, b: 1}}
         engine: {enum: [quadrature, BayesPPD, NPP], default: quadrature}
-        grid_size: {type: integer, minimum: 201, default: 2001}
+        grid_size: {type: integer, minimum: 201, default: 2001, description: "a0 nodes per pass on the logit scale: pass 1 between 1e-15 and 1 - 1e-15 (plus 201 across the bulk of the Beta prior), pass 2 over the region that holds the posterior mass; plus nodes at 0 and 1"}
     params_schema_by_endpoint:
       continuous:
         type: object
@@ -182,7 +184,8 @@ methods:
     validation_evidence:
       - quadrature reference vs BayesPPD::two.grp.random.a0 (slice sampler) vs NPP::BerNPP_MCMC, one historical study — p_c posterior mean within 0.01, a0 posterior mean within 0.03 (engines/tests/testthat/test-package-engines.R, 2026-10-17)
       - grid refinement 501 -> 4001 changes the p_c mean by < 1e-4; a0 rises under concordant and falls under conflicting history
-      - Python (scipy) re-implementation agrees with the R engine to 1e-8 (tests/test_engine_roundtrip.py)
+      - Python (scipy) adaptive integration agrees with the R engine to 1e-7 (tests/test_engine_roundtrip.py)
+      - "2026-10-27: the two-pass logit grid equals adaptive integration (integrate() with breakpoints at the prior's quantiles) to 1e-6 relative on a0 and within 1e-6 of a posterior sd on p_c, on six cases including 100,000 historical patients at 50% against 3/30 (where the earlier midpoint grid gave 0.485 instead of 0.407) and a Beta(41000, 59000) a0 prior; on the three tracked binary example runs the exact p_c summaries and a0 of old and new differ by at most 3.4e-7, the risk difference and decision probabilities by Monte Carlo error only (test-npp-quadrature.R)"
       - "NOTE: BayesPPD uses an independent a0 per historical dataset; with > 1 study it is a different formulation from the common-a0 reference and results say so"
       - "continuous: the a0 posterior mean (1e-6 relative) and the control posterior mean and sd (within 1e-6 of a posterior sd) equal numerical integration of the definition: C(a0) and C*(a0) by optimize() + integrate() arm by arm with no closed form, a0 integrated adaptively on the logit scale; six cases including 10,000 precise historical patients 4 sds from the current mean, where the a0 posterior sits near 1e-5 (a uniform grid in a0 gave a control mean of 0.31 instead of 0.025), and a concentrated Beta(41000, 59000) a0 prior (a0 sd 0.0016; a single logit grid gave 5.7516 instead of 5.7617), both found by Codex in review. Beta(1e5, 1) / Beta(1, 1e5) a0 priors give FULL_POOL / NO_BORROW within 1% of a posterior sd; a0 falls under conflict; 501 vs 4001 nodes change the control mean by < 1e-4 posterior sd; several arms equal one arm with their pooled mean and precision (test-continuous-npp.R, 2026-10-27)"
       - "continuous vs NPP 0.7.0 NormalNPP_MCMC (Jeffreys prior on one variance shared by the current and historical data): with equal sample sds its a0 is higher than the engine's (0.608 vs 0.560 in the test case) and with sds 14 vs 10 much lower (0.170 vs 0.549), because a shared unknown variance makes a0 react to the sample variances too, while the engine reacts to the means only; a different formulation, not a numerical disagreement (test-continuous-npp.R, 2026-10-27)"

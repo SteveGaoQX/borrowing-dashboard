@@ -32,7 +32,8 @@ compared (T2 / configuration C5).
 ## What we use and why
 
 **Primary: the in-house quadrature engine** `engines/R/11_engine_npp.R::engine_npp_quadrature` (borrowengines 0.1.0):
-common a0 across historical studies, a0 ~ Beta(c, d), analytic log C(a0) = lbeta, midpoint grid of 2001 points.
+common a0 across historical studies, a0 ~ Beta(c, d), analytic log C(a0) = lbeta, two-pass grid on logit(a0) with 2001
+points per pass (a midpoint grid in a0 until 2026-10-27, which forced borrowing when a very large history conflicts).
 It is deterministic and exact up to the grid. Cross-check packages: **NPP::BerNPP_MCMC** (analytic constant; best
 external reference) and **BayesPPD::two.grp.random.a0** (slice sampler), via `engines/R/13_engine_npp_pkg.R` and
 `12_engine_bayesppd.R`. Formulation differences the engines label: BayesPPD gives each historical study its own

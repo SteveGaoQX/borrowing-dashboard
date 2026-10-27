@@ -61,9 +61,10 @@ def test_npp_quadrature_matches_python_oracle(dataset, plan_factory, tmp_path):
     r = rec.results[0]
     assert r["status"] == "ok", r.get("error")
     ref = npp_quadrature(dataset)
-    assert math.isclose(r["estimates"]["p_control"]["mean"], ref["pc_mean"], abs_tol=1e-8)
-    assert math.isclose(r["estimates"]["p_control"]["sd"], ref["pc_sd"], abs_tol=1e-8)
-    assert math.isclose(r["borrowing"]["weight"]["value"], ref["a0_mean"], abs_tol=1e-8)
+    # the oracle integrates adaptively (scipy quad), the engine on its two-pass grid
+    assert math.isclose(r["estimates"]["p_control"]["mean"], ref["pc_mean"], abs_tol=1e-7)
+    assert math.isclose(r["estimates"]["p_control"]["sd"], ref["pc_sd"], abs_tol=1e-7)
+    assert math.isclose(r["borrowing"]["weight"]["value"], ref["a0_mean"], abs_tol=1e-7)
 
 
 def test_site_check_refuses_unreachable_cluster_before_running(dataset, plan_factory, tmp_path, monkeypatch):

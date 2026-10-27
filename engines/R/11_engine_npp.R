@@ -1,7 +1,30 @@
 # Normalized power prior with a0 ~ Beta(c, d), common a0 across historical studies.
 # For binomial data the normalizing constant is analytic, so the a0 posterior is a 1-D density:
 #   p(a0 | D) ∝ Beta(a0; c, d) * B(a + a0 Sx + xc, b + a0 Sf + nc - xc) / B(a + a0 Sx, b + a0 Sf)
-# and p_c | a0, D ~ Beta(a + a0 Sx + xc, b + a0 Sf + nc - xc). We integrate on a midpoint grid.
+# and p_c | a0, D ~ Beta(a + a0 Sx + xc, b + a0 Sf + nc - xc). a0 is integrated on the logit scale in two passes
+# (npp_a0_nodes below). Until 2026-10-27 this was a midpoint grid in a0 with 2001 nodes, whose first node, 1/4002, is far
+# above the posterior of a0 when a large history conflicts with the current data, so the grid forced borrowing.
+
+# Nodes on [0, 1] and their log weights for the posterior of a0, given the log likelihood factor llik(a0). Pass 1 adds
+# nodes across the bulk of the Beta prior, so that a concentrated prior cannot fall between the uniform nodes.
+npp_a0_nodes <- function(llik, a, b, G) {
+  U <- -stats::qlogis(1e-15)
+  lu <- function(u) a * stats::plogis(u, log.p = TRUE) + b * stats::plogis(-u, log.p = TRUE) - lbeta(a, b)   # Beta density x da0/du
+  trap <- function(u) lu(u) + llik(stats::plogis(u)) + log((c(diff(u), 0) + c(0, diff(u))) / 2)        # trapezoid weights
+  l_end <- c(stats::pbeta(stats::plogis(-U), a, b, log.p = TRUE) + llik(0),
+             stats::pbeta(stats::plogis(U), a, b, lower.tail = FALSE, log.p = TRUE) + llik(1))
+  qb <- pmin(U, pmax(-U, stats::qlogis(stats::qbeta(c(1e-12, 1 - 1e-12), a, b))))
+  u <- sort(unique(c(seq(-U, U, length.out = G), seq(qb[1], qb[2], length.out = 201)))); l <- trap(u)
+  top <- max(l, l_end)
+  cdf <- cumsum(exp(l - top)) / (sum(exp(l - top)) + sum(exp(l_end - top)))
+  n <- length(u)
+  if (cdf[n] > 1e-14) {   # pass 2: a uniform grid over the region holding all but 1e-14 of the mass, widened by two nodes
+    ia <- max(1L, which(cdf > 1e-14)[1] - 2L); ib <- min(n, which(cdf >= cdf[n] - 1e-14)[1] + 2L)
+    u <- seq(u[ia], u[ib], length.out = G); l <- trap(u)
+  }
+  list(a0 = c(0, stats::plogis(u), 1), lw = c(l_end[1], l, l_end[2]))
+}
+
 engine_npp_quadrature <- function(dataset, params, estimand, execution, rules = list()) {
   if (is_continuous(dataset)) return(engine_npp_quadrature_normal(dataset, params, estimand, execution, rules))  # 23_engines_continuous_stage3.R
   hc <- hist_counts(dataset)
@@ -11,15 +34,14 @@ engine_npp_quadrature <- function(dataset, params, estimand, execution, rules = 
   cp <- estimand$control_vague_prior
   Sx <- sum(hc$x); Sf <- sum(hc$n - hc$x)
   xc <- dataset$current$control$x; nc <- dataset$current$control$n
-  grid <- (seq_len(G) - 0.5) / G
-  lp <- dbeta(grid, ap$a, ap$b, log = TRUE) +
-    lbeta(cp$a + grid * Sx + xc, cp$b + grid * Sf + nc - xc) -
-    lbeta(cp$a + grid * Sx, cp$b + grid * Sf)
-  w <- exp(lp - max(lp)); w <- w / sum(w)
+  llik <- function(a0) lbeta(cp$a + a0 * Sx + xc, cp$b + a0 * Sf + nc - xc) - lbeta(cp$a + a0 * Sx, cp$b + a0 * Sf)
+  nodes <- npp_a0_nodes(llik, ap$a, ap$b, G)
+  grid <- nodes$a0
+  w <- exp(nodes$lw - max(nodes$lw)); w <- w / sum(w)
   a_i <- cp$a + grid * Sx + xc
   b_i <- cp$b + grid * Sf + nc - xc
   a0_mean <- sum(w * grid)
-  a0_sd <- sqrt(sum(w * grid^2) - a0_mean^2)
+  a0_sd <- sqrt(max(sum(w * grid^2) - a0_mean^2, 0))
   a0_median <- grid[which(cumsum(w) >= 0.5)[1]]
   out <- assemble_from_control_mixture(w, a_i, b_i, dataset, estimand, execution, rules, basis_control = "quadrature")
   out$borrowing <- list(

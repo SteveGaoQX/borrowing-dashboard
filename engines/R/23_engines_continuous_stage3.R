@@ -128,33 +128,13 @@ engine_discount_prior_normal <- function(dataset, params, estimand, execution, r
 # a0 is integrated on the logit scale, a0 = plogis(u), in two passes: a uniform grid over u in [-34.5, 34.5] (a0 from
 # 1e-15 to 1 - 1e-15) finds where the posterior mass is, and a uniform grid over that region (trapezoid rule) integrates it.
 # Precise, conflicting history puts the posterior of a0 near 1 / W or below, far under the first node of a uniform grid in
-# a0 (the binary engine's midpoint grid); a concentrated Beta prior puts it in a narrow interior band (both found by Codex
-# in review, 2026-10-27). The prior mass beyond the ends sits on nodes at a0 = 0 and 1, where the likelihood factor is flat.
+# a0; a concentrated Beta prior puts it in a narrow interior band (both found by Codex in review, 2026-10-27). The nodes
+# come from npp_a0_nodes() in 11_engine_npp.R, which the binary engine uses too. The prior mass beyond the ends sits on nodes at a0 = 0 and 1, where the likelihood factor is flat.
 # The control posterior is the normal mixture over the nodes. Factors of the historical likelihood that do not involve mu
 # cancel against C(a0), so the arm means (sufficient statistics) give the same posterior as participant records would.
 npp_normal_prior <- function(a0, hp, vague) {
   P <- 1 / vague$sd^2 + a0 * hp$prec
   list(prec = P, mean = (vague$mean / vague$sd^2 + a0 * hp$prec * hp$mean) / P)
-}
-
-# Nodes on [0, 1] and their log weights for the posterior of a0, given the log likelihood factor llik(a0). Pass 1 adds
-# nodes across the bulk of the Beta prior, so that a concentrated prior cannot fall between the uniform nodes.
-npp_a0_nodes <- function(llik, a, b, G) {
-  U <- -stats::qlogis(1e-15)
-  lu <- function(u) a * stats::plogis(u, log.p = TRUE) + b * stats::plogis(-u, log.p = TRUE) - lbeta(a, b)   # Beta density x da0/du
-  trap <- function(u) lu(u) + llik(stats::plogis(u)) + log((c(diff(u), 0) + c(0, diff(u))) / 2)        # trapezoid weights
-  l_end <- c(stats::pbeta(stats::plogis(-U), a, b, log.p = TRUE) + llik(0),
-             stats::pbeta(stats::plogis(U), a, b, lower.tail = FALSE, log.p = TRUE) + llik(1))
-  qb <- pmin(U, pmax(-U, stats::qlogis(stats::qbeta(c(1e-12, 1 - 1e-12), a, b))))
-  u <- sort(unique(c(seq(-U, U, length.out = G), seq(qb[1], qb[2], length.out = 201)))); l <- trap(u)
-  top <- max(l, l_end)
-  cdf <- cumsum(exp(l - top)) / (sum(exp(l - top)) + sum(exp(l_end - top)))
-  n <- length(u)
-  if (cdf[n] > 1e-14) {   # pass 2: a uniform grid over the region holding all but 1e-14 of the mass, widened by two nodes
-    ia <- max(1L, which(cdf > 1e-14)[1] - 2L); ib <- min(n, which(cdf >= cdf[n] - 1e-14)[1] + 2L)
-    u <- seq(u[ia], u[ib], length.out = G); l <- trap(u)
-  }
-  list(a0 = c(0, stats::plogis(u), 1), lw = c(l_end[1], l, l_end[2]))
 }
 
 engine_npp_quadrature_normal <- function(dataset, params, estimand, execution, rules = list()) {
