@@ -1,6 +1,6 @@
 # Meta-analytic-predictive prior (RBesT): gMAP -> automixfit -> (robustify) -> postmix.
 
-# Fixed-history simulation (R/23_simulate.R): the MAP prior depends on the historical data only, so the simulator
+# Fixed-history simulation (R/80_simulate.R): the MAP prior depends on the historical data only, so the simulator
 # memoises the fit per (endpoint, study-level history, MAP settings) and reuses it across replicates and configurations.
 # Inactive unless options(borrowengines.map_cache = <environment>) is set: an analysis always fits its own MAP prior.
 # An entry records the seed it was fitted with and its key; a frozen cache (a prefit file loaded by the simulator,

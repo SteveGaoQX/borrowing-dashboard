@@ -98,8 +98,9 @@ OC_C_METRICS = {"rejection_rate": ("P(declare benefit): type I error / power", 0
                 "coverage": ("95% interval coverage of the true MD", 0.95),
                 "bias_sd": ("bias of the MD estimate, SDs (+ favours treatment)", 0.0),
                 "rmse_sd": ("RMSE of the MD estimate, SDs", None), "width_sd": ("mean interval width, SDs", None),
-                "mean_precision_gain": ("precision gained over no borrowing (patients)", 0.0),
-                "mean_borrowed_fraction": ("borrowed fraction (0 none, 1 full pooling)", None)}
+                "mean_precision_gain": ("posterior precision gain (patients)", 0.0),
+                "mean_prior_ess_sigma": ("prior ESS (patients, true SD)", None),
+                "mean_borrowed_fraction": ("prior-ESS borrowed fraction (0 none, 1 full)", None)}
 OC_C_HISTORIES = {"homog3": "3 x 100, homogeneous", "hetero3": "3 x 100, heterogeneous", "crohn": "Crohn placebo arms (6)"}
 OC_C_XTITLE = "history better (+) or worse (−) than the current control, in current-control SDs"
 BACKENDS = {"claude": "Claude Agent SDK (developer login)", "gemini": "Gemini (GEMINI_API_KEY)"}
@@ -157,11 +158,11 @@ app_ui = ui.page_navbar(
                            ui.p("Synthetic data with known truth; 1,000 replicates per cell; the historical counts are redrawn in every replicate. These numbers describe the methods, not the observed trial.", class_="meta")),
                        ui.panel_conditional("input.oc_endpoint === 'continuous'",
                            ui.input_select("oc_c_metric", "Metric", choices={k: k.replace("_", " ").replace("mean ", "") for k in OC_C_METRICS}),
-                           ui.input_select("oc_c_effect", "True effect", choices={"0.0": "0 (null: type I error)", "0.4": "0.4 SD (power)"}),
+                           ui.input_select("oc_c_effect", "True effect (benefit direction)", choices={"0.0": "0 (null: type I error)", "0.4": "0.4 SD (power)"}),
                            ui.input_select("oc_c_nc", "Current control arm", choices={"20": "n_c = 20", "50": "n_c = 50"}),
                            ui.input_select("oc_c_history", "Fixed historical studies", choices=OC_C_HISTORIES),
                            ui.input_select("oc_c_sd", "Arm SD in the analysis", choices={"sampled": "observed SD (as in practice)", "true": "known SD (benchmark)"}),
-                           ui.p("Synthetic current trials with known truth, 2,000 replicates per cell; effect 0.4 SD for power. The historical studies are FIXED (one realised history), so every number is conditional on that history. Homogeneous: means 49/50/51; heterogeneous: 47/50/53 (3 x 100, SD 10); Crohn: RBesT's 6 placebo arms, lower is better. The known-SD benchmark covers the homogeneous history. These numbers describe the methods, not the observed trial.", class_="meta")),
+                           ui.p("Synthetic current trials with known truth, 2,000 replicates per cell; effect 0.4 SD for power. The historical studies are FIXED (one realised history), so every number is conditional on that history. Homogeneous: means 49/50/51; heterogeneous: 47/50/53 (3 x 100, SD 10); Crohn: RBesT's 6 placebo arms, lower is better. The known-SD benchmark covers the homogeneous history. MD = treatment - control; benefit is declared when P(MD > 0) > 0.975 (Crohn: P(MD < 0) > 0.975). RMAP w = weight of the robust (vague) component. Precision gain = posterior precision of the control mean beyond no borrowing, in current-control patients (negative when a conflict widens the posterior). Hover a point or a table cell for its Monte Carlo SE. These numbers describe the methods, not the observed trial.", class_="meta")),
                        width=300),
             ui.output_ui("oc_head"), ui.output_ui("oc_kpis"),
             ui.layout_columns(_card("Metric against the historical shift — one line per configuration, error bars = Monte Carlo SE", ui.output_ui("oc_plot")),
@@ -941,7 +942,7 @@ def server(input, output, session):
             kpi(f"Full pooling, history 0.5 SD worse — {label}", f"{fp.rejection_rate:.3f}" if fp is not None else "—", "static borrowing against a history that favours the treatment", "accent2"),
             kpi("Largest type I error of RMAP / SAM over the drifts" if eff == 0 else "Highest power of RMAP / SAM at drift 0",
                 f"{pick.rejection_rate:.3f}" if pick is not None else "—", f"{pick.config}, drift {pick.hist_shift_sd:+.3f} SD" if pick is not None else "", "accent" if eff == 0 else "ok"),
-            kpi("Failed fits in this grid", f"{int(OC_C_DF.failed.sum())}", f"of {int(OC_C_DF.attempted.sum()):,} fits", "ok" if int(OC_C_DF.failed.sum()) == 0 else "accent2"),
+            kpi("Failed fits in this grid", f"{int(OC_C_DF.failed.sum())}", f"of {int(OC_C_DF.attempted.sum()):,} fits; {int(OC_C_DF.warned.fillna(0).sum())} with engine warnings", "ok" if int(OC_C_DF.failed.sum()) == 0 else "accent2"),
             col_widths=(3, 3, 3, 3))
 
     @render.ui
@@ -988,8 +989,11 @@ def server(input, output, session):
                 return None
             # four drifts where the methods differ most, in ascending order (the card is narrow; the figure has all 13)
             cols = [c for c in (-0.5, -0.25, 0.0, 0.25) if (df.hist_shift_sd.round(3) == c).any()]
-            piv = df.assign(d=df.hist_shift_sd.round(3)).pivot_table(index="config", columns="d", values=metric, sort=False)[cols]
-            rows = [[ui.span(cfg, class_="mono"), *[f"{piv.loc[cfg, c]:.3f}" for c in cols]] for cfg in piv.index]
+            dd = df.assign(d=df.hist_shift_sd.round(3))
+            piv = dd.pivot_table(index="config", columns="d", values=metric, sort=False)[cols]
+            se = dd.pivot_table(index="config", columns="d", values=metric + "_mc_se", sort=False)[cols] if metric + "_mc_se" in dd else None
+            cell = lambda cfg, c: ui.span(f"{piv.loc[cfg, c]:.3f}", title=f"MC SE {se.loc[cfg, c]:.4f}" if se is not None else None)
+            rows = [[ui.span(cfg, class_="mono"), *[cell(cfg, c) for c in cols]] for cfg in piv.index]
             return ui.div(table(rows, ["configuration", *[f"{c:+g}" for c in cols]], ["", *["num"] * len(cols)]),
                           ui.p(f"{metric.replace('_', ' ')} by drift (SDs; negative = history worse than the current control); n_c = {input.oc_c_nc()}, "
                                f"{OC_C_HISTORIES[input.oc_c_history()]}, true effect {float(input.oc_c_effect()):g} SD, "

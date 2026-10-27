@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # Operating characteristics by simulation, in-process (no per-replicate R start-up). The logic and the spec format are in
-# R/23_simulate.R (binary or continuous endpoint; historical data fixed or redrawn in every replicate).
+# R/80_simulate.R (binary or continuous endpoint; historical data fixed or redrawn in every replicate).
 #   Rscript exec/simulate.R --spec spec.json --out oc.json [--reps-out reps.csv.gz] [--map-cache map_cache.rds]
 # --map-cache: MAP priors prefit by exec/prefit_map.R for a fixed history (every scenario then uses the identical prior).
 args <- commandArgs(trailingOnly = TRUE)

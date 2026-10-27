@@ -1,4 +1,4 @@
-# OC simulator (R/23_simulate.R, docs/design/OC_CONTINUOUS.md): data generation for both endpoints and both history
+# OC simulator (R/80_simulate.R, docs/design/OC_CONTINUOUS.md): data generation for both endpoints and both history
 # modes, common random numbers, the known-SD benchmark, spec checks, summaries against closed forms (no borrowing,
 # fixed power prior), independence of the configuration order, and the MAP-prior cache (fit once per history, prefit
 # and frozen).

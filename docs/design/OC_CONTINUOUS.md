@@ -18,7 +18,7 @@ drift, not of the replicate-to-replicate variation. Two consequences, both visib
 - The MAP prior of RMAP depends only on the history, so it is fitted once per history (section 3) and is the same
   object in every replicate and scenario, as in a real design.
 
-## 2. Simulator (`engines/R/23_simulate.R`, CLI `engines/exec/simulate.R`)
+## 2. Simulator (`engines/R/80_simulate.R`, CLI `engines/exec/simulate.R`)
 
 - **Both endpoints, both history modes.** `spec.endpoint` absent = binary (old specs run unchanged);
   `spec.history_mode` = `fixed` | `redraw`, absent = `redraw` (grid_v1). Fixed: `historical` holds the observed data
@@ -68,7 +68,7 @@ report is `examples/oc_full/continuous_v1/map_priors.json`.
 | metric | definition | MC SE |
 |---|---|---|
 | rejection rate | P(posterior probability of benefit > 0.975): type I error at effect 0, power otherwise | sqrt(p(1 - p) / R) |
-| bias, RMSE | of the posterior mean of the mean difference (MD); also in SDs of the current control (`*_sd`), bias signed so that positive favours the treatment | sd / sqrt(R); RMSE: sd(squared error) / (2 RMSE sqrt(R)) |
+| bias, RMSE | of the posterior mean of the mean difference (MD = treatment - control; raw `bias` in outcome units); also in SDs of the current control (`*_sd`), where only `bias_sd` is signed so that positive favours the treatment | sd / sqrt(R); RMSE: sd(squared error) / (2 RMSE sqrt(R)) |
 | coverage, width | of the 95% equal-tailed interval of the MD | sqrt(c(1 - c) / R); sd / sqrt(R) |
 | borrowing weight | each method's own weight (a0; RMAP prespecified 1 - w; SAM data-dependent w); definitions differ, never compared across methods | sd / sqrt(R) |
 | posterior informative weight | RMAP / SAM: weight of the informative components in the control posterior | sd / sqrt(R) |
@@ -106,7 +106,7 @@ Every scenario runs the same 10 configurations on the same replicate datasets, 2
 | full_pool | FULL_POOL | a0 = 1 | anchor |
 | pp_a0_0.25, pp_a0_0.5 | PP_FIXED | a0 = 0.25, 0.5 | static discounting: 75 / 150 of the 300 synthetic historical patients |
 | rmap_w0.2, rmap_w0.5 | RMAP | robust weight 0.2 / 0.5; tau ~ HalfNormal(sigma / 2) | the platform's RMAP default: tau prior as in the RBesT normal-endpoint article; intercept N(0, (100 sigma)^2) and robust component N(MAP mean, sigma^2) (the article uses N(0, sigma^2) and robust mean -50) |
-| rmap_w0.2_tau8, rmap_w0.5_tau8 | RMAP | the same with tau ~ HalfNormal(sigma / 8) | labelled sensitivity: with three studies the tau prior decides how much RMAP borrows (prior ESS 33 of 300 patients for homog3 under HN(sigma / 2)); crossed with both robust weights |
+| rmap_w0.2_tau8, rmap_w0.5_tau8 | RMAP | the same with tau ~ HalfNormal(sigma / 8) | labelled sensitivity: with three studies the tau prior decides how much RMAP borrows (for homog3 under HN(sigma / 2) the MAP prior holds 46 of 300 patients, the robustified prior with w = 0.2 33); crossed with both robust weights |
 | sam_d0.25sd, sam_d0.5sd | SAM | delta = 0.25 / 0.5 sigma (2.5 / 5; 22 / 44 for Crohn), pooled normal informative prior, LRT weight | the margin decides where SAM stops borrowing; 0.5 sigma is the dashboard default. At observed agreement the SAM weight is 0.65 / 0.92 (n_c = 20) and 0.83 / 1.00 (n_c = 50) |
 
 Fallback components are not the no-borrowing prior: RMAP's robust component and SAM's non-informative component are
@@ -117,9 +117,10 @@ borrowing is close to, not equal to, no borrowing.
 
 ```bash
 python scripts/make_oc_grid_continuous.py --out /scratch4/yxu70/$USER/borrowing-oc/continuous_v1/specs   # 208 specs, one bundle
-cd engines && Rscript exec/prefit_map.R --specs <job>/specs/specs.jsonl --out <job>/map_cache.rds --report <job>/map_priors.json && cd ..
-sbatch --array=1-52%52 --export=ALL,SPECS=<job>/specs/specs.jsonl,OUT_DIR=<job>,PER_TASK=4,MAP_CACHE=<job>/map_cache.rds rockfish/oc_bundle.slurm
-python scripts/collect_oc.py continuous_v1     # examples/oc_full/continuous_v1: oc_summary.csv, oc_results.tar.gz, map_priors.json, figures
+sbatch --wrap "source rockfish/env.sh; cd engines; Rscript exec/prefit_map.R --specs <job>/specs/specs.jsonl --out <job>/map_cache.rds --report <job>/map_priors.json"
+sbatch --array=1-52%52 --export=ALL,SPECS=<job>/specs/specs.jsonl,OUT_DIR=<job>,PER_TASK=4,MAP_CACHE=<job>/map_cache.rds,REPS_OUT=1 rockfish/oc_bundle.slurm
+python scripts/collect_oc.py continuous_v1 --host local --remote <job>   # on Rockfish (from the laptop: --host rockfish);
+                                                                      # examples/oc_full/continuous_v1: CSV, archive, map_priors.json, figures
 ```
 
 `rockfish/oc_bundle.slurm` runs four scenarios per array task and writes one tarball per task: the yxu70 group's
@@ -153,7 +154,7 @@ throwaway clone so it could read the code. Each round stated the purpose, the me
 **Self-check 1 (design, before code).** The drift and effect sign algebra for both endpoint directions (now a test);
 closed-form expectations for the anchors; the cost per replicate measured on Rockfish (without a cache RMAP refits its
 MAP prior in 1.6-3.5 s per call, so a fixed history must fit it once); the RMAP prior ESS under HN(sigma / 2) with three
-studies (33 of 300 patients), which led to the tau-prior sensitivity configurations.
+studies (the robustified prior with w = 0.2 holds 33 of 300 patients), which led to the tau-prior sensitivity configurations.
 
 **Codex round 1 (design, before any code; 19 findings).** Adopted:
 - the plug-in SD is not a known-variance analysis (no borrowing: type I error 0.0286 / 0.0264 at n_c = 20 / 50 by
@@ -207,12 +208,25 @@ history reported the last replicate's MAP prior; the prefit script still read on
 bundle; macOS tar metadata files (`._*.R`) that the engine loader would have sourced, removed before any run.
 
 **Self-check 3 (results).** The known-SD block against closed forms for no borrowing, full pooling and both power priors
-(rejection, coverage, bias, RMSE, width; 208 cells: none beyond 3 MC SE, about 5% beyond 2, as chance predicts; the
+(rejection, coverage, bias, RMSE, width; 208 cells: none beyond 3 SEs, about 5% beyond 2, as chance predicts; for the
+rates the binomial SE at the closed-form probability, since the estimated SE is near 0 for rare events; the
 draw-based interval is about 0.03% narrower than the exact one, visible only because its MC SE is tiny); the precision
 gain equals a0 x N_h to 1e-14; no borrowing's plug-in type I error against a numerical integral (0.0286 / 0.0264; the
 Crohn n_c = 50 value 0.0185 is the other tail of the same replicates: replicate by replicate it agrees with the plug-in
 z-test, 0.0170, except 3 replicates at |z| = 1.95); the non-RMAP configurations identical between the two synthetic
-histories; two scenarios re-run with the final code identical field by field; the MAP prefit report (R-hat <= 1.002; the
-second-seed refit: means within 0.1 outcome units, SDs and ESS within 7%; the fitted mixture within 0.18 MAP-SD of the MCMC quantiles, the largest
+histories; two scenarios re-run with the final code identical field by field; the MAP prefit report (R-hat <= 1.003; the
+second-seed refit: means within 0.13 outcome units, SDs and ESS within 7%; the fitted mixture within 0.18 MAP-SD of the MCMC quantiles, the largest
 gap at the 97.5% tail of the Crohn HN(sigma / 2) prior); 0 failures and 0 warnings in 4,160,000 fits; the Simulations page
 checked in the browser at 1440 x 900 (labels shortened to fit, the selected-cell table put in drift order).
+
+**Codex round 3 (results and presentation; 9 findings, none high; it re-derived the 120 numbers of the two report
+tables, the 208 specs and the 2,080 CSV rows and found no engine bug).** Adopted: the MC SE scale stated with the report
+tables, maxima described as pointwise rates, MC SEs in the page's hover text and table tooltips, error bars on the
+known-SD figure; "robust MAP lies in between" corrected (on the Crohn history it is below both anchors at drift 0); the
+cost of borrowing when the history is better than the current control, negative precision gains and an estimation table
+(bias, RMSE, width) added to the readings; the page states the decision rule, MD = treatment - control and the benefit
+direction of the effect, calls the prior-ESS borrowed fraction by that name, offers the prior ESS, and explains precision
+gain and RMAP's w; the SE convention of the closed-form check stated; stale numbers here corrected (MAP prior ESS 46 vs
+33 for the robustified prior; second-seed means within 0.13; R-hat <= 1.003); the precision-gain figure's labels
+shortened; the collector prints where each maximum occurs. Not adopted: an MC SE printed next to every number of the
+report tables, which would double their width; each table states its SE scale instead, and the CSV has every SE.

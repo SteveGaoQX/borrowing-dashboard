@@ -157,15 +157,16 @@ def continuous_report(df: pd.DataFrame, dest: Path) -> None:
                 print(t.round(3).to_string())
     null = main[main.rejection_is == "type_I_error"]
     worst = null.loc[null.groupby(["history", "n_control", "config"], sort=False)["rejection_rate"].idxmax()]
-    print("\nlargest type I error over the evaluated drifts (and where):")
-    print(worst.pivot_table(index="config", columns=["history", "n_control"], values="rejection_rate", sort=False).round(3).to_string())
+    print("\nlargest type I error over the evaluated drifts, with the drift where it occurs (the first drift in a tie):")
+    cell = worst.assign(at=[f"{r:.3f} ({d:+g})" for r, d in zip(worst.rejection_rate, worst.hist_shift_sd)])
+    print(cell.pivot_table(index="config", columns=["history", "n_control"], values="at", aggfunc="first", sort=False).to_string())
     print(f"\nfailed fits: {int(df.failed.sum())} of {int(df.attempted.sum()):,}; replicates with warnings: {int(df.warned.fillna(0).sum()):,}")
     try:
         import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
         hists = [h for h in HISTORY_TITLES if h in set(main.history)]; ncs = sorted(main.n_control.unique())
         figs = (("type1", "type_I_error", "rejection_rate", "type I error (effect 0)", 0.025), ("power", "power", "rejection_rate", "power (effect 0.4 SD)", None),
                 ("coverage", "type_I_error", "coverage", "95% interval coverage (effect 0)", 0.95), ("rmse", "type_I_error", "rmse_sd", "RMSE of the mean difference, in SDs (effect 0)", None),
-                ("precision_gain", "type_I_error", "mean_precision_gain", "posterior precision gain over no borrowing (current-control patients, effect 0)", 0.0))
+                ("precision_gain", "type_I_error", "mean_precision_gain", "posterior precision gain (patients)", 0.0))
         for tag, kind, metric, ylab, ref in figs:
             fig, axes = plt.subplots(len(hists), len(ncs), figsize=(6.2 * len(ncs), 3.6 * len(hists)), sharex=True, squeeze=False)
             for i, h in enumerate(hists):
@@ -181,7 +182,8 @@ def continuous_report(df: pd.DataFrame, dest: Path) -> None:
                     if i == len(hists) - 1: ax.set_xlabel("history better than current control by (SDs); < 0 favours the treatment")
                     if j == 0: ax.set_ylabel(ylab, fontsize=8)
             axes[0][0].legend(fontsize=7, ncol=2)
-            fig.suptitle(f"Continuous endpoint, fixed history: {ylab}; {int(main.reps.min())}-{int(main.reps.max())} replicates per point; error bars = Monte Carlo SE", fontsize=10)
+            note = " (current-control patient equivalents, effect 0)" if tag == "precision_gain" else ""
+            fig.suptitle(f"Continuous endpoint, fixed history: {ylab}{note}; {int(main.reps.min())}-{int(main.reps.max())} replicates per point; error bars = Monte Carlo SE", fontsize=10)
             fig.tight_layout(); fig.savefig(dest / f"oc_{tag}.png", dpi=140); plt.close(fig)
         known = df[df.current_sd == "true"]
         if not known.empty:
@@ -191,7 +193,8 @@ def continuous_report(df: pd.DataFrame, dest: Path) -> None:
                 for c in ("no_borrow", "full_pool", "pp_a0_0.5", "rmap_w0.2", "sam_d0.5sd"):
                     for sd_mode, ls in (("sampled", "-"), ("true", "--")):
                         s = df[(df.history == "homog3") & (df.n_control == n_c) & (df.rejection_is == "type_I_error") & (df.config == c) & (df.current_sd == sd_mode)].sort_values("hist_shift_sd")
-                        ax.plot(s.hist_shift_sd, s.rejection_rate, color=CONT_STYLE[c][0], ls=ls, marker="o", ms=2.5, lw=1.2, label=f"{c} ({'known SD' if sd_mode == 'true' else 'plug-in SD'})")
+                        ax.errorbar(s.hist_shift_sd, s.rejection_rate, yerr=s.rejection_rate_mc_se, color=CONT_STYLE[c][0], ls=ls, marker="o", ms=2.5, lw=1.2, capsize=1.5,
+                                    label=f"{c} ({'known SD' if sd_mode == 'true' else 'plug-in SD'})")
                 ax.axhline(0.025, color="#888", ls=":", lw=1); ax.grid(alpha=0.3); ax.set_title(f"homogeneous history, n_c = {n_c}", fontsize=9)
                 ax.set_xlabel("history better than current control by (SDs)")
             axes[0][0].set_ylabel("type I error"); axes[0][0].legend(fontsize=6, ncol=2)

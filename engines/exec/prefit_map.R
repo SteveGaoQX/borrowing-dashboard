@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Prefit the MAP priors of a fixed-history OC grid once, with a dedicated seed (R/23_simulate.R, sim_prefit_map), and
+# Prefit the MAP priors of a fixed-history OC grid once, with a dedicated seed (R/80_simulate.R, sim_prefit_map), and
 # check them (convergence, mixture vs MCMC quantiles, ESS, a refit with a second seed). The array tasks load the cache
 # frozen (exec/simulate.R --map-cache), so every scenario that shares a history uses the identical MAP prior.
 #   Rscript exec/prefit_map.R --specs specs.jsonl --out map_cache.rds --report map_priors.json [--seed 101] [--check-seed 202]

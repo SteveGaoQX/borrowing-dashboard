@@ -416,14 +416,17 @@ def oc_metric_fig(df: pd.DataFrame, metric: str, ylab: str, ref: float | None = 
     is dashed, dotted ..."""
     fig = go.Figure()
     se_col = metric + "_mc_se" if metric + "_mc_se" in df else {"rejection_rate": "rejection_mc_se"}.get(metric)   # grid_v1: rejection_mc_se
+    has_se = bool(se_col) and se_col in df
     nth: dict[str, int] = {}
     for cfg, sub in df.groupby("config", sort=False):
         sub = sub.sort_values(x); method = sub["method"].iloc[0]; color = _METHOD_COLORS.get(method, "#1F5FA8")
         k = nth[method] = nth.get(method, -1) + 1
         fig.add_trace(go.Scatter(x=sub[x], y=sub[metric], mode="lines+markers", name=f"{cfg} ({method})", line=dict(color=color, width=2, dash=_DASHES[k % len(_DASHES)]),
                                  marker=dict(size=7, color=color),
-                                 error_y=dict(type="data", array=sub[se_col], visible=True, thickness=1, color="#8A94A6") if se_col and se_col in sub else None,
-                                 hovertemplate=f"<b>{cfg}</b> ({method})<br>shift %{{x:{'+.2f' if x == 'hist_shift' else '+.3f'}}}: {metric.replace('_', ' ')} %{{y:.3f}}<extra></extra>"))
+                                 error_y=dict(type="data", array=sub[se_col], visible=True, thickness=1, color="#8A94A6") if has_se else None,
+                                 customdata=sub[se_col] if has_se else None,
+                                 hovertemplate=f"<b>{cfg}</b> ({method})<br>shift %{{x:{'+.2f' if x == 'hist_shift' else '+.3f'}}}: {metric.replace('_', ' ')} %{{y:.3f}}"
+                                               + (" (MC SE %{customdata:.4f})" if has_se else "") + "<extra></extra>"))
     if ref is not None:
         fig.add_hline(y=ref, line=dict(color="#9CA3AF", dash="dot", width=1))
     fig.update_xaxes(title=xtitle or "true historical control rate minus true current control rate",
