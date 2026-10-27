@@ -2,7 +2,7 @@
 
 **Platform defaults decided 2026-10-27.** Steve: "PS score 我们自己 rockfish 上弄过，先默认用那个，然后把这个 setup 需要记录一下"
 (use the propensity-score setup we ran on Rockfish as the default, and record it). The register entry `PS_SAM` 1.0
-(`src/dynborrow/register/methods.yaml`, engine `engines/R/23_engine_ps_sam.R`) therefore takes its defaults from the PS-SAM
+(`src/dynborrow/register/methods.yaml`, engine `engines/R/24_engine_ps_sam.R`) therefore takes its defaults from the PS-SAM
 block that Steve and Lang Lang ran in the RWD_lang study. Section 1 lists every default with its source, SAMprior's own
 default where it differs, and why the platform uses its value; section 2 is the check that the platform reproduces that
 block; section 3 is the package reference (round-1 draft, 2026-10-19, updated). The reasons in one page:

@@ -92,7 +92,7 @@ def test_continuous_stage3_register_parameters_equal_engine_reads():
 
 def test_ps_sam_register_parameters_equal_engine_reads():
     # one engine function for both endpoints; the two schemas name the same three parameters
-    reads = _engine_reads(("23_engine_ps_sam.R", "engine_ps_sam"))
+    reads = _engine_reads(("24_engine_ps_sam.R", "engine_ps_sam"))
     assert reads == _schema_params("PS_SAM") == _schema_params("PS_SAM", "continuous") == {"delta", "trim", "nf_prior"}
 
 

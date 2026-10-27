@@ -1,8 +1,9 @@
 # Dispatcher: one configuration envelope + one dataset -> one result (common schema).
 
-# Methods with a continuous-endpoint engine (stages 1 and 3, docs/design/CONTINUOUS_ENDPOINT.md; PS_SAM, docs/design/PS_SAM.md);
-# every other method refuses a continuous dataset here instead of failing somewhere inside a binary engine. For methods
-# with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first is the default).
+# Methods with a continuous-endpoint engine (stages 1 and 3, docs/design/CONTINUOUS_ENDPOINT.md; PS_SAM,
+# docs/design/PS_SAM.md); every other method refuses a continuous dataset here instead of failing somewhere inside a
+# binary engine. For methods with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first
+# is the default).
 CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR")
 CONTINUOUS_ENGINES <- list(PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic")
 

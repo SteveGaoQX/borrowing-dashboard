@@ -51,7 +51,7 @@ and reproduces RWD_lang's block to 1e-10 on one of its own simulated datasets (H
 
 ## What was added
 
-- Engine `engines/R/23_engine_ps_sam.R` (`engine_ps_sam`, both endpoints): reads and checks the participant-level records
+- Engine `engines/R/24_engine_ps_sam.R` (`engine_ps_sam`, both endpoints): reads and checks the participant-level records
   as PSCL does, calls `PS_prior.*` exactly as RWD_lang did, recomputes the PS prior itself (glm, trimming, odds weights,
   Kish) for the diagnostics and warns if the two disagree, refuses inputs where SAMprior would return an undefined or
   improper prior (no external control inside `trim`; binary kept controls all 0 or all 1; continuous Kish n* <= 1), then
@@ -67,7 +67,7 @@ and reproduces RWD_lang's block to 1e-10 on one of its own simulated datasets (H
   residual imbalance when a covariate's |SMD| after weighting exceeds 0.1 (the same heuristic thresholds as PSCL); a
   prior ESS that RBesT cannot compute for the mixture is left out with a warning.
 - Example plans add PS-SAM next to PSCL when a dataset has participant-level records (binary: delta = the plan's clinical
-  margin; continuous: the default delta). Planning prompt `planning-v0.5`: PS_SAM parameters and defaults per endpoint.
+  margin; continuous: the default delta). Planning prompt `planning-v0.6`: PS_SAM parameters and defaults per endpoint.
 - Results page: a "Propensity-score diagnostics (PS-SAM)" card with the trimmed share, Kish n*, the SAM weight and the worst
   |SMD| after weighting, the PS histogram (dashed lines at the trimming range) and the balance plot (before / after
   trimming / after PS weighting), reusing PSCL's two figures. The delta slider of the sensitivity grid covers PS-SAM.

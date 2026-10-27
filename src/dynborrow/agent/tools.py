@@ -15,7 +15,7 @@ from ..provenance import dataset_hash
 from ..register import MethodRegister, ParamError, UnknownMethod
 from ..schemas import SchemaError, check_dataset, estimand_endpoint_issues, plan_semantic_issues, schema_errors, dataset_semantic_issues
 
-PROMPT_VERSION = "planning-v0.5"
+PROMPT_VERSION = "planning-v0.6"
 
 
 def round_outcome(x: Any) -> Any:

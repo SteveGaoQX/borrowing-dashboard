@@ -20,10 +20,10 @@
       "note": "PS_prior (Weighting / Matching via MatchIt) + SAM_weight + SAM_prior; authors of Zhao 2025 / Yang 2023; CRAN https://cran.r-project.org/package=SAMprior; snapshot identical to loaded; 2.0.0 (used in RWD_lang) and 3.0.0 have identical PS_prior / SAM_weight / SAM_prior code (compared 2026-10-27)"
     },
     {
-      "name": "engines/R/23_engine_ps_sam.R (engine_ps_sam)",
+      "name": "engines/R/24_engine_ps_sam.R (engine_ps_sam)",
       "kind": "in-house",
       "version": "borrowengines 0.1.0 (PS_SAM method 1.0, 2026-10-27)",
-      "url": "engines/R/23_engine_ps_sam.R",
+      "url": "engines/R/24_engine_ps_sam.R",
       "endpoints": [
         "binary",
         "continuous"
@@ -42,10 +42,10 @@
       "note": "platform SAM engine (SAM step only, aggregate data, no PS step); register SAM ready"
     }
   ],
-  "chosen": "engines/R/23_engine_ps_sam.R::engine_ps_sam (SAMprior PS_prior.beta / PS_prior.norm (Weighting) -> SAM_weight (LRT) -> SAM_prior -> RBesT::postmix)",
-  "chosen_reason": "选的是平台自己的 PS-SAM 引擎 engines/R/23_engine_ps_sam.R::engine_ps_sam。它内部原样调用方法作者的 SAMprior 包：先用 PS_prior.beta（binary）或 PS_prior.norm（continuous）算出 PS（倾向评分）加权的外部对照信息先验，再用 SAM_weight 和 SAM_prior 做 SAM（自适应混合先验）这一步，后验用 RBesT::postmix。调用方式和默认设置照搬 Steve 和 Lang Lang 在 RWD_lang 项目里跑过的那一段代码（Steve 2026-10-27 决定“先默认用那个”），每个默认值的出处、SAMprior 自己的默认值和我们为什么这样选，都记在 codebase/methods/B4_ps_sam/HYPERPARAMS.md。引擎还会自己用 glm 重算一遍 PS 先验，用来出诊断（修剪掉多少外部对照、Kish 有效样本量、协变量平衡），两者对不上会报警。平台方法登记表 src/dynborrow/register/methods.yaml（只有状态为 ready 的方法能在 dashboard 上运行）里 PS_SAM 已登记为 ready，binary 和 continuous 都能跑。",
+  "chosen": "engines/R/24_engine_ps_sam.R::engine_ps_sam (SAMprior PS_prior.beta / PS_prior.norm (Weighting) -> SAM_weight (LRT) -> SAM_prior -> RBesT::postmix)",
+  "chosen_reason": "选的是平台自己的 PS-SAM 引擎 engines/R/24_engine_ps_sam.R::engine_ps_sam。它内部原样调用方法作者的 SAMprior 包：先用 PS_prior.beta（binary）或 PS_prior.norm（continuous）算出 PS（倾向评分）加权的外部对照信息先验，再用 SAM_weight 和 SAM_prior 做 SAM（自适应混合先验）这一步，后验用 RBesT::postmix。调用方式和默认设置照搬 Steve 和 Lang Lang 在 RWD_lang 项目里跑过的那一段代码（Steve 2026-10-27 决定“先默认用那个”），每个默认值的出处、SAMprior 自己的默认值和我们为什么这样选，都记在 codebase/methods/B4_ps_sam/HYPERPARAMS.md。引擎还会自己用 glm 重算一遍 PS 先验，用来出诊断（修剪掉多少外部对照、Kish 有效样本量、协变量平衡），两者对不上会报警。平台方法登记表 src/dynborrow/register/methods.yaml（只有状态为 ready 的方法能在 dashboard 上运行）里 PS_SAM 已登记为 ready，binary 和 continuous 都能跑。",
   "local_status": "saved",
-  "local_path": "engines/R/23_engine_ps_sam.R",
+  "local_path": "engines/R/24_engine_ps_sam.R",
   "confirm_status": "codebase confirmed",
   "confirm_evidence": {
     "where": "rockfish",
@@ -59,7 +59,7 @@
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "无缺口：2026-10-27 起平台方法登记表里的 PS_SAM 是 ready，binary 的引擎 engines/R/23_engine_ps_sam.R 和独立重算、闭式解、smoke_result.json 都对上了。还缺 OC 模拟，见待办。",
+    "binary": "无缺口：2026-10-27 起平台方法登记表里的 PS_SAM 是 ready，binary 的引擎 engines/R/24_engine_ps_sam.R 和独立重算、闭式解、smoke_result.json 都对上了。还缺 OC 模拟，见待办。",
     "continuous": "无缺口：2026-10-27 起 PS_SAM 的 continuous 也是 ready，引擎和直接调用官方包 SAMprior 的结果、以及 RWD_lang 自己那段代码在它自己的模拟数据上的结果都对上了（误差 1e-10）。还缺 OC 模拟，见待办。",
     "survival": "不适用：生存终点不在这一行的范围内，因为 PS-SAM 的论文和代码都没有生存版本（SAMprior 的 PS_prior 没有 .gamma 方法，Zhao 2025 只指向 Yang 2023 的指数 SAM）。工作计划里留了一个可选的学生任务（工作计划编号 T5-7）：仿照 PS_prior.beta 写一个 PS_prior.gamma，把 PS（倾向评分）加权后的外部对照数据交给 mixgamma(likelihood = 'exp')，其中有四个建模选择两篇论文都没说清楚。",
     "count": "没有论文，也没有代码。"

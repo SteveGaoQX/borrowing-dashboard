@@ -1,7 +1,7 @@
 # B4 — PS-integrated self-adapting mixture prior (PS-SAM)
 
 Register id: `PS_SAM` (status `ready` since 2026-10-27, binary and continuous) in `src/dynborrow/register/methods.yaml`;
-platform engine `engines/R/23_engine_ps_sam.R`; defaults = the RWD_lang setup, recorded in `HYPERPARAMS.md`; design note
+platform engine `engines/R/24_engine_ps_sam.R`; defaults = the RWD_lang setup, recorded in `HYPERPARAMS.md`; design note
 `docs/design/PS_SAM.md`.
 Review row B4 of `stat_ai/borrowing_review/borrowing_methods_table.md` (ref [32] Zhao, Yang, Laird, Chen & Yuan 2025;
 SAM itself is row A8c, ref [31] Yang et al. 2023).
@@ -18,7 +18,7 @@ so borrowing shrinks automatically when the current controls disagree with the P
 | # | Name | Kind | Version: snapshot / CRAN now / loaded here | URL (curl -sI, 2026-10-19) | Endpoints | Where saved |
 |---|---|---|---|---|---|---|
 | 1 | SAMprior `PS_prior` (→ `PS_prior.beta`, `PS_prior.norm`) + `SAM_weight` + `SAM_prior` (+ RBesT `postmix`) | cran; authors of [31][32] | 3.0.0 (commit 903e2e3, 2026-04-27) / 3.0.0 (2026-04-27) / **3.0.0** (engines renv) | https://github.com/pengyang0411/SAMprior (200) · https://cran.r-project.org/package=SAMprior (303 → CRAN page) | binary, continuous | `codebase/packages/SAMprior` |
-| 2 | Platform PS-SAM engine `engines/R/23_engine_ps_sam.R::engine_ps_sam` (calls #1 as RWD_lang did, plus PS diagnostics; register `PS_SAM` ready, 2026-10-27) | in-house | borrowengines 0.1.0 | `engines/R/23_engine_ps_sam.R` | binary, continuous | `engines/` |
+| 2 | Platform PS-SAM engine `engines/R/24_engine_ps_sam.R::engine_ps_sam` (calls #1 as RWD_lang did, plus PS diagnostics; register `PS_SAM` ready, 2026-10-27) | in-house | borrowengines 0.1.0 | `engines/R/24_engine_ps_sam.R` | binary, continuous | `engines/` |
 | 3 | Platform SAM engine `engines/R/15_engine_sam.R::engine_sam_samprior` (SAM step only; informative prior from aggregate counts or a MAP prior, no PS step) | in-house | borrowengines 0.1.0 | `engines/R/15_engine_sam.R` | binary, continuous | `engines/` |
 
 The SAMprior Shiny app (https://trialdesign.org, 200) is not code. No other PS-SAM implementation was found by the
