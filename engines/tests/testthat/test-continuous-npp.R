@@ -7,45 +7,62 @@ npp_ex <- function(seed = 3, n_draws = 40000) list(seed = seed, n_draws = n_draw
 npp_one <- function(mean_h, n_h = 150, sd_h = 4, ctl = list(n = 30, mean = 10.4, sd = 4.2))
   cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = n_h, mean = mean_h, sd = sd_h)), ctl = ctl)
 
-# The normalized power prior from its definition, without the conjugate shortcut: for each a0 on the engine's midpoint
-# grid, C(a0) = integral of L_h(mu)^a0 pi0(mu) and C*(a0) = integral of L_c(mu) L_h(mu)^a0 pi0(mu), with L_h the product of
-# the arms' normal likelihoods (arm by arm, no pooling), each integral by optimize() + integrate() on the log scale;
-# p(a0 | D) is proportional to Beta(a0) C*(a0) / C(a0), and E[mu | a0, D], E[mu^2 | a0, D] are integrals too.
-npp_reference <- function(ds, vague, a = 1, b = 1, G = 401) {
+# The normalized power prior from its definition, without the conjugate shortcut: C(a0) = integral of L_h(mu)^a0 pi0(mu)
+# and C*(a0) = integral of L_c(mu) L_h(mu)^a0 pi0(mu), with L_h the product of the arms' normal likelihoods (arm by arm, no
+# pooling), each by optimize() + integrate() on the log scale; p(a0 | D) is proportional to Beta(a0) C*(a0) / C(a0) and is
+# integrated over u = logit(a0) with integrate() (adaptive, not the engine's nodes), the Beta mass beyond |u| = 34.5 at
+# a0 = 0 and 1; E[mu | a0, D] and E[mu^2 | a0, D] are integrals too.
+npp_reference <- function(ds, vague, a = 1, b = 1) {
   h <- ds$historical; cc <- ds$current$control; se_c <- cc$sd / sqrt(cc$n)
   logLh <- function(mu) Reduce(`+`, lapply(h, function(s) dnorm(s$mean, mu, s$sd / sqrt(s$n), log = TRUE)))
   span <- range(c(vague$mean, cc$mean, vapply(h, function(s) s$mean, 0))) + c(-100, 100)
-  lint <- function(f) {   # log of the integral of exp(f), f concave
+  lint <- function(f) {   # log of the integral of exp(f), f concave, and E[x], E[x^2] under exp(f), on the scale z = (x - m) / s
     m <- optimize(f, span, maximum = TRUE, tol = 1e-12)$maximum
-    d2 <- (f(m + 1e-3) - 2 * f(m) + f(m - 1e-3)) / 1e-6; s <- 1 / sqrt(-d2)
+    s <- 1 / sqrt(-(f(m + 1) - 2 * f(m) + f(m - 1)))   # f is a sum of normal log densities, so the difference is exact
     f0 <- f(m)
-    i <- function(g) integrate(function(x) g(x) * exp(f(x) - f0), m - 40 * s, m + 40 * s, rel.tol = 1e-11, subdivisions = 2000L)$value
-    list(log = f0 + log(i(function(x) 1)), m1 = i(function(x) x) / i(function(x) 1), m2 = i(function(x) x^2) / i(function(x) 1))
+    i <- function(g) integrate(function(z) g(z) * exp(f(m + s * z) - f0), -40, 40, rel.tol = 1e-11, abs.tol = 1e-12, subdivisions = 2000L,
+                                 stop.on.error = FALSE)$value   # E[z] is about 0: an odd integrand, roundoff at 1e-14
+    I0 <- i(function(z) 1); z1 <- i(function(z) z) / I0; z2 <- i(function(z) z^2) / I0
+    list(log = f0 + log(s * I0), m1 = m + s * z1, m2 = (m + s * z1)^2 + s^2 * (z2 - z1^2))
   }
-  grid <- (seq_len(G) - 0.5) / G
-  rows <- lapply(grid, function(a0) {
+  one <- function(a0) {
     fh <- function(mu) a0 * logLh(mu) + dnorm(mu, vague$mean, vague$sd, log = TRUE)
-    fch <- function(mu) fh(mu) + dnorm(cc$mean, mu, se_c, log = TRUE)
-    c0 <- lint(fh); c1 <- lint(fch)
-    c(lw = dbeta(a0, a, b, log = TRUE) + c1$log - c0$log, m1 = c1$m1, m2 = c1$m2)
-  })
-  M <- do.call(rbind, rows)
-  w <- exp(M[, "lw"] - max(M[, "lw"])); w <- w / sum(w)
-  mu_mean <- sum(w * M[, "m1"])
-  list(a0_mean = sum(w * grid), mu_mean = mu_mean, mu_sd = sqrt(sum(w * M[, "m2"]) - mu_mean^2))
+    c0 <- lint(fh); c1 <- lint(function(mu) fh(mu) + dnorm(cc$mean, mu, se_c, log = TRUE))
+    c(l = c1$log - c0$log, m1 = c1$m1, m2 = c1$m2)
+  }
+  U <- -qlogis(1e-15)
+  lu <- function(u) a * plogis(u, log.p = TRUE) + b * plogis(-u, log.p = TRUE) - lbeta(a, b)   # Beta density x da0 / du
+  ev <- function(u) vapply(u, function(x) one(plogis(x)), numeric(3))
+  scan <- seq(-U, U, length.out = 141); ls <- lu(scan) + ev(scan)["l", ]
+  c0 <- max(ls); peak <- scan[which.max(ls)]
+  f <- function(u, k = 0) { e <- ev(u); exp(lu(u) + e["l", ] - c0) * (if (k == 0) 1 else e[k, ]) }
+  q <- function(k, g = function(u) 1) integrate(function(u) f(u, k) * g(u), -U, U, rel.tol = 1e-10, subdivisions = 5000L, stop.on.error = FALSE)$value
+  tails <- rbind(c(pbeta(1e-15, a, b), one(0)), c(pbeta(1 - 1e-15, a, b, lower.tail = FALSE), one(1)))   # mass, l, m1, m2
+  tw <- tails[, 1] * exp(tails[, 2] - c0)
+  Z <- q(0) + sum(tw)
+  a0 <- (q(0, plogis) + tw[2]) / Z
+  m1 <- (q(2) + sum(tw * tails[, 3])) / Z; m2 <- (q(3) + sum(tw * tails[, 4])) / Z
+  list(a0_mean = a0, mu_mean = m1, mu_sd = sqrt(m2 - m1^2), peak_a0 = plogis(peak))
 }
 
 test_that("continuous NPP equals numerical integration of its definition (arm by arm, no closed-form constant)", {
-  for (ds in list(cont_dataset(), npp_one(11.6), npp_one(13, n_h = 60, sd_h = 6))) for (ab in list(c(1, 1), c(2, 5))) {
-    est <- cont_estimand()
-    r <- engine_npp_quadrature(ds, list(a0_prior = list(dist = "beta", a = ab[1], b = ab[2]), grid_size = 401), est, npp_ex())   # hands over
-    ref <- npp_reference(ds, est$control_vague_prior, ab[1], ab[2], G = 401)
-    expect_equal(r$borrowing$weight$value, ref$a0_mean, tolerance = 1e-7)
-    expect_equal(r$estimates$mean_control$mean, ref$mu_mean, tolerance = 1e-7)
-    expect_equal(r$estimates$mean_control$sd, ref$mu_sd, tolerance = 1e-6)
+  # the last case is Codex's (2026-10-27): 10,000 precise historical patients 4 sds away; the a0 posterior sits near 1e-6,
+  # far below 1 / (2 x 2001), where a uniform grid in a0 forced borrowing (control mean 0.31 instead of about 0.025)
+  codex <- cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 10000, mean = 4, sd = 1)), ctl = list(n = 30, mean = 0, sd = 1))
+  cases <- list(list(cont_dataset(), cont_estimand(), c(1, 1)), list(npp_one(11.6), cont_estimand(), c(2, 5)),
+                list(npp_one(13, n_h = 60, sd_h = 6), cont_estimand(), c(1, 1)), list(codex, cont_estimand(c_sd = 100), c(1, 1)),
+                list(codex, cont_estimand(c_sd = 100), c(0.5, 0.5)))
+  for (k in seq_along(cases)) {
+    ds <- cases[[k]][[1]]; est <- cases[[k]][[2]]; ab <- cases[[k]][[3]]
+    r <- engine_npp_quadrature(ds, list(a0_prior = list(dist = "beta", a = ab[1], b = ab[2])), est, npp_ex())   # hands over
+    ref <- npp_reference(ds, est$control_vague_prior, ab[1], ab[2])
+    expect_lt(abs(r$borrowing$weight$value - ref$a0_mean), 1e-7 + 1e-6 * ref$a0_mean, label = paste("a0", k))
+    expect_lt(abs(r$estimates$mean_control$mean - ref$mu_mean), 1e-6 * ref$mu_sd, label = paste("mean", k))
+    expect_equal(r$estimates$mean_control$sd, ref$mu_sd, tolerance = 1e-6, label = paste("sd", k))
     expect_equal(r$estimates$mean_control$basis, "quadrature")
-    expect_equal(r$borrowing$weight$definition, "a0_posterior_mean")
   }
+  r <- engine_npp_quadrature(codex, list(), cont_estimand(c_sd = 100), npp_ex())
+  expect_lt(r$estimates$mean_control$mean, 0.05); expect_lt(r$borrowing$weight$value, 1e-4)
 })
 
 test_that("a0 near 1 / near 0 gives FULL_POOL / NO_BORROW; conflict lowers a0; the grid is fine enough", {

@@ -39,7 +39,8 @@ engine_<id> <- function(dataset, params, estimand, execution, rules = list())
     set (plug-in at the posterior mean for random-a0 engines; pooled-or-not for test-then-pool). The dispatcher derives
     the cross-method comparison block from it (`21_comparison_metrics.R`: ELIR ESS, borrowed fraction on the
     no-borrowing → full-pooling scale, Box's prior-predictive tail). An engine without it is reported as "not comparable"
-    on those metrics (the commensurate Stan engine today), so provide it whenever a Beta mixture exists.
+    on those metrics (the binary commensurate engine today), so provide it whenever a Beta mixture exists (for a continuous
+    endpoint a normal mixture `{weight, mean, sd}`, docs/design/CONTINUOUS_ENDPOINT.md).
   - `engine = engine_meta("<name>", "<package>", "<function>")` so the package version lands in provenance.
   - Use `need_package("pkg")` for optional packages; use `set.seed(execution$seed)` before anything stochastic.
 - Register the method id in the dispatcher `engines/R/90_run.R` (`switch(cfg$method_id, ...)`) and in the simulation

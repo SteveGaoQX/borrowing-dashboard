@@ -13,6 +13,12 @@
 | `engine` | rstan (primary) or psborrow2 (cross-check, Rockfish) | rstan | — | Cross-validation |
 | `mcmc` chains / iter / warmup / adapt_delta | sampler settings | 4 / 3000 / 1000 / 0.95 (engine also sets max_treedepth 12) | Increase iter if n_eff is low; raise adapt_delta if divergences appear | Divergences, R-hat > 1.01 |
 
+Continuous endpoint (2026-10-27, `params_schema_by_endpoint.continuous`): the same parameters in outcome units. Defaults:
+`tau_prior` Gamma(0.001, 0.001 σ_ref²) with σ_ref the current-control sd (the binary default applied to τ σ_ref², so the
+borrowing does not depend on the outcome's units; to be confirmed by Steve), `baseline_prior` = the plan's control vague
+prior, `trt_prior` N(0, (100 σ_ref)²); `engine` quadrature (default; τ integrated numerically, exact otherwise) or rstan;
+`mcmc` for rstan only.
+
 ## psBayesborrow `commensurate.bin` (used in the smoke test only — a different definition)
 
 | argument | meaning | default | smoke-test setting |

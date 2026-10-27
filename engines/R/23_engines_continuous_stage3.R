@@ -125,9 +125,12 @@ engine_discount_prior_normal <- function(dataset, params, estimand, execution, r
 # With the arm sds known, the conditional prior L(mu | D_h)^a0 N(mu; m0, s0^2) / C(a0) is normal, N(M(a0), 1 / P(a0)) with
 # P(a0) = 1 / s0^2 + a0 W, W = sum n_h / sd_h^2 and M(a0) = (m0 / s0^2 + a0 W m_h) / P(a0), so C(a0) is closed form and
 #   p(a0 | D) ∝ Beta(a0; c, d) N(ybar_c; M(a0), se_c^2 + 1 / P(a0)),   mu_c | a0, D ~ normal (conjugate update).
-# a0 is integrated on the midpoint grid of the binary engine (11_engine_npp.R); the control posterior is the normal
-# mixture over the grid. Factors of the historical likelihood that do not involve mu cancel against C(a0), so the arm
-# means (sufficient statistics) give the same posterior as participant records would.
+# a0 is integrated on nodes uniform on the logit scale, a0 = plogis(u): precise, conflicting history puts the posterior
+# of a0 near 1 / W or below, far under the first node of a uniform grid in a0 (the binary engine's midpoint grid; Codex
+# review 2026-10-27: 10,000 historical patients 4 sds away gave a control mean of 0.31 instead of 0.025). The prior mass
+# beyond the ends sits on nodes at a0 = 0 and a0 = 1, where the likelihood factor is flat. The control posterior is the
+# normal mixture over the nodes. Factors of the historical likelihood that do not involve mu cancel against C(a0), so the
+# arm means (sufficient statistics) give the same posterior as participant records would.
 npp_normal_prior <- function(a0, hp, vague) {
   P <- 1 / vague$sd^2 + a0 * hp$prec
   list(prec = P, mean = (vague$mean / vague$sd^2 + a0 * hp$prec * hp$mean) / P)
@@ -141,9 +144,14 @@ engine_npp_quadrature_normal <- function(dataset, params, estimand, execution, r
   G <- as.integer(params$grid_size %||% 2001)
   vague <- need_normal_prior(estimand$control_vague_prior, "estimand.control_vague_prior")
   cc <- arm_normal(dataset$current$control); hp <- hist_pooled_normal(hn)
-  grid <- (seq_len(G) - 0.5) / G
+  u <- seq(stats::qlogis(1e-15), -stats::qlogis(1e-15), length.out = G); du <- u[2] - u[1]
+  grid <- c(0, stats::plogis(u), 1)
+  # log prior mass of each node: Beta density times the Jacobian a0 (1 - a0) times du inside, the Beta tails at the ends
+  lprior <- c(stats::pbeta(stats::plogis(u[1] - du / 2), ap$a, ap$b, log.p = TRUE),
+              ap$a * stats::plogis(u, log.p = TRUE) + ap$b * stats::plogis(-u, log.p = TRUE) - lbeta(ap$a, ap$b) + log(du),
+              stats::pbeta(stats::plogis(u[G] + du / 2), ap$a, ap$b, lower.tail = FALSE, log.p = TRUE))
   pg <- npp_normal_prior(grid, hp, vague)
-  lp <- stats::dbeta(grid, ap$a, ap$b, log = TRUE) + stats::dnorm(cc$mean, pg$mean, sqrt(cc$se^2 + 1 / pg$prec), log = TRUE)
+  lp <- lprior + stats::dnorm(cc$mean, pg$mean, sqrt(cc$se^2 + 1 / pg$prec), log = TRUE)
   w <- exp(lp - max(lp)); w <- w / sum(w)
   P1 <- pg$prec + 1 / cc$se^2
   m_i <- (pg$mean * pg$prec + cc$mean / cc$se^2) / P1

@@ -17,7 +17,7 @@
 #                       value 2 * min(tails) capped at 1. A small value flags prior-data conflict the method kept.
 #   3. anchor position  computed at run level in Python (src/dynborrow/compare.py): where the method's control estimate,
 #                       decision probability and ESS sit between the NO_BORROW and FULL_POOL anchors of the same run.
-# Engines without a Beta-mixture effective prior (the commensurate Stan model, covariate-aware routes) get no block;
+# Engines without a Beta-mixture effective prior (the binary commensurate model, covariate-aware routes) get no block;
 # the Python side reports "not comparable on this metric" rather than a number.
 # Continuous endpoint: comparison_block_normal() at the end of this file computes the same three quantities from a
 # normal-mixture effective prior (docs/design/CONTINUOUS_ENDPOINT.md).
