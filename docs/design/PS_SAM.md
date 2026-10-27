@@ -63,8 +63,9 @@ and reproduces RWD_lang's block to 1e-10 on one of its own simulated datasets (H
   came from, the informative and vague components, Kish n*); `ps_diagnostics` (PS model, trimming counts, Kish n*, weights,
   SMD before trimming / after trimming / after PS weighting, PS histogram with the trimming range, thresholds); the
   effective control prior for the cross-method comparison block (ELIR ESS, borrowed fraction, prior-predictive tail).
-- Warnings when more than 20 % of external controls are trimmed or a covariate's |SMD| after weighting exceeds 0.1 (the
-  same heuristic thresholds as PSCL).
+- Warnings: how many external controls were trimmed (whenever any were), poor overlap when more than 20 % were, and
+  residual imbalance when a covariate's |SMD| after weighting exceeds 0.1 (the same heuristic thresholds as PSCL); a
+  prior ESS that RBesT cannot compute for the mixture is left out with a warning.
 - Example plans add PS-SAM next to PSCL when a dataset has participant-level records (binary: delta = the plan's clinical
   margin; continuous: the default delta). Planning prompt `planning-v0.5`: PS_SAM parameters and defaults per endpoint.
 - Results page: a "Propensity-score diagnostics (PS-SAM)" card with the trimmed share, Kish n*, the SAM weight and the worst
