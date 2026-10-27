@@ -83,7 +83,9 @@ def test_rmap_tool_replays_saved_run_through_mcp_handler(tmp_path):
     w = r["borrowing"]["weight"]
     assert (w["value"], w["definition"]) == (0.8, "rmap_prespecified_informative_weight")
     robust = r["borrowing"]["control_prior_mixture"][-1]
-    assert (robust["component"], robust["weight"], robust["a"], robust["b"]) == ("robust", 0.2, 1, 1)
+    # the weight is renormalised inside RBesT, so it is 0.2 only to rounding (0.20000000000000001 in CI on 2026-10-27)
+    assert (robust["component"], robust["a"], robust["b"]) == ("robust", 1, 1)
+    assert robust["weight"] == pytest.approx(0.2, abs=1e-12)
     c, c0 = r["borrowing"]["comparison"], saved["borrowing"]["comparison"]
     assert c["vague_prior_ess_elir"] == pytest.approx(0, abs=1e-9)
     assert c["full_pooling_ess_elir"] == pytest.approx(c0["full_pooling_ess_elir"], abs=1e-6)
