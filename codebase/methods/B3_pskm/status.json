@@ -84,11 +84,11 @@
         "survival"
       ],
       "scale": "T-RECS exp 25-27: 16 scenarios x 500 seeds; prop 0.5 in the paper (grid 0.1-1)",
-      "evidence": "psrwe 3.2 psrwe_est + psrwe_borrow(method = 'distance') for strata and weights (same per-subject weight as psrwe's own RMST code); in-house stratified RMST combination and stratified bootstrap SE (1000); null type I 0.042-0.058; exp 23 XF_YT cells at prop 0.1 borrow normally (external weights 0.100-0.107, no missing results, no fallback branch in PSKM.R; null rejection 1.1 % PH / 1.6 % non-PH)",
+      "evidence": "psrwe 3.2 psrwe_est + psrwe_borrow(method = 'distance') for strata and weights (same per-subject weight as psrwe's own RMST code); in-house stratified RMST combination and stratified bootstrap SE (1000); null type I 0.042-0.058; exp 23 XF_YT cells at prop 0.1 borrow normally (external weights 0.100-0.107, no missing results, PSKM.R only drops failed bootstrap replicates and has no fallback estimator; the run logs were cleared; null rejection 1.1 % PH / 1.6 % non-PH)",
       "verdict": "MODERATE"
     }
   ],
-  "own_project_summary": "用过：T-RECS 生存论文（RWD_survival 项目）的 R/func/PSKM.R（pskm_rmst、pskm_core，提交 8842fa3；副本在 codebase/own_projects/RWD_survival/R/func/），用在 exp 25-27，16 个场景 × 500 个种子，论文里借用比例 prop = 0.5（网格 0.1-1）。它用 psrwe 3.2 的 psrwe_est + psrwe_borrow(method = 'distance') 做分层和权重（每个病人的权重和 psrwe 自己的 RMST 代码相同），再用自己写的分层 RMST（限制平均生存时间）合并和分层 bootstrap（1000 次重抽样）算 SE，原假设下一类错误 0.042-0.058。exp 23 的 XF_YT 格子里 prop 0.1 时借用照常（外部权重 0.100–0.107，没有缺失结果，PSKM.R 里也没有回退分支），零假设拒绝率在两个格子里分别是 1.1%（PH）和 1.6%（非 PH）；早先审计记的“falls back”找不到出处，已删去（2026-10-27 核实）。评级 MODERATE；它的点估计已经和 psrwe_survrmst 对上（见验证依据），算这一行生存终点验证依据的一部分。",
+  "own_project_summary": "用过：T-RECS 生存论文（RWD_survival 项目）的 R/func/PSKM.R（pskm_rmst、pskm_core，提交 8842fa3；副本在 codebase/own_projects/RWD_survival/R/func/），用在 exp 25-27，16 个场景 × 500 个种子，论文里借用比例 prop = 0.5（网格 0.1-1）。它用 psrwe 3.2 的 psrwe_est + psrwe_borrow(method = 'distance') 做分层和权重（每个病人的权重和 psrwe 自己的 RMST 代码相同），再用自己写的分层 RMST（限制平均生存时间）合并和分层 bootstrap（1000 次重抽样）算 SE，原假设下一类错误 0.042-0.058。exp 23 的 XF_YT 格子里 prop 0.1 时借用照常（外部权重 0.100–0.107，没有缺失结果，PSKM.R 里只有跳过失败的 bootstrap 重抽样的错误处理，没有改用别的估计的分支；当时的运行日志已清空），零假设拒绝率在两个格子里分别是 1.1%（PH）和 1.6%（非 PH）；早先审计记的“falls back”找不到出处，已删去（2026-10-27 核实）。评级 MODERATE；它的点估计已经和 psrwe_survrmst 对上（见验证依据），算这一行生存终点验证依据的一部分。",
   "validation_by_endpoint": {
     "survival": "validated (check): Steve's T-RECS PSKM.R point estimate equals psrwe's own psrwe_survrmst to 5.6e-16 on 18 simulated datasets (borrowing 0 / 0.5 / 1, with and without covariate shift; compare_result.json); the degenerate case equals survfit / survdiff to 6e-15; T-RECS null type I 0.042-0.058"
   },

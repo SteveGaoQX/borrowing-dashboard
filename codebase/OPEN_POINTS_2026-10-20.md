@@ -166,4 +166,4 @@
 
 表格里标“待确认”的 12 处，9 处这天读源码、PDF 和 Rockfish 上的结果查实，改进了对应的 status.json：A4（psborrow2 的生存路径和我们 binary 引擎是同一种 commensurate 定义）、A7（对照正文 Table I 和 Table III）、A8b（硬目标是 Table 3 和 Table 2，Table 1 只作软核对）、B1（psborrow2 有 PWE，但仍是比例风险）、B2（exp 16、17、22–27）、B3（“falls back”找不到出处，换成核实过的事实）、B9 三处（multi_type 的检验水平在单侧 0.025 下略高于名义水平；复现存为 runs/3；用 tan_exp_twostep() 另写脚本，不用 run_exponential_twostep_simulation.R）。
 
-还剩 3 处：A5（Jiayue 的包是 PWE 还是 AFT，等核对 Jiayue 包的 session）、A11（bdpnormal 的共轭测试算不算 continuous 的核对，由补 continuous 方法的 session 直接和 bdpnormal 对）、B6（用同一份数据跑 psborrow2 的 PS 加权路线时只跑 binary 还是两种结局都跑，等 Steve 定）。
+A5 当天下午也有了答案：核对 Jiayue 包的 session 确认是 PWE 版本。A11 也由补 continuous 方法的工作解决了（stage 3a 直接和 bdpnormal 对过，提交 a90f0a5）。只剩 1 处：B6（用同一份数据跑 psborrow2 的 PS 加权路线时只跑 binary 还是两种结局都跑，等 Steve 定）。

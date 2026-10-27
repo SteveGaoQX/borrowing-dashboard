@@ -74,7 +74,7 @@
       "用 historicalborrow（Eli Lilly 的包，用 JAGS 拟合 BHM 即贝叶斯分层模型加混合先验，只做 continuous）在这台 Mac（Steve 的 MacBook）上做一次 continuous 的冒烟测试：JAGS（一个做 MCMC 抽样的软件）在这台 Mac 上已经装好，rjags 4.17 能加载，historicalborrow 1.1.1 也已经装上。跑通一个小的 continuous 例子、把结果记进 smoke_result.json 就算完成。"
     ],
     "survival": [
-      "Jiayue（GitHub zjy3535）正在实现 survival 的 rMAP（robust MAP），快完成了，代码还没进仓库。代码进来以后，在 A5 文件夹里记下它的位置、来源和版本（例如放进 codebase/methods/A5_rmap/code/ 并附 SOURCE 说明），在一台写明的机器上用小例子跑通并记进 smoke_result.json，再更新 status.json 里 survival 的 no code；她做的是 PWE（分段指数）还是 AFT（加速失效时间模型）版本，来源没写（待确认），确认后按下一条里对应的验收标准（T5-5 或 T3-10）做验证。",
+      "Jiayue（GitHub zjy3535）正在实现 survival 的 rMAP（robust MAP），快完成了，代码还没进仓库。代码进来以后，在 A5 文件夹里记下它的位置、来源和版本（例如放进 codebase/methods/A5_rmap/code/ 并附 SOURCE 说明），在一台写明的机器上用小例子跑通并记进 smoke_result.json，再更新 status.json 里 survival 的 no code；Jiayue 做的是 PWE（分段指数）版本（survborrowpaper 0.1.1，按 Roychoudhury & Neuenschwander 2020 的分层模型搬到 JAGS），所以验收标准用下一条的 T5-5；2026-10-27 已对照原文核对过一遍，报告在 stat_ai/borrowing_review/survival_pwe_map_review_2026-10-27/，结论等 Steve 和 Jiayue 沟通后再写进这一格。",
       "两项移植工作。第一项由学生做：把 Roychoudhury & Neuenschwander 2020 arXiv 附录 B 里 PWE（分段指数）robust MAP 的 WinBUGS 代码移植到 JAGS，这台 Mac（Steve 的 MacBook）上已经装了 JAGS，目标是复现期刊版 Table 2（EX 即所有研究可交换时中位生存 2.01 年，EXNEX 即允许个别研究不可交换时 2.51 年，不要用 arXiv 版误印的“2.59 months”），这份代码同时也是 A7 的生存版 EXNEX（工作计划编号 T5-5）。第二项是按 hdbayes 的写法，把 glm_rmap.R 里约 90 行的做法移植到 aft.bhm，得到 AFT（加速失效时间模型）rMAP，结构上与 glm.rmap 一致、退化情形检查通过就算完成；hdbayes 需要 CmdStan（Stan 的命令行编译运行环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑（工作计划编号 T3-10）。",
       "（可选）如果想把 RE_MA_AD_Roever（Röver 等 2026 的汇总事件数据 robust MAP 代码，在 codebase/packages/RE_MA_AD_Roever）当作参考，需要向作者要它的输入数据（oncology_data.xlsx 和 results/*.RData 都不在仓库里）；即使拿到数据，它也只是试验层面的竞争风险模型，补不上患者层面带删失的 survival 缺口。所以这一条目前不做：按 Steve 2026-10-19 的决定，不给方法作者发邮件；如果以后确实需要联系作者或向上游报告，先问 Steve。"
     ],
@@ -82,8 +82,8 @@
       "重新做 RBesT 的本地快照（vendor：把上游代码复制一份冻结在 codebase/packages/ 里）：现在快照是 1.11-0，而实际安装、平台在用的是 1.12-0（R 里显示为 1.12.0）。快照只能用 scripts/vendor_packages.py 生成、不能手改，快照版本变成 1.12-0 就算完成。"
     ]
   },
-  "updated": "2026-10-26",
-  "updated_by": "平台接上 continuous 终点（Steve 2026-10-26 要求）",
+  "updated": "2026-10-27",
+  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
   "notes": "平台 engine（平台里调用这个方法的 R 代码，engines/R/14_engine_rmap.R）原来从 map_mcmc$fit 读 R-hat，但 RBesT 把这个字段存成 NULL，所以 max_rhat 一直是 NA，R-hat > 1.05 的警告从不触发。2026-10-19 已改为读 Rhat.max。",
   "own_project_use": [
     {
