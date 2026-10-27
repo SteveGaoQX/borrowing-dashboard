@@ -14,10 +14,22 @@ def _run(host: str, cmd: str, text: bool):
     return subprocess.run(["bash", "-c", cmd] if host == "local" else ["ssh", "-o", "BatchMode=yes", host, cmd], capture_output=True, text=text)
 
 
-def fetch(remote: str, host: str, dest: Path) -> list | None:
+def check_complete(expected: list | None, got: list, allow_incomplete: bool) -> None:
+    """Stop when scenarios of the spec bundle have no result (unless allowed) or a scenario came back twice."""
+    if len(set(got)) != len(got):
+        raise SystemExit("duplicate scenario results: " + ", ".join(sorted({s for s in got if got.count(s) > 1})))
+    missing = sorted(set(expected or []) - set(got))
+    if missing:
+        msg = f"{len(missing)} of {len(expected)} scenarios have no result (failed array tasks?): {', '.join(missing[:8])}{' ...' if len(missing) > 8 else ''}"
+        if not allow_incomplete:
+            raise SystemExit(msg + "; re-run them or pass --allow-incomplete")
+        print("WARNING:", msg)
+
+
+def fetch(remote: str, host: str, dest: Path, allow_incomplete: bool = False) -> None:
     """Copy the results of a finished grid into dest: loose *.oc.json files as they are, task tarballs merged into
     dest/oc_results.tar.gz (the per-replicate files stay in the job folder: about 250 MB, reproducible from the seed).
-    Returns the scenario ids the bundle expects (specs/index.txt of a bundled grid), else None."""
+    A bundled grid is checked against its specs/index.txt before anything in dest is replaced."""
     ls = _run(host, f"cd {remote} && ls", True)
     if ls.returncode != 0:
         raise SystemExit(f"fetch failed: {ls.stderr[-500:]}")
@@ -35,11 +47,11 @@ def fetch(remote: str, host: str, dest: Path) -> list | None:
         if not bundled:
             outer.extractall(dest, filter="data")
             return
-        members = {}
+        members, map_priors = {}, None
         for m in outer.getmembers():
             f = outer.extractfile(m)
             if m.name == "map_priors.json":
-                (dest / "map_priors.json").write_bytes(f.read())
+                map_priors = f.read()
                 continue
             try:
                 with tarfile.open(fileobj=io.BytesIO(f.read()), mode="r:gz") as inner:
@@ -48,12 +60,14 @@ def fetch(remote: str, host: str, dest: Path) -> list | None:
                             members[Path(im.name).name] = inner.extractfile(im).read()
             except (tarfile.TarError, EOFError, OSError) as e:
                 raise SystemExit(f"{m.name} is not a readable tarball ({e}); check that array task") from e
+    check_complete(expected, [name[: -len(".oc.json")] for name in members], allow_incomplete)
+    if map_priors is not None:
+        (dest / "map_priors.json").write_bytes(map_priors)
     with tarfile.open(dest / "oc_results.tar.gz", "w:gz") as out:
         for name in sorted(members):
             info = tarfile.TarInfo(name); info.size = len(members[name]); info.mtime = 0
             out.addfile(info, io.BytesIO(members[name]))
     print(f"{len(members)} scenario results -> {(dest / 'oc_results.tar.gz').relative_to(REPO_ROOT)}")
-    return expected
 
 
 def load_results(dest: Path) -> list:
@@ -214,20 +228,10 @@ def main():
     ap.add_argument("--allow-incomplete", action="store_true", help="collect even when scenarios of the spec bundle are missing")
     a = ap.parse_args()
     dest = REPO_ROOT / "examples" / "oc_full" / a.grid; dest.mkdir(parents=True, exist_ok=True)
-    expected = None
     if not a.local_only:
-        expected = fetch(a.remote or f"/scratch4/yxu70/qgao13/borrowing-oc/{a.grid}", a.host, dest)
+        fetch(a.remote or f"/scratch4/yxu70/qgao13/borrowing-oc/{a.grid}", a.host, dest, a.allow_incomplete)
     results = load_results(dest)
-    got = [d["scenario"]["scenario_id"] for d in results]
-    if len(set(got)) != len(got):
-        raise SystemExit("duplicate scenario results: " + ", ".join(sorted({s for s in got if got.count(s) > 1})))
-    if expected is not None:
-        missing = sorted(set(expected) - set(got))
-        if missing:
-            msg = f"{len(missing)} of {len(expected)} scenarios have no result (failed array tasks?): {', '.join(missing[:8])}{' ...' if len(missing) > 8 else ''}"
-            if not a.allow_incomplete:
-                raise SystemExit(msg + "; re-run them or pass --allow-incomplete")
-            print("WARNING:", msg)
+    check_complete(None, [d["scenario"]["scenario_id"] for d in results], a.allow_incomplete)
     rows = [continuous_row(d, r) if d.get("endpoint") == "continuous" else binary_row(d, r) for d in results for r in d["results"]]
     df = pd.DataFrame(rows)
     if df.empty:

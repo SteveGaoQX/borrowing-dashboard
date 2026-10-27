@@ -110,6 +110,16 @@ def test_collector_rows_standardise_in_the_benefit_direction(tmp_path):
     assert [r["scenario"]["scenario_id"] for r in collect.load_results(tmp_path)] == ["a", "b"]
 
 
+def test_collector_refuses_an_incomplete_bundle_before_replacing_results(tmp_path):
+    collect = _script("collect_oc")
+    collect.check_complete(["a", "b"], ["b", "a"], False)
+    with pytest.raises(SystemExit, match="1 of 2 scenarios have no result"):
+        collect.check_complete(["a", "b"], ["a"], False)
+    collect.check_complete(["a", "b"], ["a"], True)                      # --allow-incomplete: a warning only
+    with pytest.raises(SystemExit, match="duplicate"):
+        collect.check_complete(None, ["a", "a"], False)
+
+
 def test_oc_figure_has_error_bars_for_both_endpoints():
     cont = pd.DataFrame({"config": ["a", "a", "b", "b"], "method": ["RMAP", "RMAP", "RMAP", "RMAP"], "hist_shift_sd": [-0.25, 0, -0.25, 0],
                          "rejection_rate": [0.05, 0.02, 0.04, 0.02], "rejection_rate_mc_se": [0.005, 0.003, 0.004, 0.003]})
@@ -131,4 +141,4 @@ def test_committed_continuous_results():
     wide = pooled_only.pivot_table(index=["n_control", "effect_sd", "hist_shift_sd", "config"], columns="history", values="rejection_rate")
     assert (wide["homog3"] == wide["hetero3"]).all()         # same pooled history information and the same replicates
     from dynborrow.app import app
-    assert app.OC_C_DF is not None and set(app.OC_C_METRICS) <= set(df.columns)
+    assert app.OC_C_DF is not None and set(app.OC_C_METRICS) <= set(df.columns) and set(app.OC_C_METRIC_NAMES) == set(app.OC_C_METRICS)

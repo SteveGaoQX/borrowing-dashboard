@@ -101,6 +101,9 @@ OC_C_METRICS = {"rejection_rate": ("P(declare benefit): type I error / power", 0
                 "mean_precision_gain": ("posterior precision gain (patients)", 0.0),
                 "mean_prior_ess_sigma": ("prior ESS (patients, true SD)", None),
                 "mean_borrowed_fraction": ("prior-ESS borrowed fraction (0 none, 1 full)", None)}
+OC_C_METRIC_NAMES = {"rejection_rate": "rejection rate", "coverage": "coverage", "bias_sd": "bias (SDs)", "rmse_sd": "RMSE (SDs)",
+                     "width_sd": "interval width (SDs)", "mean_precision_gain": "posterior precision gain", "mean_prior_ess_sigma": "prior ESS",
+                     "mean_borrowed_fraction": "prior-ESS borrowed fraction"}
 OC_C_HISTORIES = {"homog3": "3 x 100, homogeneous", "hetero3": "3 x 100, heterogeneous", "crohn": "Crohn placebo arms (6)"}
 OC_C_XTITLE = "history better (+) or worse (−) than the current control, in current-control SDs"
 BACKENDS = {"claude": "Claude Agent SDK (developer login)", "gemini": "Gemini (GEMINI_API_KEY)"}
@@ -157,7 +160,7 @@ app_ui = ui.page_navbar(
                            ui.input_select("oc_history", "Historical studies", choices={"homog": "3 x 100, same rate", "hetero": "3 x 100, spread +-0.05"}),
                            ui.p("Synthetic data with known truth; 1,000 replicates per cell; the historical counts are redrawn in every replicate. These numbers describe the methods, not the observed trial.", class_="meta")),
                        ui.panel_conditional("input.oc_endpoint === 'continuous'",
-                           ui.input_select("oc_c_metric", "Metric", choices={k: k.replace("_", " ").replace("mean ", "") for k in OC_C_METRICS}),
+                           ui.input_select("oc_c_metric", "Metric", choices=OC_C_METRIC_NAMES),
                            ui.input_select("oc_c_effect", "True effect (benefit direction)", choices={"0.0": "0 (null: type I error)", "0.4": "0.4 SD (power)"}),
                            ui.input_select("oc_c_nc", "Current control arm", choices={"20": "n_c = 20", "50": "n_c = 50"}),
                            ui.input_select("oc_c_history", "Fixed historical studies", choices=OC_C_HISTORIES),
@@ -995,7 +998,7 @@ def server(input, output, session):
             cell = lambda cfg, c: ui.span(f"{piv.loc[cfg, c]:.3f}", title=f"MC SE {se.loc[cfg, c]:.4f}" if se is not None else None)
             rows = [[ui.span(cfg, class_="mono"), *[cell(cfg, c) for c in cols]] for cfg in piv.index]
             return ui.div(table(rows, ["configuration", *[f"{c:+g}" for c in cols]], ["", *["num"] * len(cols)]),
-                          ui.p(f"{metric.replace('_', ' ')} by drift (SDs; negative = history worse than the current control); n_c = {input.oc_c_nc()}, "
+                          ui.p(f"{OC_C_METRIC_NAMES[metric]} by drift (SDs; negative = history worse than the current control); n_c = {input.oc_c_nc()}, "
                                f"{OC_C_HISTORIES[input.oc_c_history()]}, true effect {float(input.oc_c_effect()):g} SD, "
                                f"{'observed' if input.oc_c_sd() == 'sampled' else 'known'} arm SD. The figure has all 13 drifts from -1 to +1 SD.", class_="meta", style="margin-top:.5rem"))
         df = _oc_sub(); metric = input.oc_metric()
