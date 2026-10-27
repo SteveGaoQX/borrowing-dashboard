@@ -44,16 +44,21 @@ Loaded bayesDP 1.3.8 = review table = snapshot DESCRIPTION = engines renv.lock. 
 with a warning. Note the package default `discount_function = "identity"` and `method = "mc"`, whereas the platform
 register defaults to `"weibull"` and uses `method = "fixed"`; always pass both explicitly.
 
-## Validation evidence (binary only → "partially validated")
+## Validation evidence (binary and continuous; survival not run → "partially validated")
 
 - `engines/tests/testthat/test-discount-prior.R` (65 expectations; re-run 2026-10-19, all pass): bayesDP `method = "fixed"`
   vs the analytic engine (p̂ within 0.01, α within 0.02, posterior mean/sd within 0.005); `fix_alpha` equals the fixed
   power prior PP_FIXED to 1e-10; α_max = 0 equals no borrowing; exact p̂ equals Monte Carlo p̂ within 0.005.
 - bayesDP's own tests (above) pin one-arm binomial and normal posteriors to conjugate closed forms.
+- Continuous (2026-10-27): the platform engine `engine_discount_prior_normal` (`engines/R/23_engines_continuous_stage3.R`,
+  arm sds known) equals its closed form to 1e-12 and PP_FIXED / NO_BORROW at its limits; against `bdpnormal(method = "fixed")`
+  it agrees within Monte Carlo error once bdpnormal's variances are pinned (n x 10^4, sd x 100), and on the raw data the
+  only difference is bdpnormal's t-type posteriors (unknown variance), reproduced exactly by numerical integration
+  (`engines/tests/testthat/test-continuous-discount-prior.R`; numbers in `status.json` and docs/design/CONTINUOUS_ENDPOINT.md).
 
 ## Endpoint gaps
 
-- **Continuous:** `bdpnormal` exists and is conjugate-tested by the package; no platform adapter, no run of ours.
+- **Continuous:** none since 2026-10-27 (platform engine with the known-sd convention, cross-checked against `bdpnormal`).
 - **Survival:** `bdpsurvival` (piecewise exponential) exists; only smoke-tested upstream (explainer §A11); the paper side is
   "mentioned only" (◐) and unread.
 - **Count:** absent from the package; paper side unread (paywalled).
@@ -63,5 +68,6 @@ register defaults to `"weibull"` and uses `method = "fixed"`; always pass both e
 1. Save runs under `runs/` (see `runs/README.md`).
 2. Survival: a closed-form check of `bdpsurvival` with `fix_alpha = TRUE` against the gamma–exponential conjugate posterior per interval.
 3. Count: read Haddad et al. 2017 (library access) before deciding whether a count version is defined.
-4. Continuous adapter around `bdpnormal`.
+4. Continuous: decide whether to also offer bdpnormal's unknown-variance version (t posteriors) as a separate register
+   entry; the platform engine (known sds) borrows a little less when arms are small (alpha 0.746 vs 0.805 in the n = 30 example).
 5. `method = "mc"` (one α per draw) is a different estimator from `"fixed"`; decide whether the platform should ever offer it.

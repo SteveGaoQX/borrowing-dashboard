@@ -10,7 +10,7 @@ borrowing rule and the cheap frequentist baseline that every Bayesian method is 
 
 | # | name | kind | version | URL | endpoints | snapshot |
 |---|---|---|---|---|---|---|
-| 1 | **`engine_test_then_pool`** (Pearson chi-square without continuity correction or Fisher exact; ML proportions; Wilson and Newcombe hybrid-score intervals) | in-house | borrowengines 0.1.0 | `engines/R/18_engine_test_then_pool.R` (this repository) | binary | in-house file in `engines/` |
+| 1 | **`engine_test_then_pool`** (Pearson chi-square without continuity correction or Fisher exact; ML proportions; Wilson and Newcombe hybrid-score intervals) | in-house | borrowengines 0.1.0 | `engines/R/18_engine_test_then_pool.R` (this repository); continuous `engine_test_then_pool_normal` in `engines/R/23_engines_continuous_stage3.R` | binary, continuous | in-house file in `engines/` |
 | 2 | ElasticIntegrative (`elasticHTE`, `dataInput`): test-based elastic integration of an RCT and a real-world study (Yang, Gao, Zeng & Wang 2023, JRSS-B, doi:10.1093/jrsssb/qkad017) | github package | 1.0 (snapshot DESCRIPTION 2024-06-08; installed pure-R in `codebase/.library`) | https://github.com/IntegrativeStats/ElasticIntegrative | continuous, binary — **for the heterogeneous treatment effect ψ, with both arms in the external study** | `codebase/packages/ElasticIntegrative` (commit 940d07b, 2024-10-05) |
 
 No R package implements test-then-pool (review table A14). Seen but not evaluated: CRAN `fdb` 0.2.2 (published 2026-10-10,
@@ -49,7 +49,10 @@ test Viele used.
 
 ## Endpoint gaps
 
-- **Continuous:** Li et al. 2020 (paywalled, unread); not implemented (a two-sample t / z test + pooled mean is the obvious analogue).
+- **Continuous:** implemented 2026-10-27 (`engine_test_then_pool_normal`): Viele's equality test applied to the mean, as a
+  z-test with the arm sds known, and the precision-weighted pooled mean; equal to the closed form (1e-12) and to the WOW
+  project's `TestAndPool_normal` (1e-10). Li et al. 2020 (paywalled, unread) is cited elsewhere as using an equivalence
+  test instead; that variant is not implemented.
 - **Survival:** only an arXiv two-step on log-HR (◐); see also row B9 (Tan two-step), which is implemented in-house.
 - **Count:** not defined.
 
@@ -57,5 +60,5 @@ test Viele used.
 
 1. Decide whether the engine default should be `test = "fisher"` (reproduces Viele) — needs an edit in `engines/` by its owner.
 2. Save runs under `runs/` (see `runs/README.md`), including the Viele region check.
-3. Continuous version after reading Li et al. 2020.
+3. Optional: read Li et al. 2020 and decide on an equivalence-test variant (continuous and binary).
 4. Optional: equivalence-test variant (Viele §2.3 mentions it).

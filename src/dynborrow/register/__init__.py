@@ -41,7 +41,7 @@ class Method:
 
     def params_schema_for(self, endpoint: str | None = None) -> dict | None:
         """The parameter schema for one endpoint: params_schema_by_endpoint[endpoint] when the method's parameters differ by
-        endpoint (RMAP, SAM), else the common params_schema (docs/design/CONTINUOUS_ENDPOINT.md)."""
+        endpoint (params_schema_by_endpoint, e.g. RMAP, SAM), else the common params_schema (docs/design/CONTINUOUS_ENDPOINT.md)."""
         by = self.raw.get("params_schema_by_endpoint") or {}
         return by.get(endpoint, self.params_schema) if endpoint else self.params_schema
 

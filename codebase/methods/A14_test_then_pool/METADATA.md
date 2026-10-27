@@ -17,7 +17,8 @@ probabilities.
 - As the frequentist baseline against which the Bayesian dynamic-borrowing methods are judged (pooling and separate
   analysis are its two limits: α_test = 0 always pools, α_test = 1 never pools).
 - When a sponsor or regulator wants a rule that can be explained without priors.
-- Binary endpoint (implemented); continuous described in Li, Liu & Snavely 2020 (unread).
+- Binary and continuous endpoints (both implemented; continuous = the equality test on the mean as a z-test with the arm
+  sds known, 2026-10-27); Li, Liu & Snavely 2020 (unread) is cited for an equivalence-test version, not implemented.
 
 ## Behaviour under prior-data conflict and type I error
 
