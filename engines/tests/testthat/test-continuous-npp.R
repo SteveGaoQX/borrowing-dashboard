@@ -33,16 +33,20 @@ npp_reference <- function(ds, vague, a = 1, b = 1) {
   U <- -qlogis(1e-15)
   lu <- function(u) a * plogis(u, log.p = TRUE) + b * plogis(-u, log.p = TRUE) - lbeta(a, b)   # Beta density x da0 / du
   ev <- function(u) vapply(u, function(x) one(plogis(x)), numeric(3))
-  scan <- seq(-U, U, length.out = 141); ls <- lu(scan) + ev(scan)["l", ]
+  # breakpoints at the prior's quantiles, so that integrate() cannot step over a concentrated prior's narrow band
+  br <- sort(unique(pmin(U, pmax(-U, c(-U, qlogis(qbeta(c(1e-10, 1e-4, 0.5, 1 - 1e-4, 1 - 1e-10), a, b)), U)))))
+  scan <- sort(c(seq(-U, U, length.out = 141), br, seq(br[2], br[length(br) - 1], length.out = 41)))
+  ls <- lu(scan) + ev(scan)["l", ]
   c0 <- max(ls); peak <- scan[which.max(ls)]
   f <- function(u, k = 0) { e <- ev(u); exp(lu(u) + e["l", ] - c0) * (if (k == 0) 1 else e[k, ]) }
-  q <- function(k, g = function(u) 1) integrate(function(u) f(u, k) * g(u), -U, U, rel.tol = 1e-10, subdivisions = 5000L, stop.on.error = FALSE)$value
-  tails <- rbind(c(pbeta(1e-15, a, b), one(0)), c(pbeta(1 - 1e-15, a, b, lower.tail = FALSE), one(1)))   # mass, l, m1, m2
-  tw <- tails[, 1] * exp(tails[, 2] - c0)
+  q <- function(k, g = function(u) 1) sum(vapply(seq_len(length(br) - 1), function(j)
+    integrate(function(u) f(u, k) * g(u), br[j], br[j + 1], rel.tol = 1e-10, subdivisions = 5000L, stop.on.error = FALSE)$value, 0))
+  tails <- rbind(c(pbeta(1e-15, a, b, log.p = TRUE), one(0)), c(pbeta(1 - 1e-15, a, b, lower.tail = FALSE, log.p = TRUE), one(1)))   # log mass, l, m1, m2
+  tw <- exp(tails[, 1] + tails[, 2] - c0)   # in logs: a zero prior mass times a large likelihood ratio is 0, not NaN
   Z <- q(0) + sum(tw)
-  a0 <- (q(0, plogis) + tw[2]) / Z
+  a0 <- (q(0, plogis) + tw[2]) / Z; a0sq <- (q(0, function(u) plogis(u)^2) + tw[2]) / Z
   m1 <- (q(2) + sum(tw * tails[, 3])) / Z; m2 <- (q(3) + sum(tw * tails[, 4])) / Z
-  list(a0_mean = a0, mu_mean = m1, mu_sd = sqrt(m2 - m1^2), peak_a0 = plogis(peak))
+  list(a0_mean = a0, a0_sd = sqrt(a0sq - a0^2), mu_mean = m1, mu_sd = sqrt(m2 - m1^2), peak_a0 = plogis(peak))
 }
 
 test_that("continuous NPP equals numerical integration of its definition (arm by arm, no closed-form constant)", {
@@ -51,7 +55,10 @@ test_that("continuous NPP equals numerical integration of its definition (arm by
   codex <- cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 10000, mean = 4, sd = 1)), ctl = list(n = 30, mean = 0, sd = 1))
   cases <- list(list(cont_dataset(), cont_estimand(), c(1, 1)), list(npp_one(11.6), cont_estimand(), c(2, 5)),
                 list(npp_one(13, n_h = 60, sd_h = 6), cont_estimand(), c(1, 1)), list(codex, cont_estimand(c_sd = 100), c(1, 1)),
-                list(codex, cont_estimand(c_sd = 100), c(0.5, 0.5)))
+                list(codex, cont_estimand(c_sd = 100), c(0.5, 0.5)),
+                # Codex's second case: a concentrated interior prior, a0 posterior sd about 0.0016 around 0.41
+                list(cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, mean = 10, sd = 1)), ctl = list(n = 30, mean = 0, sd = 1)),
+                     cont_estimand(c_sd = 1000), c(41000, 59000)))
   for (k in seq_along(cases)) {
     ds <- cases[[k]][[1]]; est <- cases[[k]][[2]]; ab <- cases[[k]][[3]]
     r <- engine_npp_quadrature(ds, list(a0_prior = list(dist = "beta", a = ab[1], b = ab[2])), est, npp_ex())   # hands over
@@ -60,6 +67,7 @@ test_that("continuous NPP equals numerical integration of its definition (arm by
     expect_lt(abs(r$estimates$mean_control$mean - ref$mu_mean), 1e-6 * ref$mu_sd, label = paste("mean", k))
     expect_equal(r$estimates$mean_control$sd, ref$mu_sd, tolerance = 1e-6, label = paste("sd", k))
     expect_equal(r$estimates$mean_control$basis, "quadrature")
+    expect_equal(r$borrowing$conflict_diagnostics$a0_posterior_sd, ref$a0_sd, tolerance = 1e-4, label = paste("a0 sd", k))
   }
   r <- engine_npp_quadrature(codex, list(), cont_estimand(c_sd = 100), npp_ex())
   expect_lt(r$estimates$mean_control$mean, 0.05); expect_lt(r$borrowing$weight$value, 1e-4)
