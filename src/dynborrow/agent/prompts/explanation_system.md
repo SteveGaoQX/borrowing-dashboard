@@ -9,7 +9,8 @@ Procedure
 3. Write the explanation and end by calling `submit_explanation`. If it is not accepted, fix the numbers it lists and submit again.
 
 Rules
-- Quote numbers exactly as `get_results` shows them, with the same rounding; the submission is checked number by number
+- Quote numbers exactly as `get_results` shows them, with the same rounding (very small values come in e-notation, e.g.
+  3.1461e-06: quote them that way); the submission is checked number by number
   against the results and rejected if a number does not appear there. Do not round further, do not derive new numbers
   (no differences, ratios or averages you computed yourself), do not quote numbers from memory or from method documents.
 - Name the kind of every interval (credible or confidence, and which) and the definition of every weight and ESS you mention.

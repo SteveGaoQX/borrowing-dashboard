@@ -101,7 +101,8 @@ def test_planning_tools_describe_and_default_a_continuous_dataset():
     tb = PlanningToolbox(ds, dataset_dir=DATASETS)
     d = tb.describe_dataset()
     assert d["validation"]["ok"] and d["current"]["control"]["mean"] == -63.1
-    assert d["historical_pooled"]["mean"] == pytest.approx(sum(h["n"] * h["mean"] for h in ds["historical"]) / sum(h["n"] for h in ds["historical"]), abs=1e-4)
+    w = [h["n"] / h["sd"] ** 2 for h in ds["historical"]]   # precision-weighted (all Crohn sds are 88, so n-weighting gives the same)
+    assert d["historical_pooled"]["mean"] == pytest.approx(sum(wi * h["mean"] for wi, h in zip(w, ds["historical"])) / sum(w), abs=1e-4)
     cfgs = [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing"},
             {"config_id": "rmap", "method_id": "RMAP", "role": "primary", "params": {"robust_weight": 0.2, "robust_mean": -50}}]
     check = tb.validate_plan({"request": {"text": "rMAP on the Crohn data", "received_at": "2026-10-26T00:00:00"}, "configurations": cfgs})

@@ -13,10 +13,10 @@ from typing import Any, Callable
 from ..compare import anchor_positions, comparison_summary
 from ..register import MethodRegister, UnknownMethod
 from ..schemas import ENDPOINT_QUANTITIES
-from .tools import ToolCall, ToolSpec
+from .tools import ToolCall, ToolSpec, round_outcome
 
 EXPLAIN_PROMPT_PATH = Path(__file__).parent / "prompts" / "explanation_system.md"
-_NUM = re.compile(r"(?<![\w.])([-−+]?\d+(?:\.\d+)?)(\s?%)?")
+_NUM = re.compile(r"(?<![\w.])([-−+]?\d+(?:\.\d+)?(?:[eE][-−+]?\d+)?)(\s?%)?")
 _PCT_WORDS = re.compile(r"^\s*(%|percent|percentage points?|points|pp\b)", re.I)
 
 
@@ -24,11 +24,11 @@ def _r(x: Any, d: int = 4) -> Any:
     return round(float(x), d) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x)) else x
 
 
-def _summary(est: dict | None) -> dict | None:
+def _summary(est: dict | None, r: Callable[[Any], Any] = _r) -> dict | None:
     if not est:
         return None
     iv = est.get("interval") or {}
-    return {"point": _r(est.get("mean", est.get("estimate"))), "sd": _r(est.get("sd")), "lower": _r(iv.get("lower")), "upper": _r(iv.get("upper")),
+    return {"point": r(est.get("mean", est.get("estimate"))), "sd": r(est.get("sd")), "lower": r(iv.get("lower")), "upper": r(iv.get("upper")),
             "interval_type": iv.get("type"), "level": iv.get("level"), "basis": est.get("basis")}
 
 
@@ -39,9 +39,11 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
     quantities = ENDPOINT_QUANTITIES[endpoint]
     pooled_n = sum(h["n"] for h in hist)
     if endpoint == "continuous":
-        arm = lambda a: {"n": a["n"], "mean": _r(a["mean"]), "sd": _r(a["sd"])}
-        hist_rows = [{"study_id": h["study_id"], "n": h["n"], "mean": _r(h["mean"]), "sd": _r(h["sd"])} for h in hist]
-        pooled = {"studies": len(hist), "n": pooled_n, "mean": _r(sum(h["n"] * h["mean"] for h in hist) / pooled_n) if pooled_n else None}
+        arm = lambda a: {"n": a["n"], "mean": round_outcome(a["mean"]), "sd": round_outcome(a["sd"])}
+        hist_rows = [{"study_id": h["study_id"], "n": h["n"], "mean": round_outcome(h["mean"]), "sd": round_outcome(h["sd"])} for h in hist]
+        # precision-weighted (each sd treated as known): the full-pooling mean of the history, as on the Data page
+        w = [h["n"] / h["sd"] ** 2 for h in hist]
+        pooled = {"studies": len(hist), "n": pooled_n, "mean": round_outcome(sum(wi * h["mean"] for wi, h in zip(w, hist)) / sum(w)) if hist else None}
         position_keys = ("position_control_estimate", "position_decision_probability", "precision_fraction", "ess_position")
     else:
         arm = lambda a: {"n": a["n"], "x": a["x"], "rate": _r(a["x"] / a["n"]) if a["n"] else None}
@@ -59,7 +61,7 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
         configurations.append({
             "config_id": r["config_id"], "method_id": r["method_id"], "role": c.get("role"), "label": c.get("label"),
             "params": c.get("params", {}), "status": r.get("status"), "error": r.get("error"),
-            "estimates": {k: _summary((r.get("estimates") or {}).get(k)) for k in quantities},
+            "estimates": {k: _summary((r.get("estimates") or {}).get(k), round_outcome if endpoint == "continuous" else _r) for k in quantities},
             "decision_probabilities": [{"name": d.get("name"), "posterior_probability": _r(d.get("posterior_probability"))} for d in r.get("decision_probabilities", []) or []],
             "frequentist_decisions": [{"name": d.get("name"), "p_value": _r(d.get("p_value"))} for d in r.get("frequentist_decisions", []) or []],
             "borrowing": {"weight": {"value": _r((b.get("weight") or {}).get("value")), "definition": (b.get("weight") or {}).get("definition"), "note": (b.get("weight") or {}).get("note")},
@@ -99,7 +101,8 @@ def _numeric_leaves(obj: Any, out: set[float]) -> set[float]:
 
 
 def check_explanation(text: str, facts: dict) -> dict:
-    """Every number in `text` must equal a number in `facts` at the quoted rounding (percent forms allowed: 30% ~ 0.30).
+    """Every number in `text` must equal a number in `facts` at the quoted rounding (percent forms allowed: 30% ~ 0.30;
+    e-notation too, as small continuous outcomes are shown: 3.1461e-06).
     Four-digit numbers in parentheses (citation years) are ignored. Returns verified flag and the unverified tokens."""
     allowed = _numeric_leaves(facts, set())
     unverified: list[str] = []; checked = 0
@@ -111,8 +114,9 @@ def check_explanation(text: str, facts: dict) -> dict:
         raw = tok.replace("−", "-")
         if re.fullmatch(r"[+-]?\d{4}", raw) and text[max(0, m.start() - 1):m.start()] == "(":
             continue  # citation year
-        d = len(raw.split(".")[1]) if "." in raw else 0
-        q = float(raw); tol = 0.5 * 10 ** (-d) + 1e-9
+        mant, _, ex = raw.lower().partition("e")   # quoted decimals; in e-notation those of the mantissa minus the exponent
+        d = (len(mant.split(".")[1]) if "." in mant else 0) - (int(ex) if ex else 0)
+        q = float(raw); tol = 0.5 * 10 ** (-d) * (1 + 1e-6)   # half a unit of the last quoted digit, at any scale
         checked += 1
         ok = any(abs(q - round(f, d)) <= tol for f in allowed)
         if not ok and pct:
@@ -142,7 +146,7 @@ class ExplanationToolbox:
 
     def specs(self) -> list[ToolSpec]:
         return [
-            ToolSpec("get_results", "The executed run: request, dataset counts and rates, every configuration with estimates (point, interval, interval type), decision probabilities or p-values, borrowing weight and ESS with their definitions, warnings, and the plan's open questions. Call this first; quote numbers exactly from it.",
+            ToolSpec("get_results", "The executed run: request, dataset summaries (counts and rates, or n, mean and sd), every configuration with estimates (point, interval, interval type), decision probabilities or p-values, borrowing weight and ESS with their definitions, warnings, and the plan's open questions. Call this first; quote numbers exactly from it.",
                      {"type": "object", "properties": {}, "additionalProperties": False}),
             ToolSpec("get_method_doc", "Documentation of one method (model, weight and ESS definitions, assumptions, support boundaries).",
                      {"type": "object", "properties": {"method_id": {"type": "string"}}, "required": ["method_id"], "additionalProperties": False}),

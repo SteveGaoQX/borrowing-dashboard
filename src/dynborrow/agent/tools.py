@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,6 +16,15 @@ from ..register import MethodRegister, ParamError, UnknownMethod
 from ..schemas import SchemaError, check_dataset, estimand_endpoint_issues, plan_semantic_issues, schema_errors, dataset_semantic_issues
 
 PROMPT_VERSION = "planning-v0.4"
+
+
+def round_outcome(x: Any) -> Any:
+    """A number on a continuous outcome's scale, rounded for the agents: 4 decimals, or more where needed to keep 6
+    significant digits, so that an outcome measured in small units is not rounded to zero."""
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(float(x)):
+        return x
+    x = float(x)
+    return round(x, 4 if x == 0 else max(4, 5 - math.floor(math.log10(abs(x)))))
 
 
 @dataclass
@@ -64,11 +74,11 @@ class PlanningToolbox:
                 "current": {"treatment": dict(cur["treatment"]), "control": dict(cur["control"])},
                 "historical": [dict(study_id=h["study_id"], n=h["n"], mean=h["mean"], sd=h["sd"],
                                     endpoint_definition_matches=h.get("endpoint_definition_matches")) for h in hist],
-                "historical_pooled": {"n": pooled_n, "mean": round(sum(h["n"] * h["mean"] for h in hist) / pooled_n, 4) if pooled_n else None},
+                "historical_pooled": {"n": pooled_n, "mean": round_outcome(sum(h["n"] / h["sd"] ** 2 * h["mean"] for h in hist) / sum(h["n"] / h["sd"] ** 2 for h in hist)) if hist else None},
                 "participant_level_available": ds.get("participant_level") is not None,
                 "validation": {"ok": not errors, "errors": errors, "warnings": warnings},
                 "note": ("continuous endpoint: arm n, mean and sd as given (the engines treat each sd as known); the pooled mean is "
-                         "n-weighted and descriptive; estimand quantities are mean_control, mean_treatment, mean_difference with normal "
+                         "precision-weighted (n / sd^2), the full-pooling mean of the historical arms; estimand quantities are mean_control, mean_treatment, mean_difference with normal "
                          "priors {dist: normal, mean, sd}; engines compute all estimates"),
             }
         pooled_x = sum(h["x"] for h in hist)

@@ -62,6 +62,6 @@ COMMENSURATE, DISCOUNT_PRIOR and TEST_THEN_POOL go to `unsupported_requests`), a
   historical arms); `robust_weight` default 0.2; `robust_mean` free, default the MAP prior mean (say so in the rationale; the
   RBesT article recommends choosing it explicitly); `robust_n` default 1 (unit-information robust component); `beta_prior`
   {mean, sd} for the MAP intercept, default N(0, (100 sigma_h)^2); `n_components` as for binary.
-- `SAM`: `delta` in outcome units — required; `informative_prior` pooled_normal (default) or map; `nf_prior` {mean, sd},
+- `SAM`: `delta` in outcome units — required; `informative_prior` pooled_normal (default) or map (then `tau_prior` and `beta_prior` as for RMAP); `nf_prior` {mean, sd},
   default SAMprior's unit-information prior.
-- `PSCL`: the same parameters as for binary.
+- `PSCL`: the same parameters on both endpoints (`get_method_doc`).

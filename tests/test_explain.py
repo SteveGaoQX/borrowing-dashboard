@@ -22,6 +22,15 @@ def test_check_explanation_accepts_quoted_numbers_and_flags_invented_ones():
     assert not check_explanation("About 15 patients responded.", {"rate": 0.1521})["verified"]
 
 
+
+def test_check_explanation_reads_e_notation():
+    """Small continuous outcomes reach the agent in e-notation (Codex review 2026-10-26)."""
+    facts = {"point": 3.1461e-06, "lower": 7.8282e-07, "upper": 5.5094e-06}
+    assert check_explanation("The mean difference is 3.1461e-06 (interval 7.8282e-07 to 5.5094e-06).", facts)["verified"]
+    assert check_explanation("It is 3.15e-06, or 0.0000031 in decimals.", facts)["verified"]
+    bad = check_explanation("The mean difference is 3.1471e-06.", facts)   # a wrong fourth significant digit
+    assert not bad["verified"] and bad["unverified"] == ["3.1471e-06"]
+
 def test_submission_gate_rejects_unverified_numbers_then_keeps_the_last_attempt(dataset, plan_factory, tmp_path):
     plan = plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing")])
     rec = run_plan(plan, dataset, MethodRegister(), out_root=tmp_path)

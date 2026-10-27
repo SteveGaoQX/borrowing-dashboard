@@ -108,3 +108,12 @@ parameters; continuous SAM leaves out the same MAP-branch settings as binary SAM
 - Checked on Rockfish: `tests/test_app_continuous.py` (7 tests) with the full suites, and the pages clicked through on a
   compute node (`rockfish/run_app.slurm` + an ssh tunnel): the Crohn and the continuous PSCL examples from data to
   results and sensitivity grids, the Methods page, and a binary dataset for comparison.
+- Review before pushing (four self-checks, and Codex on the change and on the fixes, 2026-10-26): continuous outcomes
+  keep their digits in any units (the CSV export to 10 significant digits, the grid to the precision of each interval,
+  hover labels to 4 significant digits, the agents' numbers to at least 6 significant digits, and the explanation check
+  reads e-notation such as 3.1461e-06 and compares to half a unit of the last quoted digit at any scale; Codex found the
+  export rounding and then the checker gap); the pooled
+  historical mean is precision-weighted on the Data page and in what the agents see (it was n-weighted there); a run
+  whose configurations all failed keeps the endpoint's column names. The binary pages were compared with the version
+  before stage 2 on the three tracked example runs (tables, CSV export, figures, slider grids): unchanged except the
+  axis title of the control-rate forest plot ("control response rate" instead of "p control").

@@ -579,7 +579,7 @@ def server(input, output, session):
         """The result cards exist only once a run has finished, so nothing spins while the engines work."""
         if record_rv() is None:
             return None
-        ctrl, eff = quantity_keys(record_rv().results)
+        ctrl, eff = quantity_keys(record_rv().results, _endpoint())
         title = lambda q: QUANTITY_LABELS[q][0].upper() + QUANTITY_LABELS[q][1:]
         return ui.div(
             _card("Explanation — written by the agent after the run; every number it quotes is checked against the results",
@@ -606,6 +606,10 @@ def server(input, output, session):
         meta = f"{exp.trace.backend} / {exp.trace.model} · {exp.attempts} submission(s) · {exp.trace.turns} turns · {exp.trace.duration_s}s · run {exp.run_id}"
         return ui.div(ui.div(badge, class_="chips", style="margin:.6rem 0"), ui.div(ui.markdown(exp.text), class_="explain-text"), ui.p(meta, class_="meta"))
 
+    def _endpoint():
+        """The dataset's endpoint type; it names the result columns when no configuration produced estimates."""
+        return ((dataset() or {}).get("endpoint") or {}).get("type")
+
     def _truth(key):
         ds = dataset() or {}
         t = (ds.get("provenance") or {}).get("truth") or {}
@@ -615,12 +619,12 @@ def server(input, output, session):
 
     @render.ui
     def rd_plot():
-        res = _record().results; _, eff = quantity_keys(res)
+        res = _record().results; _, eff = quantity_keys(res, _endpoint())
         return plotly_html(forest_fig(res, eff, _truth(eff)))
 
     @render.ui
     def pc_plot():
-        res = _record().results; ctrl, _ = quantity_keys(res)
+        res = _record().results; ctrl, _ = quantity_keys(res, _endpoint())
         return plotly_html(forest_fig(res, ctrl, _truth(ctrl)))
 
     @render.ui
@@ -629,7 +633,7 @@ def server(input, output, session):
 
     @render.data_frame
     def results_grid():
-        return render.DataGrid(results_display(_record().results), width="100%", height="440px", summary=False)
+        return render.DataGrid(results_display(_record().results, _endpoint()), width="100%", height="440px", summary=False)
 
     @render.code
     def provenance():
@@ -882,7 +886,7 @@ def server(input, output, session):
 
     @render.download(filename="results.csv")
     def dl_results_csv():
-        buf = io.StringIO(); results_table(_record().results).to_csv(buf, index=False); yield buf.getvalue()
+        buf = io.StringIO(); results_table(_record().results, _endpoint()).to_csv(buf, index=False); yield buf.getvalue()
 
     @render.download(filename="plan.json")
     def dl_plan():

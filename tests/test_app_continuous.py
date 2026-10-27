@@ -1,13 +1,15 @@
 """Dashboard pages for the continuous endpoint (stage 2 of docs/design/CONTINUOUS_ENDPOINT.md): both continuous examples are
 in the picker, the view functions show means, SDs and the mean difference (and binary views keep their columns), the SAM
 slider follows the outcome scale, and the planning and explanation prompts describe the continuous endpoint."""
+import copy
 import json
 import math
 
 import pytest
 
 from dynborrow import EXAMPLES_DIR
-from dynborrow.agent.tools import PROMPT_VERSION
+from dynborrow.agent.explain import ExplanationToolbox, results_facts
+from dynborrow.agent.tools import PROMPT_VERSION, PlanningToolbox, round_outcome
 from dynborrow.app import views
 from dynborrow.engine.runner import run_plan
 from dynborrow.plans import example_plan
@@ -110,3 +112,53 @@ def test_prompts_describe_the_continuous_endpoint():
     for needle in ("binary or continuous", "mean_difference", "pooled_normal", "lower_is_better", "params_schema_by_endpoint"):
         assert needle in planning, needle
     assert "count or mean" in (PROMPTS / "explanation_system.md").read_text()
+
+
+def test_small_outcome_units_keep_their_digits():
+    """Codex review 2026-10-26: an outcome measured in small units (the synthetic example scaled by 1e-6) was exported as 0."""
+    s = {"mean": 3.146098868682e-06, "sd": 1.2e-06,
+         "interval": {"lower": 7.828193735e-07, "upper": 5.509378364e-06, "level": 0.95, "type": "equal_tail_credible"}}
+    assert views.fmt_estimate(s, True, signed=True) == "+0.00000315  [+0.00000078, +0.00000551]"
+    r = {"config_id": "no_borrow", "method_id": "NO_BORROW", "engine": {"name": "analytic"}, "status": "ok",
+         "estimates": {"mean_control": s, "mean_difference": s}, "borrowing": {}}
+    tab = views.results_table([r])
+    assert tab.loc[0, "mean diff point"] == pytest.approx(3.146098868682e-06, rel=1e-9)
+    assert tab.loc[0, "mean diff interval"] == "[7.828193735e-07, 5.509378364e-06]"
+    assert round_outcome(3.146098868682e-06) == pytest.approx(3.14610e-06, rel=1e-12) and round_outcome(-63.14159) == -63.1416
+
+
+def test_a_run_whose_configurations_all_failed_keeps_the_endpoint_names():
+    failed = [{"config_id": "rmap", "method_id": "RMAP", "status": "failed", "error": "engine error"}]
+    assert views.quantity_keys(failed, "continuous") == ("mean_control", "mean_difference")
+    assert views.quantity_keys(failed) == ("p_control", "risk_difference")
+    assert {"control mean", "mean difference"} <= set(views.results_display(failed, "continuous").columns)
+
+
+def test_the_pooled_historical_mean_is_precision_weighted_everywhere(crohn_run):
+    ds, rec = crohn_run
+    ds = copy.deepcopy(ds); ds["historical"][0]["sd"] = 44.0   # unequal sds: precision- and n-weighting differ
+    w = [h["n"] / h["sd"] ** 2 for h in ds["historical"]]
+    m0 = sum(wi * h["mean"] for wi, h in zip(w, ds["historical"])) / sum(w)
+    assert abs(m0 - sum(h["n"] * h["mean"] for h in ds["historical"]) / sum(h["n"] for h in ds["historical"])) > 0.5
+    assert PlanningToolbox(ds, dataset_dir=DATASETS).describe_dataset()["historical_pooled"]["mean"] == pytest.approx(m0, abs=1e-4)
+    facts = results_facts(example_plan(ds, status="confirmed", dataset_dir=DATASETS), rec.results, ds)
+    assert facts["dataset"]["pooled_historical"]["mean"] == pytest.approx(m0, abs=1e-4)
+    assert dict(zip(views.means_fig(ds).data[0].y, views.means_fig(ds).data[0].x))["historical pooled"] == pytest.approx(m0)
+
+
+def test_the_explanation_gate_accepts_small_outcome_units(crohn_run):
+    """Codex review 2026-10-26: on a 1e-6 scale the numbers reach the agent in e-notation and must verify when quoted so."""
+    ds, rec = crohn_run
+
+    def scale(e):
+        out = dict(e, **{k: e[k] * 1e-6 for k in ("mean", "sd", "estimate") if e.get(k) is not None})
+        out["interval"] = dict(e["interval"], lower=e["interval"]["lower"] * 1e-6, upper=e["interval"]["upper"] * 1e-6)
+        return out
+
+    results = [dict(r, estimates={k: scale(v) for k, v in r["estimates"].items()}) if r["status"] == "ok" else r for r in rec.results]
+    tb = ExplanationToolbox(example_plan(ds, status="confirmed", dataset_dir=DATASETS), results, ds, MethodRegister())
+    md = tb.dispatch("get_results", {})["configurations"][0]["estimates"]["mean_difference"]
+    text = f"The mean difference is {json.dumps(md['point'])} (interval {json.dumps(md['lower'])} to {json.dumps(md['upper'])})."
+    assert text.count("e-") == 3, text
+    r = tb.dispatch("submit_explanation", {"text": text})
+    assert r["accepted"] and r["verified"], r
