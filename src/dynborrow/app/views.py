@@ -407,18 +407,27 @@ def smd_fig(diag: dict) -> go.Figure:
     return _style(fig, 60 * max(len(rows), 2) + 120)
 
 
-def oc_metric_fig(df: pd.DataFrame, metric: str, ylab: str, ref: float | None = None) -> go.Figure:
+_DASHES = ("solid", "dash", "dot", "dashdot")
+
+
+def oc_metric_fig(df: pd.DataFrame, metric: str, ylab: str, ref: float | None = None, x: str = "hist_shift", xtitle: str | None = None) -> go.Figure:
+    """Metric against the historical shift, one line per configuration, Monte Carlo SE bars. Binary grids: x = hist_shift
+    (rate scale); continuous grids: x = hist_shift_sd (current-control SDs). A method's second, third ... configuration
+    is dashed, dotted ..."""
     fig = go.Figure()
-    se_col = metric + "_mc_se"
+    se_col = metric + "_mc_se" if metric + "_mc_se" in df else {"rejection_rate": "rejection_mc_se"}.get(metric)   # grid_v1: rejection_mc_se
+    nth: dict[str, int] = {}
     for cfg, sub in df.groupby("config", sort=False):
-        sub = sub.sort_values("hist_shift"); method = sub["method"].iloc[0]
-        fig.add_trace(go.Scatter(x=sub["hist_shift"], y=sub[metric], mode="lines+markers", name=f"{cfg} ({method})", line=dict(color=_METHOD_COLORS.get(method, "#1F5FA8"), width=2),
-                                 marker=dict(size=7, color=_METHOD_COLORS.get(method, "#1F5FA8")),
-                                 error_y=dict(type="data", array=sub[se_col], visible=True, thickness=1, color="#8A94A6") if se_col in sub else None,
-                                 hovertemplate=f"<b>{cfg}</b> ({method})<br>shift %{{x:+.2f}}: {metric.replace('_', ' ')} %{{y:.3f}}<extra></extra>"))
+        sub = sub.sort_values(x); method = sub["method"].iloc[0]; color = _METHOD_COLORS.get(method, "#1F5FA8")
+        k = nth[method] = nth.get(method, -1) + 1
+        fig.add_trace(go.Scatter(x=sub[x], y=sub[metric], mode="lines+markers", name=f"{cfg} ({method})", line=dict(color=color, width=2, dash=_DASHES[k % len(_DASHES)]),
+                                 marker=dict(size=7, color=color),
+                                 error_y=dict(type="data", array=sub[se_col], visible=True, thickness=1, color="#8A94A6") if se_col and se_col in sub else None,
+                                 hovertemplate=f"<b>{cfg}</b> ({method})<br>shift %{{x:{'+.2f' if x == 'hist_shift' else '+.3f'}}}: {metric.replace('_', ' ')} %{{y:.3f}}<extra></extra>"))
     if ref is not None:
         fig.add_hline(y=ref, line=dict(color="#9CA3AF", dash="dot", width=1))
-    fig.update_xaxes(title="true historical control rate minus true current control rate", tickvals=[-0.2, -0.1, 0, 0.1, 0.2])
+    fig.update_xaxes(title=xtitle or "true historical control rate minus true current control rate",
+                     tickvals=[-0.2, -0.1, 0, 0.1, 0.2] if x == "hist_shift" else [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1])
     fig.update_yaxes(title=ylab, rangemode="tozero")
     fig.update_layout(legend=dict(orientation="v", y=1, x=1.02, font=dict(size=11)))
     return _style(fig, 440)

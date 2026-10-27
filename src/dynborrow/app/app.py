@@ -91,6 +91,17 @@ OC_PSCL_PATH = next(iter(sorted((REPO_ROOT / "examples" / "oc_demo_pscl").glob("
 OC_PSCL_DF = pd.read_csv(OC_PSCL_PATH) if OC_PSCL_PATH else None
 OC_METRICS = {"rejection_rate": ("P(declare superiority): type I error at effect 0, power at effect 0.15", 0.025), "coverage": ("95% interval coverage of the true risk difference", 0.95),
               "rmse": ("RMSE of the risk-difference estimate", None), "width": ("mean interval width", None), "bias": ("bias of the risk-difference estimate", 0.0)}
+# Continuous grid with FIXED historical studies (docs/design/OC_CONTINUOUS.md): metrics in current-control SDs or patients.
+OC_C_PATH = REPO_ROOT / "examples" / "oc_full" / "continuous_v1" / "oc_summary.csv"
+OC_C_DF = pd.read_csv(OC_C_PATH) if OC_C_PATH.exists() else None
+OC_C_METRICS = {"rejection_rate": ("P(declare benefit): type I error / power", 0.025),
+                "coverage": ("95% interval coverage of the true MD", 0.95),
+                "bias_sd": ("bias of the MD estimate, SDs (+ favours treatment)", 0.0),
+                "rmse_sd": ("RMSE of the MD estimate, SDs", None), "width_sd": ("mean interval width, SDs", None),
+                "mean_precision_gain": ("precision gained over no borrowing (patients)", 0.0),
+                "mean_borrowed_fraction": ("borrowed fraction (0 none, 1 full pooling)", None)}
+OC_C_HISTORIES = {"homog3": "3 x 100, homogeneous", "hetero3": "3 x 100, heterogeneous", "crohn": "Crohn placebo arms (6)"}
+OC_C_XTITLE = "history better (+) or worse (−) than the current control, in current-control SDs"
 BACKENDS = {"claude": "Claude Agent SDK (developer login)", "gemini": "Gemini (GEMINI_API_KEY)"}
 THEME = make_theme()
 
@@ -137,17 +148,29 @@ app_ui = ui.page_navbar(
         ui.output_ui("results_head"), ui.output_ui("run_header"), ui.output_ui("results_body")),
     ui.nav_panel("Simulations",
         ui.layout_sidebar(
-            ui.sidebar(ui.input_select("oc_metric", "Metric", choices={k: k.replace("_", " ") for k in OC_METRICS}),
-                       ui.input_select("oc_effect", "True effect", choices={"0.0": "0 (null: type I error)", "0.15": "+0.15 (power)"}),
-                       ui.input_select("oc_nc", "Current control arm", choices={"30": "n_c = 30", "60": "n_c = 60"}),
-                       ui.input_select("oc_history", "Historical studies", choices={"homog": "3 x 100, same rate", "hetero": "3 x 100, spread +-0.05"}),
-                       ui.p("Synthetic data with known truth; 1,000 replicates per cell. These numbers describe the methods, not the observed trial.", class_="meta"), width=300),
+            ui.sidebar(ui.input_select("oc_endpoint", "Endpoint", choices={"binary": "binary (grid_v1)", "continuous": "continuous (continuous_v1)"}),
+                       ui.panel_conditional("input.oc_endpoint === 'binary'",
+                           ui.input_select("oc_metric", "Metric", choices={k: k.replace("_", " ") for k in OC_METRICS}),
+                           ui.input_select("oc_effect", "True effect", choices={"0.0": "0 (null: type I error)", "0.15": "+0.15 (power)"}),
+                           ui.input_select("oc_nc", "Current control arm", choices={"30": "n_c = 30", "60": "n_c = 60"}),
+                           ui.input_select("oc_history", "Historical studies", choices={"homog": "3 x 100, same rate", "hetero": "3 x 100, spread +-0.05"}),
+                           ui.p("Synthetic data with known truth; 1,000 replicates per cell; the historical counts are redrawn in every replicate. These numbers describe the methods, not the observed trial.", class_="meta")),
+                       ui.panel_conditional("input.oc_endpoint === 'continuous'",
+                           ui.input_select("oc_c_metric", "Metric", choices={k: k.replace("_", " ").replace("mean ", "") for k in OC_C_METRICS}),
+                           ui.input_select("oc_c_effect", "True effect", choices={"0.0": "0 (null: type I error)", "0.4": "0.4 SD (power)"}),
+                           ui.input_select("oc_c_nc", "Current control arm", choices={"20": "n_c = 20", "50": "n_c = 50"}),
+                           ui.input_select("oc_c_history", "Fixed historical studies", choices=OC_C_HISTORIES),
+                           ui.input_select("oc_c_sd", "Arm SD in the analysis", choices={"sampled": "observed SD (as in practice)", "true": "known SD (benchmark)"}),
+                           ui.p("Synthetic current trials with known truth, 2,000 replicates per cell; effect 0.4 SD for power. The historical studies are FIXED (one realised history), so every number is conditional on that history. Homogeneous: means 49/50/51; heterogeneous: 47/50/53 (3 x 100, SD 10); Crohn: RBesT's 6 placebo arms, lower is better. The known-SD benchmark covers the homogeneous history. These numbers describe the methods, not the observed trial.", class_="meta")),
+                       width=300),
             ui.output_ui("oc_head"), ui.output_ui("oc_kpis"),
             ui.layout_columns(_card("Metric against the historical shift — one line per configuration, error bars = Monte Carlo SE", ui.output_ui("oc_plot")),
                               _card("Selected cell", ui.output_ui("oc_table")), col_widths=(8, 4)),
             ui.output_ui("oc_pscl"),
             ui.accordion(ui.accordion_panel("How the grid was produced, and how to run a new one",
-                ui.markdown("`python scripts/make_oc_grid.py --reps 1000` writes the scenario specs; on Rockfish `sbatch --array=1-40%40 --export=ALL,SPEC_DIR=examples/oc_full/specs,OUT_DIR=/scratch4/yxu70/$USER/borrowing-oc/grid_v2 rockfish/oc_array.slurm` runs one scenario per task (about 10 minutes each); `python scripts/collect_oc.py grid_v2` fetches the results, writes the CSV this page reads and the figures. The simulator `engines/exec/simulate.R` runs the same engines as the observed-data analyses, with identical replicate datasets for every configuration.")), open=False),
+                ui.markdown("Binary (grid_v1, historical counts redrawn in every replicate): `python scripts/make_oc_grid.py --reps 1000 --history-mode redraw` writes the scenario specs; on Rockfish `sbatch --array=1-40%40 --export=ALL,SPEC_DIR=examples/oc_full/specs,OUT_DIR=/scratch4/yxu70/$USER/borrowing-oc/grid_v2 rockfish/oc_array.slurm` runs one scenario per task (about 10 minutes each); `python scripts/collect_oc.py grid_v2` fetches the results, writes the CSV this page reads and the figures.\n\n"
+                            "Continuous (continuous_v1, fixed history; docs/design/OC_CONTINUOUS.md): `python scripts/make_oc_grid_continuous.py --out <job>/specs` writes one spec bundle (208 scenarios), `Rscript engines/exec/prefit_map.R` fits each history's MAP prior once, `rockfish/oc_bundle.slurm` runs four scenarios per array task, and `python scripts/collect_oc.py continuous_v1` collects them.\n\n"
+                            "The simulator `engines/exec/simulate.R` sends every replicate through the same dispatcher and engines as an observed-data analysis, with identical replicate datasets and random numbers for every configuration.")), open=False),
         )),
     ui.nav_panel("Export",
         ui.output_ui("export_head"),
@@ -875,8 +898,16 @@ def server(input, output, session):
         ps = _pssam_results(); req(ps)
         return plotly_html(smd_fig(ps[0]["borrowing"]["ps_diagnostics"]))
 
-    # ---- Simulations (task 3.6) ------------------------------------------------------------------------------
+    # ---- Simulations (task 3.6; continuous grid 2026-10-27) ----------------------------------------------------
+    def _oc_continuous() -> bool:
+        return input.oc_endpoint() == "continuous"
+
     def _oc_sub():
+        if _oc_continuous():
+            req(OC_C_DF is not None)
+            d = OC_C_DF
+            return d[(d.n_control == int(input.oc_c_nc())) & (d.history == input.oc_c_history()) & (d.current_sd == input.oc_c_sd())
+                     & (d.effect_sd.round(2) == round(float(input.oc_c_effect()), 2))]
         req(OC_DF is not None)
         df = OC_DF[(OC_DF.n_control == int(input.oc_nc())) & (OC_DF.history == input.oc_history()) & (OC_DF.effect.round(2) == round(float(input.oc_effect()), 2))]
         return df
@@ -884,13 +915,41 @@ def server(input, output, session):
     @render.ui
     def oc_head():
         chips = [pill("simulation — synthetic truth", "warn", dot=True), pill("kept apart from observed-data results", "muted")]
-        if OC_DF is not None:
-            chips += [pill(f"{OC_DF.scenario.nunique()} scenarios", "info"), pill(f"{int(OC_DF.reps.min())} replicates per cell", "info"), pill(f"{OC_DF.config.nunique()} configurations", "info")]
-        return page_head("Operating characteristics", "How the methods behave when the truth is known",
-                         "Type I error, power, coverage and error of every configuration across historical shifts, from the simulation grid run on the cluster.", *chips)
+        d = OC_C_DF if _oc_continuous() else OC_DF
+        if d is not None:
+            chips += [pill(f"{d.scenario.nunique()} scenarios", "info"), pill(f"{int(d.reps.min()):,} replicates per cell", "info"), pill(f"{d.config.nunique()} configurations", "info")]
+            if _oc_continuous():
+                chips.append(pill("fixed history: results are conditional on it", "warn"))
+        lead = ("Continuous endpoint: type I error, power, coverage, error and borrowing of every configuration against the drift between the fixed history and the current control, from the cluster grid."
+                if _oc_continuous() else "Type I error, power, coverage and error of every configuration across historical shifts, from the simulation grid run on the cluster.")
+        return page_head("Operating characteristics", "How the methods behave when the truth is known", lead, *chips)
+
+    def _oc_kpis_continuous():
+        df = _oc_sub(); eff = float(input.oc_c_effect()); label = "type I error" if eff == 0 else "power"
+        if df.empty:
+            return empty("No scenarios for this selection", "The known-SD benchmark covers the homogeneous history only.")
+        def cell(cfg, drift):
+            v = df[(df.config == cfg) & (df.hist_shift_sd.round(3) == drift)]
+            return v.iloc[0] if len(v) else None
+        nb = cell("no_borrow", 0.0); fp = cell("full_pool", -0.5)
+        adaptive = df[df.method.isin(["RMAP", "SAM"]) & df.rejection_rate.notna()]
+        if eff != 0:
+            adaptive = adaptive[adaptive.hist_shift_sd.round(3) == 0.0]
+        pick = adaptive.sort_values("rejection_rate").iloc[-1] if len(adaptive) else None   # eff 0: largest over the drifts; else highest at drift 0
+        return ui.layout_columns(
+            kpi(f"No borrowing, drift 0 — {label}", f"{nb.rejection_rate:.3f}" if nb is not None else "—", f"MC SE {nb.rejection_rate_mc_se:.3f}" if nb is not None else "", "ink"),
+            kpi(f"Full pooling, history 0.5 SD worse — {label}", f"{fp.rejection_rate:.3f}" if fp is not None else "—", "static borrowing against a history that favours the treatment", "accent2"),
+            kpi("Largest type I error of RMAP / SAM over the drifts" if eff == 0 else "Highest power of RMAP / SAM at drift 0",
+                f"{pick.rejection_rate:.3f}" if pick is not None else "—", f"{pick.config}, drift {pick.hist_shift_sd:+.3f} SD" if pick is not None else "", "accent" if eff == 0 else "ok"),
+            kpi("Failed fits in this grid", f"{int(OC_C_DF.failed.sum())}", f"of {int(OC_C_DF.attempted.sum()):,} fits", "ok" if int(OC_C_DF.failed.sum()) == 0 else "accent2"),
+            col_widths=(3, 3, 3, 3))
 
     @render.ui
     def oc_kpis():
+        if _oc_continuous():
+            if OC_C_DF is None:
+                return empty("No continuous simulation results found", f"Expected {OC_C_PATH.relative_to(REPO_ROOT)}; run scripts/collect_oc.py continuous_v1 after the cluster grid.")
+            return _oc_kpis_continuous()
         if OC_DF is None:
             return empty("No simulation results found", f"Expected {OC_PATH.relative_to(REPO_ROOT)}; run scripts/collect_oc.py after the cluster grid.")
         df = _oc_sub(); eff = float(input.oc_effect())
@@ -909,6 +968,13 @@ def server(input, output, session):
 
     @render.ui
     def oc_plot():
+        if _oc_continuous():
+            df = _oc_sub(); metric = input.oc_c_metric(); ylab, ref = OC_C_METRICS[metric]
+            if df.empty:
+                return empty("No scenarios for this selection", "The known-SD benchmark covers the homogeneous history only.")
+            if metric == "rejection_rate" and float(input.oc_c_effect()) != 0:
+                ref = None
+            return plotly_html(oc_metric_fig(df, metric, ylab, ref, x="hist_shift_sd", xtitle=OC_C_XTITLE))
         df = _oc_sub(); metric = input.oc_metric(); ylab, ref = OC_METRICS[metric]
         if metric == "rejection_rate" and float(input.oc_effect()) != 0:
             ref = None
@@ -916,6 +982,18 @@ def server(input, output, session):
 
     @render.ui
     def oc_table():
+        if _oc_continuous():
+            df = _oc_sub(); metric = input.oc_c_metric()
+            if df.empty:
+                return None
+            # four drifts where the methods differ most, in ascending order (the card is narrow; the figure has all 13)
+            cols = [c for c in (-0.5, -0.25, 0.0, 0.25) if (df.hist_shift_sd.round(3) == c).any()]
+            piv = df.assign(d=df.hist_shift_sd.round(3)).pivot_table(index="config", columns="d", values=metric, sort=False)[cols]
+            rows = [[ui.span(cfg, class_="mono"), *[f"{piv.loc[cfg, c]:.3f}" for c in cols]] for cfg in piv.index]
+            return ui.div(table(rows, ["configuration", *[f"{c:+g}" for c in cols]], ["", *["num"] * len(cols)]),
+                          ui.p(f"{metric.replace('_', ' ')} by drift (SDs; negative = history worse than the current control); n_c = {input.oc_c_nc()}, "
+                               f"{OC_C_HISTORIES[input.oc_c_history()]}, true effect {float(input.oc_c_effect()):g} SD, "
+                               f"{'observed' if input.oc_c_sd() == 'sampled' else 'known'} arm SD. The figure has all 13 drifts from -1 to +1 SD.", class_="meta", style="margin-top:.5rem"))
         df = _oc_sub(); metric = input.oc_metric()
         piv = df.pivot_table(index="config", columns="hist_shift", values=metric).round(3)
         rows = [[ui.span(cfg, class_="mono"), *[f"{piv.loc[cfg, c]:.3f}" for c in piv.columns]] for cfg in piv.index]
@@ -924,7 +1002,7 @@ def server(input, output, session):
 
     @render.ui
     def oc_pscl():
-        if OC_PSCL_DF is None:
+        if OC_PSCL_DF is None or _oc_continuous():   # the PSCL simulation is binary
             return None
         df = OC_PSCL_DF
         def num(x, fmt):

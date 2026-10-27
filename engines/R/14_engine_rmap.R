@@ -1,6 +1,29 @@
 # Meta-analytic-predictive prior (RBesT): gMAP -> automixfit -> (robustify) -> postmix.
 
-fit_map_mixture <- function(hc, params, execution) {
+# Fixed-history simulation (R/23_simulate.R): the MAP prior depends on the historical data only, so the simulator
+# memoises the fit per (endpoint, study-level history, MAP settings) and reuses it across replicates and configurations.
+# Inactive unless options(borrowengines.map_cache = <environment>) is set: an analysis always fits its own MAP prior.
+# An entry records the seed it was fitted with and its key; a frozen cache (a prefit file loaded by the simulator,
+# exec/prefit_map.R) refuses to fit a prior it does not hold.
+map_fit_cached <- function(key, fit, seed = NULL) {
+  cache <- getOption("borrowengines.map_cache")
+  if (!is.environment(cache)) return(fit())
+  k <- paste(deparse(key, control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = "")
+  if (!exists(k, envir = cache, inherits = FALSE)) {
+    if (isTRUE(cache$.frozen)) stop("this history and these MAP settings are not in the prefit MAP cache (exec/prefit_map.R)", call. = FALSE)
+    v <- fit(); v$cache_key <- key; v$fit_seed <- seed
+    assign(k, v, envir = cache)
+  }
+  get(k, envir = cache, inherits = FALSE)
+}
+
+map_settings <- function(params, keys) setNames(lapply(keys, function(k) params[[k]]), keys)
+
+fit_map_mixture <- function(hc, params, execution)
+  map_fit_cached(list("binomial", hc, map_settings(params, c("tau_prior", "n_components", "mcmc", "beta_prior_sd"))),
+                 function() fit_map_mixture_uncached(hc, params, execution), execution$seed)
+
+fit_map_mixture_uncached <- function(hc, params, execution) {
   need_package("RBesT"); need_package("rstan")
   tau <- params$tau_prior %||% list(dist = "HalfNormal", scale = 0.5)
   Nc <- as.integer(params$n_components %||% 3)

@@ -43,8 +43,10 @@ engine_<id> <- function(dataset, params, estimand, execution, rules = list())
     endpoint a normal mixture `{weight, mean, sd}`, docs/design/CONTINUOUS_ENDPOINT.md).
   - `engine = engine_meta("<name>", "<package>", "<function>")` so the package version lands in provenance.
   - Use `need_package("pkg")` for optional packages; use `set.seed(execution$seed)` before anything stochastic.
-- Register the method id in the dispatcher `engines/R/90_run.R` (`switch(cfg$method_id, ...)`) and in the simulation
-  runner `engines/exec/simulate.R` (`engine_for`), so operating characteristics can include it.
+- Register the method id in the dispatcher `engines/R/90_run.R` (`switch(cfg$method_id, ...)`; for a continuous engine
+  also `CONTINUOUS_METHODS`). The simulation runner (`engines/R/23_simulate.R`, CLI `engines/exec/simulate.R`) sends
+  every replicate through `run_configuration()`, so operating characteristics can include the method as soon as the
+  dispatcher runs it: add a configuration to the grid generator (`scripts/make_oc_grid.py`, `scripts/make_oc_grid_continuous.py`).
 
 ## 2. Describe it in the register (Python reads this; the agent reads this)
 
