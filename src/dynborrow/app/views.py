@@ -210,7 +210,7 @@ def weights_png_uri(results: list[dict]) -> str:
 # ---- interactive figures (plotly, rendered through shinywidgets) ---------------------------------------------------
 _FONT = dict(family="IBM Plex Sans, system-ui, sans-serif", size=12, color="#15213B")
 _METHOD_COLORS = {"NO_BORROW": "#6B7280", "FULL_POOL": "#111827", "PP_FIXED": "#9CA3AF", "NPP": "#1F5FA8", "RMAP": "#C7612B", "SAM": "#2F855A",
-                  "TEST_THEN_POOL": "#B7791F", "COMMENSURATE": "#7C3AED", "DISCOUNT_PRIOR": "#DB2777", "PSCL": "#0E7490"}
+                  "TEST_THEN_POOL": "#B7791F", "COMMENSURATE": "#7C3AED", "DISCOUNT_PRIOR": "#DB2777", "PSCL": "#0E7490", "PS_SAM": "#4D7C0F"}
 
 
 def _style(fig: go.Figure, height: int, title: str | None = None) -> go.Figure:
@@ -382,8 +382,12 @@ def ps_hist_fig(diag: dict) -> go.Figure:
         fig.add_vline(x=st["ps_lower"], line=dict(color="#9CA3AF", dash="dot", width=1))
     if diag.get("strata"):
         fig.add_vline(x=diag["strata"][-1]["ps_upper"], line=dict(color="#9CA3AF", dash="dot", width=1))
+    for x in h.get("trim") or []:   # PS-SAM: the trimming range of the external controls
+        fig.add_vline(x=x, line=dict(color="#B42318", dash="dash", width=1))
     fig.update_layout(barmode="overlay", bargap=0.02)
-    fig.update_xaxes(title="propensity score (probability of being in the current trial); dotted lines = stratum boundaries"); fig.update_yaxes(title="patients")
+    fig.update_xaxes(title="propensity score P(current control | x); dashed lines = trimming range" if h.get("trim")
+                     else "propensity score (probability of being in the current trial); dotted lines = stratum boundaries")
+    fig.update_yaxes(title="patients")
     return _style(fig, 330)
 
 
@@ -391,8 +395,12 @@ def smd_fig(diag: dict) -> go.Figure:
     rows = (diag.get("smd") or {}).get("rows") or []
     thr = (diag.get("thresholds") or {}).get("abs_smd", 0.1)
     fig = go.Figure()
-    for key, name, col, sym in (("before", "before trimming", "#9CA3AF", "circle"), ("after_trimming", "after trimming", "#C7612B", "diamond"), ("within_strata", "within strata (pooled)", "#2F855A", "square")):
-        fig.add_trace(go.Scatter(x=[abs(r[key]) for r in rows], y=[r["covariate"] for r in rows], mode="markers", name=name, marker=dict(size=11, color=col, symbol=sym),
+    # PSCL rows carry within_strata, PS-SAM rows after_weighting; a missing SMD (constant covariate) is left out
+    for key, name, col, sym in (("before", "before trimming", "#9CA3AF", "circle"), ("after_trimming", "after trimming", "#C7612B", "diamond"),
+                                ("within_strata", "within strata (pooled)", "#2F855A", "square"), ("after_weighting", "after PS weighting", "#2F855A", "triangle-up")):
+        if not any(key in r for r in rows):
+            continue
+        fig.add_trace(go.Scatter(x=[abs(r[key]) if r.get(key) is not None else None for r in rows], y=[r["covariate"] for r in rows], mode="markers", name=name, marker=dict(size=11, color=col, symbol=sym),
                                  hovertemplate=f"{name}<br>%{{y}}: |SMD| %{{x:.3f}}<extra></extra>"))
     fig.add_vline(x=thr, line=dict(color="#B42318", dash="dash", width=1), annotation_text=f"threshold {thr}", annotation_position="top", annotation_font=dict(size=10, color="#B42318"))
     fig.update_xaxes(title="absolute standardised mean difference, external vs current control", rangemode="tozero"); fig.update_yaxes(autorange="reversed")

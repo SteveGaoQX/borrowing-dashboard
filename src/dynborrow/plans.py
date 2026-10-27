@@ -10,11 +10,13 @@ from .provenance import dataset_hash
 def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float = 0.5, robust_weight: float = 0.2,
                  seed: int = 20261020, n_draws: int = 20000, plan_id: str | None = None, request_text: str | None = None,
                  include_sensitivity: bool = True, status: str = "draft", dataset_dir: Path | None = None) -> dict:
-    """Anchors + fixed PP + NPP + rMAP + SAM on the same estimand, with a superiority rule and an a0 sensitivity grid.
+    """Anchors + fixed PP + NPP + rMAP + SAM on the same estimand, with a superiority rule and an a0 sensitivity grid; with
+    participant-level records also PSCL and PS-SAM (RWD_lang defaults, codebase/methods/B4_ps_sam/HYPERPARAMS.md).
 
     Binary: rates and the risk difference with Beta(1, 1) priors; clinical_margin defaults to 0.15. Continuous
     (docs/design/CONTINUOUS_ENDPOINT.md): means and the mean difference with flat normal priors N(0, (100 sigma_ref)^2),
-    sigma_ref = current-control sd; clinical_margin defaults to half of sigma_ref; NPP has no continuous engine yet."""
+    sigma_ref = current-control sd; clinical_margin defaults to half of sigma_ref; NPP has no continuous engine yet; PS-SAM
+    keeps its own default delta, 0.2 sigma_ref."""
     if dataset["endpoint"]["type"] == "continuous":
         return _example_plan_continuous(dataset, clinical_margin, a0, robust_weight, seed, n_draws, plan_id, request_text,
                                         include_sensitivity, status, dataset_dir)
@@ -40,6 +42,9 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
         cfgs.append({"config_id": f"pscl_a{a_total}", "method_id": "PSCL", "role": "comparator", "params": {"total_borrow": a_total},
                      "label": f"PS-integrated composite likelihood (A = {a_total})",
                      "rationale": "Propensity-score stratified borrowing of a prespecified number of external patients' worth of information (80% of the current control arm)."})
+        cfgs.append({"config_id": "ps_sam", "method_id": "PS_SAM", "role": "comparator", "params": {"delta": clinical_margin},
+                     "label": f"PS-SAM prior (delta = {clinical_margin})",
+                     "rationale": "Propensity-score-weighted external controls (trim [0.1, 0.9], scaled to their Kish effective sample size) as the informative part of a SAM prior; data-dependent weight from a likelihood-ratio test at the clinical margin."})
     plan = {
         "schema_version": "0.1", "plan_id": plan_id or f"example-{dataset['dataset_id']}",
         "request": {"text": request_text or "Example plan: compare the executable borrowing methods against the anchors on the same estimand.",
@@ -84,6 +89,9 @@ def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: f
         cfgs.append({"config_id": f"pscl_a{a_total}", "method_id": "PSCL", "role": "comparator", "params": {"total_borrow": a_total},
                      "label": f"PS-integrated composite likelihood (A = {a_total})",
                      "rationale": "Propensity-score stratified borrowing of a prespecified number of external patients' worth of information (80% of the current control arm)."})
+        cfgs.append({"config_id": "ps_sam", "method_id": "PS_SAM", "role": "comparator", "params": {},
+                     "label": "PS-SAM prior (delta = 0.2 current-control sd, default)",
+                     "rationale": "Propensity-score-weighted external controls (trim [0.1, 0.9], scaled to their Kish effective sample size) as the informative part of a SAM prior; data-dependent weight from a likelihood-ratio test at delta = 0.2 current-control SDs (default, the RWD_lang setup)."})
     return {
         "schema_version": "0.1", "plan_id": plan_id or f"example-{dataset['dataset_id']}",
         "request": {"text": request_text or "Example plan: compare the executable borrowing methods against the anchors on the same estimand.",

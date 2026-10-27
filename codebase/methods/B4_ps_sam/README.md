@@ -1,6 +1,8 @@
 # B4 — PS-integrated self-adapting mixture prior (PS-SAM)
 
-Register id: `PS_SAM` (status `deferred`, binary) in `src/dynborrow/register/methods.yaml`.
+Register id: `PS_SAM` (status `ready` since 2026-10-27, binary and continuous) in `src/dynborrow/register/methods.yaml`;
+platform engine `engines/R/23_engine_ps_sam.R`; defaults = the RWD_lang setup, recorded in `HYPERPARAMS.md`; design note
+`docs/design/PS_SAM.md`.
 Review row B4 of `stat_ai/borrowing_review/borrowing_methods_table.md` (ref [32] Zhao, Yang, Laird, Chen & Yuan 2025;
 SAM itself is row A8c, ref [31] Yang et al. 2023).
 
@@ -16,7 +18,8 @@ so borrowing shrinks automatically when the current controls disagree with the P
 | # | Name | Kind | Version: snapshot / CRAN now / loaded here | URL (curl -sI, 2026-10-19) | Endpoints | Where saved |
 |---|---|---|---|---|---|---|
 | 1 | SAMprior `PS_prior` (→ `PS_prior.beta`, `PS_prior.norm`) + `SAM_weight` + `SAM_prior` (+ RBesT `postmix`) | cran; authors of [31][32] | 3.0.0 (commit 903e2e3, 2026-04-27) / 3.0.0 (2026-04-27) / **3.0.0** (engines renv) | https://github.com/pengyang0411/SAMprior (200) · https://cran.r-project.org/package=SAMprior (303 → CRAN page) | binary, continuous | `codebase/packages/SAMprior` |
-| 2 | Platform SAM engine `engines/R/15_engine_sam.R::engine_sam_samprior` (SAM step only; informative prior from aggregate counts or a MAP prior, no PS step) | in-house | borrowengines 0.1.0 | `engines/R/15_engine_sam.R` | binary | `engines/` |
+| 2 | Platform PS-SAM engine `engines/R/23_engine_ps_sam.R::engine_ps_sam` (calls #1 as RWD_lang did, plus PS diagnostics; register `PS_SAM` ready, 2026-10-27) | in-house | borrowengines 0.1.0 | `engines/R/23_engine_ps_sam.R` | binary, continuous | `engines/` |
+| 3 | Platform SAM engine `engines/R/15_engine_sam.R::engine_sam_samprior` (SAM step only; informative prior from aggregate counts or a MAP prior, no PS step) | in-house | borrowengines 0.1.0 | `engines/R/15_engine_sam.R` | binary, continuous | `engines/` |
 
 The SAMprior Shiny app (https://trialdesign.org, 200) is not code. No other PS-SAM implementation was found by the
 review. Snapshot and loaded SAMprior are identical (every function deparsed and compared, 2026-10-19). Supporting
@@ -24,9 +27,11 @@ packages loaded here: MatchIt 4.8.1, RBesT 1.12.0 (engines renv).
 
 ## What we use and why
 
-SAMprior 3.0.0 — the authors' implementation and the only one with the PS step. The platform SAM engine (#2) already
-reproduces `SAM_weight` and the conjugate mixture posterior (engines `test-package-engines.R`, `test-reference-runs.R`),
-so a future `PS_SAM` adapter only needs to swap in `PS_prior`'s informative prior.
+SAMprior 3.0.0 — the authors' implementation and the only one with the PS step — through the platform engine (#2), which
+calls it the way Steve and Lang Lang did in RWD_lang (Steve's decision, 2026-10-27; every default with its source line in
+`HYPERPARAMS.md`). `engines/tests/testthat/test-ps-sam.R` checks it: the smoke-test numbers below come out of the engine,
+the PS prior equals an independent glm / trimming / Kish recomputation, the SAM weight the closed-form LRT, continuous
+results the direct package calls, and RWD_lang's own block is reproduced on one of its simulated datasets to 1e-10.
 
 ## Smoke test
 
@@ -62,10 +67,12 @@ independent glm / trimming / Kish recomputation exactly; Matching gives Beta(25,
 
 ## TODOs
 
+- Operating characteristics of PS-SAM by simulation, binary and continuous, including trim [0.1, 0.9] vs [0.01, 0.99]
+  (not run yet; the weight depends on the data).
 - T5-7 survival PS-SAM (exponential), internal acceptance: unit weights reduce to plain SAM; perfect balance equals the
   unweighted fit; w → 0 under extreme conflict and → 1 under full compatibility.
-- Continuous smoke run (`PS_prior.norm`; e.g. the package's `PS_SAM_data$Y_continuous`).
 - Reproduce a Zhao 2025 simulation table (paper settings to be read) and calibrate the decision cutoff
   (`calibrate_cutoff_bin_2arm`) under the platform's one-decision-rule convention.
-- Confirm with the authors whether the missing Beta(1, 1) initial prior in `PS_prior.beta` is intended.
-- Engine adapter for register entry `PS_SAM` (deferred).
+- Whether the missing Beta(1, 1) initial prior in `PS_prior.beta` is intended stays open (no contact with the authors
+  without Steve's OK); the platform follows the code and refuses the all-0 / all-1 case.
+- Done 2026-10-27: continuous check (engine tests, instead of a separate smoke run) and the engine adapter (`PS_SAM` ready).

@@ -90,6 +90,12 @@ def test_continuous_stage3_register_parameters_equal_engine_reads():
                          ("20_engine_discount_prior.R", "discount_params")) == _schema_params("DISCOUNT_PRIOR", "continuous")
 
 
+def test_ps_sam_register_parameters_equal_engine_reads():
+    # one engine function for both endpoints; the two schemas name the same three parameters
+    reads = _engine_reads(("23_engine_ps_sam.R", "engine_ps_sam"))
+    assert reads == _schema_params("PS_SAM") == _schema_params("PS_SAM", "continuous") == {"delta", "trim", "nf_prior"}
+
+
 def test_continuous_robust_mean_is_free_and_binary_names_are_refused():
     reg = MethodRegister()
     assert reg.validate_params("RMAP", {"robust_mean": -50}, "continuous")["robust_mean"] == -50

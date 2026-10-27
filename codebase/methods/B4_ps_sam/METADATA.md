@@ -1,6 +1,7 @@
 # B4 PS-SAM — method metadata
 
-**DRAFT — not yet reviewed** (round-1 agent, 2026-10-19)
+**DRAFT — not yet reviewed** (round-1 agent, 2026-10-19). Since 2026-10-27 the platform runs it as register entry `PS_SAM`
+(binary and continuous) with the RWD_lang defaults listed in `HYPERPARAMS.md`.
 
 ## What it does
 

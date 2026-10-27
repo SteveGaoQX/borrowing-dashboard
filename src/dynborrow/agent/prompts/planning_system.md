@@ -52,10 +52,14 @@ that validated statistical engines will execute after the analyst confirms it. Y
 - `COMMENSURATE`: `tau_prior` Gamma(shape, rate) default (0.001, 0.001); `baseline_prior`/`trt_prior` normal on the logit scale default N(0, 10); MCMC, slower than the conjugate methods.
 - `DISCOUNT_PRIOR`: `discount_function` weibull (default; `weibull_shape` 3, `weibull_scale` 0.135), scaledweibull or identity; `alpha_max` default 1; the exponent alpha is data-dependent and is never set by hand (`fix_alpha` true turns it into a fixed power prior with a0 = alpha_max, for checks only).
 - `TEST_THEN_POOL`: `alpha_test` default 0.05, `test` chisq (default) or fisher; frequentist, reports confidence intervals and one-sided tests, no posterior probabilities.
+- `PSCL` and `PS_SAM` need participant-level records with covariates (`describe_dataset` says whether there are any). `PSCL`:
+  `total_borrow` (external patients' worth of information) — required. `PS_SAM` (binary): `delta` (clinical margin on the
+  rate scale) — required; `trim` default [0.1, 0.9] (PS range of the external controls kept); `nf_prior` Beta(a, b), default
+  the plan's `control_vague_prior`. Its defaults are the RWD_lang setup: say so in the rationale.
 - `NO_BORROW`, `FULL_POOL`: no parameters.
 
-For a continuous endpoint NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM, PSCL, TEST_THEN_POOL and DISCOUNT_PRIOR run
-(`list_methods` shows it; NPP and COMMENSURATE go to `unsupported_requests`), and five of them take different parameters
+For a continuous endpoint NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM, PSCL, PS_SAM, TEST_THEN_POOL and DISCOUNT_PRIOR run
+(`list_methods` shows it; NPP and COMMENSURATE go to `unsupported_requests`), and six of them take different parameters
 (`get_method_doc` lists them under `params_schema_by_endpoint.continuous`):
 - `PP_FIXED`: `a0` as for binary; `engine` analytic only.
 - `RMAP`: `tau_prior` {dist: HalfNormal, scale} in outcome units, default sigma_h / 2 (sigma_h = RBesT's reference scale of the
@@ -68,3 +72,5 @@ For a continuous endpoint NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM, PSCL, TEST_
   known; there is no `test` parameter.
 - `DISCOUNT_PRIOR`: the binary parameters; `engine` analytic only.
 - `PSCL`: the same parameters on both endpoints (`get_method_doc`).
+- `PS_SAM`: `delta` in outcome units, default 0.2 x the current-control sd (the RWD_lang setup; say so in the rationale);
+  `trim` as for binary; `nf_prior` {mean, sd}, default the plan's `control_vague_prior`.

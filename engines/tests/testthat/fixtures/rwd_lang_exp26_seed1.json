@@ -1,0 +1,70 @@
+{
+  "schema_version": "0.1",
+  "dataset_id": "rwd_lang_exp26_seed1",
+  "title": "RWD_lang exp 26, seed 1, nc = 100, X shift, no Y shift, treatment effect 0.1 (one simulated dataset)",
+  "endpoint": {
+    "type": "continuous",
+    "name": "Y",
+    "definition": "simulated continuous outcome (RWD_lang sim_data, exp 26)",
+    "direction": "higher_is_better"
+  },
+  "design": {
+    "arms": 2,
+    "randomized": true
+  },
+  "current": {
+    "treatment": {
+      "n": 200,
+      "mean": 0.184971330957297,
+      "sd": 0.601553615493668
+    },
+    "control": {
+      "n": 100,
+      "mean": 0.0741983489894453,
+      "sd": 0.627464160900445
+    }
+  },
+  "historical": [
+    {
+      "study_id": "EXT",
+      "arm": "control",
+      "n": 400,
+      "mean": 0.373624354478307,
+      "sd": 0.628598134258543,
+      "endpoint_definition_matches": true,
+      "source": "simulated external controls (RWD_lang sim_data)"
+    }
+  ],
+  "participant_level": {
+    "path": "rwd_lang_exp26_seed1.participants.csv",
+    "format": "csv",
+    "columns": {
+      "id": "id",
+      "source": "source",
+      "arm": "arm",
+      "outcome": "outcome",
+      "covariates": [
+        "X",
+        "X_cat"
+      ]
+    }
+  },
+  "provenance": {
+    "source": "synthetic",
+    "created_at": "2026-10-27",
+    "reference": "rockfish:~/research_project/RWD_lang (commit 98dd9b79), R/func/experiment_sim_data/26/sim_data_func.R: sim_data(seed = 1, nt = 200, nc = 100, ne = 400, treat = TRUE, x_shift = TRUE, y_shift = FALSE)",
+    "notes": "Fixture for the PS_SAM engine test: the outputs of RWD_lang's PS_SAM block on these data are in rwd_lang_exp26_seed1.expected.json",
+    "truth": {
+      "mean_control": 0.09,
+      "mean_treatment": 0.19,
+      "mean_difference": 0.1,
+      "historical_mean": [
+        0.46
+      ],
+      "sigma": 0.5,
+      "estimand": "marginal outcome means over the trial covariate distribution",
+      "method": "closed form: Y = 0.5 X + 0.3 X_cat + 0.1 Z + N(0, 0.5^2); trial X ~ N(0, 0.5^2), X_cat ~ Bernoulli(0.3); external X ~ N(0.5, 0.5^2), X_cat ~ Bernoulli(0.7)",
+      "scenario": "RWD_lang exp 26 cell nc100_nt200_ne400_X_shift_T_Y_shift_F_treat_T, seed 1"
+    }
+  }
+}

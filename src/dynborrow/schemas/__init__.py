@@ -77,7 +77,7 @@ def dataset_semantic_issues(ds: dict) -> tuple[list[str], list[str]]:
     if not ds["historical"]:
         warnings.append("no historical studies: only NO_BORROW is applicable")
     if ds.get("participant_level") is None:
-        warnings.append("no participant-level data: covariate-aware routes (PSCL) unavailable")
+        warnings.append("no participant-level data: covariate-aware routes (PSCL, PS_SAM) unavailable")
     return errors, warnings
 
 

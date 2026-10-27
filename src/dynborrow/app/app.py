@@ -43,13 +43,13 @@ DEFAULT_REQUESTS = {
 SENS_PARAMS = {"PP_FIXED": {"a0": (0.0, 1.0, 0.05, "discount a0")}, "RMAP": {"robust_weight": (0.0, 1.0, 0.05, "robust (vague) weight")},
                "SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")}, "TEST_THEN_POOL": {"alpha_test": (0.005, 0.3, 0.005, "test level alpha")},
                "DISCOUNT_PRIOR": {"alpha_max": (0.0, 1.0, 0.05, "alpha_max"), "weibull_scale": (0.05, 0.5, 0.005, "Weibull scale")},
-               "PSCL": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}}
+               "PSCL": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}, "PS_SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")}}
 
 
 def sens_params(method_id: str, ds: dict | None) -> dict:
-    """Slider parameters of one method on this dataset. SAM's delta is on the outcome scale, so for a continuous endpoint
-    its range comes from the current-control sd: 0.05 to 1.5 sd in steps of 0.05 sd."""
-    if method_id == "SAM" and ds and ds["endpoint"]["type"] == "continuous":
+    """Slider parameters of one method on this dataset. The delta of SAM and PS-SAM is on the outcome scale, so for a
+    continuous endpoint its range comes from the current-control sd: 0.05 to 1.5 sd in steps of 0.05 sd."""
+    if method_id in ("SAM", "PS_SAM") and ds and ds["endpoint"]["type"] == "continuous":
         step = float(f"{float(ds['current']['control']['sd']) / 20:.2g}")
         return {"delta": (step, round(30 * step, 10), step, "clinical margin delta (outcome units)")}
     return SENS_PARAMS.get(method_id, {})
@@ -588,6 +588,7 @@ def server(input, output, session):
             _card("Borrowing weights", ui.output_ui("w_plot")),
             _card("Sensitivity — vary one parameter of a configuration, re-run on the same data, compare", ui.output_ui("sens_controls"), ui.output_ui("sens_view")),
             ui.output_ui("pscl_card"),
+            ui.output_ui("pssam_card"),
             _card("Aligned estimates — interval types, weight and ESS definitions are labelled, never pooled", ui.output_data_frame("results_grid")),
             ui.accordion(ui.accordion_panel("Provenance (package versions, seeds, hashes, execution site)", ui.output_code("provenance")), open=False))
 
@@ -657,7 +658,7 @@ def server(input, output, session):
             return empty("Run a plan first", "Then pick a configuration and a parameter to vary here.")
         cands = _sens_candidates(rec, s.plan)
         if not cands:
-            return empty("No configuration with a slider parameter in this run", "Sliders exist for a0 (power prior), the robust weight (MAP), delta (SAM), alpha (test-then-pool), alpha_max and the Weibull scale (discount prior), A (PSCL).")
+            return empty("No configuration with a slider parameter in this run", "Sliders exist for a0 (power prior), the robust weight (MAP), delta (SAM, PS-SAM), alpha (test-then-pool), alpha_max and the Weibull scale (discount prior), A (PSCL).")
         return ui.layout_columns(
             ui.input_select("sens_cfg", "Configuration", choices={cid: f"{cid} · {c['method_id']}" for cid, c in cands.items()}),
             ui.output_ui("sens_param_ui"), ui.output_ui("sens_range_ui"),
@@ -806,6 +807,47 @@ def server(input, output, session):
     @render.ui
     def smd_plot():
         ps = _pscl_results(); req(ps)
+        return plotly_html(smd_fig(ps[0]["borrowing"]["ps_diagnostics"]))
+
+    # ---- PS-SAM diagnostics: the same PS histogram and balance plot, with the trimming range and the weighted balance ----
+    def _pssam_results():
+        rec = record_rv()
+        return [r for r in (rec.results if rec else []) if r["method_id"] == "PS_SAM" and r["status"] == "ok" and (r.get("borrowing") or {}).get("ps_diagnostics")]
+
+    @render.ui
+    def pssam_card():
+        ps = _pssam_results()
+        if not ps:
+            return None
+        r = ps[0]; d = r["borrowing"]["ps_diagnostics"]; thr = d.get("thresholds", {})
+        trim = d.get("trimming", {}); tf = (trim.get("n_trimmed", 0) / trim["n_external"]) if trim.get("n_external") else 0
+        lo, hi = (trim.get("range") or [float("nan"), float("nan")])[:2]
+        rows = d.get("smd", {}).get("rows", [])
+        worst = max((abs(x["after_weighting"]) for x in rows if x.get("after_weighting") is not None), default=0)
+        before = max((abs(x["before"]) for x in rows if x.get("before") is not None), default=0)
+        wt = d.get("weighting", {}); w = (r["borrowing"].get("weight") or {}).get("value", float("nan"))
+        cd = r["borrowing"].get("conflict_diagnostics") or {}
+        kpis = ui.layout_columns(
+            kpi("External trimmed", f"{trim.get('n_trimmed', 0)} / {trim.get('n_external', 0)}", f"{tf:.0%} with PS outside [{lo:g}, {hi:g}] (threshold {thr.get('trimmed_fraction', 0.2):.0%})", "ok" if tf <= thr.get("trimmed_fraction", 0.2) else "accent2"),
+            kpi("Kish n*", f"{wt.get('kish_ess', float('nan')):.1f}", f"effective size of the {wt.get('n_retained', 0)} PS-weighted external controls", "accent"),
+            kpi("SAM weight", f"{w:.3f}", f"on the PS-weighted prior; likelihood-ratio test at delta = {cd.get('delta', float('nan')):.4g}", "accent"),
+            kpi("Worst |SMD| after weighting", f"{worst:.3f}", f"threshold {thr.get('abs_smd', 0.1)}; before trimming up to {before:.2f}", "ok" if worst <= thr.get("abs_smd", 0.1) else "accent2"),
+            col_widths=(3, 3, 3, 3))
+        h6 = lambda t: ui.h6(t, class_="small", style="text-transform:uppercase;letter-spacing:.08em;font-size:.7rem;color:var(--muted)")
+        return ui.card(ui.card_header(f"Propensity-score diagnostics — {r['config_id']} (PS-SAM): {d.get('ps_model', '')}"),
+                       ui.div(kpis, style="margin-bottom:1rem"),
+                       ui.layout_columns(ui.div(h6("Propensity-score distributions"), ui.output_ui("pssam_hist_plot")),
+                                         ui.div(h6("Covariate balance"), ui.output_ui("pssam_smd_plot")), col_widths=(7, 5)),
+                       ui.p(f"Informative prior: {cd.get('informative_prior', '')}. {wt.get('definition', '')}. {trim.get('note', '')}.", class_="meta", style="margin-top:.6rem"))
+
+    @render.ui
+    def pssam_hist_plot():
+        ps = _pssam_results(); req(ps)
+        return plotly_html(ps_hist_fig(ps[0]["borrowing"]["ps_diagnostics"]))
+
+    @render.ui
+    def pssam_smd_plot():
+        ps = _pssam_results(); req(ps)
         return plotly_html(smd_fig(ps[0]["borrowing"]["ps_diagnostics"]))
 
     # ---- Simulations (task 3.6) ------------------------------------------------------------------------------

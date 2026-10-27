@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-10-27"
 changelog:
+  - "2026-10-27: PS_SAM deferred -> ready (1.0, binary + continuous): SAMprior PS_prior (Weighting) + SAM_weight (LRT) + SAM_prior, participant-level data required (as PSCL); defaults = the RWD_lang setup (codebase/methods/B4_ps_sam/HYPERPARAMS.md, docs/design/PS_SAM.md): PS on every covariate, trim [0.1, 0.9], continuous delta 0.2 x current-control sd, vague component = the plan's control_vague_prior; binary delta required. Evidence under validation_evidence"
   - "2026-10-27: continuous endpoint, stage 3 (docs/design/CONTINUOUS_ENDPOINT.md): TEST_THEN_POOL and DISCOUNT_PRIOR 1.0 -> 1.1 gain endpoints [binary, continuous] with params_schema_by_endpoint.continuous. Test-then-pool: two-sided z-test of the current control mean against the precision-weighted pooled historical mean (arm sds known), pooling = precision-weighted mean of all control arms, Wald z intervals. Discount prior: p_hat in closed form from independent normal posteriors under the control vague prior, control prior = the fixed power prior with a0 = alpha; engine analytic only (bayesDP bdpnormal treats the arm variances as unknown and is the cross-check in the tests). Binary engines and binary results are unchanged"
   - "2026-10-26: continuous endpoint, stage 1 (docs/design/CONTINUOUS_ENDPOINT.md): NO_BORROW, FULL_POOL, PP_FIXED, SAM and PSCL 1.0 -> 1.1, RMAP 1.1 -> 1.2 gain endpoints [binary, continuous]. Arms are {n, mean, sd} with the sd treated as the known sampling SD; estimand mean_control, mean_treatment, mean_difference with normal priors. RMAP and SAM take their continuous parameters from params_schema_by_endpoint.continuous (RBesT gaussian gMAP, unit-information robust component around robust_mean; SAMprior normal methods). Binary engines and binary results are unchanged"
   - "2026-10-25: RMAP 1.0 -> 1.1 (Steve): the engine reads robust_mean and builds the robust component with RBesT robustify(), Beta(2m, 2(1-m)), instead of copying estimand.control_vague_prior; beta_prior_sd (SD of the MAP intercept prior, default 2) added to the RMAP and SAM params_schema; n_components documented as the upper bound of the AIC choice. A robust_mean other than 0.5 gives a Beta parameter below 1, where RBesT refuses the ELIR ESS, so Steve fixed robust_mean at 0.5 for the binary endpoint (schema const; the engine refuses other values too, as a second guard); a continuous endpoint will reopen it. Every saved plan used robust_mean 0.5 and control_vague_prior Beta(1,1), so no saved result changes"
@@ -17,8 +18,8 @@ changelog:
   - "2026-10-17: NPP, RMAP, SAM promoted validation_pending -> ready after the cross-checks listed under validation_evidence"
 endpoint_scope: >
   two-arm. binary (control response rate, risk difference) for every ready method; continuous (control mean, mean
-  difference, arm SD treated as known) for NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM, PSCL, TEST_THEN_POOL and
-  DISCOUNT_PRIOR; survival not yet
+  difference, arm SD treated as known) for NO_BORROW, FULL_POOL, PP_FIXED, RMAP, SAM, PSCL, PS_SAM, TEST_THEN_POOL
+  and DISCOUNT_PRIOR; survival not yet
 status_definitions:
   ready: adapter exists, numerical validation passed with prespecified tolerance, documented assumptions
   validation_pending: adapter exists or package exists, validation evidence incomplete
@@ -320,6 +321,70 @@ methods:
     support_boundaries: [requires participant-level covariates for current and external patients; interval is a frequentist confidence interval, not credible; no decision probabilities; SE ignores PS-estimation uncertainty; total_borrow does not react to prior-data conflict, so run it as a sensitivity grid over A]
     diagnostics_required: [PS overlap plot, standardized mean differences before/after, trimmed counts per stratum, per-stratum lambda_s]
 
+  - method_id: PS_SAM
+    name: PS-integrated self-adapting mixture (PS-SAM) prior
+    family: covariate_aware
+    review_row: B4
+    version: "1.0"
+    status: ready
+    endpoints: [binary, continuous]
+    references:
+      - Zhao, Yang, Laird, Chen, Yuan (2025) PS-SAM: propensity-score-integrated self-adapting mixture prior to dynamically and efficiently borrow information from historical data. J Biopharm Stat 35(6):1067-1082.
+      - Yang, Zhao, Nie, Vallejo, Yuan (2023) SAM: Self-adapting mixture prior to dynamically borrow information from historical data in clinical trials. Biometrics 79:2857-2868.
+    model: >
+      Two steps on participant-level data with SAMprior, the authors' package. (1) Propensity score (PS_prior.beta /
+      PS_prior.norm, ps.method Weighting): logistic regression of current-control membership on every listed covariate
+      (main effects), fitted on the current controls and all external controls (current treated rows left out; several
+      historical studies form one external group); external controls whose PS lies outside trim are dropped, the rest
+      get ATT odds weights e/(1-e) rescaled to sum to Kish's effective sample size n* = (sum w)^2 / sum w^2; informative
+      prior Beta(sum w*y, n* - sum w*y) (binary; the package adds no initial Beta prior) or N(ybar*, s*^2 / n*) with the
+      PS-weighted mean and variance (continuous). (2) SAM: weight w = 1/(1+R) from SAMprior's likelihood-ratio test on the
+      current-control records at margin delta around theta_h = the informative prior's mean; prior w x informative +
+      (1-w) x vague; posterior by RBesT postmix with the current-control records. The defaults are the setup Steve and
+      Lang Lang ran in the RWD_lang study (exp 26/27); codebase/methods/B4_ps_sam/HYPERPARAMS.md gives each one with its
+      source line and SAMprior's own default, docs/design/PS_SAM.md the reasons.
+    weight_definition: sam_data_dependent_weight (computed from the current control data and delta; the PS odds weights and Kish n* are reported in ps_diagnostics and are not this weight)
+    ess_definition: elir / moment / morita of the SAM mixture prior, reported separately (continuous in patients with the PS-weighted external SD); Kish n* of the PS-weighted external controls in ps_diagnostics; cross-method ELIR ESS in the comparison block
+    data_requirements: {historical_studies: ">=1 external source with participant-level records", participant_level: true}
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [delta]
+      properties:
+        delta: {type: number, exclusiveMinimum: 0, maximum: 1, description: "clinically significant difference on the response-rate scale; required, no default: RWD_lang ran continuous data only, so it gives no binary value (as for SAM, the plan's clinical margin)"}
+        trim: {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 2, maxItems: 2, default: [0.1, 0.9], description: "propensity-score range [lower, upper] of the external controls that are kept (bounds included); the others are dropped before weighting. Default [0.1, 0.9] = RWD_lang (parallel_comparison.R line 131) = SAMprior's own default. The PS is the probability of being a current control, estimated on current + external controls, so with many more external than current controls most external PS are small and many are dropped (140 of 300 in synthetic_pscl_imbalanced_v1): read the trimming and balance diagnostics, and vary trim as a sensitivity parameter"}
+        nf_prior: {type: object, additionalProperties: false, required: [dist, a, b], properties: {dist: {const: beta}, a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, description: "vague component Beta(a, b); default the plan's control_vague_prior (RWD_lang mixed in the analysis's vague prior; Beta(1, 1) in example plans, which is also SAMprior's default), so a SAM weight of 0 gives exactly NO_BORROW"}
+    params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        properties:
+          delta: {type: number, exclusiveMinimum: 0, description: "clinically significant difference on the outcome-mean scale (outcome units); default 0.2 x the current-control sd. RWD_lang used delta = 0.2 * sigma with sigma = 0.5, the simulation's residual SD (parallel_comparison.R lines 138-140); the platform does not know a residual SD and takes the observed current-control sd, its plug-in for the known SD everywhere. SAMprior itself has no default"}
+          trim: {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 2, maxItems: 2, default: [0.1, 0.9], description: "propensity-score range [lower, upper] of the external controls that are kept (bounds included); the others are dropped before weighting. Default [0.1, 0.9] = RWD_lang (parallel_comparison.R line 131) = SAMprior's own default. The PS is the probability of being a current control, estimated on current + external controls, so with many more external than current controls most external PS are small and many are dropped (140 of 300 in synthetic_pscl_imbalanced_v1): read the trimming and balance diagnostics, and vary trim as a sensitivity parameter"}
+          nf_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "vague component N(mean, sd^2); default the plan's control_vague_prior. RWD_lang: N(0, 5^2) = mixnorm(c(1, 0, 5)) (line 143), the same vague prior it gave the treatment arm; SAMprior's default would be the unit-information N(theta_h, sigma^2). With the plan's vague prior a SAM weight of 0 gives exactly NO_BORROW"}
+    engines:
+      - {name: SAMprior, package: SAMprior, function: "PS_prior.beta / PS_prior.norm (Weighting) -> SAM_weight (LRT) -> SAM_prior -> RBesT::postmix", note: "engine_ps_sam (engines/R/23_engine_ps_sam.R); MatchIt estimates the PS inside PS_prior; the engine recomputes the PS prior with glm / trimming / Kish for the diagnostics and warns if the two disagree"}
+    assumptions: [no unmeasured confounding of trial membership for the PS step (an outcome drift the covariates do not explain is left to the SAM step); adequate PS overlap; delta clinically motivated and fixed before analysis; outcome definitions aligned]
+    validation_evidence:
+      - "binary: PS_prior's informative Beta equals an independent glm / trimming / Kish recomputation to 1e-10 on synthetic_pscl_{balanced, imbalanced, poor_overlap}_v1 x trim {[0.1, 0.9], [0.01, 0.99]}, and SAMprior's generic PS_prior gives the same; the smoke-test numbers of codebase/methods/B4_ps_sam/smoke_result.json come out of the engine (Beta(50.16585057, 68.94072405), Kish n* 119.10657461, 160 of 300 external controls kept, w = 0.96517289 at delta 0.2, posterior mean 0.42686612) (test-ps-sam.R, 2026-10-27)"
+      - "binary: the SAM weight equals the closed-form likelihood-ratio test 1/(1+R) and SAMprior::SAM_weight to 1e-12 (delta 0.05, 0.1, 0.2); the prior equals SAMprior::SAM_prior and the posterior RBesT::postmix to 1e-10"
+      - "continuous: informative prior, weight (default delta = 0.2 x current-control sd), SAM prior, posterior and ELIR ESS equal the direct PS_prior.norm -> SAM_weight -> SAM_prior -> postmix calls to 1e-10, the weight also the closed-form LRT; the normal prior equals the independent recomputation to 1e-10 (synthetic_pscl_continuous_imbalanced_v1)"
+      - "RWD_lang: on a dataset simulated by RWD_lang's own sim_data (exp 26, seed 1, X shift; fixture engines/tests/testthat/fixtures/rwd_lang_exp26_seed1*), the engine with RWD_lang's settings (delta 0.1, vague and treatment priors N(0, 5^2)) equals RWD_lang's PS_SAM block run verbatim with SAMprior 2.0.0 to 1e-10: informative prior, 222 of 400 external controls kept, weight 0.1945, SAM prior, control and treatment posteriors; P(mean difference > 0) within Monte Carlo error of RBesT::pmixdiff (0.9880)"
+      - "degenerate: a weight near 0 (external outcomes far from the current controls) equals NO_BORROW to 1e-10, binary and continuous; a weight of 1 (delta at SAMprior's clipping bound, or 1000 SDs) equals the conjugate update of the PS-weighted prior alone to 1e-10"
+      - "behaviour (delta 0.15): weight 0.85 when the external controls differ only in measured covariates (synthetic_pscl_imbalanced_v1) and below 0.2 when their outcomes drift beyond the covariates (imbalanced_drift 0.064, imbalanced_drift_neg 0.079)"
+      - "input rejection in R (aggregate-only data, missing binary delta, bad or empty trim range, retained external outcomes all 0, records disagreeing with the aggregate view) and the round trip through the Python gates, example plans and register schema (tests/test_ps_sam.py)"
+      - "NOTE: the SAM weight is a function of the current data; operating characteristics of PS-SAM have not been simulated yet"
+    support_boundaries:
+      - requires participant-level covariates for current and external controls (numeric; categories as 0/1 indicators)
+      - PS weighting only; SAMprior's PS matching (ps.method Matching, caliper 0.2 hard-coded) is not exposed
+      - every listed covariate enters the PS model as a main effect; no interactions or splines
+      - several external studies are pooled into one external group before the PS step
+      - PS-estimation uncertainty is ignored (weights treated as fixed); the SAM weight is data-dependent, so operating characteristics must come from simulation (not yet run for PS-SAM)
+      - trimming is on the absolute PS scale; with many external per current control it drops a large share of them (see ps_diagnostics; run trim as a sensitivity parameter)
+      - "binary: the informative Beta has no initial prior (SAMprior code), so retained external controls that are all responders or all non-responders are refused"
+      - "continuous: the informative prior is SAMprior's normal approximation N(ybar*, s*^2 / n*); arm sds treated as known"
+    diagnostics_required: [PS distributions with the trimming range, trimmed external counts, Kish n* of the kept external controls, standardized mean differences before trimming / after trimming / after PS weighting]
+
   # ---- catalogue entries (not executable in v0.1) ----
 
   - method_id: PS_PP
@@ -330,16 +395,6 @@ methods:
     status: deferred
     endpoints: [binary]
     reason: shares machinery with PSCL; add after PSCL adapter and diagnostics exist. Bayesian counterpart (stratum power prior).
-    data_requirements: {participant_level: true}
-
-  - method_id: PS_SAM
-    name: PS-integrated SAM prior (SAMprior PS_prior)
-    family: covariate_aware
-    review_row: B4
-    version: "0.0"
-    status: deferred
-    endpoints: [binary]
-    reason: available in SAMprior 3.0 for binary; add after SAM and PSCL are validated.
     data_requirements: {participant_level: true}
 
   - method_id: COMMENSURATE

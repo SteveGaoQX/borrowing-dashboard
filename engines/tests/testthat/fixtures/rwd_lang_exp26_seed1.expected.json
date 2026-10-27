@@ -1,0 +1,61 @@
+{
+  "source": "RWD_lang R/experiment/26/parallel_comparison.R lines 119-152 run verbatim on these data",
+  "r_version": "R version 4.4.1 (2024-06-14)",
+  "packages": {
+    "SAMprior": "2.0.0",
+    "RBesT": "1.8.2",
+    "MatchIt": "4.7.2"
+  },
+  "settings": {
+    "formula": "G ~ X + X_cat",
+    "trim": [0.1, 0.9],
+    "delta": 0.1,
+    "sigma": 0.5,
+    "nf_prior": {
+      "mean": 0,
+      "sd": 5
+    },
+    "treatment_prior": {
+      "mean": 0,
+      "sd": 5
+    }
+  },
+  "n_external": 400,
+  "n_retained": 222,
+  "hist_prior": {
+    "mean": -0.0317369453052318,
+    "sd": 0.0587904357047026,
+    "sigma": 0.59261204764431
+  },
+  "sam_weight": 0.194548948903378,
+  "sam_prior": [
+    {
+      "weight": 0.194548948903378,
+      "mean": -0.0317369453052318,
+      "sd": 0.0587904357047026
+    },
+    {
+      "weight": 0.805451051096622,
+      "mean": 0,
+      "sd": 5
+    }
+  ],
+  "post_control": [
+    {
+      "weight": 0.868018741196496,
+      "mean": 0.0177861958683637,
+      "sd": 0.0429015198652759
+    },
+    {
+      "weight": 0.131981258803504,
+      "mean": 0.0741866657387959,
+      "sd": 0.0627414758792681
+    }
+  ],
+  "post_treatment": {
+    "mean": 0.184957944931127,
+    "sd": 0.0425347249138574
+  },
+  "p_mean_difference_gt_0": 0.988048451423203,
+  "decision": 1
+}

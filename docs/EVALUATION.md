@@ -15,6 +15,7 @@ and a round trip through the Python gates (`src/dynborrow/register/methods.yaml`
 | RMAP | RBesT vignette (8 ankylosing spondylitis placebo arms) | tau 0.387; ESS 35 / 23 / 82; robust ESS 25; P(RD > 0) 0.9915 | test-reference-runs.R |
 | SAM | paper formula w = 1/(1+R); conjugate mixture update | 1e-10 (weight), 1e-8 (posterior) | test-package-engines.R |
 | PSCL | independent base-R implementation, 18 cases; kernel-density overlap | 1e-12; overlap within 1e-3 | test-pscl.R (418 assertions) |
+| PS_SAM | independent glm / trimming / Kish recomputation (4 datasets x 2 trims); closed-form LRT; direct SAMprior / RBesT calls; RWD_lang's PS_SAM block on its own simulated data; weight 0 = NO_BORROW, weight 1 = PS-weighted prior alone | 1e-10 (prior, posterior), 1e-12 (weight) | test-ps-sam.R (2026-10-27) |
 | TEST_THEN_POOL | prop.test; Newcombe's published example 56/70 vs 48/80 | Wilson 1e-10; Newcombe within 5e-4 | test-test-then-pool.R |
 | COMMENSURATE | psborrow2 via CmdStan (Rockfish), concordant + conflicting history; fixed-tau limits | p_c, RD means within 0.01; limits equal pooling / no borrowing | test-commensurate.R (cluster job 32154842) |
 | DISCOUNT_PRIOR | bayesDP bdpbinomial (method fixed), 3 histories x 2 discount functions; fixed alpha vs PP_FIXED | p_hat within 0.01, alpha within 0.02; 1e-10 for fixed alpha | test-discount-prior.R |

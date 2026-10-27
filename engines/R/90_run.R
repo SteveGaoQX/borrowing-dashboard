@@ -1,9 +1,9 @@
 # Dispatcher: one configuration envelope + one dataset -> one result (common schema).
 
-# Methods with a continuous-endpoint engine (stages 1 and 3, docs/design/CONTINUOUS_ENDPOINT.md); every other method
-# refuses a continuous dataset here instead of failing somewhere inside a binary engine. For methods with several
-# engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first is the default).
-CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "TEST_THEN_POOL", "DISCOUNT_PRIOR")
+# Methods with a continuous-endpoint engine (stages 1 and 3, docs/design/CONTINUOUS_ENDPOINT.md; PS_SAM, docs/design/PS_SAM.md);
+# every other method refuses a continuous dataset here instead of failing somewhere inside a binary engine. For methods
+# with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first is the default).
+CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR")
 CONTINUOUS_ENGINES <- list(PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic")
 
 check_continuous_engine <- function(method_id, params) {
@@ -43,6 +43,7 @@ run_configuration <- function(envelope, dataset) {
         RMAP = engine_rmap_rbest(dataset, params, est, exec, rules),
         SAM = engine_sam_samprior(dataset, params, est, exec, rules),
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
+        PS_SAM = engine_ps_sam(dataset, params, est, exec, rules),
         TEST_THEN_POOL = engine_test_then_pool(dataset, params, est, exec, rules),
         DISCOUNT_PRIOR = switch(params$engine %||% "analytic",
                                 analytic = engine_discount_prior(dataset, params, est, exec, rules),

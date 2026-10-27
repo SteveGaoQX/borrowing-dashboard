@@ -4,7 +4,7 @@ Updated 2026-10-19.
 
 | Deliverable | State |
 |---|---|
-| Repository, schemas (dataset / plan / result), method register (20 entries, 10 ready: NO_BORROW, FULL_POOL, PP_FIXED, NPP, RMAP, SAM, PSCL, TEST_THEN_POOL, COMMENSURATE, DISCOUNT_PRIOR) | done |
+| Repository, schemas (dataset / plan / result), method register (20 entries, 11 ready: NO_BORROW, FULL_POOL, PP_FIXED, NPP, RMAP, SAM, PSCL, PS_SAM, TEST_THEN_POOL, COMMENSURATE, DISCOUNT_PRIOR) | done |
 | R engines: NO_BORROW, FULL_POOL, PP_FIXED (analytic + BayesPPD), NPP (quadrature + BayesPPD + NPP), RMAP (RBesT), SAM (SAMprior), PSCL (psrwe) | done, 492 testthat assertions |
 | Reference runs: RBesT vignette reproduced; BayesPPD/NPP vs quadrature; SAM vs paper formula; Python/R cross-check | done |
 | Python orchestrator: gates, provenance, run records, plan/execution correspondence | done, 19 pytest |
@@ -13,6 +13,7 @@ Updated 2026-10-19.
 | Dashboard (Shiny for Python): data, methods, plan preview/confirm, results, export; example plan without agent | working end to end (run 20261017T201400) |
 | Operating characteristics simulator (in-process R) + demo: 6 scenarios, 500 reps (rMAP 100) | done (examples/oc_demo, docs/figures/oc_demo.png) |
 | PSCL (psrwe) covariate route + diagnostics | done: participant-level generator, adapter, diagnostics, validation vs independent implementation; register status ready; OC simulation done (examples/oc_demo_pscl/FINDINGS.md: bias removed under measured imbalance; unmeasured drift passes through, type I up to 0.25); dashboard views (5.7) still open |
+| PS_SAM (PS-integrated SAM prior, SAMprior) | done 10/27: binary and continuous, participant-level data; defaults = the RWD_lang setup (Steve's decision, recorded in codebase/methods/B4_ps_sam/HYPERPARAMS.md, docs/design/PS_SAM.md); PS prior vs independent recomputation, SAM weight vs closed-form LRT, package calls, RWD_lang's own block reproduced on its data (test-ps-sam.R, tests/test_ps_sam.py); PS diagnostics card on the Results page; OC not simulated yet |
 | COMMENSURATE (hierarchical commensurate prior, psborrow2 formulation) | done: own Stan program (rstan) + psborrow2/CmdStan cross-check engine; agreement on concordant and conflicting data (Rockfish job 32154842, 2026-10-18); status ready; executes on Rockfish by default (the Mac does not compile Stan) |
 | DISCOUNT_PRIOR (Bayesian discount prior, bayesDP formulation) | done: analytic engine (exact p_hat by quadrature, conjugate posterior) + bayesDP cross-check engine; agreement on three histories x two discount functions; fixed-alpha limits equal PP_FIXED; status ready (2026-10-18) |
 | OC full grid (task 3.4) | done 10/18: 40 scenarios x 1000 replicates x 9 configurations on Rockfish (array job, ~1 h wall); CSV, figures and headline table in docs/EVALUATION.md |

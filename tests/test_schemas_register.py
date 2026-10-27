@@ -18,7 +18,7 @@ def test_dataset_semantic_errors(dataset):
 def test_register_statuses_and_params():
     reg = MethodRegister()
     assert {m.status for m in reg.methods.values()} <= set(STATUSES)
-    assert {m.method_id for m in reg.executable()} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM", "PSCL", "TEST_THEN_POOL", "COMMENSURATE", "DISCOUNT_PRIOR"}
+    assert {m.method_id for m in reg.executable()} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "COMMENSURATE", "DISCOUNT_PRIOR"}
     assert reg.validate_params("PP_FIXED", {"a0": 0.5}) == {"a0": 0.5, "engine": "analytic"}
     with pytest.raises(ParamError):
         reg.validate_params("PP_FIXED", {"a0": 1.5})
@@ -31,7 +31,8 @@ def test_compatibility_explains_exclusions(dataset):
     reg = MethodRegister()
     rows = {r["method_id"]: r for r in reg.compatibility(dataset)}
     assert rows["PP_FIXED"]["compatible"]
-    assert not rows["PSCL"]["compatible"] and any("participant-level" in r for r in rows["PSCL"]["reasons"])
+    for m in ("PSCL", "PS_SAM"):
+        assert not rows[m]["compatible"] and any("participant-level" in r for r in rows[m]["reasons"])
     no_hist = dict(dataset, historical=[])
     rows = {r["method_id"]: r for r in reg.compatibility(no_hist)}
     assert rows["NO_BORROW"]["compatible"] and not rows["FULL_POOL"]["compatible"]
