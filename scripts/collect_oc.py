@@ -33,6 +33,8 @@ def merge_runs(old: dict, new: dict, name: str) -> dict:
     configuration in both must agree in every field except seconds (it is then the same computation)."""
     if old["scenario"] != new["scenario"]:
         raise SystemExit(f"{name}: the two runs simulated different scenarios")
+    if old.get("reference_config") != new.get("reference_config"):   # paired differences are relative to the reference
+        raise SystemExit(f"{name}: the runs have different paired references ({old.get('reference_config')} vs {new.get('reference_config')}); include it in both")
     have = {r["config_id"]: r for r in old["results"]}
     for r in new["results"]:
         o = have.get(r["config_id"])
@@ -40,7 +42,7 @@ def merge_runs(old: dict, new: dict, name: str) -> dict:
             old["results"].append(r)
         elif {k: v for k, v in o.items() if k != "seconds"} != {k: v for k, v in r.items() if k != "seconds"}:
             raise SystemExit(f"{name}: configuration {r['config_id']} differs between the runs")
-    old.setdefault("merged_runs", []).append(new["provenance"])
+    old.setdefault("merged_runs", []).append(new.get("provenance"))
     return old
 
 

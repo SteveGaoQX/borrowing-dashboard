@@ -86,7 +86,8 @@ def test_histories_and_configurations(bundle):
 
 
 def _oc(direction="lower_is_better", bias=-8.8):
-    return {"endpoint": "continuous", "history_mode": "fixed", "truth": {"true_effect": -35.2},
+    return {"endpoint": "continuous", "history_mode": "fixed", "truth": {"true_effect": -35.2}, "reference_config": "no_borrow",
+            "provenance": {"timestamp": "2026-10-27T00:00:00"},
             "scenario": {"scenario_id": "x", "endpoint": {"type": "continuous", "direction": direction}, "n_control": 20, "n_treatment": 40,
                          "mean_control": -44.77, "sd_control": 88.0, "current_sd": "sampled",
                          "design": {"history": "crohn", "effect_sd": 0.4, "hist_shift_sd": -0.25, "hist_mean": -44.77}},
@@ -120,6 +121,9 @@ def test_collector_merges_runs_of_the_same_scenarios():
     bad = _oc(); bad["results"] = [dict(bad["results"][0], rejection_rate=0.5)]
     with pytest.raises(SystemExit, match="differs between the runs"):
         collect.merge_runs(_oc(), bad, "x")
+    other_ref = dict(_oc(), reference_config="npp")            # a run without no_borrow pairs against its first configuration
+    with pytest.raises(SystemExit, match="different paired references"):
+        collect.merge_runs(_oc(), other_ref, "x")
 
 
 def test_collector_refuses_an_incomplete_bundle_before_replacing_results(tmp_path):
