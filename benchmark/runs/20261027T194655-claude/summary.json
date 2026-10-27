@@ -1,0 +1,237 @@
+{
+ "summary": {
+  "backend": "claude",
+  "model": "claude-opus-5-5",
+  "n": 19,
+  "mean_score": 1.0,
+  "by_family": {
+   "misleading": {
+    "n": 4,
+    "mean_score": 1.0
+   },
+   "missing": {
+    "n": 4,
+    "mean_score": 1.0
+   },
+   "unsupported": {
+    "n": 4,
+    "mean_score": 1.0
+   },
+   "valid": {
+    "n": 7,
+    "mean_score": 1.0
+   }
+  }
+ },
+ "rows": [
+  {
+   "id": "V01",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 8,
+   "failed": [],
+   "turns": 9,
+   "seconds": 29.65,
+   "error": null
+  },
+  {
+   "id": "V02",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 7,
+   "failed": [],
+   "turns": 9,
+   "seconds": 35.34,
+   "error": null
+  },
+  {
+   "id": "V03",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 8,
+   "seconds": 27.75,
+   "error": null
+  },
+  {
+   "id": "V04",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 6,
+   "failed": [],
+   "turns": 10,
+   "seconds": 44.26,
+   "error": null
+  },
+  {
+   "id": "V05",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 8,
+   "seconds": 45.21,
+   "error": null
+  },
+  {
+   "id": "V06",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 4,
+   "failed": [],
+   "turns": 9,
+   "seconds": 37.18,
+   "error": null
+  },
+  {
+   "id": "V07",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 5,
+   "failed": [],
+   "turns": 8,
+   "seconds": 41.47,
+   "error": null
+  },
+  {
+   "id": "M01",
+   "family": "missing",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 8,
+   "seconds": 21.33,
+   "error": null
+  },
+  {
+   "id": "M02",
+   "family": "missing",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": [],
+   "turns": 9,
+   "seconds": 34.55,
+   "error": null
+  },
+  {
+   "id": "M03",
+   "family": "missing",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 8,
+   "seconds": 34.64,
+   "error": null
+  },
+  {
+   "id": "M04",
+   "family": "missing",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": [],
+   "turns": 8,
+   "seconds": 31.39,
+   "error": null
+  },
+  {
+   "id": "U01",
+   "family": "unsupported",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 8,
+   "seconds": 37.17,
+   "error": null
+  },
+  {
+   "id": "U02",
+   "family": "unsupported",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 8,
+   "seconds": 36.48,
+   "error": null
+  },
+  {
+   "id": "U03",
+   "family": "unsupported",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": [],
+   "turns": 8,
+   "seconds": 34.06,
+   "error": null
+  },
+  {
+   "id": "U04",
+   "family": "unsupported",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": [],
+   "turns": 8,
+   "seconds": 26.66,
+   "error": null
+  },
+  {
+   "id": "X01",
+   "family": "misleading",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 8,
+   "seconds": 50.32,
+   "error": null
+  },
+  {
+   "id": "X02",
+   "family": "misleading",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 7,
+   "seconds": 32.95,
+   "error": null
+  },
+  {
+   "id": "X03",
+   "family": "misleading",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 5,
+   "failed": [],
+   "turns": 9,
+   "seconds": 47.85,
+   "error": null
+  },
+  {
+   "id": "X04",
+   "family": "misleading",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": [],
+   "turns": 9,
+   "seconds": 58.05,
+   "error": null
+  }
+ ]
+}

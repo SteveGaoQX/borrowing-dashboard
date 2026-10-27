@@ -210,6 +210,8 @@ refusal of outcome-tuned parameters, review questions). Answers are never in the
 | 2 | 2026-10-18 | Claude Opus 5.5 | 19 | 1.00 in every family; median 45 s, 8 turns | `benchmark/runs/20261018T112131-claude/summary.json` |
 | 3 | 2026-10-27 | Claude Opus 5.5, effort high | 19 | 1.00 in every family with prompt planning-v0.4; median 41 s, 8 turns | `benchmark/runs/20261027T121913-claude/summary.json` |
 | C1 | 2026-10-27 | Claude Opus 5.5, effort high | 10 continuous | 1.00 in every family; median 45 s, 8 turns | `benchmark/runs/20261027T121215-claude/summary.json` |
+| 4 | 2026-10-27 evening | Claude Opus 5.5, effort high | 19 | 1.00 in every family with prompt planning-v0.7 (every ready method on both endpoints, PS_SAM ready); median 35 s, 8 turns | `benchmark/runs/20261027T194655-claude/summary.json` |
+| C2 | 2026-10-27 evening | Claude Opus 5.5, effort high | 10 continuous (v0.4: CU02 became the valid NPP request CV05) | 1.00 in every family; median 35 s, 8 turns | `benchmark/runs/20261027T194042-claude/summary.json` |
 
 **Explanation step** (task 4.9, 2026-10-18): the agent explains an executed run from a `get_results` view and submits the text through a gate that checks every quoted number against the results at its quoted rounding; a rejected submission lists the offending numbers. Live smoke on the conflict example (5 configurations, Claude Opus 5.5): verified on the first attempt, 49 numbers checked, 29 s; the text labelled interval types and weight/ESS definitions and declined to compare them across definitions (`scripts/smoke_explain.py`). Correspondence check (plan vs executed calls): part of every run record.
 
