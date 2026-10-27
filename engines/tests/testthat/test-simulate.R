@@ -67,8 +67,9 @@ test_that("binary replicates keep the original draw order (redraw) and use the g
 
 test_that("spec checks: endpoint, history mode, methods without a continuous engine", {
   expect_error(sim_history_mode(list(history_mode = "sometimes")), "fixed' or 'redraw")
-  bad <- sim_cont_spec(list(cfg("npp", "NPP", list(a0_prior = list(dist = "beta", a = 1, b = 1)))))
-  if (!("NPP" %in% CONTINUOUS_METHODS)) expect_error(simulate_oc(bad, verbose = FALSE), "no engine for a continuous endpoint")
+  bad <- sim_cont_spec(list(cfg("x", "NOT_A_METHOD")))                       # every ready method has a continuous engine since stage 3b
+  expect_false("NOT_A_METHOD" %in% CONTINUOUS_METHODS)
+  expect_error(simulate_oc(bad, verbose = FALSE), "no engine for a continuous endpoint")
   nohist <- sim_cont_spec(list(cfg("nb", "NO_BORROW")), hist = list(list(study_id = "H1", n = 100, mean = 50)))
   expect_error(simulate_oc(nohist, verbose = FALSE), "needs n, mean, sd")
   expect_error(simulate_oc(sim_cont_spec(list(cfg("nb", "NO_BORROW")), current_sd = "guessed"), verbose = FALSE), "current_sd")
