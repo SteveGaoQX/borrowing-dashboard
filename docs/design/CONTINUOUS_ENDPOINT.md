@@ -103,8 +103,10 @@ parameters; continuous SAM leaves out the same MAP-branch settings as binary SAM
 - Methods page: the endpoints each method runs on, and for PP_FIXED, RMAP and SAM the continuous parameter table next
   to the binary one (long parameter descriptions now wrap inside their column).
 - Agent: planning prompt `planning-v0.4` (estimand, priors, decision direction and parameters by endpoint; which
-  methods run on continuous data); the explanation prompt speaks of counts or means. Not yet run against an LLM: the
-  agent benchmark is binary.
+  methods run on continuous data); the explanation prompt speaks of counts or means. Run against Claude Opus 5.5
+  (effort high) on 2026-10-27: 10 continuous benchmark requests (`benchmark/requests_continuous.yaml`) scored 1.00, the
+  binary set again 1.00 with this prompt, and the explanations of both continuous example runs passed the number check
+  (docs/EVALUATION.md §3).
 - Checked on Rockfish: `tests/test_app_continuous.py` (7 tests) with the full suites, and the pages clicked through on a
   compute node (`rockfish/run_app.slurm` + an ssh tunnel): the Crohn and the continuous PSCL examples from data to
   results and sensitivity grids, the Methods page, and a binary dataset for comparison.

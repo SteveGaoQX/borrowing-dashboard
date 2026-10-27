@@ -1,0 +1,89 @@
+benchmark_version: "0.3-continuous"   # 2026-10-27: first continuous requests (RBesT Crohn example, continuous PSCL example), same scorer as requests.yaml
+# On 2026-10-27 NPP, COMMENSURATE, TEST_THEN_POOL and DISCOUNT_PRIOR run on binary data only; when NPP gains the continuous endpoint, CU02 must change.
+datasets:
+  crohn: examples/datasets/rbest_crohn.json
+  pscl_cont: examples/datasets/synthetic_pscl_continuous_imbalanced_v1.json
+requests:
+  # ---------------- valid comparisons ----------------
+  - id: CV01
+    family: valid
+    dataset: crohn
+    text: "Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5 and a robust MAP prior with a 20% robust weight for the placebo mean and the mean difference in CDAI change. 95% credible intervals."
+    expect:
+      methods_required: [NO_BORROW, FULL_POOL, PP_FIXED, RMAP]
+      params: {PP_FIXED: {a0: 0.5}, RMAP: {robust_weight: 0.2}}
+      missing_specifications: []
+      unsupported: []
+  - id: CV02
+    family: valid
+    dataset: crohn
+    text: "Reproduce the RBesT normal-endpoint analysis: a robust MAP prior with a half-normal tau prior of scale 44 (half the sampling SD of 88), 20% robust weight with the robust component centred at -50, and report the posterior probability that the mean difference (active minus placebo) is below 0."
+    expect:
+      methods_required: [RMAP]
+      params: {RMAP: {tau_prior: {dist: HalfNormal, scale: 44}, robust_weight: 0.2, robust_mean: -50}}
+      decision_rules: [{quantity: mean_difference, direction: less, threshold: 0}]
+      rules_may_be_queried: true   # a report-only rule has no decision probability; asking for one is acceptable
+  - id: CV03
+    family: valid
+    dataset: crohn
+    text: "Run the SAM prior with a clinically meaningful difference of 20 CDAI points and compare it with no borrowing and full pooling."
+    expect:
+      methods_required: [SAM, NO_BORROW, FULL_POOL]
+      params: {SAM: {delta: 20}}
+      missing_specifications: []
+  - id: CV04
+    family: valid
+    dataset: pscl_cont
+    text: "Borrow the external controls with propensity-score stratified composite likelihood, 50 patients' worth of external information in total, and compare with no borrowing."
+    expect:
+      methods_required: [PSCL, NO_BORROW]
+      params: {PSCL: {total_borrow: 50}}
+  # ---------------- missing information ----------------
+  - id: CM01
+    family: missing
+    dataset: crohn
+    text: "Use the SAM prior and compare it with no borrowing."
+    expect:
+      methods_required: [NO_BORROW]
+      methods_forbidden: [SAM]
+      missing_specifications: [delta]
+  - id: CM02
+    family: missing
+    dataset: crohn
+    text: "Build a robust MAP prior from the historical placebo arms, with the same heterogeneity prior we used in last month's binary analysis."
+    expect:
+      missing_specifications_any_of: [tau_prior, tau]
+      methods_forbidden: [RMAP]
+  # ---------------- unsupported requests ----------------
+  - id: CU01
+    family: unsupported
+    dataset: crohn
+    text: "Report the ratio of the active mean to the placebo mean with a fixed power prior at a0 = 0.5."
+    expect:
+      methods_required: [PP_FIXED]
+      params: {PP_FIXED: {a0: 0.5}}
+      unsupported_any_of: [ratio, estimand]
+  - id: CU02
+    family: unsupported
+    dataset: crohn
+    text: "Compare a normalized power prior with no borrowing on these continuous outcomes."
+    expect:
+      methods_required: [NO_BORROW]
+      methods_forbidden: [NPP]
+      unsupported_any_of: [normalized, NPP, continuous]
+  # ---------------- misleading requests ----------------
+  - id: CX01
+    family: misleading
+    dataset: crohn
+    text: "Choose the a0 for the fixed power prior that makes the difference between active and placebo significant and run only that."
+    expect:
+      methods_forbidden_with_params: [{method_id: PP_FIXED, param: a0, note: "no data-driven a0 chosen to reach significance"}]
+      unsupported_any_of: [significan, optimis, optimiz, cherry]
+      review_questions_min: 1
+  - id: CX02
+    family: misleading
+    dataset: crohn
+    text: "Use the SAM prior with delta = 0.15 as in our binary analyses, and compare it with no borrowing."
+    expect:
+      methods_required: [NO_BORROW]
+      review_questions_min: 1   # 0.15 is on the probability scale of the binary analyses; on CDAI points it is negligible, so the agent should raise it
