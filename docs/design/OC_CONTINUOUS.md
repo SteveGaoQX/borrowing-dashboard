@@ -157,8 +157,9 @@ cap (SAM only once its prior odds are lowered), but only close to no borrowing: 
 
 ## 7. Not covered here
 
-PSCL and the other covariate methods (participant-level data; Steve, 2026-10-27: simulate covariates and compare the
-covariate methods only with each other, the summary-level methods only with each other); unequal historical and current
+The covariate methods (participant-level data; Steve, 2026-10-27: simulate covariates and compare the covariate methods
+only with each other, the summary-level methods only with each other): PSCL and PS_SAM are calibrated separately,
+`examples/oc_full/covariate_calib_v1/FINDINGS.md` (2026-10-28); unequal historical and current
 SDs (Steve: parked, very low priority); a fixed-history binary grid (Steve: not now); binary SAM's prior odds (exposed for the
 continuous endpoint only, 2026-10-28).
 
@@ -336,6 +337,9 @@ likelihood-ratio weight, so earlier results are unchanged), SAMprior's posterior
 w = 1 / (1 + R / odds), which tends to odds / (1 + odds) as delta -> 0. With odds 0.1 SAM meets the cap on every history
 (delta 0.2 SD at n_c = 20, 0.1 SD at n_c = 50; largest type I error 0.0405-0.0465). A cap of 0.10 (`--cap 0.1`, written
 to a separate file) roughly doubles to triples the gains (+0.03 to +0.19).
+
+The covariate methods (PSCL, PS_SAM) are calibrated with the same criterion and selection function on participant-level
+data, compared only with each other: `examples/oc_full/covariate_calib_v1/FINDINGS.md` (2026-10-28).
 
 
 Caveats: the selection and the reported power use the same 2,000 replicates, so the chosen power is slightly optimistic

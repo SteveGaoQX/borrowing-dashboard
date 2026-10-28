@@ -67,9 +67,9 @@ independent glm / trimming / Kish recomputation exactly; Matching gives Beta(25,
 
 ## TODOs
 
-- Compare PS-SAM with PSCL at matched type I error once the calibration criterion is fixed (continuous PSCL OC first).
-  Done 2026-10-27: OC at the fixed rule, binary and continuous, trim [0.1, 0.9] vs [0.01, 0.99]
-  (`examples/oc_demo_ps_sam/FINDINGS.md`).
+- Decide (Steve) whether to expose and test another weight rule: at the matched-type-I criterion no tested setting
+  qualifies (`examples/oc_full/covariate_calib_v1/FINDINGS.md`, 2026-10-28). Done: OC at the fixed rule
+  (`examples/oc_demo_ps_sam/FINDINGS.md`, 2026-10-27) and the calibrated comparison with PSCL (2026-10-28).
 - T5-7 survival PS-SAM (exponential), internal acceptance: unit weights reduce to plain SAM; perfect balance equals the
   unweighted fit; w → 0 under extreme conflict and → 1 under full compatibility.
 - Reproduce a Zhao 2025 simulation table (paper settings to be read) and calibrate the decision cutoff

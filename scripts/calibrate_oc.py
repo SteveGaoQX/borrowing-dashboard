@@ -18,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 from dynborrow import REPO_ROOT
 
-METHOD_ORDER = ["NO_BORROW", "PP_FIXED", "RMAP", "SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE"]
+METHOD_ORDER = ["NO_BORROW", "PP_FIXED", "RMAP", "SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "PSCL", "PS_SAM"]   # the last two: scripts/calibrate_oc_covariate.py
 KEYS = ["history", "n_control", "config"]
 GROUP = ["history", "n_control", "method"]
 

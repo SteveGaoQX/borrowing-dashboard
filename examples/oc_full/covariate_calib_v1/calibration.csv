@@ -1,0 +1,13 @@
+history,n_control,config,method,max_type1,max_type1_mc_se,max_type1_drift,power_drift0,power_mc_se,power_gain_vs_no_borrow,power_gain_mc_se,null_complete,meets_cap,status,settings_tried,settings_meeting_cap,ladder
+binary_balanced,50,no_borrow,NO_BORROW,0.03,0.00381445,-0.375,0.6,0.0109545,0.0,0.0,True,True,meets the cap,1,1,all settings
+binary_balanced,50,pscl_A5,PSCL,0.04,0.00438178,-0.375,0.647,0.0106862,0.047,0.00635733,True,True,meets the cap,11,3,all settings
+binary_balanced,50,ps_sam_d0.1sd_t10,PS_SAM,0.0705,0.00572406,-0.25,0.7495,0.0096889,0.1495,0.00846231,True,False,no setting met the cap,14,0,all settings
+binary_imbalanced,50,no_borrow,NO_BORROW,0.0325,0.00396508,-0.375,0.6025,0.0109429,0.0,0.0,True,True,meets the cap,1,1,all settings
+binary_imbalanced,50,pscl_A5,PSCL,0.042,0.00448531,-0.375,0.652,0.0106512,0.0495,0.00608633,True,True,meets the cap,11,3,all settings
+binary_imbalanced,50,ps_sam_d0.15sd_t10,PS_SAM,0.059,0.00526873,-0.25,0.754,0.00963026,0.1515,0.00814291,True,False,no setting met the cap,14,0,all settings
+continuous_balanced,50,no_borrow,NO_BORROW,0.0225,0.00331615,-0.5,0.656,0.0106222,0.0,0.0,True,True,meets the cap,1,1,all settings
+continuous_balanced,50,pscl_A5,PSCL,0.046,0.00468423,-0.5,0.702,0.0102273,0.046,0.00696521,True,True,meets the cap,11,3,all settings
+continuous_balanced,50,ps_sam_d0.1sd_t10_ui,PS_SAM,0.0775,0.00597887,-0.125,0.8185,0.00861852,0.1625,0.00840132,True,False,no setting met the cap,28,0,all settings
+continuous_imbalanced,50,no_borrow,NO_BORROW,0.0225,0.00331615,-0.5,0.656,0.0106222,0.0,0.0,True,True,meets the cap,1,1,all settings
+continuous_imbalanced,50,pscl_A5,PSCL,0.0435,0.00456113,-0.5,0.6825,0.010409,0.0265,0.00584693,True,True,meets the cap,11,3,all settings
+continuous_imbalanced,50,ps_sam_d0.15sd_t10_ui,PS_SAM,0.0685,0.00564835,-0.125,0.7975,0.00898593,0.1415,0.00782748,True,False,no setting met the cap,28,0,all settings

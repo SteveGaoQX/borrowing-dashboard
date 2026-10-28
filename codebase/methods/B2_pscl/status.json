@@ -53,12 +53,12 @@
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上用 psrwe 3.2-2 跑了 smoke_test.R，结果正常。数据是 synthetic_pscl_imbalanced_v1（协变量不平衡的合成 binary 数据：100 个治疗、50 个当前对照、300 个外部对照）：不借用（A=0）时对照组率 0.4400、SE（标准误）0.0681，借 A=40 时对照组率 0.4195、SE 0.0436，风险差 0.1197，所有数和独立参考实现 pscl_reference 相差最多 4.2e-17。同一天还在这台 Mac 上重跑了 engines 的整个测试文件 test-pscl.R：418 个检查，0 个失败。只跑了 binary，continuous 没跑，因为平台引擎目前只做 binary。"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "整体是 validated：binary 和 continuous 都有记录在案的核对。binary 是 validated (check)，即用独立实现核对过：engines/tests/testthat/test-pscl.R 里平台的 psrwe 适配器和独立参考实现 pscl_reference 对到 1e-12，A = 0 和只有一层这两个退化情形对到 1e-14，另外 examples/oc_demo_pscl/FINDINGS.md 做了 5 个场景、每个 1000 次重复的 OC（operating characteristics，即一类错误、power 等模拟性质）研究。这些证据只覆盖 binary。continuous 是 validated (check + package)：2026-10-26 平台的 PSCL 引擎和独立参考实现 pscl_reference 都加上了 continuous（psrwe_compl 的 outcome_type = continuous；没有借用的层里 SE 用样本标准差除以根号 n），engines 测试 test-continuous.R 在 continuous 合成数据 synthetic_pscl_continuous_imbalanced_v1 上、2 种借用分配方式 × A ∈ {0, 40, 150}，估计值、SE、Wald 区间端点、每层借用量和 λ 都和参考实现对到 1e-12，A = 0 等于只用当前数据的分层分析；另外方法作者的官方包 psrwe 的 psrwe_compl 也在 RWD_lang 里以标准方式跑过（exp 16、17、22–27，每个格子 1000 个种子；exp 18–21 没有调用复合似然，exp 1 是只跑 2 个种子的概念验证；2026-10-27 在 Rockfish 上核实）。continuous 的 OC 模拟还没做。",
+  "validation_evidence": "整体是 validated：binary 和 continuous 都有记录在案的核对。binary 是 validated (check)，即用独立实现核对过：engines/tests/testthat/test-pscl.R 里平台的 psrwe 适配器和独立参考实现 pscl_reference 对到 1e-12，A = 0 和只有一层这两个退化情形对到 1e-14，另外 examples/oc_demo_pscl/FINDINGS.md 做了 5 个场景、每个 1000 次重复的 OC（operating characteristics，即一类错误、power 等模拟性质）研究。这些证据只覆盖 binary。continuous 是 validated (check + package)：2026-10-26 平台的 PSCL 引擎和独立参考实现 pscl_reference 都加上了 continuous（psrwe_compl 的 outcome_type = continuous；没有借用的层里 SE 用样本标准差除以根号 n），engines 测试 test-continuous.R 在 continuous 合成数据 synthetic_pscl_continuous_imbalanced_v1 上、2 种借用分配方式 × A ∈ {0, 40, 150}，估计值、SE、Wald 区间端点、每层借用量和 λ 都和参考实现对到 1e-12，A = 0 等于只用当前数据的分层分析；另外方法作者的官方包 psrwe 的 psrwe_compl 也在 RWD_lang 里以标准方式跑过（exp 16、17、22–27，每个格子 1000 个种子；exp 18–21 没有调用复合似然，exp 1 是只跑 2 个种子的概念验证；2026-10-27 在 Rockfish 上核实）。2026-10-28 补了 continuous 的模拟：按 Steve 的标准（固定历史数据，漂移在 ±0.5 SD 以内时最大一类错误不超过 5%）和 PS-SAM 做对齐比较，binary 和 continuous 各两种固定历史，每格 2000 次重复（examples/oc_full/covariate_calib_v1/FINDINGS.md）。PSCL 在四种历史上都选 A = 5（借约 5 个外部病人的信息量），校准时最大一类错误 0.0400 到 0.0460；换新数据重跑是 0.0440 到 0.0520，其中 binary 的 0.0505 和 0.0520 比 0.05 高不到一个 MC 标准误，既不能说真的超标，也不能说确认达标。power 比不借用高 0.03 到 0.05；A = 10 就超标（0.0660 到 0.0775）。continuous 上每 2000 次有 1 次算不出标准误（某一层只有 1 个治疗组病人），这时按“没拒绝”算。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "无缺口：平台的 PSCL（倾向评分整合的复合似然）引擎已在方法登记表里登记为 ready，并在 engines 测试里和独立参考实现 pscl_reference 对到 1e-12。",
-    "continuous": "实现上无缺口（2026-10-26 起）：PSCL（倾向评分整合的复合似然）引擎 engines/R/16_engine_pscl.R 和独立参考实现 engines/R/17_reference_pscl.R 都加了 continuous，register 里 PSCL 1.1 登记了 binary 和 continuous，估计值记为 mean_control、mean_treatment、mean_difference。还缺 continuous 的 OC 模拟（binary 有 examples/oc_demo_pscl）。dashboard 网页的数据选择框暂时只列 binary 数据（网页还只会显示计数和率，要等下一阶段改），continuous 目前通过 runner、agent 的规划工具和 R engine 运行。",
+    "continuous": "实现上无缺口（2026-10-26 起）：PSCL（倾向评分整合的复合似然）引擎 engines/R/16_engine_pscl.R 和独立参考实现 engines/R/17_reference_pscl.R 都加了 continuous，register 里 PSCL 1.1 登记了 binary 和 continuous，估计值记为 mean_control、mean_treatment、mean_difference。continuous 的 OC 模拟 2026-10-28 在固定历史、漂移和 A 的网格上做了（examples/oc_full/covariate_calib_v1）；和 binary 的 examples/oc_demo_pscl 比，还没有覆盖重叠很差的场景。dashboard 网页的数据选择框暂时只列 binary 数据（网页还只会显示计数和率，要等下一阶段改），continuous 目前通过 runner、agent 的规划工具和 R engine 运行。",
     "survival": "不适用：PSCL 没有生存终点的论文，也没有代码；生存终点对应的是 B3 PSKM，那是另一个估计量。",
     "count": "没有论文，也没有代码。"
   },
@@ -69,13 +69,13 @@
       "把 engines/tests/testthat/test-pscl.R 里已有的核对复制成 runs/1-3 文件夹（每个包含 input.json、params.json、seed、expected.json、actual.json、CHECK.md）：runs/1 是 psrwe 适配器对独立参考实现 pscl_reference（3 个场景、2 种分配、A ∈ {0, 40, 150}，绝对误差 1e-12），runs/2 是 A = 0 退化为只用当前数据的分层分析（1e-14），runs/3 是只有一层时等于合并复合似然的闭式解（1e-14）。这三项检查现在都已通过，只差整理成 runs/ 文件夹。"
     ],
     "continuous": [
-      "做 continuous 的 OC 模拟（operating characteristics，即偏差、覆盖率、一类错误等模拟性质）：binary 已有 examples/oc_demo_pscl（5 个场景 × 1000 次重复），模拟脚本 scripts/run_oc_pscl.py 目前只生成 binary 结局；合成数据生成器 dynborrow.sim.participants 2026-10-26 起已经能生成 continuous 结局，把它接进 OC 脚本、跑出偏差、覆盖率和一类错误就算完成。"
+      "补 continuous 的重叠很差场景：2026-10-28 的模拟（examples/oc_full/covariate_calib_v1）只有协变量平衡和偏移 0.5 SD 两种固定历史；binary 的 examples/oc_demo_pscl 还有 poor_overlap。完成标准：continuous 也有 poor_overlap 的结果并写进 FINDINGS.md。"
     ],
     "survival": [],
     "general": []
   },
-  "updated": "2026-10-27",
-  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
+  "updated": "2026-10-28",
+  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）；2026-10-28 continuous 模拟和与 PS-SAM 的对齐比较（Claude，examples/oc_full/covariate_calib_v1）",
   "own_project_use": [
     {
       "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",
@@ -94,5 +94,5 @@
     "binary": "validated (check): psrwe adapter equals the independent pscl_reference to 1e-12 (engines test-suite)",
     "continuous": "validated (check + package): psrwe adapter equals pscl_reference(continuous) to 1e-12 (engines test-continuous.R, 2026-10-26); psrwe_compl continuous run in RWD_lang exp 16-27, 1000 seeds per cell"
   },
-  "notes": ""
+  "notes": "2026-10-28 发现：continuous 时 PSCL 偶尔算不出标准误。分层按当前对照的 PS 五分位切，100 个治疗组病人里可能只有 1 个落在某一层，这一层的标准差就没有定义（2000 次里 1 次）；binary 不会这样。"
 }

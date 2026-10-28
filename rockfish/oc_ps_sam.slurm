@@ -13,10 +13,13 @@
 # <cell>.reps.csv.gz (two files per cell: the group's /scratch4 quota counts files); the replicate data stay in node-local
 # temporary storage. Collect with scripts/run_oc_ps_sam.py collect OUT_DIR. Submit from the checkout root:
 #   sbatch --array=0-61 --export=ALL,OUT_DIR=/scratch4/yxu70/$USER/borrowing-oc/ps_sam_v1[,REPS=1000] rockfish/oc_ps_sam.slurm
+# SCRIPT=scripts/calibrate_oc_covariate.py runs that script's tasks instead (the covariate methods at a matched type I
+# error, fixed history; 80 tasks, REPS=2000, about 1 h each: add --time=03:00:00); MODE=validate then runs its 40
+# validation tasks (the chosen settings on fresh current-trial data).
 set -uo pipefail
 source "${SLURM_SUBMIT_DIR:-$(pwd)}/rockfish/env.sh"
 : "${OUT_DIR:?set OUT_DIR=<result folder>}"
 export TMPDIR="${TMPDIR:-/tmp}"
 cd "$PROJECT"
-.venv/bin/python scripts/run_oc_ps_sam.py run "$SLURM_ARRAY_TASK_ID" "$OUT_DIR" "${REPS:-1000}"
+.venv/bin/python "${SCRIPT:-scripts/run_oc_ps_sam.py}" "${MODE:-run}" "$SLURM_ARRAY_TASK_ID" "$OUT_DIR" "${REPS:-1000}"
 rc=$?; echo "== exit $rc at $(date)"; exit $rc

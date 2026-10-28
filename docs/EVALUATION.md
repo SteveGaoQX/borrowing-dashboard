@@ -45,6 +45,14 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   drifts the covariates do not explain, type I is highest around delta or below it (default trim: 0.095 binary, 0.233
   continuous; the grid does not locate the exact worst case); with 600 external controls the default trim drops about
   87% and 49-71 of 1000 fits fail.
+- **PSCL and PS_SAM at a matched type I error** (`examples/oc_full/covariate_calib_v1/FINDINGS.md`, 2026-10-28; Steve's
+  criterion, as for the summary-level methods, but the covariate methods only with each other; four fixed histories,
+  2,000 replicates; the choices rerun on fresh current-trial data): PSCL meets the cap in calibration with total_borrow
+  A = 5 on every history (gain over no borrowing +0.03 to +0.05; on fresh data the binary maxima are 0.0505 and 0.0520,
+  within one MC SE of the cap, neither a shown exceedance nor confirmed control); PS_SAM meets it with no tested setting
+  (least inflated 0.059-0.078; keeping default trim and vague component, the best tested delta gives 0.216-0.278 on
+  continuous data). At a cap of 10% (not validated) both qualify: gains +0.07 to +0.10 (PSCL) and +0.18 to +0.21
+  (PS_SAM).
 - **Full grid** (`examples/oc_full/`, task 3.4): 40 scenarios (effect 0 / +0.15; historical shift -0.20 ... +0.20; homogeneous vs
   heterogeneous history; n_c 30 / 60) x 9 configurations x 1000 replicates, run as a Slurm array on Rockfish
   (`rockfish/oc_array.slurm`, job 32160924; 40 tasks, median 9.4 min each, 0 failed fits). Results: `examples/oc_full/grid_v1/oc_summary.csv`

@@ -1,0 +1,7 @@
+history,pscl_config,ps_sam_config,paired_n,power_difference_pscl_minus_ps_sam,mc_se
+binary_balanced,pscl_A5,ps_sam_d0.1sd_t10,2000.0,-0.1015,0.00785046
+binary_imbalanced,pscl_A5,ps_sam_d0.15sd_t10,2000.0,-0.0995,0.0074718
+continuous_balanced,pscl_A5,ps_sam_d0.1sd_t10_ui,2000.0,-0.11,0.00815373
+continuous_balanced,pscl_A5,ps_sam_d0.25sd_t10,2000.0,-0.193,0.00969136
+continuous_imbalanced,pscl_A5,ps_sam_d0.15sd_t10_ui,2000.0,-0.107,0.00730083
+continuous_imbalanced,pscl_A5,ps_sam_d0.25sd_t10,2000.0,-0.2015,0.00921908

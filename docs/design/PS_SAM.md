@@ -84,8 +84,12 @@ register's `validation_evidence` lists the numbers.
 
 ## Not done
 
-- Operating characteristics at matched type I error (the calibration criterion is open). The OC at the platform's fixed
-  rule are in `examples/oc_demo_ps_sam/FINDINGS.md` (2026-10-27): with prognostic covariates the intervals are too narrow
+- A weight rule that can meet the matched-type-I criterion: at Steve's cap (largest type I <= 0.05 for drifts within
+  +-0.5 SD, fixed history) no tested setting of delta, trim and vague component qualifies
+  (`examples/oc_full/covariate_calib_v1/FINDINGS.md`, 2026-10-28); SAMprior's posterior-probability weight with prior
+  odds is not exposed for PS_SAM and not tested (summary-level SAM got it on 2026-10-28 and then meets the cap with
+  odds 0.1, `docs/design/OC_CONTINUOUS.md` section 9). The OC at the platform's fixed rule are in `examples/oc_demo_ps_sam/FINDINGS.md`
+  (2026-10-27): with prognostic covariates the intervals are too narrow
   even when the sources agree (continuous type I 0.077 at the default trim), among the tested outcome drifts those around
   delta or below it inflate type I most (up to 0.233 continuous at the default trim), and with 600 external controls the
   default trim makes 5-7% of fits fail.
