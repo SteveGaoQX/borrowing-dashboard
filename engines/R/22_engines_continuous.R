@@ -142,7 +142,12 @@ engine_sam_samprior_normal <- function(dataset, params, estimand, execution, rul
     if_desc <- sprintf("MAP prior (%d components) from %d studies", ncol(fm$map_mix), hn$H)
   } else stop("informative_prior must be 'pooled_normal' or 'map' for a continuous endpoint")
   theta_h <- sum(if_prior[1, ] * if_prior[2, ])   # mixture mean
-  w <- suppressMessages(SAMprior::SAM_weight(if.prior = if_prior, theta.h = theta_h, method.w = "LRT", prior.odds = 1,
+  # prior odds p(H0: no conflict) / p(H1) (Steve, 2026-10-28): SAMprior applies them only in its PPR weight,
+  # w = 1 / (1 + R / prior_odds), which equals the LRT weight at odds 1, so odds 1 (the default) keeps method LRT
+  odds <- params$prior_odds %||% 1
+  if (!is.numeric(odds) || length(odds) != 1 || !is.finite(odds) || odds <= 0) stop("prior_odds must be a positive number")
+  method_w <- if (odds == 1) "LRT" else "PPR"
+  w <- suppressMessages(SAMprior::SAM_weight(if.prior = if_prior, theta.h = theta_h, method.w = method_w, prior.odds = odds,
                                              delta = delta, m = cc$mean, n = cc$n, sigma = cc$sd))
   w <- unname(as.numeric(w))
   nf <- params$nf_prior
@@ -155,9 +160,10 @@ engine_sam_samprior_normal <- function(dataset, params, estimand, execution, rul
   out$borrowing <- list(
     prior_ess = lapply(ess_all_normal(prior, sigma_h), function(e) c(e, list(note = sprintf("patients with the historical reference SD %.4g", sigma_h)))),
     weight = list(value = w, definition = "sam_data_dependent_weight",
-                  note = sprintf("w = 1/(1+R), R = %.4g from the summary-data LRT with theta_h = %.6g, delta = %g, current-control mean %.6g, n %g, sd %.4g; this weight depends on the current data",
-                                 R, theta_h, delta, cc$mean, cc$n, cc$sd)),
-    conflict_diagnostics = c(list(likelihood_ratio_R = R, theta_h = theta_h, delta = delta, method = "LRT", informative_prior = if_desc,
+                  note = sprintf("w = 1/(1+R%s), R = %.4g from the summary-data LRT with theta_h = %.6g, delta = %g, current-control mean %.6g, n %g, sd %.4g; this weight depends on the current data",
+                                 if (odds == 1) "" else sprintf(" / %g", odds), R, theta_h, delta, cc$mean, cc$n, cc$sd)),
+    conflict_diagnostics = c(list(likelihood_ratio_R = R, theta_h = theta_h, delta = delta, method = method_w,
+                                  prior_odds = odds, informative_prior = if_desc,
                                   nf_prior = nf_desc, posterior_informative_weight = 1 - unname(post[1, ncol(post)])), map_info),
     prior_description = sprintf("SAM prior: %s mixed with %s, data-dependent weight %.4g", if_desc, nf_desc, w),
     control_prior_mixture = normal_components(prior, "informative", "vague", 1))

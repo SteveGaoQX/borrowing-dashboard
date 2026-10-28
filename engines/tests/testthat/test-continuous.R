@@ -173,6 +173,34 @@ test_that("continuous SAM: weight equals SAMprior and the closed-form LRT, prior
   expect_equal(run_configuration(cont_env("SAM", list(delta = delta, informative_prior = "pooled_beta")), ds)$status, "failed")
 })
 
+test_that("continuous SAM prior odds: SAMprior's PPR weight, odds 1 = LRT, the delta -> 0 limit is odds / (1 + odds)", {
+  skip_if_not_installed("SAMprior")
+  ds <- example_json("rbest_crohn")
+  delta <- 44
+  hn <- hist_normal(ds); cc <- arm_normal(ds$current$control)
+  prec <- sum(1 / hn$se^2); m_pool <- sum(hn$mean / hn$se^2) / prec
+  if_prior <- RBesT::mixnorm(c(1, m_pool, sqrt(1 / prec)), sigma = CROHN_SIGMA)
+  run <- function(p) run_configuration(cont_env("SAM", p, crohn_rules, crohn_estimand()), ds)
+  base <- run(list(delta = delta)); one <- run(list(delta = delta, prior_odds = 1)); q <- run(list(delta = delta, prior_odds = 0.25))
+  expect_equal(q$status, "ok")
+  # odds 1 is the default: the same weight, method, prior and posterior (Steve, 2026-10-28: earlier outputs unchanged)
+  expect_identical(one$borrowing$weight$value, base$borrowing$weight$value)
+  expect_identical(one$estimates, base$estimates)
+  expect_equal(one$borrowing$conflict_diagnostics$method, "LRT")
+  R <- base$borrowing$conflict_diagnostics$likelihood_ratio_R
+  w_pkg <- unname(SAMprior::SAM_weight(if.prior = if_prior, theta.h = m_pool, method.w = "PPR", prior.odds = 0.25, delta = delta,
+                                       m = cc$mean, n = cc$n, sigma = cc$sd))
+  expect_equal(q$borrowing$weight$value, w_pkg, tolerance = 1e-10)
+  expect_equal(q$borrowing$weight$value, 1 / (1 + R / 0.25), tolerance = 1e-10)
+  expect_lt(q$borrowing$weight$value, base$borrowing$weight$value)
+  expect_equal(q$borrowing$conflict_diagnostics[c("method", "prior_odds")], list(method = "PPR", prior_odds = 0.25))
+  expect_match(q$borrowing$weight$note, "R / 0.25", fixed = TRUE)
+  # as delta -> 0, R -> 1 whatever the data: the weight tends to odds / (1 + odds) (1/2 under LRT)
+  expect_equal(run(list(delta = 1e-6, prior_odds = 0.1))$borrowing$weight$value, 0.1 / 1.1, tolerance = 1e-6)
+  expect_equal(run(list(delta = 1e-6))$borrowing$weight$value, 0.5, tolerance = 1e-6)
+  for (bad in list(0, -1, "a")) expect_equal(run(list(delta = delta, prior_odds = bad))$status, "failed")
+})
+
 test_that("continuous SAM weight from the summary data equals SAMprior's weight from the raw current-control records", {
   skip_if_not_installed("SAMprior")
   ds <- example_json("synthetic_pscl_continuous_imbalanced_v1")

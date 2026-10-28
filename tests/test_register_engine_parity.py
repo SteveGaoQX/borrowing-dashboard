@@ -48,6 +48,19 @@ def test_sam_register_parameters_are_read_and_known_gaps_are_listed():
     assert reads - schema == {"theta_h", "method_w", "prior_odds", "n_components", "mcmc"}
 
 
+def test_sam_continuous_prior_odds_is_exposed_and_read():
+    # Steve, 2026-10-28: the continuous SAM's prior odds is a parameter (SAMprior's PPR weight; absent = LRT)
+    reads = _engine_reads(("22_engines_continuous.R", "engine_sam_samprior_normal"))
+    schema = _schema_params("SAM", "continuous")
+    assert "prior_odds" in schema and "prior_odds" in reads
+    reg = MethodRegister()
+    assert reg.validate_params("SAM", {"delta": 2, "prior_odds": 0.1}, endpoint="continuous")["prior_odds"] == 0.1
+    assert "prior_odds" not in reg.validate_params("SAM", {"delta": 2}, endpoint="continuous")   # no default: earlier plans unchanged
+    for bad in (0, -1, "1"):
+        with pytest.raises(ParamError):
+            reg.validate_params("SAM", {"delta": 2, "prior_odds": bad}, endpoint="continuous")
+
+
 def test_intercept_prior_sd_is_validated():
     reg = MethodRegister()
     assert reg.validate_params("RMAP", {})["beta_prior_sd"] == 2

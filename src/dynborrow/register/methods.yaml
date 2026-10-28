@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-10-27"
+updated: "2026-10-28"
 changelog:
+  - "2026-10-28: SAM 1.1 -> 1.2 (Steve: open the prior odds for the continuous OC calibration): continuous params gain prior_odds, p(H0: no conflict) / p(H1) in SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight as before, so every earlier result is unchanged. Binary SAM is unchanged (its engine already passes prior_odds but keeps method LRT, which ignores it; not exposed)"
   - "2026-10-27: survival endpoint, first batch (docs/design/SURVIVAL_ENDPOINT.md): NO_BORROW, FULL_POOL and PP_FIXED 1.1 -> 1.2 gain the survival endpoint (piecewise-exponential control hazards with conjugate Gamma power priors); new entry SURV_EXNEX 1.0 (ready, survival only): Jiayue's survborrowpaper 0.1.1 interval-specific EXNEX (RN2020), vendored JAGS core, with a treatment arm. Estimand: RMST difference at t* (default: the smaller of the two current arms' maximum follow-up, capped at the last time break), control RMST and survival at t*; marginal log HR of a proportional-hazards working model on request. Binary and continuous engines and results are unchanged"
   - "2026-10-27: NPP 1.1 -> 1.2: the binary quadrature engine integrates a0 on the logit scale in two passes, like the continuous one. Its midpoint grid in a0 (first node 1/4002) forced borrowing when a large history conflicts with the current data (100,000 historical patients at 50% against 3/30: p_c mean 0.485, sd 0.054, instead of 0.407, sd 0.151). On ordinary data the exact summaries of p_c and a0 change by less than 1e-6; Monte Carlo quantities (risk difference, decision probabilities) are drawn from the new node set and move within Monte Carlo error"
   - "2026-10-27: continuous endpoint, stage 3b (docs/design/CONTINUOUS_ENDPOINT.md): NPP and COMMENSURATE 1.0 -> 1.1 gain endpoints [binary, continuous] with params_schema_by_endpoint.continuous, so every ready method now runs on both endpoints. NPP: closed-form normalising constant with the arm sds known, the a0 grid of the binary engine; engine quadrature only (the NPP / BayesPPD normal models share one unknown variance between current and historical data, a different formulation). COMMENSURATE: the binary model on the means; engine quadrature (default; tau integrated numerically, everything else exact) or rstan (commensurate_normal.stan); default priors in outcome units, tau ~ Gamma(0.001, 0.001 sigma_ref^2). Binary engines and binary results are unchanged"
@@ -271,7 +272,7 @@ methods:
     name: Self-adapting mixture (SAM) prior
     family: discrepancy_weighted
     review_row: A8c
-    version: "1.1"
+    version: "1.2"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -281,8 +282,9 @@ methods:
       function of a likelihood-ratio test of prior-data conflict given a clinically meaningful margin delta
       (SAMprior::SAM_weight). Posterior via conjugate mixture update.
       Continuous (SAMprior normal methods): informative prior pooled-historical normal or the gaussian MAP mixture; LRT
-      weight from the current control mean, n and sd at margin delta (outcome units); non-informative component SAMprior's
-      unit-information N(theta_h, sigma_h^2) unless nf_prior is given.
+      weight from the current control mean, n and sd at margin delta (outcome units), divided by prior_odds when given
+      (SAMprior's PPR weight; odds 1 = LRT); non-informative component SAMprior's unit-information N(theta_h, sigma_h^2)
+      unless nf_prior is given.
     weight_definition: sam_data_dependent_weight (computed from the current data and delta; NOT a prespecified robust-MAP weight)
     ess_definition: elir / moment / morita of the resulting mixture prior, reported separately
     data_requirements: {historical_studies: ">=1", participant_level: false, clinical_margin: required}
@@ -307,6 +309,7 @@ methods:
           tau_prior: {type: object, additionalProperties: false, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, description: "used when informative_prior = map; as for RMAP (default HalfNormal(sigma_h / 2))"}
           beta_prior: {type: object, additionalProperties: false, properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "used when informative_prior = map; as for RMAP"}
           nf_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "non-informative component N(mean, sd^2); default SAMprior's unit-information N(theta_h, sigma_h^2)"}
+          prior_odds: {type: number, exclusiveMinimum: 0, description: "prior odds p(H0: no conflict) / p(H1) in SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight w = 1 / (1 + R) (method LRT, the default). Below 1 favours conflict, so the method borrows less: as delta -> 0 the weight tends to prior_odds / (1 + prior_odds) instead of 1/2"}
     engines:
       - {name: SAMprior, package: SAMprior, function: "SAM_weight -> SAM_prior -> RBesT::postmix", note: "primary; continuous: SAM_weight.normMix / SAM_prior.normMix, engine_sam_samprior_normal"}
     assumptions: [delta is clinically motivated and fixed before analysis]
