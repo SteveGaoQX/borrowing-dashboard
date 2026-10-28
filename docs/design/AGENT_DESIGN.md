@@ -325,12 +325,12 @@ but they are not `ready` in the register (no platform engine).
 
 ## 7. Open questions
 
-1. **MCP or plain function tools?** Proposal: the functions are the single source. Claude uses in-process MCP (exists)
-   and Gemini uses function declarations (exists); a stdio MCP server is added only when an external client needs it.
-   For Yao: is there a target client (Codex, Claude Code, an in-house orchestrator)? Is one server with many tools
-   acceptable?
-2. **May the agent call method tools directly?** Proposal: real data run only through a confirmed plan. When an external
-   MCP client calls a tool directly, the analyst-confirmation gate is outside our control. Is that acceptable?
+1. **MCP or plain function tools?** Decided by Steve, 2026-10-27: MCP. The per-method tools are MCP tools (the
+   in-process server exists; Gemini keeps function declarations generated from the same functions).
+2. **May the agent call method tools directly?** Decided by Steve, 2026-10-27: yes, the agent may call a method tool
+   without the analyst-confirmation gate. Parameters the user did not give take the register defaults, and the agent
+   must tell the user which defaults it used (the tool already returns `param_sources`, with `register_default` for each
+   such parameter).
 3. **Who maintains the skills?** Proposal:
    - the method owners (Lang Lang, Sijia) maintain METADATA and HYPERPARAMS, including the new "what the paper says"
      column;
