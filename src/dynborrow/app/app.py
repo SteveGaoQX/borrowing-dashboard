@@ -1018,9 +1018,10 @@ def server(input, output, session):
         d = OC_CAL_DF[(OC_CAL_DF.history == input.oc_c_history()) & (OC_CAL_DF.n_control == int(input.oc_c_nc()))]
         if d.empty:
             return None
-        rows = [[r.method, ui.span(r.config, class_="mono"), f"{r.max_type1:.3f} ({r.max_type1_drift:+g})",
-                 ui.span(f"{r.power_drift0:.3f}", title=f"MC SE {r.power_mc_se:.4f}"), f"{r.power_gain_vs_no_borrow:+.3f}",
-                 "yes" if r.settings_meeting_cap and r.settings_meeting_cap > 0 else "no setting met the cap"] for r in d.itertuples()]
+        num = lambda v, f: "—" if pd.isna(v) else format(v, f)
+        rows = [[r.method, ui.span("—" if pd.isna(r.config) else r.config, class_="mono"), f"{num(r.max_type1, '.3f')} ({num(r.max_type1_drift, '+g')})",
+                 ui.span(num(r.power_drift0, ".3f"), title=f"MC SE {num(r.power_mc_se, '.4f')}"), num(r.power_gain_vs_no_borrow, "+.3f"),
+                 "yes" if r.status == "meets the cap" else r.status] for r in d.itertuples()]
         return _card("Calibrated comparison — each method tuned so that its largest type I error over drifts within ±0.5 SD is at most 0.05",
                      table(rows, ["method", "chosen setting", "largest type I error (drift)", "power at drift 0", "gain vs no borrowing", "meets the cap"],
                            ["", "", "num", "num", "num", ""]),

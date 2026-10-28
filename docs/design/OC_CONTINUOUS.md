@@ -94,7 +94,7 @@ repository are one rerun of all 14 with exact summaries and the single-study his
 |---|---|---|
 | fixed history | `homog3`: 3 studies x n = 100, sd = sigma = 10, means 49 / 50 / 51; `hetero3`: means 47 / 50 / 53; `single1`: one study, n = 300, mean 50, sd 10; `crohn`: the RBesT Crohn placebo arms (`examples/datasets/rbest_crohn.json`, 6 studies, N = 671, sd 88, lower is better) | homog3 vs hetero3 is a controlled heterogeneity contrast: the same pooled mean (50) and total information, spread equal to sampling noise (Cochran's Q = 2 on 2 df, I^2 = 0) vs Q = 18 (I^2 = 0.89, DerSimonian-Laird tau = 0.28 sigma). Only methods that model between-study heterogeneity (RMAP) can react; FULL_POOL, PP_FIXED and SAM with the pooled prior are identical between the two, which the tests use as a check of the common random numbers. single1 has the same pooled mean and information in one study, so tau has no data and is driven by its prior (Steve, 2026-10-27: add it, leave tau to its prior). Crohn is a real case study (Q = 11.3 on 5 df, I^2 = 0.56), not a third heterogeneity level: study count, sizes and total information all change. sigma = 10 checks that nothing assumes sigma = 1. |
 | drift | the pooled historical mean is better than the true current-control mean by s SDs, s in {-1, -0.75, -0.5, -0.375, -0.25, -0.125, 0, +0.125, ..., +1}; "better" follows `endpoint.direction`, so s < 0 (history worse) always favours the treatment | both directions and 0; steps of 1/8 SD up to 0.5 SD, where the methods differ most: SAM's prior weight crosses 1/2 where the observed gap is delta / 2 = 0.125 or 0.25 SD, and full pooling's type I error climbs from 0.08 to 0.8 between 0.1 and 0.5 SD at n_c = 20 |
-| drift anchor | the precision-weighted pooled historical mean (50; -44.77 for Crohn) | method-free and what FULL_POOL centres on; one anchor for every method. The MAP priors centre slightly elsewhere: 49.98 to 50.04 for the synthetic histories (offset under 0.01 SD), -49.14 (tau ~ HN(sigma / 8)) and -50.05 (HN(sigma / 2)) for Crohn, i.e. 0.05 and 0.06 SD *better* than the pooled mean (lower is better), so at pooled drift 0 the Crohn MAP prior sits slightly on the side that favours the control (`map_priors.json` has the means) |
+| drift anchor | the precision-weighted pooled historical mean (50; -44.77 for Crohn) | method-free and what FULL_POOL centres on; one anchor for every method. The MAP priors centre slightly elsewhere: 49.98 to 50.08 for the synthetic histories (offset under 0.01 SD), -49.14 (tau ~ HN(sigma / 8)) and -50.05 (HN(sigma / 2)) for Crohn, i.e. 0.05 and 0.06 SD *better* than the pooled mean (lower is better), so at pooled drift 0 the Crohn MAP prior sits slightly on the side that favours the control (`map_priors.json` has the means) |
 | current-control size | n_c in {20, 50}, n_t = 2 n_c | 20 = the Crohn trial (20 placebo, 39 active); current-control SE 0.224 / 0.141 SD; the history holds 15x / 6x (synthetic) or 34x / 13x (Crohn) the current control |
 | treatment effect | 0 (type I error) and 0.4 SD in the benefit direction (power) | with known SDs and fixed history, power is 0.31 / 0.64 without borrowing and 0.67 / 0.96 with full pooling at drift 0 (n_c = 20 / 50): borrowing's gain is visible at both sizes; full pooling saturates at n_c = 50 |
 | arm SD in the analysis | plug-in (main grid, as in practice); known SD for homog3 (52 more scenarios) | separates the plug-in approximation from borrowing: with the plug-in SD, no borrowing's type I error is about 0.029 (n_c = 20) and 0.026 (n_c = 50) instead of 0.025 |
@@ -129,7 +129,7 @@ sbatch --wrap "source rockfish/env.sh; cd engines; Rscript exec/prefit_map.R --s
 sbatch --array=1-65%65 --export=ALL,SPECS=<job>/specs/specs.jsonl,OUT_DIR=<job>,PER_TASK=4,MAP_CACHE=<job>/map_cache.rds rockfish/oc_bundle.slurm
 python scripts/collect_oc.py continuous_v1 --host local --remote <job>   # on Rockfish (from the laptop: --host rockfish);
                                                                       # examples/oc_full/continuous_v1: CSV, archive, map_priors.json, figures
-# the matched-type-I comparison (section 9): 144 specs, 46 configurations, drifts within +-0.5 SD
+# the matched-type-I comparison (section 9): 144 specs, 57 configurations, drifts within +-0.5 SD
 python scripts/make_oc_grid_continuous.py --calibration --out <job3>/specs
 # prefit and array as above (PER_TASK=2, 72 tasks), then
 python scripts/collect_oc.py continuous_calib_v1 --host local --remote <job3>
@@ -290,12 +290,15 @@ control size and method, among the method's hyperparameter settings, those whose
 evaluated drifts within +-0.5 SD (-0.5, -0.375, ..., +0.5) is at most 0.05; of these, the one with the highest power
 at drift 0 (effect 0.4 SD). The threshold stays 0.975 for every method; only the hyperparameters move.
 Why not "type I error 2.5% at drift 0" (Steve's first choice): with a fixed history, drift 0 means the history equals
-the truth, and there more borrowing means a *lower* type I error (known SDs: no borrowing 0.025, full pooling about
-0.019; plug-in SDs: no borrowing 0.029-0.031, full pooling 0.012-0.025). Matching 2.5% at drift 0 therefore has one
-answer for every method, almost no borrowing (a0 near 0, robust weight near 1), and the power comparison would say
-nothing. That criterion makes sense when the history is redrawn in every replicate, so that its sampling error makes
-borrowing inflate the type I error; it is a different setting from the fixed history Steve chose. A cap over a window of
-drifts makes each method pay where borrowing hurts, at moderate drift; Steve chose it.
+the truth, and there borrowing does not inflate the type I error; static borrowing lowers it (known SDs: no borrowing
+0.025, full pooling about 0.019; plug-in SDs: no borrowing 0.029-0.031, full pooling 0.012-0.025). A criterion at drift
+0 alone says nothing about conflict: it pushes the static methods towards almost no borrowing (to reach 2.5% they must
+borrow very little), while an adaptive method can hold about 2.5% there and still borrow a lot (SAM delta 0.2-0.25 SD:
+0.0245-0.0255 at drift 0, homogeneous history, n_c = 20, with a precision gain of 40-46 patients) and let 0.10 through
+at a drift of 0.375 SD. Calibration at agreement only leaves the drift-related inflation uncontrolled. (My first
+explanation to Steve, that matching 2.5% at drift 0 has "almost no borrowing" as its only answer, holds for the static
+methods but not for SAM; Codex corrected it in review.) A cap over a window of drifts makes each method pay where
+borrowing hurts, at moderate drift; Steve chose it.
 
 Ladders (`scripts/make_oc_grid_continuous.py --calibration`, 57 configurations, the drifts within +-0.5 SD only; the first
 run had 46, and the ends marked * were added in a second run with the same seeds, merged, after no setting of those
@@ -331,7 +334,7 @@ n_c = 20.
 
 
 Caveats: the selection and the reported power use the same 2,000 replicates, so the chosen power is slightly optimistic
-(a selection among up to 7 settings whose powers differ by more than their MC SE of about 0.011 is affected little); the
+(a selection among up to 10 settings whose powers differ by more than their MC SE of about 0.011 is affected little); the
 cap is checked at the 9 evaluated drift points, not between them, and with MC SE about 0.005 at 0.05, so a chosen
 setting can sit just above 0.05 between points or in truth; the ladders are coarse (robust MAP's w stops at 0.9);
 every number is conditional on the fixed history.
@@ -341,3 +344,10 @@ first run (above); single1 against homog3; the calibration bundle and selection 
 Codex (GPT-6 astra, high) on the two commits: (P1) the test expected the new results before they were committed, resolved
 by committing them with the code; (P2) a setting could meet the cap with a drift missing or without a power estimate,
 fixed (it now needs all evaluated null drifts and a power at drift 0) with a test.
+Codex on all five commits before the push (no P1; it recomputed 352 table entries and the sensitivity ranges and found
+them correct, and confirmed the exact formulas and SAM's limit w -> 1/2): adopted, the required null drifts now come
+from the planned grid, not from the drifts present in the CSV (a whole missing scenario had let a0 = 0.02 qualify at
+0.049 although its rate there is 0.0625); an all-failed setting no longer stops the calibration; a setting without a
+power row stays in the inventory, and each row says whether it met the cap, had none meeting it, or had no complete
+results; the argument against 2.5% at drift 0 corrected (above); the MAP-mean range and run counts updated. All with
+tests in `tests/test_oc_continuous.py`; calibration.csv regenerated, the same settings chosen.

@@ -171,13 +171,27 @@ def test_calibration_bundle_and_selection(tmp_path):
                              rejection_rate=r, rejection_rate_mc_se=0.004, rejection_diff_vs_reference=0.0, rejection_diff_mc_se=0.0))
         rows.append(dict(history="h", n_control=20, config=cfg, method=method, current_sd="sampled", effect_sd=0.4, hist_shift_sd=0.0,
                          rejection_rate=pw, rejection_rate_mc_se=0.01, rejection_diff_vs_reference=pw - 0.32, rejection_diff_mc_se=0.01))
-    ch = cal.calibrate(pd.DataFrame(rows), cap=0.05, drift=0.5).set_index("method")
+    planned = (-0.5, 0.0, 0.5)
+    ch = cal.calibrate(pd.DataFrame(rows), cap=0.05, drift=0.5, required_drifts=planned).set_index("method")
     assert ch.loc["SAM", "config"] == "sam_c" and ch.loc["SAM", "settings_meeting_cap"] == 2 and ch.loc["NO_BORROW", "config"] == "no_borrow"
+    assert ch.loc["SAM", "status"] == "meets the cap" and ch.loc["SAM", "settings_tried"] == 3
     # a setting with a missing null-drift cell cannot qualify, even if the cells it has look fine
     gap = pd.DataFrame([r for r in rows if not (r["config"] == "sam_b" and r["effect_sd"] == 0 and r["hist_shift_sd"] == -0.5)])
     gap.loc[gap.config == "sam_b", "rejection_rate"] = gap.loc[gap.config == "sam_b", "rejection_rate"].clip(upper=0.03)
-    ch2 = cal.calibrate(gap, cap=0.05, drift=0.5).set_index("method")
+    ch2 = cal.calibrate(gap, cap=0.05, drift=0.5, required_drifts=planned).set_index("method")
     assert ch2.loc["SAM", "config"] == "sam_c"
+    # a whole missing scenario (every setting lacks drift -0.5) leaves nothing qualified: the planned drifts decide
+    whole = pd.DataFrame([r for r in rows if not (r["effect_sd"] == 0 and r["hist_shift_sd"] == -0.5)])
+    ch3 = cal.calibrate(whole, cap=0.05, drift=0.5, required_drifts=planned).set_index("method")
+    assert set(ch3.status) == {"no complete results"} and (ch3.settings_meeting_cap == 0).all()
+    assert cal.planned_drifts(0.5) == (-0.5, -0.375, -0.25, -0.125, 0.0, 0.125, 0.25, 0.375, 0.5)
+    # an all-failed setting (no finite rate) does not stop the others; one without a power row stays in the inventory
+    failed = pd.DataFrame(rows); failed.loc[failed.config == "sam_c", "rejection_rate"] = float("nan")
+    ch4 = cal.calibrate(failed, cap=0.05, drift=0.5, required_drifts=planned).set_index("method")
+    assert ch4.loc["SAM", "config"] == "sam_a" and ch4.loc["SAM", "settings_tried"] == 3
+    nopower = pd.DataFrame([r for r in rows if not (r["config"] != "no_borrow" and r["effect_sd"] > 0)])
+    ch5 = cal.calibrate(nopower, cap=0.05, drift=0.5, required_drifts=planned).set_index("method")
+    assert ch5.loc["SAM", "status"] == "no setting met the cap" and ch5.loc["SAM", "config"] == "sam_a" and ch5.loc["SAM", "settings_tried"] == 3
 
 
 @pytest.mark.skipif(not (GRID_DIR / "oc_summary.csv").exists(), reason="continuous_v1 results not collected yet")

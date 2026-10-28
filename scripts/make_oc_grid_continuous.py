@@ -1,12 +1,12 @@
 """Write the continuous operating-characteristics grid as simulate.R spec files (docs/design/OC_CONTINUOUS.md).
 
 The historical studies are FIXED (one realised history per scenario, used unchanged in every replicate) and only the
-current trial is simulated; the operating characteristics are conditional on that history. Scenario table: 3 fixed
-histories x 13 drifts x 2 current-control sizes x 2 effects = 156 scenarios, each running the same 14 configurations on
+current trial is simulated; the operating characteristics are conditional on that history. Scenario table: 4 fixed
+histories x 13 drifts x 2 current-control sizes x 2 effects = 208 scenarios, each running the same 14 configurations on
 the same replicate datasets (one seed for the whole grid, so every scenario sees the same standardised deviates).
---configs writes a subset: the first run of 2026-10-27 had the first 10, the follow-up the four stage-3 methods (with
-no_borrow as the paired reference); scripts/collect_oc.py --add merges them, which equals one run of all 14 because a
-configuration's results depend only on the replicate's data and seeds.
+--configs writes a subset (keep no_borrow, the paired reference); scripts/collect_oc.py --add merges such a run into an
+archive, which equals one run of all configurations because a configuration's results depend only on the replicate's data
+and seeds (the first run of 2026-10-27 was merged this way; the committed results are one run of all 14).
   history   homog3 / hetero3: 3 studies x 100, sd = sigma = 10, means 49/50/51 (spread = sampling noise, I^2 = 0) or
             47/50/53 (I^2 = 0.89), pooled mean 50 in both; crohn: examples/datasets/rbest_crohn.json (6 placebo arms,
             sd 88, lower is better).
