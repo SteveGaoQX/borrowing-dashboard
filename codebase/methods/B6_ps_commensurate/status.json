@@ -68,7 +68,7 @@
   },
   "todos": {
     "binary": [
-      "在 Rockfish 或任何装了 CmdStan（编译和运行 Stan 模型的命令行工具）的电脑上，用 smoke test（小例子试跑）的同一份模拟数据跑 psborrow2 的 PS（倾向评分）加权路线：用 create_data_matrix(..., weight_var = ...) 传入权重列，再用 borrowing_hierarchical_commensurate 拟合。可以另写一个 smoke 脚本，或者在现有 smoke_test.R 里加一段只在有 CmdStan 时运行的分支，脚本跑通并记下结果就算完成。这份数据同时有 binary 和 survival 结局，原文没说只跑 binary 还是两个都跑（待确认）。",
+      "在 Rockfish 或任何装了 CmdStan（编译和运行 Stan 模型的命令行工具）的电脑上，用 smoke test（小例子试跑）的同一份模拟数据跑 psborrow2 的 PS（倾向评分）加权路线：用 create_data_matrix(..., weight_var = ...) 传入权重列，再用 borrowing_hierarchical_commensurate 拟合。可以另写一个 smoke 脚本，或者在现有 smoke_test.R 里加一段只在有 CmdStan 时运行的分支，脚本跑通并记下结果就算完成。这份数据同时有 binary 和 survival 结局，两种结局都跑（Steve 2026-10-27 定：生存终点要上平台，正好确认 psborrow2 的生存路径在 PS 加权下也能跑）。",
       "做唯一一种能把 psBayesborrow 和 psborrow2 对齐的比较：同一份 binary 数据（试验 100 名治疗、50 名对照，加 50 名已经选好的外部对照，只放截距或两边用相同协变量，不做 PS 步骤，权重全为 1），psBayesborrow 用 normal 先验（commensurability 参数 τ 当作标准差，尺度为 s），psborrow2 用 borrowing_hierarchical_commensurate，并按 τ_prec = 1/τ_SD² 把这个先验换算到精度上（写出换算后的密度，或用重要性重加权把两者放到同一网格上），其余参数用匹配的平坦或弱信息先验，各跑 4 条链 × 5000。两边治疗效应 θ 的后验均值和标准差相差在 2 个 MCSE（Monte Carlo 标准误）以内就算通过。psborrow2 需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
     ],
     "continuous": [],
@@ -80,8 +80,8 @@
       "等 B6 有了引擎之后，更新 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里的 PS_COMMENSURATE 条目：它现在的状态是 implementation_needed，endpoints 只写了 [binary]，要补上终点和引擎。条目里的终点和引擎与实际引擎一致就算完成。"
     ]
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-10-27",
+  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
   "validation_by_endpoint": {
     "binary": "used, unchecked: psBayesborrow no-borrow / full-borrow limits agree with glm; borrowing behaviour unchecked",
     "survival": "used, unchecked: psBayesborrow commensurate.t2e ran (smoke)",
