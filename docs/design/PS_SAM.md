@@ -84,8 +84,11 @@ register's `validation_evidence` lists the numbers.
 
 ## Not done
 
-- Operating characteristics of PS-SAM (type I error, power, bias) by simulation: neither the aggregate simulator nor
-  `simulate_pscl.R` runs it yet. The weight depends on the data, so these must come from simulation.
+- Operating characteristics at matched type I error (the calibration criterion is open). The OC at the platform's fixed
+  rule are in `examples/oc_demo_ps_sam/FINDINGS.md` (2026-10-27): with prognostic covariates the intervals are too narrow
+  even when the sources agree (continuous type I 0.077 at the default trim), among the tested outcome drifts those around
+  delta or below it inflate type I most (up to 0.233 continuous at the default trim), and with 600 external controls the
+  default trim makes 5-7% of fits fail.
 - PS matching (`ps.method = "Matching"`) is not exposed; several external studies are pooled into one group; the PS model
   is main effects only.
 - Like PSCL, a plan that puts PS-SAM on aggregate-only data is caught by the agent's tools (`compatibility`) and by the

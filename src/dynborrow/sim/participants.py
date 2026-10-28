@@ -201,7 +201,14 @@ PSCL_SCENARIOS: dict[str, ParticipantScenario] = {
     "imbalanced_drift_neg": ParticipantScenario(ext_shift=0.5, outcome_drift=-0.6),
 }
 
-# Continuous counterpart (identity link): treatment effect 3 against a residual SD of 6 and a marginal SD near 7.
+# Continuous counterpart (identity link): treatment effect 3 against a residual SD of 6 and a marginal SD near 7. The
+# family mirrors PSCL_SCENARIOS (scripts/run_oc_ps_sam.py); the outcome drift of +-3 is the size of the treatment effect,
+# as the binary +-0.6 logit drift is about the size of the binary effect (+-0.12 to 0.13 vs 0.15 on the rate scale).
+_CONTINUOUS_BASE = dict(outcome="continuous", b0=20.0, beta=(3.0, -2.0, 2.0, 1.5), gamma=3.0, sigma_e=6.0)
 CONTINUOUS_PSCL_SCENARIOS: dict[str, ParticipantScenario] = {
-    "continuous_imbalanced": ParticipantScenario(outcome="continuous", b0=20.0, beta=(3.0, -2.0, 2.0, 1.5), gamma=3.0, sigma_e=6.0, ext_shift=0.5),
+    "continuous_imbalanced": ParticipantScenario(**_CONTINUOUS_BASE, ext_shift=0.5),
+    "continuous_balanced": ParticipantScenario(**_CONTINUOUS_BASE),
+    "continuous_poor_overlap": ParticipantScenario(**_CONTINUOUS_BASE, ext_shift=1.5, ext_scale=0.6),
+    "continuous_imbalanced_drift": ParticipantScenario(**_CONTINUOUS_BASE, ext_shift=0.5, outcome_drift=3.0),
+    "continuous_imbalanced_drift_neg": ParticipantScenario(**_CONTINUOUS_BASE, ext_shift=0.5, outcome_drift=-3.0),
 }

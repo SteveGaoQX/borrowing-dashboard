@@ -44,7 +44,9 @@ with `trim = [0.01, 0.99]` nothing is dropped (Kish n* 168.4) and they are 0.05,
 `synthetic_pscl_balanced_v1` the default leaves x3 at -0.51 after weighting (0.00 with [0.01, 0.99]). In RWD_lang's
 setting (100 : 400, fixture below) the default drops 178 of 400. The engine reports these numbers in `ps_diagnostics` and
 warns when more than 20 % are trimmed or an |SMD| after weighting exceeds 0.1; `trim` stays at the RWD_lang value by
-Steve's decision.
+Steve's decision. Operating characteristics of both trims (2026-10-27, `examples/oc_demo_ps_sam/FINDINGS.md`): under
+imbalance the default leaves a continuous control-mean bias of -0.216 (trim [0.01, 0.99]: +0.001); with 600 external
+controls (true PS 0.077 < 0.1) it drops about 87% and 49-71 of 1000 fits fail, none with [0.01, 0.99].
 
 ## 2. The platform reproduces RWD_lang's block
 

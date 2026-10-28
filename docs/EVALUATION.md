@@ -39,6 +39,12 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   0.24 (NPP), 0.14 (robust MAP w = 0.2), 0.08 (SAM delta 0.15). Figure: `docs/figures/oc_demo.png`.
 - **PSCL** (`examples/oc_demo_pscl/FINDINGS.md`, 1000 replicates x 5 scenarios): unbiased with type I 0.025-0.037 under
   measured imbalance; an outcome drift no covariate explains passes through (type I 0.25 at A = 100).
+- **PS_SAM** (`examples/oc_demo_ps_sam/FINDINGS.md`, 1000 replicates x 62 cells, binary and continuous, the binary main
+  cells on the PSCL replicates): with prognostic covariates the intervals are too narrow even when the sources agree
+  (continuous type I 0.077, coverage 0.844 at the default trim; 0.052 / 0.887 at [0.01, 0.99]); among the tested outcome
+  drifts the covariates do not explain, type I is highest around delta or below it (default trim: 0.095 binary, 0.233
+  continuous; the grid does not locate the exact worst case); with 600 external controls the default trim drops about
+  87% and 49-71 of 1000 fits fail.
 - **Full grid** (`examples/oc_full/`, task 3.4): 40 scenarios (effect 0 / +0.15; historical shift -0.20 ... +0.20; homogeneous vs
   heterogeneous history; n_c 30 / 60) x 9 configurations x 1000 replicates, run as a Slurm array on Rockfish
   (`rockfish/oc_array.slurm`, job 32160924; 40 tasks, median 9.4 min each, 0 failed fits). Results: `examples/oc_full/grid_v1/oc_summary.csv`

@@ -1,0 +1,22 @@
+#!/bin/bash
+#SBATCH --job-name=bd_ocps
+#SBATCH --account=yxu70
+#SBATCH --partition=shared
+#SBATCH --qos=normal
+#SBATCH --time=06:00:00
+#SBATCH --nodes=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=4G
+#SBATCH --output=rockfish/logs/%x.%A_%a.out
+# PS_SAM operating characteristics: one array task = one cell of scripts/run_oc_ps_sam.py (index = SLURM_ARRAY_TASK_ID,
+# 0-based; `.venv/bin/python scripts/run_oc_ps_sam.py cells` lists them). Each task writes OUT_DIR/<cell>.oc.json and
+# <cell>.reps.csv.gz (two files per cell: the group's /scratch4 quota counts files); the replicate data stay in node-local
+# temporary storage. Collect with scripts/run_oc_ps_sam.py collect OUT_DIR. Submit from the checkout root:
+#   sbatch --array=0-61 --export=ALL,OUT_DIR=/scratch4/yxu70/$USER/borrowing-oc/ps_sam_v1[,REPS=1000] rockfish/oc_ps_sam.slurm
+set -uo pipefail
+source "${SLURM_SUBMIT_DIR:-$(pwd)}/rockfish/env.sh"
+: "${OUT_DIR:?set OUT_DIR=<result folder>}"
+export TMPDIR="${TMPDIR:-/tmp}"
+cd "$PROJECT"
+.venv/bin/python scripts/run_oc_ps_sam.py run "$SLURM_ARRAY_TASK_ID" "$OUT_DIR" "${REPS:-1000}"
+rc=$?; echo "== exit $rc at $(date)"; exit $rc
