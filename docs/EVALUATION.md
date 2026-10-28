@@ -261,8 +261,8 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   n_c = 20 (+0.19, delta 0.5 SD, odds 0.3) and on Crohn at n_c = 50 (+0.14), test-then-pool and the discount prior
   +0.08 to +0.15, robust MAP up to +0.16 at n_c = 50; with the window narrowed to +-0.25 SD and the cap at 0.05, the gains
   are +0.02 to +0.09;
-  (v) selection and reported power use the same replicates (slightly optimistic, most for SAM, chosen among 23
-  settings), the cap is checked at the 9 drift points only, and every number is conditional on the fixed history; the
+  (v) selection and reported power use the same replicates (slightly optimistic; SAM, chosen among 23
+  settings, may be the most exposed to this, not shown), the cap is checked at the 9 drift points only, and every number is conditional on the fixed history; the
   ladders are coarse (robust MAP w stops at 0.9, so on the Crohn history with n_c = 20 only w = 0.9 qualifies).
 
 

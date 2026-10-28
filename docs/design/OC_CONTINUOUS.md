@@ -340,7 +340,7 @@ to a separate file) roughly doubles to triples the gains (+0.03 to +0.19).
 
 Caveats: the selection and the reported power use the same 2,000 replicates, so the chosen power is slightly optimistic
 (a selection among up to 10 settings whose powers differ by more than their MC SE of about 0.011 is affected little;
-SAM is chosen among 23, with neighbouring settings closer, so its power is the most optimistic); the
+SAM is chosen among 23 settings, so it may be the most exposed to this, which these runs do not measure); the
 cap is checked at the 9 evaluated drift points, not between them, and with MC SE about 0.005 at 0.05, so a chosen
 setting can sit just above 0.05 between points or in truth; the ladders are coarse (robust MAP's w stops at 0.9);
 every number is conditional on the fixed history.

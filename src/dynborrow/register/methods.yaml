@@ -282,9 +282,9 @@ methods:
       function of a likelihood-ratio test of prior-data conflict given a clinically meaningful margin delta
       (SAMprior::SAM_weight). Posterior via conjugate mixture update.
       Continuous (SAMprior normal methods): informative prior pooled-historical normal or the gaussian MAP mixture; LRT
-      weight from the current control mean, n and sd at margin delta (outcome units), divided by prior_odds when given
-      (SAMprior's PPR weight; odds 1 = LRT); non-informative component SAMprior's unit-information N(theta_h, sigma_h^2)
-      unless nf_prior is given.
+      weight w = 1 / (1 + R) from the current control mean, n and sd at margin delta (outcome units); with prior_odds the
+      likelihood ratio R is divided by the odds, w = 1 / (1 + R / prior_odds) (SAMprior's PPR weight; odds 1 = LRT);
+      non-informative component SAMprior's unit-information N(theta_h, sigma_h^2) unless nf_prior is given.
     weight_definition: sam_data_dependent_weight (computed from the current data and delta; NOT a prespecified robust-MAP weight)
     ess_definition: elir / moment / morita of the resulting mixture prior, reported separately
     data_requirements: {historical_studies: ">=1", participant_level: false, clinical_margin: required}
