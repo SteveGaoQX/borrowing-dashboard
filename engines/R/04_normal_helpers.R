@@ -75,22 +75,40 @@ treatment_posterior_normal <- function(dataset, estimand) {
   normal_update(tp$mean, tp$sd, a$mean, a$se)
 }
 
+# Exact decision probabilities when every quantity's posterior is a normal mixture {w, m, s}: P(X > threshold) or
+# P(X < threshold) summed over the components. Same output as decision_probs() on draws.
+decision_probs_mixture <- function(rules, mixes) {
+  if (length(rules) == 0) return(list())
+  lapply(rules, function(r) {
+    x <- mixes[[r$quantity]]
+    p <- sum(x$w / sum(x$w) * stats::pnorm(r$threshold, x$m, x$s, lower.tail = !identical(r$direction, "greater")))
+    list(name = r$name, quantity = r$quantity, direction = r$direction, threshold = r$threshold, posterior_probability = p)
+  })
+}
+
+# Common output block from normal-mixture posteriors of mean_control, mean_treatment and mean_difference: summaries
+# (closed form for one component, the mixture's moments and quantiles otherwise) and exact decision probabilities. No
+# posterior draws, so there is no Monte Carlo error (mc_se_mean_rd = 0).
+normal_mixture_block <- function(mixes, level, rules, basis) {
+  est <- lapply(names(mixes), function(q) {
+    x <- mixes[[q]]
+    if (length(x$w) == 1) normal_summary(x$m, x$s, level, basis = basis[[q]]) else mixnorm_summary(x$w, x$m, x$s, level, basis = basis[[q]])
+  })
+  list(estimates = setNames(est, names(mixes)), decision_probabilities = decision_probs_mixture(rules, mixes), mc_se_mean_rd = 0)
+}
+
 # Common output block from a control posterior that is a normal mixture (w, m, s): mean_control, mean_treatment and
-# mean_difference = treatment - control, plus the decision probabilities (same draws, same seed convention as binary).
+# mean_difference = treatment - control. The treatment posterior is normal and independent of the control's, so the mean
+# difference is the normal mixture with means m_t - m_k and SDs sqrt(s_t^2 + s_k^2); everything is exact (2026-10-27;
+# before, the mean difference and the decision probabilities came from n_draws posterior draws).
 assemble_from_control_normal_mixture <- function(w, m, s, dataset, estimand, execution, rules, basis_control = "mixture_exact") {
   level <- execution$credible_level %||% 0.95
-  nd <- execution$n_draws
-  set.seed(execution$seed)
   tpost <- treatment_posterior_normal(dataset, estimand)
-  mc <- if (length(w) == 1) rnorm(nd, m, s) else rmixnorm(nd, w, m, s)
-  mt <- rnorm(nd, tpost$mean, tpost$sd)
-  d <- mt - mc
-  mc_sum <- if (length(w) == 1) normal_summary(m, s, level, basis = basis_control) else mixnorm_summary(w, m, s, level, basis = basis_control)
-  list(estimates = list(mean_control = mc_sum,
-                        mean_treatment = normal_summary(tpost$mean, tpost$sd, level),
-                        mean_difference = draw_summary(d, level)),
-       decision_probabilities = decision_probs(rules, list(mean_control = mc, mean_treatment = mt, mean_difference = d)),
-       mc_se_mean_rd = sd(d) / sqrt(nd))
+  w <- w / sum(w)
+  normal_mixture_block(list(mean_control = list(w = w, m = m, s = s), mean_treatment = list(w = 1, m = tpost$mean, s = tpost$sd),
+                            mean_difference = list(w = w, m = tpost$mean - m, s = sqrt(tpost$sd^2 + s^2))),
+                       level, rules, list(mean_control = basis_control, mean_treatment = "closed_form",
+                                          mean_difference = if (length(w) == 1) "closed_form" else "mixture_exact"))
 }
 
 # RBesT normMix -> control_prior_mixture components {weight, mean, sd}.

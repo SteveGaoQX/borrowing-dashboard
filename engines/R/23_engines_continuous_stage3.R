@@ -279,15 +279,13 @@ engine_commensurate_normal <- function(dataset, params, estimand, execution, rul
     nodes <- list(tau = pr$tau_fixed, w = 1, t = log(pr$tau_fixed), end_density = c(0, 0))
   } else nodes <- commensurate_tau_nodes(z, pr)
   g <- commensurate_normal_given_tau(z, nodes$tau)
-  w <- nodes$w; nd <- execution$n_draws
-  set.seed(execution$seed)
-  k <- if (length(w) == 1) rep(1L, nd) else sample.int(length(w), nd, replace = TRUE, prob = w)
-  mu_c <- stats::rnorm(nd, g$mc[k], sqrt(g$vc[k]))
-  beta <- stats::rnorm(nd, z$K_b - z$c_b * mu_c, sqrt(1 / z$Pb))
-  smry <- function(m, v) if (length(w) == 1) normal_summary(m, sqrt(v), level, basis = "closed_form") else mixnorm_summary(w, m, sqrt(v), level, basis = "quadrature")
-  out <- list(estimates = list(mean_control = smry(g$mc, g$vc), mean_treatment = smry(g$mt, g$vt), mean_difference = draw_summary(beta, level)),
-              decision_probabilities = decision_probs(rules, list(mean_control = mu_c, mean_treatment = mu_c + beta, mean_difference = beta)),
-              mc_se_mean_rd = stats::sd(beta) / sqrt(nd))
+  w <- nodes$w
+  # exact over the tau nodes: given tau, mu_c is normal and beta | mu_c ~ N(K_b - c_b mu_c, 1 / Pb), so the treatment
+  # effect is N(K_b - c_b mc, 1 / Pb + c_b^2 vc) at each node (normal_mixture_block in 04_normal_helpers.R)
+  b <- if (length(w) == 1) "closed_form" else "quadrature"
+  out <- normal_mixture_block(list(mean_control = list(w = w, m = g$mc, s = sqrt(g$vc)), mean_treatment = list(w = w, m = g$mt, s = sqrt(g$vt)),
+                                   mean_difference = list(w = w, m = z$K_b - z$c_b * g$mc, s = sqrt(1 / z$Pb + z$c_b^2 * g$vc))),
+                              level, rules, list(mean_control = b, mean_treatment = b, mean_difference = b))
   cdf <- cumsum(w) - w / 2   # trapezoid weights: half of each node's mass lies on either side of it
   tq <- function(p) if (length(w) == 1) nodes$tau else exp(stats::approx(cdf, nodes$t, xout = p, ties = "ordered", rule = 2)$y)
   tau_q <- vapply(c(0.05, 0.5, 0.95), tq, 0)
