@@ -36,10 +36,10 @@ def bundle(tmp_path_factory):
 
 def test_scenario_table_dimensions(bundle):
     grid, specs, index = bundle
-    assert len(specs) == 3 * 13 * 2 * 2 + 13 * 2 * 2 == 208
-    assert [s["scenario_id"] for s in specs] == index and len(set(index)) == 208
+    assert len(specs) == 4 * 13 * 2 * 2 + 13 * 2 * 2 == 260
+    assert [s["scenario_id"] for s in specs] == index and len(set(index)) == 260
     main = [s for s in specs if s["current_sd"] == "sampled"]; known = [s for s in specs if s["current_sd"] == "true"]
-    assert len(main) == 156 and {s["design"]["history"] for s in known} == {"homog3"} and all(s["scenario_id"].endswith("_knownsd") for s in known)
+    assert len(main) == 208 and {s["design"]["history"] for s in known} == {"homog3"} and all(s["scenario_id"].endswith("_knownsd") for s in known)
     assert {s["design"]["hist_shift_sd"] for s in specs} == set(grid.DRIFTS) and 0.0 in grid.DRIFTS
     assert min(grid.DRIFTS) == -max(grid.DRIFTS) == -1.0
     assert {s["n_control"] for s in specs} == {20, 50} and all(s["n_treatment"] == 2 * s["n_control"] for s in specs)
@@ -73,7 +73,8 @@ def test_histories_and_configurations(bundle):
         return sum(wi * (x["mean"] - m) ** 2 for wi, x in zip(w, st))
     assert cochran_q(hs["homog3"]["studies"]) == pytest.approx(2.0) and cochran_q(hs["hetero3"]["studies"]) == pytest.approx(18.0)
     assert cochran_q(hs["crohn"]["studies"]) == pytest.approx(11.2673, abs=1e-4)
-    assert grid.pooled_mean(hs["homog3"]["studies"]) == grid.pooled_mean(hs["hetero3"]["studies"]) == 50.0
+    assert grid.pooled_mean(hs["homog3"]["studies"]) == grid.pooled_mean(hs["hetero3"]["studies"]) == grid.pooled_mean(hs["single1"]["studies"]) == 50.0
+    assert sum(x["n"] for x in hs["single1"]["studies"]) == sum(x["n"] for x in hs["homog3"]["studies"]) == 300 and len(hs["single1"]["studies"]) == 1
     ids = [c["config_id"] for c in specs[0]["configurations"]]
     assert ids == ["no_borrow", "full_pool", "pp_a0_0.25", "pp_a0_0.5", "rmap_w0.2", "rmap_w0.5", "rmap_w0.2_tau8", "rmap_w0.5_tau8", "sam_d0.25sd", "sam_d0.5sd",
                    "ttp_a0.05", "discount_weibull", "npp", "commensurate"]
@@ -146,17 +147,49 @@ def test_oc_figure_has_error_bars_for_both_endpoints():
     assert views.oc_metric_fig(binary, "rejection_rate", "type I error", 0.025).data[0].error_y.array is not None
 
 
+def test_calibration_bundle_and_selection(tmp_path):
+    grid = _script("make_oc_grid_continuous")
+    argv = sys.argv
+    try:
+        sys.argv = ["make_oc_grid_continuous.py", "--calibration", "--reps", "2000", "--out", str(tmp_path)]
+        grid.main()
+    finally:
+        sys.argv = argv
+    specs = [json.loads(line) for line in (tmp_path / "specs.jsonl").read_text().splitlines()]
+    assert len(specs) == 4 * 9 * 2 * 2 and all(abs(s["design"]["hist_shift_sd"]) <= 0.5 for s in specs)
+    assert all(s["current_sd"] == "sampled" and s["design"]["calibration"] for s in specs)
+    ids = [c["config_id"] for c in specs[0]["configurations"]]
+    assert ids[0] == "no_borrow" and len(ids) == len(set(ids)) == 46
+    assert {c["method_id"] for c in specs[0]["configurations"]} == {"NO_BORROW", "PP_FIXED", "RMAP", "SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE"}
+    # the selection: the highest power at drift 0 among the settings whose largest type I error over |drift| <= 0.5 is <= cap
+    cal = _script("calibrate_oc")
+    rows = []
+    for cfg, t1, pw in (("no_borrow", 0.03, 0.32), ("sam_a", 0.04, 0.45), ("sam_b", 0.06, 0.60), ("sam_c", 0.05, 0.50)):
+        method = "NO_BORROW" if cfg == "no_borrow" else "SAM"
+        for d, r in ((-0.5, t1), (0.0, t1 / 2), (0.5, 0.01)):
+            rows.append(dict(history="h", n_control=20, config=cfg, method=method, current_sd="sampled", effect_sd=0.0, hist_shift_sd=d,
+                             rejection_rate=r, rejection_rate_mc_se=0.004, rejection_diff_vs_reference=0.0, rejection_diff_mc_se=0.0))
+        rows.append(dict(history="h", n_control=20, config=cfg, method=method, current_sd="sampled", effect_sd=0.4, hist_shift_sd=0.0,
+                         rejection_rate=pw, rejection_rate_mc_se=0.01, rejection_diff_vs_reference=pw - 0.32, rejection_diff_mc_se=0.01))
+    ch = cal.calibrate(pd.DataFrame(rows), cap=0.05, drift=0.5).set_index("method")
+    assert ch.loc["SAM", "config"] == "sam_c" and ch.loc["SAM", "settings_meeting_cap"] == 2 and ch.loc["NO_BORROW", "config"] == "no_borrow"
+
+
 @pytest.mark.skipif(not (GRID_DIR / "oc_summary.csv").exists(), reason="continuous_v1 results not collected yet")
 def test_committed_continuous_results():
     df = pd.read_csv(GRID_DIR / "oc_summary.csv")
-    assert df.scenario.nunique() == 208 and len(df) == 208 * 14 and int(df.failed.sum()) == 0
+    assert df.scenario.nunique() == 260 and len(df) == 260 * 14 and int(df.failed.sum()) == 0
     assert (df.reps == 2000).all() and set(df.current_sd) == {"sampled", "true"}
     nb = df[(df.config == "no_borrow") & (df.current_sd == "true") & (df.rejection_is == "type_I_error")]
     assert ((nb.rejection_rate - 0.025).abs() <= 4 * nb.rejection_rate_mc_se + 1e-9).all()   # known SD, no borrowing: exactly 2.5%
     # every method but RMAP sees the history only through its pooled mean and total information (the NPP normalising
     # constant and the commensurate marginal likelihood drop the between-study dispersion)
-    pooled_only = df[(df.history.isin(["homog3", "hetero3"])) & (df.current_sd == "sampled") & (~df.method.isin(["RMAP"]))]
+    pooled_only = df[(df.history.isin(["homog3", "hetero3", "single1"])) & (df.current_sd == "sampled") & (~df.method.isin(["RMAP"]))]
     wide = pooled_only.pivot_table(index=["n_control", "effect_sd", "hist_shift_sd", "config"], columns="history", values="rejection_rate")
-    assert (wide["homog3"] == wide["hetero3"]).all()         # same pooled history information and the same replicates
+    assert (wide["homog3"] == wide["hetero3"]).all() and (wide["homog3"] == wide["single1"]).all()   # same pooled information, same replicates
+    cal_path = REPO_ROOT / "examples" / "oc_full" / "continuous_calib_v1" / "calibration.csv"
+    if cal_path.exists():
+        cal = pd.read_csv(cal_path)
+        assert set(cal.history) == set(df.history) and (cal[cal.settings_meeting_cap > 0].max_type1 <= 0.05).all()
     from dynborrow.app import app
     assert app.OC_C_DF is not None and set(app.OC_C_METRICS) <= set(df.columns) and set(app.OC_C_METRIC_NAMES) == set(app.OC_C_METRICS)

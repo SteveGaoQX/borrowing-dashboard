@@ -185,7 +185,8 @@ CONT_STYLE = {"no_borrow": ("#6B7280", "-"), "full_pool": ("#111827", "-"), "pp_
               "rmap_w0.2": ("#059669", "-"), "rmap_w0.5": ("#059669", "--"), "rmap_w0.2_tau8": ("#84CC16", "-"), "rmap_w0.5_tau8": ("#84CC16", "--"),
               "sam_d0.25sd": ("#EA580C", "--"), "sam_d0.5sd": ("#EA580C", "-"), "ttp_a0.05": ("#B7791F", "-"),
               "discount_weibull": ("#DB2777", "-"), "npp": ("#1F5FA8", "-"), "commensurate": ("#7C3AED", "-")}
-HISTORY_TITLES = {"homog3": "homogeneous 3 x 100", "hetero3": "heterogeneous 3 x 100", "crohn": "Crohn placebo history (6 studies)"}
+HISTORY_TITLES = {"homog3": "homogeneous 3 x 100", "hetero3": "heterogeneous 3 x 100", "single1": "single study x 300",
+                  "crohn": "Crohn placebo history (6 studies)"}
 
 
 def continuous_report(df: pd.DataFrame, dest: Path) -> None:
@@ -202,6 +203,9 @@ def continuous_report(df: pd.DataFrame, dest: Path) -> None:
     cell = worst.assign(at=[f"{r:.3f} ({d:+g})" for r, d in zip(worst.rejection_rate, worst.hist_shift_sd)])
     print(cell.pivot_table(index="config", columns=["history", "n_control"], values="at", aggfunc="first", sort=False).to_string())
     print(f"\nfailed fits: {int(df.failed.sum())} of {int(df.attempted.sum()):,}; replicates with warnings: {int(df.warned.fillna(0).sum()):,}")
+    if main.config.nunique() > len(CONT_STYLE):   # a calibration grid (hyperparameter ladders): scripts/calibrate_oc.py summarises it
+        print(f"figure step skipped: {main.config.nunique()} configurations")
+        return
     try:
         import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
         hists = [h for h in HISTORY_TITLES if h in set(main.history)]; ncs = sorted(main.n_control.unique())

@@ -15,16 +15,22 @@ configuration's results depend only on the replicate's data and seeds.
             0.5 sigma (SAM's prior weight crosses 1/2 where the observed gap is delta / 2 = 0.125 or 0.25 sigma), then 0.75, 1.
   n_c       20 or 50, n_t = 2 n_c.
   effect    0 (type I error) or 0.4 sigma in the benefit direction (power).
-Known-SD benchmark block (52 more scenarios for homog3): the arm sds equal sigma instead of being drawn, same deviates.
+single1 (added 2026-10-27, Steve): 1 study x 300 with the same pooled mean and total information as homog3; RMAP's tau then
+rests on its prior. Known-SD benchmark block (52 more scenarios for homog3): the arm sds equal sigma instead of being drawn.
+--calibration writes the hyperparameter ladders of calibration_configurations() on the drifts within +-0.5 SD (Steve,
+2026-10-27: compare methods at a matched type I error by tuning each method's hyperparameter; criterion: the largest type I
+error over those drifts <= 0.05; scripts/calibrate_oc.py picks the setting).
 Output: one bundle, <out>/specs.jsonl (one spec per line, run by rockfish/oc_bundle.slurm) and <out>/index.txt.
 Usage: python scripts/make_oc_grid_continuous.py [--reps 2000] [--out examples/oc_full/specs_continuous] [--limit N]
-           [--history-mode fixed|redraw] [--histories homog3,hetero3,crohn] [--known-sd-histories homog3] [--seed 2027]"""
+           [--history-mode fixed|redraw] [--histories homog3,hetero3,single1,crohn] [--known-sd-histories homog3] [--seed 2027]
+           [--calibration]"""
 import argparse, json
 from dynborrow import EXAMPLES_DIR, REPO_ROOT
 
 DRIFTS = (-1.0, -0.75, -0.5, -0.375, -0.25, -0.125, 0.0, 0.125, 0.25, 0.375, 0.5, 0.75, 1.0)
 N_CONTROL = (20, 50)
 EFFECTS = (0.0, 0.4)
+CALIBRATION_DRIFT = 0.5            # the calibration criterion looks at the drifts within +-0.5 SD
 
 
 def histories() -> dict:
@@ -36,6 +42,8 @@ def histories() -> dict:
     return {
         "homog3": synth((49.0, 50.0, 51.0), "3 studies x 100, means 49/50/51: spread = sampling noise (Cochran's Q = 2 on 2 df, I^2 = 0)"),
         "hetero3": synth((47.0, 50.0, 53.0), "3 studies x 100, means 47/50/53: heterogeneous (Q = 18 on 2 df, I^2 = 0.89), same pooled mean"),
+        "single1": {"studies": [{"study_id": "H1", "n": 300, "mean": 50.0, "sd": 10.0}], "sigma": 10.0, "direction": "higher_is_better",
+                    "name": "score", "label": "1 study x 300: the pooled mean and total information of homog3; RMAP's tau rests on its prior"},
         "crohn": {"studies": [{"study_id": h["study_id"], "n": h["n"], "mean": h["mean"], "sd": h["sd"]} for h in crohn["historical"]],
                   "sigma": 88.0, "direction": crohn["endpoint"]["direction"], "name": crohn["endpoint"]["name"],
                   "label": "RBesT Crohn placebo arms (6 studies, N = 671, sd 88; Q = 11.3 on 5 df, I^2 = 0.56); lower is better"},
@@ -71,12 +79,29 @@ def configurations(sigma: float) -> list:
     ]
 
 
-def scenarios_for(hname: str, h: dict, current_sd: str, history_mode: str, reps: int, seed: int, configs: list | None = None) -> list:
+def calibration_configurations(sigma: float) -> list:
+    """Hyperparameter ladders, one per method, from more to less borrowing or the reverse; no_borrow is the paired
+    reference. RMAP keeps tau ~ HalfNormal(sigma / 2) and varies the robust weight; commensurate uses tau ~ Gamma(1, sigma^2 / T),
+    a prior mean of T current-control patients' worth of precision between the control and the external means."""
+    cfg = lambda cid, mid, params: {"config_id": cid, "method_id": mid, "params": params}
+    out = [cfg("no_borrow", "NO_BORROW", {})]
+    out += [cfg(f"pp_a0_{a}", "PP_FIXED", {"a0": a}) for a in (0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5)]
+    out += [cfg(f"rmap_w{w}", "RMAP", {"robust_weight": w, "tau_prior": {"dist": "HalfNormal", "scale": round(sigma / 2, 10)}}) for w in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9)]
+    out += [cfg(f"sam_d{d}sd", "SAM", {"delta": round(d * sigma, 10), "informative_prior": "pooled_normal"}) for d in (0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5)]
+    out += [cfg(f"ttp_a{a}", "TEST_THEN_POOL", {"alpha_test": a}) for a in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7)]
+    out += [cfg(f"discount_scale{s}", "DISCOUNT_PRIOR", {"discount_function": "weibull", "alpha_max": 1, "weibull_scale": s}) for s in (0.135, 0.2, 0.3, 0.5, 0.7, 1.0)]
+    out += [cfg(f"npp_b{b}", "NPP", {"a0_prior": {"dist": "beta", "a": 1, "b": b}}) for b in (1, 2, 5, 10, 30, 100)]
+    out += [cfg(f"commensurate_T{t}", "COMMENSURATE", {"tau_prior": {"dist": "gamma", "shape": 1, "rate": round(sigma ** 2 / t, 10)}}) for t in (0.3, 1, 3, 10, 30, 100)]
+    return out
+
+
+def scenarios_for(hname: str, h: dict, current_sd: str, history_mode: str, reps: int, seed: int, configs: list | None = None,
+                  calibration: bool = False) -> list:
     sigma = h["sigma"]; sign = 1.0 if h["direction"] == "higher_is_better" else -1.0; hist_mean = pooled_mean(h["studies"])
     out = []
     for n_c in N_CONTROL:
         for eff in EFFECTS:
-            for s in DRIFTS:
+            for s in (d for d in DRIFTS if not calibration or abs(d) <= CALIBRATION_DRIFT + 1e-9):
                 mu_c = hist_mean - sign * s * sigma          # history better than the current control by s sigma
                 mu_t = mu_c + sign * eff * sigma             # effect in the benefit direction
                 sid = f"{hname}_nc{n_c}_eff{eff:.1f}_drift{s:+.3f}".replace("+", "p").replace("-", "m") + ("_knownsd" if current_sd == "true" else "")
@@ -88,9 +113,9 @@ def scenarios_for(hname: str, h: dict, current_sd: str, history_mode: str, reps:
                     "sd_treatment": sigma, "sd_control": sigma,
                     "historical": [dict(st) for st in h["studies"]],
                     "design": {"history": hname, "history_label": h["label"], "sigma": sigma, "hist_mean": round(hist_mean, 10),
-                               "hist_shift_sd": s, "effect_sd": eff, "direction": h["direction"], "current_sd": current_sd,
+                               "hist_shift_sd": s, "effect_sd": eff, "direction": h["direction"], "current_sd": current_sd, "calibration": calibration,
                                "note": "hist_shift_sd: the pooled historical mean is better than the true current-control mean by this many SDs"},
-                    "configurations": [c for c in configurations(sigma) if configs is None or c["config_id"] in configs],
+                    "configurations": [c for c in (calibration_configurations if calibration else configurations)(sigma) if configs is None or c["config_id"] in configs],
                     "estimand": {"quantities": ["mean_control", "mean_treatment", "mean_difference"],
                                  "treatment_prior": {"dist": "normal", "mean": 0.0, "sd": 100 * sigma},
                                  "control_vague_prior": {"dist": "normal", "mean": 0.0, "sd": 100 * sigma}},
@@ -111,7 +136,10 @@ def main():
                     help="histories that also get the known-SD benchmark block (arm sds = sigma, same deviates); empty for none")
     ap.add_argument("--seed", type=int, default=2027, help="one seed for every scenario (common random numbers); simulate.R uses seed*1000 + i")
     ap.add_argument("--configs", default="", help="comma-separated configuration ids to write (default: all 14); keep no_borrow, the paired reference")
+    ap.add_argument("--calibration", action="store_true", help="the hyperparameter ladders on the drifts within +-0.5 SD, no known-SD block")
     a = ap.parse_args()
+    if a.calibration:
+        a.known_sd_histories = ""
     configs = [c for c in a.configs.split(",") if c] or None
     out = REPO_ROOT / a.out; out.mkdir(parents=True, exist_ok=True)
     hs = histories()
@@ -120,10 +148,10 @@ def main():
     if unknown:
         raise SystemExit(f"unknown histories: {sorted(unknown)} (known: {', '.join(hs)})")
     if configs:
-        unknown_cfg = set(configs) - {c["config_id"] for c in configurations(1.0)}
+        unknown_cfg = set(configs) - {c["config_id"] for c in (calibration_configurations if a.calibration else configurations)(1.0)}
         if unknown_cfg:
             raise SystemExit(f"unknown configurations: {sorted(unknown_cfg)}")
-    scenarios = [sc for name in keep for sc in scenarios_for(name, hs[name], "sampled", a.history_mode, a.reps, a.seed, configs)]
+    scenarios = [sc for name in keep for sc in scenarios_for(name, hs[name], "sampled", a.history_mode, a.reps, a.seed, configs, a.calibration)]
     scenarios += [sc for name in known for sc in scenarios_for(name, hs[name], "true", a.history_mode, a.reps, a.seed, configs)]
     if a.limit:
         scenarios = scenarios[:a.limit]
