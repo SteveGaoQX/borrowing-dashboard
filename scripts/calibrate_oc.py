@@ -25,8 +25,13 @@ def calibrate(df: pd.DataFrame, cap: float = 0.05, drift: float = 0.5) -> pd.Dat
                                                                   "rejection_diff_vs_reference", "rejection_diff_mc_se"]]
     pw = pw.rename(columns={"rejection_rate": "power_drift0", "rejection_rate_mc_se": "power_mc_se",
                             "rejection_diff_vs_reference": "power_gain_vs_no_borrow", "rejection_diff_mc_se": "power_gain_mc_se"})
-    tab = worst.merge(pw, on=["history", "n_control", "config"])
-    tab["meets_cap"] = tab.max_type1 <= cap
+    # a setting qualifies only with a finite type I error at every null drift of its (history, n_c): a missing cell
+    # (e.g. collected with --allow-incomplete) could hide the largest one
+    fin = null[null.rejection_rate.notna()]
+    n_cells = fin.groupby(["history", "n_control", "config"]).hist_shift_sd.nunique().rename("null_drifts")
+    need = null.groupby(["history", "n_control"]).hist_shift_sd.nunique().rename("null_drifts_required")
+    tab = worst.merge(pw, on=["history", "n_control", "config"]).join(n_cells, on=["history", "n_control", "config"]).join(need, on=["history", "n_control"])
+    tab["meets_cap"] = (tab.max_type1 <= cap) & (tab.null_drifts == tab.null_drifts_required) & tab.power_drift0.notna()
     ok = tab[tab.meets_cap]
     chosen = ok.loc[ok.groupby(["history", "n_control", "method"]).power_drift0.idxmax()].copy()
     n_settings = tab.groupby(["history", "n_control", "method"]).config.count().rename("settings_tried")

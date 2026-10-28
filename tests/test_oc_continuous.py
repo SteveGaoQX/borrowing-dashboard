@@ -173,6 +173,11 @@ def test_calibration_bundle_and_selection(tmp_path):
                          rejection_rate=pw, rejection_rate_mc_se=0.01, rejection_diff_vs_reference=pw - 0.32, rejection_diff_mc_se=0.01))
     ch = cal.calibrate(pd.DataFrame(rows), cap=0.05, drift=0.5).set_index("method")
     assert ch.loc["SAM", "config"] == "sam_c" and ch.loc["SAM", "settings_meeting_cap"] == 2 and ch.loc["NO_BORROW", "config"] == "no_borrow"
+    # a setting with a missing null-drift cell cannot qualify, even if the cells it has look fine
+    gap = pd.DataFrame([r for r in rows if not (r["config"] == "sam_b" and r["effect_sd"] == 0 and r["hist_shift_sd"] == -0.5)])
+    gap.loc[gap.config == "sam_b", "rejection_rate"] = gap.loc[gap.config == "sam_b", "rejection_rate"].clip(upper=0.03)
+    ch2 = cal.calibrate(gap, cap=0.05, drift=0.5).set_index("method")
+    assert ch2.loc["SAM", "config"] == "sam_c"
 
 
 @pytest.mark.skipif(not (GRID_DIR / "oc_summary.csv").exists(), reason="continuous_v1 results not collected yet")
