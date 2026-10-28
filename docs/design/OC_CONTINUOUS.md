@@ -3,8 +3,9 @@
 Steve (2026-10-27): "先固定历史好一点，如果要 compare across method". To compare methods, the historical studies are kept
 **fixed** (one realised history per scenario, as in a real design question) and only the current trial is simulated.
 This note is the design, the scenario table with the reason for each dimension, how to run it, and the record of the
-checks (three self-checks, three rounds with Codex). Results: `examples/oc_full/continuous_v1/` and
-`docs/EVALUATION.md` §2 (continuous).
+checks (three self-checks, three rounds with Codex). Section 9 adds, the same evening, exact posterior summaries, a
+single-study history and the comparison at a matched type I error. Results: `examples/oc_full/continuous_v1/`,
+`examples/oc_full/continuous_calib_v1/` and `docs/EVALUATION.md` §2 (continuous).
 
 ## 1. What "fixed history" means for the numbers
 
@@ -47,9 +48,10 @@ drift, not of the replicate-to-replicate variation. Two consequences, both visib
   then treatment, then control) and the seed arithmetic are kept, and the new collector re-collects grid_v1's CSV byte
   for byte. Archived grid_v1 numbers are not a bitwise baseline: the binary RMAP engine changed after that run
   (RMAP 1.1, 2026-10-25).
-- **Posterior draws.** The continuous engines summarise the mean difference from posterior draws; the grid uses 20,000
-  (the analysis default in `plans.py`), so the posterior probability near the 0.975 threshold has a Monte Carlo SE of
-  about 0.001 per replicate.
+- **Posterior summaries are exact.** The continuous engines' control posterior is a normal mixture, so the mean
+  difference is one too; its probabilities, quantiles, mean and SD are computed exactly (section 9), not from draws.
+  The first run (sections 5-8) used 20,000 draws, with a Monte Carlo SE of about 0.001 per replicate on the posterior
+  probability near the 0.975 threshold.
 
 ## 3. MAP prior: fitted once per history, checked, frozen
 
@@ -59,7 +61,7 @@ environment; analyses never set it. `engines/exec/prefit_map.R` runs every confi
 fixed history with a dedicated seed (101), saves the cache, and reports for each prior: R-hat, the fitted mixture against
 the MCMC predictive draws it approximates (quantiles 2.5 / 25 / 50 / 75 / 97.5%, gap in MAP-SD units), mean, SD and
 ELIR ESS, and the same summaries refitted with a second seed (202). The array tasks load the cache **frozen**
-(`--map-cache`): a history or setting it does not hold is an error, never a silent refit. Six priors in this grid (three
+(`--map-cache`): a history or setting it does not hold is an error, never a silent refit. Eight priors in this grid (four
 histories x two tau priors; the robust weight is applied after the fit, so two robust weights share one prior). The
 report is `examples/oc_full/continuous_v1/map_priors.json`.
 
@@ -79,24 +81,25 @@ report is `examples/oc_full/continuous_v1/map_priors.json`.
 | failures | attempted, failed, failure rate with its MC SE and a one-sided 95% upper bound (0 of 2,000 -> 0.0015); replicates with engine warnings and the first warning | — |
 
 The maxima reported in `docs/EVALUATION.md` are maxima over the evaluated drift points, not guaranteed worst cases.
-Power is compared at the common 0.975 threshold, next to the type I error at the same drift; no threshold is
-calibrated, so no "best method" claim follows from power alone.
+Power is compared at the common 0.975 threshold, next to the type I error at the same drift, so no "best method" claim
+follows from power alone; section 9 compares the methods at a matched type I error by tuning their hyperparameters.
 
 ## 5. Scenario table
 
 Every scenario runs the same 14 configurations on the same replicate datasets, 2,000 replicates (the first run had the
-first 10; the four stage-3 methods followed the same evening with the same seeds, see section 8).
+first 10; the four stage-3 methods followed the same evening with the same seeds, see section 8; the results now in the
+repository are one rerun of all 14 with exact summaries and the single-study history, section 9).
 
 | dimension | values | why |
 |---|---|---|
-| fixed history | `homog3`: 3 studies x n = 100, sd = sigma = 10, means 49 / 50 / 51; `hetero3`: means 47 / 50 / 53; `crohn`: the RBesT Crohn placebo arms (`examples/datasets/rbest_crohn.json`, 6 studies, N = 671, sd 88, lower is better) | homog3 vs hetero3 is a controlled heterogeneity contrast: the same pooled mean (50) and total information, spread equal to sampling noise (Cochran's Q = 2 on 2 df, I^2 = 0) vs Q = 18 (I^2 = 0.89, DerSimonian-Laird tau = 0.28 sigma). Only methods that model between-study heterogeneity (RMAP) can react; FULL_POOL, PP_FIXED and SAM with the pooled prior are identical between the two, which the tests use as a check of the common random numbers. Crohn is a real case study (Q = 11.3 on 5 df, I^2 = 0.56), not a third heterogeneity level: study count, sizes and total information all change. sigma = 10 checks that nothing assumes sigma = 1. |
+| fixed history | `homog3`: 3 studies x n = 100, sd = sigma = 10, means 49 / 50 / 51; `hetero3`: means 47 / 50 / 53; `single1`: one study, n = 300, mean 50, sd 10; `crohn`: the RBesT Crohn placebo arms (`examples/datasets/rbest_crohn.json`, 6 studies, N = 671, sd 88, lower is better) | homog3 vs hetero3 is a controlled heterogeneity contrast: the same pooled mean (50) and total information, spread equal to sampling noise (Cochran's Q = 2 on 2 df, I^2 = 0) vs Q = 18 (I^2 = 0.89, DerSimonian-Laird tau = 0.28 sigma). Only methods that model between-study heterogeneity (RMAP) can react; FULL_POOL, PP_FIXED and SAM with the pooled prior are identical between the two, which the tests use as a check of the common random numbers. single1 has the same pooled mean and information in one study, so tau has no data and is driven by its prior (Steve, 2026-10-27: add it, leave tau to its prior). Crohn is a real case study (Q = 11.3 on 5 df, I^2 = 0.56), not a third heterogeneity level: study count, sizes and total information all change. sigma = 10 checks that nothing assumes sigma = 1. |
 | drift | the pooled historical mean is better than the true current-control mean by s SDs, s in {-1, -0.75, -0.5, -0.375, -0.25, -0.125, 0, +0.125, ..., +1}; "better" follows `endpoint.direction`, so s < 0 (history worse) always favours the treatment | both directions and 0; steps of 1/8 SD up to 0.5 SD, where the methods differ most: SAM's prior weight crosses 1/2 where the observed gap is delta / 2 = 0.125 or 0.25 SD, and full pooling's type I error climbs from 0.08 to 0.8 between 0.1 and 0.5 SD at n_c = 20 |
 | drift anchor | the precision-weighted pooled historical mean (50; -44.77 for Crohn) | method-free and what FULL_POOL centres on; one anchor for every method. The MAP priors centre slightly elsewhere: 49.98 to 50.04 for the synthetic histories (offset under 0.01 SD), -49.14 (tau ~ HN(sigma / 8)) and -50.05 (HN(sigma / 2)) for Crohn, i.e. 0.05 and 0.06 SD *better* than the pooled mean (lower is better), so at pooled drift 0 the Crohn MAP prior sits slightly on the side that favours the control (`map_priors.json` has the means) |
 | current-control size | n_c in {20, 50}, n_t = 2 n_c | 20 = the Crohn trial (20 placebo, 39 active); current-control SE 0.224 / 0.141 SD; the history holds 15x / 6x (synthetic) or 34x / 13x (Crohn) the current control |
 | treatment effect | 0 (type I error) and 0.4 SD in the benefit direction (power) | with known SDs and fixed history, power is 0.31 / 0.64 without borrowing and 0.67 / 0.96 with full pooling at drift 0 (n_c = 20 / 50): borrowing's gain is visible at both sizes; full pooling saturates at n_c = 50 |
 | arm SD in the analysis | plug-in (main grid, as in practice); known SD for homog3 (52 more scenarios) | separates the plug-in approximation from borrowing: with the plug-in SD, no borrowing's type I error is about 0.029 (n_c = 20) and 0.026 (n_c = 50) instead of 0.025 |
 
-208 scenarios = 3 histories x 13 drifts x 2 n_c x 2 effects (156) + the known-SD block (52); 14 configurations;
+260 scenarios = 4 histories x 13 drifts x 2 n_c x 2 effects (208) + the known-SD block (52); 14 configurations;
 2,000 replicates per cell: Monte Carlo SE 0.0035 at a 2.5% type I error, 0.011 at power 0.5, 0.005 at 95% coverage.
 
 **Configurations** (settings with units in outcome units):
@@ -112,7 +115,7 @@ first 10; the four stage-3 methods followed the same evening with the same seeds
 | ttp_a0.05 | TEST_THEN_POOL | two-sided z-test of the current-control mean against the pooled historical mean at alpha 0.05; pool if not rejected | register default, as in the binary grid; frequentist: one-sided Wald decision, no posterior |
 | discount_weibull | DISCOUNT_PRIOR | Weibull discount function (shape 3, scale 0.135), alpha_max 1, exact p_hat | register default, as in the binary grid |
 | npp | NPP | a0 ~ Beta(1, 1), known-variance normalized power prior (quadrature over a0) | register default, as in the binary grid |
-| commensurate | COMMENSURATE | tau ~ Gamma(0.001, 0.001 sigma_ref^2) (the binary default made unit-free; its confirmation is open with Steve), quadrature over tau | register default, as in the binary grid |
+| commensurate | COMMENSURATE | tau ~ Gamma(0.001, 0.001 sigma_ref^2) (the binary default made unit-free; confirmed by Steve, 2026-10-27), quadrature over tau | register default, as in the binary grid |
 
 Fallback components are not the no-borrowing prior: RMAP's robust component and SAM's non-informative component are
 unit-information normals centred on the history (one historical-equivalent patient), so an adaptive method that stops
@@ -121,41 +124,43 @@ borrowing is close to, not equal to, no borrowing.
 ## 6. How to run
 
 ```bash
-python scripts/make_oc_grid_continuous.py --out /scratch4/yxu70/$USER/borrowing-oc/continuous_v1/specs   # 208 specs, one bundle
+python scripts/make_oc_grid_continuous.py --out /scratch4/yxu70/$USER/borrowing-oc/continuous_v1/specs   # 260 specs, one bundle
 sbatch --wrap "source rockfish/env.sh; cd engines; Rscript exec/prefit_map.R --specs <job>/specs/specs.jsonl --out <job>/map_cache.rds --report <job>/map_priors.json"
-sbatch --array=1-52%52 --export=ALL,SPECS=<job>/specs/specs.jsonl,OUT_DIR=<job>,PER_TASK=4,MAP_CACHE=<job>/map_cache.rds,REPS_OUT=1 rockfish/oc_bundle.slurm
-# configurations added later (the stage-3 methods, 2026-10-27): the same scenarios and seeds, only the new configurations
-# plus no_borrow (the paired reference), merged into the archive; the merge refuses a configuration that differs between runs
-python scripts/make_oc_grid_continuous.py --out <job2>/specs --configs no_borrow,ttp_a0.05,discount_weibull,npp,commensurate
-sbatch --array=1-26%26 --export=ALL,SPECS=<job2>/specs/specs.jsonl,OUT_DIR=<job2>,PER_TASK=8 rockfish/oc_bundle.slurm
-python scripts/collect_oc.py continuous_v1 --host local --remote <job2> --add
+sbatch --array=1-65%65 --export=ALL,SPECS=<job>/specs/specs.jsonl,OUT_DIR=<job>,PER_TASK=4,MAP_CACHE=<job>/map_cache.rds rockfish/oc_bundle.slurm
 python scripts/collect_oc.py continuous_v1 --host local --remote <job>   # on Rockfish (from the laptop: --host rockfish);
                                                                       # examples/oc_full/continuous_v1: CSV, archive, map_priors.json, figures
+# the matched-type-I comparison (section 9): 144 specs, 46 configurations, drifts within +-0.5 SD
+python scripts/make_oc_grid_continuous.py --calibration --out <job3>/specs
+# prefit and array as above (PER_TASK=2, 72 tasks), then
+python scripts/collect_oc.py continuous_calib_v1 --host local --remote <job3>
+python scripts/calibrate_oc.py continuous_calib_v1                     # writes examples/oc_full/continuous_calib_v1/calibration.csv
+# a run of extra configurations with the same seeds can be merged: --configs no_borrow,<ids>, then collect_oc.py --add
 ```
 
-`rockfish/oc_bundle.slurm` runs four scenarios per array task and writes one tarball per task: the yxu70 group's
-/scratch4 quota counts files and was full on 2026-10-27. The run of 2026-10-27 (array 32611761, 52 tasks, 0 failures)
-left its job folder at `/scratch4/yxu70/qgao13/borrowing-oc/continuous_v1/`: the spec bundle, the MAP cache, and one
-`tasks.tar` with the 52 task tarballs (per-scenario JSON and per-replicate numbers; untar it in place to re-collect). /scratch4 is purged about every
-three months; everything in it is reproducible from the generator, the code and the seed.
+`rockfish/oc_bundle.slurm` runs several scenarios per array task and writes one tarball per task: the yxu70 group's
+/scratch4 quota counts files and was full on 2026-10-27. The job folders were deleted after collection (Steve's
+file-quota rule); everything is reproducible bit for bit from the generator, the code and the seed.
 
 ## 7a. Results in brief
 
 `docs/EVALUATION.md` §2 has the tables and readings. In one paragraph: static borrowing (full pooling, a0 = 0.25 / 0.5)
 gains the most power under agreement and its type I error climbs to 0.15-0.32 at a 0.25-SD drift and 0.54-0.86 at 0.5 SD
 (n_c = 20) when the history is worse than the current control; robust MAP and SAM bound the inflation (largest type I
-error over the evaluated drifts 0.045-0.16 and 0.10-0.23) and pay for it in power under agreement; SAM's peak sits at a
+error over the evaluated drifts 0.044-0.16 and 0.10-0.23) and pay for it in power under agreement; SAM's peak sits at a
 moderate drift and grows with n_c, robust MAP's sits further out and shrinks with n_c; test-then-pool, the discount
 prior and the normalized power prior keep most of full pooling's power under agreement but let the most through at
-moderate drift (largest type I error 0.23-0.42), and the commensurate prior behaves like robust MAP; history
-heterogeneity changes only robust MAP; at drift 0 every number is conditional on a history that happens to equal the truth, so static borrowing is
-conservative there.
+moderate drift (largest type I error 0.23-0.42), and the commensurate prior behaves like robust MAP; the shape of
+the history (heterogeneous, a single study) changes only robust MAP; at drift 0 every number is conditional on a history that happens to equal the truth, so static borrowing is
+conservative there. Tuned to a largest type I error of at most 0.05 within +-0.5 SD (section 9), every method except
+SAM can meet the cap, but only close to no borrowing: the power gain at drift 0 is +0.006 to +0.082.
 
 ## 7. Not covered here
 
-PSCL (participant-level; checklist row B2 keeps the continuous PSCL OC study as a to-do); unequal historical and current
-SDs; a single-study history; type-I-error-calibrated power; exact (draw-free) continuous
-posterior summaries in the shared helper.
+PSCL and the other covariate methods (participant-level data; Steve, 2026-10-27: simulate covariates and compare the
+covariate methods only with each other, the summary-level methods only with each other); unequal historical and current
+SDs (Steve: parked, very low priority); a fixed-history binary grid (Steve: not now); SAM with a tunable prior odds or
+the posterior-probability weight (the continuous engine fixes LRT and prior odds 1, so SAM has no setting that meets
+the calibrated cap).
 
 ## 8. Review record: three self-checks, three rounds with Codex
 
@@ -252,3 +257,87 @@ configurations, the four new ones included, are identical between the two synthe
 (their normalising constants and marginal likelihoods drop the between-study dispersion); 0 failures in 1,664,000 more
 fits. The 416,000 engine warnings are test-then-pool's note on every replicate that its decisions are frequentist
 one-sided Wald tests; nothing else warned.
+
+## 9. The same evening: exact summaries, a single-study history, the comparison at a matched type I error
+
+Steve's decisions after the first results (2026-10-27 evening): the continuous commensurate default tau ~ Gamma(0.001,
+0.001 sigma_ref^2) stays; compare the methods at a matched type I error by tuning their **hyperparameters** ("非常重要");
+run on Rockfish first; make the continuous posterior summaries exact; add a single-study history and leave its tau to
+the prior (no tuning there: once the prior is flat enough the results barely change); unequal historical and current
+SDs are parked (very low priority); PSCL and the other covariate methods get simulated covariates later and are compared
+only with each other, never with the summary-level methods, which would not be fair.
+
+**Exact posterior summaries** (`engines/R/04_normal_helpers.R`, `normal_mixture_block`). Every continuous engine's
+control posterior is a normal mixture sum_k w_k N(m_k, s_k^2) and the treatment posterior one normal N(m_t, s_t^2), so
+the mean difference is the mixture sum_k w_k N(m_t - m_k, s_t^2 + s_k^2): its decision probabilities are sums of normal
+CDFs, its quantiles one root search, its mean and SD closed forms. The commensurate engine's quadrature over tau gives
+such a mixture as well (one component per node). The summaries no longer depend on n_draws, `mc_se_mean_rd` is 0, and
+the basis is reported as `closed_form` (one component) or `mixture_exact` / `quadrature`. Checked against 400,000 draws
+and the closed forms (`engines/tests/testthat/test-normal-exact.R`). It is not faster in the grid: a replicate costs
+about 10 ms of dispatcher overhead for the simple methods (median 19 s per 2,000 replicates for no borrowing, 170 s for
+RMAP, 90 s for SAM), and the 20,000 draws were a small part of it. What changed is accuracy: against the first run's
+draws on the 208 shared scenarios, decisions differ in at most 14 of 2,000 replicates (0.007), coverage by at most 0.005,
+test-then-pool (frequentist) not at all. PS_SAM's continuous path uses the same helper, so it is exact as well.
+
+**Single-study history** (`single1`: one study, n = 300, mean 50, sd 10, the same pooled mean and information as the
+synthetic three-study histories). The four static and four stage-3 methods and SAM give the same numbers as on homog3
+to 1e-14 (they see only the pooled mean and the information). Robust MAP's tau has no data: the MAP prior holds 9
+(HN(sigma / 2)) or 57 (HN(sigma / 8)) patients instead of 46 / 88 with three agreeing studies, and the engine warns
+"only 1 historical study: between-study heterogeneity tau is driven by its prior" on every replicate (416,000 warnings).
+
+**The comparison at a matched type I error.** Criterion (Steve: "漂移±0.5内≤5%"): for each fixed history, current-
+control size and method, among the method's hyperparameter settings, those whose largest type I error over the
+evaluated drifts within +-0.5 SD (-0.5, -0.375, ..., +0.5) is at most 0.05; of these, the one with the highest power
+at drift 0 (effect 0.4 SD). The threshold stays 0.975 for every method; only the hyperparameters move.
+Why not "type I error 2.5% at drift 0" (Steve's first choice): with a fixed history, drift 0 means the history equals
+the truth, and there more borrowing means a *lower* type I error (known SDs: no borrowing 0.025, full pooling about
+0.019; plug-in SDs: no borrowing 0.029-0.031, full pooling 0.012-0.025). Matching 2.5% at drift 0 therefore has one
+answer for every method, almost no borrowing (a0 near 0, robust weight near 1), and the power comparison would say
+nothing. That criterion makes sense when the history is redrawn in every replicate, so that its sampling error makes
+borrowing inflate the type I error; it is a different setting from the fixed history Steve chose. A cap over a window of
+drifts makes each method pay where borrowing hurts, at moderate drift; Steve chose it.
+
+Ladders (`scripts/make_oc_grid_continuous.py --calibration`, 57 configurations, the drifts within +-0.5 SD only; the first
+run had 46, and the ends marked * were added in a second run with the same seeds, merged, after no setting of those
+methods met the cap on some histories):
+
+| method | hyperparameter | values | direction |
+|---|---|---|---|
+| power prior | a0 | 0.002*, 0.005*, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5 | larger = more borrowing |
+| robust MAP | robust weight w (tau ~ HN(sigma / 2)) | 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9 | larger = less borrowing |
+| SAM | margin delta, in SDs | 0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5 | larger = more borrowing |
+| test-then-pool | test level alpha | 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8*, 0.9*, 0.95* | larger = less pooling |
+| discount prior | Weibull scale (shape 3, alpha_max 1) | 0.135 (default), 0.2, 0.3, 0.5, 0.7, 1.0, 1.5*, 2*, 3*, 5* | larger = less borrowing |
+| normalized power prior | a0 ~ Beta(1, b) | b = 1, 2, 5, 10, 30, 100, 300*, 1000* | larger = less borrowing |
+| commensurate prior | tau ~ Gamma(1, sigma^2 / T) | T = 0.3, 1, 3, 10, 30, 100 | larger = more borrowing |
+
+`scripts/calibrate_oc.py` reads the collected grid (`examples/oc_full/continuous_calib_v1/oc_summary.csv`) and writes
+`calibration.csv`: the chosen setting per history, n_c and method with its largest type I error (and where), its power
+at drift 0 with the MC SE, the paired gain over no borrowing, and how many settings met the cap; a method with no
+setting meeting the cap is reported with its least-inflated setting, flagged. The Simulations page shows it as
+"Calibrated comparison" for the selected history and n_c.
+
+Result (tables and readings in `docs/EVALUATION.md` §2; Rockfish arrays 32619661 and 32622447, 144 scenarios, 0 failed
+fits of 16,416,000). The cap is demanding at these sizes: the current-control mean of 20 patients has an SE of 0.22 SD,
+so a drift of 0.25-0.5 SD is not detectable and any setting that borrows more than a few patients lets more than 5%
+through somewhere in the window. Every method that meets the cap is tuned close to no borrowing (power prior a0 0.005 -
+0.01, robust MAP w 0.5-0.9, test-then-pool alpha 0.8-0.95, discount-prior scale 2-3, NPP b 100-300, commensurate T = 3),
+and the paired power gain at drift 0 is +0.006 to +0.058 (n_c = 20) and +0.018 to +0.082 (n_c = 50); the discount prior
+gains the most on the Crohn history and at n_c = 50 (robust MAP on the single study at n_c = 50), test-then-pool on the
+synthetic histories at n_c = 20. SAM with the likelihood-ratio weight meets the cap with no delta: as
+delta -> 0 its weight tends to 1/2 whatever the data, so its largest type I error stays at 0.097-0.116. A cap of 0.10
+(`--cap 0.1`, written to a separate file) roughly doubles to triples the gains (+0.03 to +0.17) and lets SAM in at
+n_c = 20.
+
+
+Caveats: the selection and the reported power use the same 2,000 replicates, so the chosen power is slightly optimistic
+(a selection among up to 7 settings whose powers differ by more than their MC SE of about 0.011 is affected little); the
+cap is checked at the 9 evaluated drift points, not between them, and with MC SE about 0.005 at 0.05, so a chosen
+setting can sit just above 0.05 between points or in truth; the ladders are coarse (robust MAP's w stops at 0.9);
+every number is conditional on the fixed history.
+
+**Review of this section's work.** Self-checks: exact summaries against draws and closed forms; the rerun against the
+first run (above); single1 against homog3; the calibration bundle and selection logic in `tests/test_oc_continuous.py`.
+Codex (GPT-6 astra, high) on the two commits: (P1) the test expected the new results before they were committed, resolved
+by committing them with the code; (P2) a setting could meet the cap with a drift missing or without a power estimate,
+fixed (it now needs all evaluated null drifts and a power at drift 0) with a test.

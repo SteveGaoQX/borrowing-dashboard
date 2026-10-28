@@ -174,7 +174,7 @@ test_that("RWD_lang's PS_SAM block (exp 26, seed 1; SAMprior 2.0.0) is reproduce
   expect_equal(r$estimates$mean_control$mean, mu, tolerance = 1e-10)
   expect_equal(r$estimates$mean_control$sd, sqrt(sum(pc[1, ] * (pc[3, ]^2 + pc[2, ]^2)) - mu^2), tolerance = 1e-10)
   expect_equal(c(r$estimates$mean_treatment$mean, r$estimates$mean_treatment$sd), c(ex$post_treatment$mean, ex$post_treatment$sd), tolerance = 1e-10)
-  p <- r$decision_probabilities[[1]]$posterior_probability   # Monte Carlo here, RBesT::pmixdiff in RWD_lang
+  p <- r$decision_probabilities[[1]]$posterior_probability   # exact normal mixture here (since the exact summaries), RBesT::pmixdiff in RWD_lang
   expect_lt(abs(p - ex$p_mean_difference_gt_0), mc_tol(ex$p_mean_difference_gt_0, nd))
   expect_equal(as.numeric(p > 0.95), ex$decision)
   # the platform defaults change exactly two things: delta = 0.2 x the current-control sd (RWD_lang: 0.2 x 0.5) and the

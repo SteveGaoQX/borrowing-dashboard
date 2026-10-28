@@ -104,7 +104,11 @@ OC_C_METRICS = {"rejection_rate": ("P(declare benefit): type I error / power", 0
 OC_C_METRIC_NAMES = {"rejection_rate": "rejection rate", "coverage": "coverage", "bias_sd": "bias (SDs)", "rmse_sd": "RMSE (SDs)",
                      "width_sd": "interval width (SDs)", "mean_precision_gain": "posterior precision gain", "mean_prior_ess_sigma": "prior ESS",
                      "mean_borrowed_fraction": "prior-ESS borrowed fraction"}
-OC_C_HISTORIES = {"homog3": "3 x 100, homogeneous", "hetero3": "3 x 100, heterogeneous", "crohn": "Crohn placebo arms (6)"}
+OC_C_HISTORIES = {"homog3": "3 x 100, homogeneous", "hetero3": "3 x 100, heterogeneous", "single1": "1 study x 300", "crohn": "Crohn placebo arms (6)"}
+# Calibrated comparison (scripts/calibrate_oc.py): per history, n_c and method, the hyperparameter setting with the highest
+# power at drift 0 among those whose largest type I error over |drift| <= 0.5 SD is <= 0.05
+OC_CAL_PATH = REPO_ROOT / "examples" / "oc_full" / "continuous_calib_v1" / "calibration.csv"
+OC_CAL_DF = pd.read_csv(OC_CAL_PATH) if OC_CAL_PATH.exists() else None
 OC_C_XTITLE = "history better (+) or worse (−) than the current control, in current-control SDs"
 BACKENDS = {"claude": "Claude Agent SDK (developer login)", "gemini": "Gemini (GEMINI_API_KEY)"}
 THEME = make_theme()
@@ -165,15 +169,15 @@ app_ui = ui.page_navbar(
                            ui.input_select("oc_c_nc", "Current control arm", choices={"20": "n_c = 20", "50": "n_c = 50"}),
                            ui.input_select("oc_c_history", "Fixed historical studies", choices=OC_C_HISTORIES),
                            ui.input_select("oc_c_sd", "Arm SD in the analysis", choices={"sampled": "observed SD (as in practice)", "true": "known SD (benchmark)"}),
-                           ui.p("Synthetic current trials with known truth, 2,000 replicates per cell; effect 0.4 SD for power. The historical studies are FIXED (one realised history), so every number is conditional on that history. Homogeneous: means 49/50/51; heterogeneous: 47/50/53 (3 x 100, SD 10); Crohn: RBesT's 6 placebo arms, lower is better. The known-SD benchmark covers the homogeneous history. MD = treatment - control; benefit is declared when P(MD > 0) > 0.975 (Crohn: P(MD < 0) > 0.975). RMAP w = weight of the robust (vague) component; test-then-pool decides by a frequentist one-sided Wald test (p < 0.025). Precision gain = posterior precision of the control mean beyond no borrowing, in current-control patients (negative when a conflict widens the posterior). Hover a point or a table cell for its Monte Carlo SE. These numbers describe the methods, not the observed trial.", class_="meta")),
+                           ui.p("Synthetic current trials with known truth, 2,000 replicates per cell; effect 0.4 SD for power. The historical studies are FIXED (one realised history), so every number is conditional on that history. Homogeneous: means 49/50/51; heterogeneous: 47/50/53 (3 x 100, SD 10); single study: 1 x 300, mean 50 (RMAP's tau is then driven by its prior); Crohn: RBesT's 6 placebo arms, lower is better. The known-SD benchmark covers the homogeneous history. MD = treatment - control; benefit is declared when P(MD > 0) > 0.975 (Crohn: P(MD < 0) > 0.975). RMAP w = weight of the robust (vague) component; test-then-pool decides by a frequentist one-sided Wald test (p < 0.025). Precision gain = posterior precision of the control mean beyond no borrowing, in current-control patients (negative when a conflict widens the posterior). Hover a point or a table cell for its Monte Carlo SE. These numbers describe the methods, not the observed trial.", class_="meta")),
                        width=300),
             ui.output_ui("oc_head"), ui.output_ui("oc_kpis"),
             ui.layout_columns(_card("Metric against the historical shift — one line per configuration, error bars = Monte Carlo SE", ui.output_ui("oc_plot")),
                               _card("Selected cell", ui.output_ui("oc_table")), col_widths=(8, 4)),
-            ui.output_ui("oc_pscl"),
+            ui.output_ui("oc_calibrated"), ui.output_ui("oc_pscl"),
             ui.accordion(ui.accordion_panel("How the grid was produced, and how to run a new one",
                 ui.markdown("Binary (grid_v1, historical counts redrawn in every replicate): `python scripts/make_oc_grid.py --reps 1000 --history-mode redraw` writes the scenario specs; on Rockfish `sbatch --array=1-40%40 --export=ALL,SPEC_DIR=examples/oc_full/specs,OUT_DIR=/scratch4/yxu70/$USER/borrowing-oc/grid_v2 rockfish/oc_array.slurm` runs one scenario per task (about 10 minutes each); `python scripts/collect_oc.py grid_v2` fetches the results, writes the CSV this page reads and the figures.\n\n"
-                            "Continuous (continuous_v1, fixed history; docs/design/OC_CONTINUOUS.md): `python scripts/make_oc_grid_continuous.py --out <job>/specs` writes one spec bundle (208 scenarios), `Rscript engines/exec/prefit_map.R` fits each history's MAP prior once, `rockfish/oc_bundle.slurm` runs four scenarios per array task, and `python scripts/collect_oc.py continuous_v1` collects them.\n\n"
+                            "Continuous (continuous_v1, fixed history; docs/design/OC_CONTINUOUS.md): `python scripts/make_oc_grid_continuous.py --out <job>/specs` writes one spec bundle (260 scenarios), `Rscript engines/exec/prefit_map.R` fits each history's MAP prior once, `rockfish/oc_bundle.slurm` runs four scenarios per array task, and `python scripts/collect_oc.py continuous_v1` collects them. The calibrated comparison: `--calibration` writes the hyperparameter ladders (144 scenarios, drifts within ±0.5 SD), collected as continuous_calib_v1; `python scripts/calibrate_oc.py` picks each method's setting.\n\n"
                             "The simulator `engines/exec/simulate.R` sends every replicate through the same dispatcher and engines as an observed-data analysis, with identical replicate datasets and random numbers for every configuration.")), open=False),
         )),
     ui.nav_panel("Export",
@@ -1006,6 +1010,23 @@ def server(input, output, session):
         rows = [[ui.span(cfg, class_="mono"), *[f"{piv.loc[cfg, c]:.3f}" for c in piv.columns]] for cfg in piv.index]
         return ui.div(table(rows, ["configuration", *[f"{c:+.2f}" for c in piv.columns]], ["", *["num"] * len(piv.columns)]),
                       ui.p(f"{metric.replace('_', ' ')} by historical shift; n_c = {input.oc_nc()}, {dict(homog='homogeneous', hetero='heterogeneous')[input.oc_history()]} history, true effect {float(input.oc_effect()):+.2f}.", class_="meta", style="margin-top:.5rem"))
+
+    @render.ui
+    def oc_calibrated():
+        if not _oc_continuous() or OC_CAL_DF is None or input.oc_c_sd() != "sampled":
+            return None
+        d = OC_CAL_DF[(OC_CAL_DF.history == input.oc_c_history()) & (OC_CAL_DF.n_control == int(input.oc_c_nc()))]
+        if d.empty:
+            return None
+        rows = [[r.method, ui.span(r.config, class_="mono"), f"{r.max_type1:.3f} ({r.max_type1_drift:+g})",
+                 ui.span(f"{r.power_drift0:.3f}", title=f"MC SE {r.power_mc_se:.4f}"), f"{r.power_gain_vs_no_borrow:+.3f}",
+                 "yes" if r.settings_meeting_cap and r.settings_meeting_cap > 0 else "no setting met the cap"] for r in d.itertuples()]
+        return _card("Calibrated comparison — each method tuned so that its largest type I error over drifts within ±0.5 SD is at most 0.05",
+                     table(rows, ["method", "chosen setting", "largest type I error (drift)", "power at drift 0", "gain vs no borrowing", "meets the cap"],
+                           ["", "", "num", "num", "num", ""]),
+                     ui.p(f"{OC_C_HISTORIES[input.oc_c_history()]}, n_c = {input.oc_c_nc()}, effect 0.4 SD, threshold 0.975, 2,000 replicates per cell. Each method's hyperparameter was varied over a ladder "
+                          "(a0, robust weight, SAM delta, test level, discount scale, NPP prior, commensurate tau prior); the chosen setting has the highest power among those meeting the cap. "
+                          "Selection and power use the same replicates, so the chosen power is slightly optimistic.", class_="meta", style="margin-top:.5rem"))
 
     @render.ui
     def oc_pscl():
