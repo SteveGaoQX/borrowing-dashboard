@@ -65,7 +65,7 @@
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "无缺口：平台的 binary 引擎（自写 Stan 程序，psborrow2 写法）在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行，并已和 psborrow2 交叉核对。hdbayes 和 psBayesborrow 也能做 binary，但定义不同。",
-    "continuous": "无缺口：平台已有 continuous 引擎（engines/R/23_engines_continuous_stage3.R；默认 quadrature，另有 rstan），在方法登记表 src/dynborrow/register/methods.yaml 里是 ready，并和精确的矩阵解、Stan 和 psborrow2 都对上了。默认的 τ 先验是 Gamma(0.001, 0.001 × σ_ref²)（σ_ref 是当前对照的标准差），即把 binary 的默认 Gamma(0.001, 0.001) 用在 τ × σ_ref² 上，这样借用多少不随结局的单位改变；hdbayes 和 psBayesborrow 是不同的 commensurate 定义。",
+    "continuous": "无缺口：平台已有 continuous 引擎（engines/R/23_engines_continuous_stage3.R；默认 quadrature，另有 rstan），在方法登记表 src/dynborrow/register/methods.yaml 里是 ready，并和精确的矩阵解、Stan 和 psborrow2 都对上了。默认的 τ 先验是 Gamma(0.001, 0.001 × σ_ref²)（σ_ref 是当前对照的标准差），即把 binary 的默认 Gamma(0.001, 0.001) 用在 τ × σ_ref² 上，这样借用多少不随结局的单位改变；hdbayes 和 psBayesborrow 是不同的 commensurate 定义。Steve 2026-10-27 决定保持这个默认 τ 先验。",
     "survival": "平台引擎只处理 binary，survival 还做不了。现有的 survival 代码有 psborrow2（指数、Weibull PH 即比例风险、PWE 即分段指数）、hdbayes（PWE、AFT 即加速失效时间、cure 治愈模型）、psBayesborrow（Weibull PH）、BayesFBHborrow（PWE）以及 Murray 等人的 JAGS 代码（还没下载保存），我们一个都没跑过。其中 psborrow2 的 survival 路径和我们 binary 引擎是同一种 commensurate 定义（2026-10-27 读 psborrow2 源码核实：当前对照的基线参数以外部对照为中心、精度是一个标量 τ，三种生存模型的 Stan 程序里这一行和 binary 的完全相同，只是似然换成对数风险；细节上 Weibull 的形状参数内外直接共用、不经过 τ，PWE 每段一个对数风险、共用一个 τ，但它的数据准备把内外角色对调了，用信息性的 baseline prior 时结果会不同，而且外部对照的列名写死为 ext）；hdbayes、psBayesborrow、BayesFBHborrow 和 Murray 的 JAGS 代码才是不同的 commensurate 定义。",
     "count": "（不在第一版范围内）只有 hdbayes 能做 count，而且是不同的定义（每个回归系数各一个 τ，用 spike-and-slab 先验），没有 psborrow2 写法的 count 代码。"
   },
@@ -75,7 +75,6 @@
       "如果将来要在平台上开放 psBayesborrow，需要先在文档里写明它的两个问题：它要求模型里至少有 1 个协变量（y ~ 1 会报错），以及它用中心化参数化，冒烟测试里出现了 94/2000 和 71/2000 个发散转移。目前它只用于这台 Mac（Steve 的 MacBook）上的冒烟测试，不开放就不需要做。"
     ],
     "continuous": [
-      "请 Steve 确认 continuous 的默认 τ 先验 Gamma(0.001, 0.001 × σ_ref²)（σ_ref 是当前对照的标准差）。直接用 Gamma(0.001, 0.001) 的话，结局换个单位（比如 mmHg 换成 kPa）借用多少就会变。做完的标志是确认或改定，并记录下来。",
       "把 continuous 的核对存成 runs/ 下的可重跑文件夹（每个 runs/<k>/ 放 input.json、params.json、seed、expected.json、actual.json、CHECK.md），包括固定 τ 的矩阵解和与 psborrow2 的对比。做完的标志是这些文件夹能重跑通过。"
     ],
     "survival": [
@@ -87,7 +86,7 @@
     ]
   },
   "updated": "2026-10-27",
-  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）；Claude（Steve 2026-10-27 要求把四个方法都做成 continuous）：加上 continuous 平台引擎和核对",
+  "updated_by": "Claude 记录 Steve 2026-10-27 的决定（τ 默认先验保持；不加方差未知版本）",
   "validation_by_endpoint": {
     "binary": "validated (check): rstan engine vs psborrow2 / CmdStan on Rockfish, 27/27 assertions (engines test-suite)",
     "continuous": "validated (check): exact matrix-form posterior (1e-10 at fixed tau, 1e-6 integrated over tau), Stan engine, psborrow2 normal outcome with the sd pinned (engines test-continuous-commensurate.R)",

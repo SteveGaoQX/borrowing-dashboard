@@ -168,8 +168,9 @@ prior also carries the historical variance and a0 reacts to how well the sample 
 `NormalNPP_MCMC` gives a higher a0 than the engine (0.608 vs 0.560; n 200 and 100, sd 10, means 0 and 0.5), with sds 14 and
 10 a much lower one (0.170 vs 0.549), and the gap does not shrink with n (0.568 vs 0.513 at n 2000 and 1000). The engine,
 like every continuous method here, reacts to the means only. The exact check of the engine is therefore numerical
-integration of its definition; the package comparison confirms the direction of the difference. A shared-variance NPP
-would be a separate register entry (A2 to-do).
+integration of its definition; the package comparison confirms the direction of the difference. Steve decided on
+2026-10-27 not to add shared- or unknown-variance versions (of NPP or the discount prior): every continuous method keeps
+the known-sd convention. He also kept the commensurate default tau prior below.
 
 **COMMENSURATE: engine and defaults.** The binary engine needs MCMC because the logistic likelihood is not conjugate. With
 the arm sds known the continuous model is normal given tau, so the default engine integrates tau numerically and is exact

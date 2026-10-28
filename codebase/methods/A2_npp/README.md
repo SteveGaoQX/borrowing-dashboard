@@ -56,7 +56,7 @@ and BayesPPD 1.1.3 (0.4265, 0.3500) short chains (2000 draws after 500 burn-in) 
 | Endpoint | Platform engine | Code that exists | Gap |
 |---|---|---|---|
 | binary | ready (quadrature + NPP + BayesPPD) | NPP, BayesPPD, hdbayes, npowerPrioR | none |
-| continuous | platform engine `engine_npp_quadrature_normal` (2026-10-27, arm sds known, closed-form C(a0)), equal to numerical integration of the definition | NPP (`NormalNPP_MCMC`), BayesPPD, hdbayes `lm.npp` / `glm.npp`: one shared unknown variance, a different formulation (a0 also reacts to the sample variances) | decide on a shared-variance entry; optional C6/C7 comparisons |
+| continuous | platform engine `engine_npp_quadrature_normal` (2026-10-27, arm sds known, closed-form C(a0)), equal to numerical integration of the definition | NPP (`NormalNPP_MCMC`), BayesPPD, hdbayes `lm.npp` / `glm.npp`: one shared unknown variance, a different formulation (a0 also reacts to the sample variances) | optional C6/C7 comparisons (no shared-variance entry: Steve, 2026-10-27) |
 | count | none | NPP `PoissonNPP_MCMC` (analytic constant), BayesPPD, hdbayes | engine (Poisson-Gamma constant is analytic) |
 | survival | none | hdbayes `pwe.npp`, `aft.npp` (non-PH), `curepwe.npp` (CmdStan); BayesPPDSurv `phm.random.a0` (approximation only) | Rockfish; no exact NPP for PWE outside hdbayes |
 

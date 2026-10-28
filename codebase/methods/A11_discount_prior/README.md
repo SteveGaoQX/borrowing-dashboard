@@ -68,6 +68,5 @@ register defaults to `"weibull"` and uses `method = "fixed"`; always pass both e
 1. Save runs under `runs/` (see `runs/README.md`).
 2. Survival: a closed-form check of `bdpsurvival` with `fix_alpha = TRUE` against the gamma–exponential conjugate posterior per interval.
 3. Count: read Haddad et al. 2017 (library access) before deciding whether a count version is defined.
-4. Continuous: decide whether to also offer bdpnormal's unknown-variance version (t posteriors) as a separate register
-   entry; the platform engine (known sds) borrows a little less when arms are small (alpha 0.746 vs 0.805 in the n = 30 example).
+4. Continuous: no unknown-variance (bdpnormal-type) version; the platform keeps the known-sd convention (Steve, 2026-10-27).
 5. `method = "mc"` (one α per draw) is a different estimator from `"fixed"`; decide whether the platform should ever offer it.

@@ -65,7 +65,7 @@
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "无缺口：平台已经有 binary 引擎（一维积分，在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行），并用 NPP 和 BayesPPD 两个包交叉核对过。",
-    "continuous": "无缺口：平台已有 continuous 引擎 engine_npp_quadrature_normal（engines/R/23_engines_continuous_stage3.R），在方法登记表 src/dynborrow/register/methods.yaml 里是 ready，并和从定义出发的数值积分对上了。注意它和现成的包是不同的公式：NPP 包的 NormalNPP_MCMC、hdbayes 的 lm.npp 和 BayesPPD 都让当前和历史数据共用一个未知方差，a0 也会对方差是否一致做出反应；平台按已知标准差算，a0 只看均值。",
+    "continuous": "无缺口：平台已有 continuous 引擎 engine_npp_quadrature_normal（engines/R/23_engines_continuous_stage3.R），在方法登记表 src/dynborrow/register/methods.yaml 里是 ready，并和从定义出发的数值积分对上了。注意它和现成的包是不同的公式：NPP 包的 NormalNPP_MCMC、hdbayes 的 lm.npp 和 BayesPPD 都让当前和历史数据共用一个未知方差，a0 也会对方差是否一致做出反应；平台按已知标准差算，a0 只看均值。Steve 2026-10-27 决定不另外提供“共用未知方差”的 NPP。",
     "survival": "平台还没有 survival 引擎。精确的 NPP（归一化 power prior）只在 hdbayes 里有（pwe.npp、aft.npp、curepwe.npp，分别对应 PWE 分段指数、AFT 加速失效时间、cure 治愈模型），需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。BayesPPDSurv 的 phm.random.a0 只是两阶段的多元正态混合近似，不是真正的 NPP 后验。",
     "count": "（不在第一版范围内）平台没有 count 引擎。NPP 包的 PoissonNPP_MCMC 有解析的归一化常数（Poisson-Gamma 的常数是解析的）。"
   },
@@ -76,7 +76,6 @@
       "在 Rockfish 或任何装了 CmdStan（Stan 的命令行编译环境）的电脑上补跑 smoke_test.R 里的 hdbayes 部分，并记录结果：先用 glm.npp.lognc 在 21 个 a0 网格点上用 bridge sampling（桥抽样）估计 log C(a0)（500 次 warmup、500 次抽样），再用 glm.npp 拟合 logit 截距模型（500 次 warmup、1000 次抽样，1 条链）。hdbayes 在截距上用 N(0, 10²) 先验而不是 Beta(1,1)，所以按设计它只会接近、不会等于积分引擎的参考值。"
     ],
     "continuous": [
-      "决定要不要另外提供“共用未知方差”的 NPP（NPP 包、hdbayes 的做法）作为登记表里的另一个条目：两边样本标准差差得多时，它会比平台少借很多（例子里 a0 是 0.170，平台是 0.549）。做完的标志是决定被记录下来。",
       "（可选）做正态线性模型的两组包对包比较：C6 检查 hdbayes 内部，精确的 lm.npp 和基于网格的 glm.npp 应给出一致的结果；C7 用同一个模型比较 hdbayes 的 lm.npp 和 NPP 包的 LMNPP_MCMC，a0 限制在 [0.05, 1]。两者都是“共用未知方差”的公式，和平台引擎不同。完成标准是在 MCSE（Monte Carlo 标准误）内一致。hdbayes 需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
       "把 continuous 的核对存成 runs/ 下的可重跑文件夹（每个 runs/<k>/ 放 input.json、params.json、seed、expected.json、actual.json、CHECK.md），包括与数值积分的对比和 NPP 包对比的方向。做完的标志是这些文件夹能重跑通过。"
     ],
@@ -86,7 +85,7 @@
     ]
   },
   "updated": "2026-10-27",
-  "updated_by": "Claude（Steve 2026-10-27 要求把四个方法都做成 continuous）：加上 continuous 平台引擎和核对；Claude（Steve 2026-10-27 同意修 binary）：binary 积分网格改成 logit 尺度两步",
+  "updated_by": "Claude 记录 Steve 2026-10-27 的决定（τ 默认先验保持；不加方差未知版本）",
   "notes": "count 终点不在第一版范围内（2026-10-19 决定）。综述表 stat_ai/borrowing_review/borrowing_methods_table.md 里 count 那一格保持原样，没有改。",
   "own_project_use": [
     {
