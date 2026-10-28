@@ -15,7 +15,7 @@ from ..provenance import dataset_hash
 from ..register import MethodRegister, ParamError, UnknownMethod
 from ..schemas import SchemaError, check_dataset, estimand_endpoint_issues, plan_semantic_issues, schema_errors, dataset_semantic_issues
 
-PROMPT_VERSION = "planning-v0.7"
+PROMPT_VERSION = "planning-v0.8"
 
 
 def round_outcome(x: Any) -> Any:
@@ -66,6 +66,28 @@ class PlanningToolbox:
             errors, warnings = [str(e)], []
         cur = ds["current"]
         hist = ds.get("historical", [])
+        if ds["endpoint"]["type"] == "survival":
+            from ..survival import default_t_star
+            arm = lambda a: {"n": a["n"], "events": a["events"], "max_followup": a["max_followup"], "interval_events": a["interval_events"],
+                             "interval_exposure": [round_outcome(x) for x in a["interval_exposure"]]}
+            r0 = sum(sum(h["interval_events"]) for h in hist); e0 = sum(sum(h["interval_exposure"]) for h in hist)
+            ts, src = default_t_star(ds) if not errors else (None, None)
+            return {
+                "dataset_id": ds["dataset_id"], "title": ds.get("title", ""), "data_hash": self.data_hash,
+                "endpoint": ds["endpoint"], "design": ds["design"],
+                "current": {"treatment": arm(cur["treatment"]), "control": arm(cur["control"])},
+                "historical": [dict(study_id=h["study_id"], format=h["format"], n=h.get("n"), events=sum(h["interval_events"]),
+                                    exposure=round_outcome(sum(h["interval_exposure"])), interval_events=h["interval_events"],
+                                    endpoint_definition_matches=h.get("endpoint_definition_matches")) for h in hist],
+                "historical_pooled": {"events": r0, "exposure": round_outcome(e0), "crude_hazard": round_outcome(r0 / e0) if e0 else None},
+                "default_t_star": {"value": ts, "rule": src},
+                "participant_level_available": True,
+                "validation": {"ok": not errors, "errors": errors, "warnings": warnings},
+                "note": ("survival endpoint: piecewise-exponential hazards on endpoint.time_breaks (time unit endpoint.time_unit); events and "
+                         "exposure per interval as given; estimand quantities rmst_control, rmst_treatment, rmst_difference, survival_control, "
+                         "survival_treatment (at t*) and log_hr, with gamma priors {dist: gamma, shape, rate} on every interval hazard; "
+                         "estimand.t_star null = the default above; engines compute all estimates"),
+            }
         pooled_n = sum(h["n"] for h in hist)
         if ds["endpoint"]["type"] == "continuous":
             return {
@@ -115,7 +137,7 @@ class PlanningToolbox:
         problems += schema_errors(plan, "plan")
         if not problems:
             problems += plan_semantic_issues(plan)
-            problems += estimand_endpoint_issues(plan, self.dataset["endpoint"]["type"])
+            problems += estimand_endpoint_issues(plan, self.dataset["endpoint"]["type"], self.dataset)
             if plan["dataset_ref"]["data_hash"] != self.data_hash:
                 problems.append("dataset_ref.data_hash does not match the dataset under analysis")
             seen = set()
@@ -128,7 +150,10 @@ class PlanningToolbox:
                 if m.status != "ready":
                     problems.append(f"{c['config_id']}: {m.method_id} has status {m.status} and is not executable; list it under unsupported_requests instead")
                 try:
-                    self.register.validate_params(m.method_id, c.get("params"), self.dataset["endpoint"]["type"])
+                    full = self.register.validate_params(m.method_id, c.get("params"), self.dataset["endpoint"]["type"])
+                    if self.dataset["endpoint"]["type"] == "survival":
+                        from ..survival import survival_param_issues
+                        problems += [f"{c['config_id']}: {x}" for x in survival_param_issues(m.method_id, full, self.dataset, plan["execution"]["n_draws"])]
                 except ParamError as e:
                     problems.append(f"{c['config_id']}: {e}")
                 comp = {r["method_id"]: r for r in self.register.compatibility(self.dataset)}.get(m.method_id)
@@ -140,8 +165,12 @@ class PlanningToolbox:
                 if base:
                     for v in s["values"]:
                         try:
-                            self.register.validate_params(base["method_id"], dict(base.get("params", {}), **{s["param"]: v}),
-                                                          self.dataset["endpoint"]["type"])
+                            full = self.register.validate_params(base["method_id"], dict(base.get("params", {}), **{s["param"]: v}),
+                                                                 self.dataset["endpoint"]["type"])
+                            if self.dataset["endpoint"]["type"] == "survival":
+                                from ..survival import survival_param_issues
+                                problems += [f"sensitivity on {s['base_config_id']}: {x}"
+                                             for x in survival_param_issues(base["method_id"], full, self.dataset, plan["execution"]["n_draws"])]
                         except ParamError as e:
                             problems.append(f"sensitivity on {s['base_config_id']}: {e}")
             if plan["configurations"] and self.dataset.get("historical") and "NO_BORROW" not in seen:
@@ -166,7 +195,12 @@ class PlanningToolbox:
         plan.setdefault("plan_id", f"plan-{uuid.uuid4().hex[:8]}")
         plan.setdefault("dataset_ref", {"dataset_id": self.dataset["dataset_id"], "data_hash": self.data_hash})
         est = plan.setdefault("estimand", {})
-        if self.dataset["endpoint"]["type"] == "continuous":
+        if self.dataset["endpoint"]["type"] == "survival":
+            from ..plans import SURVIVAL_VAGUE_PRIOR   # same convention as plans.example_plan
+            est.setdefault("quantities", ["rmst_control", "rmst_treatment", "rmst_difference", "survival_control", "survival_treatment"])
+            est.setdefault("treatment_prior", dict(SURVIVAL_VAGUE_PRIOR))
+            est.setdefault("control_vague_prior", dict(SURVIVAL_VAGUE_PRIOR))
+        elif self.dataset["endpoint"]["type"] == "continuous":
             # same convention as plans.example_plan: flat normal priors N(0, (100 sigma_ref)^2), sigma_ref = current-control sd
             flat = {"dist": "normal", "mean": 0, "sd": float(f"{100 * float(self.dataset['current']['control']['sd']):.6g}")}
             est.setdefault("quantities", ["mean_control", "mean_treatment", "mean_difference"])

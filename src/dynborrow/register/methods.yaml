@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-10-27"
 changelog:
+  - "2026-10-27: survival endpoint, first batch (docs/design/SURVIVAL_ENDPOINT.md): NO_BORROW, FULL_POOL and PP_FIXED 1.1 -> 1.2 gain the survival endpoint (piecewise-exponential control hazards with conjugate Gamma power priors); new entry SURV_EXNEX 1.0 (ready, survival only): Jiayue's survborrowpaper 0.1.1 interval-specific EXNEX (RN2020), vendored JAGS core, with a treatment arm. Estimand: RMST difference at t* (default: the smaller of the two current arms' maximum follow-up, capped at the last time break), control RMST and survival at t*; marginal log HR of a proportional-hazards working model on request. Binary and continuous engines and results are unchanged"
   - "2026-10-27: NPP 1.1 -> 1.2: the binary quadrature engine integrates a0 on the logit scale in two passes, like the continuous one. Its midpoint grid in a0 (first node 1/4002) forced borrowing when a large history conflicts with the current data (100,000 historical patients at 50% against 3/30: p_c mean 0.485, sd 0.054, instead of 0.407, sd 0.151). On ordinary data the exact summaries of p_c and a0 change by less than 1e-6; Monte Carlo quantities (risk difference, decision probabilities) are drawn from the new node set and move within Monte Carlo error"
   - "2026-10-27: continuous endpoint, stage 3b (docs/design/CONTINUOUS_ENDPOINT.md): NPP and COMMENSURATE 1.0 -> 1.1 gain endpoints [binary, continuous] with params_schema_by_endpoint.continuous, so every ready method now runs on both endpoints. NPP: closed-form normalising constant with the arm sds known, the a0 grid of the binary engine; engine quadrature only (the NPP / BayesPPD normal models share one unknown variance between current and historical data, a different formulation). COMMENSURATE: the binary model on the means; engine quadrature (default; tau integrated numerically, everything else exact) or rstan (commensurate_normal.stan); default priors in outcome units, tau ~ Gamma(0.001, 0.001 sigma_ref^2). Binary engines and binary results are unchanged"
   - "2026-10-27: PS_SAM operating characteristics simulated (examples/oc_demo_ps_sam, scripts/run_oc_ps_sam.py, engines/exec/simulate_participant_level.R); NOTE in validation_evidence replaced by the OC line; method and defaults unchanged"
@@ -21,7 +22,8 @@ changelog:
   - "2026-10-17: NPP, RMAP, SAM promoted validation_pending -> ready after the cross-checks listed under validation_evidence"
 endpoint_scope: >
   two-arm. binary (control response rate, risk difference) and continuous (control mean, mean difference, arm SD treated
-  as known) for every ready method; survival not yet
+  as known) for every ready method except SURV_EXNEX; survival (RMST difference at t*, control RMST and survival at t*,
+  marginal log HR on request; piecewise-exponential hazards) for NO_BORROW, FULL_POOL, PP_FIXED and SURV_EXNEX
 status_definitions:
   ready: adapter exists, numerical validation passed with prespecified tolerance, documented assumptions
   validation_pending: adapter exists or package exists, validation evidence incomplete
@@ -38,57 +40,60 @@ methods:
     name: No borrowing (anchor)
     family: anchor
     review_row: null
-    version: "1.1"
+    version: "1.2"
     status: ready
-    endpoints: [binary, continuous]
+    endpoints: [binary, continuous, survival]
     model: >
       Control response rate p_c ~ Beta(a, b) vague prior (plan.estimand.control_vague_prior), updated with current
       control data only. Treatment arm Beta prior per plan. Risk difference from independent posteriors.
       Continuous: control mean mu_c ~ N(m0, s0^2) vague prior updated with the current control mean (arm sd known);
       mean difference from independent normal posteriors.
+      Survival: every interval hazard of the control arm ~ Gamma(shape, rate) vague prior updated with the current
+      control's events and exposure in that interval; RMST and survival at t* per posterior draw.
     weight_definition: none
-    ess_definition: beta_a_plus_b (a + b of the Beta prior actually used for the control arm); continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd)
+    ess_definition: beta_a_plus_b (a + b of the Beta prior actually used for the control arm); continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd); survival gamma_shape_events (sum of the Gamma shapes, in events)
     data_requirements: {historical_studies: 0, participant_level: false}
     params_schema:
       type: object
       additionalProperties: false
       properties: {}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed-form Beta; a0 = 0; continuous: closed-form normal (engine_pp_fixed_normal)"}
-    assumptions: [none beyond independent binomial sampling (binary) or normal sampling of the arm mean with known sd (continuous)]
-    validation_evidence: [closed-form; checked against scipy.stats.beta in the Python test-suite, "continuous: closed-form normal posterior (test-continuous.R, 2026-10-26)"]
-    support_boundaries: [binary and continuous endpoints; no survival]
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed-form Beta; a0 = 0; continuous: closed-form normal (engine_pp_fixed_normal); survival: conjugate Gamma hazards (engine_pp_fixed_survival)"}
+    assumptions: ["none beyond independent binomial sampling (binary), normal sampling of the arm mean with known sd (continuous) or piecewise-constant hazards on the dataset's time breaks with independent censoring (survival)"]
+    validation_evidence: [closed-form; checked against scipy.stats.beta in the Python test-suite, "continuous: closed-form normal posterior (test-continuous.R, 2026-10-26)", "survival: Gamma posterior of every interval hazard, survival at t* (exact posterior mean) and RMST (exact posterior mean by numerical integration) within Monte Carlo error (test-survival.R, 2026-10-27)"]
+    support_boundaries: ["binary, continuous and survival endpoints"]
 
   - method_id: FULL_POOL
     name: Full pooling of historical controls (anchor)
     family: anchor
     review_row: A1
-    version: "1.1"
+    version: "1.2"
     status: ready
-    endpoints: [binary, continuous]
+    endpoints: [binary, continuous, survival]
     model: >
       Historical control counts added to the current control likelihood with weight 1 (power prior with a0 = 1).
       Continuous: every historical arm mean enters with its full precision n_h / sd_h^2.
+      Survival: every historical study's events and exposure are added to the current control's in each interval.
     weight_definition: a0_fixed (= 1)
-    ess_definition: beta_a_plus_b; continuous normal_precision_sigma_ref
+    ess_definition: beta_a_plus_b; continuous normal_precision_sigma_ref; survival gamma_shape_events
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
       additionalProperties: false
       properties: {}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed-form Beta; a0 = 1; continuous: closed-form normal (engine_pp_fixed_normal)"}
-    assumptions: [historical and current control response rates (binary) or means (continuous) identical]
-    validation_evidence: [closed-form, "continuous: closed-form normal posterior (test-continuous.R, 2026-10-26)"]
-    support_boundaries: [binary and continuous endpoints; no survival]
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed-form Beta; a0 = 1; continuous: closed-form normal (engine_pp_fixed_normal); survival: conjugate Gamma hazards (engine_pp_fixed_survival)"}
+    assumptions: ["historical and current control response rates (binary), means (continuous) or interval hazards (survival) identical"]
+    validation_evidence: [closed-form, "continuous: closed-form normal posterior (test-continuous.R, 2026-10-26)", "survival: equals PP_FIXED with a0 = 1, Gamma posterior with all events and exposure pooled (test-survival.R, 2026-10-27)"]
+    support_boundaries: ["binary, continuous and survival endpoints"]
 
   - method_id: PP_FIXED
     name: Power prior with fixed discount a0
     family: power_prior
     review_row: A1
-    version: "1.1"
+    version: "1.2"
     status: ready
-    endpoints: [binary, continuous]
+    endpoints: [binary, continuous, survival]
     references:
       - Ibrahim & Chen (2000) Power prior distributions for regression models. Statistical Science 15:46-60.
       - Ibrahim, Chen, Gwon, Chen (2015) The power prior: theory and applications. Statistics in Medicine 34:3724-3749.
@@ -97,8 +102,11 @@ methods:
       studies this is Beta(a + a0 * sum(x_h), b + a0 * sum(n_h - x_h)); the current control data are then added.
       Continuous (arm sd known): N(m0, s0^2) prior times each historical normal likelihood raised to a0 is normal with
       precision 1/s0^2 + sum(a0_h n_h / sd_h^2) and the precision-weighted mean; the current control mean is then added.
+      Survival (piecewise-exponential): in every interval k the Poisson likelihood of a historical study's events r_hk with
+      exposure E_hk raised to a0 gives the control hazard prior Gamma(a + sum_h a0_h r_hk, b + sum_h a0_h E_hk) with
+      Gamma(a, b) = control_vague_prior; the current control's events and exposure are then added.
     weight_definition: a0_fixed (analyst-specified discount in [0, 1]; the same a0 applies to every historical study unless a vector is given)
-    ess_definition: beta_a_plus_b (prior ESS = a + b + a0 * sum(n_h)); continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd)
+    ess_definition: beta_a_plus_b (prior ESS = a + b + a0 * sum(n_h)); continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd); survival gamma_shape_events (sum over intervals of a + a0 * sum_h r_hk, in events)
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -123,8 +131,19 @@ methods:
               - {type: number, minimum: 0, maximum: 1}
               - {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 1}
           engine: {enum: [analytic], default: analytic, description: "the BayesPPD cross-check engine is binary-only here"}
+      survival:
+        type: object
+        additionalProperties: false
+        required: [a0]
+        properties:
+          a0:
+            description: fixed discount of every historical study's interval likelihoods; scalar or one value per historical study
+            oneOf:
+              - {type: number, minimum: 0, maximum: 1}
+              - {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 1}
+          engine: {enum: [analytic], default: analytic, description: "conjugate Gamma hazards (engine_pp_fixed_survival)"}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form; reference; continuous: engine_pp_fixed_normal"}
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form; reference; continuous: engine_pp_fixed_normal; survival: engine_pp_fixed_survival"}
       - {name: BayesPPD, package: BayesPPD, function: two.grp.fixed.a0, note: "package engine; cross-check only; binary"}
     assumptions:
       - the discount is chosen before seeing the current data (not data-adaptive)
@@ -133,7 +152,8 @@ methods:
       - closed form vs scipy (python) and vs BayesPPD two.grp.fixed.a0 (R) — see engines/tests
       - a0 = 0 reproduces NO_BORROW; a0 = 1 reproduces FULL_POOL
       - "continuous: closed-form normal power prior and posterior, per-study a0, a0 = 0 / 1 equal NO_BORROW / FULL_POOL, prior ESS = sigma_ref^2 / prior variance (test-continuous.R, 2026-10-26)"
-    support_boundaries: [no covariates, binary or continuous (arm sd known), no treatment-arm borrowing]
+      - "survival: Gamma power prior and posterior of every interval hazard in closed form (common and per-study a0), a0 = 0 / 1 equal NO_BORROW / FULL_POOL, exact posterior means of survival and RMST at t* within Monte Carlo error, prior ENE = sum of the Gamma shapes, log HR quadrature equals integrate() of the same one-dimensional posterior and approaches the Poisson-regression estimate with flat priors (test-survival.R, 2026-10-27)"
+    support_boundaries: [no covariates, binary or continuous (arm sd known) or survival (piecewise-exponential on the dataset's time breaks), no treatment-arm borrowing]
 
   - method_id: NPP
     name: Normalized power prior (random a0)
@@ -516,6 +536,90 @@ methods:
     status: validation_pending
     endpoints: [binary]
     reason: authors' package EBrmap (GitHub) covers binary; needs validation against the paper's Table 3 (binary, gamma = 0.80); Table 4 is the time-to-event simulation.
+
+  - method_id: SURV_EXNEX
+    name: Survival EXNEX (interval-specific exchangeability, piecewise exponential)
+    family: hierarchical
+    review_row: A7
+    version: "1.0"
+    status: ready
+    endpoints: [survival]
+    references:
+      - Roychoudhury & Neuenschwander (2020) Bayesian leveraging of historical control data for a clinical trial with time-to-event endpoint. Statistics in Medicine 39:984-995 (journal version; arXiv 1908.07265 differs in Table 2).
+      - Neuenschwander, Wandel, Roychoudhury, Bailey (2016) Robust exchangeability designs for early phase clinical trials with multiple strata. Pharmaceutical Statistics 15:123-134 (EXNEX).
+    model: >
+      Piecewise-exponential hazards on the dataset's time breaks; log hazards theta_jk of every study j and interval k.
+      Historical studies are exchangeable: theta_jk ~ N(mu_k, tau_k^2), tau_k ~ HalfNormal(heterogeneity_sd), and the
+      mean log hazards are linked over time (RN2020 Appendix B code: mu_1 ~ N(eta, tau_time^2), mu_k ~ N(mu_{k-1} + rho_{k-1},
+      w tau_time^2), eta ~ N(initial_mean, initial_sd^2), rho ~ N(rho_mean, rho_sd^2), w ~ U(discount), tau_time ~
+      logN(time_log_mean, time_log_sd^2)). The current control is exchangeable in interval k with prior probability
+      ex_probability_k and otherwise follows its own N(nex_mean_k, nex_sd_k^2) (NEX); one indicator per interval, so the
+      method can stop borrowing in one interval only. This is not the global robust MAP of the binary and continuous RMAP
+      (one weight for the whole curve): Steve kept only the per-interval version (2026-10-27). ex_probability = 1 is the
+      exchangeable MAP / MAC analysis (checklist A5 survival). Jiayue's survborrowpaper 0.1.1 JAGS core, vendored
+      (engines/R/26_survborrowpaper_core.R); one set of hyperpriors serves the MAP prior derivation (ENE, default NEX
+      centres), the analysis and the stratified current-only reference. The treatment arm has its own conjugate Gamma
+      hazards for the RMST and survival estimands; the log HR comes from the same EXNEX model with the treatment arm under
+      proportional hazards (treatment hazard = control hazard x exp(log_hr)).
+    weight_definition: exnex_prior_ex_probability (mean over intervals of the prespecified ex_probability); the posterior exchangeability probability of each interval is reported separately in conflict_diagnostics
+    ess_definition: elir_events (prior ENE, RN2020 Sec. 2.3; per interval ELIR with sigma = 1 of ex_probability MAP_k + (1 - ex_probability) NEX_k, summed); the comparison block adds the posterior ENE and the borrowed events (posterior ENE minus the stratified current-only fit's)
+    data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: false, time_intervals: ">=2"}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        ex_probability:
+          description: "prior probability that the current control is exchangeable with the historical studies in each interval; scalar or one per interval; 0.5 = RN2020 (Fiocco); 1 = MAP / EX (no NEX component), 0 = no borrowing beyond the NEX prior"
+          default: 0.5
+          oneOf:
+            - {type: number, minimum: 0, maximum: 1}
+            - {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 2}
+        nex_mean:
+          description: "centre of the NEX log-hazard prior; scalar or one per interval; default (absent) = the MAP prior mean of each interval under the same hyperpriors, RN2020's choice"
+          oneOf:
+            - {type: number}
+            - {type: array, items: {type: number}, minItems: 2}
+        nex_sd:
+          description: "SD of the NEX log-hazard prior; 1 = unit information, about one event (RN2020); scalar or one per interval"
+          default: 1
+          oneOf:
+            - {type: number, exclusiveMinimum: 0}
+            - {type: array, items: {type: number, exclusiveMinimum: 0}, minItems: 2}
+        hyperpriors:
+          type: object
+          additionalProperties: false
+          description: "hyperpriors shared by the MAP prior derivation, the EXNEX analysis and the STRAT reference (log hazards per the dataset's time unit). Defaults: eta ~ N(0, 10^2), rho ~ N(0, 1), tau_k ~ HalfNormal(0.5), tau_time ~ logN(log 0.25, 0.707293^2), w ~ U(0, 1) (RN2020 Appendix B, the STRAT / MAP-derivation choices; the Fiocco EX analysis used eta ~ N(-1.1711, 1))"
+          properties:
+            initial_mean: {type: number, default: 0}
+            initial_sd: {type: number, exclusiveMinimum: 0, default: 10}
+            rho_mean: {type: number, default: 0}
+            rho_sd: {type: number, exclusiveMinimum: 0, default: 1}
+            heterogeneity_sd: {type: number, exclusiveMinimum: 0, default: 0.5, description: "scale of the half-normal prior of every tau_k (between-study SD of the log hazard)"}
+            time_log_mean: {type: number, default: -1.386294}
+            time_log_sd: {type: number, exclusiveMinimum: 0, default: 0.707293}
+            discount: {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 2, maxItems: 2, default: [0, 1], description: "bounds of the uniform prior of w"}
+        mcmc:
+          type: object
+          additionalProperties: false
+          description: "JAGS settings for each of the fits; iter is per chain, default ceiling(n_draws / chains)"
+          properties:
+            chains: {type: integer, minimum: 1, default: 4}
+            adapt: {type: integer, minimum: 1, default: 1000}
+            burnin: {type: integer, minimum: 1, default: 4000}
+            iter: {type: integer, minimum: 1}
+            thin: {type: integer, minimum: 1, default: 1}
+    engines:
+      - {name: survborrowpaper, package: rjags, function: "fit_survival_borrowing (survborrowpaper 0.1.1 core): MAP_PRIOR, EXNEX, STRAT (+ EXNEX with the treatment arm for log_hr)", site: local_if_jags, note: "JAGS; runs locally where JAGS and rjags are installed (set DYNBORROW_LOCAL_JAGS=1: Rockfish), otherwise on Rockfish"}
+    assumptions:
+      - piecewise-constant hazards on the dataset's time breaks; independent censoring
+      - historical studies exchangeable with each other in every interval; the time structure links neighbouring intervals
+      - the treatment arm's own hazards for RMST; proportional hazards only in the working model of log_hr
+    validation_evidence:
+      - "RN2020 Fiocco data (9 historical studies + target, 12 intervals, Table 1) through the engine with the paper's analysis settings (2026-10-27, Rockfish): yearly survival medians EX 0.725 / 0.503 / 0.426 / 0.407 and EXNEX 0.743 / 0.528 / 0.447 / 0.425 (journal Table 2: 0.72 / 0.50 / 0.43 / 0.41 and 0.74 / 0.53 / 0.45 / 0.44; tests: within 0.012 of the review's long-chain values and 0.02 of the journal's), median survival EX 2.02 and EXNEX 2.51 (journal 2.01, 2.51), posterior ENE EX / EXNEX 101.6 / 78.6 (review 100.0 / 79.1, paper 96 / 76), robust prior ENE 27.8 (review 28.1); the MAP prior with the paper's MAP-derivation hyperpriors has ENE 58.6 with the review's chain length (paper 58, review 58.8), but moves by 2-3 events between chains of 24,000-40,000 draws (test-survival-exnex.R, docs/design/SURVIVAL_ENDPOINT.md)"
+      - "2026-10-27 review of survborrowpaper 0.1.1 (stat_ai/borrowing_review/survival_pwe_map_review_2026-10-27/): statistical core matches RN2020 and the authors' MAPSURV code; an independent Stan model agrees with the JAGS fits (172 quantities, max |z| 2.74); per-interval MAP prior means agree with RBesT gMAP; the Schmidli weight rule by hand agrees with the posterior exchangeability probabilities"
+      - "ex_probability = 1 removes the NEX component (posterior exchangeability 1); ex_probability = 0 borrows nothing beyond the NEX prior; the treatment-arm extension leaves the control-only fit unchanged and recovers a known log HR (test-survival-exnex.R)"
+    support_boundaries: [survival only; no covariates; at least 2 time intervals; one current control arm; the ENE ignores the correlation between intervals and cannot tell interval-specific from global robustness (review Sec. 5.2)]
+    diagnostics_required: [max Rhat and minimum ESS of the log hazards of every fit (warning when Rhat > 1.05 or ESS < 400), posterior exchangeability probability per interval]
 
   - method_id: BHM_EXNEX
     name: Bayesian hierarchical model / EXNEX

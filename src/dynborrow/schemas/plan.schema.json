@@ -97,7 +97,13 @@
               "risk_difference",
               "mean_control",
               "mean_treatment",
-              "mean_difference"
+              "mean_difference",
+              "rmst_control",
+              "rmst_treatment",
+              "rmst_difference",
+              "survival_control",
+              "survival_treatment",
+              "log_hr"
             ]
           }
         },
@@ -108,9 +114,12 @@
             },
             {
               "$ref": "#/$defs/normal_prior"
+            },
+            {
+              "$ref": "#/$defs/gamma_prior"
             }
           ],
-          "description": "Beta prior for a binary endpoint, normal prior for a continuous one (on the outcome mean)"
+          "description": "Beta prior for a binary endpoint, normal prior for a continuous one (on the outcome mean), gamma prior for a survival one (on every interval hazard of the treatment arm)"
         },
         "control_vague_prior": {
           "oneOf": [
@@ -119,16 +128,31 @@
             },
             {
               "$ref": "#/$defs/normal_prior"
+            },
+            {
+              "$ref": "#/$defs/gamma_prior"
             }
           ],
-          "description": "used by the no-borrowing anchor and as the vague component of robust/mixture priors unless a method overrides it"
+          "description": "used by the no-borrowing anchor and as the vague component of robust/mixture priors unless a method overrides it; survival: gamma prior on every interval hazard of the control arm"
         },
         "clinical_margin": {
           "type": [
             "number",
             "null"
           ],
-          "description": "margin on the scale of the endpoint's effect (risk difference for binary, mean difference for continuous) used by decision rules and SAM; null if not specified"
+          "description": "margin on the scale of the endpoint's effect (risk difference for binary, mean difference for continuous) used by decision rules and SAM; null if not specified; not used by the survival methods"
+        },
+        "t_star": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "survival: time horizon of the RMST and survival estimands, in the dataset's time unit, at most the last time break; null or absent = the default, the smaller of the two current arms' maximum follow-up capped at the last time break"
+        },
+        "log_hr_prior": {
+          "$ref": "#/$defs/normal_prior",
+          "description": "survival: prior of the log hazard ratio in the proportional-hazards working model behind log_hr; default N(0, 10^2)"
         }
       }
     },
@@ -196,7 +220,13 @@
               "risk_difference",
               "mean_control",
               "mean_treatment",
-              "mean_difference"
+              "mean_difference",
+              "rmst_control",
+              "rmst_treatment",
+              "rmst_difference",
+              "survival_control",
+              "survival_treatment",
+              "log_hr"
             ]
           },
           "direction": {
@@ -413,6 +443,29 @@
         "sd": {
           "type": "number",
           "exclusiveMinimum": 0
+        }
+      }
+    },
+    "gamma_prior": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dist",
+        "shape",
+        "rate"
+      ],
+      "properties": {
+        "dist": {
+          "const": "gamma"
+        },
+        "shape": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rate": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "in exposure units (person-time in the dataset's time unit), like the exposure it is added to"
         }
       }
     }

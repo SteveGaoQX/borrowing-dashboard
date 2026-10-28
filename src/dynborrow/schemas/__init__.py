@@ -43,10 +43,11 @@ def validate(obj: Any, name: str) -> None:
         raise SchemaError(f"{name} schema violations: " + "; ".join(errs))
 
 
-# estimand quantities and prior families per endpoint (docs/design/CONTINUOUS_ENDPOINT.md)
+# estimand quantities and prior families per endpoint (docs/design/CONTINUOUS_ENDPOINT.md, SURVIVAL_ENDPOINT.md)
 ENDPOINT_QUANTITIES = {"binary": ("p_control", "p_treatment", "risk_difference"),
-                       "continuous": ("mean_control", "mean_treatment", "mean_difference")}
-ENDPOINT_PRIOR = {"binary": "beta", "continuous": "normal"}
+                       "continuous": ("mean_control", "mean_treatment", "mean_difference"),
+                       "survival": ("rmst_control", "rmst_treatment", "rmst_difference", "survival_control", "survival_treatment", "log_hr")}
+ENDPOINT_PRIOR = {"binary": "beta", "continuous": "normal", "survival": "gamma"}
 
 
 def endpoint_type(ds: dict) -> str:
@@ -68,6 +69,9 @@ def dataset_semantic_issues(ds: dict) -> tuple[list[str], list[str]]:
     ids = [h["study_id"] for h in ds["historical"]]
     if len(set(ids)) != len(ids):
         errors.append("historical study_id values must be unique")
+    if endpoint_type(ds) == "survival":
+        from ..survival import summary_issues
+        errors += summary_issues(ds)
     for i, h in enumerate(ds["historical"]):
         chk(h, f"historical[{i}]")
         if h.get("endpoint_definition_matches") is False:
@@ -76,7 +80,7 @@ def dataset_semantic_issues(ds: dict) -> tuple[list[str], list[str]]:
             warnings.append(f"historical[{i}] ({h['study_id']}): endpoint definition match not checked")
     if not ds["historical"]:
         warnings.append("no historical studies: only NO_BORROW is applicable")
-    if ds.get("participant_level") is None:
+    if ds.get("participant_level") is None and endpoint_type(ds) != "survival":   # survival: required by the schema
         warnings.append("no participant-level data: covariate-aware routes (PSCL, PS_SAM) unavailable")
     return errors, warnings
 
@@ -104,14 +108,20 @@ def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str
     path = participant_level_path(ds, base_dir)
     if not path.exists():
         return [f"participant_level: file not found: {path}"]
-    df = pd.read_csv(path)
     cols = pl["columns"]
-    need = [cols["id"], cols["source"], cols["arm"], cols["outcome"], *cols["covariates"]] + ([cols["study"]] if cols.get("study") else [])
+    survival = endpoint_type(ds) == "survival"
+    if survival:   # ids and study ids as text (a study "01" must not become 1); binary / continuous keep their reader
+        from ..survival import read_records
+        df = read_records(path, ds)
+    else:
+        df = pd.read_csv(path)
+    outcome_cols = [cols["time"], cols["event"]] if survival else [cols["outcome"]]
+    need = [cols["id"], cols["source"], cols["arm"], *outcome_cols, *cols.get("covariates", [])] + ([cols["study"]] if cols.get("study") else [])
     miss = [c for c in need if c not in df.columns]
     if miss:
         return [f"participant_level: missing column(s): {', '.join(miss)}"]
     errors: list[str] = []
-    src, arm, y = df[cols["source"]], df[cols["arm"]], df[cols["outcome"]]
+    src, arm = df[cols["source"]], df[cols["arm"]]
     if df[cols["id"]].duplicated().any():
         errors.append("participant_level: duplicated participant ids")
     if not src.isin(["current", "historical"]).all():
@@ -119,11 +129,12 @@ def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str
     if not arm.isin(["treatment", "control"]).all():
         errors.append("participant_level: arm must be 'treatment' or 'control'")
     binary = endpoint_type(ds) == "binary"
+    y = None if survival else df[cols["outcome"]]
     if binary and not y.isin([0, 1]).all():
         errors.append("participant_level: outcome must be 0/1 with no missing values")
-    if not binary and (y.isna().any() or not pd.api.types.is_numeric_dtype(y)):
+    if endpoint_type(ds) == "continuous" and (y.isna().any() or not pd.api.types.is_numeric_dtype(y)):
         errors.append("participant_level: outcome must be numeric with no missing values (continuous endpoint)")
-    for c in cols["covariates"]:
+    for c in cols.get("covariates", []):
         if df[c].isna().any():
             errors.append(f"participant_level: covariate {c!r} has {int(df[c].isna().sum())} missing value(s)")
         elif not pd.api.types.is_numeric_dtype(df[c]):
@@ -132,6 +143,9 @@ def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str
         errors.append("participant_level: historical rows must be control arm (only control borrowing is supported)")
     if errors:
         return errors
+    if survival:
+        from ..survival import records_issues
+        return records_issues(ds, df)
 
     def agree(mask, agg: dict, label: str) -> None:
         if binary:
@@ -178,9 +192,11 @@ def check_dataset(ds: dict, base_dir: Path | None = None) -> list[str]:
     return warnings
 
 
-def estimand_endpoint_issues(plan: dict, endpoint: str) -> list[str]:
+def estimand_endpoint_issues(plan: dict, endpoint: str, dataset: dict | None = None) -> list[str]:
     """Quantities, decision rules and prior families must belong to the dataset's endpoint (binary: rates and the risk
-    difference with Beta priors; continuous: means and the mean difference with normal priors)."""
+    difference with Beta priors; continuous: means and the mean difference with normal priors; survival: RMST, survival at
+    t* and the log hazard ratio with Gamma priors on the interval hazards). t_star and log_hr_prior are survival settings;
+    with the dataset given, t_star must lie within the last time break."""
     allowed = ENDPOINT_QUANTITIES.get(endpoint, ())
     est = plan.get("estimand", {})
     errors = [f"estimand quantity {q!r} does not belong to a {endpoint} endpoint (use {', '.join(allowed)})"
@@ -191,6 +207,12 @@ def estimand_endpoint_issues(plan: dict, endpoint: str) -> list[str]:
         dist = (est.get(key) or {}).get("dist")
         if dist and dist != ENDPOINT_PRIOR.get(endpoint):
             errors.append(f"estimand.{key} is a {dist} prior; a {endpoint} endpoint needs a {ENDPOINT_PRIOR.get(endpoint)} prior")
+    if endpoint != "survival":
+        errors += [f"estimand.{k} is a survival setting; this is a {endpoint} endpoint" for k in ("t_star", "log_hr_prior") if est.get(k) is not None]
+    elif dataset is not None and est.get("t_star") is not None:
+        last = float(dataset["endpoint"]["time_breaks"][-1])
+        if not 0 < float(est["t_star"]) <= last:
+            errors.append(f"estimand.t_star = {est['t_star']} must lie in (0, {last:g}], the last time break of the dataset")
     return errors
 
 

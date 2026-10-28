@@ -42,7 +42,7 @@ def test_both_continuous_examples_are_in_the_picker():
     from dynborrow.app import app
     for name in ("rbest_crohn", "synthetic_pscl_continuous_imbalanced_v1", "rbest_as_placebo", "synthetic_concordant_v1"):
         assert name in app.DATASETS
-    assert set(app.DEFAULT_REQUESTS) == {"binary", "continuous"} and "mean difference" in app.DEFAULT_REQUESTS["continuous"]
+    assert set(app.DEFAULT_REQUESTS) == {"binary", "continuous", "survival"} and "mean difference" in app.DEFAULT_REQUESTS["continuous"]
 
 
 def test_dataset_views_show_n_mean_and_sd():
@@ -107,9 +107,9 @@ def test_sam_delta_slider_follows_the_outcome_scale():
 
 
 def test_prompts_describe_the_continuous_endpoint():
-    assert PROMPT_VERSION == "planning-v0.7"
+    assert PROMPT_VERSION == "planning-v0.8"
     planning = (PROMPTS / "planning_system.md").read_text()
-    for needle in ("binary or continuous", "mean_difference", "pooled_normal", "lower_is_better", "params_schema_by_endpoint"):
+    for needle in ("binary, continuous or survival", "mean_difference", "pooled_normal", "lower_is_better", "params_schema_by_endpoint"):
         assert needle in planning, needle
     assert "count or mean" in (PROMPTS / "explanation_system.md").read_text()
 

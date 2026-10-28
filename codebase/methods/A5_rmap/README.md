@@ -73,6 +73,7 @@ P(p_t > p_c) = 0.968; gMAP max R-hat 1.003.
 | continuous | ✓ (`family = gaussian`, known sigma) | none since 2026-10-26: `engine_rmap_rbest_normal` (engines/R/22_engines_continuous.R) runs the RBesT normal-endpoint article (Crohn) equal to the direct RBesT calls (test-continuous.R) |
 | count | ✓ (`family = poisson`); review flags A5 count paper side as unverified ([21], [22] paywalled) | engine binary only |
 | survival | ◐ approximations only | **no package has a censored-likelihood rMAP**. Three separate gaps (review §3): (a) PWE rMAP — port Roychoudhury & Neuenschwander 2020 Appendix B to JAGS and reproduce journal Table 2 (median 2.01 y EX, 2.51 y EXNEX; do not use the arXiv "2.59 months" misprint); (b) hdbayes-recipe AFT rMAP (port `glm_rmap.R` to `aft.bhm`, ~90 lines); (c) an AFT rMAP in the published sense has no paper |
+| survival (2026-10-27) | ◐ MAP part in the dashboard | (a) done for the exchangeable MAP: Jiayue's survborrowpaper 0.1.1 (PWE, JAGS) is the dashboard's SURV_EXNEX; `ex_probability = 1` is the EX / MAC analysis and reproduces journal Table 2 through the engine (yearly survival 0.725 / 0.503 / 0.426 / 0.407, median 2.02 y; `engines/tests/testthat/test-survival-exnex.R`). No global survival rMAP (Steve, 2026-10-27: keep the per-interval EXNEX only, A7). (b) AFT rMAP still open. `docs/design/SURVIVAL_ENDPOINT.md` |
 
 ## TODO
 

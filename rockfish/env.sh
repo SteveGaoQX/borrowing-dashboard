@@ -35,6 +35,7 @@ export RENV_PATHS_CACHE="$SCRATCH/renv-cache"
 export R_LIBS_USER="$RENV_PATHS_LIBRARY"
 export BORROWENGINES_ROOT="$PROJECT/engines"
 export DYNBORROW_LOCAL_STAN=1
+export DYNBORROW_LOCAL_JAGS=1    # SURV_EXNEX: JAGS 4.3.2 + rjags come with the conda env RWD_survival (R system library)
 # Do NOT export MAKEFLAGS=-jN: RcppParallel's bundled TBB build runs an older sub-make that rejects the jobserver
 # handshake of a newer make ('invalid --jobserver-auth string fifo:...'). Parallelism comes from R_INSTALL_NCPUS / Ncpus.
 unset MAKEFLAGS

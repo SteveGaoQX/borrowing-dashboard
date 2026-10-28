@@ -75,3 +75,69 @@ make_participant_dataset("synthetic_pscl_continuous_imbalanced_v1", seed=3101, s
                          scenario="continuous_imbalanced",
                          title="Synthetic participant-level (continuous): covariate imbalance (external shifted 0.5 SD), outcome model shared")
 print("wrote rbest_crohn.json, synthetic_pscl_continuous_imbalanced_v1")
+
+# Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): piecewise-exponential truth on the dataset's time breaks, proportional
+# hazards (HR 0.7) in the current trial, three historical control studies (one as participant-level records, two as
+# published per-interval events and exposure), staggered entry and administrative censoring; t* = the default rule.
+import numpy as np
+import pandas as pd
+
+from dynborrow.survival import arm_summary, default_t_star, interval_summary, pwe_rmst, pwe_sample, pwe_survival
+
+rng = np.random.default_rng(4142)
+BREAKS = [0, 3, 6, 9, 12, 18, 24]
+HAZ = [0.040, 0.050, 0.045, 0.040, 0.035, 0.030]   # control hazard per month in each interval
+HR = 0.70
+HIST = [("H1", 150, 1.00, "participant_level"), ("H2", 200, 1.10, "interval_summary"), ("H3", 120, 0.90, "interval_summary")]
+
+
+def followup(n, analysis_month, accrual, dropout=0.01):
+    """Staggered entry over `accrual` months, analysis at `analysis_month`, exponential dropout."""
+    admin = analysis_month - rng.uniform(0, accrual, n)
+    return np.minimum(admin, rng.exponential(1 / dropout, n))
+
+
+rows = []
+def add(source, arm, study, n, hazards, analysis_month, accrual):
+    t_ev = pwe_sample(rng, n, hazards, BREAKS); c = followup(n, analysis_month, accrual)
+    t = np.round(np.minimum(t_ev, c), 4); e = (t_ev <= c).astype(int)
+    for ti, ei in zip(t, e):
+        rows.append({"id": f"{study}-{arm}-{len(rows) + 1}", "source": source, "arm": arm, "study": study, "time": float(ti), "event": int(ei)})
+    return t, e
+
+cur_t = add("current", "treatment", "current", 120, [h * HR for h in HAZ], 22, 10)
+cur_c = add("current", "control", "current", 60, HAZ, 22, 10)
+hist = []
+for sid, n, f, fmt in HIST:
+    t_ev = pwe_sample(rng, n, [h * f for h in HAZ], BREAKS); c = followup(n, 36, 12)
+    t = np.round(np.minimum(t_ev, c), 4); e = (t_ev <= c).astype(int)
+    r, E = interval_summary(t, e, BREAKS)
+    if fmt == "participant_level":
+        for ti, ei in zip(t, e):
+            rows.append({"id": f"{sid}-control-{len(rows) + 1}", "source": "historical", "arm": "control", "study": sid, "time": float(ti), "event": int(ei)})
+    hist.append({"study_id": sid, "arm": "control", "format": fmt, "n": n, "interval_events": r, "interval_exposure": [round(x, 10) for x in E],
+                 "source": "synthetic (generator in scripts/make_examples.py)", "endpoint_definition_matches": True})
+surv = {
+    "schema_version": "0.1", "dataset_id": "synthetic_survival_v1",
+    "title": "Synthetic survival: piecewise-exponential control hazards, HR 0.7, three historical controls (one participant-level, two interval summaries)",
+    "endpoint": {"type": "survival", "name": "overall survival", "definition": "time from randomisation to death (synthetic)",
+                 "direction": "higher_is_better", "time_unit": "months", "time_breaks": BREAKS},
+    "design": {"arms": 2, "randomized": True, "allocation_ratio": "2:1"},
+    "current": {"treatment": arm_summary(*cur_t, BREAKS), "control": arm_summary(*cur_c, BREAKS)},
+    "historical": hist,
+    "participant_level": {"path": "synthetic_survival_v1.participants.csv", "format": "csv",
+                          "columns": {"id": "id", "source": "source", "arm": "arm", "time": "time", "event": "event", "study": "study"}},
+    "provenance": {"source": "synthetic", "created_at": "2026-10-27", "notes": "seed 4142; entry uniform over 10 months, analysis at month 22, dropout 0.01 / month (historical: 12 and 36)", "generator": None},
+}
+ts, _ = default_t_star(surv)
+lam_t = [h * HR for h in HAZ]
+surv["provenance"]["truth"] = {
+    "t_star": ts, "rmst_control": pwe_rmst(ts, HAZ, BREAKS), "rmst_treatment": pwe_rmst(ts, lam_t, BREAKS),
+    "rmst_difference": pwe_rmst(ts, lam_t, BREAKS) - pwe_rmst(ts, HAZ, BREAKS),
+    "survival_control": pwe_survival(ts, HAZ, BREAKS), "survival_treatment": pwe_survival(ts, lam_t, BREAKS), "log_hr": float(np.log(HR)),
+    "hazard_control": HAZ, "historical_hazard_ratio": [f for _, _, f, _ in HIST],
+    "estimand": "RMST and survival at the default t* of this dataset; proportional hazards, no covariates (marginal = conditional log HR)",
+    "method": "closed form for piecewise-constant hazards", "scenario": "historical hazards x 1.0 / 1.1 / 0.9 of the current control"}
+pd.DataFrame(rows).to_csv(out / "synthetic_survival_v1.participants.csv", index=False)
+(out / "synthetic_survival_v1.json").write_text(json.dumps(surv, indent=1))
+print("wrote synthetic_survival_v1 (t* =", round(ts, 3), ")")

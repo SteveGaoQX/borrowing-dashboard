@@ -54,14 +54,16 @@ class Method:
         return self.raw.get("ess_definition", "")
 
     def site_for(self, engine_name: str | None) -> str:
-        """Execution site of an engine ('local' default, or 'rockfish' for CmdStan-dependent engines)."""
+        """Execution site of an engine ('local' default, or 'rockfish' for CmdStan-dependent engines; local_if_stan /
+        local_if_jags = local where DYNBORROW_LOCAL_STAN / DYNBORROW_LOCAL_JAGS is 1, otherwise Rockfish)."""
         import os
         default = os.environ.get("DYNBORROW_DEFAULT_SITE", "local")
         for e in self.engines:
             if engine_name is None or e.get("name") == engine_name:
                 site = e.get("site", default)
-                if site == "local_if_stan":
-                    return "local" if (os.environ.get("DYNBORROW_LOCAL_STAN") == "1" and default == "local") else "rockfish"
+                if site in ("local_if_stan", "local_if_jags"):
+                    var = "DYNBORROW_LOCAL_STAN" if site == "local_if_stan" else "DYNBORROW_LOCAL_JAGS"
+                    return "local" if (os.environ.get(var) == "1" and default == "local") else "rockfish"
                 return site
         return default
 
@@ -154,6 +156,10 @@ class MethodRegister:
                 reasons.append(f"needs >= {need} historical stud{'y' if need == 1 else 'ies'}, dataset has {n_hist}")
             if m.data_requirements.get("participant_level") is True and not has_pl:
                 reasons.append("needs participant-level covariates; dataset has aggregate counts only")
+            need_k = _min_required(m.data_requirements.get("time_intervals"))
+            n_k = len(dataset["endpoint"].get("time_breaks") or []) - 1
+            if endpoint == "survival" and n_k < need_k:
+                reasons.append(f"needs >= {need_k} time intervals, dataset has {n_k}")
             status_ok = m.status == "ready" or (allow_pending and m.status == "validation_pending")
             if not status_ok:
                 reasons.append(f"status {m.status}: not in the executable set" + (f" ({m.raw['reason']})" if m.raw.get("reason") else ""))

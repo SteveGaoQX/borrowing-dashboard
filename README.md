@@ -18,6 +18,9 @@ Team: Qiuxin Gao, Lang Lang, Sijia Zhu. Instructor brief: `docs/brief/07_AI_Agen
 
 Target quantities: control response rate `p_control` and the risk difference `p_treatment - p_control`.
 Only configurations that estimate these same quantities are ever compared side by side.
+Since 2026-10-26 also a continuous endpoint (control mean, mean difference; `docs/design/CONTINUOUS_ENDPOINT.md`) and since
+2026-10-27 a survival endpoint (RMST difference at t\*, control RMST and survival at t\*, marginal log HR on request;
+NO_BORROW, FULL_POOL, PP_FIXED and SURV_EXNEX; `docs/design/SURVIVAL_ENDPOINT.md`).
 
 ## Non-negotiables (from the brief and the course)
 

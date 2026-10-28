@@ -1,0 +1,132 @@
+# SURV_EXNEX: interval-specific EXNEX borrowing for the control hazards (RN2020 Sec. 2.5; Jiayue's survborrowpaper
+# "RMAP", renamed by Steve 2026-10-27), run through the vendored JAGS core (26_survborrowpaper_core.R).
+# Model: log hazards theta_jk of every study j and interval k; historical studies exchangeable, theta_jk ~ N(mu_k, tau_k^2)
+# with tau_k ~ HalfNormal(heterogeneity_sd) and mu_k linked over time (RN2020 Appendix B: mu_1 ~ N(eta, tau_time^2),
+# mu_k ~ N(mu_{k-1} + rho_{k-1}, w tau_time^2)); the current control is exchangeable in interval k with prior probability
+# ex_probability_k, otherwise theta_k ~ N(nex_mean_k, nex_sd_k^2) (NEX). One set of hyperpriors serves every fit: the
+# historical MAP prior (for the ENE and the default NEX centres), the EXNEX analysis and the stratified current-only
+# reference (Steve, 2026-10-27: MAP derivation and analysis must share them). Four JAGS fits:
+#   1. MAP_PRIOR  historical studies + one study without data -> MAP prior draws of the current control's log hazards;
+#   2. EXNEX      historical studies + the current control     -> control hazard draws (the estimates);
+#   3. STRAT      the current control alone (same time structure) -> reference posterior ENE for the borrowed events;
+#   4. EXNEX with the treatment arm under proportional hazards   -> log HR draws, only when the plan asks for log_hr.
+# The treatment arm's hazards for the RMST / survival estimates are conjugate (treatment_prior and the treatment data),
+# as for every survival method. ENE (RN2020 Sec. 2.3): per interval a normal mixture is fitted to the draws
+# (RBesT::automixfit) and its ELIR ESS taken with sigma = 1 (one event); the prior of interval k is
+# ex_probability_k MAP_k + (1 - ex_probability_k) N(nex_mean_k, nex_sd_k^2) (RBesT::robustify), summed over intervals.
+
+SURV_EXNEX_HYPERPRIORS <- list(initial_mean = 0, initial_sd = 10, rho_mean = 0, rho_sd = 1, heterogeneity_sd = 0.5,
+                               time_log_mean = log(0.25), time_log_sd = 0.707293, discount = c(0, 1))
+
+# Normal mixture of a sample of log hazards (RBesT automixfit, lowest AIC among 1..4 components), sigma = 1 (one event).
+surv_mixfit <- function(x, seed) {
+  set.seed(seed)
+  x <- x[round(seq(1, length(x), length.out = min(length(x), 40000)))]
+  mix <- suppressMessages(RBesT::automixfit(x, type = "norm"))
+  RBesT::sigma(mix) <- 1
+  mix
+}
+surv_elir <- function(mix) unname(suppressMessages(RBesT::ess(mix, method = "elir", sigma = 1)))
+
+jags_diagnostics <- function(fit, node, extra = character()) {
+  s <- fit$samples; cols <- c(paste0(node, "[", seq_len(fit$input$K), "]"), extra)
+  sub <- coda::as.mcmc.list(lapply(s, function(ch) coda::mcmc(as.matrix(ch)[, cols, drop = FALSE])))
+  rh <- if (length(s) > 1) tryCatch(coda::gelman.diag(sub, autoburnin = FALSE, multivariate = FALSE)$psrf[, 1], error = function(e) NA_real_) else NA_real_
+  es <- tryCatch(coda::effectiveSize(sub), error = function(e) NA_real_)
+  list(max_rhat = suppressWarnings(max(rh, na.rm = TRUE)), min_ess = suppressWarnings(min(es, na.rm = TRUE)), n_draws = nrow(fit$theta_draws))
+}
+
+surv_exnex_input <- function(dataset) {
+  hs <- hist_surv(dataset); K <- hs$K
+  cc <- arm_surv(dataset$current$control)
+  ids <- c(sprintf("hist_%d", seq_len(hs$H)), "current")   # internal labels (her CSV adapter merged "01" and "1")
+  df <- data.frame(study = rep(ids, each = K), interval = rep(seq_len(K), length(ids)),
+                   events = c(as.vector(t(hs$r)), cc$r), exposure = c(as.vector(t(hs$E)), cc$E))
+  prepare_survival_aggregate(df, surv_breaks(dataset), target_study = "current", time_unit = dataset$endpoint$time_unit %||% "unspecified")
+}
+
+engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list()) {
+  need_package("rjags"); need_package("coda"); need_package("RBesT")
+  hs <- hist_surv(dataset); K <- hs$K
+  if (hs$H == 0) stop("SURV_EXNEX requires at least one historical study")
+  if (K < 2) stop("SURV_EXNEX needs at least 2 time intervals (its time structure links neighbouring intervals)")
+  hp <- utils::modifyList(SURV_EXNEX_HYPERPRIORS, params$hyperpriors %||% list())
+  prior <- survival_prior(hp$initial_mean, hp$initial_sd, hp$rho_mean, hp$rho_sd, hp$heterogeneity_sd, hp$time_log_mean, hp$time_log_sd,
+                          as.numeric(unlist(hp$discount)))
+  mc <- params$mcmc %||% list()
+  chains <- as.integer(mc$chains %||% 4)
+  ctl <- list(n_chains = chains, n_adapt = as.integer(mc$adapt %||% 1000), n_burnin = as.integer(mc$burnin %||% 4000),
+              n_iter = as.integer(mc$iter %||% ceiling(execution$n_draws / chains)), thin = as.integer(mc$thin %||% 1))
+  pe <- .paper_vector(as.numeric(unlist(params$ex_probability %||% 0.5)), K, "ex_probability")
+  if (any(pe < 0 | pe > 1)) stop("ex_probability must lie in [0, 1]")
+  nex_sd <- .paper_vector(as.numeric(unlist(params$nex_sd %||% 1)), K, "nex_sd", positive = TRUE)
+  input <- surv_exnex_input(dataset)
+  seed <- as.integer(execution$seed)
+  map <- fit_survival_borrowing(input, "MAP_PRIOR", prior, control = ctl, seed = seed)
+  nex_mean <- if (is.null(params$nex_mean)) unname(colMeans(map$theta_draws)) else .paper_vector(as.numeric(unlist(params$nex_mean)), K, "nex_mean")
+  fit <- fit_survival_borrowing(input, "EXNEX", prior, nex_mean = nex_mean, nex_sd = nex_sd, ex_probability = pe, control = ctl, seed = seed + 10L)
+  # STRAT mixes slowly where the current control has no events (review Sec. 4); it is small, so it runs twice as long, thinned by 2
+  strat <- fit_survival_borrowing(input, "STRAT", prior, control = utils::modifyList(ctl, list(n_iter = 2L * ctl$n_iter, thin = 2L * ctl$thin)), seed = seed + 20L)
+  lhr <- NULL; ph <- NULL
+  if (wants_log_hr(estimand, rules)) {
+    tt <- arm_surv(dataset$current$treatment); bp <- log_hr_prior(estimand)
+    ph <- fit_survival_borrowing(input, "EXNEX", prior, nex_mean = nex_mean, nex_sd = nex_sd, ex_probability = pe, control = ctl, seed = seed + 30L,
+                                 treatment = list(events = tt$r, exposure = tt$E, beta_prior = c(bp$mean, bp$sd)))
+    lhr <- list(draws = unname(as.matrix(ph$samples)[, "beta.trt"]), basis = "mcmc")
+  }
+  set.seed(execution$seed)
+  out <- assemble_survival(fit$hazard_draws, dataset, estimand, execution, rules, log_hr = lhr, basis = "mcmc", chains = ctl$n_chains)
+  # ENE: prior (MAP_k robustified with the NEX component), MAP alone, posterior, and the stratified reference
+  map_mix <- lapply(seq_len(K), function(k) surv_mixfit(map$theta_draws[, k], seed + k))
+  prior_mix <- lapply(seq_len(K), function(k) {
+    if (pe[k] >= 1) return(map_mix[[k]])
+    if (pe[k] <= 0) return(RBesT::mixnorm(nex = c(1, nex_mean[k], nex_sd[k]), sigma = 1))
+    suppressMessages(RBesT::robustify(map_mix[[k]], weight = 1 - pe[k], mean = nex_mean[k], n = 1 / nex_sd[k]^2, sigma = 1))
+  })
+  post_ene <- vapply(seq_len(K), function(k) surv_elir(surv_mixfit(fit$theta_draws[, k], seed + 100L + k)), numeric(1))
+  ref_ene <- vapply(seq_len(K), function(k) surv_elir(surv_mixfit(strat$theta_draws[, k], seed + 200L + k)), numeric(1))
+  comps <- unlist(lapply(seq_len(K), function(k) {
+    m <- prior_mix[[k]]; J <- ncol(m); has_nex <- pe[k] < 1
+    lapply(seq_len(J), function(j) list(weight = unname(m[1, j]), mean = unname(m[2, j]), sd = unname(m[3, j]), interval = k,
+                                        component = if (has_nex && j == J) "nex" else sprintf("map_%d", j)))
+  }), recursive = FALSE)
+  # prior predictive of the current control's total events: joint MAP draws keep the correlation between intervals
+  cc <- arm_surv(dataset$current$control)
+  set.seed(seed + 300L)
+  th <- map$theta_draws; nd <- nrow(th)
+  Z <- matrix(stats::runif(nd * K) < rep(pe, each = nd), nd, K)
+  nex <- matrix(stats::rnorm(nd * K, rep(nex_mean, each = nd), rep(nex_sd, each = nd)), nd, K)
+  mu <- as.numeric(exp(ifelse(Z, th, nex)) %*% cc$E)
+  dg <- list(map_prior = jags_diagnostics(map, "theta.pred"), exnex = jags_diagnostics(fit, "theta.target"), strat = jags_diagnostics(strat, "theta"))
+  if (!is.null(ph)) dg$proportional_hazards <- jags_diagnostics(ph, "theta.target", extra = "beta.trt")
+  hp_out <- hp; hp_out$discount <- as.numeric(unlist(hp$discount))
+  out$borrowing <- list(
+    prior_ess = list(list(value = sum(vapply(prior_mix, surv_elir, numeric(1))), definition = "elir_events",
+                          note = "prior ENE: per interval the ELIR ESS (sigma = 1, one event) of ex_probability MAP_k + (1 - ex_probability) NEX_k, summed over intervals")),
+    weight = list(value = mean(pe), definition = "exnex_prior_ex_probability",
+                  note = sprintf("prior exchangeability probability per interval: %s; posterior: %s (conflict_diagnostics)",
+                                 paste(signif(pe, 3), collapse = ", "), paste(signif(fit$posterior_ex_probability, 3), collapse = ", "))),
+    conflict_diagnostics = list(posterior_ex_probability = unname(fit$posterior_ex_probability), prior_ex_probability = pe,
+                                posterior_ex_probability_definition = "posterior probability that the current control is exchangeable with the historical studies in each interval (mean of the JAGS indicator)",
+                                nex_mean = nex_mean, nex_mean_source = if (is.null(params$nex_mean)) "MAP prior mean of each interval (same hyperpriors)" else "plan",
+                                nex_sd = nex_sd, hyperpriors = hp_out, map_prior_ene = sum(vapply(map_mix, surv_elir, numeric(1))),
+                                map_prior_mean_log_hazard = unname(colMeans(map$theta_draws)), mcmc = ctl, diagnostics = dg),
+    prior_description = sprintf("SURV_EXNEX: %d historical studies, %d intervals; current control exchangeable in each interval with prior probability %s, otherwise N(nex_mean, %s^2) on the log hazard; tau_k ~ HalfNormal(%g), time structure eta ~ N(%g, %g^2), rho ~ N(%g, %g^2), tau_time ~ logN(%.4g, %.4g^2)",
+                                hs$H, K, paste(unique(signif(pe, 3)), collapse = "/"), paste(unique(signif(nex_sd, 3)), collapse = "/"), hp$heterogeneity_sd,
+                                hp$initial_mean, hp$initial_sd, hp$rho_mean, hp$rho_sd, hp$time_log_mean, hp$time_log_sd),
+    control_prior_mixture = comps,
+    survival_ene = list(posterior = post_ene, reference = ref_ene,
+                        reference_label = "STRAT: the current control alone with the same time structure and hyperpriors (JAGS)"),
+    survival_prior_predictive = list(mu = mu))
+  warns <- character()
+  for (nm in names(dg)) {
+    d <- dg[[nm]]
+    what <- if (nm == "proportional_hazards") "the log hazards and log HR" else "the log hazards"
+    if (is.finite(d$max_rhat) && d$max_rhat > 1.05) warns <- c(warns, sprintf("%s fit: max Rhat of %s = %.3f (> 1.05); lengthen mcmc", nm, what, d$max_rhat))
+    if (is.finite(d$min_ess) && d$min_ess < 400) warns <- c(warns, sprintf("%s fit: min effective sample size of %s = %.0f (< 400); lengthen mcmc", nm, what, d$min_ess))
+  }
+  if (hs$H < 3) warns <- c(warns, sprintf("only %d historical stud%s: the between-study heterogeneity tau_k is driven by its prior", hs$H, if (hs$H == 1) "y" else "ies"))
+  out$warnings <- warns
+  out$engine <- engine_meta("survborrowpaper", "rjags", "fit_survival_borrowing (survborrowpaper 0.1.1 core, vendored) MAP_PRIOR/EXNEX/STRAT")
+  out
+}

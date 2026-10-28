@@ -32,13 +32,25 @@ def _summary(est: dict | None, r: Callable[[Any], Any] = _r) -> dict | None:
             "interval_type": iv.get("type"), "level": iv.get("level"), "basis": est.get("basis")}
 
 
+def _number_list(v: Any) -> bool:
+    """Per-interval numbers (survival: e.g. SURV_EXNEX's posterior exchangeability probabilities)."""
+    return isinstance(v, list) and bool(v) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)
+
+
 def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
     """The compact, rounded view of a run that the agent explains from; also the universe of numbers it may quote."""
     cur = dataset["current"]; hist = dataset.get("historical", [])
     endpoint = dataset["endpoint"]["type"]
     quantities = ENDPOINT_QUANTITIES[endpoint]
-    pooled_n = sum(h["n"] for h in hist)
-    if endpoint == "continuous":
+    pooled_n = sum(h.get("n") or 0 for h in hist)
+    if endpoint == "survival":
+        arm = lambda a: {"n": a["n"], "events": a["events"], "max_followup": round_outcome(a["max_followup"]), "exposure": round_outcome(sum(a["interval_exposure"]))}
+        hist_rows = [{"study_id": h["study_id"], "format": h["format"], "n": h.get("n"), "events": sum(h["interval_events"]),
+                      "exposure": round_outcome(sum(h["interval_exposure"]))} for h in hist]
+        r0 = sum(r["events"] for r in hist_rows); e0 = sum(sum(h["interval_exposure"]) for h in hist)
+        pooled = {"studies": len(hist), "events": r0, "exposure": round_outcome(e0), "crude_hazard": round_outcome(r0 / e0) if e0 else None}
+        position_keys = ("position_control_estimate", "position_decision_probability", "precision_fraction", "ess_position")
+    elif endpoint == "continuous":
         arm = lambda a: {"n": a["n"], "mean": round_outcome(a["mean"]), "sd": round_outcome(a["sd"])}
         hist_rows = [{"study_id": h["study_id"], "n": h["n"], "mean": round_outcome(h["mean"]), "sd": round_outcome(h["sd"])} for h in hist]
         # precision-weighted (each sd treated as known): the full-pooling mean of the history, as on the Data page
@@ -61,16 +73,19 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
         configurations.append({
             "config_id": r["config_id"], "method_id": r["method_id"], "role": c.get("role"), "label": c.get("label"),
             "params": c.get("params", {}), "status": r.get("status"), "error": r.get("error"),
-            "estimates": {k: _summary((r.get("estimates") or {}).get(k), round_outcome if endpoint == "continuous" else _r) for k in quantities},
+            "estimates": {k: _summary((r.get("estimates") or {}).get(k), round_outcome if endpoint in ("continuous", "survival") else _r) for k in quantities},
             "decision_probabilities": [{"name": d.get("name"), "posterior_probability": _r(d.get("posterior_probability"))} for d in r.get("decision_probabilities", []) or []],
             "frequentist_decisions": [{"name": d.get("name"), "p_value": _r(d.get("p_value"))} for d in r.get("frequentist_decisions", []) or []],
             "borrowing": {"weight": {"value": _r((b.get("weight") or {}).get("value")), "definition": (b.get("weight") or {}).get("definition"), "note": (b.get("weight") or {}).get("note")},
                           "prior_ess": [{"value": _r(e.get("value")), "definition": e.get("definition")} for e in b.get("prior_ess", []) or []],
-                          "conflict_diagnostics": {k: _r(v) for k, v in (b.get("conflict_diagnostics") or {}).items() if isinstance(v, (int, float, str))},
+                          "conflict_diagnostics": {k: (_r(v) if not isinstance(v, list) else [_r(x) for x in v]) for k, v in (b.get("conflict_diagnostics") or {}).items()
+                                                   if isinstance(v, (int, float, str)) or (endpoint == "survival" and _number_list(v))},
                           # common currency across methods (same definitions for every configuration; see get_method_doc / compare.py)
                           "comparison": {k: _r(v) for k, v in comparison_summary(r).items()},
                           "anchor_position": {k: _r(pos.get(k)) for k in position_keys}},
             "warnings": r.get("warnings", []),
+            **({"survival": {k: (r.get("survival") or {}).get(k) for k in ("t_star", "t_star_source", "time_unit")}
+                            | {"log_hr_label": ((r.get("survival") or {}).get("log_hr") or {}).get("label")}} if endpoint == "survival" else {}),
         })
     return {
         "request": plan.get("request", {}).get("text"),

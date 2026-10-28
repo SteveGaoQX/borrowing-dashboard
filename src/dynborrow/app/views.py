@@ -19,10 +19,13 @@ def point_label(results: list[dict]) -> str:
 
 
 # Binary results carry p_control / p_treatment / risk_difference, continuous ones mean_control / mean_treatment /
-# mean_difference (docs/design/CONTINUOUS_ENDPOINT.md); the views read the pair off the results themselves.
+# mean_difference (docs/design/CONTINUOUS_ENDPOINT.md), survival ones rmst_* / survival_* at t* and log_hr
+# (docs/design/SURVIVAL_ENDPOINT.md); the views read the pair off the results themselves.
 QUANTITY_LABELS = {"p_control": "control response rate", "risk_difference": "risk difference (treatment − control)",
-                   "mean_control": "control mean", "mean_difference": "mean difference (treatment − control)"}
-EFFECT_QUANTITIES = ("risk_difference", "mean_difference")
+                   "mean_control": "control mean", "mean_difference": "mean difference (treatment − control)",
+                   "rmst_control": "control RMST at t*", "rmst_difference": "RMST difference at t* (treatment − control)",
+                   "survival_control": "control survival at t*", "log_hr": "log hazard ratio (marginal, PH working model)"}
+EFFECT_QUANTITIES = ("risk_difference", "mean_difference", "rmst_difference", "log_hr")
 
 
 def quantity_keys(results: list[dict], endpoint: str | None = None) -> tuple[str, str]:
@@ -30,11 +33,13 @@ def quantity_keys(results: list[dict], endpoint: str | None = None) -> tuple[str
     The estimates decide; when there are none (every configuration failed), the dataset's endpoint type does."""
     for r in results:
         e = r.get("estimates") or {}
+        if "rmst_difference" in e or "rmst_control" in e:
+            return "rmst_control", "rmst_difference"
         if "mean_difference" in e or "mean_control" in e:
             return "mean_control", "mean_difference"
         if e:
             return "p_control", "risk_difference"
-    return ("mean_control", "mean_difference") if endpoint == "continuous" else ("p_control", "risk_difference")
+    return {"continuous": ("mean_control", "mean_difference"), "survival": ("rmst_control", "rmst_difference")}.get(endpoint, ("p_control", "risk_difference"))
 
 
 def _decimals(width: float) -> int:
@@ -56,11 +61,19 @@ def fmt_estimate(s: dict, continuous: bool, signed: bool = False) -> str:
 
 # Weights on the [0, 1] scale; ps_borrow_total is a number of patients and is shown in the table only.
 FRACTION_WEIGHTS = {"a0_fixed", "a0_posterior_mean", "a0_posterior_median", "rmap_prespecified_informative_weight",
-                    "rmap_posterior_informative_weight", "sam_data_dependent_weight"}
+                    "rmap_posterior_informative_weight", "sam_data_dependent_weight", "exnex_prior_ex_probability"}
 
 
 def dataset_tables(ds: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     cur = ds["current"]
+    if ds["endpoint"]["type"] == "survival":
+        current = pd.DataFrame([{"arm": a, "n": cur[a]["n"], "events": cur[a]["events"], "exposure": round(sum(cur[a]["interval_exposure"]), 4),
+                                 "max follow-up": cur[a]["max_followup"]} for a in ("treatment", "control")])
+        hist = pd.DataFrame([{"study": h["study_id"], "format": h["format"], "n": h.get("n"), "events": sum(h["interval_events"]),
+                              "exposure": round(sum(h["interval_exposure"]), 4),
+                              "hazard": (sum(h["interval_events"]) / sum(h["interval_exposure"])) if sum(h["interval_exposure"]) > 0 else None,
+                              "endpoint match": h.get("endpoint_definition_matches")} for h in ds.get("historical", [])])
+        return current, hist
     if ds["endpoint"]["type"] == "continuous":
         current = pd.DataFrame([{"arm": a, "n": cur[a]["n"], "mean": cur[a]["mean"], "sd": cur[a]["sd"]} for a in ("treatment", "control")])
         hist = pd.DataFrame([{"study": h["study_id"], "n": h["n"], "mean": h["mean"], "sd": h["sd"],
@@ -89,7 +102,7 @@ def results_table(results: list[dict], endpoint: str | None = None) -> pd.DataFr
     """The full table behind the CSV export: rates and risk differences to 4 decimals, continuous outcomes to 10 significant
     digits whatever their units (an outcome measured in 1e-6 units must not be exported as 0)."""
     ctrl, eff = quantity_keys(results, endpoint)
-    el, eb = ("risk diff", "RD") if eff == "risk_difference" else ("mean diff", "MD")
+    el, eb = {"risk_difference": ("risk diff", "RD"), "mean_difference": ("mean diff", "MD")}.get(eff, ("RMST diff", "RMSTD"))
     if eff == "risk_difference":
         num, iv = (lambda v: round(v, 4)), (lambda s: f"[{s['interval']['lower']:.4f}, {s['interval']['upper']:.4f}]")
     else:
@@ -153,7 +166,7 @@ def reproduce_r_script(run_dir: str, config_ids: list[str]) -> str:
              "for (cid in configs) {",
              '  env <- read_json_file(file.path(run_dir, paste0(cid, ".envelope.json")))',
              "  res <- run_configuration(env, dataset)",
-             '  d <- res$estimates$risk_difference %||% res$estimates$mean_difference   # binary or continuous effect',
+             '  d <- res$estimates$risk_difference %||% res$estimates$mean_difference %||% res$estimates$rmst_difference   # binary, continuous or survival effect',
              '  cat(sprintf("%s: %s  effect %.4f\\n", cid, res$status, if (is.null(d)) NA_real_ else if (is.null(d$mean)) d$estimate else d$mean))',
              "}"]
     return "\n".join(lines) + "\n"
@@ -210,7 +223,8 @@ def weights_png_uri(results: list[dict]) -> str:
 # ---- interactive figures (plotly, rendered through shinywidgets) ---------------------------------------------------
 _FONT = dict(family="IBM Plex Sans, system-ui, sans-serif", size=12, color="#15213B")
 _METHOD_COLORS = {"NO_BORROW": "#6B7280", "FULL_POOL": "#111827", "PP_FIXED": "#9CA3AF", "NPP": "#1F5FA8", "RMAP": "#C7612B", "SAM": "#2F855A",
-                  "TEST_THEN_POOL": "#B7791F", "COMMENSURATE": "#7C3AED", "DISCOUNT_PRIOR": "#DB2777", "PSCL": "#0E7490", "PS_SAM": "#4D7C0F"}
+                  "TEST_THEN_POOL": "#B7791F", "COMMENSURATE": "#7C3AED", "DISCOUNT_PRIOR": "#DB2777", "PSCL": "#0E7490", "PS_SAM": "#4D7C0F",
+                  "SURV_EXNEX": "#C7612B"}
 
 
 def _style(fig: go.Figure, height: int, title: str | None = None) -> go.Figure:
@@ -276,7 +290,7 @@ def forest_fig(results: list[dict], quantity: str, truth: float | None = None) -
     weights = [((r.get("borrowing") or {}).get("weight") or {}) for r in ok]
     custom = [[lo[i], hi[i], itypes[i], ("posterior mean" if "mean" in ok[i]["estimates"][quantity] else "estimate"),
                (f"{w.get('value'):.3f} ({w.get('definition')})" if w and w.get("value") is not None and w.get("definition") not in (None, "none") else "—")] for i, w in enumerate(weights)]
-    nf = ".4f" if quantity in ("p_control", "risk_difference") else ".4g"   # hover: rates to 4 decimals, continuous outcomes to 4 significant digits
+    nf = ".4f" if quantity in ("p_control", "risk_difference", "survival_control", "log_hr") else ".4g"   # hover: rates to 4 decimals, continuous outcomes and RMST to 4 significant digits
     fig = go.Figure(go.Scatter(x=means, y=labels, mode="markers", marker=dict(size=11, color=[_METHOD_COLORS.get(r["method_id"], "#1F5FA8") for r in ok], line=dict(width=1, color="#fff")),
                                error_x=dict(type="data", symmetric=False, array=[h - m for h, m in zip(hi, means)], arrayminus=[m - l for l, m in zip(lo, means)], thickness=1.8, color="#8A94A6"),
                                customdata=custom, hovertemplate=f"<b>%{{y}}</b><br>%{{customdata[3]}} %{{x:{nf}}}<br>%{{customdata[2]}} [%{{customdata[0]:{nf}}}, %{{customdata[1]:{nf}}}]<br>weight %{{customdata[4]}}<extra></extra>"))
@@ -305,19 +319,22 @@ def results_display(results: list[dict], endpoint: str | None = None) -> pd.Data
     """Human-readable version of results_table for the dashboard grid (the CSV export keeps the full table).
 
     The three right-hand columns are the cross-method currency (same definition for every row): ELIR ESS of the effective
-    control prior with the borrowed part, Box's two-sided prior-predictive tail of the current control count (binary) or
-    mean (continuous), and the position of the control estimate between the no-borrowing (0) and full-pooling (1) anchors.
+    control prior with the borrowed part, Box's two-sided prior-predictive tail of the current control count (binary),
+    mean (continuous) or total events (survival), and the position of the control estimate between the no-borrowing (0) and
+    full-pooling (1) anchors. Survival: the ESS is the effective number of events (ENE), and a fourth column gives the
+    borrowed events, the posterior ENE minus that of the method's no-borrowing reference.
     """
     from ..compare import anchor_positions, comparison_summary
     positions = {p["config_id"]: p for p in anchor_positions(results)}
-    ctrl, eff = quantity_keys(results, endpoint); cont = ctrl == "mean_control"
-    cn, en = ("control mean", "mean difference") if cont else ("p_control", "risk difference")
+    ctrl, eff = quantity_keys(results, endpoint); cont = ctrl in ("mean_control", "rmst_control"); surv = ctrl == "rmst_control"
+    cn, en = ("control RMST", "RMST difference") if surv else (("control mean", "mean difference") if cont else ("p_control", "risk difference"))
+    en_ess = "prior ENE (borrowed)" if surv else "ELIR ESS (borrowed)"   # survival: effective number of events
     rows = []
     for r in results:
         if r["status"] != "ok":
             rows.append({"configuration": r["config_id"], "method": r["method_id"], cn: "failed", en: (r.get("error") or "")[:80],
-                         "interval": "", "weight": "", "prior ESS": "", "P(rule)": "", "ELIR ESS (borrowed)": "", "PP tail": "", "anchor position": "",
-                         "site": "", "warnings": ""})
+                         "interval": "", "weight": "", "prior ESS": "", "P(rule)": "", en_ess: "", **({"borrowed events": ""} if surv else {}),
+                         "PP tail": "", "anchor position": "", "site": "", "warnings": ""})
             continue
         e = r["estimates"]; b = r.get("borrowing", {}) or {}
         pc, rd = e[ctrl], e[eff]
@@ -335,7 +352,9 @@ def results_display(results: list[dict], endpoint: str | None = None) -> pd.Data
                      cn: fmt_estimate(pc, cont), en: fmt_estimate(rd, cont, signed=True),
                      "interval": f"{int(rd['interval']['level'] * 100)}% {rd['interval']['type'].replace('_', ' ')}" + ("" if "mean" in rd else " (frequentist)"),
                      "weight": (f"{w['value']:.3f}  {w['definition'].replace('_', ' ')}" if w and w.get("value") is not None and w.get("definition") not in (None, "none") else "—"),
-                     "prior ESS": ess or "—", "P(rule)": prob or "—", "ELIR ESS (borrowed)": elir, "PP tail": pp_tail, "anchor position": anchor_pos,
+                     "prior ESS": ess or "—", "P(rule)": prob or "—", en_ess: elir,
+                     **({"borrowed events": f"{cmp['borrowed_events']:.1f}" if cmp.get("borrowed_events") is not None else "—"} if surv else {}),
+                     "PP tail": pp_tail, "anchor position": anchor_pos,
                      "site": site, "warnings": " | ".join(r.get("warnings", []))[:120] or ""})
     return pd.DataFrame(rows)
 
@@ -445,3 +464,54 @@ def plotly_html(fig: go.Figure, height: int | None = None):
     div_id = "plt-" + uuid.uuid4().hex[:10]
     html = fig.to_html(full_html=False, include_plotlyjs=False, div_id=div_id, config={"responsive": True, "displaylogo": False, "modeBarButtonsToRemove": ["select2d", "lasso2d"]})
     return _ui.HTML(html)
+
+
+# ---- survival endpoint (docs/design/SURVIVAL_ENDPOINT.md) -----------------------------------------------------------
+def km_fig(ds: dict, records: pd.DataFrame | None) -> go.Figure:
+    """Kaplan-Meier curves of the current arms and of every historical study given as participant-level records."""
+    from ..survival import kaplan_meier
+    fig = go.Figure()
+    unit = ds["endpoint"].get("time_unit", "")
+    if records is not None:
+        cols = ds["participant_level"]["columns"]
+        src, arm, t, e = (records[cols[k]] for k in ("source", "arm", "time", "event"))
+        groups = [("current treatment", (src == "current") & (arm == "treatment"), "#1F5FA8", "solid"),
+                  ("current control", (src == "current") & (arm == "control"), "#15213B", "solid")]
+        if cols.get("study"):
+            st = records[cols["study"]].astype(str)
+            groups += [(f"historical {h['study_id']}", (src == "historical") & (st == h["study_id"]), "#C7612B", "dot")
+                       for h in ds.get("historical", []) if h["format"] == "participant_level"]
+        for label, mask, col, dash in groups:
+            if mask.any():
+                x, y = kaplan_meier(t[mask], e[mask])
+                fig.add_trace(go.Scatter(x=x, y=y, mode="lines", line=dict(shape="hv", color=col, dash=dash, width=2), name=f"{label} (n {int(mask.sum())})",
+                                         hovertemplate=f"{label}<br>t %{{x:.3g}} {unit}<br>S %{{y:.3f}}<extra></extra>"))
+    for b in ds["endpoint"]["time_breaks"][1:-1]:
+        fig.add_vline(x=b, line=dict(color="#D1D5DB", width=1, dash="dot"))
+    fig.update_yaxes(title="Kaplan-Meier survival", range=[0, 1.02])
+    fig.update_xaxes(title=f"time ({unit}); dotted lines = the time breaks of the piecewise-exponential model")
+    return _style(fig, 380)
+
+
+def survival_curves_fig(results: list[dict]) -> go.Figure:
+    """Posterior median S(t) of the control arm for every configuration (95% band for the anchors), the treatment arm once
+    (it does not depend on the borrowing method), and t*."""
+    ok = [r for r in results if r["status"] == "ok" and (r.get("survival") or {}).get("curves")]
+    fig = go.Figure()
+    for r in ok:
+        cv = r["survival"]["curves"]; col = _METHOD_COLORS.get(r["method_id"], "#1F5FA8")
+        if r["method_id"] in ("NO_BORROW", "FULL_POOL"):
+            fig.add_trace(go.Scatter(x=cv["time"] + cv["time"][::-1], y=cv["control"]["upper"] + cv["control"]["lower"][::-1], fill="toself",
+                                     fillcolor="rgba(107,114,128,0.12)" if r["method_id"] == "NO_BORROW" else "rgba(17,24,39,0.10)",
+                                     line=dict(width=0), hoverinfo="skip", showlegend=False))
+        fig.add_trace(go.Scatter(x=cv["time"], y=cv["control"]["median"], mode="lines", line=dict(color=col, width=2), name=f"control · {r['config_id']}",
+                                 hovertemplate=f"control · {r['config_id']}<br>t %{{x:.3g}}<br>S %{{y:.3f}}<extra></extra>"))
+    if ok:
+        cv = ok[0]["survival"]["curves"]
+        fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines", line=dict(color="#1F5FA8", width=2, dash="dash"), name="treatment (all methods)"))
+        ts = ok[0]["survival"]["t_star"]
+        fig.add_vline(x=ts, line=dict(color="#B42318", dash="dash", width=1), annotation_text=f"t* = {ts:.4g}", annotation_position="top",
+                      annotation_font=dict(size=10, color="#B42318"))
+        fig.update_xaxes(title=f"time ({ok[0]['survival'].get('time_unit', '')}); RMST = area under the curve up to t*")
+    fig.update_yaxes(title="posterior median survival", range=[0, 1.02])
+    return _style(fig, 400)

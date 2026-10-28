@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dynborrow/dataset.schema.json",
   "title": "BorrowingDataset",
-  "description": "Current two-arm trial data plus historical/external control data for one endpoint: counts {n, x} for a binary endpoint, summaries {n, mean, sd} for a continuous one (the arm SD is treated as known). x <= n is checked by code, not by the schema.",
+  "description": "Current two-arm trial data plus historical/external control data for one endpoint: counts {n, x} for a binary endpoint, summaries {n, mean, sd} for a continuous one (the arm SD is treated as known), events and exposure per interval of endpoint.time_breaks for a survival one (docs/design/SURVIVAL_ENDPOINT.md; the current trial also as participant-level records). x <= n is checked by code, not by the schema.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "dataset_id", "endpoint", "design", "current", "historical", "provenance"],
@@ -13,11 +13,14 @@
     "endpoint": {
       "type": "object", "additionalProperties": false, "required": ["type", "name"],
       "properties": {
-        "type": {"enum": ["binary", "continuous"]},
+        "type": {"enum": ["binary", "continuous", "survival"]},
         "name": {"type": "string", "minLength": 1},
         "definition": {"type": "string"},
         "direction": {"enum": ["higher_is_better", "lower_is_better"], "default": "higher_is_better"},
-        "timepoint": {"type": ["string", "null"]}
+        "timepoint": {"type": ["string", "null"]},
+        "time_unit": {"type": "string", "minLength": 1, "description": "survival: unit of every time and exposure (e.g. months); hazards are per this unit"},
+        "time_breaks": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 2,
+                        "description": "survival: interval cut points 0 = b_0 < b_1 < ... < b_K of the piecewise-exponential model; intervals are (b_{k-1}, b_k], follow-up beyond b_K is censored at b_K"}
       }
     },
     "design": {
@@ -31,16 +34,16 @@
     "current": {
       "type": "object", "additionalProperties": false, "required": ["treatment", "control"],
       "properties": {
-        "treatment": {"type": "object", "description": "binomial_count (binary) or normal_summary (continuous); see allOf"},
-        "control": {"type": "object", "description": "binomial_count (binary) or normal_summary (continuous); see allOf"}
+        "treatment": {"type": "object", "description": "binomial_count (binary), normal_summary (continuous) or survival_arm (survival); see allOf"},
+        "control": {"type": "object", "description": "binomial_count (binary), normal_summary (continuous) or survival_arm (survival); see allOf"}
       }
     },
     "historical": {
       "type": "array",
-      "description": "historical_study (binary) or historical_study_continuous items; see allOf"
+      "description": "historical_study (binary), historical_study_continuous or historical_study_survival items; see allOf"
     },
     "participant_level": {
-      "description": "Optional participant-level records for covariate-aware routes. Required by propensity-score methods.",
+      "description": "Optional participant-level records for covariate-aware routes (required by propensity-score methods); required for a survival endpoint, whose current-trial summaries come from them.",
       "type": ["object", "null"],
       "additionalProperties": false,
       "required": ["path", "columns"],
@@ -48,13 +51,15 @@
         "path": {"type": "string"},
         "format": {"enum": ["csv"], "default": "csv"},
         "columns": {
-          "type": "object", "additionalProperties": false, "required": ["id", "source", "arm", "outcome", "covariates"],
+          "type": "object", "additionalProperties": false, "required": ["id", "source", "arm"],
           "properties": {
             "id": {"type": "string"},
             "source": {"type": "string", "description": "column with values current / historical"},
             "arm": {"type": "string", "description": "column with values treatment / control"},
-            "outcome": {"type": "string", "description": "0/1 column (binary) or numeric column (continuous)"},
-            "covariates": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+            "outcome": {"type": "string", "description": "0/1 column (binary) or numeric column (continuous); required for those endpoints"},
+            "covariates": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "required for binary and continuous endpoints; optional for survival"},
+            "time": {"type": "string", "description": "survival: follow-up time (event or censoring), in endpoint.time_unit"},
+            "event": {"type": "string", "description": "survival: 1 = event, 0 = censored"},
             "study": {"type": "string", "description": "optional column of study ids; historical rows must match historical[].study_id"}
           }
         }
@@ -80,6 +85,12 @@
             "mean_difference": {"type": "number"},
             "historical_mean": {"type": "array", "items": {"type": "number"}},
             "sigma": {"type": "number", "exclusiveMinimum": 0, "description": "continuous: outcome SD used by the generator"},
+            "t_star": {"type": "number", "exclusiveMinimum": 0, "description": "survival: horizon at which the true RMST and survival values are given"},
+            "rmst_control": {"type": "number"}, "rmst_treatment": {"type": "number"}, "rmst_difference": {"type": "number"},
+            "survival_control": {"type": "number", "minimum": 0, "maximum": 1}, "survival_treatment": {"type": "number", "minimum": 0, "maximum": 1},
+            "log_hr": {"type": "number", "description": "survival: true log hazard ratio (proportional hazards in the generator, no covariates: marginal = conditional)"},
+            "hazard_control": {"type": "array", "items": {"type": "number", "minimum": 0}, "description": "survival: true control hazard per interval"},
+            "historical_hazard_ratio": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "description": "survival: true hazard of each historical study relative to the current control"},
             "estimand": {"type": "string", "description": "which population the true rates are marginal over"},
             "method": {"type": "string", "description": "how the truth was computed"},
             "scenario": {"type": "string"}
@@ -93,12 +104,51 @@
     {
       "if": {"properties": {"endpoint": {"properties": {"type": {"const": "continuous"}}, "required": ["type"]}}, "required": ["endpoint"]},
       "then": {"properties": {"current": {"properties": {"treatment": {"$ref": "#/$defs/normal_summary"}, "control": {"$ref": "#/$defs/normal_summary"}}},
-                              "historical": {"items": {"$ref": "#/$defs/historical_study_continuous"}}}},
-      "else": {"properties": {"current": {"properties": {"treatment": {"$ref": "#/$defs/binomial_count"}, "control": {"$ref": "#/$defs/binomial_count"}}},
-                              "historical": {"items": {"$ref": "#/$defs/historical_study"}}}}
+                              "historical": {"items": {"$ref": "#/$defs/historical_study_continuous"}},
+                              "participant_level": {"properties": {"columns": {"required": ["outcome", "covariates"]}}}}}
+    },
+    {
+      "if": {"properties": {"endpoint": {"properties": {"type": {"const": "survival"}}, "required": ["type"]}}, "required": ["endpoint"]},
+      "then": {"required": ["participant_level"],
+               "properties": {"endpoint": {"required": ["time_unit", "time_breaks"]},
+                              "current": {"properties": {"treatment": {"$ref": "#/$defs/survival_arm"}, "control": {"$ref": "#/$defs/survival_arm"}}},
+                              "historical": {"items": {"$ref": "#/$defs/historical_study_survival"}},
+                              "participant_level": {"type": "object", "properties": {"columns": {"required": ["time", "event"]}}}}}
+    },
+    {
+      "if": {"properties": {"endpoint": {"properties": {"type": {"const": "binary"}}, "required": ["type"]}}, "required": ["endpoint"]},
+      "then": {"properties": {"current": {"properties": {"treatment": {"$ref": "#/$defs/binomial_count"}, "control": {"$ref": "#/$defs/binomial_count"}}},
+                              "historical": {"items": {"$ref": "#/$defs/historical_study"}},
+                              "participant_level": {"properties": {"columns": {"required": ["outcome", "covariates"]}}}}}
     }
   ],
   "$defs": {
+    "survival_arm": {
+      "type": "object", "additionalProperties": false, "required": ["n", "events", "max_followup", "interval_events", "interval_exposure"],
+      "description": "current-trial arm, computed from the participant-level records (checked against them)",
+      "properties": {
+        "n": {"type": "integer", "minimum": 1},
+        "events": {"type": "integer", "minimum": 0, "description": "events up to the last time break (= sum of interval_events)"},
+        "max_followup": {"type": "number", "exclusiveMinimum": 0, "description": "largest follow-up time (event or censoring) in the arm"},
+        "interval_events": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "interval_exposure": {"type": "array", "items": {"type": "number", "minimum": 0}, "description": "person-time at risk in each interval"}
+      }
+    },
+    "historical_study_survival": {
+      "type": "object", "additionalProperties": false, "required": ["study_id", "arm", "format", "interval_events", "interval_exposure"],
+      "properties": {
+        "study_id": {"type": "string", "minLength": 1},
+        "arm": {"const": "control"},
+        "format": {"enum": ["participant_level", "interval_summary"], "description": "participant_level: the summaries come from rows of the records with this study id (checked); interval_summary: published per-interval events and exposure"},
+        "n": {"type": ["integer", "null"], "minimum": 1},
+        "interval_events": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "interval_exposure": {"type": "array", "items": {"type": "number", "minimum": 0}},
+        "label": {"type": "string"},
+        "year": {"type": ["integer", "null"]},
+        "source": {"type": "string"},
+        "endpoint_definition_matches": {"type": ["boolean", "null"], "description": "null = not checked"}
+      }
+    },
     "normal_summary": {
       "type": "object", "additionalProperties": false, "required": ["n", "mean", "sd"],
       "properties": {

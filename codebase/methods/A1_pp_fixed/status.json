@@ -66,7 +66,7 @@
   "endpoint_gaps": {
     "binary": "无缺口：平台已经有 binary 引擎（闭式解，在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行），并用 BayesPPD 做过交叉核对。",
     "continuous": "无缺口（2026-10-26 起）：平台有了 continuous 引擎（engine，即平台里调用这个方法的 R 代码）engines/R/22_engines_continuous.R 的 engine_pp_fixed_normal，用已知方差的正态模型闭式解（把每个臂的样本标准差当作已知的抽样标准差），register（平台的方法登记表 src/dynborrow/register/methods.yaml）里 PP_FIXED 1.1 登记了 binary 和 continuous。平台的 BayesPPD 交叉核对引擎仍只做 binary。如果以后要和现成包对照，要注意它们拟合的不是同一个模型：BayesPPD 给每个历史数据集各自一个方差，hdbayes、psborrow2、powerprior 假设所有数据共用一个方差，所以后验本来就不同，不能直接拿来互相当参照（工作计划 platform_todo_detail.md §5.1 列出的“看似可比、其实不可比”的陷阱之一）。dashboard 网页的数据选择框暂时只列 binary 数据（网页还只会显示计数和率，要等下一阶段改），continuous 目前通过 runner、agent 的规划工具和 R engine 运行。",
-    "survival": "平台还没有 survival 引擎。hdbayes（PWE 即分段指数、AFT 即加速失效时间、cure 治愈模型）和 psborrow2（指数、Weibull PH 即比例风险、PWE）都能做，但都需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。BayesPPDSurv 也能做分段指数，但它默认连治疗效应也借用历史数据，而且没有开关可以关掉。",
+    "survival": "无缺口（2026-10-27 起）：平台 engine（平台里调用这个方法的 R 代码）已经接上 survival，是 engines/R/25_survival.R 的 engine_pp_fixed_survival。模型是分段指数（PWE：把时间切成几段，每段风险是常数）：对照组每一段的风险用 Gamma 共轭先验，历史研究每一段的 Poisson 似然（事件数和暴露时间）乘 a0 次方，再加上当前对照组的数据；治疗组用自己的风险、不借用。register（平台的方法登记表 src/dynborrow/register/methods.yaml）里 PP_FIXED 1.2 登记了 survival。估计量按 Steve 和徐老师 2026-10-27 定的：主要是 t* 时刻的 RMST 差（限制平均生存时间之差，治疗减对照），默认 t* 取两个当前组最大随访时间里较小的那个、不超过最后一个分段点，用户可以改；另外报对照组 RMST 和 t* 时的生存率，需要时报边际 log HR（比例风险工作模型、不调整协变量）。验证是闭式解（engines 的 test-survival.R）。还没做的：hdbayes / psborrow2 的 PWE power prior 没有拿来对照（需要 CmdStan）；BayesPPDSurv 默认连治疗效应一起借用，口径不同，不拿来比。",
     "count": "（不在第一版范围内）平台没有 count 引擎。现成代码有 BayesPPD 的 Poisson 模型和 hdbayes 的 poisson GLM，论文方面只有一般 GLM 的定义，没有专门针对计数终点的应用。"
   },
   "todos": {
@@ -76,13 +76,15 @@
       "在 Rockfish 或任何装了 CmdStan（Stan 的命令行编译环境）的电脑上补跑 smoke_test.R 里的 hdbayes 部分，并记录结果（smoke_test.R 会写进 smoke_result.json）。这一段用 glm.pp(y ~ 1, binomial(\"logit\"), a0.vals = 0.5) 拟合 logit 截距模型（500 次 warmup、500 次抽样、1 条链、seed 20261019）。因为 hdbayes 在截距上用的是 N(0, 10²) 先验而不是 Beta(1,1)，按设计它只会接近、不会等于闭式解。"
     ],
     "continuous": [],
-    "survival": [],
+    "survival": [
+      "（可选）跨包对照：同一份数据、同一个固定 a0，用 hdbayes 的 PWE power prior 拟合，和平台 engine 的对照组各区间风险、t* 时生存率比较，后验均值相差在 3 × MCSE（Monte Carlo 标准误）以内就算完成。hdbayes 需要 CmdStan，在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
+    ],
     "general": [
       "把 runs/README.md 里拟定的第 1–4 项复现运行做成正式的 runs/<k>/ 文件夹，每个文件夹放 input.json、params.json、seed、expected.json、actual.json 和 CHECK.md（这是 Yao Zhao 清单的第 4 项任务：3–5 个保存了输入、固定了种子和超参数、并和可信参照核对过的可复现运行）。其中第 1、2 项已经存在于 engines 测试集，第 3 项的 a0 = 0.5 已在 smoke_test.R 里跑过，第 4 项就是上面的 C8。"
     ]
   },
-  "updated": "2026-10-26",
-  "updated_by": "平台接上 continuous 终点（Steve 2026-10-26 要求）",
+  "updated": "2026-10-27",
+  "updated_by": "Claude（生存终点第一批接进 dashboard，2026-10-27）",
   "notes": "count 终点不在第一版范围内（2026-10-19 决定）。综述表 stat_ai/borrowing_review/borrowing_methods_table.md 里 count 那一格保持原样，没有改。",
   "own_project_use": [
     {
@@ -123,6 +125,6 @@
   "validation_by_endpoint": {
     "binary": "validated (check): closed form and BayesPPD in the engines test-suite",
     "continuous": "validated (check): platform engine engine_pp_fixed_normal equals the closed form to 1e-12 (engines test-continuous.R, 2026-10-26); BayesPPD / hdbayes / psborrow2 / powerprior not run by us",
-    "survival": "used, unchecked: RWD_two_steps in-house PWE power prior (rstan) with a data-derived weight; hdbayes / psborrow2 / BayesPPDSurv not run by us; fixed-weight weighted GLM unbiased in RWD_survival (n = 300)"
+    "survival": "validated (check): platform engine engine_pp_fixed_survival equals the closed forms (Gamma prior and posterior per interval, exact posterior means of S(t*) and RMST within Monte Carlo error, a0 = 0 / 1 = NO_BORROW / FULL_POOL; engines test-survival.R, 2026-10-27); earlier: RWD_two_steps in-house PWE power prior (rstan) used, unchecked; hdbayes / psborrow2 / BayesPPDSurv not run by us"
   }
 }

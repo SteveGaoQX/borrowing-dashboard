@@ -1,0 +1,213 @@
+# Survival endpoint, first batch (2026-10-27)
+
+Prof. Xu wants a usable survival version first and completeness later. This first batch adds the survival endpoint end to
+end, the way the continuous endpoint was added (docs/design/CONTINUOUS_ENDPOINT.md): dataset, plan, register, gates, R
+engines, result, comparison block, the planning and explanation agents, and the Data, Methods and Results pages. Four
+methods run on it:
+
+| Method | Survival engine | Check (engines/tests/testthat/test-survival*.R, tests/test_survival.py) |
+|---|---|---|
+| NO_BORROW, FULL_POOL, PP_FIXED | piecewise-exponential (PWE) hazards with conjugate Gamma power priors (`engines/R/25_survival.R`) | Gamma prior and posterior of every interval hazard in closed form; exact posterior means of S(t*) and of the RMST (by numerical integration) within Monte Carlo error; a0 = 0 / 1 equal NO_BORROW / FULL_POOL; RMST of a hazard vector equal to integrate(); the log-HR quadrature equal to integrate() of its one-dimensional posterior and close to the Poisson-regression estimate with flat priors |
+| SURV_EXNEX | Jiayue's survborrowpaper 0.1.1 JAGS core, vendored (`engines/R/26_survborrowpaper_core.R`, engine `27_engine_surv_exnex.R`) | the numbers of Roychoudhury & Neuenschwander (2020, "RN2020") that the 2026-10-27 review reproduced (Fiocco data): Table 2 yearly survival and median survival for EX and EXNEX, the prior ENE 58.8 (paper 58), the posterior ENE (review 100 / 79, paper 96 / 76), the robust prior ENE 28.1; ex_probability = 1 / 0; the treatment-arm extension recovers a known log HR |
+
+Decisions behind it (Steve with Prof. Xu, 2026-10-27; recorded in the review session for Jiayue's package and in
+`stat_ai/borrowing_review/survival_pwe_map_review_2026-10-27/`):
+
+- The default estimand is the **RMST difference at t\***, computed per posterior draw under the PWE model.
+- **Default t\*** = the smaller of the two current arms' maximum follow-up, capped at the last time break; the plan can
+  set `estimand.t_star`.
+- The **hazard ratio** is an alternative and is labelled: conditional if the model has covariates, otherwise marginal.
+  Nothing here has covariates, so the only log HR offered is the marginal one.
+- Each method is checked against its own matching truth in simulations (the OC grid for survival is deferred, below).
+- Of Jiayue's package only the per-interval EXNEX is kept, renamed **SURV_EXNEX**; it needs a treatment arm. Report both
+  the **prior ENE** and the **borrowed events** (the method's posterior ENE minus STRAT's).
+- ENE is computed with the hyperpriors the analysis uses; the MAP derivation and the analysis share them.
+
+## Data
+
+- `endpoint.type = "survival"` with `endpoint.time_unit` (e.g. months; every time, exposure and hazard is in it) and
+  `endpoint.time_breaks` 0 = b_0 < b_1 < ... < b_K: the cut points of the PWE model. Intervals are (b_{k-1}, b_k]; follow-up
+  beyond b_K is censored at b_K.
+- **The current trial comes as participant-level records** (`participant_level` is required for survival): columns id,
+  source (current / historical), arm (treatment / control), time, event (1 = event, 0 = censored), optionally study and
+  covariates. Each current arm also carries its summary `{n, events, max_followup, interval_events, interval_exposure}`
+  (events and person-time at risk per interval). The Python gate checks the summary against the records (counts exactly,
+  exposure to 1e-6 relative); the R engines read only the summaries.
+- **Historical studies** come either as records (`format: participant_level`, rows with source = historical and their
+  study id; their summaries are checked against them like the current arms) or as published per-interval events and
+  exposure (`format: interval_summary`, e.g. a table reconstructed from Kaplan-Meier curves as in RN2020 Table 1).
+- Helpers: `src/dynborrow/survival.py` (interval summaries from records, the checks, the default t\*, Kaplan-Meier,
+  closed-form PWE survival and RMST for the synthetic truth).
+
+## Estimand and priors
+
+- Quantities: `rmst_control`, `rmst_treatment`, `rmst_difference` (treatment minus control), `survival_control`,
+  `survival_treatment` (all at t\*) and `log_hr`. Every result carries a `survival` block: t\*, how it was chosen, the
+  time unit and breaks, the log-HR label and the posterior survival curves (median and 95% band of S(t) on a grid).
+- Priors are `{dist: gamma, shape, rate}` on every interval hazard. The treatment arm has its own hazards with the
+  `treatment_prior` and the current treatment data only (conjugate), so the RMST difference does not assume
+  proportional hazards. `control_vague_prior` is the no-borrowing prior and the vague end of the ENE scale. Example plans
+  and the agent's defaults use Gamma(0.001, 0.001) for both: worth 0.001 events per interval; the rate is in exposure
+  units and is negligible against any real exposure.
+- **log_hr** (secondary, only computed when the plan lists it or a decision rule uses it): the marginal log hazard ratio
+  of a proportional-hazards working model, treatment hazard = control hazard x exp(log_hr) in every interval, with the
+  method's control prior on the control hazards and `estimand.log_hr_prior` (default N(0, 10^2), the authors' MAPSURV
+  choice) on log_hr. For the conjugate methods, given log_hr the control hazards are Gamma, so its posterior is one
+  dimensional: log p(beta | D) = log N(beta) + beta sum_k r_tk - sum_k (a_k + r_ck + r_tk) log(b_k + E_ck + e^beta E_tk),
+  integrated on a grid: the density is log-concave, so its mode is the root of the analytic score (bracketed by
+  expanding an interval until the score changes sign); the range mode +- 15 curvature SDs is widened until both ends are
+  40 log units below the mode, and the trapezoid grid has at least 100 points per curvature SD (4001 to 200001 points);
+  draws by inverse CDF. The Codex review cases (posterior far from an informative prior, a very wide prior with an interval
+  without treatment exposure, a control prior that puts the mode at 34.5) are regression tests. For
+  SURV_EXNEX a fourth JAGS fit adds the treatment arm to the EXNEX model. The PH fit is separate from the RMST fit, so a
+  plan without log_hr gives exactly the same RMST numbers.
+- Decision rules use the quantity names; `rmst_difference > 0` = the treatment arm lives longer up to t\*, `log_hr < 0` =
+  lower hazard on treatment. `clinical_margin` is not used.
+
+## Methods
+
+- **Power prior (NO_BORROW a0 = 0, FULL_POOL a0 = 1, PP_FIXED)**: the Poisson likelihood of each historical interval
+  (r_hk events in E_hk exposure) raised to a0 gives the control hazard prior Gamma(a + sum_h a0_h r_hk, b + sum_h a0_h E_hk);
+  the current control adds (r_ck, E_ck). Draws of the hazards give RMST and S(t\*) per draw. Prior ESS = the sum of the
+  Gamma shapes (`gamma_shape_events`, in events).
+- **SURV_EXNEX** (RN2020 Sec. 2.5; review report §2): log hazards theta_jk; historical studies exchangeable,
+  theta_jk ~ N(mu_k, tau_k^2), tau_k ~ HalfNormal(0.5); the mu_k linked over time as in RN2020 Appendix B (mu_1 ~ N(eta,
+  tau_time^2), mu_k ~ N(mu_{k-1} + rho_{k-1}, w tau_time^2)); the current control exchangeable in interval k with prior
+  probability `ex_probability` (default 0.5), otherwise N(`nex_mean`, `nex_sd`^2) (default: the MAP prior mean of the
+  interval, sd 1 = about one event). One indicator per interval: it can stop borrowing in one interval only. It is not the
+  global robust MAP of the binary and continuous RMAP (one weight for the whole curve; the review §3.6 compares the two);
+  Steve kept only the per-interval version. `ex_probability = 1` is the exchangeable MAP / MAC analysis (checklist A5
+  survival). One set of hyperpriors (defaults: eta ~ N(0, 10^2), rho ~ N(0, 1), tau_time ~ logN(log 0.25, 0.707293^2),
+  w ~ U(0, 1)) serves the four JAGS fits:
+  1. MAP_PRIOR: the historical studies plus a study without data, for the MAP prior (the ENE and the default NEX centres);
+  2. EXNEX: historical studies and the current control: the control hazard draws behind every estimate;
+  3. STRAT: the current control alone with the same time structure (run twice as long, thinned by 2, because it mixes
+     slowly where the current control has no events): the reference for the borrowed events;
+  4. only for log_hr: EXNEX with the current treatment arm under proportional hazards.
+  MCMC default 4 chains x (1000 adaptation, 4000 burn-in, n_draws / 4 kept); a warning when a fit's log hazards have
+  Rhat > 1.05 or an effective sample size below 400. On the example (3 historical studies, 6 intervals) the engine takes
+  about 90 s on a Rockfish core with log_hr; JAGS runs where `DYNBORROW_LOCAL_JAGS=1` (Rockfish, through the conda env
+  RWD_survival), elsewhere the configuration routes to Rockfish.
+- **What changed in Jiayue's code**: nothing in the four models or the fit, apart from an optional `treatment` argument of
+  `fit_survival_borrowing()` (marked "dashboard:") that appends the proportional-hazards treatment block to the EX / EXNEX
+  model. The dashboard passes internal study labels, so her CSV problem with "01" vs "1" (review §2.10 #1) cannot occur;
+  the other interface points of §2.10 concern her JSON runner, which is not used.
+
+## SURV_EXNEX against RN2020 (Fiocco data, `engines/tests/testthat/test-survival-exnex.R`)
+
+The Fiocco data of RN2020 Table 1 (9 historical studies and the target, 12 intervals to 4 years; fixture
+`fiocco_rn2020.json`, transcribed in Jiayue's package and checked against the journal table by the review) with the
+paper's analysis settings (eta ~ N(-1.1711, 1), rho ~ N(0, 1), the NEX centres printed in Appendix B.3.2, nex_sd 1),
+through `run_configuration`, 4 chains x 6,000 draws per fit, seed 7 (2026-10-27, Rockfish):
+
+| Quantity | EX (ex_probability = 1) | EXNEX (0.5) | Review (long chains) | RN2020 journal |
+|---|---|---|---|---|
+| survival at 1 / 2 / 3 / 4 years, posterior median | 0.725 / 0.503 / 0.426 / 0.407 | 0.743 / 0.528 / 0.447 / 0.425 | EX 0.724 / 0.502 / 0.426 / 0.406; EXNEX 0.743 / 0.528 / 0.446 / 0.425 | EX 0.72 / 0.50 / 0.43 / 0.41; EXNEX 0.74 / 0.53 / 0.45 / 0.44 |
+| median survival (years) | 2.02 (97.5% limit 3.20; the 2.5% limit is checked against 1.59 within 0.05) | 2.51 (2.5% limit checked against 1.68; 97.5% limit beyond 4 years) | EX 2.01 (1.59-3.18); EXNEX 2.50 (1.68-4.95) | EX 2.01 (1.59-3.19); EXNEX 2.51 (1.68-5.05) |
+| prior ENE (analysis hyperpriors) | 62.6 (the MAP prior) | 27.8 (robust) | 63.5 / 28.1 | — |
+| posterior ENE | 101.6 | 78.6 | 100.0 / 79.1 | 96 / 76 |
+| STRAT posterior ENE (same hyperpriors) | 69.7 | 69.7 | 68.1 (STRAT's own eta ~ N(0, 10^2)) | — |
+| borrowed events | 31.9 | 8.9 | — | — |
+
+The posterior exchangeability probability of interval 4, where the target has no events and the history many, is 0.04
+(review 0.04). The median survival is read off the curves the engine returns: S(t) decreases in every draw, so P(median
+survival <= t) = P(S(t) <= 0.5) and the posterior median (2.5%, 97.5% quantiles) of the median survival time is where the
+posterior median (2.5%, 97.5% bands) of S(t) crosses 0.5. The upper limits beyond 4 years need extrapolation, which the
+dashboard does not do (review §2.9(c)).
+
+**The prior ENE 58 of the paper needs long chains.** With the paper's MAP-derivation hyperpriors (eta ~ N(0, 10^2),
+rho ~ N(0, 10^2)) the MAP prior has heavy tails and its ENE moves by 2-3 events between independent chains of
+24,000-40,000 draws (56.8 and 61.1 seen on 2026-10-27); with the review's chain length (4 x 50,000 after 20,000 burn-in) it
+is 58.6 (review 58.8, paper 58). RBesT 1.12.0 (the dashboard's) and 1.8.2 (the review's) give identical ENE on the same
+draws. The review's stability check (58.6-59.1) drew 40,000-draw subsets of one long chain, which understates this
+chain-to-chain variation. The test of that number uses the long chain; ENE values of the analysis hyperpriors (62.6, 27.8)
+are steadier. A dashboard user who wants the ENE to the event should lengthen `mcmc`.
+
+## Common currency (comparison block)
+
+- **Prior ENE** (RN2020 Sec. 2.3): per interval the ELIR ESS of the effective control prior of the log hazard with one
+  event as the unit (RBesT `ess(method = "elir", sigma = 1)`), summed over intervals. A Gamma(shape, rate) hazard prior has
+  ELIR exactly `shape` (the information of the log hazard is rate e^theta, its prior mean is shape), so for the power
+  prior family the ENE is the sum of the shapes. SURV_EXNEX: per interval a normal mixture is fitted to the MAP prior draws
+  (RBesT `automixfit`) and robustified with the NEX component at weight 1 - ex_probability (RBesT `robustify(n = 1 /
+  nex_sd^2, sigma = 1)`). It is reported as `prior_ess_elir` so that the run-level ESS position works for every endpoint.
+- **Borrowed fraction**: (ENE - vague ENE) / (full-pooling ENE - vague ENE); full pooling = the vague shape plus every
+  historical event in every interval. A common a0 is exactly the borrowed fraction.
+- **Borrowed events**: posterior ENE minus the posterior ENE of the method's no-borrowing reference. Power-prior family:
+  NO_BORROW's closed form (so borrowed events = a0 x historical events). SURV_EXNEX: STRAT, the current control alone with
+  the same time structure and hyperpriors, as decided ("minus STRAT's"); its time structure alone is worth some events
+  (Fiocco: STRAT 68.1 for 52 target events in the review), which this choice keeps out of the borrowed events.
+- **Prior-predictive check**: the current control's total events X under the effective prior, X | hazards ~
+  Poisson(sum_k lambda_k E_ck), by Monte Carlo; SURV_EXNEX draws the joint MAP prior (intervals are correlated through it).
+- Caveats from the review §5.2: the summed ENE ignores the correlation between intervals, and it cannot tell
+  interval-specific from global robustness (both give the same per-interval marginal priors). RBesT calls the EXNEX
+  posterior multimodal, so its posterior ENE is a rough guide.
+
+## Register, gates, agent
+
+- NO_BORROW, FULL_POOL and PP_FIXED 1.1 -> 1.2 gain `survival` in `endpoints`; PP_FIXED has
+  `params_schema_by_endpoint.survival` (a0, engine analytic). New entry SURV_EXNEX 1.0 (ready, survival only, review row
+  A7; `data_requirements.time_intervals >= 2`, checked by the register's compatibility). Every other method refuses a
+  survival dataset in the gate and in the R dispatcher; SURV_EXNEX refuses other endpoints.
+- `estimand_endpoint_issues(plan, endpoint, dataset)` also checks that t\* lies within the last break and that t_star /
+  log_hr_prior appear only in survival plans.
+- Planning prompt planning-v0.8 (survival section: quantities, gamma priors, t\*, when to add log_hr, SURV_EXNEX is not
+  the global robust MAP); `describe_dataset` gives events, exposure, the time breaks and the default t\*; the explanation
+  prompt names the survival quantities, the ENE and the borrowed events, and the facts carry t\* and the per-interval
+  exchangeability probabilities.
+
+## Pages
+
+- Data: tiles with events / patients and maximum follow-up per current arm, the historical events and exposure and the
+  crude hazard ratio history / current control; Kaplan-Meier curves of the current arms and of historical record
+  studies (the time breaks as dotted lines); the historical table with the format, events, exposure and crude hazard.
+- Results: forest plots of the RMST difference and the control RMST (the synthetic truth when the run's t\* is the
+  dataset's default), a card with the posterior survival curves of the control arm by method and the shared treatment
+  arm, t\* and the log-HR label; the grid shows control RMST, RMST difference, prior ENE (borrowed) and borrowed events;
+  the a0 slider works as for the other endpoints.
+
+## Example
+
+`examples/datasets/synthetic_survival_v1.json` (+ participants CSV), written by `scripts/make_examples.py` (survival section,
+seed 4142): time breaks 0, 3, 6, 9, 12, 18, 24 months; control hazards 0.040, 0.050, 0.045, 0.040, 0.035, 0.030 per month;
+HR 0.7 (proportional hazards, so the marginal and conditional log HR are both log 0.7); current trial 120 treatment and
+60 control patients, entry over 10 months, analysis at month 22, dropout 0.01 per month, so the default t\* is the shorter
+arm's maximum follow-up (21.76 months), below the last break; three historical control studies with hazards x 1.0 (H1,
+150 patients, as records), x 1.1 (H2, 200) and x 0.9 (H3, 120) (both as per-interval summaries). The truth (RMST,
+survival and log HR at the default t\*) is in closed form in `provenance.truth`. The example plan: NO_BORROW, FULL_POOL,
+PP_FIXED a0 = 0.5 (with an a0 grid 0.25 / 0.75), SURV_EXNEX ex_probability 0.5, all six quantities, a rule
+P(RMST difference > 0) > 0.975 and a report-only P(log HR < 0).
+
+## Review before pushing (2026-10-27)
+
+Four self-checks and four Codex rounds (GPT-6 astra, reasoning high). Self-checks: (1) the diff read line by line; (2)
+regression: the old and new Python code on the three tracked example runs and the ten binary / continuous example datasets
+(views, CSV table, anchor positions, comparison summary, explanation facts, result schema, describe_dataset, compatibility,
+example plans, gates) give identical output apart from the register's own new text; R: the full testthat suite;
+(3) prompts, register text and this document against the code and the measured numbers; (4) the suites on Rockfish on the
+committed tree. Codex found, and the tests now cover: the log-HR grid could miss the posterior when an informative prior
+conflicts with strong data, and overflowed with a very wide prior and an interval without treatment exposure (now: score
+root, curvature scale, widened range); a one-interval result serialised the ENE vector as a number; Python accepted SURV_EXNEX
+settings R rejects (vector lengths, discount order, thinning, too few draws, one interval; also in sensitivity grids); the
+MCMC standard error of SURV_EXNEX treated correlated draws as independent; study ids such as "01" or "NA" were not kept
+literally; the exposure tolerance was absolute at small scales; historical n was unchecked; asking for log_hr shifted the
+conjugate RMST draws; vector-valued sensitivity values put commas into configuration ids (Slurm --export). Round 4: no
+further substantive issues.
+
+## Deferred (written down, not done)
+
+- **PSKM** (psrwe, checklist B3, already validated): a covariate-aware route on records, frequentist; next in line.
+- **Conditional (covariate-adjusted) HR** and any covariate model; median survival (needs extrapolation beyond the last
+  break, review §2.9(c)).
+- The other methods on survival (NPP, RMAP as a global robust MAP, SAM, commensurate, discount prior, test-then-pool,
+  PSCL, PS-SAM): each needs its own PWE formulation; Steve chose not to add a global rMAP for now.
+- Operating characteristics for survival (`engines/R/80_simulate.R` is binary and continuous), with each method checked
+  against its own matching truth; the default t\* rule then has to be fixed per replicate.
+- An LLM benchmark of the planning agent on survival requests (`benchmark/requests_continuous.yaml` has no survival
+  counterpart yet). Only a two-request smoke was run (2026-10-27, Claude Opus 5.5, effort high, planning-v0.8, draft only,
+  from the laptop): "robust MAP and a0 = 0.5 for the RMST difference, also the hazard ratio" gave the anchors, PP_FIXED and
+  SURV_EXNEX with a rationale saying it is the per-interval, not the global, robust version, log_hr as report-only and the
+  default t*; "SAM with a 2-month margin, RMST to 12 months" refused SAM with the register's reason, set t_star = 12 and
+  asked what the margin should mean. The explanation step on a survival run was not run.
+- Per-(method, endpoint) MCP tools; the SURV_EXNEX ex_probability slider (each point is a ~1-minute JAGS run).
+- Breaks are part of the dataset; choosing them (e.g. by event quantiles) is left to the analyst.

@@ -1,0 +1,221 @@
+"""Survival endpoint helpers (docs/design/SURVIVAL_ENDPOINT.md): per-interval events and exposure from participant-level
+records, the arm summaries a survival dataset carries, their check against the records, the default horizon t* and the
+Kaplan-Meier curves of the Data page. The R engines read only the per-interval summaries (engines/R/25_survival.R)."""
+from __future__ import annotations
+
+import math
+from typing import Iterable
+
+import numpy as np
+
+
+def interval_summary(time: Iterable[float], event: Iterable[int], breaks: list[float]) -> tuple[list[int], list[float]]:
+    """Events and person-time at risk in each interval (b_{k-1}, b_k]; follow-up beyond the last break is censored there."""
+    t = np.asarray(list(time), dtype=float); e = np.asarray(list(event), dtype=int)
+    b = np.asarray(breaks, dtype=float)
+    exposure = [float(np.sum(np.clip(np.minimum(t, b[k + 1]) - b[k], 0, None))) for k in range(len(b) - 1)]
+    events = [int(np.sum((e == 1) & (t > b[k]) & (t <= b[k + 1]))) for k in range(len(b) - 1)]
+    return events, exposure
+
+
+def arm_summary(time: Iterable[float], event: Iterable[int], breaks: list[float]) -> dict:
+    """The survival_arm object of the dataset schema for one current arm."""
+    t = list(time); e = list(event)
+    r, E = interval_summary(t, e, breaks)
+    return {"n": len(t), "events": int(sum(r)), "max_followup": float(max(t)), "interval_events": r,
+            "interval_exposure": [round(x, 10) for x in E]}
+
+
+def default_t_star(ds: dict) -> tuple[float, str]:
+    """The smaller of the two current arms' maximum follow-up, capped at the last time break (Steve and Prof. Xu, 2026-10-27);
+    the same rule as survival_t_star() in engines/R/25_survival.R."""
+    last = float(ds["endpoint"]["time_breaks"][-1])
+    mf = min(float(ds["current"]["treatment"]["max_followup"]), float(ds["current"]["control"]["max_followup"]))
+    return (mf, "default: the smaller of the two current arms' maximum follow-up") if mf < last else \
+        (last, "default: the last time break (both current arms are followed beyond it)")
+
+
+def t_star_of(ds: dict, estimand: dict | None) -> float:
+    ts = (estimand or {}).get("t_star")
+    return float(ts) if ts is not None else default_t_star(ds)[0]
+
+
+def breaks_issues(ds: dict) -> list[str]:
+    b = ds["endpoint"].get("time_breaks") or []
+    if len(b) < 2 or b[0] != 0 or any(not (b[i + 1] > b[i]) for i in range(len(b) - 1)) or not all(math.isfinite(x) for x in b):
+        return ["endpoint.time_breaks must start at 0 and increase strictly (at least one interval)"]
+    return []
+
+
+def summary_issues(ds: dict) -> list[str]:
+    """Rules on the per-interval summaries that the JSON Schema cannot express. Mirrors chk_surv() in engines/R/02_validate.R."""
+    errors = breaks_issues(ds)
+    if errors:
+        return errors
+    K = len(ds["endpoint"]["time_breaks"]) - 1
+
+    def chk(obj: dict, label: str, current: bool) -> None:
+        r, E = obj["interval_events"], obj["interval_exposure"]
+        if len(r) != K or len(E) != K:
+            errors.append(f"{label}: interval_events and interval_exposure need one value per interval ({K})")
+            return
+        if any(ri > 0 and Ei == 0 for ri, Ei in zip(r, E)):
+            errors.append(f"{label}: an interval with events needs exposure > 0")
+        if current:
+            if obj["events"] != sum(r):
+                errors.append(f"{label}: events must equal the sum of interval_events")
+            elif obj["events"] > obj["n"]:
+                errors.append(f"{label}: more events than patients")
+
+    chk(ds["current"]["treatment"], "current.treatment", True)
+    chk(ds["current"]["control"], "current.control", True)
+    for i, h in enumerate(ds.get("historical", [])):
+        chk(h, f"historical[{i}] ({h['study_id']})", False)
+    return errors
+
+
+def records_issues(ds: dict, df) -> list[str]:
+    """The current arms (and every historical study with format participant_level) must agree with the records: n, events,
+    max_followup and the per-interval events exactly, the per-interval exposure to 1e-6 relative."""
+    import pandas as pd
+    cols = ds["participant_level"]["columns"]
+    src, arm, t, e = df[cols["source"]], df[cols["arm"]], df[cols["time"]], df[cols["event"]]
+    errors: list[str] = []
+    if t.isna().any() or not pd.api.types.is_numeric_dtype(t) or (t < 0).any():
+        errors.append("participant_level: time must be numeric, >= 0, with no missing values (survival endpoint)")
+    if e.isna().any() or not e.isin([0, 1]).all():
+        errors.append("participant_level: event must be 0 (censored) or 1 (event) with no missing values")
+    if errors:
+        return errors
+    if ((e == 1) & (t == 0)).any():
+        errors.append("participant_level: an event at time 0 has no time at risk")
+    b = ds["endpoint"]["time_breaks"]
+    close = lambda a, c: a == c or abs(a - c) <= 1e-6 * max(abs(a), abs(c))   # relative, at any scale of the time unit
+
+    def agree(mask, agg: dict, label: str, current: bool) -> None:
+        if not mask.any():
+            errors.append(f"participant_level: no records for {label}")
+            return
+        r, E = interval_summary(t[mask], e[mask], b)
+        bad = r != list(agg["interval_events"]) or not all(close(x, y) for x, y in zip(E, agg["interval_exposure"]))
+        if not current and agg.get("n") is not None:
+            bad = bad or int(mask.sum()) != agg["n"]
+        if current:
+            bad = bad or int(mask.sum()) != agg["n"] or sum(r) != agg["events"] or not close(float(t[mask].max()), float(agg["max_followup"]))
+        if bad:
+            errors.append(f"participant_level: {label} disagrees with the aggregate view (records give n={int(mask.sum())}, events per interval {r}, "
+                          f"exposure {[round(x, 6) for x in E]}, max follow-up {float(t[mask].max()):.6g})")
+
+    agree((src == "current") & (arm == "treatment"), ds["current"]["treatment"], "current treatment", True)
+    agree((src == "current") & (arm == "control"), ds["current"]["control"], "current control", True)
+    pl_hist = [h for h in ds.get("historical", []) if h["format"] == "participant_level"]
+    n_hist_rows = int((src == "historical").sum())
+    if pl_hist and not cols.get("study") and len(pl_hist) > 1:
+        errors.append("participant_level: several historical studies in the records need a study column")
+        return errors
+    if cols.get("study"):
+        st = df[cols["study"]].astype(str)
+        known = {h["study_id"] for h in pl_hist}
+        extra = set(st[src == "historical"]) - known
+        if extra:
+            errors.append(f"participant_level: historical rows of study id(s) without format participant_level: {', '.join(sorted(extra))}")
+        for h in pl_hist:
+            agree((src == "historical") & (st == h["study_id"]), h, f"historical study {h['study_id']}", False)
+    elif pl_hist:
+        agree(src == "historical", pl_hist[0], f"historical study {pl_hist[0]['study_id']}", False)
+    elif n_hist_rows:
+        errors.append("participant_level: historical rows but no historical study has format participant_level")
+    return errors
+
+
+def read_records(path, ds: dict) -> "pd.DataFrame":
+    """The participant-level CSV with the id, study, source and arm columns kept literally as text (a study "01" stays "01",
+    "NA" stays "NA"); every other column numeric, an empty or non-numeric entry becoming missing (and refused by the checks)."""
+    import pandas as pd
+    cols = ds["participant_level"]["columns"]
+    text = {cols[k] for k in ("id", "study", "source", "arm") if cols.get(k)}
+    df = pd.read_csv(path, dtype=str, keep_default_na=False)
+    for c in df.columns:
+        if c not in text:
+            df[c] = pd.to_numeric(df[c].str.strip(), errors="coerce")
+    return df
+
+
+def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int | None = None) -> list[str]:
+    """Dataset-dependent parameter rules the register's JSON Schema cannot express, checked by the gate and the planning
+    tools before anything runs (mirrors the checks in engines/R/25_survival.R and 27_engine_surv_exnex.R)."""
+    K = len(ds["endpoint"]["time_breaks"]) - 1
+    H = len(ds.get("historical", []))
+    out: list[str] = []
+    a0 = params.get("a0")
+    if method_id == "PP_FIXED" and isinstance(a0, list) and H and len(a0) not in (1, H):
+        out.append(f"PP_FIXED: a0 has {len(a0)} values; give one or one per historical study ({H})")
+    if method_id != "SURV_EXNEX":
+        return out
+    if K < 2:
+        out.append(f"SURV_EXNEX needs at least 2 time intervals; the dataset has {K}")
+    if H < 1:
+        out.append("SURV_EXNEX needs at least one historical study")
+    for key in ("ex_probability", "nex_mean", "nex_sd"):
+        v = params.get(key)
+        if isinstance(v, list) and len(v) != K:
+            out.append(f"SURV_EXNEX: {key} has {len(v)} values; give one or one per time interval ({K})")
+    disc = (params.get("hyperpriors") or {}).get("discount")
+    if disc is not None and not disc[0] < disc[1]:
+        out.append("SURV_EXNEX: hyperpriors.discount must be [lower, upper] with lower < upper")
+    mc = params.get("mcmc") or {}
+    chains = mc.get("chains", 4)
+    it = mc.get("iter", math.ceil((n_draws or 20000) / chains))
+    thin = mc.get("thin", 1)
+    if thin > it:
+        out.append(f"SURV_EXNEX: mcmc.thin ({thin}) exceeds the draws kept per chain ({it})")
+    elif chains * (it // thin) < 1000:
+        out.append(f"SURV_EXNEX: mcmc keeps {chains * (it // thin)} draws (chains x iter / thin); the survival summaries need at least 1000")
+    return out
+
+
+def kaplan_meier(time: Iterable[float], event: Iterable[int]) -> tuple[list[float], list[float]]:
+    """Product-limit estimate as a step function: (times, survival) starting at (0, 1)."""
+    t = np.asarray(list(time), dtype=float); e = np.asarray(list(event), dtype=int)
+    order = np.argsort(t, kind="stable"); t, e = t[order], e[order]
+    xs, ys, s, at_risk = [0.0], [1.0], 1.0, len(t)
+    for u in np.unique(t):
+        d = int(np.sum((t == u) & (e == 1)))
+        if d:
+            s *= 1 - d / at_risk
+            xs.append(float(u)); ys.append(s)
+        at_risk -= int(np.sum(t == u))
+    if len(t) and xs[-1] < t.max():
+        xs.append(float(t.max())); ys.append(s)
+    return xs, ys
+
+
+def crude_hazards(obj: dict) -> list[float | None]:
+    """Events / exposure per interval (descriptive)."""
+    return [r / E if E > 0 else None for r, E in zip(obj["interval_events"], obj["interval_exposure"])]
+
+
+# ---- piecewise-exponential truth and simulation (example datasets, tests) ----------------------------------------------
+def pwe_survival(t: float, hazards: list[float], breaks: list[float]) -> float:
+    b = np.asarray(breaks, dtype=float)
+    d = np.clip(np.minimum(t, b[1:]) - b[:-1], 0, None)
+    return float(math.exp(-float(np.dot(hazards, d))))
+
+
+def pwe_rmst(t: float, hazards: list[float], breaks: list[float]) -> float:
+    """int_0^t S(u) du for piecewise-constant hazards, in closed form."""
+    b = np.asarray(breaks, dtype=float); total, H = 0.0, 0.0
+    for k, lam in enumerate(hazards):
+        d = max(0.0, min(t, b[k + 1]) - b[k])
+        total += math.exp(-H) * (d if lam * d < 1e-12 else -math.expm1(-lam * d) / lam)
+        H += lam * d
+    return total
+
+
+def pwe_sample(rng: np.random.Generator, n: int, hazards: list[float], breaks: list[float]) -> np.ndarray:
+    """Event times by inversion of the cumulative hazard; the last hazard continues beyond the last break."""
+    b = np.asarray(breaks, dtype=float); lam = np.asarray(hazards, dtype=float)
+    Hb = np.concatenate([[0.0], np.cumsum(lam * np.diff(b))])
+    target = rng.exponential(size=n)
+    k = np.clip(np.searchsorted(Hb, target, side="right") - 1, 0, len(lam) - 1)
+    return b[k] + (target - Hb[k]) / lam[k]

@@ -3,7 +3,7 @@
 Borrowing has no gold standard, so the platform reports every method against the same two reference points that every
 run contains: NO_BORROW (current data only) and FULL_POOL (historical controls added with weight 1). For each
 configuration we report, as a fraction of the no-borrowing -> full-pooling distance,
-  position_control_estimate     of the control point estimate (rate for binary, mean for continuous; for binary
+  position_control_estimate     of the control point estimate (rate for binary, mean for continuous, RMST at t* for survival; for binary
                                 results position_p_control repeats it under its original name),
   position_decision_probability of the first decision rule's posterior probability (Bayesian methods only),
   precision_fraction            of the control posterior variance reduction (Bayesian methods only),
@@ -83,7 +83,7 @@ def anchor_positions(results: list[dict]) -> list[dict[str, Any]]:
             out.append(row)
             continue
         e, e0, e1 = (x.get("estimates") or {} for x in (r, nb, fp))
-        ctrl = "p_control" if "p_control" in e0 else "mean_control"   # binary rate or continuous mean
+        ctrl = next((k for k in ("p_control", "mean_control", "rmst_control") if k in e0), "p_control")   # binary rate, continuous mean, survival RMST
         pc, pc0, pc1 = (x.get(ctrl) for x in (e, e0, e1))
         # the estimate position needs the anchors to differ by more than a quarter of the no-borrowing posterior SD;
         # closer than that, Monte Carlo and prior-shape effects dominate the ratio
@@ -114,7 +114,11 @@ def comparison_summary(r: dict) -> dict[str, Any]:
     """The per-configuration block from the engine, flattened for tables and for the explanation facts."""
     c = (r.get("borrowing") or {}).get("comparison") or {}
     pp = c.get("prior_predictive") or {}
-    return {"prior_ess_elir": c.get("prior_ess_elir"), "borrowed_ess": c.get("borrowed_ess"), "borrowed_fraction": c.get("borrowed_fraction"),
-            "prior_predictive_two_sided": pp.get("p_two_sided"), "prior_predictive_lower": pp.get("p_lower"), "prior_predictive_upper": pp.get("p_upper"),
-            "prior_predictive_expected_x": pp.get("expected_x"), "prior_predictive_expected_mean": pp.get("expected_mean"),
-            "sigma_ref": c.get("sigma_ref")}
+    out = {"prior_ess_elir": c.get("prior_ess_elir"), "borrowed_ess": c.get("borrowed_ess"), "borrowed_fraction": c.get("borrowed_fraction"),
+           "prior_predictive_two_sided": pp.get("p_two_sided"), "prior_predictive_lower": pp.get("p_lower"), "prior_predictive_upper": pp.get("p_upper"),
+           "prior_predictive_expected_x": pp.get("expected_x"), "prior_predictive_expected_mean": pp.get("expected_mean"),
+           "sigma_ref": c.get("sigma_ref")}
+    if c.get("ene_unit") == "events":   # survival: the ESS is the ENE; posterior ENE and the events borrowed against the no-borrowing reference
+        out.update({"posterior_ene": c.get("posterior_ene"), "reference_posterior_ene": c.get("reference_posterior_ene"),
+                    "borrowed_events": c.get("borrowed_events"), "prior_predictive_expected_events": pp.get("expected_events")})
+    return out

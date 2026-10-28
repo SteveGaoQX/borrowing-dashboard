@@ -1,0 +1,187 @@
+{
+ "schema_version": "0.1",
+ "dataset_id": "synthetic_survival_v1",
+ "title": "Synthetic survival: piecewise-exponential control hazards, HR 0.7, three historical controls (one participant-level, two interval summaries)",
+ "endpoint": {
+  "type": "survival",
+  "name": "overall survival",
+  "definition": "time from randomisation to death (synthetic)",
+  "direction": "higher_is_better",
+  "time_unit": "months",
+  "time_breaks": [
+   0,
+   3,
+   6,
+   9,
+   12,
+   18,
+   24
+  ]
+ },
+ "design": {
+  "arms": 2,
+  "randomized": true,
+  "allocation_ratio": "2:1"
+ },
+ "current": {
+  "treatment": {
+   "n": 120,
+   "events": 50,
+   "max_followup": 21.9631,
+   "interval_events": [
+    11,
+    12,
+    9,
+    7,
+    11,
+    0
+   ],
+   "interval_exposure": [
+    346.41,
+    303.6453,
+    254.5253,
+    225.4338,
+    257.9376,
+    33.3509
+   ]
+  },
+  "control": {
+   "n": 60,
+   "events": 34,
+   "max_followup": 21.7607,
+   "interval_events": [
+    4,
+    8,
+    6,
+    7,
+    7,
+    2
+   ],
+   "interval_exposure": [
+    173.3858,
+    148.4886,
+    123.98,
+    104.934,
+    96.6233,
+    14.6324
+   ]
+  }
+ },
+ "historical": [
+  {
+   "study_id": "H1",
+   "arm": "control",
+   "format": "participant_level",
+   "n": 150,
+   "interval_events": [
+    13,
+    18,
+    21,
+    10,
+    12,
+    10
+   ],
+   "interval_exposure": [
+    433.2271,
+    373.5252,
+    313.7875,
+    262.9276,
+    449.3326,
+    336.0398
+   ],
+   "source": "synthetic (generator in scripts/make_examples.py)",
+   "endpoint_definition_matches": true
+  },
+  {
+   "study_id": "H2",
+   "arm": "control",
+   "format": "interval_summary",
+   "n": 200,
+   "interval_events": [
+    25,
+    23,
+    14,
+    15,
+    23,
+    13
+   ],
+   "interval_exposure": [
+    554.0708,
+    469.1377,
+    397.9811,
+    344.916,
+    557.449,
+    405.2003
+   ],
+   "source": "synthetic (generator in scripts/make_examples.py)",
+   "endpoint_definition_matches": true
+  },
+  {
+   "study_id": "H3",
+   "arm": "control",
+   "format": "interval_summary",
+   "n": 120,
+   "interval_events": [
+    11,
+    7,
+    8,
+    8,
+    17,
+    6
+   ],
+   "interval_exposure": [
+    330.9682,
+    288.7481,
+    256.6555,
+    228.7368,
+    368.7416,
+    286.5874
+   ],
+   "source": "synthetic (generator in scripts/make_examples.py)",
+   "endpoint_definition_matches": true
+  }
+ ],
+ "participant_level": {
+  "path": "synthetic_survival_v1.participants.csv",
+  "format": "csv",
+  "columns": {
+   "id": "id",
+   "source": "source",
+   "arm": "arm",
+   "time": "time",
+   "event": "event",
+   "study": "study"
+  }
+ },
+ "provenance": {
+  "source": "synthetic",
+  "created_at": "2026-10-27",
+  "notes": "seed 4142; entry uniform over 10 months, analysis at month 22, dropout 0.01 / month (historical: 12 and 36)",
+  "generator": null,
+  "truth": {
+   "t_star": 21.7607,
+   "rmst_control": 14.232324297392134,
+   "rmst_treatment": 16.058138844784825,
+   "rmst_difference": 1.8258145473926906,
+   "survival_control": 0.42834728451465953,
+   "survival_treatment": 0.5524045061921022,
+   "log_hr": -0.35667494393873245,
+   "hazard_control": [
+    0.04,
+    0.05,
+    0.045,
+    0.04,
+    0.035,
+    0.03
+   ],
+   "historical_hazard_ratio": [
+    1.0,
+    1.1,
+    0.9
+   ],
+   "estimand": "RMST and survival at the default t* of this dataset; proportional hazards, no covariates (marginal = conditional log HR)",
+   "method": "closed form for piecewise-constant hazards",
+   "scenario": "historical hazards x 1.0 / 1.1 / 0.9 of the current control"
+  }
+ }
+}

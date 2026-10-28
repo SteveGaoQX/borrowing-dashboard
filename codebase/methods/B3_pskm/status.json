@@ -64,6 +64,7 @@
     "binary": [],
     "continuous": [],
     "survival": [
+      "接进 dashboard（还没做；2026-10-27 生存终点第一批先接了 NO_BORROW、FULL_POOL、PP_FIXED 和 SURV_EXNEX，见 docs/design/SURVIVAL_ENDPOINT.md）。生存终点的数据格式已经有了：当前试验是个体的时间 / 事件记录，协变量可以放进同一个记录文件。要做的是写一个 psrwe 的 adapter，输出 t* 时刻的 RMST 差和对照组 RMST（频率学派估计和区间，标明不是后验），在加了协变量的合成生存数据上跑通，并且不借用的退化情形和 survfit 一致（绝对误差 1e-10）就算完成。",
       "把两项已经在 smoke_test.R 里通过的检查存成可重复运行：runs/1 是退化情形检查（nstrata = 1、total_borrow = 0 即不分层、不借用时，psrwe_survkm 要等于 survfit、psrwe_survlrk 要等于 survdiff、RMST 差等于 survfit 的 rmean，绝对误差 1e-10；工作计划编号 T3-6），runs/2 是 MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）里 M7（PSKM 在 MDS-1 的编号）参考答案的检查。同时用 psrwe 3.2-2 把 MDS-1 全部 25 个重复 × 3 个设定（null / alt / congruent）重跑一遍（约 8 分钟），和 reference/answers/M7_PSKM.csv 比较，全部落在 reference/tolerances.csv 的容差内（θ̂ 和 SE 绝对误差 1e-12，p 值相对误差 1e-6）才算完成。参考答案是 psrwe 3.2 算的，所以这是版本复现检查，不是独立核对。",
       "在 Rockfish 上用 MDS-1 跑 1000 个重复的 M7 固定设定（K = 5、A = 100、τ = 12），算偏差和一类错误，和 truth/mds1_truth.json 里的精确真值比较，并报告 MC（Monte Carlo）标准误。M7 适配器文档给的参照是：概率极限偏差约等于 [A/(n_c + A)] × 残余差距，K = 5、A = 100 时实测 0.0385、预测 0.0375。完成标准：结果存成 runs/3。",
       "写一个独立的 base-R 实现，做加权乘积极限（KM，Kaplan-Meier）估计加留一 jackknife（每次去掉一个病人重算，用来估计标准误），类似 B2 的 pscl_reference。在 MDS-1 第 1-5 个重复上用 M7 设定和 psrwe 对比，容差按 M7 对独立实现的规定（θ̂ 绝对误差 1e-7，z 绝对误差 1e-5），存成 runs/4。",
@@ -74,7 +75,7 @@
     ]
   },
   "updated": "2026-10-27",
-  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
+  "updated_by": "Claude（生存终点第一批接进 dashboard，2026-10-27）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",

@@ -22,10 +22,12 @@ from ..engine.runner import expand_configurations, run_plan
 from ..provenance import plan_hash
 from ..plans import example_plan
 from ..register import MethodRegister
-from ..schemas import SchemaError, check_dataset
+from ..schemas import SchemaError, check_dataset, participant_level_path
+from ..survival import read_records
 from .theme import CSS, FONTS, METHOD_COLORS, callout, empty, kpi, make_theme, page_head, pill, role_pill, status_pill, stepper, table, timeline
-from .views import (QUANTITY_LABELS, dataset_tables, fmt_estimate, forest_fig, means_fig, oc_metric_fig, plan_tables, ps_hist_fig,
-                    quantity_keys, rates_fig, reproduce_r_script, results_display, results_table, sens_fig, smd_fig, weights_fig, plotly_html)
+from .views import (QUANTITY_LABELS, dataset_tables, fmt_estimate, forest_fig, km_fig, means_fig, oc_metric_fig, plan_tables, ps_hist_fig,
+                    quantity_keys, rates_fig, reproduce_r_script, results_display, results_table, sens_fig, smd_fig, survival_curves_fig,
+                    weights_fig, plotly_html)
 
 try:
     from dotenv import load_dotenv
@@ -38,6 +40,7 @@ DATASETS = {p.stem: p for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json")
 DEFAULT_REQUESTS = {
     "binary": "Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5, and a robust MAP prior with a 20% robust weight for the control response rate and the risk difference. 95% credible intervals.",
     "continuous": "Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5, and a robust MAP prior with a 20% robust weight for the control mean and the mean difference. 95% credible intervals.",
+    "survival": "Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5 and the survival EXNEX method for the RMST difference at the default t*, with the control RMST and survival at t* and the log hazard ratio. 95% credible intervals.",
 }
 # Parameters that the Results page can vary on a slider: method -> {param: (min, max, step, label)}
 SENS_PARAMS = {"PP_FIXED": {"a0": (0.0, 1.0, 0.05, "discount a0")}, "RMAP": {"robust_weight": (0.0, 1.0, 0.05, "robust (vague) weight")},
@@ -123,7 +126,7 @@ app_ui = ui.page_navbar(
         ui.layout_sidebar(
             ui.sidebar(ui.input_select("dataset", "Example dataset", choices=list(DATASETS)),
                        ui.input_file("upload", "Or upload a dataset JSON (+ participant CSV)", accept=[".json", ".csv"], multiple=True),
-                       ui.p("One endpoint (binary: counts; continuous: n, mean and sd per arm), two current arms, historical control arms; participant-level files enable the propensity-score route.", class_="meta"), width=320),
+                       ui.p("One endpoint (binary: counts; continuous: n, mean and sd per arm; survival: participant-level times and events, historical studies as records or per-interval events and exposure), two current arms, historical control arms; participant-level files enable the propensity-score route.", class_="meta"), width=320),
             ui.output_ui("ds_head"), ui.output_ui("ds_kpis"),
             ui.layout_columns(_card(ui.output_text("obs_title", inline=True), ui.output_ui("obs_plot")),
                               _card("Historical control studies", ui.output_ui("ds_hist_tbl")), col_widths=(7, 5)),
@@ -132,7 +135,7 @@ app_ui = ui.page_navbar(
     ui.nav_panel("Methods",
         ui.layout_sidebar(
             ui.sidebar(ui.input_select("method_doc", "Method documentation", choices=REGISTER.ids()),
-                       ui.input_select("status_filter", "Show in the catalogue", choices={"all": "all 20 entries", "ready": "ready only", "pending": "not yet executable"}),
+                       ui.input_select("status_filter", "Show in the catalogue", choices={"all": f"all {len(REGISTER.ids())} entries", "ready": "ready only", "pending": "not yet executable"}),
                        ui.p("Statuses change only with validation evidence; only ready methods are in the executable set.", class_="meta"), width=300),
             ui.output_ui("methods_head"), ui.output_ui("method_detail"), ui.output_ui("method_grid"),
         )),
@@ -284,6 +287,19 @@ def server(input, output, session):
     def ds_kpis():
         ds = req(dataset()); cur = ds["current"]; hist = ds.get("historical", [])
         pt, pc = cur["treatment"], cur["control"]
+        if ds["endpoint"]["type"] == "survival":
+            ev = lambda a: sum(a["interval_events"]); ex = lambda a: sum(a["interval_exposure"])
+            r0 = sum(ev(h) for h in hist); e0 = sum(ex(h) for h in hist)
+            hz_c = ev(pc) / ex(pc) if ex(pc) > 0 else None
+            ratio = (r0 / e0) / hz_c if hist and e0 > 0 and hz_c else None
+            unit = ds["endpoint"].get("time_unit", "time unit")
+            return ui.layout_columns(
+                kpi("Current treatment", f"{pt['events']} / {pt['n']}", f"events / patients · max follow-up {pt['max_followup']:.3g} {unit}", "accent"),
+                kpi("Current control", f"{pc['events']} / {pc['n']}", f"events / patients · max follow-up {pc['max_followup']:.3g} {unit}", "ink"),
+                kpi("Historical controls", f"{r0} events" if hist else "none", f"{len(hist)} stud{'y' if len(hist)==1 else 'ies'}; exposure {e0:.4g} {unit}" if hist else "no borrowing possible", "warn" if hist else "accent2"),
+                kpi("Hazard ratio history / current control", f"{ratio:.2f}" if ratio else "—", "crude (events / exposure over all intervals); far from 1 means prior-data conflict" if ratio else "",
+                    "ok" if ratio and abs(ratio - 1) < 0.1 else ("warn" if ratio and abs(ratio - 1) < 0.3 else "accent2")),
+                col_widths=(3, 3, 3, 3))
         if ds["endpoint"]["type"] == "continuous":
             n0 = sum(h["n"] for h in hist)
             w = [h["n"] / h["sd"] ** 2 for h in hist]
@@ -310,12 +326,17 @@ def server(input, output, session):
     @render.text
     def obs_title():
         ds = req(dataset())
+        if ds["endpoint"]["type"] == "survival":
+            return "Kaplan-Meier curves of the current arms (and of historical studies given as records)"
         return ("Observed means with 95% intervals (arm sd treated as known)" if ds["endpoint"]["type"] == "continuous"
                 else "Observed response rates with 95% Wilson intervals")
 
     @render.ui
     def obs_plot():
         ds = req(dataset())
+        if ds["endpoint"]["type"] == "survival":
+            p = participant_level_path(ds, dataset_dir())
+            return plotly_html(km_fig(ds, read_records(p, ds) if p is not None and p.exists() else None))
         return plotly_html(means_fig(ds) if ds["endpoint"]["type"] == "continuous" else rates_fig(ds))
 
     @render.ui
@@ -324,6 +345,11 @@ def server(input, output, session):
         if hist.empty:
             return empty("No historical studies", "Only the no-borrowing analysis is available for this dataset.")
         match = lambda r: pill("endpoint matches", "ok") if r["endpoint match"] else pill("endpoint match unknown", "warn")
+        if ds["endpoint"]["type"] == "survival":
+            given = lambda r: ("records" if r["format"] == "participant_level" else "intervals") + ("" if pd.isna(r["n"]) else f", n {int(r['n'])}")
+            rows = [[ui.span(r["study"], class_="mono"), given(r), str(r["events"]), f"{r['exposure']:.0f}", f"{r['hazard']:.3g}" if pd.notna(r["hazard"]) else "—", match(r)]
+                    for r in hist.to_dict("records")]
+            return table(rows, ["study", "given as", "events", "exposure", "hazard", "endpoint"], ["", "", "num", "num", "num", ""])
         if ds["endpoint"]["type"] == "continuous":
             rows = [[ui.span(r["study"], class_="mono"), str(r["n"]), f"{r['mean']:.4g}", f"{r['sd']:.4g}", match(r)] for r in hist.to_dict("records")]
             return table(rows, ["study", "n", "mean", "sd", "endpoint"], ["", "num", "num", "num", ""])
@@ -648,6 +674,7 @@ def server(input, output, session):
             _card("Explanation — written by the agent after the run; every number it quotes is checked against the results",
                   ui.input_action_button("explain_btn", "Explain results", class_="btn-outline-primary btn-sm", style="width:max-content"), ui.output_ui("explanation_view")),
             ui.layout_columns(_card(title(eff), ui.output_ui("rd_plot")), _card(title(ctrl), ui.output_ui("pc_plot")), col_widths=(6, 6)),
+            ui.output_ui("surv_card"),
             _card("Borrowing weights", ui.output_ui("w_plot")),
             _card("Sensitivity — vary one parameter of a configuration, re-run on the same data, compare", ui.output_ui("sens_controls"), ui.output_ui("sens_view")),
             ui.output_ui("pscl_card"),
@@ -677,6 +704,11 @@ def server(input, output, session):
     def _truth(key):
         ds = dataset() or {}
         t = (ds.get("provenance") or {}).get("truth") or {}
+        if ds.get("endpoint", {}).get("type") == "survival":
+            # the synthetic truth is given at the dataset's default t*; a run at another t* has no truth line
+            ts = next(((r.get("survival") or {}).get("t_star") for r in _record().results if r.get("status") == "ok"), None)
+            if key != "log_hr" and (ts is None or t.get("t_star") is None or abs(ts - t["t_star"]) > 1e-9):
+                return None
         if key == "risk_difference":
             return (t["p_treatment"] - t["p_control"]) if t.get("p_treatment") is not None and t.get("p_control") is not None else None
         return t.get(key)
@@ -690,6 +722,21 @@ def server(input, output, session):
     def pc_plot():
         res = _record().results; ctrl, _ = quantity_keys(res, _endpoint())
         return plotly_html(forest_fig(res, ctrl, _truth(ctrl)))
+
+    @render.ui
+    def surv_card():
+        res = _record().results
+        ok = [r for r in res if r.get("status") == "ok" and r.get("survival")]
+        if not ok:
+            return None
+        sv = ok[0]["survival"]; lh = sv.get("log_hr") or {}
+        note = (f"t* = {sv['t_star']:.4g} {sv.get('time_unit', '')} ({sv['t_star_source']}). "
+                + (f"log HR: {lh.get('label')} — {lh.get('definition')}" if lh.get("computed") else "log HR not requested in this plan."))
+        return _card("Posterior survival curves (control by method; treatment arm shared)", ui.p(note, class_="meta"), ui.output_ui("surv_plot"))
+
+    @render.ui
+    def surv_plot():
+        return plotly_html(survival_curves_fig(_record().results))
 
     @render.ui
     def w_plot():
@@ -810,13 +857,14 @@ def server(input, output, session):
         chips = [pill(f"{res['base']['config_id']} · {res['base']['method_id']}", "ink"), pill(f"{res['param']}: {len(rows)} values", "info"),
                  (pill("stale — the main run changed; re-run to refresh", "warn", dot=True) if stale else pill("current", "ok", dot=True)),
                  (pill(f"{n_fail} failed", "bad") if n_fail else None), pill(f"run {res['record'].run_id}", "muted")]
-        ctrl, eff = quantity_keys([r for _, r in rows]); cont = ctrl == "mean_control"
+        ctrl, eff = quantity_keys([r for _, r in rows], _endpoint()); cont = ctrl in ("mean_control", "rmst_control")
+        cn, en = {"mean_control": ("control mean", "mean difference"), "rmst_control": ("control RMST", "RMST difference")}.get(ctrl, ("p_control", "risk difference"))
         tbl_rows = [[f"{x:g}", fmt_estimate(r["estimates"][ctrl], cont), fmt_estimate(r["estimates"][eff], cont, signed=True),
                      "; ".join(f"{d['name']} {d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", []) or []) or "—",
                      (f"{(r.get('borrowing') or {}).get('weight', {}).get('value'):.3f}" if (r.get('borrowing') or {}).get('weight', {}).get('value') is not None else "—")]
                     for x, r in sorted(rows, key=lambda t: t[0])]
         return ui.div(ui.div(*chips, class_="chips", style="margin:.8rem 0"),
-                      ui.layout_columns(ui.output_ui("sens_plot"), table(tbl_rows, [res["param"], "control mean" if cont else "p_control", "mean difference" if cont else "risk difference", "P(rule)", "weight"], ["num", "num", "num", "", "num"]), col_widths=(8, 4)),
+                      ui.layout_columns(ui.output_ui("sens_plot"), table(tbl_rows, [res["param"], cn, en, "P(rule)", "weight"], ["num", "num", "num", "", "num"]), col_widths=(8, 4)),
                       style="opacity:.55" if stale else None)
 
     @render.ui

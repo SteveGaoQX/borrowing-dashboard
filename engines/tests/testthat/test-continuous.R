@@ -11,8 +11,10 @@ test_that("continuous datasets are validated: n >= 2, finite mean, sd > 0, and c
   expect_match(validate_dataset(cont_dataset(ctl = list(n = 30, x = 10)))$errors, "current.control: n, mean and sd required", all = FALSE)
   expect_match(validate_dataset(cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30))))$errors,
                "historical\\[1\\]: n, mean and sd required", all = FALSE)
-  bad <- cont_dataset(); bad$endpoint$type <- "survival"
-  expect_match(validate_dataset(bad)$errors, "endpoint.type must be 'binary' or 'continuous'", all = FALSE)
+  bad <- cont_dataset(); bad$endpoint$type <- "time_to_event"
+  expect_match(validate_dataset(bad)$errors, "endpoint.type must be 'binary', 'continuous' or 'survival'", all = FALSE)
+  bad$endpoint$type <- "survival"   # survival arms are events and exposure per interval (test-survival.R)
+  expect_match(validate_dataset(bad)$errors, "time_breaks must start at 0", all = FALSE)
   r <- run_configuration(cont_env("NO_BORROW"), cont_dataset(ctl = list(n = 30, mean = 10, sd = -1)))
   expect_equal(r$status, "failed")
 })

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import hashlib
 import json
 import os
 import shutil
@@ -51,9 +52,13 @@ def expand_configurations(plan: dict) -> list[dict]:
     by_id = {c["config_id"]: c for c in configs}
     for s in plan.get("sensitivity", []):
         base = by_id[s["base_config_id"]]
-        for v in s["values"]:
+        for i, v in enumerate(s["values"]):
             c = copy.deepcopy(base)
-            c["config_id"] = f"{base['config_id']}__{s['param']}_{str(v).replace('.', 'p')}"
+            if isinstance(v, (list, dict)):   # e.g. one value per interval: a short, file- and Slurm-safe id; the label keeps the value
+                tag = f"v{i + 1}_{hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()[:8]}"
+            else:
+                tag = str(v).replace('.', 'p')
+            c["config_id"] = f"{base['config_id']}__{s['param']}_{tag}"
             c["role"] = "sensitivity"
             c["params"] = dict(base.get("params", {}), **{s["param"]: v})
             c["label"] = f"{base['label']} ({s['param']} = {v})"
@@ -77,7 +82,7 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
     if blocking:
         raise ExecutionRefused("gate: plan has blocking missing specifications: " + "; ".join(m["field"] for m in blocking))
     endpoint = dataset["endpoint"]["type"]
-    mismatch = estimand_endpoint_issues(plan, endpoint)
+    mismatch = estimand_endpoint_issues(plan, endpoint, dataset)
     if mismatch:
         raise ExecutionRefused("gate: estimand does not match the dataset's endpoint: " + "; ".join(mismatch))
     for c in expand_configurations(plan):
@@ -89,7 +94,12 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
                 raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id} with status {m.status}; not executable")
         if endpoint not in m.endpoints:
             raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id}, which has no {endpoint} engine")
-        register.validate_params(m.method_id, c.get("params"), endpoint)
+        full = register.validate_params(m.method_id, c.get("params"), endpoint)
+        if endpoint == "survival":
+            from ..survival import survival_param_issues
+            issues = survival_param_issues(m.method_id, full, dataset, plan["execution"]["n_draws"])
+            if issues:
+                raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
     return notes
 
 

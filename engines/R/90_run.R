@@ -15,6 +15,16 @@ check_continuous_engine <- function(method_id, params) {
     stop(sprintf("%s engine '%s' has no continuous-endpoint path; use engine '%s'", method_id, params$engine, paste(ok, collapse = "' or '")), call. = FALSE)
   invisible(TRUE)
 }
+# Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
+# survival data only.
+SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX")
+SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX")
+
+check_survival_engine <- function(method_id, params) {
+  if (!(method_id %in% SURVIVAL_METHODS))
+    stop(sprintf("method '%s' has no engine for a survival endpoint yet (survival: %s)", method_id, paste(SURVIVAL_METHODS, collapse = ", ")), call. = FALSE)
+  invisible(TRUE)
+}
 run_configuration <- function(envelope, dataset) {
   cfg <- envelope$config
   est <- envelope$estimand
@@ -29,6 +39,8 @@ run_configuration <- function(envelope, dataset) {
       # dataset-level warnings belong to the dataset view; keep only engine warnings on the result
       params <- cfg$params %||% list()
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
+      if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
+      else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)
       out <- switch(cfg$method_id,
         NO_BORROW = engine_pp_fixed_analytic(dataset, list(a0 = 0), est, exec, rules),
         FULL_POOL = engine_pp_fixed_analytic(dataset, list(a0 = 1), est, exec, rules),
@@ -42,6 +54,7 @@ run_configuration <- function(envelope, dataset) {
           NPP = engine_npp_npp(dataset, params, est, exec, rules),
           stop("unknown engine for NPP")),
         RMAP = engine_rmap_rbest(dataset, params, est, exec, rules),
+        SURV_EXNEX = engine_surv_exnex(dataset, params, est, exec, rules),
         SAM = engine_sam_samprior(dataset, params, est, exec, rules),
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
         PS_SAM = engine_ps_sam(dataset, params, est, exec, rules),
@@ -63,11 +76,14 @@ run_configuration <- function(envelope, dataset) {
     # NO_BORROW ignores historical data by construction; say so explicitly.
     if (identical(cfg$method_id, "NO_BORROW")) res$borrowing$weight <- list(value = 0, definition = "none", note = "historical data not used")
     # Common currency across methods (21_comparison_metrics.R): ELIR ESS of the effective control prior and the
-    # prior-predictive tail of the current control count (binary) or mean (continuous). Absent when the engine has no
-    # mixture effective prior (Beta for binary, normal for continuous).
-    cmp <- tryCatch((if (is_continuous(dataset)) comparison_block_normal else comparison_block)(res$borrowing %||% list(), dataset, est), error = function(e) {
+    # prior-predictive tail of the current control count (binary), mean (continuous) or total events (survival, with the ENE
+    # and the borrowed events; 25_survival.R). Absent when the engine has no mixture effective prior (Beta for binary,
+    # normal for continuous, Gamma or normal-on-the-log-hazard per interval for survival).
+    cmp <- tryCatch(if (is_survival(dataset)) comparison_block_survival(res$borrowing %||% list(), dataset, est, exec)
+                    else (if (is_continuous(dataset)) comparison_block_normal else comparison_block)(res$borrowing %||% list(), dataset, est), error = function(e) {
       warns <<- c(warns, paste("comparison metrics not computed:", conditionMessage(e))); NULL })
     if (!is.null(cmp)) res$borrowing$comparison <- cmp
+    res$borrowing$survival_ene <- NULL; res$borrowing$survival_prior_predictive <- NULL   # engine-internal inputs of the survival block
   }
   result <- list(
     schema_version = "0.1",
@@ -81,6 +97,7 @@ run_configuration <- function(envelope, dataset) {
     decision_probabilities = res$decision_probabilities %||% list(),
     frequentist_decisions = res$frequentist_decisions,
     borrowing = res$borrowing,
+    survival = res$survival,
     warnings = I(unique(c(warns, res$warnings))),
     provenance = list(
       data_hash = envelope$data_hash %||% "unknown",
@@ -91,8 +108,9 @@ run_configuration <- function(envelope, dataset) {
       package_versions = package_versions(),
       timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
       runtime_s = as.numeric(difftime(Sys.time(), t0, units = "secs")),
-      mc_se_mean_risk_difference = if (!is_continuous(dataset)) res$mc_se_mean_rd,
-      mc_se_mean_difference = if (is_continuous(dataset)) res$mc_se_mean_rd))
+      mc_se_mean_risk_difference = if (endpoint_type(dataset) == "binary") res$mc_se_mean_rd,
+      mc_se_mean_difference = if (is_continuous(dataset)) res$mc_se_mean_rd,
+      mc_se_mean_rmst_difference = if (is_survival(dataset)) res$mc_se_mean_rd))
   result$provenance <- result$provenance[!vapply(result$provenance, is.null, logical(1))]
   result[!vapply(result, is.null, logical(1))]
 }

@@ -61,7 +61,7 @@
   "endpoint_gaps": {
     "binary": "代码有：普通 BHM（贝叶斯分层模型）可以用 RBesT、hdbayes 或 OncoBayes2（把所有层的可交换先验概率 p_EX 设为 1），EXNEX（每个层以一定先验概率可交换，否则用自己的弱信息先验）有 OncoBayes2、bhmbasket 和 exnexstan 三个实现。缺的是验证：还没有对照 2016 年 EXNEX 论文（Neuenschwander et al. 2016）复现过，而且 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 BHM_EXNEX 是 deferred（暂缓），不能在 dashboard 上运行。",
     "continuous": "普通 BHM（贝叶斯分层模型）有代码，RBesT、hdbayes 和 historicalborrow 都能做。但三个 EXNEX 候选包都没有正态结局的版本，按 review 表，EXNEX（每个层以一定先验概率可交换，否则用自己的弱信息先验）的正态版只有一篇 arXiv 论文、没有代码，所以 continuous 的 EXNEX 是缺口。",
-    "survival": "按区间做的 EXNEX（在 PWE 即分段指数模型里，每个时间区间的对数风险各自做“可交换/不可交换”混合）只有 Roychoudhury & Neuenschwander 2020 的 BUGS 代码，需要移植；它和 A5 的 PWE robust MAP（MAP 先验混入一个 vague 成分）是同一份代码，所以本行不单独列待办，由 A5 的移植一并完成（工作计划编号 T5-5）。hdbayes 有 PWE 的 BHM（贝叶斯分层模型），但它让各区间的基线风险相互独立，等于对基线风险什么也没借。"
+    "survival": "无缺口（2026-10-27 起）：逐区间 EXNEX（在 PWE 即分段指数模型里，当前对照在每个时间区间各自以一定先验概率与历史研究可交换，否则用自己的弱信息先验）已经接进平台，方法编号 SURV_EXNEX（register 里 1.0，ready，只做 survival）。代码是 Jiayue 的 survborrowpaper 0.1.1 的 JAGS 核心，原样放进 engines/R/26_survborrowpaper_core.R，只加了一个可选的治疗组（比例风险，用来算 log HR）。通过平台 engine 复现了 RN2020（Roychoudhury & Neuenschwander 2020）期刊版 Table 2：每年生存率的后验中位数 0.743 / 0.528 / 0.447 / 0.425（原文 0.74 / 0.53 / 0.45 / 0.44），中位生存 2.51 年（原文 2.51）；先验 ENE（有效事件数，即生存终点的 ESS）27.8（核对报告 28.1），后验 ENE 78.6（核对报告 79.1，原文 76），借到的事件数 8.9（后验 ENE 减去只用当前对照、同样时间结构的 STRAT 的 69.7）。注意本行的 method_id 仍是 BHM_EXNEX（二元终点的 EXNEX，暂缓），生存版的编号是 SURV_EXNEX。"
   },
   "todos": {
     "binary": [
@@ -72,17 +72,19 @@
     "continuous": [
       "做三方 BHM（贝叶斯分层模型）一致性检查：同一份 continuous 数据分别用 RBesT gMAP、hdbayes glm.bhm 和 historicalborrow 拟合普通 BHM，写好脚本和模型对应表、解释各实现之间的差异就算完成（工作计划 T3 里 A7 BHM 这一项）。historicalborrow 用 JAGS（做 MCMC 抽样的软件），在这台 Mac（Steve 的 MacBook）上能跑；hdbayes 需要 CmdStan（Stan 的命令行编译运行环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
     ],
-    "survival": [],
+    "survival": [
+      "生存终点的 OC（重复模拟的一类错误、功效、覆盖率）还没做：每个方法要对照它自己的真值，每个重复里 t* 的取法也要先定下来；做完后把结果放进 examples/oc_full/ 并写进 docs/design/SURVIVAL_ENDPOINT.md 的 Deferred 一节。"
+    ],
     "general": [
       "决定 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 BHM_EXNEX 的状态，它现在是 deferred（暂缓）。要定的是平台是否只在 Family B 场景里提供 EXNEX：Family B 指只有一个外部研究整体偏移（“被污染”）的冲突场景，只有 EXNEX 这类允许历史研究“脱离”整体的方法有对应机制，结果单独报告、不并入方法排名（review §T4）。决定写进 register 就算完成。"
     ]
   },
   "updated": "2026-10-27",
-  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
+  "updated_by": "Claude（生存终点第一批接进 dashboard，2026-10-27）",
   "validation_by_endpoint": {
     "binary": "used, unchecked: OncoBayes2, bhmbasket and RBesT agree on the smoke example (no tolerance, no reference)",
     "continuous": "used, unchecked: RWD_lang two-group BHM (map.stan), in-house Stan, no reference check",
-    "survival": "not run: Roychoudhury & Neuenschwander 2020 BUGS code (port needed)"
+    "survival": "validated (check): SURV_EXNEX (survborrowpaper 0.1.1 core, vendored) reproduces RN2020 Table 2 and the review's ENE through the platform engine (engines test-survival-exnex.R, Rockfish, 2026-10-27); review 2026-10-27: an independent Stan model agrees with the JAGS fits"
   },
   "own_project_use": [
     {

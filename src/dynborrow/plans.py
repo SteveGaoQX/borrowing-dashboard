@@ -16,7 +16,10 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
     Binary: rates and the risk difference with Beta(1, 1) priors; clinical_margin defaults to 0.15. Continuous
     (docs/design/CONTINUOUS_ENDPOINT.md): means and the mean difference with flat normal priors N(0, (100 sigma_ref)^2),
     sigma_ref = current-control sd; clinical_margin defaults to half of sigma_ref; PS-SAM keeps its own default
-    delta, 0.2 sigma_ref."""
+    delta, 0.2 sigma_ref. Survival (docs/design/SURVIVAL_ENDPOINT.md): anchors, the fixed power prior and SURV_EXNEX on the
+    RMST at the default t*, Gamma(0.001, 0.001) hazard priors, the marginal log HR as a secondary quantity."""
+    if dataset["endpoint"]["type"] == "survival":
+        return _example_plan_survival(dataset, a0, seed, n_draws, plan_id, request_text, include_sensitivity, status, dataset_dir)
     if dataset["endpoint"]["type"] == "continuous":
         return _example_plan_continuous(dataset, clinical_margin, a0, robust_weight, seed, n_draws, plan_id, request_text,
                                         include_sensitivity, status, dataset_dir)
@@ -110,3 +113,42 @@ def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: f
         "agent": {"backend": "none", "model": "deterministic example", "prompt_version": "n/a"},
     }
 
+
+
+# vague Gamma prior of every interval hazard (shape 0.001: worth 0.001 events per interval; rate in exposure units)
+SURVIVAL_VAGUE_PRIOR = {"dist": "gamma", "shape": 0.001, "rate": 0.001}
+
+
+def _example_plan_survival(dataset: dict, a0: float, seed: int, n_draws: int, plan_id: str | None, request_text: str | None,
+                           include_sensitivity: bool, status: str, dataset_dir: Path | None) -> dict:
+    has_hist = bool(dataset.get("historical"))
+    cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "No borrowing",
+             "rationale": "Current control data only (vague Gamma hazards); reference for every borrowing result."}]
+    if has_hist:
+        cfgs += [
+            {"config_id": "full_pool", "method_id": "FULL_POOL", "role": "anchor_full_pooling", "params": {}, "label": "Full pooling",
+             "rationale": "Historical controls' events and exposure added to the current control's in every interval (a0 = 1)."},
+            {"config_id": f"pp_a0_{a0}", "method_id": "PP_FIXED", "role": "primary", "params": {"a0": a0}, "label": f"Power prior a0 = {a0}",
+             "rationale": "Fixed discount of the historical interval likelihoods, chosen before seeing the current data."},
+        ]
+        if len(dataset["endpoint"]["time_breaks"]) >= 3:
+            cfgs.append({"config_id": "surv_exnex", "method_id": "SURV_EXNEX", "role": "comparator", "params": {"ex_probability": 0.5},
+                         "label": "Survival EXNEX (ex_probability = 0.5)",
+                         "rationale": "Interval-specific exchangeability (RN2020): borrowing stops in the intervals where the current control conflicts; documented defaults (NEX centre = MAP prior mean, NEX sd 1, RN2020 hyperpriors)."})
+    higher = dataset["endpoint"].get("direction", "higher_is_better") == "higher_is_better"
+    return {
+        "schema_version": "0.1", "plan_id": plan_id or f"example-{dataset['dataset_id']}",
+        "request": {"text": request_text or "Example plan: compare the executable borrowing methods against the anchors on the RMST difference at the default t*.",
+                    "received_at": dt.datetime.now().isoformat(timespec="seconds")},
+        "dataset_ref": {"dataset_id": dataset["dataset_id"], "data_hash": dataset_hash(dataset, dataset_dir)},
+        "estimand": {"quantities": ["rmst_control", "rmst_treatment", "rmst_difference", "survival_control", "survival_treatment", "log_hr"],
+                     "treatment_prior": dict(SURVIVAL_VAGUE_PRIOR), "control_vague_prior": dict(SURVIVAL_VAGUE_PRIOR), "clinical_margin": None,
+                     "t_star": None, "log_hr_prior": {"dist": "normal", "mean": 0, "sd": 10}},
+        "configurations": cfgs,
+        "decision_rules": [{"name": "rmst_superiority", "quantity": "rmst_difference", "direction": "greater" if higher else "less", "threshold": 0.0, "probability": 0.975},
+                           {"name": "hazard_reduction", "quantity": "log_hr", "direction": "less" if higher else "greater", "threshold": 0.0}],
+        "sensitivity": ([{"base_config_id": f"pp_a0_{a0}", "param": "a0", "values": [0.25, 0.75]}] if (has_hist and include_sensitivity) else []),
+        "execution": {"seed": seed, "n_draws": n_draws, "credible_level": 0.95},
+        "status": status, "missing_specifications": [], "unsupported_requests": [], "review_questions": [],
+        "agent": {"backend": "none", "model": "deterministic example", "prompt_version": "n/a"},
+    }

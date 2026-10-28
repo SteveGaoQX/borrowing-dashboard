@@ -86,6 +86,7 @@ estimates come from `fitted()`.
 | continuous | RBesT (gaussian), hdbayes, historicalborrow | none of the three candidates (EXNEX-normal paper only on arXiv per review table) | EXNEX continuous code |
 | count | RBesT (poisson), hdbayes | exnexstan (Poisson with exposure; cmdstanr) | needs CmdStan; p_mix bug |
 | survival | hdbayes `pwe/aft/curepwe.bhm` (PWE BHM leaves interval hazards independent) | Roychoudhury & Neuenschwander 2020 BUGS code (per-interval EXNEX) | = A5 T5-5 port |
+| survival (2026-10-27) | — | **in the dashboard as SURV_EXNEX** (ready): Jiayue's survborrowpaper 0.1.1 JAGS core, vendored in `engines/R/26_survborrowpaper_core.R` with an optional treatment arm; RN2020 Table 2 EXNEX reproduced through the engine (yearly survival 0.743 / 0.528 / 0.447 / 0.425, median 2.51 y; prior ENE 27.8, posterior ENE 78.6, borrowed events 8.9 against STRAT) | `docs/design/SURVIVAL_ENDPOINT.md` |
 | covariates | hdbayes, historicalborrow, RBesT (study-level) | none (OncoBayes2 covariate = dose) | EXNEX with covariates (review: real gap) |
 
 ## TODO

@@ -84,6 +84,24 @@
         },
         "mean_difference": {
           "$ref": "#/$defs/summary"
+        },
+        "rmst_control": {
+          "$ref": "#/$defs/summary"
+        },
+        "rmst_treatment": {
+          "$ref": "#/$defs/summary"
+        },
+        "rmst_difference": {
+          "$ref": "#/$defs/summary"
+        },
+        "survival_control": {
+          "$ref": "#/$defs/summary"
+        },
+        "survival_treatment": {
+          "$ref": "#/$defs/summary"
+        },
+        "log_hr": {
+          "$ref": "#/$defs/summary"
         }
       }
     },
@@ -148,7 +166,9 @@
                   "moment",
                   "morita",
                   "historical_n_pooled",
-                  "normal_precision_sigma_ref"
+                  "normal_precision_sigma_ref",
+                  "gamma_shape_events",
+                  "elir_events"
                 ]
               },
               "note": {
@@ -183,7 +203,8 @@
                 "pooling_indicator",
                 "commensurate_tau_posterior_median",
                 "discount_alpha",
-                "none"
+                "none",
+                "exnex_prior_ex_probability"
               ]
             },
             "note": {
@@ -228,6 +249,19 @@
               "sd": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "shape": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "rate": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "interval": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "survival: the time interval (1..K) the component belongs to"
               }
             },
             "oneOf": [
@@ -242,9 +276,15 @@
                   "mean",
                   "sd"
                 ]
+              },
+              {
+                "required": [
+                  "shape",
+                  "rate"
+                ]
               }
             ],
-            "description": "Beta component {weight, a, b} for a binary endpoint, normal component {weight, mean, sd} for a continuous one"
+            "description": "Beta component {weight, a, b} for a binary endpoint, normal component {weight, mean, sd} for a continuous one; survival: per interval, Gamma {weight, shape, rate} on the hazard or normal {weight, mean, sd} on the log hazard, with interval"
           }
         },
         "comparison": {
@@ -252,7 +292,7 @@
             "object",
             "null"
           ],
-          "description": "Common currency across methods (engines/R/21_comparison_metrics.R): ELIR ESS of the effective control prior and Box's prior-predictive tails of the current control count (binary) or mean (continuous). Absent when the engine has no Beta- or normal-mixture effective prior.",
+          "description": "Common currency across methods (engines/R/21_comparison_metrics.R): ELIR ESS of the effective control prior and Box's prior-predictive tails of the current control count (binary), mean (continuous) or total events (survival; ESS in events, the ENE). Absent when the engine has no Beta- or normal-mixture effective prior.",
           "additionalProperties": false,
           "properties": {
             "effective_control_prior_definition": {
@@ -321,6 +361,15 @@
                 },
                 "expected_mean": {
                   "type": "number"
+                },
+                "events_control": {
+                  "type": "number"
+                },
+                "exposure_control": {
+                  "type": "number"
+                },
+                "expected_events": {
+                  "type": "number"
                 }
               },
               "oneOf": [
@@ -335,6 +384,12 @@
                     "mean_control",
                     "se_control"
                   ]
+                },
+                {
+                  "required": [
+                    "events_control",
+                    "exposure_control"
+                  ]
                 }
               ]
             },
@@ -347,6 +402,35 @@
             "sigma_ref": {
               "type": "number",
               "description": "continuous endpoint: reference SD (the current-control sd); every continuous ESS is in units of patients with this SD"
+            },
+            "historical_events_total": {
+              "type": "number",
+              "description": "survival: events in all historical studies"
+            },
+            "ene_unit": {
+              "const": "events"
+            },
+            "prior_ene_by_interval": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "survival: ENE of the effective control prior in each interval"
+            },
+            "posterior_ene": {
+              "type": "number",
+              "description": "survival: ENE of the control posterior (sum over intervals)"
+            },
+            "reference_posterior_ene": {
+              "type": "number",
+              "description": "survival: ENE of the no-borrowing reference posterior (see borrowed_events_reference)"
+            },
+            "borrowed_events": {
+              "type": "number",
+              "description": "survival: posterior_ene - reference_posterior_ene"
+            },
+            "borrowed_events_reference": {
+              "type": "string"
             }
           }
         }
@@ -428,6 +512,13 @@
             "string",
             "null"
           ]
+        },
+        "mc_se_mean_rmst_difference": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Monte Carlo SE of the posterior mean of rmst_difference (survival endpoint)"
         }
       }
     },
@@ -474,6 +565,144 @@
           },
           "test": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "survival": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "survival endpoint: the horizon t* of the RMST and survival estimands, the time axis, the log-HR label and posterior survival curves",
+      "required": [
+        "t_star",
+        "t_star_source",
+        "time_breaks",
+        "log_hr"
+      ],
+      "properties": {
+        "t_star": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "t_star_source": {
+          "type": "string"
+        },
+        "time_unit": {
+          "type": "string"
+        },
+        "time_breaks": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "n_draws": {
+          "type": "integer"
+        },
+        "log_hr": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "computed",
+            "label"
+          ],
+          "properties": {
+            "computed": {
+              "type": "boolean"
+            },
+            "label": {
+              "enum": [
+                "marginal",
+                "conditional"
+              ]
+            },
+            "definition": {
+              "type": "string"
+            },
+            "prior": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          }
+        },
+        "curves": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "time",
+            "control",
+            "treatment"
+          ],
+          "properties": {
+            "time": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "level": {
+              "type": "number"
+            },
+            "control": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "median",
+                "lower",
+                "upper"
+              ],
+              "properties": {
+                "median": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "lower": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "upper": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "treatment": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "median",
+                "lower",
+                "upper"
+              ],
+              "properties": {
+                "median": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "lower": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "upper": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
           }
         }
       }
