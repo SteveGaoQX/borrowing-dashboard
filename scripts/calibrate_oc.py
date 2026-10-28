@@ -6,7 +6,8 @@ history, current-control size and method, the setting chosen is the one with the
 0.4 SD) among the settings that meet the criterion; no_borrow is the baseline. The selection uses the same replicates as
 the reported power (2,000 per cell), so the chosen power is slightly optimistic; the MC SEs are reported.
 Reads examples/oc_full/<grid>/oc_summary.csv (scripts/collect_oc.py on the --calibration bundle of
-scripts/make_oc_grid_continuous.py) and writes <grid>/calibration.csv.
+scripts/make_oc_grid_continuous.py) and writes <grid>/calibration.csv (Steve's criterion; another --cap / --drift writes
+calibration_cap<cap>_drift<drift>.csv, a sensitivity check, so the committed file is never overwritten).
 Usage: python scripts/calibrate_oc.py [continuous_calib_v1] [--cap 0.05] [--drift 0.5]"""
 import argparse
 import pandas as pd
@@ -54,13 +55,14 @@ def main():
     a = ap.parse_args()
     dest = REPO_ROOT / "examples" / "oc_full" / a.grid
     chosen = calibrate(pd.read_csv(dest / "oc_summary.csv"), a.cap, a.drift)
-    chosen.to_csv(dest / "calibration.csv", index=False)
+    name = "calibration.csv" if (a.cap, a.drift) == (0.05, 0.5) else f"calibration_cap{a.cap:g}_drift{a.drift:g}.csv"
+    chosen.to_csv(dest / name, index=False)
     pd.set_option("display.width", 200)
     for (h, n), sub in chosen.groupby(["history", "n_control"], sort=False):
         print(f"\n{h}, n_c = {n}: settings with the largest type I error over |drift| <= {a.drift} SD at most {a.cap}; the highest power at drift 0")
         print(sub[["method", "config", "max_type1", "max_type1_drift", "power_drift0", "power_mc_se", "power_gain_vs_no_borrow", "settings_meeting_cap"]]
               .to_string(index=False, float_format=lambda x: f"{x:.3f}"))
-    print(f"\nwrote {(dest / 'calibration.csv').relative_to(REPO_ROOT)}")
+    print(f"\nwrote {(dest / name).relative_to(REPO_ROOT)}")
 
 
 if __name__ == "__main__":

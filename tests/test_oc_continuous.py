@@ -159,7 +159,7 @@ def test_calibration_bundle_and_selection(tmp_path):
     assert len(specs) == 4 * 9 * 2 * 2 and all(abs(s["design"]["hist_shift_sd"]) <= 0.5 for s in specs)
     assert all(s["current_sd"] == "sampled" and s["design"]["calibration"] for s in specs)
     ids = [c["config_id"] for c in specs[0]["configurations"]]
-    assert ids[0] == "no_borrow" and len(ids) == len(set(ids)) == 46
+    assert ids[0] == "no_borrow" and len(ids) == len(set(ids)) == 57
     assert {c["method_id"] for c in specs[0]["configurations"]} == {"NO_BORROW", "PP_FIXED", "RMAP", "SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE"}
     # the selection: the highest power at drift 0 among the settings whose largest type I error over |drift| <= 0.5 is <= cap
     cal = _script("calibrate_oc")
