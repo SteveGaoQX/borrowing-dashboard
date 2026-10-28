@@ -85,12 +85,16 @@ def calibration_configurations(sigma: float) -> list:
     a prior mean of T current-control patients' worth of precision between the control and the external means. The ends of the
     power-prior, test-then-pool, discount and NPP ladders (a0 0.002 / 0.005, alpha 0.8-0.95, scale 1.5-5, b 300 / 1000) were added
     after the first calibration run, where no setting of those methods met the cap on some histories; run with --configs and
-    merged (collect_oc.py --add). SAM (LRT weight) has no setting that reaches it: as delta -> 0 its weight tends to 1/2."""
+    merged (collect_oc.py --add). SAM's LRT weight has no delta that reaches it (as delta -> 0 the weight tends to 1/2),
+    so its prior odds were opened (Steve, 2026-10-28): delta x prior odds below 1 (SAMprior's PPR weight, w = 1 / (1 + R / odds),
+    which tends to odds / (1 + odds)), 16 settings run with --configs and merged the same way."""
     cfg = lambda cid, mid, params: {"config_id": cid, "method_id": mid, "params": params}
     out = [cfg("no_borrow", "NO_BORROW", {})]
     out += [cfg(f"pp_a0_{a}", "PP_FIXED", {"a0": a}) for a in (0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5)]
     out += [cfg(f"rmap_w{w}", "RMAP", {"robust_weight": w, "tau_prior": {"dist": "HalfNormal", "scale": round(sigma / 2, 10)}}) for w in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9)]
     out += [cfg(f"sam_d{d}sd", "SAM", {"delta": round(d * sigma, 10), "informative_prior": "pooled_normal"}) for d in (0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5)]
+    out += [cfg(f"sam_d{d}sd_q{q}", "SAM", {"delta": round(d * sigma, 10), "informative_prior": "pooled_normal", "prior_odds": q})
+            for d in (0.1, 0.2, 0.35, 0.5) for q in (0.3, 0.1, 0.03, 0.01)]
     out += [cfg(f"ttp_a{a}", "TEST_THEN_POOL", {"alpha_test": a}) for a in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8, 0.9, 0.95)]
     out += [cfg(f"discount_scale{s}", "DISCOUNT_PRIOR", {"discount_function": "weibull", "alpha_max": 1, "weibull_scale": s}) for s in (0.135, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 5.0)]
     out += [cfg(f"npp_b{b}", "NPP", {"a0_prior": {"dist": "beta", "a": 1, "b": b}}) for b in (1, 2, 5, 10, 30, 100, 300, 1000)]

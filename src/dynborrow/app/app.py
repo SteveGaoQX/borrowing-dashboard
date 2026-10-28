@@ -1074,7 +1074,7 @@ def server(input, output, session):
                      table(rows, ["method", "chosen setting", "largest type I error (drift)", "power at drift 0", "gain vs no borrowing", "meets the cap"],
                            ["", "", "num", "num", "num", ""]),
                      ui.p(f"{OC_C_HISTORIES[input.oc_c_history()]}, n_c = {input.oc_c_nc()}, effect 0.4 SD, threshold 0.975, 2,000 replicates per cell. Each method's hyperparameter was varied over a ladder "
-                          "(a0, robust weight, SAM delta, test level, discount scale, NPP prior, commensurate tau prior); the chosen setting has the highest power among those meeting the cap. "
+                          "(a0, robust weight, SAM delta and prior odds, test level, discount scale, NPP prior, commensurate tau prior); the chosen setting has the highest power among those meeting the cap. "
                           "Selection and power use the same replicates, so the chosen power is slightly optimistic.", class_="meta", style="margin-top:.5rem"))
 
     @render.ui

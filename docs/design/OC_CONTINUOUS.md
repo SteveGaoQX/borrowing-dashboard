@@ -129,7 +129,7 @@ sbatch --wrap "source rockfish/env.sh; cd engines; Rscript exec/prefit_map.R --s
 sbatch --array=1-65%65 --export=ALL,SPECS=<job>/specs/specs.jsonl,OUT_DIR=<job>,PER_TASK=4,MAP_CACHE=<job>/map_cache.rds rockfish/oc_bundle.slurm
 python scripts/collect_oc.py continuous_v1 --host local --remote <job>   # on Rockfish (from the laptop: --host rockfish);
                                                                       # examples/oc_full/continuous_v1: CSV, archive, map_priors.json, figures
-# the matched-type-I comparison (section 9): 144 specs, 57 configurations, drifts within +-0.5 SD
+# the matched-type-I comparison (section 9): 144 specs, 73 configurations, drifts within +-0.5 SD
 python scripts/make_oc_grid_continuous.py --calibration --out <job3>/specs
 # prefit and array as above (PER_TASK=2, 72 tasks), then
 python scripts/collect_oc.py continuous_calib_v1 --host local --remote <job3>
@@ -151,16 +151,16 @@ moderate drift and grows with n_c, robust MAP's sits further out and shrinks wit
 prior and the normalized power prior keep most of full pooling's power under agreement but let the most through at
 moderate drift (largest type I error 0.23-0.42), and the commensurate prior behaves like robust MAP; the shape of
 the history (heterogeneous, a single study) changes only robust MAP; at drift 0 every number is conditional on a history that happens to equal the truth, so static borrowing is
-conservative there. Tuned to a largest type I error of at most 0.05 within +-0.5 SD (section 9), every method except
-SAM can meet the cap, but only close to no borrowing: the power gain at drift 0 is +0.006 to +0.082.
+conservative there. Tuned to a largest type I error of at most 0.05 within +-0.5 SD (section 9), every method can meet the
+cap (SAM only once its prior odds are lowered), but only close to no borrowing: the power gain at drift 0 is +0.006 to
++0.082.
 
 ## 7. Not covered here
 
 PSCL and the other covariate methods (participant-level data; Steve, 2026-10-27: simulate covariates and compare the
 covariate methods only with each other, the summary-level methods only with each other); unequal historical and current
-SDs (Steve: parked, very low priority); a fixed-history binary grid (Steve: not now); SAM with a tunable prior odds or
-the posterior-probability weight (the continuous engine fixes LRT and prior odds 1, so SAM has no setting that meets
-the calibrated cap).
+SDs (Steve: parked, very low priority); a fixed-history binary grid (Steve: not now); binary SAM's prior odds (exposed for the
+continuous endpoint only, 2026-10-28).
 
 ## 8. Review record: three self-checks, three rounds with Codex
 
@@ -300,15 +300,16 @@ explanation to Steve, that matching 2.5% at drift 0 has "almost no borrowing" as
 methods but not for SAM; Codex corrected it in review.) A cap over a window of drifts makes each method pay where
 borrowing hurts, at moderate drift; Steve chose it.
 
-Ladders (`scripts/make_oc_grid_continuous.py --calibration`, 57 configurations, the drifts within +-0.5 SD only; the first
-run had 46, and the ends marked * were added in a second run with the same seeds, merged, after no setting of those
-methods met the cap on some histories):
+Ladders (`scripts/make_oc_grid_continuous.py --calibration`, 73 configurations, the drifts within +-0.5 SD only; the first
+run had 46, the ends marked * were added in a second run with the same seeds, merged, after no setting of those
+methods met the cap on some histories, and the SAM prior-odds settings (**) in a third, 2026-10-28):
 
 | method | hyperparameter | values | direction |
 |---|---|---|---|
 | power prior | a0 | 0.002*, 0.005*, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5 | larger = more borrowing |
 | robust MAP | robust weight w (tau ~ HN(sigma / 2)) | 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9 | larger = less borrowing |
-| SAM | margin delta, in SDs | 0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5 | larger = more borrowing |
+| SAM | margin delta, in SDs (likelihood-ratio weight, prior odds 1) | 0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5 | larger = more borrowing |
+| SAM | delta x prior odds of no conflict (posterior-probability-ratio weight)** | delta 0.1, 0.2, 0.35, 0.5 x odds 0.3, 0.1, 0.03, 0.01 | smaller odds = less borrowing |
 | test-then-pool | test level alpha | 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8*, 0.9*, 0.95* | larger = less pooling |
 | discount prior | Weibull scale (shape 3, alpha_max 1) | 0.135 (default), 0.2, 0.3, 0.5, 0.7, 1.0, 1.5*, 2*, 3*, 5* | larger = less borrowing |
 | normalized power prior | a0 ~ Beta(1, b) | b = 1, 2, 5, 10, 30, 100, 300*, 1000* | larger = less borrowing |
@@ -320,21 +321,26 @@ at drift 0 with the MC SE, the paired gain over no borrowing, and how many setti
 setting meeting the cap is reported with its least-inflated setting, flagged. The Simulations page shows it as
 "Calibrated comparison" for the selected history and n_c.
 
-Result (tables and readings in `docs/EVALUATION.md` §2; Rockfish arrays 32619661 and 32622447, 144 scenarios, 0 failed
-fits of 16,416,000). The cap is demanding at these sizes: the current-control mean of 20 patients has an SE of 0.22 SD,
+Result (tables and readings in `docs/EVALUATION.md` §2; Rockfish arrays 32619661, 32622447 and 32637564, 144 scenarios,
+0 failed fits of 21,024,000). The cap is demanding at these sizes: the current-control mean of 20 patients has an SE of 0.22 SD,
 so a drift of 0.25-0.5 SD is not detectable and any setting that borrows more than a few patients lets more than 5%
 through somewhere in the window. Every method that meets the cap is tuned close to no borrowing (power prior a0 0.005 -
-0.01, robust MAP w 0.5-0.9, test-then-pool alpha 0.8-0.95, discount-prior scale 2-3, NPP b 100-300, commensurate T = 3),
+0.01, robust MAP w 0.5-0.9, SAM prior odds 0.1, test-then-pool alpha 0.8-0.95, discount-prior scale 2-3, NPP b 100-300,
+commensurate T = 3),
 and the paired power gain at drift 0 is +0.006 to +0.058 (n_c = 20) and +0.018 to +0.082 (n_c = 50); the discount prior
-gains the most on the Crohn history and at n_c = 50 (robust MAP on the single study at n_c = 50), test-then-pool on the
-synthetic histories at n_c = 20. SAM with the likelihood-ratio weight meets the cap with no delta: as
-delta -> 0 its weight tends to 1/2 whatever the data, so its largest type I error stays at 0.097-0.116. A cap of 0.10
-(`--cap 0.1`, written to a separate file) roughly doubles to triples the gains (+0.03 to +0.17) and lets SAM in at
-n_c = 20.
+gains the most on the Crohn history, SAM on the synthetic histories at n_c = 50 (+0.069), test-then-pool on the
+synthetic histories at n_c = 20 (+0.046, SAM +0.042). SAM with the likelihood-ratio weight meets the cap with no delta:
+as delta -> 0 its weight tends to 1/2 whatever the data, so its largest type I error stays at 0.097-0.116. Steve
+(2026-10-28) therefore opened its prior odds: the continuous engine takes `prior_odds` (SAM 1.2; absent or 1 = the
+likelihood-ratio weight, so earlier results are unchanged), SAMprior's posterior-probability-ratio weight
+w = 1 / (1 + R / odds), which tends to odds / (1 + odds) as delta -> 0. With odds 0.1 SAM meets the cap on every history
+(delta 0.2 SD at n_c = 20, 0.1 SD at n_c = 50; largest type I error 0.0405-0.0465). A cap of 0.10 (`--cap 0.1`, written
+to a separate file) roughly doubles to triples the gains (+0.03 to +0.19).
 
 
 Caveats: the selection and the reported power use the same 2,000 replicates, so the chosen power is slightly optimistic
-(a selection among up to 10 settings whose powers differ by more than their MC SE of about 0.011 is affected little); the
+(a selection among up to 10 settings whose powers differ by more than their MC SE of about 0.011 is affected little;
+SAM is chosen among 23, with neighbouring settings closer, so its power is the most optimistic); the
 cap is checked at the 9 evaluated drift points, not between them, and with MC SE about 0.005 at 0.05, so a chosen
 setting can sit just above 0.05 between points or in truth; the ladders are coarse (robust MAP's w stops at 0.9);
 every number is conditional on the fixed history.
@@ -351,3 +357,7 @@ from the planned grid, not from the drifts present in the CSV (a whole missing s
 power row stays in the inventory, and each row says whether it met the cap, had none meeting it, or had no complete
 results; the argument against 2.5% at drift 0 corrected (above); the MAP-mean range and run counts updated. All with
 tests in `tests/test_oc_continuous.py`; calibration.csv regenerated, the same settings chosen.
+SAM prior odds (2026-10-28): the engine change against SAMprior's PPR weight to 1e-10, odds 1 identical to the default,
+the delta -> 0 limit odds / (1 + odds) and bad values refused (`engines/tests/testthat/test-continuous.R`), register
+parity (`tests/test_register_engine_parity.py`); the third run merged with the paired no-borrowing reference identical
+to the first two; every non-SAM choice in calibration.csv unchanged to the last digit.

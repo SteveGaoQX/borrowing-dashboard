@@ -58,7 +58,8 @@ Survival comes after continuous; its estimand (which log HR, or RMST) is still o
   always defined. ESS (elir, moment, morita) is `RBesT::ess(sigma = sigma_h)`.
 - **SAM**: informative prior = the pooled normal (precision-weighted historical means) or the MAP mixture; weight
   w = 1 / (1 + R) from SAMprior's summary-data likelihood-ratio test at margin delta with the current-control mean, n
-  and sd (method LRT, prior odds 1); non-informative component = SAMprior's default unit-information prior
+  and sd (method LRT); with `prior_odds` other than 1 (Steve, 2026-10-28) SAMprior's posterior-probability-ratio weight
+  w = 1 / (1 + R / prior_odds), which tends to prior_odds / (1 + prior_odds) as delta -> 0 instead of 1/2; non-informative component = SAMprior's default unit-information prior
   N(theta_h, sigma_h^2) unless `nf_prior` is given. (Binary SAM uses the plan's vague Beta prior instead, which is
   SAMprior's uniform default when it is Beta(1, 1).)
 - **PSCL**: as for binary with `outcome_type = "continuous"`: psrwe's composite-likelihood estimate in each stratum is

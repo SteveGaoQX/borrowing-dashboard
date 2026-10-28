@@ -213,25 +213,24 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   unequal historical and current SDs (parked).
 
 - **Continuous endpoint, methods compared at a matched type I error** (`examples/oc_full/continuous_calib_v1/`,
-  2026-10-27; criterion, ladders and caveats in `docs/design/OC_CONTINUOUS.md` section 9). Steve (2026-10-27): compare the
+  2026-10-27 / 28; criterion, ladders and caveats in `docs/design/OC_CONTINUOUS.md` section 9). Steve (2026-10-27): compare the
   methods after tuning each one's hyperparameter so that its largest type I error over the drifts within +-0.5 SD is at
-  most 0.05 (fixed history, threshold 0.975 unchanged); then compare power at drift 0. 57 settings (the ladders: power
-  prior a0, robust MAP w, SAM delta, test-then-pool alpha, discount-prior Weibull scale, NPP a0 ~ Beta(1, b),
+  most 0.05 (fixed history, threshold 0.975 unchanged); then compare power at drift 0. 73 settings (the ladders: power
+  prior a0, robust MAP w, SAM delta and prior odds, test-then-pool alpha, discount-prior Weibull scale, NPP a0 ~ Beta(1, b),
   commensurate tau ~ Gamma(1, SD^2 / T)) x 4 histories x 9 drifts x n_c 20 / 50 x effect 0 / 0.4 SD = 144 scenarios, 2,000
-  replicates, the same seeds as the main grid; Rockfish arrays 32619661 (46 settings) and 32622447 (11 more at the ends of
-  four ladders, merged with `collect_oc.py --add`), 0 failed fits of 16,416,000; `scripts/calibrate_oc.py` picks the
-  setting, `calibration.csv` holds it with its MC SEs and the paired gain over no borrowing; the Simulations page shows it
-  under the main figure.
+  replicates, the same seeds as the main grid; Rockfish arrays 32619661 (46 settings), 32622447 (11 more at the ends of
+  four ladders) and 32637564 (16 SAM settings with prior odds below 1, Steve 2026-10-28), merged with `collect_oc.py --add`,
+  0 failed fits of 21,024,000; `scripts/calibrate_oc.py` picks the setting, `calibration.csv` holds it with its MC SEs and
+  the paired gain over no borrowing; the Simulations page shows it under the main figure.
 
-  Power at drift 0 (effect 0.4 SD) of the chosen setting; in brackets a method none of whose settings met the cap, with
-  its least-inflated setting and that setting's largest type I error:
+  Power at drift 0 (effect 0.4 SD) of the chosen setting (every method has a setting that meets the cap):
 
   | method | homog. n_c 20 | homog. n_c 50 | heterog. n_c 20 | heterog. n_c 50 | single n_c 20 | single n_c 50 | Crohn n_c 20 | Crohn n_c 50 |
   |---|---|---|---|---|---|---|---|---|
   | no borrowing | 0.317 | 0.631 | 0.317 | 0.631 | 0.317 | 0.631 | 0.330 | 0.637 |
   | power prior | 0.335 (a0 0.01) | 0.648 (a0 0.01) | 0.335 (a0 0.01) | 0.648 (a0 0.01) | 0.335 (a0 0.01) | 0.648 (a0 0.01) | 0.343 (a0 0.005) | 0.676 (a0 0.01) |
   | robust MAP | 0.343 (w 0.9) | 0.674 (w 0.9) | 0.340 (w 0.7) | 0.667 (w 0.5) | 0.344 (w 0.7) | 0.697 (w 0.5) | 0.337 (w 0.9) | 0.702 (w 0.7) |
-  | SAM | (0.477) (delta 0.15) max 0.097 | (0.811) (delta 0.1) max 0.102 | (0.477) (delta 0.15) max 0.097 | (0.811) (delta 0.1) max 0.102 | (0.477) (delta 0.15) max 0.097 | (0.811) (delta 0.1) max 0.102 | (0.499) (delta 0.15) max 0.101 | (0.830) (delta 0.1) max 0.116 |
+  | SAM | 0.358 (delta 0.2, odds 0.1) | 0.700 (delta 0.1, odds 0.1) | 0.358 (delta 0.2, odds 0.1) | 0.700 (delta 0.1, odds 0.1) | 0.358 (delta 0.2, odds 0.1) | 0.700 (delta 0.1, odds 0.1) | 0.368 (delta 0.2, odds 0.1) | 0.696 (delta 0.1, odds 0.1) |
   | test-then-pool | 0.363 (alpha 0.9) | 0.658 (alpha 0.9) | 0.363 (alpha 0.9) | 0.658 (alpha 0.9) | 0.363 (alpha 0.9) | 0.658 (alpha 0.9) | 0.352 (alpha 0.95) | 0.689 (alpha 0.8) |
   | discount prior | 0.348 (scale 3.0) | 0.686 (scale 2.0) | 0.348 (scale 3.0) | 0.686 (scale 2.0) | 0.348 (scale 3.0) | 0.686 (scale 2.0) | 0.388 (scale 3.0) | 0.719 (scale 2.0) |
   | normalized power prior | 0.341 (b 100) | 0.652 (b 100) | 0.341 (b 100) | 0.652 (b 100) | 0.341 (b 100) | 0.652 (b 100) | 0.341 (b 300) | 0.681 (b 100) |
@@ -244,24 +243,27 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   control mean has an SE of 0.22 SD, so a drift of 0.25-0.5 SD cannot be told apart from chance; any setting that
   borrows more lets more than 5% through somewhere in that range;
   (ii) at the cap, the largest gain goes to the discount prior (Weibull scale 2-3, where the default is 0.135) on the
-  Crohn history and at n_c = 50 (+0.055 to +0.082; robust MAP is ahead on the single study at n_c = 50, +0.066 against
-  +0.055), and to test-then-pool (alpha 0.9) on the synthetic histories at n_c = 20 (+0.046 against +0.032 for the
-  discount prior); robust MAP gains +0.006 to +0.028 at n_c = 20 and +0.036 to +0.066 at n_c = 50 (w 0.5-0.9); the power
-  prior (a0 0.005-0.01, i.e. 1.5-7 historical patients), NPP (b 100-300) and the commensurate prior (T = 3) gain +0.01
-  to +0.04 and behave almost identically on the synthetic histories (NPP b = 100 and commensurate T = 3 differ by at most
-  0.0015 in any rejection rate there; on Crohn by up to 0.06); gains differ by more than their paired MC SE (<= 0.006)
-  where these comparisons are made, but the ranking is specific to the cap, the window and the history;
-  (iii) SAM (likelihood-ratio weight) meets the cap with no delta: its largest type I error never falls below 0.097-0.116,
-  because as delta shrinks the weight tends to 1/2 whatever the data, so SAM keeps borrowing half the prior; the
-  least-inflated delta (0.1-0.15 SD) still has power 0.48-0.50 / 0.81-0.83. Meeting a 5% cap would need another SAM
-  hyperparameter (prior odds or the posterior-probability weight, which the continuous engine fixes at 1 and LRT);
+  Crohn history (+0.058 / +0.082), to SAM with prior odds 0.1 on the synthetic histories at n_c = 50 (+0.069, against
+  +0.055 for the discount prior and +0.036 to +0.066 for robust MAP) and to test-then-pool (alpha 0.9) on the synthetic
+  histories at n_c = 20 (+0.046, SAM +0.042, the discount prior +0.032); robust MAP gains +0.006 to +0.028 at n_c = 20
+  and +0.036 to +0.066 at n_c = 50 (w 0.5-0.9); the power prior (a0 0.005-0.01, i.e. 1.5-7 historical patients), NPP
+  (b 100-300) and the commensurate prior (T = 3) gain +0.01 to +0.04 and behave almost identically on the synthetic
+  histories (NPP b = 100 and commensurate T = 3 differ by at most 0.0015 in any rejection rate there; on Crohn by up to
+  0.06); neighbouring gains (e.g. SAM +0.069 and robust MAP +0.066 on the single study at n_c = 50) are within Monte Carlo
+  error of each other, and the ranking is specific to the cap, the window and the history;
+  (iii) SAM needs its prior odds: with the likelihood-ratio weight (odds 1, the default) no delta meets the cap, because
+  as delta shrinks the weight tends to 1/2 whatever the data (largest type I error at least 0.097-0.116); with the prior
+  odds of no conflict lowered (Steve, 2026-10-28; SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / odds),
+  which tends to odds / (1 + odds)), odds 0.1 meets it everywhere (delta 0.2 SD at n_c = 20, 0.1 SD at n_c = 50; largest
+  type I error 0.0405-0.0465), and 9 / 6 of the 16 odds settings meet it at n_c = 20 / 50 on every history;
   (iv) the comparison depends on the cap: at 0.10 (`python scripts/calibrate_oc.py --cap 0.1`, not committed) the gains
-  are +0.03 to +0.17 at n_c = 20 and +0.04 to +0.16 at n_c = 50, SAM meets it at n_c = 20 on the synthetic histories
-  (delta 0.25 SD, gain +0.17), test-then-pool and the discount prior gain +0.08 to +0.15 and robust MAP up to +0.16 at
-  n_c = 50; with the window narrowed to +-0.25 SD and the cap at 0.05, the gains are +0.02 to +0.09;
-  (v) selection and reported power use the same replicates (slightly optimistic), the cap is checked at the 9 drift points
-  only, and every number is conditional on the fixed history; the ladders are coarse (robust MAP w stops at 0.9, so on
-  the Crohn history with n_c = 20 only w = 0.9 qualifies).
+  are +0.03 to +0.19 at n_c = 20 and +0.04 to +0.16 at n_c = 50; SAM gains the most on the synthetic histories at
+  n_c = 20 (+0.19, delta 0.5 SD, odds 0.3) and on Crohn at n_c = 50 (+0.14), test-then-pool and the discount prior
+  +0.08 to +0.15, robust MAP up to +0.16 at n_c = 50; with the window narrowed to +-0.25 SD and the cap at 0.05, the gains
+  are +0.02 to +0.09;
+  (v) selection and reported power use the same replicates (slightly optimistic, most for SAM, chosen among 23
+  settings), the cap is checked at the 9 drift points only, and every number is conditional on the fixed history; the
+  ladders are coarse (robust MAP w stops at 0.9, so on the Crohn history with n_c = 20 only w = 0.9 qualifies).
 
 
 ## 3. Agent reliability
