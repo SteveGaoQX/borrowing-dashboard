@@ -53,7 +53,7 @@
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上用 psrwe 3.2-2 跑了 smoke_test.R，结果正常。数据是 synthetic_pscl_imbalanced_v1（协变量不平衡的合成 binary 数据：100 个治疗、50 个当前对照、300 个外部对照）：不借用（A=0）时对照组率 0.4400、SE（标准误）0.0681，借 A=40 时对照组率 0.4195、SE 0.0436，风险差 0.1197，所有数和独立参考实现 pscl_reference 相差最多 4.2e-17。同一天还在这台 Mac 上重跑了 engines 的整个测试文件 test-pscl.R：418 个检查，0 个失败。只跑了 binary，continuous 没跑，因为平台引擎目前只做 binary。"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "整体是 validated：binary 和 continuous 都有记录在案的核对。binary 是 validated (check)，即用独立实现核对过：engines/tests/testthat/test-pscl.R 里平台的 psrwe 适配器和独立参考实现 pscl_reference 对到 1e-12，A = 0 和只有一层这两个退化情形对到 1e-14，另外 examples/oc_demo_pscl/FINDINGS.md 做了 5 个场景、每个 1000 次重复的 OC（operating characteristics，即一类错误、power 等模拟性质）研究。这些证据只覆盖 binary。continuous 是 validated (check + package)：2026-10-26 平台的 PSCL 引擎和独立参考实现 pscl_reference 都加上了 continuous（psrwe_compl 的 outcome_type = continuous；没有借用的层里 SE 用样本标准差除以根号 n），engines 测试 test-continuous.R 在 continuous 合成数据 synthetic_pscl_continuous_imbalanced_v1 上、2 种借用分配方式 × A ∈ {0, 40, 150}，估计值、SE、Wald 区间端点、每层借用量和 λ 都和参考实现对到 1e-12，A = 0 等于只用当前数据的分层分析；另外方法作者的官方包 psrwe 的 psrwe_compl 也在 RWD_lang 里以标准方式跑过（exp 16、17、22–27，每个格子 1000 个种子；exp 18–21 没有调用复合似然，exp 1 是只跑 2 个种子的概念验证；2026-10-27 在 Rockfish 上核实）。2026-10-28 补了 continuous 的模拟：按 Steve 的标准（固定历史数据，漂移在 ±0.5 SD 以内时最大一类错误不超过 5%）和 PS-SAM 做对齐比较，binary 和 continuous 各两种固定历史，每格 2000 次重复（examples/oc_full/covariate_calib_v1/FINDINGS.md）。PSCL 在四种历史上都选 A = 5（借约 5 个外部病人的信息量），校准时最大一类错误 0.0400 到 0.0460；换新数据重跑是 0.0440 到 0.0520，其中 binary 的 0.0505 和 0.0520 比 0.05 高不到一个 MC 标准误，既不能说真的超标，也不能说确认达标。power 比不借用高 0.03 到 0.05；A = 10 就超标（0.0660 到 0.0775）。continuous 上每 2000 次有 1 次算不出标准误（某一层只有 1 个治疗组病人），这时按“没拒绝”算。",
+  "validation_evidence": "整体是 validated：binary 和 continuous 都有记录在案的核对。binary 是 validated (check)，即用独立实现核对过：engines/tests/testthat/test-pscl.R 里平台的 psrwe 适配器和独立参考实现 pscl_reference 对到 1e-12，A = 0 和只有一层这两个退化情形对到 1e-14，另外 examples/oc_demo_pscl/FINDINGS.md 做了 5 个场景、每个 1000 次重复的 OC（operating characteristics，即一类错误、power 等模拟性质）研究。这些证据只覆盖 binary。continuous 是 validated (check + package)：2026-10-26 平台的 PSCL 引擎和独立参考实现 pscl_reference 都加上了 continuous（psrwe_compl 的 outcome_type = continuous；没有借用的层里 SE 用样本标准差除以根号 n），engines 测试 test-continuous.R 在 continuous 合成数据 synthetic_pscl_continuous_imbalanced_v1 上、2 种借用分配方式 × A ∈ {0, 40, 150}，估计值、SE、Wald 区间端点、每层借用量和 λ 都和参考实现对到 1e-12，A = 0 等于只用当前数据的分层分析；另外方法作者的官方包 psrwe 的 psrwe_compl 也在 RWD_lang 里以标准方式跑过（exp 16、17、22–27，每个格子 1000 个种子；exp 18–21 没有调用复合似然，exp 1 是只跑 2 个种子的概念验证；2026-10-27 在 Rockfish 上核实）。2026-10-28 补了 continuous 的模拟：按 Steve 的标准（固定历史数据，漂移在 ±0.5 SD 以内时最大一类错误不超过 5%）和 PS-SAM 做对齐比较，binary 和 continuous 各两种固定历史，每格 2000 次重复（examples/oc_full/covariate_calib_v1/FINDINGS.md）。2026-10-29 重跑时借用量加密到 A = 2、3、4……10 每一档，选中 A = 5 到 8（校准时最大一类错误 0.0435 到 0.0500），power 比不借用高 0.03 到 0.07；换新数据重跑时最大一类错误 0.047 到 0.0695，binary 选中的 A = 8 和 A = 6 超过 5%（0.0695 和 0.0575），continuous 选中的没超；这可能受到“按同一批数据挑刚好压线的设置”的影响，一次重跑说明不了影响有多大。A = 10 就超标（0.0660 到 0.0775）。continuous 上每 2000 次有 1 次算不出标准误（某一层只有 1 个治疗组病人），这时按“没拒绝”算。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
@@ -74,8 +74,8 @@
     "survival": [],
     "general": []
   },
-  "updated": "2026-10-28",
-  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）；2026-10-28 continuous 模拟和与 PS-SAM 的对齐比较（Claude，examples/oc_full/covariate_calib_v1）",
+  "updated": "2026-10-29",
+  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）；2026-10-28 continuous 模拟和与 PS-SAM 的对齐比较（Claude，examples/oc_full/covariate_calib_v1）；2026-10-29 加密借用量档位后重跑对齐比较（Claude）",
   "own_project_use": [
     {
       "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",

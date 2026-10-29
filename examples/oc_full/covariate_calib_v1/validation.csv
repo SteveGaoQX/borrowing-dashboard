@@ -1,15 +1,22 @@
 history,method,config,ladder,calibration_status,max_type1_calibration,power_calibration,max_type1_validation,max_type1_drift_validation,max_type1_mc_se,no_decision,power_validation,power_mc_se,power_gain_vs_no_borrow,power_gain_mc_se,code_commit,calibration_commit
-binary_balanced,NO_BORROW,no_borrow,all settings,meets the cap,0.03,0.6,0.032,-0.5,0.00393548,0,0.6125,0.0108937,0.0,0.0,4b33a85,efc2379
-binary_balanced,PSCL,pscl_A5,all settings,meets the cap,0.04,0.647,0.0505,-0.5,0.00489641,0,0.657,0.0106149,0.0445,0.00614644,4b33a85,efc2379
-binary_balanced,PS_SAM,ps_sam_d0.1sd_t10,all settings; delta only (default trim and vague component),no setting met the cap,0.0705,0.7495,0.0765,-0.25,0.00594339,0,0.7585,0.00957021,0.146,0.00832927,4b33a85,efc2379
-binary_imbalanced,NO_BORROW,no_borrow,all settings,meets the cap,0.0325,0.6025,0.0315,-0.5,0.00390562,0,0.609,0.0109114,0.0,0.0,4b33a85,efc2379
-binary_imbalanced,PSCL,pscl_A5,all settings,meets the cap,0.042,0.652,0.052,-0.5,0.00496468,0,0.6605,0.0105887,0.0515,0.00611904,4b33a85,efc2379
-binary_imbalanced,PS_SAM,ps_sam_d0.15sd_t10,all settings; delta only (default trim and vague component),no setting met the cap,0.059,0.754,0.064,-0.125,0.00547284,0,0.76,0.00954987,0.151,0.00803939,4b33a85,efc2379
-continuous_balanced,NO_BORROW,no_borrow,all settings,meets the cap,0.0225,0.656,0.028,-0.5,0.0036889,0,0.662,0.0105772,0.0,0.0,4b33a85,efc2379
-continuous_balanced,PSCL,pscl_A5,all settings,meets the cap,0.046,0.702,0.044,-0.5,0.00458607,0,0.7045,0.0102024,0.0425,0.00680956,4b33a85,efc2379
-continuous_balanced,PS_SAM,ps_sam_d0.1sd_t10_ui,all settings,no setting met the cap,0.0775,0.8185,0.081,-0.25,0.00610078,0,0.8145,0.00869166,0.1525,0.00819484,4b33a85,efc2379
-continuous_balanced,PS_SAM,ps_sam_d0.25sd_t10,delta only (default trim and vague component),no setting met the cap,0.2775,0.91,0.292,-0.25,0.010167,0,0.8975,0.0067821,0.2355,0.00982691,4b33a85,efc2379
-continuous_imbalanced,NO_BORROW,no_borrow,all settings,meets the cap,0.0225,0.656,0.028,-0.5,0.0036889,0,0.662,0.0105772,0.0,0.0,4b33a85,efc2379
-continuous_imbalanced,PSCL,pscl_A5,all settings,meets the cap,0.0435,0.6825,0.047,-0.5,0.00473239,10,0.6925,0.0103185,0.0305,0.00577075,4b33a85,efc2379
-continuous_imbalanced,PS_SAM,ps_sam_d0.15sd_t10_ui,all settings,no setting met the cap,0.0685,0.7975,0.0695,-0.125,0.00568638,0,0.7995,0.00895265,0.1375,0.00770237,4b33a85,efc2379
-continuous_imbalanced,PS_SAM,ps_sam_d0.25sd_t10,delta only (default trim and vague component),no setting met the cap,0.216,0.9075,0.221,-0.25,0.0092779,0,0.894,0.00688346,0.232,0.00954639,4b33a85,efc2379
+binary_balanced,NO_BORROW,no_borrow,all settings; all settings without prior odds (as 2026-10-28),meets the cap,0.03,0.6,0.032,-0.5,0.00393548,0,0.6125,0.0108937,0.0,0.0,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+binary_balanced,PSCL,pscl_A8,all settings; all settings without prior odds (as 2026-10-28),meets the cap,0.05,0.671,0.0695,-0.5,0.00568638,0,0.685,0.0103869,0.0725,0.00653018,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+binary_balanced,PS_SAM,ps_sam_d0.2sd_t10_o0.3,all settings; delta x prior odds (default trim and vague component),meets the cap,0.0495,0.71,0.0555,-0.25,0.00511956,0,0.7235,0.0100012,0.111,0.00716695,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+binary_balanced,PS_SAM,ps_sam_d0.1sd_t10,all settings without prior odds (as 2026-10-28); delta only (default trim and vague component),no setting met the cap,0.0705,0.7495,0.0765,-0.25,0.00594339,0,0.7585,0.00957021,0.146,0.00832927,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+binary_imbalanced,NO_BORROW,no_borrow,all settings; all settings without prior odds (as 2026-10-28),meets the cap,0.0325,0.6025,0.0315,-0.5,0.00390562,0,0.609,0.0109114,0.0,0.0,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+binary_imbalanced,PSCL,pscl_A6,all settings; all settings without prior odds (as 2026-10-28),meets the cap,0.0475,0.66,0.0575,-0.5,0.00520547,0,0.671,0.0105062,0.062,0.00644971,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+binary_imbalanced,PS_SAM,ps_sam_d0.2sd_t01_o0.3,all settings,meets the cap,0.0495,0.7145,0.053,-0.25,0.00500954,0,0.731,0.00991562,0.122,0.00738819,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+binary_imbalanced,PS_SAM,ps_sam_d0.15sd_t10,all settings without prior odds (as 2026-10-28); delta only (default trim and vague component),no setting met the cap,0.059,0.754,0.064,-0.125,0.00547284,0,0.76,0.00954987,0.151,0.00803939,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+binary_imbalanced,PS_SAM,ps_sam_d0.5sd_t10_o0.01,delta x prior odds (default trim and vague component),meets the cap,0.049,0.7085,0.055,-0.125,0.00509779,0,0.723,0.0100068,0.114,0.00717828,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_balanced,NO_BORROW,no_borrow,all settings; all settings without prior odds (as 2026-10-28),meets the cap,0.0225,0.656,0.028,-0.5,0.0036889,0,0.662,0.0105772,0.0,0.0,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_balanced,PSCL,pscl_A6,all settings; all settings without prior odds (as 2026-10-28),meets the cap,0.049,0.711,0.05,-0.5,0.0048734,0,0.717,0.0100725,0.055,0.00681988,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_balanced,PS_SAM,ps_sam_d0.1sd_t01_ui_o0.3,all settings,meets the cap,0.0495,0.7665,0.0555,-0.25,0.00511956,0,0.766,0.00946689,0.104,0.00682754,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_balanced,PS_SAM,ps_sam_d0.1sd_t10_ui,all settings without prior odds (as 2026-10-28),no setting met the cap,0.0775,0.8185,0.081,-0.25,0.00610078,0,0.8145,0.00869166,0.1525,0.00819484,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_balanced,PS_SAM,ps_sam_d0.25sd_t10,delta only (default trim and vague component),no setting met the cap,0.2775,0.91,0.292,-0.25,0.010167,0,0.8975,0.0067821,0.2355,0.00982691,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_balanced,PS_SAM,ps_sam_d0.1sd_t10_o0.01,delta x prior odds (default trim and vague component),no setting met the cap,0.0785,0.8185,0.0795,-0.25,0.00604896,0,0.813,0.00871869,0.151,0.00816289,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_imbalanced,NO_BORROW,no_borrow,all settings; all settings without prior odds (as 2026-10-28),meets the cap,0.0225,0.656,0.028,-0.5,0.0036889,0,0.662,0.0105772,0.0,0.0,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_imbalanced,PSCL,pscl_A5,all settings; all settings without prior odds (as 2026-10-28),meets the cap,0.0435,0.6825,0.047,-0.5,0.00473239,10,0.6925,0.0103185,0.0305,0.00577075,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_imbalanced,PS_SAM,ps_sam_d0.1sd_t01_ui_o0.3,all settings,meets the cap,0.0465,0.7585,0.052,-0.25,0.00496468,0,0.7585,0.00957021,0.0965,0.00660422,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_imbalanced,PS_SAM,ps_sam_d0.15sd_t10_ui,all settings without prior odds (as 2026-10-28),no setting met the cap,0.0685,0.7975,0.0695,-0.125,0.00568638,0,0.7995,0.00895265,0.1375,0.00770237,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_imbalanced,PS_SAM,ps_sam_d0.25sd_t10,delta only (default trim and vague component),no setting met the cap,0.216,0.9075,0.221,-0.25,0.0092779,0,0.894,0.00688346,0.232,0.00954639,e027714,b67157a;bc7ff4c;bc7ff4c+dirty
+continuous_imbalanced,PS_SAM,ps_sam_d0.1sd_t10_o0.01,delta x prior odds (default trim and vague component),no setting met the cap,0.0685,0.7985,0.0685,-0.125,0.00564835,0,0.7965,0.00900244,0.1345,0.00763112,e027714,b67157a;bc7ff4c;bc7ff4c+dirty

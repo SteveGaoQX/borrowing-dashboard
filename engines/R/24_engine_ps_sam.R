@@ -1,5 +1,5 @@
 # PS-integrated self-adapting mixture prior (PS-SAM; Zhao, Yang, Laird, Chen & Yuan 2025) via SAMprior, the authors'
-# package: PS_prior.beta / PS_prior.norm (ps.method = "Weighting") -> SAM_weight (LRT) -> SAM_prior -> RBesT::postmix.
+# package: PS_prior.beta / PS_prior.norm (ps.method = "Weighting") -> SAM_weight (LRT, or PPR with prior_odds) -> SAM_prior -> RBesT::postmix.
 # Participant-level records with covariates are required, as for PSCL; binary and continuous outcomes share the code.
 # Defaults are the setup Steve and Lang Lang ran on Rockfish (RWD_lang exp 26/27, R/experiment/26/parallel_comparison.R,
 # block "PS_SAM", lines 118-152; copy in codebase/own_projects/RWD_lang). codebase/methods/B4_ps_sam/HYPERPARAMS.md gives
@@ -82,7 +82,13 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   }
   delta <- as.numeric(delta)
   if (!is.finite(delta) || delta <= 0) stop("delta must be > 0")
-  w <- unname(as.numeric(suppressMessages(SAMprior::SAM_weight(if.prior = if_prior, theta.h = theta_h, method.w = "LRT", delta = delta, data = yc))))
+  # prior odds p(H0: no conflict) / p(H1) (Steve, 2026-10-29, as for SAM on 2026-10-28): SAMprior applies them only in its
+  # PPR weight, w = 1 / (1 + R / prior_odds), which equals the LRT weight at odds 1, so odds 1 (the default) keeps method LRT
+  odds <- params$prior_odds %||% 1
+  if (!is.numeric(odds) || length(odds) != 1 || !is.finite(odds) || odds <= 0) stop("prior_odds must be a positive number")
+  method_w <- if (odds == 1) "LRT" else "PPR"
+  w <- unname(as.numeric(suppressMessages(SAMprior::SAM_weight(if.prior = if_prior, theta.h = theta_h, method.w = method_w, prior.odds = odds,
+                                                               delta = delta, data = yc))))
   # LRT statistic for the record (SAMprior's formulas: SAM_weight.normMix in summary form, SAM_weight.betaMix)
   R <- if (cont) sam_normal_lrt(theta_h, delta, mean(yc), n, stats::sd(yc)) else
     max(stats::dbinom(sum(yc), n, min(theta_h + delta, 0.99)), stats::dbinom(sum(yc), n, max(theta_h - delta, 0.01))) / stats::dbinom(sum(yc), n, theta_h)
@@ -114,16 +120,16 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   out$borrowing <- list(
     prior_ess = ess[!undefined],
     weight = list(value = w, definition = "sam_data_dependent_weight",
-                  note = sprintf("w = 1/(1+R), R = %.4g from SAMprior's LRT on the %d current-control records with theta_h = %.6g (mean of the PS-weighted prior) and delta = %.6g (%s); this weight depends on the current data",
-                                 R, n, theta_h, delta, delta_source)),
-    conflict_diagnostics = list(likelihood_ratio_R = R, theta_h = theta_h, delta = delta, delta_source = delta_source, method = "LRT",
+                  note = sprintf("w = 1/(1+R%s), R = %.4g from SAMprior's LRT on the %d current-control records with theta_h = %.6g (mean of the PS-weighted prior) and delta = %.6g (%s); this weight depends on the current data",
+                                 if (odds == 1) "" else sprintf(" / %g", odds), R, n, theta_h, delta, delta_source)),
+    conflict_diagnostics = list(likelihood_ratio_R = R, theta_h = theta_h, delta = delta, delta_source = delta_source, method = method_w, prior_odds = odds,
                                 informative_prior = if_desc, nf_prior = nf_desc, nf_prior_source = nf_source, kish_ess = nstar,
                                 posterior_informative_weight = unname(post[1, 1])),
     ps_diagnostics = diag$table,
     prior_description = sprintf("PS-SAM prior: %s mixed with %s, data-dependent weight %.4g", if_desc, nf_desc, w),
     control_prior_mixture = (if (cont) normal_components else mixture_components)(prior, "ps_informative", "vague", 1))
   out$warnings <- c(warns, diag$flags)
-  out$engine <- engine_meta("SAMprior", "SAMprior", sprintf("%s(Weighting) -> SAM_weight(LRT) -> SAM_prior + RBesT::postmix", if (cont) "PS_prior.norm" else "PS_prior.beta"))
+  out$engine <- engine_meta("SAMprior", "SAMprior", sprintf("%s(Weighting) -> SAM_weight(%s) -> SAM_prior + RBesT::postmix", if (cont) "PS_prior.norm" else "PS_prior.beta", method_w))
   out
 }
 

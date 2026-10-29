@@ -45,14 +45,13 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   drifts the covariates do not explain, type I is highest around delta or below it (default trim: 0.095 binary, 0.233
   continuous; the grid does not locate the exact worst case); with 600 external controls the default trim drops about
   87% and 49-71 of 1000 fits fail.
-- **PSCL and PS_SAM at a matched type I error** (`examples/oc_full/covariate_calib_v1/FINDINGS.md`, 2026-10-28; Steve's
-  criterion, as for the summary-level methods, but the covariate methods only with each other; four fixed histories,
-  2,000 replicates; the choices rerun on fresh current-trial data): PSCL meets the cap in calibration with total_borrow
-  A = 5 on every history (gain over no borrowing +0.03 to +0.05; on fresh data the binary maxima are 0.0505 and 0.0520,
-  within one MC SE of the cap, neither a shown exceedance nor confirmed control); PS_SAM meets it with no tested setting
-  (least inflated 0.059-0.078; keeping default trim and vague component, the best tested delta gives 0.216-0.278 on
-  continuous data). At a cap of 10% (not validated) both qualify: gains +0.07 to +0.10 (PSCL) and +0.18 to +0.21
-  (PS_SAM).
+- **PSCL and PS_SAM at the matched-type-I criterion** (`examples/oc_full/covariate_calib_v1/FINDINGS.md`; Steve's criterion,
+  as for the summary-level methods, but the covariate methods only with each other; four fixed histories, 2,000
+  replicates, choices rerun on fresh data). 2026-10-28: PSCL meets the cap (A = 5), no PS_SAM setting does. 2026-10-29,
+  PS_SAM's prior odds opened (PS_SAM 1.1) and PSCL's steps refined: both meet it, PSCL with A = 5-8 (gain over no
+  borrowing +0.03 to +0.07 on fresh data), PS_SAM with odds 0.3 (+0.10 to +0.12; paired difference 0.038-0.066, SE
+  0.007) for these calibration-selected settings; on fresh data PS_SAM's choices are above 0.05 in all four histories
+  (0.052-0.056), PSCL's in the two binary ones (0.0575, 0.0695), so it is not a comparison at a confirmed 5%.
 - **Full grid** (`examples/oc_full/`, task 3.4): 40 scenarios (effect 0 / +0.15; historical shift -0.20 ... +0.20; homogeneous vs
   heterogeneous history; n_c 30 / 60) x 9 configurations x 1000 replicates, run as a Slurm array on Rockfish
   (`rockfish/oc_array.slurm`, job 32160924; 40 tasks, median 9.4 min each, 0 failed fits). Results: `examples/oc_full/grid_v1/oc_summary.csv`

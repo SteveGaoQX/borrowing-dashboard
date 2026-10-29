@@ -119,6 +119,43 @@ test_that("binary SAM weight equals the closed-form LRT and SAM_weight; prior eq
   expect_equal(r2$borrowing$conflict_diagnostics$nf_prior_source, "params nf_prior")
 })
 
+test_that("prior odds: odds 1 is the default LRT weight, other odds give SAMprior's PPR weight 1 / (1 + R / odds)", {
+  # Steve, 2026-10-29: PS-SAM's prior odds opened as for SAM (earlier results unchanged)
+  ds <- load_ds("synthetic_pscl_imbalanced_v1")
+  ref <- recompute_ps_prior(ds); if_prior <- RBesT::mixbeta(c(1, ref$beta[1], ref$beta[2])); th <- ref$beta[1] / sum(ref$beta)
+  run <- function(p) run_configuration(ps_sam_env(p), ds)
+  base <- run(list(delta = 0.1)); one <- run(list(delta = 0.1, prior_odds = 1)); q <- run(list(delta = 0.1, prior_odds = 0.25))
+  expect_identical(one$borrowing$weight$value, base$borrowing$weight$value)
+  expect_identical(one$estimates, base$estimates)
+  expect_equal(one$borrowing$conflict_diagnostics$method, "LRT")
+  R <- base$borrowing$conflict_diagnostics$likelihood_ratio_R
+  w_pkg <- unname(suppressMessages(SAMprior::SAM_weight(if.prior = if_prior, theta.h = th, method.w = "PPR", prior.odds = 0.25, delta = 0.1, data = ref$yc)))
+  expect_equal(q$borrowing$weight$value, w_pkg, tolerance = 1e-12)
+  expect_equal(q$borrowing$weight$value, 1 / (1 + R / 0.25), tolerance = 1e-12)
+  expect_lt(q$borrowing$weight$value, base$borrowing$weight$value)
+  expect_equal(q$borrowing$conflict_diagnostics[c("method", "prior_odds")], list(method = "PPR", prior_odds = 0.25))
+  expect_match(q$borrowing$weight$note, "R / 0.25", fixed = TRUE)
+  expect_match(q$engine$function_name %||% paste(unlist(q$engine), collapse = " "), "SAM_weight(PPR)", fixed = TRUE)
+  prior_pkg <- suppressMessages(SAMprior::SAM_prior(if.prior = if_prior, nf.prior = RBesT::mixbeta(c(1, 1, 1)), weight = w_pkg))
+  expect_equal(beta_matrix(q$borrowing$control_prior_mixture), unname(prior_pkg[1:3, ]), tolerance = 1e-10)
+  # as delta -> 0, R -> 1 whatever the data: the weight tends to odds / (1 + odds) (1/2 under LRT)
+  expect_equal(run(list(delta = 1e-6, prior_odds = 0.1))$borrowing$weight$value, 0.1 / 1.1, tolerance = 1e-5)
+  expect_equal(run(list(delta = 1e-6))$borrowing$weight$value, 0.5, tolerance = 1e-5)
+  for (bad in list(0, -1, "a", c(0.1, 0.2), NA_real_, NaN, Inf, TRUE)) expect_equal(run(list(delta = 0.1, prior_odds = bad))$status, "failed")
+  expect_gt(run(list(delta = 0.1, prior_odds = 2))$borrowing$weight$value, base$borrowing$weight$value)   # odds above 1 borrow more
+  # continuous: the same rule on the normal path (R recorded by the engine; LRT R itself is checked in the tests above)
+  dc <- load_ds("synthetic_pscl_continuous_imbalanced_v1"); est <- normal_estimand()
+  rules <- list(list(name = "rule", quantity = "mean_difference", direction = "greater", threshold = 0, probability = 0.975))
+  rc <- function(p) run_configuration(ps_sam_env(p, estimand = est, rules = rules), dc)
+  cb <- rc(list()); c1 <- rc(list(prior_odds = 1)); cq <- rc(list(prior_odds = 0.1))
+  expect_identical(c1$estimates, cb$estimates)
+  expect_identical(c1$decision_probabilities, cb$decision_probabilities)
+  expect_identical(c1$borrowing$weight$value, cb$borrowing$weight$value)
+  Rc <- cb$borrowing$conflict_diagnostics$likelihood_ratio_R
+  expect_equal(cq$borrowing$weight$value, 1 / (1 + Rc / 0.1), tolerance = 1e-10)
+  expect_equal(cq$borrowing$conflict_diagnostics$method, "PPR")
+})
+
 test_that("continuous PS-SAM equals the official package calls; delta defaults to 0.2 x current-control sd", {
   ds <- load_ds("synthetic_pscl_continuous_imbalanced_v1")
   ref <- recompute_ps_prior(ds)

@@ -67,9 +67,10 @@ independent glm / trimming / Kish recomputation exactly; Matching gives Beta(25,
 
 ## TODOs
 
-- Decide (Steve) whether to expose and test another weight rule: at the matched-type-I criterion no tested setting
-  qualifies (`examples/oc_full/covariate_calib_v1/FINDINGS.md`, 2026-10-28). Done: OC at the fixed rule
-  (`examples/oc_demo_ps_sam/FINDINGS.md`, 2026-10-27) and the calibrated comparison with PSCL (2026-10-28).
+- Prior odds below 0.01 with the plan's vague component on continuous data (down to 0.01 PS-SAM does not meet the cap
+  there). Done: OC at the fixed rule (`examples/oc_demo_ps_sam/FINDINGS.md`, 2026-10-27), the calibrated comparison
+  with PSCL (2026-10-28) and its rerun with the prior odds opened (PS_SAM 1.1, 2026-10-29), where PS-SAM meets the cap in
+  calibration (fresh data: 0.052-0.056).
 - T5-7 survival PS-SAM (exponential), internal acceptance: unit weights reduce to plain SAM; perfect balance equals the
   unweighted fit; w → 0 under extreme conflict and → 1 under full compatibility.
 - Reproduce a Zhao 2025 simulation table (paper settings to be read) and calibrate the decision cutoff

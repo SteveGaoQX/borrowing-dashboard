@@ -22,6 +22,12 @@ Design (FINDINGS.md has the reasons):
   {the plan's N(0, (100 sigma)^2), a unit-information N(raw history mean, history sd^2), i.e. a fallback centred on the
   unadjusted history, so that procedure is not plain no borrowing when the weight vanishes}); PSCL total_borrow A in
   {0, ..., 100} (allocation distance, 5 strata: the register defaults).
+- Prior odds (Steve, 2026-10-29, after the first comparison; as opened for SAM on 2026-10-28): PS_SAM delta in {0.1, 0.2,
+  0.35, 0.5} SDs x prior odds {0.3, 0.1, 0.03, 0.01} (SAMprior's PPR weight 1 / (1 + R / odds)) x the same trims and vague
+  components. calibration.csv chooses over every setting; calibration_without_odds.csv repeats the 2026-10-28 choice
+  (likelihood-ratio weight only); calibration_ps_sam_odds_default.csv keeps the default trim and vague component and moves
+  delta and the odds, the analogue of the summary-level SAM ladder. PSCL also gets A in {3, 4, 6, 7, 8, 9} (tasks
+  160-199, run after the others).
 - Every replicate counts: a replicate without a decision (a failed fit, or PSCL with no standard error, which happens when
   a stratum holds a single treated patient: 1 of 2,000 continuous replicates) counts as "not rejected", as a trial that
   cannot compute its test cannot claim success. Rates over the decided replicates only are kept as *_fitted.
@@ -35,7 +41,7 @@ Design (FINDINGS.md has the reasons):
     .venv/bin/python scripts/calibrate_oc_covariate.py validate-tasks              # after collect: the 40 validation tasks
     .venv/bin/python scripts/calibrate_oc_covariate.py validate <index> <out_dir> [reps=2000]
     .venv/bin/python scripts/calibrate_oc_covariate.py collect-validation <out_dir> [reps=2000]   # validation.csv
-Rockfish: sbatch --array=0-79 --export=ALL,SCRIPT=scripts/calibrate_oc_covariate.py,OUT_DIR=<dir>,REPS=2000 rockfish/oc_ps_sam.slurm
+Rockfish: sbatch --array=0-199 --export=ALL,SCRIPT=scripts/calibrate_oc_covariate.py,OUT_DIR=<dir>,REPS=2000 rockfish/oc_ps_sam.slurm
           sbatch --array=0-39 --export=ALL,SCRIPT=scripts/calibrate_oc_covariate.py,MODE=validate,OUT_DIR=<dir2>,REPS=2000 rockfish/oc_ps_sam.slurm
 """
 import importlib.util
@@ -69,7 +75,16 @@ VALIDATION_SEED_OFFSET = 500_000                                 # validation re
 PS_SAM_DELTA_SD = (0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5)
 TRIMS = {"t10": [0.1, 0.9], "t01": [0.01, 0.99]}
 PSCL_A = (0, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100)
-FAMILIES = ("ps_sam", "pscl")
+# PS_SAM's prior odds (Steve, 2026-10-29, as for SAM): the PPR weight 1 / (1 + R / odds); the same delta x odds grid as the
+# summary-level SAM ladder (docs/design/OC_CONTINUOUS.md section 9), crossed with the trims (and vague components)
+ODDS = (0.3, 0.1, 0.03, 0.01)
+ODDS_DELTA_SD = (0.1, 0.2, 0.35, 0.5)
+FAMILIES = ("ps_sam", "pscl", "ps_sam_odds_t10", "ps_sam_odds_t01")   # the odds ladder split by trim: one task stays under an hour
+# PSCL between A = 2, 5 and 10 (design review of the odds rerun: the coarse step from 5 to 10 could hide a better
+# qualifying setting); its tasks come after the others so that the earlier task numbers do not move
+PSCL_A_FINE = (3, 4, 6, 7, 8, 9)
+LATE_FAMILIES = ("pscl_fine",)
+ALL_FAMILIES = FAMILIES + LATE_FAMILIES
 EXEC = {"n_draws": 20000, "credible_level": 0.95}
 RULE = {"threshold": 0, "probability": 0.975}
 
@@ -133,10 +148,20 @@ def scenario(endpoint: str, name: str, drift: float, effect_sd: float) -> dict:
 def configurations(endpoint: str, name: str, family: str) -> list[dict]:
     h = history(endpoint, name)
     cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}}]
-    if family == "pscl":
-        return cfgs + [{"config_id": f"pscl_A{a}", "method_id": "PSCL", "params": {"total_borrow": a}} for a in PSCL_A]
-    cfgs.append({"config_id": "full_pool", "method_id": "FULL_POOL", "params": {}})
+    if family in ("pscl", "pscl_fine"):
+        return cfgs + [{"config_id": f"pscl_A{a}", "method_id": "PSCL", "params": {"total_borrow": a}} for a in (PSCL_A if family == "pscl" else PSCL_A_FINE)]
     vague = {"": None} if endpoint == "binary" else {"": None, "_ui": {"mean": round(h["mean"], 6), "sd": round(h["sd_observed"], 6)}}
+    if family.startswith("ps_sam_odds_"):
+        tname = family.rsplit("_", 1)[1]
+        for k in ODDS_DELTA_SD:
+            for vname, nf in vague.items():
+                for o in ODDS:
+                    p = {"delta": round(k * h["sd"], 8), "trim": TRIMS[tname], "prior_odds": o}
+                    if nf:
+                        p["nf_prior"] = nf
+                    cfgs.append({"config_id": f"ps_sam_d{k:g}sd_{tname}{vname}_o{o:g}", "method_id": "PS_SAM", "params": p})
+        return cfgs
+    cfgs.append({"config_id": "full_pool", "method_id": "FULL_POOL", "params": {}})
     for k in PS_SAM_DELTA_SD:
         for tname, trim in TRIMS.items():
             for vname, nf in vague.items():
@@ -149,12 +174,13 @@ def configurations(endpoint: str, name: str, family: str) -> list[dict]:
 
 def tasks() -> list[dict]:
     out = []
-    for endpoint in HISTORIES:
-        for name in HISTORIES[endpoint]:
-            for drift, eff in [(d, 0.0) for d in DRIFTS] + [(0.0, EFFECT_SD)]:
-                for family in FAMILIES:
-                    out.append({"endpoint": endpoint, "history": name, "drift": drift, "effect_sd": eff, "family": family,
-                                "task_id": f"{endpoint}_{name}_s{drift:+g}_e{eff:g}_{family}"})
+    for families in (FAMILIES, LATE_FAMILIES):
+        for endpoint in HISTORIES:
+            for name in HISTORIES[endpoint]:
+                for drift, eff in [(d, 0.0) for d in DRIFTS] + [(0.0, EFFECT_SD)]:
+                    for family in families:
+                        out.append({"endpoint": endpoint, "history": name, "drift": drift, "effect_sd": eff, "family": family,
+                                    "task_id": f"{endpoint}_{name}_s{drift:+g}_e{eff:g}_{family}"})
     return out
 
 
@@ -214,8 +240,17 @@ def check_result(t: dict, oc: dict, reps: int) -> None:
         raise ValueError("replicate counts differ from the current design")
 
 
+# Results recorded as "<commit>+dirty" that are accepted, each with the reason. bc7ff4c+dirty (2026-10-29): 129 tasks of
+# the prior-odds grid started while src/dynborrow/register/methods.yaml and two test files had uncommitted edits (committed
+# next, in b67157a); none of these files is read by the simulation, whose code (engines/, the drivers, the generator) was
+# bc7ff4c's. Checked: every setting also in the 2026-10-28 grid reproduces its committed numbers exactly (64 of the 129
+# tasks are in those families; the other 65 ran the odds ladder, with no earlier counterpart). Accepted for this incident only.
+ACCEPTED_DIRTY = {"bc7ff4c+dirty": "bc7ff4c"}
+
+
 def check_commits(commits: set) -> None:
     """Collected results must come from one committed revision (a dirty tree or a mix of revisions could mix designs)."""
+    commits = {ACCEPTED_DIRTY.get(c, c) for c in commits}
     if len(commits) != 1 or any(not re.fullmatch(r"[0-9a-f]{7,40}", str(c)) for c in commits):   # no "+dirty", no "unknown"
         raise SystemExit(f"results must come from one committed revision, got {sorted(map(str, commits))}")
 
@@ -261,7 +296,7 @@ def _round(tab: pd.DataFrame) -> pd.DataFrame:
 
 
 def collect(out_dir: Path, reps: int) -> pd.DataFrame:
-    rows = []; ref = {}; commits = set()
+    rows = []; ref = {}; commits = {False: set(), True: set()}   # one committed revision per group: main grid, late families
     for t in tasks():
         f = out_dir / f"{t['task_id']}.oc.json"
         if not f.exists():
@@ -279,8 +314,9 @@ def collect(out_dir: Path, reps: int) -> pd.DataFrame:
                 rows.append(summary_row(t, oc, r))
         except ValueError as e:
             raise SystemExit(f"{f.name}: {e}")
-        commits.add(oc["cell"].get("code_commit"))
-    check_commits(commits)
+        commits[t["family"] in LATE_FAMILIES].add(oc["cell"].get("code_commit"))
+    for group in commits.values():
+        check_commits(group)
     return _round(gains_all_replicates(pd.DataFrame(rows)))
 
 
@@ -304,18 +340,28 @@ def calibration_tables(tab: pd.DataFrame) -> dict:
     full = cal.calibrate(tab, required_drifts=DRIFTS).assign(ladder="all settings")
     dflt = tab[(tab.method != "PS_SAM") | (tab.config.str.endswith("_t10"))]
     dflt = cal.calibrate(dflt[dflt.method.isin(["NO_BORROW", "PS_SAM"])], required_drifts=DRIFTS).assign(ladder="delta only (default trim and vague component)")
+    odds = tab[(tab.method != "PS_SAM") | tab.config.str.fullmatch(r"ps_sam_d[0-9.]+sd_t10(_o[0-9.]+)?")]
+    odds = cal.calibrate(odds[odds.method.isin(["NO_BORROW", "PS_SAM"])], required_drifts=DRIFTS).assign(ladder="delta x prior odds (default trim and vague component)")
+    lrt = cal.calibrate(tab[~tab.config.str.contains(r"_o[0-9.]+$")], required_drifts=DRIFTS).assign(ladder="all settings without prior odds (as 2026-10-28)")
     cap10 = cal.calibrate(tab, cap=0.10, required_drifts=DRIFTS).assign(ladder="all settings, cap 0.10 (sensitivity, not validated)")
-    return {"calibration.csv": full, "calibration_ps_sam_delta_only.csv": dflt[dflt.method == "PS_SAM"], "calibration_cap0.1.csv": cap10}
+    return {"calibration.csv": full, "calibration_ps_sam_delta_only.csv": dflt[dflt.method == "PS_SAM"],
+            "calibration_ps_sam_odds_default.csv": odds[odds.method == "PS_SAM"], "calibration_without_odds.csv": lrt,
+            "calibration_cap0.1.csv": cap10}
 
 
 # ---- validation of the chosen settings on fresh seeds --------------------------------------------------------------
 
+# the choices rerun on fresh data: every setting, the 2026-10-28 choice without prior odds (a paired before / after), and
+# PS_SAM with the default trim and vague component (delta only; delta x odds); the cap-10% file is not validated
+VALIDATED_FILES = ("calibration.csv", "calibration_without_odds.csv", "calibration_ps_sam_delta_only.csv", "calibration_ps_sam_odds_default.csv")
+
+
 def chosen_settings(endpoint: str, name: str) -> list[dict]:
     """NO_BORROW, then the setting calibration.csv chose for PSCL and PS_SAM (or the least-inflated one when none met the
     cap), then the delta-only PS_SAM choice if it differs; full configuration dicts from the ladders."""
-    ladder = {x["config_id"]: x for fam in FAMILIES for x in configurations(endpoint, name, fam)}
+    ladder = {x["config_id"]: x for fam in ALL_FAMILIES for x in configurations(endpoint, name, fam)}
     hist = f"{endpoint}_{name}"; out = [ladder["no_borrow"]]
-    for f in ("calibration.csv", "calibration_ps_sam_delta_only.csv"):
+    for f in VALIDATED_FILES:
         cal = pd.read_csv(DEST / f)
         for cid in cal[(cal.history == hist) & cal.method.isin(["PSCL", "PS_SAM"])].config:
             if all(x["config_id"] != cid for x in out):
@@ -372,7 +418,7 @@ def collect_validation(out_dir: Path, reps: int) -> pd.DataFrame:
         diff = dec[(ep, name, r.hist_shift_sd, r.effect_sd, r.config)] - dec[(ep, name, r.hist_shift_sd, r.effect_sd, "no_borrow")]
         tab.loc[i, "rejection_diff_vs_reference"] = diff.mean(); tab.loc[i, "rejection_diff_mc_se"] = diff.std(ddof=1) / math.sqrt(len(diff))
     main_commit = sorted(set(pd.read_csv(DEST / "oc_summary.csv").code_commit))
-    cal = pd.concat([pd.read_csv(DEST / "calibration.csv"), pd.read_csv(DEST / "calibration_ps_sam_delta_only.csv")])
+    cal = pd.concat([pd.read_csv(DEST / f) for f in VALIDATED_FILES])
     out = []
     for (hist, cfg), g in tab.groupby(["history", "config"], sort=False):
         null = g[g.effect_sd == 0]; pw = g[g.effect_sd > 0].iloc[0]
@@ -423,7 +469,7 @@ if __name__ == "__main__":
             cal.to_csv(DEST / name, index=False)
         print(f"wrote {DEST.relative_to(REPO_ROOT)}: oc_summary.csv ({len(tab)} rows, {int(tab.failed.sum())} failed fits), calibration.csv")
         pd.set_option("display.width", 220)
-        for name in ("calibration.csv", "calibration_ps_sam_delta_only.csv"):
+        for name in ("calibration.csv", "calibration_ps_sam_delta_only.csv", "calibration_ps_sam_odds_default.csv"):
             print(f"\n{name}")
             print(pd.read_csv(DEST / name)[["history", "method", "config", "max_type1", "max_type1_drift", "power_drift0", "power_mc_se",
                                             "power_gain_vs_no_borrow", "settings_meeting_cap", "status"]].to_string(index=False, float_format=lambda x: f"{x:.3f}"))

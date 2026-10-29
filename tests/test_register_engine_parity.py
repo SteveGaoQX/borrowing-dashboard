@@ -61,6 +61,19 @@ def test_sam_continuous_prior_odds_is_exposed_and_read():
             reg.validate_params("SAM", {"delta": 2, "prior_odds": bad}, endpoint="continuous")
 
 
+def test_ps_sam_prior_odds_is_validated_and_has_no_default():
+    # Steve, 2026-10-29: PS_SAM's prior odds opened on both endpoints (absent = the LRT weight, earlier plans unchanged)
+    reg = MethodRegister()
+    assert reg.validate_params("PS_SAM", {"delta": 0.15, "prior_odds": 0.1})["prior_odds"] == 0.1
+    assert "prior_odds" not in reg.validate_params("PS_SAM", {"delta": 0.15}) and "prior_odds" not in reg.validate_params("PS_SAM", {}, endpoint="continuous")
+    assert reg.validate_params("PS_SAM", {"prior_odds": 0.03}, endpoint="continuous")["prior_odds"] == 0.03
+    for bad in (0, -1, "1"):
+        with pytest.raises(ParamError):
+            reg.validate_params("PS_SAM", {"delta": 0.15, "prior_odds": bad})
+        with pytest.raises(ParamError):
+            reg.validate_params("PS_SAM", {"prior_odds": bad}, endpoint="continuous")
+
+
 def test_intercept_prior_sd_is_validated():
     reg = MethodRegister()
     assert reg.validate_params("RMAP", {})["beta_prior_sd"] == 2
@@ -107,9 +120,9 @@ def test_continuous_stage3_register_parameters_equal_engine_reads():
 
 
 def test_ps_sam_register_parameters_equal_engine_reads():
-    # one engine function for both endpoints; the two schemas name the same three parameters
+    # one engine function for both endpoints; the two schemas name the same four parameters (prior_odds since 2026-10-29)
     reads = _engine_reads(("24_engine_ps_sam.R", "engine_ps_sam"))
-    assert reads == _schema_params("PS_SAM") == _schema_params("PS_SAM", "continuous") == {"delta", "trim", "nf_prior"}
+    assert reads == _schema_params("PS_SAM") == _schema_params("PS_SAM", "continuous") == {"delta", "trim", "nf_prior", "prior_odds"}
 
 
 def test_continuous_robust_mean_is_free_and_binary_names_are_refused():

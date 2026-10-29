@@ -1,0 +1,5 @@
+history,n_control,config,method,max_type1,max_type1_mc_se,max_type1_drift,power_drift0,power_mc_se,power_gain_vs_no_borrow,power_gain_mc_se,null_complete,meets_cap,status,settings_tried,settings_meeting_cap,ladder
+binary_balanced,50,ps_sam_d0.2sd_t10_o0.3,PS_SAM,0.0495,0.00485024,-0.25,0.71,0.0101464,0.11,0.00727849,True,True,meets the cap,23,10,delta x prior odds (default trim and vague component)
+binary_imbalanced,50,ps_sam_d0.5sd_t10_o0.01,PS_SAM,0.049,0.00482696,-0.125,0.7085,0.0101619,0.106,0.00699331,True,True,meets the cap,23,12,delta x prior odds (default trim and vague component)
+continuous_balanced,50,ps_sam_d0.1sd_t10_o0.01,PS_SAM,0.0785,0.00601406,-0.125,0.8185,0.00861852,0.1625,0.00840132,True,False,no setting met the cap,23,0,delta x prior odds (default trim and vague component)
+continuous_imbalanced,50,ps_sam_d0.1sd_t10_o0.01,PS_SAM,0.0685,0.00564835,-0.125,0.7985,0.00896933,0.1425,0.00785033,True,False,no setting met the cap,23,0,delta x prior odds (default trim and vague component)

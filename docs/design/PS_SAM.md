@@ -55,10 +55,12 @@ and reproduces RWD_lang's block to 1e-10 on one of its own simulated datasets (H
   as PSCL does, calls `PS_prior.*` exactly as RWD_lang did, recomputes the PS prior itself (glm, trimming, odds weights,
   Kish) for the diagnostics and warns if the two disagree, refuses inputs where SAMprior would return an undefined or
   improper prior (no external control inside `trim`; binary kept controls all 0 or all 1; continuous Kish n* <= 1), then
-  `SAM_weight` (LRT) -> `SAM_prior` -> `postmix` with the current-control records. Dispatcher entry and the continuous list
+  `SAM_weight` (LRT; PPR when `prior_odds` is given, since 1.1) -> `SAM_prior` -> `postmix` with the current-control records. Dispatcher entry and the continuous list
   in `engines/R/90_run.R`.
 - Register `PS_SAM` 1.0, `ready`, endpoints binary and continuous, `participant_level: true`. Parameters `delta`, `trim`,
   `nf_prior` (binary delta required; continuous defaults as above); each description says where its default comes from.
+  1.1 (2026-10-29, Steve) adds `prior_odds` on both endpoints, no default (absent = the LRT weight, earlier results
+  unchanged): SAMprior's PPR weight 1 / (1 + R / prior_odds).
 - Output: `weight` = the SAM weight (`sam_data_dependent_weight`); `conflict_diagnostics` (R, theta_h, delta and where it
   came from, the informative and vague components, Kish n*); `ps_diagnostics` (PS model, trimming counts, Kish n*, weights,
   SMD before trimming / after trimming / after PS weighting, PS histogram with the trimming range, thresholds); the
@@ -84,11 +86,11 @@ register's `validation_evidence` lists the numbers.
 
 ## Not done
 
-- A weight rule that can meet the matched-type-I criterion: at Steve's cap (largest type I <= 0.05 for drifts within
-  +-0.5 SD, fixed history) no tested setting of delta, trim and vague component qualifies
-  (`examples/oc_full/covariate_calib_v1/FINDINGS.md`, 2026-10-28); SAMprior's posterior-probability weight with prior
-  odds is not exposed for PS_SAM and not tested (summary-level SAM got it on 2026-10-28 and then meets the cap with
-  odds 0.1, `docs/design/OC_CONTINUOUS.md` section 9). The OC at the platform's fixed rule are in `examples/oc_demo_ps_sam/FINDINGS.md`
+- Matched-type-I comparison (`examples/oc_full/covariate_calib_v1/FINDINGS.md`): with the likelihood-ratio weight no
+  tested setting met Steve's cap (2026-10-28); the prior odds were opened on 2026-10-29 (PS_SAM 1.1, SAMprior's PPR
+  weight, as for SAM), and with odds 0.3 PS-SAM meets it in calibration on every tested history (on fresh data its
+  choices lie at 0.052-0.056). Not done: odds below 0.01 with the
+  plan's flat vague component on continuous data (down to 0.01 it does not qualify). The OC at the platform's fixed rule are in `examples/oc_demo_ps_sam/FINDINGS.md`
   (2026-10-27): with prognostic covariates the intervals are too narrow
   even when the sources agree (continuous type I 0.077 at the default trim), among the tested outcome drifts those around
   delta or below it inflate type I most (up to 0.233 continuous at the default trim), and with 600 external controls the

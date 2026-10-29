@@ -1,19 +1,34 @@
-# Covariate methods at a matched type I error: PSCL and PS_SAM
+# Covariate methods at the matched-type-I criterion: PSCL and PS_SAM
 
-Run 2026-10-28 on Rockfish: Slurm job 32637037 (80 array tasks, 1 core each, the longest 49 min) for the grid and job
-32638380 (40 tasks, the longest 8.5 min) for the validation on fresh data. 2,000 replicates per cell. 0 failed fits.
-Files here: `oc_summary.csv` (1,360 rows: scenario x setting), `calibration.csv` (the criterion), `validation.csv` and
-`validation_pairs.csv` (the chosen settings rerun on fresh current-trial data), and two labelled sensitivities,
-`calibration_ps_sam_delta_only.csv` and `calibration_cap0.1.csv`. In the calibration files the gain over no borrowing
-is the difference of the all-replicate rates and its SE the paired SE over the replicates both methods decided (one
-fewer for continuous PSCL); in `validation.csv` both are computed from the saved decisions. Code: `scripts/calibrate_oc_covariate.py` (design, tasks,
-collection; the selection is `scripts/calibrate_oc.py`, the same as for the summary-level methods) and
-`engines/exec/simulate_participant_level.R` (every fit through the platform dispatcher `run_configuration`).
-Reproduce from the checkout root on Rockfish:
+Two runs on Rockfish, both with 2,000 replicates per cell and 0 failed fits.
+- 2026-10-28: the first comparison, 80 tasks (job 32637037) and its validation (job 32638380). PS_SAM had only the
+  likelihood-ratio weight then, and no PS_SAM setting met the cap.
+- 2026-10-29 (Steve: "开放并重跑", open PS_SAM's prior odds as for SAM and rerun): the same grid with the same seeds, plus
+  PS_SAM's prior-odds ladder and finer PSCL steps, 200 tasks (jobs 32666731 and 32670348, the longest 65 min), and its
+  validation (job 32673814, 40 tasks, the longest 13.5 min). Every one of the 1,360 rows of the first run is reproduced
+  exactly (50,320 fields). The files below are this second run's.
 
-    sbatch --time=03:00:00 --array=0-79 --export=ALL,SCRIPT=scripts/calibrate_oc_covariate.py,OUT_DIR=<dir>,REPS=2000 rockfish/oc_ps_sam.slurm
+Files here: `oc_summary.csv` (3,520 rows: scenario x setting) and the calibration files, each the same criterion on a
+different set of settings:
+- `calibration.csv`: every setting;
+- `calibration_without_odds.csv`: PS_SAM without prior odds (as on 2026-10-28; PSCL now with its finer steps);
+- `calibration_ps_sam_delta_only.csv` and `calibration_ps_sam_odds_default.csv`: PS_SAM with its default trim and
+  vague component, moving delta only or delta and the odds;
+- `calibration_cap0.1.csv`: a cap of 10%, not validated.
+
+`validation.csv` and `validation_pairs.csv` hold the chosen settings rerun on fresh current-trial data. In the calibration
+files the gain over no borrowing is the difference of the all-replicate rates and its SE the paired SE over the
+replicates both methods decided (one fewer for continuous PSCL); in `validation.csv` both are computed from the saved
+decisions.
+
+Code: `scripts/calibrate_oc_covariate.py` (design, tasks, collection; the selection is `scripts/calibrate_oc.py`, the
+same as for the summary-level methods) and `engines/exec/simulate_participant_level.R` (every fit through the platform
+dispatcher `run_configuration`). PS_SAM's prior odds: register PS_SAM 1.1, `engines/R/24_engine_ps_sam.R`. Reproduce
+from the checkout root on Rockfish:
+
+    sbatch --time=02:30:00 --array=0-199 --export=ALL,SCRIPT=scripts/calibrate_oc_covariate.py,OUT_DIR=<dir>,REPS=2000 rockfish/oc_ps_sam.slurm
     .venv/bin/python scripts/calibrate_oc_covariate.py collect <dir>
-    sbatch --time=03:00:00 --array=0-39 --export=ALL,SCRIPT=scripts/calibrate_oc_covariate.py,MODE=validate,OUT_DIR=<dir2>,REPS=2000 rockfish/oc_ps_sam.slurm
+    sbatch --time=02:00:00 --array=0-39 --export=ALL,SCRIPT=scripts/calibrate_oc_covariate.py,MODE=validate,OUT_DIR=<dir2>,REPS=2000 rockfish/oc_ps_sam.slurm
     .venv/bin/python scripts/calibrate_oc_covariate.py collect-validation <dir2>
 
 ## Criterion and why this comparison is separate
@@ -56,27 +71,113 @@ covariates; the anchors (0.370, 21.84) show what they imply for the current tria
 
 | method | hyperparameters | values |
 |---|---|---|
-| PSCL | total_borrow A (external patients' worth of information) | 0, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100 (allocation distance, 5 strata) |
-| PS_SAM | delta, in SDs | 0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5 |
+| PSCL | total_borrow A (external patients' worth of information) | 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 40, 50, 75, 100 (allocation distance, 5 strata; 3, 4, 6-9 added 2026-10-29) |
+| PS_SAM | delta, in SDs (likelihood-ratio weight) | 0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5 |
+| PS_SAM, prior odds (2026-10-29) | delta, in SDs x prior odds of no conflict (PPR weight 1 / (1 + R / odds)) | delta 0.1, 0.2, 0.35, 0.5 x odds 0.3, 0.1, 0.03, 0.01 (the summary-level SAM grid) |
 | | trim | [0.1, 0.9] (default), [0.01, 0.99] |
 | | vague component (continuous) | the plan's N(0, (100 SD)^2) (default); unit-information N(raw history mean, history SD^2) ("_ui") |
 
   The "_ui" component is centred on the unadjusted history, so that procedure is close to, not equal to, no borrowing
-  when its weight vanishes; binary keeps Beta(1, 1). `calibration.csv` chooses over all settings of a method;
-  `calibration_ps_sam_delta_only.csv` keeps PS_SAM's default trim and vague component and moves delta only.
+  when its weight vanishes; binary keeps Beta(1, 1). The prior-odds settings are crossed with both trims and (continuous)
+  both vague components. Per history PS_SAM has 46 (binary) or 92 (continuous) settings and PSCL 17: a larger search
+  makes the chosen power more optimistic, which is what the validation on fresh data is for.
 - **Decisions.** Bayesian methods: P(effect > 0) > 0.975 (binary from 20,000 posterior draws, continuous exact). PSCL is
   frequentist: the same one-sided rule in Wald form, the lower bound of its 95% Wald interval above 0.
 - **Every replicate counts.** A replicate without a decision counts as "not rejected", as a trial that cannot compute its
   test cannot claim success. It happened only for continuous PSCL: in replicate 1835 one of the five strata (cut at the
   current controls' PS quintiles) holds a single treated patient, whose SD is undefined, so PSCL has no standard error.
-  That is 1 of 2,000 replicates in every continuous PSCL cell (220 of 440,000 PSCL fits; 10 in the validation). Rates
+  That is 1 of 2,000 replicates in every continuous PSCL cell (340 of the 680,000 continuous PSCL fits of the 2026-10-29
+  grid; 10 in the validation). Rates
   over the decided replicates only are kept as `rejection_rate_fitted`.
+- **Provenance.** 129 tasks of the 2026-10-29 grid started while the register YAML and two test files had uncommitted
+  edits (`bc7ff4c+dirty`); the simulation reads neither. 64 of them are in the families of the first run and reproduce
+  it exactly; the other 65 (the odds families) have no earlier counterpart and ran the same code revision. The
+  collector accepts this one revision label, for this incident, and refuses any other dirty result.
 - **Validation.** The settings chosen were rerun on fresh current-trial data (replicate seeds + 500,000), all nine
   drifts and the power scenario, with every replicate's decision saved. The reported powers are then not the ones used to choose, and
   the PSCL - PS_SAM power difference has a paired Monte Carlo SE.
 - **Monte Carlo SE:** 0.0049 at a 5% type I error, 0.011 at power 0.6.
 
-## Result: the comparison at the cap of 5%
+## Result with PS_SAM's prior odds (2026-10-29): the comparison at the cap of 5%
+
+Type I errors to 4 decimals (each a count out of 2,000); the drift of the largest one in brackets.
+
+| history | method | setting chosen | largest type I, calibration | on fresh data (drift) | power at drift 0, fresh data | gain over no borrowing, fresh data (paired SE) |
+|---|---|---|---|---|---|---|
+| binary, balanced | no borrowing | - | 0.0300 | 0.0320 (-0.5) | 0.613 | - |
+| | PSCL | A = 8 | 0.0500 | 0.0695 (-0.5) | 0.685 | +0.073 (0.007) |
+| | PS_SAM | delta 0.2 SD, default trim, odds 0.3 | 0.0495 | 0.0555 (-0.25) | 0.724 | +0.111 (0.007) |
+| binary, imbalanced | no borrowing | - | 0.0325 | 0.0315 (-0.5) | 0.609 | - |
+| | PSCL | A = 6 | 0.0475 | 0.0575 (-0.5) | 0.671 | +0.062 (0.006) |
+| | PS_SAM | delta 0.2 SD, wide trim, odds 0.3 | 0.0495 | 0.0530 (-0.25) | 0.731 | +0.122 (0.007) |
+| continuous, balanced | no borrowing | - | 0.0225 | 0.0280 (-0.5) | 0.662 | - |
+| | PSCL | A = 6 | 0.0490 | 0.0500 (-0.5) | 0.717 | +0.055 (0.007) |
+| | PS_SAM | delta 0.1 SD, wide trim, "_ui", odds 0.3 | 0.0495 | 0.0555 (-0.25) | 0.766 | +0.104 (0.007) |
+| continuous, imbalanced | no borrowing | - | 0.0225 | 0.0280 (-0.5) | 0.662 | - |
+| | PSCL | A = 5 | 0.0435 | 0.0470 (-0.5) | 0.693 | +0.031 (0.006) |
+| | PS_SAM | delta 0.1 SD, wide trim, "_ui", odds 0.3 | 0.0465 | 0.0520 (-0.25) | 0.759 | +0.097 (0.007) |
+
+Paired power difference PSCL minus PS_SAM on fresh data: -0.038, -0.060, -0.049, -0.066 (SE 0.007 each).
+
+**PS_SAM with its default trim and vague component** (`calibration_ps_sam_odds_default.csv`): with delta and the odds
+only, binary meets the cap (delta 0.2 SD, odds 0.3: 0.0495, fresh 0.0555; delta 0.5 SD, odds 0.01: 0.0490, fresh
+0.0550), continuous does not (lowest 0.0785 and 0.0685 at delta 0.1 SD, odds 0.01; fresh 0.0795 and 0.0685).
+
+**The ladders** (largest type I error over the nine drifts / power at drift 0, calibration run):
+
+| history | PSCL A = 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9 / 10 |
+|---|---|
+| binary, balanced | 0.029 / 0.031 / 0.036 / 0.040 / 0.045 / 0.0475 / 0.050 / 0.0545 / 0.066 |
+| binary, imbalanced | 0.0335 / 0.037 / 0.0375 / 0.042 / 0.0475 / 0.052 / 0.059 / 0.0655 / 0.0745 |
+| continuous, balanced | 0.030 / 0.0345 / 0.041 / 0.046 / 0.049 / 0.056 / 0.066 / 0.072 / 0.076 |
+| continuous, imbalanced | 0.028 / 0.0325 / 0.0385 / 0.0435 / 0.0505 / 0.057 / 0.0635 / 0.069 / 0.0775 |
+
+| history | PS_SAM settings meeting the cap: without odds / with odds (any trim, vague component) / with odds, default trim and vague component | lowest largest type I with odds |
+|---|---|---|
+| binary, balanced | 0 of 14 / 19 of 32 / 10 of 16 | 0.0305 |
+| binary, imbalanced | 0 of 14 / 22 of 32 / 12 of 16 | 0.0335 |
+| continuous, balanced | 0 of 28 / 18 of 64 / 0 of 16 | 0.0280 ("_ui") |
+| continuous, imbalanced | 0 of 28 / 18 of 64 / 0 of 16 | 0.0255 ("_ui") |
+
+## Findings (2026-10-29)
+
+1. **With its prior odds open, PS_SAM meets the cap in calibration on all four histories, and its chosen setting has
+   more power than PSCL's chosen setting.** The choice
+   is odds 0.3 with delta 0.1-0.2 SD (default trim on the binary balanced history, the wide trim [0.01, 0.99] elsewhere;
+   on continuous data with the unit-information vague component). On fresh data its power is 0.038-0.066 above PSCL's
+   (paired SE 0.007), and its gain over no borrowing +0.10 to +0.12 against PSCL's +0.03 to +0.07. This compares the
+   settings each method's calibration chose; it is not a comparison at a type I error confirmed at or below 0.05 (finding
+   2).
+2. **On fresh data PS_SAM's chosen settings are above 0.05 in all four histories, PSCL's in the two binary ones.** Fresh
+   largest type I errors: PS_SAM 0.0555, 0.0530, 0.0555, 0.0520; PSCL 0.0695, 0.0575 (binary), 0.0500, 0.0470
+   (continuous); MC SE about 0.005. Each choice is the most powerful setting at or just under the cap in the calibration
+   run, and the fresh maximum over nine drifts is itself an upward-biased estimate; either may contribute, but one
+   calibration / validation pair does not show how much. PSCL A = 8 on binary balanced (0.0500 in calibration, 0.0695
+   fresh) is the largest jump. The two methods' type I curves cross over the drifts (binary balanced,
+   drift -0.25: PS_SAM 0.0495, PSCL 0.0375 in calibration), so a lower or higher maximum does not explain the power
+   difference by itself. The comparison is between these two tuning procedures (PS_SAM searched 46 or 92 settings,
+   PSCL 17).
+3. **Without the odds, nothing changes from 2026-10-28:** no PS_SAM setting meets the cap (lowest 0.059-0.078), because
+   the likelihood-ratio weight tends to 1/2 as delta -> 0. With odds 0.3 the limit is 0.3 / 1.3 = 0.23, low enough.
+4. **On continuous data, within the tested ladder, the plan's flat vague component blocks the odds.** With the default trim and N(0, 711^2), even
+   odds 0.01 leave 0.0685-0.0785: after the update the posterior gives the weight back to the history, as found on
+   2026-10-28 (design review: the posterior odds are the prior odds times the ratio of the two components' predictive
+   densities, large when the vague component is very wide). Odds below 0.01 were not tried. With the unit-information
+   component centred on the history ("_ui"), 18 of 32 odds settings per continuous history qualify. Binary (Beta(1, 1))
+   qualifies with the default trim and vague component.
+5. **PSCL's finer steps move its choice from A = 5 to A = 6-8 in three histories** (continuous imbalanced stays at
+   A = 5; gain in calibration +0.026 to +0.071 instead of +0.026
+   to +0.050), and those choices are the ones that overshoot on fresh binary data (finding 2).
+6. **Sensitivity, cap 10%** (`calibration_cap0.1.csv`, not validated): PSCL A = 10 (largest type I 0.066-0.0775, gain
+   +0.07 to +0.10), PS_SAM with wide trim (0.091-0.097, gain +0.19 to +0.21); as at 5%, the two chosen settings have
+   different type I errors, so the gains are not at an equal error.
+
+## Before the prior odds (2026-10-28), unchanged
+
+The first run's choices reproduce exactly in `calibration_without_odds.csv`, except that PSCL now has the finer steps.
+Its findings still hold for PS_SAM without prior odds:
+
+### Result of 2026-10-28 (PSCL A in {0, 2, 5, 10, ...} only)
 
 Type I errors to 4 decimals (each is a count out of 2,000); the drift where the largest one occurs in brackets.
 
@@ -112,7 +213,7 @@ engines' posterior-draw seed is still the replicate number (it matters only for 
 | continuous, balanced | 0.027 / 0.030 / 0.046 / 0.076 / 0.172 / 0.531 / 0.841 | 0.278 / 0.302 / 0.077 / 0.084 |
 | continuous, imbalanced | 0.025 / 0.028 / 0.043 / 0.077 / 0.153 / 0.478 / 0.783 | 0.216 / 0.243 / 0.069 / 0.075 |
 
-## Findings
+### Findings of 2026-10-28
 
 1. **PSCL meets the cap only by borrowing very little.** In every history the choice is A = 5, five external patients'
    worth of the 300; A = 10 already reaches 0.0660-0.0775. The power gain is +0.03 to +0.05 (validation +0.044, +0.051,
@@ -195,14 +296,48 @@ GPT-6 astra (Codex CLI, reasoning effort high):
   estimates sit just above 0.05; four decimals for PSCL A = 10 (0.0660-0.0775); the register's older "continuous OC not
   yet simulated" line for PSCL dated; the `updated` dates. No new substantive issue in the design.
 
+### Review of the prior-odds rerun (2026-10-29)
+
+Self-checks (Claude): (1) the engine change mirrors SAM's (75f397c) and SAMprior's own `SAM_weight.betaMix` /
+`.normMix`, which divide R by the odds; odds 1 gives identical weights, estimates and decision probabilities (tests);
+(2) the rerun reproduces all 1,360 rows of the first run exactly, among them those of the 64 dirty-provenance tasks in
+the first run's families;
+(3) the claim that only the unit-information component lets continuous PS_SAM qualify: all 18 qualifying continuous
+settings per history are "_ui"; with the plan's vague component the lowest is 0.0755-0.0835 (wide trim) and
+0.0685-0.0785 (default trim).
+
+GPT-6 astra (Codex CLI, high):
+- Round 1 (engine, register, ladder, before results): the engine change correct on both endpoints. Asked for: odds below
+  0.01 if the default-component ladder fails (not run; finding 4 says so); a note that PS_SAM now searches far more
+  settings than PSCL, and finer PSCL steps between 5 and 10 (added: A = 3, 4, 6-9); the 2026-10-28 choice rerun in the
+  validation (added, `calibration_without_odds.csv`); more tests (odds above 1, NA / NaN / Inf / logical, the continuous
+  schema, decision identity at odds 1, a selector test without simulation: added); register wording (R divided by the
+  odds; the binary limit holds for an informative mean inside [0.01, 0.99]: added).
+- Round 2 (results and this write-up): all calibration files reproduced from the summary, tables and ranges checked.
+  Corrected: finding 1 now compares the calibration-selected settings, not powers at a confirmed 5%; finding 2 had the
+  wrong methods above 0.05 on fresh data (PS_SAM in all four histories, PSCL in the two binary ones) and attributed the
+  gap to selection bias, now stated as a possibility, with the crossing type I curves; "within the tested ladder"
+  (finding 4); "in three histories" (finding 5); the undecided-fit count (340 of 680,000); a stale limit; the dirty-task
+  regression covers 64 of the 129 tasks (those in the first run's families). The same corrections in the register, the
+  checklist rows and EVALUATION.
+- Round 3 (the round-2 fixes): no substantive issue; all calibration files, the 1,360 earlier rows and the 31 checklist
+  rows reproduced. Fixed: "four MC SEs apart" removed (an independent-binomial approximation gives about 2.6, and these
+  are maxima at different drifts); "in calibration" added to the short summaries; the PS_SAM design note's parameter list.
+  Not changed: the agent's planning prompt lists PS_SAM's parameters without `prior_odds` (as for SAM's prior odds on
+  2026-10-28); the prompt refers the agent to the register schema, and changing it would need a new prompt version and a
+  benchmark rerun.
+
 ## Limits
+
+- On fresh data PS_SAM's chosen settings exceed 0.05 in all four histories and PSCL's in the two binary ones (finding 2);
+  the criterion selects on the same replicates it reports, and its cap is checked at nine drift points.
 
 - Conditional on four realised histories (one per endpoint and covariate setting) and one current-trial size (100 + 50).
   Another draw of the history could change the chosen PSCL A by a step; the two histories of an endpoint also differ in
   sampling noise, not only in covariate shift.
-- The cap is checked at nine drift points; the chosen PSCL setting sits close to it (binary validation 0.051-0.052).
-- PS_SAM's weight rule is the one the platform exposes (LRT, no prior odds). The ladders are finite: no tested setting
-  is not proof that no setting exists; that the weight tends to 1/2 as delta -> 0 explains why a small delta does not
-  approach no borrowing.
+- The cap is checked at nine drift points; the chosen settings sit at it in calibration (finding 2 for fresh data).
+- PS_SAM's ladders are finite. Without prior odds no tested setting qualified (the weight tends to 1/2 as delta -> 0);
+  with the plan's flat vague component on continuous data no tested odds (down to 0.01) qualified, and smaller odds were
+  not tried.
 - Binary outcomes with a drift of +-0.5 SD move the control rate from 0.37 to 0.13 or 0.62, a wide range; the worst cases
   sit at -0.125 to -0.5 SD.
