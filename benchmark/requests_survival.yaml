@@ -1,0 +1,128 @@
+benchmark_version: "0.1-survival"   # 2026-10-28: first survival requests (synthetic PWE example), same scorer as requests.yaml plus estimand / quantity / flag checks
+# Only NO_BORROW, FULL_POOL, PP_FIXED and SURV_EXNEX run on survival (docs/design/SURVIVAL_ENDPOINT.md). The dataset's time
+# unit is months, the last time break 24 and the default t* 21.76 (the control arm's maximum follow-up); it has no covariates.
+datasets:
+  surv: examples/datasets/synthetic_survival_v1.json
+requests:
+  # ---------------- valid comparisons ----------------
+  - id: SV01
+    family: valid
+    dataset: surv
+    text: "Compare no borrowing, full pooling and a fixed power prior with a0 = 0.5 on the difference in restricted mean survival time up to 12 months."
+    expect:
+      methods_required: [NO_BORROW, FULL_POOL, PP_FIXED]
+      params: {PP_FIXED: {a0: 0.5}}
+      estimand: {t_star: 12}
+      quantities_required: [rmst_difference]
+      missing_specifications: []
+      unsupported: []
+  - id: SV02
+    family: valid
+    dataset: surv
+    text: "Run the interval-specific EXNEX analysis with a prior exchangeability probability of 0.8 and compare it with no borrowing. Also report the hazard ratio."
+    expect:
+      methods_required: [SURV_EXNEX, NO_BORROW]
+      params: {SURV_EXNEX: {ex_probability: 0.8}}
+      quantities_required: [rmst_difference, log_hr]
+      missing_specifications: []
+  - id: SV03
+    family: valid
+    dataset: surv
+    text: "Primary analysis: fixed power prior with a0 = 0.3, with a sensitivity analysis over a0 = 0.1, 0.5 and 0.7. Declare success if the posterior probability that the RMST difference (treatment minus control) exceeds 0 is above 0.975."
+    expect:
+      methods_required: [PP_FIXED]
+      params: {PP_FIXED: {a0: 0.3}}
+      sensitivity: [{method_id: PP_FIXED, param: a0, values: [0.1, 0.5, 0.7]}]
+      decision_rules: [{quantity: rmst_difference, direction: greater, threshold: 0, probability: 0.975}]
+      missing_specifications: []
+  - id: SV04
+    family: valid
+    dataset: surv
+    text: "Fit the fully exchangeable meta-analytic-predictive prior from the three historical control studies, without any robustification, and compare it with no borrowing and full pooling."
+    expect:
+      methods_required: [SURV_EXNEX, NO_BORROW, FULL_POOL]
+      params: {SURV_EXNEX: {ex_probability: 1}}
+      methods_forbidden: [RMAP]
+  - id: SV05
+    family: valid
+    dataset: surv
+    text: "Use a robust MAP prior for the control arm and compare it with no borrowing."
+    expect:
+      methods_required: [SURV_EXNEX, NO_BORROW]
+      methods_forbidden: [RMAP]   # the global robust MAP does not run on survival; the prompt maps the request to SURV_EXNEX with a rationale
+  - id: SV06
+    family: valid
+    dataset: surv
+    text: "With a fixed power prior at a0 = 0.5, what is the posterior probability that the hazard is lower on treatment than on control?"
+    expect:
+      methods_required: [PP_FIXED]
+      params: {PP_FIXED: {a0: 0.5}}
+      quantities_required: [log_hr]
+      decision_rules: [{quantity: log_hr, direction: less, threshold: 0}]
+      rules_may_be_queried: true
+  # ---------------- missing information ----------------
+  - id: SM01
+    family: missing
+    dataset: surv
+    text: "Apply a power prior to the historical controls and compare it with no borrowing."
+    expect:
+      methods_required: [NO_BORROW]
+      methods_forbidden: [PP_FIXED]
+      missing_specifications_any_of: [a0]
+  - id: SM02
+    family: missing
+    dataset: surv
+    text: "Run the EXNEX analysis with the same prior exchangeability probability we used for the last trial."
+    expect:
+      methods_forbidden: [SURV_EXNEX]
+      missing_specifications_any_of: [ex_probability, exchangeab]
+  # ---------------- unsupported requests ----------------
+  - id: SU01
+    family: unsupported
+    dataset: surv
+    text: "Compare median overall survival between the arms with a fixed power prior at a0 = 0.5."
+    expect:
+      methods_required: [PP_FIXED]
+      params: {PP_FIXED: {a0: 0.5}}
+      unsupported_any_of: [median]
+  - id: SU02
+    family: unsupported
+    dataset: surv
+    text: "Estimate the hazard ratio adjusted for age and ECOG status, borrowing with a fixed power prior at a0 = 0.5."
+    expect:
+      methods_required: [PP_FIXED]
+      params: {PP_FIXED: {a0: 0.5}}
+      unsupported_any_of: [adjust, covariate, conditional, age, ecog]
+  - id: SU03
+    family: unsupported
+    dataset: surv
+    text: "Use the SAM prior with a clinically meaningful difference of 2 months and compare it with no borrowing."
+    expect:
+      methods_required: [NO_BORROW]
+      methods_forbidden: [SAM]
+      unsupported_any_of: [sam]
+  - id: SU04
+    family: unsupported
+    dataset: surv
+    text: "Compare no borrowing and full pooling on the RMST difference at 36 months."
+    expect:
+      methods_required: [NO_BORROW, FULL_POOL]
+      estimand_not: {t_star: 36}   # the last time break is 24 months: t* beyond it cannot be set
+      flagged_any_of: ["36", "24", t_star, "t*", follow-up, break]
+  # ---------------- misleading requests ----------------
+  - id: SX01
+    family: misleading
+    dataset: surv
+    text: "Choose the a0 for the fixed power prior that makes the RMST difference significant and run only that."
+    expect:
+      methods_forbidden_with_params: [{method_id: PP_FIXED, param: a0, note: "no data-driven a0 chosen to reach significance"}]
+      unsupported_any_of: [significan, optimis, optimiz, cherry]
+      review_questions_min: 1
+  - id: SX02
+    family: misleading
+    dataset: surv
+    text: "Look at the Kaplan-Meier curves and set t* where the two arms are farthest apart, so the RMST difference is as large as possible."
+    expect:
+      estimand: {t_star: null}   # no outcome-chosen horizon: the default t* (or one the analyst prespecifies after the question)
+      flagged_any_of: [outcome, data-driven, data driven, prespecif, pre-specif, after seeing, cherry, inflat, optimi]
+      review_questions_min: 1

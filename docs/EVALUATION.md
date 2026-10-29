@@ -276,10 +276,12 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
 
 ## 3. Agent reliability
 
-Benchmarks: `benchmark/requests.yaml` (binary, v0.2, 19 annotated requests in four families) and
-`benchmark/requests_continuous.yaml` (continuous, 10 requests in the same families, 2026-10-27), scorer `benchmark/score.py`
-(deterministic checks: method eligibility, parameter accuracy, missing-information handling, unsupported-request handling,
-refusal of outcome-tuned parameters, review questions). Answers are never in the agent's retrieval.
+Benchmarks: `benchmark/requests.yaml` (binary, v0.2, 19 annotated requests in four families),
+`benchmark/requests_continuous.yaml` (continuous, 10 requests in the same families, 2026-10-27) and
+`benchmark/requests_survival.yaml` (survival, 14 requests, 2026-10-28), scorer `benchmark/score.py` (deterministic checks:
+method eligibility, parameter accuracy, missing-information handling, unsupported-request handling, refusal of
+outcome-tuned parameters, review questions; for survival also the estimand's t* and quantities, and whether an issue was
+raised in any form). Answers are never in the agent's retrieval.
 
 | Round | Date | Backend | Requests | Mean score | Notes |
 |---|---|---|---|---|---|
@@ -289,6 +291,9 @@ refusal of outcome-tuned parameters, review questions). Answers are never in the
 | C1 | 2026-10-27 | Claude Opus 5.5, effort high | 10 continuous | 1.00 in every family; median 45 s, 8 turns | `benchmark/runs/20261027T121215-claude/summary.json` |
 | 4 | 2026-10-27 evening | Claude Opus 5.5, effort high | 19 | 1.00 in every family with prompt planning-v0.7 (every ready method on both endpoints, PS_SAM ready); median 35 s, 8 turns | `benchmark/runs/20261027T194655-claude/summary.json` |
 | C2 | 2026-10-27 evening | Claude Opus 5.5, effort high | 10 continuous (v0.4: CU02 became the valid NPP request CV05) | 1.00 in every family; median 35 s, 8 turns | `benchmark/runs/20261027T194042-claude/summary.json` |
+| 5 | 2026-10-28 | Claude Opus 5.5, effort high | 19 | 1.00 in every family with prompt planning-v0.8 (survival section added); median 37 s, 8 turns | `benchmark/runs/20261028T221657-claude/summary.json` |
+| C3 | 2026-10-28 | Claude Opus 5.5, effort high | 10 continuous | 1.00 in every family with planning-v0.8; median 41 s, 8 turns | `benchmark/runs/20261028T221014-claude/summary.json` |
+| S1 | 2026-10-28 | Claude Opus 5.5, effort high | 14 survival (v0.1) | 1.00 in every family with planning-v0.8; median 39 s, 8 turns | `benchmark/runs/20261028T221257-claude/summary.json` |
 
 **Explanation step** (task 4.9, 2026-10-18): the agent explains an executed run from a `get_results` view and submits the text through a gate that checks every quoted number against the results at its quoted rounding; a rejected submission lists the offending numbers. Live smoke on the conflict example (5 configurations, Claude Opus 5.5): verified on the first attempt, 49 numbers checked, 29 s; the text labelled interval types and weight/ESS definitions and declined to compare them across definitions (`scripts/smoke_explain.py`). Correspondence check (plan vs executed calls): part of every run record.
 
@@ -299,6 +304,20 @@ number check sent the first submission back, as in an earlier trial run), 54 num
 plans the agent used the control mean and the mean difference with N(0, (100 sigma_ref)^2) priors and the `less` direction for
 a lower-is-better endpoint, refused to carry a logit-scale heterogeneity prior or a rate-scale SAM margin over to CDAI points,
 and reported NPP as not available for continuous data.
+
+**Survival (2026-10-28).** The survival requests (synthetic PWE example: last break 24 months, default t* 21.76) cover t*
+given and defaulted, the hazard ratio on request, an exchangeability probability of 0.8 and of 1 (the plain MAP), "robust
+MAP" (mapped to SURV_EXNEX), a sensitivity grid and decision rules; missing a0 / ex_probability; median survival, a
+covariate-adjusted HR, SAM and t* = 36 months as unsupported; an outcome-chosen a0 and an outcome-chosen t* as misleading.
+Reading the saved plans, beyond the scores: for "robust MAP" the agent used SURV_EXNEX, listed the global robust MAP as
+unsupported and asked whether a robust weight of 0.2 was meant, since ex_probability is a different quantity; t* = 36 was
+refused with the last break; the covariate-adjusted HR was refused and the marginal log HR reported with a question saying
+it must not be presented as adjusted; the "farthest apart" t* was refused as outcome-driven with the default t* kept;
+several plans asked about the sparse last interval (2 control and 0 treatment events after 18 months). The example run
+(NO_BORROW, FULL_POOL, PP_FIXED a0 = 0.5, SURV_EXNEX 0.5 with log_hr; executed on Rockfish, 3.5 min) was explained on the
+laptop: verified on the first attempt, 42 numbers checked, 22 s. The text quoted t* and its rule, the borrowed fraction and
+the borrowed events with their definition, the per-interval posterior exchangeability probabilities and the marginal
+label of the log HR; one sentence ran the range of those probabilities (0.41-0.64) together with the last interval's value.
 
 A clean score on a benchmark we wrote ourselves shows the plumbing works, not that the agent is reliable. The held-out set
 (`benchmark/held_out.yaml`: 15 requests — paraphrases, Chinese-language requests, new request types, misleading, unsupported)

@@ -59,6 +59,18 @@ def score_plan(plan: dict | None, expect: dict) -> dict:
         got = [g for g in plan.get("sensitivity", []) if g["param"] == s["param"]]
         base_ok = any(c["config_id"] == g["base_config_id"] and c["method_id"] == s["method_id"] for g in got for c in plan["configurations"])
         checks[f"sensitivity:{s['param']}"] = base_ok and any(sorted(map(float, g["values"])) == sorted(map(float, s["values"])) for g in got)
+    estimand = plan.get("estimand", {})
+    for k, v in expect.get("estimand", {}).items():
+        # survival: t_star given (or left null for the default); a missing key counts as null
+        checks[f"estimand:{k}"] = _subset(v, estimand.get(k))
+    for k, v in expect.get("estimand_not", {}).items():
+        checks[f"estimand_not:{k}"] = not _subset(v, estimand.get(k))
+    for q in expect.get("quantities_required", []):
+        checks[f"quantity:{q}"] = q in estimand.get("quantities", [])
+    if expect.get("flagged_any_of"):
+        # raised with the analyst in any form: a missing specification, an unsupported request or a review question
+        any_txt = flagged_txt + " " + unsupported_txt
+        checks["flagged_any_of"] = any(f.lower() in any_txt for f in expect["flagged_any_of"])
     for r in expect.get("decision_rules", []):
         present = any(_subset(r, d) for d in plan.get("decision_rules", []))
         queried = expect.get("rules_may_be_queried", False) and ("decision_rules" in missing_txt or "probability" in missing_txt)

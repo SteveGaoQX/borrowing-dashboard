@@ -203,11 +203,8 @@ further substantive issues.
   PSCL, PS-SAM): each needs its own PWE formulation; Steve chose not to add a global rMAP for now.
 - Operating characteristics for survival (`engines/R/80_simulate.R` is binary and continuous), with each method checked
   against its own matching truth; the default t\* rule then has to be fixed per replicate.
-- An LLM benchmark of the planning agent on survival requests (`benchmark/requests_continuous.yaml` has no survival
-  counterpart yet). Only a two-request smoke was run (2026-10-27, Claude Opus 5.5, effort high, planning-v0.8, draft only,
-  from the laptop): "robust MAP and a0 = 0.5 for the RMST difference, also the hazard ratio" gave the anchors, PP_FIXED and
-  SURV_EXNEX with a rationale saying it is the per-interval, not the global, robust version, log_hr as report-only and the
-  default t*; "SAM with a 2-month margin, RMST to 12 months" refused SAM with the register's reason, set t_star = 12 and
-  asked what the margin should mean. The explanation step on a survival run was not run.
+- ~~An LLM benchmark of the planning agent on survival requests~~: done 2026-10-28, `benchmark/requests_survival.yaml`
+  (14 requests), 14/14 with planning-v0.8, and the explanation step on the example run (verified, 42 numbers); see
+  docs/EVALUATION.md §3. (Before it, a two-request smoke on 2026-10-27.)
 - Per-(method, endpoint) MCP tools; the SURV_EXNEX ex_probability slider (each point is a ~1-minute JAGS run).
 - Breaks are part of the dataset; choosing them (e.g. by event quantiles) is left to the analyst.
