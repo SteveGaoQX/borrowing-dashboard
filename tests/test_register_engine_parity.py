@@ -31,7 +31,7 @@ def _engine_reads(*functions: tuple[str, str]) -> set[str]:
 
 
 def _schema_params(method_id: str, endpoint: str | None = None) -> set[str]:
-    return set(MethodRegister().get(method_id).params_schema_for(endpoint)["properties"])
+    return set(MethodRegister(include_benchmark=True).get(method_id).params_schema_for(endpoint)["properties"])
 
 
 def test_rmap_register_parameters_equal_engine_reads():
@@ -132,3 +132,8 @@ def test_continuous_robust_mean_is_free_and_binary_names_are_refused():
     for bad in ({"beta_prior_sd": 2}, {"robust_n": 0}, {"tau_prior": {"dist": "HalfNormal", "scale": 0}}):
         with pytest.raises(ParamError):
             reg.validate_params("RMAP", bad, "continuous")
+
+
+def test_adj_reg_register_parameters_equal_engine_reads():
+    # benchmark-only entry (audience benchmark, docs/design/BENCHMARK_TRACK_P.md)
+    assert _engine_reads(("28_engine_adjusted_regression.R", "engine_adj_reg")) == _schema_params("ADJ_REG")

@@ -16,6 +16,12 @@
 # prob = Phi((estimate - threshold) / SE) with SE = interval width / (2 z), so that prob > probability is that rule.
 # The summaries are those of the aggregate simulator (R/80_simulate.R: sim_extract, sim_summarise, paired differences
 # against NO_BORROW), plus the propensity-score diagnostics of the methods that report them (PS_SAM).
+# Optional spec fields (fair-start benchmark, docs/design/BENCHMARK_TRACK_P.md; absent = the output is exactly as before):
+#   reference_config   config_id of the paired reference (default NO_BORROW, else the first configuration)
+#   benchmark_outputs  true: each result also reports both failure conventions (R/81_benchmark_decisions.R: decisions,
+#                      no_decision, rejection_rate_defined, rejection_rate_all_replicates and its MC SE, the paired
+#                      every-replicate difference against the reference with its own MC SE) and mean_effect_se (posterior
+#                      SD or frequentist SE); the --reps-out table gains effect_se and keeps 12 significant digits.
 args <- commandArgs(trailingOnly = TRUE)
 get_arg <- function(flag) { i <- match(flag, args); if (is.na(i) || i == length(args)) NULL else args[i + 1] }
 root <- Sys.getenv("BORROWENGINES_ROOT", unset = "")
@@ -43,6 +49,7 @@ rules <- sim_rules(truth, rule)
 est <- spec$estimand
 vague_sd <- if (cont) need_normal_prior(est$control_vague_prior, "estimand.control_vague_prior")$sd else NA_real_
 cfgs <- spec$configurations; K <- length(cfgs)
+bench <- isTRUE(spec$benchmark_outputs)
 work <- tempfile("pl_rep_"); dir.create(work); on.exit(unlink(work, recursive = TRUE), add = TRUE)
 csv <- file.path(work, "rep.participants.csv")
 
@@ -95,6 +102,7 @@ vals <- lapply(seq_len(K), function(k) matrix(NA_real_, R, length(SIM_FIELDS), d
 psv <- lapply(seq_len(K), function(k) matrix(NA_real_, R, length(EXTRA_FIELDS), dimnames = list(NULL, EXTRA_FIELDS)))
 failed <- warned <- integer(K); secs <- numeric(K); first_error <- first_warning <- rep(NA_character_, K); first_ok <- vector("list", K)
 errors <- lapply(seq_len(K), function(k) character())
+effect_se <- matrix(NA_real_, R, K)                                 # benchmark_outputs: posterior SD or frequentist SE of the effect
 t_start <- proc.time()[["elapsed"]]
 for (i in seq_len(R)) {
   d <- by_rep[[as.character(reps[i])]]
@@ -117,11 +125,16 @@ for (i in seq_len(R)) {
     vals[[k]][i, ] <- sim_extract(r, ds, truth, ep, vague_sd)
     if (!is.finite(vals[[k]][i, "prob"])) vals[[k]][i, "prob"] <- wald_prob(r, vals[[k]][i, ])
     psv[[k]][i, ] <- extra_extract(r)
+    if (bench) { e <- r$estimates[[truth$effect]]; effect_se[i, k] <- sim_num(e$sd %||% e$se) }
   }
   if (i %% 250 == 0 || i == R) cat(sprintf("  replicate %d/%d (%.0fs)\n", i, R, proc.time()[["elapsed"]] - t_start))
 }
 
 ref_k <- match("NO_BORROW", vapply(cfgs, function(cfg) cfg$method_id, character(1)), nomatch = 1L)
+if (!is.null(spec$reference_config)) {
+  ref_k <- match(spec$reference_config, vapply(cfgs, function(cfg) cfg$config_id, character(1)))
+  if (is.na(ref_k)) stop(sprintf("reference_config %s is not a configuration of this spec", spec$reference_config))
+}
 results <- lapply(seq_len(K), function(k) {
   s <- sim_summarise(cfgs[[k]], vals[[k]], R, failed[k], warned[k], secs[k], first_error[k], first_warning[k], first_ok[[k]],
                      truth, rule, ep, vals[[ref_k]])
@@ -135,6 +148,11 @@ results <- lapply(seq_len(K), function(k) {
   if (identical(first_ok[[k]]$estimates[[truth$effect]]$interval$type, "wald_confidence"))
     extra$rejection_rule <- sprintf("one-sided Wald test: the lower bound of the %g%% Wald interval > %g", 100 * (2 * rule$probability - 1), rule$threshold)
   if (failed[k]) extra$error_counts <- as.list(table(substr(gsub("[0-9]+(\\.[0-9]+)?(e-?[0-9]+)?", "#", errors[[k]]), 1, 120)))
+  if (bench) {
+    bd <- bench_decisions(vals[[k]][, "prob"], if (k != ref_k) vals[[ref_k]][, "prob"], rule$probability)
+    extra <- c(extra, bd[setdiff(names(bd), "reps")])
+    m <- sim_mean_se(effect_se[ok, k]); if (!is.null(m$mean)) extra$mean_effect_se <- m$mean
+  }
   c(s[setdiff(names(s), names(extra))], extra)
 })
 for (r in results)
@@ -143,7 +161,8 @@ for (r in results)
               format(r$mean_kish_ess %||% NA, digits = 4), format(r$mean_trimmed_frac %||% NA, digits = 3), format(r$mean_max_abs_smd_after %||% NA, digits = 3), r$seconds))
 if (!is.null(reps_out)) {
   tab <- do.call(rbind, lapply(seq_len(K), function(k) data.frame(rep = reps, config_id = cfgs[[k]]$config_id,
-                                                                   signif(cbind(vals[[k]], psv[[k]]), 8), check.names = FALSE)))
+                                                                   if (bench) signif(cbind(vals[[k]], psv[[k]], effect_se = effect_se[, k]), 12)
+                                                                   else signif(cbind(vals[[k]], psv[[k]]), 8), check.names = FALSE)))
   con <- if (grepl("\\.gz$", reps_out)) gzfile(reps_out, "w") else file(reps_out, "w")
   utils::write.csv(tab, con, row.names = FALSE); close(con)
 }

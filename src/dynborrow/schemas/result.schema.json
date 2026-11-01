@@ -204,7 +204,8 @@
                 "commensurate_tau_posterior_median",
                 "discount_alpha",
                 "none",
-                "exnex_prior_ex_probability"
+                "exnex_prior_ex_probability",
+                "external_weight_fixed"
               ]
             },
             "note": {
@@ -771,7 +772,8 @@
         "basis": {
           "enum": [
             "composite_likelihood",
-            "maximum_likelihood"
+            "maximum_likelihood",
+            "weighted_likelihood"
           ]
         },
         "note": {

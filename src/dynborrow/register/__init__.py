@@ -12,6 +12,10 @@ from jsonschema import Draft202012Validator
 
 REGISTER_PATH = Path(__file__).resolve().parent / "methods.yaml"
 STATUSES = ("ready", "validation_pending", "implementation_needed", "research_extension", "deferred")
+# audience: "analyst" (default) = shown by the dashboard, the agent tools and the gates; "benchmark" = a reference estimator
+# of the fair-start benchmark (docs/design/BENCHMARK_TRACK_P.md), run by the benchmark drivers through the R dispatcher and
+# loaded only with MethodRegister(include_benchmark=True), so no analyst-facing view or agent tool response changes.
+AUDIENCES = ("analyst", "benchmark")
 
 
 class UnknownMethod(KeyError):
@@ -94,7 +98,7 @@ def _min_required(spec: Any) -> int:
 
 
 class MethodRegister:
-    def __init__(self, path: Path | None = None):
+    def __init__(self, path: Path | None = None, include_benchmark: bool = False):
         self.path = Path(path) if path else REGISTER_PATH
         data = yaml.safe_load(self.path.read_text())
         self.version: str = str(data.get("register_version", "0"))
@@ -104,6 +108,10 @@ class MethodRegister:
         for m in data["methods"]:
             if m["status"] not in STATUSES:
                 raise ValueError(f"{m['method_id']}: unknown status {m['status']!r}")
+            if m.get("audience", "analyst") not in AUDIENCES:
+                raise ValueError(f"{m['method_id']}: unknown audience {m['audience']!r}")
+            if m.get("audience", "analyst") == "benchmark" and not include_benchmark:
+                continue
             self.methods[m["method_id"]] = Method(
                 method_id=m["method_id"], name=m["name"], family=m.get("family", ""), status=m["status"],
                 version=str(m.get("version", "0")), endpoints=list(m.get("endpoints", [])),

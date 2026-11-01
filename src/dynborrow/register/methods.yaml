@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-10-29"
+updated: "2026-10-31"
 changelog:
+  - "2026-10-31: new entry ADJ_REG 1.0 (audience benchmark, ready, binary + continuous): covariate-adjusted regression with g-computation, the modular reference of the fair-start benchmark participant-level track (docs/design/BENCHMARK_TRACK_P.md): adjusted / unadjusted, trial only / fixed external weight / full pooling after adjustment, optional PS odds weights, fixed known slopes, arm-by-covariate terms. audience benchmark keeps it out of every analyst-facing view (MethodRegister() does not load it); no other entry changes"
   - "2026-10-29: PS_SAM 1.0 -> 1.1 (Steve: open the prior odds for PS-SAM too, then recalibrate against PSCL): binary and continuous params gain prior_odds, SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight as before, so every earlier result is unchanged"
   - "2026-10-28: PSCL and PS_SAM compared at a matched type I error (examples/oc_full/covariate_calib_v1, scripts/calibrate_oc_covariate.py): evidence lines added to both; methods and defaults unchanged"
   - "2026-10-28: SAM 1.1 -> 1.2 (Steve: open the prior odds for the continuous OC calibration): continuous params gain prior_odds, p(H0: no conflict) / p(H1) in SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight as before, so every earlier result is unchanged. Binary SAM is unchanged (its engine already passes prior_odds but keeps method LRT, which ignores it; not exposed)"
@@ -435,6 +436,56 @@ methods:
       - "binary: the informative Beta has no initial prior (SAMprior code), so retained external controls that are all responders or all non-responders are refused"
       - "continuous: the informative prior is SAMprior's normal approximation N(ybar*, s*^2 / n*); arm sds treated as known"
     diagnostics_required: [PS distributions with the trimming range, trimmed external counts, Kish n* of the kept external controls, standardized mean differences before trimming / after trimming / after PS weighting]
+
+  - method_id: ADJ_REG
+    name: Covariate-adjusted regression with g-computation (benchmark reference, modular)
+    family: covariate_aware
+    audience: benchmark
+    review_row: null
+    version: "1.0"
+    status: ready
+    endpoints: [binary, continuous]
+    references:
+      - Ye, Shao, Yi, Zhao (2023) Toward better practice of covariate adjustment in analyzing randomized clinical trials. JASA 118:2370-2382.
+      - "Bartlett (2018) Covariate adjustment and estimation of mean response in randomised trials. Pharm Stat 17:648-666 (arXiv 1707.04465)."
+      - FDA (2023) Adjusting for Covariates in Randomized Clinical Trials for Drugs and Biological Products, guidance for industry.
+    model: >
+      Reference estimator of the fair-start benchmark's participant-level track (docs/design/BENCHMARK_TRACK_P.md), not
+      offered to analysts (audience benchmark: loaded only by MethodRegister(include_benchmark=True); the R dispatcher runs
+      it for the benchmark drivers). Logistic (binary) or linear (continuous) regression of the outcome on arm plus the
+      observed covariates (adjust = true; arm only when false), optional arm-by-covariate terms (interactions), fitted on
+      the current trial and, when external_weight > 0, on the external controls appended with that fixed weight and no
+      study indicator (1 = full pooling after adjustment), optionally times their rescaled propensity odds e/(1-e)
+      (ps_weight = odds; e from a main-effects logistic regression of current-trial membership on all records).
+      covariate_slopes fixes the covariate slopes (offset) and fits only intercept and arm: with the generator's
+      coefficients this is the known-structural-slopes diagnostic. g-computation to the marginal control and treatment
+      means over all current participants; effect = their difference (risk or mean difference in the current trial
+      population). Standard errors from the first-order influence function with contributions centred within the three
+      sampling strata (current treated, current controls, external controls), including the covariate-distribution term;
+      propensity weights treated as fixed. Wald interval; decision rules as one-sided Wald z-tests.
+    weight_definition: external_weight_fixed (fixed weight a0 of every external control in the outcome model; 0 = current trial only, 1 = full pooling after adjustment; not data-dependent)
+    ess_definition: not reported (frequentist; no effective prior); with ps_weight = odds the Kish ESS of the rescaled odds weights is in ps_diagnostics
+    data_requirements: {historical_studies: 0, participant_level: true}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        adjust: {type: boolean, default: true, description: "true: arm + every observed covariate (main effects); false: arm only (the unadjusted analysis)"}
+        external_weight: {type: number, minimum: 0, maximum: 1, default: 0, description: "fixed weight of each external control in the outcome model: 0 = current trial only (external records not read), 1 = full pooling after adjustment (no study indicator)"}
+        ps_weight: {enum: [none, odds], default: none, description: "odds: external controls also weighted by their propensity odds e/(1-e), rescaled to mean 1 (needs external_weight > 0)"}
+        covariate_slopes: {type: object, additionalProperties: {type: number}, description: "fixed slope per observed covariate (every covariate, by column name); only intercept and arm are fitted. With the generator's coefficients: the known-structural-slopes diagnostic (not an oracle adjustment on the logistic scale when a hidden covariate exists)"}
+        interactions: {type: array, items: {type: string}, default: [], description: "covariates that also enter as arm-by-covariate terms (needs adjust = true; not with covariate_slopes)"}
+    engines:
+      - {name: analytic, package: borrowengines, function: "engine_adj_reg (stats::glm.fit quasibinomial / lm.wfit, g-computation, influence-function SE)"}
+    assumptions: [randomized current trial; with external_weight > 0, no residual drift between external and current controls given the observed covariates and a correctly specified outcome model (pooling bias is not corrected by the sandwich SE)]
+    validation_evidence:
+      - "estimates and influence-function SEs equal an independent implementation in the tests (engines/tests/testthat/test-adj-reg.R, 2026-10-31): continuous trial-only = the ANCOVA arm coefficient (closed-form least squares) with the stratum-centred sandwich written out by hand; binary = a hand-written Newton-Raphson logistic fit with a numerical-derivative delta method; unadjusted trial-only = the crude difference with the unpooled Wald SE; external_weight 0 ignores every external outcome; full pooling equals the fit on the stacked records"
+      - "smoke operating characteristics (examples/oc_full/track_p_smoke_v1, 200 replicates per scenario point, 2026-10-31): runs end to end in every benchmark option; not calibrated, not certified"
+    support_boundaries:
+      - benchmark reference only; not in the analyst-facing register views, the agent tools or the gates
+      - propensity-score estimation uncertainty and the normalisation of the weights are not propagated into the SE
+      - "first-order asymptotic SE (no small-sample correction); a separating logistic fit is refused (the decision is then undefined)"
+      - main effects of every listed covariate; no splines; interactions only with arm
 
   # ---- catalogue entries (not executable in v0.1) ----
 

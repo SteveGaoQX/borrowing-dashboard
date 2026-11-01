@@ -1,10 +1,10 @@
 # Dispatcher: one configuration envelope + one dataset -> one result (common schema).
 
 # Methods with a continuous-endpoint engine (stages 1 and 3, docs/design/CONTINUOUS_ENDPOINT.md; PS_SAM,
-# docs/design/PS_SAM.md); every other method refuses a continuous dataset here instead of failing somewhere inside a
+# docs/design/PS_SAM.md; ADJ_REG, docs/design/BENCHMARK_TRACK_P.md); every other method refuses a continuous dataset here instead of failing somewhere inside a
 # binary engine. For methods with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first
 # is the default).
-CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE")
+CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "ADJ_REG")
 CONTINUOUS_ENGINES <- list(PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic", NPP = "quadrature", COMMENSURATE = c("quadrature", "rstan"))
 
 check_continuous_engine <- function(method_id, params) {
@@ -58,6 +58,7 @@ run_configuration <- function(envelope, dataset) {
         SAM = engine_sam_samprior(dataset, params, est, exec, rules),
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
         PS_SAM = engine_ps_sam(dataset, params, est, exec, rules),
+        ADJ_REG = engine_adj_reg(dataset, params, est, exec, rules),   # benchmark-only reference (28_engine_adjusted_regression.R)
         TEST_THEN_POOL = engine_test_then_pool(dataset, params, est, exec, rules),
         DISCOUNT_PRIOR = switch(params$engine %||% "analytic",
                                 analytic = engine_discount_prior(dataset, params, est, exec, rules),

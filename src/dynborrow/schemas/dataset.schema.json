@@ -93,7 +93,11 @@
             "historical_hazard_ratio": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "description": "survival: true hazard of each historical study relative to the current control"},
             "estimand": {"type": "string", "description": "which population the true rates are marginal over"},
             "method": {"type": "string", "description": "how the truth was computed"},
-            "scenario": {"type": "string"}
+            "scenario": {"type": "string"},
+            "sd_control": {"type": "number", "exclusiveMinimum": 0, "description": "benchmark scenarios (continuous): SD of the current-control outcome, s_C"},
+            "residual_drift": {"type": "object", "description": "benchmark scenarios: population residual drift d = E_{X|C}[m_E(X) - m_C(X)] / s_C and the shape of m_E - m_C (docs/design/BENCHMARK_TRACK_P.md)"},
+            "realized_history": {"type": "object", "description": "benchmark scenarios: oracle labels of the realized history (mean outcome residual, oracle residual shift, transported residual)"},
+            "options": {"type": "object", "description": "benchmark scenarios: the generator options in force (hidden covariate, drift shape, effect modifier, PS misspecification)"}
           }
         },
         "generator": {"type": ["object", "null"]}
