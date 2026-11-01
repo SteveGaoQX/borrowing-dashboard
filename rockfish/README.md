@@ -19,6 +19,9 @@ R comes from the shared conda environment `RWD_survival` (R 4.4.1); the project 
 - `env.sh` — shared environment, sourced by every job script: project = the checkout you submit from, scratch area =
   `/scratch4/yxu70/$USER`, R = the personal conda env `RWD_survival` when the user has one (Steve) else the cluster module
   `R/4.4.1-gfbf-2023b` (`DYNBORROW_R=conda|module` overrides), CmdStan = own install or the group-readable one under `qgao13`.
+  The conda env is activated with conda's own activation commands minus `activate-r-base.sh`, whose `R CMD javareconf`
+  rewrites the env's `lib/R/etc/Makeconf` at every activation; concurrent array tasks raced on it and left it empty on
+  2026-10-31 (backups of both versions in `~/makeconf_backup_2026-11-01/` of `qgao13`).
 - `setup_env.slurm` — one-off: restore the renv library (CRAN first, PPM fallback), install or locate CmdStan, add
   cmdstanr / hdbayes / psborrow2 to the project library, run the engine test suite. Submit from the checkout root:
   `sbatch rockfish/setup_env.slurm`.

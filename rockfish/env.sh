@@ -19,7 +19,15 @@ module purge
 case "$DYNBORROW_R" in
   conda)
     module load gcc anaconda3/2024.02-1
-    source "$(conda info --base)/etc/profile.d/conda.sh"; conda activate RWD_survival ;;
+    source "$(conda info --base)/etc/profile.d/conda.sh"
+    # Not `conda activate`: that sources the env's activate.d/activate-r-base.sh, which runs `R CMD javareconf` and rewrites
+    # lib/R/etc/Makeconf and ldpaths at every activation. Array tasks starting together raced on that rewrite and left
+    # Makeconf empty (2026-10-31 23:32 to 11-01 01:06): nothing could compile until it was restored. So: conda's own
+    # activation commands minus that one script (the project uses no Java; Makeconf stays as javareconf last wrote it).
+    eval "$(conda shell.bash activate RWD_survival | grep -v '/activate\.d/activate-r-base\.sh')"; hash -r
+    if [ "$(command -v R)" != "${CONDA_PREFIX:-/nonexistent}/bin/R" ]; then
+      echo "could not activate the conda env RWD_survival (R is '$(command -v R)')" >&2; exit 2
+    fi ;;
   module)
     module load gfbf/2023b R/4.4.1-gfbf-2023b ;;   # Lmod hierarchy: the toolchain first, then R (GCC 13.2, OpenBLAS)
   *) echo "DYNBORROW_R must be conda or module (got '$DYNBORROW_R')" >&2; exit 2 ;;
