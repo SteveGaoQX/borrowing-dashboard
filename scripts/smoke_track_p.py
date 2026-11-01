@@ -5,7 +5,7 @@ stored residual drift d and the realized replicates agree. Results: examples/oc_
 
     .venv/bin/python scripts/smoke_track_p.py tasks                        # list the points (index, option, point)
     .venv/bin/python scripts/smoke_track_p.py run <index> <out_dir> [reps=200]
-    .venv/bin/python scripts/smoke_track_p.py collect <out_dir> [reps=200]  # -> smoke_summary.csv, smoke_checks.csv
+    .venv/bin/python scripts/smoke_track_p.py collect <out_dir> [reps=200]  # -> smoke_summary.csv, smoke_checks.csv, smoke_reps.csv.gz
 Rockfish: sbatch --array=0-12 --export=ALL,SCRIPT=scripts/smoke_track_p.py,OUT_DIR=<dir>,REPS=200 rockfish/oc_ps_sam.slurm
 
 Design (declared before running; the design note has the reasons):
@@ -204,6 +204,7 @@ def _same(a, b, tol: float = 1e-12) -> bool:
     return a == b
 
 
+REPS_COLUMNS = ["option", "point", "rep", "config_id", "est", "lo", "hi", "prob", "effect_se"]
 SUMMARY_COLUMNS = ["option", "point", "endpoint", "d", "shape_sd", "config", "method", "reps", "fitted", "failed", "decisions", "no_decision",
                    "rejection_rate_defined", "rejection_rate_all_replicates", "rejection_rate_all_replicates_mc_se",
                    "rejection_diff_vs_adj_trial_all_replicates", "rejection_diff_mc_se", "bias", "bias_mc_se", "rmse", "sd_estimate",
@@ -211,17 +212,24 @@ SUMMARY_COLUMNS = ["option", "point", "endpoint", "d", "shape_sd", "config", "me
 
 
 def collect(out_dir: Path, reps: int) -> None:
-    rows, checks, commits = [], [], set()
+    rows, checks, commits, reps_tabs = [], [], set(), []
     for c in points():
         oc = json.loads((out_dir / f"{c['cell_id']}.oc.json").read_text())
         ck = json.loads((out_dir / f"{c['cell_id']}.check.json").read_text())
         want = json.loads(json.dumps(spec_for(c, reps)))
-        for key in ("seed", "reps", "scenario_parameters", "truth", "estimand", "rule", "reference_config", "benchmark_outputs"):
+        for key in ("seed", "reps", "scenario_parameters", "truth", "estimand", "execution", "rule", "reference_config", "benchmark_outputs"):
             if not _same(oc["cell"].get(key), want[key]):                 # R writes 15 significant digits, Python 17
                 raise SystemExit(f"{c['cell_id']}: {key} differs from the current design")
-        if [r["config_id"] for r in oc["results"]] != [x["config_id"] for x in want["configurations"]]:
-            raise SystemExit(f"{c['cell_id']}: configurations differ from the current design")
+        if not _same([[r["config_id"], r["method_id"], r.get("params") or {}] for r in oc["results"]],
+                     [[x["config_id"], x["method_id"], x["params"]] for x in want["configurations"]]):
+            raise SystemExit(f"{c['cell_id']}: configurations (ids, methods or parameters) differ from the current design")
+        if oc.get("reps") != reps or any(r["reps"] != reps or r["fitted"] + r["failed"] != reps for r in oc["results"]):
+            raise SystemExit(f"{c['cell_id']}: replicate counts differ from the current design")
         commits.add(oc["cell"].get("code_commit")); commits.add(ck["code_commit"])
+        rt = pd.read_csv(out_dir / f"{c['cell_id']}.reps.csv.gz")
+        if len(rt) != reps * len(want["configurations"]):
+            raise SystemExit(f"{c['cell_id']}: per-replicate table has {len(rt)} rows")
+        reps_tabs.append(rt[REPS_COLUMNS[2:]].assign(option=c["option"], point=c["point"])[REPS_COLUMNS])
         tr = want["truth"]
         for r in oc["results"]:
             rows.append({"option": c["option"], "point": c["point"], "endpoint": oc["endpoint"], "d": tr["residual_drift"], "shape_sd": tr["shape_sd"],
@@ -254,7 +262,10 @@ def collect(out_dir: Path, reps: int) -> None:
         num = tab.select_dtypes("number").columns.difference(["reps", "fitted", "failed", "decisions", "no_decision"])
         tab[num] = tab[num].apply(lambda col: col.map(lambda v: float(f"{v:.6g}") if pd.notna(v) else v))
         tab.to_csv(DEST / name, index=False)
-    print(f"wrote {DEST.relative_to(REPO_ROOT)}: smoke_summary.csv ({len(rows)} rows), smoke_checks.csv ({len(checks)} rows), code {sorted(commits)}")
+    # per-replicate paired outcomes (every configuration on the same replicates): decisions can be recomputed at any
+    # threshold (prob = Phi(z) for the Wald rules) and paired gains bounded later without refitting
+    pd.concat(reps_tabs, ignore_index=True).to_csv(DEST / "smoke_reps.csv.gz", index=False, compression={"method": "gzip", "mtime": 0})
+    print(f"wrote {DEST.relative_to(REPO_ROOT)}: smoke_summary.csv ({len(rows)} rows), smoke_checks.csv ({len(checks)} rows), smoke_reps.csv.gz, code {sorted(commits)}")
 
 
 if __name__ == "__main__":

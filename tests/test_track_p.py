@@ -200,3 +200,22 @@ def test_adj_reg_is_benchmark_only_and_its_parameters_are_read():
     m = reg.get("ADJ_REG")
     assert m.status == "ready" and m.raw["audience"] == "benchmark" and m.endpoints == ["binary", "continuous"]
     assert reg.validate_params("ADJ_REG", {}, "binary") == {"adjust": True, "external_weight": 0, "ps_weight": "none", "interactions": []}
+
+
+def test_edge_cases_found_in_review(tmp_path):
+    """Codex code review 2026-10-31: zero-weight quadrature cells under a strong dependence, and drift targets far from the
+    old fixed root-search bracket."""
+    strong = BenchmarkScenario(ext_x1_x3_dep=3.0)
+    assert np.isfinite(history_residual_sd(strong, 300)) and np.isfinite(residual_drift(strong)["d"])
+    ds = make_participant_dataset("strong_dep", 2, strong, tmp_path)
+    assert "NaN" not in (tmp_path / "strong_dep.json").read_text()
+    assert all(np.isfinite(v) for v in ds["provenance"]["truth"]["realized_history"].values() if isinstance(v, float))
+    big = BenchmarkScenario(outcome="continuous", sigma_e=100.0)
+    assert residual_drift(with_residual_drift(big, -0.5))["d"] == pytest.approx(-0.5, abs=1e-12)
+    small = BenchmarkScenario(hidden_beta=0.02)                        # needs a shift far outside the old bracket [-25, 25]
+    out = with_residual_drift(small, -0.5, "hidden_ext_shift")
+    assert abs(out.hidden_ext_shift) > 25 and residual_drift(out)["d"] == pytest.approx(-0.5, abs=1e-8)
+    hc = BenchmarkScenario(outcome="continuous", hidden_beta=-2.0)
+    assert residual_drift(with_residual_drift(hc, 0.3, "hidden_ext_shift"))["d"] == pytest.approx(0.3, abs=1e-12)
+    with pytest.raises(ValueError, match="not attainable"):
+        with_residual_drift(BenchmarkScenario(), -5.0)                  # beyond any rate: p_C / s_C is about 0.8

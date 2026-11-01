@@ -85,8 +85,8 @@ sqrt(p_C (1 - p_C)) at the current-control marginal rate (integrating U does not
 Within an option the current population is fixed, so s_C is fixed and d moves only through the external side.
 
 - Continuous: d = (`outcome_drift` + `hidden_beta` x `hidden_ext_shift`) / s_C exactly. Binary: Gauss-Hermite quadrature in
-  x1, x2 and U (60 nodes each; x1 per mixture component) and exact sums over x3, x4. The values at 40, 60 and 90 nodes agree
-  to 1e-12 in the four test scenarios, and a 300,000-draw paired Monte Carlo agrees within 4 Monte Carlo SEs (tests).
+  x1, x2 and U (60 nodes each; x1 per mixture component) and exact sums over x3, x4. The values at 40 and 90 nodes agree
+  to 1e-10 in the four test scenarios, and a 300,000-draw paired Monte Carlo agrees within 4 Monte Carlo SEs (tests).
 - Stored under `provenance.truth.residual_drift` (and returned by `scenario_truth`): d, s_C, the shape (SD over the
   current covariate distribution of (m_E - m_C) / s_C, computed after integrating U), E_{X|C}[m_E(X)] (the external
   controls transported to the current population) and the current-control mean.
@@ -174,7 +174,7 @@ estimator, so the matched references differ in one switch at a time:
 
 | protocol item | configuration (smoke config id) |
 |---|---|
-| (a) covariate-adjusted trial-only analysis; this track's R2 family | `adjust` true, a0 = 0 (`adj_trial`). R2 = this analysis with its decision threshold on a ladder: the threshold is applied afterwards to the stored per-replicate score (12 significant digits with `benchmark_outputs`), so a ladder at any error budget costs no extra fit |
+| (a) covariate-adjusted trial-only analysis; this track's R2 family | `adjust` true, a0 = 0 (`adj_trial`). R2 at each error budget is whatever the protocol's selection returns from this analysis's threshold ladder (selected on screening replicates, frozen, then certified; a failure is reported as uncertified), never assumed to be the 0.975 rule. The ladder needs no extra fits: the per-replicate decision score Phi(z) is stored at 12 significant digits with `benchmark_outputs` (with estimate, interval and SE, so z is recoverable), and any threshold is applied afterwards. No ladder or selection is defined in this task |
 | (b) covariate-adjusted full borrowing | a0 = 1, no study indicator (`adj_pool`); with PS weighting `adj_pool_psw` |
 | unadjusted counterparts (the other margin of the factorial) | `unadj_trial`, `unadj_pool` |
 | (c) oracle adjustment diagnostic | built as the known structural slopes diagnostic (`known_slopes_pool`): the generator's coefficients fixed, intercept and arm fitted. On the logit scale with a hidden covariate these are not the slopes of m_s(x) (integrating U changes the response curve), and it does not represent `drift_x1` or `gamma_x1`, so it is not an oracle outcome adjustment |
@@ -231,7 +231,8 @@ Configurations on the same replicates: NO_BORROW; PSCL A = 0 and 5; PS_SAM (delt
 adjusted full pooling with PS odds weights, known structural slopes with full pooling, and adjusted with an arm-by-x1 term
 (trial only, full pooling). Files: `smoke_summary.csv` (156 rows: point x configuration, both failure conventions, bias,
 RMSE, empirical and reported SE, coverage, seconds per fit), `smoke_checks.csv` (13 rows: truth against realized values,
-PS diagnostics, times).
+PS diagnostics, times), `smoke_reps.csv.gz` (31,200 rows: every replicate x configuration with its estimate, interval,
+decision score and SE, so decisions at any threshold and paired gains can be recomputed without refitting).
 
 **Consistency (the purpose of the smoke).**
 - Realized means of the current treated, current controls and external controls over the 200 replicates agree with the
@@ -312,6 +313,14 @@ continuous trial-only case reduces to HC0 of the arm coefficient (closed-form te
 estimates without a decision and a warning. The PS-diagnostics reader of the simulator expects a trimming block; ADJ_REG
 reports one (no trimming) instead of the reader being changed.
 
+**Regression check (before the push).** The parent commit's code, unpacked next to the new code, and the new code each
+wrote: the six committed participant-level example datasets (CSV and JSON), the 200 task and 40 validation-task
+specifications of covariate_calib_v1, its four fixed histories, three replicates of every one of its scenarios, and the
+specification, first replicate and truth of each of the 62 cells of `scripts/run_oc_ps_sam.py`: 562 SHA-256 hashes, all
+identical. Three runs of `engines/exec/simulate_participant_level.R` (a PSCL task and a PS_SAM task of covariate_calib_v1 with
+the fixed history, 12 replicates each, and a continuous PS_SAM cell, 8 replicates) gave JSON identical apart from timing and
+commit fields, the same result keys, and byte-identical per-replicate tables.
+
 **Codex design round (2026-10-31, read-only, before any run; full text in the session's notes).** Main points and what
 changed:
 1. d and s_C right; e_H is only the outcome-residual part of the history's error, so `d + e_H` is renamed the oracle
@@ -333,6 +342,15 @@ changed:
    same-d, zero-shape comparison (the shape option has three points); exercise `adjust = false`, `ps_weight` and PSCL
    A = 0 (added); measure nonlinear imbalance and true-versus-fitted PS (added); check quadrature convergence and the SD
    of e_H, not only means (added to the tests and the smoke); exercise undefined decisions with constructed cases (R test).
+
+**Codex code review (2026-10-31, `codex review` against main).** Three findings, all fixed with tests: (1) under a strong
+x1-x3 dependence a quadrature cell's covariate weight rounds to 0 and a per-cell average over U divided by it, writing
+NaN into the dataset JSON: per-cell averages now skip zero-weight cells, the density ratio takes log P(x3 given x1) from
+the logit, and the quadrature uses an overflow-free logistic (the record draws keep the original one); (2)
+`with_residual_drift` searched a fixed bracket in raw units, so a valid target could be refused: continuous drift is now
+set in closed form, binary drift with a doubling bracket; (3) the smoke collector compared configuration ids only: it now
+compares methods, parameters, execution settings and replicate counts, as the other collectors do. The smoke was then
+rerun from the fixed revision (the results above are from it).
 
 ## 10. How to run
 

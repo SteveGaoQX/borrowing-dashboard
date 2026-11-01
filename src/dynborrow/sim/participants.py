@@ -357,8 +357,14 @@ def _grid(sc: BenchmarkScenario, x_source: str, u_source: str, n_nodes: int = 60
     return X1, X2, X3, X4, U, W
 
 
+def _expit_stable(z):
+    """expit without overflow warnings for very negative arguments (quadrature tails, large hidden shifts). The record
+    draws keep expit(), so that their random-number path and arithmetic stay those of the base class."""
+    return np.exp(-np.logaddexp(0.0, -np.asarray(z, dtype=float)))
+
+
 def _link(sc: BenchmarkScenario):
-    return (lambda e: e) if sc.outcome == "continuous" else expit
+    return (lambda e: e) if sc.outcome == "continuous" else _expit_stable
 
 
 def _expect(sc: BenchmarkScenario, grid, arm: str, outcome_source: str) -> float:
@@ -406,8 +412,9 @@ def residual_drift(sc: ParticipantScenario, n_nodes: int = 60) -> dict:
     X1, X2, X3, X4, Uc, W = _grid(b, "current", "current", n_nodes)
     Ue = _grid(b, "current", "historical", n_nodes)[4]          # same X nodes and weights, U from the external source
     wx = W.sum(axis=2, keepdims=True)
-    m_c = np.sum(W * g(_linpred(b, X1, X2, X3, X4, Uc, "control", "current")), axis=2, keepdims=True) / wx
-    m_e = np.sum(W * g(_linpred(b, X1, X2, X3, X4, Ue, "control", "historical")), axis=2, keepdims=True) / wx
+    safe = np.where(wx > 0, wx, 1.0)      # a cell of zero covariate weight (e.g. P(x3 | x1) rounding to 0 or 1) contributes 0
+    m_c = np.sum(W * g(_linpred(b, X1, X2, X3, X4, Uc, "control", "current")), axis=2, keepdims=True) / safe
+    m_e = np.sum(W * g(_linpred(b, X1, X2, X3, X4, Ue, "control", "historical")), axis=2, keepdims=True) / safe
     diff = m_e - m_c
     mean = float(np.sum(wx * diff))
     shape = float(np.sqrt(np.sum(wx * (diff - mean) ** 2)))
@@ -486,7 +493,7 @@ def history_residual_sd(sc: ParticipantScenario, n: int) -> float:
         return float(np.sqrt((b.sigma_e ** 2 + b.hidden_beta ** 2) / n) / s_c)
     X1, X2, X3, X4, U, W = _grid(b, "historical", "historical")
     wx = W.sum(axis=2, keepdims=True)
-    m_e = np.sum(W * expit(_linpred(b, X1, X2, X3, X4, U, "control", "historical")), axis=2, keepdims=True) / wx
+    m_e = np.sum(W * _expit_stable(_linpred(b, X1, X2, X3, X4, U, "control", "historical")), axis=2, keepdims=True) / np.where(wx > 0, wx, 1.0)
     return float(np.sqrt(np.sum(wx * m_e * (1 - m_e)) / n) / s_c)
 
 
@@ -497,13 +504,29 @@ def with_residual_drift(sc: BenchmarkScenario, d: float, via: str = "outcome_dri
         raise ValueError("via must be 'outcome_drift' or 'hidden_ext_shift'")
     if via == "hidden_ext_shift" and sc.hidden_beta == 0.0:
         raise ValueError("the hidden-covariate family needs hidden_beta != 0")
-    sign = 1.0 if via == "outcome_drift" else float(np.sign(sc.hidden_beta))   # d increases in sign * value
-    v = _bisect(lambda t: sign * (residual_drift(replace(sc, **{via: t}), n_nodes=40)["d"] - d), -25.0, 25.0)
+    if sc.outcome == "continuous":        # d = (outcome_drift + hidden_beta * hidden_ext_shift) / s_C exactly
+        s_c = current_control_sd(sc)
+        v = (d * s_c - sc.hidden_beta * sc.hidden_ext_shift if via == "outcome_drift"
+             else (d * s_c - sc.outcome_drift) / sc.hidden_beta)
+    else:
+        sign = 1.0 if via == "outcome_drift" else float(np.sign(sc.hidden_beta))   # d increases in sign * value
+        v = _bisect_expanding(lambda t: sign * (residual_drift(replace(sc, **{via: t}), n_nodes=40)["d"] - d))
     out = replace(sc, **{via: v})
     rd = residual_drift(out)["d"]
     if abs(rd - d) > 1e-8:
         raise ValueError(f"could not set d = {d}: reached {rd}")
     return out
+
+
+def _bisect_expanding(f, start: float = 1.0, limit: float = 1e6) -> float:
+    """Root of an increasing function on the real line: the bracket [-b, b] doubles from `start` until it holds a sign
+    change (an unattainable target, e.g. a binary drift beyond what any rate allows, is an error at `limit`)."""
+    b = start
+    while not (f(-b) < 0 < f(b)):
+        b *= 2.0
+        if b > limit:
+            raise ValueError(f"target not attainable within [-{limit:g}, {limit:g}]")
+    return _bisect(f, -b, b, 1e-12 * max(1.0, b))
 
 
 def _bisect(f, lo: float, hi: float, tol: float = 1e-12) -> float:
@@ -579,7 +602,12 @@ def source_log_density_ratio(sc: ParticipantScenario, rows: pd.DataFrame) -> np.
     terms = np.stack([np.log(wk) + _log_normal_pdf(x1, m, s) for wk, m, s in _x1_components(b, "historical") if wk > 0])
     top = terms.max(axis=0)
     le1 = top + np.log(np.exp(terms - top).sum(axis=0))
-    le = le1 + _log_normal_pdf(x2, e.mean[1], e.sd[1]) + _log_bernoulli(x3, _p3(b, "historical", x1)) + _log_bernoulli(x4, e.prev[1])
+    if b.ext_x1_x3_dep == 0.0:
+        l3 = _log_bernoulli(x3, e.prev[0])
+    else:                                  # from the logit, so that a probability rounding to 0 or 1 stays finite
+        eta = _x3_intercept(b) + b.ext_x1_x3_dep * (x1 - e.mean[0]) / e.sd[0]
+        l3 = -np.logaddexp(0.0, np.where(x3 == 1, -eta, eta))
+    le = le1 + _log_normal_pdf(x2, e.mean[1], e.sd[1]) + l3 + _log_bernoulli(x4, e.prev[1])
     return lc - le
 
 
