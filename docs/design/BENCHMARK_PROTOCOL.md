@@ -48,9 +48,11 @@ up to 8% is reasonable; what matters is whether the trade-off is visible. So the
 over the same-budget trial-only reference at budgets 0.025, 0.05 and 0.08, and the headline is where, if anywhere, that
 curve is clearly above the threshold. Inference for that reading is fixed in advance (Codex review of 66deab1, finding
 2): the confirmatory family is {0.025, 0.05, 0.08} x the methods of a track, per endpoint and scenario family; paired
-gains over the same-budget R2 get simultaneous one-sided lower bounds over that family (Bonferroni over its size); a
-gain is claimed at a budget only where its simultaneous lower bound is above zero and its estimate reaches the 0.05
-threshold. Anything outside the family (other windows, histories, sample sizes) is descriptive. Round 1 and the
+gains over the same-budget R2 get simultaneous one-sided 95% lower bounds over that family (Bonferroni over its size).
+Two claims, each only where its bound allows (Codex review of 42596da, finding 2): a *positive gain* at a budget where
+the simultaneous lower bound is above zero, and a *gain of at least 0.05* only where the simultaneous lower bound itself
+is above 0.05; an estimate above 0.05 with a lower bound between 0 and 0.05 is reported as a positive gain of uncertain
+size. Anything outside the family (other windows, histories, sample sizes) is descriptive. Round 1 and the
 existing results suggest the answer differs by
 track (summary-level gains of 0.007-0.08 against R1 at the 5% cap; covariate methods +0.10 to +0.12 before
 certification); establishing this cleanly is the paper's reusable finding. The experiments that answer it are protected
@@ -141,9 +143,11 @@ current-control outcome (steps of SD/8) is at most 0.05; among the qualifying se
 Axes, varied one at a time from P0 and, for window x sample size x external size, crossed (round 1, Q8):
 - error budget (cap): 0.025, 0.05 (primary: all existing runs use it), 0.08; 0.10 only as an uncertified stress level.
   Selection at every level reuses the same stored screening results, so *selection* costs no extra fits, under three
-  conditions (Codex review of 66deab1, finding 4): one ladder per method frozen before screening that brackets the
-  choice at all three caps (its ends must include a setting that fails at 0.08 and one that passes at 0.025), any
-  thinning or refinement judged against all three caps, never the 5% choice alone; and replicate-level posterior
+  conditions (Codex review of 66deab1, finding 4): one ladder per method frozen before screening that covers the
+  method's declared parameter domain, with any thinning or refinement judged against all three caps, never the 5%
+  choice alone; at each cap the outcome "no qualifying setting" and the outcome "every setting qualifies / domain
+  boundary reached" are reported as such, never repaired by artificial crossing points or by moving the fixed decision
+  threshold (Codex review of 42596da, finding 4); and replicate-level posterior
   probabilities (or test statistics) stored for the trial-only analysis so that R2 can be retuned at any threshold
   without refitting. Certification and evaluation of each distinct selected setting still cost fits and are entered in
   the cost ledger. Certification at 0.05 for everything and at 0.025 / 0.08 on the shared core;
@@ -191,10 +195,12 @@ power at agreement (then compare inflation).
    one worst point is not enough (Codex review of 66deab1, finding 3): a single point at 0.045 under cap 0.05 needs about
    30,000 certification replicates for 90% passage of a Bonferroni-adjusted 95% bound, and whole-grid passage with all
    17 points at cap - s needs more. Slack and size are set **per cap**, s(c) and N(c), because a fixed s = 0.01 would
-   consume 40%, 20% and 12.5% of the 0.025, 0.05 and 0.08 budgets. Reference calculation (independent counts, all 17
-   points at cap - s; common random numbers across drifts make the pass events positively associated, so this is a
-   lower bound on whole-grid passage), proportional slack s = 0.2c: N = 24,600 at cap 0.025, 12,000 at 0.05, 7,400 at
-   0.08 (s = 0.1c roughly quadruples these, s = 0.3c halves them; script `cert_n.py` in the shared notes folder).
+   consume 40%, 20% and 12.5% of the 0.025, 0.05 and 0.08 budgets. Reference calculation, all 17 points at cap - s,
+   proportional slack s = 0.2c, sized with the dependence-free requirement that the 17 per-point failure probabilities
+   sum to at most 0.10 (common random numbers alone do not prove the pass events positively associated, so independence
+   is only a benchmark; Codex review of 42596da, finding 3): N = 24,600 at cap 0.025 (whole-grid passage at least 0.904;
+   0.908 under independence), 12,100 at 0.05 (0.905; 0.909), 7,400 at 0.08 (0.913; 0.917); s = 0.1c roughly
+   quadruples these and s = 0.3c halves them (scripts `cert_n.py`, `cert_check.py` in the shared notes folder).
    Candidates: proportional slack with these sizes, or sequential certification with a valid stopping rule; the table
    s(c), N(c) is decided after the pilots and written here before the full runs.
 2. **Freeze** the chosen setting per method, history and protocol. Nothing chosen after this step is called calibrated.
@@ -279,8 +285,8 @@ Per scenario x setting: rejection rate (type I / power) with both failure conven
 reported standard error; interval coverage and width (conditional on the history where applicable); prior ESS and
 borrowed fraction (reported as what they are, not as interchangeable fractions); out-of-window type I error; run time;
 failure and undefined-decision rates; Track P adds overlap and residual balance diagnostics and realized information.
-Per protocol: chosen setting; certified largest type I error; fresh-data power and paired gain over R2 at the same budget
-(over R1 at the 0.025 level) with MC SE; area under the power curve over the window; the power versus largest-error frontier; the ranking with paired
+Per protocol: chosen setting; certified largest type I error; fresh-data power and paired gain over the selected R2 at the
+same budget, with that R2's certification status, and MC SE (R1 only as the labelled orientation point); area under the power curve over the window; the power versus largest-error frontier; the ranking with paired
 differences, practical-equivalence bands and rank uncertainty; Kendall tau across protocols only after those.
 
 ## 9. Infrastructure
@@ -380,6 +386,15 @@ the shared core did not protect the three-budget question -> both now do (sectio
 implied selection on certification -> select on screening, freeze, certify, keep failures (both notes); (7) contribution
 and decision text still required two separate references -> updated; (8) stress points were listed with the
 verification grid -> separated (section 6).
+
+**Review of the fixes (Codex, read-only against 42596da).** Findings 4-8 of the previous review resolved; four left:
+(1, blocking) the metrics still reported a gain over R1 at 0.025 -> removed, gains only over the selected same-budget R2
+with its certification status (section 8); (2) a lower bound above zero supports a positive gain, not a gain of at
+least 0.05 -> two claims with their own bounds (section 1); (3) the certification sizes were right under independence
+but common random numbers do not prove positive association -> sized with a dependence-free union bound, 12,000 ->
+12,100 at cap 0.05 (section 5); (4) mandatory bracketing assumed crossing settings exist -> ladders cover the declared
+domain, "none qualifies" and "all qualify" reported as such (section 4). The Chinese line wrapping was checked and
+breaks no number, formula or emphasis.
 
 ## 12. Decisions needed (Steve, Prof. Xu)
 
