@@ -214,8 +214,9 @@ grid, not a calibration, not a ranking: 200 replicates give an MC SE of about 0.
 Design (declared in `scripts/smoke_track_p.py` before running): history redrawn in every replicate, so the population d
 is the right label; current population fixed within an option, drift created on the external side; null effects (the
 effect-modifier option solves `gamma` for a marginal risk difference of 0); common random numbers across an option's
-points. 100 treated, 50 current controls, 300 external controls; base models of the PSCL family. Code revision 47fc538,
-13 array tasks of about one minute each.
+points. 100 treated, 50 current controls, 300 external controls; base models of the PSCL family. Code revision ad43cca,
+13 array tasks of about one minute each (the first run, from 47fc538 before the code-review fixes, gave identical
+numbers).
 
 | option | points | strength |
 |---|---|---|
@@ -267,9 +268,9 @@ decision score and SE, so decisions at any threshold and paired gains can be rec
 - ADJ_REG's reported SE matches the empirical SD (ratio 0.91 to 1.05 over 104 configuration-points); trial-only coverage
   0.93 to 0.965.
 
-**Cost ledger (first rows).** Median seconds per fit, binary and continuous pooled: ADJ_REG 0.0066, NO_BORROW 0.031,
-PS_SAM 0.030 (binary 4,000 posterior draws; continuous exact), PSCL 0.077. Per point (200 replicates x 12
-configurations): generation 0.7-0.9 s, checks 0.9-1.3 s, fits 55-65 s end to end on one core.
+**Cost ledger (first rows).** Median seconds per fit, binary and continuous pooled: ADJ_REG 0.0071, NO_BORROW 0.032,
+PS_SAM 0.033 (binary 4,000 posterior draws; continuous exact), PSCL 0.081. Per point (200 replicates x 12
+configurations): generation 0.7-0.9 s, checks 0.9-1.3 s, fits 58-70 s end to end on one core.
 
 ## 8. Decisions and defaults chosen in this task
 
