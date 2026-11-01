@@ -43,7 +43,10 @@ a protocol choice"; it is the benchmark itself:
 show over the usual no-borrowing analysis survive (i) a trial-only reference that spends the same error budget and
 (ii) certification of the calibrated setting on independent data?* With a practically meaningful threshold fixed in
 advance (a gain of at least 0.05 in power at drift 0, the same order as one additional patient in ten), stated per track
-and endpoint, and an experiment that can answer "no". Round 1 and the existing results suggest the answer differs by
+and endpoint, and an experiment that can answer "no". Steve (2026-10-31): strict control is not the aim and a budget
+up to 8% is reasonable; what matters is whether the trade-off is visible. So the question is read as a *curve*: the gain
+over the same-budget trial-only reference at budgets 0.025, 0.05 and 0.08, and the headline is where, if anywhere, that
+curve is clearly above the threshold. Round 1 and the existing results suggest the answer differs by
 track (summary-level gains of 0.007-0.08 against R1 at the 5% cap; covariate methods +0.10 to +0.12 before
 certification); establishing this cleanly is the paper's reusable finding. The experiments that answer it are protected
 from the cut list (section 10).
@@ -70,9 +73,11 @@ controls (Zhu et al. 2026, arXiv 2605.03282) was named by the reviewer and is to
 - Decision: one-sided; Bayesian methods reject when P(effect > 0 | data) > 0.975; frequentist methods (PSCL,
   test-then-pool, the adjusted regression anchors) use the same one-sided rule in Wald form. Under the primary protocol
   the rule is fixed and only each method's borrowing hyperparameter moves (Steve, 2026-10-27).
-- Two references, both reported (round 1, finding 2):
-  - **R1**, no borrowing at the 0.975 rule: type I error about 0.025 under the null, so a cap of 0.05 hands the borrowing
-    methods an error allowance R1 does not use, and a gain over R1 mixes borrowing with spending more error.
+- References spend the same budget as the methods they are compared with (round 1, finding 2; Steve, 2026-10-31:
+  "either both 2.5% or both 5%"):
+  - **R1**, no borrowing at the 0.975 rule: type I error about 0.025 under the null, so a cap of 0.05 would hand the
+    borrowing methods an error allowance R1 does not use. R1 is therefore not a separate anchor: it is the 0.025-level
+    member of R2's family and appears only at that budget level.
   - **R2**, a calibrated trial-only reference: the most powerful qualifying member of a prespecified trial-only family
     (the no-borrowing analysis with its posterior-probability threshold on a declared ladder), chosen and certified under
     the same protocol as the borrowing methods, unused budget allowed (binary outcomes are discrete, so the cap is rarely
@@ -81,7 +86,8 @@ controls (Zhu et al. 2026, arXiv 2605.03282) was named by the reviewer and is to
     attributable to borrowing" (round 2, finding 3): beating one trial-only family does not identify a borrowing effect;
     attribution comes only from the matched, analysis-specific comparisons of section 3.
   - The main figures are a small number of scenario-specific power versus largest-type-I-error frontiers (by endpoint
-    and scenario family), with R1 and R2 marked, estimated error and its certification bound drawn distinctly. The
+    and scenario family), with R2 drawn across the budget levels (R1 is its 0.025 point), estimated error and its
+    certification bound drawn distinctly. The
     frontier shows the *frozen* settings chosen on the calibration seeds; an upper envelope over all evaluated settings
     would be a second selection on the evaluation data and is not drawn (round 2, finding 9).
 - Secondary protocol: calibrate the threshold instead of the hyperparameter (a legitimate comparison of test procedures,
@@ -123,7 +129,9 @@ controls (Zhu et al. 2026, arXiv 2605.03282) was named by the reviewer and is to
 Primary protocol **P0** (Steve's criterion): history fixed; the largest type I error over drifts within +-0.5 SD of the
 current-control outcome (steps of SD/8) is at most 0.05; among the qualifying settings, the highest power at drift 0.
 Axes, varied one at a time from P0 and, for window x sample size x external size, crossed (round 1, Q8):
-- error budget (cap): 0.05, 0.10;
+- error budget (cap): 0.025, 0.05 (primary: all existing runs use it), 0.08; 0.10 only as an uncertified stress level.
+  Selection at every level reuses the same stored screening results (no extra fits); R2 is retuned at each level;
+  certification at 0.05 for everything and at 0.025 / 0.08 on the shared core only;
 - window: 0.5 SD absolute; and, as a separate experiment, in units of the *population* standard error of the
   current-control estimate (1 SE, 2 SE), which makes the tolerated conflict scale with n_c; the absolute window stays
   the clinically interpretable one (round 1, Q2; note 0.5 SD is 2.2 SE at n_c = 20, so it is not undetectable, only
@@ -235,7 +243,7 @@ summed into one budgeted d. The shape of m_E - m_C is varied (an interaction wit
 hide different bias under trimming and weighting.
 
 7.4 **Zero-borrowing limits and references** are analysis-specific (section 3): every ladder ends in a setting that
-borrows nothing under that method's own analysis, and gains are reported against that limit and against R1 / R2.
+borrows nothing under that method's own analysis, and gains are reported against that limit and against R2 at the same budget.
 
 7.5 **Undefined decisions** (round 1, finding 10): the participant-level path counts a replicate without a decision as
 not rejected; the summary-level simulator reports rates over defined decisions. Both counts are reported everywhere and
@@ -247,8 +255,8 @@ Per scenario x setting: rejection rate (type I / power) with both failure conven
 reported standard error; interval coverage and width (conditional on the history where applicable); prior ESS and
 borrowed fraction (reported as what they are, not as interchangeable fractions); out-of-window type I error; run time;
 failure and undefined-decision rates; Track P adds overlap and residual balance diagnostics and realized information.
-Per protocol: chosen setting; certified largest type I error; fresh-data power and paired gain over R1 and over R2 with
-MC SE; area under the power curve over the window; the power versus largest-error frontier; the ranking with paired
+Per protocol: chosen setting; certified largest type I error; fresh-data power and paired gain over R2 at the same budget
+(over R1 at the 0.025 level) with MC SE; area under the power curve over the window; the power versus largest-error frontier; the ranking with paired
 differences, practical-equivalence bands and rank uncertainty; Kendall tau across protocols only after those.
 
 ## 9. Infrastructure
@@ -347,3 +355,10 @@ track "Evaluations & Datasets"; 2027 dates remain assumptions.
    only if cheap?
 5. The certification contract and the joint choice of slack and certification size from the pilots (section 5)?
 6. Venue and date: ICML (late January) gated by a go / no-go on 11/22, else NeurIPS's evaluation track (May)?
+
+**Decisions taken (Steve, 2026-10-31 evening; Prof. Xu may still amend):** (1) references must spend the same budget
+as the methods, so the budget is a protocol parameter (0.025 / 0.05 / 0.08) and R1 is R2's 0.025 member (sections 2
+and 4); (2) screen / freeze / certify: build it now, daily progress; (3) compute step by step: pilots and the cost
+ledger before any wider core; (4) the definitions of section 7 as written; (5) strict control is not the aim, budgets
+up to 8% are reasonable, the central question is read as the gain-over-R2 curve across budgets (section 1); (6) the
+11/22 gate stands. The two infrastructure side sessions started the same evening.
