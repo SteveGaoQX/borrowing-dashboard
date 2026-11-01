@@ -161,6 +161,17 @@ def test_evaluation_gains():
     fam = ev0[ev0.role == "borrowing method"]
     assert (fam.family_size == 2).all()                                            # SAM's limit and PP's limit, both with a gain over R2
     assert fam.gain_vs_r2_lower95_simultaneous.astype(float).tolist() == pytest.approx([-0.06 - stats.norm.ppf(1 - 0.025) * 0.005] * 2)
+    assert set(fam.claim) == {"no claim"} and ev0[ev0.role != "borrowing method"].claim.isna().all()
+    # claims follow the simultaneous bound, over every budget of the report at once
+    two = pd.concat([fz, fz.assign(cap=0.08)], ignore_index=True)
+    rows2 = pd.DataFrame(rows)
+    ev2 = cc.evaluate(rows2, two)
+    assert (ev2[ev2.role == "borrowing method"].family_size == 4).all()     # 2 settings x 2 budgets in one family
+    big = [dict(r, paired=json.dumps([{"reference": "no_borrow", "rejection_diff": 0.0, "rejection_diff_mc_se": 0.0},
+                                      {"reference": "nb_p0.96", "rejection_diff": g, "rejection_diff_mc_se": 0.005}]))
+           for r, g in zip(rows, [0.0] * 9 + [0.0] * 9 + [0.07] * 9)]
+    ev3 = cc.evaluate(pd.DataFrame(big), fz).set_index("config")
+    assert ev3.loc["pp_a0_0", "claim"] == "gain of at least 0.05" and ev3.loc["sam_zero_limit", "claim"] == "no claim"
     ev = ev0.set_index(["role", "config"])
     sam = ev.loc[("borrowing method", "sam_zero_limit")]
     assert sam.power_drift0 == 0.30 and sam.gain_vs_r1 == 0.0 and sam.gain_vs_r2 == pytest.approx(-0.06) and sam.r2_config == "nb_p0.96"
@@ -264,3 +275,53 @@ def test_window_needs_a_finite_rate_at_every_drift_and_identity_checks():
     assert cc.screening_map_digest(sc) == "d1"
     with pytest.raises(SystemExit, match="one recorded set"):
         cc.screening_map_digest(sc.assign(map_priors_digest=["d1", "d2", None]))
+
+
+def test_retuned_r2_is_frozen_certified_and_claims_pool_budgets(tmp_path, monkeypatch):
+    import sys
+    g = ts.r2_grid(0.003)
+    assert max(g) == 0.99 and min(g) >= 0.88 and all(round(a - b, 6) == 0.003 for a, b in zip(g, g[1:]))   # never outside the ladder
+    assert len(ts.r2_grid(0.001)) == 111 and ts.r2_grid(0.001)[-1] == 0.88
+    with pytest.raises(ValueError):
+        ts.r2_grid(0)
+    assert ts.resolve_config("nb_s0.961") == {"config_id": "nb_s0.961", "method_id": "NO_BORROW", "params": {}, "rule": {"probability": 0.961}}
+    assert ts.resolve_config("pp_a0_0")["params"] == {"a0": 0}
+    for bad in ("nb_s0.5", "nope"):
+        with pytest.raises(KeyError):
+            ts.resolve_config(bad)
+    # the freeze reselects R2 on the grid from the stored scores: here every new member rejects nothing under the null
+    # and everything at the effect, so R2 becomes a retuned member, and the certification bundle can rebuild it
+    sc = _screen().copy()
+    sc["scenario"] = [f"s{d}_{e}" for d, e in zip(sc.hist_shift_sd, sc.effect_sd)]
+    scen = sc[sc.config == "no_borrow"][["scenario", "effect_sd"]]
+    scores = pd.DataFrame([dict(scenario=s, stage="screen", config="no_borrow", rep=i, prob=0.999 if e > 0 else 0.5)
+                           for s, e in zip(scen.scenario, scen.effect_sd) for i in range(1, 51)])
+    nb = sc.method == "NO_BORROW"                          # the stored members' rates are the scores' (the consistency check)
+    sc.loc[nb, "rejection_rate"] = [1.0 if e > 0 else 0.0 for e in sc[nb].effect_sd]
+    sc["attempted"] = 50
+    fz = cc.freeze(sc.assign(stage="screen"), [0.05], 0.01, required_drifts=PLANNED, scores=scores, r2_step=0.01)
+    r2 = fz[fz.role == "R2"].iloc[0]
+    assert r2.settings_tried == 4 + 9                       # the 9 grid thresholds not already stored joined the candidates
+    r2 = r2.copy(); r2["config_run"] = "nb_s0.94"
+    with pytest.raises(SystemExit, match="reps_scores"):
+        cc.freeze(sc, [0.05], 0.01, required_drifts=PLANNED, r2_step=0.01)
+    banks = {"homog3": ts.load_bank(REPO_ROOT, "homog3")}
+    specs, _ = ts.certification_bundle(banks, {("homog3_k01", 20): {"configs": [r2.config_run], "paired_references": [r2.config_run]}}, "conditional", 10, 10)
+    built = next(c for c in specs[0]["configurations"] if c["config_id"] == r2.config_run)
+    assert built["rule"]["probability"] == float(r2.config_run[4:])
+    # claims over separately run budget grids form one family
+    grid = tmp_path / "examples" / "oc_full"
+    for name, cap, gains in (("c05", 0.05, [0.07, 0.01]), ("c08", 0.08, [0.07, 0.07])):
+        (grid / name).mkdir(parents=True)
+        pd.DataFrame([dict(cap=cap, history="h", n_control=20, role="borrowing method", method="SAM", config=f"x{i}", gain_vs_r2=gg, gain_vs_r2_mc_se=0.005)
+                      for i, gg in enumerate(gains)] + [dict(cap=cap, history="h", n_control=20, role="R2", method="NO_BORROW", config="nb_p0.96",
+                                                            gain_vs_r2=0.0, gain_vs_r2_mc_se=0.0)]).to_csv(grid / name / "evaluation.csv", index=False)
+    monkeypatch.setattr(cc, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["certify_calibration.py", "claims", "c05", "c08", "--out", "joint"])
+    cc.main()
+    j = pd.read_csv(grid / "joint" / "claims.csv")
+    b = j[j.role == "borrowing method"]
+    assert (b.family_size == 4).all() and j[j.role == "R2"].claim.isna().all()
+    z = stats.norm.ppf(1 - 0.05 / 4)
+    assert b.gain_vs_r2_lower95_simultaneous.tolist() == pytest.approx([g - z * 0.005 for g in (0.07, 0.01, 0.07, 0.07)])
+    assert b.claim.tolist() == ["gain of at least 0.05", "no claim", "gain of at least 0.05", "gain of at least 0.05"]

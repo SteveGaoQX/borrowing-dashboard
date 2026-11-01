@@ -14,7 +14,7 @@ continuous endpoint's earlier calibration is `docs/design/OC_CONTINUOUS.md` sect
 | History bank | `scripts/make_history_bank.py` | `examples/oc_full/history_bank/<design>/manifest.json` |
 | Screening grid | `scripts/make_oc_grid.py --calibration` | a spec bundle (`specs.jsonl`), `refused.csv`, `prefit_specs.jsonl` |
 | Run | `engines/exec/prefit_map.R`, `rockfish/oc_bundle.slurm` | one tarball per array task |
-| Collect | `scripts/collect_oc.py` | `oc_summary.csv`, `oc_results.tar.gz`, `cost_ledger.csv` |
+| Collect | `scripts/collect_oc.py` | `oc_summary.csv`, `oc_results.tar.gz`, `cost_ledger.csv`, and `reps_scores.csv.gz` when the run kept per-replicate files |
 | Select at a budget | `scripts/calibrate_oc.py --cap c --slack s` | `calibration_cap<c>_drift0.5_slack<s>.csv` |
 | Freeze, write the certification grid | `scripts/certify_calibration.py specs` | `frozen.csv`, `freeze.json`, a spec bundle |
 | Certify and evaluate | `scripts/certify_calibration.py report` | `certification.csv`, `certification_points.csv`, `evaluation.csv`, `reps_needed.csv` |
@@ -125,11 +125,25 @@ that borrows nothing under the method's own analysis (Codex round 1, Q8):
   tends to 1/2 as delta goes to 0, so without odds SAM cannot reach small borrowing (the continuous calibration showed
   the same).
 - **Trial-only reference R2** (round 1, finding 2; Steve's decision of 2026-10-31): the no-borrowing analysis with its
-  own posterior-probability threshold on a ladder. Its most powerful member that qualifies at the same budget is chosen and
-  certified like any method. The 0.975 rule (R1) is its member at about 2.5%. The simulator gained a per-configuration
-  threshold for this (`rule: {probability}` on a configuration; `engines/R/80_simulate.R`). Gains are reported as "gain
-  over the calibrated trial-only reference", not as gains attributable to borrowing: beating one trial-only family does
-  not identify a borrowing effect (round 2, finding 3).
+  own posterior-probability threshold on a ladder. Its most powerful member that qualifies at the same budget is chosen,
+  frozen once and certified like any method; a failure is reported as uncertified, never replaced. The 0.975 rule (R1) is
+  one candidate of that ladder, not automatically R2 at any budget: R2 at each budget is whatever the selection returns.
+  R1 stays in the tables as a labelled, uncalibrated orientation point; gains are claimed only over the same-budget R2.
+  The simulator gained a per-configuration threshold for this (`rule: {probability}` on a configuration;
+  `engines/R/80_simulate.R`). Every R2 member shares the trial-only analysis's posterior probability, so with the
+  replicate-level scores stored (`reps_scores.csv.gz`, below) R2 can be retuned at any threshold without refitting
+  (`calibrate_oc.py --r2-step`, a grid between the ladder's ends, never outside them). The freeze must use the same
+  grid (`certify_calibration.py specs --r2-step`): it reselects R2 from the scores, and the retuned member nb_s<t> is
+  rebuilt for certification from its threshold. Gains are reported as "gain over the calibrated trial-only reference", not as gains
+  attributable to borrowing: beating one trial-only family does not identify a borrowing effect (round 2, finding 3).
+- **Ladders and their outcomes**: each ladder covers the method's declared parameter domain and was fixed in the code
+  before screening; any later thinning has to be judged against all three budgets. At each budget the selection reports
+  `ladder_outcome`: no qualifying setting, every setting qualifies (the domain boundary is reached), the choice at the
+  declared most-borrowing setting or at the declared zero-borrowing limit, at the most- or least-borrowing setting of a
+  truncated ladder (a screening run on a subset, `--configs`), or inside. These are outcomes; they are never repaired by
+  adding points to a ladder or by moving the 0.975 decision threshold. Retuning R2 from stored scores first checks that
+  the scores reproduce the screening summary (the replicate count, and every stored member's rate exactly), and the
+  collector merges scores on `--add` only if a replicate present in both runs agrees, before anything is replaced.
 
 ## 6. Seeds
 
@@ -167,15 +181,30 @@ independent current trials. The robust MAP prior of a history is fitted once wit
   Stress points get the same bounds but are outside pass / fail. A procedure that fails is reported "uncertified" with
   its bounds and is never replaced by another candidate. A second column states the same jointly, Bonferroni over every
   frozen procedure x point at that budget.
+- **Per-cap slack and certification size**: the slack s(c) is an input (`--slack` or `--slack-fraction`) and so is the
+  certification size N(c) (`--reps`); run one certification grid per budget, `--caps c --reps N(c)`, sized for
+  whole-grid passage (reference with s = 0.2c: 24,600 / 12,100 / 7,400 replicates per point at 0.025 / 0.05 / 0.08).
 - **Evaluation**: the frozen settings on the evaluation stream with the effect at the 9 window drifts: power at drift 0
-  with its Monte Carlo SE, the paired gain over R1 and over that budget's R2 (the simulator's `paired_references`), and
-  the mean power over the window.
+  with its Monte Carlo SE, the paired gain over that budget's R2 (and over R1, for orientation; the simulator's
+  `paired_references`), and the mean power over the window. One-sided 95% lower bounds for the gains over R2 are
+  simultaneous over the whole evaluated family of the report, every budget at once (the confirmatory family is budgets x
+  methods; here also x history x n_c; Bonferroni, normal approximation). A report covers only its own grid, so when the
+  budgets are certified in separate grids, `certify_calibration.py claims <grid> <grid> ... --out <grid>` pools their
+  evaluations into one family and writes `claims.csv`; the per-grid bounds are then not the confirmatory ones. `claim` follows the bound: "positive gain" only
+  where it is above 0, "gain of at least 0.05" only where it is above 0.05, otherwise "no claim".
+- **Replicate-level scores** (`reps_scores.csv.gz`, written by `collect_oc.py` when the array ran with `REPS_OUT=1`): the
+  trial-only posterior probability of every screening replicate (for R2 at any threshold) and every frozen setting's
+  posterior probability in every evaluation replicate at drift 0 (paired outcomes, for other simultaneous procedures than
+  Bonferroni). Certification needs only counts and keeps none. For a full K = 30 run this is about 3.6 million screening
+  and 2.5 million evaluation rows.
 - **Replicate plan** (`reps_needed.csv`): the certification replicates needed for a 90% chance to certify, for slack
   s = 0.1, 0.2 and 0.3 times the cap: with one worst point at cap - s, and with all 17 points at cap - s (the protocol's
   whole-grid sizing: the 17 per-point failure probabilities must sum to at most 0.10, a union bound that needs no
   independence between points); then at each frozen procedure's fresh worst-point estimate (a plug-in, itself noisy).
 
 ## 8. Pilot (2026-10-31)
+
+R1 below is the 0.975 rule, an orientation point; the comparisons that count are with the same-budget R2.
 
 Scope, as ordered: the conditional experiment, K = 3 histories per design (9 histories, all with their window
 available), n_c = 20 and 50, 500 replicates, all 100 settings. Screening = 180 scenarios (the null at the 9 window drifts
@@ -259,6 +288,24 @@ Fresh-data median gain over R2 by method (conditional): SAM +0.020, discount 0.0
 -0.012, NPP -0.020, power prior -0.022 (Monte Carlo SE of a paired gain about 0.008). Every gain is a comparison of
 uncertified procedures, so it is exploratory; the screening limit of 0.04 against fresh largest errors up to 0.068
 shows the selection optimism that certification is there to catch.
+
+**Replicate-level scores in the pilot.** The pilot's arrays ran without `REPS_OUT`, so their per-replicate files were
+not kept. The trial-only scores were regenerated afterwards: the 180 screening scenarios rerun with only no_borrow and
+`REPS_OUT=1` (the same seeds; 90,000 fits). Every rejection rate, coverage, RMSE, interval width and paired difference
+is identical to the committed pilot; a few bias and Monte Carlo SE values differ in the 13th to 15th significant digit
+(largest relative difference 7e-13), floating-point noise that changes no decision. The scores are in
+`track_s_binary_pilot/reps_scores.csv.gz`, and every one of the 23 stored R2 members, recomputed from them, equals its
+simulated rejection rate exactly (4,140 rows). Retuning R2 on a 0.001 grid from the scores
+(`calibration_cap0.05_drift0.5_slack0.01_r2step0.001.csv`, screening data) moves its threshold by at most 0.004 and lowers
+the borrowing choices' median gain over R2 from -0.006 to -0.016. The evaluation-stage paired outcomes were not
+regenerated (about 16 engine-hours for both experiments); the full run keeps them.
+
+**Ladder outcomes** (selection on the screening replicates, slack 0.2 x cap; borrowing methods and R2, 144 rows per
+budget): at 0.025, 123 no qualifying setting, 11 interior, 4 at the zero-borrowing end, and R2 at the top of its ladder
+(threshold 0.99) in 6 of 18 history x n_c, so its ladder does not reach far enough there; at 0.05, 111 interior, 25 no
+qualifying setting, 8 at the zero-borrowing end; at 0.08, 136 interior and 8 no qualifying setting. No ladder was
+extended because of these outcomes. Claims on fresh data at 0.05 (simultaneous over 101 gains): "positive gain" for 14
+in the conditional experiment and 10 in the repeated one, "gain of at least 0.05" for none.
 
 **Slack and certification size, from the pilot.** 500 replicates per point cannot certify anything near the cap: at
 cap 0.05 at most 12 rejections in 500 pass the Bonferroni bound. For slack 0.1 / 0.2 / 0.3 x cap at cap 0.05 the
@@ -377,14 +424,16 @@ python scripts/make_history_bank.py
 # screening grid, prefit, array (Rockfish, from the clone root; J = a job folder)
 python scripts/make_oc_grid.py --calibration --k 3 --n-control 20,50 --reps 500 --out $J/specs
 sbatch --wrap "source rockfish/env.sh; cd engines; Rscript exec/prefit_map.R --specs $J/specs/prefit_specs.jsonl --out $J/map_cache.rds --report $J/map_priors.json"
-sbatch --dependency=afterok:<prefit> --array=1-180%120 --export=ALL,SPECS=$J/specs/specs.jsonl,OUT_DIR=$J,PER_TASK=1,MAP_CACHE=$J/map_cache.rds rockfish/oc_bundle.slurm
+sbatch --dependency=afterok:<prefit> --array=1-180%120 --export=ALL,SPECS=$J/specs/specs.jsonl,OUT_DIR=$J,PER_TASK=1,MAP_CACHE=$J/map_cache.rds,REPS_OUT=1 rockfish/oc_bundle.slurm
 python scripts/collect_oc.py track_s_binary_pilot --host local --remote $J
-# selection at any budget from the same results
-python scripts/calibrate_oc.py track_s_binary_pilot --cap 0.05 --slack-fraction 0.2
-# freeze, certification and evaluation bundle (a new job folder C), run with the same MAP cache, collect, report
+# selection at any budget from the same results (REPS_OUT=1 above keeps the scores; --r2-step retunes R2 from them)
+python scripts/calibrate_oc.py track_s_binary_pilot --cap 0.05 --slack-fraction 0.2 [--r2-step 0.001]
+# freeze, certification and evaluation bundle (a new job folder C per budget, with its N(c)), run with the same MAP cache
 python scripts/certify_calibration.py specs track_s_binary_pilot track_s_binary_pilot_cert --out $C/specs --caps 0.05 \
-    --slack-fraction 0.2 --reps 500 --eval-reps 500 --map-cache $J/map_cache.rds [--experiment repeated]
-sbatch --array=1-<tasks> --export=ALL,SPECS=$C/specs/specs.jsonl,OUT_DIR=$C,PER_TASK=2,MAP_CACHE=$J/map_cache.rds rockfish/oc_bundle.slurm
+    --slack-fraction 0.2 --reps 500 --eval-reps 500 --map-cache $J/map_cache.rds [--experiment repeated] [--r2-step 0.001]
+sbatch --array=1-<tasks> --export=ALL,SPECS=$C/specs/specs.jsonl,OUT_DIR=$C,PER_TASK=2,MAP_CACHE=$J/map_cache.rds,REPS_OUT=1 rockfish/oc_bundle.slurm
 python scripts/collect_oc.py track_s_binary_pilot_cert --host local --remote $C
 python scripts/certify_calibration.py report track_s_binary_pilot_cert
+# one simultaneous family over the budgets certified in separate grids
+python scripts/certify_calibration.py claims <cert grid 0.025> <cert grid 0.05> <cert grid 0.08> --out <grid>
 ```

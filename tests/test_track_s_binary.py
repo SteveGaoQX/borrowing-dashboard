@@ -214,3 +214,99 @@ def test_collector_track_s_rows_and_ledger():
         dict(d, map_priors=[{"fit_seed": 102, "weight": [1.0], "par1": [30.0], "par2": [70.0]}]))
     led = collect.cost_ledger(pd.DataFrame(rows))
     assert len(led) == 1 and led.fits.iloc[0] == 200 and led.engine_seconds_per_1000_fits.iloc[0] == pytest.approx(2.5) and led.configurations.iloc[0] == 2
+
+
+def test_replicate_scores_and_r2_retuned_without_refitting():
+    import gzip, io as _io
+    collect, cal = _script("collect_oc"), _script("calibrate_oc")
+    rng = np.random.default_rng(3)
+    p = np.round(rng.uniform(0.85, 1.0, 200) * 4000) / 4000                      # posterior probabilities on the 1 / 4000 lattice
+    p[5] = np.nan                                                                 # a replicate without a decision
+    reps = pd.DataFrame({"rep": np.tile(np.arange(1, 201), 2), "config_id": ["no_borrow"] * 200 + ["pp_a0_0.1"] * 200,
+                         "est": 0.0, "prob": np.concatenate([p, p])})
+    raw = gzip.compress(reps.to_csv(index=False).encode())
+    res = {"s1": {"scenario": {"design": {"track": "S", "stage": "screen", "hist_shift_sd": -0.5}}, "results": []},
+           "e0": {"scenario": {"design": {"track": "S", "stage": "evaluate", "hist_shift_sd": 0.0}},
+                  "results": [{"config_id": "no_borrow"}, {"config_id": "pp_a0_0.1"}]},
+           "e1": {"scenario": {"design": {"track": "S", "stage": "evaluate", "hist_shift_sd": 0.25}}, "results": []},
+           "c1": {"scenario": {"design": {"track": "S", "stage": "certify", "hist_shift_sd": 0.0}}, "results": []}}
+    sc = collect.track_s_scores(res, {"s1": raw, "e0": raw, "e1": raw, "c1": raw})
+    assert set(sc[sc.stage == "screen"].config) == {"no_borrow"} and len(sc[sc.scenario == "s1"]) == 200
+    assert set(sc[sc.stage == "evaluate"].config) == {"no_borrow", "pp_a0_0.1"} and set(sc.scenario) == {"s1", "e0"}   # drift 0 only; no certification
+    assert collect.track_s_scores({"x": {"scenario": {"design": {}}}}, {"x": raw}) is None
+    # R2 at further thresholds from the stored scores: the simulator's definitions, decisions only
+    summ = pd.DataFrame([dict(scenario="s1", track="S", stage="screen", history="h", n_control=20, config="no_borrow", method="NO_BORROW",
+                              rule_probability=0.975, effect_sd=0.0, hist_shift_sd=-0.5, attempted=200, rejection_rate=np.mean(p[~np.isnan(p)] > 0.975))])
+    for stale in (summ.assign(attempted=500), summ.assign(rejection_rate=0.5)):        # scores of another run are refused
+        with pytest.raises(SystemExit, match="do not reproduce"):
+            cal.r2_from_scores(stale, sc, [0.95])
+    out = cal.r2_from_scores(summ, sc, [0.975, 0.95, 0.9125])
+    new = out[out.config != "no_borrow"].set_index("config")
+    assert list(new.index) == ["nb_s0.95", "nb_s0.9125"]                            # 0.975 is already a member: not duplicated
+    q = p[~np.isnan(p)]
+    assert new.loc["nb_s0.95", "rejection_rate"] == pytest.approx(np.mean(q > 0.95))
+    assert new.loc["nb_s0.9125", "rejection_diff_vs_reference"] == pytest.approx(np.mean((q > 0.9125).astype(float) - (q > 0.975)))
+    assert (new.method == "NO_BORROW").all() and (new.history == "h").all() and new.loc["nb_s0.95", "rule_probability"] == 0.95
+    with pytest.raises(SystemExit, match="no stored scores"):
+        cal.r2_from_scores(pd.concat([summ, summ.assign(scenario="s2")]), sc, [0.95])
+    for empty in (sc.iloc[0:0], sc[sc.stage == "evaluate"]):                      # no screening scores: refused, never a silent fallback
+        with pytest.raises(SystemExit, match="no stored scores"):
+            cal.r2_from_scores(summ, empty, [0.95])
+
+
+def test_collect_add_merges_replicate_scores(tmp_path):
+    import gzip, io as _io, tarfile as _tf
+    collect = _script("collect_oc")
+    sc = {"scenario_id": "s1", "design": {"track": "S", "stage": "screen", "hist_shift_sd": -0.5}}
+    def job(name, configs, probs):
+        j = tmp_path / name; (j / "specs").mkdir(parents=True); (j / "specs" / "index.txt").write_text("s1\n")
+        oc = json.dumps({"scenario": sc, "reference_config": "no_borrow", "provenance": {},
+                         "results": [{"config_id": c, "method_id": "X", "seconds": 1} for c in configs]}).encode()
+        reps = gzip.compress(pd.DataFrame({"rep": [1, 2] * len(configs), "config_id": [c for c in configs for _ in (1, 2)],
+                                           "est": 0.0, "prob": probs}).to_csv(index=False).encode())
+        with _tf.open(j / "task_1.tar.gz", "w:gz") as t:
+            for n, b in (("s1.oc.json", oc), ("s1.reps.csv.gz", reps)):
+                info = _tf.TarInfo(n); info.size = len(b); t.addfile(info, _io.BytesIO(b))
+        return str(j)
+    dest = tmp_path / "grid"; dest.mkdir()
+    collect.fetch(job("a", ["no_borrow"], [0.9, 0.99]), "local", dest)
+    first = pd.read_csv(dest / "reps_scores.csv.gz"); assert len(first) == 2
+    collect.fetch(job("b", ["no_borrow", "pp"], [0.9, 0.99, 0.5, 0.6]), "local", dest, add=True)   # the same no_borrow replicates
+    assert len(pd.read_csv(dest / "reps_scores.csv.gz")) == 2                     # screening keeps no_borrow only; no duplicates
+    before = (dest / "oc_results.tar.gz").read_bytes(), (dest / "reps_scores.csv.gz").read_bytes()
+    with pytest.raises(SystemExit, match="scores differ"):
+        collect.fetch(job("c", ["no_borrow"], [0.8, 0.99]), "local", dest, add=True)
+    assert ((dest / "oc_results.tar.gz").read_bytes(), (dest / "reps_scores.csv.gz").read_bytes()) == before   # nothing replaced
+
+
+def test_collecting_results_without_scores_removes_older_scores(tmp_path):
+    import io as _io, tarfile as _tf
+    collect = _script("collect_oc")
+    job = tmp_path / "job"; (job / "specs").mkdir(parents=True); (job / "specs" / "index.txt").write_text("s1\n")
+    with _tf.open(job / "task_1.tar.gz", "w:gz") as t:
+        data = b"{}"; info = _tf.TarInfo("s1.oc.json"); info.size = len(data); t.addfile(info, _io.BytesIO(data))
+    dest = tmp_path / "grid"; dest.mkdir(); (dest / "reps_scores.csv.gz").write_bytes(b"old")
+    collect.fetch(str(job), "local", dest)
+    assert (dest / "oc_results.tar.gz").exists() and not (dest / "reps_scores.csv.gz").exists()
+
+
+def test_ladder_outcomes_are_reported_not_repaired():
+    cal = _script("calibrate_oc")
+    df = _screen_rows(); planned = (-0.5, 0.0, 0.5)
+    pick = lambda cap, slack, d=df: cal.calibrate(d, cap, 0.5, planned, slack, ts.ZERO_LIMIT_ALIASES, references=True).set_index("method").ladder_outcome
+    assert pick(0.05, 0.0)["PP_FIXED"] == "chosen at the zero-borrowing end of the ladder"
+    assert pick(0.08, 0.0)["PP_FIXED"] == "every setting qualifies (domain boundary reached)"
+    odd = df.copy(); odd.loc[(odd.config == "pp_a0_0") & (odd.hist_shift_sd == -0.5) & (odd.effect_sd == 0), "rejection_rate"] = 0.09
+    # the synthetic power-prior ladder is a subset (0.1 and 0): its most-borrowing setting tried is not the declared end
+    assert pick(0.08, 0.0, odd)["PP_FIXED"] == "chosen at the most-borrowing setting tried (ladder truncated)"
+    top = pd.concat([odd, odd[odd.config == "pp_a0_0.1"].assign(config="pp_a0_0.5")])   # the declared first setting, best power
+    top.loc[(top.config == "pp_a0_0.5") & (top.effect_sd > 0), "rejection_rate"] = 0.9
+    assert pick(0.08, 0.0, top)["PP_FIXED"] == "chosen at the most-borrowing end of the ladder"
+    low = df[df.config != "pp_a0_0"]                                                # the declared zero limit not run
+    assert pick(0.08, 0.0, low)["PP_FIXED"] == "every setting qualifies (domain boundary reached)"
+    two = pd.concat([low, low[low.config == "pp_a0_0.1"].assign(config="pp_a0_0.5", rejection_rate=0.2)])
+    assert pick(0.08, 0.0, two)["PP_FIXED"] == "chosen at the least-borrowing setting tried (ladder truncated)"
+    mid = pd.concat([df, df[df.config == "pp_a0_0.1"].assign(config="pp_a0_0.5", rejection_rate=0.2)])
+    assert pick(0.08, 0.0, mid)["PP_FIXED"] == "interior"
+    assert set(pick(0.02, 0.0)) == {"no qualifying setting"}
+    assert pick(0.025, 0.0)["NO_BORROW"] == "chosen at the highest threshold of the ladder" and pick(0.05, 0.0)["NO_BORROW"] == "interior"

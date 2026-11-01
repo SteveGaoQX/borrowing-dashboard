@@ -23,9 +23,13 @@ the configuration actually run). The NO_BORROW group is the trial-only reference
 with its posterior-probability threshold on a ladder; its 0.975 member is R1): its row is R2's choice at the same budget,
 and every row carries both references (r1_*, r2_*) and the gains over them (power_gain_vs_no_borrow is the paired gain
 over R1; gain_vs_r2 is unpaired on screening data, the paired one comes from the evaluation run). Histories whose window
-is unavailable (refused.csv next to the summary) are listed with that status. Output name:
-calibration_cap<cap>_drift<drift>[_slack<s>].csv.
-Usage: python scripts/calibrate_oc.py [continuous_calib_v1] [--cap 0.05] [--drift 0.5] [--slack 0 | --slack-fraction 0.2]"""
+is unavailable (refused.csv next to the summary) are listed with that status. ladder_outcome says, per method and
+budget, whether no setting qualified, every setting qualified, the choice sits at an end of the ladder's declared domain,
+or inside it; these are reported as outcomes, never repaired by adding points or by moving the 0.975 threshold.
+--r2-step d (needs reps_scores.csv.gz, scripts/collect_oc.py with REPS_OUT=1) retunes R2 on a threshold grid of step d
+between the ladder's ends from the stored replicate-level scores, without refitting; the added members are nb_s<t>.
+Output name: calibration_cap<cap>_drift<drift>[_slack<s>][_r2step<d>].csv.
+Usage: python scripts/calibrate_oc.py [continuous_calib_v1] [--cap 0.05] [--drift 0.5] [--slack 0 | --slack-fraction 0.2] [--r2-step 0.001]"""
 import argparse, importlib.util
 from pathlib import Path
 import pandas as pd
@@ -97,6 +101,73 @@ def calibrate(df: pd.DataFrame, cap: float = 0.05, drift: float = 0.5, required_
     return add_references(chosen, tab, cap, slack) if references else chosen
 
 
+def r2_from_scores(df: pd.DataFrame, scores: pd.DataFrame, thresholds) -> pd.DataFrame:
+    """Rows of trial-only members at further thresholds, computed from the stored replicate-level posterior probabilities
+    of the screening replicates (every member shares them; only the threshold differs). Same definitions as the
+    simulator: the rate over the replicates with a decision, and the paired difference with no_borrow at 0.975."""
+    sc = scores[(scores.stage == "screen") & (scores.config == "no_borrow")]
+    base = df[df.config == "no_borrow"].set_index("scenario")
+    missing = set(base.index) - set(sc.scenario)
+    if missing:   # checked first: a scores file without these screening replicates must not fall back to the stored ladder
+        raise SystemExit(f"{len(missing)} screening scenarios have no stored scores; R2 cannot be retuned on them")
+    have = set(df[df.method == "NO_BORROW"].rule_probability.round(6))
+    members = df[df.method == "NO_BORROW"].groupby("scenario")
+    rows = []
+    for sid, g in sc.groupby("scenario"):
+        b = base.loc[sid]; p = g.prob[g.prob.notna()].to_numpy()
+        ref = p > 0.975
+        # the scores must be this summary's replicates: as many as attempted, and every stored member's rate exactly
+        if ("attempted" in b and pd.notna(b["attempted"]) and len(g) != b["attempted"]) or any(abs((p > m.rule_probability).mean() - m.rejection_rate) > 1e-12 for m in members.get_group(sid).itertuples()):
+            raise SystemExit(f"{sid}: the stored replicate-level scores do not reproduce this summary (another run?); recollect with REPS_OUT=1")
+        for t in thresholds:
+            if round(t, 6) in have:
+                continue
+            rej = p > t; d = rej.astype(float) - ref
+            rows.append({**b.to_dict(), "scenario": sid, "config": f"nb_s{t:g}", "rule_probability": t, "rejection_rate": rej.mean(),
+                         "rejection_rate_mc_se": (rej.mean() * (1 - rej.mean()) / len(p)) ** 0.5, "rejection_diff_vs_reference": d.mean(),
+                         "rejection_diff_mc_se": d.std(ddof=1) / len(p) ** 0.5 if len(p) > 1 else float("nan"), "seconds": 0.0})
+    return pd.concat([df, pd.DataFrame(rows)], ignore_index=True) if rows else df
+
+
+def ladder_outcomes(chosen: pd.DataFrame, tab: pd.DataFrame) -> list:
+    """Per chosen row: no qualifying setting / every setting qualifies / chosen at an end of the ladder's declared domain
+    (its most-borrowing setting, or its declared zero-borrowing limit) / at an end of a truncated ladder (the screening ran
+    a subset, --configs) / interior. The declared order is track_s_binary.calibration_configurations (most borrowing
+    first) and the zero limits are track_s_binary.ZERO_LIMITS; for R2 the ends are its highest and lowest thresholds tried."""
+    from dynborrow.sim import track_s_binary as ts
+    order = {}
+    for c in ts.calibration_configurations():
+        order.setdefault(c["method_id"], []).append(c["config_id"])
+    zero = {m: (f"{m.lower()}_zero_limit" if c == "no_borrow" else c) for m, c in ts.ZERO_LIMITS.items()}
+    out = []
+    for r in chosen.itertuples():
+        if r.status != "meets the cap":
+            out.append("no qualifying setting" if r.status == "no setting met the cap" else r.status)
+            continue
+        if r.settings_meeting_cap == r.settings_tried:
+            out.append("every setting qualifies (domain boundary reached)")
+            continue
+        if r.method == "NO_BORROW":
+            tried = tab[(tab.history == r.history) & (tab.n_control == r.n_control) & (tab.method == "NO_BORROW")].rule_probability
+            end = "lowest" if r.rule_probability == tried.min() else "highest" if r.rule_probability == tried.max() else None
+            out.append(f"chosen at the {end} threshold of the ladder" if end else "interior")
+            continue
+        m = str(r.method); declared = order.get(m, [])
+        tried = tab[(tab.history == r.history) & (tab.n_control == r.n_control) & (tab.method == r.method)].config.tolist()
+        ranked = [c for c in declared + [zero.get(m)] if c in tried]
+        if declared and r.config == declared[0]:
+            out.append("chosen at the most-borrowing end of the ladder")
+        elif r.config == zero.get(m):
+            out.append("chosen at the zero-borrowing end of the ladder")
+        elif ranked and r.config == ranked[0]:
+            out.append("chosen at the most-borrowing setting tried (ladder truncated)")
+        elif ranked and r.config == ranked[-1]:
+            out.append("chosen at the least-borrowing setting tried (ladder truncated)")
+        else:
+            out.append("interior")
+    return out
+
+
 def add_references(chosen: pd.DataFrame, tab: pd.DataFrame, cap: float, slack: float) -> pd.DataFrame:
     """Both trial-only references on every row: R1 = no_borrow at the 0.975 rule, R2 = the NO_BORROW family's choice at
     the same budget (its row in `chosen`), with their largest type I error and power at drift 0, and the gains over them."""
@@ -108,7 +179,10 @@ def add_references(chosen: pd.DataFrame, tab: pd.DataFrame, cap: float, slack: f
                             "max_type1": "r2_max_type1", "power_drift0": "r2_power"})
     out = chosen.merge(r1, on=on, how="left").merge(r2, on=on, how="left")
     out["gain_vs_r2"] = (out.power_drift0 - out.r2_power).where(out.r2_status == "meets the cap")   # no R2 at this budget: no gain
+    out["ladder_outcome"] = ladder_outcomes(out, tab)
     out.insert(0, "role", ["trial-only reference R2" if m == "NO_BORROW" else "borrowing method" for m in out.method])
+    # R1 (the 0.975 rule) is one candidate of R2's ladder and a labelled, uncalibrated orientation point; gains are
+    # claimed only over the same-budget R2
     out.insert(0, "slack", slack)
     out.insert(0, "cap", cap)
     return out
@@ -132,6 +206,7 @@ def main():
     ap.add_argument("--drift", type=float, default=0.5)
     ap.add_argument("--slack", type=float, default=0.0, help="screening margin: qualify if the largest observed type I error is <= cap - slack")
     ap.add_argument("--slack-fraction", type=float, default=None, help="slack = this fraction of the cap (the protocol's per-cap slack, reference 0.2); overrides --slack")
+    ap.add_argument("--r2-step", type=float, default=None, help="Track S: retune R2 on a threshold grid of this step from reps_scores.csv.gz")
     a = ap.parse_args()
     if a.slack_fraction is not None:
         a.slack = round(a.cap * a.slack_fraction, 10)
@@ -140,14 +215,16 @@ def main():
     binary = "track" in df and (df.track == "S").all()
     if binary:
         from dynborrow.sim import track_s_binary as ts
+        if a.r2_step:
+            df = r2_from_scores(df, pd.read_csv(dest / "reps_scores.csv.gz"), ts.r2_grid(a.r2_step))
         chosen = calibrate(df, a.cap, a.drift, planned_drifts(a.drift, "binary"), a.slack, ts.ZERO_LIMIT_ALIASES, references=True)
         skipped = refused_rows(dest / "refused.csv")
         if skipped is not None:
             chosen = pd.concat([chosen, skipped.assign(cap=a.cap, slack=a.slack)], ignore_index=True)
     else:
         chosen = calibrate(df, a.cap, a.drift, slack=a.slack)
-    name = ("calibration.csv" if (a.cap, a.drift, a.slack) == (0.05, 0.5, 0.0)
-            else f"calibration_cap{a.cap:g}_drift{a.drift:g}" + (f"_slack{a.slack:g}" if a.slack else "") + ".csv")
+    name = ("calibration.csv" if (a.cap, a.drift, a.slack) == (0.05, 0.5, 0.0) and not a.r2_step
+            else f"calibration_cap{a.cap:g}_drift{a.drift:g}" + (f"_slack{a.slack:g}" if a.slack else "") + (f"_r2step{a.r2_step:g}" if a.r2_step else "") + ".csv")
     chosen.to_csv(dest / name, index=False)
     pd.set_option("display.width", 220)
     cols = ["method", "config", "max_type1", "max_type1_drift", "power_drift0", "power_mc_se", "power_gain_vs_no_borrow", "settings_meeting_cap", "status"]

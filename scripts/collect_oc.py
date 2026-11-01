@@ -9,7 +9,12 @@ both runs, e.g. the no_borrow reference, must agree in every field but its run t
 Track-S grids (the fair-start benchmark, docs/design/BENCHMARK_TRACK_S_BINARY.md: specs whose design block has track "S")
 get their own columns (track_s_row: bank history, experiment and anchor, drift and effect in SD units, stage and role,
 each configuration's own decision threshold, the extra paired differences as JSON) and a cost ledger, cost_ledger.csv:
-fits and engine CPU seconds per stage x design x n_c x method."""
+fits and engine seconds per stage x design x n_c x method. When the run kept per-replicate files (REPS_OUT=1 in
+rockfish/oc_bundle.slurm), a Track-S grid also gets reps_scores.csv.gz, replicate-level decision scores kept compact:
+the trial-only analysis's posterior probability in every screening replicate (every member of the trial-only threshold
+family R2 has the same one, so R2 can be retuned at any threshold without refitting: scripts/calibrate_oc.py --r2-step),
+and every configuration's in every evaluation replicate at drift 0 (paired outcomes for simultaneous bounds on the gains).
+Certification needs only counts, so its replicates are not kept."""
 import argparse, glob, hashlib, io, json, subprocess, tarfile
 from pathlib import Path
 import pandas as pd
@@ -71,7 +76,7 @@ def fetch(remote: str, host: str, dest: Path, allow_incomplete: bool = False, ad
         if not bundled:
             outer.extractall(dest, filter="data")
             return
-        members, map_priors = {}, None
+        members, reps, map_priors = {}, {}, None
         for m in outer.getmembers():
             f = outer.extractfile(m)
             if m.name == "map_priors.json":
@@ -82,6 +87,8 @@ def fetch(remote: str, host: str, dest: Path, allow_incomplete: bool = False, ad
                     for im in inner.getmembers():
                         if im.name.endswith(".oc.json"):
                             members[Path(im.name).name] = inner.extractfile(im).read()
+                        elif im.name.endswith(".reps.csv.gz"):
+                            reps[Path(im.name).name[: -len(".reps.csv.gz")]] = inner.extractfile(im).read()
             except (tarfile.TarError, EOFError, OSError) as e:
                 raise SystemExit(f"{m.name} is not a readable tarball ({e}); check that array task") from e
     check_complete(expected, [name[: -len(".oc.json")] for name in members], allow_incomplete)
@@ -94,13 +101,54 @@ def fetch(remote: str, host: str, dest: Path, allow_incomplete: bool = False, ad
         if set(existing) != set(members):
             raise SystemExit(f"--add needs the same scenarios: {len(set(members) - set(existing))} new, {len(set(existing) - set(members))} missing")
         members = {n: json.dumps(merge_runs(json.loads(existing[n]), json.loads(members[n]), n), indent=1).encode() for n in members}
+    # scores first: a conflict must stop the collection before anything in dest is replaced
+    scores = track_s_scores({n[: -len(".oc.json")]: json.loads(b) for n, b in members.items()}, reps) if reps else None
+    if scores is not None and add and (dest / "reps_scores.csv.gz").exists():   # merge: a replicate in both runs must agree
+        old = pd.read_csv(dest / "reps_scores.csv.gz")
+        both = old.merge(scores, on=["scenario", "stage", "config", "rep"], suffixes=("_old", "_new"))
+        if not ((both.prob_old == both.prob_new) | (both.prob_old.isna() & both.prob_new.isna())).all():
+            raise SystemExit("--add: replicate-level scores differ between the runs for the same scenario, configuration and replicate")
+        scores = pd.concat([old, scores], ignore_index=True).drop_duplicates(["scenario", "stage", "config", "rep"])
     if map_priors is not None and not add:
         (dest / "map_priors.json").write_bytes(map_priors)
     with tarfile.open(dest / "oc_results.tar.gz", "w:gz") as out:
         for name in sorted(members):
             info = tarfile.TarInfo(name); info.size = len(members[name]); info.mtime = 0
             out.addfile(info, io.BytesIO(members[name]))
-    print(f"{len(members)} scenario results -> {(dest / 'oc_results.tar.gz').relative_to(REPO_ROOT)}")
+    print(f"{len(members)} scenario results -> {_shown(dest / 'oc_results.tar.gz')}")
+    if scores is not None:
+        scores.to_csv(dest / "reps_scores.csv.gz", index=False)
+        print(f"{len(scores):,} replicate-level scores -> {_shown(dest / 'reps_scores.csv.gz')}")
+    elif not add and (dest / "reps_scores.csv.gz").exists():   # results replaced without scores: older scores would not match them
+        (dest / "reps_scores.csv.gz").unlink()
+        print("removed the previous reps_scores.csv.gz: this run kept no per-replicate files (REPS_OUT=1 keeps them)")
+
+
+def _shown(path: Path):
+    return path.relative_to(REPO_ROOT) if path.is_relative_to(REPO_ROOT) else path
+
+
+def track_s_scores(results: dict, reps: dict) -> pd.DataFrame | None:
+    """Replicate-level decision scores of a Track-S run (scenario, stage, config, rep, prob): screening = the no_borrow
+    configuration's posterior probability (shared by every trial-only threshold member), evaluation = every
+    configuration at drift 0. None for a grid that is not Track S."""
+    parts = []
+    for sid, raw in sorted(reps.items()):
+        d = results.get(sid)
+        des = (d or {}).get("scenario", {}).get("design", {})
+        if des.get("track") != "S":
+            return None
+        stage = des.get("stage")
+        if stage == "screen":
+            keep = ["no_borrow"]
+        elif stage == "evaluate" and abs(des.get("hist_shift_sd", 1)) < 1e-9:
+            keep = [r["config_id"] for r in d["results"]]
+        else:
+            continue
+        t = pd.read_csv(io.BytesIO(raw), compression="gzip", usecols=["rep", "config_id", "prob"])
+        t = t[t.config_id.isin(keep)].rename(columns={"config_id": "config"})
+        parts.append(t.assign(scenario=sid, stage=stage)[["scenario", "stage", "config", "rep", "prob"]])
+    return pd.concat(parts, ignore_index=True) if parts else None
 
 
 def load_results(dest: Path) -> list:

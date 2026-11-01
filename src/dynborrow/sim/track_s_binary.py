@@ -126,6 +126,35 @@ def configurations_by_id() -> dict:
     return {c["config_id"]: c for c in calibration_configurations()}
 
 
+def r2_grid(step: float) -> list:
+    """Trial-only thresholds from the ladder's highest to its lowest member in steps of `step`, never outside them."""
+    hi, lo = max(R2_THRESHOLDS), min(R2_THRESHOLDS)
+    if not 0 < step <= hi - lo:
+        raise ValueError(f"the R2 grid step must lie in (0, {hi - lo:g}]")
+    out, i = [], 0
+    while round(hi - i * step, 6) >= lo - 1e-12:
+        out.append(round(hi - i * step, 6)); i += 1
+    return out
+
+
+def r2_config(t: float) -> dict:
+    """A trial-only member at threshold t outside the stored ladder (retuned from replicate-level scores): nb_s<t>."""
+    return _cfg(f"nb_s{t:g}", "NO_BORROW", {}, t)
+
+
+def resolve_config(config_id: str) -> dict:
+    """A ladder setting by id, or a retuned trial-only member nb_s<t>."""
+    by = configurations_by_id()
+    if config_id in by:
+        return by[config_id]
+    if config_id.startswith("nb_s"):
+        t = float(config_id[4:])
+        if not min(R2_THRESHOLDS) - 1e-12 <= t <= max(R2_THRESHOLDS) + 1e-12:
+            raise KeyError(f"{config_id}: threshold outside the declared R2 domain")
+        return r2_config(t)
+    raise KeyError(f"unknown configuration {config_id}")
+
+
 # ---- history bank --------------------------------------------------------------------------------------------------
 def slot(design: str, k: int) -> int:
     if not 1 <= k <= K_MAX:
@@ -319,7 +348,6 @@ def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certif
     {"configs": [config ids], "paired_references": [config ids]}; the configurations are rebuilt from the ladders by id,
     no_borrow first (the default paired reference). A history whose window is unavailable in this experiment (possible
     when the settings were frozen in the other one) is skipped and recorded, as in screening. Returns (specs, refused)."""
-    by_id = configurations_by_id()
     hist = {h["history_id"]: (design, h) for design, bank in banks.items() for h in bank["histories"]}
     specs, refused = [], []
     for (hid, n_c), fz in sorted(frozen.items()):
@@ -329,7 +357,7 @@ def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certif
             refused += [{"history": hid, "n_control": n_c, "status": f"window unavailable in the {experiment} experiment", **r} for r in st["refused"]]
             continue
         ids = ["no_borrow"] + sorted(set(fz["configs"]) - {"no_borrow"})
-        configs = [by_id[c] for c in ids]
+        configs = [resolve_config(c) for c in ids]
         for d in G_DRIFTS:
             specs.append(scenario_spec(design, h, experiment, n_c, d, 0.0, "certify", "acceptance", reps_certify, configs))
         for d in STRESS_DRIFTS:

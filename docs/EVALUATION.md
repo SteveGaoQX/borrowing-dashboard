@@ -278,9 +278,10 @@ analysis dispatcher `run_configuration`, `engines/R/80_simulate.R`).
   history bank (3 per design), n_c 20 / 50, 100 settings (seven borrowing ladders, each ending in a zero-borrowing limit,
   and the trial-only threshold family R2), 500 replicates: screening 9,000,000 fits, then the choices at budget 0.05
   (slack 0.01) frozen and rerun on independent certification and evaluation replicates, 0 failed fits in 12.6 million. On
-  fresh data the frozen borrowing choices gain a median +0.026 in power at drift 0 over no borrowing at the 0.975 rule,
-  but -0.008 over the same-budget trial-only reference R2 (no borrowing with its threshold lowered to 0.95-0.985); only
-  SAM with prior odds has a positive median gain over R2 (+0.020, Monte Carlo SE about 0.010). Nothing is certified at
+  fresh data the frozen borrowing choices gain a median -0.008 in power at drift 0 over the same-budget trial-only
+  reference R2 (no borrowing with its threshold selected at 0.95-0.985); only SAM with prior odds has a positive median
+  gain over R2 (+0.020, Monte Carlo SE about 0.010). Against the 0.975 rule, an uncalibrated orientation point, the median
+  is +0.026. Nothing is certified at
   500 replicates per point except two trial-only references; certifying with 90% probability at slack 0.2 x cap needs
   about 12,100 replicates per point.
 

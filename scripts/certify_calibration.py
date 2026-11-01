@@ -35,6 +35,9 @@ Usage:
          writes <cert_grid>/frozen.csv (never overwritten) and freeze.json (the freeze record: inputs, checksums of the
          screening summary, the MAP cache and the specs, the code commit) and <out>/specs.jsonl, index.txt, refused.csv
   python scripts/certify_calibration.py report <cert_grid> [--delta 0.05]
+         (its bounds are simultaneous over that report's budgets only)
+  python scripts/certify_calibration.py claims <cert_grid> [<cert_grid> ...] --out <grid>
+         one simultaneous family over separately run budget grids: writes <grid>/claims.csv
          reads <cert_grid>/oc_summary.csv (scripts/collect_oc.py) and frozen.csv; writes certification.csv,
          certification_points.csv, evaluation.csv, reps_needed.csv
 Grid names are folders under examples/oc_full/; run the specs with rockfish/oc_bundle.slurm (MAP_CACHE: the screening
@@ -93,11 +96,17 @@ def reps_needed(p_true: float, cap: float, n_points: int = N_G, delta: float = 0
 
 
 # ---- freeze ------------------------------------------------------------------------------------------------------------
-def freeze(screen: pd.DataFrame, caps, slack=0.0, drift: float = 0.5, required_drifts=None, slack_fraction: float | None = None) -> pd.DataFrame:
+def freeze(screen: pd.DataFrame, caps, slack=0.0, drift: float = 0.5, required_drifts=None, slack_fraction: float | None = None,
+           scores: pd.DataFrame | None = None, r2_step: float | None = None) -> pd.DataFrame:
     """Per budget: calibrate_oc's choice per history x n_c x method (frozen if it meets cap - slack), and R1. The slack
-    is absolute, or slack_fraction x cap (the protocol's per-cap slack)."""
+    is absolute, or slack_fraction x cap (the protocol's per-cap slack). With r2_step, R2 is selected on that threshold
+    grid from the stored replicate-level scores, exactly as calibrate_oc.py --r2-step does."""
     cal = _calibrate_module()
     need = cal.planned_drifts(drift, "binary") if required_drifts is None else required_drifts
+    if r2_step:
+        if scores is None:
+            raise SystemExit("--r2-step needs the screening grid's reps_scores.csv.gz")
+        screen = cal.r2_from_scores(screen, scores, ts.r2_grid(r2_step))
     rows = []
     for cap in caps:
         s = round(cap * slack_fraction, 10) if slack_fraction is not None else slack
@@ -220,16 +229,42 @@ def evaluate(cert: pd.DataFrame, frozen: pd.DataFrame) -> pd.DataFrame:
     for c in ("gain_vs_r2", "gain_vs_r2_mc_se", "r2_config"):          # no R2 at a budget: the columns still exist, empty
         if c not in out:
             out[c] = float("nan") if c != "r2_config" else None
-    # one-sided 95% lower bounds for the gain over R2, Bonferroni over the evaluated family at that budget (every frozen
-    # borrowing method x history x n_c with a gain), normal approximation to the paired difference
+    # one-sided 95% lower bounds for the gain over the same-budget R2, simultaneous over the whole evaluated family: every
+    # frozen borrowing setting with a gain at every budget of the report (the confirmatory family is budgets x methods;
+    # here also x history x n_c), Bonferroni with a normal approximation to the paired difference. Claims follow the
+    # bound: "positive gain" only if it is above 0, "gain of at least 0.05" only if it is above 0.05. Gains over R1 (the
+    # 0.975 rule, an uncalibrated orientation point) are reported but carry no claim.
+    return simultaneous_claims(out)
+
+
+def simultaneous_claims(ev: pd.DataFrame) -> pd.DataFrame:
+    """Bonferroni one-sided 95% lower bounds for every borrowing setting's gain over its same-budget R2, simultaneous over
+    all such rows of `ev` (pass the evaluations of every budget together: `claims` does this for separately run budget
+    grids), and the claim each bound allows."""
+    out = ev.copy()
     out["gain_vs_r2_lower95_simultaneous"] = None
     out["family_size"] = None
+    out["claim"] = None
     if len(out):
-        for cap, g in out[(out.role == "borrowing method") & out.gain_vs_r2.notna()].groupby("cap"):
+        g = out[(out.role == "borrowing method") & out.gain_vs_r2.notna()]
+        if len(g):
             z = stats.norm.ppf(1 - 0.05 / len(g))
-            out.loc[g.index, "gain_vs_r2_lower95_simultaneous"] = g.gain_vs_r2 - z * g.gain_vs_r2_mc_se
+            lb = g.gain_vs_r2 - z * g.gain_vs_r2_mc_se
+            out.loc[g.index, "gain_vs_r2_lower95_simultaneous"] = lb
             out.loc[g.index, "family_size"] = len(g)
+            out.loc[g.index, "claim"] = ["gain of at least 0.05" if b > 0.05 else "positive gain" if b > 0 else "no claim" for b in lb]
     return out
+
+
+def claims_main(a) -> None:
+    """One simultaneous family over the evaluations of several certification grids (e.g. one grid per budget)."""
+    parts = [pd.read_csv(REPO_ROOT / "examples" / "oc_full" / g / "evaluation.csv").assign(cert_grid=g) for g in a.cert_grids]
+    ev = simultaneous_claims(pd.concat(parts, ignore_index=True))
+    dest = REPO_ROOT / "examples" / "oc_full" / a.out; dest.mkdir(parents=True, exist_ok=True)
+    ev.to_csv(dest / "claims.csv", index=False)
+    b = ev[ev.role == "borrowing method"]
+    print(f"{int(b.family_size.dropna().iloc[0]) if b.family_size.notna().any() else 0} gains over the same-budget R2 in one family "
+          f"({', '.join(a.cert_grids)}): {b.claim.value_counts().to_dict()} -> {(dest / 'claims.csv').relative_to(REPO_ROOT)}")
 
 
 def plan(caps, certificates: pd.DataFrame | None = None, delta: float = 0.05) -> pd.DataFrame:
@@ -262,12 +297,18 @@ def specs_main(a) -> None:
     caps = [float(c) for c in a.caps.split(",")]
     tuned_on = experiments.pop()
     target = a.experiment or tuned_on
-    frozen = freeze(screen, caps, a.slack, slack_fraction=a.slack_fraction)
+    scores = None
+    if a.r2_step:
+        path = REPO_ROOT / "examples" / "oc_full" / a.screen_grid / "reps_scores.csv.gz"
+        if not path.exists():
+            raise SystemExit(f"--r2-step needs {path.relative_to(REPO_ROOT)} (collect the screening run with REPS_OUT=1)")
+        scores = pd.read_csv(path)
+    frozen = freeze(screen, caps, a.slack, slack_fraction=a.slack_fraction, scores=scores, r2_step=a.r2_step)
     frozen.insert(2, "tuned_on", tuned_on + (" (population rate known: oracle-assisted tuning)" if tuned_on == "repeated" else " (realized history only)"))
     frozen.insert(3, "certified_in", target)
-    by_id = ts.configurations_by_id()   # the frozen settings in full, as run (the certification bundle rebuilds them by id)
-    frozen["setting"] = [json.dumps({k: by_id[c][k] for k in ("method_id", "params", "rule") if k in by_id[c]}, sort_keys=True) if isinstance(c, str) else None
-                         for c in frozen.config_run]
+    # the frozen settings in full, as run (the certification bundle rebuilds them by id; nb_s<t> = a retuned R2 member)
+    frozen["setting"] = [json.dumps({k: v for k, v in ts.resolve_config(c).items() if k in ("method_id", "params", "rule")}, sort_keys=True)
+                         if isinstance(c, str) else None for c in frozen.config_run]
     dest = REPO_ROOT / "examples" / "oc_full" / a.cert_grid; dest.mkdir(parents=True, exist_ok=True)
     if (dest / "frozen.csv").exists() and not a.force:
         raise SystemExit(f"{(dest / 'frozen.csv').relative_to(REPO_ROOT)} exists: a freeze is never overwritten (use a new grid name, or --force for a smoke run)")
@@ -288,7 +329,7 @@ def specs_main(a) -> None:
     sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
     commit = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or None
     manifest = {"screen_grid": a.screen_grid, "screen_summary_sha256": sha(REPO_ROOT / "examples" / "oc_full" / a.screen_grid / "oc_summary.csv"),
-                "caps": caps, "slack": a.slack if a.slack_fraction is None else None, "slack_fraction": a.slack_fraction,
+                "caps": caps, "slack": a.slack if a.slack_fraction is None else None, "slack_fraction": a.slack_fraction, "r2_step": a.r2_step,
                 "tuned_on": tuned_on, "certified_in": target, "reps_certify": a.reps, "reps_evaluate": a.eval_reps,
                 "map_cache": str(Path(a.map_cache).resolve()) if a.map_cache else None, "map_cache_sha256": sha(a.map_cache) if a.map_cache else None,
                 "map_priors_digest": digest,
@@ -388,13 +429,17 @@ def main():
     s.add_argument("--eval-reps", type=int, default=2000, help="evaluation replicates per drift")
     s.add_argument("--experiment", choices=tuple(ts.EXPERIMENTS), default=None,
                    help="where to certify and evaluate (default: the screening grid's experiment)")
+    s.add_argument("--r2-step", type=float, default=None, help="select R2 on this threshold grid from the screening grid's reps_scores.csv.gz (as calibrate_oc.py --r2-step)")
     s.add_argument("--map-cache", default=None, help="the screening run's map_cache.rds (required when a robust MAP setting is frozen); its checksum goes into freeze.json")
     s.add_argument("--force", action="store_true", help="overwrite an existing frozen.csv (smoke runs only)")
     r = sub.add_parser("report", help="bounds, certificates, evaluation and the replicate plan from the collected run")
     r.add_argument("cert_grid")
     r.add_argument("--delta", type=float, default=0.05, help="1 - simultaneous confidence per frozen procedure")
+    c = sub.add_parser("claims", help="simultaneous bounds and claims over several certification grids' evaluations (one family)")
+    c.add_argument("cert_grids", nargs="+")
+    c.add_argument("--out", required=True, help="grid folder for claims.csv")
     a = ap.parse_args()
-    (specs_main if a.cmd == "specs" else report_main)(a)
+    {"specs": specs_main, "report": report_main, "claims": claims_main}[a.cmd](a)
 
 
 if __name__ == "__main__":
