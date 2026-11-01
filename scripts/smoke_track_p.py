@@ -193,6 +193,17 @@ def run_point(index: int, out_dir: Path, reps: int) -> int:
     return p.returncode
 
 
+def _same(a, b, tol: float = 1e-12) -> bool:
+    """Equal JSON values; numbers to a relative tolerance."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k], tol) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same(x, y, tol) for x, y in zip(a, b))
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+        return abs(a - b) <= tol * max(1.0, abs(a), abs(b))
+    return a == b
+
+
 SUMMARY_COLUMNS = ["option", "point", "endpoint", "d", "shape_sd", "config", "method", "reps", "fitted", "failed", "decisions", "no_decision",
                    "rejection_rate_defined", "rejection_rate_all_replicates", "rejection_rate_all_replicates_mc_se",
                    "rejection_diff_vs_adj_trial_all_replicates", "rejection_diff_mc_se", "bias", "bias_mc_se", "rmse", "sd_estimate",
@@ -205,8 +216,8 @@ def collect(out_dir: Path, reps: int) -> None:
         oc = json.loads((out_dir / f"{c['cell_id']}.oc.json").read_text())
         ck = json.loads((out_dir / f"{c['cell_id']}.check.json").read_text())
         want = json.loads(json.dumps(spec_for(c, reps)))
-        for key in ("seed", "reps", "scenario_parameters", "truth", "estimand", "rule", "reference_config"):
-            if oc["cell"].get(key) != want[key] and key != "truth":
+        for key in ("seed", "reps", "scenario_parameters", "truth", "estimand", "rule", "reference_config", "benchmark_outputs"):
+            if not _same(oc["cell"].get(key), want[key]):                 # R writes 15 significant digits, Python 17
                 raise SystemExit(f"{c['cell_id']}: {key} differs from the current design")
         if [r["config_id"] for r in oc["results"]] != [x["config_id"] for x in want["configurations"]]:
             raise SystemExit(f"{c['cell_id']}: configurations differ from the current design")

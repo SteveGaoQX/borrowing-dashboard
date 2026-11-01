@@ -56,6 +56,10 @@ engine_<id> <- function(dataset, params, estimand, execution, rules = list())
 and the agent reads them), `engines`, `assumptions`, `validation_evidence` (filled in step 4), `support_boundaries`
 (what it cannot do, stated plainly), optional `diagnostics_required`. Add a changelog line at the top.
 
+A reference estimator used only by the benchmark drivers (not offered to analysts, such as `ADJ_REG`, docs/design/BENCHMARK_TRACK_P.md)
+gets `audience: benchmark`: `MethodRegister()` then skips it, so the dashboard, the agent tools and the gates are unchanged, and
+`MethodRegister(include_benchmark=True)` loads it.
+
 Start with `status: validation_pending`. The gates refuse to execute anything that is not `ready` (development runs
 can pass `allow_pending=True`, which is recorded in the run record).
 
