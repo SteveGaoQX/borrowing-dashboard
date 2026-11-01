@@ -25,8 +25,8 @@ a protocol choice"; it is the benchmark itself:
 1. **A declared protocol family with certified calibration.** Each method's borrowing hyperparameter is chosen under a
    protocol (error budget, drift window, history experiment), the chosen setting is frozen, and its type I error is then
    certified on independent replicates over a prespecified verification grid with simultaneous bounds. Reported gains
-   are measured on data that played no part in the choice, against two references: the usual no-borrowing rule and a
-   trial-only rule that spends the same error budget.
+   are measured on data that played no part in the choice, against a trial-only rule calibrated to the same error
+   budget (R2 at that budget); the usual no-borrowing rule is shown as a labelled orientation point.
 2. **Transfer.** A setting chosen on one realized history is evaluated on other realized histories of the same design,
    and retuning on the new history is compared with carrying the frozen setting over. This separates "the method" from
    "the method as tuned to one history".
@@ -46,7 +46,12 @@ advance (a gain of at least 0.05 in power at drift 0, the same order as one addi
 and endpoint, and an experiment that can answer "no". Steve (2026-10-31): strict control is not the aim and a budget
 up to 8% is reasonable; what matters is whether the trade-off is visible. So the question is read as a *curve*: the gain
 over the same-budget trial-only reference at budgets 0.025, 0.05 and 0.08, and the headline is where, if anywhere, that
-curve is clearly above the threshold. Round 1 and the existing results suggest the answer differs by
+curve is clearly above the threshold. Inference for that reading is fixed in advance (Codex review of 66deab1, finding
+2): the confirmatory family is {0.025, 0.05, 0.08} x the methods of a track, per endpoint and scenario family; paired
+gains over the same-budget R2 get simultaneous one-sided lower bounds over that family (Bonferroni over its size); a
+gain is claimed at a budget only where its simultaneous lower bound is above zero and its estimate reaches the 0.05
+threshold. Anything outside the family (other windows, histories, sample sizes) is descriptive. Round 1 and the
+existing results suggest the answer differs by
 track (summary-level gains of 0.007-0.08 against R1 at the 5% cap; covariate methods +0.10 to +0.12 before
 certification); establishing this cleanly is the paper's reusable finding. The experiments that answer it are protected
 from the cut list (section 10).
@@ -76,18 +81,23 @@ controls (Zhu et al. 2026, arXiv 2605.03282) was named by the reviewer and is to
 - References spend the same budget as the methods they are compared with (round 1, finding 2; Steve, 2026-10-31:
   "either both 2.5% or both 5%"):
   - **R1**, no borrowing at the 0.975 rule: type I error about 0.025 under the null, so a cap of 0.05 would hand the
-    borrowing methods an error allowance R1 does not use. R1 is therefore not a separate anchor: it is the 0.025-level
-    member of R2's family and appears only at that budget level.
-  - **R2**, a calibrated trial-only reference: the most powerful qualifying member of a prespecified trial-only family
-    (the no-borrowing analysis with its posterior-probability threshold on a declared ladder), chosen and certified under
-    the same protocol as the borrowing methods, unused budget allowed (binary outcomes are discrete, so the cap is rarely
+    borrowing methods an error allowance R1 does not use. R1 is therefore not a gain baseline. It is one candidate in
+    R2's threshold ladder, and it is **not** automatically R2 at 0.025: screening requires an observed maximum of at most
+    cap - s and certification an upper bound of at most the cap, which a rule whose true error is about 0.025 cannot
+    reliably pass at cap 0.025, and binary discreteness moves it further (Codex review of 66deab1, finding 1). R2 at 0.025
+    is whatever the selection returns; R1 is drawn on the figures as a labelled, uncalibrated orientation point.
+  - **R2**, a calibrated trial-only reference, one per budget level: the most powerful member of a prespecified
+    trial-only family (the no-borrowing analysis with its posterior-probability threshold on a declared ladder) that
+    qualifies on the screening replicates; it is frozen once and then certified, exactly like the borrowing methods, and
+    a frozen R2 that fails certification is reported as uncertified, never replaced by the next member, unused budget
+    allowed (binary outcomes are discrete, so the cap is rarely
     met exactly; a small-sample anti-conservative member may need a higher threshold). In Track P the family is the
     covariate-adjusted trial-only analysis. Reported as "gain over the calibrated reference R2", never as "gain
     attributable to borrowing" (round 2, finding 3): beating one trial-only family does not identify a borrowing effect;
     attribution comes only from the matched, analysis-specific comparisons of section 3.
   - The main figures are a small number of scenario-specific power versus largest-type-I-error frontiers (by endpoint
-    and scenario family), with R2 drawn across the budget levels (R1 is its 0.025 point), estimated error and its
-    certification bound drawn distinctly. The
+    and scenario family), with R2 drawn at each budget level and R1 as a labelled orientation point, estimated error and
+    its certification bound drawn distinctly. The
     frontier shows the *frozen* settings chosen on the calibration seeds; an upper envelope over all evaluated settings
     would be a second selection on the evaluation data and is not drawn (round 2, finding 9).
 - Secondary protocol: calibrate the threshold instead of the hyperparameter (a legitimate comparison of test procedures,
@@ -130,8 +140,13 @@ Primary protocol **P0** (Steve's criterion): history fixed; the largest type I e
 current-control outcome (steps of SD/8) is at most 0.05; among the qualifying settings, the highest power at drift 0.
 Axes, varied one at a time from P0 and, for window x sample size x external size, crossed (round 1, Q8):
 - error budget (cap): 0.025, 0.05 (primary: all existing runs use it), 0.08; 0.10 only as an uncertified stress level.
-  Selection at every level reuses the same stored screening results (no extra fits); R2 is retuned at each level;
-  certification at 0.05 for everything and at 0.025 / 0.08 on the shared core only;
+  Selection at every level reuses the same stored screening results, so *selection* costs no extra fits, under three
+  conditions (Codex review of 66deab1, finding 4): one ladder per method frozen before screening that brackets the
+  choice at all three caps (its ends must include a setting that fails at 0.08 and one that passes at 0.025), any
+  thinning or refinement judged against all three caps, never the 5% choice alone; and replicate-level posterior
+  probabilities (or test statistics) stored for the trial-only analysis so that R2 can be retuned at any threshold
+  without refitting. Certification and evaluation of each distinct selected setting still cost fits and are entered in
+  the cost ledger. Certification at 0.05 for everything and at 0.025 / 0.08 on the shared core;
 - window: 0.5 SD absolute; and, as a separate experiment, in units of the *population* standard error of the
   current-control estimate (1 SE, 2 SE), which makes the tolerated conflict scale with n_c; the absolute window stays
   the clinically interpretable one (round 1, Q2; note 0.5 SD is 2.2 SE at n_c = 20, so it is not undetectable, only
@@ -149,8 +164,9 @@ Axes, varied one at a time from P0 and, for window x sample size x external size
     are never averaged into each other: per history the conditional curve p_H(d) and its maximum over the window
     (E_H[max_d p_H(d)] across the bank); for the fixed population the error at each drift averaged over histories
     (max_d E_H[p_H(d)]).
-  - A bank of K = 30 realized histories per design serves both, on a **shared limited core** (P0 plus two protocol axes,
-    two current-control sizes), not the full factorial (round 2, findings 4 and 10). Reported as the distribution across
+  - A bank of K = 30 realized histories per design serves both, on a **shared limited core** (P0 at all three budgets
+    with their same-budget R2, plus two protocol axes, two current-control sizes), not the full factorial (round 2,
+    findings 4 and 10). Reported as the distribution across
     histories (median, IQR, paired gains with interval estimates that account for the shared current-trial random
     numbers) with a prespecified accuracy target for the paired history-level gain, and the certification frequency
     across histories with its interval. K = 30 supports central tendencies, not tail guarantees (zero violations in 30
@@ -170,11 +186,17 @@ power at agreement (then compare inflation).
 1. **Screen** on calibration replicates (seed set A): the current selection rule on the planned drift grid of the
    window, with a slack s: a setting qualifies if its largest observed type I error is at most cap - s. The slack and
    the certification sample size are chosen **together** from the pilots (round 2, finding 2), so that a setting whose
-   true worst-point error is cap - s passes certification with at least 90% probability; subtracting one Monte Carlo
-   SE is not such a rule (at 2,000 calibration replicates and 17 verification points, a true worst point of 0.045 needs
-   about 28,000 certification replicates to pass a Bonferroni-adjusted 95% bound with 90% probability). Candidates:
-   larger slack with fewer certification replicates (cap 0.05, s = 0.01 is likely), or sequential certification with a
-   valid stopping rule; decided after the pilots and written here before the full runs.
+   true error is cap - s at **every** point of G passes the **whole-grid** certification (every one of the |G| = 17
+   bounds at most the cap) with at least 90% probability; subtracting one Monte Carlo SE is not such a rule. Sizing for
+   one worst point is not enough (Codex review of 66deab1, finding 3): a single point at 0.045 under cap 0.05 needs about
+   30,000 certification replicates for 90% passage of a Bonferroni-adjusted 95% bound, and whole-grid passage with all
+   17 points at cap - s needs more. Slack and size are set **per cap**, s(c) and N(c), because a fixed s = 0.01 would
+   consume 40%, 20% and 12.5% of the 0.025, 0.05 and 0.08 budgets. Reference calculation (independent counts, all 17
+   points at cap - s; common random numbers across drifts make the pass events positively associated, so this is a
+   lower bound on whole-grid passage), proportional slack s = 0.2c: N = 24,600 at cap 0.025, 12,000 at 0.05, 7,400 at
+   0.08 (s = 0.1c roughly quadruples these, s = 0.3c halves them; script `cert_n.py` in the shared notes folder).
+   Candidates: proportional slack with these sizes, or sequential certification with a valid stopping rule; the table
+   s(c), N(c) is decided after the pilots and written here before the full runs.
 2. **Freeze** the chosen setting per method, history and protocol. Nothing chosen after this step is called calibrated.
 3. **Certify** on independent replicates (seed set B, data and engine seed streams both separate from A) with an
    explicit **certification contract** (round 2, finding 1): the acceptance set G = the window's planned drifts and
@@ -184,8 +206,9 @@ power at agreement (then compare inflation).
    no claim between grid points (an interpolation bound would need an analytical argument, which the paper does not
    make) and none for the composite null beyond the declared nuisance values. Out-of-window drifts and negative effects
    are **stress points**, reported with their bounds but outside pass / fail. A procedure that fails is reported as
-   "uncertified" with its bounds; it is never replaced by another candidate. Whether certificates are also stated jointly
-   across all advertised procedures is decided with the pilots.
+   "uncertified" with its bounds; it is never replaced by another candidate. Each budget-specific frozen procedure is a
+   separate procedure with its own 95% certificate; whether certificates are also stated jointly across all advertised
+   procedures (Bonferroni over their number, which raises N) is decided with the pilots.
 4. **Evaluate** power and the other metrics on seed set B (or a third set if B is reused for any selection). The
    reported numbers never come from the replicates that chose the setting. Displayed comparisons (which settings, which
    protocols, which reversals) are fixed from A; ranking reversals discovered on B are confirmed on a further holdout
@@ -203,7 +226,8 @@ power at agreement (then compare inflation).
 
 Common to both tracks: endpoints binary and continuous (survival named as future work); current trial 2:1 with n_c =
 20, 50, 100; effects 0 and two positive sizes (0.4 SD and a smaller one), binary with two baseline risks; calibration
-drifts -0.5 .. +0.5 SD in steps of SD/8; verification adds midpoints and +-0.75 SD; +-1 SD only where feasible.
+drifts -0.5 .. +0.5 SD in steps of SD/8; the certification grid G adds the midpoints (17 points); +-0.75 SD and,
+where feasible, +-1 SD are stress points, evaluated separately, outside pass / fail and outside the Bonferroni count.
 Feasibility (round 1, finding 9; round 2, finding 7): on the binary endpoint drift is expressed on the risk scale with
 a fixed agreement-reference SD (sqrt(p(1 - p)) at the population control rate, not at a drift-dependent rate); the
 admissible domain is declared jointly for every arm, effect and source (all true rates within a declared interval, a
@@ -289,7 +313,9 @@ targets NeurIPS's evaluation track (called "Evaluations & Datasets" in 2026) in 
 abstracts and January 28 for papers, the 2027 dates are an assumption). Cuts in order: redundant protocol axes;
 extra Track-P borrowing variants (the PS-weighted power prior); K from 30 to 10 outside the core; transfer to the
 appendix only if it stops being a headline. Never cut: the experiments that answer the central question (both tracks
-under P0 with certification and R2), the selection-effect repeat, the hidden-covariate experiment, the two required
+at all three budgets, each with its same-budget R2 and certification, on the named common core, whose cost and
+feasibility are part of the 11/22 gate and whose full run is the 12/13 deliverable), the selection-effect repeat, the
+hidden-covariate experiment, the two required
 competitors unless shown infeasible by 11/8.
 
 ## 11. Review record
@@ -343,11 +369,24 @@ version), an analytical verification suite (adopted), an independent reproductio
 released interface (candidate for the May version). Deadlines it could verify: ICML 2026 January 23 / 28; NeurIPS 2026
 track "Evaluations & Datasets"; 2027 dates remain assumptions.
 
+**Review of the decision update (2026-10-31 evening, Codex, reasoning high, read-only against 66deab1; output kept in
+the shared notes folder).** Eight findings, one blocking: (1) R1 is not automatically the certified R2 at 0.025 -> R1 a
+labelled orientation point, R2(0.025) whatever selection returns (section 2); (2) reading the curve at three budgets
+needs a multiplicity rule -> preregistered family and simultaneous lower bounds (section 1); (3) sizing certification
+for one worst point does not give whole-grid passage, and a fixed slack is a different strictness at each cap -> s(c),
+N(c) per cap with a whole-grid reference calculation (section 5); (4) "no extra fits" holds for selection only and
+needs a ladder bracketing all three caps plus stored replicate-level scores for R2 (section 4); (5) the cut list and
+the shared core did not protect the three-budget question -> both now do (sections 4, 10); (6) the Chinese R2 wording
+implied selection on certification -> select on screening, freeze, certify, keep failures (both notes); (7) contribution
+and decision text still required two separate references -> updated; (8) stress points were listed with the
+verification grid -> separated (section 6).
+
 ## 12. Decisions needed (Steve, Prof. Xu)
 
 1. Contribution as in section 1 (benchmark with certified calibration, transfer, ranking changes, ablation), the
    preregistered central question with its 0.05 threshold, and the ML framing (trial + external data under shift)?
-2. Two references R1 and R2 both reported, with scenario-specific frontiers as the main figures?
+2. Two references R1 and R2 both reported, with scenario-specific frontiers as the main figures? (Answered below:
+   gains only over the same-budget R2; R1 a labelled orientation point.)
 3. The two history experiments both run on a shared limited core (conditional per realized history, and
    repeated-history with fixed parameters), K = 30 on the core?
 4. Track P anchors and the two-layer ablation as in section 3; the two required competitors (Calderazzo et al.'s
@@ -357,8 +396,9 @@ track "Evaluations & Datasets"; 2027 dates remain assumptions.
 6. Venue and date: ICML (late January) gated by a go / no-go on 11/22, else NeurIPS's evaluation track (May)?
 
 **Decisions taken (Steve, 2026-10-31 evening; Prof. Xu may still amend):** (1) references must spend the same budget
-as the methods, so the budget is a protocol parameter (0.025 / 0.05 / 0.08) and R1 is R2's 0.025 member (sections 2
-and 4); (2) screen / freeze / certify: build it now, daily progress; (3) compute step by step: pilots and the cost
+as the methods, so the budget is a protocol parameter (0.025 / 0.05 / 0.08), gains are measured only over R2 at the same
+budget, and R1 is a labelled orientation point, not automatically R2 at 0.025 (sections 2 and 4); (2) screen / freeze /
+certify: build it now, daily progress; (3) compute step by step: pilots and the cost
 ledger before any wider core; (4) the definitions of section 7 as written; (5) strict control is not the aim, budgets
 up to 8% are reasonable, the central question is read as the gain-over-R2 curve across budgets (section 1); (6) the
 11/22 gate stands. The two infrastructure side sessions started the same evening.
