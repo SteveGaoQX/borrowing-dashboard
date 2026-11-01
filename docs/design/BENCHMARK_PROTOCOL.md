@@ -404,28 +404,35 @@ smoke in `BENCHMARK_TRACK_P.md`).** Pilot numbers on 500 (Track S) or 200 (Track
   same-budget R2, which itself gains +0.030 over R1 by lowering its threshold to 0.95-0.985. Only SAM has a positive
   median gain over R2 (+0.020). 14 of 101 gains have a positive simultaneous lower bound (10 in the repeated-history
   experiment); none has a bound above 0.05. At 500 replicates per point only 2 of 137 frozen procedures certified, both
-  trial-only, so every gain is a comparison of uncertified procedures. The screening limit was 0.04 and the fresh
-  largest errors reached 0.068: the selection optimism that certification is there to catch.
+  trial-only; in all 101 borrowing-versus-R2 pairs both procedures are uncertified, so every gain is exploratory. The
+  screening limit was 0.04 and the fresh largest errors reached 0.068. That shows why independent certification is
+  needed and is consistent with selection effects, but does not measure them (Monte Carlo noise and the added
+  midpoints contribute); the selection-effect estimate of section 5 is what measures them.
 - At budget 0.025 the binary window is barely usable: the 0.975 rule already reaches 0.02-0.05 somewhere in the
   window, 4 of 126 borrowing choices qualify, and R2 sits at the top of its ladder (threshold 0.99) in 6 of 18
-  history x n_c cells.
+  history x n_c cells and finds no qualifying threshold in a seventh.
 - At control rate 0.30 the risk-scale window is asymmetric: the +0.75 SD stress point is not a probability and
-  +0.5 SD already gives rates of 0.03-0.07. The pilot ran one baseline risk; section 6 names two.
+  +0.5 SD gives current-control rates of 0.031-0.101 across the pilot histories (0.071 at the population rate). The
+  pilot ran one baseline risk; section 6 names two.
 - Analysis-specific zero-borrowing limits are not error-neutral: the current-only Wald test (test-then-pool) and the
   commensurate model without external data reach 0.06-0.10 at n_c = 20, so those methods qualify only by borrowing.
-- The commensurate prior had divergent transitions in 47-79% of its replicates (2 chains x 1,500 iterations); the
-  protocol has no numerical-quality rule yet.
+- The commensurate prior had MCMC warnings in 47-79% of its replicates per borrowing setting and sample size (2 chains
+  x 1,500 iterations), the first warning mostly 1-6 divergent transitions; the protocol has no numerical-quality rule
+  yet.
 - Cost: 15.5 (no borrowing) to 168 (commensurate) engine-seconds per 1,000 fits; commensurate takes 30% of the
-  screening time. The full Track S binary run (K = 30, 2,000 screening replicates, s = 0.2c and N(c) as in section 5)
-  is about 3,900 engine-hours of screening plus, per budget, about 3,800 of certification and 320 of evaluation: about
-  16,000 for the three budgets, certification costing as much as screening. The group's Rockfish allocation for
-  October-December is 350,000 core-hours with about 8,000 used on 11/1, so core-hours are not the constraint; wall time
-  and the file quota are.
+  screening time. For the conditional experiment at one baseline risk with n_c = 20 and 50 (K = 30, 2,000 screening
+  replicates, s = 0.2c), the full Track S binary run is about 3,900 engine-hours of screening; certification is about
+  3,800 at 12,100 replicates per point, so about 7,700 / 3,800 / 2,300 at the section 5 sizes 24,600 / 12,100 / 7,400;
+  evaluation is about 320 per budget. That is about 18,700 engine-hours for the three budgets, certification costing
+  more than screening; the repeated-history experiment's certification and a second baseline risk come on top. The
+  group's Rockfish allocation for October-December is 350,000 core-hours (whole jobs, somewhat more than engine time)
+  with about 8,000 used on 11/1, so core-hours are not the constraint; wall time and the file quota are.
 - Track P smoke (13 scenario points x 12 configurations x 200 replicates, null effects): realized means agree with the
-  truth (largest |z| 1.99 over 39 comparisons); the PS misspecification is real (after weighting with the fitted linear
+  truth (largest |z| 1.98 over 39 comparisons); the PS misspecification is real (after weighting with the fitted linear
   PS, x1^2 keeps a standardized mean difference of 0.31 under the mixture and x1 x3 of 0.32 under the dependence, both
-  below 0.015 with the true PS); at d = -0.25 full pooling is biased as predicted (binary +0.104 against +0.105) with
-  type I error 0.44-0.66; the adjusted reference's SEs are 0.91-1.05 of the empirical SDs; existing scenarios
+  below 0.015 with the true PS); at d = -0.25 the adjusted full-pooling estimator is biased as predicted (+0.104
+  against +0.105 with the binary hidden covariate), with type I error 0.44-0.61 over the seven options while the
+  trial-only analyses stay at 0.010-0.045; the adjusted reference's SEs are 0.91-1.05 of the empirical SDs; existing scenarios
   reproduce byte for byte (562 hashes). Four points of section 7.3 and the ablation do not work as written: on a
   continuous outcome a hidden covariate independent of the observed ones is a constant drift plus noise, a distinct
   challenge only on binary outcomes or with a sloped drift; the realized history's sampling error has no method-free
@@ -456,6 +463,7 @@ up to 8% are reasonable, the central question is read as the gain-over-R2 curve 
 11/22 gate stands. The two infrastructure side sessions started the same evening.
 
 **Open after the first runs (2026-11-01; proposed default in brackets; Steve and Prof. Xu decide):**
+
 7. Binary window at control rate 0.30, where +0.75 SD is not a probability: [keep the risk scale of section 6, run
    the second baseline risk near 0.5 that section 6 already names, and evaluate each stress point only where it is
    feasible]
@@ -464,9 +472,12 @@ up to 8% are reasonable, the central question is read as the gain-over-R2 curve 
    reported as a result, not repaired]
 9. Zero-borrowing limits that are themselves anti-conservative (test-then-pool, commensurate at n_c = 20): [no change
    to selection; report each method's own zero-limit error next to its choice]
-10. A numerical-quality rule for MCMC methods: [report the share of replicates with divergent transitions per
-   procedure; rerun commensurate on the core with stronger adaptation and decide from its cost]
+10. A numerical-quality rule for MCMC methods: [from the pilot, fix the diagnostics (divergent transitions, R-hat,
+   effective sample size, Monte Carlo error of the decision probability near the threshold), a fixed retry policy and
+   the handling of fits that stay unresolved (counted as failures, so as rejections in certification); freeze these
+   execution settings before the full screening and keep them through certification and evaluation; report the
+   diagnostics per procedure; cost decides feasibility only once the accuracy requirement is met]
 11. Order of the full run: [the named core at 0.05 first, 0.08 and 0.025 reselected from the same screening, one
    certification grid per budget with its N(c); with core-hours ample, wall time and the file quota set the pace]
-12. Track P hidden covariate: [the hidden-covariate challenge on binary outcomes or with a sloped drift; on continuous
-   outcomes it is kept only as a constant-drift control]
+12. Track P hidden covariate: [keep the binary hidden-covariate challenge and the continuous sloped-drift challenge;
+   the continuous case with an independent hidden covariate and no slope is kept only as a constant-drift control]

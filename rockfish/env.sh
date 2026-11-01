@@ -24,9 +24,15 @@ case "$DYNBORROW_R" in
     # lib/R/etc/Makeconf and ldpaths at every activation. Array tasks starting together raced on that rewrite and left
     # Makeconf empty (2026-10-31 23:32 to 11-01 01:06): nothing could compile until it was restored. So: conda's own
     # activation commands minus that one script (the project uses no Java; Makeconf stays as javareconf last wrote it).
-    eval "$(conda shell.bash activate RWD_survival | grep -v '/activate\.d/activate-r-base\.sh')"; hash -r
-    if [ "$(command -v R)" != "${CONDA_PREFIX:-/nonexistent}/bin/R" ]; then
-      echo "could not activate the conda env RWD_survival (R is '$(command -v R)')" >&2; exit 2
+    activation=$(conda shell.bash activate RWD_survival) || { echo "conda shell.bash activate RWD_survival failed" >&2; exit 2; }
+    unset CONDA_PREFIX CONDA_DEFAULT_ENV      # set again only by the activation below, never inherited
+    activation=$(printf '%s\n' "$activation" | grep -vx '\. "[^"]*/etc/conda/activate\.d/activate-r-base\.sh"')
+    case "$activation" in *activate-r-base.sh*)    # conda printed the hook differently: stop rather than race again
+      echo "env.sh: could not drop activate-r-base.sh from the conda activation; see the comment above" >&2; exit 2 ;; esac
+    eval "$activation" || { echo "activating the conda env RWD_survival failed" >&2; exit 2; }
+    unset activation; hash -r
+    if [ "${CONDA_DEFAULT_ENV:-}" != RWD_survival ] || [ "$(command -v R)" != "${CONDA_PREFIX:-/nonexistent}/bin/R" ]; then
+      echo "could not activate the conda env RWD_survival (env '${CONDA_DEFAULT_ENV:-}', R '$(command -v R)')" >&2; exit 2
     fi ;;
   module)
     module load gfbf/2023b R/4.4.1-gfbf-2023b ;;   # Lmod hierarchy: the toolchain first, then R (GCC 13.2, OpenBLAS)
