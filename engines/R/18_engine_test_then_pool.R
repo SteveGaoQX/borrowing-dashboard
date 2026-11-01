@@ -56,7 +56,9 @@ engine_test_then_pool <- function(dataset, params, estimand, execution, rules = 
   draws <- list(p_control = list(est = p_c, se = se_c), p_treatment = list(est = p_t, se = se_t), risk_difference = list(est = rd, se = se_rd))
   fdec <- lapply(rules, function(r) {
     q <- draws[[r$quantity]]
-    z <- if (q$se > 0) (q$est - r$threshold) / q$se else sign(q$est - r$threshold) * Inf
+    # zero SE (both arms at the same boundary rate, e.g. no events anywhere): an estimate on the threshold gives z = 0,
+    # p = 1/2, no rejection; before TEST_THEN_POOL 1.2 sign(0) * Inf made it NaN, a replicate without a decision
+    z <- if (q$se > 0) (q$est - r$threshold) / q$se else if (q$est == r$threshold) 0 else sign(q$est - r$threshold) * Inf
     p <- if (identical(r$direction, "greater")) stats::pnorm(z, lower.tail = FALSE) else stats::pnorm(z)
     list(name = r$name, quantity = r$quantity, direction = r$direction, threshold = r$threshold, p_value = p, statistic = z,
          test = "one-sided Wald z-test, unpooled SE")

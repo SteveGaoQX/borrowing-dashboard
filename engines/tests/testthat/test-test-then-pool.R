@@ -38,6 +38,19 @@ test_that("alpha_test = 0 always pools and alpha_test = 1 never pools; bad input
   expect_error(engine_test_then_pool(example_dataset(hist = list()), list(), est, ex), "requires at least one")
 })
 
+test_that("zero SE with the estimate on the threshold gives z = 0 and no rejection (TEST_THEN_POOL 1.2)", {
+  est <- example_estimand(); ex <- example_execution()
+  rules <- list(list(name = "sup", quantity = "risk_difference", direction = "greater", threshold = 0, probability = 0.975))
+  d <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 300, x = 90)), xc = 0, nc = 20)
+  d$current$treatment$x <- 0                                                           # both current arms without events
+  r <- engine_test_then_pool(d, list(alpha_test = 1), est, ex, rules)                  # never pools: 0 / 20 vs 0 / 40
+  fd <- r$frequentist_decisions[[1]]
+  expect_equal(r$estimates$risk_difference$se, 0)
+  expect_identical(fd$statistic, 0); expect_equal(fd$p_value, 0.5)
+  d$current$treatment$x <- 3                                                           # zero SE is impossible here; a positive estimate
+  expect_lt(engine_test_then_pool(d, list(alpha_test = 1), est, ex, rules)$frequentist_decisions[[1]]$p_value, 0.5)
+})
+
 test_that("decision rules become one-sided Wald tests and the dispatcher carries them", {
   d <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 200, x = 60)), xc = 9, nc = 30)
   env <- list(config = list(config_id = "ttp", method_id = "TEST_THEN_POOL", role = "comparator", params = list(alpha_test = 0.05, test = "chisq"), label = "ttp"),

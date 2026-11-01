@@ -70,15 +70,23 @@ commensurate_fit_counts <- function(n_c, x_c, n_t, x_t, n_h, x_h, pr, seed) {
   list(draws = draws, diag = diag)
 }
 
+# drop_external = TRUE (COMMENSURATE 1.2, 2026-10-31): the same model and priors with the external likelihood removed
+# (n_h = 0), the commensurate analysis's own no-borrowing reference (the zero-borrowing end of the Track-S ladder,
+# docs/design/BENCHMARK_TRACK_S_BINARY.md). It is not the literal tau -> 0 limit, whose flat logit prior on the current
+# control can leave the posterior improper when every control outcome is 0 or 1; with tau fixed the current control
+# log-odds keeps the proper prior N(mu0, sd0^2 + 1 / tau).
 engine_commensurate_rstan <- function(dataset, params, estimand, execution, rules = list()) {
   if (is_continuous(dataset)) return(engine_commensurate_normal(dataset, params, estimand, execution, rules))  # 23_engines_continuous_stage3.R
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("COMMENSURATE requires at least one historical study")
   pr <- commensurate_params(params)
+  drop <- isTRUE(params$drop_external)
   f <- commensurate_fit_counts(dataset$current$control$n, dataset$current$control$x, dataset$current$treatment$n, dataset$current$treatment$x,
-                               sum(hc$n), sum(hc$x), pr, execution$seed)
+                               if (drop) 0 else sum(hc$n), if (drop) 0 else sum(hc$x), pr, execution$seed)
+  if (drop) f$diag$external_likelihood <- "dropped (drop_external): no borrowing, the external data are not used"
   out <- commensurate_summarise(f$draws, dataset, estimand, execution, rules,
                                 engine_meta("rstan", "rstan", "sampling(commensurate_logit.stan)"), pr$tau_prior, pr$tau_fixed, hc, f$diag)
+  if (drop) out$borrowing$prior_description <- paste0(out$borrowing$prior_description, "; external likelihood DROPPED (drop_external): no borrowing")
   warns <- character()
   if (is.finite(f$diag$max_rhat) && f$diag$max_rhat > 1.05) warns <- c(warns, sprintf("max Rhat %.3f > 1.05", f$diag$max_rhat))
   if (f$diag$divergent_transitions > 0) warns <- c(warns, sprintf("%d divergent transitions", f$diag$divergent_transitions))
@@ -95,6 +103,7 @@ engine_commensurate_psborrow2 <- function(dataset, params, estimand, execution, 
   if (hc$H == 0) stop("COMMENSURATE requires at least one historical study")
   pr <- commensurate_params(params)
   if (pr$tau_fixed > 0) stop("psborrow2 estimates tau; tau_fixed is only supported by the rstan engine")
+  if (isTRUE(params$drop_external)) stop("drop_external is only supported by the rstan engine")
   mc <- pr$mcmc
   chains <- as.integer(mc$chains %||% 4); iter <- as.integer(mc$iter %||% 3000); warmup <- as.integer(mc$warmup %||% 1000)
   rows <- function(n, x, trt, ext) if (n > 0) data.frame(y = c(rep(1L, x), rep(0L, n - x)), trt = trt, ext = ext) else NULL

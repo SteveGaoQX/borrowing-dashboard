@@ -1,0 +1,266 @@
+"""Certification contract (scripts/certify_calibration.py; docs/design/BENCHMARK_TRACK_S_BINARY.md) on synthetic CSVs:
+Clopper-Pearson bounds and their duality, the replicate plan against the numbers of the second Codex design round, the
+freeze record, certified / uncertified / incomplete / not frozen, failed fits counted against the procedure, stress points
+outside pass / fail, the joint statement, the evaluation's paired gains and the certification bundle."""
+import importlib.util
+import json
+
+import pandas as pd
+import pytest
+from scipy import stats
+
+from dynborrow import REPO_ROOT
+from dynborrow.sim import track_s_binary as ts
+
+
+def _script(name: str):
+    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "scripts" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
+
+
+cc = _script("certify_calibration")
+PLANNED = (-0.5, 0.0, 0.5)   # the drifts of the synthetic screening rows (the real grid plans the 9 window drifts)
+
+
+def test_bounds_and_duality():
+    a = 0.05 / 17
+    assert cc.N_G == 17
+    assert cc.cp_upper(450, 10000, a) == pytest.approx(0.0510, abs=5e-4)          # Codex round 2: 450 / 10,000 -> about 0.0510
+    assert cc.cp_upper(0, 500, a) == pytest.approx(1 - a ** (1 / 500))             # x = 0: closed form
+    assert cc.cp_upper(5, 5, a) == 1.0
+    for x, n in ((3, 200), (40, 1000), (90, 2000)):
+        u = cc.cp_upper(x, n, a)
+        assert stats.binom.cdf(x, n, u) == pytest.approx(a, rel=1e-6)            # P_U(X <= x) = alpha
+    # pass probability: certifies exactly when the bound is <= cap
+    n, p = 3000, 0.03
+    x_max = max(x for x in range(n) if cc.cp_upper(x, n, a) <= 0.05)
+    assert cc.pass_probability(n, p, 0.05, a) == pytest.approx(stats.binom.cdf(x_max, n, p))
+
+
+def test_replicate_plan_matches_the_review():
+    n = cc.reps_needed(0.045, 0.05, 17)                                            # Codex round 2: roughly 28,000
+    assert 24_000 <= n <= 32_000 and n % 100 == 0
+    assert cc.pass_probability(n, 0.045, 0.05, 0.05 / 17) >= 0.9 > cc.pass_probability(n - 2000, 0.045, 0.05, 0.05 / 17)
+    assert cc.reps_needed(0.04, 0.05, 17) < n and cc.reps_needed(0.05, 0.05, 17) is None
+    # whole-grid sizing of the protocol (section 5): all 17 points at cap - 0.2 cap, the 17 failure probabilities
+    # summing to at most 0.10: about 24,600 / 12,100 / 7,400 at caps 0.025 / 0.05 / 0.08
+    for cap, ref in ((0.025, 24_600), (0.05, 12_100), (0.08, 7_400)):
+        m = cc.reps_needed(0.8 * cap, cap, 17, at_risk=17)
+        assert abs(m - ref) <= 0.03 * ref, (cap, m)
+        assert 17 * (1 - cc.pass_probability(m, 0.8 * cap, cap, 0.05 / 17)) <= 0.10
+    pl = cc.plan([0.05])
+    assert set(pl.slack) == {0.005, 0.01, 0.015} and len(pl) == 6 and pl.reps_for_90pct.notna().all()
+
+
+def _cert_rows(spec):
+    """spec: {(config, drift): (attempted, failed, rejection_rate)} for history h1, n_c 20; stress drift -0.75."""
+    rows = []
+    for (cfg, d), (att, fail, rate) in spec.items():
+        rows.append(dict(stage="certify", role="stress" if abs(d) > 0.5 else "acceptance", history="h1", n_control=20, config=cfg, method="X",
+                         hist_shift_sd=d, attempted=att, failed=fail, reps=att - fail, metric_n=None, rejection_rate=rate))
+    return pd.DataFrame(rows)
+
+
+def _frozen(rows):
+    base = dict(cap=0.05, slack=0.01, history="h1", n_control=20, rule_probability=0.975, screening_status="meets the cap",
+                screening_max_type1=0.03, screening_power=0.4)
+    return pd.DataFrame([{**base, **r} for r in rows])
+
+
+def test_certificates():
+    G = ts.G_DRIFTS
+    spec = {}
+    for d in G:
+        spec[("good", d)] = (2000, 0, 0.01)                                         # bound about 0.017: certified
+        spec[("bad", d)] = (2000, 0, 0.06 if d == -0.5 else 0.01)                  # one point over the cap
+        if d != 0.25:
+            spec[("short", d)] = (2000, 0, 0.01)                                    # one point missing
+        spec[("flaky", d)] = (2000, 60 if d == 0 else 0, 0.03)                     # 60 failed fits at drift 0 count against it
+    spec[("good", -0.75)] = (2000, 0, 0.30)                                         # a stress point far over the cap: not pass / fail
+    cert = _cert_rows(spec)
+    fz = _frozen([dict(method="SAM", role="borrowing method", config=c, config_run=c, frozen=True) for c in ("good", "bad", "short", "flaky")]
+                 + [dict(method="NPP", role="borrowing method", config="npp_b5", config_run=None, frozen=False, screening_status="no setting met the cap")])
+    out, pts = cc.certify(cert, fz)
+    st = out.set_index("config").status
+    assert st["good"] == "certified at cap 0.05 on G" and st["bad"] == "uncertified" and st["short"].startswith("incomplete (16 of 17")
+    assert st["npp_b5"] == "not frozen (no setting met the cap)"
+    g = out.set_index("config").loc["good"]
+    assert g["stress-0.75_rate"] == pytest.approx(0.30) and g["stress-0.75_upper_bound"] > 0.3 and g.points_over_cap == 0
+    assert g.max_upper_bound == pytest.approx(cc.cp_upper(20, 2000, 0.05 / 17)) and g.n_points == 17 and g.reps == 2000
+    b = out.set_index("config").loc["bad"]
+    assert b.points_over_cap == 1 and b.max_bound_drift == -0.5 and b.max_rate == pytest.approx(0.06)
+    # failed fits: x = rejections among the fitted + every failed replicate, out of all attempted
+    f = pts[(pts.config == "flaky") & (pts.hist_shift_sd == 0)].iloc[0]
+    assert f.decisions == 1940 and f.rejections == round(0.03 * 1940) and f.against == f.rejections + 60
+    assert f.upper_bound == pytest.approx(cc.cp_upper(int(f.against), 2000, 0.05 / 17))
+    assert out.set_index("config").loc["flaky"].status == "uncertified"           # 118 / 2000 is over 0.05 once the failures count
+    # joint statement: Bonferroni over the distinct procedures with complete points x 17
+    j = out.set_index("config").loc["good"].joint_status
+    assert j.startswith("certified jointly (4 procedures")
+    assert pd.isna(out.set_index("config").loc["short"].joint_status)
+
+
+def _screen():
+    t = importlib.util.spec_from_file_location("tsb", REPO_ROOT / "tests" / "test_track_s_binary.py")
+    mod = importlib.util.module_from_spec(t); t.loader.exec_module(mod)
+    return mod._screen_rows()
+
+
+def test_freeze_and_frozen_map():
+    fz = cc.freeze(_screen(), [0.05, 0.08], 0.01, required_drifts=PLANNED)
+    at05 = fz[fz.cap == 0.05].set_index("role")
+    assert at05.loc["R1", "config_run"] == "no_borrow" and at05.loc["R1", "frozen"]
+    assert at05.loc["R2", "config_run"] == "nb_p0.96"
+    by = fz[(fz.cap == 0.05) & (fz.role == "borrowing method")].set_index("method")
+    assert by.loc["SAM", "config"] == "sam_zero_limit" and by.loc["SAM", "config_run"] == "no_borrow" and by.loc["PP_FIXED", "config_run"] == "pp_a0_0"
+    m = cc.frozen_map(fz)
+    assert list(m) == [("homog3_k01", 20)]
+    assert set(m[("homog3_k01", 20)]["configs"]) == {"no_borrow", "nb_p0.96", "nb_p0.93", "pp_a0_0", "pp_a0_0.1", "sam_b"}
+    assert m[("homog3_k01", 20)]["paired_references"] == ["no_borrow", "nb_p0.96", "nb_p0.93"]
+
+
+def test_certification_bundle_from_frozen_settings():
+    banks = {d: ts.load_bank(REPO_ROOT, d) for d in ("homog3",)}
+    specs, refused = ts.certification_bundle(banks, {("homog3_k01", 20): {"configs": ["pp_a0_0", "nb_p0.96"], "paired_references": ["no_borrow", "nb_p0.96"]}},
+                                             "conditional", 300, 200)
+    cert = [s for s in specs if s["design"]["stage"] == "certify"]; ev = [s for s in specs if s["design"]["stage"] == "evaluate"]
+    assert sorted(s["design"]["hist_shift_sd"] for s in cert if s["design"]["role"] == "acceptance") == sorted(ts.G_DRIFTS)
+    assert [s["design"]["hist_shift_sd"] for s in cert if s["design"]["role"] == "stress"] == [-0.75]      # +0.75 SD is not a probability
+    assert len(refused) == 1 and refused[0]["drift_sd"] == 0.75 and refused[0]["reason"].startswith("invalid probability")
+    assert {s["design"]["hist_shift_sd"] for s in ev} == set(ts.WINDOW_DRIFTS) and all(s["design"]["effect_sd"] == ts.EFFECT_SD for s in ev)
+    assert all(s["seed"] == ts.spec_seed("certify", "homog3", 1) and s["reps"] == 300 for s in cert)
+    assert all(s["seed"] == ts.spec_seed("evaluate", "homog3", 1) and s["reps"] == 200 and s["paired_references"] == ["no_borrow", "nb_p0.96"] for s in ev)
+    assert all([c["config_id"] for c in s["configurations"]] == ["no_borrow", "nb_p0.96", "pp_a0_0"] for s in specs)
+    assert next(c for c in specs[0]["configurations"] if c["config_id"] == "nb_p0.96")["rule"] == {"probability": 0.96}
+    # a history whose window is unavailable in the target experiment is skipped and recorded, the others still certified
+    low = {"k": 30, "history_id": "homog3_k30", "seed": 0, "studies": [{"study_id": f"H{i}", "n": 100, "x": 24} for i in (1, 2, 3)]}
+    bank = {"homog3": {"design": "homog3", "K": 2, "histories": [banks["homog3"]["histories"][0], low]}}
+    fz = {("homog3_k01", 20): {"configs": ["pp_a0_0"]}, ("homog3_k30", 20): {"configs": ["pp_a0_0"]}}
+    sp2, ref2 = ts.certification_bundle(bank, fz, "conditional", 10, 10)
+    assert {s["design"]["bank"]["history_id"] for s in sp2} == {"homog3_k01"}
+    assert {r["status"] for r in ref2 if r["history"] == "homog3_k30"} == {"window unavailable in the conditional experiment"}
+    sp3, _ = ts.certification_bundle(bank, fz, "repeated", 10, 10)               # the population anchor's window is available
+    assert {s["design"]["bank"]["history_id"] for s in sp3} == {"homog3_k01", "homog3_k30"}
+
+
+def test_evaluation_gains():
+    fz = cc.freeze(_screen(), [0.05], 0.01, required_drifts=PLANNED)
+    rows = []
+    for cfg, rate, diff, paired in (("no_borrow", 0.30, 0.0, [{"reference": "no_borrow", "rejection_diff": 0.0, "rejection_diff_mc_se": 0.0},
+                                                             {"reference": "nb_p0.96", "rejection_diff": -0.06, "rejection_diff_mc_se": 0.005}]),
+                                    ("nb_p0.96", 0.36, 0.06, [{"reference": "no_borrow", "rejection_diff": 0.06, "rejection_diff_mc_se": 0.005},
+                                                            {"reference": "nb_p0.96", "rejection_diff": 0.0, "rejection_diff_mc_se": 0.0}]),
+                                    ("pp_a0_0", 0.30, 0.0, [{"reference": "no_borrow", "rejection_diff": 0.0, "rejection_diff_mc_se": 0.0},
+                                                          {"reference": "nb_p0.96", "rejection_diff": -0.06, "rejection_diff_mc_se": 0.005}])):
+        for d in ts.WINDOW_DRIFTS:
+            rows.append(dict(stage="evaluate", scenario=f"e{d}", history="homog3_k01", n_control=20, config=cfg, hist_shift_sd=d, attempted=500,
+                             rejection_rate=rate if d == 0 else rate - 0.05, rejection_rate_mc_se=0.02, rejection_diff_vs_reference=diff,
+                             rejection_diff_mc_se=0.01, reference_config="no_borrow", paired=json.dumps(paired)))
+    ev0 = cc.evaluate(pd.DataFrame(rows), fz)
+    fam = ev0[ev0.role == "borrowing method"]
+    assert (fam.family_size == 2).all()                                            # SAM's limit and PP's limit, both with a gain over R2
+    assert fam.gain_vs_r2_lower95_simultaneous.astype(float).tolist() == pytest.approx([-0.06 - stats.norm.ppf(1 - 0.025) * 0.005] * 2)
+    ev = ev0.set_index(["role", "config"])
+    sam = ev.loc[("borrowing method", "sam_zero_limit")]
+    assert sam.power_drift0 == 0.30 and sam.gain_vs_r1 == 0.0 and sam.gain_vs_r2 == pytest.approx(-0.06) and sam.r2_config == "nb_p0.96"
+    assert ev.loc[("R2", "nb_p0.96")].gain_vs_r2 == 0.0 and ev.loc[("R2", "nb_p0.96")].gain_vs_r1 == pytest.approx(0.06)
+    assert sam.mean_power_window == pytest.approx(0.30 - 0.05 * 8 / 9) and sam.drifts_evaluated == 9
+    bad = pd.DataFrame(rows).assign(reference_config="pp_a0_0")
+    with pytest.raises(SystemExit, match="default paired reference"):
+        cc.evaluate(bad, fz)
+
+
+def test_failure_paths_do_not_crash():
+    # every fit failed at one point: no rate there, bound 1, uncertified (not a crash)
+    spec = {("dead", d): (500, 500 if d == 0 else 0, float("nan") if d == 0 else 0.01) for d in ts.G_DRIFTS}
+    out, pts = cc.certify(_cert_rows(spec), _frozen([dict(method="SAM", role="borrowing method", config="dead", config_run="dead", frozen=True)]))
+    r = out.iloc[0]
+    assert r.status == "uncertified" and r.max_upper_bound == 1.0 and r.max_rate == pytest.approx(0.01)
+    # a budget with no qualifying R2 member: evaluation still has its gain columns, empty; the window needs all 9 drifts
+    fz = cc.freeze(_screen(), [0.02], 0.0, required_drifts=PLANNED)
+    assert not fz[fz.role == "R2"].frozen.any()
+    rows = [dict(stage="evaluate", scenario="e", history="homog3_k01", n_control=20, config="no_borrow", hist_shift_sd=d, attempted=500, reps=500,
+                 metric_n=None, rejection_rate=0.3, rejection_rate_mc_se=0.02, rejection_diff_vs_reference=0.0, rejection_diff_mc_se=0.0,
+                 paired_n=500, reference_config="no_borrow", paired=None) for d in ts.WINDOW_DRIFTS[:5]]
+    ev = cc.evaluate(pd.DataFrame(rows), fz)
+    assert {"gain_vs_r2", "r2_config"} <= set(ev.columns) and ev.gain_vs_r2.isna().all()
+    r1 = ev[ev.role == "R1"].iloc[0]
+    assert not r1.window_complete and pd.isna(r1.mean_power_window) and r1.drifts_evaluated == 5 and r1.decisions_drift0 == 500
+
+
+def test_specs_cli_records_the_freeze_and_never_overwrites(tmp_path, monkeypatch):
+    import shutil, sys
+    root = tmp_path / "repo"; grid = root / "examples" / "oc_full"
+    shutil.copytree(REPO_ROOT / "examples" / "oc_full" / "history_bank", grid / "history_bank")
+    (grid / "scr").mkdir()
+    sc = _screen().assign(stage="screen")
+    sc["config"] = sc.config.replace({"sam_a": "sam_d0.5sd", "sam_b": "sam_d0.35sd"})   # ladder ids: the freeze records each setting in full
+    full = []
+    for d in ts.WINDOW_DRIFTS:                                                    # the planned window: copy the -0.5 rows to every drift
+        part = sc[(sc.effect_sd == 0) & (sc.hist_shift_sd == -0.5)].assign(hist_shift_sd=d)
+        full.append(part)
+    full.append(sc[sc.effect_sd > 0])
+    pd.concat(full).to_csv(grid / "scr" / "oc_summary.csv", index=False)
+    monkeypatch.setattr(cc, "REPO_ROOT", root)
+    out = tmp_path / "job" / "specs"
+    argv = ["certify_calibration.py", "specs", "scr", "cert", "--out", str(out), "--caps", "0.05,0.08", "--slack-fraction", "0.2", "--reps", "50", "--eval-reps", "40"]
+    monkeypatch.setattr(sys, "argv", argv)
+    cc.main()
+    fz = pd.read_csv(grid / "cert" / "frozen.csv"); man = json.loads((grid / "cert" / "freeze.json").read_text())
+    assert set(fz.slack) == {0.01, 0.016} and set(fz.tuned_on) == {"conditional (realized history only)"} and set(fz.certified_in) == {"conditional"}
+    assert man["slack_fraction"] == 0.2 and man["caps"] == [0.05, 0.08] and len(man["specs_sha256"]) == 64 and man["map_cache"] is None
+    froze = fz[fz.frozen]
+    # the setting as run: the method's own, except a zero limit that is the no-borrowing analysis (sam_zero_limit runs no_borrow)
+    assert all(json.loads(s)["method_id"] == (m if not c.endswith("_zero_limit") else "NO_BORROW") for s, m, c in zip(froze.setting, froze.method, froze.config))
+    assert json.loads(froze[froze.config == "nb_p0.96"].setting.iloc[0])["rule"] == {"probability": 0.96}
+    specs = [json.loads(x) for x in (out / "specs.jsonl").read_text().splitlines()]
+    assert {s["design"]["stage"] for s in specs} == {"certify", "evaluate"} and {s["reps"] for s in specs if s["design"]["stage"] == "certify"} == {50}
+    with pytest.raises(SystemExit, match="never overwritten"):
+        cc.main()
+    monkeypatch.setattr(sys, "argv", argv[:3] + ["cert2"] + argv[4:] + ["--experiment", "repeated"])
+    with pytest.raises(SystemExit, match="new job folder"):                         # a job folder holds one freeze's specs
+        cc.main()
+    monkeypatch.setattr(sys, "argv", argv[:3] + ["cert2", "--out", str(tmp_path / "job2" / "specs")] + argv[6:] + ["--experiment", "repeated"])
+    cc.main()
+    assert set(pd.read_csv(grid / "cert2" / "frozen.csv").certified_in) == {"repeated"}
+
+
+def test_window_needs_a_finite_rate_at_every_drift_and_identity_checks():
+    fz = cc.freeze(_screen(), [0.05], 0.01, required_drifts=PLANNED)
+    rows = [dict(stage="evaluate", scenario="e", history="homog3_k01", n_control=20, config="no_borrow", hist_shift_sd=d, attempted=500, reps=500,
+                 metric_n=None, rejection_rate=float("nan") if d == 0.25 else 0.3, rejection_rate_mc_se=0.02, rejection_diff_vs_reference=0.0,
+                 rejection_diff_mc_se=0.0, paired_n=500, reference_config="no_borrow", paired=None) for d in ts.WINDOW_DRIFTS]
+    r1 = cc.evaluate(pd.DataFrame(rows), fz).set_index("role").loc["R1"]
+    assert not r1.window_complete and pd.isna(r1.mean_power_window) and r1.drifts_evaluated == 9
+    # identity: the run's parameters and threshold must be the frozen ones, the MAP cache the recorded one
+    fz = fz.assign(setting=[json.dumps({"method_id": "NO_BORROW", "params": {}}) if c == "no_borrow" else None for c in fz.config_run])
+    run = pd.DataFrame([dict(history="homog3_k01", n_control=20, config="no_borrow", method="NO_BORROW", params="{}", rule_probability=0.975, map_cache=None)])
+    cc.check_identity(run, fz, {})
+    with pytest.raises(SystemExit, match="threshold differs"):
+        cc.check_identity(run.assign(rule_probability=0.95), fz, {})
+    with pytest.raises(SystemExit, match="parameters differ"):
+        cc.check_identity(run.assign(params='{"a0": 0.1}'), fz, {})
+    fz2 = fz.assign(setting=[json.dumps({"method_id": "DISCOUNT_PRIOR", "params": {"weibull_scale": 2.0}}) if c == "no_borrow" else None for c in fz.config_run])
+    cc.check_identity(run.assign(params='{"weibull_scale": 2}'), fz2, {})          # R writes 2.0 as 2: the same value
+    rm = pd.concat([run, pd.DataFrame([dict(history="homog3_k01", n_control=20, config="rmap_w0.3", method="RMAP", params="{}", rule_probability=0.975,
+                                            map_cache="/a.rds", map_priors_digest="d1")])])
+    man = {"map_cache": "/a.rds", "map_priors_digest": "d1"}
+    with pytest.raises(SystemExit, match="frozen cache"):
+        cc.check_identity(rm, fz, dict(man, map_cache="/b.rds"))
+    cc.check_identity(rm, fz, man)
+    for missing in (None, float("nan")):                                          # a run without MAP_CACHE refits: refused
+        with pytest.raises(SystemExit, match="frozen cache"):
+            cc.check_identity(rm.assign(map_cache=missing), fz, man)
+    with pytest.raises(SystemExit, match="frozen cache"):
+        cc.check_identity(rm, fz, {})                                             # robust MAP results but no cache in the freeze
+    # the same path, other contents (a cache regenerated with another seed): refused by the digest of the priors held
+    with pytest.raises(SystemExit, match="not the frozen ones"):
+        cc.check_identity(rm.assign(map_priors_digest="d2"), fz, man)
+    with pytest.raises(SystemExit, match="not the frozen ones"):
+        cc.check_identity(rm, fz, {"map_cache": "/a.rds"})                        # no digest anywhere: refused
+    cc.check_identity(rm, fz, {"map_cache": "/a.rds"}, screen_digest="d1")      # an older freeze: the screening grid's digest
+    sc = pd.DataFrame([dict(method="RMAP", map_priors_digest="d1"), dict(method="RMAP", map_priors_digest="d1"), dict(method="SAM", map_priors_digest=None)])
+    assert cc.screening_map_digest(sc) == "d1"
+    with pytest.raises(SystemExit, match="one recorded set"):
+        cc.screening_map_digest(sc.assign(map_priors_digest=["d1", "d2", None]))

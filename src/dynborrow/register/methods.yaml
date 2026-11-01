@@ -6,6 +6,8 @@
 register_version: "0.1.0"
 updated: "2026-10-31"
 changelog:
+  - "2026-10-31: COMMENSURATE 1.1 -> 1.2: binary params gain drop_external (rstan engine): the external likelihood removed, the commensurate analysis's own no-borrowing reference, used as the zero-borrowing end of the Track-S ladder (docs/design/BENCHMARK_TRACK_S_BINARY.md); absent = false, results unchanged. TEST_THEN_POOL 1.1 -> 1.2: binary one-sided Wald test with zero SE and the estimate on the threshold (both arms at the same boundary rate) now gives z = 0, p = 1/2 (no rejection) instead of NaN (no decision); every other case unchanged (found by the Codex design review of the Track-S pilot)"
+  - "2026-10-31: SAM 1.2 -> 1.3 (fair-start benchmark, Track S binary calibration, docs/design/BENCHMARK_TRACK_S_BINARY.md): binary params gain prior_odds, as the continuous SAM 1.2: SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight, bit for bit as before, so every earlier result is unchanged"
   - "2026-10-31: new entry ADJ_REG 1.0 (audience benchmark, ready, binary + continuous): covariate-adjusted regression with g-computation, the modular reference of the fair-start benchmark participant-level track (docs/design/BENCHMARK_TRACK_P.md): adjusted / unadjusted, trial only / fixed external weight / full pooling after adjustment, optional PS odds weights, fixed known slopes, arm-by-covariate terms. audience benchmark keeps it out of every analyst-facing view (MethodRegister() does not load it); no other entry changes"
   - "2026-10-29: PS_SAM 1.0 -> 1.1 (Steve: open the prior odds for PS-SAM too, then recalibrate against PSCL): binary and continuous params gain prior_odds, SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight as before, so every earlier result is unchanged"
   - "2026-10-28: PSCL and PS_SAM compared at a matched type I error (examples/oc_full/covariate_calib_v1, scripts/calibrate_oc_covariate.py): evidence lines added to both; methods and defaults unchanged"
@@ -275,7 +277,7 @@ methods:
     name: Self-adapting mixture (SAM) prior
     family: discrepancy_weighted
     review_row: A8c
-    version: "1.2"
+    version: "1.3"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -283,7 +285,8 @@ methods:
     model: >
       Mixture of an informative prior (MAP or pooled-historical Beta) and a vague prior whose weight w is a data-dependent
       function of a likelihood-ratio test of prior-data conflict given a clinically meaningful margin delta
-      (SAMprior::SAM_weight). Posterior via conjugate mixture update.
+      (SAMprior::SAM_weight). Posterior via conjugate mixture update. With prior_odds (both endpoints) the likelihood
+      ratio R is divided by the odds, w = 1 / (1 + R / prior_odds) (SAMprior's PPR weight; odds 1 = LRT).
       Continuous (SAMprior normal methods): informative prior pooled-historical normal or the gaussian MAP mixture; LRT
       weight w = 1 / (1 + R) from the current control mean, n and sd at margin delta (outcome units); with prior_odds the
       likelihood ratio R is divided by the odds, w = 1 / (1 + R / prior_odds) (SAMprior's PPR weight; odds 1 = LRT);
@@ -301,6 +304,7 @@ methods:
         tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number}}, description: "used when informative_prior = map"}
         beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "used when informative_prior = map: SD of the normal prior on the MAP intercept (logit scale, RBesT gMAP beta.prior), as for RMAP"}
         nf_prior: {type: object, properties: {dist: {const: beta}, a: {type: number}, b: {type: number}}, default: {dist: beta, a: 1, b: 1}}
+        prior_odds: {type: number, exclusiveMinimum: 0, description: "prior odds p(H0: no conflict) / p(H1) in SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight w = 1 / (1 + R) (method LRT, the default). Below 1 favours conflict, so the method borrows less: as delta -> 0 the weight tends to prior_odds / (1 + prior_odds) instead of 1/2 (for an informative mean inside [0.01, 0.99], where SAMprior clips the alternatives) (binary since SAM 1.3, 2026-10-31)"}
     params_schema_by_endpoint:
       continuous:
         type: object
@@ -320,6 +324,7 @@ methods:
       - weight equals SAMprior::SAM_weight and the paper's LRT formula w = 1/(1+R) to 1e-10; falls below 0.1 under a 30-point conflict with delta = 0.15 (test-package-engines.R, 2026-10-17)
       - posterior equals the conjugate mixture update of the SAM prior to 1e-8; delta = 0.9 drives the weight above 0.99 (test-reference-runs.R)
       - "NOTE: the SAM weight is a function of the current data; frequentist operating characteristics must come from simulation, not from the weight"
+      - "binary prior odds (SAM 1.3): odds 1 gives the LRT weight and decision probabilities bit for bit; other odds give 1 / (1 + R / odds) and SAMprior::SAM_weight(method.w = PPR) to 1e-12; as delta -> 0 the weight tends to odds / (1 + odds) (test-package-engines.R, 2026-10-31)"
       - "continuous: weight equals SAMprior::SAM_weight (summary data) and the closed-form LRT to 1e-10 and SAMprior::SAM_weight on the raw current-control records to 1e-8; prior equals SAMprior::SAM_prior and the posterior RBesT::postmix (test-continuous.R, 2026-10-26)"
     support_boundaries: [no covariates; weight is data-dependent so operating characteristics must be simulated; continuous arm sd treated as known]
 
@@ -503,7 +508,7 @@ methods:
     name: Hierarchical commensurate prior (control-baseline commensurability)
     family: hierarchical
     review_row: A4
-    version: "1.1"
+    version: "1.2"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -535,6 +540,7 @@ methods:
         baseline_prior: {type: object, properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 10}, description: "prior on the external control log-odds"}
         trt_prior: {type: object, properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 10}, description: "prior on the treatment log-odds ratio"}
         tau_fixed: {type: number, minimum: 0, default: 0, description: "0 = estimate tau; a positive value holds tau fixed (rstan engine only; used for degenerate checks)"}
+        drop_external: {type: boolean, description: "true drops the external controls' likelihood: the same model and priors fitted to the current trial alone, the commensurate analysis's own no-borrowing reference (rstan engine only; with tau_fixed the current control log-odds keeps the proper prior N(baseline mean, baseline sd^2 + 1 / tau)); absent = false. Not the literal tau -> 0 limit, whose flat logit prior can leave the posterior improper when every control outcome is 0 or 1 (2026-10-31, COMMENSURATE 1.2)"}
         engine: {enum: [rstan, psborrow2], default: rstan}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.95}}}
     params_schema_by_endpoint:
@@ -765,7 +771,7 @@ methods:
     name: Test-then-pool (frequentist dynamic pooling)
     family: frequentist
     review_row: A14
-    version: "1.1"
+    version: "1.2"
     status: ready
     endpoints: [binary, continuous]
     references:

@@ -43,9 +43,23 @@ def test_sam_register_parameters_are_read_and_known_gaps_are_listed():
     reads = _engine_reads(("15_engine_sam.R", "engine_sam_samprior"), ("14_engine_rmap.R", "fit_map_mixture"))
     schema = _schema_params("SAM")
     assert schema <= reads, schema - reads
-    # Engine settings the SAM entry does not expose (found 2026-10-25, not yet decided): theta_h, method_w and prior_odds
-    # of SAMprior::SAM_weight, and n_components and mcmc of the MAP branch. Listed so that a new gap or a fix shows up here.
-    assert reads - schema == {"theta_h", "method_w", "prior_odds", "n_components", "mcmc"}
+    # Engine settings the SAM entry does not expose (found 2026-10-25, not yet decided): theta_h and method_w of
+    # SAMprior::SAM_weight, and n_components and mcmc of the MAP branch (prior_odds is exposed since SAM 1.3, 2026-10-31).
+    # Listed so that a new gap or a fix shows up here.
+    assert reads - schema == {"theta_h", "method_w", "n_components", "mcmc"}
+
+
+def test_sam_binary_prior_odds_is_exposed_and_read():
+    # 2026-10-31 (SAM 1.3, Track S binary calibration): the binary SAM's prior odds is a parameter, as the continuous one
+    reads = _engine_reads(("15_engine_sam.R", "engine_sam_samprior"))
+    assert "prior_odds" in _schema_params("SAM") and "prior_odds" in reads
+    reg = MethodRegister()
+    assert reg.validate_params("SAM", {"delta": 0.1, "prior_odds": 0.1})["prior_odds"] == 0.1
+    assert "prior_odds" not in reg.validate_params("SAM", {"delta": 0.1})   # no default: earlier plans unchanged
+    assert reg.get("SAM").version == "1.3"
+    for bad in (0, -1, "1"):
+        with pytest.raises(ParamError):
+            reg.validate_params("SAM", {"delta": 0.1, "prior_odds": bad})
 
 
 def test_sam_continuous_prior_odds_is_exposed_and_read():

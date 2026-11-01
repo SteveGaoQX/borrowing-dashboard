@@ -1,0 +1,19 @@
+history,n_control,drift_sd,effect_sd,status,reason
+hetero3_k01,20,0.75,0.0,stress point refused,invalid probability: current control = -0.0604
+hetero3_k01,50,0.75,0.0,stress point refused,invalid probability: current control = -0.0604
+hetero3_k02,20,0.75,0.0,stress point refused,invalid probability: current control = -0.0304
+hetero3_k02,50,0.75,0.0,stress point refused,invalid probability: current control = -0.0304
+hetero3_k03,20,0.75,0.0,stress point refused,invalid probability: current control = -0.0437
+hetero3_k03,50,0.75,0.0,stress point refused,invalid probability: current control = -0.0437
+homog3_k01,20,0.75,0.0,stress point refused,invalid probability: current control = -0.0137
+homog3_k01,50,0.75,0.0,stress point refused,invalid probability: current control = -0.0137
+homog3_k02,20,0.75,0.0,stress point refused,invalid probability: current control = -0.0237
+homog3_k02,50,0.75,0.0,stress point refused,invalid probability: current control = -0.0237
+homog3_k03,20,0.75,0.0,stress point refused,invalid probability: current control = -0.0237
+homog3_k03,50,0.75,0.0,stress point refused,invalid probability: current control = -0.0237
+single1_k01,20,0.75,0.0,stress point refused,invalid probability: current control = -0.0504
+single1_k01,50,0.75,0.0,stress point refused,invalid probability: current control = -0.0504
+single1_k02,20,0.75,0.0,stress point refused,invalid probability: current control = -0.0837
+single1_k02,50,0.75,0.0,stress point refused,invalid probability: current control = -0.0837
+single1_k03,20,0.75,0.0,stress point refused,invalid probability: current control = -0.0370
+single1_k03,50,0.75,0.0,stress point refused,invalid probability: current control = -0.0370

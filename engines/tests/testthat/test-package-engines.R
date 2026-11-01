@@ -74,3 +74,32 @@ test_that("SAM weight falls under conflict and the engine reproduces SAMprior::S
   expect_equal(s_conc$borrowing$weight$value, unname(w_direct), tolerance = 1e-10)
   expect_error(engine_sam_samprior(conc, list(), est, ex), "delta")
 })
+
+test_that("binary SAM prior odds (SAM 1.3): odds 1 is the LRT weight unchanged, other odds give w = 1 / (1 + R / odds)", {
+  skip_if_not_installed("SAMprior")
+  est <- example_estimand(); ex <- example_execution()
+  h <- list(list(study_id = "H1", arm = "control", n = 100, x = 40))
+  d <- example_dataset(hist = h, xc = 9, nc = 30)
+  base <- engine_sam_samprior(d, list(delta = 0.15), est, ex)
+  one <- engine_sam_samprior(d, list(delta = 0.15, prior_odds = 1), est, ex)
+  expect_identical(one$borrowing$weight$value, base$borrowing$weight$value)          # odds 1 = the LRT weight, bit for bit
+  expect_identical(one$decision_probabilities, base$decision_probabilities)
+  expect_equal(base$borrowing$conflict_diagnostics$method, "LRT")
+  R <- base$borrowing$conflict_diagnostics$likelihood_ratio_R
+  # closed form of the LRT (SAMprior::SAM_weight.betaMix) with theta_h = the pooled Beta(41, 61) mean
+  th <- 41 / 102
+  R_cf <- max(dbinom(9, 30, min(th + 0.15, 0.99)), dbinom(9, 30, max(th - 0.15, 0.01))) / dbinom(9, 30, th)
+  expect_equal(R, R_cf, tolerance = 1e-12)
+  for (q in c(0.3, 0.1, 0.01, 3)) {
+    s <- engine_sam_samprior(d, list(delta = 0.15, prior_odds = q), est, ex)
+    expect_equal(s$borrowing$weight$value, 1 / (1 + R / q), tolerance = 1e-12)
+    w_pkg <- suppressMessages(SAMprior::SAM_weight(if.prior = RBesT::mixbeta(c(1, 41, 61)), delta = 0.15, n = 30, r = 9, method.w = "PPR", prior.odds = q))
+    expect_equal(s$borrowing$weight$value, unname(w_pkg), tolerance = 1e-12)
+    expect_equal(s$borrowing$conflict_diagnostics$method, "PPR"); expect_equal(s$borrowing$conflict_diagnostics$prior_odds, q)
+  }
+  # as delta -> 0 the LRT weight tends to 1/2, the PPR weight to odds / (1 + odds)
+  tiny <- engine_sam_samprior(d, list(delta = 1e-6, prior_odds = 0.1), est, ex)
+  expect_equal(tiny$borrowing$weight$value, 0.1 / 1.1, tolerance = 1e-4)   # R - 1 is of order 1e-5 at delta = 1e-6
+  for (bad in list(0, -1, c(1, 2), Inf)) expect_error(engine_sam_samprior(d, list(delta = 0.15, prior_odds = bad), est, ex), "prior_odds")
+  expect_error(engine_sam_samprior(d, list(delta = 0.15, prior_odds = 0.1, method_w = "LRT"), est, ex), "PPR")
+})

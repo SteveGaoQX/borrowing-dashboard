@@ -17,6 +17,12 @@
 #                 engines as known) | "true" (arm sds equal the true SDs: the known-SD benchmark)
 #   engine_seed_offset  optional, default 0: the engines' seed is (replicate seed + offset); 0 = the replicate's data seed,
 #                 as in the original simulator; a nonzero offset keeps the posterior draws off the data stream
+#   configuration rule  optional {probability}: this configuration's own decision threshold, replacing rule.probability
+#                 for it alone (2026-10-31, the threshold-calibrated trial-only reference of
+#                 docs/design/BENCHMARK_TRACK_S_BINARY.md); absent = the spec's rule, as before
+#   paired_references  optional [config_id, ...]: every result also gets paired_differences against each of these
+#                 configurations (rejection and squared-error differences over the replicates both fitted, each side
+#                 at its own threshold), besides the default paired reference
 # Replicate i draws its data with seed (seed * 1000 + i); every configuration starts from the same random-number state
 # after the data are drawn and gets the same engine seed, so all configurations see the same datasets and random numbers.
 
@@ -35,6 +41,13 @@ sim_check_spec <- function(spec, ep, mode) {
   need <- function(ok, msg) if (!isTRUE(ok)) stop(msg, call. = FALSE)
   need(ep %in% c("binary", "continuous"), "spec endpoint type must be 'binary' or 'continuous'")
   need(length(spec$configurations) > 0, "spec has no configurations")
+  for (cfg in spec$configurations) if (!is.null(cfg$rule)) {
+    p <- cfg$rule$probability
+    need(is.list(cfg$rule) && identical(names(cfg$rule), "probability") && is.numeric(p) && length(p) == 1 && is.finite(p) && p > 0 && p < 1,
+         sprintf("configuration %s: rule must be {probability: a number strictly between 0 and 1}", cfg$config_id %||% "?"))
+  }
+  ids <- vapply(spec$configurations, function(cfg) as.character(cfg$config_id %||% NA), character(1))
+  need(all(unlist(spec$paired_references %||% list()) %in% ids), "paired_references must name configurations of the spec")
   need(is.numeric(spec$seed) && is.numeric(spec$reps) && spec$reps >= 1, "spec needs a numeric seed and reps >= 1")
   has <- function(obj, keys) all(vapply(keys, function(k) !is.null(obj[[k]]), logical(1)))
   if (ep == "binary") {
@@ -154,13 +167,25 @@ sim_mean_se <- function(x) {
   list(mean = mean(x), se = if (length(x) > 1) stats::sd(x) / sqrt(length(x)) else NA_real_, n = length(x))
 }
 
-sim_summarise <- function(cfg, v, reps, failed, warned, secs, first_error, first_warning, first_ok, truth, rule, ep, ref) {
+# Paired differences of one configuration's replicates v against a reference's: over the replicates both fitted with a
+# decision, rejection (each at its own threshold) and squared error of the effect estimate.
+sim_paired <- function(v, ref, rule, ref_rule, truth) {
+  both <- is.finite(v[, "est"]) & is.finite(ref[, "est"]) & is.finite(v[, "prob"]) & is.finite(ref[, "prob"])
+  d_rej <- (v[both, "prob"] > rule$probability) - (ref[both, "prob"] > ref_rule$probability)
+  d_mse <- (v[both, "est"] - truth$true_effect)^2 - (ref[both, "est"] - truth$true_effect)^2
+  list(paired_n = sum(both), rejection_diff = mean(d_rej), rejection_diff_mc_se = stats::sd(d_rej) / sqrt(sum(both)),
+       mse_diff = mean(d_mse), mse_diff_mc_se = stats::sd(d_mse) / sqrt(sum(both)))
+}
+
+sim_summarise <- function(cfg, v, reps, failed, warned, secs, first_error, first_warning, first_ok, truth, rule, ep, ref, ref_rule = rule) {
   ok <- is.finite(v[, "est"]); n_ok <- sum(ok); m <- v[ok, , drop = FALSE]
   q <- failed / reps
-  head <- list(config_id = cfg$config_id, method_id = cfg$method_id, params = cfg$params %||% list(), reps = reps, fitted = n_ok, failed = failed,
+  head <- list(config_id = cfg$config_id, method_id = cfg$method_id, params = cfg$params %||% list(),
+               rule_probability = if (!is.null(cfg$rule)) rule$probability, reps = reps, fitted = n_ok, failed = failed,
                failure_rate = q, failure_rate_mc_se = sqrt(q * (1 - q) / reps), failure_rate_upper95 = stats::qbeta(0.95, failed + 1, reps - failed),
                first_error = if (failed) first_error, warned = warned, first_warning = if (warned) first_warning)
   if (n_ok == 0) return(c(head[!vapply(head, is.null, logical(1))], list(seconds = secs)))
+  head <- head[!vapply(head, is.null, logical(1))]   # rule_probability only for a configuration with its own threshold
   est <- m[, "est"]; err <- est - truth$true_effect
   # each metric over the replicates where it is defined (all fitted replicates in practice; metric_n lists exceptions)
   has_p <- is.finite(m[, "prob"]); has_i <- is.finite(m[, "lo"]) & is.finite(m[, "hi"])
@@ -171,9 +196,7 @@ sim_summarise <- function(cfg, v, reps, failed, warned, secs, first_error, first
   opt <- c(weight = "weight", post_inf_w = "post_inf_w", ess = "ess", ess_sigma = "ess_sigma", frac = "frac", precision_gain = "precision_gain")
   ms <- lapply(opt, function(f) sim_mean_se(m[, f]))
   # paired differences with the reference configuration (NO_BORROW when present, else the first), over the replicates both fitted
-  both <- is.finite(v[, "est"]) & is.finite(ref[, "est"]) & is.finite(v[, "prob"]) & is.finite(ref[, "prob"])
-  d_rej <- (v[both, "prob"] > rule$probability) - (ref[both, "prob"] > rule$probability)
-  d_mse <- (v[both, "est"] - truth$true_effect)^2 - (ref[both, "est"] - truth$true_effect)^2
+  pd <- sim_paired(v, ref, rule, ref_rule, truth)
   out <- c(head, list(
     bias = mean(est) - truth$true_effect, bias_mc_se = stats::sd(est) / sqrt(n_ok), rmse = rmse,   # mean(est) - truth: the original simulator's arithmetic, bit for bit
     rmse_mc_se = if (rmse > 0) stats::sd(err^2) / (2 * rmse * sqrt(n_ok)) else 0, sd_estimate = stats::sd(est),
@@ -194,9 +217,9 @@ sim_summarise <- function(cfg, v, reps, failed, warned, secs, first_error, first
     mean_precision_gain = ms$precision_gain$mean, precision_gain_mc_se = ms$precision_gain$se,
     metric_n = c(Filter(function(n) n < n_ok, list(rejection = n_p, coverage_width = n_i)),        # metrics missing in some fitted replicates
                  Filter(function(n) n > 0 && n < n_ok, lapply(ms, `[[`, "n"))),
-    paired_n = sum(both),
-    rejection_diff_vs_reference = mean(d_rej), rejection_diff_mc_se = stats::sd(d_rej) / sqrt(sum(both)),
-    mse_diff_vs_reference = mean(d_mse), mse_diff_mc_se = stats::sd(d_mse) / sqrt(sum(both)),
+    paired_n = pd$paired_n,
+    rejection_diff_vs_reference = pd$rejection_diff, rejection_diff_mc_se = pd$rejection_diff_mc_se,
+    mse_diff_vs_reference = pd$mse_diff, mse_diff_mc_se = pd$mse_diff_mc_se,
     prior_description_first_rep = if (!is.null(first_ok)) first_ok$borrowing$prior_description,
     max_rhat_first_rep = if (!is.null(first_ok)) first_ok$borrowing$conflict_diagnostics$max_rhat,
     seconds = secs))
@@ -217,11 +240,13 @@ sim_summarise <- function(cfg, v, reps, failed, warned, secs, first_error, first
 simulate_oc <- function(spec, reps_out = NULL, map_cache = NULL, verbose = TRUE) {
   ep <- sim_endpoint(spec); mode <- sim_history_mode(spec)
   sim_check_spec(spec, ep, mode)
-  truth <- sim_truth(spec, ep); rule <- sim_rule(spec, ep); rules <- sim_rules(truth, rule)
+  truth <- sim_truth(spec, ep); rule <- sim_rule(spec, ep)
   est <- spec$estimand; ex <- spec$execution
   vague_sd <- if (ep == "continuous") need_normal_prior(est$control_vague_prior, "estimand.control_vague_prior")$sd else NA_real_
   offset <- as.numeric(spec$engine_seed_offset %||% 0)
   cfgs <- spec$configurations; K <- length(cfgs)
+  rule_k <- lapply(cfgs, function(cfg) if (is.null(cfg$rule)) rule else utils::modifyList(rule, list(probability = as.numeric(cfg$rule$probability))))
+  rules_k <- lapply(rule_k, function(r) sim_rules(truth, r))
   reps_cfg <- vapply(cfgs, function(cfg) as.integer((spec$reps_by_method %||% list())[[cfg$method_id]] %||% spec$reps), integer(1))
   R <- max(reps_cfg)
   vals <- lapply(seq_len(K), function(k) matrix(NA_real_, R, length(SIM_FIELDS), dimnames = list(NULL, SIM_FIELDS)))
@@ -243,7 +268,7 @@ simulate_oc <- function(spec, reps_out = NULL, map_cache = NULL, verbose = TRUE)
     for (k in seq_len(K)) {
       if (i > reps_cfg[k]) next
       assign(".Random.seed", rng, envir = globalenv())
-      env <- list(config = cfgs[[k]], estimand = est, execution = execution, decision_rules = rules)
+      env <- list(config = cfgs[[k]], estimand = est, execution = execution, decision_rules = rules_k[[k]])
       t0 <- proc.time()[["elapsed"]]
       r <- suppressMessages(run_configuration(env, d))
       secs[k] <- secs[k] + proc.time()[["elapsed"]] - t0
@@ -259,10 +284,19 @@ simulate_oc <- function(spec, reps_out = NULL, map_cache = NULL, verbose = TRUE)
     if (verbose && (i %% 500 == 0 || i == R)) cat(sprintf("  replicate %d/%d (%.0fs)\n", i, R, proc.time()[["elapsed"]] - t_start))
   }
   ref_k <- match("NO_BORROW", vapply(cfgs, function(cfg) cfg$method_id, character(1)), nomatch = 1L)   # the paired reference
+  ids <- vapply(cfgs, function(cfg) as.character(cfg$config_id), character(1))
+  extra <- match(unlist(spec$paired_references %||% list()), ids)
   results <- lapply(seq_len(K), function(k) {
     rk <- seq_len(reps_cfg[k])   # rows of the reference beyond its own reps are NA and drop out of the paired comparison
-    sim_summarise(cfgs[[k]], vals[[k]][rk, , drop = FALSE], reps_cfg[k], failed[k], warned[k], secs[k], first_error[k], first_warning[k],
-                  first_ok[[k]], truth, rule, ep, vals[[ref_k]][rk, , drop = FALSE])
+    r <- sim_summarise(cfgs[[k]], vals[[k]][rk, , drop = FALSE], reps_cfg[k], failed[k], warned[k], secs[k], first_error[k], first_warning[k],
+                       first_ok[[k]], truth, rule_k[[k]], ep, vals[[ref_k]][rk, , drop = FALSE], rule_k[[ref_k]])
+    if (length(extra) && is.finite(r$fitted) && r$fitted > 0) {
+      sec <- r$seconds; r$seconds <- NULL
+      r$paired_differences <- lapply(extra, function(j) c(list(reference = ids[j]), sim_paired(vals[[k]][rk, , drop = FALSE], vals[[j]][rk, , drop = FALSE],
+                                                                                                 rule_k[[k]], rule_k[[j]], truth)))
+      r$seconds <- sec   # seconds stays the last field
+    }
+    r
   })
   if (verbose) for (r in results)
     cat(sprintf("%-16s reps=%d fitted=%d reject=%.3f cover=%.3f bias=%+.4g rmse=%.4g w=%s ess=%s  (%.1fs)\n", r$config_id, r$reps, r$fitted,

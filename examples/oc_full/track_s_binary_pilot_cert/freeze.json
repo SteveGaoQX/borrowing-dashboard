@@ -1,0 +1,38 @@
+{
+ "screen_grid": "track_s_binary_pilot",
+ "screen_summary_sha256": "07913c4b0c459ddbb6a7d6daa7c4b33cf7ea33b532ee0f686cfc9f9ce9e473ca",
+ "caps": [
+  0.05
+ ],
+ "slack": null,
+ "slack_fraction": 0.2,
+ "tuned_on": "conditional",
+ "certified_in": "conditional",
+ "reps_certify": 500,
+ "reps_evaluate": 500,
+ "map_cache": "/home/qgao13/bd-trackS-jobs/track_s_binary_pilot/map_cache.rds",
+ "map_cache_sha256": "20db9ee24110241176aecbae2f41a99d7941d26822b0002f7754848dc76981b6",
+ "specs_sha256": "33b0c69bc0a1722eedfd497a1d3f93a479158b55d76e790f7f4ae8622d340045",
+ "code_commit": "c0063bc69625d85790a4f69a9ab5656824147f42",
+ "acceptance_set_G": [
+  -0.5,
+  -0.4375,
+  -0.375,
+  -0.3125,
+  -0.25,
+  -0.1875,
+  -0.125,
+  -0.0625,
+  0.0,
+  0.0625,
+  0.125,
+  0.1875,
+  0.25,
+  0.3125,
+  0.375,
+  0.4375,
+  0.5
+ ],
+ "delta": 0.05,
+ "note": "written before any certification replicate is drawn; run the specs with MAP_CACHE = map_cache"
+}

@@ -26,6 +26,24 @@ test_that("fixed-tau limits reproduce pooling and no borrowing within Monte Carl
   expect_lte(r_big$borrowing$conflict_diagnostics$divergent_transitions, div_tol)
 })
 
+test_that("drop_external: the same model without the external likelihood, whatever the history (COMMENSURATE 1.2)", {
+  pr <- commensurate_params(fast)
+  p <- c(fast, list(drop_external = TRUE, tau_fixed = 1))
+  a <- engine_commensurate_rstan(conc, p, com_est, com_ex())
+  b <- engine_commensurate_rstan(conf, p, com_est, com_ex())                      # a conflicting history: nothing changes
+  expect_identical(a$estimates, b$estimates); expect_identical(a$decision_probabilities, b$decision_probabilities)
+  lone <- commensurate_fit_counts(n_c = 30, x_c = 9, n_t = 60, x_t = 30, n_h = 0, x_h = 0, modifyList(pr, list(tau_fixed = 1)), seed = com_ex()$seed)
+  expect_equal(a$estimates$p_control$mean, mean(lone$draws$p_control), tolerance = 1e-12)
+  expect_match(a$borrowing$conflict_diagnostics$external_likelihood, "dropped")
+  expect_match(a$borrowing$prior_description, "DROPPED")
+  # all-zero current controls: the proper prior keeps the posterior proper and the fit converges
+  z <- example_dataset(hist = conc$historical, xc = 0, nc = 20)
+  rz <- engine_commensurate_rstan(z, p, com_est, com_ex())
+  expect_lt(rz$borrowing$conflict_diagnostics$max_rhat, 1.05)
+  expect_lt(rz$estimates$p_control$mean, 0.1)
+  expect_null(engine_commensurate_rstan(conc, fast, com_est, com_ex())$borrowing$conflict_diagnostics$external_likelihood)
+})
+
 test_that("estimated tau: more borrowing under agreement than under conflict; p_c between the anchors", {
   r1 <- engine_commensurate_rstan(conc, fast, com_est, com_ex())
   r2 <- engine_commensurate_rstan(conf, fast, com_est, com_ex())

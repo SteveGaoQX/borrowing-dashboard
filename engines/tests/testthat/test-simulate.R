@@ -65,6 +65,48 @@ test_that("binary replicates keep the original draw order (redraw) and use the g
   expect_equal(vapply(sim_dataset(sp, 99)$historical, `[[`, 0, "x"), c(20, 25))
 })
 
+test_that("a configuration's own decision threshold and extra paired references (binary, fixed history)", {
+  bin <- function(configs, refs = NULL) {
+    sp <- list(scenario_id = "thr", seed = 41, reps = 60, engine_seed_offset = 1000000, history_mode = "fixed",
+               n_treatment = 40, n_control = 20, p_treatment = 0.45, p_control = 0.3,
+               historical = list(list(study_id = "H1", n = 100, x = 30)), configurations = configs,
+               estimand = list(quantities = list("p_control", "p_treatment", "risk_difference"),
+                               treatment_prior = list(dist = "beta", a = 1, b = 1), control_vague_prior = list(dist = "beta", a = 1, b = 1)),
+               execution = list(n_draws = 2000, credible_level = 0.95), rule = list(threshold = 0, probability = 0.975))
+    if (!is.null(refs)) sp$paired_references <- refs
+    sp
+  }
+  nb <- cfg("nb", "NO_BORROW"); nb90 <- c(cfg("nb90", "NO_BORROW"), list(rule = list(probability = 0.9))); pp <- cfg("pp", "PP_FIXED", list(a0 = 0.3))
+  f <- tempfile(fileext = ".csv")
+  o <- simulate_oc(bin(list(nb, nb90, pp), refs = list("nb90", "nb")), reps_out = f, verbose = FALSE)
+  reps <- utils::read.csv(f); p <- split(reps$prob, reps$config_id)
+  expect_identical(p$nb, p$nb90)                                       # same data and engine seed: the same posterior
+  r <- setNames(o$results, vapply(o$results, `[[`, "", "config_id"))
+  expect_equal(r$nb$rejection_rate, mean(p$nb > 0.975)); expect_equal(r$nb90$rejection_rate, mean(p$nb90 > 0.9))
+  expect_gt(r$nb90$rejection_rate, r$nb$rejection_rate)
+  expect_equal(r$nb90$rule_probability, 0.9); expect_null(r$nb$rule_probability); expect_null(r$pp$rule_probability)
+  expect_match(r$nb90$rejection_rule, "> 0.9$"); expect_match(r$nb$rejection_rule, "> 0.975$")
+  # the default paired reference (nb) is compared at its own threshold, each configuration at its own
+  expect_equal(r$nb90$rejection_diff_vs_reference, mean((p$nb90 > 0.9) - (p$nb > 0.975)))
+  # extra references: in the listed order, each side at its own threshold, a configuration against itself gives 0
+  expect_identical(vapply(r$pp$paired_differences, `[[`, "", "reference"), c("nb90", "nb"))
+  expect_equal(r$pp$paired_differences[[1]]$rejection_diff, mean((p$pp > 0.975) - (p$nb90 > 0.9)))
+  expect_equal(r$pp$paired_differences[[2]]$rejection_diff, r$pp$rejection_diff_vs_reference)
+  expect_equal(r$pp$paired_differences[[2]]$mse_diff, r$pp$mse_diff_vs_reference)
+  expect_equal(r$nb90$paired_differences[[1]]$rejection_diff, 0)
+  expect_equal(r$nb$paired_differences[[1]]$rejection_diff, -r$nb90$rejection_diff_vs_reference)
+  expect_identical(names(r$pp)[length(r$pp)], "seconds")
+  # a configuration without its own rule gives the same result as before, field by field (run time aside)
+  o0 <- simulate_oc(bin(list(nb, pp)), verbose = FALSE)
+  strip <- function(x) x[setdiff(names(x), c("seconds", "paired_differences"))]
+  expect_identical(strip(o0$results[[1]]), strip(r$nb)); expect_identical(strip(o0$results[[2]]), strip(r$pp))
+  expect_null(o0$results[[2]]$paired_differences)
+  # spec checks
+  for (bad in list(list(probability = 1.2), list(probability = 0), list(probability = "0.9"), list(threshold = 0.1)))
+    expect_error(simulate_oc(bin(list(nb, c(cfg("x", "NO_BORROW"), list(rule = bad)))), verbose = FALSE), "rule must be")
+  expect_error(simulate_oc(bin(list(nb), refs = list("nope")), verbose = FALSE), "paired_references")
+})
+
 test_that("spec checks: endpoint, history mode, methods without a continuous engine", {
   expect_error(sim_history_mode(list(history_mode = "sometimes")), "fixed' or 'redraw")
   bad <- sim_cont_spec(list(cfg("x", "NOT_A_METHOD")))                       # every ready method has a continuous engine since stage 3b

@@ -1,5 +1,7 @@
 # SAM prior (Yang et al. 2023) via SAMprior: data-dependent mixture weight from a likelihood-ratio test
-# of prior-data conflict at a clinically significant margin delta.
+# of prior-data conflict at a clinically significant margin delta. With prior_odds (SAM 1.3, 2026-10-31, as the continuous
+# SAM 1.2) the likelihood ratio R is divided by the prior odds p(H0: no conflict) / p(H1), SAMprior's posterior-
+# probability-ratio weight w = 1 / (1 + R / prior_odds); odds 1 (the default) is the LRT weight, unchanged.
 engine_sam_samprior <- function(dataset, params, estimand, execution, rules = list()) {
   if (is_continuous(dataset)) return(engine_sam_samprior_normal(dataset, params, estimand, execution, rules))  # 22_engines_continuous.R
   need_package("SAMprior"); need_package("RBesT")
@@ -21,9 +23,12 @@ engine_sam_samprior <- function(dataset, params, estimand, execution, rules = li
     if_desc <- sprintf("MAP prior (%d components) from %d studies", ncol(fm$map_mix), hc$H)
   } else stop("informative_prior must be 'pooled_beta' or 'map'")
   theta_h <- params$theta_h %||% sum(if_prior[1, ] * if_prior[2, ] / (if_prior[2, ] + if_prior[3, ]))  # mixture mean; same value as summary(if_prior)["mean"]
-  method_w <- params$method_w %||% "LRT"
+  odds <- params$prior_odds %||% 1
+  if (!is.numeric(odds) || length(odds) != 1 || !is.finite(odds) || odds <= 0) stop("prior_odds must be a positive number")
+  method_w <- params$method_w %||% if (odds == 1) "LRT" else "PPR"
+  if (identical(method_w, "LRT") && odds != 1) stop("prior_odds needs SAMprior's PPR weight (method_w = 'PPR'); the LRT weight ignores it")
   w <- suppressMessages(SAMprior::SAM_weight(if.prior = if_prior, theta.h = theta_h, method.w = method_w,
-                                             prior.odds = params$prior_odds %||% 1, delta = delta, n = nc, r = xc))
+                                             prior.odds = odds, delta = delta, n = nc, r = xc))
   w <- unname(as.numeric(w))
   nf_prior <- RBesT::mixbeta(c(1, nf$a, nf$b))
   prior <- suppressMessages(SAMprior::SAM_prior(if.prior = if_prior, nf.prior = nf_prior, weight = w))
@@ -34,8 +39,9 @@ engine_sam_samprior <- function(dataset, params, estimand, execution, rules = li
   out$borrowing <- list(
     prior_ess = ess_all(prior),
     weight = list(value = w, definition = "sam_data_dependent_weight",
-                  note = sprintf("w = 1/(1+R), R = %.4g from the %s with theta_h = %.4g and delta = %g; this weight depends on the current data", R, method_w, theta_h, delta)),
-    conflict_diagnostics = c(list(likelihood_ratio_R = R, theta_h = theta_h, delta = delta, method = method_w,
+                  note = sprintf("w = 1/(1+R%s), R = %.4g from the %s with theta_h = %.4g and delta = %g; this weight depends on the current data",
+                                 if (odds == 1) "" else sprintf(" / %g", odds), R, method_w, theta_h, delta)),
+    conflict_diagnostics = c(list(likelihood_ratio_R = R, theta_h = theta_h, delta = delta, method = method_w, prior_odds = odds,
                                   informative_prior = if_desc, nf_prior = sprintf("Beta(%g, %g)", nf$a, nf$b),
                                   posterior_informative_weight = 1 - unname(post[1, ncol(post)])), map_info),
     prior_description = sprintf("SAM prior: %s mixed with Beta(%g, %g), data-dependent weight %.4g", if_desc, nf$a, nf$b, w),

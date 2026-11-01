@@ -5,8 +5,12 @@ oc_results.tar.gz, plus the MAP-prior report map_priors.json when the job folder
 Usage: python scripts/collect_oc.py grid_v1 [--remote /scratch4/yxu70/qgao13/borrowing-oc/grid_v1] [--host rockfish] [--local-only]
 --host local reads the job folder on this machine (e.g. collecting on Rockfish itself).
 --add merges a run's configurations into the grid's existing oc_results.tar.gz (same scenarios; a configuration present in
-both runs, e.g. the no_borrow reference, must agree in every field but its run time)."""
-import argparse, glob, io, json, subprocess, tarfile
+both runs, e.g. the no_borrow reference, must agree in every field but its run time).
+Track-S grids (the fair-start benchmark, docs/design/BENCHMARK_TRACK_S_BINARY.md: specs whose design block has track "S")
+get their own columns (track_s_row: bank history, experiment and anchor, drift and effect in SD units, stage and role,
+each configuration's own decision threshold, the extra paired differences as JSON) and a cost ledger, cost_ledger.csv:
+fits and engine CPU seconds per stage x design x n_c x method."""
+import argparse, glob, hashlib, io, json, subprocess, tarfile
 from pathlib import Path
 import pandas as pd
 from dynborrow import REPO_ROOT
@@ -81,6 +85,9 @@ def fetch(remote: str, host: str, dest: Path, allow_incomplete: bool = False, ad
             except (tarfile.TarError, EOFError, OSError) as e:
                 raise SystemExit(f"{m.name} is not a readable tarball ({e}); check that array task") from e
     check_complete(expected, [name[: -len(".oc.json")] for name in members], allow_incomplete)
+    refused = _run(host, f"cat {remote}/specs/refused.csv", True)   # Track S: scenarios / histories the generator refused
+    if refused.returncode == 0 and refused.stdout.strip():
+        (dest / "refused.csv").write_text(refused.stdout)
     if add:
         with tarfile.open(dest / "oc_results.tar.gz", "r:gz") as t:
             existing = {m.name: t.extractfile(m).read() for m in t.getmembers() if m.name.endswith(".oc.json")}
@@ -116,6 +123,63 @@ def binary_row(d: dict, r: dict) -> dict:
             "coverage": r.get("coverage_rd"), "coverage_mc_se": r.get("coverage_mc_se"), "bias": r.get("bias_rd"), "rmse": r.get("rmse_rd"),
             "width": r.get("mean_interval_width"), "mean_weight": r.get("mean_weight"), "weight_definition": r.get("weight_definition"),
             "seconds": r["seconds"]}
+
+
+def track_s_row(d: dict, r: dict) -> dict:
+    """One configuration of one Track-S binary scenario (bank history, fixed). rejection_rule_probability is the
+    configuration's own threshold (the trial-only reference family) or the spec's rule; paired holds the extra paired
+    differences (simulate.R paired_references) as JSON."""
+    sc = d["scenario"]; des = sc["design"]; bank = des["bank"]
+    g = lambda k: r.get(k)
+    return {"scenario": sc["scenario_id"], "endpoint": "binary", "track": "S", "stage": des.get("stage"), "role": des.get("role"),
+            "experiment": des.get("experiment"), "design": bank["design"], "history": bank["history_id"], "history_k": bank["k"],
+            "anchor_rate": des.get("anchor_rate"), "realized_rate": des.get("realized_rate"), "sd_reference": des.get("sd_reference"),
+            "n_control": sc["n_control"], "n_treatment": sc["n_treatment"], "effect_sd": des.get("effect_sd"), "hist_shift_sd": des.get("hist_shift_sd"),
+            "true_p_control": sc["p_control"], "true_p_treatment": sc["p_treatment"], "true_rd": d["truth"]["true_effect"],
+            "config": r["config_id"], "method": r["method_id"], "rule_probability": r.get("rule_probability", d["truth"]["rule"]["probability"]),
+            "reps": r["fitted"], "attempted": r["reps"], "failed": r["failed"], "failure_rate": g("failure_rate"), "warned": g("warned"),
+            "first_error": g("first_error"), "first_warning": g("first_warning"),
+            "metric_n": json.dumps(r["metric_n"]) if r.get("metric_n") else None, "reference_config": d.get("reference_config"), "paired_n": g("paired_n"),
+            "rejection_rate": g("rejection_rate"), "rejection_rate_mc_se": g("rejection_mc_se"), "rejection_is": g("rejection_is"),
+            "coverage": g("coverage"), "coverage_mc_se": g("coverage_mc_se"), "bias": g("bias"), "bias_mc_se": g("bias_mc_se"),
+            "rmse": g("rmse"), "rmse_mc_se": g("rmse_mc_se"), "width": g("mean_interval_width"), "width_mc_se": g("width_mc_se"),
+            "mean_weight": g("mean_weight"), "weight_definition": g("weight_definition"), "mean_post_inf_weight": g("mean_posterior_informative_weight"),
+            "mean_prior_ess": g("mean_prior_ess"), "mean_borrowed_fraction": g("mean_borrowed_fraction"),
+            "rejection_diff_vs_reference": g("rejection_diff_vs_reference"), "rejection_diff_mc_se": g("rejection_diff_mc_se"),
+            "mse_diff_vs_reference": g("mse_diff_vs_reference"), "mse_diff_mc_se": g("mse_diff_mc_se"),
+            "paired": json.dumps(r["paired_differences"]) if r.get("paired_differences") else None,
+            "params": json.dumps(r.get("params", {}), sort_keys=True), "map_cache": (d.get("provenance") or {}).get("map_cache"),
+            "map_priors_digest": map_priors_digest(d), "seconds": g("seconds")}
+
+
+def map_priors_digest(d: dict) -> str | None:
+    """A digest of the MAP priors a fixed-history run held (simulate.R map_priors: every prior of the frozen cache, with
+    its fit seed and mixture), so two runs can be checked to have used the same MAP priors, not only the same file path."""
+    mp = d.get("map_priors")
+    return hashlib.sha256(json.dumps(mp, sort_keys=True).encode()).hexdigest()[:16] if mp else None
+
+
+def cost_ledger(df: pd.DataFrame) -> pd.DataFrame:
+    """Fits and engine seconds per stage x design x n_c x method (Track S). engine_seconds is the elapsed time inside
+    the engines (run_configuration) summed over replicates, on one core per array task (so close to CPU time); R
+    start-up, data generation and the MAP prefit are not in it (the prefit has its own log)."""
+    g = df.groupby(["stage", "design", "n_control", "method"], sort=False)
+    out = g.agg(configurations=("config", "nunique"), scenarios=("scenario", "nunique"), fits=("attempted", "sum"),
+                failed=("failed", "sum"), engine_seconds=("seconds", "sum")).reset_index()
+    out["engine_seconds_per_1000_fits"] = 1000 * out.engine_seconds / out.fits
+    return out
+
+
+def track_s_report(df: pd.DataFrame, dest: Path) -> None:
+    led = cost_ledger(df)
+    led.to_csv(dest / "cost_ledger.csv", index=False)
+    tot = df.groupby("method")[["seconds", "attempted"]].sum()
+    by_method = (1000 * tot.seconds / tot.attempted).sort_values()
+    print(f"\nTrack S: {df.scenario.nunique()} scenarios, {df.history.nunique()} histories, stages {', '.join(sorted(df.stage.unique()))}; "
+          f"failed fits {int(df.failed.sum())} of {int(df.attempted.sum()):,}; engine time {df.seconds.sum() / 3600:.1f} h (one core per task)")
+    print("engine seconds per 1,000 fits by method:", ", ".join(f"{m} {v:.1f}" for m, v in by_method.items()))
+    print(f"wrote {(dest / 'cost_ledger.csv').relative_to(REPO_ROOT) if dest.is_relative_to(REPO_ROOT) else dest / 'cost_ledger.csv'}; "
+          "scripts/calibrate_oc.py selects, scripts/certify_calibration.py certifies")
 
 
 def continuous_row(d: dict, r: dict) -> dict:
@@ -264,12 +328,17 @@ def main():
         fetch(a.remote or f"/scratch4/yxu70/qgao13/borrowing-oc/{a.grid}", a.host, dest, a.allow_incomplete, a.add)
     results = load_results(dest)
     check_complete(None, [d["scenario"]["scenario_id"] for d in results], a.allow_incomplete)
-    rows = [continuous_row(d, r) if d.get("endpoint") == "continuous" else binary_row(d, r) for d in results for r in d["results"]]
+    row = lambda d, r: (continuous_row(d, r) if d.get("endpoint") == "continuous"
+                        else track_s_row(d, r) if d["scenario"].get("design", {}).get("track") == "S" else binary_row(d, r))
+    rows = [row(d, r) for d in results for r in d["results"]]
     df = pd.DataFrame(rows)
     if df.empty:
         raise SystemExit("no results")
     df.to_csv(dest / "oc_summary.csv", index=False)
     print(f"{df.scenario.nunique()} scenarios, {len(df)} rows -> {dest.relative_to(REPO_ROOT)}/oc_summary.csv")
+    if "track" in df and (df.track == "S").all():
+        track_s_report(df, dest)
+        return
     (continuous_report if "endpoint" in df and (df.endpoint == "continuous").all() else binary_report)(df, dest)
 
 
