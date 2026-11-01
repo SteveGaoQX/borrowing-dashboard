@@ -472,11 +472,13 @@ up to 8% are reasonable, the central question is read as the gain-over-R2 curve 
    reported as a result, not repaired]
 9. Zero-borrowing limits that are themselves anti-conservative (test-then-pool, commensurate at n_c = 20): [no change
    to selection; report each method's own zero-limit error next to its choice]
-10. A numerical-quality rule for MCMC methods: [from the pilot, fix the diagnostics (divergent transitions, R-hat,
-   effective sample size, Monte Carlo error of the decision probability near the threshold), a fixed retry policy and
-   the handling of fits that stay unresolved (counted as failures, so as rejections in certification); freeze these
-   execution settings before the full screening and keep them through certification and evaluation; report the
-   diagnostics per procedure; cost decides feasibility only once the accuracy requirement is met]
+10. A numerical-quality rule for MCMC methods: [before the full screening, write from the pilot an acceptance table:
+   limits for divergent transitions, treedepth saturation, R-hat and effective sample size; a limit on the Monte Carlo
+   error of the decision probability near the threshold (or on decision stability across reruns); the maximum number
+   of retries and their exact settings. A fit still outside the limits after the retries is unresolved and counts as a
+   failure, so as a rejection in certification. The same table applies in screening, certification and evaluation and
+   is frozen with the other execution settings; the diagnostics are reported per procedure; cost decides feasibility
+   only once these limits are met]
 11. Order of the full run: [the named core at 0.05 first, 0.08 and 0.025 reselected from the same screening, one
    certification grid per budget with its N(c); with core-hours ample, wall time and the file quota set the pace]
 12. Track P hidden covariate: [keep the binary hidden-covariate challenge and the continuous sloped-drift challenge;
