@@ -462,24 +462,24 @@ ledger before any wider core; (4) the definitions of section 7 as written; (5) s
 up to 8% are reasonable, the central question is read as the gain-over-R2 curve across budgets (section 1); (6) the
 11/22 gate stands. The two infrastructure side sessions started the same evening.
 
-**Open after the first runs (2026-11-01; proposed default in brackets; Steve and Prof. Xu decide):**
+**Decided after the first runs (2026-11-01: Steve adopted all six proposed defaults that evening; Prof. Xu may amend):**
 
-7. Binary window at control rate 0.30, where +0.75 SD is not a probability: [keep the risk scale of section 6, run
+7. Binary window at control rate 0.30, where +0.75 SD is not a probability: keep the risk scale of section 6, run
    the second baseline risk near 0.5 that section 6 already names, and evaluate each stress point only where it is
-   feasible]
-8. Budget 0.025 on binary: [keep it in the family; extend R2's threshold ladder above 0.99 (to 0.999) with exact Beta
+   feasible
+8. Budget 0.025 on binary: keep it in the family; extend R2's threshold ladder above 0.99 (to 0.999) with exact Beta
    posterior probabilities in place of 4,000 draws, which needs only no-borrowing reruns; "no qualifying setting" is
-   reported as a result, not repaired]
-9. Zero-borrowing limits that are themselves anti-conservative (test-then-pool, commensurate at n_c = 20): [no change
-   to selection; report each method's own zero-limit error next to its choice]
-10. A numerical-quality rule for MCMC methods: [before the full screening, write from the pilot an acceptance table:
+   reported as a result, not repaired
+9. Zero-borrowing limits that are themselves anti-conservative (test-then-pool, commensurate at n_c = 20): no change
+   to selection; report each method's own zero-limit error next to its choice
+10. A numerical-quality rule for MCMC methods: before the full screening, write from the pilot an acceptance table:
    limits for divergent transitions, treedepth saturation, R-hat and effective sample size; a limit on the Monte Carlo
    error of the decision probability near the threshold (or on decision stability across reruns); the maximum number
    of retries and their exact settings. A fit still outside the limits after the retries is unresolved and counts as a
    failure, so as a rejection in certification. The same table applies in screening, certification and evaluation and
    is frozen with the other execution settings; the diagnostics are reported per procedure; cost decides feasibility
-   only once these limits are met]
-11. Order of the full run: [the named core at 0.05 first, 0.08 and 0.025 reselected from the same screening, one
-   certification grid per budget with its N(c); with core-hours ample, wall time and the file quota set the pace]
-12. Track P hidden covariate: [keep the binary hidden-covariate challenge and the continuous sloped-drift challenge;
-   the continuous case with an independent hidden covariate and no slope is kept only as a constant-drift control]
+   only once these limits are met
+11. Order of the full run: the named core at 0.05 first, 0.08 and 0.025 reselected from the same screening, one
+   certification grid per budget with its N(c); with core-hours ample, wall time and the file quota set the pace
+12. Track P hidden covariate: keep the binary hidden-covariate challenge and the continuous sloped-drift challenge;
+   the continuous case with an independent hidden covariate and no slope is kept only as a constant-drift control
