@@ -199,8 +199,14 @@ def estimand_endpoint_issues(plan: dict, endpoint: str, dataset: dict | None = N
     with the dataset given, t_star must lie within the last time break."""
     allowed = ENDPOINT_QUANTITIES.get(endpoint, ())
     est = plan.get("estimand", {})
+    npp_log_hr_error = []
+    if endpoint == "survival" and any(c.get("method_id") == "NPP" for c in plan.get("configurations", [])):
+        requested = set(est.get("quantities", [])) | {r.get("quantity") for r in plan.get("decision_rules", [])}
+        if "log_hr" in requested:
+            npp_log_hr_error.append("survival NPP does not yet support log_hr; request survival and RMST quantities only")
     errors = [f"estimand quantity {q!r} does not belong to a {endpoint} endpoint (use {', '.join(allowed)})"
               for q in est.get("quantities", []) if q not in allowed]
+    errors += npp_log_hr_error
     errors += [f"decision rule {r.get('name')!r} uses {r['quantity']!r}, not a {endpoint} quantity"
                for r in plan.get("decision_rules", []) if r.get("quantity") not in allowed]
     for key in ("treatment_prior", "control_vague_prior"):

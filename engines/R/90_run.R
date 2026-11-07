@@ -17,10 +17,12 @@ check_continuous_engine <- function(method_id, params) {
 }
 # Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
 # survival data only.
-SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX")
+SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP")
 SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX")
 
 check_survival_engine <- function(method_id, params) {
+  if (identical(method_id, "NPP") && !identical(params$engine %||% "quadrature", "quadrature"))
+    stop("survival NPP has only the quadrature engine", call. = FALSE)
   if (!(method_id %in% SURVIVAL_METHODS))
     stop(sprintf("method '%s' has no engine for a survival endpoint yet (survival: %s)", method_id, paste(SURVIVAL_METHODS, collapse = ", ")), call. = FALSE)
   invisible(TRUE)

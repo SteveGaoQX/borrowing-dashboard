@@ -1,6 +1,6 @@
 # A2 — Normalized power prior (random a0)
 
-Register id: `NPP` (status `ready`, binary only) in `src/dynborrow/register/methods.yaml`.
+Register id: `NPP` (status `ready`, binary, continuous and Gamma-PWE survival) in `src/dynborrow/register/methods.yaml`.
 Review row A2 of `stat_ai/borrowing_review/borrowing_methods_table.md` (refs [4] Duan et al. 2006, [5] Neuenschwander
 et al. 2009, [6] Carvalho & Ibrahim 2021; NAPP in [2]).
 
@@ -41,6 +41,45 @@ independent a0; NPP takes one historical dataset, so several studies are pooled.
 
 ## Smoke test
 
+### Survival implementation (2026-11-06)
+
+The dedicated [survival engine](../../../engines/R/28_engine_npp_survival.R) uses
+piecewise-exponential hazards on the dataset's time breaks, proper independent
+Gamma(shape, rate) initial priors, independent censoring, and one random a0 shared
+across all intervals and historical studies. Conditional on a0, the control hazard
+in interval k has prior Gamma(shape + a0 * historical_events_k,
+rate + a0 * historical_exposure_k). Current control events and exposure update
+these parameters. The normalizing constant is analytic; the marginal posterior
+of a0 uses the same two-pass logit quadrature as binary and continuous A2.
+
+One a0 draw is shared by all hazards in each posterior draw, preserving their
+marginal dependence. Treatment hazards use current treatment data only. Outputs
+include survival curves, survival at t*, RMST and RMST difference. **log_hr is not
+supported** in this first version and is refused both by Python gates and R.
+There are no covariates or correlated baseline-hazard priors.
+
+Survival ENE and prior-predictive comparison metrics use the Gamma prior at the
+posterior mean of a0, explicitly labelled as a plug-in approximation. Survival
+and RMST inference integrates over a0; it does not use that plug-in prior.
+
+Dedicated validation: [R tests](../../../engines/tests/testthat/test-survival-npp.R)
+and [Python end-to-end tests](../../../tests/test_survival_npp.py). These check
+adaptive integration references, normalization from its definition, borrowing
+limits, conflict, multiple histories, zero-event/exposure intervals, grid
+refinement and output contracts. The binary smoke script below is unchanged.
+
+From the repository root, with R/testthat and the Python project dependencies installed:
+
+```sh
+Rscript -e "testthat::test_dir('engines/tests/testthat', filter='^survival-npp$', stop_on_failure=TRUE)"
+python -m pytest tests/test_survival_npp.py -q
+```
+
+On systems where R is not on PATH, add its bin directory before running the Python
+end-to-end test. If using an R library outside the default paths, set R_LIBS_USER.
+The existing survival and binary NPP R regression suites can be included with
+`filter='^(survival|survival-npp|npp-quadrature)$'`.
+
 ```
 cd /Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard && Rscript codebase/methods/A2_npp/smoke_test.R
 ```
@@ -58,7 +97,7 @@ and BayesPPD 1.1.3 (0.4265, 0.3500) short chains (2000 draws after 500 burn-in) 
 | binary | ready (quadrature + NPP + BayesPPD) | NPP, BayesPPD, hdbayes, npowerPrioR | none |
 | continuous | platform engine `engine_npp_quadrature_normal` (2026-10-27, arm sds known, closed-form C(a0)), equal to numerical integration of the definition | NPP (`NormalNPP_MCMC`), BayesPPD, hdbayes `lm.npp` / `glm.npp`: one shared unknown variance, a different formulation (a0 also reacts to the sample variances) | optional C6/C7 comparisons (no shared-variance entry: Steve, 2026-10-27) |
 | count | none | NPP `PoissonNPP_MCMC` (analytic constant), BayesPPD, hdbayes | engine (Poisson-Gamma constant is analytic) |
-| survival | none | hdbayes `pwe.npp`, `aft.npp` (non-PH), `curepwe.npp` (CmdStan); BayesPPDSurv `phm.random.a0` (approximation only) | Rockfish; no exact NPP for PWE outside hdbayes |
+| survival | local Gamma-PWE quadrature engine (2026-11-06), survival/RMST only | hdbayes `pwe.npp`, `aft.npp` (non-PH), `curepwe.npp` (CmdStan); BayesPPDSurv `phm.random.a0` (approximation only) | log_hr, covariates, and external package comparison remain open; these packages need not use the same model |
 
 ## TODOs
 

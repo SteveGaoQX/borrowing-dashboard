@@ -1,5 +1,35 @@
 # Survival endpoint, first batch (2026-10-27)
 
+## A2 NPP extension (2026-11-06)
+
+`NPP` now supports survival/RMST through `engine_npp_quadrature_survival` in
+`engines/R/28_engine_npp_survival.R`, dispatched from `engine_npp_quadrature`.
+This adds a Beta-distributed common a0 to the existing Gamma-PWE power prior.
+The historical studies share a0 across studies and intervals; interval hazards
+are independent conditional on a0. Censoring is assumed independent.
+
+Write A_k(a) = alpha + a D_Hk and B_k(a) = beta + a T_Hk. The normalized
+conditional prior is Gamma(A_k, B_k) in shape/rate form. The current-control
+marginal log likelihood for a is the sum over intervals of
+`lgamma(A_k + D_Ck) - lgamma(A_k) + A_k log(B_k) - (A_k + D_Ck) log(B_k + T_Ck)`.
+The Beta prior times this marginal likelihood is integrated by the shared
+two-pass logit quadrature. A single a0 per posterior draw is used for every
+control interval; treatment hazards are updated independently from treatment
+data. Existing survival helpers produce the curves and RMST outputs.
+
+The first version refuses log_hr quantities and decision rules, in both Python
+and R: the proportional-hazards working model requires a separate joint a0/log-HR
+calculation. No covariates or smoothing priors across intervals are supported.
+The existing example plans are unchanged: select NPP explicitly and omit log_hr.
+
+Comparison ENE and prior-predictive metrics use a labelled Gamma plug-in prior at
+posterior mean a0, consistent with the plug-in convention of other A2 endpoints.
+They are not the information of the exact mixture. Survival/RMST summaries do
+propagate a0 uncertainty. Tests live in `test-survival-npp.R` and
+`tests/test_survival_npp.py`; these include independent adaptive integration.
+
+## Original survival implementation
+
 Prof. Xu wants a usable survival version first and completeness later. This first batch adds the survival endpoint end to
 end, the way the continuous endpoint was added (docs/design/CONTINUOUS_ENDPOINT.md): dataset, plan, register, gates, R
 engines, result, comparison block, the planning and explanation agents, and the Data, Methods and Results pages. Four
