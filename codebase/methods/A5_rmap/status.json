@@ -63,7 +63,7 @@
   "endpoint_gaps": {
     "binary": "无缺口：RBesT 的 binary 路径已经接进平台 engine（平台里调用这个方法的 R 代码，engines/R/14_engine_rmap.R），在 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里是 ready，并且对照 RBesT 的入门 vignette（包自带的教程示例）和 MDS-1（我们自己的基准数据集，在 stat_ai/master_dataset）验证过。",
     "continuous": "无缺口（2026-10-26 起）：平台 engine（平台里调用这个方法的 R 代码）已经接上 continuous，是 engines/R/22_engines_continuous.R 的 engine_rmap_rbest_normal，走 RBesT 的 gaussian 路线（抽样标准差当作已知），register（平台的方法登记表 src/dynborrow/register/methods.yaml）里 RMAP 1.2 登记了 binary 和 continuous。continuous 的参数单独列在 params_schema_by_endpoint.continuous：τ 先验和截距先验用结局的原始单位，默认 τ ~ HalfNormal(σ_h/2)（σ_h 是 RBesT 从历史臂算出的参考尺度），截距先验默认 N(0, (100σ_h)²)，robust 成分是以 robust_mean 为中心、信息量相当于 robust_n 个病人的正态分布；robust_mean 在 continuous 下可以自由设定（binary 才固定在 0.5）。dashboard 网页的数据选择框暂时只列 binary 数据（网页还只会显示计数和率，要等下一阶段改），continuous 目前通过 runner、agent 的规划工具和 R engine 运行。",
-    "survival": "部分完成（2026-10-27）：可交换的 MAP（RN2020 即 Roychoudhury & Neuenschwander 2020 的 EX 模型：历史研究和当前对照一起做层次分析，在同一套超先验下等价于“MAP 先验乘当前似然”）已经能在 dashboard 上跑，就是 SURV_EXNEX 把 ex_probability 设成 1（engines/R/27_engine_surv_exnex.R，用的是 Jiayue 的 survborrowpaper 0.1.1 的 JAGS 代码）。通过平台 engine 复现了期刊版 Table 2：每年生存率的后验中位数 0.725 / 0.503 / 0.426 / 0.407（原文 0.72 / 0.50 / 0.43 / 0.41），中位生存 2.02 年（原文 2.01）。按 Steve 2026-10-27 的决定，不做“全局 rMAP”（整条风险曲线只设一个 robust 权重、和二元 / 连续终点的 RMAP 口径一致的那种），survival 的 robust 部分改由 A7 的逐区间 EXNEX（SURV_EXNEX）承担。AFT（加速失效时间模型）的 rMAP 仍然没有代码。归到本行的 RE_MA_AD_Roever 是试验层面汇总事件数据的竞争风险 rMAP，不能直接运行，也补不上这个缺口。"
+    "survival": "按决定不算缺口（Steve 2026-10-27 定，2026-11-10 再确认）：生存终点只提供逐区间稳健化的版本，别的做法以后需要再加。现在能用的是两样。第一，可交换的 MAP（RN2020 即 Roychoudhury & Neuenschwander 2020 的 EX 模型：历史研究和当前对照一起做层次分析，在同一套超先验下等价于“MAP 先验乘当前似然”）已经能在 dashboard 上跑，就是 SURV_EXNEX 把 ex_probability 设成 1（engines/R/27_engine_surv_exnex.R，用的是 Jiayue 的 survborrowpaper 0.1.1 的 JAGS 代码）。通过平台 engine 复现了期刊版 Table 2：每年生存率的后验中位数 0.725 / 0.503 / 0.426 / 0.407（原文 0.72 / 0.50 / 0.43 / 0.41），中位生存 2.02 年（原文 2.01）。第二，稳健化的部分用 A7 的逐区间 EXNEX（SURV_EXNEX，ex_probability 小于 1）：每个时间区间各自判断当前对照和历史是否可交换、各自决定借多少。没有做、以后需要再加的是：“全局 rMAP”（整条风险曲线只设一个 robust 权重、和二元 / 连续终点的 RMAP 口径一致的那种）和 AFT（加速失效时间模型）的 rMAP。dashboard 上 SURV_EXNEX 的名字和说明都写明了它是逐区间的版本。归到本行的 RE_MA_AD_Roever 是试验层面汇总事件数据的竞争风险 rMAP，不能直接运行，也补不上这个缺口。"
   },
   "todos": {
     "binary": [
@@ -74,15 +74,15 @@
       "用 historicalborrow（Eli Lilly 的包，用 JAGS 拟合 BHM 即贝叶斯分层模型加混合先验，只做 continuous）在这台 Mac（Steve 的 MacBook）上做一次 continuous 的冒烟测试：JAGS（一个做 MCMC 抽样的软件）在这台 Mac 上已经装好，rjags 4.17 能加载，historicalborrow 1.1.1 也已经装上。跑通一个小的 continuous 例子、把结果记进 smoke_result.json 就算完成。"
     ],
     "survival": [
-      "按 hdbayes 的写法，把 glm_rmap.R 里约 90 行的做法移植到 aft.bhm，得到 AFT（加速失效时间模型）rMAP，结构上与 glm.rmap 一致、退化情形检查通过就算完成；hdbayes 需要 CmdStan（Stan 的命令行编译运行环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑（工作计划编号 T3-10）。PWE（分段指数）的移植已经由 Jiayue 做完并接进 dashboard（SURV_EXNEX，见 A7），这一条只剩 AFT。",
+      "（暂缓，Steve 2026-11-10：生存终点现在只提供逐区间的版本，以后需要再做）按 hdbayes 的写法，把 glm_rmap.R 里约 90 行的做法移植到 aft.bhm，得到 AFT（加速失效时间模型）rMAP，结构上与 glm.rmap 一致、退化情形检查通过就算完成；hdbayes 需要 CmdStan（Stan 的命令行编译运行环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑（工作计划编号 T3-10）。PWE（分段指数）的移植已经由 Jiayue 做完并接进 dashboard（SURV_EXNEX，见 A7），这一条只剩 AFT。",
       "（可选）如果想把 RE_MA_AD_Roever（Röver 等 2026 的汇总事件数据 robust MAP 代码，在 codebase/packages/RE_MA_AD_Roever）当作参考，需要向作者要它的输入数据（oncology_data.xlsx 和 results/*.RData 都不在仓库里）；即使拿到数据，它也只是试验层面的竞争风险模型，补不上患者层面带删失的 survival 缺口。所以这一条目前不做：按 Steve 2026-10-19 的决定，不给方法作者发邮件；如果以后确实需要联系作者或向上游报告，先问 Steve。"
     ],
     "general": [
       "重新做 RBesT 的本地快照（vendor：把上游代码复制一份冻结在 codebase/packages/ 里）：现在快照是 1.11-0，而实际安装、平台在用的是 1.12-0（R 里显示为 1.12.0）。快照只能用 scripts/vendor_packages.py 生成、不能手改，快照版本变成 1.12-0 就算完成。"
     ]
   },
-  "updated": "2026-10-27",
-  "updated_by": "Claude（生存终点第一批接进 dashboard，2026-10-27）",
+  "updated": "2026-11-10",
+  "updated_by": "Claude 2026-11-10：按 Steve 的决定，survival 只提供逐区间版本不算缺口，全局 rMAP 和 AFT rMAP 以后需要再做",
   "notes": "平台 engine（平台里调用这个方法的 R 代码，engines/R/14_engine_rmap.R）原来从 map_mcmc$fit 读 R-hat，但 RBesT 把这个字段存成 NULL，所以 max_rhat 一直是 NA，R-hat > 1.05 的警告从不触发。2026-10-19 已改为读 Rhat.max。",
   "own_project_use": [
     {
@@ -113,6 +113,6 @@
   "validation_by_endpoint": {
     "binary": "validated (check + package): engines tests reproduce the RBesT vignette (8-study MAP); MDS-1 multi-study gMAP + Mix50 with an independent base-R re-derivation (8.3e-16); WOW Mix50 through RBesT",
     "continuous": "validated (check + package): engines test-continuous.R runs the RBesT normal-endpoint article (Crohn, 6 studies) through the platform engine, equal to the direct RBesT calls to 1e-10 (2026-10-26); WOW Mix50 through RBesT normMix",
-    "survival": "validated (check), MAP part only: SURV_EXNEX with ex_probability = 1 (EX / MAC) reproduces RN2020 Table 2 (journal) through the platform engine (engines test-survival-exnex.R, Rockfish, 2026-10-27); no global survival rMAP (Steve, 2026-10-27); AFT rMAP no code"
+    "survival": "validated (check), MAP part only: SURV_EXNEX with ex_probability = 1 (EX / MAC) reproduces RN2020 Table 2 (journal) through the platform engine (engines test-survival-exnex.R, Rockfish, 2026-10-27); the robust part is the per-interval SURV_EXNEX (A7); no global survival rMAP and no AFT rMAP by decision (Steve 2026-10-27, confirmed 2026-11-10: later if needed)"
   }
 }

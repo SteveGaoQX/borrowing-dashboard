@@ -1,8 +1,20 @@
 # A8 Elastic prior — proposed validated reproducible runs (task 4): the paper's own simulation table rows
 
-No implementation exists, so every run is **TODO**. These are the acceptance criteria for a future implementation
-(`platform_todo_detail.md` T5-1/2/3: "the paper's table is reproduced within Monte Carlo error; degenerate cases behave
-correctly"). Each run will get `runs/<k>/` with input.json, params.json, seed, expected.json, actual.json, CHECK.md.
+Status 2026-11-10: Zhenyu Tan's scripts (`code/`, commit 8764cc1) were rerun in full on Rockfish and compared with every
+cell of the paper's tables. Each folder holds `expected.csv` (the paper), `actual*.csv` (the script's result table),
+`session*.txt` (R and package versions, cutoffs, run time) and `CHECK.md` (cell-by-cell differences against the tolerance).
+
+| folder | table | result |
+|---|---|---|
+| `1_binary_table2/` | main text Table 2 | reproduced: 16 of 16 rejection rates within tolerance |
+| `2_normal_table1/` | main text Table 1 | reproduced: 16 of 16 |
+| `3_survival_si_table1/` | SI Table 1 | congruent scenarios only: 8 of 16 (scenarios 5-8 differ, recalibrated cutoff 0.9708) |
+| `4_multiple_table3/` | main text Table 3 | 15 of 16; type I error 4.34% / 4.40% against 5.18% / 5.37% |
+| `5_covariate_si_table2/` | SI Table 2 | source cutoff 0.912: 16 of 16; calibrated cutoffs: see its CHECK.md |
+
+Not done: the degenerate checks at the end of this file. The table below is the original list of acceptance targets
+(written 2026-10-19, before any code existed; `platform_todo_detail.md` T5-1/2/3); its five rows are covered by folders
+1 to 3 above, which compare all eight scenarios, not only the rows listed here.
 
 Common rules (paper §3.1): D_h generated once per scenario with ȳ_h ≈ θ_h (binary: x_h = n_h·θ_h exactly); treatment arm
 vague prior; decision P(θ_t − θ_c > 0 | data) > C with C calibrated per method to 5% type I error in scenario 1 using 10,000

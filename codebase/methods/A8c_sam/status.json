@@ -74,15 +74,15 @@
     ],
     "survival": [
       "复现论文补充材料（Supporting Information，SI）Table S4 的指数生存结果：用 SAM_weight.gammaMix 加 SI Web Appendix D 的闭式后验，设定历史风险率 λ_h = 1，当前对照和历史各 50 人（n = n_h = 50），治疗组 100 人（n_t = 100），δ（临床上有意义的差值）= 0.4，重复 2000 次，模糊成分用 nf.prior = mixgamma(c(1, 0.1, 0.1), likelihood = 'exp') 以对上 SI 的 Gamma(0.1, 0.1)，同时也报告包默认 Gamma(0.001, 0.001) 的结果。做完的标志是八个场景的一类错误和 power 都在 Monte Carlo 误差内与 Table S4 一致（工作计划编号 T3-3）。",
-      "生存的 OC（operating characteristics，即一类错误、power、偏差等模拟性质）要自己写模拟来算：SAM 的权重随当前数据变化，OC 不能从权重直接读出，只能在一组真实对照参数上模拟。SAMprior 的 get_OC / eval_oc_bin_2arm 只覆盖 binary 和 continuous（对 gammaMix 只返回字符串 'Unknown density'），所以这两个终点可以用包里的函数，生存没有现成函数。做完的标志是有一份在一组真实对照参数上模拟出的生存 OC 结果。"
+      "（暂缓，Steve 2026-11-10：生存终点的模拟不单独做，等所有方法做完统一做一次控制一类错误的模拟）生存的 OC（operating characteristics，即一类错误、power、偏差等模拟性质）要自己写模拟来算：SAM 的权重随当前数据变化，OC 不能从权重直接读出，只能在一组真实对照参数上模拟。SAMprior 的 get_OC / eval_oc_bin_2arm 只覆盖 binary 和 continuous（对 gammaMix 只返回字符串 'Unknown density'），所以这两个终点可以用包里的函数，生存没有现成函数。做完的标志是有一份在一组真实对照参数上模拟出的生存 OC 结果。"
     ],
     "general": [],
     "count": [
       "（第一版不做，可选）用 gammaMix 路线做 count 终点：传入 Poisson 的 nf.prior，把 u 设为总事件数、w 设为总暴露量，结果与 Poisson–Gamma 闭式解对比，并把默认 SAM_prior 路径出错的情况写进文档。做完的标志是与闭式解一致，并且默认路径的失败有记录（工作计划编号 T3-4）。"
     ]
   },
-  "updated": "2026-10-26",
-  "updated_by": "平台接上 continuous 终点（Steve 2026-10-26 要求）",
+  "updated": "2026-11-10",
+  "updated_by": "Claude 2026-11-10：survival 的 OC 按 Steve 的决定暂缓",
   "own_project_use": [
     {
       "project": "WAIC_gated (WOW paper, Biometrics R1)",

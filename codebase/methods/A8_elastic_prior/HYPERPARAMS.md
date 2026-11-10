@@ -1,4 +1,4 @@
-# A8 Elastic prior — hyperparameter guide (as specified in Jiang, Nie & Yuan 2023; no implementation exists)
+# A8 Elastic prior — hyperparameter guide (as specified in Jiang, Nie & Yuan 2023; the settings of the scripts in `code/` are at the end)
 
 **DRAFT — not yet reviewed** (round-1 agent, 2026-10-19)
 
@@ -18,6 +18,17 @@
 | probability cutoff C | reject H0 if P(θ_t − θ_c > 0 \| data) > C | calibrated per method | 5% type I error under the null congruent scenario, 10,000 simulated trials | — |
 | treatment-arm prior | vague, no borrowing | NP | — | — |
 
-## Settings used in the smoke test
+## Settings in the scripts (`code/`, reviewed 2026-11-10)
 
-None — there is no implementation; `smoke_test.R` only records `not_run`.
+C1 = 0.99 and C2 = 0.01 everywhere; R = 50,000 calibration simulations; c = 1. The quantiles are the ones fixed in the
+source code for the paper's designs; the grid search over (q0, q1) is not part of the scripts, so a new design needs new ones.
+
+| script | delta | logistic: q0 (congruent), q1 (incongruent) | step: quantile of T under congruence | efficacy cutoff |
+|---|---|---|---|---|
+| `binary_calibrated.R` | 0.24 | 0.90, 0.10 | 0.91 | calibrated on 10,000 null trials: 0.9420 (EP1), 0.9443 (EP2) |
+| `normal_optimized.R` | 1 | 0.95, 0.02 | 0.987 | the source's 0.918 |
+| `normal_covariate_optimized.R` | 1, 0.2, 1.5 (outcome, binary covariate, continuous covariate) | 0.999, 0.001 | 0.999 | calibrated: 0.9189 (both); the source's 0.912 with `use_calibrated_cutoff <- FALSE` |
+| `multiple_optimized.R` | 1 | 0.995, 0.03 | 0.99 | calibrated: 0.9180 (EMAP1), 0.9233 (EMAP2) |
+| `survival_optimized.R` | hazard ratio exp(1) | 0.99, 0.05 | 0.995 | calibrated: 0.9708 (both); the source's was 0.922 |
+
+`smoke_test.R` still records `not_run` (it predates the code).

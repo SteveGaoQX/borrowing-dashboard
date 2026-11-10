@@ -73,14 +73,14 @@
       "做三方 BHM（贝叶斯分层模型）一致性检查：同一份 continuous 数据分别用 RBesT gMAP、hdbayes glm.bhm 和 historicalborrow 拟合普通 BHM，写好脚本和模型对应表、解释各实现之间的差异就算完成（工作计划 T3 里 A7 BHM 这一项）。historicalborrow 用 JAGS（做 MCMC 抽样的软件），在这台 Mac（Steve 的 MacBook）上能跑；hdbayes 需要 CmdStan（Stan 的命令行编译运行环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
     ],
     "survival": [
-      "生存终点的 OC（重复模拟的一类错误、功效、覆盖率）还没做：每个方法要对照它自己的真值，每个重复里 t* 的取法也要先定下来；做完后把结果放进 examples/oc_full/ 并写进 docs/design/SURVIVAL_ENDPOINT.md 的 Deferred 一节。"
+      "（暂缓，Steve 2026-11-10）生存终点的 OC（重复模拟的一类错误、功效、覆盖率）不单独做：等所有方法都做完，统一做一次控制一类错误的模拟。到时每个方法要对照它自己的真值，每个重复里 t* 的取法也要先定下来；结果放进 examples/oc_full/ 并写进 docs/design/SURVIVAL_ENDPOINT.md。"
     ],
     "general": [
       "决定 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 BHM_EXNEX 的状态，它现在是 deferred（暂缓）。要定的是平台是否只在 Family B 场景里提供 EXNEX：Family B 指只有一个外部研究整体偏移（“被污染”）的冲突场景，只有 EXNEX 这类允许历史研究“脱离”整体的方法有对应机制，结果单独报告、不并入方法排名（review §T4）。决定写进 register 就算完成。"
     ]
   },
   "updated": "2026-11-10",
-  "updated_by": "Claude 把 Jiayue 的 survborrowpaper 0.1.1 交付原样存进 code/（Steve 2026-11-10 要求同步到 GitHub）",
+  "updated_by": "Claude 2026-11-10：survival 的 OC 按 Steve 的决定暂缓，等统一的一类错误模拟；dashboard 结果页加了可交换概率的滑块",
   "validation_by_endpoint": {
     "binary": "used, unchecked: OncoBayes2, bhmbasket and RBesT agree on the smoke example (no tolerance, no reference)",
     "continuous": "used, unchecked: RWD_lang two-group BHM (map.stan), in-house Stan, no reference check",

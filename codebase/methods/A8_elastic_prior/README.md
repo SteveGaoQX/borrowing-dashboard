@@ -12,7 +12,7 @@ data agree and switches off when they differ by about δ; the prior effective sa
 
 | # | name | kind | version | URL | endpoints | snapshot |
 |---|---|---|---|---|---|---|
-| — | **none** — no implementation of the patient-level elastic prior exists | — | — | — | — | — |
+| 1 | **elastic prior scripts** (Zhenyu Tan; per their headers adapted from the R code that accompanies the paper) | supplement, in-house | commit 8764cc1 (2026-11-05), one fix in the 2026-11-10 review | `code/` in this folder | binary, continuous (with and without covariates, several historical studies), survival | `code/`, see `code/SOURCE.md` |
 
 Related code that is **not** an implementation of A8 (listed so nobody mistakes it for one; not counted in `codebase_links`):
 
@@ -21,7 +21,7 @@ Related code that is **not** an implementation of A8 (listed so nobody mistakes 
 | the-code-of-ECP | authors' scripts (README only) | commit 4250b71 (2024-07-08) | https://github.com/xiaoxiao647/the-code-of-ECP | repository cited by Huang et al. 2025 (*elastic commensurate prior*, normal + binary); the eight R scripts its README describes were never pushed — the repository contains only README.md | `codebase/packages/the-code-of-ECP` (README only) |
 | NAPrior | cran | 0.2.0 (binary in `codebase/.library`) | https://cran.r-project.org/package=NAPrior | network MAP with an "elastic NAP" mixing weight and a two-anchor calibrator (`tune_param_eNAP`, `post_w`) on **summary-level log-HR** — a different method (review table A8 note) | `codebase/packages/NAPrior` |
 
-Searches: review table §3/§5/§7 (2026-09-15: CRAN, GitHub, MD Anderson software page, trialdesign.org — none). Re-checked
+Searches before the scripts arrived (kept for the record): review table §3/§5/§7 (2026-09-15: CRAN, GitHub, MD Anderson software page, trialdesign.org — none). Re-checked
 2026-10-19: CRAN package list (no elastic-prior package), Yuan's code page https://odin.mdacc.tmc.edu/~yyuan/index_code.html
 (only CBHM matches "calibrated"; nothing elastic), and the in-house search requested in the meeting:
 
@@ -38,7 +38,18 @@ ElasticIntegrative, NAPrior and the-code-of-ECP). **No in-house implementation w
 Claude-written version Steve remembers may live elsewhere (Mac mini, Rockfish, or only in a chat transcript); until it is
 located it does not exist for the codebase.
 
-**We use: nothing (no code).** `local_status = not saved`, `confirm_status = not checked`.
+**We use: the five scripts in `code/`** (`local_status = saved`, `confirm_status = codebase confirmed`). They are
+simulation scripts that reproduce the paper's tables; they are not a platform engine. Reviewed on 2026-11-10 (own reading,
+full reruns on Rockfish, an independent Codex review against the paper): accepted as the reproduction of the paper. What
+each script changed from its source is in `code/SOURCE.md`; the comparison with the paper's tables is in `runs/`.
+
+| table | script | result of the 2026-11-10 rerun |
+|---|---|---|
+| main text Table 2 (binary) | `binary_calibrated.R` | all 16 rejection rates within tolerance; EP1 identical in all eight scenarios, EP2 within 0.2 points |
+| main text Table 1 (normal) | `normal_optimized.R` | all 16 within tolerance; EP1 identical, EP2 within 0.3 points |
+| SI Table 2 (covariates) | `normal_covariate_optimized.R` | with the source cutoff 0.912 all 16 within tolerance (0.2 points); with the script's calibrated cutoffs the type I error is about 4.5% |
+| main text Table 3 (several studies) | `multiple_optimized.R` | 15 of 16 within tolerance; the type I error is 4.34% / 4.40% against 5.18% / 5.37% (corrected variance update, recalibrated cutoffs) |
+| SI Table 1 (survival) | `survival_optimized.R` | the four congruent scenarios agree; the four incongruent ones do not (type I error 3.0% against 9.0%, power 59% against 72%): the recalibrated cutoff is 0.9708, the source's 0.922 |
 
 ## Where the method is fully specified (for the student who implements it)
 
@@ -88,14 +99,38 @@ prior is identical to Pan et al. 2017's calibrated power prior, row A8b).
 - Survival simulation: the censoring / follow-up mechanism is not given in SI Appendix I.
 - Survival T: one common g for all intervals (as written) vs per-interval g_j (future extension, T6-6).
 
+### What the scripts decided where the paper is silent (the ambiguities above)
+
+- Binary priors: alpha0 = beta0 = 0.1 for both arms. Calibration simulations: R = 50,000 per setting, every endpoint.
+- g near 0: the binary logistic version floors g at 0.01 (so the PESS never goes below 1 patient); the other scripts
+  replace an exact 0 by 1e-5 (1e-4 for the elastic MAP). With the step function, g = 0 uses the vague prior alone:
+  Beta(0.1 + x_c, 0.1 + n_c - x_c) for binary, the t posterior with n_c - 1 degrees of freedom for normal, Gamma priors
+  without the historical counts for survival.
+- T is positive: the absolute t statistic, the absolute log-rank z, both times max(n_c, n_h)^(-1/4); the elastic MAP uses
+  minus the log of a predictive p-value, without that scaling.
+- Normal posterior: the mean gets the elastic prior N(mean(x_h), var(x_h) / (n_h g)) with the unbiased var(); the variance
+  is updated with shape (n_c + 1) / 2, i.e. a prior proportional to v^(-3/2). The source's update uses n_c var(x_c) where
+  the residual sum of squares is (n_c - 1) var(x_c): 4% too large at n_c = 25. `normal_optimized.R` and
+  `normal_covariate_optimized.R` keep the source formula (the paper's tables come from it); `multiple_optimized.R`
+  corrects it by default. A platform engine must use the correct one.
+- Survival: no censoring (every observation is an event); one common g for all intervals; hazard priors Gamma with mean
+  the historical estimate and variance 100, hazard ratio prior Gamma(0.01, 0.01); efficacy when P(HR > 1 | data) exceeds
+  the cutoff, as in SI Appendix E; the treatment effect is exp(0.5), printed as 1.65 in the paper.
+- The (q0, q1) grid search of SI Appendix A is not run: the scripts use the quantiles fixed in the source (HYPERPARAMS.md).
+- Historical data are generated once per scenario; for the scenarios the source did not supply, the scripts shift the
+  baseline historical sample (normal, covariates, elastic MAP) or draw a new one with a fixed seed (survival).
+
 ## Endpoint gaps
 
-All four endpoints lack code. Binary, continuous and survival are fully specified (tier ii); count is not defined.
+Binary, continuous and survival have reviewed reproduction scripts (above); none is in the platform. Count is not defined.
+The survival script handles uncensored data only.
 
 ## TODOs
 
-1. T5-1: implement the binary elastic prior (logistic EP1 and step EP2) and reproduce main-text Table 2.
-2. T5-2: continuous, reproduce Table 1. 3. T5-3: survival (J = 3, cutpoints 16, 28), reproduce SI Table 1.
-4. T5-4: define a count version (choose the congruence statistic first).
-5. Locate Steve's preliminary implementation (if it exists) and record its path here as "in-house, unvalidated".
-6. When an implementation passes `runs/`, put it in `engines/` and change the register status (owners of those folders).
+1. Done 2026-11-10 (Zhenyu's scripts, reviewed): binary Table 2 and normal Table 1 reproduced; survival SI Table 1 only
+   for the congruent scenarios (optional: find out why the incongruent ones differ, `runs/3_survival_si_table1`).
+2. The two closed-form checks (g = 1 equals full pooling; the calibration solution hits C1 and C2) are not done.
+3. `smoke_test.R` is still the placeholder from before the code existed.
+4. Platform engine: not started, nobody assigned. It has to take the platform's data, use (n_c - 1) var(x_c), handle
+   censoring, define the g = 0 prior, and recalibrate the elastic function and the cutoff for the user's design.
+5. T5-4: define a count version (choose the congruence statistic first).

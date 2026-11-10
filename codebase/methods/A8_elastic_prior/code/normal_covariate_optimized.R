@@ -4,6 +4,10 @@
 # optionally run the Gibbs loop in C using R's own RNG in the original order.
 # Calibrate separate efficacy cutoffs on 10000 baseline-null trials and evaluate
 # on disjoint seeds; retain those cutoffs in all eight supplement Table 2 rows.
+# Review 2026-11-10 (Steve's side): the evaluation calls passed the literal 0.912
+# instead of the calibrated cutoffs. The choice is now the switch
+# use_calibrated_cutoff below: TRUE (default) does what this header says,
+# FALSE evaluates with the source cutoff 0.912 for comparison with the paper.
 #
 # Source conventions retained (not silently corrected):
 # - Variance update uses nc*var(xc); see the note above sample_poster().
@@ -414,6 +418,10 @@ normal_cov_step_elastic <- function(T1, n0, x0, cov0_1, cov0_2, nc, uc, sigc, pc
 #-----Run settings------------------------------------------------------------#
 quick <- FALSE
 use_native <- TRUE
+# TRUE: evaluate with the cutoffs calibrated below. FALSE: the source cutoff 0.912.
+# A8_USE_CALIBRATED_CUTOFF=0 in the environment selects FALSE without editing the file.
+use_calibrated_cutoff <- !identical(Sys.getenv("A8_USE_CALIBRATED_CUTOFF"), "0")
+source_cutoff <- 0.912
 ntrial_calibration <- if (quick) 100L else 10000L
 ntrial_null <- if (quick) 100L else 10000L
 ntrial_other <- if (quick) 100L else 1000L
@@ -547,18 +555,25 @@ for (scenario in scenarios$scenario) {
       calibration_rejection=c(mean(calibration_EPC1$posterior_prob>cutoff_EPC1),
                               mean(calibration_EPC2$posterior_prob>cutoff_EPC2)))
     print(calibration_summary,row.names=FALSE)
-    cat('These cutoffs remain fixed across all eight scenarios.\n')
+    if (use_calibrated_cutoff) {
+      cat('These cutoffs remain fixed across all eight scenarios.\n')
+    } else {
+      cat('Evaluation uses the source cutoff',source_cutoff,'in all eight scenarios (use_calibrated_cutoff is FALSE).\n')
+    }
+    eval_cutoff_EPC1 <- if (use_calibrated_cutoff) cutoff_EPC1 else source_cutoff
+    eval_cutoff_EPC2 <- if (use_calibrated_cutoff) cutoff_EPC2 else source_cutoff
   }
   ntrial <- if(scenario==1L) ntrial_null else ntrial_other
   cat('Evaluation trials:',ntrial,'\nEPC1\n')
   EPC1 <- normal_cov_logistic_elastic(n0,x0,cov0_1,cov0_2,nc,uc,sigc,pc_1,
-    cu,csig,nt,ut,sigt,0.912,a,b,c=1,ntrial=ntrial)
+    cu,csig,nt,ut,sigt,eval_cutoff_EPC1,a,b,c=1,ntrial=ntrial)
   cat('EPC2\n')
   EPC2 <- normal_cov_step_elastic(T1,n0,x0,cov0_1,cov0_2,nc,uc,sigc,pc_1,
-    cu,csig,nt,ut,sigt,0.912,ntrial=ntrial)
+    cu,csig,nt,ut,sigt,eval_cutoff_EPC2,ntrial=ntrial)
   results <- rbind(results,data.frame(scenario=scenario,ntrial=ntrial,
     EPC1_percent=100*EPC1$prob.rej,EPC1_PESS=EPC1$EHSS,
     EPC2_percent=100*EPC2$prob.rej,EPC2_PESS=EPC2$EHSS))
 }
 cat('\nAll eight scenarios (efficacy percentages):\n')
+cat('Evaluation cutoffs: EPC1 =',eval_cutoff_EPC1,'; EPC2 =',eval_cutoff_EPC2,'\n')
 print(results,row.names=FALSE,digits=5)
