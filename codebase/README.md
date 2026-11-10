@@ -65,6 +65,7 @@ needs compilation and cannot be confirmed here. The same `smoke_test.R` runs unc
 {
   "row_id": "A5", "slug": "rmap", "method_id": "RMAP", "name": "MAP / robust MAP",
   "endpoints_in_scope": ["binary", "continuous", "survival"],
+  "claims": [{"who": "Jiayue", "github": "zjy3535", "endpoints": ["binary"], "task": "…", "state": "进行中", "recorded": "2026-11-10", "where": "分支 jiayue/A8b-cpp-binary"}],
   "codebase_links": [
     {"name": "RBesT", "kind": "cran", "version": "1.11-0", "url": "https://github.com/Novartis/RBesT", "endpoints": ["binary", "continuous", "count"], "note": "reference implementation"}
   ],
@@ -96,6 +97,13 @@ The English wording before this change is in git history (commit `07bb283`).
 
 `method_id` is the identifier in `src/dynborrow/register/methods.yaml` when the method is registered there, else `null`.
 
+`claims` (since 2026-11-10, `CONTRIBUTING.md`) says who is working on what in the row, so that two people do not take the
+same work: `who`, `github`, `endpoints` (left out = the whole row), `task`, `state` (`进行中` in progress, `待复核` on GitHub
+and waiting for review on Steve's side, `暂停` paused), `recorded` (the date it was written down), and optionally `where`
+(branch, commit or pull request) and `note`. The checklist shows them in its fourth column, 谁在做（认领）; whoever merges
+the work removes the claim. Contributors edit `status.json` only; the checklist and the sheet are rebuilt on Steve's side
+after a merge, and `tests/test_build_checklist.py` checks that every claim is complete.
+
 ## Shared copy (Google Sheet)
 
 The checklist replaces the earlier shared table: Google Sheet **"Borrowing method comparison"**
@@ -105,9 +113,10 @@ then `uv run --with openpyxl python3 scripts/build_checklist.py`, commit, and re
 `codebase/CHECKLIST.xlsx` → "Replace current sheet" on each of the three tabs (or "Insert new sheet(s)" and delete the old
 tabs). Alternatively `build_checklist.py --sheet DIR` writes `checklist/legend/tasks.html` (+ `.tsv`): put the HTML on the
 clipboard and paste it into cell A1 of each tab; the paste keeps fills, the paper links and the line breaks inside cells
-(then select all → Format → Wrapping → Wrap; set every column to 260 px and the short ones narrower — A:B 60, J:L 110,
-N:O and T:U 120, X:Y 110, AH:AI 140 — through right-click on the column header → Resize columns; Sheets ignores widths in
-pasted HTML; then select rows 2:32 → right-click → Resize rows → specify 120 px, so a long cell does not stretch the whole row (the full text shows in the formula bar when the cell is selected); the frozen header row and columns A–C survive a clear). Never edit the Google Sheet by hand: the next refresh overwrites it. The table it replaced (8 rows: WOW and T-RECS
+(then select all → Format → Wrapping → Wrap; set every column to 260 px and the short ones narrower — A:B 60, K:M 110,
+O:P and U:V 120, Y:Z 110, AI:AJ 140 — through right-click on the column header → Resize columns; Sheets ignores widths in
+pasted HTML; since 2026-11-10 the sheet has 37 columns, claims being D: when the column count changes, first insert the new
+column in the sheet at the same place, so that the other columns keep their widths; then select rows 2:32 → right-click → Resize rows → specify 120 px, so a long cell does not stretch the whole row (the full text shows in the formula bar when the cell is selected); the frozen header row and columns A–C survive a clear). Never edit the Google Sheet by hand: the next refresh overwrites it. The table it replaced (8 rows: WOW and T-RECS
 comparators, June 2026) is kept as the last tab, "Old table (2026-06)".
 
 ## Where the evidence comes from

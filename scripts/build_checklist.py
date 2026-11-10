@@ -7,7 +7,9 @@ Parked rows are appended from codebase/parked/README.md with scope = parked (Chi
 
 Since 2026-10-20 (Steve) the explanatory cells are plain-language Chinese, gaps and to-dos have one column per endpoint
 (binary / continuous / survival) plus one to-do column for work that belongs to no endpoint, and the sheet headers carry
-a Chinese label above the column id. The count endpoint is out of version one and is not shown.
+a Chinese label above the column id. The count endpoint is out of version one and is not shown. Since 2026-11-10 the
+fourth column, claims (谁在做), says who is working on what in the row, so that two people do not take the same work
+(CONTRIBUTING.md); contributors edit status.json only, and the checklist is rebuilt on Steve's side after a merge.
 
 The xlsx has three sheets: Checklist, Legend, Tasks; `--sheet DIR` also writes the HTML / TSV files that are pasted
 into the shared Google Sheet "Borrowing method comparison" (codebase/README.md, "Shared copy"). Re-run after any
@@ -34,8 +36,9 @@ OUT_CSV = REPO / "codebase" / "CHECKLIST.csv"
 OUT_XLSX = REPO / "codebase" / "CHECKLIST.xlsx"
 ENDPOINTS = ("binary", "continuous", "survival")
 
-# reading order: what the method is -> its paper -> Yao Zhao's four columns -> details -> Steve's own projects (last)
-COLS = ["row_id", "scope", "name", "key_paper", "key_paper_citation", "key_paper_link", "other_papers",
+# reading order: what the method is -> who is working on it -> its paper -> Yao Zhao's four columns -> details ->
+# Steve's own projects (last)
+COLS = ["row_id", "scope", "name", "claims", "key_paper", "key_paper_citation", "key_paper_link", "other_papers",
         "code_availability", "codebase_links",
         "local_status", "confirm_status", "simulation_validation_status",
         "validation_by_endpoint",
@@ -48,7 +51,7 @@ COLS = ["row_id", "scope", "name", "key_paper", "key_paper_citation", "key_paper
         "own_project_use"]  # last column since 2026-10-20 (Steve): supporting detail, its key points are in validation_evidence
 
 LABEL_ZH = {
-    "row_id": "编号", "scope": "范围", "name": "方法", "key_paper": "关键论文", "key_paper_citation": "论文出处",
+    "row_id": "编号", "scope": "范围", "name": "方法", "claims": "谁在做（认领）", "key_paper": "关键论文", "key_paper_citation": "论文出处",
     "key_paper_link": "论文链接", "other_papers": "其他论文", "code_availability": "现有代码类型",
     "codebase_links": "代码库链接（最多三个）", "local_status": "本地保存", "confirm_status": "确认运行",
     "simulation_validation_status": "模拟验证", "validation_by_endpoint": "各终点验证",
@@ -65,6 +68,10 @@ LEGEND = [
     ("row_id", "方法在已核对的综述表（stat_ai/borrowing_review/borrowing_methods_table.md）里的行号。A 开头是只借用结局的先验方法，B 开头是用到协变量或外部对照的方法。"),
     ("scope", "kept 表示放进平台第一版。parked 表示暂时不做，原因和什么时候重新考虑写在 codebase/parked/README.md，这张表的备注列里也有中文说明。"),
     ("name", "方法名称。"),
+    ("claims", "谁在做这一行的哪件事，用来避免两个人重复做同一件事。每条写成“名字（GitHub 账号）｜终点｜做什么｜状态｜登记日期｜在哪里”，"
+               "“在哪里”是分支、提交或 PR；终点写“整行”表示不分终点。状态只有三种：进行中；待复核，表示代码已经推到 GitHub、等 Steve 这边复核；"
+               "暂停。空着表示现在没人在做，可以认领。认领的办法写在仓库根目录的 CONTRIBUTING.md：在这一行的 status.json 里加一条 claims，"
+               "做完合并以后删掉。"),
     ("key_paper", "定义这个方法的论文标题，点击可以跳到 DOI。"),
     ("key_paper_citation", "关键论文的第一作者、年份、期刊和卷期页。"),
     ("key_paper_link", "关键论文的 DOI 或 arXiv 链接。"),
@@ -102,7 +109,7 @@ TASKS = [
 ]
 
 # column widths in characters (xlsx); in the Google Sheet the columns are set by hand (260 px, short columns 60-140 px)
-WIDTHS = {"row_id": 7, "scope": 8, "name": 30, "key_paper": 44, "key_paper_citation": 30, "key_paper_link": 22, "other_papers": 40,
+WIDTHS = {"row_id": 7, "scope": 8, "name": 30, "claims": 40, "key_paper": 44, "key_paper_citation": 30, "key_paper_link": 22, "other_papers": 40,
           "code_availability": 24, "codebase_links": 60, "local_status": 12, "confirm_status": 16, "simulation_validation_status": 18,
           "validation_by_endpoint": 30, "own_project_use": 50, "method_id": 16, "chosen": 34, "chosen_reason": 50, "local_path": 34,
           "folder": 30, "confirm_summary": 50, "validation_evidence": 60, "gap_binary": 45, "gap_continuous": 45, "gap_survival": 45,
@@ -155,6 +162,22 @@ def _own_use(v) -> str:
             out.append(str(u)); continue
         bits = [", ".join(u.get("endpoints") or []), u.get("scale", ""), u.get("verdict", "")]
         out.append(f"{u.get('project', '?')} ({'; '.join(b for b in bits if b)})")
+    return "\n".join(out)
+
+
+CLAIM_STATES = ("进行中", "待复核", "暂停")
+
+
+def _claims(v) -> str:
+    """[{"who", "github", "endpoints", "task", "state", "recorded", "where", "note"}, ...] -> one line per claim (CONTRIBUTING.md)"""
+    out = []
+    for c in v or []:
+        if not isinstance(c, dict):
+            out.append(str(c)); continue
+        who = str(c.get("who", "?")) + (f"（{c['github']}）" if c.get("github") else "")
+        bits = [who, "、".join(c.get("endpoints") or []) or "整行", c.get("task", ""), c.get("state", ""),
+                f"{c['recorded']} 登记" if c.get("recorded") else "", c.get("where", ""), c.get("note", "")]
+        out.append("｜".join(str(b) for b in bits if b))
     return "\n".join(out)
 
 
@@ -214,7 +237,7 @@ def method_rows() -> list[dict]:
         ce = s.get("confirm_evidence") or {}
         r = {
             "row_id": s.get("row_id", folder.name.split("_")[0]), "scope": "kept", "method_id": s.get("method_id") or "",
-            "name": s.get("name", ""), "folder": f"codebase/methods/{folder.name}",
+            "name": s.get("name", ""), "claims": _claims(s.get("claims")), "folder": f"codebase/methods/{folder.name}",
             "endpoints_in_scope": ", ".join(e for e in s.get("endpoints_in_scope") or [] if e in ENDPOINTS),
             "code_availability": _availability(s.get("codebase_links"), s.get("own_project_use")),
             "codebase_links": _links(s.get("codebase_links")), "chosen": s.get("chosen", ""), "chosen_reason": s.get("chosen_reason", ""),
