@@ -7,6 +7,16 @@
     "binary",
     "continuous"
   ],
+  "claims": [
+    {
+      "who": "Jiayue",
+      "github": "zjy3535",
+      "task": "calibrated power prior（CPP，Pan 2017）",
+      "state": "进行中",
+      "recorded": "2026-11-10",
+      "note": "Steve 告知；终点和分支等她开 PR 时补"
+    }
+  ],
   "codebase_links": [],
   "chosen": null,
   "chosen_reason": "没有可选的实现，所以本行没有选定代码。论文说软件会放在 Yuan 的 MD Anderson 代码页上，但 2026-10-19 复查时那里唯一带“calibrated”字样的是 CBHM（篮式试验的 calibrated Bayesian hierarchical model，另一种方法），CRAN 上也没有这个包。2026-10-19 在 ~/Documents/Codex 里 grep 也没有我们自己的实现，只找到两个不同的方法：A3b 的 PDCCPP（Nikolakopoulos 2018 的 prior-data-conflict calibrated power prior）和 psrwe 里协变量的 KS（Kolmogorov–Smirnov）距离。",
@@ -41,12 +51,12 @@
     "survival": [],
     "general": []
   },
-  "updated": "2026-10-27",
-  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
+  "updated": "2026-11-10",
+  "updated_by": "Claude 登记 Jiayue 的认领（Steve 2026-11-10 告知）",
   "validation_by_endpoint": {
     "binary": "no code",
     "continuous": "no code"
   },
   "own_project_summary": "",
-  "notes": ""
+  "notes": "Jiayue（GitHub zjy3535）在做 calibrated power prior（CPP），Steve 2026-11-10 告知；原来列在 Prof. Xu 安排给本科生的任务里。她做哪几个终点、在哪个分支，等她开 PR 时写进“谁在做”一列。"
 }

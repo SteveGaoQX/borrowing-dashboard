@@ -8,54 +8,79 @@
     "continuous",
     "survival"
   ],
-  "codebase_links": [],
-  "chosen": null,
-  "chosen_reason": "没有可选的实现，所以本行没有选定代码。2026-09-15 的 review 在 CRAN、GitHub、MD Anderson 软件页和 trialdesign.org 都没找到，2026-10-19 又复查了 CRAN 包列表和 Yuan 的代码页，并在这台 Mac（Steve 的 MacBook）上 grep 了 ~/Documents/Codex，也没有我们自己的实现，Steve 记得的早期初步版本没有在 MacBook 上找到。两份相关但不是同一方法的代码不计入：the-code-of-ECP（elastic commensurate prior 的仓库，只有 README，脚本从未上传）和 NAPrior 0.2.0（在汇总层面的 log-HR 上做 network MAP 的“elastic NAP”，是另一种方法）。",
-  "local_status": "not saved",
-  "local_path": null,
+  "claims": [
+    {
+      "who": "Zhenyu Tan",
+      "github": "ztan14",
+      "task": "elastic prior 的五个脚本（binary、normal、带协变量的 normal、多个历史研究、survival）",
+      "state": "待复核",
+      "recorded": "2026-11-10",
+      "where": "main 8764cc1（2026-11-05）"
+    }
+  ],
+  "codebase_links": [
+    {
+      "name": "elastic prior 脚本（Zhenyu Tan；按各文件开头的说明，是在论文附带的 R 代码上改写的）",
+      "kind": "supplement, in-house",
+      "version": "8764cc1",
+      "url": "https://github.com/SteveGaoQX/borrowing-dashboard/tree/main/codebase/methods/A8_elastic_prior/code",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "note": "五个脚本：binary（EP1 / EP2）、normal、带协变量的 normal、多个历史研究（elastic MAP）、survival；还没接进平台"
+    }
+  ],
+  "chosen": "codebase/methods/A8_elastic_prior/code/（Zhenyu Tan 的五个脚本）",
+  "chosen_reason": "目前唯一的实现：Zhenyu Tan（Prof. Xu 安排的本科生）2026-11-05 推送的五个脚本（提交 8764cc1）。按各文件开头的说明，它们是在论文附带的 R 代码上改写的：后验公式保持原样，另外做了加速、重新校准了有效性阈值，并修了原代码的几处问题（例如 survival 脚本里没有定义的 n0）。我们这边还没核对过。2026-09 到 10-19 的检索没有找到任何公开实现，那次检索的记录在 git 历史里（提交 3d78040 的这份文件）。",
+  "local_status": "saved",
+  "local_path": "codebase/methods/A8_elastic_prior/code/",
   "confirm_status": "not checked",
   "confirm_evidence": {
-    "where": "mac",
-    "date": "2026-10-19",
-    "command": "Rscript codebase/methods/A8_elastic_prior/smoke_test.R",
+    "where": "",
+    "date": "2026-11-10",
+    "command": "",
     "package_version": null,
-    "summary": "没有运行任何代码，因为根本没有实现可跑，所以状态是 not checked（还没有可跑的代码）。2026-10-19 在这台 Mac（Steve 的 MacBook，主机名 StevedeMBP）上执行了 smoke_test.R，它只记录状态 not_run（no implementation exists），没有任何数值结果。"
+    "summary": "还没跑：脚本 2026-11-05 才进仓库，smoke_test.R 还没改成调用它们，我们这边也没跑过；Zhenyu 自己的运行记录不在仓库里。所以确认运行仍是 not checked。"
   },
   "simulation_validation_status": "not validated",
-  "validation_evidence": "没有任何验证依据，状态是 not validated：binary、continuous、survival 三个终点都是 no code（哪里都没有实现），按验证规则这是缺口，不算验证失败。将来实现的验收目标已经写在 runs/README.md：binary 复现论文正文 Table 2，continuous 复现正文 Table 1，survival 复现 SI（Supporting Information，论文补充材料）Table 1。每个拒绝率和论文相差不超过 3·√(p(1 − p)/1000 + p(1 − p)/N_ours)（p = 0.9、N_ours = 1000 时约 ±4 个百分点），PESS（先验有效样本量）在论文的 3 个 Monte Carlo 标准误以内，就算对上。另外还要做闭式退化检查：g ≡ 1（g 是 elastic function，把一致性统计量映射成借用程度）应等于完全合并，校准解要满足 g(T_q0) = C1、g(T_q1) = C2 到 1e-12（T_q0、T_q1 是一致和不一致情形下统计量的分位数）。",
+  "validation_evidence": "还没有验证依据，状态仍是 not validated。代码已经有了（Zhenyu 2026-11-05 推送的五个脚本，见“代码位置”一列），但复现论文的数字还没记进仓库（runs/ 里没有结果），我们这边也还没跑过。各文件开头的说明里，多个历史研究和 survival 这两个脚本写明还没有完全复现论文的表。验收目标没变，写在 runs/README.md：binary 复现论文正文 Table 2，continuous 复现正文 Table 1，survival 复现 SI（Supporting Information，论文补充材料）Table 1。每个拒绝率和论文相差不超过 3·√(p(1 − p)/1000 + p(1 − p)/N_ours)（p = 0.9、N_ours = 1000 时约 ±4 个百分点），PESS（先验有效样本量）在论文的 3 个 Monte Carlo 标准误以内，就算对上。另外还要做两个闭式检查：g ≡ 1（g 是 elastic function，把一致性统计量映射成借用程度）时应等于完全合并，校准解要满足 g(T_q0) = C1、g(T_q1) = C2 到 1e-12。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "没有代码，但方法在论文里写全了，不需要新推导：正文 §2.1 给出先验（历史后验的 Beta 参数乘以 g(T)，g 是把一致性统计量 T 映射到 (0, 1) 的 elastic function）、卡方一致性统计量和四步校准，SI（Supporting Information，论文补充材料）附录 A 给 (q0, q1) 的网格搜索，附录 B 给证明。",
-    "continuous": "没有代码，但方法写全了：正文 §2.2 给出正态先验（方差除以 g(T)，g 是把一致性统计量 T 映射到 (0, 1) 的 elastic function）和两样本 t 一致性统计量，SI（论文补充材料）附录 C 给 elastic function 的六步校准，附录 D 给 σ² 未知时 (θ, σ²) 的联合先验。",
-    "survival": "没有代码。方法在 SI（论文补充材料）里写全了：附录 E 是 PH（比例风险）模型下对照组用 PWE（分段指数）风险、所有区间共用一个 g(T) 的 elastic prior，附录 F 是缩放 log-rank 统计量的六步校准，附录 I 是模拟设定。但论文没有交代模拟里的删失（随访）机制，实现时必须自己定下来并记录。",
+    "binary": "有代码，还没核对：binary_calibrated.R（Zhenyu 2026-11-05）实现了两种 elastic function，EP1 是 logistic 形式，EP2 是阶梯函数，含校准步骤；还没接进平台，复现的数字也还没记进 runs/。方法本身在论文正文 §2.1 写全了（SI 附录 A 是 (q0, q1) 的网格搜索）。",
+    "continuous": "有代码，还没核对：normal_optimized.R 是正态终点的 EP1 / EP2，normal_covariate_optimized.R 是带协变量的版本（EPC1 / EPC2）（Zhenyu 2026-11-05）；还没接进平台，数字也还没记进 runs/。方法在正文 §2.2 和 SI 附录 C、D 写全了。",
+    "survival": "有代码，还没核对：survival_optimized.R（Zhenyu 2026-11-05）是 SI 附录 E 的 PWE（分段指数）版本；文件开头写明修了原代码的两处问题、有效性阈值重新校准过，论文的数字还没有完全复现。论文没交代模拟里的删失（随访）机制，脚本里是怎么定的还要写进 README。",
     "count": "（第一版不做 count）论文没有定义 count 版本。SI 附录 E 的 gamma 构造可以直接类推到 gamma–Poisson，但必须先选一个 count 的一致性统计量。"
   },
   "todos": {
     "binary": [
-      "（由 Prof. Xu 指派的本科生负责）实现 binary 的 elastic prior 两种版本：EP1 用 logistic 形式的 elastic function（把一致性统计量映射成借用程度的函数），EP2 用阶梯函数，并复现论文正文 Table 2（n_h = 100、n_c = 40、n_t = 80、θ_c = 0.4、δ = 0.24）。要对上的数字在 runs/README.md 第 1–3 行（例如场景 1 的一类错误 EP1 5.04%、EP2 4.97%），每个拒绝率落在 3·√(p(1 − p)/1000 + p(1 − p)/N_ours) 以内、并且 g ≡ 1 时等于完全合并，就算完成（工作计划编号 T5-1）。"
+      "把复现论文正文 Table 2 的结果写进 runs/<k>/：论文的数、我们的数、容差、对没对上，没对上的格子写明可能的原因。验收数字和容差在 runs/README.md 第 1–3 行（例如场景 1 的一类错误 EP1 5.04%、EP2 4.97%），再加上 g ≡ 1 时等于完全合并的检查；都记进仓库就算完成。谁来做还没定（Steve 2026-11-10）。"
     ],
     "continuous": [
-      "（本科生负责）实现 continuous 版本并复现论文正文 Table 1（n_h = 50、n_c = 25、n_t = 50、σ = 1、θ_c = 1、δ = 1）。要对上的数字在 runs/README.md 第 4 行（例如场景 2 的 power EP1 93.4%、EP2 93.6%），容差和 binary 相同（工作计划编号 T5-2）。"
+      "同上，复现论文正文 Table 1（runs/README.md 第 4 行，例如场景 2 的 power EP1 93.4%、EP2 93.6%），带协变量的版本对补充材料 Table 2（脚本开头写的八行）。谁来做还没定。"
     ],
     "survival": [
-      "（本科生负责）实现 survival 版本：PWE（分段指数）分 J = 3 个区间、切点 16 和 28，复现 SI（论文补充材料）Table 1，设定见 SI 附录 I（n_h = 50、n_c = 25、n_t = 50，对照组风险 (0.01, 0.03, 0.02)，δ = exp(1)）。要对上的数字在 runs/README.md 第 5 行（场景 2 的 power EP1 92.7%、EP2 92.9%，场景 5 的一类错误都是 9.0%），先在 J = 3 上复现，再回头考虑切点怎么取（工作计划编号 T5-3）。"
+      "同上，复现 SI（论文补充材料）Table 1（runs/README.md 第 5 行，例如场景 2 的 power EP1 92.7%、EP2 92.9%，场景 5 的一类错误都是 9.0%）；脚本开头写明还没完全对上，先把差多少记下来。谁来做还没定。"
     ],
     "general": [
-      "（由实现的学生做）把论文没说清的地方逐项定下来并记在 A8 README 里：binary 模拟实际用的 α0、β0（论文只说“例如 0.1”），各终点校准时模拟的数据集个数 R，公式 (1) 在 g → 0 时得到 Beta(0, 0) 而不是论文说的 vague 先验 π0（几乎不含信息的初始先验；阶梯函数让 g 恰为 0 时先验不正常），T 的符号（continuous 的 t 统计量和 survival 的 log-rank 统计量要取正值），以及 survival 模拟的删失机制。每一项都有书面决定就算完成。",
+      "把 smoke_test.R 改成调用 code/ 里的脚本跑一个几秒钟的小例子，记下机器、日期和结果；做到这一步，“确认运行”才能改成 codebase confirmed。",
+      "把论文没说清、脚本里自己定下来的地方写进 A8 README：binary 模拟用的 α0、β0（论文只说“例如 0.1”），各终点校准时模拟的数据集个数 R，g → 0 时的先验（公式 (1) 会得到 Beta(0, 0)，阶梯函数让 g 恰为 0 时先验不正常），T 的符号（continuous 的 t 统计量和 survival 的 log-rank 统计量要取正值），以及 survival 模拟的删失机制；每一项写明脚本里是怎么定的就算完成。",
+      "接进平台：写引擎、在方法登记表 src/dynborrow/register/methods.yaml 里登记 ELASTIC_PRIOR、加测试，做法见仓库根目录的 CONTRIBUTING.md 3.2；谁来做还没定。",
       "找到 Steve 之前那个初步实现（Claude 写的）：2026-10-19 在这台 Mac（Steve 的 MacBook）上 grep ~/Documents/Codex 没找到，可能在 Mac mini、Rockfish 或只在某个对话记录里。找到后在 A8 README 里记下路径、标为“自写、未验证”（in-house, unvalidated）就算完成，找到之前按不存在处理。"
     ],
     "count": [
       "（可选，第一版不做 count）定义一个 count 版本：先选定 count 的一致性统计量，再按 SI（论文补充材料）附录 E 的 gamma–Poisson 类比构造先验，写出我们自己的定义就算完成（工作计划编号 T5-4，介于“学生按论文实现”和“需要新推导”之间）。"
     ]
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-11-10",
+  "updated_by": "Claude 按 Zhenyu 2026-11-05 的提交 8764cc1 补记：代码已有、还没核对；登记认领（Steve 2026-11-10 要求）",
   "validation_by_endpoint": {
-    "binary": "no code",
-    "continuous": "no code",
-    "survival": "no code"
+    "binary": "not run: binary_calibrated.R（8764cc1）我们还没跑过，复现论文的数字也还没写进仓库",
+    "continuous": "not run: normal_optimized.R 和 normal_covariate_optimized.R（8764cc1），同上",
+    "survival": "not run: survival_optimized.R（8764cc1）；文件开头写明论文的数字还没有完全复现"
   },
   "own_project_summary": "",
-  "notes": "Prof. Xu 已把 elastic prior 分给一位本科生实现（Steve 2026-10-19 告知，分配在邮件里）。A8 文件夹的 README 就是给这位学生的规格说明，我们这边不实现。"
+  "notes": "Prof. Xu 把 elastic prior 分给本科生 Zhenyu Tan（GitHub ztan14）。他 2026-11-05 把五个脚本直接推到了 main（提交 8764cc1），当时 README、runs/ 和这份 status.json 没有跟着改，2026-11-10 由 Claude 按他的提交补记，来源说明见 code/SOURCE.md。接下来谁做什么还没定（Steve 2026-11-10）。"
 }
