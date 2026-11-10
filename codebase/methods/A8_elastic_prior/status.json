@@ -33,23 +33,23 @@
     "date": "2026-11-10",
     "command": "Rscript codebase/methods/A8_elastic_prior/code/<脚本>.R（五个脚本各跑一次全量；命令和环境见 runs/*/CHECK.md）",
     "package_version": null,
-    "summary": "五个脚本在 Rockfish 上都全量跑通，每个单核 2 到 7 分钟，结果表存在 runs/1 到 runs/5。smoke_test.R 还是 10 月的占位脚本（当时没有代码），没有改成调用这些脚本。"
+    "summary": "五个脚本在 Rockfish 上都原样全量跑通，每个单核 2 到 7 分钟，结果表存在 runs/1 到 runs/5。smoke_test.R 还是 10 月的占位脚本（当时没有代码），没有改成调用这些脚本。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "整体状态是 partially validated：binary 和 continuous 对上了论文，survival 只对上一半，多个历史研究的版本接近但有系统差别。做法：2026-11-10 在 Rockfish 上把 Zhenyu 的五个脚本原样全量重跑（场景 1 用 10,000 次试验，其余场景各 1,000 次，和论文一样），逐格和论文的表比较。容差是 3·√(2p(1 − p)/N)，p 取论文的数，也就是两次独立模拟之差的 3 个 Monte Carlo 标准误（p = 0.9、N = 1000 时约 ±4 个百分点，一类错误 5%、N = 10,000 时约 ±0.9）。每个 runs/<k>/ 里有论文的数、我们的数、差值、容差和运行环境。binary（正文 Table 2）：EP1（logistic 形式）八个场景的拒绝率和论文完全相同，EP2（阶梯函数）最多差 0.2 个百分点；PESS（先验有效样本量）最多差 0.25。continuous（正文 Table 1）：EP1 八格完全相同，EP2 最多差 0.3；PESS 最多差 0.15。带协变量的 continuous（SI Table 2）：用原代码的阈值 0.912 时最多差 0.2；用脚本自己校准的阈值（约 0.919）时一类错误是 4.5% 左右，比论文的 5.0% 低，其余各格相应略低，具体数在 runs/5 里。多个历史研究（正文 Table 3，elastic MAP）：脚本默认改了方差更新、阈值重新校准，一类错误是 4.34% / 4.40%（论文 5.18% / 5.37%），power 比论文低 0.2 到 4.5 个百分点；16 格里 15 格在容差内，只有 EMAP2 的一类错误差 0.97、略超容差 0.96。脚本开头自己记的参考数（4.34% / 4.40%）我们重跑得到的完全一样。survival（SI Table 1）：历史和当前一致的场景 1 到 4 都对上（例如场景 2 的 power 92.6% / 92.7%，论文 92.7% / 92.9%）；不一致的场景 5 到 8 没对上：一类错误 3.0% / 2.8%（论文 9.0% / 8.8%），power 59%（论文 72%）。直接原因是阈值：脚本重新校准出来的有效性阈值是 0.9708，原代码用的是 0.922。不一致的场景里基本不借（PESS 接近 0），结果就等于不借用再配一个更严的阈值，所以拒绝率整体偏低。阈值为什么差这么多，脚本开头的解释是：历史数据在每个场景里只生成一次，msm 包 1.7 版以后 rpexp() 的随机数用法变了，同一个 seed 生成的历史样本和作者当年的不一样；这个解释我们没有验证。重跑得到的阈值 0.9708 和场景 1 的一类错误 4.54% 与脚本开头记的参考数完全一样。公式方面，我们自己读了一遍，Codex 也独立对照论文审了一遍：一致性统计量（含 max(n_c, n_h)^(−1/4) 的缩放和取绝对值）、elastic function 和 a、b 的闭式解、各终点的先验和后验、PESS = g·n_h、判定规则都和论文一致；survival 用 P(HR > 1) 判定，和 SI 附录 E 一致。没有做的：g ≡ 1 时等于完全合并、校准解满足 g(T_q0) = C1 和 g(T_q1) = C2 这两个闭式检查；(q0, q1) 的网格搜索（脚本直接用了原代码里定好的分位数）。",
+  "validation_evidence": "整体状态是 partially validated：binary 和 continuous 对上了论文，survival 只对上一半，多个历史研究的版本接近但有系统差别。做法：2026-11-10 在 Rockfish 上把 Zhenyu 的五个脚本原样全量重跑（场景 1 用 10,000 次试验，其余场景各 1,000 次，和论文一样），逐格和论文的表比较。容差是 3·√(2p(1 − p)/N)，p 取论文的数，也就是两次独立模拟之差的 3 个 Monte Carlo 标准误（p = 0.9、N = 1000 时约 ±4 个百分点，一类错误 5%、N = 10,000 时约 ±0.9）。每个 runs/<k>/ 里有论文的数、我们的数、差值、容差和运行环境。binary（正文 Table 2）：EP1（logistic 形式）八个场景的拒绝率和论文完全相同，EP2（阶梯函数）最多差 0.2 个百分点；PESS（先验有效样本量）最多差 0.25。continuous（正文 Table 1）：EP1 八格完全相同，EP2 最多差 0.3；PESS 最多差 0.15。带协变量的 continuous（SI Table 2）：用原代码的阈值 0.912 时最多差 0.2；用脚本自己校准的阈值（约 0.919）时一类错误是 4.5% 左右，比论文的 5.0% 低，其余各格相应略低，具体数在 runs/5 里。多个历史研究（正文 Table 3，elastic MAP）：脚本默认改了方差更新、阈值重新校准，一类错误是 4.34% / 4.40%（论文 5.18% / 5.37%），power 比论文低 0.2 到 4.5 个百分点；16 格里 15 格在容差内，只有 EMAP2 的一类错误差 0.97、略超容差 0.96。脚本开头自己记的参考数（4.34% / 4.40%）我们重跑得到的完全一样。survival（SI Table 1）：历史和当前一致的场景 1 到 4 都对上（例如场景 2 的 power 92.6% / 92.7%，论文 92.7% / 92.9%）；不一致的场景 5 到 8 没对上：一类错误 3.0% / 2.8%（论文 9.0% / 8.8%），power 59%（论文 72%）。脚本重新校准出来的有效性阈值是 0.9708，原代码用的是 0.922。我们做了一个对照，把阈值换成 0.922 重跑：不一致的场景回到了论文的数（一类错误 8.4%，论文 9.0% / 8.8%；power 74.4% / 74.7%，论文 72%），说明这四个场景的差别来自阈值。但一致的场景这时对不上了：场景 1 的一类错误是 12.9%（论文 5.1%），场景 2 和 4 的 power 也偏高。也就是说，用脚本里这份历史样本，没有哪一个阈值能把整张表都对上；历史数据每个场景只生成一次，脚本里这份和作者当年的不一样。脚本开头的解释是 msm 包 1.7 版以后 rpexp() 的随机数用法变了，这一点我们没有验证。重跑得到的阈值 0.9708 和场景 1 的一类错误 4.54% 与脚本开头记的参考数完全一样。公式方面，我们自己读了一遍，Codex 也独立对照论文审了一遍：一致性统计量（含 max(n_c, n_h)^(−1/4) 的缩放和取绝对值）、elastic function 和 a、b 的闭式解、各终点的先验和后验、PESS = g·n_h、判定规则的写法和论文一致，survival 用 P(HR > 1) 判定也和 SI 附录 E 一致；已知的出入有两处，都是沿用原代码：binary 的 logistic 版本给 g 设了 0.01 的下限，normal 的两个脚本方差更新用 nc·var(xc)（见“缺口”几列）。PESS 只列出来，没有设验收标准（脚本只保留它的平均值）。没有做的：g ≡ 1 时等于完全合并、校准解满足 g(T_q0) = C1 和 g(T_q1) = C2 这两个闭式检查；(q0, q1) 的网格搜索（脚本直接用了原代码里定好的分位数）。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "代码已复核（2026-11-10），复现了论文正文 Table 2；还没接进平台。binary_calibrated.R 实现了两种 elastic function：EP1 是 logistic 形式，EP2 是阶梯函数，含校准步骤。它是模拟脚本：自己生成数据、自己校准，不能直接吃平台的数据，接平台要另写引擎。还有一点和论文的公式不同：g（借用程度）小于 0.01 时被抬到 0.01（原代码就这样），所以借用不会完全关掉，PESS 最小是 1 个病人。",
-    "continuous": "代码已复核（2026-11-10），复现了论文正文 Table 1 和 SI Table 2；还没接进平台。normal_optimized.R 是正态终点的 EP1 / EP2，normal_covariate_optimized.R 是带协变量的版本（EPC1 / EPC2）。要注意：这两个脚本沿用了原代码的方差更新 nc·var(xc)，严格的写法是 (nc − 1)·var(xc)（R 的 var() 已经除以 nc − 1），nc = 25 时把平方和多算约 4%。论文的表就是用这个写法算出来的，所以脚本里保留、才能对上论文；接平台时引擎要用严格的写法。多个历史研究的脚本默认已经改成严格的写法，三个脚本在这一点上不一样。",
-    "survival": "代码已复核（2026-11-10），只对上论文 SI Table 1 的一半（见“验证依据”）；还没接进平台。survival_optimized.R 是 SI 附录 E 的 PWE（分段指数）版本，所有区间共用一个 g；文件开头写明修了原代码的两处问题（没有定义的 n0，EP2 不借用分支传的值），我们核对过这两处确实在。脚本只处理不带删失的数据：模拟的事件时间不删失，统计事件数时把每个观测都当作事件。论文没交代模拟里的删失机制。真实数据有删失，接平台时引擎必须带删失指示，log-rank 统计量也要按删失算。",
+    "continuous": "代码已复核（2026-11-10），复现了论文正文 Table 1 和 SI Table 2；还没接进平台。normal_optimized.R 是正态终点的 EP1 / EP2，normal_covariate_optimized.R 是带协变量的版本（EPC1 / EPC2）。要注意：这两个脚本沿用了原代码的方差更新 nc·var(xc)，严格的写法是 (nc − 1)·var(xc)（R 的 var() 已经除以 nc − 1），nc = 25 时把平方和多算约 4%。用这个写法，脚本的结果和论文的表对得上（作者当年是不是这么写的，没有原代码，无法确认），所以脚本里保留；接平台时引擎要用严格的写法。多个历史研究的脚本默认已经改成严格的写法，三个脚本在这一点上不一样。",
+    "survival": "代码已复核（2026-11-10），论文 SI Table 1 只对上一部分（见“验证依据”）；还没接进平台。survival_optimized.R 是 SI 附录 E 的 PWE（分段指数）版本，所有区间共用一个 g；文件开头写明修了原代码的两处问题（没有定义的 n0，EP2 不借用分支传的值），我们核对过这两处确实在。脚本只处理不带删失的数据：模拟的事件时间不删失，统计事件数时把每个观测都当作事件。论文没交代模拟里的删失机制。真实数据有删失，接平台时引擎必须带删失指示，log-rank 统计量也要按删失算。",
     "count": "（第一版不做 count）论文没有定义 count 版本。SI 附录 E 的 gamma 构造可以直接类推到 gamma–Poisson，但必须先选一个 count 的一致性统计量。"
   },
   "todos": {
     "binary": [],
     "continuous": [],
     "survival": [
-      "（可选）弄清不一致场景为什么和论文差这么多：用原代码的阈值 0.922 重跑一次，或者换回 msm 1.7 之前的 rpexp() 生成历史样本，看能不能回到论文的数（一类错误 9.0%、power 72%）。现在只有脚本开头的解释，我们没有验证。结果记进 runs/3_survival_si_table1 就算完成。"
+      "（可选）换回 msm 1.7 之前的 rpexp() 生成历史样本重跑，看整张表能不能都回到论文的数。现在已经确认的是：用脚本校准的阈值时一致的场景对得上、不一致的对不上，用原代码的阈值 0.922 时不一致的对得上、一致的大多对不上（runs/3_survival_si_table1）；脚本开头说原因是 msm 改了随机数用法，这一点还没验证。结果记进 runs/3_survival_si_table1 就算完成。"
     ],
     "general": [
       "接进平台：写引擎、在方法登记表 src/dynborrow/register/methods.yaml 里登记 ELASTIC_PRIOR、加测试，做法见仓库根目录的 CONTRIBUTING.md 3.2；谁来做还没定。引擎和这些模拟脚本不一样的地方：吃平台的数据而不是自己生成；方差更新用 (nc − 1)·var(xc)；survival 带删失；g = 0 时的先验要明确定义；elastic function 和有效性阈值要按用户的样本量和临床差值重新校准（脚本里的分位数是原代码按论文的设定选好的，换了设定不能照搬）。",
@@ -63,9 +63,9 @@
   "updated": "2026-11-10",
   "updated_by": "Claude 2026-11-10：复核 Zhenyu 的提交 8764cc1（自己读代码、Rockfish 全量重跑、Codex 独立审），和论文的对比记进 runs/，认领删掉（Steve：没有大问题就直接收进来）",
   "validation_by_endpoint": {
-    "binary": "validated (check): binary_calibrated.R 全量重跑，论文正文 Table 2 的 16 个拒绝率全部在容差内（EP1 八格和论文完全相同，EP2 最多差 0.2 个百分点）；runs/1_binary_table2（Rockfish，2026-11-10）",
-    "continuous": "validated (check): normal_optimized.R 对正文 Table 1，16 个拒绝率全部在容差内（EP1 八格完全相同，EP2 最多差 0.3）；带协变量的脚本对 SI Table 2，用原阈值 0.912 时 16 格全部在容差内（最多差 0.2）；runs/2_normal_table1、runs/5_covariate_si_table2（Rockfish，2026-11-10）",
-    "survival": "validated (check), congruent scenarios only: survival_optimized.R 对 SI Table 1，历史和当前一致的 4 个场景 8 格都在容差内，不一致的 4 个场景 8 格都没对上（例如一类错误 3.0% 对论文 9.0%，power 59% 对 72%），原因见“验证依据”；runs/3_survival_si_table1（Rockfish，2026-11-10）"
+    "binary": "validated (check): binary_calibrated.R 全量重跑，论文正文 Table 2 的 16 个拒绝率全部在容差内（EP1 八格和论文印出来的数完全相同，EP2 最多差 0.2 个百分点）；runs/1_binary_table2（Rockfish，2026-11-10）",
+    "continuous": "validated (check): normal_optimized.R 对正文 Table 1，16 个拒绝率全部在容差内（EP1 八格和论文印出来的数完全相同，EP2 最多差 0.3）；带协变量的脚本对 SI Table 2，用原阈值 0.912 时 16 格全部在容差内（最多差 0.2）；runs/2_normal_table1、runs/5_covariate_si_table2（Rockfish，2026-11-10）",
+    "survival": "validated (check), in part: survival_optimized.R 对 SI Table 1。按脚本自己校准的阈值 0.9708，历史和当前一致的 4 个场景 8 格都在容差内，不一致的 4 个场景 8 格都没对上；换成原代码的阈值 0.922，不一致的 8 格回到论文的数，一致的 4 个场景里有 3 个反而对不上（场景 1 的一类错误 12.9%）。原因见“验证依据”；runs/3_survival_si_table1（Rockfish，2026-11-10）"
   },
   "own_project_summary": "",
   "notes": "Prof. Xu 把 elastic prior 分给本科生 Zhenyu Tan（GitHub ztan14）。他 2026-11-05 把五个脚本直接推到了 main（提交 8764cc1），当时 main 还没设保护。2026-11-10 我们这边复核后收下，README、runs/、HYPERPARAMS.md 和这份 status.json 由 Claude 补齐，来源说明见 code/SOURCE.md。原作者的代码本身不在仓库里：脚本开头说它们是在论文附带的 R 代码上改的，我们没有那份原代码，所以“和原代码一致”这类说法没法逐行核对，能核对的是公式和论文一致、数字和论文的表对得上。Steve 以前提过的那个初步实现（Claude 写的）一直没找到，现在有了这套脚本，不再找。"

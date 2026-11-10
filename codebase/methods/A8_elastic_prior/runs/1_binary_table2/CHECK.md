@@ -26,9 +26,8 @@ Cutoffs: cutoff_ep1 = 0.942005, cutoff_ep2 = 0.944305. R version 4.4.1, 139 s on
 | 8 | 67.6 (22) | 67.60 (21.98) | +0.00 | 6.28 | ok | 65.9 (21.2) | 66.10 (21.20) | +0.20 | 6.36 | ok |
 
 Result: all 16 rejection rates within tolerance; largest difference 0.20 points.
-
 ## Notes
 
 - The cutoffs are calibrated by the script on 10,000 null trials with their own seeds (the source cutoff is not in the script).
 - The logistic version floors g at 0.01, as the source does; the paper's formula has no floor.
-- Verdict: reproduced.
+- Verdict: all 16 rejection rates within tolerance.

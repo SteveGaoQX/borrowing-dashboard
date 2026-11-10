@@ -6,9 +6,9 @@ cell of the paper's tables. Each folder holds `expected.csv` (the paper), `actua
 
 | folder | table | result |
 |---|---|---|
-| `1_binary_table2/` | main text Table 2 | reproduced: 16 of 16 rejection rates within tolerance |
-| `2_normal_table1/` | main text Table 1 | reproduced: 16 of 16 |
-| `3_survival_si_table1/` | SI Table 1 | congruent scenarios only: 8 of 16 (scenarios 5-8 differ, recalibrated cutoff 0.9708) |
+| `1_binary_table2/` | main text Table 2 | 16 of 16 rejection rates within tolerance |
+| `2_normal_table1/` | main text Table 1 | 16 of 16 |
+| `3_survival_si_table1/` | SI Table 1 | in part: with the script's calibrated cutoff 0.9708, 8 of 16 (scenarios 1-4 agree, 5-8 do not); with the source's 0.922, 10 of 16 (3 and 5-8 agree; the type I error in scenario 1 is 12.9%, the power in 2 and 4 too high) |
 | `4_multiple_table3/` | main text Table 3 | 15 of 16; type I error 4.34% / 4.40% against 5.18% / 5.37% |
 | `5_covariate_si_table2/` | SI Table 2 | source cutoff 0.912: 16 of 16; calibrated cutoffs: see its CHECK.md |
 
@@ -18,9 +18,10 @@ Not done: the degenerate checks at the end of this file. The table below is the 
 
 Common rules (paper §3.1): D_h generated once per scenario with ȳ_h ≈ θ_h (binary: x_h = n_h·θ_h exactly); treatment arm
 vague prior; decision P(θ_t − θ_c > 0 | data) > C with C calibrated per method to 5% type I error in scenario 1 using 10,000
-trials; 1000 trials per other scenario; utility w1 = 1, w2 = 2, η = 0.1; C1 = 0.99, C2 = 0.01. Tolerance: |ours − paper| ≤
-3·√(p(1 − p)/1000 + p(1 − p)/N_ours) on each rejection rate (about ±4 points at p = 0.9 with N_ours = 1000), PESS within
-3 MC SE of the paper. Values are "% claiming efficacy (mean PESS)".
+trials; 1000 trials per other scenario; utility w1 = 1, w2 = 2, η = 0.1; C1 = 0.99, C2 = 0.01. Tolerance, as every CHECK.md applies it:
+|ours − paper| ≤ 3·√(2 p (1 − p)/N) on each rejection rate, p the paper's value, N = 10,000 in scenario 1 and 1,000 in the
+other scenarios (about ±4 points at p = 0.9, ±0.9 points at a 5% type I error). The PESS is listed but not judged: the
+scripts keep only its mean (the target written here on 2026-10-19 was 3 MC SE). Values are "% claiming efficacy (mean PESS)".
 
 | run | source | endpoint / setting | scenario | expected EP1 (logistic) | expected EP2 (step) |
 |---|---|---|---|---|---|

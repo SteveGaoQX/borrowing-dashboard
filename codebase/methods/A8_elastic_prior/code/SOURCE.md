@@ -13,11 +13,12 @@ commit `8764cc1`. Per their headers they start from the R code that accompanies 
 | `survival_optimized.R` | survival, piecewise exponential hazards; the simulated event times are not censored | the posterior formulas are kept; two repairs (an undefined global `n0`; the values EP2's no-borrowing branch passes on); cutoffs calibrated for EP1 / EP2 under scenario 1; "published numerical results not exactly reproduced" |
 
 Reviewed on 2026-11-10 by Steve's side (own reading, full reruns on Rockfish, an independent Codex review against the
-paper). Accepted as the reproduction of the paper; the comparison with the paper's tables is in `../runs/`. The only change
+paper). Accepted into the repository as this row's reproduction scripts; agreement with the paper's tables is partial
+(binary, normal and covariates agree; several studies 15 of 16 cells; survival about half), see `../runs/`. The only change
 made to the pushed code is the cutoff switch in `normal_covariate_optimized.R` described above. Known and kept:
 
 - `normal_optimized.R` and `normal_covariate_optimized.R` keep the source's variance update `nc*var(xc)` (4% above the
-  residual sum of squares at nc = 25), because the paper's tables come from it; `multiple_optimized.R` corrects it.
+  residual sum of squares at nc = 25): with it they match the paper's tables; `multiple_optimized.R` corrects it.
 - The binary logistic version floors g at 0.01; the other scripts replace only an exact 0.
 - The Fisher combination in the covariate script drops p-values that are exactly 0, as `metap::sumlog` does.
 - The survival script treats every observation as an event (its simulated data are uncensored).

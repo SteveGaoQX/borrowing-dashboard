@@ -26,10 +26,9 @@ Cutoffs: cutoff_EMAP1 = 0.91801, cutoff_EMAP2 = 0.92331. R version 4.4.1, 220 s 
 | 8 | 75.3 (0) | 73.00 (0.60) | -2.30 | 5.79 | ok | 75.1 (0.2) | 70.60 (0.15) | -4.50 | 5.80 | ok |
 
 Result: 15 of 16 rejection rates within tolerance, 1 outside; largest difference 4.50 points.
-
 ## Notes
 
 - The script differs from its source in two ways that move the numbers: the variance update is (nc-1)*var(xc) instead of nc*var(xc) (correct_variance <- FALSE restores the source), and the cutoffs are recalibrated (0.9180 / 0.9233). The type I error is then 4.34% / 4.40% on independent seeds, below the paper's 5.18% / 5.37%, and the power is lower by 0.2 to 4.5 points.
-- The MAP prior is fitted once with JAGS on the baseline historical studies and shifted for the other scenarios; MAP mean 1.018, sd 0.181, PESS 30.5 (the source hard-coded 29.41).
+- The MAP prior is fitted once with JAGS on the baseline historical studies and shifted for the other scenarios; MAP mean 1.018, sd 0.181, PESS 30.5 (log lines kept in session.txt; the source hard-coded 29.41).
 - The 4.34% / 4.40% equal the reference numbers in the script's header.
 - Verdict: close to the paper, with a known systematic difference; the source-formula run that the header reports (5.10% / 5.28%, 91.1% / 90.7%) was not repeated here.

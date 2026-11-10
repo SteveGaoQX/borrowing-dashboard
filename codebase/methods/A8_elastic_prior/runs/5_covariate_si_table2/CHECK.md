@@ -43,10 +43,9 @@ Cutoffs: cutoff_EPC1 = 0.9189, cutoff_EPC2 = 0.918905. R version 4.4.1, 325 s on
 | 8 | 67.8 (0) | 66.90 (0.00) | -0.90 | 6.27 | ok | 67.8 (0) | 66.30 (0.00) | -1.50 | 6.27 | ok |
 
 Result: all 16 rejection rates within tolerance; largest difference 1.50 points.
-
 ## Notes
 
 - As pushed, the script computed the calibrated cutoffs but evaluated with the literal 0.912; the review added the switch use_calibrated_cutoff (code/SOURCE.md). Both settings are above.
-- With the source cutoff the paper's table is reproduced. With the calibrated cutoffs (0.9189) the type I error on independent seeds is 4.48%, as the script's header says, and the other cells are lower accordingly.
+- With the source cutoff every rejection rate is within 0.2 points of the paper. With the calibrated cutoffs (0.9189) the type I error on independent seeds is 4.48%, as the script's header says, and the other cells are lower accordingly.
 - The script keeps the source's variance update nc*var(xc) and the outcome sd 1.1 (Appendix J writes N(mean, 1.1)).
-- Verdict: reproduced with the source cutoff.
+- Verdict: all 16 rejection rates within tolerance with either cutoff; closest to the paper with the source cutoff.

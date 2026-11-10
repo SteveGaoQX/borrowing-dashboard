@@ -40,8 +40,10 @@ located it does not exist for the codebase.
 
 **We use: the five scripts in `code/`** (`local_status = saved`, `confirm_status = codebase confirmed`). They are
 simulation scripts that reproduce the paper's tables; they are not a platform engine. Reviewed on 2026-11-10 (own reading,
-full reruns on Rockfish, an independent Codex review against the paper): accepted as the reproduction of the paper. What
-each script changed from its source is in `code/SOURCE.md`; the comparison with the paper's tables is in `runs/`.
+full reruns on Rockfish, an independent Codex review against the paper): accepted as this row's reproduction scripts. The
+numbers agree with the paper in part (table below; the PESS is listed in `runs/` but has no acceptance rule), and the
+scripts depart from the paper's formulas in the places listed under "What the scripts decided". What each script changed
+from its source is in `code/SOURCE.md`.
 
 | table | script | result of the 2026-11-10 rerun |
 |---|---|---|
@@ -49,7 +51,7 @@ each script changed from its source is in `code/SOURCE.md`; the comparison with 
 | main text Table 1 (normal) | `normal_optimized.R` | all 16 within tolerance; EP1 identical, EP2 within 0.3 points |
 | SI Table 2 (covariates) | `normal_covariate_optimized.R` | with the source cutoff 0.912 all 16 within tolerance (0.2 points); with the script's calibrated cutoffs the type I error is about 4.5% |
 | main text Table 3 (several studies) | `multiple_optimized.R` | 15 of 16 within tolerance; the type I error is 4.34% / 4.40% against 5.18% / 5.37% (corrected variance update, recalibrated cutoffs) |
-| SI Table 1 (survival) | `survival_optimized.R` | the four congruent scenarios agree; the four incongruent ones do not (type I error 3.0% against 9.0%, power 59% against 72%): the recalibrated cutoff is 0.9708, the source's 0.922 |
+| SI Table 1 (survival) | `survival_optimized.R` | with the script's calibrated cutoff 0.9708 the four congruent scenarios agree and the four incongruent ones do not (type I error 3.0% against 9.0%, power 59% against 72%); with the source's 0.922 the incongruent ones agree and three of the four congruent ones do not (type I error 12.9% in scenario 1): the script's fixed historical sample is not the authors' |
 
 ## Where the method is fully specified (for the student who implements it)
 
@@ -111,7 +113,7 @@ prior is identical to Pan et al. 2017's calibrated power prior, row A8b).
 - Normal posterior: the mean gets the elastic prior N(mean(x_h), var(x_h) / (n_h g)) with the unbiased var(); the variance
   is updated with shape (n_c + 1) / 2, i.e. a prior proportional to v^(-3/2). The source's update uses n_c var(x_c) where
   the residual sum of squares is (n_c - 1) var(x_c): 4% too large at n_c = 25. `normal_optimized.R` and
-  `normal_covariate_optimized.R` keep the source formula (the paper's tables come from it); `multiple_optimized.R`
+  `normal_covariate_optimized.R` keep the source formula (with it they match the paper's tables); `multiple_optimized.R`
   corrects it by default. A platform engine must use the correct one.
 - Survival: no censoring (every observation is an event); one common g for all intervals; hazard priors Gamma with mean
   the historical estimate and variance 100, hazard ratio prior Gamma(0.01, 0.01); efficacy when P(HR > 1 | data) exceeds
@@ -127,8 +129,9 @@ The survival script handles uncensored data only.
 
 ## TODOs
 
-1. Done 2026-11-10 (Zhenyu's scripts, reviewed): binary Table 2 and normal Table 1 reproduced; survival SI Table 1 only
-   for the congruent scenarios (optional: find out why the incongruent ones differ, `runs/3_survival_si_table1`).
+1. Done 2026-11-10 (Zhenyu's scripts, reviewed): the rejection rates of binary Table 2 and normal Table 1 agree with the
+   paper; survival SI Table 1 only in part (`runs/3_survival_si_table1`; optional: an older msm `rpexp()` for the
+   historical sample).
 2. The two closed-form checks (g = 1 equals full pooling; the calibration solution hits C1 and C2) are not done.
 3. `smoke_test.R` is still the placeholder from before the code existed.
 4. Platform engine: not started, nobody assigned. It has to take the platform's data, use (n_c - 1) var(x_c), handle

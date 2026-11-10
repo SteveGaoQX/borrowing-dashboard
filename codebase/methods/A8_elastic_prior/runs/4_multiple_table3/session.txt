@@ -31,3 +31,9 @@ loaded via a namespace (and not attached):
 runtime_seconds 220.3
 
 cutoffs: {"cutoff_EMAP1": "0.91801", "cutoff_EMAP2": "0.92331"}
+
+from the run log:
+MAP mean and SD: 1.018 0.181 ; MAP PESS: 30.5241 
+Largest MAP Rhat: 1.001111 ; predictive draws: 30000 
+Variance update: normal-likelihood residual sum of squares 
+JAGS 4.3.2 (rjags::jags.version())
