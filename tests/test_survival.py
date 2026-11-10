@@ -349,6 +349,28 @@ def test_records_checks_keep_study_ids_as_text_and_compare_exposure_relatively(t
     assert any("current control disagrees" in e for e in records_issues(tiny, rec))
 
 
+def test_the_exchangeability_probability_has_a_slider():
+    """Steve 2026-11-10: the Results page varies SURV_EXNEX's ex_probability like the other sliders, although each value
+    is a JAGS fit of about a minute. The slider moves one number shared by every interval."""
+    from dynborrow.app import app
+    from dynborrow.engine.runner import expand_configurations
+    ds = _load(); K = len(ds["endpoint"]["time_breaks"]) - 1
+    assert app.sens_params("SURV_EXNEX", ds)["ex_probability"][:3] == (0.0, 1.0, 0.05)
+    base = {"config_id": "surv_exnex", "method_id": "SURV_EXNEX", "label": "Survival EXNEX", "params": {"ex_probability": 0.5}}
+    assert app.effective_param(base, "ex_probability", [], "survival") == 0.5
+    assert app.effective_param({**base, "params": {}}, "ex_probability", [], "survival") == 0.5          # register default
+    assert app.effective_param({**base, "params": {"ex_probability": [0.3] * K}}, "ex_probability", [], "survival") == 0.3
+    vec = {**base, "params": {"ex_probability": [0.2] + [0.6] * (K - 1)}}
+    assert app.effective_param(vec, "ex_probability", [], "survival") == [0.2] + [0.6] * (K - 1)
+    assert app.effective_param({"config_id": "s", "method_id": "SAM", "params": {"delta": 0.1}}, "delta", [], "binary") == 0.1
+    # the grid's rows sit at their own values; a base run with unequal per-interval values has no place on the axis
+    values = [0.0, 0.25, 1.0]
+    for b, expect in ((base, [0.0, 0.25, 0.5, 1.0]), (vec, [0.0, 0.25, 1.0])):
+        cfgs = expand_configurations({"configurations": [b], "sensitivity": [{"base_config_id": "surv_exnex", "param": "ex_probability", "values": values}]})
+        fake = [{"config_id": c["config_id"], "status": "ok"} for c in cfgs]
+        assert sorted(v for v, _ in app.sens_rows(b, "ex_probability", values, fake, "survival")) == expect
+
+
 def test_vector_sensitivity_values_get_safe_configuration_ids():
     """Codex review round 3: a per-interval vector in a sensitivity grid must not put brackets and commas into the
     configuration id (it names files and travels through Slurm's comma-separated --export)."""

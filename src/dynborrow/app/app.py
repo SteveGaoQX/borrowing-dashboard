@@ -46,7 +46,21 @@ DEFAULT_REQUESTS = {
 SENS_PARAMS = {"PP_FIXED": {"a0": (0.0, 1.0, 0.05, "discount a0")}, "RMAP": {"robust_weight": (0.0, 1.0, 0.05, "robust (vague) weight")},
                "SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")}, "TEST_THEN_POOL": {"alpha_test": (0.005, 0.3, 0.005, "test level alpha")},
                "DISCOUNT_PRIOR": {"alpha_max": (0.0, 1.0, 0.05, "alpha_max"), "weibull_scale": (0.05, 0.5, 0.005, "Weibull scale")},
-               "PSCL": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}, "PS_SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")}}
+               "PSCL": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}, "PS_SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")},
+               # one value for every interval; each value is a JAGS fit of about a minute (Steve 2026-11-10: slow is acceptable)
+               "SURV_EXNEX": {"ex_probability": (0.0, 1.0, 0.05, "exchangeability probability (all intervals)")}}
+
+
+def _is_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _one_number(v):
+    """A per-interval vector whose entries are all equal (SURV_EXNEX's ex_probability) is that number; any other vector
+    stays a list: it has no place on a slider's axis."""
+    if isinstance(v, (list, tuple)) and v and all(_is_number(x) for x in v) and len(set(v)) == 1:
+        return v[0]
+    return v
 
 
 def sens_params(method_id: str, ds: dict | None) -> dict:
@@ -64,13 +78,13 @@ def effective_param(cfg: dict, param: str, results: list[dict], endpoint: str | 
     current-control sd); None when none of these has it."""
     params = cfg.get("params") or {}
     if param in params:
-        return params[param]
+        return _one_number(params[param])
     try:
         full = REGISTER.validate_params(cfg["method_id"], params, endpoint)
     except Exception:
         full = {}
     if param in full:
-        return full[param]
+        return _one_number(full[param])
     r = next((r for r in results if r.get("config_id") == cfg["config_id"] and r.get("status") == "ok"), None)
     return (((r or {}).get("borrowing") or {}).get("conflict_diagnostics") or {}).get(param)
 
@@ -85,7 +99,7 @@ def sens_rows(base: dict, param: str, values, results: list[dict], endpoint: str
         if r["status"] != "ok" or c is None:
             continue
         v = effective_param(c, param, [r], endpoint)
-        if v is not None:
+        if _is_number(v):                     # a base run with unequal per-interval values is not on the axis
             rows.append((float(v), r))
     return rows
 OC_PATH = REPO_ROOT / "examples" / "oc_full" / "grid_v1" / "oc_summary.csv"
@@ -768,7 +782,7 @@ def server(input, output, session):
             return empty("Run a plan first", "Then pick a configuration and a parameter to vary here.")
         cands = _sens_candidates(rec, s.plan)
         if not cands:
-            return empty("No configuration with a slider parameter in this run", "Sliders exist for a0 (power prior), the robust weight (MAP), delta (SAM, PS-SAM), alpha (test-then-pool), alpha_max and the Weibull scale (discount prior), A (PSCL).")
+            return empty("No configuration with a slider parameter in this run", "Sliders exist for a0 (power prior), the robust weight (MAP), delta (SAM, PS-SAM), alpha (test-then-pool), alpha_max and the Weibull scale (discount prior), A (PSCL), the exchangeability probability (survival EXNEX).")
         return ui.layout_columns(
             ui.input_select("sens_cfg", "Configuration", choices={cid: f"{cid} · {c['method_id']}" for cid, c in cands.items()}),
             ui.output_ui("sens_param_ui"), ui.output_ui("sens_range_ui"),
@@ -794,6 +808,8 @@ def server(input, output, session):
     def _sens_values(c, prm, rng, n, base=None):
         """Grid values; `base` = the value the base configuration ran with (effective_param), which it runs with again."""
         lo, hi = float(rng[0]), float(rng[1]); n = int(n)
+        if not _is_number(base):              # e.g. unequal per-interval ex_probability: the base run stays off the grid
+            base = None
         vals = [lo + (hi - lo) * i / (n - 1) for i in range(n)] if n > 1 else [lo]
         spec = sens_params(c["method_id"], dataset())[prm]; nd = max(0, -int(f"{spec[2]:e}".split("e")[1])) + 1
         if base is not None:
@@ -829,7 +845,8 @@ def server(input, output, session):
                 sens_state["status"] = "failed"; sens_state["error"] = f"{type(e).__name__}: {e}"
 
         threading.Thread(target=target, daemon=True).start()
-        ui.notification_show(f"Sensitivity grid for {c['config_id']} over {prm}: {len(vals)} values; remote configurations queue on Rockfish.", duration=6)
+        slow = " Each SURV_EXNEX value is a JAGS fit of about a minute." if c["method_id"] == "SURV_EXNEX" else ""
+        ui.notification_show(f"Sensitivity grid for {c['config_id']} over {prm}: {len(vals)} values; remote configurations queue on Rockfish.{slow}", duration=6 if not slow else 12)
 
     @reactive.effect
     def _poll_sens():

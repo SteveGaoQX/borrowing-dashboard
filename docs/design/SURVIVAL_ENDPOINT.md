@@ -194,7 +194,9 @@ are steadier. A dashboard user who wants the ENE to the event should lengthen `m
 - Results: forest plots of the RMST difference and the control RMST (the synthetic truth when the run's t\* is the
   dataset's default), a card with the posterior survival curves of the control arm by method and the shared treatment
   arm, t\* and the log-HR label; the grid shows control RMST, RMST difference, prior ENE (borrowed) and borrowed events;
-  the a0 slider works as for the other endpoints.
+  the a0 slider works as for the other endpoints, and SURV_EXNEX's exchangeability probability has one too (one value
+  for every interval; each value is a JAGS fit of about a minute, on Rockfish when the app runs on the Mac. Steve,
+  2026-11-10: slow is acceptable as long as it can be called).
 
 ## Example
 
@@ -229,12 +231,15 @@ further substantive issues.
 - **PSKM** (psrwe, checklist B3, already validated): a covariate-aware route on records, frequentist; next in line.
 - **Conditional (covariate-adjusted) HR** and any covariate model; median survival (needs extrapolation beyond the last
   break, review §2.9(c)).
-- The other methods on survival (NPP, RMAP as a global robust MAP, SAM, commensurate, discount prior, test-then-pool,
-  PSCL, PS-SAM): each needs its own PWE formulation; Steve chose not to add a global rMAP for now.
+- The other methods on survival (RMAP as a global robust MAP, SAM, commensurate, discount prior, test-then-pool, PSCL,
+  PS-SAM): each needs its own PWE formulation. NPP was added on 2026-11-06 (Zhenyu Tan, reviewed 2026-11-10; section
+  above). Steve, 2026-10-27 and again 2026-11-10: survival offers only the per-interval robust version (SURV_EXNEX); a
+  global rMAP (one weight for the whole curve) or an AFT rMAP comes later if it is needed.
 - Operating characteristics for survival (`engines/R/80_simulate.R` is binary and continuous), with each method checked
-  against its own matching truth; the default t\* rule then has to be fixed per replicate.
+  against its own matching truth; the default t\* rule then has to be fixed per replicate. Steve, 2026-11-10: not as a
+  study of its own; one simulation that controls the type I error across all methods, once the methods are done.
 - ~~An LLM benchmark of the planning agent on survival requests~~: done 2026-10-28, `benchmark/requests_survival.yaml`
   (14 requests), 14/14 with planning-v0.8, and the explanation step on the example run (verified, 42 numbers); see
   docs/EVALUATION.md §3. (Before it, a two-request smoke on 2026-10-27.)
-- Per-(method, endpoint) MCP tools; the SURV_EXNEX ex_probability slider (each point is a ~1-minute JAGS run).
+- Per-(method, endpoint) MCP tools. (The SURV_EXNEX ex_probability slider was added on 2026-11-10, see Pages.)
 - Breaks are part of the dataset; choosing them (e.g. by event quantiles) is left to the analyst.
