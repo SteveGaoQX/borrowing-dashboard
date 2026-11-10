@@ -6,8 +6,9 @@ received on 2026-10-27 (SHA-256 `2761dd0771807d56b0f6f4506ea12552423a3b6193c52b0
 `SOURCE.md`. Its `MANIFEST.json` lists every file with a SHA-256: 79 of the 82 match; `README.md`, `SOURCE.md` and
 `00_交付说明_中文.md` were edited after she wrote the manifest (they are shorter than it says).
 
-It holds the R / JAGS package survborrowpaper 0.1.1 (source in `code/survborrowpaper/`, the built tarball, and the
-single-file copy `code/survival_general.R`), the Fiocco and lung examples, her verification runs, and the `status.json` she
+It holds the R / JAGS package survborrowpaper 0.1.1 (source in `code/survborrowpaper/`; the built tarball, whose files
+equal the source folder's apart from the fields `R CMD build` adds to `DESCRIPTION`; and the single-file copy
+`code/survival_general.R`), the Fiocco and lung examples, her verification runs, and the `status.json` she
 proposed for the checklist row (the checklist builder reads only `codebase/methods/*/status.json`, not this one).
 
 The platform uses only its JAGS core: `engines/R/26_survborrowpaper_core.R` (vendored on 2026-10-27; an optional treatment

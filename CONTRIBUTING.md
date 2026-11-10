@@ -62,8 +62,8 @@ git push --force-with-lease                 # 只对自己的分支这样做
 - Steve 这边把你的分支拉到 Rockfish，跑全套测试（包括 Stan 和 JAGS），自己核对，再让 Codex 审一遍；有问题在 PR 里留言，没问题就合进
   `main`。**合并由 Steve 这边做**：PR 要他批准才能合。
 - 一个 PR 只做一件事（一个方法的一个终点，或者一处修改），好审也好合。
-- 在 Rockfish 上跑东西的话：组里 `/scratch4` 的文件个数快到上限了（2026-11-10 是 97%），别整份复制仓库、别另装一整套 Python
-  环境，用完的输出及时删。
+- 在 Rockfish 上跑东西的话：组里 `/scratch4` 的文件个数快到上限了（2026-11-10 是 97%）。自己建 R 库（`rockfish/setup_env.slurm`）
+  会新建两万多个文件，先问 Steve；别另装一整套 Python 环境，用完的输出及时删。
 
 ## 3. 每次同步要更新什么
 

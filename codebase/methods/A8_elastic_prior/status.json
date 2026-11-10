@@ -33,7 +33,7 @@
     }
   ],
   "chosen": "codebase/methods/A8_elastic_prior/code/（Zhenyu Tan 的五个脚本）",
-  "chosen_reason": "目前唯一的实现：Zhenyu Tan（Prof. Xu 安排的本科生）2026-11-05 推送的五个脚本（提交 8764cc1）。按各文件开头的说明，它们是在论文附带的 R 代码上改写的：后验公式保持原样，另外做了加速、重新校准了有效性阈值，并修了原代码的几处问题（例如 survival 脚本里没有定义的 n0）。我们这边还没核对过。2026-09 到 10-19 的检索没有找到任何公开实现，那次检索的记录在 git 历史里（提交 3d78040 的这份文件）。",
+  "chosen_reason": "目前唯一的实现：Zhenyu Tan（Prof. Xu 安排的本科生）2026-11-05 推送的五个脚本（提交 8764cc1）。按各文件开头的说明，它们是在论文附带的 R 代码上改的，各个脚本改的地方不一样：binary 和带协变量的 normal 保留原来的公式，另外在零效应试验上校准了有效性阈值；normal 只是加速，公式和阈值 0.918 都没动；多个历史研究的脚本默认把方差更新从 nc·var(xc) 改成 (nc − 1)·var(xc)，这改变了后验（设 correct_variance <- FALSE 可以恢复原来的写法）；survival 修了原代码的两处问题（例如没有定义的 n0），模拟的事件时间不带删失。逐个文件的说明见 code/SOURCE.md。我们这边还没核对过。2026-09 到 10-19 的检索没有找到任何公开实现，那次检索的记录在 git 历史里（提交 3d78040 的这份文件）。",
   "local_status": "saved",
   "local_path": "codebase/methods/A8_elastic_prior/code/",
   "confirm_status": "not checked",
@@ -51,7 +51,7 @@
   "endpoint_gaps": {
     "binary": "有代码，还没核对：binary_calibrated.R（Zhenyu 2026-11-05）实现了两种 elastic function，EP1 是 logistic 形式，EP2 是阶梯函数，含校准步骤；还没接进平台，复现的数字也还没记进 runs/。方法本身在论文正文 §2.1 写全了（SI 附录 A 是 (q0, q1) 的网格搜索）。",
     "continuous": "有代码，还没核对：normal_optimized.R 是正态终点的 EP1 / EP2，normal_covariate_optimized.R 是带协变量的版本（EPC1 / EPC2）（Zhenyu 2026-11-05）；还没接进平台，数字也还没记进 runs/。方法在正文 §2.2 和 SI 附录 C、D 写全了。",
-    "survival": "有代码，还没核对：survival_optimized.R（Zhenyu 2026-11-05）是 SI 附录 E 的 PWE（分段指数）版本；文件开头写明修了原代码的两处问题、有效性阈值重新校准过，论文的数字还没有完全复现。论文没交代模拟里的删失（随访）机制，脚本里是怎么定的还要写进 README。",
+    "survival": "有代码，还没核对：survival_optimized.R（Zhenyu 2026-11-05）是 SI 附录 E 的 PWE（分段指数）版本；文件开头写明修了原代码的两处问题、有效性阈值重新校准过，论文的数字还没有完全复现。论文没交代模拟里的删失（随访）机制；脚本里模拟的事件时间不带删失（脚本里 log-rank 统计量那一段写明了），这一点要写进 README。",
     "count": "（第一版不做 count）论文没有定义 count 版本。SI 附录 E 的 gamma 构造可以直接类推到 gamma–Poisson，但必须先选一个 count 的一致性统计量。"
   },
   "todos": {

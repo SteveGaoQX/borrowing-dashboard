@@ -72,18 +72,22 @@ Claude Code CLI is logged in; `GEMINI_API_KEY` for the Gemini backend). Never co
    ```bash
    cd /scratch4/yxu70/$USER && git clone git@github.com:SteveGaoQX/borrowing-dashboard.git && cd borrowing-dashboard
    sbatch rockfish/setup_env.slurm      # builds your own R library with the cluster's R 4.4.1 and runs the tests (~45 min; log in rockfish/logs/)
+   # the group's /scratch4 file quota is nearly full (97% on 2026-11-10) and an R library is about 21,000 files: ask Steve first
    sbatch rockfish/run_tests.slurm      # later, after every git pull: must end with "0 failed, 0 errors"
    ```
 3. **Connect them.** In the laptop `.env`: `DYNBORROW_DEFAULT_SITE=rockfish`, `DYNBORROW_ROCKFISH_HOST=<your ssh alias>`,
    `DYNBORROW_ROCKFISH_PROJECT=/scratch4/yxu70/<user>/borrowing-dashboard`, `DYNBORROW_ROCKFISH_JOBS=/scratch4/yxu70/<user>/borrowing-jobs`.
    Engine runs from the dashboard or `scripts/` then execute on the cluster and come back with the Slurm job id in the provenance.
 
-Rules: code changes go through GitHub (branch, push, CI green, merge); on the cluster only `git pull`, never edit in place;
+Rules: code changes go through GitHub: claim the work in the checklist, then branch, push, open a pull request; Steve's
+side tests it on Rockfish, reviews it and merges (`main` is protected). The steps, what to update with each sync and how
+specific it has to be: `CONTRIBUTING.md` (in Chinese). On the cluster only `git pull`, never edit in place;
 `/scratch4/yxu70/qgao13/borrowing-dashboard` is Steve's laptop mirror, read-only for everyone else. Details: `rockfish/README.md`.
 
 ## Method collection (Lang Lang, Sijia Zhu)
 
-Start from `codebase/README.md` (the contract), `codebase/CHECKLIST.csv` (status per method, Yao Zhao's columns) and the
+Claim a row before starting (column 谁在做 of the checklist, `CONTRIBUTING.md`). Start from `codebase/README.md` (the
+contract), `codebase/CHECKLIST.csv` (status per method, Yao Zhao's columns) and the
 TODO list in each `codebase/methods/<row>/README.md`. Smoke tests run with `Rscript codebase/methods/<row>/smoke_test.R`
 (on the Mac without compiling anything; Stan-dependent rows on Rockfish under `rockfish/env.sh`). Nothing in
 `codebase/packages/` is edited by hand: it is a snapshot (`scripts/vendor_packages.py`).

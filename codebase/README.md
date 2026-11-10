@@ -65,7 +65,7 @@ needs compilation and cannot be confirmed here. The same `smoke_test.R` runs unc
 {
   "row_id": "A5", "slug": "rmap", "method_id": "RMAP", "name": "MAP / robust MAP",
   "endpoints_in_scope": ["binary", "continuous", "survival"],
-  "claims": [{"who": "Jiayue", "github": "zjy3535", "endpoints": ["binary"], "task": "…", "state": "进行中", "recorded": "2026-11-10", "where": "分支 jiayue/A8b-cpp-binary"}],
+  "claims": [{"who": "名字", "github": "GitHub 账号", "endpoints": ["survival"], "task": "…", "state": "进行中", "recorded": "2026-11-10", "where": "分支 名字/A5-简述"}],
   "codebase_links": [
     {"name": "RBesT", "kind": "cran", "version": "1.11-0", "url": "https://github.com/Novartis/RBesT", "endpoints": ["binary", "continuous", "count"], "note": "reference implementation"}
   ],
