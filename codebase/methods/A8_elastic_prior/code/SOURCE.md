@@ -18,7 +18,8 @@ paper). Accepted into the repository as this row's reproduction scripts; agreeme
 made to the pushed code is the cutoff switch in `normal_covariate_optimized.R` described above. Known and kept:
 
 - `normal_optimized.R` and `normal_covariate_optimized.R` keep the source's variance update `nc*var(xc)` (4% above the
-  residual sum of squares at nc = 25): with it they match the paper's tables; `multiple_optimized.R` corrects it.
+  residual sum of squares at nc = 25): with it their rejection rates are within tolerance of the paper's tables;
+  `multiple_optimized.R` corrects it.
 - The binary logistic version floors g at 0.01; the other scripts replace only an exact 0.
 - The Fisher combination in the covariate script drops p-values that are exactly 0, as `metap::sumlog` does.
 - The survival script treats every observation as an event (its simulated data are uncensored).

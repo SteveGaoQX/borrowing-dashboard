@@ -1,7 +1,9 @@
 # A8 Elastic prior — proposed validated reproducible runs (task 4): the paper's own simulation table rows
 
-Status 2026-11-10: Zhenyu Tan's scripts (`code/`, commit 8764cc1) were rerun in full on Rockfish and compared with every
-cell of the paper's tables. Each folder holds `expected.csv` (the paper), `actual*.csv` (the script's result table),
+Status 2026-11-10: Zhenyu Tan's scripts (`code/`, commit 8764cc1) were rerun in full on Rockfish and compared with the
+paper's tables: the rejection rates of the elastic methods (EP1 / EP2, EMAP1 / EMAP2, EPC1 / EPC2) in all eight scenarios,
+against the tolerance below; their PESS is listed without an acceptance rule. The comparator columns of the paper (NP, CP1,
+CP2, PP, the mixture priors) are not computed by the scripts. Each folder holds `expected.csv` (the paper), `actual*.csv` (the script's result table),
 `session*.txt` (R and package versions, cutoffs, run time) and `CHECK.md` (cell-by-cell differences against the tolerance).
 
 | folder | table | result |

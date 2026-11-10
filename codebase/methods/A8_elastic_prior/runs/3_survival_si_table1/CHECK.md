@@ -46,8 +46,8 @@ Result: 10 of 16 rejection rates within tolerance, 6 outside; largest difference
 ## Notes
 
 - With the script's calibrated cutoff (0.9708) scenarios 1 to 4 (history congruent with the current control) agree with the paper and scenarios 5 to 8 do not: type I error 3% where the paper has 9%, power 59% where the paper has 72%.
-- With the source's cutoff 0.922 it is the other way round: scenarios 5 to 8 return to the paper's numbers (8.4% against 9.0% / 8.8%; 74.4% / 74.7% against 72%), so there the difference comes from the cutoff; but the type I error in scenario 1 is 12.9% where the paper has 5.1%, and the power in scenarios 2 and 4 is too high.
-- So no single cutoff reproduces the whole table with this script's fixed historical sample: the sample (generated once per scenario) is not the one the authors had. The script's header attributes that to msm changing rpexp() in version 1.7; that was not verified here (these runs: msm 1.9).
+- With the source's cutoff 0.922 it is the other way round: scenarios 5 to 8 are within tolerance of the paper again (8.4% against 9.0% / 8.8%; 74.4% / 74.7% against 72%), so there the cutoff accounts for the difference; but the type I error in scenario 1 is 12.9% where the paper has 5.1%, and the power in scenarios 2 and 4 is too high.
+- So neither of the two cutoffs tried matches the whole table. A historical sample different from the authors' (it is generated once per scenario) is a possible explanation, not verified here; the script's header attributes it to msm changing rpexp() in version 1.7 (these runs: msm 1.9).
 - The cutoff 0.9708 and the 4.54% in scenario 1 equal the reference numbers in the script's header.
 - The simulated event times are not censored.
 - Verdict: formulas checked against SI Appendix E; the published numbers are reproduced only in part.

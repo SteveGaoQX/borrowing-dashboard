@@ -28,6 +28,6 @@ Cutoffs: cutoff = 0.918. R version 4.4.1, 141 s on one core.
 Result: all 16 rejection rates within tolerance; largest difference 0.30 points.
 ## Notes
 
-- The script keeps the source's cutoff 0.918 and its variance update nc*var(xc) (the residual sum of squares is (nc-1)*var(xc)); with it the script matches the paper's table to the printed digit (the original code is not in the repository, so whether the authors used it cannot be confirmed here).
+- The script keeps the source's cutoff 0.918 and its variance update nc*var(xc) (the residual sum of squares is (nc-1)*var(xc)); with it all 16 rejection rates are within tolerance and EP1 equals the printed rates (the original code is not in the repository, so whether the authors used it cannot be confirmed here).
 - Scenarios 3 to 8 shift the baseline historical sample; the source supplied scenarios 1 and 2.
 - Verdict: all 16 rejection rates within tolerance.
