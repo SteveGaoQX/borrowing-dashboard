@@ -1,0 +1,28 @@
+{
+  "schema_version": "survival-0.1",
+  "dataset_id": "simulated_controls_demo",
+  "endpoint": {
+    "type": "survival",
+    "name": "time_to_event",
+    "censoring": "right",
+    "time_unit": "years",
+    "population": "controls_only"
+  },
+  "target_study": "current",
+  "participant_level": {
+    "path": "example_ipd.csv",
+    "format": "csv",
+    "columns": {
+      "id": "id",
+      "study": "study",
+      "time": "time",
+      "status": "status"
+    },
+    "event_value": 1,
+    "censored_value": 0
+  },
+  "provenance": {
+    "source": "synthetic",
+    "notes": "Three historical studies, one target; illustrative settings, not a validated default."
+  }
+}

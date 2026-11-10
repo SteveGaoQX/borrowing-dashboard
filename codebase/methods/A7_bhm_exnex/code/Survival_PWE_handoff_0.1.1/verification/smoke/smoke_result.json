@@ -1,0 +1,397 @@
+{
+  "schema_version": "survival-0.1",
+  "config_id": "demo_map",
+  "method_id": "SURV_MAP",
+  "method_version": "0.1.1",
+  "status": "ok",
+  "engine": {
+    "name": "piecewise_exponential_JAGS",
+    "package": "survborrowpaper",
+    "package_version": "0.1.1",
+    "function": "engine_survival_map"
+  },
+  "warnings": [
+    "Development implementation; passing MCMC screening is not statistical validation.",
+    "Prior ELIR ENE, binary comparison metrics, treatment effects and full-pool anchors are not implemented."
+  ],
+  "provenance": {
+    "R_version": "R version 4.6.1 (2026-06-24)",
+    "package_versions": {
+      "rjags": "4.17",
+      "coda": "0.19.4.1",
+      "jsonlite": "2.0.0",
+      "digest": "0.6.39"
+    },
+    "timestamp": "2026-10-27T10:13:21-0400",
+    "executed_on": "local",
+    "data_hash": "sha256:14bfa834b42c954e2891b8089c62fa23ff594ed6fbe76c601edb0f1a5c3c847f",
+    "config_hash": "sha256:5017456678b437555de9d869d30db0fda4c9dc44b7c5b8700d051b83d90af69a",
+    "csv_hash": "sha256:76015f679aae9f4e7df619b8fa4d1a727228ccfe9efff747fb34a4ea1d3c32c4",
+    "hash_definition": "SHA256 of R-serialized descriptor plus CSV SHA256; configuration uses R serialization. Not dashboard canonical hashing.",
+    "seed": 501,
+    "n_draws": 160000,
+    "validation_status": "development_not_fully_validated",
+    "runtime_s": 2.902
+  },
+  "estimates": {
+    "time_unit": "years",
+    "control_survival": [
+      {
+        "time": 0.5,
+        "quantity": "P(T > t)",
+        "mean": 0.820879915579386,
+        "median": 0.823225888739445,
+        "sd": 0.0296553482277968,
+        "interval": {
+          "type": "credible",
+          "level": 0.95,
+          "lower": 0.754500348232123,
+          "upper": 0.873357272807067
+        },
+        "basis": "mcmc"
+      },
+      {
+        "time": 1,
+        "quantity": "P(T > t)",
+        "mean": 0.676652096765192,
+        "median": 0.676850108583788,
+        "sd": 0.0361947151749896,
+        "interval": {
+          "type": "credible",
+          "level": 0.95,
+          "lower": 0.603992608621842,
+          "upper": 0.748062384287791
+        },
+        "basis": "mcmc"
+      },
+      {
+        "time": 1.5,
+        "quantity": "P(T > t)",
+        "mean": 0.484420160902803,
+        "median": 0.48544201337872,
+        "sd": 0.0394364184369332,
+        "interval": {
+          "type": "credible",
+          "level": 0.95,
+          "lower": 0.403153921597368,
+          "upper": 0.559721139743946
+        },
+        "basis": "mcmc"
+      },
+      {
+        "time": 2,
+        "quantity": "P(T > t)",
+        "mean": 0.337648604174915,
+        "median": 0.337738719921119,
+        "sd": 0.0371316623917911,
+        "interval": {
+          "type": "credible",
+          "level": 0.95,
+          "lower": 0.263947172493718,
+          "upper": 0.410694902120566
+        },
+        "basis": "mcmc"
+      }
+    ],
+    "control_event_risk": [
+      {
+        "time": 0.5,
+        "quantity": "P(T <= t)",
+        "mean": 0.179120084420614,
+        "median": 0.176774111260555,
+        "sd": 0.0296553482277968,
+        "interval": {
+          "type": "credible",
+          "level": 0.95,
+          "lower": 0.126642727192933,
+          "upper": 0.245499651767877
+        },
+        "basis": "mcmc"
+      },
+      {
+        "time": 1,
+        "quantity": "P(T <= t)",
+        "mean": 0.323347903234808,
+        "median": 0.323149891416212,
+        "sd": 0.0361947151749896,
+        "interval": {
+          "type": "credible",
+          "level": 0.95,
+          "lower": 0.251937615712209,
+          "upper": 0.396007391378157
+        },
+        "basis": "mcmc"
+      },
+      {
+        "time": 1.5,
+        "quantity": "P(T <= t)",
+        "mean": 0.515579839097197,
+        "median": 0.51455798662128,
+        "sd": 0.0394364184369332,
+        "interval": {
+          "type": "credible",
+          "level": 0.95,
+          "lower": 0.440278860256055,
+          "upper": 0.596846078402632
+        },
+        "basis": "mcmc"
+      },
+      {
+        "time": 2,
+        "quantity": "P(T <= t)",
+        "mean": 0.662351395825085,
+        "median": 0.662261280078881,
+        "sd": 0.0371316623917911,
+        "interval": {
+          "type": "credible",
+          "level": 0.95,
+          "lower": 0.589305097879434,
+          "upper": 0.736052827506282
+        },
+        "basis": "mcmc"
+      }
+    ]
+  },
+  "decision_probabilities": [],
+  "borrowing": {
+    "prior_ess": [],
+    "weight": null,
+    "comparison": null,
+    "prior_description": "exchangeable MAC joint computation ; explicit hyperpriors saved in settings.",
+    "unavailable_metrics": [
+      "Binary Beta-mixture ELIR ESS and Box tails do not apply to this output.",
+      "No global informative-component weight is returned for interval-specific EXNEX."
+    ]
+  },
+  "diagnostics": {
+    "target": {
+      "status": "screen_passed_not_validation",
+      "parameters": [
+        {
+          "parameter": "mu.ex[1]",
+          "rhat": 1.00055587206636,
+          "ess": 9203.19096918916,
+          "mcse_mean": 0.0017843261498268,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "mu.ex[1]"
+        },
+        {
+          "parameter": "mu.ex[2]",
+          "rhat": 1.00137925348146,
+          "ess": 8658.07074247061,
+          "mcse_mean": 0.00183163367777653,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "mu.ex[2]"
+        },
+        {
+          "parameter": "mu.ex[3]",
+          "rhat": 1.00168913538155,
+          "ess": 9305.93667040271,
+          "mcse_mean": 0.0016560296618304,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "mu.ex[3]"
+        },
+        {
+          "parameter": "mu.ex[4]",
+          "rhat": 1.00011568145488,
+          "ess": 12222.6460015657,
+          "mcse_mean": 0.00163371765749886,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "mu.ex[4]"
+        },
+        {
+          "parameter": "mu.mean.ex",
+          "rhat": 1.00010473919678,
+          "ess": 34496.9100351241,
+          "mcse_mean": 0.00202567338692081,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "mu.mean.ex"
+        },
+        {
+          "parameter": "rho.ex[1]",
+          "rhat": 1.00023594715704,
+          "ess": 14332.1680893064,
+          "mcse_mean": 0.00261635317540335,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "rho.ex[1]"
+        },
+        {
+          "parameter": "rho.ex[2]",
+          "rhat": 1.000065611964,
+          "ess": 14554.4655526885,
+          "mcse_mean": 0.00256673872371297,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "rho.ex[2]"
+        },
+        {
+          "parameter": "rho.ex[3]",
+          "rhat": 1.00034317632439,
+          "ess": 16247.2300171767,
+          "mcse_mean": 0.00245610937985976,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "rho.ex[3]"
+        },
+        {
+          "parameter": "tau.study[1]",
+          "rhat": 1.00015620914699,
+          "ess": 7295.91154847054,
+          "mcse_mean": 0.00200267788622829,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "tau.study[1]"
+        },
+        {
+          "parameter": "tau.study[2]",
+          "rhat": 1.00050373429258,
+          "ess": 6646.32117520944,
+          "mcse_mean": 0.00199313930876467,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "tau.study[2]"
+        },
+        {
+          "parameter": "tau.study[3]",
+          "rhat": 1.00220625279502,
+          "ess": 6055.40275722901,
+          "mcse_mean": 0.00196962587283601,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "tau.study[3]"
+        },
+        {
+          "parameter": "tau.study[4]",
+          "rhat": 1.00033520381408,
+          "ess": 6593.2952700811,
+          "mcse_mean": 0.00199806305642238,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "tau.study[4]"
+        },
+        {
+          "parameter": "tau.time",
+          "rhat": 1.00040326272019,
+          "ess": 10371.5326641515,
+          "mcse_mean": 0.00203545808112178,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "tau.time"
+        },
+        {
+          "parameter": "theta.target[1]",
+          "rhat": 1.00001983814624,
+          "ess": 44072.7701418871,
+          "mcse_mean": 0.000867489394286419,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "theta.target[1]"
+        },
+        {
+          "parameter": "theta.target[2]",
+          "rhat": 1.00033449155655,
+          "ess": 20068.9933590895,
+          "mcse_mean": 0.00151310647686758,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "theta.target[2]"
+        },
+        {
+          "parameter": "theta.target[3]",
+          "rhat": 1.0003933840539,
+          "ess": 30507.2231801475,
+          "mcse_mean": 0.00103073736106467,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "theta.target[3]"
+        },
+        {
+          "parameter": "theta.target[4]",
+          "rhat": 1.00006373942671,
+          "ess": 40085.8214014305,
+          "mcse_mean": 0.00102744383112098,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "theta.target[4]"
+        },
+        {
+          "parameter": "w.ex",
+          "rhat": 1.00008791178785,
+          "ess": 28764.0654677052,
+          "mcse_mean": 0.00170991949195788,
+          "fixed_by_design": false,
+          "flag": false,
+          "_row": "w.ex"
+        }
+      ],
+      "indicator_switches": null,
+      "note": "Classical coda Rhat / spectral mean ESS / approximate MCSE; not rank-normalized split Rhat or tail ESS."
+    },
+    "historical": null,
+    "screen_passed": true
+  },
+  "settings": {
+    "prior": {
+      "Prior.mu.mean.ex": [0, 2],
+      "Prior.rho.ex": [0, 1],
+      "Prior.tau.study": [0, 0.5],
+      "Prior.tau.time": [-1.38629436111989, 0.707293],
+      "w1": 0,
+      "w2": 1
+    },
+    "nex": null,
+    "historical_prior": null,
+    "time_breaks": [0, 0.5, 1, 1.5, 2],
+    "evaluation_times": [0.5, 1, 1.5, 2],
+    "credible_level": 0.95,
+    "mcmc": {
+      "n_chains": 4,
+      "n_adapt": 3000,
+      "n_burnin": 15000,
+      "n_iter": 40000,
+      "thin": 1
+    },
+    "model_formulation": "exchangeable MAC joint computation"
+  },
+  "input_summary": {
+    "studies": ["H1", "H2", "H3", "current"],
+    "target_study": "current",
+    "K": 4,
+    "selection": {
+      "input_rows": 440,
+      "selected_rows": 440,
+      "excluded_by_arm": 0,
+      "data_type": "individual",
+      "mapping": {
+        "study": "study",
+        "time": "time",
+        "status": "status",
+        "id": "id",
+        "entry": null,
+        "arm": null,
+        "control_value": null,
+        "event_value": 1,
+        "censored_value": 0
+      }
+    },
+    "adapter_notes": {
+      "subjects": 440,
+      "administratively_censored": 0,
+      "delayed_entry": false,
+      "interval_convention": "(left,right]"
+    }
+  },
+  "executed_calls": [
+    {
+      "function_name": "fit_survival_borrowing",
+      "method": "MAP",
+      "seed": 501
+    }
+  ]
+}

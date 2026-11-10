@@ -1,0 +1,5 @@
+"interval","start","end","prior_ex_probability","posterior_ex_probability"
+1,0,0.5,0.5,0.41910625
+2,0.5,1,0.5,0.62253125
+3,1,1.5,0.5,0.55349375
+4,1.5,2,0.5,0.5977625

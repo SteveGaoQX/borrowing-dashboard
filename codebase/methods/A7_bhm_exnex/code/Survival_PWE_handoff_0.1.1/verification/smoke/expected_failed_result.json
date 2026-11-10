@@ -1,0 +1,26 @@
+{
+  "schema_version": "survival-0.1",
+  "config_id": "demo_map",
+  "method_id": "UNSUPPORTED",
+  "method_version": "0.1.1",
+  "status": "failed",
+  "engine": {
+    "name": "none",
+    "package": "survborrowpaper",
+    "package_version": "0.1.1"
+  },
+  "warnings": [],
+  "provenance": {
+    "R_version": "R version 4.6.1 (2026-06-24)",
+    "package_versions": {
+      "rjags": "4.17",
+      "coda": "0.19.4.1",
+      "jsonlite": "2.0.0",
+      "digest": "0.6.39"
+    },
+    "timestamp": "2026-10-27T10:13:34-0400",
+    "executed_on": "local",
+    "runtime_s": 0.000999999999999446
+  },
+  "error": "Unknown survival method_id"
+}

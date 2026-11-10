@@ -1,0 +1,16 @@
+Package: survborrowpaper
+Type: Package
+Title: Development Implementation of Piecewise Survival Historical Borrowing
+Version: 0.1.1
+Authors@R: person("Project", "Contributors", role = c("aut", "cre"), email = "maintainer@example.invalid")
+Description: Development implementation of piecewise exponential survival
+    historical borrowing using an exchangeable joint hierarchical model and
+    an interval-specific exchangeable/nonexchangeable mixture. Includes data
+    preparation, posterior summaries, diagnostics, and a standalone JSON
+    envelope adapter. Not a certified reproduction of every analysis in the
+    source paper and not compatible with a binary-only dashboard schema.
+License: file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: stats, utils, graphics, grDevices, rjags, coda, jsonlite, digest
+SystemRequirements: JAGS (>= 4.0.0)

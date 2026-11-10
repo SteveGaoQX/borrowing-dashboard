@@ -1,0 +1,7 @@
+Original reference SHA256: d7630675d0e7ae1d5b24c891c6795fdac126fd568e1d6542e7b21de3eb44a6b2
+Packaged core SHA256: ec0360779155561ee027bc84eca39c49f44b0b8e98968629be46052f027521c1
+Original source: prior user-provided 908-line survival_borrowing_paper.R.
+Reference bytes preserved in reference/original_core.R.txt.
+Packaging-only changes: escaped a print-label Unicode dash and normalized a comment dash; declared study as a known subset() NSE symbol separately.
+No JAGS model or numeric setting changed.
+Paper: https://arxiv.org/pdf/1908.07265

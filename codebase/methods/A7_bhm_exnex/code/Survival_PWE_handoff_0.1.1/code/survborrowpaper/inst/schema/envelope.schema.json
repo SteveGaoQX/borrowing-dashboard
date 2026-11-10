@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Standalone survival envelope",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "survival-0.1"
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "config_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method_id": {
+          "enum": [
+            "SURV_MAP",
+            "SURV_RMAP",
+            "SURV_STRAT"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "time_breaks": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 1
+            },
+            "prior": {
+              "type": "object",
+              "properties": {
+                "initial_mean": {
+                  "type": "number"
+                },
+                "initial_sd": {
+                  "type": "number"
+                },
+                "rho_mean": {
+                  "type": "number"
+                },
+                "rho_sd": {
+                  "type": "number"
+                },
+                "heterogeneity_sd": {
+                  "type": "number"
+                },
+                "time_log_mean": {
+                  "type": "number"
+                },
+                "time_log_sd": {
+                  "type": "number"
+                },
+                "discount": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "initial_mean",
+                "initial_sd",
+                "rho_mean",
+                "rho_sd",
+                "heterogeneity_sd",
+                "time_log_mean",
+                "time_log_sd"
+              ],
+              "additionalProperties": false
+            },
+            "nex": {
+              "type": "object",
+              "properties": {
+                "strategy": {
+                  "enum": [
+                    "explicit",
+                    "historical_mean"
+                  ]
+                },
+                "mean": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 1
+                    }
+                  ]
+                },
+                "sd": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 1
+                    }
+                  ]
+                },
+                "ex_probability": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 1
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "strategy",
+                "sd",
+                "ex_probability"
+              ],
+              "additionalProperties": false
+            },
+            "historical_prior": {
+              "type": "object",
+              "properties": {
+                "initial_mean": {
+                  "type": "number"
+                },
+                "initial_sd": {
+                  "type": "number"
+                },
+                "rho_mean": {
+                  "type": "number"
+                },
+                "rho_sd": {
+                  "type": "number"
+                },
+                "heterogeneity_sd": {
+                  "type": "number"
+                },
+                "time_log_mean": {
+                  "type": "number"
+                },
+                "time_log_sd": {
+                  "type": "number"
+                },
+                "discount": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "initial_mean",
+                "initial_sd",
+                "rho_mean",
+                "rho_sd",
+                "heterogeneity_sd",
+                "time_log_mean",
+                "time_log_sd"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "time_breaks",
+            "prior"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "config_id",
+        "method_id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "estimand": {
+      "type": "object",
+      "properties": {
+        "quantity": {
+          "const": "control_survival"
+        },
+        "evaluation_times": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "quantity",
+        "evaluation_times"
+      ],
+      "additionalProperties": false
+    },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "credible_level": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "mcmc": {
+          "type": "object",
+          "properties": {
+            "n_chains": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "n_adapt": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "n_burnin": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "n_iter": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "thin": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "seed",
+        "mcmc"
+      ],
+      "additionalProperties": false
+    },
+    "decision_rules": {
+      "type": "array",
+      "maxItems": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "config",
+    "estimand",
+    "execution"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,70 @@
+{
+  "schema": "local-handoff-status-proposal-1",
+  "date": "2026-10-27",
+  "package": "survborrowpaper",
+  "version": "0.1.1",
+  "status": "local_review_handoff",
+  "dashboard_ready": false,
+  "model_family": "PWE",
+  "implemented": [
+    "STRAT target-only",
+    "exchangeable MAP/MAC",
+    "interval-specific EXNEX (API name RMAP)",
+    "IPD and aggregate adapters",
+    "standalone JSON adapter"
+  ],
+  "not_implemented": [
+    "AFT",
+    "global-mixture robust MAP",
+    "treatment HR/RD/superiority",
+    "ELIR ENE",
+    "survival Box tail",
+    "full-pool comparison anchor"
+  ],
+  "verification": {
+    "fresh_R_session": true,
+    "new_package_library": true,
+    "same_host_with_existing_dependencies": true,
+    "independent_clean_machine": false,
+    "smoke_results": [
+      {
+        "file": "verification/smoke/expected_failed_result.json",
+        "status": "failed",
+        "target_screen": null,
+        "historical_screen": null,
+        "schema_valid": true
+      },
+      {
+        "file": "verification/smoke/smoke_result.json",
+        "status": "ok",
+        "target_screen": "screen_passed_not_validation",
+        "historical_screen": null,
+        "schema_valid": true
+      },
+      {
+        "file": "verification/smoke/smoke_rmap.result.json",
+        "status": "ok",
+        "target_screen": "screen_passed_not_validation",
+        "historical_screen": "screen_passed_not_validation",
+        "schema_valid": true
+      },
+      {
+        "file": "verification/smoke/smoke_strat.result.json",
+        "status": "ok",
+        "target_screen": "screen_passed_not_validation",
+        "historical_screen": null,
+        "schema_valid": true
+      }
+    ],
+    "previous_fiocco_and_lung_outputs_included": true,
+    "complete_statistical_validation": false
+  },
+  "pending": [
+    "Confirm A5/A7 registration with maintainer",
+    "Validate integration against current dashboard schema and hashing",
+    "Independent-machine install/run",
+    "Confirm source fidelity and author interval reporting",
+    "Confirm authorship and redistribution terms"
+  ],
+  "remote_repository_modified": false
+}

@@ -1,0 +1,60 @@
+{
+  "schema_version": "survival-0.1",
+  "config": {
+    "config_id": "demo_rmap",
+    "method_id": "SURV_RMAP",
+    "params": {
+      "time_breaks": [
+        0,
+        0.5,
+        1,
+        1.5,
+        2
+      ],
+      "prior": {
+        "initial_mean": 0,
+        "initial_sd": 2,
+        "rho_mean": 0,
+        "rho_sd": 1,
+        "heterogeneity_sd": 0.5,
+        "time_log_mean": -1.3862943611198906,
+        "time_log_sd": 0.707293
+      },
+      "nex": {
+        "strategy": "historical_mean",
+        "sd": 1,
+        "ex_probability": 0.5
+      },
+      "historical_prior": {
+        "initial_mean": 0,
+        "initial_sd": 2,
+        "rho_mean": 0,
+        "rho_sd": 1,
+        "heterogeneity_sd": 0.5,
+        "time_log_mean": -1.3862943611198906,
+        "time_log_sd": 0.707293
+      }
+    }
+  },
+  "estimand": {
+    "quantity": "control_survival",
+    "evaluation_times": [
+      0.5,
+      1,
+      1.5,
+      2
+    ]
+  },
+  "execution": {
+    "seed": 501,
+    "credible_level": 0.95,
+    "mcmc": {
+      "n_chains": 4,
+      "n_adapt": 3000,
+      "n_burnin": 15000,
+      "n_iter": 40000,
+      "thin": 1
+    }
+  },
+  "decision_rules": []
+}

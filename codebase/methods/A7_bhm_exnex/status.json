@@ -79,8 +79,8 @@
       "决定 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 BHM_EXNEX 的状态，它现在是 deferred（暂缓）。要定的是平台是否只在 Family B 场景里提供 EXNEX：Family B 指只有一个外部研究整体偏移（“被污染”）的冲突场景，只有 EXNEX 这类允许历史研究“脱离”整体的方法有对应机制，结果单独报告、不并入方法排名（review §T4）。决定写进 register 就算完成。"
     ]
   },
-  "updated": "2026-10-27",
-  "updated_by": "Claude（生存终点第一批接进 dashboard，2026-10-27）",
+  "updated": "2026-11-10",
+  "updated_by": "Claude 把 Jiayue 的 survborrowpaper 0.1.1 交付原样存进 code/（Steve 2026-11-10 要求同步到 GitHub）",
   "validation_by_endpoint": {
     "binary": "used, unchecked: OncoBayes2, bhmbasket and RBesT agree on the smoke example (no tolerance, no reference)",
     "continuous": "used, unchecked: RWD_lang two-group BHM (map.stan), in-house Stan, no reference check",
@@ -100,5 +100,5 @@
     }
   ],
   "own_project_summary": "用过，但只算弱证据，不算验证。RWD_lang 项目（2025 年和 Lang Lang 合作的 continuous hybrid-control 研究）里有一个自写的 Stan 两组 BHM（贝叶斯分层模型）：R/func/methods/map.stan 加 map_func.R::compute_map（提交 56a78e45，2025-04-28，作者 thepianistalex），试验和外部的截距可交换，beta0[2] ~ normal(mu, tau)，tau ~ cauchy(0, 1000)，只有一个外部来源，不是多研究 MAP（多个历史研究 meta 分析得到的预测先验）。它在实验 5、16、17、22-25 里用过，但从没和参考核对，评级 WEAK（跑过、未核对）。",
-  "notes": "另外有一个不分终点的缺口：目前找到的 EXNEX 实现都不能带协变量（OncoBayes2 里唯一的协变量是剂量）。带协变量的普通 BHM 是有的（hdbayes、historicalborrow、RBesT 的研究层面协变量），review 认为“EXNEX 带协变量”是一个真实的缺口。"
+  "notes": "另外有一个不分终点的缺口：目前找到的 EXNEX 实现都不能带协变量（OncoBayes2 里唯一的协变量是剂量）。带协变量的普通 BHM 是有的（hdbayes、historicalborrow、RBesT 的研究层面协变量），review 认为“EXNEX 带协变量”是一个真实的缺口。Jiayue 的整套交付（survborrowpaper 0.1.1 的源码、例子和她自己的核对记录）从 2026-11-10 起原样存在 code/Survival_PWE_handoff_0.1.1/，来源说明见 code/SOURCE.md；平台只用其中的 JAGS 核心（SURV_EXNEX）。"
 }

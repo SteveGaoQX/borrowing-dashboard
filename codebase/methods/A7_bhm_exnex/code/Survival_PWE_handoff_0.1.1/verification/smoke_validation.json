@@ -1,0 +1,30 @@
+[
+  {
+    "file": "verification/smoke/expected_failed_result.json",
+    "status": "failed",
+    "target_screen": null,
+    "historical_screen": null,
+    "schema_valid": true
+  },
+  {
+    "file": "verification/smoke/smoke_result.json",
+    "status": "ok",
+    "target_screen": "screen_passed_not_validation",
+    "historical_screen": null,
+    "schema_valid": true
+  },
+  {
+    "file": "verification/smoke/smoke_rmap.result.json",
+    "status": "ok",
+    "target_screen": "screen_passed_not_validation",
+    "historical_screen": "screen_passed_not_validation",
+    "schema_valid": true
+  },
+  {
+    "file": "verification/smoke/smoke_strat.result.json",
+    "status": "ok",
+    "target_screen": "screen_passed_not_validation",
+    "historical_screen": null,
+    "schema_valid": true
+  }
+]

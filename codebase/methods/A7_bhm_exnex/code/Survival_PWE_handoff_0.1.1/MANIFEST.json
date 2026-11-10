@@ -1,0 +1,415 @@
+{
+  "algorithm": "sha256",
+  "files": [
+    {
+      "path": "00_\u4ea4\u4ed8\u8bf4\u660e_\u4e2d\u6587.md",
+      "bytes": 1326,
+      "sha256": "ea8e3a902d2070aef586f282f64cfaeff0ffdfb06cdfc737e24b5a447118070f"
+    },
+    {
+      "path": "README.md",
+      "bytes": 4093,
+      "sha256": "45e396333414f7440898b99ed95b607bf9547d532e716255826cf1ba42fccc93"
+    },
+    {
+      "path": "SOURCE.md",
+      "bytes": 3031,
+      "sha256": "9441261c309f713f0480ad21e0709b68af2febde1ef481aa90c18d5a859401ba"
+    },
+    {
+      "path": "code/survborrowpaper/DESCRIPTION",
+      "bytes": 857,
+      "sha256": "772fdafcbd2f6d66d41b6b43b958c3bb2eedef6c4c18d10b4238edc9bb96b374"
+    },
+    {
+      "path": "code/survborrowpaper/LICENSE",
+      "bytes": 300,
+      "sha256": "6246dbd334149e09e9cc54ddf98a07f40f7fbbd9d755e49f6137e1f92d95975d"
+    },
+    {
+      "path": "code/survborrowpaper/NAMESPACE",
+      "bytes": 458,
+      "sha256": "dd7b9c9b580a7a680335f89f886a849d7db89e9a32291d11c814eee6c20458c3"
+    },
+    {
+      "path": "code/survborrowpaper/R/00_paper_core.R",
+      "bytes": 34471,
+      "sha256": "ec0360779155561ee027bc84eca39c49f44b0b8e98968629be46052f027521c1"
+    },
+    {
+      "path": "code/survborrowpaper/R/10_api.R",
+      "bytes": 8375,
+      "sha256": "196d015c2cd861bfd68e63578c6c7e99c136e04d51322383461f01ee16843a6c"
+    },
+    {
+      "path": "code/survborrowpaper/R/20_engine.R",
+      "bytes": 9930,
+      "sha256": "04ef8f83c776d49e302f508c33388ddf189264a21ec4ce80ead33e51ff176bba"
+    },
+    {
+      "path": "code/survborrowpaper/R/30_fiocco.R",
+      "bytes": 4834,
+      "sha256": "7b7308ef7188daf5ffb63771e4f367465ca406294b53240dd8b6073a96f5503c"
+    },
+    {
+      "path": "code/survborrowpaper/R/99_globals.R",
+      "bytes": 96,
+      "sha256": "4814aefc484bd0eabbb5b6a8a9aef98611e0b18f58cb8551a3ceca663fbdc425"
+    },
+    {
+      "path": "code/survborrowpaper/README.md",
+      "bytes": 1224,
+      "sha256": "8363b03c2382be092a0bd3a501dccd3a3ebd8cd9cd3e4af331489f5cfd693e1b"
+    },
+    {
+      "path": "code/survborrowpaper/inst/CORE_PROVENANCE.txt",
+      "bytes": 543,
+      "sha256": "2e15ea4f8674c29f3f7a44f692df96beacd51fa4c1420a93dd5daac422eddad0"
+    },
+    {
+      "path": "code/survborrowpaper/inst/examples/dataset.json",
+      "bytes": 662,
+      "sha256": "979dcc99d409fda39ad291b3f41560a9396745c79bd7d4ade37951e5fc903022"
+    },
+    {
+      "path": "code/survborrowpaper/inst/examples/envelope_map.json",
+      "bytes": 806,
+      "sha256": "dab0a7161c0f9b40ca26dbf0c1206dca478d22213c0daa3e5d8f6bc3ab71f808"
+    },
+    {
+      "path": "code/survborrowpaper/inst/examples/envelope_rmap.json",
+      "bytes": 1162,
+      "sha256": "61d912bf961951e3025c4b792feb21852ed3f6b0d256ea3a27fb78cd5adc75be"
+    },
+    {
+      "path": "code/survborrowpaper/inst/examples/envelope_strat.json",
+      "bytes": 810,
+      "sha256": "50053d5432270c96f81de8da552865831155afb30bfdba199d6ff432a23c1800"
+    },
+    {
+      "path": "code/survborrowpaper/inst/examples/example_ipd.csv",
+      "bytes": 13723,
+      "sha256": "76015f679aae9f4e7df619b8fa4d1a727228ccfe9efff747fb34a4ea1d3c32c4"
+    },
+    {
+      "path": "code/survborrowpaper/inst/examples/fiocco/Fiocco_aggregate.csv",
+      "bytes": 2342,
+      "sha256": "dbba88e5c218fd059b6cb0e92185271a2ef4c06fc22f1b09ec6e75e54b29eff6"
+    },
+    {
+      "path": "code/survborrowpaper/inst/reference/original_core.R.txt",
+      "bytes": 34470,
+      "sha256": "d7630675d0e7ae1d5b24c891c6795fdac126fd568e1d6542e7b21de3eb44a6b2"
+    },
+    {
+      "path": "code/survborrowpaper/inst/run_survival.R",
+      "bytes": 422,
+      "sha256": "06039fe951f5b2a0a3d6ca0e3388e93e3c6d742a7c7990716f3a0a9ee9efaf99"
+    },
+    {
+      "path": "code/survborrowpaper/inst/schema/dataset.schema.json",
+      "bytes": 2460,
+      "sha256": "abb2fab2264742b254a4ada8beec7493fd1b8ba4654f7bfcb7d2a97945563ac4"
+    },
+    {
+      "path": "code/survborrowpaper/inst/schema/envelope.schema.json",
+      "bytes": 6885,
+      "sha256": "e0f47aff0622790ed0ba88046700eef06ef39fe2ea81158166b2438f55fa7fac"
+    },
+    {
+      "path": "code/survborrowpaper/inst/schema/result.schema.json",
+      "bytes": 5922,
+      "sha256": "0cd07947b5638bf5e5c827b43b99034149fd0cd6ae6f9b5cf316c1986abaace5"
+    },
+    {
+      "path": "code/survborrowpaper/man/engine_survival_map.Rd",
+      "bytes": 962,
+      "sha256": "dd6fbcaf4c192468c582228e227ed2f425c7ea96a2ecfb79f8bce77f4552b966"
+    },
+    {
+      "path": "code/survborrowpaper/man/engine_survival_rmap.Rd",
+      "bytes": 980,
+      "sha256": "3fbf363cec9616a135840cd7c1eaba412b1103c4912524af0cba09d43f280010"
+    },
+    {
+      "path": "code/survborrowpaper/man/engine_survival_strat.Rd",
+      "bytes": 970,
+      "sha256": "485cc78991a019ac17245b621744a1a59a6ad6dbae404d6ee0689cb336516b51"
+    },
+    {
+      "path": "code/survborrowpaper/man/fiocco_paper_inputs.Rd",
+      "bytes": 677,
+      "sha256": "d3905bf3548ae58041283380ec142506753d5dfb68944b08d0fdd6e8de4a6da1"
+    },
+    {
+      "path": "code/survborrowpaper/man/fit_survival.Rd",
+      "bytes": 1585,
+      "sha256": "660c70ecfbbc04dcbf22d1fb3173872ddfadbc5fe71e981a4c3e68f232b7a494"
+    },
+    {
+      "path": "code/survborrowpaper/man/plot.survborrow_fit.Rd",
+      "bytes": 363,
+      "sha256": "8ffa57f12cce5c73e7fefb69805e1e77720f7c32fb91a8570f57863af560fe60"
+    },
+    {
+      "path": "code/survborrowpaper/man/prepare_survival.Rd",
+      "bytes": 1731,
+      "sha256": "aa08b389a909e5aa43e3ba485f75ea1f5e908bf40bb7ecc63bc0b46569cb0334"
+    },
+    {
+      "path": "code/survborrowpaper/man/print.paper_survival_fit.Rd",
+      "bytes": 287,
+      "sha256": "51a7e835ef75e8fefc9117c7df94bd8bcd01e1a6a0d3b5dfa0602aa349eaf1bb"
+    },
+    {
+      "path": "code/survborrowpaper/man/print.survborrow_fit.Rd",
+      "bytes": 367,
+      "sha256": "faa9520c1d9b98b2eadc620acb3642286a2a85cdfbc0717411fd81c45aee0389"
+    },
+    {
+      "path": "code/survborrowpaper/man/run_fiocco_package.Rd",
+      "bytes": 974,
+      "sha256": "3595eb838f73f6f6cc7eaff268974b6a327dac68ca83abb8aa2a297350ffb9c5"
+    },
+    {
+      "path": "code/survborrowpaper/man/run_survival_envelope.Rd",
+      "bytes": 883,
+      "sha256": "7b990a133cfc80adb816ef3fae49be099197bda4ad9fd73ab9ce7e6cce40b529"
+    },
+    {
+      "path": "code/survborrowpaper/man/summary.paper_survival_fit.Rd",
+      "bytes": 443,
+      "sha256": "42a04c9e3eb65556eb5bee943de70fb3294391dd528c4dc5fb4456385c6abde1"
+    },
+    {
+      "path": "code/survborrowpaper/man/summary.survborrow_fit.Rd",
+      "bytes": 550,
+      "sha256": "abd0f7ddfab26254fc4e0a7cf68ec40d85a7c690ab657120564409bc9a70ff3e"
+    },
+    {
+      "path": "code/survborrowpaper/man/survival_draws.Rd",
+      "bytes": 382,
+      "sha256": "a3123e30ddfa65cc2d41a7920425a84264c11174a60d218ec2447500b234e580"
+    },
+    {
+      "path": "code/survborrowpaper/man/survival_prior.Rd",
+      "bytes": 1477,
+      "sha256": "f35ef80f897b7f5853d8b1726d6f7ccf78a8edfb374f901cd8e89116cdc710e0"
+    },
+    {
+      "path": "code/survborrowpaper/tests/basic.R",
+      "bytes": 4952,
+      "sha256": "80abfff5a1476526b9cc0afc174f68ddb15564d36953e80e09a11c4225805fc1"
+    },
+    {
+      "path": "code/survborrowpaper_0.1.1.tar.gz",
+      "bytes": 42318,
+      "sha256": "7dc7f804e56450dd88803b6445e533e0ddb64f922a1ab2a88224ef8be383a750"
+    },
+    {
+      "path": "code/survival_general.R",
+      "bytes": 57834,
+      "sha256": "c0bcf29629f761e82d4193f04d78d0d3bdc955f2a697207161482c91d8de8188"
+    },
+    {
+      "path": "docs/INTERFACE.md",
+      "bytes": 3209,
+      "sha256": "e1ba96dac19266cccb696c240609559395274fb41381d3744f078a193079077f"
+    },
+    {
+      "path": "docs/RESULTS.md",
+      "bytes": 1470,
+      "sha256": "fdbd337281b98e14b0e5a0feb65a2c04b1856b0b52e8605ebfaef5c0f29bef4f"
+    },
+    {
+      "path": "docs/VERIFICATION.md",
+      "bytes": 2026,
+      "sha256": "b07bb09f40659f5b5d9be78b06369f8dd2f7fde5ed6f245c79d088b3a9dd68c1"
+    },
+    {
+      "path": "docs/package_vs_full.csv",
+      "bytes": 3812,
+      "sha256": "6a6942130dffc54b07d7a189b0a6649523995ae028a9dda051451ddeeeb600f6"
+    },
+    {
+      "path": "examples/01_Fiocco_package_demo_EN.R",
+      "bytes": 5053,
+      "sha256": "209ab0ec5fab8189ae4646480a00c1ea894428bc4136966964b7d6634bec61a2"
+    },
+    {
+      "path": "examples/02_Lung_IPD_package_demo_EN.R",
+      "bytes": 6254,
+      "sha256": "0aa9ed079e80686ceab3ded0b92c5c432e0a0fe81a6646908871371b901574e6"
+    },
+    {
+      "path": "examples/README_EN.md",
+      "bytes": 4049,
+      "sha256": "a902ef935ccb06e7aacb6c9cebfb387be24382112b20e15e16f9de31ed5d62c4"
+    },
+    {
+      "path": "examples/lung_raw.csv",
+      "bytes": 7252,
+      "sha256": "4045e3fee76936bb8bd9312243d7b81b36ed224a12800fcef12e8a361883cfb6"
+    },
+    {
+      "path": "status.json",
+      "bytes": 2122,
+      "sha256": "bf285cb4fa1cd5de6c830c3d82fedd39005e4a13fd45b0145d3c5935d235abaa"
+    },
+    {
+      "path": "verification/fiocco_previous_run/EXNEX_probabilities.csv",
+      "bytes": 347,
+      "sha256": "67ad93909437150dcececfe518b258ac865b45143b0f4d4edebb821df84825ac"
+    },
+    {
+      "path": "verification/fiocco_previous_run/Fiocco_input.csv",
+      "bytes": 2342,
+      "sha256": "dbba88e5c218fd059b6cb0e92185271a2ef4c06fc22f1b09ec6e75e54b29eff6"
+    },
+    {
+      "path": "verification/fiocco_previous_run/MCMC_diagnostics.csv",
+      "bytes": 11942,
+      "sha256": "d62cdff05f8a49a103c04596722f0647b6882ff2d4bb9bcd126a7851af8e0d4c"
+    },
+    {
+      "path": "verification/fiocco_previous_run/Table2_combined_vs_paper.csv",
+      "bytes": 1423,
+      "sha256": "eec5dc705dd8d94622c3035bab4dab10cb9c24504024ec6c7028d0cd4ee68fd4"
+    },
+    {
+      "path": "verification/fiocco_previous_run/Table2_full_audit.csv",
+      "bytes": 2981,
+      "sha256": "2bba6497255d1e12d7bda2d873c8123d5ab20d4e00621f10c434a2ff93bff89c"
+    },
+    {
+      "path": "verification/fiocco_previous_run/run_notes.txt",
+      "bytes": 1226,
+      "sha256": "2b7145f34f8e94fcd96abbd1fdaa874cef3279edc348173d7ec20aa44b850469"
+    },
+    {
+      "path": "verification/install.log",
+      "bytes": 515,
+      "sha256": "9023d999b62604cc40dddc0515c8ba1415a79fd77ba2b224e0cee96f1c1371c4"
+    },
+    {
+      "path": "verification/lung_previous_run/EXNEX_probabilities.csv",
+      "bytes": 166,
+      "sha256": "7bad7bee43427b9e33909c64a373dcdc8f35d4ceff006732a8bb8899b35ed0c8"
+    },
+    {
+      "path": "verification/lung_previous_run/EXNEX_survival.pdf",
+      "bytes": 6494,
+      "sha256": "f77564ca9a7d057c386d78c4e8df9d7a991bd5d037e8659bb60bc9c7a71a120b"
+    },
+    {
+      "path": "verification/lung_previous_run/aggregated_events_exposure.csv",
+      "bytes": 2622,
+      "sha256": "2517a529839d87432bc8b3e77e7700f65efba20bf0997c1bbbb8ac31ea2deeb2"
+    },
+    {
+      "path": "verification/lung_previous_run/clean_individual_input.csv",
+      "bytes": 7924,
+      "sha256": "85a15a7af43cd9265c353bf807a8d89cd9298e1ab710911466590abf99b895e1"
+    },
+    {
+      "path": "verification/lung_previous_run/diagnostic_status.csv",
+      "bytes": 196,
+      "sha256": "3416a2a8006e2c79856ca95cf8722c7187b061fc89db6b7faa042949a7f0e461"
+    },
+    {
+      "path": "verification/lung_previous_run/excluded_source_rows.csv",
+      "bytes": 133,
+      "sha256": "37f041d26cff237a872423f5a67f37642e792fed5a6f60092b47f79587965c13"
+    },
+    {
+      "path": "verification/lung_previous_run/sessionInfo.txt",
+      "bytes": 752,
+      "sha256": "194cf0f0e130598403cb991f53469f8d66487394e5d957ae1be657e3e9d580c4"
+    },
+    {
+      "path": "verification/lung_previous_run/survival_method_comparison.csv",
+      "bytes": 1731,
+      "sha256": "8b501469bc66f004779556a3d280c1f54d8d676f8e34e4f89abe83bdaa159b22"
+    },
+    {
+      "path": "verification/run_smoke.R",
+      "bytes": 894,
+      "sha256": "930535b64fd3ca76a51b75fe1ab991a14e0180cbc8d2b7e297405c00979fe367"
+    },
+    {
+      "path": "verification/smoke/dataset.json",
+      "bytes": 662,
+      "sha256": "979dcc99d409fda39ad291b3f41560a9396745c79bd7d4ade37951e5fc903022"
+    },
+    {
+      "path": "verification/smoke/envelope_map.json",
+      "bytes": 807,
+      "sha256": "8bccba56a7e320a7e3317861e4eb39e82d7ed307f9cbe815fa93a02a4467d536"
+    },
+    {
+      "path": "verification/smoke/envelope_rmap.json",
+      "bytes": 1163,
+      "sha256": "206de22b70915d10a41554db8c659c6152e20a482eb32de130067d44080d0442"
+    },
+    {
+      "path": "verification/smoke/envelope_strat.json",
+      "bytes": 811,
+      "sha256": "58149cfe6d294e9e679db7db3d8d60a17b8859a40fb136b19edcae52e749d55b"
+    },
+    {
+      "path": "verification/smoke/example_ipd.csv",
+      "bytes": 13723,
+      "sha256": "76015f679aae9f4e7df619b8fa4d1a727228ccfe9efff747fb34a4ea1d3c32c4"
+    },
+    {
+      "path": "verification/smoke/expected_failed_result.json",
+      "bytes": 627,
+      "sha256": "89bc87c5fe8f571a24b603f41d901c78c3d5117faedd1e6b50948409baf4f06f"
+    },
+    {
+      "path": "verification/smoke/sessionInfo.txt",
+      "bytes": 729,
+      "sha256": "d51e8e2aed4639dead09324d00e223e576d1ce9d89d06df063a03556bd644745"
+    },
+    {
+      "path": "verification/smoke/smoke_result.json",
+      "bytes": 11277,
+      "sha256": "17f643fd03f7289f5af1018908f661157543e12af61cfebf90658211076dda16"
+    },
+    {
+      "path": "verification/smoke/smoke_result.json.aggregated.csv",
+      "bytes": 598,
+      "sha256": "8fd1fcd8d3e5e4b7e35a8d1984612c7b94b28056f0afb01a050521bc9a091616"
+    },
+    {
+      "path": "verification/smoke/smoke_rmap.result.json",
+      "bytes": 20701,
+      "sha256": "d984bf9c9278f936e29f5f024ce49953f0d52b7bbcbd42510074c510d663ae0b"
+    },
+    {
+      "path": "verification/smoke/smoke_rmap.result.json.aggregated.csv",
+      "bytes": 598,
+      "sha256": "8fd1fcd8d3e5e4b7e35a8d1984612c7b94b28056f0afb01a050521bc9a091616"
+    },
+    {
+      "path": "verification/smoke/smoke_strat.result.json",
+      "bytes": 9084,
+      "sha256": "dd95144c1cfbc9146f0d151f47d77efcda1cae6dcfa46c77bdbfbdef65d3802e"
+    },
+    {
+      "path": "verification/smoke/smoke_strat.result.json.aggregated.csv",
+      "bytes": 598,
+      "sha256": "8fd1fcd8d3e5e4b7e35a8d1984612c7b94b28056f0afb01a050521bc9a091616"
+    },
+    {
+      "path": "verification/smoke_run.log",
+      "bytes": 111,
+      "sha256": "03bce6146a69389b0ebf0d26c901591fd163624a57f75f46d6e2e0b4945ec399"
+    },
+    {
+      "path": "verification/smoke_validation.json",
+      "bytes": 788,
+      "sha256": "e1aa23a324b1a90ca80f6a4443155ace44c23fcf5b6c077f306bb2233196d55d"
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Standalone survival dataset",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "survival-0.1"
+    },
+    "dataset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "endpoint": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "survival"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "censoring": {
+          "const": "right"
+        },
+        "time_unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "population": {
+          "const": "controls_only"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "censoring",
+        "time_unit",
+        "population"
+      ],
+      "additionalProperties": false
+    },
+    "target_study": {
+      "type": "string",
+      "minLength": 1
+    },
+    "participant_level": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "const": "csv"
+        },
+        "columns": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "study": {
+              "type": "string",
+              "minLength": 1
+            },
+            "time": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "type": "string",
+              "minLength": 1
+            },
+            "entry": {
+              "type": "string",
+              "minLength": 1
+            },
+            "arm": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "study",
+            "time",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        "event_value": {},
+        "censored_value": {},
+        "control_value": {}
+      },
+      "required": [
+        "path",
+        "format",
+        "columns",
+        "event_value",
+        "censored_value"
+      ],
+      "additionalProperties": false
+    },
+    "provenance": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset_id",
+    "endpoint",
+    "target_study",
+    "participant_level"
+  ],
+  "additionalProperties": false
+}
