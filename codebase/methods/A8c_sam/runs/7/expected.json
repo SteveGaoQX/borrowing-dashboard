@@ -1,0 +1,128 @@
+{
+  "source": "Yang et al. 2023 DOI10.1111/biom.13927; public PMC final-edited manuscript",
+  "table": "Table 2 Case 3",
+  "paper_replicates": 2000,
+  "tolerance": "3*sqrt(p_paper*(1-p_paper)/2000)",
+  "cells": [
+    {
+      "scenario": 3.1000000000000001,
+      "method": "SAM",
+      "paper": 0.050999999999999997
+    },
+    {
+      "scenario": 3.2000000000000002,
+      "method": "SAM",
+      "paper": 0.89300000000000002
+    },
+    {
+      "scenario": 3.2999999999999998,
+      "method": "SAM",
+      "paper": 0.88400000000000001
+    },
+    {
+      "scenario": 3.3999999999999999,
+      "method": "SAM",
+      "paper": 0.89000000000000001
+    },
+    {
+      "scenario": 3.5,
+      "method": "SAM",
+      "paper": 0.112
+    },
+    {
+      "scenario": 3.6000000000000001,
+      "method": "SAM",
+      "paper": 0.094
+    },
+    {
+      "scenario": 3.7000000000000002,
+      "method": "SAM",
+      "paper": 0.69399999999999995
+    },
+    {
+      "scenario": 3.7999999999999998,
+      "method": "SAM",
+      "paper": 0.70399999999999996
+    },
+    {
+      "scenario": 3.1000000000000001,
+      "method": "NP",
+      "paper": 0.050999999999999997
+    },
+    {
+      "scenario": 3.2000000000000002,
+      "method": "NP",
+      "paper": 0.70799999999999996
+    },
+    {
+      "scenario": 3.2999999999999998,
+      "method": "NP",
+      "paper": 0.70399999999999996
+    },
+    {
+      "scenario": 3.3999999999999999,
+      "method": "NP",
+      "paper": 0.70799999999999996
+    },
+    {
+      "scenario": 3.5,
+      "method": "NP",
+      "paper": 0.064000000000000001
+    },
+    {
+      "scenario": 3.6000000000000001,
+      "method": "NP",
+      "paper": 0.066000000000000003
+    },
+    {
+      "scenario": 3.7000000000000002,
+      "method": "NP",
+      "paper": 0.67800000000000005
+    },
+    {
+      "scenario": 3.7999999999999998,
+      "method": "NP",
+      "paper": 0.67200000000000004
+    },
+    {
+      "scenario": 3.1000000000000001,
+      "method": "rMAP",
+      "paper": 0.050000000000000003
+    },
+    {
+      "scenario": 3.2000000000000002,
+      "method": "rMAP",
+      "paper": 0.872
+    },
+    {
+      "scenario": 3.2999999999999998,
+      "method": "rMAP",
+      "paper": 0.85999999999999999
+    },
+    {
+      "scenario": 3.3999999999999999,
+      "method": "rMAP",
+      "paper": 0.874
+    },
+    {
+      "scenario": 3.5,
+      "method": "rMAP",
+      "paper": 0.14999999999999999
+    },
+    {
+      "scenario": 3.6000000000000001,
+      "method": "rMAP",
+      "paper": 0.13600000000000001
+    },
+    {
+      "scenario": 3.7000000000000002,
+      "method": "rMAP",
+      "paper": 0.58799999999999997
+    },
+    {
+      "scenario": 3.7999999999999998,
+      "method": "rMAP",
+      "paper": 0.59199999999999997
+    }
+  ]
+}

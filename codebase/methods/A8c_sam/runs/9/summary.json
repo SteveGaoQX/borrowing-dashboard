@@ -1,0 +1,9 @@
+{
+  "binary_SAM_paper": 8,
+  "continuous_SAM_paper": 24,
+  "seeded_vs_analytic": 32,
+  "seeded_vs_paper": 32,
+  "seeded_scenarios": 32,
+  "survival": "deferred",
+  "MDS1": "missing external inputs; not rerun"
+}

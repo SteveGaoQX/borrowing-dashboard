@@ -1,0 +1,411 @@
+{
+  "status": "SAM_PASS_WITH_LIMITATIONS",
+  "analytic_vs_paper": [
+    {
+      "endpoint": "continuous",
+      "scenario": 1.1000000000000001,
+      "method": "SAM",
+      "paper": 0.050999999999999997,
+      "analytic": 0.049999981941035797,
+      "difference": -0.0010000180589641999,
+      "paper_MCSE": 0.0049192987305102702,
+      "tolerance": 0.014757896191530799,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.2,
+      "method": "SAM",
+      "paper": 0.91000000000000003,
+      "analytic": 0.90047726263289996,
+      "difference": -0.0095227373671000794,
+      "paper_MCSE": 0.0063992187023104597,
+      "tolerance": 0.019197656106931402,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.3,
+      "method": "SAM",
+      "paper": 0.874,
+      "analytic": 0.87427260095286496,
+      "difference": 0.000272600952864965,
+      "paper_MCSE": 0.0074203773488954001,
+      "tolerance": 0.022261132046686199,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.3999999999999999,
+      "method": "SAM",
+      "paper": 0.89800000000000002,
+      "analytic": 0.88960306935425004,
+      "difference": -0.0083969306457499799,
+      "paper_MCSE": 0.00676742196113114,
+      "tolerance": 0.0203022658833934,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.5,
+      "method": "SAM",
+      "paper": 0.070000000000000007,
+      "analytic": 0.072882045563524303,
+      "difference": 0.0028820455635242999,
+      "paper_MCSE": 0.00570526073023837,
+      "tolerance": 0.017115782190715099,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.6000000000000001,
+      "method": "SAM",
+      "paper": 0.14000000000000001,
+      "analytic": 0.15068238880684201,
+      "difference": 0.010682388806842,
+      "paper_MCSE": 0.0077588658965083296,
+      "tolerance": 0.023276597689524999,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.7,
+      "method": "SAM",
+      "paper": 0.65200000000000002,
+      "analytic": 0.66179812759699397,
+      "difference": 0.0097981275969939406,
+      "paper_MCSE": 0.010651197115817501,
+      "tolerance": 0.031953591347452598,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.8,
+      "method": "SAM",
+      "paper": 0.72599999999999998,
+      "analytic": 0.73082572527108103,
+      "difference": 0.0048257252710810503,
+      "paper_MCSE": 0.0099730637218459605,
+      "tolerance": 0.029919191165537901,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.1000000000000001,
+      "method": "NP",
+      "paper": 0.050999999999999997,
+      "analytic": 0.049999999984468503,
+      "difference": -0.00100000001553149,
+      "paper_MCSE": 0.0049192987305102702,
+      "tolerance": 0.014757896191530799,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.2,
+      "method": "NP",
+      "paper": 0.71199999999999997,
+      "analytic": 0.69829061976385298,
+      "difference": -0.013709380236147,
+      "paper_MCSE": 0.010125611092669899,
+      "tolerance": 0.030376833278009701,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.3,
+      "method": "NP",
+      "paper": 0.71199999999999997,
+      "analytic": 0.69793330046787705,
+      "difference": -0.0140666995321229,
+      "paper_MCSE": 0.010125611092669899,
+      "tolerance": 0.030376833278009701,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.3999999999999999,
+      "method": "NP",
+      "paper": 0.71199999999999997,
+      "analytic": 0.698647748878649,
+      "difference": -0.013352251121350999,
+      "paper_MCSE": 0.010125611092669899,
+      "tolerance": 0.030376833278009701,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.5,
+      "method": "NP",
+      "paper": 0.045999999999999999,
+      "analytic": 0.050958464181859599,
+      "difference": 0.0049584641818596004,
+      "paper_MCSE": 0.0046842288586276398,
+      "tolerance": 0.0140526865758829,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.6000000000000001,
+      "method": "NP",
+      "paper": 0.045999999999999999,
+      "analytic": 0.050637364224247999,
+      "difference": 0.0046373642242480001,
+      "paper_MCSE": 0.0046842288586276398,
+      "tolerance": 0.0140526865758829,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.7,
+      "method": "NP",
+      "paper": 0.70899999999999996,
+      "analytic": 0.69614386097175496,
+      "difference": -0.012856139028244999,
+      "paper_MCSE": 0.0101567465263243,
+      "tolerance": 0.0304702395789728,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.8,
+      "method": "NP",
+      "paper": 0.70799999999999996,
+      "analytic": 0.69506793307144299,
+      "difference": -0.012932066928556999,
+      "paper_MCSE": 0.010167005458836,
+      "tolerance": 0.0305010163765079,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.1000000000000001,
+      "method": "rMAP",
+      "paper": 0.050000000000000003,
+      "analytic": 0.049999999706614499,
+      "difference": -2.9338550339153002e-10,
+      "paper_MCSE": 0.0048733971724044802,
+      "tolerance": 0.0146201915172134,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.2,
+      "method": "rMAP",
+      "paper": 0.92200000000000004,
+      "analytic": 0.922957488548662,
+      "difference": 0.00095748854866195597,
+      "paper_MCSE": 0.0059964989785707403,
+      "tolerance": 0.017989496935712199,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.3,
+      "method": "rMAP",
+      "paper": 0.89200000000000002,
+      "analytic": 0.88930403656266399,
+      "difference": -0.0026959634373360198,
+      "paper_MCSE": 0.0069403169956422,
+      "tolerance": 0.020820950986926601,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.3999999999999999,
+      "method": "rMAP",
+      "paper": 0.93200000000000005,
+      "analytic": 0.93183763209167103,
+      "difference": -0.00016236790832902,
+      "paper_MCSE": 0.0056292095359828298,
+      "tolerance": 0.016887628607948499,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.5,
+      "method": "rMAP",
+      "paper": 0.13400000000000001,
+      "analytic": 0.130015796428022,
+      "difference": -0.0039842035719780096,
+      "paper_MCSE": 0.0076172173396851402,
+      "tolerance": 0.0228516520190554,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.6000000000000001,
+      "method": "rMAP",
+      "paper": 0.251,
+      "analytic": 0.23935046366892501,
+      "difference": -0.011649536331074999,
+      "paper_MCSE": 0.0096953339292672105,
+      "tolerance": 0.029086001787801598,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.7,
+      "method": "rMAP",
+      "paper": 0.53200000000000003,
+      "analytic": 0.50612316332918705,
+      "difference": -0.025876836670812999,
+      "paper_MCSE": 0.0111574190563947,
+      "tolerance": 0.0334722571691842,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.8,
+      "method": "rMAP",
+      "paper": 0.61699999999999999,
+      "analytic": 0.59719265566824098,
+      "difference": -0.019807344331759,
+      "paper_MCSE": 0.010869935602385101,
+      "tolerance": 0.032609806807155403,
+      "pass": true
+    }
+  ],
+  "seeded_simulation_vs_reference": [
+    {
+      "endpoint": "continuous",
+      "scenario": 1.1000000000000001,
+      "simulated": 0.045499999999999999,
+      "analytic": 0.049999981941035797,
+      "paper": 0.050999999999999997,
+      "simulation_MCSE": 0.0046599222096511397,
+      "tolerance_vs_analytic": 0.0146201890159188,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.020328044052490599,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.2,
+      "simulated": 0.88600000000000001,
+      "analytic": 0.90047726263289996,
+      "paper": 0.91000000000000003,
+      "simulation_MCSE": 0.0071064759198916604,
+      "tolerance_vs_analytic": 0.020081853239013198,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.0286891617165786,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.3,
+      "simulated": 0.871,
+      "analytic": 0.87427260095286496,
+      "paper": 0.874,
+      "simulation_MCSE": 0.0074952985264097396,
+      "tolerance_vs_analytic": 0.0222405056325592,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.031641325825571803,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.3999999999999999,
+      "simulated": 0.89000000000000001,
+      "analytic": 0.88960306935425004,
+      "paper": 0.89800000000000002,
+      "simulation_MCSE": 0.0069964276598847202,
+      "tolerance_vs_analytic": 0.0210224289170843,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.029201575299973099,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.5,
+      "simulated": 0.078,
+      "analytic": 0.072882045563524303,
+      "paper": 0.070000000000000007,
+      "simulation_MCSE": 0.0059964989785707499,
+      "tolerance_vs_analytic": 0.017437492322320999,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.024830867886564099,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.6000000000000001,
+      "simulated": 0.15049999999999999,
+      "analytic": 0.15068238880684201,
+      "paper": 0.14000000000000001,
+      "simulation_MCSE": 0.0079953033088182492,
+      "tolerance_vs_analytic": 0.023997863015201501,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.033423403103215003,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.7,
+      "simulated": 0.65900000000000003,
+      "analytic": 0.66179812759699397,
+      "paper": 0.65200000000000002,
+      "simulation_MCSE": 0.0105999764150681,
+      "tolerance_vs_analytic": 0.031736353706396103,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.0450806776790234,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 1.8,
+      "simulated": 0.71250000000000002,
+      "analytic": 0.73082572527108103,
+      "paper": 0.72599999999999998,
+      "simulation_MCSE": 0.010120369311443099,
+      "tolerance_vs_analytic": 0.029752944064224299,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.042625753659026398,
+      "pass_vs_paper": true
+    }
+  ],
+  "calibrations": {
+    "SAM": {
+      "cutoff": 0.93495535632705173,
+      "objective": -1.8058964185163617e-08,
+      "target": 0.050000000000000003,
+      "method": "SAM",
+      "alternative": "greater",
+      "margin": 0,
+      "theta": 0,
+      "theta.t": 0,
+      "interval": [
+        0.5,
+        0.999
+      ]
+    },
+    "NP": {
+      "cutoff": 0.94959653791691567,
+      "objective": -1.5531458064099724e-11,
+      "target": 0.050000000000000003,
+      "method": "NP",
+      "alternative": "greater",
+      "margin": 0,
+      "theta": 0,
+      "theta.t": 0,
+      "interval": [
+        0.5,
+        0.999
+      ]
+    },
+    "rMAP": {
+      "cutoff": 0.92268122036255906,
+      "objective": -2.9338551033042393e-10,
+      "target": 0.050000000000000003,
+      "method": "rMAP",
+      "alternative": "greater",
+      "margin": 0,
+      "theta": 0,
+      "theta.t": 0,
+      "interval": [
+        0.5,
+        0.999
+      ]
+    }
+  }
+}

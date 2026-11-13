@@ -1,0 +1,61 @@
+{
+  "source": "Independent likelihood/conjugate formulas; original platform inputs",
+  "tolerance": [1e-10, 1e-08],
+  "values": [
+    {
+      "case": "44",
+      "parameter": "weight",
+      "expected": 0.69738333623586501
+    },
+    {
+      "case": "44",
+      "parameter": "post_mean",
+      "expected": -48.061974961513698
+    },
+    {
+      "case": "44",
+      "parameter": "post_SD",
+      "expected": 8.2309384329760196
+    },
+    {
+      "case": "44",
+      "parameter": "independent_mean",
+      "expected": -48.061974961513698
+    },
+    {
+      "case": "44",
+      "parameter": "independent_SD",
+      "expected": 8.2309384329760409
+    },
+    {
+      "case": "10",
+      "parameter": "weight",
+      "expected": 0.33400441485718901
+    },
+    {
+      "case": "10",
+      "parameter": "post_mean",
+      "expected": -52.811821770643597
+    },
+    {
+      "case": "10",
+      "parameter": "post_SD",
+      "expected": 12.401800341067601
+    },
+    {
+      "case": "10",
+      "parameter": "independent_mean",
+      "expected": -52.811821770643597
+    },
+    {
+      "case": "10",
+      "parameter": "independent_SD",
+      "expected": 12.401800341067601
+    },
+    {
+      "case": "raw_vs_summary",
+      "parameter": "weight",
+      "expected": 0.32588449165495798
+    }
+  ]
+}

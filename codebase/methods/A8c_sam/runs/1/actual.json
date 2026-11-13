@@ -1,0 +1,85 @@
+{
+  "status": "PASS",
+  "comparison": [
+    {
+      "run": "1_binary_weight",
+      "case": "0_0.15",
+      "parameter": "weight",
+      "actual": 0.0012123613159001701,
+      "expected": 0.0012123613159001701,
+      "difference": 4.3368086899420197e-19,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "1_binary_weight",
+      "case": "0_0.9",
+      "parameter": "weight",
+      "actual": 2.7091555531220201e-07,
+      "expected": 2.7091555531220201e-07,
+      "difference": 1.5881867761018098e-22,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "1_binary_weight",
+      "case": "3_0.15",
+      "parameter": "weight",
+      "actual": 0.0095527098916800297,
+      "expected": 0.0095527098916800297,
+      "difference": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "1_binary_weight",
+      "case": "3_0.9",
+      "parameter": "weight",
+      "actual": 0.073918148766296807,
+      "expected": 0.073918148766296807,
+      "difference": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "1_binary_weight",
+      "case": "12_0.15",
+      "parameter": "weight",
+      "actual": 0.80098955107411596,
+      "expected": 0.80098955107411596,
+      "difference": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "1_binary_weight",
+      "case": "12_0.9",
+      "parameter": "weight",
+      "actual": 1,
+      "expected": 1,
+      "difference": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "1_binary_weight",
+      "case": "30_0.15",
+      "parameter": "weight",
+      "actual": 7.3829816836170305e-05,
+      "expected": 7.3829816836170102e-05,
+      "difference": 1.0842021724855e-19,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "1_binary_weight",
+      "case": "30_0.9",
+      "parameter": "weight",
+      "actual": 1.8049065076595798e-12,
+      "expected": 1.8049065076595798e-12,
+      "difference": 2.8272774843121099e-27,
+      "tolerance": 1e-10,
+      "pass": true
+    }
+  ]
+}

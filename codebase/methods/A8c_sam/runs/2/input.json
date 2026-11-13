@@ -1,0 +1,202 @@
+{
+  "0_0.15": {
+    "dataset": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 0,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.15
+  },
+  "0_0.9": {
+    "dataset": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 0,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.9
+  },
+  "3_0.15": {
+    "dataset": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 3,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.15
+  },
+  "3_0.9": {
+    "dataset": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 3,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.9
+  },
+  "12_0.15": {
+    "dataset": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 12,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.15
+  },
+  "12_0.9": {
+    "dataset": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 12,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.9
+  },
+  "30_0.15": {
+    "dataset": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 30,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.15
+  },
+  "30_0.9": {
+    "dataset": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 30,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.9
+  }
+}

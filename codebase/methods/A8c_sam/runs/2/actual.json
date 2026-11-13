@@ -1,0 +1,325 @@
+{
+  "status": "PASS",
+  "comparison": [
+    {
+      "run": "2_binary_posterior",
+      "case": "0_0.15",
+      "parameter": "mean",
+      "actual": 0.031250020883351,
+      "expected": 0.031250020883351,
+      "difference": -6.9388939039072299e-18,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "0_0.15",
+      "parameter": "lower",
+      "actual": 0.00081637013364905999,
+      "expected": 0.00081637013364905902,
+      "difference": 8.6736173798840393e-19,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "0_0.15",
+      "parameter": "upper",
+      "actual": 0.11218883041849,
+      "expected": 0.11218883041849,
+      "difference": 6.9388939039072308e-17,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "0_0.15",
+      "parameter": "posterior_weight",
+      "actual": 7.4755317380770197e-08,
+      "expected": 7.4755317500395006e-08,
+      "difference": -1.1962476907483001e-16,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "0_0.9",
+      "parameter": "mean",
+      "actual": 0.031250000004661001,
+      "expected": 0.031250000004661001,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "0_0.9",
+      "parameter": "lower",
+      "actual": 0.00081637007188096696,
+      "expected": 0.00081637007188096599,
+      "difference": 4.3368086899420197e-19,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "0_0.9",
+      "parameter": "upper",
+      "actual": 0.112188746941005,
+      "expected": 0.112188746941005,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "0_0.9",
+      "parameter": "posterior_weight",
+      "actual": 1.6684875703276699e-11,
+      "expected": 1.66846565290682e-11,
+      "difference": 2.1917420854779501e-16,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "3_0.15",
+      "parameter": "mean",
+      "actual": 0.12505276423373701,
+      "expected": 0.12505276423373701,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "3_0.15",
+      "parameter": "lower",
+      "actual": 0.036304516411896401,
+      "expected": 0.036304516411896401,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "3_0.15",
+      "parameter": "upper",
+      "actual": 0.257886643908252,
+      "expected": 0.257886643908252,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "3_0.15",
+      "parameter": "posterior_weight",
+      "actual": 0.00025326832193561799,
+      "expected": 0.00025326832193557999,
+      "difference": 3.83807569059869e-17,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "3_0.9",
+      "parameter": "mean",
+      "actual": 0.12543585956367201,
+      "expected": 0.12543585956367201,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "3_0.9",
+      "parameter": "lower",
+      "actual": 0.0363252711197855,
+      "expected": 0.0363252711197855,
+      "difference": 6.9388939039072299e-18,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "3_0.9",
+      "parameter": "upper",
+      "actual": 0.260494129066562,
+      "expected": 0.260494129066562,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "3_0.9",
+      "parameter": "posterior_weight",
+      "actual": 0.0020921259056251298,
+      "expected": 0.0020921259056251801,
+      "difference": -4.9873299934333204e-17,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "12_0.15",
+      "parameter": "mean",
+      "actual": 0.40179116299491702,
+      "expected": 0.40179116299491702,
+      "difference": -5.5511151231257802e-17,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "12_0.15",
+      "parameter": "lower",
+      "actual": 0.31405145631251802,
+      "expected": 0.31405145631251802,
+      "difference": -4.4408920985006301e-16,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "12_0.15",
+      "parameter": "upper",
+      "actual": 0.49333462004374001,
+      "expected": 0.49333462004270001,
+      "difference": 1.03983488486392e-12,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "12_0.15",
+      "parameter": "posterior_weight",
+      "actual": 0.94170637547352198,
+      "expected": 0.94170637547352598,
+      "difference": -4.10782519111308e-15,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "12_0.9",
+      "parameter": "mean",
+      "actual": 0.40151515151515199,
+      "expected": 0.40151515151515199,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "12_0.9",
+      "parameter": "lower",
+      "actual": 0.31976226009974001,
+      "expected": 0.31976226008977499,
+      "difference": 9.9641961348595503e-12,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "12_0.9",
+      "parameter": "upper",
+      "actual": 0.48609558028302402,
+      "expected": 0.48609558028252398,
+      "difference": 5.0021098374486398e-13,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "12_0.9",
+      "parameter": "posterior_weight",
+      "actual": 1,
+      "expected": 1,
+      "difference": -1.11022302462516e-16,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "30_0.15",
+      "parameter": "mean",
+      "actual": 0.96874999999983902,
+      "expected": 0.96874999999983902,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "30_0.15",
+      "parameter": "lower",
+      "actual": 0.88781125307721198,
+      "expected": 0.88781125307721198,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "30_0.15",
+      "parameter": "upper",
+      "actual": 0.99918362992813203,
+      "expected": 0.99918362992813203,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "30_0.15",
+      "parameter": "posterior_weight",
+      "actual": 3.7392311469375298e-13,
+      "expected": 3.7389193220765799e-13,
+      "difference": 3.1182486094224399e-17,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "30_0.9",
+      "parameter": "mean",
+      "actual": 0.96875,
+      "expected": 0.96875,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "30_0.9",
+      "parameter": "lower",
+      "actual": 0.88781125307762998,
+      "expected": 0.88781125307762998,
+      "difference": 1.11022302462516e-16,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "30_0.9",
+      "parameter": "upper",
+      "actual": 0.99918362992813303,
+      "expected": 0.99918362992813303,
+      "difference": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "run": "2_binary_posterior",
+      "case": "30_0.9",
+      "parameter": "posterior_weight",
+      "actual": 0,
+      "expected": 9.139805395828531e-21,
+      "difference": -9.139805395828531e-21,
+      "tolerance": 1e-08,
+      "pass": true
+    }
+  ]
+}

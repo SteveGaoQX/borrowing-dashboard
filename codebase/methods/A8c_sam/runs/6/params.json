@@ -1,0 +1,11 @@
+{
+  "delta": 1.5,
+  "variance": "known sigma=3",
+  "historical_mean": 0,
+  "informative_SD": 0.3872983346207417,
+  "vague_SD": 3,
+  "cutoff": "separately calibrated to .05 under congruence",
+  "paper_replicates": 2000,
+  "OC": "official analytic integration; separate fixed-seed simulation follows",
+  "seed": 20261113
+}

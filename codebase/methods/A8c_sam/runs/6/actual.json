@@ -1,0 +1,411 @@
+{
+  "status": "SAM_PASS_WITH_LIMITATIONS",
+  "analytic_vs_paper": [
+    {
+      "endpoint": "continuous",
+      "scenario": 2.1000000000000001,
+      "method": "SAM",
+      "paper": 0.050999999999999997,
+      "analytic": 0.049999996829208998,
+      "difference": -0.001000003170791,
+      "paper_MCSE": 0.0049192987305102702,
+      "tolerance": 0.014757896191530799,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.2000000000000002,
+      "method": "SAM",
+      "paper": 0.90100000000000002,
+      "analytic": 0.89643183848610197,
+      "difference": -0.0045681615138980503,
+      "paper_MCSE": 0.0066782857081739196,
+      "tolerance": 0.020034857124521799,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.2999999999999998,
+      "method": "SAM",
+      "paper": 0.88800000000000001,
+      "analytic": 0.88630237189398198,
+      "difference": -0.0016976281060180299,
+      "paper_MCSE": 0.0070518082787324804,
+      "tolerance": 0.021155424836197499,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.3999999999999999,
+      "method": "SAM",
+      "paper": 0.89600000000000002,
+      "analytic": 0.89263702862499295,
+      "difference": -0.0033629713750070699,
+      "paper_MCSE": 0.0068258332824644901,
+      "tolerance": 0.020477499847393499,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.5,
+      "method": "SAM",
+      "paper": 0.126,
+      "analytic": 0.120169800418519,
+      "difference": -0.005830199581481,
+      "paper_MCSE": 0.0074203773488954001,
+      "tolerance": 0.022261132046686199,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.6000000000000001,
+      "method": "SAM",
+      "paper": 0.087999999999999995,
+      "analytic": 0.087413634399825593,
+      "difference": -0.00058636560017440197,
+      "paper_MCSE": 0.0063346665263453302,
+      "tolerance": 0.019003999579036,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.7000000000000002,
+      "method": "SAM",
+      "paper": 0.70299999999999996,
+      "analytic": 0.70126677126672299,
+      "difference": -0.00173322873327697,
+      "paper_MCSE": 0.010217411609600499,
+      "tolerance": 0.030652234828801601,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.7999999999999998,
+      "method": "SAM",
+      "paper": 0.72499999999999998,
+      "analytic": 0.72530505977529203,
+      "difference": 0.00030505977529204898,
+      "paper_MCSE": 0.0099843627738579292,
+      "tolerance": 0.029953088321573802,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.1000000000000001,
+      "method": "NP",
+      "paper": 0.050999999999999997,
+      "analytic": 0.0499999825729791,
+      "difference": -0.0010000174270208999,
+      "paper_MCSE": 0.0049192987305102702,
+      "tolerance": 0.014757896191530799,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.2000000000000002,
+      "method": "NP",
+      "paper": 0.73599999999999999,
+      "analytic": 0.73087203749052998,
+      "difference": -0.0051279625094700102,
+      "paper_MCSE": 0.0098565714120073204,
+      "tolerance": 0.029569714236022001,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.2999999999999998,
+      "method": "NP",
+      "paper": 0.73399999999999999,
+      "analytic": 0.72926501867744598,
+      "difference": -0.0047349813225540096,
+      "paper_MCSE": 0.0098803846078986193,
+      "tolerance": 0.0296411538236959,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.3999999999999999,
+      "method": "NP",
+      "paper": 0.73699999999999999,
+      "analytic": 0.73167374863215096,
+      "difference": -0.0053262513678490296,
+      "paper_MCSE": 0.0098445670295854004,
+      "tolerance": 0.029533701088756199,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.5,
+      "method": "NP",
+      "paper": 0.051999999999999998,
+      "analytic": 0.0538741026140276,
+      "difference": 0.0018741026140275999,
+      "paper_MCSE": 0.0049646752159632802,
+      "tolerance": 0.014894025647889801,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.6000000000000001,
+      "method": "NP",
+      "paper": 0.051999999999999998,
+      "analytic": 0.054676729318450801,
+      "difference": 0.0026767293184508001,
+      "paper_MCSE": 0.0049646752159632802,
+      "tolerance": 0.014894025647889801,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.7000000000000002,
+      "method": "NP",
+      "paper": 0.72399999999999998,
+      "analytic": 0.71870404816357403,
+      "difference": -0.0052959518364259503,
+      "paper_MCSE": 0.0099955990315738503,
+      "tolerance": 0.029986797094721501,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.7999999999999998,
+      "method": "NP",
+      "paper": 0.72199999999999998,
+      "analytic": 0.71623895572499396,
+      "difference": -0.00576104427500601,
+      "paper_MCSE": 0.010017884008112699,
+      "tolerance": 0.030053652024338101,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.1000000000000001,
+      "method": "rMAP",
+      "paper": 0.050000000000000003,
+      "analytic": 0.049999999817246503,
+      "difference": -1.8275349983332101e-10,
+      "paper_MCSE": 0.0048733971724044802,
+      "tolerance": 0.0146201915172134,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.2000000000000002,
+      "method": "rMAP",
+      "paper": 0.90800000000000003,
+      "analytic": 0.90891274621521301,
+      "difference": 0.00091274621521297795,
+      "paper_MCSE": 0.0064628167233799797,
+      "tolerance": 0.019388450170140001,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.2999999999999998,
+      "method": "rMAP",
+      "paper": 0.89200000000000002,
+      "analytic": 0.89210992470049999,
+      "difference": 0.000109924700499975,
+      "paper_MCSE": 0.0069403169956422,
+      "tolerance": 0.020820950986926601,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.3999999999999999,
+      "method": "rMAP",
+      "paper": 0.91200000000000003,
+      "analytic": 0.91193346488330795,
+      "difference": -6.6535116692079094e-05,
+      "paper_MCSE": 0.0063346665263453302,
+      "tolerance": 0.019003999579036,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.5,
+      "method": "rMAP",
+      "paper": 0.161,
+      "analytic": 0.172540709424891,
+      "difference": 0.011540709424891001,
+      "paper_MCSE": 0.0082182419044464702,
+      "tolerance": 0.0246547257133394,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.6000000000000001,
+      "method": "rMAP",
+      "paper": 0.13900000000000001,
+      "analytic": 0.142129002068557,
+      "difference": 0.00312900206855699,
+      "paper_MCSE": 0.00773559952427735,
+      "tolerance": 0.023206798572832098,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.7000000000000002,
+      "method": "rMAP",
+      "paper": 0.59299999999999997,
+      "analytic": 0.593157473169173,
+      "difference": 0.000157473169173028,
+      "paper_MCSE": 0.0109852400975127,
+      "tolerance": 0.032955720292538002,
+      "pass": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.7999999999999998,
+      "method": "rMAP",
+      "paper": 0.60599999999999998,
+      "analytic": 0.60473054241168001,
+      "difference": -0.0012694575883199801,
+      "paper_MCSE": 0.0109262070271435,
+      "tolerance": 0.032778621081430502,
+      "pass": true
+    }
+  ],
+  "seeded_simulation_vs_reference": [
+    {
+      "endpoint": "continuous",
+      "scenario": 2.1000000000000001,
+      "simulated": 0.049000000000000002,
+      "analytic": 0.049999996829208998,
+      "paper": 0.050999999999999997,
+      "simulation_MCSE": 0.0048269555622566102,
+      "tolerance_vs_analytic": 0.0146201910780364,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.0206758554841148,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.2000000000000002,
+      "simulated": 0.90600000000000003,
+      "analytic": 0.89643183848610197,
+      "paper": 0.90100000000000002,
+      "simulation_MCSE": 0.0065254884874620701,
+      "tolerance_vs_analytic": 0.020439865177035301,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.028011310215696798,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.2999999999999998,
+      "simulated": 0.89249999999999996,
+      "analytic": 0.88630237189398198,
+      "paper": 0.88800000000000001,
+      "simulation_MCSE": 0.0069261731858220304,
+      "tolerance_vs_analytic": 0.0212947681041817,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.029652974134140399,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.3999999999999999,
+      "simulated": 0.88149999999999995,
+      "analytic": 0.89263702862499295,
+      "paper": 0.89600000000000002,
+      "simulation_MCSE": 0.0072269547528679102,
+      "tolerance_vs_analytic": 0.020766866323218201,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.029822606777409701,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.5,
+      "simulated": 0.11700000000000001,
+      "analytic": 0.120169800418519,
+      "paper": 0.126,
+      "simulation_MCSE": 0.0071871760796574299,
+      "tolerance_vs_analytic": 0.021812395276230301,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.0309912487647723,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.6000000000000001,
+      "simulated": 0.084000000000000005,
+      "analytic": 0.087413634399825593,
+      "paper": 0.087999999999999995,
+      "simulation_MCSE": 0.0062025801083097701,
+      "tolerance_vs_analytic": 0.0189466674944112,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.026596992311161801,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.7000000000000002,
+      "simulated": 0.6855,
+      "analytic": 0.70126677126672299,
+      "paper": 0.70299999999999996,
+      "simulation_MCSE": 0.0103824310736937,
+      "tolerance_vs_analytic": 0.030703625038868101,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.043700267447694202,
+      "pass_vs_paper": true
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": 2.7999999999999998,
+      "simulated": 0.72199999999999998,
+      "analytic": 0.72530505977529203,
+      "paper": 0.72499999999999998,
+      "simulation_MCSE": 0.010017884008112699,
+      "tolerance_vs_analytic": 0.0299427676606294,
+      "pass_vs_analytic": true,
+      "tolerance_vs_paper": 0.042431232600526697,
+      "pass_vs_paper": true
+    }
+  ],
+  "calibrations": {
+    "SAM": {
+      "cutoff": 0.93746957852689483,
+      "objective": -3.1707910116973714e-09,
+      "target": 0.050000000000000003,
+      "method": "SAM",
+      "alternative": "greater",
+      "margin": 0,
+      "theta": 0,
+      "theta.t": 0,
+      "interval": [
+        0.5,
+        0.999
+      ]
+    },
+    "NP": {
+      "cutoff": 0.94765925461608191,
+      "objective": -1.7427020944371652e-08,
+      "target": 0.050000000000000003,
+      "method": "NP",
+      "alternative": "greater",
+      "margin": 0,
+      "theta": 0,
+      "theta.t": 0,
+      "interval": [
+        0.5,
+        0.999
+      ]
+    },
+    "rMAP": {
+      "cutoff": 0.92397261246814988,
+      "objective": -1.8275346513885182e-10,
+      "target": 0.050000000000000003,
+      "method": "rMAP",
+      "alternative": "greater",
+      "margin": 0,
+      "theta": 0,
+      "theta.t": 0,
+      "interval": [
+        0.5,
+        0.999
+      ]
+    }
+  }
+}

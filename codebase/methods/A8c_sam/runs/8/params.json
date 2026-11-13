@@ -1,0 +1,9 @@
+{
+  "delta": [
+    44,
+    10
+  ],
+  "comparison": "Crohn pooled-normal adapter; raw summary equivalence synthetic",
+  "tolerance": 1e-10,
+  "seed": 20261113
+}

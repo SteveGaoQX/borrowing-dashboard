@@ -1,0 +1,166 @@
+{
+  "source": "Independent likelihood/conjugate formulas; original platform inputs",
+  "tolerance": 1e-08,
+  "values": [
+    {
+      "case": "0_0.15",
+      "parameter": "mean",
+      "expected": 0.031250020883351
+    },
+    {
+      "case": "0_0.15",
+      "parameter": "lower",
+      "expected": 0.00081637013364905902
+    },
+    {
+      "case": "0_0.15",
+      "parameter": "upper",
+      "expected": 0.11218883041849
+    },
+    {
+      "case": "0_0.15",
+      "parameter": "posterior_weight",
+      "expected": 7.4755317500395006e-08
+    },
+    {
+      "case": "0_0.9",
+      "parameter": "mean",
+      "expected": 0.031250000004661001
+    },
+    {
+      "case": "0_0.9",
+      "parameter": "lower",
+      "expected": 0.00081637007188096599
+    },
+    {
+      "case": "0_0.9",
+      "parameter": "upper",
+      "expected": 0.112188746941005
+    },
+    {
+      "case": "0_0.9",
+      "parameter": "posterior_weight",
+      "expected": 1.66846565290682e-11
+    },
+    {
+      "case": "3_0.15",
+      "parameter": "mean",
+      "expected": 0.12505276423373701
+    },
+    {
+      "case": "3_0.15",
+      "parameter": "lower",
+      "expected": 0.036304516411896401
+    },
+    {
+      "case": "3_0.15",
+      "parameter": "upper",
+      "expected": 0.257886643908252
+    },
+    {
+      "case": "3_0.15",
+      "parameter": "posterior_weight",
+      "expected": 0.00025326832193557999
+    },
+    {
+      "case": "3_0.9",
+      "parameter": "mean",
+      "expected": 0.12543585956367201
+    },
+    {
+      "case": "3_0.9",
+      "parameter": "lower",
+      "expected": 0.0363252711197855
+    },
+    {
+      "case": "3_0.9",
+      "parameter": "upper",
+      "expected": 0.260494129066562
+    },
+    {
+      "case": "3_0.9",
+      "parameter": "posterior_weight",
+      "expected": 0.0020921259056251801
+    },
+    {
+      "case": "12_0.15",
+      "parameter": "mean",
+      "expected": 0.40179116299491702
+    },
+    {
+      "case": "12_0.15",
+      "parameter": "lower",
+      "expected": 0.31405145631251802
+    },
+    {
+      "case": "12_0.15",
+      "parameter": "upper",
+      "expected": 0.49333462004270001
+    },
+    {
+      "case": "12_0.15",
+      "parameter": "posterior_weight",
+      "expected": 0.94170637547352598
+    },
+    {
+      "case": "12_0.9",
+      "parameter": "mean",
+      "expected": 0.40151515151515199
+    },
+    {
+      "case": "12_0.9",
+      "parameter": "lower",
+      "expected": 0.31976226008977499
+    },
+    {
+      "case": "12_0.9",
+      "parameter": "upper",
+      "expected": 0.48609558028252398
+    },
+    {
+      "case": "12_0.9",
+      "parameter": "posterior_weight",
+      "expected": 1
+    },
+    {
+      "case": "30_0.15",
+      "parameter": "mean",
+      "expected": 0.96874999999983902
+    },
+    {
+      "case": "30_0.15",
+      "parameter": "lower",
+      "expected": 0.88781125307721198
+    },
+    {
+      "case": "30_0.15",
+      "parameter": "upper",
+      "expected": 0.99918362992813203
+    },
+    {
+      "case": "30_0.15",
+      "parameter": "posterior_weight",
+      "expected": 3.7389193220765799e-13
+    },
+    {
+      "case": "30_0.9",
+      "parameter": "mean",
+      "expected": 0.96875
+    },
+    {
+      "case": "30_0.9",
+      "parameter": "lower",
+      "expected": 0.88781125307762998
+    },
+    {
+      "case": "30_0.9",
+      "parameter": "upper",
+      "expected": 0.99918362992813303
+    },
+    {
+      "case": "30_0.9",
+      "parameter": "posterior_weight",
+      "expected": 9.139805395828531e-21
+    }
+  ]
+}

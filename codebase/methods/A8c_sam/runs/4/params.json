@@ -1,0 +1,10 @@
+{
+  "delta": 0.10000000000000001,
+  "target": 0.050000000000000003,
+  "method": "LRT",
+  "theta_h": "informative posterior mean 121/302",
+  "package": "SAMprior3.0.0",
+  "OC": "analytic exact enumeration",
+  "paper_replicates": 2000,
+  "seed": 20261113
+}

@@ -1,0 +1,221 @@
+{
+  "source": "Independent exact binomial finite sum and independent Gaussian-mixture quadrature",
+  "values": [
+    {
+      "endpoint": "binary",
+      "scenario": "1.1",
+      "quantity": "analytic_OC",
+      "expected": 0.049873169942559401
+    },
+    {
+      "endpoint": "binary",
+      "scenario": "1.2",
+      "quantity": "analytic_OC",
+      "expected": 0.85598937398429598
+    },
+    {
+      "endpoint": "binary",
+      "scenario": "1.3",
+      "quantity": "analytic_OC",
+      "expected": 0.85717902018412495
+    },
+    {
+      "endpoint": "binary",
+      "scenario": "1.4",
+      "quantity": "analytic_OC",
+      "expected": 0.81180995211083196
+    },
+    {
+      "endpoint": "binary",
+      "scenario": "1.5",
+      "quantity": "analytic_OC",
+      "expected": 0.14853467574981499
+    },
+    {
+      "endpoint": "binary",
+      "scenario": "1.6",
+      "quantity": "analytic_OC",
+      "expected": 0.074327224800440905
+    },
+    {
+      "endpoint": "binary",
+      "scenario": "1.7",
+      "quantity": "analytic_OC",
+      "expected": 0.64338531547083899
+    },
+    {
+      "endpoint": "binary",
+      "scenario": "1.8",
+      "quantity": "analytic_OC",
+      "expected": 0.72849619129963905
+    },
+    {
+      "endpoint": "binary",
+      "scenario": "all2000x8",
+      "quantity": "maximum_per_trial_probability_error",
+      "expected": 0
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "1.1",
+      "quantity": "analytic_OC",
+      "expected": 0.049999982037740899
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "1.2",
+      "quantity": "analytic_OC",
+      "expected": 0.90047726267534001
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "1.3",
+      "quantity": "analytic_OC",
+      "expected": 0.87427260307862198
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "1.4",
+      "quantity": "analytic_OC",
+      "expected": 0.88960306918986398
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "1.5",
+      "quantity": "analytic_OC",
+      "expected": 0.072882045737171303
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "1.6",
+      "quantity": "analytic_OC",
+      "expected": 0.15068239641103801
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "1.7",
+      "quantity": "analytic_OC",
+      "expected": 0.66179813316849601
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "1.8",
+      "quantity": "analytic_OC",
+      "expected": 0.73082572559675396
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "case1all2000x8",
+      "quantity": "maximum_per_trial_probability_error",
+      "expected": 0
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "2.1",
+      "quantity": "analytic_OC",
+      "expected": 0.049999996865531797
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "2.2",
+      "quantity": "analytic_OC",
+      "expected": 0.896431838492461
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "2.3",
+      "quantity": "analytic_OC",
+      "expected": 0.88630238778314696
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "2.4",
+      "quantity": "analytic_OC",
+      "expected": 0.89263702974707704
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "2.5",
+      "quantity": "analytic_OC",
+      "expected": 0.120169801550047
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "2.6",
+      "quantity": "analytic_OC",
+      "expected": 0.087413634039459606
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "2.7",
+      "quantity": "analytic_OC",
+      "expected": 0.70126677233951795
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "2.8",
+      "quantity": "analytic_OC",
+      "expected": 0.72530505970155601
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "case2all2000x8",
+      "quantity": "maximum_per_trial_probability_error",
+      "expected": 0
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "3.1",
+      "quantity": "analytic_OC",
+      "expected": 0.049999994758531202
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "3.2",
+      "quantity": "analytic_OC",
+      "expected": 0.89857925377652303
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "3.3",
+      "quantity": "analytic_OC",
+      "expected": 0.89331578409869195
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "3.4",
+      "quantity": "analytic_OC",
+      "expected": 0.89577149370398301
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "3.5",
+      "quantity": "analytic_OC",
+      "expected": 0.114126826542954
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "3.6",
+      "quantity": "analytic_OC",
+      "expected": 0.094629170821788497
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "3.7",
+      "quantity": "analytic_OC",
+      "expected": 0.70463218753391699
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "3.8",
+      "quantity": "analytic_OC",
+      "expected": 0.71613513510670801
+    },
+    {
+      "endpoint": "continuous",
+      "scenario": "case3all2000x8",
+      "quantity": "maximum_per_trial_probability_error",
+      "expected": 0
+    }
+  ]
+}

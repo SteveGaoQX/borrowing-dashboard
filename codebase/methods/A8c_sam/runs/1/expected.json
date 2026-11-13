@@ -1,0 +1,46 @@
+{
+  "source": "Independent likelihood/conjugate formulas; original platform inputs",
+  "tolerance": 1e-10,
+  "values": [
+    {
+      "case": "0_0.15",
+      "parameter": "weight",
+      "expected": 0.0012123613159001701
+    },
+    {
+      "case": "0_0.9",
+      "parameter": "weight",
+      "expected": 2.7091555531220201e-07
+    },
+    {
+      "case": "3_0.15",
+      "parameter": "weight",
+      "expected": 0.0095527098916800297
+    },
+    {
+      "case": "3_0.9",
+      "parameter": "weight",
+      "expected": 0.073918148766296807
+    },
+    {
+      "case": "12_0.15",
+      "parameter": "weight",
+      "expected": 0.80098955107411596
+    },
+    {
+      "case": "12_0.9",
+      "parameter": "weight",
+      "expected": 1
+    },
+    {
+      "case": "30_0.15",
+      "parameter": "weight",
+      "expected": 7.3829816836170102e-05
+    },
+    {
+      "case": "30_0.9",
+      "parameter": "weight",
+      "expected": 1.8049065076595798e-12
+    }
+  ]
+}

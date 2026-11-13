@@ -1,0 +1,121 @@
+# Meta-analytic-predictive prior (RBesT): gMAP -> automixfit -> (robustify) -> postmix.
+
+# Fixed-history simulation (R/80_simulate.R): the MAP prior depends on the historical data only, so the simulator
+# memoises the fit per (endpoint, study-level history, MAP settings) and reuses it across replicates and configurations.
+# Inactive unless options(borrowengines.map_cache = <environment>) is set: an analysis always fits its own MAP prior.
+# An entry records the seed it was fitted with and its key; a frozen cache (a prefit file loaded by the simulator,
+# exec/prefit_map.R) refuses to fit a prior it does not hold.
+map_fit_cached <- function(key, fit, seed = NULL) {
+  cache <- getOption("borrowengines.map_cache")
+  if (!is.environment(cache)) return(fit())
+  k <- paste(deparse(key, control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = "")
+  if (!exists(k, envir = cache, inherits = FALSE)) {
+    if (isTRUE(cache$.frozen)) stop("this history and these MAP settings are not in the prefit MAP cache (exec/prefit_map.R)", call. = FALSE)
+    v <- fit(); v$cache_key <- key; v$fit_seed <- seed
+    assign(k, v, envir = cache)
+  }
+  get(k, envir = cache, inherits = FALSE)
+}
+
+map_settings <- function(params, keys) setNames(lapply(keys, function(k) params[[k]]), keys)
+
+fit_map_mixture <- function(hc, params, execution)
+  map_fit_cached(list("binomial", hc, map_settings(params, c("tau_prior", "n_components", "mcmc", "beta_prior_sd"))),
+                 function() fit_map_mixture_uncached(hc, params, execution), execution$seed)
+
+fit_map_mixture_uncached <- function(hc, params, execution) {
+  need_package("RBesT"); need_package("rstan")
+  tau <- params$tau_prior %||% list(dist = "HalfNormal", scale = 0.5)
+  Nc <- as.integer(params$n_components %||% 3)
+  mc <- params$mcmc %||% list()
+  hist_df <- data.frame(study = factor(hc$id), r = hc$x, n = hc$n)
+  set.seed(execution$seed)
+  map_mcmc <- RBesT::gMAP(cbind(r, n - r) ~ 1 | study, data = hist_df, family = binomial,
+                          tau.dist = tau$dist %||% "HalfNormal", tau.prior = tau$scale,
+                          beta.prior = params$beta_prior_sd %||% 2,
+                          chains = as.integer(mc$chains %||% 4), iter = as.integer(mc$iter %||% 6000),
+                          warmup = as.integer(mc$warmup %||% 2000))
+  map_mix <- RBesT::automixfit(map_mcmc, Nc = seq_len(Nc))
+  s <- tryCatch(summary(map_mcmc), error = function(e) NULL)
+  # RBesT stores the maximum split R-hat in Rhat.max and leaves $fit NULL (the stanfit is not kept); reading $fit made
+  # max_rhat always NA, so the convergence warning below could never fire (found by the round-1 code audit, 2026-10-19).
+  rhat <- tryCatch(as.numeric(map_mcmc$Rhat.max), error = function(e) NA_real_)
+  if (!length(rhat) || !is.finite(rhat)) rhat <- tryCatch(max(rstan::summary(map_mcmc$fit)$summary[, "Rhat"], na.rm = TRUE), error = function(e) NA_real_)
+  list(map_mcmc = map_mcmc, map_mix = map_mix, summary = s, max_rhat = rhat, tau_prior = tau)
+}
+
+mixture_components <- function(mix, label_informative = "map", label_robust = "robust", n_robust = 0) {
+  K <- ncol(mix)
+  lapply(seq_len(K), function(k) list(weight = unname(mix[1, k]), a = unname(mix[2, k]), b = unname(mix[3, k]),
+                                      component = if (k > K - n_robust) label_robust else paste0(label_informative, "_", k)))
+}
+
+ess_all <- function(mix) {
+  if (isTRUE(getOption("borrowengines.skip_ess", FALSE))) return(list())
+  lapply(c("elir", "moment", "morita"), function(m) {
+    v <- tryCatch(unname(RBesT::ess(mix, method = m)), error = function(e) NA_real_)
+    list(value = v, definition = m)
+  })
+}
+
+# Robust component by RBesT's own rule (robustify.betaMix): mean robust_mean with a + b = 2, i.e. Beta(2m, 2(1 - m));
+# m = 0.5 gives the uniform Beta(1, 1), the only centre allowed for binary (see rmap_check_robust_component). Until
+# 2026-10-25 the engine ignored robust_mean and copied estimand$control_vague_prior (the anchors' vague prior) into the
+# robust component; Steve chose the RBesT rule.
+rmap_robustify <- function(map_mix, robust_weight, robust_mean) {
+  if (robust_weight <= 0) return(map_mix)
+  RBesT::robustify(map_mix, weight = robust_weight, mean = robust_mean)
+}
+
+# The ELIR ESS that every result reports is undefined when a Beta parameter is below 1 (RBesT::ess refuses it), and the
+# RBesT rule gives one below 1 for every robust_mean other than 0.5. So for the binary endpoint robust_mean is fixed at 0.5
+# (Steve, 2026-10-25): the register allows only 0.5, and this check refuses anything else before the MCMC for callers
+# that bypass the register. The continuous endpoint (engine_rmap_rbest_normal) has no such restriction: its robust
+# component is the unit-information normal RBesT builds around robust_mean, whose ELIR ESS is always defined.
+rmap_check_robust_component <- function(robust_weight, robust_mean) {
+  if (robust_weight <= 0) return(invisible(TRUE))
+  ab <- unname(RBesT::robustify(RBesT::mixbeta(c(1, 1, 1)), weight = robust_weight, mean = robust_mean)[2:3, 2])
+  if (any(ab < 1))
+    stop(sprintf(paste("robust_mean = %g: the RBesT rule gives the robust component Beta(%g, %g), which has a parameter below 1,",
+                       "so the ELIR ESS that every result reports is undefined (RBesT::ess refuses it).",
+                       "For the binary endpoint robust_mean is fixed at 0.5, the uniform Beta(1, 1)."),
+                 robust_mean, ab[1], ab[2]), call. = FALSE)
+  invisible(TRUE)
+}
+
+engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list()) {
+  if (is_continuous(dataset)) return(engine_rmap_rbest_normal(dataset, params, estimand, execution, rules))  # 22_engines_continuous.R
+  hc <- hist_counts(dataset)
+  if (hc$H == 0) stop("RMAP requires at least one historical study")
+  w_rob <- params$robust_weight %||% 0.2
+  m_rob <- params$robust_mean %||% 0.5
+  rmap_check_robust_component(w_rob, m_rob)
+  xc <- dataset$current$control$x; nc <- dataset$current$control$n
+  fm <- fit_map_mixture(hc, params, execution)
+  map_mix <- fm$map_mix
+  prior <- rmap_robustify(map_mix, w_rob, m_rob)
+  post <- RBesT::postmix(prior, r = xc, n = nc)
+  K <- ncol(post); n_rob <- if (w_rob > 0) 1 else 0
+  rob_ab <- if (n_rob) unname(prior[2:3, ncol(prior)]) else c(NA_real_, NA_real_)
+  rob_desc <- if (n_rob) sprintf("robust component Beta(%g, %g) = RBesT robustify(mean = %g) with prespecified weight %g", rob_ab[1], rob_ab[2], m_rob, w_rob) else "no robust component (robust_weight = 0, plain MAP)"
+  out <- assemble_from_control_mixture(post[1, ], post[2, ], post[3, ], dataset, estimand, execution, rules, basis_control = "mixture_exact")
+  post_inf_w <- if (n_rob) 1 - unname(post[1, K]) else 1
+  tau_sum <- tryCatch(as.list(fm$summary$tau[1, ]), error = function(e) NULL)
+  out$borrowing <- list(
+    prior_ess = ess_all(prior),
+    weight = list(value = 1 - w_rob, definition = "rmap_prespecified_informative_weight",
+                  note = sprintf("%s; posterior informative weight %.4g (reported separately in conflict_diagnostics)", rob_desc, post_inf_w)),
+    conflict_diagnostics = list(posterior_informative_weight = post_inf_w, posterior_informative_weight_definition = "rmap_posterior_informative_weight",
+                                tau_posterior = tau_sum, tau_prior = fm$tau_prior, n_mixture_components_map = ncol(map_mix),
+                                max_rhat = fm$max_rhat, map_ess = ess_all(map_mix)),
+    prior_description = sprintf("MAP prior from %d historical studies (logit-normal random effects, tau ~ %s(%g)), %d-component Beta mixture%s",
+                                hc$H, fm$tau_prior$dist %||% "HalfNormal", fm$tau_prior$scale, ncol(map_mix),
+                                if (n_rob) sprintf(", robustified with weight %g on Beta(%g, %g) (RBesT robustify, mean %g)", w_rob, rob_ab[1], rob_ab[2], m_rob) else ""),
+    control_prior_mixture = mixture_components(prior, "map", "robust", n_rob))
+  warns <- character()
+  if (hc$H < 3) warns <- c(warns, sprintf("only %d historical stud%s: between-study heterogeneity tau is driven by its prior", hc$H, if (hc$H == 1) "y" else "ies"))
+  if (is.finite(fm$max_rhat) && fm$max_rhat > 1.05) warns <- c(warns, sprintf("gMAP max Rhat = %.3f (> 1.05): MCMC may not have converged", fm$max_rhat))
+  out$warnings <- warns
+  out$engine <- engine_meta("RBesT", "RBesT", "gMAP/automixfit/mixcombine/postmix")
+  out
+}

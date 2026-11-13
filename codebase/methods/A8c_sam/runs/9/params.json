@@ -1,0 +1,6 @@
+{
+  "seed": 20261113,
+  "paper_MCSE_multiplier": 3,
+  "independent_bin_tolerance": 1e-08,
+  "independent_cont_tolerance": 1.9999999999999999e-06
+}

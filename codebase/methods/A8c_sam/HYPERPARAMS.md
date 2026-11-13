@@ -18,3 +18,7 @@
 `if.prior = mixbeta(c(1, 21, 61))` (historical 20/80 pooled on Beta(1,1)); `theta.h = 21/82 = 0.2561`;
 `method.w = "LRT"`; `prior.odds = 1`; `delta = 0.15`; current control n = 30, r = 13;
 `nf.prior = mixbeta(c(1, 1, 1))`; treatment prior Beta(1,1), 18/30; no random numbers used (seed 20261019 set anyway).
+
+## Jiayue reproduction settings (2026-11-13; not new platform defaults)
+
+Seed20261113；每场景2000次。Binary Table1 Case1：nh=300,xh=120,n=150,nt=300,delta=.10，信息Beta(121,181)，宽/治疗Beta(1,1)，theta_h=121/302。Continuous Table2：(nh,n,nt)=(350,175,350)/(60,30,60)/(30,12,24)，sigma=3已知，delta=.6/1.5/2.4，信息N(0,9/nh)，宽/治疗N(0,9)。LRT，odds=1。阈值分别在一致无效场景校准5%，具体值见runs/4—7/calibrations.json；非作者SI原阈值。容差3*sqrt(p_paper*(1-p_paper)/2000)。没有改变平台默认值。

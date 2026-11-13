@@ -1,0 +1,4 @@
+{
+  "status": "NOT_RUN_MISSING_INPUTS",
+  "required_files": ["mds1_counts.csv", "mds1_map_priors.csv", "M1_SAM.md", "run_M1_SAM.R", "M1_SAM.csv", "tolerances.csv"]
+}

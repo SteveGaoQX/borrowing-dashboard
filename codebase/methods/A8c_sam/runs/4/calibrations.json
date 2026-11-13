@@ -1,0 +1,35 @@
+{
+  "SAM": {
+    "cutoff": 0.93812636110768655,
+    "objective": -0.00012683005744061615,
+    "target": 0.050000000000000003,
+    "method": "SAM",
+    "alternative": "greater",
+    "margin": 0,
+    "theta": 0.40000000000000002,
+    "theta.t": 0.40000000000000002,
+    "interval": [0.5, 0.999]
+  },
+  "NP": {
+    "cutoff": 0.94849677992858916,
+    "objective": -0.00032531626381255424,
+    "target": 0.050000000000000003,
+    "method": "NP",
+    "alternative": "greater",
+    "margin": 0,
+    "theta": 0.40000000000000002,
+    "theta.t": 0.40000000000000002,
+    "interval": [0.5, 0.999]
+  },
+  "rMAP": {
+    "cutoff": 0.92449724405433287,
+    "objective": -0.00021113838598030288,
+    "target": 0.050000000000000003,
+    "method": "rMAP",
+    "alternative": "greater",
+    "margin": 0,
+    "theta": 0.40000000000000002,
+    "theta.t": 0.40000000000000002,
+    "interval": [0.5, 0.999]
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "status": "PASS",
+  "comparison": [
+    {
+      "run": "6_continuous_engine",
+      "case": "44",
+      "parameter": "weight",
+      "actual": 0.69738333623586501,
+      "expected": 0.69738333623586501,
+      "difference": -1.11022302462516e-16,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "6_continuous_engine",
+      "case": "44",
+      "parameter": "post_mean",
+      "actual": -48.061974961513698,
+      "expected": -48.061974961513698,
+      "difference": 7.1054273576010003e-15,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "6_continuous_engine",
+      "case": "44",
+      "parameter": "post_SD",
+      "actual": 8.2309384329760409,
+      "expected": 8.2309384329760196,
+      "difference": 2.1316282072802999e-14,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "6_continuous_engine",
+      "case": "44",
+      "parameter": "independent_mean",
+      "actual": -48.061974961513698,
+      "expected": -48.061974961513698,
+      "difference": 7.1054273576010003e-15,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "6_continuous_engine",
+      "case": "44",
+      "parameter": "independent_SD",
+      "actual": 8.2309384329760409,
+      "expected": 8.2309384329760409,
+      "difference": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "6_continuous_engine",
+      "case": "10",
+      "parameter": "weight",
+      "actual": 0.33400441485718801,
+      "expected": 0.33400441485718901,
+      "difference": -5.5511151231257802e-17,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "6_continuous_engine",
+      "case": "10",
+      "parameter": "post_mean",
+      "actual": -52.811821770643597,
+      "expected": -52.811821770643597,
+      "difference": -1.4210854715202001e-14,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "6_continuous_engine",
+      "case": "10",
+      "parameter": "post_SD",
+      "actual": 12.401800341067601,
+      "expected": 12.401800341067601,
+      "difference": -5.5067062021407802e-14,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "6_continuous_engine",
+      "case": "10",
+      "parameter": "independent_mean",
+      "actual": -52.811821770643597,
+      "expected": -52.811821770643597,
+      "difference": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "6_continuous_engine",
+      "case": "10",
+      "parameter": "independent_SD",
+      "actual": 12.401800341067601,
+      "expected": 12.401800341067601,
+      "difference": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "run": "6_continuous_engine",
+      "case": "raw_vs_summary",
+      "parameter": "weight",
+      "actual": 0.32588449165495798,
+      "expected": 0.32588449165495798,
+      "difference": -3.3306690738754701e-16,
+      "tolerance": 1e-08,
+      "pass": true
+    }
+  ]
+}

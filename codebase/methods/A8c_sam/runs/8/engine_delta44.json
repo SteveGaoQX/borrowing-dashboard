@@ -1,0 +1,98 @@
+{
+  "estimates": {
+    "mean_control": {
+      "mean": -48.06197496151372,
+      "median": -46.29289543013352,
+      "sd": 8.2309384329760391,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.94999999999999996,
+        "lower": -74.89886954996048,
+        "upper": -39.160729218328392
+      },
+      "basis": "mixture_exact"
+    },
+    "mean_treatment": {
+      "mean": -29.194277921527384,
+      "median": -29.194277921527384,
+      "sd": 13.998628201651064,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.94999999999999996,
+        "lower": -56.631085029730166,
+        "upper": -1.757470813324602
+      },
+      "basis": "closed_form"
+    },
+    "mean_difference": {
+      "mean": 18.867697039986332,
+      "median": 18.184765295795316,
+      "sd": 16.239148346372819,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.94999999999999996,
+        "lower": -11.087462108566232,
+        "upper": 53.520616571504561
+      },
+      "basis": "mixture_exact"
+    }
+  },
+  "decision_probabilities": [],
+  "mc_se_mean_rd": 0,
+  "borrowing": {
+    "prior_ess": [
+      {
+        "value": 415.94588740334689,
+        "definition": "elir",
+        "note": "patients with the historical reference SD 88"
+      },
+      {
+        "value": 3.2932003825099225,
+        "definition": "moment",
+        "note": "patients with the historical reference SD 88"
+      },
+      {
+        "value": 659.95125019649879,
+        "definition": "morita",
+        "note": "patients with the historical reference SD 88"
+      }
+    ],
+    "weight": {
+      "value": 0.69738333623586513,
+      "definition": "sam_data_dependent_weight",
+      "note": "w = 1/(1+R), R = 0.4339 from the summary-data LRT with theta_h = -44.766, delta = 44, current-control mean -63.1, n 20, sd 62.16; this weight depends on the current data"
+    },
+    "conflict_diagnostics": {
+      "likelihood_ratio_R": 0.43393159549454086,
+      "theta_h": -44.766020864381517,
+      "delta": 44,
+      "method": "LRT",
+      "prior_odds": 1,
+      "informative_prior": "pooled historical N(-44.766, 3.3972^2)",
+      "nf_prior": "unit-information N(-44.766, 88^2) (SAMprior default)",
+      "posterior_informative_weight": 0.86575857654320854
+    },
+    "prior_description": "SAM prior: pooled historical N(-44.766, 3.3972^2) mixed with unit-information N(-44.766, 88^2) (SAMprior default), data-dependent weight 0.6974",
+    "control_prior_mixture": [
+      {
+        "weight": 0.69738333623586513,
+        "mean": -44.766020864381517,
+        "sd": 3.3972023205216049,
+        "component": "informative_1"
+      },
+      {
+        "weight": 0.30261666376413487,
+        "mean": -44.766020864381517,
+        "sd": 88,
+        "component": "vague"
+      }
+    ]
+  },
+  "warnings": [],
+  "engine": {
+    "name": "SAMprior",
+    "package": "SAMprior",
+    "package_version": "3.0.0",
+    "function": "SAM_weight.normMix/SAM_prior.normMix + RBesT::postmix"
+  }
+}

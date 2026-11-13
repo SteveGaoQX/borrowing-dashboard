@@ -40,30 +40,32 @@ Loaded SAMprior 3.0.0 = review table = snapshot = engines renv.lock. RBesT loade
 RBesT 1.11-0. Both binaries were built under R 4.5.2 and load in R 4.5.1 with a warning only. The explainer's remark
 "本机装的 2.0.0" refers to an older install (MDS-1 time); it no longer applies to this library.
 
-## Validation evidence (binary only → "partially validated")
+## Jiayue 本轮验证（2026-11-13，待维护者复核）
 
-- `engines/tests/testthat/test-package-engines.R` ("SAM weight falls under conflict and the engine reproduces
-  SAMprior::SAM_weight", tol 1e-10) and `test-reference-runs.R` ("SAM engine posterior equals the conjugate mixture update",
-  tol 1e-8). Re-run on this Mac 2026-10-19: all expectations pass.
-- MDS-1 M1_SAM reference run with an independent base-R reimplementation that matched all 16 quantities
-  (`stat_ai/master_dataset/reference/run_M1_SAM.R`, `answers/M1_SAM.csv`, `tolerances.csv`; README "Notable independent confirmations").
-- SAM paper Table 1 Case 1 (binary) reproduced by exact enumeration in base R, all eight cells within 0.0115
-  (`stat_ai/workspace 2/RDB_001_…/workspace/outputs/codes/reproduce_sam_table1_case1.R`; `platform_todo_detail.md` RDB_001).
+从仓库根目录、在能加载SAMprior 3.0.0及RBesT 1.12.0的R环境中运行：
 
-## Endpoint gaps
+```bash
+Rscript codebase/methods/A8c_sam/code/jiayue_validation/run_all.R --fresh
+```
 
-- **Continuous:** platform adapter since 2026-10-26 (`engine_sam_samprior_normal`, engines/R/22_engines_continuous.R, SAMprior `normMix`), checked in test-continuous.R (weight = `SAM_weight` and the closed-form LRT, also from raw records; prior = `SAM_prior`; posterior = `postmix`); paper Table 2 not reproduced yet.
-- **Survival:** exponential (constant hazard) only, via `gammaMix` with `likelihood = "exp"`; `get_OC` returns the string
-  "Unknown density" for gammaMix (review table §2). Supporting Information Web Appendix D + Table S4 define the exponential
-  case; PWE is one sentence, Weibull/AFT nowhere (tier iii, `platform_todo_detail.md` T6-3). Package vague component is
-  Gamma(0.001, 0.001), the SI uses Gamma(0.1, 0.1).
-- **Count:** not in the paper; the `gammaMix` route computes the right Poisson LRT only if the user passes a Poisson
-  `nf.prior` (default `SAM_prior.gammaMix` hardcodes `likelihood = "exp"`) (review table A8c; T3-4).
+这条命令重新校准、计算解析OC、每场景模拟2000次、执行独立核对并重建结果。依赖不随交付安装；可用SAM_VALIDATION_LIB指定已有R库。只核对保存结果及哈希可用：
 
-## TODOs
+```bash
+python3 codebase/methods/A8c_sam/code/jiayue_validation/verify.py
+```
 
-1. Save the binary runs under `runs/` (input.json, params.json, expected.json, actual.json, CHECK.md) — see `runs/README.md`.
-2. T3-3: reproduce Supporting Information Table S4 (exponential survival) with `SAM_weight.gammaMix`.
-3. T3-4: count endpoint through `gammaMix` with a Poisson `nf.prior`; document the default-path failure.
-4. Reproduce paper Table 2 (normal endpoint) with the continuous adapter (adapter done 2026-10-26; needs a continuous OC run, e.g. SAMprior `get_OC`).
-5. Operating characteristics must be simulated (weight is data-dependent); `get_OC`/`eval_oc_bin_2arm` cover binary/continuous only.
+|runs编号|内容|本轮结果|
+|---|---|---|
+|1|Binary LRT权重公式|8/8|
+|2|Binary共轭混合后验|32/32|
+|3|MDS-1|缺外部固定输入及答案，未运行|
+|4|Table 1 Case 1 SAM|8/8场景在3倍论文MCSE内|
+|5、6、7|Table 2 三组效应大小 SAM|24/24场景在3倍论文MCSE内|
+|8|Continuous平台adapter及原始/汇总数据|11/11|
+|9|独立核对与论文/模拟汇总|36/36独立检查；32场景×2000套模拟|
+
+论文Yang et al. 2023，DOI10.1111/biom.13927，权重公式(3)、(5)、(6)。SAMprior 3.0.0的eval_oc函数为解析计算，另做的固定种子模拟及其全部输入分别保存，不能混称。数值差异、容差与PASS见各run/CHECK.md。
+
+正文重建假设：binary历史Beta(121,181)，theta_h用其均值121/302；continuous使用已知sigma=3，历史均值0及N(0,9/n_h)，宽/治疗先验N(0,9)；阈值按正文重新校准5%。未取得作者SI原阈值、历史原始样本或seed，不声称原环境逐位重放。辅助NP/Mix50有8项论文差异，未重跑PP/CP。细节见runs/9/结果说明.md和code/SOURCE.md。
+
+已有MDS-1记录称独立重写核对过16项，本轮因缺stat_ai/master_dataset原资料未重跑；未将该历史记录冒充本轮结果。Survival OC（含Table S4）按Steve 2026-11-10安排暂缓；count不在第一版。PWE、Weibull、AFT扩展未开发。整行仍为partially validated；未改平台登记、共享表或包快照，未在Rockfish运行。

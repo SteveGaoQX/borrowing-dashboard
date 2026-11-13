@@ -1,0 +1,1 @@
+a<-commandArgs(FALSE);f<-sub("^--file=","",a[grepl("^--file=",a)]);root<-normalizePath(file.path(dirname(f),"../.."));status<-system2(file.path(R.home("bin"),"Rscript"),c(shQuote(file.path(root,"code/jiayue_validation/run_all.R")),"--case=7"));quit(status=status)

@@ -1,0 +1,962 @@
+{
+  "0_0.15": {
+    "input": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 0,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.14999999999999999,
+    "output": {
+      "estimates": {
+        "p_control": {
+          "mean": 0.031250020883351,
+          "median": 0.022111466025554284,
+          "sd": 0.030288327448158167,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.00081637013364905956,
+            "upper": 0.11218883041848983
+          },
+          "basis": "mixture_exact"
+        },
+        "p_treatment": {
+          "mean": 0.5,
+          "median": 0.5,
+          "sd": 0.062994078834871209,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.37696797426312972,
+            "upper": 0.62303202573687022
+          },
+          "basis": "closed_form"
+        },
+        "risk_difference": {
+          "mean": 0.46832333120009523,
+          "median": 0.47029565646636168,
+          "sd": 0.070285637125319489,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.32428709421879864,
+            "upper": 0.5993737402679995
+          },
+          "basis": "monte_carlo"
+        }
+      },
+      "decision_probabilities": [],
+      "mc_se_mean_rd": 0.00049699450631330363,
+      "borrowing": {
+        "prior_ess": [
+          {
+            "value": 0.0028507721962000767,
+            "definition": "elir"
+          },
+          {
+            "value": 2.0031192993239491,
+            "definition": "moment"
+          },
+          {
+            "value": 2.9011040637083032,
+            "definition": "morita"
+          }
+        ],
+        "weight": {
+          "value": 0.0012123613159001673,
+          "definition": "sam_data_dependent_weight",
+          "note": "w = 1/(1+R), R = 823.8 from the LRT with theta_h = 0.402 and delta = 0.15; this weight depends on the current data"
+        },
+        "conflict_diagnostics": {
+          "likelihood_ratio_R": 823.83661173031498,
+          "theta_h": 0.40196078431372551,
+          "delta": 0.14999999999999999,
+          "method": "LRT",
+          "prior_odds": 1,
+          "informative_prior": "pooled historical Beta(41, 61)",
+          "nf_prior": "Beta(1, 1)",
+          "posterior_informative_weight": 7.4755317380770236e-08
+        },
+        "prior_description": "SAM prior: pooled historical Beta(41, 61) mixed with Beta(1, 1), data-dependent weight 0.001212",
+        "control_prior_mixture": [
+          {
+            "weight": 0.0012123613159001673,
+            "a": 41,
+            "b": 61,
+            "component": "informative_1"
+          },
+          {
+            "weight": 0.99878763868409981,
+            "a": 1,
+            "b": 1,
+            "component": "vague"
+          }
+        ]
+      },
+      "warnings": [],
+      "engine": {
+        "name": "SAMprior",
+        "package": "SAMprior",
+        "package_version": "3.0.0",
+        "function": "SAM_weight/SAM_prior + RBesT::postmix"
+      }
+    }
+  },
+  "0_0.9": {
+    "input": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 0,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.90000000000000002,
+    "output": {
+      "estimates": {
+        "p_control": {
+          "mean": 0.031250000004660959,
+          "median": 0.022111463667939434,
+          "sd": 0.030288230309032875,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.00081637007188096675,
+            "upper": 0.11218874694100545
+          },
+          "basis": "mixture_exact"
+        },
+        "p_treatment": {
+          "mean": 0.5,
+          "median": 0.5,
+          "sd": 0.062994078834871209,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.37696797426312972,
+            "upper": 0.62303202573687022
+          },
+          "basis": "closed_form"
+        },
+        "risk_difference": {
+          "mean": 0.46832333120009523,
+          "median": 0.47029565646636168,
+          "sd": 0.070285637125319489,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.32428709421879864,
+            "upper": 0.5993737402679995
+          },
+          "basis": "monte_carlo"
+        }
+      },
+      "decision_probabilities": [],
+      "mc_se_mean_rd": 0.00049699450631330363,
+      "borrowing": {
+        "prior_ess": [
+          {
+            "value": 5.4185318036695409e-07,
+            "definition": "elir"
+          },
+          {
+            "value": 2.0000006962423242,
+            "definition": "moment"
+          },
+          {
+            "value": 1.9909743648063936,
+            "definition": "morita"
+          }
+        ],
+        "weight": {
+          "value": 2.709155553122017e-07,
+          "definition": "sam_data_dependent_weight",
+          "note": "w = 1/(1+R), R = 3.691e+06 from the LRT with theta_h = 0.402 and delta = 0.9; this weight depends on the current data"
+        },
+        "conflict_diagnostics": {
+          "likelihood_ratio_R": 3691186.0890824455,
+          "theta_h": 0.40196078431372551,
+          "delta": 0.90000000000000002,
+          "method": "LRT",
+          "prior_odds": 1,
+          "informative_prior": "pooled historical Beta(41, 61)",
+          "nf_prior": "Beta(1, 1)",
+          "posterior_informative_weight": 1.6684875703276703e-11
+        },
+        "prior_description": "SAM prior: pooled historical Beta(41, 61) mixed with Beta(1, 1), data-dependent weight 2.709e-07",
+        "control_prior_mixture": [
+          {
+            "weight": 2.709155553122017e-07,
+            "a": 41,
+            "b": 61,
+            "component": "informative_1"
+          },
+          {
+            "weight": 0.99999972908444468,
+            "a": 1,
+            "b": 1,
+            "component": "vague"
+          }
+        ]
+      },
+      "warnings": [],
+      "engine": {
+        "name": "SAMprior",
+        "package": "SAMprior",
+        "package_version": "3.0.0",
+        "function": "SAM_weight/SAM_prior + RBesT::postmix"
+      }
+    }
+  },
+  "3_0.15": {
+    "input": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 3,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.14999999999999999,
+    "output": {
+      "estimates": {
+        "p_control": {
+          "mean": 0.12505276423373657,
+          "median": 0.11719639473348731,
+          "sd": 0.05766253068356289,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.036304516411896366,
+            "upper": 0.2578866439082515
+          },
+          "basis": "mixture_exact"
+        },
+        "p_treatment": {
+          "mean": 0.5,
+          "median": 0.5,
+          "sd": 0.062994078834871209,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.37696797426312972,
+            "upper": 0.62303202573687022
+          },
+          "basis": "closed_form"
+        },
+        "risk_difference": {
+          "mean": 0.37430872085647604,
+          "median": 0.37731178141509214,
+          "sd": 0.085699628134681682,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.19467597194444258,
+            "upper": 0.53088502979253482
+          },
+          "basis": "monte_carlo"
+        }
+      },
+      "decision_probabilities": [],
+      "mc_se_mean_rd": 0.00060598788199198845,
+      "borrowing": {
+        "prior_ess": [
+          {
+            "value": 0.044824081525935658,
+            "definition": "elir"
+          },
+          {
+            "value": 2.0247741295081618,
+            "definition": "moment"
+          },
+          {
+            "value": 8.7648395336639489,
+            "definition": "morita"
+          }
+        ],
+        "weight": {
+          "value": 0.0095527098916800349,
+          "definition": "sam_data_dependent_weight",
+          "note": "w = 1/(1+R), R = 103.7 from the LRT with theta_h = 0.402 and delta = 0.15; this weight depends on the current data"
+        },
+        "conflict_diagnostics": {
+          "likelihood_ratio_R": 103.68233740364641,
+          "theta_h": 0.40196078431372551,
+          "delta": 0.14999999999999999,
+          "method": "LRT",
+          "prior_odds": 1,
+          "informative_prior": "pooled historical Beta(41, 61)",
+          "nf_prior": "Beta(1, 1)",
+          "posterior_informative_weight": 0.00025326832193561799
+        },
+        "prior_description": "SAM prior: pooled historical Beta(41, 61) mixed with Beta(1, 1), data-dependent weight 0.009553",
+        "control_prior_mixture": [
+          {
+            "weight": 0.0095527098916800349,
+            "a": 41,
+            "b": 61,
+            "component": "informative_1"
+          },
+          {
+            "weight": 0.99044729010832,
+            "a": 1,
+            "b": 1,
+            "component": "vague"
+          }
+        ]
+      },
+      "warnings": [],
+      "engine": {
+        "name": "SAMprior",
+        "package": "SAMprior",
+        "package_version": "3.0.0",
+        "function": "SAM_weight/SAM_prior + RBesT::postmix"
+      }
+    }
+  },
+  "3_0.9": {
+    "input": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 3,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.90000000000000002,
+    "output": {
+      "estimates": {
+        "p_control": {
+          "mean": 0.12543585956367193,
+          "median": 0.11732813528564681,
+          "sd": 0.058322975984819822,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.036325271119785459,
+            "upper": 0.26049412906656205
+          },
+          "basis": "mixture_exact"
+        },
+        "p_treatment": {
+          "mean": 0.5,
+          "median": 0.5,
+          "sd": 0.062994078834871209,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.37696797426312972,
+            "upper": 0.62303202573687022
+          },
+          "basis": "closed_form"
+        },
+        "risk_difference": {
+          "mean": 0.37390855090423747,
+          "median": 0.37795412834900599,
+          "sd": 0.086091637353344422,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.19267524872003725,
+            "upper": 0.53207616174661398
+          },
+          "basis": "monte_carlo"
+        }
+      },
+      "decision_probabilities": [],
+      "mc_se_mean_rd": 0.00060875980576002918,
+      "borrowing": {
+        "prior_ess": [
+          {
+            "value": 1.4311820765954413,
+            "definition": "elir"
+          },
+          {
+            "value": 2.2042920767755971,
+            "definition": "moment"
+          },
+          {
+            "value": 38.731188898228226,
+            "definition": "morita"
+          }
+        ],
+        "weight": {
+          "value": 0.073918148766296779,
+          "definition": "sam_data_dependent_weight",
+          "note": "w = 1/(1+R), R = 12.53 from the LRT with theta_h = 0.402 and delta = 0.9; this weight depends on the current data"
+        },
+        "conflict_diagnostics": {
+          "likelihood_ratio_R": 12.528477331888393,
+          "theta_h": 0.40196078431372551,
+          "delta": 0.90000000000000002,
+          "method": "LRT",
+          "prior_odds": 1,
+          "informative_prior": "pooled historical Beta(41, 61)",
+          "nf_prior": "Beta(1, 1)",
+          "posterior_informative_weight": 0.0020921259056251307
+        },
+        "prior_description": "SAM prior: pooled historical Beta(41, 61) mixed with Beta(1, 1), data-dependent weight 0.07392",
+        "control_prior_mixture": [
+          {
+            "weight": 0.073918148766296779,
+            "a": 41,
+            "b": 61,
+            "component": "informative_1"
+          },
+          {
+            "weight": 0.92608185123370323,
+            "a": 1,
+            "b": 1,
+            "component": "vague"
+          }
+        ]
+      },
+      "warnings": [],
+      "engine": {
+        "name": "SAMprior",
+        "package": "SAMprior",
+        "package_version": "3.0.0",
+        "function": "SAM_weight/SAM_prior + RBesT::postmix"
+      }
+    }
+  },
+  "12_0.15": {
+    "input": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 12,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.14999999999999999,
+    "output": {
+      "estimates": {
+        "p_control": {
+          "mean": 0.40179116299491696,
+          "median": 0.4011120155824614,
+          "sd": 0.046138623067513422,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.31405145631251769,
+            "upper": 0.49333462004373951
+          },
+          "basis": "mixture_exact"
+        },
+        "p_treatment": {
+          "mean": 0.5,
+          "median": 0.5,
+          "sd": 0.062994078834871209,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.37696797426312972,
+            "upper": 0.62303202573687022
+          },
+          "basis": "closed_form"
+        },
+        "risk_difference": {
+          "mean": 0.097814597001275941,
+          "median": 0.098154036395751265,
+          "sd": 0.077734453305832174,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": -0.055662562784235418,
+            "upper": 0.24859998707858058
+          },
+          "basis": "monte_carlo"
+        }
+      },
+      "decision_probabilities": [],
+      "mc_se_mean_rd": 0.0005496655906438296,
+      "borrowing": {
+        "prior_ess": [
+          {
+            "value": 68.558793749926721,
+            "definition": "elir"
+          },
+          {
+            "value": 11.200350579672644,
+            "definition": "moment"
+          },
+          {
+            "value": 97.472891261648144,
+            "definition": "morita"
+          }
+        ],
+        "weight": {
+          "value": 0.80098955107411607,
+          "definition": "sam_data_dependent_weight",
+          "note": "w = 1/(1+R), R = 0.2485 from the LRT with theta_h = 0.402 and delta = 0.15; this weight depends on the current data"
+        },
+        "conflict_diagnostics": {
+          "likelihood_ratio_R": 0.24845573660606879,
+          "theta_h": 0.40196078431372551,
+          "delta": 0.14999999999999999,
+          "method": "LRT",
+          "prior_odds": 1,
+          "informative_prior": "pooled historical Beta(41, 61)",
+          "nf_prior": "Beta(1, 1)",
+          "posterior_informative_weight": 0.94170637547352165
+        },
+        "prior_description": "SAM prior: pooled historical Beta(41, 61) mixed with Beta(1, 1), data-dependent weight 0.801",
+        "control_prior_mixture": [
+          {
+            "weight": 0.80098955107411607,
+            "a": 41,
+            "b": 61,
+            "component": "informative_1"
+          },
+          {
+            "weight": 0.19901044892588393,
+            "a": 1,
+            "b": 1,
+            "component": "vague"
+          }
+        ]
+      },
+      "warnings": [],
+      "engine": {
+        "name": "SAMprior",
+        "package": "SAMprior",
+        "package_version": "3.0.0",
+        "function": "SAM_weight/SAM_prior + RBesT::postmix"
+      }
+    }
+  },
+  "12_0.9": {
+    "input": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 12,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.90000000000000002,
+    "output": {
+      "estimates": {
+        "p_control": {
+          "mean": 0.40151515151515155,
+          "median": 0.40101628638657499,
+          "sd": 0.042506145917310632,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.31976226009973968,
+            "upper": 0.4860955802830243
+          },
+          "basis": "mixture_exact"
+        },
+        "p_treatment": {
+          "mean": 0.5,
+          "median": 0.5,
+          "sd": 0.062994078834871209,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.37696797426312972,
+            "upper": 0.62303202573687022
+          },
+          "basis": "closed_form"
+        },
+        "risk_difference": {
+          "mean": 0.098177479299106904,
+          "median": 0.098222998723468985,
+          "sd": 0.075726888603323717,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": -0.050369364365296911,
+            "upper": 0.24477141823947762
+          },
+          "basis": "monte_carlo"
+        }
+      },
+      "decision_probabilities": [],
+      "mc_se_mean_rd": 0.00053546996449568482,
+      "borrowing": {
+        "prior_ess": [
+          {
+            "value": 101.99999999992028,
+            "definition": "elir"
+          },
+          {
+            "value": 101.9999999999996,
+            "definition": "moment"
+          },
+          {
+            "value": 101.99001631351759,
+            "definition": "morita"
+          }
+        ],
+        "weight": {
+          "value": 0.99999999999999956,
+          "definition": "sam_data_dependent_weight",
+          "note": "w = 1/(1+R), R = 4.899e-16 from the LRT with theta_h = 0.402 and delta = 0.9; this weight depends on the current data"
+        },
+        "conflict_diagnostics": {
+          "likelihood_ratio_R": 4.8988635695753045e-16,
+          "theta_h": 0.40196078431372551,
+          "delta": 0.90000000000000002,
+          "method": "LRT",
+          "prior_odds": 1,
+          "informative_prior": "pooled historical Beta(41, 61)",
+          "nf_prior": "Beta(1, 1)",
+          "posterior_informative_weight": 0.99999999999999989
+        },
+        "prior_description": "SAM prior: pooled historical Beta(41, 61) mixed with Beta(1, 1), data-dependent weight 1",
+        "control_prior_mixture": [
+          {
+            "weight": 0.99999999999999956,
+            "a": 41,
+            "b": 61,
+            "component": "informative_1"
+          },
+          {
+            "weight": 4.4408920985006262e-16,
+            "a": 1,
+            "b": 1,
+            "component": "vague"
+          }
+        ]
+      },
+      "warnings": [],
+      "engine": {
+        "name": "SAMprior",
+        "package": "SAMprior",
+        "package_version": "3.0.0",
+        "function": "SAM_weight/SAM_prior + RBesT::postmix"
+      }
+    }
+  },
+  "30_0.15": {
+    "input": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 30,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.14999999999999999,
+    "output": {
+      "estimates": {
+        "p_control": {
+          "mean": 0.9687499999998388,
+          "median": 0.97788853633257511,
+          "sd": 0.030288230288503023,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.88781125307721243,
+            "upper": 0.99918362992813248
+          },
+          "basis": "mixture_exact"
+        },
+        "p_treatment": {
+          "mean": 0.5,
+          "median": 0.5,
+          "sd": 0.062994078834871209,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.37696797426312972,
+            "upper": 0.62303202573687022
+          },
+          "basis": "closed_form"
+        },
+        "risk_difference": {
+          "mean": -0.46894371624351067,
+          "median": -0.46987395716767832,
+          "sd": 0.069924204111426635,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": -0.60284275542140098,
+            "upper": -0.32939669067750149
+          },
+          "basis": "monte_carlo"
+        }
+      },
+      "decision_probabilities": [],
+      "mc_se_mean_rd": 0.00049443878896262043,
+      "borrowing": {
+        "prior_ess": [
+          {
+            "value": 0.00014924606456159415,
+            "definition": "elir"
+          },
+          {
+            "value": 2.0001897529365071,
+            "definition": "moment"
+          },
+          {
+            "value": 2.0466558488987565,
+            "definition": "morita"
+          }
+        ],
+        "weight": {
+          "value": 7.3829816836170251e-05,
+          "definition": "sam_data_dependent_weight",
+          "note": "w = 1/(1+R), R = 1.354e+04 from the LRT with theta_h = 0.402 and delta = 0.15; this weight depends on the current data"
+        },
+        "conflict_diagnostics": {
+          "likelihood_ratio_R": 13543.663157149893,
+          "theta_h": 0.40196078431372551,
+          "delta": 0.14999999999999999,
+          "method": "LRT",
+          "prior_odds": 1,
+          "informative_prior": "pooled historical Beta(41, 61)",
+          "nf_prior": "Beta(1, 1)",
+          "posterior_informative_weight": 3.7392311469375272e-13
+        },
+        "prior_description": "SAM prior: pooled historical Beta(41, 61) mixed with Beta(1, 1), data-dependent weight 7.383e-05",
+        "control_prior_mixture": [
+          {
+            "weight": 7.3829816836170251e-05,
+            "a": 41,
+            "b": 61,
+            "component": "informative_1"
+          },
+          {
+            "weight": 0.99992617018316388,
+            "a": 1,
+            "b": 1,
+            "component": "vague"
+          }
+        ]
+      },
+      "warnings": [],
+      "engine": {
+        "name": "SAMprior",
+        "package": "SAMprior",
+        "package_version": "3.0.0",
+        "function": "SAM_weight/SAM_prior + RBesT::postmix"
+      }
+    }
+  },
+  "30_0.9": {
+    "input": {
+      "endpoint": {
+        "type": "binary"
+      },
+      "current": {
+        "control": {
+          "x": 30,
+          "n": 30
+        },
+        "treatment": {
+          "x": 30,
+          "n": 60
+        }
+      },
+      "historical": [
+        {
+          "study_id": "H1",
+          "x": 40,
+          "n": 100
+        }
+      ]
+    },
+    "delta": 0.90000000000000002,
+    "output": {
+      "estimates": {
+        "p_control": {
+          "mean": 0.96875,
+          "median": 0.97788853633258688,
+          "sd": 0.030288230287348381,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.88781125307763009,
+            "upper": 0.99918362992813281
+          },
+          "basis": "mixture_exact"
+        },
+        "p_treatment": {
+          "mean": 0.5,
+          "median": 0.5,
+          "sd": 0.062994078834871209,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": 0.37696797426312972,
+            "upper": 0.62303202573687022
+          },
+          "basis": "closed_form"
+        },
+        "risk_difference": {
+          "mean": -0.46894371624351067,
+          "median": -0.46987395716767832,
+          "sd": 0.069924204111426635,
+          "interval": {
+            "type": "equal_tailed_credible",
+            "level": 0.94999999999999996,
+            "lower": -0.60284275542140098,
+            "upper": -0.32939669067750149
+          },
+          "basis": "monte_carlo"
+        }
+      },
+      "decision_probabilities": [],
+      "mc_se_mean_rd": 0.00049443878896262043,
+      "borrowing": {
+        "prior_ess": [
+          {
+            "value": 3.6098177173387036e-12,
+            "definition": "elir"
+          },
+          {
+            "value": 2.0000000000046385,
+            "definition": "moment"
+          },
+          {
+            "value": 1.9907691847923836,
+            "definition": "morita"
+          }
+        ],
+        "weight": {
+          "value": 1.8049065076595845e-12,
+          "definition": "sam_data_dependent_weight",
+          "note": "w = 1/(1+R), R = 5.54e+11 from the LRT with theta_h = 0.402 and delta = 0.9; this weight depends on the current data"
+        },
+        "conflict_diagnostics": {
+          "likelihood_ratio_R": 554045318000.9259,
+          "theta_h": 0.40196078431372551,
+          "delta": 0.90000000000000002,
+          "method": "LRT",
+          "prior_odds": 1,
+          "informative_prior": "pooled historical Beta(41, 61)",
+          "nf_prior": "Beta(1, 1)",
+          "posterior_informative_weight": 0
+        },
+        "prior_description": "SAM prior: pooled historical Beta(41, 61) mixed with Beta(1, 1), data-dependent weight 1.805e-12",
+        "control_prior_mixture": [
+          {
+            "weight": 1.8049065076595845e-12,
+            "a": 41,
+            "b": 61,
+            "component": "informative_1"
+          },
+          {
+            "weight": 0.99999999999819511,
+            "a": 1,
+            "b": 1,
+            "component": "vague"
+          }
+        ]
+      },
+      "warnings": [],
+      "engine": {
+        "name": "SAMprior",
+        "package": "SAMprior",
+        "package_version": "3.0.0",
+        "function": "SAM_weight/SAM_prior + RBesT::postmix"
+      }
+    }
+  }
+}

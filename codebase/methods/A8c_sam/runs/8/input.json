@@ -1,0 +1,91 @@
+{
+  "schema_version": "0.1",
+  "dataset_id": "rbest_crohn",
+  "title": "RBesT article: Crohn's disease placebo (CDAI change from baseline)",
+  "endpoint": {
+    "type": "continuous",
+    "name": "CDAI change from baseline",
+    "definition": "change from baseline in the Crohn's Disease Activity Index (negative = improvement)",
+    "direction": "lower_is_better"
+  },
+  "design": {
+    "arms": 2,
+    "randomized": true
+  },
+  "current": {
+    "treatment": {
+      "n": 39,
+      "mean": -29.199999999999999,
+      "sd": 87.42997197757758
+    },
+    "control": {
+      "n": 20,
+      "mean": -63.100000000000001,
+      "sd": 62.162689774494162
+    }
+  },
+  "historical": [
+    {
+      "study_id": "Gastr06",
+      "arm": "control",
+      "n": 74,
+      "mean": -51,
+      "sd": 88,
+      "source": "RBesT::crohn (Hueber et al. 2012 and references therein); sd 88 assumed known as in the RBesT article",
+      "endpoint_definition_matches": true
+    },
+    {
+      "study_id": "AIMed07",
+      "arm": "control",
+      "n": 166,
+      "mean": -49,
+      "sd": 88,
+      "source": "RBesT::crohn (Hueber et al. 2012 and references therein); sd 88 assumed known as in the RBesT article",
+      "endpoint_definition_matches": true
+    },
+    {
+      "study_id": "NEJM07",
+      "arm": "control",
+      "n": 328,
+      "mean": -36,
+      "sd": 88,
+      "source": "RBesT::crohn (Hueber et al. 2012 and references therein); sd 88 assumed known as in the RBesT article",
+      "endpoint_definition_matches": true
+    },
+    {
+      "study_id": "Gastr01a",
+      "arm": "control",
+      "n": 20,
+      "mean": -47,
+      "sd": 88,
+      "source": "RBesT::crohn (Hueber et al. 2012 and references therein); sd 88 assumed known as in the RBesT article",
+      "endpoint_definition_matches": true
+    },
+    {
+      "study_id": "APhTh04",
+      "arm": "control",
+      "n": 25,
+      "mean": -90,
+      "sd": 88,
+      "source": "RBesT::crohn (Hueber et al. 2012 and references therein); sd 88 assumed known as in the RBesT article",
+      "endpoint_definition_matches": true
+    },
+    {
+      "study_id": "Gastr01b",
+      "arm": "control",
+      "n": 58,
+      "mean": -54,
+      "sd": 88,
+      "source": "RBesT::crohn (Hueber et al. 2012 and references therein); sd 88 assumed known as in the RBesT article",
+      "endpoint_definition_matches": true
+    }
+  ],
+  "participant_level": {},
+  "provenance": {
+    "source": "package_example",
+    "created_at": "2026-10-26",
+    "reference": "RBesT normal-endpoint article (vignettes/articles/introduction_normal.Rmd): sigma = 88; trial active -29.2 (se 14.0, n 39), placebo -63.1 (se 13.9, n 20); arm sd = se * sqrt(n)",
+    "truth": {},
+    "generator": {}
+  }
+}
