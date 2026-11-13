@@ -1,0 +1,1 @@
+a<-commandArgs(FALSE);f<-sub("^--file=","",a[grepl("^--file=",a)]);method<-normalizePath(file.path(dirname(f),"../.."));cat("Saved-evidence audit for run 1; this does not refit MCMC.\n");rc<-system2(file.path(R.home("bin"),"Rscript"),shQuote(file.path(method,"code/jiayue_validation/run_all.R")));quit(status=rc)

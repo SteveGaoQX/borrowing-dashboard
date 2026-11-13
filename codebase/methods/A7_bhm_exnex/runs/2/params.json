@@ -1,0 +1,16 @@
+{
+  "seed": 20261113,
+  "p_EX": [
+    1,
+    1e-06
+  ],
+  "mu_prior": "Normal(0,2^2)",
+  "tau_prior": "HalfNormal(.5)",
+  "NEX_prior": "Normal(logit(.3),2^2)",
+  "Onco_total_iter_per_chain": 30000,
+  "Onco_warmup": 15000,
+  "MAC_total_iter_per_chain": 30000,
+  "MAC_warmup": 10000,
+  "chains": 4,
+  "acceptance": "3 combined MCSE; integral numerical stability <1e-8"
+}

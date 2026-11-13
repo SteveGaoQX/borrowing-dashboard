@@ -1,0 +1,8 @@
+{
+  "identity_rows": 8,
+  "max_error_vs_swapped_formula": 1.6986412276764901e-14,
+  "p02_max_error_vs_correct": 0.599999999992476,
+  "cross_checks": 8,
+  "cross_passed": 8,
+  "status": "SWAPPED PRIOR WEIGHTS CONFIRMED; original centered Stan fits retain divergent transitions, so cross-MCMC agreement alone is not a clean validation certificate"
+}

@@ -1,0 +1,5 @@
+{
+  "probability": "Rao-Blackwell EX probability reconstructed from marginal intercept mixture density; unused dose slope integrated out because log(dose)=0",
+  "native_beta_EX_prob_present": false,
+  "note": "Do not substitute the prior weight when a generated-quantity name is absent. Sampling is unchanged."
+}

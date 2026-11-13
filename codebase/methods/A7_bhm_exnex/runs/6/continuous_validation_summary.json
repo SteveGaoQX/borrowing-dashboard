@@ -1,0 +1,6 @@
+{
+  "comparisons": 64,
+  "passed": 64,
+  "failed": 0,
+  "native_three_models": "Not identical priors/variance assumptions; no claim of three-way equality. HB original intercept-only fails; native API run using one fully missing auxiliary group, checked against a zero-column JAGS repair."
+}

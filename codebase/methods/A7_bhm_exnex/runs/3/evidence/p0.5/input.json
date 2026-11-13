@@ -1,0 +1,12 @@
+{
+  "J": 4,
+  "n": [80, 60, 90, 30],
+  "r": [20, 15, 25, 13],
+  "p_exch": [0.5, 0.5, 0.5, 0.5],
+  "mu_prior_mean": 0,
+  "mu_prior_sd": 2,
+  "tau_prior_mean": 0,
+  "tau_prior_sd": 0.5,
+  "nex_prior_mean": -0.84729786038720356,
+  "nex_prior_sd": 2
+}

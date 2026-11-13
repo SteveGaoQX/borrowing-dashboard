@@ -1,0 +1,34 @@
+{
+  "seed": 123,
+  "models": [
+    "EX",
+    "EXNEX",
+    "STRAT"
+  ],
+  "prior_source": "bhmbasket reproduceExNex vignette; original source SHA preserved",
+  "mu_mean": -1.735,
+  "mu_sd": 2.6171196129510688,
+  "tau_prior": "HalfNormal(1)",
+  "NEX_mean": -1.734,
+  "NEX_sd": 2.7950849718747373,
+  "weights": [
+    0.5,
+    0,
+    0.5
+  ],
+  "OncoBayes2": {
+    "chains": 4,
+    "total_iter_per_chain": 50000,
+    "warmup": 25000,
+    "adapt_delta": 0.999
+  },
+  "bhmbasket_JAGS": {
+    "chains": 4,
+    "adapt": 10000,
+    "warmup": 10000,
+    "retained_per_chain": 50000,
+    "tau_lower": 0.001
+  },
+  "STRAT": "independent numerical integration, not a sampled chain",
+  "paper_comparison": "rounding half-unit + 3 local MCSE for quantiles; EX probabilities absolute .02; strict rounding separately retained"
+}

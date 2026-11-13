@@ -1,0 +1,13 @@
+{
+  "seed": 20261113,
+  "mu_prior": "Normal(0,5^2)",
+  "tau_prior": "HalfNormal(1); historicalborrow half-t(df=1e6,scale=1) approximates this",
+  "RBesT": "known sigma=1",
+  "hdbayes": "unknown variance phi~HalfNormal(5); sigma=sqrt(phi)",
+  "historicalborrow": "unknown sigma~Uniform(0,5); native missing auxiliary row workaround",
+  "chains": 4,
+  "RBesT_retained": 12000,
+  "hdbayes_retained": 12000,
+  "JAGS_retained": 20000,
+  "acceptance": "each implementation vs its matched reference, 3 combined MCSE"
+}

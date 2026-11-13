@@ -1,0 +1,7 @@
+RUNTIME ERROR:
+Compilation error on line 4.
+Unknown variable x_delta
+Either supply values for this variable with the data
+or define it  on the left hand side of a relation.
+
+

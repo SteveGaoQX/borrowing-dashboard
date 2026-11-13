@@ -1,0 +1,9 @@
+{
+  "note": "bhmbasket-generated unmodified JAGS model, direct sampler to retain chains",
+  "seed": 123,
+  "chains": 4,
+  "adapt": 10000,
+  "warmup": 10000,
+  "retained": 50000,
+  "tau_lower": 0.001
+}

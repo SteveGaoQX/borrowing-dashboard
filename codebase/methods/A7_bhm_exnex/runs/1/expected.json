@@ -1,0 +1,1649 @@
+{
+  "source": "https://onlinelibrary.wiley.com/doi/full/10.1002/pst.1730",
+  "tables": [
+    "I",
+    "III"
+  ],
+  "cells": [
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[1]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.005446799929063"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[2]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00554764462279491"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[3]",
+      "metric": "median",
+      "paper": "0.14",
+      "tolerance": "0.00556579161547496"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[4]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.00546541798964199"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[5]",
+      "metric": "median",
+      "paper": "0.17",
+      "tolerance": "0.00551606219253818"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[6]",
+      "metric": "median",
+      "paper": "0.14",
+      "tolerance": "0.00543612247432009"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[7]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.00541352015195145"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[8]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00548201585649375"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[9]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00555770590227043"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[10]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.0054095936634736"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.5",
+      "paper": "0.28",
+      "tolerance": "0.00897737026657516"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.025",
+      "paper": "0.01",
+      "tolerance": "0.00622121187412397"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.975",
+      "paper": "1.01",
+      "tolerance": "0.0187095703881491"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[1]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00559261412117594"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[2]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00656782339951811"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[3]",
+      "metric": "median",
+      "paper": "0.14",
+      "tolerance": "0.00587752358871386"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[4]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.0055816594562324"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[5]",
+      "metric": "median",
+      "paper": "0.17",
+      "tolerance": "0.00593788991680258"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[6]",
+      "metric": "median",
+      "paper": "0.14",
+      "tolerance": "0.00587886005542254"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[7]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.00540181025094335"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[8]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00550313740667828"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[9]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00568118545072621"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[10]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00549758864225559"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.5",
+      "paper": "0.28",
+      "tolerance": "0.0204736686335161"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.025",
+      "paper": "0.01",
+      "tolerance": "0.0104601016476998"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.975",
+      "paper": "1.01",
+      "tolerance": "0.0416608921709385"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[1]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00566503366079601"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[2]",
+      "metric": "median",
+      "paper": "0.027",
+      "tolerance": "0.00116227412062589"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[3]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00585332309776608"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[4]",
+      "metric": "median",
+      "paper": "0.18",
+      "tolerance": "0.00563849278534324"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[5]",
+      "metric": "median",
+      "paper": "0.19",
+      "tolerance": "0.00572997340974262"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[6]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00564227501636141"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[7]",
+      "metric": "median",
+      "paper": "0.17",
+      "tolerance": "0.00563663327348854"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[8]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.00575294821331119"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[9]",
+      "metric": "median",
+      "paper": "0.12",
+      "tolerance": "0.00616083897848244"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[10]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.0055977797259477"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.5",
+      "paper": "0.29",
+      "tolerance": "0.00884074127418396"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.025",
+      "paper": "0.01",
+      "tolerance": "0.00613922568505739"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.975",
+      "paper": "1.22",
+      "tolerance": "0.0280618203220376"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[1]",
+      "metric": "mean",
+      "paper": "0.74",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[2]",
+      "metric": "mean",
+      "paper": "0.29",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[3]",
+      "metric": "mean",
+      "paper": "0.66",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[4]",
+      "metric": "mean",
+      "paper": "0.76",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[5]",
+      "metric": "mean",
+      "paper": "0.72",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[6]",
+      "metric": "mean",
+      "paper": "0.72",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[7]",
+      "metric": "mean",
+      "paper": "0.77",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[8]",
+      "metric": "mean",
+      "paper": "0.69",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[9]",
+      "metric": "mean",
+      "paper": "0.54",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[10]",
+      "metric": "mean",
+      "paper": "0.77",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[1]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00581861036301548"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[2]",
+      "metric": "median",
+      "paper": "0.027",
+      "tolerance": "0.00119898190643479"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[3]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00623819171057751"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[4]",
+      "metric": "median",
+      "paper": "0.18",
+      "tolerance": "0.00562834389607709"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[5]",
+      "metric": "median",
+      "paper": "0.19",
+      "tolerance": "0.00590273886348391"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[6]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00599895660282186"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[7]",
+      "metric": "median",
+      "paper": "0.17",
+      "tolerance": "0.00551813578321609"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[8]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.00572257554919589"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[9]",
+      "metric": "median",
+      "paper": "0.12",
+      "tolerance": "0.00651372639882758"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[10]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00562263708441823"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.5",
+      "paper": "0.29",
+      "tolerance": "0.0220599911736129"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.025",
+      "paper": "0.01",
+      "tolerance": "0.00923734967230065"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.975",
+      "paper": "1.22",
+      "tolerance": "0.0606900749313289"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[1]",
+      "metric": "mean",
+      "paper": "0.74",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[2]",
+      "metric": "mean",
+      "paper": "0.29",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[3]",
+      "metric": "mean",
+      "paper": "0.66",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[4]",
+      "metric": "mean",
+      "paper": "0.76",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[5]",
+      "metric": "mean",
+      "paper": "0.72",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[6]",
+      "metric": "mean",
+      "paper": "0.72",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[7]",
+      "metric": "mean",
+      "paper": "0.77",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[8]",
+      "metric": "mean",
+      "paper": "0.69",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[9]",
+      "metric": "mean",
+      "paper": "0.54",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[10]",
+      "metric": "mean",
+      "paper": "0.77",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "original",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[1]",
+      "metric": "median",
+      "paper": "0.12",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "original",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[2]",
+      "metric": "median",
+      "paper": "0.013",
+      "tolerance": "0.00050001"
+    },
+    {
+      "case": "original",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[3]",
+      "metric": "median",
+      "paper": "0.073",
+      "tolerance": "0.00050001"
+    },
+    {
+      "case": "original",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[4]",
+      "metric": "median",
+      "paper": "0.21",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "original",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[5]",
+      "metric": "median",
+      "paper": "0.23",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "original",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[6]",
+      "metric": "median",
+      "paper": "0.097",
+      "tolerance": "0.00050001"
+    },
+    {
+      "case": "original",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[7]",
+      "metric": "median",
+      "paper": "0.18",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "original",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[8]",
+      "metric": "median",
+      "paper": "0.17",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "original",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[9]",
+      "metric": "median",
+      "paper": "0.04",
+      "tolerance": "0.00050001"
+    },
+    {
+      "case": "original",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[10]",
+      "metric": "median",
+      "paper": "0.14",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[1]",
+      "metric": "median",
+      "paper": "0.27",
+      "tolerance": "0.00680608557635173"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[2]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00610317431445288"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[3]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00579441663377122"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[4]",
+      "metric": "median",
+      "paper": "0.19",
+      "tolerance": "0.00554101878549505"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[5]",
+      "metric": "median",
+      "paper": "0.2",
+      "tolerance": "0.00566596536926601"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[6]",
+      "metric": "median",
+      "paper": "0.14",
+      "tolerance": "0.00572408036027788"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[7]",
+      "metric": "median",
+      "paper": "0.18",
+      "tolerance": "0.00549786514765129"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[8]",
+      "metric": "median",
+      "paper": "0.18",
+      "tolerance": "0.00562312765656984"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[9]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.00583878022378327"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[10]",
+      "metric": "median",
+      "paper": "0.17",
+      "tolerance": "0.00557014712020159"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.5",
+      "paper": "0.51",
+      "tolerance": "0.0119232560734084"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.025",
+      "paper": "0.04",
+      "tolerance": "0.00775027840273401"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.975",
+      "paper": "1.36",
+      "tolerance": "0.0217879262407091"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[1]",
+      "metric": "median",
+      "paper": "0.27",
+      "tolerance": "0.00964680540162407"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[2]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00774704983683679"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[3]",
+      "metric": "median",
+      "paper": "0.15",
+      "tolerance": "0.00667254977811322"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[4]",
+      "metric": "median",
+      "paper": "0.19",
+      "tolerance": "0.00554275654297684"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[5]",
+      "metric": "median",
+      "paper": "0.2",
+      "tolerance": "0.00599269939922435"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[6]",
+      "metric": "median",
+      "paper": "0.14",
+      "tolerance": "0.00667470725953932"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[7]",
+      "metric": "median",
+      "paper": "0.18",
+      "tolerance": "0.00554923824618008"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[8]",
+      "metric": "median",
+      "paper": "0.18",
+      "tolerance": "0.00572612298875499"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[9]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.0063846844864714"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "I",
+      "parameter": "p[10]",
+      "metric": "median",
+      "paper": "0.17",
+      "tolerance": "0.00597769908007059"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.5",
+      "paper": "0.51",
+      "tolerance": "0.0215538618508504"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.025",
+      "paper": "0.04",
+      "tolerance": "0.0172665150092903"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.975",
+      "paper": "1.36",
+      "tolerance": "0.0338225507541006"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[1]",
+      "metric": "median",
+      "paper": "0.4",
+      "tolerance": "0.00757350100622336"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[2]",
+      "metric": "median",
+      "paper": "0.024",
+      "tolerance": "0.000970993153579369"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[3]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00596776933512292"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[4]",
+      "metric": "median",
+      "paper": "0.19",
+      "tolerance": "0.00567261048395718"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[5]",
+      "metric": "median",
+      "paper": "0.21",
+      "tolerance": "0.00578420877047704"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[6]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00576803841727076"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[7]",
+      "metric": "median",
+      "paper": "0.18",
+      "tolerance": "0.00565496657333369"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[8]",
+      "metric": "median",
+      "paper": "0.17",
+      "tolerance": "0.00594153366938407"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[9]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00638757424282255"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[10]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.00572541324837369"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.5",
+      "paper": "0.36",
+      "tolerance": "0.0103311343011337"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.025",
+      "paper": "0.02",
+      "tolerance": "0.00648863947717458"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.975",
+      "paper": "1.4",
+      "tolerance": "0.0249915385527889"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[1]",
+      "metric": "mean",
+      "paper": "0.36",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[2]",
+      "metric": "mean",
+      "paper": "0.26",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[3]",
+      "metric": "mean",
+      "paper": "0.62",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[4]",
+      "metric": "mean",
+      "paper": "0.76",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[5]",
+      "metric": "mean",
+      "paper": "0.74",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[6]",
+      "metric": "mean",
+      "paper": "0.67",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[7]",
+      "metric": "mean",
+      "paper": "0.77",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[8]",
+      "metric": "mean",
+      "paper": "0.68",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[9]",
+      "metric": "mean",
+      "paper": "0.53",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "OncoBayes2",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[10]",
+      "metric": "mean",
+      "paper": "0.75",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[1]",
+      "metric": "median",
+      "paper": "0.4",
+      "tolerance": "0.00732073637738495"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[2]",
+      "metric": "median",
+      "paper": "0.024",
+      "tolerance": "0.00110119427191981"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[3]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00638277808440494"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[4]",
+      "metric": "median",
+      "paper": "0.19",
+      "tolerance": "0.00571575392410958"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[5]",
+      "metric": "median",
+      "paper": "0.21",
+      "tolerance": "0.00596946417835064"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[6]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00615579494358536"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[7]",
+      "metric": "median",
+      "paper": "0.18",
+      "tolerance": "0.00561541599587332"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[8]",
+      "metric": "median",
+      "paper": "0.17",
+      "tolerance": "0.00595109765755504"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[9]",
+      "metric": "median",
+      "paper": "0.13",
+      "tolerance": "0.00679410905024644"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "I",
+      "parameter": "p[10]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.00583566560146009"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.5",
+      "paper": "0.36",
+      "tolerance": "0.0248437437195071"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.025",
+      "paper": "0.02",
+      "tolerance": "0.0117388140703624"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "tau",
+      "metric": "q0.975",
+      "paper": "1.4",
+      "tolerance": "0.0649965826568123"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[1]",
+      "metric": "mean",
+      "paper": "0.36",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[2]",
+      "metric": "mean",
+      "paper": "0.26",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[3]",
+      "metric": "mean",
+      "paper": "0.62",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[4]",
+      "metric": "mean",
+      "paper": "0.76",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[5]",
+      "metric": "mean",
+      "paper": "0.74",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[6]",
+      "metric": "mean",
+      "paper": "0.67",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[7]",
+      "metric": "mean",
+      "paper": "0.77",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[8]",
+      "metric": "mean",
+      "paper": "0.68",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[9]",
+      "metric": "mean",
+      "paper": "0.53",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "bhmbasket",
+      "method": "EXNEX",
+      "table": "III",
+      "parameter": "EXprob[10]",
+      "metric": "mean",
+      "paper": "0.75",
+      "tolerance": "0.02"
+    },
+    {
+      "case": "nugget",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[1]",
+      "metric": "median",
+      "paper": "0.45",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "nugget",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[2]",
+      "metric": "median",
+      "paper": "0.013",
+      "tolerance": "0.00050001"
+    },
+    {
+      "case": "nugget",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[3]",
+      "metric": "median",
+      "paper": "0.073",
+      "tolerance": "0.00050001"
+    },
+    {
+      "case": "nugget",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[4]",
+      "metric": "median",
+      "paper": "0.21",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "nugget",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[5]",
+      "metric": "median",
+      "paper": "0.23",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "nugget",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[6]",
+      "metric": "median",
+      "paper": "0.097",
+      "tolerance": "0.00050001"
+    },
+    {
+      "case": "nugget",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[7]",
+      "metric": "median",
+      "paper": "0.18",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "nugget",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[8]",
+      "metric": "median",
+      "paper": "0.16",
+      "tolerance": "0.00500001"
+    },
+    {
+      "case": "nugget",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[9]",
+      "metric": "median",
+      "paper": "0.04",
+      "tolerance": "0.00050001"
+    },
+    {
+      "case": "nugget",
+      "implementation": "independent quadrature",
+      "method": "STRAT",
+      "table": "I",
+      "parameter": "p[10]",
+      "metric": "median",
+      "paper": "0.14",
+      "tolerance": "0.00500001"
+    }
+  ]
+}

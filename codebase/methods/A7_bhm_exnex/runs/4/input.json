@@ -1,0 +1,1451 @@
+{
+  "fixed_simulated_observations": {
+    "agreement": [
+      {
+        "study": "1",
+        "patient": "1",
+        "group": "0",
+        "response": "1.38673676594194"
+      },
+      {
+        "study": "1",
+        "patient": "2",
+        "group": "0",
+        "response": "0.398474711477942"
+      },
+      {
+        "study": "1",
+        "patient": "3",
+        "group": "0",
+        "response": "0.0110997876194386"
+      },
+      {
+        "study": "1",
+        "patient": "4",
+        "group": "0",
+        "response": "-0.904500105970224"
+      },
+      {
+        "study": "1",
+        "patient": "5",
+        "group": "0",
+        "response": "-0.999277659213773"
+      },
+      {
+        "study": "1",
+        "patient": "6",
+        "group": "0",
+        "response": "1.50255579321301"
+      },
+      {
+        "study": "1",
+        "patient": "7",
+        "group": "0",
+        "response": "-0.497364411991897"
+      },
+      {
+        "study": "1",
+        "patient": "8",
+        "group": "0",
+        "response": "-0.536010153586363"
+      },
+      {
+        "study": "1",
+        "patient": "9",
+        "group": "0",
+        "response": "0.9329565160744"
+      },
+      {
+        "study": "1",
+        "patient": "10",
+        "group": "0",
+        "response": "-1.77378214856527"
+      },
+      {
+        "study": "1",
+        "patient": "11",
+        "group": "0",
+        "response": "1.68197461478044"
+      },
+      {
+        "study": "1",
+        "patient": "12",
+        "group": "0",
+        "response": "0.896497003191448"
+      },
+      {
+        "study": "1",
+        "patient": "13",
+        "group": "0",
+        "response": "1.16292563689945"
+      },
+      {
+        "study": "1",
+        "patient": "14",
+        "group": "0",
+        "response": "-0.507444007930491"
+      },
+      {
+        "study": "1",
+        "patient": "15",
+        "group": "0",
+        "response": "-0.434370448119971"
+      },
+      {
+        "study": "1",
+        "patient": "16",
+        "group": "0",
+        "response": "1.33944525237857"
+      },
+      {
+        "study": "1",
+        "patient": "17",
+        "group": "0",
+        "response": "0.596884141566366"
+      },
+      {
+        "study": "1",
+        "patient": "18",
+        "group": "0",
+        "response": "0.315127016714854"
+      },
+      {
+        "study": "1",
+        "patient": "19",
+        "group": "0",
+        "response": "0.822487515874631"
+      },
+      {
+        "study": "1",
+        "patient": "20",
+        "group": "0",
+        "response": "0.332386470045179"
+      },
+      {
+        "study": "1",
+        "patient": "21",
+        "group": "0",
+        "response": "-1.22988016641662"
+      },
+      {
+        "study": "1",
+        "patient": "22",
+        "group": "0",
+        "response": "0.342318637461308"
+      },
+      {
+        "study": "1",
+        "patient": "23",
+        "group": "0",
+        "response": "-1.15840371100566"
+      },
+      {
+        "study": "1",
+        "patient": "24",
+        "group": "0",
+        "response": "-0.554212064508851"
+      },
+      {
+        "study": "1",
+        "patient": "25",
+        "group": "0",
+        "response": "-0.251571558725071"
+      },
+      {
+        "study": "1",
+        "patient": "26",
+        "group": "0",
+        "response": "0.487540717049975"
+      },
+      {
+        "study": "1",
+        "patient": "27",
+        "group": "0",
+        "response": "-1.11935640044499"
+      },
+      {
+        "study": "1",
+        "patient": "28",
+        "group": "0",
+        "response": "-0.604632914655504"
+      },
+      {
+        "study": "1",
+        "patient": "29",
+        "group": "0",
+        "response": "0.0525379419446514"
+      },
+      {
+        "study": "1",
+        "patient": "30",
+        "group": "0",
+        "response": "1.66357536984953"
+      },
+      {
+        "study": "2",
+        "patient": "31",
+        "group": "0",
+        "response": "0.381973934976782"
+      },
+      {
+        "study": "2",
+        "patient": "32",
+        "group": "0",
+        "response": "-0.0327574371476472"
+      },
+      {
+        "study": "2",
+        "patient": "33",
+        "group": "0",
+        "response": "2.49316169726534"
+      },
+      {
+        "study": "2",
+        "patient": "34",
+        "group": "0",
+        "response": "-0.333443048588322"
+      },
+      {
+        "study": "2",
+        "patient": "35",
+        "group": "0",
+        "response": "1.04298048681634"
+      },
+      {
+        "study": "2",
+        "patient": "36",
+        "group": "0",
+        "response": "-0.150454945712021"
+      },
+      {
+        "study": "2",
+        "patient": "37",
+        "group": "0",
+        "response": "0.058424738471165"
+      },
+      {
+        "study": "2",
+        "patient": "38",
+        "group": "0",
+        "response": "1.71027760874494"
+      },
+      {
+        "study": "2",
+        "patient": "39",
+        "group": "0",
+        "response": "1.65514726885093"
+      },
+      {
+        "study": "2",
+        "patient": "40",
+        "group": "0",
+        "response": "-0.6263612154812"
+      },
+      {
+        "study": "2",
+        "patient": "41",
+        "group": "0",
+        "response": "0.233033859022931"
+      },
+      {
+        "study": "2",
+        "patient": "42",
+        "group": "0",
+        "response": "0.0434390299180233"
+      },
+      {
+        "study": "2",
+        "patient": "43",
+        "group": "0",
+        "response": "-0.012567608996072"
+      },
+      {
+        "study": "2",
+        "patient": "44",
+        "group": "0",
+        "response": "0.865942237065931"
+      },
+      {
+        "study": "2",
+        "patient": "45",
+        "group": "0",
+        "response": "-0.322403338167614"
+      },
+      {
+        "study": "2",
+        "patient": "46",
+        "group": "0",
+        "response": "2.15542695717807"
+      },
+      {
+        "study": "2",
+        "patient": "47",
+        "group": "0",
+        "response": "2.54830311570967"
+      },
+      {
+        "study": "2",
+        "patient": "48",
+        "group": "0",
+        "response": "-0.225876626453874"
+      },
+      {
+        "study": "2",
+        "patient": "49",
+        "group": "0",
+        "response": "0.510186939820119"
+      },
+      {
+        "study": "2",
+        "patient": "50",
+        "group": "0",
+        "response": "-0.580843412461598"
+      },
+      {
+        "study": "2",
+        "patient": "51",
+        "group": "0",
+        "response": "1.20627897115938"
+      },
+      {
+        "study": "2",
+        "patient": "52",
+        "group": "0",
+        "response": "-0.792653161895876"
+      },
+      {
+        "study": "2",
+        "patient": "53",
+        "group": "0",
+        "response": "-0.171958951034113"
+      },
+      {
+        "study": "2",
+        "patient": "54",
+        "group": "0",
+        "response": "-0.254476686637943"
+      },
+      {
+        "study": "2",
+        "patient": "55",
+        "group": "0",
+        "response": "3.70010705940476"
+      },
+      {
+        "study": "2",
+        "patient": "56",
+        "group": "0",
+        "response": "-0.578357971575058"
+      },
+      {
+        "study": "2",
+        "patient": "57",
+        "group": "0",
+        "response": "1.20367625933466"
+      },
+      {
+        "study": "2",
+        "patient": "58",
+        "group": "0",
+        "response": "0.621122676433791"
+      },
+      {
+        "study": "2",
+        "patient": "59",
+        "group": "0",
+        "response": "-0.0759101453721169"
+      },
+      {
+        "study": "2",
+        "patient": "60",
+        "group": "0",
+        "response": "0.434929366781972"
+      },
+      {
+        "study": "3",
+        "patient": "61",
+        "group": "0",
+        "response": "1.07363534497802"
+      },
+      {
+        "study": "3",
+        "patient": "62",
+        "group": "0",
+        "response": "0.296552543376285"
+      },
+      {
+        "study": "3",
+        "patient": "63",
+        "group": "0",
+        "response": "0.715726104393531"
+      },
+      {
+        "study": "3",
+        "patient": "64",
+        "group": "0",
+        "response": "-0.60376646424593"
+      },
+      {
+        "study": "3",
+        "patient": "65",
+        "group": "0",
+        "response": "1.2239460154797"
+      },
+      {
+        "study": "3",
+        "patient": "66",
+        "group": "0",
+        "response": "0.228771359259625"
+      },
+      {
+        "study": "3",
+        "patient": "67",
+        "group": "0",
+        "response": "1.0652446971923"
+      },
+      {
+        "study": "3",
+        "patient": "68",
+        "group": "0",
+        "response": "-0.0681551461795125"
+      },
+      {
+        "study": "3",
+        "patient": "69",
+        "group": "0",
+        "response": "-0.198715903824573"
+      },
+      {
+        "study": "3",
+        "patient": "70",
+        "group": "0",
+        "response": "-1.11211284106236"
+      },
+      {
+        "study": "3",
+        "patient": "71",
+        "group": "0",
+        "response": "-0.113587737526136"
+      },
+      {
+        "study": "3",
+        "patient": "72",
+        "group": "0",
+        "response": "-0.360281271694046"
+      },
+      {
+        "study": "3",
+        "patient": "73",
+        "group": "0",
+        "response": "0.435111656935237"
+      },
+      {
+        "study": "3",
+        "patient": "74",
+        "group": "0",
+        "response": "-0.723016367814633"
+      },
+      {
+        "study": "3",
+        "patient": "75",
+        "group": "0",
+        "response": "1.39731919462718"
+      },
+      {
+        "study": "3",
+        "patient": "76",
+        "group": "0",
+        "response": "0.457104639060762"
+      },
+      {
+        "study": "3",
+        "patient": "77",
+        "group": "0",
+        "response": "1.22083966528342"
+      },
+      {
+        "study": "3",
+        "patient": "78",
+        "group": "0",
+        "response": "0.544046751292381"
+      },
+      {
+        "study": "3",
+        "patient": "79",
+        "group": "0",
+        "response": "0.619182378836359"
+      },
+      {
+        "study": "3",
+        "patient": "80",
+        "group": "0",
+        "response": "-1.26551700621324"
+      },
+      {
+        "study": "3",
+        "patient": "81",
+        "group": "0",
+        "response": "-1.46721437165449"
+      },
+      {
+        "study": "3",
+        "patient": "82",
+        "group": "0",
+        "response": "-0.867480447485479"
+      },
+      {
+        "study": "3",
+        "patient": "83",
+        "group": "0",
+        "response": "-0.901526217538096"
+      },
+      {
+        "study": "3",
+        "patient": "84",
+        "group": "0",
+        "response": "-0.0106619027014149"
+      },
+      {
+        "study": "3",
+        "patient": "85",
+        "group": "0",
+        "response": "-1.60615658835168"
+      },
+      {
+        "study": "3",
+        "patient": "86",
+        "group": "0",
+        "response": "1.4251428170096"
+      },
+      {
+        "study": "3",
+        "patient": "87",
+        "group": "0",
+        "response": "-0.772848082797156"
+      },
+      {
+        "study": "3",
+        "patient": "88",
+        "group": "0",
+        "response": "-0.12928577354099"
+      },
+      {
+        "study": "3",
+        "patient": "89",
+        "group": "0",
+        "response": "-0.458871716129933"
+      },
+      {
+        "study": "3",
+        "patient": "90",
+        "group": "0",
+        "response": "0.719356541625622"
+      },
+      {
+        "study": "4",
+        "patient": "91",
+        "group": "0",
+        "response": "-1.57870079374919"
+      },
+      {
+        "study": "4",
+        "patient": "92",
+        "group": "0",
+        "response": "1.36698009757471"
+      },
+      {
+        "study": "4",
+        "patient": "93",
+        "group": "0",
+        "response": "-0.444984027142344"
+      },
+      {
+        "study": "4",
+        "patient": "94",
+        "group": "0",
+        "response": "0.251330946934639"
+      },
+      {
+        "study": "4",
+        "patient": "95",
+        "group": "0",
+        "response": "-2.18696806074616"
+      },
+      {
+        "study": "4",
+        "patient": "96",
+        "group": "0",
+        "response": "-0.0281242954373457"
+      },
+      {
+        "study": "4",
+        "patient": "97",
+        "group": "0",
+        "response": "1.14424832661157"
+      },
+      {
+        "study": "4",
+        "patient": "98",
+        "group": "0",
+        "response": "-0.0422854184107861"
+      },
+      {
+        "study": "4",
+        "patient": "99",
+        "group": "0",
+        "response": "0.569684823138556"
+      },
+      {
+        "study": "4",
+        "patient": "100",
+        "group": "0",
+        "response": "0.405964806297789"
+      },
+      {
+        "study": "4",
+        "patient": "101",
+        "group": "0",
+        "response": "-0.614557801449282"
+      },
+      {
+        "study": "4",
+        "patient": "102",
+        "group": "0",
+        "response": "0.708682960744254"
+      },
+      {
+        "study": "4",
+        "patient": "103",
+        "group": "0",
+        "response": "-1.72885254631868"
+      },
+      {
+        "study": "4",
+        "patient": "104",
+        "group": "0",
+        "response": "-0.192992899751048"
+      },
+      {
+        "study": "4",
+        "patient": "105",
+        "group": "0",
+        "response": "0.28654733954809"
+      },
+      {
+        "study": "4",
+        "patient": "106",
+        "group": "0",
+        "response": "1.9554144783342"
+      },
+      {
+        "study": "4",
+        "patient": "107",
+        "group": "0",
+        "response": "-0.734138032235791"
+      },
+      {
+        "study": "4",
+        "patient": "108",
+        "group": "0",
+        "response": "1.24232023425834"
+      },
+      {
+        "study": "4",
+        "patient": "109",
+        "group": "0",
+        "response": "0.540415570176101"
+      },
+      {
+        "study": "4",
+        "patient": "110",
+        "group": "0",
+        "response": "1.74424819488857"
+      },
+      {
+        "study": "4",
+        "patient": "111",
+        "group": "0",
+        "response": "0.426523094919638"
+      },
+      {
+        "study": "4",
+        "patient": "112",
+        "group": "0",
+        "response": "0.000132069608483124"
+      },
+      {
+        "study": "4",
+        "patient": "113",
+        "group": "0",
+        "response": "0.606899292252895"
+      },
+      {
+        "study": "4",
+        "patient": "114",
+        "group": "0",
+        "response": "-1.2475027779833"
+      },
+      {
+        "study": "4",
+        "patient": "115",
+        "group": "0",
+        "response": "0.838187425831352"
+      },
+      {
+        "study": "4",
+        "patient": "116",
+        "group": "0",
+        "response": "-0.949273229307192"
+      },
+      {
+        "study": "4",
+        "patient": "117",
+        "group": "0",
+        "response": "-2.15079167359817"
+      },
+      {
+        "study": "4",
+        "patient": "118",
+        "group": "0",
+        "response": "0.184868713127671"
+      },
+      {
+        "study": "4",
+        "patient": "119",
+        "group": "0",
+        "response": "-1.07902047029523"
+      },
+      {
+        "study": "4",
+        "patient": "120",
+        "group": "0",
+        "response": "0.93194636570419"
+      }
+    ],
+    "conflict": [
+      {
+        "study": "1",
+        "patient": "1",
+        "group": "0",
+        "response": "1.38673676594194"
+      },
+      {
+        "study": "1",
+        "patient": "2",
+        "group": "0",
+        "response": "0.398474711477942"
+      },
+      {
+        "study": "1",
+        "patient": "3",
+        "group": "0",
+        "response": "0.0110997876194386"
+      },
+      {
+        "study": "1",
+        "patient": "4",
+        "group": "0",
+        "response": "-0.904500105970224"
+      },
+      {
+        "study": "1",
+        "patient": "5",
+        "group": "0",
+        "response": "-0.999277659213773"
+      },
+      {
+        "study": "1",
+        "patient": "6",
+        "group": "0",
+        "response": "1.50255579321301"
+      },
+      {
+        "study": "1",
+        "patient": "7",
+        "group": "0",
+        "response": "-0.497364411991897"
+      },
+      {
+        "study": "1",
+        "patient": "8",
+        "group": "0",
+        "response": "-0.536010153586363"
+      },
+      {
+        "study": "1",
+        "patient": "9",
+        "group": "0",
+        "response": "0.9329565160744"
+      },
+      {
+        "study": "1",
+        "patient": "10",
+        "group": "0",
+        "response": "-1.77378214856527"
+      },
+      {
+        "study": "1",
+        "patient": "11",
+        "group": "0",
+        "response": "1.68197461478044"
+      },
+      {
+        "study": "1",
+        "patient": "12",
+        "group": "0",
+        "response": "0.896497003191448"
+      },
+      {
+        "study": "1",
+        "patient": "13",
+        "group": "0",
+        "response": "1.16292563689945"
+      },
+      {
+        "study": "1",
+        "patient": "14",
+        "group": "0",
+        "response": "-0.507444007930491"
+      },
+      {
+        "study": "1",
+        "patient": "15",
+        "group": "0",
+        "response": "-0.434370448119971"
+      },
+      {
+        "study": "1",
+        "patient": "16",
+        "group": "0",
+        "response": "1.33944525237857"
+      },
+      {
+        "study": "1",
+        "patient": "17",
+        "group": "0",
+        "response": "0.596884141566366"
+      },
+      {
+        "study": "1",
+        "patient": "18",
+        "group": "0",
+        "response": "0.315127016714854"
+      },
+      {
+        "study": "1",
+        "patient": "19",
+        "group": "0",
+        "response": "0.822487515874631"
+      },
+      {
+        "study": "1",
+        "patient": "20",
+        "group": "0",
+        "response": "0.332386470045179"
+      },
+      {
+        "study": "1",
+        "patient": "21",
+        "group": "0",
+        "response": "-1.22988016641662"
+      },
+      {
+        "study": "1",
+        "patient": "22",
+        "group": "0",
+        "response": "0.342318637461308"
+      },
+      {
+        "study": "1",
+        "patient": "23",
+        "group": "0",
+        "response": "-1.15840371100566"
+      },
+      {
+        "study": "1",
+        "patient": "24",
+        "group": "0",
+        "response": "-0.554212064508851"
+      },
+      {
+        "study": "1",
+        "patient": "25",
+        "group": "0",
+        "response": "-0.251571558725071"
+      },
+      {
+        "study": "1",
+        "patient": "26",
+        "group": "0",
+        "response": "0.487540717049975"
+      },
+      {
+        "study": "1",
+        "patient": "27",
+        "group": "0",
+        "response": "-1.11935640044499"
+      },
+      {
+        "study": "1",
+        "patient": "28",
+        "group": "0",
+        "response": "-0.604632914655504"
+      },
+      {
+        "study": "1",
+        "patient": "29",
+        "group": "0",
+        "response": "0.0525379419446514"
+      },
+      {
+        "study": "1",
+        "patient": "30",
+        "group": "0",
+        "response": "1.66357536984953"
+      },
+      {
+        "study": "2",
+        "patient": "31",
+        "group": "0",
+        "response": "0.381973934976782"
+      },
+      {
+        "study": "2",
+        "patient": "32",
+        "group": "0",
+        "response": "-0.0327574371476472"
+      },
+      {
+        "study": "2",
+        "patient": "33",
+        "group": "0",
+        "response": "2.49316169726534"
+      },
+      {
+        "study": "2",
+        "patient": "34",
+        "group": "0",
+        "response": "-0.333443048588322"
+      },
+      {
+        "study": "2",
+        "patient": "35",
+        "group": "0",
+        "response": "1.04298048681634"
+      },
+      {
+        "study": "2",
+        "patient": "36",
+        "group": "0",
+        "response": "-0.150454945712021"
+      },
+      {
+        "study": "2",
+        "patient": "37",
+        "group": "0",
+        "response": "0.058424738471165"
+      },
+      {
+        "study": "2",
+        "patient": "38",
+        "group": "0",
+        "response": "1.71027760874494"
+      },
+      {
+        "study": "2",
+        "patient": "39",
+        "group": "0",
+        "response": "1.65514726885093"
+      },
+      {
+        "study": "2",
+        "patient": "40",
+        "group": "0",
+        "response": "-0.6263612154812"
+      },
+      {
+        "study": "2",
+        "patient": "41",
+        "group": "0",
+        "response": "0.233033859022931"
+      },
+      {
+        "study": "2",
+        "patient": "42",
+        "group": "0",
+        "response": "0.0434390299180233"
+      },
+      {
+        "study": "2",
+        "patient": "43",
+        "group": "0",
+        "response": "-0.012567608996072"
+      },
+      {
+        "study": "2",
+        "patient": "44",
+        "group": "0",
+        "response": "0.865942237065931"
+      },
+      {
+        "study": "2",
+        "patient": "45",
+        "group": "0",
+        "response": "-0.322403338167614"
+      },
+      {
+        "study": "2",
+        "patient": "46",
+        "group": "0",
+        "response": "2.15542695717807"
+      },
+      {
+        "study": "2",
+        "patient": "47",
+        "group": "0",
+        "response": "2.54830311570967"
+      },
+      {
+        "study": "2",
+        "patient": "48",
+        "group": "0",
+        "response": "-0.225876626453874"
+      },
+      {
+        "study": "2",
+        "patient": "49",
+        "group": "0",
+        "response": "0.510186939820119"
+      },
+      {
+        "study": "2",
+        "patient": "50",
+        "group": "0",
+        "response": "-0.580843412461598"
+      },
+      {
+        "study": "2",
+        "patient": "51",
+        "group": "0",
+        "response": "1.20627897115938"
+      },
+      {
+        "study": "2",
+        "patient": "52",
+        "group": "0",
+        "response": "-0.792653161895876"
+      },
+      {
+        "study": "2",
+        "patient": "53",
+        "group": "0",
+        "response": "-0.171958951034113"
+      },
+      {
+        "study": "2",
+        "patient": "54",
+        "group": "0",
+        "response": "-0.254476686637943"
+      },
+      {
+        "study": "2",
+        "patient": "55",
+        "group": "0",
+        "response": "3.70010705940476"
+      },
+      {
+        "study": "2",
+        "patient": "56",
+        "group": "0",
+        "response": "-0.578357971575058"
+      },
+      {
+        "study": "2",
+        "patient": "57",
+        "group": "0",
+        "response": "1.20367625933466"
+      },
+      {
+        "study": "2",
+        "patient": "58",
+        "group": "0",
+        "response": "0.621122676433791"
+      },
+      {
+        "study": "2",
+        "patient": "59",
+        "group": "0",
+        "response": "-0.0759101453721169"
+      },
+      {
+        "study": "2",
+        "patient": "60",
+        "group": "0",
+        "response": "0.434929366781972"
+      },
+      {
+        "study": "3",
+        "patient": "61",
+        "group": "0",
+        "response": "1.07363534497802"
+      },
+      {
+        "study": "3",
+        "patient": "62",
+        "group": "0",
+        "response": "0.296552543376285"
+      },
+      {
+        "study": "3",
+        "patient": "63",
+        "group": "0",
+        "response": "0.715726104393531"
+      },
+      {
+        "study": "3",
+        "patient": "64",
+        "group": "0",
+        "response": "-0.60376646424593"
+      },
+      {
+        "study": "3",
+        "patient": "65",
+        "group": "0",
+        "response": "1.2239460154797"
+      },
+      {
+        "study": "3",
+        "patient": "66",
+        "group": "0",
+        "response": "0.228771359259625"
+      },
+      {
+        "study": "3",
+        "patient": "67",
+        "group": "0",
+        "response": "1.0652446971923"
+      },
+      {
+        "study": "3",
+        "patient": "68",
+        "group": "0",
+        "response": "-0.0681551461795125"
+      },
+      {
+        "study": "3",
+        "patient": "69",
+        "group": "0",
+        "response": "-0.198715903824573"
+      },
+      {
+        "study": "3",
+        "patient": "70",
+        "group": "0",
+        "response": "-1.11211284106236"
+      },
+      {
+        "study": "3",
+        "patient": "71",
+        "group": "0",
+        "response": "-0.113587737526136"
+      },
+      {
+        "study": "3",
+        "patient": "72",
+        "group": "0",
+        "response": "-0.360281271694046"
+      },
+      {
+        "study": "3",
+        "patient": "73",
+        "group": "0",
+        "response": "0.435111656935237"
+      },
+      {
+        "study": "3",
+        "patient": "74",
+        "group": "0",
+        "response": "-0.723016367814633"
+      },
+      {
+        "study": "3",
+        "patient": "75",
+        "group": "0",
+        "response": "1.39731919462718"
+      },
+      {
+        "study": "3",
+        "patient": "76",
+        "group": "0",
+        "response": "0.457104639060762"
+      },
+      {
+        "study": "3",
+        "patient": "77",
+        "group": "0",
+        "response": "1.22083966528342"
+      },
+      {
+        "study": "3",
+        "patient": "78",
+        "group": "0",
+        "response": "0.544046751292381"
+      },
+      {
+        "study": "3",
+        "patient": "79",
+        "group": "0",
+        "response": "0.619182378836359"
+      },
+      {
+        "study": "3",
+        "patient": "80",
+        "group": "0",
+        "response": "-1.26551700621324"
+      },
+      {
+        "study": "3",
+        "patient": "81",
+        "group": "0",
+        "response": "-1.46721437165449"
+      },
+      {
+        "study": "3",
+        "patient": "82",
+        "group": "0",
+        "response": "-0.867480447485479"
+      },
+      {
+        "study": "3",
+        "patient": "83",
+        "group": "0",
+        "response": "-0.901526217538096"
+      },
+      {
+        "study": "3",
+        "patient": "84",
+        "group": "0",
+        "response": "-0.0106619027014149"
+      },
+      {
+        "study": "3",
+        "patient": "85",
+        "group": "0",
+        "response": "-1.60615658835168"
+      },
+      {
+        "study": "3",
+        "patient": "86",
+        "group": "0",
+        "response": "1.4251428170096"
+      },
+      {
+        "study": "3",
+        "patient": "87",
+        "group": "0",
+        "response": "-0.772848082797156"
+      },
+      {
+        "study": "3",
+        "patient": "88",
+        "group": "0",
+        "response": "-0.12928577354099"
+      },
+      {
+        "study": "3",
+        "patient": "89",
+        "group": "0",
+        "response": "-0.458871716129933"
+      },
+      {
+        "study": "3",
+        "patient": "90",
+        "group": "0",
+        "response": "0.719356541625622"
+      },
+      {
+        "study": "4",
+        "patient": "91",
+        "group": "0",
+        "response": "-0.178700793749191"
+      },
+      {
+        "study": "4",
+        "patient": "92",
+        "group": "0",
+        "response": "2.76698009757471"
+      },
+      {
+        "study": "4",
+        "patient": "93",
+        "group": "0",
+        "response": "0.955015972857656"
+      },
+      {
+        "study": "4",
+        "patient": "94",
+        "group": "0",
+        "response": "1.65133094693464"
+      },
+      {
+        "study": "4",
+        "patient": "95",
+        "group": "0",
+        "response": "-0.786968060746155"
+      },
+      {
+        "study": "4",
+        "patient": "96",
+        "group": "0",
+        "response": "1.37187570456265"
+      },
+      {
+        "study": "4",
+        "patient": "97",
+        "group": "0",
+        "response": "2.54424832661157"
+      },
+      {
+        "study": "4",
+        "patient": "98",
+        "group": "0",
+        "response": "1.35771458158921"
+      },
+      {
+        "study": "4",
+        "patient": "99",
+        "group": "0",
+        "response": "1.96968482313856"
+      },
+      {
+        "study": "4",
+        "patient": "100",
+        "group": "0",
+        "response": "1.80596480629779"
+      },
+      {
+        "study": "4",
+        "patient": "101",
+        "group": "0",
+        "response": "0.785442198550718"
+      },
+      {
+        "study": "4",
+        "patient": "102",
+        "group": "0",
+        "response": "2.10868296074425"
+      },
+      {
+        "study": "4",
+        "patient": "103",
+        "group": "0",
+        "response": "-0.328852546318676"
+      },
+      {
+        "study": "4",
+        "patient": "104",
+        "group": "0",
+        "response": "1.20700710024895"
+      },
+      {
+        "study": "4",
+        "patient": "105",
+        "group": "0",
+        "response": "1.68654733954809"
+      },
+      {
+        "study": "4",
+        "patient": "106",
+        "group": "0",
+        "response": "3.3554144783342"
+      },
+      {
+        "study": "4",
+        "patient": "107",
+        "group": "0",
+        "response": "0.665861967764209"
+      },
+      {
+        "study": "4",
+        "patient": "108",
+        "group": "0",
+        "response": "2.64232023425834"
+      },
+      {
+        "study": "4",
+        "patient": "109",
+        "group": "0",
+        "response": "1.9404155701761"
+      },
+      {
+        "study": "4",
+        "patient": "110",
+        "group": "0",
+        "response": "3.14424819488857"
+      },
+      {
+        "study": "4",
+        "patient": "111",
+        "group": "0",
+        "response": "1.82652309491964"
+      },
+      {
+        "study": "4",
+        "patient": "112",
+        "group": "0",
+        "response": "1.40013206960848"
+      },
+      {
+        "study": "4",
+        "patient": "113",
+        "group": "0",
+        "response": "2.00689929225289"
+      },
+      {
+        "study": "4",
+        "patient": "114",
+        "group": "0",
+        "response": "0.152497222016698"
+      },
+      {
+        "study": "4",
+        "patient": "115",
+        "group": "0",
+        "response": "2.23818742583135"
+      },
+      {
+        "study": "4",
+        "patient": "116",
+        "group": "0",
+        "response": "0.450726770692808"
+      },
+      {
+        "study": "4",
+        "patient": "117",
+        "group": "0",
+        "response": "-0.750791673598173"
+      },
+      {
+        "study": "4",
+        "patient": "118",
+        "group": "0",
+        "response": "1.58486871312767"
+      },
+      {
+        "study": "4",
+        "patient": "119",
+        "group": "0",
+        "response": "0.320979529704765"
+      },
+      {
+        "study": "4",
+        "patient": "120",
+        "group": "0",
+        "response": "2.33194636570419"
+      }
+    ]
+  },
+  "n_per_case": 120,
+  "studies": 4,
+  "n_per_study": 30
+}

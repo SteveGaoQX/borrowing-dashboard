@@ -1,0 +1,510 @@
+{
+  "status": "PARTIALLY_VALIDATED",
+  "binary_summary": {
+    "pending_fits": [],
+    "paper_checks": 164,
+    "paper_passed": 155,
+    "cross_checks": 60,
+    "cross_passed": 60,
+    "limit_checks": 8,
+    "limit_passed": 8,
+    "notes": "Paper rounding and MCSE assessed separately. bhmbasket truncates tau at .001; Onco half-normal at zero. EXprob absolute paper tolerance .02; MCSE separately reported."
+  },
+  "cross_implementation": [
+    {
+      "case": "original",
+      "method": "EX",
+      "parameter": "p[1]",
+      "difference": "0.000239229735064878",
+      "tolerance": "0.000673935319290876",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EX",
+      "parameter": "p[2]",
+      "difference": "-0.000141889681179397",
+      "tolerance": "0.00144338350084014",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EX",
+      "parameter": "p[3]",
+      "difference": "4.5380601930628e-05",
+      "tolerance": "0.000914415441048813",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EX",
+      "parameter": "p[4]",
+      "difference": "5.37048488645497e-05",
+      "tolerance": "0.00082176135705275",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EX",
+      "parameter": "p[5]",
+      "difference": "-2.55000989966836e-05",
+      "tolerance": "0.00118623523010048",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EX",
+      "parameter": "p[6]",
+      "difference": "-0.000291569958356858",
+      "tolerance": "0.000885309397372538",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EX",
+      "parameter": "p[7]",
+      "difference": "-0.000279092750037069",
+      "tolerance": "0.000619528628106046",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EX",
+      "parameter": "p[8]",
+      "difference": "-0.000133042187485416",
+      "tolerance": "0.000822224824893556",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EX",
+      "parameter": "p[9]",
+      "difference": "-0.000493739966483581",
+      "tolerance": "0.000948147919195781",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EX",
+      "parameter": "p[10]",
+      "difference": "0.000233451023768316",
+      "tolerance": "0.000586614992446831",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "p[1]",
+      "difference": "0.000136439437567831",
+      "tolerance": "0.000860320808180097",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "p[2]",
+      "difference": "4.0939487513679e-05",
+      "tolerance": "0.000877600850570099",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "p[3]",
+      "difference": "-0.000829360070021629",
+      "tolerance": "0.00100680796014067",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "p[4]",
+      "difference": "0.000518577415159177",
+      "tolerance": "0.000831435622950306",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "p[5]",
+      "difference": "0.000396610341662579",
+      "tolerance": "0.00105641983387682",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "p[6]",
+      "difference": "-0.000342261427398655",
+      "tolerance": "0.000901343818056659",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "p[7]",
+      "difference": "-0.000116577225567766",
+      "tolerance": "0.000702792524250546",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "p[8]",
+      "difference": "0.000688265093057028",
+      "tolerance": "0.00124963597661775",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "p[9]",
+      "difference": "-0.000546284530569291",
+      "tolerance": "0.00140085709464485",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "p[10]",
+      "difference": "0.000220600286618106",
+      "tolerance": "0.000734859767204002",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "exprob[1]",
+      "difference": "0.000639961947853651",
+      "tolerance": "0.00545479478066709",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "exprob[2]",
+      "difference": "0.00264837773548293",
+      "tolerance": "0.00767790822074562",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "exprob[3]",
+      "difference": "0.000165218220239072",
+      "tolerance": "0.0059478795750607",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "exprob[4]",
+      "difference": "-0.00131341085579606",
+      "tolerance": "0.00677898275609032",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "exprob[5]",
+      "difference": "-0.000540823458419104",
+      "tolerance": "0.00774329321021999",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "exprob[6]",
+      "difference": "-0.00179332551547318",
+      "tolerance": "0.00629599849765917",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "exprob[7]",
+      "difference": "-0.00420010558171169",
+      "tolerance": "0.00589734858886735",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "exprob[8]",
+      "difference": "-0.000190751740403394",
+      "tolerance": "0.00528051415409225",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "exprob[9]",
+      "difference": "-3.4700851137881e-05",
+      "tolerance": "0.0054720433206771",
+      "pass": "TRUE"
+    },
+    {
+      "case": "original",
+      "method": "EXNEX",
+      "parameter": "exprob[10]",
+      "difference": "0.000138292549724972",
+      "tolerance": "0.00550624519384238",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EX",
+      "parameter": "p[1]",
+      "difference": "-0.00020474115419522",
+      "tolerance": "0.00385715388154479",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EX",
+      "parameter": "p[2]",
+      "difference": "0.000154814075446319",
+      "tolerance": "0.00204692629412987",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EX",
+      "parameter": "p[3]",
+      "difference": "0.000128182213122358",
+      "tolerance": "0.00132689603036032",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EX",
+      "parameter": "p[4]",
+      "difference": "-0.000131071542170957",
+      "tolerance": "0.00068513610814245",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EX",
+      "parameter": "p[5]",
+      "difference": "-0.000167783036436497",
+      "tolerance": "0.000967641854687259",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EX",
+      "parameter": "p[6]",
+      "difference": "-0.000177028616151209",
+      "tolerance": "0.0013195135053539",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EX",
+      "parameter": "p[7]",
+      "difference": "0.000279848390168036",
+      "tolerance": "0.000631951404233086",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EX",
+      "parameter": "p[8]",
+      "difference": "-0.000145348128575834",
+      "tolerance": "0.00104991247542558",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EX",
+      "parameter": "p[9]",
+      "difference": "-0.000291127337088942",
+      "tolerance": "0.00127622442875957",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EX",
+      "parameter": "p[10]",
+      "difference": "1.4163270418921e-05",
+      "tolerance": "0.000829578413841516",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "p[1]",
+      "difference": "-0.000400174356910532",
+      "tolerance": "0.0023685086175611",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "p[2]",
+      "difference": "-0.000172628064673913",
+      "tolerance": "0.000875219630056272",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "p[3]",
+      "difference": "0.000376773656744073",
+      "tolerance": "0.00115228736857432",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "p[4]",
+      "difference": "-0.000126461795213723",
+      "tolerance": "0.000863738802046706",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "p[5]",
+      "difference": "-0.000551580202414248",
+      "tolerance": "0.0010415912815726",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "p[6]",
+      "difference": "0.000627022325629556",
+      "tolerance": "0.000983493248326592",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "p[7]",
+      "difference": "0.000209733558869413",
+      "tolerance": "0.000796586937675532",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "p[8]",
+      "difference": "-3.99350862837489e-05",
+      "tolerance": "0.00139992478160747",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "p[9]",
+      "difference": "-0.000384899790361715",
+      "tolerance": "0.00153575857695895",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "p[10]",
+      "difference": "-0.000135745274759069",
+      "tolerance": "0.000874738276876921",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "exprob[1]",
+      "difference": "-0.00300788463749474",
+      "tolerance": "0.0120214684199232",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "exprob[2]",
+      "difference": "0.000145279855676639",
+      "tolerance": "0.00770488197753688",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "exprob[3]",
+      "difference": "0.000935341013171054",
+      "tolerance": "0.00631492493814071",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "exprob[4]",
+      "difference": "-0.00116843770675712",
+      "tolerance": "0.00675876842316142",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "exprob[5]",
+      "difference": "-0.00033236209871057",
+      "tolerance": "0.00729406369303191",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "exprob[6]",
+      "difference": "-0.000773810055953783",
+      "tolerance": "0.00731675363994277",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "exprob[7]",
+      "difference": "0.00444836519796965",
+      "tolerance": "0.00640815596658187",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "exprob[8]",
+      "difference": "0.00013511405798794",
+      "tolerance": "0.00530227084723199",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "exprob[9]",
+      "difference": "-0.00305144773618438",
+      "tolerance": "0.0054637862448193",
+      "pass": "TRUE"
+    },
+    {
+      "case": "nugget",
+      "method": "EXNEX",
+      "parameter": "exprob[10]",
+      "difference": "0.00264375801162198",
+      "tolerance": "0.00620687677092762",
+      "pass": "TRUE"
+    }
+  ],
+  "continuous_summary": {
+    "comparisons": 64,
+    "passed": 64,
+    "failed": 0,
+    "native_three_models": "Not identical priors/variance assumptions; no claim of three-way equality. HB original intercept-only fails; native API run using one fully missing auxiliary group, checked against a zero-column JAGS repair."
+  },
+  "bug_summary": {
+    "identity_rows": 8,
+    "max_error_vs_swapped_formula": 1.69864122767649e-14,
+    "p02_max_error_vs_correct": 0.599999999992476,
+    "cross_checks": 8,
+    "cross_passed": 8,
+    "status": "SWAPPED PRIOR WEIGHTS CONFIRMED; original centered Stan fits retain divergent transitions, so cross-MCMC agreement alone is not a clean validation certificate"
+  },
+  "survival": "EXISTING_EVIDENCE; OC_DEFERRED"
+}
