@@ -1,0 +1,25 @@
+bhmbasket (JAGS) refit on Steve's MacBook, reviewer's own script, same model/priors/seeds as Jiayue's run_binary.R
+case      model  | max |posterior median diff| vs Jiayue (pct points) | max |EX weight diff| vs Jiayue | tau median: mine / Jiayue / paper | tau 97.5%: mine / Jiayue / paper
+original  EX     |  0.000 |  0.0000 | 0.277 / 0.277 / 0.28 | 1.016 / 1.016 / 1.01
+original  EXNEX  |  0.000 |  0.0000 | 0.290 / 0.290 / 0.29 | 1.207 / 1.207 / 1.22
+nugget    EX     |  0.000 |  0.0000 | 0.514 / 0.514 / 0.51 | 1.363 / 1.363 / 1.36
+nugget    EXNEX  |  0.000 |  0.0000 | 0.395 / 0.395 / 0.36 | 1.451 / 1.451 / 1.40
+
+original EX posterior medians (%) mine  :  14.7  13.2  14.2  16.4  17.0  14.0  15.9  15.2  14.7  14.9
+original EX posterior medians (%) Jiayue:  14.7  13.2  14.2  16.4  17.0  14.0  15.9  15.2  14.7  14.9
+original EX paper Table I (%)           :  15.0  13.0  14.0  16.0  17.0  14.0  16.0  15.0  15.0  15.0
+original EXNEX posterior medians (%) mine  :  14.8   2.7  12.8  18.0  19.4  13.1  17.0  16.2  12.3  15.4
+original EXNEX posterior medians (%) Jiayue:  14.8   2.7  12.8  18.0  19.4  13.1  17.0  16.2  12.3  15.4
+original EXNEX paper Table I (%)           :  15.0   2.7  13.0  18.0  19.0  13.0  17.0  16.0  12.0  15.0
+original EXNEX EX weights mine  : 0.74 0.29 0.65 0.76 0.72 0.72 0.78 0.69 0.54 0.76
+original EXNEX EX weights Jiayue: 0.74 0.29 0.65 0.76 0.72 0.72 0.78 0.69 0.54 0.76
+original EXNEX paper Table III  : 0.74 0.29 0.66 0.76 0.72 0.72 0.77 0.69 0.54 0.77
+nugget EX posterior medians (%) mine  :  27.3  12.6  15.0  19.0  20.2  14.3  18.0  17.6  16.3  16.5
+nugget EX posterior medians (%) Jiayue:  27.3  12.6  15.0  19.0  20.2  14.3  18.0  17.6  16.3  16.5
+nugget EX paper Table I (%)           :  27.0  13.0  15.0  19.0  20.0  14.0  18.0  18.0  16.0  17.0
+nugget EXNEX posterior medians (%) mine  :  39.8   2.5  12.6  19.2  20.8  12.9  18.0  17.3  12.3  16.0
+nugget EXNEX posterior medians (%) Jiayue:  39.8   2.5  12.6  19.2  20.8  12.9  18.0  17.3  12.3  16.0
+nugget EXNEX paper Table I (%)           :  40.0   2.4  13.0  19.0  21.0  13.0  18.0  17.0  13.0  16.0
+nugget EXNEX EX weights mine  : 0.37 0.27 0.62 0.76 0.73 0.67 0.76 0.68 0.53 0.74
+nugget EXNEX EX weights Jiayue: 0.37 0.27 0.62 0.76 0.73 0.67 0.76 0.68 0.53 0.74
+nugget EXNEX paper Table III  : 0.36 0.26 0.62 0.76 0.74 0.67 0.77 0.68 0.53 0.75

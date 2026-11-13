@@ -66,22 +66,17 @@
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook，主机名 StevedeMBP）上跑通了冒烟测试（smoke test：用很小的例子确认代码能跑通；用的是 OncoBayes2 0.10.0、RBesT 1.12.0、bhmbasket 1.1.0、rjags 4.17），所以状态是 codebase confirmed。例子是 binary（历史对照 20/80、15/60、25/90，当前对照 13/30，各实现用相同先验 μ ~ N(0, 2)、τ ~ HalfNormal(0.5)，不可交换成分 NEX 的先验是 N(logit 0.3, 2)），当前对照率的后验均值在三种 BHM（贝叶斯分层模型）算法下是 0.330（RBesT gMAP 把历史和当前数据一起拟合的一步法，即 MAC）、0.331（先建 MAP 先验即历史研究 meta 分析得到的预测先验、再更新的两步法）和 0.328（OncoBayes2 把所有层的可交换先验概率 p_EX 设为 1），robust MAP 配置（只让当前层可以不可交换：历史层 p_EX = 1、当前层 0.5）是 0.379。完整 EXNEX（每个层以先验概率 p_EX 可交换、否则用自己的弱信息先验，这里每层 p_EX = 0.5）下 OncoBayes2 是 0.383、bhmbasket 是 0.385，所有 Stan 拟合的最大 R-hat（收敛诊断）≤ 1.006。exnexstan 没有跑（需要 CmdStan，即 Stan 的命令行编译运行环境，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑），也没有算 MCSE（Monte Carlo 标准误）或设容差，所以这只是冒烟检查，不是验证。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "Jiayue 2026-11-13 local validation, awaiting review: binary Table I/III 155/164 comparison records within the documented rule, nine unresolved; cross-implementation 60/60 and degenerate limits 8/8 pass. exnexstan swapped weights confirmed; corrected/native Onco comparison 8/8 passes, but original Stan fits retain 17/4 divergences. Continuous ordinary BHM matched-model checks 64/64 pass; no normal EXNEX implementation was developed. Existing survival evidence retained without local rerun; OC deferred. See runs/1-6.",
+  "validation_evidence": "Jiayue 2026-11-13 local validation, awaiting review: binary Table I/III 155/164 comparison records within the documented rule, nine unresolved; cross-implementation 60/60 and degenerate limits 8/8 pass. exnexstan swapped weights confirmed; corrected/native Onco comparison 8/8 passes, but original Stan fits retain 17/4 divergences. Continuous ordinary BHM matched-model checks 64/64 pass; no normal EXNEX implementation was developed. Existing survival evidence retained without local rerun; OC deferred. See runs/1-6. 2026-11-13 复核与合并（PR 1，合并提交 e528581）：Jiayue 抄的论文 Table I、III 的数字对照论文 PDF 全部正确。bhmbasket（JAGS）的四个拟合在 Steve 的 MacBook 上用同样的模型、先验和种子重新拟合，后验中位数、各层属于 EX 的权重和 τ 与她存的结果完全相同（脚本和比对在 runs/1/review/）。OncoBayes2、exnexstan、hdbayes、historicalborrow 的拟合我们没有重跑（Rockfish 的 R 库里没有 OncoBayes2、bhmbasket、historicalborrow），按 Jiayue 本地的结果计为通过（Steve 2026-11-13 的决定）。9 条和论文没对上的记录按一致处理（Steve 2026-11-13 的决定）：6 条在 τ 的分位数和第 9 层的中位数上，其中 nugget 情形 EXNEX 的 5 条是两个包互相一致、只和论文不同（τ 中位数 OncoBayes2 0.387、bhmbasket 0.395，论文 0.36；第 9 层中位数 12.2% 和 12.3%，论文 13%），另 1 条是原始数据 EX 的 τ 的 97.5% 分位数（OncoBayes2 1.03，bhmbasket 1.02，论文 1.01）；其余 3 条是分层分析的精确积分和论文两位数字之间的舍入差别（第 8 层 16.4% 对 17%，而论文对同一层同一数据在两种情形下印的是 17% 和 16%）。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "Local evidence is archived in runs/1-3 and 6. Nine paper differences and original exnexstan sampling divergences remain. BHM_EXNEX register entry stays deferred.",
+    "binary": "验证已经做了（见验证依据）。还缺的是平台这一侧：register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 BHM_EXNEX 仍是 deferred（暂缓），平台里也没有调用它的 engine（平台里调用这个方法的 R 代码），所以 binary 的 EXNEX 还不能在 dashboard 上运行；要不要提供、在哪类场景里提供，见不分终点的待办。另外 exnexstan 报告的“各层属于 EX 的后验概率”把先验权重用反了（先验概率 0.2 时它报 0.499，正确值约 0.230；先验概率 0.5 时看不出来），后验率本身不受影响；我们不用这个包，按 Steve 2026-10-19 的决定也不联系作者。",
     "continuous": "普通 BHM（贝叶斯分层模型）有代码，RBesT、hdbayes 和 historicalborrow 都能做。但三个 EXNEX 候选包都没有正态结局的版本，按 review 表，EXNEX（每个层以一定先验概率可交换，否则用自己的弱信息先验）的正态版只有一篇 arXiv 论文、没有代码，所以 continuous 的 EXNEX 是缺口。",
     "survival": "无缺口（2026-10-27 起）：逐区间 EXNEX（在 PWE 即分段指数模型里，当前对照在每个时间区间各自以一定先验概率与历史研究可交换，否则用自己的弱信息先验）已经接进平台，方法编号 SURV_EXNEX（register 里 1.0，ready，只做 survival）。代码是 Jiayue 的 survborrowpaper 0.1.1 的 JAGS 核心，原样放进 engines/R/26_survborrowpaper_core.R，只加了一个可选的治疗组（比例风险，用来算 log HR）。通过平台 engine 复现了 RN2020（Roychoudhury & Neuenschwander 2020）期刊版 Table 2：每年生存率的后验中位数 0.743 / 0.528 / 0.447 / 0.425（原文 0.74 / 0.53 / 0.45 / 0.44），中位生存 2.51 年（原文 2.51）；先验 ENE（有效事件数，即生存终点的 ESS）27.8（核对报告 28.1），后验 ENE 78.6（核对报告 79.1，原文 76），借到的事件数 8.9（后验 ENE 减去只用当前对照、同样时间结构的 STRAT 的 69.7）。注意本行的 method_id 仍是 BHM_EXNEX（二元终点的 EXNEX，暂缓），生存版的编号是 SURV_EXNEX。"
   },
   "todos": {
-    "binary": [
-      "Review the nine paper differences in runs/1 using original chains/version information if available; do not mark full table reproduction as passed.",
-      "Review the confirmed weight reversal and original Stan sampling divergences in runs/3; preserve upstream snapshots and do not contact authors without Steve approval."
-    ],
-    "continuous": [
-      "Review ordinary BHM matched-model checks in runs/4. Normal EXNEX remains an implementation/method gap, not developed in this submission."
-    ],
+    "binary": [],
+    "continuous": [],
     "survival": [
       "（暂缓，Steve 2026-11-10）生存终点的 OC（重复模拟的一类错误、功效、覆盖率）不单独做：等所有方法都做完，统一做一次控制一类错误的模拟。到时每个方法要对照它自己的真值，每个重复里 t* 的取法也要先定下来；结果放进 examples/oc_full/ 并写进 docs/design/SURVIVAL_ENDPOINT.md。"
     ],
@@ -90,10 +85,10 @@
     ]
   },
   "updated": "2026-11-13",
-  "updated_by": "Jiayue: submit binary/continuous validation evidence for review; preserve paper discrepancies, survival deferral, and platform decisions.",
+  "updated_by": "Claude 2026-11-13：PR 1（Jiayue 的 binary / continuous 验证）合并后登记：删掉认领；按 Steve 的决定，9 条和论文的差别按一致处理，没有重跑的拟合按 Jiayue 本地的结果计通过；bhmbasket 部分重新拟合，结果相同",
   "validation_by_endpoint": {
-    "binary": "partially validated (local, awaiting review): Table I/III 155/164 with nine unresolved records; cross-implementation 60/60 and degenerate limits 8/8 pass; generated-quantity weight reversal confirmed, original Stan divergences retained.",
-    "continuous": "validated (check, local awaiting review): ordinary BHM matched-reference comparisons 64/64 pass; native variance priors differ. Normal EXNEX implementation remains a gap.",
+    "binary": "validated (check): Neuenschwander 2016 Table I / III reproduced with OncoBayes2 and bhmbasket on the sarcoma example, original and nugget data (155 of 164 comparison records within tolerance; the other nine accepted as agreement, Steve 2026-11-13); all 40 EX weights within 0.02 of the paper; the two packages agree 60/60; degenerate limits 8/8; exnexstan's reversed EX-probability weights confirmed (runs/1-3 and 6; PR 1, Jiayue)",
+    "continuous": "validated (check), ordinary BHM only: RBesT gMAP, hdbayes glm.bhm and historicalborrow each agree with a matched reference model, 64/64 (runs/4; PR 1, Jiayue); no normal EXNEX code exists",
     "survival": "validated (check): SURV_EXNEX (survborrowpaper 0.1.1 core, vendored) reproduces RN2020 Table 2 and the review's ENE through the platform engine (engines test-survival-exnex.R, Rockfish, 2026-10-27); review 2026-10-27: an independent Stan model agrees with the JAGS fits"
   },
   "own_project_use": [
@@ -112,21 +107,6 @@
   "own_project_summary": "用过，但只算弱证据，不算验证。RWD_lang 项目（2025 年和 Lang Lang 合作的 continuous hybrid-control 研究）里有一个自写的 Stan 两组 BHM（贝叶斯分层模型）：R/func/methods/map.stan 加 map_func.R::compute_map（提交 56a78e45，2025-04-28，作者 thepianistalex），试验和外部的截距可交换，beta0[2] ~ normal(mu, tau)，tau ~ cauchy(0, 1000)，只有一个外部来源，不是多研究 MAP（多个历史研究 meta 分析得到的预测先验）。它在实验 5、16、17、22-25 里用过，但从没和参考核对，评级 WEAK（跑过、未核对）。",
   "notes": "另外有一个不分终点的缺口：目前找到的 EXNEX 实现都不能带协变量（OncoBayes2 里唯一的协变量是剂量）。带协变量的普通 BHM 是有的（hdbayes、historicalborrow、RBesT 的研究层面协变量），review 认为“EXNEX 带协变量”是一个真实的缺口。Jiayue 的整套交付（survborrowpaper 0.1.1 的源码、例子和她自己的核对记录）从 2026-11-10 起原样存在 code/Survival_PWE_handoff_0.1.1/，来源说明见 code/SOURCE.md；平台只用其中的 JAGS 核心（SURV_EXNEX）。",
   "validation_evidence_previous": "结论是 not validated：三个终点都没有成文的核对。binary 是 used, unchecked（跑过，但没和参考核对）：平台测试集 engines/tests/testthat/ 里没有这个方法的测试，只有冒烟级别的一致性，而且没设容差、也没有参考值。具体数字是 BHM（贝叶斯分层模型）当前层均值 0.330（gMAP 一步法 MAC）、0.331（MAP 两步法，MAP 指历史研究 meta 分析得到的预测先验）、0.328（OncoBayes2 p=1），完整 EXNEX（每层以一定先验概率可交换、否则用自己先验的混合模型）是 0.383（OncoBayes2）对 0.385（bhmbasket），各层属于可交换成分的后验概率（EX 概率）相差在 0.025 以内；按验证规则，实现之间互相一致但没有参照，不算验证。continuous 也是 used, unchecked：只有 RWD_lang 里自写的 Stan 两组 BHM（map.stan），没有对照参考。survival 是 not run（代码存在但我们没跑过）：需要移植 Roychoudhury & Neuenschwander 2020 的 BUGS 代码，它和 A5 的 PWE（分段指数）robust MAP（MAP 先验混入 vague 成分）是同一份代码。",
-  "claims": [
-    {
-      "who": "Jiayue",
-      "github": "zjy3535",
-      "endpoints": [
-        "binary",
-        "continuous"
-      ],
-      "task": "A7 BHM/EXNEX validation: paper example, degenerate limits, p_mix defect, and continuous ordinary BHM reference checks",
-      "state": "待复核",
-      "recorded": "2026-11-13",
-      "where": "branch jiayue/A7-bhm-exnex-validation; codebase/methods/A7_bhm_exnex/runs/1-6",
-      "note": "Submitted local evidence for review; retain nine paper differences, original Stan sampler warnings, and deferred survival OC."
-    }
-  ],
   "local_validation_path": "codebase/methods/A7_bhm_exnex/code/jiayue_validation",
   "validation_replay_evidence": {
     "date": "2026-11-13",
