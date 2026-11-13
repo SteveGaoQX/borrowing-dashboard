@@ -1,2 +1,3 @@
 # NOT RUN — missing external reference archive
-仓库记录说此前别人已完成16项独立核对，但本轮没有取得原数据、固定MAP先验及参考答案，不能把自己的新例子冒充MDS-1复现。需提供stat_ai/master_dataset相关文件后才能补齐。
+
+The repository records 16 earlier independent checks. This run did not obtain the original data, pinned MAP prior, and reference answers, and does not recertify those earlier checks. A newly generated example must not be presented as an MDS-1 reproduction. The relevant files from `stat_ai/master_dataset` are required before this run can be completed.

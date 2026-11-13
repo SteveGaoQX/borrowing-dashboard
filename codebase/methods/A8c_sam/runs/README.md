@@ -1,7 +1,11 @@
 # A8c reproducible validation runs
 
-本轮编号1—9的内容、命令和限制见方法README。每个完成的run有input.json、params.json（含seed）、expected.json、actual.json、CHECK.md及run.R。runs/3明确NOT_RUN，五个记录文件描述缺资料，不是通过结果。
+Runs 1–9 are described in the method README. Each completed run contains `input.json`, `params.json` (including the seed), `expected.json`, `actual.json`, `CHECK.md`, and `run.R`. Run 3 explicitly records **NOT_RUN** because its reference inputs are unavailable; its record files are not passing results.
 
-重跑全部：`Rscript codebase/methods/A8c_sam/code/jiayue_validation/run_all.R --fresh`。
+Recompute all completed tasks from the repository root:
 
-原提案中的binary公式/后验核对及Table1 Case1已归档，Table2 SAM列已补；MDS-1待取得外部资料。生存Table S4与OC按Steve最新安排暂缓。辅助方法差异保留于runs/9。
+```bash
+Rscript codebase/methods/A8c_sam/code/jiayue_validation/run_all.R --fresh
+```
+
+The binary formula/posterior checks and Table 1 Case 1 are archived. The Table 2 SAM-column reconstruction is complete under the documented assumptions. MDS-1 still requires the external archive. Survival Table S4 and other survival OC remain deferred under Steve's latest instruction. Auxiliary comparator discrepancies are retained in run 9.

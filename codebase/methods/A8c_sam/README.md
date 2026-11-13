@@ -38,34 +38,40 @@ p_c = 0.4268, equal to the hand-coded conjugate mixture update to 1e-10; P(p_t >
 
 Loaded SAMprior 3.0.0 = review table = snapshot = engines renv.lock. RBesT loaded 1.12.0; the review table (2026-09) cites
 RBesT 1.11-0. Both binaries were built under R 4.5.2 and load in R 4.5.1 with a warning only. The explainer's remark
-"本机装的 2.0.0" refers to an older install (MDS-1 time); it no longer applies to this library.
+"version 2.0.0 installed locally" refers to an older install (MDS-1 time); it no longer applies to this library.
 
-## Jiayue 本轮验证（2026-11-13，待维护者复核）
+## Jiayue validation update (2026-11-13; awaiting maintainer review)
 
-从仓库根目录、在能加载SAMprior 3.0.0及RBesT 1.12.0的R环境中运行：
+From the repository root, in an R environment with SAMprior 3.0.0 and RBesT 1.12.0, run:
 
 ```bash
 Rscript codebase/methods/A8c_sam/code/jiayue_validation/run_all.R --fresh
 ```
 
-这条命令重新校准、计算解析OC、每场景模拟2000次、执行独立核对并重建结果。依赖不随交付安装；可用SAM_VALIDATION_LIB指定已有R库。只核对保存结果及哈希可用：
+This command recalibrates the cutoffs, evaluates analytic operating characteristics (OC), simulates 2,000 trials per scenario, runs independent checks, and rebuilds the run records. Dependencies are not installed automatically. Set `SAM_VALIDATION_LIB` to an existing R library if needed. To audit the saved files without recomputing:
 
 ```bash
 python3 codebase/methods/A8c_sam/code/jiayue_validation/verify.py
 ```
 
-|runs编号|内容|本轮结果|
+| Run | Purpose | Local result |
 |---|---|---|
-|1|Binary LRT权重公式|8/8|
-|2|Binary共轭混合后验|32/32|
-|3|MDS-1|缺外部固定输入及答案，未运行|
-|4|Table 1 Case 1 SAM|8/8场景在3倍论文MCSE内|
-|5、6、7|Table 2 三组效应大小 SAM|24/24场景在3倍论文MCSE内|
-|8|Continuous平台adapter及原始/汇总数据|11/11|
-|9|独立核对与论文/模拟汇总|36/36独立检查；32场景×2000套模拟|
+| 1 | Binary LRT weight formula | 8/8 checks passed |
+| 2 | Binary conjugate mixture posterior | 32/32 checks passed |
+| 3 | MDS-1 reference archive | Not run: external fixed inputs and answers unavailable |
+| 4 | Table 1, Case 1, SAM column | 8/8 scenarios within three paper MCSEs |
+| 5, 6, 7 | Table 2, three effect-size cases, SAM column | 24/24 scenarios within three paper MCSEs |
+| 8 | Continuous adapter and raw-data/summary-data agreement | 11/11 checks passed |
+| 9 | Independent checks and combined comparisons | 36/36 independent checks; 32 scenarios with 2,000 simulated trials each |
 
-论文Yang et al. 2023，DOI10.1111/biom.13927，权重公式(3)、(5)、(6)。SAMprior 3.0.0的eval_oc函数为解析计算，另做的固定种子模拟及其全部输入分别保存，不能混称。数值差异、容差与PASS见各run/CHECK.md。
+Reference: Yang et al. (2023), DOI [10.1111/biom.13927](https://doi.org/10.1111/biom.13927), equations (3), (5), and (6). SAMprior 3.0.0 evaluates OC analytically; the separate fixed-seed simulations and their inputs are saved explicitly. Analytic evaluation must not be described as 2,000 simulated trials. Each run's `CHECK.md` reports differences, tolerances, and outcomes.
 
-正文重建假设：binary历史Beta(121,181)，theta_h用其均值121/302；continuous使用已知sigma=3，历史均值0及N(0,9/n_h)，宽/治疗先验N(0,9)；阈值按正文重新校准5%。未取得作者SI原阈值、历史原始样本或seed，不声称原环境逐位重放。辅助NP/Mix50有8项论文差异，未重跑PP/CP。细节见runs/9/结果说明.md和code/SOURCE.md。
+### Reconstruction assumptions and limitations
 
-已有MDS-1记录称独立重写核对过16项，本轮因缺stat_ai/master_dataset原资料未重跑；未将该历史记录冒充本轮结果。Survival OC（含Table S4）按Steve 2026-11-10安排暂缓；count不在第一版。PWE、Weibull、AFT扩展未开发。整行仍为partially validated；未改平台登记、共享表或包快照，未在Rockfish运行。
+For binary outcomes, the informative prior is Beta(121,181), and `theta_h` is its mean, 121/302. For continuous outcomes, sigma=3 is treated as known, the historical mean is zero, the informative prior is N(0,9/n_h), and the vague and treatment priors are N(0,9). Cutoffs are recalibrated to 5% type I error under congruence, following the main-text rule. The authors' original SI cutoffs, historical records, and seed were unavailable; this is not an exact replay of their original environment.
+
+Eight auxiliary continuous NP/Mix50 comparisons remain outside the paper-based tolerance. PP and CP were not rerun. See [the result report](runs/9/RESULTS.md) and [source notes](code/SOURCE.md).
+
+The repository records 16 earlier independent MDS-1 confirmations. This run did not obtain the original `stat_ai/master_dataset` archive and does not recertify that historical result. Survival OC, including Table S4, remains deferred under Steve's 2026-11-10 decision. Counts are outside the first release; PWE, Weibull, and AFT extensions were not developed.
+
+The overall status remains **partially validated**, pending maintainer review. This submission does not change the platform register, shared checklist, or upstream package snapshots. Neither Rockfish validation nor the complete repository test suite was run.

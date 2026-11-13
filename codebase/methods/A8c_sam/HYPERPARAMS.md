@@ -21,4 +21,6 @@
 
 ## Jiayue reproduction settings (2026-11-13; not new platform defaults)
 
-Seed20261113；每场景2000次。Binary Table1 Case1：nh=300,xh=120,n=150,nt=300,delta=.10，信息Beta(121,181)，宽/治疗Beta(1,1)，theta_h=121/302。Continuous Table2：(nh,n,nt)=(350,175,350)/(60,30,60)/(30,12,24)，sigma=3已知，delta=.6/1.5/2.4，信息N(0,9/nh)，宽/治疗N(0,9)。LRT，odds=1。阈值分别在一致无效场景校准5%，具体值见runs/4—7/calibrations.json；非作者SI原阈值。容差3*sqrt(p_paper*(1-p_paper)/2000)。没有改变平台默认值。
+Seed: 20261113; 2,000 trials per scenario. Binary Table 1 Case 1: n_h=300, x_h=120, n=150, n_t=300, delta=0.10; informative Beta(121,181), vague/treatment Beta(1,1), theta_h=121/302. Continuous Table 2: (n_h,n,n_t)=(350,175,350), (60,30,60), and (30,12,24); known sigma=3; delta=0.6, 1.5, and 2.4; informative N(0,9/n_h), vague/treatment N(0,9). LRT weights with prior odds=1.
+
+Each cutoff is calibrated to 5% type I error under congruence and no treatment effect. Values are saved in `runs/4` through `runs/7`, in `calibrations.json`; these are not the authors' original SI cutoffs. The paper-comparison tolerance is `3*sqrt(p_paper*(1-p_paper)/2000)`. No platform defaults were changed.
