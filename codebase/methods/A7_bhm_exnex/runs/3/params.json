@@ -1,0 +1,20 @@
+{
+  "seed": 20261113,
+  "original_Stan": {
+    "chains": 4,
+    "warmup": 8000,
+    "retained_per_chain": 20000,
+    "adapt_delta": 0.999999,
+    "max_treedepth": 18,
+    "sig_figs": 18
+  },
+  "native_Onco_reference": {
+    "seed": 123,
+    "chains": 4,
+    "total_iter_per_chain": 6000,
+    "warmup": 2000,
+    "adapt_delta": 0.99
+  },
+  "GQ_identity_tolerance": 1e-10,
+  "cross_reference_acceptance": "3 combined MCSE"
+}

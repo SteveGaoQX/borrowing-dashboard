@@ -1,0 +1,9 @@
+{
+  "references": [
+    "independent tau quadrature",
+    "matched JAGS models",
+    "zero-column repaired JAGS vs native HB"
+  ],
+  "target_difference": 0,
+  "three_way_equality_required": false
+}

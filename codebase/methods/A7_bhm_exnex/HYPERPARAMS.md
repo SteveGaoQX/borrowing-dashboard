@@ -37,3 +37,7 @@ all strata; `tau_j` is the NEX **SD**.
 `tau.dist = "HalfNormal", tau.prior = 0.5, beta.prior = cbind(0, 2)`, 2 chains × 2000 iter (500 warmup),
 `set.seed(20261019)`; MAC fit on all four strata, two-step fit on the three historical studies + `automixfit` +
 `postmix(r = 13, n = 30)`.
+
+## Jiayue local validation (2026-11-13; not platform defaults)
+
+Paper priors/settings are recorded in runs/1/params.json (seed123); limits in runs/2/params.json, defect checks in runs/3/params.json, and matched continuous models in runs/4/params.json. Runs/1 uses the archived bhmbasket vignette priors. Continuous phi (variance) and sigma (SD) priors are not interchangeable. This submission does not choose new platform defaults.

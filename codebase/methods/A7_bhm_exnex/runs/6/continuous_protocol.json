@@ -1,0 +1,25 @@
+{
+  "seed": 20261113,
+  "scenarios": [
+    "agreement",
+    "conflict"
+  ],
+  "studies": 4,
+  "n_per_study": 30,
+  "mu_prior": [
+    0,
+    5
+  ],
+  "tau_prior": "HalfNormal(1); historicalborrow half-t(df=1e6) approximates it",
+  "gMAP": "known sigma=1",
+  "hdbayes": "unknown variance phi_j ~ HalfNormal(5); sigma_j=sqrt(phi_j)",
+  "historicalborrow": "unknown sigma_j ~ Uniform(0,5); native empty design fails; completed native API via a fully missing auxiliary row, checked against zero-column JAGS repair",
+  "chains": 4,
+  "retained": 12000,
+  "comparison": "Each implementation checked against its own explicitly matched reference; native models differ and are not forced equal",
+  "retained_by_implementation": {
+    "RBesT": 12000,
+    "hdbayes": 12000,
+    "JAGS references and native historicalborrow": 20000
+  }
+}

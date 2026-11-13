@@ -1,0 +1,104 @@
+{
+  "row_id": "A7",
+  "slug": "bhm_exnex",
+  "method_id": "BHM_EXNEX",
+  "name": "BHM / EXNEX",
+  "endpoints_in_scope": [
+    "binary",
+    "continuous",
+    "survival"
+  ],
+  "codebase_links": [
+    {
+      "name": "OncoBayes2 blrm_exnex",
+      "kind": "cran",
+      "version": "0.10.0",
+      "url": "https://github.com/Novartis/OncoBayes2",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "Novartis; stratum-specific EX probabilities; precompiled Stan, runs on the Mac; requires intercept + log-slope (dose) design"
+    },
+    {
+      "name": "RBesT gMAP (plain BHM / MAP)",
+      "kind": "cran",
+      "version": "1.12-0",
+      "url": "https://github.com/Novartis/RBesT",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "count"
+      ],
+      "note": "the BHM half of the row; exnexstan (CmdStan, swapped-weight bug) is listed in the README only"
+    },
+    {
+      "name": "bhmbasket",
+      "kind": "cran",
+      "version": "1.1.0",
+      "url": "https://cran.r-project.org/package=bhmbasket",
+      "endpoints": [
+        "binary"
+      ],
+      "note": "JAGS (rjags 4.17 works on the Mac); one EX weight shared by all strata; vignette reproduces the 2016 sarcoma example inputs"
+    }
+  ],
+  "chosen": "OncoBayes2::blrm_exnex (EXNEX); plain BHM = RBesT::gMAP (A5 machinery)",
+  "chosen_reason": "这一行分两半。普通 BHM（贝叶斯分层模型：把历史研究和当前研究的对照参数看作来自同一总体）就是 A5 那套 MAP 机制的一种用法，所以直接用 RBesT 的 gMAP：把历史和当前数据一起拟合（MAC，meta-analytic-combined）与先建 MAP 先验（历史研究 meta 分析得到的预测先验）再更新的两步法结果相同。EXNEX（每个层以先验概率 p_j 与其他层可交换，即 EX，否则用它自己的弱信息先验，即 NEX）选 OncoBayes2 的 blrm_exnex：它出自方法作者所在的 Novartis 团队，Stan 模型是预编译的，在这台 Mac（Steve 的 MacBook）上能直接跑，而且每个层可以设不同的 EX 先验概率，所以 BHM、robust MAP（MAP 再混入一个 vague 成分，即几乎不含信息的宽先验）和完整 EXNEX 都能表达。bhmbasket 只能让所有层共用一个 EX 权重，用作交叉核对；exnexstan 需要 CmdStan（Stan 的命令行编译运行环境，通过 cmdstanr 调用），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑，而且读代码发现它报告的 EX 概率（p_mix）有错，所以不选。",
+  "local_status": "saved",
+  "local_path": "codebase/packages/OncoBayes2; codebase/packages/bhmbasket; codebase/packages/exnexstan; codebase/packages/RBesT",
+  "confirm_status": "codebase confirmed",
+  "confirm_evidence": {
+    "where": "mac",
+    "date": "2026-10-19",
+    "command": "Rscript codebase/methods/A7_bhm_exnex/smoke_test.R",
+    "package_version": "0.10.0",
+    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook，主机名 StevedeMBP）上跑通了冒烟测试（smoke test：用很小的例子确认代码能跑通；用的是 OncoBayes2 0.10.0、RBesT 1.12.0、bhmbasket 1.1.0、rjags 4.17），所以状态是 codebase confirmed。例子是 binary（历史对照 20/80、15/60、25/90，当前对照 13/30，各实现用相同先验 μ ~ N(0, 2)、τ ~ HalfNormal(0.5)，不可交换成分 NEX 的先验是 N(logit 0.3, 2)），当前对照率的后验均值在三种 BHM（贝叶斯分层模型）算法下是 0.330（RBesT gMAP 把历史和当前数据一起拟合的一步法，即 MAC）、0.331（先建 MAP 先验即历史研究 meta 分析得到的预测先验、再更新的两步法）和 0.328（OncoBayes2 把所有层的可交换先验概率 p_EX 设为 1），robust MAP 配置（只让当前层可以不可交换：历史层 p_EX = 1、当前层 0.5）是 0.379。完整 EXNEX（每个层以先验概率 p_EX 可交换、否则用自己的弱信息先验，这里每层 p_EX = 0.5）下 OncoBayes2 是 0.383、bhmbasket 是 0.385，所有 Stan 拟合的最大 R-hat（收敛诊断）≤ 1.006。exnexstan 没有跑（需要 CmdStan，即 Stan 的命令行编译运行环境，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑），也没有算 MCSE（Monte Carlo 标准误）或设容差，所以这只是冒烟检查，不是验证。"
+  },
+  "simulation_validation_status": "not validated",
+  "validation_evidence": "结论是 not validated：三个终点都没有成文的核对。binary 是 used, unchecked（跑过，但没和参考核对）：平台测试集 engines/tests/testthat/ 里没有这个方法的测试，只有冒烟级别的一致性，而且没设容差、也没有参考值。具体数字是 BHM（贝叶斯分层模型）当前层均值 0.330（gMAP 一步法 MAC）、0.331（MAP 两步法，MAP 指历史研究 meta 分析得到的预测先验）、0.328（OncoBayes2 p=1），完整 EXNEX（每层以一定先验概率可交换、否则用自己先验的混合模型）是 0.383（OncoBayes2）对 0.385（bhmbasket），各层属于可交换成分的后验概率（EX 概率）相差在 0.025 以内；按验证规则，实现之间互相一致但没有参照，不算验证。continuous 也是 used, unchecked：只有 RWD_lang 里自写的 Stan 两组 BHM（map.stan），没有对照参考。survival 是 not run（代码存在但我们没跑过）：需要移植 Roychoudhury & Neuenschwander 2020 的 BUGS 代码，它和 A5 的 PWE（分段指数）robust MAP（MAP 先验混入 vague 成分）是同一份代码。",
+  "metadata_status": "draft",
+  "hyperparams_status": "draft",
+  "endpoint_gaps": {
+    "binary": "代码有：普通 BHM（贝叶斯分层模型）可以用 RBesT、hdbayes 或 OncoBayes2（把所有层的可交换先验概率 p_EX 设为 1），EXNEX（每个层以一定先验概率可交换，否则用自己的弱信息先验）有 OncoBayes2、bhmbasket 和 exnexstan 三个实现。缺的是验证：还没有对照 2016 年 EXNEX 论文（Neuenschwander et al. 2016）复现过，而且 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 BHM_EXNEX 是 deferred（暂缓），不能在 dashboard 上运行。",
+    "continuous": "普通 BHM（贝叶斯分层模型）有代码，RBesT、hdbayes 和 historicalborrow 都能做。但三个 EXNEX 候选包都没有正态结局的版本，按 review 表，EXNEX（每个层以一定先验概率可交换，否则用自己的弱信息先验）的正态版只有一篇 arXiv 论文、没有代码，所以 continuous 的 EXNEX 是缺口。",
+    "survival": "无缺口（2026-10-27 起）：逐区间 EXNEX（在 PWE 即分段指数模型里，当前对照在每个时间区间各自以一定先验概率与历史研究可交换，否则用自己的弱信息先验）已经接进平台，方法编号 SURV_EXNEX（register 里 1.0，ready，只做 survival）。代码是 Jiayue 的 survborrowpaper 0.1.1 的 JAGS 核心，原样放进 engines/R/26_survborrowpaper_core.R，只加了一个可选的治疗组（比例风险，用来算 log HR）。通过平台 engine 复现了 RN2020（Roychoudhury & Neuenschwander 2020）期刊版 Table 2：每年生存率的后验中位数 0.743 / 0.528 / 0.447 / 0.425（原文 0.74 / 0.53 / 0.45 / 0.44），中位生存 2.51 年（原文 2.51）；先验 ENE（有效事件数，即生存终点的 ESS）27.8（核对报告 28.1），后验 ENE 78.6（核对报告 79.1，原文 76），借到的事件数 8.9（后验 ENE 减去只用当前对照、同样时间结构的 STRAT 的 69.7）。注意本行的 method_id 仍是 BHM_EXNEX（二元终点的 EXNEX，暂缓），生存版的编号是 SURV_EXNEX。"
+  },
+  "todos": {
+    "binary": [
+      "复现 2016 年 EXNEX 论文（Neuenschwander et al. 2016；EXNEX 指每个层以一定先验概率与其他层可交换，否则用自己的弱信息先验）的肉瘤例子：Chugh 2009 的数据和附录 5.3 的先验已经转录在 codebase/packages/bhmbasket/vignettes/reproduceExNex.Rmd，论文 PDF 在 stat_ai/borrowing_review/papers/27_Neuenschwander2016_EXNEX_PharmStat.pdf。用 bhmbasket 和 OncoBayes2 各跑一遍（seed 123，5e4 次迭代，两个包在这台 Mac（Steve 的 MacBook）上都能跑），和论文正文的 Table I（各层后验中位数，EX、EXNEX、STRAT 三种分析）和 Table III（τ 的后验中位数和 95% 区间、各层属于 EX 的后验权重）比较。模型是一个 EX 成分加 NEX，先验权重各 0.5（bhmbasket 写成 w = (0.5, 0, 0.5)）；Table II 只是 τ 先验的参照表，“三层”是 3.2 节的剂量递增例子（2026-10-27 读 PDF 核实）。Table I 给的是两位有效数字的中位数，所以各层后验中位数按论文的舍入对上、EX 后验权重相差 ≤ 0.02 就算完成，容差还要按 MCSE（Monte Carlo 标准误）再确认。",
+      "做两种退化情形检查（用 OncoBayes2）：所有层 p_EX = 1 时应当等于普通 BHM（贝叶斯分层模型），和 RBesT gMAP 的一步法 MAC（历史和当前数据一起拟合）比较（冒烟测试里已经是 0.328 对 0.330）；p_EX = 1e-6 时（OncoBayes2 不允许 0，只能用 1e-6 近似）应当等于各层在 NEX（不可交换成分）先验下分开拟合、不借用，参考是 logit 正态先验乘二项似然的一维数值积分（精确到 1e-8）。两种情形都落在 3 × MCSE（Monte Carlo 标准误）以内就算完成，在这台 Mac（Steve 的 MacBook）上就能跑。",
+      "确认 exnexstan 的 p_mix 问题：读代码发现它报告的后验 EX 概率把先验权重弄反了（inst/stan/exnex.stan:42 用的是 bernoulli_lpmf(0 | p_exch)，即 log(1 − p_exch)），只有 p_exch = 0.5 时才对，后验率本身不受影响。用 p_exch = 0.2 拟合 exnex.stan，把它的 p_mix 与从边缘化抽样算出的后验 EX 概率（以及 OncoBayes2 的 beta_EX_prob）对比，数值上确认（或排除）权重对调就算完成，之后把结论记在 README 里。按 Steve 2026-10-19 的决定，不给方法作者发邮件；如果以后确实需要联系作者或向上游报告，先问 Steve。exnexstan 需要 CmdStan（Stan 的命令行编译运行环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
+    ],
+    "continuous": [
+      "做三方 BHM（贝叶斯分层模型）一致性检查：同一份 continuous 数据分别用 RBesT gMAP、hdbayes glm.bhm 和 historicalborrow 拟合普通 BHM，写好脚本和模型对应表、解释各实现之间的差异就算完成（工作计划 T3 里 A7 BHM 这一项）。historicalborrow 用 JAGS（做 MCMC 抽样的软件），在这台 Mac（Steve 的 MacBook）上能跑；hdbayes 需要 CmdStan（Stan 的命令行编译运行环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
+    ],
+    "survival": [
+      "（暂缓，Steve 2026-11-10）生存终点的 OC（重复模拟的一类错误、功效、覆盖率）不单独做：等所有方法都做完，统一做一次控制一类错误的模拟。到时每个方法要对照它自己的真值，每个重复里 t* 的取法也要先定下来；结果放进 examples/oc_full/ 并写进 docs/design/SURVIVAL_ENDPOINT.md。"
+    ],
+    "general": [
+      "决定 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 BHM_EXNEX 的状态，它现在是 deferred（暂缓）。要定的是平台是否只在 Family B 场景里提供 EXNEX：Family B 指只有一个外部研究整体偏移（“被污染”）的冲突场景，只有 EXNEX 这类允许历史研究“脱离”整体的方法有对应机制，结果单独报告、不并入方法排名（review §T4）。决定写进 register 就算完成。"
+    ]
+  },
+  "updated": "2026-11-10",
+  "updated_by": "Claude 2026-11-10：survival 的 OC 按 Steve 的决定暂缓，等统一的一类错误模拟；dashboard 结果页加了可交换概率的滑块",
+  "validation_by_endpoint": {
+    "binary": "used, unchecked: OncoBayes2, bhmbasket and RBesT agree on the smoke example (no tolerance, no reference)",
+    "continuous": "used, unchecked: RWD_lang two-group BHM (map.stan), in-house Stan, no reference check",
+    "survival": "validated (check): SURV_EXNEX (survborrowpaper 0.1.1 core, vendored) reproduces RN2020 Table 2 and the review's ENE through the platform engine (engines test-survival-exnex.R, Rockfish, 2026-10-27); review 2026-10-27: an independent Stan model agrees with the JAGS fits"
+  },
+  "own_project_use": [
+    {
+      "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",
+      "file": "rockfish:~/research_project/RWD_lang/R/func/methods/map.stan + map_func.R::compute_map (copies codebase/own_projects/RWD_lang/R/func/methods/)",
+      "commit": "56a78e45 (2025-04-28), author thepianistalex",
+      "endpoints": [
+        "continuous"
+      ],
+      "scale": "exp 5, 16, 17, 22-25",
+      "evidence": "in-house Stan: trial and external intercepts exchangeable, beta0[2] ~ normal(mu, tau), tau ~ cauchy(0, 1000); a two-group BHM with one external source, not a multi-study MAP; no reference check",
+      "verdict": "WEAK (run, unchecked)"
+    }
+  ],
+  "own_project_summary": "用过，但只算弱证据，不算验证。RWD_lang 项目（2025 年和 Lang Lang 合作的 continuous hybrid-control 研究）里有一个自写的 Stan 两组 BHM（贝叶斯分层模型）：R/func/methods/map.stan 加 map_func.R::compute_map（提交 56a78e45，2025-04-28，作者 thepianistalex），试验和外部的截距可交换，beta0[2] ~ normal(mu, tau)，tau ~ cauchy(0, 1000)，只有一个外部来源，不是多研究 MAP（多个历史研究 meta 分析得到的预测先验）。它在实验 5、16、17、22-25 里用过，但从没和参考核对，评级 WEAK（跑过、未核对）。",
+  "notes": "另外有一个不分终点的缺口：目前找到的 EXNEX 实现都不能带协变量（OncoBayes2 里唯一的协变量是剂量）。带协变量的普通 BHM 是有的（hdbayes、historicalborrow、RBesT 的研究层面协变量），review 认为“EXNEX 带协变量”是一个真实的缺口。Jiayue 的整套交付（survborrowpaper 0.1.1 的源码、例子和她自己的核对记录）从 2026-11-10 起原样存在 code/Survival_PWE_handoff_0.1.1/，来源说明见 code/SOURCE.md；平台只用其中的 JAGS 核心（SURV_EXNEX）。"
+}

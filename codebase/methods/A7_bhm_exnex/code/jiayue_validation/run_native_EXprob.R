@@ -1,0 +1,5 @@
+source(file.path(dirname(normalizePath(sub('^--file=','',grep('^--file=',commandArgs(),value=TRUE)[1]))),'common.R'))
+d<-data.frame(group_id=factor(1:4),r=c(20,15,25,13),n=c(80,60,90,30),dose=1)
+set.seed(123)
+f<-blrm_exnex(cbind(r,n-r)~1+I(log(dose))|0|group_id,data=d,prior_EX_mu_comp=list(mixmvnorm(c(1,0,0,diag(c(4,1))))),prior_EX_tau_comp=list(mixmvnorm(c(1,0,0,diag(c(.25,.0625))))),prior_EX_prob_comp=matrix(rep(.2,4),ncol=1),prior_NEX_mu_comp=list(mixmvnorm(c(1,qlogis(.3),0,diag(c(4,1))))),prior_is_EXNEX_comp=TRUE,prior_tau_dist=2,iter=6000,warmup=2000,chains=4,cores=2,init=.5,control=list(adapt_delta=.99))
+print(variables(f$draws));print(dim(f$draws));print(summary(f,newdata=d));saveRDS(f,file.path(root,'runs/exnexstan/onco_native_probability_fit.rds'))

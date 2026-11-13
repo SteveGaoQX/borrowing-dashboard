@@ -1,0 +1,163 @@
+{
+  "status": "SWAPPED_WEIGHTS_CONFIRMED_WITH_SAMPLER_LIMITATIONS",
+  "formula_checks": [
+    {
+      "p_exch": "0.2",
+      "stratum": "1",
+      "reported_mean": "0.618933018603753",
+      "correct_mean": "0.323869832843206",
+      "reported_vs_swapped_max": "4.32986979603811e-15",
+      "reported_vs_correct_max": "0.599999998043898",
+      "expected_odds_multiplier": "16"
+    },
+    {
+      "p_exch": "0.2",
+      "stratum": "2",
+      "reported_mean": "0.618527094447203",
+      "correct_mean": "0.323443925461807",
+      "reported_vs_swapped_max": "9.88098491916389e-15",
+      "reported_vs_correct_max": "0.599999999992476",
+      "expected_odds_multiplier": "16"
+    },
+    {
+      "p_exch": "0.2",
+      "stratum": "3",
+      "reported_mean": "0.638964596121181",
+      "correct_mean": "0.337652178698834",
+      "reported_vs_swapped_max": "4.10782519111308e-15",
+      "reported_vs_correct_max": "0.599999999983287",
+      "expected_odds_multiplier": "16"
+    },
+    {
+      "p_exch": "0.2",
+      "stratum": "4",
+      "reported_mean": "0.499431832386747",
+      "correct_mean": "0.229749037519199",
+      "reported_vs_swapped_max": "3.77475828372553e-15",
+      "reported_vs_correct_max": "0.599999999587407",
+      "expected_odds_multiplier": "16"
+    },
+    {
+      "p_exch": "0.5",
+      "stratum": "1",
+      "reported_mean": "0.760824675836642",
+      "correct_mean": "0.760824675836642",
+      "reported_vs_swapped_max": "1.69864122767649e-14",
+      "reported_vs_correct_max": "1.69864122767649e-14",
+      "expected_odds_multiplier": "1"
+    },
+    {
+      "p_exch": "0.5",
+      "stratum": "2",
+      "reported_mean": "0.760393795415995",
+      "correct_mean": "0.760393795415995",
+      "reported_vs_swapped_max": "4.66293670342566e-15",
+      "reported_vs_correct_max": "4.66293670342566e-15",
+      "expected_odds_multiplier": "1"
+    },
+    {
+      "p_exch": "0.5",
+      "stratum": "3",
+      "reported_mean": "0.779591786134687",
+      "correct_mean": "0.779591786134687",
+      "reported_vs_swapped_max": "1.27675647831893e-14",
+      "reported_vs_correct_max": "1.27675647831893e-14",
+      "expected_odds_multiplier": "1"
+    },
+    {
+      "p_exch": "0.5",
+      "stratum": "4",
+      "reported_mean": "0.557329483644663",
+      "correct_mean": "0.557329483644663",
+      "reported_vs_swapped_max": "3.88578058618805e-15",
+      "reported_vs_correct_max": "3.88578058618805e-15",
+      "expected_odds_multiplier": "1"
+    }
+  ],
+  "corrected_vs_native_Onco": [
+    {
+      "stratum": "1",
+      "target": "rate",
+      "exnexstan_corrected": "0.254019651168262",
+      "OncoBayes2": "0.254036611495678",
+      "difference": "-1.69603274161045e-05",
+      "tolerance": "0.00131959950574196",
+      "pass": "TRUE",
+      "onco_native_EXprob_present": "TRUE"
+    },
+    {
+      "stratum": "1",
+      "target": "EX_probability",
+      "exnexstan_corrected": "0.323869832843206",
+      "OncoBayes2": "0.326534759257515",
+      "difference": "-0.00266492641430932",
+      "tolerance": "0.0291719225704449",
+      "pass": "TRUE",
+      "onco_native_EXprob_present": "TRUE"
+    },
+    {
+      "stratum": "2",
+      "target": "rate",
+      "exnexstan_corrected": "0.25410972875782",
+      "OncoBayes2": "0.253788510614419",
+      "difference": "0.000321218143400526",
+      "tolerance": "0.00144067660617927",
+      "pass": "TRUE",
+      "onco_native_EXprob_present": "TRUE"
+    },
+    {
+      "stratum": "2",
+      "target": "EX_probability",
+      "exnexstan_corrected": "0.323443925461807",
+      "OncoBayes2": "0.300978716695037",
+      "difference": "0.0224652087667699",
+      "tolerance": "0.0288105197301016",
+      "pass": "TRUE",
+      "onco_native_EXprob_present": "TRUE"
+    },
+    {
+      "stratum": "3",
+      "target": "rate",
+      "exnexstan_corrected": "0.277673898127322",
+      "OncoBayes2": "0.278184386609754",
+      "difference": "-0.00051048848243207",
+      "tolerance": "0.00123200344888306",
+      "pass": "TRUE",
+      "onco_native_EXprob_present": "TRUE"
+    },
+    {
+      "stratum": "3",
+      "target": "EX_probability",
+      "exnexstan_corrected": "0.337652178698834",
+      "OncoBayes2": "0.333169995013279",
+      "difference": "0.00448218368555414",
+      "tolerance": "0.0294577150008158",
+      "pass": "TRUE",
+      "onco_native_EXprob_present": "TRUE"
+    },
+    {
+      "stratum": "4",
+      "target": "rate",
+      "exnexstan_corrected": "0.419142787483436",
+      "OncoBayes2": "0.41787803361447",
+      "difference": "0.00126475386896574",
+      "tolerance": "0.0026873697910885",
+      "pass": "TRUE",
+      "onco_native_EXprob_present": "TRUE"
+    },
+    {
+      "stratum": "4",
+      "target": "EX_probability",
+      "exnexstan_corrected": "0.229749037519199",
+      "OncoBayes2": "0.241340587983316",
+      "difference": "-0.0115915504641172",
+      "tolerance": "0.0233245377917515",
+      "pass": "TRUE",
+      "onco_native_EXprob_present": "TRUE"
+    }
+  ],
+  "remaining_divergences": {
+    "p0.2": 17,
+    "p0.5": 4
+  }
+}

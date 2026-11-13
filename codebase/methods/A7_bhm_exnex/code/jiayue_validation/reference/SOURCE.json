@@ -1,0 +1,47 @@
+{
+  "files": [
+    {
+      "local": "dashboard/codebase/methods/A7_bhm_exnex/README.md",
+      "repository": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "sha": "bf39d4a1cd07d71393e4786c06d128cfb3ce742c"
+    },
+    {
+      "local": "dashboard/codebase/methods/A7_bhm_exnex/status.json",
+      "repository": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "sha": "bdee203d77b869bf3c1fe772f4b3f117b18f4606"
+    },
+    {
+      "local": "dashboard/codebase/methods/A7_bhm_exnex/smoke_test.R",
+      "repository": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "sha": "b53ff5a1a672f9e83366c8eb7878fc07ecb47299"
+    },
+    {
+      "local": "dashboard/codebase/packages/bhmbasket/vignettes/reproduceExNex.Rmd",
+      "repository": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "sha": "e1f8de08dc11e05bb84b453ecf9f895dba0e366e"
+    },
+    {
+      "local": "dashboard/docs/design/SURVIVAL_ENDPOINT.md",
+      "repository": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "sha": "03c9e1ccb1441913930301819a2cf1e7277fed25"
+    },
+    {
+      "local": "dashboard/codebase/packages/exnexstan/inst/stan/exnex.stan",
+      "repository": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "sha": "7cb6b8ade1c88e1364d313097b0c72ee303bb515"
+    },
+    {
+      "local": "dashboard/engines/tests/testthat/test-survival-exnex.R",
+      "repository": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "sha": "5eff32f50b915c0d4a69d9b308e1de0f5427c1ba"
+    }
+  ],
+  "note": "Fixed source snapshots; trim added final newline only if it restores Git blob SHA. Installed CRAN package versions and generated models recorded separately."
+}

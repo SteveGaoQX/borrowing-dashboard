@@ -1,0 +1,6 @@
+source(file.path(dirname(normalizePath(sub('^--file=','',grep('^--file=',commandArgs(),value=TRUE)[1]))),'common.R'))
+for(fp in list.files(file.path(root,'runs'),pattern='^raw_selected_fit.rds$',recursive=TRUE,full.names=TRUE)){
+ d<-dirname(fp);if(!file.exists(file.path(d,'params.json')))next;par<-fromJSON(file.path(d,'params.json'));f<-readRDS(fp);raw<-f$draws;J<-length(par$r);a<-array(0,c(dim(raw)[1:2],J*2+2));mu<-raw[,,'mu_log_beta[I(log(dose)),intercept]'];tau<-raw[,,'tau_log_beta[1,I(log(dose)),intercept]']
+ for(j in seq_len(J)){th<-raw[,,sprintf('beta_group[%d,I(log(dose)),intercept]',j)];a[,,j]<-plogis(th);pr<-rep(par$p_EX,length.out=J)[j];a[,,J+j]<-if(pr==1)1 else if(pr==0)0 else plogis(qlogis(pr)+dnorm(th,mu,tau,log=TRUE)-dnorm(th,par$NEX_mean,par$NEX_sd,log=TRUE))}
+ a[,,J*2+1]<-mu;a[,,J*2+2]<-tau;dimnames(a)<-list(NULL,NULL,c(paste0('p[',1:J,']'),paste0('exprob[',1:J,']'),'mu','tau'));save_draws(as_draws_array(a),d,f$diag);putjson(list(probability='Rao-Blackwell EX probability reconstructed from marginal intercept mixture density; unused dose slope integrated out because log(dose)=0',native_beta_EX_prob_present=any(grepl('^beta_EX_prob',dimnames(raw)[[3]])),note='Do not substitute the prior weight when a generated-quantity name is absent. Sampling is unchanged.'),file.path(d,'EXprob_extraction.json'));cat('Rebuilt',d,'\n');flush.console()
+}

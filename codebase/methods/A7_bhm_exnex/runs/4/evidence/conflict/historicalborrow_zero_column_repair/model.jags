@@ -1,0 +1,1 @@
+model{for(i in 1:N){y[i] ~ dnorm(theta[study[i]],prec[study[i]])} for(j in 1:4){theta[j] ~ dnorm(mu,pow(tau,-2));sigma[j] ~ dunif(0,5); prec[j] <- pow(sigma[j],-2)} mu ~ dnorm(0,0.04);tau ~ dt(0,1,1000000)T(0,)}

@@ -1,0 +1,10 @@
+{
+  "pending_fits": [],
+  "paper_checks": 164,
+  "paper_passed": 155,
+  "cross_checks": 60,
+  "cross_passed": 60,
+  "limit_checks": 8,
+  "limit_passed": 8,
+  "notes": "Paper rounding and MCSE assessed separately. bhmbasket truncates tau at .001; Onco half-normal at zero. EXprob absolute paper tolerance .02; MCSE separately reported."
+}

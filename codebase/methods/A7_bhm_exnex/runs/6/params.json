@@ -1,0 +1,7 @@
+{
+  "seed": {
+    "paper": 123,
+    "limits_and_continuous": 20261113
+  },
+  "cross_acceptance": "3 combined MCSE"
+}

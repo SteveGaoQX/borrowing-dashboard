@@ -1,0 +1,10 @@
+source(file.path(dirname(normalizePath(sub('^--file=','',grep('^--file=',commandArgs(),value=TRUE)[1]))),'common.R'))
+library(cmdstanr);sdk<-'/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk';if(dir.exists(sdk))Sys.setenv(SDKROOT=sdk);cmdstanr::set_cmdstan_path(configured_cmdstan())
+f<-file.path(root,'reference/dashboard/codebase/packages/exnexstan/inst/stan/exnex.stan');model<-cmdstan_model(f)
+for(p in c(.2,.5)){
+ d<-file.path(root,'runs/exnexstan',paste0('p',p));dir.create(d,recursive=TRUE,showWarnings=FALSE);fp<-file.path(d,'draws.rds')
+ dt<-list(J=4,n=c(80,60,90,30),r=c(20,15,25,13),p_exch=rep(p,4),mu_prior_mean=0,mu_prior_sd=2,tau_prior_mean=0,tau_prior_sd=.5,nex_prior_mean=qlogis(.3),nex_prior_sd=2)
+ if(!file.exists(fp)){fit<-model$sample(data=dt,chains=4,parallel_chains=2,iter_warmup=8000,iter_sampling=20000,seed=20261113,adapt_delta=.999999,max_treedepth=18,sig_figs=18,refresh=2000,output_dir=d);a<-fit$draws();save_draws(a,d,fit$sampler_diagnostics());putjson(dt,file.path(d,'input.json'));capture.output(fit$diagnostic_summary(),file=file.path(d,'cmdstan_diagnostics.txt'))}else a<-readRDS(fp)
+ x<-as_draws_matrix(a);rows<-list();cor<-array(0,c(dim(a)[1:2],4));for(j in 1:4){logratio<-dnorm(x[,paste0('theta[',j,']')],x[,'mu'],x[,'tau'],log=TRUE)-dnorm(x[,paste0('theta[',j,']')],qlogis(.3),2,log=TRUE);correct<-plogis(qlogis(p)+logratio);wrong<-plogis(-qlogis(p)+logratio);reported<-x[,paste0('p_mix[',j,']')];cor[,,j]<-matrix(correct,nrow=dim(a)[1],ncol=dim(a)[2]);rows[[j]]<-data.frame(p_exch=p,stratum=j,reported_mean=mean(reported),correct_mean=mean(correct),reported_vs_swapped_max=max(abs(reported-wrong)),reported_vs_correct_max=max(abs(reported-correct)),expected_odds_multiplier=((1-p)/p)^2)}
+ dimnames(cor)<-list(NULL,NULL,paste0('exprob[',1:4,']'));saveRDS(as_draws_array(cor),file.path(d,'correct_EX_prob_draws.rds'));rr<-do.call(rbind,rows);write.csv(rr,file.path(d,'generated_quantity_checks.csv'),row.names=FALSE);stopifnot(all(rr$reported_vs_swapped_max<1e-10));cat('DONE p',p,'\n')
+}

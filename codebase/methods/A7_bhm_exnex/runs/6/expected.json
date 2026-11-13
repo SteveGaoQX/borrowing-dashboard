@@ -1,0 +1,10 @@
+{
+  "cross_implementation_target_difference": 0,
+  "required_counts": {
+    "paper_records": 164,
+    "cross": 60,
+    "limits": 8,
+    "continuous": 64,
+    "bug_cross": 8
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "proper_EX_formula": "p*f_EX / (p*f_EX + (1-p)*f_NEX)",
+  "swapped_formula": "(1-p)*f_EX / ((1-p)*f_EX+p*f_NEX)",
+  "odds_inflation_at_p02": 16,
+  "at_p05": "both formulas equal"
+}

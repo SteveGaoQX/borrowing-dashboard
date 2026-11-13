@@ -1,0 +1,61 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "configuration": "p_EX=1e-6 vs exact independent NEX",
+      "stratum": "1",
+      "difference": "0.000271610698401925",
+      "tolerance": "0.000474615057812059",
+      "pass": "TRUE"
+    },
+    {
+      "configuration": "p_EX=1e-6 vs exact independent NEX",
+      "stratum": "2",
+      "difference": "-0.000100465189321719",
+      "tolerance": "0.000549982922801042",
+      "pass": "TRUE"
+    },
+    {
+      "configuration": "p_EX=1e-6 vs exact independent NEX",
+      "stratum": "3",
+      "difference": "-2.5991850339302e-05",
+      "tolerance": "0.000472070596052972",
+      "pass": "TRUE"
+    },
+    {
+      "configuration": "p_EX=1e-6 vs exact independent NEX",
+      "stratum": "4",
+      "difference": "0.000233873263645434",
+      "tolerance": "0.000876868574626328",
+      "pass": "TRUE"
+    },
+    {
+      "configuration": "p_EX=1 vs RBesT MAC",
+      "stratum": "1",
+      "difference": "-0.00021880505304156",
+      "tolerance": "0.000596177464028296",
+      "pass": "TRUE"
+    },
+    {
+      "configuration": "p_EX=1 vs RBesT MAC",
+      "stratum": "2",
+      "difference": "-6.31671735786821e-05",
+      "tolerance": "0.000655301076611059",
+      "pass": "TRUE"
+    },
+    {
+      "configuration": "p_EX=1 vs RBesT MAC",
+      "stratum": "3",
+      "difference": "-0.000132701323898865",
+      "tolerance": "0.000552902357931259",
+      "pass": "TRUE"
+    },
+    {
+      "configuration": "p_EX=1 vs RBesT MAC",
+      "stratum": "4",
+      "difference": "0.000205696069109973",
+      "tolerance": "0.00133128412408676",
+      "pass": "TRUE"
+    }
+  ]
+}

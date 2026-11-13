@@ -1,0 +1,41 @@
+{
+  "mode": "replay_existing_selected_chains_no_new_MCMC",
+  "comparison_results": [
+    {
+      "file": "binary_paper_comparisons.csv",
+      "rows": 164,
+      "maximum_numeric_change": 0
+    },
+    {
+      "file": "binary_cross_implementation.csv",
+      "rows": 60,
+      "maximum_numeric_change": 0
+    },
+    {
+      "file": "binary_degenerate_checks.csv",
+      "rows": 8,
+      "maximum_numeric_change": 0
+    },
+    {
+      "file": "continuous_reference_comparisons.csv",
+      "rows": 64,
+      "maximum_numeric_change": 0
+    },
+    {
+      "file": "exnexstan_GQ_identity.csv",
+      "rows": 8,
+      "maximum_numeric_change": 0
+    },
+    {
+      "file": "exnexstan_OncoBayes2_comparison.csv",
+      "rows": 8,
+      "maximum_numeric_change": 0
+    },
+    {
+      "file": "independent_logit_normal_reference.csv",
+      "rows": 24,
+      "maximum_numeric_change": 0
+    }
+  ],
+  "full_refit_after_layout_change": false
+}
