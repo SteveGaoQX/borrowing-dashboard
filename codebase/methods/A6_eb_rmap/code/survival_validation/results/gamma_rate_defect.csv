@@ -1,0 +1,11 @@
+"case","rate","max_weight_error","different_rows"
+"vignette_0.75",1,0,0
+"vignette_0.85",1,0,0
+"vignette_0.9",1,0,0
+"vignette_0.95",1,0,0
+"rate0.5_E1",0.5,0.38,2
+"rate0.5_E30",0.5,0.48,40
+"rate2_E1",2,0.76,1
+"rate2_E30",2,0.75,21
+"rate12_E1",12,0.81,1
+"rate12_E30",12,0.93,27

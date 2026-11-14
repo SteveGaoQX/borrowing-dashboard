@@ -1,0 +1,13 @@
+{
+  "seed": 712,
+  "model": "constant-hazard exponential survival via event count and exposure; NOT PWE or two-arm treatment analysis",
+  "history_studies": 9,
+  "current_events": 32,
+  "current_exposure_years": 117.6,
+  "vague_gamma_shape": 0.38,
+  "vague_gamma_rate": 1,
+  "vignette_gamma": 0.9,
+  "vignette_weight_reference": 0.5,
+  "reference_source": "authors TTE.Rmd prose; not independently read from journal paper",
+  "simulation_gamma": 0.75
+}

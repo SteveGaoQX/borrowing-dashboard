@@ -1,0 +1,6 @@
+{
+  "cells": 60,
+  "within_tolerance": 60,
+  "rule": "3 times local MCSE + two rounding half-units; PoS SE uses paper proportion and N=1000; bias uses SD(estimator)/sqrt(N); MSE uses SD(squared error)/sqrt(N).",
+  "caveat": "Post-comparison descriptive assessment following repository MCSE guidance, not a prespecified independent confirmatory test. Paper MCSE/covariance and unrounded paper outputs unavailable. MSE SE approximates author sample-variance convention."
+}

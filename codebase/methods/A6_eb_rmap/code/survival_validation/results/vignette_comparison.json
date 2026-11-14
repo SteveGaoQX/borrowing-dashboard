@@ -1,0 +1,11 @@
+{
+  "source_vectors_identical": true,
+  "current_events": 32,
+  "current_exposure": 117.6,
+  "vignette_text_weight": 0.5,
+  "refitted_weight": 0.49,
+  "absolute_difference": 0.01,
+  "comparison": "difference of one 0.01 grid step; no same-frozen-prior reference supplied",
+  "literal_vignette_posterior_saved": true,
+  "journal_Table4_checked": false
+}

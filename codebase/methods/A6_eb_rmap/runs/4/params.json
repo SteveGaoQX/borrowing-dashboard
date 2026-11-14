@@ -1,0 +1,10 @@
+{
+  "seed_rule": "replicate + 712; restore post-historical-fit RNG for each current hazard",
+  "predictive_cutoff": 0.75,
+  "posterior_decision": "P(hazard < 0.5) > 0.9",
+  "posterior_draws": 20000,
+  "gamma_rate": 1,
+  "historical_prior": "MAP median as vague Gamma shape; rate=1",
+  "diagnostic_refinement": "replicate 691: adapt_delta=.99; original preserved",
+  "versions": "../../code/survival_validation/results/sessionInfo.txt"
+}

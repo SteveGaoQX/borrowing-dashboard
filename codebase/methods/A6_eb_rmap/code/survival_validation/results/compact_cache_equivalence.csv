@@ -1,0 +1,9 @@
+"replicate","hazard","max_difference","pass"
+1,0.3,0,TRUE
+1,0.7,0,TRUE
+42,0.3,0,TRUE
+42,0.7,0,TRUE
+691,0.3,0,TRUE
+691,0.7,0,TRUE
+1000,0.3,0,TRUE
+1000,0.7,0,TRUE

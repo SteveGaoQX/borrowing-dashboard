@@ -1,0 +1,216 @@
+{
+  "date": "2026-10-20 09:30 EDT",
+  "binary_max_abs_diff": 0,
+  "continuous_sd10_max_abs_diff": 0.64,
+  "continuous_sd10_mean_w_steve": 0.593902,
+  "continuous_sd10_mean_w_authors": 0.768537,
+  "continuous_sd10_table": [
+    {
+      "y": -1.5,
+      "w_steve": 0.89,
+      "w_authors": 0.91
+    },
+    {
+      "y": -1.4,
+      "w_steve": 0.88,
+      "w_authors": 0.91
+    },
+    {
+      "y": -1.3,
+      "w_steve": 0.86,
+      "w_authors": 0.9
+    },
+    {
+      "y": -1.2,
+      "w_steve": 0.85,
+      "w_authors": 0.89
+    },
+    {
+      "y": -1.1,
+      "w_steve": 0.83,
+      "w_authors": 0.88
+    },
+    {
+      "y": -1,
+      "w_steve": 0.81,
+      "w_authors": 0.87
+    },
+    {
+      "y": -0.9,
+      "w_steve": 0.79,
+      "w_authors": 0.87
+    },
+    {
+      "y": -0.8,
+      "w_steve": 0.76,
+      "w_authors": 0.86
+    },
+    {
+      "y": -0.7,
+      "w_steve": 0.74,
+      "w_authors": 0.85
+    },
+    {
+      "y": -0.6,
+      "w_steve": 0.7,
+      "w_authors": 0.84
+    },
+    {
+      "y": -0.5,
+      "w_steve": 0.66,
+      "w_authors": 0.83
+    },
+    {
+      "y": -0.4,
+      "w_steve": 0.62,
+      "w_authors": 0.82
+    },
+    {
+      "y": -0.3,
+      "w_steve": 0.56,
+      "w_authors": 0.8
+    },
+    {
+      "y": -0.2,
+      "w_steve": 0.49,
+      "w_authors": 0.78
+    },
+    {
+      "y": -0.1,
+      "w_steve": 0.39,
+      "w_authors": 0.75
+    },
+    {
+      "y": 0,
+      "w_steve": 0.27,
+      "w_authors": 0.7
+    },
+    {
+      "y": 0.1,
+      "w_steve": 0.08,
+      "w_authors": 0.64
+    },
+    {
+      "y": 0.2,
+      "w_steve": 0,
+      "w_authors": 0.53
+    },
+    {
+      "y": 0.3,
+      "w_steve": 0,
+      "w_authors": 0.31
+    },
+    {
+      "y": 0.4,
+      "w_steve": 0,
+      "w_authors": 0
+    },
+    {
+      "y": 0.5,
+      "w_steve": 0,
+      "w_authors": 0
+    },
+    {
+      "y": 0.6,
+      "w_steve": 0,
+      "w_authors": 0
+    },
+    {
+      "y": 0.7,
+      "w_steve": 0,
+      "w_authors": 0.41
+    },
+    {
+      "y": 0.8,
+      "w_steve": 0,
+      "w_authors": 0.64
+    },
+    {
+      "y": 0.9,
+      "w_steve": 0.13,
+      "w_authors": 0.74
+    },
+    {
+      "y": 1,
+      "w_steve": 0.37,
+      "w_authors": 0.8
+    },
+    {
+      "y": 1.1,
+      "w_steve": 0.52,
+      "w_authors": 0.84
+    },
+    {
+      "y": 1.2,
+      "w_steve": 0.62,
+      "w_authors": 0.86
+    },
+    {
+      "y": 1.3,
+      "w_steve": 0.7,
+      "w_authors": 0.88
+    },
+    {
+      "y": 1.4,
+      "w_steve": 0.75,
+      "w_authors": 0.89
+    },
+    {
+      "y": 1.5,
+      "w_steve": 0.8,
+      "w_authors": 0.91
+    },
+    {
+      "y": 1.6,
+      "w_steve": 0.83,
+      "w_authors": 0.92
+    },
+    {
+      "y": 1.7,
+      "w_steve": 0.86,
+      "w_authors": 0.93
+    },
+    {
+      "y": 1.8,
+      "w_steve": 0.89,
+      "w_authors": 0.94
+    },
+    {
+      "y": 1.9,
+      "w_steve": 0.91,
+      "w_authors": 0.95
+    },
+    {
+      "y": 2,
+      "w_steve": 0.93,
+      "w_authors": 0.96
+    },
+    {
+      "y": 2.1,
+      "w_steve": 0.94,
+      "w_authors": 0.96
+    },
+    {
+      "y": 2.2,
+      "w_steve": 0.96,
+      "w_authors": 0.97
+    },
+    {
+      "y": 2.3,
+      "w_steve": 0.97,
+      "w_authors": 0.98
+    },
+    {
+      "y": 2.4,
+      "w_steve": 0.99,
+      "w_authors": 0.99
+    },
+    {
+      "y": 2.5,
+      "w_steve": 1,
+      "w_authors": 1
+    }
+  ],
+  "continuous_unit_max_abs_diff": 0,
+  "rbest": "1.12.0"
+}

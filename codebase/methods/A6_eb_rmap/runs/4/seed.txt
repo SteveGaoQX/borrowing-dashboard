@@ -1,0 +1,1 @@
+Author simulation replicate s uses s + 712. See cached RNG states and module README for replay.
