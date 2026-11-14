@@ -1,0 +1,10 @@
+{
+  "PoS": 0.0030000000000000027,
+  "AbsoluteBias_x1000": 0.29999999999999716,
+  "MSE_x1000": 0.10000000000000142,
+  "cells_compared": 60,
+  "source": "https://onlinelibrary.wiley.com/doi/full/10.1002/pst.2315#pst2315-tbl-0004",
+  "access": "2026-11-12 browser institutional Full Access",
+  "conclusion": "Close numerical agreement across all 60 cells; not exact numerical identity. No acceptance threshold was prespecified before inspecting the paper.",
+  "unchanged_evidence": "Original validation packages retained as dated snapshots; their PENDING statement is superseded only by this addendum for Table4."
+}

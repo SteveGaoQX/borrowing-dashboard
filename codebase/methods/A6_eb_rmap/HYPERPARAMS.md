@@ -18,3 +18,9 @@ gMAP: `tau.dist = "HalfNormal", tau.prior = 0.5, beta.prior = 2`, 2 chains × 20
 (the same MAP fit as A5 — note the paper used HalfNormal(1)); `automixfit()` default (2 components);
 `vague_prior = mixbeta(c(1, 1, 1))`; `ppp_cut = 0.80`; `n = 30`; `wEB(obj, 13)`; posterior
 `postmix(robustify(map_hat, weight = w_vague, mean = 0.5, n = 1), r = 13, n = 30)`; treatment Beta(19, 13).
+
+## Survival validation settings — 2026-11-14
+
+Authors' 03-Sim_TTE.R: historical exposures 5/10/15/20 years; historical hazard .4; current exposure 30 years; current hazards .3/.4/.5/.6/.7; 1000 replicates each; seed=s+712. gMAP log-rate intercept N(0,10²), tau~HalfNormal(.5); vague prior centered on MAP median, rate=1. EB predictive cutoff gamma=.75; success P(hazard<.5)>.9; 20000 posterior draws per method case. Four methods: EB, MAP, rMAP50, VagueOnly. These are validation configurations, not newly selected platform defaults.
+
+TTE vignette uses nine historical studies and current 32 events/117.6 exposure-years, vague Gamma(.38,1), and gamma .85/.90/.95; gamma .90 is used for the illustrated posterior. Details and exact frozen inputs are in code/survival_validation/ and runs/4/params.json.

@@ -1,0 +1,9 @@
+{
+  "scope": "Conditional on saved MAP mixtures, historical refits and observed current event counts",
+  "weight_reference": "Explicit negative-binomial predictive CDF from Gamma(shape,rate) mixtures, grid 0:.01:1",
+  "sampling_reference": "Gamma(shape+events,rate+exposure) conjugate update and component weights; Gamma CDF at hazard=0.5",
+  "sampling_acceptance": "Exact binomial count bands for 20000 posterior draws, alpha=0.05 over 20000 replicate/hazard/method cells using Bonferroni",
+  "decision": "posterior count > 18000; exact conditional decision probability is Binomial upper tail",
+  "aggregate_acceptance": "Bernstein bound with union allocation alpha=0.05 over 20 hazard/method cells",
+  "not_certified": "Published Table 4 numerical reproduction or exact accuracy of all gMAP/EM prior approximations"
+}

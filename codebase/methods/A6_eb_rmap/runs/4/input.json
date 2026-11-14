@@ -1,0 +1,26 @@
+{
+  "module": "../../code/survival_validation",
+  "example": {
+    "current_events": 32,
+    "current_exposure_years": 117.6,
+    "historical_studies": 9
+  },
+  "simulation": {
+    "historical_exposures": [
+      5,
+      10,
+      15,
+      20
+    ],
+    "historical_hazard": 0.4,
+    "current_exposure": 30,
+    "current_hazards": [
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7
+    ],
+    "replicates_per_hazard": 1000
+  }
+}

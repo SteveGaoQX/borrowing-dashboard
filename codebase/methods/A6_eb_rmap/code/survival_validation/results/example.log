@@ -1,0 +1,23 @@
+This is RBesT version 1.12.0 (released 2026-09-18, git-sha )
+
+Attaching package: ‘dplyr’
+
+The following objects are masked from ‘package:stats’:
+
+    filter, lag
+
+The following objects are masked from ‘package:base’:
+
+    intersect, setdiff, setequal, union
+
+TTE example run; current events 32 exposure 117.6 MAP components 3 
+     gamma events exposure weight hazard_mean hazard_median hazard_q025
+0.75  0.75     32    117.6   0.29   0.2854844     0.2832126   0.2021247
+0.85  0.85     32    117.6   0.42   0.2845507     0.2823033   0.2005553
+0.9   0.90     32    117.6   0.49   0.2839376     0.2816999   0.1995856
+0.95  0.95     32    117.6   0.56   0.2832225     0.2809899   0.1985004
+     hazard_q975
+0.75   0.3818030
+0.85   0.3813622
+0.9    0.3810666
+0.95   0.3807155

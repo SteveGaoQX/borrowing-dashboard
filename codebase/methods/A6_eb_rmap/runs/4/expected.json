@@ -1,0 +1,7 @@
+{
+  "paper": "Zhang et al. 2023, DOI10.1002/pst.2315",
+  "target": "Section3.3 Table4: 5 hazards x 4 methods x PoS/absolute bias/MSE",
+  "values": "../../code/survival_validation/paper_comparison/Table4_comparison_60_cells.csv (paper_value)",
+  "tolerance": "../../code/survival_validation/paper_comparison/MCSE_summary.json",
+  "scope": "Exponential simulation only; journal Table6 not certified"
+}

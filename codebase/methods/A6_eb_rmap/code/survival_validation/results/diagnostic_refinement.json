@@ -1,0 +1,9 @@
+{
+  "replicate": 691,
+  "reason": "one saved post-warmup divergence under authors default settings",
+  "change": "only adapt_delta changed to 0.99; model/prior/data generation unchanged",
+  "refined_saved_divergences": 0,
+  "original_results_retained": true,
+  "current_event_counts_unchanged": true,
+  "decision_changes": 0
+}

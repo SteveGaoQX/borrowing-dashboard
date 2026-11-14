@@ -1,0 +1,17 @@
+Generalized Meta Analytic Predictive Prior Analysis
+
+Call:  gMAP(formula = r ~ 1 + offset(log(exp)) | study, family = poisson, 
+    data = histdt, tau.dist = "HalfNormal", tau.prior = cbind(0, 
+        0.5), beta.prior = cbind(0, 10))
+
+Exchangeability tau strata: 1 
+Prediction tau stratum    : 1 
+Maximal Rhat              : 1 
+
+Between-trial heterogeneity of tau prediction stratum
+        mean median    sd  q2.5   q50 q97.5
+tau[1] 0.408  0.396 0.143 0.171 0.396  0.73
+
+MAP Prior MCMC sample
+                 mean median   sd  q2.5   q50 q97.5
+theta_resp_pred 0.405  0.364 0.22 0.142 0.364 0.923

@@ -1,0 +1,125 @@
+This is RBesT version 1.12.0 (released 2026-09-18, git-sha )
+
+Attaching package: ‘dplyr’
+
+The following objects are masked from ‘package:stats’:
+
+    filter, lag
+
+The following objects are masked from ‘package:base’:
+
+    intersect, setdiff, setequal, union
+
+This is posterior version 1.7.0
+
+Attaching package: ‘posterior’
+
+The following objects are masked from ‘package:stats’:
+
+    mad, sd, var
+
+The following objects are masked from ‘package:base’:
+
+    %in%, match
+
+DONE replicate 10 2026-11-12 12:12:54 
+DONE replicate 20 2026-11-12 12:12:56 
+DONE replicate 30 2026-11-12 12:12:59 
+DONE replicate 40 2026-11-12 12:13:02 
+DONE replicate 50 2026-11-12 12:13:05 
+DONE replicate 60 2026-11-12 12:13:07 
+DONE replicate 70 2026-11-12 12:13:10 
+DONE replicate 80 2026-11-12 12:13:12 
+DONE replicate 90 2026-11-12 12:13:15 
+DONE replicate 100 2026-11-12 12:13:17 
+DONE replicate 110 2026-11-12 12:13:20 
+DONE replicate 120 2026-11-12 12:13:23 
+DONE replicate 130 2026-11-12 12:13:26 
+DONE replicate 140 2026-11-12 12:13:28 
+DONE replicate 150 2026-11-12 12:13:30 
+DONE replicate 160 2026-11-12 12:13:33 
+DONE replicate 170 2026-11-12 12:13:36 
+DONE replicate 180 2026-11-12 12:13:39 
+DONE replicate 190 2026-11-12 12:13:41 
+DONE replicate 200 2026-11-12 12:13:44 
+DONE replicate 210 2026-11-12 12:13:46 
+DONE replicate 220 2026-11-12 12:13:49 
+DONE replicate 230 2026-11-12 12:13:52 
+DONE replicate 240 2026-11-12 12:13:55 
+DONE replicate 250 2026-11-12 12:13:57 
+DONE replicate 260 2026-11-12 12:14:01 
+DONE replicate 270 2026-11-12 12:14:03 
+DONE replicate 280 2026-11-12 12:14:05 
+DONE replicate 290 2026-11-12 12:14:08 
+DONE replicate 300 2026-11-12 12:14:11 
+DONE replicate 310 2026-11-12 12:14:13 
+DONE replicate 320 2026-11-12 12:14:17 
+DONE replicate 330 2026-11-12 12:14:19 
+DONE replicate 340 2026-11-12 12:14:22 
+DONE replicate 350 2026-11-12 12:14:24 
+DONE replicate 360 2026-11-12 12:14:27 
+DONE replicate 370 2026-11-12 12:14:30 
+DONE replicate 380 2026-11-12 12:14:33 
+DONE replicate 390 2026-11-12 12:14:36 
+DONE replicate 400 2026-11-12 12:14:39 
+DONE replicate 410 2026-11-12 12:14:42 
+DONE replicate 420 2026-11-12 12:14:45 
+DONE replicate 430 2026-11-12 12:14:48 
+DONE replicate 440 2026-11-12 12:14:51 
+DONE replicate 450 2026-11-12 12:14:54 
+DONE replicate 460 2026-11-12 12:14:57 
+DONE replicate 470 2026-11-12 12:15:01 
+DONE replicate 480 2026-11-12 12:15:03 
+DONE replicate 490 2026-11-12 12:15:06 
+DONE replicate 500 2026-11-12 12:15:08 
+DONE replicate 510 2026-11-12 12:15:11 
+DONE replicate 520 2026-11-12 12:15:14 
+DONE replicate 530 2026-11-12 12:15:16 
+DONE replicate 540 2026-11-12 12:15:19 
+DONE replicate 550 2026-11-12 12:15:22 
+DONE replicate 560 2026-11-12 12:15:25 
+DONE replicate 570 2026-11-12 12:15:28 
+DONE replicate 580 2026-11-12 12:15:30 
+DONE replicate 590 2026-11-12 12:15:33 
+DONE replicate 600 2026-11-12 12:15:35 
+DONE replicate 610 2026-11-12 12:15:38 
+DONE replicate 620 2026-11-12 12:15:41 
+DONE replicate 630 2026-11-12 12:15:44 
+DONE replicate 640 2026-11-12 12:15:47 
+DONE replicate 650 2026-11-12 12:15:49 
+DONE replicate 660 2026-11-12 12:15:52 
+DONE replicate 670 2026-11-12 12:15:55 
+DONE replicate 680 2026-11-12 12:15:57 
+DONE replicate 690 2026-11-12 12:16:01 
+DONE replicate 700 2026-11-12 12:16:03 
+DONE replicate 710 2026-11-12 12:16:06 
+DONE replicate 720 2026-11-12 12:16:09 
+DONE replicate 730 2026-11-12 12:16:11 
+DONE replicate 740 2026-11-12 12:16:14 
+DONE replicate 750 2026-11-12 12:16:17 
+DONE replicate 760 2026-11-12 12:16:19 
+DONE replicate 770 2026-11-12 12:16:22 
+DONE replicate 780 2026-11-12 12:16:24 
+DONE replicate 790 2026-11-12 12:16:27 
+DONE replicate 800 2026-11-12 12:16:30 
+DONE replicate 810 2026-11-12 12:16:34 
+DONE replicate 820 2026-11-12 12:16:36 
+DONE replicate 830 2026-11-12 12:16:39 
+DONE replicate 840 2026-11-12 12:16:42 
+DONE replicate 850 2026-11-12 12:16:45 
+DONE replicate 860 2026-11-12 12:16:47 
+DONE replicate 870 2026-11-12 12:16:50 
+DONE replicate 880 2026-11-12 12:16:53 
+DONE replicate 890 2026-11-12 12:16:55 
+DONE replicate 900 2026-11-12 12:16:58 
+DONE replicate 910 2026-11-12 12:17:01 
+DONE replicate 920 2026-11-12 12:17:04 
+DONE replicate 930 2026-11-12 12:17:06 
+DONE replicate 940 2026-11-12 12:17:09 
+DONE replicate 950 2026-11-12 12:17:12 
+DONE replicate 960 2026-11-12 12:17:14 
+DONE replicate 970 2026-11-12 12:17:17 
+DONE replicate 980 2026-11-12 12:17:20 
+DONE replicate 990 2026-11-12 12:17:22 
+DONE replicate 1000 2026-11-12 12:17:25 
+FINISHED 1000 historical refits; 5000 current-trial cases

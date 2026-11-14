@@ -1,0 +1,13 @@
+This is RBesT version 1.12.0 (released 2026-09-18, git-sha )
+
+Attaching package: ‘dplyr’
+
+The following objects are masked from ‘package:stats’:
+
+    filter, lag
+
+The following objects are masked from ‘package:base’:
+
+    intersect, setdiff, setequal, union
+
+16 fresh-refit versus reused-prior/RNG checks PASS

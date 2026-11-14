@@ -1,0 +1,9 @@
+{
+  "intended": {
+    "shape": 1,
+    "rate": 2,
+    "mean": 0.5
+  },
+  "original_last_component": [1, 2, 2],
+  "corrected_last_component": [1, 1, 2]
+}

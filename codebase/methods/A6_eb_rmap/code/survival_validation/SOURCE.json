@@ -1,0 +1,161 @@
+{
+  "dashboard_commit": "f966804aeeab61379ed6a1e502d64c3318497b20",
+  "authors_package_commit": "1092266be6658645080740fb3dbbd720f47d56e2",
+  "authors_scripts_commit": "ff85dfc00824dd7de2733a887c0529cf3892ae2c",
+  "files": [
+    {
+      "repo": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "path": "codebase/methods/A6_eb_rmap/HYPERPARAMS.md",
+      "local": "dashboard/codebase/methods/A6_eb_rmap/HYPERPARAMS.md",
+      "sha": "23db6457eaedd7581ab8bef044ef0d8f12f05bec"
+    },
+    {
+      "repo": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "path": "codebase/methods/A6_eb_rmap/METADATA.md",
+      "local": "dashboard/codebase/methods/A6_eb_rmap/METADATA.md",
+      "sha": "76205b24816fce6a554371ddd94e1b6947436144"
+    },
+    {
+      "repo": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "path": "codebase/methods/A6_eb_rmap/README.md",
+      "local": "dashboard/codebase/methods/A6_eb_rmap/README.md",
+      "sha": "5b1318fddbe210992a9b7e2469c9f93f3cd830c3"
+    },
+    {
+      "repo": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "path": "codebase/methods/A6_eb_rmap/code/steve_waic_gated/EB_rMAP_func.R",
+      "local": "dashboard/codebase/methods/A6_eb_rmap/code/steve_waic_gated/EB_rMAP_func.R",
+      "sha": "caa303d4d7e5031449f8ee5336774869c4f01f3c"
+    },
+    {
+      "repo": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "path": "codebase/methods/A6_eb_rmap/compare_result.json",
+      "local": "dashboard/codebase/methods/A6_eb_rmap/compare_result.json",
+      "sha": "fa656e6eb82849842979acccc18caf22c75fac79"
+    },
+    {
+      "repo": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "path": "codebase/methods/A6_eb_rmap/compare_steve_vs_authors.R",
+      "local": "dashboard/codebase/methods/A6_eb_rmap/compare_steve_vs_authors.R",
+      "sha": "40e6a06baf9d17b5571e4252bedf42b2e8eb6e14"
+    },
+    {
+      "repo": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "path": "codebase/methods/A6_eb_rmap/runs/README.md",
+      "local": "dashboard/codebase/methods/A6_eb_rmap/runs/README.md",
+      "sha": "c4bafc4b46838ca953a92222b2553bbf9b43d470"
+    },
+    {
+      "repo": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "path": "codebase/methods/A6_eb_rmap/smoke_result.json",
+      "local": "dashboard/codebase/methods/A6_eb_rmap/smoke_result.json",
+      "sha": "970820827c81dfc9592067c12eba090ece07c436"
+    },
+    {
+      "repo": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "path": "codebase/methods/A6_eb_rmap/smoke_test.R",
+      "local": "dashboard/codebase/methods/A6_eb_rmap/smoke_test.R",
+      "sha": "2df3aabd7660dca84e073955633b0fea7cc17c7d"
+    },
+    {
+      "repo": "SteveGaoQX/borrowing-dashboard",
+      "ref": "f966804aeeab61379ed6a1e502d64c3318497b20",
+      "path": "codebase/methods/A6_eb_rmap/status.json",
+      "local": "dashboard/codebase/methods/A6_eb_rmap/status.json",
+      "sha": "c2a8e7e971ee6d0c085f6d787dcaea2ba99da92c"
+    },
+    {
+      "repo": "squallteo/EBrmap",
+      "ref": "1092266be6658645080740fb3dbbd720f47d56e2",
+      "path": "DESCRIPTION",
+      "local": "EBrmap/DESCRIPTION",
+      "sha": "43dac8c8bb2fd8df5f9f963d8a98c59b2309f9fe"
+    },
+    {
+      "repo": "squallteo/EBrmap",
+      "ref": "1092266be6658645080740fb3dbbd720f47d56e2",
+      "path": "NAMESPACE",
+      "local": "EBrmap/NAMESPACE",
+      "sha": "4d9b33fc812f717a34890ea868c3902b128abaa7"
+    },
+    {
+      "repo": "squallteo/EBrmap",
+      "ref": "1092266be6658645080740fb3dbbd720f47d56e2",
+      "path": "R/EB_rMAP.R",
+      "local": "EBrmap/R/EB_rMAP.R",
+      "sha": "d0f6a383186726c321b36e78ed77dd19b286fc99"
+    },
+    {
+      "repo": "squallteo/EBrmap",
+      "ref": "1092266be6658645080740fb3dbbd720f47d56e2",
+      "path": "R/plot.R",
+      "local": "EBrmap/R/plot.R",
+      "sha": "792b8bb64ff43654fc6a8d178ee9d9bb00b14134"
+    },
+    {
+      "repo": "squallteo/EBrmap",
+      "ref": "1092266be6658645080740fb3dbbd720f47d56e2",
+      "path": "R/wEB.R",
+      "local": "EBrmap/R/wEB.R",
+      "sha": "f424f33a57bf07a37231df2bb9638cc0f710885d"
+    },
+    {
+      "repo": "squallteo/EBrmap",
+      "ref": "1092266be6658645080740fb3dbbd720f47d56e2",
+      "path": "README.md",
+      "local": "EBrmap/README.md",
+      "sha": "2380ed5e04105f23363df349d5f6505b10bc24ef"
+    },
+    {
+      "repo": "squallteo/EBrmap",
+      "ref": "1092266be6658645080740fb3dbbd720f47d56e2",
+      "path": "man/EB_rMAP.Rd",
+      "local": "EBrmap/man/EB_rMAP.Rd",
+      "sha": "b8147d5eb546150191389f6fefb54249855d6c24"
+    },
+    {
+      "repo": "squallteo/EBrmap",
+      "ref": "1092266be6658645080740fb3dbbd720f47d56e2",
+      "path": "man/plot.EBrMAP.Rd",
+      "local": "EBrmap/man/plot.EBrMAP.Rd",
+      "sha": "323072cc31efffbb74b836cc16ae0851949d0715"
+    },
+    {
+      "repo": "squallteo/EBrmap",
+      "ref": "1092266be6658645080740fb3dbbd720f47d56e2",
+      "path": "man/wEB.Rd",
+      "local": "EBrmap/man/wEB.Rd",
+      "sha": "a90950a950320da11e1a52cb10cf9bd0f6631547"
+    },
+    {
+      "repo": "squallteo/EB_rMAP",
+      "ref": "ff85dfc00824dd7de2733a887c0529cf3892ae2c",
+      "path": "03-Sim_TTE.R",
+      "local": "paper_scripts/03-Sim_TTE.R",
+      "sha": "f2b4a71c0ae37a1140e990cbc346eacbb2b12ef0"
+    },
+    {
+      "repo": "squallteo/EB_rMAP",
+      "ref": "ff85dfc00824dd7de2733a887c0529cf3892ae2c",
+      "path": "03-Analysis_TTE.R",
+      "local": "paper_scripts/03-Analysis_TTE.R",
+      "sha": "bdd86eeae00f959d8df69cb1ace044b464d3b647"
+    },
+    {
+      "repo": "squallteo/EBrmap",
+      "ref": "1092266be6658645080740fb3dbbd720f47d56e2",
+      "path": "vignettes/TTE.Rmd",
+      "local": "EBrmap/vignettes/TTE.Rmd",
+      "sha": "80a77f61e2e74bd689174535b9919d0d73fb5b0c"
+    }
+  ]
+}
