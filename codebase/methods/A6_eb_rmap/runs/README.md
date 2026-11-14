@@ -13,9 +13,10 @@
 3. **TODO (runs here):** count path against the Poisson–gamma closed form (negative-binomial predictive), including a
    vague Gamma with rate ≠ 1 — expected to expose the gamma-branch bug documented in README; acceptance = the
    corrected wrapper matches the closed form to 1e-10.
-4. **TODO:** paper TTE results via `codebase/packages/EBrmap/vignettes/TTE.Rmd` and
-   `codebase/packages/EB_rMAP_scripts/03-Sim_TTE.R` (review T3-5; register cites Table 4 — confirm the table number
-   in the paper). Fixed seeds as in the scripts. Tolerance: Monte Carlo error of the paper's simulation.
+4. **done (2026-11-14, `runs/4/`):** paper TTE results via the authors' `vignettes/TTE.Rmd` and `03-Sim_TTE.R`
+   (review T3-5), fixed seeds as in the scripts, compared with the paper's Table 4 (time-to-event simulation,
+   γ = 0.75): 60 of 60 cells within Monte Carlo error (Jiayue, pull request 2). An independent rerun on Rockfish
+   agrees (`runs/4/review/`). The one command `Rscript runs/4/run.R` audits the saved results; it does not refit.
 5. **TODO:** paper's own binary example — gMAP on `RBesT::AS` with the paper's prior (τ ~ HN(1), μ ~ N(0, 2²)) gives
    ESS(elir) 35.5 vs the paper's 37.7 (MDS-1 adapter measurement); extend to the paper's binary simulation
    (`01-Sim_Bin.R`, γ = 0.8) and compare with its table. Tolerance: Monte Carlo error.

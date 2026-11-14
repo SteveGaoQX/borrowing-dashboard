@@ -59,13 +59,13 @@
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook，主机名 StevedeMBP）上用 EBrmap 1.0、RBesT 1.12.0 跑通了冒烟测试（smoke test：用很小的例子确认代码能跑通），所以状态是 codebase confirmed。例子只做 binary：用和 A5 相同的历史对照 20/80、15/60、25/90 拟合 MAP 先验（历史研究 meta 分析得到的预测先验；gMAP，τ ~ HalfNormal(0.5)，seed 20261019），vague 先验（几乎不含信息的宽成分）取 Beta(1,1)，γ（先验预测 p 值的门槛，即 ppp_cut）取 0.80，当前对照 n = 30，再用 EB_rMAP + wEB 读出当前观测 y = 13 对应的权重。结果是 y = 13/30 时 vague 权重 0.71（脚本里独立重算网格搜索也得到 0.71），当前对照率 p_c 的后验均值 0.409（sd 0.095），P(p_t > p_c) = 0.922；权重随 y 跳得很厉害（y = 8 时 0.02，y = 0 和 y = 20 时为 1），31 个可能的 y 里只有 1 个得到完全借用。continuous、count 和 survival 没有在冒烟测试里跑。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "Overall status remains partially validated. Existing binary and continuous assessments are unchanged: binary has author-code equivalence and WOW use, without this PR claiming paper Table 3 or MDS-1 completion; continuous retains the documented WOW SD defect. Survival update: the requested TTE vignette and 03-Sim_TTE.R simulation were completed locally; 1000 historical fits, 5000 current cases, 20000 method cases; Table4 60/60 cells within post-comparison descriptive MCSE/rounding tolerances. See runs/4/CHECK.md and code/survival_validation/CHECK.md.",
+  "validation_evidence": "结论是 partially validated：binary 有成文的核对，survival 的指数模型已经对照论文 Table 4 复现（2026-11-14 合并），continuous 发现了 WOW 副本的缺陷、作者版本也没核对。binary 是 validated (check + WOW use)，即和作者代码核对过、也在 WOW 里用过：compare_steve_vs_authors.R（结果在 compare_result.json）在同样输入下比较了 Steve 的 WOW 副本 EB_rMAP() 和作者的 EBrmap::EB_rMAP()，y = 0..30 上权重最大差 0，这份代码也跑过全部 WOW binary 模拟，但还没有对照论文 Table 3 复现。continuous 是 defect found（发现缺陷）：WOW 副本的先验预测分布用的是 vague 先验（几乎不含信息的宽成分）的 SD 而不是数据 sigma，在 vague SD 10、sigma 3 时 EB 权重（按数据选出的 vague 权重）最多差 0.64（平均 robust 权重 0.594，作者版本 0.769），vague SD 等于 sigma 时两者完全一致，而作者版本本身也还没有对照任何参考检查过。binary 和 continuous 的这次对比是 2026-10-20 09:30 跑的（compare_result.json 里的记录）。survival 是 validated (check)，只限指数模型（常数风险）：Jiayue 在自己的 Mac 上（R 4.6.1、RBesT 1.12.0）跑了作者包的 TTE 例子和作者论文脚本 03-Sim_TTE.R（沿用脚本的种子 s + 712；1000 次历史拟合，5 个当前风险率各 1000 例，4 种方法），和论文 Zhang 2023 的 Table 4（γ = 0.75）60 格逐格比较，全部在 Monte Carlo 误差内，最大差：PoS（成功概率）0.003、偏差 ×1000 为 0.3、MSE ×1000 为 0.1（runs/4/CHECK.md，证据在 code/survival_validation/）。一条命令 Rscript codebase/methods/A6_eb_rmap/runs/4/run.R 只审计存下来的结果，不重新拟合。2026-11-13 / 11-14 复核（第 2 个 PR，合并提交 f28eb8c）：论文 Table 4 的 60 格抄录无误；Steve 这边在 Rockfish 上按作者脚本的逻辑独立重跑（5 × 1000 例都重新拟合，R 4.4.1、RBesT 1.12.0，24 核 10 分钟，0 报错），和论文最大差 PoS 0.006、偏差 ×1000 为 0.35、MSE ×1000 为 0.09；和 Jiayue 的结果逐例比较，当前事件数 5000 例全同，EB 权重 4441 例相同、350 例差 0.01、209 例差得更多（两台机器的 MCMC 拟合不同），EB 的结论有 11 例不同（runs/4/review/）。Jiayue 记录的一处出入：作者例子里重算的 vague 权重是 0.49，vignette 文字写的是 0.50，两个都留着。没有做的：论文 Table 6 的真实数据例子；PWE、Weibull 和患者层面带删失的模型（包里没有）。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "代码有：作者的 EBrmap 冒烟测试已跑通，Steve 的 WOW 副本和它结果完全一样。还缺两样：没有对照论文 Table 3 复现过，平台也还没有调用它的 engine（平台里调用这个方法的 R 代码，在 engines/R/），所以它在 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里还是 validation_pending（待验证），不能在 dashboard 上运行。",
     "continuous": "作者 EBrmap 的 normal 分支（已知标准差）不是对每个观测值精确算权重，而是在 y_range 上等距取 nbreak 个点（默认 100）先算好权重表，观测值取最近网格点的权重，所以是近似。这个分支还没有对照论文或任何参考验证过，而 Steve 的 WOW 副本的预测分布用的是 vague 先验（几乎不含信息的宽成分）的 SD 而不是数据 sigma（见验证依据），所以 continuous 目前没有经过确认的实现。",
-    "survival": "Requested survival/T3-5 validation complete locally, pending maintainer review. Original Gamma rate-not-1 defect remains; requested rate=1 configurations avoid it. The completion claim covers the specified exponential path, not arbitrary survival models or parameters. No additional survival-model work is added to this task.",
+    "survival": "EBrmap 只有指数分布（常数风险）版本：把事件数和总暴露时间当作 Poisson–gamma 来算，没有 PWE（分段指数）、Weibull 或患者层面带删失的版本；指数这条路径已经对照论文 Table 4 验证过（见验证依据）。它和 count 共用同一个 gamma 分支，vague Gamma 的 rate 不等于 1 时构造出来的 vague 成分（几乎不含信息的宽先验）是错的，论文 TTE vignette 用的 Gamma(0.38, 1) 和 Table 4 模拟用的 vague 先验 rate 都是 1，所以不受影响。还缺的是平台这一侧：还没有调用它的 engine（见通用待办）。",
     "count": "（第一版不做 count）EBrmap 的 gamma 分支把 vague Gamma 的 shape 和 rate 当成 robustify(mean, n) 的 mean 和 n 传进去，而 RBesT 把这两个数理解为均值和样本量（shape = m·s，rate = s），所以只有 rate = 1 时 vague 成分才是对的。这台 Mac（Steve 的 MacBook）上数值验证过：vague Gamma(shape 1, rate 2)（均值 0.5）在网格里变成了 Gamma(2, 2)（均值 1）。"
   },
   "todos": {
@@ -86,7 +86,7 @@
     ]
   },
   "updated": "2026-11-14",
-  "updated_by": "Jiayue: submit requested A6 survival/T3-5 validation evidence for maintainer review",
+  "updated_by": "Jiayue 的生存验证（第 2 个 PR）合并后的登记：删认领，写明复核结果和 Rockfish 独立重跑（Steve 这边）",
   "own_project_use": [
     {
       "project": "WAIC_gated (WOW paper, Biometrics R1)",
@@ -116,21 +116,7 @@
   "validation_by_endpoint": {
     "binary": "validated (check + WOW use): Steve's WOW EB_rMAP() equals the authors' EBrmap::EB_rMAP() exactly (max |w difference| 0 over y = 0..30, compare_result.json) and ran in all WOW binary simulations",
     "continuous": "defect found in the WOW copy: its predictive uses the vague prior's SD instead of the data sigma; with vague SD 10 and sigma 3 the EB weight differs by up to 0.64 (mean robust weight 0.594 vs 0.769 for the authors' version); identical when the vague SD equals sigma; the authors' version itself is not checked against a reference",
-    "survival": "validated (check), specified exponential TTE only: authors' vignette and fixed-seed simulation completed; Table 4 (gamma=.75), 60/60 cells within descriptive MCSE/rounding tolerances. Awaiting maintainer review."
+    "survival": "validated (check), exponential TTE only: Zhang 2023 Table 4 (gamma 0.75) reproduced with the authors' 03-Sim_TTE.R, 60 of 60 cells within Monte Carlo error (largest PoS difference 0.003); an independent rerun on Rockfish agrees (largest PoS difference from the paper 0.006)"
   },
-  "notes": "",
-  "claims": [
-    {
-      "who": "Jiayue",
-      "github": "zjy3535",
-      "endpoints": [
-        "survival"
-      ],
-      "task": "A6 T3-5: authors' TTE vignette and fixed-seed simulation; Table 4 comparison",
-      "state": "待复核",
-      "recorded": "2026-11-14",
-      "where": "branch jiayue/A6-survival-validation",
-      "note": "Completed local evidence submitted for maintainer review; other endpoints unchanged."
-    }
-  ]
+  "notes": ""
 }

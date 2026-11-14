@@ -95,6 +95,8 @@ A Python-only entry point for the same saved-evidence audit is also provided:
 
     python3 codebase/methods/A6_eb_rmap/code/jiayue_survival_review/run_all.py
 
+**File count (added at review, 2026-11-14):** both commands unpack `runtime_evidence.zip` into `code/survival_validation/` — 6,023 files that git ignores but that count against the Rockfish file quota. Do not run them in the shared Rockfish checkout; anywhere else, delete `code/survival_validation/runs/replicate_*` and `code/survival_validation/refinements` afterwards.
+
 These extract frozen caches, verify file/source hashes and saved checks, and rebuild Table 4 comparisons. They do not regenerate the full simulation or historical MCMC. For independent mathematical replay with installed R dependencies, use the R entry with --replay. Full refit instructions, versions, seeds and recorded diagnostics are in code/survival_validation/README.md and results/sessionInfo.txt. Large historical MCMC draws and full EM candidate trajectories remain outside this lightweight package.
 
 ## Evidence and interpretation
