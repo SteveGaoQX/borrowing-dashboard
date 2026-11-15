@@ -685,7 +685,7 @@ def server(input, output, session):
         ctrl, eff = quantity_keys(record_rv().results, _endpoint())
         title = lambda q: QUANTITY_LABELS[q][0].upper() + QUANTITY_LABELS[q][1:]
         return ui.div(
-            _card("Explanation — written by the agent after the run; every number it quotes is checked against the results",
+            _card("Explanation — written by the agent after the run; every number is filled in by the program from the results",
                   ui.input_action_button("explain_btn", "Explain results", class_="btn-outline-primary btn-sm", style="width:max-content"), ui.output_ui("explanation_view")),
             ui.layout_columns(_card(title(eff), ui.output_ui("rd_plot")), _card(title(ctrl), ui.output_ui("pc_plot")), col_widths=(6, 6)),
             ui.output_ui("surv_card"),
@@ -703,11 +703,13 @@ def server(input, output, session):
         if st and st["status"] == "running":
             return ui.p(ui.span(class_="spinner-border spinner-border-sm", style="margin-right:.5rem"), "the agent is reading the results…", class_="meta", style="margin-top:.6rem")
         if not exp:
-            return ui.p("No explanation yet. Run a plan, then press the button; the agent may only quote numbers that appear in the results.", class_="meta", style="margin-top:.6rem")
+            return ui.p("No explanation yet. Run a plan, then press the button; the agent writes references and the program fills in the numbers, with the definition of every weight and ESS.", class_="meta", style="margin-top:.6rem")
         if exp.text is None:
             return callout(ui.p(ui.tags.b("No explanation submitted. "), exp.trace.error or "the agent stopped before submit_explanation"), kind="bad")
         chk = exp.check or {}
-        badge = pill(f"verified — {chk.get('numbers_checked', 0)} numbers checked against the results", "ok", dot=True) if exp.verified else pill(f"UNVERIFIED — not in the results: {', '.join(chk.get('unverified', []))}", "bad", dot=True)
+        n_derived = len(chk.get("derived", []))
+        badge = (pill(f"verified — {chk.get('numbers_checked', 0)} numbers filled in from the results by the program" + (f", {n_derived} of them derived (formula shown)" if n_derived else ""), "ok", dot=True)
+                 if exp.verified else pill(f"UNVERIFIED — {', '.join(chk.get('unverified', []))}", "bad", dot=True))
         meta = f"{exp.trace.backend} / {exp.trace.model} · {exp.attempts} submission(s) · {exp.trace.turns} turns · {exp.trace.duration_s}s · run {exp.run_id}"
         return ui.div(ui.div(badge, class_="chips", style="margin:.6rem 0"), ui.div(ui.markdown(exp.text), class_="explain-text"), ui.p(meta, class_="meta"))
 

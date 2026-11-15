@@ -146,8 +146,8 @@ def test_the_pooled_historical_mean_is_precision_weighted_everywhere(crohn_run):
     assert dict(zip(views.means_fig(ds).data[0].y, views.means_fig(ds).data[0].x))["historical pooled"] == pytest.approx(m0)
 
 
-def test_the_explanation_gate_accepts_small_outcome_units(crohn_run):
-    """Codex review 2026-10-26: on a 1e-6 scale the numbers reach the agent in e-notation and must verify when quoted so."""
+def test_the_explanation_prints_small_outcome_units_in_e_notation(crohn_run):
+    """Codex review 2026-10-26: on a 1e-6 scale a number must not be rounded to zero; the program prints it in e-notation."""
     ds, rec = crohn_run
 
     def scale(e):
@@ -157,8 +157,9 @@ def test_the_explanation_gate_accepts_small_outcome_units(crohn_run):
 
     results = [dict(r, estimates={k: scale(v) for k, v in r["estimates"].items()}) if r["status"] == "ok" else r for r in rec.results]
     tb = ExplanationToolbox(example_plan(ds, status="confirmed", dataset_dir=DATASETS), results, ds, MethodRegister())
-    md = tb.dispatch("get_results", {})["configurations"][0]["estimates"]["mean_difference"]
-    text = f"The mean difference is {json.dumps(md['point'])} (interval {json.dumps(md['lower'])} to {json.dumps(md['upper'])})."
-    assert text.count("e-") == 3, text
+    c = tb.dispatch("get_results", {})["configurations"][0]
+    base = f"configurations/{c['config_id']}/estimates/mean_difference"
+    text = f"{c['method_id']}: the mean difference is {{{{{base}/point}}}} ({{{{{base}/interval}}}})."
     r = tb.dispatch("submit_explanation", {"text": text})
     assert r["accepted"] and r["verified"], r
+    assert r["printed_text"].count("e-") == 3, r["printed_text"]

@@ -19,7 +19,7 @@
 
 **决定：LLM 提议，gate 裁决。** LLM 只做三件事：把需求写成 plan，为论文没规定的超参数提出调参方案，解释结果。数据检查、候选方法集、参数校验、执行、比较指标、数字核对全部是 deterministic 的（逐步列表见 §4）。
 
-**理由**：README 第一条硬约束是“UI 中没有任何数字由 LLM 产生”。LLM 的输出被限制为可校验的结构化对象（plan JSON、解释文本），每一种都有自动检查【已有：`agent/tools.py` 的 `validate_plan` / `submit_plan`，`agent/explain.py` 的 `check_explanation`】。这样 LLM 出错会被 gate 拦下，而不是被用户发现。在这个分工下，benchmark v0.2 得分 19/19，解释步骤的数字核对第一次提交即通过（核对了 49 个数字）【已有：TASKS 4.6b、4.9】。
+**理由**：README 第一条硬约束是“UI 中没有任何数字由 LLM 产生”。LLM 的输出被限制为可校验的结构化对象（plan JSON、解释文本），每一种都有自动检查【已有：`agent/tools.py` 的 `validate_plan` / `submit_plan`，`agent/explain.py` 的 `render_explanation`】。这样 LLM 出错会被 gate 拦下，而不是被用户发现。在这个分工下，benchmark v0.2 得分 19/19，解释步骤的数字核对第一次提交即通过（核对了 49 个数字）【已有：TASKS 4.6b、4.9】。
 
 **关于“超参数跟论文，论文没说的由 agent 调”**：agent 调参的含义是由 agent 选择 calibration 目标和 scenario（这部分是推理），具体数值由 design mode 的模拟计算（这部分是 deterministic）。**永远不能针对当前 trial 的结果调参**【已有：planning prompt 规则 7】。
 
@@ -137,7 +137,7 @@ Index 的来源只能是 CHECKLIST.csv、methods.yaml 和 skills/，禁止手改
 | 8 | Correspondence：检查实际执行的调用是否等于确认的 plan | [D] | 已有 `PlanningSession.correspondence()` |
 | 9 | 比较：comparison block 与 anchor positions，加上 posterior-precision ESS | [D] | 前两项已有；ESS 为新增 |
 | 10 | 解释：agent 读取结果和 skill，写出解释 | [LLM] | 已有 `ExplanationToolbox` |
-| 11 | 数字核对：解释中的每个数字都必须以相同精度出现在结果中 | [D] | 已有 `check_explanation` |
+| 11 | 数字由程序填入：agent 只写引用，程序填数字，权重和有效样本量带定义；结果里没有的数由 `calculate` 计算并带算式；手打的数字会被退回（2026-11-14 起；此前是核对每个手打的数字是否出现在结果中） | [D] | 已有 `render_explanation`、`calculate` |
 | 12 | Provenance：plan、record、hash 和版本落盘 | [D] | 已有 run record |
 
 整个流程中只有第 4 和第 10 步（以及第 2 步的追问）由 LLM 推理，第 6 步由人确认，其余都是 deterministic gate。

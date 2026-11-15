@@ -42,7 +42,7 @@ metrics and the number check. §4 gives the step-by-step list.
 
 **Reason**: the first non-negotiable in the README is that no number shown in the UI is produced by an LLM. The LLM's
 outputs are therefore restricted to checkable structured objects (a plan JSON, an explanation text), and each has an
-automatic check [exists: `validate_plan` / `submit_plan` in `agent/tools.py`, `check_explanation` in `agent/explain.py`].
+automatic check [exists: `validate_plan` / `submit_plan` in `agent/tools.py`, `render_explanation` in `agent/explain.py`].
 LLM errors are stopped by a gate instead of being found by the user. Under this split:
 
 - benchmark v0.2 scored 19/19;
@@ -253,7 +253,7 @@ prompt carries only the short index table; the agent calls `get_skill` when it n
 | 8 | Correspondence: the executed calls equal the confirmed plan | [D] | exists: `PlanningSession.correspondence()` |
 | 9 | Comparison: comparison block and anchor positions, plus the posterior-precision ESS | [D] | first two exist; ESS new |
 | 10 | Explanation: the agent reads the results and skills and writes the explanation | [LLM] | exists: `ExplanationToolbox` |
-| 11 | Number check: every number in the explanation must appear in the results at the same rounding | [D] | exists: `check_explanation` |
+| 11 | Number fill-in: the agent writes a reference for every number and the program prints the value, with the definition of a weight or an ESS; a derived number comes from `calculate` and is printed with its formula; a typed number is rejected (since 2026-11-14; before that, a check that every typed number appears in the results) | [D] | exists: `render_explanation`, `calculate` |
 | 12 | Provenance: plan, record, hashes and versions written to disk | [D] | exists: run record |
 
 Only steps 4 and 10 (and the question in step 2) are LLM reasoning, and step 6 is the analyst. Every other step is a

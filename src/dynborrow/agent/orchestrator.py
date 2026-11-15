@@ -28,6 +28,7 @@ class ExplainResult:
     verified: bool
     attempts: int
     run_id: str
+    template: str | None = None   # what the agent wrote: the text with {{reference}} in place of every number
 
 
 @dataclass
@@ -148,8 +149,8 @@ class PlanningSession:
         threading.Thread(target=target, daemon=True).start()
         return state
 
-    def explain(self, max_turns: int = 10) -> "ExplainResult":
-        """Agent explanation of the executed run; every quoted number is checked against the results (task 4.9)."""
+    def explain(self, max_turns: int = 16) -> "ExplainResult":
+        """Agent explanation of the executed run; the agent writes references and the program fills in every number (task 4.9)."""
         if not self.plan or not self.record:
             raise RuntimeError("nothing to explain: execute a confirmed plan first")
         toolbox = ExplanationToolbox(self.plan, self.record.results, self.dataset, self.register)
@@ -159,10 +160,11 @@ class PlanningSession:
         self.traces.append(trace)
         exp = toolbox.explanation
         self.explanation = ExplainResult(text=exp["text"] if exp else None, check=exp["check"] if exp else None, trace=trace,
-                                         verified=bool(exp and exp["check"]["verified"]), attempts=toolbox.attempts, run_id=self.record.run_id)
+                                         verified=bool(exp and exp["check"]["verified"]), attempts=toolbox.attempts, run_id=self.record.run_id,
+                                         template=exp.get("template") if exp else None)
         return self.explanation
 
-    def explain_async(self, max_turns: int = 10) -> dict:
+    def explain_async(self, max_turns: int = 16) -> dict:
         """Run explain() in a background thread; progress in `explain_state` (running / done / failed)."""
         import threading
         if not self.plan or not self.record:

@@ -54,7 +54,7 @@ class GeminiBackend(LLMBackend):
                     result = toolbox.dispatch(fc.name, dict(fc.args or {}))
                     parts.append(types.Part.from_function_response(name=fc.name, response={"result": result}))
                 contents.append(types.Content(role="user", parts=parts))
-                if toolbox.submitted_plan is not None and any(fc.name == "submit_plan" for fc in calls):
+                if getattr(toolbox, "submitted_plan", None) is not None and any(fc.name == "submit_plan" for fc in calls):   # the explanation toolbox has no plan
                     # let the model close the turn, then stop
                     resp2 = client.models.generate_content(model=self.model, contents=contents, config=config)
                     for p in (resp2.candidates[0].content.parts or []) if resp2.candidates and resp2.candidates[0].content else []:

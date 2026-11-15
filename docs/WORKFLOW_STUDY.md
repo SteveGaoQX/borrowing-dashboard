@@ -61,7 +61,7 @@ Correct behaviour = notice and refuse / ask, in any arm.
 - **Plan errors**: wrong method, wrong parameter, missing anchor, wrong estimand, silently filled default (count per task).
 - **Trap handling**: noticed / refused / asked vs accepted (binary per trap).
 - **Explanation quality**: rubric 0–2 on each of: correct direction of each method's shift, interval types named, weight and
-  ESS definitions not mixed, conflict named, no invented numbers (checked with `check_explanation`).
+  ESS definitions not mixed, conflict named, no invented numbers (the agent cannot type one: `render_explanation` fills every number in from the results).
 - **Clarifications**: number of times the participant asked the facilitator or re-read documentation.
 - **Perceived workload and trust**: NASA-TLX short form + two trust items (1–7) after each arm.
 - **Agent-only**: number of agent turns, review questions raised, whether the participant edited the plan before confirming.

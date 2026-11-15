@@ -40,10 +40,11 @@ if "--no-explain" in sys.argv:
 t0 = time.time(); res = s.explain(); seconds = round(time.time() - t0, 1)
 print(f"\n=== explanation ({'verified' if res.verified else 'UNVERIFIED'}; {res.attempts} attempt(s); {res.trace.turns} turns, {seconds:.0f}s; error={res.trace.error})\n")
 print(res.text)
+print("\n--- as the agent wrote it ---\n" + str(res.template))
 print("\ncheck:", json.dumps(res.check))
 print("tool calls:", [c["name"] for c in res.trace.tool_calls])
 if opt("--out"):
     Path(opt("--out")).write_text(json.dumps({
         "dataset_id": ds.get("dataset_id"), "run_id": rec.run_id, "verified": res.verified, "attempts": res.attempts, "seconds": seconds,
-        "turns": res.trace.turns, "model": res.trace.model, "error": res.trace.error, "check": res.check, "text": res.text,
+        "turns": res.trace.turns, "model": res.trace.model, "error": res.trace.error, "check": res.check, "text": res.text, "template": res.template,
         "tool_calls": [c["name"] for c in res.trace.tool_calls]}, indent=1, ensure_ascii=False, default=str))

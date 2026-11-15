@@ -308,6 +308,40 @@ raised in any form). Answers are never in the agent's retrieval.
 
 **Explanation step** (task 4.9, 2026-10-18): the agent explains an executed run from a `get_results` view and submits the text through a gate that checks every quoted number against the results at its quoted rounding; a rejected submission lists the offending numbers. Live smoke on the conflict example (5 configurations, Claude Opus 5.5): verified on the first attempt, 49 numbers checked, 29 s; the text labelled interval types and weight/ESS definitions and declined to compare them across definitions (`scripts/smoke_explain.py`). Correspondence check (plan vs executed calls): part of every run record.
 
+**References instead of typed numbers (2026-11-14, explanation-v0.2).** The number check above only asked whether a typed
+number appears somewhere in the results. Two gaps followed. A number attached to the wrong thing passed: on the concordant
+example "the SAM ESS is 152" was verified, although 152 is PP_FIXED's prior ESS, and SAM itself has three ESS values under
+three definitions. And every derived number was forbidden, so the agent could not write "the interval is narrower by ...".
+Now the agent types no number. It writes `{{path}}`, the place of the number in `get_results`, and the program prints the
+value at a fixed rounding, with the definition after a weight or an ESS ("174 (ELIR definition)") and the level and type of
+an interval. A difference, a ratio or a percent change comes from the new `calculate` tool: the program computes it from
+the numbers the agent names and prints it with its formula ("0.147 (derived from engine results: 0.3969 − 0.2503)");
+`calculate` refuses two weights or two ESS values of different definitions. A submission is rejected when it has a typed
+number, an unknown or malformed reference, or a number in a sentence that names only other methods than its own (four
+attempts, the last kept and flagged). Tests: `tests/test_explain.py`.
+
+What this does not cover: a number written as a word ("about a third"); the wrong quantity of the right configuration (the
+agent would have to write the wrong path, e.g. `p_treatment` for the control rate); two configurations of the same method
+(the sentence rule looks at method ids); a sentence that names no method at all; and whether the agent's reading of the
+numbers ("mild conflict", "withdrew borrowing") is right. The formula of a derived number shows its operands as the engine
+results give them (four decimals), which is more digits than the same numbers have elsewhere in the text.
+
+Model trials on 2026-11-14 used stand-in runs: a model given the system prompt and the four tools through the same toolbox
+and gate, one tool call at a time (`ExplanationToolbox.dispatch`), because the Claude login of the SDK backend on the
+laptop had expired; `scripts/smoke_explain.py` with the real backend is still to be rerun. Round 1 (before the fixes it
+led to): Opus 5.5 on the binary conflict example (8 configurations), the continuous Crohn example (5) and the survival
+example (3), Haiku 5.5 on the binary one: accepted on submission 2, 2, 1 and 2. The rejections were two texts with wrong
+paths (the `borrowing` level left out; the closest reference offered was the right one each time) and one sentence-rule
+rejection that was the rule's fault (sentences were split at ";", so "...; its control rate of ... stays near NO_BORROW's"
+lost its subject). Changes: sentences end only at a full stop, the prompt and `how_to_quote` name the `borrowing` level,
+one number of decimals per quantity on an outcome scale (an interval had printed as "-0.4843 to 4.128"), shorter
+definitions in the comparison block. Round 2: Opus 5.5 binary, Haiku 5.5 continuous and survival: accepted on submission
+1, 2 and 1 (the one rejection: a FULL_POOL number in a sentence that named only NO_BORROW), 16 to 35 numbers per text,
+1 or 2 of them derived.
+Codex reviewed the change three times: the first two rounds each found one defect, both fixed with a test (decimals taken
+from the largest value alone printed a mean of 1000.1 with sd 0.02 as "1000" and "0"; a configuration id such as `pp-0.5`
+written in the text was rejected as a typed number), the third found none.
+
 **Continuous (2026-10-27).** Both continuous example runs (RBesT Crohn, 5 configurations; continuous PSCL, 6) were executed on
 Rockfish and explained on the laptop from the saved run folders (`scripts/smoke_explain.py --run-dir`; Rockfish has no Claude
 login): Crohn verified on the first attempt, 50 numbers checked, 28 s; continuous PSCL verified on the second attempt (the
