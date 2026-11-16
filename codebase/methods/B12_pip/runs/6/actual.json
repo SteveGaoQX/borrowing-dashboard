@@ -1,0 +1,192 @@
+{
+  "T": 3.24168014,
+  "psi_by_seed": [
+    {
+      "seed": 1,
+      "psi_reference": 0.6,
+      "psi_predictive": 0.2
+    },
+    {
+      "seed": 2,
+      "psi_reference": 0.2,
+      "psi_predictive": 0.2
+    },
+    {
+      "seed": 3,
+      "psi_reference": 0.2,
+      "psi_predictive": 0.6
+    },
+    {
+      "seed": 4,
+      "psi_reference": 0.8,
+      "psi_predictive": 0.2
+    },
+    {
+      "seed": 5,
+      "psi_reference": 0.3,
+      "psi_predictive": 0.4
+    },
+    {
+      "seed": 6,
+      "psi_reference": 0.9,
+      "psi_predictive": 0.1
+    },
+    {
+      "seed": 7,
+      "psi_reference": 0.8,
+      "psi_predictive": 0.1
+    },
+    {
+      "seed": 8,
+      "psi_reference": 0.4,
+      "psi_predictive": 0.3
+    },
+    {
+      "seed": 9,
+      "psi_reference": 0.4,
+      "psi_predictive": 0.8
+    },
+    {
+      "seed": 10,
+      "psi_reference": 0.7,
+      "psi_predictive": 0.1
+    },
+    {
+      "seed": 11,
+      "psi_reference": 0.9,
+      "psi_predictive": 0.1
+    },
+    {
+      "seed": 12,
+      "psi_reference": 1,
+      "psi_predictive": 0.5
+    },
+    {
+      "seed": 13,
+      "psi_reference": 0.8,
+      "psi_predictive": 0.1
+    },
+    {
+      "seed": 14,
+      "psi_reference": 0.2,
+      "psi_predictive": 0.2
+    },
+    {
+      "seed": 15,
+      "psi_reference": 0.4,
+      "psi_predictive": 0.2
+    },
+    {
+      "seed": 16,
+      "psi_reference": 0.6,
+      "psi_predictive": 0.2
+    },
+    {
+      "seed": 17,
+      "psi_reference": 0.2,
+      "psi_predictive": 0.2
+    },
+    {
+      "seed": 18,
+      "psi_reference": 0.9,
+      "psi_predictive": 0.9
+    },
+    {
+      "seed": 19,
+      "psi_reference": 0.9,
+      "psi_predictive": 0
+    },
+    {
+      "seed": 20,
+      "psi_reference": 0.7,
+      "psi_predictive": 0.3
+    }
+  ],
+  "psi_reference_table": {
+    "0.2": 4,
+    "0.3": 1,
+    "0.4": 3,
+    "0.6": 2,
+    "0.7": 2,
+    "0.8": 3,
+    "0.9": 4,
+    "1": 1
+  },
+  "psi_predictive_table": {
+    "0": 1,
+    "0.1": 5,
+    "0.2": 7,
+    "0.3": 2,
+    "0.4": 1,
+    "0.5": 1,
+    "0.6": 1,
+    "0.8": 1,
+    "0.9": 1
+  },
+  "P_by_seed": [
+    {
+      "seed": 1,
+      "P_weak_sd2.5": 0.0263,
+      "P_informative_sd1": 0.0341
+    },
+    {
+      "seed": 2,
+      "P_weak_sd2.5": 0.0268,
+      "P_informative_sd1": 0.036
+    },
+    {
+      "seed": 3,
+      "P_weak_sd2.5": 0.028,
+      "P_informative_sd1": 0.0239
+    },
+    {
+      "seed": 4,
+      "P_weak_sd2.5": 0.0108,
+      "P_informative_sd1": 0.0286
+    },
+    {
+      "seed": 5,
+      "P_weak_sd2.5": 0.0277,
+      "P_informative_sd1": 0.0277
+    },
+    {
+      "seed": 6,
+      "P_weak_sd2.5": 0.0264,
+      "P_informative_sd1": 0.0284
+    },
+    {
+      "seed": 7,
+      "P_weak_sd2.5": 0.0242,
+      "P_informative_sd1": 0.0303
+    },
+    {
+      "seed": 8,
+      "P_weak_sd2.5": 0.0287,
+      "P_informative_sd1": 0.0374
+    },
+    {
+      "seed": 9,
+      "P_weak_sd2.5": 0.0201,
+      "P_informative_sd1": 0.0251
+    },
+    {
+      "seed": 10,
+      "P_weak_sd2.5": 0.0196,
+      "P_informative_sd1": 0.0287
+    }
+  ],
+  "P_weak_range": [0.0108, 0.0287],
+  "P_informative_range": [0.0239, 0.0374],
+  "exact": {
+    "P_weak_sd2.5": 0.86614003,
+    "P_informative_sd1": 0.05974567,
+    "p_curve_reference": [0.05974567, 0.13737416, 0.19900278, 0.29339893, 0.36615062, 0.42278091, 0.53657208, 0.59365126, 0.69811684, 0.77021514, 0.86614003],
+    "p_curve_predictive": [0.93673579, 0.94143605, 0.94613631, 0.95083656, 0.95553682, 0.96023707, 0.96493733, 0.96963758, 0.97433784, 0.96949692, 0.86614003],
+    "psi_grid": [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
+  },
+  "pass_T": true,
+  "pass_P_weak_in_seed_range": true,
+  "psi_reproducible": false,
+  "R": "R version 4.3.3 (2024-02-29)",
+  "run_at": "2026-11-16 04:18:26 UTC"
+}

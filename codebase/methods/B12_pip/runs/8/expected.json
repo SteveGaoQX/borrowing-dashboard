@@ -1,0 +1,9 @@
+{
+  "paper": "Section 4.3 text",
+  "values": {
+    "psi_reference_mixture": 0,
+    "psi_predictive_mixture": 0,
+    "sigma2_hat_lasso": 0.52
+  },
+  "tolerance": "sigma2_hat within 0.01 (the paper prints 0.52 for 0.5254); psi = 0 in every seed under the paper rule"
+}

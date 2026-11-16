@@ -1,0 +1,5 @@
+{
+  "alpha": 0.25,
+  "psi_grid_step": 0.01,
+  "selection": "smallest psi on the grid with P >= alpha (paper Eq. 6)"
+}

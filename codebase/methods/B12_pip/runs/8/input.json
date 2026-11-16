@@ -1,0 +1,4 @@
+{
+  "source": "Section 4.3, Table 2; code/authors_supplement/4.3 Multiple linear regresssion.R and prostate_function.R",
+  "data": "lasso2::Prostate (Stamey et al. 1989), 97 patients, response lpsa, 8 covariates"
+}

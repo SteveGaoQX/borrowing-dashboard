@@ -1,0 +1,1 @@
+No random numbers. The paper does not report the simulated sample means, so run.R scans means 9.7-10.3 (about 3 standard errors around 10).

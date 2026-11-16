@@ -1,0 +1,99 @@
+{
+  "scan": {
+    "code_sd_400": [
+      {
+        "sbar": 9.7,
+        "P_informative": 0.01534036,
+        "psi": 0.25,
+        "P_at_psi": 0.25666857
+      },
+      {
+        "sbar": 9.8,
+        "P_informative": 0.01431601,
+        "psi": 0.25,
+        "P_at_psi": 0.25585045
+      },
+      {
+        "sbar": 9.9,
+        "P_informative": 0.01335249,
+        "psi": 0.25,
+        "P_at_psi": 0.25507796
+      },
+      {
+        "sbar": 10,
+        "P_informative": 0.01244673,
+        "psi": 0.25,
+        "P_at_psi": 0.25434879
+      },
+      {
+        "sbar": 10.1,
+        "P_informative": 0.01159582,
+        "psi": 0.25,
+        "P_at_psi": 0.25366075
+      },
+      {
+        "sbar": 10.2,
+        "P_informative": 0.01079693,
+        "psi": 0.25,
+        "P_at_psi": 0.25301173
+      },
+      {
+        "sbar": 10.3,
+        "P_informative": 0.01004734,
+        "psi": 0.25,
+        "P_at_psi": 0.25239969
+      }
+    ],
+    "text_sd_40": [
+      {
+        "sbar": 9.7,
+        "P_informative": 0.01534036,
+        "psi": 0.3,
+        "P_at_psi": 0.25325625
+      },
+      {
+        "sbar": 9.8,
+        "P_informative": 0.01431601,
+        "psi": 0.3,
+        "P_at_psi": 0.25195832
+      },
+      {
+        "sbar": 9.9,
+        "P_informative": 0.01335249,
+        "psi": 0.3,
+        "P_at_psi": 0.25070331
+      },
+      {
+        "sbar": 10,
+        "P_informative": 0.01244673,
+        "psi": 0.31,
+        "P_at_psi": 0.25739051
+      },
+      {
+        "sbar": 10.1,
+        "P_informative": 0.01159582,
+        "psi": 0.31,
+        "P_at_psi": 0.25620424
+      },
+      {
+        "sbar": 10.2,
+        "P_informative": 0.01079693,
+        "psi": 0.31,
+        "P_at_psi": 0.25505423
+      },
+      {
+        "sbar": 10.3,
+        "P_informative": 0.01004734,
+        "psi": 0.31,
+        "P_at_psi": 0.25393863
+      }
+    ]
+  },
+  "P_informative_at_sbar_10": 0.01244673,
+  "psi_at_sbar_10": 0.25,
+  "no_conflict_sbar_giving_P_0.985": 0.07522678,
+  "predictive_prior_P": 1,
+  "R": "R version 4.3.3 (2024-02-29)",
+  "run_at": "2026-11-16 04:18:31 UTC",
+  "pass": true
+}

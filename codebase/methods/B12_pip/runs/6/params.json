@@ -1,0 +1,43 @@
+{
+  "S": 10000,
+  "threshold_in_code": 0.001,
+  "threshold_in_text": 0.05,
+  "psi_grid": "0, 0.1, ..., 1 (authors code)",
+  "selection_in_code": "among psi with p > threshold, the psi with the smallest p (paper Eq. 6 says: the smallest psi with p >= alpha)",
+  "reference_mixture": "beta ~ psi N(0, 2.5^2) + (1 - psi) N(0, 1)",
+  "predictive_mixture": "beta ~ psi N(0, 2.5^2) + (1 - psi) N(T, 1)",
+  "seeds_psi": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "seeds_P": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ]
+}

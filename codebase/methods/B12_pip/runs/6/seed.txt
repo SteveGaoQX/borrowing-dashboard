@@ -1,0 +1,1 @@
+The authors code sets no seed. run.R uses set.seed(s) for s in params.json seeds_psi (psi) and seeds_P (P-values); the exact part has no random numbers.

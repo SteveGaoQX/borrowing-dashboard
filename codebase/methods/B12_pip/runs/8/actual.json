@@ -1,0 +1,87 @@
+{
+  "N": 97,
+  "sigma2_hat": 0.52544418,
+  "predictive_prior_mean": 4.71674626,
+  "lasso_coefficients": {
+    "(Intercept)": 0.72848108,
+    "lcavol": 0.49365402,
+    "lweight": 0.26818634,
+    "age": 0,
+    "lbph": 0.00928259,
+    "svi": 0.45505849,
+    "lcp": 0,
+    "gleason": 0,
+    "pgg45": 0.00018121
+  },
+  "by_seed": [
+    {
+      "seed": 1,
+      "psi_authors_rule": 0,
+      "psi_eq6_rule": 0,
+      "p_at_psi_0": 0.364
+    },
+    {
+      "seed": 2,
+      "psi_authors_rule": 0,
+      "psi_eq6_rule": 0,
+      "p_at_psi_0": 0.269
+    },
+    {
+      "seed": 3,
+      "psi_authors_rule": 0,
+      "psi_eq6_rule": 0,
+      "p_at_psi_0": 0.361
+    },
+    {
+      "seed": 4,
+      "psi_authors_rule": 0,
+      "psi_eq6_rule": 0,
+      "p_at_psi_0": 0.438
+    },
+    {
+      "seed": 5,
+      "psi_authors_rule": 0.3,
+      "psi_eq6_rule": 0,
+      "p_at_psi_0": 0.594
+    },
+    {
+      "seed": 6,
+      "psi_authors_rule": 0,
+      "psi_eq6_rule": 0,
+      "p_at_psi_0": 0.239
+    },
+    {
+      "seed": 7,
+      "psi_authors_rule": 0,
+      "psi_eq6_rule": 0,
+      "p_at_psi_0": 0.458
+    },
+    {
+      "seed": 8,
+      "psi_authors_rule": 1,
+      "psi_eq6_rule": 0,
+      "p_at_psi_0": 0.519
+    },
+    {
+      "seed": 9,
+      "psi_authors_rule": 0.2,
+      "psi_eq6_rule": 0,
+      "p_at_psi_0": 0.558
+    },
+    {
+      "seed": 10,
+      "psi_authors_rule": 0.1,
+      "psi_eq6_rule": 0,
+      "p_at_psi_0": 0.51
+    }
+  ],
+  "checks": {
+    "sigma2_hat_close": true,
+    "psi_eq6_all_zero": true,
+    "psi_authors_rule_share_zero": 0.6
+  },
+  "lasso2": "1.2.22",
+  "R": "R version 4.3.3 (2024-02-29)",
+  "run_at": "2026-11-16 04:35:11 UTC",
+  "pass": true
+}

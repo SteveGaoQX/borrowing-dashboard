@@ -1,0 +1,26 @@
+{
+  "source": "Section 4.2, Table 1 (Racine et al. 1986); code/authors_supplement/4.2 bioassay experiment.R",
+  "data": [
+    {
+      "log_dose": -0.86,
+      "animals": 5,
+      "deaths": 0
+    },
+    {
+      "log_dose": -0.3,
+      "animals": 5,
+      "deaths": 1
+    },
+    {
+      "log_dose": -0.05,
+      "animals": 5,
+      "deaths": 3
+    },
+    {
+      "log_dose": 0.73,
+      "animals": 5,
+      "deaths": 5
+    }
+  ],
+  "scaling": "z.x = (x - mean(x)) / (2 sd(x)), as in the authors code"
+}

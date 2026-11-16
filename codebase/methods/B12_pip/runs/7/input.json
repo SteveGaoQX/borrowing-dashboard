@@ -1,0 +1,5 @@
+{
+  "source": "Section 4.1; code/authors_supplement/4.1 logistic regression.R.R",
+  "data": "five simulated samples of n = 100: x1 ~ N(0,1), x2 ~ Bernoulli(0.5), y ~ Bernoulli(invlogit(1 + 1.5 x1 + 2 x2)); sample 5 forced to y = 0 when x2 = 1 (separation)",
+  "target": "beta2 (sex) in sample 5"
+}

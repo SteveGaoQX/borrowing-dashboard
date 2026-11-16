@@ -1,0 +1,12 @@
+{
+  "paper": "Section 4.2 text",
+  "values": {
+    "T": 3.24,
+    "psi_reference_mixture": 0.5,
+    "psi_predictive_mixture": 0.3,
+    "P_weak": 0.021,
+    "P_informative": 0.023,
+    "P_weak_Evans_Jang": 0.1073
+  },
+  "tolerance": "T to 2 decimals; P_weak inside the range of the authors procedure over seeds; psi: compared, not required (see CHECK.md)"
+}

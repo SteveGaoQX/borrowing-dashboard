@@ -1,0 +1,1 @@
+The authors draw the fake data without a seed. run.R uses set.seed(s) for each s in params.json seeds before generating the data, and passes the same s to stan_glm and sampling.

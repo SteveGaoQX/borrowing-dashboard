@@ -1,0 +1,15 @@
+{
+  "paper": "Section 4.1 text and Figure 2 (approximate posterior medians read from the text)",
+  "values": {
+    "T": 0,
+    "psi": 0,
+    "informative_prior_sd": 0.33,
+    "median_weak": -5.5,
+    "median_informative": 0.5,
+    "median_mixture": -3.5,
+    "odds_ratio_weak": 0.004,
+    "odds_ratio_informative": 1.64,
+    "odds_ratio_mixture": 0.03
+  },
+  "tolerance": "T0 = 0 in every seed; informative prior SD within 0.02; paper medians inside the range over 30 seeds"
+}

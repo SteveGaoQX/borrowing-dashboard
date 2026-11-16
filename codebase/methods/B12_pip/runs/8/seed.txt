@@ -1,0 +1,1 @@
+The authors code sets no seed. run.R uses set.seed(s) for each s in params.json seeds before prior_pred_mix. The LASSO fit and sigma2_hat have no random numbers.

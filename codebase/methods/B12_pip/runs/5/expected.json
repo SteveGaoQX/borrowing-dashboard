@@ -1,0 +1,12 @@
+{
+  "paper": "Section 3.8 text",
+  "values": {
+    "P_informative_no_conflict": 0.985,
+    "P_informative_conflict": 0.01,
+    "psi_reference_mixture": 0.25,
+    "P_at_psi": 0.25,
+    "psi_predictive_prior": 0,
+    "P_predictive_prior": 1
+  },
+  "tolerance": "psi exact on the 0.01 grid for every scanned mean; P_informative to 2 decimals"
+}
