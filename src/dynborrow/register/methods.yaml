@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-10-31"
+updated: "2026-11-15"
 changelog:
+  - "2026-11-15: new entry PIP 1.0 (ready, binary + continuous; review row B12, Sijia): Egidi et al. (2022) mixture prior, informative = pooled historical posterior under the control vague prior, weak = the control vague prior, psi = the smallest grid value whose exact prior-predictive conflict p-value reaches alpha; new weight definition pip_informative_weight (1 - psi). No other entry changes"
   - "2026-10-31: COMMENSURATE 1.1 -> 1.2: binary params gain drop_external (rstan engine): the external likelihood removed, the commensurate analysis's own no-borrowing reference, used as the zero-borrowing end of the Track-S ladder (docs/design/BENCHMARK_TRACK_S_BINARY.md); absent = false, results unchanged. TEST_THEN_POOL 1.1 -> 1.2: binary one-sided Wald test with zero SE and the estimate on the threshold (both arms at the same boundary rate) now gives z = 0, p = 1/2 (no rejection) instead of NaN (no decision); every other case unchanged (found by the Codex design review of the Track-S pilot)"
   - "2026-10-31: SAM 1.2 -> 1.3 (fair-start benchmark, Track S binary calibration, docs/design/BENCHMARK_TRACK_S_BINARY.md): binary params gain prior_odds, as the continuous SAM 1.2: SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight, bit for bit as before, so every earlier result is unchanged"
   - "2026-10-31: new entry ADJ_REG 1.0 (audience benchmark, ready, binary + continuous): covariate-adjusted regression with g-computation, the modular reference of the fair-start benchmark participant-level track (docs/design/BENCHMARK_TRACK_P.md): adjusted / unadjusted, trial only / fixed external weight / full pooling after adjustment, optional PS odds weights, fixed known slopes, arm-by-covariate terms. audience benchmark keeps it out of every analyst-facing view (MethodRegister() does not load it); no other entry changes"
@@ -823,6 +824,51 @@ methods:
       - end-to-end through the Python gates with schema validation (tests/test_test_then_pool.py)
       - "continuous: z, p-value, pooling decision, estimates, SEs and Wald limits equal the closed form to 1e-12; the p-value, the decision and the pooled / unpooled mean and SE equal the WOW project's TestAndPool_normal (codebase/own_projects/WAIC_gated/func/TAP_function.R) to 1e-10; alpha_test = 0 / 1 equal FULL_POOL / NO_BORROW with a flat vague prior; pooling stops exactly where |z| crosses qnorm(1 - alpha_test / 2) (test-continuous-test-then-pool.R, tests/test_continuous_methods.py, 2026-10-27)"
     support_boundaries: [frequentist confidence intervals, never credible; continuous arm sd treated as known; no posterior probabilities (decision rules become one-sided Wald tests); the all-or-nothing pooling makes operating characteristics discontinuous in the historical rate]
+
+  - method_id: PIP
+    name: PIP mixture prior against prior-data conflict
+    family: discrepancy_weighted
+    review_row: B12
+    version: "1.0"
+    status: ready
+    endpoints: [binary, continuous]
+    references:
+      - Egidi, Pauli, Torelli (2022) Avoiding prior-data conflict in regression models via mixture priors. Canadian Journal of Statistics 50:491-510.
+    model: >
+      Two-component mixture prior for the control parameter: (1 - psi) x informative + psi x weak. The informative component
+      is the pooled historical control posterior under the plan's control_vague_prior (the FULL_POOL control prior), the weak
+      component is control_vague_prior itself. psi is the smallest value on a grid (step psi_step) at which the prior-predictive
+      conflict p-value of the current control data reaches alpha (the paper's Eq. 6): p(psi) = P_m(m(Y) <= m(y_obs)), m the
+      mixture prior predictive. Binary: m is a mixture of two beta-binomials and the p-value is an exact sum over 0..n_c.
+      Continuous (arm sd known): m is a mixture of two normals for the current control mean and the p-value is exact (root
+      finding + mixture CDF). Posterior: conjugate update of the mixture. psi = 0 is full pooling, psi = 1 is no borrowing.
+      Exact replacement of the Monte Carlo p-value of the WOW project's PIP_functions.R (codebase/methods/B12_pip).
+    weight_definition: pip_informative_weight = 1 - psi (prior weight of the informative component; psi chosen from the current control data by the conflict check, NOT prespecified)
+    ess_definition: elir / moment / morita of the resulting mixture prior, reported separately
+    data_requirements: {historical_studies: ">=1", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        alpha: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, default: 0.05, description: "threshold of the prior-predictive conflict p-value; larger alpha = stricter check = larger psi = less borrowing"}
+        psi_step: {type: number, exclusiveMinimum: 0, maximum: 0.5, default: 0.02, description: "step of the psi grid 0, step, ..., 1 (WOW binary: 0.02)"}
+    params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        properties:
+          alpha: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, default: 0.05, description: "threshold of the prior-predictive conflict p-value of the current control mean (arm sd known)"}
+          psi_step: {type: number, exclusiveMinimum: 0, maximum: 0.5, default: 0.01, description: "step of the psi grid (WOW normal: 0.01)"}
+    engines:
+      - {name: exact, package: borrowengines, function: engine_pip, note: "exact beta-binomial (binary) / two-normal (continuous, engine_pip_normal) prior-predictive p-value; conjugate mixture posterior"}
+    assumptions: [historical studies are exchangeable with each other (pooled into one informative component); the weak component is the plan's control vague prior, so a very diffuse vague prior makes even a small psi borrow little; alpha is fixed before analysis]
+    validation_evidence:
+      - "binary: psi 0 for 13/30 and 0.24 for 24/30 against 20/80 (alpha 0.05, step 0.02), the exact-rule values of Steve's smoke test (codebase/methods/B12_pip/runs/1-2; the WOW Monte Carlo version gives a median 0.16 for 24/30); the p-value equals an independent numerical-integration prior predictive to 1e-8; p(psi) is non-decreasing in psi for every x in 0..30; psi = 0 equals FULL_POOL (PP_FIXED a0 = 1) and psi = 1 equals NO_BORROW to 1e-10 (engines/tests/testthat/test-pip.R, 2026-11-15)"
+      - "continuous: the p-value equals the authors' closed form (priorconflictcheck.R) to 1e-10 when both components share a centre; the runs/3 setting gives psi 0.05; psi = 0 / 1 equal FULL_POOL / NO_BORROW with the normal power prior to 1e-10 (test-pip.R, 2026-11-15)"
+      - "paper: Sections 3.8 and 4.1-4.3 reproduced with the authors' supplement code over several seeds (codebase/methods/B12_pip/runs/5-8); the bioassay psi values (0.5 / 0.3) are not reproducible even with the authors' code, whose p-value is computed on histogram counts (runs/6/CHECK.md)"
+      - "end-to-end through the Python gates with schema validation (tests/test_pip.py)"
+      - "NOTE: psi is a function of the current data; frequentist operating characteristics must come from simulation, not from the weight"
+    support_boundaries: [no covariates (the paper's regression setting is not implemented; the platform has no regression endpoint); historical studies pooled, no between-study heterogeneity; psi on a grid; weight is data-dependent so operating characteristics must be simulated; continuous arm sd treated as known]
 
   - method_id: MEM
     name: Multisource exchangeability model

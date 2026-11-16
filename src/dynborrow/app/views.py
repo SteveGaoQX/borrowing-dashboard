@@ -61,7 +61,8 @@ def fmt_estimate(s: dict, continuous: bool, signed: bool = False) -> str:
 
 # Weights on the [0, 1] scale; ps_borrow_total is a number of patients and is shown in the table only.
 FRACTION_WEIGHTS = {"a0_fixed", "a0_posterior_mean", "a0_posterior_median", "rmap_prespecified_informative_weight",
-                    "rmap_posterior_informative_weight", "sam_data_dependent_weight", "exnex_prior_ex_probability"}
+                    "rmap_posterior_informative_weight", "sam_data_dependent_weight", "exnex_prior_ex_probability",
+                    "pip_informative_weight"}
 
 
 def dataset_tables(ds: dict) -> tuple[pd.DataFrame, pd.DataFrame]:

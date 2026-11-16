@@ -122,6 +122,7 @@ WEIGHT_LABELS = {
     "ps_borrow_total": "realised total borrowing in external controls' worth of information, not a power-prior a0",
     "rmap_posterior_informative_weight": "posterior weight of the informative MAP component",
     "rmap_prespecified_informative_weight": "prespecified weight of the informative MAP component",
+    "pip_informative_weight": "PIP informative-component weight, one minus psi",
     "sam_data_dependent_weight": "SAM data-dependent weight",
 }
 ESS_LABELS = {   # the whole wording printed in brackets after the number

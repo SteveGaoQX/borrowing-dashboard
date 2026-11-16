@@ -199,6 +199,7 @@
                 "rmap_prespecified_informative_weight",
                 "rmap_posterior_informative_weight",
                 "sam_data_dependent_weight",
+                "pip_informative_weight",
                 "ps_borrow_total",
                 "pooling_indicator",
                 "commensurate_tau_posterior_median",

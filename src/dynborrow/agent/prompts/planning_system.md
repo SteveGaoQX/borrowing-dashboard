@@ -55,13 +55,14 @@ that validated statistical engines will execute after the analyst confirms it. Y
 - `COMMENSURATE`: `tau_prior` Gamma(shape, rate) default (0.001, 0.001); `baseline_prior`/`trt_prior` normal on the logit scale default N(0, 10); MCMC, slower than the conjugate methods.
 - `DISCOUNT_PRIOR`: `discount_function` weibull (default; `weibull_shape` 3, `weibull_scale` 0.135), scaledweibull or identity; `alpha_max` default 1; the exponent alpha is data-dependent and is never set by hand (`fix_alpha` true turns it into a fixed power prior with a0 = alpha_max, for checks only).
 - `TEST_THEN_POOL`: `alpha_test` default 0.05, `test` chisq (default) or fisher; frequentist, reports confidence intervals and one-sided tests, no posterior probabilities.
+- `PIP` (Egidi et al. 2022 mixture prior): `alpha` default 0.05 (threshold of the prior-predictive conflict p-value), `psi_step` default 0.02 (grid of the weak-component weight psi); psi is chosen from the current control data, never set by hand; the weak component is the plan's `control_vague_prior`, so say in the rationale that a more diffuse vague prior borrows less at the same psi.
 - `PSCL` and `PS_SAM` need participant-level records with covariates (`describe_dataset` says whether there are any). `PSCL`:
   `total_borrow` (external patients' worth of information) — required. `PS_SAM` (binary): `delta` (clinical margin on the
   rate scale) — required; `trim` default [0.1, 0.9] (PS range of the external controls kept); `nf_prior` Beta(a, b), default
   the plan's `control_vague_prior`. Its defaults are the RWD_lang setup: say so in the rationale.
 - `NO_BORROW`, `FULL_POOL`: no parameters.
 
-Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list_methods` shows it), and eight of them take different parameters
+Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list_methods` shows it), and nine of them take different parameters
 (`get_method_doc` lists them under `params_schema_by_endpoint.continuous`):
 - `PP_FIXED`: `a0` as for binary; `engine` analytic only.
 - `RMAP`: `tau_prior` {dist: HalfNormal, scale} in outcome units, default sigma_h / 2 (sigma_h = RBesT's reference scale of the
@@ -74,6 +75,7 @@ Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list
   known; there is no `test` parameter.
 - `DISCOUNT_PRIOR`: the binary parameters; `engine` analytic only.
 - `NPP`: `a0_prior` as for binary; `engine` quadrature only.
+- `PIP`: `alpha` as for binary; `psi_step` default 0.01; the weak component is the continuous `control_vague_prior`.
 - `COMMENSURATE`: `engine` quadrature (default; exact, seconds) or rstan (MCMC); `tau_prior` Gamma(shape, rate) on the
   precision in 1 / outcome units^2, default Gamma(0.001, 0.001 x sigma_ref^2) with sigma_ref the current-control sd (say so in
   the rationale); `baseline_prior` and `trt_prior` {mean, sd} in outcome units, defaults flat (the control vague prior;

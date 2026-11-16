@@ -55,7 +55,8 @@ test_that("every engine that runs here reports a comparison block with the same 
     NPP = run_cfg("NPP", list(engine = "quadrature", grid_size = 401), ds),
     SAM = run_cfg("SAM", list(delta = 0.15), ds),
     DISCOUNT = run_cfg("DISCOUNT_PRIOR", list(), ds),
-    TTP = run_cfg("TEST_THEN_POOL", list(), ds))
+    TTP = run_cfg("TEST_THEN_POOL", list(), ds),
+    PIP = run_cfg("PIP", list(), ds))
   for (nm in names(res)) {
     r <- res[[nm]]
     expect_equal(r$status, "ok", info = nm)
