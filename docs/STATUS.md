@@ -1,14 +1,16 @@
 # Status
 
-Updated 2026-10-19.
+Agent/UI migration updated 2026-11-15; numerical validation entries retain their original dates.
+
+See the [agent framework update and collaborator handoff](updates/2026-11-15-agent-framework-update.md) for the implemented architecture, scope, and current verification limits.
 
 | Deliverable | State |
 |---|---|
-| Repository, schemas (dataset / plan / result), method register (20 entries, 11 ready: NO_BORROW, FULL_POOL, PP_FIXED, NPP, RMAP, SAM, PSCL, PS_SAM, TEST_THEN_POOL, COMMENSURATE, DISCOUNT_PRIOR) | done |
+| Repository, schemas (dataset / plan / result), method register (21 entries, 12 ready, including SURV_EXNEX) | current registry snapshot 2026-11-15; see the register for endpoint and engine restrictions |
 | R engines: NO_BORROW, FULL_POOL, PP_FIXED (analytic + BayesPPD), NPP (quadrature + BayesPPD + NPP), RMAP (RBesT), SAM (SAMprior), PSCL (psrwe) | done, 492 testthat assertions |
 | Reference runs: RBesT vignette reproduced; BayesPPD/NPP vs quadrature; SAM vs paper formula; Python/R cross-check | done |
 | Python orchestrator: gates, provenance, run records, plan/execution correspondence | done, 19 pytest |
-| Planning agent: tools, system prompt (v0.2), orchestrator, Claude SDK + Gemini backends | Claude backend live-tested (smoke run + two benchmark rounds); Gemini untested (no key) |
+| Planning/explanation agents: LangChain tool loops + LangGraph lifecycle | Codex / Claude Code subscription chat-model bridge; statistical tools, workspace read/write/edit, external Python tools, configurable MCP; local statistics MCP server; dashboard review and engine gates preserved |
 | Agent benchmark: 19 annotated requests (v0.2) + scorer + runner | round 1 10/17 (18 requests, 0.94; re-scored 1.00 after scorer/annotation fixes); round 2 10/18 after COMMENSURATE became ready: 19/19 = 1.00, median 45 s / 8 turns (`benchmark/runs/20261018T112131-claude/summary.json`); held-out set not started |
 | Dashboard (Shiny for Python): data, methods, plan preview/confirm, results, export; example plan without agent | working end to end (run 20261017T201400) |
 | Operating characteristics simulator (in-process R) + demo: 6 scenarios, 500 reps (rMAP 100) | done (examples/oc_demo, docs/figures/oc_demo.png) |

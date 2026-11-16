@@ -1,5 +1,5 @@
 """Read-only tools exposed to the planning agent. They are plain functions taking and returning JSON-serialisable
-dicts so that every backend (Claude Agent SDK, Gemini) calls exactly the same code. Nothing here computes a
+dicts so that the LangGraph workflow calls the same code with either subscription adapter. Nothing here computes a
 posterior; nothing here reads the benchmark answers."""
 from __future__ import annotations
 

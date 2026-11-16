@@ -1,5 +1,7 @@
 # Agent layer design (discussion draft)
 
+> Historical discussion draft. The current runtime uses LangChain `create_agent` tool loops inside LangGraph, with Codex/Claude Code subscription model transports, workspace tools, and a standalone statistical-method MCP server. SDK/Gemini paths below describe the retired prototype; see README.md and ADR-001 for the current runtime.
+
 2026-10-20 · Steve (Qiuxin Gao) · for discussion with Prof. Yanxun Xu and Yao Zhao · draft, not reviewed · covers Yao
 Zhao's checklist tasks 5–6 and `docs/TASKS.md` §7.9 · Chinese version: `docs/design/AGENT_DESIGN_discussion_zh.md`
 

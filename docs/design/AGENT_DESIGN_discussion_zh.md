@@ -1,5 +1,7 @@
 # Agent 层设计（讨论稿）
 
+> Historical discussion draft. The agent runtime was replaced on 2026-11-15 by Codex/Claude Code adapters and LangGraph. SDK/Gemini paths below describe the retired prototype; see README.md and ADR-001 for the current runtime.
+
 2026-10-20 · Steve (Qiuxin Gao) · 供徐老师、Yao Zhao 讨论 · 草稿，未评审 · 对应 Yao 清单 task 5–6 与 `docs/TASKS.md` §7.9 ·
 英文版：`docs/design/AGENT_DESIGN.md`
 

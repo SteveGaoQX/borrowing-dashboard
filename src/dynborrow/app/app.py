@@ -2,7 +2,6 @@
 Layout and components come from theme.py; figures from views.py; all statistics from the R engines via the orchestrator."""
 from __future__ import annotations
 
-import asyncio
 import datetime as dt
 import io
 import json
@@ -16,8 +15,8 @@ import pandas as pd
 from shiny import App, reactive, render, req, ui
 
 from .. import EXAMPLES_DIR, RUNS_DIR, REPO_ROOT
-from ..agent.backends import make_backend
-from ..agent.orchestrator import PlanningSession
+from ..agent.adapters import make_adapter
+from ..agent.orchestrator import WorkflowSession
 from ..engine.runner import expand_configurations, run_plan
 from ..provenance import plan_hash
 from ..plans import example_plan
@@ -127,7 +126,10 @@ OC_C_HISTORIES = {"homog3": "3 x 100, homogeneous", "hetero3": "3 x 100, heterog
 OC_CAL_PATH = REPO_ROOT / "examples" / "oc_full" / "continuous_calib_v1" / "calibration.csv"
 OC_CAL_DF = pd.read_csv(OC_CAL_PATH) if OC_CAL_PATH.exists() else None
 OC_C_XTITLE = "history better (+) or worse (−) than the current control, in current-control SDs"
-BACKENDS = {"claude": "Claude Agent SDK (developer login)", "gemini": "Gemini (GEMINI_API_KEY)"}
+PROVIDERS = {"codex": "Codex", "claude_code": "Claude Code"}
+DEFAULT_PROVIDER = os.environ.get("DYNBORROW_PROVIDER", "codex")
+if DEFAULT_PROVIDER not in PROVIDERS:
+    DEFAULT_PROVIDER = "codex"
 THEME = make_theme()
 
 
@@ -155,11 +157,12 @@ app_ui = ui.page_navbar(
         )),
     ui.nav_panel("Plan",
         ui.layout_sidebar(
-            ui.sidebar(ui.input_select("backend", "Planning agent", choices=BACKENDS, selected=os.environ.get("DYNBORROW_BACKEND") or ("gemini" if os.environ.get("GEMINI_API_KEY") else "claude")),
-                       ui.p(("Gemini key found in .env" if os.environ.get("GEMINI_API_KEY") else "No GEMINI_API_KEY in .env — Gemini will refuse") + "; Claude uses the developer login of the claude CLI.", class_="meta"),
+            ui.sidebar(ui.input_select("backend", "Model provider", choices=PROVIDERS, selected=DEFAULT_PROVIDER),
+                       ui.input_text("model", "Model (optional)", placeholder="Use the subscription default"),
+                       ui.p("Uses your subscription login. The agent can inspect project files and create task files. Provider and model apply to the next draft.", class_="meta"),
                        ui.input_text_area("request", "Analyst request", rows=7, value=DEFAULT_REQUESTS["binary"]),
                        ui.input_action_button("draft", "Draft plan with the agent", class_="btn-primary"),
-                       ui.input_action_button("example_plan", "Use the example plan (no agent)", class_="btn-outline-secondary"),
+                       ui.input_action_button("example_plan", "Use the example plan", class_="btn-outline-secondary"),
                        ui.hr(), ui.input_text_area("correction", "Correction for the agent (optional)", rows=3), ui.input_action_button("revise", "Revise plan", class_="btn-outline-primary"),
                        ui.hr(), ui.input_text("analyst", "Your name (confirmation record)", value=""),
                        ui.input_action_button("confirm_run", "Confirm plan and run engines", class_="btn-success"), width=380),
@@ -207,14 +210,6 @@ app_ui = ui.page_navbar(
 )
 
 
-class _NullBackend:
-    """Placeholder backend for sessions created from the example plan (no LLM calls)."""
-    name = "none"; model = "deterministic example"
-
-    def run(self, *a, **k):
-        raise RuntimeError("no LLM backend configured for this session")
-
-
 def _fmt(x, d=4):
     return "—" if x is None else f"{x:.{d}f}"
 
@@ -238,7 +233,7 @@ def server(input, output, session):
     dataset = reactive.Value(None)
     dataset_dir = reactive.Value(None)
     plan_session = reactive.Value(None)
-    tick = reactive.Value(0)   # bumped whenever the PlanningSession mutates
+    tick = reactive.Value(0)   # bumped whenever the WorkflowSession publishes an update
     busy = reactive.Value("")
     record_rv = reactive.Value(None)   # the finished run record; set once per run so plots and grids do not re-render on every tick
     kick = reactive.Value(0)           # bumped when a background job starts; the pollers depend on this, NOT on tick (a poller that
@@ -271,7 +266,7 @@ def server(input, output, session):
         else:
             p = DATASETS[input.dataset()]
             new = json.loads(p.read_text()); dataset.set(new); dataset_dir.set(p.parent)
-        plan_session.set(None); record_rv.set(None); bump()
+        plan_session.set(None); record_rv.set(None); busy.set(""); bump()
         # keep the example request in step with the endpoint, unless the analyst has written their own
         ep = (new.get("endpoint") or {}).get("type") if isinstance(new, dict) else None
         with reactive.isolate():
@@ -442,113 +437,119 @@ def server(input, output, session):
         return ui.layout_columns(*cards, col_widths=4) if cards else empty("Nothing matches the filter")
 
     # ---- Plan ------------------------------------------------------------------------------------------------
-    async def _run_agent(fn, label):
-        busy.set(label); bump()
+    def task_busy():
+        s = plan_session()
+        return bool(busy() or (s and s.busy))
+
+    def new_session(ds):
+        return WorkflowSession(ds, make_adapter(input.backend(), model=input.model().strip() or None),
+                               REGISTER, dataset_dir=dataset_dir(), out_root=RUNS_DIR, workers=4)
+
+    @reactive.effect
+    def _task_controls():
+        tick(); s = plan_session()
+        active = task_busy()
+        for name in ("draft", "example_plan"):
+            ui.update_action_button(name, disabled=active)
+        ui.update_action_button("revise", disabled=active or not (s and s.plan))
+        ui.update_action_button("confirm_run", disabled=active or not (
+            s and s.plan and s.state.get("status") == "needs_review") or bool(s and s.blocking_issues()))
+        ui.update_action_button("explain_btn", disabled=active or not (s and s.record))
+
+    def _run_agent(s, fn, label):
         try:
-            with ui.Progress(min=0, max=1) as p:
-                p.set(0.2, message=label, detail="the agent is reading the dataset and the register…")
-                res = await asyncio.to_thread(fn)
-                p.set(1.0)
-            if res.accepted:
-                ui.notification_show(res.summary(), duration=8)
-            else:
-                ui.notification_show(f"No plan submitted: {res.trace.error or 'agent stopped before submit_plan'}", type="error", duration=12)
-        finally:
-            busy.set(""); bump()
+            fn()
+            busy.set(label); start_polling(); bump()
+        except Exception as exc:
+            ui.notification_show(f"Task failed: {exc}", type="error", duration=12)
 
     @reactive.effect
     @reactive.event(input.draft)
-    async def _draft():
-        ds = req(dataset())
-        s = PlanningSession(ds, make_backend(input.backend()), REGISTER, dataset_dir=dataset_dir())
+    def _draft():
+        if task_busy():
+            return
+        ds = req(dataset()); request = input.request()
+        try:
+            s = new_session(ds)
+        except Exception as exc:
+            ui.notification_show(f"Cannot start: {exc}", type="error", duration=12); return
         plan_session.set(s); record_rv.set(None)
-        await _run_agent(lambda: s.draft(input.request()), "Drafting plan")
+        _run_agent(s, lambda: s.draft(request, background=True), "Drafting plan")
 
     @reactive.effect
     @reactive.event(input.example_plan)
     def _example_plan():
+        if task_busy():
+            return
         ds = req(dataset())
-        s = PlanningSession(ds, _NullBackend(), REGISTER, dataset_dir=dataset_dir())
-        s.plan = example_plan(ds, dataset_dir=dataset_dir())  # margin: 0.15 for binary, sigma_ref / 2 for continuous
-        plan_session.set(s); record_rv.set(None); bump()
-        ui.notification_show("Example plan loaded (deterministic, no agent). Review it, then confirm to run.", duration=6)
+        try:
+            s = new_session(ds)
+            plan = example_plan(ds, dataset_dir=dataset_dir())
+        except Exception as exc:
+            ui.notification_show(f"Cannot start: {exc}", type="error", duration=12); return
+        plan_session.set(s); record_rv.set(None)
+        _run_agent(s, lambda: s.load_plan(plan, background=True), "Loading example plan")
 
     @reactive.effect
     @reactive.event(input.revise)
-    async def _revise():
-        s = req(plan_session()); req(s.plan); req(input.correction().strip())
-        await _run_agent(lambda: s.revise(input.correction()), "Revising plan")
+    def _revise():
+        if task_busy():
+            return
+        s = req(plan_session()); req(s.plan)
+        correction = input.correction().strip(); req(correction)
+        record_rv.set(None)
+        _run_agent(s, lambda: s.revise(correction, background=True), "Revising plan")
 
     @reactive.effect
     @reactive.event(input.confirm_run)
-    async def _confirm_run():
-        s = req(plan_session()); req(s.plan)
-        issues = s.blocking_issues()
-        if issues:
-            ui.notification_show("Cannot run: " + "; ".join(issues), type="error", duration=12); return
-        try:
-            s.confirm(input.analyst() or "analyst")
-            s.execute_async(out_root=RUNS_DIR, workers=4)
-            busy.set("Running engines"); start_polling(); bump()
-            ui.notification_show("Plan confirmed. Engines are running (remote configurations queue on Rockfish); this page refreshes every 5 s.", duration=6)
-        except Exception as e:
-            ui.notification_show(f"Execution refused or failed: {e}", type="error", duration=15)
-            busy.set(""); bump()
-
-    seen = {"exec": None, "explain": None}   # last state reported by the two pollers (so a finished run is announced exactly once)
-
-    @reactive.effect
-    def _poll_execution():
-        # Woken by start_polling() when a run starts; while the background thread runs it re-schedules itself every 5 s
-        # (invalidate_later) and bumps the views. It must not read tick() itself.
-        kick(); s = plan_session()
-        st = getattr(s, "exec_state", None) if s else None
-        if st is None:
+    def _confirm_run():
+        if task_busy():
             return
-        if st["status"] == "running":
-            seen["exec"] = "running"
-            reactive.invalidate_later(5)
-            bump()
-        elif seen["exec"] == "running":
-            seen["exec"] = st["status"]
-            busy.set("")
-            if st["status"] == "done" and s.record:
-                record_rv.set(s.record)
-            bump()
-            if st["status"] == "done" and s.record:
-                rec = s.record
-                ui.notification_show(f"run {rec.run_id}: {sum(r['status']=='ok' for r in rec.results)}/{len(rec.results)} configurations ok", duration=8)
-            else:
-                ui.notification_show(f"Execution failed: {st.get('error')}", type="error", duration=15)
+        s = req(plan_session()); req(s.plan)
+        try:
+            s.confirm_and_run(input.analyst(), background=True)
+            busy.set("Running engines"); start_polling(); bump()
+            ui.notification_show("Plan confirmed. Results and their explanation will appear automatically.", duration=6)
+        except Exception as exc:
+            ui.notification_show(f"Execution refused: {exc}", type="error", duration=12)
 
     @reactive.effect
     @reactive.event(input.explain_btn)
-    async def _explain():
+    def _explain():
+        if task_busy():
+            return
         s = req(plan_session()); req(s.record)
         try:
-            if isinstance(s.backend, _NullBackend):          # example plan: no agent was involved; use the backend chosen in the sidebar
-                s.backend = make_backend(input.backend())
-            s.explain_async()
+            s.explain(background=True)
             busy.set("Explaining results"); start_polling(); bump()
-            ui.notification_show("The agent is reading the results; the explanation appears below in about a minute.", duration=6)
-        except Exception as e:
-            ui.notification_show(f"Explanation not started: {e}", type="error", duration=12)
+        except Exception as exc:
+            ui.notification_show(f"Explanation not started: {exc}", type="error", duration=12)
+
+    seen = {"terminal": None}
 
     @reactive.effect
-    def _poll_explain():
+    def _poll_workflow():
         kick(); s = plan_session()
-        st = getattr(s, "explain_state", None) if s else None
-        if st is None:
+        if not s:
             return
-        if st["status"] == "running":
-            seen["explain"] = "running"
-            reactive.invalidate_later(5)
-            bump()
-        elif seen["explain"] == "running":
-            seen["explain"] = st["status"]
-            busy.set(""); bump()
-            if st["status"] != "done":
-                ui.notification_show(f"Explanation failed: {st.get('error')}", type="error", duration=15)
+        with reactive.isolate():
+            if s.record is not None and record_rv() is not s.record:
+                record_rv.set(s.record)
+        if s.busy:
+            busy.set(s.activity)
+            reactive.invalidate_later(1)
+        else:
+            busy.set("")
+            marker = (id(s), s.state.get("status"), s.error, len(s.state.get("trace", [])))
+            if seen["terminal"] != marker:
+                seen["terminal"] = marker
+                if s.error:
+                    ui.notification_show(f"Task stopped: {s.error}", type="error", duration=15)
+                elif s.state.get("status") == "needs_review":
+                    ui.notification_show("Plan ready for review. Confirm to run, or enter a correction.", duration=8)
+                elif s.state.get("status") == "complete":
+                    ui.notification_show("Results ready; explanation references verified.", duration=8)
+        bump()
 
     def _phase(s):
         """draft | confirmed | running | done | failed | none"""
@@ -582,7 +583,7 @@ def server(input, output, session):
             if ph == "none": return "active" if step == "draft" else "todo"
             return "done" if idx < cur or (idx == cur and ph == "done") else ("active" if idx == cur else "todo")
         steps = [("Plan drafted", st("draft")), ("Confirmed by the analyst", st("confirmed")), ("Engines running", st("running")), ("Results in", st("done")),
-                 ("Explained and checked", "done" if exp and exp.text else ("active" if ph == "done" else "todo"))]
+                 ("Explained and checked", "done" if exp and exp.verified else ("active" if ph == "done" else "todo"))]
         return ui.div(stepper(steps), style="margin:-.25rem 0 1rem")
 
     @render.ui
@@ -592,6 +593,8 @@ def server(input, output, session):
         if st and st["status"] == "running":
             rows = [ui.tags.li(ui.span(cid, class_="mono"), " ", pill(state.lower(), "info" if state in ("RUNNING", "DONE") else "muted")) for cid, state in st["latest"].items()] or [ui.tags.li("submitting…")]
             return callout(ui.p(ui.tags.b(f"Running since {st['started_at'][11:]}"), " — the page refreshes every 5 s; remote configurations queue on Rockfish."), ui.tags.ul(*rows, class_="small", style="margin:0"))
+        if s and s.error:
+            return callout(ui.p(s.error), kind="bad")
         if busy():
             return callout(ui.p(ui.tags.b(busy() + "…")))
         if not s or not s.plan:
@@ -634,9 +637,9 @@ def server(input, output, session):
             return empty("No agent activity yet", "Tool calls appear here as the agent reads the dataset and the register.")
         tr = s.traces[-1]
         items = [(c["name"] + ("" if c["ok"] else " — error"), "ok" if c["ok"] else "bad") for c in tr.tool_calls]
-        return ui.div(ui.div(pill(f"{tr.backend} / {tr.model}", "ink"), pill(f"{tr.turns} turns", "muted"), pill(f"{tr.duration_s}s", "muted"), (pill(f"${tr.cost_usd:.3f}", "muted") if tr.cost_usd else None), class_="chips", style="margin:0 0 .6rem"),
+        return ui.div(ui.div(pill(f"{tr.backend} / {tr.model}", "ink"), pill(f"{tr.turns} model calls", "muted"), pill(f"{tr.duration_s}s", "muted"), class_="chips", style="margin:0 0 .6rem"),
                       timeline(items) if items else ui.p("no tool calls", class_="meta"),
-                      (ui.p(tr.assistant_text[:1200], class_="meta", style="margin-top:.6rem") if tr.assistant_text else None),
+                      ui.p("Task files: ", s.state["workspace"], class_="meta") if s.state.get("workspace") else None,
                       (callout(ui.p(ui.tags.b("error: "), tr.error), kind="bad") if tr.error else None))
 
     @render.code
@@ -686,7 +689,7 @@ def server(input, output, session):
         title = lambda q: QUANTITY_LABELS[q][0].upper() + QUANTITY_LABELS[q][1:]
         return ui.div(
             _card("Explanation — written by the agent after the run; every number is filled in by the program from the results",
-                  ui.input_action_button("explain_btn", "Explain results", class_="btn-outline-primary btn-sm", style="width:max-content"), ui.output_ui("explanation_view")),
+                  ui.input_action_button("explain_btn", "Regenerate explanation", class_="btn-outline-primary btn-sm", style="width:max-content", disabled=bool(plan_session() and plan_session().busy)), ui.output_ui("explanation_view")),
             ui.layout_columns(_card(title(eff), ui.output_ui("rd_plot")), _card(title(ctrl), ui.output_ui("pc_plot")), col_widths=(6, 6)),
             ui.output_ui("surv_card"),
             _card("Borrowing weights", ui.output_ui("w_plot")),
@@ -702,15 +705,17 @@ def server(input, output, session):
         st = getattr(s, "explain_state", None); exp = getattr(s, "explanation", None)
         if st and st["status"] == "running":
             return ui.p(ui.span(class_="spinner-border spinner-border-sm", style="margin-right:.5rem"), "the agent is reading the results…", class_="meta", style="margin-top:.6rem")
+        if st and st["status"] == "failed" and not exp:
+            return callout(ui.p(st.get("error") or "Explanation failed; use Regenerate explanation to retry."), kind="bad")
         if not exp:
-            return ui.p("No explanation yet. Run a plan, then press the button; the agent writes references and the program fills in the numbers, with the definition of every weight and ESS.", class_="meta", style="margin-top:.6rem")
+            return ui.p("The explanation follows the engine run automatically. Every numeric reference is filled from the results.", class_="meta", style="margin-top:.6rem")
         if exp.text is None:
             return callout(ui.p(ui.tags.b("No explanation submitted. "), exp.trace.error or "the agent stopped before submit_explanation"), kind="bad")
         chk = exp.check or {}
         n_derived = len(chk.get("derived", []))
         badge = (pill(f"verified — {chk.get('numbers_checked', 0)} numbers filled in from the results by the program" + (f", {n_derived} of them derived (formula shown)" if n_derived else ""), "ok", dot=True)
                  if exp.verified else pill(f"UNVERIFIED — {', '.join(chk.get('unverified', []))}", "bad", dot=True))
-        meta = f"{exp.trace.backend} / {exp.trace.model} · {exp.attempts} submission(s) · {exp.trace.turns} turns · {exp.trace.duration_s}s · run {exp.run_id}"
+        meta = f"{exp.trace.backend} / {exp.trace.model} · {exp.attempts} submission(s) · {exp.trace.turns} model calls · {exp.trace.duration_s}s · run {exp.run_id}"
         return ui.div(ui.div(badge, class_="chips", style="margin:.6rem 0"), ui.div(ui.markdown(exp.text), class_="explain-text"), ui.p(meta, class_="meta"))
 
     def _endpoint():

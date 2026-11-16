@@ -1,6 +1,6 @@
 # ADR-001: Architecture of the dynamic borrowing dashboard
 
-Date: 2026-10-17. Status: accepted for the kickoff version.
+Date: 2026-10-17. Agent execution updated 2026-11-15 for the subscription workflow.
 
 ## Decisions
 
@@ -14,13 +14,21 @@ Date: 2026-10-17. Status: accepted for the kickoff version.
    (closed-form Beta) and the normalized power prior reduces to a one-dimensional integral over `a0`, which we evaluate by
    quadrature. These reference engines are the oracle of the numerical validation suite; package engines (BayesPPD, NPP,
    RBesT, SAMprior) are compared against them with prespecified tolerances.
-3. **The agent produces a plan, not numbers.** The planning agent has read-only tools (validate dataset, list compatible
-   methods, read method documentation, draft/validate plan). It must finish by calling `submit_plan` with a plan that
+3. **The agent produces a plan, not numbers.** LangChain `create_agent` owns model/tool loops for planning and explanation.
+   `SubscriptionChatModel` implements `BaseChatModel.bind_tools` over the subscription CLIs; the CLIs return structured
+   tool decisions and their native tools remain disabled. Agents choose statistical tools, inspect source/docs, create
+   and edit task workspace files, and call explicitly configured MCP tools. The planning agent calls `submit_plan` with a plan that
    validates against `plan.schema.json`. Execution is a deterministic Python function that refuses to run unless
    `plan.status == "confirmed"` and the dataset hash matches.
-4. **Two LLM backends behind one interface.** `ClaudeSDKBackend` (Claude Agent SDK, Opus 5.5, uses the developer's Claude
-   Code subscription login; used for development and benchmark runs) and `GeminiBackend` (google-genai; the end-user default).
-   Both see the same system prompt, tool definitions and plan schema; the orchestrator and gates are identical.
+   LangGraph still owns analyst review and checks the approved plan hash before dispatch. The standalone
+   `dynborrow.mcp.server` exposes registry discovery and validation; an explicitly host-bound confirmed plan enables
+   `run_approved_analysis`, using the same runner. No model-facing tool accepts an arbitrary approval.
+4. **LangGraph owns the task chain.** Codex and Claude Code CLI adapters use subscription authentication
+   and structured responses with native tools disabled. LangChain agents call the registered tools;
+   the outer graph pauses for analyst confirmation bound to the plan hash, executes through the existing
+   runner, and generate/verify explanation references. `WorkflowSession` runs the graph in background
+   workers and publishes results before explanation completes. Validation retries are bounded and
+   checkpoints are in memory. The previous Claude SDK and Gemini paths are retired.
 5. **Dashboard in Shiny for Python.** Same reactive model as R Shiny (familiar to the team), one Python process for UI,
    agent and orchestration; R is invoked per engine call.
 6. **Treatment-arm convention.** Borrowing concerns the control arm only. The treatment arm uses the same vague

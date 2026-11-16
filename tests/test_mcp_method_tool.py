@@ -2,12 +2,11 @@
 
 The saved run is examples/runs/rbest_as_placebo/rmap.* (RBesT ankylosing-spondylitis placebo data, register defaults,
 seed 20261020): a regression snapshot made by the same engine on 2026-10-19, not a round-2 validated run
-(codebase/methods/A5_rmap/runs/ has none yet). The call goes through the MCP handler Claude would call. Tolerances
+(codebase/methods/A5_rmap/runs/ has none yet). The call uses the shared per-method tool directly. Tolerances
 follow the source of each number: fields fixed by construction or computed in closed form must match exactly;
 MCMC-derived fields get Monte-Carlo-sized tolerances, because another machine or R build need not reproduce the Stan
 chains bit for bit (on the machine and versions that made the snapshot they do).
 """
-import asyncio
 import json
 
 import pytest
@@ -15,7 +14,6 @@ from jsonschema import Draft202012Validator
 
 from dynborrow import EXAMPLES_DIR
 from dynborrow.mcp import method_tools
-from dynborrow.mcp.sdk_server import sdk_tool
 
 SAVED = EXAMPLES_DIR / "runs" / "rbest_as_placebo"
 
@@ -66,11 +64,9 @@ def test_rmap_tool_gates_run_before_any_engine_call(tmp_path):
     assert set(prep["param_sources"].values()) == {"register_default"}
 
 
-def test_rmap_tool_replays_saved_run_through_mcp_handler(tmp_path):
+def test_rmap_tool_replays_saved_run_through_method_tool(tmp_path):
     args, saved = _saved_call()
-    resp = asyncio.run(sdk_tool(method_tools()["rmap_binary"], tmp_path).handler(args))
-    assert not resp.get("is_error"), resp["content"][0]["text"][:2000]
-    out = json.loads(resp["content"][0]["text"])
+    out = method_tools()["rmap_binary"].call(args, run_root=tmp_path)
     r = out["result"]
 
     # inputs reached the engine unchanged: no silent defaults, same data, same seed

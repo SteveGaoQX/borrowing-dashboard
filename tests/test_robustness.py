@@ -4,8 +4,7 @@ import subprocess
 
 import pytest
 
-from dynborrow.agent.backends.base import LLMBackend
-from dynborrow.agent.orchestrator import PlanningSession
+from dynborrow.agent.orchestrator import WorkflowSession
 from dynborrow.agent.tools import PlanningToolbox
 from dynborrow.engine import runner as R
 from dynborrow.engine.remote import RemoteExecutionError
@@ -83,17 +82,16 @@ def test_tool_exception_is_returned_to_the_agent(dataset, monkeypatch):
     assert tb.plan is None if hasattr(tb, "plan") else True
 
 
-class _OfflineBackend(LLMBackend):
-    name = "offline"
+class _OfflineAdapter:
+    provider = "offline"
     model = "none"
 
-    def run(self, system_prompt, user_message, toolbox, max_turns=16):
-        toolbox.dispatch("describe_dataset", {})
+    def generate(self, instructions, context, output_schema):
         raise ConnectionError("LLM endpoint unreachable")
 
 
 def test_backend_failure_yields_error_trace(dataset):
-    s = PlanningSession(dataset, _OfflineBackend())
+    s = WorkflowSession(dataset, _OfflineAdapter())
     res = s.draft("Compare no borrowing with full pooling.")
     assert res.plan is None and res.accepted is False
     assert "LLM endpoint unreachable" in res.trace.error
