@@ -8,6 +8,19 @@
     "survival",
     "binary"
   ],
+  "claims": [
+    {
+      "who": "Sijia",
+      "github": "ChesleaZ",
+      "endpoints": [
+        "survival"
+      ],
+      "task": "复现 Gao et al. (ICML 2025) Figure 1（survival，Settings One–Three，runs/4，500 次重复，已在 Harvard Cannon 跑完，结果见 runs/4/CHECK.md）；作者仓库快照进 codebase/packages",
+      "state": "待复核",
+      "recorded": "2026-11-16",
+      "where": "分支 sijia/B10-paper-reproduction"
+    }
+  ],
   "codebase_links": [
     {
       "name": "Gaochenyin/SelectiveIntegrative (srEC, srEC_Surv)",

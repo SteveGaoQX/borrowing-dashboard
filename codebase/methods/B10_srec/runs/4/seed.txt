@@ -1,0 +1,1 @@
+One seed per replicate: set.seed(100000 * setting + 1000 * (N0 / 50) + replicate), set before the data are generated (run_figure1.R). The truth uses set.seed(20261116) (summarise_figure1.R).
