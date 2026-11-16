@@ -1,0 +1,227 @@
+{
+  "source": "Gao, Yang, Shan, Ye, Lipkovich, Faries (ICML 2025), arXiv 2410.18409v2, Figure 2 (page 14): type I error, coverage probability and power of 95% Wald intervals, bootstrap SE with B = 50, 500 Monte Carlo replicates",
+  "read_by": "Sijia, by eye from the vector figure rendered at 400 dpi; reading error about +-0.02",
+  "note": "In every cell the plotted type I error equals 1 - coverage to within the reading error, so the paper's type I error is the rejection rate of H0: theta = true theta; power is for 'detecting theta > -0.3' (text, page 13)",
+  "N0": [
+    50,
+    100,
+    200,
+    300,
+    400
+  ],
+  "figure2": {
+    "setting1": {
+      "aipw": {
+        "type1": [
+          0.08,
+          0.05,
+          0.04,
+          0.04,
+          0.05
+        ],
+        "coverage": [
+          0.91,
+          0.945,
+          0.96,
+          0.96,
+          0.955
+        ],
+        "power": [
+          0.64,
+          0.86,
+          0.975,
+          0.96,
+          0.975
+        ]
+      },
+      "acw": {
+        "type1": [
+          0.07,
+          0.055,
+          0.03,
+          0.065,
+          0.045
+        ],
+        "coverage": [
+          0.92,
+          0.945,
+          0.975,
+          0.93,
+          0.955
+        ],
+        "power": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          0.99
+        ]
+      },
+      "adapt": {
+        "type1": [
+          0.06,
+          0.08,
+          0.01,
+          0.025,
+          0.045
+        ],
+        "coverage": [
+          0.935,
+          0.915,
+          0.985,
+          0.97,
+          0.955
+        ],
+        "power": [
+          0.765,
+          0.9,
+          0.975,
+          0.985,
+          0.985
+        ]
+      }
+    },
+    "setting2": {
+      "aipw": {
+        "type1": [
+          0.14,
+          0.13,
+          0.12,
+          0.03,
+          0.02
+        ],
+        "coverage": [
+          0.86,
+          0.87,
+          0.88,
+          0.97,
+          0.98
+        ],
+        "power": [
+          0.45,
+          0.56,
+          0.8,
+          0.85,
+          0.955
+        ]
+      },
+      "acw": {
+        "type1": [
+          0.935,
+          0.97,
+          0.96,
+          0.92,
+          0.9
+        ],
+        "coverage": [
+          0.065,
+          0.03,
+          0.04,
+          0.08,
+          0.1
+        ],
+        "power": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "adapt": {
+        "type1": [
+          0.15,
+          0.11,
+          0.12,
+          0.04,
+          0.03
+        ],
+        "coverage": [
+          0.85,
+          0.89,
+          0.88,
+          0.96,
+          0.97
+        ],
+        "power": [
+          0.415,
+          0.54,
+          0.74,
+          0.85,
+          0.95
+        ]
+      }
+    },
+    "setting3": {
+      "aipw": {
+        "type1": [
+          0.09,
+          0.055,
+          0.04,
+          0.055,
+          0.04
+        ],
+        "coverage": [
+          0.905,
+          0.945,
+          0.96,
+          0.945,
+          0.96
+        ],
+        "power": [
+          0.62,
+          0.83,
+          0.945,
+          0.99,
+          0.98
+        ]
+      },
+      "acw": {
+        "type1": [
+          0.295,
+          0.315,
+          0.18,
+          0.225,
+          0.175
+        ],
+        "coverage": [
+          0.7,
+          0.68,
+          0.815,
+          0.77,
+          0.82
+        ],
+        "power": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "adapt": {
+        "type1": [
+          0.08,
+          0.125,
+          0.05,
+          0.055,
+          0.06
+        ],
+        "coverage": [
+          0.92,
+          0.87,
+          0.945,
+          0.94,
+          0.94
+        ],
+        "power": [
+          0.715,
+          0.86,
+          0.945,
+          1.0,
+          0.98
+        ]
+      }
+    }
+  }
+}
