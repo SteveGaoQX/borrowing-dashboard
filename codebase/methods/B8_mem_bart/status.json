@@ -6,6 +6,19 @@
   "endpoints_in_scope": [
     "continuous"
   ],
+  "claims": [
+    {
+      "who": "Sijia",
+      "github": "ChesleaZ",
+      "endpoints": [
+        "continuous"
+      ],
+      "task": "复现 Boatman, Vock & Koopmeiners (2021) Figure 1（Simulation Part 1，三个场景，δ = −2.5…2.5，每点 1,000 次重复，runs/2，已在 Harvard Cannon 跑完，结果见 runs/2/CHECK.md）；作者模拟代码复制进 code/authors_sim",
+      "state": "待复核",
+      "recorded": "2026-11-16",
+      "where": "分支 sijia/B8-paper-reproduction"
+    }
+  ],
   "codebase_links": [
     {
       "name": "borrowr",
@@ -20,12 +33,12 @@
     {
       "name": "jeffrey-boatman/asymmetric-borrowing-simulation",
       "kind": "authors' scripts",
-      "version": "last push 2021-01-02",
+      "version": "commit f17300f (2020-02-27)",
       "url": "https://github.com/jeffrey-boatman/asymmetric-borrowing-simulation",
       "endpoints": [
         "continuous"
       ],
-      "note": "paper's simulation code (stated in arXiv 2003.09680); not cloned, content not inspected"
+      "note": "paper's simulation code; copied unedited into codebase/methods/B8_mem_bart/code/authors_sim (SOURCE.md); main_sim() drives runs/2"
     }
   ],
   "chosen": "borrowr",

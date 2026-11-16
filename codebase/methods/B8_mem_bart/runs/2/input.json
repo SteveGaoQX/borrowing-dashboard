@@ -1,0 +1,22 @@
+{
+  "source": "Boatman, Vock, Koopmeiners (2021), Section 3.1 (Simulation Part 1); the authors main_sim()",
+  "design": "primary and one supplemental source, n = 100 each; Pr(A = 1) = 0.5 marginally; primary Y = A + f(X) + e, supplemental Y = (1 + delta) A + f(X) + e, e ~ N(0, 1); PATE = 1",
+  "paper_scenarios": {
+    "1": "parallel linear response surfaces, X ~ N(0, 1), f(x) = x (code scenario 1)",
+    "2": "as 1 but X ~ N(3, 1) in the supplemental source (code scenario 3)",
+    "3": "non-linear response surfaces, f(x) = exp(x / a), different conditional variances of X (code scenario 4)"
+  },
+  "delta": [
+    -2.5,
+    -2,
+    -1.5,
+    -1,
+    -0.5,
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5
+  ]
+}

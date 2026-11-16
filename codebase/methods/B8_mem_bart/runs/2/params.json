@@ -1,0 +1,14 @@
+{
+  "replicates": 1000,
+  "ndpost": 100,
+  "sigma": 1,
+  "estimators": {
+    "BLM_NB": "Bayesian linear model, primary source only (nbblm)",
+    "BART": "BART MEM, Pr(Z = 1) = 1/2 (bart)",
+    "BART_r": "BART MEM, Pr(Z = 1) = (1/2)^r (bartp)",
+    "BLM": "Bayesian linear model MEM, Pr(Z = 1) = 1/2 (blm)",
+    "BLM_r": "Bayesian linear model MEM, model_prior = power (blmp)"
+  },
+  "metrics": "bias = mean(error), rmse = sqrt(mean(error^2)), weight = mean posterior weight of the borrowing MEM (as R/summary-main.R)",
+  "borrowr": "0.2.0 (CRAN); the paper used 0.1.1.9999"
+}

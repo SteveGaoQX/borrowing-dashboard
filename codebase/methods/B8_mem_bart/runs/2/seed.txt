@@ -1,0 +1,1 @@
+The authors seeded parallel RNG streams per server (clusterSetRNGStream), which cannot be recreated. run_figure1.R sets set.seed(1e6 * scenario + 1e4 * cell + replicate) before each replicate, so a cell gives the same numbers on any machine.
