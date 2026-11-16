@@ -1,4 +1,4 @@
-# A10 — LEAP: binary validation and survival source finding
+# A10 — LEAP: binary/continuous validation and survival source finding
 
 Submitted for maintainer review, 2026-11-16. Overall status: **partially validated**.
 
@@ -10,9 +10,10 @@ LEAP models historical subjects using latent classes; the exchangeable class sha
 |---|---|---|
 | Run unchanged native binary smoke | smoke_result.json | Completed; status `ok` |
 | Near-one LEAP versus full pooling; near-zero versus no borrowing | code/jiayue_validation/fits.csv and comparisons.csv | All six coefficient checks pass within three combined MCSE |
+| Run and validate continuous Gaussian LEAP | code/jiayue_validation/continuous_*.csv | Five fits; eight limit checks and eight independent-reference checks pass |
 | Obtain executable 2025 sLEAP code and compare with pwe.leap if runnable | code/jiayue_validation/survival_sources.csv | Executable source **not found in checked public sources**; comparison **not run**; further search deferred by user on 2026-11-16 |
 
-The publisher supplement was obtained; it contains PDF/TEX material only. This finding does not establish that author code does not exist. No formula-based replacement is presented as the authors’ code. Survival is not validated. Continuous/count, broader recovery simulations, paper-table reproduction, AFT/cure-PWE and platform integration were not performed by this submission.
+The publisher supplement was obtained; it contains PDF/TEX material only. This finding does not establish that author code does not exist. No formula-based replacement is presented as the authors’ code. Survival is not validated. Count, broader recovery simulations, paper-table reproduction, AFT/cure-PWE and platform integration are outside this submission.
 
 ## What the binary checks establish
 
@@ -21,6 +22,22 @@ The data reproduce the repository smoke DGP and random-number order: seed 202610
 The original short smoke uses two chains with 500 warmup and 500 sampling iterations per chain. Its R-hat warning is retained in the result; an extended run uses the same data/model/prior with four chains, 2000 warmup and 8000 sampling iterations, adapt_delta=.99 and depth limit 12. Extended diagnostics pass. Posterior gamma is not expected to equal the realized latent fraction exactly in one small sample; the observed treatment estimate is retained without tuning it toward its generating value.
 
 The limit fits use four chains, 2000 warmup and 4000 sampling iterations per chain, adapt_delta=.99 and depth limit 12. LEAP gamma bounds are [.999,1] and [0,.001]; reference models are `glm.pp(a0.vals=1)` and `glm.post`, with matching coefficient priors. Equal bounds at one are unsuitable for this package’s logit/truncated-Beta parameterization, so the requested bounded alternative is used. Tolerance is `3 * sqrt(MCSE_LEAP² + MCSE_reference²)` for intercept, treat and x, with selected-parameter R-hat <1.01 and bulk ESS >=400. These are relations between native models in the same package, not an independent implementation proof.
+
+## Continuous validation added 2026-11-16
+
+A separate Gaussian example uses seed 20261116, current 50 control plus 50 treated, 200 historical controls, x~N(0,1), mean -1+.8*x+.5*treat, response SD 1, and a simulated 30% historical intercept shift of +2. The realized data and class indicators are saved once in `continuous_input.csv`. These are local validation data, not a paper-table reproduction or a 200-replicate recovery experiment.
+
+Five native fits are each recorded in one row of `continuous_fits.csv`: unrestricted LEAP, near-one LEAP, near-zero LEAP, full pooling and no borrowing. All use Gaussian identity link, beta~N(0,10²), variance phi~half-Normal(0,10), four chains, 2000 warmup and 4000 sampling iterations per chain, adapt_delta=.99, and depth limit 12. The package's dispersion parameter is **variance**, not residual SD. Bounds and seeds are in the table. All five final native fits pass convergence and sampler criteria. The unrestricted posterior gamma and treatment estimate are reported as obtained; a single fitted example does not certify parameter recovery.
+
+Eight limit checks compare intercept, treatment, x and variance using three combined MCSE. An independent reference integrates beta analytically under its proper normal prior, then integrates log(phi) by deterministic one-dimensional quadrature with the half-normal prior on phi and the change-of-variable Jacobian. Eight additional checks compare native full-pooling/no-borrowing posterior means against this reference, using three native MCSE plus a numerical-integration allowance. `continuous_quadrature.csv` records reference means and stability under two integration tolerances; `continuous_comparisons.csv` records all 16 checks. The reference independently checks the regression models anchoring the LEAP limits; it is not a second unrestricted-mixture implementation.
+
+Four transient zero-scale candidate rejections were reported across the unrestricted, near-zero and full-pooling fits; the counts are recorded per fit and final diagnostics pass. These messages are documented rather than submitted as logs. Raw chains and logs remain local. Exact numbers and durations are retained in the table rather than duplicated here.
+
+Fresh continuous sampling and reference calculation, with the pinned installed dependencies and an empty output directory:
+
+```sh
+Rscript codebase/methods/A10_leap/code/jiayue_validation/run_continuous.R /absolute/path/to/new-continuous-output
+```
 
 ## Inspect or reproduce
 
@@ -42,6 +59,6 @@ The runner calls native package functions and captures diagnostics at the draw-r
 
 `input.csv` stores data once. `fits.csv` records each execution/repetition in one row: five initial fits, their five diagnostic replays, one extended fit and the unchanged repository smoke. Identical posterior summaries in diagnostic replays reference the initial fit ID; the original repository smoke row references the required `smoke_result.json`. `comparisons.csv` references fit IDs instead of duplicating posterior means. Missing diagnostics on initial executions are explicit; captured replay diagnostics and exact-draw agreement are recorded separately. All reported elapsed times are wall times in seconds.
 
-All newly submitted numerical evidence uses tables, with no per-fit folders. Existing repository files and installed package sources are referenced by path and commit/version in `code/SOURCE.md`. Raw chains, redundant formats, intermediate versions, caches and logs remain local and are excluded from GitHub. Accordingly, the saved audit verifies retained summaries and arithmetic; it does not independently recompute posterior diagnostics from raw chains. Fresh sampling is provided for that purpose.
+The continuous tables use the same row-per-fit convention and have no per-fit output folders. All newly submitted numerical evidence uses tables, with no per-fit folders. Existing repository files and installed package sources are referenced by path and commit/version in `code/SOURCE.md`. Raw chains, redundant formats, intermediate versions, caches and logs remain local and are excluded from GitHub. Accordingly, the saved audit verifies retained summaries and arithmetic; it does not independently recompute posterior diagnostics from raw chains. Fresh sampling is provided for that purpose.
 
 `MANIFEST_SHA256.json` covers immutable evidence and the audit/runner only. It excludes **every README.md and status.json**, including future metadata edits, and itself. Audit output is printed, not committed as another result file. All changes are under A10; the src maintainer owns the separate platform boundary/registration task.

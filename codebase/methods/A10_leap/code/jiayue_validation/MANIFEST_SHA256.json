@@ -1,11 +1,16 @@
 {
-  "code/SOURCE.md": "ecd3879329b2fab1ddfcad2cb92ec55d0ff4ba72c05e99bbb06191bb12834a94",
+  "code/SOURCE.md": "57b5ac069c049c765c7b22728e632fd7bdeeb3bd84df837e6c198e9495046103",
   "code/jiayue_validation/comparisons.csv": "8b75b98838dac10989613cc6781fa832c48158849197421bc26b58dcbb690810",
-  "code/jiayue_validation/environment.json": "20a6b93ea43b74a7cbeb7b2cc06b25da9ed06993bf3ff67b15d969bf479ed076",
+  "code/jiayue_validation/continuous_comparisons.csv": "68c739eaf5065207ca86edca6187d8102f5fdc71e339613f60c21584099ed8bb",
+  "code/jiayue_validation/continuous_fits.csv": "42154655a55a4c600ccc226a40b1b274fd7ea1f1b97e5412fd6cef637769cdb3",
+  "code/jiayue_validation/continuous_input.csv": "299522e61420ee1cf24fc238336220379673de27cecdf97d2c66a72c15728cee",
+  "code/jiayue_validation/continuous_quadrature.csv": "d1a770628479889a91732e4aacfd22a47a614ef0714108a15914ed26af2db7d8",
+  "code/jiayue_validation/environment.json": "ba6925726831b100afd15283b24e5f909016b9ec595b2e44fe1be2e163ae675a",
   "code/jiayue_validation/fits.csv": "2640b9339f15e5258cc7c7048e100fbf4d44501da1c00141671cf0d3d5ed88b4",
   "code/jiayue_validation/input.csv": "2791013c8b9edcbbe9a3b9b652e40c616cde1f5b4c3204184dd91830b6a586ea",
   "code/jiayue_validation/run.R": "fb287b764887b6c9873a1dda2f8f7d1eb44f64e90309ce69ffa330258ce214b2",
+  "code/jiayue_validation/run_continuous.R": "2b1e086de9c2a1ca79eb186a38b5cf836317de34b77dc337d54da29e8038a57c",
   "code/jiayue_validation/survival_sources.csv": "5265e118b6b06adf9738053c1019d8c2376e1904794827ed05f924ed74b7f467",
-  "code/jiayue_validation/verify.py": "248ca669c847748981d6eb8347823ff5790b43782dd9208c2b328cc6eec88d31",
+  "code/jiayue_validation/verify.py": "b7c516f02e1b6b403bc93fcd184c3406c4c7250849acbbab6e7095ea0830a732",
   "smoke_result.json": "855f461d43cd1cf220a6a6a62a7d953c7bf34afa9eb856d28e5e1c8ad4613e8e"
 }

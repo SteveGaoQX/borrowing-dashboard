@@ -34,7 +34,7 @@
     }
   ],
   "chosen": "hdbayes::glm.leap",
-  "chosen_reason": "Author implementation hdbayes 0.2.0, glm.leap, executed with CmdStan 2.40.0. Binary execution and bounded-limit checks are complete. The 2025 publisher supplement was obtained, but executable sLEAP code was not found in the checked sources. Platform registration is owned by the src maintainer and is unchanged.",
+  "chosen_reason": "Author implementation hdbayes 0.2.0, glm.leap, executed with CmdStan 2.40.0. Binary execution/bounded-limit checks and continuous Gaussian execution/limit/independent-reference checks are complete. The 2025 publisher supplement was obtained, but executable sLEAP code was not found in the checked sources. Platform registration is owned by the src maintainer and is unchanged.",
   "local_status": "saved",
   "local_path": "codebase/packages/hdbayes",
   "confirm_status": "codebase confirmed",
@@ -47,12 +47,12 @@
     "summary": "Unchanged repository smoke script ran successfully; numerical results are stored once in smoke_result.json. The short run is an execution check; separate extended diagnostics and bounded-limit checks are in code/jiayue_validation/fits.csv and comparisons.csv."
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "Requested native binary smoke and six bounded-limit coefficient comparisons completed; saved table audit passes. See smoke_result.json and code/jiayue_validation/{fits,comparisons}.csv for numbers, elapsed times and diagnostics. Survival executable source not found in checked sources; comparison not run. Continuous/count not run.",
+  "validation_evidence": "Requested native binary smoke and six bounded-limit coefficient comparisons completed; saved table audit passes. See smoke_result.json and code/jiayue_validation/{fits,comparisons}.csv for numbers, elapsed times and diagnostics. Survival executable source not found in checked sources; comparison not run. Count not validated by this submission. Continuous Gaussian extension: five native fits, 8/8 borrowing-limit and 8/8 independent quadrature checks pass; see code/jiayue_validation/continuous_*.csv.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "No-covariate Bernoulli identifiability restriction remains. Requested native smoke and bounded-limit checks complete; original short-smoke R-hat warning retained with clean extended run. No broader recovery/paper reproduction claim.",
-    "continuous": "Supported by hdbayes; not run or validated in this submission. Outside the requested checks.",
+    "continuous": "Requested local Gaussian execution and numerical checks complete; broader recovery studies and paper-table reproduction not performed.",
     "survival": "Executable sLEAP source not found in checked public sources; comparison with pwe.leap not run. Further search deferred at user request on 2026-11-16."
   },
   "todos": {
@@ -64,10 +64,10 @@
     "general": []
   },
   "updated": "2026-11-16",
-  "updated_by": "Jiayue: final English review bundle; binary checks complete; survival executable source not found in checked sources and further search deferred by user; platform registration unchanged",
+  "updated_by": "Jiayue: native binary and continuous checks, independent Gaussian reference, compact tables; survival source search deferred; platform registration unchanged",
   "validation_by_endpoint": {
     "binary": "validated (check), specified smoke and near-boundary relations only: unchanged native smoke status ok; 6/6 coefficient comparisons within 3 combined MCSE; extended convergence check passed. No recovery simulation or paper-table claim.",
-    "continuous": "not run: hdbayes",
+    "continuous": "validated (check): Gaussian native LEAP execution; 8/8 bounded-limit coefficient/variance comparisons and 8/8 independent Gaussian-regression quadrature comparisons passed. Five fits pass recorded convergence/sampler criteria. No broader recovery or paper-table reproduction claim.",
     "survival": "Executable sLEAP source not found in checked public sources; comparison with pwe.leap not run. Further search deferred at user request on 2026-11-16."
   },
   "own_project_summary": "",
@@ -86,9 +86,10 @@
       "github": "zjy3535",
       "endpoints": [
         "binary",
+        "continuous",
         "survival"
       ],
-      "task": "Native LEAP binary smoke and borrowing-limit validation; record unsuccessful executable sLEAP source search",
+      "task": "Native LEAP binary/continuous numerical validation and survival executable-source finding",
       "state": "待复核",
       "recorded": "2026-11-16",
       "where": "branch jiayue/A10-leap-validation",
