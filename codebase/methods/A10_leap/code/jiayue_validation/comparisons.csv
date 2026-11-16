@@ -1,0 +1,7 @@
+leap_fit,reference_fit,coefficient,difference,tolerance,pass_check
+gamma_near_one,pooling,intercept,-0.000989990755226988,0.00509200349935458,true
+gamma_near_one,pooling,treat,-0.000884999644598233,0.0161892387639024,true
+gamma_near_one,pooling,x,0.000215631265150007,0.00478648202148381,true
+gamma_near_zero,no_borrow,intercept,-0.00671971137604396,0.0189674985064211,true
+gamma_near_zero,no_borrow,treat,0.000573012977308718,0.0285234328751423,true
+gamma_near_zero,no_borrow,x,0.00457439217722877,0.0132703082368221,true
