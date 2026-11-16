@@ -1,0 +1,12 @@
+{
+  "endpoint": "binary",
+  "current_control": {
+    "x": 24,
+    "n": 30
+  },
+  "historical_control": {
+    "x": 20,
+    "n": 80
+  },
+  "description": "binary, prior-data conflict (smoke test case 2)"
+}

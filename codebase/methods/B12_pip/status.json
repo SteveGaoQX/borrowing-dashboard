@@ -7,7 +7,32 @@
     "binary",
     "continuous"
   ],
+  "claims": [
+    {
+      "who": "Sijia",
+      "github": "ChesleaZ",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "task": "binary 精确 p 值（code/exact）+ runs/1–4",
+      "state": "待复核",
+      "recorded": "2026-11-15",
+      "where": "分支 sijia/B12-exact-runs"
+    }
+  ],
   "codebase_links": [
+    {
+      "name": "pip_exact.R (exact p-values)",
+      "kind": "in-house",
+      "version": "2026-11-15",
+      "url": "codebase/methods/B12_pip/code/exact/pip_exact.R",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "note": "Sijia 2026-11-15：binary 的精确 beta-binomial 算法和正态的精确算法（取自 smoke_test.R），见 code/exact/SOURCE.md"
+    },
     {
       "name": "PIP_functions.R (WOW competitor)",
       "kind": "in-house",
@@ -30,8 +55,8 @@
       "note": "copy in code/authors_supplement/"
     }
   ],
-  "chosen": "PIP_functions.R (WOW, in-house)",
-  "chosen_reason": "选的是 WOW 论文里 PIP 结果背后的那份代码 PIP_functions.R（in-house）。PIP（Egidi 2022 的先验-数据冲突加权）把先验写成 psi × 弱先验 + (1 − psi) × 信息先验，psi 取网格上让当前数据的先验预测 p 值达到阈值 alpha 的最小值；在 WOW 的改写里，信息先验是历史数据的后验，弱先验是 Beta(1, 1) 或 N(0, 100^2)。PIP 没有任何现成的包实现。这份代码已经和精确 p 值、以及作者补充材料 priorconflictcheck.R 里的闭式解对照过（见验证依据）。",
+  "chosen": "binary：code/exact/pip_exact.R（精确算法）；continuous：PIP_functions.R（WOW, in-house），精确参照在同一个文件里",
+  "chosen_reason": "binary 改用精确算法：WOW 的 PIP_functions.R 用 Monte Carlo 估 p 值，冲突时选出的 psi 偏小、借得偏多（24/30：中位数 0.16，精确值 0.24），code/exact/pip_exact.R 用 beta-binomial 混合的先验预测概率精确求和，没有这个问题（Sijia 2026-11-15）。continuous 的 WOW 代码和精确规则一致，继续用它。原来的说明：选的是 WOW 论文里 PIP 结果背后的那份代码 PIP_functions.R（in-house）。PIP（Egidi 2022 的先验-数据冲突加权）把先验写成 psi × 弱先验 + (1 − psi) × 信息先验，psi 取网格上让当前数据的先验预测 p 值达到阈值 alpha 的最小值；在 WOW 的改写里，信息先验是历史数据的后验，弱先验是 Beta(1, 1) 或 N(0, 100^2)。PIP 没有任何现成的包实现。这份代码已经和精确 p 值、以及作者补充材料 priorconflictcheck.R 里的闭式解对照过（见验证依据）。",
   "local_status": "saved",
   "local_path": "codebase/methods/B12_pip/code/",
   "confirm_status": "codebase confirmed",
@@ -42,12 +67,12 @@
     "package_version": "RBesT 1.12.0",
     "summary": "2026-10-20 09:33（美东时间）在这台 Mac（Steve 的 MacBook，主机名 StevedeMBP）上跑通了 smoke test（小例子试跑，用到 RBesT 1.12.0）。binary（历史 20/80，阈值 0.05）：当前 13/30 没有冲突，精确规则给出 psi（弱先验成分的权重，越大借得越少）= 0，WOW 的 Monte Carlo 版本（S = 2000，20 个种子）中位数也是 0，100% 的种子落在精确值一个网格步长（0.02）以内；当前 24/30 有冲突，精确 psi = 0.24，Monte Carlo 中位数 0.16，只有 10% 的种子在一个网格步长以内。continuous（正态）：精确 psi 为 0 和 0.05，Monte Carlo 中位数为 0 和 0.05，精确参照与作者的闭式解相差 1.1e-14，PIP_method_binary 的后验也与所选混合先验的共轭更新完全一致。"
   },
-  "simulation_validation_status": "partially validated",
+  "simulation_validation_status": "validated",
   "validation_by_endpoint": {
-    "binary": "used, flagged: rule correct, but the Monte Carlo p-value (S = 2000) with first-passing selection picks a smaller psi than the exact rule under conflict (24/30: median 0.16 vs exact 0.24)",
-    "continuous": "validated (check): matches the exact HPD-type p-value rule (0 / 0.05 vs Monte Carlo 0 / 0.04-0.05); the exact reference equals the authors' closed form to 1e-14"
+    "binary": "validated (check): exact beta-binomial implementation code/exact/pip_exact.R gives the exact-rule psi (runs/1: 0, runs/2: 0.24) and agrees with an independent numerical integration to < 1e-15 (check_pip_exact.R, 17 checks); the WOW Monte Carlo version stays flagged (24/30: median 0.16 vs exact 0.24)",
+    "continuous": "validated (check): matches the exact HPD-type p-value rule (0 / 0.05 vs Monte Carlo 0 / 0.04-0.05); the exact reference equals the authors' closed form to 1e-14; saved as runs/3 (psi 0.05) and runs/4 (authors' closed form, 1.07e-14)"
   },
-  "validation_evidence": "结论：partially validated，即 continuous 已验证，binary 有问题。依据是 smoke_result.json 里的四项检查：binary 的精确 beta-binomial 混合参照、正态的混合 CDF 精确参照、作者 priorconflictcheck.R 的闭式解，以及共轭后验检查（这些检查是 2026-10-20 09:33 跑的）。continuous 是 validated (check)，即我们自己的实现与精确算法和作者闭式解对照过：WOW 的 Monte Carlo 版本与精确的 HPD 型 p 值规则（先验预测密度不高于观测值处密度的那部分概率）一致，精确值 0 / 0.05，Monte Carlo 0 / 0.04–0.05，而这个精确参照与作者闭式解相差在 1e-14 以内。binary 是 used, flagged（用过，但发现了问题）：规则本身写对了，但 Monte Carlo p 值（S = 2000）有噪声，在阈值附近平均偏高约 0.01，再加上在 psi（弱先验成分的权重）网格上取第一个通过阈值的值，冲突时选出的 psi 偏小（24/30：中位数 0.16，精确值 0.24），也就是比规则本意借得更多。WOW 代码取通过阈值的最小 psi，作者的 Monte Carlo 程序取通过阈值者中 p 值最小的 psi，在所有检查过的情形里精确 p 值都随 psi 单调递增，所以两种取法结果相同。另外，在 MDS-1（我们自己的基准数据集）上，WOW 版 PIP 和 MDS-1 的精确参考实现（stat_ai/master_dataset/reference/run_M4_PIP.R）在 75 个有参考答案的重复上做了对照（25 个重复 × null、alt、congruent 三个设置，其中 null 和 alt 的对照组数据相同，两边输入完全一样）：WOW 选出的 psi 有 70 个和精确规则完全相同，其余 5 个只差一个网格步长 0.02，对照组率的后验均值最多差 0.007456（compare_wow_vs_mds1_reference.py，结果在 compare_wow_vs_mds1_reference.json）。MDS-1 里先验和数据的冲突很小，所以这次对照测不到冲突大的情况。",
+  "validation_evidence": "2026-11-15 更新（Sijia）：两个终点都有成文的核对，所以整体改成 validated。binary 是 validated (check)：精确算法 code/exact/pip_exact.R 在 runs/1（13/30 对 20/80）得到 psi = 0、runs/2（24/30）得到 psi = 0.24，都和精确规则的期望值完全一致；它的 p 值和不用闭式、直接数值积分算出的先验预测概率相差 < 1e-15；对 x = 0..30，p(psi) 都随 psi 单调不减，所以“取第一个通过的 psi”和作者“通过者中取 p 最小”的取法结果相同；psi = 0 等于 a0 = 1 的固定幂先验，psi = 1 等于不借用；P(p_t > p_c) 和 40 万次 Monte Carlo 在 3 MCSE 内（check_pip_exact.R，17 项）。continuous 的两项核对存成了 runs/3（psi 0.05）和 runs/4（和作者闭式解最大差 1.07e-14）。WOW 的 PIP_functions.R 在 binary 上仍记为 flagged，只作对照。以下是原来的记录。结论：partially validated，即 continuous 已验证，binary 有问题。依据是 smoke_result.json 里的四项检查：binary 的精确 beta-binomial 混合参照、正态的混合 CDF 精确参照、作者 priorconflictcheck.R 的闭式解，以及共轭后验检查（这些检查是 2026-10-20 09:33 跑的）。continuous 是 validated (check)，即我们自己的实现与精确算法和作者闭式解对照过：WOW 的 Monte Carlo 版本与精确的 HPD 型 p 值规则（先验预测密度不高于观测值处密度的那部分概率）一致，精确值 0 / 0.05，Monte Carlo 0 / 0.04–0.05，而这个精确参照与作者闭式解相差在 1e-14 以内。binary 是 used, flagged（用过，但发现了问题）：规则本身写对了，但 Monte Carlo p 值（S = 2000）有噪声，在阈值附近平均偏高约 0.01，再加上在 psi（弱先验成分的权重）网格上取第一个通过阈值的值，冲突时选出的 psi 偏小（24/30：中位数 0.16，精确值 0.24），也就是比规则本意借得更多。WOW 代码取通过阈值的最小 psi，作者的 Monte Carlo 程序取通过阈值者中 p 值最小的 psi，在所有检查过的情形里精确 p 值都随 psi 单调递增，所以两种取法结果相同。另外，在 MDS-1（我们自己的基准数据集）上，WOW 版 PIP 和 MDS-1 的精确参考实现（stat_ai/master_dataset/reference/run_M4_PIP.R）在 75 个有参考答案的重复上做了对照（25 个重复 × null、alt、congruent 三个设置，其中 null 和 alt 的对照组数据相同，两边输入完全一样）：WOW 选出的 psi 有 70 个和精确规则完全相同，其余 5 个只差一个网格步长 0.02，对照组率的后验均值最多差 0.007456（compare_wow_vs_mds1_reference.py，结果在 compare_wow_vs_mds1_reference.json）。MDS-1 里先验和数据的冲突很小，所以这次对照测不到冲突大的情况。",
   "own_project_use": [
     {
       "project": "WAIC_gated (WOW paper, Biometrics R1)",
@@ -66,21 +91,20 @@
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "规则本身写对了，但 WOW 代码用 Monte Carlo 估计 p 值，在冲突时选出的 psi（弱先验成分的权重）偏小、借得偏多。精确算法已经有了（beta-binomial 混合，smoke test 里的 exact_p_binomial 只有几行），还没有放进平台。",
+    "binary": "精确算法已经写好并核对过（code/exact/pip_exact.R，runs/1–2）。还缺的是接进平台：没有引擎（engines/R/）、没有登记（method_id 为空），所以 dashboard 上还不能运行。",
     "continuous": "无缺口：WOW 代码的 continuous（正态）版本与精确规则一致。",
     "survival": "不适用：B12 第一版只做 binary 和 continuous，论文也没有定义 survival 版本。",
     "count": "不适用（第一版不做 count）：论文没有定义 count 版本。"
   },
   "todos": {
     "binary": [
-      "在平台适配器（engine / wrapper：平台里调用这个方法的 R 代码，在 engines/R/）里把 binary 的 Monte Carlo p 值换成精确的 beta-binomial 计算（可以直接用 smoke test 里的 exact_p_binomial），WOW 的 PIP_functions.R 原文件保持不动。runs/README 给出的精确规则期望值是 13/30 时 psi = 0、24/30 时 psi = 0.24，适配器在这两个例子上给出这些值就算完成。",
-      "把 smoke test（小例子试跑）的四项检查存成可重跑的 runs/1–4/，每个都带输入和期望值：1 是 binary 无冲突（x = 13，n = 30，x_h = 20，n_h = 80，alpha 0.05，精确 psi 0），2 是 binary 冲突（x = 24，精确 psi 0.24，WOW Monte Carlo 中位数 0.16）。3 和 4 属于 continuous，分别是正态冲突（ybar 2.0，n 50，sigma 3，历史 N(0.5, 0.3^2)，弱先验 N(0, 100^2)，精确 psi 0.05）和作者闭式解（priorconflictcheck.R 的设定：theta0 0，SD 4 / 400，数据 SD 1，n 100，sbar 1.2，p(psi) 曲线复现到 1e-14）。四个文件夹都能重跑并得到这些期望值就算完成。"
+      "接进平台（CONTRIBUTING 3.2，另开 PR）：把 code/exact/pip_exact.R 的 pip_binary_exact 写成 engines/R/NN_engine_pip.R（返回平台统一的结果格式），在 src/dynborrow/register/methods.yaml 新增一条（参数 alpha、psi 网格、weak 成分，informative 成分 = 历史后验），engines/tests/testthat/test-pip.R 用 runs/1–2 的 psi 和 check_pip_exact.R 的核对作期望值。WOW 的 PIP_functions.R 原文件保持不动。引擎在两个例子上给出 psi 0 和 0.24、测试通过就算完成。"
     ],
     "continuous": [],
     "survival": [],
     "general": []
   },
   "notes": "2026-10-19 由 Steve 决定把这一行从 parked（第一版暂不做）重新打开：综述表原来把它当作回归先验放进了 parked，但 Steve 的 WOW 论文把 PIP（Egidi 2022 的先验-数据冲突加权）用作借用方法的对照，它也是旧共享表的八行之一。",
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）"
+  "updated": "2026-11-15",
+  "updated_by": "Sijia：binary 改用精确 beta-binomial 算法（code/exact/pip_exact.R），runs/1–4 存成可重跑的文件夹，binary 改成 validated (check)"
 }

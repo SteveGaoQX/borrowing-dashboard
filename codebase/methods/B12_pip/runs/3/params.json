@@ -1,0 +1,10 @@
+{
+  "alpha": 0.05,
+  "psi_grid": {
+    "from": 0,
+    "to": 1,
+    "by": 0.01
+  },
+  "p_value": "exact HPD type for the two-normal prior predictive (root finding + mixture CDF)",
+  "selection": "smallest psi on the grid with p >= alpha"
+}

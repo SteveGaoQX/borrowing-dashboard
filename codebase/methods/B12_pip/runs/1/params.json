@@ -1,0 +1,15 @@
+{
+  "alpha": 0.05,
+  "psi_grid": {
+    "from": 0,
+    "to": 1,
+    "by": 0.02
+  },
+  "informative_component": "Beta(1 + x_h, 1 + n_h - x_h)",
+  "weak_component": [
+    1,
+    1
+  ],
+  "p_value": "exact beta-binomial mixture, HPD type (mass of outcomes no more likely than the observed one)",
+  "selection": "smallest psi on the grid with p >= alpha"
+}

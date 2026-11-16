@@ -1,0 +1,1 @@
+No random numbers: every quantity here is computed exactly (beta-binomial pmf, normal CDF and root finding). A seed is not needed.

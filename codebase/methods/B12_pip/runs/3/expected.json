@@ -1,0 +1,7 @@
+{
+  "psi": 0.05,
+  "tolerance": {
+    "psi": 0
+  },
+  "source": "runs/README.md case 3; smoke_result.json (Steve, 2026-10-20): exact rule psi 0.05, WOW Monte Carlo median 0.05"
+}

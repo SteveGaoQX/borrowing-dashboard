@@ -1,0 +1,15 @@
+{
+  "endpoint": "continuous",
+  "ybar": 2.0,
+  "n": 50,
+  "sigma": 3,
+  "historical": {
+    "mean": 0.5,
+    "se": 0.3
+  },
+  "weak": {
+    "mean": 0,
+    "sd": 100
+  },
+  "description": "normal, prior-data conflict (smoke test case 2 of the normal part)"
+}

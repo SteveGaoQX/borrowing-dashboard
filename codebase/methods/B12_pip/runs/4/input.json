@@ -1,0 +1,10 @@
+{
+  "endpoint": "continuous",
+  "sbar": 1.2,
+  "n": 100,
+  "data_sd": 1,
+  "theta0": 0,
+  "sigmap": 4,
+  "sigmaq": 400,
+  "description": "setting of the authors priorconflictcheck.R (Egidi et al. 2022 supplement), common prior mean"
+}

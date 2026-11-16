@@ -1,0 +1,12 @@
+{
+  "psi": 0,
+  "tolerance": {
+    "psi": 0
+  },
+  "source": "runs/README.md case 1; smoke_result.json (Steve, 2026-10-20 09:33): exact rule psi 0",
+  "wow_monte_carlo": {
+    "psi_median_over_20_seeds": 0,
+    "S": 2000,
+    "note": "reference only, not rerun here (needs RBesT)"
+  }
+}

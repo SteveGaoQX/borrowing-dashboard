@@ -1,0 +1,8 @@
+{
+  "max_abs_diff": 0,
+  "tolerance": {
+    "max_abs_diff": 1e-10
+  },
+  "source": "runs/README.md case 4: the authors closed form; smoke_result.json reported 1.1e-14",
+  "note": "expected curve is recomputed from the authors formula inside run.R (closed form, deterministic)"
+}

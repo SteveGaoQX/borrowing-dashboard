@@ -1,0 +1,8 @@
+{
+  "psi_grid": {
+    "from": 0,
+    "to": 1,
+    "by": 0.01
+  },
+  "compared": "p(psi) from pip_normal_pvalue vs the authors closed form 2*(1 - psi*Phi(|sbar-theta0|/sqrt(sigmaq^2+1/n)) - (1-psi)*Phi(|sbar-theta0|/sqrt(sigmap^2+1/n)))"
+}
