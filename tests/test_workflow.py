@@ -312,3 +312,38 @@ def test_plan_records_the_model_that_drafted_it(dataset, execute):
     assert state["plan"]["agent"]["model"] == "claude-opus-5-5" and state["plan"]["agent"]["effort"] == "high"
     _, _, state = start(dataset, FakeAdapter())
     assert state["plan"]["agent"]["model"] == "test" and "effort" not in state["plan"]["agent"]
+
+
+def test_failed_results_never_become_references(dataset, execute):
+    # a result that failed the result-schema check keeps its (rejected) estimates; they must not be quotable
+    adapter = FakeAdapter(texts=["FULL_POOL control estimate is {{configurations/full_pool/estimates/p_control/point}}."])
+    graph, config, _ = start(dataset, adapter)
+    original = execute.side_effect
+
+    def run(plan, dataset, **kwargs):
+        record = original(plan, dataset, **kwargs)
+        rejected = dict(record.results[1], status="failed", error="result failed schema validation: test")
+        record.results[1] = rejected
+        return record
+    execute.side_effect = run
+    state = approve(graph, config)
+    assert state["explanation_attempts"] == 2 and state["explanation"]["check"]["verified"]
+    assert "full_pool/estimates" not in state["explanation"]["text"]
+
+
+def test_corrections_reach_the_explanation(dataset, execute):
+    adapter = FakeAdapter(plans=[missing_plan(dataset)])
+    graph, config, _ = start(dataset, adapter)
+    graph.invoke(Command(resume={"correction": "Explain the results in Chinese"}), config)
+    assert approve(graph, config)["status"] == "complete"
+    assert adapter.contexts[-1]["corrections"] == ["Explain the results in Chinese"]
+
+
+def test_format_retries_stay_within_the_call_budget(dataset, execute):
+    class Sloppy(FakeAdapter):
+        def generate(self, instructions, context, output_schema):
+            return AdapterResult(self.provider, status="ok", data={"content": "", "tool_calls": [
+                {"name": "submit_plan", "arguments_json": "{not json"}]})
+    _, _, state = start(dataset, Sloppy(), max_model_calls=1)
+    assert state["status"] == "failed" and "not valid JSON" in state["error"]
+    assert state["trace"][0]["model_calls"] == 1

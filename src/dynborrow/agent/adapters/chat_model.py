@@ -20,6 +20,7 @@ from pydantic import Field
 class SubscriptionChatModel(BaseChatModel):
     adapter: Any = Field(exclude=True)
     records: list[dict] = Field(default_factory=list, exclude=True)
+    max_calls: int | None = Field(default=None, exclude=True)   # the stage's model-call budget, retries included
 
     @property
     def _llm_type(self) -> str:
@@ -77,7 +78,7 @@ class SubscriptionChatModel(BaseChatModel):
                 calls = _tool_calls(result.data, names)
                 break
             except (ValueError, TypeError) as exc:
-                if attempt == FORMAT_RETRIES:
+                if attempt == FORMAT_RETRIES or (self.max_calls is not None and len(self.records) >= self.max_calls):
                     raise
                 context = {**context, "format_error": (
                     f"Your previous reply could not be used: {exc}. Reply again with the same decision; "

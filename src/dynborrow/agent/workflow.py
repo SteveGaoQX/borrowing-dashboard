@@ -241,11 +241,17 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         return {"record": record, "status": "executed", "warning": warning, "feedback": None, "previous_output": None}
 
     def explain(state: WorkflowState) -> dict:
-        box = ExplanationToolbox(state["plan"], state["record"]["results"], dataset, register,
-                                 max_attempts=max_attempts)
-        failed = [{"config_id": r["config_id"], "method_id": r.get("method_id")}
-                  for r in state["record"]["results"] if r.get("status") != "ok"]
-        context = {"request": state.get("request", state["plan"]["request"]["text"])}
+        # A failed configuration enters the explanation by its identity and error only: a result that failed the
+        # result-schema check keeps its rejected estimates, which must never become quotable references.
+        results = [r if r.get("status") == "ok" else
+                   {k: r[k] for k in ("schema_version", "config_id", "method_id", "method_version", "status", "error") if k in r}
+                   for r in state["record"]["results"]]
+        box = ExplanationToolbox(state["plan"], results, dataset, register, max_attempts=max_attempts)
+        failed = [{"config_id": r["config_id"], "method_id": r.get("method_id")} for r in results if r.get("status") != "ok"]
+        request = state["plan"]["request"]
+        context = {"request": request["text"]}
+        if request.get("corrections"):     # accepted corrections bind the explanation too (e.g. "explain in Chinese")
+            context["corrections"] = [c["text"] for c in request["corrections"]]
         if failed:
             context["failed_configurations"] = failed
             context["note"] = ("These configurations failed and have no results: name them in one sentence, "

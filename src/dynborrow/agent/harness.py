@@ -37,7 +37,7 @@ def run_agent(adapter, toolbox, *, stage: str, prompt: str, context: dict, files
               prepare_plan: Callable | None = None, external_tools=()) -> AgentRun:
     """Run create_agent until submission succeeds or a deterministic budget is reached."""
     result = AgentRun()
-    model = SubscriptionChatModel(adapter=adapter, records=result.records)
+    model = SubscriptionChatModel(adapter=adapter, records=result.records, max_calls=max_model_calls)
     # Pydantic may copy input containers; keep the authoritative model record list.
     result.records = model.records
     terminal = "submit_plan" if stage == "draft" else "submit_explanation"
