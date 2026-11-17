@@ -15,7 +15,7 @@ from ..provenance import dataset_hash
 from ..register import MethodRegister, ParamError, UnknownMethod
 from ..schemas import SchemaError, check_dataset, estimand_endpoint_issues, plan_semantic_issues, schema_errors, dataset_semantic_issues
 
-PROMPT_VERSION = "planning-v0.8"
+PROMPT_VERSION = "planning-v0.9"   # 0.9 (2026-11-17): same prompt file, now run through the LangGraph harness and a subscription CLI
 
 
 def round_outcome(x: Any) -> Any:

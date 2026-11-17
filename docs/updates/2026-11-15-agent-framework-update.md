@@ -84,7 +84,7 @@ Planning and explanation are two role-specific agent invocations using the same 
 1. **Select the dataset and provider.** `WorkflowSession` owns a dataset snapshot, adapter, graph, and unique thread ID. Provider/model changes in the UI apply to the next draft, not an already running task.
 2. **Draft through tools.** The planning agent receives the request, plan schema, previous draft/corrections where applicable, and available tool definitions. It chooses its own dataset and method reads. `submit_plan` invokes the existing validation logic. Host code forces draft status, removes model-supplied confirmation, and preserves the analyst's request.
 3. **Pause for review.** An accepted draft reaches a LangGraph `interrupt`. Blocking missing specifications require clarification. Corrections return to planning. Rejection cancels the task. Approval requires an analyst name, no blocking omissions, and the hash of the reviewed plan.
-4. **Execute deterministically.** The graph verifies that the plan still matches its approval and calls `run_plan`. The runner checks contracts and dataset identity, resolves parameters, expands configurations and sensitivity settings, selects execution sites, invokes engines, and records results. An engine failure stops automatic explanation; available partial results remain available to the session.
+4. **Execute deterministically.** The graph verifies that the plan still matches its approval and calls `run_plan`. The runner checks contracts and dataset identity, resolves parameters, expands configurations and sensitivity settings, selects execution sites, invokes engines, and records results. If some configurations fail, the run still goes on to explanation: the explanation covers the successful ones and names the failed ones (changed 2026-11-17, Steve's decision; see section 13). Only a run in which every configuration failed stops before explanation.
 5. **Explain through tools.** The explanation agent reads the executed results and method documentation. It may call `calculate` for supported differences, ratios, or percent changes. It submits prose with `{{reference}}` placeholders; the host fills values and validates references.
 6. **Publish and retain artifacts.** Engine results become available before explanation finishes. Regenerating an explanation reuses the successful run. A changed plan must be reviewed again before another execution.
 
@@ -309,7 +309,7 @@ Windows asyncio requires local socket-pair support. The implementation tests had
 
 ## 12. Handoff for a collaborator or AI coding agent
 
-Begin with the root `project_protocol.md`, this report, and `docs/ADR-001-architecture.md`. The protocol still contains its original broad purpose draft and no user-authored execution rules. This report documents the verified implementation; it does not silently rewrite that protocol or authorize a wider product scope. Historical design documents are background, not a description of the current runtime.
+Begin with this report and `docs/ADR-001-architecture.md`. This report documents the verified implementation; it does not authorize a wider product scope. Historical design documents are background, not a description of the current runtime.
 
 Then inspect `git status` and the source map before editing. Preserve any subsequent local changes, including untracked files. Do not reset the checkout or assume the pre-migration base commit reproduces this report.
 
@@ -334,3 +334,28 @@ Suggested follow-up work, **not yet implemented or approved as the next task**:
 | Support agent-authored design/simulation tasks if requested | Existing simulation engine and plan contracts | A separately specified design workflow with review and numerical validation |
 
 The next collaborator should choose a concrete task with the project owner rather than implement this entire list by default.
+
+## 13. Changes after review (2026-11-17)
+
+The branch was reviewed on 2026-11-16 (full Python suite on Rockfish, a live Codex run, an independent Codex review; the
+report is kept outside the repository). These changes were made before it went into `main`:
+
+| Change | Where | Why |
+|---|---|---|
+| The failure fixture of `test_backend_failure_yields_error_trace` reads the dataset first, then fails | `tests/test_robustness.py` | The test failed every time; it checks that a failing stage keeps its tool calls |
+| Root `project_protocol.md` removed | — | A local tool's template with a local path, not project content |
+| `plan.request` keeps the request verbatim, `received_at`, and each correction with its time in `corrections` | `workflow.py` | The schema defines `request.text` as verbatim; corrections were being appended to it |
+| A run in which some configurations failed is explained; the failed ones are named (agent context, a dashboard note); only a run in which every configuration failed stops | `workflow.py`, `orchestrator.py`, `app.py` | Steve's decision; `explain.py` already marks failed configurations |
+| A tool call whose `arguments_json` is not valid JSON goes back to the model with the reason, at most twice | `adapters/chat_model.py` | One escaping slip ended the whole stage |
+| A failed revision keeps the reviewed plan, which can still be confirmed; the correction that failed is dropped | `workflow.py`, `orchestrator.py` | The previous plan disappeared |
+| Default model, reasoning effort and CLI path per provider from the environment (`DYNBORROW_CODEX_*`, `DYNBORROW_CLAUDE_*`); the Codex CLI inside the macOS ChatGPT app is found without PATH | `adapters/subscription_cli.py`, `.env.example` | Model and effort could not be pinned; a CLI outside PATH could not be used |
+| `plan.agent.model` records the model that answered when the CLI reports it (Claude Code), `plan.agent.effort` the requested effort; prompt version planning-v0.9 | `workflow.py`, `plan.schema.json`, `tools.py` | "CLI default" said nothing about the model; new runs are not comparable with the SDK-era benchmark rounds |
+| The Plan page shows who confirmed the plan, when, and its hash | `app.py` | Makes the confirmation rule visible |
+| `smoke_explain.py` again runs the example plan and explains it, with `--no-explain`, `--all-configs`, `--out` and `--backend` | `scripts/smoke_explain.py` | Those modes are how runs made on Rockfish get explained on a machine with a login |
+| `matches_example` moved into `workflow.py` | `workflow.py`, tests, script | `tests/test_workflow.py` failed to import when run alone |
+| CI installs the locked versions (`uv sync --locked`) | `.github/workflows/ci.yml` | `langchain.mcp` is a beta interface; an unpinned install can break CI |
+| The design docs state the execution rule: nothing runs without analyst confirmation | `docs/design/AGENT_DESIGN*.md` | Steve's decision of 2026-11-17, which follows this design |
+
+Left as they are: `load_run` still refuses a saved run whose participant CSV path was not a bare file name (the runner
+renames it, and the data hash includes the path); MCP stdio servers get the MCP SDK's minimal environment, so pass `env`
+in the configuration when a server needs `DYNBORROW_*` settings; at most three explanation submissions.

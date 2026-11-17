@@ -306,6 +306,12 @@ raised in any form). Answers are never in the agent's retrieval.
 | C3 | 2026-10-28 | Claude Opus 5.5, effort high | 10 continuous | 1.00 in every family with planning-v0.8; median 41 s, 8 turns | `benchmark/runs/20261028T221014-claude/summary.json` |
 | S1 | 2026-10-28 | Claude Opus 5.5, effort high | 14 survival (v0.1) | 1.00 in every family with planning-v0.8; median 39 s, 8 turns | `benchmark/runs/20261028T221257-claude/summary.json` |
 
+**From 2026-11-17 (LangGraph rewrite).** The rounds above ran on the retired Claude Agent SDK backend. The agent now runs
+through the LangGraph harness with a subscription CLI (Codex or Claude Code) as the model transport. The planning prompt
+file is unchanged, but the harness adds its own instructions and tools (file tools, optional MCP), so the prompt version
+is planning-v0.9 and new rounds are not comparable with the rows above. No round has been run on it yet; the file tools
+do not mount `benchmark/`, so the answers stay out of the agent's retrieval.
+
 **Explanation step** (task 4.9, 2026-10-18): the agent explains an executed run from a `get_results` view and submits the text through a gate that checks every quoted number against the results at its quoted rounding; a rejected submission lists the offending numbers. Live smoke on the conflict example (5 configurations, Claude Opus 5.5): verified on the first attempt, 49 numbers checked, 29 s; the text labelled interval types and weight/ESS definitions and declined to compare them across definitions (`scripts/smoke_explain.py`). Correspondence check (plan vs executed calls): part of every run record.
 
 **References instead of typed numbers (2026-11-14, explanation-v0.2).** The number check above only asked whether a typed

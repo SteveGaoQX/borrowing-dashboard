@@ -546,9 +546,11 @@ def server(input, output, session):
                 if s.error:
                     ui.notification_show(f"Task stopped: {s.error}", type="error", duration=15)
                 elif s.state.get("status") == "needs_review":
-                    ui.notification_show("Plan ready for review. Confirm to run, or enter a correction.", duration=8)
+                    ui.notification_show(s.warning or "Plan ready for review. Confirm to run, or enter a correction.",
+                                         type="warning" if s.warning else "default", duration=12 if s.warning else 8)
                 elif s.state.get("status") == "complete":
-                    ui.notification_show("Results ready; explanation references verified.", duration=8)
+                    ui.notification_show("Results ready; explanation references verified." + (f" {s.warning}" if s.warning else ""),
+                                         type="warning" if s.warning else "default", duration=12 if s.warning else 8)
         bump()
 
     def _phase(s):
@@ -601,9 +603,16 @@ def server(input, output, session):
             return empty("No plan yet", "Describe the analysis in the sidebar and press Draft plan, or load the example plan.")
         p = s.plan; blocking = s.blocking_issues()
         line = f"**{p['plan_id']}** · status **{p['status']}** · dataset hash `{p['dataset_ref']['data_hash'][:19]}…`"
+        conf = p.get("confirmation") or {}
+        if p["status"] == "confirmed" and conf:
+            line += (f" · confirmed by **{conf.get('confirmed_by', '?')}** at {str(conf.get('confirmed_at', ''))[11:16]}"
+                     f" · plan hash `{str(conf.get('plan_hash', ''))[7:19]}…`")
+        warning = s.state.get("warning")
         if blocking:
             return callout(ui.markdown(line), ui.p(ui.tags.b("Blocked: "), "; ".join(blocking)), kind="warn")
-        return callout(ui.markdown(line + (" · ready for confirmation" if p["status"] == "draft" else "")), kind="ok" if p["status"] == "confirmed" else "")
+        if warning:
+            return callout(ui.markdown(line), ui.p(warning), kind="warn")
+        return callout(ui.markdown(line + (" · ready for confirmation — only you can run it" if p["status"] == "draft" else "")), kind="ok" if p["status"] == "confirmed" else "")
 
     @render.ui
     def plan_configs():
@@ -716,7 +725,10 @@ def server(input, output, session):
         badge = (pill(f"verified — {chk.get('numbers_checked', 0)} numbers filled in from the results by the program" + (f", {n_derived} of them derived (formula shown)" if n_derived else ""), "ok", dot=True)
                  if exp.verified else pill(f"UNVERIFIED — {', '.join(chk.get('unverified', []))}", "bad", dot=True))
         meta = f"{exp.trace.backend} / {exp.trace.model} · {exp.attempts} submission(s) · {exp.trace.turns} model calls · {exp.trace.duration_s}s · run {exp.run_id}"
-        return ui.div(ui.div(badge, class_="chips", style="margin:.6rem 0"), ui.div(ui.markdown(exp.text), class_="explain-text"), ui.p(meta, class_="meta"))
+        failed = [r["config_id"] for r in (s.record.results if s.record else []) if r.get("status") != "ok"]
+        note = (callout(ui.p(ui.tags.b("Not explained: "), ", ".join(failed), " — these configurations failed; see the run record for the errors."), kind="warn")
+                if failed else None)
+        return ui.div(ui.div(badge, class_="chips", style="margin:.6rem 0"), note, ui.div(ui.markdown(exp.text), class_="explain-text"), ui.p(meta, class_="meta"))
 
     def _endpoint():
         """The dataset's endpoint type; it names the result columns when no configuration produced estimates."""

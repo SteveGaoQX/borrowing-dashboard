@@ -75,7 +75,7 @@ class WorkflowSession:
         self.plan = self.record = self.explanation = None
         self.exec_state = self.explain_state = None
         self.traces = []
-        self.error = None
+        self.error = self.warning = None
         self.graph = build_workflow(self.adapter, self.dataset, register=self.register,
                                     dataset_dir=self.dataset_dir, out_root=self.out_root,
                                     workers=self.workers, on_status=self._engine_status)
@@ -124,6 +124,7 @@ class WorkflowSession:
                     continue
                 self.state.update(fields)
                 self.error = self.state.get("error")
+                self.warning = self.state.get("warning")
                 self.plan = self.state.get("plan")
                 self.traces = [self._trace()]
                 if "record" in fields:
@@ -150,8 +151,12 @@ class WorkflowSession:
         return self.state
 
     def _draft_result(self):
-        accepted = self.state.get("status") == "needs_review"
-        return DraftResult(self.plan if accepted else None, self._trace("draft"), accepted)
+        # a failed revision leaves the previous plan under review, but the revision itself was not accepted
+        accepted = self.state.get("status") == "needs_review" and not self.state.get("revision_failed")
+        trace = self._trace("draft")
+        if self.state.get("revision_failed"):
+            trace.error = self.warning
+        return DraftResult(self.plan if accepted else None, trace, accepted)
 
     def draft(self, request: str, *, background=False):
         def run():
@@ -226,19 +231,22 @@ class WorkflowSession:
             gate_plan(plan, self.dataset, self.register, dataset_dir=self.dataset_dir)
             if plan_hash(plan) != record.plan_hash or plan["dataset_ref"]["data_hash"] != record.data_hash:
                 raise ValueError("Saved run does not match its plan and dataset")
-            if not record.results or any(r["status"] != "ok" for r in record.results):
-                raise ValueError("Explain requires a successful engine run")
+            if not any(r["status"] == "ok" for r in record.results):
+                raise ValueError("Explain requires at least one successful configuration")
             self._reset()
             self.plan, self.record = copy.deepcopy(plan), copy.deepcopy(record)
-            self.state = {"plan": self.plan, "record": self.record.to_dict(), "status": "executed"}
+            failed = [r["config_id"] for r in record.results if r["status"] != "ok"]
+            self.warning = (f"{len(failed)} of {len(record.results)} configurations failed and are not explained: "
+                            + ", ".join(failed)) if failed else None
+            self.state = {"plan": self.plan, "record": self.record.to_dict(), "status": "executed", "warning": self.warning}
             self.graph.update_state(self.config, self.state, as_node="execute")
         self._launch(run)
 
     def explain(self, *, background=False):
         """Retry explanation on an existing run without repeating the engines."""
         def run():
-            if not self.plan or not self.record or any(r["status"] != "ok" for r in self.record.results):
-                raise RuntimeError("Nothing to explain: a successful engine run is required")
+            if not self.plan or not self.record or not any(r["status"] == "ok" for r in self.record.results):
+                raise RuntimeError("Nothing to explain: at least one configuration must have run successfully")
             self.error = None
             self.explain_state = {"status": "running", "error": None}
             self.graph.update_state(self.config, {"status": "executed", "error": None,

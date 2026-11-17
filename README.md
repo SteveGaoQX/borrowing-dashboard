@@ -101,6 +101,10 @@ environment excludes API-key/provider overrides, and no API-billing fallback is 
 The official clients still own their internal runtimes and authentication; this is not a
 raw-model API interface or a promise of identical model behavior. `model=None` uses the
 client default; `model_usage` records actual model details when the client supplies them.
+Per-provider defaults can be set in `.env`: `DYNBORROW_CODEX_MODEL`, `DYNBORROW_CODEX_EFFORT`,
+`DYNBORROW_CODEX_CLI` and the same three for `DYNBORROW_CLAUDE_*`; the Codex CLI that ships inside
+the macOS ChatGPT app is used when `codex` is not on PATH. The plan records the model that answered
+(when the CLI reports it, as Claude Code does) and the requested effort.
 
 Requires recent CLIs supporting the flags above (development clients: Codex
 `0.167.0-alpha.4.1`, Claude Code `2.1.252`). Windows npm Claude launchers are resolved to
@@ -151,8 +155,10 @@ on `synthetic_conflict_v1`. It reuses `PlanningToolbox`, the existing plan schem
 references. No statistical calculations are delegated to the model. LangGraph
 owns review and execution. Each LangChain agent chooses tools, observes results,
 and repairs rejected submissions, with at most three submissions and 24 model calls per stage;
-subscription/authentication failures stop immediately. Engine failures stop before
-explanation. The explanation check verifies numeric references, not every prose claim.
+subscription/authentication failures stop immediately; a tool call whose arguments are not valid JSON goes back
+to the model, at most twice. When some configurations fail, the explanation covers the successful ones and names the
+failed ones; only a run in which every configuration failed stops before explanation. The explanation check verifies
+numeric references, not every prose claim.
 
 The agents use `SubscriptionChatModel` (`BaseChatModel.bind_tools`) over Codex or
 Claude Code subscription transports. The CLIs return tool decisions; LangChain

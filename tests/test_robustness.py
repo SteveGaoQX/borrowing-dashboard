@@ -4,6 +4,7 @@ import subprocess
 
 import pytest
 
+from dynborrow.agent.adapters import AdapterResult
 from dynborrow.agent.orchestrator import WorkflowSession
 from dynborrow.agent.tools import PlanningToolbox
 from dynborrow.engine import runner as R
@@ -83,10 +84,18 @@ def test_tool_exception_is_returned_to_the_agent(dataset, monkeypatch):
 
 
 class _OfflineAdapter:
+    """Reads the dataset on its first turn, then the endpoint goes away (the trace must keep that tool call)."""
     provider = "offline"
     model = "none"
 
+    def __init__(self):
+        self.calls = 0
+
     def generate(self, instructions, context, output_schema):
+        self.calls += 1
+        if self.calls == 1:
+            return AdapterResult(self.provider, status="ok", data={"content": "", "tool_calls": [
+                {"name": "describe_dataset", "arguments_json": "{}"}]})
         raise ConnectionError("LLM endpoint unreachable")
 
 

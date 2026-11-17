@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
@@ -25,6 +26,7 @@ from jsonschema.exceptions import SchemaError, ValidationError
 class AdapterResult:
     provider: str
     model: str | None = None  # requested model; None means the CLI's default
+    effort: str | None = None  # requested reasoning effort; None means the CLI's default
     status: str = "error"
     data: Any = None
     usage: dict = field(default_factory=dict)
@@ -59,8 +61,16 @@ token. Neither tokens nor environment values are included in returned metadata.
     }
 
 
+# Per-provider settings from the environment (.env): model, reasoning effort and the CLI executable.
+ENV_PREFIX = {"codex": "DYNBORROW_CODEX", "claude_code": "DYNBORROW_CLAUDE"}
+# The Codex CLI that ships inside the ChatGPT desktop app on macOS, used when `codex` is not on PATH.
+CODEX_APP_PATHS = (Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"),)
+
+
 def _resolve_command(name: str, cli_path: str | None) -> list[str]:
     found = shutil.which(cli_path or name)
+    if not found and not cli_path and name == "codex":
+        found = next((str(p) for p in CODEX_APP_PATHS if p.is_file() and os.access(p, os.X_OK)), None)
     if not found:
         raise AdapterError("cli_not_found", f"Install {name} or supply its executable as cli_path.")
     path = Path(found).resolve()
@@ -117,11 +127,17 @@ class _SubscriptionAdapter:
     provider: str
     executable: str
 
-    def __init__(self, model: str | None = None, *, timeout: float = 180,
+    def __init__(self, model: str | None = None, *, effort: str | None = None, timeout: float = 180,
                  cli_path: str | None = None):
         if timeout <= 0:
             raise ValueError("timeout must be positive")
-        self.model, self.timeout, self.cli_path = model, timeout, cli_path
+        prefix = ENV_PREFIX[self.provider]
+        self.model = model or os.environ.get(f"{prefix}_MODEL") or None
+        self.effort = effort or os.environ.get(f"{prefix}_EFFORT") or None
+        if self.effort is not None and not re.fullmatch(r"[a-z]+", self.effort):
+            raise ValueError(f"reasoning effort must be a lowercase word such as high, not {self.effort!r}")
+        self.cli_path = cli_path or os.environ.get(f"{prefix}_CLI") or None
+        self.timeout = timeout
 
     def generate(self, instructions: str, context: Any, output_schema: dict) -> AdapterResult:
         """Return one locally validated JSON value, or an explicit error result.
@@ -129,7 +145,7 @@ class _SubscriptionAdapter:
         No implicit retries or provider/API fallback. Authentication is checked
         before inference; the CLI keeps responsibility for refreshing its login.
         """
-        result = AdapterResult(provider=self.provider, model=self.model)
+        result = AdapterResult(provider=self.provider, model=self.model, effort=self.effort)
         started = time.monotonic()
         try:
             Draft202012Validator.check_schema(output_schema)
@@ -191,6 +207,8 @@ class CodexAdapter(_SubscriptionAdapter):
             args += ["--disable", feature]
         if self.model:
             args += ["--model", self.model]
+        if self.effort:
+            args += ["-c", f'model_reasoning_effort="{self.effort}"']
         proc = _run(args + ["-"], cwd=cwd, env=env, timeout=self.timeout, stdin=prompt)
         completed = False
         for line in proc.stdout.splitlines():
@@ -241,6 +259,8 @@ class ClaudeCodeAdapter(_SubscriptionAdapter):
         ]
         if self.model:
             args += ["--model", self.model]
+        if self.effort:
+            args += ["--effort", self.effort]
         proc = _run(args, cwd=cwd, env=env, timeout=self.timeout, stdin=prompt)
         try:
             payload = json.loads(proc.stdout)

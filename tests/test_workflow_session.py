@@ -161,3 +161,42 @@ def test_saved_run_can_be_explained_without_execution(session):
     record.plan_hash = "incorrect"
     with pytest.raises(ValueError, match="does not match"):
         session.load_run(plan, record)
+
+
+def test_partial_run_is_explained_and_can_be_explained_again(session, monkeypatch):
+    real = workflow.run_plan
+
+    def partly(plan, dataset, **kwargs):
+        record = real(plan, dataset, **kwargs)
+        last = record.results[-1]   # a failed result as the runner writes it: ids kept, no estimates
+        record.results[-1] = {"config_id": last["config_id"], "method_id": last["method_id"], "status": "failed",
+                              "error": "remote execution failed: job timed out"}
+        return record
+
+    monkeypatch.setattr(workflow, "run_plan", partly)
+    session.draft("Compare methods")
+    session.confirm_and_run("Test analyst")
+    assert session.exec_state["status"] == "done" and session.error is None
+    assert session.explanation.verified and "configurations failed" in session.warning
+    session.explain()                                           # Regenerate explanation accepts the partial run
+    assert session.explanation.verified and len(session.engine_calls) == 1
+
+
+def test_failed_revision_keeps_the_plan_confirmable(session):
+    session.draft("Compare methods")
+    reviewed = plan_hash(session.plan)
+    session.adapter.plan = None                                  # the redraft submits nothing usable
+    original = session.adapter.generate
+
+    def failing(instructions, context, output_schema):
+        if "submit_plan" in {t["function"]["name"] for t in context["tools"]}:
+            return AdapterResult(session.adapter.provider, error="subscription login expired")
+        return original(instructions, context, output_schema)
+
+    session.adapter.generate = failing
+    result = session.revise("Use a0 = 0.3")
+    assert not result.accepted and "login expired" in result.trace.error
+    assert session.plan is not None and plan_hash(session.plan) == reviewed
+    session.adapter.generate = original
+    session.confirm_and_run("Test analyst")
+    assert session.record is not None and session.plan["confirmation"]["confirmed_by"] == "Test analyst"

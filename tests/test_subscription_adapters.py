@@ -19,6 +19,14 @@ def completed(stdout="", stderr="", code=0):
     return subprocess.CompletedProcess([], code, stdout, stderr)
 
 
+@pytest.fixture(autouse=True)
+def no_cli_settings(monkeypatch):
+    """The developer's own .env settings (model, effort, CLI path) must not leak into these tests."""
+    for prefix in cli.ENV_PREFIX.values():
+        for suffix in ("_MODEL", "_EFFORT", "_CLI"):
+            monkeypatch.delenv(prefix + suffix, raising=False)
+
+
 @pytest.fixture
 def transport(monkeypatch):
     calls = []
@@ -155,4 +163,35 @@ def test_unknown_or_missing_provider(monkeypatch):
     with pytest.raises(ValueError, match="Unknown adapter"):
         make_adapter("unknown")
     monkeypatch.setattr(cli.shutil, "which", lambda _: None)
+    monkeypatch.setattr(cli, "CODEX_APP_PATHS", ())
     assert CodexAdapter().generate("Answer", {}, SCHEMA).error_code == "cli_not_found"
+
+
+def test_model_effort_and_cli_from_environment(transport, monkeypatch):
+    monkeypatch.setenv("DYNBORROW_CODEX_MODEL", "gpt-test")
+    monkeypatch.setenv("DYNBORROW_CODEX_EFFORT", "high")
+    monkeypatch.setenv("DYNBORROW_CLAUDE_EFFORT", "max")
+    monkeypatch.setenv("DYNBORROW_CLAUDE_CLI", "/opt/claude")
+    codex, claude = CodexAdapter(), ClaudeCodeAdapter(model="claude-test")
+    assert (codex.model, codex.effort, claude.model, claude.effort, claude.cli_path) == (
+        "gpt-test", "high", "claude-test", "max", "/opt/claude")
+    result = codex.generate("Answer", {}, SCHEMA)
+    assert result.status == "ok" and result.effort == "high"
+    args = transport[-1][0]
+    assert args[args.index("--model") + 1] == "gpt-test" and 'model_reasoning_effort="high"' in args
+    claude.generate("Answer", {}, SCHEMA)
+    args = transport[-1][0]
+    assert args[args.index("--effort") + 1] == "max" and args[args.index("--model") + 1] == "claude-test"
+    with pytest.raises(ValueError, match="reasoning effort"):
+        CodexAdapter(effort='high" -c x="y')
+
+
+def test_codex_inside_the_chatgpt_app_is_found(tmp_path, monkeypatch):
+    bundled = tmp_path / "codex"
+    bundled.write_text("#!/bin/sh\n")
+    bundled.chmod(0o755)
+    monkeypatch.setattr(cli.shutil, "which", lambda _: None)
+    monkeypatch.setattr(cli, "CODEX_APP_PATHS", (tmp_path / "missing", bundled))
+    assert cli._resolve_command("codex", None) == [str(bundled.resolve())]
+    with pytest.raises(cli.AdapterError, match="Install claude"):
+        cli._resolve_command("claude", None)

@@ -14,25 +14,13 @@ from langgraph.types import Command
 
 from dynborrow import EXAMPLES_DIR, RUNS_DIR
 from dynborrow.agent.adapters import make_adapter
-from dynborrow.agent.workflow import EXAMPLE_REQUEST, build_example_workflow, example_template
+from dynborrow.agent.workflow import (
+    EXAMPLE_REQUEST,
+    build_example_workflow,
+    example_template,
+    matches_example,
+)
 from dynborrow.engine import runner
-from dynborrow.register import MethodRegister
-
-
-def matches_example(plan: dict, template: dict) -> bool:
-    """--confirm approves only the documented example's statistical specifications."""
-    def specifications(value):
-        return {key: value.get(key) for key in
-                ("dataset_ref", "estimand", "execution", "decision_rules", "sensitivity")}
-
-    def configs(value):
-        register = MethodRegister()
-        return sorted((c["method_id"], c["role"], json.dumps(
-            register.validate_params(c["method_id"], c["params"], "binary"), sort_keys=True))
-                      for c in value["configurations"])
-
-    return (specifications(plan) == specifications(template) and configs(plan) == configs(template)
-            and not plan.get("missing_specifications") and not plan.get("unsupported_requests"))
 
 
 def check_harness(state: dict) -> dict:
@@ -50,6 +38,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider", choices=("codex", "claude_code"), required=True)
     parser.add_argument("--model", help="Omit to use the subscription client's default model")
+    parser.add_argument("--effort", help="Reasoning effort (e.g. high); omit to use the client's default")
     parser.add_argument("--timeout", type=float, default=180, help="Seconds per adapter call")
     parser.add_argument("--confirm", action="store_true", help="Confirm only the exact bundled example")
     parser.add_argument("--rscript", type=Path, help="Rscript executable when it is not on PATH")
@@ -73,7 +62,7 @@ def main() -> int:
             "write workspace/analysis-note.md containing 'Draft analysis', read it for its hash, "
             "then edit that phrase to 'Reviewed analysis'. Keep the example statistical specifications."
         )
-    graph = build_example_workflow(make_adapter(args.provider, model=args.model, timeout=args.timeout),
+    graph = build_example_workflow(make_adapter(args.provider, model=args.model, effort=args.effort, timeout=args.timeout),
                                    dataset, dataset_dir=dataset_path.parent, out_root=output)
     config = {"configurable": {"thread_id": output.name}}
 

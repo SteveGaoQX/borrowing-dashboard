@@ -9,8 +9,8 @@ from langgraph.types import Command
 from dynborrow import EXAMPLES_DIR
 from dynborrow.agent import workflow
 from dynborrow.agent.adapters import AdapterResult
+from dynborrow.agent.workflow import matches_example
 from dynborrow.engine.runner import ExecutionRefused, RunRecord
-from scripts.smoke_workflow import matches_example
 
 
 class FakeAdapter:
@@ -146,7 +146,10 @@ def test_analyst_correction_redrafts_and_requires_new_confirmation(dataset, exec
     state = graph.invoke(Command(resume={"correction": "Use a0=0.5"}), config)
     assert state["status"] == "needs_review"
     assert adapter.contexts[-1]["corrections"] == ["Use a0=0.5"]
-    assert "Use a0=0.5" in state["plan"]["request"]["text"]
+    request = state["plan"]["request"]
+    assert request["text"] == workflow.EXAMPLE_REQUEST            # verbatim, as the schema defines it
+    assert [c["text"] for c in request["corrections"]] == ["Use a0=0.5"] and request["corrections"][0]["at"]
+    assert request["received_at"]
     execute.assert_not_called()
     assert approve(graph, config)["status"] == "complete"
 
@@ -232,3 +235,80 @@ def test_noninteractive_confirmation_rejects_changed_specifications(dataset, cha
     else:
         plan["configurations"].pop()
     assert not matches_example(plan, template)
+
+
+def test_partial_engine_failure_is_still_explained(dataset, execute):
+    adapter = FakeAdapter()
+    graph, config, _ = start(dataset, adapter)
+    original = execute.side_effect
+
+    def run(plan, dataset, **kwargs):
+        record = original(plan, dataset, **kwargs)
+        record.results[1] = {"config_id": record.results[1]["config_id"], "method_id": "FULL_POOL",
+                             "status": "failed", "error": "engine unavailable"}
+        return record
+    execute.side_effect = run
+    state = approve(graph, config)
+    assert state["status"] == "complete" and state["explanation"]["check"]["verified"]
+    assert "1 of 3 configurations failed" in state["warning"] and state["error"] is None
+    assert adapter.contexts[-1]["failed_configurations"] == [{"config_id": state["record"]["results"][1]["config_id"],
+                                                             "method_id": "FULL_POOL"}]
+
+
+def test_all_configurations_failing_stops_before_explanation(dataset, execute):
+    adapter = FakeAdapter()
+    graph, config, _ = start(dataset, adapter)
+    execute.side_effect = None
+    execute.return_value = RunRecord("test", "test", "hash", "hash", "now", results=[
+        {"config_id": "no_borrow", "status": "failed", "error": "no R runtime"},
+        {"config_id": "full_pool", "status": "failed", "error": "no R runtime"}])
+    state = approve(graph, config)
+    assert state["status"] == "failed" and "no_borrow: no R runtime" in state["error"]
+    assert len(adapter.contexts) == 1
+
+
+def test_failed_revision_keeps_the_reviewed_plan(dataset, execute):
+    adapter = FakeAdapter()
+    graph, config, _ = start(dataset, adapter)
+    reviewed = graph.get_state(config).interrupts[0].value["plan_hash"]
+    adapter.error = True
+    state = graph.invoke(Command(resume={"correction": "Use a0 = 0.3"}), config)
+    assert state["status"] == "needs_review" and state["revision_failed"] and "revision failed" in state["warning"]
+    assert graph.get_state(config).interrupts[0].value["plan_hash"] == reviewed
+    assert state.get("corrections", []) == []                  # the correction that could not be applied is dropped
+    adapter.error = False
+    assert approve(graph, config)["status"] == "complete"
+
+
+def test_malformed_tool_arguments_go_back_to_the_model(dataset, execute):
+    class Sloppy(FakeAdapter):
+        """Double-encodes badly on its first reply, then answers properly."""
+
+        def __init__(self):
+            super().__init__()
+            self.seen = []
+
+        def generate(self, instructions, context, output_schema):
+            self.seen.append(context.get("format_error"))
+            if len(self.seen) == 1:
+                return AdapterResult(self.provider, status="ok", data={"content": "", "tool_calls": [
+                    {"name": "submit_plan", "arguments_json": '{"plan": {"schema_version": "0.1",}'}]})
+            return super().generate(instructions, context, output_schema)
+    adapter = Sloppy()
+    _, _, state = start(dataset, adapter)
+    assert state["status"] == "needs_review"
+    assert adapter.seen[0] is None and "not valid JSON" in adapter.seen[1]
+    assert state["trace"][0]["model_calls"] == 2
+
+
+def test_plan_records_the_model_that_drafted_it(dataset, execute):
+    class Reporting(FakeAdapter):
+        model, effort = None, "high"
+        def generate(self, instructions, context, output_schema):
+            result = super().generate(instructions, context, output_schema)
+            result.model_usage = {"claude-opus-5-5": {"outputTokens": 120}, "claude-haiku-5-5": {"outputTokens": 3}}
+            return result
+    _, _, state = start(dataset, Reporting())
+    assert state["plan"]["agent"]["model"] == "claude-opus-5-5" and state["plan"]["agent"]["effort"] == "high"
+    _, _, state = start(dataset, FakeAdapter())
+    assert state["plan"]["agent"]["model"] == "test" and "effort" not in state["plan"]["agent"]

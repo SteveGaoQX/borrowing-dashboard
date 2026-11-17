@@ -48,10 +48,13 @@ class GenerationAdapter(Protocol):
 
 
 class WorkflowState(TypedDict, total=False):
-    request: str
-    corrections: list[str]
+    request: str                 # the analyst's request, verbatim
+    received_at: str
+    corrections: list[dict]      # [{"text", "at"}], in order, as plan.request.corrections records them
     status: str
     error: str | None
+    warning: str | None          # partial engine failure, or a failed revision that kept the previous plan
+    revision_failed: bool
     plan: dict
     approved_hash: str
     plan_attempts: int
@@ -62,6 +65,36 @@ class WorkflowState(TypedDict, total=False):
     explanation: dict | None
     trace: list[dict]
     workspace: str
+
+
+def _now() -> str:
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+def _drafting_model(records: list[dict]) -> str | None:
+    """The model that answered most of a stage, when the CLI reports it (Claude Code's modelUsage; Codex reports none)."""
+    tokens: dict[str, float] = {}
+    for record in records:
+        for model, usage in (record.get("model_usage") or {}).items():
+            out = usage.get("outputTokens", 0) if isinstance(usage, dict) else 0
+            tokens[model] = tokens.get(model, 0) + (out if isinstance(out, (int, float)) else 0)
+    return max(tokens, key=tokens.get) if tokens else None
+
+
+def matches_example(plan: dict, template: dict) -> bool:
+    """A draft equals the documented example's statistical specifications (used by the smoke task's --confirm)."""
+    def specifications(value):
+        return {key: value.get(key) for key in
+                ("dataset_ref", "estimand", "execution", "decision_rules", "sensitivity")}
+
+    def configs(value):
+        register = MethodRegister()
+        return sorted((c["method_id"], c["role"], json.dumps(
+            register.validate_params(c["method_id"], c["params"], "binary"), sort_keys=True))
+                      for c in value["configurations"])
+
+    return (specifications(plan) == specifications(template) and configs(plan) == configs(template)
+            and not plan.get("missing_specifications") and not plan.get("unsupported_requests"))
 
 
 def example_template(dataset: dict, *, dataset_dir: Path | None = None) -> dict:
@@ -102,8 +135,10 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
     def draft(state: WorkflowState) -> dict:
         box = PlanningToolbox(dataset, register, backend_name=adapter.provider,
                               model=adapter.model or "CLI default", dataset_dir=dataset_dir)
+        received_at = state.get("received_at") or _now()
+        corrections = state.get("corrections", [])
         context = {
-            "request": state["request"], "corrections": state.get("corrections", []),
+            "request": state["request"], "corrections": [c["text"] for c in corrections],
             "plan_schema": load_schema("plan"), "example_template": template,
             "previous_output": state.get("previous_output"), "feedback": state.get("feedback"),
         }
@@ -118,8 +153,10 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
                 raise TypeError("plan must be an object")
             plan["status"] = "draft"
             plan.pop("confirmation", None)
-            plan["request"] = {"text": state["request"] + "".join(
-                "\nAnalyst correction: " + c for c in state.get("corrections", []))}
+            # host-owned: the request verbatim, when it arrived, and each analyst correction with its time
+            plan["request"] = {"text": state["request"], "received_at": received_at}
+            if corrections:
+                plan["request"]["corrections"] = copy.deepcopy(corrections)
             if example_only and (any(c["method_id"] not in EXAMPLE_METHODS or
                     c.get("params", {}).get("engine", "analytic") != "analytic"
                     for c in plan.get("configurations", [])) or plan.get("sensitivity")):
@@ -129,10 +166,22 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         result = run_agent(adapter, box, stage="draft", prompt=instructions, context=context,
                            filesystem=filesystem, mcp_config=connections, max_attempts=max_attempts,
                            max_model_calls=max_model_calls, prepare_plan=prepare, external_tools=external_tools)
-        return {"plan_attempts": result.attempts, "error": result.error,
-                "trace": state.get("trace", []) + [result.trace("draft")],
-                "plan": box.submitted_plan, "status": "needs_review" if result.accepted else "failed",
-                "workspace": str(filesystem.workspace), "feedback": None, "previous_output": None}
+        common = {"plan_attempts": result.attempts, "trace": state.get("trace", []) + [result.trace("draft")],
+                  "received_at": received_at, "workspace": str(filesystem.workspace),
+                  "feedback": None, "previous_output": None}
+        if result.accepted:
+            plan = box.submitted_plan
+            plan["agent"]["model"] = _drafting_model(result.records) or adapter.model or "CLI default"
+            if getattr(adapter, "effort", None):
+                plan["agent"]["effort"] = adapter.effort
+            return {**common, "plan": plan, "status": "needs_review", "error": None, "warning": None,
+                    "revision_failed": False}
+        if state.get("previous_output") and state.get("plan"):
+            # A failed revision keeps the plan under review: it can still be confirmed, or corrected again.
+            return {**common, "plan": state["plan"], "status": "needs_review", "error": None, "revision_failed": True,
+                    "corrections": corrections[:-1],
+                    "warning": f"The revision failed ({result.error}); the previous plan is unchanged and can still be confirmed."}
+        return {**common, "plan": None, "status": "failed", "error": result.error}
 
     def load_plan(state: WorkflowState) -> dict:
         """Deterministic example plans pass the same validation and review boundary."""
@@ -143,8 +192,10 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         check = box.validate_plan(plan)
         if not check["ok"]:
             return {"status": "failed", "error": "; ".join(check["problems"])}
-        return {"plan": check["normalised_plan"], "request": plan["request"]["text"],
-                "status": "needs_review", "error": None, "workspace": str(filesystem.workspace)}
+        request = plan["request"]
+        return {"plan": check["normalised_plan"], "request": request["text"],
+                "received_at": request.get("received_at"), "corrections": copy.deepcopy(request.get("corrections", [])),
+                "status": "needs_review", "error": None, "warning": None, "workspace": str(filesystem.workspace)}
 
     def review(state: WorkflowState) -> dict:
         plan = copy.deepcopy(state["plan"])
@@ -156,7 +207,7 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
             return {"status": "failed", "error": "Review response must be an object"}
         if isinstance(answer.get("correction"), str) and answer["correction"].strip():
             return {"status": "retry_plan", "corrections": state.get("corrections", []) +
-                    [answer["correction"].strip()], "plan_attempts": 0,
+                    [{"text": answer["correction"].strip(), "at": _now()}], "plan_attempts": 0,
                     "previous_output": {"plan_json": json.dumps(plan)}, "feedback": None}
         if answer.get("approved") is not True:
             return {"status": "cancelled"}
@@ -180,17 +231,28 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         except (ExecutionRefused, ValueError, OSError) as exc:
             return {"status": "failed", "error": str(exc)}
         failed = [r for r in record["results"] if r.get("status") != "ok"]
-        if failed or not record["results"]:
-            return {"record": record, "status": "failed", "error": "Engine execution failed: " +
-                    "; ".join(f"{r['config_id']}: {r.get('error', r.get('status'))}" for r in failed)}
-        return {"record": record, "status": "executed", "feedback": None, "previous_output": None}
+        reasons = "; ".join(f"{r['config_id']}: {r.get('error', r.get('status'))}" for r in failed)
+        if len(failed) == len(record["results"]):
+            return {"record": record, "status": "failed",
+                    "error": "Engine execution failed: " + (reasons or "the run returned no configurations")}
+        # Some configurations ran: explain those (explain.py marks the failed ones) and say which failed.
+        warning = (f"{len(failed)} of {len(record['results'])} configurations failed and are not explained: {reasons}"
+                   if failed else None)
+        return {"record": record, "status": "executed", "warning": warning, "feedback": None, "previous_output": None}
 
     def explain(state: WorkflowState) -> dict:
         box = ExplanationToolbox(state["plan"], state["record"]["results"], dataset, register,
                                  max_attempts=max_attempts)
+        failed = [{"config_id": r["config_id"], "method_id": r.get("method_id")}
+                  for r in state["record"]["results"] if r.get("status") != "ok"]
+        context = {"request": state.get("request", state["plan"]["request"]["text"])}
+        if failed:
+            context["failed_configurations"] = failed
+            context["note"] = ("These configurations failed and have no results: name them in one sentence, "
+                               "without numbers, and explain the others.")
         result = run_agent(adapter, box, stage="explain",
                            prompt=EXPLAIN_PROMPT_PATH.read_text(encoding="utf-8"),
-                           context={"request": state.get("request", state["plan"]["request"]["text"])},
+                           context=context,
                            filesystem=filesystem, mcp_config=connections, max_attempts=max_attempts,
                            max_model_calls=max_model_calls, external_tools=external_tools)
         return {"explanation_attempts": result.attempts,
