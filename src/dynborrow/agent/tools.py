@@ -13,9 +13,10 @@ from typing import Any, Callable
 
 from ..provenance import dataset_hash
 from ..register import MethodRegister, ParamError, UnknownMethod
+from ..screening import assess_covariates, uses_covariates
 from ..schemas import SchemaError, check_dataset, estimand_endpoint_issues, plan_semantic_issues, schema_errors, dataset_semantic_issues
 
-PROMPT_VERSION = "planning-v0.9"   # 0.9 (2026-11-17): same prompt file, now run through the LangGraph harness and a subscription CLI
+PROMPT_VERSION = "planning-v0.10"  # 0.10 (2026-11-17): new tool assess_covariates; 0.9: same prompt file, now run through the LangGraph harness and a subscription CLI
 
 
 def round_outcome(x: Any) -> Any:
@@ -124,6 +125,12 @@ class PlanningToolbox:
                 "excluded": [{"method_id": r["method_id"], "name": r["name"], "status": r["status"], "reasons": r["reasons"]} for r in rows if not r["compatible"]],
                 "status_definitions": self.register.status_definitions}
 
+    def assess_covariates(self) -> dict:
+        out = assess_covariates(self.dataset, self.dataset_dir)
+        out["covariate_aware_methods"] = [r["method_id"] for r in self.register.compatibility(self.dataset)
+                                          if r["compatible"] and uses_covariates(self.register, r["method_id"])]
+        return out
+
     def get_method_doc(self, method_id: str) -> dict:
         try:
             return self.register.get(method_id).doc()
@@ -228,6 +235,8 @@ class PlanningToolbox:
                      {"type": "object", "properties": {}, "additionalProperties": False}),
             ToolSpec("list_methods", "Methods in the register with their status, and for this dataset which are executable and compatible; excluded methods come with the reasons (catalogue evidence).",
                      {"type": "object", "properties": {}, "additionalProperties": False}),
+            ToolSpec("assess_covariates", "Covariate balance between the current trial and the external controls (standardized mean differences, propensity-score overlap) and whether the borrowing needs covariate adjustment, with the covariate-aware methods that can run. Computed deterministically; call it after describe_dataset when the dataset has participant-level records.",
+                     {"type": "object", "properties": {}, "additionalProperties": False}),
             ToolSpec("get_method_doc", "Documentation of one method: model, assumptions, parameter schema with defaults, weight and ESS definitions, validation evidence, support boundaries.",
                      {"type": "object", "properties": {"method_id": {"type": "string"}}, "required": ["method_id"], "additionalProperties": False}),
             ToolSpec("validate_plan", "Dry-run the deterministic gates on a draft plan and return every problem (schema, unknown methods, bad parameters, incompatibilities, missing anchors). Use it before submit_plan.",
@@ -240,6 +249,7 @@ class PlanningToolbox:
         fn: Callable[..., dict] = {
             "describe_dataset": lambda: self.describe_dataset(),
             "list_methods": lambda: self.list_methods(),
+            "assess_covariates": lambda: self.assess_covariates(),
             "get_method_doc": lambda: self.get_method_doc(str(arguments.get("method_id", ""))),
             "validate_plan": lambda: self.validate_plan(_as_dict(arguments.get("plan"))),
             "submit_plan": lambda: self.submit_plan(_as_dict(arguments.get("plan"))),

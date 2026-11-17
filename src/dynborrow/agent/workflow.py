@@ -23,6 +23,7 @@ from ..plans import example_plan
 from ..provenance import plan_hash
 from ..register import MethodRegister
 from ..schemas import check_dataset, load_schema
+from ..screening import assess_covariates, comparison_plan, comparison_table, method_overview
 from .explain import EXPLAIN_PROMPT_PATH, ExplanationToolbox
 from .harness import run_agent
 from .mcp_tools import load_mcp_config
@@ -37,6 +38,11 @@ EXAMPLE_REQUEST = (
     "and 20000 draws. Use a clinical margin of 0.15 and a superiority rule for "
     "risk_difference > 0 with probability threshold 0.975. No sensitivity runs. "
     "Explain the anchors, fixed borrowing, conflict diagnostics and any warnings."
+)
+COMPARE_ALL_REQUEST = (
+    "Check whether the external controls need covariate adjustment, run every borrowing method that is available for "
+    "this dataset against the no-borrowing and full-pooling anchors, and compare the results. Explain which methods "
+    "agree, which differ and why, and what the covariate assessment means for them."
 )
 
 
@@ -65,6 +71,10 @@ class WorkflowState(TypedDict, total=False):
     explanation: dict | None
     trace: list[dict]
     workspace: str
+    compare_all: bool            # start with the deterministic screen instead of the planning agent
+    screen_options: dict         # {"clinical_margin", "overrides": {method_id: params}, "exclude": [method_id]}
+    screening: dict              # {"covariates": assess_covariates, "methods": method_overview}
+    comparison: list[dict]       # screening.comparison_table, one row per configuration
 
 
 def _now() -> str:
@@ -118,6 +128,13 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
     Review resumes with {"approved": True, "confirmed_by": "name", "plan_hash":
     <hash from interrupt>}, {"correction": "..."}, or {"approved": False}.
     Only the caller can approve; model-supplied confirmation is discarded.
+
+    Compare-all mode: start with {"compare_all": True, "request": COMPARE_ALL_REQUEST} (optionally "screen_options").
+    A deterministic screen (dynborrow.screening) assesses the covariates, lists every method with its availability and
+    drafts a plan with every available method; that plan goes through the same validation, review and execution. At
+    review the analyst can also answer {"screen_options": {...}} to change margins, parameters or the method set, which
+    reruns the screen. After execution a comparison table is built; with adapter=None the run ends there, otherwise the
+    explanation agent explains it.
     """
     if not 1 <= max_attempts <= 5:
         raise ValueError("max_attempts must be between 1 and 5")
@@ -183,6 +200,20 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
                     "warning": f"The revision failed ({result.error}); the previous plan is unchanged and can still be confirmed."}
         return {**common, "plan": None, "status": "failed", "error": result.error}
 
+    def screen(state: WorkflowState) -> dict:
+        """Deterministic: covariate assessment, every method's availability, and a plan with all available methods."""
+        options = state.get("screen_options") or {}
+        covariates = assess_covariates(dataset, dataset_dir)
+        methods = method_overview(dataset, register, dataset_dir, covariates)
+        try:
+            plan = comparison_plan(dataset, register, dataset_dir, clinical_margin=options.get("clinical_margin"),
+                                   overrides=options.get("overrides"), exclude=tuple(options.get("exclude", ())),
+                                   request_text=state.get("request") or COMPARE_ALL_REQUEST)
+        except (ValueError, KeyError, TypeError) as exc:
+            return {"status": "failed", "error": f"screening failed: {exc}",
+                    "screening": {"covariates": covariates, "methods": methods}}
+        return {"screening": {"covariates": covariates, "methods": methods}, "plan": plan, "status": "screened"}
+
     def load_plan(state: WorkflowState) -> dict:
         """Deterministic example plans pass the same validation and review boundary."""
         box = PlanningToolbox(dataset, register, dataset_dir=dataset_dir)
@@ -201,11 +232,19 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         plan = copy.deepcopy(state["plan"])
         blocking = [m for m in plan.get("missing_specifications", []) if m.get("blocking", True)]
         digest = plan_hash(plan)
-        answer = interrupt({"kind": "clarification" if blocking else "confirmation",
-                            "plan": plan, "plan_hash": digest, "blocking": blocking})
+        question = {"kind": "clarification" if blocking else "confirmation",
+                    "plan": plan, "plan_hash": digest, "blocking": blocking}
+        if state.get("screening"):
+            question["screening"] = state["screening"]
+        answer = interrupt(question)
         if not isinstance(answer, dict):
             return {"status": "failed", "error": "Review response must be an object"}
+        if state.get("compare_all") and isinstance(answer.get("screen_options"), dict):
+            return {"status": "rescreen", "screen_options": answer["screen_options"]}
         if isinstance(answer.get("correction"), str) and answer["correction"].strip():
+            if adapter is None:
+                return {"status": "failed", "error": "A text correction needs the planning agent (no model configured); "
+                        "answer with screen_options to change the compare-all plan"}
             return {"status": "retry_plan", "corrections": state.get("corrections", []) +
                     [{"text": answer["correction"].strip(), "at": _now()}], "plan_attempts": 0,
                     "previous_output": {"plan_json": json.dumps(plan)}, "feedback": None}
@@ -252,6 +291,11 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         context = {"request": request["text"]}
         if request.get("corrections"):     # accepted corrections bind the explanation too (e.g. "explain in Chinese")
             context["corrections"] = [c["text"] for c in request["corrections"]]
+        if state.get("screening"):
+            cov = state["screening"]["covariates"]
+            context["covariate_assessment"] = {"verdict": cov["verdict"], "summary": cov["summary"], "flags": cov.get("flags", [])}
+            context["covariate_aware_methods_available"] = [m["method_id"] for m in state["screening"]["methods"]
+                                                            if m["uses_covariates"] and m["available"]]
         if failed:
             context["failed_configurations"] = failed
             context["note"] = ("These configurations failed and have no results: name them in one sentence, "
@@ -267,17 +311,38 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
                 "explanation": box.explanation, "feedback": None, "previous_output": None,
                 "workspace": str(filesystem.workspace)}
 
+    def compare(state: WorkflowState) -> dict:
+        """Deterministic: one row per configuration, numbers copied from the engine results."""
+        table = comparison_table(state["record"]["results"], state["plan"], dataset, register)
+        return {"comparison": table, "status": "executed" if adapter is not None else "complete"}
+
     graph = StateGraph(WorkflowState)
     for name, node in (("draft", draft), ("review", review), ("execute", execute), ("explain", explain)):
         graph.add_node(name, node)
     graph.add_node("load_plan", load_plan)
-    graph.add_conditional_edges(START, lambda s: "load_plan" if s.get("plan") else "draft")
+    graph.add_node("screen", screen)
+    graph.add_node("compare", compare)
+    graph.add_conditional_edges(START, lambda s: "screen" if s.get("compare_all") else ("load_plan" if s.get("plan") else "draft"))
+    graph.add_conditional_edges("screen", lambda s: "load_plan" if s["status"] == "screened" else END)
     graph.add_conditional_edges("load_plan", lambda s: "review" if s["status"] == "needs_review" else END)
     graph.add_conditional_edges("draft", lambda s: {"needs_review": "review", "retry_plan": "draft"}.get(s["status"], END))
-    graph.add_conditional_edges("review", lambda s: {"confirmed": "execute", "retry_plan": "draft"}.get(s["status"], END))
-    graph.add_conditional_edges("execute", lambda s: "explain" if s["status"] == "executed" else END)
+    graph.add_conditional_edges("review", lambda s: {"confirmed": "execute", "retry_plan": "draft",
+                                                     "rescreen": "screen"}.get(s["status"], END))
+    graph.add_conditional_edges("execute", lambda s: END if s["status"] != "executed" else
+                                ("compare" if s.get("compare_all") else "explain"))
+    graph.add_conditional_edges("compare", lambda s: "explain" if s["status"] == "executed" else END)
     graph.add_conditional_edges("explain", lambda s: "explain" if s["status"] == "retry_explanation" else END)
     return graph.compile(checkpointer=InMemorySaver())
+
+
+def build_comparison_workflow(adapter: GenerationAdapter | None, dataset: dict, **kwargs):
+    """The compare-all workflow; start it with comparison_start(...). adapter=None stops after the comparison table."""
+    return build_workflow(adapter, dataset, **kwargs)
+
+
+def comparison_start(screen_options: dict | None = None, request: str | None = None) -> WorkflowState:
+    """Initial state of the compare-all workflow."""
+    return {"compare_all": True, "request": request or COMPARE_ALL_REQUEST, "screen_options": screen_options or {}}
 
 
 def build_example_workflow(adapter: GenerationAdapter, dataset: dict, **kwargs):

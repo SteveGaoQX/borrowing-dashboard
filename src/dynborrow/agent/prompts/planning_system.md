@@ -55,7 +55,10 @@ that validated statistical engines will execute after the analyst confirms it. Y
 - `COMMENSURATE`: `tau_prior` Gamma(shape, rate) default (0.001, 0.001); `baseline_prior`/`trt_prior` normal on the logit scale default N(0, 10); MCMC, slower than the conjugate methods.
 - `DISCOUNT_PRIOR`: `discount_function` weibull (default; `weibull_shape` 3, `weibull_scale` 0.135), scaledweibull or identity; `alpha_max` default 1; the exponent alpha is data-dependent and is never set by hand (`fix_alpha` true turns it into a fixed power prior with a0 = alpha_max, for checks only).
 - `TEST_THEN_POOL`: `alpha_test` default 0.05, `test` chisq (default) or fisher; frequentist, reports confidence intervals and one-sided tests, no posterior probabilities.
-- `PSCL` and `PS_SAM` need participant-level records with covariates (`describe_dataset` says whether there are any). `PSCL`:
+- `PSCL` and `PS_SAM` need participant-level records with covariates (`describe_dataset` says whether there are any;
+  `assess_covariates` says whether the external controls are imbalanced on them: with a moderate or substantial imbalance
+  include the covariate-aware methods next to the aggregate-data ones, and say in their rationale that the aggregate-data
+  methods treat the external controls as comparable). `PSCL`:
   `total_borrow` (external patients' worth of information) — required. `PS_SAM` (binary): `delta` (clinical margin on the
   rate scale) — required; `trim` default [0.1, 0.9] (PS range of the external controls kept); `nf_prior` Beta(a, b), default
   the plan's `control_vague_prior`. Its defaults are the RWD_lang setup: say so in the rationale.
