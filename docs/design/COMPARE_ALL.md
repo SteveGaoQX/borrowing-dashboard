@@ -71,7 +71,7 @@ can therefore use it in the ordinary workflow too.
 The external controls are shifted 0.5 SD on x1 and x2. The outcome model is shared, and the truth is p_control = 0.391.
 
 - The verdict is `substantial` (largest |SMD| 0.52, on x2).
-- Ten methods ran in 16 s (COMMENSURATE, which uses Stan, was left out).
+- Ten methods ran in about 20 s (4 workers) (COMMENSURATE, which uses Stan, was left out).
 - The current and external controls have the same raw rate, 0.44, so every aggregate-data method returns 0.440–0.442.
 - The two covariate-aware methods move towards the truth: PSCL 0.420, PS_SAM 0.427.
 
