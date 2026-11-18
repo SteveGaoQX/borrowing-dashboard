@@ -309,7 +309,7 @@ raised in any form). Answers are never in the agent's retrieval.
 **From 2026-11-17 (LangGraph rewrite).** The rounds above ran on the retired Claude Agent SDK backend. The agent now runs
 through the LangGraph harness with a subscription CLI (Codex or Claude Code) as the model transport. The planning prompt
 file is unchanged, but the harness adds its own instructions and tools (file tools, optional MCP), so the prompt version
-is planning-v0.9 and new rounds are not comparable with the rows above. No round has been run on it yet; the file tools
+is planning-v0.9 (planning-v0.10 from 2026-11-18, which adds the `assess_covariates` tool) and new rounds are not comparable with the rows above. No round has been run on it yet; the file tools
 do not mount `benchmark/`, so the answers stay out of the agent's retrieval.
 
 **Explanation step** (task 4.9, 2026-10-18): the agent explains an executed run from a `get_results` view and submits the text through a gate that checks every quoted number against the results at its quoted rounding; a rejected submission lists the offending numbers. Live smoke on the conflict example (5 configurations, Claude Opus 5.5): verified on the first attempt, 49 numbers checked, 29 s; the text labelled interval types and weight/ESS definitions and declined to compare them across definitions (`scripts/smoke_explain.py`). Correspondence check (plan vs executed calls): part of every run record.
