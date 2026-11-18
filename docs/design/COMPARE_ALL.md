@@ -65,6 +65,16 @@ can therefore use it in the ordinary workflow too.
   the example plan's documented values and are listed in `review_questions`, so the analyst sees them before confirming.
 - A configuration the gates refuse is dropped with the gates' reason. The anchors are never dropped. One example:
   survival NPP has no log HR yet, while the survival estimand reports one.
+- An override that changes a parameter also rewrites that configuration's label and id from the values that will run
+  (PP_FIXED with a0 0.3 becomes `pp_fixed`, "Power prior with fixed discount a0 (a0 = 0.3; set by the analyst)"), because the example
+  plan's names spell out its own values (`pp_a0_0.5`, "Power prior a0 = 0.5").
+
+## The table (`comparison_table`)
+
+- One row per configuration, in plan order. Numbers are copied from results with status `ok` only: a result the runner
+  rejected at schema validation keeps its fields, and none of them reaches the table.
+- Each row carries the decision rule as it was evaluated (quantity, direction, threshold). The report's probability
+  column is headed from it, so a lower-is-better endpoint reads `P(mean_difference < 0)`.
 
 ## Example (synthetic_pscl_imbalanced_v1, binary)
 
@@ -90,7 +100,8 @@ writes `runs/compare_all/<run>/report.md`.
   - the plan has every available method and passes the gates;
   - overrides, exclusions, and invalid overrides;
   - the table copies engine numbers;
-  - failed rows.
+  - failed rows;
+  - review fixes of 2026-11-18: labels after an override, rejected results, the decision rule in the table.
 - `tests/test_comparison_workflow.py`, 8 tests:
   - no model call before review;
   - the complete chain;

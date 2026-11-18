@@ -23,6 +23,7 @@ explain: that is what the conflict diagnostics of the engine results are for.
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 from pathlib import Path
@@ -234,6 +235,7 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
                         seed=seed, n_draws=n_draws, plan_id=f"compare-all-{dataset['dataset_id']}",
                         request_text=request_text or "Compare every available borrowing method on this dataset against the anchors.")
     present = {c["method_id"] for c in plan["configurations"]}
+    example_params = {c["method_id"]: dict(c["params"]) for c in plan["configurations"]}   # before any override
     endpoint = dataset["endpoint"]["type"]
     skipped = []
     for mid in [m for m in register.ids() if m in available and m not in present]:
@@ -254,6 +256,15 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
         if c["method_id"] in overrides:
             c["params"] = {**c["params"], **overrides[c["method_id"]]}
             c["rationale"] = c.get("rationale", "") + " Parameters " + ", ".join(sorted(overrides[c["method_id"]])) + " set by the analyst."
+            # The example plan's label and configuration id name its own values ("Power prior a0 = 0.5", pp_a0_0.5), and an
+            # added method's label says "register defaults". Once the analyst changes a parameter, both are rewritten from
+            # the parameters that will run, so the table never attributes a result to values that were not executed.
+            changed = {k: v for k, v in overrides[c["method_id"]].items()
+                       if k not in example_params.get(c["method_id"], {}) or example_params[c["method_id"]][k] != v}
+            if changed:
+                c["config_id"] = c["method_id"].lower()
+                c["label"] = (f"{register.get(c['method_id']).name} ("
+                              + ", ".join(f"{k} = {_show(v)}" for k, v in sorted(changed.items())) + "; set by the analyst)")
         if c["method_id"] in ANALYST_CHOICES and c["method_id"] not in overrides:
             key, what = ANALYST_CHOICES[c["method_id"]]
             value = c["params"].get(key, register.validate_params(c["method_id"], c["params"], endpoint).get(key))
@@ -281,6 +292,13 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
     return plan
 
 
+def _show(value: Any) -> str:
+    """A parameter value in a label: numbers compactly, anything structured as JSON."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return value if isinstance(value, str) else json.dumps(value, separators=(",", ":"))
+    return f"{value:g}"
+
+
 # ------------------------------------------------------------------------------------------------ 4. results
 def _summary(est: dict | None) -> dict | None:
     if not est:
@@ -305,11 +323,14 @@ def comparison_table(results: list[dict], plan: dict, dataset: dict, register: M
     rows = []
     for c in plan["configurations"]:
         r = by_id.get(c["config_id"], {"config_id": c["config_id"], "method_id": c["method_id"], "status": "not run"})
-        est = r.get("estimates") or {}
-        b = r.get("borrowing") or {}
+        # The runner marks a result that fails schema validation as failed but leaves its fields in place: numbers are
+        # copied from results with status ok only (the explanation step applies the same rule).
+        ok = r.get("status") == "ok"
+        est = (r.get("estimates") or {}) if ok else {}
+        b = (r.get("borrowing") or {}) if ok else {}
         comp = b.get("comparison") or {}
-        dec = (r.get("decision_probabilities") or [None])[0]
-        pos = positions.get(c["config_id"], {})
+        dec = (r.get("decision_probabilities") or [None])[0] if ok else None
+        pos = positions.get(c["config_id"], {}) if ok else {}
         rows.append({
             "config_id": c["config_id"], "method_id": c["method_id"], "label": labels[c["config_id"]],
             "uses_covariates": uses_covariates(register, c["method_id"]), "status": r.get("status"),
@@ -318,6 +339,9 @@ def comparison_table(results: list[dict], plan: dict, dataset: dict, register: M
             "control_quantity": control_q, "effect_quantity": effect_q,
             "decision_probability": dec.get("posterior_probability") if dec else None,
             "decision_rule": dec.get("name") if dec else None,
+            "decision_quantity": dec.get("quantity") if dec else None,
+            "decision_direction": dec.get("direction") if dec else None,
+            "decision_threshold": dec.get("threshold") if dec else None,
             "weight": (b.get("weight") or {}).get("value"), "weight_definition": (b.get("weight") or {}).get("definition"),
             "borrowed_fraction": comp.get("borrowed_fraction"), "prior_ess_elir": comp.get("prior_ess_elir"),
             "prior_predictive_p": (comp.get("prior_predictive") or {}).get("p_two_sided"),

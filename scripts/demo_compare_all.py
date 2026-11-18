@@ -69,11 +69,19 @@ def screening_md(screening: dict) -> str:
     return "\n".join(parts)
 
 
+def decision_heading(rows: list[dict]) -> str:
+    """The decision rule as it was evaluated, e.g. P(risk_difference > 0); lower-is-better endpoints give '<'."""
+    r = next((r for r in rows if r.get("decision_direction")), None)
+    if r is None:
+        return "P(decision rule)"
+    return f"P({r['decision_quantity']} {'>' if r['decision_direction'] == 'greater' else '<'} {r['decision_threshold']:g})"
+
+
 def results_md(rows: list[dict]) -> str:
     q = rows[0]
     return "\n".join(["## 3. Results", "", table(
         ["method", "covariates", "status", q["control_quantity"] + " [95% interval]", q["effect_quantity"] + " [95% interval]",
-         "P(effect > 0)", "borrowed fraction", "weight"],
+         decision_heading(rows), "borrowed fraction", "weight"],
         [[r["label"], fmt(r["uses_covariates"]), r["status"] if r["status"] == "ok" else f"{r['status']}: {r.get('error') or ''}"[:60],
           interval(r["control"]), interval(r["effect"]), fmt(r["decision_probability"]), fmt(r["borrowed_fraction"], 2),
           f"{fmt(r['weight'], 2)} ({r['weight_definition']})" if r["weight"] is not None else "–"] for r in rows]), ""])

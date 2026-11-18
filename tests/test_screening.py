@@ -186,3 +186,52 @@ def test_an_invalid_override_drops_that_method_with_the_gates_reason():
     assert "PP_FIXED" not in [c["method_id"] for c in plan["configurations"]]
     assert any(q.startswith("PP_FIXED is available but not included") for q in plan["review_questions"])
     assert PlanningToolbox(ds, dataset_dir=d).validate_plan(plan)["ok"]
+
+
+
+# ------------------------------------------------------------------------------------------- review fixes (2026-11-18)
+def test_an_override_rewrites_the_label_and_the_configuration_id():
+    """The example plan names its own values (pp_a0_0.5, "Power prior a0 = 0.5"); an override must not keep them."""
+    ds, d = load("synthetic_pscl_imbalanced_v1")
+    plan = comparison_plan(ds, dataset_dir=d, overrides={"PP_FIXED": {"a0": 0.3}, "SAM": {"delta": 0.05},
+                                                         "DISCOUNT_PRIOR": {"alpha_max": 0.5}})
+    by = {c["method_id"]: c for c in plan["configurations"]}
+    assert by["PP_FIXED"]["config_id"] == "pp_fixed" and "0.5" not in by["PP_FIXED"]["label"] and "a0 = 0.3" in by["PP_FIXED"]["label"]
+    assert "delta = 0.05" in by["SAM"]["label"] and "0.15" not in by["SAM"]["label"]
+    assert "register defaults" not in by["DISCOUNT_PRIOR"]["label"] and "alpha_max = 0.5" in by["DISCOUNT_PRIOR"]["label"]
+    assert len({c["config_id"] for c in plan["configurations"]}) == len(plan["configurations"])
+    assert PlanningToolbox(ds, dataset_dir=d).validate_plan(plan)["ok"]
+    # an override equal to the example value changes nothing, and configurations without an override keep their names
+    same = comparison_plan(ds, dataset_dir=d, overrides={"PP_FIXED": {"a0": 0.5}})
+    plain = comparison_plan(ds, dataset_dir=d)
+    names = lambda p: [(c["config_id"], c["label"]) for c in p["configurations"]]
+    assert names(same) == names(plain)
+    assert [n for n in names(plan) if n[0] not in ("pp_fixed", "sam", "discount_prior")] == \
+           [n for n in names(plain) if not n[0].startswith(("pp_a0", "sam", "discount_prior"))]
+
+
+def test_table_takes_no_numbers_from_a_result_that_is_not_ok(dataset):
+    """The runner marks a schema-invalid result failed but leaves its estimates in place."""
+    results = saved_results()
+    rejected = dict(copy.deepcopy(next(r for r in results if r["config_id"] == "rmap")), status="failed",
+                    error="result failed schema validation: estimates/p_control/mean: 1.7 is greater than the maximum of 1")
+    results = [rejected if r["config_id"] == "rmap" else r for r in results]
+    row = {r["config_id"]: r for r in comparison_table(results, example_plan(dataset, include_sensitivity=False), dataset)}["rmap"]
+    assert row["status"] == "failed" and row["error"].startswith("result failed schema validation")
+    for key in ("control", "effect", "decision_probability", "decision_direction", "weight", "borrowed_fraction",
+                "prior_ess_elir", "prior_predictive_p", "position_between_anchors"):
+        assert row[key] is None, key
+
+
+def test_the_table_carries_the_decision_rule_as_evaluated(dataset):
+    rows = comparison_table(saved_results(), example_plan(dataset, include_sensitivity=False), dataset)
+    r0 = saved_results()[0]["decision_probabilities"][0]
+    assert (rows[0]["decision_quantity"], rows[0]["decision_direction"], rows[0]["decision_threshold"]) == \
+           (r0["quantity"], r0["direction"], r0["threshold"])
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("demo_compare_all", Path(__file__).resolve().parents[1] / "scripts" / "demo_compare_all.py")
+    demo = importlib.util.module_from_spec(spec); spec.loader.exec_module(demo)
+    assert demo.decision_heading(rows) == "P(risk_difference > 0)"
+    lower = [dict(r, decision_quantity="mean_difference", decision_direction="less") for r in rows]
+    assert demo.decision_heading(lower) == "P(mean_difference < 0)" and "P(mean_difference < 0)" in demo.results_md(lower)
+    assert demo.decision_heading([dict(r, decision_direction=None) for r in rows]) == "P(decision rule)"
