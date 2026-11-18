@@ -51,6 +51,17 @@ test_that("ids and study labels that look like numbers are read as text, every o
   }
 })
 
+test_that("simulation replicates (exec/simulate_participant_level.R, exec/simulate_pscl.R) keep their labels as text too", {
+  f <- tempfile(fileext = ".csv")
+  writeLines(c("rep,id,study,source,arm,outcome,x1", "1,001,1,current,treatment,1,0.5", "1,1,1,current,control,0,NA",
+               "1,01,2,historical,control,1,"), f)
+  r <- read_records_csv(f)                                    # the default label columns: id, study, source, arm
+  expect_identical(r$id, c("001", "1", "01")); expect_identical(r$study, c("1", "1", "2"))
+  expect_identical(r$rep, c(1L, 1L, 1L)); expect_identical(r$x1, c(0.5, NA, NA))
+  other <- c("rep", "source", "arm", "outcome", "x1")
+  expect_identical(r[other], utils::read.csv(f, stringsAsFactors = FALSE)[other])
+})
+
 test_that("a label NA stays NA, while NA, empty and non-numeric covariates are still refused as before", {
   ds <- relabelled("synthetic_pscl_imbalanced_v1"); f <- participant_level_file(ds); df <- read_participant_level(ds)
   named_na <- ds; named_na$historical[[1]]$study_id <- "NA"

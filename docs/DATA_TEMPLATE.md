@@ -68,9 +68,10 @@ current study, a current arm missing, historical treatment arms, no historical s
 current trial's; a continuous outcome that only takes 0 and 1 (a warning). Long runs of the same problem in one column
 are summarised after five rows. Row numbers are the spreadsheet's: blank rows count, as they do in the sheet.
 
-Ids and study labels are text, never numbers: every reader of the records file (the dataset check, the covariate
-assessment and the R engines) keeps the `id`, `study`, `source` and `arm` columns exactly as written, so a study `02`
-stays `02` and matches its study in the dataset, and ids `1` and `01` are two different patients.
+Ids and study labels are text, never numbers: the records file written from the upload is read back with the `id`,
+`study`, `source` and `arm` columns as text, never converted, by every reader (the dataset check, the covariate
+assessment and the R engines), so a study `02` stays `02` and matches its study in the dataset, and ids `1` and `01` are
+two different patients.
 
 ## Templates
 

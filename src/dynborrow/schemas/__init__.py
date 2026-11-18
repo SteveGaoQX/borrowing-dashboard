@@ -98,9 +98,9 @@ LABEL_COLUMNS = ("id", "study", "source", "arm")
 
 
 def read_participant_level(path, ds: dict):
-    """The participant-level CSV with the id, study, source and arm columns read exactly as written, as text: a study
+    """The participant-level CSV with the id, study, source and arm columns read as text and never converted: a study
     "02" stays "02" and matches the study_id "02", ids "1" and "01" stay two patients, "NA" stays "NA". Binary and
-    continuous records: every other column as pandas reads it (numbers; an empty entry or NA is missing; a column with
+    continuous records: every other column as pandas reads it (numbers, with NA and empty entries missing; a column with
     words stays text), so the checks tell a missing covariate from a non-numeric one. Survival records:
     survival.read_records (the same columns as text, every other column made numeric). Mirrors read_participant_level()
     in engines/R/03_participant_level.R."""
