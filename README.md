@@ -115,8 +115,11 @@ launcher layouts, pass the native executable as `cli_path`. Source documentation
 
 ### Dashboard workflow
 
-On the Plan page, choose **Codex** or **Claude Code**, optionally enter a model, and
-draft a request. Review the configuration table and questions, submit corrections
+On the Data page, pick an example dataset, upload a dataset JSON, or upload one CSV table in the template layout
+(one row per arm or per patient; checked row by row and converted; see `docs/DATA_TEMPLATE.md`). On the Plan page,
+choose **Codex** or **Claude Code**, optionally enter a model, and draft a request. The planning agent starts from the
+platform's recommended plan (every method that can run on the dataset, from `screening.comparison_plan`) and edits it
+to the request. Review the configuration table and questions, submit corrections
 if needed, enter your name, then click **Confirm plan and run engines**. The Results
 page fills as engines finish; the verified explanation follows automatically.
 **Regenerate explanation** retries that step without repeating the engines.
@@ -124,8 +127,8 @@ Provider/model changes apply to the next draft; an existing task keeps its adapt
 
 The dashboard uses `build_workflow` through `WorkflowSession`, with background
 workers and duplicate-action guards. All registered, compatible binary, continuous
-and survival methods retain the existing gates and execution routing. Deterministic
-example plans use the same graph review and execution path. Results, plots,
+and survival methods retain the existing gates and execution routing. Plans built by
+code (the compare-all mode, saved runs) use the same graph review and execution path. Results, plots,
 sensitivity analysis, provenance and exports reuse the existing views. The previous
 Claude SDK and Gemini runtime paths and dependencies have been removed.
 

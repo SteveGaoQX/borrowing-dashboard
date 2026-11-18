@@ -361,3 +361,11 @@ report is kept outside the repository). These changes were made before it went i
 Left as they are: `load_run` still refuses a saved run whose participant CSV path was not a bare file name (the runner
 renames it, and the data hash includes the path); MCP stdio servers get the MCP SDK's minimal environment, so pass `env`
 in the configuration when a server needs `DYNBORROW_*` settings; at most three explanation submissions.
+
+## 14. Starting draft and upload template (2026-11-18)
+
+| Change | Where | Why |
+|---|---|---|
+| The planning agent receives a starting draft built by code: the anchors and every method that can run on the dataset, with register defaults or the platform's example values (`screening.comparison_plan`); it keeps what the request asks for and drops the rest; example values the analyst must choose still go to `missing_specifications` (rule 3); prompt planning-v0.11 | `workflow.py` (`draft`), `prompts/planning_system.md`, `tools.py` | Method recommendation is code (Steve, 2026-11-18); the agent no longer starts from a blank plan |
+| The Plan page's "Use the example plan" button is gone; `plans.example_plan` stays (tests, scripts and the compare-all screening build on it) | `app/app.py` | Redundant once the agent starts from the recommended plan |
+| Upload from one CSV table in a fixed layout, checked with row and column and converted to the platform dataset; template download filled with an example | `ingest.py`, `app/app.py` (Data page), `docs/DATA_TEMPLATE.md` | Users upload in a prescribed format instead of writing the dataset JSON (Steve, 2026-11-18); no agent reads the data |

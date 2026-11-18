@@ -220,3 +220,14 @@ def test_compare_all_from_the_dashboard_session(session):
     assert again.accepted and session.record is None and "SAM" not in [c["method_id"] for c in session.plan["configurations"]]
     with_grids = session.compare_all({"exclude": not_saved, "grids": True})
     assert with_grids.accepted and [g["base_config_id"] for g in session.plan["sensitivity"]] == ["pp_fixed", "rmap", "sam"]
+
+
+def test_planning_agent_starts_from_the_code_recommendation(session, dataset):
+    from dynborrow.screening import comparison_plan
+    session.draft("Compare the borrowing methods on this dataset")
+    human = json.loads(next(m["content"] for m in session.adapter.calls[0]["messages"] if m["role"] == "human"))
+    draft = human["starting_draft"]
+    want = comparison_plan(dataset, session.register, None, request_text="Compare the borrowing methods on this dataset")
+    assert [c["method_id"] for c in draft["configurations"]] == [c["method_id"] for c in want["configurations"]]
+    assert [c["method_id"] for c in draft["configurations"]][:2] == ["NO_BORROW", "FULL_POOL"]
+    assert any("platform example value" in q for q in draft["review_questions"])

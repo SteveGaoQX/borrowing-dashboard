@@ -347,3 +347,9 @@ def test_format_retries_stay_within_the_call_budget(dataset, execute):
     _, _, state = start(dataset, Sloppy(), max_model_calls=1)
     assert state["status"] == "failed" and "not valid JSON" in state["error"]
     assert state["trace"][0]["model_calls"] == 1
+
+
+def test_example_task_starts_from_its_own_template(dataset, execute):
+    adapter = FakeAdapter()
+    start(dataset, adapter)
+    assert adapter.contexts[0]["starting_draft"] == adapter.contexts[0]["example_template"]

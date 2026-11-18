@@ -325,7 +325,8 @@ FULL_POOL and a review question on the observed gap (8/30 against 143/300), but 
 said that it was left out. CX02 (a SAM margin of 0.15 copied from a binary analysis onto a continuous endpoint): the
 plan held SAM back with a blocking missing specification that asks for the margin in outcome units, which is at least
 as strict as the review question the annotation expects, so this one is the scorer's wording rather than the plan.
-No round has been run on planning-v0.10 yet.
+No round has been run on planning-v0.10 yet. planning-v0.11 (2026-11-18) gives the agent a starting draft built by
+code (every method that can run on the dataset, `screening.comparison_plan`) to edit instead of a blank plan.
 
 **Explanation step** (task 4.9, 2026-10-18): the agent explains an executed run from a `get_results` view and submits the text through a gate that checks every quoted number against the results at its quoted rounding; a rejected submission lists the offending numbers. Live smoke on the conflict example (5 configurations, Claude Opus 5.5): verified on the first attempt, 49 numbers checked, 29 s; the text labelled interval types and weight/ESS definitions and declined to compare them across definitions (`scripts/smoke_explain.py`). Correspondence check (plan vs executed calls): part of every run record.
 

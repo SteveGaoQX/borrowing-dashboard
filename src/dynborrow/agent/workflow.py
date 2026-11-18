@@ -151,6 +151,15 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
                                 (out_root or RUNS_DIR) / "agent-workspaces" / uuid.uuid4().hex)
     connections = load_mcp_config() if mcp_config is None else mcp_config
 
+    def _starting_draft(request: str) -> dict | None:
+        """The code's recommendation, which the planning agent edits: every method that can run on this dataset, the
+        anchors, register defaults or the platform's example values, and the choices left to the analyst as review
+        questions (screening.comparison_plan). None when it cannot be built; the agent then drafts from scratch."""
+        try:
+            return comparison_plan(dataset, register, dataset_dir, request_text=request)
+        except (ValueError, KeyError, TypeError):
+            return None
+
     def draft(state: WorkflowState) -> dict:
         box = PlanningToolbox(dataset, register, backend_name=adapter.provider,
                               model=adapter.model or "CLI default", dataset_dir=dataset_dir)
@@ -159,6 +168,7 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         context = {
             "request": state["request"], "corrections": [c["text"] for c in corrections],
             "plan_schema": load_schema("plan"), "example_template": template,
+            "starting_draft": template if example_only else _starting_draft(state["request"]),
             "previous_output": state.get("previous_output"), "feedback": state.get("feedback"),
         }
         instructions = planning_prompt

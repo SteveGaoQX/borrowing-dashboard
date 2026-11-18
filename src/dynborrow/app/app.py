@@ -15,11 +15,11 @@ import pandas as pd
 from shiny import App, reactive, render, req, ui
 
 from .. import EXAMPLES_DIR, RUNS_DIR, REPO_ROOT
+from .. import ingest
 from ..agent.adapters import make_adapter
 from ..agent.orchestrator import WorkflowSession
 from ..engine.runner import expand_configurations, run_plan
 from ..provenance import plan_hash
-from ..plans import example_plan
 from ..register import MethodRegister
 from ..schemas import SchemaError, check_dataset, participant_level_path
 from ..survival import read_records
@@ -142,7 +142,22 @@ app_ui = ui.page_navbar(
         ui.layout_sidebar(
             ui.sidebar(ui.input_select("dataset", "Example dataset", choices=list(DATASETS)),
                        ui.input_file("upload", "Or upload a dataset JSON (+ participant CSV)", accept=[".json", ".csv"], multiple=True),
-                       ui.p("One endpoint (binary: counts; continuous: n, mean and sd per arm; survival: participant-level times and events, historical studies as records or per-interval events and exposure), two current arms, historical control arms; participant-level files enable the propensity-score route.", class_="meta"), width=320),
+                       ui.p("One endpoint (binary: counts; continuous: n, mean and sd per arm; survival: participant-level times and events, historical studies as records or per-interval events and exposure), two current arms, historical control arms; participant-level files enable the propensity-score route.", class_="meta"),
+                       ui.hr(),
+                       ui.p(ui.tags.b("Or upload a table in the template layout"), class_="meta"),
+                       ui.input_select("tbl_endpoint", "Endpoint", choices={"binary": "binary (0/1 response)", "continuous": "continuous", "survival": "time to event"}),
+                       ui.panel_conditional("input.tbl_endpoint !== 'survival'",
+                                            ui.input_radio_buttons("tbl_layout", "One row per", {"arm": "arm (summary counts)", "patient": "patient"}, inline=True)),
+                       ui.download_button("tbl_template", "Download the template (filled with an example)", class_="btn-outline-secondary btn-sm"),
+                       ui.input_text("tbl_name", "Outcome name", value="response"),
+                       ui.input_select("tbl_direction", "A better outcome is", choices={"higher_is_better": "higher", "lower_is_better": "lower"}),
+                       ui.panel_conditional("input.tbl_endpoint === 'survival'",
+                                            ui.input_text("tbl_time_unit", "Time unit", value="months"),
+                                            ui.input_text("tbl_breaks", "Interval cut points (optional)", placeholder="0, 3, 6, 12, 24")),
+                       ui.input_checkbox("tbl_randomized", "Randomized trial", value=True),
+                       ui.input_checkbox("tbl_defs_match", "Historical studies measured the same endpoint", value=True),
+                       ui.input_file("upload_table", "Upload the filled-in table (CSV)", accept=[".csv"]),
+                       ui.output_ui("tbl_feedback"), width=320),
             ui.output_ui("ds_head"), ui.output_ui("ds_kpis"),
             ui.layout_columns(_card(ui.output_text("obs_title", inline=True), ui.output_ui("obs_plot")),
                               _card("Historical control studies", ui.output_ui("ds_hist_tbl")), col_widths=(7, 5)),
@@ -162,7 +177,6 @@ app_ui = ui.page_navbar(
                        ui.p("Uses your subscription login. The agent can inspect project files and create task files. Provider and model apply to the next draft.", class_="meta"),
                        ui.input_text_area("request", "Analyst request", rows=7, value=DEFAULT_REQUESTS["binary"]),
                        ui.input_action_button("draft", "Draft plan with the agent", class_="btn-primary"),
-                       ui.input_action_button("example_plan", "Use the example plan", class_="btn-outline-secondary"),
                        ui.hr(),
                        ui.input_action_button("compare_all", "Compare every available method", class_="btn-outline-secondary"),
                        ui.input_checkbox("cmp_grids", "with parameter grids (each method's main parameter at two more values)", value=True),
@@ -271,6 +285,10 @@ def server(input, output, session):
         else:
             p = DATASETS[input.dataset()]
             new = json.loads(p.read_text()); dataset.set(new); dataset_dir.set(p.parent)
+        table_feedback.set(None)
+        _after_new_dataset(new)
+
+    def _after_new_dataset(new):
         plan_session.set(None); record_rv.set(None); busy.set(""); bump()
         # keep the example request in step with the endpoint, unless the analyst has written their own
         ep = (new.get("endpoint") or {}).get("type") if isinstance(new, dict) else None
@@ -278,6 +296,54 @@ def server(input, output, session):
             cur = input.request()
         if ep in DEFAULT_REQUESTS and cur in DEFAULT_REQUESTS.values() and cur != DEFAULT_REQUESTS[ep]:
             ui.update_text_area("request", value=DEFAULT_REQUESTS[ep])
+
+    # ---- Upload from the table template (src/dynborrow/ingest.py) --------------------------------------------------
+    table_feedback = reactive.Value(None)
+
+    @reactive.effect
+    @reactive.event(input.upload_table)
+    def _load_table():
+        f = input.upload_table()
+        if not f:
+            return
+        item = f[0]
+        endpoint = input.tbl_endpoint()
+        try:
+            conv = ingest.dataset_from_table(
+                ingest.read_table(item["datapath"]), endpoint=endpoint, name=input.tbl_name(), direction=input.tbl_direction(),
+                dataset_id=ingest.slug(Path(item["name"]).stem), randomized=input.tbl_randomized(),
+                time_unit=input.tbl_time_unit() if endpoint == "survival" else None,
+                time_breaks=ingest.parse_breaks(input.tbl_breaks()) if endpoint == "survival" else None,
+                definitions_match=input.tbl_defs_match(), filename=item["name"])
+            d = Path(tempfile.mkdtemp(prefix="dynborrow-table-"))
+            _, warnings = ingest.write_dataset(conv, d)
+        except ingest.TableError as e:
+            table_feedback.set({"ok": False, "file": item["name"], "items": e.problems})
+            ui.notification_show(f"{item['name']}: {len(e.problems)} problem(s), listed under the upload.", type="error", duration=10)
+            return
+        table_feedback.set({"ok": True, "file": item["name"], "items": warnings})
+        dataset.set(conv.dataset); dataset_dir.set(d)
+        _after_new_dataset(conv.dataset)
+        ui.notification_show(f"{item['name']} converted and checked: {endpoint} endpoint, {len(conv.dataset['historical'])} historical "
+                             "study(ies). Its summary is on this page.", duration=8)
+
+    @render.ui
+    def tbl_feedback():
+        fb = table_feedback()
+        if not fb:
+            return ui.p("Column names are fixed, their order is free; the template shows both layouts. Every problem is "
+                        "reported with its row (the header is row 1) and column.", class_="meta")
+        items = ui.tags.ul(*[ui.tags.li(x) for x in fb["items"][:40]], class_="small", style="margin:0") if fb["items"] else None
+        if fb["ok"]:
+            return callout(ui.p(ui.tags.b(f"{fb['file']}: converted."), " Notes:" if fb["items"] else ""), items,
+                           kind="warn" if fb["items"] else "ok")
+        return callout(ui.p(ui.tags.b(f"{fb['file']}: {len(fb['items'])} problem(s); nothing was loaded.")), items, kind="bad")
+
+    @render.download(filename=lambda: f"{input.tbl_endpoint()}_one_row_per_"
+                                      f"{'patient' if input.tbl_endpoint() == 'survival' else input.tbl_layout()}_template.csv")
+    def tbl_template():
+        layout = "patient" if input.tbl_endpoint() == "survival" else input.tbl_layout()
+        yield ingest.template_table(input.tbl_endpoint(), layout).to_csv(index=False)
 
     # ---- Data ------------------------------------------------------------------------------------------------
     def _validation():
@@ -454,7 +520,7 @@ def server(input, output, session):
     def _task_controls():
         tick(); s = plan_session()
         active = task_busy()
-        for name in ("draft", "example_plan", "compare_all"):
+        for name in ("draft", "compare_all"):
             ui.update_action_button(name, disabled=active)
         ui.update_action_button("revise", disabled=active or not (s and s.plan))
         ui.update_action_button("confirm_run", disabled=active or not (
@@ -480,20 +546,6 @@ def server(input, output, session):
             ui.notification_show(f"Cannot start: {exc}", type="error", duration=12); return
         plan_session.set(s); record_rv.set(None)
         _run_agent(s, lambda: s.draft(request, background=True), "Drafting plan")
-
-    @reactive.effect
-    @reactive.event(input.example_plan)
-    def _example_plan():
-        if task_busy():
-            return
-        ds = req(dataset())
-        try:
-            s = new_session(ds)
-            plan = example_plan(ds, dataset_dir=dataset_dir())
-        except Exception as exc:
-            ui.notification_show(f"Cannot start: {exc}", type="error", duration=12); return
-        plan_session.set(s); record_rv.set(None)
-        _run_agent(s, lambda: s.load_plan(plan, background=True), "Loading example plan")
 
     @reactive.effect
     def _compare_all_choices():
@@ -631,7 +683,7 @@ def server(input, output, session):
         if busy():
             return callout(ui.p(ui.tags.b(busy() + "…")))
         if not s or not s.plan:
-            return empty("No plan yet", "Describe the analysis in the sidebar and press Draft plan, load the example plan, or compare every available method.")
+            return empty("No plan yet", "Describe the analysis in the sidebar and press Draft plan (the agent starts from the platform's recommended plan), or compare every available method.")
         p = s.plan; blocking = s.blocking_issues()
         line = f"**{p['plan_id']}** · status **{p['status']}** · dataset hash `{p['dataset_ref']['data_hash'][:19]}…`"
         conf = p.get("confirmation") or {}
