@@ -165,3 +165,61 @@ def test_long_columns_of_bad_values_are_summarised():
     msg = _problems(df, endpoint="binary")
     assert msg.count("column outcome:") == ingest.PER_COLUMN + 1      # five rows, then one summary line
     assert "more row(s) with the same kind of problem" in msg
+
+
+def test_repeated_header_names_are_refused_before_pandas_renames_them():
+    df = ingest.template_table("binary", "patient")
+    text = df.to_csv(index=False).replace("x4", "x3", 1)          # header: ...,x3,x3,outcome
+    with pytest.raises(ingest.TableError) as err:
+        ingest.read_table(io.StringIO(text))
+    assert "appear more than once in the header row: x3" in err.value.problems[0]
+
+
+def test_infinite_values_are_reported_not_raised():
+    df = ingest.template_table("binary", "arm").astype(str)
+    df.loc[0, "events"] = "inf"
+    df.loc[1, "n"] = "-inf"
+    msg = _problems(df, endpoint="binary")
+    assert "row 2, column events: 'inf' is not" in msg and "row 3, column n: '-inf' is not" in msg
+
+
+def test_empty_trailing_columns_are_dropped_and_unnamed_values_refused(tmp_path):
+    text = ingest.template_table("binary", "arm").to_csv(index=False)
+    trailing = "\n".join(line + ",," for line in text.strip().split("\n")) + "\n"
+    ds, _ = _convert(ingest.read_table(io.StringIO(trailing)), tmp_path, endpoint="binary")
+    assert ds["current"]["control"]["n"] == 30
+    lines = text.strip().split("\n")
+    stray = "\n".join([lines[0] + ","] + [lines[1] + ",oops"] + [x + "," for x in lines[2:]]) + "\n"
+    with pytest.raises(ingest.TableError) as err:
+        ingest.read_table(io.StringIO(stray))
+    assert "has no name in the header row" in err.value.problems[0]
+
+
+def test_repeated_names_are_found_with_spaces_and_quotes():
+    text = 'study, source, arm, n, events, "events"\nTRIAL,current,treatment,60,23,23\n'
+    with pytest.raises(ingest.TableError) as err:
+        ingest.read_table(io.StringIO(text))
+    assert "appear more than once in the header row: events" in err.value.problems[0]
+
+
+def test_blank_first_lines_and_cr_line_endings_read_as_pandas_reads_them(tmp_path):
+    text = ingest.template_table("binary", "arm").to_csv(index=False)
+    for variant in ("   \n" + text, "\n" + text, text.replace("\n", "\r"), text.replace("\n", "\r\n")):
+        ds, _ = _convert(ingest.read_table(io.StringIO(variant)), tmp_path, endpoint="binary")
+        assert ds["current"]["control"]["n"] == 30
+    with pytest.raises(ingest.TableError) as err:          # a blank first line does not hide a repeated name
+        ingest.read_table(io.StringIO("\nstudy,study\nA,current\n"))
+    assert "appear more than once" in err.value.problems[0]
+
+
+def test_more_values_than_column_names_are_refused_not_shifted():
+    text = ingest.template_table("binary", "arm").to_csv(index=False)
+    lines = text.strip().split("\n")
+    shifted = "\n".join([lines[0]] + [x + ",x" for x in lines[1:]]) + "\n"     # every data row one value longer
+    with pytest.raises(ingest.TableError) as err:
+        ingest.read_table(io.StringIO(shifted))
+    assert "Line 2 of the file has 6 values but the header row names only 5 columns" in err.value.problems[0]
+    short = text.replace("TRIAL,current,control,30,10", "TRIAL,current,control,30")          # a missing last value
+    with pytest.raises(ingest.TableError) as err:
+        ingest.dataset_from_table(ingest.read_table(io.StringIO(short)), endpoint="binary", name="response")
+    assert any("row 3, column events" in x for x in err.value.problems)

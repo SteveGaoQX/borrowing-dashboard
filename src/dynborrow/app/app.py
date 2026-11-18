@@ -149,11 +149,11 @@ app_ui = ui.page_navbar(
                        ui.panel_conditional("input.tbl_endpoint !== 'survival'",
                                             ui.input_radio_buttons("tbl_layout", "One row per", {"arm": "arm (summary counts)", "patient": "patient"}, inline=True)),
                        ui.download_button("tbl_template", "Download the template (filled with an example)", class_="btn-outline-secondary btn-sm"),
-                       ui.input_text("tbl_name", "Outcome name", value="response"),
+                       ui.input_text("tbl_name", "Outcome name", value="response", update_on="blur"),
                        ui.input_select("tbl_direction", "A better outcome is", choices={"higher_is_better": "higher", "lower_is_better": "lower"}),
                        ui.panel_conditional("input.tbl_endpoint === 'survival'",
-                                            ui.input_text("tbl_time_unit", "Time unit", value="months"),
-                                            ui.input_text("tbl_breaks", "Interval cut points (optional)", placeholder="0, 3, 6, 12, 24")),
+                                            ui.input_text("tbl_time_unit", "Time unit", value="months", update_on="blur"),
+                                            ui.input_text("tbl_breaks", "Interval cut points (optional)", placeholder="0, 3, 6, 12, 24", update_on="blur")),
                        ui.input_checkbox("tbl_randomized", "Randomized trial", value=True),
                        ui.input_checkbox("tbl_defs_match", "Historical studies measured the same endpoint", value=True),
                        ui.input_file("upload_table", "Upload the filled-in table (CSV)", accept=[".csv"]),
@@ -285,7 +285,7 @@ def server(input, output, session):
         else:
             p = DATASETS[input.dataset()]
             new = json.loads(p.read_text()); dataset.set(new); dataset_dir.set(p.parent)
-        table_feedback.set(None)
+        table_feedback.set(None); table_source.set(None); table_in_use.set(False)
         _after_new_dataset(new)
 
     def _after_new_dataset(new):
@@ -298,34 +298,54 @@ def server(input, output, session):
             ui.update_text_area("request", value=DEFAULT_REQUESTS[ep])
 
     # ---- Upload from the table template (src/dynborrow/ingest.py) --------------------------------------------------
+    # The uploaded table stays the dataset's source until another dataset is chosen, so changing a form setting (endpoint,
+    # direction, cut points, ...) converts it again: the dataset in use always matches the form.
     table_feedback = reactive.Value(None)
+    table_source = reactive.Value(None)          # (saved copy of the upload, its file name)
+    table_in_use = reactive.Value(False)         # the dataset in use was converted from that upload
 
     @reactive.effect
     @reactive.event(input.upload_table)
-    def _load_table():
+    def _store_table():
         f = input.upload_table()
         if not f:
             return
-        item = f[0]
-        endpoint = input.tbl_endpoint()
+        keep = Path(tempfile.mkdtemp(prefix="dynborrow-table-src-")) / Path(f[0]["name"]).name
+        shutil.copy(f[0]["datapath"], keep)
+        table_in_use.set(False)
+        table_source.set((str(keep), f[0]["name"]))
+
+    @reactive.effect
+    def _load_table():
+        src = table_source()
+        endpoint, name, direction = input.tbl_endpoint(), input.tbl_name(), input.tbl_direction()
+        randomized, defs_match, unit, breaks = input.tbl_randomized(), input.tbl_defs_match(), input.tbl_time_unit(), input.tbl_breaks()
+        if not src:
+            return
+        path, fname = src
+        with reactive.isolate():
+            in_use = table_in_use()
         try:
             conv = ingest.dataset_from_table(
-                ingest.read_table(item["datapath"]), endpoint=endpoint, name=input.tbl_name(), direction=input.tbl_direction(),
-                dataset_id=ingest.slug(Path(item["name"]).stem), randomized=input.tbl_randomized(),
-                time_unit=input.tbl_time_unit() if endpoint == "survival" else None,
-                time_breaks=ingest.parse_breaks(input.tbl_breaks()) if endpoint == "survival" else None,
-                definitions_match=input.tbl_defs_match(), filename=item["name"])
+                ingest.read_table(path), endpoint=endpoint, name=name, direction=direction,
+                dataset_id=ingest.slug(Path(fname).stem), randomized=randomized,
+                time_unit=unit if endpoint == "survival" else None,
+                time_breaks=ingest.parse_breaks(breaks) if endpoint == "survival" else None,
+                definitions_match=defs_match, filename=fname)
             d = Path(tempfile.mkdtemp(prefix="dynborrow-table-"))
             _, warnings = ingest.write_dataset(conv, d)
-        except ingest.TableError as e:
-            table_feedback.set({"ok": False, "file": item["name"], "items": e.problems})
-            ui.notification_show(f"{item['name']}: {len(e.problems)} problem(s), listed under the upload.", type="error", duration=10)
+        except Exception as e:     # TableError lists the table's problems; anything else is reported, not raised
+            problems = e.problems if isinstance(e, ingest.TableError) else [f"The table could not be converted ({type(e).__name__}: {e})."]
+            table_feedback.set({"ok": False, "file": fname, "items": problems, "kept": in_use})
+            ui.notification_show(f"{fname}: {len(problems)} problem(s), listed under the upload.", type="error", duration=10)
             return
-        table_feedback.set({"ok": True, "file": item["name"], "items": warnings})
+        table_feedback.set({"ok": True, "file": fname, "items": warnings})
         dataset.set(conv.dataset); dataset_dir.set(d)
         _after_new_dataset(conv.dataset)
-        ui.notification_show(f"{item['name']} converted and checked: {endpoint} endpoint, {len(conv.dataset['historical'])} historical "
-                             "study(ies). Its summary is on this page.", duration=8)
+        table_in_use.set(True)
+        if not in_use:
+            ui.notification_show(f"{fname} converted and checked: {endpoint} endpoint, {len(conv.dataset['historical'])} historical "
+                                 "study(ies). Its summary is on this page.", duration=8)
 
     @render.ui
     def tbl_feedback():
@@ -337,7 +357,12 @@ def server(input, output, session):
         if fb["ok"]:
             return callout(ui.p(ui.tags.b(f"{fb['file']}: converted."), " Notes:" if fb["items"] else ""), items,
                            kind="warn" if fb["items"] else "ok")
-        return callout(ui.p(ui.tags.b(f"{fb['file']}: {len(fb['items'])} problem(s); nothing was loaded.")), items, kind="bad")
+        if fb.get("kept"):     # a form setting changed after a good conversion: that conversion stays in use
+            head = (f"{fb['file']}: {len(fb['items'])} problem(s) with these settings.",
+                    " The dataset in use is still the one converted with the previous settings.")
+        else:
+            head = (f"{fb['file']}: {len(fb['items'])} problem(s); nothing was loaded.", "")
+        return callout(ui.p(ui.tags.b(head[0]), head[1]), items, kind="bad")
 
     @render.download(filename=lambda: f"{input.tbl_endpoint()}_one_row_per_"
                                       f"{'patient' if input.tbl_endpoint() == 'survival' else input.tbl_layout()}_template.csv")

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import datetime as dt
 import difflib
+import io
 import json
 import math
 import re
@@ -69,18 +70,49 @@ class Converted:
 
 
 # ---- reading -------------------------------------------------------------------------------------------------------
-def read_table(source) -> pd.DataFrame:
-    """Read the uploaded CSV as text (ids and study labels such as "01" stay as written); headers lower-cased and stripped."""
+def _text_of(source) -> str:
     try:
-        df = pd.read_csv(source, dtype=str, keep_default_na=False, skipinitialspace=True, encoding="utf-8-sig")
-    except (UnicodeDecodeError, pd.errors.ParserError, pd.errors.EmptyDataError) as exc:
-        raise TableError([(f"The file could not be read as a CSV table ({type(exc).__name__}: {exc}). "
+        if hasattr(source, "read"):
+            data = source.read()
+        else:
+            data = Path(source).read_bytes()
+        if isinstance(data, bytes):
+            data = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise TableError(["The file is not UTF-8 text. Save the sheet as CSV (UTF-8) and upload that file."]) from None
+    return data.removeprefix("\ufeff")
+
+
+def read_table(source) -> pd.DataFrame:
+    """Read the uploaded CSV as text (ids and study labels such as "01" stay as written); headers lower-cased and stripped.
+
+    pandas reads every line as data (header=None) and the first one is taken as the header here, so the header is the
+    record pandas sees (blank lines skipped, any line ending) and nothing is inferred from it: pandas would rename a
+    repeated name ("age", "age.1"), turning the repeat into an extra covariate, and would take the first column as an
+    index when the data rows have one more value than the header has names, shifting every column by one."""
+    text = _text_of(source)
+    try:
+        raw = pd.read_csv(io.StringIO(text), header=None, dtype=str, keep_default_na=False, skipinitialspace=True)
+    except pd.errors.ParserError as exc:
+        m = re.search(r"Expected (\d+) fields in line (\d+), saw (\d+)", str(exc))
+        if m:
+            raise TableError([(f"Line {m[2]} of the file has {m[3]} values but the header row names only {m[1]} columns: "
+                               "name the extra column or delete its values.")]) from None
+        raise TableError([(f"The file could not be read as a CSV table (ParserError: {exc}). "
                            "Save the sheet as CSV (UTF-8) and upload that file.")]) from None
-    df.columns = [str(c).strip().lower() for c in df.columns]
-    dupes = sorted({c for c in df.columns if list(df.columns).count(c) > 1})
+    except pd.errors.EmptyDataError:
+        raise TableError(["The file is empty."]) from None
+    raw = raw.fillna("").apply(lambda col: col.str.strip())      # a short row is padded; its gaps are empty values
+    header = [str(c).lower() for c in raw.iloc[0]]
+    dupes = sorted({c for c in header if c and header.count(c) > 1})
     if dupes:
-        raise TableError([f"Column names appear more than once: {', '.join(dupes)}"])
-    df = df.apply(lambda col: col.str.strip())
+        raise TableError([f"Column names appear more than once in the header row: {', '.join(dupes)}; every column needs its own name."])
+    df = raw.iloc[1:].reset_index(drop=True)
+    df.columns = header
+    unnamed = [i for i, c in enumerate(header) if not c]
+    if any((df.iloc[:, i] != "").any() for i in unnamed):
+        raise TableError(["A column with values has no name in the header row (row 1); name it or delete it."])
+    df = df.iloc[:, [i for i, c in enumerate(header) if c]]              # empty unnamed columns: a sheet's trailing commas
     df = df[~(df == "").all(axis=1)].reset_index(drop=True)      # blank lines at the end of a sheet
     if df.empty:
         raise TableError(["The table has a header but no data rows."])
@@ -178,7 +210,7 @@ def _numbers(df: pd.DataFrame, column: str, p: _Problems, *, integer=False, mini
             p.cell(i, column, f"{raw!r} must be a whole number")
         elif minimum is not None and (x <= minimum if strict else x < minimum):
             p.cell(i, column, f"{raw!r} must be {'greater than' if strict else 'at least'} {minimum:g}")
-    return out
+    return out.where(np.isfinite(out))       # infinities count as missing in later comparisons; they are reported above
 
 
 def _structure(df: pd.DataFrame, p: _Problems, *, one_row_per_arm: bool) -> tuple[str | None, list[str]]:

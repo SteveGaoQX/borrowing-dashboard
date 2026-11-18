@@ -52,13 +52,21 @@ unit and, optionally, the interval cut points of the piecewise-exponential model
 empty, they are chosen from the data (0, the event-time quantiles that split the events into six groups, and the longest
 follow-up rounded up) and the choice is shown after the upload.
 
+The uploaded table stays the dataset's source: changing a setting afterwards converts the same table again, so the
+dataset in use always matches the form. If the new settings make the table invalid (say, continuous chosen for a table of
+responder counts), the problems are listed and the dataset converted with the earlier settings stays in use. Choosing an
+example dataset or uploading a dataset JSON ends this.
+
 ## What is checked
 
-Missing columns (with a hint when a column name looks like a misspelling); labels other than current / historical and
+Missing columns (with a hint when a column name looks like a misspelling); a column name used twice in the header row; a
+data row with more values than the header has names; a column with values but no name (empty unnamed columns, such as a
+sheet's trailing commas, are dropped); a file that is not UTF-8 text; labels other than current / historical and
 treatment / control; numbers that are not numbers, not whole where they must be, events above n, sd or time not above
-zero, outcome or event values other than 0 and 1; duplicate patient ids; more than one current study, a current arm
-missing, historical treatment arms, no historical study, a historical label equal to the current trial's; a continuous
-outcome that only takes 0 and 1 (a warning). Long runs of the same problem in one column are summarised after five rows.
+zero, outcome or event values other than 0 and 1 (`inf` is not a number here); duplicate patient ids; more than one
+current study, a current arm missing, historical treatment arms, no historical study, a historical label equal to the
+current trial's; a continuous outcome that only takes 0 and 1 (a warning). Long runs of the same problem in one column
+are summarised after five rows.
 
 ## Templates
 
