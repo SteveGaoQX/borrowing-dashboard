@@ -86,18 +86,26 @@ def _text_of(source) -> str:
 def read_table(source) -> pd.DataFrame:
     """Read the uploaded CSV as text (ids and study labels such as "01" stay as written); headers lower-cased and stripped.
 
-    pandas reads every line as data (header=None) and the first one is taken as the header here, so the header is the
-    record pandas sees (blank lines skipped, any line ending) and nothing is inferred from it: pandas would rename a
-    repeated name ("age", "age.1"), turning the repeat into an extra covariate, and would take the first column as an
-    index when the data rows have one more value than the header has names, shifting every column by one."""
+    pandas reads every line as data (header=None, blank lines kept) and the first line is taken as the header here, so
+    the header is the record pandas sees (any line ending) and nothing is inferred from it: pandas would rename a repeated
+    name ("age", "age.1"), turning the repeat into an extra covariate, and would take the first column as an index when
+    the data rows have one more value than the header has names, shifting every column by one. Blank lines above the
+    header are cut first (pandas sizes the table by its first line); blank lines below it are dropped, and every data row
+    keeps its spreadsheet row number (`df.attrs["rows"]`, its line in the file), so a problem is reported at the row the
+    analyst sees."""
     text = _text_of(source)
+    lines = text.splitlines(keepends=True)
+    lead = 0
+    while lead < len(lines) and not lines[lead].strip():
+        lead += 1
     try:
-        raw = pd.read_csv(io.StringIO(text), header=None, dtype=str, keep_default_na=False, skipinitialspace=True)
+        raw = pd.read_csv(io.StringIO("".join(lines[lead:])), header=None, dtype=str, keep_default_na=False,
+                          skipinitialspace=True, skip_blank_lines=False)
     except pd.errors.ParserError as exc:
         m = re.search(r"Expected (\d+) fields in line (\d+), saw (\d+)", str(exc))
         if m:
-            raise TableError([(f"Line {m[2]} of the file has {m[3]} values but the header row names only {m[1]} columns: "
-                               "name the extra column or delete its values.")]) from None
+            raise TableError([(f"Line {int(m[2]) + lead} of the file has {m[3]} values but the header row names only {m[1]} "
+                               "columns: name the extra column or delete its values.")]) from None
         raise TableError([(f"The file could not be read as a CSV table (ParserError: {exc}). "
                            "Save the sheet as CSV (UTF-8) and upload that file.")]) from None
     except pd.errors.EmptyDataError:
@@ -107,15 +115,18 @@ def read_table(source) -> pd.DataFrame:
     dupes = sorted({c for c in header if c and header.count(c) > 1})
     if dupes:
         raise TableError([f"Column names appear more than once in the header row: {', '.join(dupes)}; every column needs its own name."])
-    df = raw.iloc[1:].reset_index(drop=True)
+    data = raw.iloc[1:]
+    df = data[~(data == "").all(axis=1)]                         # blank lines dropped, line index kept
     df.columns = header
     unnamed = [i for i, c in enumerate(header) if not c]
     if any((df.iloc[:, i] != "").any() for i in unnamed):
-        raise TableError(["A column with values has no name in the header row (row 1); name it or delete it."])
+        raise TableError([f"A column with values has no name in the header row (row {lead + 1}); name it or delete it."])
     df = df.iloc[:, [i for i, c in enumerate(header) if c]]              # empty unnamed columns: a sheet's trailing commas
-    df = df[~(df == "").all(axis=1)].reset_index(drop=True)      # blank lines at the end of a sheet
     if df.empty:
         raise TableError(["The table has a header but no data rows."])
+    rows = [lead + int(i) + 1 for i in df.index]
+    df = df.reset_index(drop=True)
+    df.attrs["rows"] = rows
     return df
 
 
@@ -145,19 +156,21 @@ def slug(name: str) -> str:
 
 # ---- row-level checks -------------------------------------------------------------------------------------------------
 class _Problems:
-    def __init__(self):
+    def __init__(self, rows: list[int] | None = None):
         self.items: list[str] = []
         self.per_column: dict[str, int] = {}
+        self.rows = rows             # spreadsheet row of each data row (read_table); None: the header is row 1, no gaps
 
     def add(self, text: str):
         self.items.append(text)
 
     def cell(self, i: int, column: str, text: str):
-        """Row i of the data (0-based) is spreadsheet row i + 2."""
+        """Data row i (0-based) at its spreadsheet row."""
         k = self.per_column.get(column, 0)
         self.per_column[column] = k + 1
         if k < PER_COLUMN:
-            self.items.append(f"row {i + 2}, column {column}: {text}")
+            row = self.rows[i] if self.rows is not None and len(self.rows) > i else i + 2
+            self.items.append(f"row {row}, column {column}: {text}")
 
     def finish_columns(self):
         for column, k in self.per_column.items():
@@ -261,7 +274,10 @@ def dataset_from_table(df: pd.DataFrame, *, endpoint: str, name: str, direction:
         settings.append("Enter the time unit of the survival times (for example: months).")
     if settings:
         raise TableError(settings)
-    df = df.copy()
+    rows = df.attrs.get("rows")
+    if rows is not None and len(rows) != len(df):
+        rows = None
+    df = df.copy().reset_index(drop=True)
     layout = layout_of(df)
     if endpoint == "survival" and layout == "arm":
         raise TableError(["Survival data need one row per patient: columns id, study, source, arm, time, event."])
@@ -281,7 +297,7 @@ def dataset_from_table(df: pd.DataFrame, *, endpoint: str, name: str, direction:
           "participant_level": None,
           "provenance": {"source": "user_upload", "created_at": dt.date.today().isoformat(),
                          "notes": f"converted from the upload template{f' file {filename}' if filename else ''}"}}
-    p = _Problems()
+    p = _Problems(rows)
     _labels(df, p)
     if layout == "arm":
         return _from_arms(df, ds, p, endpoint, definitions_match)
@@ -313,6 +329,26 @@ def _from_arms(df, ds, p: _Problems, endpoint: str, definitions_match: bool) -> 
     return Converted(_order(ds), None, [])
 
 
+_WHOLE_NUMBER = re.compile(r"0|[1-9][0-9]*")
+
+
+def _read_back_problems(df: pd.DataFrame, p: _Problems) -> None:
+    """The records file of a binary or continuous table (written when it has covariates) is read back by readers that
+    guess column types: the dataset check (schemas.participant_level_issues) and the R engines. A column of numbers comes
+    back as numbers, so a study label such as 02 or 1.0 would no longer match its study in the dataset, and ids that are
+    the same number (1 and 01) would count as duplicates. Survival records are read as text and are not affected."""
+    if pd.to_numeric(df["study"], errors="coerce").notna().all():
+        for i in df.index[~df["study"].str.fullmatch(_WHOLE_NUMBER)]:
+            p.cell(i, "study", (f"{df.at[i, 'study']!r} would be read back as a number and no longer match its study; when "
+                                "every label is a number, use whole numbers without leading zeros, or labels with letters "
+                                "(for example S02)"))
+    num = pd.to_numeric(df["id"], errors="coerce")
+    if num.notna().all():
+        for i in df.index[num.duplicated(keep=False) & ~df["id"].duplicated(keep=False)]:
+            p.cell(i, "id", (f"{df.at[i, 'id']!r} is the same number as another id, and the records are read back as "
+                             "numbers; use ids that differ as numbers or contain letters (for example P001)"))
+
+
 def _from_patients(df, ds, p: _Problems, endpoint: str, definitions_match: bool, time_unit, time_breaks) -> Converted:
     warnings: list[str] = []
     for i, v in df["id"].items():
@@ -337,6 +373,8 @@ def _from_patients(df, ds, p: _Problems, endpoint: str, definitions_match: bool,
         _numbers(df, "event", p, allowed=(0, 1), what="1 (event) or 0 (censored)")
     for c in covariates:
         _numbers(df, c, p, what="a number (code categories as 0/1 columns)")
+    if covariates and endpoint != "survival":
+        _read_back_problems(df, p)
     p.finish_columns()
     label, hist_ids = _structure(df, p, one_row_per_arm=False)
     if endpoint == "continuous" and label is not None:

@@ -232,3 +232,17 @@ def test_planning_agent_starts_from_the_code_recommendation(session, dataset):
     assert [c["method_id"] for c in draft["configurations"]][:2] == ["NO_BORROW", "FULL_POOL"]
     assert any("platform example value" in q for q in draft["review_questions"])
     assert draft["decision_rules"] == [] and want["decision_rules"]      # the cut-off is the analyst's (rule 9)
+
+
+def test_starting_draft_names_a_documented_default_instead_of_an_example_value(tmp_path):
+    path = EXAMPLES_DIR / "datasets" / "synthetic_pscl_continuous_imbalanced_v1.json"
+    ds = json.loads(path.read_text())
+    adapter = Adapter(workflow.example_template(ds))
+    WorkflowSession(ds, adapter, dataset_dir=path.parent, out_root=tmp_path).draft("Compare the borrowing methods")
+    human = json.loads(next(m["content"] for m in adapter.calls[0]["messages"] if m["role"] == "human"))
+    draft = human["starting_draft"]
+    assert "PS_SAM" in [c["method_id"] for c in draft["configurations"]]
+    questions = draft["review_questions"]
+    assert any(q.startswith("PS_SAM: ") and "documented default" in q for q in questions)
+    assert not any("None (platform example value)" in q for q in questions)
+    assert any(q.startswith("SAM: ") and "(platform example value)" in q for q in questions)   # a real example value

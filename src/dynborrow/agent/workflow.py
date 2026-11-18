@@ -23,7 +23,13 @@ from ..plans import example_plan
 from ..provenance import plan_hash
 from ..register import MethodRegister
 from ..schemas import check_dataset, load_schema
-from ..screening import assess_covariates, comparison_plan, comparison_table, method_overview
+from ..screening import (
+    ANALYST_CHOICES,
+    assess_covariates,
+    comparison_plan,
+    comparison_table,
+    method_overview,
+)
 from .explain import EXPLAIN_PROMPT_PATH, ExplanationToolbox
 from .harness import run_agent
 from .mcp_tools import load_mcp_config
@@ -163,6 +169,25 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         except (ValueError, KeyError, TypeError):
             return None
         plan["decision_rules"] = []
+        # A choice the draft leaves unset runs at the method's documented default for this endpoint (PS-SAM's delta on a
+        # continuous endpoint: 0.2 x the current-control sd). The screen's review question would call that value "None
+        # (platform example value)", which the prompt treats as the analyst's to give; say what it is instead.
+        endpoint = dataset["endpoint"]["type"]
+        for c in plan["configurations"]:
+            mid = c["method_id"]
+            if mid not in ANALYST_CHOICES:
+                continue
+            key, what = ANALYST_CHOICES[mid]
+            try:
+                unset = c["params"].get(key, register.validate_params(mid, c["params"], endpoint).get(key)) is None
+            except (ValueError, KeyError):       # ParamError, UnknownMethod: the screen's question stays as it is
+                unset = False
+            if unset:
+                plan["review_questions"] = [
+                    (f"{mid}: {what} is not set, so the method's documented default for this endpoint applies "
+                     "(get_method_doc); set it if the protocol says otherwise.")
+                    if q.startswith(f"{mid}: ") and "(platform example value)" in q else q
+                    for q in plan["review_questions"]]
         return plan
 
     def draft(state: WorkflowState) -> dict:

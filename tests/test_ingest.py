@@ -223,3 +223,48 @@ def test_more_values_than_column_names_are_refused_not_shifted():
     with pytest.raises(ingest.TableError) as err:
         ingest.dataset_from_table(ingest.read_table(io.StringIO(short)), endpoint="binary", name="response")
     assert any("row 3, column events" in x for x in err.value.problems)
+
+
+def test_rows_keep_their_spreadsheet_numbers_across_blank_lines():
+    text = ingest.template_table("binary", "arm").to_csv(index=False)       # header row 1, data rows 2 to 6
+    lines = text.strip().split("\n")
+    gapped = "\n".join(["", lines[0], lines[1], lines[2], "", " ", lines[3], lines[4].replace(",23", ",500"), lines[5]]) + "\n"
+    df = ingest.read_table(io.StringIO(gapped))       # header row 2; H1 on row 7, H2 (500 events) on row 8
+    assert df.attrs["rows"] == [3, 4, 7, 8, 9]
+    with pytest.raises(ingest.TableError) as err:
+        ingest.dataset_from_table(df, endpoint="binary", name="response")
+    assert "row 8, column events: 500 events but only 80 patients" in err.value.problems[0]
+    with pytest.raises(ingest.TableError) as err:
+        ingest.read_table(io.StringIO("\n" + lines[0] + ",\n" + lines[1] + ",oops\n"))
+    assert "has no name in the header row (row 2)" in err.value.problems[0]
+
+
+def _relabel(df, studies=None, ids=None):
+    df = df.copy()
+    if studies:
+        df["study"] = df["study"].map(lambda s: studies.get(s, s))
+    if ids:
+        df.loc[list(ids), "id"] = list(ids.values())
+    return df
+
+
+def test_labels_that_type_guessing_readers_would_change_are_refused(tmp_path):
+    binary = ingest.template_table("binary", "patient").astype(str)       # covariates: the records file is written
+    zeros = _relabel(binary, {"CURRENT": "10", "EXT1": "02"})
+    msg = _problems(zeros, endpoint="binary")
+    assert "column study: '02' would be read back as a number" in msg and "'10'" not in msg
+    # whole numbers come back as written, and labels with letters stay text: both pass the platform's full check
+    ds, _ = _convert(_csv(_relabel(binary, {"CURRENT": "10", "EXT1": "2"})), tmp_path / "a", endpoint="binary")
+    assert [h["study_id"] for h in ds["historical"]] == ["2"]
+    ds, _ = _convert(_csv(_relabel(binary, {"CURRENT": "S10", "EXT1": "02"})), tmp_path / "b", endpoint="binary")
+    assert [h["study_id"] for h in ds["historical"]] == ["02"]
+    numeric_ids = binary.assign(id=[str(i + 1) for i in range(len(binary))])
+    numeric_ids.loc[1, "id"] = "01"                                          # equals id "1" as a number
+    msg = _problems(numeric_ids, endpoint="binary")
+    assert "row 2, column id: '1' is the same number as another id" in msg and "row 3, column id: '01'" in msg
+    # without covariates no records file is written; survival records are read as text
+    _convert(_csv(zeros[["id", "study", "source", "arm", "outcome"]]), tmp_path / "c", endpoint="binary")
+    surv = _relabel(ingest.template_table("survival", "patient").astype(str), {"current": "10", "H1": "01"})
+    ds, _ = _convert(_csv(surv), tmp_path / "d", endpoint="survival", name="overall survival", time_unit="months",
+                     time_breaks=_example("synthetic_survival_v1")["endpoint"]["time_breaks"])
+    assert [h["study_id"] for h in ds["historical"]] == ["01"]

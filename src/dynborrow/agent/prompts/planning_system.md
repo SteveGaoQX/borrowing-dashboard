@@ -38,9 +38,11 @@ submit it unchanged only when the request asks for exactly that.
 - Methods: when the request names methods, keep those and the anchors (rule 6) and drop the others; when it asks for a
   general comparison ("compare the borrowing methods", "which methods agree"), keep the draft's methods.
 - Parameters: set every value the request gives. The values its `review_questions` call "platform example value" (the
-  fixed `a0`, the SAM and PS-SAM `delta`, the PSCL `total_borrow`, the clinical margin) are not the analyst's: when the
-  request does not give one, rule 3 applies (ask in `missing_specifications`, leave that configuration out), unless the
-  request asks to run with the example or default values.
+  fixed `a0`, the SAM `delta`, PS-SAM's `delta` on a binary endpoint, the PSCL `total_borrow`, the clinical margin) are
+  not the analyst's: when the request does not give one, rule 3 applies (ask in `missing_specifications`, leave that
+  configuration out), unless the request asks to run with the example or default values. A choice the draft leaves
+  unset has a documented default (PS-SAM's `delta` on a continuous endpoint, 0.2 x the current-control sd): rule 3
+  allows it; keep it and say so in the rationale.
 - Decision rules: the draft has none. Write them from the request alone (rule 9): a decision the request asks for
   without a cut-off is a missing specification, and a request that asks for no decision gets no decision rule.
 - Keep the rest (estimand, priors, execution) unless the request changes it, and keep only the review questions that
