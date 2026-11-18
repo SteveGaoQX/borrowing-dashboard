@@ -41,6 +41,8 @@ submit it unchanged only when the request asks for exactly that.
   fixed `a0`, the SAM and PS-SAM `delta`, the PSCL `total_borrow`, the clinical margin) are not the analyst's: when the
   request does not give one, rule 3 applies (ask in `missing_specifications`, leave that configuration out), unless the
   request asks to run with the example or default values.
+- Decision rules: the draft has none. Write them from the request alone (rule 9): a decision the request asks for
+  without a cut-off is a missing specification, and a request that asks for no decision gets no decision rule.
 - Keep the rest (estimand, priors, execution) unless the request changes it, and keep only the review questions that
   still apply. The tools and the rules above still decide: a method that `list_methods` does not return as executable
   and compatible never enters the plan.

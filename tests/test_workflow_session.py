@@ -231,3 +231,4 @@ def test_planning_agent_starts_from_the_code_recommendation(session, dataset):
     assert [c["method_id"] for c in draft["configurations"]] == [c["method_id"] for c in want["configurations"]]
     assert [c["method_id"] for c in draft["configurations"]][:2] == ["NO_BORROW", "FULL_POOL"]
     assert any("platform example value" in q for q in draft["review_questions"])
+    assert draft["decision_rules"] == [] and want["decision_rules"]      # the cut-off is the analyst's (rule 9)

@@ -154,11 +154,16 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
     def _starting_draft(request: str) -> dict | None:
         """The code's recommendation, which the planning agent edits: every method that can run on this dataset, the
         anchors, register defaults or the platform's example values, and the choices left to the analyst as review
-        questions (screening.comparison_plan). None when it cannot be built; the agent then drafts from scratch."""
+        questions (screening.comparison_plan). None when it cannot be built; the agent then drafts from scratch.
+        The platform's example decision rule is left out: whether to decide and at which cut-off is the analyst's
+        (planning prompt, rule 9). With the example rule in the draft the agent kept its 0.975 cut-off for a request
+        that named a decision without one, instead of asking (benchmark M03, 2026-11-18)."""
         try:
-            return comparison_plan(dataset, register, dataset_dir, request_text=request)
+            plan = comparison_plan(dataset, register, dataset_dir, request_text=request)
         except (ValueError, KeyError, TypeError):
             return None
+        plan["decision_rules"] = []
+        return plan
 
     def draft(state: WorkflowState) -> dict:
         box = PlanningToolbox(dataset, register, backend_name=adapter.provider,
