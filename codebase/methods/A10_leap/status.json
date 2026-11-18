@@ -23,56 +23,77 @@
       "note": "only implementation; binary needs covariates (not identifiable for i.i.d. Bernoulli); CmdStan"
     },
     {
-      "name": "Alt et al. 2025 supplementary code",
+      "name": "Alt et al. 2025 supplementary material (executable code not found)",
       "kind": "journal supplement",
       "version": null,
       "url": "https://doi.org/10.1093/biostatistics/kxaf021",
       "endpoints": [
         "survival"
       ],
-      "note": "not saved; doi.org redirects (302), publisher blocks curl (403)"
+      "note": "Publisher ZIP retrieved 2026-11-15; PDF and TEX only. Executable sLEAP source not found in checked public sources. This does not establish that no author code exists."
     }
   ],
   "chosen": "hdbayes::glm.leap",
-  "chosen_reason": "我们选 hdbayes 0.2.0 的 glm.leap。hdbayes 是 LEAP（latent exchangeability prior，潜在可交换先验）作者 Alt 等人自己的包，也是唯一的软件包实现（另一个候选是 Alt et al. 2025 的期刊补充代码，只覆盖生存，而且没能下载：doi.org 跳转后出版社对 curl 返回 403）。hdbayes 需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。平台方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 LEAP 的状态是 research_extension（不是 ready），理由写的是不带协变量的 i.i.d.（独立同分布）Bernoulli 不可识别，并且需要通过 hdbayes 使用 CmdStan。",
+  "chosen_reason": "Author implementation hdbayes 0.2.0, glm.leap, executed with CmdStan 2.40.0. Binary execution/bounded-limit checks and continuous Gaussian execution/limit/independent-reference checks are complete. The 2025 publisher supplement was obtained, but executable sLEAP code was not found in the checked sources. Platform registration is owned by the src maintainer and is unchanged.",
   "local_status": "saved",
   "local_path": "codebase/packages/hdbayes",
-  "confirm_status": "needs CmdStan",
+  "confirm_status": "codebase confirmed",
   "confirm_evidence": {
-    "where": "mac",
-    "date": "2026-10-19",
+    "where": "ZoeZMacBook-Pro.local",
+    "date": "2026-11-15",
     "command": "Rscript codebase/methods/A10_leap/smoke_test.R",
-    "package_version": null,
-    "summary": "结论是 needs CmdStan：所选代码需要 CmdStan（编译和运行 Stan 模型的命令行工具），这台 Mac（Steve 的 MacBook，StevedeMBP）装不了，所以还没在任何机器上跑过，可以在 Rockfish 或任何装了 CmdStan 的电脑上确认。2026-10-19 在这台 Mac 上运行冒烟测试 smoke_test.R（在一个很小的例子上把所选代码跑一遍），脚本发现 hdbayes 没装（它要通过 instantiate 用到 CmdStan、cmdstanr 和编译好的模型），直接记为 not_run。脚本本身已经写好：模拟一个带连续协变量 x 的 binary 例子（当前试验 30 个对照加 30 个治疗，230 个历史对照，其中 30% 的截距偏移 +1.5），用 glm.leap(y ~ treat + x, binomial, K = 2) 拟合（K = 2 即两个潜在类，2 条链，各 500 预热加 500 抽样，seed 20261019），报告 γ = probs[1]（历史受试者属于可交换类的概率）的后验与模拟的可交换比例（约 0.7）以及治疗系数。共用的计数小例子（20/80、15/60、25/90 / 13/30、18/30）故意没用，因为只有截距时 γ 不可识别。"
+    "package_version": "0.2.0",
+    "result_path": "codebase/methods/A10_leap/smoke_result.json",
+    "summary": "Unchanged repository smoke script ran successfully; numerical results are stored once in smoke_result.json. The short run is an execution check; separate extended diagnostics and bounded-limit checks are in code/jiayue_validation/fits.csv and comparisons.csv."
   },
-  "simulation_validation_status": "not validated",
-  "validation_evidence": "没有任何验证依据，整行记为 not validated。三个终点都是 not run（代码存在，但我们还没跑过）：唯一的实现 hdbayes 需要 CmdStan（编译和运行 Stan 模型的命令行工具），这台 Mac（Steve 的 MacBook）装不了，也还没在装了 CmdStan 的机器上跑过。binary 另有一个限制：不带协变量的 i.i.d.（独立同分布）Bernoulli 数据下 LEAP 不可识别，平台不能提供这种配置。",
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "Requested native binary smoke and six bounded-limit coefficient comparisons completed; saved table audit passes. See smoke_result.json and code/jiayue_validation/{fits,comparisons}.csv for numbers, elapsed times and diagnostics. Survival executable source not found in checked sources; comparison not run. Count not validated by this submission. Continuous Gaussian extension: five native fits, 8/8 borrowing-limit and 8/8 independent quadrature checks pass; see code/jiayue_validation/continuous_*.csv.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "不带协变量的 i.i.d.（独立同分布）Bernoulli 数据下 LEAP 不可识别，平台不能提供这种配置：只有截距时，历史数据的似然只通过 γ p₁ + (1 − γ) p₂ 依赖 γ（历史受试者属于可交换类的概率）和非可交换类的比率 p₂（p₁ 是可交换类的比率），γ 的后验基本由先验决定（Alt et al. 2024）。带协变量的 logistic 回归（glm.leap）可以用，但还没跑过，也没有验证。",
-    "continuous": "continuous 的代码是有的（hdbayes 的 glm.leap 支持），缺的是运行和验证：它需要 CmdStan（编译和运行 Stan 模型的命令行工具），我们还没在装了 CmdStan 的机器上跑过，README 的终点表写的是 not validated。",
-    "survival": "生存分两类。PWE（分段指数）版本有论文定义（Alt et al. 2025），hdbayes 里对应 pwe.leap。AFT（加速失效时间模型，非比例风险）和 cure-PWE（带治愈比例的分段指数）只有 hdbayes 里的软件实现（aft.leap、curepwe.leap），没有论文给出定义。这几种都还没跑过、没有验证，Alt et al. 2025 的补充代码（分层 LEAP 的生存版本）也还没拿到。"
+    "binary": "No-covariate Bernoulli identifiability restriction remains. Requested native smoke and bounded-limit checks complete; original short-smoke R-hat warning retained with clean extended run. No broader recovery/paper reproduction claim.",
+    "continuous": "Requested local Gaussian execution and numerical checks complete; broader recovery studies and paper-table reproduction not performed.",
+    "survival": "Executable sLEAP source not found in checked public sources; comparison with pwe.leap not run. Further search deferred at user request on 2026-11-16."
   },
   "todos": {
     "binary": [
-      "在 Rockfish（通过 rockfish/env.sh）或任何装了 CmdStan（编译和运行 Stan 模型的命令行工具）的电脑上运行 smoke_test.R，也就是那个带连续协变量的 binary 小例子（glm.leap，K = 2 即两个潜在类），然后把那台机器生成的 smoke_result.json 提交（commit）进仓库。做完的标志是 smoke_result.json 的状态为 ok，里面有 γ（probs[1]，历史受试者属于可交换类的概率）的后验均值与模拟的可交换比例（约 0.7）的对比以及治疗系数，这时 confirm_status 才能从 needs CmdStan 改成 codebase confirmed。",
-      "做两个退化情形的核对，数据用冒烟测试 smoke_test.R 的模拟数据（seed 20261019）：把 γ 固定为 1（gamma.lower = gamma.upper = 1，若 hdbayes 不接受相等的上下界就用 [0.999, 1]），结果应与 glm.pp(a0 = 1)（可交换类完全合并）一致，把 γ 压到 0.001 以下，结果应与 glm.post（不借用）一致。做完的标志是系数的后验均值相差在 3 倍 MCSE（Monte Carlo 标准误）以内。这一步需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
-      "在平台方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）的 LEAP 条目中，于 support_boundaries 字段（登记表里写方法适用边界的地方）写明：不带协变量的 i.i.d.（独立同分布）Bernoulli 数据不可识别，平台不能提供这种配置（工作计划 platform_todo_detail.md §9 第 4 条也要求把它记成设计约束）。这个文件由 src/ 的负责人改，本文件夹不动它，做完的标志是 methods.yaml 的 LEAP 条目里有这条限制。"
+      "Owned by the src maintainer: document the no-covariate i.i.d. Bernoulli identifiability restriction in platform support_boundaries. Not modified by this A10 submission."
     ],
     "continuous": [],
-    "survival": [
-      "取得 Alt et al. 2025（Biostatistics，doi 10.1093/biostatistics/kxaf021）的补充代码，也就是分层 LEAP 的生存版本（sLEAP），检查它能不能跑，能跑就拿它和 hdbayes 的 pwe.leap 对比（runs/README.md 第 5 项）。目前 doi.org 跳转后出版社对 curl 返回 403，所以还没存下来，工作计划里写的取得途径是 OUP 的文章页面。做完的标志是拿到补充代码，并记下 sLEAP 生存代码能否运行。"
-    ],
+    "survival": [],
     "general": []
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-11-16",
+  "updated_by": "Jiayue: native binary and continuous checks, independent Gaussian reference, compact tables; survival source search deferred; platform registration unchanged",
   "validation_by_endpoint": {
-    "binary": "not run: hdbayes (needs CmdStan); not identifiable for i.i.d. Bernoulli without covariates",
-    "continuous": "not run: hdbayes",
-    "survival": "not run: hdbayes"
+    "binary": "validated (check), specified smoke and near-boundary relations only: unchanged native smoke status ok; 6/6 coefficient comparisons within 3 combined MCSE; extended convergence check passed. No recovery simulation or paper-table claim.",
+    "continuous": "validated (check): Gaussian native LEAP execution; 8/8 bounded-limit coefficient/variance comparisons and 8/8 independent Gaussian-regression quadrature comparisons passed. Five fits pass recorded convergence/sampler criteria. No broader recovery or paper-table reproduction claim.",
+    "survival": "Executable sLEAP source not found in checked public sources; comparison with pwe.leap not run. Further search deferred at user request on 2026-11-16."
   },
   "own_project_summary": "",
-  "notes": ""
+  "notes": "",
+  "survival_source_acquisition": {
+    "status": "not_found_in_checked_sources",
+    "supplement_obtained": true,
+    "executable_code_obtained": false,
+    "comparison_status": "not_run",
+    "disposition": "Further source search deferred at user request on 2026-11-16",
+    "evidence": "code/jiayue_validation/survival_sources.csv"
+  },
+  "claims": [
+    {
+      "who": "Jiayue",
+      "github": "zjy3535",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "task": "Native LEAP binary/continuous numerical validation and survival executable-source finding",
+      "state": "待复核",
+      "recorded": "2026-11-16",
+      "where": "branch jiayue/A10-leap-validation",
+      "note": "Completed local work submitted for maintainer review; survival numerical comparison not run."
+    }
+  ]
 }
