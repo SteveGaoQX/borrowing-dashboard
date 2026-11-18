@@ -72,7 +72,8 @@ class WorkflowState(TypedDict, total=False):
     trace: list[dict]
     workspace: str
     compare_all: bool            # start with the deterministic screen instead of the planning agent
-    screen_options: dict         # {"clinical_margin", "overrides": {method_id: params}, "exclude": [method_id]}
+    screen_options: dict         # {"clinical_margin", "overrides": {method_id: params}, "exclude": [method_id],
+                                 #  "grids": True | {method_id: {"param", "values" | "factors"} | None}}
     screening: dict              # {"covariates": assess_covariates, "methods": method_overview}
     comparison: list[dict]       # screening.comparison_table, one row per configuration
 
@@ -132,7 +133,8 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
     Compare-all mode: start with {"compare_all": True, "request": COMPARE_ALL_REQUEST} (optionally "screen_options").
     A deterministic screen (dynborrow.screening) assesses the covariates, lists every method with its availability and
     drafts a plan with every available method; that plan goes through the same validation, review and execution. At
-    review the analyst can also answer {"screen_options": {...}} to change margins, parameters or the method set, which
+    review the analyst can also answer {"screen_options": {...}} to change margins, parameters, the method set or the
+    parameter grids ("grids": True adds each method's main parameter at two more values), which
     reruns the screen. After execution a comparison table is built; with adapter=None the run ends there, otherwise the
     explanation agent explains it.
     """
@@ -208,6 +210,7 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         try:
             plan = comparison_plan(dataset, register, dataset_dir, clinical_margin=options.get("clinical_margin"),
                                    overrides=options.get("overrides"), exclude=tuple(options.get("exclude", ())),
+                                   grids=options.get("grids"),
                                    request_text=state.get("request") or COMPARE_ALL_REQUEST)
         except (ValueError, KeyError, TypeError) as exc:
             return {"status": "failed", "error": f"screening failed: {exc}",

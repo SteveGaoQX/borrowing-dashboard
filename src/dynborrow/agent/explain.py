@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..compare import anchor_positions, comparison_summary
+from ..engine.runner import expand_configurations
 from ..register import MethodRegister, UnknownMethod
 from ..schemas import ENDPOINT_QUANTITIES
 from .tools import ToolCall, ToolSpec, round_outcome
@@ -70,7 +71,13 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
         pooled_x = sum(h["x"] for h in hist)
         pooled = {"studies": len(hist), "n": pooled_n, "x": pooled_x, "rate": _r(pooled_x / pooled_n) if pooled_n else None}
         position_keys = ("position_p_control", "position_decision_probability", "precision_fraction", "ess_position")
-    cfg_by_id = {c["config_id"]: c for c in plan.get("configurations", [])}
+    # the plan's configurations with its sensitivity grids materialised, so a grid value's result is described with the
+    # role, label and parameters it ran with (before 2026-11-18 a grid result had none of them)
+    try:
+        described = expand_configurations(plan) if plan.get("configurations") else []
+    except (KeyError, TypeError):          # a grid whose base is missing: describe what the plan lists
+        described = plan.get("configurations", [])
+    cfg_by_id = {c["config_id"]: c for c in described}
     positions = {p["config_id"]: p for p in anchor_positions(results)}
     configurations = []
     for r in results:

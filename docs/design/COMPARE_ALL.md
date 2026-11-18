@@ -69,10 +69,40 @@ can therefore use it in the ordinary workflow too.
   (PP_FIXED with a0 0.3 becomes `pp_fixed`, "Power prior with fixed discount a0 (a0 = 0.3; set by the analyst)"), because the example
   plan's names spell out its own values (`pp_a0_0.5`, "Power prior a0 = 0.5").
 
+## Parameter grids (`grids`, 2026-11-18)
+
+One configuration per method shows each method at a single setting. With the option `grids` the plan also runs each
+method's main borrowing parameter at two more values, as sensitivity grids of the same plan (the mechanism every plan
+has: `sensitivity[]`, materialised by `expand_configurations`).
+
+| Method | Parameter | Added values | Plan's own value |
+|---|---|---|---|
+| PP_FIXED | `a0` | 0.25, 0.75 | 0.5 |
+| RMAP | `robust_weight` | 0.1, 0.5 | 0.2 |
+| SAM, PS_SAM | `delta` | 0.5 and 1.5 times the plan's value | the clinical margin |
+| TEST_THEN_POOL | `alpha_test` | 0.01, 0.1 | 0.05 |
+| PSCL | `total_borrow` | 0.5 and 1.5 times the plan's value | 0.8 times the current control n |
+| SURV_EXNEX | `ex_probability` | 0.2, 0.8 | 0.5 |
+
+- These are starting values (`screening.DEFAULT_GRIDS`), not recommendations. `grids` can also be a dict that replaces a
+  grid (`{"PP_FIXED": {"param": "a0", "values": [0.1, 0.9]}}`) or removes one (`{"RMAP": None}`).
+- NPP, DISCOUNT_PRIOR and COMMENSURATE have no grid: their amount of borrowing is learned from the data.
+- A gridded configuration is named after its method (`pp_fixed`, label "Fixed power prior"); its values are
+  `pp_fixed__a0_0p25` and so on. A value the method refuses is left out and named in `review_questions`, and so is every
+  added value. A method whose value is derived by the engine (continuous PS_SAM's delta) gets no grid until the analyst
+  sets it.
+- Without the option nothing changes: the plans are the same as before, byte for byte.
+- Each added value is one more engine run: a binary aggregate dataset goes from 9 to 17 configurations, a
+  participant-level one from 11 to 23. SURV_EXNEX's two added values are two more JAGS fits.
+- The explanation agent now sees a grid result with the value it ran with: `results_facts` takes role, label and
+  parameters from the expanded configurations (before, a grid result had none of them).
+
 ## The table (`comparison_table`)
 
-- One row per configuration, in plan order. Numbers are copied from results with status `ok` only: a result the runner
-  rejected at schema validation keeps its fields, and none of them reaches the table.
+- One row per executed configuration, in plan order, a method's grid values next to its base configuration and sorted
+  by the value (`role`, `base_config_id`, `grid_param`, `grid_value` say which row is which). Numbers are copied from
+  results with status `ok` only: a result the runner rejected at schema validation keeps its fields, and none of them
+  reaches the table.
 - Each row carries the decision rule as it was evaluated (quantity, direction, threshold). The report's probability
   column is headed from it, so a lower-is-better endpoint reads `P(mean_difference < 0)`.
 
@@ -87,12 +117,26 @@ The external controls are shifted 0.5 SD on x1 and x2. The outcome model is shar
 
 `tests/test_comparison_workflow.py::test_live_engines_on_the_imbalanced_example` checks this.
 
-Run it with `python scripts/demo_compare_all.py` (add `--provider claude_code` for the explanation agent). The script
-writes `runs/compare_all/<run>/report.md`.
+Run it with `python scripts/demo_compare_all.py` (add `--provider claude_code` for the explanation agent, `--grids` for
+the parameter grids). The script writes `runs/compare_all/<run>/report.md`.
+
+## In the dashboard (2026-11-18)
+
+Plan page, sidebar: **Compare every available method**, with a checkbox for the parameter grids (on) and a list of
+methods to leave out. The button calls `WorkflowSession.compare_all(options)`, which starts the same graph with
+`comparison_start(options)`: no model is called to draft the plan, and the plan stops at the same review as any other.
+
+- Plan page: a card with the covariate verdict and balance table, and one with every method's availability and note
+  (`views.screening_tables`), above the plan preview. The grids are in the plan's "Sensitivity grids" card and every
+  added value in "Questions for statistical review".
+- Results page: after the explanation, the compare-all table (`views.comparison_display`): a method's grid values under
+  its name, the grid parameter in its own column, the probability column headed by the decision rule as evaluated.
+- Changing the options means pressing the button again: the screen runs from scratch and the new plan needs its own
+  confirmation.
 
 ## Tests
 
-- `tests/test_screening.py`, 20 tests:
+- `tests/test_screening.py`, 28 tests:
   - SMD and c-statistic by hand;
   - every example dataset's verdict, with a large balanced sample for `negligible`;
   - the chance imbalance in the "balanced" example (its realised x3 prevalence is 0.25 against 0.48);
@@ -101,8 +145,10 @@ writes `runs/compare_all/<run>/report.md`.
   - overrides, exclusions, and invalid overrides;
   - the table copies engine numbers;
   - failed rows;
-  - review fixes of 2026-11-18: labels after an override, rejected results, the decision rule in the table.
-- `tests/test_comparison_workflow.py`, 8 tests:
+  - review fixes of 2026-11-18: labels after an override, rejected results, the decision rule in the table;
+  - parameter grids: every example passes the gates, values and multiples, replacing and removing a grid, refused
+    values, no grid without a value, the table's order, the dashboard views, the explanation facts.
+- `tests/test_comparison_workflow.py`, 9 tests:
   - no model call before review;
   - the complete chain;
   - rescreen needs a new hash;
@@ -110,4 +156,7 @@ writes `runs/compare_all/<run>/report.md`.
   - no model;
   - a text correction without a model is refused;
   - rejection;
-  - the live engine run.
+  - the live engine run;
+  - the grids option through the graph.
+- `tests/test_workflow_session.py`: the dashboard's compare-all session (no model call before review, table and
+  explanation after confirmation, screening again with other options).

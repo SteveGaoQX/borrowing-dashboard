@@ -11,8 +11,11 @@ Four steps, none of which involves an LLM:
 3. comparison_plan: one plan with every compatible ready method, the anchors first. Parameters an analyst must choose
    (a fixed discount, a clinical margin, a borrowing amount) take the platform's documented example values
    (dynborrow.plans.example_plan) and are listed as review questions, so the analyst sees them before confirming.
+   On request (`grids`) each method's main borrowing parameter is also run at two more values (DEFAULT_GRIDS), as
+   sensitivity grids of the same plan.
 4. comparison_table: one row per configuration from the engine results (estimates, intervals, decision probability,
-   borrowing, position between the anchors). Every number comes from an engine result.
+   borrowing, position between the anchors), a method's grid values next to its base configuration. Every number comes
+   from an engine result.
 
 Thresholds of the covariate verdict: an absolute standardized mean difference below 0.1 is the usual mark of a
 negligible imbalance (Austin 2009, Stat Med 28:3083; Stuart 2010, Stat Sci 25:1), above 0.25 the mark of an imbalance
@@ -33,6 +36,7 @@ import numpy as np
 import pandas as pd
 
 from .compare import anchor_positions
+from .engine.runner import expand_configurations
 from .plans import example_plan
 from .register import MethodRegister
 from .schemas import participant_level_path
@@ -60,6 +64,24 @@ ANALYST_CHOICES = {
     "PSCL": ("total_borrow", "number of external patients' worth of information to borrow"),
     "PS_SAM": ("delta", "clinical margin of the PS-SAM likelihood-ratio test"),
 }
+
+# Compare-all's optional parameter grids: each method's main borrowing parameter, and the values that are run in addition
+# to the plan's own value (the base configuration). "values" are absolute; "factors" multiply the base value, for a
+# parameter on the outcome scale (a clinical margin) or counted in patients (PSCL's borrowing amount). The methods whose
+# amount of borrowing is learned from the data (NPP, DISCOUNT_PRIOR, COMMENSURATE) have no grid. These are starting
+# values (2026-11-18), not recommendations: an analyst changes them per run with the `grids` option.
+DEFAULT_GRIDS = {
+    "PP_FIXED": {"param": "a0", "values": [0.25, 0.75]},
+    "RMAP": {"param": "robust_weight", "values": [0.1, 0.5]},
+    "SAM": {"param": "delta", "factors": [0.5, 1.5]},
+    "TEST_THEN_POOL": {"param": "alpha_test", "values": [0.01, 0.1]},
+    "PSCL": {"param": "total_borrow", "factors": [0.5, 1.5]},
+    "PS_SAM": {"param": "delta", "factors": [0.5, 1.5]},
+    "SURV_EXNEX": {"param": "ex_probability", "values": [0.2, 0.8]},
+}
+# a gridded configuration's label carries no parameter value: the value is in its parameters and in the table's own column
+GRID_LABELS = {"PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
+               "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX"}
 
 
 # ------------------------------------------------------------------------------------------------ 1. covariates
@@ -224,10 +246,14 @@ def method_overview(dataset: dict, register: MethodRegister | None = None, datas
 def comparison_plan(dataset: dict, register: MethodRegister | None = None, dataset_dir: Path | None = None,
                     clinical_margin: float | None = None, overrides: dict[str, dict] | None = None,
                     exclude: tuple[str, ...] | list[str] = (), request_text: str | None = None,
-                    seed: int = 20261020, n_draws: int = 20000) -> dict:
+                    seed: int = 20261020, n_draws: int = 20000, grids: bool | dict | None = None) -> dict:
     """A draft plan with every compatible ready method (anchors first), each with register defaults or the platform's
     example values; `overrides` maps method_id -> params that replace them, `exclude` drops methods (e.g. slow MCMC
-    engines for a quick look). The analyst-dependent choices are listed in review_questions."""
+    engines for a quick look). The analyst-dependent choices are listed in review_questions.
+
+    `grids`: None or False = one configuration per method. True = DEFAULT_GRIDS: each listed method's main parameter is
+    also run at two more values, as a sensitivity grid on its base configuration. A dict changes that per method:
+    {"PP_FIXED": {"param": "a0", "values": [0.1, 0.9]}} replaces a grid, {"RMAP": None} removes one."""
     register = register or MethodRegister()
     overrides = overrides or {}
     available = {r["method_id"] for r in register.compatibility(dataset) if r["compatible"]}
@@ -284,12 +310,78 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             plan["configurations"].remove(c)
             skipped.append({"method_id": c["method_id"], "reason": "; ".join(problems)})
             questions = [q for q in questions if not q.startswith(c["method_id"] + ":")]
+    if grids:
+        questions += _add_grids(plan, box, register, endpoint, {**DEFAULT_GRIDS, **(grids if isinstance(grids, dict) else {})})
+        in_plan = {c["method_id"] for c in plan["configurations"]} - set(ANCHORS)
+        questions += [f"{mid}: the grid given for it is not used, because the method is not in this plan."
+                      for mid in (grids if isinstance(grids, dict) else {}) if grids[mid] and mid not in in_plan]
     plan["review_questions"] = questions + [f"{s['method_id']} is available but not included: {s['reason']}" for s in skipped]
     excluded = [m for m in exclude if m in available and m not in ANCHORS]
     if excluded:
         plan["review_questions"].append("Left out on request: " + ", ".join(excluded) + ".")
     plan["agent"] = {"backend": "none", "model": "deterministic screening (dynborrow.screening)", "prompt_version": "n/a"}
     return plan
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _grid_values(spec: dict, base: Any) -> list | None:
+    """The values a grid adds to the base value: absolute ("values") or multiples of the base ("factors"). The base value
+    and repeats are left out. None when the grid scales a base value that is not a number at planning time."""
+    if "factors" in spec:
+        if not _is_number(base):
+            return None
+        values = [float(f"{f * base:.6g}") for f in spec["factors"]]
+        if isinstance(base, int):          # a count (PSCL's patients) stays a count where the multiple is whole
+            values = [int(v) if float(v).is_integer() else v for v in values]
+    else:
+        values = list(spec.get("values", []))
+    out = []
+    for v in values:
+        if v != base and v not in out:
+            out.append(v)
+    return out
+
+
+def _add_grids(plan: dict, box, register: MethodRegister, endpoint: str, specs: dict) -> list[str]:
+    """Attach a sensitivity grid to every configuration whose method has a grid specification; returns the review
+    questions that tell the analyst which values were added. A value the plan's gates refuse is left out and named."""
+    notes = []
+    for c in plan["configurations"]:
+        spec = specs.get(c["method_id"])
+        if not spec or c["method_id"] in ANCHORS:
+            continue
+        if not isinstance(spec, dict) or not isinstance(spec.get("param"), str):
+            raise ValueError(f"grid for {c['method_id']} must be {{'param': name, 'values': [...]}} or {{'param': name, 'factors': [...]}}")
+        param = spec["param"]
+        base = c["params"].get(param, register.validate_params(c["method_id"], c["params"], endpoint).get(param))
+        values = _grid_values(spec, base)
+        if values is None:
+            notes.append(f"{c['method_id']}: no parameter grid, because its {param} is not set in the plan (the engine derives "
+                         "it from the data); set it to get a grid.")
+            continue
+        # the grid values belong to the method, not to one of them: the configuration is named after the method and its
+        # label carries no value (expand_configurations appends each value to the label)
+        named = (c["config_id"], c.get("label"))
+        c["config_id"] = c["method_id"].lower()
+        c["label"] = GRID_LABELS.get(c["method_id"], register.get(c["method_id"]).name)
+        kept, refused = [], []
+        for v in values:
+            trial = dict(plan, sensitivity=plan.get("sensitivity", []) + [{"base_config_id": c["config_id"], "param": param, "values": [v]}])
+            problems = [p for p in box.validate_plan(trial)["problems"] if p.startswith(f"sensitivity on {c['config_id']}:")]
+            (refused if problems else kept).append(v)
+        if not kept:                       # no grid after all: the configuration keeps its own name
+            c["config_id"], c["label"] = named
+        if kept:
+            plan.setdefault("sensitivity", []).append({"base_config_id": c["config_id"], "param": param, "values": kept})
+            notes.append(f"{c['method_id']}: also run at {param} = {', '.join(_show(v) for v in kept)} (parameter grid around the "
+                         f"base value {_show(base)}); change the grid or switch it off before confirming if these are not the values of interest.")
+        if refused:
+            notes.append(f"{c['method_id']}: grid value{'s' if len(refused) > 1 else ''} {param} = {', '.join(_show(v) for v in refused)} "
+                         "left out: outside the range the method accepts.")
+    return notes
 
 
 def _show(value: Any) -> str:
@@ -313,15 +405,48 @@ EFFECT = {"binary": ("p_control", "risk_difference"), "continuous": ("mean_contr
           "survival": ("rmst_control", "rmst_difference")}
 
 
+def _table_order(plan: dict, register: MethodRegister, endpoint: str) -> list[tuple[dict, dict]]:
+    """(configuration, grid) in table order: the plan's order, each base configuration together with its grid values,
+    sorted by the value where every value is a number. grid = {"base_config_id", "param", "value"} or {}."""
+    by_id = {c["config_id"]: c for c in plan["configurations"]}
+    members: dict[str, list[tuple[dict, dict]]] = {}
+    for s in plan.get("sensitivity", []):
+        base = by_id[s["base_config_id"]]
+        if s["base_config_id"] not in members:
+            try:
+                full = register.validate_params(base["method_id"], base.get("params"), endpoint)
+            except Exception:
+                full = {}
+            members[s["base_config_id"]] = [(base, {"base_config_id": None, "param": s["param"],
+                                                    "value": (base.get("params") or {}).get(s["param"], full.get(s["param"]))})]
+        # this grid's configurations exactly as the runner names them: expand the base with this one grid. A plan may
+        # split one parameter's grid over several entries; each configuration is listed once.
+        listed = {c["config_id"] for c, _ in members[s["base_config_id"]]}
+        for c in expand_configurations({"configurations": [base], "sensitivity": [s]})[1:]:
+            if c["config_id"] not in listed:
+                listed.add(c["config_id"])
+                members[s["base_config_id"]].append((c, {"base_config_id": s["base_config_id"], "param": s["param"],
+                                                         "value": c["params"][s["param"]]}))
+    out = []
+    for c in plan["configurations"]:
+        family = members.get(c["config_id"], [(c, {})])
+        if len({g.get("param") for _, g in family}) == 1 and all(_is_number(g.get("value")) for _, g in family):
+            family = sorted(family, key=lambda cg: cg[1]["value"])
+        out += family
+    return out
+
+
 def comparison_table(results: list[dict], plan: dict, dataset: dict, register: MethodRegister | None = None) -> list[dict]:
-    """One row per configuration, in plan order. Numbers are copied from the engine results."""
+    """One row per executed configuration: the plan's order, a method's grid values next to its base configuration
+    (role, base_config_id, grid_param, grid_value say which is which). Numbers are copied from the engine results."""
     register = register or MethodRegister()
     control_q, effect_q = EFFECT[dataset["endpoint"]["type"]]
-    labels = {c["config_id"]: c.get("label", c["config_id"]) for c in plan["configurations"]}
+    order = _table_order(plan, register, dataset["endpoint"]["type"])
+    labels = {c["config_id"]: c.get("label", c["config_id"]) for c, _ in order}
     positions = {p["config_id"]: p for p in anchor_positions(results)}
     by_id = {r["config_id"]: r for r in results}
     rows = []
-    for c in plan["configurations"]:
+    for c, grid in order:
         r = by_id.get(c["config_id"], {"config_id": c["config_id"], "method_id": c["method_id"], "status": "not run"})
         # The runner marks a result that fails schema validation as failed but leaves its fields in place: numbers are
         # copied from results with status ok only (the explanation step applies the same rule).
@@ -333,6 +458,8 @@ def comparison_table(results: list[dict], plan: dict, dataset: dict, register: M
         pos = positions.get(c["config_id"], {}) if ok else {}
         rows.append({
             "config_id": c["config_id"], "method_id": c["method_id"], "label": labels[c["config_id"]],
+            "role": c.get("role"), "base_config_id": grid.get("base_config_id"),
+            "grid_param": grid.get("param"), "grid_value": grid.get("value"),
             "uses_covariates": uses_covariates(register, c["method_id"]), "status": r.get("status"),
             "error": r.get("error"),
             "control": _summary(est.get(control_q)), "effect": _summary(est.get(effect_q)),

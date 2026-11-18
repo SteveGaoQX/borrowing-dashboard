@@ -200,3 +200,23 @@ def test_failed_revision_keeps_the_plan_confirmable(session):
     session.adapter.generate = original
     session.confirm_and_run("Test analyst")
     assert session.record is not None and session.plan["confirmation"]["confirmed_by"] == "Test analyst"
+
+
+def test_compare_all_from_the_dashboard_session(session):
+    """The dashboard's compare-all button: the program drafts the plan, the analyst confirms, the table and explanation follow."""
+    not_saved = ["DISCOUNT_PRIOR", "TEST_THEN_POOL", "COMMENSURATE"]     # the saved example run has no results for these
+    result = session.compare_all({"exclude": not_saved})
+    assert result.accepted and session.state["status"] == "needs_review"
+    assert session.adapter.calls == [] and not session.engine_calls       # no model call, nothing executed before confirmation
+    assert session.state["screening"]["covariates"]["verdict"] == "no_covariates"
+    assert [c["method_id"] for c in session.plan["configurations"]] == ["NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM"]
+    assert session.plan["agent"]["backend"] == "none" and not session.blocking_issues()
+    session.confirm_and_run("Test analyst")
+    assert session.state["status"] == "complete" and session.explanation.verified
+    assert [r["config_id"] for r in session.state["comparison"]] == [c["config_id"] for c in session.plan["configurations"]]
+    assert session.correspondence()["mismatches"] == []
+    # screening again with other options starts from scratch and needs a new confirmation
+    again = session.compare_all({"exclude": not_saved + ["SAM"]})
+    assert again.accepted and session.record is None and "SAM" not in [c["method_id"] for c in session.plan["configurations"]]
+    with_grids = session.compare_all({"exclude": not_saved, "grids": True})
+    assert with_grids.accepted and [g["base_config_id"] for g in session.plan["sensitivity"]] == ["pp_fixed", "rmap", "sam"]

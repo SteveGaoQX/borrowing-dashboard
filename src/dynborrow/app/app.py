@@ -24,9 +24,9 @@ from ..register import MethodRegister
 from ..schemas import SchemaError, check_dataset, participant_level_path
 from ..survival import read_records
 from .theme import CSS, FONTS, METHOD_COLORS, callout, empty, kpi, make_theme, page_head, pill, role_pill, status_pill, stepper, table, timeline
-from .views import (QUANTITY_LABELS, dataset_tables, fmt_estimate, forest_fig, km_fig, means_fig, oc_metric_fig, plan_tables, ps_hist_fig,
-                    quantity_keys, rates_fig, reproduce_r_script, results_display, results_table, sens_fig, smd_fig, survival_curves_fig,
-                    weights_fig, plotly_html)
+from .views import (QUANTITY_LABELS, comparison_display, dataset_tables, fmt_estimate, forest_fig, km_fig, means_fig, oc_metric_fig,
+                    plan_tables, ps_hist_fig, quantity_keys, rates_fig, reproduce_r_script, results_display, results_table, screening_tables,
+                    sens_fig, smd_fig, survival_curves_fig, weights_fig, plotly_html)
 
 try:
     from dotenv import load_dotenv
@@ -163,10 +163,15 @@ app_ui = ui.page_navbar(
                        ui.input_text_area("request", "Analyst request", rows=7, value=DEFAULT_REQUESTS["binary"]),
                        ui.input_action_button("draft", "Draft plan with the agent", class_="btn-primary"),
                        ui.input_action_button("example_plan", "Use the example plan", class_="btn-outline-secondary"),
+                       ui.hr(),
+                       ui.input_action_button("compare_all", "Compare every available method", class_="btn-outline-secondary"),
+                       ui.input_checkbox("cmp_grids", "with parameter grids (each method's main parameter at two more values)", value=True),
+                       ui.input_selectize("cmp_exclude", "Leave out", choices=[], multiple=True, options={"placeholder": "no method left out"}),
+                       ui.p("Drafted by the program, without a model: covariate balance, which methods can run, and one plan with all of them. You still confirm it before anything runs.", class_="meta"),
                        ui.hr(), ui.input_text_area("correction", "Correction for the agent (optional)", rows=3), ui.input_action_button("revise", "Revise plan", class_="btn-outline-primary"),
                        ui.hr(), ui.input_text("analyst", "Your name (confirmation record)", value=""),
                        ui.input_action_button("confirm_run", "Confirm plan and run engines", class_="btn-success"), width=380),
-            ui.output_ui("plan_head"), ui.output_ui("plan_steps"),
+            ui.output_ui("plan_head"), ui.output_ui("plan_steps"), ui.output_ui("screen_card"),
             ui.layout_columns(_card("Plan preview — nothing runs before confirmation", ui.output_ui("plan_status"), ui.output_ui("plan_configs")),
                               _card("Agent trace", ui.output_ui("trace_view")), col_widths=(8, 4)),
             ui.output_ui("plan_lists"),
@@ -449,7 +454,7 @@ def server(input, output, session):
     def _task_controls():
         tick(); s = plan_session()
         active = task_busy()
-        for name in ("draft", "example_plan"):
+        for name in ("draft", "example_plan", "compare_all"):
             ui.update_action_button(name, disabled=active)
         ui.update_action_button("revise", disabled=active or not (s and s.plan))
         ui.update_action_button("confirm_run", disabled=active or not (
@@ -489,6 +494,32 @@ def server(input, output, session):
             ui.notification_show(f"Cannot start: {exc}", type="error", duration=12); return
         plan_session.set(s); record_rv.set(None)
         _run_agent(s, lambda: s.load_plan(plan, background=True), "Loading example plan")
+
+    @reactive.effect
+    def _compare_all_choices():
+        """Compare-all can leave out any method that runs on the current dataset, except the two anchors. Its own effect on
+        the dataset, so it follows every way a dataset arrives (example picker, upload)."""
+        ds = dataset()
+        try:
+            runnable = [r["method_id"] for r in REGISTER.compatibility(ds) if r["compatible"] and r["method_id"] not in ("NO_BORROW", "FULL_POOL")] if ds else []
+        except Exception:
+            runnable = []
+        ui.update_selectize("cmp_exclude", choices=runnable, selected=[])
+
+    @reactive.effect
+    @reactive.event(input.compare_all)
+    def _compare_all():
+        """Compare-all: the program screens the dataset and drafts one plan with every available method (no model call)."""
+        if task_busy():
+            return
+        ds = req(dataset())
+        options = {"exclude": list(input.cmp_exclude() or []), **({"grids": True} if input.cmp_grids() else {})}
+        try:
+            s = new_session(ds)
+        except Exception as exc:
+            ui.notification_show(f"Cannot start: {exc}", type="error", duration=12); return
+        plan_session.set(s); record_rv.set(None)
+        _run_agent(s, lambda: s.compare_all(options, background=True), "Screening methods")
 
     @reactive.effect
     @reactive.event(input.revise)
@@ -600,7 +631,7 @@ def server(input, output, session):
         if busy():
             return callout(ui.p(ui.tags.b(busy() + "…")))
         if not s or not s.plan:
-            return empty("No plan yet", "Describe the analysis in the sidebar and press Draft plan, or load the example plan.")
+            return empty("No plan yet", "Describe the analysis in the sidebar and press Draft plan, load the example plan, or compare every available method.")
         p = s.plan; blocking = s.blocking_issues()
         line = f"**{p['plan_id']}** · status **{p['status']}** · dataset hash `{p['dataset_ref']['data_hash'][:19]}…`"
         conf = p.get("confirmation") or {}
@@ -613,6 +644,30 @@ def server(input, output, session):
         if warning:
             return callout(ui.markdown(line), ui.p(warning), kind="warn")
         return callout(ui.markdown(line + (" · ready for confirmation — only you can run it" if p["status"] == "draft" else "")), kind="ok" if p["status"] == "confirmed" else "")
+
+    @render.ui
+    def screen_card():
+        """Compare-all only: what the deterministic screen found before any plan is confirmed."""
+        tick(); s = plan_session()
+        scr = s.state.get("screening") if s else None
+        if not scr:
+            return None
+        cov = scr["covariates"]; t = screening_tables(scr)
+        kind = {"negligible": "ok", "moderate": "warn", "substantial": "bad"}.get(cov["verdict"], "")
+        def df_table(df):
+            return table([[str(v) for v in r] for r in df.values.tolist()], list(df.columns))
+        flags = [ui.tags.li(f, class_="small") for f in cov.get("flags", [])]
+        return ui.layout_columns(
+            _card("Covariate balance — current trial against the external controls (computed by the program)",
+                  callout(ui.p(ui.tags.b(f"Verdict: {cov['verdict'].replace('_', ' ')}. "), cov["summary"]), kind=kind),
+                  (df_table(t["balance"]) if not t["balance"].empty else None), (ui.tags.ul(*flags) if flags else None),
+                  (ui.p(cov["caveat"], class_="meta") if cov.get("caveat") else None)),
+            _card("Which methods run on this dataset, and what the covariate verdict means for each",
+                  table([[ui.span(m["method"], class_="mono"), status_pill(m["status"]), m["uses covariates"],
+                          pill("runs", "ok") if m["this dataset"] == "runs" else pill("not available", "muted"),
+                          ui.span(m["note"] if len(m["note"]) <= 110 else m["note"][:107] + "…", class_="small muted", title=m["note"])]
+                         for m in t["methods"].to_dict("records")], ["method", "status", "uses covariates", "this dataset", "note"])),
+            col_widths=(5, 7))
 
     @render.ui
     def plan_configs():
@@ -699,6 +754,7 @@ def server(input, output, session):
         return ui.div(
             _card("Explanation — written by the agent after the run; every number is filled in by the program from the results",
                   ui.input_action_button("explain_btn", "Regenerate explanation", class_="btn-outline-primary btn-sm", style="width:max-content", disabled=bool(plan_session() and plan_session().busy)), ui.output_ui("explanation_view")),
+            ui.output_ui("comparison_card"),
             ui.layout_columns(_card(title(eff), ui.output_ui("rd_plot")), _card(title(ctrl), ui.output_ui("pc_plot")), col_widths=(6, 6)),
             ui.output_ui("surv_card"),
             _card("Borrowing weights", ui.output_ui("w_plot")),
@@ -707,6 +763,20 @@ def server(input, output, session):
             ui.output_ui("pssam_card"),
             _card("Aligned estimates — interval types, weight and ESS definitions are labelled, never pooled", ui.output_data_frame("results_grid")),
             ui.accordion(ui.accordion_panel("Provenance (package versions, seeds, hashes, execution site)", ui.output_code("provenance")), open=False))
+
+    @render.ui
+    def comparison_card():
+        """Compare-all only: every executed configuration in one table, a method's grid values under its name."""
+        tick(); s = plan_session()
+        rows = s.state.get("comparison") if s else None
+        if not rows:
+            return None
+        df = comparison_display(rows)
+        n_methods = len({r["method_id"] for r in rows}); n_grid = sum(1 for r in rows if r.get("base_config_id"))
+        lead = (f"{n_methods} methods, {len(rows)} configurations" + (f" ({n_grid} of them grid values of a method's main parameter)" if n_grid else "")
+                + ". Numbers are copied from the engine results; the borrowed fraction has the same definition in every row, the weight does not.")
+        return _card("Every method side by side — compare-all table", ui.p(lead, class_="meta"),
+                     table([[str(v) for v in r] for r in df.values.tolist()], list(df.columns)))
 
     @render.ui
     def explanation_view():

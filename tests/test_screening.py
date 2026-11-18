@@ -10,7 +10,8 @@ from dynborrow import EXAMPLES_DIR
 from dynborrow.agent.tools import PlanningToolbox
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister
-from dynborrow.screening import (ANCHORS, _auc, _smd, assess_covariates, comparison_plan, comparison_table,
+from dynborrow.engine.runner import expand_configurations
+from dynborrow.screening import (ANCHORS, DEFAULT_GRIDS, _auc, _smd, assess_covariates, comparison_plan, comparison_table,
                                  method_overview, uses_covariates)
 from dynborrow.sim.participants import ParticipantScenario, make_participant_dataset
 
@@ -235,3 +236,163 @@ def test_the_table_carries_the_decision_rule_as_evaluated(dataset):
     lower = [dict(r, decision_quantity="mean_difference", decision_direction="less") for r in rows]
     assert demo.decision_heading(lower) == "P(mean_difference < 0)" and "P(mean_difference < 0)" in demo.results_md(lower)
     assert demo.decision_heading([dict(r, decision_direction=None) for r in rows]) == "P(decision rule)"
+
+
+# ------------------------------------------------------------------------------------------- parameter grids (2026-11-18)
+ALL_EXAMPLES = sorted(q.stem for q in DATA.glob("*.json"))
+
+
+@pytest.mark.parametrize("name", ALL_EXAMPLES)
+def test_a_gridded_plan_passes_the_gates_and_names_every_added_value(name):
+    ds, d = load(name)
+    plan = comparison_plan(ds, dataset_dir=d, grids=True)
+    assert PlanningToolbox(ds, dataset_dir=d).validate_plan(plan)["ok"]
+    by_id = {c["config_id"]: c for c in plan["configurations"]}
+    gridded = {by_id[g["base_config_id"]]["method_id"]: g for g in plan["sensitivity"]}
+    assert set(gridded) <= set(DEFAULT_GRIDS) and gridded                 # every example has at least PP_FIXED
+    for mid, g in gridded.items():
+        assert g["base_config_id"] == mid.lower() and g["param"] == DEFAULT_GRIDS[mid]["param"] and len(g["values"]) == 2
+        assert any(q.startswith(f"{mid}: also run at {g['param']} = ") for q in plan["review_questions"])
+    ids = [c["config_id"] for c in expand_configurations(plan)]
+    assert len(ids) == len(set(ids)) == len(plan["configurations"]) + 2 * len(gridded)
+
+
+def test_grid_values_are_absolute_or_multiples_of_the_plan_value():
+    ds, d = load("synthetic_pscl_imbalanced_v1")
+    plan = comparison_plan(ds, dataset_dir=d, grids=True)
+    grids = {g["base_config_id"]: g["values"] for g in plan["sensitivity"]}
+    base = {c["config_id"]: c["params"] for c in plan["configurations"]}
+    assert grids["pp_fixed"] == [0.25, 0.75] and grids["rmap"] == [0.1, 0.5] and grids["test_then_pool"] == [0.01, 0.1]
+    assert grids["sam"] == [0.075, 0.225] and base["sam"]["delta"] == 0.15           # 0.5 and 1.5 times the margin
+    assert grids["pscl"] == [20, 60] and base["pscl"]["total_borrow"] == 40          # patients stay whole numbers
+    assert all(isinstance(v, int) for v in grids["pscl"])
+    assert {"npp", "discount_prior", "commensurate"}.isdisjoint(grids)                # borrowing learned from the data: no grid
+    # the plan's own value moves the multiples with it
+    moved = comparison_plan(ds, dataset_dir=d, grids=True, clinical_margin=0.1)
+    assert {g["base_config_id"]: g["values"] for g in moved["sensitivity"]}["sam"] == [0.05, 0.15]
+
+
+def test_the_grids_option_replaces_and_removes_grids():
+    ds, d = load("synthetic_conflict_v1")
+    plan = comparison_plan(ds, dataset_dir=d, grids={"PP_FIXED": {"param": "a0", "values": [0.1, 0.5, 0.9]}, "RMAP": None})
+    grids = {g["base_config_id"]: g for g in plan["sensitivity"]}
+    assert grids["pp_fixed"]["values"] == [0.1, 0.9]                      # 0.5 is the plan's own value, not run twice
+    assert "rmap" not in grids and "sam" in grids
+    rmap = next(c for c in plan["configurations"] if c["method_id"] == "RMAP")
+    assert rmap["config_id"] == "rmap" and rmap["label"].startswith("Robust MAP (w_robust")   # untouched without a grid
+    assert PlanningToolbox(ds, dataset_dir=d).validate_plan(plan)["ok"]
+    # a grid for a method that is not in the plan is named; a malformed grid is an error, not a silent default
+    stray = comparison_plan(ds, dataset_dir=d, grids={"PSCL": {"param": "total_borrow", "values": [10]}})
+    assert any(q.startswith("PSCL: the grid given for it is not used") for q in stray["review_questions"])
+    with pytest.raises(ValueError, match="grid for SAM must be"):
+        comparison_plan(ds, dataset_dir=d, grids={"SAM": {"values": [0.1]}})
+
+
+def test_a_grid_value_the_method_refuses_is_left_out_and_named():
+    ds, d = load("synthetic_conflict_v1")
+    plan = comparison_plan(ds, dataset_dir=d, grids={"PP_FIXED": {"param": "a0", "values": [0.25, 1.5]}})
+    assert next(g for g in plan["sensitivity"] if g["base_config_id"] == "pp_fixed")["values"] == [0.25]
+    assert any(q.startswith("PP_FIXED: grid value a0 = 1.5 left out") for q in plan["review_questions"])
+    assert PlanningToolbox(ds, dataset_dir=d).validate_plan(plan)["ok"]
+    # nothing left of the grid: the configuration keeps the example plan's name
+    none_left = comparison_plan(ds, dataset_dir=d, grids={"PP_FIXED": {"param": "a0", "values": [1.5, 2]}})
+    pp = next(c for c in none_left["configurations"] if c["method_id"] == "PP_FIXED")
+    assert pp["config_id"] == "pp_a0_0.5" and not any(g["base_config_id"] == pp["config_id"] for g in none_left["sensitivity"])
+    assert PlanningToolbox(ds, dataset_dir=d).validate_plan(none_left)["ok"]
+
+
+def test_no_grid_for_a_value_the_engine_derives_from_the_data():
+    """Continuous PS-SAM runs with delta = 0.2 current-control sd, set by the engine: nothing to scale at planning time."""
+    ds, d = load("synthetic_pscl_continuous_imbalanced_v1")
+    plan = comparison_plan(ds, dataset_dir=d, grids=True)
+    assert not any(g["base_config_id"] in ("ps_sam",) for g in plan["sensitivity"])
+    assert any(q.startswith("PS_SAM: no parameter grid") for q in plan["review_questions"])
+    with_delta = comparison_plan(ds, dataset_dir=d, grids=True, overrides={"PS_SAM": {"delta": 2.0}})
+    assert next(g for g in with_delta["sensitivity"] if g["base_config_id"] == "ps_sam")["values"] == [1.0, 3.0]
+
+
+@pytest.mark.parametrize("name", ["synthetic_conflict_v1", "synthetic_pscl_imbalanced_v1", "rbest_crohn", "synthetic_survival_v1"])
+def test_without_the_option_the_plan_has_no_grid_and_keeps_its_names(name):
+    ds, d = load(name)
+    plain = comparison_plan(ds, dataset_dir=d)
+    assert plain["sensitivity"] == [] and not any("grid" in q for q in plain["review_questions"])
+    off = comparison_plan(ds, dataset_dir=d, grids=False)
+    for p in (plain, off):
+        p["request"].pop("received_at", None)
+    assert plain == off
+
+
+def all_saved_results():
+    run = EXAMPLES_DIR / "runs" / "synthetic_concordant_v1"
+    return [json.loads(p.read_text()) for p in sorted(run.glob("*.result.json"))]
+
+
+def test_table_puts_a_grid_next_to_its_base_in_the_order_of_the_value(dataset):
+    """The saved example run has the base a0 = 0.5 and its grid 0.25, 0.75."""
+    plan = example_plan(dataset, include_sensitivity=True)
+    assert plan["sensitivity"] == [{"base_config_id": "pp_a0_0.5", "param": "a0", "values": [0.25, 0.75]}]
+    rows = comparison_table(all_saved_results(), plan, dataset)
+    assert [r["config_id"] for r in rows] == ["no_borrow", "full_pool", "pp_a0_0.5__a0_0p25", "pp_a0_0.5", "pp_a0_0.5__a0_0p75",
+                                              "npp", "rmap", "sam"]
+    pp = [r for r in rows if r["method_id"] == "PP_FIXED"]
+    assert [(r["grid_param"], r["grid_value"], r["base_config_id"], r["role"]) for r in pp] == [
+        ("a0", 0.25, "pp_a0_0.5", "sensitivity"), ("a0", 0.5, None, "primary"), ("a0", 0.75, "pp_a0_0.5", "sensitivity")]
+    assert [r["borrowed_fraction"] for r in pp] == sorted(r["borrowed_fraction"] for r in pp)       # more a0, more borrowing
+    assert all(r["status"] == "ok" and r["control"]["point"] is not None for r in rows)
+    assert all(r["grid_param"] is None and r["base_config_id"] is None for r in rows if r["method_id"] != "PP_FIXED")
+    by_id = {r["config_id"]: r for r in all_saved_results()}
+    assert pp[0]["control"]["point"] == by_id["pp_a0_0.5__a0_0p25"]["estimates"]["p_control"]["mean"]
+
+
+def test_a_grid_split_over_two_entries_lists_each_configuration_once(dataset):
+    """A valid plan may give one parameter's grid as separate sensitivity entries (found in the Codex review, 2026-11-18)."""
+    plan = example_plan(dataset, include_sensitivity=True)
+    plan["sensitivity"] = [{"base_config_id": "pp_a0_0.5", "param": "a0", "values": [0.75]},
+                           {"base_config_id": "pp_a0_0.5", "param": "a0", "values": [0.25]},
+                           {"base_config_id": "pp_a0_0.5", "param": "a0", "values": [0.25]}]
+    rows = comparison_table(all_saved_results(), plan, dataset)
+    ids = [r["config_id"] for r in rows]
+    assert ids == ["no_borrow", "full_pool", "pp_a0_0.5__a0_0p25", "pp_a0_0.5", "pp_a0_0.5__a0_0p75", "npp", "rmap", "sam"]
+    assert len(ids) == len(set(ids))
+
+
+def test_a_grid_value_without_a_result_is_a_row_that_was_not_run(dataset):
+    plan = example_plan(dataset, include_sensitivity=True)
+    rows = {r["config_id"]: r for r in comparison_table(saved_results(), plan, dataset)}      # saved_results() has no grid results
+    assert rows["pp_a0_0.5__a0_0p25"]["status"] == "not run" and rows["pp_a0_0.5__a0_0p25"]["effect"] is None
+    assert rows["pp_a0_0.5__a0_0p25"]["grid_value"] == 0.25 and rows["pp_a0_0.5"]["status"] == "ok"
+
+
+def test_dashboard_views_of_the_screen_and_the_table(dataset):
+    from dynborrow.app import views
+    rows = comparison_table(all_saved_results(), example_plan(dataset, include_sensitivity=True), dataset)
+    df = views.comparison_display(rows)
+    assert list(df.columns) == ["method", "parameter", "control response rate", "risk difference (treatment − control)",
+                                "P(risk_difference > 0)", "borrowed fraction", "weight", "uses covariates"]
+    pp = df[df["parameter"] != "—"]
+    assert pp["parameter"].tolist() == ["a0 = 0.25", "a0 = 0.5  (plan value)", "a0 = 0.75"]
+    assert pp["method"].nunique() == 1                                    # the grid values sit under the base's name
+    assert df.loc[df["method"] == "No borrowing", "borrowed fraction"].item() == "0.00"
+    failed = [dict(r, status="failed", error="no R", control=None, effect=None) if r["config_id"] == "rmap" else r for r in rows]
+    shown = views.comparison_display(failed)
+    assert shown.loc[shown["method"].str.startswith("Robust MAP"), "control response rate"].item() == "failed"
+    assert views.comparison_display([]).empty
+    ds, d = load("synthetic_pscl_imbalanced_v1")
+    cov = assess_covariates(ds, d)
+    t = views.screening_tables({"covariates": cov, "methods": method_overview(ds, dataset_dir=d, covariates=cov)})
+    assert t["balance"]["covariate"].tolist() == ["x1", "x2", "x3", "x4"] and set(t["balance"]["imbalance"]) == {"substantial"}
+    m = t["methods"].set_index("method")
+    assert m.loc["PSCL", "this dataset"] == "runs" and m.loc["PSCL", "note"].startswith("priority")
+    assert m.loc["SURV_EXNEX", "this dataset"] == "not available" and "endpoint" in m.loc["SURV_EXNEX", "note"]
+    none = views.screening_tables({"covariates": assess_covariates(dataset), "methods": method_overview(dataset)})
+    assert none["balance"].empty and not none["methods"].empty
+
+
+def test_the_explanation_describes_a_grid_result_with_the_value_it_ran_with(dataset):
+    """results_facts used to give a grid result no role, label or parameters."""
+    from dynborrow.agent.explain import results_facts
+    plan = example_plan(dataset, include_sensitivity=True)
+    facts = {c["config_id"]: c for c in results_facts(plan, all_saved_results(), dataset)["configurations"]}
+    grid = facts["pp_a0_0.5__a0_0p25"]
+    assert grid["role"] == "sensitivity" and grid["params"] == {"a0": 0.25} and "a0 = 0.25" in grid["label"]
+    assert facts["pp_a0_0.5"]["role"] == "primary" and facts["pp_a0_0.5"]["params"] == {"a0": 0.5}

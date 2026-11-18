@@ -15,7 +15,7 @@ from .. import RUNS_DIR
 from ..engine.runner import RunRecord, expand_configurations, gate_plan
 from ..provenance import plan_hash
 from ..register import MethodRegister
-from .workflow import GenerationAdapter, build_workflow
+from .workflow import GenerationAdapter, build_workflow, comparison_start
 
 
 @dataclass
@@ -173,6 +173,15 @@ class WorkflowSession:
             self._drive({"plan": copy.deepcopy(plan)})
             return self._draft_result()
         return self._launch(run, background=background, activity="Loading example plan")
+
+    def compare_all(self, screen_options: dict | None = None, *, background=False):
+        """Compare-all route: the deterministic screen drafts a plan with every available method (no model call) and
+        stops at the same review as any other plan. Calling it again with other options screens again from scratch."""
+        def run():
+            self._reset()
+            self._drive(comparison_start(screen_options))
+            return self._draft_result()
+        return self._launch(run, background=background, activity="Screening methods")
 
     def revise(self, correction: str, *, background=False):
         def run():

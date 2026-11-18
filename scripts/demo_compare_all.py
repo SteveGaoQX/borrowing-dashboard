@@ -77,12 +77,20 @@ def decision_heading(rows: list[dict]) -> str:
     return f"P({r['decision_quantity']} {'>' if r['decision_direction'] == 'greater' else '<'} {r['decision_threshold']:g})"
 
 
+def grid_cell(r: dict) -> str:
+    """The grid parameter's value of a row, the plan's own value marked as the base."""
+    if not r.get("grid_param"):
+        return "–"
+    v = r["grid_value"]
+    return (f"{r['grid_param']} = {v:g}" if isinstance(v, (int, float)) else f"{r['grid_param']} = {v}") + ("" if r.get("base_config_id") else " (base)")
+
+
 def results_md(rows: list[dict]) -> str:
     q = rows[0]
     return "\n".join(["## 3. Results", "", table(
-        ["method", "covariates", "status", q["control_quantity"] + " [95% interval]", q["effect_quantity"] + " [95% interval]",
+        ["method", "parameter", "covariates", "status", q["control_quantity"] + " [95% interval]", q["effect_quantity"] + " [95% interval]",
          decision_heading(rows), "borrowed fraction", "weight"],
-        [[r["label"], fmt(r["uses_covariates"]), r["status"] if r["status"] == "ok" else f"{r['status']}: {r.get('error') or ''}"[:60],
+        [[r["label"], grid_cell(r), fmt(r["uses_covariates"]), r["status"] if r["status"] == "ok" else f"{r['status']}: {r.get('error') or ''}"[:60],
           interval(r["control"]), interval(r["effect"]), fmt(r["decision_probability"]), fmt(r["borrowed_fraction"], 2),
           f"{fmt(r['weight'], 2)} ({r['weight_definition']})" if r["weight"] is not None else "–"] for r in rows]), ""])
 
@@ -94,6 +102,8 @@ def main() -> int:
                         help="model for the explanation (subscription CLI); none = stop at the comparison table")
     parser.add_argument("--exclude", nargs="*", default=[], help="method ids to leave out (e.g. COMMENSURATE without Stan)")
     parser.add_argument("--margin", type=float, help="clinical margin (default: the platform example value)")
+    parser.add_argument("--grids", action="store_true",
+                        help="also run each method's main parameter at two more values (screening.DEFAULT_GRIDS)")
     parser.add_argument("--yes", action="store_true", help="confirm the plan without asking")
     parser.add_argument("--analyst", default=os.environ.get("USER", "analyst"), help="name recorded with the confirmation")
     parser.add_argument("--workers", type=int, default=4)
@@ -105,7 +115,8 @@ def main() -> int:
     adapter = None if args.provider == "none" else make_adapter(args.provider)
     graph = build_comparison_workflow(adapter, dataset, dataset_dir=args.dataset.parent, out_root=out, workers=args.workers)
     config = {"configurable": {"thread_id": out.name}}
-    options = {"exclude": args.exclude, **({"clinical_margin": args.margin} if args.margin is not None else {})}
+    options = {"exclude": args.exclude, **({"clinical_margin": args.margin} if args.margin is not None else {}),
+               **({"grids": True} if args.grids else {})}
 
     def step(value):
         for update in graph.stream(value, config, stream_mode="updates"):

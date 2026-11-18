@@ -151,3 +151,26 @@ def test_live_engines_on_the_imbalanced_example(tmp_path):
     full_pool = abs(rows["FULL_POOL"]["control"]["point"] - truth)
     for m in ("PSCL", "PS_SAM"):
         assert abs(rows[m]["control"]["point"] - truth) < full_pool
+
+
+def test_the_grids_option_reaches_the_plan_the_engines_and_the_table(dataset, execute):
+    """Parameter grids (2026-11-18): screen_options["grids"] adds sensitivity grids; the table has a row per executed configuration."""
+    from dynborrow.engine.runner import expand_configurations
+    graph, config, _ = start(dataset, FakeAdapter(), {"exclude": NOT_SAVED, "grids": True})
+    review = review_of(graph, config)
+    grids = {g["base_config_id"]: g["values"] for g in review["plan"]["sensitivity"]}
+    assert grids == {"pp_fixed": [0.25, 0.75], "rmap": [0.1, 0.5], "sam": [0.075, 0.225]}
+    state = approve(graph, config)
+    assert state["status"] == "complete", state.get("error")
+    plan = execute.call_args.args[0]
+    assert plan["sensitivity"] == review["plan"]["sensitivity"] and plan["confirmation"]["plan_hash"] == state["approved_hash"]
+    table = state["comparison"]
+    assert len(table) == len(expand_configurations(plan)) == 12
+    assert [r["config_id"] for r in table][:5] == ["no_borrow", "full_pool", "pp_fixed__a0_0p25", "pp_fixed", "pp_fixed__a0_0p75"]
+    assert {r["config_id"] for r in table if r["base_config_id"]} == {"pp_fixed__a0_0p25", "pp_fixed__a0_0p75", "rmap__robust_weight_0p1",
+                                                                   "rmap__robust_weight_0p5", "sam__delta_0p075", "sam__delta_0p225"}
+    # without the option nothing changes: one configuration per method, no grid
+    graph2 = workflow.build_comparison_workflow(FakeAdapter(), dataset)
+    config2 = {"configurable": {"thread_id": "no-grid"}}
+    graph2.invoke(workflow.comparison_start({"exclude": NOT_SAVED}), config2)
+    assert graph2.get_state(config2).interrupts[0].value["plan"]["sensitivity"] == []
