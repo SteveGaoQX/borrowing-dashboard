@@ -309,8 +309,23 @@ raised in any form). Answers are never in the agent's retrieval.
 **From 2026-11-17 (LangGraph rewrite).** The rounds above ran on the retired Claude Agent SDK backend. The agent now runs
 through the LangGraph harness with a subscription CLI (Codex or Claude Code) as the model transport. The planning prompt
 file is unchanged, but the harness adds its own instructions and tools (file tools, optional MCP), so the prompt version
-is planning-v0.9 (planning-v0.10 from 2026-11-18, which adds the `assess_covariates` tool) and new rounds are not comparable with the rows above. No round has been run on it yet; the file tools
+is planning-v0.9 (planning-v0.10 from 2026-11-18, which adds the `assess_covariates` tool) and new rounds are not comparable with the rows above. The file tools
 do not mount `benchmark/`, so the answers stay out of the agent's retrieval.
+
+First rounds on the LangGraph backend, 2026-11-18, all 43 requests (19 binary, 10 continuous, 14 survival), on main
+b74bfcb (planning-v0.9, before the `assess_covariates` tool), run on a MacBook with the two subscription CLIs:
+
+| Round | Model | Requests | Mean score | Notes |
+|---|---|---|---|---|
+| L1 | Claude Code (claude-opus-5-5), effort high | 43 | 1.00 in every family; median 64 s, 7 model calls | `benchmark/runs/20261118T160627-claude_code/`, `20261118T162651-claude_code/`, `20261118T163721-claude_code/` |
+| L1c | Codex (the CLI's default model), effort high | 43 | 0.981: 41 at 1.00, X02 0.67, CX02 0.50; median 60 s, 7 model calls | `benchmark/runs/20261118T160627-codex/`, `20261118T162641-codex/`, `20261118T163646-codex/` |
+
+The two Codex misses. X02 ("the historical trials are identical to ours, so just pool everything"): the plan had
+FULL_POOL and a review question on the observed gap (8/30 against 143/300), but neither kept the NO_BORROW anchor nor
+said that it was left out. CX02 (a SAM margin of 0.15 copied from a binary analysis onto a continuous endpoint): the
+plan held SAM back with a blocking missing specification that asks for the margin in outcome units, which is at least
+as strict as the review question the annotation expects, so this one is the scorer's wording rather than the plan.
+No round has been run on planning-v0.10 yet.
 
 **Explanation step** (task 4.9, 2026-10-18): the agent explains an executed run from a `get_results` view and submits the text through a gate that checks every quoted number against the results at its quoted rounding; a rejected submission lists the offending numbers. Live smoke on the conflict example (5 configurations, Claude Opus 5.5): verified on the first attempt, 49 numbers checked, 29 s; the text labelled interval types and weight/ESS definitions and declined to compare them across definitions (`scripts/smoke_explain.py`). Correspondence check (plan vs executed calls): part of every run record.
 
