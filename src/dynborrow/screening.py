@@ -79,6 +79,9 @@ DEFAULT_GRIDS = {
     "PS_SAM": {"param": "delta", "factors": [0.5, 1.5]},
     "SURV_EXNEX": {"param": "ex_probability", "values": [0.2, 0.8]},
 }
+# An analyst's choice that neither the plan nor the register sets runs at a default the engine derives; the review question
+# names it instead of printing "None" (found 2026-11-18 on continuous PS-SAM).
+UNSET_DEFAULTS = {("PS_SAM", "continuous"): "0.2 x the current-control sd"}
 # a gridded configuration's label carries no parameter value: the value is in its parameters and in the table's own column
 GRID_LABELS = {"PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
                "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX"}
@@ -294,9 +297,15 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
         if c["method_id"] in ANALYST_CHOICES and c["method_id"] not in overrides:
             key, what = ANALYST_CHOICES[c["method_id"]]
             value = c["params"].get(key, register.validate_params(c["method_id"], c["params"], endpoint).get(key))
-            questions.append(f"{c['method_id']}: {what} is set to {value} (platform example value); change it if the protocol says otherwise.")
+            if value is None:
+                detail = UNSET_DEFAULTS.get((c["method_id"], endpoint))
+                questions.append(f"{c['method_id']}: {what} is not set, so the method's documented default for this endpoint applies"
+                                 + (f" ({detail})" if detail else "") + "; set it if the protocol says otherwise.")
+            else:
+                questions.append(f"{c['method_id']}: {what} is set to {value} (platform example value); change it if the protocol says otherwise.")
     if plan["estimand"].get("clinical_margin") is not None and clinical_margin is None:
         questions.append(f"Clinical margin set to {plan['estimand']['clinical_margin']} (platform example value).")
+    questions += decision_rule_questions(plan)
     # a configuration the plan's gates refuse (e.g. survival NPP while the estimand includes log_hr) is left out with the
     # gates' reason instead of blocking the whole comparison; anchors are never dropped
     from .agent.tools import PlanningToolbox   # local import: agent.tools imports this module
@@ -321,6 +330,14 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
         plan["review_questions"].append("Left out on request: " + ", ".join(excluded) + ".")
     plan["agent"] = {"backend": "none", "model": "deterministic screening (dynborrow.screening)", "prompt_version": "n/a"}
     return plan
+
+
+def decision_rule_questions(plan: dict) -> list[str]:
+    """One review question per decision rule that carries a probability cut-off: the plan takes the platform's example
+    rule, and whether to decide and at which cut-off is the analyst's. A report-only rule (no cut-off) asks nothing."""
+    return [f"Decision rule {r['name']}: {r['quantity']} {'>' if r.get('direction') == 'greater' else '<'} {r['threshold']:g} at the "
+            f"probability cut-off {r['probability']:g} (platform example value); change it if the protocol says otherwise."
+            for r in plan.get("decision_rules", []) if r.get("probability") is not None]
 
 
 def _is_number(value: Any) -> bool:

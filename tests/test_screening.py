@@ -396,3 +396,36 @@ def test_the_explanation_describes_a_grid_result_with_the_value_it_ran_with(data
     grid = facts["pp_a0_0.5__a0_0p25"]
     assert grid["role"] == "sensitivity" and grid["params"] == {"a0": 0.25} and "a0 = 0.25" in grid["label"]
     assert facts["pp_a0_0.5"]["role"] == "primary" and facts["pp_a0_0.5"]["params"] == {"a0": 0.5}
+
+
+# ------------------------------------------------------------------------------------------- review questions (2026-11-18)
+def test_an_unset_choice_names_the_documented_default_not_none():
+    """Continuous PS-SAM has no delta in the plan and no register default: the engine uses 0.2 x the current-control sd.
+    The question used to read "is set to None (platform example value)"."""
+    ds, d = load("synthetic_pscl_continuous_imbalanced_v1")
+    questions = comparison_plan(ds, dataset_dir=d)["review_questions"]
+    ps_sam = [q for q in questions if q.startswith("PS_SAM: ")]
+    assert len(ps_sam) == 1 and "documented default" in ps_sam[0] and "0.2 x the current-control sd" in ps_sam[0]
+    assert not any("None" in q for q in questions)
+    assert any(q.startswith("SAM: ") and "is set to 3.295 (platform example value)" in q for q in questions)   # a set value is still shown
+    # a value the analyst gives is no question at all, as before
+    given = comparison_plan(ds, dataset_dir=d, overrides={"PS_SAM": {"delta": 2.0}})["review_questions"]
+    assert not any(q.startswith("PS_SAM: clinical margin") for q in given)
+    # binary PS-SAM takes the plan's margin: an example value, shown as one
+    ds, d = load("synthetic_pscl_imbalanced_v1")
+    assert any(q.startswith("PS_SAM: ") and "is set to 0.15 (platform example value)" in q
+               for q in comparison_plan(ds, dataset_dir=d)["review_questions"])
+
+
+@pytest.mark.parametrize("name, rule", [
+    ("synthetic_conflict_v1", "Decision rule superiority: risk_difference > 0 at the probability cut-off 0.975 (platform example value)"),
+    ("rbest_crohn", "Decision rule superiority: mean_difference < 0 at the probability cut-off 0.975 (platform example value)"),
+    ("synthetic_survival_v1", "Decision rule rmst_superiority: rmst_difference > 0 at the probability cut-off 0.975 (platform example value)")])
+def test_the_example_decision_rule_is_a_review_question(name, rule):
+    """The plan carries the platform's example rule; its cut-off is the analyst's choice like every other example value."""
+    ds, d = load(name)
+    plan = comparison_plan(ds, dataset_dir=d)
+    asked = [q for q in plan["review_questions"] if q.startswith("Decision rule ")]
+    assert len(asked) == sum(1 for r in plan["decision_rules"] if r.get("probability") is not None) == 1
+    assert asked[0].startswith(rule)
+    assert PlanningToolbox(ds, dataset_dir=d).validate_plan(plan)["ok"]

@@ -24,10 +24,10 @@ from ..provenance import plan_hash
 from ..register import MethodRegister
 from ..schemas import check_dataset, load_schema
 from ..screening import (
-    ANALYST_CHOICES,
     assess_covariates,
     comparison_plan,
     comparison_table,
+    decision_rule_questions,
     method_overview,
 )
 from .explain import EXPLAIN_PROMPT_PATH, ExplanationToolbox
@@ -168,26 +168,12 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
             plan = comparison_plan(dataset, register, dataset_dir, request_text=request)
         except (ValueError, KeyError, TypeError):
             return None
+        # the draft drops the example rule, and with it the question about that rule's cut-off
+        plan["review_questions"] = [q for q in plan["review_questions"] if q not in decision_rule_questions(plan)]
         plan["decision_rules"] = []
         # A choice the draft leaves unset runs at the method's documented default for this endpoint (PS-SAM's delta on a
-        # continuous endpoint: 0.2 x the current-control sd). The screen's review question would call that value "None
-        # (platform example value)", which the prompt treats as the analyst's to give; say what it is instead.
-        endpoint = dataset["endpoint"]["type"]
-        for c in plan["configurations"]:
-            mid = c["method_id"]
-            if mid not in ANALYST_CHOICES:
-                continue
-            key, what = ANALYST_CHOICES[mid]
-            try:
-                unset = c["params"].get(key, register.validate_params(mid, c["params"], endpoint).get(key)) is None
-            except (ValueError, KeyError):       # ParamError, UnknownMethod: the screen's question stays as it is
-                unset = False
-            if unset:
-                plan["review_questions"] = [
-                    (f"{mid}: {what} is not set, so the method's documented default for this endpoint applies "
-                     "(get_method_doc); set it if the protocol says otherwise.")
-                    if q.startswith(f"{mid}: ") and "(platform example value)" in q else q
-                    for q in plan["review_questions"]]
+        # continuous endpoint); the screen's question names that default (screening.UNSET_DEFAULTS), and the prompt
+        # (rule 3) lets the agent use it.
         return plan
 
     def draft(state: WorkflowState) -> dict:

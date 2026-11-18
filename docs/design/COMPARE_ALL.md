@@ -63,6 +63,10 @@ can therefore use it in the ordinary workflow too.
   COMMENSURATE, and survival NPP.
 - Four parameters have no register default: the fixed a0, the SAM and PS_SAM margins, and PSCL's `total_borrow`. They take
   the example plan's documented values and are listed in `review_questions`, so the analyst sees them before confirming.
+  A choice that neither the plan nor the register sets (continuous PS_SAM's delta) is named with the default the engine
+  uses (0.2 x the current-control sd), not printed as "None".
+- The plan carries the platform's example decision rule; its probability cut-off (0.975) is a review question too
+  (`decision_rule_questions`). The planning agent's starting draft drops the rule and that question together.
 - A configuration the gates refuse is dropped with the gates' reason. The anchors are never dropped. One example:
   survival NPP has no log HR yet, while the survival estimand reports one.
 - An override that changes a parameter also rewrites that configuration's label and id from the values that will run
@@ -136,7 +140,7 @@ methods to leave out. The button calls `WorkflowSession.compare_all(options)`, w
 
 ## Tests
 
-- `tests/test_screening.py`, 28 tests:
+- `tests/test_screening.py`, 30 tests:
   - SMD and c-statistic by hand;
   - every example dataset's verdict, with a large balanced sample for `negligible`;
   - the chance imbalance in the "balanced" example (its realised x3 prevalence is 0.25 against 0.48);
