@@ -34,7 +34,7 @@
     }
   ],
   "chosen": "hdbayes::glm.leap",
-  "chosen_reason": "Author implementation hdbayes 0.2.0, glm.leap, executed with CmdStan 2.40.0. Binary execution/bounded-limit checks and continuous Gaussian execution/limit/independent-reference checks are complete. The 2025 publisher supplement was obtained, but executable sLEAP code was not found in the checked sources. Platform registration is owned by the src maintainer and is unchanged.",
+  "chosen_reason": "我们选 hdbayes 0.2.0 的 glm.leap。hdbayes 是 LEAP（latent exchangeability prior，潜在可交换先验）作者 Alt 等人自己的包，也是唯一的软件包实现。另一个候选是 Alt et al. 2025 的期刊补充材料，只覆盖生存：Jiayue 2026-11-15 下载了出版社的压缩包，里面只有 PDF 和 TEX，没有可运行的代码，作者的三个 GitHub 仓库（leap、strapp_survival、hdbayes）里也没找到，所以没有第二份代码可选。hdbayes 需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑；2026-11-15 到 11-18 已经在 Jiayue 的 Mac 和 Rockfish 上跑过（CmdStan 2.40.0）。平台方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 LEAP 的状态是 research_extension（不是 ready），理由写的是不带协变量的 i.i.d.（独立同分布）Bernoulli 不可识别，并且需要通过 hdbayes 使用 CmdStan。",
   "local_status": "saved",
   "local_path": "codebase/packages/hdbayes",
   "confirm_status": "codebase confirmed",
@@ -44,31 +44,36 @@
     "command": "Rscript codebase/methods/A10_leap/smoke_test.R",
     "package_version": "0.2.0",
     "result_path": "codebase/methods/A10_leap/smoke_result.json",
-    "summary": "Unchanged repository smoke script ran successfully; numerical results are stored once in smoke_result.json. The short run is an execution check; separate extended diagnostics and bounded-limit checks are in code/jiayue_validation/fits.csv and comparisons.csv."
+    "summary": "结论是 codebase confirmed：仓库里的冒烟测试 smoke_test.R（在一个很小的例子上把所选代码跑一遍）原样跑通了。2026-11-15 Jiayue 在她的 Mac 上跑（hdbayes 0.2.0，CmdStan 2.40.0，R 4.6.1），结果存在 smoke_result.json：状态 ok，γ（历史受试者属于可交换类的概率）的后验均值 0.861，模拟数据里实际的可交换比例 0.704，治疗系数 −0.355。2026-11-18 在 Rockfish 上原样再跑一次（R 4.4.1，同样的包和 CmdStan 版本），状态 ok，γ 0.865，治疗系数 −0.277。两次的最大 R-hat 是 1.03 和 1.04：这个冒烟测试只有 2 条链、各 500 次抽样，链太短，这些数字只说明代码能跑通。Jiayue 另跑的长链（4 条链各 8000 次）R-hat 1.001，γ 0.860（code/jiayue_validation/fits.csv 的 smoke_extended 一行）。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "Requested native binary smoke and six bounded-limit coefficient comparisons completed; saved table audit passes. See smoke_result.json and code/jiayue_validation/{fits,comparisons}.csv for numbers, elapsed times and diagnostics. Survival executable source not found in checked sources; comparison not run. Count not validated by this submission. Continuous Gaussian extension: five native fits, 8/8 borrowing-limit and 8/8 independent quadrature checks pass; see code/jiayue_validation/continuous_*.csv.",
+  "validation_evidence": "整行记为 partially validated：二分类和连续核对过，生存没跑过。所有核对用的都是作者的包 hdbayes 0.2.0 的 glm.leap（CmdStan 2.40.0），K = 2（两个潜在类），系数先验 N(0, 10²)，γ（历史受试者属于可交换类的概率）的先验是均匀分布。二分类（带一个连续协变量 x 的 logistic 回归，数据就是冒烟测试的模拟数据，seed 20261019：当前 30 个对照加 30 个治疗，历史对照 230 人，其中约 30% 截距偏移 +1.5）：把 γ 限制在 [0.999, 1]，截距、治疗、x 三个系数和全部合并 glm.pp(a0 = 1) 一致；限制在 [0, 0.001]，和不借 glm.post 一致；6 项对比都在 3 倍 MCSE（Monte Carlo 标准误）以内，最大差 0.0067。不加限制的拟合（4 条链各 8000 次）R-hat 1.001，γ 后验均值 0.860。连续（正态线性回归，Jiayue 另造的数据，seed 20261116：当前 50 加 50，历史对照 200 人，其中约 30% 截距偏移 +2）：同样两个极端情形，截距、治疗、x、方差共 8 项对比都在 3 倍 MCSE 以内；另外用“回归系数解析积分、方差一维数值积分”独立算了全部合并和不借两个模型的后验均值，8 项对比也都在误差内。不加限制的拟合 γ 后验均值 0.465。复核（2026-11-18，第 4 个 PR，合并提交 8591c3e）：（1）两份数据按种子重新生成，和存的表一致。（2）Jiayue 的两个运行脚本原样在 Rockfish 上重跑（Slurm 作业 33212764，R 4.4.1，同样的包和 CmdStan 版本，9 分 39 秒），二分类 6 项、连续 16 项对比全过；和她存的数字相比，45 个后验均值最大差 1.02 个标准误（code/review_2026-11-18/rockfish_rerun_vs_saved.csv）。（3）另写了一套不用 hdbayes 也不用 Stan 的程序（code/review_2026-11-18/independent_checks.R，结果在同目录的 independent_checks.csv）：全部合并和不借两个模型用网格积分（连续）和重要性抽样（二分类）重算，14 个量最大差 1.23 个标准误；LEAP 本身按论文公式写出后验、用自适应 Metropolis 抽样重算，二分类 γ 0.8603 对 0.8601，连续 γ 0.4655 对 0.4616，9 个量最大差 2.04 个标准误。这些核对说明的是程序算对了后验，不说明 LEAP 估得准：这两份数据里实际的可交换比例是 0.70 和 0.72，γ 的后验均值是 0.86 和 0.47（连续的 95% 区间 0.10 到 0.72）；连续例子里 LEAP 的治疗系数 0.906（标准差 0.177）和不借的 0.884（标准差 0.187）几乎一样。重复模拟下的偏差、均方误差和覆盖率（论文 Figure 1 那种）没有做，论文的表也没有复现。生存没有跑过：hdbayes 的 pwe.leap 还没有人运行；Alt et al. 2025 的出版社补充材料只有 PDF 和 TEX，没有找到可运行的代码（Jiayue 2026-11-15，记录在 code/jiayue_validation/survival_sources.csv；我们没有重新下载核对）。count（Poisson）不在这次范围内。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "No-covariate Bernoulli identifiability restriction remains. Requested native smoke and bounded-limit checks complete; original short-smoke R-hat warning retained with clean extended run. No broader recovery/paper reproduction claim.",
-    "continuous": "Requested local Gaussian execution and numerical checks complete; broader recovery studies and paper-table reproduction not performed.",
-    "survival": "Executable sLEAP source not found in checked public sources; comparison with pwe.leap not run. Further search deferred at user request on 2026-11-16."
+    "binary": "不带协变量的 i.i.d.（独立同分布）Bernoulli 数据下 LEAP 不可识别，平台不能提供这种配置：只有截距时，历史数据的似然只通过 γ p₁ + (1 − γ) p₂ 依赖 γ（历史受试者属于可交换类的概率）和非可交换类的比率 p₂（p₁ 是可交换类的比率），γ 的后验基本由先验决定（Alt et al. 2024）。带协变量的 logistic 回归（glm.leap）可以用，已经在一份模拟数据上核对过（见验证依据）。还缺两样：重复模拟下的表现；平台这一侧，登记表里 LEAP 还是 research_extension，没有调用它的 engine。",
+    "continuous": "continuous 的代码是有的（hdbayes 的 glm.leap 支持），已经在一份模拟的正态回归数据上核对过（见验证依据）。还缺两样：重复模拟下的表现（论文 Figure 1 的线性回归设定）；平台这一侧还没有调用它的 engine。要注意 hdbayes 的半正态先验加在方差上，论文的正态例子加在标准差上，两者不是同一个先验。",
+    "survival": "生存分两类。PWE（分段指数）版本有论文定义（Alt et al. 2025），hdbayes 里对应 pwe.leap。AFT（加速失效时间模型，非比例风险）和 cure-PWE（带治愈比例的分段指数）只有 hdbayes 里的软件实现（aft.leap、curepwe.leap），没有论文给出定义。这几种都还没跑过、没有验证。Alt et al. 2025 的出版社补充材料 Jiayue 已经拿到（2026-11-15），里面只有 PDF 和 TEX，没有可运行的代码，作者的 GitHub 仓库里也没找到分层 LEAP 生存版本（sLEAP）的代码，所以目前没有作者代码可以对照。"
   },
   "todos": {
     "binary": [
-      "Owned by the src maintainer: document the no-covariate i.i.d. Bernoulli identifiability restriction in platform support_boundaries. Not modified by this A10 submission."
+      "把冒烟测试 smoke_test.R 的链加长：现在是 2 条链、各 500 次预热加 500 次抽样，在 Jiayue 的 Mac 和 Rockfish 上最大 R-hat 是 1.03 和 1.04，超过 1.01。改成 4 条链、各 1000 次以上，在装了 CmdStan（编译和运行 Stan 模型的命令行工具）的机器上重跑，并提交新的 smoke_result.json。做完的标志是 smoke_result.json 里的 max_rhat 低于 1.01。",
+      "在平台方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）的 LEAP 条目中，于 support_boundaries 字段（登记表里写方法适用边界的地方）写明：不带协变量的 i.i.d.（独立同分布）Bernoulli 数据不可识别，平台不能提供这种配置（工作计划 platform_todo_detail.md §9 第 4 条也要求把它记成设计约束）。这个文件由 src/ 的负责人改，本文件夹不动它，做完的标志是 methods.yaml 的 LEAP 条目里有这条限制。"
     ],
-    "continuous": [],
-    "survival": [],
+    "continuous": [
+      "做重复模拟：按 Alt et al. 2024 第 5 节的线性回归设定（历史数据全部可交换、一半可交换、全不可交换三种情形），比较 LEAP、不借和全部合并的偏差、均方误差和 95% 区间覆盖率，对照论文 Figure 1。现在的核对只有一份数据，只能说明程序算对了后验，不能说明 LEAP 估得准。需要 CmdStan，在 Rockfish 上做，每种情形先跑 200 次重复。做完的标志是三种情形下 LEAP 相对不借的均方误差和覆盖率与论文 Figure 1 的趋势一致，脚本和数字存进 runs/。"
+    ],
+    "survival": [
+      "在 Rockfish 或任何装了 CmdStan 的电脑上把 hdbayes 的 pwe.leap（分段指数模型的 LEAP）跑起来：先在一个带协变量的小模拟例子上跑通，再做和二分类、连续一样的两个极端情形，γ 限制在 [0.999, 1] 应当和 pwe.pp（a0 = 1，全部合并）一致，限制在 [0, 0.001] 应当和 pwe.post（不借）一致。做完的标志是系数的后验均值相差在 3 倍 MCSE（Monte Carlo 标准误）以内，结果按一个拟合一行存成表。Alt et al. 2025 的作者代码没有找到（出版社补充材料只有 PDF 和 TEX），要对照论文的分层版本（sLEAP）只能写信问作者。"
+    ],
     "general": []
   },
-  "updated": "2026-11-16",
-  "updated_by": "Jiayue: native binary and continuous checks, independent Gaussian reference, compact tables; survival source search deferred; platform registration unchanged",
+  "updated": "2026-11-18",
+  "updated_by": "Jiayue 的 LEAP 验证（第 4 个 PR）合并后的登记：删认领，生存写回 not run 并补待办，写明复核结果和独立重算（Steve 这边）",
   "validation_by_endpoint": {
-    "binary": "validated (check), specified smoke and near-boundary relations only: unchanged native smoke status ok; 6/6 coefficient comparisons within 3 combined MCSE; extended convergence check passed. No recovery simulation or paper-table claim.",
-    "continuous": "validated (check): Gaussian native LEAP execution; 8/8 bounded-limit coefficient/variance comparisons and 8/8 independent Gaussian-regression quadrature comparisons passed. Five fits pass recorded convergence/sampler criteria. No broader recovery or paper-table reproduction claim.",
-    "survival": "Executable sLEAP source not found in checked public sources; comparison with pwe.leap not run. Further search deferred at user request on 2026-11-16."
+    "binary": "validated (check), logistic regression with a covariate, one simulated data set: gamma bounded near 1 agrees with full pooling and gamma bounded near 0 with no borrowing (6 of 6 coefficient comparisons within 3 Monte Carlo SE); an independent sampler written from the paper's formula reproduces the unrestricted fit (gamma 0.860 vs 0.860); an unchanged rerun on Rockfish agrees. No repeated-simulation or paper-table check. Not identifiable for i.i.d. Bernoulli without covariates",
+    "continuous": "validated (check), Gaussian regression, one simulated data set: both limits agree (8 of 8); full pooling and no borrowing agree with an independent quadrature reference (8 of 8); an independent sampler reproduces the unrestricted fit (gamma 0.465 vs 0.462); an unchanged rerun on Rockfish agrees. No repeated-simulation or paper-table check",
+    "survival": "not run: hdbayes pwe.leap; no runnable code for the 2025 survival paper was found in the publisher supplement or the authors' repositories (2026-11-15)"
   },
   "own_project_summary": "",
   "notes": "",
@@ -79,21 +84,5 @@
     "comparison_status": "not_run",
     "disposition": "Further source search deferred at user request on 2026-11-16",
     "evidence": "code/jiayue_validation/survival_sources.csv"
-  },
-  "claims": [
-    {
-      "who": "Jiayue",
-      "github": "zjy3535",
-      "endpoints": [
-        "binary",
-        "continuous",
-        "survival"
-      ],
-      "task": "Native LEAP binary/continuous numerical validation and survival executable-source finding",
-      "state": "待复核",
-      "recorded": "2026-11-16",
-      "where": "branch jiayue/A10-leap-validation",
-      "note": "Completed local work submitted for maintainer review; survival numerical comparison not run."
-    }
-  ]
+  }
 }

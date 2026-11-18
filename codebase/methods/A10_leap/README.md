@@ -1,6 +1,6 @@
 # A10 — LEAP: binary/continuous validation and survival source finding
 
-Submitted for maintainer review, 2026-11-16. Overall status: **partially validated**.
+Submitted 2026-11-16; reviewed and merged 2026-11-18 (PR 4). Overall status: **partially validated**.
 
 LEAP models historical subjects using latent classes; the exchangeable class shares regression parameters with the current trial. This submission uses the authors’ `hdbayes::glm.leap` 0.2.0, with covariates. No-covariate i.i.d. Bernoulli configurations remain outside the supported boundary.
 
@@ -14,6 +14,10 @@ LEAP models historical subjects using latent classes; the exchangeable class sha
 | Obtain executable 2025 sLEAP code and compare with pwe.leap if runnable | code/jiayue_validation/survival_sources.csv | Executable source **not found in checked public sources**; comparison **not run**; further search deferred by user on 2026-11-16 |
 
 The publisher supplement was obtained; it contains PDF/TEX material only. This finding does not establish that author code does not exist. No formula-based replacement is presented as the authors’ code. Survival is not validated. Count, broader recovery simulations, paper-table reproduction, AFT/cure-PWE and platform integration are outside this submission.
+
+## Review at merge (2026-11-18)
+
+Both runners were rerun unchanged on Rockfish (Slurm job 33212764, R 4.4.1, hdbayes 0.2.0, CmdStan 2.40.0, 9 min 39 s): binary 6/6 and continuous 16/16 checks pass, and the 45 posterior means agree with the saved tables within 1.02 Monte Carlo standard errors (`code/review_2026-11-18/rockfish_rerun_vs_saved.csv`). `code/review_2026-11-18/independent_checks.R` recomputes, in base R without hdbayes or Stan, the two reference models (full pooling, no borrowing) and the unrestricted LEAP posterior (adaptive Metropolis on the posterior written from Alt et al. 2024); 23 quantities agree within 2.04 standard errors (`independent_checks.csv`). Survival (`pwe.leap`) has not been run and is an open to-do in `status.json`, as are repeated simulations.
 
 ## What the binary checks establish
 
