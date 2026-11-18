@@ -93,8 +93,31 @@ def participant_level_path(ds: dict, base_dir: Path | None = None) -> Path | Non
     return base_dir / p if (base_dir and not p.is_absolute()) else p
 
 
+# the record columns that hold labels, never numbers (keys of participant_level.columns)
+LABEL_COLUMNS = ("id", "study", "source", "arm")
+
+
+def read_participant_level(path, ds: dict):
+    """The participant-level CSV with the id, study, source and arm columns read exactly as written, as text: a study
+    "02" stays "02" and matches the study_id "02", ids "1" and "01" stay two patients, "NA" stays "NA". Binary and
+    continuous records: every other column as pandas reads it (numbers; an empty entry or NA is missing; a column with
+    words stays text), so the checks tell a missing covariate from a non-numeric one. Survival records:
+    survival.read_records (the same columns as text, every other column made numeric). Mirrors read_participant_level()
+    in engines/R/03_participant_level.R."""
+    import pandas as pd
+    if endpoint_type(ds) == "survival":
+        from ..survival import read_records
+        return read_records(path, ds)
+    cols = ds["participant_level"]["columns"]
+    df = pd.read_csv(path)
+    text = pd.read_csv(path, dtype=str, keep_default_na=False)       # the same rows and columns, nothing converted
+    for c in {cols[k] for k in LABEL_COLUMNS if cols.get(k)} & set(df.columns):
+        df[c] = text[c].to_numpy()
+    return df
+
+
 def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str]:
-    """Errors in the participant-level records. Mirrors pl_issues() in engines/R/02_validate.R.
+    """Errors in the participant-level records. Mirrors pl_issues() in engines/R/03_participant_level.R.
 
     Rejects: missing file or columns, labels outside current/historical and treatment/control, outcomes that are not 0/1
     (binary) or not numeric (continuous), missing or non-numeric covariates, historical treatment rows, and records that
@@ -110,11 +133,7 @@ def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str
         return [f"participant_level: file not found: {path}"]
     cols = pl["columns"]
     survival = endpoint_type(ds) == "survival"
-    if survival:   # ids and study ids as text (a study "01" must not become 1); binary / continuous keep their reader
-        from ..survival import read_records
-        df = read_records(path, ds)
-    else:
-        df = pd.read_csv(path)
+    df = read_participant_level(path, ds)          # ids and study labels as text: a study "01" must not become 1
     outcome_cols = [cols["time"], cols["event"]] if survival else [cols["outcome"]]
     need = [cols["id"], cols["source"], cols["arm"], *outcome_cols, *cols.get("covariates", [])] + ([cols["study"]] if cols.get("study") else [])
     miss = [c for c in need if c not in df.columns]

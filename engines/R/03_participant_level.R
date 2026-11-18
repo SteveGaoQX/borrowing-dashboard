@@ -10,12 +10,19 @@ participant_level_file <- function(dataset) {
   p
 }
 
+# The id, study, source and arm columns are read exactly as written, as text: a study "02" stays "02" and matches the
+# dataset's study_id "02", ids "1" and "01" stay two patients, "NA" stays "NA". Every other column is converted as
+# read.csv converts it (numbers; NA or an empty entry missing; a column with words stays text), so pl_issues() tells a
+# missing covariate from a non-numeric one. Mirrors read_participant_level() in src/dynborrow/schemas (Python).
 read_participant_level <- function(dataset) {
   pl <- dataset$participant_level
   if (is.null(pl)) stop("this route requires participant-level records (dataset.participant_level)")
   f <- participant_level_file(dataset)
   if (!file.exists(f)) stop(sprintf("participant_level: file not found: %s", f))
-  utils::read.csv(f, stringsAsFactors = FALSE, check.names = FALSE)
+  df <- utils::read.csv(f, colClasses = "character", na.strings = character(0), check.names = FALSE)
+  labels <- unlist(pl$columns[intersect(c("id", "study", "source", "arm"), names(pl$columns))])
+  for (j in which(!names(df) %in% labels)) df[[j]] <- utils::type.convert(df[[j]], as.is = TRUE, na.strings = "NA")
+  df
 }
 
 pl_issues <- function(dataset, df) {

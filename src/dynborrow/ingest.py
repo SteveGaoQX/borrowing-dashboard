@@ -329,26 +329,6 @@ def _from_arms(df, ds, p: _Problems, endpoint: str, definitions_match: bool) -> 
     return Converted(_order(ds), None, [])
 
 
-_WHOLE_NUMBER = re.compile(r"0|[1-9][0-9]*")
-
-
-def _read_back_problems(df: pd.DataFrame, p: _Problems) -> None:
-    """The records file of a binary or continuous table (written when it has covariates) is read back by readers that
-    guess column types: the dataset check (schemas.participant_level_issues) and the R engines. A column of numbers comes
-    back as numbers, so a study label such as 02 or 1.0 would no longer match its study in the dataset, and ids that are
-    the same number (1 and 01) would count as duplicates. Survival records are read as text and are not affected."""
-    if pd.to_numeric(df["study"], errors="coerce").notna().all():
-        for i in df.index[~df["study"].str.fullmatch(_WHOLE_NUMBER)]:
-            p.cell(i, "study", (f"{df.at[i, 'study']!r} would be read back as a number and no longer match its study; when "
-                                "every label is a number, use whole numbers without leading zeros, or labels with letters "
-                                "(for example S02)"))
-    num = pd.to_numeric(df["id"], errors="coerce")
-    if num.notna().all():
-        for i in df.index[num.duplicated(keep=False) & ~df["id"].duplicated(keep=False)]:
-            p.cell(i, "id", (f"{df.at[i, 'id']!r} is the same number as another id, and the records are read back as "
-                             "numbers; use ids that differ as numbers or contain letters (for example P001)"))
-
-
 def _from_patients(df, ds, p: _Problems, endpoint: str, definitions_match: bool, time_unit, time_breaks) -> Converted:
     warnings: list[str] = []
     for i, v in df["id"].items():
@@ -373,8 +353,6 @@ def _from_patients(df, ds, p: _Problems, endpoint: str, definitions_match: bool,
         _numbers(df, "event", p, allowed=(0, 1), what="1 (event) or 0 (censored)")
     for c in covariates:
         _numbers(df, c, p, what="a number (code categories as 0/1 columns)")
-    if covariates and endpoint != "survival":
-        _read_back_problems(df, p)
     p.finish_columns()
     label, hist_ids = _structure(df, p, one_row_per_arm=False)
     if endpoint == "continuous" and label is not None:

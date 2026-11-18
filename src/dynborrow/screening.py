@@ -39,7 +39,7 @@ from .compare import anchor_positions
 from .engine.runner import expand_configurations
 from .plans import example_plan
 from .register import MethodRegister
-from .schemas import participant_level_path
+from .schemas import participant_level_path, read_participant_level
 
 SMD_NEGLIGIBLE = 0.1
 SMD_SUBSTANTIAL = 0.25
@@ -95,7 +95,7 @@ def _participants(dataset: dict, dataset_dir: Path | None) -> tuple[pd.DataFrame
     path = participant_level_path(dataset, dataset_dir)
     if path is None or not Path(path).exists():
         return None
-    return pd.read_csv(path), pl["columns"]
+    return read_participant_level(path, dataset), pl["columns"]     # ids and study labels as text, as in the dataset check
 
 
 def _smd(a: np.ndarray, b: np.ndarray) -> float:

@@ -65,11 +65,12 @@ sheet's trailing commas, are dropped); a file that is not UTF-8 text; labels oth
 treatment / control; numbers that are not numbers, not whole where they must be, events above n, sd or time not above
 zero, outcome or event values other than 0 and 1 (`inf` is not a number here); duplicate patient ids; more than one
 current study, a current arm missing, historical treatment arms, no historical study, a historical label equal to the
-current trial's; a continuous outcome that only takes 0 and 1 (a warning); in a binary or continuous patient table with
-covariates, whose records file is read back by readers that guess column types, study labels that are all numbers must
-be whole numbers without leading zeros (02 would come back as 2) and ids that are all numbers must differ as numbers (1
-and 01 would collide). Long runs of the same problem in one column are summarised after five rows. Row numbers are the
-spreadsheet's: blank rows count, as they do in the sheet.
+current trial's; a continuous outcome that only takes 0 and 1 (a warning). Long runs of the same problem in one column
+are summarised after five rows. Row numbers are the spreadsheet's: blank rows count, as they do in the sheet.
+
+Ids and study labels are text, never numbers: every reader of the records file (the dataset check, the covariate
+assessment and the R engines) keeps the `id`, `study`, `source` and `arm` columns exactly as written, so a study `02`
+stays `02` and matches its study in the dataset, and ids `1` and `01` are two different patients.
 
 ## Templates
 

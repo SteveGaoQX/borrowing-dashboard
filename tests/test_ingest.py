@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from dynborrow import EXAMPLES_DIR, ingest
-from dynborrow.schemas import check_dataset
+from dynborrow.schemas import check_dataset, read_participant_level
 
 
 def _example(name):
@@ -239,32 +239,18 @@ def test_rows_keep_their_spreadsheet_numbers_across_blank_lines():
     assert "has no name in the header row (row 2)" in err.value.problems[0]
 
 
-def _relabel(df, studies=None, ids=None):
-    df = df.copy()
-    if studies:
-        df["study"] = df["study"].map(lambda s: studies.get(s, s))
-    if ids:
-        df.loc[list(ids), "id"] = list(ids.values())
-    return df
-
-
-def test_labels_that_type_guessing_readers_would_change_are_refused(tmp_path):
-    binary = ingest.template_table("binary", "patient").astype(str)       # covariates: the records file is written
-    zeros = _relabel(binary, {"CURRENT": "10", "EXT1": "02"})
-    msg = _problems(zeros, endpoint="binary")
-    assert "column study: '02' would be read back as a number" in msg and "'10'" not in msg
-    # whole numbers come back as written, and labels with letters stay text: both pass the platform's full check
-    ds, _ = _convert(_csv(_relabel(binary, {"CURRENT": "10", "EXT1": "2"})), tmp_path / "a", endpoint="binary")
-    assert [h["study_id"] for h in ds["historical"]] == ["2"]
-    ds, _ = _convert(_csv(_relabel(binary, {"CURRENT": "S10", "EXT1": "02"})), tmp_path / "b", endpoint="binary")
-    assert [h["study_id"] for h in ds["historical"]] == ["02"]
-    numeric_ids = binary.assign(id=[str(i + 1) for i in range(len(binary))])
-    numeric_ids.loc[1, "id"] = "01"                                          # equals id "1" as a number
-    msg = _problems(numeric_ids, endpoint="binary")
-    assert "row 2, column id: '1' is the same number as another id" in msg and "row 3, column id: '01'" in msg
-    # without covariates no records file is written; survival records are read as text
-    _convert(_csv(zeros[["id", "study", "source", "arm", "outcome"]]), tmp_path / "c", endpoint="binary")
-    surv = _relabel(ingest.template_table("survival", "patient").astype(str), {"current": "10", "H1": "01"})
-    ds, _ = _convert(_csv(surv), tmp_path / "d", endpoint="survival", name="overall survival", time_unit="months",
-                     time_breaks=_example("synthetic_survival_v1")["endpoint"]["time_breaks"])
-    assert [h["study_id"] for h in ds["historical"]] == ["01"]
+def test_labels_that_look_like_numbers_are_kept_as_written(tmp_path):
+    """Study labels 01 / 02 and ids 001, 1 and 01 (three patients with the same number): every reader of the records file
+    keeps the id, study, source and arm columns as text (schemas.read_participant_level, engines/R/03_participant_level.R),
+    so they pass the full dataset check as written, on every endpoint. tests/test_participant_labels.py runs them
+    through the engines."""
+    breaks = _example("synthetic_survival_v1")["endpoint"]["time_breaks"]
+    for endpoint, kw in (("binary", {}), ("continuous", {}), ("survival", {"time_unit": "months", "time_breaks": breaks})):
+        df = ingest.template_table(endpoint, "patient").astype(str)
+        df["study"] = df["source"].map({"current": "01", "historical": "02"})
+        df["id"] = [f"{i + 1:03d}" for i in range(len(df))]
+        df.loc[[1, 2], "id"] = ["1", "01"]
+        ds, _ = _convert(_csv(df), tmp_path / endpoint, endpoint=endpoint, **kw)
+        assert [h["study_id"] for h in ds["historical"]] == ["02"]
+        records = read_participant_level(tmp_path / endpoint / ds["participant_level"]["path"], ds)
+        assert list(records["id"][:3]) == ["001", "1", "01"] and set(records["study"]) == {"01", "02"}
