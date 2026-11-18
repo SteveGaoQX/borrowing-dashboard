@@ -1,0 +1,2 @@
+"fit_id","time","expected_mean","actual_mean","mcse","tolerance","pass"
+"survival_fixed_alpha",5,0.420673217374995,0.420662877141167,7.97820267262192e-05,0.000239346080178658,TRUE

@@ -1,0 +1,4 @@
+"interval","start","end","current_events","current_exposure","historical_events","historical_exposure"
+1,0,2,3,20.2,2,20
+2,2,4,1,12.7,3,12.1
+3,4,Inf,3,7.7,2,7.6
