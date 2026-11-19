@@ -1,0 +1,25 @@
+fit_id,endpoint,model,a0,seed,chains,warmup,sampling,adapt_delta,max_treedepth,elapsed_seconds,divergences,max_depth_hits,min_ebfmi,max_rhat,min_bulk_ess,n_loglik,execution_status,summary_source,error,replay_of,native_draws_identical
+smoke_post,binary_smoke,glm.post,,20261019,2,500,1000,0.8,10,,0,0,1.03748133934392,1.00484483302832,741.493914097584,60,ok,smoke_result.json,,,
+smoke_pp05,binary_smoke,glm.pp,0.5,20261019,2,500,1000,0.8,10,,0,0,1.13764244033443,1.00081372415973,1021.70605898903,60,ok,smoke_result.json,,,
+smoke_pp1,binary_smoke,glm.pp,1,20261019,2,500,1000,0.8,10,,0,0,1.1197328492862,1.00778050502036,890.239821406428,60,ok,smoke_result.json,,,
+smoke_bhm,binary_smoke,glm.bhm,,20261019,2,500,1000,0.8,10,,1,0,0.933759745094822,1.00448563215804,446.999076460868,60,ok,smoke_result.json,,,
+smoke_commen,binary_smoke,glm.commensurate,,20261019,2,500,1000,0.8,10,,0,0,0.851403905046858,1.00218431037653,555.107637179811,60,ok,smoke_result.json,,,
+binary_post_initial_serialization_failure,binary,glm.post,0,20261019,4,1000,5000,.99,12,.216,,,,,,,failed_data_initialization,,mean_beta length-one vector serialized as scalar; no chains sampled,,
+binary_post,binary,glm.post,0,20261019,4,1000,5000,0.99,12,1.177,0,0,0.91215965620885,1.00104011282151,4618.6592525212,30,ok,code/jiayue_validation/reference_moments.csv,,,
+binary_pp0.5,binary,glm.pp,0.5,20261019,4,1000,5000,0.99,12,1.105,0,0,0.982076125907423,1.00030070032619,4523.86660164905,30,ok,code/jiayue_validation/reference_moments.csv,,,
+binary_pp1,binary,glm.pp,1,20261019,4,1000,5000,0.99,12,1.107,0,0,0.980238385814053,1.00100536030755,4280.63086539584,30,ok,code/jiayue_validation/reference_moments.csv,,,
+continuous_post,continuous,glm.post,0,20261019,4,1000,5000,0.99,12,0.778,0,0,0.917628498028326,1.0009019163722,6333.26561717483,12,ok,code/jiayue_validation/reference_moments.csv,,,
+continuous_pp0.5,continuous,glm.pp,0.5,20261019,4,1000,5000,0.99,12,0.75,0,0,0.93965430202138,1.00078347593539,6387.43005976528,12,ok,code/jiayue_validation/reference_moments.csv,,,
+continuous_pp1,continuous,glm.pp,1,20261019,4,1000,5000,0.99,12,0.763,0,0,0.973608786863839,1.0004089997038,7020.24109729409,12,ok,code/jiayue_validation/reference_moments.csv,,,
+pwe_post,pwe,pwe.post,0,20261019,4,1000,5000,0.99,12,4.705,0,0,0.93978102795565,1.0007813997107,7569.96225649713,12,ok,code/jiayue_validation/reference_moments.csv,,,
+pwe_pp0.5,pwe,pwe.pp,0.5,20261019,4,1000,5000,0.99,12,3.964,0,0,0.945693676428066,1.00048248476106,7298.92913446345,12,ok,code/jiayue_validation/reference_moments.csv,,,
+pwe_pp1,pwe,pwe.pp,1,20261019,4,1000,5000,0.99,12,0.946000000000002,0,0,0.961898600613926,1.00059198909285,7749.82731927963,12,ok,code/jiayue_validation/reference_moments.csv,,,
+replay_binary_post,binary,glm.post,0,20261019,4,1000,5000,0.99,12,1.184,,,,,,,ok,fits.csv:binary_post,,binary_post,TRUE
+replay_binary_pp0.5,binary,glm.pp,0.5,20261019,4,1000,5000,0.99,12,1.16,,,,,,,ok,fits.csv:binary_pp0.5,,binary_pp0.5,TRUE
+replay_binary_pp1,binary,glm.pp,1,20261019,4,1000,5000,0.99,12,1.156,,,,,,,ok,fits.csv:binary_pp1,,binary_pp1,TRUE
+replay_continuous_post,continuous,glm.post,0,20261019,4,1000,5000,0.99,12,0.714,,,,,,,ok,fits.csv:continuous_post,,continuous_post,TRUE
+replay_continuous_pp0.5,continuous,glm.pp,0.5,20261019,4,1000,5000,0.99,12,0.695,,,,,,,ok,fits.csv:continuous_pp0.5,,continuous_pp0.5,TRUE
+replay_continuous_pp1,continuous,glm.pp,1,20261019,4,1000,5000,0.99,12,0.718999999999999,,,,,,,ok,fits.csv:continuous_pp1,,continuous_pp1,TRUE
+replay_pwe_post,pwe,pwe.post,0,20261019,4,1000,5000,0.99,12,0.904000000000001,,,,,,,ok,fits.csv:pwe_post,,pwe_post,TRUE
+replay_pwe_pp0.5,pwe,pwe.pp,0.5,20261019,4,1000,5000,0.99,12,0.863,,,,,,,ok,fits.csv:pwe_pp0.5,,pwe_pp0.5,TRUE
+replay_pwe_pp1,pwe,pwe.pp,1,20261019,4,1000,5000,0.99,12,0.856,,,,,,,ok,fits.csv:pwe_pp1,,pwe_pp1,TRUE

@@ -43,50 +43,64 @@
       "endpoints": [
         "binary"
       ],
-      "note": "a different method bundled in this row (categorical BMA over three prior components); not saved"
+      "note": "Separate SPx categorical BMA method. Official author archive obtained; unmodified core excerpt and archive inventory in code/journal_supplement/. No SPx numerical results included in this submission."
     }
   ],
   "chosen": "hdbayes::compute.ensemble.weights + sample.ensemble",
   "chosen_reason": "我们选 hdbayes 0.2.0 的 compute.ensemble.weights 加 sample.ensemble，因为它是唯一能在已拟合的借用先验模型之间做平均的实现。它自己拟合各个成分模型（幂先验、NPP（归一化幂先验）、BHM（贝叶斯分层模型）、commensurate、LEAP 等），用的是当前数据的逐点对数似然，再交给 loo 包（做留一交叉验证的 R 包）算权重。hdbayes 需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
   "local_status": "saved",
   "local_path": "codebase/packages/hdbayes",
-  "confirm_status": "needs CmdStan",
+  "confirm_status": "codebase confirmed",
   "confirm_evidence": {
-    "where": "mac",
-    "date": "2026-10-19",
+    "where": "Jiayue Mac",
+    "date": "2026-11-18",
     "command": "Rscript codebase/methods/A15_model_averaging/smoke_test.R",
-    "package_version": null,
-    "summary": "结论是 needs CmdStan：所选代码 hdbayes 需要 CmdStan（编译和运行 Stan 模型的命令行工具），这台 Mac（Steve 的 MacBook，StevedeMBP）装不了，所以还没跑过，可以在 Rockfish 或任何装了 CmdStan 的电脑上确认。2026-10-19 在这台 Mac 上运行冒烟测试 smoke_test.R，状态记为 not_run，真正跑了的只有 Part 1，它检查的是 hdbayes 所依赖的 loo 包（做留一交叉验证的 R 包）这一层，不是 hdbayes 本身：三个共轭 Beta–Bernoulli 模型（不借用 Beta(1,1)、a0 = 0.5 的幂先验、完全合并），当前对照 13/30，每个模型 4000 个后验抽样，loo 2.10.1，seed 20261019，结果在 numbers$local_loo_check 里。跳过的是 Part 2：在当前试验上拟合五个 hdbayes 模型，再用 compute.ensemble.weights 和 sample.ensemble 做集成。"
+    "package_version": "0.2.0",
+    "summary": "Original five-model binary ensemble smoke status ok; BHM short fit retains one divergence. See unchanged smoke_result.json and qualified exact-reference fits."
   },
-  "simulation_validation_status": "not validated",
-  "validation_evidence": "hdbayes 的集成本身没有任何验证依据，整行记为 not validated，三个终点都是 not run（代码存在，但我们还没跑过）。冒烟测试 smoke_test.R 的 Part 1 在这台 Mac（Steve 的 MacBook）上只检查了 loo 包（做留一交叉验证的 R 包）这一层：在三个共轭 Beta–Bernoulli 模型上，用 PSIS-LOO（帕累托平滑重要性抽样近似的留一交叉验证，hdbayes 走的就是这条路）和用精确 LOO 算出的 pseudo-BMA 权重（按各模型留一预测表现给的权重）最多差 0.007。stacking（选一组权重，使混合后的留一预测密度最大）的权重在这两种算法（PSIS-LOO 和精确 LOO）之间差 0.24，但 stacking 目标函数只差 1.3e-5，说明在单个 binary 臂上 stacking 权重识别不了，应该核对集成后的后验而不是权重。这项检查测的是 loo，不是 hdbayes，所以不算对 A15 的验证。",
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "Required binary numerical checks 7/7; Gaussian extension 7/7; PWE extension 7/7; ensemble mean checks 18/18 and CDF checks 27/27. Nine qualified reference fits have clean recorded diagnostics. Serialization-only workaround and all execution attempts are documented in README.md. AFT/cure-PWE and SPx inference not validated.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "hdbayes 的集成可以用于 binary（基于 GLM，即广义线性模型拟合），但还没在装了 CmdStan（编译和运行 Stan 模型的命令行工具）的机器上跑过，也没有验证。这个集成只是 hdbayes 0.2.0 的软件功能，没有对应的方法论文。冒烟测试 smoke_test.R 发现，在单个 binary 臂上 stacking（选一组权重，使混合后的留一预测密度最大）的权重识别不了：两组相差 0.24 的权重，目标函数只差 1.3e-5，所以只能核对集成后的后验，不能核对权重。",
-    "continuous": "hdbayes 的集成可以用于 continuous（基于 GLM，即广义线性模型拟合），但还没在装了 CmdStan（编译和运行 Stan 模型的命令行工具）的机器上跑过，也没有验证。这个集成只是 hdbayes 的软件功能，没有对应的方法论文。",
-    "survival": "hdbayes 的集成可以通过 PWE（分段指数）、AFT（加速失效时间模型）和 cure-PWE（带治愈比例的分段指数）拟合用于生存，但还没跑过、没有验证，也没有对应的方法论文。robust MAP 进不了集成：hdbayes 的 glm.rmap 不输出逐点对数似然（没有 get.loglik 参数），而且生存终点本来就没有 robust MAP。"
+    "binary": "Scoped numerical ensemble check complete; short BHM smoke has one divergence; broader operating characteristics not assessed.",
+    "continuous": "Scoped Gaussian numerical checks complete; not all GLM/prior combinations validated.",
+    "survival": "PWE scoped check complete; AFT/cure-PWE and E1684/E1690 example replay not performed.",
+    "count": "Not part of this local validation."
   },
   "todos": {
-    "binary": [
-      "在 Rockfish 或任何装了 CmdStan（编译和运行 Stan 模型的命令行工具）的电脑上运行 smoke_test.R 的 Part 2：在当前试验（对照 13/30，治疗 18/30）上用 y ~ treat 拟合五个 hdbayes 模型，分别是 glm.post、a0 = 0.5 和 a0 = 1 的两个 glm.pp（历史合并 60/230）、用三个历史研究的 glm.bhm、默认设置的 glm.commensurate，都设 get.loglik = TRUE，2 条链各 500 预热加 1000 抽样，seed 20261019，再用 compute.ensemble.weights 分别按 stacking 和 pseudobma+ 算权重（stacking 是选一组权重使混合后的留一预测密度最大，pseudobma+ 是加了 Bayesian bootstrap 的 pseudo-BMA，即按各模型留一预测表现给权重），并用 sample.ensemble 得到治疗系数的集成后验。做完的标志是那台机器生成状态为 ok 的 smoke_result.json 并提交进仓库，这时 confirm_status 才能从 needs CmdStan 改成 codebase confirmed。",
-      "做一次验证运行，用精确 LOO（留一交叉验证）作参照检查 hdbayes 的 compute.ensemble.weights：在只有截距的 binary 对照臂上（13/30，历史合并 60/230）拟合 glm.post 以及 a0 = 0.5 和 1 的 glm.pp，抽样 4 × 5000，seed 20261019，参照值是同样模型在细网格上做一维数值积分（精确到 1e-8）得到的精确 LOO 预测密度和精确 pseudo-BMA 权重（pseudo-BMA 是按各模型留一预测表现给的权重）。通过标准是 elpd（期望对数逐点预测密度）相差在 0.05 以内、pseudo-BMA 权重相差在 0.01 以内，stacking 只比较目标函数值（相差在 1e-3 以内）而不比较权重。这一步需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑（runs/README.md 第 1 项）。",
-      "决定平台对集成方法报告什么，原来的意见是报告 stacking 合成后的后验，而不是权重：冒烟测试 smoke_test.R 显示在单个 binary 臂上 stacking（选一组权重，使混合后的留一预测密度最大）的权重识别不了、不稳定，集成后的后验才是该报告和核对的对象。这个决定对其他终点的集成同样适用，做完的标志是作出决定并记录下来。"
-    ],
+    "binary": [],
     "continuous": [],
-    "survival": [],
+    "survival": [
+      "If requested separately: AFT/cure-PWE numerical references and documented E1684/E1690 example replay."
+    ],
     "general": [
-      "这一行其实是两个不同的方法，要拆成两行：A15a 是 hdbayes 的集成（本文件夹，只是软件功能，没有方法论文），A15b 是 Schwartz, Ji & Wang 2026 的 SPx（synthetic prior，在三个先验成分上做分类 BMA，即贝叶斯模型平均，用于带协变量的 binary 率，代码在期刊补充材料里），按第一轮的决定，拆分方案被同意之前先保持一个文件夹。拆分时要取得 SPx 的补充代码（doi.org 跳转后出版社对 curl 返回 403，还没存下来），手动存进仓库（scripts/vendor_packages.py 只处理 git 克隆，补充材料要像 A3a、A3b 那样放进方法文件夹的 code/journal_supplement/ 并写 SOURCE.md），并决定 A15b 是否进第一版。做完的标志是拆分方案被同意、SPx 补充代码已存进仓库。",
-      "如果平台采用这个方法，就在登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里给它加一个条目，目前没有（method_id 为 null）。这个文件不在本文件夹里改，做完的标志是 methods.yaml 里有这一行的条目。"
+      "Maintainer decisions: reporting policy, A15a/A15b split and platform registration. SPx author code obtained; its numerical replication is separate."
     ]
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-11-19",
+  "updated_by": "Jiayue: scoped binary/Gaussian/PWE ensemble validation submitted for maintainer review",
   "validation_by_endpoint": {
-    "binary": "not run: hdbayes ensemble (needs CmdStan); loo layer checked in the smoke test",
-    "continuous": "not run",
-    "survival": "not run"
+    "binary": "validated (check): exact LOO path and scoped mixtures; five-model smoke execution with retained short BHM warning",
+    "continuous": "validated (check): intercept-only Gaussian post/PP, exact LOO and mixture checks",
+    "survival": "partially validated: PWE post/PP exact LOO and survival-mixture checks; AFT/cure-PWE source inspection only"
   },
   "own_project_summary": "",
-  "notes": ""
+  "notes": "Evidence submission on jiayue/A15-ensemble-validation. Platform registration/adoption and A15a/A15b split remain maintainer decisions. SPx source excerpt only; extra local SPx validation is excluded.",
+  "claims": [
+    {
+      "who": "Jiayue",
+      "github": "zjy3535",
+      "endpoints": [
+        "binary",
+        "continuous",
+        "survival"
+      ],
+      "task": "Original binary ensemble tasks plus scoped Gaussian and PWE numerical validation; SPx source acquisition only",
+      "state": "待复核",
+      "recorded": "2026-11-19",
+      "where": "branch jiayue/A15-ensemble-validation",
+      "note": "21 numerical checks pass, 18 mean checks and 27 CDF checks pass; original short BHM smoke retains one divergence. See README.md for scoped claims and compatibility workaround."
+    }
+  ]
 }

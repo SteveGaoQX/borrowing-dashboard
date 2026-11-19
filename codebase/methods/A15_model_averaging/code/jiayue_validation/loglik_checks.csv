@@ -1,0 +1,10 @@
+"fit_id","endpoint","current_subjects","loglik_columns","max_abs_reconstruction_error","tolerance","pass"
+"binary_post","binary",30,30,8.64782592202573e-08,5e-04,TRUE
+"binary_pp0.5","binary",30,30,8.6626996020911e-08,5e-04,TRUE
+"binary_pp1","binary",30,30,8.69073919496088e-08,5e-04,TRUE
+"continuous_post","continuous",12,12,1.41446568235892e-07,5e-04,TRUE
+"continuous_pp0.5","continuous",12,12,1.52915597961822e-07,5e-04,TRUE
+"continuous_pp1","continuous",12,12,1.14837395592815e-07,5e-04,TRUE
+"pwe_post","pwe",12,12,2.00000000560863e-07,5e-04,TRUE
+"pwe_pp0.5","pwe",12,12,1.99999999672684e-07,5e-04,TRUE
+"pwe_pp1","pwe",12,12,1.59999999915783e-07,5e-04,TRUE
