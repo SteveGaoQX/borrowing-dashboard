@@ -19,6 +19,7 @@ from .. import ingest
 from ..agent.adapters import make_adapter
 from ..agent.orchestrator import WorkflowSession
 from ..engine.runner import expand_configurations, run_plan
+from ..param_guide import parameter_guide
 from ..provenance import plan_hash
 from ..register import MethodRegister
 from ..schemas import SchemaError, check_dataset, participant_level_path
@@ -188,6 +189,7 @@ app_ui = ui.page_navbar(
             ui.output_ui("plan_head"), ui.output_ui("plan_steps"), ui.output_ui("screen_card"),
             ui.layout_columns(_card("Plan preview — nothing runs before confirmation", ui.output_ui("plan_status"), ui.output_ui("plan_configs")),
                               _card("Agent trace", ui.output_ui("trace_view")), col_widths=(8, 4)),
+            ui.output_ui("param_guide_card"),
             ui.output_ui("plan_lists"),
             ui.accordion(ui.accordion_panel("Plan JSON (what the gates and engines read)", ui.output_code("plan_json")), open=False),
         )),
@@ -754,6 +756,33 @@ def server(input, output, session):
                  ui.span(fmt_params(c.get("params", {})), class_="mono small")]
                 for c in s.plan.get("configurations", [])]
         return ui.div(table(rows, ["configuration", "method", "role", "parameters"]), style="margin-top:.8rem")
+
+    @render.ui
+    def param_guide_card():
+        """For every method of the plan: each parameter's value here, the range the register accepts, the default and what
+        the parameter does. Built by the program from the method register (dynborrow.param_guide); no model."""
+        tick(); s = plan_session(); req(s and s.plan)
+        try:
+            guide = parameter_guide(s.plan, req(dataset()), REGISTER)
+        except Exception:
+            guide = []
+        if not guide:
+            return None
+        kinds = {"set in the plan": "info", "register default": "muted", "engine default": "muted", "needs your value": "bad"}
+        rows = []
+        for e in guide:
+            head = ui.div(ui.span(e["method_id"], style=f"color:{METHOD_COLORS.get(e['method_id'], '#15213B')};font-weight:600;white-space:nowrap"),
+                          ui.div(e["config_id"] or "not in the plan yet", class_="meta mono"))
+            for i, r in enumerate(e["rows"]):
+                here = ui.div(ui.span(r["value"], class_="mono"), " ", pill(r["source"], kinds.get(r["source"], "muted")),
+                              (ui.div("also run at " + ", ".join(f"{v:g}" if isinstance(v, (int, float)) else str(v) for v in r["grid"]), class_="meta") if r["grid"] else None))
+                rows.append([head if i == 0 else "", ui.span(r["param"], class_="mono"), here, ui.span(r["allowed"], class_="small"),
+                             ui.span(r["default"], class_="small"), ui.span(r["effect"], class_="small")])
+            if e["technical"]:
+                rows.append([head if not e["rows"] else "", ui.span("other settings", class_="meta"), ui.span(", ".join(e["technical"]), class_="mono small"), "", "",
+                             ui.span("MCMC and numerical-accuracy settings: they affect precision and run time, not the model (see the Methods page).", class_="small muted")])
+        return _card("Parameter guide — what each parameter of this plan's methods accepts and does (from the method register; no model)",
+                     table(rows, ["method", "parameter", "in this plan", "accepts", "default", "what it does"]))
 
     @render.ui
     def plan_lists():
