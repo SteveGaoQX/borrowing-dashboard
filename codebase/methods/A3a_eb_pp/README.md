@@ -77,7 +77,7 @@ Last result (2026-10-19, this Mac): status `ok`, under 1 s.
 | Endpoint | Paper | Code | Gap |
 |---|---|---|---|
 | binary | ✓ [9, 9b] | ✓ StudyPrior | validation against the papers' operating characteristics (only worked examples checked so far) |
-| continuous | ✓ [9 Appendix A, closed form] | ◐ `normal.PP.EB` (known-SE normal, numerical optimizer; equals PDCCPP with z = 1 — confirmed in the A3b smoke test to 5e-7) | no platform engine |
+| continuous | ✓ [9 Appendix A, closed form] | ◐ `normal.PP.EB` (known-SE normal, numerical optimizer; equals PDCCPP with z = 1 — confirmed in the A3b smoke test to 5e-7) | no platform engine; scoped delta-hat check completed (see below) |
 | count | ✗ | ✗ | research extension (Poisson-Gamma marginal is analytic, but no paper) |
 | survival | ✗ | ✗ | research extension |
 
@@ -89,3 +89,9 @@ Last result (2026-10-19, this Mac): status `ok`, under 1 s.
   for H > 1, then the A1 closed form at δ̂; cross-check against StudyPrior (smoke test already shows agreement).
 - Check the published Biometrical Journal version of Table 1 (mortality rows) against the arXiv version.
 - Decide whether the dashboard exposes Combined, Separate or Pooled for H > 1.
+
+## Continuous validation — submitted 2026-11-19
+
+Native StudyPrior 0.0.16 `normal.PP.EB` was checked against an independently derived known-SE normal closed-form discount for one historical study and a flat initial prior. All three primary comparisons pass the runs-index item-5 tolerance of 1e-4; maximum absolute delta-hat difference is 1.25633287312299e-6. Three supplementary scalar-optimizer checks pass. Six native calls (initial plus exact deterministic replay) are recorded in one fit table; no function or optimizer setting was modified.
+
+See [continuous evidence and reproduction](code/jiayue_continuous_validation/README.md). This is a scoped numerical check, not paper-table or operating-characteristic reproduction. No platform engine/registry change is included; existing binary work and remaining tasks are unchanged.

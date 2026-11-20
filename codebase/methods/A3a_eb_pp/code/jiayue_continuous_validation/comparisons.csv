@@ -1,0 +1,7 @@
+"case_id","check","actual","reference","difference","tolerance","pass"
+"existing_A3b_case","package_vs_closed_form",0.714286202385303,0.714285714285714,4.88099589190938e-07,1e-04,TRUE
+"existing_A3b_case","independent_optimizer_vs_closed_form",0.714285723995672,0.714285714285714,9.70995761573334e-09,1e-08,TRUE
+"agreement","package_vs_closed_form",1,1,0,1e-04,TRUE
+"agreement","independent_optimizer_vs_closed_form",1,1,0,1e-08,TRUE
+"stronger_conflict","package_vs_closed_form",0.294118903391697,0.294117647058824,1.25633287312299e-06,1e-04,TRUE
+"stronger_conflict","independent_optimizer_vs_closed_form",0.294117646241133,0.294117647058824,-8.17690526400128e-10,1e-08,TRUE
