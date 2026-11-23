@@ -59,8 +59,8 @@ jobs:
 
       - name: Python environment
         run: |
-          uv venv --python 3.13 .venv
-          uv pip install --python .venv -e ".[dev]"
+          # the locked versions (uv.lock), so a new LangChain release (langchain.mcp is a beta interface) cannot break CI
+          uv sync --locked --extra dev --python 3.13
 
       - name: pytest
         run: .venv/bin/pytest -q

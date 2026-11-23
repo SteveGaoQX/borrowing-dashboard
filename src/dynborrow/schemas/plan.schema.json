@@ -380,6 +380,13 @@
         },
         "created_at": {
           "type": "string"
+        },
+        "effort": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "reasoning effort requested from the CLI; absent = the CLI default"
         }
       }
     },

@@ -1,0 +1,9 @@
+"reference_fit","coefficient","reference_mean","numerical_stability"
+"continuous_pooling","intercept",-0.570775054807563,2.93098878501041e-14
+"continuous_pooling","treat",0.263860797251204,8.27116153345742e-14
+"continuous_pooling","x",0.820212855306696,2.34257058195908e-14
+"continuous_pooling","variance",1.55546673125207,9.50624912121611e-10
+"continuous_no_borrow","intercept",-1.17421008243566,2.22044604925031e-16
+"continuous_no_borrow","treat",0.885276880239031,0
+"continuous_no_borrow","x",0.951431129436517,0
+"continuous_no_borrow","variance",0.861071345075553,3.33066907387547e-16

@@ -20,7 +20,7 @@ from ..register import MethodRegister
 from ..schemas import check_dataset, check_plan, estimand_endpoint_issues, participant_level_path, schema_errors
 from .remote import RockfishConfig, RockfishRunner
 
-RSCRIPT = shutil.which("Rscript") or "/usr/local/bin/Rscript"
+RSCRIPT = os.environ.get("DYNBORROW_RSCRIPT") or shutil.which("Rscript") or "/usr/local/bin/Rscript"
 RUN_SCRIPT = ENGINES_DIR / "exec" / "run.R"
 
 

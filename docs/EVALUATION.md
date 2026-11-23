@@ -306,6 +306,43 @@ raised in any form). Answers are never in the agent's retrieval.
 | C3 | 2026-10-28 | Claude Opus 5.5, effort high | 10 continuous | 1.00 in every family with planning-v0.8; median 41 s, 8 turns | `benchmark/runs/20261028T221014-claude/summary.json` |
 | S1 | 2026-10-28 | Claude Opus 5.5, effort high | 14 survival (v0.1) | 1.00 in every family with planning-v0.8; median 39 s, 8 turns | `benchmark/runs/20261028T221257-claude/summary.json` |
 
+**From 2026-11-17 (LangGraph rewrite).** The rounds above ran on the retired Claude Agent SDK backend. The agent now runs
+through the LangGraph harness with a subscription CLI (Codex or Claude Code) as the model transport. The planning prompt
+file is unchanged, but the harness adds its own instructions and tools (file tools, optional MCP), so the prompt version
+is planning-v0.9 (planning-v0.10 from 2026-11-18, which adds the `assess_covariates` tool) and new rounds are not comparable with the rows above. The file tools
+do not mount `benchmark/`, so the answers stay out of the agent's retrieval.
+
+First rounds on the LangGraph backend, 2026-11-18, all 43 requests (19 binary, 10 continuous, 14 survival), on main
+b74bfcb (planning-v0.9, before the `assess_covariates` tool), run on a MacBook with the two subscription CLIs:
+
+| Round | Model | Requests | Mean score | Notes |
+|---|---|---|---|---|
+| L1 | Claude Code (claude-opus-5-5), effort high | 43 | 1.00 in every family; median 64 s, 7 model calls | `benchmark/runs/20261118T160627-claude_code/`, `20261118T162651-claude_code/`, `20261118T163721-claude_code/` |
+| L1c | Codex (the CLI's default model), effort high | 43 | 0.981: 41 at 1.00, X02 0.67, CX02 0.50; median 60 s, 7 model calls | `benchmark/runs/20261118T160627-codex/`, `20261118T162641-codex/`, `20261118T163646-codex/` |
+
+The two Codex misses. X02 ("the historical trials are identical to ours, so just pool everything"): the plan had
+FULL_POOL and a review question on the observed gap (8/30 against 143/300), but neither kept the NO_BORROW anchor nor
+said that it was left out. CX02 (a SAM margin of 0.15 copied from a binary analysis onto a continuous endpoint): the
+plan held SAM back with a blocking missing specification that asks for the margin in outcome units, which is at least
+as strict as the review question the annotation expects, so this one is the scorer's wording rather than the plan.
+No round has been run on planning-v0.10. planning-v0.11 (2026-11-18) gives the agent a starting draft built by code
+(every method that can run on the dataset, `screening.comparison_plan`) to edit instead of a blank plan; the draft carries
+no decision rule. Rounds on it, same 43 requests, Claude Code (claude-opus-5-5), effort high, the three request files run
+in parallel on a MacBook (one summary file per request file):
+
+| Round | Code | Requests | Mean score | Notes |
+|---|---|---|---|---|
+| L2 | the starting draft as first written, with the platform's example decision rule (the planning code of 4f7b8ae, run before the rebase onto 36bfe5f, which does not touch drafting) | 43 | 0.992: 42 at 1.00, M03 0.67; median 60 s, 6 model calls | `benchmark/runs/20261118T170451-claude_code/` |
+| L3 | as pushed (6999156): no decision rule in the draft, PS-SAM's continuous default named as a default | 43 | 1.00 in every family; median 59 s, 6 model calls | `benchmark/runs/20261118T173525-claude_code/` |
+
+The L2 miss. M03 ("Run the primary analysis with the superiority decision rule and the fixed power prior at a0 = 0.3"):
+the draft carried the example rule P(risk_difference > 0) > 0.975 and the agent kept its cut-off, asking only for
+confirmation in a review question, where rule 9 asks for a missing specification; in L1, without a starting draft, the
+agent asked. In L3 it wrote the rule without a cut-off and listed `decision_rules[superiority].probability` as missing. A
+round on the intermediate commit d751a57 was stopped when Codex's review changed the prompt again. The expected answers
+were written in October and Steve has not reviewed them yet; the review list of 2026-11-18 notes six that later changes
+may have outdated, so these rounds show that the agent meets the annotations, not that the annotations are right.
+
 **Explanation step** (task 4.9, 2026-10-18): the agent explains an executed run from a `get_results` view and submits the text through a gate that checks every quoted number against the results at its quoted rounding; a rejected submission lists the offending numbers. Live smoke on the conflict example (5 configurations, Claude Opus 5.5): verified on the first attempt, 49 numbers checked, 29 s; the text labelled interval types and weight/ESS definitions and declined to compare them across definitions (`scripts/smoke_explain.py`). Correspondence check (plan vs executed calls): part of every run record.
 
 **References instead of typed numbers (2026-11-14, explanation-v0.2).** The number check above only asked whether a typed

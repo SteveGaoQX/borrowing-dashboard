@@ -1,0 +1,17 @@
+"check","fit","reference","coefficient","difference","tolerance","pass"
+"bounded_limit","continuous_near_one","continuous_pooling","intercept",0.000561602980000075,0.00289677403403339,TRUE
+"bounded_limit","continuous_near_one","continuous_pooling","treat",0.00176473361640689,0.00709451766116738,TRUE
+"bounded_limit","continuous_near_one","continuous_pooling","x",-0.000312593488125068,0.00231821176035956,TRUE
+"bounded_limit","continuous_near_one","continuous_pooling","variance",-8.03865500000889e-05,0.00434139423313954,TRUE
+"bounded_limit","continuous_near_zero","continuous_no_borrow","intercept",-0.0014582839162498,0.00552332565015462,TRUE
+"bounded_limit","continuous_near_zero","continuous_no_borrow","treat",0.00098260852937504,0.00770144759830326,TRUE
+"bounded_limit","continuous_near_zero","continuous_no_borrow","x",-4.10416981250217e-05,0.00324773645194427,TRUE
+"bounded_limit","continuous_near_zero","continuous_no_borrow","variance",0.000500285137500001,0.00473467586629592,TRUE
+"independent_quadrature","continuous_pooling","analytic_beta_plus_variance_quadrature","intercept",-0.000385143498062512,0.00212903353209019,TRUE
+"independent_quadrature","continuous_pooling","analytic_beta_plus_variance_quadrature","treat",-0.000680220546888932,0.00515608852483918,TRUE
+"independent_quadrature","continuous_pooling","analytic_beta_plus_variance_quadrature","x",-0.000197092124196385,0.00172877906931327,TRUE
+"independent_quadrature","continuous_pooling","analytic_beta_plus_variance_quadrature","variance",0.000123999979175338,0.00328797617034544,TRUE
+"independent_quadrature","continuous_no_borrow","analytic_beta_plus_variance_quadrature","intercept",0.00106400491441105,0.00432216301079913,TRUE
+"independent_quadrature","continuous_no_borrow","analytic_beta_plus_variance_quadrature","treat",-0.00139613545653061,0.00600709545815151,TRUE
+"independent_quadrature","continuous_no_borrow","analytic_beta_plus_variance_quadrature","x",-0.000186050390892256,0.0025812069872593,TRUE
+"independent_quadrature","continuous_no_borrow","analytic_beta_plus_variance_quadrature","variance",-0.000267012782427578,0.00356180434099169,TRUE

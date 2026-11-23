@@ -10,12 +10,25 @@ participant_level_file <- function(dataset) {
   p
 }
 
+# A CSV of participant records with the label columns read as text and never converted: a study "02" stays "02" and
+# matches the dataset's study_id "02", ids "1" and "01" stay two patients, "NA" stays "NA". Every other column is
+# converted as read.csv converts it (a column of numbers becomes numeric, with NA and empty entries missing; a column with
+# words stays text), so pl_issues() tells a missing covariate from a non-numeric one. Also used for the simulation
+# replicates of exec/simulate_participant_level.R and exec/simulate_pscl.R.
+read_records_csv <- function(f, labels = c("id", "study", "source", "arm")) {
+  df <- utils::read.csv(f, colClasses = "character", na.strings = character(0), check.names = FALSE)
+  for (j in which(!names(df) %in% labels)) df[[j]] <- utils::type.convert(df[[j]], as.is = TRUE, na.strings = "NA")
+  df
+}
+
+# The dataset's records, with its id, study, source and arm columns as text. Mirrors read_participant_level() in
+# src/dynborrow/schemas (Python).
 read_participant_level <- function(dataset) {
   pl <- dataset$participant_level
   if (is.null(pl)) stop("this route requires participant-level records (dataset.participant_level)")
   f <- participant_level_file(dataset)
   if (!file.exists(f)) stop(sprintf("participant_level: file not found: %s", f))
-  utils::read.csv(f, stringsAsFactors = FALSE, check.names = FALSE)
+  read_records_csv(f, unlist(pl$columns[intersect(c("id", "study", "source", "arm"), names(pl$columns))]))
 }
 
 pl_issues <- function(dataset, df) {

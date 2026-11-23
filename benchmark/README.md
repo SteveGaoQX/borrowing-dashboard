@@ -13,3 +13,7 @@ missing-specification handling, refusal of outcome-tuned parameters, review ques
 missing specification, an unsupported request or a review question). The correspondence between a
 confirmed plan and the executed calls is checked in every run record, not by the benchmark. Only `summary*.json` of a
 run folder is tracked; the per-request plans and traces stay local (`.gitignore`).
+
+`review/` (2026-11-18) holds a plain-Chinese review table of every request and its expected answer, with a verdict and a
+comment field per request for a reviewer, and `review/README.md` says how to review and how to submit the review as a PR.
+Like the rest of this directory it is outside the planning agent's file tools.

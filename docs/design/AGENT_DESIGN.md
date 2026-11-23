@@ -1,5 +1,7 @@
 # Agent layer design (discussion draft)
 
+> Historical discussion draft. The current runtime uses LangChain `create_agent` tool loops inside LangGraph, with Codex/Claude Code subscription model transports, workspace tools, and a standalone statistical-method MCP server. SDK/Gemini paths below describe the retired prototype; see README.md and ADR-001 for the current runtime.
+
 2026-10-20 · Steve (Qiuxin Gao) · for discussion with Prof. Yanxun Xu and Yao Zhao · draft, not reviewed · covers Yao
 Zhao's checklist tasks 5–6 and `docs/TASKS.md` §7.9 · Chinese version: `docs/design/AGENT_DESIGN_discussion_zh.md`
 
@@ -329,10 +331,11 @@ but they are not `ready` in the register (no platform engine).
 
 1. **MCP or plain function tools?** Decided by Steve, 2026-10-27: MCP. The per-method tools are MCP tools (the
    in-process server exists; Gemini keeps function declarations generated from the same functions).
-2. **May the agent call method tools directly?** Decided by Steve, 2026-10-27: yes, the agent may call a method tool
-   without the analyst-confirmation gate. Parameters the user did not give take the register defaults, and the agent
-   must tell the user which defaults it used (the tool already returns `param_sources`, with `register_default` for each
-   such parameter).
+2. **May the agent call method tools directly?** Decided by Steve, 2026-11-17 (replacing his 2026-10-27 "yes"): no.
+   The agent only plans; nothing executes until the analyst confirms the plan in the dashboard (the LangGraph review
+   step, bound to the plan hash), and an MCP execution server must be bound by the host to one confirmed plan
+   (`python -m dynborrow.mcp.server --approved-plan …`). Parameters the user did not give still take the register
+   defaults, and the plan shows which ones (`param_sources`, `register_default`).
 3. **Who maintains the skills?** Proposal:
    - the method owners (Lang Lang, Sijia) maintain METADATA and HYPERPARAMS, including the new "what the paper says"
      column;

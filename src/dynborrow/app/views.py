@@ -6,6 +6,8 @@ import json
 import pandas as pd
 import plotly.graph_objects as go
 
+from ..screening import prior_ess_unit
+
 
 def point(summary: dict) -> float:
     """Point estimate of a posterior summary (mean) or a frequentist summary (estimate)."""
@@ -357,6 +359,68 @@ def results_display(results: list[dict], endpoint: str | None = None) -> pd.Data
                      "PP tail": pp_tail, "anchor position": anchor_pos,
                      "site": site, "warnings": " | ".join(r.get("warnings", []))[:120] or ""})
     return pd.DataFrame(rows)
+
+
+def decision_heading(rows: list[dict]) -> str:
+    """The decision rule as the engines evaluated it, e.g. P(risk_difference > 0); '<' for a lower-is-better endpoint."""
+    r = next((r for r in rows if r.get("decision_direction")), None)
+    if r is None:
+        return "P(decision rule)"
+    return f"P({r['decision_quantity']} {'>' if r['decision_direction'] == 'greater' else '<'} {r['decision_threshold']:g})"
+
+
+def comparison_display(rows: list[dict]) -> pd.DataFrame:
+    """The compare-all table (screening.comparison_table) for the Results page: one line per executed configuration, a
+    method's grid values under its name with the grid parameter in its own column. Numbers are the engines'. How much
+    each method borrows is shown as its prior ESS (screening.prior_ess_note says what it counts); the methods' own weights
+    have different definitions and stay in the per-configuration results table."""
+    if not rows:
+        return pd.DataFrame()
+    cq, eq = rows[0]["control_quantity"], rows[0]["effect_quantity"]
+    cont = cq in ("mean_control", "rmst_control")
+    ess_col = f"prior ESS ({prior_ess_unit(rows)})"
+    names = {r["config_id"]: r["label"] for r in rows}
+
+    def est(s, signed=False):
+        if not s or s.get("point") is None:
+            return "—"
+        lo, hi = s.get("lower"), s.get("upper")
+        d = _decimals(hi - lo) if cont and lo is not None and hi is not None else 3
+        f = (lambda v: f"{v:+.{d}f}") if signed else (lambda v: f"{v:.{d}f}")
+        return f"{f(s['point'])}  [{f(lo)}, {f(hi)}]" if lo is not None and hi is not None else f(s["point"])
+
+    def parameter(r):
+        if not r.get("grid_param"):
+            return "—"
+        v = r["grid_value"]
+        return (f"{r['grid_param']} = {v:g}" if isinstance(v, (int, float)) and not isinstance(v, bool) else f"{r['grid_param']} = {v}") \
+            + ("" if r.get("base_config_id") else "  (plan value)")
+
+    out = []
+    for r in rows:
+        ok = r["status"] == "ok"
+        out.append({
+            "method": names.get(r.get("base_config_id") or r["config_id"], r["label"]), "parameter": parameter(r),
+            QUANTITY_LABELS.get(cq, cq): est(r["control"]) if ok else (r["status"] or "not run"),
+            QUANTITY_LABELS.get(eq, eq): est(r["effect"], signed=True) if ok else (r.get("error") or "")[:80],
+            decision_heading(rows): f"{r['decision_probability']:.3f}" if r.get("decision_probability") is not None else "—",
+            ess_col: f"{r['prior_ess_elir']:.1f}" if r.get("prior_ess_elir") is not None else "—",
+            "uses covariates": "yes" if r.get("uses_covariates") else "no",
+        })
+    return pd.DataFrame(out)
+
+
+def screening_tables(screening: dict) -> dict[str, pd.DataFrame]:
+    """The deterministic screen of the compare-all route as two tables: covariate balance (empty without participant-level
+    covariates) and every register method with its availability on this dataset."""
+    cov = screening.get("covariates") or {}
+    balance = pd.DataFrame([{"covariate": b["covariate"], "type": b["type"], "current trial": f"{b['mean_current']:.3f}",
+                             "external controls": f"{b['mean_external']:.3f}", "SMD": f"{b['smd']:+.2f}", "imbalance": b["imbalance"]}
+                            for b in cov.get("balance", [])])
+    methods = pd.DataFrame([{"method": m["method_id"], "status": m["status"], "uses covariates": "yes" if m["uses_covariates"] else "no",
+                             "this dataset": "runs" if m["available"] else "not available",
+                             "note": "; ".join(m["reasons"]) or m["covariate_note"] or "—"} for m in screening.get("methods", [])])
+    return {"balance": balance, "methods": methods}
 
 
 from plotly.subplots import make_subplots
