@@ -29,20 +29,22 @@ echo "== build tools (needed to compile R packages from source on Linux)"
 for t in gcc g++ gfortran make; do have "$t" && ok "$t" || warn "$t missing"; done
 
 echo "== network (10 s timeout each)"
-for u in https://cloud.r-project.org https://pypi.org https://github.com https://api.anthropic.com https://generativelanguage.googleapis.com; do
+for u in https://cloud.r-project.org https://pypi.org https://github.com https://api.anthropic.com https://chatgpt.com; do
   code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "$u" 2>/dev/null || echo 000)
   if [ "$code" != "000" ]; then ok "$u (HTTP $code)"; else fail "$u unreachable"; fi
 done
 
-echo "== credentials (presence only; values are never printed)"
-for v in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY; do
-  if [ -n "${!v:-}" ]; then ok "$v is set"; else warn "$v not set"; fi
-done
-[ -f "$ROOT/.env" ] && ok ".env file present (loaded by the dashboard)" || warn "no .env file"
-if have claude; then
-  if claude auth status 2>/dev/null | grep -q '"loggedIn": true'; then ok "claude CLI logged in"; else warn "claude CLI present but not logged in (claude auth login)"; fi
+echo "== subscription CLIs (no credential values are printed)"
+[ -f "$ROOT/.env" ] && ok ".env file present (runtime settings)" || warn "no .env file"
+if have codex; then
+  if codex login status >/dev/null 2>&1; then ok "codex CLI logged in (smoke_adapters verifies subscription mode)"; else warn "run codex login"; fi
 else
-  warn "claude CLI not on PATH (the Agent SDK bundles its own binary; needs a token or login)"
+  warn "codex CLI not on PATH"
+fi
+if have claude; then
+  if claude auth status --json 2>/dev/null | grep -q '"loggedIn": true'; then ok "claude CLI logged in (smoke_adapters verifies subscription mode)"; else warn "run claude auth login"; fi
+else
+  warn "Claude Code CLI not on PATH; install the official runtime"
 fi
 
 echo "== verdict"

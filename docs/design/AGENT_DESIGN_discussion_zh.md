@@ -1,5 +1,7 @@
 # Agent 层设计（讨论稿）
 
+> Historical discussion draft. The agent runtime was replaced on 2026-11-15 by Codex/Claude Code adapters and LangGraph. SDK/Gemini paths below describe the retired prototype; see README.md and ADR-001 for the current runtime.
+
 2026-10-20 · Steve (Qiuxin Gao) · 供徐老师、Yao Zhao 讨论 · 草稿，未评审 · 对应 Yao 清单 task 5–6 与 `docs/TASKS.md` §7.9 ·
 英文版：`docs/design/AGENT_DESIGN.md`
 
@@ -188,7 +190,7 @@ CHECKLIST 中 `simulation_validation_status = validated` 的行有四个：
 ## 7. 待讨论的问题
 
 1. **MCP 还是普通 function tool？** Steve 2026-10-27 已定：用 MCP。每个方法的工具都做成 MCP tool（in-process server 已有；Gemini 继续用从同一批函数生成的 function declaration）。
-2. **Agent 能否直接调用 method tool？** Steve 2026-10-27 已定：可以，不必经过人工确认这一关。用户没给的参数用方法登记表里的默认值，agent 必须告诉用户用了哪些默认值（tool 已经返回 `param_sources`，用了默认值的参数标为 `register_default`）。
+2. **Agent 能否直接调用 method tool？** Steve 2026-11-17 改定（取代 10-27 的“可以”）：不能。agent 只做规划，分析师在 dashboard 上确认方案之前什么都不会执行（LangGraph 的确认步骤，和方案指纹绑定）；MCP 执行服务器也要由宿主程序绑定一份确认过的方案（`python -m dynborrow.mcp.server --approved-plan …`）。用户没给的参数照旧用方法登记表里的默认值，方案里标明哪些是默认值（`param_sources`，`register_default`）。
 3. **谁维护 skills？** 提议：方法负责人（Lang Lang、Sijia）维护 METADATA 和 HYPERPARAMS，包括新增的“论文怎么说”一列；Steve 写 SKILL.md 正文并维护生成脚本；METADATA 标为 reviewed 之后，该方法才进入 index。最终评审由谁做？
 4. **Agent 调过的超参数怎样记录和评审？** 提议见 §3（`source` 标签、tuning record、阻塞性 review question）。哪些 calibration 准则可以接受（type I 上限、ESS 上限、matched ESS）？由谁签字？
 5. **通用 ESS 的定义**：posterior-precision ESS 能否作为“每个方法都输出 ESS”的统一兜底？还是对 COMMENSURATE 另做一次不含当前 control 的拟合，以得到 prior ESS？

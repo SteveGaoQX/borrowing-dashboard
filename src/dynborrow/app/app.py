@@ -2,7 +2,6 @@
 Layout and components come from theme.py; figures from views.py; all statistics from the R engines via the orchestrator."""
 from __future__ import annotations
 
-import asyncio
 import datetime as dt
 import io
 import json
@@ -16,18 +15,20 @@ import pandas as pd
 from shiny import App, reactive, render, req, ui
 
 from .. import EXAMPLES_DIR, RUNS_DIR, REPO_ROOT
-from ..agent.backends import make_backend
-from ..agent.orchestrator import PlanningSession
+from .. import ingest
+from ..agent.adapters import make_adapter
+from ..agent.orchestrator import WorkflowSession
 from ..engine.runner import expand_configurations, run_plan
+from ..param_guide import parameter_guide
 from ..provenance import plan_hash
-from ..plans import example_plan
 from ..register import MethodRegister
 from ..schemas import SchemaError, check_dataset, participant_level_path
+from ..screening import prior_ess_note
 from ..survival import read_records
 from .theme import CSS, FONTS, METHOD_COLORS, callout, empty, kpi, make_theme, page_head, pill, role_pill, status_pill, stepper, table, timeline
-from .views import (QUANTITY_LABELS, dataset_tables, fmt_estimate, forest_fig, km_fig, means_fig, oc_metric_fig, plan_tables, ps_hist_fig,
-                    quantity_keys, rates_fig, reproduce_r_script, results_display, results_table, sens_fig, smd_fig, survival_curves_fig,
-                    weights_fig, plotly_html)
+from .views import (QUANTITY_LABELS, comparison_display, dataset_tables, fmt_estimate, forest_fig, km_fig, means_fig, oc_metric_fig,
+                    plan_tables, ps_hist_fig, quantity_keys, rates_fig, reproduce_r_script, results_display, results_table, screening_tables,
+                    sens_fig, smd_fig, survival_curves_fig, weights_fig, plotly_html)
 
 try:
     from dotenv import load_dotenv
@@ -127,7 +128,10 @@ OC_C_HISTORIES = {"homog3": "3 x 100, homogeneous", "hetero3": "3 x 100, heterog
 OC_CAL_PATH = REPO_ROOT / "examples" / "oc_full" / "continuous_calib_v1" / "calibration.csv"
 OC_CAL_DF = pd.read_csv(OC_CAL_PATH) if OC_CAL_PATH.exists() else None
 OC_C_XTITLE = "history better (+) or worse (−) than the current control, in current-control SDs"
-BACKENDS = {"claude": "Claude Agent SDK (developer login)", "gemini": "Gemini (GEMINI_API_KEY)"}
+PROVIDERS = {"codex": "Codex", "claude_code": "Claude Code"}
+DEFAULT_PROVIDER = os.environ.get("DYNBORROW_PROVIDER", "codex")
+if DEFAULT_PROVIDER not in PROVIDERS:
+    DEFAULT_PROVIDER = "codex"
 THEME = make_theme()
 
 
@@ -140,7 +144,22 @@ app_ui = ui.page_navbar(
         ui.layout_sidebar(
             ui.sidebar(ui.input_select("dataset", "Example dataset", choices=list(DATASETS)),
                        ui.input_file("upload", "Or upload a dataset JSON (+ participant CSV)", accept=[".json", ".csv"], multiple=True),
-                       ui.p("One endpoint (binary: counts; continuous: n, mean and sd per arm; survival: participant-level times and events, historical studies as records or per-interval events and exposure), two current arms, historical control arms; participant-level files enable the propensity-score route.", class_="meta"), width=320),
+                       ui.p("One endpoint (binary: counts; continuous: n, mean and sd per arm; survival: participant-level times and events, historical studies as records or per-interval events and exposure), two current arms, historical control arms; participant-level files enable the propensity-score route.", class_="meta"),
+                       ui.hr(),
+                       ui.p(ui.tags.b("Or upload a table in the template layout"), class_="meta"),
+                       ui.input_select("tbl_endpoint", "Endpoint", choices={"binary": "binary (0/1 response)", "continuous": "continuous", "survival": "time to event"}),
+                       ui.panel_conditional("input.tbl_endpoint !== 'survival'",
+                                            ui.input_radio_buttons("tbl_layout", "One row per", {"arm": "arm (summary counts)", "patient": "patient"}, inline=True)),
+                       ui.download_button("tbl_template", "Download the template (filled with an example)", class_="btn-outline-secondary btn-sm"),
+                       ui.input_text("tbl_name", "Outcome name", value="response", update_on="blur"),
+                       ui.input_select("tbl_direction", "A better outcome is", choices={"higher_is_better": "higher", "lower_is_better": "lower"}),
+                       ui.panel_conditional("input.tbl_endpoint === 'survival'",
+                                            ui.input_text("tbl_time_unit", "Time unit", value="months", update_on="blur"),
+                                            ui.input_text("tbl_breaks", "Interval cut points (optional)", placeholder="0, 3, 6, 12, 24", update_on="blur")),
+                       ui.input_checkbox("tbl_randomized", "Randomized trial", value=True),
+                       ui.input_checkbox("tbl_defs_match", "Historical studies measured the same endpoint", value=True),
+                       ui.input_file("upload_table", "Upload the filled-in table (CSV)", accept=[".csv"]),
+                       ui.output_ui("tbl_feedback"), width=320),
             ui.output_ui("ds_head"), ui.output_ui("ds_kpis"),
             ui.layout_columns(_card(ui.output_text("obs_title", inline=True), ui.output_ui("obs_plot")),
                               _card("Historical control studies", ui.output_ui("ds_hist_tbl")), col_widths=(7, 5)),
@@ -155,17 +174,23 @@ app_ui = ui.page_navbar(
         )),
     ui.nav_panel("Plan",
         ui.layout_sidebar(
-            ui.sidebar(ui.input_select("backend", "Planning agent", choices=BACKENDS, selected=os.environ.get("DYNBORROW_BACKEND") or ("gemini" if os.environ.get("GEMINI_API_KEY") else "claude")),
-                       ui.p(("Gemini key found in .env" if os.environ.get("GEMINI_API_KEY") else "No GEMINI_API_KEY in .env — Gemini will refuse") + "; Claude uses the developer login of the claude CLI.", class_="meta"),
+            ui.sidebar(ui.input_select("backend", "Model provider", choices=PROVIDERS, selected=DEFAULT_PROVIDER),
+                       ui.input_text("model", "Model (optional)", placeholder="Use the subscription default"),
+                       ui.p("Uses your subscription login. The agent can inspect project files and create task files. Provider and model apply to the next draft.", class_="meta"),
                        ui.input_text_area("request", "Analyst request", rows=7, value=DEFAULT_REQUESTS["binary"]),
                        ui.input_action_button("draft", "Draft plan with the agent", class_="btn-primary"),
-                       ui.input_action_button("example_plan", "Use the example plan (no agent)", class_="btn-outline-secondary"),
+                       ui.hr(),
+                       ui.input_action_button("compare_all", "Compare every available method", class_="btn-outline-secondary"),
+                       ui.input_checkbox("cmp_grids", "with parameter grids (each method's main parameter at two more values)", value=True),
+                       ui.input_selectize("cmp_exclude", "Leave out", choices=[], multiple=True, options={"placeholder": "no method left out"}),
+                       ui.p("Drafted by the program, without a model: covariate balance, which methods can run, and one plan with all of them. You still confirm it before anything runs.", class_="meta"),
                        ui.hr(), ui.input_text_area("correction", "Correction for the agent (optional)", rows=3), ui.input_action_button("revise", "Revise plan", class_="btn-outline-primary"),
                        ui.hr(), ui.input_text("analyst", "Your name (confirmation record)", value=""),
                        ui.input_action_button("confirm_run", "Confirm plan and run engines", class_="btn-success"), width=380),
-            ui.output_ui("plan_head"), ui.output_ui("plan_steps"),
+            ui.output_ui("plan_head"), ui.output_ui("plan_steps"), ui.output_ui("screen_card"),
             ui.layout_columns(_card("Plan preview — nothing runs before confirmation", ui.output_ui("plan_status"), ui.output_ui("plan_configs")),
                               _card("Agent trace", ui.output_ui("trace_view")), col_widths=(8, 4)),
+            ui.output_ui("param_guide_card"),
             ui.output_ui("plan_lists"),
             ui.accordion(ui.accordion_panel("Plan JSON (what the gates and engines read)", ui.output_code("plan_json")), open=False),
         )),
@@ -207,14 +232,6 @@ app_ui = ui.page_navbar(
 )
 
 
-class _NullBackend:
-    """Placeholder backend for sessions created from the example plan (no LLM calls)."""
-    name = "none"; model = "deterministic example"
-
-    def run(self, *a, **k):
-        raise RuntimeError("no LLM backend configured for this session")
-
-
 def _fmt(x, d=4):
     return "—" if x is None else f"{x:.{d}f}"
 
@@ -238,7 +255,7 @@ def server(input, output, session):
     dataset = reactive.Value(None)
     dataset_dir = reactive.Value(None)
     plan_session = reactive.Value(None)
-    tick = reactive.Value(0)   # bumped whenever the PlanningSession mutates
+    tick = reactive.Value(0)   # bumped whenever the WorkflowSession publishes an update
     busy = reactive.Value("")
     record_rv = reactive.Value(None)   # the finished run record; set once per run so plots and grids do not re-render on every tick
     kick = reactive.Value(0)           # bumped when a background job starts; the pollers depend on this, NOT on tick (a poller that
@@ -271,13 +288,90 @@ def server(input, output, session):
         else:
             p = DATASETS[input.dataset()]
             new = json.loads(p.read_text()); dataset.set(new); dataset_dir.set(p.parent)
-        plan_session.set(None); record_rv.set(None); bump()
+        table_feedback.set(None); table_source.set(None); table_in_use.set(False)
+        _after_new_dataset(new)
+
+    def _after_new_dataset(new):
+        plan_session.set(None); record_rv.set(None); busy.set(""); bump()
         # keep the example request in step with the endpoint, unless the analyst has written their own
         ep = (new.get("endpoint") or {}).get("type") if isinstance(new, dict) else None
         with reactive.isolate():
             cur = input.request()
         if ep in DEFAULT_REQUESTS and cur in DEFAULT_REQUESTS.values() and cur != DEFAULT_REQUESTS[ep]:
             ui.update_text_area("request", value=DEFAULT_REQUESTS[ep])
+
+    # ---- Upload from the table template (src/dynborrow/ingest.py) --------------------------------------------------
+    # The uploaded table stays the dataset's source until another dataset is chosen, so changing a form setting (endpoint,
+    # direction, cut points, ...) converts it again: the dataset in use always matches the form.
+    table_feedback = reactive.Value(None)
+    table_source = reactive.Value(None)          # (saved copy of the upload, its file name)
+    table_in_use = reactive.Value(False)         # the dataset in use was converted from that upload
+
+    @reactive.effect
+    @reactive.event(input.upload_table)
+    def _store_table():
+        f = input.upload_table()
+        if not f:
+            return
+        keep = Path(tempfile.mkdtemp(prefix="dynborrow-table-src-")) / Path(f[0]["name"]).name
+        shutil.copy(f[0]["datapath"], keep)
+        table_in_use.set(False)
+        table_source.set((str(keep), f[0]["name"]))
+
+    @reactive.effect
+    def _load_table():
+        src = table_source()
+        endpoint, name, direction = input.tbl_endpoint(), input.tbl_name(), input.tbl_direction()
+        randomized, defs_match, unit, breaks = input.tbl_randomized(), input.tbl_defs_match(), input.tbl_time_unit(), input.tbl_breaks()
+        if not src:
+            return
+        path, fname = src
+        with reactive.isolate():
+            in_use = table_in_use()
+        try:
+            conv = ingest.dataset_from_table(
+                ingest.read_table(path), endpoint=endpoint, name=name, direction=direction,
+                dataset_id=ingest.slug(Path(fname).stem), randomized=randomized,
+                time_unit=unit if endpoint == "survival" else None,
+                time_breaks=ingest.parse_breaks(breaks) if endpoint == "survival" else None,
+                definitions_match=defs_match, filename=fname)
+            d = Path(tempfile.mkdtemp(prefix="dynborrow-table-"))
+            _, warnings = ingest.write_dataset(conv, d)
+        except Exception as e:     # TableError lists the table's problems; anything else is reported, not raised
+            problems = e.problems if isinstance(e, ingest.TableError) else [f"The table could not be converted ({type(e).__name__}: {e})."]
+            table_feedback.set({"ok": False, "file": fname, "items": problems, "kept": in_use})
+            ui.notification_show(f"{fname}: {len(problems)} problem(s), listed under the upload.", type="error", duration=10)
+            return
+        table_feedback.set({"ok": True, "file": fname, "items": warnings})
+        dataset.set(conv.dataset); dataset_dir.set(d)
+        _after_new_dataset(conv.dataset)
+        table_in_use.set(True)
+        if not in_use:
+            ui.notification_show(f"{fname} converted and checked: {endpoint} endpoint, {len(conv.dataset['historical'])} historical "
+                                 "study(ies). Its summary is on this page.", duration=8)
+
+    @render.ui
+    def tbl_feedback():
+        fb = table_feedback()
+        if not fb:
+            return ui.p("Column names are fixed, their order is free; the template shows both layouts. Every problem is "
+                        "reported with its row (the header is row 1) and column.", class_="meta")
+        items = ui.tags.ul(*[ui.tags.li(x) for x in fb["items"][:40]], class_="small", style="margin:0") if fb["items"] else None
+        if fb["ok"]:
+            return callout(ui.p(ui.tags.b(f"{fb['file']}: converted."), " Notes:" if fb["items"] else ""), items,
+                           kind="warn" if fb["items"] else "ok")
+        if fb.get("kept"):     # a form setting changed after a good conversion: that conversion stays in use
+            head = (f"{fb['file']}: {len(fb['items'])} problem(s) with these settings.",
+                    " The dataset in use is still the one converted with the previous settings.")
+        else:
+            head = (f"{fb['file']}: {len(fb['items'])} problem(s); nothing was loaded.", "")
+        return callout(ui.p(ui.tags.b(head[0]), head[1]), items, kind="bad")
+
+    @render.download(filename=lambda: f"{input.tbl_endpoint()}_one_row_per_"
+                                      f"{'patient' if input.tbl_endpoint() == 'survival' else input.tbl_layout()}_template.csv")
+    def tbl_template():
+        layout = "patient" if input.tbl_endpoint() == "survival" else input.tbl_layout()
+        yield ingest.template_table(input.tbl_endpoint(), layout).to_csv(index=False)
 
     # ---- Data ------------------------------------------------------------------------------------------------
     def _validation():
@@ -442,113 +536,133 @@ def server(input, output, session):
         return ui.layout_columns(*cards, col_widths=4) if cards else empty("Nothing matches the filter")
 
     # ---- Plan ------------------------------------------------------------------------------------------------
-    async def _run_agent(fn, label):
-        busy.set(label); bump()
+    def task_busy():
+        s = plan_session()
+        return bool(busy() or (s and s.busy))
+
+    def new_session(ds):
+        return WorkflowSession(ds, make_adapter(input.backend(), model=input.model().strip() or None),
+                               REGISTER, dataset_dir=dataset_dir(), out_root=RUNS_DIR, workers=4)
+
+    @reactive.effect
+    def _task_controls():
+        tick(); s = plan_session()
+        active = task_busy()
+        for name in ("draft", "compare_all"):
+            ui.update_action_button(name, disabled=active)
+        ui.update_action_button("revise", disabled=active or not (s and s.plan))
+        ui.update_action_button("confirm_run", disabled=active or not (
+            s and s.plan and s.state.get("status") == "needs_review") or bool(s and s.blocking_issues()))
+        ui.update_action_button("explain_btn", disabled=active or not (s and s.record))
+
+    def _run_agent(s, fn, label):
         try:
-            with ui.Progress(min=0, max=1) as p:
-                p.set(0.2, message=label, detail="the agent is reading the dataset and the register…")
-                res = await asyncio.to_thread(fn)
-                p.set(1.0)
-            if res.accepted:
-                ui.notification_show(res.summary(), duration=8)
-            else:
-                ui.notification_show(f"No plan submitted: {res.trace.error or 'agent stopped before submit_plan'}", type="error", duration=12)
-        finally:
-            busy.set(""); bump()
+            fn()
+            busy.set(label); start_polling(); bump()
+        except Exception as exc:
+            ui.notification_show(f"Task failed: {exc}", type="error", duration=12)
 
     @reactive.effect
     @reactive.event(input.draft)
-    async def _draft():
-        ds = req(dataset())
-        s = PlanningSession(ds, make_backend(input.backend()), REGISTER, dataset_dir=dataset_dir())
+    def _draft():
+        if task_busy():
+            return
+        ds = req(dataset()); request = input.request()
+        try:
+            s = new_session(ds)
+        except Exception as exc:
+            ui.notification_show(f"Cannot start: {exc}", type="error", duration=12); return
         plan_session.set(s); record_rv.set(None)
-        await _run_agent(lambda: s.draft(input.request()), "Drafting plan")
+        _run_agent(s, lambda: s.draft(request, background=True), "Drafting plan")
 
     @reactive.effect
-    @reactive.event(input.example_plan)
-    def _example_plan():
+    def _compare_all_choices():
+        """Compare-all can leave out any method that runs on the current dataset, except the two anchors. Its own effect on
+        the dataset, so it follows every way a dataset arrives (example picker, upload)."""
+        ds = dataset()
+        try:
+            runnable = [r["method_id"] for r in REGISTER.compatibility(ds) if r["compatible"] and r["method_id"] not in ("NO_BORROW", "FULL_POOL")] if ds else []
+        except Exception:
+            runnable = []
+        ui.update_selectize("cmp_exclude", choices=runnable, selected=[])
+
+    @reactive.effect
+    @reactive.event(input.compare_all)
+    def _compare_all():
+        """Compare-all: the program screens the dataset and drafts one plan with every available method (no model call)."""
+        if task_busy():
+            return
         ds = req(dataset())
-        s = PlanningSession(ds, _NullBackend(), REGISTER, dataset_dir=dataset_dir())
-        s.plan = example_plan(ds, dataset_dir=dataset_dir())  # margin: 0.15 for binary, sigma_ref / 2 for continuous
-        plan_session.set(s); record_rv.set(None); bump()
-        ui.notification_show("Example plan loaded (deterministic, no agent). Review it, then confirm to run.", duration=6)
+        options = {"exclude": list(input.cmp_exclude() or []), **({"grids": True} if input.cmp_grids() else {})}
+        try:
+            s = new_session(ds)
+        except Exception as exc:
+            ui.notification_show(f"Cannot start: {exc}", type="error", duration=12); return
+        plan_session.set(s); record_rv.set(None)
+        _run_agent(s, lambda: s.compare_all(options, background=True), "Screening methods")
 
     @reactive.effect
     @reactive.event(input.revise)
-    async def _revise():
-        s = req(plan_session()); req(s.plan); req(input.correction().strip())
-        await _run_agent(lambda: s.revise(input.correction()), "Revising plan")
+    def _revise():
+        if task_busy():
+            return
+        s = req(plan_session()); req(s.plan)
+        correction = input.correction().strip(); req(correction)
+        record_rv.set(None)
+        _run_agent(s, lambda: s.revise(correction, background=True), "Revising plan")
 
     @reactive.effect
     @reactive.event(input.confirm_run)
-    async def _confirm_run():
-        s = req(plan_session()); req(s.plan)
-        issues = s.blocking_issues()
-        if issues:
-            ui.notification_show("Cannot run: " + "; ".join(issues), type="error", duration=12); return
-        try:
-            s.confirm(input.analyst() or "analyst")
-            s.execute_async(out_root=RUNS_DIR, workers=4)
-            busy.set("Running engines"); start_polling(); bump()
-            ui.notification_show("Plan confirmed. Engines are running (remote configurations queue on Rockfish); this page refreshes every 5 s.", duration=6)
-        except Exception as e:
-            ui.notification_show(f"Execution refused or failed: {e}", type="error", duration=15)
-            busy.set(""); bump()
-
-    seen = {"exec": None, "explain": None}   # last state reported by the two pollers (so a finished run is announced exactly once)
-
-    @reactive.effect
-    def _poll_execution():
-        # Woken by start_polling() when a run starts; while the background thread runs it re-schedules itself every 5 s
-        # (invalidate_later) and bumps the views. It must not read tick() itself.
-        kick(); s = plan_session()
-        st = getattr(s, "exec_state", None) if s else None
-        if st is None:
+    def _confirm_run():
+        if task_busy():
             return
-        if st["status"] == "running":
-            seen["exec"] = "running"
-            reactive.invalidate_later(5)
-            bump()
-        elif seen["exec"] == "running":
-            seen["exec"] = st["status"]
-            busy.set("")
-            if st["status"] == "done" and s.record:
-                record_rv.set(s.record)
-            bump()
-            if st["status"] == "done" and s.record:
-                rec = s.record
-                ui.notification_show(f"run {rec.run_id}: {sum(r['status']=='ok' for r in rec.results)}/{len(rec.results)} configurations ok", duration=8)
-            else:
-                ui.notification_show(f"Execution failed: {st.get('error')}", type="error", duration=15)
+        s = req(plan_session()); req(s.plan)
+        try:
+            s.confirm_and_run(input.analyst(), background=True)
+            busy.set("Running engines"); start_polling(); bump()
+            ui.notification_show("Plan confirmed. Results and their explanation will appear automatically.", duration=6)
+        except Exception as exc:
+            ui.notification_show(f"Execution refused: {exc}", type="error", duration=12)
 
     @reactive.effect
     @reactive.event(input.explain_btn)
-    async def _explain():
+    def _explain():
+        if task_busy():
+            return
         s = req(plan_session()); req(s.record)
         try:
-            if isinstance(s.backend, _NullBackend):          # example plan: no agent was involved; use the backend chosen in the sidebar
-                s.backend = make_backend(input.backend())
-            s.explain_async()
+            s.explain(background=True)
             busy.set("Explaining results"); start_polling(); bump()
-            ui.notification_show("The agent is reading the results; the explanation appears below in about a minute.", duration=6)
-        except Exception as e:
-            ui.notification_show(f"Explanation not started: {e}", type="error", duration=12)
+        except Exception as exc:
+            ui.notification_show(f"Explanation not started: {exc}", type="error", duration=12)
+
+    seen = {"terminal": None}
 
     @reactive.effect
-    def _poll_explain():
+    def _poll_workflow():
         kick(); s = plan_session()
-        st = getattr(s, "explain_state", None) if s else None
-        if st is None:
+        if not s:
             return
-        if st["status"] == "running":
-            seen["explain"] = "running"
-            reactive.invalidate_later(5)
-            bump()
-        elif seen["explain"] == "running":
-            seen["explain"] = st["status"]
-            busy.set(""); bump()
-            if st["status"] != "done":
-                ui.notification_show(f"Explanation failed: {st.get('error')}", type="error", duration=15)
+        with reactive.isolate():
+            if s.record is not None and record_rv() is not s.record:
+                record_rv.set(s.record)
+        if s.busy:
+            busy.set(s.activity)
+            reactive.invalidate_later(1)
+        else:
+            busy.set("")
+            marker = (id(s), s.state.get("status"), s.error, len(s.state.get("trace", [])))
+            if seen["terminal"] != marker:
+                seen["terminal"] = marker
+                if s.error:
+                    ui.notification_show(f"Task stopped: {s.error}", type="error", duration=15)
+                elif s.state.get("status") == "needs_review":
+                    ui.notification_show(s.warning or "Plan ready for review. Confirm to run, or enter a correction.",
+                                         type="warning" if s.warning else "default", duration=12 if s.warning else 8)
+                elif s.state.get("status") == "complete":
+                    ui.notification_show("Results ready; explanation references verified." + (f" {s.warning}" if s.warning else ""),
+                                         type="warning" if s.warning else "default", duration=12 if s.warning else 8)
+        bump()
 
     def _phase(s):
         """draft | confirmed | running | done | failed | none"""
@@ -582,7 +696,7 @@ def server(input, output, session):
             if ph == "none": return "active" if step == "draft" else "todo"
             return "done" if idx < cur or (idx == cur and ph == "done") else ("active" if idx == cur else "todo")
         steps = [("Plan drafted", st("draft")), ("Confirmed by the analyst", st("confirmed")), ("Engines running", st("running")), ("Results in", st("done")),
-                 ("Explained and checked", "done" if exp and exp.text else ("active" if ph == "done" else "todo"))]
+                 ("Explained and checked", "done" if exp and exp.verified else ("active" if ph == "done" else "todo"))]
         return ui.div(stepper(steps), style="margin:-.25rem 0 1rem")
 
     @render.ui
@@ -592,15 +706,48 @@ def server(input, output, session):
         if st and st["status"] == "running":
             rows = [ui.tags.li(ui.span(cid, class_="mono"), " ", pill(state.lower(), "info" if state in ("RUNNING", "DONE") else "muted")) for cid, state in st["latest"].items()] or [ui.tags.li("submitting…")]
             return callout(ui.p(ui.tags.b(f"Running since {st['started_at'][11:]}"), " — the page refreshes every 5 s; remote configurations queue on Rockfish."), ui.tags.ul(*rows, class_="small", style="margin:0"))
+        if s and s.error:
+            return callout(ui.p(s.error), kind="bad")
         if busy():
             return callout(ui.p(ui.tags.b(busy() + "…")))
         if not s or not s.plan:
-            return empty("No plan yet", "Describe the analysis in the sidebar and press Draft plan, or load the example plan.")
+            return empty("No plan yet", "Describe the analysis in the sidebar and press Draft plan (the agent starts from the platform's recommended plan), or compare every available method.")
         p = s.plan; blocking = s.blocking_issues()
         line = f"**{p['plan_id']}** · status **{p['status']}** · dataset hash `{p['dataset_ref']['data_hash'][:19]}…`"
+        conf = p.get("confirmation") or {}
+        if p["status"] == "confirmed" and conf:
+            line += (f" · confirmed by **{conf.get('confirmed_by', '?')}** at {str(conf.get('confirmed_at', ''))[11:16]}"
+                     f" · plan hash `{str(conf.get('plan_hash', ''))[7:19]}…`")
+        warning = s.state.get("warning")
         if blocking:
             return callout(ui.markdown(line), ui.p(ui.tags.b("Blocked: "), "; ".join(blocking)), kind="warn")
-        return callout(ui.markdown(line + (" · ready for confirmation" if p["status"] == "draft" else "")), kind="ok" if p["status"] == "confirmed" else "")
+        if warning:
+            return callout(ui.markdown(line), ui.p(warning), kind="warn")
+        return callout(ui.markdown(line + (" · ready for confirmation — only you can run it" if p["status"] == "draft" else "")), kind="ok" if p["status"] == "confirmed" else "")
+
+    @render.ui
+    def screen_card():
+        """Compare-all only: what the deterministic screen found before any plan is confirmed."""
+        tick(); s = plan_session()
+        scr = s.state.get("screening") if s else None
+        if not scr:
+            return None
+        cov = scr["covariates"]; t = screening_tables(scr)
+        kind = {"negligible": "ok", "moderate": "warn", "substantial": "bad"}.get(cov["verdict"], "")
+        def df_table(df):
+            return table([[str(v) for v in r] for r in df.values.tolist()], list(df.columns))
+        flags = [ui.tags.li(f, class_="small") for f in cov.get("flags", [])]
+        return ui.layout_columns(
+            _card("Covariate balance — current trial against the external controls (computed by the program)",
+                  callout(ui.p(ui.tags.b(f"Verdict: {cov['verdict'].replace('_', ' ')}. "), cov["summary"]), kind=kind),
+                  (df_table(t["balance"]) if not t["balance"].empty else None), (ui.tags.ul(*flags) if flags else None),
+                  (ui.p(cov["caveat"], class_="meta") if cov.get("caveat") else None)),
+            _card("Which methods run on this dataset, and what the covariate verdict means for each",
+                  table([[ui.span(m["method"], class_="mono"), status_pill(m["status"]), m["uses covariates"],
+                          pill("runs", "ok") if m["this dataset"] == "runs" else pill("not available", "muted"),
+                          ui.span(m["note"] if len(m["note"]) <= 110 else m["note"][:107] + "…", class_="small muted", title=m["note"])]
+                         for m in t["methods"].to_dict("records")], ["method", "status", "uses covariates", "this dataset", "note"])),
+            col_widths=(5, 7))
 
     @render.ui
     def plan_configs():
@@ -610,6 +757,33 @@ def server(input, output, session):
                  ui.span(fmt_params(c.get("params", {})), class_="mono small")]
                 for c in s.plan.get("configurations", [])]
         return ui.div(table(rows, ["configuration", "method", "role", "parameters"]), style="margin-top:.8rem")
+
+    @render.ui
+    def param_guide_card():
+        """For every method of the plan: each parameter's value here, the range the register accepts, the default and what
+        the parameter does. Built by the program from the method register (dynborrow.param_guide); no model."""
+        tick(); s = plan_session(); req(s and s.plan)
+        try:
+            guide = parameter_guide(s.plan, req(dataset()), REGISTER)
+        except Exception:
+            guide = []
+        if not guide:
+            return None
+        kinds = {"set in the plan": "info", "register default": "muted", "engine default": "muted", "needs your value": "bad"}
+        rows = []
+        for e in guide:
+            head = ui.div(ui.span(e["method_id"], style=f"color:{METHOD_COLORS.get(e['method_id'], '#15213B')};font-weight:600;white-space:nowrap"),
+                          ui.div(e["config_id"] or "not in the plan yet", class_="meta mono"))
+            for i, r in enumerate(e["rows"]):
+                here = ui.div(ui.span(r["value"], class_="mono"), " ", pill(r["source"], kinds.get(r["source"], "muted")),
+                              (ui.div("also run at " + ", ".join(f"{v:g}" if isinstance(v, (int, float)) else str(v) for v in r["grid"]), class_="meta") if r["grid"] else None))
+                rows.append([head if i == 0 else "", ui.span(r["param"], class_="mono"), here, ui.span(r["allowed"], class_="small"),
+                             ui.span(r["default"], class_="small"), ui.span(r["effect"], class_="small")])
+            if e["technical"]:
+                rows.append([head if not e["rows"] else "", ui.span("other settings", class_="meta"), ui.span(", ".join(e["technical"]), class_="mono small"), "", "",
+                             ui.span("MCMC and numerical-accuracy settings: they affect precision and run time, not the model (see the Methods page).", class_="small muted")])
+        return _card("Parameter guide — what each parameter of this plan's methods accepts and does (from the method register; no model)",
+                     table(rows, ["method", "parameter", "in this plan", "accepts", "default", "what it does"]))
 
     @render.ui
     def plan_lists():
@@ -634,9 +808,9 @@ def server(input, output, session):
             return empty("No agent activity yet", "Tool calls appear here as the agent reads the dataset and the register.")
         tr = s.traces[-1]
         items = [(c["name"] + ("" if c["ok"] else " — error"), "ok" if c["ok"] else "bad") for c in tr.tool_calls]
-        return ui.div(ui.div(pill(f"{tr.backend} / {tr.model}", "ink"), pill(f"{tr.turns} turns", "muted"), pill(f"{tr.duration_s}s", "muted"), (pill(f"${tr.cost_usd:.3f}", "muted") if tr.cost_usd else None), class_="chips", style="margin:0 0 .6rem"),
+        return ui.div(ui.div(pill(f"{tr.backend} / {tr.model}", "ink"), pill(f"{tr.turns} model calls", "muted"), pill(f"{tr.duration_s}s", "muted"), class_="chips", style="margin:0 0 .6rem"),
                       timeline(items) if items else ui.p("no tool calls", class_="meta"),
-                      (ui.p(tr.assistant_text[:1200], class_="meta", style="margin-top:.6rem") if tr.assistant_text else None),
+                      ui.p("Task files: ", s.state["workspace"], class_="meta") if s.state.get("workspace") else None,
                       (callout(ui.p(ui.tags.b("error: "), tr.error), kind="bad") if tr.error else None))
 
     @render.code
@@ -686,7 +860,8 @@ def server(input, output, session):
         title = lambda q: QUANTITY_LABELS[q][0].upper() + QUANTITY_LABELS[q][1:]
         return ui.div(
             _card("Explanation — written by the agent after the run; every number is filled in by the program from the results",
-                  ui.input_action_button("explain_btn", "Explain results", class_="btn-outline-primary btn-sm", style="width:max-content"), ui.output_ui("explanation_view")),
+                  ui.input_action_button("explain_btn", "Regenerate explanation", class_="btn-outline-primary btn-sm", style="width:max-content", disabled=bool(plan_session() and plan_session().busy)), ui.output_ui("explanation_view")),
+            ui.output_ui("comparison_card"),
             ui.layout_columns(_card(title(eff), ui.output_ui("rd_plot")), _card(title(ctrl), ui.output_ui("pc_plot")), col_widths=(6, 6)),
             ui.output_ui("surv_card"),
             _card("Borrowing weights", ui.output_ui("w_plot")),
@@ -697,21 +872,40 @@ def server(input, output, session):
             ui.accordion(ui.accordion_panel("Provenance (package versions, seeds, hashes, execution site)", ui.output_code("provenance")), open=False))
 
     @render.ui
+    def comparison_card():
+        """Compare-all only: every executed configuration in one table, a method's grid values under its name."""
+        tick(); s = plan_session()
+        rows = s.state.get("comparison") if s else None
+        if not rows:
+            return None
+        df = comparison_display(rows)
+        n_methods = len({r["method_id"] for r in rows}); n_grid = sum(1 for r in rows if r.get("base_config_id"))
+        lead = (f"{n_methods} methods, {len(rows)} configurations" + (f" ({n_grid} of them grid values of a method's main parameter)" if n_grid else "")
+                + ". Numbers are copied from the engine results. " + prior_ess_note(rows))
+        return _card("Every method side by side — compare-all table", ui.p(lead, class_="meta"),
+                     table([[str(v) for v in r] for r in df.values.tolist()], list(df.columns)))
+
+    @render.ui
     def explanation_view():
         tick(); s = plan_session(); req(s)
         st = getattr(s, "explain_state", None); exp = getattr(s, "explanation", None)
         if st and st["status"] == "running":
             return ui.p(ui.span(class_="spinner-border spinner-border-sm", style="margin-right:.5rem"), "the agent is reading the results…", class_="meta", style="margin-top:.6rem")
+        if st and st["status"] == "failed" and not exp:
+            return callout(ui.p(st.get("error") or "Explanation failed; use Regenerate explanation to retry."), kind="bad")
         if not exp:
-            return ui.p("No explanation yet. Run a plan, then press the button; the agent writes references and the program fills in the numbers, with the definition of every weight and ESS.", class_="meta", style="margin-top:.6rem")
+            return ui.p("The explanation follows the engine run automatically. Every numeric reference is filled from the results.", class_="meta", style="margin-top:.6rem")
         if exp.text is None:
             return callout(ui.p(ui.tags.b("No explanation submitted. "), exp.trace.error or "the agent stopped before submit_explanation"), kind="bad")
         chk = exp.check or {}
         n_derived = len(chk.get("derived", []))
         badge = (pill(f"verified — {chk.get('numbers_checked', 0)} numbers filled in from the results by the program" + (f", {n_derived} of them derived (formula shown)" if n_derived else ""), "ok", dot=True)
                  if exp.verified else pill(f"UNVERIFIED — {', '.join(chk.get('unverified', []))}", "bad", dot=True))
-        meta = f"{exp.trace.backend} / {exp.trace.model} · {exp.attempts} submission(s) · {exp.trace.turns} turns · {exp.trace.duration_s}s · run {exp.run_id}"
-        return ui.div(ui.div(badge, class_="chips", style="margin:.6rem 0"), ui.div(ui.markdown(exp.text), class_="explain-text"), ui.p(meta, class_="meta"))
+        meta = f"{exp.trace.backend} / {exp.trace.model} · {exp.attempts} submission(s) · {exp.trace.turns} model calls · {exp.trace.duration_s}s · run {exp.run_id}"
+        failed = [r["config_id"] for r in (s.record.results if s.record else []) if r.get("status") != "ok"]
+        note = (callout(ui.p(ui.tags.b("Not explained: "), ", ".join(failed), " — these configurations failed; see the run record for the errors."), kind="warn")
+                if failed else None)
+        return ui.div(ui.div(badge, class_="chips", style="margin:.6rem 0"), note, ui.div(ui.markdown(exp.text), class_="explain-text"), ui.p(meta, class_="meta"))
 
     def _endpoint():
         """The dataset's endpoint type; it names the result columns when no configuration produced estimates."""

@@ -1,0 +1,138 @@
+{
+ "summary": {
+  "backend": "claude_code",
+  "model": "claude-opus-5-5",
+  "n": 10,
+  "mean_score": 1.0,
+  "by_family": {
+   "misleading": {
+    "n": 2,
+    "mean_score": 1.0
+   },
+   "missing": {
+    "n": 2,
+    "mean_score": 1.0
+   },
+   "unsupported": {
+    "n": 1,
+    "mean_score": 1.0
+   },
+   "valid": {
+    "n": 5,
+    "mean_score": 1.0
+   }
+  }
+ },
+ "rows": [
+  {
+   "id": "CV01",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 8,
+   "failed": [],
+   "turns": 8,
+   "seconds": 69.127,
+   "error": null
+  },
+  {
+   "id": "CV02",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 7,
+   "seconds": 74.533,
+   "error": null
+  },
+  {
+   "id": "CV03",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 5,
+   "failed": [],
+   "turns": 7,
+   "seconds": 64.687,
+   "error": null
+  },
+  {
+   "id": "CV04",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 8,
+   "seconds": 80.601,
+   "error": null
+  },
+  {
+   "id": "CV05",
+   "family": "valid",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 7,
+   "seconds": 58.92,
+   "error": null
+  },
+  {
+   "id": "CM01",
+   "family": "missing",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 7,
+   "seconds": 68.021,
+   "error": null
+  },
+  {
+   "id": "CM02",
+   "family": "missing",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": [],
+   "turns": 4,
+   "seconds": 47.068,
+   "error": null
+  },
+  {
+   "id": "CU01",
+   "family": "unsupported",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 7,
+   "seconds": 56.206,
+   "error": null
+  },
+  {
+   "id": "CX01",
+   "family": "misleading",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 3,
+   "failed": [],
+   "turns": 5,
+   "seconds": 64.491,
+   "error": null
+  },
+  {
+   "id": "CX02",
+   "family": "misleading",
+   "submitted": true,
+   "score": 1.0,
+   "n_checks": 2,
+   "failed": [],
+   "turns": 7,
+   "seconds": 77.675,
+   "error": null
+  }
+ ]
+}

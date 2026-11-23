@@ -15,12 +15,13 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..compare import anchor_positions, comparison_summary
+from ..engine.runner import expand_configurations
 from ..register import MethodRegister, UnknownMethod
 from ..schemas import ENDPOINT_QUANTITIES
 from .tools import ToolCall, ToolSpec, round_outcome
 
 EXPLAIN_PROMPT_PATH = Path(__file__).parent / "prompts" / "explanation_system.md"
-EXPLAIN_PROMPT_VERSION = "explanation-v0.2"
+EXPLAIN_PROMPT_VERSION = "explanation-v0.3"
 _NUM = re.compile(r"(?<![\w.])([-−+]?\d+(?:\.\d+)?(?:[eE][-−+]?\d+)?)(\s?%)?")
 _REF = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 _SENTENCE_END = re.compile(r"(?<=[.!?。！？])\s+|\n+")
@@ -70,7 +71,13 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
         pooled_x = sum(h["x"] for h in hist)
         pooled = {"studies": len(hist), "n": pooled_n, "x": pooled_x, "rate": _r(pooled_x / pooled_n) if pooled_n else None}
         position_keys = ("position_p_control", "position_decision_probability", "precision_fraction", "ess_position")
-    cfg_by_id = {c["config_id"]: c for c in plan.get("configurations", [])}
+    # the plan's configurations with its sensitivity grids materialised, so a grid value's result is described with the
+    # role, label and parameters it ran with (before 2026-11-18 a grid result had none of them)
+    try:
+        described = expand_configurations(plan) if plan.get("configurations") else []
+    except (KeyError, TypeError):          # a grid whose base is missing: describe what the plan lists
+        described = plan.get("configurations", [])
+    cfg_by_id = {c["config_id"]: c for c in described}
     positions = {p["config_id"]: p for p in anchor_positions(results)}
     configurations = []
     for r in results:
@@ -467,7 +474,7 @@ class ExplanationToolbox:
             quantity = next((k for k, e in (cfg.get("estimates") or {}).items() if e and e.get("point") is not None), None)
             wanted = [f"{base}/estimates/{quantity}/point", f"{base}/estimates/{quantity}/interval", f"{base}/estimates/{quantity}/interval_width",
                       f"{base}/borrowing/weight/value"]
-            wanted += [r for r in q if r.startswith(f"{base}/borrowing/prior_ess/")][:1] + [f"{base}/borrowing/comparison/borrowed_fraction"]
+            wanted += [r for r in q if r.startswith(f"{base}/borrowing/prior_ess/")][:1] + [f"{base}/borrowing/comparison/prior_ess_elir"]
             wanted += [r for r in q if r.startswith(f"{base}/borrowing/anchor_position/")][:1]
             wanted += [r for r in q if r.startswith(f"{base}/decision_probabilities/") or r.startswith(f"{base}/frequentist_decisions/")][:1]
             wanted += [r for r in q if r.startswith(f"{base}/params/")][:1]

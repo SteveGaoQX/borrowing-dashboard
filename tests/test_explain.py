@@ -1,14 +1,15 @@
 """Result-explanation step: references filled in by the program, derived numbers, the submission gate, and a scripted
 end-to-end run (no LLM)."""
+import json
 import re
 from pathlib import Path
 
 import pytest
 
-from dynborrow.agent.backends.base import AgentTrace, LLMBackend
+from dynborrow.agent.adapters import AdapterResult
 from dynborrow.agent.explain import (DERIVED_NOTE, ESS_LABELS, WEIGHT_LABELS, ExplanationToolbox, format_number, quotables,
                                      render_explanation, results_facts)
-from dynborrow.agent.orchestrator import PlanningSession
+from dynborrow.agent.orchestrator import WorkflowSession
 from dynborrow.engine.runner import run_plan
 from dynborrow.register import MethodRegister
 
@@ -185,30 +186,29 @@ def test_submission_gate_rejects_then_keeps_the_last_attempt_flagged(dataset, pl
     assert tb2.dispatch("submit_explanation", {"text": "  "})["error"] == "empty explanation"
 
 
-class _ScriptedExplainer(LLMBackend):
+class _ScriptedExplainer:
     """Reads the results and writes an explanation with references, like a careful analyst would; one typed number first."""
-    name = "scripted"
+    provider = "scripted"
     model = "none"
 
-    def run(self, system_prompt, user_message, toolbox, max_turns=16):
-        toolbox.dispatch("get_results", {})
+    def generate(self, instructions, context, output_schema):
         text = ("Without borrowing (NO_BORROW) the control response rate is {{configurations/nb/estimates/p_control/point}} "
                 "({{configurations/nb/estimates/p_control/interval}}); with FULL_POOL it is {{configurations/pool/estimates/p_control/point}}. "
                 "The {{dataset/pooled_historical/studies}} historical studies contribute {{dataset/pooled_historical/n}} patients "
                 "at a pooled rate of {{dataset/pooled_historical/rate}}.")
-        first = toolbox.dispatch("submit_explanation", {"text": text + " Roughly 97.531% of the information is borrowed."})
-        assert first["accepted"] is False
-        toolbox.dispatch("submit_explanation", {"text": text})
-        return AgentTrace(backend=self.name, model=self.model, turns=3)
+        if context["messages"][-1]["role"] != "tool":
+            text += " Roughly 97.531% of the information is borrowed."
+        return AdapterResult(self.provider, status="ok", data={"content": "", "tool_calls": [
+            {"name": "submit_explanation", "arguments_json": json.dumps({"text": text})}]})
 
 
 def test_session_explain_end_to_end_with_scripted_backend(dataset, plan_factory, tmp_path):
-    s = PlanningSession(dataset, _ScriptedExplainer())
-    s.plan = plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing"), _cfg("pool", "FULL_POOL", {}, "anchor_full_pooling")])
-    s.execute(out_root=tmp_path)
+    s = WorkflowSession(dataset, _ScriptedExplainer(), out_root=tmp_path)
+    s.load_plan(plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing"), _cfg("pool", "FULL_POOL", {}, "anchor_full_pooling")]))
+    s.confirm_and_run("test analyst")
     with pytest.raises(RuntimeError):
-        PlanningSession(dataset, _ScriptedExplainer()).explain()
-    res = s.explain()
+        WorkflowSession(dataset, _ScriptedExplainer()).explain()
+    res = s.explanation
     assert res.verified and res.attempts == 2 and res.text.startswith("Without borrowing") and "{{" not in res.text
     assert "{{dataset/pooled_historical/n}}" in res.template and "300 patients" in res.text
     assert res.check["unverified"] == [] and res.check["numbers_checked"] == 6 and res.run_id == s.record.run_id

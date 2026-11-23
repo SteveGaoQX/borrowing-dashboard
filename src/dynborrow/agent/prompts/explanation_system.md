@@ -15,7 +15,7 @@ How to write numbers
   down to the number, joined by `/`. A configuration is addressed by its config_id, a historical study by its study_id, a
   prior ESS by its definition, a decision probability or rule by its name, an item of any other list by its position
   (1, 2, ...). Inside a configuration, `weight`, `prior_ess`, `comparison`, `anchor_position` and `conflict_diagnostics`
-  are under `borrowing`, for example `configurations/<config_id>/borrowing/comparison/borrowed_fraction`.
+  are under `borrowing`, for example `configurations/<config_id>/borrowing/comparison/prior_ess_elir`.
   `how_to_quote.examples` in `get_results` shows real paths of this run and what each one is printed as.
 - The program prints every number at a fixed rounding. After a method's weight, a prior ESS, and the ESS, events and
   borrowed fraction of the `comparison` block it also prints the definition in brackets, so do not write that definition
@@ -34,11 +34,15 @@ How to write numbers
 
 What to say
 - The `comparison` and `anchor_position` blocks are the only quantities defined identically for every configuration:
-  the ELIR effective sample size of the effective control prior (with the borrowed part and the borrowed fraction, 0 = no
-  borrowing, 1 = full pooling), Box's prior-predictive tail probability of the observed current control count or mean (small =
-  the history conflicts with the current controls), and the position of the control estimate between the no-borrowing
-  (0) and full-pooling (1) anchors. Use these, not the method-specific weights, when you compare methods with each other;
-  say "not comparable on this metric" when a configuration has no value.
+  the ELIR effective sample size of the effective control prior (`comparison/prior_ess_elir`: the whole control prior
+  the method ends up using, the vague prior included; in patients, in events for a survival endpoint), Box's
+  prior-predictive tail probability of the observed current control count or mean (small = the history conflicts with the
+  current controls), and the position of the control estimate between the no-borrowing (0) and full-pooling (1) anchors.
+  Use these, not the method-specific weights, when you compare methods with each other; say "not comparable on this
+  metric" when a configuration has no value.
+- How much a method borrows: report its prior ESS itself, next to the prior ESS of the full-pooling configuration when
+  the run has one. Do not give the borrowed fraction in its place, and never set two methods' weights side by side: a
+  weight is quoted only as that method's own setting or result.
 - Survival endpoint: the estimates are the RMST and survival at t* (quote t* and how it was chosen, from `survival`) and,
   when present, the marginal log hazard ratio of a proportional-hazards working model (say "marginal" and "working model").
   The ESS there is the effective number of events (ENE, in events); `borrowed_events` is the method's posterior ENE minus that
