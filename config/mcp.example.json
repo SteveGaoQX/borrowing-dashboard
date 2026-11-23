@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "statistics": {
+      "connection": {
+        "command": "${PYTHON}",
+        "args": ["-m", "dynborrow.mcp.server"]
+      },
+      "tools": ["list_statistical_methods", "get_statistical_method", "validate_analysis_plan"]
+    }
+  }
+}

@@ -4,8 +4,10 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-11-15"
+updated: "2026-11-23"
 changelog:
+  - "2026-11-23: PIP gains param_guide (alpha, psi_step) after the merge with the 2026-11-18 parameter guide; no schema, default or version change"
+  - "2026-11-18: param_guide added to every ready method with parameters: one or two sentences per main parameter on what it does and which way it moves the borrowing. Read by the dashboard parameter guide (dynborrow.param_guide), not part of get_method_doc; no schema, default or version change. The directions are checked with engine runs (docs/design/PARAMETER_GUIDE.md)."
   - "2026-11-15: new entry PIP 1.0 (ready, binary + continuous; review row B12, Sijia): Egidi et al. (2022) mixture prior, informative = pooled historical posterior under the control vague prior, weak = the control vague prior, psi = the smallest grid value whose exact prior-predictive conflict p-value reaches alpha; new weight definition pip_informative_weight (1 - psi). No other entry changes"
   - "2026-10-31: COMMENSURATE 1.1 -> 1.2: binary params gain drop_external (rstan engine): the external likelihood removed, the commensurate analysis's own no-borrowing reference, used as the zero-borrowing end of the Track-S ladder (docs/design/BENCHMARK_TRACK_S_BINARY.md); absent = false, results unchanged. TEST_THEN_POOL 1.1 -> 1.2: binary one-sided Wald test with zero SE and the estimate on the threshold (both arms at the same boundary rate) now gives z = 0, p = 1/2 (no rejection) instead of NaN (no decision); every other case unchanged (found by the Codex design review of the Track-S pilot)"
   - "2026-10-31: SAM 1.2 -> 1.3 (fair-start benchmark, Track S binary calibration, docs/design/BENCHMARK_TRACK_S_BINARY.md): binary params gain prior_odds, as the continuous SAM 1.2: SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight, bit for bit as before, so every earlier result is unchanged"
@@ -114,6 +116,9 @@ methods:
       Gamma(a, b) = control_vague_prior; the current control's events and exposure are then added.
     weight_definition: a0_fixed (analyst-specified discount in [0, 1]; the same a0 applies to every historical study unless a vector is given)
     ess_definition: beta_a_plus_b (prior ESS = a + b + a0 * sum(n_h)); continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd); survival gamma_shape_events (sum over intervals of a + a0 * sum_h r_hk, in events)
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      a0: "Weight of the historical likelihood, fixed in advance: 0 = no borrowing, 1 = full pooling; the historical controls count as a0 times their information. A larger a0 borrows more, whatever the data show."
+      engine: "Which implementation computes the posterior: analytic (closed form, the default) or, on a binary endpoint, the BayesPPD package as a cross-check. The model is the same."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -190,6 +195,9 @@ methods:
       posterior a0 by logit quadrature; survival and RMST draws propagate a0 uncertainty. No log_hr yet.
     weight_definition: a0_posterior_mean (also reports a0 posterior median; a0 is a random discount, not a mixture weight)
     ess_definition: beta_a_plus_b evaluated at the posterior mean of a0 (approximate; labelled); continuous normal_precision_sigma_ref (sigma_ref^2 x prior precision, sigma_ref = current-control sd) at the posterior mean of a0; survival gamma_shape_events at posterior mean a0 (plug-in comparison only)
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      a0_prior: "Prior Beta(a, b) on the discount a0, which the data then update; Beta(1, 1) is flat. More prior mass near 1 (a > b) borrows more, more mass near 0 (a < b) borrows less. A prior concentrated near 1 keeps borrowing even when the data conflict."
+      engine: "Which implementation: quadrature (the default and the reference: one a0 common to all historical studies) or, on a binary endpoint, the BayesPPD and NPP packages as cross-checks. BayesPPD gives every historical study its own a0, so with more than one study it is a different model."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -249,6 +257,14 @@ methods:
       sqrt(sum n_h / sum(1 / se_h^2)), RBesT's reference scale of the fit.
     weight_definition: rmap_prespecified_informative_weight (1 - w_robust, fixed before data) and rmap_posterior_informative_weight (updated mixture weight after current data); these are different quantities and are reported separately
     ess_definition: elir (default), moment, morita — all three reported, never averaged; continuous in patients with SD sigma_h (RBesT's reference scale of the MAP fit); the cross-method comparison block uses the current-control sd
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      tau_prior: "Prior on the between-study SD tau (HalfNormal scale; logit scale for a binary endpoint, outcome units for a continuous one). A larger scale allows more heterogeneity between the historical studies, so the MAP prior is wider and borrows less."
+      robust_weight: "Weight of the vague component mixed into the MAP prior: 0 = plain MAP. A larger weight protects more against prior-data conflict and borrows less."
+      robust_mean: "Centre of the vague component (fixed at 0.5 for a binary endpoint; free for a continuous one, default the MAP prior mean). It matters only when the current data conflict with the history."
+      robust_n: "Information of the vague component in patients (continuous endpoint); 1 = unit information. A larger value makes the vague component itself informative."
+      beta_prior_sd: "SD of the prior on the MAP intercept, the mean control response across studies (logit scale). It changes little with several historical studies and matters with one or two studies or rare events."
+      beta_prior: "Prior on the MAP intercept, the mean control response across studies (outcome units). It changes little with several historical studies and matters with one or two."
+      n_components: "Largest number of mixture components used to approximate the MAP prior (AIC picks the number). An approximation setting, not a borrowing parameter."
     data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: false}
     params_schema:
       type: object
@@ -303,6 +319,14 @@ methods:
       non-informative component SAMprior's unit-information N(theta_h, sigma_h^2) unless nf_prior is given.
     weight_definition: sam_data_dependent_weight (computed from the current data and delta; NOT a prespecified robust-MAP weight)
     ess_definition: elir / moment / morita of the resulting mixture prior, reported separately
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      delta: "Clinically meaningful difference between the current and the historical control (response-rate scale for a binary endpoint, outcome units for a continuous one). The weight comes from a likelihood-ratio test of no difference against a difference of delta. A larger delta makes the weight more decisive in both directions: more borrowing when the data agree, less when they differ by about delta or more; a very small delta pulls the weight towards 1/2 (towards prior_odds / (1 + prior_odds) when prior_odds is set)."
+      prior_odds: "Prior odds of no conflict in the weight: 1 (or absent) = the likelihood-ratio weight; below 1 borrows less, above 1 borrows more."
+      informative_prior: "The informative component: the pooled historical data (default) or the MAP prior. The MAP prior allows heterogeneity between studies, so at the same weight it borrows less."
+      nf_prior: "The vague component of the mixture; default Beta(1, 1) for a binary endpoint and a unit-information normal prior for a continuous one."
+      tau_prior: "Between-study SD prior of the MAP prior; used only when informative_prior = map (see RMAP)."
+      beta_prior_sd: "Prior SD of the MAP intercept; used only when informative_prior = map (see RMAP)."
+      beta_prior: "Prior on the MAP intercept; used only when informative_prior = map (see RMAP)."
     data_requirements: {historical_studies: ">=1", participant_level: false, clinical_margin: required}
     params_schema:
       type: object
@@ -362,6 +386,10 @@ methods:
       borrowed is the sample sd / sqrt(n); estimates are reported as mean_control, mean_treatment, mean_difference.
     weight_definition: ps_borrow_total (A, number of external patients' worth of information) with per-stratum allocation; distinct from any power-prior a0
     ess_definition: not comparable to Beta-prior ESS; report A (requested and realised) and per-stratum lambda_s instead
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      total_borrow: "Total information borrowed from the external controls, in patients: 0 = none. A larger value borrows more; it is split over the propensity-score strata."
+      n_strata: "Number of propensity-score strata."
+      allocation: "How the borrowed amount is split over the strata: in proportion to the propensity-score overlap of external and current patients in a stratum (distance, default) or to 1 / (1 - overlap) (inverse_distance)."
     data_requirements: {historical_studies: ">=1 external source with participant-level records", participant_level: true}
     params_schema:
       type: object
@@ -409,6 +437,11 @@ methods:
       source line and SAMprior's own default, docs/design/PS_SAM.md the reasons.
     weight_definition: sam_data_dependent_weight (computed from the current control data and delta; the PS odds weights and Kish n* are reported in ps_diagnostics and are not this weight)
     ess_definition: elir / moment / morita of the SAM mixture prior, reported separately (continuous in patients with the PS-weighted external SD); Kish n* of the PS-weighted external controls in ps_diagnostics; cross-method ELIR ESS in the comparison block
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      delta: "Clinically meaningful difference between the current control and the propensity-score-weighted external control. As for SAM, a larger delta makes the weight more decisive in both directions and a very small delta pulls it towards 1/2 (towards prior_odds / (1 + prior_odds) when prior_odds is set). Unset on a continuous endpoint, the engine uses 0.2 x the current-control sd."
+      trim: "Propensity-score range of the external controls that are kept; a narrower range drops more external patients before weighting, and a range that leaves none is refused."
+      prior_odds: "Prior odds of no conflict in the weight: 1 (or absent) = the likelihood-ratio weight; below 1 borrows less, above 1 borrows more."
+      nf_prior: "The vague component of the mixture; default the plan's vague control prior."
     data_requirements: {historical_studies: ">=1 external source with participant-level records", participant_level: true}
     params_schema:
       type: object
@@ -541,6 +574,13 @@ methods:
       binary default for tau x sigma_ref^2, so that the borrowing does not depend on the units of the outcome.
     weight_definition: commensurate_tau_posterior_median (precision of the commensurability prior; larger = more borrowing; not a 0-1 weight; continuous in 1 / outcome units^2)
     ess_definition: none for binary (no closed-form prior ESS; report tau and the posterior logit gap alpha_c - alpha_ext instead); continuous normal_precision_sigma_ref of the plug-in effective prior N(m_e, 1 / E[1 / (v_e + 1/tau) | data]), the posterior mean of the prior precision of mu_c given tau (for NPP the same rule is the posterior mean of a0)
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      tau_prior: "Prior Gamma(shape, rate) on the commensurability precision tau between the current and the historical control parameter: a large tau means close agreement and more borrowing. The default is vague, so the data decide."
+      baseline_prior: "Prior on the historical control parameter (log-odds for a binary endpoint, outcome units for a continuous one); vague by default."
+      trt_prior: "Prior on the treatment effect (log odds ratio for a binary endpoint, outcome units for a continuous one); vague by default."
+      tau_fixed: "0 (default) = tau is estimated. A positive value holds the commensurability precision at that value, a check rather than an analysis setting: a larger fixed tau borrows more."
+      engine: "Which implementation: rstan (our Stan program, the default on a binary endpoint), quadrature (continuous endpoint only and the default there; the same model with tau integrated numerically) or psborrow2 (a cross-check on a binary endpoint)."
+      drop_external: "true removes the external controls' likelihood: the same model fitted to the current trial alone, the method's own no-borrowing reference. Leave it unset for an analysis that borrows."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -639,6 +679,11 @@ methods:
       proportional hazards (treatment hazard = control hazard x exp(log_hr)).
     weight_definition: exnex_prior_ex_probability (mean over intervals of the prespecified ex_probability); the posterior exchangeability probability of each interval is reported separately in conflict_diagnostics
     ess_definition: elir_events (prior ENE, RN2020 Sec. 2.3; per interval ELIR with sigma = 1 of ex_probability MAP_k + (1 - ex_probability) NEX_k, summed); the comparison block adds the posterior ENE and the borrowed events (posterior ENE minus the stratified current-only fit's)
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      ex_probability: "Prior probability that the current control is exchangeable with the historical studies in an interval: 1 = the exchangeable (MAP) analysis. A smaller value gives more weight to the vague non-exchangeable component and borrows less."
+      nex_sd: "SD of the non-exchangeable (vague) component on the log-hazard scale; 1 is about one event of information. A smaller SD makes that component informative around its centre."
+      nex_mean: "Centre of the non-exchangeable component on the log-hazard scale; default the MAP prior mean of each interval."
+      hyperpriors: "Hyperpriors of the exchangeable part: the mean log hazard, its change over the intervals and the between-study SDs (tau). They set how much the historical studies may differ: wider priors on the between-study SDs give a wider exchangeable component, which borrows less."
     data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: false, time_intervals: ">=2"}
     params_schema:
       type: object
@@ -739,6 +784,13 @@ methods:
       bayesDP's bdpnormal draws each arm's variance from its posterior instead (t-type posteriors of the means).
     weight_definition: discount_alpha (data-dependent power-prior exponent on the pooled historical controls, in [0, alpha_max]; never prespecified)
     ess_definition: beta_a_plus_b of the control prior (a + b + alpha n_0), comparable to the fixed power prior's; continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd)
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      discount_function: "The curve that turns the agreement between the historical and current controls (a posterior probability p) into the weight alpha: weibull (default), scaledweibull, or identity (alpha = p)."
+      alpha_max: "Cap on the weight alpha: 0 = no borrowing, 1 = the curve's full weight."
+      weibull_scale: "Where the Weibull curve switches from little to much weight, on the scale of the agreement probability p. A larger scale demands more agreement, so it borrows less at the same p."
+      weibull_shape: "How sharply the weight switches around the scale: a larger shape gives less weight below the scale and more above it."
+      engine: "Which implementation: analytic (the default; the agreement probability by quadrature) or, on a binary endpoint, the bayesDP package as a cross-check, whose agreement probability is a Monte Carlo estimate."
+      fix_alpha: "false (default) = the weight alpha follows the agreement between the data. true holds alpha at alpha_max whatever the data show, which makes the method a fixed power prior (a check)."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -802,6 +854,9 @@ methods:
       Li, Liu & Snavely (2020) is not implemented.
     weight_definition: pooling_indicator (1 = history pooled in full, 0 = not used); a binary, data-dependent decision, not a discount or a mixture weight
     ess_definition: historical_n_pooled (number of historical control patients actually pooled); not a Beta-prior ESS
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      alpha_test: "Significance level of the test that the historical and current control parameters are equal. The historical controls are pooled when the test does not reject: 0 always pools, 1 never pools, and a larger level pools less often."
+      test: "The test of equal response rates: chi-square (default) or Fisher's exact test."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -845,6 +900,9 @@ methods:
       Exact replacement of the Monte Carlo p-value of the WOW project's PIP_functions.R (codebase/methods/B12_pip).
     weight_definition: pip_informative_weight = 1 - psi (prior weight of the informative component; psi chosen from the current control data by the conflict check, NOT prespecified)
     ess_definition: elir / moment / morita of the resulting mixture prior, reported separately
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      alpha: "Threshold of the prior-predictive conflict p-value. The weak-component weight psi is raised until the current control data pass the check at this level, so a larger alpha means a stricter check, a larger psi and less borrowing."
+      psi_step: "Step of the grid on which psi is chosen. psi is the smallest grid value that passes the conflict check, so a coarser step can only pick the same or a larger psi and borrows the same or less."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object

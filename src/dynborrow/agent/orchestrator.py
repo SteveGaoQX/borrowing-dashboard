@@ -1,23 +1,45 @@
-"""Planning session: request -> draft plan (agent) -> analyst confirmation -> deterministic execution -> correspondence check."""
+"""Session bridge from Shiny/CLI to the subscription-backed LangGraph workflow."""
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import json
-from dataclasses import dataclass, field, asdict
+import threading
+import uuid
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..engine.runner import RunRecord, run_plan
+from langgraph.types import Command
+
+from .. import RUNS_DIR
+from ..engine.runner import RunRecord, expand_configurations, gate_plan
 from ..provenance import plan_hash
 from ..register import MethodRegister
-from .backends.base import AgentTrace, LLMBackend
-from .explain import EXPLAIN_PROMPT_PATH, ExplanationToolbox
-from .tools import PlanningToolbox
-
-PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "planning_system.md"
+from .workflow import GenerationAdapter, build_workflow, comparison_start
 
 
-def system_prompt() -> str:
-    return PROMPT_PATH.read_text()
+@dataclass
+class AgentTrace:
+    backend: str
+    model: str
+    turns: int = 0
+    tool_calls: list[dict] = field(default_factory=list)
+    usage: dict = field(default_factory=dict)
+    duration_s: float = 0
+    error: str | None = None
+    raw: dict = field(default_factory=dict)
+
+
+@dataclass
+class DraftResult:
+    plan: dict | None
+    trace: AgentTrace
+    accepted: bool
+
+    def summary(self) -> str:
+        if not self.accepted:
+            return f"no plan submitted ({self.trace.error or 'plan validation failed'})"
+        return f"Plan ready for review: {len(self.plan['configurations'])} configurations; {self.trace.turns} model calls."
 
 
 @dataclass
@@ -28,169 +50,231 @@ class ExplainResult:
     verified: bool
     attempts: int
     run_id: str
-    template: str | None = None   # what the agent wrote: the text with {{reference}} in place of every number
+    template: str | None = None
 
 
-@dataclass
-class DraftResult:
-    plan: dict | None
-    trace: AgentTrace
-    accepted: bool
+class WorkflowSession:
+    """One browser session owns one graph. Only Shiny's main thread touches reactives.
 
-    def summary(self) -> str:
-        if not self.plan:
-            return f"no plan submitted ({self.trace.error or 'agent stopped without submit_plan'})"
-        cfgs = ", ".join(f"{c['config_id']}={c['method_id']}{json.dumps(c.get('params', {})) if c.get('params') else ''}" for c in self.plan["configurations"])
-        return (f"plan {self.plan['plan_id']}: {len(self.plan['configurations'])} configurations [{cfgs}]; "
-                f"missing={len(self.plan.get('missing_specifications', []))} unsupported={len(self.plan.get('unsupported_requests', []))} "
-                f"review={len(self.plan.get('review_questions', []))}; {self.trace.turns} turns, {len(self.trace.tool_calls)} tool calls, {self.trace.duration_s}s")
+    A lock reserves each operation before its worker starts, so duplicate clicks cannot
+    execute twice. Streamed graph updates publish the run before explanation finishes.
+    """
 
+    def __init__(self, dataset: dict, adapter: GenerationAdapter, register=None, *,
+                 dataset_dir: Path | None = None, out_root: Path | None = None, workers: int = 4):
+        self.dataset = copy.deepcopy(dataset)
+        self.adapter = adapter
+        self.register = register or MethodRegister()
+        self.dataset_dir, self.out_root, self.workers = dataset_dir, out_root or RUNS_DIR, workers
+        self._lock = threading.Lock()
+        self.busy = False
+        self._reset()
 
-@dataclass
-class PlanningSession:
-    dataset: dict
-    backend: LLMBackend
-    register: MethodRegister = field(default_factory=MethodRegister)
-    dataset_dir: Path | None = None
-    plan: dict | None = None
-    traces: list[AgentTrace] = field(default_factory=list)
-    record: RunRecord | None = None
-    history: list[dict] = field(default_factory=list)
+    def _reset(self):
+        self.state = {}
+        self.plan = self.record = self.explanation = None
+        self.exec_state = self.explain_state = None
+        self.traces = []
+        self.error = self.warning = None
+        self.graph = build_workflow(self.adapter, self.dataset, register=self.register,
+                                    dataset_dir=self.dataset_dir, out_root=self.out_root,
+                                    workers=self.workers, on_status=self._engine_status)
+        self.config = {"configurable": {"thread_id": uuid.uuid4().hex}}
 
-    def _user_message(self, request_text: str, prior_plan: dict | None, correction: str | None) -> str:
-        parts = [f"Analyst request:\n{request_text}", f"\nDataset under analysis: {self.dataset['dataset_id']} — call describe_dataset for details."]
-        if prior_plan:
-            parts.append("\nA previous draft exists (JSON below). The analyst asked for a correction; revise the plan accordingly and resubmit. "
-                         "Keep request.text verbatim and append the correction to request.corrections.\n" + json.dumps(prior_plan))
-        if correction:
-            parts.append(f"\nAnalyst correction:\n{correction}")
-        return "\n".join(parts)
+    def _launch(self, operation, *, background=False, activity="Running engines"):
+        if not self._lock.acquire(blocking=False):
+            raise RuntimeError("A task is already running in this session")
+        self.busy = True
+        self.activity = activity
 
-    def draft(self, request_text: str, max_turns: int = 16) -> DraftResult:
-        toolbox = PlanningToolbox(self.dataset, self.register, dataset_dir=self.dataset_dir)
-        trace = self._run_backend(self._user_message(request_text, None, None), toolbox, max_turns)
-        return self._finish(toolbox, trace, request_text, None)
+        def run():
+            try:
+                return operation()
+            except Exception as exc:
+                self.error = f"{type(exc).__name__}: {exc}"
+                for status in (self.exec_state, self.explain_state):
+                    if status and status["status"] == "running":
+                        status.update(status="failed", error=self.error)
+                if not background:
+                    raise
+            finally:
+                self.busy = False
+                self._lock.release()
 
-    def revise(self, correction: str, max_turns: int = 16) -> DraftResult:
-        if not self.plan:
-            raise RuntimeError("no plan to revise")
-        toolbox = PlanningToolbox(self.dataset, self.register, dataset_dir=self.dataset_dir)
-        trace = self._run_backend(self._user_message(self.plan["request"]["text"], self.plan, correction), toolbox, max_turns)
-        return self._finish(toolbox, trace, self.plan["request"]["text"], correction)
+        if background:
+            thread = threading.Thread(target=run, daemon=True)
+            thread.start()
+            return thread
+        return run()
 
+    def _trace(self, stage=None):
+        records = [t for t in self.state.get("trace", []) if stage is None or t["stage"] == stage]
+        return AgentTrace(self.adapter.provider, self.adapter.model or "CLI default",
+                          sum(t.get("model_calls", 1) for t in records),
+                          [c for t in records for c in t.get("tool_calls", [])],
+                          records[-1].get("usage", {}) if records else {},
+                          round(sum(t.get("duration_s", 0) for t in records), 3),
+                          self.error, {"calls": records})
 
-    def _run_backend(self, user_message: str, toolbox, max_turns: int, system: str | None = None) -> AgentTrace:
-        """The backends catch their own errors; this guard covers anything that still escapes (network, SDK, bugs), so a
-        failing LLM backend yields a trace with an error instead of an exception in the dashboard."""
-        try:
-            return self.backend.run(system or system_prompt(), user_message, toolbox, max_turns=max_turns)
-        except Exception as e:
-            return AgentTrace(backend=getattr(self.backend, "name", "unknown"), model=getattr(self.backend, "model", ""),
-                              tool_calls=[{"name": c.name, "arguments": c.arguments, "ok": not (isinstance(c.result, dict) and "error" in c.result)}
-                                          for c in getattr(toolbox, "calls", [])],
-                              error=f"{type(e).__name__}: {e}")
+    def _drive(self, value):
+        self.state = dict(self.graph.get_state(self.config).values)
+        for update in self.graph.stream(value, self.config, stream_mode="updates"):
+            for node, fields in update.items():
+                if node == "__interrupt__":
+                    continue
+                self.state.update(fields)
+                self.error = self.state.get("error")
+                self.warning = self.state.get("warning")
+                self.plan = self.state.get("plan")
+                self.traces = [self._trace()]
+                if "record" in fields:
+                    self.record = RunRecord(**fields["record"])
+                if node == "execute":
+                    self.exec_state.update(status="done" if fields["status"] == "executed" else "failed",
+                                           error=self.error)
+                    if fields["status"] == "executed":
+                        self.activity = "Explaining results"
+                        self.explain_state = {"status": "running", "error": None}
+                if node == "explain":
+                    exp = self.state.get("explanation") or {}
+                    self.explanation = ExplainResult(exp.get("text"), exp.get("check"), self._trace("explain"),
+                        bool(exp.get("check", {}).get("verified")), self.state.get("explanation_attempts", 0),
+                        self.record.run_id, exp.get("template"))
+                    self.explain_state = {"status": "running" if fields["status"] == "retry_explanation"
+                                          else "done" if fields["status"] == "complete" else "failed",
+                                          "error": self.error}
+        self.state = dict(self.graph.get_state(self.config).values)
+        if self.record:
+            (self.out_root / self.record.run_id).mkdir(parents=True, exist_ok=True)
+            (self.out_root / self.record.run_id / "workflow.json").write_text(
+                json.dumps(self.state, indent=2), encoding="utf-8")
+        return self.state
 
-    def _finish(self, toolbox: PlanningToolbox, trace: AgentTrace, request_text: str, correction: str | None) -> DraftResult:
-        self.traces.append(trace)
-        plan = toolbox.submitted_plan
-        if plan:
-            plan["request"]["text"] = request_text  # verbatim, whatever the agent wrote
-            plan["request"].setdefault("received_at", dt.datetime.now().isoformat(timespec="seconds"))
-            if correction:
-                plan["request"].setdefault("corrections", []).append({"text": correction, "at": dt.datetime.now().isoformat(timespec="seconds")})
-            plan["agent"]["trace_id"] = trace.raw.get("session_id")
-            plan["status"] = "draft"
-            self.plan = plan
-            self.record = None
-        self.history.append({"request": request_text, "correction": correction, "accepted": plan is not None, "trace": asdict(trace)})
-        return DraftResult(plan=plan, trace=trace, accepted=plan is not None)
+    def _draft_result(self):
+        # a failed revision leaves the previous plan under review, but the revision itself was not accepted
+        accepted = self.state.get("status") == "needs_review" and not self.state.get("revision_failed")
+        trace = self._trace("draft")
+        if self.state.get("revision_failed"):
+            trace.error = self.warning
+        return DraftResult(self.plan if accepted else None, trace, accepted)
+
+    def draft(self, request: str, *, background=False):
+        def run():
+            if not request.strip():
+                raise ValueError("Enter an analyst request")
+            self._reset()
+            self._drive({"request": request})
+            return self._draft_result()
+        return self._launch(run, background=background, activity="Drafting plan")
+
+    def load_plan(self, plan: dict, *, background=False):
+        def run():
+            self._reset()
+            self._drive({"plan": copy.deepcopy(plan)})
+            return self._draft_result()
+        return self._launch(run, background=background, activity="Loading example plan")
+
+    def compare_all(self, screen_options: dict | None = None, *, background=False):
+        """Compare-all route: the deterministic screen drafts a plan with every available method (no model call) and
+        stops at the same review as any other plan. Calling it again with other options screens again from scratch."""
+        def run():
+            self._reset()
+            self._drive(comparison_start(screen_options))
+            return self._draft_result()
+        return self._launch(run, background=background, activity="Screening methods")
+
+    def revise(self, correction: str, *, background=False):
+        def run():
+            if not self.plan or not correction.strip():
+                raise ValueError("A plan and correction are required")
+            if not self.graph.get_state(self.config).interrupts:
+                previous = copy.deepcopy(self.plan)
+                self._reset()
+                self._drive({"plan": previous})
+            self.record = self.explanation = self.exec_state = self.explain_state = None
+            self._drive(Command(resume={"correction": correction}))
+            return self._draft_result()
+        return self._launch(run, background=background, activity="Revising plan")
 
     def blocking_issues(self) -> list[str]:
         if not self.plan:
             return ["no plan"]
-        return [f"{m['field']}: {m['question']}" for m in self.plan.get("missing_specifications", []) if m.get("blocking", True)]
+        return [f"{m['field']}: {m['question']}" for m in self.plan.get("missing_specifications", [])
+                if m.get("blocking", True)]
 
-    def confirm(self, confirmed_by: str) -> dict:
-        if not self.plan:
-            raise RuntimeError("no plan to confirm")
-        issues = self.blocking_issues()
-        if issues:
-            raise RuntimeError("plan has blocking missing specifications: " + "; ".join(issues))
-        self.plan["status"] = "confirmed"
-        self.plan["confirmation"] = {"confirmed_by": confirmed_by, "confirmed_at": dt.datetime.now().isoformat(timespec="seconds"), "plan_hash": plan_hash(self.plan)}
-        return self.plan
+    def _approval(self, analyst: str) -> dict:
+        if self.busy:
+            raise RuntimeError("A task is already running in this session")
+        interrupts = self.graph.get_state(self.config).interrupts
+        if not interrupts:
+            raise RuntimeError("Draft or revise a plan before confirming; this task has already run")
+        review = interrupts[0].value
+        if self.blocking_issues():
+            raise ValueError("Cannot run: " + "; ".join(self.blocking_issues()))
+        if plan_hash(self.plan) != review["plan_hash"]:
+            raise ValueError("The plan changed; revise and review it again")
+        if not analyst.strip():
+            raise ValueError("Enter your name for the confirmation record")
+        return {"approved": True, "confirmed_by": analyst.strip(), "plan_hash": review["plan_hash"]}
 
-    def execute(self, out_root: Path | None = None, workers: int = 1, on_status=None) -> RunRecord:
-        if not self.plan or self.plan.get("status") != "confirmed":
-            raise RuntimeError("plan must be confirmed before execution")
-        self.record = run_plan(self.plan, self.dataset, self.register, out_root=out_root, workers=workers, dataset_dir=self.dataset_dir, on_status=on_status)
-        return self.record
+    def confirm_and_run(self, analyst: str, *, background=False):
+        answer = self._approval(analyst)
 
-    def execute_async(self, out_root: Path | None = None, workers: int = 1) -> dict:
-        """Start execution in a background thread; progress is readable from `exec_state` (events per configuration)."""
-        import threading
-        if not self.plan or self.plan.get("status") != "confirmed":
-            raise RuntimeError("plan must be confirmed before execution")
-        state = {"status": "running", "started_at": dt.datetime.now().isoformat(timespec="seconds"), "events": [], "latest": {}, "error": None}
-        self.exec_state = state
+        def run():
+            self.exec_state = {"status": "running", "started_at": dt.datetime.now().isoformat(timespec="seconds"),
+                               "latest": {}, "events": [], "error": None}
+            self._drive(Command(resume=answer))
+            if self.error and self.exec_state["status"] == "running":
+                self.exec_state.update(status="failed", error=self.error)
+            return self.record
+        return self._launch(run, background=background)
 
-        def cb(config_id: str, st: str) -> None:
-            state["events"].append((dt.datetime.now().strftime("%H:%M:%S"), config_id, st))
-            state["latest"][config_id] = st
+    def _engine_status(self, config_id, status):
+        if self.exec_state:
+            self.exec_state["latest"][config_id] = status
+            self.exec_state["events"].append((dt.datetime.now().strftime("%H:%M:%S"), config_id, status))
 
-        def target() -> None:
-            try:
-                self.execute(out_root=out_root, workers=workers, on_status=cb)
-                state["status"] = "done"
-            except Exception as e:  # surfaced in the UI
-                state["status"] = "failed"; state["error"] = f"{type(e).__name__}: {e}"
-            state["finished_at"] = dt.datetime.now().isoformat(timespec="seconds")
+    def load_run(self, plan: dict, record: RunRecord):
+        """Read an existing run for explanation; never execute it again."""
+        def run():
+            gate_plan(plan, self.dataset, self.register, dataset_dir=self.dataset_dir)
+            if plan_hash(plan) != record.plan_hash or plan["dataset_ref"]["data_hash"] != record.data_hash:
+                raise ValueError("Saved run does not match its plan and dataset")
+            if not any(r["status"] == "ok" for r in record.results):
+                raise ValueError("Explain requires at least one successful configuration")
+            self._reset()
+            self.plan, self.record = copy.deepcopy(plan), copy.deepcopy(record)
+            failed = [r["config_id"] for r in record.results if r["status"] != "ok"]
+            self.warning = (f"{len(failed)} of {len(record.results)} configurations failed and are not explained: "
+                            + ", ".join(failed)) if failed else None
+            self.state = {"plan": self.plan, "record": self.record.to_dict(), "status": "executed", "warning": self.warning}
+            self.graph.update_state(self.config, self.state, as_node="execute")
+        self._launch(run)
 
-        threading.Thread(target=target, daemon=True).start()
-        return state
-
-    def explain(self, max_turns: int = 16) -> "ExplainResult":
-        """Agent explanation of the executed run; the agent writes references and the program fills in every number (task 4.9)."""
-        if not self.plan or not self.record:
-            raise RuntimeError("nothing to explain: execute a confirmed plan first")
-        toolbox = ExplanationToolbox(self.plan, self.record.results, self.dataset, self.register)
-        msg = (f"Explain the executed results of plan {self.plan['plan_id']} (run {self.record.run_id}) to the analyst. "
-               f"The original request was: {self.plan['request']['text']!r}. Call get_results first, then submit_explanation.")
-        trace = self._run_backend(msg, toolbox, max_turns, system=EXPLAIN_PROMPT_PATH.read_text())
-        self.traces.append(trace)
-        exp = toolbox.explanation
-        self.explanation = ExplainResult(text=exp["text"] if exp else None, check=exp["check"] if exp else None, trace=trace,
-                                         verified=bool(exp and exp["check"]["verified"]), attempts=toolbox.attempts, run_id=self.record.run_id,
-                                         template=exp.get("template") if exp else None)
-        return self.explanation
-
-    def explain_async(self, max_turns: int = 16) -> dict:
-        """Run explain() in a background thread; progress in `explain_state` (running / done / failed)."""
-        import threading
-        if not self.plan or not self.record:
-            raise RuntimeError("nothing to explain: execute a confirmed plan first")
-        state = {"status": "running", "started_at": dt.datetime.now().isoformat(timespec="seconds"), "error": None}
-        self.explain_state = state
-
-        def target() -> None:
-            try:
-                self.explain(max_turns=max_turns)
-                state["status"] = "done"
-            except Exception as e:  # surfaced in the UI
-                state["status"] = "failed"; state["error"] = f"{type(e).__name__}: {e}"
-            state["finished_at"] = dt.datetime.now().isoformat(timespec="seconds")
-
-        threading.Thread(target=target, daemon=True).start()
-        return state
+    def explain(self, *, background=False):
+        """Retry explanation on an existing run without repeating the engines."""
+        def run():
+            if not self.plan or not self.record or not any(r["status"] == "ok" for r in self.record.results):
+                raise RuntimeError("Nothing to explain: at least one configuration must have run successfully")
+            self.error = None
+            self.explain_state = {"status": "running", "error": None}
+            self.graph.update_state(self.config, {"status": "executed", "error": None,
+                "explanation": None, "explanation_attempts": 0, "feedback": None,
+                "previous_output": None}, as_node="execute")
+            self._drive(None)
+            return self.explanation
+        return self._launch(run, background=background, activity="Explaining results")
 
     def correspondence(self) -> dict:
-        """Does what ran equal what was confirmed? (configuration ids, methods, parameters after defaults)."""
         if not self.plan or not self.record:
             return {"checked": False}
-        from ..engine.runner import expand_configurations
         ep = self.dataset["endpoint"]["type"]
-        planned = {c["config_id"]: (c["method_id"], self.register.validate_params(c["method_id"], c.get("params"), ep)) for c in expand_configurations(self.plan)}
+        planned = {c["config_id"]: (c["method_id"], self.register.validate_params(c["method_id"], c.get("params"), ep))
+                   for c in expand_configurations(self.plan)}
         executed = {c["config_id"]: (c["method_id"], c["params"]) for c in self.record.executed_calls}
         mismatches = [cid for cid in set(planned) | set(executed) if planned.get(cid) != executed.get(cid)]
-        return {"checked": True, "n_planned": len(planned), "n_executed": len(executed), "mismatches": sorted(mismatches),
-                "plan_hash_confirmed": self.plan.get("confirmation", {}).get("plan_hash"), "plan_hash_executed": self.record.plan_hash}
+        if plan_hash(self.plan) != self.record.plan_hash:
+            mismatches.append("plan hash")
+        return {"checked": True, "mismatches": sorted(mismatches), "n_planned": len(planned),
+                "n_executed": len(executed), "plan_hash_executed": self.record.plan_hash,
+                "plan_hash_confirmed": (self.plan.get("confirmation") or {}).get("plan_hash")}

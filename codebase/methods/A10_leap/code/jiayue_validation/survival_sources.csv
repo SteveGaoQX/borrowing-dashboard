@@ -1,0 +1,5 @@
+source,url,checked,finding,contents,archive_sha256,code_status,comparison_status,disposition
+OUP publisher supplement,https://academic.oup.com/biostatistics/article/26/1/kxaf021/8229237,2026-11-15,PDF/TEX only; no executable R/Stan/NIMBLE files or code link in those documents,biosts-24373-File005.pdf (11919229 bytes; 18 pages); biosts-24373-File006.tex (9634 bytes),b69788954b3d8e63e5ef187e2d96e648356967dec15dec5e34bbd01796e54e57,not_found_in_checked_sources,not_run,Further source search deferred by user on 2026-11-16
+Author LEAP repository,https://github.com/ethan-alt/leap,2026-11-15,Original non-survival method; checked default branch and branch listing,,,no_separate_survival_source_found,,
+Author strapp_survival repository,https://github.com/ethan-alt/strapp_survival,2026-11-15,Different scale-transformed power-prior method; not a substitute for sLEAP,,,different_method,,
+Author hdbayes repository,https://github.com/ethan-alt/hdbayes,2026-11-15,"Checked main, master, norm_const_inclusion and vignettes; no separate requested paper sLEAP source located",,,no_separate_paper_source_found,,

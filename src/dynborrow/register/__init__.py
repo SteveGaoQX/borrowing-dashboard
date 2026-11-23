@@ -50,6 +50,12 @@ class Method:
         return by.get(endpoint, self.params_schema) if endpoint else self.params_schema
 
     @property
+    def param_guide(self) -> dict[str, str]:
+        """What each main parameter does, in a sentence or two (methods.yaml param_guide). For the dashboard's parameter
+        guide; not part of doc(), so the planning agent's get_method_doc is unchanged."""
+        return dict(self.raw.get("param_guide") or {})
+
+    @property
     def weight_definition(self) -> str:
         return self.raw.get("weight_definition", "")
 

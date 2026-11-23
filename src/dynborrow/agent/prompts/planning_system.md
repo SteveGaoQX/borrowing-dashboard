@@ -31,6 +31,24 @@ that validated statistical engines will execute after the analyst confirms it. Y
    report-only rule without `probability`. If a decision is requested without a cut-off, add a `missing_specifications` entry.
 10. Write short, factual `rationale` strings. The analyst will read the plan before anything runs.
 
+## The starting draft
+The context's `starting_draft` is a plan the platform built by rules, without reading the request: the two anchors and
+every method that can run on this dataset, each with the register's defaults or the platform's example values. Edit it;
+submit it unchanged only when the request asks for exactly that.
+- Methods: when the request names methods, keep those and the anchors (rule 6) and drop the others; when it asks for a
+  general comparison ("compare the borrowing methods", "which methods agree"), keep the draft's methods.
+- Parameters: set every value the request gives. The values its `review_questions` call "platform example value" (the
+  fixed `a0`, the SAM `delta`, PS-SAM's `delta` on a binary endpoint, the PSCL `total_borrow`, the clinical margin) are
+  not the analyst's: when the request does not give one, rule 3 applies (ask in `missing_specifications`, leave that
+  configuration out), unless the request asks to run with the example or default values. A choice the draft leaves
+  unset has a documented default (PS-SAM's `delta` on a continuous endpoint, 0.2 x the current-control sd): rule 3
+  allows it; keep it and say so in the rationale.
+- Decision rules: the draft has none. Write them from the request alone (rule 9): a decision the request asks for
+  without a cut-off is a missing specification, and a request that asks for no decision gets no decision rule.
+- Keep the rest (estimand, priors, execution) unless the request changes it, and keep only the review questions that
+  still apply. The tools and the rules above still decide: a method that `list_methods` does not return as executable
+  and compatible never enters the plan.
+
 ## Plan object (AnalysisPlan, JSON)
 - `request.text`: the analyst's request verbatim.
 - `estimand`: `{quantities: [...], treatment_prior, control_vague_prior, clinical_margin}`. Binary: priors `{dist: beta, a, b}`,
@@ -56,7 +74,10 @@ that validated statistical engines will execute after the analyst confirms it. Y
 - `DISCOUNT_PRIOR`: `discount_function` weibull (default; `weibull_shape` 3, `weibull_scale` 0.135), scaledweibull or identity; `alpha_max` default 1; the exponent alpha is data-dependent and is never set by hand (`fix_alpha` true turns it into a fixed power prior with a0 = alpha_max, for checks only).
 - `TEST_THEN_POOL`: `alpha_test` default 0.05, `test` chisq (default) or fisher; frequentist, reports confidence intervals and one-sided tests, no posterior probabilities.
 - `PIP` (Egidi et al. 2022 mixture prior): `alpha` default 0.05 (threshold of the prior-predictive conflict p-value), `psi_step` default 0.02 (grid of the weak-component weight psi); psi is chosen from the current control data, never set by hand; the weak component is the plan's `control_vague_prior`, so say in the rationale that a more diffuse vague prior borrows less at the same psi.
-- `PSCL` and `PS_SAM` need participant-level records with covariates (`describe_dataset` says whether there are any). `PSCL`:
+- `PSCL` and `PS_SAM` need participant-level records with covariates (`describe_dataset` says whether there are any;
+  `assess_covariates` says whether the external controls are imbalanced on them: with a moderate or substantial imbalance
+  include the covariate-aware methods next to the aggregate-data ones, and say in their rationale that the aggregate-data
+  methods treat the external controls as comparable). `PSCL`:
   `total_borrow` (external patients' worth of information) — required. `PS_SAM` (binary): `delta` (clinical margin on the
   rate scale) — required; `trim` default [0.1, 0.9] (PS range of the external controls kept); `nf_prior` Beta(a, b), default
   the plan's `control_vague_prior`. Its defaults are the RWD_lang setup: say so in the rationale.

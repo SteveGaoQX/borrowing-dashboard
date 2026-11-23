@@ -19,7 +19,7 @@ if (file.exists(file.path(root, "renv", "activate.R"))) { Sys.setenv(RENV_PATHS_
 for (f in sort(list.files(file.path(root, "R"), pattern = "\\.R$", full.names = TRUE))) source(f)
 suppressPackageStartupMessages(library(psrwe))
 spec <- read_json_file(get_arg("--spec")); out_path <- get_arg("--out")
-all_reps <- utils::read.csv(get_arg("--reps"), stringsAsFactors = FALSE)
+all_reps <- read_records_csv(get_arg("--reps"))          # id, study, source and arm as text (R/03_participant_level.R)
 covs <- c("x1", "x2", "x3", "x4")
 truth <- spec$truth; level <- spec$level %||% 0.95; z <- stats::qnorm(1 - (1 - level) / 2)
 A_grid <- as.numeric(unlist(spec$total_borrow)); S <- as.integer(spec$n_strata %||% 5); alloc <- spec$allocation %||% "distance"
