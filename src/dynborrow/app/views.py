@@ -6,6 +6,8 @@ import json
 import pandas as pd
 import plotly.graph_objects as go
 
+from ..screening import prior_ess_unit
+
 
 def point(summary: dict) -> float:
     """Point estimate of a posterior summary (mean) or a frequentist summary (estimate)."""
@@ -369,11 +371,14 @@ def decision_heading(rows: list[dict]) -> str:
 
 def comparison_display(rows: list[dict]) -> pd.DataFrame:
     """The compare-all table (screening.comparison_table) for the Results page: one line per executed configuration, a
-    method's grid values under its name with the grid parameter in its own column. Numbers are the engines'."""
+    method's grid values under its name with the grid parameter in its own column. Numbers are the engines'. How much
+    each method borrows is shown as its prior ESS (screening.prior_ess_note says what it counts); the methods' own weights
+    have different definitions and stay in the per-configuration results table."""
     if not rows:
         return pd.DataFrame()
     cq, eq = rows[0]["control_quantity"], rows[0]["effect_quantity"]
     cont = cq in ("mean_control", "rmst_control")
+    ess_col = f"prior ESS ({prior_ess_unit(rows)})"
     names = {r["config_id"]: r["label"] for r in rows}
 
     def est(s, signed=False):
@@ -399,9 +404,7 @@ def comparison_display(rows: list[dict]) -> pd.DataFrame:
             QUANTITY_LABELS.get(cq, cq): est(r["control"]) if ok else (r["status"] or "not run"),
             QUANTITY_LABELS.get(eq, eq): est(r["effect"], signed=True) if ok else (r.get("error") or "")[:80],
             decision_heading(rows): f"{r['decision_probability']:.3f}" if r.get("decision_probability") is not None else "—",
-            "borrowed fraction": f"{r['borrowed_fraction']:.2f}" if r.get("borrowed_fraction") is not None else "—",
-            "weight": (f"{r['weight']:.3f}  {str(r['weight_definition']).replace('_', ' ')}"
-                       if r.get("weight") is not None and r.get("weight_definition") not in (None, "none") else "—"),
+            ess_col: f"{r['prior_ess_elir']:.1f}" if r.get("prior_ess_elir") is not None else "—",
             "uses covariates": "yes" if r.get("uses_covariates") else "no",
         })
     return pd.DataFrame(out)

@@ -235,6 +235,9 @@ def test_the_table_carries_the_decision_rule_as_evaluated(dataset):
     assert demo.decision_heading(rows) == "P(risk_difference > 0)"
     lower = [dict(r, decision_quantity="mean_difference", decision_direction="less") for r in rows]
     assert demo.decision_heading(lower) == "P(mean_difference < 0)" and "P(mean_difference < 0)" in demo.results_md(lower)
+    md = demo.results_md(rows)
+    assert "| prior ESS (patients) |" in md and "borrowed fraction" not in md
+    assert "not comparable across methods" in md and "| own weight |" in md      # weights sit in their own table
     assert demo.decision_heading([dict(r, decision_direction=None) for r in rows]) == "P(decision rule)"
 
 
@@ -368,11 +371,24 @@ def test_dashboard_views_of_the_screen_and_the_table(dataset):
     rows = comparison_table(all_saved_results(), example_plan(dataset, include_sensitivity=True), dataset)
     df = views.comparison_display(rows)
     assert list(df.columns) == ["method", "parameter", "control response rate", "risk difference (treatment − control)",
-                                "P(risk_difference > 0)", "borrowed fraction", "weight", "uses covariates"]
+                                "P(risk_difference > 0)", "prior ESS (patients)", "uses covariates"]
     pp = df[df["parameter"] != "—"]
     assert pp["parameter"].tolist() == ["a0 = 0.25", "a0 = 0.5  (plan value)", "a0 = 0.75"]
     assert pp["method"].nunique() == 1                                    # the grid values sit under the base's name
-    assert df.loc[df["method"] == "No borrowing", "borrowed fraction"].item() == "0.00"
+    assert df.loc[df["method"] == "No borrowing", "prior ESS (patients)"].item() == "0.0"
+    full = next(r for r in rows if r["method_id"] == "FULL_POOL")
+    assert df.loc[df["method"] == "Full pooling", "prior ESS (patients)"].item() == f"{full['prior_ess_elir']:.1f}"
+    # the sentence under the table gives the two ends of the scale, which are the two anchors' own values
+    from dynborrow.screening import prior_ess_note, prior_ess_unit
+    note = prior_ess_note(rows)
+    assert f"{full['prior_ess_elir']:.1f} with all {full['historical_total']:g} historical control patients at full weight" in note
+    assert "0.0 with no borrowing" in note and "the vague prior included, in patients" in note
+    assert full["prior_ess_full_pooling"] == full["prior_ess_elir"] and full["prior_ess_vague"] == 0
+    events = [dict(r, control_quantity="rmst_control") for r in rows]
+    assert prior_ess_unit(events) == "events" and "prior ESS (events)" in views.comparison_display(events).columns
+    assert "effective number of events (ENE)" in prior_ess_note(events) and "historical control events at full weight" in prior_ess_note(events)
+    assert "effective sample size (ELIR)" in note
+    assert "in patients" in prior_ess_note([dict(r, prior_ess_vague=None) for r in rows]) and "with no borrowing" not in prior_ess_note([dict(r, prior_ess_vague=None) for r in rows])
     failed = [dict(r, status="failed", error="no R", control=None, effect=None) if r["config_id"] == "rmap" else r for r in rows]
     shown = views.comparison_display(failed)
     assert shown.loc[shown["method"].str.startswith("Robust MAP"), "control response rate"].item() == "failed"

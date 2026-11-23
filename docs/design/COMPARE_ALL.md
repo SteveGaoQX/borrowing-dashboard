@@ -135,6 +135,11 @@ methods to leave out. The button calls `WorkflowSession.compare_all(options)`, w
   added value in "Questions for statistical review".
 - Results page: after the explanation, the compare-all table (`views.comparison_display`): a method's grid values under
   its name, the grid parameter in its own column, the probability column headed by the decision rule as evaluated.
+  How much each method borrows is one column, the prior ESS: the ELIR effective sample size of the whole control prior
+  the method ends up using, the vague prior included (patients; events for a survival endpoint). The sentence above the
+  table gives its value with no borrowing and with all history at full weight (`screening.prior_ess_note`). The methods'
+  own weights are not in this table, because each method defines its weight differently; they are in the
+  per-configuration results table, and in the script's report in a table of their own.
 - Changing the options means pressing the button again: the screen runs from scratch and the new plan needs its own
   confirmation.
 

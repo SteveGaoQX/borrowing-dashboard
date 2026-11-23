@@ -21,7 +21,7 @@ from ..schemas import ENDPOINT_QUANTITIES
 from .tools import ToolCall, ToolSpec, round_outcome
 
 EXPLAIN_PROMPT_PATH = Path(__file__).parent / "prompts" / "explanation_system.md"
-EXPLAIN_PROMPT_VERSION = "explanation-v0.2"
+EXPLAIN_PROMPT_VERSION = "explanation-v0.3"
 _NUM = re.compile(r"(?<![\w.])([-−+]?\d+(?:\.\d+)?(?:[eE][-−+]?\d+)?)(\s?%)?")
 _REF = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 _SENTENCE_END = re.compile(r"(?<=[.!?。！？])\s+|\n+")
@@ -474,7 +474,7 @@ class ExplanationToolbox:
             quantity = next((k for k, e in (cfg.get("estimates") or {}).items() if e and e.get("point") is not None), None)
             wanted = [f"{base}/estimates/{quantity}/point", f"{base}/estimates/{quantity}/interval", f"{base}/estimates/{quantity}/interval_width",
                       f"{base}/borrowing/weight/value"]
-            wanted += [r for r in q if r.startswith(f"{base}/borrowing/prior_ess/")][:1] + [f"{base}/borrowing/comparison/borrowed_fraction"]
+            wanted += [r for r in q if r.startswith(f"{base}/borrowing/prior_ess/")][:1] + [f"{base}/borrowing/comparison/prior_ess_elir"]
             wanted += [r for r in q if r.startswith(f"{base}/borrowing/anchor_position/")][:1]
             wanted += [r for r in q if r.startswith(f"{base}/decision_probabilities/") or r.startswith(f"{base}/frequentist_decisions/")][:1]
             wanted += [r for r in q if r.startswith(f"{base}/params/")][:1]

@@ -25,6 +25,7 @@ from langgraph.types import Command
 from dynborrow import EXAMPLES_DIR, RUNS_DIR
 from dynborrow.agent.adapters import make_adapter
 from dynborrow.agent.workflow import build_comparison_workflow, comparison_start
+from dynborrow.screening import prior_ess_note, prior_ess_unit
 
 
 def fmt(x, digits=3):
@@ -85,14 +86,25 @@ def grid_cell(r: dict) -> str:
     return (f"{r['grid_param']} = {v:g}" if isinstance(v, (int, float)) else f"{r['grid_param']} = {v}") + ("" if r.get("base_config_id") else " (base)")
 
 
+def own_weights_md(rows: list[dict]) -> str:
+    """Each method's own weight with its definition, apart from the comparison table: the definitions differ by method."""
+    own = [r for r in rows if r.get("weight") is not None and r.get("weight_definition") not in (None, "none")]
+    if not own:
+        return ""
+    return "\n".join(["Each method's own weight (a different quantity in each method; not comparable across methods):", "",
+                      table(["method", "parameter", "own weight", "what it is"],
+                            [[r["label"], grid_cell(r), fmt(float(r["weight"]), 2), str(r["weight_definition"])] for r in own])])
+
+
 def results_md(rows: list[dict]) -> str:
     q = rows[0]
     return "\n".join(["## 3. Results", "", table(
         ["method", "parameter", "covariates", "status", q["control_quantity"] + " [95% interval]", q["effect_quantity"] + " [95% interval]",
-         decision_heading(rows), "borrowed fraction", "weight"],
+         decision_heading(rows), f"prior ESS ({prior_ess_unit(rows)})"],
         [[r["label"], grid_cell(r), fmt(r["uses_covariates"]), r["status"] if r["status"] == "ok" else f"{r['status']}: {r.get('error') or ''}"[:60],
-          interval(r["control"]), interval(r["effect"]), fmt(r["decision_probability"]), fmt(r["borrowed_fraction"], 2),
-          f"{fmt(r['weight'], 2)} ({r['weight_definition']})" if r["weight"] is not None else "–"] for r in rows]), ""])
+          interval(r["control"]), interval(r["effect"]), fmt(r["decision_probability"]),
+          fmt(None if r.get("prior_ess_elir") is None else float(r["prior_ess_elir"]), 1)] for r in rows]),
+        "", prior_ess_note(rows), "", own_weights_md(rows), ""])
 
 
 def main() -> int:

@@ -488,8 +488,30 @@ def comparison_table(results: list[dict], plan: dict, dataset: dict, register: M
             "decision_threshold": dec.get("threshold") if dec else None,
             "weight": (b.get("weight") or {}).get("value"), "weight_definition": (b.get("weight") or {}).get("definition"),
             "borrowed_fraction": comp.get("borrowed_fraction"), "prior_ess_elir": comp.get("prior_ess_elir"),
+            "prior_ess_vague": comp.get("vague_prior_ess_elir"), "prior_ess_full_pooling": comp.get("full_pooling_ess_elir"),
+            "historical_total": comp.get("historical_events_total") if comp.get("ene_unit") == "events" else comp.get("historical_n_total"),
             "prior_predictive_p": (comp.get("prior_predictive") or {}).get("p_two_sided"),
             "position_between_anchors": pos.get("position_control_estimate"),
             "warnings": len(r.get("warnings") or []),
         })
     return rows
+
+
+def prior_ess_unit(rows: list[dict]) -> str:
+    """What the prior ESS of the table counts: events for the survival endpoint, patients otherwise."""
+    return "events" if rows and rows[0].get("control_quantity") == "rmst_control" else "patients"
+
+
+def prior_ess_note(rows: list[dict]) -> str:
+    """The sentences under the compare-all table: what the prior ESS column counts and its two ends on this dataset."""
+    unit = prior_ess_unit(rows)
+    kind = "effective number of events (ENE)" if unit == "events" else "effective sample size (ELIR)"
+    text = f"Prior ESS is the {kind} of the whole control prior a method ends up using, the vague prior included, in {unit}"
+    r = next((r for r in rows if r.get("prior_ess_vague") is not None and r.get("prior_ess_full_pooling") is not None), None)
+    if r is not None:
+        n = r.get("historical_total")
+        history = (f"all {n:g} historical control {unit}" if isinstance(n, (int, float)) and not isinstance(n, bool) and n > 0
+                   else "all historical controls")
+        text += f": {r['prior_ess_vague']:.1f} with no borrowing, {r['prior_ess_full_pooling']:.1f} with {history} at full weight"
+    return (text + ". A dash means no ESS on this scale for that row. A method's own weight is defined differently from "
+            "method to method, so weights are not set side by side here.")

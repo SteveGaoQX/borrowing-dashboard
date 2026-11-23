@@ -23,6 +23,7 @@ from ..param_guide import parameter_guide
 from ..provenance import plan_hash
 from ..register import MethodRegister
 from ..schemas import SchemaError, check_dataset, participant_level_path
+from ..screening import prior_ess_note
 from ..survival import read_records
 from .theme import CSS, FONTS, METHOD_COLORS, callout, empty, kpi, make_theme, page_head, pill, role_pill, status_pill, stepper, table, timeline
 from .views import (QUANTITY_LABELS, comparison_display, dataset_tables, fmt_estimate, forest_fig, km_fig, means_fig, oc_metric_fig,
@@ -880,7 +881,7 @@ def server(input, output, session):
         df = comparison_display(rows)
         n_methods = len({r["method_id"] for r in rows}); n_grid = sum(1 for r in rows if r.get("base_config_id"))
         lead = (f"{n_methods} methods, {len(rows)} configurations" + (f" ({n_grid} of them grid values of a method's main parameter)" if n_grid else "")
-                + ". Numbers are copied from the engine results; the borrowed fraction has the same definition in every row, the weight does not.")
+                + ". Numbers are copied from the engine results. " + prior_ess_note(rows))
         return _card("Every method side by side — compare-all table", ui.p(lead, class_="meta"),
                      table([[str(v) for v in r] for r in df.values.tolist()], list(df.columns)))
 
