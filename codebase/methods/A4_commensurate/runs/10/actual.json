@@ -1,0 +1,93 @@
+{
+  "status": "passed",
+  "results": {
+    "log_hazard": {
+      "actual": -2.379552396,
+      "expected": -2.382433446,
+      "mcse": 0.003409297,
+      "absolute_difference": 0.0028810500000000516,
+      "tolerance": 0.020456782,
+      "passed": true
+    },
+    "log_hr": {
+      "actual": -0.233180864,
+      "expected": -0.231677031,
+      "mcse": 0.00558733,
+      "absolute_difference": 0.0015038329999999822,
+      "tolerance": 0.033524979999999996,
+      "passed": true
+    },
+    "survival_control": {
+      "actual": 0.625304616,
+      "expected": 0.625974335,
+      "mcse": 0.000972428,
+      "absolute_difference": 0.000669719000000013,
+      "tolerance": 0.005835568,
+      "passed": true
+    },
+    "survival_treatment": {
+      "actual": 0.681925362,
+      "expected": 0.682368771,
+      "mcse": 0.001228765,
+      "absolute_difference": 0.0004434090000000612,
+      "tolerance": 0.00737359,
+      "passed": true
+    },
+    "rmst_difference": {
+      "actual": 0.160757537,
+      "expected": 0.160169589,
+      "mcse": 0.0042646,
+      "absolute_difference": 0.0005879480000000048,
+      "tolerance": 0.025588600000000003,
+      "passed": true
+    }
+  },
+  "diagnostics": {
+    "max_rhat": 1.001164,
+    "min_ess": 4395.2,
+    "divergences": 0,
+    "treedepth_hits": 0
+  },
+  "environment": {
+    "os": "Windows",
+    "R": "4.5.2",
+    "rstan": "2.32.7"
+  },
+  "pooled_limit": {
+    "log_hazard": {
+      "actual": -2.379552396,
+      "pooled_reference": -2.3823816950801944,
+      "absolute_difference": 0.0028292990801945805,
+      "tolerance": 0.020555781999999998,
+      "passed": true
+    },
+    "log_hr": {
+      "actual": -0.233180864,
+      "pooled_reference": -0.23169971740824025,
+      "absolute_difference": 0.001481146591759741,
+      "tolerance": 0.03362398,
+      "passed": true
+    },
+    "survival_control": {
+      "actual": 0.625304616,
+      "pooled_reference": 0.6259623113323205,
+      "absolute_difference": 0.0006576953323205181,
+      "tolerance": 0.005934568,
+      "passed": true
+    },
+    "survival_treatment": {
+      "actual": 0.681925362,
+      "pooled_reference": 0.6823623236272736,
+      "absolute_difference": 0.0004369616272735799,
+      "tolerance": 0.00747259,
+      "passed": true
+    },
+    "rmst_difference": {
+      "actual": 0.160757537,
+      "pooled_reference": 0.16018414148860646,
+      "absolute_difference": 0.0005733955113935429,
+      "tolerance": 0.0256876,
+      "passed": true
+    }
+  }
+}

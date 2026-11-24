@@ -1,0 +1,13 @@
+{
+  "reference": "independent 3D Gaussian quadrature, standard normal prior variables",
+  "values": {
+    "log_hazard": -2.4750971292797272,
+    "log_hr": -0.19165867795758607,
+    "survival_control": 0.6468690480260174,
+    "survival_treatment": 0.6937840742266046,
+    "rmst_difference": 0.13500261668839575
+  },
+  "quadrature_order": 160,
+  "max_order_100_difference": 4.82458517581108e-12,
+  "comparison": "abs difference <= 6 * quantity-specific MCMC standard error + 1e-6"
+}

@@ -1,0 +1,55 @@
+{
+  "status": "passed",
+  "results": {
+    "log_hazard_1": {
+      "engine": -2.36488192,
+      "reference": -2.36311265,
+      "abs_difference": 0.00176927,
+      "tolerance": 0.02120862,
+      "passed": true
+    },
+    "log_hazard_2": {
+      "engine": -2.60181329,
+      "reference": -2.59859089,
+      "abs_difference": 0.0032224,
+      "tolerance": 0.02534663,
+      "passed": true
+    },
+    "log_hazard_3": {
+      "engine": -2.31242644,
+      "reference": -2.30785453,
+      "abs_difference": 0.00457191,
+      "tolerance": 0.02556531,
+      "passed": true
+    },
+    "log_hr": {
+      "engine": -0.16906149,
+      "reference": -0.17055067,
+      "abs_difference": 0.00148919,
+      "tolerance": 0.02539433,
+      "passed": true
+    },
+    "tau": {
+      "engine": 1.53405693,
+      "reference": 1.53832806,
+      "abs_difference": 0.00427113,
+      "tolerance": 0.09836205,
+      "passed": true
+    },
+    "survival_8": {
+      "engine": 0.50626381,
+      "reference": 0.50530778,
+      "abs_difference": 0.00095604,
+      "tolerance": 0.00657915,
+      "passed": true
+    }
+  },
+  "diagnostics": {
+    "rstan_max_rhat": 1.00046,
+    "rstan_min_parameter_ess": 3899.3,
+    "rstan_divergences": 0,
+    "cmdstan_max_rhat": 1.00088,
+    "cmdstan_min_bulk_ess": 4397.7,
+    "cmdstan_divergences": 0
+  }
+}

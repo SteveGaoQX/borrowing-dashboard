@@ -79,7 +79,7 @@ Findings from running it:
 | binary | ✓ (in-house + psborrow2 cross-check) | hdbayes, psBayesborrow | none (definitions differ) |
 | continuous | ✓ (2026-10-27) | platform engine (quadrature over tau, or Stan); psborrow2 (normal) is its cross-check; hdbayes, psBayesborrow (other definitions) | none |
 | count | ✗ | hdbayes only (different definition) | no psborrow2-type code |
-| survival | ✗ | psborrow2 (Exp, WeibPH, PWE), hdbayes (PWE, AFT, cure), psBayesborrow (WeibPH), BayesFBHborrow (PWE), Murray JAGS (not saved) | engine binary only |
+| survival | ✗ | psborrow2 (Exp, WeibPH, PWE), hdbayes (PWE, AFT, cure), psBayesborrow (WeibPH), BayesFBHborrow (PWE), Murray JAGS (not saved) | survival pending independent review |
 
 ## TODO
 
@@ -91,3 +91,9 @@ Findings from running it:
       precision), so that a user-supplied τ prior is never passed across packages unchanged.
 - [ ] Download the counterpointstat JAGS archives (Murray 2014/2015), snapshot via `scripts/vendor_packages.py`.
 - [ ] Re-vendor BayesFBHborrow (CRAN 2.0.19 installed vs 2.0.14 snapshot) and read its source (review table: *web* only).
+
+## Survival prototype (in progress, development mode)
+
+`engines/R/31_engine_commensurate_survival.R` and `engines/inst/stan/commensurate_survival.stan` implement an in-house PWE proportional-hazards prototype. Historical control studies are pooled; interval-specific historical log hazards have independent Normal(log(0.1), 2) priors in the chosen time unit. Current-control log hazards are centered on historical values with one shared precision tau (default Gamma(2, 2), shape/rate). A single treatment log HR has the estimand normal prior. Prespecified intervals, independent censoring and no covariates are assumed. These priors are provisional and require sensitivity assessment.
+
+Posterior draws from the same PH model supply control/treatment survival, RMST and log HR. No independent Gamma treatment prior is used in this model. The engine is registered separately as COMMENSURATE_SURV with validation_pending status; existing COMMENSURATE binary/continuous readiness is unchanged. `engines/tests/testthat/test-survival-commensurate.R` checks input preparation and paired hazards and includes an independent fixed-tau integration comparison that needs a working Stan toolchain. On 2026-11-23, after a process-local Windows compiler configuration enabled C++17 and big-object support, the fixed-tau one-interval sampling check passed against independent adaptive integration (see runs/README.md). A matched three-interval psborrow2 0.0.5.1 / CmdStan 2.40.0 comparison with random tau and treatment data passed on the recorded setup, with an explicit indicator inversion for the package snapshot PWE mapping; see runs/README.md. Broader sampling scenarios remain incomplete.

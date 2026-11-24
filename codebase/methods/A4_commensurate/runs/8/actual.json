@@ -1,0 +1,56 @@
+{
+  "status": "passed",
+  "results": {
+    "log_hazard": {
+      "actual": -3.395151088,
+      "expected": -3.395421466,
+      "mcse": 0.006889678,
+      "absolute_difference": 0.0002703780000001821,
+      "tolerance": 0.041339068,
+      "passed": true
+    },
+    "log_hr": {
+      "actual": 0.014639807,
+      "expected": 0.015109558,
+      "mcse": 0.006596715,
+      "absolute_difference": 0.0004697510000000009,
+      "tolerance": 0.039581290000000005,
+      "passed": true
+    },
+    "survival_control": {
+      "actual": 0.833297005,
+      "expected": 0.833327709,
+      "mcse": 0.00096454,
+      "absolute_difference": 3.0703999999937004e-05,
+      "tolerance": 0.00578824,
+      "passed": true
+    },
+    "survival_treatment": {
+      "actual": 0.827361911,
+      "expected": 0.8277022,
+      "mcse": 0.001017296,
+      "absolute_difference": 0.00034028900000004914,
+      "tolerance": 0.006104776,
+      "passed": true
+    },
+    "rmst_difference": {
+      "actual": -0.01676818,
+      "expected": -0.015910173,
+      "mcse": 0.002748557,
+      "absolute_difference": 0.0008580070000000009,
+      "tolerance": 0.016492342,
+      "passed": true
+    }
+  },
+  "diagnostics": {
+    "max_rhat": 1.001033,
+    "min_ess": 3887.3,
+    "divergences": 0,
+    "treedepth_hits": 0
+  },
+  "environment": {
+    "os": "Windows",
+    "R": "4.5.2",
+    "rstan": "2.32.7"
+  }
+}

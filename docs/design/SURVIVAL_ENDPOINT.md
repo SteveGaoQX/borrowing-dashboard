@@ -243,3 +243,7 @@ further substantive issues.
   docs/EVALUATION.md §3. (Before it, a two-request smoke on 2026-10-27.)
 - Per-(method, endpoint) MCP tools. (The SURV_EXNEX ex_probability slider was added on 2026-11-10, see Pages.)
 - Breaks are part of the dataset; choosing them (e.g. by event quantiles) is left to the analyst.
+
+## A4 commensurate survival (development only)
+
+`COMMENSURATE_SURV` is a separate validation-pending registration; existing binary and continuous `COMMENSURATE` readiness is unchanged. The PWE model pools historical controls, links current/historical log hazards through one shared precision and estimates a common proportional treatment log hazard ratio. The baseline Normal and Gamma tau priors are provisional; the plan Gamma control and treatment priors are not used. All survival, RMST and log-HR quantities use the same PH posterior draws. Independent integration, Gaussian-quadrature and matched psborrow2 checks are documented under `codebase/methods/A4_commensurate/runs/6` through `runs/10`; broader numerical and prior-sensitivity checks and review remain pending.

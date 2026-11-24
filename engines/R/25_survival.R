@@ -132,15 +132,21 @@ SURVIVAL_QUANTITY_NOTE <- c(rmst_control = "RMST of the control arm up to t*", r
 # decision probabilities and posterior curves of S(t) on a grid. `log_hr` is NULL, a list(draws, mean, sd, quantile, basis)
 # or a function returning one, called after the treatment draws so that asking for log_hr leaves the RMST draws unchanged.
 # `chains` (MCMC control draws stacked chain by chain) makes the Monte Carlo SE use the effective sample size.
-assemble_survival <- function(Lc, dataset, estimand, execution, rules, log_hr = NULL, basis = "monte_carlo", chains = NULL) {
+assemble_survival <- function(Lc, dataset, estimand, execution, rules, log_hr = NULL, basis = "monte_carlo", chains = NULL, treatment_hazards = NULL) {
   level <- execution$credible_level %||% 0.95
   b <- surv_breaks(dataset)
   ts <- survival_t_star(dataset, estimand)
-  tp <- need_gamma_prior(estimand$treatment_prior, "estimand.treatment_prior")
-  tt <- arm_surv(dataset$current$treatment)
   nd <- nrow(Lc)
   if (nd < 1000) stop(sprintf("%d posterior draws; the survival summaries need at least 1000 (n_draws, or mcmc chains x iter / thin)", nd), call. = FALSE)
-  Lt <- rgamma_matrix(nd, tp$shape + tt$r, tp$rate + tt$E)
+  if (is.null(treatment_hazards)) {
+    tp <- need_gamma_prior(estimand$treatment_prior, "estimand.treatment_prior")
+    tt <- arm_surv(dataset$current$treatment)
+    Lt <- rgamma_matrix(nd, tp$shape + tt$r, tp$rate + tt$E)
+  } else {
+    Lt <- treatment_hazards
+    if (!is.matrix(Lt) || !identical(dim(Lt), dim(Lc)) || any(!is.finite(Lt)) || any(Lt < 0))
+      stop("treatment hazards must be a finite nonnegative matrix matching control draws", call. = FALSE)
+  }
   if (is.function(log_hr)) log_hr <- log_hr()
   draws <- list(rmst_control = rmst_at(Lc, ts$value, b), rmst_treatment = rmst_at(Lt, ts$value, b),
                 survival_control = surv_at(Lc, ts$value, b), survival_treatment = surv_at(Lt, ts$value, b))

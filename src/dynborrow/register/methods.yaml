@@ -615,6 +615,58 @@ methods:
       - "continuous cross-checks (Rockfish, CmdStan 2.40.0): the Stan engine (commensurate_normal.stan) agrees with the quadrature engine within 5% of a posterior sd for the means and 5% for the sds; psborrow2 0.0.5.1's normal outcome on pseudo-patients with each arm's exact mean and sd, the outcome sd held at the common value 10, agrees within 6% of a posterior sd (control mean, treatment effect) and 6% (sd) (test-continuous-commensurate.R, 2026-10-27)"
     support_boundaries: [no covariates; continuous arm sd treated as known; treatment effect never borrowed; the binary engines and the continuous rstan engine are MCMC (minutes, not seconds) — Rhat and divergences are reported and should be checked, while the continuous default (quadrature) takes seconds; sensitivity to the tau prior must be shown, not assumed]
 
+  - method_id: COMMENSURATE_SURV
+    name: Commensurate prior for survival (provisional)
+    family: hierarchical
+    review_row: A4
+    version: "0.1"
+    status: validation_pending
+    endpoints: [survival]
+    reason: "PWE proportional-hazards survival extension is available in development mode pending independent review and complete validation."
+    model: "Pooled historical control log hazards have independent normal priors by interval. Current-control log hazards are normally centered on historical hazards with one shared precision tau. Treatment has one proportional log hazard ratio. The estimand's Gamma priors are not used."
+    weight_definition: "commensurate_tau_posterior_median (shared precision of control log hazards; not a probability)"
+    ess_definition: "none"
+    data_requirements: {historical_studies: ">=1", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        engine: {type: string, const: rstan, default: rstan}
+        baseline_prior:
+          type: object
+          additionalProperties: false
+          required: [dist, mean, sd]
+          default: {dist: normal, mean: -2.302585092994046, sd: 2}
+          properties:
+            dist: {const: normal}
+            mean: {type: number}
+            sd: {type: number, exclusiveMinimum: 0}
+        tau_prior:
+          type: object
+          additionalProperties: false
+          required: [dist, shape, rate]
+          default: {dist: gamma, shape: 2, rate: 2}
+          properties:
+            dist: {const: gamma}
+            shape: {type: number, exclusiveMinimum: 0}
+            rate: {type: number, exclusiveMinimum: 0}
+        tau_fixed: {type: number, minimum: 0, default: 0}
+        mcmc:
+          type: object
+          additionalProperties: false
+          properties:
+            chains: {type: integer, minimum: 2}
+            iter: {type: integer, minimum: 2}
+            warmup: {type: integer, minimum: 0}
+            adapt_delta: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1}
+            max_treedepth: {type: integer, minimum: 1}
+    engines:
+      - {name: rstan, package: rstan, function: engine_commensurate_survival, site: local_if_stan}
+    assumptions: [pooled historical controls, independent censoring, prespecified common intervals, shared precision, proportional treatment hazards, no covariates]
+    validation_evidence:
+      - "Fixed-tau one-interval posterior checked against independent numerical integration; three treatment-data cases checked against independent Gaussian quadrature; a three-interval random-tau case compared with psborrow2 0.0.5.1 using an explicit indicator reversal. See A4 runs/6-10."
+    support_boundaries: [validation pending, prior sensitivity not established, no independent gamma treatment prior]
+
   - method_id: EB_PP
     name: Empirical-Bayes power prior (StudyPrior)
     family: power_prior

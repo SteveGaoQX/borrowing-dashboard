@@ -1,0 +1,14 @@
+{
+  "baseline_mean": -2.302585092994046,
+  "baseline_sd": 0.7,
+  "beta_mean": 0,
+  "beta_sd": 0.5,
+  "tau_fixed": 2,
+  "t_star": 5,
+  "chains": 4,
+  "iter": 2500,
+  "warmup": 1000,
+  "seed": 20261131,
+  "reference_order": 160,
+  "order_100_max_difference": 7.37587768639969e-12
+}

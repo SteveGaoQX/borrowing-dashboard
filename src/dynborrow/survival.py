@@ -148,6 +148,14 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
     H = len(ds.get("historical", []))
     out: list[str] = []
     a0 = params.get("a0")
+    if method_id == "COMMENSURATE_SURV":
+        if H < 1:
+            out.append("COMMENSURATE_SURV needs at least one historical study")
+        mc = params.get("mcmc") or {}
+        chains, warmup = mc.get("chains", 4), mc.get("warmup", 1000)
+        iterations = mc.get("iter", warmup + math.ceil((n_draws or 20000) / chains))
+        if iterations <= warmup or chains * (iterations - warmup) < 1000:
+            out.append("COMMENSURATE_SURV needs at least 1000 retained draws and iter greater than warmup")
     if method_id == "PP_FIXED" and isinstance(a0, list) and H and len(a0) not in (1, H):
         out.append(f"PP_FIXED: a0 has {len(a0)} values; give one or one per historical study ({H})")
     if method_id != "SURV_EXNEX":

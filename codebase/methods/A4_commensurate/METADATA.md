@@ -59,3 +59,7 @@ Hobbs BP, Carlin BP, Mandrekar SJ, Sargent DJ (2011) Biometrics 67:1047–1056 �
 Hobbs BP, Lystig TC, Carlin BP (2014) Biometrics 70:185–191 · Murray TA, Hobbs BP, Carlin BP (2015) Annals of Applied
 Statistics 9:1549–1570 · Viele K et al. (2014) Pharmaceutical Statistics 13:41–54 · Alt EM et al. (2026) hdbayes,
 R Journal 18(1) · psborrow2 (Genentech, CRAN 0.0.5.1) · psBayesborrow (CRAN 1.1.0).
+
+## Survival prototype (development mode)
+
+The in-house COMMENSURATE_SURV extension uses prespecified piecewise-exponential intervals, pooled historical controls, independent normal historical log-hazard priors, one shared Gamma precision, and a proportional treatment log hazard ratio. Independent censoring and no covariates are assumed. It is validation-pending; see runs/6-10 for numerical evidence and limitations. The estimand Gamma hazard priors used by other survival methods are not used in this model.
