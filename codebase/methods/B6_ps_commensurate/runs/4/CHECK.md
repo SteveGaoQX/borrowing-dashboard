@@ -1,7 +1,9 @@
 # B6 runs/4: operating characteristics against outcome drift
 
-Status (2026-11-23, Sijia): **scripts ready and tested in the container (2 to 4 replicates per scenario); production
-run (8 scenarios × 500 replicates, 4 chains × 2000) to be submitted on Cannon.**
+Status (2026-11-23, Sijia): **passed: in all 8 scenarios both commensurate priors lie between the two fences
+(rejection rate and mean estimate). Run on Cannon, job 63277685, 8 scenarios × 500 replicates, 4 chains × 2000
+(4,000 post-warmup draws per fit).** Two findings to carry forward: the half-normal(0.5) prior inflates type I error to
+0.060 under adverse drift, and 96–100 % of commensurate fits have divergent transitions (2–8 % of their draws).
 
 ## Design
 
@@ -28,6 +30,44 @@ module load R/4.5.1-fasrc01 && export R_LIBS_USER=$HOME/apps/R/4.5.1
 Rscript summarise.R results actual.json      # prints the table and the check; copy actual.json back here
 ```
 
-## Result
+## Result (actual.json; rejection rate with Monte Carlo SE in brackets, 500 replicates per cell)
 
-Pending.
+Type I error (treated response 0.20 = control response):
+
+| driftOR of external controls | noborrow | half-Cauchy(2) | half-normal(0.5) | fullborrow |
+|---|---|---|---|---|
+| 1 (no drift) | 0.042 (0.009) | 0.028 (0.007) | 0.022 (0.007) | 0.022 (0.007) |
+| 1.5 | 0.038 (0.009) | 0.024 (0.007) | 0.008 (0.004) | 0.006 (0.003) |
+| 2 | 0.034 (0.008) | 0.016 (0.006) | 0.012 (0.005) | 0.002 (0.002) |
+| 1/1.5 | 0.044 (0.009) | 0.042 (0.009) | **0.060 (0.011)** | **0.090 (0.013)** |
+
+Power (treated response 0.35, true log-OR 0.767):
+
+| driftOR | noborrow | half-Cauchy(2) | half-normal(0.5) | fullborrow |
+|---|---|---|---|---|
+| 1 | 0.510 | 0.554 | 0.600 | 0.672 |
+| 1.5 | 0.534 | 0.512 | 0.456 | 0.422 |
+| 2 | 0.508 | 0.440 | 0.356 | 0.252 |
+| 1/1.5 | 0.572 | 0.654 | 0.770 | 0.858 |
+
+Mean posterior log-OR (null / alternative, no drift): noborrow 0.045 / 0.853, half-Cauchy 0.023 / 0.827, half-normal
+0.004 / 0.807, fullborrow -0.009 / 0.790. Under drift 2 (null) the estimates move from 0.084 (noborrow) through -0.024
+and -0.170 to -0.373 (fullborrow).
+
+Reading:
+
+- **Main check passed:** 16 of 16 (scenario × prior) cells have both the rejection rate and the mean between the
+  fences. The commensurate prior behaves as designed: it gains power when the external controls agree (0.554 / 0.600
+  vs 0.510) and moves toward noborrow as the drift grows. The half-Cauchy(2) prior stays closer to noborrow than the
+  half-normal(0.5) prior, i.e. it borrows less.
+- **Type I error under adverse drift** (external controls with lower response, driftOR 1/1.5): fullborrow 0.090,
+  half-normal(0.5) 0.060, half-Cauchy(2) 0.042, noborrow 0.044. The half-normal(0.5) setting of the package examples is
+  not robust to this drift; half-Cauchy(2) is.
+- **noborrow is itself above 0.025** (0.034–0.044; the four null cells together 0.040, MC SE 0.004), so the
+  expected.json rule "noborrow about 0.025" fails. This is the small-sample logistic model, not the borrowing: with
+  150 patients the posterior SD of the log-OR is smaller than its sampling SD (0.46 vs 0.51–0.52) and the estimate is
+  biased away from zero (0.853 vs 0.767). The same holds for every method fitted to these data, so it does not affect
+  the between-the-fences check.
+- **Divergent transitions in 96–100 % of commensurate fits:** mean per 4,000-draw fit 224–311 for half-normal(0.5)
+  (5.6–7.8 %) and 86–135 for half-Cauchy(2) (2.2–3.4 %); none for the fences. This confirms runs/3: the package's
+  centred parametrisation is not reliable, and its results should be reported with the divergence count.
