@@ -236,7 +236,7 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         try:
             plan = comparison_plan(dataset, register, dataset_dir, clinical_margin=options.get("clinical_margin"),
                                    overrides=options.get("overrides"), exclude=tuple(options.get("exclude", ())),
-                                   grids=options.get("grids"),
+                                   grids=options.get("grids"), decision_probability=options.get("decision_probability"),
                                    request_text=state.get("request") or COMPARE_ALL_REQUEST)
         except (ValueError, KeyError, TypeError) as exc:
             return {"status": "failed", "error": f"screening failed: {exc}",

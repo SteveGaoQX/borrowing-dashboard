@@ -1,0 +1,139 @@
+"""Studio dashboard rules (src/dynborrow/app/studio_support.py) and the analyst's decision cut-off in compare-all plans."""
+import json
+
+import pytest
+
+from dynborrow import EXAMPLES_DIR
+from dynborrow.agent.explain import Quotable
+from dynborrow.app import studio_support as S
+from dynborrow.register import MethodRegister
+from dynborrow.screening import assess_covariates, comparison_plan
+
+R = MethodRegister()
+
+
+def _ds(name):
+    p = EXAMPLES_DIR / "datasets" / f"{name}.json"
+    return json.loads(p.read_text()), p.parent
+
+
+def test_starting_set_follows_the_design_not_the_outcomes():
+    ds, _ = _ds("synthetic_pscl_balanced_v1")          # one historical study, patient-level covariates
+    avail = ["PP_FIXED", "NPP", "RMAP", "SAM", "PSCL", "PS_SAM", "COMMENSURATE", "DISCOUNT_PRIOR", "TEST_THEN_POOL"]
+    both = S.starting_set(avail, ds, "both")
+    assert set(both) == {"PS_SAM", "PSCL", "SAM", "NPP", "TEST_THEN_POOL"}      # one study: test-then-pool, not RMAP
+    assert set(S.starting_set(avail, ds, "adjust")) == {"PS_SAM", "PSCL"}
+    assert "PS_SAM" not in S.starting_set(avail, ds, "ignore")
+    conflict, _ = _ds("synthetic_conflict_v1")          # three historical studies: RMAP uses their spread
+    sug = S.starting_set(avail, conflict, None)
+    assert "RMAP" in sug and "TEST_THEN_POOL" not in sug and "PS_SAM" not in sug
+    surv, _ = _ds("synthetic_survival_v1")
+    assert set(S.starting_set(["PP_FIXED", "SURV_EXNEX"], surv, None)) == {"SURV_EXNEX"}
+    # the outcomes do not enter: the same design with other counts gives the same set
+    other = json.loads(json.dumps(conflict)); other["current"]["treatment"]["x"] = 1
+    assert S.starting_set(avail, other, None) == sug
+
+
+def test_covariate_question_and_mode_filter():
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    q = S.covariate_question(assess_covariates(ds, d))
+    assert q["default"] == "both" and "x3" in q["why"] and set(q["choices"]) == {"adjust", "ignore", "both"}
+    agg, d2 = _ds("synthetic_conflict_v1")
+    assert S.covariate_question(assess_covariates(agg, d2)) is None
+    assert S.keep_for_mode("PS_SAM", "ignore", R) is False and S.keep_for_mode("SAM", "ignore", R) is True
+    assert S.keep_for_mode("SAM", "adjust", R) is False and S.keep_for_mode("PSCL", "adjust", R) is True
+    assert S.keep_for_mode("NO_BORROW", "adjust", R) is True
+
+
+def test_typical_runtime_uses_the_endpoints_engine():
+    assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is True          # rstan: Rockfish from this Mac
+    assert S.typical_runtime("COMMENSURATE", R, "continuous")["remote"] is False     # quadrature, local
+    assert S.typical_runtime("SURV_EXNEX", R, "survival")["label"].endswith("cluster")
+    assert S.batch_seconds(["NO_BORROW", "FULL_POOL", "SAM"], R, endpoint="binary") == 2
+
+
+def test_run_options_exclude_unselected_and_override_only_selected():
+    opts = S.run_options(["NPP", "SAM", "PSCL"], ["SAM"], {"SAM": {"delta": 0.1}, "PSCL": {"total_borrow": 50}}, 0.99)
+    assert opts == {"exclude": ["NPP", "PSCL"], "overrides": {"SAM": {"delta": 0.1}}, "decision_probability": 0.99}
+    a = S.run_signature(["SAM", "NPP"], {"SAM": {"delta": 0.1}}, 0.975, "both")
+    assert a == S.run_signature(["NPP", "SAM"], {"SAM": {"delta": 0.1}}, 0.975, "both")
+    assert a != S.run_signature(["NPP", "SAM"], {"SAM": {"delta": 0.15}}, 0.975, "both")
+
+
+def test_comparison_plan_takes_the_analysts_cutoff():
+    ds, d = _ds("synthetic_conflict_v1")
+    plan = comparison_plan(ds, R, d, decision_probability=0.99)
+    assert all(r["probability"] == 0.99 for r in plan["decision_rules"] if r.get("probability") is not None)
+    assert not any(q.startswith("Decision rule") for q in plan["review_questions"])
+    default = comparison_plan(ds, R, d)
+    assert any(q.startswith("Decision rule") for q in default["review_questions"])
+    with pytest.raises(ValueError):
+        comparison_plan(ds, R, d, decision_probability=1.0)
+
+
+def test_verdicts_bayesian_and_frequentist():
+    plan = {"decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0,
+                                "probability": 0.975}]}
+    rows = [{"config_id": "sam", "method_id": "SAM", "status": "ok", "decision_probability": 0.98},
+            {"config_id": "ttp", "method_id": "TEST_THEN_POOL", "status": "ok", "decision_probability": None},
+            {"config_id": "pscl", "method_id": "PSCL", "status": "ok", "decision_probability": None},
+            {"config_id": "no_borrow", "method_id": "NO_BORROW", "status": "ok", "decision_probability": 0.96}]
+    results = [{"config_id": "ttp", "frequentist_decisions": [{"p_value": 0.038, "test": "one-sided Wald z-test"}]},
+               {"config_id": "pscl", "estimates": {"risk_difference": {"estimate": 0.12, "se": 0.05}}}]
+    v = {x["config_id"]: x for x in S.verdicts(rows, results, plan)}
+    assert v["sam"]["meets"] is True and v["sam"]["kind"] == "probability"
+    assert v["ttp"]["meets"] is False and v["ttp"]["value"] == 0.038                 # 0.038 > 0.025
+    assert v["pscl"]["kind"] == "p_value" and v["pscl"]["value"] == pytest.approx(0.0082, abs=1e-4) and v["pscl"]["meets"]
+    ro = S.readout(rows, list(v.values()), plan, R)
+    assert ro["n_meeting"] == 2 and ro["n_judged"] == 4
+    assert ro["headline"].startswith("2 of 4 methods meet") and "SAM prior" in ro["headline"]
+    assert ro["anchor_line"] == "Without borrowing the trial does not meet the rule."
+
+
+def test_rule_text_follows_direction():
+    ds, _ = _ds("rbest_crohn")
+    plan = comparison_plan(ds, R, EXAMPLES_DIR / "datasets")
+    assert S.rule_text(plan, ds) == "P(treatment mean lower than control) > 0.975"
+
+
+def test_check_actions_keeps_only_what_the_page_can_apply():
+    avail = ["NO_BORROW", "FULL_POOL", "SAM", "NPP"]
+    acts = [{"type": "select_methods", "method_ids": ["SAM", "MADE_UP", "NO_BORROW"], "label": ""},
+            {"type": "set_value", "method_id": "SAM", "param": "delta", "value": 0.1, "label": ""},
+            {"type": "set_value", "method_id": "SAM", "param": "robust_weight", "value": 0.1, "label": ""},
+            {"type": "open_method", "method_id": "RMAP", "label": ""},
+            {"type": "run", "label": "Run"}]
+    ok = S.check_actions(acts, avail, {"SAM": {"param": "delta"}})
+    assert [a["type"] for a in ok] == ["select_methods", "set_value"]
+    assert ok[0]["method_ids"] == ["SAM"]
+
+
+class _Box:
+    """The two things render_reply needs from an ExplanationToolbox."""
+    dataset = {"historical": [{"study_id": "H1"}]}
+
+    def quotable(self):
+        return {"configurations/sam/borrowing/comparison/prior_ess_elir":
+                Quotable("configurations/sam/borrowing/comparison/prior_ess_elir", "130 (ELIR definition)", 130.0, "ess",
+                         "elir", frozenset({"sam"}))}
+
+    def _configs(self):
+        return [("sam", "SAM")]
+
+
+def test_render_reply_fills_references_and_flags_other_typed_numbers():
+    ok = S.render_reply("SAM borrowed {{configurations/sam/borrowing/comparison/prior_ess_elir}} at delta 0.15.", _Box(), {0.15})
+    assert ok["verified"] and "130 (ELIR definition)" in ok["text"]
+    bad = S.render_reply("SAM borrowed about 131 patients.", _Box(), {0.15})
+    assert bad["verified"] is False and "131" in bad["unverified"]
+    assert S.render_reply("No results yet: delta 0.15.", None)["verified"] is None
+
+
+def test_analyst_values_and_hints():
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    vals = S.analyst_values(comparison_plan(ds, R, d), ds)
+    assert vals["SAM"]["param"] == "delta" and vals["PSCL"]["param"] == "total_borrow" and vals["PP_FIXED"]["param"] == "a0"
+    assert "percentage points" in vals["SAM"]["hint"] and "50" in vals["PSCL"]["hint"]
+    assert S.value_meaning("PP_FIXED", "a0", 0.17, ds) == "counts about 51 of the 300 historical controls"
+    assert S.check_value("SAM", "delta", 0.1, R, "binary") is None
+    assert S.check_value("SAM", "delta", 2.0, R, "binary") is not None

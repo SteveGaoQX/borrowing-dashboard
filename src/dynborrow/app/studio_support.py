@@ -1,0 +1,458 @@
+"""Plain-Python side of the Studio dashboard (app/studio.py): no Shiny here, so every rule is tested directly.
+
+- the method catalogue in plain words (standard names, one sentence on how each method borrows);
+- typical run times, so the page can say how long a method takes before it is run;
+- the covariate question asked up front, and which methods each answer keeps;
+- a suggested starting set of methods, from the design of the data only (endpoint, number of historical studies,
+  covariates), never from its outcomes;
+- the values an analyst must choose (a fixed discount, a clinical margin, a borrowing amount), with what they mean;
+- the plan options a selection maps to (screening.comparison_plan: exclude, overrides, decision cut-off);
+- the read-out of a comparison: which methods meet the decision rule, every number copied from the engine results;
+- the assistant: its instructions, the context it reads, the actions it may propose, and the check of its reply
+  (numbers about results must be references the program fills in, as in the explanation step).
+"""
+from __future__ import annotations
+
+import json
+import math
+from typing import Any
+
+from ..register import MethodRegister
+from ..screening import ANALYST_CHOICES, ANCHORS
+
+# ---------------------------------------------------------------------------------------------- method catalogue
+# Standard names (as the literature calls the methods) and one sentence on how each one borrows.
+METHOD_INFO: dict[str, dict[str, str]] = {
+    "NO_BORROW": {"name": "No borrowing", "short": "No borrowing",
+                  "how": "Uses only the current trial's controls. Every other method is read against it."},
+    "FULL_POOL": {"name": "Full pooling", "short": "Full pooling",
+                  "how": "Counts every historical control as if it were in the current trial: the most any method can borrow."},
+    "PP_FIXED": {"name": "Power prior (fixed a0)", "short": "Power prior",
+                 "how": "Discounts the historical data by a fixed factor a0 that you choose. It does not react when the "
+                        "historical and current controls disagree."},
+    "NPP": {"name": "Normalized power prior", "short": "NPP",
+            "how": "Learns the discount factor a0 from how well the historical and current controls agree."},
+    "RMAP": {"name": "Robust MAP prior", "short": "Robust MAP",
+             "how": "A meta-analysis of the historical studies predicts the current control; a vague component takes over "
+                    "when the current controls disagree with that prediction."},
+    "SAM": {"name": "SAM prior", "short": "SAM",
+            "how": "Mixes the historical information with a vague prior. The mix comes from a test of whether the two sets "
+                   "of controls differ by more than a clinical margin δ."},
+    "COMMENSURATE": {"name": "Commensurate prior", "short": "Commensurate",
+                     "how": "Pulls the current control towards the historical one; how strongly is learned from how close "
+                            "the two are."},
+    "DISCOUNT_PRIOR": {"name": "Bayesian discount prior", "short": "Discount prior",
+                       "how": "Turns the probability that the two sets of controls agree into a borrowing weight through "
+                              "a discount curve."},
+    "TEST_THEN_POOL": {"name": "Test-then-pool", "short": "Test-then-pool",
+                       "how": "Tests whether the two sets of controls are equal: pools them if the test does not reject, "
+                              "otherwise uses the current trial only. Frequentist."},
+    "PSCL": {"name": "Propensity-score composite likelihood (PSCL)", "short": "PSCL",
+             "how": "Groups patients into propensity-score strata and borrows a fixed number of external patients' worth "
+                    "of information, more where the two populations overlap. Frequentist."},
+    "PS_SAM": {"name": "PS-SAM prior", "short": "PS-SAM",
+               "how": "The SAM prior built from external controls re-weighted by propensity score to resemble the "
+                      "current patients."},
+    "ADJ_REG": {"name": "Covariate-adjusted regression", "short": "Adjusted regression",
+                "how": "Regression on the covariates with the external controls included, averaged over the current "
+                       "trial's patients. A frequentist benchmark."},
+    "SURV_EXNEX": {"name": "Survival EXNEX", "short": "EXNEX",
+                   "how": "For each time interval, the control hazard is exchangeable with the history with some "
+                          "probability and estimated from the current trial alone otherwise."},
+}
+
+FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG"}
+
+
+def method_name(method_id: str, register: MethodRegister | None = None) -> str:
+    if method_id in METHOD_INFO:
+        return METHOD_INFO[method_id]["name"]
+    try:
+        return (register or MethodRegister()).get(method_id).name
+    except Exception:
+        return method_id
+
+
+def method_how(method_id: str) -> str:
+    return METHOD_INFO.get(method_id, {}).get("how", "")
+
+
+# ---------------------------------------------------------------------------------------------- run times
+# Typical wall-clock time of one fit, measured on this MacBook on 2026-11-23 (runs/compare_all/*/record.json,
+# provenance.runtime_s): the analytic and quadrature engines take about 2 seconds each (four run side by side), RMAP and
+# the propensity-score methods about 3; COMMENSURATE (rstan) runs on Rockfish in about 10 seconds, SURV_EXNEX (JAGS) on
+# Rockfish in about a minute and a half. Rockfish times exclude any wait in the cluster's queue.
+TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_SAM": 3, "ADJ_REG": 3, "COMMENSURATE": 10, "SURV_EXNEX": 90}
+
+
+def _default_engine(method_id: str, register: MethodRegister, endpoint: str | None) -> str | None:
+    """The engine a method runs with by default on this endpoint (continuous COMMENSURATE: quadrature, not rstan)."""
+    try:
+        return register.validate_params(method_id, {}, endpoint).get("engine")
+    except Exception:
+        return None
+
+
+def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | None = None) -> dict[str, Any]:
+    """{'seconds', 'label', 'remote'}: how long one fit usually takes and whether it runs on the cluster."""
+    engine = _default_engine(method_id, register, endpoint)
+    try:
+        site = register.get(method_id).site_for(engine)
+    except Exception:
+        site = "local"
+    seconds = TYPICAL_SECONDS.get(method_id, 2)
+    if method_id == "COMMENSURATE" and site == "local":
+        seconds = 2
+    remote = site == "rockfish"
+    if seconds < 60:
+        label = f"≈{seconds} s"
+    else:
+        label = f"≈{seconds / 60:.1f} min".replace(".0 min", " min")
+    if remote:
+        label += " · cluster"
+    return {"seconds": seconds, "label": label, "remote": remote}
+
+
+def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int = 4, endpoint: str | None = None) -> int:
+    """Rough time of one run of these methods (local fits in parallel batches, cluster fits in parallel with them)."""
+    rts = [typical_runtime(m, register, endpoint) for m in method_ids]
+    local = [r["seconds"] for r in rts if not r["remote"]]
+    remote = [r["seconds"] for r in rts if r["remote"]]
+    t_local = sum(sorted(local, reverse=True)[i] for i in range(0, len(local), max(workers, 1))) if local else 0
+    return int(max(t_local, max(remote) if remote else 0))
+
+
+# ---------------------------------------------------------------------------------------------- covariates
+COVARIATE_MODES = {"adjust": "Adjust", "ignore": "Don't adjust", "both": "Compare both"}
+
+
+def covariate_question(cov: dict | None) -> dict | None:
+    """The covariate question asked before any method is chosen, or None when the data have no patient-level covariates.
+    Default answer: compare both when the external controls differ from the current trial on a covariate, otherwise
+    don't adjust."""
+    if not cov or not cov.get("participant_level_available") or not cov.get("covariates"):
+        return None
+    verdict = cov.get("verdict")
+    worst = max(cov.get("balance") or [], key=lambda b: abs(b.get("smd") or 0), default=None)
+    if worst and verdict in ("moderate", "substantial"):
+        why = (f"The external controls differ from the current trial on {worst['covariate']} "
+               f"(standardized difference {abs(worst['smd']):.2f}; {verdict} imbalance).")
+    elif verdict == "negligible":
+        why = "The external controls and the current trial look alike on every recorded covariate."
+    else:
+        why = cov.get("summary") or ""
+    return {"covariates": list(cov["covariates"]), "verdict": verdict, "why": why,
+            "default": "both" if verdict in ("moderate", "substantial") else "ignore", "choices": COVARIATE_MODES}
+
+
+def uses_covariates(register: MethodRegister, method_id: str) -> bool:
+    return register.get(method_id).data_requirements.get("participant_level") is True
+
+
+def keep_for_mode(method_id: str, mode: str | None, register: MethodRegister) -> bool:
+    """Whether a method belongs to the list under the analyst's covariate answer (anchors always do)."""
+    if method_id in ANCHORS or mode in (None, "both"):
+        return True
+    cov = uses_covariates(register, method_id)
+    return cov if mode == "adjust" else not cov
+
+
+# ---------------------------------------------------------------------------------------------- starting set
+def starting_set(available: list[str], dataset: dict, mode: str | None) -> dict[str, str]:
+    """Suggested methods (method_id -> why), from the design of the data only: endpoint, number of historical studies
+    and the covariate answer. The anchors are always run and are not listed here."""
+    endpoint = dataset["endpoint"]["type"]
+    n_hist = len(dataset.get("historical") or [])
+    out: dict[str, str] = {}
+
+    def add(mid: str, why: str):
+        if mid in available:
+            out[mid] = why
+
+    if endpoint == "survival":
+        add("SURV_EXNEX", "built for time-to-event data: borrows interval by interval")
+        return out
+    if mode in ("adjust", "both"):
+        add("PS_SAM", "adjusts the external controls for the covariate differences, then borrows adaptively")
+        add("PSCL", "adjusts by propensity-score strata; you cap how much it borrows")
+    if mode != "adjust":
+        add("SAM", "adapts to disagreement between the two sets of controls through a clinical margin")
+        add("NPP", "learns how much to borrow from the data; no value to choose")
+        if n_hist >= 2:
+            add("RMAP", f"uses the spread between the {n_hist} historical studies")
+        else:
+            add("TEST_THEN_POOL", "a simple, familiar comparator: pools only if a test finds no difference")
+    return out
+
+
+def caution(method_id: str, dataset: dict) -> str | None:
+    """A one-line caution shown under a method in the list, when the data make it a weaker choice."""
+    n_hist = len(dataset.get("historical") or [])
+    if method_id == "RMAP" and n_hist == 1:
+        return "One historical study: the between-study spread comes from its prior."
+    if method_id == "PP_FIXED":
+        return "Borrows the same amount whatever the data show."
+    if method_id == "FULL_POOL":
+        return "Ignores any difference between the two sets of controls."
+    return None
+
+
+# ---------------------------------------------------------------------------------------------- analyst values
+def value_hint(method_id: str, param: str, dataset: dict) -> str:
+    endpoint = dataset["endpoint"]["type"]
+    name = dataset["endpoint"].get("name", "outcome")
+    n_hist = sum(h.get("n") or 0 for h in dataset.get("historical") or [])
+    n_c = (dataset.get("current") or {}).get("control", {}).get("n")
+    if param == "a0":
+        return f"0 = ignore the history, 1 = count it fully ({n_hist} historical controls)." if n_hist else \
+            "0 = ignore the history, 1 = count it fully."
+    if param == "delta":
+        if endpoint == "binary":
+            return "Smallest difference in the control response rate that matters clinically (0.10 = 10 percentage points)."
+        return f"Smallest difference in the control mean that matters clinically, in units of {name}."
+    if param == "total_borrow":
+        return (f"How many external patients' worth of information to borrow at most (the current control arm has {n_c})."
+                if n_c else "How many external patients' worth of information to borrow at most.")
+    return ""
+
+
+def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str | None:
+    """A live reading of the chosen value, e.g. a0 = 0.17 -> 'about 51 of the 300 historical controls'."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    n_hist = sum(h.get("n") or 0 for h in dataset.get("historical") or [])
+    if param == "a0" and n_hist and 0 <= value <= 1:
+        return f"counts about {round(value * n_hist)} of the {n_hist} historical controls"
+    if param == "delta" and dataset["endpoint"]["type"] == "binary" and 0 < value <= 1:
+        return f"{value * 100:.0f} percentage points"
+    return None
+
+
+def analyst_values(plan: dict, dataset: dict) -> dict[str, dict[str, Any]]:
+    """method_id -> {param, value, label, hint}: the values an analyst must choose, prefilled with the platform's example
+    value from the compare-all plan (screening.ANALYST_CHOICES)."""
+    out = {}
+    for c in plan.get("configurations", []):
+        mid = c["method_id"]
+        if mid in ANALYST_CHOICES and mid not in out:
+            param, label = ANALYST_CHOICES[mid]
+            out[mid] = {"param": param, "value": (c.get("params") or {}).get(param), "label": label,
+                        "hint": value_hint(mid, param, dataset)}
+    return out
+
+
+def check_value(method_id: str, param: str, value: Any, register: MethodRegister, endpoint: str) -> str | None:
+    """None when the register accepts the value, else the problem in one sentence."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return "Enter a value."
+    try:
+        register.validate_params(method_id, {param: value}, endpoint)
+    except Exception as e:  # the register's schema message
+        return str(e).split("\n")[0][:200]
+    return None
+
+
+# ---------------------------------------------------------------------------------------------- run options
+def run_options(available: list[str], selected: list[str], values: dict[str, dict], decision_probability: float) -> dict:
+    """compare-all screen options for one run: every available non-anchor method that is not selected is excluded;
+    the analyst's values become overrides; the decision cut-off is the analyst's."""
+    exclude = [m for m in available if m not in ANCHORS and m not in selected]
+    overrides = {m: dict(v) for m, v in values.items() if m in selected and v}
+    return {"exclude": exclude, "overrides": overrides, "decision_probability": float(decision_probability)}
+
+
+def run_signature(selected: list[str], values: dict[str, dict], decision_probability: float, mode: str | None) -> str:
+    """Identifies what a run was asked for, so the page can say when the results are out of date."""
+    return json.dumps({"sel": sorted(selected), "val": {m: values.get(m) for m in sorted(selected) if values.get(m)},
+                       "p": round(float(decision_probability), 6), "mode": mode}, sort_keys=True, default=str)
+
+
+# ---------------------------------------------------------------------------------------------- read-out
+def _norm_cdf(z: float) -> float:
+    return 0.5 * (1 + math.erf(z / math.sqrt(2)))
+
+
+def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | None]:
+    """One-sided p-value of a frequentist result for the plan's decision rule: the engine's own test when it reports
+    one, else computed from the estimate and its standard error (Wald). (p, how) or (None, None)."""
+    for d in result.get("frequentist_decisions") or []:
+        if d.get("p_value") is not None:
+            return float(d["p_value"]), d.get("test") or "engine test"
+    if not rule:
+        return None, None
+    est = (result.get("estimates") or {}).get(rule.get("quantity")) or {}
+    point = est.get("estimate", est.get("mean"))
+    se = est.get("se")
+    if point is None or not se or se <= 0:
+        return None, None
+    z = (float(point) - float(rule.get("threshold", 0))) / float(se)
+    p = 1 - _norm_cdf(z) if rule.get("direction") == "greater" else _norm_cdf(z)
+    return p, "one-sided Wald test from the estimate and its standard error"
+
+
+def verdicts(rows: list[dict], results: list[dict], plan: dict) -> list[dict]:
+    """Per executed configuration: does it meet the decision rule? Bayesian: P(benefit) above the cut-off.
+    Frequentist: one-sided p below 1 - cut-off. Numbers copied from the engine results (p computed when the engine gives
+    an estimate and SE but no test)."""
+    rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
+    cut = rule.get("probability") if rule else None
+    by_id = {r["config_id"]: r for r in results}
+    out = []
+    for row in rows:
+        v = {"config_id": row["config_id"], "method_id": row["method_id"], "status": row["status"], "kind": None,
+             "value": None, "meets": None, "how": None}
+        if row["status"] == "ok" and cut is not None:
+            if row.get("decision_probability") is not None:
+                v.update(kind="probability", value=float(row["decision_probability"]),
+                         meets=float(row["decision_probability"]) > cut)
+            else:
+                p, how = frequentist_p(by_id.get(row["config_id"], {}), rule)
+                if p is not None:
+                    v.update(kind="p_value", value=p, meets=p < 1 - cut, how=how)
+        out.append(v)
+    return out
+
+
+def readout(rows: list[dict], verdict_rows: list[dict], plan: dict, register: MethodRegister | None = None) -> dict:
+    """The headline of a comparison: how many methods meet the rule, which ones, and where the two anchors stand."""
+    rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
+    base = [v for v, r in zip(verdict_rows, rows) if not r.get("base_config_id")]
+    judged = [v for v in base if v["meets"] is not None]
+    meeting = [v for v in judged if v["meets"]]
+    anchors = {v["method_id"]: v for v in base if v["method_id"] in ANCHORS}
+    names = [method_name(v["method_id"], register) for v in meeting if v["method_id"] not in ANCHORS]
+    failed = [v for v in base if v["status"] != "ok"]
+    if not judged:
+        headline = "No configuration could be judged against the decision rule."
+    elif not meeting:
+        headline = f"None of the {len(judged)} methods meets the decision rule."
+    else:
+        headline = f"{len(meeting)} of {len(judged)} methods meet the decision rule"
+        headline += (": " + ", ".join(names) + "." if names else ".")
+    nb = anchors.get("NO_BORROW")
+    anchor_line = None
+    if nb and nb["meets"] is not None:
+        anchor_line = ("Without borrowing the trial already meets the rule." if nb["meets"]
+                       else "Without borrowing the trial does not meet the rule.")
+    return {"headline": headline, "anchor_line": anchor_line, "n_judged": len(judged), "n_meeting": len(meeting),
+            "failed": [v["config_id"] for v in failed], "cut": rule.get("probability") if rule else None}
+
+
+def rule_text(plan: dict, dataset: dict) -> str:
+    """The decision rule in words, e.g. 'P(treatment response rate higher than control) > 0.975'."""
+    rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
+    if not rule:
+        return "no decision rule"
+    endpoint = dataset["endpoint"]["type"]
+    better = "higher" if rule.get("direction") == "greater" else "lower"
+    what = {"binary": "response rate", "continuous": "mean", "survival": "restricted mean survival time"}.get(endpoint, "outcome")
+    return f"P(treatment {what} {better} than control) > {rule['probability']:g}"
+
+
+# ---------------------------------------------------------------------------------------------- assistant
+ASSISTANT_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["reply", "actions"],
+    "properties": {
+        "reply": {"type": "string", "description": "Answer to the analyst, short Markdown. A number from the results is "
+                                                   "written as {{path}}; never type it."},
+        "actions": {
+            "type": "array",
+            "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["type", "method_ids", "method_id", "param", "value", "label"],
+                "properties": {
+                    "type": {"type": "string", "enum": ["select_methods", "open_method", "set_value", "show_comparison"]},
+                    "method_ids": {"type": "array", "items": {"type": "string"}},
+                    "method_id": {"type": "string"},
+                    "param": {"type": "string"},
+                    "value": {"type": ["number", "null"]},
+                    "label": {"type": "string", "description": "Button text, at most 6 words"},
+                },
+            },
+        },
+    },
+}
+
+ASSISTANT_INSTRUCTIONS = """You are the assistant inside a dashboard for borrowing historical controls in a clinical trial.
+The analyst sees: their data, a list of methods on the left (some ticked), and the results of the last run.
+
+Answer the analyst's message in plain words, briefly (at most about 120 words), as a statistician colleague would.
+- Use only the context below. If something is not in it, say so.
+- Numbers from the results: write {{path}} (the path of the number in `results`, keys joined by '/', list items by their
+  config_id), never type them. The program fills them in. Numbers that are not results (a parameter value the analyst
+  may choose, a probability cut-off) may be typed.
+- Recommending methods: base it on the design of the data (endpoint, number of historical studies, covariates, the
+  analyst's covariate answer), never on which method gives the more favourable result.
+- You cannot run anything. Running needs the analyst to press Run. You may propose up to four actions as buttons:
+  select_methods (method_ids = the methods to tick; anchors are always run), open_method (method_id), set_value
+  (method_id, param, value: only for the values listed under `values_to_choose`), show_comparison.
+  Fill every field of an action; use "" or [] or null for the fields an action does not use.
+- If the question is about what a parameter does, use `parameter_guide`.
+"""
+
+
+def assistant_context(*, dataset: dict, question: dict | None, mode: str | None, methods: list[dict],
+                      values: dict[str, dict], decision_rule: str, guide: list[dict] | None,
+                      facts: dict | None, history: list[dict]) -> dict:
+    """What the assistant reads: compact and free of patient-level data."""
+    cur = dataset.get("current") or {}
+    return {
+        "data": {"endpoint": dataset["endpoint"], "current_trial": cur,
+                 "historical_studies": [{k: h.get(k) for k in ("study_id", "n", "x", "mean", "sd") if k in h}
+                                        for h in dataset.get("historical") or []],
+                 "covariates": (question or {}).get("covariates"), "covariate_balance": (question or {}).get("why"),
+                 "covariate_answer": mode},
+        "decision_rule": decision_rule,
+        "methods": methods,
+        "values_to_choose": values,
+        "parameter_guide": guide or [],
+        "results": facts,
+        "conversation": history[-8:],
+    }
+
+
+def check_actions(actions: list[dict], available: list[str], values: dict[str, dict]) -> list[dict]:
+    """Keep the actions the page can apply: known methods, and set_value only for a value the analyst chooses."""
+    ok = []
+    for a in actions or []:
+        t = a.get("type")
+        if t == "select_methods":
+            ids = [m for m in a.get("method_ids") or [] if m in available and m not in ANCHORS]
+            if ids:
+                ok.append({"type": t, "method_ids": ids, "label": a.get("label") or "Select these methods"})
+        elif t == "open_method" and a.get("method_id") in available:
+            ok.append({"type": t, "method_id": a["method_id"], "label": a.get("label") or "Open"})
+        elif t == "set_value" and a.get("method_id") in values and a.get("param") == values[a["method_id"]]["param"] \
+                and isinstance(a.get("value"), (int, float)) and not isinstance(a.get("value"), bool):
+            ok.append({"type": t, "method_id": a["method_id"], "param": a["param"], "value": a["value"],
+                       "label": a.get("label") or f"Set {a['param']} = {a['value']:g}"})
+        elif t == "show_comparison":
+            ok.append({"type": t, "label": a.get("label") or "Show the comparison"})
+    return ok[:4]
+
+
+def _as_number(token: str) -> float | None:
+    try:
+        return float(token.replace("−", "-").rstrip("%").strip())
+    except ValueError:
+        return None
+
+
+def render_reply(text: str, box, allowed_numbers: set[float] | None = None) -> dict:
+    """Fill the {{references}} of a reply from the results (agent.explain.render_explanation). A typed number is
+    accepted only when it is one the analyst chooses (a parameter value, the cut-off: `allowed_numbers`); any other typed
+    number, an unknown reference or a number placed next to another method is listed as unverified. Without results the
+    text is returned as written. Returns {'text', 'verified', 'unverified'}."""
+    if box is None:
+        return {"text": text, "verified": None, "unverified": []}
+    from ..agent.explain import render_explanation
+    study_ids = tuple(h.get("study_id") for h in box.dataset.get("historical") or [] if h.get("study_id"))
+    out = render_explanation(text, box.quotable(), box._configs(), identifiers=study_ids)
+    allowed = {round(x, 9) for x in (allowed_numbers or set())}
+    problems = [p for p in out["problems"]
+                if not (p["kind"] == "typed_number" and (n := _as_number(p["token"])) is not None
+                        and (round(n, 9) in allowed or round(n / 100, 9) in allowed and p["token"].endswith("%")))]
+    unverified = list(dict.fromkeys(p["token"] for p in problems))
+    return {"text": out["text"], "verified": not problems, "unverified": unverified}
