@@ -1,0 +1,1 @@
+data 20261019 (the runs/2 generator, binary outcome only); psBayesborrow Stan seed 401; psborrow2 seeds 501 (b = 0.125) and 502 (b = 2)

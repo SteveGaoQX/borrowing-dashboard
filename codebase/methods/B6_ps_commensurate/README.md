@@ -64,11 +64,25 @@ produced divergent transitions in the commensurate fits (24 and 3 binary, 27 sur
 | survival | covered: psborrow2 Exp / Weibull PH / PWE (Rockfish), psBayesborrow Weibull PH (here), BayesFBHborrow PWE |
 | count | none in any package |
 
+## Validation runs (2026-11-23, Sijia; details in runs/README.md and runs/<k>/CHECK.md)
+
+- runs/1: psBayesborrow ↔ psborrow2 on the same binary data. In the binary model the two packages fit the same
+  likelihood (only the control intercepts are linked, covariate coefficients shared); they differ in the scale of the
+  borrowing prior (SD vs precision) and in how PS enters. Aligned by importance reweighting (half-Cauchy(1) on σ →
+  Gamma(0.5, b) on 1/σ²): posterior mean and SD agree within 2 MCSE for b = 0.125 and b = 2.
+- runs/2: noborrow / fullborrow within 0.1 MLE-SE of glm / lm / survreg (binary, continuous, survival).
+- runs/3: τ → large matches the separate-intercept MLE; τ → 0 cannot be sampled reliably (10–17 % divergent draws,
+  seed-dependent posterior): psBayesborrow's centred parametrisation, no adapt_delta.
+- runs/4: 8 drift scenarios × 500 replicates (Cannon): both commensurate priors lie between the fences in 16/16 cells;
+  half-normal(0.5) type I error 0.060 under adverse drift; divergent transitions in 96–100 % of borrowing fits.
+- runs/5: psborrow2's PS-weighting vignette (IPTW weights, exponential and Weibull PH) reproduced, 99/99 printed numbers.
+
+CmdStan 2.36.0 runs in Claude's cloud workspace and on Cannon, so psborrow2 is no longer Rockfish-only.
+
 ## TODOs
 
-- Run psborrow2's PS-weighting route (`create_data_matrix(..., weight_var =)` + `borrowing_hierarchical_commensurate`)
-  on Rockfish on the smoke-test data; write a second smoke script or extend this one behind a CmdStan check.
-- Build the one aligned configuration psBayesborrow ↔ psborrow2 (binary, intercept-only covariates or identical
-  covariates, half-normal on τ with the SD ↔ precision transform made explicit) and compare within MCSE.
-- Reconcile with the A4 COMMENSURATE engine (rstan, τ as precision on the control baseline) — B6 = A4 + PS stage?
+- Run psborrow2's PS-weighting route on the smoke-test data (runs/1 used the same data without weights).
+- Continuous and survival: an aligned psBayesborrow ↔ psborrow2 comparison as in runs/1 (borrowing regime unchecked).
+- Platform engine: use a non-centred parametrisation (A4 COMMENSURATE engine + PS stage, or psborrow2), not
+  psBayesborrow as is; report divergences and R-hat in every fit.
 - Update `methods.yaml` PS_COMMENSURATE (endpoints, engines) once an engine exists.
