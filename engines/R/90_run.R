@@ -17,7 +17,7 @@ check_continuous_engine <- function(method_id, params) {
 }
 # Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
 # survival data only.
-SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP")
+SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "EB_PP")
 SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX")
 
 check_survival_engine <- function(method_id, params) {
@@ -57,6 +57,7 @@ run_configuration <- function(envelope, dataset) {
           stop("unknown engine for NPP")),
         RMAP = engine_rmap_rbest(dataset, params, est, exec, rules),
         SURV_EXNEX = engine_surv_exnex(dataset, params, est, exec, rules),
+        EB_PP = engine_eb_pp_survival(dataset, params, est, exec, rules),
         SAM = engine_sam_samprior(dataset, params, est, exec, rules),
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
         PS_SAM = engine_ps_sam(dataset, params, est, exec, rules),

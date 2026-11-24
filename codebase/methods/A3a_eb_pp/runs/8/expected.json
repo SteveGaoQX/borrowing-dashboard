@@ -1,0 +1,5 @@
+{
+  "estimand": "RMST(treatment)-RMST(control) at 10",
+  "truth": "analytic exponential RMST difference",
+  "acceptance": "finite estimates and 5000 or more replicates for the full run; OC are reported without assuming nominal error control"
+}

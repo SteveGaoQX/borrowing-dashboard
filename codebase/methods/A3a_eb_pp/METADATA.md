@@ -47,3 +47,7 @@ Gaussian-copula correlated prior).
 - Nikolakopoulos S, van der Tweel I, Roes KCB (2018). *Biometrics* 74:874–880.
 - Ibrahim JG, Chen MH, Sinha D (2003). On optimality properties of the power prior. *JASA* 98:204–213 (guide value).
 - Box GEP (1980). Sampling and Bayes' inference in scientific modelling and robustness. *JRSS A* 143:383–430.
+
+## Survival extension
+
+The in-house Gamma-PWE engine uses a proper independent Gamma prior per interval and discounts historical events and exposure. One discount per study is shared across intervals for Combined; Pooled uses a common discount. It conditions on fitted discounts and assumes independent censoring, common prespecified intervals, and no covariates. Log HR is a proportional-hazards working model.

@@ -1,0 +1,51 @@
+{
+  "checked_at_utc": "2026-11-08T00:14:37.823281+00:00",
+  "environment": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.13",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "pytest": "9.2.0",
+    "R": "4.5.2"
+  },
+  "focused_r": {
+    "passed_assertions": 544,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_A3a_reference_assertions": 236,
+    "filter": "eb-pp|survival-npp|^survival$|normal-exact|pp-fixed-analytic|validate-and-run"
+  },
+  "python_integration": {
+    "command": "python -m pytest -q tests/test_eb_pp_survival.py",
+    "passed": 3,
+    "failed": 0,
+    "allow_pending": true
+  },
+  "full_python": {
+    "command": "python -m pytest -q tests",
+    "passed": 172,
+    "failed": 2,
+    "failures": [
+      "test_collect_add_merges_replicate_scores",
+      "test_collecting_results_without_scores_removes_older_scores"
+    ],
+    "reason": "Unchanged collect_oc.py requires bash, unavailable on the Windows test PATH."
+  },
+  "full_r": {
+    "status": "stopped",
+    "reason": "Extended suite remained in the existing unrelated MAP-cache simulation test after over 10 CPU minutes; focused relevant suite completed successfully."
+  },
+  "lint": {
+    "new_python_test": "passed",
+    "git_diff_check": "passed"
+  },
+  "source_fingerprints_at_review": {
+    "codebase/methods/A3a_eb_pp/normal_eb_stable.R": "9805fb0b4c87d147b9598f49ed7082f6bf6171d18be6e92f59b6e6468f65f3a4",
+    "codebase/methods/A3a_eb_pp/run_validation.R": "4f9c8fd9b4d0ed4b3c77708cba0a4187614efaccd38eaae3aa7b82c8d2f40170",
+    "engines/R/29_engine_eb_pp_survival.R": "58cf2fdcbcf964a349eb37e7ef5191c30be62cb531015aef265c035d360a112a",
+    "engines/tests/testthat/test-eb-pp-continuous.R": "312410f8a0b3bbd44a0de1e3e624e57823dde233c5e01763efdbc859853ff23d",
+    "engines/tests/testthat/test-eb-pp-survival.R": "548c100e447ef6b5d6b7a3a05ce58f334e61b7046e6cc73d806d8b59f8e6a54d",
+    "tests/test_eb_pp_survival.py": "ffe1cb7e4b71da1494aa3f32f9dc4e4c37030490671de30e67685c815a6590c7"
+  }
+}

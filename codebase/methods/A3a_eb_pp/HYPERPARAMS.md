@@ -24,3 +24,7 @@ Paper checks: `binom.PP.EB(49, 193, X = 61, N = 302)`, `binom.PP.EB(62, 91, X = 
 `binom.PP.EB` / `binom.PP.EB.Sep` with x = (50, 47, 70), n = (88, 67, 111), X = 18, N = 34 and x = (13, 15),
 n = (88, 122), X = 7, N = 34. Reference optimizers: `optimize(tol = 1e-10)`; multistart `optim(L-BFGS-B)` from the
 3^H grid {0.05, 0.5, 0.95}^H. Seed 20261019 (nothing in the test is random).
+
+## Survival extension
+
+`engine = marginal_mle`; `weight_mode = combined` (default, study-specific discounts) or `pooled` (one common discount); `grid_size = 257` (65?4097). The estimand supplies proper positive Gamma shape and rate. Discounts are fitted using current control data only.

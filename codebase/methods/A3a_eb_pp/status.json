@@ -5,7 +5,8 @@
   "name": "Empirical-Bayes power prior",
   "endpoints_in_scope": [
     "binary",
-    "continuous"
+    "continuous",
+    "survival"
   ],
   "codebase_links": [
     {
@@ -43,13 +44,13 @@
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上运行 Rscript codebase/methods/A3a_eb_pp/smoke_test.R，冒烟测试（在一个小例子上把代码跑通）结果为 ok，用的是 StudyPrior 0.0.16（依赖的 optimr 2019-12.16 取自 CRAN 存档，另有 BB 2019.10.1、VGAM 1.1.14）。小例子是历史 20/80、当前对照 13/30、治疗组 18/30、Beta(1,1) 初始先验：delta_hat（δ̂，数据估出的折扣）= 0.0803，独立的 optimize() 参考值也是 0.0803，给定 δ̂ 时 P(p_t>p_c) = 0.9445。论文算例方面，Gravestock & Held 2017 的两个例子得到 0.441（论文 0.44）和 1.000（论文 1），2019 年论文 Table 1 的治愈率（cure）部分和论文的差别是 Separate 0.00083165、Combined 0、Pooled 0.00145863，都在两位小数上一致。死亡率（mortality）部分的数值都能复现，但和 arXiv 版表格相比两个研究的标签是对调的，后来核对的期刊正式版没有这个问题（见备注）。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "整体状态是 partially validated，意思是只有部分终点有记录在案的核对。binary 是 validated (check)：smoke_result.json 记录了 StudyPrior 复现论文算例的结果，Gravestock & Held 2017 第 3 节的两个例子 δ̂ 为 0.441（论文 0.44）和 1（论文 1），2019 年 Table 1 的治愈率部分 Separate、Combined、Pooled 三种做法都在两位小数上一致，δ̂ 和独立优化器的差在 1e-3 以内。2019 年 Table 1 的死亡率部分在 arXiv 版里两行研究对调了，2026-10-19 核对的期刊正式版 Table 1（papers/09b_…_journal.pdf）和 StudyPrior 一致、不需要对调（Kollef：Separate 1.00、Combined 1.00；Freire：0.22、0.00）。不过这些都还不是正式的验证运行（原文“None formal yet”，即还没有 runs/<k>/ 文件夹），而且方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）要求的 OC（operating characteristics，即一类错误、power 等模拟性质）验证还没跑。continuous 是 not run（有代码但没跑过）：StudyPrior 有 normal.PP.EB。survival 是 no code（任何地方都没有代码）。",
+  "validation_evidence": "整体状态是 partially validated，意思是只有部分终点有记录在案的核对。binary 是 validated (check)：smoke_result.json 记录了 StudyPrior 复现论文算例的结果，Gravestock & Held 2017 第 3 节的两个例子 δ̂ 为 0.441（论文 0.44）和 1（论文 1），2019 年 Table 1 的治愈率部分 Separate、Combined、Pooled 三种做法都在两位小数上一致，δ̂ 和独立优化器的差在 1e-3 以内。2019 年 Table 1 的死亡率部分在 arXiv 版里两行研究对调了，2026-10-19 核对的期刊正式版 Table 1（papers/09b_…_journal.pdf）和 StudyPrior 一致、不需要对调（Kollef：Separate 1.00、Combined 1.00；Freire：0.22、0.00）。不过这些都还不是正式的验证运行（原文“None formal yet”，即还没有 runs/<k>/ 文件夹），而且方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）要求的 OC（operating characteristics，即一类错误、power 等模拟性质）验证还没跑。continuous 是 not run（有代码但没跑过）：StudyPrior 有 normal.PP.EB。survival 是 no code（任何地方都没有代码）。 Survival: in-house Gamma-PWE extension checked against direct integration and independent optimization; censored operating characteristics recorded in runs/7 and runs/8.",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "平台还没有 binary 引擎（engine，即平台里调用这个方法的 R 代码）。这个方法在方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里是 EB_PP，状态 validation_pending（待验证），所以 dashboard 上还不能用。缺的是 OC（operating characteristics，即一类错误、power 等模拟性质）验证：目前只核对了论文里的算例，还没有复现论文的模拟研究。",
     "continuous": "论文（Gravestock & Held 2017 附录 A）给出了已知方差正态情形的闭式解，但现成代码只有 StudyPrior 的 normal.PP.EB（输入是已知标准误，用数值优化求 δ̂），平台也没有 continuous 引擎（engine，即平台里调用这个方法的 R 代码）。normal.PP.EB 在 A3b 的冒烟测试里作为交叉核对跑过一个例子（和 A3b 那一行的方法 PDCCPP 取 z = 1 的结果一致到 5e-7），但 A3a 这一行的 continuous 本身仍记为 not run。",
-    "survival": "不适用：两篇论文都没有定义 survival 版本，任何地方也没有代码。原记录把它列为可选的研究扩展，目前没有对应待办。",
+    "survival": "In-house Gamma-PWE survival extension is available in development mode pending review; posterior conditions on fitted discounts, assumes independent censoring, and does not support covariates.",
     "count": "（不在第一版范围内）没有论文定义，也没有代码，原记录列为研究扩展。README.md 注明 Poisson-Gamma 的边际似然是解析的，但没有论文。"
   },
   "todos": {
@@ -66,13 +67,13 @@
       "把 runs/README.md 里拟定的 5 项复现运行做成正式的 runs/<k>/ 文件夹，每个文件夹放 input.json、params.json、seed、expected.json、actual.json 和 CHECK.md（Yao Zhao 清单的第 4 项任务）。这 5 项分别是 2017 年第 3 节算例、2019 年 Table 1、2017 年 Figure 1、2019 年模拟研究（即登记表要求的验证），以及 continuous 的 normal.PP.EB 对 2017 附录 A 闭式解的核对。"
     ]
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-11-23",
+  "updated_by": "Zhenyu Tan: survival empirical-Bayes power prior engine and validation",
   "notes": "期刊正式版的 Table 1 和 StudyPrior 的结果一致，没有 arXiv 版里那种两行研究对调的问题（2026-10-19 核对）。",
   "validation_by_endpoint": {
     "binary": "validated (check): StudyPrior reproduces Gravestock & Held 2017 worked examples (0.441 vs 0.44, 1 vs 1) and the 2019 journal Table 1 (smoke_result.json); delta_hat equals an independent optimize()",
     "continuous": "not run: StudyPrior normal.PP.EB exists",
-    "survival": "no code"
+    "survival": "validated (check): in-house Gamma-PWE survival extension compared with direct likelihood integration, independent optimization and SciPy; see runs/7 and runs/8; pending full review."
   },
   "own_project_summary": ""
 }

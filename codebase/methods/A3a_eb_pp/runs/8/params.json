@@ -1,0 +1,23 @@
+{
+  "seed": 20261107,
+  "versions": {
+    "R": "R version 4.5.2 (2025-10-31 ucrt)",
+    "optimx": "2025.4.9",
+    "testthat": "3.3.2",
+    "jsonlite": "2.0.0"
+  },
+  "replicates": 5000,
+  "posterior_interval_draws": 2048,
+  "n_historical_per_study": 120,
+  "n_control": 60,
+  "n_treatment": 60,
+  "control_hazard": 0.1,
+  "gamma_shape": 1,
+  "gamma_rate": 10,
+  "censoring_rate": 0.05,
+  "followup": 10,
+  "decision_threshold": 0.975,
+  "credible_level": 0.95,
+  "history": "redrawn each replicate",
+  "inference": "RMST posterior means and superiority probabilities exact; credible intervals use seeded Gamma draws"
+}

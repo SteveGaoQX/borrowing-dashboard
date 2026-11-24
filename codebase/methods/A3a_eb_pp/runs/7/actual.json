@@ -1,0 +1,45 @@
+{
+  "status": "validated in-house survival extension",
+  "tests": [
+    {
+      "test": "Gamma-PWE EB marginal likelihood and gradient agree with independent references",
+      "nb": 7,
+      "failed": 0,
+      "error": false,
+      "skipped": false,
+      "passed": 7
+    },
+    {
+      "test": "survival EB optimizer matches independent integral-based optimization",
+      "nb": 4,
+      "failed": 0,
+      "error": false,
+      "skipped": false,
+      "passed": 4
+    },
+    {
+      "test": "survival EB outputs have exact conditional Gamma moments and seeded draws",
+      "nb": 8,
+      "failed": 0,
+      "error": false,
+      "skipped": false,
+      "passed": 8
+    },
+    {
+      "test": "survival EB handles censoring, empty intervals, flat objectives, conflict and units",
+      "nb": 10,
+      "failed": 0,
+      "error": false,
+      "skipped": false,
+      "passed": 10
+    },
+    {
+      "test": "survival EB pooled weights and log-HR working model are checked separately",
+      "nb": 4,
+      "failed": 0,
+      "error": false,
+      "skipped": false,
+      "passed": 4
+    }
+  ]
+}

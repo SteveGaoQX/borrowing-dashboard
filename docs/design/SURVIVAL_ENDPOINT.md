@@ -243,3 +243,7 @@ further substantive issues.
   docs/EVALUATION.md §3. (Before it, a two-request smoke on 2026-10-27.)
 - Per-(method, endpoint) MCP tools. (The SURV_EXNEX ex_probability slider was added on 2026-11-10, see Pages.)
 - Breaks are part of the dataset; choosing them (e.g. by event quantiles) is left to the analyst.
+
+## A3a empirical-Bayes power prior extension
+
+The development-mode EB_PP survival engine uses Gamma-PWE hazards with study-specific Combined or common Pooled discounts estimated by current-control marginal likelihood. Inference conditions on fitted discounts. See `codebase/methods/A3a_eb_pp/runs/7` and `runs/8` for independent reference checks and operating characteristics. Log HR uses a separate proportional-hazards working model. EB_PP remains validation_pending.
