@@ -1,11 +1,12 @@
 {
-  "model": "logit P(y=1) = gamma_source + theta*treat + beta'(cov1, cov2, cov3); gamma_current ~ Normal(gamma_external, sigma); beta shared",
-  "psBayesborrow": {"call": "commensurate.bin(y ~ cov1 + cov2 + cov3, method.borrow = list(list(prior = 'cauchy', scale = 1)))",
-                    "sigma_prior": "half-Cauchy(0, 1) (proposal, reweighted)", "other_priors": "flat",
-                    "mcmc": {"chains": 4, "iter": 20000, "warmup": 10000, "seed": 401}},
+  "model": "linear predictor gamma_source + theta*treat + beta'(cov1, cov2, cov3); gamma_current ~ Normal(gamma_external, sigma); beta shared. binary: logistic; continuous: normal; survival: Weibull PH",
+  "psBayesborrow": {"calls": "commensurate.bin / commensurate.cont / commensurate.t2e(... ~ cov1 + cov2 + cov3, method.borrow = list(list(prior = 'cauchy', scale = 1)))",
+                    "sigma_prior": "half-Cauchy(0, 1) (proposal, reweighted)", "other_priors": "flat (improper)",
+                    "mcmc": {"chains": 4, "iter": 20000, "warmup": 10000}},
   "psborrow2": {"borrowing": "borrowing_hierarchical_commensurate(ext_flag_col = 'ext', tau_prior = prior_gamma(0.5, b))",
-                "b": [0.125, 2], "other_priors": "prior_normal(0, 1000) on treatment, external intercept and covariates",
-                "mcmc": {"chains": 4, "iter_warmup": 5000, "iter_sampling": 10000, "seeds": [501, 502]}},
+                "b": [0.125, 2],
+                "other_priors": "prior_normal(0, 1000) on treatment, external intercept and covariates; outcome SD prior_half_normal(0, 1000); Weibull shape prior_exponential(0.001)",
+                "mcmc": {"chains": 4, "iter_warmup": 5000, "iter_sampling": 10000}},
   "alignment": "psBayesborrow draws reweighted by w(sigma) = Gamma(sigma^-2; 0.5, b) * 2 sigma^-3 / halfCauchy(sigma; 1)",
   "tolerance": "|difference| <= 2 combined Monte Carlo SE, for the posterior mean and the posterior SD of theta"
 }

@@ -2,6 +2,11 @@
   "file": "input_data.csv (written by run.R)",
   "patients": 200,
   "current_trial": {"treated": 100, "concurrent_controls": 50},
-  "external_controls": "50 chosen from 300 by psmatch (optimal, conc.treat); the same 50 for both packages",
-  "outcome": "binary y, logit P(y = 1) = -1 + 0.5 cov1 + 0.5 cov2 - 0.3 cov3 + log(1.8) treat; no outcome drift"
+  "external_controls": "50 chosen from 300 by psmatch (optimal, conc.treat); the same 50 for both packages and the same as runs/2",
+  "outcomes": {
+    "binary": "logit P(y = 1) = -1 + 0.5 cov1 + 0.5 cov2 - 0.3 cov3 + log(1.8) treat",
+    "continuous": "yc = 0.5 cov1 + 0.5 cov2 - 0.3 cov3 + 0.4 treat + N(0, 1)",
+    "survival": "exponential, log-hazard -3 + 0.3 cov1 + 0.3 cov2 - 0.2 cov3 + log(0.7) treat, administrative censoring U(12, 36)"
+  },
+  "no_outcome_drift": true
 }

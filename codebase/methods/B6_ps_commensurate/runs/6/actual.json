@@ -1,0 +1,127 @@
+{
+  "versions": {
+    "psborrow2": "0.0.5.1",
+    "cmdstan": "2.36.0"
+  },
+  "weights": {
+    "rule": "external: PS/(1-PS) divided by its maximum; trial: 1",
+    "mean_external": 0.3788205,
+    "min_external": 0.14082811,
+    "kish_ess_external": 265.85482759,
+    "n_external": 300
+  },
+  "binary": {
+    "fits": {
+      "none": {
+        "mean": 0.34171462,
+        "sd": 0.39102913,
+        "mcse_mean": 0.00329616,
+        "rhat": 1.00005364,
+        "ess_bulk": 14079.9614822,
+        "divergent": 0
+      },
+      "full": {
+        "mean": 0.43304038,
+        "sd": 0.28479494,
+        "mcse_mean": 0.00216235,
+        "rhat": 0.99999787,
+        "ess_bulk": 17352.41187692,
+        "divergent": 0
+      },
+      "hcp_gamma_0.5_0.125": {
+        "mean": 0.36686479,
+        "sd": 0.35217857,
+        "mcse_mean": 0.00314621,
+        "rhat": 1.00021718,
+        "ess_bulk": 12572.28757208,
+        "divergent": 0,
+        "tau_median": 4.133375
+      },
+      "hcp_gamma_0.001_0.001": {
+        "mean": 0.39413521,
+        "sd": 0.31986983,
+        "mcse_mean": 0.00352601,
+        "rhat": 1.00004726,
+        "ess_bulk": 8217.11930059,
+        "divergent": 573,
+        "tau_median": 27.69455
+      }
+    },
+    "fences": {
+      "none": {
+        "post": 0.34171462,
+        "mle": 0.32465074,
+        "mle_se": 0.38553321,
+        "diff_in_mle_se": 0.04426049
+      },
+      "full": {
+        "post": 0.43304038,
+        "mle": 0.42246769,
+        "mle_se": 0.28019597,
+        "diff_in_mle_se": 0.03773321
+      },
+      "pass": true
+    },
+    "commensurate_between_fences": {
+      "hcp_gamma_0.5_0.125": true,
+      "hcp_gamma_0.001_0.001": true
+    }
+  },
+  "survival": {
+    "fits": {
+      "none": {
+        "mean": -0.59006434,
+        "sd": 0.21359549,
+        "mcse_mean": 0.00152271,
+        "rhat": 0.99996478,
+        "ess_bulk": 19777.01228665,
+        "divergent": 0
+      },
+      "full": {
+        "mean": -0.44388227,
+        "sd": 0.15903162,
+        "mcse_mean": 0.00103357,
+        "rhat": 1.00000702,
+        "ess_bulk": 23695.47272398,
+        "divergent": 0
+      },
+      "hcp_gamma_0.5_0.125": {
+        "mean": -0.5344126,
+        "sd": 0.2061807,
+        "mcse_mean": 0.00138236,
+        "rhat": 1.0001436,
+        "ess_bulk": 22230.59597179,
+        "divergent": 0,
+        "tau_median": 4.78177
+      },
+      "hcp_gamma_0.001_0.001": {
+        "mean": -0.49441115,
+        "sd": 0.18927886,
+        "mcse_mean": 0.00174699,
+        "rhat": 1.0000294,
+        "ess_bulk": 11735.92926675,
+        "divergent": 302,
+        "tau_median": 38.1316
+      }
+    },
+    "fences": {
+      "none": {
+        "post": -0.59006434,
+        "mle": -0.59489449,
+        "mle_se": 0.21137849,
+        "diff_in_mle_se": 0.02285073
+      },
+      "full": {
+        "post": -0.44388227,
+        "mle": -0.44035183,
+        "mle_se": 0.15914288,
+        "diff_in_mle_se": 0.02218404
+      },
+      "pass": true
+    },
+    "commensurate_between_fences": {
+      "hcp_gamma_0.5_0.125": true,
+      "hcp_gamma_0.001_0.001": true
+    }
+  }
+}

@@ -5,66 +5,261 @@
     "psborrow2": "0.0.5.1",
     "cmdstan": "2.36.0"
   },
-  "psBayesborrow_proposal": {
-    "prior": "half-Cauchy on sigma",
-    "scale": 1,
-    "chains": 4,
-    "iter": 20000,
-    "seed": 401,
-    "divergent": 432,
-    "unweighted_theta": {
-      "mean": 0.47234395,
-      "sd": 0.40896846,
-      "rhat": 1.00010564,
-      "n_eff": 15285.31664851
+  "binary": {
+    "psBayesborrow_proposal": {
+      "prior": "half-Cauchy on sigma",
+      "scale": 1,
+      "chains": 4,
+      "iter": 20000,
+      "seed": 401,
+      "divergent": 1344,
+      "unweighted_theta": {
+        "mean": 0.47633188,
+        "sd": 0.38870831,
+        "rhat": 1.00235151,
+        "n_eff": 2941.88978408
+      }
+    },
+    "targets": {
+      "gamma_0.5_0.125": {
+        "precision_prior": "Gamma(shape 0.5, rate 0.125)",
+        "psBayesborrow_reweighted": {
+          "mean": 0.46913269,
+          "sd": 0.37621594,
+          "mcse_mean": 0.00222966,
+          "mcse_sd": 0.00207092,
+          "kish_ess": 31115.17570834,
+          "draws": 40000
+        },
+        "psborrow2": {
+          "mean": 0.46231987,
+          "sd": 0.38283584,
+          "mcse_mean": 0.00246864,
+          "mcse_sd": 0.00189524,
+          "rhat": 1.00015709,
+          "ess_bulk": 24029.24981928,
+          "divergent": 0
+        },
+        "z_mean": 2.04804557,
+        "z_sd": 2.3581455,
+        "pass": false
+      },
+      "gamma_0.5_2": {
+        "precision_prior": "Gamma(shape 0.5, rate 2)",
+        "psBayesborrow_reweighted": {
+          "mean": 0.3737673,
+          "sd": 0.39045869,
+          "mcse_mean": 0.00416421,
+          "mcse_sd": 0.00331588,
+          "kish_ess": 13966.10701997,
+          "draws": 40000
+        },
+        "psborrow2": {
+          "mean": 0.36824542,
+          "sd": 0.38897647,
+          "mcse_mean": 0.0023416,
+          "mcse_sd": 0.00190936,
+          "rhat": 0.9999966,
+          "ess_bulk": 27665.61449088,
+          "divergent": 0
+        },
+        "z_mean": 1.15582829,
+        "z_sd": 0.38737344,
+        "pass": true
+      }
     }
   },
-  "targets": {
-    "gamma_0.5_0.125": {
-      "precision_prior": "Gamma(shape 0.5, rate 0.125)",
-      "psBayesborrow_reweighted": {
-        "mean": 0.49467582,
-        "sd": 0.40152528,
-        "mcse_mean": 0.00229333,
-        "mcse_sd": 0.00224865,
-        "kish_ess": 33568.63879829,
-        "draws": 40000
-      },
-      "psborrow2": {
-        "mean": 0.48893133,
-        "sd": 0.39922498,
-        "mcse_mean": 0.00233896,
-        "mcse_sd": 0.00197409,
-        "rhat": 0.99998365,
-        "ess_bulk": 29128.65985805,
-        "divergent": 0
-      },
-      "z_mean": 1.75367456,
-      "z_sd": 0.76875628,
-      "pass": true
+  "binary_seed+1000": {
+    "psBayesborrow_proposal": {
+      "prior": "half-Cauchy on sigma",
+      "scale": 1,
+      "chains": 4,
+      "iter": 20000,
+      "seed": 1401,
+      "divergent": 1035,
+      "unweighted_theta": {
+        "mean": 0.4673337,
+        "sd": 0.38078967,
+        "rhat": 0.99996989,
+        "n_eff": 17149.19602569
+      }
     },
-    "gamma_0.5_2": {
-      "precision_prior": "Gamma(shape 0.5, rate 2)",
-      "psBayesborrow_reweighted": {
-        "mean": 0.37632981,
-        "sd": 0.3930151,
-        "mcse_mean": 0.003084,
-        "mcse_sd": 0.00262116,
-        "kish_ess": 22921.37542588,
-        "draws": 40000
+    "targets": {
+      "gamma_0.5_0.125": {
+        "precision_prior": "Gamma(shape 0.5, rate 0.125)",
+        "psBayesborrow_reweighted": {
+          "mean": 0.46166285,
+          "sd": 0.37800119,
+          "mcse_mean": 0.00225541,
+          "mcse_sd": 0.00208422,
+          "kish_ess": 31118.18773817,
+          "draws": 40000
+        },
+        "psborrow2": {
+          "mean": 0.45868251,
+          "sd": 0.37890127,
+          "mcse_mean": 0.00231921,
+          "mcse_sd": 0.00185846,
+          "rhat": 1.00014586,
+          "ess_bulk": 26686.96021202,
+          "divergent": 0
+        },
+        "z_mean": 0.92126493,
+        "z_sd": 0.32232638,
+        "pass": true
       },
-      "psborrow2": {
-        "mean": 0.38066331,
-        "sd": 0.3928387,
-        "mcse_mean": 0.00224912,
-        "mcse_sd": 0.00192065,
-        "rhat": 1.00015564,
-        "ess_bulk": 30524.94775181,
-        "divergent": 0
-      },
-      "z_mean": 1.13531202,
-      "z_sd": 0.05428652,
-      "pass": true
+      "gamma_0.5_2": {
+        "precision_prior": "Gamma(shape 0.5, rate 2)",
+        "psBayesborrow_reweighted": {
+          "mean": 0.37131067,
+          "sd": 0.38630317,
+          "mcse_mean": 0.00430616,
+          "mcse_sd": 0.00287452,
+          "kish_ess": 14086.86135272,
+          "draws": 40000
+        },
+        "psborrow2": {
+          "mean": 0.36641434,
+          "sd": 0.39309183,
+          "mcse_mean": 0.00238493,
+          "mcse_sd": 0.00188867,
+          "rhat": 1.00001265,
+          "ess_bulk": 27205.3780897,
+          "divergent": 0
+        },
+        "z_mean": 0.9946848,
+        "z_sd": 1.9737554,
+        "pass": true
+      }
     }
-  }
+  },
+  "continuous": {
+    "psBayesborrow_proposal": {
+      "prior": "half-Cauchy on sigma",
+      "scale": 1,
+      "chains": 4,
+      "iter": 20000,
+      "seed": 411,
+      "divergent": 2046,
+      "unweighted_theta": {
+        "mean": 0.43722163,
+        "sd": 0.1583816,
+        "rhat": 1.00039282,
+        "n_eff": 12517.69467384
+      }
+    },
+    "targets": {
+      "gamma_0.5_0.125": {
+        "precision_prior": "Gamma(shape 0.5, rate 0.125)",
+        "psBayesborrow_reweighted": {
+          "mean": 0.43797725,
+          "sd": 0.16511733,
+          "mcse_mean": 0.00130124,
+          "mcse_sd": 0.00105619,
+          "kish_ess": 24159.34090667,
+          "draws": 40000
+        },
+        "psborrow2": {
+          "mean": 0.4383652,
+          "sd": 0.16422773,
+          "mcse_mean": 0.00098607,
+          "mcse_sd": 0.00075768,
+          "rhat": 1.0000065,
+          "ess_bulk": 27732.1851392,
+          "divergent": 0
+        },
+        "z_mean": 0.23762205,
+        "z_sd": 0.68438802,
+        "pass": true
+      },
+      "gamma_0.5_2": {
+        "precision_prior": "Gamma(shape 0.5, rate 2)",
+        "psBayesborrow_reweighted": {
+          "mean": 0.44152873,
+          "sd": 0.17059214,
+          "mcse_mean": 0.0026601,
+          "mcse_sd": 0.00164075,
+          "kish_ess": 6703.35925861,
+          "draws": 40000
+        },
+        "psborrow2": {
+          "mean": 0.43843658,
+          "sd": 0.16931784,
+          "mcse_mean": 0.00103397,
+          "mcse_sd": 0.000794,
+          "rhat": 1.00004681,
+          "ess_bulk": 26833.71017135,
+          "divergent": 0
+        },
+        "z_mean": 1.08345243,
+        "z_sd": 0.69910047,
+        "pass": true
+      }
+    }
+  },
+  "survival": {
+    "psBayesborrow_proposal": {
+      "prior": "half-Cauchy on sigma",
+      "scale": 1,
+      "chains": 4,
+      "iter": 20000,
+      "seed": 421,
+      "divergent": 1692,
+      "unweighted_theta": {
+        "mean": -0.53938134,
+        "sd": 0.2032931,
+        "rhat": 1.00064623,
+        "n_eff": 4003.38238316
+      }
+    },
+    "targets": {
+      "gamma_0.5_0.125": {
+        "precision_prior": "Gamma(shape 0.5, rate 0.125)",
+        "psBayesborrow_reweighted": {
+          "mean": -0.55433803,
+          "sd": 0.20457416,
+          "mcse_mean": 0.00139457,
+          "mcse_sd": 0.00122631,
+          "kish_ess": 26410.90782514,
+          "draws": 40000
+        },
+        "psborrow2": {
+          "mean": -0.55708479,
+          "sd": 0.20487512,
+          "mcse_mean": 0.00099211,
+          "mcse_sd": 0.00114441,
+          "rhat": 0.99999134,
+          "ess_bulk": 42702.89016813,
+          "divergent": 0
+        },
+        "z_mean": 1.60492285,
+        "z_sd": 0.17942821,
+        "pass": true
+      },
+      "gamma_0.5_2": {
+        "precision_prior": "Gamma(shape 0.5, rate 2)",
+        "psBayesborrow_reweighted": {
+          "mean": -0.56278186,
+          "sd": 0.21111178,
+          "mcse_mean": 0.003259,
+          "mcse_sd": 0.0020124,
+          "kish_ess": 7772.10089858,
+          "draws": 40000
+        },
+        "psborrow2": {
+          "mean": -0.56858996,
+          "sd": 0.21041894,
+          "mcse_mean": 0.00105041,
+          "mcse_sd": 0.00112864,
+          "rhat": 1.00003192,
+          "ess_bulk": 40270.34226562,
+          "divergent": 0
+        },
+        "z_mean": 1.69624445,
+        "z_sd": 0.30028373,
+        "pass": true
+      }
+    }
+  },
+  "note": "binary_seed+1000: the binary comparison repeated with every Stan seed + 1000 (Rscript run.R binary . 1000)"
 }
