@@ -77,7 +77,7 @@
     ]
   },
   "updated": "2026-11-23",
-  "updated_by": "Sijia：做完 runs/1 到 runs/6（两个实现交叉核对三个终点、边界模型、τ 极端值、重复模拟、psborrow2 vignette、psborrow2 加权路线），更新验证状态和待办",
+  "updated_by": "Sijia：做完 runs/1 到 runs/6（两个实现交叉核对三个终点、边界模型、τ 极端值、重复模拟、psborrow2 vignette、psborrow2 加权路线），更新验证状态和待办；HYPERPARAMS.md 和 METADATA.md 按验证结果补充（仍是 draft，等人复核）",
   "validation_by_endpoint": {
     "binary": "validated (check): runs/1 psBayesborrow vs psborrow2 (2 priors; within 2 MCSE on a repeat, z 2.05 / 2.36 on the first seeds); runs/2 fences vs glm; runs/3 tau -> large vs separate-intercept MLE (0.106 MLE-SE); runs/4 500-rep OC between the fences; runs/6 psborrow2 weighted route vs weighted glm; flagged: tau -> 0 not samplable in psBayesborrow, divergences in its borrowing fits",
     "continuous": "validated (check): runs/1 psBayesborrow vs psborrow2 (z <= 1.08); runs/2 fences vs lm; runs/3 tau -> large; flagged: tau -> 0 fails (z 3.72, sampler)",

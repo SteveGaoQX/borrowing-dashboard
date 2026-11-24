@@ -1,9 +1,21 @@
 # B6 — PS-adjusted commensurate prior: hyperparameters
 
-DRAFT — not yet reviewed
+DRAFT — not yet reviewed (round-1 agent 2026-10-19; updated with the validation runs by Sijia, 2026-11-23)
 
 Chosen implementation on this Mac: psBayesborrow 1.1.0 (`psmatch()` then `commensurate.bin/.cont/.t2e()`).
-Rockfish route: psborrow2 0.0.5.1 — its knobs are listed at the end for the cross-check.
+psborrow2 0.0.5.1 needs CmdStan: it runs on Rockfish, on Cannon and in Claude's cloud workspace (CmdStan 2.36.0,
+runs/1, 5, 6); its knobs are listed after psBayesborrow's.
+
+## What the validation runs say about the settings (runs/1–6, 2026-11-23)
+
+| setting | finding | run | recommendation |
+|---|---|---|---|
+| half-normal `scale` small (τ → 0, strong borrowing) | 10–17 % divergent draws at scales 0.001–0.1; the posterior depends on the seed (binary log-OR 0.669 vs 0.859 at scale 1e-3, fullborrow 0.643) | runs/3 | do not use psBayesborrow for strong-borrowing settings; use a non-centred program (psborrow2, or our A4 engine) |
+| half-normal(0.5) (package example) | 5.6–7.8 % divergent draws per fit; type I error 0.060 when the external controls have lower response (driftOR 1/1.5), against 0.044 for noborrow | runs/4 | not robust to adverse drift; report divergences if used |
+| half-Cauchy(2) (package example) | 2.2–3.4 % divergent draws; type I error 0.042 under the same drift; power 0.554 vs 0.510 for noborrow without drift | runs/4 | the safer of the two package examples |
+| `chains` / `iter` | 4 × 2000 enough for R-hat and ESS at moderate scales; divergences do not go away with longer chains (they come from the centred parametrisation) and they make the Monte Carlo SE optimistic (runs/1, binary: two seed sets 2.4 MCSE apart) | runs/1, 4 | at least 4 × 2000; always report divergent transitions and R-hat from `stan.obj` |
+| PS route | matching (psBayesborrow, 50 of 300 kept) and weighting (psborrow2, all 300 with PS/(1−PS) weights) use the external data differently: binary fullborrow log-OR 0.643 matched vs 0.433 weighted on the same data | runs/2, 6 | a design choice, not a tuning parameter: state which one and why |
+| psborrow2 `tau_prior` Gamma(0.001, 0.001) (vignette) | not neutral: with agreeing data the posterior precision is large (median 28–38, strong borrowing) and there are 1.5–2.9 % divergent draws; with conflicting data (runs/5) it gives little borrowing and no divergences | runs/5, 6 | prefer a prior with a stated meaning, e.g. Gamma(0.5, b) = σ with density ∝ σ⁻² exp(−b/σ²), mode √b (b = 0.125: mode 0.35) |
 
 ## psBayesborrow
 
@@ -18,8 +30,8 @@ Rockfish route: psborrow2 0.0.5.1 — its knobs are listed at the end for the cr
 | `n.boot` | `psmatch` | bootstrap samples for boot.* matching | 100 | — | boot.* only |
 | outcome formula | `commensurate.*` | covariates in the outcome model (β shared across sources) | — | same covariates as the PS model, or a prognostic subset | — |
 | `method.borrow` | `commensurate.*` | list of priors: `noborrow`, `fullborrow`, `normal` (half-normal on τ, SD scale `scale`), `cauchy` (half-Cauchy, `scale`) | — (required) | include the two fences plus one calibrated commensurate prior; choose `scale` by simulating type I error over a drift range | small concurrent arm (prior dominates) |
-| `scale` | inside `method.borrow` | scale of the half-normal / half-Cauchy prior on τ (τ is an SD) | — (package examples: normal 0.5, cauchy 2.0) | smaller scale → τ near 0 → more borrowing | after calibration |
-| `chains`, `iter`, `warmup`, `thin` | `commensurate.*` | MCMC | 2, 4000, iter/2, 1 | defaults or longer; check R-hat / divergences on `stan.obj` | divergences (smoke-scale runs had them) |
+| `scale` | inside `method.borrow` | scale of the half-normal / half-Cauchy prior on τ (τ is an SD) | — (package examples: normal 0.5, cauchy 2.0) | smaller scale → τ near 0 → more borrowing; half-Cauchy(2) kept type I error at noborrow's level under adverse drift, half-normal(0.5) did not (runs/4) | after calibration; scales below about 0.5 are not reliably sampled (runs/3) |
+| `chains`, `iter`, `warmup`, `thin` | `commensurate.*` | MCMC | 2, 4000, iter/2, 1 | at least 4 × 2000 (runs/4); check R-hat / divergences on `stan.obj` | divergences remain at any chain length (centred parametrisation, runs/3) |
 | `alternative` | `commensurate.*` | direction of the test: `"greater"` (log-OR/mean diff > 0) or `"less"` (log-HR < 0 = benefit) | `"greater"` | match the endpoint: survival benefit is `"less"` | — |
 | `sig.level` | `commensurate.*` | reject if P(θ in direction) > 1 − sig.level; CrI = quantiles (sig.level, 1 − sig.level) | 0.025 | protocol α | — |
 | `seed` | `commensurate.*` | Stan seed | random | fix for reproducibility | always fix |
@@ -27,12 +39,20 @@ Rockfish route: psborrow2 0.0.5.1 — its knobs are listed at the end for the cr
 Fixed inside the package (not tunable): improper flat priors on θ, γ_EC, γ_CC (except the commensurate link), β and
 the Weibull shape; commensurate link only on the intercept.
 
-## psborrow2 (Rockfish), for the cross-check
+## psborrow2 (needs CmdStan), for the cross-check and the weighting route
 
 `create_analysis_obj(data_matrix = create_data_matrix(…, weight_var = "w"), outcome = outcome_*(…, baseline_prior,
 …), borrowing = borrowing_hierarchical_commensurate(ext_flag_col, tau_prior), treatment = treatment_details(…))`
 then `mcmc_sample(…)`. Knobs: `tau_prior` (prior on τ as a **precision**: gamma, half-normal, …), `baseline_prior`
-(prior on the external baseline), `trt_prior`, covariate priors, weights column, CmdStan chains / iterations.
+(prior on the external baseline), `trt_prior`, covariate priors (`add_covariates`), weights column (`weight_var` in the
+`outcome_*` call; each patient's log-likelihood is multiplied by it), CmdStan chains / iterations. Settings used:
+runs/1 (Gamma(0.5, b), b = 0.125 and 2; Normal(0, 1000) elsewhere; 4 × 15000), runs/5 (the vignette's), runs/6
+(PS/(1−PS) weights divided by their maximum; Gamma(0.5, 0.125) and Gamma(0.001, 0.001); 4 × 7500). Its commensurate
+step is also centred (`alpha[1] ~ normal(alpha[2], sqrt(1/tau))`), so it can diverge when the precision is large.
+
+Prior on the SD vs prior on the precision: psBayesborrow's half-normal / half-Cauchy on σ and psborrow2's priors on
+1/σ² are different families. Gamma(shape 0.5, rate b) on the precision is the density ∝ σ⁻² exp(−b/σ²) on σ; runs/1
+compares the two packages on that prior by importance reweighting.
 
 ## Settings used in `smoke_test.R` (2026-10-19)
 
