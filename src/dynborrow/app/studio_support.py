@@ -45,8 +45,8 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                        "how": "Turns the probability that the two sets of controls agree into a borrowing weight through "
                               "a discount curve."},
     "TEST_THEN_POOL": {"name": "Test-then-pool", "short": "Test-then-pool",
-                       "how": "Tests whether the two sets of controls are equal: pools them if the test does not reject, "
-                              "otherwise uses the current trial only. Frequentist."},
+                       "how": "Tests whether the two sets of controls differ: pools them when the test does not reject (which "
+                              "does not show that they agree), otherwise uses the current trial only. Frequentist."},
     "PSCL": {"name": "Propensity-score composite likelihood (PSCL)", "short": "PSCL",
              "how": "Groups patients into propensity-score strata and borrows a fixed number of external patients' worth "
                     "of information, more where the two populations overlap. Frequentist."},
@@ -123,7 +123,13 @@ def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int 
 
 
 # ---------------------------------------------------------------------------------------------- covariates
-COVARIATE_MODES = {"adjust": "Adjust", "ignore": "Don't adjust", "both": "Compare both"}
+COVARIATE_MODES = {"adjust": "Adjusted only", "ignore": "Unadjusted only", "both": "Both"}
+# How a method uses the covariates; every other method compares the external controls as they are.
+ADJUSTMENT = {"PSCL": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regression-adjusted", "PS_PP": "PS-stratified"}
+
+
+def adjustment_label(method_id: str) -> str:
+    return ADJUSTMENT.get(method_id, "unadjusted")
 
 
 def covariate_question(cov: dict | None) -> dict | None:
@@ -177,11 +183,11 @@ def starting_set(available: list[str], dataset: dict, mode: str | None) -> dict[
         add("PSCL", "adjusts by propensity-score strata; you cap how much it borrows")
     if mode != "adjust":
         add("SAM", "adapts to disagreement between the two sets of controls through a clinical margin")
-        add("NPP", "learns how much to borrow from the data; no value to choose")
+        add("NPP", "learns how much to borrow from the data (its prior on the discount is a default you can change)")
         if n_hist >= 2:
             add("RMAP", f"uses the spread between the {n_hist} historical studies")
         else:
-            add("TEST_THEN_POOL", "a simple, familiar comparator: pools only if a test finds no difference")
+            add("TEST_THEN_POOL", "a simple, familiar comparator: pools when a test does not reject a difference")
     return out
 
 
@@ -385,6 +391,12 @@ Answer the analyst's message in plain words, briefly (at most about 120 words), 
   may choose, a probability cut-off) may be typed.
 - Recommending methods: base it on the design of the data (endpoint, number of historical studies, covariates, the
   analyst's covariate answer), never on which method gives the more favourable result.
+- Asked which method to report: say that the primary analysis should be the one the analysis plan prespecified, with
+  its settings; if the context does not say which one that is, say so and ask. Do not pick a method because of its
+  result. You may describe what each method assumes and how the results differ.
+- A value marked "prefilled example" was not chosen by the analyst: say so when it matters (a clinical margin, a fixed
+  discount, a borrowing cap must come from the protocol).
+- Use the methods' names as the page shows them (`name`), not their ids.
 - You cannot run anything. Running needs the analyst to press Run. You may propose up to four actions as buttons:
   select_methods (method_ids = the methods to tick; anchors are always run), open_method (method_id), set_value
   (method_id, param, value: only for the values listed under `values_to_choose`), show_comparison.
@@ -456,3 +468,121 @@ def render_reply(text: str, box, allowed_numbers: set[float] | None = None) -> d
                         and (round(n, 9) in allowed or round(n / 100, 9) in allowed and p["token"].endswith("%")))]
     unverified = list(dict.fromkeys(p["token"] for p in problems))
     return {"text": out["text"], "verified": not problems, "unverified": unverified}
+
+
+# ---------------------------------------------------------------------------------------------- cautions
+def cautions(result: dict | None, row: dict | None = None) -> list[str]:
+    """Plain-language warnings to show next to a method's verdict: propensity-score overlap and balance problems, a
+    clear conflict between the current controls and the prior the method borrowed, and the engine's own warnings."""
+    out: list[str] = []
+    if not result or result.get("status") != "ok":
+        return out
+    b = result.get("borrowing") or {}
+    ps = b.get("ps_diagnostics") or {}
+    if ps:
+        thr = ps.get("thresholds") or {}
+        trim = ps.get("trimming") or {}
+        n_ext, n_trim = trim.get("n_external"), trim.get("n_trimmed", 0)
+        if n_ext and n_trim / n_ext > thr.get("trimmed_fraction", 0.2):
+            out.append(f"{n_trim} of {n_ext} external controls ({n_trim / n_ext:.0%}) were dropped for poor overlap.")
+        worst = max(((abs(x["after_weighting"]), x.get("covariate")) for x in (ps.get("smd") or {}).get("rows", [])
+                     if x.get("after_weighting") is not None), default=None)
+        if worst and worst[0] > thr.get("abs_smd", 0.1):
+            out.append(f"{worst[1]} is still imbalanced after weighting (|SMD| {worst[0]:.2f}; limit {thr.get('abs_smd', 0.1):g}).")
+    p = (row or {}).get("prior_predictive_p")
+    if (row or {}).get("method_id") not in ("NO_BORROW", "FULL_POOL") and isinstance(p, (int, float)) and p < 0.05:
+        out.append(f"The current controls conflict with the prior this method borrowed (prior-predictive p = {p:.3f}).")
+    for w in result.get("warnings") or []:
+        text = str(w).strip()
+        if text and text not in out:
+            out.append(text[:220])
+    return out
+
+
+def weight_words(weight: dict | None) -> str | None:
+    """'SAM data-dependent weight 0.561' from a borrowing weight, or None when the method has no weight."""
+    from ..agent.explain import WEIGHT_LABELS
+    if not weight or weight.get("value") is None or weight.get("definition") in (None, "", "none"):
+        return None
+    label = WEIGHT_LABELS.get(weight["definition"], weight["definition"].replace("_", " "))
+    v = weight["value"]
+    return f"{label[:1].upper()}{label[1:]}: {v:.3g}" if isinstance(v, (int, float)) else f"{label}: {v}"
+
+
+# ---------------------------------------------------------------------------------------------- display of AI text
+def display_text(text: str, register: MethodRegister | None = None) -> str:
+    """Make a verified explanation readable on screen: method ids become the methods' names, and a bracketed definition
+    after a number ('(ELIR definition, effective control prior)') is kept at its first appearance only. Display only:
+    the check has already run on the text the agent submitted."""
+    import re
+    ids = "|".join(re.escape(m) for m in sorted(METHOD_INFO, key=len, reverse=True))
+    out = re.sub(rf"(?<![\w-])({ids})(?![\w-])", lambda m: METHOD_INFO[m.group(1)]["name"], text)   # one pass
+    seen: set[str] = set()
+
+    def once(m):
+        key = m.group(0)
+        if key in seen:
+            return ""
+        seen.add(key)
+        return key
+
+    return re.sub(r" \((?:[^()]*definition[^()]*)\)", once, out)
+
+
+# ---------------------------------------------------------------------------------------------- comparison summary
+INTERVAL_KIND = {"equal_tailed_credible": "credible", "hpd_credible": "credible"}
+
+
+def interval_kind(summary: dict | None) -> str:
+    t = (summary or {}).get("interval_type") or ""
+    return INTERVAL_KIND.get(t, "credible" if "credible" in t else ("confidence" if t else ""))
+
+
+def favours(rule: dict | None) -> tuple[str, str]:
+    """(left, right) labels of an effect axis: which side favours the treatment under the decision rule."""
+    if rule and rule.get("direction") == "less":
+        return "favours treatment", "favours control"
+    return "favours control", "favours treatment"
+
+
+def summary_lines(rows: list[dict], verdict_rows: list[dict], plan: dict, results: list[dict],
+                  register: MethodRegister | None = None) -> dict:
+    """The top of a comparison: the range of effect estimates first (how much the conclusion moves with borrowing), then
+    which analyses meet the decision rule and how, then the cautions to check before reporting. Numbers are the engines'."""
+    base = [r for r in rows if not r.get("base_config_id") and r["status"] == "ok" and (r.get("effect") or {}).get("point") is not None]
+    by_cfg = {v["config_id"]: v for v in verdict_rows}
+    res = {r["config_id"]: r for r in results}
+    cont = bool(rows) and rows[0]["control_quantity"] in ("mean_control", "rmst_control")
+    from .views import _decimals  # local: views imports plotly
+
+    def fmt(x, width=None):
+        d = _decimals(width) if cont and width else 3
+        return f"{x:+.{d}f}"
+
+    out: dict[str, Any] = {"effect": None, "met": None, "cautions": []}
+    if base:
+        lo = min(base, key=lambda r: r["effect"]["point"]); hi = max(base, key=lambda r: r["effect"]["point"])
+        width = max((r["effect"].get("upper", 0) - r["effect"].get("lower", 0)) for r in base) or None
+        nb = next((r for r in base if r["method_id"] == "NO_BORROW"), None)
+        text = (f"Treatment effect from {fmt(lo['effect']['point'], width)} ({method_name(lo['method_id'], register)}) to "
+                f"{fmt(hi['effect']['point'], width)} ({method_name(hi['method_id'], register)}) across {len(base)} analyses.")
+        if nb and nb["effect"].get("lower") is not None:
+            text += (f" Without borrowing: {fmt(nb['effect']['point'], width)}, 95% {interval_kind(nb['effect'])} interval "
+                     f"{fmt(nb['effect']['lower'], width)} to {fmt(nb['effect']['upper'], width)}.")
+        out["effect"] = text
+    met = []
+    for r in base:
+        v = by_cfg.get(r["config_id"]) or {}
+        if v.get("meets"):
+            how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else f"one-sided p {v['value']:.3f}"
+            met.append(f"{method_name(r['method_id'], register)} ({how})")
+    judged = [r for r in base if (by_cfg.get(r["config_id"]) or {}).get("meets") is not None]
+    nb_v = next((by_cfg.get(r["config_id"]) for r in base if r["method_id"] == "NO_BORROW"), None)
+    if judged:
+        out["met"] = ("Decision rule met by " + ", ".join(met) if met else f"Decision rule met by none of the {len(judged)} analyses") \
+            + ("; without borrowing it is " + ("met." if nb_v and nb_v.get("meets") else "not met.") if nb_v and nb_v.get("meets") is not None else ".")
+    for r in base:
+        cs = cautions(res.get(r["config_id"]), r)
+        if cs:
+            out["cautions"].append({"method_id": r["method_id"], "name": method_name(r["method_id"], register), "items": cs})
+    return out

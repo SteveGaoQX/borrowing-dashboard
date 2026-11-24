@@ -137,3 +137,35 @@ def test_analyst_values_and_hints():
     assert S.value_meaning("PP_FIXED", "a0", 0.17, ds) == "counts about 51 of the 300 historical controls"
     assert S.check_value("SAM", "delta", 0.1, R, "binary") is None
     assert S.check_value("SAM", "delta", 2.0, R, "binary") is not None
+
+
+def test_cautions_and_summary_lines_lead_with_effects():
+    plan = {"decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0,
+                                "probability": 0.975}]}
+    eff = lambda p, lo, hi: {"point": p, "lower": lo, "upper": hi, "interval_type": "equal_tailed_credible"}
+    rows = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "status": "ok", "effect": eff(0.153, -0.010, 0.309),
+             "control_quantity": "p_control", "decision_probability": 0.967, "prior_predictive_p": 0.58},
+            {"config_id": "full_pool", "method_id": "FULL_POOL", "status": "ok", "effect": eff(0.099, -0.010, 0.208),
+             "control_quantity": "p_control", "decision_probability": 0.964, "prior_predictive_p": 0.04},
+            {"config_id": "ps_sam", "method_id": "PS_SAM", "status": "ok", "effect": eff(0.157, 0.039, 0.274),
+             "control_quantity": "p_control", "decision_probability": 0.996, "prior_predictive_p": 0.9}]
+    ps = {"thresholds": {"trimmed_fraction": 0.2, "abs_smd": 0.1}, "trimming": {"n_external": 300, "n_trimmed": 143},
+          "smd": {"rows": [{"covariate": "x3", "after_weighting": 0.514}, {"covariate": "x1", "after_weighting": 0.05}]}}
+    results = [{"config_id": "ps_sam", "status": "ok", "borrowing": {"ps_diagnostics": ps}, "warnings": []},
+               {"config_id": "no_borrow", "status": "ok", "borrowing": {}}, {"config_id": "full_pool", "status": "ok", "borrowing": {}}]
+    cs = S.cautions(results[0], rows[2])
+    assert cs[0].startswith("143 of 300 external controls (48%)") and "x3 is still imbalanced" in cs[1]
+    assert S.cautions(results[2], rows[1]) == []                     # the references are not flagged for prior-data conflict
+    v = S.verdicts(rows, results, plan)
+    sm = S.summary_lines(rows, v, plan, results, R)
+    assert sm["effect"].startswith("Treatment effect from +0.099 (Full pooling) to +0.157 (PS-SAM prior) across 3 analyses.")
+    assert "Without borrowing: +0.153, 95% credible interval -0.010 to +0.309." in sm["effect"]
+    assert sm["met"] == "Decision rule met by PS-SAM prior (P(benefit) 0.996); without borrowing it is not met."
+    assert [c["method_id"] for c in sm["cautions"]] == ["PS_SAM"]
+
+
+def test_display_text_names_methods_once_and_keeps_first_definition():
+    t = "NO_BORROW 0 (ELIR definition, effective control prior); PS_SAM 133 (ELIR definition, effective control prior); SAM."
+    assert S.display_text(t) == "No borrowing 0 (ELIR definition, effective control prior); PS-SAM prior 133; SAM prior."
+    assert S.adjustment_label("PSCL") == "PS-stratified" and S.adjustment_label("SAM") == "unadjusted"
+    assert S.favours({"direction": "less"}) == ("favours treatment", "favours control")

@@ -205,6 +205,30 @@ body{margin:0} .container-fluid{padding:0!important}
 .confirm-list li:last-child{border-bottom:none}
 .confirm-list .set{margin-left:auto;color:var(--muted);font-size:.8rem;text-align:right}
 .shiny-notification{border-radius:12px}
+/* v2 additions */
+.ex-group{margin-bottom:18px}
+.tpl-links{margin-top:12px;font-size:.8rem;line-height:1.7}
+.tpl-links a{color:var(--accent);text-decoration:none;font-weight:500}
+.tpl-links a:hover{text-decoration:underline}
+.steps{margin:0;padding-left:18px;font-size:.86rem;color:var(--ink2)} .steps li{margin:4px 0}
+.selrow{font-size:.76rem;color:var(--muted);margin:-4px 6px 6px}
+.selrow a{color:var(--accent);cursor:pointer;text-decoration:none} .selrow a:hover{text-decoration:underline}
+.warnmark{color:var(--warn);font-weight:700}
+.headline .caut{margin-top:8px;padding:8px 11px;background:var(--warn-soft);border:1px solid #F3DDA8;border-radius:10px;font-size:.84rem;color:#713F12}
+.headline .caut div{margin:2px 0}
+.headline .act .btn2,.headline .act a.btn2{width:190px;text-align:center}
+.spec{width:100%;font-size:.86rem;border-collapse:collapse}
+.spec td{padding:5px 8px;border-bottom:1px solid var(--line2);vertical-align:top}
+.spec td.k{color:var(--muted);width:110px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.confirm-list li{align-items:flex-start}
+.confirm-list .dot{margin-top:6px}
+details.more summary,details.data-details summary{cursor:pointer;font-size:.84rem;color:var(--accent-dk);font-weight:600;margin:10px 0 6px}
+details.data-details{padding:4px 18px 12px}
+.callout2 ul{margin:4px 0 0;padding-left:18px}
+/* the assistant docks on the right and the page makes room for it */
+body.chat-open .ws-main{padding-right:452px}
+body.chat-open .chat-fab{display:none}
+.chat-panel{top:70px;bottom:16px;right:16px;height:auto;width:420px}
 @media (max-width:1100px){.setup{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col{grid-template-columns:1fr}.start-grid{grid-template-columns:1fr}}
 """
 
@@ -213,6 +237,7 @@ function studioSend(name, value){ if (window.Shiny && Shiny.setInputValue) { Shi
 function studioToggleChat(){
   var p = document.getElementById('chat-panel'); if (!p) return;
   p.classList.toggle('open');
+  document.body.classList.toggle('chat-open', p.classList.contains('open'));
   if (p.classList.contains('open')) { setTimeout(function(){ var t = document.getElementById('chat_input'); if (t) t.focus(); studioScrollChat(); }, 60); }
 }
 function studioOpenChat(){ var p = document.getElementById('chat-panel'); if (p && !p.classList.contains('open')) studioToggleChat(); }
