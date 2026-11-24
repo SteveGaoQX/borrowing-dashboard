@@ -231,6 +231,7 @@ def server(input, output, session):
     values_src = reactive.Value({})       # method_id -> 'example' | 'yours'
     value_errors = reactive.Value({})     # method_id -> message
     cutoff = reactive.Value(0.975)
+    alpha = reactive.Value(0.025)          # one-sided level of the frequentist methods, set apart from the Bayesian cut-off
     view = reactive.Value("compare")      # 'compare' or a method_id
     analyst = reactive.Value(os.environ.get("DYNBORROW_ANALYST", ""))
     provider = reactive.Value(DEFAULT_PROVIDER)
@@ -307,7 +308,7 @@ def server(input, output, session):
             return
         rows = s.state.get("comparison") or []
         RUN.update(rows=rows, plan=s.plan, record=s.record, error=None,
-                   verdicts=S.verdicts(rows, s.record.results, s.plan))
+                   verdicts=S.verdicts(rows, s.record.results, s.plan, alpha=RUN.get("alpha")))
         RUN["readout"] = S.readout(rows, RUN["verdicts"], s.plan, REGISTER)
         RUN["summary"] = S.summary_lines(rows, RUN["verdicts"], s.plan, s.record.results, REGISTER)
         failed = [r["config_id"] for r in s.record.results if r.get("status") != "ok"]
@@ -338,6 +339,7 @@ def server(input, output, session):
         listed_now = [a for a in avail if S.keep_for_mode(a, m, REGISTER)]
         selected.set(list(S.starting_set(listed_now, d, m)))
         cutoff.set(next((r["probability"] for r in plan.get("decision_rules", []) if r.get("probability") is not None), 0.975))
+        alpha.set(round(1 - cutoff(), 6))
         view.set("compare")
         RUN.clear(); RUN["session"] = None
         EXP.clear(); EXP["session"] = None
@@ -462,8 +464,10 @@ def server(input, output, session):
             ui.input_text("set_analyst", "Your name (recorded when you approve a run)", value=analyst()),
             ui.input_select("set_provider", "Assistant model", PROVIDERS, selected=provider()),
             ui.input_text("set_model", "Model name (optional)", value=model_name(), placeholder="the subscription's default"),
-            ui.p("The assistant runs through your own subscription login on this computer. It reads summary numbers and "
-                 "settings, never patient-level rows. Everything else works without it.", style="font-size:.8rem;color:var(--muted)"),
+            ui.p("Where the data go: the engines run on this computer (methods marked 'cluster' send the dataset and plan to "
+                 "your Rockfish account). Runs are saved under runs/studio/ in this folder. The assistant uses your own "
+                 "subscription login; it reads summary numbers and settings, never patient-level rows. Everything except "
+                 "the assistant and the written explanation works without it.", style="font-size:.8rem;color:var(--muted)"),
             title="Settings", easy_close=True,
             footer=ui.TagList(ui.modal_button("Cancel"), ui.input_action_button("set_save", "Save", class_="btn2 primary"))))
 
@@ -546,6 +550,18 @@ def server(input, output, session):
             ui.notification_show("The probability cut-off must be at least 0.5 and below 1.", type="warning", duration=6)
 
     @reactive.effect
+    @reactive.event(input.alpha_set)
+    def _alpha():
+        try:
+            a = float(input.alpha_set())
+        except (TypeError, ValueError):
+            return
+        if 0 < a <= 0.2:
+            alpha.set(a)
+        else:
+            ui.notification_show("The one-sided level must be above 0 and at most 0.2.", type="warning", duration=6)
+
+    @reactive.effect
     @reactive.event(input.open_method)
     def _open():
         if input.open_method() in set(available()) | set(ANCHORS):
@@ -561,7 +577,7 @@ def server(input, output, session):
         return list(ANCHORS) + [m for m in listed() if m in selected()]
 
     def current_signature() -> str:
-        return S.run_signature([m for m in listed() if m in selected()], values(), cutoff(), mode())
+        return S.run_signature([m for m in listed() if m in selected()], values(), cutoff(), mode(), alpha())
 
     def plan_with_cutoff() -> dict:
         p = dict(base_plan() or {})
@@ -614,7 +630,8 @@ def server(input, output, session):
         except Exception as e:
             ui.notification_show(f"Plan not prepared: {e}", type="error", duration=12)
             return
-        PENDING.clear(); PENDING.update(session=s, sig=current_signature(), chosen=chosen)
+        PENDING.clear(); PENDING.update(session=s, sig=current_signature(), chosen=chosen, alpha=alpha(), values=dict(values()),
+                                        values_src=dict(values_src()))
         plan = s.plan
         ep = d["endpoint"]
         eq = next((r["quantity"] for r in plan.get("decision_rules", [])), None)
@@ -626,8 +643,10 @@ def server(input, output, session):
                  ("Outcome", f"{ep.get('name', '')}: {ENDPOINT_WORDS.get(ep['type'], ep['type'])}, "
                              f"{'higher' if ep.get('direction', 'higher_is_better') == 'higher_is_better' else 'lower'} is better"),
                  ("Effect", QUANTITY_LABELS.get(eq, eq or "")),
-                 ("Covariates", {"adjust": "adjusted methods only", "ignore": "unadjusted methods only", "both": "adjusted and unadjusted methods"}.get(mode(), "none recorded")),
-                 ("Decision", f"Bayesian: P(benefit) > {prob:g}. Frequentist: one-sided p < {1 - prob:.3g}.")]
+                 ("Covariates", ({"adjust": "adjusted methods only", "ignore": "unadjusted methods only", "both": "adjusted and unadjusted methods"}.get(mode(), "")
+                                 + (f"; propensity score on {', '.join(question()['covariates'])} (main effects), fitted on the control arms"
+                                    if question() and mode() != "ignore" else "")) if question() else "none recorded in the data"),
+                 ("Decision", f"Bayesian: P(benefit) > {prob:g}. Frequentist: one-sided p < {alpha():g}.")]
         ui.modal_show(ui.modal(
             ui.tags.table(*[ui.tags.tr(ui.tags.td(k, class_="k"), ui.tags.td(v)) for k, v in facts], class_="spec"),
             ui.div(f"{len(plan['configurations'])} analyses", class_="kick", style="margin-top:14px"),
@@ -651,7 +670,8 @@ def server(input, output, session):
         analyst.set(name)
         try:
             RUN.clear()
-            RUN.update(session=s, sig=PENDING.get("sig"), started=time.time(), finished=None, error=None, chosen=PENDING.get("chosen"))
+            RUN.update(session=s, sig=PENDING.get("sig"), started=time.time(), finished=None, error=None, chosen=PENDING.get("chosen"),
+                       alpha=PENDING.get("alpha"), values=PENDING.get("values"), values_src=PENDING.get("values_src"))
             EXP.clear(); EXP["session"] = None
             s.confirm_and_run(name, background=True)
         except Exception as e:
@@ -703,6 +723,38 @@ def server(input, output, session):
             yield ""
             return
         yield reproduce_r_script(str(STUDIO_RUNS / rec.run_id), [r["config_id"] for r in rec.results])
+
+    @render.download(filename=lambda: f"{RUN['record'].run_id}_analysis_package.zip" if RUN.get("record") else "analysis_package.zip")
+    def dl_zip():
+        """Everything one approved run needs to be read or re-run elsewhere: the run directory (dataset, plan, one
+        envelope and one result per analysis, the record with versions, seeds and hashes), the comparison table, an R
+        script with relative paths, and a README."""
+        import io
+        import zipfile
+        rec = RUN.get("record")
+        if rec is None:
+            yield b""
+            return
+        run_dir = STUDIO_RUNS / rec.run_id
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for f in sorted(run_dir.rglob("*")):
+                if f.is_file() and not f.name.endswith(".stderr.log"):
+                    z.write(f, f"{rec.run_id}/{f.relative_to(run_dir)}")
+            z.writestr(f"{rec.run_id}/results.csv", results_table(rec.results, _ep()).to_csv(index=False))
+            z.writestr(f"{rec.run_id}/plan_and_record.json",
+                       json.dumps({"plan": RUN.get("plan"), "record": rec.to_dict(), "comparison": RUN.get("rows"),
+                                   "frequentist_level": RUN.get("alpha")}, indent=2, default=str))
+            z.writestr(f"{rec.run_id}/reproduce.R", reproduce_r_script(".", [r["config_id"] for r in rec.results]))
+            z.writestr(f"{rec.run_id}/README.txt",
+                       "Borrowing Studio analysis package\n\n"
+                       f"Run {rec.run_id}, approved by {(RUN.get('plan') or {}).get('confirmation', {}).get('confirmed_by', '')}.\n"
+                       "dataset.json and plan.json are the inputs; <config>.envelope.json is what each engine received and\n"
+                       "<config>.result.json what it returned; record.json has package versions, seeds and hashes.\n"
+                       "To re-run: set BORROWENGINES_ROOT to the engines/ folder of the borrowing-dashboard repository\n"
+                       "(its renv library pins the R packages), then run `Rscript reproduce.R` inside this folder.\n"
+                       "Patient-level data, if any, are included only as the files the run itself read.\n")
+        yield buf.getvalue()
 
     @render.download(filename=lambda: f"{RUN['record'].run_id}_plan_and_record.json" if RUN.get("record") else "record.json")
     def dl_json():
@@ -1029,7 +1081,7 @@ def server(input, output, session):
                        class_="seg"),
                 ui.div(q["why"], class_="m"),
                 ui.div("Adjusted here: " + ", ".join(f"{S.METHOD_INFO.get(m, {}).get('short', m)} ({S.adjustment_label(m)})" for m in adj)
-                       + (". SAM and PS-SAM are the same prior without and with adjustment." if {"SAM", "PS_SAM"} <= set(available()) else "."),
+                       + (". SAM and PS-SAM are related analyses, but PS-SAM builds its prior from trimmed, re-weighted external controls, so their external information differs." if {"SAM", "PS_SAM"} <= set(available()) else "."),
                        class_="m") if adj else None,
                 class_="scard")
         rule_card = ui.div(
@@ -1038,7 +1090,9 @@ def server(input, output, session):
                    ui.tags.input(type="number", min="0.5", max="0.999", step="0.005", value=f"{cutoff():g}",
                                  onchange="studioSend('cutoff_set', this.value)"),
                    class_="cut t"),
-            ui.div(f"Frequentist methods: one-sided p < {1 - cutoff():.3g}.", class_="s"),
+            ui.div(ui.span("Frequentist: one-sided p <"),
+                   ui.tags.input(type="number", min="0.001", max="0.2", step="0.005", value=f"{alpha():g}",
+                                 onchange="studioSend('alpha_set', this.value)"), class_="cut s"),
             ui.div("A posterior cut-off is not by itself a type I error rate; that needs the simulations (next version).", class_="m"),
             class_="scard")
         return ui.div(data_card, cov_card, rule_card, class_="setup" + ("" if cov_card else " two"))
@@ -1072,6 +1126,10 @@ def server(input, output, session):
             return ui.div(ui.div(ui.tags.b("The run did not finish. "), RUN["error"], class_="callout2 bad"),
                           ui.div(ui.tags.button("Try again", class_="btn2", onclick=js("run_click", time.time())), style="margin-top:12px"))
         return comparison_view()
+
+    def direction_words() -> str:
+        ep = ds()["endpoint"]
+        return f"{'higher' if ep.get('direction', 'higher_is_better') == 'higher_is_better' else 'lower'} {ep.get('name', 'outcome')} is better"
 
     def data_figure():
         d = ds()
@@ -1136,8 +1194,8 @@ def server(input, output, session):
             ui.div(ui.tags.button("Explain the differences", class_="btn2 primary", onclick=js("explain_click", time.time()),
                                   disabled=(EXP.get("status") == "running") or None),
                    ui.download_button("dl_csv", "Results (CSV)", class_="btn2"),
-                   ui.download_button("dl_r", "R script", class_="btn2"),
-                   ui.download_button("dl_json", "Plan and record (JSON)", class_="btn2"), class_="act"),
+                   ui.download_button("dl_zip", "Analysis package (ZIP)", class_="btn2"),
+                   ui.download_button("dl_r", "R script", class_="btn2"), class_="act"),
             class_="headline")
         trs = []
         for r in base:
@@ -1147,9 +1205,10 @@ def server(input, output, session):
             prob = f"{v['value']:.3f}" if v.get("kind") == "probability" else "—"
             pval = f"{v['value']:.3f}" if v.get("kind") == "p_value" else "—"
             meets = v.get("meets")
-            dec = ui.span("met" if meets else "not met", class_="chip ok" if meets else "chip") if meets is not None else ui.span("—", class_="src")
             ess = r.get("prior_ess_elir")
             has_caution = any(c["method_id"] == r["method_id"] for c in caut)
+            dec = (ui.span("met · check ⚠" if has_caution else "met", class_="chip warn" if has_caution else "chip ok") if meets
+                   else ui.span("not met", class_="chip")) if meets is not None else ui.span("—", class_="src")
             name = ui.tags.a(S.method_name(r["method_id"], REGISTER), class_="mlink", onclick=js_view("open_method", r["method_id"]))
             trs.append(ui.tags.tr(
                 ui.tags.td(ui.span(class_="dot", style=f"background:{_color(r['method_id'])}"), name,
@@ -1169,8 +1228,9 @@ def server(input, output, session):
         fig, cap = data_figure()
         return ui.TagList(
             ui.div(head, class_="card2"),
-            ui.div(ui.div(ui.tags.h3("Treatment effect by analysis"), ui.span("point and 95% interval; filled marker = decision rule met", class_="sub"), class_="card2-h"),
-                   ui.div(plot(forest(base, verdict, eq, cont, (left, right))), class_="card2-b"), class_="card2"),
+            ui.div(ui.div(ui.tags.h3("Treatment effect by analysis"),
+                          ui.span(f"point and 95% interval; filled = rule met; ⚠ = check before reporting · {direction_words()}", class_="sub"), class_="card2-h"),
+                   ui.div(plot(forest(base, verdict, eq, cont, (left, right), {c["method_id"] for c in caut})), class_="card2-b"), class_="card2"),
             ui.div(ui.div(ui.tags.h3("Side by side"), ui.span("click an analysis for its details", class_="sub"), class_="card2-h"),
                    ui.div(table, ui.div(prior_ess_note(rows), class_="note"), class_="card2-b"), class_="card2"),
             explanation_card(),
@@ -1198,9 +1258,10 @@ def server(input, output, session):
                                                    disabled=(st == "running") or None), class_="right"), class_="card2-h"),
                       ui.div(body, class_="card2-b"), class_="card2")
 
-    def forest(base: list[dict], verdict: dict, eq: str, cont: bool, sides=("favours control", "favours treatment")) -> go.Figure:
+    def forest(base: list[dict], verdict: dict, eq: str, cont: bool, sides=("favours control", "favours treatment"),
+               flagged: set | None = None) -> go.Figure:
         ok = [r for r in base if r["status"] == "ok" and r.get("effect") and r["effect"].get("point") is not None][::-1]
-        names = [S.method_name(r["method_id"], REGISTER) for r in ok]
+        names = [S.method_name(r["method_id"], REGISTER) + (" ⚠" if r["method_id"] in (flagged or set()) else "") for r in ok]
         pts = [r["effect"]["point"] for r in ok]
         lo = [r["effect"].get("lower", p) for r, p in zip(ok, pts)]
         hi = [r["effect"].get("upper", p) for r, p in zip(ok, pts)]
@@ -1294,6 +1355,10 @@ def server(input, output, session):
         weight = S.weight_words(((result or {}).get("borrowing") or {}).get("weight"))
         if mini is not None:
             parts.append(ui.div(mini, borrowing_card(mid, result, weight), class_="two-col"))
+        notes = S.engine_notes(result)
+        if notes:
+            parts.append(ui.tags.details(ui.tags.summary(f"Engine notes ({len(notes)})"), ui.tags.ul(*[ui.tags.li(n) for n in notes]),
+                                         class_="card2 data-details"))
         parts.append(settings_card(mid))
         if result:
             diag = ps_card(result)
@@ -1317,13 +1382,15 @@ def server(input, output, session):
 
     def settings_card(mid: str):
         d = ds()
-        plan = RUN.get("plan") if RUN.get("plan") and any(c["method_id"] == mid for c in RUN["plan"]["configurations"]) else base_plan()
+        ran = bool(RUN.get("plan")) and any(c["method_id"] == mid for c in RUN["plan"]["configurations"])
+        plan = RUN["plan"] if ran else base_plan()
         try:
             entry = next((e for e in parameter_guide(plan, d, REGISTER) if e["method_id"] == mid), None)
         except Exception:
             entry = None
         choice = values().get(mid) or {}
         src = values_src().get(mid)
+        used_src = (RUN.get("values_src") or {}).get(mid) if ran else None
         main, more = [], []
         for r in (entry or {}).get("rows", []):
             if r["param"] == "engine":
@@ -1331,18 +1398,22 @@ def server(input, output, session):
             (main if r["param"] in choice or r["param"] in MAIN_PARAMS.get(mid, ()) else more).append(r)
 
         def tr(r):
+            used_words = (("your value" if used_src == "yours" else "prefilled example") if r["param"] in choice else r["source"])
+            used = ui.TagList(ui.span(r["value"]), ui.div(used_words, class_="src")) if ran else ui.span("not run yet", class_="src")
             if r["param"] in choice:
                 cur = choice[r["param"]]
-                val = ui.div(ui.tags.input(type="number", step="any", value=f"{cur:g}",
-                                           onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(r['param'])}, value: this.valueAsNumber}})"),
-                             ui.span(S.value_meaning(mid, r["param"], cur, d) or "", class_="src"), class_="inline-edit")
-                srcw = "your value" if src == "yours" else "prefilled example: set your own"
+                nxt = ui.div(ui.div(ui.tags.input(type="number", step="any", value=f"{cur:g}",
+                                                  onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(r['param'])}, value: this.valueAsNumber}})"),
+                                    class_="inline-edit"),
+                             ui.div(S.value_meaning(mid, r["param"], cur, d) or "", class_="src"),
+                             ui.div("your value" if src == "yours" else "prefilled example: set your own", class_="src"))
             else:
-                val, srcw = ui.span(r["value"]), r["source"]
-            return ui.tags.tr(ui.tags.td(r["param"], class_="p"), ui.tags.td(val, ui.div(srcw, class_="src")),
+                nxt = ui.span("same", class_="src")
+            return ui.tags.tr(ui.tags.td(r["param"], class_="p"), ui.tags.td(used), ui.tags.td(nxt),
                               ui.tags.td(r["default"], class_="e"), ui.tags.td(r["effect"], class_="e"))
 
-        head = ui.tags.thead(ui.tags.tr(ui.tags.th("Setting"), ui.tags.th("Used"), ui.tags.th("Default"), ui.tags.th("What it does")))
+        head = ui.tags.thead(ui.tags.tr(ui.tags.th("Setting"), ui.tags.th("Used in this run"), ui.tags.th("Next run"),
+                                        ui.tags.th("Default"), ui.tags.th("What it does")))
         tech = (entry or {}).get("technical") or []
         body = []
         if main:
@@ -1358,7 +1429,7 @@ def server(input, output, session):
         if changed:
             body.append(ui.div(ui.tags.button("Review and run again with these settings", class_="btn2 primary", onclick=js("run_click", time.time())),
                                style="margin-top:12px"))
-        sub = "the value in the box is yours to set; the others can be changed through the assistant or in the next version" if choice else None
+        sub = "the value in the box is yours to set; the other settings show what the plan uses" if choice else None
         return ui.div(ui.div(ui.tags.h3("Settings"), ui.span(sub, class_="sub") if sub else None, class_="card2-h"),
                       ui.div(*body, class_="card2-b"), class_="card2")
 

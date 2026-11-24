@@ -216,7 +216,7 @@ body{margin:0} .container-fluid{padding:0!important}
 .warnmark{color:var(--warn);font-weight:700}
 .headline .caut{margin-top:8px;padding:8px 11px;background:var(--warn-soft);border:1px solid #F3DDA8;border-radius:10px;font-size:.84rem;color:#713F12}
 .headline .caut div{margin:2px 0}
-.headline .act .btn2,.headline .act a.btn2{width:190px;text-align:center}
+.headline .act .btn2,.headline .act a.btn2{width:200px;text-align:center}
 .spec{width:100%;font-size:.86rem;border-collapse:collapse}
 .spec td{padding:5px 8px;border-bottom:1px solid var(--line2);vertical-align:top}
 .spec td.k{color:var(--muted);width:110px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
@@ -228,6 +228,7 @@ details.data-details{padding:4px 18px 12px}
 /* the assistant docks on the right and the page makes room for it */
 body.chat-open .ws-main{padding-right:452px}
 body.chat-open .chat-fab{display:none}
+body.chat-open .setup{display:none}
 .chat-panel{top:70px;bottom:16px;right:16px;height:auto;width:420px}
 @media (max-width:1100px){.setup{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col{grid-template-columns:1fr}.start-grid{grid-template-columns:1fr}}
 """

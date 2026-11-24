@@ -158,9 +158,12 @@ def test_cautions_and_summary_lines_lead_with_effects():
     assert S.cautions(results[2], rows[1]) == []                     # the references are not flagged for prior-data conflict
     v = S.verdicts(rows, results, plan)
     sm = S.summary_lines(rows, v, plan, results, R)
-    assert sm["effect"].startswith("Treatment effect from +0.099 (Full pooling) to +0.157 (PS-SAM prior) across 3 analyses.")
+    # the range does not mix borrowing and covariate adjustment
+    assert sm["effect"].startswith("Treatment effect, 2 unadjusted analyses: from +0.099 (Full pooling) to +0.153 (No borrowing). "
+                                   "1 covariate-adjusted: +0.157 (PS-SAM prior).")
     assert "Without borrowing: +0.153, 95% credible interval -0.010 to +0.309." in sm["effect"]
-    assert sm["met"] == "Decision rule met by PS-SAM prior (P(benefit) 0.996); without borrowing it is not met."
+    assert sm["met"] == ("Decision rule met by PS-SAM prior (P(benefit) 0.996; diagnostic concerns unresolved); "
+                         "without borrowing it is not met.")
     assert [c["method_id"] for c in sm["cautions"]] == ["PS_SAM"]
 
 
@@ -169,3 +172,13 @@ def test_display_text_names_methods_once_and_keeps_first_definition():
     assert S.display_text(t) == "No borrowing 0 (ELIR definition, effective control prior); PS-SAM prior 133; SAM prior."
     assert S.adjustment_label("PSCL") == "PS-stratified" and S.adjustment_label("SAM") == "unadjusted"
     assert S.favours({"direction": "less"}) == ("favours treatment", "favours control")
+
+
+def test_frequentist_level_is_independent_of_the_bayesian_cutoff():
+    plan = {"decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0,
+                                "probability": 0.975}]}
+    rows = [{"config_id": "ttp", "method_id": "TEST_THEN_POOL", "status": "ok", "decision_probability": None}]
+    results = [{"config_id": "ttp", "frequentist_decisions": [{"p_value": 0.038}]}]
+    assert S.verdicts(rows, results, plan)[0]["meets"] is False                # default level 1 - 0.975
+    assert S.verdicts(rows, results, plan, alpha=0.05)[0]["meets"] is True     # the analyst's own level
+    assert S.run_signature(["SAM"], {}, 0.975, None, 0.025) != S.run_signature(["SAM"], {}, 0.975, None, 0.05)

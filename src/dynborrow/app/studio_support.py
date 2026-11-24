@@ -267,10 +267,12 @@ def run_options(available: list[str], selected: list[str], values: dict[str, dic
     return {"exclude": exclude, "overrides": overrides, "decision_probability": float(decision_probability)}
 
 
-def run_signature(selected: list[str], values: dict[str, dict], decision_probability: float, mode: str | None) -> str:
+def run_signature(selected: list[str], values: dict[str, dict], decision_probability: float, mode: str | None,
+                  alpha: float | None = None) -> str:
     """Identifies what a run was asked for, so the page can say when the results are out of date."""
     return json.dumps({"sel": sorted(selected), "val": {m: values.get(m) for m in sorted(selected) if values.get(m)},
-                       "p": round(float(decision_probability), 6), "mode": mode}, sort_keys=True, default=str)
+                       "p": round(float(decision_probability), 6), "alpha": None if alpha is None else round(float(alpha), 6),
+                       "mode": mode}, sort_keys=True, default=str)
 
 
 # ---------------------------------------------------------------------------------------------- read-out
@@ -296,12 +298,13 @@ def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | 
     return p, "one-sided Wald test from the estimate and its standard error"
 
 
-def verdicts(rows: list[dict], results: list[dict], plan: dict) -> list[dict]:
-    """Per executed configuration: does it meet the decision rule? Bayesian: P(benefit) above the cut-off.
-    Frequentist: one-sided p below 1 - cut-off. Numbers copied from the engine results (p computed when the engine gives
-    an estimate and SE but no test)."""
+def verdicts(rows: list[dict], results: list[dict], plan: dict, alpha: float | None = None) -> list[dict]:
+    """Per executed configuration: does it meet the decision rule? Bayesian: P(benefit) above the plan's cut-off.
+    Frequentist: one-sided p below `alpha`, the analyst's own level (1 - cut-off when not given). Numbers copied from the
+    engine results (p computed when the engine gives an estimate and SE but no test)."""
     rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
     cut = rule.get("probability") if rule else None
+    level = alpha if alpha is not None else (1 - cut if cut is not None else None)
     by_id = {r["config_id"]: r for r in results}
     out = []
     for row in rows:
@@ -313,8 +316,8 @@ def verdicts(rows: list[dict], results: list[dict], plan: dict) -> list[dict]:
                          meets=float(row["decision_probability"]) > cut)
             else:
                 p, how = frequentist_p(by_id.get(row["config_id"], {}), rule)
-                if p is not None:
-                    v.update(kind="p_value", value=p, meets=p < 1 - cut, how=how)
+                if p is not None and level is not None:
+                    v.update(kind="p_value", value=p, meets=p < level, how=how)
         out.append(v)
     return out
 
@@ -471,9 +474,14 @@ def render_reply(text: str, box, allowed_numbers: set[float] | None = None) -> d
 
 
 # ---------------------------------------------------------------------------------------------- cautions
+SERIOUS_WORDS = ("divergent", "r-hat", "rhat", "did not converge", "not converge", "failed", "unstable", "singular", "non-finite")
+
+
 def cautions(result: dict | None, row: dict | None = None) -> list[str]:
-    """Plain-language warnings to show next to a method's verdict: propensity-score overlap and balance problems, a
-    clear conflict between the current controls and the prior the method borrowed, and the engine's own warnings."""
+    """Short warnings to show next to a method's verdict: too many external controls dropped for poor overlap, a
+    covariate still imbalanced after the adjustment, a clear conflict between the current controls and the prior the
+    method borrowed, and engine warnings about the fit itself (divergences, convergence). Informational engine notes are
+    not cautions (engine_notes lists them all)."""
     out: list[str] = []
     if not result or result.get("status") != "ok":
         return out
@@ -485,18 +493,25 @@ def cautions(result: dict | None, row: dict | None = None) -> list[str]:
         n_ext, n_trim = trim.get("n_external"), trim.get("n_trimmed", 0)
         if n_ext and n_trim / n_ext > thr.get("trimmed_fraction", 0.2):
             out.append(f"{n_trim} of {n_ext} external controls ({n_trim / n_ext:.0%}) were dropped for poor overlap.")
-        worst = max(((abs(x["after_weighting"]), x.get("covariate")) for x in (ps.get("smd") or {}).get("rows", [])
-                     if x.get("after_weighting") is not None), default=None)
+        after = [(abs(x[k]), x.get("covariate"), k) for x in (ps.get("smd") or {}).get("rows", [])
+                 for k in ("after_weighting", "within_strata") if x.get(k) is not None]
+        worst = max(after, default=None)
         if worst and worst[0] > thr.get("abs_smd", 0.1):
-            out.append(f"{worst[1]} is still imbalanced after weighting (|SMD| {worst[0]:.2f}; limit {thr.get('abs_smd', 0.1):g}).")
+            where = "after weighting" if worst[2] == "after_weighting" else "within the strata"
+            out.append(f"{worst[1]} is still imbalanced {where} (|SMD| {worst[0]:.2f}; limit {thr.get('abs_smd', 0.1):g}).")
     p = (row or {}).get("prior_predictive_p")
     if (row or {}).get("method_id") not in ("NO_BORROW", "FULL_POOL") and isinstance(p, (int, float)) and p < 0.05:
         out.append(f"The current controls conflict with the prior this method borrowed (prior-predictive p = {p:.3f}).")
     for w in result.get("warnings") or []:
         text = str(w).strip()
-        if text and text not in out:
-            out.append(text[:220])
+        if any(s in text.lower() for s in SERIOUS_WORDS) and text not in out:
+            out.append(text[:200])
     return out
+
+
+def engine_notes(result: dict | None) -> list[str]:
+    """Every warning the engine attached to the result, as written."""
+    return [str(w).strip() for w in (result or {}).get("warnings") or [] if str(w).strip()]
 
 
 def weight_words(weight: dict | None) -> str | None:
@@ -516,7 +531,7 @@ def display_text(text: str, register: MethodRegister | None = None) -> str:
     the check has already run on the text the agent submitted."""
     import re
     ids = "|".join(re.escape(m) for m in sorted(METHOD_INFO, key=len, reverse=True))
-    out = re.sub(rf"(?<![\w-])({ids})(?![\w-])", lambda m: METHOD_INFO[m.group(1)]["name"], text)   # one pass
+    out = re.sub(rf"(?<![\w(-])({ids})(?![\w)-])", lambda m: METHOD_INFO[m.group(1)]["name"], text)   # one pass; "(PSCL)" stays
     seen: set[str] = set()
 
     def once(m):
@@ -561,11 +576,25 @@ def summary_lines(rows: list[dict], verdict_rows: list[dict], plan: dict, result
 
     out: dict[str, Any] = {"effect": None, "met": None, "cautions": []}
     if base:
-        lo = min(base, key=lambda r: r["effect"]["point"]); hi = max(base, key=lambda r: r["effect"]["point"])
         width = max((r["effect"].get("upper", 0) - r["effect"].get("lower", 0)) for r in base) or None
         nb = next((r for r in base if r["method_id"] == "NO_BORROW"), None)
-        text = (f"Treatment effect from {fmt(lo['effect']['point'], width)} ({method_name(lo['method_id'], register)}) to "
-                f"{fmt(hi['effect']['point'], width)} ({method_name(hi['method_id'], register)}) across {len(base)} analyses.")
+
+        def span(group, words):
+            if not group:
+                return ""
+            lo = min(group, key=lambda r: r["effect"]["point"]); hi = max(group, key=lambda r: r["effect"]["point"])
+            if lo is hi:
+                return f"{words}: {fmt(lo['effect']['point'], width)} ({method_name(lo['method_id'], register)})."
+            return (f"{words}: from {fmt(lo['effect']['point'], width)} ({method_name(lo['method_id'], register)}) to "
+                    f"{fmt(hi['effect']['point'], width)} ({method_name(hi['method_id'], register)}).")
+
+        unadj = [r for r in base if adjustment_label(r["method_id"]) == "unadjusted"]
+        adj = [r for r in base if adjustment_label(r["method_id"]) != "unadjusted"]
+        if adj:
+            text = " ".join(x for x in (span(unadj, f"Treatment effect, {len(unadj)} unadjusted analyses"),
+                                        span(adj, f"{len(adj)} covariate-adjusted")) if x)
+        else:
+            text = span(base, f"Treatment effect across {len(base)} analyses")
         if nb and nb["effect"].get("lower") is not None:
             text += (f" Without borrowing: {fmt(nb['effect']['point'], width)}, 95% {interval_kind(nb['effect'])} interval "
                      f"{fmt(nb['effect']['lower'], width)} to {fmt(nb['effect']['upper'], width)}.")
@@ -575,7 +604,8 @@ def summary_lines(rows: list[dict], verdict_rows: list[dict], plan: dict, result
         v = by_cfg.get(r["config_id"]) or {}
         if v.get("meets"):
             how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else f"one-sided p {v['value']:.3f}"
-            met.append(f"{method_name(r['method_id'], register)} ({how})")
+            concern = "; diagnostic concerns unresolved" if cautions(res.get(r["config_id"]), r) else ""
+            met.append(f"{method_name(r['method_id'], register)} ({how}{concern})")
     judged = [r for r in base if (by_cfg.get(r["config_id"]) or {}).get("meets") is not None]
     nb_v = next((by_cfg.get(r["config_id"]) for r in base if r["method_id"] == "NO_BORROW"), None)
     if judged:
