@@ -95,5 +95,8 @@ def test_survival_eb_end_to_end_matches_independent_scipy(tmp_path, log_hr):
         assert value["mean"] == pytest.approx(ref[name], abs=6*value["sd"]/math.sqrt(40000))
     assert got["survival"]["log_hr"]["computed"] is log_hr
     assert got["borrowing"]["weight"]["definition"] == "eb_marginal_mle_exposure_fraction"
+    from dynborrow.agent.explain import quotables, results_facts
+    label = quotables(results_facts(plan, rec.results, ds))["configurations/eb_survival/borrowing/weight/value"].text
+    assert "exposure-weighted mean of the empirical-Bayes fitted historical discounts" in label
     assert all(0 <= d <= 1 for d in got["borrowing"]["conflict_diagnostics"]["delta_hat"])
     assert any("development mode" in note for note in rec.gate_notes)
