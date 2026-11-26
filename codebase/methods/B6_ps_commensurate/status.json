@@ -71,13 +71,13 @@
     "continuous": [],
     "survival": [],
     "general": [
-      "决定 B6 的平台引擎。runs/3、runs/4 和 runs/1 都说明 psBayesborrow 的中心化写法在 τ 小时采样不可靠（发散、结果随种子变、Monte Carlo 误差被低估），而且包不开放 adapt_delta，所以平台引擎应该用非中心化写法：复用 A4 的 COMMENSURATE 引擎（engines/R/，我们自己的 Stan 程序）并在前面加 PS 步骤，或者调用 psborrow2。还要定 PS 用匹配（psBayesborrow 的做法）还是加权（psborrow2 的做法）。做出这个决定就算完成。",
+      "决定 B6 的平台引擎：方案写在 codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md，要定四件事：怎么抽样、PS 用匹配还是加权（加权的话 PS 模型、截尾和权重尺度怎么定）、引擎报告什么（协变量标准化后的控制组率、治疗组率和率差）、默认先验。推荐用我们自己的 Stan 程序（rstan），把 τ 解析地积分掉：binary 原型（code/ 文件夹）在 runs/1 和 runs/6 的数据上和 psborrow2 在 2 个 MCSE 以内对上（4 种设定，z 最大 1.11），8 万个抽样里没有一个发散；psBayesborrow 和 psborrow2 都是中心化写法，都会发散。Steve 定下来就算完成。",
       "等 B6 有了引擎之后，更新 register（src/dynborrow/register/methods.yaml）里的 PS_COMMENSURATE 条目：它现在的状态是 implementation_needed，endpoints 只写了 [binary]，要补上终点和引擎。条目里的终点和引擎与实际引擎一致就算完成。",
       "正式运行一律报告发散数和 R-hat：runs/4 里包示例的 half-normal(0.5) 先验每次拟合有 5.6% 到 7.8% 的抽样发散，half-Cauchy(2) 有 2.2% 到 3.4%；psborrow2 用 Gamma(0.001, 0.001) 时也有 1.5% 到 2.9%（runs/6）。在引擎换成非中心化写法之前，不要用 psBayesborrow 跑小 τ（强借用）的设定。"
     ]
   },
   "updated": "2026-11-23",
-  "updated_by": "Sijia：做完 runs/1 到 runs/6（两个实现交叉核对三个终点、边界模型、τ 极端值、重复模拟、psborrow2 vignette、psborrow2 加权路线），更新验证状态和待办；HYPERPARAMS.md 和 METADATA.md 按验证结果补充（仍是 draft，等人复核）",
+  "updated_by": "Sijia：做完 runs/1 到 runs/6（两个实现交叉核对三个终点、边界模型、τ 极端值、重复模拟、psborrow2 vignette、psborrow2 加权路线），更新验证状态和待办；HYPERPARAMS.md 和 METADATA.md 按验证结果补充（仍是 draft，等人复核）；写了引擎方案 ENGINE_PROPOSAL.md 和 binary 原型（code/）",
   "validation_by_endpoint": {
     "binary": "validated (check): runs/1 psBayesborrow vs psborrow2 (2 priors; within 2 MCSE on a repeat, z 2.05 / 2.36 on the first seeds); runs/2 fences vs glm; runs/3 tau -> large vs separate-intercept MLE (0.106 MLE-SE); runs/4 500-rep OC between the fences; runs/6 psborrow2 weighted route vs weighted glm; flagged: tau -> 0 not samplable in psBayesborrow, divergences in its borrowing fits",
     "continuous": "validated (check): runs/1 psBayesborrow vs psborrow2 (z <= 1.08); runs/2 fences vs lm; runs/3 tau -> large; flagged: tau -> 0 fails (z 3.72, sampler)",

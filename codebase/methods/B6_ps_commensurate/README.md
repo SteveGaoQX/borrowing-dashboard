@@ -84,6 +84,7 @@ CmdStan 2.36.0 runs in Claude's cloud workspace and on Cannon, so psborrow2 is n
 
 ## TODOs
 
-- Platform engine: use a non-centred parametrisation (A4 COMMENSURATE engine + PS stage, or psborrow2), not
-  psBayesborrow as is; decide matching vs weighting for the PS stage; report divergences and R-hat in every fit.
+- Platform engine: decide the four points in `ENGINE_PROPOSAL.md` (sampler, PS route, reported quantities, defaults).
+  A binary prototype is in `code/` (own Stan program with τ integrated out: matches psborrow2 within 2 MCSE in 4
+  settings, 0 divergent transitions); report divergences and R-hat in every fit.
 - Update `methods.yaml` PS_COMMENSURATE (endpoints, engines) once an engine exists.
