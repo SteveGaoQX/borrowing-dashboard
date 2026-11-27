@@ -48,6 +48,19 @@ test_that("one-interval numerical reference approaches the matching pooled model
   expect_equal(ref$survival, mean_surv, tolerance = 1e-4)
 })
 
+test_that("a fixed tau does not enter the convergence summary", {
+  skip_if_not_installed("rstan")
+  skip_if(Sys.getenv("DYNBORROW_LOCAL_STAN") != "1", "Stan compilation disabled; run where R can compile Stan")
+  ds <- surv_dataset(breaks = c(0, 5), ctl = list(r = 5, E = 50), trt = list(r = 0, E = 0), hist = list(list(r = 10, E = 100)))
+  est <- surv_estimand(t_star = 5, log_hr = TRUE); est$log_hr_prior <- list(dist = "normal", mean = 0, sd = .5)
+  params <- list(tau_fixed = 0.3, baseline_prior = list(dist = "normal", mean = log(.1), sd = .7),
+                 mcmc = list(chains = 4, iter = 1500, warmup = 500))
+  d <- engine_commensurate_survival(ds, params, est, list(seed = 12, n_draws = 4000, credible_level = .95))$borrowing$conflict_diagnostics
+  # a constant tau has no effective sample size of its own; it must not set the minimum over the sampled parameters
+  expect_gt(d$min_n_eff, 400)
+  expect_lt(d$max_rhat, 1.05)
+})
+
 test_that("Stan fixed-tau posterior matches independent numerical integration", {
   skip_if_not_installed("rstan")
   skip_if(Sys.getenv("DYNBORROW_LOCAL_STAN") != "1", "Stan compilation disabled; run where R can compile Stan")

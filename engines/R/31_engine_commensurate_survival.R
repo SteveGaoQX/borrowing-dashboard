@@ -88,7 +88,9 @@ engine_commensurate_survival <- function(dataset, params, estimand, execution, r
   loghr <- if (wants_log_hr(estimand, rules)) list(draws = beta, basis = "mcmc") else NULL
   out <- assemble_survival(Lc, dataset, estimand, execution, rules, log_hr = loghr, basis = "mcmc", chains = mc$chains, treatment_hazards = Lt)
   # Report convergence and geometry diagnostics so unstable fits are visible.
-  sm <- rstan::summary(fit, pars = c("theta_h", "theta_c", "beta", "tau"))$summary
+  # A fixed tau is a constant, so it has no Rhat or effective sample size of its own (rstan reports n_eff 2 for it):
+  # it stays out of the convergence summary.
+  sm <- rstan::summary(fit, pars = c("theta_h", "theta_c", "beta", if (x$data$tau_fixed <= 0) "tau"))$summary
   sp <- rstan::get_sampler_params(fit, inc_warmup = FALSE)
   diag <- list(max_rhat = max(sm[, "Rhat"], na.rm = TRUE), min_n_eff = min(sm[, "n_eff"], na.rm = TRUE),
                divergent_transitions = sum(vapply(sp, function(m) sum(m[, "divergent__"]), numeric(1))),
