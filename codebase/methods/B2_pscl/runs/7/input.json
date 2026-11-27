@@ -1,0 +1,2 @@
+{"generator": "dynborrow.sim.participants (src/dynborrow/sim/participants.py), the platform's generator; gen.py writes cells/<cell>.spec.json and cells/<cell>.reps.csv (about 1.1 GB for 41 cells x 1000 replicates, not kept in the repository: rerun gen.py)",
+ "reference": "examples/oc_demo_pscl/imbalanced_null.oc.json for the check cell; the quadrature truth in each spec"}

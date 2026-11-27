@@ -1,0 +1,29 @@
+{
+  "cell": "invdist_poor_overlap_alt",
+  "by_total_borrow": [
+    {
+      "total_borrow": 25,
+      "replicates": 1000,
+      "nan_se": 348,
+      "with_a_one_external_stratum_borrowing": 348,
+      "rejection_rate_finite": 0.473926380368098,
+      "coverage_finite": 0.966257668711656
+    },
+    {
+      "total_borrow": 50,
+      "replicates": 1000,
+      "nan_se": 348,
+      "with_a_one_external_stratum_borrowing": 348,
+      "rejection_rate_finite": 0.47239263803681,
+      "coverage_finite": 0.969325153374233
+    },
+    {
+      "total_borrow": 100,
+      "replicates": 1000,
+      "nan_se": 348,
+      "with_a_one_external_stratum_borrowing": 348,
+      "rejection_rate_finite": 0.473926380368098,
+      "coverage_finite": 0.970858895705521
+    }
+  ]
+}

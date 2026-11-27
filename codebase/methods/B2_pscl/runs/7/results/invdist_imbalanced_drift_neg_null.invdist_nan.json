@@ -1,0 +1,29 @@
+{
+  "cell": "invdist_imbalanced_drift_neg_null",
+  "by_total_borrow": [
+    {
+      "total_borrow": 25,
+      "replicates": 1000,
+      "nan_se": 1,
+      "with_a_one_external_stratum_borrowing": 1,
+      "rejection_rate_finite": 0.0880880880880881,
+      "coverage_finite": 0.908908908908909
+    },
+    {
+      "total_borrow": 50,
+      "replicates": 1000,
+      "nan_se": 1,
+      "with_a_one_external_stratum_borrowing": 1,
+      "rejection_rate_finite": 0.146146146146146,
+      "coverage_finite": 0.850850850850851
+    },
+    {
+      "total_borrow": 100,
+      "replicates": 1000,
+      "nan_se": 1,
+      "with_a_one_external_stratum_borrowing": 1,
+      "rejection_rate_finite": 0.249249249249249,
+      "coverage_finite": 0.750750750750751
+    }
+  ]
+}

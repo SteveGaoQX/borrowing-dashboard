@@ -1,0 +1,29 @@
+{
+  "cell": "invdist_balanced_alt",
+  "by_total_borrow": [
+    {
+      "total_borrow": 25,
+      "replicates": 1000,
+      "nan_se": 0,
+      "with_a_one_external_stratum_borrowing": 0,
+      "rejection_rate_finite": 0.619,
+      "coverage_finite": 0.945
+    },
+    {
+      "total_borrow": 50,
+      "replicates": 1000,
+      "nan_se": 0,
+      "with_a_one_external_stratum_borrowing": 0,
+      "rejection_rate_finite": 0.69,
+      "coverage_finite": 0.945
+    },
+    {
+      "total_borrow": 100,
+      "replicates": 1000,
+      "nan_se": 0,
+      "with_a_one_external_stratum_borrowing": 0,
+      "rejection_rate_finite": 0.755,
+      "coverage_finite": 0.941
+    }
+  ]
+}

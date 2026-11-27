@@ -1,0 +1,183 @@
+{
+  "versions": {
+    "R": "R version 4.3.3 (2024-02-29)",
+    "psrwe": "3.2.2"
+  },
+  "binary": {
+    "sjk": {
+      "psrwe_se": {
+        "control": 0.0440202070895918,
+        "treatment": 0.0509788248243196,
+        "effect": 0.0694142097744202
+      },
+      "reference_se": {
+        "control": 0.0440202070895918,
+        "treatment": 0.0509788248243198,
+        "effect": 0.06941420977442
+      },
+      "estimate_diff": 1.11022302462516e-16,
+      "max_abs_diff": 2.28983498828939e-16,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    "cjk": {
+      "psrwe_se": {
+        "control": 0.0560077712369206,
+        "treatment": 0.0501960242745797,
+        "effect": 0.0972269974810846
+      },
+      "reference_se_psrwe_overlaps": {
+        "control": 0.0560077712369204,
+        "treatment": 0.0501960242745798,
+        "effect": 0.0972269974810846
+      },
+      "reference_se_own_overlaps": {
+        "control": 0.0560083249859792,
+        "treatment": 0.0501960242745798,
+        "effect": 0.0972304256414276
+      },
+      "failed_refits": 0,
+      "max_abs_diff": 2.70616862252382e-16,
+      "tolerance": 1e-10,
+      "max_rel_diff_own_overlaps": 3.52593459822666e-05,
+      "pass": true
+    },
+    "sbs": {
+      "B": 4000,
+      "seed": 20261127,
+      "psrwe_se": {
+        "control": 0.0415274871070318,
+        "treatment": 0.0482130687677102,
+        "effect": 0.0652481197050347
+      },
+      "reference_se": {
+        "control": 0.0415274871070319,
+        "treatment": 0.0482130687677107,
+        "effect": 0.0652481197050347
+      },
+      "max_abs_diff": 4.44089209850063e-16,
+      "tolerance": 1e-12,
+      "smallest_cell": 10,
+      "pass": true
+    },
+    "cbs": {
+      "B": 1000,
+      "seed": 20261128,
+      "failed_refits": 2,
+      "psrwe_se": {
+        "control": 0.0452274444448221,
+        "treatment": "NA",
+        "effect": "NA"
+      },
+      "reference_se_psrwe_overlaps": {
+        "control": 0.0452274444448221,
+        "treatment": "NaN",
+        "effect": "NaN"
+      },
+      "reference_se_own_overlaps": {
+        "control": 0.045228617524652,
+        "treatment": "NaN",
+        "effect": "NaN"
+      },
+      "resamples_with_a_stratum_without_treated": 1,
+      "control_abs_diff": 3.46944695195361e-17,
+      "tolerance": 1e-10,
+      "control_rel_diff_own_overlaps": 2.59373449973462e-05,
+      "pass": true
+    },
+    "jk_for_comparison": {
+      "control": 0.04356846894994,
+      "treatment": 0.0484171823905822,
+      "effect": 0.0669775576739454
+    }
+  },
+  "continuous": {
+    "sjk": {
+      "psrwe_se": {
+        "control": 0.603748249548918,
+        "treatment": 0.775005271423799,
+        "effect": 0.994068176514479
+      },
+      "reference_se": {
+        "control": 0.603748249548916,
+        "treatment": 0.775005271423801,
+        "effect": 0.994068176514479
+      },
+      "estimate_diff": 3.5527136788005e-15,
+      "max_abs_diff": 2.44249065417534e-15,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    "cjk": {
+      "psrwe_se": {
+        "control": 0.623761688260477,
+        "treatment": 0.768206255818966,
+        "effect": 1.09227260654899
+      },
+      "reference_se_psrwe_overlaps": {
+        "control": 0.623761688260475,
+        "treatment": 0.768206255818964,
+        "effect": 1.092272606549
+      },
+      "reference_se_own_overlaps": {
+        "control": 0.623746559503279,
+        "treatment": 0.768206255818964,
+        "effect": 1.09226462727411
+      },
+      "failed_refits": 0,
+      "max_abs_diff": 5.10702591327572e-15,
+      "tolerance": 1e-10,
+      "max_rel_diff_own_overlaps": 2.42540660683929e-05,
+      "pass": true
+    },
+    "sbs": {
+      "B": 4000,
+      "seed": 20261127,
+      "psrwe_se": {
+        "control": 0.570534650312628,
+        "treatment": 0.742336320013995,
+        "effect": 0.956812713714156
+      },
+      "reference_se": {
+        "control": 0.570534650312628,
+        "treatment": 0.742336320013995,
+        "effect": 0.956812713714156
+      },
+      "max_abs_diff": 2.22044604925031e-16,
+      "tolerance": 1e-12,
+      "smallest_cell": 10,
+      "pass": true
+    },
+    "cbs": {
+      "B": 1000,
+      "seed": 20261128,
+      "failed_refits": 2,
+      "psrwe_se": {
+        "control": 0.621061682791373,
+        "treatment": "NA",
+        "effect": "NA"
+      },
+      "reference_se_psrwe_overlaps": {
+        "control": 0.621061682791373,
+        "treatment": "NaN",
+        "effect": "NaN"
+      },
+      "reference_se_own_overlaps": {
+        "control": 0.621072385561151,
+        "treatment": "NaN",
+        "effect": "NaN"
+      },
+      "resamples_with_a_stratum_without_treated": 1,
+      "control_abs_diff": 2.22044604925031e-16,
+      "tolerance": 1e-10,
+      "control_rel_diff_own_overlaps": 1.72330222168027e-05,
+      "pass": true
+    },
+    "jk_for_comparison": {
+      "control": 0.597463155708565,
+      "treatment": 0.756695923621414,
+      "effect": 0.974485363246476
+    }
+  },
+  "pass": true
+}

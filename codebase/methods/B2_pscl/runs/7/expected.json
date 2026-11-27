@@ -1,0 +1,4 @@
+{"pass_fail": "check_imbalanced_null reproduces examples/oc_demo_pscl/imbalanced_null.oc.json: rejection rates and coverages equal, every other summary within 1e-6 (overlap coefficients from R's integrate() differ in the last digits between R 4.5.1 and 4.3.3); all 41 cells run",
+ "reported": ["PSCL bias in MC SE units where no drift is simulated and all four covariates enter the PS model (|z| > 3 flagged)",
+              "type I error, power, coverage and SE / SD per cell (oc_summary.csv)",
+              "inverse_distance cells: replicates with an undefined SE (invdist_nan.R)"]}
