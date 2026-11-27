@@ -1,0 +1,10 @@
+{
+  "name": "zero_current_events",
+  "dh": 10,
+  "eh": 100,
+  "dc": 0,
+  "ec": 50,
+  "dt": 2,
+  "et": 50,
+  "tau": 2
+}

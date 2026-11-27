@@ -1,0 +1,20 @@
+{
+  "reference": "independent 3D Gaussian quadrature at finite tau and exact pooled 2D Gaussian quadrature",
+  "values": {
+    "log_hazard": -2.382433445758497,
+    "log_hr": -0.2316770310005364,
+    "survival_control": 0.6259743348891852,
+    "survival_treatment": 0.6823687710282355,
+    "rmst_difference": 0.1601695894945891
+  },
+  "pooled_values": {
+    "log_hazard": -2.3823816950801944,
+    "log_hr": -0.23169971740824025,
+    "survival_control": 0.6259623113323205,
+    "survival_treatment": 0.6823623236272736,
+    "rmst_difference": 0.16018414148860646
+  },
+  "quadrature_order": 160,
+  "max_order_100_difference": 1.4983706719817746e-08,
+  "comparison": "abs difference <= 6 * quantity-specific MCMC standard error + 1e-6"
+}

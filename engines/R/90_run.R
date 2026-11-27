@@ -17,8 +17,8 @@ check_continuous_engine <- function(method_id, params) {
 }
 # Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
 # survival data only.
-SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP")
-SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX")
+SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV")
+SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV")
 
 check_survival_engine <- function(method_id, params) {
   if (identical(method_id, "NPP") && !identical(params$engine %||% "quadrature", "quadrature"))
@@ -57,6 +57,7 @@ run_configuration <- function(envelope, dataset) {
           stop("unknown engine for NPP")),
         RMAP = engine_rmap_rbest(dataset, params, est, exec, rules),
         SURV_EXNEX = engine_surv_exnex(dataset, params, est, exec, rules),
+        COMMENSURATE_SURV = engine_commensurate_survival(dataset, params, est, exec, rules),
         SAM = engine_sam_samprior(dataset, params, est, exec, rules),
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
         PS_SAM = engine_ps_sam(dataset, params, est, exec, rules),
@@ -106,7 +107,7 @@ run_configuration <- function(envelope, dataset) {
       data_hash = envelope$data_hash %||% "unknown",
       config_hash = envelope$config_hash %||% "unknown",
       seed = as.integer(exec$seed),
-      n_draws = as.integer(exec$n_draws),
+      n_draws = as.integer(if (identical(cfg$method_id, "COMMENSURATE_SURV") && !is.null(res$survival$n_draws)) res$survival$n_draws else exec$n_draws),
       r_version = R.version.string,
       package_versions = package_versions(),
       timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),

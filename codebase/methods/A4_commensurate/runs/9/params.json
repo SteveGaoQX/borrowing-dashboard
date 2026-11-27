@@ -1,0 +1,19 @@
+{
+  "reference": "psborrow2 0.0.5.1, CmdStan 2.40.0, inverted ext indicator as documented",
+  "engine": "rstan 2.32.7",
+  "baseline_log_hazard_mean": -2.302585092994046,
+  "baseline_log_hazard_sd": 0.7,
+  "log_hr_prior_mean": 0,
+  "log_hr_prior_sd": 0.5,
+  "tau_shape": 2,
+  "tau_rate": 2,
+  "chains": 4,
+  "iter": 2500,
+  "warmup": 1000,
+  "adapt_delta": 0.99,
+  "seeds": {
+    "rstan": 917,
+    "cmdstan": 918
+  },
+  "tolerance": "6 times combined quantity-specific Monte Carlo standard error"
+}

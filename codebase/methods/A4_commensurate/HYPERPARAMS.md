@@ -2,6 +2,10 @@
 
 **DRAFT — not yet reviewed** (round-1 agent, 2026-10-19)
 
+## Survival prototype (development mode)
+
+Historical interval log hazards have independent Normal(log(0.1), 2²) priors in the supplied time unit; these provisional values require review for the time scale and clinical setting. Current-control log hazards are Normal(historical log hazard, 1 / tau), with one shared precision tau ~ Gamma(2, 2), shape/rate. The plan's `log_hr_prior` supplies the Normal prior for the single proportional-hazards treatment log hazard ratio; absent that, the survival helper defaults to Normal(0, 10²). These priors are not calibrated to a published trial and prior sensitivity remains to be assessed. `tau_fixed > 0` fixes tau for reference checks; zero estimates tau. Default MCMC uses 4 chains, 1000 warmup and adapt_delta 0.95; total iterations per chain are 1000 plus the requested number of draws divided across chains (rounded up). Historical studies are pooled. The model is exposed as COMMENSURATE_SURV in development mode and remains validation-pending.
+
 ## Platform engine (in-house Stan program, register `COMMENSURATE` params_schema)
 
 | hyperparameter | meaning | default | how to choose | when to change |

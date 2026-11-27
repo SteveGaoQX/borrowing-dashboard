@@ -1,0 +1,11 @@
+{
+  "reference": "psborrow2 posterior sample means",
+  "values": {
+    "log_hazard_1": -2.36311265,
+    "log_hazard_2": -2.59859089,
+    "log_hazard_3": -2.30785453,
+    "log_hr": -0.17055067,
+    "tau": 1.53832806,
+    "survival_8": 0.50530778
+  }
+}
