@@ -2,7 +2,8 @@
 # B10 runs/4, Figure 2 on Harvard FASRC Cannon: 480 array tasks = 15 (setting, N0) cells x 32 chunks of 16 replicates,
 # each replicate with a B = 50 bootstrap (51 srEC_Surv fits). About 30 minutes per task.
 #   cd /n/holylabs/LABS/rongma_lab/Lab/sijiazhu/b10_sim/runs4 && mkdir -p logs && sbatch fig2_cannon.slurm
-# Results land in results_fig2/ next to this file; summarise afterwards with summarise_figure2.R.
+# Results land in results_fig2/ next to this file; merge them with consolidate_figure2.R, then summarise with
+# summarise_figure2.R.
 #SBATCH --job-name=b10_fig2
 #SBATCH --partition=sapphire,shared
 #SBATCH --array=1-480

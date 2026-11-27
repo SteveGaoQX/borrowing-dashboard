@@ -4,6 +4,7 @@
 #   B10_TASK=k runs only task k of 15 cells x 32 chunks (16 replicates each), as each task of fig2_cannon.slurm does.
 # Each replicate uses the same seed as Figure 1 (run_figure1.R), so its point estimates are the Figure 1 ones; the
 # bootstrap then uses its own seed. Every chunk is saved to results_fig2/ as soon as it finishes; finished chunks are skipped.
+# After a full run, consolidate_figure2.R merges each cell's chunks into one file; cells merged that way are skipped too.
 args <- commandArgs(FALSE); here <- dirname(normalizePath(sub("^--file=", "", args[grepl("^--file=", args)])))
 source(file.path(here, "sim_b10.R"))
 library(parallel)
@@ -35,6 +36,8 @@ cat(sprintf("Figure 2: %d replications, B = %d, %d cores, %d task(s), %s\n", REP
 for (k in todo) {
   setting <- cells$setting[tasks$cell[k]]; N0 <- cells$N0[tasks$cell[k]]; ch <- tasks$chunk[k]
   reps <- intersect(((ch - 1) * CHUNK + 1):(ch * CHUNK), seq_len(REPS))
+  fc <- file.path(out_dir, sprintf("fig2_setting%d_N0_%d_reps%d_B%d.rds", setting, N0, REPS, B))   # merged cell
+  if (file.exists(fc)) { cat("done already:", basename(fc), "\n"); next }
   f <- file.path(out_dir, sprintf("fig2_setting%d_N0_%d_chunk%02d_reps%d_B%d.rds", setting, N0, ch, REPS, B))
   if (file.exists(f)) { cat("done already:", basename(f), "\n"); next }
   t0 <- Sys.time()

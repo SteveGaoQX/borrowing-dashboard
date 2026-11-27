@@ -107,6 +107,7 @@ Rscript codebase/methods/B10_srec/runs/4/run_figure1.R 500
 Rscript codebase/methods/B10_srec/runs/4/summarise_figure1.R 500   # writes figure1_comparison.csv and actual.json
 # Figure 2: 480 tasks (15 cells x 32 chunks of 16 replicates), each replicate with its Figure 1 seed plus a bootstrap stream
 sbatch fig2_cannon.slurm                                            # on Cannon, from the runs/4 folder; results_fig2/
+Rscript codebase/methods/B10_srec/runs/4/consolidate_figure2.R 500 50  # one file per (setting, N0) cell, in chunk order
 Rscript codebase/methods/B10_srec/runs/4/summarise_figure2.R 500 50 # writes figure2_comparison.csv and actual_figure2.json
 ```
 

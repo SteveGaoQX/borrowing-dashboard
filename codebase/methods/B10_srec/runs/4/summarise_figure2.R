@@ -8,6 +8,10 @@ source(file.path(here, "sim_b10.R")); suppressMessages(library(jsonlite))
 a <- commandArgs(TRUE); REPS <- if (length(a)) as.integer(a[1]) else 500L; B <- if (length(a) >= 2) as.integer(a[2]) else 50L
 files <- list.files(file.path(here, "results_fig2"), pattern = sprintf("_reps%d_B%d\\.rds$", REPS, B), full.names = TRUE)
 if (!length(files)) stop("no Figure 2 results in results_fig2/")
+# one file per cell (consolidate_figure2.R) or the run's chunk files; never both for the same cell
+cell <- sub("_chunk[0-9]+", "", basename(files)); chunked <- grepl("_chunk[0-9]+_", basename(files))
+dup <- intersect(cell[chunked], cell[!chunked])
+if (length(dup)) stop("results_fig2/ has a merged file and chunk files for the same cell: ", paste(dup, collapse = ", "))
 r <- do.call(rbind, lapply(files, readRDS))
 exp <- fromJSON(file.path(here, "expected_figure2.json"))
 set.seed(20261116)
