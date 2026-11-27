@@ -182,3 +182,12 @@ def test_frequentist_level_is_independent_of_the_bayesian_cutoff():
     assert S.verdicts(rows, results, plan)[0]["meets"] is False                # default level 1 - 0.975
     assert S.verdicts(rows, results, plan, alpha=0.05)[0]["meets"] is True     # the analyst's own level
     assert S.run_signature(["SAM"], {}, 0.975, None, 0.025) != S.run_signature(["SAM"], {}, 0.975, None, 0.05)
+
+
+def test_render_markdown_escapes_html_and_drops_unsafe_links():
+    out = S.render_markdown("hello <img src=x onerror=alert(1)> **b** <script>alert(2)</script>")
+    assert "<script" not in out and "<img" not in out and "<strong>b</strong>" in out
+    links = S.render_markdown("[bad](javascript:alert(1)) [data](data:text/html;base64,AAAA) [ok](https://example.org)")
+    assert links.count("<a ") == 1 and 'href="https://example.org"' in links
+    assert "<table>" in S.render_markdown("| a | b |\n|---|---|\n| 1 | 2 |")
+    assert S.render_markdown(None) == ""

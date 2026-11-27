@@ -927,7 +927,7 @@ def server(input, output, session):
                     badge = ui.span("numeric references checked", class_="verified",
                                     title="Every number about the results was filled in by the program; the reasoning is the assistant's.")
                 acts = [ui.tags.button(a["label"], onclick=js("chat_action", {"m": i, "a": j})) for j, a in enumerate(m.get("actions") or [])]
-                out.append(ui.div(ui.markdown(m["text"]), ui.div(*acts, class_="acts") if acts else None,
+                out.append(ui.div(ui.HTML(S.render_markdown(m["text"])), ui.div(*acts, class_="acts") if acts else None,
                                   ui.div(badge, " ", ui.span(m.get("meta", "")), class_="meta") if (badge or m.get("meta")) else None,
                                   class_="msg bot"))
         if busy:
@@ -1250,7 +1250,7 @@ def server(input, output, session):
             chk = EXP.get("check") or {}
             badge = (ui.span(f"numeric references checked ({chk.get('numbers_checked', 0)})", class_="verified", title=EXP.get("meta", ""))
                      if EXP.get("verified") else ui.span("some numbers could not be checked: " + ", ".join(chk.get("unverified", []))[:150], class_="unverified"))
-            body = ui.TagList(ui.div(badge, style="margin-bottom:10px"), ui.div(ui.markdown(EXP.get("text") or ""), class_="explain"),
+            body = ui.TagList(ui.div(badge, style="margin-bottom:10px"), ui.div(ui.HTML(S.render_markdown(EXP.get("text") or "")), class_="explain"),
                               ui.div("The numbers are filled in from the results by the program; the reading is the assistant's and is not a check of the analysis.",
                                      class_="note"))
         return ui.div(ui.div(ui.tags.h3("Why the analyses differ"), ui.span("written by the assistant", class_="sub"),

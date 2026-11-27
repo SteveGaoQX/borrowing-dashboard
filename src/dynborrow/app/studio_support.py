@@ -616,3 +616,20 @@ def summary_lines(rows: list[dict], verdict_rows: list[dict], plan: dict, result
         if cs:
             out["cautions"].append({"method_id": r["method_id"], "name": method_name(r["method_id"], register), "items": cs})
     return out
+
+
+# ---------------------------------------------------------------------------------------------- safe Markdown
+_SAFE_MD = None
+
+
+def render_markdown(text: str | None) -> str:
+    """Markdown to HTML for text that comes from a model or from uploaded data. Raw HTML is escaped, never passed
+    through (shiny.ui.markdown lets `<script>` and `<img onerror=...>` through), and only http, https and mailto links
+    become links. The result is safe to wrap in ui.HTML."""
+    global _SAFE_MD
+    if _SAFE_MD is None:
+        from markdown_it import MarkdownIt
+        md = MarkdownIt("commonmark", {"html": False}).enable("table")
+        md.validateLink = lambda url: url.strip().lower().startswith(("http://", "https://", "mailto:"))
+        _SAFE_MD = md
+    return _SAFE_MD.render(text or "")
