@@ -45,10 +45,19 @@ def test_covariate_question_and_mode_filter():
     assert S.keep_for_mode("NO_BORROW", "adjust", R) is True
 
 
-def test_typical_runtime_uses_the_endpoints_engine():
-    assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is True          # rstan: Rockfish from this Mac
+def test_typical_runtime_uses_the_endpoints_engine(monkeypatch):
+    monkeypatch.setenv("DYNBORROW_DEFAULT_SITE", "local")
+    monkeypatch.delenv("DYNBORROW_LOCAL_STAN", raising=False)
+    monkeypatch.delenv("DYNBORROW_LOCAL_JAGS", raising=False)
+    # a machine that does not compile Stan or run JAGS: those fits go to the cluster
+    assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is True          # rstan
     assert S.typical_runtime("COMMENSURATE", R, "continuous")["remote"] is False     # quadrature, local
     assert S.typical_runtime("SURV_EXNEX", R, "survival")["label"].endswith("cluster")
+    # a machine with local Stan and JAGS: nothing goes to the cluster
+    monkeypatch.setenv("DYNBORROW_LOCAL_STAN", "1")
+    monkeypatch.setenv("DYNBORROW_LOCAL_JAGS", "1")
+    assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is False
+    assert not S.typical_runtime("SURV_EXNEX", R, "survival")["label"].endswith("cluster")
     assert S.batch_seconds(["NO_BORROW", "FULL_POOL", "SAM"], R, endpoint="binary") == 2
 
 
