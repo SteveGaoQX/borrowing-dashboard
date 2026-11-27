@@ -79,7 +79,7 @@ Findings from running it:
 | binary | ✓ (in-house + psborrow2 cross-check) | hdbayes, psBayesborrow | none (definitions differ) |
 | continuous | ✓ (2026-10-27) | platform engine (quadrature over tau, or Stan); psborrow2 (normal) is its cross-check; hdbayes, psBayesborrow (other definitions) | none |
 | count | ✗ | hdbayes only (different definition) | no psborrow2-type code |
-| survival | ✗ | psborrow2 (Exp, WeibPH, PWE), hdbayes (PWE, AFT, cure), psBayesborrow (WeibPH), BayesFBHborrow (PWE), Murray JAGS (not saved) | survival pending independent review |
+| survival | ✗ | psborrow2 (Exp, WeibPH, PWE), hdbayes (PWE, AFT, cure), psBayesborrow (WeibPH), BayesFBHborrow (PWE), Murray JAGS (not saved) | development-mode prototype `COMMENSURATE_SURV` (numerics checked, review 2026-11-27); model choices open, see status.json |
 
 ## TODO
 
