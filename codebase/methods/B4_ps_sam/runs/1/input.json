@@ -1,0 +1,24 @@
+{
+ "datasets": [
+  {
+   "dataset": "examples/datasets/synthetic_pscl_balanced_v1.json",
+   "records": "examples/datasets/synthetic_pscl_balanced_v1.participants.csv",
+   "sha256_records": "1dc52e4b5a708cd160da5e774f46a9021a077773668e23fb90739375c2791ca1"
+  },
+  {
+   "dataset": "examples/datasets/synthetic_pscl_imbalanced_v1.json",
+   "records": "examples/datasets/synthetic_pscl_imbalanced_v1.participants.csv",
+   "sha256_records": "f02899b5f0bb603e91d5d9a90a96f0b814daa63aac351284b20f495785e4e2b7"
+  },
+  {
+   "dataset": "examples/datasets/synthetic_pscl_poor_overlap_v1.json",
+   "records": "examples/datasets/synthetic_pscl_poor_overlap_v1.participants.csv",
+   "sha256_records": "9ac7b01dac8ce547d1bd1fcb28da61579b38b25afe7b1f4a20bde088eb009e88"
+  },
+  {
+   "dataset": "examples/datasets/synthetic_pscl_continuous_imbalanced_v1.json",
+   "records": "examples/datasets/synthetic_pscl_continuous_imbalanced_v1.participants.csv",
+   "sha256_records": "712eb43b5eecbed7816432afa153b50067ee620711c419168cdfe26a6be1c532"
+  }
+ ]
+}

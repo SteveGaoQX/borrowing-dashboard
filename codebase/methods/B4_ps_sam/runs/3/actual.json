@@ -1,0 +1,89 @@
+{
+  "versions": {
+    "R": "R version 4.3.3 (2024-02-29)",
+    "SAMprior": "3.0.0",
+    "RBesT": "1.12.0",
+    "MatchIt": "4.8.1"
+  },
+  "n_checks": 11,
+  "n_pass": 11,
+  "pass": true,
+  "checks": [
+    {
+      "check": "binary delta = 1: weight > 1 - 1e-12",
+      "pass": true
+    },
+    {
+      "check": "binary w = 1: posterior mean, sd = Beta(a + x, b + n - x)",
+      "ours": [0.42674775202055, 0.0379225868444174],
+      "reference": [0.42674775202055, 0.0379225868444174],
+      "max_abs_diff": 3.46944695195361e-17,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary w = 1: 95 % limits = qbeta",
+      "ours": [0.353338683952327, 0.501798399593375],
+      "reference": [0.353338683952327, 0.50179839957961],
+      "max_abs_diff": 1.37647671039076e-11,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "check": "binary conflict: weight < 1e-10",
+      "pass": true
+    },
+    {
+      "check": "binary w = 0: posterior mean, sd, median = NO_BORROW",
+      "ours": [0.442307692307692, 0.0682215588169727, 0.441562438903064],
+      "reference": [0.442307692307692, 0.0682215588169727, 0.441562438902819],
+      "max_abs_diff": 2.45137243837235e-13,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary w = 0: 95 % limits = NO_BORROW",
+      "ours": [0.311275027391129, 0.577546774192885],
+      "reference": [0.311275027391129, 0.577546774192884],
+      "max_abs_diff": 1.11022302462516e-16,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "check": "continuous shifted 20 SD: weight < 1e-12",
+      "pass": true
+    },
+    {
+      "check": "continuous w = 0: posterior = vague prior updated by the current controls",
+      "ours": [21.8020045759908, 0.931857445226222],
+      "reference": [21.8020045759908, 0.931857445226219],
+      "max_abs_diff": 2.88657986402541e-15,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "continuous w = 0: posterior = NO_BORROW (aggregate view)",
+      "ours": [21.8020045759908, 0.931857445226222],
+      "reference": [21.8020045759908, 0.931857445226219],
+      "max_abs_diff": 2.88657986402541e-15,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "check": "continuous delta = 1000 SD: weight = 1",
+      "ours": 1,
+      "reference": 1,
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "continuous w = 1: posterior = PS prior updated by the current controls",
+      "ours": [21.8351526388802, 0.550917381414993],
+      "reference": [21.8351526388802, 0.550917381415007],
+      "max_abs_diff": 1.45439216225896e-14,
+      "tolerance": 1e-10,
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "versions": {
+    "R": "R version 4.3.3 (2024-02-29)",
+    "SAMprior": "3.0.0",
+    "RBesT": "1.12.0",
+    "MatchIt": "4.8.1"
+  },
+  "n_checks": 24,
+  "n_pass": 24,
+  "pass": true,
+  "checks": [
+    {
+      "check": "binary delta 0.05 weight vs closed-form 1/(1+R)",
+      "ours": 0.515421321642386,
+      "reference": 0.515421321642386,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.05 theta_h",
+      "ours": 0.421184562909301,
+      "reference": 0.421184562909301,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.05 weight vs SAMprior::SAM_weight",
+      "ours": 0.515421321642386,
+      "reference": 0.515421321642386,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.05 mixture vs SAMprior::SAM_prior",
+      "ours": [0.515421321642386, 50.165850568545, 68.9407240457481, 0.484578678357614, 1, 1],
+      "reference": [0.515421321642386, 50.165850568545, 68.9407240457481, 0.484578678357614, 1, 1],
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.05 posterior mean, sd, informative weight vs RBesT::postmix",
+      "ours": [0.429338128819263, 0.0448008858629526, 0.833522703113854],
+      "reference": [0.429338128819264, 0.0448008858629507, 0.833522703113854],
+      "max_abs_diff": 1.9151347174784e-15,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.1 weight vs closed-form 1/(1+R)",
+      "ours": 0.651125123532021,
+      "reference": 0.651125123532021,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.1 theta_h",
+      "ours": 0.421184562909301,
+      "reference": 0.421184562909301,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.1 weight vs SAMprior::SAM_weight",
+      "ours": 0.651125123532021,
+      "reference": 0.651125123532021,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.1 mixture vs SAMprior::SAM_prior",
+      "ours": [0.651125123532021, 50.165850568545, 68.9407240457481, 0.348874876467979, 1, 1],
+      "reference": [0.651125123532021, 50.165850568545, 68.9407240457481, 0.348874876467979, 1, 1],
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.1 posterior mean, sd, informative weight vs RBesT::postmix",
+      "ours": [0.428337878014233, 0.0422965351656092, 0.897806420568553],
+      "reference": [0.428337878014233, 0.0422965351656083, 0.897806420568553],
+      "max_abs_diff": 8.53483950180589e-16,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.2 weight vs closed-form 1/(1+R)",
+      "ours": 0.965172885782677,
+      "reference": 0.965172885782677,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.2 theta_h",
+      "ours": 0.421184562909301,
+      "reference": 0.421184562909301,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.2 weight vs SAMprior::SAM_weight",
+      "ours": 0.965172885782677,
+      "reference": 0.965172885782677,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.2 mixture vs SAMprior::SAM_prior",
+      "ours": [0.965172885782677, 50.165850568545, 68.9407240457481, 0.0348271142173227, 1, 1],
+      "reference": [0.965172885782677, 50.165850568545, 68.9407240457481, 0.0348271142173227, 1, 1],
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary delta 0.2 posterior mean, sd, informative weight vs RBesT::postmix",
+      "ours": [0.426866121439958, 0.0382676885058178, 0.992392681641261],
+      "reference": [0.426866121439958, 0.0382676885058173, 0.992392681641261],
+      "max_abs_diff": 4.64905891561784e-16,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary prior odds 0.25: weight vs SAM_weight(PPR)",
+      "ours": 0.318145845690158,
+      "reference": 0.318145845690158,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary prior odds 0.25: weight vs 1/(1+R/0.25)",
+      "ours": 0.318145845690158,
+      "reference": 0.318145845690158,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "continuous PS prior: PS_prior.norm vs recomputation",
+      "ours": [21.8529406033235, 0.683077206021001, 7.29667134777247],
+      "reference": [21.8529406033235, 0.683077206021001, 7.29667134777247],
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "continuous default delta = 0.2 x current-control sd",
+      "ours": 1.31784675508204,
+      "reference": 1.31784675508204,
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "continuous weight vs SAMprior::SAM_weight",
+      "ours": 0.715605011267577,
+      "reference": 0.715605011267577,
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "continuous weight vs closed-form 1/(1+R)",
+      "ours": 0.715605011267577,
+      "reference": 0.715605011267577,
+      "max_abs_diff": 7.7715611723761e-16,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "continuous mixture vs SAM_prior",
+      "ours": [0.715605011267577, 21.8529406033235, 0.683077206021001, 0.284394988732423, 0, 658.92337754102],
+      "reference": [0.715605011267577, 21.8529406033235, 0.683077206021001, 0.284394988732423, 0, 658.92337754102],
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "continuous posterior mean, sd vs postmix",
+      "ours": [21.8351295456059, 0.551275103035005],
+      "reference": [21.8351295456059, 0.551275103035002],
+      "max_abs_diff": 3.5527136788005e-15,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "continuous ELIR ESS vs RBesT::ess(sigma = PS-weighted SD)",
+      "ours": 81.0930409949748,
+      "reference": 81.0930409949748,
+      "max_abs_diff": 0,
+      "tolerance": 1e-08,
+      "pass": true
+    }
+  ]
+}
