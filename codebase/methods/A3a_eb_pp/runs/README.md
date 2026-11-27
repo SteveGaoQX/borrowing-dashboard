@@ -10,3 +10,7 @@
 
 MDS-1: no A3a reference run. M4_PIP (Egidi et al. 2022) chooses a *mixture* weight by a prior-predictive p-value — a
 different prior family; it does not apply to this row.
+
+## Survival validation
+
+[Run 7](7/CHECK.md) checks direct Gamma integration, optimization, survival/RMST moments, and log HR. [Run 8](8/CHECK.md) records censored survival operating characteristics for 5,000 replicates per scenario. Reproduce with `Rscript codebase/methods/A3a_eb_pp/run_validation.R --reps 5000 --draws 2048`. This in-house extension is pending review.

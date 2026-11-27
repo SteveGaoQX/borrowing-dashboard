@@ -1,0 +1,5 @@
+{
+  "log_marginal_tolerance": 1e-08,
+  "optimum_objective_tolerance": 1e-07,
+  "reference": "direct raw likelihood integration, independent optimizer, exact Gamma survival/RMST moments and log-HR integration"
+}

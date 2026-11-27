@@ -121,6 +121,7 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
 WEIGHT_LABELS = {
     "a0_fixed": "fixed power-prior weight a0",
     "a0_posterior_mean": "posterior mean of the power-prior weight a0",
+    "eb_marginal_mle_exposure_fraction": "exposure-weighted mean of the empirical-Bayes fitted historical discounts",
     "commensurate_tau_posterior_median": "posterior median of the commensurability precision tau, not a weight between zero and one",
     "discount_alpha": "discount-function weight alpha",
     "exnex_prior_ex_probability": "prior exchangeability probability, mean over the intervals",

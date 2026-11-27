@@ -89,3 +89,9 @@ Last result (2026-10-19, this Mac): status `ok`, under 1 s.
   for H > 1, then the A1 closed form at δ̂; cross-check against StudyPrior (smoke test already shows agreement).
 - Check the published Biometrical Journal version of Table 1 (mortality rows) against the arXiv version.
 - Decide whether the dashboard exposes Combined, Separate or Pooled for H > 1.
+
+## Survival extension (pending review)
+
+The in-house [Gamma-PWE survival engine](../../../engines/R/29_engine_eb_pp_survival.R) estimates Combined or Pooled historical discounts by maximizing the current control marginal likelihood. It assumes independent censoring and prespecified shared intervals; posterior inference conditions on the fitted discounts. Log HR uses a separately labelled proportional-hazards working model. It is available in development mode while EB_PP remains validation_pending.
+
+Reference tests compare direct likelihood integration and independent optimization with the engine; see [run 7](runs/7/CHECK.md). Censored survival operating characteristics are in [run 8](runs/8/CHECK.md). Reproduce with `Rscript codebase/methods/A3a_eb_pp/run_validation.R --reps 5000 --draws 2048`.

@@ -1,0 +1,42 @@
+[
+  {
+    "hist_ratio": 1,
+    "treatment_hr": 1,
+    "histories": 1
+  },
+  {
+    "hist_ratio": 0.5,
+    "treatment_hr": 1,
+    "histories": 1
+  },
+  {
+    "hist_ratio": 2,
+    "treatment_hr": 1,
+    "histories": 1
+  },
+  {
+    "hist_ratio": 1,
+    "treatment_hr": 0.65,
+    "histories": 1
+  },
+  {
+    "hist_ratio": 0.5,
+    "treatment_hr": 0.65,
+    "histories": 1
+  },
+  {
+    "hist_ratio": 2,
+    "treatment_hr": 0.65,
+    "histories": 1
+  },
+  {
+    "hist_ratio": 2,
+    "treatment_hr": 1,
+    "histories": 2
+  },
+  {
+    "hist_ratio": 2,
+    "treatment_hr": 0.65,
+    "histories": 2
+  }
+]

@@ -668,13 +668,33 @@ methods:
     support_boundaries: [validation pending, prior sensitivity not established, no independent gamma treatment prior]
 
   - method_id: EB_PP
-    name: Empirical-Bayes power prior (StudyPrior)
+    name: Empirical-Bayes power prior
     family: power_prior
     review_row: A3a
-    version: "0.0"
+    version: "0.1"
     status: validation_pending
-    endpoints: [binary]
-    reason: reference implementation by the method author exists on GitHub (never on CRAN, no tests); validation against the paper's operating characteristics is required before use.
+    endpoints: [binary, survival]
+    reason: binary author implementation has worked-example checks but no platform adapter or completed OC reproduction; the in-house survival extension is available in development mode.
+    model: normalized power prior with discounts selected by maximizing the current control marginal likelihood. Survival uses independent Gamma-PWE hazards and jointly estimated study-specific discounts shared across intervals (Combined), or one common discount (Pooled). Posterior inference conditions on the estimated discounts.
+    weight_definition: survival weight is the exposure-weighted mean of marginal-MLE discounts; individual study discounts and borrowed events are reported in diagnostics
+    ess_definition: survival prior ENE is the sum of Gamma shapes; borrowed events are the discounted historical event counts
+    data_requirements: {historical_studies: ">=1", participant_level: false}
+    params_schema: {type: object, properties: {}, additionalProperties: false}
+    params_schema_by_endpoint:
+      survival:
+        type: object
+        additionalProperties: false
+        properties:
+          engine: {type: string, const: marginal_mle, default: marginal_mle}
+          weight_mode: {type: string, enum: [combined, pooled], default: combined}
+          grid_size: {type: integer, minimum: 65, maximum: 4097, default: 257}
+    engines:
+      - {name: marginal_mle, package: borrowengines, site: local, endpoints: [survival]}
+    assumptions: [independent censoring, prespecified common time intervals, positive proper Gamma baseline priors, no covariates]
+    validation_evidence:
+      - "2026-11-07: test-eb-pp-survival.R compares the normalized marginal with direct Gamma integration (1e-8), independently optimized objectives (1e-7), exact conditional survival/RMST moments within Monte Carlo error, and independent log-HR integration (1e-5); test_eb_pp_survival.py checks pending gates, schema/parameter parity and SciPy round trips."
+      - "Survival reference checks and censored survival OC are in runs/7 and runs/8. OC report bias, coverage, rejection and Monte Carlo uncertainty; they do not establish uniform type I error control."
+    support_boundaries: [survival is an in-house A3a extension; the StudyPrior snapshot has no survival implementation, discounts use current control data only, discount estimation uncertainty is not propagated, log HR is a separately labelled proportional-hazards working model, continuous has no dashboard adapter]
 
   - method_id: ELASTIC_PRIOR
     name: Elastic prior

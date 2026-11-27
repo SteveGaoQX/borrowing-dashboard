@@ -247,3 +247,7 @@ further substantive issues.
 ## A4 commensurate survival (development only)
 
 `COMMENSURATE_SURV` is a separate validation-pending registration; existing binary and continuous `COMMENSURATE` readiness is unchanged. The PWE model pools historical controls, links current/historical log hazards through one shared precision and estimates a common proportional treatment log hazard ratio. The baseline Normal and Gamma tau priors are provisional; the plan Gamma control and treatment priors are not used. All survival, RMST and log-HR quantities use the same PH posterior draws. Independent integration, Gaussian-quadrature and matched psborrow2 checks are documented under `codebase/methods/A4_commensurate/runs/6` through `runs/10`; broader numerical and prior-sensitivity checks and review remain pending.
+
+## A3a empirical-Bayes power prior extension
+
+The development-mode EB_PP survival engine uses Gamma-PWE hazards with study-specific Combined or common Pooled discounts estimated by current-control marginal likelihood. Inference conditions on fitted discounts. See `codebase/methods/A3a_eb_pp/runs/7` and `runs/8` for independent reference checks and operating characteristics. Log HR uses a separate proportional-hazards working model. EB_PP remains validation_pending.

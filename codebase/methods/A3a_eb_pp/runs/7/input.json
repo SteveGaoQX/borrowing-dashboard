@@ -1,0 +1,4 @@
+{
+  "model": "Gamma-PWE",
+  "weight_modes": ["combined", "pooled"]
+}
