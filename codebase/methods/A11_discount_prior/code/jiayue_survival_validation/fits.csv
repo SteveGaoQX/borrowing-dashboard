@@ -1,0 +1,2 @@
+"fit_id","seed","draws","method","discount_function","fix_alpha","alpha","a0","b0","breaks","surv_time","elapsed_seconds","execution"
+"survival_fixed_alpha",20261116,2000000,"fixed","weibull",TRUE,0.4,0.1,0.1,"2;4",5,1.613,"installed bayesDP 1.3.8; native namespace call"

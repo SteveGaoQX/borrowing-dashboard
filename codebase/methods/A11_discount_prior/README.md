@@ -44,7 +44,7 @@ Loaded bayesDP 1.3.8 = review table = snapshot DESCRIPTION = engines renv.lock. 
 with a warning. Note the package default `discount_function = "identity"` and `method = "mc"`, whereas the platform
 register defaults to `"weibull"` and uses `method = "fixed"`; always pass both explicitly.
 
-## Validation evidence (binary and continuous; survival not run → "partially validated")
+## Validation evidence (binary and continuous; fixed-alpha survival check added)
 
 - `engines/tests/testthat/test-discount-prior.R` (65 expectations; re-run 2026-10-19, all pass): bayesDP `method = "fixed"`
   vs the analytic engine (p̂ within 0.01, α within 0.02, posterior mean/sd within 0.005); `fix_alpha` equals the fixed
@@ -59,14 +59,14 @@ register defaults to `"weibull"` and uses `method = "fixed"`; always pass both e
 ## Endpoint gaps
 
 - **Continuous:** none since 2026-10-27 (platform engine with the known-sd convention, cross-checked against `bdpnormal`).
-- **Survival:** `bdpsurvival` (piecewise exponential) exists; only smoke-tested upstream (explainer §A11); the paper side is
-  "mentioned only" (◐) and unread.
+- **Survival:** the requested fixed-alpha PWE numerical check is complete using installed bayesDP 1.3.8. See [survival validation](code/jiayue_survival_validation/README.md) for the explicit Gamma reference, results, environment and rerun commands. No paper-table reproduction is claimed.
 - **Count:** absent from the package; paper side unread (paywalled).
 
 ## TODOs
 
 1. Save runs under `runs/` (see `runs/README.md`).
-2. Survival: a closed-form check of `bdpsurvival` with `fix_alpha = TRUE` against the gamma–exponential conjugate posterior per interval.
+2. **Completed — survival:** fixed-alpha `bdpsurvival` versus the explicit package-model Gamma closed form, with all six interval mean/SD checks within three MCSE. See [evidence and rerun instructions](code/jiayue_survival_validation/README.md).
 3. Count: read Haddad et al. 2017 (library access) before deciding whether a count version is defined.
 4. Continuous: no unknown-variance (bdpnormal-type) version; the platform keeps the known-sd convention (Steve, 2026-10-27).
 5. `method = "mc"` (one α per draw) is a different estimator from `"fixed"`; decide whether the platform should ever offer it.
+
