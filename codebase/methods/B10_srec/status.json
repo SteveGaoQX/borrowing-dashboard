@@ -11,14 +11,14 @@
   "claims": [
     {
       "who": "Sijia",
-      "github": "ChesleaZ",
+      "github": "sijiazhu",
       "endpoints": [
         "survival"
       ],
-      "task": "复现 Gao et al. (ICML 2025) Figure 1 和 Figure 2（survival，Settings One–Three，runs/4，500 次重复，Figure 2 每次 bootstrap 50 次，已在 Harvard Cannon 跑完，结果见 runs/4/CHECK.md）；作者仓库快照进 codebase/packages",
+      "task": "B10 runs/4：复现 Gao et al. ICML 2025 的 Figure 1 和 Figure 2",
       "state": "待复核",
-      "recorded": "2026-11-16",
-      "where": "分支 sijia/B10-paper-reproduction"
+      "recorded": "2026-11-26",
+      "where": "分支 sijia/B10-paper-reproduction，PR #6"
     }
   ],
   "codebase_links": [
@@ -67,14 +67,14 @@
     "package_version": "2.0",
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上跑通了 smoke test（小例子试跑，SelectiveIntegrative 2.0），第一步先确认装好的 2.0 与文件夹里的源码在 10 个函数上完全一致。continuous（试验 300 人，EC 即外部对照 300 人，其中 30% 有协变量解释不了的 +2 偏移，真值 ATE 即平均治疗效应为 1）：只用试验数据的 AIPW（增广逆概率加权）估计为 0.801（sd 0.126），srEC（选择性整合外部对照）最终估计为 0.807（sd 0.074），300 个 EC 只保留了 6 个，保留者中 33% 是有偏的，IntegrativeStats 的 v0.5 代码库在同一份数据上最终估计也是 0.807（与 2.0 最大差 1.2e-15，选出的 EC 完全相同）。survival（RMST(4)，即到时间 4 为止的限制平均生存时间之差，真值 0.253）：只用试验数据 0.279，用全部 EC 的 ACW（增广校准加权）0.389，选择性估计 0.236，保留了 261 个 EC，srEC_Surv 不返回标准误。binary 用的是 intFRT 的 ec_borrow()：不借用时风险差 RD 为 0.176，保形选择性借用（CSB）为 0.215，保留了 133 个 EC（真值 0.180）。"
   },
-  "simulation_validation_status": "not validated",
-  "validation_evidence": "结论：not validated，目前只有代码层面的核对。continuous 是 used, unchecked（跑过，但没有和可信参照比对）：在 smoke test（小例子试跑）的 continuous 数据上，IntegrativeStats v0.5 代码库与 Gaochenyin 2.0 的结果最大差 1.2e-15，选出的 EC（外部对照）集合完全相同，但两者是同一作者团队的同一算法，不算完全独立，而按规则，没有参照的实现之间一致不算验证。survival 是 used, flagged（用过，但发现了问题）：作者代码在 T-RECS 和 multi_type 中用过，但 T-RECS 的实验 26 出现了原因不明的偏差。MDS-1（我们自己的基准数据集）虽然有 M8_srEC 的参考答案（master_dataset/reference/answers/M8_srEC.csv），但它们是同一份 srEC_Surv 代码算出来的，只能检查可重复性，不能检查正确性。binary 是 used, unchecked（跑过但没核对）：只在 smoke test 里跑过一次 intFRT 的 binary（RD 0.215，不借用 0.176，真值 0.180）。还没有和任何一篇论文的表格比较过。",
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "结论：partially validated：survival 核对过，binary 和 continuous 还没有。survival（codebase/methods/B10_srec/runs/4/CHECK.md）：用作者的 srEC_Surv（Gaochenyin/SelectiveIntegrative 2.0，快照在 codebase/packages/）复现了 Gao et al. ICML 2025 的 Figure 1（偏差、SE、均方根误差）和 Figure 2（覆盖率、一类错误、power，B = 50 的 bootstrap 标准误），Settings One 到 Three，每格 500 次重复，在 Harvard Cannon 上跑（作业 61192538 和 61219736）。两张图的规律在三个设定里都复现了，Setting One 和 Three 的数字在读图误差内一致；论文没写清的设定（治疗组人数、作图比例、删失的符号、Setting Two 的 U 怎么进风险函数等）逐条写在 CHECK.md 里。两处差距：Setting Two 里完全借用（ACW）的偏差比图上小约 20%（1.74–2.01 对约 2.4），所以它的覆盖率是 0.18–0.36 而不是 0.03–0.10，原因是论文 Table 1 对未测混杂 U 的写法有歧义；Setting One 在 N0 = 50 时 AIPW 和选择估计的 SE 偏大，由少数极端权重的重复造成。论文的结论都成立：选择估计的一类错误在每个设定里都接近只用试验的 AIPW，小 N0 时 power 更高。仍然 flagged：T-RECS 实验 26 里原因不明的偏差还没查。continuous 是 used, unchecked：Biometrika 论文的模拟是基于不公开的肿瘤试验和 Flatiron Health 数据的 plasmode，结果只有图，所以复现不了（runs/3）；两份代码库（IntegrativeStats v0.5 和 Gaochenyin 2.0）在 smoke test 上一致到 1.2e-15，但同一作者团队的代码互相一致不算验证。binary 是 used, unchecked：只在 smoke test 里跑过一次 intFRT 的 binary（RD 0.215，不借用 0.176，真值 0.180），没有和论文表格比较。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "有代码，但 srEC（选择性整合外部对照）方法本身没有定义 binary。intFRT 的 ec_borrow() 能做 binary（RD / RR / OR），用的是另一种选择规则（保形 p 值）；两篇 srEC 论文都没有定义 binary 的估计目标，srEC 的代码也只有 continuous 和 survival。",
     "continuous": "无缺口：三个代码库都能做 continuous（Gaochenyin 2.0 的 srEC、IntegrativeStats v0.5、intFRT），前两个在 smoke test（小例子试跑）里跑通且结果一致。",
-    "survival": "代码有（srEC_Surv，估计生存曲线和 RMST 即限制平均生存时间之差，不假设比例风险），但它不返回 SE（标准误）：论文用 bootstrap（重抽样，B = 50）算 SE，我们需要自己包一层。另外有两个代码细节：干扰模型（结局、删失等辅助模型）写死为 glm / coxph，而论文用的是 SuperLearner（一种集成学习方法）；lasso 的响应量因为 RMST.surv 在前面补了 S(0) = 1，带有一个 +h/2 的偏移（h 是时间网格的间距）。",
+    "survival": "代码有（srEC_Surv，估计生存曲线和 RMST 即限制平均生存时间之差，不假设比例风险），但它不返回 SE（标准误）：论文用 bootstrap（重抽样，B = 50）算 SE，runs/4/run_figure2.R 里已经写了一个按来源分开重抽样的 bootstrap，可以作为包装函数的基础。另外有两个代码细节：干扰模型（结局、删失等辅助模型）写死为 glm / coxph，而论文用的是 SuperLearner（一种集成学习方法）；lasso 的响应量因为 RMST.surv 在前面补了 S(0) = 1，带有一个 +h/2 的偏移（h 是时间网格的间距）。",
     "count": "不适用（第一版不做 count）：没有 count 版本。"
   },
   "todos": {
@@ -83,15 +83,15 @@
       "用重复模拟检查选择的质量：在已知哪些 EC（外部对照）有偏的模拟数据上重复多次，统计被保留和被剔除的 EC 中有偏者各占多少。原因是 smoke test（小例子试跑）只有一份数据，30% 的 EC 有偏，而保留者和剔除者里有偏的比例几乎一样（continuous 都是 33%，survival 也没有分开），所以在下任何结论之前要先做重复模拟。拿到跨重复的统计结果就算完成。"
     ],
     "survival": [
-      "给 srEC_Surv 写一个 bootstrap（重抽样）标准误的包装函数：按来源和治疗臂分层，B = 50，与论文和 MDS-1（我们自己的基准数据集）的 adapter 说明一致。计算量不小，MDS-1 规模下每次拟合约 25–36 秒。包装后能返回 SE（标准误）和置信区间就算完成。",
-      "复现论文表格里的格子：survival 用 Gao et al. ICML 2025 的模拟设计（可以先从 README Example 2 的数据生成方式开始，k_grid 按论文，bootstrap 即重抽样 B = 50），对照论文报告的 RMST（限制平均生存时间）偏差和覆盖率；continuous 用 Gao et al. 2025（Biometrika）的一个模拟格子，对照论文报告的偏差、SE 和覆盖率。结果在 Monte Carlo 误差内一致就算完成。survival 这一格计算量大（每次拟合约 25–36 秒，每个重复要拟合 51 次），runs/README 计划放在 Rockfish 上跑。"
+      "把 runs/4/run_figure2.R 里的 bootstrap（按来源分开重抽样、整个 srEC_Surv 拟合连同选择一起重做 B = 50 次）整理成一个独立的包装函数，返回 SE 和置信区间，并写一个小测试（固定种子，结果和 runs/4 同一个重复的 SE 一致）就算完成。",
+      "查清 T-RECS 实验 26 里 srEC 原因不明的偏差：和 runs/4 的设定对比，找出是数据生成、调用方式还是方法本身的问题，写进 CHECK.md 就算完成。"
     ],
     "general": [
-      "把 Gaochenyin/SelectiveIntegrative 克隆下来并做快照（把上游代码复制进 codebase/packages/，附 SOURCE.md 说明来源）：先加进 borrowing_review/fetch_sources.sh，再运行 scripts/vendor_packages.py。现在 codebase/packages/SelectiveIntegrative 里放的是另一个仓库（IntegrativeStats v0.5），选定的代码只是从 StatsBench 复制来的一份副本；快照做好后，这份副本就可以删掉，这时就算完成。"
+      "Gaochenyin/SelectiveIntegrative 2.0 的快照已经做好（codebase/packages/SelectiveIntegrative_Gaochenyin，提交 e849b81，runs/4 用的就是它）。还剩一步：把 smoke_test.R 和 README 改成从这个快照加载，再删掉 codebase/methods/B10_srec/code/ 里从 StatsBench 复制来的副本。smoke_test.R 改完重跑通过就算完成。"
     ]
   },
-  "updated": "2026-10-20",
-  "updated_by": "说明改写成中文，缺口和待办按终点拆开（Steve 2026-10-20 要求）",
+  "updated": "2026-11-26",
+  "updated_by": "Sijia：按 runs/4（复现 ICML 2025 Figure 1、2）和 runs/3（Biometrika 论文复现不了）更新验证状态和待办；快照已做（提交 e849b81）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
@@ -131,7 +131,7 @@
   "validation_by_endpoint": {
     "binary": "used, unchecked: intFRT ec_borrow() binary ran once in the smoke test (RD 0.215 vs no borrowing 0.176, truth 0.180); not compared with a published table",
     "continuous": "used, unchecked: v0.5 and v2.0 code bases agree to 1e-15 (same authors' group, not independent)",
-    "survival": "used, flagged: the authors' code in T-RECS and multi_type; unexplained bias in exp 26"
+    "survival": "validated (check): runs/4 reproduces Figures 1 and 2 of Gao et al. (ICML 2025) with the authors' srEC_Surv (SelectiveIntegrative 2.0), Settings One-Three, 500 replicates (Figure 2 with a B = 50 bootstrap SE; Cannon jobs 61192538, 61219736): the pattern of both figures in all settings, the numbers in Settings One and Three; gaps documented (Setting Two ACW bias about 20 % smaller, so its coverage 0.18-0.36 vs 0.03-0.10; Setting One SE at N0 = 50); flagged: the T-RECS exp 26 bias is still unexplained"
   },
   "notes": ""
 }
