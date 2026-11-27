@@ -2,10 +2,16 @@
   "row_id": "A15",
   "chosen": "hdbayes::compute.ensemble.weights + sample.ensemble",
   "package": "hdbayes",
-  "package_version": null,
-  "status": "not_run",
-  "summary": "hdbayes is not installed on this machine (CmdStan); only the closed-form loo-layer check ran (numbers$local_loo_check)",
+  "package_version": "0.2.0",
+  "status": "ok",
+  "summary": "compute.ensemble.weights ran on 5 hdbayes fits; stacking weights post=0.71, pp05=0.29, pp1=0.00, bhm=0.00, commen=0.00; ensemble treat log-OR mean 0.886",
   "numbers": {
+    "models": ["post", "pp05", "pp1", "bhm", "commen"],
+    "stacking_weights": [0.71320331, 0.28677999, 0.00001176, 7.24755803e-08, 4.86443452e-06],
+    "pseudobma_plus_weights": [0.3195455, 0.1738234, 0.13210205, 0.13391295, 0.24061609],
+    "treat_logOR_mean_by_model": [0.70913342, 1.30059753, 1.36730777, 1.12552363, 0.93268361],
+    "ensemble_treat_logOR_mean": 0.88608825,
+    "ensemble_treat_logOR_sd": 0.56592761,
     "local_loo_check": {
       "ok": true,
       "models": ["noborrow", "pp_a0_0.5", "pooled"],
@@ -20,13 +26,14 @@
       "elpd_exact": [-21.51064764, -21.98805932, -22.230793],
       "elpd_psis": [-21.49485811, -22.00580478, -22.21646781],
       "loo_version": "2.10.1"
-    }
+    },
+    "settings": "y ~ treat; glm.post / glm.pp(a0 0.5, 1; pooled historical) / glm.bhm (3 studies) / glm.commensurate (defaults: p.spike 0.1); 2 chains x 500 warmup + 1000 draws; seed 20261019; loo defaults"
   },
-  "error": "hdbayes not installed here (CmdStan); run on Rockfish",
-  "where": "StevedeMBP.hsd1.md.comcast.net",
-  "platform": "aarch64-apple-darwin20",
-  "r_version": "R version 4.5.1 (2025-06-13)",
-  "lib_paths": ["/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/codebase/.library", "/Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
-  "date": "2026-10-19 19:48 EDT",
-  "runtime_s": 0.3
+  "error": null,
+  "where": "ZoeZMacBook-Pro.local",
+  "platform": "aarch64-apple-darwin23",
+  "r_version": "R version 4.6.1 (2026-06-24)",
+  "lib_paths": ["/Users/jiayuezhang/Documents/Codex/2026-11-13/referenced-chatgpt-conversation-this-is-an/work/A15/smoke_repo/codebase/.library", "/Users/jiayuezhang/Documents/Codex/2026-11-13/referenced-chatgpt-conversation-this-is-an/work/A10/runtime/R-library", "/Users/jiayuezhang/survival-CPP/CPP_package-V1/local_library", "/Library/Frameworks/R.framework/Versions/4.6/Resources/library"],
+  "date": "2026-11-18 17:36 EST",
+  "runtime_s": 16.4
 }

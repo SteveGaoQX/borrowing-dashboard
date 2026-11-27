@@ -1,0 +1,8 @@
+endpoint,implementation,loglik_available,execution,scope_note
+binary,glm.post/glm.pp,TRUE,validated_check,Intercept-only exact LOO plus required five-model smoke
+continuous,glm.post/glm.pp Gaussian,TRUE,validated_check,Intercept-only Gaussian with native half-normal variance prior
+survival PWE,pwe.post/pwe.pp,TRUE,validated_check,Three intervals; no regression covariates; subject-level likelihood; survival at time 5
+survival AFT,aft.post/aft.pp,TRUE,source_inspected_only,Not extended: event and censored records are reordered; cross-family stacking needs explicit subject alignment
+survival cure-PWE,curepwe.post/curepwe.pp,TRUE,source_inspected_only,Not extended: adds cure fraction; no independent numerical reference validated here
+robust MAP,glm.rmap,FALSE,not_applicable,No get.loglik interface for current stacking route
+SPx,JAGS author supplement,not_applicable,source_obtained_not_run,Separate three-expert BMA method; not hdbayes stacking

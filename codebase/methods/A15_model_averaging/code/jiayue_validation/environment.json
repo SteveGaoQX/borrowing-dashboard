@@ -1,0 +1,16 @@
+{
+  "R": "4.6.1",
+  "platform": "aarch64-apple-darwin23",
+  "hdbayes": "0.2.0",
+  "loo": "2.10.1",
+  "posterior": "1.7.0",
+  "cmdstanr": "0.9.0",
+  "CmdStan": "2.40.0",
+  "execution_date": "2026-11-18",
+  "data_seeds": {
+    "smoke": 20261019,
+    "binary_validation": 20261019
+  },
+  "mc_seed": 20261019,
+  "notes": ["cmdstanr binary built under R 4.6.2 loads in R 4.6.1", "writable workspace package model cache and CmdStan; MacOSX26.5 SDK", "scalar GLM prior-vector serialization workaround documented in SOURCE.md", "raw draws and logs retained locally only"]
+}

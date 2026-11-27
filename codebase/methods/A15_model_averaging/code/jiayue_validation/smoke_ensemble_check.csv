@@ -1,0 +1,2 @@
+"check","expected","actual","difference","tolerance","pass"
+"smoke_stacked_treatment_mean",0.878762347113747,0.88608825,0.00732590288625301,0.0379635781891197,TRUE

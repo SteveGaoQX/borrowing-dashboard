@@ -1,85 +1,82 @@
-# A15 — Model averaging / stacking over borrowing priors
+# A15 — hdbayes ensemble: binary, continuous and PWE validation
 
-Instead of committing to one borrowing prior, fit several (no borrowing, power priors, BHM, commensurate, …) and
-combine their posteriors with weights: Bayesian model averaging (weights ∝ prior × marginal likelihood), pseudo-BMA
-(weights ∝ exp(elpd_LOO)), pseudo-BMA+ (Bayesian-bootstrap version) or stacking (weights that maximise the
-leave-one-out predictive density of the mixture; Yao et al. 2018). hdbayes 0.2.0 implements this for its fitted
-models.
+Completed locally 2026-11-18; **submitted for maintainer review on 2026-11-19**. Overall scope is **partially validated**: the required binary execution/reference checks and the new Gaussian/PWE checks below are complete; this is not validation of every supported model or the separate SPx method.
 
-**This review row bundles two different methods and should be split** (review table A15; platform_todo_detail.md
-item 3): (a) the hdbayes ensemble — LOO-based stacking / pseudo-BMA (and bridge-sampling BMA) over fitted borrowing
-models, software only, no paper (added in hdbayes 0.2.0, after the R Journal paper, which has no ensemble material);
-(b) Schwartz, Ji & Wang 2026 "synthetic prior" (SPx) — a categorical BMA over three prior components for a binary rate
-with covariates, code as a journal supplement. This folder covers (a); (b) is listed below and not saved.
+## Completed work
 
-## Candidate code
-
-| name | kind | version | URL (checked 2026-10-19) | endpoints covered | snapshot |
-|---|---|---|---|---|---|
-| **hdbayes** `compute.ensemble.weights`, `sample.ensemble` | cran | 0.2.0 (snapshot; **not installable here** — CmdStan) | https://github.com/ethan-alt/hdbayes (200), https://cran.r-project.org/package=hdbayes (200) | any hdbayes fit with `get.loglik = TRUE`: GLM (binary, continuous, count), PWE, AFT, cure-PWE | `codebase/packages/hdbayes` |
-| loo (the routines hdbayes delegates to: `loo::loo`, `loo::loo_model_weights`, `loo::stacking_weights`) | cran | installed 2.10.1 (engines renv) | https://cran.r-project.org/package=loo (200) | any pointwise log-likelihood | not saved (CRAN; in engines renv) |
-| Schwartz, Ji & Wang 2026 SPx supplement (method (b)) | journal supplement | — | https://doi.org/10.1002/sim.70567 (doi.org 302 → publisher 403 to curl) | binary | **not saved** |
-
-Not relevant here: `codebase/packages/psioda_BMA_basket` (Psioda et al., "Bayesian adaptive basket trial design using
-model averaging") averages over partitions of baskets into exchangeable groups — closer to MEM (A12, parked) than to
-averaging over borrowing priors.
-
-## Which one we use, and why
-
-**hdbayes** — the only implementation of averaging over borrowing-prior fits; it fits the component models itself
-(PP, NPP, BHM, commensurate, LEAP, …) with pointwise log-likelihoods of the **current** data
-(`src/stan/glm_*.stan`, `log_lik[i]` for i = 1…n current subjects) and passes them to loo. Notes from the source
-(`R/compute_ensemble_weights.R`): `loo::loo()` is called on the log-likelihood matrix without `r_eff`; BMA needs a
-`<prefix>.logml.<prior>` function per model (bridge sampling); `glm.rmap` has no `get.loglik` argument, so robust MAP
-fits cannot enter stacking / pseudo-BMA; `lm.npp` is explicitly unsupported.
-
-## Smoke test
-
-```
-cd /Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard
-Rscript codebase/methods/A15_model_averaging/smoke_test.R      # here: < 1 s, status "not_run"
-```
-
-Part 2 (Rockfish): five hdbayes fits of `y ~ treat` on the current trial (control 13/30, treated 18/30) — `glm.post`,
-`glm.pp` (a0 = 0.5 and 1, pooled historical 60/230), `glm.bhm` (three historical studies), `glm.commensurate`
-(defaults) — with `get.loglik = TRUE`, 2 chains × (500 + 1000), seed 20261019; then
-`compute.ensemble.weights(type = "stacking")`, `"pseudobma+"` and `sample.ensemble` on the treatment coefficient.
-On this Mac hdbayes is absent, so the script records `not_run`.
-
-Part 1 (runs everywhere; tests the loo layer, **not** hdbayes): three conjugate Beta–Bernoulli models of the current
-control arm (no borrowing Beta(1,1); power prior a0 = 0.5 on the pooled historical controls; full pooling) have exact
-LOO predictive densities, which give reference weights for the PSIS-LOO route hdbayes takes. Result (StevedeMBP,
-2026-10-19, loo 2.10.1, 4000 posterior draws per model, seed 20261019):
-
-| quantity | exact LOO | PSIS-LOO | difference |
-|---|---|---|---|
-| elpd (no borrowing / PP 0.5 / pooled) | −21.511 / −21.988 / −22.231 | −21.495 / −22.006 / −22.216 | ≤ 0.02 |
-| pseudo-BMA weights | 0.475 / 0.294 / 0.231 | 0.479 / 0.288 / 0.233 | max 0.007 |
-| stacking weights | 0.687 / 0.240 / 0.074 | 0.715 / 0.0001 / 0.285 | max 0.24 |
-| stacking objective at those weights (exact LOO) | −21.38335 | −21.38337 | 1.3e-5 |
-
-**Finding:** in this single-arm binary setting the stacking objective is almost flat along a line in the weight
-simplex (the mixture's LOO predictive depends on the weights essentially through one number, the averaged P(y = 1)),
-so two weight vectors that differ by 0.24 are equally optimal to 1e-5. Stacking weights for borrowing priors on a
-binary arm are therefore **not identified**; report and validate the stacked predictive / posterior, not the weights.
-Pseudo-BMA weights are well defined and the PSIS route reproduces them.
-
-## Endpoint gaps
-
-| endpoint | hdbayes ensemble | gap |
+| Requirement | Evidence | Result |
 |---|---|---|
-| binary | ✓ (GLM fits) | weights weakly identified (finding above); not validated |
-| continuous | ✓ | not validated |
-| count | ✓ | not validated |
-| survival | ✓ PWE, AFT, cure-PWE | not validated; robust MAP cannot enter (no survival rMAP, and `glm.rmap` has no log-lik) |
+| Original binary smoke Part 2: five native hdbayes models, stacking, pseudo-BMA+, treatment ensemble | smoke_result.json; code/jiayue_validation/fits.csv | Original script status ok; required data/settings unchanged; short BHM fit retains one divergence |
+| Binary exact LOO versus native ensemble path | code/jiayue_validation/{exact_loo,comparisons}.csv | 7/7 numerical checks pass at original tolerances |
+| Gaussian continuous extension | same tables, endpoint continuous | 7/7 numerical checks pass; independent normal-coefficient/log-variance integration |
+| PWE survival extension | same tables, endpoint pwe | 7/7 numerical checks pass; independent log-hazard integration; one log-likelihood column per current subject |
+| Mixture sampling correctness | code/jiayue_validation/{ensembles,ensemble_cdf_checks}.csv | 18/18 mean checks and 27/27 empirical-mixture CDF checks pass |
+| Sampler, PSIS and likelihood diagnostics | fits.csv, comparisons.csv, loglik_checks.csv | Nine main fits have R-hat<1.01, bulk ESS>=400, no divergences/depth hits; 9/9 Pareto-k and 9/9 likelihood checks pass |
+| Portable rerun | fits.csv replay rows | All nine main fits rerun; native draws match exactly in this environment |
+| Separate SPx source finding | code/journal_supplement/SOURCE.md | Official author ZIP obtained and inspected; unmodified core excerpt saved; SPx inference results excluded from this submission |
 
-## TODO
+## Original binary task
 
-- [ ] Split the row: A15a hdbayes ensemble (this folder) and A15b Schwartz SPx (obtain the supplement; snapshot
-      via `scripts/vendor_packages.py`; decide whether it is v1).
-- [ ] Run Part 2 on Rockfish and commit its `smoke_result.json`.
-- [ ] Validation run comparing hdbayes `compute.ensemble.weights` with the exact-LOO reference for conjugate models
-      (runs/README.md run 1).
-- [ ] Decide what the platform reports for an ensemble (weights are unstable; the stacked posterior is the object).
-- [ ] No register entry (`method_id` null): add one to `src/dynborrow/register/methods.yaml` if the platform adopts it
-      (not edited here).
+The unchanged repository `smoke_test.R` uses current control 13/30, treatment 18/30 and historical studies 20/80, 15/60 and 25/90. Five fits: glm.post, glm.pp(a0=0.5), glm.pp(a0=1), glm.bhm and default glm.commensurate, formula y~treat, get.loglik=TRUE, seed 20261019, two chains with 500 warmup plus 1000 draws. Stacking and pseudo-BMA+ ran, followed by sample.ensemble for the treatment log-odds ratio. The root result is the actual unedited smoke output. Its loo-layer Part 1 is not misrepresented as hdbayes validation. Individual smoke-fit elapsed times were not captured and are blank, rather than invented.
+
+All five short-smoke maximum R-hats are below 1.01, but BHM has **one divergence**. The short smoke certifies execution, not fully qualified BHM inference. The separate exact-reference models below have clean recorded diagnostics. The original smoke settings/results were not retuned or overwritten to remove the warning.
+
+For the required numerical check, fit intercept-only glm.post and glm.pp(a0=0.5,1), current 13/30 and pooled history 60/230, seed 20261019, **four chains x 5000 post-warmup draws** (1000 warmup), adapt_delta=.99, max_treedepth=12. Use the actual coefficient prior N(0,10^2), not a substituted Beta prior. Exact LOO predictions are ratios of one-dimensional likelihood/prior integrals. The three criteria are unchanged: per-model elpd difference<=0.05, pseudo-BMA weight difference<=0.01, and stacking objective difference<=0.001. Compare stacking objectives on the EXACT LOO matrix, not equality of weight vectors.
+
+## Continuous extension
+
+A fixed small dataset has 12 current and 16 historical continuous responses (stored once in continuous_input.csv). Fit intercept-only Gaussian glm.post and glm.pp(a0=0.5,1), coefficient N(0,10^2), dispersion phi~half-Normal(0,10). In this package phi is **variance**, not SD. The independent calculation integrates the normal coefficient analytically conditional on phi, then integrates log(phi) numerically including its Jacobian. Ratios of normalizing integrals give exact leave-one-current-subject-out predictive densities. Independent moments are also retained. This validates the declared native priors, not a different paper's variance convention.
+
+## PWE extension
+
+Twelve current and twelve historical event/right-censoring records are stored once in pwe_input.csv. Breaks are [0,2,4,8], with no regression covariates. Fit pwe.post and pwe.pp(a0=0.5,1), independent half-Normal(0,10) priors on the three baseline hazards. These priors are **not Gamma conjugate**: the reference integrates each log hazard independently under its real half-normal prior. Each subject contributes event log hazard minus cumulative exposure hazard; current likelihood columns are independently reconstructed and checked. Removing one subject means removing all that subject's exposure/event contributions.
+
+The common ensemble quantity is survival at time 5, exp(-2*lambda1-2*lambda2-lambda3), not an AFT coefficient mixed with a log hazard ratio. Its independent moments are products of interval normalizing-integral ratios.
+
+The continuous/PWE extensions use the same 4x5000 sampling plan and numerical criteria as the binary reference check, specified before examining their results. Independent reference log predictions agree across quadrature tolerances 1e-10 and 1e-8 to better than 1e-8. Domain limits and likelihood/normalization terms are explicit in reference.R.
+
+## What the ensemble checks establish
+
+Each endpoint uses stacking, pseudo-BMA and pseudo-BMA+ and native sample.ensemble. The sampled quantities are response probability (binary), response mean (continuous), and survival at 5 (PWE). Check the ensemble sample mean against the weighted finite-draw means, and those means against independent posterior-moment integration with the SAME recorded weights. This conditions on the computed weights; it is not an independent validation of all Bayesian-bootstrap theory.
+
+Check empirical mixture CDFs at the 10th, 50th and 90th mixture quantiles. Monte Carlo bounds account conservatively for sample.ensemble's shared permutation, without-replacement component selection and multinomial component counts. Weighted component-MCMC mean comparisons use a conservative sum of weighted MCSEs, allowing dependence from shared seeds. Pseudo-BMA+ bootstrap randomness is fixed by seed 20261019. The short-smoke treatment-mean check is supplementary and uses its reported ensemble SD as an approximate MCSE scale.
+
+The native compute.ensemble.weights path omits r_eff when calling loo; that behavior is retained and disclosed. PSIS checks use maximum Pareto-k<0.7; all pass here. Stacking optimization for the independent exact LOO matrix uses loo itself, so the comparison checks the hdbayes/PSIS path, not a second independently implemented optimizer. BMA/bridge sampling is not part of this requested validation. Prediction-based weights are not interpreted as posterior probabilities that models are true, or as guarantees of clinical error-rate control.
+
+## Compatibility and retained attempts
+
+The first intercept-only GLM failed before sampling: a length-one Stan prior vector was serialized as a scalar. A temporary wrapper trace sets a one-dimensional array attribute on mean_beta and sd_beta only. It changes no numerical values, likelihoods, priors or Stan code. The completed checks therefore include this disclosed serialization workaround; they do not claim unmodified intercept-only wrapper compatibility in this environment.
+
+fits.csv has **24 execution rows**: five original smoke fits, one failed initialization, nine completed reference fits and nine portable-run replays. Identical replay posterior/diagnostic summaries reference the original fit row rather than duplicate them. Raw local draws were compared exactly for replay verification. No additional MCMC fit was hidden or discarded from this count.
+
+## Inspect or reproduce
+
+Audit saved evidence, without new sampling:
+
+```sh
+python3 codebase/methods/A15_model_averaging/code/jiayue_validation/verify.py
+```
+
+With installed hdbayes 0.2.0, loo 2.10.1, posterior, jsonlite, survival and CmdStan 2.40.0 available to R, run the nine reference fits and all numerical/ensemble checks into an empty directory outside the checkout:
+
+```sh
+Rscript codebase/methods/A15_model_averaging/code/jiayue_validation/run.R /absolute/path/to/new-output
+```
+
+The package model cache and compiler must be usable/writable. Use environment variables/library configuration appropriate to the execution machine; no packages are installed by the runner. Raw draws and chain folders produced in the external output directory are for local auditing and are not submission files. Recompute saved-reference checks on those local fits with reference.R and the same output directory if needed.
+
+The original five-model smoke is existing repository code and is referenced rather than recopied:
+
+```sh
+Rscript codebase/methods/A15_model_averaging/smoke_test.R
+```
+
+Exact replay depends on environment; new runs should be assessed with the declared numerical and sampler criteria. The saved Python audit checks file integrity, table identities and comparison arithmetic; it does not regenerate independent quadrature or MCMC diagnostics from raw draws. Those are provided by the fresh runner.
+
+## Remaining boundaries
+
+AFT and cure-PWE interfaces and generated quantities were inspected, not numerically validated. AFT outputs event records then censoring records; cross-family stacking requires explicit alignment of subject columns. PWE and AFT coefficients must not be treated as interchangeable treatment effects. Cure-PWE adds a cure-fraction parameter and needs its own reference. PWE was selected for this extension; no all-survival-family claim is made.
+
+The proposed E1684/E1690 vignette-weight replay in the existing runs index has not been performed here; no printed-vignette or paper-table reproduction is claimed. SPx source is now obtained; SPx fitting and paper-table reproduction are outside this submission. Decisions on A15a/A15b, platform adoption, and a methods.yaml entry belong to the maintainer. The platform registry is unchanged; this evidence is submitted on a separate review branch.
+
+All submitted evidence is under A15, uses consolidated tables, references existing sources by commit/version and excludes chain files, workspaces, caches, intermediate versions, logs and installed-package documentation. The hash manifest excludes every README.md and status.json, plus itself, so explanatory metadata can be edited independently.
