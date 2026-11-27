@@ -59,7 +59,7 @@
     "summary": "Original five-model binary ensemble smoke status ok; BHM short fit retains one divergence. See unchanged smoke_result.json and qualified exact-reference fits."
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "Required binary numerical checks 7/7; Gaussian extension 7/7; PWE extension 7/7; ensemble mean checks 18/18 and CDF checks 27/27. Nine qualified reference fits have clean recorded diagnostics. Serialization-only workaround and all execution attempts are documented in README.md. AFT/cure-PWE and SPx inference not validated.",
+  "validation_evidence": "Required binary numerical checks 7/7; Gaussian extension 7/7; PWE extension 7/7; ensemble mean checks 18/18 and CDF checks 27/27. Nine qualified reference fits have clean recorded diagnostics. Serialization-only workaround and all execution attempts are documented in README.md. AFT/cure-PWE and SPx inference not validated.复核（2026-11-27，第 8 个合并请求，合并提交 4750205）：她的 run.R 原样在 Rockfish 上重跑（作业 33339325），8 张表和她存的一致到 1e-10；精确留一、权重和后验均值用不同的算法（mpmath、分段指数闭式解、自写的 stacking 优化）独立算过，一致到 1e-12；集成抽样的分布和精确的混合分布在 Monte Carlo 误差内（18/18）；“序列化变通”只改 JSON 的形状（0 写成 [0]），不改模型。这些核对的范围很窄：只覆盖只有截距的三个模型（不借用、幂先验 a0 = 0.5 和 1）。校验清单原来漏了文件夹里原有的 3 个文件、有 2 个哈希是 Windows 换行（CRLF）版本的，已改好：verify.py 不再要求那 3 个说明文件，两个哈希换成仓库里文件的。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
@@ -75,32 +75,19 @@
       "If requested separately: AFT/cure-PWE numerical references and documented E1684/E1690 example replay."
     ],
     "general": [
-      "Maintainer decisions: reporting policy, A15a/A15b split and platform registration. SPx author code obtained; its numerical replication is separate."
+      "Maintainer decisions: reporting policy, A15a/A15b split and platform registration. SPx author code obtained; its numerical replication is separate.",
+      "这一行其实是两个不同的方法，要拆成两行：A15a 是 hdbayes 的集成（本文件夹，只是软件功能，没有方法论文），A15b 是 Schwartz, Ji & Wang 2026 的 SPx（synthetic prior，在三个先验成分上做分类 BMA，即贝叶斯模型平均，用于带协变量的 binary 率，代码在期刊补充材料里），按第一轮的决定，拆分方案被同意之前先保持一个文件夹。拆分时要取得 SPx 的补充代码（doi.org 跳转后出版社对 curl 返回 403，还没存下来），手动存进仓库（scripts/vendor_packages.py 只处理 git 克隆，补充材料要像 A3a、A3b 那样放进方法文件夹的 code/journal_supplement/ 并写 SOURCE.md），并决定 A15b 是否进第一版。做完的标志是拆分方案被同意、SPx 补充代码已存进仓库。",
+      "由 Steve 定：平台对集成报告什么。这次的证据支持报告集成后验（和 pseudo-BMA / pseudo-BMA+ 权重），不把 stacking 权重当成一个稳定的数：二分类上几组很不一样的权重目标值几乎相同，Rockfish 重跑冒烟测试时 a0 = 0.5 和 a0 = 1 的权重对调了（不借用 0.703 / 0.000 / 0.297，她的是 0.713 / 0.287 / 0.000）。做出决定就算完成。"
     ]
   },
-  "updated": "2026-11-19",
-  "updated_by": "Jiayue: scoped binary/Gaussian/PWE ensemble validation submitted for maintainer review",
+  "updated": "2026-11-27",
+  "updated_by": "合并第 8 个合并请求后的记账：删掉认领，补上复核结果和范围，修好校验清单，补回 README 里删掉的一句说明",
   "validation_by_endpoint": {
-    "binary": "validated (check): exact LOO path and scoped mixtures; five-model smoke execution with retained short BHM warning",
+    "binary": "validated (check): exact LOO path and scoped mixtures; five-model smoke execution with retained short BHM warning; the exact checks cover the intercept-only components (no borrowing, power prior a0 = 0.5 and 1) only",
     "continuous": "validated (check): intercept-only Gaussian post/PP, exact LOO and mixture checks",
     "survival": "partially validated: PWE post/PP exact LOO and survival-mixture checks; AFT/cure-PWE source inspection only"
   },
   "own_project_summary": "",
   "notes": "Evidence submission on jiayue/A15-ensemble-validation. Platform registration/adoption and A15a/A15b split remain maintainer decisions. SPx source excerpt only; extra local SPx validation is excluded.",
-  "claims": [
-    {
-      "who": "Jiayue",
-      "github": "zjy3535",
-      "endpoints": [
-        "binary",
-        "continuous",
-        "survival"
-      ],
-      "task": "Original binary ensemble tasks plus scoped Gaussian and PWE numerical validation; SPx source acquisition only",
-      "state": "待复核",
-      "recorded": "2026-11-19",
-      "where": "branch jiayue/A15-ensemble-validation",
-      "note": "21 numerical checks pass, 18 mean checks and 27 CDF checks pass; original short BHM smoke retains one divergence. See README.md for scoped claims and compatibility workaround."
-    }
-  ]
+  "claims": []
 }

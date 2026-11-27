@@ -5,7 +5,7 @@ read=lambda n:list(csv.DictReader((v/n).open()))
 close=lambda a,b:math.isclose(float(a),float(b),abs_tol=1e-9,rel_tol=1e-8)
 m=json.loads((v/'MANIFEST_SHA256.json').read_text())
 assert all(Path(n).name not in ['README.md','status.json','MANIFEST_SHA256.json'] for n in m)
-assert set(m)=={str(f.relative_to(root)) for f in root.rglob('*') if f.is_file() and f.name not in ['README.md','status.json','MANIFEST_SHA256.json']}
+assert set(m)=={str(f.relative_to(root)) for f in root.rglob('*') if f.is_file() and f.name not in ['README.md','status.json','MANIFEST_SHA256.json'] and str(f.relative_to(root)) not in ['HYPERPARAMS.md','METADATA.md','smoke_test.R']}
 for n,h in m.items():assert hashlib.sha256((root/n).read_bytes()).hexdigest()==h,n
 fits=read('fits.csv');assert len(fits)==24 and len({r['fit_id'] for r in fits})==24
 smoke=[r for r in fits if r['endpoint']=='binary_smoke'];validation=[r for r in fits if r['endpoint'] in ['binary','continuous','pwe'] and r['execution_status']=='ok' and not r.get('replay_of')];failed=[r for r in fits if r['execution_status']!='ok']

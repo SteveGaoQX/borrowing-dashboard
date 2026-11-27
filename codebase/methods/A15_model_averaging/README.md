@@ -75,8 +75,13 @@ Exact replay depends on environment; new runs should be assessed with the declar
 
 ## Remaining boundaries
 
+Not this method: `codebase/packages/psioda_BMA_basket` (Psioda et al., "Bayesian adaptive basket trial design using model
+averaging") averages over partitions of baskets into exchangeable groups, which is closer to MEM (A12, parked) than to
+averaging over borrowing priors; `codebase/packages/INDEX.csv` still files it under A15.
+
 AFT and cure-PWE interfaces and generated quantities were inspected, not numerically validated. AFT outputs event records then censoring records; cross-family stacking requires explicit alignment of subject columns. PWE and AFT coefficients must not be treated as interchangeable treatment effects. Cure-PWE adds a cure-fraction parameter and needs its own reference. PWE was selected for this extension; no all-survival-family claim is made.
 
 The proposed E1684/E1690 vignette-weight replay in the existing runs index has not been performed here; no printed-vignette or paper-table reproduction is claimed. SPx source is now obtained; SPx fitting and paper-table reproduction are outside this submission. Decisions on A15a/A15b, platform adoption, and a methods.yaml entry belong to the maintainer. The platform registry is unchanged; this evidence is submitted on a separate review branch.
 
-All submitted evidence is under A15, uses consolidated tables, references existing sources by commit/version and excludes chain files, workspaces, caches, intermediate versions, logs and installed-package documentation. The hash manifest excludes every README.md and status.json, plus itself, so explanatory metadata can be edited independently.
+All submitted evidence is under A15, uses consolidated tables, references existing sources by commit/version and excludes chain files, workspaces, caches, intermediate versions, logs and installed-package documentation. The hash manifest excludes every README.md and status.json, plus itself, and verify.py also leaves out the folder's older
+HYPERPARAMS.md, METADATA.md and smoke_test.R, so explanatory metadata can be edited independently.
