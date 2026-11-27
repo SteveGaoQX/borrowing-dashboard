@@ -1,0 +1,40 @@
+{
+  "tau": 2,
+  "k_grid": [
+    1,
+    2
+  ],
+  "beta_C": 1,
+  "eta_A": -0.5,
+  "shared_U": false,
+  "replications": 500,
+  "estimators": {
+    "aipw": "aipcw.RCT (trial only)",
+    "acw": "aipcw (full borrowing)",
+    "adapt": "aipcw_lasso (selective borrowing)"
+  },
+  "srEC_Surv_covariates": {
+    "X.pred.R": [
+      "X1",
+      "X2",
+      "X3"
+    ],
+    "X.pred.A": [
+      "X1",
+      "X2",
+      "X3"
+    ],
+    "X.pred.c": [
+      "X1",
+      "X2",
+      "X3"
+    ],
+    "X.pred.f": [
+      "A",
+      "X1",
+      "X2",
+      "X3"
+    ]
+  },
+  "truth": "trapezoid rule on c(0, k_grid) applied to the true marginal survival curves of the trial population, 2e6 Monte Carlo draws (true_theta_grid)"
+}

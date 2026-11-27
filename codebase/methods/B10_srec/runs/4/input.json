@@ -1,0 +1,18 @@
+{
+  "source": "Gao et al. (ICML 2025), Section 4 and Table 1; package README Example 2 (the authors generator)",
+  "design": "X ~ N(0, I_3); R | X logistic in 1X (+ U in Setting Two), intercept tuned to N_1 + N_0 trial patients; A | X, R = 1 logistic in 1X, intercept tuned to N_1 treated; exponential event hazards exp(-0.5 A - 0.2 1X) in the trial; external controls: Setting One exp(-0.2 1X), Setting Two exp(-0.2 1X + 3 (U + 1)), Setting Three exp(-0.2 1X + 3 delta), delta in {0, 5} with probability 1/2; censoring hazard exp(0.1 1X - beta_C)",
+  "N1": 500,
+  "N0": [
+    50,
+    100,
+    200,
+    300,
+    400
+  ],
+  "NE": 500,
+  "settings": [
+    1,
+    2,
+    3
+  ]
+}
