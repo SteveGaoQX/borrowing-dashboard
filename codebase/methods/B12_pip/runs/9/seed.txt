@@ -1,0 +1,1 @@
+each scenario's seed is the grid_v1 seed in its spec (2010 + scenario index, e.g. nc30_homog_eff0.00_shiftp0.00 = 2028); the same seed draws the same replicates for every configuration, which check (a) confirms

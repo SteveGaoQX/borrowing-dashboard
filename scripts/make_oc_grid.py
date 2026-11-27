@@ -2,9 +2,9 @@
 
 Grid (40 scenarios): effect {0, +0.15} x historical shift {-0.20, -0.10, 0, +0.10, +0.20} x history design
 {3 studies of 100 at the same rate; 3 studies of 100 spread +-0.05 around the shifted rate} x current control size {30, 60}
-(treatment arm twice the control arm). Every scenario runs the same 9 configurations: the two anchors, fixed power prior
+(treatment arm twice the control arm). Every scenario runs the same 10 configurations: the two anchors, fixed power prior
 a0 = 0.5, normalized power prior, SAM (delta 0.15), robust MAP (w = 0.2), test-then-pool (alpha 0.05), commensurate prior,
-discount prior (Weibull).
+discount prior (Weibull), and PIP (alpha 0.05; added 2026-11-27, its grid_v1 results are in codebase/methods/B12_pip/runs/9).
 History mode (2026-10-27): fixed (the default for new grids) uses each study's count x = round(n p) unchanged in every
 replicate, so the OC are conditional on that history; redraw draws the counts from p in every replicate, as grid_v1 did
 (reproduce it with --history-mode redraw). docs/design/OC_CONTINUOUS.md explains the difference.
@@ -42,6 +42,7 @@ CONFIGURATIONS = [
     {"config_id": "commensurate", "method_id": "COMMENSURATE", "params": {"tau_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001},
                                                                          "mcmc": {"chains": 2, "iter": 1500, "warmup": 500, "adapt_delta": 0.95}}},
     {"config_id": "discount_weibull", "method_id": "DISCOUNT_PRIOR", "params": {"discount_function": "weibull", "alpha_max": 1}},
+    {"config_id": "pip_a0.05", "method_id": "PIP", "params": {"alpha": 0.05, "psi_step": 0.02}},
 ]
 P_C = 0.30
 

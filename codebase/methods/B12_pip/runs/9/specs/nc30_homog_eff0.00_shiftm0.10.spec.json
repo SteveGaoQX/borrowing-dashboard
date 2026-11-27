@@ -1,0 +1,75 @@
+{
+ "scenario_id": "nc30_homog_eff0.00_shiftm0.10",
+ "seed": 2027,
+ "reps": 1000,
+ "n_treatment": 60,
+ "n_control": 30,
+ "p_treatment": 0.3,
+ "p_control": 0.3,
+ "historical": [
+  {
+   "study_id": "H1",
+   "n": 100,
+   "p": 0.2
+  },
+  {
+   "study_id": "H2",
+   "n": 100,
+   "p": 0.2
+  },
+  {
+   "study_id": "H3",
+   "n": 100,
+   "p": 0.2
+  }
+ ],
+ "design": {
+  "history": "homog",
+  "note": "hetero = study rates spread -0.05/0/+0.05 around the shifted rate"
+ },
+ "configurations": [
+  {
+   "config_id": "no_borrow",
+   "method_id": "NO_BORROW",
+   "params": {}
+  },
+  {
+   "config_id": "full_pool",
+   "method_id": "FULL_POOL",
+   "params": {}
+  },
+  {
+   "config_id": "pip_a0.05",
+   "method_id": "PIP",
+   "params": {
+    "alpha": 0.05,
+    "psi_step": 0.02
+   }
+  }
+ ],
+ "estimand": {
+  "quantities": [
+   "p_control",
+   "p_treatment",
+   "risk_difference"
+  ],
+  "treatment_prior": {
+   "dist": "beta",
+   "a": 1,
+   "b": 1
+  },
+  "control_vague_prior": {
+   "dist": "beta",
+   "a": 1,
+   "b": 1
+  }
+ },
+ "execution": {
+  "n_draws": 4000,
+  "credible_level": 0.95
+ },
+ "rule": {
+  "threshold": 0.0,
+  "probability": 0.975
+ }
+}

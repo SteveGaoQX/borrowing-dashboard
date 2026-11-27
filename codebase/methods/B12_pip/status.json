@@ -15,7 +15,7 @@
         "binary",
         "continuous"
       ],
-      "task": "binary 精确 p 值 + runs/1–4；复现论文 3.8、4.1–4.3 节（runs/5–8）；接进平台（engines/R/29_engine_pip.R，register PIP 1.0）",
+      "task": "binary 精确 p 值 + runs/1–4；复现论文 3.8、4.1–4.3 节（runs/5–8）；接进平台（engines/R/29_engine_pip.R，register PIP 1.0）；runs/9 平台 OC 网格上的操作特性",
       "state": "待复核",
       "recorded": "2026-11-15",
       "where": "分支 sijia/B12-exact-runs，引擎编号 29"
@@ -83,7 +83,7 @@
     "binary": "validated (check): exact beta-binomial implementation code/exact/pip_exact.R gives the exact-rule psi (runs/1: 0, runs/2: 0.24) and agrees with an independent numerical integration to < 1e-15 (check_pip_exact.R, 17 checks); the WOW Monte Carlo version stays flagged (24/30: median 0.16 vs exact 0.24)",
     "continuous": "validated (check): matches the exact HPD-type p-value rule (0 / 0.05 vs Monte Carlo 0 / 0.04-0.05); the exact reference equals the authors' closed form to 1e-14; saved as runs/3 (psi 0.05) and runs/4 (authors' closed form, 1.07e-14)"
   },
-  "validation_evidence": "平台接入（Sijia 2026-11-15）：engines/R/29_engine_pip.R，register PIP 1.0（ready，binary + continuous）。engines/tests/testthat/test-pip.R 37 项检查全部通过：runs/1–2 的 psi（0、0.24）、p 值和数值积分对比（1e-8）、p(psi) 单调、psi = 0 / 1 等于 PP_FIXED a0 = 1 / 0（1e-10）、多个历史研究合并、continuous 和作者闭式解对比（1e-10）、runs/3 的 psi 0.05；tests/test_pip.py 两个终点都经过 run_plan 和 result schema 校验。论文复现（runs/5–8，Sijia 2026-11-15，用作者补充材料的代码，没有改；作者代码都没设种子，凡靠模拟的数字都换多个种子跑）：3.8 节正态例子 ψ = 0.25、P 值 0.01 复现（runs/5；正文的 c = 100 实际对应代码里的 SD 400）；4.1 节 logistic 分离：T = 0、informative 先验 SD 0.33、mixture 后验中位数 −3.5、weakly informative −5.5（按论文写的不缩放先验；新版 rstanarm 默认会自动缩放，得到 −7.2）都在 30 个种子的范围内，informative 后验中位数 0.5 略高于范围（最大 0.41）（runs/7）；4.2 节 bioassay：T = 3.24、weak 先验 P 值 0.021 复现，但论文的 ψ = 0.5 / 0.3 用作者自己的代码也复现不出（20 个种子给出 0.2–1.0 / 0–0.9：P 值在直方图计数上算、有下标错位，选择规则和论文公式 (6) 不同）（runs/6）；4.3 节 prostate：σ̂² = 0.52，按论文公式 ψ = 0（10/10 个种子）（runs/8）。2026-11-15 更新（Sijia）：两个终点都有成文的核对，所以整体改成 validated。binary 是 validated (check)：精确算法 code/exact/pip_exact.R 在 runs/1（13/30 对 20/80）得到 psi = 0、runs/2（24/30）得到 psi = 0.24，都和精确规则的期望值完全一致；它的 p 值和不用闭式、直接数值积分算出的先验预测概率相差 < 1e-15；对 x = 0..30，p(psi) 都随 psi 单调不减，所以“取第一个通过的 psi”和作者“通过者中取 p 最小”的取法结果相同；psi = 0 等于 a0 = 1 的固定幂先验，psi = 1 等于不借用；P(p_t > p_c) 和 40 万次 Monte Carlo 在 3 MCSE 内（check_pip_exact.R，17 项）。continuous 的两项核对存成了 runs/3（psi 0.05）和 runs/4（和作者闭式解最大差 1.07e-14）。WOW 的 PIP_functions.R 在 binary 上仍记为 flagged，只作对照。以下是原来的记录。结论：partially validated，即 continuous 已验证，binary 有问题。依据是 smoke_result.json 里的四项检查：binary 的精确 beta-binomial 混合参照、正态的混合 CDF 精确参照、作者 priorconflictcheck.R 的闭式解，以及共轭后验检查（这些检查是 2026-10-20 09:33 跑的）。continuous 是 validated (check)，即我们自己的实现与精确算法和作者闭式解对照过：WOW 的 Monte Carlo 版本与精确的 HPD 型 p 值规则（先验预测密度不高于观测值处密度的那部分概率）一致，精确值 0 / 0.05，Monte Carlo 0 / 0.04–0.05，而这个精确参照与作者闭式解相差在 1e-14 以内。binary 是 used, flagged（用过，但发现了问题）：规则本身写对了，但 Monte Carlo p 值（S = 2000）有噪声，在阈值附近平均偏高约 0.01，再加上在 psi（弱先验成分的权重）网格上取第一个通过阈值的值，冲突时选出的 psi 偏小（24/30：中位数 0.16，精确值 0.24），也就是比规则本意借得更多。WOW 代码取通过阈值的最小 psi，作者的 Monte Carlo 程序取通过阈值者中 p 值最小的 psi，在所有检查过的情形里精确 p 值都随 psi 单调递增，所以两种取法结果相同。另外，在 MDS-1（我们自己的基准数据集）上，WOW 版 PIP 和 MDS-1 的精确参考实现（stat_ai/master_dataset/reference/run_M4_PIP.R）在 75 个有参考答案的重复上做了对照（25 个重复 × null、alt、congruent 三个设置，其中 null 和 alt 的对照组数据相同，两边输入完全一样）：WOW 选出的 psi 有 70 个和精确规则完全相同，其余 5 个只差一个网格步长 0.02，对照组率的后验均值最多差 0.007456（compare_wow_vs_mds1_reference.py，结果在 compare_wow_vs_mds1_reference.json）。MDS-1 里先验和数据的冲突很小，所以这次对照测不到冲突大的情况。",
+  "validation_evidence": "平台接入（Sijia 2026-11-15）：engines/R/29_engine_pip.R，register PIP 1.0（ready，binary + continuous）。engines/tests/testthat/test-pip.R 37 项检查全部通过：runs/1–2 的 psi（0、0.24）、p 值和数值积分对比（1e-8）、p(psi) 单调、psi = 0 / 1 等于 PP_FIXED a0 = 1 / 0（1e-10）、多个历史研究合并、continuous 和作者闭式解对比（1e-10）、runs/3 的 psi 0.05；tests/test_pip.py 两个终点都经过 run_plan 和 result schema 校验。论文复现（runs/5–8，Sijia 2026-11-15，用作者补充材料的代码，没有改；作者代码都没设种子，凡靠模拟的数字都换多个种子跑）：3.8 节正态例子 ψ = 0.25、P 值 0.01 复现（runs/5；正文的 c = 100 实际对应代码里的 SD 400）；4.1 节 logistic 分离：T = 0、informative 先验 SD 0.33、mixture 后验中位数 −3.5、weakly informative −5.5（按论文写的不缩放先验；新版 rstanarm 默认会自动缩放，得到 −7.2）都在 30 个种子的范围内，informative 后验中位数 0.5 略高于范围（最大 0.41）（runs/7）；4.2 节 bioassay：T = 3.24、weak 先验 P 值 0.021 复现，但论文的 ψ = 0.5 / 0.3 用作者自己的代码也复现不出（20 个种子给出 0.2–1.0 / 0–0.9：P 值在直方图计数上算、有下标错位，选择规则和论文公式 (6) 不同）（runs/6）；4.3 节 prostate：σ̂² = 0.52，按论文公式 ψ = 0（10/10 个种子）（runs/8）。2026-11-15 更新（Sijia）：两个终点都有成文的核对，所以整体改成 validated。binary 是 validated (check)：精确算法 code/exact/pip_exact.R 在 runs/1（13/30 对 20/80）得到 psi = 0、runs/2（24/30）得到 psi = 0.24，都和精确规则的期望值完全一致；它的 p 值和不用闭式、直接数值积分算出的先验预测概率相差 < 1e-15；对 x = 0..30，p(psi) 都随 psi 单调不减，所以“取第一个通过的 psi”和作者“通过者中取 p 最小”的取法结果相同；psi = 0 等于 a0 = 1 的固定幂先验，psi = 1 等于不借用；P(p_t > p_c) 和 40 万次 Monte Carlo 在 3 MCSE 内（check_pip_exact.R，17 项）。continuous 的两项核对存成了 runs/3（psi 0.05）和 runs/4（和作者闭式解最大差 1.07e-14）。WOW 的 PIP_functions.R 在 binary 上仍记为 flagged，只作对照。以下是原来的记录。结论：partially validated，即 continuous 已验证，binary 有问题。依据是 smoke_result.json 里的四项检查：binary 的精确 beta-binomial 混合参照、正态的混合 CDF 精确参照、作者 priorconflictcheck.R 的闭式解，以及共轭后验检查（这些检查是 2026-10-20 09:33 跑的）。continuous 是 validated (check)，即我们自己的实现与精确算法和作者闭式解对照过：WOW 的 Monte Carlo 版本与精确的 HPD 型 p 值规则（先验预测密度不高于观测值处密度的那部分概率）一致，精确值 0 / 0.05，Monte Carlo 0 / 0.04–0.05，而这个精确参照与作者闭式解相差在 1e-14 以内。binary 是 used, flagged（用过，但发现了问题）：规则本身写对了，但 Monte Carlo p 值（S = 2000）有噪声，在阈值附近平均偏高约 0.01，再加上在 psi（弱先验成分的权重）网格上取第一个通过阈值的值，冲突时选出的 psi 偏小（24/30：中位数 0.16，精确值 0.24），也就是比规则本意借得更多。WOW 代码取通过阈值的最小 psi，作者的 Monte Carlo 程序取通过阈值者中 p 值最小的 psi，在所有检查过的情形里精确 p 值都随 psi 单调递增，所以两种取法结果相同。另外，在 MDS-1（我们自己的基准数据集）上，WOW 版 PIP 和 MDS-1 的精确参考实现（stat_ai/master_dataset/reference/run_M4_PIP.R）在 75 个有参考答案的重复上做了对照（25 个重复 × null、alt、congruent 三个设置，其中 null 和 alt 的对照组数据相同，两边输入完全一样）：WOW 选出的 psi 有 70 个和精确规则完全相同，其余 5 个只差一个网格步长 0.02，对照组率的后验均值最多差 0.007456（compare_wow_vs_mds1_reference.py，结果在 compare_wow_vs_mds1_reference.json）。MDS-1 里先验和数据的冲突很小，所以这次对照测不到冲突大的情况。2026-11-27 补了操作特性（runs/9）：在平台的 binary OC 网格 grid_v1 的 40 个场景上（每个 1000 次重复，和网格里 9 种方法同一批种子），跑了 NO_BORROW、FULL_POOL 和 PIP（alpha 0.05，psi_step 0.02）。两个对照和 grid_v1 完全一致，说明是同一批数据；PIP 的拒绝率在 40 个场景里都落在不借和完全合并之间。发现：默认设置下 PIP 对历史偏移反应很弱，先验里信息成分的权重 1 − psi 在偏移 ±0.20 时仍是 0.93–1.00；历史对照比当前差 0.10 时，一类错误是 0.275（当前对照 30 人）和 0.330（60 人），是网格上除完全合并以外最高的；历史一致时 power 接近完全合并（0.615 和 0.849，完全合并 0.627 和 0.860）。",
   "own_project_use": [
     {
       "project": "WAIC_gated (WOW paper, Biometrics R1)",
@@ -108,9 +108,7 @@
     "count": "不适用（第一版不做 count）：论文没有定义 count 版本。"
   },
   "todos": {
-    "binary": [
-      "用 OC 模拟器跑一类错误和 power：在 scripts/make_oc_grid.py 里加一个 PIP 配置（psi 由当前数据决定，所以操作特性只能靠模拟）。和其他方法同一批数据比较就算完成。"
-    ],
+    "binary": [],
     "continuous": [],
     "survival": [],
     "general": [
@@ -118,6 +116,6 @@
     ]
   },
   "notes": "2026-10-19 由 Steve 决定把这一行从 parked（第一版暂不做）重新打开：综述表原来把它当作回归先验放进了 parked，但 Steve 的 WOW 论文把 PIP（Egidi 2022 的先验-数据冲突加权）用作借用方法的对照，它也是旧共享表的八行之一。 2026-11-15（Sijia）：作者补充材料代码的三处问题，复现时发现，详见 runs/6–8 的 CHECK.md：(1) 选 ψ 的规则，论文公式 (6) 是“P ≥ α 的最小 ψ”，代码是“P 超过阈值的 ψ 里取 P 最小的”；(2) 先验预测 P 值在直方图分箱计数上算，`cand` 在 breaks 上找、却拿去取 counts（错一格），模拟噪声很大，bioassay 的 ψ 因此不可复现；(3) bioassay 代码里的阈值是 0.001，正文写 α = 0.05。环境：4.3 节要用已下架的 lasso2（CRAN 存档 1.2-22），在 R ≥ 4.x 上要在 src/lasso.h 加 #define Sint int 才能编译。",
-  "updated": "2026-11-15",
-  "updated_by": "Sijia：binary 精确算法和 runs/1–4；复现论文 3.8、4.1–4.3 节（runs/5–8）；接进平台（engines/R/29_engine_pip.R、register PIP 1.0 ready、testthat 和 pytest、docs/design/PIP.md），整行 validated"
+  "updated": "2026-11-27",
+  "updated_by": "Sijia：加了 runs/9（grid_v1 上的操作特性），scripts/make_oc_grid.py 加了 PIP 配置"
 }

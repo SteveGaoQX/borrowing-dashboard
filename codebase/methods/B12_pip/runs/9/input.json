@@ -1,0 +1,2 @@
+{"specs": "specs/<scenario>.spec.json: the 40 specs of examples/oc_full/specs (grid_v1) with configurations replaced by NO_BORROW, FULL_POOL and PIP; data are simulated by engines/R/80_simulate.R from the spec's seed",
+ "reference_results": "examples/oc_full/grid_v1/<scenario>.oc.json (Rockfish, the nine methods)"}

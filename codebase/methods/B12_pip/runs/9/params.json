@@ -1,0 +1,10 @@
+{
+  "method": "PIP 1.0 (engines/R/29_engine_pip.R, exact beta-binomial prior-predictive p-value)",
+  "params": {"alpha": 0.05, "psi_step": 0.02},
+  "note": "the register defaults for a binary endpoint",
+  "anchors": ["NO_BORROW", "FULL_POOL"],
+  "grid": "grid_v1 (scripts/make_oc_grid.py, legacy grid, history redrawn in every replicate): effect {0, +0.15} x historical shift {-0.20, -0.10, 0, +0.10, +0.20} x history {3 x 100 at one rate; 3 x 100 spread +-0.05} x current controls {30, 60}, treatment arm twice the control arm, p_control 0.30",
+  "estimand": "Beta(1, 1) vague control and treatment priors; decision P(risk difference > 0) > 0.975",
+  "replicates": 1000,
+  "n_draws": 4000
+}
