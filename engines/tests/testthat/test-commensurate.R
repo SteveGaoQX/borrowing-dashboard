@@ -31,7 +31,8 @@ test_that("drop_external: the same model without the external likelihood, whatev
   p <- c(fast, list(drop_external = TRUE, tau_fixed = 1))
   a <- engine_commensurate_rstan(conc, p, com_est, com_ex())
   b <- engine_commensurate_rstan(conf, p, com_est, com_ex())                      # a conflicting history: nothing changes
-  expect_identical(a$estimates, b$estimates); expect_identical(a$decision_probabilities, b$decision_probabilities)
+  # equal up to rounding: on Apple silicon the two fits differ around the 16th digit; any real use of the history moves them far more
+  expect_equal(a$estimates, b$estimates, tolerance = 1e-12); expect_equal(a$decision_probabilities, b$decision_probabilities, tolerance = 1e-12)
   lone <- commensurate_fit_counts(n_c = 30, x_c = 9, n_t = 60, x_t = 30, n_h = 0, x_h = 0, modifyList(pr, list(tau_fixed = 1)), seed = com_ex()$seed)
   expect_equal(a$estimates$p_control$mean, mean(lone$draws$p_control), tolerance = 1e-12)
   expect_match(a$borrowing$conflict_diagnostics$external_likelihood, "dropped")
