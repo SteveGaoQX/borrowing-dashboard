@@ -1,6 +1,6 @@
 # A3a — Empirical-Bayes power prior
 
-Register id: `EB_PP` (status `validation_pending`, binary) in `src/dynborrow/register/methods.yaml`.
+Register id: `EB_PP` (status `validation_pending`, binary and survival) in `src/dynborrow/register/methods.yaml`.
 Review row A3a of `stat_ai/borrowing_review/borrowing_methods_table.md` (refs [9] Gravestock & Held 2017 single study,
 [9b] Gravestock & Held 2019 multiple studies).
 
@@ -79,7 +79,7 @@ Last result (2026-10-19, this Mac): status `ok`, under 1 s.
 | binary | ✓ [9, 9b] | ✓ StudyPrior | validation against the papers' operating characteristics (only worked examples checked so far) |
 | continuous | ✓ [9 Appendix A, closed form] | ◐ `normal.PP.EB` (known-SE normal, numerical optimizer; equals PDCCPP with z = 1 — confirmed in the A3b smoke test to 5e-7) | no platform engine |
 | count | ✗ | ✗ | research extension (Poisson-Gamma marginal is analytic, but no paper) |
-| survival | ✗ | ✗ | research extension |
+| survival | ✗ | ◐ in-house Gamma-PWE engine `engines/R/30_engine_eb_pp_survival.R` (development mode; Combined or Pooled discounts) | OC only for one interval, Combined, at most 2 historical studies (runs/8) |
 
 ## TODOs
 
@@ -92,6 +92,6 @@ Last result (2026-10-19, this Mac): status `ok`, under 1 s.
 
 ## Survival extension (pending review)
 
-The in-house [Gamma-PWE survival engine](../../../engines/R/29_engine_eb_pp_survival.R) estimates Combined or Pooled historical discounts by maximizing the current control marginal likelihood. It assumes independent censoring and prespecified shared intervals; posterior inference conditions on the fitted discounts. Log HR uses a separately labelled proportional-hazards working model. It is available in development mode while EB_PP remains validation_pending.
+The in-house [Gamma-PWE survival engine](../../../engines/R/30_engine_eb_pp_survival.R) estimates Combined or Pooled historical discounts by maximizing the current control marginal likelihood. It assumes independent censoring and prespecified shared intervals; posterior inference conditions on the fitted discounts. Log HR uses a separately labelled proportional-hazards working model. It is available in development mode while EB_PP remains validation_pending.
 
 Reference tests compare direct likelihood integration and independent optimization with the engine; see [run 7](runs/7/CHECK.md). Censored survival operating characteristics are in [run 8](runs/8/CHECK.md). Reproduce with `Rscript codebase/methods/A3a_eb_pp/run_validation.R --reps 5000 --draws 2048`.

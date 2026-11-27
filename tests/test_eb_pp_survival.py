@@ -47,7 +47,7 @@ def test_survival_eb_register_pending_gate_and_parameters():
         with pytest.raises(ParamError):
             reg.validate_params("EB_PP", params, "survival")
     from test_register_engine_parity import _engine_reads, _schema_params
-    assert _engine_reads(("29_engine_eb_pp_survival.R", "engine_eb_pp_survival")) == _schema_params("EB_PP", "survival")
+    assert _engine_reads(("30_engine_eb_pp_survival.R", "engine_eb_pp_survival")) == _schema_params("EB_PP", "survival")
     empty = dict(ds, historical=[])
     assert "historical" in survival_param_issues("EB_PP", {}, empty)[0]
 
