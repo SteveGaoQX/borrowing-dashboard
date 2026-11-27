@@ -1,0 +1,28 @@
+{
+  "versions": {
+    "R": "R version 4.3.3 (2024-02-29)",
+    "psrwe": "3.2.2"
+  },
+  "adapter": {
+    "n_retained": 270,
+    "realised_borrowing": 40,
+    "p_control": 0.368312757201646,
+    "p_treatment": 0.5,
+    "risk_difference": 0.131687242798354
+  },
+  "closed_form": {
+    "n_retained": 270,
+    "realised_borrowing": 40,
+    "p_control": 0.368312757201646,
+    "p_treatment": 0.5,
+    "risk_difference": 0.131687242798354
+  },
+  "abs_diff": {
+    "n_retained": 0,
+    "realised_borrowing": 0,
+    "p_control": 0,
+    "p_treatment": 0,
+    "risk_difference": 0
+  },
+  "pass": true
+}

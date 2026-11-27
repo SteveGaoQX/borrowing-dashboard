@@ -1,0 +1,12 @@
+{
+ "source": "closed form: post-stratified current-only analysis computed by hand from the strata psrwe assigned; flipped-outcome invariance",
+ "tolerance": 1e-14,
+ "values": {
+  "p_control": 0.44,
+  "risk_difference": 0.0974223625836529,
+  "risk_difference_se": 0.0863379478549652,
+  "p_control_se": 0.0681175454637056
+ },
+ "flipped_unchanged_at_A0": true,
+ "flipped_changes_at_A50": true
+}
