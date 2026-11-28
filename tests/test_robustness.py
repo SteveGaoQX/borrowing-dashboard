@@ -76,21 +76,32 @@ def test_remote_failure_is_reported_per_configuration(dataset, plan_factory, tmp
 
 def test_cluster_fits_keep_their_envelope_in_the_run_folder(dataset, plan_factory, tmp_path, monkeypatch):
     """reproduce.R and the Studio's analysis package read <config>.envelope.json and dataset.json from the run folder,
-    for the configurations run on the cluster too."""
+    for the configurations run on the cluster too; with parallel workers, dataset.json is complete before any starts."""
     monkeypatch.setenv("DYNBORROW_FORCE_SITE", "rockfish")
     monkeypatch.setattr(R.RockfishRunner, "check", lambda self: {"host": "login03", "project_ok": True, "library_ok": True, "queued_jobs": 0})
-    sent = {}
+    sent, seen = {}, {}
 
     def submit(self, envelope, dataset, run_id, local_dir, on_status=None, extra_files=None):
-        sent[envelope["config"]["config_id"]] = envelope
+        cid = envelope["config"]["config_id"]
+        sent[cid] = envelope
+        seen[cid] = json.loads((local_dir.parent / "dataset.json").read_text())   # what a worker finds when it starts
         raise RemoteExecutionError("not submitted in this test")
 
     monkeypatch.setattr(R.RockfishRunner, "run_one", submit)
-    rec = R.run_plan(_two_config_plan(dataset, plan_factory), dataset, MethodRegister(), out_root=tmp_path)
+    real_run_one, ready = R.run_one, []
+
+    def probe(envelope, ds, run_dir, **kw):   # did run_plan finish dataset.json before this worker started?
+        ready.append((run_dir / "dataset.json").exists())
+        return real_run_one(envelope, ds, run_dir, **kw)
+
+    monkeypatch.setattr(R, "run_one", probe)
+    rec = R.run_plan(_two_config_plan(dataset, plan_factory), dataset, MethodRegister(), out_root=tmp_path, workers=2)
     run_dir = tmp_path / rec.run_id
+    assert ready == [True, True]
     assert set(sent) == {"nb", "pp50"}
     for cid, envelope in sent.items():
         assert json.loads((run_dir / f"{cid}.envelope.json").read_text()) == envelope
+        assert seen[cid] == json.loads((run_dir / "dataset.json").read_text())
     assert json.loads((run_dir / "dataset.json").read_text())["endpoint"] == dataset["endpoint"]
 
 

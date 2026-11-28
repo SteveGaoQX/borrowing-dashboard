@@ -231,6 +231,8 @@ def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, 
     rec = RunRecord(run_id=run_id, plan_id=plan["plan_id"], plan_hash=plan_hash(plan), data_hash=dh,
                     started_at=dt.datetime.now().isoformat(), gate_notes=notes, allow_pending=allow_pending)
     dataset = _snapshot_participant_level(dataset, dataset_dir, run_dir)
+    # Written once before any worker starts; run_one's own write (for single calls) would otherwise race between workers.
+    (run_dir / "dataset.json").write_text(json.dumps(dataset, indent=1))
     envelopes = [_envelope(c, plan, register, dh, dataset["endpoint"]["type"]) for c in expand_configurations(plan)]
     force = os.environ.get("DYNBORROW_FORCE_SITE")
     sites = [force or register.get(e["config"]["method_id"]).site_for(e["config"]["params"].get("engine")) for e in envelopes]

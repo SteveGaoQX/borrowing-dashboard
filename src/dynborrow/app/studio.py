@@ -771,7 +771,8 @@ def server(input, output, session):
         if rec is None:
             yield "{}"
             return
-        yield json.dumps({"plan": RUN.get("plan"), "record": rec.to_dict(), "comparison": RUN.get("rows")}, indent=2, default=str)
+        yield json.dumps({"plan": RUN.get("plan"), "record": rec.to_dict(), "comparison": RUN.get("rows"),
+                          "frequentist_level": RUN.get("alpha")}, indent=2, default=str)   # as in the ZIP's plan_and_record.json
 
     # -------------------------------------------------------------------------------- assistant
     def assistant_box():
