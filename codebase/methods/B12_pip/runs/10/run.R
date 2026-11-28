@@ -96,6 +96,14 @@ w_cont <- function(weak_sd) { pr <- 1 / weak_sd^2 + 100 / 3^2; inf <- c(0, sqrt(
   eng$pip_post_weights(c(0.5, 0.5), c(dnorm(1, inf[1], sqrt(inf[2]^2 + 0.16), log = TRUE), dnorm(1, 0, sqrt(weak_sd^2 + 0.16), log = TRUE)))[1] }
 w_bin <- function(x, inf, weak) eng$pip_post_weights(c(0.5, 0.5), c(eng$pip_ldbetabinom(x, 30, inf[1], inf[2]), eng$pip_ldbetabinom(x, 30, weak[1], weak[2])))[1]
 b3 <- function(s) eng$pip_pvalue_binary(24, 30, c(21, 61), c(1, 1), s)
+# continuous counterexample: history n 300, mean 0, SD 1; current mean -1, SE 0.4; weak (= vague) centre 2, SD 1 / 3 / 10;
+# psi selected at alpha 0.05, step 0.01, then the posterior weight of the informative component
+cex <- function(weak_sd) {
+  prec <- 1 / weak_sd^2 + 300; inf <- c((2 / weak_sd^2) / prec, sqrt(1 / prec)); weak <- c(2, weak_sd)
+  psi <- pick(function(s) eng$pip_pvalue_normal(-1, 0.4, inf, weak, s), 0.01)
+  w <- eng$pip_post_weights(c(1 - psi, psi), c(dnorm(-1, inf[1], sqrt(inf[2]^2 + 0.16), log = TRUE), dnorm(-1, 2, sqrt(weak_sd^2 + 0.16), log = TRUE)))[1]
+  list(psi = psi, informative_posterior_weight = w)
+}
 D <- list(
   point1_binary = list(
     case_100_of_100_vs_20_of_80 = list(p_at_0.28 = b1(0.28), p_at_0.28_v1.0 = pip_pvalue_binary_v1.0(100, 100, c(21, 61), c(1, 1), 0.28),
@@ -104,7 +112,8 @@ D <- list(
   point2_continuous = list(p_at_0 = c1(0), psi = psi_c, mean_control_at_psi = upd(0, 2), mean_control_full_pooling = upd(inf_c[1], inf_c[2])),
   point3_vague_prior = list(continuous_informative_posterior_weight = list(weak_sd_1 = w_cont(1), weak_sd_10 = w_cont(10), weak_sd_100 = w_cont(100)),
                             binary_15_of_30_vs_20_of_80 = sapply(list(c(2, 2), c(1, 1), c(0.5, 0.5)), function(w) w_bin(15, c(21, 61), w)),
-                            binary_2_of_30_vs_4_of_80 = sapply(list(c(2, 2), c(1, 1), c(0.5, 0.5)), function(w) w_bin(2, c(5, 77), w))),
+                            binary_2_of_30_vs_4_of_80 = sapply(list(c(2, 2), c(1, 1), c(0.5, 0.5)), function(w) w_bin(2, c(5, 77), w)),
+                            continuous_counterexample_weak_centre_2 = lapply(list(sd_1 = 1, sd_3 = 3, sd_10 = 10), cex)),
   point4_psi_step = sapply(c(0.02, 0.05, 0.07, 0.08), function(st) pick(b3, st)))
 
 ## (E) the engine against the MDS-1 reference answers (code/mds1_reference/M4_PIP.csv: 25 replicates x 3 settings) ----
@@ -133,6 +142,8 @@ checks <- c(
   D1_psi = D$point1_binary$case_100_of_100_vs_20_of_80$psi == e$point1$psi_100_of_100 && D$point1_binary$case_28_of_30_vs_4_of_80$psi == e$point1$psi_28_of_30,
   D2 = D$point2_continuous$psi == e$point2$psi && D$point2_continuous$p_at_0 == 0,
   D3 = all(abs(unlist(D$point3_vague_prior$continuous_informative_posterior_weight) - unlist(e$point3$continuous)) < 5e-4),
+  D3_counterexample = all(vapply(D$point3_vague_prior$continuous_counterexample_weak_centre_2, `[[`, 0, "psi") == 0.05) &&
+    all(abs(vapply(D$point3_vague_prior$continuous_counterexample_weak_centre_2, `[[`, 0, "informative_posterior_weight") - unlist(e$point3$counterexample)) < 5e-4),
   D4 = isTRUE(all.equal(unname(D$point4_psi_step), unlist(e$point4$psi))),
   E_mds1 = E$psi_identical == E$replicates && E$max_abs_diff_theta_c < 1e-8 && E$max_abs_diff_posterior_informative_weight < 1e-8)
 res <- list(A_binary_vs_exact = A, B_psi_selection = B, C_monotonicity = C, D_steve_review = D, E_mds1_reference = E,

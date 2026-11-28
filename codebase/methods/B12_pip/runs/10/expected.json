@@ -4,7 +4,7 @@
   "continuous_brute_force_tolerance": 1e-3,
   "point1": {"p_at_0.28": 0.002772277227722772, "psi_100_of_100": 1, "psi_28_of_30": 0.52, "source": "Steve's review: exact p 0.0028; the rule gives psi 1 and 0.52"},
   "point2": {"psi": 1, "source": "Steve's review: psi should be 1 (mean 39.900, not the full-pooling 39.604)"},
-  "point3": {"continuous": [0.300, 0.731, 0.964], "source": "Steve's review: 0.300 at weak SD 1, 0.964 at SD 100; SD 10 computed here"},
+  "point3": {"continuous": [0.300, 0.731, 0.964], "counterexample": [0.991, 0.916, 0.958], "source": "Steve's review: 0.300 at weak SD 1, 0.964 at SD 100; SD 10 and the counterexample (weak centre 2, current mean -1, history n 300 mean 0 SD 1, SE 0.4; psi 0.05 at every SD) computed here"},
   "mds1": "psi identical in all 75 replicates of code/mds1_reference/M4_PIP.csv; posterior control mean and informative weight within 1e-8",
   "point4": {"psi": [0.24, 0.25, 0.28, 0.24], "source": "Steve's review: step 0.07 gives 0.28, step 0.08 gives 0.24; 0.02 is runs/2"}
 }

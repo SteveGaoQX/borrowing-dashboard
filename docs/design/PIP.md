@@ -37,12 +37,17 @@ of the informative component, which is chosen from the current data; the posteri
 - Weak component = the plan's control vague prior, not a separate parameter: the WOW binary code uses Beta(1, 1), which is
   the platform default. The vague prior enters twice: through the conflict check that picks psi, and at a given psi
   through the posterior weights of the two components, which are proportional to (1 − psi) m_p(y) and psi m_q(y).
-  Continuous: a more diffuse weak component has a lower prior-predictive density at the observed mean, so at the same
-  psi the informative component gets more posterior weight (history n 100, mean 0, SD 3; current mean 1, SE 0.4;
-  psi 0.5: weak SD 1 → 0.300, SD 10 → 0.731, SD 100 → 0.964). Binary: no fixed direction (psi 0.5, weak Beta(2, 2) →
-  Beta(1, 1) → Beta(0.5, 0.5): 15/30 against 20/80 gives 0.121 → 0.167 → 0.236, 2/30 against 4/80 gives 0.936 →
-  0.879 → 0.855). The prompt asks the agent to say that the vague prior shapes the borrowing, without a single
-  direction. (Before 2026-11-27 this note and the register said that a more diffuse vague prior borrows less: wrong.)
+  Continuous: m_q(ȳ) = N(ȳ; μ_q, τ_q² + se²) falls as τ_q grows only once τ_q² + se² > (ȳ − μ_q)² (the derivative of
+  log m_q in the variance has the sign of (ȳ − μ_q)² − variance). A weak component that is already wide relative to
+  that distance therefore gives the informative component more posterior weight at the same psi when it is widened
+  (Steve's example: history n 100, mean 0, SD 3; current mean 1, SE 0.4; psi 0.5: weak SD 1 → 0.300, SD 10 → 0.731,
+  SD 100 → 0.964). A narrower one can do the opposite: history n 300, mean 0, SD 1; current mean −1, SE 0.4; weak
+  centre 2: weak SD 1 → 3 → 10 selects psi 0.05 each time and the informative posterior weight is 0.991 → 0.916 →
+  0.958. psi itself also moves with the vague prior through the conflict check. Binary: no fixed direction either
+  (psi 0.5, weak Beta(2, 2) → Beta(1, 1) → Beta(0.5, 0.5): 15/30 against 20/80 gives 0.121 → 0.167 → 0.236, 2/30
+  against 4/80 gives 0.936 → 0.879 → 0.855). The prompt asks the agent to say that the vague prior shapes the
+  borrowing, without a single direction. (Before 2026-11-27 this note and the register said that a more diffuse vague
+  prior borrows less: wrong.)
 - Selection rule = the paper's Eq. 6 (smallest psi with p ≥ alpha). The authors' supplement code instead takes, among the
   passing psi, the one with the smallest p; the two agree whenever p(psi) is non-decreasing, which the tests check for
   every binary outcome on 0..30 (and which the WOW code relies on). p(psi) is non-decreasing in every case checked with
@@ -86,7 +91,7 @@ The posterior given psi is unchanged (difference ≤ 2.6e-14, Steve). Results ch
   far-away mean (40) gives p = 0, psi = 1 and the NO_BORROW mean, and a mean of 100, where both marginal likelihoods
   underflow, still gives finite estimates.
 - The register and prompt sentences: step 0.07 / 0.08 gives psi 0.28 / 0.24; a larger alpha never gives a smaller psi;
-  the continuous and binary vague-prior examples above (test-pip.R).
+  the continuous (both directions) and binary vague-prior examples above (test-pip.R).
 - Python: register defaults and refusals; both endpoints through `run_plan` with result-schema validation.
 - Paper: `codebase/methods/B12_pip/runs/5–8` reproduce Sections 3.8 and 4.1–4.3 with the authors' code; the bioassay psi
   values are not reproducible even with that code (runs/6/CHECK.md).

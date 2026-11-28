@@ -79,7 +79,21 @@
         "weak_sd_100": 0.964372867167333
       },
       "binary_15_of_30_vs_20_of_80": [0.12100386400997, 0.166829694183672, 0.236347780957969],
-      "binary_2_of_30_vs_4_of_80": [0.936304476212753, 0.879027246563468, 0.854833313099921]
+      "binary_2_of_30_vs_4_of_80": [0.936304476212753, 0.879027246563468, 0.854833313099921],
+      "continuous_counterexample_weak_centre_2": {
+        "sd_1": {
+          "psi": 0.05,
+          "informative_posterior_weight": 0.991002083751488
+        },
+        "sd_3": {
+          "psi": 0.05,
+          "informative_posterior_weight": 0.915547307350948
+        },
+        "sd_10": {
+          "psi": 0.05,
+          "informative_posterior_weight": 0.958397335859397
+        }
+      }
     },
     "point4_psi_step": [0.24, 0.25, 0.28, 0.24]
   },
@@ -102,6 +116,7 @@
     "D1_psi": true,
     "D2": true,
     "D3": true,
+    "D3_counterexample": true,
     "D4": true,
     "E_mds1": true
   },

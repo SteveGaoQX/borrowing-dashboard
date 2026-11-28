@@ -3,7 +3,7 @@
   "steve_examples": {
     "point1": ["current 100/100 against history 20/80, vague Beta(1, 1)", "current 28/30 against 4/80"],
     "point2": "vague N(0, 2^2); history n 3, mean 0, SD 2; current control n 100, mean 40, SD 1",
-    "point3": "history n 100, mean 0, SD 3; current mean 1, SE 0.4; psi 0.5; weak SD 1, 10, 100 (binary: psi 0.5, weak Beta(2, 2), (1, 1), (0.5, 0.5); 15/30 against 20/80 and 2/30 against 4/80)",
+    "point3": "history n 100, mean 0, SD 3; current mean 1, SE 0.4; psi 0.5; weak SD 1, 10, 100; counterexample: history n 300, mean 0, SD 1; current mean -1, SE 0.4; weak centre 2, SD 1, 3, 10, psi selected (binary: psi 0.5, weak Beta(2, 2), (1, 1), (0.5, 0.5); 15/30 against 20/80 and 2/30 against 4/80)",
     "point4": "24/30 against 20/80, alpha 0.05, psi_step 0.02, 0.05, 0.07, 0.08"
   }
 }

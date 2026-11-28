@@ -106,12 +106,20 @@ test_that("param_guide and the register: what psi_step, alpha and the vague prio
   # a larger alpha never gives a smaller psi (the values passing a larger alpha are a subset)
   psis <- vapply(c(0.01, 0.05, 0.1, 0.2, 0.5), function(a) psi_at(list(alpha = a)), numeric(1))
   expect_true(all(diff(psis) >= 0))
-  # continuous, fixed psi 0.5: a more diffuse weak component gives the informative component MORE posterior weight
+  # continuous, fixed psi 0.5: a more diffuse weak component gives the informative component MORE posterior weight here
   w_inf <- function(weak_sd) {
     prec <- 1 / weak_sd^2 + 100 / 3^2
     pip_post_weights(c(0.5, 0.5), c(stats::dnorm(1, 0, sqrt(1 / prec + 0.16), log = TRUE), stats::dnorm(1, 0, sqrt(weak_sd^2 + 0.16), log = TRUE)))[1]
   }
   expect_equal(c(w_inf(1), w_inf(100)), c(0.300, 0.964), tolerance = 1e-3)
+  # ... but only once the weak component is wider than |ybar - its centre|: with centre 2 and ybar -1 the weight falls
+  # from SD 1 to 3 and rises again to SD 10, at the same selected psi (no single direction)
+  hist300 <- list(list(study_id = "H1", arm = "control", n = 300, mean = 0, sd = 1))
+  far_c <- cont_dataset(hist = hist300, ctl = list(n = 25, mean = -1, sd = 2))                                     # se 0.4
+  # (suppressWarnings: RBesT's ESS warns that this two-component prior is bimodal)
+  rr <- lapply(c(1, 3, 10), function(sd) suppressWarnings(engine_pip(far_c, list(), cont_estimand(c_mean = 2, c_sd = sd), ex))$borrowing$conflict_diagnostics)
+  expect_equal(vapply(rr, `[[`, 0, "psi"), c(0.05, 0.05, 0.05))
+  expect_equal(vapply(rr, `[[`, 0, "posterior_informative_weight"), c(0.991, 0.916, 0.958), tolerance = 1e-3)
   # binary: no fixed direction (psi 0.5, weak Beta(2, 2) -> Beta(0.5, 0.5))
   w_bin <- function(x, inf, weak) pip_post_weights(c(0.5, 0.5), c(pip_ldbetabinom(x, 30, inf[1], inf[2]), pip_ldbetabinom(x, 30, weak[1], weak[2])))[1]
   expect_lt(w_bin(15, c(21, 61), c(2, 2)), w_bin(15, c(21, 61), c(0.5, 0.5)))
