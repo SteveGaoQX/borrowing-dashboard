@@ -12,23 +12,13 @@
 #   the covariate coefficients stay shared across sources (psBayesborrow links only the intercept), so the limit is NOT
 #   noborrow: it is the separate-intercept model fitted on current + matched external data (glm / lm / survreg with an
 #   external-source indicator). Tolerance there as for the fences: |posterior mean - MLE| <= 0.1 MLE-SE.
-args <- commandArgs(TRUE)
+args <- setdiff(commandArgs(TRUE), "--rematch")
 chains <- if (length(args) >= 1) as.integer(args[1]) else 4
 iter   <- if (length(args) >= 2) as.integer(args[2]) else 5000
 outdir <- if (length(args) >= 3) args[3] else "."
 suppressPackageStartupMessages({ library(psBayesborrow); library(survival); library(rstan); library(jsonlite) })
-set.seed(20261019)
-gen <- function(n, study, treat, mu1, p2) data.frame(study = study, treat = treat, cov1 = rnorm(n, mu1), cov2 = rbinom(n, 1, p2), cov3 = rnorm(n))
-d <- rbind(gen(100, 1, 1, 0, 0.40), gen(50, 1, 0, 0, 0.40), gen(300, 0, 0, 0.4, 0.55))
-d$y <- rbinom(nrow(d), 1, plogis(-1 + 0.5 * d$cov1 + 0.5 * d$cov2 - 0.3 * d$cov3 + log(1.8) * d$treat))
-t_ev <- rexp(nrow(d), exp(-3 + 0.3 * d$cov1 + 0.3 * d$cov2 - 0.2 * d$cov3 + log(0.7) * d$treat))
-fu <- runif(nrow(d), 12, 36)
-d$time <- pmin(t_ev, fu); d$status <- as.integer(t_ev <= fu)
-d$yc <- 0.5 * d$cov1 + 0.5 * d$cov2 - 0.3 * d$cov3 + 0.4 * d$treat + rnorm(nrow(d))   # continuous outcome, added for runs/2
-rownames(d) <- NULL
-pm <- psmatch(study ~ cov1 + cov2 + cov3, data = d, n.EC = 50, method.whomatch = "conc.treat",
-              method.matching = "optimal", method.psorder = NULL)
-dm <- rbind(d[d$study == 1, ], d[pm$subjid.EC, ])
+source(file.path("..", "cohort.R"))                  # the shared cohort; --rematch re-runs psmatch (MatchIt-version dependent)
+co <- b6_cohort(file.path("..", "1", "matched_external_ids.json"), rematch = "--rematch" %in% commandArgs(TRUE)); dm <- co$cohort
 cur <- dm[dm$study == 1, ]
 
 priors <- list(list(prior = "noborrow"), list(prior = "fullborrow"),
@@ -92,7 +82,7 @@ for (kind in c("binary", "continuous", "survival")) {
       "div", sum(sapply(post, `[[`, "divergent")), "\n")
 }
 dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
-write_json(list(package = paste("psBayesborrow", packageVersion("psBayesborrow")), rstan = as.character(packageVersion("rstan")),
+write_json(list(package = paste("psBayesborrow", packageVersion("psBayesborrow")), rstan = as.character(packageVersion("rstan")), versions = b6_versions(),
                 chains = chains, iter = iter, seeds = list(data = 20261019, binary = 201, continuous = 202, survival = 203),
                 n = list(CT = 100, CC = 50, EC_pool = 300, EC_matched = 50), posterior = res, checks = checks,
                 written = format(Sys.time(), tz = "UTC", usetz = TRUE)),

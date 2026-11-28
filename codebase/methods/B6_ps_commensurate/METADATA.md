@@ -39,13 +39,12 @@ covariate effects are fully pooled; only the baseline is commensurate.
   had a lower response (odds ratio 1/1.5), half-Cauchy(2) kept it at 0.042 (noborrow 0.044, fullborrow 0.090).
 - **Sampling.** The hierarchical τ creates a funnel, and psBayesborrow writes the model in the centred form
   (`gammaCC ~ normal(gammaEC, tau)`) without exposing `adapt_delta`. Longer chains do not help: 96–100 % of fits had
-  divergent transitions in runs/4 (2–8 % of draws), and for small τ scales (strong borrowing) 10–17 % of draws
-  diverge and the answer changes with the seed (runs/3). Use a non-centred program for strong borrowing; always
-  report divergences and R-hat.
+  divergent transitions in runs/4 (2–8 % of draws), and for small τ scales 7–31 % of draws diverge (runs/3).
+  Integrating τ out removed the divergences in the prototype (ENGINE_PROPOSAL.md). Report divergences and R-hat.
 - **Matching discards data and adds randomness.** psmatch with `"optimal"` keeps 1:1 matches then samples n.EC; results
-  vary with the RNG (psmatch draws random numbers, so the matched set depends on everything drawn before it) and n.EC
-  is a design choice. Poor overlap → matched controls still differ (smoke test: SMD on cov1 −0.26 before, −0.13 after
-  matching 50 of 300). Weighting (psborrow2) keeps every external control with a PS weight instead; on the same data
+  vary with the RNG (psmatch draws random numbers, so the matched set depends on everything drawn before it) and with
+  the MatchIt version, and n.EC is a design choice. Poor overlap → matched controls still differ (smoke test: SMD on
+  cov1 −0.26 before, −0.13 after matching 50 of 300). Weighting (psborrow2) keeps every external control with a PS weight instead; on the same data
   the two routes give different pooled answers (binary fullborrow log-OR 0.643 matched vs 0.433 weighted, runs/2 and 6).
 - **Flat priors.** psBayesborrow puts improper flat priors on θ, γ and β; with separation (binary) or few events the
   posterior can be improper or the sampler can drift.

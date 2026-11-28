@@ -21,7 +21,7 @@ Sijia, 2026-11-26. Status: **proposal plus a working prototype; nothing is wired
 | **A. own Stan, τ integrated out (prototype, recommended)** | 0 divergences in all 4 prototype settings; rstan, so no CmdStan; same model as psborrow2 and A4 (prior on the precision); fits in the A4 code pattern | our own code, so it needs its own tests (we have the references: runs/1, runs/6) |
 | B. own Stan, non-centred (A4's current form) | A4 already does this | the prototype's first version did this and still had 100–1,328 divergent of 20,000 draws (adapt_delta 0.9): when 150 trial patients determine the baseline gap well, the non-centred form has the opposite funnel |
 | C. call psborrow2 | Genentech's official package; runs/5 reproduces its vignette exactly | needs CmdStan (not on Steve's Mac); centred, 1.5–2.9 % divergent under its vignette prior (runs/6); no covariate-standardised rates |
-| D. call psBayesborrow | precompiled rstan models, runs on the Mac | centred, no adapt_delta; small τ_SD not samplable (runs/3: 10–17 % divergent, seed-dependent answers); 2–8 % divergent even at the package-example priors (runs/4); matching only |
+| D. call psBayesborrow | precompiled rstan models, runs on the Mac | centred, no adapt_delta; small τ_SD not samplable (runs/3: 7–31 % divergent, n_eff down to 33, continuous 3.7 MC SE from its limit); 2–8 % divergent even at the package-example priors (runs/4); matching only |
 
 Why A works: with δ = α_c − α_ext, the commensurate prior δ | τ ~ N(0, 1/τ) with τ ~ Gamma(a, b) (rate b) has the
 exact marginal δ ~ Student-t(2a, 0, √(b/a)), and τ | δ ~ Gamma(a + 1/2, b + δ²/2). The sampler then works on
@@ -63,7 +63,8 @@ posterior of τ and of the gap δ, as A4 reports.
 ## Decision 4: defaults
 
 - **τ prior.** A4's default Gamma(0.001, 0.001) keeps the two commensurate methods comparable, but runs/6 showed it is
-  not neutral (with agreeing data, median τ about 26–28: strong borrowing). A stated alternative is Gamma(0.5, b): the
+  not neutral (with agreeing data the posterior median of τ is large: 25.7 in the prototype and 27.7 in psborrow2 for
+  binary, 38.1 for survival; strong borrowing). A stated alternative is Gamma(0.5, b): the
   SD of the gap then has density ∝ σ⁻² exp(−b/σ²), mode √b (b = 0.125: mode 0.35).
 - **Other priors:** Normal(0, 1000) on α_ext, θ and β in the prototype (to match psborrow2); A4 uses N(0, 10). The
   covariates are centred (common means), which does not change α_c − α_ext.

@@ -1,42 +1,114 @@
-[
-  {
-    "scale": 0.001,
-    "divergent": 1165,
-    "draws": 10000,
-    "rhat": 1.001635,
-    "n_eff": 1732.138781,
-    "mean": 0.858943
+{
+  "data": "the runs/1-3 cohort (../cohort.R, ../1/matched_external_ids.json)",
+  "versions": {
+    "R": "R version 4.3.3 (2024-02-29)",
+    "psBayesborrow": "1.1.0",
+    "MatchIt": "4.8.1",
+    "optmatch": "0.10.8",
+    "rstan": "2.32.5"
   },
-  {
-    "scale": 0.01,
-    "divergent": 1707,
-    "draws": 10000,
-    "rhat": 1.009051,
-    "n_eff": 2182.129013,
-    "mean": 0.844917
-  },
-  {
-    "scale": 0.1,
-    "divergent": 1228,
-    "draws": 10000,
-    "rhat": 1.002894,
-    "n_eff": 1353.709581,
-    "mean": 0.827437
-  },
-  {
-    "scale": 0.5,
-    "divergent": 277,
-    "draws": 10000,
-    "rhat": 1.00034,
-    "n_eff": 4707.449313,
-    "mean": 0.60393
-  },
-  {
-    "scale": 2,
-    "divergent": 143,
-    "draws": 10000,
-    "rhat": 1.000825,
-    "n_eff": 3206.238489,
-    "mean": 0.450089
-  }
-]
+  "seed_301": [
+    {
+      "scale": 0.001,
+      "seed": 301,
+      "divergent": 1627,
+      "draws": 10000,
+      "rhat": 1.000747,
+      "n_eff": 1425.893521,
+      "mean": 0.632612,
+      "mcse": 0.00877
+    },
+    {
+      "scale": 0.01,
+      "seed": 301,
+      "divergent": 686,
+      "draws": 10000,
+      "rhat": 1.002106,
+      "n_eff": 2354.869223,
+      "mean": 0.648581,
+      "mcse": 0.006756
+    },
+    {
+      "scale": 0.1,
+      "seed": 301,
+      "divergent": 1762,
+      "draws": 10000,
+      "rhat": 1.002921,
+      "n_eff": 1735.153524,
+      "mean": 0.626491,
+      "mcse": 0.007422
+    },
+    {
+      "scale": 0.5,
+      "seed": 301,
+      "divergent": 630,
+      "draws": 10000,
+      "rhat": 1.000041,
+      "n_eff": 5176.025307,
+      "mean": 0.522992,
+      "mcse": 0.005108
+    },
+    {
+      "scale": 2,
+      "seed": 301,
+      "divergent": 328,
+      "draws": 10000,
+      "rhat": 1.001621,
+      "n_eff": 3061.761925,
+      "mean": 0.448929,
+      "mcse": 0.007114
+    }
+  ],
+  "seed_302": [
+    {
+      "scale": 0.001,
+      "seed": 302,
+      "divergent": 1341,
+      "draws": 10000,
+      "rhat": 1.001339,
+      "n_eff": 1222.380582,
+      "mean": 0.64074,
+      "mcse": 0.009364
+    },
+    {
+      "scale": 0.01,
+      "seed": 302,
+      "divergent": 3104,
+      "draws": 10000,
+      "rhat": 1.02074,
+      "n_eff": 486.565815,
+      "mean": 0.679347,
+      "mcse": 0.012855
+    },
+    {
+      "scale": 0.1,
+      "seed": 302,
+      "divergent": 1547,
+      "draws": 10000,
+      "rhat": 1.004356,
+      "n_eff": 1947.574657,
+      "mean": 0.645093,
+      "mcse": 0.007153
+    },
+    {
+      "scale": 0.5,
+      "seed": 302,
+      "divergent": 539,
+      "draws": 10000,
+      "rhat": 1.000276,
+      "n_eff": 4513.211104,
+      "mean": 0.525262,
+      "mcse": 0.005516
+    },
+    {
+      "scale": 2,
+      "seed": 302,
+      "divergent": 295,
+      "draws": 10000,
+      "rhat": 1.000281,
+      "n_eff": 6059.78501,
+      "mean": 0.43445,
+      "mcse": 0.005058
+    }
+  ]
+}

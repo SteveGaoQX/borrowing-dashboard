@@ -2,7 +2,7 @@
   "file": "input_data.csv (written by run.R)",
   "patients": 200,
   "current_trial": {"treated": 100, "concurrent_controls": 50},
-  "external_controls": "50 chosen from 300 by psmatch (optimal, conc.treat); the same 50 for both packages and the same as runs/2",
+  "external_controls": "50 chosen from 300 by psmatch (optimal, conc.treat), row numbers in matched_external_ids.json (../cohort.R); the same 50 for both packages and the same as runs/2 and 3",
   "outcomes": {
     "binary": "logit P(y = 1) = -1 + 0.5 cov1 + 0.5 cov2 - 0.3 cov3 + log(1.8) treat",
     "continuous": "yc = 0.5 cov1 + 0.5 cov2 - 0.3 cov3 + 0.4 treat + N(0, 1)",

@@ -37,23 +37,17 @@ survival 1,692.
 
 ## The binary miss
 
-On the first seeds the binary strong-borrowing comparison is 2.05 (mean) and 2.36 (SD) combined MCSE apart. Repeating
-it with every Stan seed shifted by 1000 gives 0.92 and 0.32. The two psBayesborrow runs differ from each other by
-0.0074, i.e. 2.36 of their own combined batch-means MCSE, while the two psborrow2 runs differ by 1.1 of theirs. So
-psBayesborrow's Monte Carlo error is larger than its batch-means estimate, which is what the divergent transitions
-(the centred parametrisation's funnel, runs/3) lead one to expect. The disagreement is 2 % of the posterior SD. We
-read it as the same sampler problem as in runs/3 and runs/4, not as a difference between the two models.
-
-An earlier version of this run (commit 420c727, binary only) used a slightly different set of 50 matched external
-controls: `psmatch` draws random numbers, and that script generated fewer outcomes before calling it, so 24 of the 50
-differed from runs/2. Its result was z 1.75 / 0.77 (b = 0.125) and 1.14 / 0.05 (b = 2). This version uses the runs/2
-generator unchanged, so runs/1, 2 and 3 share the same 200 patients.
+On the first seeds the binary strong-borrowing comparison is 2.05 (mean) and 2.36 (SD) combined MCSE apart; with every
+Stan seed shifted by 1000 it is 0.92 and 0.32. The two psBayesborrow runs differ from each other by 2.36 of their own
+combined MCSE, the two psborrow2 runs by 1.1 of theirs.
 
 ## Rerun
 
 ```
 cd codebase/methods/B6_ps_commensurate/runs/1
-Rscript run.R all .          # about 20 minutes; rstan, psBayesborrow 1.1.0, psborrow2 0.0.5.1, CmdStan
+Rscript run.R all .          # about 6 minutes; rstan, psBayesborrow 1.1.0, psborrow2 0.0.5.1, CmdStan
 Rscript run.R binary . 1000  # the repeat with fresh seeds (writes actual_binary_seed+1000.json)
 ```
+
+The 50 external controls are read from `matched_external_ids.json` (`../cohort.R`).
 (actual.json here was assembled from the per-endpoint runs `run.R binary|continuous|survival .` and the repeat.)

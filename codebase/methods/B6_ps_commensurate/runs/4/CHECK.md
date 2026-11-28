@@ -65,7 +65,7 @@ Reading:
   not robust to this drift; half-Cauchy(2) is.
 - **noborrow is itself above 0.025** (0.034–0.044; the four null cells together 0.040, MC SE 0.004), so the
   expected.json rule "noborrow about 0.025" fails. This is the small-sample logistic model, not the borrowing: with
-  150 patients the posterior SD of the log-OR is smaller than its sampling SD (0.46 vs 0.51–0.52) and the estimate is
+  150 patients the posterior SD of the log-OR is smaller than its sampling SD (0.46–0.47 vs 0.50–0.52) and the estimate is
   biased away from zero (0.853 vs 0.767). The same holds for every method fitted to these data, so it does not affect
   the between-the-fences check.
 - **Divergent transitions in 96–100 % of commensurate fits:** mean per 4,000-draw fit 224–311 for half-normal(0.5)

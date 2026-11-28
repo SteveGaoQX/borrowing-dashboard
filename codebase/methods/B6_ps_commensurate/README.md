@@ -43,7 +43,7 @@ All URLs return 200 (`curl -sI`, 2026-10-19).
 ## How to run the smoke test
 
 ```
-cd /Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard
+cd borrowing-dashboard
 Rscript codebase/methods/B6_ps_commensurate/smoke_test.R      # ~5 s; writes smoke_result.json
 ```
 
@@ -72,8 +72,8 @@ produced divergent transitions in the commensurate fits (24 and 3 binary, 27 sur
   (half-Cauchy(1) on σ → Gamma(0.5, b) on 1/σ²): within 2 MCSE for continuous and survival; binary within 2 MCSE on a
   repeat, narrowly outside on the first seeds (psBayesborrow's Monte Carlo error is understated by its divergences).
 - runs/2: noborrow / fullborrow within 0.1 MLE-SE of glm / lm / survreg (binary, continuous, survival).
-- runs/3: τ → large matches the separate-intercept MLE; τ → 0 cannot be sampled reliably (10–17 % divergent draws,
-  seed-dependent posterior): psBayesborrow's centred parametrisation, no adapt_delta.
+- runs/3: τ → large matches the separate-intercept MLE; τ → 0 cannot be sampled reliably (7–31 % divergent draws,
+  n_eff down to 33, continuous 3.7 MC SE from fullborrow): psBayesborrow's centred parametrisation, no adapt_delta.
 - runs/4: 8 drift scenarios × 500 replicates (Cannon): both commensurate priors lie between the fences in 16/16 cells;
   half-normal(0.5) type I error 0.060 under adverse drift; divergent transitions in 96–100 % of borrowing fits.
 - runs/5: psborrow2's PS-weighting vignette (IPTW weights, exponential and Weibull PH) reproduced, 99/99 printed numbers.

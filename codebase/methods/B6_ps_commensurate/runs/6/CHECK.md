@@ -18,7 +18,7 @@ Fences against weighted maximum likelihood (glm / survreg with the same case wei
 | endpoint | fit | posterior mean | MLE | difference / MLE-SE |
 |---|---|---|---|---|
 | binary (log-OR) | borrowing_none (trial only) | 0.342 | 0.325 | 0.044 |
-| binary | borrowing_full (weighted pooling) | 0.433 | 0.423 | 0.038 |
+| binary | borrowing_full (weighted pooling) | 0.433 | 0.422 | 0.038 |
 | survival (log-HR) | borrowing_none | −0.590 | −0.595 | 0.023 |
 | survival | borrowing_full | −0.444 | −0.440 | 0.022 |
 

@@ -1,6 +1,7 @@
 # B6 runs/1: aligned cross-check of the two commensurate-prior implementations, psBayesborrow 1.1.0 (rstan) and
 # psborrow2 0.0.5.1 (CmdStan): same data, same model, all three endpoints.
-#   Rscript run.R <binary|continuous|survival|all> [outdir] [seed_offset]   (all: about 20 minutes; needs rstan and CmdStan)
+#   Rscript run.R <binary|continuous|survival|all> [outdir] [seed_offset] [--rematch]   (all: about 6 minutes; needs rstan and CmdStan)
+#   --rematch re-runs psmatch instead of reading matched_external_ids.json (the result depends on the MatchIt version, ../cohort.R)
 #   seed_offset (default 0) is added to every Stan seed: used once to repeat the binary comparison with fresh seeds.
 #
 # Model (both packages): linear predictor gamma_source + theta * treat + beta' x, covariate coefficients beta shared by
@@ -17,24 +18,15 @@
 # Two targets: b = 0.125 (mode of sigma 0.35: strong borrowing) and b = 2 (mode 1.41: weak borrowing). Check: posterior
 # mean and SD of theta agree within 2 Monte Carlo SE (psborrow2: posterior::mcse_mean / mcse_sd; psBayesborrow
 # reweighted: batch means, 20 batches per chain).
-# Data: the runs/2 design (seed 20261019, same generator and draw order as runs/2/run.R; trial 100 T + 50 C, 50
-# PS-matched external controls); the PS step is done once and both packages see the same 200 patients.
-args <- commandArgs(TRUE); which_ep <- if (length(args) >= 1) args[1] else "all"; outdir <- if (length(args) >= 2) args[2] else "."
+# Data: the shared cohort of ../cohort.R (seed 20261019, the runs/2 generator; trial 100 T + 50 C, the 50 PS-matched
+# external controls of matched_external_ids.json); both packages see the same 200 patients.
+args <- setdiff(commandArgs(TRUE), "--rematch"); which_ep <- if (length(args) >= 1) args[1] else "all"; outdir <- if (length(args) >= 2) args[2] else "."
 seed_offset <- if (length(args) >= 3) as.integer(args[3]) else 0L
 suppressPackageStartupMessages({ library(psBayesborrow); library(survival); library(rstan); library(psborrow2); library(cmdstanr)
   library(posterior); library(jsonlite) })
-set.seed(20261019)
-gen <- function(n, study, treat, mu1, p2) data.frame(study = study, treat = treat, cov1 = rnorm(n, mu1), cov2 = rbinom(n, 1, p2), cov3 = rnorm(n))
-d <- rbind(gen(100, 1, 1, 0, 0.40), gen(50, 1, 0, 0, 0.40), gen(300, 0, 0, 0.4, 0.55))
-d$y <- rbinom(nrow(d), 1, plogis(-1 + 0.5 * d$cov1 + 0.5 * d$cov2 - 0.3 * d$cov3 + log(1.8) * d$treat))
-t_ev <- rexp(nrow(d), exp(-3 + 0.3 * d$cov1 + 0.3 * d$cov2 - 0.2 * d$cov3 + log(0.7) * d$treat))
-fu <- runif(nrow(d), 12, 36)
-d$time <- pmin(t_ev, fu); d$status <- as.integer(t_ev <= fu)
-d$yc <- 0.5 * d$cov1 + 0.5 * d$cov2 - 0.3 * d$cov3 + 0.4 * d$treat + rnorm(nrow(d))
-rownames(d) <- NULL
-pm <- psmatch(study ~ cov1 + cov2 + cov3, data = d, n.EC = 50, method.whomatch = "conc.treat",
-              method.matching = "optimal", method.psorder = NULL)
-dm <- rbind(d[d$study == 1, ], d[pm$subjid.EC, ])
+rematch <- "--rematch" %in% commandArgs(TRUE)       # re-run psmatch (depends on the MatchIt version, see ../cohort.R)
+source(file.path("..", "cohort.R"))
+co <- b6_cohort(file.path(".", "matched_external_ids.json"), rematch = rematch); dm <- co$cohort
 stopifnot(nrow(dm) == 200)
 write.csv(dm, file.path(outdir, "input_data.csv"), row.names = FALSE)
 
@@ -107,8 +99,8 @@ run_endpoint <- function(ep) {
   out
 }
 eps <- if (which_ep == "all") c("binary", "continuous", "survival") else which_ep
-res <- list(versions = list(psBayesborrow = as.character(packageVersion("psBayesborrow")), rstan = as.character(packageVersion("rstan")),
-                            psborrow2 = as.character(packageVersion("psborrow2")), cmdstan = cmdstan_version()))
+res <- list(versions = c(b6_versions(), list(psborrow2 = as.character(packageVersion("psborrow2")), cmdstan = cmdstan_version())),
+            cohort = if (rematch) "re-matched with psmatch (see ../cohort.R)" else "matched_external_ids.json")
 for (ep in eps) res[[ep]] <- run_endpoint(ep)
 write_json(res, file.path(outdir, paste0(if (which_ep == "all") "actual" else sprintf("actual_%s", which_ep),
                                   if (seed_offset != 0) sprintf("_seed%+d", seed_offset) else "", ".json")),

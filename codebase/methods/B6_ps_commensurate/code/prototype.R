@@ -1,6 +1,6 @@
 # B6 engine PROTOTYPE (not wired into the platform; codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md).
 #   Rscript prototype.R [outdir]       (about 10 minutes; rstan, compiles ps_commensurate_logit.stan once)
-# What it is: the model an engine for PS_COMMENSURATE would fit on a binary endpoint, written non-centred, with both
+# What it is: the model an engine for PS_COMMENSURATE would fit on a binary endpoint, with tau integrated out, with both
 # PS routes: "weight" (all external controls, PS odds weights PS/(1-PS) divided by their maximum, as psborrow2's
 # vignette) and "match" (a matched cohort, weights 1). It also returns the covariate-standardised control and treatment
 # rates and their difference over the current trial's patients, the quantities the platform's other methods report.

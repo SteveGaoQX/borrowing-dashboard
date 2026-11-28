@@ -30,3 +30,5 @@ sample size above 6,000 for the treatment effect.
 cd codebase/methods/B6_ps_commensurate/runs/2
 Rscript run.R 4 5000 .      # about 10 min on one core; also produces the runs/3 numbers
 ```
+
+The cohort is that of runs/1 (`../cohort.R`, `../1/matched_external_ids.json`).
