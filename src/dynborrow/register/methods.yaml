@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-11-23"
+updated: "2026-11-27"
 changelog:
+  - "2026-11-27: PIP 1.0 -> 1.1 (Steve's review of PR 3): (1) binary conflict p-value: m(k) <= m(x) is no longer decided on the mixture values m = (1 - psi) I + psi W, where under a large conflict (1 - psi) I(k) is lost next to psi W(k) in double precision or inside the 1e-12 tolerance, so outcomes more probable than x were counted as ties: p too large, psi too small, too much borrowing (current 100/100 against 20/80: psi 0.28 instead of 1, prior ESS 46.7 instead of 0; 28/30 against 4/80: 0.24 instead of 0.52). Where W(k) = W(x) the comparison is I(k) <= I(x) on the log scale, elsewhere the sign of the difference. Against exact rational arithmetic the old code was wrong in 2,685 of 8,960 cases (Steve) and 7,385 of 77,875 (codebase/methods/B12_pip/runs/10), always too large, with uniform and with symmetric weak components; the new code in none. (2) continuous: when the mixture density at the observed mean underflows to 0 the p-value is 0, not 1 (it gave psi = 0, full pooling, for a current mean of 40 against components N(0, 1) and N(0, 2^2)). (3) posterior component weights on the log scale (they were 0 / 0 when both marginal likelihoods underflow). The posterior given psi is unchanged; results change only where the old code was wrong. param_guide psi_step and the assumption on the vague prior corrected (a more diffuse vague prior does not borrow less in general)"
   - "2026-11-23: PIP gains param_guide (alpha, psi_step) after the merge with the 2026-11-18 parameter guide; no schema, default or version change"
   - "2026-11-18: param_guide added to every ready method with parameters: one or two sentences per main parameter on what it does and which way it moves the borrowing. Read by the dashboard parameter guide (dynborrow.param_guide), not part of get_method_doc; no schema, default or version change. The directions are checked with engine runs (docs/design/PARAMETER_GUIDE.md)."
   - "2026-11-15: new entry PIP 1.0 (ready, binary + continuous; review row B12, Sijia): Egidi et al. (2022) mixture prior, informative = pooled historical posterior under the control vague prior, weak = the control vague prior, psi = the smallest grid value whose exact prior-predictive conflict p-value reaches alpha; new weight definition pip_informative_weight (1 - psi). No other entry changes"
@@ -884,7 +885,7 @@ methods:
     name: PIP mixture prior against prior-data conflict
     family: discrepancy_weighted
     review_row: B12
-    version: "1.0"
+    version: "1.1"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -894,7 +895,8 @@ methods:
       is the pooled historical control posterior under the plan's control_vague_prior (the FULL_POOL control prior), the weak
       component is control_vague_prior itself. psi is the smallest value on a grid (step psi_step) at which the prior-predictive
       conflict p-value of the current control data reaches alpha (the paper's Eq. 6): p(psi) = P_m(m(Y) <= m(y_obs)), m the
-      mixture prior predictive. Binary: m is a mixture of two beta-binomials and the p-value is an exact sum over 0..n_c.
+      mixture prior predictive. Binary: m is a mixture of two beta-binomials and the p-value is an exact sum over 0..n_c
+      (the comparison m(k) <= m(x) is made without forming the mixture values, so that it stays exact under a large conflict).
       Continuous (arm sd known): m is a mixture of two normals for the current control mean and the p-value is exact (root
       finding + mixture CDF). Posterior: conjugate update of the mixture. psi = 0 is full pooling, psi = 1 is no borrowing.
       Exact replacement of the Monte Carlo p-value of the WOW project's PIP_functions.R (codebase/methods/B12_pip).
@@ -902,7 +904,7 @@ methods:
     ess_definition: elir / moment / morita of the resulting mixture prior, reported separately
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       alpha: "Threshold of the prior-predictive conflict p-value. The weak-component weight psi is raised until the current control data pass the check at this level, so a larger alpha means a stricter check, a larger psi and less borrowing."
-      psi_step: "Step of the grid on which psi is chosen. psi is the smallest grid value that passes the conflict check, so a coarser step can only pick the same or a larger psi and borrows the same or less."
+      psi_step: "Step of the grid on which psi is chosen (psi is the smallest grid value that passes the conflict check). The step is the numerical resolution of psi, not a borrowing control: grids of different steps are not nested, so a coarser step does not guarantee less borrowing (24/30 against 20/80 at alpha 0.05: step 0.07 picks psi 0.28, step 0.08 picks 0.24, which borrows more)."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
@@ -919,14 +921,15 @@ methods:
           psi_step: {type: number, exclusiveMinimum: 0, maximum: 0.5, default: 0.01, description: "step of the psi grid (WOW normal: 0.01)"}
     engines:
       - {name: exact, package: borrowengines, function: engine_pip, note: "exact beta-binomial (binary) / two-normal (continuous, engine_pip_normal) prior-predictive p-value; conjugate mixture posterior"}
-    assumptions: [historical studies are exchangeable with each other (pooled into one informative component); the weak component is the plan's control vague prior, so a very diffuse vague prior makes even a small psi borrow little; alpha is fixed before analysis]
+    assumptions: [historical studies are exchangeable with each other (pooled into one informative component); the weak component is the plan's control vague prior, which enters twice, through the conflict check that picks psi and, at a given psi, through the posterior weights of the two components: for a continuous endpoint a more diffuse weak component has a lower prior-predictive density at the observed mean, so at the same psi the informative component gets more posterior weight (more borrowing); for a binary endpoint the direction depends on the data; alpha is fixed before analysis]
     validation_evidence:
-      - "binary: psi 0 for 13/30 and 0.24 for 24/30 against 20/80 (alpha 0.05, step 0.02), the exact-rule values of Steve's smoke test (codebase/methods/B12_pip/runs/1-2; the WOW Monte Carlo version gives a median 0.16 for 24/30); the p-value equals an independent numerical-integration prior predictive to 1e-8; p(psi) is non-decreasing in psi for every x in 0..30; psi = 0 equals FULL_POOL (PP_FIXED a0 = 1) and psi = 1 equals NO_BORROW to 1e-10 (engines/tests/testthat/test-pip.R, 2026-11-15)"
-      - "continuous: the p-value equals the authors' closed form (priorconflictcheck.R) to 1e-10 when both components share a centre; the runs/3 setting gives psi 0.05; psi = 0 / 1 equal FULL_POOL / NO_BORROW with the normal power prior to 1e-10 (test-pip.R, 2026-11-15)"
+      - "binary: psi 0 for 13/30 and 0.24 for 24/30 against 20/80 (alpha 0.05, step 0.02), the exact-rule values of Steve's smoke test (codebase/methods/B12_pip/runs/1-2; the WOW Monte Carlo version gives a median 0.16 for 24/30); the p-value equals an independent numerical-integration prior predictive to 1e-8; p(psi) is non-decreasing in psi for every x in 0..30 (weak Beta(1, 1)); psi = 0 equals FULL_POOL (PP_FIXED a0 = 1) and psi = 1 equals NO_BORROW to 1e-10 (engines/tests/testthat/test-pip.R, 2026-11-15)"
+      - "binary, 1.1 (2026-11-27): the p-value equals exact rational arithmetic (Python fractions) in all 77,875 cases of codebase/methods/B12_pip/runs/10 (n 1-300; weak Beta(1, 1), (2, 2), (1, 3), (3, 1), (5, 5); conflicts up to 2/300 against 298/300) to 1.4e-13 relative, and Steve's two large-conflict examples give psi 1 and 0.52 (test-pip.R); Steve's own check: 10,076 cases, all equal"
+      - "continuous: the p-value equals the authors' closed form (priorconflictcheck.R) to 1e-10 when both components share a centre; the runs/3 setting gives psi 0.05; psi = 0 / 1 equal FULL_POOL / NO_BORROW with the normal power prior to 1e-10 (test-pip.R, 2026-11-15); 1.1 (2026-11-27): a current mean of 40 against components N(0, 1) and N(0, 2^2) gives p = 0 and psi = 1, the NO_BORROW mean (Steve's example; it gave full pooling before), and the posterior weights stay finite when both marginal likelihoods underflow"
       - "paper: Sections 3.8 and 4.1-4.3 reproduced with the authors' supplement code over several seeds (codebase/methods/B12_pip/runs/5-8); the bioassay psi values (0.5 / 0.3) are not reproducible even with the authors' code, whose p-value is computed on histogram counts (runs/6/CHECK.md)"
       - "end-to-end through the Python gates with schema validation (tests/test_pip.py)"
       - "NOTE: psi is a function of the current data; frequentist operating characteristics must come from simulation, not from the weight"
-    support_boundaries: [no covariates (the paper's regression setting is not implemented; the platform has no regression endpoint); historical studies pooled, no between-study heterogeneity; psi on a grid; weight is data-dependent so operating characteristics must be simulated; continuous arm sd treated as known]
+    support_boundaries: [no covariates (the paper's regression setting is not implemented; the platform has no regression endpoint); historical studies pooled, no between-study heterogeneity; psi on a grid; weight is data-dependent so operating characteristics must be simulated; continuous arm sd treated as known; p(psi) need not be monotone in psi (it was in every case checked with the default weak component Beta(1, 1), not with other weak components or for continuous data: codebase/methods/B12_pip/runs/10), so psi = the first grid value whose p reaches alpha (the paper's Eq. 6) can differ from the authors' supplement rule]
 
   - method_id: MEM
     name: Multisource exchangeability model

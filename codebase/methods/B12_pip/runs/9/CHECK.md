@@ -5,6 +5,11 @@ exactly in all 40 scenarios), and PIP's rejection rate lies between no borrowing
 finding to carry forward: with the register defaults (alpha 0.05) PIP hardly reacts to a historical shift at these
 sample sizes, so its type I error under an unfavourable shift is the highest of the dynamic methods.
 
+Re-run with PIP 1.1 (2026-11-27, after Steve's review of PR 3 fixed the binary p-value under large conflicts, runs/10):
+all 40 result files are identical to the 1.0 run except run times and one control-rate bias that differs by 1e-16, and
+actual.json and oc_comparison.csv are byte for byte the same. The conflicts on grid_v1 are not large enough to trigger
+the 1.0 error, so the finding below is a property of PIP with alpha 0.05, not of that error.
+
 ## What is run
 
 The 40 scenarios of grid_v1 (`scripts/make_oc_grid.py`, the legacy grid; Rockfish results in

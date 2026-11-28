@@ -29,16 +29,35 @@ No package implements PIP. **Chosen:** `PIP_functions.R`, the version that produ
 4. `PIP_method_binary`'s posterior equals the conjugate update of the selected mixture exactly.
 
 Selection rule: psi is the weight of the weak component in both the authors' code and the WOW code; the WOW code takes
-the smallest passing psi, the authors' Monte Carlo routine takes the passing psi with the smallest p-value; the exact
-p-value is increasing in psi in every case checked, so the two choices coincide.
+the smallest passing psi, the authors' Monte Carlo routine takes the passing psi with the smallest p-value. With the
+uniform weak component Beta(1, 1) the exact p-value is non-decreasing in psi in every case checked, so the two choices
+coincide; with other weak components, and for continuous data, it need not be monotone (runs/10), and the platform keeps
+the paper's Eq. 6 (the smallest passing psi).
+
+## Platform engine and the 2026-11-27 fix
+
+`engines/R/29_engine_pip.R` (register PIP, ready, binary + continuous; design note `docs/design/PIP.md`). Steve's review
+of PR 3 (2026-11-27) found that 1.0 computed the binary p-value wrongly under a large conflict: it compared the mixture
+values m(k) = (1 − psi) I(k) + psi W(k) themselves, and when I(k) is tiny next to psi W(k) the comparison is lost in
+double precision or in the 1e-12 tolerance, so p came out too large and psi too small (current 100/100 against 20/80:
+psi 0.28 instead of 1). The same code was in `code/exact/pip_exact.R` and in this folder's `smoke_test.R`. All three now
+compare I(k) directly where W(k) = W(x) and the sign of the difference elsewhere (Steve's function); against exact
+rational arithmetic they are right in all 77,875 cases of runs/10, where 1.0 was wrong in 7,385 (always too large). The
+continuous p-value is 0 when the mixture density at the observed mean underflows (it was 1, i.e. full pooling), and the
+posterior weights are computed on the log scale. Register 1.0 → 1.1.
 
 ## Endpoint gaps
 
-- binary: rule correct, Monte Carlo approximation biases psi downwards under conflict (finding above); exact computation available.
-- continuous: agrees with the exact rule.
+- binary: the WOW Monte Carlo p-value biases psi downwards under conflict (finding above); the platform engine uses the
+  exact computation (fixed for large conflicts on 2026-11-27, above).
+- continuous: the WOW code agrees with the exact rule in the smoke-test settings; the platform engine uses the exact
+  computation. Which code and which weak component the platform should use for continuous data is Steve's decision
+  (review of PR 3, 2026-11-27), not made here.
 - survival / count: not defined in the paper.
 
 ## TODO
 
-- Replace the binary Monte Carlo p-value with the exact beta-binomial computation in a platform adapter (keep the WOW file unchanged).
-- Save the four checks as `runs/1-4/` with inputs and expected values.
+- Done: exact binary p-value in the platform engine (2026-11-16; fixed 2026-11-27); the smoke-test checks saved as
+  runs/1–4; the paper reproduced (runs/5–8); operating characteristics on grid_v1 (runs/9); the exact check after
+  Steve's review (runs/10).
+- Steve: which code and weak component for continuous data; the agent benchmark with planning-v0.13 (needs a Claude login).

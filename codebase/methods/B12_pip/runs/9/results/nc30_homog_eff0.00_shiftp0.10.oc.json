@@ -109,7 +109,7 @@
       "mse_diff_vs_reference": 0,
       "mse_diff_mc_se": 0,
       "prior_description_first_rep": "control prior Beta(1, 1) = Beta(1, 1) x prod_h L_h^a0 with a0 = 0,0,0",
-      "seconds": 15.6850000000001,
+      "seconds": 42.8410000000001,
       "bias_rd": -0.000501361152021194,
       "rmse_rd": 0.0989052083609862,
       "sd_rd_estimate": 0.0989534267147122,
@@ -155,7 +155,7 @@
       "mse_diff_vs_reference": 0.000996128673604161,
       "mse_diff_mc_se": 0.0005221667824629,
       "prior_description_first_rep": "control prior Beta(109, 193) = Beta(1, 1) x prod_h L_h^a0 with a0 = 1,1,1",
-      "seconds": 17.9169999999999,
+      "seconds": 49.8479999999999,
       "bias_rd": -0.0822344234980267,
       "rmse_rd": 0.103818923682218,
       "sd_rd_estimate": 0.0634025898120598,
@@ -206,7 +206,7 @@
       "mse_diff_vs_reference": 0.000997405889527767,
       "mse_diff_mc_se": 0.000445098844531275,
       "prior_description_first_rep": "PIP mixture prior: (1 - psi) x pooled historical Beta(109, 193) + psi x Beta(1, 1), psi = 0 chosen by the prior-predictive conflict check at alpha = 0.05",
-      "seconds": 22.179,
+      "seconds": 62.4620000000001,
       "bias_rd": -0.0694412024830467,
       "rmse_rd": 0.103825074671092,
       "sd_rd_estimate": 0.0772238891614738,
@@ -224,8 +224,8 @@
       "psrwe": "3.2.2",
       "rstan": "2.32.5"
     },
-    "timestamp": "2026-11-27T00:14:55-0500",
-    "seconds": 56.136,
+    "timestamp": "2026-11-27T22:39:44-0500",
+    "seconds": 156.702,
     "map_cache": null
   }
 }

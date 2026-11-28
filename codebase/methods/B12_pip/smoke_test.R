@@ -10,14 +10,23 @@ pip <- new.env(); sys.source(file.path(SMOKE_DIR, "code", "steve_waic_gated", "P
 ## exact references -------------------------------------------------------------------------------------------------------
 bb_pmf <- function(k, n, a, b) exp(lchoose(n, k) + lbeta(k + a, n - k + b) - lbeta(a, b))
 exact_p_binomial <- function(psi, y, n, a_inf, b_inf, a_w = 1, b_w = 1) {
-  k <- 0:n
-  pmf <- psi * bb_pmf(k, n, a_w, b_w) + (1 - psi) * bb_pmf(k, n, a_inf, b_inf)
-  sum(pmf[pmf <= pmf[y + 1] * (1 + 1e-12)])            # mass of outcomes no more likely than the observed one
+  # mass of outcomes no more likely than the observed one. The comparison is not made on the mixture values: under a
+  # large conflict the informative part is lost next to psi x the weak part in double precision (fixed 2026-11-27 after
+  # Steve's review of PR 3; the same algorithm as code/exact/pip_exact.R and engines/R/29_engine_pip.R)
+  k <- 0:n; uniform <- a_w == 1 && b_w == 1
+  lI <- lchoose(n, k) + lbeta(k + a_inf, n - k + b_inf) - lbeta(a_inf, b_inf)
+  lW <- if (uniform) rep(-log(n + 1), n + 1) else lchoose(n, k) + lbeta(k + a_w, n - k + b_w) - lbeta(a_w, b_w)
+  pmf <- psi * exp(lW) + (1 - psi) * exp(lI); i0 <- y + 1
+  if (psi == 1) return(sum(pmf[lW <= lW[i0] + 1e-12]))
+  if (psi == 0) return(sum(pmf[lI <= lI[i0] + 1e-12]))
+  w_equal <- if (uniform) rep(TRUE, n + 1) else if (a_w == b_w) (k == y | k == n - y) else (k == y)
+  sum(pmf[ifelse(w_equal, lI <= lI[i0] + 1e-12, psi * (exp(lW) - exp(lW[i0])) + (1 - psi) * (exp(lI) - exp(lI[i0])) <= 0)])
 }
 exact_p_normal <- function(psi, ybar, n, sigma, mu_inf, tau_inf, mu_w, tau_w) {
   # P(f(Y) <= f(ybar)) for the two-normal prior predictive, exactly: find the region where f > f(ybar) (roots by uniroot on a
   # bracketing grid) and subtract its mass, computed with the mixture CDF
   s_w <- sqrt(tau_w^2 + sigma^2 / n); s_i <- sqrt(tau_inf^2 + sigma^2 / n)
+  if (psi * dnorm(ybar, mu_w, s_w) + (1 - psi) * dnorm(ybar, mu_inf, s_i) == 0) return(0)   # density underflow (2026-11-27)
   f <- function(y) psi * dnorm(y, mu_w, s_w) + (1 - psi) * dnorm(y, mu_inf, s_i)
   F <- function(y) psi * pnorm(y, mu_w, s_w) + (1 - psi) * pnorm(y, mu_inf, s_i)
   f0 <- f(ybar); g <- function(y) f(y) - f0

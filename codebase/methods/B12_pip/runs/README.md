@@ -1,10 +1,10 @@
 # B12 runs
 
-三部分，都可以一条命令重跑（2026-11-15，Sijia；runs/9 2026-11-27 加）。
+四部分，都可以一条命令重跑（2026-11-15，Sijia；runs/9、runs/10 2026-11-27 加）。
 
 ## 1–4：精确算法的核对（smoke test 的四项）
 
-代码在 `../code/exact/pip_exact.R`，都是精确计算，没有随机数。
+代码在 `../code/exact/pip_exact.R`，都是精确计算，没有随机数。2026-11-27 按 Steve 复核 PR 3 的意见改了 p 值函数（见 runs/10）以后重跑，四项结果不变（只有 runs/1 一个 p 值在第 13 位有效数字上差 1e-13）。
 
 | run | 内容 | 期望 | 结果 |
 |---|---|---|---|
@@ -32,6 +32,12 @@
 |---|---|---|---|
 | 9 | grid_v1 的 40 个 binary 场景（`scripts/make_oc_grid.py`），每个 1000 次重复，同一批种子；跑 NO_BORROW、FULL_POOL 和 PIP（alpha 0.05，psi_step 0.02） | 两个对照和 grid_v1 完全一致；PIP 的拒绝率在两个对照之间（2 个 MC SE） | 两个对照差 0；40/40 在两者之间，通过。发现：默认设置下 PIP 对历史偏移反应很弱，历史对照偏差 −0.10 时一类错误 0.275 / 0.330，是除完全合并外最高的，见 `9/CHECK.md` |
 
+## 10：冲突 p 值的精确核对（2026-11-27，Sijia）
+
+| run | 内容 | 期望 | 结果 |
+|---|---|---|---|
+| 10 | Steve 复核 PR 3 后的核对：binary p 值对精确分数运算（77,875 个情形，n 1–300，五种弱成分）；选出的 ψ；p(ψ) 的单调性；Steve 的四个例子；引擎对 MDS-1 参考答案（75 个重复） | 引擎、pip_exact.R、smoke_test.R 全部等于精确值；Steve 的例子给出 ψ = 1、0.52（binary）、1（continuous） | 13 项检查全部通过。1.0 在 7,385 个情形里错（全部偏大），1.1 一个不错。另一个发现：弱成分不是 Beta(1, 1) 时、以及 continuous 时，p(ψ) 不一定随 ψ 单调，见 `10/CHECK.md` |
+
 ## 重跑
 
 ```bash
@@ -41,6 +47,7 @@ Rscript codebase/methods/B12_pip/runs/6/run.R    # 约 1 分钟，要 rstanarm
 Rscript codebase/methods/B12_pip/runs/7/run.R    # 约 8 分钟，要 rstan、rstanarm、arm（编译一个 Stan 模型）
 Rscript codebase/methods/B12_pip/runs/8/run.R    # 约 7 分钟，要 lasso2（CRAN 存档，安装方法见 8/CHECK.md）、mvtnorm
 cd codebase/methods/B12_pip/runs/9 && python3 compare.py   # 用存好的结果；重跑模拟见 9/CHECK.md（约 40 分钟）
+python3 codebase/methods/B12_pip/runs/10/gen_exact.py && Rscript codebase/methods/B12_pip/runs/10/run.R   # 约 30 秒 + 1 分钟
 ```
 
 5–8 在 R 4.3.3、rstan 2.32.5、rstanarm 2.32.1 上跑过；Steve 的 Mac 按仓库的规矩不编译 Stan，runs/7 要在 Rockfish 或装了 Stan 工具链的电脑上跑。

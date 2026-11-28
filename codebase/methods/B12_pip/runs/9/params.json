@@ -1,5 +1,5 @@
 {
-  "method": "PIP 1.0 (engines/R/29_engine_pip.R, exact beta-binomial prior-predictive p-value)",
+  "method": "PIP 1.1 (engines/R/29_engine_pip.R, exact beta-binomial prior-predictive p-value); first run 2026-11-27 with 1.0, re-run the same day with 1.1: identical",
   "params": {"alpha": 0.05, "psi_step": 0.02},
   "note": "the register defaults for a binary endpoint",
   "anchors": ["NO_BORROW", "FULL_POOL"],

@@ -1,0 +1,9 @@
+{
+  "what": "PIP binary and continuous conflict p-values, engines/R/29_engine_pip.R (register PIP 1.1), code/exact/pip_exact.R and smoke_test.R",
+  "binary_reference": "exact rational arithmetic, gen_exact.py (Python fractions)",
+  "tolerance_relative": 1e-9,
+  "psi_selection": {"grid_step": 0.05, "alpha": 0.05, "rule": "smallest psi on the grid with p >= alpha; 1 if none"},
+  "continuous_monotonicity": {"seed": 2, "settings": 400, "common_centre": 100,
+    "draw": "informative mean 0 (first 100) or N(0, 2^2), SD exp(N(-1, 1)); weak mean 0, SD exp(N(1, 1.5^2)); ybar ~ N(informative mean, (3 exp(N(0, 1)))^2); se exp(N(-1.5, 0.7^2)); psi grid 0, 0.05, ..., 1"},
+  "steve_examples": "review of PR 3, 2026-11-27: points 1-4 (see CHECK.md)"
+}

@@ -1,0 +1,2 @@
+(A), (B), (D) and the binary part of (C) are exact or deterministic: no random numbers. The continuous part of (C) draws
+400 random settings with set.seed(2) (params.json); the brute-force check uses no random numbers.

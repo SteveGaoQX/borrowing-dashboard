@@ -3,12 +3,12 @@
 | Parameter | Meaning | WOW value | How to choose / when to change |
 |---|---|---|---|
 | `threshold` (alpha) | p-value the current data must reach under the prior predictive | 0.05 | the paper treats it as a tuning constant set by pre-posterior calibration; larger alpha = more robustification |
-| weak component | Beta(alpha_weak, beta_weak) / N(mu_weak, tau_weak^2) | Beta(1, 1); N(0, 100^2) | as vague as the parameter scale allows |
+| weak component | Beta(alpha_weak, beta_weak) / N(mu_weak, tau_weak^2) | Beta(1, 1); N(0, 100^2) | the platform uses the plan's control vague prior. It changes the borrowing beyond psi: at a fixed psi a more diffuse continuous weak component gives the informative component more posterior weight (runs/10: weak SD 1 / 10 / 100 → 0.300 / 0.731 / 0.964), for binary the direction depends on the data; and with a weak component other than Beta(1, 1) p(psi) need not be monotone in psi (runs/10) |
 | informative component | historical posterior | Beta(1 + x_h, 1 + n_h - x_h); N(mu_h, tau_h^2) | from the historical data |
-| psi grid | values searched | step 0.02 (binary), 0.01 (normal) | finer grid = finer adaptation |
+| psi grid | values searched | step 0.02 (binary), 0.01 (normal) | finer grid = finer resolution of psi. The step is not a borrowing control: grids of different steps are not nested, so a coarser step does not guarantee less borrowing (24/30 against 20/80: step 0.07 → psi 0.28, step 0.08 → 0.24) |
 | `S` | Monte Carlo draws for the p-value | 2000 | larger S reduces noise; better, compute the p-value exactly (binary: beta-binomial mixture; normal: mixture CDF) |
 
-Operating characteristics with the platform defaults (runs/9, 2026-11-27; grid_v1: p_control 0.30, 3 x 100 historical
+Operating characteristics with the platform defaults (runs/9, 2026-11-27, identical with register 1.1; grid_v1: p_control 0.30, 3 x 100 historical
 controls, 30 or 60 current controls): with alpha 0.05 the check hardly reacts to a historical shift. The prior weight of
 the informative component, 1 - psi, stays at 0.93-1.00 at shifts up to +-0.20, and with historical controls 0.10 worse
 the type I error is 0.275 (n_c 30) and 0.330 (n_c 60), the highest on the grid after full pooling. When the history

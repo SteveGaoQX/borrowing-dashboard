@@ -6,19 +6,50 @@
 #   p(psi) = P_m( m(Y) <= m(y_obs) ),   m = the mixture prior predictive of the current control count (binary,
 #   beta-binomial, exact sum) or mean (continuous, two-normal mixture, exact by root finding + mixture CDF).
 # Larger psi = more weight on the weak component = less borrowing. The posterior is the conjugate update of the mixture.
-# Exact replacement of the Monte Carlo p-value in WOW's PIP_functions.R (codebase/methods/B12_pip/code/exact/, runs/1-4).
+# Exact replacement of the Monte Carlo p-value in WOW's PIP_functions.R (codebase/methods/B12_pip/code/exact/, runs/1-4);
+# 1.1 (2026-11-27, Steve's review of PR 3): exact under large conflicts too (codebase/methods/B12_pip/runs/10).
 
-pip_dbetabinom <- function(k, n, a, b) exp(lchoose(n, k) + lbeta(k + a, n - k + b) - lbeta(a, b))
+pip_ldbetabinom <- function(k, n, a, b) lchoose(n, k) + lbeta(k + a, n - k + b) - lbeta(a, b)
+pip_dbetabinom <- function(k, n, a, b) exp(pip_ldbetabinom(k, n, a, b))
 
-# binary: HPD-type p-value of x under the beta-binomial mixture; the relative tolerance counts exact ties as <=
+# binary: HPD-type p-value of x under the beta-binomial mixture m(k) = (1 - psi) I(k) + psi W(k).
+# m(k) <= m(x) is not decided on the mixture values themselves: when the conflict is large, I(k) is far below psi W(k)
+# and disappears in double precision (or inside a tolerance), so outcomes more probable than x would be counted as ties
+# and the p-value would come out too large (psi too small, too much borrowing). Where W(k) = W(x) the weak part cancels
+# and the comparison is I(k) <= I(x) on the log scale; elsewhere it is the sign of the difference. rel_tol (on the log
+# scale) counts exact ties, e.g. of a symmetric pmf, as <=. Steve's version (review of PR 3, 2026-11-27), checked against
+# exact rational arithmetic.
 pip_pvalue_binary <- function(x, n, inf, weak, psi, rel_tol = 1e-12) {
-  m <- (1 - psi) * pip_dbetabinom(0:n, n, inf[1], inf[2]) + psi * pip_dbetabinom(0:n, n, weak[1], weak[2])
-  sum(m[m <= m[x + 1] * (1 + rel_tol)])
+  k <- 0:n
+  uniform <- weak[1] == 1 && weak[2] == 1
+  lI <- pip_ldbetabinom(k, n, inf[1], inf[2])
+  # uniform weak component: W(k) = 1 / (n + 1) exactly (computing it through lchoose + lbeta leaves rounding noise
+  # that splits the exact ties once n is very large, e.g. n = 1e5)
+  lW <- if (uniform) rep(-log(n + 1), n + 1) else pip_ldbetabinom(k, n, weak[1], weak[2])
+  m <- (1 - psi) * exp(lI) + psi * exp(lW)
+  i0 <- x + 1
+  if (psi == 1) return(sum(m[lW <= lW[i0] + rel_tol]))
+  if (psi == 0) return(sum(m[lI <= lI[i0] + rel_tol]))
+  w_equal <- if (uniform) rep(TRUE, n + 1) else if (weak[1] == weak[2]) (k == x | k == n - x) else (k == x)
+  le <- ifelse(w_equal,
+               lI <= lI[i0] + rel_tol,
+               psi * (exp(lW) - exp(lW[i0])) + (1 - psi) * (exp(lI) - exp(lI[i0])) <= 0)
+  sum(m[le])
+}
+
+# posterior weights of the kept mixture components from log prior weights and log marginal likelihoods (log-sum-exp),
+# so that marginal likelihoods that underflow to 0 in double precision do not give 0 / 0
+pip_post_weights <- function(w_prior, log_ml) {
+  lw <- log(w_prior) + log_ml
+  exp(lw - max(lw)) / sum(exp(lw - max(lw)))
 }
 
 # continuous: same p-value for the observed mean under psi N(mw, sw^2 + se^2) + (1 - psi) N(mi, si^2 + se^2)
 pip_pvalue_normal <- function(ybar, se, inf, weak, psi) {
   s_w <- sqrt(weak[2]^2 + se^2); s_i <- sqrt(inf[2]^2 + se^2)
+  # the mixture density at ybar underflows to 0 when ybar is extremely far from both components: then
+  # P(f(Y) <= f(ybar)) is below the smallest double, and without this line every y would count as "above" and p = 1
+  if (psi * stats::dnorm(ybar, weak[1], s_w) + (1 - psi) * stats::dnorm(ybar, inf[1], s_i) == 0) return(0)
   f <- function(y) psi * stats::dnorm(y, weak[1], s_w) + (1 - psi) * stats::dnorm(y, inf[1], s_i)
   F <- function(y) psi * stats::pnorm(y, weak[1], s_w) + (1 - psi) * stats::pnorm(y, inf[1], s_i)
   f0 <- f(ybar); g <- function(y) f(y) - f0
@@ -63,9 +94,9 @@ engine_pip <- function(dataset, params, estimand, execution, rules = list()) {
   p_curve <- vapply(pp$grid, function(s) pip_pvalue_binary(xc, nc, inf, weak, s), numeric(1))
   sel <- pip_select(p_curve, pp$grid, pp$alpha); psi <- sel$psi
   w_prior <- c(1 - psi, psi)
-  ml <- c(pip_dbetabinom(xc, nc, inf[1], inf[2]), pip_dbetabinom(xc, nc, weak[1], weak[2]))
+  lml <- c(pip_ldbetabinom(xc, nc, inf[1], inf[2]), pip_ldbetabinom(xc, nc, weak[1], weak[2]))
   keep <- w_prior > 0
-  w_post <- (w_prior * ml)[keep] / sum((w_prior * ml)[keep])
+  w_post <- pip_post_weights(w_prior[keep], lml[keep])
   a_post <- (c(inf[1], weak[1]) + xc)[keep]; b_post <- (c(inf[2], weak[2]) + nc - xc)[keep]
   out <- assemble_from_control_mixture(w_post, a_post, b_post, dataset, estimand, execution, rules, basis_control = "mixture_exact")
   comps <- list(list(weight = 1 - psi, a = inf[1], b = inf[2], component = "informative_pooled_historical"),
@@ -92,8 +123,9 @@ engine_pip_normal <- function(dataset, params, estimand, execution, rules = list
   p_curve <- vapply(pp$grid, function(s) pip_pvalue_normal(cc$mean, cc$se, inf, weak, s), numeric(1))
   sel <- pip_select(p_curve, pp$grid, pp$alpha); psi <- sel$psi
   w_prior <- c(1 - psi, psi); keep <- w_prior > 0
-  ml <- c(stats::dnorm(cc$mean, inf[1], sqrt(inf[2]^2 + cc$se^2)), stats::dnorm(cc$mean, weak[1], sqrt(weak[2]^2 + cc$se^2)))
-  w_post <- (w_prior * ml)[keep] / sum((w_prior * ml)[keep])
+  lml <- c(stats::dnorm(cc$mean, inf[1], sqrt(inf[2]^2 + cc$se^2), log = TRUE),
+           stats::dnorm(cc$mean, weak[1], sqrt(weak[2]^2 + cc$se^2), log = TRUE))
+  w_post <- pip_post_weights(w_prior[keep], lml[keep])
   upd <- lapply(list(inf, weak)[keep], function(c0) normal_update(c0[1], c0[2], cc$mean, cc$se))
   m_post <- vapply(upd, function(u) u$mean, numeric(1)); s_post <- vapply(upd, function(u) u$sd, numeric(1))
   out <- assemble_from_control_normal_mixture(w_post, m_post, s_post, dataset, estimand, execution, rules, basis_control = "mixture_exact")

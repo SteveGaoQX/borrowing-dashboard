@@ -1,0 +1,9 @@
+{
+  "binary_grid": "exact_p.csv.gz from gen_exact.py: n in {1, 5, 30, 100, 300} (every x for n <= 30, every 10th plus both ends otherwise); histories 20/80, 4/80, 2/300, 298/300, 150/300, 40/1000, 0/50; vague = weak prior Beta(1, 1), (2, 2), (1, 3), (3, 1), (5, 5); informative = vague + history; psi in {0, 0.02, 0.05, 0.1, ..., 0.95, 1, 0.24, 0.28, 0.52}",
+  "steve_examples": {
+    "point1": ["current 100/100 against history 20/80, vague Beta(1, 1)", "current 28/30 against 4/80"],
+    "point2": "vague N(0, 2^2); history n 3, mean 0, SD 2; current control n 100, mean 40, SD 1",
+    "point3": "history n 100, mean 0, SD 3; current mean 1, SE 0.4; psi 0.5; weak SD 1, 10, 100 (binary: psi 0.5, weak Beta(2, 2), (1, 1), (0.5, 0.5); 15/30 against 20/80 and 2/30 against 4/80)",
+    "point4": "24/30 against 20/80, alpha 0.05, psi_step 0.02, 0.05, 0.07, 0.08"
+  }
+}

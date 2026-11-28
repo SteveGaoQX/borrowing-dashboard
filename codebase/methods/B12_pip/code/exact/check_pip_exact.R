@@ -38,6 +38,21 @@ for (case in list(c(13, 0), c(24, 0.22), c(24, 0.24), c(5, 0.1), c(20, 0.5), c(2
 check("24/30: p(0.22) < 0.05 <= p(0.24)",
       r24$p_curve$p_value[r24$p_curve$psi == 0.22] < 0.05 && r24$p_value_at_psi >= 0.05)
 
+# 2b. large prior-data conflicts against exact rational arithmetic (Python fractions; Steve's review of PR 3, 2026-11-27).
+#     Before the fix the comparison was made on the mixture values, where the informative part disappears next to
+#     psi x the weak part: these p-values came out too large (0.0527 instead of 0.0028 in the first case) and psi too small.
+for (case in list(list(100, 100, c(21, 61), c(1, 1), 0.28, 0.002772277227722772),
+                  list(28, 30, c(5, 77), c(1, 1), 0.24, 0.023225806451612905),
+                  list(28, 30, c(5, 77), c(1, 1), 0.52, 0.05032258064516129),
+                  list(300, 300, c(22, 62), c(2, 2), 0.8, 5.2455576683496161e-05))) {
+  a <- pip_binary_pvalue(case[[1]], case[[2]], case[[3]], case[[4]], case[[5]])
+  check(sprintf("x=%d n=%d Beta(%g,%g) vs weak Beta(%g,%g) psi=%g: exact p %.6g (rel diff %.1e)", case[[1]], case[[2]],
+                case[[3]][1], case[[3]][2], case[[4]][1], case[[4]][2], case[[5]], case[[6]], abs(a / case[[6]] - 1)),
+        abs(a / case[[6]] - 1) < 1e-10)
+}
+check("100/100 vs 20/80: psi = 1 (no borrowing)", pip_binary_exact(100, 100, 20, 80)$psi == 1)
+check("28/30 vs 4/80: psi = 0.52", isTRUE(all.equal(pip_binary_exact(28, 30, 4, 80)$psi, 0.52)))
+
 # 3. p(psi) is non-decreasing in psi for every x (so first-pass == author's rule)
 mono <- all(vapply(0:30, function(x) {
   p <- pip_binary_exact(x, 30, 20, 80)$p_curve$p_value; all(diff(p) >= -1e-12)
