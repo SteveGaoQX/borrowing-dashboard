@@ -60,8 +60,6 @@ size, number of strata, inverse_distance, PS-model misspecification and continuo
 
 ## TODOs
 
-None for this row. Done 2026-11-27: continuous OC (runs/7 and covariate_calib_v1), psrwe's sjk / cjk / bootstrap SEs
-(runs/6), the OC limits of `examples/oc_demo_pscl/FINDINGS.md` (runs/7), the test-suite checks as saved runs (runs/1–5).
-Platform decisions, not made here: whether to expose cjk (or sjk / sbs) in methods.yaml (runs/6 recommends cjk as an
+None for this row. Platform decisions, not made here: whether to expose cjk (or sjk / sbs) in methods.yaml (runs/6 recommends cjk as an
 option and cbs not as it is), and whether the engine should guard `inverse_distance` against strata with overlap 0
 (runs/7, finding 3).
