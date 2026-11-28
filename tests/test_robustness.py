@@ -1,5 +1,6 @@
 """Robustness (task 4.8): failures stay local to one configuration or one tool call and are reported, never raised
 through the run or the dashboard thread."""
+import json
 import subprocess
 
 import pytest
@@ -71,6 +72,26 @@ def test_remote_failure_is_reported_per_configuration(dataset, plan_factory, tmp
     assert all(r["status"] == "failed" and "remote execution failed" in r["error"] for r in rec.results)
     assert all(r["provenance"]["executed_on"] == "rockfish" for r in rec.results)
     assert any("site check: rockfish reachable" in n for n in rec.gate_notes)
+
+
+def test_cluster_fits_keep_their_envelope_in_the_run_folder(dataset, plan_factory, tmp_path, monkeypatch):
+    """reproduce.R and the Studio's analysis package read <config>.envelope.json and dataset.json from the run folder,
+    for the configurations run on the cluster too."""
+    monkeypatch.setenv("DYNBORROW_FORCE_SITE", "rockfish")
+    monkeypatch.setattr(R.RockfishRunner, "check", lambda self: {"host": "login03", "project_ok": True, "library_ok": True, "queued_jobs": 0})
+    sent = {}
+
+    def submit(self, envelope, dataset, run_id, local_dir, on_status=None, extra_files=None):
+        sent[envelope["config"]["config_id"]] = envelope
+        raise RemoteExecutionError("not submitted in this test")
+
+    monkeypatch.setattr(R.RockfishRunner, "run_one", submit)
+    rec = R.run_plan(_two_config_plan(dataset, plan_factory), dataset, MethodRegister(), out_root=tmp_path)
+    run_dir = tmp_path / rec.run_id
+    assert set(sent) == {"nb", "pp50"}
+    for cid, envelope in sent.items():
+        assert json.loads((run_dir / f"{cid}.envelope.json").read_text()) == envelope
+    assert json.loads((run_dir / "dataset.json").read_text())["endpoint"] == dataset["endpoint"]
 
 
 def test_tool_exception_is_returned_to_the_agent(dataset, monkeypatch):

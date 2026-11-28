@@ -191,6 +191,34 @@ def test_frequentist_level_is_independent_of_the_bayesian_cutoff():
     assert S.verdicts(rows, results, plan)[0]["meets"] is False                # default level 1 - 0.975
     assert S.verdicts(rows, results, plan, alpha=0.05)[0]["meets"] is True     # the analyst's own level
     assert S.run_signature(["SAM"], {}, 0.975, None, 0.025) != S.run_signature(["SAM"], {}, 0.975, None, 0.05)
+    # the level the method page states is the one the verdict used
+    assert S.frequentist_level(0.05, 0.975) == 0.05
+    assert S.frequentist_level(None, 0.975) == pytest.approx(0.025)
+    assert S.frequentist_level(None, None) is None
+
+
+def test_unset_value_keeps_its_field_and_is_left_to_the_methods_default():
+    ds, d = _ds("synthetic_pscl_continuous_imbalanced_v1")    # continuous PS-SAM: the plan leaves delta to the engine
+    plan = comparison_plan(ds, R, d)
+    vals, src = S.initial_values(plan, ds)
+    assert vals["PS_SAM"] == {"delta": None} and src["PS_SAM"] == "unset"
+    assert src["SAM"] == "example" and vals["SAM"]["delta"] == pytest.approx(3.295)
+    note = S.value_source_note("unset", "PS_SAM", "continuous")
+    assert note.startswith("not set") and "0.2 x the current-control sd" in note
+    assert S.value_source_note("yours", "PS_SAM", "continuous") == "your value"
+    assert S.value_source_note("example", "SAM", "continuous").startswith("prefilled example")
+    # unset is no override (the method's default applies); a value the analyst enters is one, and the plan takes it
+    opts = S.run_options(["SAM", "PS_SAM"], ["SAM", "PS_SAM"], vals, 0.975)
+    assert "PS_SAM" not in opts["overrides"] and opts["overrides"]["SAM"] == vals["SAM"]
+    mine = S.run_options(["SAM", "PS_SAM"], ["PS_SAM"], {**vals, "PS_SAM": {"delta": 2.5}}, 0.975)
+    assert mine["overrides"] == {"PS_SAM": {"delta": 2.5}} and mine["exclude"] == ["SAM"]
+    ran = comparison_plan(ds, R, d, overrides=mine["overrides"], exclude=mine["exclude"], decision_probability=0.975)
+    assert next(c for c in ran["configurations"] if c["method_id"] == "PS_SAM")["params"]["delta"] == 2.5
+    # the assistant may propose it too: every analyst value is offered, set or not
+    act = {"type": "set_value", "method_id": "PS_SAM", "param": "delta", "value": 2.5, "label": ""}
+    assert S.check_actions([act], ["PS_SAM"], {m: {"param": next(iter(v))} for m, v in vals.items()})[0]["value"] == 2.5
+    binary, d2 = _ds("synthetic_pscl_balanced_v1")             # binary: every analyst value has an example
+    assert set(S.initial_values(comparison_plan(binary, R, d2), binary)[1].values()) == {"example"}
 
 
 def test_render_markdown_escapes_html_and_drops_unsafe_links():

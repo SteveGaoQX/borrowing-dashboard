@@ -121,6 +121,13 @@ def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800, s
             on_status=None) -> dict:
     cid = envelope["config"]["config_id"]
     notify = (lambda st: on_status(cid, st)) if on_status else (lambda st: None)
+    env_path = run_dir / f"{cid}.envelope.json"
+    data_path = run_dir / "dataset.json"
+    out_path = run_dir / f"{cid}.result.json"
+    # Written for cluster fits too: the run folder alone must re-run every configuration (reproduce.R, analysis packages).
+    env_path.write_text(json.dumps(envelope, indent=1))
+    if not data_path.exists():
+        data_path.write_text(json.dumps(dataset, indent=1))
     if site == "rockfish":
         from .remote import RemoteExecutionError, RockfishRunner
         try:
@@ -138,12 +145,6 @@ def run_one(envelope: dict, dataset: dict, run_dir: Path, timeout: int = 1800, s
                     "provenance": {"data_hash": envelope["data_hash"], "config_hash": envelope["config_hash"],
                                    "seed": envelope["execution"]["seed"], "n_draws": envelope["execution"]["n_draws"],
                                    "r_version": "unknown", "timestamp": dt.datetime.now().isoformat(), "runtime_s": 0.0, "executed_on": "rockfish"}}
-    env_path = run_dir / f"{cid}.envelope.json"
-    data_path = run_dir / "dataset.json"
-    out_path = run_dir / f"{cid}.result.json"
-    env_path.write_text(json.dumps(envelope, indent=1))
-    if not data_path.exists():
-        data_path.write_text(json.dumps(dataset, indent=1))
     env = dict(os.environ, BORROWENGINES_ROOT=str(ENGINES_DIR))
     notify("RUNNING")
 

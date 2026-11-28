@@ -332,10 +332,10 @@ def server(input, output, session):
         q = S.covariate_question(cov)
         plan = comparison_plan(d, REGISTER, directory)
         avail = list(dict.fromkeys(c["method_id"] for c in plan["configurations"] if c["method_id"] not in ANCHORS))
-        vals = {mid: {v["param"]: v["value"]} for mid, v in S.analyst_values(plan, d).items() if v["value"] is not None}
+        vals, vsrc = S.initial_values(plan, d)     # an unset value (None) keeps its field; the method's default applies
         m = q["default"] if q else None
         ds.set(d); ds_dir.set(directory); ds_label.set(label); question.set(q); mode.set(m)
-        base_plan.set(plan); available.set(avail); values.set(vals); values_src.set({k: "example" for k in vals}); value_errors.set({})
+        base_plan.set(plan); available.set(avail); values.set(vals); values_src.set(vsrc); value_errors.set({})
         listed_now = [a for a in avail if S.keep_for_mode(a, m, REGISTER)]
         selected.set(list(S.starting_set(listed_now, d, m)))
         cutoff.set(next((r["probability"] for r in plan.get("decision_rules", []) if r.get("probability") is not None), 0.975))
@@ -519,6 +519,13 @@ def server(input, output, session):
     def apply_value(mid, param, value) -> str | None:
         if isinstance(value, float) and value.is_integer() and param == "total_borrow":
             value = int(value)
+        empty = value is None or (isinstance(value, float) and math.isnan(value))
+        if empty and S.initial_values(base_plan() or {}, ds())[1].get(mid) == "unset":
+            # clearing a value the plan leaves to the method's default goes back to that default, not to an error
+            errs = dict(value_errors()); errs.pop(mid, None); value_errors.set(errs)
+            vals = dict(values()); vals[mid] = {param: None}; values.set(vals)
+            src = dict(values_src()); src[mid] = "unset"; values_src.set(src)
+            return None
         err = S.check_value(mid, param, value, REGISTER, ds()["endpoint"]["type"])
         errs = dict(value_errors())
         if err:
@@ -600,7 +607,8 @@ def server(input, output, session):
             for r in rows:
                 if r["param"] == "engine":
                     continue
-                tag = (" (your value)" if src == "yours" else " (prefilled example)") if r["param"] in (values().get(mid) or {}) else \
+                tag = (" (your value)" if src == "yours" else " (prefilled example)") \
+                    if src in ("yours", "example") and r["param"] in (values().get(mid) or {}) else \
                     ("" if r["source"] == "set in the plan" else f" ({r['source']})")
                 sets.append(f"{r['param']} = {r['value']}{tag}")
             items.append(ui.tags.li(
@@ -750,7 +758,8 @@ def server(input, output, session):
                        "Borrowing Studio analysis package\n\n"
                        f"Run {rec.run_id}, approved by {(RUN.get('plan') or {}).get('confirmation', {}).get('confirmed_by', '')}.\n"
                        "dataset.json and plan.json are the inputs; <config>.envelope.json is what each engine received and\n"
-                       "<config>.result.json what it returned; record.json has package versions, seeds and hashes.\n"
+                       "<config>.result.json what it returned (<config>.rockfish/result.json for an analysis run on the\n"
+                       "cluster); record.json has package versions, seeds and hashes.\n"
                        "To re-run: set BORROWENGINES_ROOT to the engines/ folder of the borrowing-dashboard repository\n"
                        "(its renv library pins the R packages), then run `Rscript reproduce.R` inside this folder.\n"
                        "Patient-level data, if any, are included only as the files the run itself read.\n")
@@ -813,7 +822,8 @@ def server(input, output, session):
         facts = box.get_results() if box is not None else None
         ctx = S.assistant_context(dataset=ds(), question=question(), mode=mode(), methods=method_rows_for_assistant(),
                                   values={m: {"param": next(iter(v)), "value": next(iter(v.values())),
-                                              "set_by": "the analyst" if values_src().get(m) == "yours" else "prefilled example, not chosen by the analyst",
+                                              "set_by": {"yours": "the analyst", "unset": S.value_source_note("unset", m, _ep())}.get(
+                                                  values_src().get(m), "prefilled example, not chosen by the analyst"),
                                               "meaning": S.value_hint(m, next(iter(v)), ds())} for m, v in values().items() if v and m in listed()},
                                   decision_rule=S.rule_text(plan_with_cutoff(), ds()), guide=guide_for_assistant(), facts=facts,
                                   history=history + [{"role": "user", "text": text}])
@@ -1017,7 +1027,7 @@ def server(input, output, session):
                                                                step="any", title=S.value_hint(mid, param, d),
                                                                onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: this.valueAsNumber}})"),
                            ui.span(live, class_="live") if live else None, class_="mval-row"),
-                    ui.div("your value" if src.get(mid) == "yours" else "prefilled example: set your own", class_="hint"),
+                    ui.div(S.value_source_note(src.get(mid), mid, d["endpoint"]["type"]), class_="hint"),
                     ui.div(errs[mid], class_="err") if mid in errs else None,
                     class_="mval")
             return ui.TagList(head, extra)
@@ -1325,7 +1335,8 @@ def server(input, output, session):
             if v and v.get("kind") == "probability":
                 evl, ev, evd = "Posterior P(benefit)", f"{v['value']:.3f}", f"rule: above {cut:g}"
             elif v and v.get("kind") == "p_value":
-                evl, ev, evd = "One-sided p (frequentist)", f"{v['value']:.3f}", f"rule: below {1 - cut:.3g}; {v.get('how')}"
+                level = S.frequentist_level(RUN.get("alpha"), cut)     # the level the verdict used, not 1 - cut
+                evl, ev, evd = "One-sided p (frequentist)", f"{v['value']:.3f}", f"rule: below {level:.3g}; {v.get('how')}"
             else:
                 evl, ev, evd = "Evidence", "—", "no decision for this method"
             kpis = ui.div(
@@ -1398,15 +1409,17 @@ def server(input, output, session):
             (main if r["param"] in choice or r["param"] in MAIN_PARAMS.get(mid, ()) else more).append(r)
 
         def tr(r):
-            used_words = (("your value" if used_src == "yours" else "prefilled example") if r["param"] in choice else r["source"])
+            used_words = (("your value" if used_src == "yours" else "prefilled example")
+                          if r["param"] in choice and used_src in ("yours", "example") else r["source"])
             used = ui.TagList(ui.span(r["value"]), ui.div(used_words, class_="src")) if ran else ui.span("not run yet", class_="src")
             if r["param"] in choice:
-                cur = choice[r["param"]]
-                nxt = ui.div(ui.div(ui.tags.input(type="number", step="any", value=f"{cur:g}",
+                cur = choice[r["param"]]     # None: not set, the method's default applies
+                shown = f"{cur:g}" if isinstance(cur, (int, float)) and not isinstance(cur, bool) else ""
+                nxt = ui.div(ui.div(ui.tags.input(type="number", step="any", value=shown,
                                                   onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(r['param'])}, value: this.valueAsNumber}})"),
                                     class_="inline-edit"),
                              ui.div(S.value_meaning(mid, r["param"], cur, d) or "", class_="src"),
-                             ui.div("your value" if src == "yours" else "prefilled example: set your own", class_="src"))
+                             ui.div(S.value_source_note(src, mid, d["endpoint"]["type"]), class_="src"))
             else:
                 nxt = ui.span("same", class_="src")
             return ui.tags.tr(ui.tags.td(r["param"], class_="p"), ui.tags.td(used), ui.tags.td(nxt),

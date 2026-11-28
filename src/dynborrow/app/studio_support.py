@@ -18,7 +18,7 @@ import math
 from typing import Any
 
 from ..register import MethodRegister
-from ..screening import ANALYST_CHOICES, ANCHORS
+from ..screening import ANALYST_CHOICES, ANCHORS, UNSET_DEFAULTS
 
 # ---------------------------------------------------------------------------------------------- method catalogue
 # Standard names (as the literature calls the methods) and one sentence on how each one borrows.
@@ -247,6 +247,27 @@ def analyst_values(plan: dict, dataset: dict) -> dict[str, dict[str, Any]]:
     return out
 
 
+def initial_values(plan: dict, dataset: dict) -> tuple[dict[str, dict], dict[str, str]]:
+    """The analyst's values as the page starts them: method_id -> {param: value}, and where each came from: 'example'
+    (the platform's example value) or 'unset' (value None: the plan leaves it to the method's default, e.g. continuous
+    PS-SAM's clinical margin). An unset value keeps its field, so the analyst can still enter the protocol's value."""
+    vals, src = {}, {}
+    for mid, v in analyst_values(plan, dataset).items():
+        vals[mid] = {v["param"]: v["value"]}
+        src[mid] = "unset" if v["value"] is None else "example"
+    return vals, src
+
+
+def value_source_note(source: str | None, method_id: str, endpoint: str | None) -> str:
+    """The line under a value's field: who set the value the next run uses."""
+    if source == "yours":
+        return "your value"
+    if source == "unset":
+        detail = UNSET_DEFAULTS.get((method_id, endpoint))
+        return "not set: the method's default applies" + (f" ({detail})" if detail else "") + "; enter a value to set your own"
+    return "prefilled example: set your own"
+
+
 def check_value(method_id: str, param: str, value: Any, register: MethodRegister, endpoint: str) -> str | None:
     """None when the register accepts the value, else the problem in one sentence."""
     if value is None or (isinstance(value, float) and math.isnan(value)):
@@ -261,9 +282,11 @@ def check_value(method_id: str, param: str, value: Any, register: MethodRegister
 # ---------------------------------------------------------------------------------------------- run options
 def run_options(available: list[str], selected: list[str], values: dict[str, dict], decision_probability: float) -> dict:
     """compare-all screen options for one run: every available non-anchor method that is not selected is excluded;
-    the analyst's values become overrides; the decision cut-off is the analyst's."""
+    the analyst's values become overrides (an unset value, None, is left to the method's default); the decision cut-off
+    is the analyst's."""
     exclude = [m for m in available if m not in ANCHORS and m not in selected]
-    overrides = {m: dict(v) for m, v in values.items() if m in selected and v}
+    given = {m: {k: x for k, x in (v or {}).items() if x is not None} for m, v in values.items() if m in selected}
+    overrides = {m: v for m, v in given.items() if v}
     return {"exclude": exclude, "overrides": overrides, "decision_probability": float(decision_probability)}
 
 
@@ -298,13 +321,21 @@ def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | 
     return p, "one-sided Wald test from the estimate and its standard error"
 
 
+def frequentist_level(alpha: float | None, cut: float | None) -> float | None:
+    """The one-sided level frequentist methods are judged at: the analyst's own `alpha`, else 1 - the Bayesian cut-off.
+    The verdicts and every line that states the rule use this, so the two cannot disagree."""
+    if alpha is not None:
+        return float(alpha)
+    return None if cut is None else 1 - float(cut)
+
+
 def verdicts(rows: list[dict], results: list[dict], plan: dict, alpha: float | None = None) -> list[dict]:
     """Per executed configuration: does it meet the decision rule? Bayesian: P(benefit) above the plan's cut-off.
     Frequentist: one-sided p below `alpha`, the analyst's own level (1 - cut-off when not given). Numbers copied from the
     engine results (p computed when the engine gives an estimate and SE but no test)."""
     rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
     cut = rule.get("probability") if rule else None
-    level = alpha if alpha is not None else (1 - cut if cut is not None else None)
+    level = frequentist_level(alpha, cut)
     by_id = {r["config_id"]: r for r in results}
     out = []
     for row in rows:
