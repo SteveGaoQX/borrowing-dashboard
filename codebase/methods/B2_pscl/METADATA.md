@@ -48,7 +48,7 @@ confidence interval for the control rate (or mean), the treatment rate and their
   (no estimate); 3 strata leave a small residual bias under imbalance. Leaving confounders out of the PS model leaves
   their bias (+0.013 on the control rate); a nonlinear true PS fitted with main effects did no harm.
 - **`inverse_distance` allocation gives strata with overlap 0 a share**, and with a single external control there the
-  jackknife SE is undefined (37 % of replicates under poor overlap, runs/7). Do not use it with poor overlap.
+  jackknife SE is undefined (35–37 % of replicates under poor overlap, runs/7). Do not use it with poor overlap.
 - **SE methods** (runs/6): psrwe's sjk, cjk and sbs are correct; cjk is the only one that carries the PS-estimation
   uncertainty (effect SE 12–45 % larger than jk); cbs is correct but turns the treatment and effect SEs into NA when a
   resample's refit has a stratum without treated patients.

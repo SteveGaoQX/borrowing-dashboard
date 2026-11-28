@@ -90,6 +90,8 @@ Reproduce: `.venv/bin/python scripts/run_oc_pscl.py 1000 11 8 && .venv/bin/pytho
   number-of-strata, inverse_distance and PS-misspecification variations are run in the supplementary study below.
 - The PS model is correctly specified here (main effects, which is how the covariates enter); see the supplementary study.
 - The SE ignores the uncertainty from estimating the PS, as psrwe does. The calibration in finding 4 includes that effect.
+  psrwe's complex jackknife (`cjk`) carries it; it is validated in codebase/methods/B2_pscl/runs/6 (effect SE 45 % above
+  jk on `synthetic_pscl_imbalanced_v1`) but not exposed by the platform.
 - NO_BORROW and FULL_POOL are Bayesian and use the aggregate counts. Their rejection rule is a posterior probability, so
   they are reference points, not a like-for-like frequentist comparison.
 

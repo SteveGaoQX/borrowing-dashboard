@@ -17,7 +17,7 @@ computes the bias z-scores and writes actual.json.
 
 - balanced, imbalanced, poor_overlap (24 cells): every control-rate and risk-difference bias within 3 MC SE.
   RD coverage 0.92–0.95; the Wald interval is slightly anti-conservative with about 10 current controls per stratum
-  (type I error 0.035–0.043 at A = 0, 0.025–0.037 at A = 100), see FINDINGS.md finding 4.
+  (type I error against the nominal one-sided 0.025: 0.035–0.043 at A = 0, 0.025–0.037 at A = 100), see FINDINGS.md finding 4.
 - imbalanced_drift (+0.6 logit drift that no covariate explains): control-rate bias grows with A (+0.041, +0.062,
   +0.083 under the alternative), type I error falls to 0, power from 0.49 to 0.20.
 - imbalanced_drift_neg (−0.6 logit drift): control-rate bias −0.037 to −0.073, type I error 0.096, 0.151, 0.252 at

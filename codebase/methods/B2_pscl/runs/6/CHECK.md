@@ -1,6 +1,6 @@
 # B2 runs/6: psrwe's other standard-error methods (sjk, cjk, sbs, cbs)
 
-Status (2026-11-27, Sijia): **passed.** All four methods equal an independent computation to 1e-15–1e-16, on a binary
+Status (2026-11-27, Sijia): **passed.** All four methods equal an independent computation (largest difference 5.1e-15), on a binary
 and a continuous dataset. Conclusion for each, below: sjk, cjk and sbs are correct and could be offered; cbs is
 correct as psrwe defines it but fragile, and should not be offered as it is.
 
@@ -28,7 +28,7 @@ numbers), so each resample can be compared exactly. Data: `synthetic_pscl_imbala
 
 | data | jk (exposed) | sjk | cjk | sbs (B 4000) | cbs (B 1000) |
 |---|---|---|---|---|---|
-| binary | 0.0436 / 0.0484 / 0.0670 | 0.0440 / 0.0510 / 0.0694 | 0.0560 / 0.0502 / 0.0972 | 0.0415 / 0.0482 / 0.0653 | 0.0452 / NA / NA |
+| binary | 0.0436 / 0.0484 / 0.0670 | 0.0440 / 0.0510 / 0.0694 | 0.0560 / 0.0502 / 0.0972 | 0.0415 / 0.0482 / 0.0652 | 0.0452 / NA / NA |
 | continuous | 0.597 / 0.757 / 0.974 | 0.604 / 0.775 / 0.994 | 0.624 / 0.768 / 1.092 | 0.571 / 0.742 / 0.957 | 0.621 / NA / NA |
 
 | method | largest difference to the reference | other |
@@ -57,6 +57,6 @@ not made here.
 ## Rerun
 
 ```
-cd codebase/methods/B2_pscl/runs/6 && Rscript run.R      # about 10 minutes
+cd codebase/methods/B2_pscl/runs/6 && Rscript run.R      # about 5 minutes
 ```
 Run in Claude's cloud workspace, R 4.3.3, psrwe 3.2.2.

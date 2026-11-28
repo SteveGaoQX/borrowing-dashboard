@@ -67,7 +67,8 @@ Reading:
 2. **Strata.** 10 strata leave 5 current controls per stratum: at A = 0 the type I error is 0.057–0.058 and the
    coverage 0.90 (SE / SD 0.87), and at A = 100 still 0.029–0.041 with coverage 0.92–0.94. 3 strata keep the interval
    honest (type I error 0.024–0.038), but remove less of the imbalance: the control-rate bias at A = 100 under
-   imbalance is +0.0043 (3.7–4.0 Monte Carlo SE, flagged), against +0.0007 with 5 or 10 strata. Small, but it grows
+   imbalance is +0.0043 / +0.0044 without / with the effect (3.7–4.0 Monte Carlo SE, flagged), against +0.0007 to
+   +0.0012 with 5 (runs/4) or 10 strata. Small, but it grows
    with A. With 10 strata, 18–35 of 1,000 replicates have a stratum without a treated
    patient (no estimate). Five strata, the default, are the best of the three here.
 3. **inverse_distance allocation: undefined SEs (psrwe).** A stratum with fewer than 10 external controls gets overlap
@@ -78,13 +79,13 @@ Reading:
    Over the finite replicates, inverse_distance behaves like distance (imbalanced type I error 0.031–0.033, power
    0.62–0.74; poor overlap 0.025–0.027), but it borrows less under poor overlap (33 of 100 against 84). If the platform
    ever offers inverse_distance, the engine has to handle these strata.
-4. **PS model wrong.** Leaving the two binary confounders out of the PS model leaves a control-rate bias of +0.013 at
-   A = 100 (the external controls look better), so the type I error falls to 0.013 and the power gain shrinks (0.66 vs
+4. **PS model wrong.** Leaving the two binary confounders out of the PS model leaves a control-rate bias of +0.013 / +0.014
+   (without / with the effect) at A = 100 (the external controls look better), so the type I error falls to 0.013 and the power gain shrinks (0.66 vs
    0.72 with the full model). A quadratic true log-PS fitted with main effects does no harm here (bias −0.001,
    type I error 0.031–0.038): stratifying on the PS is robust to that.
-5. **Continuous, poor overlap.** 54–55 % of the external controls are trimmed and borrowing reaches 83 of 100. Type
+5. **Continuous, poor overlap.** 54–55 % of the external controls are trimmed and borrowing reaches 83–84 of 100. Type
    I error 0.023–0.036 and coverage 0.94–0.95 are fine, but under the effect the control-mean bias at A = 100 is +0.09
-   (3.0 Monte Carlo SE, flagged; 0.013 outcome SDs), and the power gain is small (0.68 → 0.71), as in the binary
+   (3.0 Monte Carlo SE, flagged; 0.013 of the current-control outcome SD 7.1), and the power gain is small (0.68 → 0.71), as in the binary
    poor-overlap scenario.
 
 The five flagged rows (3 strata × imbalanced at A = 50, 100; continuous poor overlap at A = 100) are reported as

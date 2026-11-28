@@ -22,10 +22,11 @@
     {
       "name": "engines/R/16_engine_pscl.R (engine_pscl_psrwe)",
       "kind": "in-house",
-      "version": "borrowengines 0.1.0 (PSCL method 1.0, 2026-10-17)",
+      "version": "borrowengines 0.1.0 (PSCL method 1.0 2026-10-17; 1.1 with continuous 2026-10-26)",
       "url": "engines/R/16_engine_pscl.R",
       "endpoints": [
-        "binary"
+        "binary",
+        "continuous"
       ],
       "note": "platform adapter over psrwe with PS diagnostics; register PSCL status ready"
     },
@@ -35,7 +36,8 @@
       "version": "2026-10-17",
       "url": "engines/R/17_reference_pscl.R",
       "endpoints": [
-        "binary"
+        "binary",
+        "continuous"
       ],
       "note": "independent base-R oracle, calls no psrwe code"
     }
@@ -58,7 +60,7 @@
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "无缺口：平台的 PSCL（倾向评分整合的复合似然）引擎已在方法登记表里登记为 ready，并在 engines 测试里和独立参考实现 pscl_reference 对到 1e-12。",
-    "continuous": "实现上无缺口（2026-10-26 起）：PSCL（倾向评分整合的复合似然）引擎 engines/R/16_engine_pscl.R 和独立参考实现 engines/R/17_reference_pscl.R 都加了 continuous，register 里 PSCL 1.1 登记了 binary 和 continuous，估计值记为 mean_control、mean_treatment、mean_difference。continuous 的 OC 模拟 2026-10-28 在固定历史、漂移和 A 的网格上做了（examples/oc_full/covariate_calib_v1）；和 binary 的 examples/oc_demo_pscl 比，还没有覆盖重叠很差的场景。dashboard 网页的数据选择框暂时只列 binary 数据（网页还只会显示计数和率，要等下一阶段改），continuous 目前通过 runner、agent 的规划工具和 R engine 运行。",
+    "continuous": "实现上无缺口（2026-10-26 起）：PSCL（倾向评分整合的复合似然）引擎 engines/R/16_engine_pscl.R 和独立参考实现 engines/R/17_reference_pscl.R 都加了 continuous，register 里 PSCL 1.1 登记了 binary 和 continuous，估计值记为 mean_control、mean_treatment、mean_difference。continuous 的 OC 模拟 2026-10-28 在固定历史、漂移和 A 的网格上做了（examples/oc_full/covariate_calib_v1）；重叠很差的场景和协变量不平衡的场景 2026-11-27 在 runs/7 里补上了（外部协变量偏移 1.5 SD、SD × 0.6，54–55% 的外部对照被修剪，一类错误 0.023 到 0.036）。dashboard 网页的数据选择框暂时只列 binary 数据（网页还只会显示计数和率，要等下一阶段改），continuous 目前通过 runner、agent 的规划工具和 R engine 运行。",
     "survival": "不适用：PSCL 没有生存终点的论文，也没有代码；生存终点对应的是 B3 PSKM，那是另一个估计量。",
     "count": "没有论文，也没有代码。"
   },
