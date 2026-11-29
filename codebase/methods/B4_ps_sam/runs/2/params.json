@@ -1,0 +1,21 @@
+{
+ "method": "PS_SAM",
+ "engine": "engines/R/24_engine_ps_sam.R (SAMprior 3.0.0, RBesT 1.12-0, MatchIt 4.8.1)",
+ "ps_method": "Weighting",
+ "ps_model": "glm of current-control membership on all covariates, control rows only",
+ "delta_binary": [
+  0.05,
+  0.1,
+  0.2
+ ],
+ "prior_odds": [
+  1,
+  0.25
+ ],
+ "delta_continuous": "default 0.2 x current-control sd",
+ "trim": [
+  0.1,
+  0.9
+ ],
+ "nf_prior": "plan's control_vague_prior: Beta(1, 1) / N(0, (100 sd)^2)"
+}

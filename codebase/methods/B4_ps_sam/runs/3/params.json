@@ -1,0 +1,18 @@
+{
+ "method": "PS_SAM",
+ "engine": "engines/R/24_engine_ps_sam.R (SAMprior 3.0.0, RBesT 1.12-0, MatchIt 4.8.1)",
+ "ps_method": "Weighting",
+ "ps_model": "glm of current-control membership on all covariates, control rows only",
+ "delta_binary": [
+  1,
+  0.4
+ ],
+ "delta_continuous": [
+  "default",
+  "1000 x current-control sd"
+ ],
+ "trim": [
+  0.1,
+  0.9
+ ]
+}

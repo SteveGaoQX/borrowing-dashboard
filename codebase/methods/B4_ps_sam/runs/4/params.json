@@ -1,0 +1,67 @@
+{
+ "paper": "Zhao, Yang, Laird, Chen & Yuan (2025), J Biopharm Stat 35(6):1066-1082, section 3.1",
+ "from_the_paper": {
+  "arms": {
+   "n_t": 200,
+   "n_c": 100,
+   "n_h": 300
+  },
+  "covariates_current": "X1 ~ Bernoulli(0.5), X2 ~ N(0, 1), X3 ~ N(0.5, 1) (equation 4)",
+  "historical": "(1 - phi) n_h from equation 4, phi n_h with X1 ~ Bernoulli(p*), X2 ~ N(mu2*, 1), X3 ~ N(mu3*, 1); phi in {0.25, 1}",
+  "historical_shift": {
+   "S1": [
+    0.8,
+    -0.4,
+    -0.2
+   ],
+   "S2": [
+    0.3,
+    0.4,
+    1.1
+   ],
+   "S3": [
+    0.6,
+    -0.5,
+    1
+   ],
+   "S4": [
+    0.7,
+    0.2,
+    -0.1
+   ]
+  },
+  "binary_outcome": "logit P(y = 1) = -1.4 - 0.5 X1 + X2 + 2 X3 + lambda T; S1 lambda = 0 (null), S2 lambda = 0.9",
+  "normal_outcome": "y = 1.8 X1 + 0.9 X2 - 2 X3 + lambda T + e, e ~ N(0, 3.5^2); S3 lambda = 0 (null), S4 lambda = 1",
+  "unmeasured_confounder": "X3 left out of the PS model (the outcome still depends on it)",
+  "ps_matching": "nearest neighbour, 2 historical per current control, caliper 0.2 SD of the logit PS",
+  "iptw": "ATT weights e/(1 - e), stabilised to Kish n* = (sum w)^2 / sum w^2",
+  "priors": "pi1 binary Beta(1 + sum a* y, 1 + n* - sum a* y); normal N(ybar*, s*^2 / n*); pi0 binary Beta(1, 1)",
+  "sam_weight": "LRT, CSD delta = 0.15 (binary), 1 (normal), theta_h = mean of pi1",
+  "ps_matching_and_iptw": "w = 1 (the matched / weighted historical data fully combined)",
+  "ps_cp": "commensurate prior (Wang et al. 2022) with log(tau) ~ InverseGamma(0.01, 0.01) as printed",
+  "decision": "superiority if P(theta_t - theta_c > 0 | data) > C; C calibrated per method so that the type I error is 5% at phi = 0, no unmeasured confounder",
+  "replicates": 2000,
+  "metrics": "type I error / power, bias and MSE of the posterior mean of theta_t - theta_c, EPSS (ELIR ESS of the control posterior), average posterior mixture weight"
+ },
+ "our_choices_where_the_paper_is_silent": {
+  "ps_model": "logistic regression of current-control membership on the covariates, current + historical controls only (as SAMprior::PS_prior)",
+  "matching": "MatchIt 4.8.1 nearest, link linear.logit, ratio 2, caliper 0.2 (std.caliper), without replacement, m.order largest (default)",
+  "iptw_trimming": "historical controls with PS outside [0.1, 0.9] dropped (the paper's example range; SAMprior's default)",
+  "pi0_normal": "unit-information prior N(mean of pi1, sigma of pi1) (SAMprior::SAM_prior default)",
+  "no_borrow_control_prior": "pi0 (so the No-borrow EPSS is n_c + 2 binary, n_c + about 1 normal)",
+  "normal_variance": "sample SDs plugged in (RBesT postmix with se = s / sqrt(n)); the paper's t form approximated by the normal, as the paper says",
+  "treatment_arm": "binary Beta(1, 1); normal flat prior, N(ybar_t, s_t^2 / n_t)",
+  "ps_cp_scale": "theta_c ~ N(theta_h, 1/tau): logit scale (binary), mean scale (normal); theta_h ~ pi1 (binary: logit-Beta by its mean and variance)",
+  "ps_cp_tau_prior": "two readings: printed = log(tau) ~ IG(0.01, 0.01); variance_ig = 1/tau ~ IG(0.01, 0.01) (tau ~ Gamma(0.01, rate 0.01)); integrated on a grid of log(1/tau), step 0.05 on [-25, 25]",
+  "epss": "ELIR ESS (Neuenschwander et al. 2020) of the control posterior; normal in units of the current-control SD; RBesT::ess, PS-CP binary on a grid (checked against RBesT)",
+  "mixture_weight": "posterior weight of the informative component after the current-control update (also the prior weight w)",
+  "calibration": "C = the ceiling(0.95 N)-th smallest P(theta_t > theta_c) over N = 10000 null runs at phi = 0 (so 5.00% exceed it)",
+  "truth": "theta_t - theta_c in the current population: 0 under the null; S2 0.125740 (numerical integration over X), S4 1",
+  "extra": "No-borrow also with only the first 100 treated patients (check of the arm size behind the paper's No-borrow MSE)"
+ },
+ "sizes": {
+  "calibration_runs_per_endpoint": 10000,
+  "runs_per_cell": 2000,
+  "cells": "4 scenarios x phi {0.25, 1}; with and without X3 in the PS model on the same data"
+ }
+}

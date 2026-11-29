@@ -1,0 +1,67 @@
+{
+ "reference": "conjugate updates by hand (Beta, normal-normal) and the platform's NO_BORROW engine on the same data",
+ "checks": [
+  {
+   "check": "binary w = 1: posterior mean, sd = Beta(a + x, b + n - x)",
+   "reference": [
+    0.42674775202055,
+    0.0379225868444174
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "binary w = 1: 95 % limits = qbeta",
+   "reference": [
+    0.353338683952327,
+    0.50179839957961
+   ],
+   "tolerance": 1e-08
+  },
+  {
+   "check": "binary w = 0: posterior mean, sd, median = NO_BORROW",
+   "reference": [
+    0.442307692307692,
+    0.0682215588169727,
+    0.441562438902819
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "binary w = 0: 95 % limits = NO_BORROW",
+   "reference": [
+    0.311275027391129,
+    0.577546774192884
+   ],
+   "tolerance": 1e-08
+  },
+  {
+   "check": "continuous w = 0: posterior = vague prior updated by the current controls",
+   "reference": [
+    21.8020045759908,
+    0.931857445226219
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous w = 0: posterior = NO_BORROW (aggregate view)",
+   "reference": [
+    21.8020045759908,
+    0.931857445226219
+   ],
+   "tolerance": 1e-08
+  },
+  {
+   "check": "continuous delta = 1000 SD: weight = 1",
+   "reference": 1,
+   "tolerance": 0
+  },
+  {
+   "check": "continuous w = 1: posterior = PS prior updated by the current controls",
+   "reference": [
+    21.8351526388802,
+    0.550917381415007
+   ],
+   "tolerance": 1e-10
+  }
+ ]
+}

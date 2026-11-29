@@ -1,0 +1,66 @@
+{
+ "reference": "RWD_lang's PS_SAM block run verbatim with SAMprior 2.0.0 (engines/tests/testthat/fixtures/rwd_lang_exp26_seed1.expected.json)",
+ "checks": [
+  {
+   "check": "PS prior mean, sd",
+   "reference": [
+    -0.0317369453052318,
+    0.0587904357047026
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "PS-weighted sigma",
+   "reference": 0.59261204764431,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "retained external controls",
+   "reference": 222,
+   "tolerance": 0
+  },
+  {
+   "check": "SAM weight",
+   "reference": 0.194548948903378,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "SAM mixture",
+   "reference": [
+    0.194548948903378,
+    -0.0317369453052318,
+    0.0587904357047026,
+    0.805451051096622,
+    0,
+    5
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "posterior control mean, sd",
+   "reference": [
+    0.0252300008789724,
+    0.0498155669304026
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "posterior treatment mean, sd",
+   "reference": [
+    0.184957944931127,
+    0.0425347249138574
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "P(mean difference > 0) (exact mixture here, RBesT::pmixdiff in RWD_lang)",
+   "reference": 0.988048451423203,
+   "tolerance": 0.0006872760453679
+  },
+  {
+   "check": "decision P > 0.95",
+   "reference": 1,
+   "tolerance": 0
+  }
+ ]
+}
