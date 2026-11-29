@@ -1,0 +1,11 @@
+{
+ "source": "closed form: (sum y_current + A * mean y_retained) / (n_current + A) over the external controls inside the current controls' PS range",
+ "tolerance": 1e-14,
+ "values": {
+  "n_retained": 270,
+  "realised_borrowing": 40,
+  "p_control": 0.368312757201646,
+  "p_treatment": 0.5,
+  "risk_difference": 0.131687242798354
+ }
+}

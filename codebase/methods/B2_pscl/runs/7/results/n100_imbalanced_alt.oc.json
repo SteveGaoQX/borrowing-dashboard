@@ -1,0 +1,231 @@
+{
+  "cell": {
+    "cell_id": "n100_imbalanced_alt",
+    "group": "sample_size",
+    "gamma": 0.7,
+    "seed": 1309,
+    "reps": 1000,
+    "scenario_parameters": {
+      "n_treatment": 200,
+      "n_control": 100,
+      "n_external": 300,
+      "b0": -0.85,
+      "beta": [
+        0.6,
+        -0.4,
+        0.5,
+        0.3
+      ],
+      "gamma": 0.7,
+      "ext_shift": 0.5,
+      "ext_scale": 1,
+      "outcome_drift": 0,
+      "current": {
+        "mean": [
+          0,
+          0
+        ],
+        "sd": [
+          1,
+          1
+        ],
+        "prev": [
+          0.4,
+          0.5
+        ]
+      },
+      "outcome": "binary",
+      "sigma_e": 1
+    },
+    "truth": {
+      "p_control": 0.391309301469165,
+      "p_treatment": 0.54390749791559,
+      "risk_difference": 0.152598196446424
+    },
+    "total_borrow": [
+      0,
+      25,
+      50,
+      100
+    ],
+    "allocation": "distance",
+    "n_strata": 5,
+    "level": 0.95,
+    "n_draws": 4000,
+    "rule_probability": 0.975
+  },
+  "reps": 1000,
+  "results": [
+    {
+      "config_id": "pscl_A0",
+      "method_id": "PSCL",
+      "total_borrow": 0,
+      "rd": {
+        "fitted": 1000,
+        "bias": -0.00215660033143833,
+        "rmse": 0.0605208709311645,
+        "sd_estimate": 0.0605126985016952,
+        "coverage": 0.946,
+        "coverage_mc_se": 0.00714730718522718,
+        "rejection_rate": 0.714,
+        "rejection_mc_se": 0.0142899965010493,
+        "mean_interval_width": 0.231979012395884
+      },
+      "p_control": {
+        "bias": 0.00144069853083484,
+        "rmse": 0.04843153014573,
+        "sd_estimate": 0.0484343203047527,
+        "coverage": 0.937,
+        "coverage_mc_se": 0.00768316341099159
+      },
+      "mean_se_rd": 0.0591794069242357,
+      "mean_se_pc": 0.0473466105487322,
+      "mean_borrowed": 0,
+      "mean_trimmed_frac": 0.05932,
+      "failed": 0
+    },
+    {
+      "config_id": "pscl_A25",
+      "method_id": "PSCL",
+      "total_borrow": 25,
+      "rd": {
+        "fitted": 1000,
+        "bias": -0.00220256858125159,
+        "rmse": 0.0537551277003376,
+        "sd_estimate": 0.0537368597502711,
+        "coverage": 0.949,
+        "coverage_mc_se": 0.00695693898205238,
+        "rejection_rate": 0.8,
+        "rejection_mc_se": 0.0126491106406735,
+        "mean_interval_width": 0.208503084136643
+      },
+      "p_control": {
+        "bias": 0.00143876573924501,
+        "rmse": 0.0401514906082581,
+        "sd_estimate": 0.0401457822821733,
+        "coverage": 0.951,
+        "coverage_mc_se": 0.00682634602111555
+      },
+      "mean_se_rd": 0.0531905396684042,
+      "mean_se_pc": 0.0399035629608531,
+      "mean_borrowed": 25,
+      "mean_trimmed_frac": 0.05932,
+      "failed": 0
+    },
+    {
+      "config_id": "pscl_A50",
+      "method_id": "PSCL",
+      "total_borrow": 50,
+      "rd": {
+        "fitted": 1000,
+        "bias": -0.002231556115565,
+        "rmse": 0.0503583162913611,
+        "sd_estimate": 0.0503340212052896,
+        "coverage": 0.945,
+        "coverage_mc_se": 0.00720936890441875,
+        "rejection_rate": 0.85,
+        "rejection_mc_se": 0.0112915897906362,
+        "mean_interval_width": 0.193707040994751
+      },
+      "p_control": {
+        "bias": 0.00143463854116799,
+        "rmse": 0.0358181202717275,
+        "sd_estimate": 0.0358072857637926,
+        "coverage": 0.942,
+        "coverage_mc_se": 0.00739161687318817
+      },
+      "mean_se_rd": 0.0494159695082889,
+      "mean_se_pc": 0.0349491659866367,
+      "mean_borrowed": 49.9931932785912,
+      "mean_trimmed_frac": 0.05932,
+      "failed": 0
+    },
+    {
+      "config_id": "pscl_A100",
+      "method_id": "PSCL",
+      "total_borrow": 100,
+      "rd": {
+        "fitted": 1000,
+        "bias": -0.0021598562555834,
+        "rmse": 0.0474958233748475,
+        "sd_estimate": 0.047470429750642,
+        "coverage": 0.947,
+        "coverage_mc_se": 0.00708456067798138,
+        "rejection_rate": 0.885,
+        "rejection_mc_se": 0.0100883596287999,
+        "mean_interval_width": 0.181904696612723
+      },
+      "p_control": {
+        "bias": 0.00131841155373391,
+        "rmse": 0.0320778129977194,
+        "sd_estimate": 0.0320667452954845,
+        "coverage": 0.939,
+        "coverage_mc_se": 0.00756828910652864
+      },
+      "mean_se_rd": 0.046405112044804,
+      "mean_se_pc": 0.0307941067151532,
+      "mean_borrowed": 96.5470703264024,
+      "mean_trimmed_frac": 0.05932,
+      "failed": 0
+    },
+    {
+      "config_id": "no_borrow",
+      "method_id": "NO_BORROW",
+      "rd": {
+        "fitted": 1000,
+        "bias": -0.00501131684601686,
+        "rmse": 0.0594540746397824,
+        "sd_estimate": 0.0592721425428782,
+        "coverage": 0.948,
+        "coverage_mc_se": 0.00702111102319284,
+        "rejection_rate": 0.701,
+        "rejection_mc_se": 0.0144775343204566,
+        "mean_interval_width": 0.231513335535854
+      },
+      "p_control": {
+        "bias": 0.00354363970730537,
+        "rmse": 0.0475929875615695,
+        "sd_estimate": 0.0474846277497576,
+        "coverage": 0.948,
+        "coverage_mc_se": 0.00702111102319284
+      },
+      "failed": 0
+    },
+    {
+      "config_id": "full_pool",
+      "method_id": "FULL_POOL",
+      "rd": {
+        "fitted": 1000,
+        "bias": -0.0331145840199017,
+        "rmse": 0.0547373617567436,
+        "sd_estimate": 0.0436062449871502,
+        "coverage": 0.869,
+        "coverage_mc_se": 0.0106695360723885,
+        "rejection_rate": 0.785,
+        "rejection_mc_se": 0.012991343271579,
+        "mean_interval_width": 0.166847552115622
+      },
+      "p_control": {
+        "bias": 0.0316484099736208,
+        "rmse": 0.0401337348381129,
+        "sd_estimate": 0.0246921955832261,
+        "coverage": 0.742,
+        "coverage_mc_se": 0.0138360398958662
+      },
+      "failed": 0
+    }
+  ],
+  "provenance": {
+    "r_version": "R version 4.3.3 (2024-02-29)",
+    "package_versions": {
+      "RBesT": "1.12.0",
+      "BayesPPD": "not installed",
+      "NPP": "not installed",
+      "SAMprior": "3.0.0",
+      "psrwe": "3.2.2",
+      "rstan": "2.32.5"
+    },
+    "timestamp": "2026-11-27T01:10:46-0500",
+    "seconds": 199.144549131393
+  }
+}

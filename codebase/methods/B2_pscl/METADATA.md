@@ -43,8 +43,15 @@ confidence interval for the control rate (or mean), the treatment rate and their
 - **Different weights per quantity.** The control rate is weighted by current-control counts, the treatment rate by
   current-treatment counts and the risk difference by all current counts, so RD need not equal p_t − p_c exactly (the
   adapter warns when they differ).
-- PS-model misspecification, other sample sizes, number of strata and `inverse_distance` allocation are not yet covered
-  by simulation.
+- **Other designs** (runs/7, 2026-11-27): with 25 current controls or 10 strata (5 controls per stratum) the A = 0
+  Wald test is anti-conservative (type I 0.051–0.058), and some replicates have a stratum without a treated patient
+  (no estimate); 3 strata leave a small residual bias under imbalance. Leaving confounders out of the PS model leaves
+  their bias (+0.013 on the control rate); a nonlinear true PS fitted with main effects did no harm.
+- **`inverse_distance` allocation gives strata with overlap 0 a share**, and with a single external control there the
+  jackknife SE is undefined (35–37 % of replicates under poor overlap, runs/7). Do not use it with poor overlap.
+- **SE methods** (runs/6): psrwe's sjk, cjk and sbs are correct; cjk is the only one that carries the PS-estimation
+  uncertainty (effect SE 12–45 % larger than jk); cbs is correct but turns the treatment and effect SEs into NA when a
+  resample's refit has a stratum without treated patients.
 
 ## References
 

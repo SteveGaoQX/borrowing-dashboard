@@ -1,0 +1,28 @@
+{
+  "versions": {
+    "R": "R version 4.3.3 (2024-02-29)",
+    "psrwe": "3.2.2"
+  },
+  "adapter": {
+    "p_control": 0.44,
+    "risk_difference": 0.0974223625836529,
+    "risk_difference_se": 0.0863379478549652,
+    "p_control_se": 0.0681175454637056
+  },
+  "by_hand": {
+    "p_control": 0.44,
+    "risk_difference": 0.0974223625836529,
+    "risk_difference_se": 0.0863379478549652,
+    "p_control_se": 0.0681175454637056
+  },
+  "abs_diff": {
+    "p_control": 0,
+    "risk_difference": 0,
+    "risk_difference_se": 0,
+    "p_control_se": 0
+  },
+  "realised_borrowing": 0,
+  "flipped_unchanged_at_A0": true,
+  "flipped_changes_at_A50": true,
+  "pass": true
+}

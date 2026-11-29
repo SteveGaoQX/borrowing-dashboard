@@ -1,0 +1,21 @@
+{
+ "generator": "dynborrow.sim.participants (scripts/run_oc_pscl.py)",
+ "specs": "examples/oc_demo_pscl/<cell>.spec.json",
+ "design": {
+  "n_treatment": 100,
+  "n_control": 50,
+  "n_external": 300,
+  "covariates": "2 normal + 2 binary, logistic outcome"
+ },
+ "scenarios": [
+  "balanced",
+  "imbalanced",
+  "poor_overlap",
+  "imbalanced_drift",
+  "imbalanced_drift_neg"
+ ],
+ "effects": [
+  "null",
+  "alternative (logit effect 0.7, true RD 0.153)"
+ ]
+}

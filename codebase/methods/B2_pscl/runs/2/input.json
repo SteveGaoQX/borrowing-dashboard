@@ -1,0 +1,21 @@
+{
+ "datasets": [
+  {
+   "dataset": "examples/datasets/synthetic_pscl_imbalanced_v1.json",
+   "records": "examples/datasets/synthetic_pscl_imbalanced_v1.participants.csv",
+   "sha256_records": "f02899b5f0bb603e91d5d9a90a96f0b814daa63aac351284b20f495785e4e2b7",
+   "current": {
+    "treatment": {
+     "n": 100,
+     "x": 55
+    },
+    "control": {
+     "n": 50,
+     "x": 22
+    }
+   },
+   "historical_n": 300
+  }
+ ],
+ "edit": "for (b), a copy with every external outcome flipped (y -> 1 - y), written to a temporary folder"
+}

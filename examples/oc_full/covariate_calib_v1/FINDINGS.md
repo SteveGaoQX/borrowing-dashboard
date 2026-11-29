@@ -341,3 +341,9 @@ GPT-6 astra (Codex CLI, high):
   not tried.
 - Binary outcomes with a drift of +-0.5 SD move the control rate from 0.37 to 0.13 or 0.62, a wide range; the worst cases
   sit at -0.125 to -0.5 SD.
+- Continuous poor overlap is not in this grid (two fixed histories per endpoint: balanced and a 0.5 SD shift). It is run
+  for PSCL in the redrawn-history design of examples/oc_demo_pscl (codebase/methods/B2_pscl/runs/7, 2026-11-27):
+  external covariates shifted 1.5 SD with SDs × 0.6, 54–55 % of the external controls trimmed, 83 of 100 borrowed at
+  A = 100; type I error 0.023–0.036 at A ∈ {0, 25, 50, 100}, coverage 0.94–0.95; under the effect a control-mean bias of
+  +0.09 (0.013 outcome SD) at A = 100 and a power gain of 0.68 → 0.71 only. 2–3 of 1,000 PSCL fits fail there (psrwe's
+  overlap integration).

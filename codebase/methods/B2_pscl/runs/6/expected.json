@@ -1,0 +1,60 @@
+{
+ "references": {
+  "sjk": "leave-one-out of the closed-form estimator with strata, N_borrow and weights fixed",
+  "cjk": "leave-one-out refits of pscl_reference() with psrwe's overlaps of each refit",
+  "sbs": "psrwe's resampling replayed on the same random stream, own estimator",
+  "cbs": "the same replay, each resample refitted with pscl_reference() with psrwe's overlaps of that refit"
+ },
+ "tolerance": {
+  "sjk": 1e-12,
+  "cjk": 1e-10,
+  "sbs": 1e-12,
+  "cbs": 1e-10
+ },
+ "values": {
+  "binary": {
+   "sjk": {
+    "control": 0.0440202070895918,
+    "treatment": 0.0509788248243198,
+    "effect": 0.06941420977442
+   },
+   "cjk": {
+    "control": 0.0560077712369204,
+    "treatment": 0.0501960242745798,
+    "effect": 0.0972269974810846
+   },
+   "sbs": {
+    "control": 0.0415274871070319,
+    "treatment": 0.0482130687677107,
+    "effect": 0.0652481197050347
+   },
+   "cbs": {
+    "control": 0.0452274444448221,
+    "treatment": "NaN",
+    "effect": "NaN"
+   }
+  },
+  "continuous": {
+   "sjk": {
+    "control": 0.603748249548916,
+    "treatment": 0.775005271423801,
+    "effect": 0.994068176514479
+   },
+   "cjk": {
+    "control": 0.623761688260475,
+    "treatment": 0.768206255818964,
+    "effect": 1.092272606549
+   },
+   "sbs": {
+    "control": 0.570534650312628,
+    "treatment": 0.742336320013995,
+    "effect": 0.956812713714156
+   },
+   "cbs": {
+    "control": 0.621061682791373,
+    "treatment": "NaN",
+    "effect": "NaN"
+   }
+  }
+ }
+}

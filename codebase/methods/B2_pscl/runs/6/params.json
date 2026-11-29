@@ -1,0 +1,15 @@
+{
+ "package": "psrwe 3.2-2",
+ "chain": "psrwe_est(nstrata 5) -> psrwe_borrow(total_borrow 40, distance) -> psrwe_compl(stderr_method)",
+ "stderr_method": [
+  "sjk",
+  "cjk",
+  "sbs",
+  "cbs"
+ ],
+ "n_bootstrap": {
+  "sbs": 4000,
+  "cbs": 1000
+ },
+ "for_comparison": "jk (the one the engine exposes)"
+}
