@@ -5,7 +5,8 @@
 - the covariate question asked up front, and which methods each answer keeps;
 - a suggested starting set of methods, from the design of the data only (endpoint, number of historical studies,
   covariates), never from its outcomes;
-- the values an analyst must choose (a fixed discount, a clinical margin, a borrowing amount), with what they mean;
+- the values an analyst must choose (a fixed discount, a clinically significant difference, a borrowing amount), with
+  what they mean;
 - the plan options a selection maps to (screening.comparison_plan: exclude, overrides, decision cut-off);
 - the read-out of a comparison: which methods meet the decision rule, every number copied from the engine results;
 - the assistant: its instructions, the context it reads, the actions it may propose, and the check of its reply
@@ -616,6 +617,8 @@ def analyst_values(plan: dict, dataset: dict) -> dict[str, dict[str, Any]]:
         mid = c["method_id"]
         if mid in ANALYST_CHOICES and mid not in out:
             param, label = ANALYST_CHOICES[mid]
+            if param == "delta":        # the register calls it a clinical margin; on the page it is SAM's own term
+                label = field_label(mid, param, dataset["endpoint"]["type"])
             out[mid] = {"param": param, "value": (c.get("params") or {}).get(param), "label": label,
                         "hint": value_hint(mid, param, dataset)}
     return out
@@ -624,7 +627,8 @@ def analyst_values(plan: dict, dataset: dict) -> dict[str, dict[str, Any]]:
 def initial_values(plan: dict, dataset: dict) -> tuple[dict[str, dict], dict[str, str]]:
     """The analyst's values as the page starts them: method_id -> {param: value}, and where each came from: 'example'
     (the platform's example value) or 'unset' (value None: the plan leaves it to the method's default, e.g. continuous
-    PS-SAM's clinical margin). An unset value keeps its field, so the analyst can still enter the protocol's value."""
+    PS-SAM's clinically significant difference). An unset value keeps its field, so the analyst can still enter the
+    protocol's value."""
     vals, src = {}, {}
     for mid, v in analyst_values(plan, dataset).items():
         vals[mid] = {v["param"]: v["value"]}
@@ -884,8 +888,9 @@ Answer the analyst's message in plain words, briefly (at most about 120 words), 
 - Asked which method to report: say that the primary analysis should be the one the analysis plan prespecified, with
   its settings; if the context does not say which one that is, say so and ask. Do not pick a method because of its
   result. You may describe what each method assumes and how the results differ.
-- A value marked "prefilled example" was not chosen by the analyst: say so when it matters (a clinical margin, a fixed
-  discount, a borrowing amount must come from the protocol).
+- A value marked "prefilled example" was not chosen by the analyst: say so when it matters (a clinically significant
+  difference δ, a fixed discount, a borrowing amount must come from the protocol). δ is a difference in the control
+  arm, not a non-inferiority margin.
 - Use the methods' names as the page shows them (`name`), not their ids.
 - You cannot run anything. Running needs the analyst to press Run. You may propose up to four actions as buttons:
   select_methods (method_ids = the methods to select; the two benchmarks always run), open_method (method_id), set_value

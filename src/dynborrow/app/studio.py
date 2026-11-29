@@ -1377,7 +1377,11 @@ def server(input, output, session):
     def data_figure():
         d = ds()
         if d["endpoint"]["type"] == "binary":
-            return rates_fig(d), "observed response rates with 95% intervals"
+            # the outcome's own name, not "response": an adverse event or death is not a response
+            name = "".join(ch for ch in (d["endpoint"].get("name") or "") if ch not in "<>&").strip()
+            fig = rates_fig(d)
+            fig.update_xaxes(title=f"observed rate of {name}" if name else "observed rate")
+            return fig, (f"observed rates of {name} with 95% intervals" if name else "observed rates with 95% intervals")
         if d["endpoint"]["type"] == "continuous":
             return means_fig(d), "observed means with 95% intervals"
         return None, None
