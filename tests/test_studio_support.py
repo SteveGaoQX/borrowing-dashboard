@@ -387,3 +387,17 @@ def test_ranges_shown_are_exact_counts_or_precise_enough():
     assert "between about 100.101 and 100.699" in note
     se = (1 / 50 + 1 / 300) ** 0.5
     assert 2 * norm.sf(abs(100.9 - 100.4) / se) < 0.05      # 100.9 is outside the range shown and is not pooled
+
+
+def test_count_range_leaves_out_ties_and_huge_delta_does_not_break():
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    sym = json.loads(json.dumps(ds)); sym["historical"][0].update(x=44, n=98)      # theta_h = 0.45: symmetric at 25/50
+    lo, hi, th, _ = S.sam_weight_reading(sym, 0.10)
+    assert th == pytest.approx(0.45) and S._count_range(lo, hi, 50) == (20, 24)
+    tie = json.loads(json.dumps(ds)); tie["historical"][0].update(x=48, n=98); tie["current"]["control"]["n"] = 10
+    lo, hi, _, _ = S.sam_weight_reading(tie, 0.02)
+    assert S._count_range(lo, hi, 10) is None                                   # 5/10 has weight exactly 1/2
+    assert "between about" in S.value_meaning("SAM", "delta", 0.02, tie)
+    cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    assert S.sam_weight_reading(cont, 1e155)[3] == 1.0
+    assert S.value_meaning("SAM", "delta", 1e155, cont)

@@ -300,14 +300,18 @@ def _fmt(v: float) -> str:
 def _fmt_range(lo: float, hi: float) -> tuple[str, str]:
     """Both ends with enough decimals that the rounding is small against the width of the range."""
     width = abs(hi - lo)
+    if not math.isfinite(width) or width >= 1e6:
+        return f"{lo:.4g}", f"{hi:.4g}"
     d = max(0, math.ceil(-math.log10(width)) + 2) if width > 0 else 3
     return f"{lo:.{d}f}", f"{hi:.{d}f}"
 
 
-def _count_range(lo: float, hi: float, n: int) -> tuple[int, int] | None:
-    """The event counts x out of n with lo < x / n < hi, or None when there are none."""
-    a, b = math.floor(lo * n) + 1, math.ceil(hi * n) - 1
-    return (max(a, 0), min(b, n)) if a <= b and a <= n and b >= 0 else None
+def _count_range(lo: float, hi: float, n: int, tie: float = 1e-9) -> tuple[int, int] | None:
+    """The event counts x out of n with lo < x / n < hi, or None when there are none. A boundary within `tie` of a
+    whole count is that count (weight exactly 1/2 there, e.g. symmetric likelihoods), which is then left out."""
+    a, b = math.floor(lo * n + tie) + 1, math.ceil(hi * n - tie) - 1
+    a, b = max(a, 0), min(b, n)
+    return (a, b) if a <= b else None
 
 
 def npp_share_when_rates_match(dataset: dict, shift: float = 0.0) -> tuple[int, int] | None:
@@ -419,7 +423,7 @@ def sam_weight_reading(dataset: dict, delta: float) -> tuple[float, float, float
             return None
         th = h[0]
         se = arm["sd"] / math.sqrt(n)
-        return th - delta / 2, th + delta / 2, th, _logistic(delta ** 2 / (2 * se ** 2))
+        return th - delta / 2, th + delta / 2, th, _logistic(delta * delta / (2 * se * se))     # inf, not an error
     return None
 
 
@@ -431,8 +435,8 @@ def does_line(method_id: str, dataset: dict) -> str:
     n_h = len(dataset.get("historical") or [])
     lines = {
         "NPP": f"The data decide how much to borrow: more when the historical {q} {are} close to yours.",
-        "SAM": (f"Borrows when your {q} is close to the historical one, and leans on the history only while the gap is "
-                f"under about half the difference δ you set."),
+        "SAM": (f"Borrows when your {q} is close to the historical one; how close is set by the difference δ you set "
+                f"(it leans on the history while the gap is under roughly δ/2)."),
         "PS_SAM": ("Re-weights the external controls to resemble your controls on the covariates, then borrows like the "
                    "SAM prior."),
         "TEST_THEN_POOL": (f"Tests whether the two {_quantity(ep, True)} differ: if the test is not significant it pools all historical "
