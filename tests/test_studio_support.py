@@ -174,6 +174,21 @@ def test_cautions_and_summary_lines_lead_with_effects():
     assert sm["met"] == ("Decision rule met by PS-SAM prior (P(benefit) 0.996; diagnostic concerns unresolved); "
                          "without borrowing it is not met.")
     assert [c["method_id"] for c in sm["cautions"]] == ["PS_SAM"]
+    # the header above the table: one sentence, three tiles, cautions by short name
+    hd = S.results_header(rows, v, results, R)
+    assert hd["headline"] == "1 of 1 borrowing method meets the decision rule; without borrowing it is not met."
+    assert [(t["label"], t["value"], t["sub"]) for t in hd["tiles"]] == [
+        ("No borrowing", "+0.153", "95% CrI -0.010 to +0.309 · P(benefit) 0.967, not met"),
+        ("1 borrowing method", "+0.157", "1 of 1 meets the rule: PS-SAM"),
+        ("Full pooling", "+0.099", "P(benefit) 0.964, not met")]
+    assert [c["name"] for c in hd["cautions"]] == ["PS-SAM"]
+    yes = [dict(x, meets=True) if x["method_id"] == "NO_BORROW" else x for x in v]
+    assert S.results_header(rows, yes, results, R)["headline"] == \
+        "The decision rule is met without borrowing; the borrowing method meets it too."
+    none = [dict(x, meets=False) for x in v]
+    assert S.results_header(rows, none, results, R)["headline"] == "No analysis meets the decision rule, with or without borrowing."
+    only_fp = [dict(x, meets=x["method_id"] == "FULL_POOL") for x in v]
+    assert S.results_header(rows, only_fp, results, R)["headline"].startswith("Only full pooling meets the decision rule")
 
 
 def test_display_text_names_methods_once_and_keeps_first_definition():

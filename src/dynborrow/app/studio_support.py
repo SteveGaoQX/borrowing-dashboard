@@ -1110,6 +1110,82 @@ def summary_lines(rows: list[dict], verdict_rows: list[dict], plan: dict, result
     return out
 
 
+
+def short_name(method_id: str, register: MethodRegister | None = None) -> str:
+    """The method's short label (PSCL, PS-SAM, NPP ...) for places where the full name would crowd the line."""
+    return METHOD_INFO.get(method_id, {}).get("short") or method_name(method_id, register)
+
+
+def results_header(rows: list[dict], verdict_rows: list[dict], results: list[dict],
+                   register: MethodRegister | None = None) -> dict:
+    """The top of a comparison, kept short: one sentence on the decision rule with and without borrowing, three number
+    tiles (no borrowing; the range across the borrowing methods; full pooling) and the cautions by short name. Every
+    number is the engines' (the same rows and verdicts as the table below)."""
+    base = [r for r in rows if not r.get("base_config_id") and r["status"] == "ok" and (r.get("effect") or {}).get("point") is not None]
+    by_cfg = {v["config_id"]: v for v in verdict_rows}
+    res = {r["config_id"]: r for r in results}
+    cont = bool(rows) and rows[0]["control_quantity"] in ("mean_control", "rmst_control")
+    from .views import _decimals  # local: views imports plotly
+    width = max(((r["effect"].get("upper") or 0) - (r["effect"].get("lower") or 0) for r in base), default=0) or None
+
+    def fmt(x):
+        d = _decimals(width) if cont and width else 3
+        return f"{x:+.{d}f}"
+
+    def verdict_words(v):
+        if not v or v.get("meets") is None:
+            return None
+        how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else f"one-sided p {v['value']:.3f}"
+        return f"{how}, {'met' if v['meets'] else 'not met'}"
+
+    nb = next((r for r in base if r["method_id"] == "NO_BORROW"), None)
+    fp = next((r for r in base if r["method_id"] == "FULL_POOL"), None)
+    nb_v = by_cfg.get(nb["config_id"]) if nb else None
+    fp_v = by_cfg.get(fp["config_id"]) if fp else None
+    borrowing = [r for r in base if r["method_id"] not in ANCHORS]
+    judged = [r for r in borrowing if (by_cfg.get(r["config_id"]) or {}).get("meets") is not None]
+    meeting = [r for r in judged if by_cfg[r["config_id"]]["meets"]]
+    k, m = len(meeting), len(judged)
+    nb_meets = (nb_v or {}).get("meets")
+    methods = "borrowing method" if m == 1 else "borrowing methods"
+    if not judged and nb_meets is None:
+        headline = "No analysis could be judged against the decision rule."
+    elif nb_meets:
+        headline = ("The decision rule is met without borrowing" + (
+            ("; the borrowing method meets it too." if m == 1 else f", and by all {m} borrowing methods.") if m and k == m else
+            f"; {k} of {m} {methods} {'meets' if k == 1 else 'meet'} it too." if m else "."))
+    elif k:
+        headline = (f"{k} of {m} {methods} {'meets' if k == 1 else 'meet'} the decision rule"
+                    + ("; without borrowing it is not met." if nb_meets is False else "."))
+    elif (fp_v or {}).get("meets"):
+        headline = "Only full pooling meets the decision rule; no borrowing method does, and neither does no borrowing."
+    else:
+        headline = "No analysis meets the decision rule, with or without borrowing."
+
+    tiles = []
+    if nb:
+        e = nb["effect"]
+        ci = (f"95% {'CrI' if interval_kind(e) == 'credible' else 'CI'} {fmt(e['lower'])} to {fmt(e['upper'])}"
+              if e.get("lower") is not None and e.get("upper") is not None else None)
+        tiles.append({"label": "No borrowing", "value": fmt(e["point"]),
+                      "sub": " · ".join(x for x in (ci, verdict_words(nb_v)) if x), "tone": "good" if nb_meets else "plain"})
+    if borrowing:
+        pts = [r["effect"]["point"] for r in borrowing]
+        value = fmt(min(pts)) if len(pts) == 1 else f"{fmt(min(pts))} to {fmt(max(pts))}"
+        names = ", ".join(short_name(r["method_id"], register) for r in meeting)
+        sub = (f"{k} of {m} {'meets' if k == 1 else 'meet'} the rule" + (f": {names}" if names else "")) if m else "not judged"
+        tiles.append({"label": f"{len(borrowing)} borrowing method{'s' if len(borrowing) != 1 else ''}", "value": value,
+                      "sub": sub, "tone": "good" if k else "plain"})
+    if fp:
+        tiles.append({"label": "Full pooling", "value": fmt(fp["effect"]["point"]),
+                      "sub": verdict_words(fp_v) or "", "tone": "plain"})
+    cauts = []
+    for r in base:
+        cs = cautions(res.get(r["config_id"]), r)
+        if cs:
+            cauts.append({"method_id": r["method_id"], "name": short_name(r["method_id"], register), "items": cs})
+    return {"headline": headline, "tiles": tiles, "cautions": cauts}
+
 # ---------------------------------------------------------------------------------------------- safe Markdown
 _SAFE_MD = None
 

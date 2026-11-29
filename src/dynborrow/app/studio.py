@@ -1469,11 +1469,20 @@ def server(input, output, session):
         unit = prior_ess_unit(rows)
         rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
         caut = sm.get("cautions") or []
+        hd = S.results_header(rows, RUN["verdicts"], RUN["record"].results, REGISTER)
+        tiles = ui.div(*[ui.div(ui.div(t["label"], class_="l"), ui.div(t["value"], class_="v"),
+                                ui.div(t["sub"], class_="d") if t["sub"] else None, class_="kpi2 " + t["tone"])
+                         for t in hd["tiles"]],
+                       class_="kpis res")
         head = ui.div(
-            ui.div(ui.div(sm.get("effect") or RUN["readout"]["headline"], class_="big"),
-                   ui.div(sm.get("met") or "", class_="anchor"),
-                   ui.div(*[ui.div(ui.tags.b(c["name"] + ": "), " ".join(c["items"])) for c in caut], class_="caut") if caut else None,
-                   ui.div(f"Plan approved by {(plan.get('confirmation') or {}).get('confirmed_by', analyst())} · run {RUN['record'].run_id}", class_="rule")),
+            ui.div(ui.div(hd["headline"], class_="big"),
+                   ui.div(f"Treatment effect: {QUANTITY_LABELS.get(eq, 'effect')}", class_="rule") if hd["tiles"] else None,
+                   tiles if hd["tiles"] else None,
+                   ui.div(ui.div("Check before reporting", style="font-weight:600;margin-bottom:2px"),
+                          *[ui.div(ui.tags.b(c["name"] + ": "), " ".join(c["items"])) for c in hd["cautions"]],
+                          class_="caut") if hd["cautions"] else None,
+                   ui.div(f"Plan approved by {(plan.get('confirmation') or {}).get('confirmed_by', analyst())} · run {RUN['record'].run_id}", class_="rule"),
+                   style="min-width:0;flex:1"),
             ui.div(ui.tags.button("Explain the differences", class_="btn2 primary", onclick=js("explain_click", time.time()),
                                   disabled=(EXP.get("status") == "running") or None),
                    ui.download_button("dl_csv", "Results (CSV)", class_="btn2"),
