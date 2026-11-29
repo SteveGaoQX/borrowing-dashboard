@@ -1,0 +1,595 @@
+grid,history,n_control,method,parameter,primary,reference,budget,n_settings,n_incomplete,n_within,best_value,best_config,power_gain,power_gain_se,type1_increase_max,type1_increase_drift,type1_worst,nb_type1_increase_max
+track_s_binary_pilot,hetero3_k01,20,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.01,pp_a0_0.01,0.022,0.00715082,0.008,-0.375,0.034,0.008
+track_s_binary_pilot,hetero3_k01,20,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.036,0.00880699,0.02,-0.375,0.048,0.02
+track_s_binary_pilot,hetero3_k01,20,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.036,0.00880699,0.02,-0.375,0.048,0.02
+track_s_binary_pilot,hetero3_k01,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.016,0.00629024,0.006,-0.375,0.036,0.006
+track_s_binary_pilot,hetero3_k01,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,4,30,npp_b30,0.05,0.0105462,0.022,-0.5,0.052,0.022
+track_s_binary_pilot,hetero3_k01,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.05,0.0105462,0.022,-0.5,0.052,0.022
+track_s_binary_pilot,hetero3_k01,20,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.02,0.00687711,0.006,-0.375,0.036,0.006
+track_s_binary_pilot,hetero3_k01,20,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.074,0.0127032,0.022,-0.375,0.048,0.022
+track_s_binary_pilot,hetero3_k01,20,RMAP,robust weight w,True,no_borrow,0.05,8,0,4,0.5,rmap_w0.5,0.144,0.0164642,0.038,-0.25,0.066,0.038
+track_s_binary_pilot,hetero3_k01,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k01,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k01,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,4,0.2,sam_d0.2sd,0.186,0.0178731,0.048,-0.375,0.072,0.048
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.024,0.00741336,0.008,-0.375,0.036,0.008
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.072,0.0119128,0.018,-0.375,0.044,0.018
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.1sd,0.17,0.0177434,0.044,-0.375,0.068,0.044
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.006,0.006,0.006,-0.375,0.03,0.006
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.2sd_q0.3,0.09,0.0131204,0.024,-0.25,0.048,0.024
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.2sd,0.186,0.0178731,0.048,-0.375,0.072,0.048
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.35sd_q0.03,0.012,0.00630806,0.006,-0.375,0.034,0.006
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.062,0.0111607,0.014,-0.25,0.04,0.014
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.148,0.0161466,0.034,-0.25,0.052,0.034
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.5sd_q0.01,0.026,0.00864856,0.008,-0.375,0.034,0.008
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.5sd_q0.03,0.088,0.0129942,0.02,-0.25,0.04,0.02
+track_s_binary_pilot,hetero3_k01,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.156,0.0164885,0.038,-0.25,0.048,0.038
+track_s_binary_pilot,hetero3_k01,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,3,1,ttp_a1,0,0,0,0,0.058,0.058
+track_s_binary_pilot,hetero3_k01,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,3,1,ttp_a1,0,0,0,0,0.058,0.058
+track_s_binary_pilot,hetero3_k01,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.7,ttp_a0.7,0.168,0.0306012,0.044,-0.25,0.068,0.058
+track_s_binary_pilot,hetero3_k01,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3,0.022,0.00769092,0.01,-0.375,0.034,0.01
+track_s_binary_pilot,hetero3_k01,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2,0.06,0.0106314,0.022,-0.375,0.042,0.022
+track_s_binary_pilot,hetero3_k01,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.134,0.0155103,0.03,-0.25,0.05,0.03
+track_s_binary_pilot,hetero3_k01,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,3,3,commensurate_T3,0.01,0.0290631,0.01,-0.5,0.042,0.016
+track_s_binary_pilot,hetero3_k01,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,4,10,commensurate_T10,0.03,0.0293125,0.024,-0.5,0.056,0.026
+track_s_binary_pilot,hetero3_k01,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.03,0.0293125,0.024,-0.5,0.056,0.026
+track_s_binary_pilot,hetero3_k01,50,PP_FIXED,a0,True,no_borrow,0.01,10,0,3,0.005,pp_a0_0.005,0.012,0.00563698,0.006,-0.375,0.042,0.006
+track_s_binary_pilot,hetero3_k01,50,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.028,0.00790931,0.018,-0.5,0.054,0.018
+track_s_binary_pilot,hetero3_k01,50,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.028,0.00790931,0.018,-0.5,0.054,0.018
+track_s_binary_pilot,hetero3_k01,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,300,npp_b300,0.008,0.00692589,0.002,-0.25,0.034,0.002
+track_s_binary_pilot,hetero3_k01,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,4,30,npp_b30,0.062,0.0115142,0.024,-0.5,0.06,0.024
+track_s_binary_pilot,hetero3_k01,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.062,0.0115142,0.024,-0.5,0.06,0.024
+track_s_binary_pilot,hetero3_k01,50,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.048,0.00956949,0.01,-0.25,0.044,0.01
+track_s_binary_pilot,hetero3_k01,50,RMAP,robust weight w,True,no_borrow,0.025,8,0,2,0.9,rmap_w0.9,0.048,0.00956949,0.01,-0.25,0.044,0.01
+track_s_binary_pilot,hetero3_k01,50,RMAP,robust weight w,True,no_borrow,0.05,8,0,4,0.5,rmap_w0.5,0.166,0.0166566,0.04,-0.25,0.068,0.04
+track_s_binary_pilot,hetero3_k01,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k01,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k01,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,2,0.1,sam_d0.1sd,0.204,0.0180394,0.05,-0.25,0.078,0.05
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.06,0.0106314,0.01,-0.25,0.04,0.01
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.118,0.0144419,0.024,-0.25,0.052,0.024
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.1sd,0.204,0.0180394,0.05,-0.25,0.078,0.05
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.032,0.00837211,0.01,-0.25,0.038,0.01
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.088,0.012682,0.014,-0.25,0.042,0.014
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.146,0.0158072,0.038,-0.25,0.066,0.038
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.35sd_q0.03,0.104,0.0136653,0.022,-0.25,0.05,0.022
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.35sd_q0.1,0.154,0.0161583,0.036,-0.25,0.064,0.036
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k01,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,2,0.03,sam_d0.5sd_q0.03,0.196,0.0177708,0.05,-0.25,0.078,0.05
+track_s_binary_pilot,hetero3_k01,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,1,1,ttp_a1,0,0,0,0,0.046,0.04
+track_s_binary_pilot,hetero3_k01,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,3,0.95,ttp_a0.95,0.024,0.0302734,0.018,-0.125,0.052,0.04
+track_s_binary_pilot,hetero3_k01,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,6,0.5,ttp_a0.5,0.132,0.028736,0.048,-0.125,0.086,0.058
+track_s_binary_pilot,hetero3_k01,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,3,2,discount_scale2,0.06,0.0106314,0.008,-0.125,0.036,0.008
+track_s_binary_pilot,hetero3_k01,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,4,1.5,discount_scale1.5,0.094,0.0133673,0.02,-0.25,0.048,0.02
+track_s_binary_pilot,hetero3_k01,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,5,1,discount_scale1,0.162,0.0164941,0.042,-0.25,0.07,0.042
+track_s_binary_pilot,hetero3_k01,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,1,commensurate_T1,0.03,0.0306363,0.006,-0.375,0.038,0.01
+track_s_binary_pilot,hetero3_k01,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,1,commensurate_T1,0.03,0.0306363,0.006,-0.375,0.038,0.01
+track_s_binary_pilot,hetero3_k01,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.072,0.0301972,0.032,-0.5,0.066,0.03
+track_s_binary_pilot,hetero3_k02,20,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.005,pp_a0_0.005,0.01,0.00527785,0.002,-0.375,0.032,0.002
+track_s_binary_pilot,hetero3_k02,20,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.038,0.00944937,0.024,-0.5,0.054,0.024
+track_s_binary_pilot,hetero3_k02,20,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.038,0.00944937,0.024,-0.5,0.054,0.024
+track_s_binary_pilot,hetero3_k02,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.01,0.00527785,0.004,-0.5,0.034,0.004
+track_s_binary_pilot,hetero3_k02,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.01,0.00527785,0.004,-0.5,0.034,0.004
+track_s_binary_pilot,hetero3_k02,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.058,0.0112037,0.032,-0.5,0.062,0.032
+track_s_binary_pilot,hetero3_k02,20,RMAP,robust weight w,True,no_borrow,0.01,8,0,3,0.7,rmap_w0.7,0.07,0.0117676,0.01,-0.5,0.04,0.01
+track_s_binary_pilot,hetero3_k02,20,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.07,0.0117676,0.01,-0.5,0.04,0.01
+track_s_binary_pilot,hetero3_k02,20,RMAP,robust weight w,True,no_borrow,0.05,8,0,5,0.3,rmap_w0.3,0.138,0.0164455,0.044,-0.5,0.074,0.044
+track_s_binary_pilot,hetero3_k02,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k02,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k02,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,6,0.35,sam_d0.35sd,0.198,0.0185007,0.048,-0.375,0.076,0.048
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,4,0.3,sam_d0.1sd_q0.3,0.086,0.0128662,0.01,-0.5,0.04,0.01
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.086,0.0128662,0.01,-0.5,0.04,0.01
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.1sd,0.168,0.0176685,0.038,-0.375,0.066,0.038
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.2sd_q0.1,0.032,0.00787884,0.002,0.375,0.032,0.002
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.2sd_q0.3,0.096,0.0134882,0.012,-0.375,0.04,0.012
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.2sd,0.176,0.0179637,0.044,-0.375,0.072,0.044
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.35sd_q0.1,0.074,0.0117185,0.01,-0.375,0.038,0.01
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.35sd_q0.3,0.148,0.0158965,0.022,-0.375,0.05,0.022
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.35sd,0.198,0.0185007,0.048,-0.375,0.076,0.048
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.5sd_q0.03,0.076,0.0118629,0.01,-0.375,0.038,0.01
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.5sd_q0.1,0.146,0.0158072,0.022,-0.375,0.05,0.022
+track_s_binary_pilot,hetero3_k02,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.5sd_q0.3,0.198,0.0180622,0.044,-0.375,0.072,0.044
+track_s_binary_pilot,hetero3_k02,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,2,1,ttp_a1,0,0,0,0,0.068,0.068
+track_s_binary_pilot,hetero3_k02,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,4,0.9,ttp_a0.9,0.076,0.0301874,0.016,-0.375,0.068,0.068
+track_s_binary_pilot,hetero3_k02,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,6,0.5,ttp_a0.5,0.176,0.0305562,0.048,-0.25,0.08,0.068
+track_s_binary_pilot,hetero3_k02,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3,0.038,0.00855912,0.002,-0.25,0.03,0.002
+track_s_binary_pilot,hetero3_k02,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2,0.09,0.0128113,0.012,-0.375,0.04,0.012
+track_s_binary_pilot,hetero3_k02,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.16,0.0164115,0.03,-0.375,0.058,0.03
+track_s_binary_pilot,hetero3_k02,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,1,commensurate_T1,0.006,0.029378,0.006,-0.5,0.034,0.012
+track_s_binary_pilot,hetero3_k02,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,1,commensurate_T1,0.006,0.029378,0.006,-0.5,0.034,0.012
+track_s_binary_pilot,hetero3_k02,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.03,0.0296544,0.036,-0.5,0.064,0.034
+track_s_binary_pilot,hetero3_k02,50,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.01,pp_a0_0.01,0.012,0.00487437,0.008,-0.5,0.038,0.008
+track_s_binary_pilot,hetero3_k02,50,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.022,0.00656645,0.014,-0.5,0.042,0.014
+track_s_binary_pilot,hetero3_k02,50,PP_FIXED,a0,True,no_borrow,0.05,10,0,6,0.05,pp_a0_0.05,0.078,0.012005,0.046,-0.5,0.07,0.046
+track_s_binary_pilot,hetero3_k02,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,300,npp_b300,0.014,0.00597322,0.006,-0.5,0.034,0.006
+track_s_binary_pilot,hetero3_k02,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,4,30,npp_b30,0.052,0.00993929,0.018,-0.5,0.048,0.018
+track_s_binary_pilot,hetero3_k02,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,5,10,npp_b10,0.106,0.0137807,0.04,-0.5,0.068,0.04
+track_s_binary_pilot,hetero3_k02,50,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.022,0.00715082,0.006,-0.375,0.042,0.006
+track_s_binary_pilot,hetero3_k02,50,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.068,0.0112697,0.018,-0.375,0.052,0.018
+track_s_binary_pilot,hetero3_k02,50,RMAP,robust weight w,True,no_borrow,0.05,8,0,6,0.2,rmap_w0.2,0.162,0.0164941,0.042,-0.375,0.076,0.042
+track_s_binary_pilot,hetero3_k02,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k02,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k02,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,3,0.15,sam_d0.15sd,0.202,0.0179733,0.044,-0.25,0.082,0.044
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.04,0.00877234,0.01,-0.375,0.044,0.01
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.108,0.0138945,0.02,-0.375,0.054,0.02
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.1sd,0.2,0.0179065,0.044,-0.25,0.082,0.044
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.016,0.00689806,0.004,-0.5,0.038,0.004
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.2sd_q0.3,0.13,0.015055,0.022,-0.25,0.06,0.022
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.13,0.015055,0.022,-0.25,0.06,0.022
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.35sd_q0.01,0.032,0.00883789,0.006,-0.25,0.044,0.006
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.35sd_q0.03,0.09,0.0131204,0.016,-0.25,0.054,0.016
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.35sd_q0.1,0.146,0.0158072,0.026,-0.25,0.064,0.026
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k02,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,2,0.03,sam_d0.5sd_q0.03,0.186,0.0174188,0.048,-0.25,0.086,0.048
+track_s_binary_pilot,hetero3_k02,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,3,0.9,ttp_a0.9,0.048,0.0307225,0.01,-0.25,0.052,0.03
+track_s_binary_pilot,hetero3_k02,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,4,0.8,ttp_a0.8,0.07,0.0305055,0.018,-0.25,0.06,0.03
+track_s_binary_pilot,hetero3_k02,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.7,ttp_a0.7,0.118,0.0299144,0.034,-0.25,0.076,0.038
+track_s_binary_pilot,hetero3_k02,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,3,2,discount_scale2,0.042,0.0089796,0.008,-0.375,0.042,0.008
+track_s_binary_pilot,hetero3_k02,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,4,1.5,discount_scale1.5,0.09,0.0128113,0.018,-0.375,0.052,0.018
+track_s_binary_pilot,hetero3_k02,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,5,1,discount_scale1,0.154,0.0161583,0.03,-0.25,0.068,0.03
+track_s_binary_pilot,hetero3_k02,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,3,3,commensurate_T3,0.022,0.0311326,0.002,-0.125,0.04,0.008
+track_s_binary_pilot,hetero3_k02,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,4,10,commensurate_T10,0.054,0.0308974,0.018,-0.375,0.054,0.02
+track_s_binary_pilot,hetero3_k02,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,5,30,commensurate_T30,0.106,0.0303677,0.044,-0.5,0.076,0.052
+track_s_binary_pilot,hetero3_k03,20,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.002,pp_a0_0.002,0.002,0.00447572,0.004,-0.5,0.032,0.004
+track_s_binary_pilot,hetero3_k03,20,PP_FIXED,a0,True,no_borrow,0.025,10,0,4,0.002,pp_a0_0.002,0.002,0.00447572,0.004,-0.5,0.032,0.004
+track_s_binary_pilot,hetero3_k03,20,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.02,0.00890835,0.026,-0.5,0.046,0.026
+track_s_binary_pilot,hetero3_k03,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,300,npp_b300,0.002,0.00529605,0.004,-0.5,0.032,0.004
+track_s_binary_pilot,hetero3_k03,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,300,npp_b300,0.002,0.00529605,0.004,-0.5,0.032,0.004
+track_s_binary_pilot,hetero3_k03,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.022,0.00996145,0.032,-0.5,0.054,0.032
+track_s_binary_pilot,hetero3_k03,20,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.004,0.00632836,0.008,-0.5,0.036,0.008
+track_s_binary_pilot,hetero3_k03,20,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.04,0.0118778,0.022,-0.5,0.044,0.022
+track_s_binary_pilot,hetero3_k03,20,RMAP,robust weight w,True,no_borrow,0.05,8,0,4,0.5,rmap_w0.5,0.082,0.0154606,0.04,-0.5,0.062,0.04
+track_s_binary_pilot,hetero3_k03,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k03,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k03,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,5,0.25,sam_d0.25sd,0.168,0.0183364,0.048,-0.375,0.078,0.048
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.006,0.00663446,0.008,-0.5,0.036,0.008
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.048,0.0114741,0.02,-0.5,0.048,0.02
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.1sd,0.136,0.0179904,0.05,-0.375,0.08,0.05
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.006,0.00528999,0.004,-0.5,0.034,0.004
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.2sd_q0.3,0.058,0.0118977,0.018,-0.5,0.048,0.018
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.2sd,0.15,0.0178785,0.05,-0.375,0.08,0.05
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.35sd_q0.03,0.008,0.00565118,0.008,-0.5,0.036,0.008
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.042,0.00983185,0.014,-0.25,0.046,0.014
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.114,0.0153126,0.032,-0.375,0.062,0.032
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.5sd_q0.01,0.022,0.00769092,0.01,-0.5,0.038,0.01
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.5sd_q0.03,0.054,0.0112437,0.016,-0.5,0.046,0.016
+track_s_binary_pilot,hetero3_k03,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.5sd_q0.3,0.18,0.0178841,0.046,-0.375,0.076,0.046
+track_s_binary_pilot,hetero3_k03,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,1,1,ttp_a1,0,0,0,0,0.066,0.062
+track_s_binary_pilot,hetero3_k03,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,5,0.95,ttp_a0.95,0.082,0.0301138,0.016,-0.25,0.066,0.062
+track_s_binary_pilot,hetero3_k03,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.95,ttp_a0.95,0.082,0.0301138,0.016,-0.25,0.066,0.062
+track_s_binary_pilot,hetero3_k03,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3,0.018,0.00771174,0.008,-0.5,0.038,0.008
+track_s_binary_pilot,hetero3_k03,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2,0.062,0.0115142,0.016,-0.5,0.046,0.016
+track_s_binary_pilot,hetero3_k03,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.1,0.014014,0.028,-0.25,0.06,0.028
+track_s_binary_pilot,hetero3_k03,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,0.3,commensurate_T0.3,0,0.0289828,0,-0.125,0.048,0.036
+track_s_binary_pilot,hetero3_k03,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,0.3,commensurate_T0.3,0,0.0289828,0,-0.125,0.048,0.036
+track_s_binary_pilot,hetero3_k03,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.016,0.029194,0.03,-0.5,0.054,0.034
+track_s_binary_pilot,hetero3_k03,50,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.01,pp_a0_0.01,0.02,0.00626726,0.008,-0.5,0.04,0.008
+track_s_binary_pilot,hetero3_k03,50,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.044,0.00918132,0.016,-0.5,0.044,0.016
+track_s_binary_pilot,hetero3_k03,50,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.044,0.00918132,0.016,-0.5,0.044,0.016
+track_s_binary_pilot,hetero3_k03,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.026,0.00712387,0.006,-0.5,0.04,0.006
+track_s_binary_pilot,hetero3_k03,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,4,30,npp_b30,0.064,0.0109566,0.022,-0.5,0.048,0.022
+track_s_binary_pilot,hetero3_k03,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,5,10,npp_b10,0.128,0.0149559,0.046,-0.5,0.076,0.046
+track_s_binary_pilot,hetero3_k03,50,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.054,0.0101179,0.004,-0.375,0.04,0.004
+track_s_binary_pilot,hetero3_k03,50,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.116,0.0143352,0.014,-0.25,0.054,0.014
+track_s_binary_pilot,hetero3_k03,50,RMAP,robust weight w,True,no_borrow,0.05,8,0,4,0.5,rmap_w0.5,0.17,0.0168156,0.034,-0.25,0.074,0.034
+track_s_binary_pilot,hetero3_k03,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k03,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k03,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.06,0.0106314,0.004,-0.125,0.04,0.004
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.12,0.0145473,0.016,-0.25,0.056,0.016
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.12,0.0145473,0.016,-0.25,0.056,0.016
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.2sd_q0.1,0.082,0.0122823,0.01,-0.125,0.046,0.01
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.082,0.0122823,0.01,-0.125,0.046,0.01
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.142,0.0156256,0.034,-0.25,0.074,0.034
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.35sd_q0.01,0.054,0.0101179,0.006,-0.125,0.04,0.006
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.35sd_q0.03,0.094,0.013064,0.018,-0.25,0.058,0.018
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.35sd_q0.1,0.158,0.016328,0.044,-0.25,0.084,0.044
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+track_s_binary_pilot,hetero3_k03,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,1,0.01,sam_d0.5sd_q0.01,0.156,0.0162436,0.044,-0.25,0.084,0.044
+track_s_binary_pilot,hetero3_k03,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,4,0.95,ttp_a0.95,0.024,0.0308099,0.008,-0.25,0.052,0.03
+track_s_binary_pilot,hetero3_k03,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,4,0.95,ttp_a0.95,0.024,0.0308099,0.008,-0.25,0.052,0.03
+track_s_binary_pilot,hetero3_k03,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.7,ttp_a0.7,0.096,0.0300528,0.04,-0.25,0.08,0.04
+track_s_binary_pilot,hetero3_k03,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,3,2,discount_scale2,0.054,0.0101179,0.008,-0.375,0.044,0.008
+track_s_binary_pilot,hetero3_k03,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,4,1.5,discount_scale1.5,0.096,0.0131877,0.014,-0.25,0.054,0.014
+track_s_binary_pilot,hetero3_k03,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,5,1,discount_scale1,0.164,0.0165758,0.044,-0.25,0.084,0.044
+track_s_binary_pilot,hetero3_k03,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,1,commensurate_T1,0,0.0310589,0.004,-0.5,0.038,0.004
+track_s_binary_pilot,hetero3_k03,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,3,commensurate_T3,0.034,0.0308149,0.012,-0.5,0.044,0.008
+track_s_binary_pilot,hetero3_k03,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.062,0.0305558,0.032,-0.5,0.054,0.026
+track_s_binary_pilot,homog3_k01,20,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.01,pp_a0_0.01,0.022,0.00769092,0.01,-0.375,0.036,0.01
+track_s_binary_pilot,homog3_k01,20,PP_FIXED,a0,True,no_borrow,0.025,10,0,4,0.01,pp_a0_0.01,0.022,0.00769092,0.01,-0.375,0.036,0.01
+track_s_binary_pilot,homog3_k01,20,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.032,0.0101072,0.032,-0.5,0.058,0.032
+track_s_binary_pilot,homog3_k01,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,300,npp_b300,0.006,0.006,0.006,-0.375,0.032,0.006
+track_s_binary_pilot,homog3_k01,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.018,0.00659082,0.012,-0.5,0.038,0.012
+track_s_binary_pilot,homog3_k01,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.04,0.0111826,0.036,-0.5,0.062,0.036
+track_s_binary_pilot,homog3_k01,20,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.02,0.00687711,0.004,-0.375,0.03,0.004
+track_s_binary_pilot,homog3_k01,20,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.056,0.0124111,0.024,-0.375,0.05,0.024
+track_s_binary_pilot,homog3_k01,20,RMAP,robust weight w,True,no_borrow,0.05,8,0,4,0.5,rmap_w0.5,0.086,0.0143394,0.044,-0.5,0.07,0.044
+track_s_binary_pilot,homog3_k01,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k01,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k01,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,5,0.25,sam_d0.25sd,0.15,0.0171928,0.05,-0.375,0.076,0.05
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.01,sam_d0.1sd_q0.01,0.012,0.00563698,0.002,0.125,0.028,0.002
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.064,0.012004,0.022,-0.5,0.048,0.022
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.1sd,0.124,0.0165468,0.048,-0.375,0.074,0.048
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.2sd_q0.1,0.022,0.00715082,0.008,-0.375,0.034,0.008
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.2sd_q0.3,0.064,0.012004,0.02,-0.375,0.046,0.02
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.2sd,0.136,0.0166,0.048,-0.375,0.074,0.048
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.35sd_q0.03,0.014,0.00525959,0.008,-0.375,0.034,0.008
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.052,0.00993929,0.012,-0.375,0.038,0.012
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.11,0.0142902,0.034,-0.375,0.06,0.034
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.5sd_q0.01,0.024,0.00741336,0.008,-0.375,0.034,0.008
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.5sd_q0.03,0.058,0.0104638,0.012,-0.25,0.038,0.012
+track_s_binary_pilot,homog3_k01,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.114,0.0142272,0.03,-0.375,0.056,0.03
+track_s_binary_pilot,homog3_k01,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,3,1,ttp_a1,0,0,0,0,0.074,0.074
+track_s_binary_pilot,homog3_k01,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,3,1,ttp_a1,0,0,0,0,0.074,0.074
+track_s_binary_pilot,homog3_k01,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,4,0.8,ttp_a0.8,0.094,0.0296128,0.038,-0.25,0.074,0.074
+track_s_binary_pilot,homog3_k01,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3,0.028,0.00738519,0.006,-0.375,0.032,0.006
+track_s_binary_pilot,homog3_k01,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2,0.06,0.0106314,0.024,-0.375,0.05,0.024
+track_s_binary_pilot,homog3_k01,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.112,0.0141177,0.034,-0.25,0.06,0.034
+track_s_binary_pilot,homog3_k01,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,1,0.3,commensurate_T0.3,0.008,0.0282707,0.006,-0.5,0.05,0.05
+track_s_binary_pilot,homog3_k01,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,3,commensurate_T3,0.012,0.0283323,0.016,-0.5,0.042,0.016
+track_s_binary_pilot,homog3_k01,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.028,0.0285663,0.046,-0.5,0.072,0.046
+track_s_binary_pilot,homog3_k01,50,PP_FIXED,a0,True,no_borrow,0.01,10,0,3,0.005,pp_a0_0.005,0.014,0.00719107,0.002,-0.375,0.034,0.002
+track_s_binary_pilot,homog3_k01,50,PP_FIXED,a0,True,no_borrow,0.025,10,0,4,0.01,pp_a0_0.01,0.022,0.00715082,0.016,-0.5,0.044,0.016
+track_s_binary_pilot,homog3_k01,50,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.04,0.00921791,0.028,-0.5,0.056,0.028
+track_s_binary_pilot,homog3_k01,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,300,npp_b300,0.01,0.00824232,0.004,-0.5,0.034,0.004
+track_s_binary_pilot,homog3_k01,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.03,0.00862257,0.012,-0.5,0.04,0.012
+track_s_binary_pilot,homog3_k01,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.056,0.010675,0.036,-0.5,0.064,0.036
+track_s_binary_pilot,homog3_k01,50,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.046,0.00979591,0.008,-0.375,0.04,0.008
+track_s_binary_pilot,homog3_k01,50,RMAP,robust weight w,True,no_borrow,0.025,8,0,2,0.9,rmap_w0.9,0.046,0.00979591,0.008,-0.375,0.04,0.008
+track_s_binary_pilot,homog3_k01,50,RMAP,robust weight w,True,no_borrow,0.05,8,0,4,0.5,rmap_w0.5,0.162,0.0164941,0.044,-0.375,0.076,0.044
+track_s_binary_pilot,homog3_k01,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k01,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k01,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,4,0.2,sam_d0.2sd,0.214,0.0183598,0.048,-0.375,0.08,0.048
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.064,0.0113165,0.004,-0.25,0.038,0.004
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.13,0.015055,0.02,-0.375,0.052,0.02
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.1sd,0.206,0.0181048,0.05,-0.375,0.082,0.05
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.2sd_q0.1,0.086,0.0128662,0.008,-0.375,0.04,0.008
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.2sd_q0.3,0.146,0.0158072,0.024,-0.25,0.058,0.024
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.2sd,0.214,0.0183598,0.048,-0.375,0.08,0.048
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.35sd_q0.01,0.058,0.0112037,0.006,-0.25,0.04,0.006
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.35sd_q0.03,0.114,0.0145062,0.012,-0.25,0.046,0.012
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.198,0.017839,0.044,-0.25,0.078,0.044
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k01,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,2,0.03,sam_d0.5sd_q0.03,0.188,0.0177183,0.042,-0.25,0.076,0.042
+track_s_binary_pilot,homog3_k01,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,3,1,ttp_a1,0,0,0,0,0.038,0.018
+track_s_binary_pilot,homog3_k01,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,5,0.8,ttp_a0.8,0.072,0.0302351,0.018,-0.25,0.054,0.02
+track_s_binary_pilot,homog3_k01,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,6,0.5,ttp_a0.5,0.134,0.0293654,0.046,-0.25,0.082,0.048
+track_s_binary_pilot,homog3_k01,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,4,1.5,discount_scale1.5,0.108,0.0138945,0.01,-0.25,0.044,0.01
+track_s_binary_pilot,homog3_k01,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,4,1.5,discount_scale1.5,0.108,0.0138945,0.01,-0.25,0.044,0.01
+track_s_binary_pilot,homog3_k01,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,5,1,discount_scale1,0.166,0.0166566,0.032,-0.25,0.066,0.032
+track_s_binary_pilot,homog3_k01,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,1,commensurate_T1,0.008,0.0309029,0.008,-0.5,0.038,0.008
+track_s_binary_pilot,homog3_k01,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,1,commensurate_T1,0.008,0.0309029,0.008,-0.5,0.038,0.008
+track_s_binary_pilot,homog3_k01,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.048,0.0305646,0.04,-0.5,0.068,0.04
+track_s_binary_pilot,homog3_k02,20,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.005,pp_a0_0.005,0.002,0.00447572,0.004,-0.25,0.03,0.004
+track_s_binary_pilot,homog3_k02,20,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.014,0.00772835,0.014,-0.5,0.044,0.014
+track_s_binary_pilot,homog3_k02,20,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.014,0.00772835,0.014,-0.5,0.044,0.014
+track_s_binary_pilot,homog3_k02,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.008,0.00398796,0.006,-0.25,0.034,0.006
+track_s_binary_pilot,homog3_k02,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,4,30,npp_b30,0.02,0.00890835,0.016,-0.375,0.042,0.016
+track_s_binary_pilot,homog3_k02,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.02,0.00890835,0.016,-0.375,0.042,0.016
+track_s_binary_pilot,homog3_k02,20,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.008,0.00489079,0.008,-0.25,0.03,0.008
+track_s_binary_pilot,homog3_k02,20,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.052,0.0103347,0.016,-0.375,0.038,0.016
+track_s_binary_pilot,homog3_k02,20,RMAP,robust weight w,True,no_borrow,0.05,8,0,4,0.5,rmap_w0.5,0.106,0.0143506,0.04,-0.375,0.058,0.04
+track_s_binary_pilot,homog3_k02,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k02,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k02,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,2,0.05,sam_d0.05sd,0.14,0.016041,0.048,-0.375,0.066,0.048
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.006,0.00528999,0.01,-0.25,0.03,0.01
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.046,0.00937784,0.022,-0.25,0.04,0.022
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.1sd,0.14,0.0157892,0.05,-0.375,0.068,0.05
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.2sd_q0.1,0.01,0.00527785,0.01,-0.375,0.03,0.01
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.2sd_q0.3,0.066,0.0111146,0.024,-0.375,0.042,0.024
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.066,0.0111146,0.024,-0.375,0.042,0.024
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.35sd_q0.03,0.012,0.00563698,0.008,-0.25,0.028,0.008
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.028,0.00790931,0.016,-0.25,0.032,0.016
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.11,0.0140069,0.034,-0.25,0.05,0.034
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.5sd_q0.01,0.012,0.00563698,0.004,-0.25,0.028,0.004
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.5sd_q0.03,0.04,0.00877234,0.016,-0.25,0.034,0.016
+track_s_binary_pilot,homog3_k02,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.122,0.0146513,0.034,-0.25,0.048,0.034
+track_s_binary_pilot,homog3_k02,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,3,1,ttp_a1,0,0,0,0,0.072,0.072
+track_s_binary_pilot,homog3_k02,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,4,0.8,ttp_a0.8,0.058,0.0305961,0.022,-0.25,0.072,0.072
+track_s_binary_pilot,homog3_k02,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,4,0.8,ttp_a0.8,0.058,0.0305961,0.022,-0.25,0.072,0.072
+track_s_binary_pilot,homog3_k02,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3,0.008,0.00565118,0.006,-0.25,0.03,0.006
+track_s_binary_pilot,homog3_k02,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,2,3,discount_scale3,0.008,0.00565118,0.006,-0.25,0.03,0.006
+track_s_binary_pilot,homog3_k02,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.116,0.0148839,0.04,-0.375,0.058,0.04
+track_s_binary_pilot,homog3_k02,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,3,1,commensurate_T1,0.006,0.029761,0.004,-0.25,0.032,0.012
+track_s_binary_pilot,homog3_k02,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,4,10,commensurate_T10,0.02,0.0299103,0.02,-0.375,0.052,0.022
+track_s_binary_pilot,homog3_k02,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.02,0.0299103,0.02,-0.375,0.052,0.022
+track_s_binary_pilot,homog3_k02,50,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.01,pp_a0_0.01,0.01,0.00445418,0.01,-0.5,0.036,0.01
+track_s_binary_pilot,homog3_k02,50,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.022,0.00715082,0.014,-0.5,0.04,0.014
+track_s_binary_pilot,homog3_k02,50,PP_FIXED,a0,True,no_borrow,0.05,10,0,6,0.05,pp_a0_0.05,0.058,0.0104638,0.038,-0.5,0.064,0.038
+track_s_binary_pilot,homog3_k02,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.01,0.00527785,0.006,-0.375,0.032,0.006
+track_s_binary_pilot,homog3_k02,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,4,30,npp_b30,0.034,0.00859277,0.014,-0.375,0.038,0.014
+track_s_binary_pilot,homog3_k02,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,5,10,npp_b10,0.096,0.0131877,0.046,-0.375,0.068,0.046
+track_s_binary_pilot,homog3_k02,50,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.03,0.00763653,0.008,-0.375,0.032,0.008
+track_s_binary_pilot,homog3_k02,50,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.094,0.013064,0.024,-0.375,0.046,0.024
+track_s_binary_pilot,homog3_k02,50,RMAP,robust weight w,True,no_borrow,0.05,8,0,4,0.5,rmap_w0.5,0.14,0.0155333,0.032,-0.375,0.056,0.032
+track_s_binary_pilot,homog3_k02,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k02,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k02,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.034,0.00811293,0.008,-0.25,0.034,0.008
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.114,0.0142272,0.012,-0.125,0.038,0.012
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.114,0.0142272,0.012,-0.125,0.038,0.012
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.016,0.00561704,0.006,-0.375,0.03,0.006
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.2sd_q0.3,0.136,0.0153453,0.024,-0.125,0.046,0.024
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.136,0.0153453,0.024,-0.125,0.046,0.024
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.35sd_q0.01,0.032,0.00787884,0.01,-0.25,0.036,0.01
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.35sd_q0.03,0.09,0.0128113,0.014,-0.125,0.04,0.014
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.35sd_q0.1,0.144,0.0157169,0.036,-0.125,0.058,0.036
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k02,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,1,0.01,sam_d0.5sd_q0.01,0.138,0.0154398,0.044,-0.125,0.066,0.044
+track_s_binary_pilot,homog3_k02,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,1,1,ttp_a1,0,0,0,0,0.038,0.028
+track_s_binary_pilot,homog3_k02,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,4,0.95,ttp_a0.95,0.036,0.0302615,0.02,-0.125,0.046,0.028
+track_s_binary_pilot,homog3_k02,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.7,ttp_a0.7,0.116,0.029174,0.05,-0.125,0.076,0.054
+track_s_binary_pilot,homog3_k02,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,3,2,discount_scale2,0.028,0.00738519,0.01,-0.25,0.036,0.01
+track_s_binary_pilot,homog3_k02,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,4,1.5,discount_scale1.5,0.086,0.0128662,0.016,-0.25,0.042,0.016
+track_s_binary_pilot,homog3_k02,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,5,1,discount_scale1,0.148,0.0158965,0.04,-0.125,0.064,0.04
+track_s_binary_pilot,homog3_k02,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,1,commensurate_T1,0.014,0.0306796,0.006,-0.25,0.032,0.008
+track_s_binary_pilot,homog3_k02,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,4,10,commensurate_T10,0.044,0.0303987,0.024,-0.5,0.048,0.022
+track_s_binary_pilot,homog3_k02,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,5,30,commensurate_T30,0.094,0.0297906,0.046,-0.375,0.07,0.048
+track_s_binary_pilot,homog3_k03,20,PP_FIXED,a0,True,no_borrow,0.01,10,0,3,0.005,pp_a0_0.005,0.006,0.00345715,0.006,-0.375,0.046,0.006
+track_s_binary_pilot,homog3_k03,20,PP_FIXED,a0,True,no_borrow,0.025,10,0,4,0.01,pp_a0_0.01,0.012,0.00487437,0.012,-0.5,0.052,0.012
+track_s_binary_pilot,homog3_k03,20,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.022,0.00715082,0.032,-0.5,0.072,0.032
+track_s_binary_pilot,homog3_k03,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.008,0.00398796,0.01,-0.5,0.05,0.01
+track_s_binary_pilot,homog3_k03,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.008,0.00398796,0.01,-0.5,0.05,0.01
+track_s_binary_pilot,homog3_k03,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.03,0.00862257,0.036,-0.5,0.076,0.036
+track_s_binary_pilot,homog3_k03,20,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.014,0.00525959,0.01,-0.5,0.05,0.01
+track_s_binary_pilot,homog3_k03,20,RMAP,robust weight w,True,no_borrow,0.025,8,0,2,0.9,rmap_w0.9,0.014,0.00525959,0.01,-0.5,0.05,0.01
+track_s_binary_pilot,homog3_k03,20,RMAP,robust weight w,True,no_borrow,0.05,8,0,4,0.5,rmap_w0.5,0.098,0.0138989,0.048,-0.5,0.088,0.048
+track_s_binary_pilot,homog3_k03,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k03,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k03,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.008,0.00398796,0.006,-0.5,0.046,0.006
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.02,0.00626726,0.012,-0.5,0.052,0.012
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.06,0.0106314,0.028,-0.5,0.068,0.028
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.008,0.00398796,0.006,-0.375,0.046,0.006
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.022,0.00656645,0.018,-0.5,0.058,0.018
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.068,0.0112697,0.03,-0.5,0.07,0.03
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.35sd_q0.03,0.014,0.00525959,0.01,-0.375,0.048,0.01
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.048,0.00956949,0.024,-0.5,0.064,0.024
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.102,0.0135484,0.036,-0.5,0.076,0.036
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.5sd_q0.03,0.052,0.00993929,0.022,-0.25,0.06,0.022
+track_s_binary_pilot,homog3_k03,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.12,0.0145473,0.036,-0.5,0.076,0.036
+track_s_binary_pilot,homog3_k03,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,3,1,ttp_a1,0,0,0,0,0.08,0.076
+track_s_binary_pilot,homog3_k03,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,4,0.8,ttp_a0.8,0.068,0.030425,0.018,-0.25,0.08,0.076
+track_s_binary_pilot,homog3_k03,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,4,0.8,ttp_a0.8,0.068,0.030425,0.018,-0.25,0.08,0.076
+track_s_binary_pilot,homog3_k03,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,1,5,discount_scale5,0.006,0.00345715,0.006,-0.375,0.042,0.006
+track_s_binary_pilot,homog3_k03,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,2,3,discount_scale3,0.024,0.00741336,0.014,-0.25,0.054,0.014
+track_s_binary_pilot,homog3_k03,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.11,0.0140069,0.042,-0.375,0.078,0.042
+track_s_binary_pilot,homog3_k03,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,1,commensurate_T1,0.012,0.029451,0.006,-0.125,0.052,0.014
+track_s_binary_pilot,homog3_k03,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,3,commensurate_T3,0.024,0.0295892,0.018,-0.5,0.066,0.026
+track_s_binary_pilot,homog3_k03,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.034,0.0296965,0.04,-0.5,0.088,0.048
+track_s_binary_pilot,homog3_k03,50,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.01,pp_a0_0.01,0.022,0.00715082,0.008,-0.5,0.038,0.008
+track_s_binary_pilot,homog3_k03,50,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.04,0.00877234,0.016,-0.375,0.042,0.016
+track_s_binary_pilot,homog3_k03,50,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.04,0.00877234,0.016,-0.375,0.042,0.016
+track_s_binary_pilot,homog3_k03,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,300,npp_b300,0.01,0.00720443,0.004,-0.5,0.034,0.004
+track_s_binary_pilot,homog3_k03,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,4,30,npp_b30,0.066,0.0111146,0.02,-0.375,0.05,0.02
+track_s_binary_pilot,homog3_k03,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,5,10,npp_b10,0.14,0.0155333,0.046,-0.5,0.076,0.046
+track_s_binary_pilot,homog3_k03,50,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.068,0.0112697,0.008,-0.25,0.032,0.008
+track_s_binary_pilot,homog3_k03,50,RMAP,robust weight w,True,no_borrow,0.025,8,0,2,0.9,rmap_w0.9,0.068,0.0112697,0.008,-0.25,0.032,0.008
+track_s_binary_pilot,homog3_k03,50,RMAP,robust weight w,True,no_borrow,0.05,8,0,3,0.7,rmap_w0.7,0.142,0.0156256,0.028,-0.375,0.046,0.028
+track_s_binary_pilot,homog3_k03,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k03,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k03,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.028,0.00738519,0.006,-0.25,0.028,0.006
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.086,0.0125508,0.014,-0.25,0.034,0.014
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.15,0.0159847,0.032,-0.25,0.052,0.032
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.048,0.00956949,0.008,-0.25,0.028,0.008
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.106,0.0137807,0.018,-0.25,0.038,0.018
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.168,0.0167366,0.044,-0.25,0.064,0.044
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.35sd_q0.01,0.074,0.0117185,0.01,-0.125,0.028,0.01
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,1,0.01,sam_d0.35sd_q0.01,0.074,0.0117185,0.01,-0.125,0.028,0.01
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.35sd_q0.1,0.182,0.0172728,0.042,-0.25,0.062,0.042
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+track_s_binary_pilot,homog3_k03,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,1,0.01,sam_d0.5sd_q0.01,0.184,0.0173462,0.042,-0.25,0.062,0.042
+track_s_binary_pilot,homog3_k03,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,1,1,ttp_a1,0,0,0,0,0.044,0.034
+track_s_binary_pilot,homog3_k03,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,4,0.95,ttp_a0.95,0.042,0.0309935,0.022,-0.25,0.044,0.034
+track_s_binary_pilot,homog3_k03,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.7,ttp_a0.7,0.13,0.0300595,0.036,-0.125,0.058,0.042
+track_s_binary_pilot,homog3_k03,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3,0.024,0.00685141,0.004,-0.25,0.03,0.004
+track_s_binary_pilot,homog3_k03,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2,0.078,0.012005,0.016,-0.25,0.036,0.016
+track_s_binary_pilot,homog3_k03,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.124,0.0147541,0.028,-0.25,0.048,0.028
+track_s_binary_pilot,homog3_k03,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,0.3,commensurate_T0.3,0.008,0.0312144,0.004,-0.375,0.032,0.018
+track_s_binary_pilot,homog3_k03,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,3,commensurate_T3,0.01,0.0312035,0.014,-0.375,0.04,0.014
+track_s_binary_pilot,homog3_k03,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.068,0.030773,0.028,-0.5,0.056,0.026
+track_s_binary_pilot,single1_k01,20,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.01,pp_a0_0.01,0.014,0.00597322,0.008,-0.375,0.028,0.008
+track_s_binary_pilot,single1_k01,20,PP_FIXED,a0,True,no_borrow,0.025,10,0,4,0.01,pp_a0_0.01,0.014,0.00597322,0.008,-0.375,0.028,0.008
+track_s_binary_pilot,single1_k01,20,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.028,0.00738519,0.028,-0.5,0.048,0.028
+track_s_binary_pilot,single1_k01,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.022,0.00656645,0.01,-0.5,0.03,0.01
+track_s_binary_pilot,single1_k01,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.022,0.00656645,0.01,-0.5,0.03,0.01
+track_s_binary_pilot,single1_k01,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.044,0.00960795,0.034,-0.5,0.054,0.034
+track_s_binary_pilot,single1_k01,20,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.012,0.00487437,0.006,-0.375,0.024,0.006
+track_s_binary_pilot,single1_k01,20,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.05,0.00975656,0.024,-0.5,0.044,0.024
+track_s_binary_pilot,single1_k01,20,RMAP,robust weight w,True,no_borrow,0.05,8,0,5,0.3,rmap_w0.3,0.108,0.0141801,0.042,-0.5,0.062,0.042
+track_s_binary_pilot,single1_k01,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k01,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k01,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.016,0.00561704,0.008,-0.375,0.026,0.008
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.072,0.0115715,0.024,-0.5,0.044,0.024
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.072,0.0115715,0.024,-0.5,0.044,0.024
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.2sd_q0.1,0.032,0.00787884,0.01,-0.375,0.03,0.01
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.032,0.00787884,0.01,-0.375,0.03,0.01
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.082,0.0122823,0.026,-0.5,0.046,0.026
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.35sd_q0.03,0.014,0.00597322,0.008,-0.5,0.028,0.008
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.056,0.0102927,0.016,-0.375,0.034,0.016
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.126,0.0148556,0.04,-0.25,0.056,0.04
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.5sd_q0.01,0.032,0.00837211,0.008,-0.25,0.024,0.008
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.5sd_q0.03,0.072,0.0115715,0.018,-0.25,0.034,0.018
+track_s_binary_pilot,single1_k01,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.134,0.0152497,0.036,-0.375,0.054,0.036
+track_s_binary_pilot,single1_k01,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,2,1,ttp_a1,0,0,0,0,0.064,0.064
+track_s_binary_pilot,single1_k01,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,2,1,ttp_a1,0,0,0,0,0.064,0.064
+track_s_binary_pilot,single1_k01,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.9,ttp_a0.9,0.084,0.029842,0.032,-0.25,0.064,0.064
+track_s_binary_pilot,single1_k01,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3,0.024,0.00685141,0.01,-0.375,0.03,0.01
+track_s_binary_pilot,single1_k01,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2,0.076,0.0118629,0.022,-0.5,0.042,0.022
+track_s_binary_pilot,single1_k01,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.116,0.0143352,0.04,-0.25,0.056,0.04
+track_s_binary_pilot,single1_k01,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,1,commensurate_T1,0.012,0.028637,0.004,-0.5,0.032,0.018
+track_s_binary_pilot,single1_k01,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,3,commensurate_T3,0.016,0.028694,0.016,-0.5,0.044,0.024
+track_s_binary_pilot,single1_k01,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.042,0.0290345,0.03,-0.5,0.058,0.038
+track_s_binary_pilot,single1_k01,50,PP_FIXED,a0,True,no_borrow,0.01,10,0,3,0.005,pp_a0_0.005,0.014,0.00597322,0.006,-0.5,0.036,0.006
+track_s_binary_pilot,single1_k01,50,PP_FIXED,a0,True,no_borrow,0.025,10,0,4,0.01,pp_a0_0.01,0.016,0.00561704,0.014,-0.5,0.044,0.014
+track_s_binary_pilot,single1_k01,50,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.034,0.00859277,0.028,-0.5,0.058,0.028
+track_s_binary_pilot,single1_k01,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,1000,npp_b1000,-0.002,0.00775321,0.006,-0.125,0.036,0.006
+track_s_binary_pilot,single1_k01,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.012,0.00630806,0.012,-0.5,0.042,0.012
+track_s_binary_pilot,single1_k01,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.056,0.0110441,0.032,-0.5,0.062,0.032
+track_s_binary_pilot,single1_k01,50,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.028,0.00738519,0.008,-0.125,0.036,0.008
+track_s_binary_pilot,single1_k01,50,RMAP,robust weight w,True,no_borrow,0.025,8,0,4,0.5,rmap_w0.5,0.108,0.0138945,0.024,-0.375,0.056,0.024
+track_s_binary_pilot,single1_k01,50,RMAP,robust weight w,True,no_borrow,0.05,8,0,7,0.1,rmap_w0.1,0.15,0.0159847,0.048,-0.5,0.078,0.048
+track_s_binary_pilot,single1_k01,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k01,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k01,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,3,0.05,sam_d0.05sd,0.202,0.0179733,0.046,-0.25,0.076,0.046
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.054,0.0101179,0.01,-0.25,0.04,0.01
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.11,0.0140069,0.02,-0.25,0.05,0.02
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,5,1,sam_d0.1sd,0.196,0.0177708,0.048,-0.25,0.078,0.048
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.036,0.00833949,0.008,-0.125,0.034,0.008
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.074,0.0117185,0.012,-0.25,0.042,0.012
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.142,0.0156256,0.026,-0.25,0.056,0.026
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.35sd_q0.03,0.096,0.0131877,0.016,-0.25,0.046,0.016
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.35sd_q0.1,0.156,0.0162436,0.032,-0.25,0.062,0.032
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+track_s_binary_pilot,single1_k01,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,1,0.01,sam_d0.5sd_q0.01,0.146,0.0158072,0.032,-0.25,0.062,0.032
+track_s_binary_pilot,single1_k01,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,2,1,ttp_a1,0,0,0,0,0.046,0.038
+track_s_binary_pilot,single1_k01,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,4,0.8,ttp_a0.8,0.068,0.03039,0.022,-0.125,0.054,0.038
+track_s_binary_pilot,single1_k01,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.7,ttp_a0.7,0.114,0.0298062,0.04,-0.25,0.076,0.046
+track_s_binary_pilot,single1_k01,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,3,2,discount_scale2,0.052,0.00993929,0.01,-0.25,0.04,0.01
+track_s_binary_pilot,single1_k01,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,4,1.5,discount_scale1.5,0.092,0.0129386,0.018,-0.25,0.048,0.018
+track_s_binary_pilot,single1_k01,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,5,1,discount_scale1,0.164,0.0165758,0.032,-0.25,0.062,0.032
+track_s_binary_pilot,single1_k01,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,3,3,commensurate_T3,0.026,0.0310111,0.01,-0.375,0.044,0.014
+track_s_binary_pilot,single1_k01,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,3,commensurate_T3,0.026,0.0310111,0.01,-0.375,0.044,0.014
+track_s_binary_pilot,single1_k01,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.066,0.0306739,0.032,-0.5,0.066,0.036
+track_s_binary_pilot,single1_k02,20,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.01,pp_a0_0.01,0.018,0.00717321,0.006,-0.375,0.034,0.006
+track_s_binary_pilot,single1_k02,20,PP_FIXED,a0,True,no_borrow,0.025,10,0,4,0.01,pp_a0_0.01,0.018,0.00717321,0.006,-0.375,0.034,0.006
+track_s_binary_pilot,single1_k02,20,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.048,0.0103734,0.026,-0.5,0.054,0.026
+track_s_binary_pilot,single1_k02,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.02,0.00743711,0.008,-0.375,0.036,0.008
+track_s_binary_pilot,single1_k02,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.02,0.00743711,0.008,-0.375,0.036,0.008
+track_s_binary_pilot,single1_k02,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.07,0.0121034,0.036,-0.5,0.064,0.036
+track_s_binary_pilot,single1_k02,20,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.012,0.00630806,0.01,-0.5,0.038,0.01
+track_s_binary_pilot,single1_k02,20,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.064,0.012004,0.024,-0.5,0.052,0.024
+track_s_binary_pilot,single1_k02,20,RMAP,robust weight w,True,no_borrow,0.05,8,0,6,0.2,rmap_w0.2,0.154,0.016886,0.05,-0.5,0.078,0.05
+track_s_binary_pilot,single1_k02,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.028,0.00840078,0.01,-0.375,0.038,0.01
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.028,0.00840078,0.01,-0.375,0.038,0.01
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.082,0.0129184,0.028,-0.5,0.056,0.028
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.012,0.00563698,0.006,-0.375,0.032,0.006
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.042,0.00941538,0.016,-0.375,0.04,0.016
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.082,0.0129184,0.028,-0.375,0.054,0.028
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.35sd_q0.03,0.03,0.00862257,0.01,-0.5,0.038,0.01
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.076,0.0125204,0.024,-0.375,0.048,0.024
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.14,0.016041,0.036,-0.375,0.06,0.036
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,1,0.01,sam_d0.5sd_q0.01,0.044,0.00960795,0.014,-0.375,0.038,0.014
+track_s_binary_pilot,single1_k02,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.148,0.016393,0.038,-0.375,0.062,0.038
+track_s_binary_pilot,single1_k02,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,2,1,ttp_a1,0,0,0,0,0.088,0.088
+track_s_binary_pilot,single1_k02,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,2,1,ttp_a1,0,0,0,0,0.088,0.088
+track_s_binary_pilot,single1_k02,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.9,ttp_a0.9,0.064,0.0300982,0.03,-0.25,0.088,0.088
+track_s_binary_pilot,single1_k02,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,1,5,discount_scale5,0.004,0.004,0.004,-0.375,0.032,0.004
+track_s_binary_pilot,single1_k02,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2,0.078,0.0123344,0.024,-0.375,0.048,0.024
+track_s_binary_pilot,single1_k02,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.138,0.0156973,0.04,-0.375,0.064,0.04
+track_s_binary_pilot,single1_k02,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,1,commensurate_T1,0.01,0.0288409,0.006,-0.5,0.04,0.022
+track_s_binary_pilot,single1_k02,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,3,commensurate_T3,0.02,0.0289759,0.016,-0.5,0.05,0.022
+track_s_binary_pilot,single1_k02,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.046,0.0292918,0.04,-0.5,0.074,0.046
+track_s_binary_pilot,single1_k02,50,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.01,pp_a0_0.01,0.03,0.00763653,0.006,-0.5,0.058,0.006
+track_s_binary_pilot,single1_k02,50,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.046,0.00937784,0.018,-0.5,0.07,0.018
+track_s_binary_pilot,single1_k02,50,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.046,0.00937784,0.018,-0.5,0.07,0.018
+track_s_binary_pilot,single1_k02,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.024,0.00685141,0.008,-0.5,0.06,0.008
+track_s_binary_pilot,single1_k02,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.024,0.00685141,0.008,-0.5,0.06,0.008
+track_s_binary_pilot,single1_k02,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.058,0.0104638,0.026,-0.5,0.078,0.026
+track_s_binary_pilot,single1_k02,50,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.036,0.00833949,0.008,-0.25,0.056,0.008
+track_s_binary_pilot,single1_k02,50,RMAP,robust weight w,True,no_borrow,0.025,8,0,2,0.9,rmap_w0.9,0.036,0.00833949,0.008,-0.25,0.056,0.008
+track_s_binary_pilot,single1_k02,50,RMAP,robust weight w,True,no_borrow,0.05,8,0,7,0.1,rmap_w0.1,0.146,0.0158072,0.05,-0.25,0.102,0.05
+track_s_binary_pilot,single1_k02,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.034,0.00859277,0.008,-0.25,0.054,0.008
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.056,0.0102927,0.024,-0.25,0.056,0.024
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.106,0.0137807,0.038,-0.25,0.066,0.038
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.2sd_q0.01,0.024,0.00793561,0.002,-0.125,0.052,0.002
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.2sd_q0.03,0.034,0.00859277,0.016,-0.25,0.054,0.016
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.138,0.0154398,0.05,-0.25,0.078,0.05
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,1,0.01,sam_d0.35sd_q0.01,0.052,0.0103347,0.018,-0.25,0.06,0.018
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,2,0.03,sam_d0.35sd_q0.03,0.088,0.012682,0.038,-0.25,0.068,0.038
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,0,,,,,,,,
+track_s_binary_pilot,single1_k02,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,1,1,ttp_a1,0,0,0,0,0.09,0.09
+track_s_binary_pilot,single1_k02,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,4,0.95,ttp_a0.95,0.018,0.030018,0.014,-0.25,0.09,0.09
+track_s_binary_pilot,single1_k02,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.7,ttp_a0.7,0.07,0.0293453,0.046,-0.25,0.09,0.09
+track_s_binary_pilot,single1_k02,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3,0.026,0.00712387,0.006,-0.25,0.05,0.006
+track_s_binary_pilot,single1_k02,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2,0.044,0.00918132,0.02,-0.25,0.054,0.02
+track_s_binary_pilot,single1_k02,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.082,0.0122823,0.034,-0.25,0.062,0.034
+track_s_binary_pilot,single1_k02,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,1,commensurate_T1,0.018,0.0305804,0.008,-0.375,0.06,0.014
+track_s_binary_pilot,single1_k02,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,3,commensurate_T3,0.034,0.0304293,0.012,-0.375,0.066,0.014
+track_s_binary_pilot,single1_k02,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.06,0.030146,0.026,-0.375,0.08,0.028
+track_s_binary_pilot,single1_k03,20,PP_FIXED,a0,True,no_borrow,0.01,10,0,4,0.01,pp_a0_0.01,0.01,0.0059893,0.01,-0.375,0.042,0.01
+track_s_binary_pilot,single1_k03,20,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.016,0.00797592,0.02,-0.5,0.052,0.02
+track_s_binary_pilot,single1_k03,20,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.016,0.00797592,0.02,-0.5,0.052,0.02
+track_s_binary_pilot,single1_k03,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,1000,npp_b1000,0.006,0.00446855,0.006,0.125,0.032,0.006
+track_s_binary_pilot,single1_k03,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.014,0.00597322,0.012,-0.375,0.044,0.012
+track_s_binary_pilot,single1_k03,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.026,0.0107181,0.032,-0.5,0.064,0.032
+track_s_binary_pilot,single1_k03,20,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.008,0.00489079,0.004,-0.25,0.036,0.004
+track_s_binary_pilot,single1_k03,20,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.028,0.00790931,0.014,-0.25,0.046,0.014
+track_s_binary_pilot,single1_k03,20,RMAP,robust weight w,True,no_borrow,0.05,8,0,6,0.2,rmap_w0.2,0.088,0.0147291,0.048,-0.5,0.08,0.048
+track_s_binary_pilot,single1_k03,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k03,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k03,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.012,0.00563698,0.004,-0.375,0.036,0.004
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,4,0.3,sam_d0.1sd_q0.3,0.054,0.0105066,0.02,-0.375,0.052,0.02
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.054,0.0105066,0.02,-0.375,0.052,0.02
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.2sd_q0.1,0.026,0.00712387,0.006,-0.25,0.038,0.006
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.026,0.00712387,0.006,-0.25,0.038,0.006
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.076,0.0121961,0.026,-0.375,0.058,0.026
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.35sd_q0.03,0.012,0.00487437,0.006,-0.125,0.036,0.006
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.046,0.00937784,0.016,-0.375,0.048,0.016
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.118,0.0144419,0.036,-0.375,0.068,0.036
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.5sd_q0.01,0.014,0.00525959,0.01,-0.25,0.04,0.01
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.5sd_q0.03,0.054,0.0101179,0.014,-0.25,0.044,0.014
+track_s_binary_pilot,single1_k03,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.136,0.0153453,0.034,-0.25,0.064,0.034
+track_s_binary_pilot,single1_k03,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,1,1,ttp_a1,0,0,0,0,0.09,0.086
+track_s_binary_pilot,single1_k03,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,1,1,ttp_a1,0,0,0,0,0.09,0.086
+track_s_binary_pilot,single1_k03,20,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.95,ttp_a0.95,0.09,0.0302056,0.028,-0.25,0.09,0.086
+track_s_binary_pilot,single1_k03,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3,0.024,0.00741336,0.006,-0.25,0.038,0.006
+track_s_binary_pilot,single1_k03,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2,0.06,0.0106314,0.018,-0.375,0.05,0.018
+track_s_binary_pilot,single1_k03,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.132,0.0151529,0.046,-0.375,0.078,0.046
+track_s_binary_pilot,single1_k03,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,1,1,commensurate_T1,0.004,0.0292504,0.002,-0.5,0.042,0.022
+track_s_binary_pilot,single1_k03,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,3,commensurate_T3,0.014,0.0293752,0.022,-0.5,0.052,0.02
+track_s_binary_pilot,single1_k03,20,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.03,0.0295598,0.04,-0.5,0.07,0.038
+track_s_binary_pilot,single1_k03,50,PP_FIXED,a0,True,no_borrow,0.01,10,0,3,0.005,pp_a0_0.005,0.016,0.00629024,0.006,-0.5,0.034,0.006
+track_s_binary_pilot,single1_k03,50,PP_FIXED,a0,True,no_borrow,0.025,10,0,5,0.02,pp_a0_0.02,0.046,0.00937784,0.024,-0.5,0.052,0.024
+track_s_binary_pilot,single1_k03,50,PP_FIXED,a0,True,no_borrow,0.05,10,0,5,0.02,pp_a0_0.02,0.046,0.00937784,0.024,-0.5,0.052,0.024
+track_s_binary_pilot,single1_k03,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,300,npp_b300,0.008,0.00692589,0.006,-0.5,0.034,0.006
+track_s_binary_pilot,single1_k03,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.022,0.00715082,0.012,-0.5,0.04,0.012
+track_s_binary_pilot,single1_k03,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.07,0.0121034,0.026,-0.5,0.054,0.026
+track_s_binary_pilot,single1_k03,50,RMAP,robust weight w,True,no_borrow,0.01,8,0,2,0.9,rmap_w0.9,0.038,0.00901524,0.006,-0.5,0.034,0.006
+track_s_binary_pilot,single1_k03,50,RMAP,robust weight w,True,no_borrow,0.025,8,0,3,0.7,rmap_w0.7,0.082,0.0126044,0.016,-0.5,0.044,0.016
+track_s_binary_pilot,single1_k03,50,RMAP,robust weight w,True,no_borrow,0.05,8,0,7,0.1,rmap_w0.1,0.144,0.0162189,0.05,-0.375,0.076,0.05
+track_s_binary_pilot,single1_k03,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k03,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k03,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,3,0.1,sam_d0.1sd_q0.1,0.08,0.0124704,0.008,-0.375,0.034,0.008
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.08,0.0124704,0.008,-0.375,0.034,0.008
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.128,0.0154826,0.026,-0.25,0.048,0.026
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.054,0.0101179,0.006,0.25,0.032,0.006
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.092,0.0129386,0.014,-0.25,0.034,0.014
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.152,0.016072,0.038,-0.25,0.05,0.038
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.35sd_q0.01,0.072,0.0115715,0.008,-0.125,0.032,0.008
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.35sd_q0.03,0.104,0.0136653,0.016,-0.125,0.032,0.016
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.35sd_q0.1,0.164,0.0170526,0.046,-0.25,0.058,0.046
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+track_s_binary_pilot,single1_k03,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,1,0.01,sam_d0.5sd_q0.01,0.164,0.0170526,0.046,-0.25,0.058,0.046
+track_s_binary_pilot,single1_k03,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.01,10,0,2,1,ttp_a1,0,0,0,0,0.062,0.048
+track_s_binary_pilot,single1_k03,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.025,10,0,3,0.9,ttp_a0.9,0.028,0.030345,0.016,-0.25,0.062,0.048
+track_s_binary_pilot,single1_k03,50,TEST_THEN_POOL,test level alpha,True,ttp_a1,0.05,10,0,5,0.7,ttp_a0.7,0.07,0.0298566,0.034,-0.125,0.062,0.048
+track_s_binary_pilot,single1_k03,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,3,2,discount_scale2,0.064,0.0109566,0.008,-0.25,0.034,0.008
+track_s_binary_pilot,single1_k03,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,4,1.5,discount_scale1.5,0.102,0.0135484,0.018,-0.25,0.034,0.018
+track_s_binary_pilot,single1_k03,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,5,1,discount_scale1,0.17,0.0168156,0.048,-0.25,0.06,0.048
+track_s_binary_pilot,single1_k03,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.01,6,0,2,0.3,commensurate_T0.3,0.004,0.030876,0.006,-0.125,0.04,0.022
+track_s_binary_pilot,single1_k03,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.025,6,0,3,3,commensurate_T3,0.02,0.0307535,0.016,-0.375,0.04,0.014
+track_s_binary_pilot,single1_k03,50,COMMENSURATE,T (scale of the commensurability prior),True,commensurate_noext,0.05,6,0,4,10,commensurate_T10,0.05,0.0304771,0.026,-0.5,0.056,0.028

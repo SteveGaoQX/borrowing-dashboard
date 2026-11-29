@@ -1,0 +1,265 @@
+grid,history,n_control,method,parameter,primary,reference,budget,n_settings,n_incomplete,n_within,best_value,best_config,power_gain,power_gain_se,type1_increase_max,type1_increase_drift,type1_worst,nb_type1_increase_max
+continuous_calib_v1,crohn,20,PP_FIXED,a0,True,no_borrow,0.01,9,0,1,0.002,pp_a0_0.002,0.006,0.00199599,0.0055,-0.5,0.0325,0.0055
+continuous_calib_v1,crohn,20,PP_FIXED,a0,True,no_borrow,0.025,9,0,2,0.005,pp_a0_0.005,0.0125,0.00294554,0.013,-0.5,0.04,0.013
+continuous_calib_v1,crohn,20,PP_FIXED,a0,True,no_borrow,0.05,9,0,3,0.01,pp_a0_0.01,0.0335,0.0046583,0.039,-0.5,0.066,0.039
+continuous_calib_v1,crohn,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,1,1000,npp_b1000,0.003,0.00141297,0.0025,-0.5,0.0295,0.0025
+continuous_calib_v1,crohn,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,2,300,npp_b300,0.011,0.00281842,0.0105,-0.5,0.0375,0.0105
+continuous_calib_v1,crohn,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,3,100,npp_b100,0.0345,0.00470807,0.03,-0.5,0.057,0.03
+continuous_calib_v1,crohn,20,RMAP,robust weight w,True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,crohn,20,RMAP,robust weight w,True,no_borrow,0.025,7,0,1,0.9,rmap_w0.9,0.0065,0.00349786,0.011,-0.5,0.038,0.011
+continuous_calib_v1,crohn,20,RMAP,robust weight w,True,no_borrow,0.05,7,0,2,0.7,rmap_w0.7,0.0245,0.00551952,0.0255,-0.5,0.0525,0.0255
+continuous_calib_v1,crohn,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,crohn,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+continuous_calib_v1,crohn,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.0115,0.00248736,0.0065,-0.375,0.0335,0.0065
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.0325,0.00432796,0.0115,-0.5,0.0385,0.0115
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.084,0.00674498,0.03,-0.375,0.057,0.03
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.0135,0.00267628,0.007,-0.375,0.034,0.007
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.0385,0.00463893,0.0135,-0.375,0.0405,0.0135
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.09,0.00685372,0.0345,-0.375,0.0615,0.0345
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.35sd_q0.03,0.0265,0.00372905,0.0095,-0.375,0.0365,0.0095
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.0685,0.0059516,0.025,-0.375,0.052,0.025
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.35sd_q0.1,0.0685,0.0059516,0.025,-0.375,0.052,0.025
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,1,0.01,sam_d0.5sd_q0.01,0.032,0.00406156,0.014,-0.375,0.041,0.014
+continuous_calib_v1,crohn,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.1255,0.00770744,0.049,-0.375,0.076,0.049
+continuous_calib_v1,crohn,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.01,9,0,0,,,,,,,,
+continuous_calib_v1,crohn,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.025,9,0,1,0.95,ttp_a0.95,0.022,0.00328076,0.013,-0.25,0.04,0.013
+continuous_calib_v1,crohn,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.05,9,0,3,0.8,ttp_a0.8,0.0965,0.00660422,0.0405,-0.25,0.0675,0.0405
+continuous_calib_v1,crohn,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,1,5,discount_scale5.0,0.012,0.00243536,0.0045,-0.375,0.0315,0.0045
+continuous_calib_v1,crohn,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,2,3,discount_scale3.0,0.0575,0.00525459,0.0205,-0.375,0.0475,0.0205
+continuous_calib_v1,crohn,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,3,2,discount_scale2.0,0.117,0.00729261,0.048,-0.375,0.075,0.048
+continuous_calib_v1,crohn,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.01,6,0,2,1,commensurate_T1,0.0065,0.00205694,0.0055,-0.5,0.0325,0.0055
+continuous_calib_v1,crohn,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.025,6,0,3,3,commensurate_T3,0.0135,0.00310865,0.0125,-0.5,0.0395,0.0125
+continuous_calib_v1,crohn,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.05,6,0,4,10,commensurate_T10,0.048,0.00555549,0.046,-0.5,0.073,0.046
+continuous_calib_v1,crohn,50,PP_FIXED,a0,True,no_borrow,0.01,9,0,1,0.002,pp_a0_0.002,0.0105,0.0022798,0.0065,-0.5,0.0235,0.0065
+continuous_calib_v1,crohn,50,PP_FIXED,a0,True,no_borrow,0.025,9,0,2,0.005,pp_a0_0.005,0.0225,0.00331698,0.0155,-0.5,0.0325,0.0155
+continuous_calib_v1,crohn,50,PP_FIXED,a0,True,no_borrow,0.05,9,0,3,0.01,pp_a0_0.01,0.039,0.00433,0.0315,-0.5,0.0485,0.0315
+continuous_calib_v1,crohn,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,1,1000,npp_b1000,0.008,0.00199248,0.005,-0.375,0.022,0.005
+continuous_calib_v1,crohn,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,2,300,npp_b300,0.02,0.00313128,0.0125,-0.5,0.0295,0.0125
+continuous_calib_v1,crohn,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,3,100,npp_b100,0.044,0.00458721,0.028,-0.5,0.045,0.028
+continuous_calib_v1,crohn,50,RMAP,robust weight w,True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,crohn,50,RMAP,robust weight w,True,no_borrow,0.025,7,0,1,0.9,rmap_w0.9,0.03,0.0038804,0.014,-0.375,0.031,0.014
+continuous_calib_v1,crohn,50,RMAP,robust weight w,True,no_borrow,0.05,7,0,3,0.5,rmap_w0.5,0.0865,0.00644435,0.049,-0.375,0.066,0.049
+continuous_calib_v1,crohn,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,crohn,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+continuous_calib_v1,crohn,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.026,0.00355926,0.008,-0.25,0.025,0.008
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.059,0.00527005,0.0245,-0.25,0.0415,0.0245
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.125,0.00743069,0.0475,-0.25,0.0645,0.0475
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.2sd_q0.01,0.02,0.00313128,0.007,-0.25,0.024,0.007
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.2sd_q0.03,0.038,0.00427635,0.013,-0.25,0.03,0.013
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.2sd_q0.1,0.077,0.00596266,0.0335,-0.25,0.0505,0.0335
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,2,0.03,sam_d0.35sd_q0.03,0.0955,0.00657354,0.0435,-0.25,0.0605,0.0435
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+continuous_calib_v1,crohn,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,0,,,,,,,,
+continuous_calib_v1,crohn,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.01,9,0,1,0.95,ttp_a0.95,0.013,0.00253352,0.0065,-0.125,0.0235,0.0065
+continuous_calib_v1,crohn,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.025,9,0,2,0.9,ttp_a0.9,0.025,0.00349193,0.012,-0.25,0.029,0.012
+continuous_calib_v1,crohn,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.05,9,0,4,0.7,ttp_a0.7,0.083,0.00617046,0.0495,-0.125,0.0665,0.0495
+continuous_calib_v1,crohn,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3.0,0.0365,0.00419436,0.0085,-0.25,0.0255,0.0085
+continuous_calib_v1,crohn,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,2,3,discount_scale3.0,0.0365,0.00419436,0.0085,-0.25,0.0255,0.0085
+continuous_calib_v1,crohn,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,3,2,discount_scale2.0,0.0815,0.00611944,0.032,-0.25,0.049,0.032
+continuous_calib_v1,crohn,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.01,6,0,2,1,commensurate_T1,0.0105,0.0022798,0.0065,-0.5,0.0235,0.0065
+continuous_calib_v1,crohn,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.025,6,0,3,3,commensurate_T3,0.0255,0.00352578,0.0155,-0.5,0.0325,0.0155
+continuous_calib_v1,crohn,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.05,6,0,4,10,commensurate_T10,0.0595,0.00529092,0.037,-0.5,0.054,0.037
+continuous_calib_v1,hetero3,20,PP_FIXED,a0,True,no_borrow,0.01,9,0,2,0.005,pp_a0_0.005,0.0075,0.00228571,0.006,-0.5,0.037,0.006
+continuous_calib_v1,hetero3,20,PP_FIXED,a0,True,no_borrow,0.025,9,0,3,0.01,pp_a0_0.01,0.0185,0.00347634,0.014,-0.5,0.045,0.014
+continuous_calib_v1,hetero3,20,PP_FIXED,a0,True,no_borrow,0.05,9,0,4,0.02,pp_a0_0.02,0.0335,0.00481669,0.0315,-0.5,0.0625,0.0315
+continuous_calib_v1,hetero3,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,300,npp_b300,0.007,0.00211607,0.0045,-0.5,0.0355,0.0045
+continuous_calib_v1,hetero3,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.0245,0.00386747,0.0155,-0.5,0.0465,0.0155
+continuous_calib_v1,hetero3,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.052,0.00575887,0.04,-0.5,0.071,0.04
+continuous_calib_v1,hetero3,20,RMAP,robust weight w,True,no_borrow,0.01,7,0,1,0.9,rmap_w0.9,0.0105,0.00277466,0.0065,-0.5,0.0375,0.0065
+continuous_calib_v1,hetero3,20,RMAP,robust weight w,True,no_borrow,0.025,7,0,3,0.5,rmap_w0.5,0.028,0.00454074,0.02,-0.5,0.051,0.02
+continuous_calib_v1,hetero3,20,RMAP,robust weight w,True,no_borrow,0.05,7,0,7,0.05,rmap_w0.05,0.041,0.0054013,0.0355,-0.5,0.0665,0.0355
+continuous_calib_v1,hetero3,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,hetero3,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+continuous_calib_v1,hetero3,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.015,0.00306467,0.006,-0.5,0.037,0.006
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.0355,0.00443054,0.013,-0.375,0.044,0.013
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.079,0.00662582,0.028,-0.375,0.059,0.028
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.018,0.00321608,0.007,-0.375,0.038,0.007
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.0415,0.00473287,0.0155,-0.375,0.0465,0.0155
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.091,0.00688354,0.0295,-0.375,0.0605,0.0295
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.35sd_q0.01,0.016,0.00297934,0.0055,-0.5,0.0365,0.0055
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.069,0.00592765,0.024,-0.375,0.055,0.024
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.131,0.00793417,0.0395,-0.375,0.0705,0.0395
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.5sd_q0.03,0.07,0.00600567,0.0245,-0.375,0.0555,0.0245
+continuous_calib_v1,hetero3,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.124,0.00770335,0.0385,-0.375,0.0695,0.0385
+continuous_calib_v1,hetero3,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.01,9,0,1,0.95,ttp_a0.95,0.0245,0.00345772,0.008,-0.375,0.039,0.008
+continuous_calib_v1,hetero3,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.025,9,0,2,0.9,ttp_a0.9,0.0465,0.00470956,0.0165,-0.25,0.0475,0.0165
+continuous_calib_v1,hetero3,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.05,9,0,4,0.7,ttp_a0.7,0.145,0.00787518,0.0475,-0.25,0.0785,0.0475
+continuous_calib_v1,hetero3,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,1,5,discount_scale5.0,0.008,0.00199248,0.0025,-0.5,0.0335,0.0025
+continuous_calib_v1,hetero3,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2.0,0.081,0.0061023,0.025,-0.375,0.056,0.025
+continuous_calib_v1,hetero3,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.127,0.00758052,0.048,-0.375,0.079,0.048
+continuous_calib_v1,hetero3,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.01,6,0,2,1,commensurate_T1,0.007,0.00211607,0.0045,-0.5,0.0355,0.0045
+continuous_calib_v1,hetero3,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.025,6,0,3,3,commensurate_T3,0.0245,0.00386747,0.015,-0.5,0.046,0.015
+continuous_calib_v1,hetero3,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.05,6,0,4,10,commensurate_T10,0.051,0.00571978,0.0395,-0.5,0.0705,0.0395
+continuous_calib_v1,hetero3,50,PP_FIXED,a0,True,no_borrow,0.01,9,0,3,0.01,pp_a0_0.01,0.0175,0.00293278,0.008,-0.5,0.037,0.008
+continuous_calib_v1,hetero3,50,PP_FIXED,a0,True,no_borrow,0.025,9,0,4,0.02,pp_a0_0.02,0.0355,0.00413865,0.024,-0.5,0.053,0.024
+continuous_calib_v1,hetero3,50,PP_FIXED,a0,True,no_borrow,0.05,9,0,4,0.02,pp_a0_0.02,0.0355,0.00413865,0.024,-0.5,0.053,0.024
+continuous_calib_v1,hetero3,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.0215,0.00324409,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,hetero3,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.0215,0.00324409,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,hetero3,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.0655,0.00562323,0.03,-0.5,0.059,0.03
+continuous_calib_v1,hetero3,50,RMAP,robust weight w,True,no_borrow,0.01,7,0,2,0.7,rmap_w0.7,0.0255,0.00352578,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,hetero3,50,RMAP,robust weight w,True,no_borrow,0.025,7,0,4,0.3,rmap_w0.3,0.0435,0.00467063,0.023,-0.5,0.052,0.023
+continuous_calib_v1,hetero3,50,RMAP,robust weight w,True,no_borrow,0.05,7,0,7,0.05,rmap_w0.05,0.053,0.00510965,0.029,-0.5,0.058,0.029
+continuous_calib_v1,hetero3,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,hetero3,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+continuous_calib_v1,hetero3,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.0235,0.00338816,0.0055,-0.25,0.0345,0.0055
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.0685,0.00569386,0.0155,-0.25,0.0445,0.0155
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.118,0.0073188,0.0345,-0.25,0.0635,0.0345
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.0365,0.00419436,0.0085,-0.25,0.0375,0.0085
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.089,0.00636866,0.0245,-0.25,0.0535,0.0245
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.1315,0.00765723,0.041,-0.25,0.07,0.041
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,1,0.01,sam_d0.35sd_q0.01,0.057,0.00518546,0.0175,-0.25,0.0465,0.0175
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,2,0.03,sam_d0.35sd_q0.03,0.1035,0.00681301,0.0325,-0.25,0.0615,0.0325
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+continuous_calib_v1,hetero3,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,0,,,,,,,,
+continuous_calib_v1,hetero3,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.01,9,0,1,0.95,ttp_a0.95,0.0125,0.00248495,0.0075,-0.125,0.0365,0.0075
+continuous_calib_v1,hetero3,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.025,9,0,2,0.9,ttp_a0.9,0.027,0.0036252,0.015,-0.25,0.044,0.015
+continuous_calib_v1,hetero3,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.05,9,0,4,0.7,ttp_a0.7,0.081,0.0061023,0.038,-0.25,0.067,0.038
+continuous_calib_v1,hetero3,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3.0,0.0195,0.00309268,0.005,-0.25,0.034,0.005
+continuous_calib_v1,hetero3,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,4,1.5,discount_scale1.5,0.094,0.00652712,0.0235,-0.25,0.0525,0.0235
+continuous_calib_v1,hetero3,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.094,0.00652712,0.0235,-0.25,0.0525,0.0235
+continuous_calib_v1,hetero3,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.01,6,0,3,3,commensurate_T3,0.021,0.00320697,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,hetero3,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.025,6,0,3,3,commensurate_T3,0.021,0.00320697,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,hetero3,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.05,6,0,4,10,commensurate_T10,0.0635,0.0055452,0.03,-0.5,0.059,0.03
+continuous_calib_v1,homog3,20,PP_FIXED,a0,True,no_borrow,0.01,9,0,2,0.005,pp_a0_0.005,0.0075,0.00228571,0.006,-0.5,0.037,0.006
+continuous_calib_v1,homog3,20,PP_FIXED,a0,True,no_borrow,0.025,9,0,3,0.01,pp_a0_0.01,0.0185,0.00347634,0.014,-0.5,0.045,0.014
+continuous_calib_v1,homog3,20,PP_FIXED,a0,True,no_borrow,0.05,9,0,4,0.02,pp_a0_0.02,0.0335,0.00481669,0.0315,-0.5,0.0625,0.0315
+continuous_calib_v1,homog3,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,300,npp_b300,0.007,0.00211607,0.0045,-0.5,0.0355,0.0045
+continuous_calib_v1,homog3,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.0245,0.00386747,0.0155,-0.5,0.0465,0.0155
+continuous_calib_v1,homog3,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.052,0.00575887,0.04,-0.5,0.071,0.04
+continuous_calib_v1,homog3,20,RMAP,robust weight w,True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,homog3,20,RMAP,robust weight w,True,no_borrow,0.025,7,0,1,0.9,rmap_w0.9,0.0265,0.00405057,0.0125,-0.5,0.0435,0.0125
+continuous_calib_v1,homog3,20,RMAP,robust weight w,True,no_borrow,0.05,7,0,3,0.5,rmap_w0.5,0.0895,0.00726438,0.0425,-0.5,0.0735,0.0425
+continuous_calib_v1,homog3,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,homog3,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+continuous_calib_v1,homog3,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.015,0.00306467,0.006,-0.5,0.037,0.006
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.0355,0.00443054,0.013,-0.375,0.044,0.013
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.079,0.00662582,0.028,-0.375,0.059,0.028
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.018,0.00321608,0.007,-0.375,0.038,0.007
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.0415,0.00473287,0.0155,-0.375,0.0465,0.0155
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.091,0.00688354,0.0295,-0.375,0.0605,0.0295
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.35sd_q0.01,0.016,0.00297934,0.0055,-0.5,0.0365,0.0055
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.069,0.00592765,0.024,-0.375,0.055,0.024
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.131,0.00793417,0.0395,-0.375,0.0705,0.0395
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.5sd_q0.03,0.07,0.00600567,0.0245,-0.375,0.0555,0.0245
+continuous_calib_v1,homog3,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.124,0.00770335,0.0385,-0.375,0.0695,0.0385
+continuous_calib_v1,homog3,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.01,9,0,1,0.95,ttp_a0.95,0.0245,0.00345772,0.008,-0.375,0.039,0.008
+continuous_calib_v1,homog3,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.025,9,0,2,0.9,ttp_a0.9,0.0465,0.00470956,0.0165,-0.25,0.0475,0.0165
+continuous_calib_v1,homog3,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.05,9,0,4,0.7,ttp_a0.7,0.145,0.00787518,0.0475,-0.25,0.0785,0.0475
+continuous_calib_v1,homog3,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,1,5,discount_scale5.0,0.008,0.00199248,0.0025,-0.5,0.0335,0.0025
+continuous_calib_v1,homog3,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2.0,0.081,0.0061023,0.025,-0.375,0.056,0.025
+continuous_calib_v1,homog3,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.127,0.00758052,0.048,-0.375,0.079,0.048
+continuous_calib_v1,homog3,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.01,6,0,2,1,commensurate_T1,0.007,0.00211607,0.0045,-0.5,0.0355,0.0045
+continuous_calib_v1,homog3,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.025,6,0,3,3,commensurate_T3,0.0245,0.00386747,0.015,-0.5,0.046,0.015
+continuous_calib_v1,homog3,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.05,6,0,4,10,commensurate_T10,0.051,0.00571978,0.0395,-0.5,0.0705,0.0395
+continuous_calib_v1,homog3,50,PP_FIXED,a0,True,no_borrow,0.01,9,0,3,0.01,pp_a0_0.01,0.0175,0.00293278,0.008,-0.5,0.037,0.008
+continuous_calib_v1,homog3,50,PP_FIXED,a0,True,no_borrow,0.025,9,0,4,0.02,pp_a0_0.02,0.0355,0.00413865,0.024,-0.5,0.053,0.024
+continuous_calib_v1,homog3,50,PP_FIXED,a0,True,no_borrow,0.05,9,0,4,0.02,pp_a0_0.02,0.0355,0.00413865,0.024,-0.5,0.053,0.024
+continuous_calib_v1,homog3,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.0215,0.00324409,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,homog3,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.0215,0.00324409,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,homog3,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.0655,0.00562323,0.03,-0.5,0.059,0.03
+continuous_calib_v1,homog3,50,RMAP,robust weight w,True,no_borrow,0.01,7,0,1,0.9,rmap_w0.9,0.043,0.00464611,0.01,-0.375,0.039,0.01
+continuous_calib_v1,homog3,50,RMAP,robust weight w,True,no_borrow,0.025,7,0,2,0.7,rmap_w0.7,0.0905,0.0065327,0.025,-0.375,0.054,0.025
+continuous_calib_v1,homog3,50,RMAP,robust weight w,True,no_borrow,0.05,7,0,3,0.5,rmap_w0.5,0.1215,0.00744289,0.038,-0.375,0.067,0.038
+continuous_calib_v1,homog3,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,homog3,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+continuous_calib_v1,homog3,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.0235,0.00338816,0.0055,-0.25,0.0345,0.0055
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.0685,0.00569386,0.0155,-0.25,0.0445,0.0155
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.118,0.0073188,0.0345,-0.25,0.0635,0.0345
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.0365,0.00419436,0.0085,-0.25,0.0375,0.0085
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.089,0.00636866,0.0245,-0.25,0.0535,0.0245
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.1315,0.00765723,0.041,-0.25,0.07,0.041
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,1,0.01,sam_d0.35sd_q0.01,0.057,0.00518546,0.0175,-0.25,0.0465,0.0175
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,2,0.03,sam_d0.35sd_q0.03,0.1035,0.00681301,0.0325,-0.25,0.0615,0.0325
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+continuous_calib_v1,homog3,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,0,,,,,,,,
+continuous_calib_v1,homog3,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.01,9,0,1,0.95,ttp_a0.95,0.0125,0.00248495,0.0075,-0.125,0.0365,0.0075
+continuous_calib_v1,homog3,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.025,9,0,2,0.9,ttp_a0.9,0.027,0.0036252,0.015,-0.25,0.044,0.015
+continuous_calib_v1,homog3,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.05,9,0,4,0.7,ttp_a0.7,0.081,0.0061023,0.038,-0.25,0.067,0.038
+continuous_calib_v1,homog3,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3.0,0.0195,0.00309268,0.005,-0.25,0.034,0.005
+continuous_calib_v1,homog3,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,4,1.5,discount_scale1.5,0.094,0.00652712,0.0235,-0.25,0.0525,0.0235
+continuous_calib_v1,homog3,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.094,0.00652712,0.0235,-0.25,0.0525,0.0235
+continuous_calib_v1,homog3,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.01,6,0,3,3,commensurate_T3,0.021,0.00320697,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,homog3,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.025,6,0,3,3,commensurate_T3,0.021,0.00320697,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,homog3,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.05,6,0,4,10,commensurate_T10,0.0635,0.0055452,0.03,-0.5,0.059,0.03
+continuous_calib_v1,single1,20,PP_FIXED,a0,True,no_borrow,0.01,9,0,2,0.005,pp_a0_0.005,0.0075,0.00228571,0.006,-0.5,0.037,0.006
+continuous_calib_v1,single1,20,PP_FIXED,a0,True,no_borrow,0.025,9,0,3,0.01,pp_a0_0.01,0.0185,0.00347634,0.014,-0.5,0.045,0.014
+continuous_calib_v1,single1,20,PP_FIXED,a0,True,no_borrow,0.05,9,0,4,0.02,pp_a0_0.02,0.0335,0.00481669,0.0315,-0.5,0.0625,0.0315
+continuous_calib_v1,single1,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,2,300,npp_b300,0.007,0.00211607,0.0045,-0.5,0.0355,0.0045
+continuous_calib_v1,single1,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.0245,0.00386747,0.0155,-0.5,0.0465,0.0155
+continuous_calib_v1,single1,20,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.052,0.00575887,0.04,-0.5,0.071,0.04
+continuous_calib_v1,single1,20,RMAP,robust weight w,True,no_borrow,0.01,7,0,1,0.9,rmap_w0.9,0.0135,0.00302712,0.007,-0.5,0.038,0.007
+continuous_calib_v1,single1,20,RMAP,robust weight w,True,no_borrow,0.025,7,0,3,0.5,rmap_w0.5,0.0415,0.00508938,0.021,-0.5,0.052,0.021
+continuous_calib_v1,single1,20,RMAP,robust weight w,True,no_borrow,0.05,7,0,7,0.05,rmap_w0.05,0.063,0.00632736,0.0355,-0.5,0.0665,0.0355
+continuous_calib_v1,single1,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,single1,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+continuous_calib_v1,single1,20,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.015,0.00306467,0.006,-0.5,0.037,0.006
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.0355,0.00443054,0.013,-0.375,0.044,0.013
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.079,0.00662582,0.028,-0.375,0.059,0.028
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.018,0.00321608,0.007,-0.375,0.038,0.007
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.0415,0.00473287,0.0155,-0.375,0.0465,0.0155
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.091,0.00688354,0.0295,-0.375,0.0605,0.0295
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,1,0.01,sam_d0.35sd_q0.01,0.016,0.00297934,0.0055,-0.5,0.0365,0.0055
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.35sd_q0.1,0.069,0.00592765,0.024,-0.375,0.055,0.024
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.35sd_q0.3,0.131,0.00793417,0.0395,-0.375,0.0705,0.0395
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,2,0.03,sam_d0.5sd_q0.03,0.07,0.00600567,0.0245,-0.375,0.0555,0.0245
+continuous_calib_v1,single1,20,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,3,0.1,sam_d0.5sd_q0.1,0.124,0.00770335,0.0385,-0.375,0.0695,0.0385
+continuous_calib_v1,single1,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.01,9,0,1,0.95,ttp_a0.95,0.0245,0.00345772,0.008,-0.375,0.039,0.008
+continuous_calib_v1,single1,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.025,9,0,2,0.9,ttp_a0.9,0.0465,0.00470956,0.0165,-0.25,0.0475,0.0165
+continuous_calib_v1,single1,20,TEST_THEN_POOL,test level alpha,True,no_borrow,0.05,9,0,4,0.7,ttp_a0.7,0.145,0.00787518,0.0475,-0.25,0.0785,0.0475
+continuous_calib_v1,single1,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,1,5,discount_scale5.0,0.008,0.00199248,0.0025,-0.5,0.0335,0.0025
+continuous_calib_v1,single1,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,3,2,discount_scale2.0,0.081,0.0061023,0.025,-0.375,0.056,0.025
+continuous_calib_v1,single1,20,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.127,0.00758052,0.048,-0.375,0.079,0.048
+continuous_calib_v1,single1,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.01,6,0,2,1,commensurate_T1,0.007,0.00211607,0.0045,-0.5,0.0355,0.0045
+continuous_calib_v1,single1,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.025,6,0,3,3,commensurate_T3,0.0245,0.00386747,0.015,-0.5,0.046,0.015
+continuous_calib_v1,single1,20,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.05,6,0,4,10,commensurate_T10,0.051,0.00571978,0.0395,-0.5,0.0705,0.0395
+continuous_calib_v1,single1,50,PP_FIXED,a0,True,no_borrow,0.01,9,0,3,0.01,pp_a0_0.01,0.0175,0.00293278,0.008,-0.5,0.037,0.008
+continuous_calib_v1,single1,50,PP_FIXED,a0,True,no_borrow,0.025,9,0,4,0.02,pp_a0_0.02,0.0355,0.00413865,0.024,-0.5,0.053,0.024
+continuous_calib_v1,single1,50,PP_FIXED,a0,True,no_borrow,0.05,9,0,4,0.02,pp_a0_0.02,0.0355,0.00413865,0.024,-0.5,0.053,0.024
+continuous_calib_v1,single1,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.01,8,0,3,100,npp_b100,0.0215,0.00324409,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,single1,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.025,8,0,3,100,npp_b100,0.0215,0.00324409,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,single1,50,NPP,"b in a0 ~ Beta(1, b)",True,no_borrow,0.05,8,0,4,30,npp_b30,0.0655,0.00562323,0.03,-0.5,0.059,0.03
+continuous_calib_v1,single1,50,RMAP,robust weight w,True,no_borrow,0.01,7,0,1,0.9,rmap_w0.9,0.018,0.00297362,0.0055,-0.375,0.0345,0.0055
+continuous_calib_v1,single1,50,RMAP,robust weight w,True,no_borrow,0.025,7,0,5,0.2,rmap_w0.2,0.086,0.00638924,0.025,-0.375,0.054,0.025
+continuous_calib_v1,single1,50,RMAP,robust weight w,True,no_borrow,0.05,7,0,7,0.05,rmap_w0.05,0.094,0.00664109,0.0275,-0.375,0.0565,0.0275
+continuous_calib_v1,single1,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.01,7,0,0,,,,,,,,
+continuous_calib_v1,single1,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.025,7,0,0,,,,,,,,
+continuous_calib_v1,single1,50,SAM,delta in SD units (prior odds 1),True,no_borrow,0.05,7,0,0,,,,,,,,
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.1sd_q0.03,0.0235,0.00338816,0.0055,-0.25,0.0345,0.0055
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.1sd_q0.1,0.0685,0.00569386,0.0155,-0.25,0.0445,0.0155
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.1 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.1sd_q0.3,0.118,0.0073188,0.0345,-0.25,0.0635,0.0345
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.01,5,0,2,0.03,sam_d0.2sd_q0.03,0.0365,0.00419436,0.0085,-0.25,0.0375,0.0085
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.025,5,0,3,0.1,sam_d0.2sd_q0.1,0.089,0.00636866,0.0245,-0.25,0.0535,0.0245
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.2 SD",False,no_borrow,0.05,5,0,4,0.3,sam_d0.2sd_q0.3,0.1315,0.00765723,0.041,-0.25,0.07,0.041
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.025,5,0,1,0.01,sam_d0.35sd_q0.01,0.057,0.00518546,0.0175,-0.25,0.0465,0.0175
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.35 SD",False,no_borrow,0.05,5,0,2,0.03,sam_d0.35sd_q0.03,0.1035,0.00681301,0.0325,-0.25,0.0615,0.0325
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.01,5,0,0,,,,,,,,
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.025,5,0,0,,,,,,,,
+continuous_calib_v1,single1,50,SAM,"prior odds of no conflict, delta 0.5 SD",False,no_borrow,0.05,5,0,0,,,,,,,,
+continuous_calib_v1,single1,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.01,9,0,1,0.95,ttp_a0.95,0.0125,0.00248495,0.0075,-0.125,0.0365,0.0075
+continuous_calib_v1,single1,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.025,9,0,2,0.9,ttp_a0.9,0.027,0.0036252,0.015,-0.25,0.044,0.015
+continuous_calib_v1,single1,50,TEST_THEN_POOL,test level alpha,True,no_borrow,0.05,9,0,4,0.7,ttp_a0.7,0.081,0.0061023,0.038,-0.25,0.067,0.038
+continuous_calib_v1,single1,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.01,10,0,2,3,discount_scale3.0,0.0195,0.00309268,0.005,-0.25,0.034,0.005
+continuous_calib_v1,single1,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.025,10,0,4,1.5,discount_scale1.5,0.094,0.00652712,0.0235,-0.25,0.0525,0.0235
+continuous_calib_v1,single1,50,DISCOUNT_PRIOR,Weibull scale,True,no_borrow,0.05,10,0,4,1.5,discount_scale1.5,0.094,0.00652712,0.0235,-0.25,0.0525,0.0235
+continuous_calib_v1,single1,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.01,6,0,3,3,commensurate_T3,0.021,0.00320697,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,single1,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.025,6,0,3,3,commensurate_T3,0.021,0.00320697,0.0095,-0.5,0.0385,0.0095
+continuous_calib_v1,single1,50,COMMENSURATE,T (scale of the commensurability prior),True,no_borrow,0.05,6,0,4,10,commensurate_T10,0.0635,0.0055452,0.03,-0.5,0.059,0.03
