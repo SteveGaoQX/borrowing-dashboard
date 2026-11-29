@@ -1,0 +1,35 @@
+{
+  "engine": "codebase/own_projects/RWD_survival/R/func/SAM_survival.R",
+  "original_revision": "edf404e",
+  "historical_prior": "Gamma(D_h,T_h), shape/rate; D_h must be positive",
+  "vague_control_prior": "Gamma(0.001,0.001), unchanged fixed prototype setting",
+  "treatment_prior": "Gamma(b0_nf,c0_nf); defaults 0.001,0.001",
+  "cutoff": 0.95,
+  "probability_draws": 10000,
+  "sampler_draws": 60000,
+  "end_to_end_seeds": {
+    "concordant": 4001,
+    "lower_hazard_conflict": 4002,
+    "higher_hazard_conflict": 4003,
+    "heavy_censoring": 4004,
+    "zero_control_events": 4005,
+    "zero_treatment_events": 4006,
+    "zero_current_events": 4007,
+    "zero_hazard_alternative": 4008,
+    "negative_hazard_alternative": 4009,
+    "package_underflow": 4010,
+    "nondefault_treatment_prior": 4011
+  },
+  "sampler_seed": 20261129,
+  "tiny_shape_sampler_seed": 20261130,
+  "invariance_seed": 17,
+  "original_defect_seed": 123,
+  "tolerances": {
+    "algebra_absolute": 1e-10,
+    "quadrature_absolute": 1e-08,
+    "probability": "6*sqrt(p*(1-p)/n)+1/n, p from exact Beta CDF",
+    "sampler_moments": "6 MCSE using exact variance/fourth central moment",
+    "exact_zero_component_weights": 0
+  },
+  "scope": "mathematical correctness conditional on the SAM weight; no OC calibration or Table S4 reproduction"
+}

@@ -1,0 +1,2693 @@
+{
+  "references": ["individual censored likelihood products", "independent log-likelihood ratios", "raw likelihood-times-prior quadrature", "Gamma conjugacy", "Gamma mixture moments/CDFs", "exact Beta identity for hazard comparison", "independent integral of treatment CDF times control density"],
+  "comparisons": [
+    {
+      "case": "hand_records",
+      "quantity": "control_shapes[1]",
+      "expected": 3,
+      "absolute_tolerance": 0,
+      "reference": "hand-counted history/control events plus prior shape"
+    },
+    {
+      "case": "hand_records",
+      "quantity": "control_shapes[2]",
+      "expected": 1.001,
+      "absolute_tolerance": 0,
+      "reference": "hand-counted history/control events plus prior shape"
+    },
+    {
+      "case": "hand_records",
+      "quantity": "control_rates[1]",
+      "expected": 13,
+      "absolute_tolerance": 0,
+      "reference": "hand-summed observed follow-up, including censoring"
+    },
+    {
+      "case": "hand_records",
+      "quantity": "control_rates[2]",
+      "expected": 7.001,
+      "absolute_tolerance": 0,
+      "reference": "hand-summed observed follow-up, including censoring"
+    },
+    {
+      "case": "hand_records",
+      "quantity": "treatment_shape",
+      "expected": 2.001,
+      "absolute_tolerance": 0,
+      "reference": "hand-counted treatment events plus prior shape"
+    },
+    {
+      "case": "hand_records",
+      "quantity": "treatment_rate",
+      "expected": 10.001,
+      "absolute_tolerance": 0,
+      "reference": "hand-summed treatment follow-up plus prior rate"
+    },
+    {
+      "case": "records_E_0.05",
+      "quantity": "likelihood",
+      "expected": 0.0018520455517043,
+      "absolute_tolerance": 1e-12,
+      "reference": "product of individual censored exponential contributions"
+    },
+    {
+      "case": "records_E_0.2",
+      "quantity": "likelihood",
+      "expected": 0.0120477684764881,
+      "absolute_tolerance": 1e-12,
+      "reference": "product of individual censored exponential contributions"
+    },
+    {
+      "case": "records_E_0.7",
+      "quantity": "likelihood",
+      "expected": 0.00734783264203408,
+      "absolute_tolerance": 1e-12,
+      "reference": "product of individual censored exponential contributions"
+    },
+    {
+      "case": "records_C_0.05",
+      "quantity": "likelihood",
+      "expected": 0.0352344044859357,
+      "absolute_tolerance": 1e-12,
+      "reference": "product of individual censored exponential contributions"
+    },
+    {
+      "case": "records_C_0.2",
+      "quantity": "likelihood",
+      "expected": 0.0493193927883213,
+      "absolute_tolerance": 1e-12,
+      "reference": "product of individual censored exponential contributions"
+    },
+    {
+      "case": "records_C_0.7",
+      "quantity": "likelihood",
+      "expected": 0.00521260814964704,
+      "absolute_tolerance": 1e-12,
+      "reference": "product of individual censored exponential contributions"
+    },
+    {
+      "case": "records_Z_0.05",
+      "quantity": "likelihood",
+      "expected": 0.00151632664928158,
+      "absolute_tolerance": 1e-12,
+      "reference": "product of individual censored exponential contributions"
+    },
+    {
+      "case": "records_Z_0.2",
+      "quantity": "likelihood",
+      "expected": 0.00541341132946451,
+      "absolute_tolerance": 1e-12,
+      "reference": "product of individual censored exponential contributions"
+    },
+    {
+      "case": "records_Z_0.7",
+      "quantity": "likelihood",
+      "expected": 0.000446822163121713,
+      "absolute_tolerance": 1e-12,
+      "reference": "product of individual censored exponential contributions"
+    },
+    {
+      "case": "concordant",
+      "quantity": "SAM_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "concordant",
+      "quantity": "package_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 1e-10,
+      "reference": "secondary consistency: SAMprior::SAM_weight.gammaMix"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "SAM_weight",
+      "expected": 0.0262444530613524,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "package_weight",
+      "expected": 0.0262444530613524,
+      "absolute_tolerance": 1e-10,
+      "reference": "secondary consistency: SAMprior::SAM_weight.gammaMix"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "SAM_weight",
+      "expected": 0.000773390136265814,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "package_weight",
+      "expected": 0.000773390136265814,
+      "absolute_tolerance": 1e-10,
+      "reference": "secondary consistency: SAMprior::SAM_weight.gammaMix"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "SAM_weight",
+      "expected": 0.423883115234171,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "package_weight",
+      "expected": 0.423883115234171,
+      "absolute_tolerance": 1e-10,
+      "reference": "secondary consistency: SAMprior::SAM_weight.gammaMix"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "SAM_weight",
+      "expected": 0.00669285092428486,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "package_weight",
+      "expected": 0.00669285092428486,
+      "absolute_tolerance": 1e-10,
+      "reference": "secondary consistency: SAMprior::SAM_weight.gammaMix"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "SAM_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "package_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 1e-10,
+      "reference": "secondary consistency: SAMprior::SAM_weight.gammaMix"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "SAM_weight",
+      "expected": 0.00669285092428486,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "package_weight",
+      "expected": 0.00669285092428486,
+      "absolute_tolerance": 1e-10,
+      "reference": "secondary consistency: SAMprior::SAM_weight.gammaMix"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "SAM_weight",
+      "expected": 4.53978687024344e-05,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "package_weight",
+      "expected": 4.53978687024344e-05,
+      "absolute_tolerance": 1e-10,
+      "reference": "secondary consistency: SAMprior::SAM_weight.gammaMix"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "SAM_weight",
+      "expected": 0.999878305751041,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "package_weight",
+      "expected": 0.999878305751041,
+      "absolute_tolerance": 1e-10,
+      "reference": "secondary consistency: SAMprior::SAM_weight.gammaMix"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "SAM_weight",
+      "expected": 0.401318346020623,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "SAM_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent raw log-likelihood ratio"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "package_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 1e-10,
+      "reference": "secondary consistency: SAMprior::SAM_weight.gammaMix"
+    },
+    {
+      "case": "update_D0_w0",
+      "quantity": "posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0",
+      "quantity": "posterior[2]",
+      "expected": 3,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0",
+      "quantity": "posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0",
+      "quantity": "posterior[5]",
+      "expected": 2,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D0_w0",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 1,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D0_w0",
+      "quantity": "moment_1",
+      "expected": 0.08,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D0_w0",
+      "quantity": "moment_2",
+      "expected": 0.0096,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D0_w0.2",
+      "quantity": "posterior[1]",
+      "expected": 0.18796992481203,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.2",
+      "quantity": "posterior[2]",
+      "expected": 3,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.2",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.2",
+      "quantity": "posterior[4]",
+      "expected": 0.81203007518797,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.2",
+      "quantity": "posterior[5]",
+      "expected": 2,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.2",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.2",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 0.18796992481203,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D0_w0.2",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 0.81203007518797,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D0_w0.2",
+      "quantity": "moment_1",
+      "expected": 0.0837593984962406,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D0_w0.2",
+      "quantity": "moment_2",
+      "expected": 0.0103017543859649,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D0_w0.5",
+      "quantity": "posterior[1]",
+      "expected": 0.480769230769231,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.5",
+      "quantity": "posterior[2]",
+      "expected": 3,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.5",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.5",
+      "quantity": "posterior[4]",
+      "expected": 0.519230769230769,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.5",
+      "quantity": "posterior[5]",
+      "expected": 2,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.5",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w0.5",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 0.480769230769231,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D0_w0.5",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 0.519230769230769,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D0_w0.5",
+      "quantity": "moment_1",
+      "expected": 0.0896153846153846,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D0_w0.5",
+      "quantity": "moment_2",
+      "expected": 0.0113948717948718,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D0_w1",
+      "quantity": "posterior[1]",
+      "expected": 1,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w1",
+      "quantity": "posterior[2]",
+      "expected": 3,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w1",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w1",
+      "quantity": "posterior[4]",
+      "expected": 0,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w1",
+      "quantity": "posterior[5]",
+      "expected": 2,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w1",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D0_w1",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 1,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D0_w1",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 0,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D0_w1",
+      "quantity": "moment_1",
+      "expected": 0.1,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D0_w1",
+      "quantity": "moment_2",
+      "expected": 0.0133333333333333,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D1_w0",
+      "quantity": "posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0",
+      "quantity": "posterior[2]",
+      "expected": 4,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0",
+      "quantity": "posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0",
+      "quantity": "posterior[5]",
+      "expected": 3,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D1_w0",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 1,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D1_w0",
+      "quantity": "moment_1",
+      "expected": 0.12,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D1_w0",
+      "quantity": "moment_2",
+      "expected": 0.0192,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D1_w0.2",
+      "quantity": "posterior[1]",
+      "expected": 0.224416517055655,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.2",
+      "quantity": "posterior[2]",
+      "expected": 4,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.2",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.2",
+      "quantity": "posterior[4]",
+      "expected": 0.775583482944345,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.2",
+      "quantity": "posterior[5]",
+      "expected": 3,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.2",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.2",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 0.224416517055655,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D1_w0.2",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 0.775583482944345,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D1_w0.2",
+      "quantity": "moment_1",
+      "expected": 0.122992220227409,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D1_w0.2",
+      "quantity": "moment_2",
+      "expected": 0.0198782365848793,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D1_w0.5",
+      "quantity": "posterior[1]",
+      "expected": 0.536480686695279,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.5",
+      "quantity": "posterior[2]",
+      "expected": 4,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.5",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.5",
+      "quantity": "posterior[4]",
+      "expected": 0.463519313304721,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.5",
+      "quantity": "posterior[5]",
+      "expected": 3,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.5",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w0.5",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 0.536480686695279,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D1_w0.5",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 0.463519313304721,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D1_w0.5",
+      "quantity": "moment_1",
+      "expected": 0.127153075822604,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D1_w0.5",
+      "quantity": "moment_2",
+      "expected": 0.0208213638531235,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D1_w1",
+      "quantity": "posterior[1]",
+      "expected": 1,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w1",
+      "quantity": "posterior[2]",
+      "expected": 4,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w1",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w1",
+      "quantity": "posterior[4]",
+      "expected": 0,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w1",
+      "quantity": "posterior[5]",
+      "expected": 3,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w1",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D1_w1",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 1,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D1_w1",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 0,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D1_w1",
+      "quantity": "moment_1",
+      "expected": 0.133333333333333,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D1_w1",
+      "quantity": "moment_2",
+      "expected": 0.0222222222222222,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D8_w0",
+      "quantity": "posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0",
+      "quantity": "posterior[2]",
+      "expected": 11,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0",
+      "quantity": "posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0",
+      "quantity": "posterior[5]",
+      "expected": 10,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D8_w0",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 1,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D8_w0",
+      "quantity": "moment_1",
+      "expected": 0.4,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D8_w0",
+      "quantity": "moment_2",
+      "expected": 0.176,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D8_w0.2",
+      "quantity": "posterior[1]",
+      "expected": 0.21208719478713,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.2",
+      "quantity": "posterior[2]",
+      "expected": 11,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.2",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.2",
+      "quantity": "posterior[4]",
+      "expected": 0.78791280521287,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.2",
+      "quantity": "posterior[5]",
+      "expected": 10,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.2",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.2",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 0.21208719478713,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D8_w0.2",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 0.78791280521287,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D8_w0.2",
+      "quantity": "moment_1",
+      "expected": 0.392930426840429,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D8_w0.2",
+      "quantity": "moment_2",
+      "expected": 0.169778775619578,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D8_w0.5",
+      "quantity": "posterior[1]",
+      "expected": 0.518467699331595,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.5",
+      "quantity": "posterior[2]",
+      "expected": 11,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.5",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.5",
+      "quantity": "posterior[4]",
+      "expected": 0.481532300668405,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.5",
+      "quantity": "posterior[5]",
+      "expected": 10,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.5",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w0.5",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 0.518467699331595,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D8_w0.5",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 0.481532300668405,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D8_w0.5",
+      "quantity": "moment_1",
+      "expected": 0.382717743355614,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D8_w0.5",
+      "quantity": "moment_2",
+      "expected": 0.16079161415294,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D8_w1",
+      "quantity": "posterior[1]",
+      "expected": 1,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w1",
+      "quantity": "posterior[2]",
+      "expected": 11,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w1",
+      "quantity": "posterior[3]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w1",
+      "quantity": "posterior[4]",
+      "expected": 0,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w1",
+      "quantity": "posterior[5]",
+      "expected": 10,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w1",
+      "quantity": "posterior[6]",
+      "expected": 25,
+      "absolute_tolerance": 1e-10,
+      "reference": "Gamma conjugate shapes/rates and normalized marginal weights"
+    },
+    {
+      "case": "update_D8_w1",
+      "quantity": "posterior_weights_quadrature[1]",
+      "expected": 1,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D8_w1",
+      "quantity": "posterior_weights_quadrature[2]",
+      "expected": 0,
+      "absolute_tolerance": 1e-08,
+      "reference": "adaptive quadrature of normalized prior times raw likelihood"
+    },
+    {
+      "case": "update_D8_w1",
+      "quantity": "moment_1",
+      "expected": 0.366666666666667,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "update_D8_w1",
+      "quantity": "moment_2",
+      "expected": 0.146666666666667,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent posterior moment quadrature"
+    },
+    {
+      "case": "no_current_information",
+      "quantity": "posterior[1]",
+      "expected": 0.3,
+      "absolute_tolerance": 1e-12,
+      "reference": "likelihood identically one"
+    },
+    {
+      "case": "no_current_information",
+      "quantity": "posterior[2]",
+      "expected": 3,
+      "absolute_tolerance": 1e-12,
+      "reference": "likelihood identically one"
+    },
+    {
+      "case": "no_current_information",
+      "quantity": "posterior[3]",
+      "expected": 10,
+      "absolute_tolerance": 1e-12,
+      "reference": "likelihood identically one"
+    },
+    {
+      "case": "no_current_information",
+      "quantity": "posterior[4]",
+      "expected": 0.7,
+      "absolute_tolerance": 1e-12,
+      "reference": "likelihood identically one"
+    },
+    {
+      "case": "no_current_information",
+      "quantity": "posterior[5]",
+      "expected": 2,
+      "absolute_tolerance": 1e-12,
+      "reference": "likelihood identically one"
+    },
+    {
+      "case": "no_current_information",
+      "quantity": "posterior[6]",
+      "expected": 5,
+      "absolute_tolerance": 1e-12,
+      "reference": "likelihood identically one"
+    },
+    {
+      "case": "single_gamma",
+      "quantity": "weights[1]",
+      "expected": 0,
+      "absolute_tolerance": 0,
+      "reference": "exact single-component posterior"
+    },
+    {
+      "case": "single_gamma",
+      "quantity": "weights[2]",
+      "expected": 1,
+      "absolute_tolerance": 0,
+      "reference": "exact single-component posterior"
+    },
+    {
+      "case": "CDF_w0_q0.03",
+      "quantity": "CDF",
+      "expected": 0.00729216650521127,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent Gamma density quadrature"
+    },
+    {
+      "case": "CDF_w0_q0.1",
+      "quantity": "CDF",
+      "expected": 0.242423866866934,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent Gamma density quadrature"
+    },
+    {
+      "case": "CDF_w0_q0.3",
+      "quantity": "CDF",
+      "expected": 0.940854540167316,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent Gamma density quadrature"
+    },
+    {
+      "case": "sample_w0",
+      "quantity": "mean",
+      "expected": 0.16,
+      "absolute_tolerance": 0.00195959179422654,
+      "reference": "exact Gamma-mixture mean, six MCSE"
+    },
+    {
+      "case": "sample_w0",
+      "quantity": "variance",
+      "expected": 0.00639999999999998,
+      "absolute_tolerance": 0.000293284844477172,
+      "reference": "exact mixture variance and fourth moment, six MCSE"
+    },
+    {
+      "case": "sample_w0_q0.03",
+      "quantity": "CDF",
+      "expected": 0.00729216650521128,
+      "absolute_tolerance": 0.00210074787615034,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "sample_w0_q0.1",
+      "quantity": "CDF",
+      "expected": 0.242423866866934,
+      "absolute_tolerance": 0.0105139387591739,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "sample_w0_q0.3",
+      "quantity": "CDF",
+      "expected": 0.940854540167316,
+      "absolute_tolerance": 0.00579493324482993,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "CDF_w0.3_q0.03",
+      "quantity": "CDF",
+      "expected": 0.00553404969916606,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent Gamma density quadrature"
+    },
+    {
+      "case": "CDF_w0.3_q0.1",
+      "quantity": "CDF",
+      "expected": 0.221926740875353,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent Gamma density quadrature"
+    },
+    {
+      "case": "CDF_w0.3_q0.3",
+      "quantity": "CDF",
+      "expected": 0.942340405125239,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent Gamma density quadrature"
+    },
+    {
+      "case": "sample_w0.3",
+      "quantity": "mean",
+      "expected": 0.162368770134546,
+      "absolute_tolerance": 0.00191470151907353,
+      "reference": "exact Gamma-mixture mean, six MCSE"
+    },
+    {
+      "case": "sample_w0.3",
+      "quantity": "variance",
+      "expected": 0.00611013651190414,
+      "absolute_tolerance": 0.000276094099031296,
+      "reference": "exact mixture variance and fourth moment, six MCSE"
+    },
+    {
+      "case": "sample_w0.3_q0.03",
+      "quantity": "CDF",
+      "expected": 0.00553404969916607,
+      "absolute_tolerance": 0.00183382224499669,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "sample_w0.3_q0.1",
+      "quantity": "CDF",
+      "expected": 0.221926740875353,
+      "absolute_tolerance": 0.0101953285402077,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "sample_w0.3_q0.3",
+      "quantity": "CDF",
+      "expected": 0.942340405125239,
+      "absolute_tolerance": 0.00572639341986454,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "CDF_w1_q0.03",
+      "quantity": "CDF",
+      "expected": 0.00234412256627763,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent Gamma density quadrature"
+    },
+    {
+      "case": "CDF_w1_q0.1",
+      "quantity": "CDF",
+      "expected": 0.184736755476228,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent Gamma density quadrature"
+    },
+    {
+      "case": "CDF_w1_q0.3",
+      "quantity": "CDF",
+      "expected": 0.945036358504895,
+      "absolute_tolerance": 1e-08,
+      "reference": "independent Gamma density quadrature"
+    },
+    {
+      "case": "sample_w1",
+      "quantity": "mean",
+      "expected": 0.166666666666667,
+      "absolute_tolerance": 0.00182574185835056,
+      "reference": "exact Gamma-mixture mean, six MCSE"
+    },
+    {
+      "case": "sample_w1",
+      "quantity": "variance",
+      "expected": 0.00555555555555558,
+      "absolute_tolerance": 0.000243432247780073,
+      "reference": "exact mixture variance and fourth moment, six MCSE"
+    },
+    {
+      "case": "sample_w1_q0.03",
+      "quantity": "CDF",
+      "expected": 0.00234412256627763,
+      "absolute_tolerance": 0.00120122421841463,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "sample_w1_q0.1",
+      "quantity": "CDF",
+      "expected": 0.184736755476228,
+      "absolute_tolerance": 0.00952274114519915,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "sample_w1_q0.3",
+      "quantity": "CDF",
+      "expected": 0.945036358504895,
+      "absolute_tolerance": 0.00559928108692009,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "tiny_shape_q1e-300",
+      "quantity": "log_draw_CDF",
+      "expected": 0.202126452543425,
+      "absolute_tolerance": 0.00985347559209474,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "tiny_shape_q1e-100",
+      "quantity": "log_draw_CDF",
+      "expected": 0.380390887074587,
+      "absolute_tolerance": 0.0119085208561157,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "tiny_shape_q0.001",
+      "quantity": "log_draw_CDF",
+      "expected": 0.968623192618165,
+      "absolute_tolerance": 0.00428695728958859,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "tiny_shape_q0.1",
+      "quantity": "log_draw_CDF",
+      "expected": 0.994556560479218,
+      "absolute_tolerance": 0.00181896661178666,
+      "reference": "exact Gamma-mixture CDF, six binomial MCSE"
+    },
+    {
+      "case": "concordant",
+      "quantity": "end_to_end_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "concordant",
+      "quantity": "control_posterior[1]",
+      "expected": 0.999622586317127,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "control_posterior[2]",
+      "expected": 30,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "control_posterior[4]",
+      "expected": 0.000377413682873364,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "control_posterior[5]",
+      "expected": 10.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "treatment_posterior[2]",
+      "expected": 5.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "treatment_posterior[3]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "treatment_posterior[5]",
+      "expected": 5.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "treatment_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "concordant",
+      "quantity": "benefit_probability",
+      "expected": 0.950855893248367,
+      "absolute_tolerance": 0.0130701298637901,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "concordant",
+      "quantity": "benefit_quadrature",
+      "expected": 0.950855893248368,
+      "absolute_tolerance": 1e-08,
+      "reference": "integral of F_t(lambda) times f_c(lambda)"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "end_to_end_weight",
+      "expected": 0.0262444530613524,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "control_posterior[1]",
+      "expected": 0.276540165793254,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "control_posterior[2]",
+      "expected": 22,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "control_posterior[4]",
+      "expected": 0.723459834206746,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "control_posterior[5]",
+      "expected": 2.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "treatment_posterior[2]",
+      "expected": 5.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "treatment_posterior[3]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "treatment_posterior[5]",
+      "expected": 5.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "treatment_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "benefit_probability",
+      "expected": 0.304688062862839,
+      "absolute_tolerance": 0.0277165111837507,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "lower_hazard_conflict",
+      "quantity": "benefit_quadrature",
+      "expected": 0.304688062862839,
+      "absolute_tolerance": 1e-08,
+      "reference": "integral of F_t(lambda) times f_c(lambda)"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "end_to_end_weight",
+      "expected": 0.000773390136265814,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "control_posterior[1]",
+      "expected": 0.000643981796575012,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "control_posterior[2]",
+      "expected": 50,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "control_posterior[4]",
+      "expected": 0.999356018203425,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "control_posterior[5]",
+      "expected": 30.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "treatment_posterior[2]",
+      "expected": 5.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "treatment_posterior[3]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "treatment_posterior[5]",
+      "expected": 5.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "treatment_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "benefit_probability",
+      "expected": 0.999996339361702,
+      "absolute_tolerance": 0.000214796557573693,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "higher_hazard_conflict",
+      "quantity": "benefit_quadrature",
+      "expected": 0.999996339361703,
+      "absolute_tolerance": 1e-08,
+      "reference": "integral of F_t(lambda) times f_c(lambda)"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "end_to_end_weight",
+      "expected": 0.423883115234171,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "control_posterior[1]",
+      "expected": 0.994846735138064,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "control_posterior[2]",
+      "expected": 4,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "control_posterior[3]",
+      "expected": 500,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "control_posterior[4]",
+      "expected": 0.00515326486193576,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "control_posterior[5]",
+      "expected": 1.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "control_posterior[6]",
+      "expected": 200.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "treatment_posterior[2]",
+      "expected": 1.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "treatment_posterior[3]",
+      "expected": 300.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "treatment_posterior[5]",
+      "expected": 1.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "treatment_posterior[6]",
+      "expected": 300.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "benefit_probability",
+      "expected": 0.845930018651557,
+      "absolute_tolerance": 0.0217609491921439,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "benefit_quadrature",
+      "expected": 0.845930018651556,
+      "absolute_tolerance": 1e-08,
+      "reference": "integral of F_t(lambda) times f_c(lambda)"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "end_to_end_weight",
+      "expected": 0.00669285092428486,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "control_posterior[1]",
+      "expected": 2.0497529660246e-06,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "control_posterior[2]",
+      "expected": 20,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "control_posterior[4]",
+      "expected": 0.999997950247034,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "control_posterior[5]",
+      "expected": 0.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "treatment_posterior[2]",
+      "expected": 3.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "treatment_posterior[3]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "treatment_posterior[5]",
+      "expected": 3.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "treatment_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_control_events",
+      "quantity": "benefit_probability",
+      "expected": 7.00733621126239e-05,
+      "absolute_tolerance": 0.000602241402725389,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "end_to_end_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "control_posterior[1]",
+      "expected": 0.999622586317127,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "control_posterior[2]",
+      "expected": 30,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "control_posterior[4]",
+      "expected": 0.000377413682873364,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "control_posterior[5]",
+      "expected": 10.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "treatment_posterior[2]",
+      "expected": 0.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "treatment_posterior[3]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "treatment_posterior[5]",
+      "expected": 0.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "treatment_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_treatment_events",
+      "quantity": "benefit_probability",
+      "expected": 0.999999978033476,
+      "absolute_tolerance": 0.000108892664618807,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "end_to_end_weight",
+      "expected": 0.00669285092428486,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "control_posterior[1]",
+      "expected": 2.0497529660246e-06,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "control_posterior[2]",
+      "expected": 20,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "control_posterior[4]",
+      "expected": 0.999997950247034,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "control_posterior[5]",
+      "expected": 0.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "treatment_posterior[2]",
+      "expected": 0.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "treatment_posterior[3]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "treatment_posterior[5]",
+      "expected": 0.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "treatment_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_current_events",
+      "quantity": "benefit_probability",
+      "expected": 0.500001024875328,
+      "absolute_tolerance": 0.030099999999937,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "end_to_end_weight",
+      "expected": 4.53978687024344e-05,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "control_posterior[1]",
+      "expected": 1.38111549650002e-08,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "control_posterior[2]",
+      "expected": 20,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "control_posterior[4]",
+      "expected": 0.999999986188845,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "control_posterior[5]",
+      "expected": 0.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "treatment_posterior[2]",
+      "expected": 5.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "treatment_posterior[3]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "treatment_posterior[5]",
+      "expected": 5.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "treatment_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "zero_hazard_alternative",
+      "quantity": "benefit_probability",
+      "expected": 1.08730001612722e-05,
+      "absolute_tolerance": 0.000297844320062273,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "end_to_end_weight",
+      "expected": 0.999878305751041,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "control_posterior[1]",
+      "expected": 0.999999881732816,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "control_posterior[2]",
+      "expected": 30,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "control_posterior[4]",
+      "expected": 1.18267184365094e-07,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "control_posterior[5]",
+      "expected": 10.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "treatment_posterior[2]",
+      "expected": 5.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "treatment_posterior[3]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "treatment_posterior[5]",
+      "expected": 5.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "treatment_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "benefit_probability",
+      "expected": 0.950871237841853,
+      "absolute_tolerance": 0.0130682094675032,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "negative_hazard_alternative",
+      "quantity": "benefit_quadrature",
+      "expected": 0.950871237841853,
+      "absolute_tolerance": 1e-08,
+      "reference": "integral of F_t(lambda) times f_c(lambda)"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "end_to_end_weight",
+      "expected": 0.401318346020623,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "control_posterior[1]",
+      "expected": 1.20501096712793e-94,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "control_posterior[2]",
+      "expected": 5100,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "control_posterior[3]",
+      "expected": 11000,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "control_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "control_posterior[5]",
+      "expected": 5000.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "control_posterior[6]",
+      "expected": 10000.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "treatment_posterior[2]",
+      "expected": 30.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "treatment_posterior[3]",
+      "expected": 200.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "treatment_posterior[5]",
+      "expected": 30.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "treatment_posterior[6]",
+      "expected": 200.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "package_underflow",
+      "quantity": "benefit_probability",
+      "expected": 1,
+      "absolute_tolerance": 0.000100000632202728,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "end_to_end_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 1e-10,
+      "reference": "independent likelihood ratio"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "control_posterior[1]",
+      "expected": 0.999622586317127,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "control_posterior[2]",
+      "expected": 30,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "control_posterior[4]",
+      "expected": 0.000377413682873364,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "control_posterior[5]",
+      "expected": 10.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "treatment_posterior[1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "treatment_posterior[2]",
+      "expected": 7,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "treatment_posterior[3]",
+      "expected": 120,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "treatment_posterior[4]",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "treatment_posterior[5]",
+      "expected": 7,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "treatment_posterior[6]",
+      "expected": 120,
+      "absolute_tolerance": 1e-09,
+      "reference": "independent Gamma conjugacy"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "benefit_probability",
+      "expected": 0.923591970050213,
+      "absolute_tolerance": 0.0160389910117399,
+      "reference": "exact Beta CDF identity, six binomial MCSE"
+    },
+    {
+      "case": "nondefault_treatment_prior",
+      "quantity": "benefit_quadrature",
+      "expected": 0.923591970050214,
+      "absolute_tolerance": 1e-08,
+      "reference": "integral of F_t(lambda) times f_c(lambda)"
+    },
+    {
+      "case": "row_order",
+      "quantity": "control_posterior[1]",
+      "expected": 0.999622586317127,
+      "absolute_tolerance": 1e-10,
+      "reference": "exchangeability of participant records"
+    },
+    {
+      "case": "row_order",
+      "quantity": "control_posterior[2]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "exchangeability of participant records"
+    },
+    {
+      "case": "row_order",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-10,
+      "reference": "exchangeability of participant records"
+    },
+    {
+      "case": "row_order",
+      "quantity": "control_posterior[4]",
+      "expected": 0.000377413682873251,
+      "absolute_tolerance": 1e-10,
+      "reference": "exchangeability of participant records"
+    },
+    {
+      "case": "row_order",
+      "quantity": "control_posterior[5]",
+      "expected": 10.001,
+      "absolute_tolerance": 1e-10,
+      "reference": "exchangeability of participant records"
+    },
+    {
+      "case": "row_order",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-10,
+      "reference": "exchangeability of participant records"
+    },
+    {
+      "case": "same_sufficient_statistics",
+      "quantity": "control_posterior[1]",
+      "expected": 0.999622586317127,
+      "absolute_tolerance": 1e-10,
+      "reference": "identical event counts and total exposure"
+    },
+    {
+      "case": "same_sufficient_statistics",
+      "quantity": "control_posterior[2]",
+      "expected": 30,
+      "absolute_tolerance": 1e-10,
+      "reference": "identical event counts and total exposure"
+    },
+    {
+      "case": "same_sufficient_statistics",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 1e-10,
+      "reference": "identical event counts and total exposure"
+    },
+    {
+      "case": "same_sufficient_statistics",
+      "quantity": "control_posterior[4]",
+      "expected": 0.000377413682873251,
+      "absolute_tolerance": 1e-10,
+      "reference": "identical event counts and total exposure"
+    },
+    {
+      "case": "same_sufficient_statistics",
+      "quantity": "control_posterior[5]",
+      "expected": 10.001,
+      "absolute_tolerance": 1e-10,
+      "reference": "identical event counts and total exposure"
+    },
+    {
+      "case": "same_sufficient_statistics",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 1e-10,
+      "reference": "identical event counts and total exposure"
+    },
+    {
+      "case": "treatment_separation",
+      "quantity": "SAM_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 0,
+      "reference": "treatment outcomes do not enter the control LRT"
+    },
+    {
+      "case": "treatment_separation",
+      "quantity": "control_posterior[1]",
+      "expected": 0.999622586317127,
+      "absolute_tolerance": 0,
+      "reference": "borrowing on the control arm only"
+    },
+    {
+      "case": "treatment_separation",
+      "quantity": "control_posterior[2]",
+      "expected": 30,
+      "absolute_tolerance": 0,
+      "reference": "borrowing on the control arm only"
+    },
+    {
+      "case": "treatment_separation",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 0,
+      "reference": "borrowing on the control arm only"
+    },
+    {
+      "case": "treatment_separation",
+      "quantity": "control_posterior[4]",
+      "expected": 0.000377413682873251,
+      "absolute_tolerance": 0,
+      "reference": "borrowing on the control arm only"
+    },
+    {
+      "case": "treatment_separation",
+      "quantity": "control_posterior[5]",
+      "expected": 10.001,
+      "absolute_tolerance": 0,
+      "reference": "borrowing on the control arm only"
+    },
+    {
+      "case": "treatment_separation",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 0,
+      "reference": "borrowing on the control arm only"
+    },
+    {
+      "case": "prior_separation",
+      "quantity": "control_posterior[1]",
+      "expected": 0.999622586317127,
+      "absolute_tolerance": 0,
+      "reference": "legacy b0_nf/c0_nf change only treatment prior"
+    },
+    {
+      "case": "prior_separation",
+      "quantity": "control_posterior[2]",
+      "expected": 30,
+      "absolute_tolerance": 0,
+      "reference": "legacy b0_nf/c0_nf change only treatment prior"
+    },
+    {
+      "case": "prior_separation",
+      "quantity": "control_posterior[3]",
+      "expected": 300,
+      "absolute_tolerance": 0,
+      "reference": "legacy b0_nf/c0_nf change only treatment prior"
+    },
+    {
+      "case": "prior_separation",
+      "quantity": "control_posterior[4]",
+      "expected": 0.000377413682873251,
+      "absolute_tolerance": 0,
+      "reference": "legacy b0_nf/c0_nf change only treatment prior"
+    },
+    {
+      "case": "prior_separation",
+      "quantity": "control_posterior[5]",
+      "expected": 10.001,
+      "absolute_tolerance": 0,
+      "reference": "legacy b0_nf/c0_nf change only treatment prior"
+    },
+    {
+      "case": "prior_separation",
+      "quantity": "control_posterior[6]",
+      "expected": 100.001,
+      "absolute_tolerance": 0,
+      "reference": "legacy b0_nf/c0_nf change only treatment prior"
+    },
+    {
+      "case": "time_units",
+      "quantity": "SAM_weight",
+      "expected": 0.720178846787528,
+      "absolute_tolerance": 1e-12,
+      "reference": "exponential likelihood under consistent time/hazard rescaling"
+    },
+    {
+      "case": "time_units",
+      "quantity": "control_posterior[1]",
+      "expected": 0.999622586317127,
+      "absolute_tolerance": 1e-09,
+      "reference": "Gamma rates rescale with observed follow-up"
+    },
+    {
+      "case": "time_units",
+      "quantity": "control_posterior[2]",
+      "expected": 30,
+      "absolute_tolerance": 1e-09,
+      "reference": "Gamma rates rescale with observed follow-up"
+    },
+    {
+      "case": "time_units",
+      "quantity": "control_posterior[3]",
+      "expected": 3000,
+      "absolute_tolerance": 1e-09,
+      "reference": "Gamma rates rescale with observed follow-up"
+    },
+    {
+      "case": "time_units",
+      "quantity": "control_posterior[4]",
+      "expected": 0.000377413682873251,
+      "absolute_tolerance": 1e-09,
+      "reference": "Gamma rates rescale with observed follow-up"
+    },
+    {
+      "case": "time_units",
+      "quantity": "control_posterior[5]",
+      "expected": 10.001,
+      "absolute_tolerance": 1e-09,
+      "reference": "Gamma rates rescale with observed follow-up"
+    },
+    {
+      "case": "time_units",
+      "quantity": "control_posterior[6]",
+      "expected": 1000.01,
+      "absolute_tolerance": 1e-09,
+      "reference": "Gamma rates rescale with observed follow-up"
+    }
+  ]
+}

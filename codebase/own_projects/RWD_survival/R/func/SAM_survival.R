@@ -1,3 +1,6 @@
+# Numerical repairs (2026-11-29): log-scale SAM LRT, exact zero mixture weights,
+# and log-hazard sampling/comparison. Model, priors, cutoff and existing public
+# arguments are unchanged. See codebase/methods/A8c_sam/code/SOURCE.md and runs/1.
 postmix.gamma_self <- function(prior.mix, data.obs){
   # ———————— 0. 如果传进来的是纯非信息向量 length=3，就先包装成 list ————————
   if (is.numeric(prior.mix) && length(prior.mix) == 3) {
@@ -57,8 +60,8 @@ postmix.gamma_self <- function(prior.mix, data.obs){
   
   
   
-  log_wz1 <- log(w + 1e-300) + log_z1
-  log_wz0 <- log(1 - w + 1e-300) + log_z0
+  log_wz1 <- log(w) + log_z1
+  log_wz0 <- log1p(-w) + log_z0
   mx       <- max(log_wz1, log_wz0)
   
   # 这里 exp(log_wz1 - mx) 和 exp(log_wz0 - mx) 肯定不会同时溢出到 0
@@ -85,7 +88,7 @@ postmix.gamma_self <- function(prior.mix, data.obs){
   mat
 }
 # ———————— 1. 从混合 Gamma 后验中采样 ————————
-sample_posterior <- function(post_mix_mat, n = 10000) {
+sample_posterior_log <- function(post_mix_mat, n = 10000) {
   if (!is.matrix(post_mix_mat) || nrow(post_mix_mat) < 3 || ncol(post_mix_mat) < 2) {
     stop("Input must be a matrix with at least 3 rows (w,a,b) and 2 columns.")
   }
@@ -107,10 +110,22 @@ sample_posterior <- function(post_mix_mat, n = 10000) {
   n1   <- sum(comp == 1)
   n0   <- n - n1
   
-  if (n1 > 0) out[comp == 1] <- rgamma(n1, shape = shape1, rate = rate1)
-  if (n0 > 0) out[comp == 0] <- rgamma(n0, shape = shape0, rate = rate0)
+  # Gamma(a) = Gamma(a+1) * U^(1/a) for a < 1. Keeping the draws on
+  # the log scale prevents tiny hazards becoming artificial zero-valued ties.
+  log_rgamma <- function(n, shape, rate) {
+    if (shape < 1)
+      log(rgamma(n, shape = shape + 1)) + log(runif(n)) / shape - log(rate)
+    else log(rgamma(n, shape = shape, rate = rate))
+  }
+  if (n1 > 0) out[comp == 1] <- log_rgamma(n1, shape1, rate1)
+  if (n0 > 0) out[comp == 0] <- log_rgamma(n0, shape0, rate0)
   
   out
+}
+
+# Preserve the original numeric-draw API for callers that need hazard samples.
+sample_posterior <- function(post_mix_mat, n = 10000) {
+  exp(sample_posterior_log(post_mix_mat, n))
 }
 
 # --- 必须先加载 required SAM functions: mixgamma, SAM_weight, SAM_prior, postmix.gamma_self, sample_posterior ---
@@ -139,11 +154,15 @@ SAM_survival <- function(data, delta = 0.2, a0_nf = 1, b0_nf = 0.001, c0_nf = 0.
   )
   
   # Step 3: Compute SAM weight
-  wSAM <- SAM_weight(
-    if.prior = prior.historical,
-    delta    = delta,
-    data     = data.control
-  )
+  # Same LRT as SAM_weight.gammaMix, using log likelihood ratios to avoid 0/0.
+  theta_h <- delta_his / U_his
+  log_ratio <- function(shift) {
+    if (theta_h + shift < 0) return(-Inf)
+    if (theta_h + shift == 0)
+      return(if (data.control[1] == 0) data.control[2] * theta_h else -Inf)
+    data.control[1] * log1p(shift / theta_h) - data.control[2] * shift
+  }
+  wSAM <- plogis(-max(log_ratio(delta), log_ratio(-delta)))
   
   # Step 4: Construct SAM prior
   SAM.prior <- SAM_prior(
@@ -165,11 +184,11 @@ SAM_survival <- function(data, delta = 0.2, a0_nf = 1, b0_nf = 0.001, c0_nf = 0.
   post_theta_t  <- postmix.gamma_self(nf.prior,    data = data.trt)
   
   # Step 8: Posterior sampling
-  sam_lambda_samples  <- sample_posterior(post_SAM)
-  trt_lambda_samples  <- sample_posterior(post_theta_t)
+  sam_lambda_samples  <- sample_posterior_log(post_SAM)
+  trt_lambda_samples  <- sample_posterior_log(post_theta_t)
   
   # Step 9: Prob(lambda_trt < lambda_control)
-  prob_gt_zero <- mean((trt_lambda_samples - sam_lambda_samples) < 0)
+  prob_gt_zero <- mean(trt_lambda_samples < sam_lambda_samples)
   
   # Step 10: Decision rule
   decision <- as.integer(prob_gt_zero > 0.95)

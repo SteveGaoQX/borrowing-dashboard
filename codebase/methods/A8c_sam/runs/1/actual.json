@@ -1,0 +1,205 @@
+{
+  "status": "passed",
+  "tests": 6,
+  "assertions_passed": 413,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "numerical_comparisons": 384,
+  "numerical_failures": 0,
+  "scenarios": 11,
+  "seconds": 9.36,
+  "versions": {
+    "testthat": "3.3.2",
+    "jsonlite": "2.0.0",
+    "RBesT": "1.12.0",
+    "SAMprior": "3.0.0"
+  },
+  "r": "R version 4.5.2 (2025-10-31 ucrt)",
+  "platform": "x86_64-w64-mingw32",
+  "source_repairs": {
+    "weight_underflow": {
+      "original_error": "Assertion on 'weight' failed: May not be NA.",
+      "upstream_weight": "nonfinite",
+      "expected_weight": 0.401318346020623,
+      "repaired_weight": 0.401318346020604
+    },
+    "tiny_shape_ties": {
+      "seed": 123,
+      "n_draws": 10000,
+      "original_probability": 0.3751,
+      "repaired_probability": 0.4927,
+      "exact_probability": 0.500001024875328
+    },
+    "baseline_revision": "edf404e",
+    "baseline_git_blob": "e24081d967419dd6c9cb68fcae90512932a10a71",
+    "repaired_script_md5": "39701b2cb00667f20bf0250594f2bc41"
+  },
+  "outputs": {
+    "concordant": {
+      "prob_gt_zero": 0.9501,
+      "decision": 1,
+      "wSAM": 0.720178846787528,
+      "post_SAM": [
+        [0.999622586317127, 0.000377413682873251],
+        [30, 10.001],
+        [300, 100.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [5.001, 5.001],
+        [100.001, 100.001]
+      ]
+    },
+    "lower_hazard_conflict": {
+      "prob_gt_zero": 0.3084,
+      "decision": 0,
+      "wSAM": 0.0262444530613524,
+      "post_SAM": [
+        [0.276540165793253, 0.723459834206747],
+        [22, 2.001],
+        [300, 100.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [5.001, 5.001],
+        [100.001, 100.001]
+      ]
+    },
+    "higher_hazard_conflict": {
+      "prob_gt_zero": 1,
+      "decision": 1,
+      "wSAM": 0.000773390136265815,
+      "post_SAM": [
+        [0.000643981796575003, 0.999356018203425],
+        [50, 30.001],
+        [300, 100.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [5.001, 5.001],
+        [100.001, 100.001]
+      ]
+    },
+    "heavy_censoring": {
+      "prob_gt_zero": 0.8465,
+      "decision": 0,
+      "wSAM": 0.423883115234171,
+      "post_SAM": [
+        [0.994846735138064, 0.00515326486193568],
+        [4, 1.001],
+        [500, 200.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [1.001, 1.001],
+        [300.001, 300.001]
+      ]
+    },
+    "zero_control_events": {
+      "prob_gt_zero": 0,
+      "decision": 0,
+      "wSAM": 0.00669285092428486,
+      "post_SAM": [
+        [2.0497529660246e-06, 0.999997950247034],
+        [20, 0.001],
+        [300, 100.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [3.001, 3.001],
+        [100.001, 100.001]
+      ]
+    },
+    "zero_treatment_events": {
+      "prob_gt_zero": 1,
+      "decision": 1,
+      "wSAM": 0.720178846787528,
+      "post_SAM": [
+        [0.999622586317127, 0.000377413682873251],
+        [30, 10.001],
+        [300, 100.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [0.001, 0.001],
+        [100.001, 100.001]
+      ]
+    },
+    "zero_current_events": {
+      "prob_gt_zero": 0.4997,
+      "decision": 0,
+      "wSAM": 0.00669285092428486,
+      "post_SAM": [
+        [2.0497529660246e-06, 0.999997950247034],
+        [20, 0.001],
+        [300, 100.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [0.001, 0.001],
+        [100.001, 100.001]
+      ]
+    },
+    "zero_hazard_alternative": {
+      "prob_gt_zero": 0.0001,
+      "decision": 0,
+      "wSAM": 4.53978687024344e-05,
+      "post_SAM": [
+        [1.38111549650003e-08, 0.999999986188845],
+        [20, 0.001],
+        [300, 100.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [5.001, 5.001],
+        [100.001, 100.001]
+      ]
+    },
+    "negative_hazard_alternative": {
+      "prob_gt_zero": 0.953,
+      "decision": 1,
+      "wSAM": 0.999878305751041,
+      "post_SAM": [
+        [0.999999881732816, 1.18267184268106e-07],
+        [30, 10.001],
+        [300, 100.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [5.001, 5.001],
+        [100.001, 100.001]
+      ]
+    },
+    "package_underflow": {
+      "prob_gt_zero": 1,
+      "decision": 1,
+      "wSAM": 0.401318346020604,
+      "post_SAM": [
+        [1.20501096712793e-94, 1],
+        [5100, 5000.001],
+        [11000, 10000.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [30.001, 30.001],
+        [200.001, 200.001]
+      ]
+    },
+    "nondefault_treatment_prior": {
+      "prob_gt_zero": 0.9292,
+      "decision": 0,
+      "wSAM": 0.720178846787528,
+      "post_SAM": [
+        [0.999622586317127, 0.000377413682873251],
+        [30, 10.001],
+        [300, 100.001]
+      ],
+      "post_theta_t": [
+        [0, 1],
+        [7, 7],
+        [120, 120]
+      ]
+    }
+  }
+}

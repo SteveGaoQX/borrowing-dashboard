@@ -2,6 +2,26 @@
 
 **DRAFT — not yet reviewed** (round-1 agent, 2026-10-19)
 
+## Standalone exponential survival engine (2026-11-29)
+
+[SAM_survival.R](../../own_projects/RWD_survival/R/func/SAM_survival.R) uses an absolute hazard margin
+`delta` (default 0.2, inherited from the project prototype), LRT weights and a
+`Gamma(D_h,T_h)` informative historical component. These are model choices, not
+calibration recommendations. Historical event count and each arm's exposure
+must be positive; current-arm event counts may be zero.
+
+- The control vague component remains fixed at Gamma(0.001,0.001).
+- Existing `b0_nf=.001,c0_nf=.001` specify the treatment Gamma shape/rate;
+  existing `a0_nf=1` and its handling are unchanged.
+- The engine retains 10,000 draws and cutoff 0.95. Use `set.seed(...)` before
+  calling it; `prob_gt_zero` estimates `P(lambda_t < lambda_c)`.
+- A full change of time units would also require rescaling the fixed control
+  Gamma rate inside the script. The tests check LRT time-unit invariance and the
+  conjugate updater's corresponding Gamma-rate identity separately.
+
+The [mathematical validation](runs/1/CHECK.md) establishes neither error-rate
+calibration nor SI Table S4 reproduction. The original five engine arguments are retained.
+
 | hyperparameter | where | meaning | default | how to choose | when to change |
 |---|---|---|---|---|---|
 | `delta` (δ) | `SAM_weight` | clinically significant difference on the parameter scale (response rate; mean; hazard for gammaMix); defines H1: θ = θ̂_h ± δ | none (required) | elicit clinically, as for a sample-size calculation; the paper uses δ = 0.10 for all binary scenarios (θ_h = 0.2–0.4) and 0.2σ / 0.5σ / 0.8σ for normal; the SAMprior help example uses 0.15 | larger δ → more borrowing and more type I inflation under small drifts; report a sensitivity grid (MDS-1 measured type I 0.067 at δ = 0.10 vs 0.083 at 0.15) |

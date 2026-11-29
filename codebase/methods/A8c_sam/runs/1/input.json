@@ -1,0 +1,214 @@
+{
+  "model": "constant-hazard exponential with independent right censoring",
+  "fixture_rule": "For each arm n=max(events,20); observed times=T*(1:n)/sum(1:n); first D records have event=1, remainder are censored. E/C/Z are mutually exclusive history/control/treatment indicators.",
+  "hand_counted_records": [
+    {
+      "E": 1,
+      "C": 0,
+      "Z": 0,
+      "time": 1,
+      "event": 1
+    },
+    {
+      "E": 1,
+      "C": 0,
+      "Z": 0,
+      "time": 2,
+      "event": 0
+    },
+    {
+      "E": 1,
+      "C": 0,
+      "Z": 0,
+      "time": 3,
+      "event": 1
+    },
+    {
+      "E": 0,
+      "C": 1,
+      "Z": 0,
+      "time": 1,
+      "event": 0
+    },
+    {
+      "E": 0,
+      "C": 1,
+      "Z": 0,
+      "time": 2,
+      "event": 1
+    },
+    {
+      "E": 0,
+      "C": 1,
+      "Z": 0,
+      "time": 4,
+      "event": 0
+    },
+    {
+      "E": 0,
+      "C": 0,
+      "Z": 1,
+      "time": 2,
+      "event": 1
+    },
+    {
+      "E": 0,
+      "C": 0,
+      "Z": 1,
+      "time": 3,
+      "event": 1
+    },
+    {
+      "E": 0,
+      "C": 0,
+      "Z": 1,
+      "time": 5,
+      "event": 0
+    }
+  ],
+  "scenarios": {
+    "concordant": {
+      "dh": 20,
+      "th": 200,
+      "dc": 10,
+      "tc": 100,
+      "dt": 5,
+      "tt": 100,
+      "delta": 0.05,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 0.001,
+      "treatment_rate": 0.001
+    },
+    "lower_hazard_conflict": {
+      "dh": 20,
+      "th": 200,
+      "dc": 2,
+      "tc": 100,
+      "dt": 5,
+      "tt": 100,
+      "delta": 0.05,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 0.001,
+      "treatment_rate": 0.001
+    },
+    "higher_hazard_conflict": {
+      "dh": 20,
+      "th": 200,
+      "dc": 30,
+      "tc": 100,
+      "dt": 5,
+      "tt": 100,
+      "delta": 0.05,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 0.001,
+      "treatment_rate": 0.001
+    },
+    "heavy_censoring": {
+      "dh": 3,
+      "th": 300,
+      "dc": 1,
+      "tc": 200,
+      "dt": 1,
+      "tt": 300,
+      "delta": 0.005,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 0.001,
+      "treatment_rate": 0.001
+    },
+    "zero_control_events": {
+      "dh": 20,
+      "th": 200,
+      "dc": 0,
+      "tc": 100,
+      "dt": 3,
+      "tt": 100,
+      "delta": 0.05,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 0.001,
+      "treatment_rate": 0.001
+    },
+    "zero_treatment_events": {
+      "dh": 20,
+      "th": 200,
+      "dc": 10,
+      "tc": 100,
+      "dt": 0,
+      "tt": 100,
+      "delta": 0.05,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 0.001,
+      "treatment_rate": 0.001
+    },
+    "zero_current_events": {
+      "dh": 20,
+      "th": 200,
+      "dc": 0,
+      "tc": 100,
+      "dt": 0,
+      "tt": 100,
+      "delta": 0.05,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 0.001,
+      "treatment_rate": 0.001
+    },
+    "zero_hazard_alternative": {
+      "dh": 20,
+      "th": 200,
+      "dc": 0,
+      "tc": 100,
+      "dt": 5,
+      "tt": 100,
+      "delta": 0.1,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 0.001,
+      "treatment_rate": 0.001
+    },
+    "negative_hazard_alternative": {
+      "dh": 20,
+      "th": 200,
+      "dc": 10,
+      "tc": 100,
+      "dt": 5,
+      "tt": 100,
+      "delta": 0.2,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 0.001,
+      "treatment_rate": 0.001
+    },
+    "package_underflow": {
+      "dh": 100,
+      "th": 1000,
+      "dc": 5000,
+      "tc": 10000,
+      "dt": 30,
+      "tt": 200,
+      "delta": 1e-05,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 0.001,
+      "treatment_rate": 0.001
+    },
+    "nondefault_treatment_prior": {
+      "dh": 20,
+      "th": 200,
+      "dc": 10,
+      "tc": 100,
+      "dt": 5,
+      "tt": 100,
+      "delta": 0.05,
+      "control_shape": 0.001,
+      "control_rate": 0.001,
+      "treatment_shape": 2,
+      "treatment_rate": 20
+    }
+  }
+}

@@ -2,6 +2,26 @@
 
 **DRAFT — not yet reviewed** (round-1 agent, 2026-10-19)
 
+## Exponential survival implementation and validation (2026-11-29)
+
+The executable engine is the original [SAM_survival.R](../../own_projects/RWD_survival/R/func/SAM_survival.R);
+[source provenance](code/SOURCE.md) and [run 1](runs/1/CHECK.md) document repairs
+and independent mathematical checks. Each arm has one constant hazard and
+independent right censoring. Historical events/exposure define `Gamma(D_h,T_h)`;
+the historical component therefore requires `D_h > 0`. A control LRT selects the
+SAM weight, the resulting Gamma mixture is updated by the current-control
+likelihood, and treatment has a separate Gamma posterior.
+
+The vague control component remains fixed at Gamma(0.001,0.001).
+Inference conditions on the selected weight. Treatment data do not select it.
+The sampler compares log hazards to avoid underflow-induced ties for tiny Gamma
+shapes. Independent likelihoods, conjugacy, raw integration and the exact Beta-CDF
+hazard-comparison identity validate these calculations (413 passing assertions,
+including all 384 numerical comparisons). Only the three numerical corrections
+are merged into the original script; the broader refactor was removed.
+The standalone exponential engine is mathematically validated; PWE/Weibull,
+dashboard registration, SI Table S4 and OC calibration remain pending.
+
 ## What it does
 
 The SAM (self-adapting mixture) prior borrows historical control information through a two-component mixture

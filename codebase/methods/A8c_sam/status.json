@@ -55,14 +55,14 @@
     "package_version": "3.0.0",
     "summary": "结论是 codebase confirmed，即所选代码在一个小例子上跑通了。2026-10-19 在这台 Mac（Steve 的 MacBook，StevedeMBP，R 4.5.1）上运行冒烟测试 smoke_test.R（在一个很小的例子上把所选代码跑一遍），例子是 binary：历史对照 20/80，当前对照 13/30，治疗组 18/30，δ（临床上有意义的差值）= 0.15，信息先验成分 Beta(21, 61)（历史数据在 Beta(1,1) 上合并），模糊成分 Beta(1,1)，权重用 LRT（似然比检验），版本是 SAMprior 3.0.0 加 RBesT 1.12.0。结果是 SAM 权重 w = 0.1029（当前对照率 0.433 对历史 0.256 属于冲突，所以权重低），与论文公式一致到 1e-10，对照率 p_c 的后验均值 0.4268，与手写的共轭混合更新一致到 1e-10，P(p_t > p_c) = 0.906。冒烟测试只跑了 binary，continuous 和生存的路径没有跑。"
   },
-  "simulation_validation_status": "partially validated",
-  "validation_evidence": "整体记为 partially validated（只有部分终点有验证）：binary 和 continuous 有依据，生存没有。binary 记为 validated (check + package)，即既有我们自己的核对，也有官方包的标准用法：engines 测试（engines/tests/testthat/ 下的平台测试）里 test-package-engines.R 确认权重等于 SAMprior::SAM_weight 和论文的 LRT（似然比检验）公式（容差 1e-10），test-reference-runs.R 确认后验等于共轭混合更新（容差 1e-8），2026-10-19 重跑全部通过。binary 还有两项独立核对：MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的 M1_SAM 参考运行被一个完全独立的基础 R 重写在 16 个量上全部复现（最差相差 1.7e-5，见 reference/run_M1_SAM.R、answers/M1_SAM.csv、tolerances.csv），SAM 论文 Table 1 Case 1 也用基础 R 精确枚举复现了，八个格子都在 0.0115 以内（stat_ai/workspace 2/RDB_001，reproduce_sam_table1_case1.R）。continuous 记为 validated (check + package)：2026-10-26 平台接上了 continuous（engines/R/22_engines_continuous.R 的 engine_sam_samprior_normal，走 SAMprior 的 normMix 路线），engines 测试 test-continuous.R 在 RBesT 的 Crohn 例子上确认权重等于 SAMprior::SAM_weight 和闭式的正态 LRT 公式（容差 1e-10），在合成数据上确认用汇总量（均值、n、标准差）算的权重等于 SAM_weight 用原始个体数据算的权重（容差 1e-8），先验等于 SAMprior::SAM_prior，后验等于 RBesT::postmix；另外 WOW 论文也按标准方式调用了 SAMprior 的 normMix。论文 Table 2（正态终点）还没有复现。生存记为 used, unchecked（用过但没核对）：只有 T-RECS 项目的 SAM_survival.R 用过，从没大规模跑过。以上核对都还没有存成 runs/ 下的可重跑文件夹。",
+  "simulation_validation_status": "validated",
+  "validation_evidence": "按仓库的逐终点数学核对口径记为 validated：binary 和 continuous 的既有记录不变；survival 的常数风险率指数引擎已完成独立数学核对。survival 的一类错误控制、论文 Table S4 复现和 dashboard 接入仍未完成。binary 记为 validated (check + package)，即既有我们自己的核对，也有官方包的标准用法：engines 测试（engines/tests/testthat/ 下的平台测试）里 test-package-engines.R 确认权重等于 SAMprior::SAM_weight 和论文的 LRT（似然比检验）公式（容差 1e-10），test-reference-runs.R 确认后验等于共轭混合更新（容差 1e-8），2026-10-19 重跑全部通过。binary 还有两项独立核对：MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的 M1_SAM 参考运行被一个完全独立的基础 R 重写在 16 个量上全部复现（最差相差 1.7e-5，见 reference/run_M1_SAM.R、answers/M1_SAM.csv、tolerances.csv），SAM 论文 Table 1 Case 1 也用基础 R 精确枚举复现了，八个格子都在 0.0115 以内（stat_ai/workspace 2/RDB_001，reproduce_sam_table1_case1.R）。continuous 记为 validated (check + package)：2026-10-26 平台接上了 continuous（engines/R/22_engines_continuous.R 的 engine_sam_samprior_normal，走 SAMprior 的 normMix 路线），engines 测试 test-continuous.R 在 RBesT 的 Crohn 例子上确认权重等于 SAMprior::SAM_weight 和闭式的正态 LRT 公式（容差 1e-10），在合成数据上确认用汇总量（均值、n、标准差）算的权重等于 SAM_weight 用原始个体数据算的权重（容差 1e-8），先验等于 SAMprior::SAM_prior，后验等于 RBesT::postmix；另外 WOW 论文也按标准方式调用了 SAMprior 的 normMix。论文 Table 2（正态终点）还没有复现。2026-11-29：按 Steve 要求，仅将 3 处数值修复直接合入原始 codebase/own_projects/RWD_survival/R/func/SAM_survival.R：SAM 权重改用对数似然比、保持严格为零的混合权重、用对数风险率抽样和比较避免下溢造成的错误并列。脚本增加 32 行、删除 13 行（含注释），保留原有参数、返回字段、默认先验和决策阈值；较大的重写版本已移除。test-sam-survival.R 的 6 组测试通过 413 个断言，保留全部 384 项独立数值比较和 11 个端到端场景，参照为独立删失似然、Gamma 共轭闭式解、原始似然乘先验的数值积分，以及风险率比较概率的精确 Beta 分布公式。输入、种子、预期值、实测值和容差保存在 runs/1。binary 和 continuous 原有核对的归档待办不变。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "无缺口：平台引擎（engine，即平台里调用这个方法的 R 代码）engines/R/15_engine_sam.R 已经包好 SAMprior 的 binary 路线，并且有 engines 测试（engines/tests/testthat/ 下的平台测试）和论文 Table 1 Case 1 复现等核对（见验证依据）。",
     "continuous": "平台从 2026-10-26 起有 continuous 适配器（engines/R/22_engines_continuous.R 的 engine_sam_samprior_normal）：informative 先验可选合并的历史正态先验（pooled_normal，默认）或 MAP 混合先验，权重用 SAMprior 的汇总数据 LRT（似然比检验）算，delta 用结局的原始单位，non-informative 成分默认是 SAMprior 的单位信息先验 N(θ_h, σ_h²)；register 里 SAM 1.1 登记了 binary 和 continuous。还缺的是用它复现论文 Table 2（正态终点的模拟结果），这需要 continuous 的 OC 模拟，平台的模拟器目前只做 binary。dashboard 网页的数据选择框暂时只列 binary 数据（网页还只会显示计数和率，要等下一阶段改），continuous 目前通过 runner、agent 的规划工具和 R engine 运行。",
-    "survival": "生存只有指数模型（常数风险率）一种：SAMprior 通过 gammaMix（Gamma 混合）并设 likelihood = 'exp' 来做，包里没有生存的 OC（operating characteristics，即一类错误、power 等模拟性质）函数。论文补充材料（Supporting Information，SI）Table S4 的指数生存结果我们还没复现。PWE（分段指数）、Weibull 和 AFT（加速失效时间模型）版本在论文和包里都没有定义，要做就得先做新的方法推导（工作计划的第 (iii) 档，即需要新推导而不只是写代码，编号 T6-3）。另外，包默认的模糊成分是 Gamma(0.001, 0.001)，而 SI 用的是 Gamma(0.1, 0.1)。",
+    "survival": "原始 codebase/own_projects/RWD_survival/R/func/SAM_survival.R 已合入 3 处局部数值修复并通过独立数学核对，保留文件名和接口；来源和修复见 code/SOURCE.md，未修改版本可从 Git edf404e 读取。历史先验为 Gamma(D_h,T_h)，要求历史事件数大于 0 和正暴露量；当前两臂允许零事件。模糊对照先验仍固定为 Gamma(0.001,0.001)。推断以估计的 SAM 权重为条件。尚未登记进 dashboard；SAM 的平台登记仍只有 binary/continuous。SI Table S4 的复现和一类错误控制仍待完成；PWE/Weibull/AFT 没有实现。",
     "count": "不在第一版范围内。论文没有 count 终点。SAMprior 的 gammaMix 路线只有在用户自己传入 Poisson 的 nf.prior（模糊成分）时才能算出正确的 Poisson 似然比检验，默认的 SAM_prior.gammaMix 把 likelihood 写死成 'exp'，走默认路径会出错。"
   },
   "todos": {
@@ -81,8 +81,8 @@
       "（第一版不做，可选）用 gammaMix 路线做 count 终点：传入 Poisson 的 nf.prior，把 u 设为总事件数、w 设为总暴露量，结果与 Poisson–Gamma 闭式解对比，并把默认 SAM_prior 路径出错的情况写进文档。做完的标志是与闭式解一致，并且默认路径的失败有记录（工作计划编号 T3-4）。"
     ]
   },
-  "updated": "2026-11-10",
-  "updated_by": "Claude 2026-11-10：survival 的 OC 按 Steve 的决定暂缓",
+  "updated": "2026-11-29",
+  "updated_by": "Codex / Steve：仅将 3 处局部数值修复合入原始 SAM survival 脚本并重跑独立数学验证；保留原接口和模型",
   "own_project_use": [
     {
       "project": "WAIC_gated (WOW paper, Biometrics R1)",
@@ -112,7 +112,47 @@
   "validation_by_endpoint": {
     "binary": "validated (check + package): engines tests (weight = paper LRT formula, conjugate posterior); WOW through SAMprior",
     "continuous": "validated (check + package): engines test-continuous.R: weight = SAMprior SAM_weight and the closed-form normal LRT (1e-10; raw-data weight 1e-8), prior = SAM_prior, posterior = postmix (2026-10-26); WOW through SAMprior normMix",
-    "survival": "used, unchecked: RWD_survival SAM_survival.R follows SAMprior's exponential route; never run at scale"
+    "survival": "validated (mathematical): original SAM_survival.R with three localized numerical fixes; independent censored likelihood, Gamma conjugacy, raw numerical integration and exact Beta-CDF checks; 6 groups, 413 assertions, all 384 numeric comparisons and 11 scenarios (runs/1, 2026-11-29). Original API/model/defaults retained. OC calibration, Table S4 and dashboard integration remain pending."
   },
-  "notes": ""
+  "notes": "2026-11-29：survival 的 validated 仅表示常数风险率模型的数学正确性。原脚本仅有 32 行增加、13 行删除（含注释）；较大的重写版本已移除。原版本保留在 Git edf404e，上游 package 快照及 binary/continuous 引擎和验证未修改。仍未进行一类错误校准或论文模拟复现。",
+  "survival_engine": {
+    "path": "codebase/own_projects/RWD_survival/R/func/SAM_survival.R",
+    "source_and_repairs": "codebase/methods/A8c_sam/code/SOURCE.md",
+    "tests": "engines/tests/testthat/test-sam-survival.R",
+    "reproduce": "Rscript --vanilla codebase/methods/A8c_sam/run_survival_validation.R",
+    "evidence": "codebase/methods/A8c_sam/runs/1/CHECK.md",
+    "model": "constant-hazard exponential; independent censoring; conditional on fitted SAM weight",
+    "dashboard_registered": false,
+    "mathematical_validation": {
+      "groups": 6,
+      "assertions_passed": 413,
+      "numeric_comparisons": 384,
+      "scenarios": 11,
+      "where": "Windows 11 x64, R 4.5.2, SAMprior 3.0.0, RBesT 1.12.0"
+    },
+    "regressions": {
+      "existing_binary_continuous_SAM_assertions_passed": 61,
+      "existing_survival_assertions_passed": 216
+    },
+    "remaining": [
+      "dashboard integration",
+      "SI Table S4 reproduction",
+      "deferred coordinated OC calibration",
+      "PWE/Weibull/AFT"
+    ],
+    "baseline_revision": "edf404e",
+    "baseline_git_blob": "e24081d967419dd6c9cb68fcae90512932a10a71",
+    "minimal_patch": {
+      "lines_added": 32,
+      "lines_removed": 13,
+      "includes_comments": true,
+      "original_arguments_and_returns_preserved": true,
+      "original_priors_and_cutoff_preserved": true,
+      "scope": [
+        "log-scale LRT",
+        "exact zero mixture weights",
+        "log-hazard sampling/comparison"
+      ]
+    }
+  }
 }

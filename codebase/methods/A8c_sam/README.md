@@ -7,6 +7,35 @@ data by a likelihood-ratio test of H0: θ = θ̂_h against H1: θ = θ̂_h ± δ
 w = R/(1+R) with R = L(θ̂_h) / max{L(θ̂_h+δ), L(θ̂_h−δ)} (paper eq. 3; SAMprior computes the reciprocal and w = 1/(1+R')).
 The posterior is the conjugate mixture update, so everything is closed form.
 
+## Exponential survival engine and mathematical validation (2026-11-29)
+
+The survival engine is the original [SAM_survival.R](../../own_projects/RWD_survival/R/func/SAM_survival.R),
+with three localized numerical repairs applied directly. Its layout, original
+public arguments, return fields, default priors and cutoff are retained;
+[SOURCE.md](code/SOURCE.md) records the repairs and the original Git revision.
+The model has one constant hazard per arm, independent right censoring, a
+`Gamma(D_h,T_h)` historical component, an adaptive LRT control mixture and an
+independent treatment Gamma posterior. Positive historical events are required.
+
+[test-sam-survival.R](../../../engines/tests/testthat/test-sam-survival.R) checks
+individual/aggregated likelihoods, independent LRT calculations, Gamma conjugacy,
+raw numerical integration, posterior sampling and exact Beta-CDF benefit
+probabilities. Six groups pass 413 assertions and 384 recorded numerical comparisons
+over 11 scenarios. [Run 1](runs/1/CHECK.md) saves inputs, priors, seeds, reference
+values, actual outputs and tolerances. Re-run from the repository root:
+
+```sh
+Rscript --vanilla codebase/methods/A8c_sam/run_survival_validation.R
+```
+
+Source repairs address nonfinite package weights under extreme information and
+false ties from tiny Gamma draws, and preserve exact zero mixture weights.
+The control vague prior remains fixed at Gamma(0.001,0.001), the treatment-prior
+arguments are unchanged, and the decision remains sampled `P(lambda_t < lambda_c) > 0.95`.
+Inference conditions on the fitted SAM weight. These checks validate the
+exponential mathematics; survival Table S4, OC calibration, PWE/Weibull and dashboard
+registration remain pending. Binary and continuous engines/tests are unchanged.
+
 ## Candidate code
 
 | # | name | kind | version | URL | endpoints | snapshot |
@@ -40,7 +69,7 @@ Loaded SAMprior 3.0.0 = review table = snapshot = engines renv.lock. RBesT loade
 RBesT 1.11-0. Both binaries were built under R 4.5.2 and load in R 4.5.1 with a warning only. The explainer's remark
 "本机装的 2.0.0" refers to an older install (MDS-1 time); it no longer applies to this library.
 
-## Validation evidence (binary only → "partially validated")
+## Previously recorded binary validation evidence
 
 - `engines/tests/testthat/test-package-engines.R` ("SAM weight falls under conflict and the engine reproduces
   SAMprior::SAM_weight", tol 1e-10) and `test-reference-runs.R` ("SAM engine posterior equals the conjugate mixture update",
@@ -57,6 +86,8 @@ RBesT 1.11-0. Both binaries were built under R 4.5.2 and load in R 4.5.1 with a 
   "Unknown density" for gammaMix (review table §2). Supporting Information Web Appendix D + Table S4 define the exponential
   case; PWE is one sentence, Weibull/AFT nowhere (tier iii, `platform_todo_detail.md` T6-3). Package vague component is
   Gamma(0.001, 0.001), the SI uses Gamma(0.1, 0.1).
+  The standalone exponential engine now has the mathematical validation described
+  above; the published Table S4 simulation and platform integration are still pending.
 - **Count:** not in the paper; the `gammaMix` route computes the right Poisson LRT only if the user passes a Poisson
   `nf.prior` (default `SAM_prior.gammaMix` hardcodes `likelihood = "exp"`) (review table A8c; T3-4).
 
