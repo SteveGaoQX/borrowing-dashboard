@@ -297,6 +297,19 @@ def _fmt(v: float) -> str:
     return f"{v:.3g}"
 
 
+def _fmt_range(lo: float, hi: float) -> tuple[str, str]:
+    """Both ends with enough decimals that the rounding is small against the width of the range."""
+    width = abs(hi - lo)
+    d = max(0, math.ceil(-math.log10(width)) + 2) if width > 0 else 3
+    return f"{lo:.{d}f}", f"{hi:.{d}f}"
+
+
+def _count_range(lo: float, hi: float, n: int) -> tuple[int, int] | None:
+    """The event counts x out of n with lo < x / n < hi, or None when there are none."""
+    a, b = math.floor(lo * n) + 1, math.ceil(hi * n) - 1
+    return (max(a, 0), min(b, n)) if a <= b and a <= n and b >= 0 else None
+
+
 def npp_share_when_rates_match(dataset: dict, shift: float = 0.0) -> tuple[int, int] | None:
     """Binary endpoint: (posterior mean of a0 times the number of historical controls, rounded; that number) when the
     current control rate equals the pooled historical rate plus `shift`; uniform prior on a0 (the plans' default).
@@ -448,10 +461,14 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         s = "nothing; it starts with no preference about how much to borrow (a uniform prior on the discount a0)."
         share = npp_share_when_rates_match(dataset)
         if share:
-            off = npp_share_when_rates_match(dataset, 0.10) or npp_share_when_rates_match(dataset, -0.10)
+            up, down = npp_share_when_rates_match(dataset, 0.10), npp_share_when_rates_match(dataset, -0.10)
+            if up and down and up[0] == down[0]:
+                apart = [f"{up[0]} when your rate is 10 percentage points higher or lower"]
+            else:
+                apart = [f"{v[0]} when your rate is 10 percentage points {w}" for v, w in ((up, "higher"), (down, "lower")) if v]
             note = (f"it never borrows everything: even when the two control rates match exactly it counts on average "
                     f"about {share[0]} of the {share[1]} historical controls"
-                    + (f", and still about {off[0]} when they are 10 percentage points apart." if off else "."))
+                    + (f", and still about {' or '.join(apart)}." if apart else "."))
         elif ep == "continuous":
             note = "it never borrows everything: even when the two control means match it stops short of full borrowing."
     elif method_id in ("SAM", "PS_SAM"):
@@ -471,9 +488,10 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
                     f"outcome ({rng[0] / n_c:.0%} to {rng[1] / n_c:.0%}; the historical rate is {rng[2]:.0%}). Simple to "
                     f"explain, so a useful comparator.")
         elif rng:
+            a, b = _fmt_range(rng[0], rng[1])
             note = (f"with your {n_c} controls it pools all the historical controls whenever your control mean is between "
-                    f"{_fmt(rng[0])} and {_fmt(rng[1])} (the historical mean is {_fmt(rng[2])}). Simple to explain, so a "
-                    f"useful comparator.")
+                    f"about {a} and {b} (the historical mean is {_fmt(rng[2])}). Simple to explain, so a useful "
+                    f"comparator.")
     elif method_id == "PSCL":
         s = ("how many external patients' worth of information to borrow at most"
              + (f" (now {shown}; your trial has {n_c} controls)." if shown and n_c else "."))
@@ -548,9 +566,17 @@ def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
         r = sam_weight_reading(dataset, value)
         if r:
             lo, hi, _, w0 = r
-            rng = f"{lo:.1%} and {hi:.1%}" if binary else f"{_fmt(lo)} and {_fmt(hi)}"
-            body = (f"leans on the history (weight above ½) while your {_quantity(ep)} is between {rng}; at an exact "
-                    f"match the weight is {w0:.2f}")
+            n = int(_arm(dataset).get("n") or 0)
+            counts = _count_range(lo, hi, n) if binary else None
+            if counts:
+                where = (f"while {counts[0]} to {counts[1]} of your {n} controls have the outcome "
+                         f"(about {lo:.1%} to {hi:.1%})")
+            elif binary:
+                where = f"while your control rate is between about {lo:.1%} and {hi:.1%}"
+            else:
+                a, b = _fmt_range(lo, hi)
+                where = f"while your control mean is between about {a} and {b}"
+            body = f"leans on the history (weight above ½) {where}; at an exact match the weight is {w0:.2f}"
             return f"{head}: {body}" if head else body
     elif method_id == "PS_SAM":
         half = f"{value * 50:.1f} points" if binary else _fmt(value / 2)

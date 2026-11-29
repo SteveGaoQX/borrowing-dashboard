@@ -137,12 +137,12 @@ def delta_details(mid: str, endpoint: str, hint: str):
            "<li>A larger δ does not always mean more borrowing: for a given gap, w is lowest when δ equals the gap and "
            "back at ½ when δ is twice the gap.</li>" if not binary else
            "<li>w is above ½ only while your observed rate is within roughly δ/2 of θ<sub>h</sub> (the line under the "
-           "field gives the exact range for your data), whatever the sample size; more patients make the change "
-           "sharper, not wider.</li>"
+           "field gives the range for your data), whatever the sample size; more patients make the change sharper, "
+           "not wider.</li>"
            "<li>Even at an exact match w stays below 1. Away from rates near 0% or 100% it is close to "
            "1 / (1 + e<sup>−δ²/(2·SE²)</sup>), SE being the standard error of your control rate.</li>"
            "<li>A larger δ does not always mean more borrowing: for a given gap, w first falls as δ grows towards the "
-           "gap and rises again beyond it.</li>")
+           "gap and, away from rates near 0% or 100%, rises again beyond it.</li>")
         + "<li>The data then update the weight on the history again, as in any mixture prior.</li></ul>"
         "<p style='margin:6px 0 0;color:var(--muted)'>Yang et al. (2023), Biometrics 79:2857–2868"
         + ("; Zhao et al. (2025), J Biopharm Stat 35:1067–1082" if mid == "PS_SAM" else "") + ".</p>")

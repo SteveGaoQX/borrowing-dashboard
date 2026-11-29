@@ -320,13 +320,16 @@ def test_plan_guide_numbers_and_words():
     assert S.npp_share_when_rates_match(ds) == (162, 300)          # a0 about 0.54 even when the rates match
     g = S.plan_guide("TEST_THEN_POOL", ds)
     assert "15 to 29 of your 50 controls have the outcome (30% to 58%" in g["note"] and "44%" in g["note"]
-    assert "and still about 149 when they are 10 percentage points apart" in S.plan_guide("NPP", ds)["note"]
+    assert "and still about 149 when your rate is 10 percentage points higher or lower." in S.plan_guide("NPP", ds)["note"]
+    skew = json.loads(json.dumps(ds)); skew["historical"][0].update(x=30, n=300)     # historical rate 10%: the two differ
+    note = S.plan_guide("NPP", skew)["note"]
+    assert "points higher or" in note and "points lower." in note
     assert S.plan_guide("PSCL", ds, 40)["set"].endswith("(now 40; your trial has 50 controls).")
     assert "δ = 0.15" in S.plan_guide("SAM", ds, 0.15)["set"]
     for mid in ("NPP", "SAM", "PS_SAM", "TEST_THEN_POOL", "PSCL", "RMAP", "SURV_EXNEX", "PP_FIXED", "COMMENSURATE"):
         assert S.plan_guide(mid, ds)["does"]
     assert S.value_meaning("SAM", "delta", 0.10, ds).startswith("10 percentage points: leans on the history (weight above ½) "
-                                                                 "while your control rate is between 39.0% and 49.0%")
+                                                                 "while 20 to 24 of your 50 controls have the outcome")
     assert "±5.0 points" in S.value_meaning("PS_SAM", "delta", 0.10, ds)
     assert S.field_label("SAM", "delta", "binary") == "δ, clinically significant difference in the control rate"
     assert S.design_words(ds, True) == "a binary endpoint, one historical study, patient-level covariates"
@@ -361,3 +364,26 @@ def test_delta_reading_survives_extreme_values_and_missing_counts():
     for h in s2["historical"][1:]:
         h.pop("n", None)
     assert "all the historical data" in dict(S.benchmark_lines(s2))["FULL_POOL"]
+
+
+def test_ranges_shown_are_exact_counts_or_precise_enough():
+    """The counts in the SAM reading are exactly those with weight above 1/2; a continuous pooling range keeps enough
+    decimals that a mean shown outside it is not pooled."""
+    from scipy.stats import binom, norm
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    tiny = json.loads(json.dumps(ds)); tiny["historical"][0].update(x=1, n=98); tiny["current"]["control"].update(n=3000, x=43)
+    lo, hi, th, _ = S.sam_weight_reading(tiny, 0.10)
+    a, b = S._count_range(lo, hi, 3000)
+
+    def w(x):
+        r = max(binom.pmf(x, 3000, min(th + .1, .99)), binom.pmf(x, 3000, max(th - .1, .01))) / binom.pmf(x, 3000, th)
+        return 1 / (1 + r)
+    assert w(a - 1) < 0.5 < w(a) and w(b) > 0.5 > w(b + 1)
+    assert f"while {a} to {b} of your 3000 controls" in S.value_meaning("SAM", "delta", 0.10, tiny)
+    cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    c2 = json.loads(json.dumps(cont))
+    c2["current"]["control"].update(n=50, sd=1.0); c2["historical"] = [{"study_id": "H", "n": 300, "mean": 100.4, "sd": 1.0}]
+    note = S.plan_guide("TEST_THEN_POOL", c2)["note"]
+    assert "between about 100.101 and 100.699" in note
+    se = (1 / 50 + 1 / 300) ** 0.5
+    assert 2 * norm.sf(abs(100.9 - 100.4) / se) < 0.05      # 100.9 is outside the range shown and is not pooled
