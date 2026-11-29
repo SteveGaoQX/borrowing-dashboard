@@ -1,0 +1,11 @@
+{
+  "design": "simulated in ../cohort.R (seed 20261019), the smoke-test design with a continuous outcome added; the 50 matched external controls are the rows of ../1/matched_external_ids.json",
+  "current_trial": {"treated": 100, "concurrent_controls": 50, "cov1": "N(0, 1)", "cov2": "Bernoulli(0.40)", "cov3": "N(0, 1)"},
+  "external_pool": {"controls": 300, "cov1": "N(0.4, 1)", "cov2": "Bernoulli(0.55)", "cov3": "N(0, 1)", "matched_kept": 50},
+  "outcomes": {
+    "binary": "logit P(y = 1) = -1 + 0.5 cov1 + 0.5 cov2 - 0.3 cov3 + log(1.8) treat",
+    "continuous": "yc = 0.5 cov1 + 0.5 cov2 - 0.3 cov3 + 0.4 treat + N(0, 1)",
+    "survival": "exponential, log-hazard -3 + 0.3 cov1 + 0.3 cov2 - 0.2 cov3 + log(0.7) treat, administrative censoring U(12, 36)"
+  },
+  "no_outcome_drift": true
+}

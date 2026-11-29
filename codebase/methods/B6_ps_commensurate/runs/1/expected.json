@@ -1,0 +1,4 @@
+{
+  "reference": "each package against the other: two independent Stan programs (psBayesborrow 1.1.0 via rstan, psborrow2 0.0.5.1 via CmdStan) for the same model under the same prior",
+  "rule": "for each endpoint and each b: |mean_psBayesborrow_rw - mean_psborrow2| <= 2 sqrt(mcse1^2 + mcse2^2), the same for the posterior SD of theta"
+}

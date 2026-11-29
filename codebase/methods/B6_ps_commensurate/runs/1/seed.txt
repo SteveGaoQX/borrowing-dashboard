@@ -1,0 +1,4 @@
+data 20261019 (the runs/2 generator, identical draw order, so the same 200 patients as runs/2 and runs/3)
+psBayesborrow Stan seeds: binary 401, continuous 411, survival 421
+psborrow2 seeds: binary 501 (b = 0.125) / 502 (b = 2), continuous 511 / 512, survival 521 / 522
+binary repeated once with every Stan seed + 1000 (run.R binary . 1000): 1401; 1501 / 1502

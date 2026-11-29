@@ -1,0 +1,1 @@
+Stan seed 123 for both fits (as in the vignette); no random step outside Stan

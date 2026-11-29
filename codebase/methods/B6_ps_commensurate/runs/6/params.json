@@ -1,0 +1,13 @@
+{
+  "package": "psborrow2 0.0.5.1 with CmdStan 2.36.0",
+  "ps_model": "glm(study ~ cov1 + cov2 + cov3, family = binomial) on all 450 patients",
+  "weights": "external controls: PS / (1 - PS), divided by the maximum over external controls; trial patients: 1",
+  "outcomes": {
+    "binary": "outcome_bin_logistic(binary_var = 'y', baseline_prior = prior_normal(0, 1000), weight_var = 'w')",
+    "survival": "outcome_surv_weibull_ph(time_var = 'time', cens_var = 'cnsr', shape_prior = prior_exponential(0.001), baseline_prior = prior_normal(0, 1000), weight_var = 'w')"
+  },
+  "treatment": "treatment_details(trt_flag_col = 'treat', trt_prior = prior_normal(0, 1000))",
+  "covariates": "add_covariates(c('cov1', 'cov2', 'cov3'), prior_normal(0, 1000))",
+  "borrowing": ["borrowing_none('ext')", "borrowing_full('ext')", "borrowing_hierarchical_commensurate('ext', prior_gamma(0.5, 0.125))", "borrowing_hierarchical_commensurate('ext', prior_gamma(0.001, 0.001))"],
+  "mcmc": {"chains": 4, "iter_warmup": 2500, "iter_sampling": 5000}
+}

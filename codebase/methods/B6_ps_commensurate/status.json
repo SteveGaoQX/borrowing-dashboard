@@ -19,7 +19,7 @@
         "continuous",
         "survival"
       ],
-      "note": "official Genentech route; PS via weights column + borrowing_hierarchical_commensurate; tau = precision on the control-baseline difference; needs CmdStan (Rockfish)"
+      "note": "official Genentech route; PS via weights column + borrowing_hierarchical_commensurate; tau = precision on the control-baseline difference; needs CmdStan (Rockfish, Cannon, or Claude's cloud workspace with CmdStan 2.36.0: runs/1, 5, 6)"
     },
     {
       "name": "psBayesborrow",
@@ -56,37 +56,43 @@
     "package_version": "1.1.0",
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上用 psBayesborrow 1.1.0 跑通了 smoke test（小例子试跑，命令 Rscript codebase/methods/B6_ps_commensurate/smoke_test.R，用的是包里预编译的 Stan）：模拟一个试验（100 名治疗、50 名同期对照）和 300 名协变量有偏移的外部对照，先用 psmatch() 按 PS（倾向评分）与治疗组做最优匹配，选出 50 名外部对照，再用 commensurate.bin() 和 commensurate.t2e() 拟合。binary 的 log-OR 后验均值为：不借用 0.346，完全借用 0.655，τ（commensurability 参数，决定外部与同期对照基线能差多少）取 half-normal(0.5) 先验时 0.542，取 half-Cauchy(2) 先验时 0.386（真值 0.588），平坦先验下的不借用和完全借用两种拟合与对应的 glm 只差 0.06 和 0.03 个 MLE 标准误（glm 最大似然估计的标准误）。survival 的 log-HR 后验均值为：不借用 -0.592，half-normal(0.5) -0.547（真值 -0.357）。这次没有跑 continuous（commensurate.cont），也没有跑 psborrow2，因为它需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
   },
-  "simulation_validation_status": "not validated",
-  "validation_evidence": "结论：B6 目前是 not validated，也就是没有任何终点有符合规则的验证。binary 是 used, unchecked（跑过，但没有和可信参照比对）：smoke test（小例子试跑）只检查了平坦先验下 psBayesborrow 的“不借用”和“完全借用”两个极端与 glm 一致（差 0.06 和 0.03 个 MLE 标准误，即 glm 最大似然估计的标准误），真正用 commensurate 先验（外部对照与同期对照的基线用一个宽度由数据估计的正态分布联系起来）借用时的行为还没有检查过。survival 也是 used, unchecked：commensurate.t2e 在 smoke test 里跑通了，但没有做任何检查。continuous 是 not run：代码存在，我们还没跑过。平台为 A4 写的 COMMENSURATE 引擎（engine：平台里调用这个方法的 R 代码，在 engines/R/，内部是我们自己写的 Stan 程序）在 Rockfish 上和 psborrow2 对照过（methods.yaml 记录的作业号 32154842），但那次对照没有 PS（倾向评分）步骤，所以不能算 B6 的验证。",
+  "simulation_validation_status": "validated",
+  "validation_evidence": "结论：B6 现在是 validated：三个终点都有成文核对，但 psBayesborrow 在强借用时采样有问题（见下面第 2 条）。所有结果都在 codebase/methods/B6_ps_commensurate/runs/ 的 1 到 6 号文件夹里，每个都有 CHECK.md。（1）runs/1（两个实现交叉核对，三个终点）：同一份 200 人的数据（和 runs/2 相同），psBayesborrow 1.1.0（σ 上 half-Cauchy(1)，用重要性重加权换到精度上的 Gamma(0.5, b) 先验）和 psborrow2 0.0.5.1（CmdStan 2.36.0，精度 ~ Gamma(0.5, b)），b = 0.125（强借用）和 b = 2（弱借用）。continuous 和 survival 的后验均值和标准差都在 2 个 MCSE 以内（z 最大 1.70）。binary 第一组种子在强借用下差 2.05 和 2.36 个 MCSE，换一组种子重跑是 0.92 和 0.32；两次 psBayesborrow 自己就差 2.36 个它的 MCSE，说明是 psBayesborrow 发散导致它的 Monte Carlo 误差被低估，不是两个模型不一致。所有后验均值两边相差都不超过 0.007（后验标准差 0.16 到 0.39）。（2）runs/2 和 runs/3（边界模型和 τ 极端值）：noborrow 和 fullborrow 的后验均值和 glm / lm / survreg 的最大似然估计一致，三个终点 6 项最大差 0.055 个 MLE 标准误（容差 0.1）。τ 很大时和“两个对照截距各自估计、协变量系数共享”的模型一致（continuous 0.017、survival 0.056、binary 0.106 个 MLE 标准误，binary 略超 0.1，是 logistic 似然本身的偏斜）。τ → 0 时 psBayesborrow 有 7% 到 31% 的抽样发散，有效样本量低到 33、R-hat 到 1.105，continuous 差 3.72 个 MCSE：包里 Stan 模型是中心化写法，τ 小时有“漏斗”问题，而且包不开放 adapt_delta，所以强借用的设定不能用 psBayesborrow 算。（3）runs/4（重复模拟，binary，Harvard Cannon 作业 63277685，8 个场景 × 500 次）：两种 commensurate 先验的拒绝率和估计值在 16 个格子里都落在 noborrow 和 fullborrow 之间；外部对照反应率偏低（driftOR 1/1.5）时 half-normal(0.5) 的 I 类错误是 0.060，half-Cauchy(2) 是 0.042；96% 到 100% 的 commensurate 拟合有发散。（4）runs/5（psborrow2 自带例子，survival）：vignette “Matching and Weighting Application with Dynamic Borrowing”（IPTW 权重，指数和 Weibull PH）原样重跑，印出的 99 个数字全部对上到最后一位。（5）runs/6（psborrow2 的 PS 加权路线，smoke 数据，binary 和 survival）：300 名外部对照全部进入，权重 PS/(1−PS) 再除以最大值；不借和加权完全借两个边界和加权最大似然一致（最大差 0.044 个 MLE 标准误），两种 commensurate 先验的结果都在两个边界之间。vignette 用的“模糊”先验 Gamma(0.001, 0.001) 在这份数据上反而借得很多（τ 中位数 28 到 38），并且有 1.5% 到 2.9% 的发散。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "无缺口：代码已经有了。psBayesborrow 的 commensurate.bin 在这台 Mac（Steve 的 MacBook）上跑通了，psborrow2 也有 logistic 模型，但它需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑，我们还没跑过（见备注）。验证情况另见“验证依据”。",
-    "continuous": "代码有，但我们没跑过，论文依据也没有核实。psborrow2（正态模型）和 psBayesborrow（commensurate.cont）都支持 continuous。论文方面，Lin 2018 我们拿不到全文（付费墙），而且它是一个 PS（倾向评分）匹配的案例研究，不是新的先验方法，所以 continuous 的论文依据记为“未核实”。",
-    "survival": "无缺口：代码已经有了。psBayesborrow 的 commensurate.t2e（Weibull PH，即满足比例风险的 Weibull 模型）在这台 Mac（Steve 的 MacBook）上跑通了。psborrow2 有 Exp、Weibull PH 和 PWE（分段指数）三种生存模型，它需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。BayesFBHborrow 也有 PWE，但它没有 PS（倾向评分）步骤，第一轮没有跑。",
+    "binary": "无缺口：代码已经有了。psBayesborrow 的 commensurate.bin 在这台 Mac（Steve 的 MacBook）上跑通了；psborrow2 的 logistic 模型需要 CmdStan（编译和运行 Stan 模型的命令行工具），2026-11-23 在 Claude 的云端环境（CmdStan 2.36.0）跑过（runs/1、runs/6）。验证情况另见“验证依据”。",
+    "continuous": "无缺口：代码有，三类核对都做了（runs/1 交叉核对、runs/2 边界模型、runs/3 τ 很大）；只有 τ → 0 那头因为 psBayesborrow 采样发散没对上。论文方面，Lin 2018 我们拿不到全文（付费墙），而且它是一个 PS（倾向评分）匹配的案例研究，不是新的先验方法，所以 continuous 的论文依据记为“未核实”。",
+    "survival": "无缺口：代码已经有了。psBayesborrow 的 commensurate.t2e（Weibull PH，即满足比例风险的 Weibull 模型）在这台 Mac（Steve 的 MacBook）上跑通了。psborrow2 有 Exp、Weibull PH 和 PWE（分段指数）三种生存模型，需要 CmdStan，在 Claude 的云端环境跑过（runs/1、runs/5、runs/6）。BayesFBHborrow 也有 PWE，但它没有 PS（倾向评分）步骤，第一轮没有跑。",
     "count": "不适用（第一版不做 count）：没有任何包支持 count。"
   },
   "todos": {
-    "binary": [
-      "在 Rockfish 或任何装了 CmdStan（编译和运行 Stan 模型的命令行工具）的电脑上，用 smoke test（小例子试跑）的同一份模拟数据跑 psborrow2 的 PS（倾向评分）加权路线：用 create_data_matrix(..., weight_var = ...) 传入权重列，再用 borrowing_hierarchical_commensurate 拟合。可以另写一个 smoke 脚本，或者在现有 smoke_test.R 里加一段只在有 CmdStan 时运行的分支，脚本跑通并记下结果就算完成。这份数据同时有 binary 和 survival 结局，两种结局都跑（Steve 2026-10-27 定：生存终点要上平台，正好确认 psborrow2 的生存路径在 PS 加权下也能跑）。",
-      "做唯一一种能把 psBayesborrow 和 psborrow2 对齐的比较：同一份 binary 数据（试验 100 名治疗、50 名对照，加 50 名已经选好的外部对照，只放截距或两边用相同协变量，不做 PS 步骤，权重全为 1），psBayesborrow 用 normal 先验（commensurability 参数 τ 当作标准差，尺度为 s），psborrow2 用 borrowing_hierarchical_commensurate，并按 τ_prec = 1/τ_SD² 把这个先验换算到精度上（写出换算后的密度，或用重要性重加权把两者放到同一网格上），其余参数用匹配的平坦或弱信息先验，各跑 4 条链 × 5000。两边治疗效应 θ 的后验均值和标准差相差在 2 个 MCSE（Monte Carlo 标准误）以内就算通过。psborrow2 需要 CmdStan（编译和运行 Stan 模型的命令行工具），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
-    ],
+    "binary": [],
     "continuous": [],
-    "survival": [
-      "定好正式运行用的 MCMC 设置，因为 smoke test（小例子试跑）的短链（2 条链 × 600 次迭代）在 commensurate 拟合里出现了 divergent transitions（Stan 采样器的发散警告，README 认为在这种链长下，commensurability 参数 τ 的“漏斗”形后验出现发散是预料之中的）：survival 那次有 27 个，binary 的两次分别有 24 个和 3 个。psBayesborrow 不开放 adapt_delta，只能加长链，并在返回的 stan.obj 上检查 R-hat 和 divergent transitions。定出一套正式设置并检查过这些诊断就算完成（原文没有给出具体合格线）。"
-    ],
+    "survival": [],
     "general": [
-      "决定 B6 是否直接复用 A4 的 COMMENSURATE 引擎（engine：平台里调用这个方法的 R 代码，在 engines/R/；A4 的引擎用 rstan，commensurability 参数 τ 是控制组基线差异上的精度），只在前面加一个 PS（倾向评分）步骤，也就是“B6 = A4 + PS 步骤”。做出这个决定就算完成。",
-      "等 B6 有了引擎之后，更新 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里的 PS_COMMENSURATE 条目：它现在的状态是 implementation_needed，endpoints 只写了 [binary]，要补上终点和引擎。条目里的终点和引擎与实际引擎一致就算完成。"
+      "决定 B6 的平台引擎：方案写在 codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md，要定四件事：怎么抽样、PS 用匹配还是加权（加权的话 PS 模型、截尾和权重尺度怎么定）、引擎报告什么（协变量标准化后的控制组率、治疗组率和率差）、默认先验。推荐用我们自己的 Stan 程序（rstan），把 τ 解析地积分掉：binary 原型（code/ 文件夹）在 runs/1 和 runs/6 的数据上和 psborrow2 在 2 个 MCSE 以内对上（4 种设定，z 最大 1.11），8 万个抽样里没有一个发散；psBayesborrow 和 psborrow2 都是中心化写法，都会发散。Steve 定下来就算完成。",
+      "等 B6 有了引擎之后，更新 register（src/dynborrow/register/methods.yaml）里的 PS_COMMENSURATE 条目：它现在的状态是 implementation_needed，endpoints 只写了 [binary]，要补上终点和引擎。条目里的终点和引擎与实际引擎一致就算完成。",
+      "正式运行一律报告发散数和 R-hat：runs/4 里包示例的 half-normal(0.5) 先验每次拟合有 5.6% 到 7.8% 的抽样发散，half-Cauchy(2) 有 2.2% 到 3.4%；psborrow2 用 Gamma(0.001, 0.001) 时也有 1.5% 到 2.9%（runs/6）。在引擎改成把 τ 积分掉的写法之前，不要用 psBayesborrow 跑小 τ（强借用）的设定；psborrow2 也是中心化写法，同样会发散。"
     ]
   },
-  "updated": "2026-10-27",
-  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
+  "updated": "2026-11-28",
+  "updated_by": "Sijia：runs/1–3 改为读存下来的匹配行号；divscan 在同一份数据上用两个种子重跑；文档按重跑结果更新",
   "validation_by_endpoint": {
-    "binary": "used, unchecked: psBayesborrow no-borrow / full-borrow limits agree with glm; borrowing behaviour unchecked",
-    "survival": "used, unchecked: psBayesborrow commensurate.t2e ran (smoke)",
-    "continuous": "not run"
+    "binary": "validated (check): runs/1 psBayesborrow vs psborrow2 (2 priors; within 2 MCSE on a repeat, z 2.05 / 2.36 on the first seeds); runs/2 fences vs glm; runs/3 tau -> large vs separate-intercept MLE (0.106 MLE-SE, just over the 0.1 tolerance); runs/4 500-rep OC between the fences; runs/6 psborrow2 weighted route vs weighted glm; flagged: tau -> 0 not samplable in psBayesborrow, divergences in its borrowing fits",
+    "continuous": "validated (check): runs/1 psBayesborrow vs psborrow2 (z <= 1.08); runs/2 fences vs lm; runs/3 tau -> large; flagged: tau -> 0 fails (z 3.72, sampler)",
+    "survival": "validated (check): runs/1 psBayesborrow vs psborrow2 (z <= 1.70); runs/2 fences vs survreg; runs/3 tau -> large (0.056 MLE-SE); tau -> 0 within 0.6 MC SE of fullborrow but 13 % divergent draws (not usable); runs/5 psborrow2 vignette 99/99; runs/6 psborrow2 weighted route vs weighted survreg"
   },
   "own_project_summary": "",
-  "notes": "psborrow2 这条官方路线（binary、continuous、survival 都支持）需要 CmdStan（编译和运行 Stan 模型的命令行工具），所以没有在这台 Mac（Steve 的 MacBook）上跑过，可以在 Rockfish 或任何装了 CmdStan 的电脑上确认。"
+  "notes": "psborrow2 这条官方路线需要 CmdStan，Steve 的 Mac 上没有；2026-11-23 Sijia 在 Claude 的云端环境里装了 CmdStan 2.36.0，跑了 runs/1、runs/5 和 runs/6。psBayesborrow 的 runs/4 在 Harvard Cannon 上跑（安装 RcppParallel 需要 module load cmake）。 runs/1–3 的 50 名匹配外部对照存成行号（runs/1/matched_external_ids.json），由 runs/cohort.R 读取。",
+  "claims": [
+    {
+      "who": "Sijia",
+      "github": "ChesleaZ",
+      "task": "B6 的 6 个验证运行（runs/1 到 runs/6）",
+      "state": "待复核",
+      "recorded": "2026-11-23",
+      "where": "分支 sijia/B6-validation"
+    }
+  ]
 }

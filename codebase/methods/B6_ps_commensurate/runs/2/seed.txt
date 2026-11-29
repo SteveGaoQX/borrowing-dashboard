@@ -1,0 +1,1 @@
+data 20261019 (same generator as smoke_test.R, plus a continuous outcome yc); Stan seeds: binary 201, continuous 202, survival 203

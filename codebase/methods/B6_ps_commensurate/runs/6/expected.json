@@ -1,0 +1,8 @@
+{
+  "reference": "weighted maximum likelihood: glm(binomial) / survreg(weibull, PH log-HR = -coef / scale) with the same case weights",
+  "rules": [
+    "borrowing_none vs MLE on the 150 trial patients: |posterior mean - MLE| <= 0.1 MLE-SE",
+    "borrowing_full vs weighted MLE on all 450 patients (external weights w): |posterior mean - MLE| <= 0.1 MLE-SE",
+    "each hierarchical commensurate fit: posterior mean between borrowing_none and borrowing_full, within 2 combined MCSE"
+  ]
+}
