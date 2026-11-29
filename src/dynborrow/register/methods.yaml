@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-11-18"
+updated: "2026-11-29"
 changelog:
+  - "2026-11-29: names and descriptions only; no schema, default or version change (Steve's decisions after the method-name check, stat_ai/borrowing_review/method_names_2026-11-29). BHM_EXNEX is now the EXNEX prior, in which each historical study may also be non-exchangeable; the plain hierarchical model (every control arm exchangeable) gives the same inference as the MAP prior (MAP-MAC equivalence, Schmidli et al. 2014), so it is RMAP with robust weight 0 and is not listed separately, and RMAP's model text says so. PS_COMMENSURATE is now the propensity-score-weighted commensurate prior, and the new entry PS_COMMENSURATE_MATCHED (implementation_needed, review row B6) the propensity-score-matched one: the two routes are different models (codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md, decision 2) and are named separately"
   - "2026-11-18: param_guide added to every ready method with parameters: one or two sentences per main parameter on what it does and which way it moves the borrowing. Read by the dashboard parameter guide (dynborrow.param_guide), not part of get_method_doc; no schema, default or version change. The directions are checked with engine runs (docs/design/PARAMETER_GUIDE.md)."
   - "2026-10-31: COMMENSURATE 1.1 -> 1.2: binary params gain drop_external (rstan engine): the external likelihood removed, the commensurate analysis's own no-borrowing reference, used as the zero-borrowing end of the Track-S ladder (docs/design/BENCHMARK_TRACK_S_BINARY.md); absent = false, results unchanged. TEST_THEN_POOL 1.1 -> 1.2: binary one-sided Wald test with zero SE and the estimate on the threshold (both arms at the same boundary rate) now gives z = 0, p = 1/2 (no rejection) instead of NaN (no decision); every other case unchanged (found by the Codex design review of the Track-S pilot)"
   - "2026-10-31: SAM 1.2 -> 1.3 (fair-start benchmark, Track S binary calibration, docs/design/BENCHMARK_TRACK_S_BINARY.md): binary params gain prior_odds, as the continuous SAM 1.2: SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight, bit for bit as before, so every earlier result is unchanged"
@@ -248,7 +249,9 @@ methods:
     model: >
       logit(p_h) ~ N(mu, tau^2) across historical studies; the MAP prior is the predictive distribution of a new study's
       control rate, approximated by a Beta mixture (RBesT::automixfit). Robust MAP adds a vague Beta component with a
-      prespecified weight w_robust so that the prior down-weights itself under prior-data conflict.
+      prespecified weight w_robust so that the prior down-weights itself under prior-data conflict. A robust weight of 0 is
+      the plain MAP prior, which gives the same inference as a hierarchical model fitted to all control arms together (the
+      meta-analytic-combined analysis; Schmidli et al. 2014), so that model is not listed as a method of its own.
       Continuous (RBesT normal-endpoint article): historical arm means with standard errors sd_h / sqrt(n_h), normal
       random effects mu_h ~ N(mu, tau^2) (RBesT gMAP family = gaussian), normal-mixture MAP prior; the robust component is
       the unit-information normal N(robust_mean, sigma_h^2 / robust_n) RBesT robustify() builds, with sigma_h =
@@ -813,13 +816,13 @@ methods:
     diagnostics_required: [max Rhat and minimum ESS of the log hazards of every fit (warning when Rhat > 1.05 or ESS < 400), posterior exchangeability probability per interval]
 
   - method_id: BHM_EXNEX
-    name: Bayesian hierarchical model / EXNEX
+    name: EXNEX prior (historical studies may also be non-exchangeable)
     family: hierarchical
     review_row: A7
     version: "0.0"
     status: deferred
     endpoints: [binary]
-    reason: basket-trial oriented implementations (bhmbasket, OncoBayes2, exnexstan); plain BHM is a configuration of the MAP machinery.
+    reason: "EXNEX (Neuenschwander et al. 2016): each study, historical or current, is exchangeable with the others with a prior probability and otherwise keeps a weakly informative prior of its own, so a single historical study can be set apart, which robust MAP cannot do. The plain hierarchical model (every control arm exchangeable) is RMAP with robust weight 0 and is not listed separately (Steve, 2026-11-29). Implementations are basket-trial oriented (bhmbasket, OncoBayes2, exnexstan)."
 
   - method_id: LEAP
     name: Latent exchangeability prior
@@ -960,10 +963,19 @@ methods:
     reason: basket-trial framing; three disjoint codebases.
 
   - method_id: PS_COMMENSURATE
-    name: PS-adjusted commensurate prior (psborrow2 / psBayesborrow)
+    name: Propensity score-weighted commensurate prior
     family: covariate_aware
     review_row: B6
     version: "0.0"
     status: implementation_needed
     endpoints: [binary]
-    reason: strongest covariate-aware software, but requires CmdStan and the commensurability parameter is placed differently across packages.
+    reason: "all external controls kept, each patient's likelihood weighted by propensity score (psborrow2's route); a different model from the matched version (PS_COMMENSURATE_MATCHED) and named separately (Steve, 2026-11-29). Engine proposal: codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md (own Stan program with tau integrated out)."
+
+  - method_id: PS_COMMENSURATE_MATCHED
+    name: Propensity score-matched commensurate prior
+    family: covariate_aware
+    review_row: B6
+    version: "0.0"
+    status: implementation_needed
+    endpoints: [binary]
+    reason: "external controls matched to the current patients by propensity score, the matched ones with weight 1 (psBayesborrow's route); a different model from the weighted version (PS_COMMENSURATE) and named separately (Steve, 2026-11-29). The prototype in codebase/methods/B6_ps_commensurate/code/ takes either."

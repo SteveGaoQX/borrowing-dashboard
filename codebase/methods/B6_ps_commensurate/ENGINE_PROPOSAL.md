@@ -98,3 +98,12 @@ From reading how A4 COMMENSURATE and B4 PS_SAM are wired in:
 - tests: R testthat against the stored psborrow2 results (runs/1, runs/6) and the fences (runs/2), Python register
   tests;
 - `docs/design/PS_COMMENSURATE.md`.
+
+## Steve's decisions
+
+- **2026-11-29, decision 2 (how the PS enters): both routes, as two separately named methods.** The weighted route is the
+  propensity score-weighted commensurate prior (register `PS_COMMENSURATE`), the matched route the propensity
+  score-matched commensurate prior (`PS_COMMENSURATE_MATCHED`), both `implementation_needed`. The prototype already takes
+  a weight vector, so one engine can serve both. Still open: decision 1 (sampler), decision 3 (what the engine reports),
+  decision 4 (defaults), and for the weighted route the PS model, the trimming and the scale of the weights.
+

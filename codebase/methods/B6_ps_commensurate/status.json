@@ -71,7 +71,7 @@
     "continuous": [],
     "survival": [],
     "general": [
-      "决定 B6 的平台引擎：方案写在 codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md，要定四件事：怎么抽样、PS 用匹配还是加权（加权的话 PS 模型、截尾和权重尺度怎么定）、引擎报告什么（协变量标准化后的控制组率、治疗组率和率差）、默认先验。推荐用我们自己的 Stan 程序（rstan），把 τ 解析地积分掉：binary 原型（code/ 文件夹）在 runs/1 和 runs/6 的数据上和 psborrow2 在 2 个 MCSE 以内对上（4 种设定，z 最大 1.11），8 万个抽样里没有一个发散；psBayesborrow 和 psborrow2 都是中心化写法，都会发散。Steve 定下来就算完成。",
+      "决定 B6 的平台引擎：方案写在 codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md，要定四件事：怎么抽样、PS 用匹配还是加权（加权的话 PS 模型、截尾和权重尺度怎么定）、引擎报告什么（协变量标准化后的控制组率、治疗组率和率差）、默认先验。推荐用我们自己的 Stan 程序（rstan），把 τ 解析地积分掉：binary 原型（code/ 文件夹）在 runs/1 和 runs/6 的数据上和 psborrow2 在 2 个 MCSE 以内对上（4 种设定，z 最大 1.11），8 万个抽样里没有一个发散；psBayesborrow 和 psborrow2 都是中心化写法，都会发散。Steve 定下来就算完成。 Steve 2026-11-29 已定第二件（PS 怎么进来）：两条路线都要，作为两个分开命名的方法，加权的叫 Propensity score-weighted commensurate prior（登记表 PS_COMMENSURATE），匹配的叫 Propensity score-matched commensurate prior（PS_COMMENSURATE_MATCHED）。其余三件（怎么抽样、报告什么、默认先验）和加权时的 PS 模型、截尾、权重尺度仍待定。",
       "等 B6 有了引擎之后，更新 register（src/dynborrow/register/methods.yaml）里的 PS_COMMENSURATE 条目：它现在的状态是 implementation_needed，endpoints 只写了 [binary]，要补上终点和引擎。条目里的终点和引擎与实际引擎一致就算完成。",
       "正式运行一律报告发散数和 R-hat：runs/4 里包示例的 half-normal(0.5) 先验每次拟合有 5.6% 到 7.8% 的抽样发散，half-Cauchy(2) 有 2.2% 到 3.4%；psborrow2 用 Gamma(0.001, 0.001) 时也有 1.5% 到 2.9%（runs/6）。在引擎改成把 τ 积分掉的写法之前，不要用 psBayesborrow 跑小 τ（强借用）的设定；psborrow2 也是中心化写法，同样会发散。"
     ]
