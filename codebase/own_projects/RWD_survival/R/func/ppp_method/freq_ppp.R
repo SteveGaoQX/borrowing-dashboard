@@ -1,3 +1,6 @@
+# B5 mathematical repairs (2026-11-29): count only terminal censoring events;
+# align RMST hazards by ordered intervals, include time zero, and use expm1.
+# Existing model settings/API are retained. See B5_case_weighted_pp/runs/1-4.
 # 3. 兼容性 Box p-value 函数
 # one_box_p <- function(row, lambda_draw, theta_draw, nrep = 1e4, cov.names) {
 #   tryCatch({
@@ -201,6 +204,11 @@ g_c <- function(Abar, c, q) {
 # eta_vec: 每个人的线性预测值 (X * beta)，不包含 interval 部分
 # interval_coefs: 模型的 interval 系数 (基线风险)
 calc_marginal_rmst <- function(eta_vec, interval_coefs, cutpts, tau) {
+  if (tau == 0) return(0)
+  cutpts <- sort(unique(c(0, cutpts)))
+  # survSplit labels start at 0 or 1 depending on whether cut includes zero.
+  # Physical interval order, not that label origin, determines each hazard.
+  interval_coefs <- interval_coefs[order(as.integer(sub("^interval", "", names(interval_coefs))))]
   
   # 确保 cutpts 和 interval_coefs 对齐
   # interval_coefs 应该是 named vector: "interval0", "interval1"...
@@ -223,14 +231,7 @@ calc_marginal_rmst <- function(eta_vec, interval_coefs, cutpts, tau) {
     # 找到当前时间段对应的 interval 系数
     # findInterval 返回 1, 2, ... 对应 interval0, interval1...
     curr_int_idx <- findInterval(t_start, cutpts, rightmost.closed = FALSE)
-    coef_name <- paste0("interval", curr_int_idx - 1)
-    
-    # 如果时间超出了模型范围，延用最后一个 hazard (通常做法)
-    if (!coef_name %in% names(interval_coefs)) {
-      base_log_haz <- interval_coefs[length(interval_coefs)]
-    } else {
-      base_log_haz <- interval_coefs[coef_name]
-    }
+    base_log_haz <- interval_coefs[min(curr_int_idx, length(interval_coefs))]
     
     # --- 关键步骤 ---
     # 当前段 Hazard = exp(Base_Hazard + Individual_Effect)
@@ -239,19 +240,10 @@ calc_marginal_rmst <- function(eta_vec, interval_coefs, cutpts, tau) {
     
     # 解析积分: Area = S_start * (1 - exp(-lambda * d)) / lambda
     # 向量化计算
-    area_vec <- numeric(n)
-    
-    # 处理 lambda 极小的情况 (避免除以0)
-    small_idx <- lambda_vec < 1e-9
-    if (any(small_idx)) {
-      area_vec[small_idx] <- S_t_start[small_idx] * dur
-    }
-    
-    if (any(!small_idx)) {
-      l <- lambda_vec[!small_idx]
-      s <- S_t_start[!small_idx]
-      area_vec[!small_idx] <- s * (1 - exp(-l * dur)) / l
-    }
+    area_vec <- S_t_start * dur
+    positive <- lambda_vec > 0
+    area_vec[positive] <- S_t_start[positive] *
+      (-expm1(-lambda_vec[positive] * dur)) / lambda_vec[positive]
     
     # 累加面积
     rmst_individual <- rmst_individual + area_vec
@@ -309,7 +301,9 @@ fit_adaptive_ph <- function(data,
                         start = "t0",
                         event = "event",
                         episode = "interval")
-  splitdat$censor   <- 1 - splitdat$event
+  # Crossing a model cut point is not an observed censoring event.
+  splitdat$censor <- as.integer(splitdat$event == 0 &
+                                 splitdat$time == df$time[splitdat$id])
   splitdat$interval <- factor(splitdat$interval - 1)  # 0,1,...
   splitdat$expo     <- splitdat$time - splitdat$t0    # 暴露时长
   

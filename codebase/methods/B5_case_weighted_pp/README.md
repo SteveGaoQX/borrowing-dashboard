@@ -1,5 +1,35 @@
 # B5 — Case-weighted power prior (Kwiatkowski et al. 2024)
 
+## Existing survival implementation: mathematical checks (2026-11-29)
+
+The implementation now being assessed is the existing callable
+[freq_ppp.R](../../own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R).
+No replacement engine was written. [Validation notes](code/VALIDATION_NOTES.md)
+describe the 17-added/23-removed-line source patch, independent references and
+remaining limitations. Three local repairs correct terminal censoring counts,
+RMST interval/time-origin mapping, and numerical integration at small hazards.
+
+[test-cwpp-survival.R](../../../engines/tests/testthat/test-cwpp-survival.R)
+passes 107 assertions and 91 required numerical checks. Ten additional finite-KDE
+accuracy diagnostics are reported separately; one misses the declared 0.03 target
+(0.943328857421875 versus ideal Box p=1). Overall status is **partially validated**.
+The old null-bias studies were not rerun, so those flags remain open.
+
+Re-run the four saved [validation runs](runs/README.md) from the repository root:
+
+```sh
+Rscript --vanilla codebase/methods/B5_case_weighted_pp/run_survival_validation.R
+```
+
+Requirements: R, testthat, jsonlite, survival, MASS and ks. The runner also checks
+the ignored `codebase/.library`; it installs nothing. The recorded Windows run uses
+R 4.5.2 and ks 1.15.3. CmdStan and hesim are not needed for these checks.
+The authors' supplement below is retained unchanged as a reference and legacy
+smoke-test target. The in-house implementation has different imputation,
+censoring-partition and calibration choices; full-pipeline equivalence is not claimed.
+Its decision remains a log-HR Wald test; RMST outputs are point summaries.
+Dashboard registration, paper reproduction and OC calibration remain pending.
+
 **Method.** Each external-control patient (more precisely each person-interval row of a piecewise-exponential
 model) gets its own power-prior weight a0_i: Box's prior-predictive p-value of that patient's observed time under the
 current trial's fitted model, given the patient's covariates. Typical patients get weights near 0.5–1, outliers near 0;
@@ -17,12 +47,15 @@ doi:10.1093/biomtc/ujae019 (PMC10968526; arXiv 2305.05913). Review row B5.
 |---|---|---|---|---|---|---|
 | 1 | Authors' code published with the paper (`2023-12-31-Code.zip`) | journal supplement (authors' scripts) | 2023-12-31 | https://pmc.ncbi.nlm.nih.gov/articles/PMC10968526/ (supporting information) | survival (PWE PH, covariates age + sex) | `codebase/methods/B5_case_weighted_pp/code/supplement_2023-12-31/` (see code/SOURCE.md) |
 | 2 | kwiatkowski-evan/case-weighted-power-priors | GitHub (authors' scripts) | HEAD 7570e7dd, 2022-06-30 | https://github.com/kwiatkowski-evan/case-weighted-power-priors | survival | `codebase/packages/case-weighted-power-priors/` (code/ only; logs, output, rpkgs, slurm excluded) |
-| 3 | MDS-1 M5_CWPP reference re-implementation | in-house | file in `stat_ai/master_dataset/reference/run_M5_CWPP.R` | — | survival | not copied here (closed-form Box p-value instead of `ks::kde`; follows the GitHub version's t = 0.95, M = 10) |
+| 3 | Existing RWD_survival `fit_adaptive_ph` | in-house callable variant | baseline `edf404e` with mathematical repairs | [source](../../own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R) | survival | implementation directly assessed in runs/1-4; methodological differences and KDE accuracy flag retained |
+
+The earlier MDS-1 M5_CWPP reimplementation follows the older GitHub settings and
+is a separate legacy comparison, not the mathematical oracle for these runs.
 
 No CRAN/GitHub package exists (not in psborrow / psborrow2). URLs checked 2026-10-19 with `curl -sI`: GitHub 200,
 PMC 200, arXiv 200, doi.org 302 → publisher (403 to curl, bot block).
 
-## Which one we use and why
+## Previously selected reference and legacy smoke test
 
 Candidate 1, the journal supplement: it is what the paper published, and it is newer than the GitHub HEAD (separate
 censoring partition, new `rotate3`, `a0 == 0` guard, discount thresholds {0.99, 0}). **Correction to the task brief:**
@@ -66,6 +99,7 @@ On Rockfish the same script will also fit `com_cauchy.stan` via `02B-commensurat
 - Note for the Stan models: the R driver passes `E = as.numeric(sim.split$external == 0)` (1 = trial row) while the
   Stan comment calls E the "external data source indicator" (platform_todo_evidence.md, row B5); only the sign of the
   drift parameter flips, but document it before reuse.
-- Generalise the authors' scripts into a function (covariate names, number of intervals and cut points are hard-coded).
+- The existing callable in-house function accepts covariate names and cut points; its supported PWE variant and
+  remaining differences from the published simulation driver are recorded in code/VALIDATION_NOTES.md.
 - Vendor the supplement into `codebase/packages/` (vendor_packages.py only handles clones).
 - Decide B5-continuous (student vs research) — open question in platform_todo_draft.md.

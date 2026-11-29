@@ -1,0 +1,35 @@
+{
+  "title": "Compatibility and calibration functions",
+  "mathematical_checks": "passed",
+  "accuracy_status": "target_not_met",
+  "test_groups": 2,
+  "assertions_passed": 27,
+  "required_numerical_checks": 27,
+  "required_failures": 0,
+  "values_compared": 75,
+  "approximation_diagnostics": 10,
+  "approximation_targets_not_met": 1,
+  "outputs": {},
+  "repairs": null,
+  "provenance": {
+    "engine": "codebase/own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R",
+    "baseline_revision": "edf404e",
+    "baseline_blob": "0cb2f84cef219e181c3fe7abb32d8b092ea3ff07",
+    "current_blob": "889ef7b4472ae37f5c11762fefe78c4f697caa7d",
+    "R": "R version 4.5.2 (2025-10-31 ucrt)",
+    "platform": "x86_64-w64-mingw32",
+    "packages": {
+      "testthat": "3.3.2",
+      "jsonlite": "2.0.0",
+      "survival": "3.8.3",
+      "MASS": "7.3.65",
+      "ks": "1.15.3"
+    },
+    "RNGkind": [
+      "Mersenne-Twister",
+      "Inversion",
+      "Rejection"
+    ],
+    "elapsed_seconds": 12.64
+  }
+}
