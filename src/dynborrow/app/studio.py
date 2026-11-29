@@ -248,7 +248,8 @@ def server(input, output, session):
     EXP: dict = {"session": None}
     PENDING: dict = {"session": None}
     CHAT: dict = {"messages": [], "busy": False, "started": None}
-    UPL: dict = {"busy": False, "result": None}   # an uploaded table waiting for the assistant to say which way is better
+    UPL: dict = {"busy": False, "result": None, "token": 0}   # a table waiting for the assistant to say which way is better
+    ACTIVE: dict = {"conv": None, "file": None, "answer": None}  # the uploaded table on screen and the assistant's answer for it
     lock = threading.Lock()
     seen = {"run": None, "exp": None, "chat": None}
 
@@ -413,6 +414,8 @@ def server(input, output, session):
         p = DATASETS.get(stem)
         if not p:
             return
+        cancel_pending()
+        ACTIVE.update(conv=None, file=None, answer=None)
         try:
             load_dataset(json.loads(p.read_text()), p.parent, stem)
         except Exception as e:
@@ -493,8 +496,9 @@ def server(input, output, session):
                       ui.tags.ul(*[ui.tags.li(x) for x in m["items"][:30]]) if m["items"] else None,
                       class_="callout2 " + ("" if m.get("busy") else "bad"), style="margin-top:10px")
 
-    def finish_upload(conv, direction: str, source: dict, file_name: str) -> bool:
-        """Load a checked table with its direction; `source` says who set the direction (shown on the data card)."""
+    def finish_upload(conv, direction: str, source: dict, file_name: str, answer: dict | None = None) -> bool:
+        """Load a checked table with its direction; `source` says who set the direction (shown on the data card) and
+        `answer` is the assistant's answer for this table, kept so that turning the direction back restores it."""
         try:
             conv.dataset["endpoint"]["direction"] = direction
             d = Path(tempfile.mkdtemp(prefix="studio-upload-"))
@@ -504,7 +508,7 @@ def server(input, output, session):
             items = e.problems if isinstance(e, ingest.TableError) else [f"{type(e).__name__}: {e}"]
             upload_msg.set({"head": f"{file_name}: {len(items)} problem(s); nothing was loaded.", "items": items})
             return False
-        UPL.update(conv=conv, file=file_name)
+        ACTIVE.update(conv=conv, file=file_name, answer=answer)
         dir_src.set(source)
         ui.modal_remove()
         if warnings:
@@ -538,7 +542,7 @@ def server(input, output, session):
             upload_msg.set({"head": f"{f[0]['name']}: {len(items)} problem(s); nothing was loaded.", "items": items})
             return
         if choice in ingest.DIRECTIONS:
-            UPL["answer"] = None
+            cancel_pending()
             finish_upload(conv, choice, {"by": "analyst"}, f[0]["name"])
             return
         # the assistant reads what the outcome is (never the results) and says which way is better
@@ -548,7 +552,9 @@ def server(input, output, session):
                                   time_unit=input.up_unit() if endpoint == "survival" else None)
         prov, mdl = provider(), model_name()
         with lock:
-            UPL.update(busy=True, result=None, conv=conv, file=f[0]["name"], name=name, started=time.time(), provider=prov, answer=None)
+            UPL["token"] += 1
+            tok = UPL["token"]
+            UPL.update(busy=True, result=None, conv=conv, file=f[0]["name"], name=name, started=time.time(), provider=prov)
         upload_msg.set({"head": f"The table is fine. Working out whether a higher or a lower {name} is better…", "items": [], "busy": True})
 
         def work():
@@ -557,18 +563,33 @@ def server(input, output, session):
             except Exception as e:  # the page must keep working whatever the model does
                 res = type("R", (), {"status": "error", "error_code": type(e).__name__, "error": str(e), "data": None})()
             with lock:
-                UPL["result"] = res
-                UPL["busy"] = False
+                if UPL["token"] == tok:      # an upload cancelled or replaced in the meantime is dropped
+                    UPL["result"] = res
+                    UPL["busy"] = False
 
         threading.Thread(target=work, daemon=True).start()
         wake()
 
+    def cancel_pending():
+        """Drop a table still waiting for the assistant (dialog closed, other data opened, or the analyst chose)."""
+        with lock:
+            UPL["token"] += 1
+            UPL.update(busy=False, result=None, conv=None)
+
+    @reactive.effect
+    @reactive.event(input.modal_closed)
+    def _modal_closed():
+        if UPL.get("busy"):
+            cancel_pending()
+            upload_msg.set(None)
+
     def _finish_direction():
         with lock:
             res, UPL["result"] = UPL.get("result"), None
-        if res is None:
+            conv, file_name, name = UPL.get("conv"), UPL.get("file"), UPL.get("name")
+            UPL["conv"] = None
+        if res is None or conv is None:
             return
-        conv, file_name, name = UPL.get("conv"), UPL.get("file"), UPL.get("name")
         secs = time.time() - (UPL.get("started") or time.time())
         if res.status != "ok":
             upload_msg.set({"head": "The assistant could not answer, so choose under 'A better result is' whether a higher or a "
@@ -583,20 +604,19 @@ def server(input, output, session):
             return
         answer = {"by": "assistant", "direction": a["direction"], "reason": a["reason"], "compared": a["compared"],
                   "model": PROVIDERS.get(UPL.get("provider"), "").split(" (")[0], "seconds": round(secs)}
-        UPL["answer"] = answer
-        finish_upload(conv, a["direction"], answer, file_name)
+        finish_upload(conv, a["direction"], answer, file_name, answer=answer)
 
     @reactive.effect
     @reactive.event(input.flip_direction)
     def _flip_direction():
         """The analyst turns the assistant's answer round: reload the same table with the other direction."""
-        d, conv = ds(), UPL.get("conv")
+        d, conv = ds(), ACTIVE.get("conv")
         if not d or conv is None or dir_src() is None:
             return
         new = "lower_is_better" if d["endpoint"].get("direction", "higher_is_better") == "higher_is_better" else "higher_is_better"
-        answer = UPL.get("answer") or {}
+        answer = ACTIVE.get("answer") or {}
         src = answer if answer.get("direction") == new else {"by": "analyst", "changed_from": "assistant"}
-        if finish_upload(conv, new, src, UPL.get("file") or ds_label()):
+        if finish_upload(conv, new, src, ACTIVE.get("file") or ds_label(), answer=ACTIVE.get("answer")):
             ui.notification_show(f"Now: {S.direction_words(new)}. The method choices were reset for the new direction.", duration=8)
 
     # settings ----------------------------------------------------------------------------------------------

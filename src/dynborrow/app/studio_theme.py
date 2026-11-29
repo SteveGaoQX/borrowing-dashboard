@@ -355,6 +355,7 @@ window.addEventListener('load', function(){
     jQuery(document).on('shiny:value', function(e){ if (e.name === 'chat_log') setTimeout(studioScrollChat, 40); });
     jQuery(document).on('shown.bs.modal', function(){ studioOverlay('modal'); });
     jQuery(document).on('hidden.bs.modal', function(){
+      studioSend('modal_closed', Date.now());     // a table still waiting for the assistant is dropped
       if (SN.closingByBack) { SN.closingByBack = false; return; }
       studioOverlayClosed('modal');
     });
