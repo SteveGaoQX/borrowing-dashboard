@@ -3,8 +3,9 @@
 Zhao, Yang, Laird, Chen & Yuan (2025), J Biopharm Stat 35(6):1066-1082, section 3: Table A1 (cutoffs), Figures 1-4
 (type I error / power, bias, MSE, EPSS) and Figure A1 (average mixture weight). Status (2026-11-28, Sijia):
 - internal checks 38 / 38 pass;
-- the six methods other than PS-CP reproduce the type I error / power, bias and EPSS bars and the normal-endpoint
-  cutoffs within Monte Carlo error; the MSE bars and both PS-CP methods do not reproduce (details below).
+- for the six methods other than PS-CP, the type I error / power bars, the bias bars (up to the paper's sign) and the
+  normal-endpoint cutoffs reproduce within Monte Carlo error; the EPSS bars reproduce on 81 of 96 (binary 35 / 48, PS
+  matching 0 / 8), the MSE bars on 48 of 96; both PS-CP methods do not reproduce (details below).
 
 ## Design
 
@@ -63,8 +64,8 @@ All eight binary cutoffs of the paper lie below ours.
 | PS-CP_M printed / variance_ig | 6 / 8 | 4 / 9 | 5 / 7 | 0 / 0 | 1 / 0 |
 | PS-CP_W printed / variance_ig | 6 / 10 | 6 / 13 | 4 / 9 | 0 / 0 | 0 / 0 |
 
-- **Bias sign.** The paper's bias bars have the opposite sign to the bias of θ_t − θ_c in all 111 bars where both are
-  more than 3 SE from zero; the bias column compares −bias. Largest difference for the six methods: 0.016.
+- **Bias sign.** The paper's bias bars have the opposite sign to the bias of θ_t − θ_c in every bar where both are
+  more than 3 SE from zero (63 bars of the six methods; 111 comparisons when both PS-CP readings are counted); the bias column compares −bias. Largest difference for the six methods: 0.016.
 - **Type I error / power.** Largest difference for the six methods: 0.048 with our C, 0.035 with the paper's C.
 - **EPSS.** PS matching keeps 0.1 to 4.6 more historical controls than the paper (mean 2.5).
 - **MSE.**
@@ -89,6 +90,10 @@ historical data are fixed, and the type I error is exact at θ_t = θ_c = mean o
 historical data sets at φ = 0 the cutoff is:
 - SAM 0.9362-0.9394 (median 0.9381), against 0.9561 when the historical data are redrawn;
 - PS-SAM_W 0.9357-0.9395 (median 0.9379), against 0.9723.
+
+For PS-SAM_W the propensity-score prior is computed on one simulated current cohort and then held fixed, while the
+counts are enumerated. A new current cohort changes the weights, so these cutoffs describe the frozen-prior calculation,
+not the type I error of the full PS-SAM procedure with the history fixed.
 
 **Internal checks (38).** The simulation code against independent references:
 - IPTW prior = SAMprior::PS_prior with the paper's Beta(1, 1) added (binary), and the same prior (normal);

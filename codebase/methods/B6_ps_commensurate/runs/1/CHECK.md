@@ -1,8 +1,9 @@
 # B6 runs/1: psBayesborrow against psborrow2, same data and same commensurate model
 
-Status (2026-11-23, Sijia): **passed for continuous and survival (both priors); binary passed on a repeat with fresh
-seeds and missed 2 MCSE narrowly on the first seeds (z 2.05 / 2.36 at the strong-borrowing prior), which we trace
-to psBayesborrow understating its own Monte Carlo error (see below).** The two programs agree to within 0.007 on
+Status: **passed for continuous and survival (both priors). Binary, strong-borrowing prior: not within 2 MCSE. The
+first seeds give z 2.05 / 2.36 (mean / SD), fresh seeds 0.92 / 0.32, and the two seed sets pooled z 2.11 / 1.90: a gap
+of 0.005 in the posterior mean, about 1 % of the posterior SD. psBayesborrow's divergences make its Monte Carlo error
+too small (see below); the tau-integrated prototype in code/ agrees with psborrow2.** The two programs agree to within 0.007 on
 every posterior mean, against posterior SDs of 0.16–0.39. Run in the container (CmdStan 2.36.0), not on Cannon.
 
 ## Why reweighting

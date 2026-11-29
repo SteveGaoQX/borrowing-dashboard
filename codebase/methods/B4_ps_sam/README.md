@@ -74,7 +74,8 @@ plots −bias) and EPSS (81 of 96) agree within Monte Carlo error, and so do the
 paper's No-borrow MSE corresponds to 100 treated patients, while its power corresponds to the stated 200. PS-CP is not
 reproduced under either reading of its printed prior "log(τ) ~ InverseGamma(0.01, 0.01)". Figure A1 draws scenario S3's
 weights in all four panels. With the history held fixed, `calibrate_cutoff_bin_2arm` gives cutoffs 0.936-0.940 for SAM
-and PS-SAM_W on the binary design (`runs/4/conditional_cutoff.json`).
+and PS-SAM_W on the binary design (`runs/4/conditional_cutoff.json`); for PS-SAM_W this holds the propensity-score
+prior fixed after one simulated current cohort, so it is not the full procedure's fixed-history type I error.
 
 ## Operating characteristics
 

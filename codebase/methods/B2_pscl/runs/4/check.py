@@ -17,7 +17,9 @@ for r in rows:
     if r["method"] != "PSCL":
         continue
     n = int(r["reps"]) - int(r["failed"])
-    z_pc = float(r["pc_bias"]) / (float(r["pc_rmse"]) / math.sqrt(n))
+    # Monte Carlo SE of the bias = SD / sqrt(n); the summary has no pc_sd, so SD comes from RMSE^2 = bias^2 + SD^2 (n - 1) / n
+    sd_pc = math.sqrt(max(float(r["pc_rmse"]) ** 2 - float(r["pc_bias"]) ** 2, 0.0) * n / (n - 1))
+    z_pc = float(r["pc_bias"]) / (sd_pc / math.sqrt(n))
     z_rd = float(r["rd_bias"]) / (float(r["rd_sd"]) / math.sqrt(n))
     checked = r["scenario"] in no_drift
     passed = (abs(z_pc) <= 3 and abs(z_rd) <= 3) if checked else None

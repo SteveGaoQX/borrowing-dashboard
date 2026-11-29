@@ -29,9 +29,10 @@ covariates from the spec, continuous outcome, anchors only for binary). `summari
 ## Check: the runner reproduces the original study
 
 `check_imbalanced_null` repeats the original cell `imbalanced_null` with its seed. Rejection rates and coverages are
-identical for all six configurations; the other summaries agree within 1e-6, and exactly where no overlap
-coefficient is involved (A = 0, the anchors). The overlaps come from R's `integrate()`, which differs in the last
-digits between R 4.5.1 (original) and 4.3.3 (here). All 41 cells ran; PSCL failed in 3 + 2 of 1,000 replicates of the
+identical for all six configurations; the other `rd` and `p_control` summaries agree within 1e-6, and exactly where no
+overlap coefficient is involved (A = 0, the anchors). `mean_borrowed` is not part of the check: it differs by up to
+4.6e-5 (A = 100). The overlaps come from psrwe's `density()`, whose grid changed in R 4.4, so they differ between
+R 4.5.1 (original) and 4.3.3 (here). All 41 cells ran; PSCL failed in 3 + 2 of 1,000 replicates of the
 continuous poor-overlap cells (psrwe's overlap integration: "roundoff error").
 
 ## Results (oc_summary.csv): type I error for A = 0 / 25 / 50 / 100, NO_BORROW, FULL_POOL

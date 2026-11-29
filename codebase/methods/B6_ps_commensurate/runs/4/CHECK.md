@@ -1,7 +1,8 @@
 # B6 runs/4: operating characteristics against outcome drift
 
-Status (2026-11-23, Sijia): **passed: in all 8 scenarios both commensurate priors lie between the two fences
-(rejection rate and mean estimate). Run on Cannon, job 63277685, 8 scenarios × 500 replicates, 4 chains × 2000
+Status: **partially passed. In all 8 scenarios both commensurate priors lie between the two fences (rejection rate
+and mean estimate, within 2 Monte Carlo SE). The rule "noborrow rejects about 0.025 under the null" fails in 2 of
+the 4 null scenarios (0.042 and 0.044; upper bound 0.039); see the noborrow paragraph below. Run on Cannon, job 63277685, 8 scenarios × 500 replicates, 4 chains × 2000
 (4,000 post-warmup draws per fit).** Two findings to carry forward: the half-normal(0.5) prior inflates type I error to
 0.060 under adverse drift, and 96–100 % of commensurate fits have divergent transitions (2–8 % of their draws).
 

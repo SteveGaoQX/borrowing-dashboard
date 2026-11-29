@@ -3,6 +3,8 @@
 # treated / control response counts enumerated) is 5% at theta_t = theta_c = the informative prior's mean. The paper
 # instead calibrates over repeated draws of the historical data too (Table A1; run.R calib). Here the fixed-history
 # cutoff is computed for SAM and PS-SAM_W on the historical data of the first 20 phi = 0 calibration replicates.
+# For PS-SAM_W the PS-weighted prior comes from one simulated current cohort and is then frozen (the enumeration does not
+# redraw current covariates or refit the PS model), so this is the frozen-prior calculation, not the full procedure.
 #   cd codebase/methods/B4_ps_sam/runs/4 && Rscript conditional_cutoff.R      (about 3 min)
 # Output: conditional_cutoff.json
 source("sim.R")

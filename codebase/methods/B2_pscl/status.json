@@ -55,7 +55,7 @@
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上用 psrwe 3.2-2 跑了 smoke_test.R，结果正常。数据是 synthetic_pscl_imbalanced_v1（协变量不平衡的合成 binary 数据：100 个治疗、50 个当前对照、300 个外部对照）：不借用（A=0）时对照组率 0.4400、SE（标准误）0.0681，借 A=40 时对照组率 0.4195、SE 0.0436，风险差 0.1197，所有数和独立参考实现 pscl_reference 相差最多 4.2e-17。同一天还在这台 Mac 上重跑了 engines 的整个测试文件 test-pscl.R：418 个检查，0 个失败。只跑了 binary，continuous 没跑，因为平台引擎目前只做 binary。"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "整体是 validated：binary 和 continuous 都有记录在案的核对。binary 是 validated (check)，即用独立实现核对过：engines/tests/testthat/test-pscl.R 里平台的 psrwe 适配器和独立参考实现 pscl_reference 对到 1e-12，A = 0 和只有一层这两个退化情形对到 1e-14，另外 examples/oc_demo_pscl/FINDINGS.md 做了 5 个场景、每个 1000 次重复的 OC（operating characteristics，即一类错误、power 等模拟性质）研究。这些证据只覆盖 binary。continuous 是 validated (check + package)：2026-10-26 平台的 PSCL 引擎和独立参考实现 pscl_reference 都加上了 continuous（psrwe_compl 的 outcome_type = continuous；没有借用的层里 SE 用样本标准差除以根号 n），engines 测试 test-continuous.R 在 continuous 合成数据 synthetic_pscl_continuous_imbalanced_v1 上、2 种借用分配方式 × A ∈ {0, 40, 150}，估计值、SE、Wald 区间端点、每层借用量和 λ 都和参考实现对到 1e-12，A = 0 等于只用当前数据的分层分析；另外方法作者的官方包 psrwe 的 psrwe_compl 也在 RWD_lang 里以标准方式跑过（exp 16、17、22–27，每个格子 1000 个种子；exp 18–21 没有调用复合似然，exp 1 是只跑 2 个种子的概念验证；2026-10-27 在 Rockfish 上核实）。2026-10-28 补了 continuous 的模拟：按 Steve 的标准（固定历史数据，漂移在 ±0.5 SD 以内时最大一类错误不超过 5%）和 PS-SAM 做对齐比较，binary 和 continuous 各两种固定历史，每格 2000 次重复（examples/oc_full/covariate_calib_v1/FINDINGS.md）。2026-10-29 重跑时借用量加密到 A = 2、3、4……10 每一档，选中 A = 5 到 8（校准时最大一类错误 0.0435 到 0.0500），power 比不借用高 0.03 到 0.07；换新数据重跑时最大一类错误 0.047 到 0.0695，binary 选中的 A = 8 和 A = 6 超过 5%（0.0695 和 0.0575），continuous 选中的没超；这可能受到“按同一批数据挑刚好压线的设置”的影响，一次重跑说明不了影响有多大。A = 10 就超标（0.0660 到 0.0775）。continuous 上每 2000 次有 1 次算不出标准误（某一层只有 1 个治疗组病人），这时按“没拒绝”算。2026-11-26 Sijia 把这些核对整理成了可以重跑的 runs/1–5（codebase/methods/B2_pscl/runs/，每个都有 input、params、seed、expected、actual 和 CHECK.md）：runs/1 binary 适配器对独立参考实现，18 种配置最大差 1.1e-16；runs/2 A = 0 退化情形和翻转外部结局不变性，差 0；runs/3 只有一层时等于闭式解，差 0；runs/4 OC 研究对真值，协变量能解释差异的 24 个格子里控制组率和率差的偏差都在 3 个 Monte Carlo 标准误以内（最大 |z| 1.79）；runs/5 continuous 适配器对独立参考实现，最大差 7.1e-15。在 Claude 的云端环境（R 4.3.3、psrwe 3.2.2，和 renv.lock 的 3.2-2 相同）重跑，全部通过，engines 的 test-pscl.R 也全部通过。2026-11-27 又补了 runs/6 和 runs/7。runs/6：psrwe 另外 4 种标准误（sjk、cjk、sbs、cbs）在 binary 和 continuous 两份数据上都和独立计算一致（最大差 5.1e-15；bootstrap 用同一个随机数流重放后逐个比较）；结论：sjk、cjk、sbs 是对的，可以开放，其中 cjk 唯一包含 PS 估计的不确定性（效应 SE 比 jk 大 12% 到 45%），cbs 算法本身对但不宜按现状开放，重抽样后的重拟合只要有一层没有治疗组病人，治疗组和效应的 SE 就是 NA。runs/7：补充 OC 研究，40 个格子 × 1000 次重复，并有一个格子原样重复了 10 月 17 日的原研究（拒绝率和覆盖率完全相同）。发现：当前对照 25 人或分 10 层时，A = 0 的 Wald 检验偏松（一类错误 0.051 到 0.058）；3 层在不平衡时留下一点残余偏差（控制组率 +0.004）；inverse_distance 分配会给重叠为 0 的层分借用量，层里只有 1 个外部对照时 SE 变成 NaN（重叠差时 1000 次里 348 到 367 次），这是 psrwe 的问题；PS 模型漏掉两个二分类混杂变量会留下 +0.013 的偏差，PS 真实是二次的而用主效应拟合则没有影响；continuous 重叠差时一类错误 0.023 到 0.036、覆盖率 0.94 到 0.95，效应存在时 A = 100 的控制组均值偏差 +0.09（0.013 个结局标准差）。",
+  "validation_evidence": "整体是 validated：binary 和 continuous 都有记录在案的核对。binary 是 validated (check)，即用独立实现核对过：engines/tests/testthat/test-pscl.R 里平台的 psrwe 适配器和独立参考实现 pscl_reference 对到 1e-12，A = 0 和只有一层这两个退化情形对到 1e-14，另外 examples/oc_demo_pscl/FINDINGS.md 做了 5 个场景、每个 1000 次重复的 OC（operating characteristics，即一类错误、power 等模拟性质）研究。这些证据只覆盖 binary。continuous 是 validated (check + package)：2026-10-26 平台的 PSCL 引擎和独立参考实现 pscl_reference 都加上了 continuous（psrwe_compl 的 outcome_type = continuous；没有借用的层里 SE 用样本标准差除以根号 n），engines 测试 test-continuous.R 在 continuous 合成数据 synthetic_pscl_continuous_imbalanced_v1 上、2 种借用分配方式 × A ∈ {0, 40, 150}，估计值、SE、Wald 区间端点、每层借用量和 λ 都和参考实现对到 1e-12，A = 0 等于只用当前数据的分层分析；另外方法作者的官方包 psrwe 的 psrwe_compl 也在 RWD_lang 里以标准方式跑过（exp 16、17、22–27，每个格子 1000 个种子；exp 18–21 没有调用复合似然，exp 1 是只跑 2 个种子的概念验证；2026-10-27 在 Rockfish 上核实）。2026-10-28 补了 continuous 的模拟：按 Steve 的标准（固定历史数据，漂移在 ±0.5 SD 以内时最大一类错误不超过 5%）和 PS-SAM 做对齐比较，binary 和 continuous 各两种固定历史，每格 2000 次重复（examples/oc_full/covariate_calib_v1/FINDINGS.md）。2026-10-29 重跑时借用量加密到 A = 2、3、4……10 每一档，选中 A = 5 到 8（校准时最大一类错误 0.0435 到 0.0500），power 比不借用高 0.03 到 0.07；换新数据重跑时最大一类错误 0.047 到 0.0695，binary 选中的 A = 8 和 A = 6 超过 5%（0.0695 和 0.0575），continuous 选中的没超；这可能受到“按同一批数据挑刚好压线的设置”的影响，一次重跑说明不了影响有多大。A = 10 就超标（0.0660 到 0.0775）。continuous 上每 2000 次有 1 次算不出标准误（某一层只有 1 个治疗组病人），这时按“没拒绝”算。2026-11-26 Sijia 把这些核对整理成了可以重跑的 runs/1–5（codebase/methods/B2_pscl/runs/，每个都有 input、params、seed、expected、actual 和 CHECK.md）：runs/1 binary 适配器对独立参考实现，18 种配置最大差 1.1e-16；runs/2 A = 0 退化情形和翻转外部结局不变性，差 0；runs/3 只有一层时等于闭式解，差 0；runs/4 OC 研究对真值，协变量能解释差异的 24 个格子里控制组率和率差的偏差都在 3 个 Monte Carlo 标准误以内（最大 |z| 1.79）；runs/5 continuous 适配器对独立参考实现，最大差 7.1e-15。在 Claude 的云端环境（R 4.3.3、psrwe 3.2.2，和 renv.lock 的 3.2-2 相同）重跑，全部通过（第 1、第 5 个核对的期望值在 R 4.5.1 上存：psrwe 用 density() 算重叠，R 4.4 改了它的网格），engines 的 test-pscl.R 也全部通过。2026-11-27 又补了 runs/6 和 runs/7。runs/6：psrwe 另外 4 种标准误（sjk、cjk、sbs、cbs）在 binary 和 continuous 两份数据上都和独立计算一致（最大差 5.1e-15；bootstrap 用同一个随机数流重放后逐个比较）；结论：sjk、cjk、sbs 是对的，可以开放，其中 cjk 唯一包含 PS 估计的不确定性（效应 SE 比 jk 大 12% 到 45%），cbs 算法本身对但不宜按现状开放，重抽样后的重拟合只要有一层没有治疗组病人，治疗组和效应的 SE 就是 NA。runs/7：补充 OC 研究，40 个格子 × 1000 次重复，并有一个格子原样重复了 10 月 17 日的原研究（拒绝率和覆盖率完全相同）。发现：当前对照 25 人或分 10 层时，A = 0 的 Wald 检验偏松（一类错误 0.051 到 0.058）；3 层在不平衡时留下一点残余偏差（控制组率 +0.004）；inverse_distance 分配会给重叠为 0 的层分借用量，层里只有 1 个外部对照时 SE 变成 NaN（重叠差时 1000 次里 348 到 367 次），这是 psrwe 的问题；PS 模型漏掉两个二分类混杂变量会留下 +0.013 的偏差，PS 真实是二次的而用主效应拟合则没有影响；continuous 重叠差时一类错误 0.023 到 0.036、覆盖率 0.94 到 0.95，效应存在时 A = 100 的控制组均值偏差 +0.09（0.013 个结局标准差）。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
@@ -70,8 +70,8 @@
     "survival": [],
     "general": []
   },
-  "updated": "2026-11-27",
-  "updated_by": "Sijia：把已有核对整理成 runs/1–5；runs/6 核对 psrwe 另外 4 种标准误；runs/7 补充 OC 研究（样本量、层数、inverse_distance、PS 模型设错、continuous 重叠差）",
+  "updated": "2026-11-29",
+  "updated_by": "合并 PR 14（Sijia，runs/1–7）后的记账：认领删掉；第 1、第 5 个核对的期望值在 R 4.5.1 上重存；第 7 个核对的版本差原因改成 density()；runs/4 偏差 z 的分母改用 SD",
   "own_project_use": [
     {
       "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",
@@ -90,15 +90,5 @@
     "binary": "validated (check): psrwe adapter equals the independent pscl_reference to 1e-12 (engines test-suite)",
     "continuous": "validated (check + package): psrwe adapter equals pscl_reference(continuous) to 1e-12 (engines test-continuous.R, 2026-10-26); psrwe_compl continuous run in RWD_lang exp 16-27, 1000 seeds per cell"
   },
-  "notes": "2026-10-28 发现：continuous 时 PSCL 偶尔算不出标准误。分层按当前对照的 PS 五分位切，100 个治疗组病人里可能只有 1 个落在某一层，这一层的标准差就没有定义（2000 次里 1 次）；binary 不会这样。",
-  "claims": [
-    {
-      "who": "Sijia",
-      "github": "ChesleaZ",
-      "task": "B2 的 runs/1–7（整理已有核对、另外 4 种标准误、补充 OC 研究）",
-      "state": "待复核",
-      "recorded": "2026-11-26",
-      "where": "分支 sijia/B2-runs"
-    }
-  ]
+  "notes": "2026-10-28 发现：continuous 时 PSCL 偶尔算不出标准误。分层按当前对照的 PS 五分位切，100 个治疗组病人里可能只有 1 个落在某一层，这一层的标准差就没有定义（2000 次里 1 次）；binary 不会这样。"
 }

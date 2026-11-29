@@ -28,4 +28,6 @@ independent implementation"); this folder freezes it with its inputs and referen
 ```
 cd codebase/methods/B2_pscl/runs/1 && Rscript run.R      # about 5 seconds; R with psrwe and jsonlite
 ```
-Run in Claude's cloud workspace, R 4.3.3, psrwe 3.2.2.
+Expected values are frozen with R 4.5.1 (the version in engines/renv.lock) and psrwe 3.2.2. psrwe computes the overlap
+with `density()`, whose grid changed in R 4.4: values frozen on R 4.3.3 differ by up to 0.056 in the inverse_distance
+borrowed amounts at A = 150, so compare on R 4.4 or later.

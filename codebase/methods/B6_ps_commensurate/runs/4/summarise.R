@@ -3,7 +3,7 @@
 # Per scenario and method: rejection rate (type I error when p_CT = 0.20, power when p_CT = 0.35), mean and empirical SD
 # of the posterior mean of the log-OR, bias against the true conditional log-OR, mean posterior SD, divergent draws per
 # fit. Check: for each scenario, the commensurate rejection rate and bias lie between the two fences (noborrow,
-# fullborrow), allowing 2 Monte Carlo SE.
+# fullborrow), allowing 2 Monte Carlo SE; under the null, noborrow's rejection rate is within 2 Monte Carlo SE of 0.025.
 suppressPackageStartupMessages(library(jsonlite))
 args <- commandArgs(TRUE); dir <- args[1]; outf <- if (length(args) >= 2) args[2] else "actual.json"
 fs <- list.files(dir, "^runs4_sc\\d+_rep.*\\.rds$", full.names = TRUE)
@@ -34,8 +34,10 @@ for (i in seq_len(nrow(sc_tab))) {
     se_r <- sqrt(c0$reject_mcse^2 + max(nb$reject_mcse, fb$reject_mcse)^2)
     se_m <- c0$emp_sd / sqrt(c0$n)
     ck[[cm]] <- list(reject_between_fences = between(c0$reject, nb$reject, fb$reject, se_r),
-                     mean_between_fences = between(c0$mean, nb$mean, fb$mean, 2 * se_m))
+                     mean_between_fences = between(c0$mean, nb$mean, fb$mean, se_m))
   }
+  # expected.json rule 3: noborrow rejects about 0.025 under the null (p_CT = 0.20), within 2 Monte Carlo SE
+  if (abs(s$p_CT - 0.2) < 1e-12) ck$noborrow_null_near_0.025 <- abs(nb$reject - 0.025) <= 2 * sqrt(0.025 * 0.975 / nb$n)
   checks[[sprintf("sc%d", s$scenario)]] <- ck
 }
 res <- list(package = L[[1]]$package, chains = L[[1]]$chains, iter = L[[1]]$iter, files = length(fs),
@@ -46,6 +48,10 @@ for (k in names(summ)) {
   cat(sprintf("\n%s  driftOR %.3g  p_CT %.2f\n", k, s$driftOR, s$p_CT))
   for (m in names(s$methods)) with(s$methods[[m]], cat(sprintf("  %-12s n %4d  reject %.3f (%.3f)  mean %.3f  empSD %.3f  postSD %.3f  div/fit %.1f\n",
                                                              m, n, reject, reject_mcse, mean, emp_sd, mean_post_sd, divergent_per_fit)))
-  for (m in names(checks[[k]])) cat(sprintf("  check %-10s reject between fences: %s   mean between fences: %s\n", m,
-                                            checks[[k]][[m]]$reject_between_fences, checks[[k]][[m]]$mean_between_fences))
+  for (m in names(checks[[k]])) {
+    ckm <- checks[[k]][[m]]
+    if (is.list(ckm)) cat(sprintf("  check %-10s reject between fences: %s   mean between fences: %s\n", m,
+                                  ckm$reject_between_fences, ckm$mean_between_fences))
+    else cat(sprintf("  check %s: %s\n", m, ckm))
+  }
 }

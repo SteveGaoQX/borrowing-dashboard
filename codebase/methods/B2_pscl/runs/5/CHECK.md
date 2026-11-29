@@ -26,3 +26,7 @@ reference").
 ```
 cd codebase/methods/B2_pscl/runs/5 && Rscript run.R
 ```
+
+Expected values are frozen with R 4.5.1 (the version in engines/renv.lock) and psrwe 3.2.2. psrwe computes the
+overlap with `density()`, whose grid changed in R 4.4: values frozen on R 4.3.3 differ by up to 0.10 in the
+inverse_distance borrowed amounts at A = 150, so compare on R 4.4 or later.

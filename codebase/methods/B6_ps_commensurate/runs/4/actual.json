@@ -414,7 +414,8 @@
       "normal0.5": {
         "reject_between_fences": true,
         "mean_between_fences": true
-      }
+      },
+      "noborrow_null_near_0.025": false
     },
     "sc2": {
       "cauchy2": {
@@ -424,7 +425,8 @@
       "normal0.5": {
         "reject_between_fences": true,
         "mean_between_fences": true
-      }
+      },
+      "noborrow_null_near_0.025": true
     },
     "sc3": {
       "cauchy2": {
@@ -434,7 +436,8 @@
       "normal0.5": {
         "reject_between_fences": true,
         "mean_between_fences": true
-      }
+      },
+      "noborrow_null_near_0.025": true
     },
     "sc4": {
       "cauchy2": {
@@ -444,7 +447,8 @@
       "normal0.5": {
         "reject_between_fences": true,
         "mean_between_fences": true
-      }
+      },
+      "noborrow_null_near_0.025": false
     },
     "sc5": {
       "cauchy2": {

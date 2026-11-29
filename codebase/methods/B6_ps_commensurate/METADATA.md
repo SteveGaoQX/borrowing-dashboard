@@ -51,7 +51,8 @@ covariate effects are fully pooled; only the baseline is commensurate.
 - **Not the same prior across packages.** Given the same (matched) data, psBayesborrow and psborrow2 fit the same
   likelihood (only the control intercepts are linked, covariate coefficients shared), but put the borrowing prior on
   the SD vs the precision, in families that do not overlap. With the priors aligned by importance reweighting they
-  agree within 2 Monte Carlo SE for all three endpoints (runs/1); with each package's default priors they are
+  agree within 2 Monte Carlo SE for continuous and survival; for binary the two seed sets pooled give z = 2.11, a gap
+  of 0.005, about 1 % of the posterior SD (runs/1); with each package's default priors they are
   different methods.
 - **"Vague" precision priors are not neutral.** psborrow2's Gamma(0.001, 0.001) on the precision puts its mass at very
   small and very large precisions; with agreeing data it led to strong borrowing (runs/6), with conflicting data to

@@ -71,26 +71,12 @@
     ]
   },
   "updated": "2026-11-29",
-  "updated_by": "合并 PR 9（Jiayue，连续终点 normal.PP.EB 记为 defect found），保留 PR 11 的生存内容",
+  "updated_by": "合并 PR 9（Jiayue，连续终点 normal.PP.EB 记为 defect found）后的记账：保留 PR 11 的生存内容，认领删掉",
   "notes": "期刊正式版的 Table 1 和 StudyPrior 的结果一致，没有 arXiv 版里那种两行研究对调的问题（2026-10-19 核对）。",
   "validation_by_endpoint": {
     "binary": "validated (check): StudyPrior reproduces Gravestock & Held 2017 worked examples (0.441 vs 0.44, 1 vs 1) and the 2019 journal Table 1 (smoke_result.json); delta_hat equals an independent optimize()",
     "continuous": "defect found: only the three original inputs were checked successfully against the closed form. On the 81-point conflict grid (current mean -1.6 to 2.4 by 0.05; historical mean 0.4, historical SE sqrt(0.1), current SE sqrt(0.02)), 27 estimates agree within 1e-4, 46 return NA, and 8 silently return approximately 0.8. Current means 0.9 and 1.5 give reference deltas 0.4347826 and 0.08403361 but return NA (convcode 9999); current mean 2.4 gives reference 0.02512563 but returns 0.7999946 (convcode 0, no warning). Convergence code 0 does not establish numerical correctness.",
     "survival": "validated (check): in-house Gamma-PWE survival extension compared with direct likelihood integration, independent optimization and SciPy; see runs/7 and runs/8; review 2026-11-27: an independent implementation (direct integration without Gamma functions, brute-force grid) agrees in 653 comparisons, the optimizer matches the grid optimum within 1e-7 on 760 random data sets, runs/8 reruns identically. OC (one interval, Combined, at most 2 historical studies): type I error 4.6% / 7.5% against a nominal 2.5% under conflict, a property of the method."
   },
-  "own_project_summary": "",
-  "claims": [
-    {
-      "who": "Jiayue",
-      "github": "zjy3535",
-      "endpoints": [
-        "continuous"
-      ],
-      "task": "Known-SE normal.PP.EB discount versus independent closed form; original runs index item 5",
-      "state": "待复核",
-      "recorded": "2026-11-19",
-      "where": "branch jiayue/A3a-continuous-validation",
-      "note": "Defect found in StudyPrior 0.0.16 normal.PP.EB: only the three original inputs were checked successfully against the closed form. On the 81-point conflict grid (current mean -1.6 to 2.4 by 0.05; historical mean 0.4, historical SE sqrt(0.1), current SE sqrt(0.02)), 27 estimates agree within 1e-4, 46 return NA, and 8 silently return approximately 0.8. Current means 0.9 and 1.5 give reference deltas 0.4347826 and 0.08403361 but return NA (convcode 9999); current mean 2.4 gives reference 0.02512563 but returns 0.7999946 (convcode 0, no warning). Convergence code 0 does not establish numerical correctness."
-    }
-  ]
+  "own_project_summary": ""
 }
