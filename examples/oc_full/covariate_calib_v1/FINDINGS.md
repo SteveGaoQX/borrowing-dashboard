@@ -14,7 +14,9 @@ different set of settings:
 - `calibration_without_odds.csv`: PS_SAM without prior odds (as on 2026-10-28; PSCL now with its finer steps);
 - `calibration_ps_sam_delta_only.csv` and `calibration_ps_sam_odds_default.csv`: PS_SAM with its default trim and
   vague component, moving delta only or delta and the odds;
-- `calibration_cap0.1.csv`: a cap of 10%, not validated.
+- `calibration_cap0.1.csv`: a cap of 10%, not validated;
+- `low_odds/`: continuous PS_SAM with the default trim and vague component at prior odds 0.003-0.0001 (2026-11-28,
+  section "Prior odds below 0.01" below).
 
 `validation.csv` and `validation_pairs.csv` hold the chosen settings rerun on fresh current-trial data. In the calibration
 files the gain over no borrowing is the difference of the all-replicate rates and its SE the paired SE over the
@@ -139,6 +141,31 @@ only, binary meets the cap (delta 0.2 SD, odds 0.3: 0.0495, fresh 0.0555; delta 
 | continuous, balanced | 0 of 28 / 18 of 64 / 0 of 16 | 0.0280 ("_ui") |
 | continuous, imbalanced | 0 of 28 / 18 of 64 / 0 of 16 | 0.0255 ("_ui") |
 
+## Prior odds below 0.01, continuous, default trim and vague component (2026-11-28)
+
+Continuous PS_SAM with trim [0.1, 0.9] and the plan's N(0, 711^2) vague component, delta 0.1, 0.2, 0.35, 0.5 SD x prior
+odds 0.003, 0.001, 0.0003, 0.0001, on the same two histories, drifts, effect and 2,000 replicates; once on this grid's
+calibration seeds and once on the validation seeds (+500,000). Driver `scripts/calibrate_oc_covariate_low_odds.py`
+(40 array tasks on Harvard FASRC Cannon, job 64604076, commit 4fb5863; `low_odds/cannon_setup.sh`, `cannon.slurm`),
+R 4.5.1, SAMprior 3.0.0, RBesT 1.12.0, MatchIt 4.8.1. On the calibration seeds no_borrow gives the committed numbers of
+`oc_summary.csv` (largest relative difference 1.5e-6, the 6-digit rounding), so the replicates are the same.
+Files in `low_odds/`: `oc_summary_low_odds.csv` (the new calibration rows), `calibration_ps_sam_odds_low.csv` (the
+criterion over the default-trim / plan-vague ladder: delta only, odds 0.3-0.01 and these odds, 39 settings) and
+`validation_low_odds.csv` (every new setting on the validation seeds).
+
+| history | chosen (calibration) | largest type I, calibration (drift) | fresh | power at drift 0 | fresh | gain over no borrowing, fresh (paired SE) | settings meeting the cap |
+|---|---|---|---|---|---|---|---|
+| continuous, balanced | delta 0.1 SD, odds 0.003 | 0.0490 (-0.125) | 0.0530 | 0.7565 | 0.7575 | +0.096 (0.007) | 9 of 39 |
+| continuous, imbalanced | delta 0.1 SD, odds 0.003 | 0.0440 (-0.125) | 0.0485 | 0.7325 | 0.7405 | +0.079 (0.006) | 9 of 39 |
+
+The 9 qualifying settings per history are all among the new odds: delta 0.1 SD at 0.003-0.0001, delta 0.2 SD at
+0.001-0.0001, delta 0.35 SD at 0.0003-0.0001. The largest type I error falls with the odds at every delta (balanced,
+delta 0.1 SD: 0.0785 at odds 0.01, 0.0490 at 0.003, 0.0350 at 0.001, 0.0235 at 0.0001) and so does the power (0.8185,
+0.7565, 0.7005, 0.6600; no borrowing 0.656). On the fresh seeds
+the chosen setting is at 0.0530 (balanced) and 0.0485 (imbalanced), MC SE 0.005. With the default trim and vague
+component, continuous PS_SAM therefore meets the cap at odds 0.003, with a power 0.010 (balanced) and 0.026 (imbalanced)
+below the setting chosen over all trims and vague components (wide trim, "_ui", odds 0.3: 0.7665 and 0.7585).
+
 ## Findings (2026-10-29)
 
 1. **With its prior odds open, PS_SAM meets the cap in calibration on all four histories, and its chosen setting has
@@ -162,7 +189,7 @@ only, binary meets the cap (delta 0.2 SD, odds 0.3: 0.0495, fresh 0.0555; delta 
 4. **On continuous data, within the tested ladder, the plan's flat vague component blocks the odds.** With the default trim and N(0, 711^2), even
    odds 0.01 leave 0.0685-0.0785: after the update the posterior gives the weight back to the history, as found on
    2026-10-28 (design review: the posterior odds are the prior odds times the ratio of the two components' predictive
-   densities, large when the vague component is very wide). Odds below 0.01 were not tried. With the unit-information
+   densities, large when the vague component is very wide). Odds below 0.01: see "Prior odds below 0.01". With the unit-information
    component centred on the history ("_ui"), 18 of 32 odds settings per continuous history qualify. Binary (Beta(1, 1))
    qualifies with the default trim and vague component.
 5. **PSCL's finer steps move its choice from A = 5 to A = 6-8 in three histories** (continuous imbalanced stays at

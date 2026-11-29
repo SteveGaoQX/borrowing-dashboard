@@ -76,12 +76,16 @@ reproduced under either reading of its printed prior "log(τ) ~ InverseGamma(0.0
 weights in all four panels. With the history held fixed, `calibrate_cutoff_bin_2arm` gives cutoffs 0.936-0.940 for SAM
 and PS-SAM_W on the binary design (`runs/4/conditional_cutoff.json`).
 
+## Operating characteristics
+
+`examples/oc_demo_ps_sam/FINDINGS.md` (fixed rule, 2026-10-27) and `examples/oc_full/covariate_calib_v1/FINDINGS.md`
+(matched type I error against PSCL). With the prior odds opened (PS_SAM 1.1) PS-SAM meets the 5% cap in calibration on
+all four histories (fresh data 0.052-0.056). With the default trim and the plan's vague component, continuous PS-SAM
+meets it at prior odds 0.003 (delta 0.1 SD: 0.049 and 0.044, fresh 0.053 and 0.0485; power gain over no borrowing
++0.096 and +0.079, 2026-11-28, `low_odds/`); at odds 0.01 it did not (0.0685-0.0785).
+
 ## TODOs
 
-- Prior odds below 0.01 with the plan's vague component on continuous data (down to 0.01 PS-SAM does not meet the cap
-  there). Done: OC at the fixed rule (`examples/oc_demo_ps_sam/FINDINGS.md`, 2026-10-27), the calibrated comparison
-  with PSCL (2026-10-28) and its rerun with the prior odds opened (PS_SAM 1.1, 2026-10-29), where PS-SAM meets the cap in
-  calibration (fresh data: 0.052-0.056).
 - T5-7 survival PS-SAM (exponential), internal acceptance: unit weights reduce to plain SAM; perfect balance equals the
   unweighted fit; w → 0 under extreme conflict and → 1 under full compatibility.
 - Whether the missing Beta(1, 1) initial prior in `PS_prior.beta` is intended stays open (the paper's sections 2.2.1 and
