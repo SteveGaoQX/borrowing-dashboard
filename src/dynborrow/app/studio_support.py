@@ -24,41 +24,66 @@ from ..screening import ANALYST_CHOICES, ANCHORS, UNSET_DEFAULTS
 # Standard names (as the literature calls the methods) and one sentence on how each one borrows.
 METHOD_INFO: dict[str, dict[str, str]] = {
     "NO_BORROW": {"name": "No borrowing", "short": "No borrowing",
-                  "how": "Uses only the current trial's controls. Every other method is read against it."},
+        "how": "Uses only the current trial's controls. Every other method is read against it."},
     "FULL_POOL": {"name": "Full pooling", "short": "Full pooling",
-                  "how": "Counts every historical control as if it were in the current trial: the most any method can borrow."},
-    "PP_FIXED": {"name": "Power prior (fixed a0)", "short": "Power prior",
-                 "how": "Discounts the historical data by a fixed factor a0 that you choose. It does not react when the "
-                        "historical and current controls disagree."},
+        "how": "Counts every historical control as if it were in the current trial: the opposite end from no "
+               "borrowing."},
+    "PP_FIXED": {"name": "Power prior (fixed a0)", "short": "Fixed power prior",
+        "how": "Discounts the historical data by a fixed factor a0 that you choose. It does not react when the "
+               "historical and current controls disagree."},
     "NPP": {"name": "Normalized power prior", "short": "NPP",
-            "how": "Learns the discount factor a0 from how well the historical and current controls agree."},
+        "how": "Puts a prior on the discount factor a0 and lets the data update it: a0 falls when the historical and "
+               "current controls conflict, but even when they agree it does not reach full borrowing."},
     "RMAP": {"name": "Robust MAP prior", "short": "Robust MAP",
-             "how": "A meta-analysis of the historical studies predicts the current control; a vague component takes over "
-                    "when the current controls disagree with that prediction."},
-    "SAM": {"name": "SAM prior", "short": "SAM",
-            "how": "Mixes the historical information with a vague prior. The mix comes from a test of whether the two sets "
-                   "of controls differ by more than a clinical margin δ."},
+        "how": "A meta-analysis of the historical studies predicts the current control (the "
+               "meta-analytic-predictive, MAP, prior), mixed with a vague component; when the current controls "
+               "disagree with the prediction, the data shift weight towards the vague component. A robust weight of "
+               "0 gives the plain MAP prior."},
+    "SAM": {"name": "Self-adapting mixture (SAM) prior", "short": "SAM",
+        "how": "Mixes the historical information with a vague prior. The weight is a smooth function of a likelihood "
+               "ratio on the current controls: 'same as the historical estimate' against 'off by the clinically "
+               "significant difference δ'. Nothing is accepted or rejected."},
     "COMMENSURATE": {"name": "Commensurate prior", "short": "Commensurate",
-                     "how": "Pulls the current control towards the historical one; how strongly is learned from how close "
-                            "the two are."},
-    "DISCOUNT_PRIOR": {"name": "Bayesian discount prior", "short": "Discount prior",
-                       "how": "Turns the probability that the two sets of controls agree into a borrowing weight through "
-                              "a discount curve."},
+        "how": "Pulls the current control towards the historical one; how strongly is learned from how close the two "
+               "are."},
+    "DISCOUNT_PRIOR": {"name": "Bayesian discount prior", "short": "Bayesian discount prior",
+        "how": "Compares the current and historical controls with a two-sided posterior tail probability (it behaves "
+               "like a p-value: near 1 when they look alike, but not the probability that they agree) and turns it "
+               "into the power-prior weight through a discount function (Weibull by default)."},
     "TEST_THEN_POOL": {"name": "Test-then-pool", "short": "Test-then-pool",
-                       "how": "Tests whether the two sets of controls differ: pools them when the test does not reject (which "
-                              "does not show that they agree), otherwise uses the current trial only. Frequentist."},
-    "PSCL": {"name": "Propensity-score composite likelihood (PSCL)", "short": "PSCL",
-             "how": "Groups patients into propensity-score strata and borrows a fixed number of external patients' worth "
-                    "of information, more where the two populations overlap. Frequentist."},
+        "how": "Tests whether the two sets of controls differ: pools them when the test does not reject (which does "
+               "not show that they agree), otherwise uses the current trial only. Frequentist."},
+    "PSCL": {"name": "Propensity score-integrated composite likelihood (PSCL)", "short": "PSCL",
+        "how": "Groups patients into propensity-score strata and borrows up to a number of external patients' worth "
+               "of information that you set, allocated by how well the populations overlap and capped in each "
+               "stratum. The amount does not react to a difference in outcomes. Frequentist."},
     "PS_SAM": {"name": "PS-SAM prior", "short": "PS-SAM",
-               "how": "The SAM prior built from external controls re-weighted by propensity score to resemble the "
-                      "current patients."},
+        "how": "The SAM prior built from external controls re-weighted by propensity score to resemble the current "
+               "controls."},
     "ADJ_REG": {"name": "Covariate-adjusted regression", "short": "Adjusted regression",
-                "how": "Regression on the covariates with the external controls included, averaged over the current "
-                       "trial's patients. A frequentist benchmark."},
-    "SURV_EXNEX": {"name": "Survival EXNEX", "short": "EXNEX",
-                   "how": "For each time interval, the control hazard is exchangeable with the history with some "
-                          "probability and estimated from the current trial alone otherwise."},
+        "how": "Regression on the covariates with the external controls included, averaged over the current trial's "
+               "patients. A frequentist benchmark."},
+    "SURV_EXNEX": {"name": "Robust MAP prior for survival (EXNEX per interval)", "short": "EXNEX (survival)",
+        "how": "A MAP prior for the control hazard in each time interval. In each interval the current control is "
+               "exchangeable with the history with a preset probability that the data update; otherwise it gets a "
+               "weak prior of its own (by default centred on the historical estimate)."},
+    # not runnable in the Studio yet: only their names show, under 'Not listed here'
+    "PS_PP": {"name": "Propensity score-integrated power prior (PSPP)", "short": "PSPP",
+        "how": ""},
+    "PS_COMMENSURATE": {"name": "Propensity score-adjusted commensurate prior", "short": "PS commensurate",
+        "how": ""},
+    "COMMENSURATE_SURV": {"name": "Commensurate prior (piecewise-exponential survival)", "short": "Commensurate (survival)",
+        "how": ""},
+    "EB_PP": {"name": "Empirical Bayes power prior", "short": "EB power prior",
+        "how": ""},
+    "EB_RMAP": {"name": "Empirical Bayes robust MAP prior (EB-rMAP)", "short": "EB-rMAP",
+        "how": ""},
+    "BHM_EXNEX": {"name": "Bayesian hierarchical model (BHM) with EXNEX", "short": "BHM / EXNEX",
+        "how": ""},
+    "LEAP": {"name": "Latent exchangeability prior (LEAP)", "short": "LEAP",
+        "how": ""},
+    "MEM": {"name": "Multisource exchangeability model (MEM)", "short": "MEM",
+        "how": ""},
 }
 
 FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG"}

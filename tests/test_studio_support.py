@@ -95,7 +95,7 @@ def test_verdicts_bayesian_and_frequentist():
     assert v["pscl"]["kind"] == "p_value" and v["pscl"]["value"] == pytest.approx(0.0082, abs=1e-4) and v["pscl"]["meets"]
     ro = S.readout(rows, list(v.values()), plan, R)
     assert ro["n_meeting"] == 2 and ro["n_judged"] == 4
-    assert ro["headline"].startswith("2 of 4 methods meet") and "SAM prior" in ro["headline"]
+    assert ro["headline"].startswith("2 of 4 methods meet") and "Self-adapting mixture (SAM) prior" in ro["headline"]
     assert ro["anchor_line"] == "Without borrowing the trial does not meet the rule."
 
 
@@ -178,7 +178,7 @@ def test_cautions_and_summary_lines_lead_with_effects():
 
 def test_display_text_names_methods_once_and_keeps_first_definition():
     t = "NO_BORROW 0 (ELIR definition, effective control prior); PS_SAM 133 (ELIR definition, effective control prior); SAM."
-    assert S.display_text(t) == "No borrowing 0 (ELIR definition, effective control prior); PS-SAM prior 133; SAM prior."
+    assert S.display_text(t) == "No borrowing 0 (ELIR definition, effective control prior); PS-SAM prior 133; Self-adapting mixture (SAM) prior."
     assert S.adjustment_label("PSCL") == "PS-stratified" and S.adjustment_label("SAM") == "unadjusted"
     assert S.favours({"direction": "less"}) == ("favours treatment", "favours control")
 
@@ -261,3 +261,17 @@ def test_rule_text_names_a_binary_outcome_and_its_side():
     ds["endpoint"].update(name="serious adverse event", direction="lower_is_better")
     plan = comparison_plan(ds, R, d)
     assert S.rule_text(plan, ds) == "P(treatment rate of serious adverse event lower than control) > 0.975"
+
+
+def test_method_names_are_the_fields_names_without_package_or_status_words():
+    """What the page shows for every registered method: no package or function names, no internal status words, and
+    short labels that tell the methods apart (2026-11-29 name check: three reviewers and Codex)."""
+    shown = {m: S.method_name(m, R) for m in R.ids()}
+    for m, name in shown.items():
+        low = name.lower()
+        assert not any(w in low for w in ("psrwe", "psborrow2", "psbayesborrow", "provisional", "_")), (m, name)
+    shorts = [S.METHOD_INFO[m]["short"] for m in S.METHOD_INFO]
+    assert len(shorts) == len(set(shorts)), shorts
+    assert S.METHOD_INFO["PP_FIXED"]["short"] == "Fixed power prior" and S.METHOD_INFO["SURV_EXNEX"]["short"] == "EXNEX (survival)"
+    assert "probability that the two sets of controls agree" not in S.METHOD_INFO["DISCOUNT_PRIOR"]["how"]
+    assert "test of whether" not in S.METHOD_INFO["SAM"]["how"]
