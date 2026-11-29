@@ -174,7 +174,9 @@ def covariate_question(cov: dict | None) -> dict | None:
         why = "The external controls and the current trial look alike on every recorded covariate."
     else:
         why = cov.get("summary") or ""
-    return {"covariates": list(cov["covariates"]), "verdict": verdict, "why": why,
+    short = (f"{worst['covariate']} differs most (SMD {abs(worst['smd']):.2f})" if worst and verdict in ("moderate", "substantial")
+             else "the two groups look alike on the covariates" if verdict == "negligible" else None)
+    return {"covariates": list(cov["covariates"]), "verdict": verdict, "why": why, "short": short,
             "default": "both" if verdict in ("moderate", "substantial") else "ignore", "choices": COVARIATE_MODES}
 
 
@@ -236,7 +238,6 @@ def caution(method_id: str, dataset: dict) -> str | None:
 # behaviour is worked out from the design of the dataset (arm sizes and the historical controls), never from a run's
 # results: test-then-pool's pooling range, the normalized power prior's discount when the two control rates match, and
 # the SAM weight's range for a given delta.
-ENDPOINT_PHRASE = {"binary": "a binary endpoint", "continuous": "a continuous endpoint", "survival": "a time-to-event endpoint"}
 _VAGUE = (1.0, 1.0)     # the plans' control vague prior for a binary endpoint, Beta(1, 1) (plans.py)
 
 
@@ -251,22 +252,12 @@ def covariate_chip(method_id: str) -> str | None:
     return "adjusts for covariates" if method_id in ADJUSTMENT else None
 
 
-def design_words(dataset: dict, covariates: bool) -> str:
-    """'a binary endpoint, one historical study, patient-level covariates'."""
-    n_h = len(dataset.get("historical") or [])
-    parts = [ENDPOINT_PHRASE.get(dataset["endpoint"]["type"], dataset["endpoint"]["type"]),
-             "one historical study" if n_h == 1 else f"{n_h} historical studies"]
-    if covariates:
-        parts.append("patient-level covariates")
-    return ", ".join(parts)
-
-
 def benchmark_lines(dataset: dict) -> list[tuple[str, str]]:
     hs = dataset.get("historical") or []
     known = bool(hs) and all(h.get("n") for h in hs)       # interval summaries of a survival study may have no count
     whom = f"all {sum(h['n'] for h in hs)} historical controls" if known else "all the historical data"
-    return [("NO_BORROW", "uses only your trial's controls; this is the result you would report without historical data."),
-            ("FULL_POOL", f"counts {whom} as if they were randomized in your trial; the opposite end from no borrowing.")]
+    return [("NO_BORROW", "your trial's controls only."),
+            ("FULL_POOL", f"{whom}, as if randomized in your trial.")]
 
 
 def _quantity(endpoint: str, plural: bool = False) -> str:
@@ -436,91 +427,67 @@ def sam_weight_reading(dataset: dict, delta: float) -> tuple[float, float, float
 
 
 def does_line(method_id: str, dataset: dict) -> str:
-    """What a method does to the control arm, in one plain sentence."""
+    """What a method does to the control arm, in a dozen words or fewer."""
     ep = dataset["endpoint"]["type"]
-    q = _quantity(ep)
-    are = "are" if ep == "survival" else "is"
     n_h = len(dataset.get("historical") or [])
     lines = {
-        "NPP": f"The data decide how much to borrow: more when the historical {q} {are} close to yours.",
-        "SAM": (f"Borrows when your {q} is close to the historical one and less as the gap grows; the difference δ you "
-                f"set decides how close counts as close."),
-        "PS_SAM": ("Re-weights the external controls to resemble your controls on the covariates, then borrows like the "
-                   "SAM prior."),
-        "TEST_THEN_POOL": (f"Tests whether the two {_quantity(ep, True)} differ: if the test is not significant it pools all historical "
-                           f"controls, otherwise it uses your trial alone."),
-        "PSCL": ("Sorts patients into groups by how alike they are on the covariates (propensity score) and borrows mostly "
-                 "where your patients and the external ones overlap."),
-        "RMAP": (f"Combines {'the historical study' if n_h == 1 else f'the {n_h} historical studies'} in a meta-analysis that predicts your {q}, with a vague part "
-                 f"added; when your controls disagree with the prediction, the data move weight to the vague part."),
-        "SURV_EXNEX": ("For each follow-up interval, borrows the historical control hazard when it looks exchangeable with "
-                       "yours; otherwise that interval gets a weak prior of its own."),
-        "PP_FIXED": "Counts a fixed share a0 of the historical data, whatever the data show.",
+        "NPP": f"Borrows more when the {_quantity(ep, True)} agree.",
+        "SAM": f"Borrows when your {_quantity(ep)} is close to the historical one; δ sets how close.",
+        "PS_SAM": "Re-weights the external controls on the covariates, then works like SAM.",
+        "TEST_THEN_POOL": "All or nothing: pools all historical controls unless a test finds a difference.",
+        "PSCL": "Borrows where your patients and the external ones overlap on the covariates.",
+        "RMAP": (f"Meta-analysis of {'the historical study' if n_h == 1 else f'the {n_h} historical studies'}; a vague "
+                 f"part takes weight when yours disagree."),
+        "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
+        "PP_FIXED": "Counts a fixed share a0 of the historical data.",
+        "COMMENSURATE": "Pulls your control estimate toward the historical one, less when they differ.",
+        "DISCOUNT_PRIOR": "Discounts the history by how different the two control groups look.",
+        "ADJ_REG": "Regression on the covariates with the external controls included.",
     }
     return lines.get(method_id) or METHOD_INFO.get(method_id, {}).get("how", "")
 
 
 def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, str | None]:
-    """{'does', 'set', 'note'} for the plan card: what the method does, the value to pre-specify (None: nothing to
-    set), and the behaviour most likely to surprise (None: nothing to add). `value` is the analyst's current value of
-    the method's one choice (ANALYST_CHOICES), if it has one."""
+    """{'does', 'set', 'note'} for the plan card, each short: what the method does, the value to pre-specify as a tag
+    (None: nothing to set) and the one thing most likely to surprise (None: nothing to add). `value` is the analyst's
+    current value of the method's one choice (ANALYST_CHOICES), if it has one."""
     ep = dataset["endpoint"]["type"]
-    q = _quantity(ep)
     n_c = _arm(dataset).get("n")
     shown = _fmt(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
     s = note = None
     if method_id == "NPP":
-        s = "nothing; it starts with no preference about how much to borrow (a uniform prior on the discount a0)."
         share = npp_share_when_rates_match(dataset)
         if share:
-            up, down = npp_share_when_rates_match(dataset, 0.10), npp_share_when_rates_match(dataset, -0.10)
-            if up and down and up[0] == down[0]:
-                apart = [f"{up[0]} when your rate is 10 percentage points higher or lower"]
-            else:
-                apart = [f"{v[0]} when your rate is 10 percentage points {w}" for v, w in ((up, "higher"), (down, "lower")) if v]
-            note = (f"it never borrows everything: even when the two control rates match exactly it counts on average "
-                    f"about {share[0]} of the {share[1]} historical controls"
-                    + (f", and still about {' or '.join(apart)}." if apart else "."))
+            note = f"Never borrows all: on average about {share[0]} of {share[1]} even when the rates match."
         elif ep == "continuous":
-            note = "it never borrows everything: even when the two control means match it stops short of full borrowing."
+            note = "Never borrows all, even when the means match."
     elif method_id in ("SAM", "PS_SAM"):
-        what = f"δ{' = ' + shown if shown else ''}, the smallest difference in the {q} that you would consider clinically important"
-        s = (what + "." if shown else what + " (not set: the method's default applies).") if method_id == "PS_SAM" \
-            else what + "."
-        if method_id == "SAM":
-            note = "how much it borrows does not move steadily with δ: try two or three values."
-        else:
-            note = ("external controls very unlike yours are dropped first (propensity score outside 0.1 to 0.9), which "
-                    "can be a large share; its page shows how many.")
+        s = f"δ = {shown}" if shown else "δ: method default"
+        note = ("Not monotone in δ: try two or three values." if method_id == "SAM" else
+                "Drops external controls with a propensity score outside 0.1–0.9; its page shows how many.")
     elif method_id == "TEST_THEN_POOL":
-        s = "the test's significance level (5% by default)."
+        s = "test at 5%"
         try:
             rng = ttp_pooling_range(dataset)
         except ArithmeticError:
             rng = None
         if rng and ep == "binary":
-            note = (f"it pools all the historical controls whenever {rng[0]} to {rng[1]} of your {n_c} controls have the "
-                    f"outcome ({rng[0] / n_c:.0%} to {rng[1] / n_c:.0%}; the historical rate is {rng[2]:.0%}). Simple to "
-                    f"explain, so a useful comparator.")
+            note = f"Pools all of them if {rng[0]}–{rng[1]} of your {n_c} controls have the outcome."
         elif rng:
             a, b = _fmt_range(rng[0], rng[1])
-            note = (f"with your {n_c} controls it pools all the historical controls whenever your control mean is between "
-                    f"about {a} and {b} (the historical mean is {_fmt(rng[2])}). Simple to explain, so a useful "
-                    f"comparator.")
+            note = f"Pools all of them if your control mean is between about {a} and {b}."
     elif method_id == "PSCL":
-        s = ("how many external patients' worth of information to borrow at most"
-             + (f" (now {shown}; your trial has {n_c} controls)." if shown and n_c else "."))
-        note = "the amount does not react to a difference in outcomes: run two or three amounts as a sensitivity analysis."
+        s = f"up to {shown} patients" if shown else "amount to set"
+        note = "Ignores differences in outcome: try two or three amounts."
     elif method_id == "PP_FIXED":
-        s = f"a0{' = ' + shown if shown else ''}: 0 = ignore the history, 1 = count it fully."
-        note = "it does not react when the two sets of controls disagree, so a0 must come from the protocol."
+        s = f"a0 = {shown}" if shown else "a0 to set"
+        note = "Ignores conflict; take a0 from the protocol."
     elif method_id == "RMAP" and len(dataset.get("historical") or []) >= 2:
-        note = "the more the historical studies differ from each other, the less it can borrow."
+        note = "Borrows less the more the historical studies differ."
     elif method_id == "SURV_EXNEX":
-        note = "borrowing is decided interval by interval, so early and late follow-up can borrow different amounts."
+        note = "Early and late follow-up can borrow different amounts."
     if note is None:
-        c = caution(method_id, dataset)
-        note = (c[0].lower() + c[1:]) if c else None
+        note = caution(method_id, dataset)
     return {"does": does_line(method_id, dataset), "set": s, "note": note}
 
 

@@ -1387,55 +1387,51 @@ def server(input, output, session):
         return None, None
 
     def ready_view():
-        """The plan before it runs, written for a trial statistician who has not used borrowing methods: the two
-        benchmarks, then each selected method in three lines (what it does, what you set, what may surprise), grouped by
-        whether it adjusts for the covariates first."""
+        """The plan before it runs, short: one line on where the suggestions come from, the two benchmarks on one line,
+        then each selected method in at most two lines (short name, what it does, the value to set as a tag; a note),
+        grouped by whether it adjusts for the covariates first."""
         d = ds()
         chosen = [m for m in listed() if m in selected()]
         vals = values()
         q = question()
         plain = [m for m in chosen if not S.covariate_chip(m)]
         adjusted = [m for m in chosen if S.covariate_chip(m)]
-        small = "color:var(--ink2);font-size:.9rem;margin:0 0 6px;line-height:1.45"
+        muted = "color:var(--muted);font-size:.84rem"
 
         def item(m):
             g = S.plan_guide(m, d, next(iter((vals.get(m) or {}).values()), None))
             word = S.inference_word(m)
             return ui.tags.li(
-                ui.div(ui.tags.a(S.method_name(m, REGISTER), class_="mlink", onclick=js_view("open_method", m)),
-                       ui.span(f" · {word}", style="color:var(--muted)") if word else None),
-                ui.div(g["does"]),
-                ui.div(ui.tags.em("You set: "), g["set"]) if g["set"] else None,
-                ui.div(ui.tags.em("Good to know: "), g["note"]) if g["note"] else None,
-                style="margin:0 0 10px;line-height:1.4")
+                ui.div(ui.tags.a(S.short_name(m, REGISTER), class_="mlink", title=S.method_name(m, REGISTER),
+                                 onclick=js_view("open_method", m)),
+                       ui.span(f" · {word}", style="color:var(--muted)") if word else None,
+                       " — ", g["does"],
+                       ui.span(g["set"], class_="chip", style="margin-left:6px") if g["set"] else None),
+                ui.div(g["note"], style=muted) if g["note"] else None,
+                style="margin:0 0 7px;line-height:1.4")
 
-        body = [ui.div("Benchmarks, always run", class_="group-label", style="margin-left:0"),
-                ui.tags.ul(*[ui.tags.li(ui.tags.b(S.method_name(m, REGISTER)), ": ", t) for m, t in S.benchmark_lines(d)])]
+        bench = dict(S.benchmark_lines(d))
+        body = [ui.p(ui.tags.b("Benchmarks: "), S.method_name("NO_BORROW", REGISTER), f" ({bench['NO_BORROW'].rstrip('.')}) · ",
+                     S.method_name("FULL_POOL", REGISTER), f" ({bench['FULL_POOL'].rstrip('.')})",
+                     style="font-size:.86rem;color:var(--ink2);margin:8px 0 0")]
         if plain:
-            body += [ui.div("Borrow from the historical controls as they are", class_="group-label", style="margin-left:0"),
-                     ui.tags.ul(*[item(m) for m in plain])]
+            body += [ui.div("Borrow as is", class_="group-label", style="margin-left:0"), ui.tags.ul(*[item(m) for m in plain])]
         if adjusted:
-            body += [ui.div("First make the external controls comparable on the covariates, then borrow", class_="group-label",
-                            style="margin-left:0"),
-                     ui.p(q["why"], style=small) if q and q.get("why") else None,
+            body += [ui.div("Adjust for covariates first",
+                            ui.span(f" · {q['short']}", style="text-transform:none;letter-spacing:0;font-weight:500")
+                            if q and q.get("short") else None,       # covariate names keep their case
+                            class_="group-label", style="margin-left:0"),
                      ui.tags.ul(*[item(m) for m in adjusted])]
         if not chosen:
-            body.append(ui.p("No method selected: the run would show the two benchmarks only.",
-                             style="color:var(--muted);font-size:.86rem;margin-top:8px"))
+            body.append(ui.p("No method selected: the run would show the two benchmarks only.", style=muted + ";margin-top:8px"))
         fig, cap = data_figure()
         return ui.TagList(
             ui.div(ui.div(
-                ui.div(ui.tags.h2(f"Your plan: {_plural(len(chosen), 'method', 'methods')} and 2 benchmarks"),
-                       ui.p("Borrowing adds information from control patients in earlier studies (historical or external "
-                            "controls) to your control arm, which can make the comparison more precise. The risk: if those "
-                            "patients differ from yours, the estimate can be biased. The methods below differ in how they "
-                            "handle that: most borrow less when the two sets of controls disagree, and some first adjust "
-                            "for the covariates.", style=small),
-                       ui.p(f"The suggestions come from how your data are set up ({S.design_words(d, bool(q))}), not from "
-                            "the results, so they are a starting point for pre-specifying methods and settings in the SAP. "
-                            "Click a method to see what it assumes. Nothing runs until you approve.", style=small),
+                ui.div(ui.tags.h2(f"Your plan: {_plural(len(chosen), 'method', 'methods')} + 2 benchmarks"),
+                       ui.p("Picked from your data's design, not its results. Nothing runs until you approve.",
+                            style="color:var(--ink2);font-size:.9rem;margin:0"),
                        *body, style="min-width:0"),
-                ui.div(ui.tags.button(f"Review the plan and run {len(run_ids())} analyses", class_="btn2 primary",
+                ui.div(ui.tags.button(f"Review and run {len(run_ids())} analyses", class_="btn2 primary",
                                       onclick=js("run_click", time.time())),
                        ui.tags.button("Ask which methods suit these data", class_="btn2", onclick="studioAsk('Which methods suit the design of these data, and why?')"),
                        style="display:flex;flex-direction:column;gap:8px;margin-left:auto;flex:none"),

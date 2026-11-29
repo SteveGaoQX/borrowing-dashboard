@@ -348,22 +348,22 @@ def test_test_then_pool_range_is_where_the_engine_test_does_not_reject():
 def test_plan_guide_numbers_and_words():
     ds, _ = _ds("synthetic_pscl_imbalanced_v1")
     assert S.npp_share_when_rates_match(ds) == (162, 300)          # a0 about 0.54 even when the rates match
-    g = S.plan_guide("TEST_THEN_POOL", ds)
-    assert "15 to 29 of your 50 controls have the outcome (30% to 58%" in g["note"] and "44%" in g["note"]
-    assert "and still about 149 when your rate is 10 percentage points higher or lower." in S.plan_guide("NPP", ds)["note"]
-    skew = json.loads(json.dumps(ds)); skew["historical"][0].update(x=30, n=300)     # historical rate 10%: the two differ
-    note = S.plan_guide("NPP", skew)["note"]
-    assert "points higher or" in note and "points lower." in note
-    assert S.plan_guide("PSCL", ds, 40)["set"].endswith("(now 40; your trial has 50 controls).")
-    assert "δ = 0.15" in S.plan_guide("SAM", ds, 0.15)["set"]
-    for mid in ("NPP", "SAM", "PS_SAM", "TEST_THEN_POOL", "PSCL", "RMAP", "SURV_EXNEX", "PP_FIXED", "COMMENSURATE"):
-        assert S.plan_guide(mid, ds)["does"]
+    assert S.plan_guide("TEST_THEN_POOL", ds) == {
+        "does": "All or nothing: pools all historical controls unless a test finds a difference.", "set": "test at 5%",
+        "note": "Pools all of them if 15–29 of your 50 controls have the outcome."}
+    assert S.plan_guide("NPP", ds)["note"] == "Never borrows all: on average about 162 of 300 even when the rates match."
+    assert S.plan_guide("PSCL", ds, 40)["set"] == "up to 40 patients"
+    assert S.plan_guide("SAM", ds, 0.15)["set"] == "δ = 0.15" and S.plan_guide("PS_SAM", ds, None)["set"] == "δ: method default"
+    for mid in ("NPP", "SAM", "PS_SAM", "TEST_THEN_POOL", "PSCL", "RMAP", "SURV_EXNEX", "PP_FIXED", "COMMENSURATE",
+                "DISCOUNT_PRIOR", "ADJ_REG"):
+        g = S.plan_guide(mid, ds)
+        assert g["does"] and len(g["does"].split()) <= 16                       # one short line each
+        assert g["note"] is None or len(g["note"].split()) <= 16
     assert S.value_meaning("SAM", "delta", 0.10, ds).startswith("10 percentage points: leans on the history (weight above ½) "
                                                                  "while 20 to 24 of your 50 controls have the outcome")
     assert "±5.0 points" in S.value_meaning("PS_SAM", "delta", 0.10, ds)
     assert "when that rate is between 11% and 89%" in S.value_meaning("PS_SAM", "delta", 0.10, ds)
     assert S.field_label("SAM", "delta", "binary") == "δ, clinically significant difference in the control rate"
-    assert S.design_words(ds, True) == "a binary endpoint, one historical study, patient-level covariates"
     assert [m for m, _ in S.benchmark_lines(ds)] == ["NO_BORROW", "FULL_POOL"]
     assert S.inference_word("PSCL") == "Frequentist" and S.inference_word("SAM") == "Bayesian" and S.inference_word("NO_BORROW") is None
     assert S.covariate_chip("PS_SAM") == "adjusts for covariates" and S.covariate_chip("SAM") is None
