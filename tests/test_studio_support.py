@@ -331,6 +331,7 @@ def test_plan_guide_numbers_and_words():
     assert S.value_meaning("SAM", "delta", 0.10, ds).startswith("10 percentage points: leans on the history (weight above ½) "
                                                                  "while 20 to 24 of your 50 controls have the outcome")
     assert "±5.0 points" in S.value_meaning("PS_SAM", "delta", 0.10, ds)
+    assert "when that rate is between 11% and 89%" in S.value_meaning("PS_SAM", "delta", 0.10, ds)
     assert S.field_label("SAM", "delta", "binary") == "δ, clinically significant difference in the control rate"
     assert S.design_words(ds, True) == "a binary endpoint, one historical study, patient-level covariates"
     assert [m for m, _ in S.benchmark_lines(ds)] == ["NO_BORROW", "FULL_POOL"]
@@ -401,3 +402,12 @@ def test_count_range_leaves_out_ties_and_huge_delta_does_not_break():
     cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
     assert S.sam_weight_reading(cont, 1e155)[3] == 1.0
     assert S.value_meaning("SAM", "delta", 1e155, cont)
+
+
+def test_extreme_continuous_sds_do_not_break_the_page():
+    crohn, _ = _ds("rbest_crohn")
+    for sd in (1e-162, 1e155):
+        d = json.loads(json.dumps(crohn)); d["historical"] = d["historical"][:1]; d["current"]["control"]["sd"] = sd
+        S.value_meaning("SAM", "delta", 2.0, d)
+        S.plan_guide("TEST_THEN_POOL", d)
+        S.plan_guide("SAM", d, 2.0)

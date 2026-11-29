@@ -285,12 +285,13 @@ def _hist_binary(dataset: dict) -> tuple[list[float], list[float]]:
 
 def _hist_normal(dataset: dict) -> tuple[float, float] | None:
     """Precision-weighted pooled historical mean and its standard error (arm sds treated as known, as the engines do)."""
-    rows = [(h["mean"], h["sd"] ** 2 / h["n"]) for h in dataset.get("historical") or []
+    rows = [(h["mean"], h["sd"] * h["sd"] / h["n"]) for h in dataset.get("historical") or []
             if h.get("mean") is not None and h.get("sd") and h.get("n")]
-    if not rows:
+    if not rows or not all(math.isfinite(v) and v > 0 for _, v in rows):
         return None
     prec = sum(1 / v for _, v in rows)
-    return sum(m / v for m, v in rows) / prec, math.sqrt(1 / prec)
+    out = sum(m / v for m, v in rows) / prec, math.sqrt(1 / prec)
+    return out if all(math.isfinite(x) for x in out) else None
 
 
 def _fmt(v: float) -> str:
@@ -374,7 +375,10 @@ def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float,
         if h is None or not arm.get("sd"):
             return None
         m_h, se_h = h
-        hw = norm.ppf(1 - alpha / 2) * math.sqrt(arm["sd"] ** 2 / n_c + se_h ** 2)
+        var = arm["sd"] * arm["sd"] / n_c + se_h * se_h
+        if not math.isfinite(var) or var <= 0:
+            return None
+        hw = norm.ppf(1 - alpha / 2) * math.sqrt(var)
         return m_h - hw, m_h + hw, m_h
     return None
 
@@ -423,7 +427,10 @@ def sam_weight_reading(dataset: dict, delta: float) -> tuple[float, float, float
             return None
         th = h[0]
         se = arm["sd"] / math.sqrt(n)
-        return th - delta / 2, th + delta / 2, th, _logistic(delta * delta / (2 * se * se))     # inf, not an error
+        if not (math.isfinite(se) and se > 0 and math.isfinite(delta)):
+            return None
+        z = delta / se
+        return th - delta / 2, th + delta / 2, th, _logistic(0.5 * z * z)     # z * z may be inf: the weight is then 1
     return None
 
 
@@ -435,8 +442,8 @@ def does_line(method_id: str, dataset: dict) -> str:
     n_h = len(dataset.get("historical") or [])
     lines = {
         "NPP": f"The data decide how much to borrow: more when the historical {q} {are} close to yours.",
-        "SAM": (f"Borrows when your {q} is close to the historical one; how close is set by the difference δ you set "
-                f"(it leans on the history while the gap is under roughly δ/2)."),
+        "SAM": (f"Borrows when your {q} is close to the historical one and less as the gap grows; the difference δ you "
+                f"set decides how close counts as close."),
         "PS_SAM": ("Re-weights the external controls to resemble your controls on the covariates, then borrows like the "
                    "SAM prior."),
         "TEST_THEN_POOL": (f"Tests whether the two {_quantity(ep, True)} differ: if the test is not significant it pools all historical "
@@ -486,7 +493,10 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
                     "can be a large share; its page shows how many.")
     elif method_id == "TEST_THEN_POOL":
         s = "the test's significance level (5% by default)."
-        rng = ttp_pooling_range(dataset)
+        try:
+            rng = ttp_pooling_range(dataset)
+        except ArithmeticError:
+            rng = None
         if rng and ep == "binary":
             note = (f"it pools all the historical controls whenever {rng[0]} to {rng[1]} of your {n_c} controls have the "
                     f"outcome ({rng[0] / n_c:.0%} to {rng[1] / n_c:.0%}; the historical rate is {rng[2]:.0%}). Simple to "
@@ -553,7 +563,10 @@ def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str 
     if param == "a0" and n_hist and 0 <= value <= 1:
         return f"counts about {round(value * n_hist)} of the {n_hist} historical controls"
     if param == "delta" and value > 0:
-        return delta_reading(method_id, value, dataset)
+        try:
+            return delta_reading(method_id, value, dataset)
+        except ArithmeticError:
+            return None
     return None
 
 
@@ -583,8 +596,14 @@ def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
             body = f"leans on the history (weight above ½) {where}; at an exact match the weight is {w0:.2f}"
             return f"{head}: {body}" if head else body
     elif method_id == "PS_SAM":
-        half = f"{value * 50:.1f} points" if binary else _fmt(value / 2)
-        body = f"leans on the history while your {_quantity(ep)} is within about ±{half} of the re-weighted external one"
+        if binary:
+            lo_ok, hi_ok = 0.01 + value, 0.99 - value       # theta_h +- delta stays inside SAMprior's [0.01, 0.99]
+            if lo_ok >= hi_ok:
+                return head
+            body = (f"leans on the history while your control rate is within about ±{value * 50:.1f} points of the "
+                    f"re-weighted external rate, when that rate is between {lo_ok:.0%} and {hi_ok:.0%}")
+        else:
+            body = f"leans on the history while your control mean is within about ±{_fmt(value / 2)} of the re-weighted external one"
         return f"{head}: {body}" if head else body
     return head
 
