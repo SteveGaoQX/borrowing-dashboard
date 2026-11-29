@@ -56,7 +56,10 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
         "estimand": {"quantities": ["p_control", "p_treatment", "risk_difference"], "treatment_prior": {"dist": "beta", "a": 1, "b": 1},
                      "control_vague_prior": {"dist": "beta", "a": 1, "b": 1}, "clinical_margin": clinical_margin},
         "configurations": cfgs,
-        "decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0, "probability": 0.975}],
+        "decision_rules": [{"name": "superiority", "quantity": "risk_difference",
+                            # an outcome where fewer events are better (death, adverse events) tests the other side
+                            "direction": "greater" if dataset["endpoint"].get("direction", "higher_is_better") == "higher_is_better" else "less",
+                            "threshold": 0.0, "probability": 0.975}],
         "sensitivity": ([{"base_config_id": f"pp_a0_{a0}", "param": "a0", "values": [0.25, 0.75]}] if (has_hist and include_sensitivity) else []),
         "execution": {"seed": seed, "n_draws": n_draws, "credible_level": 0.95},
         "status": status, "missing_specifications": [], "unsupported_requests": [], "review_questions": [],
