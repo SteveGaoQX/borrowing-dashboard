@@ -188,7 +188,22 @@ def test_cautions_and_summary_lines_lead_with_effects():
     none = [dict(x, meets=False) for x in v]
     assert S.results_header(rows, none, results, R)["headline"] == "No analysis meets the decision rule, with or without borrowing."
     only_fp = [dict(x, meets=x["method_id"] == "FULL_POOL") for x in v]
-    assert S.results_header(rows, only_fp, results, R)["headline"].startswith("Only full pooling meets the decision rule")
+    assert S.results_header(rows, only_fp, results, R)["headline"] == \
+        "Only full pooling meets the decision rule; no borrowing method does; without borrowing it is not met."
+    # an unjudged no-borrowing analysis is never reported as "not met"; full pooling alone can be judged
+    failed_nb = [dict(r, status="failed") if r["method_id"] == "NO_BORROW" else r for r in rows]
+    v_nb = [dict(x, meets=None) if x["method_id"] == "NO_BORROW" else x for x in v]
+    assert S.results_header(failed_nb, v_nb, results, R)["headline"] == \
+        "1 of 1 borrowing method meets the decision rule; the no-borrowing analysis could not be judged."
+    v_fp = [dict(x, meets=None) if x["method_id"] == "NO_BORROW" else dict(x, meets=x["method_id"] == "FULL_POOL") for x in v]
+    assert S.results_header(failed_nb, v_fp, results, R)["headline"] == \
+        "Only full pooling meets the decision rule; no borrowing method does; the no-borrowing analysis could not be judged."
+    only_fp_rows = [r for r in rows if r["method_id"] == "FULL_POOL"]
+    only_fp_v = [dict(x, meets=True) for x in v if x["method_id"] == "FULL_POOL"]
+    assert S.results_header(only_fp_rows, only_fp_v, results, R)["headline"] == \
+        "Only full pooling meets the decision rule; the no-borrowing analysis could not be judged."
+    assert S.results_header([], [], [], R) == {"headline": "No analysis could be judged against the decision rule.",
+                                                "tiles": [], "cautions": []}
 
 
 def test_display_text_names_methods_once_and_keeps_first_definition():

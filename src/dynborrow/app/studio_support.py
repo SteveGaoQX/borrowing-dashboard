@@ -1148,19 +1148,26 @@ def results_header(rows: list[dict], verdict_rows: list[dict], results: list[dic
     k, m = len(meeting), len(judged)
     nb_meets = (nb_v or {}).get("meets")
     methods = "borrowing method" if m == 1 else "borrowing methods"
-    if not judged and nb_meets is None:
+    fp_meets = (fp_v or {}).get("meets")
+    # no borrowing either met the rule, did not (False), or could not be judged (None: failed or no verdict)
+    nb_words = {False: "without borrowing it is not met", None: "the no-borrowing analysis could not be judged"}
+    if m == 0 and nb_meets is None and fp_meets is None:
         headline = "No analysis could be judged against the decision rule."
     elif nb_meets:
         headline = ("The decision rule is met without borrowing" + (
             ("; the borrowing method meets it too." if m == 1 else f", and by all {m} borrowing methods.") if m and k == m else
             f"; {k} of {m} {methods} {'meets' if k == 1 else 'meet'} it too." if m else "."))
     elif k:
-        headline = (f"{k} of {m} {methods} {'meets' if k == 1 else 'meet'} the decision rule"
-                    + ("; without borrowing it is not met." if nb_meets is False else "."))
-    elif (fp_v or {}).get("meets"):
-        headline = "Only full pooling meets the decision rule; no borrowing method does, and neither does no borrowing."
+        headline = f"{k} of {m} {methods} {'meets' if k == 1 else 'meet'} the decision rule; {nb_words[nb_meets]}."
+    elif fp_meets:
+        headline = "; ".join(["Only full pooling meets the decision rule"] + (["no borrowing method does"] if m else [])
+                             + [nb_words[nb_meets]]) + "."
+    elif nb_meets is False:
+        headline = ("No analysis meets the decision rule, with or without borrowing." if m else
+                    "Without borrowing the decision rule is not met; no borrowing method could be judged.")
     else:
-        headline = "No analysis meets the decision rule, with or without borrowing."
+        headline = (f"None of the {m} {methods} meets the decision rule; {nb_words[None]}." if m else
+                    f"No analysis meets the decision rule; {nb_words[None]}.")
 
     tiles = []
     if nb:
