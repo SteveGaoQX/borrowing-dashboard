@@ -1,0 +1,3 @@
+{
+ "reference": "the replay in run.R: borrowr's single-source bart() called in pate()'s order, with the MEM log likelihoods, probabilities and the MEM draw per PATE draw computed in run.R; limits: probability 1 for the no-borrowing MEM (exch_prob 1e-20) and for the all-exchangeable MEM (exch_prob 1 - 1e-10)"
+}

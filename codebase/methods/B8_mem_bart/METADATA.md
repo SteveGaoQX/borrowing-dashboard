@@ -35,13 +35,17 @@ based on the whole conditional mean function, not only the control baseline.
   relative to the noise is not detectable and is borrowed; the operating characteristics depend on the per-source
   prior probability (`exch_prob`, `model_prior`).
 - **Controls-only supplemental sources** (the hybrid-control use): `estimator = "bayesian_lm"` errors ("0 (non-NA)
-  cases") because each source is first fitted on its own and the treatment column is constant; `estimator = "BART"`
-  works with ≥ 2 covariates but errors with a single covariate ("'dimnames' applied to non-array").
-- **Monte-Carlo marginal likelihood.** The BART marginal likelihood uses `nprior` prior-tree draws; with few draws
-  the MEM probabilities carry Monte-Carlo error; they are often near 0/1 (smoke test: 0.99999), so that error is
-  invisible in a single run — not measured yet (runs/README.md run 3).
-  Every BART fit also printed "subscript out of bounds (index 0 >= vector size 0)" warnings from compiled code in our
-  runs; their effect is unknown.
+  cases") because each source is first fitted on its own and the treatment column is constant (the same happens for
+  any column constant within a source); `estimator = "BART"` works with ≥ 2 varying predictors in every source, errors
+  with one ("'dimnames' applied to non-array"), and with none (treatment-only formula and a controls-only source) R
+  aborts with a segmentation fault. The platform's wrapper `engines/R/30_mem_bart_wrapper.R` (`mem_bart_pate()`)
+  refuses these inputs with a message before borrowr is called (`engines/tests/testthat/test-mem-bart.R`).
+- **Monte-Carlo marginal likelihood.** The BART marginal likelihood is an average over `nprior` prior-tree draws, so
+  the MEM probabilities carry Monte-Carlo error. Near 0 or 1 it does not show; for a source in between, P(exchangeable)
+  varied between seeds from 0.06 to 0.63 (SD 0.18) at the default nprior = 100 and with an SD of 0.11 at 400 (runs/3).
+- **Warning of every BART fit**, "subscript out of bounds (index 0 >= vector size 0)": borrowr's sampler takes the
+  address of element 0 of the empty test-set vector (`src/cwbart.cpp` line 82); the pointer is never used without test
+  rows, and adding a test row removes the warning and leaves every result bit-identical (runs/5).
 - **Number of MEMs grows as 2^r** — fine for 2–4 sources, not for many.
 - **Effect heterogeneity.** PATE is defined on the primary source's covariate distribution; supplemental sources with
   different covariate ranges contribute through the outcome model (extrapolation risk for BART outside the support).

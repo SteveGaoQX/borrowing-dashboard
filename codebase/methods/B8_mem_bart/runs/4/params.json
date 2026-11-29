@@ -1,0 +1,14 @@
+{
+ "estimator": "BART",
+ "formula": "y ~ trt + x1 + x2 + x3",
+ "ndpost": 300,
+ "ntree": 50,
+ "nskip": 100,
+ "nprior": 30,
+ "exch_prob": [
+  "0.5",
+  "1e-20",
+  "1 - 1e-10"
+ ],
+ "tolerance": "0 (exact), MEM probabilities 1e-14, limit probabilities 1e-6"
+}

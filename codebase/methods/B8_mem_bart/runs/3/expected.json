@@ -1,0 +1,4 @@
+{
+ "criterion": "at nprior = 100 the SD over seeds of P(exchangeable) < 0.05 for each source",
+ "reference": "none outside the package (stability run)"
+}

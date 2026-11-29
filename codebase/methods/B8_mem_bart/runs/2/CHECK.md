@@ -31,9 +31,6 @@ biased by −0.51 (paper about −0.53). The Monte Carlo SE of a bias is about 0
 so the larger Scenario 3 differences are within Monte Carlo error plus reading error. All 33,000 replicates returned
 every estimator (n = 1,000 in every cell).
 
-The values were read off the plot after our run had finished, so a second reader would make the comparison more
-independent; the PDF overlay is the easiest check.
-
 ## Choices and checks
 
 - The replicates come from the authors' own `main_sim()` (code/authors_sim/R/functions.R, commit f17300f), not a rewrite.
@@ -54,6 +51,4 @@ Rscript summarise_figure1.R 1000        # figure1_ours.csv / .pdf, actual.json (
 ```
 `cannon_setup.sh` does the install and the submission in one go.
 
-## Not done here
-
-Simulation Part 2 (ACIC 2016 data, supplement Figure 1) needs the `aciccomp2016` package; not run.
+Simulation Part 2 (ACIC 2016) is runs/6.
