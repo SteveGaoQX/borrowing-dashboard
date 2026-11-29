@@ -104,7 +104,18 @@ and waiting for review on Steve's side, `暂停` paused), `recorded` (the date i
 the work removes the claim. Contributors edit `status.json` only; the checklist and the sheet are rebuilt on Steve's side
 after a merge, and `tests/test_build_checklist.py` checks that every claim is complete.
 
-## Shared copy (Google Sheet)
+## Status table (`status` branch, automatic)
+
+On every push to main, and whenever a pull request is opened, updated or closed, the workflow
+`.github/workflows/status.yml` runs `scripts/build_checklist.py` and `scripts/build_status_md.py` and publishes `STATUS.md`
+(one row per method: validation per endpoint, register status, and who is working on it, i.e. the open pull requests that
+change the row's folder; opening a PR is how a row is claimed, CONTRIBUTING.md) with `CHECKLIST.csv` / `CHECKLIST.xlsx` on the `status` branch:
+https://github.com/SteveGaoQX/borrowing-dashboard/blob/status/STATUS.md. main is protected, so the workflow does not
+commit there; the `status` branch holds only the generated files and is replaced on every run. Do not edit it.
+
+## Shared copy (Google Sheet, no longer refreshed)
+
+The Google Sheet below is no longer refreshed; the `status` branch above is the current copy.
 
 The checklist replaces the earlier shared table: Google Sheet **"Borrowing method comparison"**
 (https://docs.google.com/spreadsheets/d/1QGsNnYTjf3c9wTiRigmw4k3Eht4Yg1jCmzmZdTxuV50/edit), tabs Checklist / Legend / Tasks.

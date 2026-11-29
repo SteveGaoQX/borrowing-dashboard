@@ -1,30 +1,24 @@
-# 一起改这个仓库：先认领，再开分支，最后开 PR
+# 一起改这个仓库：开 PR 就是认领
 
-写给仓库的协作者（Jiayue、Zhenyu、Lang Lang、Sijia 等有写权限的同学），2026-11-10 起照这个办法同步。
+写给仓库的协作者（Jiayue、Zhenyu、Lang Lang、Sijia 等有写权限的同学）。
 
-**一句话：** 先在清单里登记你要做哪一行的哪件事，在自己的分支上做，做完在 GitHub 上开 PR；Steve 这边在 Rockfish 上跑完全套测试、
-自己核对、再让 Codex 审一遍，没问题就合进 `main`。`main` 设了保护，直接推送会被拒绝。
+**一句话：** 想做哪一行的哪件事，就从 `main` 开一个分支、在 GitHub 上开 PR（还没写完就先开草稿 PR）。PR 开着，就表示这一行有人在做，
+状态总表会自动显示。做完把 PR 改成可以审核；Steve 这边在 Mac mini 上跑完全套测试、自己核对、再让 Codex 审一遍，没问题就合进
+`main`。`main` 设了保护，直接推送会被拒绝。
 
-## 1. 动手之前：看清单，先认领
+## 1. 动手之前：看状态总表，开 PR 认领
 
-1. 看共享表 “Borrowing method comparison” 的 Checklist 标签页，第 D 列 **谁在做（认领）**（仓库里是 `codebase/CHECKLIST.csv`
-   的 `claims` 列）。空着表示现在没人在做这一行，可以认领；有人的话，先和他 / 她或者 Steve 商量，别两个人做同一件事。
-2. 认领：在那一行的 `codebase/methods/<行号>_<名字>/status.json` 里加一条 `claims`，开一个只改这一处的小 PR；或者直接告诉
-   Steve，由他登记。例子：
-
-   ```json
-   "claims": [
-     {"who": "Jiayue", "github": "zjy3535", "endpoints": ["binary"],
-      "task": "calibrated power prior 的 binary 版本，复现 Pan 2017 的 Table 3",
-      "state": "进行中", "recorded": "2026-11-10", "where": "分支 jiayue/A8b-cpp-binary"}
-   ]
-   ```
-
-   - `who` 名字；`github` GitHub 账号；`endpoints` 做哪几个终点（`binary` / `continuous` / `survival`，整行都做就不写）；
-     `task` 具体做什么；`recorded` 登记日期；`where` 分支、提交或 PR，可以不写；`note` 其他说明，可以不写。
-   - `state` 只用三个词：**进行中**；**待复核**（代码已经在 GitHub 上，等 Steve 这边复核）；**暂停**。
-   - 做完、合进 `main` 以后，这条由合并的人删掉。谁做过什么留在 git 历史和 `updated_by` 里。
-3. 共享表是从仓库生成的，**不要直接改 Google 表**：下次刷新会把手改的内容盖掉。
+1. 看状态总表 https://github.com/SteveGaoQX/borrowing-dashboard/blob/status/STATUS.md 的 **谁在做** 一列：它列出改了这一行
+   文件夹的、还开着的 PR。空着表示现在没人在做；有人的话，先和他 / 她或者 Steve 商量，别两个人做同一件事。
+2. **认领 = 开 PR。** 从 `main` 开一个分支，先提交一点东西（比如在这一行的 `codebase/methods/<行号>_<名字>/` 里加一个文件，写清打算
+   做什么），然后在 GitHub 上开 PR；还没写完就选 **Create draft pull request**。PR 标题写清楚行号、终点和要做的事，例如
+   “A8b: calibrated power prior 的 binary 版本，复现 Pan 2017 的 Table 3”。
+   - 状态总表按 PR 改了哪些 `codebase/methods/<行号>_<名字>/` 文件夹来认行。只改共享文件（引擎、登记表、脚本等）的 PR 列在表下面的
+     “其他开着的 PR”。
+   - 不用再在 `status.json` 里加 `claims`。以前加过的照样显示，做完、合进 `main` 时由合并的人删掉。
+   - PR 合并或者关闭以后，“谁在做”里就自动没有了。谁做过什么留在 git 历史和 `updated_by` 里。
+3. 状态总表和完整清单（`status` 分支）由 GitHub 自动重建：`main` 每次有新提交、PR 每次开关或更新，都会重建一次。**不要手改**；
+   Google 表已经不再刷新。
 
 ## 2. 在 GitHub 上同步的步骤
 
@@ -86,7 +80,7 @@ git push --force-with-lease                 # 只对自己的分支这样做
 - `confirm_status` 和 `confirm_evidence`：在哪台机器、哪天、用什么命令跑通了一个小例子，结果是什么；
 - `validation_by_endpoint`、`validation_evidence`：每个终点和什么对过，数字是多少；
 - `endpoint_gaps`、`todos`：做完的删掉，新发现的加上；
-- `claims`、`updated`、`updated_by`（写“名字 + 做了什么”）。
+- `updated`、`updated_by`（写“名字 + 做了什么”）；不用写 `claims`，开着的 PR 就是认领。
 
 解释性的字段用平白的中文写：先说结论，再说为什么；待办写清楚做什么、在哪里做、做到什么程度算完成。状态词（`saved`、`validated`
 等）照用英文，含义见共享表的 Legend 标签页。字段的完整说明在 `codebase/README.md` 的 “status.json” 一节。
@@ -95,8 +89,8 @@ git push --force-with-lease                 # 只对自己的分支这样做
 
 除了 3.1，还要：
 
-- 引擎：`engines/R/NN_engine_<方法>.R`。`NN` 用一个新编号：开工前看一眼 `engines/R/` 里已有的编号，把要用的号写进认领的 `where`
-  或者 PR 标题，免得两个人用同一个号。
+- 引擎：`engines/R/NN_engine_<方法>.R`。`NN` 用一个新编号：开工前看一眼 `engines/R/` 里已有的编号，把要用的号写进 PR 标题或说明，
+  免得两个人用同一个号。
 - 登记：在 `src/dynborrow/register/methods.yaml` 里写清终点、参数、默认值，改版本号；需要时改 `src/dynborrow/schemas/`。
 - 测试：R 的 `engines/tests/testthat/test-<方法>.R` 和 Python 的 `tests/test_<方法>.py`，要和一个独立的参照比：闭式解、另一份实现，
   或者论文里的表。
@@ -108,7 +102,7 @@ Zhenyu 2026-11-06 加的生存终点 NPP（提交 `7afe57c`）这几样都有，
 
 - `codebase/CHECKLIST.csv` 和 `CHECKLIST.xlsx`：由 `scripts/build_checklist.py` 从各行的 `status.json` 生成，Steve 这边合并以后统一
   重新生成；手改一定会冲突。
-- 共享 Google 表：同上，从仓库刷新。
+- `status` 分支：GitHub 自动任务生成，每次 main 更新后整体替换，不手改。
 - `codebase/packages/`：上游代码的快照，不手改。
 - 别人认领的行，以及 `docs/TASKS.md`（Steve 这边维护）。
 

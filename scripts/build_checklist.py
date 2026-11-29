@@ -70,8 +70,9 @@ LEGEND = [
     ("name", "方法名称。"),
     ("claims", "谁在做这一行的哪件事，用来避免两个人重复做同一件事。每条写成“名字（GitHub 账号）｜终点｜做什么｜状态｜登记日期｜在哪里｜备注”，"
                "“在哪里”是分支、提交或 PR，它和备注可以没有；终点写“整行”表示不分终点。状态只有三种：进行中；待复核，表示代码已经推到 GitHub、等 Steve 这边复核；"
-               "暂停。空着表示现在没人在做，可以认领。认领的办法写在仓库根目录的 CONTRIBUTING.md：在这一行的 status.json 里加一条 claims，"
-               "做完合并以后删掉。"),
+               "暂停。空着表示现在没人在做，可以认领。认领的办法写在仓库根目录的 CONTRIBUTING.md：开一个改这一行文件夹的 PR（可以是草稿）"
+               "就是认领；status 分支上的清单和状态总表把开着的 PR 写在这一列最前面，每条是“GitHub 账号｜PR #号｜PR 标题”。"
+               "以前在 status.json 里加的 claims 照样显示，做完合并以后删掉。"),
     ("key_paper", "定义这个方法的论文标题，点击可以跳到 DOI。"),
     ("key_paper_citation", "关键论文的第一作者、年份、期刊和卷期页。"),
     ("key_paper_link", "关键论文的 DOI 或 arXiv 链接。"),
@@ -179,6 +180,36 @@ def _claims(v) -> str:
                 f"{c['recorded']} 登记" if c.get("recorded") else "", c.get("where", ""), c.get("note", "")]
         out.append("｜".join(str(b) for b in bits if b))
     return "\n".join(out)
+
+
+def prs_by_folder(prs: list[dict] | None) -> tuple[dict, list[dict]]:
+    """open pull requests (scripts/open_prs.py) -> {method folder: the PRs that change files in codebase/methods/<folder>/}
+    and the PRs that change no method folder. Opening a pull request is how a row is claimed (CONTRIBUTING.md)."""
+    by, other = {}, []
+    for pr in sorted(prs or [], key=lambda x: x.get("number", 0)):
+        paths = [f.get("path", "") for f in pr.get("files") or []]
+        folders = sorted({p.split("/")[2] for p in paths if p.startswith("codebase/methods/") and p.count("/") >= 3})
+        for d in folders:
+            by.setdefault(d, []).append(pr)
+        if not folders:
+            other.append(pr)
+    return by, other
+
+
+def pr_claim(pr: dict) -> str:
+    """the claims line of an open pull request: GitHub account｜PR #n（草稿）｜title"""
+    who = (pr.get("author") or {}).get("login", "?")
+    num = f"PR #{pr.get('number')}" + ("（草稿）" if pr.get("isDraft") else "")
+    return "｜".join(b for b in (who, num, str(pr.get("title", "")).strip()) if b)
+
+
+def add_pr_claims(rows: list[dict], prs: list[dict] | None) -> None:
+    """put the open pull requests first in the claims column of the rows whose folder they change"""
+    by, _ = prs_by_folder(prs)
+    for r in rows:
+        lines = [pr_claim(p) for p in by.get(Path(r.get("folder", "")).name, [])]
+        if lines:
+            r["claims"] = "\n".join(lines + ([r["claims"]] if r.get("claims") else []))
 
 
 def _numbered(items) -> str:
@@ -334,8 +365,11 @@ def write_sheet_files(rows: list[dict], out: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sheet", type=Path, help="also write checklist/legend/tasks .html + .tsv for pasting into the Google Sheet")
+    ap.add_argument("--prs", type=Path, help="JSON of scripts/open_prs.py: the open pull requests go into the claims column")
     args = ap.parse_args()
     rows = all_rows()
+    if args.prs:
+        add_pr_claims(rows, json.loads(args.prs.read_text(encoding="utf-8")))
     with OUT_CSV.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLS, extrasaction="ignore")
         w.writeheader()
