@@ -228,3 +228,36 @@ def test_render_markdown_escapes_html_and_drops_unsafe_links():
     assert links.count("<a ") == 1 and 'href="https://example.org"' in links
     assert "<table>" in S.render_markdown("| a | b |\n|---|---|\n| 1 | 2 |")
     assert S.render_markdown(None) == ""
+
+
+def test_direction_context_holds_what_the_outcome_is_never_results():
+    """The model that decides which way is better reads the outcome's description only, so the decision rule's side
+    cannot depend on which arm looks better."""
+    ctx = S.direction_context(endpoint="binary", outcome_name="  serious adverse event ", disease="rheumatoid arthritis",
+                              file_name="sae.csv", other_columns=["age", "sex"], time_unit="months")
+    assert set(ctx) == {"endpoint_type", "the_analysis_compares", "outcome", "disease_or_condition", "file_name",
+                        "other_columns_in_the_table"}          # no time unit for a binary outcome, no counts or rates
+    assert ctx["outcome"] == "serious adverse event" and "recorded as 1" in ctx["the_analysis_compares"]
+    surv = S.direction_context(endpoint="survival", outcome_name="death", time_unit="months")
+    assert surv["time_unit"] == "months" and surv["disease_or_condition"] == "(not given)"
+    assert "time until the event" in surv["the_analysis_compares"]
+
+
+def test_direction_reply_is_checked_and_unclear_answers_ask_the_analyst():
+    from jsonschema import Draft202012Validator
+    Draft202012Validator.check_schema(S.DIRECTION_SCHEMA)
+    ok = S.check_direction_reply({"direction": "lower_is_better", "compared": " the proportion\nwith a  SAE ",
+                                  "reason": "Harm.", "question": "leftover"})
+    assert ok == {"direction": "lower_is_better", "compared": "the proportion with a SAE", "reason": "Harm.", "question": ""}
+    unsure = S.check_direction_reply({"direction": "unsure", "compared": "", "reason": "", "question": ""})
+    assert unsure["direction"] == "unsure" and unsure["question"]           # a question is always there to ask
+    for bad in (None, "higher", {"direction": "up"}, {"direction": None}):
+        assert S.check_direction_reply(bad)["direction"] == "unsure"
+    assert S.direction_words("lower_is_better") == "lower is better" and S.direction_words("higher_is_better") == "higher is better"
+
+
+def test_rule_text_names_a_binary_outcome_and_its_side():
+    ds, d = _ds("synthetic_concordant_v1")
+    ds["endpoint"].update(name="serious adverse event", direction="lower_is_better")
+    plan = comparison_plan(ds, R, d)
+    assert S.rule_text(plan, ds) == "P(treatment rate of serious adverse event lower than control) > 0.975"

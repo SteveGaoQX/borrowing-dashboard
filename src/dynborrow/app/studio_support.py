@@ -385,8 +385,88 @@ def rule_text(plan: dict, dataset: dict) -> str:
         return "no decision rule"
     endpoint = dataset["endpoint"]["type"]
     better = "higher" if rule.get("direction") == "greater" else "lower"
-    what = {"binary": "response rate", "continuous": "mean", "survival": "restricted mean survival time"}.get(endpoint, "outcome")
+    name = str(dataset["endpoint"].get("name") or "").strip()
+    what = {"binary": f"rate of {name}" if name else "response rate", "continuous": "mean",
+            "survival": "restricted mean survival time"}.get(endpoint, "outcome")
     return f"P(treatment {what} {better} than control) > {rule['probability']:g}"
+
+
+# ---------------------------------------------------------------------------------------------- outcome direction
+# Whether a higher or a lower value is better is decided by a model from what the outcome is (its name, the disease, the
+# file and column names), never from the data's results: the direction sets which side the decision rule tests, so it must
+# not depend on which arm looks better. The analyst sees the answer and its reason and can turn it round.
+DIRECTION_INSTRUCTIONS = """You decide, for one outcome of a two-arm clinical trial, which way is better for the patient, so
+that the analysis tests the right side. "higher_is_better" means a larger value of the compared quantity is good for the
+patient; "lower_is_better" means a smaller value is.
+
+- Binary outcome: the compared quantity is the proportion of patients whose outcome is recorded as 1 (yes). A response,
+  remission, cure, success or responder definition (for example ASAS20, ACR20, PASI 75) is higher_is_better. Death, an
+  adverse event, relapse, infection, hospitalisation, treatment failure or any other harm is lower_is_better.
+- Continuous outcome: the compared quantity is the mean of the measured value. Use what the scale measures in the named
+  disease: a symptom, disease-activity or severity score where a higher score means worse disease (for example CDAI in
+  Crohn's disease, PASI, HAM-D, pain on a visual analogue scale, HbA1c in diabetes, viral load, systolic blood pressure in
+  hypertension) is lower_is_better; a function, capacity or quality-of-life measure (for example FEV1, 6-minute walk
+  distance, SF-36, haemoglobin in anaemia) is higher_is_better. A change from baseline keeps the direction of the scale.
+- Time to event: the compared quantity is the time until the event. When the event is harmful (death, progression,
+  relapse, a cardiovascular event) a longer time is better: higher_is_better. When the event is wanted (healing, response,
+  recovery, discharge) a shorter time is better: lower_is_better.
+
+Decide only from what the outcome is and the disease. You are shown no results, and the direction must never depend on
+which arm looks better. Answer "unsure" when the name does not tell which way is better, for example a generic name such as
+"outcome", "score" or "value", an abbreviation you do not know, or a measure whose good direction depends on a disease that
+is not given; then write in `question` the one short question to ask the analyst, and leave it empty otherwise. Write
+`compared` as what the analysis compares, in plain words (for example "the proportion of patients with an ASAS20
+response"), and `reason` in one or two plain sentences."""
+
+DIRECTION_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["direction", "compared", "reason", "question"],
+    "properties": {
+        "direction": {"enum": ["higher_is_better", "lower_is_better", "unsure"]},
+        "compared": {"type": "string", "description": "what the analysis compares, in plain words"},
+        "reason": {"type": "string", "description": "one or two plain sentences"},
+        "question": {"type": "string", "description": "when unsure, the one question to ask the analyst; otherwise empty"},
+    },
+}
+
+_COMPARED = {"binary": "the proportion of patients whose outcome below is recorded as 1 (yes)",
+             "continuous": "the mean of the outcome below",
+             "survival": "the time until the event below (patients without it are censored)"}
+
+
+def direction_context(*, endpoint: str, outcome_name: str, disease: str | None = None, file_name: str | None = None,
+                      other_columns: list[str] | None = None, time_unit: str | None = None) -> dict[str, Any]:
+    """What the model may read to decide the direction: what the outcome is, never any result of the trial."""
+    ctx: dict[str, Any] = {"endpoint_type": endpoint, "the_analysis_compares": _COMPARED[endpoint],
+                           "outcome": str(outcome_name or "").strip(),
+                           "disease_or_condition": str(disease or "").strip() or "(not given)"}
+    if file_name:
+        ctx["file_name"] = file_name
+    if other_columns:
+        ctx["other_columns_in_the_table"] = [str(c) for c in other_columns][:40]
+    if endpoint == "survival" and time_unit:
+        ctx["time_unit"] = time_unit
+    return ctx
+
+
+def check_direction_reply(data: Any) -> dict[str, str]:
+    """The model's answer in a fixed shape: an answer without a clear direction, or 'unsure' without a question, counts as
+    unsure, so the analyst is asked."""
+    if not isinstance(data, dict):
+        return {"direction": "unsure", "compared": "", "reason": "",
+                "question": "Is a higher or a lower value of this outcome better for the patient?"}
+    out = {k: " ".join(str(data.get(k) or "").split())[:600] for k in ("direction", "compared", "reason", "question")}
+    if out["direction"] not in ("higher_is_better", "lower_is_better"):
+        out["direction"] = "unsure"
+        out["question"] = out["question"] or "Is a higher or a lower value of this outcome better for the patient?"
+    else:
+        out["question"] = ""
+    return out
+
+
+def direction_words(direction: str) -> str:
+    return "higher is better" if direction == "higher_is_better" else "lower is better"
 
 
 # ---------------------------------------------------------------------------------------------- assistant

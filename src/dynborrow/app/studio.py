@@ -43,8 +43,8 @@ PROVIDERS = {"codex": "Codex (ChatGPT subscription)", "claude_code": "Claude Cod
 DEFAULT_PROVIDER = os.environ.get("DYNBORROW_PROVIDER", "codex")
 if DEFAULT_PROVIDER not in PROVIDERS:
     DEFAULT_PROVIDER = "codex"
-ENDPOINT_WORDS = {"binary": "binary response", "continuous": "continuous outcome", "survival": "time to event"}
-ENDPOINT_TITLES = {"binary": "Binary response", "continuous": "Continuous outcome", "survival": "Time to event"}
+ENDPOINT_WORDS = {"binary": "binary, yes or no", "continuous": "continuous outcome", "survival": "time to event"}
+ENDPOINT_TITLES = {"binary": "Binary outcome (yes or no)", "continuous": "Continuous outcome", "survival": "Time to event"}
 # parameters a reader cares about first; the rest of a method's settings go under "More settings"
 MAIN_PARAMS = {"PP_FIXED": ("a0",), "NPP": ("a0_prior",), "RMAP": ("robust_weight", "tau_prior"), "SAM": ("delta",),
                "COMMENSURATE": ("tau_prior",), "DISCOUNT_PRIOR": ("weibull_scale", "weibull_shape", "alpha_max"),
@@ -241,12 +241,14 @@ def server(input, output, session):
     ver_run, ver_exp, ver_chat = reactive.Value(0), reactive.Value(0), reactive.Value(0)
     upload_msg = reactive.Value(None)
     nav_req = reactive.Value(None)        # the latest move, sent to the browser so that Back can undo it
+    dir_src = reactive.Value(None)        # who set the outcome's direction for uploaded data: {"by", "reason", ...}
 
     # plain objects shared with the worker threads; the poller below moves their changes into the page
     RUN: dict = {"session": None}
     EXP: dict = {"session": None}
     PENDING: dict = {"session": None}
     CHAT: dict = {"messages": [], "busy": False, "started": None}
+    UPL: dict = {"busy": False, "result": None}   # an uploaded table waiting for the assistant to say which way is better
     lock = threading.Lock()
     seen = {"run": None, "exp": None, "chat": None}
 
@@ -342,6 +344,11 @@ def server(input, output, session):
             cfp = (len(CHAT["messages"]), CHAT["busy"])
             if CHAT["busy"]:
                 busy = True
+            upl_done = UPL.get("result") is not None
+            if UPL.get("busy"):
+                busy = True
+        if upl_done:
+            _finish_direction()
         if cfp != seen["chat"]:
             seen["chat"] = cfp
             bump(ver_chat)
@@ -384,7 +391,7 @@ def server(input, output, session):
         avail = list(dict.fromkeys(c["method_id"] for c in plan["configurations"] if c["method_id"] not in ANCHORS))
         vals, vsrc = S.initial_values(plan, d)     # an unset value (None) keeps its field; the method's default applies
         m = q["default"] if q else None
-        ds.set(d); ds_dir.set(directory); ds_label.set(label); question.set(q); mode.set(m)
+        ds.set(d); ds_dir.set(directory); ds_label.set(label); question.set(q); mode.set(m); dir_src.set(None)
         base_plan.set(plan); available.set(avail); values.set(vals); values_src.set(vsrc); value_errors.set({})
         listed_now = [a for a in avail if S.keep_for_mode(a, m, REGISTER)]
         selected.set(list(S.starting_set(listed_now, d, m)))
@@ -459,10 +466,13 @@ def server(input, output, session):
                 ui.input_radio_buttons("up_layout", "One row per", {"arm": "arm (summary)", "patient": "patient"}, inline=True),
                 col_widths=(6, 6)),
             ui.layout_columns(
-                ui.input_text("up_name", "Outcome name", value="response"),
-                ui.input_radio_buttons("up_direction", "For this outcome, a better result is",
-                                       {"higher_is_better": "higher", "lower_is_better": "lower"}, inline=True),
+                ui.input_text("up_name", "Outcome (what a 1, the value or the event is)",
+                              placeholder="e.g. ASAS20 response, serious adverse event, CDAI score, death"),
+                ui.input_text("up_disease", "Disease or condition", placeholder="e.g. ankylosing spondylitis"),
                 col_widths=(6, 6)),
+            ui.input_select("up_direction", "A better result is",
+                            {"auto": "worked out by the assistant from the outcome and the disease",
+                             "higher_is_better": "higher", "lower_is_better": "lower"}, selected="auto"),
             ui.panel_conditional("input.up_endpoint === 'survival'",
                                  ui.layout_columns(ui.input_text("up_unit", "Time unit", value="months"),
                                                    ui.input_text("up_breaks", "Interval cut points (optional)", placeholder="0, 3, 6, 12, 24"),
@@ -479,34 +489,115 @@ def server(input, output, session):
         m = upload_msg()
         if not m:
             return None
-        return ui.div(ui.tags.b(m["head"]), ui.tags.ul(*[ui.tags.li(x) for x in m["items"][:30]]) if m["items"] else None,
-                      class_="callout2 bad", style="margin-top:10px")
+        return ui.div(ui.span(class_="spin") if m.get("busy") else None, ui.tags.b(m["head"]),
+                      ui.tags.ul(*[ui.tags.li(x) for x in m["items"][:30]]) if m["items"] else None,
+                      class_="callout2 " + ("" if m.get("busy") else "bad"), style="margin-top:10px")
+
+    def finish_upload(conv, direction: str, source: dict, file_name: str) -> bool:
+        """Load a checked table with its direction; `source` says who set the direction (shown on the data card)."""
+        try:
+            conv.dataset["endpoint"]["direction"] = direction
+            d = Path(tempfile.mkdtemp(prefix="studio-upload-"))
+            _, warnings = ingest.write_dataset(conv, d)
+            load_dataset(conv.dataset, d, file_name)
+        except Exception as e:
+            items = e.problems if isinstance(e, ingest.TableError) else [f"{type(e).__name__}: {e}"]
+            upload_msg.set({"head": f"{file_name}: {len(items)} problem(s); nothing was loaded.", "items": items})
+            return False
+        UPL.update(conv=conv, file=file_name)
+        dir_src.set(source)
+        ui.modal_remove()
+        if warnings:
+            ui.notification_show("Loaded with notes: " + "; ".join(warnings[:3]), duration=10)
+        return True
 
     @reactive.effect
     @reactive.event(input.up_use)
     def _use_upload():
+        if UPL.get("busy"):
+            return
         f = input.up_file()
         if not f:
             upload_msg.set({"head": "Choose a CSV file first.", "items": []})
             return
-        endpoint = input.up_endpoint()
-        try:
+        endpoint, name, choice = input.up_endpoint(), (input.up_name() or "").strip(), input.up_direction()
+        if not name:
+            upload_msg.set({"head": "Name the outcome first: what a 1 in the table, the measured value or the event is "
+                                    "(for example ASAS20 response, serious adverse event, CDAI score, death).", "items": []})
+            return
+        try:   # check the whole table first; the direction is filled in below
+            df = ingest.read_table(f[0]["datapath"])
             conv = ingest.dataset_from_table(
-                ingest.read_table(f[0]["datapath"]), endpoint=endpoint, name=input.up_name() or "outcome",
-                direction=input.up_direction(), dataset_id=ingest.slug(Path(f[0]["name"]).stem),
+                df, endpoint=endpoint, name=name,
+                direction=choice if choice in ingest.DIRECTIONS else "higher_is_better", dataset_id=ingest.slug(Path(f[0]["name"]).stem),
                 randomized=input.up_randomized(), time_unit=input.up_unit() if endpoint == "survival" else None,
                 time_breaks=ingest.parse_breaks(input.up_breaks()) if endpoint == "survival" else None,
                 definitions_match=input.up_same(), filename=f[0]["name"])
-            d = Path(tempfile.mkdtemp(prefix="studio-upload-"))
-            _, warnings = ingest.write_dataset(conv, d)
-            load_dataset(conv.dataset, d, f[0]["name"])
         except Exception as e:
             items = e.problems if isinstance(e, ingest.TableError) else [f"{type(e).__name__}: {e}"]
             upload_msg.set({"head": f"{f[0]['name']}: {len(items)} problem(s); nothing was loaded.", "items": items})
             return
-        ui.modal_remove()
-        if warnings:
-            ui.notification_show("Loaded with notes: " + "; ".join(warnings[:3]), duration=10)
+        if choice in ingest.DIRECTIONS:
+            UPL["answer"] = None
+            finish_upload(conv, choice, {"by": "analyst"}, f[0]["name"])
+            return
+        # the assistant reads what the outcome is (never the results) and says which way is better
+        fixed = {c.lower() for c in ingest.BASE + ("id", "n", "events", "mean", "sd", "outcome", "time", "event")}
+        ctx = S.direction_context(endpoint=endpoint, outcome_name=name, disease=input.up_disease(), file_name=f[0]["name"],
+                                  other_columns=[c for c in df.columns if str(c).strip().lower() not in fixed],
+                                  time_unit=input.up_unit() if endpoint == "survival" else None)
+        prov, mdl = provider(), model_name()
+        with lock:
+            UPL.update(busy=True, result=None, conv=conv, file=f[0]["name"], name=name, started=time.time(), provider=prov, answer=None)
+        upload_msg.set({"head": f"The table is fine. Working out whether a higher or a lower {name} is better…", "items": [], "busy": True})
+
+        def work():
+            try:
+                res = make_adapter(prov, model=mdl or None).generate(S.DIRECTION_INSTRUCTIONS, ctx, S.DIRECTION_SCHEMA)
+            except Exception as e:  # the page must keep working whatever the model does
+                res = type("R", (), {"status": "error", "error_code": type(e).__name__, "error": str(e), "data": None})()
+            with lock:
+                UPL["result"] = res
+                UPL["busy"] = False
+
+        threading.Thread(target=work, daemon=True).start()
+        wake()
+
+    def _finish_direction():
+        with lock:
+            res, UPL["result"] = UPL.get("result"), None
+        if res is None:
+            return
+        conv, file_name, name = UPL.get("conv"), UPL.get("file"), UPL.get("name")
+        secs = time.time() - (UPL.get("started") or time.time())
+        if res.status != "ok":
+            upload_msg.set({"head": "The assistant could not answer, so choose under 'A better result is' whether a higher or a "
+                                    "lower value is better, then press Use this table again.",
+                            "items": [f"{res.error_code}: {res.error}"]})
+            return
+        a = S.check_direction_reply(res.data)
+        if a["direction"] == "unsure":
+            upload_msg.set({"head": "The assistant is not sure which way is better: " + a["question"],
+                            "items": ["Choose higher or lower under 'A better result is', or describe the outcome more fully, "
+                                      "then press Use this table again."]})
+            return
+        answer = {"by": "assistant", "direction": a["direction"], "reason": a["reason"], "compared": a["compared"],
+                  "model": PROVIDERS.get(UPL.get("provider"), "").split(" (")[0], "seconds": round(secs)}
+        UPL["answer"] = answer
+        finish_upload(conv, a["direction"], answer, file_name)
+
+    @reactive.effect
+    @reactive.event(input.flip_direction)
+    def _flip_direction():
+        """The analyst turns the assistant's answer round: reload the same table with the other direction."""
+        d, conv = ds(), UPL.get("conv")
+        if not d or conv is None or dir_src() is None:
+            return
+        new = "lower_is_better" if d["endpoint"].get("direction", "higher_is_better") == "higher_is_better" else "higher_is_better"
+        answer = UPL.get("answer") or {}
+        src = answer if answer.get("direction") == new else {"by": "analyst", "changed_from": "assistant"}
+        if finish_upload(conv, new, src, UPL.get("file") or ds_label()):
+            ui.notification_show(f"Now: {S.direction_words(new)}. The method choices were reset for the new direction.", duration=8)
 
     # settings ----------------------------------------------------------------------------------------------
     @reactive.effect
@@ -703,7 +794,9 @@ def server(input, output, session):
         remote = any(S.typical_runtime(c["method_id"], REGISTER, _ep())["remote"] for c in plan["configurations"])
         facts = [("Data", f"{d.get('title') or ds_label()} (fingerprint {str(dref.get('data_hash', ''))[7:19]})"),
                  ("Outcome", f"{ep.get('name', '')}: {ENDPOINT_WORDS.get(ep['type'], ep['type'])}, "
-                             f"{'higher' if ep.get('direction', 'higher_is_better') == 'higher_is_better' else 'lower'} is better"),
+                             f"{'higher' if ep.get('direction', 'higher_is_better') == 'higher_is_better' else 'lower'} is better"
+                             + {"assistant": " (worked out by the assistant; turn it round on the data card if it is wrong)",
+                                "analyst": " (chosen by you)"}.get((dir_src() or {}).get("by"), "")),
                  ("Effect", QUANTITY_LABELS.get(eq, eq or "")),
                  ("Covariates", ({"adjust": "adjusted methods only", "ignore": "unadjusted methods only", "both": "adjusted and unadjusted methods"}.get(mode(), "")
                                  + (f"; propensity score on {', '.join(question()['covariates'])} (main effects), fitted on the control arms"
@@ -1120,6 +1213,20 @@ def server(input, output, session):
             style="display:flex;flex-direction:column;height:100%")
 
     # -------------------------------------------------------------------------------- top: setup
+    def direction_note():
+        src = dir_src()
+        if not src:
+            return None
+        if src.get("by") == "assistant":
+            return ui.div(ui.tags.b("Which way is better was worked out by the assistant: "), src.get("reason") or "",
+                          " ", ui.tags.button("It is the other way round", class_="linkbtn", onclick=js("flip_direction", time.time())),
+                          class_="m dirnote")
+        if src.get("changed_from") == "assistant":
+            return ui.div("You turned round the assistant's answer about which way is better. ",
+                          ui.tags.button("Turn it back", class_="linkbtn", onclick=js("flip_direction", time.time())),
+                          class_="m dirnote")
+        return None
+
     @render.ui
     def setup_bar():
         d = ds()
@@ -1135,6 +1242,7 @@ def server(input, output, session):
             ui.div(f"Current trial: {(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} controls. "
                    f"History: {_plural(len(hist), 'study', 'studies')}, {n_hist} controls.", class_="s"),
             ui.div(f"Outcome: {ep.get('name', '')} ({ENDPOINT_WORDS.get(ep['type'], ep['type'])}; {better}).", class_="m"),
+            direction_note(),
             class_="scard")
         q = question()
         cov_card = None
