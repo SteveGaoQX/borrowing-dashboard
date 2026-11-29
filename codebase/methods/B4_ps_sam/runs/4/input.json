@@ -1,0 +1,9 @@
+{
+ "data": "simulated in sim.R (gen_data) from the paper's design; no input files",
+ "paper_values": "expected.json (Table A1, Figures 1-4 and A1, read with extract_bars.py from the publisher PDF, which is not stored)",
+ "packages": {
+  "SAMprior": "3.0.0",
+  "RBesT": "1.12.0",
+  "MatchIt": "4.8.1"
+ }
+}

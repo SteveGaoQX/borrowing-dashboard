@@ -65,6 +65,17 @@ independent glm / trimming / Kish recomputation exactly; Matching gives Beta(25,
   explicit vague-component likelihood). About thirty lines of glue.
 - **count:** no paper, no code.
 
+## Paper reproduction (runs/4)
+
+Zhao et al. (2025) section 3 rerun with the printed settings (`runs/4/CHECK.md`). For No-borrow, SAM, PS matching,
+PS-SAM_M, IPTW and PS-SAM_W, type I error / power (96 of 96 bars with the paper's cutoffs), bias (96 of 96, the paper
+plots −bias) and EPSS (81 of 96) agree within Monte Carlo error, and so do the normal-endpoint cutoffs of Table A1 (6 of
+6); the binary cutoffs are 0.002-0.011 higher than the paper's (5 of 6 within 3 SE). The MSE bars agree in 48 of 96: the
+paper's No-borrow MSE corresponds to 100 treated patients, while its power corresponds to the stated 200. PS-CP is not
+reproduced under either reading of its printed prior "log(τ) ~ InverseGamma(0.01, 0.01)". Figure A1 draws scenario S3's
+weights in all four panels. With the history held fixed, `calibrate_cutoff_bin_2arm` gives cutoffs 0.936-0.940 for SAM
+and PS-SAM_W on the binary design (`runs/4/conditional_cutoff.json`).
+
 ## TODOs
 
 - Prior odds below 0.01 with the plan's vague component on continuous data (down to 0.01 PS-SAM does not meet the cap
@@ -73,8 +84,7 @@ independent glm / trimming / Kish recomputation exactly; Matching gives Beta(25,
   calibration (fresh data: 0.052-0.056).
 - T5-7 survival PS-SAM (exponential), internal acceptance: unit weights reduce to plain SAM; perfect balance equals the
   unweighted fit; w → 0 under extreme conflict and → 1 under full compatibility.
-- Reproduce a Zhao 2025 simulation table (paper settings to be read) and calibrate the decision cutoff
-  (`calibrate_cutoff_bin_2arm`) under the platform's one-decision-rule convention.
-- Whether the missing Beta(1, 1) initial prior in `PS_prior.beta` is intended stays open (no contact with the authors
-  without Steve's OK); the platform follows the code and refuses the all-0 / all-1 case.
+- Whether the missing Beta(1, 1) initial prior in `PS_prior.beta` is intended stays open (the paper's sections 2.2.1 and
+  2.2.2 include it; no contact with the authors without Steve's OK); the platform follows the code and refuses the
+  all-0 / all-1 case.
 - Done 2026-10-27: continuous check (engine tests, instead of a separate smoke run) and the engine adapter (`PS_SAM` ready).

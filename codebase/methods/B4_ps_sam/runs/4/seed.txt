@@ -1,0 +1,5 @@
+Replicate r of a cell runs with set.seed(cell_seed + r), r = 1..N (R's default Mersenne-Twister), independent of the core count.
+cell_seed: calibration binary 1000000, normal 2000000 (N = 10000);
+scenarios S1 11000000, S2 12000000, S3 13000000, S4 14000000 at phi = 0.25, the same + 500000 at phi = 1 (N = 2000).
+The with / without unmeasured-confounder analyses use the same simulated data. PS-CP (run.R cpcalib / cpscen) regenerates the same data from the same seeds.
+compare.R: bootstrap SE of the cutoffs set.seed(5); internal checks set.seed(424242), set.seed(424243), set.seed(9).
