@@ -1,0 +1,7 @@
+case_id,execution,function_name,package_version,seed,delta_hat,optimizer_code,elapsed_seconds,warning
+existing_A3b_case,initial,StudyPrior::normal.PP.EB,0.0.16,20261019,0.714286202385303,0,0.039,
+agreement,initial,StudyPrior::normal.PP.EB,0.0.16,20261019,1,0,0.018,
+stronger_conflict,initial,StudyPrior::normal.PP.EB,0.0.16,20261019,0.294118903391697,0,0.017,
+existing_A3b_case,replay,StudyPrior::normal.PP.EB,0.0.16,20261019,0.714286202385303,0,0.03,
+agreement,replay,StudyPrior::normal.PP.EB,0.0.16,20261019,1,0,0.02,
+stronger_conflict,replay,StudyPrior::normal.PP.EB,0.0.16,20261019,0.294118903391697,0,0.018,
