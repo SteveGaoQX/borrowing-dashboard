@@ -1,0 +1,49 @@
+{
+  "provenance": {
+    "engine": "codebase/own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R",
+    "baseline_revision": "edf404e",
+    "baseline_blob": "0cb2f84cef219e181c3fe7abb32d8b092ea3ff07",
+    "current_blob": "889ef7b4472ae37f5c11762fefe78c4f697caa7d",
+    "R": "R version 4.5.2 (2025-10-31 ucrt)",
+    "platform": "x86_64-w64-mingw32",
+    "packages": {
+      "testthat": "3.3.2",
+      "jsonlite": "2.0.0",
+      "survival": "3.8.3",
+      "MASS": "7.3.65",
+      "ks": "1.15.3"
+    },
+    "RNGkind": [
+      "Mersenne-Twister",
+      "Inversion",
+      "Rejection"
+    ],
+    "elapsed_seconds": 12.64
+  },
+  "conditional_on_weights": true,
+  "cutoff_quantile": 0.975,
+  "inhouse_settings": {
+    "p_star": 1.5,
+    "c_star": 0.5,
+    "q": 20
+  },
+  "original_default_draws": {
+    "nsamp_param": 5,
+    "nrep": 10000
+  },
+  "reference_discount_mapping": "g_c(A,t/2,400) = authors g(2A,t)",
+  "raw_fixture_seed": 61001,
+  "fixed_weight_seed": 71001,
+  "tolerance_policy": {
+    "coefficients_absolute": 1e-06,
+    "score_absolute": 1e-05,
+    "SE_absolute": 1e-05,
+    "SE_reason": "default glm IRLS covariance approximation",
+    "RMST_absolute": 1e-08,
+    "Box_exact_integral_absolute": 1e-09,
+    "Box_KDE_accuracy_target": 0.03,
+    "Box_KDE_target_is_diagnostic": true,
+    "authors_KDE_agreement": "1/65536 with identical predictive draws"
+  },
+  "scope": "existing numeric-covariate PWE variant; no OC calibration or full-paper equivalence"
+}

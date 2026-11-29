@@ -1,5 +1,11 @@
 # B5 code — where these files come from
 
+The supplement described below remains unchanged. Current validation reuses the
+existing callable RWD_survival function; see [VALIDATION_NOTES.md](VALIDATION_NOTES.md)
+for its localized repairs, independent checks and retained KDE accuracy flag.
+[reference_authors.R](reference_authors.R) is a test-only harness for original
+expressions, not a new production survival implementation.
+
 `supplement_2023-12-31/` holds the authors' code **as published with the journal article** (Biometrics 80(2):ujae019,
 supporting information), extracted unmodified on 2026-10-19 by the round-1 agent from
 

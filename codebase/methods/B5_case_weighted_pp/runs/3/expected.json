@@ -1,0 +1,175 @@
+{
+  "checks": [
+    {
+      "case": "terminal_censoring",
+      "quantity": "count",
+      "expected": 27,
+      "absolute_tolerance": 0,
+      "values_compared": 1,
+      "required": true,
+      "reference": "raw observed terminal censoring indicators"
+    },
+    {
+      "case": "terminal_censoring",
+      "quantity": "interval_indicators[worst=1]",
+      "expected": 0,
+      "absolute_tolerance": 0,
+      "values_compared": 85,
+      "required": true,
+      "reference": "independent person-interval splitter"
+    },
+    {
+      "case": "censor_interval_1",
+      "quantity": "hazard",
+      "expected": 0.0949364097122736,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "closed-form events/exposure censoring MLE"
+    },
+    {
+      "case": "censor_interval_2",
+      "quantity": "hazard",
+      "expected": 0.117002233305589,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "closed-form events/exposure censoring MLE"
+    },
+    {
+      "case": "compatible",
+      "quantity": "final_weights[worst=1]",
+      "expected": 0.521357910644129,
+      "absolute_tolerance": 1e-14,
+      "values_compared": 85,
+      "required": true,
+      "reference": "independently evaluated existing in-house shrinkage/discount settings"
+    },
+    {
+      "case": "compatible",
+      "quantity": "conditional_coefficients[worst=3]",
+      "expected": 0.222331973670246,
+      "absolute_tolerance": 1e-06,
+      "values_compared": 5,
+      "required": true,
+      "reference": "independent weighted-likelihood optimizer at the returned weights"
+    },
+    {
+      "case": "compatible",
+      "quantity": "conditional_SE",
+      "expected": 0.231755622780251,
+      "absolute_tolerance": 1e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "inverse analytic Hessian; 1e-5 allows default glm IRLS covariance precision"
+    },
+    {
+      "case": "compatible",
+      "quantity": "RMST_Z0",
+      "expected": 6.26737846493088,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent cumulative-hazard integration standardized over current trial"
+    },
+    {
+      "case": "compatible",
+      "quantity": "RMST_Z1",
+      "expected": 6.26030528655486,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent cumulative-hazard integration standardized over current trial"
+    },
+    {
+      "case": "shift",
+      "quantity": "final_weights[worst=1]",
+      "expected": 0.667624484590709,
+      "absolute_tolerance": 1e-14,
+      "values_compared": 73,
+      "required": true,
+      "reference": "independently evaluated existing in-house shrinkage/discount settings"
+    },
+    {
+      "case": "shift",
+      "quantity": "conditional_coefficients[worst=5]",
+      "expected": -0.66596991412131,
+      "absolute_tolerance": 1e-06,
+      "values_compared": 5,
+      "required": true,
+      "reference": "independent weighted-likelihood optimizer at the returned weights"
+    },
+    {
+      "case": "shift",
+      "quantity": "conditional_SE",
+      "expected": 0.223179867983693,
+      "absolute_tolerance": 1e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "inverse analytic Hessian; 1e-5 allows default glm IRLS covariance precision"
+    },
+    {
+      "case": "shift",
+      "quantity": "RMST_Z0",
+      "expected": 4.74039712332292,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent cumulative-hazard integration standardized over current trial"
+    },
+    {
+      "case": "shift",
+      "quantity": "RMST_Z1",
+      "expected": 6.51414372326449,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent cumulative-hazard integration standardized over current trial"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "final_weights[worst=1]",
+      "expected": 0.509068778508924,
+      "absolute_tolerance": 1e-14,
+      "values_compared": 69,
+      "required": true,
+      "reference": "independently evaluated existing in-house shrinkage/discount settings"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "conditional_coefficients[worst=3]",
+      "expected": 0.253598630290915,
+      "absolute_tolerance": 1e-06,
+      "values_compared": 5,
+      "required": true,
+      "reference": "independent weighted-likelihood optimizer at the returned weights"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "conditional_SE",
+      "expected": 0.23099039380341,
+      "absolute_tolerance": 1e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "inverse analytic Hessian; 1e-5 allows default glm IRLS covariance precision"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "RMST_Z0",
+      "expected": 5.86283340024461,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent cumulative-hazard integration standardized over current trial"
+    },
+    {
+      "case": "heavy_censoring",
+      "quantity": "RMST_Z1",
+      "expected": 7.06929156924558,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent cumulative-hazard integration standardized over current trial"
+    }
+  ]
+}

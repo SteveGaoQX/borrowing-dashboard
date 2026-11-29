@@ -1,0 +1,184 @@
+{
+  "checks": [
+    {
+      "case": "cuts_0_5_index_0_tau_0",
+      "quantity": "RMST",
+      "expected": 0,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_0_5_index_0_tau_2",
+      "quantity": "RMST",
+      "expected": 1.78081051945964,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_0_5_index_0_tau_5",
+      "quantity": "RMST",
+      "expected": 3.79974432800234,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_0_5_index_0_tau_10",
+      "quantity": "RMST",
+      "expected": 5.09819718580749,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_0_5_index_1_tau_0",
+      "quantity": "RMST",
+      "expected": 0,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_0_5_index_1_tau_2",
+      "quantity": "RMST",
+      "expected": 1.78081051945964,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_0_5_index_1_tau_5",
+      "quantity": "RMST",
+      "expected": 3.79974432800234,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_0_5_index_1_tau_10",
+      "quantity": "RMST",
+      "expected": 5.09819718580749,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_5_index_0_tau_0",
+      "quantity": "RMST",
+      "expected": 0,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_5_index_0_tau_2",
+      "quantity": "RMST",
+      "expected": 1.78081051945964,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_5_index_0_tau_5",
+      "quantity": "RMST",
+      "expected": 3.79974432800234,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_5_index_0_tau_10",
+      "quantity": "RMST",
+      "expected": 5.09819718580749,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_5_index_1_tau_0",
+      "quantity": "RMST",
+      "expected": 0,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_5_index_1_tau_2",
+      "quantity": "RMST",
+      "expected": 1.78081051945964,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_5_index_1_tau_5",
+      "quantity": "RMST",
+      "expected": 3.79974432800234,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "cuts_5_index_1_tau_10",
+      "quantity": "RMST",
+      "expected": 5.09819718580749,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "independent piecewise cumulative-hazard integration"
+    },
+    {
+      "case": "small_hazard_long_time",
+      "quantity": "RMST",
+      "expected": 632120558828.558,
+      "absolute_tolerance": 0.001,
+      "values_compared": 1,
+      "required": true,
+      "reference": "exact exponential integral; small hazard alone does not justify a linear approximation"
+    },
+    {
+      "case": "time_units",
+      "quantity": "RMST",
+      "expected": 52.458075555955,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 1,
+      "required": true,
+      "reference": "consistent time/hazard rescaling"
+    },
+    {
+      "case": "row_permutation",
+      "quantity": "logHR",
+      "expected": -0.0878992423848462,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "same deterministic subject weights, permuted rows"
+    },
+    {
+      "case": "row_permutation",
+      "quantity": "RMST[worst=2]",
+      "expected": 6.01494412551612,
+      "absolute_tolerance": 1e-08,
+      "values_compared": 3,
+      "required": true,
+      "reference": "same standardized current-trial population"
+    }
+  ]
+}
