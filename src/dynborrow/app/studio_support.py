@@ -261,10 +261,11 @@ def design_words(dataset: dict, covariates: bool) -> str:
 
 
 def benchmark_lines(dataset: dict) -> list[tuple[str, str]]:
-    n_hist = sum(h.get("n") or 0 for h in dataset.get("historical") or [])
+    hs = dataset.get("historical") or []
+    known = bool(hs) and all(h.get("n") for h in hs)       # interval summaries of a survival study may have no count
+    whom = f"all {sum(h['n'] for h in hs)} historical controls" if known else "all the historical data"
     return [("NO_BORROW", "uses only your trial's controls; this is the result you would report without historical data."),
-            ("FULL_POOL", (f"counts all {n_hist} historical controls as if they were randomized in your trial; the "
-                           "opposite end from no borrowing."))]
+            ("FULL_POOL", f"counts {whom} as if they were randomized in your trial; the opposite end from no borrowing.")]
 
 
 def _quantity(endpoint: str, plural: bool = False) -> str:
@@ -296,33 +297,37 @@ def _fmt(v: float) -> str:
     return f"{v:.3g}"
 
 
-def npp_share_when_rates_match(dataset: dict) -> tuple[int, int] | None:
-    """Binary endpoint: (about how many historical controls the normalized power prior counts, how many there are) when
-    the current control rate equals the pooled historical rate; uniform prior on a0 (the plans' default)."""
+def npp_share_when_rates_match(dataset: dict, shift: float = 0.0) -> tuple[int, int] | None:
+    """Binary endpoint: (posterior mean of a0 times the number of historical controls, rounded; that number) when the
+    current control rate equals the pooled historical rate plus `shift`; uniform prior on a0 (the plans' default).
+    The first number is the posterior-mean discounted amount of historical information, not an exact effective
+    sample size."""
     if dataset["endpoint"]["type"] != "binary":
         return None
     xh, nh = _hist_binary(dataset)
     n_c = _arm(dataset).get("n")
-    if not n_c or not sum(nh):
+    if not n_c or not sum(nh) or not all(nh):
         return None
-    a0 = _npp_a0_when_rates_match(int(n_c), tuple(xh), tuple(nh))
+    rate = sum(xh) / sum(nh) + shift
+    if not 0 <= rate <= 1:
+        return None
+    a0 = _npp_a0(int(n_c), round(n_c * rate, 9), tuple(xh), tuple(nh))
     return (round(a0 * sum(nh)), int(sum(nh))) if a0 is not None else None
 
 
-@functools.lru_cache(maxsize=128)
-def _npp_a0_when_rates_match(n_c: int, xh: tuple, nh: tuple) -> float | None:
+@functools.lru_cache(maxsize=256)
+def _npp_a0(n_c: int, x_c: float, xh: tuple, nh: tuple) -> float | None:
     try:
         from ..validation.analytic import npp_quadrature
-        rate = sum(xh) / sum(nh)
-        ds = {"current": {"control": {"n": n_c, "x": n_c * rate}}, "historical": [{"x": x, "n": n} for x, n in zip(xh, nh)]}
+        ds = {"current": {"control": {"n": n_c, "x": x_c}}, "historical": [{"x": x, "n": n} for x, n in zip(xh, nh)]}
         return float(npp_quadrature(ds)["a0_mean"])
     except (ArithmeticError, ValueError, ImportError):
         return None
 
 
 def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float, float] | None:
-    """Test-then-pool: (lowest, highest) current control rate or mean for which the equality test does not reject, so all
-    historical controls are pooled, and the pooled historical value. Binary: Pearson chi-square without continuity
+    """Test-then-pool: (lowest, highest) current control count of events (binary) or mean (continuous) for which the
+    equality test does not reject, so all historical controls are pooled, and the pooled historical rate or mean. Binary: Pearson chi-square without continuity
     correction on the pooled historical counts (the engine's default test); continuous: two-sided z-test against the
     precision-weighted historical mean."""
     from scipy.stats import norm
@@ -345,7 +350,7 @@ def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float,
                 z = (x / n_c - X / N) / math.sqrt(pp * (1 - pp) * (1 / n_c + 1 / N))
                 pv = 2 * norm.sf(abs(z))
             if pv > alpha:
-                pooled.append(x / n_c)
+                pooled.append(x)
         return (min(pooled), max(pooled), X / N) if pooled else None
     if ep == "continuous":
         h = _hist_normal(dataset)
@@ -355,6 +360,14 @@ def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float,
         hw = norm.ppf(1 - alpha / 2) * math.sqrt(arm["sd"] ** 2 / n_c + se_h ** 2)
         return m_h - hw, m_h + hw, m_h
     return None
+
+
+def _logistic(log_r: float) -> float:
+    """R / (1 + R) from log R, without overflow for large |log R|."""
+    if log_r >= 0:
+        return 1 / (1 + math.exp(-log_r))
+    e = math.exp(log_r)
+    return e / (1 + e)
 
 
 def sam_weight_reading(dataset: dict, delta: float) -> tuple[float, float, float, float] | None:
@@ -372,11 +385,13 @@ def sam_weight_reading(dataset: dict, delta: float) -> tuple[float, float, float
     if ep == "binary":
         xh, nh = _hist_binary(dataset)
         th = (_VAGUE[0] + sum(xh)) / (_VAGUE[0] + _VAGUE[1] + sum(nh))
-        if not 0.01 < th < 0.99 or delta > 1:
+        if not 0.01 < th < 0.99 or delta > 1 or delta < 1e-6:
             return None
         hi_alt, lo_alt = min(th + delta, 0.99), max(th - delta, 0.01)
 
-        def cut(t1):     # the observed rate at which L(t1) = L(theta_h)
+        def cut(t1, edge):     # the observed rate at which L(t1) = L(theta_h); no boundary on a side clipped onto theta_h
+            if abs(t1 - th) < 1e-9:
+                return edge
             a, b = math.log(t1 / th), math.log((1 - t1) / (1 - th))
             return b / (b - a)
 
@@ -384,16 +399,14 @@ def sam_weight_reading(dataset: dict, delta: float) -> tuple[float, float, float
 
         def k(t):
             return x * math.log(t) + (n - x) * math.log(1 - t)
-        r = math.exp(k(th) - max(k(hi_alt), k(lo_alt)))
-        return cut(lo_alt), cut(hi_alt), th, r / (1 + r)
+        return cut(lo_alt, 0.0), cut(hi_alt, 1.0), th, _logistic(k(th) - max(k(hi_alt), k(lo_alt)))
     if ep == "continuous":
         h = _hist_normal(dataset)
         if h is None or not arm.get("sd"):
             return None
         th = h[0]
         se = arm["sd"] / math.sqrt(n)
-        r = math.exp(delta ** 2 / (2 * se ** 2))
-        return th - delta / 2, th + delta / 2, th, r / (1 + r)
+        return th - delta / 2, th + delta / 2, th, _logistic(delta ** 2 / (2 * se ** 2))
     return None
 
 
@@ -406,7 +419,7 @@ def does_line(method_id: str, dataset: dict) -> str:
     lines = {
         "NPP": f"The data decide how much to borrow: more when the historical {q} {are} close to yours.",
         "SAM": (f"Borrows when your {q} is close to the historical one, and leans on the history only while the gap is "
-                f"under half the difference δ you set."),
+                f"under about half the difference δ you set."),
         "PS_SAM": ("Re-weights the external controls to resemble your controls on the covariates, then borrows like the "
                    "SAM prior."),
         "TEST_THEN_POOL": (f"Tests whether the two {_quantity(ep, True)} differ: if the test is not significant it pools all historical "
@@ -435,12 +448,14 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         s = "nothing; it starts with no preference about how much to borrow (a uniform prior on the discount a0)."
         share = npp_share_when_rates_match(dataset)
         if share:
-            note = (f"it never borrows everything: even when the two control rates match exactly it counts about "
-                    f"{share[0]} of the {share[1]} historical controls, and it backs off slowly when they differ.")
+            off = npp_share_when_rates_match(dataset, 0.10) or npp_share_when_rates_match(dataset, -0.10)
+            note = (f"it never borrows everything: even when the two control rates match exactly it counts on average "
+                    f"about {share[0]} of the {share[1]} historical controls"
+                    + (f", and still about {off[0]} when they are 10 percentage points apart." if off else "."))
         elif ep == "continuous":
             note = "it never borrows everything: even when the two control means match it stops short of full borrowing."
     elif method_id in ("SAM", "PS_SAM"):
-        what = f"δ{' = ' + shown if shown else ''}, the smallest difference in the {q} that you would call real"
+        what = f"δ{' = ' + shown if shown else ''}, the smallest difference in the {q} that you would consider clinically important"
         s = (what + "." if shown else what + " (not set: the method's default applies).") if method_id == "PS_SAM" \
             else what + "."
         if method_id == "SAM":
@@ -452,9 +467,9 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         s = "the test's significance level (5% by default)."
         rng = ttp_pooling_range(dataset)
         if rng and ep == "binary":
-            note = (f"with your {n_c} controls it pools all the historical controls whenever your control rate is between "
-                    f"{rng[0]:.0%} and {rng[1]:.0%} (the historical rate is {rng[2]:.0%}). Simple to explain, so a useful "
-                    f"comparator.")
+            note = (f"it pools all the historical controls whenever {rng[0]} to {rng[1]} of your {n_c} controls have the "
+                    f"outcome ({rng[0] / n_c:.0%} to {rng[1] / n_c:.0%}; the historical rate is {rng[2]:.0%}). Simple to "
+                    f"explain, so a useful comparator.")
         elif rng:
             note = (f"with your {n_c} controls it pools all the historical controls whenever your control mean is between "
                     f"{_fmt(rng[0])} and {_fmt(rng[1])} (the historical mean is {_fmt(rng[2])}). Simple to explain, so a "
@@ -495,12 +510,13 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
             "0 = ignore the history, 1 = count it fully."
     if param == "delta":
         if endpoint == "binary":
-            return ("The smallest gap between your control response rate and the historical rate that you would call a "
-                    "real difference (0.10 = 10 percentage points). It concerns the control arm only: not the treatment "
-                    "effect, not a non-inferiority margin.")
-        return (f"The smallest gap between your control mean and the historical mean that you would call a real "
-                f"difference, in units of {name}. It concerns the control arm only: not the treatment effect, not a "
-                f"non-inferiority margin.")
+            return ("The smallest gap between your control response rate and the historical rate that you would "
+                    "consider clinically important (0.10 = 10 percentage points). It is about clinical importance, not "
+                    "statistical significance, and it concerns the control arm only: not the treatment effect, not a "
+                    "non-inferiority margin.")
+        return (f"The smallest gap between your control mean and the historical mean that you would consider clinically "
+                f"important, in units of {name}. It is about clinical importance, not statistical significance, and it "
+                f"concerns the control arm only: not the treatment effect, not a non-inferiority margin.")
     if param == "total_borrow":
         return (f"How many external patients' worth of information to borrow at most (the current control arm has {n_c})."
                 if n_c else "How many external patients' worth of information to borrow at most.")
@@ -532,7 +548,7 @@ def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
         r = sam_weight_reading(dataset, value)
         if r:
             lo, hi, _, w0 = r
-            rng = f"{lo:.0%} and {hi:.0%}" if binary else f"{_fmt(lo)} and {_fmt(hi)}"
+            rng = f"{lo:.1%} and {hi:.1%}" if binary else f"{_fmt(lo)} and {_fmt(hi)}"
             body = (f"leans on the history (weight above ½) while your {_quantity(ep)} is between {rng}; at an exact "
                     f"match the weight is {w0:.2f}")
             return f"{head}: {body}" if head else body

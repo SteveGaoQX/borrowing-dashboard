@@ -304,26 +304,29 @@ def test_sam_weight_reading_matches_samprior_lrt_and_ignores_the_sample_size():
 def test_test_then_pool_range_is_where_the_engine_test_does_not_reject():
     from scipy.stats import chi2_contingency
     ds, _ = _ds("synthetic_pscl_imbalanced_v1")
-    lo, hi, ph = S.ttp_pooling_range(ds)
-    n = ds["current"]["control"]["n"]
     X, N = ds["historical"][0]["x"], ds["historical"][0]["n"]
-    assert ph == pytest.approx(X / N)
-    for x in range(n + 1):                             # prop.test(correct = FALSE) = Pearson chi-square, no correction
-        pools = chi2_contingency([[x, n - x], [X, N - X]], correction=False)[1] > 0.05
-        assert pools == (lo - 1e-12 <= x / n <= hi + 1e-12)
+    for n in (50, 300):                                # the page gives counts: exact where a rounded rate is not
+        big = json.loads(json.dumps(ds)); big["current"]["control"]["n"] = n
+        lo, hi, ph = S.ttp_pooling_range(big)
+        assert ph == pytest.approx(X / N)
+        for x in range(n + 1):                         # prop.test(correct = FALSE) = Pearson chi-square, no correction
+            pools = chi2_contingency([[x, n - x], [X, N - X]], correction=False)[1] > 0.05
+            assert pools == (lo <= x <= hi)
+    assert S.ttp_pooling_range(big)[:2] == (109, 155)
 
 
 def test_plan_guide_numbers_and_words():
     ds, _ = _ds("synthetic_pscl_imbalanced_v1")
     assert S.npp_share_when_rates_match(ds) == (162, 300)          # a0 about 0.54 even when the rates match
     g = S.plan_guide("TEST_THEN_POOL", ds)
-    assert "between 30% and 58%" in g["note"] and "44%" in g["note"]
+    assert "15 to 29 of your 50 controls have the outcome (30% to 58%" in g["note"] and "44%" in g["note"]
+    assert "and still about 149 when they are 10 percentage points apart" in S.plan_guide("NPP", ds)["note"]
     assert S.plan_guide("PSCL", ds, 40)["set"].endswith("(now 40; your trial has 50 controls).")
     assert "δ = 0.15" in S.plan_guide("SAM", ds, 0.15)["set"]
     for mid in ("NPP", "SAM", "PS_SAM", "TEST_THEN_POOL", "PSCL", "RMAP", "SURV_EXNEX", "PP_FIXED", "COMMENSURATE"):
         assert S.plan_guide(mid, ds)["does"]
     assert S.value_meaning("SAM", "delta", 0.10, ds).startswith("10 percentage points: leans on the history (weight above ½) "
-                                                                 "while your control rate is between 39% and 49%")
+                                                                 "while your control rate is between 39.0% and 49.0%")
     assert "±5.0 points" in S.value_meaning("PS_SAM", "delta", 0.10, ds)
     assert S.field_label("SAM", "delta", "binary") == "δ, clinically significant difference in the control rate"
     assert S.design_words(ds, True) == "a binary endpoint, one historical study, patient-level covariates"
@@ -337,3 +340,24 @@ def test_delta_explainer_escapes_the_endpoint_name():
     html = str(St.delta_details("SAM", "continuous", S.value_hint("SAM", "delta", {
         "endpoint": {"type": "continuous", "name": "<img src=x onerror=alert(1)>"}, "historical": [], "current": {}})))
     assert "<img" not in html and "&lt;img" in html
+
+
+def test_delta_reading_survives_extreme_values_and_missing_counts():
+    """Valid but extreme values must not break the page: large arms, delta near 1 or near 0, clipped alternatives, and
+    historical summaries without a patient count."""
+    cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    big = json.loads(json.dumps(cont)); big["current"]["control"].update(n=6000, sd=1)
+    assert S.sam_weight_reading(big, 0.5)[3] == pytest.approx(1.0)
+    assert S.value_meaning("SAM", "delta", 6.0, cont)
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    b = json.loads(json.dumps(ds)); b["current"]["control"]["n"] = 1000
+    for d in (0.49, 1.0, 1e-20, 1e-7):
+        S.value_meaning("SAM", "delta", d, b)          # no exception
+    low = json.loads(json.dumps(ds)); low["historical"][0].update(x=9, n=98); low["current"]["control"].update(n=10, x=1)
+    lo, hi, th, w0 = S.sam_weight_reading(low, 0.4)    # theta_h = 0.1: the lower alternative is clipped at 0.01
+    assert th == pytest.approx(0.1) and 0 <= lo < th < hi <= 1 and 0.5 < w0 < 0.9
+    surv, _ = _ds("synthetic_survival_v1")
+    s2 = json.loads(json.dumps(surv))
+    for h in s2["historical"][1:]:
+        h.pop("n", None)
+    assert "all the historical data" in dict(S.benchmark_lines(s2))["FULL_POOL"]

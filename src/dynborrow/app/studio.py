@@ -123,19 +123,27 @@ def delta_details(mid: str, endpoint: str, hint: str):
     html = (
         f"<p style='margin:6px 0'>{html_escape(hint)}</p>"
         f"<p style='margin:6px 0'>{who} weighs two possibilities for your {what} θ: H<sub>0</sub>: θ = θ<sub>h</sub> "
-        f"({hist}) and H<sub>1</sub>: θ = θ<sub>h</sub> ± δ.</p>"
+        f"({hist}) and H<sub>1</sub>: θ = θ<sub>h</sub> ± δ"
+        + (" (kept within 0.01 to 0.99)" if binary else "") + ".</p>"
         "<p style='margin:6px 0;padding:6px 10px;background:#F3F5F8;border-radius:8px;font-family:ui-serif,Georgia,serif'>"
         "R = L(θ<sub>h</sub>) / max{ L(θ<sub>h</sub> − δ), L(θ<sub>h</sub> + δ) },&nbsp;&nbsp; w = R / (1 + R)<br>"
         "prior for θ = w × historical prior + (1 − w) × vague prior</p>"
         f"<p style='margin:6px 0'>where {lik}.</p>"
         "<ul style='margin:4px 0 0;padding-left:18px'>"
-        "<li>w is above ½ only while your observed value is within about δ/2 of θ<sub>h</sub>, whatever the sample size; "
-        "more patients make the change sharper, not wider.</li>"
-        f"<li>Even at an exact match w stays below 1: about 1 / (1 + e<sup>−δ²/(2·SE²)</sup>), SE being the standard "
-        f"error of your {what}.</li>"
-        "<li>A larger δ does not always mean more borrowing: for a fixed gap, w is lowest when δ equals the gap and back "
-        "at ½ when δ is twice the gap.</li>"
-        "<li>The data then update the weight on the history again, as in any mixture prior.</li></ul>"
+        + ("<li>w is above ½ only while your observed mean is within δ/2 of θ<sub>h</sub>, whatever the sample size; "
+           "more patients make the change sharper, not wider.</li>"
+           "<li>Even at an exact match w stays below 1: it is 1 / (1 + e<sup>−δ²/(2·SE²)</sup>), SE being the standard "
+           "error of your control mean.</li>"
+           "<li>A larger δ does not always mean more borrowing: for a given gap, w is lowest when δ equals the gap and "
+           "back at ½ when δ is twice the gap.</li>" if not binary else
+           "<li>w is above ½ only while your observed rate is within roughly δ/2 of θ<sub>h</sub> (the line under the "
+           "field gives the exact range for your data), whatever the sample size; more patients make the change "
+           "sharper, not wider.</li>"
+           "<li>Even at an exact match w stays below 1. Away from rates near 0% or 100% it is close to "
+           "1 / (1 + e<sup>−δ²/(2·SE²)</sup>), SE being the standard error of your control rate.</li>"
+           "<li>A larger δ does not always mean more borrowing: for a given gap, w first falls as δ grows towards the "
+           "gap and rises again beyond it.</li>")
+        + "<li>The data then update the weight on the history again, as in any mixture prior.</li></ul>"
         "<p style='margin:6px 0 0;color:var(--muted)'>Yang et al. (2023), Biometrics 79:2857–2868"
         + ("; Zhao et al. (2025), J Biopharm Stat 35:1067–1082" if mid == "PS_SAM" else "") + ".</p>")
     return ui.tags.details(ui.tags.summary(f"How {who} uses δ", style="cursor:pointer;color:var(--accent-dk)"),
@@ -1414,12 +1422,14 @@ def server(input, output, session):
         return ui.TagList(
             ui.div(ui.div(
                 ui.div(ui.tags.h2(f"Your plan: {_plural(len(chosen), 'method', 'methods')} and 2 benchmarks"),
-                       ui.p("Borrowing adds control patients from earlier studies (historical or external controls) to your "
-                            "control arm, which makes the comparison more precise. The risk: if those patients differ from "
-                            "yours, the estimate is biased. Each method below guards against that in its own way.", style=small),
+                       ui.p("Borrowing adds information from control patients in earlier studies (historical or external "
+                            "controls) to your control arm, which can make the comparison more precise. The risk: if those "
+                            "patients differ from yours, the estimate can be biased. The methods below differ in how they "
+                            "handle that: most borrow less when the two sets of controls disagree, and some first adjust "
+                            "for the covariates.", style=small),
                        ui.p(f"The suggestions come from how your data are set up ({S.design_words(d, bool(q))}), not from "
-                            "the results, so the list can go into the SAP as it is. Click a method to see what it assumes. "
-                            "Nothing runs until you approve.", style=small),
+                            "the results, so they are a starting point for pre-specifying methods and settings in the SAP. "
+                            "Click a method to see what it assumes. Nothing runs until you approve.", style=small),
                        *body, style="min-width:0"),
                 ui.div(ui.tags.button(f"Review the plan and run {len(run_ids())} analyses", class_="btn2 primary",
                                       onclick=js("run_click", time.time())),
