@@ -1,4 +1,4 @@
-R/func/ppp_method/freq_ppp.R	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	d2ebd1d57445b5d1d0ed78f914761a6b	main
+R/func/ppp_method/freq_ppp.R	3740870 2026-11-29 (calc_marginal_rmst fix; before it 8842fa3, the bulk sync commit)	d46a4e9c7fb383cd769cf0eb18f0b834	main
 R/func/TAN_method.R	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	9e375d32b134e09b09f9b82f708d892a	main
 R/func/PSKM.R	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	f0fb42aa3582209a3e8224e995f3979b	main
 R/func/Selective_integrate.R	8842fa3 2026-03-08 (bulk sync commit; earlier history not in git)	52afbd8ef4a35b407f13c2ffa184d00f	main

@@ -201,6 +201,13 @@ g_c <- function(Abar, c, q) {
 # eta_vec: 每个人的线性预测值 (X * beta)，不包含 interval 部分
 # interval_coefs: 模型的 interval 系数 (基线风险)
 calc_marginal_rmst <- function(eta_vec, interval_coefs, cutpts, tau) {
+  # 2026-11-29 fix (found in the borrowing-dashboard review of the case-weighted power prior): survSplit names the
+  # intervals from 0 or from 1 depending on whether cut includes 0, so take the hazards in physical interval order and
+  # always include time zero; the old lookup swapped the first two hazards when cut included 0 (e.g. exp 25,
+  # c(0, 3, 200)). Exact check: hazards 0.1 / 0.4, cut 5, RMST(10) = 5.24580755559550 for cut 5 and for c(0, 5).
+  if (tau == 0) return(0)
+  cutpts <- sort(unique(c(0, cutpts)))
+  interval_coefs <- interval_coefs[order(as.integer(sub("^interval", "", names(interval_coefs))))]
   
   # 确保 cutpts 和 interval_coefs 对齐
   # interval_coefs 应该是 named vector: "interval0", "interval1"...
@@ -223,14 +230,8 @@ calc_marginal_rmst <- function(eta_vec, interval_coefs, cutpts, tau) {
     # 找到当前时间段对应的 interval 系数
     # findInterval 返回 1, 2, ... 对应 interval0, interval1...
     curr_int_idx <- findInterval(t_start, cutpts, rightmost.closed = FALSE)
-    coef_name <- paste0("interval", curr_int_idx - 1)
-    
-    # 如果时间超出了模型范围，延用最后一个 hazard (通常做法)
-    if (!coef_name %in% names(interval_coefs)) {
-      base_log_haz <- interval_coefs[length(interval_coefs)]
-    } else {
-      base_log_haz <- interval_coefs[coef_name]
-    }
+    # 超出模型范围时延用最后一个 hazard
+    base_log_haz <- interval_coefs[min(curr_int_idx, length(interval_coefs))]
     
     # --- 关键步骤 ---
     # 当前段 Hazard = exp(Base_Hazard + Individual_Effect)
@@ -239,19 +240,11 @@ calc_marginal_rmst <- function(eta_vec, interval_coefs, cutpts, tau) {
     
     # 解析积分: Area = S_start * (1 - exp(-lambda * d)) / lambda
     # 向量化计算
-    area_vec <- numeric(n)
-    
-    # 处理 lambda 极小的情况 (避免除以0)
-    small_idx <- lambda_vec < 1e-9
-    if (any(small_idx)) {
-      area_vec[small_idx] <- S_t_start[small_idx] * dur
-    }
-    
-    if (any(!small_idx)) {
-      l <- lambda_vec[!small_idx]
-      s <- S_t_start[!small_idx]
-      area_vec[!small_idx] <- s * (1 - exp(-l * dur)) / l
-    }
+    # lambda = 0: area = S * dur; otherwise S (1 - exp(-lambda d)) / lambda, with expm1 so small lambda stays accurate
+    area_vec <- S_t_start * dur
+    positive <- lambda_vec > 0
+    area_vec[positive] <- S_t_start[positive] *
+      (-expm1(-lambda_vec[positive] * dur)) / lambda_vec[positive]
     
     # 累加面积
     rmst_individual <- rmst_individual + area_vec
