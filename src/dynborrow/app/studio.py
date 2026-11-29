@@ -18,6 +18,7 @@ import os
 import tempfile
 import threading
 import time
+from html import escape as html_escape
 from pathlib import Path
 
 import plotly.graph_objects as go
@@ -109,6 +110,38 @@ def _est(s: dict | None, cont: bool, signed=False) -> tuple[str, str]:
     return pt, ci
 
 
+def delta_details(mid: str, endpoint: str, hint: str):
+    """'How SAM uses δ': what δ is, the weight's formula as SAMprior computes it, and what follows from it
+    (studio_support.sam_weight_reading works the numbers out for the dataset). Static text, no user input."""
+    binary = endpoint == "binary"
+    who = "PS-SAM" if mid == "PS_SAM" else "SAM"
+    what = "control rate" if binary else "control mean"
+    hist = ("the historical rate" if binary else "the historical mean") + \
+        (", from the external controls after re-weighting" if mid == "PS_SAM" else "")
+    lik = ("L(θ) = θ<sup>x</sup>(1 − θ)<sup>n − x</sup> for your x responders among n controls" if binary
+           else "L(θ) is the normal likelihood of your control mean, with its sd treated as known")
+    html = (
+        f"<p style='margin:6px 0'>{html_escape(hint)}</p>"
+        f"<p style='margin:6px 0'>{who} weighs two possibilities for your {what} θ: H<sub>0</sub>: θ = θ<sub>h</sub> "
+        f"({hist}) and H<sub>1</sub>: θ = θ<sub>h</sub> ± δ.</p>"
+        "<p style='margin:6px 0;padding:6px 10px;background:#F3F5F8;border-radius:8px;font-family:ui-serif,Georgia,serif'>"
+        "R = L(θ<sub>h</sub>) / max{ L(θ<sub>h</sub> − δ), L(θ<sub>h</sub> + δ) },&nbsp;&nbsp; w = R / (1 + R)<br>"
+        "prior for θ = w × historical prior + (1 − w) × vague prior</p>"
+        f"<p style='margin:6px 0'>where {lik}.</p>"
+        "<ul style='margin:4px 0 0;padding-left:18px'>"
+        "<li>w is above ½ only while your observed value is within about δ/2 of θ<sub>h</sub>, whatever the sample size; "
+        "more patients make the change sharper, not wider.</li>"
+        f"<li>Even at an exact match w stays below 1: about 1 / (1 + e<sup>−δ²/(2·SE²)</sup>), SE being the standard "
+        f"error of your {what}.</li>"
+        "<li>A larger δ does not always mean more borrowing: for a fixed gap, w is lowest when δ equals the gap and back "
+        "at ½ when δ is twice the gap.</li>"
+        "<li>The data then update the weight on the history again, as in any mixture prior.</li></ul>"
+        "<p style='margin:6px 0 0;color:var(--muted)'>Yang et al. (2023), Biometrics 79:2857–2868"
+        + ("; Zhao et al. (2025), J Biopharm Stat 35:1067–1082" if mid == "PS_SAM" else "") + ".</p>")
+    return ui.tags.details(ui.tags.summary(f"How {who} uses δ", style="cursor:pointer;color:var(--accent-dk)"),
+                           ui.HTML(html), style="margin-top:6px;font-size:.78rem;line-height:1.4;color:var(--ink2)")
+
+
 def _plural(n: int, one: str, many: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
@@ -175,7 +208,7 @@ def start_screen():
         ui.output_ui("resume_card"),
         ui.h1("Borrow historical controls, and see what it changes"),
         ui.p("Choose your trial data. The studio suggests methods that suit its design, runs them when you approve, and "
-             "puts the results side by side with the two references: no borrowing and full pooling.", class_="lead"),
+             "puts the results side by side with two benchmarks: no borrowing and full pooling.", class_="lead"),
         ui.div(ui.div(*groups), upload, class_="start-grid"),
         class_="start")
 
@@ -779,7 +812,7 @@ def server(input, output, session):
             items.append(ui.tags.li(
                 ui.span(class_="dot", style=f"background:{_color(mid)}"),
                 ui.div(ui.div(ui.tags.b(S.method_name(mid, REGISTER)), ui.span(f"  {S.adjustment_label(mid)}", class_="src"),
-                              ui.span("  reference", class_="src") if mid in ANCHORS else None),
+                              ui.span("  benchmark", class_="src") if mid in ANCHORS else None),
                        ui.div("; ".join(sets) if sets else "no settings", class_="src", style="margin-top:2px"), style="min-width:0"),
                 ui.span(S.typical_runtime(mid, REGISTER, _ep())["label"], class_="set")))
         return items
@@ -952,9 +985,12 @@ def server(input, output, session):
         sug = suggested()
         out = []
         for mid in list(ANCHORS) + listed():
+            v = next(iter((values().get(mid) or {}).values()), None)
+            g = S.plan_guide(mid, ds(), v) if mid not in ANCHORS else {}
             out.append({"method_id": mid, "name": S.method_name(mid, REGISTER), "how": S.method_how(mid),
-                        "adjustment": S.adjustment_label(mid), "reference": mid in ANCHORS,
-                        "ticked": mid in ANCHORS or mid in selected(), "suggested_because": sug.get(mid),
+                        "adjustment": S.adjustment_label(mid), "benchmark": mid in ANCHORS,
+                        "selected": mid in ANCHORS or mid in selected(), "suggested_because": sug.get(mid),
+                        "analyst_sets": g.get("set"), "good_to_know": g.get("note"),
                         "caution": S.caution(mid, ds()), "typical_time": S.typical_runtime(mid, REGISTER, _ep())["label"]})
         return out
 
@@ -1061,9 +1097,9 @@ def server(input, output, session):
             keep = [m for m in act["method_ids"] if m in listed()]
             before = list(selected())
             selected.set(keep)
-            msg = "Ticked: " + ", ".join(S.method_name(m, REGISTER) for m in keep) + ". Press Run to run them."
+            msg = "Selected: " + ", ".join(S.method_name(m, REGISTER) for m in keep) + ". Press Run to run them."
             if set(before) - set(keep):
-                msg += " Unticked: " + ", ".join(S.method_name(m, REGISTER) for m in before if m not in keep) + "."
+                msg += " Deselected: " + ", ".join(S.method_name(m, REGISTER) for m in before if m not in keep) + "."
         elif t == "open_method":
             view.set(act["method_id"]); nav_push("workspace", act["method_id"])
             msg = f"Opened {S.method_name(act['method_id'], REGISTER)}."
@@ -1173,16 +1209,16 @@ def server(input, output, session):
             chips = [ui.span(rt["label"], class_="chip warm" if rt["remote"] else "chip")]
             if mid in sug and not locked:
                 chips.insert(0, ui.span("suggested", class_="chip blue"))
-            if S.adjustment_label(mid) != "unadjusted":
-                chips.append(ui.span(S.adjustment_label(mid), class_="chip"))
-            if mid in S.FREQUENTIST:
-                chips.append(ui.span("frequentist", class_="chip"))
+            if S.covariate_chip(mid):
+                chips.append(ui.span(S.covariate_chip(mid), class_="chip", title=S.adjustment_label(mid)))
+            if S.inference_word(mid):
+                chips.append(ui.span(S.inference_word(mid).lower(), class_="chip"))
             why = sug.get(mid) if mid in sug else None
             warn = S.caution(mid, d)
             head = ui.div(
                 ui.span("✓" if on else "", class_="cb"),
                 ui.div(ui.div(S.method_name(mid, REGISTER), class_="mname"),
-                       ui.div(why, class_="mwhy") if why else (ui.div(S.method_how(mid), class_="mwhy") if locked else None),
+                       ui.div(why, class_="mwhy") if why else (ui.div(bench.get(mid) or S.method_how(mid), class_="mwhy") if locked else None),
                        ui.div(warn, class_="mwarn") if warn and not locked else None,
                        ui.div(*chips, result_tag(mid), class_="mmeta"), class_="mtext"),
                 ui.span("›", class_="mopen", title="Open this method", onclick=f"event.stopPropagation();{js_view('open_method', mid)}"),
@@ -1193,15 +1229,19 @@ def server(input, output, session):
                 param, value = next(iter(vals[mid].items()))
                 live = S.value_meaning(mid, param, value, d)
                 extra = ui.div(
-                    ui.div(ui.tags.label(param), ui.tags.input(type="number", value=f"{value:g}" if isinstance(value, (int, float)) else "",
-                                                               step="any", title=S.value_hint(mid, param, d),
-                                                               onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: this.valueAsNumber}})"),
-                           ui.span(live, class_="live") if live else None, class_="mval-row"),
-                    ui.div(S.value_source_note(src.get(mid), mid, d["endpoint"]["type"]), class_="hint"),
+                    ui.div(ui.tags.label(S.field_label(mid, param, d["endpoint"]["type"])), style="margin-bottom:4px"),
+                    ui.div(ui.tags.input(type="number", value=f"{value:g}" if isinstance(value, (int, float)) else "",
+                                         step="any", title=S.value_hint(mid, param, d),
+                                         onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: this.valueAsNumber}})"),
+                           ui.span(S.value_source_note(src.get(mid), mid, d["endpoint"]["type"]), class_="hint", style="margin:0"),
+                           class_="mval-row"),
+                    ui.div(live, class_="live", style="margin-top:4px;line-height:1.35") if live else None,
                     ui.div(errs[mid], class_="err") if mid in errs else None,
+                    delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, param, d)) if param == "delta" else None,
                     class_="mval")
             return ui.TagList(head, extra)
 
+        bench = {m: t[0].upper() + t[1:] for m, t in S.benchmark_lines(d)}
         items = listed()
         sug_ids = [m for m in items if m in sug]
         other = [m for m in items if m not in sug]
@@ -1211,12 +1251,12 @@ def server(input, output, session):
         secs = S.batch_seconds(run_ids(), REGISTER, endpoint=_ep())
         return ui.div(
             ui.div(
-                ui.div(ui.tags.h2("Methods"), ui.span(f"{len(sel & set(items))} of {len(items)} ticked"), class_="panel-title"),
+                ui.div(ui.tags.h2("Methods"), ui.span(f"{len(sel & set(items))} of {len(items)} selected"), class_="panel-title"),
                 ui.div(ui.tags.a("suggested", onclick=js("select_all", "suggested")), " · ", ui.tags.a("all", onclick=js("select_all", "all")),
                        " · ", ui.tags.a("none", onclick=js("select_all", "none")), class_="selrow"),
-                ui.div("Always run: the two references", class_="group-label"),
+                ui.div("Benchmarks, always run", class_="group-label"),
                 *[row(m, locked=True) for m in ANCHORS],
-                ui.div("Suggested for this design", class_="group-label") if sug_ids else None,
+                ui.div("Suggested for your data", class_="group-label") if sug_ids else None,
                 *[row(m) for m in sug_ids],
                 ui.div("Also available", class_="group-label") if other else None,
                 *[row(m) for m in other],
@@ -1228,7 +1268,7 @@ def server(input, output, session):
             ui.div(
                 ui.tags.button("Running…" if running else f"Review and run {n_run} analyses", class_="btn-run",
                                onclick=js("run_click", time.time()), disabled=running or None),
-                ui.div(f"2 references + {n_run - len(ANCHORS)} ticked · about {secs} s · you see the full plan first", class_="foot-note"),
+                ui.div(f"2 benchmarks + {n_run - len(ANCHORS)} selected · about {secs} s · you see the full plan first", class_="foot-note"),
                 class_="ws-left-foot"),
             style="display:flex;flex-direction:column;height:100%")
 
@@ -1335,20 +1375,54 @@ def server(input, output, session):
         return None, None
 
     def ready_view():
+        """The plan before it runs, written for a trial statistician who has not used borrowing methods: the two
+        benchmarks, then each selected method in three lines (what it does, what you set, what may surprise), grouped by
+        whether it adjusts for the covariates first."""
+        d = ds()
         chosen = [m for m in listed() if m in selected()]
-        sug = suggested()
-        lis = [ui.tags.li(ui.tags.b(S.method_name(m, REGISTER)), f" ({S.adjustment_label(m)}) — " + (sug[m] if m in sug else S.method_how(m)))
-               for m in chosen]
+        vals = values()
+        q = question()
+        plain = [m for m in chosen if not S.covariate_chip(m)]
+        adjusted = [m for m in chosen if S.covariate_chip(m)]
+        small = "color:var(--ink2);font-size:.9rem;margin:0 0 6px;line-height:1.45"
+
+        def item(m):
+            g = S.plan_guide(m, d, next(iter((vals.get(m) or {}).values()), None))
+            word = S.inference_word(m)
+            return ui.tags.li(
+                ui.div(ui.tags.a(S.method_name(m, REGISTER), class_="mlink", onclick=js_view("open_method", m)),
+                       ui.span(f" · {word}", style="color:var(--muted)") if word else None),
+                ui.div(g["does"]),
+                ui.div(ui.tags.em("You set: "), g["set"]) if g["set"] else None,
+                ui.div(ui.tags.em("Good to know: "), g["note"]) if g["note"] else None,
+                style="margin:0 0 10px;line-height:1.4")
+
+        body = [ui.div("Benchmarks, always run", class_="group-label", style="margin-left:0"),
+                ui.tags.ul(*[ui.tags.li(ui.tags.b(S.method_name(m, REGISTER)), ": ", t) for m, t in S.benchmark_lines(d)])]
+        if plain:
+            body += [ui.div("Borrow from the historical controls as they are", class_="group-label", style="margin-left:0"),
+                     ui.tags.ul(*[item(m) for m in plain])]
+        if adjusted:
+            body += [ui.div("First make the external controls comparable on the covariates, then borrow", class_="group-label",
+                            style="margin-left:0"),
+                     ui.p(q["why"], style=small) if q and q.get("why") else None,
+                     ui.tags.ul(*[item(m) for m in adjusted])]
+        if not chosen:
+            body.append(ui.p("No method selected: the run would show the two benchmarks only.",
+                             style="color:var(--muted);font-size:.86rem;margin-top:8px"))
         fig, cap = data_figure()
         return ui.TagList(
             ui.div(ui.div(
-                ui.div(ui.tags.h2(f"{len(chosen)} methods ticked, plus the two references"),
-                       ui.p("The suggestions follow the design of the data (endpoint, number of historical studies, covariates), not "
-                            "its results. Open a method with › to see what it assumes and needs. Nothing runs until you approve the plan.",
-                            style="color:var(--ink2);font-size:.9rem;margin:0"),
-                       ui.tags.ul(*lis) if lis else ui.p("No method ticked: the run would show the two references only.",
-                                                         style="color:var(--muted);font-size:.86rem;margin-top:8px")),
-                ui.div(ui.tags.button(f"Review and run {len(run_ids())} analyses", class_="btn2 primary", onclick=js("run_click", time.time())),
+                ui.div(ui.tags.h2(f"Your plan: {_plural(len(chosen), 'method', 'methods')} and 2 benchmarks"),
+                       ui.p("Borrowing adds control patients from earlier studies (historical or external controls) to your "
+                            "control arm, which makes the comparison more precise. The risk: if those patients differ from "
+                            "yours, the estimate is biased. Each method below guards against that in its own way.", style=small),
+                       ui.p(f"The suggestions come from how your data are set up ({S.design_words(d, bool(q))}), not from "
+                            "the results, so the list can go into the SAP as it is. Click a method to see what it assumes. "
+                            "Nothing runs until you approve.", style=small),
+                       *body, style="min-width:0"),
+                ui.div(ui.tags.button(f"Review the plan and run {len(run_ids())} analyses", class_="btn2 primary",
+                                      onclick=js("run_click", time.time())),
                        ui.tags.button("Ask which methods suit these data", class_="btn2", onclick="studioAsk('Which methods suit the design of these data, and why?')"),
                        style="display:flex;flex-direction:column;gap:8px;margin-left:auto;flex:none"),
                 class_="ready"), class_="card2"),
@@ -1408,7 +1482,7 @@ def server(input, output, session):
             trs.append(ui.tags.tr(
                 ui.tags.td(ui.span(class_="dot", style=f"background:{_color(r['method_id'])}"), name,
                            ui.span(" ⚠", class_="warnmark", title="cautions: open the method") if has_caution else None,
-                           ui.div("reference" if r["method_id"] in ANCHORS else S.adjustment_label(r["method_id"]), class_="src")),
+                           ui.div("benchmark" if r["method_id"] in ANCHORS else S.adjustment_label(r["method_id"]), class_="src")),
                 ui.tags.td(pt, class_="num") if r["status"] == "ok" else ui.tags.td((r.get("error") or "failed")[:90], colspan="2"),
                 ui.tags.td(ci, ui.div(ik, class_="src"), class_="num") if r["status"] == "ok" else None,
                 ui.tags.td(prob, class_="num"), ui.tags.td(pval, class_="num"), ui.tags.td(dec),
@@ -1499,7 +1573,7 @@ def server(input, output, session):
             verdict_chip = ui.span("decision rule met" if v["meets"] else "decision rule not met", class_="chip ok" if v["meets"] else "chip")
         cs = S.cautions(result, row)
         head = ui.div(ui.div(ui.div(ui.tags.h1(S.method_name(mid, REGISTER)), verdict_chip,
-                                    ui.span(S.adjustment_label(mid) if mid not in ANCHORS else "reference", class_="chip"),
+                                    ui.span(S.adjustment_label(mid) if mid not in ANCHORS else "benchmark", class_="chip"),
                                     style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"),
                              ui.div(S.method_how(mid), class_="how"),
                              ui.div(S.caution(mid, d), class_="mwarn", style="margin-top:4px") if S.caution(mid, d) else None),
@@ -1541,13 +1615,13 @@ def server(input, output, session):
             refs = [r for r in rows if not r.get("base_config_id") and (r["method_id"] in ANCHORS or r["method_id"] == mid)]
             verdict = {x["config_id"]: x for x in RUN["verdicts"]}
             rule = next((r for r in RUN["plan"].get("decision_rules", []) if r.get("probability") is not None), None)
-            mini = ui.div(ui.div(ui.tags.h3("Against the references"), class_="card2-h"),
+            mini = ui.div(ui.div(ui.tags.h3("Against the benchmarks"), class_="card2-h"),
                           ui.div(plot(forest(refs, verdict, row["effect_quantity"], cont, S.favours(rule)), height=240), class_="card2-b"), class_="card2")
         elif row:
             parts.append(ui.div(ui.tags.b("This method failed in the last run. "), (row.get("error") or "")[:400], class_="callout2 bad"))
         else:
             parts.append(ui.div("Not run yet. Add it to the next run and approve the plan to see its result." if mid not in ANCHORS
-                                else "The references run with every analysis plan.", class_="callout2", style="margin-bottom:16px"))
+                                else "The benchmarks run with every analysis plan.", class_="callout2", style="margin-bottom:16px"))
         weight = S.weight_words(((result or {}).get("borrowing") or {}).get("weight"))
         if mini is not None:
             parts.append(ui.div(mini, borrowing_card(mid, result, weight), class_="two-col"))
@@ -1623,6 +1697,8 @@ def server(input, output, session):
             body.append(ui.p("No settings: this method has nothing to tune.", style="color:var(--muted);font-size:.86rem;margin:0"))
         if tech:
             body.append(ui.div("Sampling and accuracy settings (" + ", ".join(tech) + ") change precision and run time, not the model.", class_="note"))
+        if mid in ("SAM", "PS_SAM"):
+            body.append(delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, "delta", d)))
         changed = RUN.get("sig") is not None and current_signature() != RUN.get("sig") and mid in selected()
         if changed:
             body.append(ui.div(ui.tags.button("Review and run again with these settings", class_="btn2 primary", onclick=js("run_click", time.time())),

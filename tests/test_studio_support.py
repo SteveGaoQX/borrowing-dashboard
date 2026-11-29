@@ -275,3 +275,65 @@ def test_method_names_are_the_fields_names_without_package_or_status_words():
     assert S.METHOD_INFO["PP_FIXED"]["short"] == "Fixed power prior" and S.METHOD_INFO["SURV_EXNEX"]["short"] == "EXNEX (survival)"
     assert "probability that the two sets of controls agree" not in S.METHOD_INFO["DISCOUNT_PRIOR"]["how"]
     assert "test of whether" not in S.METHOD_INFO["SAM"]["how"]
+
+
+# ---------------------------------------------------------------------------------------------- the plan in plain words
+def test_sam_weight_reading_matches_samprior_lrt_and_ignores_the_sample_size():
+    """The range where the SAM weight is above 1/2 is theta_h +- about delta/2 and the same for any number of current
+    controls; the weight at an exact match equals SAMprior's LRT weight computed directly."""
+    import numpy as np
+    from scipy.stats import binom
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")       # 132 / 300 historical, 50 current controls
+    lo, hi, th, w0 = S.sam_weight_reading(ds, 0.10)
+    assert th == pytest.approx(133 / 302)
+    assert lo == pytest.approx(th - 0.05, abs=0.002) and hi == pytest.approx(th + 0.05, abs=0.002)
+
+    def w(x, n, d):                                    # SAMprior::SAM_weight (LRT), binary
+        r = max(binom.pmf(x, n, min(th + d, .99)), binom.pmf(x, n, max(th - d, .01))) / binom.pmf(x, n, th)
+        return 1 / (1 + r)
+    for n in (50, 200, 1000):                          # just inside / just outside the range, any n
+        assert w(int(np.floor(hi * n)) - 1, n, 0.10) > 0.5 > w(int(np.ceil(hi * n)) + 1, n, 0.10)
+    assert w0 == pytest.approx(1 / (1 + np.exp(-0.10 ** 2 / (2 * th * (1 - th) / 50))), abs=0.01)
+    big = json.loads(json.dumps(ds)); big["current"]["control"]["n"] = 500
+    assert S.sam_weight_reading(big, 0.10)[:3] == pytest.approx((lo, hi, th))     # the range does not move with n
+    cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    lo, hi, th, w0 = S.sam_weight_reading(cont, 2.0)
+    assert hi - lo == pytest.approx(2.0) and (lo + hi) / 2 == pytest.approx(th)
+
+
+def test_test_then_pool_range_is_where_the_engine_test_does_not_reject():
+    from scipy.stats import chi2_contingency
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    lo, hi, ph = S.ttp_pooling_range(ds)
+    n = ds["current"]["control"]["n"]
+    X, N = ds["historical"][0]["x"], ds["historical"][0]["n"]
+    assert ph == pytest.approx(X / N)
+    for x in range(n + 1):                             # prop.test(correct = FALSE) = Pearson chi-square, no correction
+        pools = chi2_contingency([[x, n - x], [X, N - X]], correction=False)[1] > 0.05
+        assert pools == (lo - 1e-12 <= x / n <= hi + 1e-12)
+
+
+def test_plan_guide_numbers_and_words():
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    assert S.npp_share_when_rates_match(ds) == (162, 300)          # a0 about 0.54 even when the rates match
+    g = S.plan_guide("TEST_THEN_POOL", ds)
+    assert "between 30% and 58%" in g["note"] and "44%" in g["note"]
+    assert S.plan_guide("PSCL", ds, 40)["set"].endswith("(now 40; your trial has 50 controls).")
+    assert "δ = 0.15" in S.plan_guide("SAM", ds, 0.15)["set"]
+    for mid in ("NPP", "SAM", "PS_SAM", "TEST_THEN_POOL", "PSCL", "RMAP", "SURV_EXNEX", "PP_FIXED", "COMMENSURATE"):
+        assert S.plan_guide(mid, ds)["does"]
+    assert S.value_meaning("SAM", "delta", 0.10, ds).startswith("10 percentage points: leans on the history (weight above ½) "
+                                                                 "while your control rate is between 39% and 49%")
+    assert "±5.0 points" in S.value_meaning("PS_SAM", "delta", 0.10, ds)
+    assert S.field_label("SAM", "delta", "binary") == "δ, clinically significant difference in the control rate"
+    assert S.design_words(ds, True) == "a binary endpoint, one historical study, patient-level covariates"
+    assert [m for m, _ in S.benchmark_lines(ds)] == ["NO_BORROW", "FULL_POOL"]
+    assert S.inference_word("PSCL") == "Frequentist" and S.inference_word("SAM") == "Bayesian" and S.inference_word("NO_BORROW") is None
+    assert S.covariate_chip("PS_SAM") == "adjusts for covariates" and S.covariate_chip("SAM") is None
+
+
+def test_delta_explainer_escapes_the_endpoint_name():
+    from dynborrow.app import studio as St
+    html = str(St.delta_details("SAM", "continuous", S.value_hint("SAM", "delta", {
+        "endpoint": {"type": "continuous", "name": "<img src=x onerror=alert(1)>"}, "historical": [], "current": {}})))
+    assert "<img" not in html and "&lt;img" in html
