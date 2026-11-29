@@ -231,16 +231,118 @@ body.chat-open .chat-fab{display:none}
 body.chat-open .setup{display:none}
 .chat-panel{top:70px;bottom:16px;right:16px;height:auto;width:420px}
 @media (max-width:1100px){.setup{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col{grid-template-columns:1fr}.start-grid{grid-template-columns:1fr}}
+/* back to the data you were working on, from the start screen */
+.resume-card{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:14px;padding:12px 16px;margin:0 0 22px}
+.resume-card .rtext{flex:1;min-width:200px;font-size:.88rem;color:var(--ink2)}
+.resume-card .rtext b{color:var(--ink)}
+/* phones and narrow windows: one column in the order of the steps (questions, methods, results); the assistant covers
+   the screen; every button stays reachable */
+@media (max-width:760px){
+  html,body{font-size:14px}
+  .studio-header{height:auto;min-height:52px;flex-wrap:wrap;gap:6px 10px;padding:8px 12px}
+  .brand{min-width:0}
+  .brand-sub{display:none}
+  .hdr-right{margin-left:auto;order:2}
+  .hdr-data{order:3;flex:1 1 100%;min-width:0;gap:6px}
+  .hdr-chip{max-width:none;min-width:0;flex:1 1 auto}
+  .hdr-data .linkbtn{flex:none;white-space:nowrap;border:1px solid var(--accent-line);padding:5px 10px}
+  .start{padding:20px 14px 90px}
+  .start h1{font-size:1.4rem}
+  .ex-grid{grid-template-columns:1fr}
+  .workspace{display:flex;flex-direction:column;min-height:0}
+  .ws-main,.ws-main-inner{display:contents}
+  #setup_bar,#stale_banner,#main_view{display:block}
+  #setup_bar{order:1;padding:12px 12px 0}
+  .ws-left{order:2;position:static;height:auto;border-right:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:4px}
+  .ws-left-scroll{overflow:visible;padding:12px 10px 8px}
+  .ws-left-foot{position:sticky;bottom:0;z-index:6;box-shadow:0 -6px 16px rgba(20,33,61,.06)}
+  #stale_banner{order:3;padding:12px 12px 0}
+  #main_view{order:4;padding:12px 12px 120px;scroll-margin-top:110px;min-width:0}
+  .setup,.setup.two{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .two-col{grid-template-columns:1fr}
+  .ready{flex-direction:column;align-items:stretch}
+  .headline{flex-direction:column;padding:14px}
+  .headline .big{font-size:1.05rem}
+  .headline .act{margin-left:0;width:100%;align-items:stretch}
+  .headline .act .btn2,.headline .act a.btn2{width:100%}
+  .card2-b{overflow-x:auto}
+  .card2-h{flex-wrap:wrap}
+  .chat-fab{right:12px;bottom:92px;padding:10px 14px;font-size:.85rem}
+  .chat-panel{top:0!important;left:0;right:0!important;bottom:0!important;width:auto!important;height:auto!important;border-radius:0;border:none;z-index:60}
+  body.chat-open{overflow:hidden}
+  body.chat-open .ws-main{padding-right:0}
+}
 """
 
 STUDIO_JS = r"""
 function studioSend(name, value){ if (window.Shiny && Shiny.setInputValue) { Shiny.setInputValue(name, value, {priority: 'event'}); } }
+function studioNarrow(){ return window.matchMedia && window.matchMedia('(max-width: 760px)').matches; }
 function studioToggleChat(){
   var p = document.getElementById('chat-panel'); if (!p) return;
   p.classList.toggle('open');
-  document.body.classList.toggle('chat-open', p.classList.contains('open'));
-  if (p.classList.contains('open')) { setTimeout(function(){ var t = document.getElementById('chat_input'); if (t) t.focus(); studioScrollChat(); }, 60); }
+  var open = p.classList.contains('open');
+  document.body.classList.toggle('chat-open', open);
+  if (open) {
+    if (studioNarrow()) studioOverlay('chat');   // on a phone the assistant covers the page: Back closes it
+    setTimeout(function(){ var t = document.getElementById('chat_input'); if (t && !studioNarrow()) t.focus(); studioScrollChat(); }, 60);
+  } else if (SN.closingByBack) { SN.closingByBack = false; } else { studioOverlayClosed('chat'); }
 }
+/* Back and forward. The page has two screens (choose data, workspace) and, in the workspace, a view (the comparison or
+   one method). Every move the server makes is recorded in the browser history, so the browser's or the phone's Back
+   button goes one step back instead of leaving the studio. An open dialog, or the assistant on a phone, is one more
+   step: Back closes it first. */
+var SN = {skip: 0, overlay: null, closingByBack: false, current: {screen: 'start', view: null}};
+function studioHash(s){ return '#' + (s.screen !== 'workspace' ? 'start' : (s.view && s.view !== 'compare' ? 'method/' + s.view : 'compare')); }
+function studioScrollMain(){
+  if (studioNarrow()) { var m = document.getElementById('main_view'); if (m) { m.scrollIntoView({block: 'start'}); return; } }
+  window.scrollTo(0, 0);
+}
+function studioPush(s){
+  var next = {screen: s.screen || 'start', view: s.view || null};
+  var same = SN.current.screen === next.screen && SN.current.view === next.view;
+  SN.current = next;
+  if (s.replace) { history.replaceState(next, '', studioHash(next)); SN.overlay = null; }
+  else if (SN.overlay) {               // a dialog led to this move: its step becomes the move, or goes if nothing moved
+    SN.overlay = null;
+    if (same) { SN.skip++; history.back(); } else { history.replaceState(next, '', studioHash(next)); }
+  }
+  else if (!same) { history.pushState(next, '', studioHash(next)); }
+  if (s.scroll) {   // once the page has drawn what came with this move (the list above the results grows after a run)
+    var done = false, go = function(){ if (!done) { done = true; studioScrollWhenFree(0); } };
+    if (window.jQuery) jQuery(document).one('shiny:idle', function(){ setTimeout(go, 80); });
+    setTimeout(go, 1500);
+  }
+}
+function studioScrollWhenFree(tries){   // after a dialog has closed (the page cannot scroll while one is open)
+  if (document.body.classList.contains('modal-open') && tries < 30) { setTimeout(function(){ studioScrollWhenFree(tries + 1); }, 100); return; }
+  setTimeout(studioScrollMain, 60);
+}
+function studioOverlay(kind){
+  if (SN.overlay) return;
+  SN.overlay = kind;
+  history.pushState({screen: SN.current.screen, view: SN.current.view, overlay: kind}, '', location.hash);
+}
+function studioOverlayClosed(kind){   // closed with its own button: drop its history step without moving
+  if (SN.overlay === kind) { SN.overlay = null; SN.skip++; history.back(); }
+}
+window.addEventListener('popstate', function(e){
+  if (SN.skip > 0) { SN.skip--; return; }
+  var hadOverlay = SN.overlay; SN.overlay = null;
+  var modal = document.querySelector('.modal.show');
+  var chat = document.getElementById('chat-panel');
+  var chatOpen = chat && chat.classList.contains('open') && studioNarrow();
+  if (modal || chatOpen) {
+    if (modal && window.jQuery) { SN.closingByBack = true; jQuery(modal).modal('hide'); }
+    if (chatOpen) { SN.closingByBack = true; studioToggleChat(); }
+    if (!hadOverlay) history.pushState(SN.current, '', studioHash(SN.current));   // Back only closed it: stay where we are
+    return;
+  }
+  var s = e.state || {screen: 'start', view: null};
+  SN.current = {screen: s.screen || 'start', view: s.view || null};
+  studioSend('nav_pop', {screen: SN.current.screen, view: SN.current.view, t: Date.now()});
+  setTimeout(studioScrollMain, 120);
+});
 function studioOpenChat(){ var p = document.getElementById('chat-panel'); if (p && !p.classList.contains('open')) studioToggleChat(); }
 function studioScrollChat(){ var l = document.getElementById('chat-log-box'); if (l) l.scrollTop = l.scrollHeight; }
 function studioAsk(text){ studioOpenChat(); studioSend('chat_quick', text); }
@@ -248,6 +350,15 @@ document.addEventListener('keydown', function(e){
   if (e.target && e.target.id === 'chat_input' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); var b = document.getElementById('chat_send'); if (b) b.click(); }
 });
 window.addEventListener('load', function(){
-  if (window.jQuery) jQuery(document).on('shiny:value', function(e){ if (e.name === 'chat_log') setTimeout(studioScrollChat, 40); });
+  history.replaceState(SN.current, '', studioHash(SN.current));
+  if (window.jQuery) {
+    jQuery(document).on('shiny:value', function(e){ if (e.name === 'chat_log') setTimeout(studioScrollChat, 40); });
+    jQuery(document).on('shown.bs.modal', function(){ studioOverlay('modal'); });
+    jQuery(document).on('hidden.bs.modal', function(){
+      if (SN.closingByBack) { SN.closingByBack = false; return; }
+      studioOverlayClosed('modal');
+    });
+  }
+  if (window.Shiny && Shiny.addCustomMessageHandler) Shiny.addCustomMessageHandler('studio_nav', studioPush);
 });
 """

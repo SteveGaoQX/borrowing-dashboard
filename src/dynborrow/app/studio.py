@@ -88,8 +88,8 @@ def js(name: str, value) -> str:
 
 
 def js_view(name: str, value) -> str:
-    """Change the view and scroll the page back to its top."""
-    return f"window.scrollTo(0,0);{js(name, value)}"
+    """Change the view and bring it into sight (the page top; on a phone, the top of the results area)."""
+    return f"studioScrollMain();{js(name, value)}"
 
 
 def _num(v, d=3, signed=False) -> str:
@@ -172,6 +172,7 @@ def start_screen():
                           ui.tags.li("Compare the results side by side, open any method, export."), class_="steps"),
                class_="upload-card", style="margin-top:12px"))
     return ui.div(
+        ui.output_ui("resume_card"),
         ui.h1("Borrow historical controls, and see what it changes"),
         ui.p("Choose your trial data. The studio suggests methods that suit its design, runs them when you approve, and "
              "puts the results side by side with the two references: no borrowing and full pooling.", class_="lead"),
@@ -239,6 +240,7 @@ def server(input, output, session):
     kick = reactive.Value(0)
     ver_run, ver_exp, ver_chat = reactive.Value(0), reactive.Value(0), reactive.Value(0)
     upload_msg = reactive.Value(None)
+    nav_req = reactive.Value(None)        # the latest move, sent to the browser so that Back can undo it
 
     # plain objects shared with the worker threads; the poller below moves their changes into the page
     RUN: dict = {"session": None}
@@ -259,6 +261,51 @@ def server(input, output, session):
     def note(text: str):
         with lock:
             CHAT["messages"].append({"role": "note", "text": text})
+
+    # -------------------------------------------------------------------------------- back and forward
+    def nav_push(screen: str, v: str | None = None, *, scroll: bool = False, replace: bool = False):
+        """Record a move in the browser history (the page script pushes it), so Back returns to the previous step."""
+        with reactive.isolate():
+            n = (nav_req() or {}).get("n", 0) + 1
+        nav_req.set({"n": n, "screen": screen, "view": v, "scroll": scroll, "replace": replace})
+
+    @reactive.effect
+    async def _nav_send():
+        r = nav_req()
+        if r:
+            await session.send_custom_message("studio_nav", {k: r[k] for k in ("screen", "view", "scroll", "replace")})
+
+    @reactive.effect
+    @reactive.event(input.nav_pop)
+    def _nav_pop():
+        """Back or forward in the browser: show that step again without recording a new one."""
+        st = input.nav_pop() or {}
+        if st.get("screen") == "workspace" and ds() is not None:
+            ui.update_navset("screen", selected="workspace")
+            v = st.get("view") or "compare"
+            view.set(v if v in set(available()) | set(ANCHORS) else "compare")
+        else:
+            ui.update_navset("screen", selected="start")
+            if st.get("screen") == "workspace":     # the page was reloaded: there is no workspace to go back to
+                nav_push("start", replace=True)
+
+    @reactive.effect
+    @reactive.event(input.resume_data)
+    def _resume():
+        if ds() is not None:
+            ui.update_navset("screen", selected="workspace")
+            nav_push("workspace", view())
+
+    @render.ui
+    def resume_card():
+        d = ds()
+        if not d:
+            return None
+        return ui.div(
+            ui.div("You were working on ", ui.tags.b(d.get("title") or ds_label()),
+                   ". Your choices there are kept until you open other data.", class_="rtext"),
+            ui.tags.button("← Back to it", class_="btn2 primary", onclick=js("resume_data", 1)),
+            class_="resume-card")
 
     # -------------------------------------------------------------------------------- poller
     @reactive.effect
@@ -312,6 +359,9 @@ def server(input, output, session):
         RUN["readout"] = S.readout(rows, RUN["verdicts"], s.plan, REGISTER)
         RUN["summary"] = S.summary_lines(rows, RUN["verdicts"], s.plan, s.record.results, REGISTER)
         failed = [r["config_id"] for r in s.record.results if r.get("status") != "ok"]
+        with reactive.isolate():
+            if view() == "compare":
+                nav_push("workspace", "compare", scroll=True)   # on a phone, bring the finished comparison into sight
         msg = f"Run finished in {RUN['finished'] - RUN['started']:.0f} s"
         note(msg + (f"; {len(failed)} analysis(es) failed: {', '.join(failed)}." if failed else "."))
 
@@ -346,6 +396,7 @@ def server(input, output, session):
         PENDING.clear(); PENDING["session"] = None
         note(f"Data: {d.get('title') or label}")
         ui.update_navset("screen", selected="workspace")
+        nav_push("workspace", "compare")
         bump(ver_run); bump(ver_exp); wake()
 
     @reactive.effect
@@ -364,6 +415,7 @@ def server(input, output, session):
     @reactive.event(input.change_data)
     def _change():
         ui.update_navset("screen", selected="start")
+        nav_push("start")
 
     @render.ui
     def header_data():
@@ -573,11 +625,13 @@ def server(input, output, session):
     def _open():
         if input.open_method() in set(available()) | set(ANCHORS):
             view.set(input.open_method())
+            nav_push("workspace", input.open_method())
 
     @reactive.effect
     @reactive.event(input.go_compare)
     def _back():
         view.set("compare")
+        nav_push("workspace", "compare")
 
     # -------------------------------------------------------------------------------- run: draft the plan, show it, approve
     def run_ids() -> list[str]:
@@ -689,6 +743,7 @@ def server(input, output, session):
         PENDING.clear(); PENDING["session"] = None
         ui.modal_remove()
         view.set("compare")
+        nav_push("workspace", "compare", scroll=True)
         wake()
 
     # -------------------------------------------------------------------------------- explanation
@@ -897,7 +952,8 @@ def server(input, output, session):
             if set(before) - set(keep):
                 msg += " Unticked: " + ", ".join(S.method_name(m, REGISTER) for m in before if m not in keep) + "."
         elif t == "open_method":
-            view.set(act["method_id"]); msg = f"Opened {S.method_name(act['method_id'], REGISTER)}."
+            view.set(act["method_id"]); nav_push("workspace", act["method_id"])
+            msg = f"Opened {S.method_name(act['method_id'], REGISTER)}."
         elif t == "set_value":
             err = apply_value(act["method_id"], act["param"], act["value"])
             if err:
@@ -907,7 +963,7 @@ def server(input, output, session):
                     selected.set(list(selected()) + [act["method_id"]])
                 msg = f"Set {act['param']} = {act['value']:g} for {S.method_name(act['method_id'], REGISTER)}. Press Run to use it."
         else:
-            view.set("compare"); msg = "Showing the comparison."
+            view.set("compare"); nav_push("workspace", "compare"); msg = "Showing the comparison."
         note(msg)
         wake()
 
