@@ -359,10 +359,8 @@ def test_plan_guide_numbers_and_words():
         g = S.plan_guide(mid, ds)
         assert g["does"] and len(g["does"].split()) <= 16                       # one short line each
         assert g["note"] is None or len(g["note"].split()) <= 16
-    assert S.value_meaning("SAM", "delta", 0.10, ds).startswith("10 percentage points: leans on the history (weight above ½) "
-                                                                 "while 20 to 24 of your 50 controls have the outcome")
-    assert "±5.0 points" in S.value_meaning("PS_SAM", "delta", 0.10, ds)
-    assert "when that rate is between 11% and 89%" in S.value_meaning("PS_SAM", "delta", 0.10, ds)
+    assert S.value_meaning("SAM", "delta", 0.10, ds) == "10 points: borrows mostly if 20–24 of your 50 controls have the outcome."
+    assert S.value_meaning("PS_SAM", "delta", 0.10, ds) == "10 points; works like SAM around the re-weighted external rate."
     assert S.field_label("SAM", "delta", "binary") == "δ, clinically significant difference in the control rate"
     assert [m for m, _ in S.benchmark_lines(ds)] == ["NO_BORROW", "FULL_POOL"]
     assert S.inference_word("PSCL") == "Frequentist" and S.inference_word("SAM") == "Bayesian" and S.inference_word("NO_BORROW") is None
@@ -410,7 +408,7 @@ def test_ranges_shown_are_exact_counts_or_precise_enough():
         r = max(binom.pmf(x, 3000, min(th + .1, .99)), binom.pmf(x, 3000, max(th - .1, .01))) / binom.pmf(x, 3000, th)
         return 1 / (1 + r)
     assert w(a - 1) < 0.5 < w(a) and w(b) > 0.5 > w(b + 1)
-    assert f"while {a} to {b} of your 3000 controls" in S.value_meaning("SAM", "delta", 0.10, tiny)
+    assert f"if {a}–{b} of your 3000 controls" in S.value_meaning("SAM", "delta", 0.10, tiny)
     cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
     c2 = json.loads(json.dumps(cont))
     c2["current"]["control"].update(n=50, sd=1.0); c2["historical"] = [{"study_id": "H", "n": 300, "mean": 100.4, "sd": 1.0}]

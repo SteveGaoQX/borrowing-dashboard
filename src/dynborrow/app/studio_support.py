@@ -539,41 +539,36 @@ def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str 
 
 
 def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
-    """SAM / PS-SAM: where the weight on the history stays above one half, worked out from the design (sam_weight_reading).
-    PS-SAM's historical value comes from the re-weighted external controls, known only after the run, so only the width
-    is given."""
+    """One short line under the SAM / PS-SAM delta field. SAM: where the weight on the history stays above one half
+    (sam_weight_reading), as exact event counts for a binary endpoint. PS-SAM's historical value comes from the
+    re-weighted external controls, known only after the run, so the line only says the rule is SAM's. The weight at an
+    exact match and the approximations are in the 'How SAM uses delta' block."""
     ep = dataset["endpoint"]["type"]
     binary = ep == "binary"
     if binary and value > 1:
         return None
-    head = f"{value * 100:.0f} percentage points" if binary else None
+    head = f"{value * 100:.0f} points" if binary else None
+    body = None
     if method_id == "SAM":
         r = sam_weight_reading(dataset, value)
         if r:
-            lo, hi, _, w0 = r
+            lo, hi = r[0], r[1]
             n = int(_arm(dataset).get("n") or 0)
             counts = _count_range(lo, hi, n) if binary else None
             if counts:
-                where = (f"while {counts[0]} to {counts[1]} of your {n} controls have the outcome "
-                         f"(about {lo:.1%} to {hi:.1%})")
+                body = f"borrows mostly if {counts[0]}–{counts[1]} of your {n} controls have the outcome."
             elif binary:
-                where = f"while your control rate is between about {lo:.1%} and {hi:.1%}"
+                body = f"borrows mostly if your control rate is between about {lo:.1%} and {hi:.1%}."
             else:
-                a, b = _fmt_range(lo, hi)
-                where = f"while your control mean is between about {a} and {b}"
-            body = f"leans on the history (weight above ½) {where}; at an exact match the weight is {w0:.2f}"
-            return f"{head}: {body}" if head else body
+                x, y = _fmt_range(lo, hi)
+                body = f"borrows mostly if your control mean is between about {x} and {y}."
     elif method_id == "PS_SAM":
-        if binary:
-            lo_ok, hi_ok = 0.01 + value, 0.99 - value       # theta_h +- delta stays inside SAMprior's [0.01, 0.99]
-            if lo_ok >= hi_ok:
-                return head
-            body = (f"leans on the history while your control rate is within about ±{value * 50:.1f} points of the "
-                    f"re-weighted external rate, when that rate is between {lo_ok:.0%} and {hi_ok:.0%}")
-        else:
-            body = f"leans on the history while your control mean is within about ±{_fmt(value / 2)} of the re-weighted external one"
-        return f"{head}: {body}" if head else body
-    return head
+        body = f"works like SAM around the re-weighted external {'rate' if binary else 'mean'}."
+    if body is None:
+        return head
+    if head:
+        return f"{head}: {body}" if method_id == "SAM" else f"{head}; {body}"
+    return body[0].upper() + body[1:]
 
 
 def analyst_values(plan: dict, dataset: dict) -> dict[str, dict[str, Any]]:

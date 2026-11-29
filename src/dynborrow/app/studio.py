@@ -137,7 +137,9 @@ def delta_details(mid: str, endpoint: str, hint: str):
            "<li>A larger δ does not always mean more borrowing: for a given gap, w is lowest when δ equals the gap and "
            "back at ½ when δ is twice the gap.</li>" if not binary else
            "<li>The range where w is above ½ does not depend on the sample size: more patients make the change "
-           "sharper, not wider. The line under the field gives that range for your data.</li>"
+           "sharper, not wider." + (" The line under the field gives that range for your data." if mid == "SAM" else
+                                    " It sits around the external rate after re-weighting, known once the method has run.")
+           + "</li>"
            "<li>Away from rates near 0% or 100% (where θ<sub>h</sub> ± δ is clipped), three approximations hold: w is "
            "above ½ while your observed rate is within about δ/2 of θ<sub>h</sub>; even at an exact match w stays below "
            "1, close to 1 / (1 + e<sup>−δ²/(2·SE²)</sup>), SE being the standard error of your control rate; and for a "
