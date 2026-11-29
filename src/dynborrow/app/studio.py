@@ -415,9 +415,9 @@ def server(input, output, session):
         if not p:
             return
         cancel_pending()
-        ACTIVE.update(conv=None, file=None, answer=None)
         try:
             load_dataset(json.loads(p.read_text()), p.parent, stem)
+            ACTIVE.update(conv=None, file=None, answer=None)     # only once the example is on screen
         except Exception as e:
             ui.notification_show(f"Could not open {stem}: {e}", type="error", duration=10)
 
