@@ -1,0 +1,138 @@
+{
+  "schema_version": "0.1",
+  "config_id": "test_then_pool",
+  "method_id": "TEST_THEN_POOL",
+  "method_version": "1.2",
+  "engine": {
+    "name": "analytic",
+    "package": "borrowengines",
+    "package_version": "0.1.0",
+    "function": "engine_test_then_pool"
+  },
+  "status": "ok",
+  "estimates": {
+    "p_control": {
+      "estimate": 0.4,
+      "se": 0.0261861468283191,
+      "se_method": "binomial Wald SE (reported; intervals are score-based)",
+      "interval": {
+        "type": "wilson_score_confidence",
+        "level": 0.95,
+        "lower": 0.350029553396892,
+        "upper": 0.45214173474639
+      },
+      "basis": "maximum_likelihood",
+      "note": "pooled: 300 historical controls added to 50 current controls"
+    },
+    "p_treatment": {
+      "estimate": 0.5,
+      "se": 0.05,
+      "se_method": "binomial Wald SE (reported; intervals are score-based)",
+      "interval": {
+        "type": "wilson_score_confidence",
+        "level": 0.95,
+        "lower": 0.403831530365996,
+        "upper": 0.596168469634004
+      },
+      "basis": "maximum_likelihood",
+      "note": "current treatment arm only"
+    },
+    "risk_difference": {
+      "estimate": 0.1,
+      "se": 0.0564421321861098,
+      "se_method": "binomial Wald SE (reported; intervals are score-based)",
+      "interval": {
+        "type": "newcombe_hybrid_score_confidence",
+        "level": 0.95,
+        "lower": -0.00939440138375117,
+        "upper": 0.208376289313948
+      },
+      "basis": "maximum_likelihood",
+      "note": "treatment minus (possibly pooled) control; Newcombe 1998 method 10"
+    }
+  },
+  "decision_probabilities": [],
+  "frequentist_decisions": [
+    {
+      "name": "superiority",
+      "quantity": "risk_difference",
+      "direction": "greater",
+      "threshold": 0,
+      "p_value": 0.0382200156057165,
+      "statistic": 1.77172612243394,
+      "test": "one-sided Wald z-test, unpooled SE"
+    }
+  ],
+  "borrowing": {
+    "prior_ess": [
+      {
+        "value": 300,
+        "definition": "historical_n_pooled",
+        "note": "number of historical control patients actually pooled (0 or all); not a Beta-prior ESS"
+      }
+    ],
+    "weight": {
+      "value": 1,
+      "definition": "pooling_indicator",
+      "note": "Pearson chi-square, two-sided, no continuity correction: p = 0.3496 vs alpha_test = 0.05 -> pool"
+    },
+    "conflict_diagnostics": {
+      "test": "Pearson chi-square, two-sided, no continuity correction",
+      "statistic": 0.875,
+      "p_value": 0.349574806123298,
+      "alpha_test": 0.05,
+      "pooled": true,
+      "historical_rate": 0.41,
+      "current_control_rate": 0.34,
+      "rate_difference": 0.07,
+      "n_historical": 300,
+      "n_current_control": 50
+    },
+    "prior_description": "test-then-pool: Pearson chi-square, two-sided, no continuity correction at alpha = 0.05; pooled: 300 historical controls added to 50 current controls",
+    "control_prior_mixture": [
+      {
+        "weight": 1,
+        "a": 124,
+        "b": 178,
+        "component": "pooled_historical_equivalent"
+      }
+    ],
+    "comparison": {
+      "effective_control_prior_definition": "the Beta mixture the method applies to the current control data after any data-dependent weight or exponent is set (see control_prior_mixture); plug-in at the posterior mean a0 for NPP engines",
+      "historical_n_total": 300,
+      "prior_predictive": {
+        "x_control": 17,
+        "n_control": 50,
+        "expected_x": 20.5298013245033,
+        "p_lower": 0.211164243836295,
+        "p_upper": 0.85885726013401,
+        "p_two_sided": 0.422328487672591,
+        "definition": "Box (1980) prior-predictive tail probabilities of the observed current control count under the effective control prior; two-sided = min(1, 2 * min(lower, upper))"
+      },
+      "ess_definition": "ELIR effective sample size (Neuenschwander et al. 2020) of the effective control prior, binomial likelihood; RBesT::ess(method = 'elir')",
+      "prior_ess_elir": 301.999999999716,
+      "vague_prior_ess_elir": 0,
+      "full_pooling_ess_elir": 301.999999999716,
+      "borrowed_ess": 301.999999999716,
+      "borrowed_fraction": 1
+    }
+  },
+  "warnings": ["decision rules reported as one-sided Wald z-tests (frequentist), not posterior probabilities"],
+  "provenance": {
+    "data_hash": "sha256:c65a7fb7a1fd0435a33bfc03faf9287c2128e60cf55a4ca90cc9fb8d90fb8070",
+    "config_hash": "sha256:0c2634a04cb878a149fce96f78ce54791a12f0c1cbd75f902fc6b595b8c8828a",
+    "seed": 20261020,
+    "n_draws": 20000,
+    "r_version": "R version 4.5.1 (2025-06-13)",
+    "package_versions": {
+      "RBesT": "1.12.0",
+      "BayesPPD": "1.1.3",
+      "NPP": "0.7.0",
+      "SAMprior": "3.0.0",
+      "psrwe": "3.2.2",
+      "rstan": "2.32.7"
+    },
+    "timestamp": "2026-11-29T22:24:18-0500",
+    "runtime_s": 1.17896008491516
+  }
+}

@@ -72,6 +72,7 @@ class WorkflowState(TypedDict, total=False):
     plan_attempts: int
     explanation_attempts: int
     feedback: Any
+    explain_context: Any       # extra keys for the explanation's context (the Studio's primary analysis and rule)
     previous_output: Any
     record: dict
     explanation: dict | None
@@ -329,6 +330,8 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
             context["failed_configurations"] = failed
             context["note"] = ("These configurations failed and have no results: name them in one sentence, "
                                "without numbers, and explain the others.")
+        if state.get("explain_context"):     # e.g. the primary analysis fixed before the run and the rule's conclusion
+            context.update(state["explain_context"])
         result = run_agent(adapter, box, stage="explain",
                            prompt=EXPLAIN_PROMPT_PATH.read_text(encoding="utf-8"),
                            context=context,

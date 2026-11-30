@@ -1,0 +1,133 @@
+{
+ "schema_version": "0.1",
+ "plan_id": "compare-all-synthetic_pscl_balanced_v1",
+ "request": {
+  "text": "Check whether the external controls need covariate adjustment, run every borrowing method that is available for this dataset against the no-borrowing and full-pooling anchors, and compare the results. Explain which methods agree, which differ and why, and what the covariate assessment means for them.",
+  "received_at": "2026-11-29T22:24:10"
+ },
+ "dataset_ref": {
+  "dataset_id": "synthetic_pscl_balanced_v1",
+  "data_hash": "sha256:c65a7fb7a1fd0435a33bfc03faf9287c2128e60cf55a4ca90cc9fb8d90fb8070"
+ },
+ "estimand": {
+  "quantities": [
+   "p_control",
+   "p_treatment",
+   "risk_difference"
+  ],
+  "treatment_prior": {
+   "dist": "beta",
+   "a": 1,
+   "b": 1
+  },
+  "control_vague_prior": {
+   "dist": "beta",
+   "a": 1,
+   "b": 1
+  },
+  "clinical_margin": 0.15
+ },
+ "configurations": [
+  {
+   "config_id": "no_borrow",
+   "method_id": "NO_BORROW",
+   "role": "anchor_no_borrowing",
+   "params": {},
+   "label": "No borrowing",
+   "rationale": "Current control data only; reference for every borrowing result."
+  },
+  {
+   "config_id": "full_pool",
+   "method_id": "FULL_POOL",
+   "role": "anchor_full_pooling",
+   "params": {},
+   "label": "Full pooling",
+   "rationale": "Historical controls treated as exchangeable with the current controls (a0 = 1)."
+  },
+  {
+   "config_id": "npp",
+   "method_id": "NPP",
+   "role": "comparator",
+   "params": {
+    "a0_prior": {
+     "dist": "beta",
+     "a": 1,
+     "b": 1
+    }
+   },
+   "label": "Normalized power prior",
+   "rationale": "Random discount, uniform prior on a0; adapts to prior-data conflict."
+  },
+  {
+   "config_id": "sam",
+   "method_id": "SAM",
+   "role": "comparator",
+   "params": {
+    "delta": 0.15,
+    "informative_prior": "pooled_beta"
+   },
+   "label": "SAM prior (delta = 0.15)",
+   "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin. Parameters delta set by the analyst."
+  },
+  {
+   "config_id": "pscl_a40",
+   "method_id": "PSCL",
+   "role": "comparator",
+   "params": {
+    "total_borrow": 40
+   },
+   "label": "PS-integrated composite likelihood (A = 40)",
+   "rationale": "Propensity-score stratified borrowing of a prespecified number of external patients' worth of information (80% of the current control arm). Parameters total_borrow set by the analyst."
+  },
+  {
+   "config_id": "ps_sam",
+   "method_id": "PS_SAM",
+   "role": "comparator",
+   "params": {
+    "delta": 0.15
+   },
+   "label": "PS-SAM prior (delta = 0.15)",
+   "rationale": "Propensity-score-weighted external controls (trim [0.1, 0.9], scaled to their Kish effective sample size) as the informative part of a SAM prior; data-dependent weight from a likelihood-ratio test at the clinical margin. Parameters delta set by the analyst."
+  },
+  {
+   "config_id": "test_then_pool",
+   "method_id": "TEST_THEN_POOL",
+   "role": "comparator",
+   "params": {},
+   "label": "Test-then-pool (alpha = 0.05)",
+   "rationale": "Pools the historical controls only if a test does not reject their equality with the current controls."
+  }
+ ],
+ "decision_rules": [
+  {
+   "name": "superiority",
+   "quantity": "risk_difference",
+   "direction": "greater",
+   "threshold": 0.0,
+   "probability": 0.975
+  }
+ ],
+ "sensitivity": [],
+ "execution": {
+  "seed": 20261020,
+  "n_draws": 20000,
+  "credible_level": 0.95
+ },
+ "status": "confirmed",
+ "missing_specifications": [],
+ "unsupported_requests": [],
+ "review_questions": [
+  "Clinical margin set to 0.15 (platform example value).",
+  "Left out on request: PP_FIXED, RMAP, COMMENSURATE, DISCOUNT_PRIOR."
+ ],
+ "agent": {
+  "backend": "none",
+  "model": "deterministic screening (dynborrow.screening)",
+  "prompt_version": "n/a"
+ },
+ "confirmation": {
+  "confirmed_by": "UI test (Claude)",
+  "confirmed_at": "2026-11-29T22:24:11",
+  "plan_hash": "sha256:e6d5236c296d0e6650e6fca49e5616dfa1555f6230b5301f98142032ef86bb43"
+ }
+}

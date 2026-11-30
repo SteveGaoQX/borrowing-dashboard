@@ -1,0 +1,213 @@
+{
+  "schema_version": "0.1",
+  "config_id": "ps_sam",
+  "method_id": "PS_SAM",
+  "method_version": "1.1",
+  "engine": {
+    "name": "SAMprior",
+    "package": "SAMprior",
+    "package_version": "3.0.0",
+    "function": "PS_prior.beta(Weighting) -> SAM_weight(LRT) -> SAM_prior + RBesT::postmix"
+  },
+  "status": "ok",
+  "estimates": {
+    "p_control": {
+      "mean": 0.342779725443455,
+      "median": 0.342228162922179,
+      "sd": 0.0338058474702968,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": 0.278391341859881,
+        "upper": 0.410254050730415
+      },
+      "basis": "mixture_exact"
+    },
+    "p_treatment": {
+      "mean": 0.5,
+      "median": 0.5,
+      "sd": 0.0492664639082147,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": 0.403643067509507,
+        "upper": 0.596356932490493
+      },
+      "basis": "closed_form"
+    },
+    "risk_difference": {
+      "mean": 0.157208633720429,
+      "median": 0.157627869306294,
+      "sd": 0.0597720005360741,
+      "interval": {
+        "type": "equal_tailed_credible",
+        "level": 0.95,
+        "lower": 0.0393664732438422,
+        "upper": 0.273956368613984
+      },
+      "basis": "monte_carlo"
+    }
+  },
+  "decision_probabilities": [
+    {
+      "name": "superiority",
+      "quantity": "risk_difference",
+      "direction": "greater",
+      "threshold": 0,
+      "posterior_probability": 0.99565
+    }
+  ],
+  "borrowing": {
+    "prior_ess": [
+      {
+        "value": 132.99586918344,
+        "definition": "elir"
+      },
+      {
+        "value": 21.7403705011768,
+        "definition": "moment"
+      },
+      {
+        "value": 151.808735248527,
+        "definition": "morita"
+      }
+    ],
+    "weight": {
+      "value": 0.917076073787621,
+      "definition": "sam_data_dependent_weight",
+      "note": "w = 1/(1+R), R = 0.09042 from SAMprior's LRT on the 50 current-control records with theta_h = 0.343595 (mean of the PS-weighted prior) and delta = 0.15 (plan); this weight depends on the current data"
+    },
+    "conflict_diagnostics": {
+      "likelihood_ratio_R": 0.0904220801115168,
+      "theta_h": 0.343594502551727,
+      "delta": 0.15,
+      "delta_source": "plan",
+      "method": "LRT",
+      "prior_odds": 1,
+      "informative_prior": "PS-weighted external Beta(53.5654, 102.332) (Kish n* = 155.9 of 157 retained external controls)",
+      "nf_prior": "Beta(1, 1)",
+      "nf_prior_source": "the plan's control_vague_prior",
+      "kish_ess": 155.89705494401,
+      "posterior_informative_weight": 0.983068982342983
+    },
+    "ps_diagnostics": {
+      "ps_model": "logistic regression of current-control membership on x1, x2, x3, x4, main effects (SAMprior PS_prior, MatchIt 4.8.1 distance 'glm'), fitted on 50 current controls and 300 external controls; current treated rows left out",
+      "trimming": {
+        "range": [0.1, 0.9],
+        "n_external": 300,
+        "n_trimmed": 143,
+        "n_retained": 157,
+        "n_trimmed_below": 143,
+        "n_trimmed_above": 0,
+        "n_current_control_outside": 12,
+        "note": "Only external controls are trimmed; every current control stays in the analysis (SAMprior PS_prior)"
+      },
+      "weighting": {
+        "definition": "ATT odds weights e / (1 - e) of the retained external controls, rescaled to sum to Kish's effective sample size n* = (sum w)^2 / sum w^2 (SAMprior PS_prior, ps.method = Weighting)",
+        "kish_ess": 155.89705494401,
+        "n_retained": 157,
+        "max_rescaled_weight": 1.25587486078533,
+        "weight_ratio_max_min": 1.59762658858335
+      },
+      "informative_prior": {
+        "dist": "beta",
+        "a": 53.5653710427664,
+        "b": 102.331683901244,
+        "note": "Beta(sum w*y, n* - sum w*y) with the rescaled weights w*; SAMprior adds no initial Beta prior"
+      },
+      "smd": {
+        "definition": "(external mean - current-control mean) / sqrt((var_current_control + var_external) / 2), denominator from untrimmed data; after_weighting uses the PS-weighted mean of the retained external controls",
+        "rows": [
+          {
+            "covariate": "x1",
+            "before": 0.106936104662763,
+            "after_trimming": 0.0660568670703032,
+            "after_weighting": -0.0233162644361399
+          },
+          {
+            "covariate": "x2",
+            "before": 0.0509455309358213,
+            "after_trimming": -0.040905798687415,
+            "after_weighting": -0.0384718067351486
+          },
+          {
+            "covariate": "x3",
+            "before": 0.506644810534769,
+            "after_trimming": -0.513780652936666,
+            "after_weighting": -0.513780652936666
+          },
+          {
+            "covariate": "x4",
+            "before": 0.0199322953894656,
+            "after_trimming": -0.0408802491427254,
+            "after_weighting": -0.0479863438269951
+          }
+        ]
+      },
+      "ps_histogram": {
+        "breaks": [0.0634181098058827, 0.0702556990224718, 0.077093288239061, 0.0839308774556501, 0.0907684666722393, 0.0976060558888284, 0.104443645105418, 0.111281234322007, 0.118118823538596, 0.124956412755185, 0.131794001971774, 0.138631591188363, 0.145469180404952, 0.152306769621541, 0.159144358838131, 0.16598194805472, 0.172819537271309, 0.179657126487898, 0.186494715704487, 0.193332304921076, 0.200169894137665, 0.207007483354255, 0.213845072570844, 0.220682661787433, 0.227520251004022, 0.234357840220611],
+        "current_control": [0, 5, 6, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 6, 7, 9, 6, 4, 1, 2, 0],
+        "external_retained": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 15, 21, 35, 25, 30, 14, 7, 1, 3],
+        "external_trimmed": [11, 61, 49, 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "trim": [0.1, 0.9]
+      },
+      "thresholds": {
+        "abs_smd": 0.1,
+        "trimmed_fraction": 0.2
+      }
+    },
+    "prior_description": "PS-SAM prior: PS-weighted external Beta(53.5654, 102.332) (Kish n* = 155.9 of 157 retained external controls) mixed with Beta(1, 1), data-dependent weight 0.9171",
+    "control_prior_mixture": [
+      {
+        "weight": 0.917076073787621,
+        "a": 53.5653710427664,
+        "b": 102.331683901244,
+        "component": "ps_informative_1"
+      },
+      {
+        "weight": 0.0829239262123794,
+        "a": 1,
+        "b": 1,
+        "component": "vague"
+      }
+    ],
+    "comparison": {
+      "effective_control_prior_definition": "the Beta mixture the method applies to the current control data after any data-dependent weight or exponent is set (see control_prior_mixture); plug-in at the posterior mean a0 for NPP engines",
+      "historical_n_total": 300,
+      "prior_predictive": {
+        "x_control": 17,
+        "n_control": 50,
+        "expected_x": 17.8282130240669,
+        "p_lower": 0.52612726005776,
+        "p_upper": 0.569907093602256,
+        "p_two_sided": 1,
+        "definition": "Box (1980) prior-predictive tail probabilities of the observed current control count under the effective control prior; two-sided = min(1, 2 * min(lower, upper))"
+      },
+      "ess_definition": "ELIR effective sample size (Neuenschwander et al. 2020) of the effective control prior, binomial likelihood; RBesT::ess(method = 'elir')",
+      "prior_ess_elir": 132.99586918344,
+      "vague_prior_ess_elir": 0,
+      "full_pooling_ess_elir": 301.999999999716,
+      "borrowed_ess": 132.99586918344,
+      "borrowed_fraction": 0.440383672793262
+    }
+  },
+  "warnings": ["143 of 300 external controls trimmed (propensity score outside [0.1, 0.9]); the informative prior uses the other 157", "poor overlap: 48% of external controls trimmed (heuristic threshold 20%)", "residual imbalance after PS weighting: x3 -0.51 (|SMD| > 0.1)"],
+  "provenance": {
+    "data_hash": "sha256:c65a7fb7a1fd0435a33bfc03faf9287c2128e60cf55a4ca90cc9fb8d90fb8070",
+    "config_hash": "sha256:0b9e3bd1f701438658adc8687761869c7867889b0b328ec039b97d4861031b5f",
+    "seed": 20261020,
+    "n_draws": 20000,
+    "r_version": "R version 4.5.1 (2025-06-13)",
+    "package_versions": {
+      "RBesT": "1.12.0",
+      "BayesPPD": "1.1.3",
+      "NPP": "0.7.0",
+      "SAMprior": "3.0.0",
+      "psrwe": "3.2.2",
+      "rstan": "2.32.7"
+    },
+    "timestamp": "2026-11-29T22:24:18-0500",
+    "runtime_s": 1.30979585647583,
+    "mc_se_mean_risk_difference": 0.000422651869041439
+  }
+}

@@ -1,14 +1,16 @@
 """Studio dashboard rules (src/dynborrow/app/studio_support.py) and the analyst's decision cut-off in compare-all plans."""
 import json
 import math
+from pathlib import Path
 
 import pytest
 
 from dynborrow import EXAMPLES_DIR
 from dynborrow.agent.explain import Quotable
+from dynborrow.app import studio_results as SR
 from dynborrow.app import studio_support as S
 from dynborrow.register import MethodRegister
-from dynborrow.screening import assess_covariates, comparison_plan
+from dynborrow.screening import assess_covariates, comparison_plan, comparison_table
 
 R = MethodRegister()
 
@@ -795,3 +797,158 @@ def test_data_check_figures_build_for_every_example():
             assert len(studio.overlap_fig(cov).data) == 2
         oc = S.outcome_check(ds)
         assert oc and len(oc["tiles"]) == 3 and len(oc["headline"].split()) <= 20
+
+
+# ---------------------------------------------------------------------------------------------- results by the plan's rule
+
+FIX = Path(__file__).parent / "fixtures" / "studio_run_pscl_balanced"     # a Studio run of synthetic_pscl_balanced_v1, 2026-11-29
+
+
+def _fixture_run():
+    plan = json.loads((FIX / "plan.json").read_text())
+    results = [json.loads((FIX / f"{c['config_id']}.result.json").read_text()) for c in plan["configurations"]]
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    rows = comparison_table(results, plan, ds, R)
+    v = S.verdicts(rows, results, plan, alpha=0.025)
+    chk = SR.run_checks(S.covariate_check(ds, d), S.outcome_check(ds), rows, results, R)
+    return plan, results, rows, v, chk
+
+
+def test_acceptance_numbers_of_the_checklist():
+    """implementation_checklist.md (2026-11-29), synthetic_pscl_balanced_v1 with NPP, SAM (δ 0.15), test-then-pool, PSCL,
+    PS-SAM and the two benchmarks."""
+    plan, results, rows, v, chk = _fixture_run()
+    st = {c["key"]: c for c in chk["checks"]}
+    assert st["covariates"]["status"] == "Attention" and "x3" in st["covariates"]["line"] and "0.49" in st["covariates"]["line"]
+    assert st["balance"]["status"] == "Fail" and "0.51" in st["balance"]["line"] and "0.11" in st["balance"]["line"]
+    assert st["overlap"]["status"] == "Attention" and "143 of 300" in st["overlap"]["line"] and "48%" in st["overlap"]["line"]
+    assert st["convergence"]["status"] == "Not applicable" and st["type1"]["status"] == "Not run"
+    assert st["control_outcome"]["status"] == "Info"
+    assert chk["failed"] == {"pscl_a40": ["balance"], "ps_sam": ["balance"]}
+    sam = SR.rule_outcome("sam", v, chk["failed"])
+    assert sam["key"] == "not_met" and round(sam["verdict"]["value"], 3) == 0.964
+    assert SR.headline(sam, "SAM (δ 0.15)") == "Primary analysis SAM (δ 0.15) does not meet the decision rule: no claim of benefit."
+    line = SR.sensitivity_line("sam", rows, v, chk["failed"], R)
+    assert line == ("Sensitivity analyses: 2 of 4 meet the rule (PSCL, PS-SAM, each with a failed check). "
+                    "No borrowing does not meet it (0.967).")
+    for prim in ("ps_sam", "pscl_a40"):          # met, but a failed check on the primary's own row: discuss
+        assert SR.rule_outcome(prim, v, chk["failed"])["key"] == "discuss"
+    for prim in ("npp", "test_then_pool"):
+        assert SR.rule_outcome(prim, v, chk["failed"])["key"] == "not_met"
+    cards = SR.scorecard(rows, v, "sam", chk["failed"], plan, R)
+    assert [c["role"] for c in cards] == ["Primary"] + ["Sensitivity"] * 4 + ["Benchmark"] * 2
+    assert [c["config_id"] for c in cards][1:5] == ["npp", "pscl_a40", "ps_sam", "test_then_pool"]      # plan order
+    by = {c["config_id"]: c for c in cards}
+    assert by["ps_sam"]["tag"] == "met · check failed" and by["pscl_a40"]["warn"] == ["balance"]
+    assert by["pscl_a40"]["ess"] is None and by["test_then_pool"]["ess"] is None       # frequentist: no prior ESS
+    assert by["sam"]["name"] == "SAM (δ 0.15)" and by["pscl_a40"]["name"] == "PSCL (40 patients)"
+
+
+def test_rule_table_branches_and_frequentist_primary():
+    rows = [{"config_id": "a", "status": "ok", "kind": "probability", "value": 0.99, "meets": True},
+            {"config_id": "b", "status": "ok", "kind": "p_value", "value": 0.01, "meets": True},
+            {"config_id": "c", "status": "ok", "kind": "probability", "value": 0.5, "meets": False},
+            {"config_id": "d", "status": "failed", "kind": None, "value": None, "meets": None},
+            {"config_id": "e", "status": "ok", "kind": None, "value": None, "meets": None}]
+    assert SR.rule_outcome("a", rows, {})["key"] == "holds"
+    assert SR.rule_outcome("b", rows, {})["key"] == "holds"                       # a frequentist primary analysis
+    assert SR.rule_outcome("a", rows, {"a": ["convergence"]})["key"] == "discuss"
+    assert SR.rule_outcome("a", rows, {"z": ["balance"]})["key"] == "holds"       # a failed check elsewhere changes nothing
+    assert SR.rule_outcome("c", rows, {"c": ["balance"]})["key"] == "not_met"
+    assert SR.rule_outcome("d", rows, {})["key"] == "no_result" and SR.rule_outcome("e", rows, {})["key"] == "no_result"
+    assert "failed: no conclusion" in SR.headline(SR.rule_outcome("d", rows, {}), "X")
+    assert "could not be judged" in SR.headline(SR.rule_outcome("e", rows, {}), "X")
+    assert SR.rule_outcome(None, rows, {})["key"] == "no_result"
+
+
+def _mcmc_result(cid, rhat=None, div=0, warnings=()):
+    b = {"conflict_diagnostics": {}}
+    if rhat is not None:
+        b["conflict_diagnostics"].update(max_rhat=rhat, divergent_transitions=div)
+    return {"config_id": cid, "method_id": "COMMENSURATE", "status": "ok", "warnings": list(warnings), "borrowing": b,
+            "estimates": {"p_control": {"basis": "mcmc"}}}
+
+
+def test_check_thresholds():
+    rows = [{"config_id": c, "method_id": "COMMENSURATE", "status": "ok"} for c in ("a", "b", "c", "d")]
+    ok = SR.run_checks(None, None, rows[:1], [_mcmc_result("a", rhat=1.005)])
+    st = {c["key"]: c["status"] for c in ok["checks"]}
+    assert st["convergence"] == "Pass" and st["covariates"] == "Not applicable" and st["type1"] == "Not run"
+    assert st["balance"] == st["overlap"] == "Not applicable"
+    bad = SR.run_checks(None, None, rows, [_mcmc_result("a", rhat=1.02), _mcmc_result("b", rhat=1.0, div=3),
+                                          _mcmc_result("c", rhat=1.0, warnings=["max Rhat 1.080 > 1.05"]), _mcmc_result("d")])
+    assert {c["key"]: c["status"] for c in bad["checks"]}["convergence"] == "Fail"
+    assert set(bad["failed"]) == {"a", "b", "c"} and bad["attention"] == {"d": ["convergence"]}    # no R-hat reported: a look
+    assert bad["checks"][0]["key"] == "convergence"                                                  # problems first
+    # PS methods: balance limit, trimmed share, PSCL strata
+    ps = {"thresholds": {"abs_smd": 0.1, "trimmed_fraction": 0.2, "stratum_overlap": 0.5, "min_external_per_stratum": 10},
+          "smd": {"rows": [{"covariate": "x", "after_weighting": 0.1}]}, "trimming": {"n_external": 100, "n_trimmed": 20},
+          "strata": [{"stratum": 1, "n_external": 30, "overlap": 0.6}, {"stratum": 2, "n_external": 9, "overlap": 0.9}]}
+    res = [{"config_id": "p", "method_id": "PSCL", "status": "ok", "borrowing": {"ps_diagnostics": ps}, "estimates": {}}]
+    out = SR.run_checks(None, None, [{"config_id": "p", "method_id": "PSCL", "status": "ok"}], res)
+    st = {c["key"]: c for c in out["checks"]}
+    assert st["balance"]["status"] == "Pass"                        # exactly at the limit
+    assert st["overlap"]["status"] == "Attention" and "fewer than 10" in st["overlap"]["line"]   # 20/100 is not above 20%
+    ps["smd"]["rows"][0]["after_weighting"] = -0.12; ps["strata"][1]["n_external"] = 12; ps["strata"][0]["overlap"] = 0.4
+    out = SR.run_checks(None, None, [{"config_id": "p", "method_id": "PSCL", "status": "ok"}], res)
+    st = {c["key"]: c for c in out["checks"]}
+    assert st["balance"]["status"] == "Fail" and out["failed"] == {"p": ["balance"]}
+    assert st["overlap"]["status"] == "Attention" and "low overlap in stratum 1" in st["overlap"]["line"]
+
+
+def test_validation_words_from_the_review_table():
+    w = SR.validation_words
+    assert w("validated (check)") == ("Checked", None)
+    assert w("validated (check + package)") == ("Checked + authors' package", None)
+    assert w("validated (package)") == ("Authors' package", None)
+    assert w("validated (check), MAP part only") == ("Checked", "MAP part only")
+    assert w("used, unchecked") == ("Used, not checked", None) and w("used, flagged") == ("Used, flagged", None)
+    assert w("defect found in the WOW copy") == ("Defect found", "in the WOW copy")
+    assert w("not run") == (None, None) and w("no code") == (None, None)
+    assert w("partially validated")[0] == "Partly checked"
+    v = SR.validation("SAM", "binary", R)
+    assert v["label"] == "Checked + authors' package" and v["phrase"] == "validated (check + package)"
+    assert SR.validation("SURV_EXNEX", "survival", R)["label"] == "Checked"      # through its review_row (A7)
+    assert SR.validation("NO_BORROW", "binary", R) is None
+
+
+def test_decision_record_is_append_only_and_deviations_need_a_reason(tmp_path):
+    e1 = SR.decision_entry(rule_key="not_met", adopted_key="not_met", recorder="A", now="2026-11-29T22:00:00-05:00")
+    assert e1["deviation_from_plan"] is False
+    with pytest.raises(ValueError, match="deviation"):
+        SR.decision_entry(rule_key="not_met", adopted_key="holds", recorder="A")
+    with pytest.raises(ValueError, match="name"):
+        SR.decision_entry(rule_key="not_met", adopted_key="not_met", recorder=" ")
+    e2 = SR.decision_entry(rule_key="not_met", adopted_key="holds", recorder="B", reason="r")
+    assert e2["deviation_from_plan"] is True and e2["adopted_conclusion"]["words"] == "Conclusion holds"
+    SR.append_decision(tmp_path, e1)
+    all_ = SR.append_decision(tmp_path, e2)
+    assert SR.load_decisions(tmp_path) == all_ == [e1, e2]
+    assert json.loads((tmp_path / SR.DECISION_FILE).read_text())["entries"][0] == e1      # the first entry is unchanged
+
+
+def test_r_call_is_cut_from_the_script():
+    script, blocks = SR.r_script("/runs/x", ["no_borrow", "sam"])
+    assert all(b in script for b in blocks.values())
+    assert 'read_json_file(file.path(run_dir, "sam.envelope.json"))' in blocks["sam"] and "run_configuration(env, dataset)" in blocks["sam"]
+    assert "res$estimates$mean_difference" in script and "rmst_difference" in script
+
+
+def test_method_appendix_is_a_word_document():
+    import io
+    import zipfile
+
+    from dynborrow.app.studio_report import method_appendix
+    plan, results, rows, v, chk = _fixture_run()
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    cfg = next(c for c in plan["configurations"] if c["config_id"] == "sam")
+    rule = SR.rule_record(cfg, plan, 0.025, "tester", R)
+    out = SR.rule_outcome("sam", v, chk["failed"])
+    cards = SR.scorecard(rows, v, "sam", chk["failed"], plan, R)
+    data = method_appendix(dataset=ds, label="x", check={"cov": S.covariate_check(ds, d), "outcome": S.outcome_check(ds)}, plan=plan,
+                           rule=rule, outcome=out, checks=chk["checks"], cards=cards, results=results,
+                           decisions=[SR.decision_entry(rule_key="not_met", adopted_key="not_met", recorder="tester")],
+                           run_id="r1", register=R)
+    xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode()
+    assert "Primary analysis: SAM (δ 0.15)" in xml and "Balance after adjustment" in xml and "Decision record" in xml
+    assert rule["plan_hash"].startswith("sha256:") and rule["primary"]["config_id"] == "sam"

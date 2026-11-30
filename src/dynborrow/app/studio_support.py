@@ -858,6 +858,10 @@ Answer the analyst's message in plain words, briefly (at most about 120 words), 
 - Asked which method to report: say that the primary analysis should be the one the analysis plan prespecified, with
   its settings; if the context does not say which one that is, say so and ask. Do not pick a method because of its
   result. You may describe what each method assumes and how the results differ.
+- When the context has `primary_analysis`, the analyst fixed it before the run, and the conclusion is the one in
+  `conclusion_by_rule` (the plan's rule table). Never say or imply anything that contradicts it: a sensitivity analysis
+  that meets the decision rule does not make the trial a success when the primary analysis does not; a failed check on
+  the primary analysis means "discuss before reporting". `checks` lists the six checks and their status.
 - A value marked "prefilled example" was not chosen by the analyst: say so when it matters (a clinically significant
   difference δ, a fixed discount, a borrowing amount must come from the protocol). δ is a difference in the control
   arm, not a non-inferiority margin.

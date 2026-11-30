@@ -251,8 +251,9 @@ class WorkflowSession:
             self.graph.update_state(self.config, self.state, as_node="execute")
         self._launch(run)
 
-    def explain(self, *, background=False):
-        """Retry explanation on an existing run without repeating the engines."""
+    def explain(self, *, background=False, extra_context: dict | None = None):
+        """Retry explanation on an existing run without repeating the engines. `extra_context` adds keys to what the
+        explanation reads (the Studio passes the primary analysis fixed before the run and the rule's conclusion)."""
         def run():
             if not self.plan or not self.record or not any(r["status"] == "ok" for r in self.record.results):
                 raise RuntimeError("Nothing to explain: at least one configuration must have run successfully")
@@ -260,7 +261,7 @@ class WorkflowSession:
             self.explain_state = {"status": "running", "error": None}
             self.graph.update_state(self.config, {"status": "executed", "error": None,
                 "explanation": None, "explanation_attempts": 0, "feedback": None,
-                "previous_output": None}, as_node="execute")
+                "previous_output": None, "explain_context": extra_context}, as_node="execute")
             self._drive(None)
             return self.explanation
         return self._launch(run, background=background, activity="Explaining results")

@@ -35,10 +35,11 @@ from ..param_guide import parameter_guide
 from ..register import MethodRegister
 from ..schemas import check_dataset
 from ..screening import ANCHORS, assess_covariates, comparison_plan, prior_ess_note, prior_ess_unit
+from . import studio_results as SR
 from . import studio_support as S
 from .studio_theme import STUDIO_CSS, STUDIO_JS
 from .theme import FONTS, METHOD_COLORS
-from .views import QUANTITY_LABELS, _decimals, _style, means_fig, ps_hist_fig, rates_fig, reproduce_r_script, results_table, smd_fig
+from .views import QUANTITY_LABELS, _decimals, _style, means_fig, ps_hist_fig, rates_fig, results_table, smd_fig
 
 REGISTER = MethodRegister()
 DATASETS = {p.stem: p for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json"))}
@@ -348,6 +349,7 @@ app_ui = ui.page_fluid(
             ui.nav_panel("workspace",
                          ui.div(ui.div(ui.output_ui("method_panel", fill=True), class_="ws-left"),
                                 ui.div(ui.div(ui.output_ui("setup_bar"), ui.output_ui("stale_banner"), ui.output_ui("main_view"),
+                                              ui.output_ui("decision_card"),
                                               class_="ws-main-inner"), class_="ws-main"),
                                 class_="workspace"),
                          value="workspace"),
@@ -382,6 +384,8 @@ def server(input, output, session):
     nav_req = reactive.Value(None)        # the latest move, sent to the browser so that Back can undo it
     dir_src = reactive.Value(None)        # who set the outcome's direction for uploaded data: {"by", "reason", ...}
     check = reactive.Value({})            # the data check shown after a load: {"cov", "outcome", "cov_error", "outcome_error"}
+    primary = reactive.Value(None)        # the primary analysis (a selected borrowing method), required before a run
+    ver_dec = reactive.Value(0)           # the decision record of the shown run changed
 
     # plain objects shared with the worker threads; the poller below moves their changes into the page
     RUN: dict = {"session": None}
@@ -506,6 +510,17 @@ def server(input, output, session):
                    verdicts=S.verdicts(rows, s.record.results, s.plan, alpha=RUN.get("alpha")))
         RUN["readout"] = S.readout(rows, RUN["verdicts"], s.plan, REGISTER)
         RUN["summary"] = S.summary_lines(rows, RUN["verdicts"], s.plan, s.record.results, REGISTER)
+        with reactive.isolate():
+            ck = check() or {}
+        RUN["checks"] = SR.run_checks(ck.get("cov"), ck.get("outcome"), rows, s.record.results, REGISTER)
+        RUN["outcome"] = SR.rule_outcome(RUN.get("primary"), RUN["verdicts"], RUN["checks"]["failed"])
+        RUN["cards"] = SR.scorecard(rows, RUN["verdicts"], RUN.get("primary"), RUN["checks"]["failed"], s.plan, REGISTER)
+        try:     # the primary analysis and the rule table approved with the plan, kept with the run
+            run_dir = STUDIO_RUNS / s.record.run_id
+            (run_dir / "studio_rule.json").write_text(json.dumps(RUN.get("rule") or {}, indent=2, ensure_ascii=False))
+            RUN["rule_sha256"] = SR.file_sha256(run_dir / "studio_rule.json")
+        except OSError as e:
+            note(f"The rule file could not be written: {e}")
         failed = [r["config_id"] for r in s.record.results if r.get("status") != "ok"]
         with reactive.isolate():
             if view() == "compare":
@@ -532,7 +547,7 @@ def server(input, output, session):
         avail = list(dict.fromkeys(c["method_id"] for c in plan["configurations"] if c["method_id"] not in ANCHORS))
         vals, vsrc = S.initial_values(plan, d)     # an unset value (None) keeps its field; the method's default applies
         m = q["default"] if q else None
-        ds.set(d); ds_dir.set(directory); ds_label.set(label); question.set(q); mode.set(m); dir_src.set(None)
+        ds.set(d); ds_dir.set(directory); ds_label.set(label); question.set(q); mode.set(m); dir_src.set(None); primary.set(None)
         base_plan.set(plan); available.set(avail); values.set(vals); values_src.set(vsrc); value_errors.set({})
         ck = {}
         for key, fn in (("cov", lambda: S.covariate_check(d, directory)), ("outcome", lambda: S.outcome_check(d))):
@@ -817,6 +832,20 @@ def server(input, output, session):
         selected.set(list(listed()) if what == "all" else list(suggested()) if what == "suggested" else [])
 
     @reactive.effect
+    @reactive.event(input.set_primary)
+    def _set_primary():
+        mid = input.set_primary()
+        if mid in listed() and mid in selected() and mid not in ANCHORS:
+            primary.set(mid)
+
+    @reactive.effect
+    def _primary_still_selected():
+        """The primary analysis must stay one of the selected methods; deselecting it (or other data) clears it."""
+        p = primary()
+        if p is not None and (ds() is None or p not in selected() or p not in listed()):
+            primary.set(None)
+
+    @reactive.effect
     @reactive.event(input.cov_mode)
     def _mode():
         m = input.cov_mode()
@@ -903,7 +932,7 @@ def server(input, output, session):
         return list(ANCHORS) + [m for m in listed() if m in selected()]
 
     def current_signature() -> str:
-        return S.run_signature([m for m in listed() if m in selected()], values(), cutoff(), mode(), alpha())
+        return S.run_signature([m for m in listed() if m in selected()], values(), cutoff(), mode(), alpha()) + f"|primary={primary()}"
 
     def plan_with_cutoff() -> dict:
         p = dict(base_plan() or {})
@@ -949,6 +978,9 @@ def server(input, output, session):
         if bad:
             ui.notification_show("Fix the value of " + ", ".join(S.method_name(m) for m in bad) + " first.", type="warning", duration=6)
             return
+        if primary() not in chosen:      # the conclusion follows a primary analysis fixed before the run
+            ui.notification_show("Choose the primary analysis on the plan first.", type="warning", duration=6)
+            return
         try:   # draft the exact plan that will run, so the analyst approves what executes
             s = RunSession(d, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=4)
             s.compare_all(S.run_options(available(), chosen, values(), cutoff()))
@@ -957,9 +989,13 @@ def server(input, output, session):
         except Exception as e:
             ui.notification_show(f"Plan not prepared: {e}", type="error", duration=12)
             return
-        PENDING.clear(); PENDING.update(session=s, sig=current_signature(), chosen=chosen, alpha=alpha(), values=dict(values()),
-                                        values_src=dict(values_src()))
         plan = s.plan
+        prim_cfg = next((c for c in plan["configurations"] if c["method_id"] == primary()), None)
+        if prim_cfg is None:
+            ui.notification_show("The primary analysis is not in the drafted plan; choose it again.", type="error", duration=10)
+            return
+        PENDING.clear(); PENDING.update(session=s, sig=current_signature(), chosen=chosen, alpha=alpha(), values=dict(values()),
+                                        values_src=dict(values_src()), primary=prim_cfg)
         ep = d["endpoint"]
         eq = next((r["quantity"] for r in plan.get("decision_rules", [])), None)
         prob = next((r["probability"] for r in plan.get("decision_rules", []) if r.get("probability") is not None), cutoff())
@@ -975,9 +1011,14 @@ def server(input, output, session):
                  ("Covariates", ({"adjust": "adjusted methods only", "ignore": "unadjusted methods only", "both": "adjusted and unadjusted methods"}.get(mode(), "")
                                  + (f"; propensity score on {', '.join(question()['covariates'])} (main effects), fitted on the control arms"
                                     if question() and mode() != "ignore" else "")) if question() else "none recorded in the data"),
-                 ("Decision", f"Bayesian: P(benefit) > {prob:g}. Frequentist: one-sided p < {alpha():g}.")]
+                 ("Decision", f"Bayesian: P(benefit) > {prob:g}. Frequentist: one-sided p < {alpha():g}."),
+                 ("Primary", SR.primary_label(prim_cfg["method_id"], prim_cfg.get("params"), REGISTER)
+                  + "; every other method is a sensitivity analysis")]
         ui.modal_show(ui.modal(
             ui.tags.table(*[ui.tags.tr(ui.tags.td(k, class_="k"), ui.tags.td(v)) for k, v in facts], class_="spec"),
+            ui.div("Conclusion rules, fixed with this plan", class_="kick", style="margin-top:14px"),
+            ui.tags.table(*[ui.tags.tr(ui.tags.td(w), ui.tags.td(ui.tags.b(c))) for _, w, c in SR.RULE_TABLE],
+                          class_="spec rules"),
             ui.div(f"{len(plan['configurations'])} analyses", class_="kick", style="margin-top:14px"),
             ui.tags.ul(*spec_rows(plan), class_="confirm-list"),
             ui.p(f"Usually about {secs} seconds; analyses run side by side" + (", and those marked 'cluster' run on Rockfish and may wait in its queue." if remote else "."),
@@ -1000,7 +1041,9 @@ def server(input, output, session):
         try:
             RUN.clear()
             RUN.update(session=s, sig=PENDING.get("sig"), started=time.time(), finished=None, error=None, chosen=PENDING.get("chosen"),
-                       alpha=PENDING.get("alpha"), values=PENDING.get("values"), values_src=PENDING.get("values_src"))
+                       alpha=PENDING.get("alpha"), values=PENDING.get("values"), values_src=PENDING.get("values_src"),
+                       primary=PENDING["primary"]["config_id"],
+                       rule=SR.rule_record(PENDING["primary"], s.plan, PENDING.get("alpha"), name, REGISTER))
             EXP.clear(); EXP["session"] = None
             s.confirm_and_run(name, background=True)
         except Exception as e:
@@ -1021,7 +1064,7 @@ def server(input, output, session):
             adapter = make_adapter(provider(), model=model_name() or None)
             e = WorkflowSession(ds(), adapter, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=1)
             e.load_run(RUN["plan"], RUN["record"])
-            e.explain(background=True)
+            e.explain(background=True, extra_context=rule_context() or None)
         except Exception as ex:
             EXP.clear(); EXP.update(session=None, status="failed", error=str(ex))
             bump(ver_exp)
@@ -1052,7 +1095,7 @@ def server(input, output, session):
         if rec is None:
             yield ""
             return
-        yield reproduce_r_script(str(STUDIO_RUNS / rec.run_id), [r["config_id"] for r in rec.results])
+        yield SR.r_script(str(STUDIO_RUNS / rec.run_id), [r["config_id"] for r in rec.results])[0]
 
     @render.download(filename=lambda: f"{RUN['record'].run_id}_analysis_package.zip" if RUN.get("record") else "analysis_package.zip")
     def dl_zip():
@@ -1072,16 +1115,22 @@ def server(input, output, session):
                 if f.is_file() and not f.name.endswith(".stderr.log"):
                     z.write(f, f"{rec.run_id}/{f.relative_to(run_dir)}")
             z.writestr(f"{rec.run_id}/results.csv", results_table(rec.results, _ep()).to_csv(index=False))
-            z.writestr(f"{rec.run_id}/plan_and_record.json",
-                       json.dumps({"plan": RUN.get("plan"), "record": rec.to_dict(), "comparison": RUN.get("rows"),
-                                   "frequentist_level": RUN.get("alpha")}, indent=2, default=str))
-            z.writestr(f"{rec.run_id}/reproduce.R", reproduce_r_script(".", [r["config_id"] for r in rec.results]))
+            z.writestr(f"{rec.run_id}/plan_and_record.json", json.dumps(record_bundle(), indent=2, default=str))
+            z.writestr(f"{rec.run_id}/reproduce.R", SR.r_script(".", [r["config_id"] for r in rec.results])[0])
+            try:
+                z.writestr(f"{rec.run_id}/method_appendix.docx", appendix_bytes())
+            except Exception as e:  # noqa: BLE001 - the package is still useful without the appendix
+                z.writestr(f"{rec.run_id}/method_appendix_error.txt", f"The method appendix could not be written: {type(e).__name__}: {e}\n")
             z.writestr(f"{rec.run_id}/README.txt",
                        "Borrowing Studio analysis package\n\n"
                        f"Run {rec.run_id}, approved by {(RUN.get('plan') or {}).get('confirmation', {}).get('confirmed_by', '')}.\n"
                        "dataset.json and plan.json are the inputs; <config>.envelope.json is what each engine received and\n"
                        "<config>.result.json what it returned (<config>.rockfish/result.json for an analysis run on the\n"
                        "cluster); record.json has package versions, seeds and hashes.\n"
+                       "studio_rule.json is the primary analysis and the conclusion rules approved with the plan;\n"
+                       "decision_log.json the decisions recorded after the run (append-only); method_appendix.docx an\n"
+                       "editable method appendix (data, primary analysis and rules, methods and settings, checks, results,\n"
+                       "decisions).\n"
                        "To re-run: set BORROWENGINES_ROOT to the engines/ folder of the borrowing-dashboard repository\n"
                        "(its renv library pins the R packages), then run `Rscript reproduce.R` inside this folder.\n"
                        "Patient-level data, if any, are included only as the files the run itself read.\n")
@@ -1093,10 +1142,48 @@ def server(input, output, session):
         if rec is None:
             yield "{}"
             return
-        yield json.dumps({"plan": RUN.get("plan"), "record": rec.to_dict(), "comparison": RUN.get("rows"),
-                          "frequentist_level": RUN.get("alpha")}, indent=2, default=str)   # as in the ZIP's plan_and_record.json
+        yield json.dumps(record_bundle(), indent=2, default=str)   # as in the ZIP's plan_and_record.json
+
+    def record_bundle() -> dict:
+        rec = RUN["record"]
+        return {"plan": RUN.get("plan"), "record": rec.to_dict(), "comparison": RUN.get("rows"), "frequentist_level": RUN.get("alpha"),
+                "primary_and_rules": RUN.get("rule"), "conclusion_by_rule": (RUN.get("outcome") or {}).get("key"),
+                "checks": [{k: c[k] for k in ("name", "status", "line", "items")} for c in (RUN.get("checks") or {}).get("checks", [])],
+                "decisions": SR.load_decisions(STUDIO_RUNS / rec.run_id)}
+
+    def appendix_bytes() -> bytes:
+        from .studio_report import method_appendix
+        rec = RUN["record"]
+        return method_appendix(dataset=ds(), label=ds_label(), check=check(), plan=RUN["plan"], rule=RUN.get("rule"),
+                               outcome=RUN.get("outcome"), checks=(RUN.get("checks") or {}).get("checks", []), cards=RUN.get("cards") or [],
+                               results=rec.results, decisions=SR.load_decisions(STUDIO_RUNS / rec.run_id), run_id=rec.run_id,
+                               register=REGISTER, parameter_rows=_parameter_rows())
+
+    def _parameter_rows() -> dict:
+        try:
+            return {e["config_id"]: [r for r in e["rows"] if r["param"] != "engine"] for e in parameter_guide(RUN["plan"], ds(), REGISTER)}
+        except Exception:  # noqa: BLE001 - the appendix lists the methods without their settings table
+            return {}
 
     # -------------------------------------------------------------------------------- assistant
+    def rule_context() -> dict:
+        """The primary analysis and the rule table's conclusion of the shown run, for the assistant and the explanation."""
+        if not RUN.get("outcome") or not RUN.get("cards"):
+            with reactive.isolate():
+                p = primary()
+            return {"primary_analysis": {"method": S.method_name(p, REGISTER), "status": "chosen for the next run, not run yet"}} if p else {}
+        prim = next((c for c in RUN["cards"] if c["role"] == "Primary"), None)
+        out = RUN["outcome"]
+        return {"primary_analysis": {"method": prim["full_name"] if prim else None, "label": prim["name"] if prim else None,
+                                     "config_id": RUN.get("primary"), "fixed": "before the run, with the plan"},
+                "conclusion_by_rule": SR.headline(out, prim["name"] if prim else "—", [SR.CHECK_NAMES[k].lower() for k in out["failed_checks"]]),
+                "rule_table": [{"when": w, "conclusion": c} for _, w, c in SR.RULE_TABLE],
+                "checks": [{"name": c["name"], "status": c["status"], "detail": c["line"]} for c in RUN["checks"]["checks"]],
+                "on_the_conclusion": ("The primary analysis was fixed before the run. State the conclusion exactly as "
+                                      "conclusion_by_rule gives it, and describe every other borrowing method as a sensitivity "
+                                      "analysis: one that meets the decision rule does not make the trial a success when the "
+                                      "primary analysis does not.")}
+
     def assistant_box():
         if RUN.get("record") is None:
             return None
@@ -1153,6 +1240,7 @@ def server(input, output, session):
                                               "meaning": S.value_hint(m, next(iter(v)), ds())} for m, v in values().items() if v and m in listed()},
                                   decision_rule=S.rule_text(plan_with_cutoff(), ds()), guide=guide_for_assistant(), facts=facts,
                                   history=history + [{"role": "user", "text": text}])
+        ctx.update(rule_context())
         prov, mdl = provider(), model_name()
         avail, vals, allowed = list(ANCHORS) + listed(), {m: {"param": next(iter(v))} for m, v in values().items() if v}, allowed_numbers()
 
@@ -1300,8 +1388,22 @@ def server(input, output, session):
         sug = suggested(); sel = set(selected()); vals = values(); errs = value_errors(); src = values_src()
         base_ids = {r["config_id"] for r in (RUN.get("rows") or []) if not r.get("base_config_id")}
         verdict = {v["method_id"]: v for v in (RUN.get("verdicts") or []) if v["config_id"] in base_ids}
-        caution_of = {c["method_id"] for c in (RUN.get("summary") or {}).get("cautions", [])}
+        mid_of = {r["config_id"]: r["method_id"] for r in (RUN.get("rows") or [])}
+        caution_of = {mid_of.get(c) for c, v in ((RUN.get("checks") or {}).get("failed") or {}).items() if v}  # failed checks
         running = RUN.get("session") is not None and RUN["session"].busy
+        ep = _ep()
+        prim = primary()
+
+        def vchip(mid):
+            """The review table's validation for this endpoint, as a chip; its evidence on hover, or on a tap (phones)."""
+            v = SR.validation(mid, ep, REGISTER)
+            if not v:
+                return None, None
+            label = v["label"] or "—"
+            tip = f"Review table, {ep}: {v['phrase']}." + (f" Evidence: {v['evidence']}" if v["evidence"] else "")
+            chip = ui.span(label.lower() if v["label"] else "not checked", class_="chip vchip", title=tip,
+                           onclick="event.stopPropagation();var n=this.closest('.mtext,li').querySelector('.vnote');if(n)n.classList.toggle('show')")
+            return chip, ui.div(tip, class_="vnote")
         latest = ((RUN["session"].exec_state or {}).get("latest") or {}) if RUN.get("session") is not None else {}
         cfg_of = {c["method_id"]: c["config_id"] for c in (RUN["session"].plan or {}).get("configurations", [])} \
             if RUN.get("session") is not None and RUN["session"].plan else {}
@@ -1317,7 +1419,7 @@ def server(input, output, session):
                 return None
             if v["status"] != "ok":
                 return ui.span("failed", class_="mres fail")
-            warn = ui.span("⚠", class_="mres warnmark", title="see the cautions on its page") if mid in caution_of else None
+            warn = ui.span("⚠", class_="mres warnmark", title="a check failed: see the checks above the results") if mid in caution_of else None
             if v["value"] is None:
                 return warn
             txt = f"P {v['value']:.3f}" if v["kind"] == "probability" else f"p {v['value']:.3f}"
@@ -1334,6 +1436,11 @@ def server(input, output, session):
                 chips.append(ui.span(S.covariate_chip(mid), class_="chip", title=S.adjustment_label(mid)))
             if S.inference_word(mid):
                 chips.append(ui.span(S.inference_word(mid).lower(), class_="chip"))
+            vc, vnote = vchip(mid) if not locked else (None, None)
+            if vc is not None:
+                chips.append(vc)
+            if mid == prim and not locked:
+                chips.insert(0, ui.span("★ primary", class_="chip blue", title="The conclusion follows this analysis"))
             why = sug.get(mid) if mid in sug else None
             warn = S.caution(mid, d)
             head = ui.div(
@@ -1341,7 +1448,7 @@ def server(input, output, session):
                 ui.div(ui.div(S.method_name(mid, REGISTER), class_="mname"),
                        ui.div(why, class_="mwhy") if why else (ui.div(bench.get(mid) or S.method_how(mid), class_="mwhy") if locked else None),
                        ui.div(warn, class_="mwarn") if warn and not locked else None,
-                       ui.div(*chips, result_tag(mid), class_="mmeta"), class_="mtext"),
+                       ui.div(*chips, result_tag(mid), class_="mmeta"), vnote, class_="mtext"),
                 ui.span("›", class_="mopen", title="Open this method", onclick=f"event.stopPropagation();{js_view('open_method', mid)}"),
                 class_="mrow" + (" sel" if on else "") + (" locked" if locked else ""),
                 onclick=None if locked else js("toggle_method", mid))
@@ -1368,6 +1475,13 @@ def server(input, output, session):
         other = [m for m in items if m not in sug]
         hidden = [r for r in REGISTER.compatibility(d) if not r["compatible"] and r["method_id"] not in ANCHORS]
         not_listed = [m for m in available() if m not in items]
+        groups = {"Validation pending": [], "Not implemented": [], "Not for these data": []}
+        for r in hidden:
+            groups[SR.method_status(r, ep) if r.get("status") != "ready" else "Not for these data"].append(r)
+
+        def grey(r, why):
+            vc, vnote = vchip(r["method_id"]) if r.get("status") == "validation_pending" else (None, None)
+            return ui.tags.li(ui.tags.b(S.method_name(r["method_id"], REGISTER)), " ", vc, (": " + why) if why else None, vnote)
         n_run = len(run_ids())
         secs = S.batch_seconds(run_ids(), REGISTER, endpoint=_ep())
         return ui.div(
@@ -1382,16 +1496,85 @@ def server(input, output, session):
                 ui.div("Also available", class_="group-label") if other else None,
                 *[row(m) for m in other],
                 ui.tags.details(ui.tags.summary(f"Not listed here ({len(hidden) + len(not_listed)})"),
-                                ui.tags.ul(*[ui.tags.li(ui.tags.b(S.method_name(m, REGISTER)), ": left out by the covariate choice") for m in not_listed],
-                                           *[ui.tags.li(ui.tags.b(S.method_name(r["method_id"], REGISTER)), ": ", (r["reasons"] or [""])[0][:110]) for r in hidden]),
+                                *[ui.TagList(ui.div(g, class_="hl-group"), ui.tags.ul(*[
+                                    grey(r, None if g != "Not for these data" else (r["reasons"] or [""])[0][:110]) for r in rs]))
+                                  for g, rs in groups.items() if rs],
+                                ui.TagList(ui.div("Left out by the covariate choice", class_="hl-group"),
+                                           ui.tags.ul(*[ui.tags.li(ui.tags.b(S.method_name(m, REGISTER))) for m in not_listed]))
+                                if not_listed else None,
                                 class_="hidden-list") if hidden or not_listed else None,
+                ui.div(f"Validation chips: {SR.CHECKLIST_SOURCE}; hover or tap one for its evidence.", class_="vsource"),
                 class_="ws-left-scroll"),
             ui.div(
                 ui.tags.button("Running…" if running else f"Review and run {n_run} analyses", class_="btn-run",
-                               onclick=js("run_click", time.time()), disabled=running or None),
-                ui.div(f"2 benchmarks + {n_run - len(ANCHORS)} selected · about {secs} s · you see the full plan first", class_="foot-note"),
+                               onclick=js("run_click", time.time()), disabled=running or prim not in sel or None),
+                ui.div(f"2 benchmarks + {n_run - len(ANCHORS)} selected · about {secs} s · you see the full plan first"
+                       if prim in sel else "Choose the primary analysis on the plan first (Make primary).", class_="foot-note"),
                 class_="ws-left-foot"),
             style="display:flex;flex-direction:column;height:100%")
+
+    # -------------------------------------------------------------------------------- the decision record
+    @render.ui
+    def decision_card():
+        """The last card of a finished run: the rule's conclusion, the conclusion adopted (another one is a deviation from
+        the plan and needs a reason), how the sensitivity analyses are read, who records it. Saved entries are appended to
+        decision_log.json in the run folder and never changed. Its own output, so typed text survives the results'
+        re-renders (an explanation arriving, a poll)."""
+        ver_dec(); ver_run()
+        if view() != "compare" or ds() is None:
+            return None
+        rec = RUN.get("record")
+        out = RUN.get("outcome")
+        if rec is None or not out or (RUN.get("session") is not None and RUN["session"].busy):
+            return None
+        entries = SR.load_decisions(STUDIO_RUNS / rec.run_id)
+        with reactive.isolate():
+            who = analyst()
+        prim = next((c for c in RUN.get("cards") or [] if c["role"] == "Primary"), None)
+        rows = [ui.tags.li(
+            ui.div(ui.tags.b(e["adopted_conclusion"]["words"]),
+                   ui.span(" · deviation from the plan", class_="dev") if e.get("deviation_from_plan") else None,
+                   ui.span(f" · {e['recorder']} · {e['time'].replace('T', ' ')[:16]}", class_="src")),
+            ui.div("Reason: " + e["reason"], class_="src") if e.get("reason") else None,
+            ui.div("Sensitivity analyses: " + e["sensitivity_note"], class_="src") if e.get("sensitivity_note") else None)
+            for e in entries]
+        return ui.div(
+            ui.div(ui.tags.h3("Decision record"), ui.span("saved entries are never changed; save a new one to revise", class_="sub"),
+                   class_="card2-h"),
+            ui.div(
+                ui.p(ui.span("By the plan's rule: ", class_="src"), ui.tags.b(SR.CONCLUSIONS[out["key"]]),
+                     f" (primary analysis {prim['name']})" if prim else None, style="margin:0 0 10px"),
+                ui.layout_columns(
+                    ui.input_select("dec_adopted", "Conclusion you adopt", {k: v for k, v in SR.CONCLUSIONS.items()}, selected=out["key"]),
+                    ui.input_text("dec_recorder", "Recorded by", value=who, placeholder="your name"),
+                    col_widths=(6, 6)),
+                ui.input_text_area("dec_reason", "Reason (required when it differs from the rule: a deviation from the plan)", rows=2,
+                                   width="100%"),
+                ui.input_text_area("dec_sens", "How you read the sensitivity analyses (optional)", rows=2, width="100%"),
+                ui.input_action_button("dec_save", "Save to the run record and analysis package", class_="btn2 primary"),
+                ui.tags.ul(*rows, class_="dec-list") if rows else None,
+                class_="card2-b"),
+            class_="card2", id="decision")
+
+    @reactive.effect
+    @reactive.event(input.dec_save)
+    def _dec_save():
+        rec, out = RUN.get("record"), RUN.get("outcome")
+        if rec is None or not out:
+            return
+        run_dir = STUDIO_RUNS / rec.run_id
+        try:
+            entry = SR.decision_entry(rule_key=out["key"], adopted_key=input.dec_adopted(), recorder=input.dec_recorder() or "",
+                                      reason=input.dec_reason() or "", sensitivity_note=input.dec_sens() or "",
+                                      snapshot=SR.results_digest(run_dir, [r["config_id"] for r in rec.results]),
+                                      rule_file_sha256=RUN.get("rule_sha256"))
+            SR.append_decision(run_dir, entry)
+        except (ValueError, RuntimeError, OSError) as e:
+            ui.notification_show(str(e), type="warning", duration=8)
+            return
+        analyst.set(entry["recorder"])
+        bump(ver_dec)
+        ui.notification_show("Saved to the run record (decision_log.json); the analysis package includes it.", duration=6)
 
     # -------------------------------------------------------------------------------- top: setup
     def direction_note():
@@ -1608,17 +1791,22 @@ def server(input, output, session):
         adjusted = [m for m in chosen if S.covariate_chip(m)]
         muted = "color:var(--muted);font-size:.84rem"
 
+        prim = primary()
+
         def item(m):
             g = S.plan_guide(m, d, next(iter((vals.get(m) or {}).values()), None))
             word = S.inference_word(m)
+            on = m == prim
             return ui.tags.li(
-                ui.div(ui.tags.a(S.short_name(m, REGISTER), class_="mlink", title=S.method_name(m, REGISTER),
+                ui.div(ui.tags.button("★ Primary" if on else "Make primary", class_="prim" + (" on" if on else ""),
+                                      onclick=js("set_primary", m), title="The conclusion follows the primary analysis"),
+                       ui.tags.a(S.short_name(m, REGISTER), class_="mlink", title=S.method_name(m, REGISTER),
                                  onclick=js_view("open_method", m)),
                        ui.span(f" · {word}", style="color:var(--muted)") if word else None,
                        " — ", g["does"],
                        ui.span(g["set"], class_="chip", style="margin-left:6px") if g["set"] else None),
                 ui.div(g["note"], style=muted) if g["note"] else None,
-                style="margin:0 0 7px;line-height:1.4")
+                style="margin:0 0 7px;line-height:1.4", class_="prim-on" if on else None)
 
         bench = dict(S.benchmark_lines(d))
         body = [ui.p(ui.tags.b("Benchmarks: "), S.method_name("NO_BORROW", REGISTER), f" ({bench['NO_BORROW'].rstrip('.')}) · ",
@@ -1633,7 +1821,13 @@ def server(input, output, session):
                             class_="group-label", style="margin-left:0"),
                      ui.tags.ul(*[item(m) for m in adjusted])]
         if not chosen:
-            body.append(ui.p("No method selected: the run would show the two benchmarks only.", style=muted + ";margin-top:8px"))
+            body.append(ui.p("No method selected: choose at least one; the primary analysis is one of them.", style=muted + ";margin-top:8px"))
+        elif prim in chosen:
+            body.insert(0, ui.p(ui.tags.b("Primary analysis: "), SR.primary_label(prim, vals.get(prim), REGISTER),
+                                ". The conclusion follows it; the other methods are sensitivity analyses.", class_="prim-line"))
+        else:
+            body.insert(0, ui.p("Choose the primary analysis (Make primary): the conclusion will follow it, and the other "
+                                "methods become sensitivity analyses.", class_="prim-line need"))
         fig, cap = data_figure()
         return ui.TagList(
             ui.div(ui.div(
@@ -1642,7 +1836,8 @@ def server(input, output, session):
                             style="color:var(--ink2);font-size:.9rem;margin:0"),
                        *body, style="min-width:0"),
                 ui.div(ui.tags.button(f"Review and run {len(run_ids())} analyses", class_="btn2 primary",
-                                      onclick=js("run_click", time.time())),
+                                      onclick=js("run_click", time.time()), disabled=None if prim in chosen else True,
+                                      title=None if prim in chosen else "Choose the primary analysis first"),
                        ui.tags.button("Ask which methods suit these data", class_="btn2", onclick="studioAsk('Which methods suit the design of these data, and why?')"),
                        style="display:flex;flex-direction:column;gap:8px;margin-left:auto;flex:none"),
                 class_="ready"), class_="card2"),
@@ -1666,28 +1861,48 @@ def server(input, output, session):
                       ui.div(ui.tags.ul(*items, class_="prog"), class_="card2-b"), class_="card2")
 
     def comparison_view():
+        """The results, led by the plan's own rule: the rule table's sentence for the primary analysis, one line on the
+        sensitivity analyses, three tiles; the six checks; one row per analysis (click a row for how it was computed)."""
         rows = RUN["rows"]; plan = RUN["plan"]
-        base = [r for r in rows if not r.get("base_config_id")]
-        verdict = {v["config_id"]: v for v in RUN["verdicts"]}
-        sm = RUN.get("summary") or {}
+        if not RUN.get("cards"):
+            return ui.div("This run has no primary analysis; run it again from the plan.", class_="callout2 warn")
         cont = rows[0]["control_quantity"] in ("mean_control", "rmst_control") if rows else False
         eq = rows[0]["effect_quantity"] if rows else "risk_difference"
-        unit = prior_ess_unit(rows)
         rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
-        caut = sm.get("cautions") or []
-        hd = S.results_header(rows, RUN["verdicts"], RUN["record"].results, REGISTER)
-        tiles = ui.div(*[ui.div(ui.div(t["label"], class_="l"), ui.div(t["value"], class_="v"),
-                                ui.div(t["sub"], class_="d") if t["sub"] else None, class_="kpi2 " + t["tone"])
-                         for t in hd["tiles"]],
-                       class_="kpis res")
+        cut = rule.get("probability") if rule else None
+        level = S.frequentist_level(RUN.get("alpha"), cut)
+        out, cards, chk = RUN["outcome"], RUN["cards"], RUN["checks"]
+        prim = next((c for c in cards if c["role"] == "Primary"), None)
+        label = prim["name"] if prim else "—"
+        failed_names = [SR.CHECK_NAMES[k].lower() for k in out["failed_checks"]]
+        row_of = {r["config_id"]: r for r in rows if not r.get("base_config_id")}
+
+        def tile(c, title):
+            if c is None:
+                return None
+            r = row_of.get(c["config_id"]) or {}
+            pt, ci = _est(r.get("effect"), cont, signed=True) if c["point"] is not None else ("—", "")
+            ev = (f"P {c['evidence']:.3f}" if c["evidence_kind"] == "probability" else
+                  f"p {c['evidence']:.3f}" if c["evidence_kind"] == "p_value" else None)
+            kind = "CrI" if c["interval_kind"] == "credible" else "CI"
+            sub = " · ".join(x for x in ((f"95% {kind} {ci}" if ci else None), ev, c["tag"]) if x)
+            tone = {"ok": "good", "warn": "warnt", "bad": "no"}.get(c["tone"], "plain")
+            head, _, name = title.partition(" · ")
+            return ui.div(ui.div(head, (" · ", ui.span(name, class_="keep-case")) if name else None, class_="l"),
+                          ui.div(pt, class_="v"), ui.div(sub, class_="d"), class_="kpi2 " + tone)
+
+        nb = next((c for c in cards if c["method_id"] == "NO_BORROW"), None)
+        fp = next((c for c in cards if c["method_id"] == "FULL_POOL"), None)
+        detail = SR._verdict_words(out.get("verdict"), cut, level)
         head = ui.div(
-            ui.div(ui.div(hd["headline"], class_="big"),
-                   ui.div(f"Treatment effect: {QUANTITY_LABELS.get(eq, 'effect')}", class_="rule") if hd["tiles"] else None,
-                   tiles if hd["tiles"] else None,
-                   ui.div(ui.div("Check before reporting", style="font-weight:600;margin-bottom:2px"),
-                          *[ui.div(ui.tags.b(c["name"] + ": "), " ".join(c["items"])) for c in hd["cautions"]],
-                          class_="caut") if hd["cautions"] else None,
-                   ui.div(f"Plan approved by {(plan.get('confirmation') or {}).get('confirmed_by', analyst())} · run {RUN['record'].run_id}", class_="rule"),
+            ui.div(ui.div(ui.span("By the plan's rule", class_="kick"), class_="rule-kick"),
+                   ui.div(SR.headline(out, label, failed_names), class_="big"),
+                   ui.div((detail + ". ") if detail else "", SR.sensitivity_line(RUN["primary"], rows, RUN["verdicts"], chk["failed"], REGISTER),
+                          class_="rule"),
+                   ui.div(f"Treatment effect: {QUANTITY_LABELS.get(eq, 'effect')}", class_="rule"),
+                   ui.div(tile(prim, f"Primary · {label}"), tile(nb, "No borrowing"), tile(fp, "Full pooling"), class_="kpis res"),
+                   ui.div(f"Plan approved by {(plan.get('confirmation') or {}).get('confirmed_by', analyst())} · run {RUN['record'].run_id}",
+                          class_="rule"),
                    style="min-width:0;flex:1"),
             ui.div(ui.tags.button("Explain the differences", class_="btn2 primary", onclick=js("explain_click", time.time()),
                                   disabled=(EXP.get("status") == "running") or None),
@@ -1695,44 +1910,137 @@ def server(input, output, session):
                    ui.download_button("dl_zip", "Analysis package (ZIP)", class_="btn2"),
                    ui.download_button("dl_r", "R script", class_="btn2"), class_="act"),
             class_="headline")
-        trs = []
-        for r in base:
-            v = verdict.get(r["config_id"], {})
-            pt, ci = _est(r.get("effect"), cont, signed=True)
-            ik = S.interval_kind(r.get("effect"))
-            prob = f"{v['value']:.3f}" if v.get("kind") == "probability" else "—"
-            pval = f"{v['value']:.3f}" if v.get("kind") == "p_value" else "—"
-            meets = v.get("meets")
-            ess = r.get("prior_ess_elir")
-            has_caution = any(c["method_id"] == r["method_id"] for c in caut)
-            dec = (ui.span("met · check ⚠" if has_caution else "met", class_="chip warn" if has_caution else "chip ok") if meets
-                   else ui.span("not met", class_="chip")) if meets is not None else ui.span("—", class_="src")
-            name = ui.tags.a(S.method_name(r["method_id"], REGISTER), class_="mlink", onclick=js_view("open_method", r["method_id"]))
-            trs.append(ui.tags.tr(
-                ui.tags.td(ui.span(class_="dot", style=f"background:{_color(r['method_id'])}"), name,
-                           ui.span(" ⚠", class_="warnmark", title="cautions: open the method") if has_caution else None,
-                           ui.div("benchmark" if r["method_id"] in ANCHORS else S.adjustment_label(r["method_id"]), class_="src")),
-                ui.tags.td(pt, class_="num") if r["status"] == "ok" else ui.tags.td((r.get("error") or "failed")[:90], colspan="2"),
-                ui.tags.td(ci, ui.div(ik, class_="src"), class_="num") if r["status"] == "ok" else None,
-                ui.tags.td(prob, class_="num"), ui.tags.td(pval, class_="num"), ui.tags.td(dec),
-                ui.tags.td(f"{ess:.0f}" if isinstance(ess, (int, float)) else "—", class_="num"),
-                class_="anchor" if r["method_id"] in ANCHORS else None))
-        table = ui.tags.table(
-            ui.tags.thead(ui.tags.tr(ui.tags.th("Analysis"), ui.tags.th(QUANTITY_LABELS.get(eq, eq).split(" (")[0]), ui.tags.th("95% interval"),
-                                     ui.tags.th("Posterior P(benefit)"), ui.tags.th("One-sided p"), ui.tags.th("Rule"),
-                                     ui.tags.th(f"Prior ESS (ELIR, {unit})"))),
-            ui.tags.tbody(*trs), class_="t2")
-        left, right = S.favours(rule)
         fig, cap = data_figure()
         return ui.TagList(
-            ui.div(head, class_="card2"),
-            ui.div(ui.div(ui.tags.h3("Treatment effect by analysis"),
-                          ui.span(f"point and 95% interval; filled = rule met; ⚠ = check before reporting · {direction_words()}", class_="sub"), class_="card2-h"),
-                   ui.div(plot(forest(base, verdict, eq, cont, (left, right), {c["method_id"] for c in caut})), class_="card2-b"), class_="card2"),
-            ui.div(ui.div(ui.tags.h3("Side by side"), ui.span("click an analysis for its details", class_="sub"), class_="card2-h"),
-                   ui.div(table, ui.div(prior_ess_note(rows), class_="note"), class_="card2-b"), class_="card2"),
+            ui.div(head, class_="card2 rule-" + out["key"]),
+            checks_strip(chk),
+            scorecard_card(cards, cont, eq),
             explanation_card(),
             ui.tags.details(ui.tags.summary("The data"), plot(fig, height=300), class_="card2 data-details") if fig is not None else None)
+
+    STATUS_CLASS = {"Fail": "fail", "Attention": "attn", "Info": "info", "Not run": "nr", "Not applicable": "na", "Pass": "pass"}
+
+    def checks_strip(chk: dict):
+        """Six named checks: the ones that need a look first, the passed ones counted; click for the details."""
+        checks = chk["checks"]
+        mid_of = {c["config_id"]: c["method_id"] for c in RUN.get("cards") or []}
+        quiet = ("Pass", "Not applicable")
+        shown = [c for c in checks if c["status"] not in quiet]
+        passed = [c for c in checks if c["status"] == "Pass"]
+        na = [c for c in checks if c["status"] == "Not applicable"]
+        chips = [ui.span(ui.span(c["status"], class_="st"), c["name"], class_="ck " + STATUS_CLASS[c["status"]]) for c in shown]
+        if passed or na:
+            words = " · ".join(x for x in ((f"{len(passed)} passed" if passed else None), (f"{len(na)} not applicable" if na else None)) if x)
+            chips.append(ui.span(words, class_="ck " + ("pass" if passed else "na"), title=", ".join(c["name"] for c in passed + na)))
+
+        def links(c):
+            if c.get("link") == "data":
+                return ui.tags.button("See the data check →", class_="linkbtn", onclick=js_view("open_data", time.time()))
+            concerned = [cfg for cfg, ks in list((chk.get("failed") or {}).items()) + list((chk.get("attention") or {}).items())
+                         if c["key"] in ks]
+            return ui.TagList(*[ui.tags.button(f"{S.short_name(mid_of.get(cfg, cfg), REGISTER)} row →", class_="linkbtn",
+                                               onclick=f"studioOpenRow({json.dumps(cfg)})") for cfg in dict.fromkeys(concerned)])
+
+        def more(c):
+            extra = [x for x in c["items"] if x not in c["line"]]
+            return ui.tags.ul(*[ui.tags.li(x) for x in extra], class_="ck-items") if extra else None
+
+        items = [ui.tags.li(
+            ui.span(c["status"], class_="ck " + STATUS_CLASS[c["status"]]),
+            ui.div(ui.tags.b(c["name"]), ui.div(c["line"], class_="ck-line"), more(c),
+                   ui.div(links(c), class_="ck-links"), style="min-width:0"))
+            for c in checks]
+        return ui.tags.details(
+            ui.tags.summary(ui.span("Checks", class_="ck-title"), ui.div(*chips, class_="ck-row"), ui.span("details ▾", class_="ck-more")),
+            ui.tags.ul(*items, class_="ck-list"), class_="card2 checks", id="checks")
+
+    def scorecard_card(cards: list[dict], cont: bool, eq: str):
+        """One row per analysis on a shared axis; a row opens to show how it was computed."""
+        lo, hi = SR.axis_range(cards)
+        span = (hi - lo) or 1.0
+
+        def pos(x):
+            return f"{100 * (x - lo) / span:.2f}%"
+
+        rows = RUN["rows"]
+        unit = prior_ess_unit(rows)
+        d = _decimals(max(((c["upper"] - c["lower"]) for c in cards if c["upper"] is not None and c["lower"] is not None), default=0)) \
+            if cont else 3
+        out = []
+        for c in cards:
+            if c["point"] is not None:
+                filled = bool(c["meets"])
+                bar = ui.div(ui.div(class_="zero", style=f"left:{pos(0.0)}"),
+                             ui.div(class_="ci", style=f"left:{pos(c['lower'])};width:calc({pos(c['upper'])} - {pos(c['lower'])})"),
+                             ui.div(class_="pt" + (" met" if filled else ""), style=f"left:{pos(c['point'])}"), class_="ibar")
+                est = ui.div(f"{c['point']:+.{d}f}", ui.span(f"{c['lower']:+.{d}f} to {c['upper']:+.{d}f}", class_="src"), class_="sc-est")
+            else:
+                bar = ui.div(c.get("error") or "no result", class_="src sc-err")
+                est = ui.div("—", class_="sc-est")
+            ev = (f"P {c['evidence']:.3f}" if c["evidence_kind"] == "probability" else
+                  f"p {c['evidence']:.3f}" if c["evidence_kind"] == "p_value" else "—")
+            if c["ess"] is not None and c["ess_full"]:
+                frac = max(0.0, min(1.0, c["ess"] / c["ess_full"]))
+                ess = ui.div(ui.div(ui.div(class_="fill", style=f"width:{100 * frac:.1f}%"), class_="essbar"),
+                             ui.span(f"{c['ess']:.0f}", class_="essn"), class_="sc-ess", title=f"prior ESS {c['ess']:.0f} of {c['ess_full']:.0f} ({unit}) with full pooling")
+            else:
+                ess = ui.div("—", class_="sc-ess src", title="frequentist: no prior" if S.inference_word(c["method_id"]) == "Frequentist" else None)
+            summary = ui.tags.summary(
+                ui.span(c["role"], class_="role " + c["role"].lower()),
+                ui.span(ui.span(class_="dot", style=f"background:{_color(c['method_id'])}"), c["name"],
+                        ui.span(" ⚠", class_="warnmark", title="failed check: " + ", ".join(SR.CHECK_NAMES[k] for k in c["warn"]))
+                        if c["warn"] else None, class_="sc-name", title=c["full_name"]),
+                bar, est, ui.span(ev, class_="sc-ev"), ui.span(c["tag"], class_="chip sc-tag " + c["tone"]), ess,
+                class_="sc-grid")
+            out.append(ui.tags.details(summary, row_expansion(c), class_="sc-row", id=f"sc-{c['config_id']}"))
+        zero_at = (0.0 - lo) / span
+        axis = ui.div(ui.span(""), ui.span(""), ui.div(ui.span(f"{lo:+.{d}f}", style="left:0"),
+                                                      ui.span("0", style=f"left:{pos(0.0)}", class_="z") if 0.14 < zero_at < 0.86 else None,
+                                                      ui.span(f"{hi:+.{d}f}", style="left:100%"), class_="axis"),
+                      ui.span(QUANTITY_LABELS.get(eq, eq).split(" (")[0], class_="src"), ui.span("P(benefit) / p", class_="src"),
+                      ui.span("Rule", class_="src"), ui.span(f"Prior ESS ({unit})", class_="src"), class_="sc-grid sc-head")
+        return ui.div(ui.div(ui.tags.h3("Analyses"),
+                             ui.span(f"filled dot = rule met · ⚠ = a check failed · {direction_words()} · click a row for how it was computed",
+                                     class_="sub"), class_="card2-h"),
+                      ui.div(axis, *out, ui.div(prior_ess_note(rows), class_="note"), class_="card2-b scorecard"), class_="card2")
+
+    def row_expansion(c: dict):
+        """How one analysis was computed: method and version, engine and package, prior, weight, the settings against
+        their defaults, its own check notes, the R call cut from the run's script, and its method page."""
+        rec = RUN["record"]
+        result = next((r for r in rec.results if r["config_id"] == c["config_id"]), {}) or {}
+        eng = result.get("engine") or {}
+        pv = (result.get("provenance") or {}).get("package_versions") or {}
+        pkg = eng.get("package")
+        b = result.get("borrowing") or {}
+        try:
+            entry = next((e for e in parameter_guide(RUN["plan"], ds(), REGISTER) if e["config_id"] == c["config_id"]), None)
+        except Exception:  # noqa: BLE001 - the expansion opens without the settings table
+            entry = None
+        settings = [r for r in (entry or {}).get("rows", []) if r["param"] != "engine"]
+        cfg_ids = [x["config_id"] for x in RUN["plan"]["configurations"]]
+        _, blocks = SR.r_script(str(STUDIO_RUNS / rec.run_id), cfg_ids)
+        block = blocks.get(c["config_id"], "")
+        engine = " · ".join(x for x in (pkg, eng.get("function")) if x) or "—"
+        if pkg and pv.get(pkg):       # the package version only when this run recorded it
+            engine += f" (package {pkg} {pv[pkg]})"
+        facts = [("Method", f"{S.method_name(c['method_id'], REGISTER)}, version {result.get('method_version') or '—'}"),
+                 ("Engine", engine),
+                 ("Prior", b.get("prior_description") or "—"),
+                 ("Weight", ". ".join(x.rstrip(".") for x in (S.weight_words(b.get("weight")), (b.get("weight") or {}).get("note")) if x) or "—")]
+        notes = (RUN.get("checks") or {}).get("row_notes", {}).get(c["config_id"], [])
+        return ui.div(
+            ui.tags.table(*[ui.tags.tr(ui.tags.td(k, class_="k"), ui.tags.td(v)) for k, v in facts], class_="spec"),
+            ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Setting"), ui.tags.th("Used"), ui.tags.th("Default"))),
+                          ui.tags.tbody(*[ui.tags.tr(ui.tags.td(r["param"], class_="p"), ui.tags.td(r["value"]), ui.tags.td(r["default"], class_="e"))
+                                          for r in settings]), class_="t2 ptable") if settings else None,
+            ui.div(*[ui.div("⚠ " + n, class_="mwarn") for n in notes]) if notes else None,
+            ui.div(ui.div(ui.span("R call, from this run's R script", class_="src"),
+                          ui.tags.button("Copy", class_="linkbtn", onclick="studioCopy(this)"), class_="rhead"),
+                   ui.tags.pre(block, class_="rcall"), ui.div("Runs after the setup lines at the top of the R script (download above).", class_="src"),
+                   class_="rbox") if block else None,
+            ui.tags.button("Open the method page →", class_="linkbtn", onclick=js_view("open_method", c["method_id"])),
+            class_="sc-more")
 
     def explanation_card():
         st = EXP.get("status")
