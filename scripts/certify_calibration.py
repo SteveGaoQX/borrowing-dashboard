@@ -374,7 +374,7 @@ def frontier_specs_main(a) -> None:
     exps = set(front.experiment.dropna()) if "experiment" in front else set()
     if not a.experiment and len(exps) != 1:
         raise SystemExit(f"the list does not name one screening experiment ({sorted(exps)}): pass --experiment")
-    target = a.experiment or exps.pop()
+    target = a.experiment or next(iter(exps))
     rmap = sorted(front[front.method == "RMAP"].config.unique())
     if rmap and not a.map_cache:
         raise SystemExit(f"robust MAP settings are listed ({', '.join(rmap)}): pass --map-cache <the screening run's map_cache.rds>, "
@@ -398,7 +398,7 @@ def frontier_specs_main(a) -> None:
               "note": "the frontier list is the freeze: written by joint_summarize.py before any certification replicate; run the specs with MAP_CACHE = map_cache"}
     (out / "frontier_freeze.json").write_text(json.dumps(record, indent=1) + "\n")
     n_set = sum(len(v["configs"]) for v in frozen.values())
-    print(f"{len(front)} listed frontier settings in {len(frozen)} history x n_c ({n_set} configurations with no_borrow and the own zero ends) "
+    print(f"{len(front)} listed frontier settings in {len(frozen)} history x n_c ({n_set} configurations besides no_borrow, own zero ends included) "
           f"-> {len(specs)} certification / evaluation specs in {out}/specs.jsonl (certification reps {a.reps}, evaluation reps {a.eval_reps}, "
           f"{target} experiment); stress points refused: {len(refused)}")
 

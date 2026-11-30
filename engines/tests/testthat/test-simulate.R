@@ -233,6 +233,11 @@ test_that("binary borrowed patients: 0 without borrowing, a0 sum n_h for a fixed
   d <- reps[reps$config_id == "disc", ]
   expect_true(all(d$borrowed >= -1e-6 & d$borrowed <= 75 + 1e-6))
   expect_null(r$nb$metric_n)                                                       # defined in every fitted replicate
+  # no posterior SD and no usable effective prior: NA for that replicate, not an error
+  c0 <- list(estimate = 0.3, se = 0.1)
+  d1 <- sim_dataset(sp, 1)
+  expect_true(is.na(sim_borrowed_patients(list(borrowing = list(control_prior_mixture = list(list(weight = 0, a = 1, b = 1)))), c0, d1, 2)))
+  expect_true(is.na(sim_borrowed_patients(list(borrowing = list()), c0, d1, 2)))
   # binary only: a continuous result does not carry it, and its other fields are as before
   oc <- simulate_oc(sim_cont_spec(list(cfg("nb", "NO_BORROW")), reps = 3), verbose = FALSE)
   expect_null(oc$results[[1]]$mean_borrowed_patients); expect_null(oc$results[[1]]$borrowed_patients_mc_se)

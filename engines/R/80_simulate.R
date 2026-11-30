@@ -146,7 +146,9 @@ sim_borrowed_patients <- function(r, c0, d, vague_ab) {
   if (!is.finite(v)) {
     cpm <- r$borrowing$control_prior_mixture
     if (is.null(cpm) || !length(cpm)) return(NA_real_)
-    m <- mixture_from_components(cpm); x <- as.numeric(d$current$control$x)   # 21_comparison_metrics.R
+    m <- tryCatch(mixture_from_components(cpm), error = function(e) NULL)   # 21_comparison_metrics.R
+    if (is.null(m)) return(NA_real_)
+    x <- as.numeric(d$current$control$x)
     lw <- log(m$w) + lbeta(m$a + x, m$b + n_c - x) - lbeta(m$a, m$b); w <- exp(lw - max(lw)); w <- w / sum(w)
     a <- m$a + x; b <- m$b + n_c - x; mu <- a / (a + b)
     p <- sum(w * mu); v <- sum(w * (mu * (1 - mu) / (a + b + 1) + mu^2)) - p^2

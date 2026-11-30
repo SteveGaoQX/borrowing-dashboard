@@ -356,7 +356,7 @@ def test_frontier_list_to_certification_bundle(tmp_path, monkeypatch):
     assert {s["seed"] for s in k if s["design"]["stage"] == "certify"} == {ts.spec_seed("certify", "hetero5", 1)}
     assert all(s["design"]["config_set"] == "joint" and s["design"]["experiment"] == "conditional" for s in specs)
     rec = json.loads((out / "frontier_freeze.json").read_text())
-    assert rec["certified_in"] == "conditional" and rec["map_cache_sha256"] and rec["reps_certify"] == 300
+    assert rec["certified_in"] == "conditional" and rec["screened_in"] == ["conditional"] and rec["map_cache_sha256"] and rec["reps_certify"] == 300
     assert rec["settings"]["homog3_k01 n_c 20"]["paired_references"] == ["no_borrow", "commensurate_noext"]
     assert (out / "index.txt").read_text().split() == [s["scenario_id"] for s in specs]
     with pytest.raises(SystemExit, match="new job folder"):                         # never over an earlier bundle
