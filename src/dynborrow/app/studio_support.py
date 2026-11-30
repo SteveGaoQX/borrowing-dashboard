@@ -804,11 +804,12 @@ _ADVERSE_EVENTS = frozenset((
     "death", "death from any cause", "all cause death", "all cause mortality", "mortality", "progression", "disease progression",
     "progression or death", "disease progression or death", "death or progression", "relapse", "first relapse", "relapse or death",
     "recurrence", "first recurrence", "disease recurrence", "recurrence or death", "treatment failure", "metastasis",
-    "distant metastasis", "ttp"))
+    "distant metastasis"))
 _ADVERSE_SURVIVAL = frozenset((
     "survival", "overall survival", "progression free survival", "event free survival", "disease free survival",
-    "relapse free survival", "recurrence free survival", "metastasis free survival", "distant metastasis free survival",
-    "os", "pfs", "efs", "dfs", "rfs", "mfs"))
+    "relapse free survival", "recurrence free survival", "metastasis free survival", "distant metastasis free survival"))
+# an abbreviation alone can mean something else (TTP is also time to pregnancy): it counts only in brackets after a full name
+_ADVERSE_ABBREVIATIONS = frozenset(("os", "pfs", "efs", "dfs", "rfs", "mfs", "ttp"))
 
 
 def _plain_adverse(phrase: str) -> bool:
@@ -824,11 +825,14 @@ def _plain_adverse(phrase: str) -> bool:
 def survival_direction_by_rule(outcome_name: str | None) -> dict[str, str] | None:
     """Time to a plainly adverse event (death, progression, relapse, recurrence, treatment failure, or an overall / '...-free'
     survival endpoint): a longer time is better, set by rule without a model call. Only a whole name from the list counts,
-    with an optional bracket that is itself on the list ('death (overall survival)', 'overall survival (OS)'); a longer name
-    ('time to clinical stabilization in acute heart failure'), a good event or anything unclear is left to the model."""
+    with an optional bracket that is itself on the list or a usual abbreviation ('death (overall survival)', 'overall
+    survival (OS)'); a bare abbreviation, a longer name ('time to clinical stabilization in acute heart failure'), a good
+    event or anything unclear is left to the model."""
     name = " ".join(re.sub(r"[-\u2010-\u2015]", " ", str(outcome_name or "")).lower().split()).rstrip(".").strip()
     m = re.fullmatch(r"([^()]+?)\s*(?:\(([^()]+)\))?", name)
-    if not m or not _plain_adverse(m.group(1)) or (m.group(2) is not None and not _plain_adverse(m.group(2))):
+    bracket = None if m is None or m.group(2) is None else m.group(2).strip()
+    if not m or not _plain_adverse(m.group(1)) or (bracket is not None and not (_plain_adverse(bracket)
+                                                                               or bracket in _ADVERSE_ABBREVIATIONS)):
         return None
     return {"by": "rule", "direction": "higher_is_better",
             "reason": f"the event behind '{m.group(1).strip()}' is adverse, so a longer time to it is better."}

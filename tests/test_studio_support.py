@@ -1045,7 +1045,9 @@ def test_the_studio_says_external_controls():
     ("time to disease progression.", "higher_is_better"), ("all-cause mortality", "higher_is_better"),
     ("time to clinical stabilization in acute heart failure", None), ("time to heart failure", None),
     ("death (or discharge)", None), ("overall survival in responders", None), ("survival without relapse", None),
-    ("time to remission", None), ("treatment failure free", None)])
+    ("time to remission", None), ("treatment failure free", None), ("TTP", None), ("PFS", None), ("os", None),
+    ("time to progression (TTP)", "higher_is_better"), ("time to pregnancy (TTP)", None), ("death (TTP)", "higher_is_better"),
+    ("overall survival (time to pregnancy)", None), ("", None), (None, None), ("()", None), ("death ()", None)])
 def test_survival_direction_by_rule(name, expected):
     """The survival cases of stat_ai/borrowing_review/studio_direction_agent_2026-11-29/cases.json, and a few more: a plainly
     adverse event is set by rule; a good or unclear event goes to the model (None)."""
