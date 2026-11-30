@@ -1041,19 +1041,18 @@ def server(input, output, session):
             mid = c["method_id"]
             rows = (guide.get(c["config_id"]) or {}).get("rows", [])
             src = values_src().get(mid)
-            sets = []
-            for r in rows:
-                if r["param"] == "engine":
-                    continue
-                tag = (" (your value)" if src == "yours" else " (prefilled example)") \
-                    if src in ("yours", "example") and r["param"] in (values().get(mid) or {}) else \
-                    ("" if r["source"] == "set in the plan" else f" ({r['source']})")
-                sets.append(f"{r['param']} = {r['value']}{tag}")
+
+            def tag_of(r, mid=mid, src=src):
+                if src in ("yours", "example") and r["param"] in (values().get(mid) or {}):
+                    return " (input value)" if src == "yours" else " (prefilled example)"
+                return " (default)" if r["source"] in ("register default", "engine default") else ""
+            sets = S.setting_lines(mid, rows, d, plan, tag_of)
+            adj = S.adjustment_label(mid)
             items.append(ui.tags.li(
                 ui.span(class_="dot", style=f"background:{_color(mid)}"),
-                ui.div(ui.div(ui.tags.b(S.method_name(mid, REGISTER)), ui.span(f"  {S.adjustment_label(mid)}", class_="src"),
-                              ui.span("  benchmark", class_="src") if mid in ANCHORS else None),
-                       ui.div("; ".join(sets) if sets else "no settings", class_="src", style="margin-top:2px"), style="min-width:0"),
+                ui.div(ui.div(ui.tags.b(S.method_name(mid, REGISTER)),
+                              ui.span(f"  {adj}", class_="src") if adj != "unadjusted" else None),
+                       ui.div("; ".join(sets), class_="src", style="margin-top:2px") if sets else None, style="min-width:0"),
                 ui.span(S.typical_runtime(mid, REGISTER, _ep())["label"], class_="set")))
         return items
 
@@ -1108,7 +1107,7 @@ def server(input, output, session):
             ui.tags.table(*[ui.tags.tr(ui.tags.td(k, class_="k"), ui.tags.td(v)) for k, v in facts], class_="spec"),
             ui.div(f"{len(plan['configurations'])} analyses", class_="kick", style="margin-top:14px"),
             ui.tags.ul(*spec_rows(plan), class_="confirm-list"),
-            ui.p(f"Usually about {secs} seconds; analyses run side by side" + (", and those marked 'cluster' run on Rockfish and may wait in its queue." if remote else "."),
+            ui.p(f"Total estimated time: about {secs} seconds" + ("; those marked 'cluster' run on Rockfish and may wait in its queue." if remote else "."),
                  style="font-size:.8rem;color:var(--muted)"),
             ui.input_text("run_analyst", "Your name, recorded with this plan as the analyst who approved it", value=analyst(), width="100%"),
             title="Approve the analysis plan", easy_close=True, size="l",
@@ -1250,7 +1249,12 @@ def server(input, output, session):
 
     def _parameter_rows() -> dict:
         try:
-            return {e["config_id"]: [r for r in e["rows"] if r["param"] != "engine"] for e in parameter_guide(RUN["plan"], ds(), REGISTER)}
+            d = ds()
+            return {e["config_id"]: [dict(r, param=S.setting_name(r["param"]),
+                                          value=(S.setting_lines(e["method_id"], [r], d, RUN["plan"], lambda _r: "") or [r["value"]])[0].split(": ", 1)[-1]
+                                          if r["value"] == "not set" else r["value"])
+                                     for r in e["rows"] if r["param"] != "engine"]
+                    for e in parameter_guide(RUN["plan"], d, REGISTER)}
         except Exception:  # noqa: BLE001 - the appendix lists the methods without their settings table
             return {}
 
@@ -2324,7 +2328,10 @@ def server(input, output, session):
         def tr(r):
             used_words = (("your value" if used_src == "yours" else "prefilled example")
                           if r["param"] in choice and used_src in ("yours", "example") else r["source"])
-            used = ui.TagList(ui.span(r["value"]), ui.div(used_words, class_="src")) if ran else ui.span("not run yet", class_="src")
+            shown_value = (S.setting_lines(mid, [r], d, plan, lambda _r: "") or [r["value"]])[0].split(": ", 1)[-1] \
+                if r["value"] == "not set" else r["value"]
+            used = ui.TagList(ui.span(shown_value), ui.div(used_words.replace("engine default", "default").replace("register default", "default"),
+                                                            class_="src")) if ran else ui.span("not run yet", class_="src")
             if r["param"] in choice:
                 cur = choice[r["param"]]     # None: not set, the method's default applies
                 shown = f"{cur:g}" if isinstance(cur, (int, float)) and not isinstance(cur, bool) else ""
@@ -2335,7 +2342,7 @@ def server(input, output, session):
                              ui.div(S.value_source_note(src, mid, d["endpoint"]["type"]), class_="src"))
             else:
                 nxt = ui.span("same", class_="src")
-            return ui.tags.tr(ui.tags.td(r["param"], class_="p"), ui.tags.td(used), ui.tags.td(nxt),
+            return ui.tags.tr(ui.tags.td(S.setting_name(r["param"]), class_="p"), ui.tags.td(used), ui.tags.td(nxt),
                               ui.tags.td(S.external_words(r["default"]), class_="e"), ui.tags.td(S.external_words(r["effect"]), class_="e"))
 
         head = ui.tags.thead(ui.tags.tr(ui.tags.th("Setting"), ui.tags.th("Used in this run"), ui.tags.th("Next run"),

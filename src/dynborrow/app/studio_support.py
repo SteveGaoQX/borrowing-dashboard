@@ -696,6 +696,139 @@ def plan_hypothesis(plan: dict | None) -> dict[str, str]:
     return hypothesis(next((r for r in rules if r.get("probability") is not None), rules[0] if rules else None))
 
 
+SETTING_NAMES = {
+    "a0": "power-prior weight a0", "a0_prior": "prior on the power parameter a0", "tau_prior": "heterogeneity prior",
+    "robust_weight": "weight of the robust component", "robust_mean": "centre of the robust component",
+    "beta_prior_sd": "prior SD of the MAP mean (logit scale)", "beta_prior": "prior on the MAP mean",
+    "n_components": "mixture components of the MAP prior", "robust_n": "robust component worth (patients)",
+    "delta": "δ", "informative_prior": "informative prior", "nf_prior": "non-informative prior",
+    "prior_odds": "prior odds of no conflict", "total_borrow": "external patients to borrow at most",
+    "n_strata": "PS strata", "allocation": "split of the borrowing across strata", "trim": "PS trim",
+    "baseline_prior": "prior on the external control mean", "trt_prior": "prior on the treatment effect",
+    "tau_fixed": "fixed commensurability", "drop_external": "external data dropped",
+    "discount_function": "discount function", "alpha_max": "maximum discount weight", "weibull_shape": "Weibull shape",
+    "weibull_scale": "Weibull scale", "fix_alpha": "fixed discount weight", "alpha_test": "test level",
+    "test": "test", "ex_probability": "prior probability of exchangeability", "nex_mean": "non-exchangeable mean",
+    "nex_sd": "non-exchangeable SD", "hyperpriors": "hyperpriors"}
+
+
+def setting_name(param: str) -> str:
+    """A setting's name in words, for tables (Steve 2026-11-30: no raw parameter names)."""
+    return SETTING_NAMES.get(param, param.replace("_", " "))
+
+
+def _vague_beta(plan: dict | None) -> tuple[float, float]:
+    cp = ((plan or {}).get("estimand") or {}).get("control_vague_prior") or {}
+    return float(cp.get("a", 1)), float(cp.get("b", 1))
+
+
+def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | None, tag_of) -> list[str]:
+    """Each setting a configuration runs with, in words and with the value actually used: 'δ = 0.15 (prefilled
+    example)', 'informative prior: pooled external controls, Beta(1 + Σx, 1 + Σ(n − x)) = Beta(144, 158)', 'chi-square
+    test (default)'. `tag_of(row)` gives ' (input value)', ' (prefilled example)', ' (default)' or ''. Engine defaults
+    are spelled out from the engines (engines/R/15, 14, 19, 22, 23, 24, 27) instead of 'not set'."""
+    ep = dataset["endpoint"]["type"]
+    hist = dataset.get("historical") or []
+    out = []
+    for r in rows:
+        k, v, tag = r["param"], str(r["value"]), tag_of(r)
+        unset = v in ("not set", "", "None")
+        if k == "engine" or (k == "drop_external" and (unset or v.lower() == "false")) or (k == "tau_fixed" and v in ("0", "0.0")):
+            continue
+        if k == "a0":
+            line = f"power-prior weight a0 = {v}"
+        elif k == "a0_prior":
+            line = f"prior on the power parameter a0: {v}"
+        elif k == "tau_prior":
+            if method_id == "COMMENSURATE":
+                line = "commensurability prior τ ~ " + ("Gamma(0.001, 0.001 σ²), σ the outcome's reference SD" if unset and ep == "continuous"
+                                                      else "Gamma(0.001, 0.001)" if unset else v)
+            else:
+                line = "between-study heterogeneity τ ~ " + ("HalfNormal(σ_h / 2), σ_h the external reference SD" if unset else v)
+        elif k == "robust_weight":
+            line = f"weight of the robust (vague) component = {v}"
+        elif k == "robust_mean":
+            line = "robust component centred at " + ("the MAP mean" if unset else v)
+        elif k == "beta_prior_sd":
+            line = f"prior SD of the MAP mean on the logit scale = {v}"
+        elif k == "beta_prior":
+            line = "prior on the MAP mean: " + ("N(0, (100 σ_h)²)" if unset else v)
+        elif k == "n_components":
+            line = f"MAP prior approximated by up to {v} mixture components"
+        elif k == "robust_n":
+            line = f"robust component worth {v} patient{'s' if v != '1' else ''}"
+        elif k == "delta":
+            line = "δ = " + ("0.2 × the concurrent-control SD" if "current-control sd" in v else v)
+        elif k == "informative_prior":
+            if v == "pooled_beta" and hist and all(h.get("x") is not None and h.get("n") for h in hist):
+                a, b = _vague_beta(plan)
+                X, N = sum(h["x"] for h in hist), sum(h["n"] for h in hist)
+                line = (f"informative prior: pooled external controls, Beta({a:g} + Σx, {b:g} + Σ(n − x)) = "
+                        f"Beta({a + X:g}, {b + N - X:g})")
+            elif v == "pooled_normal":
+                line = "informative prior: pooled external controls, a normal prior at the pooled external mean"
+            elif v == "map":
+                line = f"informative prior: MAP prior from {len(hist)} external stud{'y' if len(hist) == 1 else 'ies'}"
+            else:
+                line = f"informative prior: {v}"
+        elif k == "nf_prior":
+            if not unset:
+                line = f"non-informative prior: {v}"
+            elif ep == "binary":
+                a, b = _vague_beta(plan)
+                line = f"non-informative prior: Beta({a:g}, {b:g})" + (", the plan's control prior" if method_id == "PS_SAM" else "")
+            elif method_id == "PS_SAM":
+                line = "non-informative prior: the plan's control prior"
+            else:
+                line = "non-informative prior: unit-information N(θ_h, σ_h²) (SAMprior's)"
+        elif k == "prior_odds":
+            line = "prior odds of no conflict = " + ("1" if unset else v)
+        elif k == "total_borrow":
+            line = f"borrows up to {v} external patients"
+        elif k == "n_strata":
+            line = f"{v} PS strata"
+        elif k == "allocation":
+            line = {"distance": "borrowing split across strata by PS overlap",
+                    "inverse_distance": "borrowing split across strata by 1 / (1 − PS overlap)"}.get(v, f"borrowing split across strata: {v}")
+        elif k == "trim":
+            line = f"PS trim {v}"
+        elif k == "baseline_prior":
+            line = "prior on the external control " + ("mean: the plan's control prior" if unset and ep == "continuous"
+                                                         else "log-odds: N(0, 10²)" if unset else ("log-odds: " if ep == "binary" else "mean: ") + v)
+        elif k == "trt_prior":
+            line = "prior on the treatment effect: " + ("N(0, (100 σ)²)" if unset and ep == "continuous" else "N(0, 10²)" if unset else v)
+        elif k == "drop_external":
+            line = "external data dropped (no borrowing)"
+        elif k == "tau_fixed":
+            line = f"commensurability fixed at τ = {v}"
+        elif k == "discount_function":
+            line = f"{v.capitalize()} discount function"
+        elif k == "alpha_max":
+            line = f"maximum discount weight = {v}"
+        elif k == "weibull_shape":
+            line = f"Weibull shape = {v}"
+        elif k == "weibull_scale":
+            line = f"Weibull scale = {v}"
+        elif k == "fix_alpha":
+            line = "discount weight fixed at its maximum" if v.lower() == "true" else "discount weight estimated from the data"
+        elif k == "alpha_test":
+            line = f"test at α = {v}"
+        elif k == "test":
+            line = {"chisq": "chi-square test", "fisher": "Fisher's exact test", "z": "z-test"}.get(v, f"{v} test")
+        elif k == "ex_probability":
+            line = f"prior probability of exchangeability = {v}"
+        elif k == "nex_mean":
+            line = "non-exchangeable mean: " + ("the MAP posterior mean of the log hazards" if unset else v)
+        elif k == "nex_sd":
+            line = f"non-exchangeable SD = {v}"
+        elif k == "hyperpriors":
+            line = "hyperpriors: " + ("the reference paper's" if unset else v)
+        else:
+            line = f"{setting_name(k)} = {v}"
+        out.append(line + tag)
+    return out
+
+
 def frequentist_level(alpha: float | None, cut: float | None) -> float | None:
     """The one-sided level frequentist methods are judged at: the analyst's own `alpha`, else 1 - the Bayesian cut-off.
     The verdicts and every line that states the rule use this, so the two cannot disagree."""
@@ -1172,83 +1305,6 @@ def short_name(method_id: str, register: MethodRegister | None = None) -> str:
     """The method's short label (PSCL, PS-SAM, NPP ...) for places where the full name would crowd the line."""
     return METHOD_INFO.get(method_id, {}).get("short") or method_name(method_id, register)
 
-
-def results_header(rows: list[dict], verdict_rows: list[dict], results: list[dict],
-                   register: MethodRegister | None = None) -> dict:
-    """The top of a comparison, kept short: one sentence on the decision rule with and without borrowing, three number
-    tiles (no borrowing; the range across the borrowing methods; full pooling) and the cautions by short name. Every
-    number is the engines' (the same rows and verdicts as the table below)."""
-    base = [r for r in rows if not r.get("base_config_id") and r["status"] == "ok" and (r.get("effect") or {}).get("point") is not None]
-    by_cfg = {v["config_id"]: v for v in verdict_rows}
-    res = {r["config_id"]: r for r in results}
-    cont = bool(rows) and rows[0]["control_quantity"] in ("mean_control", "rmst_control")
-    from .views import _decimals  # local: views imports plotly
-    width = max(((r["effect"].get("upper") or 0) - (r["effect"].get("lower") or 0) for r in base), default=0) or None
-
-    def fmt(x):
-        d = _decimals(width) if cont and width else 3
-        return f"{x:+.{d}f}"
-
-    def verdict_words(v):
-        if not v or v.get("meets") is None:
-            return None
-        how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else f"one-sided p {v['value']:.3f}"
-        return f"{how}, {'met' if v['meets'] else 'not met'}"
-
-    nb = next((r for r in base if r["method_id"] == "NO_BORROW"), None)
-    fp = next((r for r in base if r["method_id"] == "FULL_POOL"), None)
-    nb_v = by_cfg.get(nb["config_id"]) if nb else None
-    fp_v = by_cfg.get(fp["config_id"]) if fp else None
-    borrowing = [r for r in base if r["method_id"] not in ANCHORS]
-    judged = [r for r in borrowing if (by_cfg.get(r["config_id"]) or {}).get("meets") is not None]
-    meeting = [r for r in judged if by_cfg[r["config_id"]]["meets"]]
-    k, m = len(meeting), len(judged)
-    nb_meets = (nb_v or {}).get("meets")
-    methods = "borrowing method" if m == 1 else "borrowing methods"
-    fp_meets = (fp_v or {}).get("meets")
-    # no borrowing either met the rule, did not (False), or could not be judged (None: failed or no verdict)
-    nb_words = {False: "without borrowing it is not met", None: "the no-borrowing analysis could not be judged"}
-    if m == 0 and nb_meets is None and fp_meets is None:
-        headline = "No analysis could be judged against the decision rule."
-    elif nb_meets:
-        headline = ("The decision rule is met without borrowing" + (
-            ("; the borrowing method meets it too." if m == 1 else f", and by all {m} borrowing methods.") if m and k == m else
-            f"; {k} of {m} {methods} {'meets' if k == 1 else 'meet'} it too." if m else "."))
-    elif k:
-        headline = f"{k} of {m} {methods} {'meets' if k == 1 else 'meet'} the decision rule; {nb_words[nb_meets]}."
-    elif fp_meets:
-        headline = "; ".join(["Only full pooling meets the decision rule"] + (["no borrowing method does"] if m else [])
-                             + [nb_words[nb_meets]]) + "."
-    elif nb_meets is False:
-        headline = ("No analysis meets the decision rule, with or without borrowing." if m else
-                    "Without borrowing the decision rule is not met; no borrowing method could be judged.")
-    else:
-        headline = (f"None of the {m} {methods} meets the decision rule; {nb_words[None]}." if m else
-                    f"No analysis meets the decision rule; {nb_words[None]}.")
-
-    tiles = []
-    if nb:
-        e = nb["effect"]
-        ci = (f"95% {'CrI' if interval_kind(e) == 'credible' else 'CI'} {fmt(e['lower'])} to {fmt(e['upper'])}"
-              if e.get("lower") is not None and e.get("upper") is not None else None)
-        tiles.append({"label": "No borrowing", "value": fmt(e["point"]),
-                      "sub": " · ".join(x for x in (ci, verdict_words(nb_v)) if x), "tone": "good" if nb_meets else "plain"})
-    if borrowing:
-        pts = [r["effect"]["point"] for r in borrowing]
-        value = fmt(min(pts)) if len(pts) == 1 else f"{fmt(min(pts))} to {fmt(max(pts))}"
-        names = ", ".join(short_name(r["method_id"], register) for r in meeting)
-        sub = (f"{k} of {m} {'meets' if k == 1 else 'meet'} the rule" + (f": {names}" if names else "")) if m else "not judged"
-        tiles.append({"label": f"{len(borrowing)} borrowing method{'s' if len(borrowing) != 1 else ''}", "value": value,
-                      "sub": sub, "tone": "good" if k else "plain"})
-    if fp:
-        tiles.append({"label": "Full pooling", "value": fmt(fp["effect"]["point"]),
-                      "sub": verdict_words(fp_v) or "", "tone": "plain"})
-    cauts = []
-    for r in base:
-        cs = cautions(res.get(r["config_id"]), r)
-        if cs:
-            cauts.append({"method_id": r["method_id"], "name": short_name(r["method_id"], register), "items": cs})
-    return {"headline": headline, "tiles": tiles, "cautions": cauts}
 
 # ---------------------------------------------------------------------------------------------- data check before borrowing
 # The page shown right after the data are loaded, before any method is chosen (professor, 2026-11-23: show how far the

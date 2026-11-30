@@ -177,36 +177,6 @@ def test_cautions_and_summary_lines_lead_with_effects():
     assert sm["met"] == ("Decision rule met by PS-SAM prior (P(RD > 0) 0.996; diagnostic concerns unresolved); "
                          "without borrowing it is not met.")
     assert [c["method_id"] for c in sm["cautions"]] == ["PS_SAM"]
-    # the header above the table: one sentence, three tiles, cautions by short name
-    hd = S.results_header(rows, v, results, R)
-    assert hd["headline"] == "1 of 1 borrowing method meets the decision rule; without borrowing it is not met."
-    assert [(t["label"], t["value"], t["sub"]) for t in hd["tiles"]] == [
-        ("No borrowing", "+0.153", "95% CrI -0.010 to +0.309 · P(benefit) 0.967, not met"),
-        ("1 borrowing method", "+0.157", "1 of 1 meets the rule: PS-SAM"),
-        ("Full pooling", "+0.099", "P(benefit) 0.964, not met")]
-    assert [c["name"] for c in hd["cautions"]] == ["PS-SAM"]
-    yes = [dict(x, meets=True) if x["method_id"] == "NO_BORROW" else x for x in v]
-    assert S.results_header(rows, yes, results, R)["headline"] == \
-        "The decision rule is met without borrowing; the borrowing method meets it too."
-    none = [dict(x, meets=False) for x in v]
-    assert S.results_header(rows, none, results, R)["headline"] == "No analysis meets the decision rule, with or without borrowing."
-    only_fp = [dict(x, meets=x["method_id"] == "FULL_POOL") for x in v]
-    assert S.results_header(rows, only_fp, results, R)["headline"] == \
-        "Only full pooling meets the decision rule; no borrowing method does; without borrowing it is not met."
-    # an unjudged no-borrowing analysis is never reported as "not met"; full pooling alone can be judged
-    failed_nb = [dict(r, status="failed") if r["method_id"] == "NO_BORROW" else r for r in rows]
-    v_nb = [dict(x, meets=None) if x["method_id"] == "NO_BORROW" else x for x in v]
-    assert S.results_header(failed_nb, v_nb, results, R)["headline"] == \
-        "1 of 1 borrowing method meets the decision rule; the no-borrowing analysis could not be judged."
-    v_fp = [dict(x, meets=None) if x["method_id"] == "NO_BORROW" else dict(x, meets=x["method_id"] == "FULL_POOL") for x in v]
-    assert S.results_header(failed_nb, v_fp, results, R)["headline"] == \
-        "Only full pooling meets the decision rule; no borrowing method does; the no-borrowing analysis could not be judged."
-    only_fp_rows = [r for r in rows if r["method_id"] == "FULL_POOL"]
-    only_fp_v = [dict(x, meets=True) for x in v if x["method_id"] == "FULL_POOL"]
-    assert S.results_header(only_fp_rows, only_fp_v, results, R)["headline"] == \
-        "Only full pooling meets the decision rule; the no-borrowing analysis could not be judged."
-    assert S.results_header([], [], [], R) == {"headline": "No analysis could be judged against the decision rule.",
-                                                "tiles": [], "cautions": []}
 
 
 def test_display_text_names_methods_once_and_keeps_first_definition():
@@ -1192,3 +1162,20 @@ def test_evidence_never_shows_a_false_inequality():
     assert SR._evidence({"kind": "p_value", "value": 0.0249, "meets": True}, None, 0.025) == "one-sided p 0.0249 < 0.025"
     assert SR._evidence({"kind": "probability", "value": 0.97499, "meets": False}, 0.975, None, "RD > 0") == "P(RD > 0) 0.97499 ≤ 0.975"
     assert SR._evidence({"kind": "probability", "value": 0.991, "meets": True}, 0.975, None, "RD > 0") == "P(RD > 0) 0.991 > 0.975"
+
+
+def test_setting_lines_in_words_with_real_defaults():
+    """Steve 2026-11-30: settings in words, the value actually used (never 'not set'), defaults marked."""
+    from dynborrow.app.studio import parameter_guide
+    plan, results, rows, v, chk = _fixture_run()
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    tag = lambda r: " (default)" if r["source"] in ("register default", "engine default") else ""
+    lines = {e["method_id"]: S.setting_lines(e["method_id"], e["rows"], ds, plan, tag) for e in parameter_guide(plan, ds, R)}
+    assert "informative prior: pooled external controls, Beta(1 + Σx, 1 + Σ(n − x)) = Beta(124, 178)" in lines["SAM"]
+    assert "prior odds of no conflict = 1 (default)" in lines["SAM"]
+    assert lines["TEST_THEN_POOL"] == ["test at α = 0.05 (default)", "chi-square test (default)"]
+    assert "borrowing split across strata by PS overlap (default)" in lines["PSCL"]
+    assert all(lines.get(m, []) == [] for m in ("NO_BORROW", "FULL_POOL"))
+    flat = " ".join(x for v in lines.values() for x in v)
+    assert "not set" not in flat and "engine default" not in flat and "pooled_beta" not in flat and "chisq" not in flat
+    assert S.setting_name("nf_prior") == "non-informative prior"

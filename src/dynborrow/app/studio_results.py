@@ -108,14 +108,6 @@ def rule_outcome(primary_config_id: str | None, verdict_rows: list[dict], failed
             "no_primary": not primary_config_id}
 
 
-def _verdict_words(v: dict | None, cut: float | None, level: float | None) -> str | None:
-    if not v or v.get("value") is None:
-        return None
-    if v["kind"] == "probability":
-        return f"P(benefit) {v['value']:.3f}" + (f"; the rule needs above {cut:g}" if cut is not None else "")
-    return f"one-sided p {v['value']:.3f}" + (f"; the rule needs below {level:.3g}" if level is not None else "")
-
-
 def _evidence(v: dict | None, cut: float | None, level: float | None, event: str = "benefit") -> str | None:
     """'P(RD > 0) 0.991 > 0.975' or 'one-sided p 0.008 < 0.025' (the sign says which side of the cut-off it is on)."""
     if not v or v.get("value") is None or v.get("meets") is None:
