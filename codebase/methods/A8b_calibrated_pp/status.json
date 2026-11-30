@@ -57,6 +57,10 @@
     "binary": "no code",
     "continuous": "no code"
   },
+  "validation_summary_en": {
+    "binary": "No implementation exists; the software the paper promises is not on the authors' code page or on CRAN.",
+    "continuous": "No implementation exists; the software the paper promises is not on the authors' code page or on CRAN."
+  },
   "own_project_summary": "",
   "notes": "Jiayue（GitHub zjy3535）在做 calibrated power prior（CPP），Steve 2026-11-10 告知；原来列在 Prof. Xu 安排给本科生的任务里。她做哪几个终点、在哪个分支，等她开 PR 时写进“谁在做”一列。"
 }

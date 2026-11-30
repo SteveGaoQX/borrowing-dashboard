@@ -43,3 +43,29 @@ def test_the_claims_column_follows_the_method_name_and_is_explained():
     assert bc.COLS.index("claims") == bc.COLS.index("name") + 1
     assert "claims" in bc.LABEL_ZH
     assert any(c == "claims" for c, _ in bc.LEGEND)
+
+
+def test_the_english_validation_summary_sits_next_to_the_status_words_and_is_explained():
+    assert bc.COLS.index("validation_summary_en") == bc.COLS.index("validation_by_endpoint") + 1
+    assert "validation_summary_en" in bc.LABEL_ZH and "validation_summary_en" in bc.WIDTHS
+    assert any(c == "validation_summary_en" for c, _ in bc.LEGEND)
+    v = {"survival": "  Matches the\nclosed form.  ", "binary": "Agrees with X.", "count": "not shown", "continuous": " "}
+    assert bc._summary_en(v) == "binary: Agrees with X.\nsurvival: Matches the closed form."
+    assert bc._summary_en(None) == "" and bc._summary_en({}) == ""
+    assert bc._by_endpoint({"continuous": "validated (check): a", "binary": "no code: b"}) == "binary: no code\ncontinuous: validated (check)"
+
+
+def test_every_english_summary_belongs_to_an_endpoint_of_the_same_file():
+    """validation_summary_en (Studio's method list) has one short sentence per endpoint of validation_by_endpoint: an endpoint
+    added or removed there has to be added or removed here too (CONTRIBUTING.md). A file may still lack the field."""
+    for sj in sorted((REPO / "codebase" / "methods").glob("*/status.json")):
+        s = json.loads(sj.read_text(encoding="utf-8"))
+        en = s.get("validation_summary_en")
+        if en is None:
+            continue
+        vb = s.get("validation_by_endpoint") or {}
+        assert isinstance(en, dict) and set(en) == set(vb), (sj.parent.name, sorted(en), sorted(vb))
+        for ep, text in en.items():
+            assert isinstance(text, str) and text.strip(), (sj.parent.name, ep)
+            assert len(text.split()) <= 40, (sj.parent.name, ep, len(text.split()))
+            assert not re.search(r"[\u4e00-\u9fff]", text), (sj.parent.name, ep, "write it in English")

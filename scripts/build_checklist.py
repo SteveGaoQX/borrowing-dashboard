@@ -41,7 +41,7 @@ ENDPOINTS = ("binary", "continuous", "survival")
 COLS = ["row_id", "scope", "name", "claims", "key_paper", "key_paper_citation", "key_paper_link", "other_papers",
         "code_availability", "codebase_links",
         "local_status", "confirm_status", "simulation_validation_status",
-        "validation_by_endpoint",
+        "validation_by_endpoint", "validation_summary_en",
         "endpoints_in_scope", "method_id", "chosen", "chosen_reason", "local_path", "folder",
         "confirm_where", "confirm_date", "confirm_summary", "validation_evidence",
         "metadata_status", "hyperparams_status",
@@ -55,6 +55,7 @@ LABEL_ZH = {
     "key_paper_link": "论文链接", "other_papers": "其他论文", "code_availability": "现有代码类型",
     "codebase_links": "代码库链接（最多三个）", "local_status": "本地保存", "confirm_status": "确认运行",
     "simulation_validation_status": "模拟验证", "validation_by_endpoint": "各终点验证",
+    "validation_summary_en": "各终点核对摘要（英文）",
     "own_project_use": "我们自己项目里的使用", "endpoints_in_scope": "适用终点", "method_id": "平台方法编号",
     "chosen": "选定实现", "chosen_reason": "为什么选它", "local_path": "代码位置", "folder": "方法文件夹",
     "confirm_where": "确认机器", "confirm_date": "确认日期", "confirm_summary": "确认时跑了什么",
@@ -83,6 +84,8 @@ LEGEND = [
     ("confirm_status", "Yao Zhao 定的第 3 列，回答“这份代码我们自己跑通过吗”，不回答结果对不对。codebase confirmed 表示我们在某台写明的机器上用一个小例子跑通了选定的代码，机器写在“确认机器”一列。needs CmdStan 表示这份代码需要 CmdStan 或者需要编译，Steve 的 Mac 上没有，所以还没跑过；它可以在 Rockfish 或任何装了 CmdStan 的电脑上确认。not checked 表示还没有可跑的代码，或者还没跑。"),
     ("simulation_validation_status", "Yao Zhao 定的第 4 列，回答“结果对不对”。validated 表示每个有代码的终点都有成文的核对，满足下面三条之一：(a) 平台的测试集拿它和闭式解、第二个独立实现或论文里的例子对上了；(b) 官方包（方法作者的，或公认的参考实现）以标准方式在我们已完成的研究里用过，比如 WOW、T-RECS、multi_type；(c) 我们自己写的实现和独立实现、作者代码、闭式解或论文表格对上了，而且数字记在仓库里。partially validated 表示只有部分终点满足。not validated 表示都不满足。两个实现互相一致但没有参照，或者只是跑过没核对，都不算验证。某个终点哪里都没有代码，算缺口，不算验证失败。"),
     ("validation_by_endpoint", "上一列按终点拆开写。validated (check) 表示按 (a) 或 (c) 核对过；validated (package) 表示按 (b) 官方包在我们的研究里用过；used, unchecked 表示我们用过但没核对；used, flagged 表示用过而且发现了需要注意的问题；defect found 表示发现了缺陷；not run 表示有代码但我们没跑过；no code 表示哪里都没有实现。每一格的具体依据写在“验证依据”一列。"),
+    ("validation_summary_en", "上一列每个终点的一句英文短摘要：和什么对过、结果怎样，30 个词以内。Borrowing Studio 的方法列表在核对状态旁边显示这句话。"
+                              "谁改了某个终点的“各终点验证”，同一个提交里也改这个终点的摘要（CONTRIBUTING.md）。空着表示还没写。"),
     ("endpoints_in_scope", "这个方法在我们平台上要覆盖哪些终点。标准是这个方法在这个终点上有定义：论文里有，或者有人写过代码。它不管我们现在有没有代码；有定义但还没代码的终点，会在对应的“缺口”列里写出来。count 终点按 2026-10-19 的决定不放进第一版，所以表里不显示。"),
     ("method_id", "方法在平台登记表 src/dynborrow/register/methods.yaml 里的编号。登记表决定 dashboard 能运行哪些方法，只有状态为 ready 的方法能运行。空着表示还没登记。"),
     ("chosen", "第一轮之后保留的那一个实现。第二轮会再核对这个选择。"),
@@ -112,7 +115,7 @@ TASKS = [
 # column widths in characters (xlsx); in the Google Sheet the columns are set by hand (260 px, short columns 60-140 px)
 WIDTHS = {"row_id": 7, "scope": 8, "name": 30, "claims": 40, "key_paper": 44, "key_paper_citation": 30, "key_paper_link": 22, "other_papers": 40,
           "code_availability": 24, "codebase_links": 60, "local_status": 12, "confirm_status": 16, "simulation_validation_status": 18,
-          "validation_by_endpoint": 30, "own_project_use": 50, "method_id": 16, "chosen": 34, "chosen_reason": 50, "local_path": 34,
+          "validation_by_endpoint": 30, "validation_summary_en": 60, "own_project_use": 50, "method_id": 16, "chosen": 34, "chosen_reason": 50, "local_path": 34,
           "folder": 30, "confirm_summary": 50, "validation_evidence": 60, "gap_binary": 45, "gap_continuous": 45, "gap_survival": 45,
           "todo_binary": 55, "todo_continuous": 55, "todo_survival": 55, "todo_general": 55, "notes": 45}
 
@@ -145,12 +148,22 @@ def _availability(items: list[dict] | None, own: list | None = None) -> str:
 
 
 def _by_endpoint(v) -> str:
-    """{"binary": "validated: ...", ...} -> "binary: validated\ncontinuous: ...\nsurvival: ..." (status words only)"""
+    """{"binary": "validated: ...", ...} -> "binary: validated\ncontinuous: ...\nsurvival: ..." (status words only, in
+    endpoint order)"""
     if not v:
         return ""
     if isinstance(v, dict):
-        return "\n".join(f"{k}: {str(x).split(':')[0].strip()}" for k, x in v.items() if k in ENDPOINTS)
+        return "\n".join(f"{k}: {str(v[k]).split(':')[0].strip()}" for k in ENDPOINTS if k in v)
     return str(v)
+
+
+def _summary_en(v) -> str:
+    """{"binary": "Matches ...", ...} -> "binary: Matches ...\ncontinuous: ..." (the whole sentence, in endpoint order)"""
+    if not v:
+        return ""
+    if isinstance(v, dict):
+        return "\n".join(f"{k}: {' '.join(str(v[k]).split())}" for k in ENDPOINTS if k in v and str(v[k]).strip())
+    return " ".join(str(v).split())
 
 
 def _own_use(v) -> str:
@@ -277,6 +290,7 @@ def method_rows() -> list[dict]:
             "confirm_summary": ce.get("summary", ""),
             "simulation_validation_status": s.get("simulation_validation_status", ""),
             "validation_by_endpoint": _by_endpoint(s.get("validation_by_endpoint")),
+            "validation_summary_en": _summary_en(s.get("validation_summary_en")),
             "validation_evidence": s.get("validation_evidence", ""),
             "own_project_use": s.get("own_project_summary") or _own_use(s.get("own_project_use")),
             "metadata_status": s.get("metadata_status", ""), "hyperparams_status": s.get("hyperparams_status", ""),

@@ -83,6 +83,11 @@
     "continuous": "validated (check): runs/1 psBayesborrow vs psborrow2 (z <= 1.08); runs/2 fences vs lm; runs/3 tau -> large; flagged: tau -> 0 failed (z 3.72, sampler); a rerun with the same seeds on the Mac mini gave z 0.12, the divergences recur",
     "survival": "validated (check): runs/1 psBayesborrow vs psborrow2 (z <= 1.70); runs/2 fences vs survreg; runs/3 tau -> large (0.056 MLE-SE); tau -> 0 within 0.6 MC SE of fullborrow but 13 % divergent draws (not usable); runs/5 psborrow2 vignette 99/99; runs/6 psborrow2 weighted route vs weighted survreg"
   },
+  "validation_summary_en": {
+    "binary": "psBayesborrow matches psborrow2 except a 0.005 gap (about 1% of the posterior SD) under strong borrowing; sampler divergences; whether this counts as validated is still open.",
+    "continuous": "psBayesborrow matches psborrow2 (within 1.08 Monte Carlo SEs) and lm at no/full borrowing; the near-full-borrowing check failed once, passed on rerun; sampler divergences recur.",
+    "survival": "psBayesborrow matches psborrow2 (within 1.70 Monte Carlo SEs) and survreg at no/full borrowing; psborrow2's vignette reproduced (99 of 99 checks); near-full-borrowing fits are unusable (13% divergent draws)."
+  },
   "own_project_summary": "",
   "notes": "psborrow2 这条官方路线需要 CmdStan，Steve 的 Mac 上没有；2026-11-23 Sijia 在 Claude 的云端环境里装了 CmdStan 2.36.0，跑了 runs/1、runs/5 和 runs/6。psBayesborrow 的 runs/4 在 Harvard Cannon 上跑（安装 RcppParallel 需要 module load cmake）。 runs/1–3 的 50 名匹配外部对照存成行号（runs/1/matched_external_ids.json），由 runs/cohort.R 读取。"
 }

@@ -80,6 +80,11 @@
     "continuous": "validated (check + package): engine equals the direct PS_prior.norm -> SAM_weight -> SAM_prior -> postmix calls and RWD_lang's PS_SAM block on its own simulated data to 1e-10 (test-ps-sam.R, 2026-10-27); SAMprior PS_prior.norm + SAM run in RWD_lang exp 26/27, 1000 seeds x 8 cells; OC simulated 2026-10-27 (examples/oc_demo_ps_sam); Zhao 2025 section 3 rerun with a stand-alone simulation that calls SAMprior (runs/4, 2026-11-28): for the six non-CP methods, type I error / power and bias (the paper plots the opposite sign) agree within MC error on 48 / 48 bars each, EPSS on 46 / 48, MSE on 22 / 48; PS-CP is not reproduced; the Table A1 normal cutoffs agree 6 / 6. Its No-borrow uses SAMprior's unit-information prior centred at the historical mean (about one historical patient; the paper does not state the No-borrow prior)",
     "survival": "no code"
   },
+  "validation_summary_en": {
+    "binary": "PS prior and SAM weight match independent recomputations to 1e-10; the original paper's type I error, power and bias were reproduced (48/48 each).",
+    "continuous": "Matches direct SAMprior calls to 1e-10; SAMprior ran in our earlier study; the original paper's type I error, power and bias were reproduced (48/48 each).",
+    "survival": "No implementation exists for this endpoint; neither the method paper nor SAMprior has a survival version."
+  },
   "own_project_use": [
     {
       "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",

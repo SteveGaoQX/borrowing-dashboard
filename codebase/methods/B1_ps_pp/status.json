@@ -91,6 +91,11 @@
     "continuous": "not run: psrwe supports it",
     "survival": "validated (check): beastt Weibull prior within 6e-4 of an independent weighted survreg fit (smoke_result.json)"
   },
+  "validation_summary_en": {
+    "binary": "On a small example, psrwe_powerp per-stratum posterior means are within 1.27 Monte Carlo SEs of the conjugate closed form; beastt equals an independent closed-form recomputation.",
+    "continuous": "psrwe supports this endpoint, but we have not run it.",
+    "survival": "On a small example, beastt's Weibull prior is within 6e-4 of an independent weighted survreg fit."
+  },
   "notes": "2026-10-20 的搜索结果：这个方法没在 Steve 的任何项目里跑过（psrwe_powerp 装了但没调用过，也没有 beastt 或自己写的 PS 加权 power prior）。",
   "own_project_summary": "没有用过，所以 Steve 自己的项目不能为这一行提供验证依据。2026-10-20 搜索了 Steve 的所有项目：装着的 psrwe 导出了 psrwe_powerp，但从来没被调用过，也没有用过 beastt，也没有自己写的 PS（倾向评分）加权 power prior。"
 }

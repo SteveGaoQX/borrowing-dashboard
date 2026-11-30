@@ -79,6 +79,7 @@ git push --force-with-lease                 # 只对自己的分支这样做
 - `codebase_links`、`local_status`、`local_path`：代码在哪；
 - `confirm_status` 和 `confirm_evidence`：在哪台机器、哪天、用什么命令跑通了一个小例子，结果是什么；
 - `validation_by_endpoint`、`validation_evidence`：每个终点和什么对过，数字是多少；
+- `validation_summary_en`：改了 `validation_by_endpoint` 里哪个终点，同一个提交里就把这个终点的英文短摘要也改掉。一句话，30 个词以内，说和什么对过、结果怎样，比如 "Matches the closed-form posterior to 1e-12, including the a0 = 0 and 1 limits."；Borrowing Studio 的方法列表在核对状态旁边显示这句话；
 - `endpoint_gaps`、`todos`：做完的删掉，新发现的加上；
 - `updated`、`updated_by`（写“名字 + 做了什么”）；不用写 `claims`，开着的 PR 就是认领。
 

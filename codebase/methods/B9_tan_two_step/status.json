@@ -103,5 +103,8 @@
   "validation_by_endpoint": {
     "survival": "validated (check): chosen exponential two-step matches an independent re-implementation on 22 MDS-1 columns; the Cox version has nominal null size in T-RECS (0.044-0.066) and a size slightly above the one-sided 2.5 % level in multi_type exp/7 (3.2-4.4 %)"
   },
+  "validation_summary_en": {
+    "survival": "Exponential two-step matches an independent reimplementation on 22 outputs; in our studies the Cox version's type I error was 0.044–0.066, and 3.2–4.4% at one-sided 2.5%."
+  },
   "notes": ""
 }

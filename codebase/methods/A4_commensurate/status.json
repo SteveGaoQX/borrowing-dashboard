@@ -95,6 +95,11 @@
     "continuous": "validated (check): exact matrix-form posterior (1e-10 at fixed tau, 1e-6 integrated over tau), Stan engine, psborrow2 normal outcome with the sd pinned (engines test-continuous-commensurate.R)",
     "survival": "validated (check), development-mode prototype COMMENSURATE_SURV: fixed-tau posterior vs numerical integration and independent 3D Gaussian quadrature, random-tau PWE vs psborrow2 0.0.5.1 (runs/6-10); review 2026-11-27: independent grid / importance-sampling references and 100,000-draw Rockfish chains, largest difference 1.92 SE over 32 quantities; model choices still open (see the survival to-dos), so the register keeps it validation_pending"
   },
+  "validation_summary_en": {
+    "binary": "Our rstan engine agrees with psborrow2 on consistent and conflicting data (27 of 27 checks); fixed-tau limits reproduce full pooling and no borrowing.",
+    "continuous": "Matches the exact posterior to 1e-10 at fixed tau and 1e-6 integrated over tau; our Stan engine and psborrow2 (SD fixed) also agree.",
+    "survival": "Development-mode prototype: agrees with psborrow2; independent numerical references match within 1.92 SE over 32 quantities; model choices are still open."
+  },
   "own_project_summary": "",
   "notes": "",
   "claims": [],

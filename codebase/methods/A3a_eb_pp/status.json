@@ -78,5 +78,10 @@
     "continuous": "defect found: only the three original inputs were checked successfully against the closed form. On the 81-point conflict grid (current mean -1.6 to 2.4 by 0.05; historical mean 0.4, historical SE sqrt(0.1), current SE sqrt(0.02)), 27 estimates agree within 1e-4, 46 return NA, and 8 silently return approximately 0.8. Current means 0.9 and 1.5 give reference deltas 0.4347826 and 0.08403361 but return NA (convcode 9999); current mean 2.4 gives reference 0.02512563 but returns 0.7999946 (convcode 0, no warning). Convergence code 0 does not establish numerical correctness.",
     "survival": "validated (check): in-house Gamma-PWE survival extension compared with direct likelihood integration, independent optimization and SciPy; see runs/7 and runs/8; review 2026-11-27: an independent implementation (direct integration without Gamma functions, brute-force grid) agrees in 653 comparisons, the optimizer matches the grid optimum within 1e-7 on 760 random data sets, runs/8 reruns identically. OC (one interval, Combined, at most 2 historical studies): type I error 4.6% / 7.5% against a nominal 2.5% under conflict, a property of the method."
   },
+  "validation_summary_en": {
+    "binary": "StudyPrior reproduces the 2017 paper's worked examples (0.441 vs 0.44; 1 vs 1) and the 2019 journal Table 1; its discount matches an independent optimizer.",
+    "continuous": "Defect found: on an 81-point conflict grid, StudyPrior's normal.PP.EB matches the closed form at 27 points; 46 return NA, 8 a wrong value without warning.",
+    "survival": "Our piecewise-exponential extension matches an independent reimplementation (653 comparisons); conflict inflates type I error to 4.6% and 7.5% (nominal 2.5%), inherent to the method."
+  },
   "own_project_summary": ""
 }

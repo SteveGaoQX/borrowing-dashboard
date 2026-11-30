@@ -114,5 +114,10 @@
     "continuous": "validated (check + package): engines test-continuous.R: weight = SAMprior SAM_weight and the closed-form normal LRT (1e-10; raw-data weight 1e-8), prior = SAM_prior, posterior = postmix (2026-10-26); WOW through SAMprior normMix",
     "survival": "used, unchecked: RWD_survival SAM_survival.R follows SAMprior's exponential route; never run at scale"
   },
+  "validation_summary_en": {
+    "binary": "Weights equal SAMprior's SAM_weight and the paper's LRT formula to 1e-10; posteriors equal the conjugate mixture update; SAMprior also used in our earlier simulation study.",
+    "continuous": "Weights equal SAMprior's SAM_weight and the closed-form normal LRT to 1e-10; prior and posterior equal SAM_prior and postmix; SAMprior also used in our earlier study.",
+    "survival": "Our earlier survival study's exponential SAM code (SAMprior's exponential route) was used but never run at scale or checked against a reference."
+  },
   "notes": ""
 }

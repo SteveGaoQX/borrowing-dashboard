@@ -91,6 +91,11 @@
     "continuous": "validated (check), ordinary BHM only: RBesT gMAP, hdbayes glm.bhm and historicalborrow each agree with a matched reference model, 64/64 (runs/4; PR 1, Jiayue); no normal EXNEX code exists",
     "survival": "validated (check): SURV_EXNEX (survborrowpaper 0.1.1 core, vendored) reproduces RN2020 Table 2 and the review's ENE through the platform engine (engines test-survival-exnex.R, Rockfish, 2026-10-27); review 2026-10-27: an independent Stan model agrees with the JAGS fits"
   },
+  "validation_summary_en": {
+    "binary": "OncoBayes2 and bhmbasket reproduce the 2016 paper's sarcoma tables (155 of 164 comparisons within tolerance, nine accepted as agreement); the two packages agree 60/60.",
+    "continuous": "Ordinary BHM only: RBesT gMAP, hdbayes glm.bhm and historicalborrow each agree with a matched reference model (64 of 64 checks); no normal EXNEX code exists.",
+    "survival": "Reproduces the 2020 reference paper's Table 2 (median survival 2.51 years, as published) and our review's effective numbers of events; an independent Stan model agrees."
+  },
   "own_project_use": [
     {
       "project": "RWD_lang (continuous hybrid-control study with Lang Lang, 2025)",

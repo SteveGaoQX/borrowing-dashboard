@@ -121,5 +121,10 @@
     "continuous": "used, unchecked: v0.5 and v2.0 code bases agree to 1e-15 (same authors' group, not independent)",
     "survival": "validated (check): runs/4 reproduces Figures 1 and 2 of Gao et al. (ICML 2025) with the authors' srEC_Surv (SelectiveIntegrative 2.0), Settings One-Three, 500 replicates (Figure 2 with a B = 50 bootstrap SE; Cannon jobs 61192538, 61219736): the pattern of both figures in all settings, the numbers in Settings One and Three; gaps documented (Setting Two ACW bias about 20 % smaller, so its coverage 0.18-0.36 vs 0.03-0.10; Setting One SE at N0 = 50); flagged: the T-RECS exp 26 bias is still unexplained"
   },
+  "validation_summary_en": {
+    "binary": "Ran once in a small test with intFRT's ec_borrow() (risk difference 0.215; no borrowing 0.176; truth 0.180); not compared with a published table.",
+    "continuous": "Two versions of the authors' code agree to 1.2e-15 (same group, not independent); the paper's simulations use non-public data and cannot be reproduced.",
+    "survival": "The authors' srEC_Surv reproduced the paper's Figures 1–2 (patterns in all three settings, numbers in two); a bias in our own study remains unexplained."
+  },
   "notes": ""
 }
