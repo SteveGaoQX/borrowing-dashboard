@@ -84,11 +84,12 @@ SMD_NOTE = ("SMD = (mean of the external controls − mean of the current trial)
             "where s is each group's sample standard deviation and the current trial is both arms together; for a "
             "yes/no covariate the mean is the proportion with 1. |SMD| below 0.1 is usually read as a negligible "
             "difference; the dashed lines mark 0.1 and 0.25.")
-PS_NOTE = ("The propensity score is each patient's estimated probability of belonging to the current trial rather than "
-           "the external controls, from a logistic regression on the covariates. Where the two histograms overlap, the "
-           "groups have comparable patients; external controls in the far left bars have few comparable patients in "
-           "the current trial. The c-statistic measures how well the score separates the groups: 0.5 = not at all, "
-           "1 = completely.")
+PS_NOTE = ("Propensity score e(x) = P(current trial | x) = 1 / (1 + exp(−(β₀ + β₁x₁ + … + β_p x_p))), from a logistic "
+           "regression of trial membership (current trial, both arms = 1; external controls = 0) on every covariate, "
+           "main effects only. The overall level of the scores depends on the ratio of the group sizes. Where the two "
+           "histograms overlap, the groups have comparable patients; external controls in the far-left bars have few "
+           "comparable patients in the current trial. c-statistic = P(a random current patient scores higher than a "
+           "random external control): 0.5 = no separation, 1 = complete separation.")
 
 
 @functools.lru_cache(maxsize=1)
@@ -1937,8 +1938,6 @@ def server(input, output, session):
         return ui.TagList(
             ui.div(ui.div(
                 ui.div(ui.tags.h2(f"Your plan: {_plural(len(chosen), 'method', 'methods')} + 2 benchmarks"),
-                       ui.p("Picked from your data's design, not its results. Nothing runs until you approve.",
-                            style="color:var(--ink2);font-size:.9rem;margin:0"),
                        *body, style="min-width:0"),
                 ui.div(ui.tags.button(f"Review and run {len(run_ids())} analyses", class_="btn2 primary",
                                       onclick=js("run_click", time.time()), disabled=None if prim in chosen else True,
