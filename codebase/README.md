@@ -49,6 +49,7 @@ codebase/
 | `confirm_status` | `codebase confirmed` / `not checked` / `needs CmdStan` | `codebase confirmed` = `smoke_test.R` ran the chosen code on a tiny example on a named machine (`confirm_where`: this Mac, Rockfish or a teammate's computer); `needs CmdStan` = the chosen code needs CmdStan or another compile step that this Mac does not have, so it has not run yet (it can be confirmed on Rockfish or any computer with CmdStan); `not checked` = not run yet |
 | `simulation_validation_status` | `validated` / `partially validated` / `not validated` | `validated` = every endpoint that has code anywhere has a documented check: (a) the engines test-suite against a closed form, a second implementation or a published example; (b) the official package (the method authors' or the reference implementation) called in the standard way in one of our completed studies (WOW, T-RECS, multi_type); or (c) an in-house implementation checked against an independent implementation, the authors' code, a closed form or a published table, with the numbers recorded in the repository (smoke_result.json, MDS-1, own_projects/evidence). `partially validated` = true for some of those endpoints only; `not validated` = none (agreement between implementations without a reference, or runs without a check, do not count). Endpoints with no code anywhere are gaps, not validation failures. Round 2 turns every check into a re-runnable `runs/<k>/` folder (Yao's task 4) |
 | `validation_by_endpoint` | per endpoint in scope: `validated` / `not validated` / `no code` + evidence | the same rule applied endpoint by endpoint, so a method validated for binary and continuous but with no survival code anywhere reads as such |
+| `validation_summary_en` | per endpoint of `validation_by_endpoint`: one English sentence, at most 30 words | what was checked against what, and the result, for readers of the Borrowing Studio's method list (shown next to the status words) and the checklist column next to `validation_by_endpoint`; whoever changes an endpoint of `validation_by_endpoint` rewrites that endpoint's sentence in the same commit (`tests/test_build_checklist.py` checks that the endpoints match) |
 | `own_project_use` | list of {project, file, commit, endpoints, scale, evidence, verdict} | where the method was already implemented and run in Steve's own research projects (WAIC_gated / WOW paper, RWD_survival / T-RECS, multi_type_data, on Rockfish `~/research_project/`): an implementation used in a completed simulation study with a documented check counts as validation evidence |
 | `metadata_status`, `hyperparams_status` | `draft` / `reviewed` / `missing` | task 2 and 3 documents |
 
@@ -76,6 +77,7 @@ needs compilation and cannot be confirmed here. The same `smoke_test.R` runs unc
   "simulation_validation_status": "partially validated",
   "validation_evidence": "engines/tests/testthat/test-reference-runs.R reproduces the RBesT vignette (binary)",
   "validation_by_endpoint": {"binary": "validated: engines tests + WOW paper simulations", "continuous": "validated: WOW paper simulations", "survival": "no code: no censored-likelihood rMAP exists"},
+  "validation_summary_en": {"binary": "Reproduces the RBesT vignette's 8-study example; RBesT also used the standard way in our earlier simulation study.", "continuous": "…", "survival": "No implementation exists: no package has a censored-likelihood robust MAP."},
   "own_project_use": [{"project": "WAIC_gated (WOW, Biometrics R1)", "file": "rockfish:~/research_project/WAIC_gated/...", "commit": "…", "endpoints": ["binary", "continuous"], "scale": "…", "evidence": "…", "verdict": "STRONG"}],
   "metadata_status": "draft", "hyperparams_status": "draft",
   "own_project_summary": "（中文）Steve 自己的项目里用过什么、规模、算不算验证",
@@ -93,6 +95,7 @@ Package, function and file names stay in English, numbers are copied exactly, an
 `endpoint_gaps` and `todos` are keyed by endpoint (`binary` / `continuous` / `survival`, plus `general` for to-dos that
 belong to no endpoint); the checklist shows one column per key, and `count` (out of version one) is kept but not shown.
 Status values (`codebase confirmed`, `validated`, …) stay in English; the sheet's Legend tab explains them in Chinese.
+`validation_summary_en` is the one explanatory field written in English, because the Borrowing Studio shows it.
 The English wording before this change is in git history (commit `07bb283`).
 
 `method_id` is the identifier in `src/dynborrow/register/methods.yaml` when the method is registered there, else `null`.
@@ -104,7 +107,18 @@ and waiting for review on Steve's side, `暂停` paused), `recorded` (the date i
 the work removes the claim. Contributors edit `status.json` only; the checklist and the sheet are rebuilt on Steve's side
 after a merge, and `tests/test_build_checklist.py` checks that every claim is complete.
 
-## Shared copy (Google Sheet)
+## Status table (`status` branch, automatic)
+
+On every push to main, and whenever a pull request is opened, updated or closed, the workflow
+`.github/workflows/status.yml` runs `scripts/build_checklist.py` and `scripts/build_status_md.py` and publishes `STATUS.md`
+(one row per method: validation per endpoint, register status, and who is working on it, i.e. the open pull requests that
+change the row's folder; opening a PR is how a row is claimed, CONTRIBUTING.md) with `CHECKLIST.csv` / `CHECKLIST.xlsx` on the `status` branch:
+https://github.com/SteveGaoQX/borrowing-dashboard/blob/status/STATUS.md. main is protected, so the workflow does not
+commit there; the `status` branch holds only the generated files and is replaced on every run. Do not edit it.
+
+## Shared copy (Google Sheet, no longer refreshed)
+
+The Google Sheet below is no longer refreshed; the `status` branch above is the current copy.
 
 The checklist replaces the earlier shared table: Google Sheet **"Borrowing method comparison"**
 (https://docs.google.com/spreadsheets/d/1QGsNnYTjf3c9wTiRigmw4k3Eht4Yg1jCmzmZdTxuV50/edit), tabs Checklist / Legend / Tasks.

@@ -193,6 +193,12 @@ test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cach
   f <- tempfile(fileext = ".rds"); saveRDS(cache, f)
   o_pre <- simulate_oc(sp, map_cache = f, verbose = FALSE)
   expect_equal(o_pre$map_priors[[1]]$fit_seed, 101)
+  # exec/map_priors.R lists a cache file's priors exactly as a run given the file reports them; a refit of the same
+  # history and settings with another seed has the same cache key but other priors, and the listing tells them apart
+  expect_identical(sim_map_priors_file(f), o_pre$map_priors)
+  f2 <- tempfile(fileext = ".rds"); saveRDS(sim_prefit_map(list(sp), seed = 303), f2)
+  expect_identical(ls(readRDS(f2)), ls(cache))
+  expect_false(identical(sim_map_priors_file(f2), o_pre$map_priors))
   expect_true(all(vapply(o_pre$results, `[[`, 0, "failed") == 0))
   # a history the frozen cache does not hold: every RMAP replicate fails with a clear message, nothing is refitted
   other <- sim_cont_spec(list(rm1), reps = 3, hist = list(list(study_id = "H1", n = 50, mean = 50, sd = 10)))
@@ -203,4 +209,42 @@ test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cach
   o_red <- simulate_oc(sim_cont_spec(list(rm1), reps = 2, history_mode = "redraw"), verbose = FALSE)
   expect_null(o_red$map_priors)
   expect_null(getOption("borrowengines.map_cache"))                               # the option is restored
+})
+
+test_that("binary borrowed patients: 0 without borrowing, a0 sum n_h for a fixed power prior, all or none for test-then-pool", {
+  sp <- list(scenario_id = "bp", seed = 17, reps = 40, engine_seed_offset = 1000000, history_mode = "fixed",
+             n_treatment = 40, n_control = 20, p_treatment = 0.3, p_control = 0.3,
+             historical = list(list(study_id = "H1", n = 100, x = 30), list(study_id = "H2", n = 50, x = 14)),
+             configurations = list(cfg("nb", "NO_BORROW"), cfg("pp", "PP_FIXED", list(a0 = 0.1)),
+                                   cfg("ttp0", "TEST_THEN_POOL", list(alpha_test = 0)), cfg("ttp1", "TEST_THEN_POOL", list(alpha_test = 1)),
+                                   cfg("sam", "SAM", list(delta = 0.1)), cfg("disc", "DISCOUNT_PRIOR", list(alpha_max = 0.5))),
+             estimand = list(quantities = list("p_control", "p_treatment", "risk_difference"),
+                             treatment_prior = list(dist = "beta", a = 1, b = 1), control_vague_prior = list(dist = "beta", a = 1, b = 1)),
+             execution = list(n_draws = 2000, credible_level = 0.95), rule = list(threshold = 0, probability = 0.975))
+  f <- tempfile(fileext = ".csv")
+  o <- simulate_oc(sp, reps_out = f, verbose = FALSE)
+  r <- setNames(o$results, vapply(o$results, `[[`, "", "config_id"))
+  expect_equal(r$nb$mean_borrowed_patients, 0, tolerance = 1e-8)
+  expect_equal(r$pp$mean_borrowed_patients, 15, tolerance = 1e-8)                 # a0 x 150 historical patients, every replicate
+  expect_equal(r$pp$borrowed_patients_mc_se, 0, tolerance = 1e-6)
+  expect_equal(r$ttp0$mean_borrowed_patients, 150, tolerance = 1e-8)              # alpha 0 always pools: no posterior SD, read
+  expect_equal(r$ttp1$mean_borrowed_patients, 0, tolerance = 1e-8)                # through the effective prior; alpha 1 never pools
+  reps <- utils::read.csv(f)
+  for (id in c("sam", "disc", "nb")) {                                             # the moment identity, replicate by replicate
+    s <- reps[reps$config_id == id, ]
+    expect_equal(s$borrowed, s$ctl * (1 - s$ctl) / s$ctl_sd^2 - 1 - 22, tolerance = 1e-5)
+    expect_equal(r[[id]]$mean_borrowed_patients, mean(s$borrowed), tolerance = 1e-6)
+  }
+  # the discount prior's posterior is Beta(1 + alpha y0 + x, ...): borrowed = alpha x 150 exactly, alpha in [0, 0.5]
+  d <- reps[reps$config_id == "disc", ]
+  expect_true(all(d$borrowed >= -1e-6 & d$borrowed <= 75 + 1e-6))
+  expect_null(r$nb$metric_n)                                                       # defined in every fitted replicate
+  # no posterior SD and no usable effective prior: NA for that replicate, not an error
+  c0 <- list(estimate = 0.3, se = 0.1)
+  d1 <- sim_dataset(sp, 1)
+  expect_true(is.na(sim_borrowed_patients(list(borrowing = list(control_prior_mixture = list(list(weight = 0, a = 1, b = 1)))), c0, d1, 2)))
+  expect_true(is.na(sim_borrowed_patients(list(borrowing = list()), c0, d1, 2)))
+  # binary only: a continuous result does not carry it, and its other fields are as before
+  oc <- simulate_oc(sim_cont_spec(list(cfg("nb", "NO_BORROW")), reps = 3), verbose = FALSE)
+  expect_null(oc$results[[1]]$mean_borrowed_patients); expect_null(oc$results[[1]]$borrowed_patients_mc_se)
 })

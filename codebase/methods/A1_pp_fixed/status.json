@@ -126,5 +126,10 @@
     "binary": "validated (check): closed form and BayesPPD in the engines test-suite",
     "continuous": "validated (check): platform engine engine_pp_fixed_normal equals the closed form to 1e-12 (engines test-continuous.R, 2026-10-26); BayesPPD / hdbayes / psborrow2 / powerprior not run by us",
     "survival": "validated (check): platform engine engine_pp_fixed_survival equals the closed forms (Gamma prior and posterior per interval, exact posterior means of S(t*) and RMST within Monte Carlo error, a0 = 0 / 1 = NO_BORROW / FULL_POOL; engines test-survival.R, 2026-10-27); earlier: RWD_two_steps in-house PWE power prior (rstan) used, unchecked; hdbayes / psborrow2 / BayesPPDSurv not run by us"
+  },
+  "validation_summary_en": {
+    "binary": "Matches the closed-form posterior to 1e-12, including the a0 = 0 and 1 limits; BayesPPD's two.grp.fixed.a0 agrees with the closed form to 1e-10.",
+    "continuous": "Matches the closed-form normal posterior to 1e-12, including the no-borrowing and full-pooling limits; the BayesPPD, hdbayes, psborrow2 and powerprior versions were not run.",
+    "survival": "Matches the closed-form Gamma prior and posterior per interval; posterior means of survival at t* and RMST match exact values within Monte Carlo error."
   }
 }

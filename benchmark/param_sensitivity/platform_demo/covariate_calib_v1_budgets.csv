@@ -1,0 +1,193 @@
+grid,history,n_control,method,parameter,primary,reference,budget,n_settings,n_incomplete,n_within,best_value,best_config,power_gain,power_gain_se,type1_increase_max,type1_increase_drift,type1_worst,nb_type1_increase_max
+covariate_calib_v1,binary_balanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.01,17,0,5,5,pscl_A5,0.0075,0.0151481,0.01,-0.5,0.04,0.0105
+covariate_calib_v1,binary_balanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.025,17,0,8,8,pscl_A8,0.0315,0.0150217,0.0245,-0.5,0.05,0.025
+covariate_calib_v1,binary_balanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.05,17,0,10,10,pscl_A10,0.0555,0.0148747,0.041,-0.5,0.066,0.0415
+covariate_calib_v1,binary_balanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,binary_balanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,binary_balanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.05,7,0,0,,,,,,,,
+covariate_calib_v1,binary_balanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,binary_balanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,binary_balanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.05,7,0,4,0.2,ps_sam_d0.2sd_t10,0.1605,0.00859691,0.0485,-0.25,0.0745,0.0485
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,3,0.1,ps_sam_d0.1sd_t01_o0.1,0.0535,0.00517999,0.01,-0.25,0.037,0.01
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,4,0.3,ps_sam_d0.1sd_t01_o0.3,0.1075,0.00707085,0.0235,-0.25,0.0495,0.0235
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.1sd_t01_o0.3,0.1075,0.00707085,0.0235,-0.25,0.0495,0.0235
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,3,0.1,ps_sam_d0.1sd_t10_o0.1,0.0445,0.00487563,0.0095,-0.25,0.0365,0.0095
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,4,0.3,ps_sam_d0.1sd_t10_o0.3,0.0915,0.00686203,0.018,-0.25,0.044,0.018
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,5,1,ps_sam_d0.1sd_t10,0.1495,0.00846231,0.0445,-0.25,0.0705,0.0445
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.2sd_t01_o0.03,0.0365,0.00448262,0.004,-0.25,0.0335,0.004
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,3,0.1,ps_sam_d0.2sd_t01_o0.1,0.0735,0.00592169,0.0155,-0.25,0.0415,0.0155
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.2sd_t01_o0.3,0.1285,0.00761728,0.03,-0.25,0.056,0.03
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.2sd_t10_o0.03,0.028,0.00388787,0.004,-0.25,0.0335,0.004
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,4,0.3,ps_sam_d0.2sd_t10_o0.3,0.11,0.00727849,0.0235,-0.25,0.0495,0.0235
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,5,1,ps_sam_d0.2sd_t10,0.1605,0.00859691,0.0485,-0.25,0.0745,0.0485
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,2,0.03,ps_sam_d0.35sd_t01_o0.03,0.092,0.00650301,0.02,-0.25,0.046,0.02
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,3,0.1,ps_sam_d0.35sd_t01_o0.1,0.1485,0.00804713,0.0385,-0.25,0.0645,0.0385
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,1,0.01,ps_sam_d0.35sd_t10_o0.01,0.0465,0.00496802,0.0085,-0.25,0.035,0.0085
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,2,0.03,ps_sam_d0.35sd_t10_o0.03,0.08,0.00623052,0.0175,-0.25,0.0435,0.0175
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.35sd_t10_o0.3,0.166,0.00861737,0.047,-0.25,0.073,0.047
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,1,0.01,ps_sam_d0.5sd_t01_o0.01,0.16,0.00829062,0.0435,-0.25,0.0695,0.0435
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,binary_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,2,0.03,ps_sam_d0.5sd_t10_o0.03,0.167,0.00866562,0.049,-0.25,0.075,0.049
+covariate_calib_v1,binary_imbalanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.01,17,0,4,4,pscl_A4,0.002,0.0151556,0.0055,-0.5,0.0375,0.0095
+covariate_calib_v1,binary_imbalanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.025,17,0,7,7,pscl_A7,0.0255,0.0150348,0.0235,-0.5,0.052,0.0255
+covariate_calib_v1,binary_imbalanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.05,17,0,10,10,pscl_A10,0.0555,0.0148521,0.046,-0.5,0.0745,0.048
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.05,7,0,3,0.15,ps_sam_d0.15sd_t01,0.1725,0.00856788,0.0475,-0.25,0.071,0.0475
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.05,7,0,5,0.25,ps_sam_d0.25sd_t10,0.1625,0.00837149,0.0445,-0.25,0.068,0.0445
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,3,0.1,ps_sam_d0.1sd_t01_o0.1,0.0455,0.00481939,0.01,-0.25,0.038,0.01
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,4,0.3,ps_sam_d0.1sd_t01_o0.3,0.096,0.00670182,0.023,-0.25,0.0465,0.023
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,5,1,ps_sam_d0.1sd_t01,0.1695,0.00856864,0.046,-0.25,0.0695,0.046
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,3,0.1,ps_sam_d0.1sd_t10_o0.1,0.042,0.00470415,0.007,-0.125,0.036,0.007
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,4,0.3,ps_sam_d0.1sd_t10_o0.3,0.0805,0.00620718,0.0155,-0.125,0.0395,0.0155
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,5,1,ps_sam_d0.1sd_t10,0.1515,0.00814291,0.036,-0.25,0.0595,0.036
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.2sd_t01_o0.03,0.0275,0.00385737,0.0035,-0.125,0.0355,0.0035
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,3,0.1,ps_sam_d0.2sd_t01_o0.1,0.0615,0.00551127,0.012,-0.125,0.038,0.012
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.2sd_t01_o0.3,0.112,0.00715916,0.026,-0.25,0.0495,0.026
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.2sd_t10_o0.03,0.024,0.00377082,0.0045,-0.25,0.0355,0.0045
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,4,0.3,ps_sam_d0.2sd_t10_o0.3,0.096,0.0066644,0.023,-0.125,0.0435,0.023
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,5,1,ps_sam_d0.2sd_t10,0.1565,0.00824851,0.0395,-0.25,0.063,0.0395
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,1,0.01,ps_sam_d0.35sd_t01_o0.01,0.048,0.0049356,0.0095,-0.125,0.036,0.0095
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,2,0.03,ps_sam_d0.35sd_t01_o0.03,0.08,0.00619025,0.017,-0.125,0.039,0.017
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.35sd_t01_o0.3,0.172,0.00855831,0.0495,-0.25,0.073,0.0495
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,1,0.01,ps_sam_d0.35sd_t10_o0.01,0.0375,0.00464302,0.0075,-0.125,0.035,0.0075
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,2,0.03,ps_sam_d0.35sd_t10_o0.03,0.065,0.00564831,0.016,-0.125,0.0365,0.016
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.35sd_t10_o0.3,0.144,0.00797896,0.0365,-0.25,0.06,0.0365
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,2,0.03,ps_sam_d0.5sd_t01_o0.03,0.1725,0.00859702,0.048,-0.25,0.0715,0.048
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,binary_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,2,0.03,ps_sam_d0.5sd_t10_o0.03,0.1365,0.00780797,0.0375,-0.125,0.0585,0.0375
+covariate_calib_v1,continuous_balanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.01,17,0,3,3,pscl_A3,0.0155,0.0148004,0.0075,-0.5,0.0345,0.012
+covariate_calib_v1,continuous_balanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.025,17,0,6,6,pscl_A6,0.043,0.0146159,0.022,-0.5,0.049,0.0265
+covariate_calib_v1,continuous_balanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.05,17,0,10,10,pscl_A10,0.084,0.0142876,0.049,-0.5,0.076,0.0535
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.05,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: unit information, prior odds 1)",False,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: unit information, prior odds 1)",False,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: unit information, prior odds 1)",False,no_borrow,0.05,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.05,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: unit information, prior odds 1)",False,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: unit information, prior odds 1)",False,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: unit information, prior odds 1)",False,no_borrow,0.05,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.1sd_t01_ui_o0.03,0.022,0.00328076,0.007,-0.25,0.0295,0.007
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.025,5,0,3,0.1,ps_sam_d0.1sd_t01_ui_o0.1,0.0575,0.00520677,0.015,-0.25,0.0375,0.015
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.1sd_t01_ui_o0.3,0.1105,0.00701209,0.027,-0.25,0.0495,0.027
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.1sd_t10_ui_o0.03,0.022,0.00328076,0.0065,-0.5,0.029,0.0065
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.025,5,0,3,0.1,ps_sam_d0.1sd_t10_ui_o0.1,0.0485,0.00480473,0.013,-0.25,0.0355,0.013
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.1sd_t10_ui_o0.3,0.102,0.00680597,0.0255,-0.125,0.048,0.0255
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.2sd_t01_ui_o0.03,0.033,0.00399543,0.009,-0.25,0.0315,0.009
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.025,5,0,3,0.1,ps_sam_d0.2sd_t01_ui_o0.1,0.0745,0.005873,0.017,-0.25,0.0395,0.017
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.2sd_t01_ui_o0.3,0.127,0.00744736,0.0345,-0.125,0.057,0.0345
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.2sd_t10_ui_o0.03,0.03,0.0038154,0.0065,-0.25,0.029,0.0065
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.025,5,0,3,0.1,ps_sam_d0.2sd_t10_ui_o0.1,0.068,0.00563062,0.0155,-0.125,0.038,0.0155
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.2sd_t10_ui_o0.3,0.1165,0.0072104,0.0325,-0.125,0.055,0.0325
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.025,5,0,2,0.03,ps_sam_d0.35sd_t01_ui_o0.03,0.0905,0.00641681,0.0245,-0.125,0.047,0.0245
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.05,5,0,3,0.1,ps_sam_d0.35sd_t01_ui_o0.1,0.1405,0.00777239,0.045,-0.125,0.0675,0.045
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.025,5,0,2,0.03,ps_sam_d0.35sd_t10_ui_o0.03,0.081,0.0061023,0.023,-0.125,0.0455,0.023
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.05,5,0,3,0.1,ps_sam_d0.35sd_t10_ui_o0.1,0.1235,0.00739265,0.0435,-0.125,0.066,0.0435
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.05,5,0,1,0.01,ps_sam_d0.5sd_t01_ui_o0.01,0.144,0.00785257,0.05,-0.125,0.0725,0.05
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_balanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.05,5,0,1,0.01,ps_sam_d0.5sd_t10_ui_o0.01,0.1305,0.00756727,0.0485,-0.125,0.071,0.0485
+covariate_calib_v1,continuous_imbalanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.01,17,0,3,3,pscl_A3,0.014,0.015036,0.008,-0.5,0.0325,0.01
+covariate_calib_v1,continuous_imbalanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.025,17,0,5,5,pscl_A5,0.035,0.0149154,0.019,-0.5,0.0435,0.021
+covariate_calib_v1,continuous_imbalanced,50,PSCL,"A, external patients' worth borrowed in total",True,pscl_A0,0.05,17,0,9,9,pscl_A9,0.0705,0.0146751,0.0445,-0.5,0.069,0.0465
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: plan default, prior odds 1)",False,no_borrow,0.05,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: unit information, prior odds 1)",False,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: unit information, prior odds 1)",False,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.01, 0.99], vague part: unit information, prior odds 1)",False,no_borrow,0.05,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: plan default, prior odds 1)",True,no_borrow,0.05,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: unit information, prior odds 1)",False,no_borrow,0.01,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: unit information, prior odds 1)",False,no_borrow,0.025,7,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"delta in SD units (trim [0.1, 0.9], vague part: unit information, prior odds 1)",False,no_borrow,0.05,7,0,3,0.1,ps_sam_d0.1sd_t10_ui,0.1445,0.00789563,0.0465,-0.125,0.069,0.0465
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.1sd_t01_ui_o0.03,0.0175,0.00293278,0.005,-0.25,0.0275,0.005
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.025,5,0,4,0.3,ps_sam_d0.1sd_t01_ui_o0.3,0.1025,0.00685714,0.024,-0.25,0.0465,0.024
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.1sd_t01_ui_o0.3,0.1025,0.00685714,0.024,-0.25,0.0465,0.024
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,1,0.01,ps_sam_d0.1sd_t10_o0.01,0.1425,0.00785033,0.046,-0.125,0.0685,0.046
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.01,5,0,3,0.1,ps_sam_d0.1sd_t10_ui_o0.1,0.0355,0.00419865,0.0095,-0.125,0.032,0.0095
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.025,5,0,4,0.3,ps_sam_d0.1sd_t10_ui_o0.3,0.0805,0.00612606,0.0205,-0.125,0.043,0.0205
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.1 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.05,5,0,5,1,ps_sam_d0.1sd_t10_ui,0.1445,0.00789563,0.0465,-0.125,0.069,0.0465
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.2sd_t01_ui_o0.03,0.0265,0.0035924,0.008,-0.25,0.0305,0.008
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.025,5,0,3,0.1,ps_sam_d0.2sd_t01_ui_o0.1,0.0625,0.00546002,0.0145,-0.25,0.037,0.0145
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.2sd_t01_ui_o0.3,0.1125,0.00710261,0.029,-0.25,0.0515,0.029
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,1,0.01,ps_sam_d0.2sd_t10_o0.01,0.1425,0.00785033,0.0475,-0.125,0.07,0.0475
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.01,5,0,2,0.03,ps_sam_d0.2sd_t10_ui_o0.03,0.0205,0.00316937,0.0045,-0.25,0.027,0.0045
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.025,5,0,3,0.1,ps_sam_d0.2sd_t10_ui_o0.1,0.0485,0.00485651,0.0115,-0.125,0.034,0.0115
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.2 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.05,5,0,5,1,ps_sam_d0.2sd_t10_ui,0.1435,0.00787305,0.047,-0.125,0.0695,0.047
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.025,5,0,2,0.03,ps_sam_d0.35sd_t01_ui_o0.03,0.077,0.00600446,0.021,-0.125,0.0435,0.021
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.05,5,0,3,0.1,ps_sam_d0.35sd_t01_ui_o0.1,0.122,0.00735425,0.0355,-0.125,0.058,0.0355
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.01,5,0,1,0.01,ps_sam_d0.35sd_t10_ui_o0.01,0.0285,0.00372167,0.0055,0,0.028,0.0055
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.025,5,0,2,0.03,ps_sam_d0.35sd_t10_ui_o0.03,0.054,0.00510441,0.017,-0.125,0.0395,0.017
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.35 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.05,5,0,4,0.3,ps_sam_d0.35sd_t10_ui_o0.3,0.1325,0.00761583,0.0475,-0.125,0.07,0.0475
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.01, 0.99], vague part: unit information)",False,no_borrow,0.05,5,0,1,0.01,ps_sam_d0.5sd_t01_ui_o0.01,0.1245,0.00741804,0.0395,-0.125,0.062,0.0395
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: plan default)",False,no_borrow,0.05,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.01,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.025,5,0,0,,,,,,,,
+covariate_calib_v1,continuous_imbalanced,50,PS_SAM,"prior odds of no conflict, delta 0.5 SD (trim [0.1, 0.9], vague part: unit information)",False,no_borrow,0.05,5,0,2,0.03,ps_sam_d0.5sd_t10_ui_o0.03,0.1225,0.00736709,0.0455,-0.125,0.068,0.0455

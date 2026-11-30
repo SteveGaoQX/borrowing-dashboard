@@ -1,0 +1,20 @@
+{
+ "datasets": [
+  {
+   "dataset": "examples/datasets/synthetic_pscl_balanced_v1.json",
+   "records": "examples/datasets/synthetic_pscl_balanced_v1.participants.csv",
+   "sha256_records": "1dc52e4b5a708cd160da5e774f46a9021a077773668e23fb90739375c2791ca1",
+   "current": {
+    "treatment": {
+     "n": 100,
+     "x": 50
+    },
+    "control": {
+     "n": 50,
+     "x": 17
+    }
+   },
+   "historical_n": 300
+  }
+ ]
+}

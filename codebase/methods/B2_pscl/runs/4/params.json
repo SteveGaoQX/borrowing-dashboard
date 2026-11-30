@@ -1,0 +1,15 @@
+{
+ "method": "PSCL (psrwe)",
+ "n_strata": 5,
+ "allocation": "distance",
+ "stderr_method": "jk",
+ "total_borrow": [
+  0,
+  25,
+  50,
+  100
+ ],
+ "level": 0.95,
+ "decision": "reject when the lower one-sided 97.5 % Wald bound of the RD exceeds 0",
+ "replicates": 1000
+}

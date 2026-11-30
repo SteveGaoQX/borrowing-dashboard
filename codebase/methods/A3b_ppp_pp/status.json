@@ -71,6 +71,10 @@
     "continuous": "validated (check): the in-house reference reproduces the paper's Table 1 (gamma_hat 0.557 / 0.992) and section 6 type I errors (0.065) to 3 decimals (smoke_result.json); the authors' calibration script gives z = 0.3315 where the paper prints 0.326 (to trace)",
     "binary": "no code: not defined in the paper"
   },
+  "validation_summary_en": {
+    "binary": "No implementation exists; the paper does not define a binary version.",
+    "continuous": "Our implementation reproduces the paper's discounts (0.557, 0.992) and type I errors (0.065); the authors' calibration script gives z = 0.3315, not the printed 0.326."
+  },
   "own_project_summary": "",
   "notes": ""
 }

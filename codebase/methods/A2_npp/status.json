@@ -141,5 +141,10 @@
     "binary": "validated (check): quadrature vs BayesPPD vs NPP in the engines test-suite",
     "continuous": "validated (check): numerical integration of the definition to 1e-6 (incl. precise, conflicting history); NPP package differs by design (shared unknown variance) (engines test-continuous-npp.R)",
     "survival": "validated (check): Zhenyu 的引擎测试把 a0 的后验均值和独立的数值积分比，相差在 1e-6 以内，对照组生存率和 RMST 的后验均值在 6 个 Monte Carlo 标准误以内：R 的 test-survival-npp.R 用一个区间、多个区间、有空区间和强冲突四种数据，和自适应积分比；Python 的 tests/test_survival_npp.py 用 synthetic_survival_v1 这一份数据走完整个运行流程，和 scipy 比。GitHub 自动测试通过（2026-11-06）；2026-11-10 我们复核过：归一化常数和 a0 的边际似然逐条推过，和代码一致；Codex 审过，没有发现问题；Rockfish 全套测试通过"
+  },
+  "validation_summary_en": {
+    "binary": "Our quadrature engine agrees with BayesPPD's two.grp.random.a0 and NPP's BerNPP_MCMC: control-rate posterior means within 0.01, a0 posterior means within 0.03.",
+    "continuous": "Matches numerical integration of the definition to 1e-6, including precise, conflicting external data; the NPP package differs by design (shared unknown variance).",
+    "survival": "The posterior mean of a0 matches independent numerical integration within 1e-6; control survival and RMST posterior means agree within 6 Monte Carlo SEs."
   }
 }

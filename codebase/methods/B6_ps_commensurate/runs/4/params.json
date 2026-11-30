@@ -1,0 +1,11 @@
+{
+  "package": "psBayesborrow 1.1.0 (rstan 2.32.5)",
+  "simulator": "trial.simulation.bin(n.CT = 100, n.CC = 50, n.ECp = 1000, out.prob.CC = 0.2, cov.effect = c(0.8, 0.8))",
+  "covariates": {"current": "cov1 ~ N(0, 1), cov2 ~ Bernoulli(0.4)", "external_pool": "cov1 ~ N(0.3, 1), cov2 ~ Bernoulli(0.5)", "correlation": 0.1},
+  "scenarios": "expand.grid(driftOR = c(1, 1.5, 2, 1/1.5), p_CT = c(0.20, 0.35)); scenario k = row k (1-4 null, 5-8 alternative)",
+  "ps_step": "psmatch(study ~ cov1 + cov2, n.EC = 50, method.whomatch = 'conc.treat', method.matching = 'optimal')",
+  "method_borrow": ["noborrow", "fullborrow", {"prior": "normal", "scale": 0.5}, {"prior": "cauchy", "scale": 2.0}],
+  "decision": "alternative = 'greater', sig.level = 0.025",
+  "mcmc": {"chains": 4, "iter": 2000, "warmup": 1000},
+  "reps_per_scenario": 500
+}

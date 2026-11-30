@@ -130,9 +130,34 @@ sim_rules <- function(truth, rule)
 
 sim_num <- function(x) if (is.null(x) || !length(x)) NA_real_ else as.numeric(x)[1]
 
-SIM_FIELDS <- c("est", "lo", "hi", "ctl", "ctl_sd", "prob", "weight", "post_inf_w", "ess", "ess_sigma", "frac", "precision_gain")
+SIM_FIELDS <- c("est", "lo", "hi", "ctl", "ctl_sd", "prob", "weight", "post_inf_w", "ess", "ess_sigma", "frac", "precision_gain", "borrowed")
 
-# Per-replicate numbers of one result. Continuous only:
+# Binary: how many patients' worth of information the current-control posterior holds beyond the no-borrowing analysis.
+# A Beta(a, b) posterior with mean p has p (1 - p) / Var = a + b + 1, and the no-borrowing posterior Beta(a0 + x,
+# b0 + n_c - x) under the vague prior Beta(a0, b0) has a + b = n_c + a0 + b0, so
+#   borrowed = p (1 - p) / Var - 1 - (n_c + a0 + b0)
+# is 0 without borrowing and a0 sum n_h for a fixed power prior; for mixture and MCMC posteriors it is the size of the
+# Beta with the same mean and variance (a prior-data conflict that widens the posterior gives a negative value). An
+# engine with no posterior SD (test-then-pool) is read through its Beta-equivalent effective control prior
+# (borrowing$control_prior_mixture) updated with the current control data: all or none of the historical patients.
+sim_borrowed_patients <- function(r, c0, d, vague_ab) {
+  n_c <- as.numeric(d$current$control$n)
+  p <- sim_num(c0$mean); v <- sim_num(c0$sd)^2
+  if (!is.finite(v)) {
+    cpm <- r$borrowing$control_prior_mixture
+    if (is.null(cpm) || !length(cpm)) return(NA_real_)
+    m <- tryCatch(mixture_from_components(cpm), error = function(e) NULL)   # 21_comparison_metrics.R
+    if (is.null(m)) return(NA_real_)
+    x <- as.numeric(d$current$control$x)
+    lw <- log(m$w) + lbeta(m$a + x, m$b + n_c - x) - lbeta(m$a, m$b); w <- exp(lw - max(lw)); w <- w / sum(w)
+    a <- m$a + x; b <- m$b + n_c - x; mu <- a / (a + b)
+    p <- sum(w * mu); v <- sum(w * (mu * (1 - mu) / (a + b + 1) + mu^2)) - p^2
+  }
+  if (!(is.finite(p) && p > 0 && p < 1 && is.finite(v) && v > 0)) return(NA_real_)
+  p * (1 - p) / v - 1 - (n_c + vague_ab)
+}
+
+# Per-replicate numbers of one result (borrowed: binary only, sim_borrowed_patients above). Continuous only:
 #   ess_sigma       the comparison block's prior ELIR ESS (patients with the observed current-control sd, which varies
 #                   between replicates) re-expressed in patients with the true SD: ELIR is proportional to sigma^2.
 #   precision_gain  sigma^2 (1 / Var_post - 1 / Var_nb): the posterior precision of the control mean gained over no
@@ -141,7 +166,7 @@ SIM_FIELDS <- c("est", "lo", "hi", "ctl", "ctl_sd", "prob", "weight", "post_inf_
 #                   a precision measure, not a count of patients actually borrowed: a biased posterior can score high,
 #                   and a prior-data conflict that widens the posterior gives a negative value. For a fixed power prior it
 #                   equals sigma^2 a0 sum_h n_h / s_h^2.
-sim_extract <- function(r, d, truth, ep, vague_sd) {
+sim_extract <- function(r, d, truth, ep, vague_sd, vague_ab = NA_real_) {
   e <- r$estimates[[truth$effect]]; c0 <- r$estimates[[truth$control]]
   prob <- if (length(r$decision_probabilities)) r$decision_probabilities[[1]]$posterior_probability
           else if (length(r$frequentist_decisions)) 1 - r$frequentist_decisions[[1]]$p_value else NA_real_
@@ -156,7 +181,8 @@ sim_extract <- function(r, d, truth, ep, vague_sd) {
   c(est = sim_num(e$mean %||% e$estimate), lo = sim_num(e$interval$lower), hi = sim_num(e$interval$upper),
     ctl = sim_num(c0$mean %||% c0$estimate), ctl_sd = ctl_sd, prob = sim_num(prob), weight = sim_num(b$weight$value),
     post_inf_w = sim_num(b$conflict_diagnostics$posterior_informative_weight), ess = ess, ess_sigma = ess_sigma,
-    frac = sim_num(cmp$borrowed_fraction), precision_gain = precision_gain)
+    frac = sim_num(cmp$borrowed_fraction), precision_gain = precision_gain,
+    borrowed = if (ep == "binary") sim_borrowed_patients(r, c0, d, vague_ab) else NA_real_)
 }
 
 # Mean and Monte Carlo SE of the finite values, and how many there were; NULL mean when there are none (the field is
@@ -193,7 +219,8 @@ sim_summarise <- function(cfg, v, reps, failed, warned, secs, first_error, first
   rej <- mean(m[has_p, "prob"] > rule$probability)
   cover <- mean(m[has_i, "lo"] <= truth$true_effect & truth$true_effect <= m[has_i, "hi"]); width <- m[has_i, "hi"] - m[has_i, "lo"]
   rmse <- sqrt(mean(err^2))
-  opt <- c(weight = "weight", post_inf_w = "post_inf_w", ess = "ess", ess_sigma = "ess_sigma", frac = "frac", precision_gain = "precision_gain")
+  opt <- c(weight = "weight", post_inf_w = "post_inf_w", ess = "ess", ess_sigma = "ess_sigma", frac = "frac", precision_gain = "precision_gain",
+           borrowed = "borrowed")
   ms <- lapply(opt, function(f) sim_mean_se(m[, f]))
   # paired differences with the reference configuration (NO_BORROW when present, else the first), over the replicates both fitted
   pd <- sim_paired(v, ref, rule, ref_rule, truth)
@@ -215,6 +242,7 @@ sim_summarise <- function(cfg, v, reps, failed, warned, secs, first_error, first
     mean_prior_ess_sigma = ms$ess_sigma$mean, prior_ess_sigma_mc_se = ms$ess_sigma$se,
     mean_borrowed_fraction = ms$frac$mean, borrowed_fraction_mc_se = ms$frac$se,
     mean_precision_gain = ms$precision_gain$mean, precision_gain_mc_se = ms$precision_gain$se,
+    mean_borrowed_patients = ms$borrowed$mean, borrowed_patients_mc_se = ms$borrowed$se,
     metric_n = c(Filter(function(n) n < n_ok, list(rejection = n_p, coverage_width = n_i)),        # metrics missing in some fitted replicates
                  Filter(function(n) n > 0 && n < n_ok, lapply(ms, `[[`, "n"))),
     paired_n = pd$paired_n,
@@ -243,6 +271,7 @@ simulate_oc <- function(spec, reps_out = NULL, map_cache = NULL, verbose = TRUE)
   truth <- sim_truth(spec, ep); rule <- sim_rule(spec, ep)
   est <- spec$estimand; ex <- spec$execution
   vague_sd <- if (ep == "continuous") need_normal_prior(est$control_vague_prior, "estimand.control_vague_prior")$sd else NA_real_
+  vague_ab <- if (ep == "binary") with(est$control_vague_prior %||% list(a = 1, b = 1), as.numeric(a) + as.numeric(b)) else NA_real_
   offset <- as.numeric(spec$engine_seed_offset %||% 0)
   cfgs <- spec$configurations; K <- length(cfgs)
   rule_k <- lapply(cfgs, function(cfg) if (is.null(cfg$rule)) rule else utils::modifyList(rule, list(probability = as.numeric(cfg$rule$probability))))
@@ -279,7 +308,7 @@ simulate_oc <- function(spec, reps_out = NULL, map_cache = NULL, verbose = TRUE)
         next
       }
       if (is.null(first_ok[[k]])) first_ok[[k]] <- r
-      vals[[k]][i, ] <- sim_extract(r, d, truth, ep, vague_sd)
+      vals[[k]][i, ] <- sim_extract(r, d, truth, ep, vague_sd, vague_ab)
     }
     if (verbose && (i %% 500 == 0 || i == R)) cat(sprintf("  replicate %d/%d (%.0fs)\n", i, R, proc.time()[["elapsed"]] - t_start))
   }
@@ -327,6 +356,13 @@ sim_map_priors <- function(cache) {
          weight = unname(mix[1, ]), par1 = unname(mix[2, ]), par2 = unname(mix[3, ]),
          components = if (identical(kp[[1]], "normal")) "normal {weight, mean, sd}" else "beta {weight, a, b}")
   })
+}
+
+# The same list for a prefit cache file (exec/map_priors.R): what a run given this file with --map-cache will report, so
+# a cache can be checked against the priors a screening run recorded before any certification replicate is drawn.
+sim_map_priors_file <- function(path) {
+  need_package("RBesT")                     # as in a run, where the robust MAP engine has loaded it
+  sim_map_priors(readRDS(path))
 }
 
 # ---- MAP prefit (exec/prefit_map.R) -----------------------------------------------------------------------------------

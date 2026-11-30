@@ -86,9 +86,32 @@ Reproduce: `.venv/bin/python scripts/run_oc_pscl.py 1000 11 8 && .venv/bin/pytho
 
 ## Limits
 
-- One design point (n_t = 100, n_c = 50, 300 external controls, 5 strata, allocation by overlap). Sample-size,
-  number-of-strata and inverse_distance variations are not yet run.
-- The PS model is correctly specified (main effects, which is how the covariates enter). PS-model misspecification is not covered.
+- One design point (n_t = 100, n_c = 50, 300 external controls, 5 strata, allocation by overlap). The sample-size,
+  number-of-strata, inverse_distance and PS-misspecification variations are run in the supplementary study below.
+- The PS model is correctly specified here (main effects, which is how the covariates enter); see the supplementary study.
 - The SE ignores the uncertainty from estimating the PS, as psrwe does. The calibration in finding 4 includes that effect.
+  psrwe's complex jackknife (`cjk`) carries it; it is validated in codebase/methods/B2_pscl/runs/6 (effect SE 45 % above
+  jk on `synthetic_pscl_imbalanced_v1`) but not exposed by the platform.
 - NO_BORROW and FULL_POOL are Bayesian and use the aggregate counts. Their rejection rule is a posterior probability, so
   they are reference points, not a like-for-like frequentist comparison.
+
+## Supplementary study (2026-11-27, Sijia): codebase/methods/B2_pscl/runs/7
+
+40 more cells × 1,000 replicates, one change at a time from the design above, plus one cell that repeats
+`imbalanced_null` exactly (rejection rates and coverages identical). Details and every number: runs/7/CHECK.md and
+oc_summary.csv there.
+
+- **25 current controls**: at A = 0 the Wald test is anti-conservative (type I 0.051–0.056, coverage 0.91–0.92);
+  borrowing repairs it (0.024–0.034 at A ≥ 25). **100 controls**: near nominal throughout (0.019–0.031). The
+  unmeasured drift −0.6 gives type I 0.23–0.24 at A = 100 at both sizes.
+- **10 strata** (5 controls per stratum): type I 0.057–0.058 at A = 0, coverage 0.90, and 0.029–0.041 at A = 100;
+  18–35 of 1,000 replicates have a stratum without a treated patient (no estimate). **3 strata**: honest interval
+  (0.024–0.038) but a small residual control-rate bias under imbalance (+0.004 at A = 100, 3.7–4.0 MC SE). 5 strata are
+  the best of the three.
+- **inverse_distance**: a stratum with overlap 0 (fewer than 10 external controls) still gets a share, and with one
+  external control there the jackknife SE is NaN: 0 (balanced), 2–5 (imbalanced) and 348–367 (poor overlap) of 1,000
+  replicates. Over the finite ones it behaves like distance, but borrows less under poor overlap (33 vs 84 of 100).
+- **PS model wrong**: leaving the two binary confounders out leaves a control-rate bias of +0.013 at A = 100 (type I
+  0.013, power 0.66 vs 0.72); a quadratic true log-PS fitted with main effects does no harm (bias −0.001).
+- **Continuous, poor overlap**: 54–55 % trimmed, 83 of 100 borrowed; type I 0.023–0.036 and coverage 0.94–0.95; under
+  the effect a control-mean bias of +0.09 at A = 100 (0.013 SD, 3.0 MC SE); power 0.68 → 0.71.

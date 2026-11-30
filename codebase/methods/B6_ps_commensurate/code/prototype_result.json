@@ -1,0 +1,105 @@
+{
+  "versions": {
+    "rstan": "2.32.5",
+    "stan": "2.32.2"
+  },
+  "checks": {
+    "weight_gamma_0.5_0.125": {
+      "ours": {
+        "mean": 0.37149544,
+        "sd": 0.35552729,
+        "mcse_mean": 0.00271813,
+        "rhat": 0.99998437,
+        "ess_bulk": 17141.40742463,
+        "divergent": 0,
+        "draws": 20000,
+        "tau_median": 4.17891967,
+        "risk_difference": {
+          "mean": 0.07425574,
+          "sd": 0.07089535
+        },
+        "p_control_mean": 0.30143856,
+        "p_treatment_mean": 0.3756943
+      },
+      "psborrow2": {
+        "mean": 0.36686479,
+        "mcse_mean": 0.00314621
+      },
+      "z_mean": 1.11373971,
+      "pass": true
+    },
+    "weight_gamma_0.001_0.001": {
+      "ours": {
+        "mean": 0.39626988,
+        "sd": 0.32563842,
+        "mcse_mean": 0.00292449,
+        "rhat": 1.00006639,
+        "ess_bulk": 12454.49614833,
+        "divergent": 0,
+        "draws": 20000,
+        "tau_median": 25.65428817,
+        "risk_difference": {
+          "mean": 0.07971941,
+          "sd": 0.06538539
+        },
+        "p_control_mean": 0.2963599,
+        "p_treatment_mean": 0.37607931
+      },
+      "psborrow2": {
+        "mean": 0.39413521,
+        "mcse_mean": 0.00352601,
+        "divergent": 573
+      },
+      "z_mean": 0.4659853,
+      "pass": true
+    },
+    "match_gamma_0.5_0.125": {
+      "ours": {
+        "mean": 0.45855253,
+        "sd": 0.38422168,
+        "mcse_mean": 0.0027766,
+        "rhat": 1.00008055,
+        "ess_bulk": 19134.93748515,
+        "divergent": 0,
+        "draws": 20000,
+        "tau_median": 2.9046381,
+        "risk_difference": {
+          "mean": 0.08886997,
+          "sd": 0.07375594
+        },
+        "p_control_mean": 0.28703721,
+        "p_treatment_mean": 0.37590718
+      },
+      "psborrow2": {
+        "mean": 0.46050119,
+        "mcse_mean": 0.00169358
+      },
+      "z_mean": 0.59915635,
+      "pass": true
+    },
+    "match_gamma_0.5_2": {
+      "ours": {
+        "mean": 0.36494655,
+        "sd": 0.38769108,
+        "mcse_mean": 0.00287016,
+        "rhat": 1.00048407,
+        "ess_bulk": 18266.56787416,
+        "divergent": 0,
+        "draws": 20000,
+        "tau_median": 0.30729783,
+        "risk_difference": {
+          "mean": 0.07117229,
+          "sd": 0.07557349
+        },
+        "p_control_mean": 0.30465169,
+        "p_treatment_mean": 0.37582398
+      },
+      "psborrow2": {
+        "mean": 0.36732988,
+        "mcse_mean": 0.00167115
+      },
+      "z_mean": 0.71760492,
+      "pass": true
+    }
+  }
+}

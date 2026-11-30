@@ -1,0 +1,10 @@
+{
+  "reference": "no published operating-characteristics table for psBayesborrow; the fences (noborrow, fullborrow) fitted on the same replicates",
+  "rules": [
+    "for each scenario and each commensurate prior: rejection rate between the two fences' rejection rates, within 2 Monte Carlo SE",
+    "for each scenario and each commensurate prior: mean posterior log-OR between the two fences' means, within 2 Monte Carlo SE",
+    "noborrow under the null (scenarios 1-4): rejection rate about 0.025 (Bayesian decision rule, flat prior), within 2 Monte Carlo SE (0.014 for 500 reps)",
+    "driftOR = 1 (scenarios 1, 5): fullborrow unbiased and with smaller empirical SD than noborrow"
+  ],
+  "true_log_or": "logit(p_CT) - logit(0.2): 0 for scenarios 1-4, 0.767 for scenarios 5-8"
+}

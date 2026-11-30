@@ -67,6 +67,11 @@
     "continuous": "validated (check): normal_optimized.R 对正文 Table 1，16 个拒绝率全部在容差内（EP1 八格和论文印出来的数完全相同，EP2 最多差 0.3）；带协变量的脚本对 SI Table 2，用原阈值 0.912 时 16 格全部在容差内（最多差 0.2）；runs/2_normal_table1、runs/5_covariate_si_table2（Rockfish，2026-11-10）",
     "survival": "validated (check), in part: survival_optimized.R 对 SI Table 1。按脚本自己校准的阈值 0.9708，历史和当前一致的 4 个场景 8 格都在容差内，不一致的 4 个场景 8 格都没对上；换成原代码的阈值 0.922，不一致的 8 格回到容差以内，一致的 4 个场景里有 3 个反而对不上（场景 1 的一类错误 12.9%）。原因见“验证依据”；runs/3_survival_si_table1（Rockfish，2026-11-10）"
   },
+  "validation_summary_en": {
+    "binary": "Rerunning the scripts reproduces the paper's Table 2 rejection rates for the elastic prior (16 of 16 within tolerance; eight identical, the rest within 0.2 percentage points).",
+    "continuous": "Reproduces the elastic prior's 16 rejection rates in the paper's Table 1 within tolerance and, with the original cutoff 0.912, its 16 covariate-adjusted ones.",
+    "survival": "Partly reproduced, uncensored data only: the script's cutoff (0.9708) matches the four no-conflict scenarios, not the four conflict ones; the original 0.922 matches those but misses three no-conflict ones."
+  },
   "own_project_summary": "",
   "notes": "Prof. Xu 把 elastic prior 分给本科生 Zhenyu Tan（GitHub ztan14）。他 2026-11-05 把五个脚本直接推到了 main（提交 8764cc1），当时 main 还没设保护。2026-11-10 我们这边复核后收下，README、runs/、HYPERPARAMS.md 和这份 status.json 由 Claude 补齐，来源说明见 code/SOURCE.md。原作者的代码本身不在仓库里：脚本开头说它们是在论文附带的 R 代码上改的，我们没有那份原代码，所以“和原代码一致”这类说法没法逐行核对，能核对的只是公式的写法和论文是否一致、数字和论文的表差多少，结果见“验证依据”一列。Steve 以前提过的那个初步实现（Claude 写的）一直没找到，现在有了这套脚本，不再找。"
 }

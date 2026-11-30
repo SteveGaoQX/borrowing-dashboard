@@ -22,7 +22,27 @@ domain is skipped and listed in refused.csv. Writes <out>/specs.jsonl, index.txt
 (one RMAP-only spec per history for engines/exec/prefit_map.R); scripts/calibrate_oc.py selects, scripts/certify_calibration.py
 certifies and evaluates.
 Usage: python scripts/make_oc_grid.py --calibration [--reps 2000] [--out examples/oc_full/specs_track_s_binary]
-           [--designs homog3,hetero3,single1] [--k 30] [--experiment conditional|repeated] [--n-control 20,50] [--configs ids]"""
+           [--designs homog3,hetero3,single1] [--k 30] [--experiment conditional|repeated] [--n-control 20,50] [--configs ids]
+
+--joint (2026-11-29, benchmark/param_sensitivity/JOINT_DESIGN.md): the joint tuning grid instead, on the screening seeds of
+--calibration, where every scenario runs joint_configurations(design) (src/dynborrow/sim/track_s_binary.py):
+each method's hyperparameters on a joint grid (power prior borrowed patients; NPP a0 prior mean x concentration; robust
+MAP tau scale x robust weight; SAM delta x prior odds; discount prior alpha_max x Weibull scale x shape; commensurate T x
+Gamma shape; test-then-pool alpha x test) with each zero-borrowing end, the no_borrow reference and the trial-only
+threshold family. Designs default to the five common-rate designs (homog3, hetero3, single1, homog5, hetero5; n_c 20
+and 50), or with --family rare to the six rare-event designs (single1r, homog3r, hetero3r at control rates 0.05 and 0.10;
+n_c 50 and 100; drift on the log-odds scale), k to 2, reps to 500; --n-control overrides the family's sizes. Every
+configuration is checked against the method register's parameter schema. Writes the same files as --calibration
+(prefit_specs.jsonl: one spec per history with one RMAP configuration per tau scale) plus cost_estimate.csv: fits and
+engine hours per method and n_c at the engine seconds per 1,000 fits of the 2026-11-01 pilot's cost ledger (its nearest
+n_c for one it lacks).
+For the common-rate family the drift is in percentage points of the control rate by default (--drift-scale pp: p_c =
+anchor - d / 100 at d = 0, +-2.5, +-5, +-7.5, +-10, +-15, +-20, the null and the effect 0.4 SD at every drift, 26 cells per
+history and n_c); --drift-scale sd keeps the SD_REF window (9 null drifts, the effect at drift 0). --methods pilot keeps the
+pilot's methods (no borrowing with the threshold family, full pooling, power prior, NPP, robust MAP, SAM, test-then-pool).
+Usage: python scripts/make_oc_grid.py --joint [--family common|rare] [--drift-scale pp|sd|logodds] [--methods all|pilot|ids]
+           [--reps 500] [--out examples/oc_full/specs_track_s_binary_joint] [--designs homog3,hetero3,single1,homog5,hetero5] [--k 2]
+           [--experiment conditional|repeated] [--n-control 20,50] [--configs ids]"""
 import argparse, csv, json
 from pathlib import Path
 from dynborrow import REPO_ROOT
@@ -68,25 +88,34 @@ def legacy_scenarios(reps: int, seed: int, history_mode: str) -> list:
     return scenarios
 
 
-def write_refused(path: Path, rows: list) -> None:
-    keys = ["history", "n_control", "experiment", "drift_sd", "effect_sd", "status", "reason"]
+def write_refused(path: Path, rows: list, keys=("history", "n_control", "experiment", "drift_sd", "effect_sd", "status", "reason")) -> None:
+    keys = list(keys)
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore"); w.writeheader()
         w.writerows(rows)
 
 
-def calibration_main(a) -> None:
-    designs = [d for d in a.designs.split(",") if d]
+def _designs(a, default) -> list:
+    designs = [d for d in (a.designs or ",".join(default)).split(",") if d]
     unknown = set(designs) - set(ts.DESIGNS)
     if unknown:
         raise SystemExit(f"unknown designs: {sorted(unknown)} (known: {', '.join(ts.DESIGNS)})")
+    return designs
+
+
+def calibration_main(a) -> None:
+    designs = _designs(a, ts.CALIBRATION_DESIGNS)
+    rare = [d for d in designs if ts.family_of(d) != "common"]
+    if rare:
+        raise SystemExit(f"--calibration runs the one-parameter ladders, set in the common-rate family's units: not for {', '.join(rare)} (use --joint)")
     configs = [c for c in a.configs.split(",") if c] or None
     if configs:
         unknown_cfg = set(configs) - set(ts.configurations_by_id())
         if unknown_cfg:
             raise SystemExit(f"unknown configurations: {sorted(unknown_cfg)}")
-    n_controls = tuple(int(x) for x in a.n_control.split(","))
+    n_controls = tuple(int(x) for x in a.n_control.split(",")) if a.n_control else ts.N_CONTROL
     banks = {d: ts.load_bank(REPO_ROOT, d) for d in designs}
+    a.k = ts.K_BANK if a.k is None else a.k
     specs, refused, prefit = ts.screening_bundle(banks, a.k, a.experiment, n_controls, a.reps or 2000, configs)
     if a.limit:
         specs = specs[:a.limit]
@@ -101,24 +130,102 @@ def calibration_main(a) -> None:
           f"{len(prefit)} MAP prefit specs; histories skipped (window unavailable): {', '.join(skipped) or 'none'}")
 
 
+def joint_main(a) -> None:
+    """The joint tuning grid (docstring): every joint configuration of each design, validated against the register."""
+    from dynborrow.register import MethodRegister
+    designs = _designs(a, ts.RARE_DESIGNS if a.family == "rare" else ts.JOINT_DESIGNS)
+    families = {ts.family_of(d) for d in designs}
+    scale = a.drift_scale or ("logodds" if families == {"rare"} else "pp")
+    if len(families) > 1:
+        raise SystemExit("one bundle per design family: the common-rate and rare-event families drift on different scales")
+    if (scale == "logodds") != (families == {"rare"}):
+        raise SystemExit(f"--drift-scale {scale} does not fit the {families.pop()} family: the common-rate family drifts in percentage "
+                         "points (pp) or SD_REF units (sd), the rare-event family on the log-odds scale (logodds)")
+    try:
+        methods = ts.joint_methods(a.methods)
+    except ValueError as e:
+        raise SystemExit(str(e)) from e
+    configs = [c for c in a.configs.split(",") if c] or None
+    if configs:
+        unknown_cfg = set(configs) - set(ts.joint_config_ids())
+        if unknown_cfg:
+            raise SystemExit(f"unknown joint configurations: {sorted(unknown_cfg)}")
+    reg = MethodRegister()
+    for d in designs:   # every setting must be a valid plan parameter set of its method
+        for c in ts.joint_configurations(d, methods):
+            reg.validate_params(c["method_id"], c["params"])
+    n_controls = tuple(int(x) for x in a.n_control.split(",")) if a.n_control else None   # None: each design family's sizes
+    banks = {d: ts.load_bank(REPO_ROOT, d) for d in designs}
+    k, reps = (2 if a.k is None else a.k), (a.reps or 500)
+    if scale == "pp":
+        specs, refused, prefit = ts.joint_pp_screening_bundle(banks, k, a.experiment, n_controls, reps, configs, methods)
+    else:
+        keep = None if methods is None else {c["config_id"] for d in designs for c in ts.joint_configurations(d, methods)}
+        ids = keep if configs is None else (set(configs) if keep is None else set(configs) & keep)
+        specs, refused, prefit = ts.joint_screening_bundle(banks, k, a.experiment, n_controls, reps, ids)
+    if a.limit:
+        specs = specs[:a.limit]
+    out = REPO_ROOT / a.out
+    ts.write_bundle(out, specs)
+    ts.write_bundle(out, prefit, "prefit_specs.jsonl")
+    write_refused(out / "refused.csv", refused, ("history", "n_control", "experiment", "drift_pp", "drift_sd", "effect_sd", "status", "reason")
+                  if scale == "pp" else ("history", "n_control", "experiment", "drift_sd", "effect_sd", "status", "reason"))
+    with open(REPO_ROOT / ts.COST_LEDGER, newline="") as fh:
+        cost = ts.engine_cost_estimate(specs, list(csv.DictReader(fh)))
+    with open(out / "cost_estimate.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(cost[0]) if cost else ["method"]); w.writeheader(); w.writerows(cost)
+    shown = out.relative_to(REPO_ROOT) if out.is_relative_to(REPO_ROOT) else out
+    skipped = sorted({r["history"] for r in refused})
+    fits = sum(r["fits"] for r in cost); hours = sum(r["engine_hours"] or 0 for r in cost)
+    n_cfg = sorted({len(s["configurations"]) for s in specs})
+    ncs = sorted({s["n_control"] for s in specs})
+    cells = "the null and the effect at every drift" if scale == "pp" else "the null at every drift, the effect at drift 0"
+    print(f"{len(specs)} joint screening specs in {shown}/specs.jsonl ({'/'.join(map(str, n_cfg)) or 0} configurations, reps {reps}, "
+          f"experiment {a.experiment}, drift scale {scale} ({cells}), methods {a.methods or 'all'}, designs {', '.join(designs)}, k = {k}, "
+          f"n_c {', '.join(map(str, ncs))}); "
+          f"{len(prefit)} MAP prefit specs ({sum(len(p['configurations']) for p in prefit)} MAP priors); "
+          f"histories skipped (window unavailable): {', '.join(skipped) or 'none'}")
+    by_m: dict = {}
+    for r in cost:
+        e = by_m.setdefault(r["method"], [0, 0.0]); e[0] += r["fits"]; e[1] += r["engine_hours"] or 0
+    print(f"{fits:,} fits; estimated engine time {hours:,.1f} h at the pilot's seconds per 1,000 fits ({ts.COST_LEDGER}): "
+          + ", ".join(f"{m} {f:,} fits {h:,.1f} h" for m, (f, h) in sorted(by_m.items(), key=lambda kv: -kv[1][1]))
+          + f"; per method and n_c in {shown}/cost_estimate.csv")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--reps", type=int, default=None, help="replicates per scenario (default 1000; with --calibration 2000)")
-    ap.add_argument("--out", default=None, help="default examples/oc_full/specs (with --calibration examples/oc_full/specs_track_s_binary)")
+    ap.add_argument("--reps", type=int, default=None, help="replicates per scenario (default 1000; with --calibration 2000, with --joint 500)")
+    ap.add_argument("--out", default=None, help="default examples/oc_full/specs (with --calibration examples/oc_full/specs_track_s_binary, "
+                    "with --joint examples/oc_full/specs_track_s_binary_joint)")
     ap.add_argument("--limit", type=int, default=0, help="write only the first N scenarios (smoke runs)")
     ap.add_argument("--seed", type=int, default=2026, help="per-scenario seeds are seed + index; keep small (simulate.R derives replicate seeds as seed*1000 + i); "
                     "not used with --calibration, whose seeds come from the screening stream of track_s_binary")
     ap.add_argument("--history-mode", choices=("fixed", "redraw"), default="fixed", help="fixed: counts x = round(n p) used as observed; redraw: redrawn from p in every replicate (grid_v1)")
     ap.add_argument("--calibration", action="store_true", help="the Track-S screening grid from the history bank (docstring)")
-    ap.add_argument("--designs", default=",".join(ts.DESIGNS), help="--calibration: history designs")
-    ap.add_argument("--k", type=int, default=ts.K_BANK, help="--calibration: the first k histories of each design")
-    ap.add_argument("--experiment", choices=tuple(ts.EXPERIMENTS), default="conditional", help="--calibration: the drift anchor")
-    ap.add_argument("--n-control", default=",".join(map(str, ts.N_CONTROL)), help="--calibration: current control sizes")
-    ap.add_argument("--configs", default="", help="--calibration: comma-separated configuration ids (default: every ladder); keep no_borrow")
+    ap.add_argument("--joint", action="store_true", help="the joint tuning grid from the history bank (docstring)")
+    ap.add_argument("--designs", default=None, help="--calibration / --joint: history designs (default: homog3,hetero3,single1 / "
+                    "the five common-rate designs)")
+    ap.add_argument("--k", type=int, default=None, help=f"--calibration / --joint: the first k histories of each design (default {ts.K_BANK} / 2)")
+    ap.add_argument("--experiment", choices=tuple(ts.EXPERIMENTS), default="conditional", help="--calibration / --joint: the drift anchor")
+    ap.add_argument("--n-control", default=None, help="--calibration / --joint: current control sizes (default 20,50; --joint: the design "
+                    "family's, 20,50 common and 50,100 rare)")
+    ap.add_argument("--family", choices=("common", "rare"), default="common", help="--joint: the default designs (common-rate or rare-event family)")
+    ap.add_argument("--drift-scale", choices=("pp", "sd", "logodds"), default=None, help="--joint: percentage points of the control rate (pp, "
+                    "the common family's default: the null and the effect at every drift of JOINT_PP_DRIFTS), SD_REF units (sd: the window "
+                    "drifts, the effect at drift 0), or the rare family's log-odds scale (logodds, its default)")
+    ap.add_argument("--methods", default="all", help="--joint: 'all', 'pilot' (no borrowing with the threshold family, full pooling, power "
+                    "prior, NPP, robust MAP, SAM, test-then-pool) or comma-separated method ids")
+    ap.add_argument("--configs", default="", help="--calibration / --joint: comma-separated configuration ids (default: every one); keep no_borrow")
     a = ap.parse_args()
+    if a.calibration and a.joint:
+        raise SystemExit("--calibration and --joint are two different grids: choose one")
     if a.calibration:
         a.out = a.out or "examples/oc_full/specs_track_s_binary"
         return calibration_main(a)
+    if a.joint:
+        a.out = a.out or "examples/oc_full/specs_track_s_binary_joint"
+        return joint_main(a)
     out = REPO_ROOT / (a.out or "examples/oc_full/specs"); out.mkdir(parents=True, exist_ok=True)
     scenarios = legacy_scenarios(a.reps or 1000, a.seed, a.history_mode)
     if a.limit:

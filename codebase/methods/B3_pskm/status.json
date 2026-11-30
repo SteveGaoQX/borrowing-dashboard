@@ -93,5 +93,8 @@
   "validation_by_endpoint": {
     "survival": "validated (check): Steve's T-RECS PSKM.R point estimate equals psrwe's own psrwe_survrmst to 5.6e-16 on 18 simulated datasets (borrowing 0 / 0.5 / 1, with and without covariate shift; compare_result.json); the degenerate case equals survfit / survdiff to 6e-15; T-RECS null type I 0.042-0.058"
   },
+  "validation_summary_en": {
+    "survival": "psrwe_survrmst point estimates match an in-house implementation to 5.6e-16 on 18 simulated datasets; the in-house version's null type I error was 0.042–0.058 in our simulations."
+  },
   "notes": "两边的标准误按设计就不同：T-RECS 用分层 bootstrap（1000 次重抽样），psrwe 默认用 naive（Greenwood 型）或 jackknife SE，所以上面的一致性只针对点估计。\n代码细节（2026-10-20 核实）：Steve 的 PSKM.R 里 pskm_core 接收参数 K（默认 4），但调用 psrwe::psrwe_est 时没有把它传成 nstrata，所以实际总是用 psrwe 的默认 5 层。T-RECS 的 exp 25 调用时传的是 K = 5，结果不受影响；以后如果用别的 K，要先把 nstrata = K 加上。"
 }

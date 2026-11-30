@@ -1,0 +1,67 @@
+{
+ "truth_by_cell": {
+  "balanced_alt": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.5439074979155899,
+   "risk_difference": 0.15259819644642447,
+   "external_p_control": 0.3913093014691654
+  },
+  "balanced_null": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.3913093014691654,
+   "risk_difference": 0.0,
+   "external_p_control": 0.3913093014691654
+  },
+  "imbalanced_alt": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.5439074979155899,
+   "risk_difference": 0.15259819644642447,
+   "external_p_control": 0.43395000877276246
+  },
+  "imbalanced_drift_alt": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.5439074979155899,
+   "risk_difference": 0.15259819644642447,
+   "external_p_control": 0.5654950180276638
+  },
+  "imbalanced_drift_neg_alt": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.5439074979155899,
+   "risk_difference": 0.15259819644642447,
+   "external_p_control": 0.31040266735727234
+  },
+  "imbalanced_drift_neg_null": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.3913093014691654,
+   "risk_difference": 0.0,
+   "external_p_control": 0.31040266735727234
+  },
+  "imbalanced_drift_null": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.3913093014691654,
+   "risk_difference": 0.0,
+   "external_p_control": 0.5654950180276638
+  },
+  "imbalanced_null": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.3913093014691654,
+   "risk_difference": 0.0,
+   "external_p_control": 0.43395000877276246
+  },
+  "poor_overlap_alt": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.5439074979155899,
+   "risk_difference": 0.15259819644642447,
+   "external_p_control": 0.516741972346554
+  },
+  "poor_overlap_null": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.3913093014691654,
+   "risk_difference": 0.0,
+   "external_p_control": 0.516741972346554
+  }
+ },
+ "truth_source": "quadrature over the current-trial covariate distribution (examples/oc_demo_pscl/<cell>.spec.json)",
+ "rule": "balanced, imbalanced, poor_overlap: |control-rate bias| and |risk-difference bias| of PSCL <= 3 Monte Carlo SE at every total_borrow A in {0, 25, 50, 100}",
+ "not_checked": "imbalanced_drift, imbalanced_drift_neg: unmeasured outcome drift, expected to bias PSCL in proportion to A (reported in CHECK.md)"
+}

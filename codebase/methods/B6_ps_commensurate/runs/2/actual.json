@@ -1,0 +1,236 @@
+{
+  "package": "psBayesborrow 1.1.0",
+  "rstan": "2.32.5",
+  "chains": 4,
+  "iter": 5000,
+  "seeds": {
+    "data": 20261019,
+    "binary": 201,
+    "continuous": 202,
+    "survival": 203
+  },
+  "n": {
+    "CT": 100,
+    "CC": 50,
+    "EC_pool": 300,
+    "EC_matched": 50
+  },
+  "posterior": {
+    "binary": {
+      "noborrow": {
+        "mean": 0.3387232,
+        "sd": 0.39682659,
+        "mcse": 0.0048805,
+        "rhat": 1.00032884,
+        "n_eff": 6611.08121095,
+        "divergent": 0,
+        "tau_median": null
+      },
+      "fullborrow": {
+        "mean": 0.64301646,
+        "sd": 0.33053595,
+        "mcse": 0.00416799,
+        "rhat": 1.00073094,
+        "n_eff": 6289.02399088,
+        "divergent": 0,
+        "tau_median": null
+      },
+      "normal0.001": {
+        "mean": 0.6686291,
+        "sd": 0.29928603,
+        "mcse": 0.05214619,
+        "rhat": 1.10487965,
+        "n_eff": 32.94030795,
+        "divergent": 1668,
+        "tau_median": 0.00065578
+      },
+      "cauchy1000": {
+        "mean": 0.36534004,
+        "sd": 0.38685321,
+        "mcse": 0.00470056,
+        "rhat": 1.00038356,
+        "n_eff": 6773.17671393,
+        "divergent": 118,
+        "tau_median": 22.60548667
+      }
+    },
+    "continuous": {
+      "noborrow": {
+        "mean": 0.44179077,
+        "sd": 0.17566363,
+        "mcse": 0.00215926,
+        "rhat": 1.00022129,
+        "n_eff": 6618.41872009,
+        "divergent": 0,
+        "tau_median": null
+      },
+      "fullborrow": {
+        "mean": 0.43835458,
+        "sd": 0.14033784,
+        "mcse": 0.00170817,
+        "rhat": 0.99989733,
+        "n_eff": 6749.7446606,
+        "divergent": 0,
+        "tau_median": null
+      },
+      "normal0.001": {
+        "mean": 0.42009476,
+        "sd": 0.13073827,
+        "mcse": 0.00460781,
+        "rhat": 1.01182722,
+        "n_eff": 805.03794806,
+        "divergent": 1683,
+        "tau_median": 0.00081735
+      },
+      "cauchy1000": {
+        "mean": 0.43972415,
+        "sd": 0.16538826,
+        "mcse": 0.00218609,
+        "rhat": 1.00021605,
+        "n_eff": 5723.67115902,
+        "divergent": 336,
+        "tau_median": 9.72855684
+      }
+    },
+    "survival": {
+      "noborrow": {
+        "mean": -0.59175852,
+        "sd": 0.20859982,
+        "mcse": 0.00221148,
+        "rhat": 0.99995624,
+        "n_eff": 8897.35968403,
+        "divergent": 0,
+        "tau_median": null
+      },
+      "fullborrow": {
+        "mean": -0.50437615,
+        "sd": 0.17680841,
+        "mcse": 0.00185209,
+        "rhat": 1.00037767,
+        "n_eff": 9113.40510649,
+        "divergent": 0,
+        "tau_median": null
+      },
+      "normal0.001": {
+        "mean": -0.50224131,
+        "sd": 0.17666263,
+        "mcse": 0.0030897,
+        "rhat": 1.0013195,
+        "n_eff": 3269.31267561,
+        "divergent": 1279,
+        "tau_median": 0.00100374
+      },
+      "cauchy1000": {
+        "mean": -0.56313893,
+        "sd": 0.20694396,
+        "mcse": 0.00243978,
+        "rhat": 0.99999919,
+        "n_eff": 7194.58128657,
+        "divergent": 159,
+        "tau_median": 12.49693819
+      }
+    }
+  },
+  "checks": {
+    "binary": {
+      "runs2": {
+        "noborrow": {
+          "post": 0.3387232,
+          "mle": 0.32465074,
+          "mle_se": 0.38553321,
+          "diff_in_mle_se": 0.03650129
+        },
+        "fullborrow": {
+          "post": 0.64301646,
+          "mle": 0.62511384,
+          "mle_se": 0.32520534,
+          "diff_in_mle_se": 0.05505018
+        },
+        "pass": true
+      },
+      "runs3": {
+        "normal0.001_vs_fullborrow": {
+          "diff": 0.02561264,
+          "z_mcse": 0.48960842
+        },
+        "cauchy1000_vs_separate_intercepts": {
+          "post": 0.36534004,
+          "mle": 0.32461816,
+          "mle_se": 0.38564805,
+          "diff_in_mle_se": 0.10559338
+        },
+        "cauchy1000_vs_noborrow_for_reference": 0.02661684,
+        "pass_tau0": true,
+        "pass_tauInf": false
+      },
+      "seconds": 274.3525722
+    },
+    "continuous": {
+      "runs2": {
+        "noborrow": {
+          "post": 0.44179077,
+          "mle": 0.44742742,
+          "mle_se": 0.17367713,
+          "diff_in_mle_se": 0.03245478
+        },
+        "fullborrow": {
+          "post": 0.43835458,
+          "mle": 0.43470866,
+          "mle_se": 0.13878776,
+          "diff_in_mle_se": 0.02626974
+        },
+        "pass": true
+      },
+      "runs3": {
+        "normal0.001_vs_fullborrow": {
+          "diff": -0.01825982,
+          "z_mcse": 3.71569449
+        },
+        "cauchy1000_vs_separate_intercepts": {
+          "post": 0.43972415,
+          "mle": 0.43686268,
+          "mle_se": 0.16903988,
+          "diff_in_mle_se": 0.01692777
+        },
+        "cauchy1000_vs_noborrow_for_reference": -0.00206662,
+        "pass_tau0": false,
+        "pass_tauInf": true
+      },
+      "seconds": 184.54560804
+    },
+    "survival": {
+      "runs2": {
+        "noborrow": {
+          "post": -0.59175852,
+          "mle": -0.59489449,
+          "mle_se": 0.21137849,
+          "diff_in_mle_se": 0.01483581
+        },
+        "fullborrow": {
+          "post": -0.50437615,
+          "mle": -0.49866921,
+          "mle_se": 0.17484774,
+          "diff_in_mle_se": 0.0326395
+        },
+        "pass": true
+      },
+      "runs3": {
+        "normal0.001_vs_fullborrow": {
+          "diff": 0.00213484,
+          "z_mcse": 0.59263445
+        },
+        "cauchy1000_vs_separate_intercepts": {
+          "post": -0.56313893,
+          "mle": -0.57492704,
+          "mle_se": 0.21041708,
+          "diff_in_mle_se": 0.05602257
+        },
+        "cauchy1000_vs_noborrow_for_reference": 0.02861959,
+        "pass_tau0": true,
+        "pass_tauInf": true
+      },
+      "seconds": 469.81568432
+    }
+  },
+  "written": "2026-11-23 22:25:45 UTC"
+}

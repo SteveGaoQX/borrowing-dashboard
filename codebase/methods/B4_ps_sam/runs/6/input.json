@@ -1,0 +1,10 @@
+{
+ "datasets": [
+  {
+   "dataset": "engines/tests/testthat/fixtures/rwd_lang_exp26_seed1.json",
+   "records": "engines/tests/testthat/fixtures/rwd_lang_exp26_seed1.participants.csv",
+   "sha256_records": "92dddf7043ddff3947950ee50d10f9be6dcb4fd58cdbed72271dec86b3a3556e"
+  }
+ ],
+ "origin": "one dataset from RWD_lang's sim_data, experiment 26, seed 1 (Steve and Lang Lang, Rockfish)"
+}

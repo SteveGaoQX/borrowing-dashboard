@@ -1,0 +1,10 @@
+{
+  "rule": "flat priors: |posterior mean of the treatment effect - MLE of the same model| <= 0.1 MLE-SE",
+  "noborrow": "MLE on the current trial only: glm(binomial) / lm / survreg(weibull) with treat + cov1 + cov2 + cov3 (survival: PH log-HR = -coef(treat) / scale, delta-method SE)",
+  "fullborrow": "the same MLE on current + matched external controls pooled",
+  "values": {
+    "binary": {"noborrow_mle": 0.32465, "noborrow_se": 0.38553, "fullborrow_mle": 0.62511, "fullborrow_se": 0.32521},
+    "continuous": {"noborrow_mle": 0.44743, "noborrow_se": 0.17368, "fullborrow_mle": 0.43471, "fullborrow_se": 0.13879},
+    "survival": {"noborrow_mle": -0.59489, "noborrow_se": 0.21138, "fullborrow_mle": -0.49867, "fullborrow_se": 0.17485}
+  }
+}

@@ -6,6 +6,8 @@ while keeping statistical correctness and provenance under deterministic control
 
 Current architecture and collaborator handoff: [Agent framework update, 15 November 2026](docs/updates/2026-11-15-agent-framework-update.md).
 
+Method status table, rebuilt automatically after every push to main and every pull request change: [STATUS.md on the `status` branch](https://github.com/SteveGaoQX/borrowing-dashboard/blob/status/STATUS.md) (one row per method: validation per endpoint, register status, and who is working on it = the open pull requests that change its folder; the full checklist `CHECKLIST.csv` / `.xlsx` is on the same branch).
+
 Team: Qiuxin Gao, Lang Lang, Sijia Zhu. Instructor brief: `docs/brief/07_AI_Agent_Dashboard_for_Dynamic_Borrowing.md`.
 
 ## What the dashboard does

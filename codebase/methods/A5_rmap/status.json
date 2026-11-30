@@ -114,5 +114,10 @@
     "binary": "validated (check + package): engines tests reproduce the RBesT vignette (8-study MAP); MDS-1 multi-study gMAP + Mix50 with an independent base-R re-derivation (8.3e-16); WOW Mix50 through RBesT",
     "continuous": "validated (check + package): engines test-continuous.R runs the RBesT normal-endpoint article (Crohn, 6 studies) through the platform engine, equal to the direct RBesT calls to 1e-10 (2026-10-26); WOW Mix50 through RBesT normMix",
     "survival": "validated (check), MAP part only: SURV_EXNEX with ex_probability = 1 (EX / MAC) reproduces RN2020 Table 2 (journal) through the platform engine (engines test-survival-exnex.R, Rockfish, 2026-10-27); the robust part is the per-interval SURV_EXNEX (A7); no global survival rMAP and no AFT rMAP by decision (Steve 2026-10-27, confirmed 2026-11-10: later if needed)"
+  },
+  "validation_summary_en": {
+    "binary": "Reproduces the RBesT vignette's 8-study example; an independent base-R recomputation agrees to 8.3e-16; RBesT also used the standard way in our earlier simulation study.",
+    "continuous": "On RBesT's normal-endpoint example (6 studies), our engine equals direct RBesT calls to 1e-10; RBesT also used in our earlier simulation study.",
+    "survival": "MAP part only: reproduces Table 2 of the 2020 reference paper (median survival 2.02 vs 2.01 years); robustness is per interval via EXNEX, not global."
   }
 }

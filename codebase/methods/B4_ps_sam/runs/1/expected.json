@@ -1,0 +1,255 @@
+{
+ "reference": "independent recomputation recompute_ps_prior() in common.R (base-R glm on a covariate matrix, trimming, odds weights, Kish n*) and SAMprior::PS_prior",
+ "checks": [
+  {
+   "check": "balanced trim 0.1-0.9 informative prior Beta(a, b)",
+   "reference": [
+    53.5653710427664,
+    102.331683901244
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "balanced trim 0.1-0.9 Kish n*",
+   "reference": 155.89705494401,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "balanced trim 0.1-0.9 external / retained / trimmed",
+   "reference": [
+    300,
+    157,
+    143
+   ],
+   "tolerance": 0
+  },
+  {
+   "check": "balanced trim 0.1-0.9 SAMprior::PS_prior vs recomputation",
+   "reference": [
+    53.5653710427664,
+    102.331683901244
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "balanced trim 0.01-0.99 informative prior Beta(a, b)",
+   "reference": [
+    90.3398879356315,
+    152.975612822391
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "balanced trim 0.01-0.99 Kish n*",
+   "reference": 243.315500758023,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "balanced trim 0.01-0.99 external / retained / trimmed",
+   "reference": [
+    300,
+    300,
+    0
+   ],
+   "tolerance": 0
+  },
+  {
+   "check": "balanced trim 0.01-0.99 SAMprior::PS_prior vs recomputation",
+   "reference": [
+    90.3398879356315,
+    152.975612822391
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "imbalanced trim 0.1-0.9 informative prior Beta(a, b)",
+   "reference": [
+    50.165850568545,
+    68.9407240457481
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "imbalanced trim 0.1-0.9 Kish n*",
+   "reference": 119.106574614293,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "imbalanced trim 0.1-0.9 external / retained / trimmed",
+   "reference": [
+    300,
+    160,
+    140
+   ],
+   "tolerance": 0
+  },
+  {
+   "check": "imbalanced trim 0.1-0.9 SAMprior::PS_prior vs recomputation",
+   "reference": [
+    50.165850568545,
+    68.9407240457481
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "imbalanced trim 0.01-0.99 informative prior Beta(a, b)",
+   "reference": [
+    71.8023504088759,
+    96.6263500132344
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "imbalanced trim 0.01-0.99 Kish n*",
+   "reference": 168.42870042211,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "imbalanced trim 0.01-0.99 external / retained / trimmed",
+   "reference": [
+    300,
+    300,
+    0
+   ],
+   "tolerance": 0
+  },
+  {
+   "check": "imbalanced trim 0.01-0.99 SAMprior::PS_prior vs recomputation",
+   "reference": [
+    71.8023504088759,
+    96.6263500132344
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "poor_overlap trim 0.1-0.9 informative prior Beta(a, b)",
+   "reference": [
+    2.25399536638119,
+    4.77384156524072
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "poor_overlap trim 0.1-0.9 Kish n*",
+   "reference": 7.02783693162191,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "poor_overlap trim 0.1-0.9 external / retained / trimmed",
+   "reference": [
+    300,
+    15,
+    285
+   ],
+   "tolerance": 0
+  },
+  {
+   "check": "poor_overlap trim 0.1-0.9 SAMprior::PS_prior vs recomputation",
+   "reference": [
+    2.25399536638119,
+    4.77384156524072
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "poor_overlap trim 0.01-0.99 informative prior Beta(a, b)",
+   "reference": [
+    3.02042359104618,
+    6.13991279128395
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "poor_overlap trim 0.01-0.99 Kish n*",
+   "reference": 9.16033638233013,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "poor_overlap trim 0.01-0.99 external / retained / trimmed",
+   "reference": [
+    300,
+    54,
+    246
+   ],
+   "tolerance": 0
+  },
+  {
+   "check": "poor_overlap trim 0.01-0.99 SAMprior::PS_prior vs recomputation",
+   "reference": [
+    3.02042359104618,
+    6.13991279128395
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous_imbalanced trim 0.1-0.9 informative prior N(mean, sd)",
+   "reference": [
+    21.8529406033235,
+    0.683077206021001
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous_imbalanced trim 0.1-0.9 Kish n*",
+   "reference": 114.106394847601,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous_imbalanced trim 0.1-0.9 external / retained / trimmed",
+   "reference": [
+    300,
+    158,
+    142
+   ],
+   "tolerance": 0
+  },
+  {
+   "check": "continuous_imbalanced trim 0.1-0.9 PS-weighted SD",
+   "reference": 7.29667134777247,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous_imbalanced trim 0.1-0.9 SAMprior::PS_prior vs recomputation",
+   "reference": [
+    21.8529406033235,
+    0.683077206021001
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous_imbalanced trim 0.01-0.99 informative prior N(mean, sd)",
+   "reference": [
+    22.069146576847,
+    0.569115274523989
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous_imbalanced trim 0.01-0.99 Kish n*",
+   "reference": 166.686152405371,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous_imbalanced trim 0.01-0.99 external / retained / trimmed",
+   "reference": [
+    300,
+    299,
+    1
+   ],
+   "tolerance": 0
+  },
+  {
+   "check": "continuous_imbalanced trim 0.01-0.99 PS-weighted SD",
+   "reference": 7.34767608804168,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous_imbalanced trim 0.01-0.99 SAMprior::PS_prior vs recomputation",
+   "reference": [
+    22.069146576847,
+    0.569115274523989
+   ],
+   "tolerance": 1e-10
+  }
+ ]
+}

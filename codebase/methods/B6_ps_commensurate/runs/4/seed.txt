@@ -1,0 +1,1 @@
+replicate r of scenario k: seed = 20261123 + 100000 * k + r (r = 1..500), used for both the simulator and Stan

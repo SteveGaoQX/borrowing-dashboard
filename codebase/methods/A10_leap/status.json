@@ -75,6 +75,11 @@
     "continuous": "validated (check), Gaussian regression, one simulated data set: both limits agree (8 of 8); full pooling and no borrowing agree with an independent quadrature reference (8 of 8); an independent sampler reproduces the unrestricted fit (gamma 0.465 vs 0.462); an unchanged rerun on Rockfish agrees. No repeated-simulation or paper-table check",
     "survival": "not run: hdbayes pwe.leap; no runnable code for the 2025 survival paper was found in the publisher supplement or the authors' repositories (2026-11-15)"
   },
+  "validation_summary_en": {
+    "binary": "One simulated covariate-adjusted logistic data set: gamma limits match full pooling and no borrowing; an independent sampler agrees (gamma 0.860 vs 0.860); no repeated simulations.",
+    "continuous": "One simulated normal regression data set: gamma limits match full pooling and no borrowing; an independent sampler agrees (gamma 0.465 vs 0.462); no repeated simulations.",
+    "survival": "Code exists (hdbayes pwe.leap) but we have not run it; no runnable code from the 2025 survival paper was found."
+  },
   "own_project_summary": "",
   "notes": "",
   "survival_source_acquisition": {

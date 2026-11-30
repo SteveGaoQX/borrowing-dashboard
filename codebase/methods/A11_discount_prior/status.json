@@ -78,6 +78,11 @@
     "continuous": "validated (check): closed form to 1e-12; bayesDP bdpnormal with the variances pinned within Monte Carlo error; on raw data the difference is the t-vs-normal variance treatment (engines test-continuous-discount-prior.R)",
     "survival": "validated (check): installed bayesDP 1.3.8, fixed-alpha PWE; 6/6 interval hazard mean/SD comparisons within 3 MCSE, plus survival-mean check at time 5. Reference uses the package-model Gamma shape/rate including the discounted historical initial prior. See code/jiayue_survival_validation/README.md; adaptive-alpha survival is not claimed. Note: this reference is bdpsurvival's own formula, which counts the Gamma(a0, b0) initial prior 1 + alpha times; the standard power prior (and bayesDP's own bdpbinomial) counts it once, and against that the same draws differ by 17-34 MCSE. The check shows the package samples its own model correctly."
   },
+  "validation_summary_en": {
+    "binary": "Our analytic engine agrees with bayesDP's bdpbinomial (alpha within 0.02, posterior means within 0.005); with alpha fixed it equals the fixed power prior to 1e-10.",
+    "continuous": "Matches the closed form to 1e-12; bayesDP's bdpnormal, which treats variances as unknown, agrees within Monte Carlo error once variances are pinned.",
+    "survival": "One three-interval example, fixed alpha only: bayesDP's bdpsurvival matches its own closed form (6 of 6 within 3 MCSE); that formula differs from the standard power prior."
+  },
   "own_project_summary": "",
   "notes": "",
   "claims": []

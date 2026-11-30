@@ -1,0 +1,19 @@
+{
+  "source": "psborrow2 0.0.5.1, vignettes/match_weight_02_application.Rmd (vignette dated 2026-05-12), printed output of results.exp.psborrow$summary(), results.weib.psborrow$summary() and the two summarize_draws(..., quantile 2.5 % / 97.5 %) tables",
+  "tolerance": "each printed number to the digits printed (half a unit in the last printed digit); if that fails, 2 Monte Carlo SE of our run",
+  "exponential": {
+    "beta_trt": {"mean": -0.358, "median": -0.358, "sd": 0.109, "mad": 0.108, "q5": -0.537, "q95": -0.179, "ess_bulk": 13767, "q2.5": -0.571, "q97.5": -0.145},
+    "alpha[1]": {"mean": -0.621, "median": -0.620, "sd": 0.0904, "mad": 0.0902, "q5": -0.771, "q95": -0.475, "ess_bulk": 13896, "q2.5": -0.802, "q97.5": -0.447},
+    "alpha[2]": {"mean": 2.36, "median": 2.38, "sd": 0.368, "mad": 0.363, "q5": 1.72, "q95": 2.92, "ess_bulk": 16892, "q2.5": 1.58, "q97.5": 3.02},
+    "tau": {"mean": 0.119, "median": 0.0507, "sd": 0.181, "mad": 0.0697, "q5": 0.000480, "q95": 0.463, "ess_bulk": 12986, "q2.5": 0.000120, "q97.5": 0.619},
+    "HR_trt": {"mean": 0.704, "median": 0.699, "sd": 0.0768, "mad": 0.0756, "q5": 0.585, "q95": 0.836, "ess_bulk": 13767, "q2.5": 0.565, "q97.5": 0.865}
+  },
+  "weibull_ph": {
+    "beta_trt": {"mean": -0.300, "median": -0.301, "sd": 0.110, "mad": 0.110, "q5": -0.479, "q95": -0.117, "ess_bulk": 15789, "q2.5": -0.513, "q97.5": -0.0816},
+    "alpha[1]": {"mean": -0.511, "median": -0.509, "sd": 0.0936, "mad": 0.0946, "q5": -0.667, "q95": -0.361, "ess_bulk": 15831, "q2.5": -0.699, "q97.5": -0.334},
+    "alpha[2]": {"mean": 1.97, "median": 1.99, "sd": 0.382, "mad": 0.378, "q5": 1.31, "q95": 2.55, "ess_bulk": 21480, "q2.5": 1.16, "q97.5": 2.64},
+    "tau": {"mean": 0.182, "median": 0.0754, "sd": 0.320, "mad": 0.104, "q5": 0.000630, "q95": 0.710, "ess_bulk": 14273, "q2.5": 0.000165, "q97.5": 0.957},
+    "shape_weibull": {"mean": 0.836, "median": 0.836, "sd": 0.0319, "mad": 0.0319, "q5": 0.784, "q95": 0.889, "ess_bulk": 21440, "q2.5": 0.775, "q97.5": 0.900},
+    "HR_trt": {"mean": 0.745, "median": 0.740, "sd": 0.0827, "mad": 0.0817, "q5": 0.620, "q95": 0.890, "ess_bulk": 15789, "q2.5": 0.599, "q97.5": 0.922}
+  }
+}

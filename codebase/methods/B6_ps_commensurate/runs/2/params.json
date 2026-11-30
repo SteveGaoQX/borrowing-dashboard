@@ -1,0 +1,12 @@
+{
+  "package": "psBayesborrow 1.1.0 (rstan 2.32.5)",
+  "ps_step": "psmatch(study ~ cov1 + cov2 + cov3, n.EC = 50, method.whomatch = 'conc.treat', method.matching = 'optimal', method.psorder = NULL)",
+  "outcome_models": {
+    "binary": "commensurate.bin(y ~ cov1 + cov2 + cov3, alternative = 'greater')",
+    "continuous": "commensurate.cont(yc ~ cov1 + cov2 + cov3, alternative = 'greater')",
+    "survival": "commensurate.t2e(Surv(time, status) ~ cov1 + cov2 + cov3, alternative = 'less')"
+  },
+  "method_borrow": ["noborrow", "fullborrow", {"prior": "normal", "scale": 0.001}, {"prior": "cauchy", "scale": 1000}],
+  "mcmc": {"chains": 4, "iter": 5000, "warmup": 2500, "thin": 1},
+  "sig_level": 0.025
+}

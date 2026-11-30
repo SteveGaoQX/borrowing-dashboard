@@ -4,6 +4,8 @@ freeze record, certified / uncertified / incomplete / not frozen, failed fits co
 outside pass / fail, the joint statement, the evaluation's paired gains and the certification bundle."""
 import importlib.util
 import json
+import os
+import shutil
 
 import pandas as pd
 import pytest
@@ -325,3 +327,99 @@ def test_retuned_r2_is_frozen_certified_and_claims_pool_budgets(tmp_path, monkey
     z = stats.norm.ppf(1 - 0.05 / 4)
     assert b.gain_vs_r2_lower95_simultaneous.tolist() == pytest.approx([g - z * 0.005 for g in (0.07, 0.01, 0.07, 0.07)])
     assert b.claim.tolist() == ["gain of at least 0.05", "no claim", "gain of at least 0.05", "gain of at least 0.05"]
+
+
+def test_frontier_list_to_certification_bundle(tmp_path, monkeypatch):
+    import sys
+    rows = [dict(design="homog3", experiment="conditional", history="homog3_k01", n_control=20, method=m, config=c)
+            for m, c in (("SAM", "sam_d0.2sd_q0.3"), ("COMMENSURATE", "commensurate_T10_g0.3"), ("NO_BORROW", "nb_p0.95"))]
+    rows += [dict(design="hetero5", experiment="conditional", history="hetero5_k01", n_control=50, method=m, config=c,
+                  screen_map_priors_digest="d1", screen_map_cache="/job/map_cache.rds")
+             for m, c in (("PP_FIXED", "pp_m12"), ("RMAP", "rmap_t0.25_w0.2"))]
+    lst = tmp_path / "toy_joint_frontier.csv"; pd.DataFrame(rows).to_csv(lst, index=False)
+    out = tmp_path / "job" / "specs"
+    run = lambda *extra: (monkeypatch.setattr(sys, "argv", ["certify_calibration.py", "frontier-specs", str(lst), "--out", str(out), *extra]), cc.main())
+    with pytest.raises(SystemExit, match="map-cache"):                              # a robust MAP setting keeps the screened MAP prior
+        run()
+    cache = tmp_path / "map_cache.rds"; cache.write_bytes(b"cache")
+    # a cache whose MAP priors are not the screening run's (a refit: same histories and settings, another seed) is refused
+    # before any spec is written (Codex round 1: the engine's cache key leaves the fit seed out, so it was accepted)
+    monkeypatch.setattr(cc, "map_cache_digest", lambda path: "d2")
+    with pytest.raises(SystemExit, match="not the ones the screening run used"):
+        run("--map-cache", str(cache))
+    assert not (out / "specs.jsonl").exists()
+    monkeypatch.setattr(cc, "map_cache_digest", lambda path: "d1")
+    run("--map-cache", str(cache), "--reps", "300", "--eval-reps", "200")
+    specs = [json.loads(x) for x in (out / "specs.jsonl").read_text().splitlines()]
+    by = {}
+    for s in specs:
+        by.setdefault((s["design"]["bank"]["history_id"], s["n_control"]), []).append(s)
+    assert set(by) == {("homog3_k01", 20), ("hetero5_k01", 50)}
+    h = by[("homog3_k01", 20)]
+    assert [c["config_id"] for c in h[0]["configurations"]] == ["no_borrow", "commensurate_T10_g0.3", "commensurate_noext", "nb_p0.95", "sam_d0.2sd_q0.3"]
+    assert len([s for s in h if s["design"]["stage"] == "certify"]) == len(ts.G_DRIFTS) + 1     # G and the -0.75 stress point
+    ev = [s for s in h if s["design"]["stage"] == "evaluate"]
+    assert len(ev) == len(ts.WINDOW_DRIFTS) and all(s["paired_references"] == ["no_borrow", "commensurate_noext"] and s["reps"] == 200 for s in ev)
+    k = by[("hetero5_k01", 50)]
+    assert [c["config_id"] for c in k[0]["configurations"]] == ["no_borrow", "pp_m12", "rmap_t0.25_w0.2"]
+    assert k[0]["configurations"][1]["params"]["a0"] == pytest.approx(12 / 300)
+    assert {s["seed"] for s in k if s["design"]["stage"] == "certify"} == {ts.spec_seed("certify", "hetero5", 1)}
+    assert all(s["design"]["config_set"] == "joint" and s["design"]["experiment"] == "conditional" for s in specs)
+    rec = json.loads((out / "frontier_freeze.json").read_text())
+    assert rec["certified_in"] == "conditional" and rec["screened_in"] == ["conditional"] and rec["map_cache_sha256"] and rec["reps_certify"] == 300
+    assert rec["map_priors_digest"] == rec["screen_map_priors_digest"] == "d1" and rec["screen_map_cache"] == ["/job/map_cache.rds"]
+    assert rec["settings"]["homog3_k01 n_c 20"]["paired_references"] == ["no_borrow", "commensurate_noext"]
+    assert (out / "index.txt").read_text().split() == [s["scenario_id"] for s in specs]
+    with pytest.raises(SystemExit, match="new job folder"):                         # never over an earlier bundle
+        run("--map-cache", str(cache))
+    pd.DataFrame(rows + [dict(rows[0], config="pp_a0_0.1", method="PP_FIXED")]).to_csv(lst, index=False)
+    with pytest.raises(SystemExit, match="unknown joint configuration pp_a0_0.1"):
+        run("--map-cache", str(cache), "--force")
+    pd.DataFrame(rows + [dict(rows[0], experiment="repeated")]).to_csv(lst, index=False)
+    with pytest.raises(SystemExit, match="one screening experiment"):
+        run("--map-cache", str(cache), "--force")
+    # a list from the percentage-point scale: its certification set is not built, so it is refused, never certified in SD units
+    pd.DataFrame([dict(r, drift_scale="pp", window=15) for r in rows]).to_csv(lst, index=False)
+    with pytest.raises(SystemExit, match="percentage-point"):
+        run("--map-cache", str(cache), "--force")
+    # a robust MAP setting without the screening digest (a list from an older summary, or a run without one MAP cache)
+    pd.DataFrame([dict(r, screen_map_priors_digest=None) for r in rows]).to_csv(lst, index=False)
+    with pytest.raises(SystemExit, match="do not carry one screening MAP-prior digest"):
+        run("--map-cache", str(cache), "--force")
+
+
+@pytest.mark.skipif(shutil.which("Rscript") is None and not os.environ.get("DYNBORROW_RSCRIPT"), reason="needs R")
+def test_frontier_certification_refuses_a_refitted_map_cache(tmp_path, monkeypatch):
+    """End to end with R: two prefit caches of the same history and MAP settings, seeds 101 and 303. A screening spec
+    run with the first records collect_oc's digest of its MAP priors; map_cache_digest() gives the same digest from the
+    first file and another from the refit, so frontier-specs accepts the first and refuses the second."""
+    import subprocess, sys
+    collect = importlib.util.module_from_spec(spec := importlib.util.spec_from_file_location("collect_oc_t", REPO_ROOT / "scripts" / "collect_oc.py"))
+    spec.loader.exec_module(collect)
+    rscript = os.environ.get("DYNBORROW_RSCRIPT") or shutil.which("Rscript")
+    bank = {"homog3": ts.load_bank(REPO_ROOT, "homog3")}
+    light = {"chains": 2, "iter": 800, "warmup": 300}
+    specs, _, prefit = ts.joint_screening_bundle(bank, 1, "conditional", (20,), 2, ["no_borrow", "rmap_t0.25_w0.2"])
+    for s in specs + prefit:                                                         # light MCMC for the MAP fit
+        for c in s["configurations"]:
+            if c["method_id"] == "RMAP":
+                c["params"]["mcmc"] = light
+    ts.write_bundle(tmp_path, prefit, "prefit_specs.jsonl")
+    env = dict(os.environ, BORROWENGINES_ROOT=str(REPO_ROOT / "engines"))
+    r = lambda *a: subprocess.run([rscript, *map(str, a)], cwd=REPO_ROOT / "engines", env=env, capture_output=True, text=True, check=True)
+    for seed in (101, 303):
+        r("exec/prefit_map.R", "--specs", tmp_path / "prefit_specs.jsonl", "--out", tmp_path / f"c{seed}.rds", "--report", tmp_path / f"r{seed}.json", "--seed", seed)
+    one = next(s for s in specs if s["design"]["role"] == "power")
+    (tmp_path / "one.spec.json").write_text(json.dumps(one))
+    r("exec/simulate.R", "--spec", tmp_path / "one.spec.json", "--out", tmp_path / "one.oc.json", "--map-cache", tmp_path / "c101.rds")
+    run_digest = collect.map_priors_digest(json.loads((tmp_path / "one.oc.json").read_text()))
+    assert run_digest and cc.map_cache_digest(tmp_path / "c101.rds") == run_digest != cc.map_cache_digest(tmp_path / "c303.rds")
+    lst = tmp_path / "list.csv"
+    pd.DataFrame([dict(design="homog3", experiment="conditional", history="homog3_k01", n_control=20, method="RMAP", config="rmap_t0.25_w0.2",
+                       screen_map_priors_digest=run_digest)]).to_csv(lst, index=False)
+    go = lambda cache, out: (monkeypatch.setattr(sys, "argv", ["certify_calibration.py", "frontier-specs", str(lst), "--out", str(out),
+                                                              "--map-cache", str(cache), "--reps", "10", "--eval-reps", "10"]), cc.main())
+    with pytest.raises(SystemExit, match="not the ones the screening run used"):
+        go(tmp_path / "c303.rds", tmp_path / "refit")
+    go(tmp_path / "c101.rds", tmp_path / "same")
+    assert json.loads((tmp_path / "same" / "frontier_freeze.json").read_text())["map_priors_digest"] == run_digest

@@ -1,0 +1,7 @@
+{
+  "file": "input_data.csv (written by run.R; column w = PS weight)",
+  "patients": 450,
+  "current_trial": {"treated": 100, "concurrent_controls": 50},
+  "external_controls": "all 300 of the smoke-test pool, cov1 ~ N(0.4, 1), cov2 ~ Bernoulli(0.55), cov3 ~ N(0, 1), each with its PS weight",
+  "outcomes": "binary y and survival (time, status) as in runs/2; cnsr = 1 - status"
+}

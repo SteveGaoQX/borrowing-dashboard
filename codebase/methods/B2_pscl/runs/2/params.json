@@ -1,0 +1,12 @@
+{
+ "method": "PSCL",
+ "engine": "engines/R/16_engine_pscl.R (psrwe 3.2-2)",
+ "n_strata": 5,
+ "stderr_method": "jk",
+ "level": 0.95,
+ "allocation": "distance",
+ "total_borrow": [
+  0,
+  50
+ ]
+}

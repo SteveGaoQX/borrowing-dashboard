@@ -1,0 +1,1 @@
+execution seed 7, n_draws 400000 (only the posterior probability is Monte Carlo in RWD_lang; the engine computes it exactly)

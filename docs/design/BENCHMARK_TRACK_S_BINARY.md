@@ -13,6 +13,7 @@ continuous endpoint's earlier calibration is `docs/design/OC_CONTINUOUS.md` sect
 |---|---|---|
 | History bank | `scripts/make_history_bank.py` | `examples/oc_full/history_bank/<design>/manifest.json` |
 | Screening grid | `scripts/make_oc_grid.py --calibration` | a spec bundle (`specs.jsonl`), `refused.csv`, `prefit_specs.jsonl` |
+| Joint screening grid (every method's parameters jointly; `benchmark/param_sensitivity/JOINT_DESIGN.md`) | `scripts/make_oc_grid.py --joint` | the same files plus `cost_estimate.csv` |
 | Run | `engines/exec/prefit_map.R`, `rockfish/oc_bundle.slurm` | one tarball per array task |
 | Collect | `scripts/collect_oc.py` | `oc_summary.csv`, `oc_results.tar.gz`, `cost_ledger.csv`, and `reps_scores.csv.gz` when the run kept per-replicate files |
 | Select at a budget | `scripts/calibrate_oc.py --cap c --slack s` | `calibration_cap<c>_drift0.5_slack<s>.csv` |
@@ -33,15 +34,24 @@ of the continuous grid:
 | homog3 | 3 x 100 | every study's count is Binomial(100, 0.30) |
 | hetero3 | 3 x 100 | Binomial(100, p_j) with fixed study rates 0.25 / 0.30 / 0.35 (the old grid's spread of 0.05) |
 | single1 | 1 x 300 | Binomial(300, 0.30), the pooled information of homog3 in one study |
+| homog5 | 5 x 60 | Binomial(60, 0.30): homog3's 300 patients in five studies |
+| hetero5 | 5 x 60 | Binomial(60, p_j) with fixed study rates 0.25 / 0.275 / 0.30 / 0.325 / 0.35: hetero3's range of rates in five studies |
 
-The population pooled control rate is 0.30 in every design. K = 30 histories per design are drawn and committed; history
-k of design d uses numpy's legacy `RandomState(31,000,000 + 1000 d + k)`, whose stream numpy keeps frozen, and
+homog5 and hetero5 differ from homog3 and hetero3 only in the number of studies (same total and the same range of study
+rates); they enter the joint tuning grids (`benchmark/param_sensitivity/JOINT_DESIGN.md`), while `--calibration` keeps
+the first three designs as its default. Six rare-event designs (single1r 1 x 600, homog3r 3 x 200, hetero3r 3 x 200 at
+p0 x 0.75 / 1 / 1.25, each at p0 = 0.05 and 0.10) form a second family with drift on the log-odds scale and their own
+domain and units; they are for the joint grids only and are described in `JOINT_DESIGN.md`.
+
+The population pooled control rate is 0.30 in every common-rate design. K = 30 histories per design are drawn and committed; history
+k of design d (its position in `DESIGNS`) uses numpy's legacy `RandomState(31,000,000 + 1000 d + k)`, whose stream numpy keeps frozen, and
 `make_history_bank.py --check` regenerates the bank and compares it with the committed files. The counts in the manifest
 are what the specs use (`historical` entries with `n` and `x`, `history_mode: fixed`).
 
-Each history records, for both experiments, whether the protocol's whole window lies inside the declared domain. One of
-the 90 histories does not: hetero3 history 20 has a pooled rate of 0.247, so the +0.5 SD end of its conditional window
-puts the current control rate at 0.018. It is counted (`summary.conditional_window_unavailable`), skipped by the screening
+Each history records, for both experiments, whether the protocol's whole window lies inside the declared domain. Four of
+the 150 common-rate histories do not: hetero3 history 20 has a pooled rate of 0.247, so the +0.5 SD end of its conditional
+window puts the current control rate at 0.018; homog5 history 29 and hetero5 histories 15 and 26 likewise. Every
+rare-event history has its window. It is counted (`summary.conditional_window_unavailable`), skipped by the screening
 grid and listed in the calibration output; it is not redrawn, because redrawing would change the history distribution.
 
 ## 3. Two experiments on one bank
@@ -156,8 +166,19 @@ offset. Track S uses three streams, spec seed = stream base + 1000 x slot, slot 
 | certification | 300,000,001 .. 500,000,000 | 1.3e9 .. 1.5e9 |
 | evaluation | 500,000,001 .. 700,000,000 | 1.5e9 .. 1.7e9 |
 
-The six ranges are disjoint for up to 4 designs x 50 histories and 1,000,000 replicates (checked in
-`tests/test_track_s_binary.py`), and below R's integer limit. Within one history and stage every scenario shares its
+The six ranges are disjoint for up to 4 designs x 50 histories and 1,000,000 replicates, and below R's integer limit.
+Designs from the fifth on (hetero5 and later) use an extended layout in the free range: spec seed = stream base + 100 x
+slot, slot = 50 x (design index - 4) + (k - 1), bases 700,000 / 800,000 / 900,000, so each history holds 100,000
+replicate seeds:
+
+| Stream (extended layout) | Data seeds | Engine seeds (+1e9) |
+|---|---|---|
+| screening | 700,000,001 .. 800,000,000 | 1.7e9 .. 1.8e9 |
+| certification | 800,000,001 .. 900,000,000 | 1.8e9 .. 1.9e9 |
+| evaluation | 900,000,001 .. 1,000,000,000 | 1.9e9 .. 2.0e9 |
+
+for up to 20 more designs; a spec of such a design holds at most 100,000 replicates. Every block of every design and
+stage is checked disjoint from every other, engine seeds included, in `tests/test_track_s_binary.py`. Within one history and stage every scenario shares its
 seed, so drifts, effects, sample sizes and configurations see common random numbers; different histories get
 independent current trials. The robust MAP prior of a history is fitted once with its own seed
 (`engines/exec/prefit_map.R`) and is part of the frozen procedure, so all three stages use the same MAP prior.

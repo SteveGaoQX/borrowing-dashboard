@@ -1,0 +1,22 @@
+{
+ "datasets": [
+  {
+   "dataset": "examples/datasets/synthetic_pscl_continuous_imbalanced_v1.json",
+   "records": "examples/datasets/synthetic_pscl_continuous_imbalanced_v1.participants.csv",
+   "sha256_records": "712eb43b5eecbed7816432afa153b50067ee620711c419168cdfe26a6be1c532",
+   "current": {
+    "treatment": {
+     "n": 100,
+     "mean": 24.94813709,
+     "sd": 7.652062757169398
+    },
+    "control": {
+     "n": 50,
+     "mean": 21.80204818,
+     "sd": 6.589233775410203
+    }
+   },
+   "historical_n": 300
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+  "file": "data_with_weights.csv",
+  "source": "https://github.com/Genentech/psborrow2, vignettes/original/data_with_weights.csv, commit ffc40c76c31110b363fd8f3055fccc004c7d5c42 (2026-05-18); not shipped in the CRAN tarball",
+  "sha256": "823b5f80de11747572867c552a36b647b9397a7ba5827669bf81b8cf0acb3ee6",
+  "rows": 1100,
+  "trial": {"treated": 422, "control": 178},
+  "external_controls": 500,
+  "generated_by": "the psborrow2 vignette 1 (match_weight_01_methods): simulated covariates, Cox-model survival times, then matching / weighting"
+}

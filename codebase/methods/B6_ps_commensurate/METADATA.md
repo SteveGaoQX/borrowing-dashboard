@@ -1,6 +1,6 @@
 # B6 — PS-adjusted commensurate prior: method metadata
 
-DRAFT — not yet reviewed
+DRAFT — not yet reviewed (round-1 agent 2026-10-19; edge cases updated with the validation runs by Sijia, 2026-11-23)
 
 ## What it does
 
@@ -35,16 +35,35 @@ covariate effects are fully pooled; only the baseline is commensurate.
 - **τ prior dominates in small samples.** With one external source, τ is weakly identified; a half-Cauchy with a large
   scale lets τ be large (little borrowing), a tight half-normal forces borrowing (smoke test, binary: posterior median
   τ 0.42 under half-normal(0.5) vs 1.12 under half-Cauchy(2); posterior log-OR 0.542 vs 0.386). Report the prior.
-- **Sampling.** The hierarchical τ creates a funnel; the smoke test's short chains (2 × 600) had 3–27 divergent
-  transitions per commensurate fit. psBayesborrow does not expose `adapt_delta`; use longer chains and check diagnostics.
+  In 500-replicate simulations (runs/4) half-normal(0.5) raised the type I error to 0.060 when the external controls
+  had a lower response (odds ratio 1/1.5), half-Cauchy(2) kept it at 0.042 (noborrow 0.044, fullborrow 0.090).
+- **Sampling.** The hierarchical τ creates a funnel, and psBayesborrow writes the model in the centred form
+  (`gammaCC ~ normal(gammaEC, tau)`) without exposing `adapt_delta`. Longer chains do not help: 96–100 % of fits had
+  divergent transitions in runs/4 (2–8 % of draws), and for small τ scales 7–31 % of draws diverge (runs/3).
+  Integrating τ out removed the divergences in the prototype (ENGINE_PROPOSAL.md). Report divergences and R-hat.
 - **Matching discards data and adds randomness.** psmatch with `"optimal"` keeps 1:1 matches then samples n.EC; results
-  vary with the RNG and n.EC is a design choice. Poor overlap → matched controls still differ (smoke test: SMD on cov1
-  −0.26 before, −0.13 after matching 50 of 300).
+  vary with the RNG (psmatch draws random numbers, so the matched set depends on everything drawn before it) and with
+  the MatchIt version, and n.EC is a design choice. Poor overlap → matched controls still differ (smoke test: SMD on
+  cov1 −0.26 before, −0.13 after matching 50 of 300). Weighting (psborrow2) keeps every external control with a PS weight instead; on the same data
+  the two routes give different pooled answers (binary fullborrow log-OR 0.643 matched vs 0.433 weighted, runs/2 and 6).
 - **Flat priors.** psBayesborrow puts improper flat priors on θ, γ and β; with separation (binary) or few events the
   posterior can be improper or the sampler can drift.
-- **Not the same model across packages.** Any "validation" psBayesborrow vs psborrow2 is meaningful only in one aligned
-  configuration; otherwise it is a comparison of different methods.
+- **Not the same prior across packages.** Given the same (matched) data, psBayesborrow and psborrow2 fit the same
+  likelihood (only the control intercepts are linked, covariate coefficients shared), but put the borrowing prior on
+  the SD vs the precision, in families that do not overlap. With the priors aligned by importance reweighting they
+  agree within 2 Monte Carlo SE for continuous and survival; for binary the two seed sets pooled give z = 2.11, a gap
+  of 0.005, about 1 % of the posterior SD (runs/1); with each package's default priors they are
+  different methods.
+- **"Vague" precision priors are not neutral.** psborrow2's Gamma(0.001, 0.001) on the precision puts its mass at very
+  small and very large precisions; with agreeing data it led to strong borrowing (runs/6), with conflicting data to
+  little borrowing (runs/5).
 - **Count endpoints:** no package.
+
+## Validation
+
+See `runs/README.md` and `runs/<k>/CHECK.md` (2026-11-23): cross-check of the two packages (runs/1), fences against
+maximum likelihood (runs/2), degenerate τ (runs/3), operating characteristics against drift (runs/4), psborrow2's own
+vignette (runs/5) and psborrow2's weighting route on the smoke-test data (runs/6).
 
 ## References
 

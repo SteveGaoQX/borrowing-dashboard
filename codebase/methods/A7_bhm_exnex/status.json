@@ -81,7 +81,7 @@
       "（暂缓，Steve 2026-11-10）生存终点的 OC（重复模拟的一类错误、功效、覆盖率）不单独做：等所有方法都做完，统一做一次控制一类错误的模拟。到时每个方法要对照它自己的真值，每个重复里 t* 的取法也要先定下来；结果放进 examples/oc_full/ 并写进 docs/design/SURVIVAL_ENDPOINT.md。"
     ],
     "general": [
-      "决定 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 BHM_EXNEX 的状态，它现在是 deferred（暂缓）。要定的是平台是否只在 Family B 场景里提供 EXNEX：Family B 指只有一个外部研究整体偏移（“被污染”）的冲突场景，只有 EXNEX 这类允许历史研究“脱离”整体的方法有对应机制，结果单独报告、不并入方法排名（review §T4）。决定写进 register 就算完成。"
+      "决定 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 BHM_EXNEX 的状态，它现在是 deferred（暂缓）。要定的是平台是否只在 Family B 场景里提供 EXNEX：Family B 指只有一个外部研究整体偏移（“被污染”）的冲突场景，只有 EXNEX 这类允许历史研究“脱离”整体的方法有对应机制，结果单独报告、不并入方法排名（review §T4）。决定写进 register 就算完成。 Steve 2026-11-29 已定名字和列法：普通 BHM 不单列（它就是 robust MAP 稳健权重取 0，和 MAP 先验的推断相同），这一条在登记表里改叫 EXNEX prior，只代表「历史研究之间也可以有一项不可交换」的那个模型；要不要在平台上提供（状态）仍待定。"
     ]
   },
   "updated": "2026-11-13",
@@ -90,6 +90,11 @@
     "binary": "validated (check): Neuenschwander 2016 Table I / III reproduced with OncoBayes2 and bhmbasket on the sarcoma example, original and nugget data (155 of 164 comparison records within tolerance; the other nine accepted as agreement, Steve 2026-11-13); all 40 EX weights within 0.02 of the paper; the two packages agree 60/60; degenerate limits 8/8; exnexstan's reversed EX-probability weights confirmed (runs/1-3 and 6; PR 1, Jiayue)",
     "continuous": "validated (check), ordinary BHM only: RBesT gMAP, hdbayes glm.bhm and historicalborrow each agree with a matched reference model, 64/64 (runs/4; PR 1, Jiayue); no normal EXNEX code exists",
     "survival": "validated (check): SURV_EXNEX (survborrowpaper 0.1.1 core, vendored) reproduces RN2020 Table 2 and the review's ENE through the platform engine (engines test-survival-exnex.R, Rockfish, 2026-10-27); review 2026-10-27: an independent Stan model agrees with the JAGS fits"
+  },
+  "validation_summary_en": {
+    "binary": "OncoBayes2 and bhmbasket reproduce the 2016 paper's sarcoma tables (155 of 164 comparisons within tolerance, nine accepted as agreement); the two packages agree 60/60.",
+    "continuous": "Ordinary BHM only: RBesT gMAP, hdbayes glm.bhm and historicalborrow each agree with a matched reference model (64 of 64 checks); no normal EXNEX code exists.",
+    "survival": "Reproduces the 2020 reference paper's Table 2 (median survival 2.51 years, as published) and our review's effective numbers of events; an independent Stan model agrees."
   },
   "own_project_use": [
     {

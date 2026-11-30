@@ -1,0 +1,1 @@
+cell k of cells/index.txt (after the check cell) uses seed 1300 + k - 1, replicate r seed (1300 + k - 1) * 10000 + r (numpy default_rng); check_imbalanced_null uses the original seed 1110 of examples/oc_demo_pscl

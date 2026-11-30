@@ -1,0 +1,1 @@
+replicate seeds per cell (examples/oc_demo_pscl/<cell>.spec.json): balanced 1100 (null) / 1101 (alternative), imbalanced 1110 / 1111, poor_overlap 1120 / 1121, imbalanced_drift 1130 / 1131, imbalanced_drift_neg 1140 / 1141

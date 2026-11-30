@@ -118,5 +118,10 @@
     "continuous": "defect found in the WOW copy: its predictive uses the vague prior's SD instead of the data sigma; with vague SD 10 and sigma 3 the EB weight differs by up to 0.64 (mean robust weight 0.594 vs 0.769 for the authors' version); identical when the vague SD equals sigma; the authors' version itself is not checked against a reference",
     "survival": "validated (check), exponential TTE only: Zhang 2023 Table 4 (gamma 0.75) reproduced with the authors' 03-Sim_TTE.R, 60 of 60 cells within Monte Carlo error (largest PoS difference 0.003); an independent rerun on Rockfish agrees (largest PoS difference from the paper 0.006)"
   },
+  "validation_summary_en": {
+    "binary": "Our earlier study's code gives weights identical to the authors' EBrmap::EB_rMAP for every outcome y = 0–30, and ran in all that study's binary simulations.",
+    "continuous": "Defect in our earlier study's copy: its predictive uses the vague prior's SD, not the data SD (weights off up to 0.64); authors' version unchecked.",
+    "survival": "Exponential time-to-event only: the authors' code reproduces all 60 cells of the paper's Table 4 within Monte Carlo error; an independent rerun agrees."
+  },
   "notes": ""
 }

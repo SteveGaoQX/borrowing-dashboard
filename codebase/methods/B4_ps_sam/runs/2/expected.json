@@ -1,0 +1,172 @@
+{
+ "reference": "closed-form likelihood-ratio weight 1/(1+R) (binary and normal), SAMprior::SAM_weight / SAM_prior / PS_prior.norm, RBesT::postmix / ess",
+ "checks": [
+  {
+   "check": "binary delta 0.05 weight vs closed-form 1/(1+R)",
+   "reference": 0.515421321642386,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "binary delta 0.05 theta_h",
+   "reference": 0.421184562909301,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "binary delta 0.05 weight vs SAMprior::SAM_weight",
+   "reference": 0.515421321642386,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "binary delta 0.05 mixture vs SAMprior::SAM_prior",
+   "reference": [
+    0.515421321642386,
+    50.165850568545,
+    68.9407240457481,
+    0.484578678357614,
+    1,
+    1
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "binary delta 0.05 posterior mean, sd, informative weight vs RBesT::postmix",
+   "reference": [
+    0.429338128819264,
+    0.0448008858629507,
+    0.833522703113854
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "binary delta 0.1 weight vs closed-form 1/(1+R)",
+   "reference": 0.651125123532021,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "binary delta 0.1 theta_h",
+   "reference": 0.421184562909301,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "binary delta 0.1 weight vs SAMprior::SAM_weight",
+   "reference": 0.651125123532021,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "binary delta 0.1 mixture vs SAMprior::SAM_prior",
+   "reference": [
+    0.651125123532021,
+    50.165850568545,
+    68.9407240457481,
+    0.348874876467979,
+    1,
+    1
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "binary delta 0.1 posterior mean, sd, informative weight vs RBesT::postmix",
+   "reference": [
+    0.428337878014233,
+    0.0422965351656083,
+    0.897806420568553
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "binary delta 0.2 weight vs closed-form 1/(1+R)",
+   "reference": 0.965172885782677,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "binary delta 0.2 theta_h",
+   "reference": 0.421184562909301,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "binary delta 0.2 weight vs SAMprior::SAM_weight",
+   "reference": 0.965172885782677,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "binary delta 0.2 mixture vs SAMprior::SAM_prior",
+   "reference": [
+    0.965172885782677,
+    50.165850568545,
+    68.9407240457481,
+    0.0348271142173227,
+    1,
+    1
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "binary delta 0.2 posterior mean, sd, informative weight vs RBesT::postmix",
+   "reference": [
+    0.426866121439958,
+    0.0382676885058173,
+    0.992392681641261
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "binary prior odds 0.25: weight vs SAM_weight(PPR)",
+   "reference": 0.318145845690158,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "binary prior odds 0.25: weight vs 1/(1+R/0.25)",
+   "reference": 0.318145845690158,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "continuous PS prior: PS_prior.norm vs recomputation",
+   "reference": [
+    21.8529406033235,
+    0.683077206021001,
+    7.29667134777247
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous default delta = 0.2 x current-control sd",
+   "reference": 1.31784675508204,
+   "tolerance": 1e-12
+  },
+  {
+   "check": "continuous weight vs SAMprior::SAM_weight",
+   "reference": 0.715605011267577,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous weight vs closed-form 1/(1+R)",
+   "reference": 0.715605011267577,
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous mixture vs SAM_prior",
+   "reference": [
+    0.715605011267577,
+    21.8529406033235,
+    0.683077206021001,
+    0.284394988732423,
+    0,
+    658.92337754102
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous posterior mean, sd vs postmix",
+   "reference": [
+    21.8351295456059,
+    0.551275103035002
+   ],
+   "tolerance": 1e-10
+  },
+  {
+   "check": "continuous ELIR ESS vs RBesT::ess(sigma = PS-weighted SD)",
+   "reference": 81.0930409949748,
+   "tolerance": 1e-08
+  }
+ ]
+}

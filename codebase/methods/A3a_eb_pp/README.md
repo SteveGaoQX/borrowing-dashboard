@@ -77,7 +77,7 @@ Last result (2026-10-19, this Mac): status `ok`, under 1 s.
 | Endpoint | Paper | Code | Gap |
 |---|---|---|---|
 | binary | ✓ [9, 9b] | ✓ StudyPrior | validation against the papers' operating characteristics (only worked examples checked so far) |
-| continuous | ✓ [9 Appendix A, closed form] | ◐ `normal.PP.EB` (known-SE normal, numerical optimizer; equals PDCCPP with z = 1 — confirmed in the A3b smoke test to 5e-7) | no platform engine |
+| continuous | ✓ [9 Appendix A, closed form] | ◐ `normal.PP.EB` (known-SE normal, numerical optimizer; equals PDCCPP with z = 1 — confirmed in the A3b smoke test to 5e-7) | defect found in normal.PP.EB optimizer; no platform engine (see below) |
 | count | ✗ | ✗ | research extension (Poisson-Gamma marginal is analytic, but no paper) |
 | survival | ✗ | ◐ in-house Gamma-PWE engine `engines/R/30_engine_eb_pp_survival.R` (development mode; Combined or Pooled discounts) | OC only for one interval, Combined, at most 2 historical studies (runs/8) |
 
@@ -95,3 +95,9 @@ Last result (2026-10-19, this Mac): status `ok`, under 1 s.
 The in-house [Gamma-PWE survival engine](../../../engines/R/30_engine_eb_pp_survival.R) estimates Combined or Pooled historical discounts by maximizing the current control marginal likelihood. It assumes independent censoring and prespecified shared intervals; posterior inference conditions on the fitted discounts. Log HR uses a separately labelled proportional-hazards working model. It is available in development mode while EB_PP remains validation_pending.
 
 Reference tests compare direct likelihood integration and independent optimization with the engine; see [run 7](runs/7/CHECK.md). Censored survival operating characteristics are in [run 8](runs/8/CHECK.md). Reproduce with `Rscript codebase/methods/A3a_eb_pp/run_validation.R --reps 5000 --draws 2048`.
+
+## Continuous validation — defect found (2026-11-28)
+
+Defect found in StudyPrior 0.0.16 normal.PP.EB: only the three original inputs were checked successfully against the closed form. On the 81-point conflict grid (current mean -1.6 to 2.4 by 0.05; historical mean 0.4, historical SE sqrt(0.1), current SE sqrt(0.02)), 27 estimates agree within 1e-4, 46 return NA, and 8 silently return approximately 0.8. Current means 0.9 and 1.5 give reference deltas 0.4347826 and 0.08403361 but return NA (convcode 9999); current mean 2.4 gives reference 0.02512563 but returns 0.7999946 (convcode 0, no warning). Convergence code 0 does not establish numerical correctness.
+
+The independently derived closed form remains correct. The original three comparisons pass (maximum absolute difference 1.25633287312299e-6), but they do not establish that the package works across conflict inputs. The native optimizer and package source were not changed. See [continuous evidence and reproduction](code/jiayue_continuous_validation/README.md) for the original checks and the reproduced failure grid. Continuous must not be recorded as validated (check).

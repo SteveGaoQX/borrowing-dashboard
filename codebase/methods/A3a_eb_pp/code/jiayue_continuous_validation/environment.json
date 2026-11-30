@@ -1,0 +1,19 @@
+{
+  "R": "R version 4.6.1 (2026-06-24)",
+  "platform": "aarch64-apple-darwin23",
+  "packages": {
+    "StudyPrior": "0.0.16",
+    "optimx": "2025.4.9",
+    "optimr": "2019.12.16",
+    "optextras": "2019.12.4",
+    "Rvmmin": "2018.4.17",
+    "Rcgmin": "2022.4.30",
+    "setRNG": "2024.2.1",
+    "pracma": "2.4.6",
+    "numDeriv": "2016.8.1.1",
+    "VGAM": "1.1.14",
+    "BB": "2026.1.0",
+    "cubature": "2.1.4.1",
+    "mvtnorm": "1.4.2"
+  }
+}

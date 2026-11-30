@@ -1,0 +1,11 @@
+{
+  "package": "psborrow2 0.0.5.1 with cmdstanr 0.9.0, CmdStan 2.36.0",
+  "weights": "invprob_weights (IPTW, ATT) from the data file; external-control weights divided by their maximum (norm.weights), trial weights 1",
+  "borrowing": "borrowing_hierarchical_commensurate(ext_flag_col = 'ext', tau_prior = prior_gamma(0.001, 0.001)), tau = precision",
+  "treatment": "treatment_details(trt_flag_col = 'group', trt_prior = prior_normal(0, 1000))",
+  "outcomes": {
+    "exponential": "outcome_surv_exponential(time_var = 'time', cens_var = 'cnsr', baseline_prior = prior_normal(0, 1000), weight_var = 'norm.weights')",
+    "weibull_ph": "outcome_surv_weibull_ph(..., shape_prior = prior_exponential(1), baseline_prior = prior_normal(0, 1000), weight_var = 'norm.weights')"
+  },
+  "mcmc": {"chains": 3, "iter_warmup": 3333, "iter_sampling": 10000, "seed": 123}
+}

@@ -1,0 +1,1 @@
+execution seed 7: the engine calls set.seed(7) before psrwe (engines/R/16_engine_pscl.R line 26)

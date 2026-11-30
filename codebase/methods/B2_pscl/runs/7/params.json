@@ -1,0 +1,15 @@
+{
+  "method": "PSCL (psrwe 3.2-2), stderr_method jk, Wald 95 %, decision: lower one-sided 97.5 % bound of the RD > 0",
+  "total_borrow": [0, 25, 50, 100],
+  "base": {"n_treatment": 100, "n_control": 50, "n_external": 300, "n_strata": 5, "allocation": "distance", "ps_covariates": ["x1", "x2", "x3", "x4"]},
+  "groups": {
+    "sample_size": "n_control 25 or 100 (n_treatment twice), scenarios balanced / imbalanced / imbalanced_drift_neg",
+    "n_strata": "3 or 10 strata, same scenarios",
+    "allocation": "inverse_distance, scenarios balanced / imbalanced / poor_overlap / imbalanced_drift_neg",
+    "ps_misspecified": "imbalanced with the PS model on x1, x2 only (x3, x4 omitted); and external covariates shifted 0.5 SD with SDs x 0.6 (true log-PS quadratic) fitted with main effects",
+    "continuous": "continuous_poor_overlap and continuous_imbalanced (dynborrow.sim.participants CONTINUOUS_PSCL_SCENARIOS)"
+  },
+  "effects": {"binary": [0, 0.7], "continuous": [0, 3.0]},
+  "anchors": "NO_BORROW and FULL_POOL (Beta(1, 1), from the aggregate counts), binary cells only",
+  "replicates": 1000
+}

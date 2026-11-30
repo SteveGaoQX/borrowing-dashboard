@@ -4,13 +4,17 @@ entries of a simulate.R spec (history_mode fixed).
 
 Designs (src/dynborrow/sim/track_s_binary.py, DESIGNS; the generating parameters of scripts/make_oc_grid.py and the
 history shapes of scripts/make_oc_grid_continuous.py): homog3 = 3 studies x 100 at 0.30; hetero3 = 3 studies x 100 at
-fixed rates 0.25 / 0.30 / 0.35; single1 = 1 study x 300 at 0.30. Each study's count is Binomial(n, p), history k of
-design d drawn with numpy RandomState(31,000,000 + 1000 d + k).
+fixed rates 0.25 / 0.30 / 0.35; single1 = 1 study x 300 at 0.30; homog5 = 5 studies x 60 at 0.30; hetero5 = 5 studies x 60
+at 0.25 / 0.275 / 0.30 / 0.325 / 0.35 (homog3's and hetero3's 300 patients and range of rates in five studies); the
+rare-event family single1r (1 x 600), homog3r (3 x 200) and hetero3r (3 x 200 at p0 x 0.75 / 1 / 1.25) at p0 = 0.05 and
+0.10 (designs single1r_p05 .. hetero3r_p10; drift on the log-odds scale, their own domain (0.005, 0.995)). Each study's
+count is Binomial(n, p), history k of design d (its position in DESIGNS) drawn with numpy RandomState(31,000,000 +
+1000 d + k).
 Each history records, for both experiments (conditional: drift from the realized pooled rate; repeated: drift from the
 population rate 0.30), whether the protocol's whole window lies inside the declared domain (every true rate strictly
 inside (0.02, 0.98)); a history whose window is not available is counted in the manifest's summary, never redrawn.
 Output: examples/oc_full/history_bank/<design>/manifest.json. --check regenerates and compares with the committed files.
-Usage: python scripts/make_history_bank.py [--k 30] [--designs homog3,hetero3,single1] [--check]"""
+Usage: python scripts/make_history_bank.py [--k 30] [--designs homog3,...,hetero3r_p10] [--check]"""
 import argparse, json
 from dynborrow import REPO_ROOT
 from dynborrow.sim import track_s_binary as ts

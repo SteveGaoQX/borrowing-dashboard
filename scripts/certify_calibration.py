@@ -38,11 +38,20 @@ Usage:
          (its bounds are simultaneous over that report's budgets only)
   python scripts/certify_calibration.py claims <cert_grid> [<cert_grid> ...] --out <grid>
          one simultaneous family over separately run budget grids: writes <grid>/claims.csv
+  python scripts/certify_calibration.py frontier-specs <frontier list .csv> --out <specs dir> [--reps 2000] [--eval-reps 2000]
+         [--experiment conditional|repeated] [--map-cache <rds>]
+         the joint grids (benchmark/param_sensitivity/JOINT_DESIGN.md): the frontier settings that
+         benchmark/param_sensitivity/joint_summarize.py listed, certified and evaluated like frozen settings (the list is
+         the freeze, written before any certification replicate); each method's own zero end that is another analysis
+         (commensurate without external data, test-then-pool alpha 1) runs beside them and is paired in the evaluation;
+         a listed robust MAP setting needs --map-cache holding the MAP priors the screening run used (the list's digest,
+         checked against the file before any spec is written); writes <out>/specs.jsonl, index.txt, refused.csv and
+         frontier_freeze.json
          reads <cert_grid>/oc_summary.csv (scripts/collect_oc.py) and frozen.csv; writes certification.csv,
          certification_points.csv, evaluation.csv, reps_needed.csv
 Grid names are folders under examples/oc_full/; run the specs with rockfish/oc_bundle.slurm (MAP_CACHE: the screening
 grid's prefit cache, so a frozen robust MAP setting keeps its MAP prior)."""
-import argparse, hashlib, importlib.util, json, subprocess
+import argparse, hashlib, importlib.util, json, os, shutil, subprocess, tempfile
 from pathlib import Path
 import pandas as pd
 from scipy import stats
@@ -58,6 +67,23 @@ def _calibrate_module():
     spec = importlib.util.spec_from_file_location("_calibrate_oc", Path(__file__).with_name("calibrate_oc.py"))
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod
+
+
+def map_cache_digest(path) -> str | None:
+    """The digest scripts/collect_oc.py gives the MAP priors a run held (map_priors_digest), computed from a prefit cache
+    file before any replicate is drawn: engines/exec/map_priors.R lists the file's priors exactly as exec/simulate.R
+    reports them for a run given that file (fit seeds and mixtures included, so a refit with another seed differs)."""
+    spec = importlib.util.spec_from_file_location("_collect_oc", Path(__file__).with_name("collect_oc.py"))
+    collect = importlib.util.module_from_spec(spec); spec.loader.exec_module(collect)
+    rscript = os.environ.get("DYNBORROW_RSCRIPT") or shutil.which("Rscript") or "/usr/local/bin/Rscript"   # as dynborrow.engine.runner
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "map_priors.json"
+        r = subprocess.run([rscript, str(REPO_ROOT / "engines" / "exec" / "map_priors.R"), "--map-cache", str(Path(path).resolve()), "--out", str(out)],
+                           capture_output=True, text=True, cwd=REPO_ROOT / "engines",   # renv activates in the working directory
+                           env=dict(os.environ, BORROWENGINES_ROOT=str(REPO_ROOT / "engines")))
+        if r.returncode != 0 or not out.exists():
+            raise SystemExit(f"could not list the MAP priors of {path}: {(r.stderr or r.stdout)[-800:]}")
+        return collect.map_priors_digest(json.loads(out.read_text()))
 
 
 # ---- bounds and planning ---------------------------------------------------------------------------------------------
@@ -344,6 +370,80 @@ def specs_main(a) -> None:
           f"(certification reps {a.reps}, evaluation reps {a.eval_reps}); stress points refused: {len(refused)}")
 
 
+def frontier_frozen_map(front: pd.DataFrame) -> dict:
+    """(history, n_c) -> the listed frontier settings, plus each listed method's own zero end when it is another analysis
+    (ts.JOINT_OWN_REFERENCES), and the paired references: no_borrow, then those ends."""
+    out = {}
+    for (h, n), g in front.groupby(["history", "n_control"], sort=True):
+        ends = [ts.JOINT_OWN_REFERENCES[m] for m in sorted(set(g.method)) if m in ts.JOINT_OWN_REFERENCES]
+        out[(h, int(n))] = {"configs": sorted(set(g.config) | set(ends)), "paired_references": [R1] + ends}
+    return out
+
+
+def frontier_specs_main(a) -> None:
+    front = pd.read_csv(a.frontier)
+    need = {"design", "history", "n_control", "method", "config"}
+    if front.empty or not need <= set(front.columns):
+        raise SystemExit(f"{a.frontier}: no frontier settings, or the columns {sorted(need - set(front.columns))} are missing")
+    if "drift_scale" in front and (front.drift_scale.dropna().astype(str) == "pp").any():
+        raise SystemExit(f"{a.frontier} comes from a joint grid on the percentage-point drift scale: its certification (the acceptance set "
+                         "of drifts in points) is not built yet, and the SD-unit set would certify another window")
+    for c, d in front[["config", "design"]].drop_duplicates().itertuples(index=False):
+        try:
+            ts.resolve_joint_config(c, d)                                # every listed setting is a declared joint setting
+        except KeyError as e:
+            raise SystemExit(f"{a.frontier}: {e.args[0]} ({d})") from e
+    exps = set(front.experiment.dropna()) if "experiment" in front else set()
+    if not a.experiment and len(exps) != 1:
+        raise SystemExit(f"the list does not name one screening experiment ({sorted(exps)}): pass --experiment")
+    target = a.experiment or next(iter(exps))
+    rmap = sorted(front[front.method == "RMAP"].config.unique())
+    if rmap and not a.map_cache:
+        raise SystemExit(f"robust MAP settings are listed ({', '.join(rmap)}): pass --map-cache <the screening run's map_cache.rds>, "
+                         "so their MAP priors are the screened ones")
+    # the MAP priors the screening run held (joint_summarize.py carries collect_oc's map_priors_digest of its robust MAP
+    # results into the list) must be the ones --map-cache holds: the engine's cache key leaves out the fit seed, so a cache
+    # refitted for the same histories and settings would otherwise be accepted and certify another prior
+    want = None
+    if rmap:
+        col = front[front.method == "RMAP"]["screen_map_priors_digest"] if "screen_map_priors_digest" in front else None
+        if col is None or col.isna().any() or col.nunique() != 1:
+            found = sorted(col.dropna().astype(str).unique()) if col is not None else []
+            raise SystemExit(f"the list's robust MAP settings do not carry one screening MAP-prior digest ({found or 'none'}): the screening run "
+                             "must use one prefit MAP cache (MAP_CACHE) and be summarised with joint_summarize.py from its collected oc_summary.csv")
+        want = str(col.iloc[0])
+    got = map_cache_digest(a.map_cache) if a.map_cache else None
+    if want is not None and got != want:
+        raise SystemExit(f"--map-cache {Path(a.map_cache).resolve()} holds the MAP priors {got}, not the ones the screening run used ({want}): "
+                         "certification would run another robust MAP prior. Pass the screening run's own map_cache.rds")
+    out = Path(a.out)
+    if (out / "specs.jsonl").exists() and not a.force:
+        raise SystemExit(f"{out}/specs.jsonl exists: use a new job folder for every list")
+    banks = {d: ts.load_bank(REPO_ROOT, d) for d in sorted(set(front.design))}
+    frozen = frontier_frozen_map(front)
+    specs, refused = ts.certification_bundle(banks, frozen, target, a.reps, a.eval_reps, resolve=ts.resolve_joint_config,
+                                             design_note={"config_set": "joint"})
+    ts.write_bundle(out, specs)
+    pd.DataFrame(refused, columns=["history", "n_control", "drift_sd", "effect_sd", "status", "reason"]).to_csv(out / "refused.csv", index=False)
+    sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+    commit = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or None
+    record = {"frontier_list": str(Path(a.frontier).resolve()), "frontier_list_sha256": sha(a.frontier), "certified_in": target,
+              "screened_in": sorted(exps) or None, "reps_certify": a.reps, "reps_evaluate": a.eval_reps,
+              "settings": {f"{h} n_c {n}": v for (h, n), v in frozen.items()},
+              "map_cache": str(Path(a.map_cache).resolve()) if a.map_cache else None, "map_cache_sha256": sha(a.map_cache) if a.map_cache else None,
+              "map_priors_digest": got, "screen_map_priors_digest": want,
+              "screen_map_cache": sorted(front.screen_map_cache.dropna().astype(str).unique()) if "screen_map_cache" in front else [],
+              "specs_sha256": sha(out / "specs.jsonl"), "code_commit": commit, "acceptance_set_G": list(ts.G_DRIFTS), "delta": 0.05,
+              "note": "the frontier list is the freeze: written by joint_summarize.py before any certification replicate; run the specs with "
+                      "MAP_CACHE = map_cache, whose MAP priors (map_priors_digest) are the screening run's (screen_map_priors_digest)"}
+    (out / "frontier_freeze.json").write_text(json.dumps(record, indent=1) + "\n")
+    n_set = sum(len(v["configs"]) for v in frozen.values())
+    print(f"{len(front)} listed frontier settings in {len(frozen)} history x n_c ({n_set} configurations: the listed settings and the own zero ends; "
+          f"no_borrow always runs) "
+          f"-> {len(specs)} certification / evaluation specs in {out}/specs.jsonl (certification reps {a.reps}, evaluation reps {a.eval_reps}, "
+          f"{target} experiment); stress points refused: {len(refused)}")
+
+
 def screening_map_digest(screen: pd.DataFrame) -> str:
     """The one digest of the MAP priors the screening run held (scripts/collect_oc.py map_priors_digest)."""
     d = set(screen[screen.method == "RMAP"].map_priors_digest.dropna()) if "map_priors_digest" in screen else set()
@@ -438,8 +538,16 @@ def main():
     c = sub.add_parser("claims", help="simultaneous bounds and claims over several certification grids' evaluations (one family)")
     c.add_argument("cert_grids", nargs="+")
     c.add_argument("--out", required=True, help="grid folder for claims.csv")
+    f = sub.add_parser("frontier-specs", help="the certification / evaluation bundle of a joint grid's frontier list")
+    f.add_argument("frontier", help="<grid>_joint_frontier.csv written by benchmark/param_sensitivity/joint_summarize.py")
+    f.add_argument("--out", required=True, help="folder for specs.jsonl (a job folder)")
+    f.add_argument("--reps", type=int, default=2000, help="certification replicates per point")
+    f.add_argument("--eval-reps", type=int, default=2000, help="evaluation replicates per drift")
+    f.add_argument("--experiment", choices=tuple(ts.EXPERIMENTS), default=None, help="where to certify and evaluate (default: the list's)")
+    f.add_argument("--map-cache", default=None, help="the screening run's map_cache.rds (required when a robust MAP setting is listed)")
+    f.add_argument("--force", action="store_true", help="overwrite an existing specs.jsonl (smoke runs only)")
     a = ap.parse_args()
-    {"specs": specs_main, "report": report_main, "claims": claims_main}[a.cmd](a)
+    {"specs": specs_main, "report": report_main, "claims": claims_main, "frontier-specs": frontier_specs_main}[a.cmd](a)
 
 
 if __name__ == "__main__":

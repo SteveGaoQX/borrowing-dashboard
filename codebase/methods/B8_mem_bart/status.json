@@ -68,6 +68,9 @@
   "validation_by_endpoint": {
     "continuous": "validated (check): runs/2 reproduces Figure 1 of Boatman et al. (2021) with the authors' own main_sim() and borrowr 0.2.0, 33 cells x 1,000 replicates (Cannon job 61201860); every compared point within 0.056 of the plot, most within 0.02"
   },
+  "validation_summary_en": {
+    "continuous": "Rerunning the authors' simulation code with borrowr (1,000 replicates per cell) reproduced the paper's Figure 1 within 0.056 at every compared point, most within 0.02."
+  },
   "own_project_summary": "",
   "notes": ""
 }

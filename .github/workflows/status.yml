@@ -1,0 +1,63 @@
+# Status table: rebuild codebase/CHECKLIST.csv / .xlsx and the short STATUS.md from the status.json files, the method
+# register and the open pull requests (opening a PR is how a row is claimed, CONTRIBUTING.md), and publish them on the
+# `status` branch. Runs on every push to main and whenever a pull request is opened, updated, marked ready or closed.
+# main is protected (pull request review required), so this workflow never commits to main; the `status` branch holds
+# only the generated files, one commit, replaced on every run.
+# Read it at https://github.com/SteveGaoQX/borrowing-dashboard/blob/status/STATUS.md
+#
+# pull_request_target runs this file as it is on main, with main checked out: no code from the pull request is run,
+# only its number, title, author and file list are read.
+name: status
+
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, edited, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: status-branch
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      # same pin as ci.yml (setup-uv stopped publishing major tags with v8)
+      - uses: astral-sh/setup-uv@v10.3.0
+
+      - name: Build the checklist and the status table
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/status"
+          # every changed file of every open PR (gh pr list --json files stops at 100 files per PR)
+          python3 scripts/open_prs.py --repo "$GITHUB_REPOSITORY" --out "$RUNNER_TEMP/open_prs.json"
+          uv run --no-project --python 3.13 --with pyyaml --with openpyxl python scripts/build_checklist.py --prs "$RUNNER_TEMP/open_prs.json"
+          uv run --no-project --python 3.13 --with pyyaml python scripts/build_status_md.py \
+            --out "$RUNNER_TEMP/status/STATUS.md" --sha "$(git rev-parse HEAD)" --prs "$RUNNER_TEMP/open_prs.json"
+          cp "$RUNNER_TEMP/status/STATUS.md" "$RUNNER_TEMP/status/README.md"
+          cp codebase/CHECKLIST.csv codebase/CHECKLIST.xlsx "$RUNNER_TEMP/status/"
+
+      - name: Publish on the status branch
+        run: |
+          main_sha="$(git rev-parse --short HEAD)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan status-publish
+          git rm -rqf --cached .   # -f: the rebuilt checklist differs from main's copy in the index
+          git clean -fdxq
+          cp "$RUNNER_TEMP"/status/* .
+          git add STATUS.md README.md CHECKLIST.csv CHECKLIST.xlsx
+          git commit -qm "Status table for main $main_sha"
+          git push -fq origin HEAD:refs/heads/status
