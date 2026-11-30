@@ -68,11 +68,16 @@ def test_settings_references_zero_ends_and_metrics():
     assert sam["power_gain"] == pytest.approx(0.15) and sam["type1_increase_max"] == pytest.approx(0.035) and sam["type1_increase_drift"] == -0.5
     # SAM and NPP reach no borrowing only in the limit: the no-borrowing analysis joins SAM's settings as its zero end
     assert by[("SAM", "no_borrow")]["zero_end"] and not sam["zero_end"] and by[("RMAP", "rmap_w1")]["zero_end"]
-    # a zero end that is another analysis is the reference (unpaired SE), as in summarize.py
+    # every method is measured against no borrowing at the same drift, paired; a zero end that is another analysis is
+    # only a diagnostic (diag_ columns, unpaired on an SD-unit grid)
     com = by[("COMMENSURATE", "commensurate_T10_g1")]
-    assert com["reference"] == "commensurate_noext" and com["power_gain"] == pytest.approx(0.10) and com["type1_increase_max"] == pytest.approx(0.005)
-    assert com["power_gain_se"] == pytest.approx(math.hypot(0.01, 0.01)) and com["reference_type1_worst"] == pytest.approx(0.07)
-    assert by[("TEST_THEN_POOL", "ttp_a0.2_fisher")]["reference"] == "ttp_a1"
+    assert com["reference"] == "no_borrow" and com["power_gain"] == pytest.approx(0.20) and com["type1_increase_max"] == pytest.approx(0.05)
+    assert com["power_gain_se"] == pytest.approx(0.005) and com["reference_type1_worst"] == pytest.approx(0.025)
+    assert com["diag_own_end"] == "commensurate_noext" and com["diag_own_end_type1_worst"] == pytest.approx(0.07)
+    assert com["diag_own_end_power_drift0"] == pytest.approx(0.40) and com["diag_power_gain_vs_own_end"] == pytest.approx(0.10)
+    assert com["diag_type1_increase_max_vs_own_end"] == pytest.approx(0.005) and com["diag_power_gain_vs_own_end_se"] == pytest.approx(math.hypot(0.01, 0.01))
+    fis = by[("TEST_THEN_POOL", "ttp_a0.2_fisher")]
+    assert fis["reference"] == "no_borrow" and fis["diag_own_end"] == "ttp_a1" and sam["diag_own_end"] is None
     # NO_BORROW: the trial-only threshold family against the 0.975 rule
     assert by[("NO_BORROW", "nb_p0.95")]["power_gain"] == pytest.approx(0.08) and by[("NO_BORROW", "no_borrow")]["zero_end"]
 
@@ -86,9 +91,11 @@ def test_borrowed_patients_and_half_borrowing_drift():
     assert sam["half_borrowing_drift_neg"] == 0.25 and sam["half_borrowing_drift_neg_interp"] == pytest.approx(0.25 * 10 / 14)
     # positive side: 12 is still above half at 0.25, 4 at 0.5: between them at 0.25 + 0.25 x (12 - 10) / 8
     assert sam["half_borrowing_drift_pos"] == 0.5 and sam["half_borrowing_drift_pos_interp"] == pytest.approx(0.3125)
-    # over the reference: the commensurate setting holds 8 - (-2) = 10 at every drift, and never backs off
+    # over no borrowing: the commensurate setting holds 8 at every drift (10 over its own end, whose flat logit prior is
+    # 2 below Beta(1, 1): a diagnostic), and never backs off
     com = by[("COMMENSURATE", "commensurate_T10_g1")]
-    assert com["borrowed_drift0"] == pytest.approx(10.0) and com["borrowed_drift0_se"] == pytest.approx(math.hypot(0.1, 0.1))
+    assert com["borrowed_drift0"] == pytest.approx(8.0) and com["borrowed_drift0_se"] == pytest.approx(math.hypot(0.1, 0.1))
+    assert com["diag_borrowed_drift0_vs_own_end"] == pytest.approx(10.0)
     assert com["half_borrowing_drift_neg"] is None and com["half_borrowing_note_neg"] == "not below half within the window"
     assert by[("PP_FIXED", "pp_m12")]["half_borrowing_note_pos"] == "not below half within the window"
     assert by[("SAM", "no_borrow")]["borrowed_drift0"] == 0.0 and by[("SAM", "no_borrow")]["half_borrowing_note_neg"].startswith("under 0.5")
@@ -111,7 +118,11 @@ def test_frontier_budgets_and_certification_list():
     assert b[("SAM", 0.025)]["best_config"] == "sam_d0.5sd_q0.01"                                 # +3.5 points: over budget
     assert b[("SAM", 0.05)]["best_config"] == "sam_d0.2sd_q0.3" and b[("SAM", 0.05)]["n_within"] == 3   # over all settings, not a ladder
     assert b[("SAM", 0.05)]["type1_increase_drift"] == -0.5 and b[("SAM", 0.05)]["n_settings"] == 4
-    assert b[("COMMENSURATE", 0.01)]["best_config"] == "commensurate_T10_g1" and b[("COMMENSURATE", 0.01)]["reference"] == "commensurate_noext"
+    # against no borrowing the commensurate settings cost 4.5 and 5 points (its own end is already 4.5 above): nothing
+    # within +1 or +2.5, T = 10 within +5
+    assert b[("COMMENSURATE", 0.01)]["best_config"] is None and b[("COMMENSURATE", 0.025)]["best_config"] is None
+    assert b[("COMMENSURATE", 0.05)]["best_config"] == "commensurate_T10_g1" and b[("COMMENSURATE", 0.05)]["reference"] == "no_borrow"
+    assert b[("COMMENSURATE", 0.05)]["type1_worst"] == pytest.approx(0.075)                  # the absolute worst type I beside the cost
     sam_cert = [r for r in cert if r["method"] == "SAM"]
     assert [r["config"] for r in sam_cert] == ["no_borrow", "sam_d0.5sd_q0.01", "sam_d0.2sd_q0.3"] and [r["frontier_rank"] for r in sam_cert] == [1, 2, 3]
     assert all(r["design"] == "homog3" and r["experiment"] == "conditional" and r["history"] == "h1" and r["n_control"] == "20" for r in cert)
@@ -166,9 +177,12 @@ def test_cli_declares_the_window_drifts(tmp_path, monkeypatch, capsys):
 
 def test_a_reference_against_itself_is_zero_with_se_zero():
     by = _by(J.summarize_joint(_grid(), "toy")[0])
-    for key in (("COMMENSURATE", "commensurate_noext"), ("TEST_THEN_POOL", "ttp_a1"), ("SAM", "no_borrow"), ("NO_BORROW", "no_borrow")):
+    for key in (("SAM", "no_borrow"), ("NO_BORROW", "no_borrow")):
         assert by[key]["config"] == by[key]["reference"]
         assert by[key]["borrowed_drift0"] == 0.0 and by[key]["borrowed_drift0_se"] == 0.0, key   # round 1: it kept the setting's own SE
+    for key in (("COMMENSURATE", "commensurate_noext"), ("TEST_THEN_POOL", "ttp_a1")):      # the own end against itself, diagnostic
+        assert by[key]["config"] == by[key]["diag_own_end"] and by[key]["diag_borrowed_drift0_vs_own_end"] == 0.0
+        assert by[key]["diag_type1_increase_max_vs_own_end"] == 0.0 and by[key]["diag_type1_increase_max_vs_own_end_se"] == 0.0
     assert by[("COMMENSURATE", "commensurate_T10_g1")]["borrowed_drift0_se"] == pytest.approx(math.hypot(0.1, 0.1))
 
 
@@ -264,16 +278,24 @@ def test_pp_left_and_right_sides_by_hand():
     assert _at(settings, "sam_d0.2sd_q0.3", 5.0)["half_borrowing_note_pos"] == "not below half within the window"
     fp = _at(settings, "full_pool", 10.0)
     assert fp["method"] == "FULL_POOL" and fp["left_type1_rise"] == pytest.approx(0.275) and fp["right_power_loss"] == pytest.approx(0.05)
-    # test-then-pool against its own never-pool end: paired from the simulator's paired column, or unpaired without it
+    # test-then-pool against no borrowing, paired (the simulator's default reference) ...
     chi = _at(settings, "ttp_a0.2_chisq", 10.0)
-    assert chi["reference"] == "ttp_a1" and chi["left_type1_rise"] == pytest.approx(0.04) and chi["left_rise_paired"] is True
-    assert chi["left_type1_rise_se"] == pytest.approx(0.004) and chi["power_gain0"] == pytest.approx(0.15)
-    assert chi["right_power_loss"] == pytest.approx(0.08) and chi["right_power_loss_drift"] == 10.0 and chi["right_loss_paired"] is True
+    assert chi["reference"] == "no_borrow" and chi["left_type1_rise"] == pytest.approx(0.065) and chi["left_type1_rise_drift"] == -5.0
+    assert chi["left_rise_paired"] is True and chi["left_type1_rise_se"] == pytest.approx(0.005) and chi["power_gain0"] == pytest.approx(0.18)
+    assert chi["right_power_loss"] == pytest.approx(-0.05) and chi["right_loss_paired"] is True
+    # ... and from its own never-pool end only as a diagnostic: paired from the simulator's paired column, or unpaired
+    assert chi["diag_own_end"] == "ttp_a1" and chi["diag_left_type1_rise_vs_own_end"] == pytest.approx(0.04)
+    assert chi["diag_left_rise_vs_own_end_paired"] is True and chi["diag_left_type1_rise_vs_own_end_se"] == pytest.approx(0.004)
+    assert chi["diag_power_gain0_vs_own_end"] == pytest.approx(0.15) and chi["diag_right_power_loss_vs_own_end"] == pytest.approx(0.08)
+    assert chi["diag_right_power_loss_vs_own_end_drift"] == 10.0 and chi["diag_right_loss_vs_own_end_paired"] is True
+    assert chi["diag_own_end_left_worst_type1"] == pytest.approx(0.05) and chi["diag_own_end_power_drift0"] == pytest.approx(0.33)
     fis = _at(settings, "ttp_a0.2_fisher", 10.0)
-    assert fis["left_type1_rise"] == pytest.approx(0.01) and fis["left_rise_paired"] is False and fis["left_type1_rise_se"] == pytest.approx(math.hypot(0.01, 0.01))
-    assert fis["right_power_loss"] == pytest.approx(0.03) and fis["right_loss_paired"] is False
+    assert fis["left_type1_rise"] == pytest.approx(0.035) and fis["left_rise_paired"] is True and fis["right_power_loss"] == pytest.approx(-0.07)
+    assert fis["diag_left_type1_rise_vs_own_end"] == pytest.approx(0.01) and fis["diag_left_rise_vs_own_end_paired"] is False
+    assert fis["diag_left_type1_rise_vs_own_end_se"] == pytest.approx(math.hypot(0.01, 0.01)) and fis["diag_right_power_loss_vs_own_end"] == pytest.approx(0.03)
     a1 = _at(settings, "ttp_a1", 10.0)
-    assert (a1["left_type1_rise"], a1["left_type1_rise_se"], a1["right_power_loss"], a1["borrowed_drift0_se"]) == (0.0, 0.0, 0.0, 0.0)
+    assert a1["left_type1_rise"] == pytest.approx(0.025) and a1["power_gain0"] == pytest.approx(0.03)   # the Wald end is 2.5 points up
+    assert (a1["diag_left_type1_rise_vs_own_end"], a1["diag_left_type1_rise_vs_own_end_se"], a1["diag_right_power_loss_vs_own_end"]) == (0.0, 0.0, 0.0)
 
 
 def test_pp_budgets_primary_side_by_side_with_one_point_extra():
@@ -332,3 +354,79 @@ def test_pp_command_line_files_and_heat_maps(tmp_path, monkeypatch, capsys):
         w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(mixed)
     with pytest.raises(SystemExit, match="one drift scale"):
         J.main()
+
+
+def test_budgets_are_against_no_borrowing_not_the_inflated_own_end():
+    """Test-then-pool's never-pool end (a Wald test) is 2.5 points above no borrowing on the left side in the toy grid. Against
+    no borrowing (the primary budget) its settings cost more than against that end, so the budgets choose differently; the
+    own-end numbers stay as diagnostics. Each budget row carries the absolute worst type I error beside the rise."""
+    settings, budgets, wide, _ = _pp()
+    b = {(x["method"], x["window"], x["budget"]): x for x in budgets}
+    assert b[("TEST_THEN_POOL", 10.0, 0.01)]["best_config"] is None                     # every setting costs more than 1 point
+    assert b[("TEST_THEN_POOL", 10.0, 0.025)]["best_config"] == "ttp_a1"                # the Wald end itself: +2.5 points
+    assert b[("TEST_THEN_POOL", 10.0, 0.05)]["best_config"] == "ttp_a0.2_fisher"
+    five = b[("TEST_THEN_POOL", 10.0, 0.05)]
+    assert (five["reference"], five["left_type1_rise"], five["left_worst_type1"], five["power_gain0"]) == ("no_borrow", pytest.approx(0.035),
+                                                                                                         pytest.approx(0.06), pytest.approx(0.15))
+    keys = list(five)
+    assert keys.index("left_worst_type1") == keys.index("left_type1_rise") + 1
+    w = next(x for x in wide if x["method"] == "TEST_THEN_POOL" and x["window"] == 10.0)
+    wk = list(w)
+    assert wk.index("b5_left_worst_type1") == wk.index("b5_left_type1_rise") + 1 and w["b5_left_worst_type1"] == pytest.approx(0.06)
+    # what the budgets would pick against the own end, from the diagnostic columns: another setting at every budget
+    ttp = [r for r in settings if r["method"] == "TEST_THEN_POOL" and r["window"] == 10.0 and r["status"] == "ok"]
+    def own_pick(budget):
+        within = [r for r in ttp if r["diag_left_type1_rise_vs_own_end"] <= budget + 1e-12]
+        return max(within, key=lambda r: r["diag_power_gain0_vs_own_end"])["config"] if within else None
+    assert (own_pick(0.01), own_pick(0.025), own_pick(0.05)) == ("ttp_a0.2_fisher", "ttp_a0.2_fisher", "ttp_a0.2_chisq")
+    assert [b[("TEST_THEN_POOL", 10.0, x)]["best_config"] for x in (0.01, 0.025, 0.05)] != [own_pick(x) for x in (0.01, 0.025, 0.05)]
+    # the SD-unit summary follows the same rule: against no borrowing +2.5 keeps the Wald end, against the end it would not
+    sd = _by(J.summarize_joint(_grid(), "toy")[0])
+    sdb = {(x["method"], x["budget"]): x for x in J.summarize_joint(_grid(), "toy")[1]}
+    assert sdb[("TEST_THEN_POOL", 0.025)]["best_config"] == "ttp_a1" and sdb[("TEST_THEN_POOL", 0.025)]["reference"] == "no_borrow"
+    chi_sd = sd[("TEST_THEN_POOL", "ttp_a0.2_chisq")]
+    assert chi_sd["diag_type1_increase_max_vs_own_end"] == pytest.approx(0.015) and chi_sd["type1_increase_max"] == pytest.approx(0.04)
+
+
+def test_reads_the_collectors_oc_summary(tmp_path, monkeypatch):
+    """An oc_summary.csv written the way scripts/collect_oc.py writes it (track_s_row on simulate.R's results, pandas
+    to_csv), for a percentage-point bundle: the summariser reads its columns (paired differences, the paired column's
+    JSON, borrowed patients, the drift scale) and gets the primary and diagnostic numbers right."""
+    import csv
+    import pandas as pd
+    from dynborrow.sim import track_s_binary as ts
+    spec = importlib.util.spec_from_file_location("collect_oc_j", REPO_ROOT / "scripts" / "collect_oc.py")
+    collect = importlib.util.module_from_spec(spec); spec.loader.exec_module(collect)
+    bank = {"homog3": ts.load_bank(REPO_ROOT, "homog3")}
+    specs, _, _ = ts.joint_pp_screening_bundle(bank, 1, "conditional", (20,), 500, ["no_borrow", "ttp_a1", "ttp_a0.2_chisq"])
+    nb = lambda d, e: (0.30 - 0.005 * d) if e else 0.025
+    rate = {"no_borrow": nb, "ttp_a1": lambda d, e: nb(d, e) + (0.03 if e else 0.025),
+            "ttp_a0.2_chisq": lambda d, e: (nb(d, e) + 0.15 - 0.01 * max(d, 0)) if e else 0.05 + 0.003 * max(-d, 0)}
+    rows = []
+    for sp in specs:
+        d, e = sp["design"]["drift_pp"], sp["design"]["effect_sd"] > 0
+        res = []
+        for c in sp["configurations"]:
+            r = rate[c["config_id"]](d, e)
+            res.append({"config_id": c["config_id"], "method_id": c["method_id"], "params": c["params"], "reps": 500, "fitted": 500, "failed": 0,
+                        "rejection_rate": r, "rejection_mc_se": 0.01, "rejection_is": "power" if e else "type_I_error",
+                        "rejection_diff_vs_reference": r - nb(d, e), "rejection_diff_mc_se": 0.005, "mean_borrowed_patients": 0.0,
+                        "borrowed_patients_mc_se": 0.0, "paired_differences": [{"reference": "ttp_a1", "paired_n": 500,
+                                                                                 "rejection_diff": r - rate["ttp_a1"](d, e), "rejection_diff_mc_se": 0.004}],
+                        "seconds": 1.0})
+        out = {"scenario": {k: v for k, v in sp.items() if k != "configurations"}, "endpoint": "binary", "history_mode": "fixed",
+               "truth": {"true_effect": sp["p_treatment"] - sp["p_control"], "rule": {"probability": 0.975}}, "reference_config": "no_borrow",
+               "results": res}
+        rows += [collect.track_s_row(out, r) for r in res]
+    path = tmp_path / "oc_summary.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)                                     # as collect_oc.py main() writes it
+    monkeypatch.setattr(sys, "argv", ["joint_summarize.py", str(path), "--grid", "pilot", "--out", str(tmp_path / "o"), "--no-heatmaps"])
+    J.main()
+    got = {(r["config"], float(r["window"])): r for r in csv.DictReader(open(tmp_path / "o" / "pilot_joint_settings.csv"))}
+    chi = got[("ttp_a0.2_chisq", 20.0)]
+    assert chi["status"] == "ok" and chi["reference"] == "no_borrow" and float(chi["left_type1_rise"]) == pytest.approx(0.085)
+    assert float(chi["left_worst_type1"]) == pytest.approx(0.11) and chi["left_rise_paired"] == "True"
+    assert float(chi["diag_left_type1_rise_vs_own_end"]) == pytest.approx(0.06) and chi["diag_left_rise_vs_own_end_paired"] == "True"
+    assert float(chi["power_gain0"]) == pytest.approx(0.15) and float(chi["diag_power_gain0_vs_own_end"]) == pytest.approx(0.12)
+    assert float(got[("ttp_a0.2_chisq", 7.5)]["left_type1_rise"]) == pytest.approx(0.025 + 0.003 * 7.5)
+    assert (tmp_path / "o" / "pilot_joint_budgets_wide.csv").stat().st_size > 0

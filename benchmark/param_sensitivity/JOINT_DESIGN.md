@@ -13,7 +13,12 @@ Decisions for the binary runs (Steve):
 - the two directions are reported separately: on the left (history worse) the cost is the rise in type I error, on the
   right (history better) the cost is lost power, and both are reported;
 - windows are symmetric;
-- budgets: +2.5 and +5 points are the primary read-offs, side by side; +1 point is an extra column.
+- budgets: +2.5 and +5 points are the primary read-offs, side by side; +1 point is an extra column;
+- every method is measured against one shared baseline, no borrowing (no_borrow: Beta(1, 1), the 0.975 rule) at the same
+  drift: the type I rise, the power gain and loss, the budgets, the frontier lists and the heat maps. A method's own
+  zero-borrowing end that is another analysis (test-then-pool at alpha 1, the current-only Wald test; the commensurate
+  model without the external data) is only a diagnostic: measured from its own end, test-then-pool looks cheap, but its
+  Wald never-pool end is already 2 to 7 points above no borrowing at n_c = 20, so that comparison is not like for like.
 
 Code: `src/dynborrow/sim/track_s_binary.py` (grids, scenarios, seeds), `scripts/make_oc_grid.py --joint` (screening
 bundle and cost estimate), `engines/R/80_simulate.R` (borrowed patients), `joint_summarize.py` (summaries, heat maps,
@@ -103,27 +108,33 @@ cells = 520 specs, 500 replicates each.
 On the percentage-point scale (detected from the summary's `drift_scale`), per method x history x n_c x window, for every
 setting. A window is symmetric, +-W points, W = 7.5, 15 and 20 by default (`--windows`); both sides include drift 0.
 
-- **left side** (history worse, d = -W .. 0): the worst type I error and where, and its largest rise over the reference
-  at the same drift.
-- **right side** (history better, d = 0 .. +W): the lowest power and where, and the largest power loss against the
-  reference at the same drift (reference minus setting; negative when the setting gains power everywhere on that side).
-- **power at drift 0** and its gain over the reference.
-- **reference and pairing**: no borrowing, or the method's own zero end when that is another analysis with its own error
-  rates (ttp_a1, commensurate_noext). Differences are paired where the simulator has the pair: against no_borrow by
-  default, and against the own zero ends because the percentage-point bundle lists them as `paired_references`;
-  otherwise the SE is the independent-settings approximation. A setting against itself is 0 with SE 0. The other zero
-  ends give the no-borrowing decisions exactly (pp_m0, rmap_w1, discount_amax0) or are the no-borrowing analysis itself
-  (SAM and NPP, which reach it only in the limit, so no_borrow joins their settings as their zero end).
+- **left side** (history worse, d = -W .. 0): the worst type I error and where (absolute), and its largest rise over no
+  borrowing at the same drift.
+- **right side** (history better, d = 0 .. +W): the lowest power and where, and the largest power loss against no
+  borrowing at the same drift (no borrowing minus the setting; negative when the setting gains power everywhere on that
+  side).
+- **power at drift 0** and its gain over no borrowing.
+- **the reference** is no borrowing at the same drift for every method; the differences are paired, from the simulator,
+  whose default reference in every joint bundle is no_borrow. A setting against itself is 0 with SE 0. SAM and NPP reach
+  no borrowing only in the limit, so no_borrow joins their settings as their zero end; pp_m0, rmap_w1 and discount_amax0
+  give the no-borrowing decisions exactly.
+- **the own-end diagnostic** (columns prefixed `diag_`, never the primary numbers): for test-then-pool and the
+  commensurate prior, whose own zero ends (ttp_a1, commensurate_noext) are other analyses with their own error rates,
+  the own end's absolute worst type I error and power (`diag_own_end_left_worst_type1`, `diag_own_end_power_drift0`) and
+  the setting measured from it (`diag_left_type1_rise_vs_own_end`, `diag_power_gain0_vs_own_end`,
+  `diag_right_power_loss_vs_own_end`, `diag_borrowed_drift0_vs_own_end`), paired because the percentage-point bundle
+  lists the own ends as `paired_references`.
 - **borrowed patients** at drift 0 and the **half-borrowing drift** on each side (below), in points.
 - **frontier** per window: the settings no other complete setting dominates in (left worst type I error, power at
   drift 0); every frontier point is listed with its right-side power loss (`_joint_frontier_points.csv`).
 
 Per method x history x n_c x window:
 
-- **budget read-offs** on the left side: the largest power gain at drift 0 among all of the method's settings whose
-  left-side type I rise is at most +2.5 and +5 points (the primary read-offs, side by side in
-  `_joint_budgets_wide.csv`), and +1 point as an extra column; each with the chosen setting's right-side power loss and
-  where, its left-side cost and its worst type I error (the long form, one row per budget, is `_joint_budgets.csv`).
+- **budget read-offs**, against no borrowing: the largest power gain over no borrowing at drift 0 among all of the
+  method's settings whose left-side type I rise over no borrowing is at most +2.5 and +5 points (the primary read-offs,
+  side by side in `_joint_budgets_wide.csv`), and +1 point as an extra column; each with the rise and, beside it, the
+  setting's absolute worst type I error on the left side, and the chosen setting's right-side power loss and where (the
+  long form, one row per budget, is `_joint_budgets.csv`). No budget is read against an own end.
 - **heat maps** for the methods with two or more parameters, per window (by default the 15-point window,
   `--heatmap-windows`): the left worst type I error, the power at drift 0 and the right-side power loss; rows = the knob
   for how much at most, columns = the knob for how fast it backs off, the discount prior faceted by its Weibull shape.
@@ -137,9 +148,9 @@ Beta(1 + x, 1 + n_c - x) has a + b = n_c + 2, so the value is 0 without borrowin
 the power prior and the size of the Beta with the same mean and variance for mixtures and MCMC posteriors (negative when
 a conflict widens the posterior). Test-then-pool has no posterior; it is read through its Beta-equivalent prior updated
 with the current data, which gives all or none of the historical patients. The simulator reports the mean and its Monte
-Carlo SE per cell (`mean_borrowed_patients`); the summary takes it over the reference at the same drift (this removes
-the commensurate model's own offset: its no-external analysis has a flat logit prior, about 2 patients less than
-Beta(1, 1)), and a reference against itself is exactly 0 with SE 0. The commensurate value comes from 2,000 MCMC draws
+Carlo SE per cell (`mean_borrowed_patients`); the summary takes it over no borrowing at the same drift, and a reference
+against itself is exactly 0 with SE 0. For the commensurate model this includes its own flat logit prior, about 2
+patients less than Beta(1, 1); `diag_borrowed_drift0_vs_own_end` gives the value over its no-external end. The commensurate value comes from 2,000 MCMC draws
 per fit, so a single replicate carries a Monte Carlo error of about one or two patients; the cell mean over 500
 replicates does not. The **half-borrowing drift** is, on each side, the smallest |drift| at which the borrowed patients
 fall below half their drift-0 value, at the simulated drifts and linearly interpolated between them; empty, with the
@@ -155,9 +166,11 @@ Outputs: `<grid>_joint_settings.csv` (one row per setting and window, the parame
 `<grid>_joint_frontier.csv` (the frontier list), `heat_<grid>_<method>_<history>_<n_c>_w<W>_{left_type1,power,right_loss}.png`.
 
 **SD-unit grids** (`--drift-scale sd`, and the rare-event family): one window of +-0.5 (`--window`); the worst type I error
-over its 9 null drifts, the power at drift 0, the largest same-drift type I increase over the reference and the power gain
-at drift 0; budgets at +1 / +2.5 / +5 points of that increase; the frontier on (worst type I error, power at drift 0); heat
-maps of both; outputs as above without the window in the names and without the wide budget table.
+over its 9 null drifts, the power at drift 0, the largest same-drift type I increase over no borrowing and the power gain
+over it at drift 0 (paired); budgets at +1 / +2.5 / +5 points of that increase, with the absolute worst type I error beside
+it; the frontier on (worst type I error, power at drift 0); heat maps of both; the own-end diagnostic in `diag_` columns
+(unpaired there: these bundles do not pair the own ends); outputs as above without the window in the names and without
+the wide budget table.
 
 ## Certification
 

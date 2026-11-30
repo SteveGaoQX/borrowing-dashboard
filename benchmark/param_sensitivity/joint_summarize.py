@@ -6,19 +6,24 @@ reuses summarize.py's metric helpers. Per method, history and current-control si
 
 - the worst type I error over the drift window (the largest of the rates at the simulated drifts inside it, and where)
   and the power at drift 0, both absolute;
-- the largest type I increase over the method's reference at the same drift and the power gain over it at drift 0. The
-  reference is no borrowing (paired differences from the simulator), or the method's own zero-borrowing end when that is
-  a different analysis: the commensurate model without the external data and test-then-pool at alpha 1 (unpaired, SE
-  from the independent-settings approximation, as in summarize.py). SAM and NPP reach no borrowing only in the limit,
-  so the no-borrowing analysis joins their settings as their zero end;
+- the largest type I increase over no borrowing (no_borrow: Beta(1, 1), 0.975) at the same drift and the power gain
+  over it at drift 0, paired (the simulator's default reference). No borrowing is the one baseline every method is
+  measured against, so that methods compare like with like. SAM and NPP reach no borrowing only in the limit, so the
+  no-borrowing analysis joins their settings as their zero end;
+- a diagnostic only, in the diag_ columns: the method's own zero end when it is another analysis with its own error
+  rates (test-then-pool at alpha 1, the current-only Wald test; the commensurate model without the external data), its
+  absolute worst type I error and power, and the setting measured from it. Measured from its own end, test-then-pool
+  looks cheaper than it is: the Wald end already sits 2-7 points above no borrowing at n_c = 20;
 - the borrowed patients of the current-control posterior at drift 0 (engines/R/80_simulate.R, sim_borrowed_patients),
-  over the reference at the same drift, and the half-borrowing drift on each side: the smallest |drift| at which they
-  fall below half the drift-0 value, at the simulated drifts and linearly interpolated between them;
+  over no borrowing at the same drift (over the own end in a diag_ column), and the half-borrowing drift on each side:
+  the smallest |drift| at which they fall below half the drift-0 value, at the simulated drifts and linearly
+  interpolated between them;
 - whether the setting is on the method's empirical frontier: no other complete setting has a lower or equal worst type I
   error and a higher or equal power at drift 0, one of them strictly.
 
-Per method and group: the budget read-offs (the largest power gain among all settings whose largest type I increase is at
-most +1 / +2.5 / +5 points, with the cost spent and where), two heat maps per method with two or more parameters (worst
+Per method and group: the budget read-offs (the largest power gain over no borrowing among all settings whose largest type I
+increase over it is at most +1 / +2.5 / +5 points, with the cost spent and where and the absolute worst type I error
+beside it), two heat maps per method with two or more parameters (worst
 type I error, power at drift 0; rows = the knob that sets how much is borrowed at most, columns = the knob that sets how
 fast borrowing backs off; the discount prior faceted by its Weibull shape), and the frontier list for certification: up
 to --frontier-max frontier settings with worst type I error at most --frontier-max-type1, spread evenly in worst type I
@@ -31,12 +36,13 @@ replicates (so optimistic), the SE of a maximum is the pointwise SE where it occ
 
 Percentage-point scale (a joint run made with make_oc_grid.py --joint --drift-scale pp, the common family's default; the
 summary says so in drift_scale): the two directions are reported separately in each symmetric window of +-W points (--windows,
-default 7.5, 15, 20). Left side (history worse, -W .. 0): the worst type I error and its largest rise over the reference at
-the same drift. Right side (history better, 0 .. +W): the lowest power and the largest power loss against the reference at
-the same drift, paired where the simulator has the pair. Power at drift 0, the borrowed patients at 0 and the
-half-borrowing drift on each side, in points. Budgets on the left side, +2.5 and +5 points side by side (the primary
-read-offs) and +1 as an extra column, each with the chosen setting's right-side power loss (_joint_budgets_wide.csv; the
-long form in _joint_budgets.csv). The frontier per window on (left worst type I error, power at drift 0), every frontier
+default 7.5, 15, 20). Left side (history worse, -W .. 0): the worst type I error and its largest rise over no borrowing at
+the same drift. Right side (history better, 0 .. +W): the lowest power and the largest power loss against no borrowing at
+the same drift, paired. Power at drift 0 and its gain over no borrowing, the borrowed patients at 0 and the
+half-borrowing drift on each side, in points; the own-end comparison in the diag_ columns, paired where the bundle paired
+it. Budgets on the left side against no borrowing, +2.5 and +5 points side by side (the primary read-offs) and +1 as an
+extra column, each with the rise, the absolute worst type I error beside it and the chosen setting's right-side power
+loss (_joint_budgets_wide.csv; the long form in _joint_budgets.csv). The frontier per window on (left worst type I error, power at drift 0), every frontier
 point with its right-side loss (_joint_frontier_points.csv); heat maps of the 15-point window (--heatmap-windows).
 
 Usage:
@@ -73,6 +79,12 @@ BUDGETS = S.BUDGETS
 GROUP_KEYS = S.GROUP_KEYS
 METHODS = ts.JOINT_METHODS
 OWN_REFERENCE = ts.JOINT_OWN_REFERENCES                                             # zero ends that are another analysis
+# Every method is measured against one shared baseline, no borrowing (no_borrow: Beta(1, 1), 0.975) at the same drift:
+# the type I rise, the power gain and loss, the budgets and the frontier lists. A method's own zero end that is another
+# analysis (ttp_a1: the current-only Wald test; commensurate_noext) has its own error rates, so a comparison with it is
+# only a diagnostic, in the diag_ columns (test-then-pool's Wald end already sits 2-7 points above no borrowing at
+# n_c = 20, so measured from it the method looks cheaper than it is against the common baseline).
+PRIMARY_REFERENCE = "no_borrow"
 ZERO_LIMIT = {"SAM": "no_borrow", "NPP": "no_borrow"}                               # zero end = no borrowing itself
 # heat-map layout: (rows: how much is borrowed at most, columns: how fast borrowing backs off[, facets])
 HEATMAP_AXES = {"NPP": ("a0_mean", "a0_concentration"), "RMAP": ("robust_weight", "tau_scale"), "SAM": ("prior_odds", "delta_sd"),
@@ -187,6 +199,27 @@ def method_settings(configs: set[str], method_of: dict, method: str) -> list[str
     return out
 
 
+def sd_own_end_diagnostics(cells: dict, group: tuple, config: str, own: str | None, own_m: dict, window_drifts: list[float]) -> dict:
+    """Diagnostic columns (diag_) on an SD-unit grid: the own zero end, its absolute worst type I error and power, and this
+    setting measured from it (unpaired: SE from the independent-settings approximation). Not the primary numbers."""
+    keys = ("diag_own_end", "diag_own_end_type1_worst", "diag_own_end_power_drift0", "diag_type1_increase_max_vs_own_end",
+            "diag_type1_increase_max_vs_own_end_se", "diag_type1_increase_vs_own_end_drift", "diag_power_gain_vs_own_end",
+            "diag_power_gain_vs_own_end_se", "diag_borrowed_drift0_vs_own_end")
+    out = dict.fromkeys(keys)
+    if not own:
+        return out
+    out["diag_own_end"] = own
+    if own_m.get("status") == "ok":
+        out["diag_own_end_type1_worst"], out["diag_own_end_power_drift0"] = own_m["type1_worst"], own_m["power_drift0"]
+    st = S.step(cells, group, config, own, window_drifts)
+    if st:
+        out.update({"diag_type1_increase_max_vs_own_end": st["type1_increase_max"], "diag_type1_increase_max_vs_own_end_se": st["type1_increase_max_se"],
+                    "diag_type1_increase_vs_own_end_drift": st["type1_increase_drift"], "diag_power_gain_vs_own_end": st["power_gain"],
+                    "diag_power_gain_vs_own_end_se": st["power_gain_se"]})
+    out["diag_borrowed_drift0_vs_own_end"] = borrowed_curve(cells, group, config, own, window_drifts).get(0.0, (None,))[0]
+    return out
+
+
 def summarize_joint(rows: list[dict], grid: str, window: float = 0.5, drifts: list[float] | None = None,
                     frontier_max: int = 8, frontier_max_type1: float = 0.10) -> tuple[list[dict], list[dict], list[dict]]:
     """(settings, budgets, frontier list) of one oc_summary of a joint run."""
@@ -214,8 +247,9 @@ def summarize_joint(rows: list[dict], grid: str, window: float = 0.5, drifts: li
             members = method_settings(configs, method_of, method)
             if not members:
                 continue
-            reference = OWN_REFERENCE[method] if method in OWN_REFERENCE and OWN_REFERENCE[method] in configs else "no_borrow"
-            ref_m = S.setting_metrics(cells, group, reference, window_drifts) if reference != "no_borrow" else base
+            reference, ref_m = PRIMARY_REFERENCE, base
+            own = OWN_REFERENCE.get(method) if OWN_REFERENCE.get(method) in configs else None
+            own_m = S.setting_metrics(cells, group, own, window_drifts) if own else {}
             mrows = []
             for config in members:
                 m = S.setting_metrics(cells, group, config, window_drifts)
@@ -226,18 +260,18 @@ def summarize_joint(rows: list[dict], grid: str, window: float = 0.5, drifts: li
                 row = {"grid": grid, "design": design_of.get(group[0]), **dict(zip(GROUP_KEYS, group)), "method": method, "config": config,
                        "zero_end": zero, "parameters": json.dumps(params, sort_keys=True), **{f"p_{k}": v for k, v in params.items()},
                        "reference": reference, "drifts": ",".join(f"{d:g}" for d in window_drifts), **m}
-                if m["status"] == "ok":
-                    vs = S.step(cells, group, config, reference, window_drifts) if reference != "no_borrow" else {
-                        "type1_increase_max": m["nb_type1_increase_max"], "type1_increase_max_se": m["nb_type1_increase_max_se"],
-                        "type1_increase_drift": m["nb_type1_increase_drift"], "power_gain": m["nb_power_gain"], "power_gain_se": m["nb_power_gain_se"]}
-                    row.update(vs or {"status": "incomplete", "missing": f"no same-drift comparison with {reference}"})
-                    row.update({"reference_type1_worst": ref_m.get("type1_worst"), "reference_power_drift0": ref_m.get("power_drift0")})
+                if m["status"] == "ok":   # against no borrowing at the same drift, paired (the simulator's default reference)
+                    row.update({"type1_increase_max": m["nb_type1_increase_max"], "type1_increase_max_se": m["nb_type1_increase_max_se"],
+                                "type1_increase_drift": m["nb_type1_increase_drift"], "power_gain": m["nb_power_gain"],
+                                "power_gain_se": m["nb_power_gain_se"], "reference_type1_worst": ref_m.get("type1_worst"),
+                                "reference_power_drift0": ref_m.get("power_drift0")})
                 curve = borrowed_curve(cells, group, config, reference, window_drifts)
                 row["borrowed_drift0"], row["borrowed_drift0_se"] = curve.get(0.0, (None, None))
                 for side, name in ((-1, "neg"), (1, "pos")):
                     g, i, note = half_borrowing_drift(curve, side)
                     row[f"half_borrowing_drift_{name}"], row[f"half_borrowing_drift_{name}_interp"] = g, i
                     row[f"half_borrowing_note_{name}"] = note
+                row.update(sd_own_end_diagnostics(cells, group, config, own, own_m, window_drifts))
                 mrows.append(row)
             front = frontier(mrows)
             for r in mrows:
@@ -251,17 +285,17 @@ def summarize_joint(rows: list[dict], grid: str, window: float = 0.5, drifts: li
                 budgets.append({"grid": grid, "design": design_of.get(group[0]), **dict(zip(GROUP_KEYS, group)), "method": method,
                                 "reference": reference, "budget": b, "n_settings": len(mrows), "n_incomplete": len(mrows) - len(ok),
                                 "n_within": len(within), "best_config": pick("config"), "best_parameters": pick("parameters"),
-                                "power_gain": pick("power_gain"), "power_gain_se": pick("power_gain_se"),
-                                "type1_increase_max": pick("type1_increase_max"), "type1_increase_drift": pick("type1_increase_drift"),
-                                "type1_worst": pick("type1_worst"), "power_drift0": pick("power_drift0"), "borrowed_drift0": pick("borrowed_drift0")})
+                                "type1_increase_max": pick("type1_increase_max"), "type1_worst": pick("type1_worst"),
+                                "type1_increase_drift": pick("type1_increase_drift"), "power_gain": pick("power_gain"),
+                                "power_gain_se": pick("power_gain_se"), "power_drift0": pick("power_drift0"), "borrowed_drift0": pick("borrowed_drift0")})
             eligible = [r for r in front if r["type1_worst"] <= frontier_max_type1 + 1e-12]
             prov = screening_map_provenance(map_prov.get(group[0], []))
             for rank, r in enumerate(spread(eligible, frontier_max), 1):
                 cert.append({"grid": grid, "design": r["design"], "experiment": experiment_of.get(group[0]), **{k: r[k] for k in GROUP_KEYS},
                              **prov, "method": method, "config": r["config"],
-                             "parameters": r["parameters"], "frontier_rank": rank, "frontier_size": len(front), "type1_worst": r["type1_worst"],
-                             "type1_worst_drift": r["type1_worst_drift"], "power_drift0": r["power_drift0"], "power_gain": r["power_gain"],
-                             "type1_increase_max": r["type1_increase_max"], "reference": reference, "borrowed_drift0": r["borrowed_drift0"]})
+                             "parameters": r["parameters"], "frontier_rank": rank, "frontier_size": len(front),
+                             "type1_increase_max": r["type1_increase_max"], "type1_worst": r["type1_worst"], "type1_worst_drift": r["type1_worst_drift"],
+                             "power_drift0": r["power_drift0"], "power_gain": r["power_gain"], "reference": reference, "borrowed_drift0": r["borrowed_drift0"]})
     return settings, budgets, cert
 
 
@@ -346,6 +380,32 @@ def pp_setting_metrics(cells: dict, group: tuple, config: str, reference: str, d
             "reps": z0[4]}
 
 
+def pp_own_end_diagnostics(cells: dict, group: tuple, config: str, own: str | None, drifts: list[float], window: float, own_abs: dict,
+                           wdrifts: list[float]) -> dict:
+    """Diagnostic columns (diag_): the method's own zero end, its absolute worst type I error and power, and this setting
+    measured from it (paired where the bundle paired it). Not the primary numbers: those are against no_borrow."""
+    keys = ("diag_own_end", "diag_own_end_left_worst_type1", "diag_own_end_power_drift0", "diag_left_type1_rise_vs_own_end",
+            "diag_left_type1_rise_vs_own_end_se", "diag_left_type1_rise_vs_own_end_drift", "diag_left_rise_vs_own_end_paired",
+            "diag_power_gain0_vs_own_end", "diag_power_gain0_vs_own_end_se", "diag_right_power_loss_vs_own_end",
+            "diag_right_power_loss_vs_own_end_se", "diag_right_power_loss_vs_own_end_drift", "diag_right_loss_vs_own_end_paired",
+            "diag_borrowed_drift0_vs_own_end")
+    out = dict.fromkeys(keys)
+    if not own:
+        return out
+    out["diag_own_end"] = own
+    if own_abs.get("status") == "ok":
+        out["diag_own_end_left_worst_type1"], out["diag_own_end_power_drift0"] = own_abs["left_worst_type1"], own_abs["power_drift0"]
+    d = pp_setting_metrics(cells, group, config, own, drifts, window)
+    if d.get("status") == "ok":
+        out.update({"diag_left_type1_rise_vs_own_end": d["left_type1_rise"], "diag_left_type1_rise_vs_own_end_se": d["left_type1_rise_se"],
+                    "diag_left_type1_rise_vs_own_end_drift": d["left_type1_rise_drift"], "diag_left_rise_vs_own_end_paired": d["left_rise_paired"],
+                    "diag_power_gain0_vs_own_end": d["power_gain0"], "diag_power_gain0_vs_own_end_se": d["power_gain0_se"],
+                    "diag_right_power_loss_vs_own_end": d["right_power_loss"], "diag_right_power_loss_vs_own_end_se": d["right_power_loss_se"],
+                    "diag_right_power_loss_vs_own_end_drift": d["right_power_loss_drift"], "diag_right_loss_vs_own_end_paired": d["right_loss_paired"]})
+    out["diag_borrowed_drift0_vs_own_end"] = borrowed_curve(cells, group, config, own, wdrifts).get(0.0, (None,))[0]
+    return out
+
+
 def _pp_budget_pick(rows: list[dict], b: float):
     within = [r for r in rows if r["status"] == "ok" and r["left_type1_rise"] <= b + 1e-12]
     return (max(within, key=lambda r: r["power_gain0"]) if within else None), len(within)
@@ -380,9 +440,11 @@ def summarize_joint_pp(rows: list[dict], grid: str, windows=ts.PP_WINDOWS, drift
             members = method_settings(configs, method_of, method)
             if not members:
                 continue
-            reference = OWN_REFERENCE[method] if method in OWN_REFERENCE and OWN_REFERENCE[method] in configs else "no_borrow"
+            reference = PRIMARY_REFERENCE
+            own = OWN_REFERENCE.get(method) if OWN_REFERENCE.get(method) in configs else None
             for w in windows:
                 wdrifts = [d for d in grid_drifts if abs(d) <= w + 1e-9]
+                own_abs = pp_setting_metrics(cells, group, own, reference, grid_drifts, w) if own else {}
                 mrows = []
                 for config in members:
                     m = pp_setting_metrics(cells, group, config, reference, grid_drifts, w)
@@ -397,6 +459,7 @@ def summarize_joint_pp(rows: list[dict], grid: str, windows=ts.PP_WINDOWS, drift
                         g, i, note = half_borrowing_drift(curve, side)
                         row[f"half_borrowing_drift_{name}"], row[f"half_borrowing_drift_{name}_interp"] = g, i
                         row[f"half_borrowing_note_{name}"] = note
+                    row.update(pp_own_end_diagnostics(cells, group, config, own, grid_drifts, w, own_abs, wdrifts))
                     mrows.append(row)
                 front = frontier(mrows, "left_worst_type1")
                 for r in mrows:
@@ -409,12 +472,14 @@ def summarize_joint_pp(rows: list[dict], grid: str, windows=ts.PP_WINDOWS, drift
                 for b in PRIMARY_BUDGETS + EXTRA_BUDGETS:
                     best, n_within = _pp_budget_pick(mrows, b)
                     pick = lambda k: best[k] if best else None
-                    vals = {"best_config": pick("config"), "best_parameters": pick("parameters"), "power_gain0": pick("power_gain0"),
+                    # the rise over no borrowing with the method's absolute worst type I error beside it
+                    vals = {"best_config": pick("config"), "best_parameters": pick("parameters"),
+                            "left_type1_rise": pick("left_type1_rise"), "left_worst_type1": pick("left_worst_type1"),
+                            "left_type1_rise_drift": pick("left_type1_rise_drift"), "power_gain0": pick("power_gain0"),
                             "power_gain0_se": pick("power_gain0_se"), "power_drift0": pick("power_drift0"),
-                            "left_type1_rise": pick("left_type1_rise"), "left_type1_rise_drift": pick("left_type1_rise_drift"),
-                            "left_worst_type1": pick("left_worst_type1"), "right_power_loss": pick("right_power_loss"),
-                            "right_power_loss_se": pick("right_power_loss_se"), "right_power_loss_drift": pick("right_power_loss_drift"),
-                            "right_lowest_power": pick("right_lowest_power"), "borrowed_drift0": pick("borrowed_drift0")}
+                            "right_power_loss": pick("right_power_loss"), "right_power_loss_se": pick("right_power_loss_se"),
+                            "right_power_loss_drift": pick("right_power_loss_drift"), "right_lowest_power": pick("right_lowest_power"),
+                            "borrowed_drift0": pick("borrowed_drift0")}
                     budgets.append({**head, "budget": b, "primary": b in PRIMARY_BUDGETS, "n_settings": len(mrows),
                                     "n_incomplete": len(mrows) - len(ok), "n_within": n_within, **vals})
                     tag = f"{'' if b in PRIMARY_BUDGETS else 'extra_'}b{100 * b:g}"
@@ -425,8 +490,8 @@ def summarize_joint_pp(rows: list[dict], grid: str, windows=ts.PP_WINDOWS, drift
                     cert.append({"grid": grid, "design": r["design"], "experiment": experiment_of.get(group[0]), "drift_scale": "pp",
                                  "window": w, **{k: r[k] for k in GROUP_KEYS}, **prov, "method": method, "config": r["config"],
                                  "parameters": r["parameters"], "frontier_rank": rank, "frontier_size": len(front),
-                                 "left_worst_type1": r["left_worst_type1"], "left_worst_drift": r["left_worst_drift"],
-                                 "left_type1_rise": r["left_type1_rise"], "power_drift0": r["power_drift0"], "power_gain0": r["power_gain0"],
+                                 "left_type1_rise": r["left_type1_rise"], "left_worst_type1": r["left_worst_type1"],
+                                 "left_worst_drift": r["left_worst_drift"], "power_drift0": r["power_drift0"], "power_gain0": r["power_gain0"],
                                  "right_power_loss": r["right_power_loss"], "right_power_loss_drift": r["right_power_loss_drift"],
                                  "reference": reference, "borrowed_drift0": r["borrowed_drift0"]})
     return settings, budgets, wide, cert
