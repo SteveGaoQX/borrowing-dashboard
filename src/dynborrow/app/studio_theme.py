@@ -141,6 +141,7 @@ body{margin:0} .container-fluid{padding:0!important}
 .kpi2 .d{font-size:.78rem;color:var(--muted);margin-top:3px;line-height:1.35}
 .kpi2.good{border-top:3px solid var(--ok)} .kpi2.plain{border-top:3px solid var(--accent)} .kpi2.no{border-top:3px solid #9CA3AF}
 .kpis.res{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 0}
+.kpi2.warn{border-top:3px solid var(--warn)} .kpi2.bad{border-top:3px solid var(--bad)}
 .kpis.res .v{font-size:1.25rem}
 .two-col{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px}
 .ptable td.p{font-family:var(--mono);font-size:.78rem;white-space:nowrap}
@@ -233,6 +234,18 @@ body.chat-open .chat-fab{display:none}
 body.chat-open .setup{display:none}
 .chat-panel{top:70px;bottom:16px;right:16px;height:auto;width:420px}
 @media (max-width:1100px){.setup{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col{grid-template-columns:1fr}.start-grid{grid-template-columns:1fr}}
+/* the data check before borrowing: covariates, then the outcome of the control arms */
+.setup.one{grid-template-columns:1fr}
+.dc-head{display:flex;gap:18px;align-items:flex-start;padding:18px 20px}
+.dc-head h2{font-size:1.2rem;font-weight:600;margin:0 0 4px}
+.dc-head p{margin:0;color:var(--ink2);font-size:.9rem}
+.dc-head .btn2{margin-left:auto;flex:none}
+.dc-big{font-size:1.05rem;font-weight:600;line-height:1.35;color:var(--ink)}
+.dc-q{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 0;font-size:.86rem}
+.dc-q .seg{margin-top:0}
+.dc-note{font-size:.8rem;color:var(--muted);margin:8px 0 0;line-height:1.45}
+.dc-next{display:flex;justify-content:flex-end;margin:0 0 16px}
+.t2 td.smd-warn{color:var(--warn);font-weight:600} .t2 td.smd-bad{color:var(--bad);font-weight:600}
 /* back to the data you were working on, from the start screen */
 .resume-card{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:14px;padding:12px 16px;margin:0 0 22px}
 .resume-card .rtext{flex:1;min-width:200px;font-size:.88rem;color:var(--ink2)}
@@ -265,6 +278,9 @@ body.chat-open .setup{display:none}
   .kpis.res{grid-template-columns:1fr}
   .two-col{grid-template-columns:1fr}
   .ready{flex-direction:column;align-items:stretch}
+  .workspace:has(.data-page) .ws-left{display:none}     /* on a phone the data check comes alone; the methods follow it */
+  .dc-head{flex-direction:column;align-items:stretch}
+  .dc-head .btn2{margin-left:0;width:100%}
   .headline{flex-direction:column;padding:14px}
   .headline .big{font-size:1.05rem}
   .headline .act{margin-left:0;width:100%;align-items:stretch}
@@ -296,7 +312,7 @@ function studioToggleChat(){
    button goes one step back instead of leaving the studio. An open dialog, or the assistant on a phone, is one more
    step: Back closes it first. */
 var SN = {skip: 0, overlay: null, closingByBack: false, current: {screen: 'start', view: null}};
-function studioHash(s){ return '#' + (s.screen !== 'workspace' ? 'start' : (s.view && s.view !== 'compare' ? 'method/' + s.view : 'compare')); }
+function studioHash(s){ return '#' + (s.screen !== 'workspace' ? 'start' : s.view === 'data' ? 'data' : (s.view && s.view !== 'compare' ? 'method/' + s.view : 'compare')); }
 function studioScrollMain(){
   if (studioNarrow()) { var m = document.getElementById('main_view'); if (m) { m.scrollIntoView({block: 'start'}); return; } }
   window.scrollTo(0, 0);

@@ -20,7 +20,15 @@ import math
 from typing import Any
 
 from ..register import MethodRegister
-from ..screening import ANALYST_CHOICES, ANCHORS, UNSET_DEFAULTS
+from ..screening import (
+    ANALYST_CHOICES,
+    ANCHORS,
+    AUC_POOR_OVERLAP,
+    OUTSIDE_SUPPORT_POOR,
+    SMD_NEGLIGIBLE,
+    SMD_SUBSTANTIAL,
+    UNSET_DEFAULTS,
+)
 
 # ---------------------------------------------------------------------------------------------- method catalogue
 # Standard names (as the literature calls the methods) and one sentence on how each one borrows.
@@ -1153,6 +1161,327 @@ def results_header(rows: list[dict], verdict_rows: list[dict], results: list[dic
         if cs:
             cauts.append({"method_id": r["method_id"], "name": short_name(r["method_id"], register), "items": cs})
     return {"headline": headline, "tiles": tiles, "cautions": cauts}
+
+# ---------------------------------------------------------------------------------------------- data check before borrowing
+# The page shown right after the data are loaded, before any method is chosen (professor, 2026-11-23: show how far the
+# history's outcome and covariates are from the current trial before borrowing, not after it). Covariates first, without
+# any outcome; then the outcome of the control arms only, never the treatment effect. Every number is worked out here from
+# the dataset, so the tests check them against hand computations.
+Z95 = 1.959963984540054
+SMD_FLAG, SMD_MARK = SMD_NEGLIGIBLE, SMD_SUBSTANTIAL     # |SMD| worth a look (0.1), and substantial (0.25)
+
+
+def wilson(x: float, n: float, z: float = Z95) -> tuple[float, float]:
+    """Wilson score interval for x of n (the intervals of the Studio's data plots)."""
+    if not n:
+        return (math.nan, math.nan)
+    p = x / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (max(0.0, c - h), min(1.0, c + h))
+
+
+def newcombe_difference(x1: float, n1: float, x2: float, n2: float, z: float = Z95) -> tuple[float, float, float]:
+    """p1 - p2 for two independent proportions with Newcombe's hybrid score interval (Newcombe 1998, Stat Med 17:873,
+    method 10), built from the two Wilson intervals."""
+    p1, p2 = x1 / n1, x2 / n2
+    l1, u1 = wilson(x1, n1, z)
+    l2, u2 = wilson(x2, n2, z)
+    d = p1 - p2
+    return d, d - math.sqrt((p1 - l1) ** 2 + (u2 - p2) ** 2), d + math.sqrt((u1 - p1) ** 2 + (p2 - l2) ** 2)
+
+
+def pwe_hazard_ratio(events_h: list, exposure_h: list, events_c: list, exposure_c: list,
+                     z: float = Z95) -> tuple[float, float, float] | None:
+    """Hazard ratio of group h to group c in a piecewise-exponential model with a free hazard in each interval and one
+    common ratio: the maximum-likelihood estimate and a Wald interval on the log scale. Given an interval's total events
+    d_k, group h's events are Binomial(d_k, psi T_hk / (psi T_hk + T_ck)), whose likelihood has the same maximum as the
+    full Poisson likelihood. Intervals in which either group has no follow-up carry no information and are left out.
+    None when either group has no events in the intervals both were followed in."""
+    rows = [(float(dh), float(th), float(dc), float(tc)) for dh, th, dc, tc in zip(events_h, exposure_h, events_c, exposure_c)
+            if th and tc and th > 0 and tc > 0]
+    dh_sum, dc_sum = sum(r[0] for r in rows), sum(r[2] for r in rows)
+    if not rows or dh_sum <= 0 or dc_sum <= 0:
+        return None
+    b = math.log((dh_sum / sum(r[1] for r in rows)) / (dc_sum / sum(r[3] for r in rows)))     # the crude ratio to start
+
+    def score_info(beta):
+        psi = math.exp(beta)
+        u, i = dh_sum, 0.0
+        for dh, th, dc, tc in rows:
+            q = psi * th / (psi * th + tc)
+            u -= (dh + dc) * q
+            i += (dh + dc) * q * (1 - q)
+        return u, i
+
+    for _ in range(200):          # the log-likelihood is concave in beta; steps capped at 1 on the log scale
+        u, i = score_info(b)
+        if i <= 0:
+            return None
+        step = max(-1.0, min(1.0, u / i))
+        b += step
+        if abs(step) < 1e-12:
+            break
+    u, i = score_info(b)
+    if i <= 0 or not math.isfinite(b):
+        return None
+    se = 1 / math.sqrt(i)
+    return math.exp(b), math.exp(b - z * se), math.exp(b + z * se)
+
+
+def _pct(p: float) -> str:
+    return f"{100 * p:.1f}%"
+
+
+def _pts(d: float, signed: bool = True) -> str:
+    v = 100 * d
+    if not signed or round(v, 1) == 0:
+        return f"{abs(v):.1f}"
+    return f"{v:+.1f}"
+
+
+def _num_dec(v: float, width: float) -> str:
+    from .views import _decimals  # local: views imports plotly
+    return f"{v:.{_decimals(width)}f}"
+
+
+def _did(hist_higher: bool, higher_is_better: bool) -> str:
+    return "better" if hist_higher == higher_is_better else "worse"
+
+
+def _survival_groups(dataset: dict) -> tuple[dict, list[dict], dict]:
+    """(current control, historical studies, pooled history) as interval events and exposure."""
+    cc = _arm(dataset)
+    hs = [h for h in dataset.get("historical") or [] if h.get("interval_events") is not None]
+    k = len(dataset["endpoint"].get("time_breaks") or []) - 1
+    pooled = {"interval_events": [sum(h["interval_events"][j] for h in hs) for j in range(k)],
+              "interval_exposure": [sum(h["interval_exposure"][j] for h in hs) for j in range(k)],
+              "n": sum(h["n"] for h in hs) if hs and all(h.get("n") for h in hs) else None}
+    return cc, hs, pooled
+
+
+def survival_curve(obj: dict, breaks: list[float], until: float | None = None, steps: int = 12) -> tuple[list, list]:
+    """S(t) of the piecewise-exponential model fitted to one group's interval counts (hazard = events / exposure in each
+    interval), up to `until` or the end of the last interval with follow-up."""
+    xs, ys, cum = [0.0], [1.0], 0.0
+    for j, (r, e) in enumerate(zip(obj["interval_events"], obj["interval_exposure"])):
+        a, b = float(breaks[j]), float(breaks[j + 1])
+        if not e or e <= 0:
+            break
+        if until is not None and a >= until:
+            break
+        lam = r / e
+        end = min(b, until) if until is not None else b
+        for i in range(1, steps + 1):
+            t = a + (end - a) * i / steps
+            xs.append(t)
+            ys.append(math.exp(-(cum + lam * (t - a))))
+        cum += lam * (end - a)
+    return xs, ys
+
+
+def outcome_check(dataset: dict) -> dict | None:
+    """How the outcome of the historical controls compares with the current control arm, before any borrowing: a
+    one-sentence headline, three tiles and short notes. Binary: rates with the Newcombe interval of the difference
+    (historical pooled minus current); continuous: means with a normal interval, the arm sds treated as known as the
+    engines do, the history pooled with precision weights as full pooling does; time to event: the hazard ratio of the
+    pooled history to the current control in the piecewise-exponential model on the dataset's intervals. None when the
+    data hold no historical controls to compare."""
+    ep = dataset["endpoint"]
+    kind = ep["type"]
+    hib = ep.get("direction", "higher_is_better") == "higher_is_better"
+    name = (ep.get("name") or "the outcome").strip()
+    cc = _arm(dataset)
+    hs = dataset.get("historical") or []
+    n_c = cc.get("n")
+    if not hs or not n_c:
+        return None
+    k = len(hs)
+    studies = "1 study" if k == 1 else f"{k} studies pooled"
+    out: dict[str, Any] = {"endpoint": kind, "n_control": n_c, "studies": k}
+    notes: list[str] = []
+    if kind == "binary":
+        xs = [(h.get("x"), h.get("n")) for h in hs]
+        if any(x is None or not n for x, n in xs):
+            return None
+        X, N = sum(x for x, _ in xs), sum(n for _, n in xs)
+        x_c = cc["x"]
+        p_c, p_h = x_c / n_c, X / N
+        d, lo, hi = newcombe_difference(X, N, x_c, n_c)
+        same = X * n_c == x_c * N
+        out.update(rate_control=p_c, rate_history=p_h, difference=d, lower=lo, upper=hi,
+                   better=None if same else ("historical" if (p_h > p_c) == hib else "yours"))
+        headline = (f"The historical controls had the same rate as yours ({_pct(p_c)})." if same else
+                    f"The historical controls did {_did(p_h > p_c, hib)} than yours by {_pts(d, False)} percentage points.")
+        tiles = [{"label": "Your controls", "value": _pct(p_c), "sub": f"{x_c} of {n_c} with {name}", "tone": "plain"},
+                 {"label": "Historical controls", "value": _pct(p_h), "sub": f"{X} of {N} · {studies}", "tone": "plain"},
+                 {"label": "Difference, historical − yours", "value": f"{_pts(d)} points",
+                  "sub": f"95% CI {_pts(lo)} to {_pts(hi)} (Newcombe)", "tone": "plain"}]
+        includes = lo <= 0 <= hi
+        toward = f"toward {_pct(p_h)}"
+        what = "rate"
+    elif kind == "continuous":
+        rows = [(h.get("mean"), h.get("sd"), h.get("n")) for h in hs]
+        if any(m is None or not sd or not n for m, sd, n in rows) or not cc.get("sd"):
+            return None
+        pooled = _hist_normal(dataset)
+        if pooled is None:
+            return None
+        m_h, se_h = pooled
+        m_c, sd_c = cc["mean"], cc["sd"]
+        N = sum(n for _, _, n in rows)
+        se = math.sqrt(se_h ** 2 + sd_c ** 2 / n_c)
+        d = m_h - m_c
+        lo, hi = d - Z95 * se, d + Z95 * se
+        if not all(math.isfinite(v) for v in (d, lo, hi)):
+            return None
+        same = d == 0
+        w = hi - lo
+        out.update(mean_control=m_c, mean_history=m_h, difference=d, lower=lo, upper=hi, se=se, in_sd=d / sd_c,
+                   better=None if same else ("historical" if (d > 0) == hib else "yours"))
+        sd_words = f"{abs(d) / sd_c:.2f} of your controls' SD"
+        headline = (f"The historical controls had the same mean as yours ({_num_dec(m_c, w)})." if same else
+                    f"The historical controls did {_did(d > 0, hib)} than yours by {_num_dec(abs(d), w)} ({sd_words}).")
+        hsub = (f"mean of {N} · SD {_num_dec(rows[0][1], w)}" if k == 1 else f"mean of {N} · {k} studies, precision-weighted")
+        tiles = [{"label": "Your controls", "value": _num_dec(m_c, w), "sub": f"mean of {n_c} · SD {_num_dec(sd_c, w)}", "tone": "plain"},
+                 {"label": "Historical controls", "value": _num_dec(m_h, w), "sub": hsub, "tone": "plain"},
+                 {"label": "Difference, historical − yours", "value": ("+" if d > 0 else "") + _num_dec(d, w),
+                  "sub": f"95% CI {_num_dec(lo, w)} to {_num_dec(hi, w)} · {d / sd_c:+.2f} SD", "tone": "plain"}]
+        includes = lo <= 0 <= hi
+        toward = f"toward {_num_dec(m_h, w)}"
+        what = "mean"
+    elif kind == "survival":
+        breaks = ep.get("time_breaks") or []
+        cc_s, hs_s, pooled = _survival_groups(dataset)
+        if not hs_s or cc_s.get("interval_events") is None:
+            return None
+        hr = pwe_hazard_ratio(pooled["interval_events"], pooled["interval_exposure"],
+                              cc_s["interval_events"], cc_s["interval_exposure"])
+        unit = ep.get("time_unit") or ""
+        e_c, e_h = sum(cc_s["interval_events"]), sum(pooled["interval_events"])
+        t_c, t_h = sum(cc_s["interval_exposure"]), sum(pooled["interval_exposure"])
+        hist_n = f"{e_h} of {pooled['n']}" if pooled["n"] else f"{e_h} events"
+        tiles = [{"label": "Your controls", "value": f"{e_c} of {n_c}", "sub": f"had the event · {t_c:.0f} {unit} of follow-up".replace("  ", " "), "tone": "plain"},
+                 {"label": "Historical controls", "value": hist_n, "sub": f"{studies} · {t_h:.0f} {unit} of follow-up".replace("  ", " "), "tone": "plain"}]
+        out.update(events_control=e_c, events_history=e_h, breaks=breaks)
+        if hr is None:
+            out.update(hazard_ratio=None, better=None)
+            headline = "The hazard ratio cannot be estimated: one group has no events in the intervals both were followed in."
+            tiles.append({"label": "Hazard ratio, historical / yours", "value": "—", "sub": "no events in one group", "tone": "plain"})
+            out.update(headline=headline, tiles=tiles, notes=[])
+            return out
+        r, lo, hi = hr
+        same = abs(math.log(r)) < 1e-12
+        # a lower hazard is better when a longer time to the event is better
+        hist_better = (r < 1) == hib
+        out.update(hazard_ratio=r, lower=lo, upper=hi, better=None if same else ("historical" if hist_better else "yours"))
+        headline = ("The historical controls had the same hazard as yours." if same else
+                    f"The historical controls did {'better' if hist_better else 'worse'} than yours: hazard ratio {r:.2f}.")
+        tiles.append({"label": "Hazard ratio, historical / yours", "value": f"{r:.2f}",
+                      "sub": f"95% CI {lo:.2f} to {hi:.2f} · on the model's time intervals", "tone": "plain"})
+        includes = lo <= 1 <= hi
+        toward = "toward the historical one"
+        what = "hazard"
+        null, size = "1", f"{e_c} events in your controls"
+    else:
+        return None
+    if kind != "survival":
+        null, size = "0", f"{n_c} controls"
+    if not same:
+        hist_better = out["better"] == "historical"
+        notes.append(f"Borrowing as is pulls your control {what} {toward}, so the treatment would look "
+                     f"{'worse' if hist_better else 'better'}.")
+    if includes:
+        notes.append(f"The interval includes {null}, but with {size} that does not show the two groups are alike.")
+    out.update(headline=headline, tiles=tiles, notes=notes)
+    return out
+
+
+def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
+    """The covariates of the historical controls against the current trial, before any weighting: a Table 1 by group
+    (current treatment, current control, historical controls), the standardized mean difference of the historical
+    controls against the whole current trial with the variance ratio, and the overlap of a propensity score for being in
+    the current trial. The SMDs, the propensity model and its c-statistic are screening.assess_covariates' own (same
+    functions, same data), so they match the covariate question. None without patient-level covariates and historical
+    controls."""
+    import numpy as np
+
+    from ..screening import _auc, _logistic, _participants, _smd
+    loaded = _participants(dataset, dataset_dir)
+    if loaded is None:
+        return None
+    df, cols = loaded
+    covs = list(cols.get("covariates") or [])
+    src = df[cols["source"]].astype(str)
+    arm = df[cols["arm"]].astype(str)
+    cur = df[src == "current"]
+    ext = df[(src == "historical") & (arm == "control")]
+    if not covs or cur.empty or ext.empty:
+        return None
+    trt = cur[arm[cur.index] == "treatment"]
+    ctl = cur[arm[cur.index] == "control"]
+
+    def describe(v: np.ndarray, binary: bool) -> dict:
+        if not len(v):
+            return {"mean": None, "sd": None}
+        return {"mean": float(v.mean()), "sd": None if binary or len(v) < 2 else float(v.std(ddof=1))}
+
+    rows = []
+    for c in covs:
+        a, b = cur[c].to_numpy(float), ext[c].to_numpy(float)
+        binary = set(np.unique(np.concatenate([a, b]))) <= {0.0, 1.0}
+        smd = _smd(a, b)
+        va = a.var(ddof=1)
+        rows.append({"covariate": c, "type": "binary" if binary else "continuous",
+                     "treatment": describe(trt[c].to_numpy(float), binary), "control": describe(ctl[c].to_numpy(float), binary),
+                     "historical": describe(b, binary), "smd": float(smd),
+                     "variance_ratio": None if binary or va == 0 else float(b.var(ddof=1) / va)})
+    idx = cur.index.union(ext.index)
+    X = np.column_stack([df.loc[idx, c].to_numpy(float) for c in covs])
+    y = (df.loc[idx, cols["source"]].astype(str) == "current").to_numpy(float)
+    ps = _logistic((X - X.mean(0)) / np.where(X.std(0) > 0, X.std(0), 1), y)
+    ps_cur, ps_ext = ps[y == 1], ps[y == 0]
+    auc = _auc(ps_cur, ps_ext)
+    lo, hi = float(ps_cur.min()), float(ps_cur.max())
+    outside = float(np.mean((ps_ext < lo) | (ps_ext > hi)))
+    edges = np.linspace(0, 1, 21)
+    hist = {"edges": [float(e) for e in edges],
+            "current": np.histogram(ps_cur, bins=edges)[0].tolist(),
+            "historical": np.histogram(ps_ext, bins=edges)[0].tolist()}
+    finite = [r for r in rows if math.isfinite(r["smd"])]
+    flagged = sorted([r for r in rows if not math.isfinite(r["smd"]) or abs(r["smd"]) >= SMD_FLAG],
+                     key=lambda r: -abs(r["smd"]) if math.isfinite(r["smd"]) else -math.inf)
+    worst = flagged[0] if flagged else max(finite, key=lambda r: abs(r["smd"]), default=rows[0])
+    m = len(rows)
+    if len(flagged) == m and m > 2:
+        headline = f"The historical controls differ on all {m} covariates, most on {worst['covariate']}."
+    elif len(flagged) > 3:
+        headline = f"The historical controls differ on {len(flagged)} of {m} covariates, most on {worst['covariate']}."
+    elif flagged:
+        names = [r["covariate"] for r in flagged]
+        listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        headline = f"The historical controls differ on {listed}."
+    else:
+        headline = f"The historical controls look like your trial on {'the' if m == 1 else f'all {m}'} covariate{'s' if m != 1 else ''}."
+    w = abs(worst["smd"])
+    poor = auc >= AUC_POOR_OVERLAP or outside > OUTSIDE_SUPPORT_POOR     # the flags of the covariate question
+    tiles = [{"label": "Largest |SMD|", "value": f"{w:.2f}" if math.isfinite(w) else "∞",
+              "sub": f"{worst['covariate']} (standardized mean difference)",
+              "tone": "bad" if w >= SMD_MARK else ("warn" if w >= SMD_FLAG else "good")},
+             {"label": "Covariates that differ", "value": f"{len(flagged)} of {m}", "sub": f"|SMD| ≥ {SMD_FLAG:g}",
+              "tone": "warn" if flagged else "good"},
+             {"label": "Overlap (c-statistic)", "value": f"{auc:.2f}",
+              "sub": f"0.5 = no difference · {outside:.0%} of historical controls outside your trial's range",
+              "tone": "warn" if poor else "plain"}]
+    notes = []
+    if poor:
+        notes.append("Overlap is limited: the covariate-adjusted methods will rely on part of the historical controls only.")
+    notes.append("Covariates that were not recorded can differ too; the outcome below shows the total difference.")
+    return {"rows": rows, "n": {"treatment": len(trt), "control": len(ctl), "historical": len(ext)},
+            "c_statistic": auc, "outside_current_range": outside, "ps_histogram": hist, "headline": headline,
+            "tiles": tiles, "notes": notes, "flagged": [r["covariate"] for r in flagged]}
+
 
 # ---------------------------------------------------------------------------------------------- safe Markdown
 _SAFE_MD = None

@@ -19,6 +19,7 @@ import tempfile
 import threading
 import time
 from html import escape as html_escape
+from itertools import pairwise
 from pathlib import Path
 
 import plotly.graph_objects as go
@@ -35,7 +36,7 @@ from ..screening import ANCHORS, assess_covariates, comparison_plan, prior_ess_n
 from . import studio_support as S
 from .studio_theme import STUDIO_CSS, STUDIO_JS
 from .theme import FONTS, METHOD_COLORS
-from .views import QUANTITY_LABELS, _decimals, means_fig, ps_hist_fig, rates_fig, reproduce_r_script, results_table, smd_fig
+from .views import QUANTITY_LABELS, _decimals, _style, means_fig, ps_hist_fig, rates_fig, reproduce_r_script, results_table, smd_fig
 
 REGISTER = MethodRegister()
 DATASETS = {p.stem: p for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json"))}
@@ -167,6 +168,107 @@ def _show(v) -> str:
     return str(v)
 
 
+# ------------------------------------------------------------------------------------------------ data check figures
+def _plain(text) -> str:
+    """Text for a plotly label: plotly reads a few HTML tags in labels, so uploaded names lose <, > and &."""
+    return "".join(ch for ch in str(text or "") if ch not in "<>&").strip()
+
+
+def love_fig(cov: dict) -> go.Figure:
+    """|SMD| of each covariate, historical controls against the whole current trial, with the 0.1 and 0.25 marks."""
+    rows = sorted([r for r in cov["rows"] if math.isfinite(r["smd"])], key=lambda r: abs(r["smd"]))   # largest on top
+    vals = [abs(r["smd"]) for r in rows]
+    cols = ["#B42318" if v >= S.SMD_MARK else "#A16207" if v >= S.SMD_FLAG else "#1F8A5B" for v in vals]
+    fig = go.Figure(go.Scatter(x=vals, y=[_plain(r["covariate"]) for r in rows], mode="markers",
+                               marker={"size": 12, "color": cols, "line": {"width": 1, "color": "#fff"}},
+                               customdata=[[r["smd"]] for r in rows], hovertemplate="%{y}: SMD %{customdata[0]:+.3f}<extra></extra>"))
+    for x, dash in ((S.SMD_FLAG, "dot"), (S.SMD_MARK, "dash")):
+        fig.add_vline(x=x, line={"color": "#9CA3AF", "dash": dash, "width": 1}, annotation_text=f"{x:g}", annotation_position="top",
+                      annotation_font={"size": 10, "color": "#6B7280"})
+    fig.update_xaxes(title="|SMD|", rangemode="tozero")
+    fig.update_yaxes(type="category")
+    fig.update_layout(showlegend=False)
+    return _style(fig, 44 * max(len(rows), 2) + 110)
+
+
+def overlap_fig(cov: dict) -> go.Figure:
+    """Propensity score of being in the current trial: share of each group in bins of 0.05."""
+    h = cov["ps_histogram"]
+    e = h["edges"]
+    centers = [(a + b) / 2 for a, b in pairwise(e)]
+    fig = go.Figure()
+    for key, label, col in (("current", "your trial", "#1F5FA8"), ("historical", "historical controls", "#C7612B")):
+        n = sum(h[key])
+        fig.add_trace(go.Bar(x=centers, y=[100 * c / n if n else 0 for c in h[key]], width=e[1] - e[0], name=f"{label} (n {n})",
+                             marker_color=col, opacity=0.55, customdata=h[key],
+                             hovertemplate=f"{label}<br>score %{{x:.2f}}: %{{customdata}} patients (%{{y:.0f}}%)<extra></extra>"))
+    fig.update_layout(barmode="overlay", bargap=0.02)
+    fig.update_xaxes(title="propensity score", range=[0, 1])
+    fig.update_yaxes(title="% of the group")
+    return _style(fig, 300)
+
+
+def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
+    """The outcome of the control arms only: your controls, each historical study and, with more than one, the pooled
+    history. Binary: rates with 95% Wilson intervals; continuous: means with 95% intervals (arm sd treated as known, the
+    pooled mean precision-weighted as in full pooling); time to event: survival from each group's events and follow-up per
+    interval (the piecewise-exponential model the methods use)."""
+    ep = dataset["endpoint"]
+    name = _plain(ep.get("name"))
+    cc = (dataset.get("current") or {}).get("control") or {}
+    hs = dataset.get("historical") or []
+    dot = {"size": 11, "line": {"width": 1, "color": "#fff"}}
+    if ep["type"] == "binary":
+        rows = [("your controls", cc["x"], cc["n"], "#15213B")] + [(f"historical {_plain(h['study_id'])}", h["x"], h["n"], "#9CA3AF") for h in hs]
+        if len(hs) > 1:
+            rows.append(("historical, pooled", sum(h["x"] for h in hs), sum(h["n"] for h in hs), "#C7612B"))
+        rows = rows[::-1]
+        rates = [x / n for _, x, n, _ in rows]
+        ci = [S.wilson(x, n) for _, x, n, _ in rows]
+        fig = go.Figure(go.Scatter(
+            x=rates, y=[r[0] for r in rows], mode="markers", marker={**dot, "color": [r[3] for r in rows]},
+            error_x={"type": "data", "symmetric": False, "array": [hi - r for (lo, hi), r in zip(ci, rates)],
+                     "arrayminus": [r - lo for (lo, hi), r in zip(ci, rates)], "thickness": 1.6, "color": "#9CA3AF"},
+            customdata=[[x, n] for _, x, n, _ in rows], hovertemplate="%{y}<br>%{customdata[0]} of %{customdata[1]} = %{x:.1%}<extra></extra>"))
+        fig.update_xaxes(title=f"observed rate of {name}" if name else "observed rate", range=[0, 1], tickformat=".0%")
+        fig.update_yaxes(type="category")
+        return _style(fig, 52 * len(rows) + 90), "rates with 95% Wilson intervals"
+    if ep["type"] == "continuous":
+        pts = [("your controls", cc["mean"], cc["sd"] / cc["n"] ** 0.5, cc["n"], "#15213B")]
+        pts += [(f"historical {_plain(h['study_id'])}", h["mean"], h["sd"] / h["n"] ** 0.5, h["n"], "#9CA3AF") for h in hs]
+        if len(hs) > 1:
+            pooled = S._hist_normal(dataset)
+            if pooled:
+                pts.append(("historical, pooled", pooled[0], pooled[1], sum(h["n"] for h in hs), "#C7612B"))
+        pts = pts[::-1]
+        fig = go.Figure(go.Scatter(
+            x=[p[1] for p in pts], y=[p[0] for p in pts], mode="markers", marker={**dot, "color": [p[4] for p in pts]},
+            error_x={"type": "data", "array": [S.Z95 * p[2] for p in pts], "thickness": 1.6, "color": "#9CA3AF"},
+            customdata=[[p[3], p[2]] for p in pts], hovertemplate="%{y}<br>mean %{x:.4g} · n %{customdata[0]} · SE %{customdata[1]:.3g}<extra></extra>"))
+        fig.update_xaxes(title=f"observed mean of {name}" if name else "observed mean")
+        fig.update_yaxes(type="category")
+        return _style(fig, 52 * len(pts) + 90), "means with 95% intervals"
+    if ep["type"] == "survival":
+        breaks = ep.get("time_breaks") or []
+        unit = _plain(ep.get("time_unit"))
+        cc_s, hs_s, pooled = S._survival_groups(dataset)
+        fig = go.Figure()
+        groups = [(f"historical {_plain(h['study_id'])}", h, None, "#C7612B", "dot", 1.4) for h in hs_s]
+        if len(hs_s) > 1:
+            groups.append(("historical, pooled", pooled, None, "#C7612B", "solid", 2.4))
+        groups.append(("your controls", cc_s, cc_s.get("max_followup"), "#15213B", "solid", 2.4))
+        for label, obj, until, col, dash, wd in groups:
+            x, y = S.survival_curve(obj, breaks, until)
+            fig.add_trace(go.Scatter(x=x, y=y, mode="lines", name=label, line={"color": col, "dash": dash, "width": wd},
+                                     hovertemplate=f"{label}<br>t %{{x:.3g}} {unit}<br>S %{{y:.3f}}<extra></extra>"))
+        for b in breaks[1:-1]:
+            fig.add_vline(x=b, line={"color": "#E5E7EB", "width": 1, "dash": "dot"})
+        fig.update_xaxes(title=f"time ({unit})" if unit else "time")
+        fig.update_yaxes(title="survival", range=[0, 1.02])
+        return _style(fig, 340), "piecewise-exponential survival from each group's events and follow-up per interval"
+    return None, None
+
+
 # ------------------------------------------------------------------------------------------------ static UI
 def start_screen():
     groups = []
@@ -270,6 +372,7 @@ def server(input, output, session):
     upload_msg = reactive.Value(None)
     nav_req = reactive.Value(None)        # the latest move, sent to the browser so that Back can undo it
     dir_src = reactive.Value(None)        # who set the outcome's direction for uploaded data: {"by", "reason", ...}
+    check = reactive.Value({})            # the data check shown after a load: {"cov", "outcome", "cov_error", "outcome_error"}
 
     # plain objects shared with the worker threads; the poller below moves their changes into the page
     RUN: dict = {"session": None}
@@ -314,7 +417,7 @@ def server(input, output, session):
         if st.get("screen") == "workspace" and ds() is not None:
             ui.update_navset("screen", selected="workspace")
             v = st.get("view") or "compare"
-            view.set(v if v in set(available()) | set(ANCHORS) else "compare")
+            view.set(v if v in set(available()) | set(ANCHORS) | {"data"} else "compare")
         else:
             ui.update_navset("screen", selected="start")
             if st.get("screen") == "workspace":     # the page was reloaded: there is no workspace to go back to
@@ -422,17 +525,24 @@ def server(input, output, session):
         m = q["default"] if q else None
         ds.set(d); ds_dir.set(directory); ds_label.set(label); question.set(q); mode.set(m); dir_src.set(None)
         base_plan.set(plan); available.set(avail); values.set(vals); values_src.set(vsrc); value_errors.set({})
+        ck = {}
+        for key, fn in (("cov", lambda: S.covariate_check(d, directory)), ("outcome", lambda: S.outcome_check(d))):
+            try:
+                ck[key] = fn()
+            except Exception as e:  # noqa: BLE001 - the page opens whatever the check finds; the error is shown in its place
+                ck[key], ck[key + "_error"] = None, f"{type(e).__name__}: {e}"
+        check.set(ck)
         listed_now = [a for a in avail if S.keep_for_mode(a, m, REGISTER)]
         selected.set(list(S.starting_set(listed_now, d, m)))
         cutoff.set(next((r["probability"] for r in plan.get("decision_rules", []) if r.get("probability") is not None), 0.975))
         alpha.set(round(1 - cutoff(), 6))
-        view.set("compare")
+        view.set("data")                  # the data check comes first, before any method is chosen
         RUN.clear(); RUN["session"] = None
         EXP.clear(); EXP["session"] = None
         PENDING.clear(); PENDING["session"] = None
         note(f"Data: {d.get('title') or label}")
         ui.update_navset("screen", selected="workspace")
-        nav_push("workspace", "compare")
+        nav_push("workspace", "data", scroll=True)
         bump(ver_run); bump(ver_exp); wake()
 
     @reactive.effect
@@ -771,6 +881,13 @@ def server(input, output, session):
     def _back():
         view.set("compare")
         nav_push("workspace", "compare")
+
+    @reactive.effect
+    @reactive.event(input.open_data)
+    def _open_data():
+        if ds() is not None:
+            view.set("data")
+            nav_push("workspace", "data")
 
     # -------------------------------------------------------------------------------- run: draft the plan, show it, approve
     def run_ids() -> list[str]:
@@ -1287,6 +1404,7 @@ def server(input, output, session):
         d = ds()
         if not d:
             return None
+        on_data = view() == "data"
         cur = d.get("current") or {}; hist = d.get("historical") or []
         n_hist = sum(h.get("n") or 0 for h in hist)
         ep = d["endpoint"]
@@ -1296,9 +1414,13 @@ def server(input, output, session):
             ui.div(d.get("title") or ds_label(), class_="t"),
             ui.div(f"Current trial: {(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} controls. "
                    f"History: {_plural(len(hist), 'study', 'studies')}, {n_hist} controls.", class_="s"),
-            ui.div(f"Outcome: {ep.get('name', '')} ({ENDPOINT_WORDS.get(ep['type'], ep['type'])}; {better}).", class_="m"),
+            ui.div(f"Outcome: {ep.get('name', '')} ({ENDPOINT_WORDS.get(ep['type'], ep['type'])}; {better}).",
+                   None if on_data else ui.tags.button("Data check", class_="linkbtn", onclick=js_view("open_data", time.time())),
+                   class_="m"),
             direction_note(),
             class_="scard")
+        if on_data:       # the data check has the covariate question next to its evidence; the decision rule comes later
+            return ui.div(data_card, class_="setup one")
         q = question()
         cov_card = None
         if q:
@@ -1345,6 +1467,8 @@ def server(input, output, session):
         if not d:
             return None
         v = view()
+        if v == "data":
+            return data_view()
         if v != "compare":
             return method_page(v)
         s = RUN.get("session")
@@ -1372,6 +1496,96 @@ def server(input, output, session):
         if d["endpoint"]["type"] == "continuous":
             return means_fig(d), "observed means with 95% intervals"
         return None, None
+
+    def tiles_of(tiles: list[dict]):
+        return ui.div(*[ui.div(ui.div(t["label"], class_="l"), ui.div(t["value"], class_="v"),
+                               ui.div(t["sub"], class_="d") if t.get("sub") else None, class_="kpi2 " + t.get("tone", "plain"))
+                        for t in tiles], class_="kpis res")
+
+    def card_of(title: str, sub: str | None, *body):
+        return ui.div(ui.div(ui.tags.h3(title), ui.span(sub, class_="sub") if sub else None, class_="card2-h"),
+                      ui.div(*body, class_="card2-b"), class_="card2")
+
+    def table1(cov: dict):
+        """Table 1 of the covariates by group; SMD and variance ratio of the historical controls against your trial."""
+        n = cov["n"]
+
+        def g(x):
+            return f"{x:.3g}" if abs(x) < 1000 else f"{x:,.0f}"
+
+        def cell(v, binary):
+            if v["mean"] is None:
+                return "—"
+            if binary:
+                return f"{100 * v['mean']:.0f}%"
+            return f"{g(v['mean'])} ({g(v['sd'])})" if v["sd"] is not None else g(v["mean"])
+
+        trs = []
+        for r in cov["rows"]:
+            b = r["type"] == "binary"
+            smd = r["smd"]
+            a = abs(smd) if math.isfinite(smd) else math.inf
+            trs.append(ui.tags.tr(
+                ui.tags.td(r["covariate"], ui.div("share with 1" if b else "mean (SD)", class_="src")),
+                ui.tags.td(cell(r["treatment"], b), class_="num"), ui.tags.td(cell(r["control"], b), class_="num"),
+                ui.tags.td(cell(r["historical"], b), class_="num"),
+                ui.tags.td(f"{smd:+.2f}" if math.isfinite(smd) else "∞",
+                           class_="num" + (" smd-bad" if a >= S.SMD_MARK else " smd-warn" if a >= S.SMD_FLAG else "")),
+                ui.tags.td(f"{r['variance_ratio']:.2f}" if r["variance_ratio"] is not None else "—", class_="num")))
+        return ui.TagList(
+            ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Covariate"), ui.tags.th(f"Treatment, n {n['treatment']}"),
+                                                   ui.tags.th(f"Control, n {n['control']}"), ui.tags.th(f"Historical, n {n['historical']}"),
+                                                   ui.tags.th("SMD"), ui.tags.th("Variance ratio"))),
+                          ui.tags.tbody(*trs), class_="t2"),
+            ui.div("SMD = (historical − your trial) / pooled SD, your trial = both arms; variance ratio = historical / your trial. "
+                   "PS-SAM's own check after a run compares with your control arm.", class_="note"))
+
+    def data_view():
+        """The data check, before any method is chosen: the covariates first (no outcomes) with the covariate question
+        next to them, then the outcome of the control arms (never the treatment effect). Numbers: studio_support's
+        covariate_check and outcome_check, worked out from the dataset when it was loaded."""
+        d = ds()
+        ck = check() or {}
+        q = question()
+        nxt = ui.tags.button("Next: your plan →", class_="btn2 primary", onclick=js_view("go_compare", time.time()))
+        parts = [ui.div(ui.div(ui.div(ui.tags.h2("Are the historical controls like yours?"),
+                                      ui.p("Covariates first, then the outcome of the control arms; the treatment arm's outcome is not shown."),
+                                      style="min-width:0"), nxt, class_="dc-head"), class_="card2 data-page")]
+        cov = ck.get("cov")
+        if cov:
+            choice = None
+            if q:
+                choice = ui.div(ui.span("Which analyses do you want?", style="font-weight:600"),
+                                ui.div(*[ui.tags.button(lbl, class_="on" if mode() == k else None, onclick=js("cov_mode", k))
+                                         for k, lbl in q["choices"].items()], class_="seg"),
+                                ui.span(f"suggested: {q['choices'][q['default']].lower()}", class_="src"), class_="dc-q")
+            parts.append(card_of(
+                "1 · Covariates", "historical controls vs your whole trial, before any weighting",
+                ui.div(cov["headline"], class_="dc-big"), tiles_of(cov["tiles"]), choice,
+                ui.div(ui.div(ui.div("|SMD| by covariate; lines at 0.1 and 0.25", class_="src"), plot(love_fig(cov))),
+                       ui.div(ui.div("propensity score: the probability of being in your trial, given the covariates", class_="src"),
+                              plot(overlap_fig(cov))), class_="two-col", style="margin-top:14px"),
+                *[ui.p(x, class_="dc-note") for x in cov["notes"]],
+                ui.tags.details(ui.tags.summary("Covariate table"), table1(cov), class_="more")))
+        else:
+            why = (f"The covariate check could not be worked out ({ck['cov_error']})." if ck.get("cov_error") else
+                   "No patient-level covariates in these data: only the outcome can be compared.")
+            parts.append(card_of("1 · Covariates", None, ui.p(why, class_="dc-note", style="margin:0")))
+        oc = ck.get("outcome")
+        if oc:
+            fig, cap = control_fig(d)
+            parts.append(card_of(
+                "2 · Outcome in the control arms", "In a confirmatory trial, fix the methods before you look at this.",
+                ui.div(oc["headline"], class_="dc-big"), tiles_of(oc["tiles"]),
+                ui.div(ui.div(cap, class_="src", style="margin:12px 0 2px"), plot(fig)) if fig is not None else None,
+                *[ui.p(x, class_="dc-note") for x in oc["notes"]]))
+        else:
+            why = (f"The outcome comparison could not be worked out ({ck['outcome_error']})." if ck.get("outcome_error") else
+                   "No historical controls with outcome counts to compare.")
+            parts.append(card_of("2 · Outcome in the control arms", None, ui.p(why, class_="dc-note", style="margin:0")))
+        parts.append(ui.div(ui.tags.button("Next: your plan →", class_="btn2 primary", onclick=js_view("go_compare", time.time())),
+                            class_="dc-next"))
+        return ui.TagList(*parts)
 
     def ready_view():
         """The plan before it runs, short: one line on where the suggestions come from, the two benchmarks on one line,

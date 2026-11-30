@@ -439,3 +439,191 @@ def test_extreme_continuous_sds_do_not_break_the_page():
         S.value_meaning("SAM", "delta", 2.0, d)
         S.plan_guide("TEST_THEN_POOL", d)
         S.plan_guide("SAM", d, 2.0)
+
+
+# ---------------------------------------------------------------------------------------------- data check before borrowing
+def test_wilson_matches_the_data_plots():
+    from dynborrow.app.views import wilson as plot_wilson
+    for x, n in [(0, 10), (1, 6), (22, 50), (132, 300), (10, 10)]:
+        assert S.wilson(x, n) == pytest.approx(plot_wilson(x, n), abs=1e-7)
+
+
+@pytest.mark.parametrize("x1,n1,x2,n2,lo,hi", [        # Newcombe (1998) Stat Med 17:873, Table II, method 10
+    (56, 70, 48, 80, 0.0524, 0.3339), (9, 10, 3, 10, 0.1705, 0.8090), (6, 7, 2, 7, 0.0582, 0.8062),
+    (5, 56, 0, 29, -0.0381, 0.1926), (0, 10, 0, 20, -0.1611, 0.2775), (0, 10, 0, 10, -0.2775, 0.2775),
+    (10, 10, 0, 20, 0.6791, 1.0000), (10, 10, 0, 10, 0.6075, 1.0000)])
+def test_newcombe_difference_matches_the_published_table(x1, n1, x2, n2, lo, hi):
+    d, l, u = S.newcombe_difference(x1, n1, x2, n2)
+    assert d == pytest.approx(x1 / n1 - x2 / n2)
+    assert (round(l, 4), round(u, 4)) == (lo, hi)
+
+
+def _pwe_mle_by_optimizer(eh, th, ec, tc):
+    """The full Poisson likelihood (free hazard per interval, one log hazard ratio), maximized numerically."""
+    import numpy as np
+    from scipy.optimize import minimize
+    keep = [k for k in range(len(eh)) if th[k] > 0 and tc[k] > 0]
+    eh, th, ec, tc = (np.array([v[k] for k in keep], float) for v in (eh, th, ec, tc))
+
+    def nll(par):
+        b, loglam = par[0], par[1:]
+        lam = np.exp(loglam)
+        return -(np.sum(eh * (loglam + b) - lam * np.exp(b) * th) + np.sum(ec * loglam - lam * tc))
+    start = np.concatenate([[0.0], np.log((eh + ec + 0.5) / (th + tc))])
+    r = minimize(nll, start, method="BFGS", options={"gtol": 1e-10})
+    return r.x[0]
+
+
+def test_pwe_hazard_ratio_is_the_poisson_maximum_likelihood():
+    import math
+    ds, _ = _ds("synthetic_survival_v1")
+    cc, hs, pooled = S._survival_groups(ds)
+    hr, lo, hi = S.pwe_hazard_ratio(pooled["interval_events"], pooled["interval_exposure"],
+                                    cc["interval_events"], cc["interval_exposure"])
+    b = _pwe_mle_by_optimizer(pooled["interval_events"], pooled["interval_exposure"], cc["interval_events"], cc["interval_exposure"])
+    assert math.log(hr) == pytest.approx(b, abs=1e-6)
+    # Wald interval from the profile information: the curvature of the profile log-likelihood at the maximum
+    def prof(beta):
+        psi = math.exp(beta)
+        return sum(dh * beta - (dh + dc) * math.log(psi * th + tc)
+                   for dh, th, dc, tc in zip(pooled["interval_events"], pooled["interval_exposure"], cc["interval_events"], cc["interval_exposure"]))
+    h = 1e-4
+    info = -(prof(b + h) - 2 * prof(b) + prof(b - h)) / h ** 2
+    se = 1 / math.sqrt(info)
+    assert (math.log(lo), math.log(hi)) == pytest.approx((b - S.Z95 * se, b + S.Z95 * se), abs=1e-5)
+    # identical groups: ratio 1; no events in one group: no estimate
+    assert S.pwe_hazard_ratio([3, 4], [10, 12], [3, 4], [10, 12])[0] == pytest.approx(1.0)
+    assert S.pwe_hazard_ratio([0, 0], [10, 12], [3, 4], [10, 12]) is None
+    assert S.pwe_hazard_ratio([3, 4], [10, 0], [3, 0], [0, 12]) is None      # no interval both groups were followed in
+
+
+def test_outcome_check_binary_by_hand():
+    ds, _ = _ds("synthetic_conflict_v1")          # your controls 8 / 30; history 47 + 41 + 55 = 143 / 300
+    oc = S.outcome_check(ds)
+    d, lo, hi = S.newcombe_difference(143, 300, 8, 30)
+    assert (oc["rate_control"], oc["rate_history"]) == (8 / 30, 143 / 300)
+    assert (oc["difference"], oc["lower"], oc["upper"]) == (d, lo, hi)
+    assert oc["better"] == "historical"
+    assert oc["headline"] == "The historical controls did better than yours by 21.0 percentage points."
+    assert [t["value"] for t in oc["tiles"]] == ["26.7%", "47.7%", "+21.0 points"]
+    assert oc["tiles"][2]["sub"] == f"95% CI +{100 * lo:.1f} to +{100 * hi:.1f} (Newcombe)"
+    assert oc["notes"] == ["Borrowing as is pulls your control rate toward 47.7%, so the treatment would look worse."]
+    # the same counts with a lower rate being better: the history did worse, and borrowing flatters the treatment
+    low = json.loads(json.dumps(ds)); low["endpoint"]["direction"] = "lower_is_better"
+    ol = S.outcome_check(low)
+    assert ol["better"] == "yours" and "did worse than yours" in ol["headline"] and ol["notes"][0].endswith("would look better.")
+
+
+def test_outcome_check_equal_rates_and_small_arms():
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")    # 22 / 50 and 132 / 300: both 44%
+    oc = S.outcome_check(ds)
+    assert oc["better"] is None and oc["headline"] == "The historical controls had the same rate as yours (44.0%)."
+    assert oc["tiles"][2]["value"] == "0.0 points"
+    assert oc["notes"] == ["The interval includes 0, but with 50 controls that does not show the two groups are alike."]
+    tiny, _ = _ds("rbest_as_placebo")              # 1 of 6 controls
+    ot = S.outcome_check(tiny)
+    assert ot["lower"] < 0 < ot["upper"] and any("with 6 controls" in n for n in ot["notes"])
+
+
+def test_outcome_check_continuous_by_hand():
+    import math
+    ds, _ = _ds("rbest_crohn")                     # lower is better
+    hs = ds["historical"]; cc = ds["current"]["control"]
+    w = [h["n"] / h["sd"] ** 2 for h in hs]
+    m_h = sum(wi * h["mean"] for wi, h in zip(w, hs)) / sum(w)
+    se = math.sqrt(1 / sum(w) + cc["sd"] ** 2 / cc["n"])
+    oc = S.outcome_check(ds)
+    assert oc["mean_history"] == pytest.approx(m_h) and oc["difference"] == pytest.approx(m_h - cc["mean"])
+    assert (oc["lower"], oc["upper"]) == pytest.approx((m_h - cc["mean"] - S.Z95 * se, m_h - cc["mean"] + S.Z95 * se))
+    assert oc["in_sd"] == pytest.approx((m_h - cc["mean"]) / cc["sd"])
+    assert oc["better"] == "yours"                 # the history's mean is higher and lower is better
+    assert oc["headline"].startswith("The historical controls did worse than yours by 18.3 (0.29 of your controls' SD)")
+    assert oc["notes"][0] == "Borrowing as is pulls your control mean toward -44.8, so the treatment would look better."
+
+
+def test_outcome_check_survival():
+    ds, _ = _ds("synthetic_survival_v1")
+    oc = S.outcome_check(ds)
+    assert oc["events_control"] == 34 and oc["events_history"] == sum(sum(h["interval_events"]) for h in ds["historical"])
+    assert oc["tiles"][1]["value"] == f"{oc['events_history']} of 470"
+    assert oc["better"] == ("historical" if oc["hazard_ratio"] < 1 else "yours")
+    assert oc["headline"] == f"The historical controls did better than yours: hazard ratio {oc['hazard_ratio']:.2f}."
+    assert any("34 events in your controls" in n for n in oc["notes"])
+    none = json.loads(json.dumps(ds))
+    for h in none["historical"]:
+        h["interval_events"] = [0] * len(h["interval_events"])
+    on = S.outcome_check(none)
+    assert on["hazard_ratio"] is None and on["headline"].startswith("The hazard ratio cannot be estimated")
+    no_n = json.loads(json.dumps(ds)); no_n["historical"][1].pop("n")
+    assert S.outcome_check(no_n)["tiles"][1]["value"].endswith("events")
+
+
+def test_survival_curve_follows_the_interval_hazards():
+    import math
+    x, y = S.survival_curve({"interval_events": [2, 3], "interval_exposure": [10, 30]}, [0, 5, 10], steps=5)
+    assert x[0] == 0 and y[0] == 1
+    assert y[5] == pytest.approx(math.exp(-0.2 * 5)) and y[-1] == pytest.approx(math.exp(-0.2 * 5 - 0.1 * 5))
+    xu, _ = S.survival_curve({"interval_events": [2, 3], "interval_exposure": [10, 30]}, [0, 5, 10], until=7.5)
+    assert max(xu) == pytest.approx(7.5)
+    xz, _ = S.survival_curve({"interval_events": [2, 0], "interval_exposure": [10, 0]}, [0, 5, 10])
+    assert max(xz) == pytest.approx(5)
+
+
+@pytest.mark.parametrize("name", ["synthetic_pscl_balanced_v1", "synthetic_pscl_imbalanced_v1", "synthetic_pscl_poor_overlap_v1",
+                                  "synthetic_pscl_continuous_imbalanced_v1", "synthetic_pscl_imbalanced_drift_v1"])
+def test_covariate_check_matches_the_screening_and_the_raw_rows(name):
+    import pandas as pd
+    ds, d = _ds(name)
+    cov = S.covariate_check(ds, d)
+    a = assess_covariates(ds, d)
+    assert [round(r["smd"], 4) for r in cov["rows"]] == [b["smd"] for b in a["balance"]]
+    assert round(cov["c_statistic"], 4) == a["propensity"]["c_statistic"]
+    assert round(cov["outside_current_range"], 4) == a["propensity"]["external_outside_current_range"]
+    raw = pd.read_csv(d / ds["participant_level"]["path"])
+    trt = raw[(raw.source == "current") & (raw.arm == "treatment")]
+    ctl = raw[(raw.source == "current") & (raw.arm == "control")]
+    ext = raw[(raw.source == "historical") & (raw.arm == "control")]
+    assert cov["n"] == {"treatment": len(trt), "control": len(ctl), "historical": len(ext)}
+    assert sum(cov["ps_histogram"]["current"]) == len(trt) + len(ctl) and sum(cov["ps_histogram"]["historical"]) == len(ext)
+    for r in cov["rows"]:
+        c = r["covariate"]
+        assert r["treatment"]["mean"] == pytest.approx(trt[c].mean()) and r["historical"]["mean"] == pytest.approx(ext[c].mean())
+        if r["type"] == "continuous":
+            assert r["control"]["sd"] == pytest.approx(ctl[c].std(ddof=1))
+            cur = pd.concat([trt[c], ctl[c]])
+            assert r["variance_ratio"] == pytest.approx(ext[c].var(ddof=1) / cur.var(ddof=1))
+        else:
+            assert r["control"]["sd"] is None and r["variance_ratio"] is None
+    flagged = [b["covariate"] for b in a["balance"] if abs(b["smd"]) >= 0.1]
+    assert sorted(cov["flagged"]) == sorted(flagged)
+    assert cov["tiles"][1]["value"] == f"{len(flagged)} of {len(cov['rows'])}"
+    assert len(cov["headline"].split()) <= 16
+
+
+def test_covariate_check_needs_patient_level_covariates():
+    for name in ("synthetic_survival_v1", "synthetic_conflict_v1", "rbest_crohn"):
+        ds, d = _ds(name)
+        assert S.covariate_check(ds, d) is None
+
+
+def test_covariate_headlines():
+    ds, d = _ds("synthetic_pscl_poor_overlap_v1")
+    cov = S.covariate_check(ds, d)
+    assert cov["headline"] == "The historical controls differ on all 4 covariates, most on x2."
+    assert cov["tiles"][2]["tone"] == "warn" and cov["notes"][0].startswith("Overlap is limited")
+    bal, d2 = _ds("synthetic_pscl_balanced_v1")
+    assert S.covariate_check(bal, d2)["headline"] == "The historical controls differ on x3, x1 and x2."
+
+
+def test_data_check_figures_build_for_every_example():
+    from dynborrow.app import studio
+    for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json")):
+        ds = json.loads(p.read_text())
+        fig, cap = studio.control_fig(ds)
+        assert fig is not None and cap
+        cov = S.covariate_check(ds, p.parent)
+        if cov:
+            assert len(studio.love_fig(cov).data[0].x) == len(cov["rows"])
+            assert len(studio.overlap_fig(cov).data) == 2
+        oc = S.outcome_check(ds)
+        assert oc and len(oc["tiles"]) == 3 and len(oc["headline"].split()) <= 20
