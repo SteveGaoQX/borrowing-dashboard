@@ -123,7 +123,7 @@
   },
   "validation_summary_en": {
     "binary": "Ran once in a small test with intFRT's ec_borrow() (risk difference 0.215; no borrowing 0.176; truth 0.180); not compared with a published table.",
-    "continuous": "Two versions of the authors' code agree to 1.2e-15 (same group, not independent); the paper's simulations use non-public data and cannot be reproduced.",
+    "continuous": "On one small test data set, two versions of the authors' code agree to 1.2e-15 (same group, not independent); the paper's simulations use non-public data and cannot be reproduced.",
     "survival": "The authors' srEC_Surv reproduced the paper's Figures 1–2 (patterns in all three settings, numbers in two); a bias in our own study remains unexplained."
   },
   "notes": ""
