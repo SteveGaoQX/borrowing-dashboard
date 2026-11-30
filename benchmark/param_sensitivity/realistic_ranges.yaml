@@ -1,0 +1,60 @@
+# Realistic parameter ranges of the joint grids (benchmark/param_sensitivity/JOINT_DESIGN.md, "Realistic ranges").
+# Every bound and default is marked: "Steve" (Steve's decision) or "paper draft" (drafted from the paper or software
+# named in the comment, to be checked); "draft" marks a default chosen here without a source, needed by the window rules.
+# A setting outside its method's range stays in every table (in_realistic_range = False) but is used by no ranking: not by
+# the budget read-offs, the frontier and its list, the tolerable-drift picks or the window rules. A method's own
+# zero-borrowing end is always in range (not borrowing is always a choice). A method without an entry has no restriction.
+# Parameter names are joint_parameters() names, plus a0 (the power prior's exponent), npp_beta_b (b of a0 ~ Beta(1, b))
+# and tau_mean (the commensurate prior's mean precision on the logit scale, T x v).
+# class (Steve, 2026-11-30): static = the amount borrowed does not respond to conflict (it inflates type I error as fast as
+# the drift grows, so it would shrink any window); dynamic = the borrowing responds to conflict. The window rules use the
+# dynamic methods only (joint_summarize.py --include-static adds the static ones); static methods keep their own
+# tolerable-drift rows, labelled "static: reported, not used to set the window".
+
+FULL_POOL:
+  class: {value: static, mark: Steve}
+
+SAM:
+  class: {value: dynamic, mark: Steve}
+  prior_odds: {min: 0.75, mark: Steve}                     # Steve, 2026-11-30: prior odds at least 0.75
+  default: {delta_sd: 0.2, prior_odds: 1.0, mark: draft}   # odds 1 = SAMprior's likelihood-ratio weight; delta 0.2 SD, mid-grid
+
+PP_FIXED:
+  class: {value: static, mark: Steve}
+  default: {a0: 0.5, mark: Steve}                          # Steve: the fixed power prior's default a0 = 0.5 (no range given)
+
+TEST_THEN_POOL:
+  class: {value: dynamic, mark: Steve}
+  alpha_test: {values: [0.20, 0.10, 0.05, 0.01], mark: paper draft}   # Viele et al. 2014 (Pharm Stat 13:41-54), section 2.3
+  default: {alpha_test: 0.05, test: chisq, mark: draft}               # the register's default test and level
+
+NPP:
+  class: {value: dynamic, mark: Steve}
+  # a0 ~ Beta(1, b) with b in {1, 5, 10}: Ibrahim et al. 2015 (Stat Med 34:3724-3749), Table 4. In the joint grid's terms
+  # (prior mean m = 1 / (1 + b), concentration c = 1 + b): b = 1 -> m 0.5, c 2; b = 5 -> m 0.1667, c 6; b = 10 -> m 0.0909, c 11.
+  # Only b = 1 (npp_m0.5_c2) is in the joint grid; Beta(1, 5) and Beta(1, 10) are the ladder's npp_b5 and npp_b10.
+  npp_beta_b: {values: [1, 5, 10], mark: paper draft}
+  default: {npp_beta_b: 1, mark: paper draft}              # Beta(1, 1), also the register's default
+
+RMAP:
+  class: {value: dynamic, mark: Steve}
+  robust_weight: {min: 0.1, max: 0.5, mark: paper draft}   # RBesT / JSS examples use 0.2
+  # tau scale: set by the use case. tau = 0 (no heterogeneity: the pooled history with its full standard error, the WOW
+  # paper's Mix50; here HalfNormal(0.01), wow_mix50) is the most informative end, HalfNormal(1) (the RBesT binary vignette's
+  # conservative default; HalfNormal(0.5) its optimistic one) the conservative end. Neither is the only valid value, so
+  # every scale up to 1 is in range and the summaries read robust MAP at each tau scale on its own, with the informative
+  # component's ESS in patients next to it (joint_summarize.py --map-priors).
+  tau_scale: {min: 0.0, max: 1.0, mark: set by the use case}
+  default: {tau_scale: 1.0, robust_weight: 0.2, mark: paper draft}   # the literature default, the tau scale that sets the window
+
+COMMENSURATE:
+  class: {value: dynamic, mark: Steve}
+  # tau-tilde 20 to 100 (Hobbs et al. 2012, Bayesian Analysis 7:639-674, Fig. 3), read as the commensurability precision
+  # tau on the logit scale; the grid's T is tau / v (v = p (1 - p), 0.21 at 0.30), so 20 to 100 is T = 95 to 476 there.
+  # If tau-tilde means the grid's T instead, change the parameter to T.
+  tau_mean: {min: 20, max: 100, mark: paper draft}
+  default: {T: 100, gamma_shape: 1.0, mark: draft}         # the grid's setting inside the range with an exponential tau prior
+
+DISCOUNT_PRIOR:
+  class: {value: dynamic, mark: Steve}
+  default: {alpha_max: 1.0, weibull_scale: 0.135, weibull_shape: 3.0, mark: draft}   # bayesDP's bdpbinomial defaults; no range given

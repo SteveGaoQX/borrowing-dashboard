@@ -201,7 +201,22 @@ def track_s_row(d: dict, r: dict) -> dict:
             "mse_diff_vs_reference": g("mse_diff_vs_reference"), "mse_diff_mc_se": g("mse_diff_mc_se"),
             "paired": json.dumps(r["paired_differences"]) if r.get("paired_differences") else None,
             "params": json.dumps(r.get("params", {}), sort_keys=True), "map_cache": (d.get("provenance") or {}).get("map_cache"),
-            "map_priors_digest": map_priors_digest(d), "seconds": g("seconds")}
+            "map_priors_digest": map_priors_digest(d), "seconds": g("seconds"), **engine_commit_of(d)}
+
+
+ENGINE_COMMIT = None   # --engine-commit: the checkout the runs used, for runs whose results do not record it
+
+
+def engine_commit_of(d: dict) -> dict:
+    """The engine commit of one Track-S result and where it comes from: recorded by the run (provenance engine_commit), given
+    to the collector (--engine-commit), or the one the spec bundle was written for (make_oc_grid.py --joint stamps
+    design engine_commit). Two of them that disagree stop the collection: rows of different engines must never mix."""
+    found = [(s, str(v)) for s, v in (("run", (d.get("provenance") or {}).get("engine_commit")), ("collector", ENGINE_COMMIT),
+                                       ("bundle", d["scenario"].get("design", {}).get("engine_commit"))) if v]
+    for s, v in found[1:]:
+        if not (v.startswith(found[0][1]) or found[0][1].startswith(v)):
+            raise SystemExit(f"{d['scenario']['scenario_id']}: engine commit {found[0][1]} ({found[0][0]}) but {v} ({s})")
+    return {"engine_commit": found[0][1] if found else None, "engine_commit_source": found[0][0] if found else None}
 
 
 def map_priors_digest(d: dict) -> str | None:
@@ -374,7 +389,11 @@ def main():
     ap.add_argument("--local-only", action="store_true")
     ap.add_argument("--allow-incomplete", action="store_true", help="collect even when scenarios of the spec bundle are missing")
     ap.add_argument("--add", action="store_true", help="merge the fetched configurations into the existing oc_results.tar.gz")
+    ap.add_argument("--engine-commit", default=None, help="Track S: the engine checkout the runs used (the pilot: 711db47), for results "
+                    "that do not record it; it must agree with the bundle's stamp")
     a = ap.parse_args()
+    global ENGINE_COMMIT
+    ENGINE_COMMIT = a.engine_commit
     dest = REPO_ROOT / "examples" / "oc_full" / a.grid; dest.mkdir(parents=True, exist_ok=True)
     if not a.local_only:
         fetch(a.remote or f"/scratch4/yxu70/qgao13/borrowing-oc/{a.grid}", a.host, dest, a.allow_incomplete, a.add)

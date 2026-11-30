@@ -389,7 +389,8 @@ def test_joint_configurations_ids_parameters_and_register():
     for m, z in ts.JOINT_ZERO_ENDS.items():
         assert z in ids and (z == "no_borrow" or ts.joint_parameters(z)[0] == m)
     with pytest.raises(ValueError):
-        ts.joint_parameters("pp_a0_0.1")
+        ts.joint_parameters("pp_x0.1")
+    assert ts.joint_parameters("pp_a0_0.1") == ("PP_FIXED", {"a0": 0.1})                 # the add-on's a0 ids
     with pytest.raises(KeyError):
         ts.resolve_joint_config("pp_m7", "homog3")                                    # well formed, but not a declared setting
     assert ts.resolve_joint_config("nb_s0.9612", "homog3")["rule"] == {"probability": 0.9612}
@@ -421,7 +422,10 @@ def test_joint_screening_bundle_grid_script_and_cost(banks, tmp_path, monkeypatc
     out = tmp_path / "joint"
     monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--drift-scale", "sd", "--out", str(out)])
     grid.main()
-    assert [json.loads(x) for x in (out / "specs.jsonl").read_text().splitlines()] == json.loads(json.dumps(specs))
+    written = [json.loads(x) for x in (out / "specs.jsonl").read_text().splitlines()]
+    head = grid.git_head()
+    assert head and {s["design"].pop("engine_commit") for s in written} == {head}       # stamped with the engines it is for
+    assert written == json.loads(json.dumps(specs)) and json.loads((out / "bundle_meta.json").read_text())["engine_commit"] == head
     assert len((out / "prefit_specs.jsonl").read_text().splitlines()) == 10 and pd.read_csv(out / "refused.csv").empty
     cost = pd.read_csv(out / "cost_estimate.csv")
     assert cost.fits.sum() == 200 * 222 * 500 and set(cost.method) == set(ts.JOINT_GRID) | {"NO_BORROW", "FULL_POOL"}
@@ -437,6 +441,40 @@ def test_joint_screening_bundle_grid_script_and_cost(banks, tmp_path, monkeypatc
     monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--calibration", "--out", str(out)])
     with pytest.raises(SystemExit, match="choose one"):
         grid.main()
+
+
+def test_addon_bundle_pairs_with_the_pilot_and_records_its_engines(banks, tmp_path, monkeypatch, capsys):
+    """make_oc_grid.py --joint --methods addon: Steve's points (SAM prior odds 0.5 / 0.75 at every delta, the power prior at
+    a0 = 0.2, 0.3, 0.5, robust MAP at tau HalfNormal(0.01) with weights 0.2 / 0.5 / 0.8, wow_mix50 at 0.5) on exactly the
+    pilot's scenarios, seeds and replicates, for the pilot's engines (711db47)."""
+    ids = ts.joint_addon_config_ids()
+    assert ids[0] == "no_borrow" and len(ids) == 1 + 5 * 2 + 3 + 3 and not set(ids[1:]) & set(ts.joint_config_ids())
+    cfg = {c["config_id"]: c for c in ts.joint_addon_configurations("homog3")}
+    assert cfg["pp_a0_0.3"] == {"config_id": "pp_a0_0.3", "method_id": "PP_FIXED", "params": {"a0": 0.3}}   # a0 itself, not patients
+    assert cfg["sam_d0.2sd_q0.75"]["params"] == {"delta": round(0.2 * ts.SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": 0.75}
+    assert cfg["rmap_t0.01_w0.5"]["params"] == {"robust_weight": 0.5, "tau_prior": {"dist": "HalfNormal", "scale": 0.01}}
+    assert ts.CONFIG_LABELS["rmap_t0.01_w0.5"] == "wow_mix50" and ts.resolve_joint_config("pp_a0_0.5", "single1")["params"] == {"a0": 0.5}
+    common = {d: banks[d] for d in ts.JOINT_DESIGNS}
+    pilot, _, _ = ts.joint_pp_screening_bundle(common, 2, "conditional", None, 500, methods=ts.joint_methods("pilot"))
+    add, refused, prefit = ts.joint_pp_screening_bundle(common, 2, "conditional", None, 500, config_set="addon")
+    strip = lambda s: {k: v for k, v in s.items() if k not in ("configurations", "paired_references")}
+    assert refused == [] and len(add) == len(pilot) == 520 and [strip(s) for s in add] == [strip(s) for s in pilot]
+    assert all([c["config_id"] for c in s["configurations"]] == ids for s in add)
+    assert len(prefit) == 10 and {c["config_id"] for p in prefit for c in p["configurations"]} == {"rmap_t0.01_w0.2"}
+    grid = _script("make_oc_grid")
+    out = tmp_path / "addon"
+    monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--methods", "addon", "--engine-commit", "711db472", "--out", str(out)])
+    grid.main()
+    text = capsys.readouterr().out
+    written = [json.loads(x) for x in (out / "specs.jsonl").read_text().splitlines()]
+    assert {s["design"].pop("engine_commit") for s in written} == {"711db472"} and written == json.loads(json.dumps(add))
+    meta = json.loads((out / "bundle_meta.json").read_text())
+    assert (meta["engine_commit"], meta["config_set"], meta["specs"], meta["prefit_specs"], meta["fits"]) == ("711db472", "addon", 520, 10, 520 * 17 * 500)
+    cost = pd.read_csv(out / "cost_estimate.csv")
+    by = cost.groupby("method").fits.sum().to_dict()
+    assert by == {"NO_BORROW": 260_000, "SAM": 2_600_000, "PP_FIXED": 780_000, "RMAP": 780_000}
+    assert meta["engine_hours_estimate"] == pytest.approx(cost.engine_hours.sum(), abs=0.01) and "4,420,000 fits" in text
+    assert "for the engines at 711db472" in text
 
 
 def test_certification_bundle_resolves_joint_settings(banks):

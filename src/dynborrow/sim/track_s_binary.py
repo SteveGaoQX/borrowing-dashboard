@@ -298,6 +298,7 @@ _JOINT_IDS = (   # (method, id pattern); fixed ids first. Group names are joint_
     ("NO_BORROW", re.compile(rf"nb_p(?P<threshold>{_NUM})")),
     ("FULL_POOL", re.compile(r"full_pool")),
     ("PP_FIXED", re.compile(r"pp_m(?P<borrowed_patients>\d+)")),
+    ("PP_FIXED", re.compile(rf"pp_a0_(?P<a0>{_NUM})")),
     ("NPP", re.compile(rf"npp_m(?P<a0_mean>{_NUM})_c(?P<a0_concentration>{_NUM})")),
     ("RMAP", re.compile(r"rmap_w1")),
     ("RMAP", re.compile(rf"rmap_t(?P<tau_scale>{_NUM})_w(?P<robust_weight>{_NUM})")),
@@ -348,6 +349,8 @@ def joint_config(config_id: str, design: str) -> dict:
     if method == "FULL_POOL":
         return _cfg(config_id, method, {})
     if method == "PP_FIXED":
+        if "a0" in p:                                   # an a0 value (the add-on grid; the calibration ladder's ids and params)
+            return _cfg(config_id, method, {"a0": p["a0"]})
         return _cfg(config_id, method, {"a0": round(p["borrowed_patients"] / history_total(design), 12)})
     if method == "NPP":
         m, c = p["a0_mean"], p["a0_concentration"]
@@ -396,9 +399,32 @@ def joint_methods(spec: str | None) -> tuple | None:
     return ms
 
 
+# Steve's points the pilot lacks (2026-11-30): SAM prior odds 0.5 and 0.75 at every delta of the grid, and the fixed
+# power prior at a0 = 0.2, 0.3, 0.5 (as a0 values, the calibration ladder's ids), with no_borrow so the bundle is paired.
+JOINT_ADDON = {"SAM": {"prior_odds": (0.5, 0.75)}, "PP_FIXED": {"a0": (0.2, 0.3, 0.5)},
+               "RMAP": {"tau_scale": (0.01,), "robust_weight": (0.2, 0.5, 0.8)}}
+# The binary analogue of the WOW paper's Mix50 (WAIC_gated, Simulation/8): the pooled history with its full standard error
+# (no between-study heterogeneity, tau = 0), robustified with weight 0.5. The 711db47 robust MAP engine always fits gMAP,
+# so tau = 0 is approximated by a HalfNormal(0.01) tau prior: the MAP prior is then close to the pooled history (informative
+# ESS near the historical patients). Labels name a setting in the summaries; the configuration id stays rmap_t0.01_w0.5.
+CONFIG_LABELS = {"rmap_t0.01_w0.5": "wow_mix50"}
+
+
+def joint_addon_config_ids() -> list:
+    ids = ["no_borrow"] + [f"sam_d{d:g}sd_q{q:g}" for d in JOINT_GRID["SAM"]["delta_sd"] for q in JOINT_ADDON["SAM"]["prior_odds"]]
+    ids += [f"pp_a0_{a:g}" for a in JOINT_ADDON["PP_FIXED"]["a0"]]
+    return ids + [f"rmap_t{s:g}_w{w:g}" for s in JOINT_ADDON["RMAP"]["tau_scale"] for w in JOINT_ADDON["RMAP"]["robust_weight"]]
+
+
+def joint_addon_configurations(design: str) -> list:
+    if design not in DESIGNS:
+        raise KeyError(f"unknown design {design}")
+    return [joint_config(i, design) for i in joint_addon_config_ids()]
+
+
 def resolve_joint_config(config_id: str, design: str) -> dict:
-    """A joint-grid setting by id for this design, or a retuned trial-only member nb_s<t> (as resolve_config)."""
-    if config_id in set(joint_config_ids()):
+    """A joint-grid setting by id for this design (the joint set or the add-on), or a retuned trial-only member nb_s<t>."""
+    if config_id in set(joint_config_ids()) | set(joint_addon_config_ids()):
         return joint_config(config_id, design)
     if config_id.startswith("nb_s"):
         return resolve_config(config_id)
@@ -709,31 +735,36 @@ def screening_bundle(banks: dict, k: int, experiment: str, n_controls, reps: int
     return _screening(banks, k, experiment, n_controls, reps, lambda design: configs)
 
 
-def joint_screening_bundle(banks: dict, k: int, experiment: str, n_controls, reps: int, config_ids=None) -> tuple:
+def joint_screening_bundle(banks: dict, k: int, experiment: str, n_controls, reps: int, config_ids=None, config_set: str = "joint") -> tuple:
     """Screening specs of the joint grids (seed stream 'screen', the same scenarios and seeds as screening_bundle, so a
     setting both sets hold gives identical results): every joint configuration of the history's design. n_controls None
     = each design family's sizes (20, 50 common; 50, 100 rare). prefit_specs holds one spec per history with one RMAP
     configuration per tau scale. Returns (specs, refused, prefit_specs)."""
     keep = None if config_ids is None else set(config_ids)
+    pool = joint_addon_configurations if config_set == "addon" else joint_configurations
     return _screening(banks, k, experiment, n_controls, reps,
-                      lambda design: [c for c in joint_configurations(design) if keep is None or c["config_id"] in keep],
+                      lambda design: [c for c in pool(design) if keep is None or c["config_id"] in keep],
                       {"config_set": "joint"})
 
 
 def joint_pp_screening_bundle(banks: dict, k: int, experiment: str, n_controls, reps: int, config_ids=None, methods=None,
-                              drifts=JOINT_PP_DRIFTS) -> tuple:
+                              drifts=JOINT_PP_DRIFTS, config_set: str = "joint") -> tuple:
     """Screening specs of the joint grids on the percentage-point scale (common-rate family; seed stream 'screen', the
     calibration bundle's seeds): the null and the effect at every drift, 26 cells per history and n_c with the 13 default
     drifts, so power is known on both sides. methods: None, or the method ids to keep (joint_methods). Every scenario also
     pairs each configuration with the own zero ends it holds (ttp_a1, commensurate_noext; simulate.R paired_references),
     so the summaries' differences against them are paired. A history with any scenario outside the domain is skipped and
-    listed. Returns (specs, refused, prefit_specs)."""
+    listed. config_set "addon" runs joint_addon_configurations instead, on the same scenarios and seeds (its results pair
+    with the joint run's replicate by replicate). Returns (specs, refused, prefit_specs)."""
+    if config_set not in ("joint", "addon"):
+        raise ValueError(f"config_set must be 'joint' or 'addon', not {config_set!r}")
     keep = None if config_ids is None else set(config_ids)
     specs, refused, prefit = [], [], []
     for design, bank in banks.items():
         if family_of(design) != "common":
             raise SystemExit(f"{design}: the percentage-point drift scale is for the common-rate family (the rare-event family drifts on the log-odds scale)")
-        configs = [c for c in joint_configurations(design, methods) if keep is None or c["config_id"] in keep]
+        pool = joint_addon_configurations(design) if config_set == "addon" else joint_configurations(design, methods)
+        configs = [c for c in pool if keep is None or c["config_id"] in keep]
         if not configs or configs[0]["config_id"] != "no_borrow":
             raise SystemExit("keep no_borrow: it is the paired reference of every scenario")
         refs = [c["config_id"] for c in configs if c["config_id"] in JOINT_OWN_REFERENCES.values()]
