@@ -1215,3 +1215,17 @@ def test_panel_fixes_from_review():
                            parameter_rows={"sam": [{"param": "δ", "value": "0.15", "default": "—"}]})
     xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode()
     assert xml.count("Width vs no borrowing") == 1 and "Test-then-pool" in xml and "ref." in xml
+
+
+def test_panel_fixes_round_two():
+    """Codex round two: the sentence names methods that move the other way; small p-values keep threshold-aware digits;
+    continuous decimals follow the interval width; the density's SD must match the engine's."""
+    from dynborrow.app import studio_panels as P
+    plan, results, rows, v, chk = _fixture_run()
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    ctl = P.control_rows(rows, results, ds, plan, R)
+    assert ctl["sentence"].startswith("Methods that borrow more move the control rate from the concurrent 34% towards the external 41%.")
+    assert "PS-SAM and PSCL borrow external controls re-weighted on the covariates" in ctl["sentence"]
+    assert "other way" not in ctl["sentence"]           # the concurrent observed rate is the reference, not no borrowing's mean
+    assert P._fmt_vs(0.000999, 0.001, True) == "9.99e-04" and P._fmt_vs(0.0004, 0.001, True) == "4.0e-04"
+    assert P._ctl_text({"point": 0.001, "lower": 0.0008, "upper": 0.0012}, "continuous") != "0.00 (0.00, 0.00)"

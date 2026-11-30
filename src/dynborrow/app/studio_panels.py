@@ -21,6 +21,7 @@ from scipy.special import betaln
 
 from ..screening import ANCHORS
 from . import studio_support as S
+from .views import _decimals
 
 MEAN_TOL = 2e-3          # relative to the control scale: an exact density must reproduce the engine's posterior mean
 
@@ -129,7 +130,12 @@ def _fmt_vs(x: float, thr: float, rejects: bool) -> str:
     """x with three decimals, or more when three would show it on the threshold or on the wrong side of it (Codex):
     0.0249 against 0.025 reads 0.0249."""
     if x < 0.001:
-        return _fmt_small(x)
+        for k in range(1, 8):
+            txt = f"{x:.{k}e}"
+            r = float(txt)
+            if r != thr and (r < thr) == rejects:
+                return txt
+        return f"{x:.10g}"
     for d in range(3, 9):
         r = round(x, d)
         if r != round(thr, 10) and (r < thr) == rejects:
@@ -217,7 +223,17 @@ def control_density(row: dict, result: dict, dataset: dict, plan: dict | None, g
         return None
     if abs(mean - float(target)) > MEAN_TOL * scale:
         return None          # the mixture is not the posterior the engine reported: show its interval only
-    return np.asarray(dens, dtype=float)
+    dens = np.asarray(dens, dtype=float)
+    z = float(np.trapezoid(dens, grid))
+    sd_engine = (row.get("control") or {}).get("sd")
+    if z <= 0 or not math.isfinite(z):
+        return None
+    if isinstance(sd_engine, (int, float)) and sd_engine > 0:      # the shape too, not only the mean (Codex)
+        m = float(np.trapezoid(grid * dens, grid)) / z
+        sd = math.sqrt(max(float(np.trapezoid((grid - m) ** 2 * dens, grid)) / z, 0.0))
+        if abs(sd - sd_engine) > 0.05 * sd_engine + 1e-9:
+            return None
+    return dens
 
 
 def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dict | None, register=None) -> dict[str, Any]:
@@ -255,6 +271,17 @@ def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dic
     if cc is not None and ext is not None and same_way:
         f = (lambda v: f"{100 * v:.0f}%") if ep == "binary" else (lambda v: f"{v:.3g}")
         sentence = f"Methods that borrow more move the {what} from the concurrent {f(cc)} towards the external {f(ext)}."
+        tol = 0.02 * abs(ext - cc)
+        other = [x["name"] for x in out if x["point"] is not None
+                 and (x["point"] - cc) * math.copysign(1.0, ext - cc) < -tol]   # beyond the concurrent controls, away from the external
+        adjusted = [x["name"] for x in out if S.covariate_chip(x["method_id"]) and x["point"] is not None]
+        if other:
+            sentence = (f"Most methods move the {what} from the concurrent {f(cc)} towards the external {f(ext)}; "
+                        f"{_list(other)} move{'s' if len(other) == 1 else ''} it the other way.")
+        if adjusted:          # they borrow re-weighted external controls, whose rate can differ (Codex)
+            sentence += (f" {_list(adjusted)} borrow{'s' if len(adjusted) == 1 else ''} external controls re-weighted on the "
+                         f"covariates, so how much {'it moves' if len(adjusted) == 1 else 'they move'} it need not follow how much "
+                         f"{'it borrows' if len(adjusted) == 1 else 'they borrow'}.")
     else:
         sentence = f"The {what} of each method after borrowing."
     freq = [x["name"] for x in out if x["frequentist"]]
@@ -272,7 +299,7 @@ def _ctl_text(c: dict, ep: str) -> str:
         return "—"
     if ep == "binary":
         return f"{100 * p:.1f}%" + (f" ({100 * lo:.1f}–{100 * hi:.1f})" if lo is not None and hi is not None else "")
-    d = S._decimals((hi - lo) if lo is not None and hi is not None else abs(p)) if hasattr(S, "_decimals") else 2
+    d = _decimals((hi - lo) if lo is not None and hi is not None else abs(p))
     return f"{p:.{d}f}" + (f" ({lo:.{d}f}, {hi:.{d}f})" if lo is not None and hi is not None else "")
 
 
@@ -305,7 +332,7 @@ def effect_rows(rows: list[dict], dataset: dict, register=None) -> dict[str, Any
     w_nb = (e_nb["upper"] - e_nb["lower"]) if e_nb.get("upper") is not None and e_nb.get("lower") is not None else None
     width = [(e["upper"] - e["lower"]) for e in ((r.get("effect") or {}) for r in base if r.get("status") == "ok")
              if e.get("upper") is not None and e.get("lower") is not None]
-    d = S._decimals(max(width)) if ep != "binary" and width and hasattr(S, "_decimals") else 3
+    d = _decimals(max(width)) if ep != "binary" and width else 3
     out = []
     for r in base:
         e = r.get("effect") or {}

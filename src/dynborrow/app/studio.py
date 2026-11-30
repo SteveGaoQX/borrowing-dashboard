@@ -1986,7 +1986,7 @@ def server(input, output, session):
     def panel_test(test: dict, hyp: dict):
         shared = test["shared_threshold"]
         thr = [x["threshold"] for x in test["rows"] if x["threshold"]]
-        lo = 0.01 if not thr or min(thr) >= 0.01 else 10.0 ** math.floor(math.log10(min(thr)))
+        lo = 0.01 if not thr or min(thr) > 0.01 else 10.0 ** (math.floor(math.log10(min(thr))) - 1)   # strictly below
         lp = lambda v: _logpos(v, lo)          # noqa: E731
         ticks = sorted({lo, 0.1, 1.0} | ({round(shared, 6)} if shared else set()))
         head = ui.div(ui.span("Method"),
