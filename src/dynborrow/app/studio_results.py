@@ -121,10 +121,21 @@ def _evidence(v: dict | None, cut: float | None, level: float | None, event: str
     if not v or v.get("value") is None or v.get("meets") is None:
         return None
     if v["kind"] == "probability" and cut is not None:
-        return f"P({event}) {v['value']:.3f} {'>' if v['meets'] else '≤'} {cut:g}"
+        return f"P({event}) {_beside(v['value'], cut, v['meets'], above=True)} {'>' if v['meets'] else '≤'} {cut:g}"
     if v["kind"] == "p_value" and level is not None:
-        return f"one-sided p {v['value']:.3f} {'<' if v['meets'] else '≥'} {level:.3g}"
+        return f"one-sided p {_beside(v['value'], level, v['meets'], above=False)} {'<' if v['meets'] else '≥'} {level:.3g}"
     return None
+
+
+def _beside(x: float, cut: float, meets: bool, above: bool) -> str:
+    """x with three decimals, or more when three would put it on the wrong side of (or on) the cut-off: 0.9751 against
+    0.975 reads 0.9751, never 0.975 > 0.975 (Codex)."""
+    for d in range(3, 9):
+        r = round(x, d)
+        ok = (r > cut if above else r < cut) if meets else (r <= cut if above else r >= cut)
+        if ok and r != cut:
+            return f"{x:.{d}f}"
+    return f"{x:.10g}"
 
 
 def headline(outcome: dict, label: str, failed_names: list[str] | None = None, cut: float | None = None,

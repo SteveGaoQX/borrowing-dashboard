@@ -1184,3 +1184,11 @@ def test_hypothesis_words():
         "X: reject H₀, with a caveat: sampling convergence flagged (P(RD > 0) 0.991 > 0.975)."
     assert SR.headline(SR.rule_outcome("b", rows, {}), "PSCL", cut=0.975, level=0.025) == "PSCL: reject H₀ (one-sided p 0.008 < 0.025)."
     assert set(SR.CONCLUSIONS.values()) == {"Reject H₀", "Reject H₀ (caveat)", "Do not reject H₀", "No test result"}
+
+
+
+def test_evidence_never_shows_a_false_inequality():
+    assert SR._evidence({"kind": "probability", "value": 0.9751, "meets": True}, 0.975, None, "RD > 0") == "P(RD > 0) 0.9751 > 0.975"
+    assert SR._evidence({"kind": "p_value", "value": 0.0249, "meets": True}, None, 0.025) == "one-sided p 0.0249 < 0.025"
+    assert SR._evidence({"kind": "probability", "value": 0.97499, "meets": False}, 0.975, None, "RD > 0") == "P(RD > 0) 0.97499 ≤ 0.975"
+    assert SR._evidence({"kind": "probability", "value": 0.991, "meets": True}, 0.975, None, "RD > 0") == "P(RD > 0) 0.991 > 0.975"
