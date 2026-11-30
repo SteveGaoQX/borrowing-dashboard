@@ -170,8 +170,9 @@ def _show(v) -> str:
 
 # ------------------------------------------------------------------------------------------------ data check figures
 def _plain(text) -> str:
-    """Text for a plotly label: plotly reads a few HTML tags in labels, so uploaded names lose <, > and &."""
-    return "".join(ch for ch in str(text or "") if ch not in "<>&").strip()
+    """Text for a plotly label: plotly reads a few HTML tags in labels, so <, > and & are written as entities (plotly shows
+    them as the characters; names such as age<65 and age>65 stay distinct)."""
+    return html_escape(str(text or "").strip(), quote=False)
 
 
 def love_fig(cov: dict) -> go.Figure:
@@ -1523,15 +1524,15 @@ def server(input, output, session):
         trs = []
         for r in cov["rows"]:
             b = r["type"] == "binary"
-            smd = r["smd"]
-            a = abs(smd) if math.isfinite(smd) else math.inf
+            smd, vr = r["smd"], r["variance_ratio"]
+            a = abs(smd)
             trs.append(ui.tags.tr(
                 ui.tags.td(r["covariate"], ui.div("share with 1" if b else "mean (SD)", class_="src")),
                 ui.tags.td(cell(r["treatment"], b), class_="num"), ui.tags.td(cell(r["control"], b), class_="num"),
                 ui.tags.td(cell(r["historical"], b), class_="num"),
-                ui.tags.td(f"{smd:+.2f}" if math.isfinite(smd) else "∞",
-                           class_="num" + (" smd-bad" if a >= S.SMD_MARK else " smd-warn" if a >= S.SMD_FLAG else "")),
-                ui.tags.td(f"{r['variance_ratio']:.2f}" if r["variance_ratio"] is not None else "—", class_="num")))
+                ui.tags.td("—" if math.isnan(smd) else (f"{smd:+.2f}" if math.isfinite(smd) else ("+∞" if smd > 0 else "−∞")),
+                           class_="num" + ("" if math.isnan(smd) else " smd-bad" if a >= S.SMD_MARK else " smd-warn" if a >= S.SMD_FLAG else "")),
+                ui.tags.td(f"{vr:.2f}" if vr is not None and math.isfinite(vr) else "—", class_="num")))
         return ui.TagList(
             ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Covariate"), ui.tags.th(f"Treatment, n {n['treatment']}"),
                                                    ui.tags.th(f"Control, n {n['control']}"), ui.tags.th(f"Historical, n {n['historical']}"),

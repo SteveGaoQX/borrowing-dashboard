@@ -1169,6 +1169,7 @@ def results_header(rows: list[dict], verdict_rows: list[dict], results: list[dic
 # the dataset, so the tests check them against hand computations.
 Z95 = 1.959963984540054
 SMD_FLAG, SMD_MARK = SMD_NEGLIGIBLE, SMD_SUBSTANTIAL     # |SMD| worth a look (0.1), and substantial (0.25)
+VR_LOW, VR_HIGH = 0.5, 2.0       # variance ratios outside this range: the spreads differ (Rubin 2001; Austin 2009)
 
 
 def wilson(x: float, n: float, z: float = Z95) -> tuple[float, float]:
@@ -1227,7 +1228,10 @@ def pwe_hazard_ratio(events_h: list, exposure_h: list, events_c: list, exposure_
     if i <= 0 or not math.isfinite(b):
         return None
     se = 1 / math.sqrt(i)
-    return math.exp(b), math.exp(b - z * se), math.exp(b + z * se)
+
+    def exp(x):                   # a very wide interval ends at infinity instead of overflowing
+        return math.exp(x) if x < 700 else math.inf
+    return exp(b), exp(b - z * se), exp(b + z * se)
 
 
 def _pct(p: float) -> str:
@@ -1259,6 +1263,21 @@ def _survival_groups(dataset: dict) -> tuple[dict, list[dict], dict]:
               "interval_exposure": [sum(h["interval_exposure"][j] for h in hs) for j in range(k)],
               "n": sum(h["n"] for h in hs) if hs and all(h.get("n") for h in hs) else None}
     return cc, hs, pooled
+
+
+def _rmst(obj: dict, breaks: list[float], t: float) -> float | None:
+    """Restricted mean survival up to t of the piecewise-exponential model fitted to one group's interval counts (hazard =
+    events / exposure); None when the group was not followed in an interval that starts before t."""
+    from ..survival import pwe_rmst
+    hz = []
+    for j, (r, e) in enumerate(zip(obj["interval_events"], obj["interval_exposure"])):
+        if breaks[j] >= t:
+            hz.append(0.0)
+        elif not e or e <= 0:
+            return None
+        else:
+            hz.append(r / e)
+    return pwe_rmst(t, hz, breaks)
 
 
 def survival_curve(obj: dict, breaks: list[float], until: float | None = None, steps: int = 12) -> tuple[list, list]:
@@ -1352,48 +1371,77 @@ def outcome_check(dataset: dict) -> dict | None:
         toward = f"toward {_num_dec(m_h, w)}"
         what = "mean"
     elif kind == "survival":
+        # The Studio's survival comparison is RMST up to t*: it decides "better / worse" and which way borrowing moves the
+        # control arm (with crossing hazards a common hazard ratio can point the other way). The hazard ratio is shown too.
+        from ..survival import default_t_star
         breaks = ep.get("time_breaks") or []
         cc_s, hs_s, pooled = _survival_groups(dataset)
         if not hs_s or cc_s.get("interval_events") is None:
             return None
-        hr = pwe_hazard_ratio(pooled["interval_events"], pooled["interval_exposure"],
-                              cc_s["interval_events"], cc_s["interval_exposure"])
-        unit = ep.get("time_unit") or ""
+        unit = (ep.get("time_unit") or "").strip()
+        u = f" {unit}" if unit else ""
         e_c, e_h = sum(cc_s["interval_events"]), sum(pooled["interval_events"])
-        t_c, t_h = sum(cc_s["interval_exposure"]), sum(pooled["interval_exposure"])
-        hist_n = f"{e_h} of {pooled['n']}" if pooled["n"] else f"{e_h} events"
-        tiles = [{"label": "Your controls", "value": f"{e_c} of {n_c}", "sub": f"had the event · {t_c:.0f} {unit} of follow-up".replace("  ", " "), "tone": "plain"},
-                 {"label": "Historical controls", "value": hist_n, "sub": f"{studies} · {t_h:.0f} {unit} of follow-up".replace("  ", " "), "tone": "plain"}]
-        out.update(events_control=e_c, events_history=e_h, breaks=breaks)
+        hr = pwe_hazard_ratio(pooled["interval_events"], pooled["interval_exposure"], cc_s["interval_events"], cc_s["interval_exposure"])
+        try:
+            t_star = float(default_t_star(dataset)[0])
+        except (KeyError, TypeError, ValueError):
+            t_star = None
+        both = {k: [a + b for a, b in zip(cc_s[k], pooled[k])] for k in ("interval_events", "interval_exposure")}
+        rm_c, rm_h, rm_pool = ((_rmst(g, breaks, t_star) if t_star else None) for g in (cc_s, pooled, both))
+        hist_n = f"{e_h} events in {pooled['n']}" if pooled["n"] else f"{e_h} events"
+        upto = f"RMST up to {t_star:.3g}{u}" if t_star else ""
+        tiles = [{"label": "Your controls", "value": f"{rm_c:.1f}{u}" if rm_c is not None else f"{e_c} of {n_c}",
+                  "sub": f"{upto} · {e_c} events in {n_c}" if rm_c is not None else "had the event", "tone": "plain"},
+                 {"label": "Historical controls", "value": f"{rm_h:.1f}{u}" if rm_h is not None else hist_n,
+                  "sub": f"{upto} · {hist_n} · {studies}" if rm_h is not None else
+                  (f"{studies} · not followed up to {t_star:.3g}{u}" if t_star else studies), "tone": "plain"}]
         if hr is None:
-            out.update(hazard_ratio=None, better=None)
-            headline = "The hazard ratio cannot be estimated: one group has no events in the intervals both were followed in."
             tiles.append({"label": "Hazard ratio, historical / yours", "value": "—", "sub": "no events in one group", "tone": "plain"})
-            out.update(headline=headline, tiles=tiles, notes=[])
-            return out
-        r, lo, hi = hr
-        same = abs(math.log(r)) < 1e-12
-        # a lower hazard is better when a longer time to the event is better
-        hist_better = (r < 1) == hib
-        out.update(hazard_ratio=r, lower=lo, upper=hi, better=None if same else ("historical" if hist_better else "yours"))
-        headline = ("The historical controls had the same hazard as yours." if same else
-                    f"The historical controls did {'better' if hist_better else 'worse'} than yours: hazard ratio {r:.2f}.")
-        tiles.append({"label": "Hazard ratio, historical / yours", "value": f"{r:.2f}",
-                      "sub": f"95% CI {lo:.2f} to {hi:.2f} · on the model's time intervals", "tone": "plain"})
-        includes = lo <= 1 <= hi
-        toward = "toward the historical one"
-        what = "hazard"
-        null, size = "1", f"{e_c} events in your controls"
+        else:
+            tiles.append({"label": "Hazard ratio, historical / yours", "value": f"{hr[0]:.2f}",
+                          "sub": f"95% CI {hr[1]:.2f} to {'∞' if math.isinf(hr[2]) else f'{hr[2]:.2f}'} · on the model's time intervals",
+                          "tone": "plain"})
+        out.update(events_control=e_c, events_history=e_h, breaks=breaks, t_star=t_star, rmst_control=rm_c, rmst_history=rm_h,
+                   rmst_full_pooling=rm_pool, hazard_ratio=hr[0] if hr else None, lower=hr[1] if hr else None,
+                   upper=hr[2] if hr else None)
+        if rm_c is not None and rm_h is not None:
+            d = rm_h - rm_c
+            same = round(d, 1) == 0
+            hist_better = (d > 0) == hib
+            headline = (f"The historical controls had about the same RMST as yours ({rm_c:.1f}{u})." if same else
+                        f"The historical controls did {'better' if hist_better else 'worse'} than yours: RMST {abs(d):.1f}{u} "
+                        f"{'longer' if d > 0 else 'shorter'}.")
+            if not same and hr is not None and abs(math.log(hr[0])) > 1e-12 and (hr[0] < 1) != (d > 0):
+                notes.append("The hazards cross: the hazard ratio and the RMST point different ways.")
+        elif hr is not None:
+            same = abs(math.log(hr[0])) < 1e-12
+            hist_better = (hr[0] < 1) == hib       # a lower hazard is better when a longer time to the event is better
+            headline = ("The historical controls had the same hazard as yours." if same else
+                        f"The historical controls did {'better' if hist_better else 'worse'} than yours: hazard ratio {hr[0]:.2f}.")
+        else:
+            same, hist_better = True, False
+            headline = "The two groups cannot be compared: one has no events in the intervals both were followed in."
+        out["better"] = None if same else ("historical" if hist_better else "yours")
+        if rm_c is not None and rm_pool is not None:
+            if round(rm_pool, 1) == round(rm_c, 1):
+                notes.insert(0, f"Full pooling would hardly change your control RMST ({rm_c:.1f}{u}).")
+            else:
+                up = rm_pool > rm_c
+                notes.insert(0, f"Borrowing as is moves your control RMST toward {rm_pool:.1f}{u} (full pooling), so the treatment "
+                                f"would look {'worse' if up == hib else 'better'}.")
+        if hr is not None and hr[1] <= 1 <= hr[2]:
+            notes.append(f"The hazard ratio's interval includes 1, but with {e_c} events in your controls that does not show "
+                         "the two groups are alike.")
+        out.update(headline=headline, tiles=tiles, notes=notes)
+        return out
     else:
         return None
-    if kind != "survival":
-        null, size = "0", f"{n_c} controls"
     if not same:
         hist_better = out["better"] == "historical"
         notes.append(f"Borrowing as is pulls your control {what} {toward}, so the treatment would look "
                      f"{'worse' if hist_better else 'better'}.")
     if includes:
-        notes.append(f"The interval includes {null}, but with {size} that does not show the two groups are alike.")
+        notes.append(f"The interval includes 0, but with {n_c} controls that does not show the two groups are alike.")
     out.update(headline=headline, tiles=tiles, notes=notes)
     return out
 
@@ -1405,6 +1453,8 @@ def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
     the current trial. The SMDs, the propensity model and its c-statistic are screening.assess_covariates' own (same
     functions, same data), so they match the covariate question. None without patient-level covariates and historical
     controls."""
+    import warnings
+
     import numpy as np
 
     from ..screening import _auc, _logistic, _participants, _smd
@@ -1431,12 +1481,14 @@ def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
     for c in covs:
         a, b = cur[c].to_numpy(float), ext[c].to_numpy(float)
         binary = set(np.unique(np.concatenate([a, b]))) <= {0.0, 1.0}
-        smd = _smd(a, b)
-        va = a.var(ddof=1)
+        with warnings.catch_warnings():         # a group of one has no standard deviation: nan, shown as "—"
+            warnings.simplefilter("ignore", RuntimeWarning)
+            smd = _smd(a, b)
+            va, vb = a.var(ddof=1), b.var(ddof=1)
         rows.append({"covariate": c, "type": "binary" if binary else "continuous",
                      "treatment": describe(trt[c].to_numpy(float), binary), "control": describe(ctl[c].to_numpy(float), binary),
                      "historical": describe(b, binary), "smd": float(smd),
-                     "variance_ratio": None if binary or va == 0 else float(b.var(ddof=1) / va)})
+                     "variance_ratio": None if binary or va == 0 else float(vb / va)})
     idx = cur.index.union(ext.index)
     X = np.column_stack([df.loc[idx, c].to_numpy(float) for c in covs])
     y = (df.loc[idx, cols["source"]].astype(str) == "current").to_numpy(float)
@@ -1449,12 +1501,15 @@ def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
     hist = {"edges": [float(e) for e in edges],
             "current": np.histogram(ps_cur, bins=edges)[0].tolist(),
             "historical": np.histogram(ps_ext, bins=edges)[0].tolist()}
-    finite = [r for r in rows if math.isfinite(r["smd"])]
-    flagged = sorted([r for r in rows if not math.isfinite(r["smd"]) or abs(r["smd"]) >= SMD_FLAG],
-                     key=lambda r: -abs(r["smd"]) if math.isfinite(r["smd"]) else -math.inf)
-    worst = flagged[0] if flagged else max(finite, key=lambda r: abs(r["smd"]), default=rows[0])
+    # an SMD is undefined (nan) when a group is too small for a standard deviation, infinite when both groups are constant
+    # at different values: undefined ones are left out of the counts, infinite ones count as different
+    defined = [r for r in rows if not math.isnan(r["smd"])]
+    flagged = sorted([r for r in defined if abs(r["smd"]) >= SMD_FLAG], key=lambda r: -abs(r["smd"]))
+    worst = flagged[0] if flagged else max(defined, key=lambda r: abs(r["smd"]), default=None)
     m = len(rows)
-    if len(flagged) == m and m > 2:
+    if worst is None:
+        headline = "The covariate differences cannot be worked out: too few patients in a group."
+    elif len(flagged) == m and m > 2:
         headline = f"The historical controls differ on all {m} covariates, most on {worst['covariate']}."
     elif len(flagged) > 3:
         headline = f"The historical controls differ on {len(flagged)} of {m} covariates, most on {worst['covariate']}."
@@ -1463,18 +1518,26 @@ def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
         listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
         headline = f"The historical controls differ on {listed}."
     else:
-        headline = f"The historical controls look like your trial on {'the' if m == 1 else f'all {m}'} covariate{'s' if m != 1 else ''}."
-    w = abs(worst["smd"])
+        headline = f"The historical controls match your trial in the mean of {'the covariate' if m == 1 else f'all {len(defined)} covariates'}."
+    w = abs(worst["smd"]) if worst else math.nan
     poor = auc >= AUC_POOR_OVERLAP or outside > OUTSIDE_SUPPORT_POOR     # the flags of the covariate question
-    tiles = [{"label": "Largest |SMD|", "value": f"{w:.2f}" if math.isfinite(w) else "∞",
-              "sub": f"{worst['covariate']} (standardized mean difference)",
-              "tone": "bad" if w >= SMD_MARK else ("warn" if w >= SMD_FLAG else "good")},
+    tiles = [{"label": "Largest |SMD|", "value": "—" if worst is None else (f"{w:.2f}" if math.isfinite(w) else "∞"),
+              "sub": f"{worst['covariate']} (standardized mean difference)" if worst else "not computable",
+              "tone": "plain" if worst is None else ("bad" if w >= SMD_MARK else ("warn" if w >= SMD_FLAG else "good"))},
              {"label": "Covariates that differ", "value": f"{len(flagged)} of {m}", "sub": f"|SMD| ≥ {SMD_FLAG:g}",
               "tone": "warn" if flagged else "good"},
              {"label": "Overlap (c-statistic)", "value": f"{auc:.2f}",
-              "sub": f"0.5 = no difference · {outside:.0%} of historical controls outside your trial's range",
+              "sub": f"0.5 = the model cannot tell them apart · {outside:.0%} of historical controls outside your trial's range",
               "tone": "warn" if poor else "plain"}]
     notes = []
+    spread = [r for r in rows if r["variance_ratio"] is not None and math.isfinite(r["variance_ratio"])
+              and not VR_LOW <= r["variance_ratio"] <= VR_HIGH]
+    if len(spread) == 1:
+        notes.append(f"{spread[0]['covariate']} differs in spread: variance ratio {spread[0]['variance_ratio']:.2f} "
+                     f"(historical / your trial).")
+    elif spread:
+        notes.append(f"{len(spread)} covariates differ in spread (variance ratio outside {VR_LOW:g}–{VR_HIGH:g}): "
+                     + ", ".join(r["covariate"] for r in spread) + ".")
     if poor:
         notes.append("Overlap is limited: the covariate-adjusted methods will rely on part of the historical controls only.")
     notes.append("Covariates that were not recorded can differ too; the outcome below shows the total difference.")

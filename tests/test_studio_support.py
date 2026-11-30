@@ -1,5 +1,6 @@
 """Studio dashboard rules (src/dynborrow/app/studio_support.py) and the analyst's decision cut-off in compare-all plans."""
 import json
+import math
 
 import pytest
 
@@ -542,20 +543,67 @@ def test_outcome_check_continuous_by_hand():
 
 
 def test_outcome_check_survival():
+    import math
+
+    from dynborrow.survival import default_t_star, pwe_rmst
     ds, _ = _ds("synthetic_survival_v1")
     oc = S.outcome_check(ds)
-    assert oc["events_control"] == 34 and oc["events_history"] == sum(sum(h["interval_events"]) for h in ds["historical"])
-    assert oc["tiles"][1]["value"] == f"{oc['events_history']} of 470"
-    assert oc["better"] == ("historical" if oc["hazard_ratio"] < 1 else "yours")
-    assert oc["headline"] == f"The historical controls did better than yours: hazard ratio {oc['hazard_ratio']:.2f}."
-    assert any("34 events in your controls" in n for n in oc["notes"])
+    cc = ds["current"]["control"]; hs = ds["historical"]
+    t = default_t_star(ds)[0]
+    br = ds["endpoint"]["time_breaks"]
+    k = len(br) - 1
+    rh = [sum(h["interval_events"][j] for h in hs) for j in range(k)]; eh = [sum(h["interval_exposure"][j] for h in hs) for j in range(k)]
+    rm_c = pwe_rmst(t, [r / e for r, e in zip(cc["interval_events"], cc["interval_exposure"])], br)
+    rm_h = pwe_rmst(t, [r / e for r, e in zip(rh, eh)], br)
+    rm_p = pwe_rmst(t, [(r + a) / (e + b) for r, e, a, b in zip(cc["interval_events"], cc["interval_exposure"], rh, eh)], br)
+    assert (oc["t_star"], oc["rmst_control"], oc["rmst_history"], oc["rmst_full_pooling"]) == pytest.approx((t, rm_c, rm_h, rm_p))
+    assert oc["events_control"] == 34 and oc["events_history"] == sum(rh)
+    assert oc["better"] == "historical" and rm_h > rm_c                 # longer RMST, and longer is better here
+    assert oc["headline"] == f"The historical controls did better than yours: RMST {rm_h - rm_c:.1f} months longer."
+    assert oc["tiles"][1]["sub"] == f"RMST up to {t:.3g} months · {sum(rh)} events in 470 · 3 studies pooled"
+    assert oc["notes"][0] == f"Borrowing as is moves your control RMST toward {rm_p:.1f} months (full pooling), so the treatment would look worse."
+    assert any("34 events in your controls" in n for n in oc["notes"]) and not any("cross" in n for n in oc["notes"])
+    assert math.log(oc["hazard_ratio"]) < 0
     none = json.loads(json.dumps(ds))
     for h in none["historical"]:
         h["interval_events"] = [0] * len(h["interval_events"])
     on = S.outcome_check(none)
-    assert on["hazard_ratio"] is None and on["headline"].startswith("The hazard ratio cannot be estimated")
-    no_n = json.loads(json.dumps(ds)); no_n["historical"][1].pop("n")
-    assert S.outcome_check(no_n)["tiles"][1]["value"].endswith("events")
+    assert on["hazard_ratio"] is None and on["tiles"][2]["value"] == "—" and on["better"] == "historical"   # no events at all
+    no_n = json.loads(json.dumps(ds)); no_n["historical"][1].pop("n")    # a study given without its size
+    assert S.outcome_check(no_n)["tiles"][1]["sub"] == f"RMST up to {t:.3g} months · {sum(rh)} events · 3 studies pooled"
+
+
+def _crossing(ds, cur, hist, breaks=(0, 1, 10), followup=10):
+    x = json.loads(json.dumps(ds))
+    x["endpoint"]["time_breaks"] = list(breaks)
+    for arm in ("treatment", "control"):
+        x["current"][arm].update(interval_events=list(cur[0]), interval_exposure=list(cur[1]), max_followup=followup, n=100,
+                                 events=sum(cur[0]))
+    x["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 100,
+                        "interval_events": list(hist[0]), "interval_exposure": list(hist[1])}]
+    return x
+
+
+def test_survival_direction_follows_rmst_when_hazards_cross():
+    ds, _ = _ds("synthetic_survival_v1")
+    # Codex's example: a common hazard ratio below 1, yet full pooling lowers the control RMST, so the treatment looks better
+    x = _crossing(ds, ([10, 40], [95, 610]), ([30, 10], [85, 580]))
+    oc = S.outcome_check(x)
+    assert oc["hazard_ratio"] < 1 and oc["rmst_history"] < oc["rmst_control"] and oc["rmst_full_pooling"] < oc["rmst_control"]
+    assert oc["better"] == "yours" and oc["headline"].startswith("The historical controls did worse than yours: RMST")
+    assert oc["notes"][0].endswith("so the treatment would look better.")
+    assert "The hazards cross: the hazard ratio and the RMST point different ways." in oc["notes"]
+    # the other crossing: a hazard ratio above 1 (no early events in the history) while full pooling raises the control RMST
+    oy = S.outcome_check(_crossing(ds, ([10, 40], [95, 610]), ([0, 45], [99, 500])))
+    assert oy["hazard_ratio"] > 1 and oy["rmst_full_pooling"] > oy["rmst_control"] and oy["rmst_history"] > oy["rmst_control"]
+    assert oy["better"] == "historical" and oy["notes"][0].endswith("so the treatment would look worse.")
+    assert "The hazards cross: the hazard ratio and the RMST point different ways." in oy["notes"]
+
+
+def test_pwe_hazard_ratio_wide_interval_does_not_overflow():
+    import math
+    hr, lo, hi = S.pwe_hazard_ratio([1, 0], [1, 1e6], [0, 1], [1e6, 1])
+    assert hr == pytest.approx(1.0) and lo == 0.0 and math.isinf(hi)
 
 
 def test_survival_curve_follows_the_interval_hazards():
@@ -610,9 +658,44 @@ def test_covariate_headlines():
     ds, d = _ds("synthetic_pscl_poor_overlap_v1")
     cov = S.covariate_check(ds, d)
     assert cov["headline"] == "The historical controls differ on all 4 covariates, most on x2."
-    assert cov["tiles"][2]["tone"] == "warn" and cov["notes"][0].startswith("Overlap is limited")
+    assert cov["tiles"][2]["tone"] == "warn" and any(n.startswith("Overlap is limited") for n in cov["notes"])
     bal, d2 = _ds("synthetic_pscl_balanced_v1")
     assert S.covariate_check(bal, d2)["headline"] == "The historical controls differ on x3, x1 and x2."
+
+
+def test_covariate_check_negligible_undefined_and_spread(tmp_path):
+    import pandas as pd
+    bal, d = _ds("synthetic_pscl_balanced_v1")
+    one = json.loads(json.dumps(bal)); one["participant_level"]["columns"]["covariates"] = ["x4"]       # |SMD| 0.02
+    cov = S.covariate_check(one, d)
+    assert cov["headline"] == "The historical controls match your trial in the mean of the covariate." and cov["tiles"][0]["tone"] == "good"
+    assert cov["tiles"][2]["sub"].startswith("0.5 = the model cannot tell them apart")
+    # one historical control and constant covariates: no standard deviation, so no SMD (not an infinite one)
+    rows = pd.read_csv(d / bal["participant_level"]["path"])
+    tiny = pd.concat([rows[(rows.source == "current") & (rows.arm == "treatment")].head(2),
+                      rows[(rows.source == "current") & (rows.arm == "control")].head(2),
+                      rows[(rows.source == "historical") & (rows.arm == "control")].head(1)])
+    for c in ("x1", "x2"):
+        tiny[c] = 50.0
+    for c in ("x3", "x4"):
+        tiny[c] = 1
+    tiny.to_csv(tmp_path / bal["participant_level"]["path"], index=False)
+    ct = S.covariate_check(bal, tmp_path)
+    assert all(math.isnan(r["smd"]) for r in ct["rows"]) and ct["flagged"] == []
+    assert ct["headline"] == "The covariate differences cannot be worked out: too few patients in a group."
+    assert ct["tiles"][0]["value"] == "—" and ct["tiles"][1]["value"] == "0 of 4"
+    # spreads: the poor-overlap example shrinks the external spread (x0.6)
+    po, d2 = _ds("synthetic_pscl_poor_overlap_v1")
+    cp = S.covariate_check(po, d2)
+    outside = [r["covariate"] for r in cp["rows"] if r["variance_ratio"] is not None and not 0.5 <= r["variance_ratio"] <= 2]
+    assert outside and any("differ" in n and "spread" in n for n in cp["notes"])
+
+
+def test_love_plot_keeps_names_apart():
+    from dynborrow.app import studio
+    cov = {"rows": [{"covariate": "age<65", "smd": 0.3}, {"covariate": "age>65", "smd": -0.2}, {"covariate": "x&y", "smd": 0.05}]}
+    ys = list(studio.love_fig(cov).data[0].y)
+    assert len(set(ys)) == 3 and "age&lt;65" in ys and "x&amp;y" in ys
 
 
 def test_data_check_figures_build_for_every_example():
