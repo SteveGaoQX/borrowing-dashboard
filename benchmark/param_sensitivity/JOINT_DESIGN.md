@@ -10,7 +10,7 @@ Code: `src/dynborrow/sim/track_s_binary.py` (grids, scenarios, seeds), `scripts/
 bundle and cost estimate), `engines/R/80_simulate.R` (borrowed patients), `joint_summarize.py` (summaries, heat maps,
 certification list), `scripts/certify_calibration.py frontier-specs` (certification bundle).
 
-## Scenarios
+## Scenarios (common-rate family, the default)
 
 | | |
 |---|---|
@@ -22,6 +22,24 @@ certification list), `scripts/certify_calibration.py frontier-specs` (certificat
 | current trial | n_c = 20 or 50 controls, 2 n_c treated; decision: posterior probability of a positive risk difference > 0.975 (test-then-pool: one-sided 0.025) |
 | replicates | 500 per cell in screening |
 | seeds | the screening stream with the calibration bundle's scenario ids and seeds: a setting that both sets hold gives identical results, and every setting of one history sees the same datasets |
+
+### Rare-event family (`--family rare`)
+
+| | |
+|---|---|
+| histories | single1r (1 x 600), homog3r (3 x 200), hetero3r (3 x 200 at p0 x 0.75 / 1 / 1.25), each at p0 = 0.05 and 0.10: six designs (`single1r_p05` .. `hetero3r_p10`), K = 30 histories each, every window and both stress points available |
+| drift | on the log-odds scale: logit(p_c) = logit(anchor) - drift x ln 4. The drift coordinate keeps its points, so the window -0.5 .. +0.5 is an odds ratio of 2 .. 1/2 between the anchor and the current control (G and the stress points +-0.75 likewise) and every summary, selection and certification step reads it unchanged; the specs record the log-odds drift (`drift_log_odds`) |
+| effect | the risk difference that gives 50% power without borrowing at n_c = 50 (n_t = 100) under the 0.975 rule, by the normal approximation for the one-sided unpooled Wald test: 0.0911 at p0 = 0.05 and 0.1158 at p0 = 0.10 (79% power at n_c = 100 by the same approximation); the same risk difference at every drift |
+| units | sd_ref = sqrt(p0 (1 - p0)) (0.218 / 0.300) for the effect (effect_sd = RD / sd_ref: 0.418 / 0.386) and SAM's delta; v = p0 (1 - p0) for the commensurate prior; the power prior's a0 = patients / 600 |
+| domain | every true rate strictly inside (0.005, 0.995): the common family's (0.02, 0.98) would refuse current-control rates of 0.013 that the family is for (an odds ratio of 1/2 from a realised rate of 0.025) |
+| current trial | n_c = 50 or 100, 2 n_c treated |
+
+The common-rate family's constants and functions are unchanged (its bundles are byte-identical); the family is a
+property of each design. At these rates SAMprior clips its alternatives theta_h +- delta to [0.01, 0.99], so the lower
+alternative is clipped for the larger deltas (from 0.2 SD at p0 = 0.05 for most histories, from 0.35 SD at p0 = 0.10),
+and the weight's response to drift is asymmetric there. The robust MAP intercept prior (N(0, 2^2) on the logit scale)
+carries more weight with rare events. The one-parameter ladders (`--calibration`) are set in the common family's units
+and refuse the rare designs.
 
 ## Parameters and what each knob does
 
@@ -39,7 +57,8 @@ how quickly that falls as the drift grows. Some knobs act on both; the table nam
 | Test-then-pool | alpha_test = 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8, 0.9 x test = chi-square, Fisher | fixed: all 300 historical controls when it pools | alpha_test: a larger alpha rejects equality more easily and stops pooling at smaller drifts; Fisher's exact test is more conservative than the chi-square test, so it pools up to larger drifts | ttp_a1: never pools (the test is not used, so alpha 1 is run once); the current-only Wald test | 17 |
 | No borrowing | the 0.975 rule and the trial-only threshold family 0.99 .. 0.88 in steps of 0.005 | none | none | no_borrow | 23 |
 
-221 settings per design. The robust MAP prior is fitted once per history and tau scale before the array runs
+221 settings per design. The 300 historical patients in the table are the common-rate designs'; the rare-event designs
+have 600 (a0 = m / 600, at most alpha_max x 600, and so on). The robust MAP prior is fitted once per history and tau scale before the array runs
 (`prefit_specs.jsonl` holds one spec per history with one setting per scale; `engines/exec/prefit_map.R`), and every
 scenario of that history uses the same MAP prior. Every setting is checked against the method register's parameter schema
 (`MethodRegister.validate_params`) when the bundle is written and in the tests.
@@ -63,10 +82,10 @@ Per method x history x n_c, for every setting:
   zero end).
 - **borrowed patients**: per replicate, `p (1 - p) / Var - 1 - (n_c + 2)`, with p and Var the posterior mean and variance
   of the current control rate. A Beta(a, b) posterior has `p (1 - p) / Var = a + b + 1`, and the no-borrowing posterior
-  Beta(1 + x, 1 + n_c - x) has a + b = n_c + 2, so the value is 0 without borrowing, exactly a0 x 300 for the power prior
+  Beta(1 + x, 1 + n_c - x) has a + b = n_c + 2, so the value is 0 without borrowing, exactly a0 x the historical size for the power prior
   and the size of the Beta with the same mean and variance for mixtures and MCMC posteriors (negative when a conflict
   widens the posterior). Test-then-pool has no posterior; it is read through its Beta-equivalent prior updated with the
-  current data, which gives all or none of the 300. The simulator reports the mean and its Monte Carlo SE per cell
+  current data, which gives all or none of the historical patients. The simulator reports the mean and its Monte Carlo SE per cell
   (`mean_borrowed_patients`); the summary takes it over the reference at the same drift (this removes the commensurate
   model's own offset: its no-external analysis has a flat logit prior, about 2 patients less than Beta(1, 1)). The
   commensurate value comes from 2,000 MCMC draws per fit, so a single replicate carries a Monte Carlo error of about one
@@ -100,7 +119,8 @@ Outputs: `<grid>_joint_settings.csv` (one row per setting, with the parameters a
 `scripts/certify_calibration.py frontier-specs <grid>_joint_frontier.csv --out <job>/specs [--reps 2000] [--eval-reps 2000]
 [--map-cache <map_cache.rds>]` treats the list as the freeze (written before any certification replicate) and builds the
 bundle with the existing `certification_bundle`: the certification seed stream, the null at the 17 points of G (the
-window's drifts and midpoints) and the -0.75 SD stress point where the domain allows it; the evaluation stream, the effect
+window's drifts and midpoints) and the stress points -0.75 and +0.75 where the domain allows them (only -0.75 at a
+control rate of 0.30); the evaluation stream, the effect
 at the 9 window drifts; 2,000 replicates per point by default. no_borrow runs first in every scenario, and a listed
 method's own zero end that is another analysis (commensurate_noext, ttp_a1) runs beside it and is paired in the
 evaluation. A listed robust MAP setting needs the screening run's MAP cache, so its MAP prior is the screened one.
@@ -127,16 +147,26 @@ scenarios (9 null drifts and the power at drift 0) = 200 specs x 221 settings x 
 | total | 221 | 22,100,000 | | 275 |
 
 Plus the MAP prefit: 40 MAP priors (10 histories x 4 tau scales), seconds each. `make_oc_grid.py --joint` writes this
-table for any bundle (`cost_estimate.csv`). Certifying the frontier lists of that run costs at most 20 history x n_c x
-27 scenarios x 2,000 replicates x (8 methods x 8 listed settings + 3) = 72,360,000 fits, about 1,000 engine-hours at the
-same rates; a listed commensurate setting alone is about 50 of them. The real lists are shorter where a frontier has fewer
-than 8 points at or below 0.10.
+table for any bundle (`cost_estimate.csv`).
+
+Rare-event family (`--joint --family rare`): 6 designs x 2 histories x 2 n_c x 10 scenarios = 240 specs x 221 settings x
+500 replicates = 26,520,000 fits, about 334 engine-hours (commensurate 111, discount prior 73, robust MAP 48, SAM 40, NPP
+33, no borrowing 12, test-then-pool 9, power prior 8), plus 48 MAP priors. The ledger has no n_c = 100, so those fits are
+priced at its n_c = 50 rates (the commensurate prior took 9% longer at 50 than at 20, so n_c = 100 may cost somewhat
+more).
+
+Certifying the frontier lists at 2,000 replicates costs at most, with every method listing 8 settings per history and n_c
+(plus no_borrow and the two own zero ends): for the common-rate run, 20 history x n_c x 27 scenarios x 2,000 x 67
+settings = 72,360,000 fits, about 1,000 engine-hours (a listed commensurate setting alone is about 50 of them); for the
+rare-event run, 24 history x n_c x 28 scenarios (both stress points exist there) = 90,048,000 fits, about 1,280. The real
+lists are shorter where a frontier has fewer than 8 points at or below 0.10.
 
 Run (a job folder J on the cluster; the commands of `docs/design/BENCHMARK_TRACK_S_BINARY.md` section 11 with the joint
 bundle):
 
 ```
 python scripts/make_oc_grid.py --joint --out $J/specs                      # 200 specs, prefit_specs.jsonl, cost_estimate.csv
+                                                                          # (--family rare: 240 specs)
 Rscript engines/exec/prefit_map.R --specs $J/specs/prefit_specs.jsonl --out $J/map_cache.rds --report $J/map_priors.json
 # array over $J/specs/specs.jsonl with MAP_CACHE=$J/map_cache.rds, then scripts/collect_oc.py <grid> --host local --remote $J
 python benchmark/param_sensitivity/joint_summarize.py examples/oc_full/<grid>/oc_summary.csv --grid <grid> --out <folder>

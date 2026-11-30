@@ -36,16 +36,17 @@ def test_committed_bank_is_reproducible_and_recorded(banks):
             assert [s["x"] for s in h["studies"]] == [int(rs.binomial(n, p)) for _, n, p in ts.DESIGNS[d]["studies"]]
             assert [(s["study_id"], s["n"]) for s in h["studies"]] == [(sid, n) for sid, n, _ in ts.DESIGNS[d]["studies"]]
             assert h["pooled_rate"] == pytest.approx(sum(s["x"] for s in h["studies"]) / sum(s["n"] for s in h["studies"]))
-        assert b["population_model"]["pooled_rate"] == pytest.approx(0.30)
+        assert b["population_model"]["pooled_rate"] == pytest.approx(ts.p0_of(d))
     assert len({h["seed"] for b in banks.values() for h in b["histories"]}) == len(ts.DESIGNS) * ts.K_BANK
     # the five-study designs: the same 300 patients and the same range of study rates as homog3 / hetero3
     for five, three in (("homog5", "homog3"), ("hetero5", "hetero3")):
         st5, st3 = ts.DESIGNS[five]["studies"], ts.DESIGNS[three]["studies"]
         assert len(st5) == 5 and ts.history_total(five) == ts.history_total(three) == 300
         assert (min(p for *_, p in st5), max(p for *_, p in st5)) == (min(p for *_, p in st3), max(p for *_, p in st3))
-    assert list(ts.DESIGNS)[:3] == list(ts.CALIBRATION_DESIGNS) and set(ts.JOINT_DESIGNS) == set(ts.DESIGNS)
+    assert list(ts.DESIGNS)[:3] == list(ts.CALIBRATION_DESIGNS) and set(ts.JOINT_DESIGNS) | set(ts.RARE_DESIGNS) == set(ts.DESIGNS)
+    assert {ts.family_of(d) for d in ts.JOINT_DESIGNS} == {"common"} and {ts.family_of(d) for d in ts.RARE_DESIGNS} == {"rare"}
     # a history whose window leaves the domain is counted, never redrawn (hetero3_k20, pooled rate 0.247, in the committed bank)
-    un = {d: b["summary"]["conditional_window_unavailable"] for d, b in banks.items()}
+    un = {d: b["summary"]["conditional_window_unavailable"] for d, b in banks.items() if ts.family_of(d) == "common"}
     for d, ids in un.items():
         for hid in ids:
             h = next(x for x in banks[d]["histories"] if x["history_id"] == hid)
@@ -342,14 +343,14 @@ def test_joint_configurations_ids_parameters_and_register():
     assert ids[0] == "no_borrow" and len(ids) == len(set(ids)) == 221
     reg = MethodRegister()
     cal = ts.configurations_by_id()
-    for d in ts.JOINT_DESIGNS:
+    for d in ts.JOINT_DESIGNS + ts.RARE_DESIGNS:
         cs = ts.joint_configurations(d)
         assert [c["config_id"] for c in cs] == ids
         for c in cs:
             reg.validate_params(c["method_id"], c["params"])                          # every setting is a valid plan parameter set
             method, p = ts.joint_parameters(c["config_id"])                            # the id reads back to its values
             assert method == c["method_id"] and ts.joint_config(c["config_id"], d) == c
-            if c["config_id"] in cal:                                                  # an id both sets hold is the same setting
+            if c["config_id"] in cal and d in ts.JOINT_DESIGNS:                        # an id both sets hold is the same setting
                 assert cal[c["config_id"]] == c
     by = {}
     for c in ts.joint_configurations("hetero5"):
@@ -453,3 +454,63 @@ def test_certification_bundle_resolves_joint_settings(banks):
     with pytest.raises(KeyError):                                                    # ladder ids are not resolved as joint ones
         ts.certification_bundle({"hetero5": banks["hetero5"]}, {("hetero5_k01", 20): {"configs": ["pp_a0_0.1"]}}, "conditional", 10, 10,
                                 resolve=ts.resolve_joint_config)
+
+
+def test_rare_event_family(banks, tmp_path, monkeypatch):
+    """Control rates 0.05 / 0.10: drift on the log-odds scale (the window = odds ratio 2 .. 1/2), the 50%-power effect,
+    the family's own domain and units; the common family's functions and constants unchanged."""
+    from statistics import NormalDist
+    d = "hetero3r_p05"
+    assert ts.DESIGN_INDEX[d] >= ts.ORIGINAL_LAYOUT_DESIGNS and ts.p0_of(d) == 0.05 and ts.history_total(d) == 600
+    assert [p for *_, p in ts.DESIGNS[d]["studies"]] == pytest.approx([0.0375, 0.05, 0.0625])
+    assert ts.sd_ref_of(d) == pytest.approx(np.sqrt(0.05 * 0.95)) and ts.variance_unit_of(d) == pytest.approx(0.0475)
+    # drift: logit(p_c) = logit(anchor) - drift ln 4, so +-0.5 is an odds ratio of 1/2 and 2
+    odds = lambda p: p / (1 - p)
+    for drift, ratio in ((0.5, 0.5), (-0.5, 2.0), (0.25, 2 ** -0.5)):
+        r = ts.true_rates(d, 0.06, drift, 0.0)
+        assert odds(r["current control"]) / odds(0.06) == pytest.approx(ratio)
+    # effect: 50% power for the one-sided Wald test without borrowing at n_c 50, n_t 100 (normal approximation)
+    z = NormalDist().inv_cdf(0.975)
+    for design, p0 in (("single1r_p05", 0.05), ("homog3r_p10", 0.10)):
+        rd = ts.effect_sd_of(design) * ts.sd_ref_of(design)
+        assert rd == pytest.approx(ts.rare_effect_rd(p0)) and rd == pytest.approx(z * np.sqrt((p0 + rd) * (1 - p0 - rd) / 100 + p0 * (1 - p0) / 50), rel=1e-9)
+        r = ts.true_rates(design, p0, -0.375, ts.effect_sd_of(design))
+        assert r["current treatment"] - r["current control"] == pytest.approx(rd)        # the same risk difference at every drift
+    assert ts.rare_effect_rd(0.05) == pytest.approx(0.0911, abs=1e-4) and ts.rare_effect_rd(0.10) == pytest.approx(0.1158, abs=1e-4)
+    # the family's own domain; the common default is unchanged
+    low = ts.true_rates(d, 0.025, 0.5, 0.0)
+    assert ts.refusal(low) is not None and ts.refusal(low, ts.domain_of(d)) is None and ts.domain_of("homog3") == ts.DOMAIN
+    assert all(not b["summary"]["conditional_window_unavailable"] for x, b in banks.items() if ts.family_of(x) == "rare")
+    # joint grids in the family's units: SAM delta x sqrt(p0 (1 - p0)), commensurate v = p0 (1 - p0), power prior over 600
+    c = {x["config_id"]: x for x in ts.joint_configurations(d)}
+    assert c["sam_d0.2sd_q0.3"]["params"]["delta"] == round(0.2 * np.sqrt(0.0475), 6)
+    tp = c["commensurate_T10_g3"]["params"]["tau_prior"]
+    assert tp["shape"] / tp["rate"] == pytest.approx(10 * 0.0475) and c["pp_m30"]["params"]["a0"] == pytest.approx(0.05)
+    # the screening bundle: n_c 50 and 100, the extended seed layout, the log-odds drift recorded
+    specs, refused, prefit = ts.joint_screening_bundle({d: banks[d]}, 2, "conditional", None, 500)
+    assert refused == [] and len(specs) == 2 * 2 * 10 and len(prefit) == 2 and {s["n_control"] for s in specs} == {50, 100}
+    assert all(s["n_treatment"] == 2 * s["n_control"] and s["seed"] == ts.spec_seed("screen", d, s["design"]["bank"]["k"]) for s in specs)
+    w = next(s for s in specs if s["design"]["hist_shift_sd"] == -0.5 and s["design"]["effect_sd"] == 0)
+    assert w["design"]["family"] == "rare" and w["design"]["drift_log_odds"] == pytest.approx(-np.log(2))
+    assert odds(w["p_control"]) / odds(w["design"]["anchor_rate"]) == pytest.approx(2.0, rel=1e-6)
+    pw = next(s for s in specs if s["design"]["role"] == "power")
+    assert pw["p_treatment"] - pw["p_control"] == pytest.approx(ts.rare_effect_rd(0.05), abs=1e-9) and pw["design"]["effect_rd"] == pytest.approx(ts.rare_effect_rd(0.05))
+    rep = ts.joint_screening_bundle({d: banks[d]}, 1, "repeated", None, 10)[0][0]
+    assert rep["design"]["anchor"] == "population pooled control rate of the design (0.05)" and rep["design"]["anchor_rate"] == pytest.approx(0.05)
+    # certification: both stress points exist at these rates, the family's effect in the evaluation
+    cert, ref = ts.certification_bundle({d: banks[d]}, {(f"{d}_k01", 50): {"configs": ["sam_d0.2sd_q0.3"]}}, "conditional", 100, 100,
+                                        resolve=ts.resolve_joint_config)
+    assert ref == [] and sorted(s["design"]["hist_shift_sd"] for s in cert if s["design"]["role"] == "stress") == [-0.75, 0.75]
+    assert {round(s["design"]["effect_sd"], 9) for s in cert if s["design"]["stage"] == "evaluate"} == {round(ts.effect_sd_of(d), 9)}
+    # the one-parameter ladders are set in the common family's units: refused for a rare design
+    with pytest.raises(SystemExit, match="common-rate family"):
+        ts.screening_bundle({d: banks[d]}, 1, "conditional", (50,), 10)
+    grid = _script("make_oc_grid")
+    out = tmp_path / "rare"
+    monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--family", "rare", "--out", str(out)])
+    grid.main()
+    cost = pd.read_csv(out / "cost_estimate.csv")
+    assert cost.fits.sum() == 6 * 2 * 2 * 10 * 221 * 500 and set(cost.n_control) == {50, 100} and set(cost.ledger_n_control) == {50}
+    monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--calibration", "--designs", "homog3r_p10", "--out", str(out)])
+    with pytest.raises(SystemExit, match="common-rate family"):
+        grid.main()

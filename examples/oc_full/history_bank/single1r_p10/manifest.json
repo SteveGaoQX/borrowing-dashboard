@@ -1,0 +1,1041 @@
+{
+ "design": "single1r_p10",
+ "label": "1 study x 600 at 0.10",
+ "K": 30,
+ "population_model": {
+  "studies": [
+   {
+    "study_id": "H1",
+    "n": 600,
+    "p": 0.1
+   }
+  ],
+  "pooled_rate": 0.1,
+  "description": "each study's count x_j ~ Binomial(n_j, p_j) independently, with the study rates p_j fixed by the design (no random study effect); the population pooled control rate is sum n_j p_j / sum n_j = p0"
+ },
+ "generator": {
+  "rng": "numpy.random.RandomState (legacy Mersenne Twister; its stream is frozen by numpy's compatibility policy, NEP 19)",
+  "seed_rule": "seed of history k = 31000000 + 1000 x 8 + k",
+  "draw_order": "one binomial draw per study, in study order"
+ },
+ "drift": {
+  "family": "rare",
+  "scale": "log-odds",
+  "unit_log_odds": 1.3862943611198906,
+  "rule": "logit(current control rate) = logit(anchor) - drift x ln 4: the window -0.5 .. +0.5 is an odds ratio of 2 .. 1/2",
+  "sd_reference": 0.30000000000000004,
+  "sd_reference_rule": "sqrt(p0 (1 - p0)) at the population control rate: the unit of the effect and of SAM's delta",
+  "effect_rd": 0.11582812501225029,
+  "effect_rule": "50% power without borrowing at n_c 50, n_t 100, 0.975 rule, normal approximation",
+  "domain": [
+   0.005,
+   0.995
+  ],
+  "domain_rule": "every true rate of a scenario (current control, current treatment, each historical study's population rate) strictly inside the domain; a scenario outside it is refused, never clipped",
+  "anchors": {
+   "conditional": "realized pooled rate of the history (sum x / sum n)",
+   "repeated": "population pooled control rate of the design (0.1)"
+  }
+ },
+ "summary": {
+  "pooled_rate_min": 0.0766666667,
+  "pooled_rate_median": 0.0983333333,
+  "pooled_rate_max": 0.125,
+  "conditional_window_unavailable": [],
+  "repeated_window_unavailable": [],
+  "note": "a history whose window is unavailable is counted and reported, never redrawn: redrawing would change the history distribution"
+ },
+ "histories": [
+  {
+   "k": 1,
+   "history_id": "single1r_p10_k01",
+   "seed": 31008001,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 48
+    }
+   ],
+   "pooled_rate": 0.08,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.08,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 2,
+   "history_id": "single1r_p10_k02",
+   "seed": 31008002,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 59
+    }
+   ],
+   "pooled_rate": 0.0983333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0983333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 3,
+   "history_id": "single1r_p10_k03",
+   "seed": 31008003,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 75
+    }
+   ],
+   "pooled_rate": 0.125,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.125,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 4,
+   "history_id": "single1r_p10_k04",
+   "seed": 31008004,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 62
+    }
+   ],
+   "pooled_rate": 0.1033333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1033333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 5,
+   "history_id": "single1r_p10_k05",
+   "seed": 31008005,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 62
+    }
+   ],
+   "pooled_rate": 0.1033333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1033333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 6,
+   "history_id": "single1r_p10_k06",
+   "seed": 31008006,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 62
+    }
+   ],
+   "pooled_rate": 0.1033333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1033333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 7,
+   "history_id": "single1r_p10_k07",
+   "seed": 31008007,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 56
+    }
+   ],
+   "pooled_rate": 0.0933333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0933333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 8,
+   "history_id": "single1r_p10_k08",
+   "seed": 31008008,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 47
+    }
+   ],
+   "pooled_rate": 0.0783333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0783333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 9,
+   "history_id": "single1r_p10_k09",
+   "seed": 31008009,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 66
+    }
+   ],
+   "pooled_rate": 0.11,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.11,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 10,
+   "history_id": "single1r_p10_k10",
+   "seed": 31008010,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 60
+    }
+   ],
+   "pooled_rate": 0.1,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 11,
+   "history_id": "single1r_p10_k11",
+   "seed": 31008011,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 68
+    }
+   ],
+   "pooled_rate": 0.1133333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1133333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 12,
+   "history_id": "single1r_p10_k12",
+   "seed": 31008012,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 59
+    }
+   ],
+   "pooled_rate": 0.0983333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0983333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 13,
+   "history_id": "single1r_p10_k13",
+   "seed": 31008013,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 52
+    }
+   ],
+   "pooled_rate": 0.0866666667,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0866666667,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 14,
+   "history_id": "single1r_p10_k14",
+   "seed": 31008014,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 55
+    }
+   ],
+   "pooled_rate": 0.0916666667,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0916666667,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 15,
+   "history_id": "single1r_p10_k15",
+   "seed": 31008015,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 53
+    }
+   ],
+   "pooled_rate": 0.0883333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0883333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 16,
+   "history_id": "single1r_p10_k16",
+   "seed": 31008016,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 58
+    }
+   ],
+   "pooled_rate": 0.0966666667,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0966666667,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 17,
+   "history_id": "single1r_p10_k17",
+   "seed": 31008017,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 64
+    }
+   ],
+   "pooled_rate": 0.1066666667,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1066666667,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 18,
+   "history_id": "single1r_p10_k18",
+   "seed": 31008018,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 46
+    }
+   ],
+   "pooled_rate": 0.0766666667,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0766666667,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 19,
+   "history_id": "single1r_p10_k19",
+   "seed": 31008019,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 56
+    }
+   ],
+   "pooled_rate": 0.0933333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0933333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 20,
+   "history_id": "single1r_p10_k20",
+   "seed": 31008020,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 67
+    }
+   ],
+   "pooled_rate": 0.1116666667,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1116666667,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 21,
+   "history_id": "single1r_p10_k21",
+   "seed": 31008021,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 60
+    }
+   ],
+   "pooled_rate": 0.1,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 22,
+   "history_id": "single1r_p10_k22",
+   "seed": 31008022,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 55
+    }
+   ],
+   "pooled_rate": 0.0916666667,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0916666667,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 23,
+   "history_id": "single1r_p10_k23",
+   "seed": 31008023,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 48
+    }
+   ],
+   "pooled_rate": 0.08,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.08,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 24,
+   "history_id": "single1r_p10_k24",
+   "seed": 31008024,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 60
+    }
+   ],
+   "pooled_rate": 0.1,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 25,
+   "history_id": "single1r_p10_k25",
+   "seed": 31008025,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 64
+    }
+   ],
+   "pooled_rate": 0.1066666667,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1066666667,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 26,
+   "history_id": "single1r_p10_k26",
+   "seed": 31008026,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 69
+    }
+   ],
+   "pooled_rate": 0.115,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.115,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 27,
+   "history_id": "single1r_p10_k27",
+   "seed": 31008027,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 65
+    }
+   ],
+   "pooled_rate": 0.1083333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.1083333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 28,
+   "history_id": "single1r_p10_k28",
+   "seed": 31008028,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 54
+    }
+   ],
+   "pooled_rate": 0.09,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.09,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 29,
+   "history_id": "single1r_p10_k29",
+   "seed": 31008029,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 53
+    }
+   ],
+   "pooled_rate": 0.0883333333,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.0883333333,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  },
+  {
+   "k": 30,
+   "history_id": "single1r_p10_k30",
+   "seed": 31008030,
+   "studies": [
+    {
+     "study_id": "H1",
+     "n": 600,
+     "x": 57
+    }
+   ],
+   "pooled_rate": 0.095,
+   "experiments": {
+    "conditional": {
+     "anchor_rate": 0.095,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    },
+    "repeated": {
+     "anchor_rate": 0.1,
+     "window_available": true,
+     "refused": [],
+     "stress_points": {
+      "-0.75": "available",
+      "+0.75": "available"
+     }
+    }
+   }
+  }
+ ],
+ "created_by": "scripts/make_history_bank.py"
+}

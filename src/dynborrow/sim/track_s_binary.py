@@ -26,6 +26,7 @@ import json
 import math
 import re
 from pathlib import Path
+from statistics import NormalDist
 
 import numpy as np
 
@@ -52,12 +53,26 @@ DESIGNS = {
                "studies": tuple((f"H{j}", 60, 0.30) for j in range(1, 6))},
     "hetero5": {"label": "5 studies x 60 at fixed study rates 0.25 / 0.275 / 0.30 / 0.325 / 0.35 (hetero3's range in five studies)",
                 "studies": (("H1", 60, 0.25), ("H2", 60, 0.275), ("H3", 60, 0.30), ("H4", 60, 0.325), ("H5", 60, 0.35))},
+    # the rare-event family (family "rare", population control rate p0): 600 historical patients at p0 = 0.05 or 0.10
+    "single1r_p05": {"label": "1 study x 600 at 0.05", "studies": (("H1", 600, 0.05),), "family": "rare", "p0": 0.05},
+    "homog3r_p05": {"label": "3 studies x 200 at the same rate 0.05", "studies": (("H1", 200, 0.05), ("H2", 200, 0.05), ("H3", 200, 0.05)),
+                    "family": "rare", "p0": 0.05},
+    "hetero3r_p05": {"label": "3 studies x 200 at fixed study rates 0.0375 / 0.05 / 0.0625 (0.05 x 0.75, 1, 1.25)",
+                     "studies": (("H1", 200, 0.0375), ("H2", 200, 0.05), ("H3", 200, 0.0625)), "family": "rare", "p0": 0.05},
+    "single1r_p10": {"label": "1 study x 600 at 0.10", "studies": (("H1", 600, 0.10),), "family": "rare", "p0": 0.10},
+    "homog3r_p10": {"label": "3 studies x 200 at the same rate 0.10", "studies": (("H1", 200, 0.10), ("H2", 200, 0.10), ("H3", 200, 0.10)),
+                    "family": "rare", "p0": 0.10},
+    "hetero3r_p10": {"label": "3 studies x 200 at fixed study rates 0.075 / 0.10 / 0.125 (0.10 x 0.75, 1, 1.25)",
+                     "studies": (("H1", 200, 0.075), ("H2", 200, 0.10), ("H3", 200, 0.125)), "family": "rare", "p0": 0.10},
 }
 DESIGN_INDEX = {name: i for i, name in enumerate(DESIGNS)}
 CALIBRATION_DESIGNS = ("homog3", "hetero3", "single1")      # the one-parameter ladders' default designs (the pilot's)
-JOINT_DESIGNS = ("homog3", "hetero3", "single1", "homog5", "hetero5")   # the joint grids' default designs
+JOINT_DESIGNS = ("homog3", "hetero3", "single1", "homog5", "hetero5")   # the joint grids' default designs (common-rate family)
+RARE_DESIGNS = ("single1r_p05", "homog3r_p05", "hetero3r_p05", "single1r_p10", "homog3r_p10", "hetero3r_p10")
 POPULATION_MODEL = ("each study's count x_j ~ Binomial(n_j, p_j) independently, with the study rates p_j fixed by the design "
                     "(no random study effect); the population pooled control rate is sum n_j p_j / sum n_j = 0.30 in every design")
+RARE_POPULATION_MODEL = ("each study's count x_j ~ Binomial(n_j, p_j) independently, with the study rates p_j fixed by the design "
+                         "(no random study effect); the population pooled control rate is sum n_j p_j / sum n_j = p0")
 BANK_SEED_BASE = 31_000_000                     # history k of design d: numpy RandomState(BANK_SEED_BASE + 1000 d + k)
 BANK_RNG = "numpy.random.RandomState (legacy Mersenne Twister; its stream is frozen by numpy's compatibility policy, NEP 19)"
 BANK_DIR = Path("examples") / "oc_full" / "history_bank"
@@ -69,6 +84,77 @@ G_DRIFTS = tuple(k / 16 for k in range(-8, 9))              # certification acce
 STRESS_DRIFTS = (-0.75, 0.75)                               # out-of-window stress points, reported but outside pass / fail
 EXPERIMENTS = {"conditional": "realized pooled rate of the history (sum x / sum n)",
                "repeated": "population pooled control rate of the design (0.30)"}
+
+# ---- the rare-event family ------------------------------------------------------------------------------------------
+# Designs with "family": "rare" (the others are the common-rate family above, whose constants and functions are
+# unchanged). Drift on the log-odds scale, logit(p_c) = logit(anchor) - drift x ln 4, so the drift coordinate every
+# tool reads keeps its points: the window -0.5 .. +0.5 is an odds ratio of 2 .. 1/2 between the anchor and the current
+# control (G and the stress points as in the common family). Effect: the risk difference that gives 50% power without
+# borrowing at n_c = 50 (n_t = 100) under the 0.975 rule, by the normal approximation (unpooled Wald), the same at
+# every drift. sd_ref = sqrt(p0 (1 - p0)) is the unit of the effect (effect_sd = RD / sd_ref) and of SAM's delta, and
+# v = p0 (1 - p0) is the commensurate prior's. The declared domain is (0.005, 0.995): (0.02, 0.98) would refuse
+# current-control rates the family is for (0.013 at an odds ratio of 1/2 from a realised rate of 0.025).
+RARE_DRIFT_UNIT = math.log(4)
+RARE_DOMAIN = (0.005, 0.995)
+RARE_N_CONTROL = (50, 100)
+RARE_POWER_N = (50, 100)                        # (n_c, n_t) at which the effect gives 50% power without borrowing
+
+
+def family_of(design: str) -> str:
+    return DESIGNS[design].get("family", "common")
+
+
+def p0_of(design: str) -> float:
+    """The family's population control rate: P_POP for the common family, the design's p0 for the rare one."""
+    return DESIGNS[design]["p0"] if family_of(design) == "rare" else P_POP
+
+
+def sd_ref_of(design: str) -> float:
+    return math.sqrt(p0_of(design) * (1 - p0_of(design))) if family_of(design) == "rare" else SD_REF
+
+
+def variance_unit_of(design: str) -> float:
+    """v = p0 (1 - p0): one current-control patient's information on the logit scale (the commensurate prior's unit)."""
+    return p0_of(design) * (1 - p0_of(design)) if family_of(design) == "rare" else P_POP * (1 - P_POP)
+
+
+def domain_of(design: str) -> tuple:
+    return RARE_DOMAIN if family_of(design) == "rare" else DOMAIN
+
+
+def n_control_of(design: str) -> tuple:
+    return RARE_N_CONTROL if family_of(design) == "rare" else N_CONTROL
+
+
+def rare_effect_rd(p0: float, n_c: int = RARE_POWER_N[0], n_t: int = RARE_POWER_N[1], probability: float = 0.975) -> float:
+    """The risk difference d with d = z sqrt((p0 + d)(1 - p0 - d) / n_t + p0 (1 - p0) / n_c), z the 0.975 normal quantile:
+    50% power for the one-sided Wald test without borrowing (normal approximation), by bisection."""
+    z = NormalDist().inv_cdf(probability)
+    f = lambda d: d - z * math.sqrt((p0 + d) * (1 - p0 - d) / n_t + p0 * (1 - p0) / n_c)
+    lo, hi = 1e-12, 1 - p0 - 1e-12
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if f(mid) < 0 else (lo, mid)
+    return (lo + hi) / 2
+
+
+def effect_sd_of(design: str) -> float:
+    """The power scenarios' effect in sd_ref units: EFFECT_SD (common), the 50%-power risk difference / sd_ref (rare)."""
+    return rare_effect_rd(p0_of(design)) / sd_ref_of(design) if family_of(design) == "rare" else EFFECT_SD
+
+
+def anchor_text(design: str, experiment: str) -> str:
+    if family_of(design) == "rare" and experiment == "repeated":
+        return f"population pooled control rate of the design ({p0_of(design):g})"
+    return EXPERIMENTS[experiment]
+
+
+def _logit(p: float) -> float:
+    return math.log(p / (1 - p)) if 0 < p < 1 else math.nan
+
+
+def _expit(x: float) -> float:
+    return 1 / (1 + math.exp(-x)) if math.isfinite(x) else math.nan
 
 # ---- seed streams --------------------------------------------------------------------------------------------------
 # simulate.R: replicate i (1-based) of a spec with seed s draws its data with seed s * 1000 + i and runs the engines with
@@ -181,9 +267,10 @@ def resolve_config(config_id: str) -> dict:
 # Every tuning parameter of a method moved jointly with the others, beside the one-parameter ladders above (which stay as
 # they are). A configuration id names its parameter values, so joint_parameters() reads them back and joint_config()
 # rebuilds the configuration from the id alone (with the design for the power prior, whose a0 is a patient count over the
-# design's total historical size). Units as in the ladders: SAM delta in multiples of SD_REF on the risk scale,
-# commensurate tau ~ Gamma(shape, shape / (T v)), v = P_POP (1 - P_POP), so the prior mean stays T current-control
-# patients' worth of logit-scale precision whatever the shape.
+# design's total historical size). Units as in the ladders: SAM delta in multiples of the design's sd_ref on the risk
+# scale (SD_REF; sqrt(p0 (1 - p0)) for the rare-event family), commensurate tau ~ Gamma(shape, shape / (T v)) with v =
+# p (1 - p) at the family's control rate, so the prior mean stays T current-control patients' worth of logit-scale
+# precision whatever the shape.
 JOINT_GRID = {
     "PP_FIXED": {"borrowed_patients": (0, 1, 2, 3, 5, 8, 12, 20, 30, 50)},
     "NPP": {"a0_mean": (0.02, 0.05, 0.1, 0.2, 0.5), "a0_concentration": (2, 10, 50, 250)},
@@ -250,7 +337,7 @@ def joint_parameters(config_id: str) -> tuple:
 def joint_config(config_id: str, design: str) -> dict:
     """The configuration a joint id names, for this design (the power prior's a0 = patients / the design's total n)."""
     method, p = joint_parameters(config_id)
-    v = P_POP * (1 - P_POP)
+    v = variance_unit_of(design)
     if method == "NO_BORROW":
         return _cfg(config_id, method, {}, None if config_id == "no_borrow" else p["threshold"])
     if method == "PP_FIXED":
@@ -262,7 +349,8 @@ def joint_config(config_id: str, design: str) -> dict:
         return _cfg(config_id, method, {"robust_weight": 1 if config_id == "rmap_w1" else p["robust_weight"],
                                         "tau_prior": {"dist": "HalfNormal", "scale": p["tau_scale"]}})
     if method == "SAM":
-        return _cfg(config_id, method, {"delta": round(p["delta_sd"] * SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": p["prior_odds"]})
+        return _cfg(config_id, method, {"delta": round(p["delta_sd"] * sd_ref_of(design), 6), "informative_prior": "pooled_beta",
+                                        "prior_odds": p["prior_odds"]})
     if method == "DISCOUNT_PRIOR":
         if config_id == "discount_amax0":
             return _cfg(config_id, method, {"discount_function": "weibull", "alpha_max": 0})
@@ -342,29 +430,36 @@ def anchor_rate(design: str, history: dict, experiment: str) -> float:
 
 def true_rates(design: str, anchor: float, drift: float, effect_sd: float) -> dict:
     """Every true rate of a scenario: history better than the current control by `drift` SDs (positive = the history's
-    rate is higher, as the treatment's benefit is a higher rate; negative drift favours the treatment)."""
+    rate is higher, as the treatment's benefit is a higher rate; negative drift favours the treatment). Rare-event
+    designs: by drift x ln 4 on the log-odds scale, the effect in units of their own sd_ref."""
+    if family_of(design) == "rare":
+        p_c = _expit(_logit(anchor) - drift * RARE_DRIFT_UNIT)
+        rates = {"current control": p_c, "current treatment": p_c + effect_sd * sd_ref_of(design)}
+        rates.update({f"historical population {sid}": p for sid, _, p in DESIGNS[design]["studies"]})
+        return rates
     p_c = anchor - drift * SD_REF
     rates = {"current control": p_c, "current treatment": p_c + effect_sd * SD_REF}
     rates.update({f"historical population {sid}": p for sid, _, p in DESIGNS[design]["studies"]})
     return rates
 
 
-def refusal(rates: dict) -> str | None:
+def refusal(rates: dict, domain: tuple = DOMAIN) -> str | None:
     """None if every rate lies inside the declared domain; otherwise why the scenario is refused: an invalid probability
-    (outside (0, 1)) or a valid one outside the declared domain (a design restriction, stated as such)."""
+    (outside (0, 1)) or a valid one outside the declared domain (a design restriction, stated as such). The rare-event
+    family passes its own domain (domain_of)."""
     for name, p in rates.items():
         if not 0 < p < 1:
             return f"invalid probability: {name} = {p:.4f}"
     for name, p in rates.items():
-        if not DOMAIN[0] < p < DOMAIN[1]:
-            return f"outside the declared domain {DOMAIN}: {name} = {p:.4f}"
+        if not domain[0] < p < domain[1]:
+            return f"outside the declared domain {domain}: {name} = {p:.4f}"
     return None
 
 
-def protocol_points() -> list:
-    """(drift, effect_sd, role) of every scenario the protocol runs for one history and n_c: screening (window drifts
-    under the null, power at drift 0), certification (G under the null), evaluation (power at the window drifts)."""
-    pts = {(d, 0.0) for d in WINDOW_DRIFTS + G_DRIFTS} | {(d, EFFECT_SD) for d in WINDOW_DRIFTS}
+def protocol_points(effect_sd: float = EFFECT_SD) -> list:
+    """(drift, effect_sd) of every scenario the protocol runs for one history and n_c: screening (window drifts under the
+    null, power at drift 0), certification (G under the null), evaluation (power at the window drifts)."""
+    pts = {(d, 0.0) for d in WINDOW_DRIFTS + G_DRIFTS} | {(d, effect_sd) for d in WINDOW_DRIFTS}
     return sorted(pts)
 
 
@@ -372,13 +467,13 @@ def window_status(design: str, history: dict, experiment: str) -> dict:
     """Is the protocol's whole window inside the domain for this history (all-or-nothing), and which stress points are?"""
     anchor = anchor_rate(design, history, experiment)
     refused = []
-    for d, e in protocol_points():
-        why = refusal(true_rates(design, anchor, d, e))
+    for d, e in protocol_points(effect_sd_of(design)):
+        why = refusal(true_rates(design, anchor, d, e), domain_of(design))
         if why:
             refused.append({"drift_sd": d, "effect_sd": e, "reason": why})
     stress = {}
     for d in STRESS_DRIFTS:
-        why = refusal(true_rates(design, anchor, d, 0.0))
+        why = refusal(true_rates(design, anchor, d, 0.0), domain_of(design))
         stress[f"{d:+g}"] = "available" if why is None else why
     return {"anchor_rate": round(anchor, 10), "window_available": not refused, "refused": refused, "stress_points": stress}
 
@@ -392,15 +487,23 @@ def bank_manifest(design: str, k_total: int = K_BANK) -> dict:
         hs.append(h)
     unavailable = {exp: [h["history_id"] for h in hs if not h["experiments"][exp]["window_available"]] for exp in EXPERIMENTS}
     rates = [h["pooled_rate"] for h in hs]
+    domain_rule = ("every true rate of a scenario (current control, current treatment, each historical study's population rate) "
+                   "strictly inside the domain; a scenario outside it is refused, never clipped")
+    rare = family_of(design) == "rare"
+    drift = {"sd_reference": SD_REF, "sd_reference_rule": SD_REF_RULE, "domain": list(DOMAIN), "domain_rule": domain_rule, "anchors": EXPERIMENTS}
+    if rare:
+        drift = {"family": "rare", "scale": "log-odds", "unit_log_odds": RARE_DRIFT_UNIT,
+                 "rule": "logit(current control rate) = logit(anchor) - drift x ln 4: the window -0.5 .. +0.5 is an odds ratio of 2 .. 1/2",
+                 "sd_reference": sd_ref_of(design), "sd_reference_rule": "sqrt(p0 (1 - p0)) at the population control rate: the unit of the effect and of SAM's delta",
+                 "effect_rd": rare_effect_rd(p0_of(design)), "effect_rule": "50% power without borrowing at n_c 50, n_t 100, 0.975 rule, normal approximation",
+                 "domain": list(RARE_DOMAIN), "domain_rule": domain_rule, "anchors": {e: anchor_text(design, e) for e in EXPERIMENTS}}
     return {
         "design": design, "label": DESIGNS[design]["label"], "K": k_total,
         "population_model": {"studies": [{"study_id": s, "n": n, "p": p} for s, n, p in DESIGNS[design]["studies"]],
-                             "pooled_rate": population_rate(design), "description": POPULATION_MODEL},
+                             "pooled_rate": population_rate(design), "description": RARE_POPULATION_MODEL if rare else POPULATION_MODEL},
         "generator": {"rng": BANK_RNG, "seed_rule": f"seed of history k = {BANK_SEED_BASE} + 1000 x {DESIGN_INDEX[design]} + k",
                       "draw_order": "one binomial draw per study, in study order"},
-        "drift": {"sd_reference": SD_REF, "sd_reference_rule": SD_REF_RULE, "domain": list(DOMAIN),
-                  "domain_rule": "every true rate of a scenario (current control, current treatment, each historical study's population rate) strictly inside the domain; a scenario outside it is refused, never clipped",
-                  "anchors": EXPERIMENTS},
+        "drift": drift,
         "summary": {"pooled_rate_min": min(rates), "pooled_rate_median": float(np.median(rates)), "pooled_rate_max": max(rates),
                     "conditional_window_unavailable": unavailable["conditional"], "repeated_window_unavailable": unavailable["repeated"],
                     "note": "a history whose window is unavailable is counted and reported, never redrawn: redrawing would change the history distribution"},
@@ -432,7 +535,7 @@ def scenario_spec(design: str, history: dict, experiment: str, n_c: int, drift: 
         raise ValueError(f"reps must lie in 1..{max_reps(design)} (the seed streams are disjoint up to that many replicates)")
     anchor = anchor_rate(design, history, experiment)
     rates = true_rates(design, anchor, drift, effect_sd)
-    why = refusal(rates)
+    why = refusal(rates, domain_of(design))
     if why:
         raise ValueError(f"{history['history_id']} drift {drift:+g} effect {effect_sd:g}: {why}")
     p_c, p_t = rates["current control"], rates["current treatment"]
@@ -442,9 +545,9 @@ def scenario_spec(design: str, history: dict, experiment: str, n_c: int, drift: 
         "endpoint": {"type": "binary", "name": "response"}, "history_mode": "fixed",
         "n_treatment": 2 * n_c, "n_control": n_c, "p_treatment": round(p_t, 10), "p_control": round(p_c, 10),
         "historical": [dict(s) for s in history["studies"]],
-        "design": {"track": "S", "stage": stage, "role": role, "experiment": experiment, "anchor": EXPERIMENTS[experiment],
+        "design": {"track": "S", "stage": stage, "role": role, "experiment": experiment, "anchor": anchor_text(design, experiment),
                    "anchor_rate": round(anchor, 10), "population_rate": population_rate(design),
-                   "realized_rate": round(realized_rate(history), 10), "sd_reference": SD_REF, "hist_shift_sd": drift, "effect_sd": effect_sd,
+                   "realized_rate": round(realized_rate(history), 10), "sd_reference": sd_ref_of(design), "hist_shift_sd": drift, "effect_sd": effect_sd,
                    "bank": {"design": design, "k": history["k"], "history_id": history["history_id"], "history_seed": history["seed"],
                             "manifest": str(BANK_DIR / design / "manifest.json")},
                    "note": "hist_shift_sd: the anchor's rate exceeds the true current-control rate by this many SD_REF "
@@ -455,6 +558,10 @@ def scenario_spec(design: str, history: dict, experiment: str, n_c: int, drift: 
         "execution": {"n_draws": 4000, "credible_level": 0.95},
         "rule": {"threshold": 0.0, "probability": 0.975, "direction": "greater"},
     }
+    if family_of(design) == "rare":
+        spec["design"].update({"family": "rare", "drift_scale": "log-odds", "drift_log_odds": drift * RARE_DRIFT_UNIT, "effect_rd": effect_sd * sd_ref_of(design),
+                               "note": "hist_shift_sd: logit(anchor) - logit(true current-control rate) in units of ln 4 (positive = history "
+                                       "better; -0.5 .. +0.5 = odds ratio 2 .. 1/2); effect_sd: the risk difference in units of sd_reference"})
     if paired_references:
         spec["paired_references"] = list(paired_references)
     return spec
@@ -486,6 +593,7 @@ def _screening(banks: dict, k: int, experiment: str, n_controls, reps: int, conf
     specs, refused, prefit = [], [], []
     for design, bank in banks.items():
         configs = configs_for(design)
+        ncs, eff = (n_control_of(design) if n_controls is None else tuple(n_controls)), effect_sd_of(design)
         if not configs or configs[0]["config_id"] != "no_borrow":
             raise SystemExit("keep no_borrow: it is the paired reference of every scenario")
         rmap = map_prefit_configs(configs)
@@ -496,12 +604,12 @@ def _screening(banks: dict, k: int, experiment: str, n_controls, reps: int, conf
                              if experiment == "conditional" else "window unavailable", **r} for r in st["refused"]]
                 continue
             out = []
-            for n_c in n_controls:
+            for n_c in ncs:
                 for d in WINDOW_DRIFTS:
                     out.append(scenario_spec(design, h, experiment, n_c, d, 0.0, "screen", "window", reps, configs))
-                out.append(scenario_spec(design, h, experiment, n_c, 0.0, EFFECT_SD, "screen", "power", reps, configs))
+                out.append(scenario_spec(design, h, experiment, n_c, 0.0, eff, "screen", "power", reps, configs))
             if rmap:   # the MAP prior depends on the history and the MAP settings only: one fit per history and MAP prior
-                pf = scenario_spec(design, h, experiment, n_controls[0], 0.0, 0.0, "screen", "map_prefit", 1, rmap)
+                pf = scenario_spec(design, h, experiment, ncs[0], 0.0, 0.0, "screen", "map_prefit", 1, rmap)
                 pf["scenario_id"] = "prefit_" + pf["scenario_id"]
                 out.append(pf)
             for s in out:
@@ -516,14 +624,18 @@ def screening_bundle(banks: dict, k: int, experiment: str, n_controls, reps: int
     at drift 0, for the first k histories of each design. Returns (specs, refused, prefit_specs): a history whose
     window is unavailable is skipped whole and listed in `refused`; prefit_specs holds one RMAP-only spec per history
     for engines/exec/prefit_map.R."""
+    rare = sorted(d for d in banks if family_of(d) != "common")
+    if rare:
+        raise SystemExit(f"the one-parameter ladders are set in the common-rate family's units (SD_REF at 0.30): not for {', '.join(rare)}")
     configs = [c for c in calibration_configurations() if config_ids is None or c["config_id"] in config_ids]
     return _screening(banks, k, experiment, n_controls, reps, lambda design: configs)
 
 
 def joint_screening_bundle(banks: dict, k: int, experiment: str, n_controls, reps: int, config_ids=None) -> tuple:
     """Screening specs of the joint grids (seed stream 'screen', the same scenarios and seeds as screening_bundle, so a
-    setting both sets hold gives identical results): every joint configuration of the history's design. prefit_specs
-    holds one spec per history with one RMAP configuration per tau scale. Returns (specs, refused, prefit_specs)."""
+    setting both sets hold gives identical results): every joint configuration of the history's design. n_controls None
+    = each design family's sizes (20, 50 common; 50, 100 rare). prefit_specs holds one spec per history with one RMAP
+    configuration per tau scale. Returns (specs, refused, prefit_specs)."""
     keep = None if config_ids is None else set(config_ids)
     return _screening(banks, k, experiment, n_controls, reps,
                       lambda design: [c for c in joint_configurations(design) if keep is None or c["config_id"] in keep],
@@ -552,14 +664,14 @@ def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certif
         for d in G_DRIFTS:
             specs.append(scenario_spec(design, h, experiment, n_c, d, 0.0, "certify", "acceptance", reps_certify, configs))
         for d in STRESS_DRIFTS:
-            why = refusal(true_rates(design, anchor_rate(design, h, experiment), d, 0.0))
+            why = refusal(true_rates(design, anchor_rate(design, h, experiment), d, 0.0), domain_of(design))
             if why:
                 refused.append({"history": hid, "n_control": n_c, "drift_sd": d, "effect_sd": 0.0, "status": "stress point refused", "reason": why})
             else:
                 specs.append(scenario_spec(design, h, experiment, n_c, d, 0.0, "certify", "stress", reps_certify, configs))
         refs = [c for c in dict.fromkeys(fz.get("paired_references", [])) if c in ids]
         for d in WINDOW_DRIFTS:
-            specs.append(scenario_spec(design, h, experiment, n_c, d, EFFECT_SD, "evaluate", "evaluation", reps_evaluate, configs, refs))
+            specs.append(scenario_spec(design, h, experiment, n_c, d, effect_sd_of(design), "evaluate", "evaluation", reps_evaluate, configs, refs))
         for s in specs[n_before:]:
             s["design"].update(design_note or {})
     return specs, refused

@@ -29,11 +29,14 @@ screening seeds as --calibration, but every scenario runs joint_configurations(d
 each method's hyperparameters on a joint grid (power prior borrowed patients; NPP a0 prior mean x concentration; robust
 MAP tau scale x robust weight; SAM delta x prior odds; discount prior alpha_max x Weibull scale x shape; commensurate T x
 Gamma shape; test-then-pool alpha x test) with each zero-borrowing end, the no_borrow reference and the trial-only
-threshold family. Designs default to the five common-rate designs (homog3, hetero3, single1, homog5, hetero5), k to 2,
-reps to 500. Every configuration is checked against the method register's parameter schema. Writes the same files as
---calibration (prefit_specs.jsonl: one spec per history with one RMAP configuration per tau scale) plus cost_estimate.csv:
-fits and engine hours per method and n_c at the engine seconds per 1,000 fits of the 2026-11-01 pilot's cost ledger.
-Usage: python scripts/make_oc_grid.py --joint [--reps 500] [--out examples/oc_full/specs_track_s_binary_joint]
+threshold family. Designs default to the five common-rate designs (homog3, hetero3, single1, homog5, hetero5; n_c 20
+and 50), or with --family rare to the six rare-event designs (single1r, homog3r, hetero3r at control rates 0.05 and 0.10;
+n_c 50 and 100; drift on the log-odds scale), k to 2, reps to 500; --n-control overrides the family's sizes. Every
+configuration is checked against the method register's parameter schema. Writes the same files as --calibration
+(prefit_specs.jsonl: one spec per history with one RMAP configuration per tau scale) plus cost_estimate.csv: fits and
+engine hours per method and n_c at the engine seconds per 1,000 fits of the 2026-11-01 pilot's cost ledger (its nearest
+n_c for one it lacks).
+Usage: python scripts/make_oc_grid.py --joint [--family common|rare] [--reps 500] [--out examples/oc_full/specs_track_s_binary_joint]
            [--designs homog3,hetero3,single1,homog5,hetero5] [--k 2] [--experiment conditional|repeated] [--n-control 20,50] [--configs ids]"""
 import argparse, csv, json
 from pathlib import Path
@@ -97,12 +100,15 @@ def _designs(a, default) -> list:
 
 def calibration_main(a) -> None:
     designs = _designs(a, ts.CALIBRATION_DESIGNS)
+    rare = [d for d in designs if ts.family_of(d) != "common"]
+    if rare:
+        raise SystemExit(f"--calibration runs the one-parameter ladders, set in the common-rate family's units: not for {', '.join(rare)} (use --joint)")
     configs = [c for c in a.configs.split(",") if c] or None
     if configs:
         unknown_cfg = set(configs) - set(ts.configurations_by_id())
         if unknown_cfg:
             raise SystemExit(f"unknown configurations: {sorted(unknown_cfg)}")
-    n_controls = tuple(int(x) for x in a.n_control.split(","))
+    n_controls = tuple(int(x) for x in a.n_control.split(",")) if a.n_control else ts.N_CONTROL
     banks = {d: ts.load_bank(REPO_ROOT, d) for d in designs}
     a.k = ts.K_BANK if a.k is None else a.k
     specs, refused, prefit = ts.screening_bundle(banks, a.k, a.experiment, n_controls, a.reps or 2000, configs)
@@ -122,7 +128,7 @@ def calibration_main(a) -> None:
 def joint_main(a) -> None:
     """The joint tuning grid (docstring): every joint configuration of each design, validated against the register."""
     from dynborrow.register import MethodRegister
-    designs = _designs(a, ts.JOINT_DESIGNS)
+    designs = _designs(a, ts.RARE_DESIGNS if a.family == "rare" else ts.JOINT_DESIGNS)
     configs = [c for c in a.configs.split(",") if c] or None
     if configs:
         unknown_cfg = set(configs) - set(ts.joint_config_ids())
@@ -132,7 +138,7 @@ def joint_main(a) -> None:
     for d in designs:   # every setting must be a valid plan parameter set of its method
         for c in ts.joint_configurations(d):
             reg.validate_params(c["method_id"], c["params"])
-    n_controls = tuple(int(x) for x in a.n_control.split(","))
+    n_controls = tuple(int(x) for x in a.n_control.split(",")) if a.n_control else None   # None: each design family's sizes
     banks = {d: ts.load_bank(REPO_ROOT, d) for d in designs}
     k, reps = (2 if a.k is None else a.k), (a.reps or 500)
     specs, refused, prefit = ts.joint_screening_bundle(banks, k, a.experiment, n_controls, reps, configs)
@@ -150,15 +156,16 @@ def joint_main(a) -> None:
     skipped = sorted({r["history"] for r in refused})
     fits = sum(r["fits"] for r in cost); hours = sum(r["engine_hours"] or 0 for r in cost)
     n_cfg = sorted({len(s["configurations"]) for s in specs})
+    ncs = sorted({s["n_control"] for s in specs})
     print(f"{len(specs)} joint screening specs in {shown}/specs.jsonl ({'/'.join(map(str, n_cfg)) or 0} configurations, reps {reps}, "
-          f"experiment {a.experiment}, designs {', '.join(designs)}, k = {k}, n_c {', '.join(map(str, n_controls))}); "
+          f"experiment {a.experiment}, designs {', '.join(designs)}, k = {k}, n_c {', '.join(map(str, ncs))}); "
           f"{len(prefit)} MAP prefit specs ({sum(len(p['configurations']) for p in prefit)} MAP priors); "
           f"histories skipped (window unavailable): {', '.join(skipped) or 'none'}")
     by_m: dict = {}
     for r in cost:
         e = by_m.setdefault(r["method"], [0, 0.0]); e[0] += r["fits"]; e[1] += r["engine_hours"] or 0
-    print(f"{fits:,} fits; estimated engine time {hours:,.0f} h at the pilot's seconds per 1,000 fits ({ts.COST_LEDGER}): "
-          + ", ".join(f"{m} {f:,} fits {h:,.0f} h" for m, (f, h) in sorted(by_m.items(), key=lambda kv: -kv[1][1]))
+    print(f"{fits:,} fits; estimated engine time {hours:,.1f} h at the pilot's seconds per 1,000 fits ({ts.COST_LEDGER}): "
+          + ", ".join(f"{m} {f:,} fits {h:,.1f} h" for m, (f, h) in sorted(by_m.items(), key=lambda kv: -kv[1][1]))
           + f"; per method and n_c in {shown}/cost_estimate.csv")
 
 
@@ -177,7 +184,9 @@ def main():
                     "the five common-rate designs)")
     ap.add_argument("--k", type=int, default=None, help=f"--calibration / --joint: the first k histories of each design (default {ts.K_BANK} / 2)")
     ap.add_argument("--experiment", choices=tuple(ts.EXPERIMENTS), default="conditional", help="--calibration / --joint: the drift anchor")
-    ap.add_argument("--n-control", default=",".join(map(str, ts.N_CONTROL)), help="--calibration / --joint: current control sizes")
+    ap.add_argument("--n-control", default=None, help="--calibration / --joint: current control sizes (default 20,50; --joint: the design "
+                    "family's, 20,50 common and 50,100 rare)")
+    ap.add_argument("--family", choices=("common", "rare"), default="common", help="--joint: the default designs (common-rate or rare-event family)")
     ap.add_argument("--configs", default="", help="--calibration / --joint: comma-separated configuration ids (default: every one); keep no_borrow")
     a = ap.parse_args()
     if a.calibration and a.joint:

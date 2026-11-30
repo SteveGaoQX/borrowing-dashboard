@@ -39,16 +39,19 @@ of the continuous grid:
 
 homog5 and hetero5 differ from homog3 and hetero3 only in the number of studies (same total and the same range of study
 rates); they enter the joint tuning grids (`benchmark/param_sensitivity/JOINT_DESIGN.md`), while `--calibration` keeps
-the first three designs as its default.
+the first three designs as its default. Six rare-event designs (single1r 1 x 600, homog3r 3 x 200, hetero3r 3 x 200 at
+p0 x 0.75 / 1 / 1.25, each at p0 = 0.05 and 0.10) form a second family with drift on the log-odds scale and their own
+domain and units; they are for the joint grids only and are described in `JOINT_DESIGN.md`.
 
-The population pooled control rate is 0.30 in every design. K = 30 histories per design are drawn and committed; history
+The population pooled control rate is 0.30 in every common-rate design. K = 30 histories per design are drawn and committed; history
 k of design d (its position in `DESIGNS`) uses numpy's legacy `RandomState(31,000,000 + 1000 d + k)`, whose stream numpy keeps frozen, and
 `make_history_bank.py --check` regenerates the bank and compares it with the committed files. The counts in the manifest
 are what the specs use (`historical` entries with `n` and `x`, `history_mode: fixed`).
 
 Each history records, for both experiments, whether the protocol's whole window lies inside the declared domain. Four of
-the 150 histories do not: hetero3 history 20 has a pooled rate of 0.247, so the +0.5 SD end of its conditional window
-puts the current control rate at 0.018; homog5 history 29 and hetero5 histories 15 and 26 likewise. It is counted (`summary.conditional_window_unavailable`), skipped by the screening
+the 150 common-rate histories do not: hetero3 history 20 has a pooled rate of 0.247, so the +0.5 SD end of its conditional
+window puts the current control rate at 0.018; homog5 history 29 and hetero5 histories 15 and 26 likewise. Every
+rare-event history has its window. It is counted (`summary.conditional_window_unavailable`), skipped by the screening
 grid and listed in the calibration output; it is not redrawn, because redrawing would change the history distribution.
 
 ## 3. Two experiments on one bank
