@@ -2094,7 +2094,9 @@ def server(input, output, session):
         items = []
         for it in tc["items"]:
             line = CHECK_SHORT.get((it["key"], it["status"]), it["line"])
-            if it["key"] == "covariates" and partial:
+            if it["key"] == "covariates" and "could not be worked out" in it["line"]:
+                line = it["line"]                  # too few patients to compare: say that, not that they differ (Codex)
+            elif it["key"] == "covariates" and partial:
                 line = "External and current patients differ on the covariates and overlap only in part."
             items.append(ui.div(ui.span(", ".join(it["tags"]), class_="rs-tag " + ("fail" if it["status"] == "Fail" else "attn")),
                                 ui.span(line), class_="rs-chk"))

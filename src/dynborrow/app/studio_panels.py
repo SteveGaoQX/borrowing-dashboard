@@ -271,13 +271,7 @@ def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dic
     if cc is not None and ext is not None and same_way:
         f = (lambda v: f"{100 * v:.0f}%") if ep == "binary" else (lambda v: f"{v:.3g}")
         sentence = f"Methods that borrow more move the {what} from the concurrent {f(cc)} towards the external {f(ext)}."
-        tol = 0.02 * abs(ext - cc)
-        other = [x["name"] for x in out if x["point"] is not None
-                 and (x["point"] - cc) * math.copysign(1.0, ext - cc) < -tol]   # beyond the concurrent controls, away from the external
         adjusted = [x["name"] for x in out if S.covariate_chip(x["method_id"]) and x["point"] is not None]
-        if other:
-            sentence = (f"Most methods move the {what} from the concurrent {f(cc)} towards the external {f(ext)}; "
-                        f"{_list(other)} move{'s' if len(other) == 1 else ''} it the other way.")
         if adjusted:          # they borrow re-weighted external controls, whose rate can differ (Codex)
             sentence += (f" {_list(adjusted)} borrow{'s' if len(adjusted) == 1 else ''} external controls re-weighted on the "
                          f"covariates, so how much {'it moves' if len(adjusted) == 1 else 'they move'} it need not follow how much "
