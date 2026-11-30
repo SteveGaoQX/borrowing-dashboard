@@ -334,3 +334,103 @@ def test_ladder_outcomes_are_reported_not_repaired():
     assert set(pick(0.02, 0.0)) == {"no qualifying setting"}
     assert pick(0.025, 0.0)["NO_BORROW"] == "chosen at the highest threshold of the ladder" and pick(0.05, 0.0)["NO_BORROW"] == "interior"
 
+
+def test_joint_configurations_ids_parameters_and_register():
+    ids = ts.joint_config_ids()
+    assert ids[0] == "no_borrow" and len(ids) == len(set(ids)) == 221
+    reg = MethodRegister()
+    cal = ts.configurations_by_id()
+    for d in ts.JOINT_DESIGNS:
+        cs = ts.joint_configurations(d)
+        assert [c["config_id"] for c in cs] == ids
+        for c in cs:
+            reg.validate_params(c["method_id"], c["params"])                          # every setting is a valid plan parameter set
+            method, p = ts.joint_parameters(c["config_id"])                            # the id reads back to its values
+            assert method == c["method_id"] and ts.joint_config(c["config_id"], d) == c
+            if c["config_id"] in cal:                                                  # an id both sets hold is the same setting
+                assert cal[c["config_id"]] == c
+    by = {}
+    for c in ts.joint_configurations("hetero5"):
+        by.setdefault(c["method_id"], []).append(c)
+    sizes = {m: len(v) for m, v in by.items()}
+    assert sizes == {"NO_BORROW": 23, "PP_FIXED": 10, "NPP": 20, "RMAP": 29, "SAM": 30, "DISCOUNT_PRIOR": 73, "COMMENSURATE": 19,
+                     "TEST_THEN_POOL": 17}
+    # power prior: a0 x 300 historical patients = the borrowed patients in the id
+    pp = {ts.joint_parameters(c["config_id"])[1]["borrowed_patients"]: c["params"]["a0"] for c in by["PP_FIXED"]}
+    assert sorted(pp) == [0, 1, 2, 3, 5, 8, 12, 20, 30, 50] and all(a0 * 300 == pytest.approx(m) for m, a0 in pp.items())
+    # NPP: Beta(m c, (1 - m) c), prior mean m and a + b = c
+    for c in by["NPP"]:
+        p = ts.joint_parameters(c["config_id"])[1]; a, b = c["params"]["a0_prior"]["a"], c["params"]["a0_prior"]["b"]
+        assert a / (a + b) == pytest.approx(p["a0_mean"]) and a + b == pytest.approx(p["a0_concentration"])
+    assert {(ts.joint_parameters(c["config_id"])[1]["tau_scale"], c["params"]["tau_prior"]["scale"]) for c in by["RMAP"]} == \
+        {(s, s) for s in (0.125, 0.25, 0.5, 1.0)}
+    assert next(c for c in by["RMAP"] if c["config_id"] == "rmap_w1")["params"] == {"robust_weight": 1, "tau_prior": ts.RMAP_TAU}
+    # SAM: delta in SD_REF units, every prior odds explicit (odds 1 = the likelihood-ratio weight)
+    s = next(c for c in by["SAM"] if c["config_id"] == "sam_d0.35sd_q1")["params"]
+    assert s == {"delta": round(0.35 * ts.SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": 1.0}
+    # discount prior: all three knobs, and its zero end
+    d = next(c for c in by["DISCOUNT_PRIOR"] if c["config_id"] == "discount_a0.25_s0.6_k10")["params"]
+    assert (d["alpha_max"], d["weibull_scale"], d["weibull_shape"]) == (0.25, 0.6, 10)
+    # commensurate: Gamma(shape, shape / (T v)) keeps the prior mean at T patients' worth of precision whatever the shape
+    v = ts.P_POP * (1 - ts.P_POP)
+    for c in by["COMMENSURATE"]:
+        if c["config_id"] != "commensurate_noext":
+            p = ts.joint_parameters(c["config_id"])[1]; tp = c["params"]["tau_prior"]
+            assert tp["shape"] == p["gamma_shape"] and tp["shape"] / tp["rate"] == pytest.approx(p["T"] * v, rel=1e-8)
+    # shape 1 is the ladder's commensurate prior at the same T, value for value
+    assert ts.joint_config("commensurate_T10_g1", "homog3") == {**cal["commensurate_T10"], "config_id": "commensurate_T10_g1"}
+    # test-then-pool: both tests at every alpha below 1; alpha 1 (never pools) once
+    assert {(c["params"]["alpha_test"], c["params"]["test"]) for c in by["TEST_THEN_POOL"]} == \
+        {(a, t) for a in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8, 0.9) for t in ("chisq", "fisher")} | {(1, "chisq")}
+    for m, z in ts.JOINT_ZERO_ENDS.items():
+        assert z in ids and (z == "no_borrow" or ts.joint_parameters(z)[0] == m)
+    with pytest.raises(ValueError):
+        ts.joint_parameters("pp_a0_0.1")
+    with pytest.raises(KeyError):
+        ts.resolve_joint_config("pp_m7", "homog3")                                    # well formed, but not a declared setting
+    assert ts.resolve_joint_config("nb_s0.9612", "homog3")["rule"] == {"probability": 0.9612}
+
+
+def test_joint_screening_bundle_grid_script_and_cost(banks, tmp_path, monkeypatch, capsys):
+    jb = {d: banks[d] for d in ts.JOINT_DESIGNS}
+    specs, refused, prefit = ts.joint_screening_bundle(jb, 2, "conditional", (20, 50), 500)
+    assert len(specs) == 5 * 2 * 2 * (len(ts.WINDOW_DRIFTS) + 1) and refused == [] and len(prefit) == 10
+    assert all(len(s["configurations"]) == 221 and s["configurations"][0]["config_id"] == "no_borrow" for s in specs)
+    assert all(s["design"]["config_set"] == "joint" for s in specs + prefit)
+    # the same scenarios and seeds as the calibration bundle: identical datasets for a setting both sets hold
+    cal, _, cal_prefit = ts.screening_bundle({"homog3": banks["homog3"]}, 2, "conditional", (20, 50), 500)
+    joint_h = [s for s in specs if s["design"]["bank"]["design"] == "homog3"]
+    strip = lambda s: {k: v for k, v in s.items() if k not in ("configurations", "design")}
+    assert [strip(s) for s in joint_h] == [strip(s) for s in cal]
+    # one MAP prefit per history and tau scale (the cache is keyed by the MAP settings, not the robust weight)
+    for p in prefit:
+        assert sorted(c["params"]["tau_prior"]["scale"] for c in p["configurations"]) == [0.125, 0.25, 0.5, 1.0]
+    assert [c["config_id"] for c in ts.map_prefit_configs(ts.calibration_configurations())] == ["rmap_w0.05"]
+    assert [c["config_id"] for c in cal_prefit[0]["configurations"]] == ["rmap_w0.05"]   # the calibration prefit as before
+    # PP a0 follows the design's total size; a subset keeps no_borrow
+    sub, _, sub_prefit = ts.joint_screening_bundle({"single1": banks["single1"]}, 1, "repeated", (20,), 10, ["no_borrow", "pp_m30"])
+    assert [c["params"] for c in sub[0]["configurations"]] == [{}, {"a0": 0.1}] and sub_prefit == []
+    with pytest.raises(SystemExit, match="keep no_borrow"):
+        ts.joint_screening_bundle({"single1": banks["single1"]}, 1, "repeated", (20,), 10, ["pp_m30"])
+    # the grid script: same bundle, a register check, a cost estimate from the pilot's ledger
+    grid = _script("make_oc_grid")
+    out = tmp_path / "joint"
+    monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--out", str(out)])
+    grid.main()
+    assert [json.loads(x) for x in (out / "specs.jsonl").read_text().splitlines()] == json.loads(json.dumps(specs))
+    assert len((out / "prefit_specs.jsonl").read_text().splitlines()) == 10 and pd.read_csv(out / "refused.csv").empty
+    cost = pd.read_csv(out / "cost_estimate.csv")
+    assert cost.fits.sum() == 200 * 221 * 500 and set(cost.method) == set(ts.JOINT_GRID) | {"NO_BORROW"}
+    led = pd.read_csv(REPO_ROOT / ts.COST_LEDGER)
+    led = led[(led.stage == "screen") & (led.method == "COMMENSURATE") & (led.n_control == 50)]
+    c50 = cost[(cost.method == "COMMENSURATE") & (cost.n_control == 50)].iloc[0]
+    assert c50.seconds_per_1000_fits == pytest.approx(1000 * led.engine_seconds.sum() / led.fits.sum(), abs=0.01)
+    assert c50.engine_hours == pytest.approx(c50.fits * c50.seconds_per_1000_fits / 1000 / 3600, abs=0.01)
+    assert "22,100,000 fits" in capsys.readouterr().out
+    # an n_c the ledger lacks takes its nearest n_c
+    far = ts.engine_cost_estimate([dict(specs[0], n_control=100)], led.assign(stage="screen").to_dict("records"))
+    assert {r["ledger_n_control"] for r in far if r["method"] == "COMMENSURATE"} == {50}
+    monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--calibration", "--out", str(out)])
+    with pytest.raises(SystemExit, match="choose one"):
+        grid.main()
+

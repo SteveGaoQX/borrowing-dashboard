@@ -22,7 +22,19 @@ domain is skipped and listed in refused.csv. Writes <out>/specs.jsonl, index.txt
 (one RMAP-only spec per history for engines/exec/prefit_map.R); scripts/calibrate_oc.py selects, scripts/certify_calibration.py
 certifies and evaluates.
 Usage: python scripts/make_oc_grid.py --calibration [--reps 2000] [--out examples/oc_full/specs_track_s_binary]
-           [--designs homog3,hetero3,single1] [--k 30] [--experiment conditional|repeated] [--n-control 20,50] [--configs ids]"""
+           [--designs homog3,hetero3,single1] [--k 30] [--experiment conditional|repeated] [--n-control 20,50] [--configs ids]
+
+--joint (2026-11-29, benchmark/param_sensitivity/JOINT_DESIGN.md): the joint tuning grid instead, the same scenarios and
+screening seeds as --calibration, but every scenario runs joint_configurations(design) (src/dynborrow/sim/track_s_binary.py):
+each method's hyperparameters on a joint grid (power prior borrowed patients; NPP a0 prior mean x concentration; robust
+MAP tau scale x robust weight; SAM delta x prior odds; discount prior alpha_max x Weibull scale x shape; commensurate T x
+Gamma shape; test-then-pool alpha x test) with each zero-borrowing end, the no_borrow reference and the trial-only
+threshold family. Designs default to the five common-rate designs (homog3, hetero3, single1, homog5, hetero5), k to 2,
+reps to 500. Every configuration is checked against the method register's parameter schema. Writes the same files as
+--calibration (prefit_specs.jsonl: one spec per history with one RMAP configuration per tau scale) plus cost_estimate.csv:
+fits and engine hours per method and n_c at the engine seconds per 1,000 fits of the 2026-11-01 pilot's cost ledger.
+Usage: python scripts/make_oc_grid.py --joint [--reps 500] [--out examples/oc_full/specs_track_s_binary_joint]
+           [--designs homog3,hetero3,single1,homog5,hetero5] [--k 2] [--experiment conditional|repeated] [--n-control 20,50] [--configs ids]"""
 import argparse, csv, json
 from pathlib import Path
 from dynborrow import REPO_ROOT
@@ -75,11 +87,16 @@ def write_refused(path: Path, rows: list) -> None:
         w.writerows(rows)
 
 
-def calibration_main(a) -> None:
-    designs = [d for d in a.designs.split(",") if d]
+def _designs(a, default) -> list:
+    designs = [d for d in (a.designs or ",".join(default)).split(",") if d]
     unknown = set(designs) - set(ts.DESIGNS)
     if unknown:
         raise SystemExit(f"unknown designs: {sorted(unknown)} (known: {', '.join(ts.DESIGNS)})")
+    return designs
+
+
+def calibration_main(a) -> None:
+    designs = _designs(a, ts.CALIBRATION_DESIGNS)
     configs = [c for c in a.configs.split(",") if c] or None
     if configs:
         unknown_cfg = set(configs) - set(ts.configurations_by_id())
@@ -87,6 +104,7 @@ def calibration_main(a) -> None:
             raise SystemExit(f"unknown configurations: {sorted(unknown_cfg)}")
     n_controls = tuple(int(x) for x in a.n_control.split(","))
     banks = {d: ts.load_bank(REPO_ROOT, d) for d in designs}
+    a.k = ts.K_BANK if a.k is None else a.k
     specs, refused, prefit = ts.screening_bundle(banks, a.k, a.experiment, n_controls, a.reps or 2000, configs)
     if a.limit:
         specs = specs[:a.limit]
@@ -101,24 +119,75 @@ def calibration_main(a) -> None:
           f"{len(prefit)} MAP prefit specs; histories skipped (window unavailable): {', '.join(skipped) or 'none'}")
 
 
+def joint_main(a) -> None:
+    """The joint tuning grid (docstring): every joint configuration of each design, validated against the register."""
+    from dynborrow.register import MethodRegister
+    designs = _designs(a, ts.JOINT_DESIGNS)
+    configs = [c for c in a.configs.split(",") if c] or None
+    if configs:
+        unknown_cfg = set(configs) - set(ts.joint_config_ids())
+        if unknown_cfg:
+            raise SystemExit(f"unknown joint configurations: {sorted(unknown_cfg)}")
+    reg = MethodRegister()
+    for d in designs:   # every setting must be a valid plan parameter set of its method
+        for c in ts.joint_configurations(d):
+            reg.validate_params(c["method_id"], c["params"])
+    n_controls = tuple(int(x) for x in a.n_control.split(","))
+    banks = {d: ts.load_bank(REPO_ROOT, d) for d in designs}
+    k, reps = (2 if a.k is None else a.k), (a.reps or 500)
+    specs, refused, prefit = ts.joint_screening_bundle(banks, k, a.experiment, n_controls, reps, configs)
+    if a.limit:
+        specs = specs[:a.limit]
+    out = REPO_ROOT / a.out
+    ts.write_bundle(out, specs)
+    ts.write_bundle(out, prefit, "prefit_specs.jsonl")
+    write_refused(out / "refused.csv", refused)
+    with open(REPO_ROOT / ts.COST_LEDGER, newline="") as fh:
+        cost = ts.engine_cost_estimate(specs, list(csv.DictReader(fh)))
+    with open(out / "cost_estimate.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(cost[0]) if cost else ["method"]); w.writeheader(); w.writerows(cost)
+    shown = out.relative_to(REPO_ROOT) if out.is_relative_to(REPO_ROOT) else out
+    skipped = sorted({r["history"] for r in refused})
+    fits = sum(r["fits"] for r in cost); hours = sum(r["engine_hours"] or 0 for r in cost)
+    n_cfg = sorted({len(s["configurations"]) for s in specs})
+    print(f"{len(specs)} joint screening specs in {shown}/specs.jsonl ({'/'.join(map(str, n_cfg)) or 0} configurations, reps {reps}, "
+          f"experiment {a.experiment}, designs {', '.join(designs)}, k = {k}, n_c {', '.join(map(str, n_controls))}); "
+          f"{len(prefit)} MAP prefit specs ({sum(len(p['configurations']) for p in prefit)} MAP priors); "
+          f"histories skipped (window unavailable): {', '.join(skipped) or 'none'}")
+    by_m: dict = {}
+    for r in cost:
+        e = by_m.setdefault(r["method"], [0, 0.0]); e[0] += r["fits"]; e[1] += r["engine_hours"] or 0
+    print(f"{fits:,} fits; estimated engine time {hours:,.0f} h at the pilot's seconds per 1,000 fits ({ts.COST_LEDGER}): "
+          + ", ".join(f"{m} {f:,} fits {h:,.0f} h" for m, (f, h) in sorted(by_m.items(), key=lambda kv: -kv[1][1]))
+          + f"; per method and n_c in {shown}/cost_estimate.csv")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--reps", type=int, default=None, help="replicates per scenario (default 1000; with --calibration 2000)")
-    ap.add_argument("--out", default=None, help="default examples/oc_full/specs (with --calibration examples/oc_full/specs_track_s_binary)")
+    ap.add_argument("--reps", type=int, default=None, help="replicates per scenario (default 1000; with --calibration 2000, with --joint 500)")
+    ap.add_argument("--out", default=None, help="default examples/oc_full/specs (with --calibration examples/oc_full/specs_track_s_binary, "
+                    "with --joint examples/oc_full/specs_track_s_binary_joint)")
     ap.add_argument("--limit", type=int, default=0, help="write only the first N scenarios (smoke runs)")
     ap.add_argument("--seed", type=int, default=2026, help="per-scenario seeds are seed + index; keep small (simulate.R derives replicate seeds as seed*1000 + i); "
                     "not used with --calibration, whose seeds come from the screening stream of track_s_binary")
     ap.add_argument("--history-mode", choices=("fixed", "redraw"), default="fixed", help="fixed: counts x = round(n p) used as observed; redraw: redrawn from p in every replicate (grid_v1)")
     ap.add_argument("--calibration", action="store_true", help="the Track-S screening grid from the history bank (docstring)")
-    ap.add_argument("--designs", default=",".join(ts.CALIBRATION_DESIGNS), help="--calibration: history designs")
-    ap.add_argument("--k", type=int, default=ts.K_BANK, help="--calibration: the first k histories of each design")
-    ap.add_argument("--experiment", choices=tuple(ts.EXPERIMENTS), default="conditional", help="--calibration: the drift anchor")
-    ap.add_argument("--n-control", default=",".join(map(str, ts.N_CONTROL)), help="--calibration: current control sizes")
-    ap.add_argument("--configs", default="", help="--calibration: comma-separated configuration ids (default: every ladder); keep no_borrow")
+    ap.add_argument("--joint", action="store_true", help="the joint tuning grid from the history bank (docstring)")
+    ap.add_argument("--designs", default=None, help="--calibration / --joint: history designs (default: homog3,hetero3,single1 / "
+                    "the five common-rate designs)")
+    ap.add_argument("--k", type=int, default=None, help=f"--calibration / --joint: the first k histories of each design (default {ts.K_BANK} / 2)")
+    ap.add_argument("--experiment", choices=tuple(ts.EXPERIMENTS), default="conditional", help="--calibration / --joint: the drift anchor")
+    ap.add_argument("--n-control", default=",".join(map(str, ts.N_CONTROL)), help="--calibration / --joint: current control sizes")
+    ap.add_argument("--configs", default="", help="--calibration / --joint: comma-separated configuration ids (default: every one); keep no_borrow")
     a = ap.parse_args()
+    if a.calibration and a.joint:
+        raise SystemExit("--calibration and --joint are two different grids: choose one")
     if a.calibration:
         a.out = a.out or "examples/oc_full/specs_track_s_binary"
         return calibration_main(a)
+    if a.joint:
+        a.out = a.out or "examples/oc_full/specs_track_s_binary_joint"
+        return joint_main(a)
     out = REPO_ROOT / (a.out or "examples/oc_full/specs"); out.mkdir(parents=True, exist_ok=True)
     scenarios = legacy_scenarios(a.reps or 1000, a.seed, a.history_mode)
     if a.limit:

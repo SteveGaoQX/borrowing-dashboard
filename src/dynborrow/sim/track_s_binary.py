@@ -16,12 +16,15 @@ grid cannot drift apart:
   - the hyperparameter ladders, each ending in a zero-borrowing limit of the method's own analysis (round 1, Q8), and
     the trial-only reference family R2 (no borrowing with the posterior-probability threshold on a ladder; the 0.975 rule
     is one of its members; round 1, finding 2, and Steve's decision of 2026-10-31);
+  - the joint grids beside the ladders (joint_configurations): every tuning parameter of a method moved jointly, with
+    configuration ids that read back to their values (benchmark/param_sensitivity/JOINT_DESIGN.md);
   - three disjoint seed streams (screening, certification, evaluation), data and engine seeds separate.
 Pure Python, no R: the specs are run by engines/exec/simulate.R (engines/R/80_simulate.R)."""
 from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -172,6 +175,119 @@ def resolve_config(config_id: str) -> dict:
             raise KeyError(f"{config_id}: threshold outside the declared R2 domain")
         return r2_config(t)
     raise KeyError(f"unknown configuration {config_id}")
+
+
+# ---- joint grids (benchmark/param_sensitivity/JOINT_DESIGN.md) ------------------------------------------------------
+# Every tuning parameter of a method moved jointly with the others, beside the one-parameter ladders above (which stay as
+# they are). A configuration id names its parameter values, so joint_parameters() reads them back and joint_config()
+# rebuilds the configuration from the id alone (with the design for the power prior, whose a0 is a patient count over the
+# design's total historical size). Units as in the ladders: SAM delta in multiples of SD_REF on the risk scale,
+# commensurate tau ~ Gamma(shape, shape / (T v)), v = P_POP (1 - P_POP), so the prior mean stays T current-control
+# patients' worth of logit-scale precision whatever the shape.
+JOINT_GRID = {
+    "PP_FIXED": {"borrowed_patients": (0, 1, 2, 3, 5, 8, 12, 20, 30, 50)},
+    "NPP": {"a0_mean": (0.02, 0.05, 0.1, 0.2, 0.5), "a0_concentration": (2, 10, 50, 250)},
+    "RMAP": {"tau_scale": (0.125, 0.25, 0.5, 1.0), "robust_weight": (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9)},
+    "SAM": {"delta_sd": (0.05, 0.1, 0.2, 0.35, 0.5), "prior_odds": (0.01, 0.03, 0.1, 0.3, 1, 3)},
+    "DISCOUNT_PRIOR": {"alpha_max": (0.1, 0.25, 0.5, 1), "weibull_scale": (0.05, 0.1, 0.135, 0.2, 0.35, 0.6),
+                       "weibull_shape": (1, 3, 10)},
+    "COMMENSURATE": {"T": (0.3, 1, 3, 10, 30, 100), "gamma_shape": (0.3, 1, 3)},
+    # alpha 1 never pools, so the test is never used there: it is run once, as ttp_a1, the method's zero-borrowing end
+    "TEST_THEN_POOL": {"alpha_test": (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8, 0.9), "test": ("chisq", "fisher")},
+}
+JOINT_ZERO_ENDS = {"PP_FIXED": "pp_m0", "NPP": "no_borrow", "RMAP": "rmap_w1", "SAM": "no_borrow", "DISCOUNT_PRIOR": "discount_amax0",
+                   "COMMENSURATE": "commensurate_noext", "TEST_THEN_POOL": "ttp_a1"}
+_NUM = r"\d+(?:\.\d+)?"
+_JOINT_IDS = (   # (method, id pattern); fixed ids first. Group names are joint_parameters() keys.
+    ("NO_BORROW", re.compile(r"no_borrow")),
+    ("NO_BORROW", re.compile(rf"nb_p(?P<threshold>{_NUM})")),
+    ("PP_FIXED", re.compile(r"pp_m(?P<borrowed_patients>\d+)")),
+    ("NPP", re.compile(rf"npp_m(?P<a0_mean>{_NUM})_c(?P<a0_concentration>{_NUM})")),
+    ("RMAP", re.compile(r"rmap_w1")),
+    ("RMAP", re.compile(rf"rmap_t(?P<tau_scale>{_NUM})_w(?P<robust_weight>{_NUM})")),
+    ("SAM", re.compile(rf"sam_d(?P<delta_sd>{_NUM})sd_q(?P<prior_odds>{_NUM})")),
+    ("DISCOUNT_PRIOR", re.compile(r"discount_amax0")),
+    ("DISCOUNT_PRIOR", re.compile(rf"discount_a(?P<alpha_max>{_NUM})_s(?P<weibull_scale>{_NUM})_k(?P<weibull_shape>{_NUM})")),
+    ("COMMENSURATE", re.compile(r"commensurate_noext")),
+    ("COMMENSURATE", re.compile(rf"commensurate_T(?P<T>{_NUM})_g(?P<gamma_shape>{_NUM})")),
+    ("TEST_THEN_POOL", re.compile(r"ttp_a1")),
+    ("TEST_THEN_POOL", re.compile(rf"ttp_a(?P<alpha_test>{_NUM})_(?P<test>chisq|fisher)")),
+)
+_FIXED_PARAMETERS = {"no_borrow": {"threshold": 0.975}, "rmap_w1": {"tau_scale": RMAP_TAU["scale"], "robust_weight": 1.0},
+                     "discount_amax0": {"alpha_max": 0.0}, "commensurate_noext": {"external": "dropped"}, "ttp_a1": {"alpha_test": 1.0}}
+
+
+def joint_config_ids() -> list:
+    """Every configuration id of the joint grids, in a fixed order: no_borrow (the paired reference) first, then the
+    trial-only threshold family R2, then each method's grid and its zero-borrowing end."""
+    g = JOINT_GRID
+    ids = ["no_borrow"] + [f"nb_p{t:g}" for t in R2_THRESHOLDS if t != 0.975]
+    ids += [f"pp_m{m}" for m in g["PP_FIXED"]["borrowed_patients"]]
+    ids += [f"npp_m{m:g}_c{c:g}" for m in g["NPP"]["a0_mean"] for c in g["NPP"]["a0_concentration"]]
+    ids += [f"rmap_t{s:g}_w{w:g}" for s in g["RMAP"]["tau_scale"] for w in g["RMAP"]["robust_weight"]] + ["rmap_w1"]
+    ids += [f"sam_d{d:g}sd_q{q:g}" for d in g["SAM"]["delta_sd"] for q in g["SAM"]["prior_odds"]]
+    ids += [f"discount_a{a:g}_s{s:g}_k{k:g}" for a in g["DISCOUNT_PRIOR"]["alpha_max"] for s in g["DISCOUNT_PRIOR"]["weibull_scale"]
+            for k in g["DISCOUNT_PRIOR"]["weibull_shape"]] + ["discount_amax0"]
+    ids += [f"commensurate_T{t:g}_g{s:g}" for t in g["COMMENSURATE"]["T"] for s in g["COMMENSURATE"]["gamma_shape"]] + ["commensurate_noext"]
+    ids += [f"ttp_a{a:g}_{t}" for a in g["TEST_THEN_POOL"]["alpha_test"] for t in g["TEST_THEN_POOL"]["test"]] + ["ttp_a1"]
+    return ids
+
+
+def joint_parameters(config_id: str) -> tuple:
+    """(method_id, {parameter: value}) read back from a joint configuration id; ValueError if it is not one."""
+    for method, rx in _JOINT_IDS:
+        m = rx.fullmatch(config_id)
+        if m:
+            vals = {k: (v if k == "test" else int(v) if k == "borrowed_patients" else float(v)) for k, v in m.groupdict().items()}
+            return method, (vals or dict(_FIXED_PARAMETERS[config_id]))
+    raise ValueError(f"{config_id} is not a joint-grid configuration id")
+
+
+def joint_config(config_id: str, design: str) -> dict:
+    """The configuration a joint id names, for this design (the power prior's a0 = patients / the design's total n)."""
+    method, p = joint_parameters(config_id)
+    v = P_POP * (1 - P_POP)
+    if method == "NO_BORROW":
+        return _cfg(config_id, method, {}, None if config_id == "no_borrow" else p["threshold"])
+    if method == "PP_FIXED":
+        return _cfg(config_id, method, {"a0": round(p["borrowed_patients"] / history_total(design), 12)})
+    if method == "NPP":
+        m, c = p["a0_mean"], p["a0_concentration"]
+        return _cfg(config_id, method, {"a0_prior": {"dist": "beta", "a": round(m * c, 10), "b": round((1 - m) * c, 10)}})
+    if method == "RMAP":
+        return _cfg(config_id, method, {"robust_weight": 1 if config_id == "rmap_w1" else p["robust_weight"],
+                                        "tau_prior": {"dist": "HalfNormal", "scale": p["tau_scale"]}})
+    if method == "SAM":
+        return _cfg(config_id, method, {"delta": round(p["delta_sd"] * SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": p["prior_odds"]})
+    if method == "DISCOUNT_PRIOR":
+        if config_id == "discount_amax0":
+            return _cfg(config_id, method, {"discount_function": "weibull", "alpha_max": 0})
+        return _cfg(config_id, method, {"discount_function": "weibull", "alpha_max": p["alpha_max"], "weibull_scale": p["weibull_scale"],
+                                        "weibull_shape": p["weibull_shape"]})
+    if method == "COMMENSURATE":
+        if config_id == "commensurate_noext":
+            return _cfg(config_id, method, {"drop_external": True, "tau_fixed": 1, "mcmc": dict(COMMENSURATE_MCMC)})
+        t, s = p["T"], p["gamma_shape"]
+        return _cfg(config_id, method, {"tau_prior": {"dist": "gamma", "shape": s, "rate": round(s / (t * v), 10)}, "mcmc": dict(COMMENSURATE_MCMC)})
+    if config_id == "ttp_a1":
+        return _cfg(config_id, method, {"alpha_test": 1, "test": "chisq"})
+    return _cfg(config_id, method, {"alpha_test": p["alpha_test"], "test": p["test"]})
+
+
+def joint_configurations(design: str) -> list:
+    """The joint grids for one history design (the power prior's a0 depends on its total historical size)."""
+    if design not in DESIGNS:
+        raise KeyError(f"unknown design {design}")
+    return [joint_config(c, design) for c in joint_config_ids()]
+
+
+def resolve_joint_config(config_id: str, design: str) -> dict:
+    """A joint-grid setting by id for this design, or a retuned trial-only member nb_s<t> (as resolve_config)."""
+    if config_id in set(joint_config_ids()):
+        return joint_config(config_id, design)
+    if config_id.startswith("nb_s"):
+        return resolve_config(config_id)
+    raise KeyError(f"unknown joint configuration {config_id}")
 
 
 # ---- history bank --------------------------------------------------------------------------------------------------
@@ -346,32 +462,68 @@ def _histories(bank: dict, k: int) -> list:
     return bank["histories"][:k]
 
 
-def screening_bundle(banks: dict, k: int, experiment: str, n_controls, reps: int, config_ids=None) -> tuple:
-    """Screening specs (seed stream 'screen'): every ladder configuration, the null at the window drifts and the power
-    at drift 0, for the first k histories of each design. Returns (specs, refused, prefit_specs): a history whose
-    window is unavailable is skipped whole and listed in `refused`; prefit_specs holds one RMAP-only spec per history
-    for engines/exec/prefit_map.R."""
-    configs = [c for c in calibration_configurations() if config_ids is None or c["config_id"] in config_ids]
-    if configs[0]["config_id"] != "no_borrow":
-        raise SystemExit("keep no_borrow: it is the paired reference of every scenario")
-    rmap = [c for c in configs if c["method_id"] == "RMAP"][:1]
+MAP_SETTINGS = ("tau_prior", "n_components", "mcmc", "beta_prior_sd")   # what keys a MAP fit (engines/R/14_engine_rmap.R)
+
+
+def map_prefit_configs(configs: list) -> list:
+    """One RMAP configuration per distinct MAP prior: the prefit cache is keyed by the history and the MAP settings (not
+    the robust weight), so a grid over the tau scale needs one fit per scale and history."""
+    out, seen = [], set()
+    for c in configs:
+        if c["method_id"] != "RMAP":
+            continue
+        key = json.dumps({k: c["params"].get(k) for k in MAP_SETTINGS}, sort_keys=True)
+        if key not in seen:
+            seen.add(key); out.append(c)
+    return out
+
+
+def _screening(banks: dict, k: int, experiment: str, n_controls, reps: int, configs_for, design_note: dict | None = None) -> tuple:
     specs, refused, prefit = [], [], []
     for design, bank in banks.items():
+        configs = configs_for(design)
+        if not configs or configs[0]["config_id"] != "no_borrow":
+            raise SystemExit("keep no_borrow: it is the paired reference of every scenario")
+        rmap = map_prefit_configs(configs)
         for h in _histories(bank, k):
             st = window_status(design, h, experiment)
             if not st["window_available"]:
                 refused += [{"history": h["history_id"], "experiment": experiment, "status": "conditional window unavailable"
                              if experiment == "conditional" else "window unavailable", **r} for r in st["refused"]]
                 continue
+            out = []
             for n_c in n_controls:
                 for d in WINDOW_DRIFTS:
-                    specs.append(scenario_spec(design, h, experiment, n_c, d, 0.0, "screen", "window", reps, configs))
-                specs.append(scenario_spec(design, h, experiment, n_c, 0.0, EFFECT_SD, "screen", "power", reps, configs))
-            if rmap:   # the MAP prior depends on the history and the MAP settings only: one fit per history
+                    out.append(scenario_spec(design, h, experiment, n_c, d, 0.0, "screen", "window", reps, configs))
+                out.append(scenario_spec(design, h, experiment, n_c, 0.0, EFFECT_SD, "screen", "power", reps, configs))
+            if rmap:   # the MAP prior depends on the history and the MAP settings only: one fit per history and MAP prior
                 pf = scenario_spec(design, h, experiment, n_controls[0], 0.0, 0.0, "screen", "map_prefit", 1, rmap)
                 pf["scenario_id"] = "prefit_" + pf["scenario_id"]
-                prefit.append(pf)
+                out.append(pf)
+            for s in out:
+                s["design"].update(design_note or {})
+            specs += [s for s in out if s["design"]["role"] != "map_prefit"]
+            prefit += [s for s in out if s["design"]["role"] == "map_prefit"]
     return specs, refused, prefit
+
+
+def screening_bundle(banks: dict, k: int, experiment: str, n_controls, reps: int, config_ids=None) -> tuple:
+    """Screening specs (seed stream 'screen'): every ladder configuration, the null at the window drifts and the power
+    at drift 0, for the first k histories of each design. Returns (specs, refused, prefit_specs): a history whose
+    window is unavailable is skipped whole and listed in `refused`; prefit_specs holds one RMAP-only spec per history
+    for engines/exec/prefit_map.R."""
+    configs = [c for c in calibration_configurations() if config_ids is None or c["config_id"] in config_ids]
+    return _screening(banks, k, experiment, n_controls, reps, lambda design: configs)
+
+
+def joint_screening_bundle(banks: dict, k: int, experiment: str, n_controls, reps: int, config_ids=None) -> tuple:
+    """Screening specs of the joint grids (seed stream 'screen', the same scenarios and seeds as screening_bundle, so a
+    setting both sets hold gives identical results): every joint configuration of the history's design. prefit_specs
+    holds one spec per history with one RMAP configuration per tau scale. Returns (specs, refused, prefit_specs)."""
+    keep = None if config_ids is None else set(config_ids)
+    return _screening(banks, k, experiment, n_controls, reps,
+                      lambda design: [c for c in joint_configurations(design) if keep is None or c["config_id"] in keep],
+                      {"config_set": "joint"})
 
 
 def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certify: int, reps_evaluate: int) -> tuple:
@@ -402,6 +554,38 @@ def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certif
         for d in WINDOW_DRIFTS:
             specs.append(scenario_spec(design, h, experiment, n_c, d, EFFECT_SD, "evaluate", "evaluation", reps_evaluate, configs, refs))
     return specs, refused
+
+
+
+COST_LEDGER = Path("examples") / "oc_full" / "track_s_binary_pilot" / "cost_ledger.csv"
+
+
+def engine_cost_estimate(specs: list, ledger_rows: list) -> list:
+    """Fits and engine hours per method and n_c of a spec bundle, at the engine seconds per 1,000 fits the pilot measured
+    (cost_ledger.csv, screening rows, every design pooled; at an n_c the ledger lacks, its nearest n_c). Engine time only:
+    R start-up, data generation and the MAP prefit are not in it. A method the ledger lacks gets no estimate."""
+    led: dict = {}
+    for r in ledger_rows:
+        if r["stage"] == "screen":
+            e = led.setdefault((r["method"], int(float(r["n_control"]))), [0.0, 0.0])
+            e[0] += float(r["engine_seconds"]); e[1] += float(r["fits"])
+    fits: dict = {}
+    for s in specs:
+        for c in s["configurations"]:
+            key = (c["method_id"], int(s["n_control"]))
+            f = fits.setdefault(key, {"fits": 0, "configs": set(), "specs": 0})
+            f["fits"] += int(s["reps"]); f["configs"].add(c["config_id"])
+        for m in {c["method_id"] for c in s["configurations"]}:
+            fits[(m, int(s["n_control"]))]["specs"] += 1
+    out = []
+    for (m, n_c), f in sorted(fits.items()):
+        have = sorted(n for mm, n in led if mm == m)
+        src = min(have, key=lambda n: (abs(n - n_c), n)) if have else None
+        rate = 1000 * led[(m, src)][0] / led[(m, src)][1] if src is not None else None
+        out.append({"method": m, "n_control": n_c, "configurations": len(f["configs"]), "specs": f["specs"], "fits": f["fits"],
+                    "seconds_per_1000_fits": round(rate, 2) if rate is not None else None, "ledger_n_control": src,
+                    "engine_hours": round(f["fits"] * rate / 1000 / 3600, 2) if rate is not None else None})
+    return out
 
 
 def write_bundle(out: Path, specs: list, name: str = "specs.jsonl") -> None:
