@@ -27,8 +27,12 @@ engine_<id> <- function(dataset, params, estimand, execution, rules = list())
   `credible_level`. `rules` are the plan's decision rules.
 - Return a list with `estimates`, `decision_probabilities` (or `frequentist_decisions`), `borrowing`, `warnings`, `engine`:
   - Bayesian with a Beta-mixture control posterior: call `assemble_from_control_mixture(w, a, b, dataset, estimand,
-    execution, rules)`; with MCMC draws: `assemble_from_control_draws(draws, ...)`. Both fill `estimates` and
-    `decision_probabilities` and seed the risk-difference draws from `execution$seed`.
+    execution, rules)`; its `decision_probabilities` are exact (`decision_probs_beta()`: Beta CDFs and one integral for
+    the risk difference, `basis = "exact"`). With posterior draws of the control rate: `assemble_from_control_draws(draws,
+    ..., basis = "mcmc", chains = k)` for Markov chains stacked chain by chain, or `basis = "monte_carlo"` for independent
+    draws; those probabilities are shares of draws and carry their Monte Carlo SE (`mc_se`). Both fill `estimates` and seed
+    the risk-difference draws of the estimate summary from `execution$seed`. Compute a decision probability exactly
+    whenever the posterior allows it (Steve, 2026-11-30); keep draws only where it does not.
   - Frequentist: build `frequentist_summary` objects (`estimate`, `se`, `interval{type, level, lower, upper}`, `basis`)
     and put one-sided tests in `frequentist_decisions`; leave `decision_probabilities` empty (see `18_engine_test_then_pool.R`).
   - `borrowing$weight` = `{value, definition, note}` with a `definition` from the result schema's enum. If none fits,
