@@ -90,10 +90,13 @@ if has cmdstan; then
   V="${CMDSTAN_VERSION:-2.40.0}"; D="$CMDSTAN_DIR/cmdstan-$V"
   echo "== CmdStan $V in $D"
   if [ ! -x "$D/bin/stanc" ]; then
-    (cd "$CMDSTAN_DIR" && curl -fsSL "https://github.com/stan-dev/cmdstan/releases/download/v$V/cmdstan-$V.tar.gz" | tar -xz) || step_fail "cmdstan (download)"
+    [ -d "$D" ] || (cd "$CMDSTAN_DIR" && curl -fsSL "https://github.com/stan-dev/cmdstan/releases/download/v$V/cmdstan-$V.tar.gz" | tar -xz) \
+      || step_fail "cmdstan (download)"
     if [ -d "$D" ]; then
       # The conda env's compiler, the same one R uses (Makeconf), so rstan and CmdStan models are built alike.
-      printf 'CC=%s\nCXX=%s\nCXXFLAGS += -Wno-deprecated-declarations\n' \
+      # TBB_CXX_TYPE: Stan's bundled TBB recognises only compilers named gcc or clang (Skipjack, 2026-11-29: "Need to set
+      # TBB_CXX_TYPE for non-standard compiler"); conda's x86_64-conda-linux-gnu-c++ is GCC 15.1.
+      printf 'CC=%s\nCXX=%s\nTBB_CXX_TYPE=gcc\nCXXFLAGS += -Wno-deprecated-declarations\n' \
         "$SKJ_ENV/bin/x86_64-conda-linux-gnu-cc" "$SKJ_ENV/bin/x86_64-conda-linux-gnu-c++" > "$D/make/local"
       (cd "$D" && make build -j"$NCPU") || step_fail "cmdstan (make build)"
     fi
@@ -130,7 +133,7 @@ if has check; then
       ok <- identical(package_version(got, strict = FALSE), package_version(want[[p]], strict = FALSE))
       cat(sprintf("%-12s %-10s [%s]%s\n", p, got, want[[p]], if (isTRUE(ok)) "" else "   <-- differs"))
     }
-    if (requireNamespace("rjags", quietly = TRUE)) cat("JAGS", rjags::jags.version(), "[4.3.2]\n")
+    if (requireNamespace("rjags", quietly = TRUE)) cat("JAGS", as.character(rjags::jags.version()), "[4.3.2]\n")
     if (requireNamespace("cmdstanr", quietly = TRUE)) cat("CmdStan", tryCatch(as.character(cmdstanr::cmdstan_version()), error = function(e) "not found"), "[2.40.0]\n")
   ') || step_fail check
   [ -x "$PROJECT/.venv/bin/python" ] && "$PROJECT/.venv/bin/python" -c 'import sys, dynborrow; print("python", sys.version.split()[0], "[3.11.7]; dynborrow imports")' || step_fail "check (python)"
