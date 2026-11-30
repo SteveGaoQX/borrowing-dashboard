@@ -111,41 +111,26 @@ def _est(s: dict | None, cont: bool, signed=False) -> tuple[str, str]:
 
 
 def delta_details(mid: str, endpoint: str, hint: str):
-    """'How SAM uses δ': what δ is, the weight's formula as SAMprior computes it, and what follows from it
-    (studio_support.sam_weight_reading works the numbers out for the dataset). Static text, no user input."""
+    """'How SAM uses δ', short: what δ is, the weight's formula as SAMprior computes it, and two things that follow
+    (studio_support.sam_weight_reading works the numbers out for the dataset). The hint can hold an uploaded endpoint
+    name, so it is escaped."""
     binary = endpoint == "binary"
     who = "PS-SAM" if mid == "PS_SAM" else "SAM"
-    what = "control rate" if binary else "control mean"
-    hist = ("the historical rate" if binary else "the historical mean") + \
-        (", from the external controls after re-weighting" if mid == "PS_SAM" else "")
-    lik = ("L(θ) = θ<sup>x</sup>(1 − θ)<sup>n − x</sup> for your x responders among n controls" if binary
-           else "L(θ) is the normal likelihood of your control mean, with its sd treated as known")
+    what = "rate" if binary else "mean"
+    th = ("the external " + what + " after re-weighting" if mid == "PS_SAM" else "the historical " + what)
+    lik = ("θ<sup>x</sup>(1 − θ)<sup>n − x</sup> for x of your n controls" if binary
+           else "the normal likelihood of your control mean")
     html = (
         f"<p style='margin:6px 0'>{html_escape(hint)}</p>"
-        f"<p style='margin:6px 0'>{who} weighs two possibilities for your {what} θ: H<sub>0</sub>: θ = θ<sub>h</sub> "
-        f"({hist}) and H<sub>1</sub>: θ = θ<sub>h</sub> ± δ"
-        + (" (kept within 0.01 to 0.99)" if binary else "") + ".</p>"
         "<p style='margin:6px 0;padding:6px 10px;background:#F3F5F8;border-radius:8px;font-family:ui-serif,Georgia,serif'>"
-        "R = L(θ<sub>h</sub>) / max{ L(θ<sub>h</sub> − δ), L(θ<sub>h</sub> + δ) },&nbsp;&nbsp; w = R / (1 + R)<br>"
-        "prior for θ = w × historical prior + (1 − w) × vague prior</p>"
-        f"<p style='margin:6px 0'>where {lik}.</p>"
+        "w = R / (1 + R),&nbsp;&nbsp; R = L(θ<sub>h</sub>) / max{ L(θ<sub>h</sub> − δ), L(θ<sub>h</sub> + δ) }<br>"
+        "prior = w × historical prior + (1 − w) × vague prior</p>"
+        f"<p style='margin:6px 0'>L(θ) = {lik}; θ<sub>h</sub> = {th}"
+        + ("; θ<sub>h</sub> ± δ kept within 0.01–0.99" if binary else "") + ".</p>"
         "<ul style='margin:4px 0 0;padding-left:18px'>"
-        + ("<li>w is above ½ only while your observed mean is within δ/2 of θ<sub>h</sub>, whatever the sample size; "
-           "more patients make the change sharper, not wider.</li>"
-           "<li>Even at an exact match w stays below 1: it is 1 / (1 + e<sup>−δ²/(2·SE²)</sup>), SE being the standard "
-           "error of your control mean.</li>"
-           "<li>A larger δ does not always mean more borrowing: for a given gap, w is lowest when δ equals the gap and "
-           "back at ½ when δ is twice the gap.</li>" if not binary else
-           "<li>The range where w is above ½ does not depend on the sample size: more patients make the change "
-           "sharper, not wider." + (" The line under the field gives that range for your data." if mid == "SAM" else
-                                    " It sits around the external rate after re-weighting, known once the method has run.")
-           + "</li>"
-           "<li>Away from rates near 0% or 100% (where θ<sub>h</sub> ± δ is clipped), three approximations hold: w is "
-           "above ½ while your observed rate is within about δ/2 of θ<sub>h</sub>; even at an exact match w stays below "
-           "1, close to 1 / (1 + e<sup>−δ²/(2·SE²)</sup>), SE being the standard error of your control rate; and for a "
-           "given gap, w first falls as δ grows towards the gap and rises again beyond it, so a larger δ does not "
-           "always mean more borrowing.</li>")
-        + "<li>The data then update the weight on the history again, as in any mixture prior.</li></ul>"
+        + (f"<li>w &gt; ½ while your {what} is within {'about ' if binary else ''}δ/2 of θ<sub>h</sub>"
+           + (" (not near 0% or 100%)" if binary else "") + ", whatever the sample size.</li>")
+        + "<li>A larger δ does not always mean more borrowing: try two or three values.</li></ul>"
         "<p style='margin:6px 0 0;color:var(--muted)'>Yang et al. (2023), Biometrics 79:2857–2868"
         + ("; Zhao et al. (2025), J Biopharm Stat 35:1067–1082" if mid == "PS_SAM" else "") + ".</p>")
     return ui.tags.details(ui.tags.summary(f"How {who} uses δ", style="cursor:pointer;color:var(--accent-dk)"),

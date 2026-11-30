@@ -40,7 +40,7 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": "A meta-analysis of the historical studies predicts the current control (the "
                "meta-analytic-predictive, MAP, prior), mixed with a vague component; when the current controls "
                "disagree with the prediction, the data shift weight towards the vague component. A robust weight of "
-               "0 gives the plain MAP prior."},
+               "0 gives the plain MAP prior, which is the same as fitting a hierarchical model to all control arms."},
     "SAM": {"name": "Self-adapting mixture (SAM) prior", "short": "SAM",
         "how": "Mixes the historical information with a vague prior. The weight is a smooth function of a likelihood "
                "ratio on the current controls: 'same as the historical estimate' against 'off by the clinically "
@@ -72,7 +72,9 @@ METHOD_INFO: dict[str, dict[str, str]] = {
     # not runnable in the Studio yet: only their names show, under 'Not listed here'
     "PS_PP": {"name": "Propensity score-integrated power prior (PSPP)", "short": "PSPP",
         "how": ""},
-    "PS_COMMENSURATE": {"name": "Propensity score-adjusted commensurate prior", "short": "PS commensurate",
+    "PS_COMMENSURATE": {"name": "Propensity score-weighted commensurate prior", "short": "PS-weighted commensurate",
+        "how": ""},
+    "PS_COMMENSURATE_MATCHED": {"name": "Propensity score-matched commensurate prior", "short": "PS-matched commensurate",
         "how": ""},
     "COMMENSURATE_SURV": {"name": "Commensurate prior (piecewise-exponential survival)", "short": "Commensurate (survival)",
         "how": ""},
@@ -80,7 +82,7 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": ""},
     "EB_RMAP": {"name": "Empirical Bayes robust MAP prior (EB-rMAP)", "short": "EB-rMAP",
         "how": ""},
-    "BHM_EXNEX": {"name": "Bayesian hierarchical model (BHM) with EXNEX", "short": "BHM / EXNEX",
+    "BHM_EXNEX": {"name": "EXNEX prior (historical studies may also be non-exchangeable)", "short": "EXNEX",
         "how": ""},
     "LEAP": {"name": "Latent exchangeability prior (LEAP)", "short": "LEAP",
         "how": ""},
@@ -510,13 +512,10 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
             "0 = ignore the history, 1 = count it fully."
     if param == "delta":
         if endpoint == "binary":
-            return ("The smallest gap between your control response rate and the historical rate that you would "
-                    "consider clinically important (0.10 = 10 percentage points). It is about clinical importance, not "
-                    "statistical significance, and it concerns the control arm only: not the treatment effect, not a "
-                    "non-inferiority margin.")
-        return (f"The smallest gap between your control mean and the historical mean that you would consider clinically "
-                f"important, in units of {name}. It is about clinical importance, not statistical significance, and it "
-                f"concerns the control arm only: not the treatment effect, not a non-inferiority margin.")
+            return ("δ: the smallest gap between your control rate and the historical rate that you would call "
+                    "clinically important (0.10 = 10 points). Not a non-inferiority margin.")
+        return (f"δ: the smallest gap between your control mean and the historical mean that you would call clinically "
+                f"important, in units of {name}. Not a non-inferiority margin.")
     if param == "total_borrow":
         return (f"How many external patients' worth of information to borrow at most (the current control arm has {n_c})."
                 if n_c else "How many external patients' worth of information to borrow at most.")

@@ -142,7 +142,7 @@ def test_analyst_values_and_hints():
     ds, d = _ds("synthetic_pscl_balanced_v1")
     vals = S.analyst_values(comparison_plan(ds, R, d), ds)
     assert vals["SAM"]["param"] == "delta" and vals["PSCL"]["param"] == "total_borrow" and vals["PP_FIXED"]["param"] == "a0"
-    assert "percentage points" in vals["SAM"]["hint"] and "50" in vals["PSCL"]["hint"]
+    assert "(0.10 = 10 points)" in vals["SAM"]["hint"] and "50" in vals["PSCL"]["hint"]
     assert S.value_meaning("PP_FIXED", "a0", 0.17, ds) == "counts about 51 of the 300 historical controls"
     assert S.check_value("SAM", "delta", 0.1, R, "binary") is None
     assert S.check_value("SAM", "delta", 2.0, R, "binary") is not None
