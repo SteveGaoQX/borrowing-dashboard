@@ -161,7 +161,7 @@ def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int 
 
 
 # ---------------------------------------------------------------------------------------------- covariates
-COVARIATE_MODES = {"adjust": "Adjusted only", "ignore": "Unadjusted only", "both": "Both"}
+COVARIATE_MODES = {"adjust": "Covariate-adjusted", "ignore": "Outcome-based", "both": "Both"}  # Steve 2026-11-30
 # How a method uses the covariates; every other method compares the external controls as they are.
 ADJUSTMENT = {"PSCL": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regression-adjusted", "PS_PP": "PS-stratified"}
 
