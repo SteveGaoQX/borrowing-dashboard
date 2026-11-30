@@ -752,7 +752,7 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
         elif k == "beta_prior_sd":
             line = f"prior SD of the MAP mean on the logit scale = {v}"
         elif k == "beta_prior":
-            line = "prior on the MAP mean: " + ("N(0, (100 σ_h)²)" if unset else v)
+            line = "prior on the MAP mean, N(mean, SD): " + ("N(0, 100 σ_h)" if unset else v)
         elif k == "n_components":
             line = f"MAP prior approximated by up to {v} mixture components"
         elif k == "robust_n":
@@ -780,7 +780,7 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
             elif method_id == "PS_SAM":
                 line = "non-informative prior: the plan's control prior"
             else:
-                line = "non-informative prior: unit-information N(θ_h, σ_h²) (SAMprior's)"
+                line = "non-informative prior: unit-information normal, N(mean, SD) = N(θ_h, σ_h) (SAMprior's)"
         elif k == "prior_odds":
             line = "prior odds of no conflict = " + ("1" if unset else v)
         elif k == "total_borrow":
@@ -794,9 +794,10 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
             line = f"PS trim {v}"
         elif k == "baseline_prior":
             line = "prior on the external control " + ("mean: the plan's control prior" if unset and ep == "continuous"
-                                                         else "log-odds: N(0, 10²)" if unset else ("log-odds: " if ep == "binary" else "mean: ") + v)
+                                                         else "log-odds, N(mean, SD): N(0, 10)" if unset
+                                                         else ("log-odds, N(mean, SD): " if ep == "binary" else "mean, N(mean, SD): ") + v)
         elif k == "trt_prior":
-            line = "prior on the treatment effect: " + ("N(0, (100 σ)²)" if unset and ep == "continuous" else "N(0, 10²)" if unset else v)
+            line = "prior on the treatment effect, N(mean, SD): " + ("N(0, 100 σ)" if unset and ep == "continuous" else "N(0, 10)" if unset else v)
         elif k == "drop_external":
             line = "external data dropped (no borrowing)"
         elif k == "tau_fixed":
