@@ -908,6 +908,10 @@ def test_validation_words_from_the_review_table():
     assert w("partially validated")[0] == "Partly checked"
     v = SR.validation("SAM", "binary", R)
     assert v["label"] == "Checked + authors' package" and v["phrase"] == "validated (check + package)"
+    assert v["summary"].startswith("Weights equal SAMprior's SAM_weight")          # the review table's English sentence
+    assert "evidence" not in v                                                        # the Chinese evidence is not shown
+    assert SR._endpoint_line("binary: Defect found: on a grid\nsurvival: x", "binary") == "Defect found: on a grid"
+    assert SR._endpoint_line("", "binary") is None and SR._endpoint_line(None, "survival") is None
     assert SR.validation("SURV_EXNEX", "survival", R)["label"] == "Checked"      # through its review_row (A7)
     assert SR.validation("NO_BORROW", "binary", R) is None
 

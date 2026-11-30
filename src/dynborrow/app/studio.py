@@ -1411,13 +1411,13 @@ def server(input, output, session):
         prim = primary()
 
         def vchip(mid):
-            """The review table's validation for this endpoint, as a chip; its evidence on hover, or on a tap (phones)."""
+            """The review table's validation for this endpoint, as a chip; what was checked (one English sentence) on hover,
+            or on a tap (phones). A row without that sentence yet shows its status words."""
             v = SR.validation(mid, ep, REGISTER)
             if not v:
                 return None, None
-            label = v["label"] or "—"
-            tip = f"Review table, {ep}: {v['phrase']}." + (f" Evidence: {v['evidence']}" if v["evidence"] else "")
-            chip = ui.span(label.lower() if v["label"] else "not checked", class_="chip vchip", title=tip,
+            tip = f"{ep.capitalize()}: {v['summary']}" if v["summary"] else f"Review table, {ep}: {v['phrase']}."
+            chip = ui.span(v["label"].lower() if v["label"] else "not checked", class_="chip vchip", title=tip,
                            onclick="event.stopPropagation();var n=this.closest('.mtext,li').querySelector('.vnote');if(n)n.classList.toggle('show')")
             return chip, ui.div(tip, class_="vnote")
         latest = ((RUN["session"].exec_state or {}).get("latest") or {}) if RUN.get("session") is not None else {}
@@ -1522,7 +1522,7 @@ def server(input, output, session):
                                            ui.tags.ul(*[ui.tags.li(ui.tags.b(S.method_name(m, REGISTER))) for m in not_listed]))
                                 if not_listed else None,
                                 class_="hidden-list") if hidden or not_listed else None,
-                ui.div(f"Validation chips: {SR.CHECKLIST_SOURCE}; hover or tap one for its evidence.", class_="vsource"),
+                ui.div(f"Validation chips: {SR.CHECKLIST_SOURCE}; hover or tap one for what was checked.", class_="vsource"),
                 class_="ws-left-scroll"),
             ui.div(
                 ui.tags.button("Running…" if running else f"Review and run {n_run} analyses", class_="btn-run",

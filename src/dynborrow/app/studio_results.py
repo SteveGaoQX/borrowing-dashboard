@@ -480,7 +480,7 @@ def r_script(run_dir: str, config_ids: list[str]) -> tuple[str, dict[str, str]]:
 
 # ---------------------------------------------------------------------------------------------- method list: status, validation
 CHECKLIST_PATH = Path(__file__).resolve().parents[3] / "codebase" / "CHECKLIST.csv"
-CHECKLIST_SOURCE = "review table from main b4b223e (2026-11-29)"     # where codebase/CHECKLIST.csv was copied from
+CHECKLIST_SOURCE = "review table from main 29a21cf (2026-11-30)"     # where codebase/CHECKLIST.csv was copied from
 _VALIDATION_RE = re.compile(r"^(validated \(([^)]*)\)|partially validated|used, unchecked|used, flagged|defect found|not run|no code)"
                             r"(.*)$", re.IGNORECASE)
 _PAREN_WORDS = {"check": "Checked", "check + package": "Checked + authors' package", "package": "Authors' package"}
@@ -520,10 +520,17 @@ def _checklist(path: str) -> dict[str, dict[str, str]]:
     return out
 
 
+def _endpoint_line(cell: str | None, endpoint: str) -> str | None:
+    """'binary: ...\ncontinuous: ...' -> the text after 'endpoint:' (only the first colon separates)."""
+    return next((ln.split(":", 1)[1].strip() for ln in (cell or "").splitlines()
+                 if ":" in ln and ln.split(":", 1)[0].strip().lower() == endpoint), None)
+
+
 def validation(method_id: str, endpoint: str, register=None, path: Path | None = None) -> dict | None:
-    """The review table's validation of one method for one endpoint: {"label", "phrase", "note", "evidence"}, or None when
-    the table has no line for it. `label` is None for 'not run' / 'no code' (shown as a dash). The row is the one the
-    register names (review_row); the benchmarks have none of their own."""
+    """The review table's validation of one method for one endpoint: {"label", "phrase", "note", "summary"}, or None when
+    the table has no line for it. `label` is None for 'not run' / 'no code' (shown as a dash); `summary` is the review
+    table's one English sentence for the endpoint (validation_summary_en), None when it has none yet. The row is the one
+    the register names (review_row); the benchmarks have none of their own."""
     if method_id in ANCHORS:
         return None
     rid = None
@@ -536,13 +543,11 @@ def validation(method_id: str, endpoint: str, register=None, path: Path | None =
     row = table.get(rid) if rid else next((r for r in table.values() if (r.get("method_id") or "").strip() == method_id), None)
     if not row:
         return None
-    line = next((ln.split(":", 1)[1].strip() for ln in (row.get("validation_by_endpoint") or "").splitlines()
-                 if ln.split(":", 1)[0].strip().lower() == endpoint and ":" in ln), None)
+    line = _endpoint_line(row.get("validation_by_endpoint"), endpoint)
     if line is None:
         return None
     label, note = validation_words(line)
-    evidence = " ".join((row.get("validation_evidence") or "").split())
-    return {"label": label, "phrase": line, "note": note, "evidence": evidence[:600] + ("…" if len(evidence) > 600 else "")}
+    return {"label": label, "phrase": line, "note": note, "summary": _endpoint_line(row.get("validation_summary_en"), endpoint) or None}
 
 
 def method_status(compat_row: dict, endpoint: str | None, register=None) -> str:
