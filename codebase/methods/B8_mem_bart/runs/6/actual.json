@@ -1,0 +1,518 @@
+{
+  "versions": {
+    "R": "R version 4.3.3 (2024-02-29)",
+    "borrowr": "0.2.0",
+    "aciccomp2016": "0.1.0"
+  },
+  "counts": {
+    "scenarios": 77,
+    "replicates": 3850,
+    "failed": 0,
+    "missing_estimates": [0, 0, 0, 0, 0]
+  },
+  "comparison": [
+    {
+      "panel": "bias",
+      "estimator": "BART_NB (nbbart)",
+      "statistic": "whisker_low",
+      "ours": -0.177045,
+      "paper": -0.1807,
+      "mc_se": 0.030515,
+      "z": 0.083877,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_NB (nbbart)",
+      "statistic": "q1",
+      "ours": -0.031938,
+      "paper": -0.0304,
+      "mc_se": 0.011065,
+      "z": -0.091765,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_NB (nbbart)",
+      "statistic": "median",
+      "ours": 0.029621,
+      "paper": 0.0339,
+      "mc_se": 0.009847,
+      "z": -0.28221,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_NB (nbbart)",
+      "statistic": "q3",
+      "ours": 0.067414,
+      "paper": 0.0735,
+      "mc_se": 0.010922,
+      "z": -0.367286,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_NB (nbbart)",
+      "statistic": "whisker_high",
+      "ours": 0.189509,
+      "paper": 0.1992,
+      "mc_se": 0.028191,
+      "z": -0.240368,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART (bart)",
+      "statistic": "whisker_low",
+      "ours": -0.058801,
+      "paper": -0.055,
+      "mc_se": 0.02219,
+      "z": -0.118968,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART (bart)",
+      "statistic": "q1",
+      "ours": 0.000076,
+      "paper": 0.0024,
+      "mc_se": 0.007656,
+      "z": -0.18771,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART (bart)",
+      "statistic": "median",
+      "ours": 0.029706,
+      "paper": 0.0339,
+      "mc_se": 0.006949,
+      "z": -0.364243,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART (bart)",
+      "statistic": "q3",
+      "ours": 0.06184,
+      "paper": 0.0708,
+      "mc_se": 0.008515,
+      "z": -0.665975,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART (bart)",
+      "statistic": "whisker_high",
+      "ours": 0.128288,
+      "paper": 0.1309,
+      "mc_se": 0.024175,
+      "z": -0.075254,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_log2r (bartlogp)",
+      "statistic": "whisker_low",
+      "ours": -0.063159,
+      "paper": -0.055,
+      "mc_se": 0.022649,
+      "z": -0.250361,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_log2r (bartlogp)",
+      "statistic": "q1",
+      "ours": -0.004511,
+      "paper": 0.0052,
+      "mc_se": 0.007808,
+      "z": -0.77276,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_log2r (bartlogp)",
+      "statistic": "median",
+      "ours": 0.029092,
+      "paper": 0.0339,
+      "mc_se": 0.00724,
+      "z": -0.405129,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_log2r (bartlogp)",
+      "statistic": "q3",
+      "ours": 0.066072,
+      "paper": 0.0735,
+      "mc_se": 0.008398,
+      "z": -0.558233,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_log2r (bartlogp)",
+      "statistic": "whisker_high",
+      "ours": 0.166972,
+      "paper": 0.1282,
+      "mc_se": 0.024855,
+      "z": 1.087328,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_r2 (bartp2)",
+      "statistic": "whisker_low",
+      "ours": -0.11481,
+      "paper": -0.1041,
+      "mc_se": 0.025525,
+      "z": -0.292693,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_r2 (bartp2)",
+      "statistic": "q1",
+      "ours": -0.012239,
+      "paper": -0.0085,
+      "mc_se": 0.009146,
+      "z": -0.262208,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_r2 (bartp2)",
+      "statistic": "median",
+      "ours": 0.028556,
+      "paper": 0.0339,
+      "mc_se": 0.008275,
+      "z": -0.406366,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_r2 (bartp2)",
+      "statistic": "q3",
+      "ours": 0.065344,
+      "paper": 0.068,
+      "mc_se": 0.009123,
+      "z": -0.186653,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BART_r2 (bartp2)",
+      "statistic": "whisker_high",
+      "ours": 0.172341,
+      "paper": 0.1528,
+      "mc_se": 0.025944,
+      "z": 0.525616,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BLM_r (blmp)",
+      "statistic": "whisker_low",
+      "ours": -0.069879,
+      "paper": -0.0577,
+      "mc_se": 0.075769,
+      "z": -0.113483,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BLM_r (blmp)",
+      "statistic": "q1",
+      "ours": 0.073222,
+      "paper": 0.0872,
+      "mc_se": 0.019959,
+      "z": -0.484374,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BLM_r (blmp)",
+      "statistic": "median",
+      "ours": 0.192612,
+      "paper": 0.1842,
+      "mc_se": 0.019427,
+      "z": 0.299153,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BLM_r (blmp)",
+      "statistic": "q3",
+      "ours": 0.314462,
+      "paper": 0.314,
+      "mc_se": 0.024221,
+      "z": 0.013297,
+      "agrees": true
+    },
+    {
+      "panel": "bias",
+      "estimator": "BLM_r (blmp)",
+      "statistic": "whisker_high",
+      "ours": 0.511336,
+      "paper": 0.5217,
+      "mc_se": 0.068577,
+      "z": -0.106661,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_NB (nbbart)",
+      "statistic": "whisker_low",
+      "ours": 0.206264,
+      "paper": 0.2053,
+      "mc_se": 0.013964,
+      "z": 0.0467,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_NB (nbbart)",
+      "statistic": "q1",
+      "ours": 0.33571,
+      "paper": 0.3396,
+      "mc_se": 0.008198,
+      "z": -0.297966,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_NB (nbbart)",
+      "statistic": "median",
+      "ours": 0.387128,
+      "paper": 0.398,
+      "mc_se": 0.009286,
+      "z": -0.752963,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_NB (nbbart)",
+      "statistic": "q3",
+      "ours": 0.450965,
+      "paper": 0.4489,
+      "mc_se": 0.011679,
+      "z": 0.117507,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_NB (nbbart)",
+      "statistic": "whisker_high",
+      "ours": 0.587872,
+      "paper": 0.5931,
+      "mc_se": 0.030442,
+      "z": -0.120284,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART (bart)",
+      "statistic": "whisker_low",
+      "ours": 0.155025,
+      "paper": 0.1606,
+      "mc_se": 0.011949,
+      "z": -0.310897,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART (bart)",
+      "statistic": "q1",
+      "ours": 0.242663,
+      "paper": 0.2426,
+      "mc_se": 0.006175,
+      "z": 0.005982,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART (bart)",
+      "statistic": "median",
+      "ours": 0.277624,
+      "paper": 0.2811,
+      "mc_se": 0.006567,
+      "z": -0.314318,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART (bart)",
+      "statistic": "q3",
+      "ours": 0.35194,
+      "paper": 0.3445,
+      "mc_se": 0.011473,
+      "z": 0.430096,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART (bart)",
+      "statistic": "whisker_high",
+      "ours": 0.469602,
+      "paper": 0.4862,
+      "mc_se": 0.031657,
+      "z": -0.367456,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_log2r (bartlogp)",
+      "statistic": "whisker_low",
+      "ours": 0.155025,
+      "paper": 0.1606,
+      "mc_se": 0.01213,
+      "z": -0.306762,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_log2r (bartlogp)",
+      "statistic": "q1",
+      "ours": 0.246061,
+      "paper": 0.2426,
+      "mc_se": 0.006285,
+      "z": 0.322756,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_log2r (bartlogp)",
+      "statistic": "median",
+      "ours": 0.285487,
+      "paper": 0.2836,
+      "mc_se": 0.006911,
+      "z": 0.164569,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_log2r (bartlogp)",
+      "statistic": "q3",
+      "ours": 0.360374,
+      "paper": 0.3669,
+      "mc_se": 0.012457,
+      "z": -0.350688,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_log2r (bartlogp)",
+      "statistic": "whisker_high",
+      "ours": 0.527683,
+      "paper": 0.5359,
+      "mc_se": 0.031941,
+      "z": -0.180333,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_r2 (bartp2)",
+      "statistic": "whisker_low",
+      "ours": 0.17089,
+      "paper": 0.1755,
+      "mc_se": 0.015748,
+      "z": -0.199861,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_r2 (bartp2)",
+      "statistic": "q1",
+      "ours": 0.280384,
+      "paper": 0.2849,
+      "mc_se": 0.00734,
+      "z": -0.376679,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_r2 (bartp2)",
+      "statistic": "median",
+      "ours": 0.31496,
+      "paper": 0.3184,
+      "mc_se": 0.008536,
+      "z": -0.255205,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_r2 (bartp2)",
+      "statistic": "q3",
+      "ours": 0.397406,
+      "paper": 0.3992,
+      "mc_se": 0.012165,
+      "z": -0.098471,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BART_r2 (bartp2)",
+      "statistic": "whisker_high",
+      "ours": 0.554906,
+      "paper": 0.5583,
+      "mc_se": 0.03237,
+      "z": -0.073507,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BLM_r (blmp)",
+      "statistic": "whisker_low",
+      "ours": 0.357882,
+      "paper": 0.3967,
+      "mc_se": 0.05583,
+      "z": -0.490228,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BLM_r (blmp)",
+      "statistic": "q1",
+      "ours": 0.686651,
+      "paper": 0.6801,
+      "mc_se": 0.017529,
+      "z": 0.256833,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BLM_r (blmp)",
+      "statistic": "median",
+      "ours": 0.805242,
+      "paper": 0.8007,
+      "mc_se": 0.016792,
+      "z": 0.185419,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BLM_r (blmp)",
+      "statistic": "q3",
+      "ours": 0.954521,
+      "paper": 0.9685,
+      "mc_se": 0.019308,
+      "z": -0.500014,
+      "agrees": true
+    },
+    {
+      "panel": "rmse",
+      "estimator": "BLM_r (blmp)",
+      "statistic": "whisker_high",
+      "ours": 1.184987,
+      "paper": 1.2096,
+      "mc_se": 0.054341,
+      "z": -0.319305,
+      "agrees": true
+    }
+  ],
+  "n_agree": 50,
+  "n": 50,
+  "mean_seconds_per_replicate": 17.5918
+}

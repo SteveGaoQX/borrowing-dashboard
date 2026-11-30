@@ -66,5 +66,4 @@ PATE 0.924 [0.640, 1.203]; P(exchangeable) 1.00 for the good source and ~0 for t
 
 ## TODOs
 
-- Simulation Part 2 (ACIC 2016, arXiv Figure 2): runs/6, running on Harvard Cannon.
 - Steve decides whether B8 stays in version one (continuous only; the MEM row A12 is parked as `deferred`).
