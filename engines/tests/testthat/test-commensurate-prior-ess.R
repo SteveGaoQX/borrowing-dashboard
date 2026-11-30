@@ -2,8 +2,9 @@
 # draws as an argument, so it is checked on tau values given directly.
 bp <- list(dist = "normal", mean = 0, sd = 10)
 ess_of <- function(r) setNames(vapply(r$prior_ess, `[[`, 0, "value"), vapply(r$prior_ess, `[[`, "", "definition"))
-by_integration <- function(x, n, lower, upper) {
-  f <- function(a, k) a^k * stats::dnorm(a, bp$mean, bp$sd) * stats::dbinom(x, n, stats::plogis(a))
+patients <- function(tau, x, n, prior = bp) ess_of(commensurate_prior_ess_binary(tau, x, n, prior))[["logit_precision_plug_in"]]
+by_integration <- function(x, n, lower, upper, prior = bp) {
+  f <- function(a, k) a^k * stats::dnorm(a, prior$mean, prior$sd) * stats::dbinom(x, n, stats::plogis(a))
   z <- vapply(0:2, function(k) stats::integrate(f, lower, upper, k = k, rel.tol = 1e-11, subdivisions = 2000L)$value, 0)
   list(mean = z[2] / z[1], var = z[3] / z[1] - (z[2] / z[1])^2)
 }
@@ -17,49 +18,70 @@ test_that("external-only log-odds moments match direct integration, also with no
   z <- commensurate_external_logit_moments(0, 20, bp); zr <- by_integration(0, 20, -80, 10)
   expect_equal(z$mean, zr$mean, tolerance = 1e-6); expect_equal(z$var, zr$var, tolerance = 1e-5)
   expect_equal(commensurate_external_logit_moments(0, 0, bp), list(mean = 0, var = 100))
+  # a baseline prior centred far from the data (the mode is far from the prior mean) and a very tight one
+  # (reference on a fixed fine grid with log weights: the prior density underflows in integrate() here)
+  far <- list(dist = "normal", mean = 100, sd = 2)
+  f <- commensurate_external_logit_moments(30, 100, far)
+  a <- seq(-3, 4, length.out = 400001)
+  l <- stats::dnorm(a, far$mean, far$sd, log = TRUE) + stats::dbinom(30, 100, stats::plogis(a), log = TRUE)
+  w <- exp(l - max(l)); w <- w / sum(w); fm <- sum(w * a)
+  expect_equal(f$mean, fm, tolerance = 1e-7); expect_equal(f$var, sum(w * (a - fm)^2), tolerance = 1e-6)
+  expect_equal(c(f$mean, f$var), c(0.2006, 0.0404), tolerance = 2e-3)
+  tight <- commensurate_external_logit_moments(30, 100, list(dist = "normal", mean = 0.5, sd = 1e-3))
+  expect_equal(c(tight$mean, sqrt(tight$var)), c(0.5, 1e-3), tolerance = 1e-3)
 })
 
-test_that("plug-in prior ESS: the two ends in tau, the worked example, and no external data", {
+test_that("plug-in prior ESS: 0 to the number of external controls in tau, the worked example, and no external data", {
   me <- commensurate_external_logit_moments(30, 100, bp); pe <- stats::plogis(me$mean)
-  big <- commensurate_prior_ess_binary(rep(1e9, 5), 30, 100, bp)
-  # tau -> infinity: the control log-odds is the external one, P = 1 / v_e, close to the 100 external controls
-  expect_equal(ess_of(big)[["logit_precision_plug_in"]], 1 / (me$var * pe * (1 - pe)), tolerance = 1e-6)
-  expect_lt(abs(ess_of(big)[["logit_precision_plug_in"]] - 100), 2)
-  expect_lt(ess_of(commensurate_prior_ess_binary(rep(1e-9, 5), 30, 100, bp))[["logit_precision_plug_in"]], 1e-6)
-  # a constant tau that gives the worked example's 1 / P (0.09230 with agreeing data, 0.36690 with conflicting data):
-  # ELIR 53.21 and 14.55, precision form 51.8 and 13.0 (borrowing_review/commensurate_ess_2026-11-22, ess_definition_2026-11-30)
-  at <- function(s2) ess_of(commensurate_prior_ess_binary(1 / (s2 - me$var), 30, 100, bp))
-  expect_equal(unname(at(0.09230)), c(51.8, 53.21), tolerance = 2e-3)
-  expect_equal(unname(at(0.36690)), c(13.03, 14.55), tolerance = 2e-3)
-  # the rule averages the precision, not tau: half the draws at each end give half the upper end
-  mix <- commensurate_prior_ess_binary(c(rep(1e9, 50), rep(1e-9, 50)), 30, 100, bp)
-  expect_equal(ess_of(mix)[["logit_precision_plug_in"]], ess_of(big)[["logit_precision_plug_in"]] / 2, tolerance = 1e-6)
+  # tau -> infinity: the control log-odds is the external one, the prior keeps all of the external precision
+  expect_equal(patients(rep(1e12, 5), 30, 100), 100, tolerance = 1e-6)
+  expect_lt(patients(rep(1e-9, 5), 30, 100), 1e-6)
+  # away from rates 0 and 1 it agrees with the information form P / (p_e (1 - p_e)) (99.05 of 100 at the upper end)
+  expect_equal(1 / (me$var * pe * (1 - pe)), 100, tolerance = 0.011)
+  # a constant tau that gives the worked example's 1 / P (0.09230 with agreeing data, 0.36690 with conflicting data;
+  # borrowing_review/commensurate_ess_2026-11-22): 100 x v_e / 0.09230 and 100 x v_e / 0.36690
+  at <- function(s2) patients(1 / (s2 - me$var), 30, 100)
+  expect_equal(at(0.09230), 100 * me$var / 0.09230, tolerance = 1e-8); expect_equal(at(0.09230), 52.3, tolerance = 2e-3)
+  expect_equal(at(0.36690), 13.15, tolerance = 2e-3)
+  # the rule averages the precision, not tau: half the draws at each end give half the external controls
+  mix <- commensurate_prior_ess_binary(c(rep(1e12, 50), rep(1e-12, 50)), 30, 100, bp)
+  expect_equal(ess_of(mix)[["logit_precision_plug_in"]], 50, tolerance = 1e-6)
   d <- mix$diagnostics
   expect_equal(d$effective_prior_logit_sd^2, 1 / d$effective_prior_precision_logit, tolerance = 1e-12)
   expect_equal(d$external_logit_mean_given_historical_only, me$mean)
-  # no external data (drop_external): the baseline prior alone, at most 1 / sd0^2 = 0.01 on the logit scale
-  none <- commensurate_prior_ess_binary(rep(1e9, 5), 0, 0, bp)
-  expect_equal(ess_of(none)[["logit_precision_plug_in"]], 0.01 / 0.25, tolerance = 1e-6)
+  expect_equal(d$external_precision_share, 0.5, tolerance = 1e-6)
+  # increasing in tau throughout
+  v <- vapply(c(1e-6, 1e-2, 0.4, 1, 10, 1e3, 1e9), function(tau) patients(tau, 30, 100), 0)
+  expect_true(all(diff(v) > 0))
+  # no external data (drop_external): nothing to borrow
+  expect_equal(patients(rep(1e9, 5), 0, 0), 0)
+  expect_equal(names(ess_of(mix)), "logit_precision_plug_in")
 })
 
-test_that("a wide plug-in prior reports the precision form only: every value in the result is finite", {
-  # the ELIR of a logit-normal grows without bound as its variance grows (the prior piles up at rates 0 and 1) and
-  # overflows for a tiny fixed tau; the result schema takes finite numbers only
-  for (tau in c(1e-4, 1e-6, 0.4)) {
-    r <- commensurate_prior_ess_binary(rep(tau, 5), 30, 100, bp)
-    expect_equal(names(ess_of(r)), "logit_precision_plug_in", info = tau)
-    expect_true(all(is.finite(unlist(lapply(r$prior_ess, `[[`, "value")))) && all(is.finite(unlist(r$diagnostics))), info = tau)
-    expect_match(r$prior_ess[[1]]$note, "no ELIR beside it", info = tau)
+test_that("never above the number of external controls: no or only responders, extreme rates, wide or odd baseline priors", {
+  # with 0 of 20 the external log-odds is set by the baseline prior (m_e about -10), where an information form
+  # P / (p_e (1 - p_e)) would report hundreds of patients from 20 external controls
+  cases <- list(list(0, 20, bp), list(20, 20, bp), list(0, 100, bp), list(40, 40, bp), list(1, 20, bp), list(2, 50, bp), list(299, 300, bp),
+                list(20, 20, list(dist = "normal", mean = 0, sd = 50)), list(0, 20, list(dist = "normal", mean = 0, sd = 1000)),
+                list(30, 100, list(dist = "normal", mean = 100, sd = 2)), list(5e5, 1e6, bp))
+  for (k in cases) for (tau in c(1e-3, 1, 5, 1e6, Inf)) {
+    v <- patients(rep(tau, 3), k[[1]], k[[2]], k[[3]])
+    expect_true(is.finite(v) && v >= 0 && v <= k[[2]] * (1 + 1e-9), info = sprintf("%g of %g, sd0 %g, tau %g: %g", k[[1]], k[[2]], k[[3]]$sd, tau, v))
   }
-  # both forms while the plug-in prior has one mode (variance below 2), and the precision form is monotone in tau throughout
-  expect_setequal(names(ess_of(commensurate_prior_ess_binary(rep(1, 5), 30, 100, bp))), c("logit_precision_plug_in", "elir_logit_normal_plug_in"))
-  v <- vapply(c(1e-6, 1e-2, 0.4, 1, 10, 1e3, 1e9), function(tau) ess_of(commensurate_prior_ess_binary(tau, 30, 100, bp))[["logit_precision_plug_in"]], 0)
-  expect_true(all(diff(v) > 0))
-  expect_no_match(commensurate_prior_ess_binary(rep(1, 5), 30, 100, bp)$prior_ess[[1]]$note, "no ELIR")
-  # an extreme external rate under a very wide baseline prior (20 of 20, N(0, 50^2)): p_e rounds to 1 but p_e (1 - p_e)
-  # does not round to 0, so the precision form is still reported, the same as for 0 of 20
-  wide <- list(dist = "normal", mean = 0, sd = 50)
-  hi <- commensurate_prior_ess_binary(rep(5, 5), 20, 20, wide); lo <- commensurate_prior_ess_binary(rep(5, 5), 0, 20, wide)
-  expect_true(is.finite(ess_of(hi)[["logit_precision_plug_in"]]))
-  expect_equal(ess_of(hi)[["logit_precision_plug_in"]], ess_of(lo)[["logit_precision_plug_in"]], tolerance = 1e-6)
+  expect_equal(patients(Inf, 0, 20), 20, tolerance = 1e-9)
+  # symmetric in responders / non-responders under a prior centred at 0
+  expect_equal(patients(rep(5, 5), 20, 20), patients(rep(5, 5), 0, 20), tolerance = 1e-6)
+  expect_equal(patients(rep(5, 5), 3, 40), patients(rep(5, 5), 37, 40), tolerance = 1e-6)
+})
+
+test_that("skipped with the skip_ess option; a failure becomes a warning, not a failed analysis", {
+  out <- list(borrowing = list(conflict_diagnostics = list(a = 1)))
+  old <- options(borrowengines.skip_ess = TRUE)
+  expect_identical(commensurate_add_prior_ess(out, rep(1, 5), 30, 100, bp), out)
+  options(old)
+  ok <- commensurate_add_prior_ess(out, rep(1, 5), 30, 100, bp)
+  expect_equal(ok$borrowing$prior_ess[[1]]$definition, "logit_precision_plug_in")
+  expect_true(all(c("a", "external_precision_share") %in% names(ok$borrowing$conflict_diagnostics)))
+  bad <- commensurate_add_prior_ess(out, rep(1, 5), 30, 100, list(dist = "normal", mean = NA_real_, sd = 10))
+  expect_null(bad$borrowing$prior_ess); expect_match(bad$prior_ess_note, "prior ESS not computed")
 })

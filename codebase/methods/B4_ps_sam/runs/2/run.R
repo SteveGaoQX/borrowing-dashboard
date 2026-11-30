@@ -50,5 +50,8 @@ cmp("continuous mixture vs SAM_prior", normal_matrix(r$borrowing$control_prior_m
 post <- RBesT::postmix(sp, data = yc2)
 cmp("continuous posterior mean, sd vs postmix", c(r$estimates$mean_control$mean, r$estimates$mean_control$sd), c(summary(post)["mean"], summary(post)["sd"]), 1e-10)
 ess <- setNames(vapply(r$borrowing$prior_ess, `[[`, 0, "value"), vapply(r$borrowing$prior_ess, `[[`, "", "definition"))
-cmp("continuous ELIR ESS vs RBesT::ess(sigma = PS-weighted SD)", ess["elir"], suppressMessages(RBesT::ess(sp, "elir", sigma = RBesT::sigma(hp))), 1e-8)
+# the list counts current-control patients (sigma = the current-control sd); the PS-weighted-SD scale is kept beside it
+cmp("continuous ELIR ESS vs RBesT::ess(sigma = current-control SD)", ess["elir"], suppressMessages(RBesT::ess(sp, "elir", sigma = sd(yc2))), 1e-8)
+cmp("continuous ELIR ESS on the PS prior's own scale vs RBesT::ess(sigma = PS-weighted SD)", cd$prior_ess_own_scale$values[[1]]$value,
+    suppressMessages(RBesT::ess(sp, "elir", sigma = RBesT::sigma(hp))), 1e-8)
 finish()

@@ -24,7 +24,7 @@ test_that("fixed-tau limits reproduce pooling and no borrowing within Monte Carl
   expect_lt(abs(r_small$estimates$p_control$mean - mean(f_lone$draws$p_control)), 0.015)
   expect_lt(r_big$estimates$p_control$sd, r_small$estimates$p_control$sd)
   # prior ESS at the two ends: close to the 300 external controls, and next to nothing with finite values only
-  expect_lt(abs(r_big$borrowing$prior_ess[[1]]$value - 300), 6)
+  expect_equal(r_big$borrowing$prior_ess[[1]]$value, 300, tolerance = 1e-3)
   expect_equal(vapply(r_small$borrowing$prior_ess, `[[`, "", "definition"), "logit_precision_plug_in")
   expect_lt(r_small$borrowing$prior_ess[[1]]$value, 1e-4)
   expect_lte(r_big$borrowing$conflict_diagnostics$divergent_transitions, div_tol)
@@ -41,8 +41,8 @@ test_that("drop_external: the same model without the external likelihood, whatev
   expect_equal(a$estimates$p_control$mean, mean(lone$draws$p_control), tolerance = 1e-12)
   expect_match(a$borrowing$conflict_diagnostics$external_likelihood, "dropped")
   expect_match(a$borrowing$prior_description, "DROPPED")
-  # no external data in the fit: the plug-in prior is the baseline prior widened by 1 / tau, worth next to no patients
-  expect_lt(a$borrowing$prior_ess[[1]]$value, 0.05)
+  # no external data in the fit: nothing to borrow
+  expect_equal(a$borrowing$prior_ess[[1]]$value, 0)
   expect_equal(a$borrowing$conflict_diagnostics$external_logit_sd_given_historical_only, pr$baseline_prior$sd)
   # all-zero current controls: the proper prior keeps the posterior proper and the fit converges
   z <- example_dataset(hist = conc$historical, xc = 0, nc = 20)
@@ -65,22 +65,14 @@ test_that("estimated tau: more borrowing under agreement than under conflict; p_
   expect_lte(r1$borrowing$conflict_diagnostics$max_rhat, 1.05)
   expect_lte(r2$borrowing$conflict_diagnostics$divergent_transitions, div_tol)
   if (r2$borrowing$conflict_diagnostics$divergent_transitions > 0) expect_match(paste(r2$warnings, collapse = " "), "divergent")
-  # plug-in prior ESS (commensurate_prior_ess_binary): both definitions reported, larger under agreement, never above the
-  # tau -> infinity end, which is close to the 300 external controls
-  ess <- function(r) setNames(vapply(r$borrowing$prior_ess, `[[`, 0, "value"), vapply(r$borrowing$prior_ess, `[[`, "", "definition"))
-  e1 <- ess(r1); e2 <- ess(r2)
-  expect_setequal(names(e1), c("logit_precision_plug_in", "elir_logit_normal_plug_in"))
-  expect_true(all(is.finite(c(e1, e2))) && all(c(e1, e2) > 0))
-  expect_gt(e1[["logit_precision_plug_in"]], e2[["logit_precision_plug_in"]])
-  # under conflict the plug-in prior may be too wide for an ELIR (reported only below a log-odds variance of 2)
-  wide <- r2$borrowing$conflict_diagnostics$effective_prior_logit_sd^2 >= 2
-  expect_equal("elir_logit_normal_plug_in" %in% names(e2), !wide)
-  if (!wide) expect_gt(e1[["elir_logit_normal_plug_in"]], e2[["elir_logit_normal_plug_in"]])
+  # plug-in prior ESS (commensurate_prior_ess_binary): one labelled number, larger under agreement, between 0 and
+  # the 300 external controls, equal to 300 x the share of the external precision the prior keeps
+  for (r in list(r1, r2)) expect_equal(vapply(r$borrowing$prior_ess, `[[`, "", "definition"), "logit_precision_plug_in")
+  e1 <- r1$borrowing$prior_ess[[1]]$value; e2 <- r2$borrowing$prior_ess[[1]]$value
+  expect_true(e2 > 0 && e1 > e2 && e1 < 300)
   d1 <- r1$borrowing$conflict_diagnostics
-  pe <- stats::plogis(d1$external_logit_mean_given_historical_only)
-  top <- 1 / (d1$external_logit_sd_given_historical_only^2 * pe * (1 - pe))
-  expect_lt(abs(top - 300), 6); expect_lt(e1[["logit_precision_plug_in"]], top)
-  expect_equal(e1[["logit_precision_plug_in"]], d1$effective_prior_precision_logit / (pe * (1 - pe)), tolerance = 1e-12)
+  expect_equal(e1, 300 * d1$external_precision_share, tolerance = 1e-12)
+  expect_equal(d1$external_precision_share, d1$effective_prior_precision_logit * d1$external_logit_sd_given_historical_only^2, tolerance = 1e-12)
   expect_equal(d1$effective_prior_logit_sd, 1 / sqrt(d1$effective_prior_precision_logit), tolerance = 1e-12)
 })
 

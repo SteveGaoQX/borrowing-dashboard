@@ -1,6 +1,7 @@
 # B4 runs/2: the SAM step against the closed form and the official package calls
 
 Status (2026-11-26, Sijia): **passed**, 24 of 24 checks, largest difference 3.6e-15.
+Rerun 2026-11-30 on the Mac mini (R 4.5.1), after the engine's prior ESS list moved to current-control patients: **passed**, 25 of 25 checks, largest difference 3.8e-15 (the ESS check now compares on both scales).
 
 ## What is checked
 
@@ -20,7 +21,7 @@ SAM_weight and the closed-form normal R, the mixture SAM_prior, the posterior po
 | binary δ = 0.1 | 0.6511 | 0.4283 (0.0423) |
 | binary δ = 0.2 | 0.9652 | 0.4269 (0.0383) |
 | binary δ = 0.1, prior odds 0.25 | 0.3181 | — |
-| continuous, δ = 1.318 (default) | 0.7156 | 21.835 (0.551); ELIR ESS 81.1 |
+| continuous, δ = 1.318 (default) | 0.7156 | 21.835 (0.551); ELIR ESS 66.1 current-control patients (81.1 with the PS-weighted external SD) |
 
 Every comparison within 1e-12 (weights) / 1e-10 (priors, posteriors) / 1e-8 (ESS); the largest difference is 3.6e-15.
 

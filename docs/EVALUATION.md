@@ -27,7 +27,7 @@ Definitions are labelled, never pooled: interval types (equal-tailed credible, W
 borrowing weights (`a0_fixed`, `a0_posterior_mean`, `rmap_prespecified_informative_weight` vs `rmap_posterior_informative_weight`,
 `sam_data_dependent_weight`, `ps_borrow_total`, `pooling_indicator`, `commensurate_tau_posterior_median`, `discount_alpha`), and
 prior ESS (`beta_a_plus_b`, `elir`, `moment`, `morita`, `historical_n_pooled`, `normal_precision_sigma_ref`, `gamma_shape_events`,
-`elir_events`, and for the binary commensurate prior `logit_precision_plug_in`, `elir_logit_normal_plug_in`; never averaged across definitions).
+`elir_events`, and for the binary commensurate prior `logit_precision_plug_in`; never averaged across definitions).
 
 ## 2. Operating characteristics (simulation)
 
