@@ -1344,7 +1344,7 @@ def outcome_check(dataset: dict) -> dict | None:
                  {"label": "Difference, historical − yours", "value": f"{_pts(d)} points",
                   "sub": f"95% CI {_pts(lo)} to {_pts(hi)} (Newcombe)", "tone": "plain"}]
         includes = lo <= 0 <= hi
-        toward = f"toward {_pct(p_h)}"
+        toward = f"toward the historical {_pct(p_h)}"
         what = "rate"
     elif kind == "continuous":
         rows = [(h.get("mean"), h.get("sd"), h.get("n")) for h in hs]
@@ -1361,12 +1361,12 @@ def outcome_check(dataset: dict) -> dict | None:
         lo, hi = d - Z95 * se, d + Z95 * se
         if not all(math.isfinite(v) for v in (d, lo, hi)):
             return None
-        same = d == 0
         w = hi - lo
+        same = abs(d) < 0.005 * w           # unit-free, and the shown precision (about 3 digits of w) resolves anything larger
         out.update(mean_control=m_c, mean_history=m_h, difference=d, lower=lo, upper=hi, se=se, in_sd=d / sd_c,
                    better=None if same else ("historical" if (d > 0) == hib else "yours"))
         sd_words = f"{abs(d) / sd_c:.2f} of your controls' SD"
-        headline = (f"The historical controls had the same mean as yours ({_num_dec(m_c, w)})." if same else
+        headline = (f"The historical controls had about the same mean as yours ({_num_dec(m_c, w)})." if same else
                     f"The historical controls did {_did(d > 0, hib)} than yours by {_num_dec(abs(d), w)} ({sd_words}).")
         hsub = (f"mean of {N} · SD {_num_dec(rows[0][1], w)}" if k == 1 else f"mean of {N} · {k} studies, precision-weighted")
         tiles = [{"label": "Your controls", "value": _num_dec(m_c, w), "sub": f"mean of {n_c} · SD {_num_dec(sd_c, w)}", "tone": "plain"},
@@ -1374,7 +1374,7 @@ def outcome_check(dataset: dict) -> dict | None:
                  {"label": "Difference, historical − yours", "value": ("+" if d > 0 else "") + _num_dec(d, w),
                   "sub": f"95% CI {_num_dec(lo, w)} to {_num_dec(hi, w)} · {d / sd_c:+.2f} SD", "tone": "plain"}]
         includes = lo <= 0 <= hi
-        toward = f"toward {_num_dec(m_h, w)}"
+        toward = f"toward the historical {_num_dec(m_h, w)}"
         what = "mean"
     elif kind == "survival":
         # The Studio's survival comparison is RMST up to t*: it decides "better / worse" and which way borrowing moves the
@@ -1424,10 +1424,11 @@ def outcome_check(dataset: dict) -> dict | None:
             if not same and hr is not None and abs(hr[0] - 1) > 1e-12 and (hr[0] < 1) != (d > 0):
                 notes.append("The hazards cross: the hazard ratio and the RMST point different ways.")
         elif hr is not None:
-            same = abs(hr[0] - 1) < 1e-12
-            hist_better = (hr[0] < 1) == hib       # a lower hazard is better when a longer time to the event is better
-            headline = ("The historical controls had the same hazard as yours." if same else
-                        f"The historical controls did {'better' if hist_better else 'worse'} than yours: hazard ratio {hr[0]:.2f}.")
+            # no RMST for the history up to t* (not followed that long): the hazard ratio is reported, without a verdict,
+            # because hazards that differ by interval can make it point the other way
+            same, hist_better = True, False
+            headline = (f"Hazard ratio {_ratio(hr[0])}, historical / yours" +
+                        (f"; the history was not followed up to {t_star:.3g}{u}." if t_star else "."))
         else:
             same, hist_better = True, False
             headline = "The two groups cannot be compared: one has no events in the intervals both were followed in."
@@ -1449,7 +1450,8 @@ def outcome_check(dataset: dict) -> dict | None:
         return None
     if not same:
         hist_better = out["better"] == "historical"
-        notes.append(f"Borrowing as is pulls your control {what} {toward}, so the treatment would look "
+        # full pooling only: with several studies, a method that weights them differently can move the other way
+        notes.append(f"Full pooling would pull your control {what} {toward}, so the treatment would look "
                      f"{'worse' if hist_better else 'better'}.")
     if includes:
         notes.append(f"The interval includes 0, but with {n_c} controls that does not show the two groups are alike.")

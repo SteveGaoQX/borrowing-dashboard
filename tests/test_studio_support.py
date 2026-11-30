@@ -508,7 +508,7 @@ def test_outcome_check_binary_by_hand():
     assert oc["headline"] == "The historical controls did better than yours by 21.0 percentage points."
     assert [t["value"] for t in oc["tiles"]] == ["26.7%", "47.7%", "+21.0 points"]
     assert oc["tiles"][2]["sub"] == f"95% CI +{100 * lo:.1f} to +{100 * hi:.1f} (Newcombe)"
-    assert oc["notes"] == ["Borrowing as is pulls your control rate toward 47.7%, so the treatment would look worse."]
+    assert oc["notes"] == ["Full pooling would pull your control rate toward the historical 47.7%, so the treatment would look worse."]
     # the same counts with a lower rate being better: the history did worse, and borrowing flatters the treatment
     low = json.loads(json.dumps(ds)); low["endpoint"]["direction"] = "lower_is_better"
     ol = S.outcome_check(low)
@@ -539,7 +539,13 @@ def test_outcome_check_continuous_by_hand():
     assert oc["in_sd"] == pytest.approx((m_h - cc["mean"]) / cc["sd"])
     assert oc["better"] == "yours"                 # the history's mean is higher and lower is better
     assert oc["headline"].startswith("The historical controls did worse than yours by 18.3 (0.29 of your controls' SD)")
-    assert oc["notes"][0] == "Borrowing as is pulls your control mean toward -44.8, so the treatment would look better."
+    assert oc["notes"][0] == "Full pooling would pull your control mean toward the historical -44.8, so the treatment would look better."
+    same = json.loads(json.dumps(ds))                   # identical means: precision weighting must not invent a difference
+    same["current"]["control"] = {"n": 10, "mean": 10.3, "sd": 10}
+    same["historical"] = [{"study_id": "H", "arm": "control", "n": 10, "mean": 10.3, "sd": 10}]
+    os_ = S.outcome_check(same)
+    assert os_["better"] is None and os_["headline"].startswith("The historical controls had about the same mean as yours")
+    assert not any(n.startswith("Full pooling") for n in os_["notes"])
 
 
 def test_outcome_check_survival():
@@ -649,6 +655,21 @@ def test_outcome_check_huge_sd_and_tiny_exposure():
     tiny["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 1, "interval_events": [1],
                            "interval_exposure": [1e-310]}]
     assert S.outcome_check(tiny)["tiles"][2]["value"] == "∞"
+
+
+def test_survival_without_historical_follow_up_to_t_star():
+    ds, _ = _ds("synthetic_survival_v1")
+    x = json.loads(json.dumps(ds))
+    x["endpoint"]["time_breaks"] = [0, 5, 10, 15]
+    for arm in ("treatment", "control"):
+        x["current"][arm].update(n=100, events=40, interval_events=[10, 20, 10], interval_exposure=[475, 400, 325], max_followup=15)
+    x["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 100, "interval_events": [20, 9, 0],
+                        "interval_exposure": [475, 400, 0]}]
+    oc = S.outcome_check(x)
+    assert oc["rmst_history"] is None and oc["better"] is None
+    assert oc["headline"] == f"Hazard ratio {oc['hazard_ratio']:.2f}, historical / yours; the history was not followed up to 15 months."
+    assert oc["rmst_full_pooling"] < oc["rmst_control"] and oc["notes"][0].endswith("so the treatment would look better.")
+    assert oc["tiles"][1]["sub"].endswith("not followed up to 15 months")
 
 
 def test_pwe_hazard_ratio_wide_interval_does_not_overflow():
