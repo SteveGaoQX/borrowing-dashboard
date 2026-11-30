@@ -81,8 +81,8 @@
     "survival": "no code"
   },
   "validation_summary_en": {
-    "binary": "PS prior and SAM weight match independent recomputations to 1e-10; the original paper's type I error, power and bias were reproduced (48/48 each).",
-    "continuous": "Matches direct SAMprior calls to 1e-10; SAMprior ran in our earlier study; the original paper's type I error, power and bias were reproduced (48/48 each).",
+    "binary": "PS prior and SAM weight match independent recomputations to 1e-10; rerunning the paper's simulation matches type I error, power and bias for six of its methods, not PS-CP.",
+    "continuous": "Matches direct SAMprior calls to 1e-10 and ran in our earlier study; rerunning the paper's simulation matches type I error, power and bias for six of its methods, not PS-CP.",
     "survival": "No implementation exists for this endpoint; neither the method paper nor SAMprior has a survival version."
   },
   "own_project_use": [

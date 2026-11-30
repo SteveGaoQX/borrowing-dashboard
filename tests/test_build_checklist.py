@@ -67,5 +67,5 @@ def test_every_english_summary_belongs_to_an_endpoint_of_the_same_file():
         assert isinstance(en, dict) and set(en) == set(vb), (sj.parent.name, sorted(en), sorted(vb))
         for ep, text in en.items():
             assert isinstance(text, str) and text.strip(), (sj.parent.name, ep)
-            assert len(text.split()) <= 40, (sj.parent.name, ep, len(text.split()))
+            assert len(text.split()) <= 30, (sj.parent.name, ep, len(text.split()))
             assert not re.search(r"[\u4e00-\u9fff]", text), (sj.parent.name, ep, "write it in English")

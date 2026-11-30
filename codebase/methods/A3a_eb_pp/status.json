@@ -81,7 +81,7 @@
   "validation_summary_en": {
     "binary": "StudyPrior reproduces the 2017 paper's worked examples (0.441 vs 0.44; 1 vs 1) and the 2019 journal Table 1; its discount matches an independent optimizer.",
     "continuous": "Defect found: on an 81-point conflict grid, StudyPrior's normal.PP.EB matches the closed form at 27 points; 46 return NA, 8 a wrong value without warning.",
-    "survival": "Our piecewise-exponential extension matches an independent reimplementation (653 comparisons); conflict inflates type I error to 4.6% and 7.5% (nominal 2.5%), inherent to the method."
+    "survival": "Our piecewise-exponential extension matches an independent reimplementation (653 comparisons); under conflict a one-interval simulation gave type I error 4.6% and 7.5% (nominal 2.5%), a property of the method."
   },
   "own_project_summary": ""
 }

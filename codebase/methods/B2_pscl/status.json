@@ -91,7 +91,7 @@
     "continuous": "validated (check + package): psrwe adapter equals pscl_reference(continuous) to 1e-12 (engines test-continuous.R, 2026-10-26); psrwe_compl continuous run in RWD_lang exp 16-27, 1000 seeds per cell"
   },
   "validation_summary_en": {
-    "binary": "Our psrwe-based engine matches an independent reimplementation to 1e-12; a 5-scenario simulation study (1,000 replicates each) recorded type I error and power.",
+    "binary": "Our psrwe-based engine matches an independent reimplementation to 1e-12, and to 1e-14 in the no-borrowing and single-stratum cases.",
     "continuous": "Our psrwe-based engine matches an independent reimplementation to 1e-12; psrwe_compl was also used the standard way in our earlier simulation study (1,000 seeds per cell)."
   },
   "notes": "2026-10-28 发现：continuous 时 PSCL 偶尔算不出标准误。分层按当前对照的 PS 五分位切，100 个治疗组病人里可能只有 1 个落在某一层，这一层的标准差就没有定义（2000 次里 1 次）；binary 不会这样。"

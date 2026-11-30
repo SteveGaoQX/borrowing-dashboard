@@ -116,7 +116,7 @@
   },
   "validation_summary_en": {
     "binary": "Weights equal SAMprior's SAM_weight and the paper's LRT formula to 1e-10; posteriors equal the conjugate mixture update; SAMprior also used in our earlier simulation study.",
-    "continuous": "Weights equal SAMprior's SAM_weight and the closed-form normal LRT to 1e-10; prior and posterior equal SAM_prior and postmix; SAMprior also used in our earlier study.",
+    "continuous": "Weights equal SAMprior's SAM_weight and the closed-form normal LRT to 1e-10 (1e-8 from raw data); prior and posterior equal SAM_prior and postmix; SAMprior also used in our earlier study.",
     "survival": "Our earlier survival study's exponential SAM code (SAMprior's exponential route) was used but never run at scale or checked against a reference."
   },
   "notes": ""
