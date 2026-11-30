@@ -1,10 +1,12 @@
 """Borrowing Studio: the dashboard redesigned as a product (2026-11-23 meeting: the old pages read like a research report).
 
-Flow: pick the data (an example or the upload template) -> answer the covariate question and set the decision rule ->
-tick methods in the list on the left (a starting set is suggested from the design of the data) -> Run: the plan is drafted
-first and shown in full, and the analyst approves it by name -> compare the analyses side by side (effects first, then the
-decision rule, then the cautions), or open one method for its result, settings and diagnostics -> export -> ask the
-assistant docked on the right (questions; it can tick methods or set a value, never run anything).
+Flow: pick the data (an example or the upload template) -> the data check: how far the historical controls are from
+the current trial on the covariates, then on the outcome of the control arms, with the covariate question next to it ->
+set the decision rule and tick methods in the list on the left (a starting set is suggested from the design of the
+data) -> Run: the plan is drafted first and shown in full, and the analyst approves it by name -> compare the analyses
+side by side (effects first, then the decision rule, then the cautions), or open one method for its result, settings and
+diagnostics -> export -> ask the assistant docked on the right (questions; it can tick methods or set a value, never run
+anything).
 
 Execution is the compare-all route of the workflow (screening.comparison_plan -> review -> the analyst's confirmation ->
 engines -> comparison table), without a model. The explanation of a run is the existing explanation agent (numbers
@@ -303,8 +305,8 @@ def start_screen():
                    ui.download_link("tpl_survival", "time to event"), class_="tpl-links"),
             class_="upload-card"),
         ui.div(ui.div("What happens next", class_="sec-label", style="margin-top:22px"),
-               ui.tags.ol(ui.tags.li("Answer two questions: covariates, and the decision rule."),
-                          ui.tags.li("Keep or change the suggested methods; each shows what it needs from you."),
+               ui.tags.ol(ui.tags.li("See how the historical controls compare with yours: covariates, then the control arms' outcome."),
+                          ui.tags.li("Set the decision rule; keep or change the suggested methods, each shows what it needs from you."),
                           ui.tags.li("Approve the analysis plan by name; nothing runs before that."),
                           ui.tags.li("Compare the results side by side, open any method, export."), class_="steps"),
                class_="upload-card", style="margin-top:12px"))
