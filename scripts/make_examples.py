@@ -34,8 +34,31 @@ for d in (conc, conf):
     (out / f"{d['dataset_id']}.json").write_text(json.dumps(d, indent=1))
 print("wrote", sorted(p.name for p in out.glob("*.json")))
 
+# Demonstration examples: four data sets that each show one thing on the results page (threshold 0.975). The seeds were
+# chosen so that the drawn counts are typical of the scenario and the decisions show its point; tests/test_demo_examples.py
+# runs the engines and checks each point.
+#   demo 1  borrowing helps: external controls agree, the effect is real, the current control arm is small
+#   demo 2  external controls worse and no true effect: full pooling rejects (a false positive), the dynamic methods do not
+HIST3 = [{"study_id": "H1", "n": 100}, {"study_id": "H2", "n": 80}, {"study_id": "H3", "n": 120}]
+demo1 = make_dataset("demo1_borrowing_helps", seed=3804, p_treatment=0.50, p_control=0.30, n_treatment=60, n_control=30,
+                     historical=[dict(h, p=0.30) for h in HIST3],
+                     scenario="historical agreement; treatment effect +0.20; small current control arm", title="Demo 1: borrowing helps")
+demo2 = make_dataset("demo2_external_worse", seed=3260, p_treatment=0.45, p_control=0.45, n_treatment=100, n_control=50,
+                     historical=[dict(h, p=0.25) for h in HIST3],
+                     scenario="no treatment effect; historical controls 20 points lower: pooling inflates the effect", title="Demo 2: external controls worse")
+for d in (demo1, demo2):
+    (out / f"{d['dataset_id']}.json").write_text(json.dumps(d, indent=1))
+
 # Participant-level scenarios for the PSCL covariate route (truth by quadrature; see dynborrow.sim.participants)
-from dynborrow.sim.participants import PSCL_SCENARIOS, make_participant_dataset
+from dynborrow.sim.participants import DEMO_SCENARIOS, PSCL_SCENARIOS, make_participant_dataset
+
+#   demo 3  external controls better than any covariate explains, real effect: full pooling hides it
+#   demo 4  the external controls differ only through their covariates: the propensity-score methods adjust and borrow
+make_participant_dataset("demo3_external_better", seed=1312, sc=DEMO_SCENARIOS["external_better"], out_dir=out, scenario="external_better",
+                         title="Demo 3: external controls better")
+make_participant_dataset("demo4_covariates_explain", seed=1883, sc=DEMO_SCENARIOS["covariates_explain"], out_dir=out, scenario="covariates_explain",
+                         title="Demo 4: covariates explain the gap")
+print("wrote", sorted(p.name for p in out.glob("demo*")))
 
 pscl_titles = {
     "balanced": "Synthetic participant-level: external controls exchangeable with current controls",
