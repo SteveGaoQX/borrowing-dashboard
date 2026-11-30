@@ -1446,16 +1446,6 @@ def server(input, output, session):
         ep = _ep()
         prim = primary()
 
-        def vchip(mid):
-            """The review table's validation for this endpoint, as a chip; what was checked (one English sentence) on hover,
-            or on a tap (phones). A row without that sentence yet shows its status words."""
-            v = SR.validation(mid, ep, REGISTER)
-            if not v:
-                return None, None
-            tip = f"{ep.capitalize()}: {v['summary']}" if v["summary"] else f"Review table, {ep}: {v['phrase']}."
-            chip = ui.span(v["label"].lower() if v["label"] else "not checked", class_="chip vchip", title=tip,
-                           onclick="event.stopPropagation();var n=this.closest('.mtext,li').querySelector('.vnote');if(n)n.classList.toggle('show')")
-            return chip, ui.div(tip, class_="vnote")
         latest = ((RUN["session"].exec_state or {}).get("latest") or {}) if RUN.get("session") is not None else {}
         cfg_of = {c["method_id"]: c["config_id"] for c in (RUN["session"].plan or {}).get("configurations", [])} \
             if RUN.get("session") is not None and RUN["session"].plan else {}
@@ -1488,9 +1478,6 @@ def server(input, output, session):
                 chips.append(ui.span(S.covariate_chip(mid), class_="chip", title=S.adjustment_label(mid)))
             if S.inference_word(mid):
                 chips.append(ui.span(S.inference_word(mid).lower(), class_="chip"))
-            vc, vnote = vchip(mid) if not locked else (None, None)
-            if vc is not None:
-                chips.append(vc)
             if on and not locked:       # the primary analysis can be chosen here too, on every page
                 chips.insert(0, ui.tags.button("★ primary" if mid == prim else "☆ make primary",
                                                class_="chip prim-chip" + (" on" if mid == prim else ""),
@@ -1503,7 +1490,7 @@ def server(input, output, session):
                 ui.div(ui.div(S.method_name(mid, REGISTER), class_="mname"),
                        ui.div(why, class_="mwhy") if why else (ui.div(bench.get(mid) or S.method_how(mid), class_="mwhy") if locked else None),
                        ui.div(warn, class_="mwarn") if warn and not locked else None,
-                       ui.div(*chips, result_tag(mid), class_="mmeta"), vnote, class_="mtext"),
+                       ui.div(*chips, result_tag(mid), class_="mmeta"), class_="mtext"),
                 ui.span("›", class_="mopen", title="Open this method", onclick=f"event.stopPropagation();{js_view('open_method', mid)}"),
                 class_="mrow" + (" sel" if on else "") + (" locked" if locked else ""),
                 onclick=None if locked else js("toggle_method", mid))
@@ -1535,8 +1522,7 @@ def server(input, output, session):
             groups[SR.method_status(r, ep) if r.get("status") != "ready" else "Not for these data"].append(r)
 
         def grey(r, why):
-            vc, vnote = vchip(r["method_id"]) if r.get("status") == "validation_pending" else (None, None)
-            return ui.tags.li(ui.tags.b(S.method_name(r["method_id"], REGISTER)), " ", vc, (": " + why) if why else None, vnote)
+            return ui.tags.li(ui.tags.b(S.method_name(r["method_id"], REGISTER)), (": " + why) if why else None)
         n_run = len(run_ids())
         secs = S.batch_seconds(run_ids(), REGISTER, endpoint=_ep())
         return ui.div(
@@ -1558,7 +1544,6 @@ def server(input, output, session):
                                            ui.tags.ul(*[ui.tags.li(ui.tags.b(S.method_name(m, REGISTER))) for m in not_listed]))
                                 if not_listed else None,
                                 class_="hidden-list") if hidden or not_listed else None,
-                ui.div(f"Validation chips: {SR.CHECKLIST_SOURCE}; hover or tap one for what was checked.", class_="vsource"),
                 class_="ws-left-scroll"),
             ui.div(
                 ui.tags.button("Running…" if running else f"Review and run {n_run} analyses", class_="btn-run",
