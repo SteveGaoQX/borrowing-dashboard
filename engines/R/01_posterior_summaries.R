@@ -87,27 +87,51 @@ mixbeta_cdf_at <- function(x, w, a, b, lower.tail = TRUE) {
   as.numeric(crossprod(w, matrix(stats::pbeta(rep(x, each = K), a, b, lower.tail = lower.tail), K)))
 }
 
+# The same at x = exp(lx). Below the double range (lx < -700) the leading term of the Beta CDF, x^a / (a B(a, b))
+# (relative error O(x)), stands in for pbeta(): with a Beta parameter far below 1 much of the mass can lie there.
+mixbeta_cdf_log <- function(lx, w, a, b, lower.tail = TRUE) {
+  tiny <- lx < -700
+  out <- numeric(length(lx))
+  if (any(!tiny)) out[!tiny] <- mixbeta_cdf_at(exp(lx[!tiny]), w, a, b, lower.tail = lower.tail)
+  if (any(tiny)) {
+    K <- length(w)
+    lead <- as.numeric(crossprod(w, matrix(exp(pmin(0, rep(lx[tiny], each = K) * a - log(a) - lbeta(a, b))), K)))
+    out[tiny] <- if (lower.tail) lead else 1 - lead
+  }
+  out
+}
+
+# log quantiles of each Beta(s1_k, s2_k) at the probabilities p; the leading term of the CDF where qbeta() underflows.
+beta_log_quantiles <- function(p, s1, s2) unlist(lapply(seq_along(s1), function(k) {
+  l <- suppressWarnings(log(stats::qbeta(p, s1[k], s2[k])))
+  ifelse(is.finite(l) & l > -700, l, (log(p) + log(s1[k]) + lbeta(s1[k], s2[k])) / s1[k])
+}))
+
 # One tail of the risk difference D = p_t - p_c for independent p_t ~ Beta(at, bt) and p_c ~ sum_k w_k Beta(a_k, b_k)
 # (w summing to 1): upper = TRUE gives P(D > d) = int f_t(q) F_c(q - d) dq, FALSE gives P(D < d) = int f_t(q) S_c(q - d) dq.
 # Outside [max(0, d), min(1, 1 + d)] the control factor is 0 or 1, so that treatment mass is added in closed form; the
 # rest is integrated with integrate() on pieces split at the mean and the mean +- 5 SD of the treatment posterior and of
-# each control component (of the whole mixture when it has more than 10 components, as NPP's a0 quadrature has). A Beta
-# parameter below 1 makes f_t unbounded at 0 or 1 (no treatment response under a prior parameter below 1); there the
-# integral runs in s = q^at or s = (1 - q)^bt, in which f_t(q) dq is bounded. A piece that integrate() cannot bring to
-# its tolerance (seen only with Beta parameters far below 1) is an error.
+# each control component (of the whole mixture when it has more than 10 components, as NPP's a0 quadrature has).
+# A treatment Beta parameter below 1 (no treatment response, or all responders, under a prior parameter below 1) makes
+# f_t unbounded at 0 or 1; there the integral runs in s = q^at, or in s = r^bt with r = 1 - q, in which f_t(q) dq is
+# bounded. q is never rebuilt as 1 - r: near 1 the control factor is read from the reflected components, 1 - p_c ~
+# Beta(b_k, a_k), at r + d, and at d = 0 on the log scale (mixbeta_cdf_log), so mass within 1e-16 of 0 or 1, or below the
+# double range, still counts. A parameter far below 1 squeezes everything into a sliver of s, so those pieces are also
+# split at the control components' quantiles and at q (or r) = 1e-300 ... 0.9. A piece that integrate() cannot bring to
+# its tolerance is an error.
 rd_tail <- function(d, w, a, b, at, bt, upper, rel.tol = 1e-10, abs.tol = 1e-13) {
   lo <- max(0, d); hi <- min(1, 1 + d)
   extra <- if (upper) { if (d < 0) stats::pbeta(hi, at, bt, lower.tail = FALSE) else 0 } else { if (d > 0) stats::pbeta(lo, at, bt) else 0 }
   if (hi <= lo) return(extra)
-  G <- function(q) mixbeta_cdf_at(q - d, w, a, b, lower.tail = upper)
   mk <- a / (a + b); sk <- sqrt(a * b / ((a + b)^2 * (a + b + 1)))
+  top <- order(w, decreasing = TRUE)[seq_len(min(length(w), 10))]
   if (length(w) > 10) { m1 <- sum(w * mk); sk <- sqrt(max(sum(w * (sk^2 + mk^2)) - m1^2, 0)); mk <- m1 }
   mt <- at / (at + bt); st <- sqrt(at * bt / ((at + bt)^2 * (at + bt + 1)))
   x <- c(mt + c(-5, 0, 5) * st, d + mk, d + mk - 5 * sk, d + mk + 5 * sk)
-  x <- sort(x[is.finite(x) & x > lo & x < hi])
-  pieces <- function(f, br) {
-    br <- sort(br); keep <- c(TRUE, diff(br) > 1e-13)
-    br <- c(br[keep][-sum(keep)], br[length(br)])          # drop near-duplicate points, keep both ends
+  x <- x[is.finite(x) & x > lo & x < hi]
+  pieces <- function(f, s1, s2, br) {                             # integral of f over [s1, s2], split at the points br
+    br <- sort(c(s1, br[is.finite(br) & br > s1 & br < s2], s2)); keep <- c(TRUE, diff(br) > 1e-13)
+    br <- c(br[keep][-sum(keep)], br[length(br)])                 # drop near-duplicate points, keep both ends
     v <- 0
     for (i in seq_len(length(br) - 1)) {
       r <- stats::integrate(f, br[i], br[i + 1], rel.tol = rel.tol, abs.tol = abs.tol, subdivisions = 1000L, stop.on.error = FALSE)
@@ -118,29 +142,52 @@ rd_tail <- function(d, w, a, b, at, bt, upper, rel.tol = 1e-10, abs.tol = 1e-13)
     v
   }
   lB <- lbeta(at, bt)
-  pw <- function(e, y) if (e == 0) 0 else e * y                     # e * log(.) with 0 * -Inf = 0
-  f_q <- function(q) stats::dbeta(q, at, bt) * G(q)
-  f_left <- function(s) { q <- s^(1 / at); exp(pw(bt - 1, log1p(-q)) - log(at) - lB) * G(q) }        # q = s^(1 / at)
-  f_right <- function(s) { q <- 1 - s^(1 / bt); exp(pw(at - 1, log(q)) - log(bt) - lB) * G(q) }      # 1 - q = s^(1 / bt)
+  pw <- function(e, y) if (e == 0) 0 else e * y                   # e * log(.) with 0 * -Inf = 0
+  pq <- c(1e-12, 1e-6, 1e-3, 0.05, 0.5, 0.95, 1 - 1e-3, 1 - 1e-6, 1 - 1e-12)
+  grid <- c(10^-c(300, 100, 30, 10, 5, 3, 2), 0.03, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9)
+  f_q <- function(q) stats::dbeta(q, at, bt) * mixbeta_cdf_at(q - d, w, a, b, lower.tail = upper)
+  f_left <- function(s) {                                         # q = s^(1 / at)
+    q <- s^(1 / at)
+    g <- if (d == 0) mixbeta_cdf_log(log(s) / at, w, a, b, lower.tail = upper) else mixbeta_cdf_at(q - d, w, a, b, lower.tail = upper)
+    exp(pw(bt - 1, log1p(-q)) - log(at) - lB) * g
+  }
+  f_right <- function(s) {                                        # r = 1 - q = s^(1 / bt)
+    r <- s^(1 / bt)
+    g <- if (d == 0) mixbeta_cdf_log(log(s) / bt, w, b, a, lower.tail = !upper) else mixbeta_cdf_at(r + d, w, b, a, lower.tail = !upper)
+    exp(pw(at - 1, log1p(-r)) - log(bt) - lB) * g
+  }
+  left <- function(q1, q2) {
+    lq <- beta_log_quantiles(pq, a[top], b[top])
+    pieces(f_left, q1^at, q2^at, c(x^at, if (d == 0) exp(at * lq) else (exp(lq) + d)^at, grid^at))
+  }
+  right <- function(q1, q2) {
+    lr <- beta_log_quantiles(pq, b[top], a[top])
+    pieces(f_right, (1 - q2)^bt, (1 - q1)^bt, c((1 - x)^bt, if (d == 0) exp(bt * lr) else pmax(exp(lr) - d, 0)^bt, grid^bt))
+  }
   sl <- at < 1; sr <- bt < 1
-  val <- if (!sl && !sr) pieces(f_q, c(lo, x, hi))
-    else if (sl && !sr) pieces(f_left, c(lo, x, hi)^at)
-    else if (!sl && sr) pieces(f_right, (1 - c(lo, x, hi))^bt)
-    else {
-      cp <- min(max(mt, lo), hi)                                     # both ends unbounded: split at the treatment mean
-      pieces(f_left, c(lo, x[x < cp], cp)^at) + pieces(f_right, (1 - c(cp, x[x > cp], hi))^bt)
-    }
+  val <- suppressWarnings(                                       # pbeta()'s precision notes far out in the tails
+    if (!sl && !sr) pieces(f_q, lo, hi, x)
+    else if (sl && !sr) left(lo, hi)
+    else if (!sl && sr) right(lo, hi)
+    else { cp <- min(max(mt, lo), hi); left(lo, cp) + right(cp, hi) })   # both ends unbounded: split at the treatment mean
   val + extra
 }
 
 # P(D > d) (greater) or P(D < d) for the risk difference D of rd_tail(). The tail that a normal approximation puts below
-# 1/2 is integrated and the other is one minus it, so the two add to one and the smaller keeps its relative accuracy.
+# 1/2 is integrated and the other is one minus it, so the two add to one and the smaller keeps its relative accuracy. With
+# at most 10 control components or a treatment parameter below 1 the other tail is integrated too, as a check: the two
+# must add to one within 1e-9 (a piece of treatment mass the pieces missed would show there).
 beta_diff_prob <- function(d, w, a, b, at, bt, greater = TRUE) {
   w <- w / sum(w)
   if (d >= 1) return(if (greater) 0 else 1)
   if (d <= -1) return(if (greater) 1 else 0)
   up <- at / (at + bt) - sum(w * a / (a + b)) < d
-  v <- min(max(rd_tail(d, w, a, b, at, bt, upper = up), 0), 1)
+  v <- rd_tail(d, w, a, b, at, bt, upper = up)
+  if (at < 1 || bt < 1 || length(w) <= 10) {
+    v2 <- rd_tail(d, w, a, b, at, bt, upper = !up)
+    if (!(abs(v + v2 - 1) <= 1e-9)) stop(sprintf("the two tails of the risk difference add to 1 %+.2g", v + v2 - 1), call. = FALSE)
+  }
+  v <- min(max(v, 0), 1)
   if (greater == up) v else 1 - v
 }
 

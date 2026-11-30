@@ -117,6 +117,31 @@ test_that("any threshold and both directions: the swapped integral, a uniform co
   expect_equal(c(beta_diff_prob(1, 1, 2, 3, 4, 5), beta_diff_prob(-1, 1, 2, 3, 4, 5), beta_diff_prob(1.5, 1, 2, 3, 4, 5, FALSE), beta_diff_prob(-2, 1, 2, 3, 4, 5, FALSE)), c(0, 1, 1, 0))
 })
 
+test_that("Beta parameters far below 1: mass within 1e-16 of 0 or 1, or below the double range, still counts", {
+  # identical posteriors give 1/2 whatever their shape: all responders, or none, under a prior parameter of 1e-5 ... 0.05
+  for (sh in c(1e-5, 1e-3, 0.05)) {
+    expect_equal(beta_diff_prob(0, 1, 101, sh, 101, sh), 0.5, tolerance = 1e-9, info = sh)
+    expect_equal(beta_diff_prob(0, 1, sh, 101, sh, 101), 0.5, tolerance = 1e-9, info = sh)
+    expect_equal(beta_diff_prob(0, 1, sh, sh, sh, sh), 0.5, tolerance = 1e-9, info = sh)
+  }
+  # a treatment parameter of 1.2e-5 squeezes the control's whole range into s between 0.999 and 1; with at = 1 the closed
+  # form is the single term B(a, b + bt) / B(a, b)
+  expect_equal(beta_diff_prob(0, 1, 931.98, 0.3009, 1, 1.19925e-5), exp(lbeta(931.98, 0.3009 + 1.19925e-5) - lbeta(931.98, 0.3009)), tolerance = 1e-10)
+  # random posteriors with parameters from 1e-5 to 1000: every value that is returned is right (a refusal falls back to draws)
+  set.seed(5); worst <- 0; refused <- 0
+  for (it in 1:300) {
+    K <- sample(1:3, 1); a <- 10^runif(K, -5, 3); b <- 10^runif(K, -5, 3); w <- runif(K); at <- sample(c(1:5, 51), 1); bt <- 10^runif(1, -5, 3)
+    v <- tryCatch(beta_diff_prob(0, w, a, b, at, bt), error = function(e) NA)
+    if (is.na(v)) refused <- refused + 1 else worst <- max(worst, abs(v - closed_form_d0(w, a, b, at, bt)))
+  }
+  expect_lt(worst, 1e-7); expect_lte(refused, 3)
+  set.seed(7)
+  for (it in 1:40) {
+    a <- 10^runif(1, -4, 3); b <- 10^runif(1, -4, 3); at <- 10^runif(1, -4, 3); bt <- 10^runif(1, -4, 3); d <- runif(1, -0.5, 0.5)
+    expect_equal(beta_diff_prob(d, 1, a, b, at, bt), swapped(d, 1, a, b, at, bt), tolerance = 1e-8, info = paste(a, b, at, bt, d))
+  }
+})
+
 test_that("every binary quantity and direction through the engine; a harmful-outcome rule agrees with posterior draws", {
   rules <- list(list(name = "rd_lt", quantity = "risk_difference", direction = "less", threshold = -0.05),
                 list(name = "rd_gt", quantity = "risk_difference", direction = "greater", threshold = -0.05),
@@ -171,6 +196,22 @@ test_that("rules computed from draws say so: basis and Monte Carlo SE (independe
   # continuous normal mixtures are exact
   cr <- run_configuration(cont_env("PP_FIXED", list(a0 = 0.5), list(list(name = "sup", quantity = "mean_difference", direction = "greater", threshold = 0))), cont_dataset())
   expect_equal(cr$decision_probabilities[[1]]$basis, "exact"); expect_false("mc_se" %in% names(cr$decision_probabilities[[1]]))
+})
+
+test_that("survival rules: treatment hazards drawn independently are Monte Carlo even when the control's are MCMC", {
+  ds <- surv_dataset(); est <- surv_estimand(log_hr = FALSE); ex <- list(seed = 3, n_draws = 4000, credible_level = 0.95)
+  b <- c(0, 3, 6, 12); m_t <- gamma_mean_rmst(12, 0.001 + c(6, 4, 3), 0.001 + c(160, 150, 240), b)   # exact posterior mean RMST
+  rules <- list(list(name = "t", quantity = "rmst_treatment", direction = "greater", threshold = m_t),
+                list(name = "d", quantity = "rmst_difference", direction = "greater", threshold = 0))
+  set.seed(1); Lc <- matrix(rgamma(4000 * 3, shape = 20, rate = 400), 4000, 3)   # stands in for two chains of control draws
+  out <- assemble_survival(Lc, ds, est, ex, rules, basis = "mcmc", chains = 2)
+  expect_equal(vapply(out$decision_probabilities, `[[`, "", "basis"), c("monte_carlo", "mcmc"))
+  p <- out$decision_probabilities[[1]]$posterior_probability
+  expect_gt(p, 0.2); expect_lt(p, 0.8)
+  expect_equal(out$decision_probabilities[[1]]$mc_se, sqrt(p * (1 - p) / 4000))
+  # treatment hazards from the same chains (COMMENSURATE_SURV): MCMC
+  joint <- assemble_survival(Lc, ds, est, ex, rules, basis = "mcmc", chains = 2, treatment_hazards = 0.8 * Lc)
+  expect_equal(vapply(joint$decision_probabilities, `[[`, "", "basis"), c("mcmc", "mcmc"))
 })
 
 test_that("draw-based binary engines: bayesDP is Monte Carlo, the NPP package an MCMC chain, p_treatment exact in both", {
