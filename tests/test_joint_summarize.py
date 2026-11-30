@@ -22,7 +22,8 @@ def _rows(config, method, t1, power, borrowed=None, history="h1", n_control="20"
     against no borrowing (rate minus no borrowing's), borrowed patients ({drift: value} or a number)."""
     t1 = t1 if isinstance(t1, dict) else {d: t1 for d in DRIFTS}
     bp = borrowed if isinstance(borrowed, dict) or borrowed is None else {d: borrowed for d in DRIFTS}
-    base = {"history": history, "n_control": n_control, "design": "homog3", "config": config, "method": method, "reference_config": "no_borrow",
+    base = {"history": history, "n_control": n_control, "design": "homog3", "experiment": "conditional", "config": config, "method": method,
+            "reference_config": "no_borrow",
             "reps": "500", "rejection_rate_mc_se": str(se), "rejection_diff_mc_se": "0.005", "borrowed_patients_mc_se": "0.1"}
     out = [{**base, "effect_sd": "0.0", "hist_shift_sd": str(d), "rejection_rate": str(t1[d]), "rejection_diff_vs_reference": str(t1[d] - NB_T1),
             "mean_borrowed_patients": "" if bp is None else str(bp[d])} for d in DRIFTS]
@@ -112,7 +113,7 @@ def test_frontier_budgets_and_certification_list():
     assert b[("COMMENSURATE", 0.01)]["best_config"] == "commensurate_T10_g1" and b[("COMMENSURATE", 0.01)]["reference"] == "commensurate_noext"
     sam_cert = [r for r in cert if r["method"] == "SAM"]
     assert [r["config"] for r in sam_cert] == ["no_borrow", "sam_d0.5sd_q0.01", "sam_d0.2sd_q0.3"] and [r["frontier_rank"] for r in sam_cert] == [1, 2, 3]
-    assert all(r["design"] == "homog3" and r["history"] == "h1" and r["n_control"] == "20" for r in cert)
+    assert all(r["design"] == "homog3" and r["experiment"] == "conditional" and r["history"] == "h1" and r["n_control"] == "20" for r in cert)
     # a frontier setting above the type I limit stays out of the list
     _, _, cert2 = J.summarize_joint(_grid(), "toy", frontier_max_type1=0.05)
     assert not [r for r in cert2 if r["method"] == "COMMENSURATE"] and [r["config"] for r in cert2 if r["method"] == "SAM"] == ["no_borrow", "sam_d0.5sd_q0.01"]

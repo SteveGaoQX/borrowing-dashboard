@@ -436,3 +436,20 @@ def test_joint_screening_bundle_grid_script_and_cost(banks, tmp_path, monkeypatc
     with pytest.raises(SystemExit, match="choose one"):
         grid.main()
 
+
+def test_certification_bundle_resolves_joint_settings(banks):
+    fz = {("hetero5_k01", 20): {"configs": ["pp_m8", "rmap_t0.25_w0.3", "commensurate_noext", "commensurate_T3_g0.3"],
+                                "paired_references": ["no_borrow", "commensurate_noext"]}}
+    specs, refused = ts.certification_bundle({"hetero5": banks["hetero5"]}, fz, "conditional", 2000, 2000, resolve=ts.resolve_joint_config,
+                                             design_note={"config_set": "joint"})
+    assert refused == [r for r in refused if r["drift_sd"] == 0.75] and len(refused) == 1
+    cert = [s for s in specs if s["design"]["stage"] == "certify"]; ev = [s for s in specs if s["design"]["stage"] == "evaluate"]
+    assert len(cert) == len(ts.G_DRIFTS) + 1 and len(ev) == len(ts.WINDOW_DRIFTS)
+    assert all(s["seed"] == ts.spec_seed("certify", "hetero5", 1) and s["reps"] == 2000 for s in cert)
+    assert all(s["seed"] == ts.spec_seed("evaluate", "hetero5", 1) and s["paired_references"] == ["no_borrow", "commensurate_noext"] for s in ev)
+    cfg = {c["config_id"]: c for c in specs[0]["configurations"]}
+    assert list(cfg)[0] == "no_borrow" and cfg["pp_m8"]["params"]["a0"] == pytest.approx(8 / 300)
+    assert cfg["rmap_t0.25_w0.3"]["params"]["tau_prior"]["scale"] == 0.25 and all(s["design"]["config_set"] == "joint" for s in specs)
+    with pytest.raises(KeyError):                                                    # ladder ids are not resolved as joint ones
+        ts.certification_bundle({"hetero5": banks["hetero5"]}, {("hetero5_k01", 20): {"configs": ["pp_a0_0.1"]}}, "conditional", 10, 10,
+                                resolve=ts.resolve_joint_config)

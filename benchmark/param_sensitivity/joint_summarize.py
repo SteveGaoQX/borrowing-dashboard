@@ -61,7 +61,7 @@ S = _load_summarize()
 BUDGETS = S.BUDGETS
 GROUP_KEYS = S.GROUP_KEYS
 METHODS = ("NO_BORROW", "PP_FIXED", "NPP", "RMAP", "SAM", "DISCOUNT_PRIOR", "COMMENSURATE", "TEST_THEN_POOL")
-OWN_REFERENCE = {"COMMENSURATE": "commensurate_noext", "TEST_THEN_POOL": "ttp_a1"}   # zero ends that are another analysis
+OWN_REFERENCE = ts.JOINT_OWN_REFERENCES                                             # zero ends that are another analysis
 ZERO_LIMIT = {"SAM": "no_borrow", "NPP": "no_borrow"}                               # zero end = no borrowing itself
 # heat-map layout: (rows: how much is borrowed at most, columns: how fast borrowing backs off[, facets])
 HEATMAP_AXES = {"NPP": ("a0_mean", "a0_concentration"), "RMAP": ("robust_weight", "tau_scale"), "SAM": ("prior_odds", "delta_sd"),
@@ -167,12 +167,14 @@ def summarize_joint(rows: list[dict], grid: str, window: float = 0.5, drifts: li
     grid_drifts = sorted(drifts) if drifts else sorted({k[3] for k in cells})
     window_drifts = [d for d in grid_drifts if abs(d) <= window + 1e-9]
     configs_by_group: dict[tuple, set[str]] = {}
-    method_of, design_of = {}, {}
+    method_of, design_of, experiment_of = {}, {}, {}
     for r in rows:
         configs_by_group.setdefault(tuple(r[k] for k in GROUP_KEYS), set()).add(r["config"])
         method_of[r["config"]] = r.get("method")
         if r.get("design"):
             design_of[r["history"]] = r["design"]
+        if r.get("experiment"):
+            experiment_of[r["history"]] = r["experiment"]
     settings, budgets, cert = [], [], []
     for group in sorted(configs_by_group):
         configs = configs_by_group[group]
@@ -223,7 +225,8 @@ def summarize_joint(rows: list[dict], grid: str, window: float = 0.5, drifts: li
                                 "type1_worst": pick("type1_worst"), "power_drift0": pick("power_drift0"), "borrowed_drift0": pick("borrowed_drift0")})
             eligible = [r for r in front if r["type1_worst"] <= frontier_max_type1 + 1e-12]
             for rank, r in enumerate(spread(eligible, frontier_max), 1):
-                cert.append({"grid": grid, "design": r["design"], **{k: r[k] for k in GROUP_KEYS}, "method": method, "config": r["config"],
+                cert.append({"grid": grid, "design": r["design"], "experiment": experiment_of.get(group[0]), **{k: r[k] for k in GROUP_KEYS},
+                             "method": method, "config": r["config"],
                              "parameters": r["parameters"], "frontier_rank": rank, "frontier_size": len(front), "type1_worst": r["type1_worst"],
                              "type1_worst_drift": r["type1_worst_drift"], "power_drift0": r["power_drift0"], "power_gain": r["power_gain"],
                              "type1_increase_max": r["type1_increase_max"], "reference": reference, "borrowed_drift0": r["borrowed_drift0"]})

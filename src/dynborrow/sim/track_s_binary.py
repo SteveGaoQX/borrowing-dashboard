@@ -197,6 +197,10 @@ JOINT_GRID = {
 }
 JOINT_ZERO_ENDS = {"PP_FIXED": "pp_m0", "NPP": "no_borrow", "RMAP": "rmap_w1", "SAM": "no_borrow", "DISCOUNT_PRIOR": "discount_amax0",
                    "COMMENSURATE": "commensurate_noext", "TEST_THEN_POOL": "ttp_a1"}
+# zero ends that are another analysis, with their own error rates (the others give the no-borrowing decisions exactly or
+# are the no-borrowing analysis): the joint summaries measure these methods from them, and the frontier certification
+# bundle runs them beside the listed settings and pairs them in the evaluation
+JOINT_OWN_REFERENCES = {"COMMENSURATE": "commensurate_noext", "TEST_THEN_POOL": "ttp_a1"}
 _NUM = r"\d+(?:\.\d+)?"
 _JOINT_IDS = (   # (method, id pattern); fixed ids first. Group names are joint_parameters() keys.
     ("NO_BORROW", re.compile(r"no_borrow")),
@@ -526,12 +530,14 @@ def joint_screening_bundle(banks: dict, k: int, experiment: str, n_controls, rep
                       {"config_set": "joint"})
 
 
-def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certify: int, reps_evaluate: int) -> tuple:
+def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certify: int, reps_evaluate: int,
+                         resolve=None, design_note: dict | None = None) -> tuple:
     """Certification (stream 'certify': the null at every point of G, plus the stress points inside the domain) and
     evaluation (stream 'evaluate': the power at the window drifts) of frozen settings. frozen maps (history_id, n_c) to
-    {"configs": [config ids], "paired_references": [config ids]}; the configurations are rebuilt from the ladders by id,
-    no_borrow first (the default paired reference). A history whose window is unavailable in this experiment (possible
-    when the settings were frozen in the other one) is skipped and recorded, as in screening. Returns (specs, refused)."""
+    {"configs": [config ids], "paired_references": [config ids]}; the configurations are rebuilt by id, no_borrow first
+    (the default paired reference): from the ladders, or with resolve(config_id, design) (resolve_joint_config for the
+    joint grids). A history whose window is unavailable in this experiment (possible when the settings were frozen in the
+    other one) is skipped and recorded, as in screening. Returns (specs, refused)."""
     hist = {h["history_id"]: (design, h) for design, bank in banks.items() for h in bank["histories"]}
     specs, refused = [], []
     for (hid, n_c), fz in sorted(frozen.items()):
@@ -541,7 +547,8 @@ def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certif
             refused += [{"history": hid, "n_control": n_c, "status": f"window unavailable in the {experiment} experiment", **r} for r in st["refused"]]
             continue
         ids = ["no_borrow"] + sorted(set(fz["configs"]) - {"no_borrow"})
-        configs = [resolve_config(c) for c in ids]
+        configs = [resolve_config(c) if resolve is None else resolve(c, design) for c in ids]
+        n_before = len(specs)
         for d in G_DRIFTS:
             specs.append(scenario_spec(design, h, experiment, n_c, d, 0.0, "certify", "acceptance", reps_certify, configs))
         for d in STRESS_DRIFTS:
@@ -553,8 +560,9 @@ def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certif
         refs = [c for c in dict.fromkeys(fz.get("paired_references", [])) if c in ids]
         for d in WINDOW_DRIFTS:
             specs.append(scenario_spec(design, h, experiment, n_c, d, EFFECT_SD, "evaluate", "evaluation", reps_evaluate, configs, refs))
+        for s in specs[n_before:]:
+            s["design"].update(design_note or {})
     return specs, refused
-
 
 
 COST_LEDGER = Path("examples") / "oc_full" / "track_s_binary_pilot" / "cost_ledger.csv"

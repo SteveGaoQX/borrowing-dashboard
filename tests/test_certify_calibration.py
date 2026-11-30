@@ -325,3 +325,45 @@ def test_retuned_r2_is_frozen_certified_and_claims_pool_budgets(tmp_path, monkey
     z = stats.norm.ppf(1 - 0.05 / 4)
     assert b.gain_vs_r2_lower95_simultaneous.tolist() == pytest.approx([g - z * 0.005 for g in (0.07, 0.01, 0.07, 0.07)])
     assert b.claim.tolist() == ["gain of at least 0.05", "no claim", "gain of at least 0.05", "gain of at least 0.05"]
+
+
+def test_frontier_list_to_certification_bundle(tmp_path, monkeypatch):
+    import sys
+    rows = [dict(design="homog3", experiment="conditional", history="homog3_k01", n_control=20, method=m, config=c)
+            for m, c in (("SAM", "sam_d0.2sd_q0.3"), ("COMMENSURATE", "commensurate_T10_g0.3"), ("NO_BORROW", "nb_p0.95"))]
+    rows += [dict(design="hetero5", experiment="conditional", history="hetero5_k01", n_control=50, method=m, config=c)
+             for m, c in (("PP_FIXED", "pp_m12"), ("RMAP", "rmap_t0.25_w0.2"))]
+    lst = tmp_path / "toy_joint_frontier.csv"; pd.DataFrame(rows).to_csv(lst, index=False)
+    out = tmp_path / "job" / "specs"
+    run = lambda *extra: (monkeypatch.setattr(sys, "argv", ["certify_calibration.py", "frontier-specs", str(lst), "--out", str(out), *extra]), cc.main())
+    with pytest.raises(SystemExit, match="map-cache"):                              # a robust MAP setting keeps the screened MAP prior
+        run()
+    cache = tmp_path / "map_cache.rds"; cache.write_bytes(b"cache")
+    run("--map-cache", str(cache), "--reps", "300", "--eval-reps", "200")
+    specs = [json.loads(x) for x in (out / "specs.jsonl").read_text().splitlines()]
+    by = {}
+    for s in specs:
+        by.setdefault((s["design"]["bank"]["history_id"], s["n_control"]), []).append(s)
+    assert set(by) == {("homog3_k01", 20), ("hetero5_k01", 50)}
+    h = by[("homog3_k01", 20)]
+    assert [c["config_id"] for c in h[0]["configurations"]] == ["no_borrow", "commensurate_T10_g0.3", "commensurate_noext", "nb_p0.95", "sam_d0.2sd_q0.3"]
+    assert len([s for s in h if s["design"]["stage"] == "certify"]) == len(ts.G_DRIFTS) + 1     # G and the -0.75 stress point
+    ev = [s for s in h if s["design"]["stage"] == "evaluate"]
+    assert len(ev) == len(ts.WINDOW_DRIFTS) and all(s["paired_references"] == ["no_borrow", "commensurate_noext"] and s["reps"] == 200 for s in ev)
+    k = by[("hetero5_k01", 50)]
+    assert [c["config_id"] for c in k[0]["configurations"]] == ["no_borrow", "pp_m12", "rmap_t0.25_w0.2"]
+    assert k[0]["configurations"][1]["params"]["a0"] == pytest.approx(12 / 300)
+    assert {s["seed"] for s in k if s["design"]["stage"] == "certify"} == {ts.spec_seed("certify", "hetero5", 1)}
+    assert all(s["design"]["config_set"] == "joint" and s["design"]["experiment"] == "conditional" for s in specs)
+    rec = json.loads((out / "frontier_freeze.json").read_text())
+    assert rec["certified_in"] == "conditional" and rec["map_cache_sha256"] and rec["reps_certify"] == 300
+    assert rec["settings"]["homog3_k01 n_c 20"]["paired_references"] == ["no_borrow", "commensurate_noext"]
+    assert (out / "index.txt").read_text().split() == [s["scenario_id"] for s in specs]
+    with pytest.raises(SystemExit, match="new job folder"):                         # never over an earlier bundle
+        run("--map-cache", str(cache))
+    pd.DataFrame(rows + [dict(rows[0], config="pp_a0_0.1", method="PP_FIXED")]).to_csv(lst, index=False)
+    with pytest.raises(SystemExit, match="unknown joint configuration pp_a0_0.1"):
+        run("--map-cache", str(cache), "--force")
+    pd.DataFrame(rows + [dict(rows[0], experiment="repeated")]).to_csv(lst, index=False)
+    with pytest.raises(SystemExit, match="one screening experiment"):
+        run("--map-cache", str(cache), "--force")
