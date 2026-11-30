@@ -353,7 +353,7 @@ def test_plan_guide_numbers_and_words():
     assert S.npp_share_when_rates_match(ds) == (162, 300)          # a0 about 0.54 even when the rates match
     assert S.plan_guide("TEST_THEN_POOL", ds) == {
         "does": "All or nothing: pools all external controls unless a test finds a difference.", "set": "test at 5%",
-        "note": "Pools all of them if 15–29 of your 50 controls have the outcome."}
+        "note": "Pools all of them if 15–29 of the 50 concurrent controls have the outcome."}
     assert S.plan_guide("NPP", ds)["note"] == "Never borrows all: on average about 162 of 300 even when the rates match."
     assert S.plan_guide("PSCL", ds, 40)["set"] == "up to 40 patients"
     assert S.plan_guide("SAM", ds, 0.15)["set"] == "δ = 0.15" and S.plan_guide("PS_SAM", ds, None)["set"] == "δ: method default"
@@ -362,7 +362,7 @@ def test_plan_guide_numbers_and_words():
         g = S.plan_guide(mid, ds)
         assert g["does"] and len(g["does"].split()) <= 16                       # one short line each
         assert g["note"] is None or len(g["note"].split()) <= 16
-    assert S.value_meaning("SAM", "delta", 0.10, ds) == "10 points: borrows mostly if 20–24 of your 50 controls have the outcome."
+    assert S.value_meaning("SAM", "delta", 0.10, ds) == "10 points: borrows mostly if 20–24 of the 50 concurrent controls have the outcome."
     assert S.value_meaning("PS_SAM", "delta", 0.10, ds) == "10 points; works like SAM around the re-weighted external rate."
     assert S.field_label("SAM", "delta", "binary") == "δ, clinically significant difference in the control rate"
     assert [m for m, _ in S.benchmark_lines(ds)] == ["NO_BORROW", "FULL_POOL"]
@@ -411,7 +411,7 @@ def test_ranges_shown_are_exact_counts_or_precise_enough():
         r = max(binom.pmf(x, 3000, min(th + .1, .99)), binom.pmf(x, 3000, max(th - .1, .01))) / binom.pmf(x, 3000, th)
         return 1 / (1 + r)
     assert w(a - 1) < 0.5 < w(a) and w(b) > 0.5 > w(b + 1)
-    assert f"if {a}–{b} of your 3000 controls" in S.value_meaning("SAM", "delta", 0.10, tiny)
+    assert f"if {a}–{b} of the 3000 concurrent controls" in S.value_meaning("SAM", "delta", 0.10, tiny)
     cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
     c2 = json.loads(json.dumps(cont))
     c2["current"]["control"].update(n=50, sd=1.0); c2["historical"] = [{"study_id": "H", "n": 300, "mean": 100.4, "sd": 1.0}]
@@ -507,20 +507,20 @@ def test_outcome_check_binary_by_hand():
     assert (oc["rate_control"], oc["rate_history"]) == (8 / 30, 143 / 300)
     assert (oc["difference"], oc["lower"], oc["upper"]) == (d, lo, hi)
     assert oc["better"] == "historical"
-    assert oc["headline"] == "The external controls did better than yours by 21.0 percentage points."
+    assert oc["headline"] == "The external controls did better than the concurrent controls by 21.0 percentage points."
     assert [t["value"] for t in oc["tiles"]] == ["26.7%", "47.7%", "+21.0 points"]
     assert oc["tiles"][2]["sub"] == f"95% CI +{100 * lo:.1f} to +{100 * hi:.1f} (Newcombe)"
-    assert oc["notes"] == ["Full pooling would pull your control rate toward the external 47.7%, so the treatment would look worse."]
+    assert oc["notes"] == ["Full pooling would pull the concurrent control rate toward the external 47.7%, so the treatment would look worse."]
     # the same counts with a lower rate being better: the history did worse, and borrowing flatters the treatment
     low = json.loads(json.dumps(ds)); low["endpoint"]["direction"] = "lower_is_better"
     ol = S.outcome_check(low)
-    assert ol["better"] == "yours" and "did worse than yours" in ol["headline"] and ol["notes"][0].endswith("would look better.")
+    assert ol["better"] == "yours" and "did worse than the concurrent controls" in ol["headline"] and ol["notes"][0].endswith("would look better.")
 
 
 def test_outcome_check_equal_rates_and_small_arms():
     ds, _ = _ds("synthetic_pscl_imbalanced_v1")    # 22 / 50 and 132 / 300: both 44%
     oc = S.outcome_check(ds)
-    assert oc["better"] is None and oc["headline"] == "The external controls had the same rate as yours (44.0%)."
+    assert oc["better"] is None and oc["headline"] == "The external controls had the same rate as the concurrent controls (44.0%)."
     assert oc["tiles"][2]["value"] == "0.0 points"
     assert oc["notes"] == ["The interval includes 0, but with 50 controls that does not show the two groups are alike."]
     tiny, _ = _ds("rbest_as_placebo")              # 1 of 6 controls
@@ -540,13 +540,13 @@ def test_outcome_check_continuous_by_hand():
     assert (oc["lower"], oc["upper"]) == pytest.approx((m_h - cc["mean"] - S.Z95 * se, m_h - cc["mean"] + S.Z95 * se))
     assert oc["in_sd"] == pytest.approx((m_h - cc["mean"]) / cc["sd"])
     assert oc["better"] == "yours"                 # the history's mean is higher and lower is better
-    assert oc["headline"].startswith("The external controls did worse than yours by 18.3 (0.29 of your controls' SD)")
-    assert oc["notes"][0] == "Full pooling would pull your control mean toward the external -44.8, so the treatment would look better."
+    assert oc["headline"].startswith("The external controls did worse than the concurrent controls by 18.3 (0.29 of the concurrent controls' SD)")
+    assert oc["notes"][0] == "Full pooling would pull the concurrent control mean toward the external -44.8, so the treatment would look better."
     same = json.loads(json.dumps(ds))                   # identical means: precision weighting must not invent a difference
     same["current"]["control"] = {"n": 10, "mean": 10.3, "sd": 10}
     same["historical"] = [{"study_id": "H", "arm": "control", "n": 10, "mean": 10.3, "sd": 10}]
     os_ = S.outcome_check(same)
-    assert os_["better"] is None and os_["headline"].startswith("The external controls had about the same mean as yours")
+    assert os_["better"] is None and os_["headline"].startswith("The external controls had about the same mean as the concurrent controls")
     assert not any(n.startswith("Full pooling") for n in os_["notes"])
 
 
@@ -567,10 +567,10 @@ def test_outcome_check_survival():
     assert (oc["t_star"], oc["rmst_control"], oc["rmst_history"], oc["rmst_full_pooling"]) == pytest.approx((t, rm_c, rm_h, rm_p))
     assert oc["events_control"] == 34 and oc["events_history"] == sum(rh)
     assert oc["better"] == "historical" and rm_h > rm_c                 # longer RMST, and longer is better here
-    assert oc["headline"] == f"The external controls did better than yours: RMST {rm_h - rm_c:.1f} months longer."
+    assert oc["headline"] == f"The external controls did better than the concurrent controls: RMST {rm_h - rm_c:.1f} months longer."
     assert oc["tiles"][1]["sub"] == f"RMST up to {t:.3g} months · {sum(rh)} events in 470 · 3 studies pooled"
-    assert oc["notes"][0] == f"Full pooling would move your control RMST to {rm_p:.1f} months, so the treatment would look worse."
-    assert any("34 events in your controls" in n for n in oc["notes"]) and not any("cross" in n for n in oc["notes"])
+    assert oc["notes"][0] == f"Full pooling would move the concurrent control RMST to {rm_p:.1f} months, so the treatment would look worse."
+    assert any("34 events in the concurrent controls" in n for n in oc["notes"]) and not any("cross" in n for n in oc["notes"])
     assert math.log(oc["hazard_ratio"]) < 0
     none = json.loads(json.dumps(ds))
     for h in none["historical"]:
@@ -598,7 +598,7 @@ def test_survival_direction_follows_rmst_when_hazards_cross():
     x = _crossing(ds, ([10, 40], [95, 610]), ([30, 10], [85, 580]))
     oc = S.outcome_check(x)
     assert oc["hazard_ratio"] < 1 and oc["rmst_history"] < oc["rmst_control"] and oc["rmst_full_pooling"] < oc["rmst_control"]
-    assert oc["better"] == "yours" and oc["headline"].startswith("The external controls did worse than yours: RMST")
+    assert oc["better"] == "yours" and oc["headline"].startswith("The external controls did worse than the concurrent controls: RMST")
     assert oc["notes"][0].endswith("so the treatment would look better.")
     assert "The hazards cross: the hazard ratio and the RMST point different ways." in oc["notes"]
     # the other crossing: a hazard ratio above 1 (no early events in the history) while full pooling raises the control RMST
@@ -622,7 +622,7 @@ def test_survival_check_does_not_depend_on_the_time_unit():
     days, years = one_interval(1), one_interval(1 / 365.25)
     assert days["better"] == years["better"] == "historical"
     assert "hardly" not in years["notes"][0] and years["notes"][0].endswith("would look worse.")
-    assert years["headline"].startswith("The external controls did better than yours: RMST 0.00") and "0.0 years" not in years["headline"]
+    assert years["headline"].startswith("The external controls did better than the concurrent controls: RMST 0.00") and "0.0 years" not in years["headline"]
 
     def close(scale):                                   # RMSTs 9.063 and 9.105 days apart by 0.4% of t*: about the same
         x = json.loads(json.dumps(ds))
@@ -669,7 +669,7 @@ def test_survival_without_historical_follow_up_to_t_star():
                         "interval_exposure": [475, 400, 0]}]
     oc = S.outcome_check(x)
     assert oc["rmst_history"] is None and oc["better"] is None
-    assert oc["headline"] == f"Hazard ratio {oc['hazard_ratio']:.2f}, external / yours; the external controls were not followed up to 15 months."
+    assert oc["headline"] == f"Hazard ratio {oc['hazard_ratio']:.2f}, external / concurrent; the external controls were not followed up to 15 months."
     assert oc["rmst_full_pooling"] < oc["rmst_control"] and oc["notes"][0].endswith("so the treatment would look better.")
     assert oc["tiles"][1]["sub"].endswith("not followed up to 15 months")
 
@@ -742,8 +742,8 @@ def test_covariate_check_negligible_undefined_and_spread(tmp_path):
     bal, d = _ds("synthetic_pscl_balanced_v1")
     one = json.loads(json.dumps(bal)); one["participant_level"]["columns"]["covariates"] = ["x4"]       # |SMD| 0.02
     cov = S.covariate_check(one, d)
-    assert cov["headline"] == "The external controls match your trial in the mean of the covariate." and cov["tiles"][0]["tone"] == "good"
-    assert cov["tiles"][2]["sub"].startswith("0.5 = the model cannot tell them apart")
+    assert cov["headline"] == "The external controls match the current trial in the mean of the covariate." and cov["tiles"][0]["tone"] == "good"
+    assert cov["tiles"][2]["sub"].startswith("0.5 = not separated, 1 = completely")
     # one historical control and constant covariates: no standard deviation, so no SMD (not an infinite one)
     rows = pd.read_csv(d / bal["participant_level"]["path"])
     tiny = pd.concat([rows[(rows.source == "current") & (rows.arm == "treatment")].head(2),
@@ -1132,3 +1132,20 @@ def test_overlap_informs_and_never_changes_the_conclusion():
     rows = [{"config_id": "a", "status": "ok", "kind": "probability", "value": 0.99, "meets": True}]
     assert SR.rule_outcome("a", rows, {"a": ["overlap"]})["key"] == "holds"
     assert SR.rule_outcome("a", rows, {"a": ["balance"]})["key"] == "discuss"
+
+
+def test_data_page_names_and_words():
+    """Steve 2026-11-30: short example names, 'concurrent controls', no 'your trial', SMD and PS explained."""
+    from dynborrow.app import studio
+    names = studio._example_names()
+    assert names["synthetic_pscl_imbalanced_drift_neg_v1"].startswith("Synthetic data set ")
+    assert len(set(names.values())) == len(names)
+    assert studio.data_name("synthetic_pscl_imbalanced_drift_neg_v1", "long title") == names["synthetic_pscl_imbalanced_drift_neg_v1"]
+    assert studio.data_name("upload.csv", None) == "upload.csv"
+    assert studio._external_size([{"n": 300}]) == "1 external study, 300 patients"
+    assert studio._external_size([{"n": 100}, {"n": None}]) == "2 external studies"
+    assert "√((s²_external + s²_current) / 2)" in studio.SMD_NOTE and "c-statistic" in studio.PS_NOTE
+    ds, d = _ds("synthetic_pscl_imbalanced_drift_neg_v1")
+    oc = S.outcome_check(ds)
+    assert [t["label"] for t in oc["tiles"] if not t.get("hide")] == ["Concurrent controls", "External controls"]
+    assert "the concurrent controls" in oc["headline"] and "yours" not in oc["headline"]

@@ -258,7 +258,7 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         for r in base:
             p = r.get("prior_predictive_p")
             if r["method_id"] not in ANCHORS and isinstance(p, (int, float)) and p < 0.05:
-                items.append(f"{S.short_name(r['method_id'], register)}: your controls conflict with its prior "
+                items.append(f"{S.short_name(r['method_id'], register)}: the concurrent controls conflict with its prior "
                              f"(prior-predictive p {p:.3f}).")
         add("control_outcome", "Info", f"{outcome['headline']} {t['label']}: {t['value']}, {t['sub']}.", items, link="data")
     # 3. balance after adjustment and 4. overlap (the PS methods' own diagnostics and limits)

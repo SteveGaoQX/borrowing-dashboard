@@ -267,8 +267,8 @@ def benchmark_lines(dataset: dict) -> list[tuple[str, str]]:
     hs = dataset.get("historical") or []
     known = bool(hs) and all(h.get("n") for h in hs)       # interval summaries of a survival study may have no count
     whom = f"all {sum(h['n'] for h in hs)} external controls" if known else "all the external data"
-    return [("NO_BORROW", "your trial's controls only."),
-            ("FULL_POOL", f"{whom}, as if randomized in your trial.")]
+    return [("NO_BORROW", "the concurrent controls only."),
+            ("FULL_POOL", f"{whom}, as if randomized in the current trial.")]
 
 
 def _quantity(endpoint: str, plural: bool = False) -> str:
@@ -444,15 +444,15 @@ def does_line(method_id: str, dataset: dict) -> str:
     n_h = len(dataset.get("historical") or [])
     lines = {
         "NPP": f"Borrows more when the {_quantity(ep, True)} agree.",
-        "SAM": f"Borrows when your {_quantity(ep)} is close to the external one; δ sets how close.",
+        "SAM": f"Borrows when the concurrent {_quantity(ep)} is close to the external one; δ sets how close.",
         "PS_SAM": "Re-weights the external controls on the covariates, then works like SAM.",
         "TEST_THEN_POOL": "All or nothing: pools all external controls unless a test finds a difference.",
-        "PSCL": "Borrows where your patients and the external ones overlap on the covariates.",
+        "PSCL": "Borrows where current-trial patients and the external ones overlap on the covariates.",
         "RMAP": (f"Meta-analysis of {'the external study' if n_h == 1 else f'the {n_h} external studies'}; a vague "
-                 f"part takes weight when yours disagree."),
+                 f"part takes weight when the concurrent controls disagree."),
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
         "PP_FIXED": "Counts a fixed share a0 of the external data.",
-        "COMMENSURATE": "Pulls your control estimate toward the external one, less when they differ.",
+        "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
         "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
         "ADJ_REG": "Regression on the covariates with the external controls included.",
     }
@@ -484,10 +484,10 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         except ArithmeticError:
             rng = None
         if rng and ep == "binary":
-            note = f"Pools all of them if {rng[0]}–{rng[1]} of your {n_c} controls have the outcome."
+            note = f"Pools all of them if {rng[0]}–{rng[1]} of the {n_c} concurrent controls have the outcome."
         elif rng:
             a, b = _fmt_range(rng[0], rng[1])
-            note = f"Pools all of them if your control mean is between about {a} and {b}."
+            note = f"Pools all of them if the concurrent control mean is between about {a} and {b}."
     elif method_id == "PSCL":
         s = f"up to {shown} patients" if shown else "amount to set"
         note = "Ignores differences in outcome: try two or three amounts."
@@ -522,9 +522,9 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
             "0 = ignore the external data, 1 = count it fully."
     if param == "delta":
         if endpoint == "binary":
-            return ("δ: the smallest gap between your control rate and the external rate that you would call "
+            return ("δ: the smallest gap between the concurrent control rate and the external rate that you would call "
                     "clinically important (0.10 = 10 points). Not a non-inferiority margin.")
-        return (f"δ: the smallest gap between your control mean and the external mean that you would call clinically "
+        return (f"δ: the smallest gap between the concurrent control mean and the external mean that you would call clinically "
                 f"important, in units of {name}. Not a non-inferiority margin.")
     if param == "total_borrow":
         return (f"How many external patients' worth of information to borrow at most (the current control arm has {n_c})."
@@ -565,12 +565,12 @@ def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
             n = int(_arm(dataset).get("n") or 0)
             counts = _count_range(lo, hi, n) if binary else None
             if counts:
-                body = f"borrows mostly if {counts[0]}–{counts[1]} of your {n} controls have the outcome."
+                body = f"borrows mostly if {counts[0]}–{counts[1]} of the {n} concurrent controls have the outcome."
             elif binary:
-                body = f"borrows mostly if your control rate is between about {lo:.1%} and {hi:.1%}."
+                body = f"borrows mostly if the concurrent control rate is between about {lo:.1%} and {hi:.1%}."
             else:
                 x, y = _fmt_range(lo, hi)
-                body = f"borrows mostly if your control mean is between about {x} and {y}."
+                body = f"borrows mostly if the concurrent control mean is between about {x} and {y}."
     elif method_id == "PS_SAM":
         body = f"works like SAM around the re-weighted external {'rate' if binary else 'mean'}."
     if body is None:
@@ -1398,12 +1398,12 @@ def outcome_check(dataset: dict) -> dict | None:
         same = X * n_c == x_c * N
         out.update(rate_control=p_c, rate_history=p_h, difference=d, lower=lo, upper=hi,
                    better=None if same else ("historical" if (p_h > p_c) == hib else "yours"))
-        headline = (f"The external controls had the same rate as yours ({_pct(p_c)})." if same else
-                    f"The external controls did {_did(p_h > p_c, hib)} than yours by {_pts(d, False)} percentage points.")
-        tiles = [{"label": "Your controls", "value": _pct(p_c), "sub": f"{x_c} of {n_c} with {name}", "tone": "plain"},
+        headline = (f"The external controls had the same rate as the concurrent controls ({_pct(p_c)})." if same else
+                    f"The external controls did {_did(p_h > p_c, hib)} than the concurrent controls by {_pts(d, False)} percentage points.")
+        tiles = [{"label": "Concurrent controls", "value": _pct(p_c), "sub": f"{x_c} of {n_c} with {name}", "tone": "plain"},
                  {"label": "External controls", "value": _pct(p_h), "sub": f"{X} of {N} · {studies}", "tone": "plain"},
-                 {"label": "Difference, external − yours", "value": f"{_pts(d)} points",
-                  "sub": f"95% CI {_pts(lo)} to {_pts(hi)} (Newcombe)", "tone": "plain"}]
+                 {"label": "Difference, external − concurrent", "value": f"{_pts(d)} points",
+                  "sub": f"95% CI {_pts(lo)} to {_pts(hi)} (Newcombe)", "tone": "plain", "hide": True}]
         includes = lo <= 0 <= hi
         toward = f"toward the external {_pct(p_h)}"
         what = "rate"
@@ -1426,14 +1426,14 @@ def outcome_check(dataset: dict) -> dict | None:
         same = abs(d) < 0.005 * w           # unit-free, and the shown precision (about 3 digits of w) resolves anything larger
         out.update(mean_control=m_c, mean_history=m_h, difference=d, lower=lo, upper=hi, se=se, in_sd=d / sd_c,
                    better=None if same else ("historical" if (d > 0) == hib else "yours"))
-        sd_words = f"{abs(d) / sd_c:.2f} of your controls' SD"
-        headline = (f"The external controls had about the same mean as yours ({_num_dec(m_c, w)})." if same else
-                    f"The external controls did {_did(d > 0, hib)} than yours by {_num_dec(abs(d), w)} ({sd_words}).")
+        sd_words = f"{abs(d) / sd_c:.2f} of the concurrent controls' SD"
+        headline = (f"The external controls had about the same mean as the concurrent controls ({_num_dec(m_c, w)})." if same else
+                    f"The external controls did {_did(d > 0, hib)} than the concurrent controls by {_num_dec(abs(d), w)} ({sd_words}).")
         hsub = (f"mean of {N} · SD {_num_dec(rows[0][1], w)}" if k == 1 else f"mean of {N} · {k} studies, precision-weighted")
-        tiles = [{"label": "Your controls", "value": _num_dec(m_c, w), "sub": f"mean of {n_c} · SD {_num_dec(sd_c, w)}", "tone": "plain"},
+        tiles = [{"label": "Concurrent controls", "value": _num_dec(m_c, w), "sub": f"mean of {n_c} · SD {_num_dec(sd_c, w)}", "tone": "plain"},
                  {"label": "External controls", "value": _num_dec(m_h, w), "sub": hsub, "tone": "plain"},
-                 {"label": "Difference, external − yours", "value": ("+" if d > 0 else "") + _num_dec(d, w),
-                  "sub": f"95% CI {_num_dec(lo, w)} to {_num_dec(hi, w)} · {d / sd_c:+.2f} SD", "tone": "plain"}]
+                 {"label": "Difference, external − concurrent", "value": ("+" if d > 0 else "") + _num_dec(d, w),
+                  "sub": f"95% CI {_num_dec(lo, w)} to {_num_dec(hi, w)} · {d / sd_c:+.2f} SD", "tone": "plain", "hide": True}]
         includes = lo <= 0 <= hi
         toward = f"toward the external {_num_dec(m_h, w)}"
         what = "mean"
@@ -1462,15 +1462,15 @@ def outcome_check(dataset: dict) -> dict | None:
             return f"{x:.{dec}f}{u}"
         hist_n = f"{e_h} events in {pooled['n']}" if pooled["n"] else f"{e_h} events"
         upto = f"RMST up to {t_star:.3g}{u}" if t_star else ""
-        tiles = [{"label": "Your controls", "value": tm(rm_c) if rm_c is not None else f"{e_c} of {n_c}",
+        tiles = [{"label": "Concurrent controls", "value": tm(rm_c) if rm_c is not None else f"{e_c} of {n_c}",
                   "sub": f"{upto} · {e_c} events in {n_c}" if rm_c is not None else "had the event", "tone": "plain"},
                  {"label": "External controls", "value": tm(rm_h) if rm_h is not None else hist_n,
                   "sub": f"{upto} · {hist_n} · {studies}" if rm_h is not None else
                   (f"{studies} · not followed up to {t_star:.3g}{u}" if t_star else studies), "tone": "plain"}]
         if hr is None:
-            tiles.append({"label": "Hazard ratio, external / yours", "value": "—", "sub": "no events in one group", "tone": "plain"})
+            tiles.append({"label": "Hazard ratio, external / concurrent", "value": "—", "sub": "no events in one group", "tone": "plain"})
         else:
-            tiles.append({"label": "Hazard ratio, external / yours", "value": _ratio(hr[0]),
+            tiles.append({"label": "Hazard ratio, external / concurrent", "value": _ratio(hr[0]),
                           "sub": f"95% CI {_ratio(hr[1])} to {_ratio(hr[2])} · on the model's time intervals", "tone": "plain"})
         out.update(events_control=e_c, events_history=e_h, breaks=breaks, t_star=t_star, rmst_control=rm_c, rmst_history=rm_h,
                    rmst_full_pooling=rm_pool, hazard_ratio=hr[0] if hr else None, lower=hr[1] if hr else None,
@@ -1479,8 +1479,8 @@ def outcome_check(dataset: dict) -> dict | None:
             d = rm_h - rm_c
             same = abs(d) < SAME_RMST * t_star            # unit-free; the shown precision resolves anything larger
             hist_better = (d > 0) == hib
-            headline = (f"The external controls had about the same RMST as yours ({tm(rm_c)})." if same else
-                        f"The external controls did {'better' if hist_better else 'worse'} than yours: RMST {tm(abs(d))} "
+            headline = (f"The external controls had about the same RMST as the concurrent controls ({tm(rm_c)})." if same else
+                        f"The external controls did {'better' if hist_better else 'worse'} than the concurrent controls: RMST {tm(abs(d))} "
                         f"{'longer' if d > 0 else 'shorter'}.")
             if not same and hr is not None and abs(hr[0] - 1) > 1e-12 and (hr[0] < 1) != (d > 0):
                 notes.append("The hazards cross: the hazard ratio and the RMST point different ways.")
@@ -1488,7 +1488,7 @@ def outcome_check(dataset: dict) -> dict | None:
             # no RMST for the history up to t* (not followed that long): the hazard ratio is reported, without a verdict,
             # because hazards that differ by interval can make it point the other way
             same, hist_better = True, False
-            headline = (f"Hazard ratio {_ratio(hr[0])}, external / yours" +
+            headline = (f"Hazard ratio {_ratio(hr[0])}, external / concurrent" +
                         (f"; the external controls were not followed up to {t_star:.3g}{u}." if t_star else "."))
         else:
             same, hist_better = True, False
@@ -1497,13 +1497,13 @@ def outcome_check(dataset: dict) -> dict | None:
         # full pooling only: with hazards that differ by interval, partial borrowing can move the RMST the other way
         if rm_c is not None and rm_pool is not None:
             if abs(rm_pool - rm_c) < SAME_RMST * t_star:
-                notes.insert(0, f"Full pooling would hardly change your control RMST ({tm(rm_c)}).")
+                notes.insert(0, f"Full pooling would hardly change the concurrent control RMST ({tm(rm_c)}).")
             else:
                 up = rm_pool > rm_c
-                notes.insert(0, f"Full pooling would move your control RMST to {tm(rm_pool)}, so the treatment would look "
+                notes.insert(0, f"Full pooling would move the concurrent control RMST to {tm(rm_pool)}, so the treatment would look "
                                 f"{'worse' if up == hib else 'better'}.")
         if hr is not None and hr[1] <= 1 <= hr[2]:
-            notes.append(f"The hazard ratio's interval includes 1, but with {e_c} events in your controls that does not show "
+            notes.append(f"The hazard ratio's interval includes 1, but with {e_c} events in the concurrent controls that does not show "
                          "the two groups are alike.")
         out.update(headline=headline, tiles=tiles, notes=notes)
         return out
@@ -1512,7 +1512,7 @@ def outcome_check(dataset: dict) -> dict | None:
     if not same:
         hist_better = out["better"] == "historical"
         # full pooling only: with several studies, a method that weights them differently can move the other way
-        notes.append(f"Full pooling would pull your control {what} {toward}, so the treatment would look "
+        notes.append(f"Full pooling would pull the concurrent control {what} {toward}, so the treatment would look "
                      f"{'worse' if hist_better else 'better'}.")
     if includes:
         notes.append(f"The interval includes 0, but with {n_c} controls that does not show the two groups are alike.")
@@ -1600,7 +1600,7 @@ def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
         listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
         headline = f"The external controls differ on {listed}."
     else:
-        headline = f"The external controls match your trial in the mean of {'the covariate' if m == 1 else f'all {len(defined)} covariates'}."
+        headline = f"The external controls match the current trial in the mean of {'the covariate' if m == 1 else f'all {len(defined)} covariates'}."
     w = abs(worst["smd"]) if worst else math.nan
     poor = auc >= AUC_POOR_OVERLAP or outside > OUTSIDE_SUPPORT_POOR     # the flags of the covariate question
     tiles = [{"label": "Largest |SMD|", "value": "—" if worst is None else (f"{w:.2f}" if math.isfinite(w) else "∞"),
@@ -1608,21 +1608,20 @@ def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
               "tone": "plain" if worst is None else ("bad" if w >= SMD_MARK else ("warn" if w >= SMD_FLAG else "good"))},
              {"label": "Covariates that differ", "value": f"{len(flagged)} of {m}", "sub": f"|SMD| ≥ {SMD_FLAG:g}",
               "tone": "warn" if flagged else "good"},
-             {"label": "Overlap (c-statistic)", "value": f"{auc:.2f}",
-              "sub": f"0.5 = the model cannot tell them apart · {outside:.0%} of external controls outside your trial's range",
+             {"label": "Separation by covariates (c-statistic)", "value": f"{auc:.2f}",
+              "sub": f"0.5 = not separated, 1 = completely · {outside:.0%} of external controls outside the current trial's range",
               "tone": "warn" if poor else "plain"}]
     notes = []
     spread = [r for r in rows if r["variance_ratio"] is not None and not VR_LOW <= r["variance_ratio"] <= VR_HIGH]
     if len(spread) == 1:
         vr = spread[0]["variance_ratio"]
         notes.append(f"{spread[0]['covariate']} differs in spread: variance ratio {'∞' if math.isinf(vr) else f'{vr:.2f}'} "
-                     f"(external / your trial).")
+                     f"(external / the current trial).")
     elif spread:
         notes.append(f"{len(spread)} covariates differ in spread (variance ratio outside {VR_LOW:g}–{VR_HIGH:g}): "
                      + ", ".join(r["covariate"] for r in spread) + ".")
     if poor:
         notes.append("Overlap is limited: the covariate-adjusted methods will rely on part of the external controls only.")
-    notes.append("Covariates that were not recorded can differ too; the outcome below shows the total difference.")
     return {"rows": rows, "n": {"treatment": len(trt), "control": len(ctl), "historical": len(ext)},
             "c_statistic": auc, "outside_current_range": outside, "ps_histogram": hist, "headline": headline,
             "tiles": tiles, "notes": notes, "flagged": [r["covariate"] for r in flagged]}

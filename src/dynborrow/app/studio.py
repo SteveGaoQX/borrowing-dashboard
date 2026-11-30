@@ -14,6 +14,7 @@ filled in by the program). Run it with:  shiny run --app-dir src dynborrow.app.s
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
 import os
@@ -48,8 +49,8 @@ PROVIDERS = {"codex": "Codex (ChatGPT subscription)", "claude_code": "Claude Cod
 DEFAULT_PROVIDER = os.environ.get("DYNBORROW_PROVIDER", "codex")
 if DEFAULT_PROVIDER not in PROVIDERS:
     DEFAULT_PROVIDER = "codex"
-ENDPOINT_WORDS = {"binary": "binary, yes or no", "continuous": "continuous outcome", "survival": "time to event"}
-ENDPOINT_TITLES = {"binary": "Binary outcome (yes or no)", "continuous": "Continuous outcome", "survival": "Time to event"}
+ENDPOINT_WORDS = {"binary": "binary", "continuous": "continuous outcome", "survival": "time to event"}
+ENDPOINT_TITLES = {"binary": "Binary outcome", "continuous": "Continuous outcome", "survival": "Time to event"}
 # parameters a reader cares about first; the rest of a method's settings go under "More settings"
 MAIN_PARAMS = {"PP_FIXED": ("a0",), "NPP": ("a0_prior",), "RMAP": ("robust_weight", "tau_prior"), "SAM": ("delta",),
                "COMMENSURATE": ("tau_prior",), "DISCOUNT_PRIOR": ("weibull_scale", "weibull_shape", "alpha_max"),
@@ -68,6 +69,40 @@ class RunSession(WorkflowSession):
 
 
 # ------------------------------------------------------------------------------------------------ small helpers
+@functools.lru_cache(maxsize=1)
+def _example_names() -> dict[str, str]:
+    """Short names for the synthetic examples (Steve 2026-11-30: 'Synthetic data set 1', not the file name or a long
+    title), numbered in the order the start page lists them."""
+    names = {}
+    for c in _example_cards():
+        if c["id"].startswith("synthetic"):
+            names[c["id"]] = f"Synthetic data set {len(names) + 1}"
+    return names
+
+
+SMD_NOTE = ("SMD = (mean of the external controls − mean of the current trial) / √((s²_external + s²_current) / 2), "
+            "where s is each group's sample standard deviation and the current trial is both arms together; for a "
+            "yes/no covariate the mean is the proportion with 1. |SMD| below 0.1 is usually read as a negligible "
+            "difference; the dashed lines mark 0.1 and 0.25.")
+PS_NOTE = ("The propensity score is each patient's estimated probability of belonging to the current trial rather than "
+           "the external controls, from a logistic regression on the covariates. Where the two histograms overlap, the "
+           "groups have comparable patients; external controls in the far left bars have few comparable patients in "
+           "the current trial. The c-statistic measures how well the score separates the groups: 0.5 = not at all, "
+           "1 = completely.")
+
+
+def data_name(dataset_id: str | None, title: str | None) -> str:
+    """What the page calls a data set: the short example name, else its title or file name."""
+    return _example_names().get(dataset_id or "") or S.external_words(title or dataset_id or "")
+
+
+def _external_size(hist: list[dict]) -> str:
+    """'1 external study, 300 patients'; the size is left out when a study does not give it."""
+    n = [h.get("n") for h in hist]
+    head = _plural(len(hist), "external study", "external studies")
+    return f"{head}, {sum(n)} patients" if n and all(isinstance(x, int) and x > 0 for x in n) else head
+
+
 def _example_cards() -> list[dict]:
     cards = []
     for stem, p in DATASETS.items():
@@ -122,8 +157,8 @@ def delta_details(mid: str, endpoint: str, hint: str):
     who = "PS-SAM" if mid == "PS_SAM" else "SAM"
     what = "rate" if binary else "mean"
     th = ("the external " + what + " after re-weighting" if mid == "PS_SAM" else "the external " + what)
-    lik = ("θ<sup>x</sup>(1 − θ)<sup>n − x</sup> for x of your n controls" if binary
-           else "the normal likelihood of your control mean")
+    lik = ("θ<sup>x</sup>(1 − θ)<sup>n − x</sup> for x of the n concurrent controls" if binary
+           else "the normal likelihood of the concurrent control mean")
     html = (
         f"<p style='margin:6px 0'>{html_escape(hint)}</p>"
         "<p style='margin:6px 0;padding:6px 10px;background:#F3F5F8;border-radius:8px;font-family:ui-serif,Georgia,serif'>"
@@ -132,7 +167,7 @@ def delta_details(mid: str, endpoint: str, hint: str):
         f"<p style='margin:6px 0'>L(θ) = {lik}; θ<sub>h</sub> = {th}"
         + ("; θ<sub>h</sub> ± δ kept within 0.01–0.99" if binary else "") + ".</p>"
         "<ul style='margin:4px 0 0;padding-left:18px'>"
-        + (f"<li>w &gt; ½ while your {what} is within {'about ' if binary else ''}δ/2 of θ<sub>h</sub>"
+        + (f"<li>w &gt; ½ while the concurrent {what} is within {'about ' if binary else ''}δ/2 of θ<sub>h</sub>"
            + (" (not near 0% or 100%)" if binary else "") + ", whatever the sample size.</li>")
         + "<li>A larger δ does not always mean more borrowing: try two or three values.</li></ul>"
         "<p style='margin:6px 0 0;color:var(--muted)'>Yang et al. (2023), Biometrics 79:2857–2868"
@@ -215,7 +250,7 @@ def overlap_fig(cov: dict) -> go.Figure:
     e = h["edges"]
     centers = [(a + b) / 2 for a, b in pairwise(e)]
     fig = go.Figure()
-    for key, label, col in (("current", "your trial", "#1F5FA8"), ("historical", "external controls", "#C7612B")):
+    for key, label, col in (("current", "current trial", "#1F5FA8"), ("historical", "external controls", "#C7612B")):
         n = sum(h[key])
         fig.add_trace(go.Bar(x=centers, y=[100 * c / n if n else 0 for c in h[key]], width=e[1] - e[0], name=f"{label} (n {n})",
                              marker_color=col, opacity=0.55, customdata=h[key],
@@ -227,7 +262,7 @@ def overlap_fig(cov: dict) -> go.Figure:
 
 
 def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
-    """The outcome of the control arms only: your controls, each external study and, with more than one, the pooled
+    """The outcome of the control arms only: the concurrent controls, each external study and, with more than one, the pooled
     history. Binary: rates with 95% Wilson intervals; continuous: means with 95% intervals (arm sd treated as known, the
     pooled mean precision-weighted as in full pooling); time to event: survival from each group's events and follow-up per
     interval (the piecewise-exponential model the methods use)."""
@@ -237,7 +272,7 @@ def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
     hs = dataset.get("historical") or []
     dot = {"size": 11, "line": {"width": 1, "color": "#fff"}}
     if ep["type"] == "binary":
-        rows = [("your controls", cc["x"], cc["n"], "#15213B")] + [(f"external {_plain(h['study_id'])}", h["x"], h["n"], "#9CA3AF") for h in hs]
+        rows = [("concurrent controls", cc["x"], cc["n"], "#15213B")] + [(f"external {_plain(h['study_id'])}", h["x"], h["n"], "#9CA3AF") for h in hs]
         if len(hs) > 1:
             rows.append(("external, pooled", sum(h["x"] for h in hs), sum(h["n"] for h in hs), "#C7612B"))
         rows = rows[::-1]
@@ -252,7 +287,7 @@ def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
         fig.update_yaxes(type="category")
         return _style(fig, 52 * len(rows) + 90), "rates with 95% Wilson intervals"
     if ep["type"] == "continuous":
-        pts = [("your controls", cc["mean"], cc["sd"] / cc["n"] ** 0.5, cc["n"], "#15213B")]
+        pts = [("concurrent controls", cc["mean"], cc["sd"] / cc["n"] ** 0.5, cc["n"], "#15213B")]
         pts += [(f"external {_plain(h['study_id'])}", h["mean"], h["sd"] / h["n"] ** 0.5, h["n"], "#9CA3AF") for h in hs]
         if len(hs) > 1:
             pooled = S._hist_normal(dataset)
@@ -274,7 +309,7 @@ def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
         groups = [(f"external {_plain(h['study_id'])}", h, None, "#C7612B", "dot", 1.4) for h in hs_s]
         if len(hs_s) > 1:
             groups.append(("external, pooled", pooled, None, "#C7612B", "solid", 2.4))
-        groups.append(("your controls", cc_s, cc_s.get("max_followup"), "#15213B", "solid", 2.4))
+        groups.append(("concurrent controls", cc_s, cc_s.get("max_followup"), "#15213B", "solid", 2.4))
         for label, obj, until, col, dash, wd in groups:
             x, y = S.survival_curve(obj, breaks, until)
             fig.add_trace(go.Scatter(x=x, y=y, mode="lines", name=label, line={"color": col, "dash": dash, "width": wd},
@@ -297,8 +332,8 @@ def start_screen():
                     ui.span(_plural(c["n_h"], "external study", "external studies") + f" · {c['n_hist']} controls", class_="chip")]
             if c["patients"]:
                 meta.append(ui.span("patient-level", class_="chip warm"))
-            cards.append(ui.div(ui.div(S.external_words(c["title"]), class_="ex-title"), ui.div(*meta, class_="ex-meta"),
-                                class_="ex-card", onclick=js("pick_example", c["id"]), title=c["id"]))
+            cards.append(ui.div(ui.div(data_name(c["id"], c["title"]), class_="ex-title"), ui.div(*meta, class_="ex-meta"),
+                                class_="ex-card", onclick=js("pick_example", c["id"]), title=S.external_words(c["title"])))
         if cards:
             groups.append(ui.div(ui.div(ENDPOINT_TITLES[ep], class_="sec-label"), ui.div(*cards, class_="ex-grid"), class_="ex-group"))
     upload = ui.div(
@@ -314,7 +349,7 @@ def start_screen():
                    ui.download_link("tpl_survival", "time to event"), class_="tpl-links"),
             class_="upload-card"),
         ui.div(ui.div("What happens next", class_="sec-label", style="margin-top:22px"),
-               ui.tags.ol(ui.tags.li("See how the external controls compare with yours: covariates, then the control arms' outcome."),
+               ui.tags.ol(ui.tags.li("See how the external controls compare with the concurrent controls: covariates, then the control arms' outcome."),
                           ui.tags.li("Set the decision rule; keep or change the suggested methods, each shows what it needs from you."),
                           ui.tags.li("Approve the analysis plan by name; nothing runs before that."),
                           ui.tags.li("Compare the results side by side, open any method, export."), class_="steps"),
@@ -322,7 +357,7 @@ def start_screen():
     return ui.div(
         ui.output_ui("resume_card"),
         ui.h1("Borrow external controls, and see what it changes"),
-        ui.p("Choose your trial data. The studio suggests methods that suit its design, runs them when you approve, and "
+        ui.p("Choose the current trial data. The studio suggests methods that suit its design, runs them when you approve, and "
              "puts the results side by side with two benchmarks: no borrowing and full pooling.", class_="lead"),
         ui.div(ui.div(*groups), upload, class_="start-grid"),
         class_="start")
@@ -458,7 +493,7 @@ def server(input, output, session):
         if not d:
             return None
         return ui.div(
-            ui.div("You were working on ", ui.tags.b(S.external_words(d.get("title") or ds_label())),
+            ui.div("You were working on ", ui.tags.b(data_name(ds_label(), d.get("title"))),
                    ". Your choices there are kept until you open other data.", class_="rtext"),
             ui.tags.button("← Back to it", class_="btn2 primary", onclick=js("resume_data", 1)),
             class_="resume-card")
@@ -606,9 +641,9 @@ def server(input, output, session):
         h = d.get("historical") or []
         cur = d.get("current") or {}
         return ui.TagList(
-            ui.span(ui.tags.b(ds_label()), " · ", ENDPOINT_WORDS.get(d["endpoint"]["type"], ""), " · ",
-                    f"{(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} controls · ",
-                    _plural(len(h), "external study", "external studies"), class_="hdr-chip", title=S.external_words(d.get("title") or "")),
+            ui.span(ui.tags.b(data_name(ds_label(), d.get("title"))), " · ", ENDPOINT_WORDS.get(d["endpoint"]["type"], ""), " · ",
+                    f"{(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} concurrent controls · ",
+                    _external_size(h), class_="hdr-chip", title=S.external_words(d.get("title") or "")),
             ui.tags.button("Change data", class_="linkbtn", onclick=js("change_data", 1)))
 
     # templates and upload ----------------------------------------------------------------------------------
@@ -1511,7 +1546,7 @@ def server(input, output, session):
                        " · ", ui.tags.a("none", onclick=js("select_all", "none")), class_="selrow"),
                 ui.div("Benchmarks, always run", class_="group-label"),
                 *[row(m, locked=True) for m in ANCHORS],
-                ui.div("Suggested for your data", class_="group-label") if sug_ids else None,
+                ui.div("Suggested for these data", class_="group-label") if sug_ids else None,
                 *[row(m) for m in sug_ids],
                 ui.div("Also available", class_="group-label") if other else None,
                 *[row(m) for m in other],
@@ -1641,9 +1676,9 @@ def server(input, output, session):
         better = "higher is better" if ep.get("direction", "higher_is_better") == "higher_is_better" else "lower is better"
         data_card = ui.div(
             ui.div("Data", class_="kick"),
-            ui.div(S.external_words(d.get("title") or ds_label()), class_="t"),
-            ui.div(f"Current trial: {(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} controls. "
-                   f"External controls: {_plural(len(hist), 'study', 'studies')}, {n_hist} controls.", class_="s"),
+            ui.div(data_name(ds_label(), d.get("title")), class_="t"),
+            ui.div(f"Current trial: {(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} concurrent controls. "
+                   f"External controls: {_plural(len(hist), 'study', 'studies')}, {n_hist} patients.", class_="s"),
             ui.div(f"Outcome: {ep.get('name', '')} ({ENDPOINT_WORDS.get(ep['type'], ep['type'])}; {better}).",
                    None if on_data else ui.tags.button("Data check", class_="linkbtn", onclick=js_view("open_data", time.time())),
                    class_="m"),
@@ -1730,14 +1765,14 @@ def server(input, output, session):
     def tiles_of(tiles: list[dict]):
         return ui.div(*[ui.div(ui.div(t["label"], class_="l"), ui.div(t["value"], class_="v"),
                                ui.div(t["sub"], class_="d") if t.get("sub") else None, class_="kpi2 " + t.get("tone", "plain"))
-                        for t in tiles], class_="kpis res")
+                        for t in tiles if not t.get("hide")], class_="kpis res")
 
     def card_of(title: str, sub: str | None, *body):
         return ui.div(ui.div(ui.tags.h3(title), ui.span(sub, class_="sub") if sub else None, class_="card2-h"),
                       ui.div(*body, class_="card2-b"), class_="card2")
 
     def table1(cov: dict):
-        """Table 1 of the covariates by group; SMD and variance ratio of the external controls against your trial."""
+        """Table 1 of the covariates by group; SMD and variance ratio of the external controls against the current trial."""
         n = cov["n"]
 
         def g(x):
@@ -1767,8 +1802,7 @@ def server(input, output, session):
                                                    ui.tags.th(f"Control, n {n['control']}"), ui.tags.th(f"External, n {n['historical']}"),
                                                    ui.tags.th("SMD"), ui.tags.th("Variance ratio"))),
                           ui.tags.tbody(*trs), class_="t2"),
-            ui.div("SMD = (external − your trial) / pooled SD, your trial = both arms; variance ratio = external / your trial. "
-                   "PS-SAM's own check after a run compares with your control arm.", class_="note"))
+            ui.div("Variance ratio = variance in the external controls / variance in the current trial (both arms).", class_="note"))
 
     def data_view():
         """The data check, before any method is chosen: the covariates first (no outcomes) with the covariate question
@@ -1778,8 +1812,8 @@ def server(input, output, session):
         ck = check() or {}
         q = question()
         nxt = ui.tags.button("Next: your plan →", class_="btn2 primary", onclick=js_view("go_compare", time.time()))
-        parts = [ui.div(ui.div(ui.div(ui.tags.h2("Are the external controls like yours?"),
-                                      ui.p("Covariates first, then the outcome of the control arms; the treatment arm's outcome is not shown."),
+        parts = [ui.div(ui.div(ui.div(ui.tags.h2("Are the external controls like the concurrent controls?"),
+                                      ui.p("Covariates first, then the outcome of the control arms."),
                                       style="min-width:0"), nxt, class_="dc-head"), class_="card2 data-page")]
         cov = ck.get("cov")
         if cov:
@@ -1790,11 +1824,12 @@ def server(input, output, session):
                                          for k, lbl in q["choices"].items()], class_="seg"),
                                 ui.span(f"suggested: {q['choices'][q['default']].lower()}", class_="src"), class_="dc-q")
             parts.append(card_of(
-                "1 · Covariates", "external controls vs your whole trial, before any weighting",
+                "1 · Covariates", "external controls vs the whole current trial (treatment and control arms)",
                 ui.div(cov["headline"], class_="dc-big"), tiles_of(cov["tiles"]), choice,
-                ui.div(ui.div(ui.div("|SMD| by covariate; lines at 0.1 and 0.25", class_="src"), plot(love_fig(cov))),
-                       ui.div(ui.div("propensity score: the probability of being in your trial, given the covariates", class_="src"),
-                              plot(overlap_fig(cov))), class_="two-col", style="margin-top:14px"),
+                ui.div(ui.div(ui.div("Standardized mean difference (SMD) by covariate", class_="src"), plot(love_fig(cov)),
+                              ui.div(SMD_NOTE, class_="note")),
+                       ui.div(ui.div("Propensity score by group", class_="src"), plot(overlap_fig(cov)),
+                              ui.div(PS_NOTE, class_="note")), class_="two-col", style="margin-top:14px"),
                 *[ui.p(x, class_="dc-note") for x in cov["notes"]],
                 ui.tags.details(ui.tags.summary("Covariate table"), table1(cov), class_="more")))
         else:
@@ -1805,14 +1840,14 @@ def server(input, output, session):
         if oc:
             fig, cap = control_fig(d)
             parts.append(card_of(
-                "2 · Outcome in the control arms", "In a confirmatory trial, fix the methods before you look at this.",
+                "2 · Outcome: external vs concurrent controls", "In a confirmatory trial, fix the methods before you look at this.",
                 ui.div(oc["headline"], class_="dc-big"), tiles_of(oc["tiles"]),
                 ui.div(ui.div(cap, class_="src", style="margin:12px 0 2px"), plot(fig)) if fig is not None else None,
                 *[ui.p(x, class_="dc-note") for x in oc["notes"]]))
         else:
             why = (f"The outcome comparison could not be worked out ({ck['outcome_error']})." if ck.get("outcome_error") else
                    "No external controls with outcome counts to compare.")
-            parts.append(card_of("2 · Outcome in the control arms", None, ui.p(why, class_="dc-note", style="margin:0")))
+            parts.append(card_of("2 · Outcome: external vs concurrent controls", None, ui.p(why, class_="dc-note", style="margin:0")))
         parts.append(ui.div(ui.tags.button("Next: your plan →", class_="btn2 primary", onclick=js_view("go_compare", time.time())),
                             class_="dc-next"))
         return ui.TagList(*parts)
@@ -2278,7 +2313,7 @@ def server(input, output, session):
         if changed:
             body.append(ui.div(ui.tags.button("Review and run again with these settings", class_="btn2 primary", onclick=js("run_click", time.time())),
                                style="margin-top:12px"))
-        sub = "the value in the box is yours to set; the other settings show what the plan uses" if choice else None
+        sub = "the value in the box is the one you set; the other settings show what the plan uses" if choice else None
         return ui.div(ui.div(ui.tags.h3("Settings"), ui.span(sub, class_="sub") if sub else None, class_="card2-h"),
                       ui.div(*body, class_="card2-b"), class_="card2")
 
