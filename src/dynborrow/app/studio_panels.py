@@ -51,8 +51,8 @@ def data_tiles(dataset: dict) -> list[dict]:
     else:
         def ev(arm):
             e = arm.get("events")
-            if e is None and isinstance(arm.get("intervals"), list):
-                e = sum(i.get("events") or 0 for i in arm["intervals"])
+            if e is None and isinstance(arm.get("interval_events"), list):
+                e = sum(arm["interval_events"])
             return e
         for label, arm in (("Treatment", t), ("Concurrent control", c)):
             if ev(arm) is not None:
@@ -94,10 +94,10 @@ def test_rows(rows: list[dict], verdicts: list[dict], cut: float | None, level: 
         name = S.short_name(r["method_id"], register)
         if v.get("kind") == "probability" and v.get("value") is not None and cut is not None:
             val, thr = 1.0 - float(v["value"]), 1.0 - cut
-            text = f"P({hyp['complement']}) {_fmt_small(val)}"
+            text = f"P({hyp['complement']}) {_fmt_vs(val, thr, bool(v.get('meets')))}"
         elif v.get("kind") == "p_value" and v.get("value") is not None and level is not None:
             val, thr = float(v["value"]), level
-            text = f"p {_fmt_small(val)}"
+            text = f"p {_fmt_vs(val, thr, bool(v.get('meets')))}"
         else:
             val, thr, text = None, None, ("no result" if r.get("status") != "ok" else "not judged")
         out.append({"config_id": r["config_id"], "method_id": r["method_id"], "name": name, "value": val,
@@ -123,6 +123,18 @@ def test_rows(rows: list[dict], verdicts: list[dict], cut: float | None, level: 
 
 def _fmt_small(x: float) -> str:
     return f"{x:.3f}" if x >= 0.001 else f"{x:.1e}"
+
+
+def _fmt_vs(x: float, thr: float, rejects: bool) -> str:
+    """x with three decimals, or more when three would show it on the threshold or on the wrong side of it (Codex):
+    0.0249 against 0.025 reads 0.0249."""
+    if x < 0.001:
+        return _fmt_small(x)
+    for d in range(3, 9):
+        r = round(x, d)
+        if r != round(thr, 10) and (r < thr) == rejects:
+            return f"{x:.{d}f}"
+    return f"{x:.10g}"
 
 
 def _list(names: list[str]) -> str:
@@ -164,6 +176,10 @@ def control_density(row: dict, result: dict, dataset: dict, plan: dict | None, g
         if ep == "binary" and cur.get("x") is not None and cur.get("n"):
             x, n = int(cur["x"]), int(cur["n"])
             if row["method_id"] == "NPP":
+                # only the platform's own engine pools the external studies under one common a0; BayesPPD's random a0 and
+                # the NPP package are different posteriors: interval only (Codex)
+                if "npp_quadrature" not in str(((result or {}).get("engine") or {}).get("function") or ""):
+                    return None
                 hist = dataset.get("historical") or []
                 X, N = sum(h["x"] for h in hist), sum(h["n"] for h in hist)
                 cp = ((plan or {}).get("estimand") or {}).get("control_vague_prior") or {}
@@ -233,7 +249,10 @@ def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dic
                     "frequentist": S.inference_word(r["method_id"]) == "Frequentist"})
     what = {"binary": "control rate", "continuous": "control mean", "survival": "control estimate"}[ep]
     cc, ext = refs.get("concurrent"), refs.get("external")
-    if cc is not None and ext is not None:
+    nb = next((x["point"] for x in out if x["method_id"] == "NO_BORROW" and x["point"] is not None), None)
+    fp = next((x["point"] for x in out if x["method_id"] == "FULL_POOL" and x["point"] is not None), None)
+    same_way = nb is None or fp is None or (fp - nb) * (ext - cc if cc is not None and ext is not None else 0) > 0
+    if cc is not None and ext is not None and same_way:
         f = (lambda v: f"{100 * v:.0f}%") if ep == "binary" else (lambda v: f"{v:.3g}")
         sentence = f"Methods that borrow more move the {what} from the concurrent {f(cc)} towards the external {f(ext)}."
     else:
@@ -269,9 +288,9 @@ def reference_values(dataset: dict) -> dict[str, float | None]:
                 "external": X / N if N else None,
                 "treatment": t["x"] / t["n"] if t.get("n") and t.get("x") is not None else None}
     if ep == "continuous":
-        N = sum(h.get("n") or 0 for h in hist)
+        w = [(h.get("n") or 0) / (h["sd"] ** 2) if h.get("sd") else 0.0 for h in hist]     # precision weights, as pooling uses
         return {"concurrent": c.get("mean"),
-                "external": sum((h.get("mean") or 0) * (h.get("n") or 0) for h in hist) / N if N else None,
+                "external": sum(wi * (h.get("mean") or 0) for wi, h in zip(w, hist)) / sum(w) if sum(w) else None,
                 "treatment": t.get("mean")}
     return {"concurrent": None, "external": None, "treatment": None}
 

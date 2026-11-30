@@ -104,9 +104,9 @@ def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict
         for line in lines:
             if line:
                 doc.add_paragraph(line)
-        rows = (parameter_rows or {}).get(c["config_id"]) or []
-        if rows:
-            _table(doc, ["Setting", "Used", "Default"], [[x["param"], x["value"], x["default"]] for x in rows])
+        prow = (parameter_rows or {}).get(c["config_id"]) or []
+        if prow:
+            _table(doc, ["Setting", "Used", "Default"], [[x["param"], x["value"], x["default"]] for x in prow])
 
     # checks
     doc.add_heading("Checks", 1)

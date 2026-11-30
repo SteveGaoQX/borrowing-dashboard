@@ -1177,7 +1177,41 @@ def test_npp_density_integrates_over_a0():
     plan = {"estimand": {"control_vague_prior": {"a": 1, "b": 1}},
             "configurations": [{"config_id": "npp", "method_id": "NPP", "params": {"a0_prior": "Beta(1, 1)"}}]}
     g = np.linspace(0.0, 1.0, 4001)
-    dens = P.control_density({"config_id": "npp", "method_id": "NPP", "status": "ok", "control": {"point": 0.4674}}, {}, ds, plan, g)
+    Q = {"engine": {"function": "engine_npp_quadrature"}}
+    dens = P.control_density({"config_id": "npp", "method_id": "NPP", "status": "ok", "control": {"point": 0.4674}}, Q, ds, plan, g)
     z = np.trapezoid(dens, g); m = np.trapezoid(g * dens, g) / z; sd = np.sqrt(np.trapezoid((g - m) ** 2 * dens, g) / z)
     assert abs(m - 0.4674) < 5e-4 and abs(sd - 0.0689) < 5e-4
-    assert P.control_density({"config_id": "npp", "method_id": "NPP", "status": "ok", "control": {"point": 0.40}}, {}, ds, plan, g) is None
+    assert P.control_density({"config_id": "npp", "method_id": "NPP", "status": "ok", "control": {"point": 0.40}}, Q, ds, plan, g) is None
+
+
+def test_panel_fixes_from_review():
+    """Codex on the panels (2026-11-30): survival external tile, digits beside the threshold, NPP only from the common-a0
+    engine, the appendix's results rows."""
+    import io
+    import zipfile
+
+    import numpy as np
+
+    from dynborrow.app import studio_panels as P
+    from dynborrow.app.studio_report import method_appendix
+    sv, _ = _ds("synthetic_survival_v1")
+    tiles = P.data_tiles(sv)
+    assert [t["label"] for t in tiles] == ["Treatment", "Concurrent control", "External control"] and tiles[2]["value"] == "254/470"
+    assert P._fmt_vs(0.0249, 0.025, True) == "0.0249" and P._fmt_vs(0.0251, 0.025, False) == "0.0251"
+    assert P._fmt_vs(0.067, 0.025, False) == "0.067"
+    ds = {"endpoint": {"type": "binary"}, "current": {"control": {"x": 18, "n": 50}}, "historical": [{"x": 169, "n": 300}]}
+    plan = {"estimand": {"control_vague_prior": {"a": 1, "b": 1}},
+            "configurations": [{"config_id": "npp", "method_id": "NPP", "params": {"a0_prior": "Beta(1, 1)"}}]}
+    row = {"config_id": "npp", "method_id": "NPP", "status": "ok", "control": {"point": 0.4674}}
+    g = np.linspace(0, 1, 401)
+    assert P.control_density(row, {"engine": {"function": "engine_npp_quadrature"}}, ds, plan, g) is not None
+    assert P.control_density(row, {"engine": {"function": "two.grp.random.a0"}}, ds, plan, g) is None
+    plan_f, results, rows, v, chk = _fixture_run()
+    b, d = _ds("synthetic_pscl_balanced_v1")
+    test = P.test_rows(rows, v, 0.975, 0.025, S.plan_hypothesis(plan_f), R)
+    data = method_appendix(dataset=b, label="x", check=None, plan=plan_f, rule=SR.rule_record(plan_f, 0.025, "t"), test=test,
+                           effect=P.effect_rows(rows, b, R), control=P.control_rows(rows, results, b, plan_f, R),
+                           checks=chk["checks"], rows=rows, results=results, decisions=[], run_id="r", register=R,
+                           parameter_rows={"sam": [{"param": "δ", "value": "0.15", "default": "—"}]})
+    xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode()
+    assert xml.count("Width vs no borrowing") == 1 and "Test-then-pool" in xml and "ref." in xml

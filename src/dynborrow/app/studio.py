@@ -1979,26 +1979,29 @@ def server(input, output, session):
         return ui.div(ui.div(ui.div(title, class_="rs-kick"), ui.div(sentence, class_="rs-sent") if sentence else None,
                              *body, ui.div(note, class_="note") if note else None, class_="card2-b"), class_="card2 rs-panel")
 
-    def _logpos(v: float) -> float:
-        """Panel 1's axis, 0.01 to 1 on a log scale, as a share of the width."""
-        return 100.0 * min(1.0, max(0.0, math.log10(max(v, 1e-12) / 0.01) / 2.0))
+    def _logpos(v: float, lo: float = 0.01) -> float:
+        """Panel 1's axis, lo (0.01, or a decade below the smallest threshold) to 1 on a log scale, as a share of the width."""
+        return 100.0 * min(1.0, max(0.0, math.log10(max(v, 1e-12) / lo) / -math.log10(lo)))
 
     def panel_test(test: dict, hyp: dict):
         shared = test["shared_threshold"]
-        ticks = sorted({0.01, 0.1, 1.0} | ({round(shared, 6)} if shared else set()))
+        thr = [x["threshold"] for x in test["rows"] if x["threshold"]]
+        lo = 0.01 if not thr or min(thr) >= 0.01 else 10.0 ** math.floor(math.log10(min(thr)))
+        lp = lambda v: _logpos(v, lo)          # noqa: E731
+        ticks = sorted({lo, 0.1, 1.0} | ({round(shared, 6)} if shared else set()))
         head = ui.div(ui.span("Method"),
-                      ui.div(*[ui.span(f"{t:g}", style=f"left:{_logpos(t):.1f}%") for t in ticks], class_="rs-ax"),
+                      ui.div(*[ui.span(f"{t:g}", style=f"left:{lp(t):.1f}%") for t in ticks], class_="rs-ax"),
                       ui.span("Evidence"), class_="rs-r1 rs-hd")
         out = [head]
         for x in test["rows"]:
             marks = []
             if shared is not None:
-                marks.append(ui.span(class_="zn", style=f"width:{_logpos(shared):.1f}%"))
-                marks.append(ui.span(class_="z", style=f"left:{_logpos(shared):.1f}%"))
+                marks.append(ui.span(class_="zn", style=f"width:{lp(shared):.1f}%"))
+                marks.append(ui.span(class_="z", style=f"left:{lp(shared):.1f}%"))
             elif x["threshold"] is not None:
-                marks.append(ui.span(class_="z", style=f"left:{_logpos(x['threshold']):.1f}%"))
+                marks.append(ui.span(class_="z", style=f"left:{lp(x['threshold']):.1f}%"))
             if x["value"] is not None:
-                marks.append(ui.span(class_="pt" + (" on" if x["rejects"] else ""), style=f"left:{_logpos(x['value']):.1f}%"))
+                marks.append(ui.span(class_="pt" + (" on" if x["rejects"] else ""), style=f"left:{lp(x['value']):.1f}%"))
             out.append(ui.div(ui.span(x["name"], class_="rs-name"), ui.div(*marks, class_="rs-pl"),
                               ui.span(x["text"], class_="rs-val"), class_="rs-r1"))
         return _panel(f"1 · Test of H₀: {hyp['null_short']}", test["sentence"], *out, note=test["note"])
@@ -2096,9 +2099,9 @@ def server(input, output, session):
             items.append(ui.div(ui.span(", ".join(it["tags"]), class_="rs-tag " + ("fail" if it["status"] == "Fail" else "attn")),
                                 ui.span(line), class_="rs-chk"))
         if not items:
-            items.append(ui.div("Nothing to check: every check passed or does not apply.", class_="rs-chk src"))
+            items.append(ui.div("Nothing failed or needs a look.", class_="rs-chk src"))
         detail = ui.tags.details(
-            ui.tags.summary(("Other checks passed or do not apply · details" if tc["items"] else "details"), class_="src"),
+            ui.tags.summary("Other checks passed, do not apply or were not run (type I error needs simulations) · details", class_="src"),
             ui.tags.ul(*[ui.tags.li(ui.tags.b(c["name"]), f" — {c['status']}: ", c["line"]) for c in RUN["checks"]["checks"]],
                        class_="ck-items"), class_="rs-more")
         return _panel("4 · To check before relying on these", None, *items, detail)
