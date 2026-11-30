@@ -1160,3 +1160,9 @@ def test_example_tags():
     assert tags["synthetic_pscl_poor_overlap_v1"][0] == "Poor overlap"
     assert tags["synthetic_conflict_v1"] == ["External controls better"]          # summary data: no covariate tag
     assert all(1 <= len(v) <= 2 for v in tags.values()) and not any(k.startswith("rbest") for k in tags)
+
+
+def test_real_examples_keep_their_titles():
+    from dynborrow.app import studio
+    assert studio.data_name("rbest_as_placebo", "RBesT: ankylosing spondylitis placebo arms") == "RBesT: ankylosing spondylitis placebo arms"
+    assert studio.data_name("sae_binary.csv", "Uploaded table (sae_binary.csv)") == "sae_binary.csv"

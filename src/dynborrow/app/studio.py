@@ -126,8 +126,13 @@ def _example_tags() -> dict[str, list[str]]:
 
 
 def data_name(dataset_id: str | None, title: str | None) -> str:
-    """What the page calls a data set: the short example name, else its file name (or its title)."""
-    return _example_names().get(dataset_id or "") or dataset_id or S.external_words(title or "")
+    """What the page calls a data set: the short name of a synthetic example, the title of a real one, else (an upload)
+    its file name."""
+    if dataset_id in _example_names():
+        return _example_names()[dataset_id]
+    if dataset_id in DATASETS:
+        return S.external_words(title or dataset_id)
+    return dataset_id or S.external_words(title or "")
 
 
 def _external_size(hist: list[dict]) -> str:
