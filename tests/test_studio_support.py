@@ -1072,9 +1072,9 @@ def test_data_page_names_and_words():
     """Steve 2026-11-30: short example names, 'concurrent controls', no 'your trial', SMD and PS explained."""
     from dynborrow.app import studio
     names = studio._example_names()
-    assert names["synthetic_pscl_imbalanced_drift_neg_v1"].startswith("Synthetic data set ")
+    assert names["synthetic_pscl_poor_overlap_v1"].startswith("Synthetic data set ")
     assert len(set(names.values())) == len(names)
-    assert studio.data_name("synthetic_pscl_imbalanced_drift_neg_v1", "long title") == names["synthetic_pscl_imbalanced_drift_neg_v1"]
+    assert studio.data_name("synthetic_pscl_poor_overlap_v1", "long title") == names["synthetic_pscl_poor_overlap_v1"]
     assert studio.data_name("upload.csv", "Uploaded table (upload.csv)") == "upload.csv"
     assert studio._external_size([{"n": 300}]) == "1 external study, 300 patients"
     assert studio._external_size([{"n": 100}, {"n": None}]) == "2 external studies"
@@ -1089,10 +1089,10 @@ def test_example_tags():
     """Steve 2026-11-30: a covariate tag (patient-level data only) and an outcome tag on every synthetic example."""
     from dynborrow.app import studio
     tags = {k: v for k, v in studio._example_tags().items()}
-    assert tags["synthetic_pscl_imbalanced_drift_neg_v1"] == ["Covariate imbalance", "External controls worse"]
-    assert tags["synthetic_pscl_imbalanced_drift_v1"] == ["Covariate imbalance", "External controls better"]
+    assert tags["demo4_covariates_explain"] == ["Covariate imbalance", "External controls better"]
+    assert tags["demo1_borrowing_helps"] == ["Similar outcome"]                     # summary data: no covariate tag
+    assert tags["demo2_external_worse"] == ["External controls worse"]
     assert tags["synthetic_pscl_poor_overlap_v1"][0] == "Poor overlap"
-    assert tags["synthetic_conflict_v1"] == ["External controls better"]          # summary data: no covariate tag
     assert all(1 <= len(v) <= 2 for v in tags.values()) and not any(k.startswith("rbest") for k in tags)
 
 
@@ -1324,3 +1324,15 @@ def test_reweighted_clause_uses_the_per_patient_external_mean():
     assert P.reference_values(far)["external_raw"] == 500.0
     rows = [{"config_id": "nb", "method_id": "NO_BORROW", "status": "ok", "control": {"point": 0.0, "lower": -0.3, "upper": 0.3}}]
     assert P.control_rows(rows, [], far, None, R)["range"][1] < 5      # the per-patient mean is for the sentence, not the plot
+
+
+def test_start_page_lists_the_demos_not_the_six_old_examples():
+    """Steve 2026-11-30 (relayed): four demo data sets first, six old synthetic examples off the start page; their files
+    stay and can still be opened by id; the synthetic sets that stay are numbered 1-3 in page order."""
+    from dynborrow.app import studio
+    ids = [c["id"] for c in studio.EXAMPLES]
+    assert ids[:4] == ["demo1_borrowing_helps", "demo2_external_worse", "demo3_external_better", "demo4_covariates_explain"]
+    assert not studio.HIDDEN_EXAMPLES & set(ids) and all(h in studio.DATASETS for h in studio.HIDDEN_EXAMPLES)
+    assert len(ids) == 9
+    assert list(studio._example_names().values()) == ["Synthetic data set 1", "Synthetic data set 2", "Synthetic data set 3"]
+    assert studio.data_name("demo3_external_better", "Demo 3: external controls better") == "Demo 3: external controls better"

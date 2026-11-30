@@ -101,7 +101,7 @@ def _example_tags() -> dict[str, list[str]]:
     has |SMD| of 0.1 or more, else balanced) and the control outcome (external controls better or worse when the
     interval excludes no difference, else similar)."""
     out: dict[str, list[str]] = {}
-    for stem in _example_names():
+    for stem in [c["id"] for c in _example_cards() if c["id"].startswith(("synthetic", "demo"))]:   # simulated data only
         p = DATASETS[stem]
         try:
             d = json.loads(p.read_text())
@@ -145,9 +145,18 @@ def _external_size(hist: list[dict]) -> str:
     return f"{head}, {sum(n)} patients" if n and all(isinstance(x, int) and x > 0 for x in n) else head
 
 
+# Steve 2026-11-30 (relayed by stat-ai-64, his words "旧例子按上表去掉 6 个可以吗？OK"): off the start page, files kept for
+# the tests, the OC simulator and the planning requests; a hidden example can still be opened by id.
+HIDDEN_EXAMPLES = frozenset({"synthetic_concordant_v1", "synthetic_conflict_v1", "synthetic_pscl_balanced_v1",
+                             "synthetic_pscl_imbalanced_drift_neg_v1", "synthetic_pscl_imbalanced_drift_v1",
+                             "synthetic_pscl_imbalanced_v1"})
+
+
 def _example_cards() -> list[dict]:
     cards = []
     for stem, p in DATASETS.items():
+        if stem in HIDDEN_EXAMPLES:
+            continue
         try:
             d = json.loads(p.read_text())
         except Exception:
