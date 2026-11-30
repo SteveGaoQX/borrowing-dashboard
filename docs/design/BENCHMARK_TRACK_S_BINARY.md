@@ -13,6 +13,7 @@ continuous endpoint's earlier calibration is `docs/design/OC_CONTINUOUS.md` sect
 |---|---|---|
 | History bank | `scripts/make_history_bank.py` | `examples/oc_full/history_bank/<design>/manifest.json` |
 | Screening grid | `scripts/make_oc_grid.py --calibration` | a spec bundle (`specs.jsonl`), `refused.csv`, `prefit_specs.jsonl` |
+| Joint screening grid (every method's parameters jointly; `benchmark/param_sensitivity/JOINT_DESIGN.md`) | `scripts/make_oc_grid.py --joint` | the same files plus `cost_estimate.csv` |
 | Run | `engines/exec/prefit_map.R`, `rockfish/oc_bundle.slurm` | one tarball per array task |
 | Collect | `scripts/collect_oc.py` | `oc_summary.csv`, `oc_results.tar.gz`, `cost_ledger.csv`, and `reps_scores.csv.gz` when the run kept per-replicate files |
 | Select at a budget | `scripts/calibrate_oc.py --cap c --slack s` | `calibration_cap<c>_drift0.5_slack<s>.csv` |
