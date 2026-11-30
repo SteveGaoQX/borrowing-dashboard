@@ -1,20 +1,10 @@
 # B2 runs/2: total_borrow = 0 is the current-only analysis (binary)
 
-Status (2026-11-26, Sijia): **passed**, exact (difference 0).
+Result: passed, exact (difference 0, tolerance 1e-14).
 
-## What is checked
-
-Dataset `synthetic_pscl_imbalanced_v1`, 5 strata, A = 0. With no borrowing PSCL must reduce to the post-stratified
-analysis of the current trial alone:
-
-- p_control equals the crude current-control rate 22 / 50 = 0.44 (50 controls in 5 quantile strata of 10 each);
-- the risk difference Σ w_s (pt_s − pc_s), w_s = n_s / n, and the binomial Wald SEs of the risk difference and the
-  control rate, computed by hand from the strata psrwe assigned;
-- realised borrowing 0 and A_s = 0 in every stratum;
-- flipping every external outcome (y → 1 − y) leaves the A = 0 result unchanged, and does change the A = 50 result
-  (so the invariance is not an accident of the data).
-
-## Result (actual.json)
+With A = 0 PSCL has to reduce to the post-stratified analysis of the current trial. Dataset
+`synthetic_pscl_imbalanced_v1`, 5 strata. By hand from the strata psrwe assigned: p_control = 22 / 50, the risk
+difference Σ w_s (pt_s − pc_s) with w_s = n_s / n, and binomial Wald SEs.
 
 | quantity | adapter | by hand |
 |---|---|---|
@@ -23,10 +13,7 @@ analysis of the current trial alone:
 | risk difference | 0.097422 | 0.097422 |
 | risk difference SE | 0.086338 | 0.086338 |
 
-Largest difference 0 (tolerance 1e-14). Flipped external outcomes: unchanged at A = 0, changed at A = 50.
+Realised borrowing and every A_s are 0. Flipping every external outcome leaves the A = 0 result unchanged and changes
+the A = 50 result.
 
-## Rerun
-
-```
-cd codebase/methods/B2_pscl/runs/2 && Rscript run.R
-```
+Rerun: `cd codebase/methods/B2_pscl/runs/2 && Rscript run.R`
