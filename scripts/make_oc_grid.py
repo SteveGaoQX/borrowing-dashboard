@@ -39,11 +39,14 @@ n_c for one it lacks).
 For the common-rate family the drift is in percentage points of the control rate by default (--drift-scale pp: p_c =
 anchor - d / 100 at d = 0, +-2.5, +-5, +-7.5, +-10, +-15, +-20, the null and the effect 0.4 SD at every drift, 26 cells per
 history and n_c); --drift-scale sd keeps the SD_REF window (9 null drifts, the effect at drift 0). --methods pilot keeps the
-pilot's methods (no borrowing with the threshold family, full pooling, power prior, NPP, robust MAP, SAM, test-then-pool).
+pilot's methods (no borrowing with the threshold family, full pooling, power prior, NPP, robust MAP, SAM, test-then-pool);
+--methods addon writes Steve's add-on points instead (SAM prior odds 0.5 and 0.75 at every delta of the grid, the power
+prior at a0 = 0.2, 0.3, 0.5, and no_borrow) on exactly the same scenarios, seeds and replicates, so its results pair with
+the pilot's replicate by replicate (joint_summarize.py reads both summaries together).
 Usage: python scripts/make_oc_grid.py --joint [--family common|rare] [--drift-scale pp|sd|logodds] [--methods all|pilot|ids]
            [--reps 500] [--out examples/oc_full/specs_track_s_binary_joint] [--designs homog3,hetero3,single1,homog5,hetero5] [--k 2]
            [--experiment conditional|repeated] [--n-control 20,50] [--configs ids]"""
-import argparse, csv, json
+import argparse, csv, json, subprocess
 from pathlib import Path
 from dynborrow import REPO_ROOT
 from dynborrow.sim import track_s_binary as ts
@@ -141,30 +144,36 @@ def joint_main(a) -> None:
     if (scale == "logodds") != (families == {"rare"}):
         raise SystemExit(f"--drift-scale {scale} does not fit the {families.pop()} family: the common-rate family drifts in percentage "
                          "points (pp) or SD_REF units (sd), the rare-event family on the log-odds scale (logodds)")
+    addon = a.methods == "addon"   # Steve's add-on points: the pilot's scenarios and seeds, other settings
     try:
-        methods = ts.joint_methods(a.methods)
+        methods = None if addon else ts.joint_methods(a.methods)
     except ValueError as e:
         raise SystemExit(str(e)) from e
+    pool = ts.joint_addon_configurations if addon else (lambda d: ts.joint_configurations(d, methods))
     configs = [c for c in a.configs.split(",") if c] or None
     if configs:
-        unknown_cfg = set(configs) - set(ts.joint_config_ids())
+        unknown_cfg = set(configs) - set(ts.joint_addon_config_ids() if addon else ts.joint_config_ids())
         if unknown_cfg:
-            raise SystemExit(f"unknown joint configurations: {sorted(unknown_cfg)}")
+            raise SystemExit(f"unknown {'add-on' if addon else 'joint'} configurations: {sorted(unknown_cfg)}")
     reg = MethodRegister()
     for d in designs:   # every setting must be a valid plan parameter set of its method
-        for c in ts.joint_configurations(d, methods):
+        for c in pool(d):
             reg.validate_params(c["method_id"], c["params"])
     n_controls = tuple(int(x) for x in a.n_control.split(",")) if a.n_control else None   # None: each design family's sizes
     banks = {d: ts.load_bank(REPO_ROOT, d) for d in designs}
     k, reps = (2 if a.k is None else a.k), (a.reps or 500)
+    config_set = "addon" if addon else "joint"
     if scale == "pp":
-        specs, refused, prefit = ts.joint_pp_screening_bundle(banks, k, a.experiment, n_controls, reps, configs, methods)
+        specs, refused, prefit = ts.joint_pp_screening_bundle(banks, k, a.experiment, n_controls, reps, configs, methods, config_set=config_set)
     else:
         keep = None if methods is None else {c["config_id"] for d in designs for c in ts.joint_configurations(d, methods)}
         ids = keep if configs is None else (set(configs) if keep is None else set(configs) & keep)
-        specs, refused, prefit = ts.joint_screening_bundle(banks, k, a.experiment, n_controls, reps, ids)
+        specs, refused, prefit = ts.joint_screening_bundle(banks, k, a.experiment, n_controls, reps, ids, config_set)
     if a.limit:
         specs = specs[:a.limit]
+    engine = engine_commit(a.engine_commit)
+    for s in specs + prefit:   # the engines the bundle is meant to run on; collect_oc.py checks the run against it
+        s["design"]["engine_commit"] = engine
     out = REPO_ROOT / a.out
     ts.write_bundle(out, specs)
     ts.write_bundle(out, prefit, "prefit_specs.jsonl")
@@ -177,6 +186,11 @@ def joint_main(a) -> None:
     shown = out.relative_to(REPO_ROOT) if out.is_relative_to(REPO_ROOT) else out
     skipped = sorted({r["history"] for r in refused})
     fits = sum(r["fits"] for r in cost); hours = sum(r["engine_hours"] or 0 for r in cost)
+    meta = {"engine_commit": engine, "written_by_commit": git_head(), "config_set": config_set, "methods": a.methods or "all",
+            "experiment": a.experiment, "drift_scale": scale, "designs": designs, "k": k, "reps": reps, "seed_stream": "screen",
+            "specs": len(specs), "prefit_specs": len(prefit), "configurations": sorted({c["config_id"] for s in specs for c in s["configurations"]}),
+            "fits": fits, "engine_hours_estimate": round(hours, 2), "cost_basis": f"{ts.COST_LEDGER} (the pilot's seconds per 1,000 fits)"}
+    (out / "bundle_meta.json").write_text(json.dumps(meta, indent=1) + "\n")
     n_cfg = sorted({len(s["configurations"]) for s in specs})
     ncs = sorted({s["n_control"] for s in specs})
     cells = "the null and the effect at every drift" if scale == "pp" else "the null at every drift, the effect at drift 0"
@@ -184,13 +198,30 @@ def joint_main(a) -> None:
           f"experiment {a.experiment}, drift scale {scale} ({cells}), methods {a.methods or 'all'}, designs {', '.join(designs)}, k = {k}, "
           f"n_c {', '.join(map(str, ncs))}); "
           f"{len(prefit)} MAP prefit specs ({sum(len(p['configurations']) for p in prefit)} MAP priors); "
-          f"histories skipped (window unavailable): {', '.join(skipped) or 'none'}")
+          f"histories skipped (window unavailable): {', '.join(skipped) or 'none'}; for the engines at {engine} ({shown}/bundle_meta.json)")
     by_m: dict = {}
     for r in cost:
         e = by_m.setdefault(r["method"], [0, 0.0]); e[0] += r["fits"]; e[1] += r["engine_hours"] or 0
     print(f"{fits:,} fits; estimated engine time {hours:,.1f} h at the pilot's seconds per 1,000 fits ({ts.COST_LEDGER}): "
           + ", ".join(f"{m} {f:,} fits {h:,.1f} h" for m, (f, h) in sorted(by_m.items(), key=lambda kv: -kv[1][1]))
           + f"; per method and n_c in {shown}/cost_estimate.csv")
+
+
+def git_head() -> str | None:
+    try:
+        return subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "--short=8", "HEAD"], capture_output=True, text=True,
+                              check=True).stdout.strip() or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def engine_commit(given: str | None) -> str:
+    """The engine commit a joint bundle is for: --engine-commit (an add-on that pairs with a run on older engines: the
+    pilot's 711db47), else this checkout's HEAD."""
+    c = (given or "").strip() or git_head()
+    if not c:
+        raise SystemExit("no git checkout here: pass --engine-commit, the commit of the engines the bundle will run on")
+    return c
 
 
 def main():
@@ -215,7 +246,11 @@ def main():
                     "the common family's default: the null and the effect at every drift of JOINT_PP_DRIFTS), SD_REF units (sd: the window "
                     "drifts, the effect at drift 0), or the rare family's log-odds scale (logodds, its default)")
     ap.add_argument("--methods", default="all", help="--joint: 'all', 'pilot' (no borrowing with the threshold family, full pooling, power "
-                    "prior, NPP, robust MAP, SAM, test-then-pool) or comma-separated method ids")
+                    "prior, NPP, robust MAP, SAM, test-then-pool), 'addon' (Steve's points the pilot lacks, on the pilot's scenarios and "
+                    "seeds: SAM prior odds 0.5 and 0.75 at every delta, the power prior at a0 = 0.2, 0.3, 0.5, and no_borrow) or "
+                    "comma-separated method ids")
+    ap.add_argument("--engine-commit", default=None, help="--joint: the engine commit the bundle is meant to run on, recorded in "
+                    "bundle_meta.json and every spec (default: this checkout's HEAD; the add-on pairs with the pilot, so 711db47)")
     ap.add_argument("--configs", default="", help="--calibration / --joint: comma-separated configuration ids (default: every one); keep no_borrow")
     a = ap.parse_args()
     if a.calibration and a.joint:

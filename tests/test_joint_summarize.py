@@ -347,7 +347,7 @@ def test_pp_command_line_files_and_heat_maps(tmp_path, monkeypatch, capsys):
     pts = list(csv.DictReader(open(out / "toy_joint_frontier_points.csv")))
     assert pts and all(p["right_power_loss"] != "" for p in pts)
     names = {p.name for p in out.glob("heat_*.png")}
-    assert {f"heat_toy_TEST_THEN_POOL_h1_20_w10_{m}.png" for m in ("left_type1", "power", "right_loss")} <= names
+    assert {f"heat_toy_TEST_THEN_POOL_h1_20_w10_{m}.png" for m in ("type1", "power", "right_loss")} <= names   # type I on both sides
     assert not any("_w5_" in n for n in names) and "percentage points" in capsys.readouterr().out
     mixed = rows + [dict(rows[0], drift_scale="", drift_pp="", config="nb_p0.95")]
     with open(path, "w", newline="") as fh:
