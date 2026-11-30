@@ -47,6 +47,7 @@ test_that("psrwe matches the independent implementation (estimates, SEs, interva
       expect_equal(vapply(st, `[[`, numeric(1), "n_borrow"), ref$strata$n_borrow, tolerance = 1e-12)
       expect_equal(vapply(st, `[[`, numeric(1), "lambda"), ref$strata$lambda, tolerance = 1e-12)
       expect_equal(vapply(st, `[[`, numeric(1), "n_external"), ref$strata$n_external)
+      expect_equal(vapply(st, function(x) x$external$estimate, numeric(1)), ref$strata$external, tolerance = 1e-12)
       expect_equal(r$borrowing$ps_diagnostics$trimming$n_trimmed, ref$n_trimmed)
       # overlap computed independently (own kernel-density integration) agrees with psrwe's to quadrature error
       expect_lt(max(abs(ovl - pscl_reference(af$frame, af$covariates, 5, A, alloc)$strata$overlap)), 1e-3)

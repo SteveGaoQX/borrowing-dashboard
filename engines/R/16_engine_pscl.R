@@ -78,6 +78,8 @@ pscl_diagnostics <- function(ps_obj, fit, labels, total_borrow, allocation, leve
     n_external = tb$N_RWD[k], n_current_control = tb$N_Cur_CTL[k], n_current_treatment = tb$N_Cur_TRT[k],
     overlap = tb$Distance[k], external_ignored = tb$N_RWD[k] < PSCL_THRESHOLDS$min_external_per_stratum,
     proportion = tb$Proportion[k], n_borrow = tb$N_Borrow[k], lambda = tb$Alpha[k],
+    external = list(estimate = if (any(kept & st == k)) mean(d[["y"]][kept & st == k]) else NA_real_,
+                    note = "mean outcome of the retained external controls in this stratum"),
     control = list(estimate = se("Control")$Mean[k], se = se("Control")$StdErr[k]),
     treatment = list(estimate = se("Treatment")$Mean[k], se = se("Treatment")$StdErr[k]),
     effect = list(estimate = se("Effect")$Mean[k], se = se("Effect")$StdErr[k])))

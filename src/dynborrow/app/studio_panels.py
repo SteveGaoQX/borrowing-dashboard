@@ -272,11 +272,7 @@ def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dic
     if cc is not None and ext is not None and same_way:
         f = (lambda v: f"{100 * v:.0f}%") if ep == "binary" else (lambda v: f"{v:.3g}")
         sentence = f"Methods that borrow more move the {what} from the concurrent {f(cc)} towards the external {f(ext)}."
-        adjusted = [x["name"] for x in out if S.covariate_chip(x["method_id"]) and x["point"] is not None]
-        if adjusted:          # they borrow re-weighted external controls, whose rate can differ (Codex)
-            sentence += (f" {_list(adjusted)} borrow{'s' if len(adjusted) == 1 else ''} external controls re-weighted on the "
-                         f"covariates, so how much {'it moves' if len(adjusted) == 1 else 'they move'} it need not follow how much "
-                         f"{'it borrows' if len(adjusted) == 1 else 'they borrow'}.")
+        sentence += _reweighted_clause(out, res, cc, ext, f, "rate" if ep == "binary" else "mean")
     else:
         sentence = f"The {what} of each method after borrowing."
     freq = [x["name"] for x in out if x["frequentist"]]
@@ -286,6 +282,57 @@ def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dic
     if interval_only:
         note += f" {_list(interval_only)}: interval only (no exact density from the engine's output)."
     return {"rows": out, "grid": grid, "range": (lo, hi), "sentence": sentence, "note": note, "refs": refs, "what": what}
+
+
+def reweighted_external(method_id: str, result: dict | None) -> float | None:
+    """The external control rate (or mean) a covariate-adjusted method borrows: PS-SAM's PS-weighted prior mean; for PSCL the
+    stratum means of the retained external controls, weighted by the current controls in the strata that borrow (the
+    rate its stratum estimates are pulled towards). None when the result does not carry it."""
+    b = (result or {}).get("borrowing") or {}
+    if method_id == "PS_SAM":
+        v = (b.get("conflict_diagnostics") or {}).get("theta_h")
+        return float(v) if isinstance(v, (int, float)) and math.isfinite(v) else None
+    if method_id == "PSCL":
+        num = den = 0.0
+        for st in (b.get("ps_diagnostics") or {}).get("strata") or []:
+            e = (st.get("external") or {}).get("estimate")
+            n, nb = st.get("n_current_control"), st.get("n_borrow")
+            if isinstance(e, (int, float)) and math.isfinite(e) and isinstance(n, (int, float)) and isinstance(nb, (int, float)) and nb > 0:
+                num += n * e; den += n
+        return num / den if den > 0 else None
+    return None
+
+
+def _reweighted_clause(out: list[dict], res: dict, cc: float, ext: float, f, word: str) -> str:
+    """Steve 2026-11-30: say the rate the covariate-adjusted methods actually borrow, next to the raw external rate."""
+    adjusted = [x for x in out if S.covariate_chip(x["method_id"]) and x["point"] is not None]
+    known, unknown = [], []
+    for x in adjusted:
+        v = reweighted_external(x["method_id"], res.get(x["config_id"]))
+        if v is not None:
+            known.append((x["name"], v))
+        elif not (x["method_id"] == "PSCL" and _pscl_borrows_nothing(res.get(x["config_id"]))):
+            unknown.append(x["name"])
+    text = ""
+    if known:
+        names, vals = _list([n for n, _ in known]), [v for _, v in known]
+        one = len(known) == 1
+        shown = f(vals[0]) if one else (", ".join(f(v) for v in vals[:-1]) + " and " + f(vals[-1]))
+        lead = f" {names} borrow{'s' if one else ''} external controls re-weighted on the covariates, whose {word}{'' if one else 's'}"
+        if all(abs(v - cc) < abs(ext - cc) for v in vals):
+            text += f"{lead} ({shown}) {'is' if one else 'are'} closer to the concurrent {word} than the raw external {word} ({f(ext)})."
+        else:
+            text += f"{lead} {'is' if one else 'are'} {shown}, against the raw external {f(ext)}."
+    if unknown:
+        one = len(unknown) == 1
+        text += (f" {_list(unknown)} borrow{'s' if one else ''} external controls re-weighted on the covariates, so how much "
+                 f"{'it moves' if one else 'they move'} it need not follow how much {'it borrows' if one else 'they borrow'}.")
+    return text
+
+
+def _pscl_borrows_nothing(result: dict | None) -> bool:
+    strata = (((result or {}).get("borrowing") or {}).get("ps_diagnostics") or {}).get("strata") or []
+    return bool(strata) and all((st.get("n_borrow") or 0) <= 0 for st in strata)
 
 
 def _ctl_text(c: dict, ep: str) -> str:

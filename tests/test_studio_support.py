@@ -1225,7 +1225,8 @@ def test_panel_fixes_round_two():
     ds, d = _ds("synthetic_pscl_balanced_v1")
     ctl = P.control_rows(rows, results, ds, plan, R)
     assert ctl["sentence"].startswith("Methods that borrow more move the control rate from the concurrent 34% towards the external 41%.")
-    assert "PS-SAM and PSCL borrow external controls re-weighted on the covariates" in ctl["sentence"]
+    assert ctl["sentence"].endswith("PS-SAM and PSCL borrow external controls re-weighted on the covariates, whose rates (34% and 38%) "
+                                    "are closer to the concurrent rate than the raw external rate (41%).")
     assert "other way" not in ctl["sentence"]           # the concurrent observed rate is the reference, not no borrowing's mean
     assert P._fmt_vs(0.000999, 0.001, True) == "9.99e-04" and P._fmt_vs(0.0004, 0.001, True) == "4.0e-04"
     assert P._ctl_text({"point": 0.001, "lower": 0.0008, "upper": 0.0012}, "continuous") != "0.00 (0.00, 0.00)"
@@ -1257,3 +1258,36 @@ def test_panel_fixes_round_four():
     assert t["shared_threshold"] and t["shared_threshold"] > 0
     b, d = _ds("synthetic_concordant_v1")
     assert all(c["role"] != "primary" for c in comparison_plan(b, R, d)["configurations"])
+
+
+def test_reweighted_external_rate():
+    """Steve 2026-11-30: the control-rate sentence gives the rate PS-SAM and PSCL actually borrow. PS-SAM: the PS-weighted
+    prior mean; PSCL: retained external stratum means weighted by current controls over the strata that borrow."""
+    import copy
+
+    from dynborrow.app import studio_panels as P
+    plan, results, rows, v, chk = _fixture_run()
+    res = {r["config_id"]: r for r in results}
+    pscl = res["pscl_a40"]
+    strata = pscl["borrowing"]["ps_diagnostics"]["strata"]
+    want = sum(s["n_current_control"] * s["external"]["estimate"] for s in strata) / sum(s["n_current_control"] for s in strata)
+    assert abs(P.reweighted_external("PSCL", pscl) - want) < 1e-12
+    assert abs(P.reweighted_external("PS_SAM", res["ps_sam"]) - res["ps_sam"]["borrowing"]["conflict_diagnostics"]["theta_h"]) < 1e-12
+    assert P.reweighted_external("SAM", res["sam"]) is None
+    p2 = copy.deepcopy(pscl)
+    for s in p2["borrowing"]["ps_diagnostics"]["strata"][1:]:
+        s["n_borrow"] = 0                      # only the first stratum borrows: its external mean alone
+    assert abs(P.reweighted_external("PSCL", p2) - strata[0]["external"]["estimate"]) < 1e-12
+    for s in p2["borrowing"]["ps_diagnostics"]["strata"]:
+        s["n_borrow"] = 0
+    assert P.reweighted_external("PSCL", p2) is None and P._pscl_borrows_nothing(p2)
+    out = [{"config_id": "a", "method_id": "PS_SAM", "name": "PS-SAM", "point": 0.4},
+           {"config_id": "b", "method_id": "PSCL", "name": "PSCL", "point": 0.4}]
+    f = lambda x: f"{100 * x:.0f}%"
+    farther = {"a": {"borrowing": {"conflict_diagnostics": {"theta_h": 0.47}}}, "b": p2}
+    assert P._reweighted_clause(out, farther, 0.34, 0.41, f, "rate") == \
+        " PS-SAM borrows external controls re-weighted on the covariates, whose rate is 47%, against the raw external 41%."
+    missing = {"a": {"borrowing": {"conflict_diagnostics": {"theta_h": 0.36}}}, "b": {"borrowing": {}}}
+    t = P._reweighted_clause(out, missing, 0.34, 0.41, f, "rate")
+    assert "whose rate (36%) is closer to the concurrent rate than the raw external rate (41%)." in t
+    assert t.endswith("PSCL borrows external controls re-weighted on the covariates, so how much it moves it need not follow how much it borrows.")

@@ -75,6 +75,7 @@ pscl_reference <- function(frame, covs, n_strata = 5, total_borrow, allocation =
   out <- list(ps = ps, stratum = st, cuts = cuts,
        strata = data.frame(stratum = seq_len(S), n_external = n_e, n_current_control = n_cc, n_current_treatment = n_ct,
                            overlap = r, proportion = prop, n_borrow = nb, lambda = nb / n_e,
+                           external = vapply(tab, function(t) if (length(t$i_e)) mean(y[t$i_e]) else NA_real_, numeric(1)),
                            control = ctl_s[, 1], control_se = ctl_s[, 2], treatment = trt_s[, 1], treatment_se = trt_s[, 2]),
        n_trimmed = sum(ext & is.na(st)))
   out[[q[1]]] <- combine(ctl_s[, 1], ctl_s[, 2], n_cc)

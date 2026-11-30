@@ -90,6 +90,10 @@
           "proportion": 0.22737301619865,
           "n_borrow": 9.09492064794599,
           "lambda": 0.119670008525605,
+          "external": {
+            "estimate": 0.473684210526316,
+            "note": "mean outcome of the retained external controls in this stratum"
+          },
           "control": {
             "estimate": 0.330355931989712,
             "se": 0.0780897007255358
@@ -115,6 +119,10 @@
           "proportion": 0.155194392379285,
           "n_borrow": 6.20777569517139,
           "lambda": 0.0682173153315537,
+          "external": {
+            "estimate": 0.43956043956044,
+            "note": "mean outcome of the retained external controls in this stratum"
+          },
           "control": {
             "estimate": 0.476850911477303,
             "se": 0.105486839798139
@@ -140,6 +148,10 @@
           "proportion": 0.201430931204407,
           "n_borrow": 8.05723724817629,
           "lambda": 0.236977566122832,
+          "external": {
+            "estimate": 0.352941176470588,
+            "note": "mean outcome of the retained external controls in this stratum"
+          },
           "control": {
             "estimate": 0.268243182880215,
             "se": 0.0831746614379208
@@ -165,6 +177,10 @@
           "proportion": 0.237949273433175,
           "n_borrow": 9.51797093732701,
           "lambda": 0.307031320558936,
+          "external": {
+            "estimate": 0.483870967741935,
+            "note": "mean outcome of the retained external controls in this stratum"
+          },
           "control": {
             "estimate": 0.543369484586212,
             "se": 0.0944197324311889
@@ -190,6 +206,10 @@
           "proportion": 0.178052386784483,
           "n_borrow": 7.12209547137934,
           "lambda": 0.187423565036298,
+          "external": {
+            "estimate": 0.157894736842105,
+            "note": "mean outcome of the retained external controls in this stratum"
+          },
           "control": {
             "estimate": 0.182485922674632,
             "se": 0.0816350584439024
