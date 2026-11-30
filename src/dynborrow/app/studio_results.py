@@ -50,7 +50,7 @@ def primary_label(method_id: str, params: dict | None, register=None) -> str:
     name = S.short_name(method_id, register)
     p = params or {}
     if method_id == "PSCL" and isinstance(p.get("total_borrow"), (int, float)):
-        return f"{name} ({p['total_borrow']:g} patients)"
+        return f"{name} (up to {p['total_borrow']:g} patients)"
     if method_id == "TEST_THEN_POOL" and isinstance(p.get("alpha_test"), (int, float)):
         return f"{name} (test at {p['alpha_test']:g})"
     for k in ("delta", "a0", "robust_weight"):
@@ -91,15 +91,16 @@ def save_approval(runs_root: Path, rule: dict) -> Path:
 
 def rule_outcome(primary_config_id: str | None, verdict_rows: list[dict], failed: dict[str, list[str]]) -> dict:
     """The row of the rule table that applies: from the primary's verdict and its own failed method checks."""
-    v = next((x for x in verdict_rows if x["config_id"] == primary_config_id), None)
-    own = [c for c in (failed or {}).get(primary_config_id, []) if c in RULE_CHECKS]
+    v = next((x for x in verdict_rows if x["config_id"] == primary_config_id), None) if primary_config_id else None
+    own = [c for c in (failed or {}).get(primary_config_id, []) if c in RULE_CHECKS] if primary_config_id else []
     if not v or v.get("status") != "ok" or v.get("meets") is None:
         key = "no_result"
     elif v["meets"]:
         key = "discuss" if own else "holds"
     else:
         key = "not_met"
-    return {"key": key, "verdict": v, "failed_checks": own, "conclusion": {k: c for k, _, c in RULE_TABLE}[key]}
+    return {"key": key, "verdict": v, "failed_checks": own, "conclusion": {k: c for k, _, c in RULE_TABLE}[key],
+            "no_primary": not primary_config_id}
 
 
 def _verdict_words(v: dict | None, cut: float | None, level: float | None) -> str | None:
@@ -113,6 +114,8 @@ def _verdict_words(v: dict | None, cut: float | None, level: float | None) -> st
 def headline(outcome: dict, label: str, failed_names: list[str] | None = None) -> str:
     """The rule table's sentence for this run, with the primary analysis named."""
     k = outcome["key"]
+    if outcome.get("no_primary"):
+        return "No primary analysis was chosen: no conclusion can be drawn."
     if k == "holds":
         return f"Primary analysis {label} meets the decision rule: the conclusion holds."
     if k == "discuss":
@@ -121,7 +124,8 @@ def headline(outcome: dict, label: str, failed_names: list[str] | None = None) -
     if k == "not_met":
         return f"Primary analysis {label} does not meet the decision rule: no claim of benefit."
     v = outcome.get("verdict") or {}
-    why = "failed" if v.get("status") not in (None, "ok") else "could not be judged"
+    st = v.get("status")
+    why = "did not run" if st == "not run" else "failed" if st not in (None, "ok") else "could not be judged"
     return f"Primary analysis {label} {why}: no conclusion can be drawn."
 
 
@@ -132,7 +136,8 @@ def sensitivity_line(primary_config_id: str, rows: list[dict], verdict_rows: lis
     sens = [r for r in rows if not r.get("base_config_id") and r["method_id"] not in ANCHORS and r["config_id"] != primary_config_id]
     judged = [r for r in sens if (by.get(r["config_id"]) or {}).get("meets") is not None]
     meeting = [r for r in judged if by[r["config_id"]]["meets"]]
-    failed_runs = [r for r in sens if r.get("status") != "ok"]
+    failed_runs = [r for r in sens if r.get("status") not in ("ok", "not run")]
+    not_run = [r for r in sens if r.get("status") == "not run"]
     unjudged = [r for r in sens if r.get("status") == "ok" and r not in judged]
     parts = []
     if sens:
@@ -144,7 +149,7 @@ def sensitivity_line(primary_config_id: str, rows: list[dict], verdict_rows: lis
                     ", with a failed check" if len(flagged) == len(meeting) else
                     f"; {', '.join(S.short_name(r['method_id'], register) for r in flagged)} with a failed check")
         text = f"Sensitivity analyses: {len(meeting)} of {len(sens)} meet the rule" + (f" ({names}{tail})" if meeting else "")
-        for group, words in ((failed_runs, "failed"), (unjudged, "could not be judged")):
+        for group, words in ((failed_runs, "failed"), (not_run, "did not run"), (unjudged, "could not be judged")):
             if group:
                 text += f"; {', '.join(S.short_name(r['method_id'], register) for r in group)} {words}"
         parts.append(text + ".")
@@ -160,8 +165,15 @@ CHECK_NAMES = {"covariates": "Covariates", "control_outcome": "Control outcome",
                "overlap": "Overlap", "convergence": "Sampling convergence", "type1": "Type I error"}
 CHECK_ORDER = tuple(CHECK_NAMES)
 STATUS_RANK = {"Fail": 0, "Attention": 1, "Info": 2, "Not run": 3, "Not applicable": 4, "Pass": 5}
-RHAT_LIMIT = 1.01       # without an engine flag (Vehtari et al. 2021); the engines themselves flag above 1.05
-CONVERGENCE_WORDS = ("rhat", "r-hat", "divergent", "did not converge", "not converge", "treedepth", "effective sample size")
+# R-hat: the engine's own flag decides. Every engine that records R-hat flags a fit above 1.05 itself (RMAP, commensurate,
+# EXNEX, the continuous engines), except SAM's MAP fit, which records it without a flag: for that one the page uses 1.01
+# (Vehtari et al. 2021; implementation_checklist.md: "引擎只给数没给标记时，Rhat > 1.01 … 算 Fail").
+RHAT_ENGINE_LIMIT = 1.05
+RHAT_UNFLAGGED_LIMIT = 1.01
+RHAT_UNFLAGGED = frozenset({"SAM"})
+# an engine warning about convergence (both rstan spellings of the ESS warning) fails the check; tree depth is efficiency only
+CONVERGENCE_RE = re.compile(r"r-?hat|divergen|effective samples? size|not (?:have )?converge|not mixed", re.IGNORECASE)
+EFFICIENCY_RE = re.compile(r"tree ?depth", re.IGNORECASE)
 TYPE1_LINE = "A posterior cut-off is not a type I error rate; it needs simulations for this design."
 
 
@@ -292,6 +304,10 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         if n_ext and n_trim / n_ext > frac_limit:
             problems.append(f"dropped {n_trim} of {n_ext} external controls ({n_trim / n_ext:.0%}; flagged above {frac_limit:.0%})")
         strata = ps.get("strata") or []
+        alloc = ps.get("allocation") or {}
+        asked, got = alloc.get("total_borrow_requested"), alloc.get("total_borrow_realised")
+        if isinstance(asked, (int, float)) and isinstance(got, (int, float)) and got < asked - max(0.5, 0.005 * asked):
+            problems.append(f"borrowed {got:.1f} of the requested {asked:g} patients' worth of information")
         if strata:
             ov_limit, min_ext = thr.get("stratum_overlap", 0.5), thr.get("min_external_per_stratum", 10)
             low = [s["stratum"] for s in strata if (s.get("n_external") or 0) >= min_ext
@@ -308,15 +324,25 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             ov_attn = True
         else:
             ov_items.append(f"{name}: overlap within the engine's limits.")
-    if not adj:
+    no_result = [r for r in base if r.get("uses_covariates") and (res.get(r["config_id"]) or {}).get("status") != "ok"]
+    gone = ", ".join(S.short_name(r["method_id"], register) for r in no_result)
+    if not adj and no_result:
+        for key in ("balance", "overlap"):
+            add(key, "Not run", f"The covariate-adjusted method{'s' if len(no_result) > 1 else ''} gave no result ({gone}).")
+    elif not adj:
         add("balance", "Not applicable", "No covariate-adjusted method in this run.")
         add("overlap", "Not applicable", "No covariate-adjusted method in this run.")
     else:
+        if no_result:
+            bal_items.append(f"{gone}: no result.")
+            ov_items.append(f"{gone}: no result.")
         add("balance", "Fail" if bal_fail else ("Attention" if bal_attn else "Pass"),
             " ".join(i for i in bal_items if "still differs" in i or "reported no" in i or "no balance" in i) if (bal_fail or bal_attn)
-            else "Every adjusted method within the limit.", bal_items)
+            else "Every adjusted method that ran within the limit." if no_result else "Every adjusted method within the limit.",
+            bal_items)
         add("overlap", "Attention" if ov_attn else "Pass",
-            " ".join(i for i in ov_items if "within the engine" not in i) if ov_attn else "Every adjusted method within the limits.",
+            " ".join(i for i in ov_items if "within the engine" not in i and not i.endswith("no result.")) if ov_attn
+            else "Every adjusted method that ran within the limits." if no_result else "Every adjusted method within the limits.",
             ov_items)
     # 5. sampling convergence (MCMC methods only)
     cv_items, cv_problems, cv_fail, cv_attn, mcmc = [], [], False, False, 0
@@ -329,15 +355,26 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         rhat = max(_walk_numbers(result, "max_rhat"), default=None)
         div = sum(_walk_numbers(result, "divergent_transitions"))
         div_reported = _has_key(result, "divergent_transitions")
-        flags = [str(w) for w in result.get("warnings") or [] if any(s in str(w).lower() for s in CONVERGENCE_WORDS)]
-        if flags or (rhat is not None and rhat > RHAT_LIMIT) or div > 0:
-            what = flags[0] if flags else (f"max R-hat {rhat:.3f} (limit {RHAT_LIMIT})" if rhat is not None and rhat > RHAT_LIMIT
+        warns = [" ".join(str(w).split()).rstrip(". ") for w in result.get("warnings") or []]
+        flags = [w for w in warns if CONVERGENCE_RE.search(w)]
+        slow = [w for w in warns if EFFICIENCY_RE.search(w) and w not in flags]
+        own_flag = r["method_id"] not in RHAT_UNFLAGGED
+        limit = RHAT_ENGINE_LIMIT if own_flag else RHAT_UNFLAGGED_LIMIT
+        limit_words = f"the engine flags above {limit:g}" if own_flag else f"limit {limit:g}; the engine sets none"
+        if flags or (rhat is not None and rhat > limit) or div > 0:
+            what = flags[0] if flags else (f"max R-hat {rhat:.3f} ({limit_words})" if rhat is not None and rhat > limit
                                            else f"{div:.0f} divergent transitions")
             cv_items.append(f"{name}: {what}.")
             cv_problems.append(cv_items[-1])
             row_notes[r["config_id"]].append(f"Sampling convergence failed: {what}.")
             failed[r["config_id"]].append("convergence")
             cv_fail = True
+        elif slow:
+            cv_items.append(f"{name}: {slow[0]} (sampling efficiency, not convergence).")
+            cv_problems.append(cv_items[-1])
+            row_notes[r["config_id"]].append(f"Sampling: {slow[0]} (efficiency, not convergence).")
+            attention[r["config_id"]].append("convergence")
+            cv_attn = True
         elif rhat is None:
             cv_items.append(f"{name}: samples by MCMC but reported no R-hat.")
             cv_problems.append(cv_items[-1])
@@ -345,10 +382,13 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             attention[r["config_id"]].append("convergence")
             cv_attn = True
         else:
-            cv_items.append(f"{name}: max R-hat {rhat:.3f} (limit {RHAT_LIMIT})"
+            cv_items.append(f"{name}: max R-hat {rhat:.3f} ({limit_words})"
                             + (", no divergent transitions." if div_reported else "; divergent transitions not reported."))
+    gave_none = [r for r in base if (res.get(r["config_id"]) or {}).get("status") != "ok"]
     if not mcmc:
-        add("convergence", "Not applicable", "No method in this run samples by MCMC.")
+        add("convergence", "Not applicable", "No method in this run samples by MCMC." if not gave_none else
+            f"No method that gave a result samples by MCMC; {len(gave_none)} configuration{'s' if len(gave_none) > 1 else ''} "
+            "gave no result.")
     else:
         add("convergence", "Fail" if cv_fail else ("Attention" if cv_attn else "Pass"),
             " ".join(cv_problems) if (cv_fail or cv_attn) else
@@ -378,7 +418,9 @@ def scorecard(rows: list[dict], verdict_rows: list[dict], primary_config_id: str
             e = r.get("effect") or {}
             ok = r["status"] == "ok" and e.get("point") is not None
             meets, fails = v.get("meets"), list(failed.get(r["config_id"], []))
-            if r["status"] != "ok":
+            if r["status"] == "not run":
+                tag, tone = "did not run", "bad"
+            elif r["status"] != "ok":
                 tag, tone = "failed", "bad"
             elif meets is None:
                 tag, tone = "not judged", "plain"

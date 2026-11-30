@@ -841,7 +841,7 @@ def test_acceptance_numbers_of_the_checklist():
     by = {c["config_id"]: c for c in cards}
     assert by["ps_sam"]["tag"] == "met · check failed" and by["pscl_a40"]["warn"] == ["balance"]
     assert by["pscl_a40"]["ess"] is None and by["test_then_pool"]["ess"] is None       # frequentist: no prior ESS
-    assert by["sam"]["name"] == "SAM (δ 0.15)" and by["pscl_a40"]["name"] == "PSCL (40 patients)"
+    assert by["sam"]["name"] == "SAM (δ 0.15)" and by["pscl_a40"]["name"] == "PSCL (up to 40 patients)"
 
 
 def test_rule_table_branches_and_frequentist_primary():
@@ -875,7 +875,7 @@ def test_check_thresholds():
     st = {c["key"]: c["status"] for c in ok["checks"]}
     assert st["convergence"] == "Pass" and st["covariates"] == "Not applicable" and st["type1"] == "Not run"
     assert st["balance"] == st["overlap"] == "Not applicable"
-    bad = SR.run_checks(None, None, rows, [_mcmc_result("a", rhat=1.02), _mcmc_result("b", rhat=1.0, div=3),
+    bad = SR.run_checks(None, None, rows, [_mcmc_result("a", rhat=1.06), _mcmc_result("b", rhat=1.0, div=3),
                                           _mcmc_result("c", rhat=1.0, warnings=["max Rhat 1.080 > 1.05"]), _mcmc_result("d")])
     assert {c["key"]: c["status"] for c in bad["checks"]}["convergence"] == "Fail"
     assert set(bad["failed"]) == {"a", "b", "c"} and bad["attention"] == {"d": ["convergence"]}    # no R-hat reported: a look
@@ -1056,3 +1056,50 @@ def test_survival_direction_by_rule(name, expected):
     assert (r["direction"] if r else None) == expected
     if r:
         assert r["by"] == "rule" and "adverse" in r["reason"]
+
+
+def test_rhat_uses_the_engines_own_flag_and_warnings_are_read_evenly():
+    """Stats AI 常驻2's recompute (2026-11-30): the engines flag R-hat above 1.05 themselves, so a COMMENSURATE fit at 1.03
+    without a flag passes; SAM's MAP fit records R-hat without a flag, so 1.01 applies to it. Both rstan spellings of the
+    ESS warning fail the check, tree depth only asks for a look, and a warning's own full stop is not doubled."""
+    def one(res, mid="COMMENSURATE"):
+        out = SR.run_checks(None, None, [{"config_id": res["config_id"], "method_id": mid, "status": "ok"}], [res])
+        return next(c for c in out["checks"] if c["key"] == "convergence"), out
+    cv, out = one(_mcmc_result("a", rhat=1.03))
+    assert cv["status"] == "Pass" and "the engine flags above 1.05" in cv["items"][0] and not out["failed"]
+    sam = dict(_mcmc_result("s", rhat=1.03), method_id="SAM")
+    cv, out = one(sam, "SAM")
+    assert cv["status"] == "Fail" and "limit 1.01; the engine sets none" in cv["line"] and out["failed"] == {"s": ["convergence"]}
+    for w in ("Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.",
+              "EXNEX fit: min effective sample size of theta = 210 (< 400)", "The largest R-hat is 1.07, indicating chains have not mixed."):
+        cv, out = one(_mcmc_result("a", rhat=1.0, warnings=[w]))
+        assert cv["status"] == "Fail", w
+        assert ".." not in cv["line"]
+    cv, out = one(_mcmc_result("a", rhat=1.0, warnings=["There were 12 transitions after warmup that exceeded the maximum treedepth."]))
+    assert cv["status"] == "Attention" and "efficiency" in cv["line"] and ".." not in cv["line"] and not out["failed"]
+    cv, _ = one(_mcmc_result("a", rhat=1.0, warnings=["prior ESS (ELIR) undefined when robust_mean is not 0.5"]))
+    assert cv["status"] == "Pass"                       # a prior-ESS note is not a sampling problem
+
+
+def test_checks_name_what_did_not_run_and_pscl_short_of_its_request():
+    plan, results, rows, v, chk = _fixture_run()
+    # PSCL realised less than it was asked to borrow: overlap asks for a look, on its row too
+    pscl = json.loads(json.dumps(next(r for r in results if r["config_id"] == "pscl_a40")))
+    pscl["borrowing"]["ps_diagnostics"]["allocation"].update(total_borrow_requested=200, total_borrow_realised=177.1)
+    out = SR.run_checks(None, None, rows, [pscl if r["config_id"] == "pscl_a40" else r for r in results], R)
+    ov = next(c for c in out["checks"] if c["key"] == "overlap")
+    assert ov["status"] == "Attention" and "borrowed 177.1 of the requested 200" in ov["line"]
+    assert "overlap" in out["attention"]["pscl_a40"]
+    # the only adjusted methods gave no result: say so, not "no covariate-adjusted method"
+    gone = [dict(r, status="failed", error="x") if r["config_id"] in ("pscl_a40", "ps_sam") else r for r in results]
+    out = SR.run_checks(None, None, rows, gone, R)
+    st = {c["key"]: c for c in out["checks"]}
+    assert st["balance"]["status"] == st["overlap"]["status"] == "Not run"
+    assert "gave no result (PSCL, PS-SAM)" in st["balance"]["line"]
+    # a configuration whose result is missing did not run; it did not fail
+    nr_rows = [dict(r, status="not run") if r["config_id"] == "npp" else r for r in rows]
+    nr_v = [dict(x, status="not run", meets=None, value=None) if x["config_id"] == "npp" else x for x in v]
+    assert "NPP did not run" in SR.sensitivity_line("sam", nr_rows, nr_v, chk["failed"], R)
+    assert {c["config_id"]: c["tag"] for c in SR.scorecard(nr_rows, nr_v, "sam", chk["failed"], plan, R)}["npp"] == "did not run"
+    assert SR.headline(SR.rule_outcome("npp", nr_v, {}), "NPP") == "Primary analysis NPP did not run: no conclusion can be drawn."
+    assert SR.headline(SR.rule_outcome(None, v, {}), "—") == "No primary analysis was chosen: no conclusion can be drawn."
