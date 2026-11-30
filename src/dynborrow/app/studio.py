@@ -91,6 +91,40 @@ PS_NOTE = ("The propensity score is each patient's estimated probability of belo
            "1 = completely.")
 
 
+@functools.lru_cache(maxsize=1)
+def _example_tags() -> dict[str, list[str]]:
+    """Two short tags per synthetic example, worked out the way the data check page works them out (Steve 2026-11-30):
+    the covariates (patient-level data only: poor overlap at c-statistic 0.8 or more, else imbalance when a covariate
+    has |SMD| of 0.1 or more, else balanced) and the control outcome (external controls better or worse when the
+    interval excludes no difference, else similar)."""
+    out: dict[str, list[str]] = {}
+    for stem in _example_names():
+        p = DATASETS[stem]
+        try:
+            d = json.loads(p.read_text())
+        except Exception:
+            continue
+        tags = []
+        if d.get("participant_level"):
+            try:
+                cov = S.covariate_check(d, p.parent)
+            except Exception:
+                cov = None
+            if cov:
+                tags.append("Poor overlap" if cov["c_statistic"] >= 0.8 else
+                            "Covariate imbalance" if cov["flagged"] else "Covariates balanced")
+        try:
+            oc = S.outcome_check(d)
+        except Exception:
+            oc = None
+        if oc and oc.get("lower") is not None and oc.get("upper") is not None:
+            null = 1.0 if d["endpoint"]["type"] == "survival" else 0.0       # survival: hazard ratio; else a difference
+            tags.append("Similar outcome" if oc["lower"] <= null <= oc["upper"] or not oc.get("better") else
+                        "External controls better" if oc["better"] == "historical" else "External controls worse")
+        out[stem] = tags
+    return out
+
+
 def data_name(dataset_id: str | None, title: str | None) -> str:
     """What the page calls a data set: the short example name, else its file name (or its title)."""
     return _example_names().get(dataset_id or "") or dataset_id or S.external_words(title or "")
@@ -328,10 +362,11 @@ def start_screen():
     for ep in ("binary", "continuous", "survival"):
         cards = []
         for c in [c for c in EXAMPLES if c["endpoint"] == ep]:
-            meta = [ui.span(f"{c['n_t']} treated · {c['n_c']} controls", class_="chip"),
-                    ui.span(_plural(c["n_h"], "external study", "external studies") + f" · {c['n_hist']} controls", class_="chip")]
+            meta = [ui.span(f"{c['n_t']} treated · {c['n_c']} concurrent controls", class_="chip"),
+                    ui.span(_plural(c["n_h"], "external study", "external studies") + f" · {c['n_hist']} patients", class_="chip")]
             if c["patients"]:
                 meta.append(ui.span("patient-level", class_="chip warm"))
+            meta += [ui.span(t, class_="chip tag") for t in _example_tags().get(c["id"], [])]
             cards.append(ui.div(ui.div(data_name(c["id"], c["title"]), class_="ex-title"), ui.div(*meta, class_="ex-meta"),
                                 class_="ex-card", onclick=js("pick_example", c["id"]), title=S.external_words(c["title"])))
         if cards:

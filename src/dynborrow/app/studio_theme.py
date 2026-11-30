@@ -326,6 +326,7 @@ details.checks[open] .ck-more{visibility:hidden}
 .dc-head p{margin:0;color:var(--ink2);font-size:.9rem}
 .dc-head .btn2{margin-left:auto;flex:none}
 .dc-head h2{margin:0}
+.ex-meta .chip.tag{background:var(--accent-soft,#E8EEF8);color:var(--accent,#1F4E9A);border-color:transparent}
 .dc-sec{padding:16px 20px 18px;border-top:1px solid var(--line2)}
 .dc-sec-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .dc-sec-h h3{font-size:1rem;font-weight:600;margin:0}

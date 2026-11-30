@@ -1149,3 +1149,14 @@ def test_data_page_names_and_words():
     oc = S.outcome_check(ds)
     assert [t["label"] for t in oc["tiles"] if not t.get("hide")] == ["Concurrent controls", "External controls"]
     assert "the concurrent controls" in oc["headline"] and "yours" not in oc["headline"]
+
+
+def test_example_tags():
+    """Steve 2026-11-30: a covariate tag (patient-level data only) and an outcome tag on every synthetic example."""
+    from dynborrow.app import studio
+    tags = {k: v for k, v in studio._example_tags().items()}
+    assert tags["synthetic_pscl_imbalanced_drift_neg_v1"] == ["Covariate imbalance", "External controls worse"]
+    assert tags["synthetic_pscl_imbalanced_drift_v1"] == ["Covariate imbalance", "External controls better"]
+    assert tags["synthetic_pscl_poor_overlap_v1"][0] == "Poor overlap"
+    assert tags["synthetic_conflict_v1"] == ["External controls better"]          # summary data: no covariate tag
+    assert all(1 <= len(v) <= 2 for v in tags.values()) and not any(k.startswith("rbest") for k in tags)
