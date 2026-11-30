@@ -176,13 +176,19 @@ def _plain(text) -> str:
 
 
 def love_fig(cov: dict) -> go.Figure:
-    """|SMD| of each covariate, historical controls against the whole current trial, with the 0.1 and 0.25 marks."""
-    rows = sorted([r for r in cov["rows"] if math.isfinite(r["smd"])], key=lambda r: abs(r["smd"]))   # largest on top
-    vals = [abs(r["smd"]) for r in rows]
+    """|SMD| of each covariate, historical controls against the whole current trial, with the 0.1 and 0.25 marks. An
+    infinite SMD (both groups constant at different values) sits at the right edge as an arrow; an undefined one (a group
+    of one) is left out, the table shows it as a dash."""
+    rows = sorted([r for r in cov["rows"] if not math.isnan(r["smd"])], key=lambda r: abs(r["smd"]))   # largest on top
+    finite = [abs(r["smd"]) for r in rows if math.isfinite(r["smd"])]
+    edge = 1.15 * max(finite + [S.SMD_MARK])
+    vals = [abs(r["smd"]) if math.isfinite(r["smd"]) else edge for r in rows]
     cols = ["#B42318" if v >= S.SMD_MARK else "#A16207" if v >= S.SMD_FLAG else "#1F8A5B" for v in vals]
+    shown = [f"{r['smd']:+.3f}" if math.isfinite(r["smd"]) else ("+∞" if r["smd"] > 0 else "−∞") for r in rows]
     fig = go.Figure(go.Scatter(x=vals, y=[_plain(r["covariate"]) for r in rows], mode="markers",
-                               marker={"size": 12, "color": cols, "line": {"width": 1, "color": "#fff"}},
-                               customdata=[[r["smd"]] for r in rows], hovertemplate="%{y}: SMD %{customdata[0]:+.3f}<extra></extra>"))
+                               marker={"size": 12, "color": cols, "line": {"width": 1, "color": "#fff"},
+                                       "symbol": ["circle" if math.isfinite(r["smd"]) else "triangle-right" for r in rows]},
+                               customdata=[[x] for x in shown], hovertemplate="%{y}: SMD %{customdata[0]}<extra></extra>"))
     for x, dash in ((S.SMD_FLAG, "dot"), (S.SMD_MARK, "dash")):
         fig.add_vline(x=x, line={"color": "#9CA3AF", "dash": dash, "width": 1}, annotation_text=f"{x:g}", annotation_position="top",
                       annotation_font={"size": 10, "color": "#6B7280"})
@@ -1532,7 +1538,7 @@ def server(input, output, session):
                 ui.tags.td(cell(r["historical"], b), class_="num"),
                 ui.tags.td("—" if math.isnan(smd) else (f"{smd:+.2f}" if math.isfinite(smd) else ("+∞" if smd > 0 else "−∞")),
                            class_="num" + ("" if math.isnan(smd) else " smd-bad" if a >= S.SMD_MARK else " smd-warn" if a >= S.SMD_FLAG else "")),
-                ui.tags.td(f"{vr:.2f}" if vr is not None and math.isfinite(vr) else "—", class_="num")))
+                ui.tags.td("—" if vr is None else ("∞" if math.isinf(vr) else f"{vr:.2f}"), class_="num")))
         return ui.TagList(
             ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Covariate"), ui.tags.th(f"Treatment, n {n['treatment']}"),
                                                    ui.tags.th(f"Control, n {n['control']}"), ui.tags.th(f"Historical, n {n['historical']}"),

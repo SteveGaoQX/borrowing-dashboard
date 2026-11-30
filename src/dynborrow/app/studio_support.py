@@ -1205,7 +1205,8 @@ def pwe_hazard_ratio(events_h: list, exposure_h: list, events_c: list, exposure_
     dh_sum, dc_sum = sum(r[0] for r in rows), sum(r[2] for r in rows)
     if not rows or dh_sum <= 0 or dc_sum <= 0:
         return None
-    b = math.log((dh_sum / sum(r[1] for r in rows)) / (dc_sum / sum(r[3] for r in rows)))     # the crude ratio to start
+    # the crude ratio to start, on the log scale (tiny exposures would overflow a rate)
+    b = (math.log(dh_sum) - math.log(sum(r[1] for r in rows))) - (math.log(dc_sum) - math.log(sum(r[3] for r in rows)))
 
     def score_info(beta):
         psi = math.exp(beta)
@@ -1350,7 +1351,7 @@ def outcome_check(dataset: dict) -> dict | None:
         m_h, se_h = pooled
         m_c, sd_c = cc["mean"], cc["sd"]
         N = sum(n for _, _, n in rows)
-        se = math.sqrt(se_h ** 2 + sd_c ** 2 / n_c)
+        se = math.hypot(se_h, sd_c / math.sqrt(n_c))      # no squares: a huge sd would overflow
         d = m_h - m_c
         lo, hi = d - Z95 * se, d + Z95 * se
         if not all(math.isfinite(v) for v in (d, lo, hi)):
@@ -1388,11 +1389,16 @@ def outcome_check(dataset: dict) -> dict | None:
             t_star = None
         both = {k: [a + b for a, b in zip(cc_s[k], pooled[k])] for k in ("interval_events", "interval_exposure")}
         rm_c, rm_h, rm_pool = ((_rmst(g, breaks, t_star) if t_star else None) for g in (cc_s, pooled, both))
+        from .views import _decimals  # local: views imports plotly
+        dec = _decimals(t_star) if t_star else 1          # about three significant digits of t*, in any time unit
+
+        def tm(x):
+            return f"{x:.{dec}f}{u}"
         hist_n = f"{e_h} events in {pooled['n']}" if pooled["n"] else f"{e_h} events"
         upto = f"RMST up to {t_star:.3g}{u}" if t_star else ""
-        tiles = [{"label": "Your controls", "value": f"{rm_c:.1f}{u}" if rm_c is not None else f"{e_c} of {n_c}",
+        tiles = [{"label": "Your controls", "value": tm(rm_c) if rm_c is not None else f"{e_c} of {n_c}",
                   "sub": f"{upto} · {e_c} events in {n_c}" if rm_c is not None else "had the event", "tone": "plain"},
-                 {"label": "Historical controls", "value": f"{rm_h:.1f}{u}" if rm_h is not None else hist_n,
+                 {"label": "Historical controls", "value": tm(rm_h) if rm_h is not None else hist_n,
                   "sub": f"{upto} · {hist_n} · {studies}" if rm_h is not None else
                   (f"{studies} · not followed up to {t_star:.3g}{u}" if t_star else studies), "tone": "plain"}]
         if hr is None:
@@ -1406,10 +1412,10 @@ def outcome_check(dataset: dict) -> dict | None:
                    upper=hr[2] if hr else None)
         if rm_c is not None and rm_h is not None:
             d = rm_h - rm_c
-            same = round(d, 1) == 0
+            same = round(d, dec) == 0                    # the comparison and the text use the same precision
             hist_better = (d > 0) == hib
-            headline = (f"The historical controls had about the same RMST as yours ({rm_c:.1f}{u})." if same else
-                        f"The historical controls did {'better' if hist_better else 'worse'} than yours: RMST {abs(d):.1f}{u} "
+            headline = (f"The historical controls had about the same RMST as yours ({tm(rm_c)})." if same else
+                        f"The historical controls did {'better' if hist_better else 'worse'} than yours: RMST {tm(abs(d))} "
                         f"{'longer' if d > 0 else 'shorter'}.")
             if not same and hr is not None and abs(math.log(hr[0])) > 1e-12 and (hr[0] < 1) != (d > 0):
                 notes.append("The hazards cross: the hazard ratio and the RMST point different ways.")
@@ -1422,13 +1428,14 @@ def outcome_check(dataset: dict) -> dict | None:
             same, hist_better = True, False
             headline = "The two groups cannot be compared: one has no events in the intervals both were followed in."
         out["better"] = None if same else ("historical" if hist_better else "yours")
+        # full pooling only: with hazards that differ by interval, partial borrowing can move the RMST the other way
         if rm_c is not None and rm_pool is not None:
-            if round(rm_pool, 1) == round(rm_c, 1):
-                notes.insert(0, f"Full pooling would hardly change your control RMST ({rm_c:.1f}{u}).")
+            if round(rm_pool - rm_c, dec) == 0:
+                notes.insert(0, f"Full pooling would hardly change your control RMST ({tm(rm_c)}).")
             else:
                 up = rm_pool > rm_c
-                notes.insert(0, f"Borrowing as is moves your control RMST toward {rm_pool:.1f}{u} (full pooling), so the treatment "
-                                f"would look {'worse' if up == hib else 'better'}.")
+                notes.insert(0, f"Full pooling would move your control RMST to {tm(rm_pool)}, so the treatment would look "
+                                f"{'worse' if up == hib else 'better'}.")
         if hr is not None and hr[1] <= 1 <= hr[2]:
             notes.append(f"The hazard ratio's interval includes 1, but with {e_c} events in your controls that does not show "
                          "the two groups are alike.")
@@ -1444,6 +1451,14 @@ def outcome_check(dataset: dict) -> dict | None:
         notes.append(f"The interval includes 0, but with {n_c} controls that does not show the two groups are alike.")
     out.update(headline=headline, tiles=tiles, notes=notes)
     return out
+
+
+def _variance_ratio(va: float, vb: float, binary: bool) -> float | None:
+    """Historical / current variance of a continuous covariate: infinite when only the history varies, None when neither
+    does or a variance is undefined (a group of one)."""
+    if binary or math.isnan(va) or math.isnan(vb) or (va == 0 and vb == 0):
+        return None
+    return math.inf if va == 0 else float(vb / va)
 
 
 def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
@@ -1488,7 +1503,7 @@ def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
         rows.append({"covariate": c, "type": "binary" if binary else "continuous",
                      "treatment": describe(trt[c].to_numpy(float), binary), "control": describe(ctl[c].to_numpy(float), binary),
                      "historical": describe(b, binary), "smd": float(smd),
-                     "variance_ratio": None if binary or va == 0 else float(vb / va)})
+                     "variance_ratio": _variance_ratio(va, vb, binary)})
     idx = cur.index.union(ext.index)
     X = np.column_stack([df.loc[idx, c].to_numpy(float) for c in covs])
     y = (df.loc[idx, cols["source"]].astype(str) == "current").to_numpy(float)
@@ -1530,10 +1545,10 @@ def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
               "sub": f"0.5 = the model cannot tell them apart · {outside:.0%} of historical controls outside your trial's range",
               "tone": "warn" if poor else "plain"}]
     notes = []
-    spread = [r for r in rows if r["variance_ratio"] is not None and math.isfinite(r["variance_ratio"])
-              and not VR_LOW <= r["variance_ratio"] <= VR_HIGH]
+    spread = [r for r in rows if r["variance_ratio"] is not None and not VR_LOW <= r["variance_ratio"] <= VR_HIGH]
     if len(spread) == 1:
-        notes.append(f"{spread[0]['covariate']} differs in spread: variance ratio {spread[0]['variance_ratio']:.2f} "
+        vr = spread[0]["variance_ratio"]
+        notes.append(f"{spread[0]['covariate']} differs in spread: variance ratio {'∞' if math.isinf(vr) else f'{vr:.2f}'} "
                      f"(historical / your trial).")
     elif spread:
         notes.append(f"{len(spread)} covariates differ in spread (variance ratio outside {VR_LOW:g}–{VR_HIGH:g}): "

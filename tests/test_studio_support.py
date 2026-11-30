@@ -561,7 +561,7 @@ def test_outcome_check_survival():
     assert oc["better"] == "historical" and rm_h > rm_c                 # longer RMST, and longer is better here
     assert oc["headline"] == f"The historical controls did better than yours: RMST {rm_h - rm_c:.1f} months longer."
     assert oc["tiles"][1]["sub"] == f"RMST up to {t:.3g} months · {sum(rh)} events in 470 · 3 studies pooled"
-    assert oc["notes"][0] == f"Borrowing as is moves your control RMST toward {rm_p:.1f} months (full pooling), so the treatment would look worse."
+    assert oc["notes"][0] == f"Full pooling would move your control RMST to {rm_p:.1f} months, so the treatment would look worse."
     assert any("34 events in your controls" in n for n in oc["notes"]) and not any("cross" in n for n in oc["notes"])
     assert math.log(oc["hazard_ratio"]) < 0
     none = json.loads(json.dumps(ds))
@@ -598,6 +598,31 @@ def test_survival_direction_follows_rmst_when_hazards_cross():
     assert oy["hazard_ratio"] > 1 and oy["rmst_full_pooling"] > oy["rmst_control"] and oy["rmst_history"] > oy["rmst_control"]
     assert oy["better"] == "historical" and oy["notes"][0].endswith("so the treatment would look worse.")
     assert "The hazards cross: the hazard ratio and the RMST point different ways." in oy["notes"]
+
+
+def test_survival_check_does_not_depend_on_the_time_unit():
+    ds, _ = _ds("synthetic_survival_v1")
+
+    def one_interval(scale):
+        x = json.loads(json.dumps(ds))
+        x["endpoint"].update(time_breaks=[0, 10 * scale], time_unit="days" if scale == 1 else "years")
+        for arm in ("treatment", "control"):
+            x["current"][arm].update(n=100, events=50, interval_events=[50], interval_exposure=[550 * scale], max_followup=10 * scale)
+        x["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 100, "interval_events": [10],
+                            "interval_exposure": [950 * scale]}]
+        return S.outcome_check(x)
+    days, years = one_interval(1), one_interval(1 / 365.25)
+    assert days["better"] == years["better"] == "historical"
+    assert "hardly" not in years["notes"][0] and years["notes"][0].endswith("would look worse.")
+    assert years["headline"].startswith("The historical controls did better than yours: RMST 0.00") and "0.0 years" not in years["headline"]
+
+
+def test_outcome_check_huge_sd_and_tiny_exposure():
+    ds, _ = _ds("rbest_crohn")
+    big = json.loads(json.dumps(ds)); big["current"]["control"]["sd"] = 1e155
+    ob = S.outcome_check(big)
+    assert ob is not None and math.isfinite(ob["se"]) and ob["lower"] < 0 < ob["upper"]
+    assert S.pwe_hazard_ratio([1], [1], [1], [1e-310]) is not None
 
 
 def test_pwe_hazard_ratio_wide_interval_does_not_overflow():
@@ -689,6 +714,19 @@ def test_covariate_check_negligible_undefined_and_spread(tmp_path):
     cp = S.covariate_check(po, d2)
     outside = [r["covariate"] for r in cp["rows"] if r["variance_ratio"] is not None and not 0.5 <= r["variance_ratio"] <= 2]
     assert outside and any("differ" in n and "spread" in n for n in cp["notes"])
+
+
+def test_variance_ratio_when_only_the_history_varies():
+    assert S._variance_ratio(0.0, 4.0, False) == math.inf and S._variance_ratio(0.0, 0.0, False) is None
+    assert S._variance_ratio(float("nan"), 1.0, False) is None and S._variance_ratio(2.0, 1.0, True) is None
+    assert S._variance_ratio(2.0, 1.0, False) == 0.5
+
+
+def test_love_plot_shows_infinite_differences():
+    from dynborrow.app import studio
+    cov = {"rows": [{"covariate": "a", "smd": 0.3}, {"covariate": "b", "smd": math.inf}, {"covariate": "c", "smd": math.nan}]}
+    tr = studio.love_fig(cov).data[0]
+    assert list(tr.y) == ["a", "b"] and tr.x[1] > tr.x[0] and list(tr.marker.symbol) == ["circle", "triangle-right"]
 
 
 def test_love_plot_keeps_names_apart():
