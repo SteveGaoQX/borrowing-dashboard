@@ -119,7 +119,9 @@ setting. A window is symmetric, +-W points, W = 7.5, 15 and 20 by default (`--wi
   side).
 - **power at drift 0** and its gain over no borrowing.
 - **the whole grid, outside any window** (`grid_worst_type1` and `grid_worst_type1_drift` over +-20 points;
-  `grid_lowest_power_right` and its drift over 0 .. +20): kept for every setting, used for no ranking.
+  `grid_lowest_power_right` and its drift over 0 .. +20; on an SD-unit grid the whole declared grid, whatever `--window`):
+  kept for every setting, used for no ranking. Each needs every expected cell with a rate; otherwise it is empty and
+  `grid_missing` lists the missing cells ("partial: the effect at +10").
 - **the reference** is no borrowing at the same drift for every method; the differences are paired, from the simulator,
   whose default reference in every joint bundle is no_borrow. A setting against itself is 0 with SE 0. SAM and NPP reach
   no borrowing only in the limit, so no_borrow joins their settings as their zero end; pp_m0, rmap_w1 and discount_amax0
@@ -157,7 +159,8 @@ Per method x history x n_c x window:
 ## Tolerable drift (`<grid>_joint_tolerable.csv`)
 
 Per setting x history x n_c x budget (+2.5 and +5 primary, +1 extra): the window widened from 0 one grid point at a time
-(0, 2.5, 5, 7.5, 10, 15, 20 points; on an SD-unit grid its drifts), stopping at the first half-width w at which the
+(0, 2.5, 5, 7.5, 10, 15, 20 points; on an SD-unit or log-odds grid every declared drift, not only those inside
+`--window`), stopping at the first half-width w at which the
 check fails. `tolerable_w` is the last passing grid point, `first_failing_w` the first failing one; no interpolation.
 `holds_to_grid_edge` when it never fails; `tolerable_w` is empty with the note "fails at drift 0" when it fails at once,
 and a half-width with missing cells ends the scan (noted).
@@ -210,12 +213,16 @@ pooling) inflates type I error as fast as the drift grows, so its tolerable wind
 For a set of methods (`--recommend-methods`, default every borrowing method in the summary) and each history x n_c and
 budget, candidate windows as data, without choosing one: the tightest and the median (lower median) of the tolerable
 windows of the window-setting methods at their realistic defaults (`tightest_default`, `median_default`; tightest is
-empty when a window-setting default holds no window), and a quarter and a half of the effect (18.33 points:
-`quarter_effect` 4.58, `half_effect` 9.17), each also as the largest grid half-width inside it (`grid_window`). Under each
+empty when a window-setting default holds no window), and a quarter and a half of the effect in the drifts' units
+(`quarter_effect`, `half_effect`: 4.58 and 9.17 of 18.33 points; 0.1 and 0.2 of 0.4 SD on an SD-unit grid; on the rare
+family's log-odds scale (`scale` logodds) the design's effect as a log odds ratio at its p0, logit(p0 + rd) - logit(p0),
+in units of ln 4: 0.82 at p0 0.05), each also as the largest grid half-width inside it (`grid_window`). Under each
 rule, every method's pick: its in-range setting with the largest power gain at drift 0 whose two-sided rise in the grid
 window stays within the budget, with its power, rise, check B value, right-side loss and whole-grid worst type I error.
 
-Only dynamic methods set the window (`sets_window`); `--include-static` lets the static ones set it too. Static methods
+A default counts only when it is inside the realistic range for the design (commensurate T 100 at p0 0.05 has
+tau_mean 4.75, outside 20-100): otherwise the method sets no window and its rows note "no in-range default". Only dynamic
+methods set the window (`sets_window`); `--include-static` lets the static ones set it too. Static methods
 still get their tolerable-drift rows (`window_role` "static: reported, not used to set the window") and their picks under
 each rule. Robust MAP has one row per tau scale; only its default tau scale (HalfNormal(1)) sets the window. Steve
 chooses the rule.

@@ -302,7 +302,7 @@ def summarize_joint(rows: list[dict], grid: str, window: float = 0.5, drifts: li
                 row.update(sd_own_end_diagnostics(cells, group, config, own, own_m, window_drifts))
                 row["in_realistic_range"] = in_realistic_range(method, config, range_parameters(method, config, design_of.get(group[0]),
                                                                                                 params_of.get(config)), ranges)
-                row.update(_grid_columns(cells, group, config, window_drifts, False))
+                row.update(_grid_columns(cells, group, config, grid_drifts, False))   # the whole declared grid, not the window
                 mrows.append(row)
             front = frontier([r for r in mrows if r["in_realistic_range"]])
             for r in mrows:
@@ -709,7 +709,7 @@ TOLERABLE_COLUMNS = ("grid", "scale", "engine_commit", "design", "history", "n_c
                      "check_b_first_failing_w", "check_b_value", "check_b_value_se", "check_b_type1_worst", "check_b_type1_worst_se",
                      "check_b_type1_worst_drift", "check_b_nb_worst", "check_b_nb_worst_se", "check_b_nb_worst_drift", "b_picks_different_w",
                      "power_drift0", "power_gain0", "grid_worst_type1", "grid_worst_type1_drift", "grid_lowest_power_right",
-                     "grid_lowest_power_right_drift", "note")
+                     "grid_lowest_power_right_drift", "grid_missing", "note")
 
 
 def window_profile(cells: dict, group: tuple, config: str, drifts: list[float], right_power: bool) -> list[dict]:
@@ -768,17 +768,20 @@ def tolerable(profile: list[dict], budget: float, key: str = "rise") -> tuple:
 
 
 def _grid_columns(cells: dict, group: tuple, config: str, drifts: list[float], right_power: bool) -> dict:
-    """The setting over the whole grid, outside any window (not used for ranking): its worst type I error and where, and its
-    lowest power on the history-better side and where (on an SD-unit grid, the power at drift 0, the only effect cell)."""
-    nulls = [(d, S._f(cells[(group, config, False, d)].get("rejection_rate"))) for d in drifts if (group, config, False, d) in cells]
-    nulls = [t for t in nulls if t[1] is not None]
-    eff = [(d, S._f(cells[(group, config, True, d)].get("rejection_rate"))) for d in drifts
-           if d >= -1e-9 and (right_power or abs(d) < 1e-9) and (group, config, True, d) in cells]
-    eff = [t for t in eff if t[1] is not None]
-    w = max(nulls, key=lambda t: (t[1], -abs(t[0]))) if len(nulls) == len(drifts) else None
-    lp = min(eff, key=lambda t: (t[1], abs(t[0]))) if eff else None
+    """The setting over the whole declared grid, outside any window (not used for ranking): its worst type I error and
+    where, and its lowest power on the history-better side and where (on an SD-unit grid, the power at drift 0, the only
+    effect cell). Each needs every expected cell with a rate: otherwise it is empty and grid_missing lists what is missing."""
+    def rate(effect, d):
+        c = cells.get((group, config, effect, d))
+        return S._f(c.get("rejection_rate")) if c else None
+    nulls = [(d, rate(False, d)) for d in drifts]
+    eff = [(d, rate(True, d)) for d in drifts if d >= -1e-9 and (right_power or abs(d) < 1e-9)]
+    missing = [f"the null at {d:+g}" for d, v in nulls if v is None] + [f"the effect at {d:+g}" for d, v in eff if v is None]
+    w = max(nulls, key=lambda t: (t[1], -abs(t[0]))) if nulls and all(v is not None for _, v in nulls) else None
+    lp = min(eff, key=lambda t: (t[1], abs(t[0]))) if eff and all(v is not None for _, v in eff) else None
     return {"grid_worst_type1": w[1] if w else None, "grid_worst_type1_drift": w[0] if w else None,
-            "grid_lowest_power_right": lp[1] if lp else None, "grid_lowest_power_right_drift": lp[0] if lp else None}
+            "grid_lowest_power_right": lp[1] if lp else None, "grid_lowest_power_right_drift": lp[0] if lp else None,
+            "grid_missing": "partial: " + ", ".join(missing) if missing else ""}
 
 
 def tolerable_table(cells: dict, groups: dict, method_of: dict, design_of: dict, params_of: dict, drifts: list[float], scale: str,
@@ -844,6 +847,18 @@ def _rule_units(configs: set, method_of: dict, design: str | None, ranges: dict 
     """The methods of the window rules, robust MAP split by tau scale: (method, variant, its settings, its default setting,
     sets_window). Only dynamic methods set the window (static ones too with include_static); of robust MAP's tau scales,
     only the one of its realistic default sets it, the others are read on their own."""
+    def unit(m, variant, settings, dc, sets, **kw):
+        """A default the grid holds but the realistic range excludes here (e.g. commensurate T 100 at a rare p0: tau_mean
+        4.75) does not count as the method's default: it sets no window, and the method's rows say so."""
+        name = m + (f" {variant}" if variant else "")
+        if dc is None:
+            note = f"{name}: its default is not in the grid"
+        elif not in_realistic_range(m, dc, range_parameters(m, dc, design, params_of.get(dc)), ranges):
+            note, dc = f"{name}: no in-range default (its default {dc} is outside the realistic range here)", None
+        else:
+            note = ""
+        return {"method": m, "variant": variant, "settings": settings, "default": dc, "default_note": note, "sets_window": sets, **kw}
+
     units = []
     for m in methods:
         settings = method_settings(configs, method_of, m)
@@ -851,17 +866,52 @@ def _rule_units(configs: set, method_of: dict, design: str | None, ranges: dict 
             continue
         sets = method_class(m, ranges) == "dynamic" or (include_static and method_class(m, ranges) == "static")
         if m != "RMAP":
-            units.append({"method": m, "variant": "", "settings": settings, "default": default_config(m, configs, design, ranges, params_of),
-                          "sets_window": sets})
+            units.append(unit(m, "", settings, default_config(m, configs, design, ranges, params_of), sets))
             continue
         d_tau = ((ranges or {}).get("RMAP") or {}).get("default", {}).get("tau_scale")
         taus = sorted({dict(ts.joint_parameters(c)[1])["tau_scale"] for c in settings if method_variant(m, c)})
         for tau in taus:
             own = [c for c in settings if method_variant(m, c) in ("", f"tau_scale {tau:g}")]
-            units.append({"method": m, "variant": f"tau_scale {tau:g}", "tau": tau, "settings": own,
-                          "default": default_config(m, set(own), design, ranges, params_of, {"tau_scale": tau}),
-                          "sets_window": sets and d_tau is not None and _close(tau, d_tau)})
+            units.append(unit(m, f"tau_scale {tau:g}", own, default_config(m, set(own), design, ranges, params_of, {"tau_scale": tau}),
+                              sets and d_tau is not None and _close(tau, d_tau), tau=tau))
     return units
+
+
+def _rule_note(rule: str, own: str, notes: list[str], effect_note: str) -> str:
+    """A rule row's note: the method's own default note, then the rule's (why a default rule has no window, or how the
+    effect was converted)."""
+    parts = [own] + (notes if rule in ("tightest_default", "median_default") else [effect_note])
+    return "; ".join(dict.fromkeys(x for x in parts if x))
+
+
+def drift_scale_of(rows: list[dict]) -> str:
+    """'pp' (percentage points), 'logodds' (the rare family: logit shifts in units of ln 4) or 'sd' (SD_REF units)."""
+    scales = {r.get("drift_scale") or "sd" for r in rows}
+    if len(scales) > 1:
+        raise SystemExit(f"one drift scale per summary: {sorted(scales)}")
+    s = scales.pop() if scales else "sd"
+    return {"log-odds": "logodds"}.get(s, s)
+
+
+def effect_in_drift_units(scale: str, design: str | None) -> tuple:
+    """(the effect of the power scenarios in the units the drifts are in, note), for the effect-fraction window rules.
+    pp: 18.33 points; sd: the design's effect in SD_REF units (0.4); logodds (the rare family, drifts = logit shifts of the
+    control rate in units of ln 4): the effect's log odds ratio at the design's p0, logit(p0 + rd) - logit(p0), in units of
+    ln 4. (None, note) when the design is unknown: no effect-fraction rule then."""
+    if scale == "pp":
+        return ts.EFFECT_PP, ""
+    if design not in ts.DESIGNS:
+        return None, f"no effect-fraction window: design {design!r} unknown, so its effect is not known"
+    if scale == "logodds":
+        if ts.family_of(design) != "rare":
+            return None, f"no effect-fraction window: {design} is not a rare-event design, its drifts are not log odds"
+        p0 = ts.p0_of(design); rd = ts.effect_sd_of(design) * ts.sd_ref_of(design)
+        lor = math.log((p0 + rd) / (1 - p0 - rd)) - math.log(p0 / (1 - p0))
+        return lor / ts.RARE_DRIFT_UNIT, (f"effect = log odds ratio {lor:.4g} at p0 {p0:g} (risk difference {rd:.4g}) = "
+                                          f"{lor / ts.RARE_DRIFT_UNIT:.4g} in units of ln 4, the drifts' unit")
+    if ts.family_of(design) == "rare":
+        return None, f"no effect-fraction window: {design} drifts on the log-odds scale, not in SD_REF units"
+    return ts.effect_sd_of(design), ""
 
 
 def window_rules(cells: dict, tol_rows: list[dict], profiles: dict, groups: dict, method_of: dict, design_of: dict, params_of: dict,
@@ -869,16 +919,17 @@ def window_rules(cells: dict, tol_rows: list[dict], profiles: dict, groups: dict
                  engine_commit: str | None = None, map_ess: dict | None = None) -> list[dict]:
     """Candidate windows for a set of methods in each scenario (history x n_c), as data, without choosing: the tightest and
     the median of the window-setting methods' tolerable windows at their realistic defaults, and a quarter and a half of the
-    effect (18.33 points; 0.4 SD on an SD-unit grid). Only dynamic methods set the window (include_static adds the static
+    effect in the drifts' units (18.33 points; 0.4 SD on an SD-unit grid; on the rare family's log-odds scale the effect's log
+    odds ratio in units of ln 4, effect_in_drift_units). Only dynamic methods set the window (include_static adds the static
     ones), robust MAP only at its default tau scale; every method and robust MAP tau scale still gets its rows. Under each
     rule, each one's budget pick: the in-range setting with the largest power gain at drift 0 whose two-sided paired rise
     in the window stays within the budget."""
     budgets = budgets or PRIMARY_BUDGETS + EXTRA_BUDGETS
-    effect = ts.EFFECT_PP if scale == "pp" else ts.EFFECT_SD
     tol = {(r["history"], r["n_control"], r["config"], r["budget"]): r for r in tol_rows}
     out = []
     for group in sorted(groups):
         configs, design = groups[group], design_of.get(group[0])
+        effect, effect_note = effect_in_drift_units(scale, design)
         chosen = list(methods or [m for m in METHODS if m != "NO_BORROW"])
         units = _rule_units(configs, method_of, design, ranges, params_of, chosen, include_static)
         widths = sorted({e["w"] for (g, _), prof in profiles.items() if g == group for e in prof})
@@ -891,14 +942,15 @@ def window_rules(cells: dict, tol_rows: list[dict], profiles: dict, groups: dict
                 if not u["sets_window"]:
                     continue
                 if u["default"] is None:
-                    notes.append(f"{name}: its default is not in the grid")
+                    notes.append(u["default_note"])
                 elif u["default_w"] is None:
                     notes.append(f"{name}: its default {u['default']} holds no window (fails at drift 0 or cells missing)")
             sim = [u["default_w"] for u in units if u["sets_window"] and u["default"] is not None]
             holds = [w for w in sim if w is not None]
             tight = None if not holds or len(holds) < len(sim) else min(holds)
             median = sorted(holds)[(len(holds) - 1) // 2] if holds else None
-            for rule, rw in (("tightest_default", tight), ("median_default", median), ("quarter_effect", effect / 4), ("half_effect", effect / 2)):
+            for rule, rw in (("tightest_default", tight), ("median_default", median), ("quarter_effect", None if effect is None else effect / 4),
+                             ("half_effect", None if effect is None else effect / 2)):
                 gw = max((w for w in widths if w <= rw + 1e-9), default=None) if rw is not None else None
                 for u in units:
                     m = u["method"]
@@ -923,7 +975,7 @@ def window_rules(cells: dict, tol_rows: list[dict], profiles: dict, groups: dict
                                 "pick_check_b_value": pick[1]["b_value"] if pick else None,
                                 "pick_right_power_loss": pick[1].get("right_power_loss") if pick else None,
                                 "pick_grid_worst_type1": t["grid_worst_type1"] if t else None, "n_candidates": len(cands),
-                                "note": "; ".join(notes) if rule in ("tightest_default", "median_default") else ""})
+                                "note": _rule_note(rule, u["default_note"], notes, effect_note)})
     return out
 
 
@@ -1174,16 +1226,14 @@ def main() -> None:
               "map_priors": [Path(f).name for f in a.map_priors]}
     (out / f"{a.grid}_joint_header.json").write_text(json.dumps(header, indent=1) + "\n")
     print(f"{a.grid}: engines {a.engine or 'unknown (no engine commit recorded; pass --engine-commit)'}")
-    scales = {r.get("drift_scale") or "sd" for r in rows}
-    if len(scales) > 1:
-        raise SystemExit(f"one drift scale per summary: {sorted(scales)}")
+    scale = drift_scale_of(rows)
     a.range_table = None if a.ranges == "none" else load_ranges(a.ranges)
     a.rule_methods = [m for m in a.recommend_methods.split(",") if m] or None
-    if scales == {"pp"}:
+    if scale == "pp":
         return main_pp(a, rows, out)
     drifts = [float(x) for x in a.drifts.split(",")] if a.drifts else list(ts.WINDOW_DRIFTS)
     settings, budgets, cert = summarize_joint(rows, a.grid, a.window, drifts, a.frontier_max, a.frontier_max_type1, a.range_table)
-    write_tolerance(rows, a, out, "sd", [d for d in drifts if abs(d) <= a.window + 1e-9])
+    write_tolerance(rows, a, out, scale, drifts)   # the tolerable drift scans the whole declared grid, not --window
     for x in (settings, budgets, cert):
         stamp(x, a.engine, a.map_ess)
     S.write_csv(settings, out / f"{a.grid}_joint_settings.csv")

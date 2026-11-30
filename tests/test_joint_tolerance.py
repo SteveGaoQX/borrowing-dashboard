@@ -287,3 +287,98 @@ def test_the_smoke_output_end_to_end(tmp_path, monkeypatch, capsys):
                                       "--engine-commit", "711db472"])
     J.main()
     assert (out / "smoke2_joint_tolerable.csv").read_text() == (out / "smoke_joint_tolerable.csv").read_text().replace("smoke,", "smoke2,")
+
+
+# ---- Codex round 1 on the tolerable drift --------------------------------------------------------------------------------
+SD = (-0.5, -0.25, 0.0, 0.25, 0.5)
+
+
+def _sd_rows(config, method, null, power, design="homog3r_p05", history="homog3r_p05_k01", scale="log-odds"):
+    eff = ts_effect(design)
+    out = []
+    for e, rates in (("0.0", null), (str(eff), power)):
+        for d in SD:
+            if rates.get(d) is None:
+                continue
+            nb = 0.025 if e == "0.0" else 0.5
+            out.append({"history": history, "n_control": "50", "design": design, "experiment": "conditional", "config": config, "method": method,
+                        "effect_sd": e, "hist_shift_sd": str(d), "drift_scale": scale, "rejection_rate": str(rates[d]), "rejection_rate_mc_se": "0.01",
+                        "rejection_diff_vs_reference": str(rates[d] - nb), "rejection_diff_mc_se": "0.005", "reference_config": "no_borrow",
+                        "reps": "500", "attempted": "500", "mean_borrowed_patients": "0", "borrowed_patients_mc_se": "0", "params": "{}"})
+    return out
+
+
+def ts_effect(design):
+    return J.ts.effect_sd_of(design)
+
+
+def _flat(v):
+    return {d: v for d in SD}
+
+
+def test_rare_family_effect_rules_use_its_own_effect_in_log_odds_units():
+    """The rare family drifts in logit shifts of ln 4: the effect-fraction rules use the design's effect as a log odds ratio
+    at its p0, in units of ln 4, and the rows say the scale is logodds."""
+    rows = _sd_rows("no_borrow", "NO_BORROW", _flat(0.025), _flat(0.5)) + _sd_rows("sam_d0.2sd_q1", "SAM", _flat(0.03), _flat(0.6))
+    assert J.drift_scale_of(rows) == "logodds"
+    tol, rules = J.summarize_tolerance(rows, "rare", J.drift_scale_of(rows), list(SD), J.load_ranges())
+    p0, rd = 0.05, J.ts.effect_sd_of("homog3r_p05") * J.ts.sd_ref_of("homog3r_p05")
+    eff = (math.log((p0 + rd) / (1 - p0 - rd)) - math.log(p0 / (1 - p0))) / math.log(4)
+    q = next(r for r in rules if r["rule"] == "quarter_effect" and r["method"] == "SAM" and r["budget"] == 0.025)
+    h = next(r for r in rules if r["rule"] == "half_effect" and r["method"] == "SAM" and r["budget"] == 0.025)
+    assert q["scale"] == "logodds" and q["rule_window"] == pytest.approx(eff / 4) and h["rule_window"] == pytest.approx(eff / 2)
+    assert (q["grid_window"], h["grid_window"]) == (0.0, 0.25) and "in units of ln 4" in q["note"] and eff == pytest.approx(0.8213, abs=1e-3)
+    assert {r["scale"] for r in tol} == {"logodds"}
+    # a common design read on the log-odds scale, or a rare one on SD_REF units: no effect-fraction window, with a note
+    assert J.effect_in_drift_units("logodds", "homog3")[0] is None and J.effect_in_drift_units("sd", "homog3r_p05")[0] is None
+    assert J.effect_in_drift_units("sd", "homog3") == (0.4, "") and J.effect_in_drift_units("pp", None)[0] == pytest.approx(18.3303, abs=1e-3)
+
+
+def test_an_out_of_range_default_sets_no_window():
+    """Commensurate's default T 100 has tau_mean 100 x 0.0475 = 4.75 at p0 0.05, outside 20-100: it may not set the window."""
+    rows = _sd_rows("no_borrow", "NO_BORROW", _flat(0.025), _flat(0.5))
+    rows += _sd_rows("commensurate_T100_g1", "COMMENSURATE", {-0.5: 0.2, -0.25: 0.03, 0.0: 0.03, 0.25: 0.03, 0.5: 0.03}, _flat(0.7))
+    rows += _sd_rows("sam_d0.2sd_q1", "SAM", _flat(0.03), _flat(0.6))
+    ranges = J.load_ranges()
+    assert J.default_config("COMMENSURATE", {"commensurate_T100_g1"}, "homog3r_p05", ranges) == "commensurate_T100_g1"   # it matches
+    _, rules = J.summarize_tolerance(rows, "rare", "logodds", list(SD), ranges)
+    c = {r["rule"]: r for r in rules if r["method"] == "COMMENSURATE" and r["budget"] == 0.025}
+    assert c["tightest_default"]["default_config"] is None and c["tightest_default"]["default_tolerable_w"] is None
+    assert all("COMMENSURATE: no in-range default (its default commensurate_T100_g1 is outside the realistic range here)" in r["note"] for r in c.values())
+    # SAM alone sets the window: it holds to 0.5, so commensurate's 0.25 does not shrink it
+    assert c["tightest_default"]["rule_window"] == 0.5 and c["median_default"]["rule_window"] == 0.5
+    assert c["tightest_default"]["n_candidates"] == 0                                    # its one setting is out of range too
+
+
+def test_the_tolerable_drift_and_grid_columns_use_the_whole_declared_grid(tmp_path, monkeypatch):
+    """--window narrows the window metrics only: the tolerable-drift scan and every grid_* value use the whole grid."""
+    spec = importlib.util.spec_from_file_location("tjs_rows", REPO_ROOT / "tests" / "test_joint_summarize.py")
+    T = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(T)
+    rows = T._grid()
+    settings, _, _ = J.summarize_joint(rows, "toy", 0.25, list(T.DRIFTS))
+    m12 = next(r for r in settings if r["config"] == "pp_m12")
+    assert m12["type1_worst"] == pytest.approx(0.05) and m12["grid_worst_type1"] == pytest.approx(0.09) and m12["grid_worst_type1_drift"] == -0.5
+    src = tmp_path / "oc.csv"
+    with open(src, "w", newline="") as fh:
+        keys = sorted({k for r in rows for k in r})
+        w = csv.DictWriter(fh, fieldnames=keys); w.writeheader(); w.writerows(rows)
+    monkeypatch.setattr(sys, "argv", ["joint_summarize.py", str(src), "--grid", "sd", "--out", str(tmp_path / "o"), "--no-heatmaps",
+                                      "--window", "0.25", "--drifts=" + ",".join(str(d) for d in T.DRIFTS), "--ranges", "none"])
+    J.main()
+    tol = [r for r in csv.DictReader(open(tmp_path / "o" / "sd_joint_tolerable.csv")) if r["config"] == "pp_m12" and r["budget"] == "0.05"]
+    # pp_m12 rises 6.5 points at -0.5 against no borrowing: within +5 it holds to 0.25 and fails at 0.5, the grid's edge
+    assert (float(tol[0]["tolerable_w"]), float(tol[0]["first_failing_w"]), tol[0]["holds_to_grid_edge"]) == (0.25, 0.5, "False")
+    assert float(tol[0]["grid_worst_type1"]) == pytest.approx(0.09)
+
+
+def test_the_whole_grid_lowest_power_needs_every_effect_cell():
+    rows = [r for r in _grid() if not (r["config"] == "sam_d0.2sd_q1" and r["effect_sd"] == "0.4" and r["drift_pp"] == "10.0")]
+    tol, _ = _tol(rows)
+    x = _row(tol, "sam_d0.2sd_q1", 0.025)
+    assert x["grid_lowest_power_right"] is None and x["grid_lowest_power_right_drift"] is None
+    assert x["grid_missing"] == "partial: the effect at +10" and x["grid_worst_type1"] == pytest.approx(0.065)
+    blank = [dict(r, rejection_rate="") if r["config"] == "sam_d0.2sd_q1" and r["effect_sd"] == "0.0" and r["drift_pp"] == "5.0" else r for r in _grid()]
+    y = _row(_tol(blank)[0], "sam_d0.2sd_q1", 0.025)
+    assert y["grid_worst_type1"] is None and y["grid_missing"] == "partial: the null at +5"
+    assert _row(_tol()[0], "sam_d0.2sd_q1", 0.025)["grid_missing"] == ""
