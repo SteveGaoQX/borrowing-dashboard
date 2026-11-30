@@ -199,9 +199,22 @@ def method_settings(configs: set[str], method_of: dict, method: str) -> list[str
     return out
 
 
+def _numeric_cells(cells: dict, group: tuple, configs, drifts: list[float]) -> bool:
+    """Every null cell at these drifts and the power cell at drift 0 of every config hold a rejection rate and its SE (the
+    numbers summarize.step subtracts and combines)."""
+    for c in configs:
+        for effect, d in [(False, d) for d in drifts] + [(True, 0.0)]:
+            r = cells.get((group, c, effect, d))
+            if r is None or S._f(r.get("rejection_rate")) is None or S._f(r.get("rejection_rate_mc_se")) is None:
+                return False
+    return True
+
+
 def sd_own_end_diagnostics(cells: dict, group: tuple, config: str, own: str | None, own_m: dict, window_drifts: list[float]) -> dict:
     """Diagnostic columns (diag_) on an SD-unit grid: the own zero end, its absolute worst type I error and power, and this
-    setting measured from it (unpaired: SE from the independent-settings approximation). Not the primary numbers."""
+    setting measured from it (unpaired: SE from the independent-settings approximation). Not the primary numbers. A value
+    whose cells (the setting's or the own end's) are not all there stays empty; the row's primary metrics and status do
+    not depend on it."""
     keys = ("diag_own_end", "diag_own_end_type1_worst", "diag_own_end_power_drift0", "diag_type1_increase_max_vs_own_end",
             "diag_type1_increase_max_vs_own_end_se", "diag_type1_increase_vs_own_end_drift", "diag_power_gain_vs_own_end",
             "diag_power_gain_vs_own_end_se", "diag_borrowed_drift0_vs_own_end")
@@ -211,7 +224,7 @@ def sd_own_end_diagnostics(cells: dict, group: tuple, config: str, own: str | No
     out["diag_own_end"] = own
     if own_m.get("status") == "ok":
         out["diag_own_end_type1_worst"], out["diag_own_end_power_drift0"] = own_m["type1_worst"], own_m["power_drift0"]
-    st = S.step(cells, group, config, own, window_drifts)
+    st = S.step(cells, group, config, own, window_drifts) if window_drifts and _numeric_cells(cells, group, (config, own), window_drifts) else None
     if st:
         out.update({"diag_type1_increase_max_vs_own_end": st["type1_increase_max"], "diag_type1_increase_max_vs_own_end_se": st["type1_increase_max_se"],
                     "diag_type1_increase_vs_own_end_drift": st["type1_increase_drift"], "diag_power_gain_vs_own_end": st["power_gain"],
@@ -336,8 +349,12 @@ def pp_diff(cells: dict, group: tuple, config: str, reference: str, effect: bool
         return 0.0, 0.0, True
     if reference == "no_borrow" and a.get("reference_config") == "no_borrow" and S._f(a.get("rejection_diff_vs_reference")) is not None:
         return S._f(a["rejection_diff_vs_reference"]), S._f(a.get("rejection_diff_mc_se")) or 0.0, True
-    for pr in json.loads(a["paired"]) if a.get("paired") else []:
-        if pr.get("reference") == reference and S._f(pr.get("rejection_diff")) is not None:
+    try:
+        pairs = json.loads(a["paired"]) if a.get("paired") else []
+    except (TypeError, ValueError):     # an unreadable paired column: no pair, the unpaired approximation below
+        pairs = []
+    for pr in pairs if isinstance(pairs, list) else []:
+        if isinstance(pr, dict) and pr.get("reference") == reference and S._f(pr.get("rejection_diff")) is not None:
             return S._f(pr["rejection_diff"]), S._f(pr.get("rejection_diff_mc_se")) or 0.0, True
     return ra - rb, math.hypot(S._f(a.get("rejection_rate_mc_se")) or 0.0, S._f(b.get("rejection_rate_mc_se")) or 0.0), False
 
@@ -383,7 +400,9 @@ def pp_setting_metrics(cells: dict, group: tuple, config: str, reference: str, d
 def pp_own_end_diagnostics(cells: dict, group: tuple, config: str, own: str | None, drifts: list[float], window: float, own_abs: dict,
                            wdrifts: list[float]) -> dict:
     """Diagnostic columns (diag_): the method's own zero end, its absolute worst type I error and power, and this setting
-    measured from it (paired where the bundle paired it). Not the primary numbers: those are against no_borrow."""
+    measured from it (paired where the bundle paired it). Not the primary numbers: those are against no_borrow. A value
+    whose cells (the setting's or the own end's) are not all there stays empty (pp_setting_metrics checks every cell it
+    uses); the row's primary metrics and status do not depend on it."""
     keys = ("diag_own_end", "diag_own_end_left_worst_type1", "diag_own_end_power_drift0", "diag_left_type1_rise_vs_own_end",
             "diag_left_type1_rise_vs_own_end_se", "diag_left_type1_rise_vs_own_end_drift", "diag_left_rise_vs_own_end_paired",
             "diag_power_gain0_vs_own_end", "diag_power_gain0_vs_own_end_se", "diag_right_power_loss_vs_own_end",

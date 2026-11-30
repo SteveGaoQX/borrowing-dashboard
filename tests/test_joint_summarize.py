@@ -430,3 +430,72 @@ def test_reads_the_collectors_oc_summary(tmp_path, monkeypatch):
     assert float(chi["power_gain0"]) == pytest.approx(0.15) and float(chi["diag_power_gain0_vs_own_end"]) == pytest.approx(0.12)
     assert float(got[("ttp_a0.2_chisq", 7.5)]["left_type1_rise"]) == pytest.approx(0.025 + 0.003 * 7.5)
     assert (tmp_path / "o" / "pilot_joint_budgets_wide.csv").stat().st_size > 0
+
+
+DIAG_VALUES_SD = ("diag_own_end_type1_worst", "diag_own_end_power_drift0", "diag_type1_increase_max_vs_own_end",
+                  "diag_type1_increase_max_vs_own_end_se", "diag_type1_increase_vs_own_end_drift", "diag_power_gain_vs_own_end",
+                  "diag_power_gain_vs_own_end_se")
+PRIMARY_SD = ("status", "type1_worst", "type1_worst_drift", "power_drift0", "type1_increase_max", "type1_increase_drift", "power_gain",
+              "borrowed_drift0", "on_frontier")
+
+
+def _blank(rows, config, effect, drift_key, drift, fields=("rejection_rate", "rejection_rate_mc_se", "rejection_diff_vs_reference")):
+    for r in rows:
+        if r["config"] == config and r["effect_sd"] == effect and r[drift_key] == drift:
+            for f in fields:
+                r[f] = ""
+    return rows
+
+
+def test_sd_diagnostics_never_break_on_a_missing_rate():
+    """Codex round 1 on 4019080a: a blank null rate for commensurate_T10_g1 made the own-end diagnostic subtract None (a
+    TypeError for the whole summary). The row is incomplete, as without the diagnostics; its diag_ values stay empty and
+    every other row is unchanged."""
+    base = _by(J.summarize_joint(_grid(), "toy")[0])
+    got = _by(J.summarize_joint(_blank(_grid(), "commensurate_T10_g1", "0.0", "hist_shift_sd", "-0.5"), "toy")[0])
+    t10 = got[("COMMENSURATE", "commensurate_T10_g1")]
+    assert t10["status"] == "incomplete" and "null at drift -0.5" in t10["missing"] and t10["diag_own_end"] == "commensurate_noext"
+    assert all(t10[k] is None for k in DIAG_VALUES_SD[2:])                         # the setting's cells are missing
+    assert t10["diag_own_end_type1_worst"] == pytest.approx(0.07)                  # the own end's own numbers are still there
+    for key, r in base.items():
+        if key != ("COMMENSURATE", "commensurate_T10_g1"):
+            assert {k: got[key].get(k) for k in PRIMARY_SD} == {k: r.get(k) for k in PRIMARY_SD}, key
+    # a blank cell of the own end: the other settings keep their primary numbers and status, their diag_ values stay empty
+    got2 = _by(J.summarize_joint(_blank(_grid(), "commensurate_noext", "0.0", "hist_shift_sd", "-0.5"), "toy")[0])
+    t10 = got2[("COMMENSURATE", "commensurate_T10_g1")]
+    assert {k: t10.get(k) for k in PRIMARY_SD} == {k: base[("COMMENSURATE", "commensurate_T10_g1")].get(k) for k in PRIMARY_SD}
+    assert t10["status"] == "ok" and all(t10[k] is None for k in DIAG_VALUES_SD)
+    assert got2[("COMMENSURATE", "commensurate_noext")]["status"] == "incomplete"
+    # an SE alone missing (the rate is there): the primary row is complete as before, the unpaired diagnostic is not computed
+    got3 = _by(J.summarize_joint(_blank(_grid(), "ttp_a0.2_chisq", "0.0", "hist_shift_sd", "0.5", ("rejection_rate_mc_se",)), "toy")[0])
+    chi = got3[("TEST_THEN_POOL", "ttp_a0.2_chisq")]
+    assert chi["status"] == "ok" and chi["type1_increase_max"] == base[("TEST_THEN_POOL", "ttp_a0.2_chisq")]["type1_increase_max"]
+    assert chi["diag_type1_increase_max_vs_own_end"] is None and chi["diag_own_end_type1_worst"] == pytest.approx(0.05)
+
+
+def test_pp_diagnostics_never_break_on_a_missing_rate():
+    """The same on the percentage-point scale: a blank null rate of a test-then-pool setting, or of its own end, leaves the
+    primary numbers as they are without the diagnostics and only the diag_ values empty; an unreadable paired column falls
+    back to the unpaired approximation."""
+    diag = ("diag_left_type1_rise_vs_own_end", "diag_power_gain0_vs_own_end", "diag_right_power_loss_vs_own_end")
+    primary = ("status", "left_worst_type1", "left_type1_rise", "power_drift0", "power_gain0", "right_lowest_power", "right_power_loss", "on_frontier")
+    base, _, _, _ = _pp()
+    rows = _blank(_pp_grid(), "ttp_a0.2_chisq", "0.0", "drift_pp", "-5.0", ("rejection_rate", "rejection_rate_mc_se", "rejection_diff_vs_reference", "paired"))
+    got, _, _, _ = J.summarize_joint_pp(rows, "toy", (5.0, 10.0), PPD)
+    for w in (5.0, 10.0):
+        chi = _at(got, "ttp_a0.2_chisq", w)
+        assert chi["status"] == "incomplete" and all(chi[k] is None for k in diag) and chi["diag_own_end"] == "ttp_a1"
+        for r in base:
+            if r["window"] == w and r["config"] != "ttp_a0.2_chisq":
+                g = _at(got, r["config"], w, r["method"])
+                assert {k: g.get(k) for k in primary} == {k: r.get(k) for k in primary}, (r["config"], w)
+    got2, _, _, _ = J.summarize_joint_pp(_blank(_pp_grid(), "ttp_a1", "0.0", "drift_pp", "-5.0"), "toy", (5.0, 10.0), PPD)
+    fis, fis0 = _at(got2, "ttp_a0.2_fisher", 10.0), _at(base, "ttp_a0.2_fisher", 10.0)
+    assert {k: fis.get(k) for k in primary} == {k: fis0.get(k) for k in primary} and fis["status"] == "ok"
+    assert all(fis[k] is None for k in diag) and fis["diag_own_end_left_worst_type1"] is None and _at(got2, "ttp_a1", 10.0)["status"] == "incomplete"
+    rows3 = _pp_grid()
+    for r in rows3:
+        if r["config"] == "ttp_a0.2_chisq":
+            r["paired"] = "not json"
+    chi3 = _at(J.summarize_joint_pp(rows3, "toy", (10.0,), PPD)[0], "ttp_a0.2_chisq", 10.0)
+    assert chi3["diag_left_type1_rise_vs_own_end"] == pytest.approx(0.04) and chi3["diag_left_rise_vs_own_end_paired"] is False
