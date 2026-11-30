@@ -799,23 +799,39 @@ def direction_context(*, endpoint: str, outcome_name: str, disease: str | None =
     return ctx
 
 
-_ADVERSE = re.compile(r"\b(death|deaths|die|died|dying|mortality|progression|relapse|relapses|recurrence|failure|"
-                      r"event-free|progression-free|disease-free|relapse-free|recurrence-free|survival|metastas[ie]s)\b", re.IGNORECASE)
-_GOOD = re.compile(r"\b(respon\w*|recover\w*|remission|heal\w*|engraft\w*|discharge\w*|cure\w*|improv\w*|resolution|"
-                   r"clearance|conversion|closure|success\w*)\b", re.IGNORECASE)
+# whole endpoint names whose event is plainly adverse; anything else (a longer name, a condition, a good event) goes to the model
+_ADVERSE_EVENTS = frozenset((
+    "death", "death from any cause", "all cause death", "all cause mortality", "mortality", "progression", "disease progression",
+    "progression or death", "disease progression or death", "death or progression", "relapse", "first relapse", "relapse or death",
+    "recurrence", "first recurrence", "disease recurrence", "recurrence or death", "treatment failure", "metastasis",
+    "distant metastasis", "ttp"))
+_ADVERSE_SURVIVAL = frozenset((
+    "survival", "overall survival", "progression free survival", "event free survival", "disease free survival",
+    "relapse free survival", "recurrence free survival", "metastasis free survival", "distant metastasis free survival",
+    "os", "pfs", "efs", "dfs", "rfs", "mfs"))
+
+
+def _plain_adverse(phrase: str) -> bool:
+    phrase = phrase.strip()
+    if phrase in _ADVERSE_SURVIVAL or phrase in _ADVERSE_EVENTS:
+        return True
+    for lead in ("time to ", "time until "):
+        if phrase.startswith(lead):
+            return phrase[len(lead):].strip() in _ADVERSE_EVENTS
+    return False
 
 
 def survival_direction_by_rule(outcome_name: str | None) -> dict[str, str] | None:
-    """Time to an event that is plainly adverse (death, progression, relapse, recurrence, failure, any '...-free' or
-    overall survival): a longer time is better, set by rule without a model call (Stats AI 常驻2, 2026-11-29: the model
-    once answered 'death' the wrong way round). A name that also mentions a good event (response, recovery, healing,
-    discharge ...) is left to the model."""
-    name = " ".join(str(outcome_name or "").split())
-    m = _ADVERSE.search(name)
-    if not m or _GOOD.search(name):
+    """Time to a plainly adverse event (death, progression, relapse, recurrence, treatment failure, or an overall / '...-free'
+    survival endpoint): a longer time is better, set by rule without a model call. Only a whole name from the list counts,
+    with an optional bracket that is itself on the list ('death (overall survival)', 'overall survival (OS)'); a longer name
+    ('time to clinical stabilization in acute heart failure'), a good event or anything unclear is left to the model."""
+    name = " ".join(re.sub(r"[-\u2010-\u2015]", " ", str(outcome_name or "")).lower().split()).rstrip(".").strip()
+    m = re.fullmatch(r"([^()]+?)\s*(?:\(([^()]+)\))?", name)
+    if not m or not _plain_adverse(m.group(1)) or (m.group(2) is not None and not _plain_adverse(m.group(2))):
         return None
     return {"by": "rule", "direction": "higher_is_better",
-            "reason": f"the event ({m.group(0).lower()}) is adverse, so a longer time to it is better."}
+            "reason": f"the event behind '{m.group(1).strip()}' is adverse, so a longer time to it is better."}
 
 
 def check_direction_reply(data: Any) -> dict[str, str]:
