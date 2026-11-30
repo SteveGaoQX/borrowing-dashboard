@@ -241,11 +241,20 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         name = S.short_name(r["method_id"], register)
         thr = ps.get("thresholds") or {}
         limit = thr.get("abs_smd", 0.1)
-        after = [(abs(x[k]), x.get("covariate"), k) for x in (ps.get("smd") or {}).get("rows", [])
-                 for k in ("after_weighting", "within_strata")
-                 if isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool) and not math.isnan(x[k])]
+        smd_rows = (ps.get("smd") or {}).get("rows", [])
+        key = next((k for k in ("after_weighting", "within_strata") if any(k in x for x in smd_rows)), None)
+
+        def finite(v):
+            return isinstance(v, (int, float)) and not isinstance(v, bool) and not math.isnan(v)
+        after = [(abs(x[key]), x.get("covariate"), key) for x in smd_rows if key and finite(x.get(key))]
+        missing = [x.get("covariate") for x in smd_rows if not key or not finite(x.get(key))]
         worst = max(after, default=None)
-        if worst is None:          # no balance after the adjustment reported: not a pass
+        if worst is not None and worst[0] <= limit and missing:      # some covariates without a number: not a pass
+            bal_items.append(f"{name}: no balance after the adjustment for {', '.join(map(str, missing))}.")
+            row_notes[r["config_id"]].append(f"Balance after adjustment: no number for {', '.join(map(str, missing))}.")
+            attention[r["config_id"]].append("balance")
+            bal_attn = True
+        elif worst is None:          # no balance after the adjustment reported: not a pass
             bal_items.append(f"{name}: the engine reported no balance after the adjustment.")
             row_notes[r["config_id"]].append("Balance after adjustment: the engine reported no numbers.")
             attention[r["config_id"]].append("balance")
@@ -287,7 +296,7 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         add("overlap", "Not applicable", "No covariate-adjusted method in this run.")
     else:
         add("balance", "Fail" if bal_fail else ("Attention" if bal_attn else "Pass"),
-            " ".join(i for i in bal_items if "still differs" in i or "reported no" in i) if (bal_fail or bal_attn)
+            " ".join(i for i in bal_items if "still differs" in i or "reported no" in i or "no balance" in i) if (bal_fail or bal_attn)
             else "Every adjusted method within the limit.", bal_items)
         add("overlap", "Attention" if ov_attn else "Pass",
             " ".join(i for i in ov_items if "within the engine" not in i) if ov_attn else "Every adjusted method within the limits.",
@@ -495,14 +504,10 @@ DECISION_FILE = "decision_log.json"
 _DECISION_LOCK = threading.Lock()
 
 
-def results_digest(run_dir: Path, config_ids: list[str]) -> str:
-    """sha256 over the run's result files, in plan order: the snapshot a decision refers to."""
-    h = hashlib.sha256()
-    for cid in config_ids:
-        p = Path(run_dir) / f"{cid}.result.json"
-        h.update(cid.encode())
-        h.update(p.read_bytes() if p.exists() else b"missing")
-    return "sha256:" + h.hexdigest()
+def results_digest(results: list[dict]) -> str:
+    """sha256 over the run's results as the page shows them (local or cluster), in plan order: the snapshot a decision
+    refers to."""
+    return "sha256:" + hashlib.sha256(json.dumps(results, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def decision_entry(*, rule_key: str, adopted_key: str, recorder: str, reason: str = "", sensitivity_note: str = "",
@@ -535,10 +540,17 @@ def load_decisions(run_dir: Path) -> list[dict]:
 
 def append_decision(run_dir: Path, entry: dict) -> list[dict]:
     """Add one entry to the run's decision record; entries already there are never changed (append-only). The file is
-    rewritten whole through a temporary file, and the old entries are checked to be unchanged before it replaces it."""
+    rewritten whole through a temporary file, and the old entries are checked to be unchanged before it replaces it. A
+    record that exists but cannot be read is never overwritten: the save stops with an error."""
     p = Path(run_dir) / DECISION_FILE
     with _DECISION_LOCK:
-        old = load_decisions(run_dir)
+        if p.exists():
+            try:
+                old = list(json.loads(p.read_text(encoding="utf-8"))["entries"])
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                raise RuntimeError(f"the decision record {p.name} cannot be read ({type(e).__name__}); nothing was written") from e
+        else:
+            old = []
         new = old + [entry]
         tmp = p.with_suffix(".json.tmp")
         tmp.write_text(json.dumps({"entries": new, "note": "append-only: a later entry never changes an earlier one"},

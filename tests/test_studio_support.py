@@ -979,3 +979,21 @@ def test_missing_balance_numbers_are_not_a_pass():
     st = {c["key"]: c for c in out["checks"]}
     assert st["balance"]["status"] == "Attention" and "reported no balance" in st["balance"]["line"]
     assert out["attention"]["p"] == ["balance"] and "p" not in out["failed"]
+
+
+def test_partly_missing_balance_unreadable_record_and_snapshot(tmp_path):
+    ps = {"thresholds": {"abs_smd": 0.1}, "smd": {"rows": [{"covariate": "x1", "after_weighting": 0.02},
+                                                           {"covariate": "x2", "after_weighting": None}]}}
+    res = [{"config_id": "p", "method_id": "PS_SAM", "status": "ok", "borrowing": {"ps_diagnostics": ps}, "estimates": {}}]
+    out = SR.run_checks(None, None, [{"config_id": "p", "method_id": "PS_SAM", "status": "ok"}], res)
+    bal = next(c for c in out["checks"] if c["key"] == "balance")
+    assert bal["status"] == "Attention" and "x2" in bal["line"]
+    ps["smd"]["rows"][0]["after_weighting"] = 0.3                  # a known value over the limit still fails
+    out = SR.run_checks(None, None, [{"config_id": "p", "method_id": "PS_SAM", "status": "ok"}], res)
+    assert next(c for c in out["checks"] if c["key"] == "balance")["status"] == "Fail"
+    (tmp_path / SR.DECISION_FILE).write_text("{not json")
+    with pytest.raises(RuntimeError, match="cannot be read"):
+        SR.append_decision(tmp_path, SR.decision_entry(rule_key="holds", adopted_key="holds", recorder="A"))
+    assert (tmp_path / SR.DECISION_FILE).read_text() == "{not json"                  # left as it was
+    a = SR.results_digest([{"config_id": "x", "estimates": {"m": 1}}])
+    assert a == SR.results_digest([{"estimates": {"m": 1}, "config_id": "x"}]) and a != SR.results_digest([{"config_id": "x", "estimates": {"m": 2}}])

@@ -1586,7 +1586,7 @@ def server(input, output, session):
         try:
             entry = SR.decision_entry(rule_key=out["key"], adopted_key=input.dec_adopted(), recorder=input.dec_recorder() or "",
                                       reason=input.dec_reason() or "", sensitivity_note=input.dec_sens() or "",
-                                      snapshot=SR.results_digest(run_dir, [r["config_id"] for r in rec.results]),
+                                      snapshot=SR.results_digest(rec.results),
                                       rule_file_sha256=RUN.get("rule_sha256"))
             SR.append_decision(run_dir, entry)
         except (ValueError, RuntimeError, OSError) as e:
