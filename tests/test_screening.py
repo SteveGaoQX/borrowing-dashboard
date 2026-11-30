@@ -445,3 +445,17 @@ def test_the_example_decision_rule_is_a_review_question(name, rule):
     assert len(asked) == sum(1 for r in plan["decision_rules"] if r.get("probability") is not None) == 1
     assert asked[0].startswith(rule)
     assert PlanningToolbox(ds, dataset_dir=d).validate_plan(plan)["ok"]
+
+
+@pytest.mark.parametrize("name", ["synthetic_pscl_continuous_imbalanced_v1", "synthetic_survival_v1"])
+def test_comparison_plan_takes_a_cutoff_for_every_endpoint(name):
+    d = EXAMPLES_DIR / "datasets"
+    ds = json.loads((d / f"{name}.json").read_text())
+    reg = MethodRegister()
+    base, cut = comparison_plan(ds, reg, d), comparison_plan(ds, reg, d, decision_probability=0.99)
+    rules = [r for r in cut["decision_rules"] if r.get("probability") is not None]
+    assert rules and all(r["probability"] == 0.99 for r in rules)
+    strip = lambda p: [{k: v for k, v in r.items() if k != "probability"} for r in p["decision_rules"]]
+    assert strip(base) == strip(cut)                       # only the cut-off changes, not the side or the quantity
+    with pytest.raises(ValueError):
+        comparison_plan(ds, reg, d, decision_probability=0.4)

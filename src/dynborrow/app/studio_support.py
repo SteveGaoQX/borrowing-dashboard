@@ -1,0 +1,1644 @@
+"""Plain-Python side of the Studio dashboard (app/studio.py): no Shiny here, so every rule is tested directly.
+
+- the method catalogue in plain words (standard names, one sentence on how each method borrows);
+- typical run times, so the page can say how long a method takes before it is run;
+- the covariate question asked up front, and which methods each answer keeps;
+- a suggested starting set of methods, from the design of the data only (endpoint, number of external studies,
+  covariates), never from its outcomes;
+- the values an analyst must choose (a fixed discount, a clinically significant difference, a borrowing amount), with
+  what they mean;
+- the plan options a selection maps to (screening.comparison_plan: exclude, overrides, decision cut-off);
+- the read-out of a comparison: which methods meet the decision rule, every number copied from the engine results;
+- the assistant: its instructions, the context it reads, the actions it may propose, and the check of its reply
+  (numbers about results must be references the program fills in, as in the explanation step).
+"""
+from __future__ import annotations
+
+import functools
+import json
+import math
+import re
+from typing import Any
+
+from ..register import MethodRegister
+from ..screening import (
+    ANALYST_CHOICES,
+    ANCHORS,
+    AUC_POOR_OVERLAP,
+    OUTSIDE_SUPPORT_POOR,
+    SMD_NEGLIGIBLE,
+    SMD_SUBSTANTIAL,
+    UNSET_DEFAULTS,
+)
+
+# ---------------------------------------------------------------------------------------------- method catalogue
+# Standard names (as the literature calls the methods) and one sentence on how each one borrows.
+METHOD_INFO: dict[str, dict[str, str]] = {
+    "NO_BORROW": {"name": "No borrowing", "short": "No borrowing",
+        "how": "Uses only the current trial's controls. Every other method is read against it."},
+    "FULL_POOL": {"name": "Full pooling", "short": "Full pooling",
+        "how": "Counts every external control as if it were in the current trial: the opposite end from no "
+               "borrowing."},
+    "PP_FIXED": {"name": "Power prior (fixed a0)", "short": "Fixed power prior",
+        "how": "Discounts the external data by a fixed factor a0 that you choose. It does not react when the "
+               "external and current controls disagree."},
+    "NPP": {"name": "Normalized power prior", "short": "NPP",
+        "how": "Puts a prior on the discount factor a0 and lets the data update it: a0 falls when the external and "
+               "current controls conflict, but even when they agree it does not reach full borrowing."},
+    "RMAP": {"name": "Robust MAP prior", "short": "Robust MAP",
+        "how": "A meta-analysis of the external studies predicts the current control (the "
+               "meta-analytic-predictive, MAP, prior), mixed with a vague component; when the current controls "
+               "disagree with the prediction, the data shift weight towards the vague component. A robust weight of "
+               "0 gives the plain MAP prior, which is the same as fitting a hierarchical model to all control arms."},
+    "SAM": {"name": "Self-adapting mixture (SAM) prior", "short": "SAM",
+        "how": "Mixes the external information with a vague prior. The weight is a smooth function of a likelihood "
+               "ratio on the current controls: 'same as the external estimate' against 'off by the clinically "
+               "significant difference δ'. Nothing is accepted or rejected."},
+    "COMMENSURATE": {"name": "Commensurate prior", "short": "Commensurate",
+        "how": "Pulls the current control towards the external one; how strongly is learned from how close the two "
+               "are."},
+    "DISCOUNT_PRIOR": {"name": "Bayesian discount prior", "short": "Bayesian discount prior",
+        "how": "Compares the current and external controls with a two-sided posterior tail probability (it behaves "
+               "like a p-value: near 1 when they look alike, but not the probability that they agree) and turns it "
+               "into the power-prior weight through a discount function (Weibull by default)."},
+    "TEST_THEN_POOL": {"name": "Test-then-pool", "short": "Test-then-pool",
+        "how": "Tests whether the two sets of controls differ: pools them when the test does not reject (which does "
+               "not show that they agree), otherwise uses the current trial only. Frequentist."},
+    "PSCL": {"name": "Propensity score-integrated composite likelihood (PSCL)", "short": "PSCL",
+        "how": "Groups patients into propensity-score strata and borrows up to a number of external patients' worth "
+               "of information that you set, allocated by how well the populations overlap and capped in each "
+               "stratum. The amount does not react to a difference in outcomes. Frequentist."},
+    "PS_SAM": {"name": "PS-SAM prior", "short": "PS-SAM",
+        "how": "The SAM prior built from external controls re-weighted by propensity score to resemble the current "
+               "controls."},
+    "ADJ_REG": {"name": "Covariate-adjusted regression", "short": "Adjusted regression",
+        "how": "Regression on the covariates with the external controls included, averaged over the current trial's "
+               "patients. A frequentist benchmark."},
+    "SURV_EXNEX": {"name": "Robust MAP prior for survival (EXNEX per interval)", "short": "EXNEX (survival)",
+        "how": "A MAP prior for the control hazard in each time interval. In each interval the current control is "
+               "exchangeable with the external data with a preset probability that the data update; otherwise it gets a "
+               "weak prior of its own (by default centred on the external estimate)."},
+    # not runnable in the Studio yet: only their names show, under 'Not listed here'
+    "PS_PP": {"name": "Propensity score-integrated power prior (PSPP)", "short": "PSPP",
+        "how": ""},
+    "PS_COMMENSURATE": {"name": "Propensity score-weighted commensurate prior", "short": "PS-weighted commensurate",
+        "how": ""},
+    "PS_COMMENSURATE_MATCHED": {"name": "Propensity score-matched commensurate prior", "short": "PS-matched commensurate",
+        "how": ""},
+    "COMMENSURATE_SURV": {"name": "Commensurate prior (piecewise-exponential survival)", "short": "Commensurate (survival)",
+        "how": ""},
+    "EB_PP": {"name": "Empirical Bayes power prior", "short": "EB power prior",
+        "how": ""},
+    "EB_RMAP": {"name": "Empirical Bayes robust MAP prior (EB-rMAP)", "short": "EB-rMAP",
+        "how": ""},
+    "BHM_EXNEX": {"name": "EXNEX prior (external studies may also be non-exchangeable)", "short": "EXNEX",
+        "how": ""},
+    "LEAP": {"name": "Latent exchangeability prior (LEAP)", "short": "LEAP",
+        "how": ""},
+    "MEM": {"name": "Multisource exchangeability model (MEM)", "short": "MEM",
+        "how": ""},
+}
+
+FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG"}
+
+
+def method_name(method_id: str, register: MethodRegister | None = None) -> str:
+    if method_id in METHOD_INFO:
+        return METHOD_INFO[method_id]["name"]
+    try:
+        return (register or MethodRegister()).get(method_id).name
+    except Exception:
+        return method_id
+
+
+def method_how(method_id: str) -> str:
+    return METHOD_INFO.get(method_id, {}).get("how", "")
+
+
+# ---------------------------------------------------------------------------------------------- run times
+# Typical wall-clock time of one fit, measured on this MacBook on 2026-11-23 (runs/compare_all/*/record.json,
+# provenance.runtime_s): the analytic and quadrature engines take about 2 seconds each (four run side by side), RMAP and
+# the propensity-score methods about 3; COMMENSURATE (rstan) runs on Rockfish in about 10 seconds, SURV_EXNEX (JAGS) on
+# Rockfish in about a minute and a half. Rockfish times exclude any wait in the cluster's queue.
+TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_SAM": 3, "ADJ_REG": 3, "COMMENSURATE": 10, "SURV_EXNEX": 90}
+
+
+def _default_engine(method_id: str, register: MethodRegister, endpoint: str | None) -> str | None:
+    """The engine a method runs with by default on this endpoint (continuous COMMENSURATE: quadrature, not rstan)."""
+    try:
+        return register.validate_params(method_id, {}, endpoint).get("engine")
+    except Exception:
+        return None
+
+
+def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | None = None) -> dict[str, Any]:
+    """{'seconds', 'label', 'remote'}: how long one fit usually takes and whether it runs on the cluster."""
+    engine = _default_engine(method_id, register, endpoint)
+    try:
+        site = register.get(method_id).site_for(engine)
+    except Exception:
+        site = "local"
+    seconds = TYPICAL_SECONDS.get(method_id, 2)
+    if method_id == "COMMENSURATE" and site == "local":
+        seconds = 2
+    remote = site == "rockfish"
+    if seconds < 60:
+        label = f"≈{seconds} s"
+    else:
+        label = f"≈{seconds / 60:.1f} min".replace(".0 min", " min")
+    if remote:
+        label += " · cluster"
+    return {"seconds": seconds, "label": label, "remote": remote}
+
+
+def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int = 4, endpoint: str | None = None) -> int:
+    """Rough time of one run of these methods (local fits in parallel batches, cluster fits in parallel with them)."""
+    rts = [typical_runtime(m, register, endpoint) for m in method_ids]
+    local = [r["seconds"] for r in rts if not r["remote"]]
+    remote = [r["seconds"] for r in rts if r["remote"]]
+    t_local = sum(sorted(local, reverse=True)[i] for i in range(0, len(local), max(workers, 1))) if local else 0
+    return int(max(t_local, max(remote) if remote else 0))
+
+
+# ---------------------------------------------------------------------------------------------- covariates
+COVARIATE_MODES = {"adjust": "Covariate-adjusted", "ignore": "Outcome-based", "both": "Both"}  # Steve 2026-11-30
+# How a method uses the covariates; every other method compares the external controls as they are.
+ADJUSTMENT = {"PSCL": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regression-adjusted", "PS_PP": "PS-stratified"}
+
+
+def adjustment_label(method_id: str) -> str:
+    return ADJUSTMENT.get(method_id, "unadjusted")
+
+
+def covariate_question(cov: dict | None) -> dict | None:
+    """The covariate question asked before any method is chosen, or None when the data have no patient-level covariates.
+    Default answer: compare both when the external controls differ from the current trial on a covariate, otherwise
+    don't adjust."""
+    if not cov or not cov.get("participant_level_available") or not cov.get("covariates"):
+        return None
+    verdict = cov.get("verdict")
+    worst = max(cov.get("balance") or [], key=lambda b: abs(b.get("smd") or 0), default=None)
+    if worst and verdict in ("moderate", "substantial"):
+        why = (f"The external controls differ from the current trial on {worst['covariate']} "
+               f"(standardized difference {abs(worst['smd']):.2f}; {verdict} imbalance).")
+    elif verdict == "negligible":
+        why = "The external controls and the current trial look alike on every recorded covariate."
+    else:
+        why = cov.get("summary") or ""
+    short = (f"{worst['covariate']} differs most (SMD {abs(worst['smd']):.2f})" if worst and verdict in ("moderate", "substantial")
+             else "the two groups look alike on the covariates" if verdict == "negligible" else None)
+    return {"covariates": list(cov["covariates"]), "verdict": verdict, "why": why, "short": short,
+            "default": "both" if verdict in ("moderate", "substantial") else "ignore", "choices": COVARIATE_MODES}
+
+
+def uses_covariates(register: MethodRegister, method_id: str) -> bool:
+    return register.get(method_id).data_requirements.get("participant_level") is True
+
+
+def keep_for_mode(method_id: str, mode: str | None, register: MethodRegister) -> bool:
+    """Whether a method belongs to the list under the analyst's covariate answer (anchors always do)."""
+    if method_id in ANCHORS or mode in (None, "both"):
+        return True
+    cov = uses_covariates(register, method_id)
+    return cov if mode == "adjust" else not cov
+
+
+# ---------------------------------------------------------------------------------------------- starting set
+def starting_set(available: list[str], dataset: dict, mode: str | None) -> dict[str, str]:
+    """Suggested methods (method_id -> why), from the design of the data only: endpoint, number of external studies
+    and the covariate answer. The anchors are always run and are not listed here."""
+    endpoint = dataset["endpoint"]["type"]
+    n_hist = len(dataset.get("historical") or [])
+    out: dict[str, str] = {}
+
+    def add(mid: str, why: str):
+        if mid in available:
+            out[mid] = why
+
+    if endpoint == "survival":
+        add("SURV_EXNEX", does_line("SURV_EXNEX", dataset))
+        return out
+    if mode in ("adjust", "both"):
+        add("PS_SAM", does_line("PS_SAM", dataset))
+        add("PSCL", does_line("PSCL", dataset))
+    if mode != "adjust":
+        add("SAM", does_line("SAM", dataset))
+        add("NPP", does_line("NPP", dataset))
+        if n_hist >= 2:
+            add("RMAP", does_line("RMAP", dataset))
+        else:
+            add("TEST_THEN_POOL", does_line("TEST_THEN_POOL", dataset))
+    return out
+
+
+def caution(method_id: str, dataset: dict) -> str | None:
+    """A one-line caution shown under a method in the list, when the data make it a weaker choice."""
+    n_hist = len(dataset.get("historical") or [])
+    if method_id == "RMAP" and n_hist == 1:
+        return "One external study: the between-study spread comes from its prior."
+    if method_id == "PP_FIXED":
+        return "Borrows the same amount whatever the data show."
+    if method_id == "FULL_POOL":
+        return "Ignores any difference between the two sets of controls."
+    return None
+
+
+# ---------------------------------------------------------------------------------------------- the plan in plain words
+# The plan card is written for a trial statistician who has not used borrowing methods: for each method what it does to
+# the control arm, the one value to pre-specify, and the behaviour most likely to surprise. Where a closed form exists the
+# behaviour is worked out from the design of the dataset (arm sizes and the historical controls), never from a run's
+# results: test-then-pool's pooling range, the normalized power prior's discount when the two control rates match, and
+# the SAM weight's range for a given delta.
+_VAGUE = (1.0, 1.0)     # the plans' control vague prior for a binary endpoint, Beta(1, 1) (plans.py)
+
+
+def inference_word(method_id: str) -> str | None:
+    """'Bayesian' or 'Frequentist' for a borrowing method (None for the two benchmarks)."""
+    if method_id in ANCHORS:
+        return None
+    return "Frequentist" if method_id in FREQUENTIST else "Bayesian"
+
+
+def covariate_chip(method_id: str) -> str | None:
+    return "adjusts for covariates" if method_id in ADJUSTMENT else None
+
+
+def benchmark_lines(dataset: dict) -> list[tuple[str, str]]:
+    hs = dataset.get("historical") or []
+    known = bool(hs) and all(h.get("n") for h in hs)       # interval summaries of a survival study may have no count
+    whom = f"all {sum(h['n'] for h in hs)} external controls" if known else "all the external data"
+    return [("NO_BORROW", "the concurrent controls only."),
+            ("FULL_POOL", f"{whom}, as if randomized in the current trial.")]
+
+
+def _quantity(endpoint: str, plural: bool = False) -> str:
+    if plural:
+        return {"binary": "control rates", "continuous": "control means"}.get(endpoint, "control hazards")
+    return {"binary": "control rate", "continuous": "control mean"}.get(endpoint, "control hazards")
+
+
+def _arm(dataset: dict) -> dict:
+    return (dataset.get("current") or {}).get("control") or {}
+
+
+def _hist_binary(dataset: dict) -> tuple[list[float], list[float]]:
+    hs = dataset.get("historical") or []
+    return [float(h.get("x") or 0) for h in hs], [float(h.get("n") or 0) for h in hs]
+
+
+def _hist_normal(dataset: dict) -> tuple[float, float] | None:
+    """Precision-weighted pooled external mean and its standard error (arm sds treated as known, as the engines do)."""
+    # weights 1 / se^2 from 1 / se = sqrt(n) / sd: squaring a huge sd itself would overflow
+    rows = [(h["mean"], (math.sqrt(h["n"]) / h["sd"]) ** 2) for h in dataset.get("historical") or []
+            if h.get("mean") is not None and h.get("sd") and h.get("n")]
+    if not rows or not all(math.isfinite(w) and w > 0 for _, w in rows):
+        return None
+    prec = sum(w for _, w in rows)
+    out = sum(m * w for m, w in rows) / prec, 1 / math.sqrt(prec)
+    return out if all(math.isfinite(x) for x in out) else None
+
+
+def _fmt(v: float) -> str:
+    return f"{v:.3g}"
+
+
+def _fmt_range(lo: float, hi: float) -> tuple[str, str]:
+    """Both ends with enough decimals that the rounding is small against the width of the range."""
+    width = abs(hi - lo)
+    if not math.isfinite(width) or width >= 1e6:
+        return f"{lo:.4g}", f"{hi:.4g}"
+    d = max(0, math.ceil(-math.log10(width)) + 2) if width > 0 else 3
+    return f"{lo:.{d}f}", f"{hi:.{d}f}"
+
+
+def _count_range(lo: float, hi: float, n: int, tie: float = 1e-9) -> tuple[int, int] | None:
+    """The event counts x out of n with lo < x / n < hi, or None when there are none. A boundary within `tie` of a
+    whole count is that count (weight exactly 1/2 there, e.g. symmetric likelihoods), which is then left out."""
+    a, b = math.floor(lo * n + tie) + 1, math.ceil(hi * n - tie) - 1
+    a, b = max(a, 0), min(b, n)
+    return (a, b) if a <= b else None
+
+
+def npp_share_when_rates_match(dataset: dict, shift: float = 0.0) -> tuple[int, int] | None:
+    """Binary endpoint: (posterior mean of a0 times the number of external controls, rounded; that number) when the
+    current control rate equals the pooled external rate plus `shift`; uniform prior on a0 (the plans' default).
+    The first number is the posterior-mean discounted amount of external information, not an exact effective
+    sample size."""
+    if dataset["endpoint"]["type"] != "binary":
+        return None
+    xh, nh = _hist_binary(dataset)
+    n_c = _arm(dataset).get("n")
+    if not n_c or not sum(nh) or not all(nh):
+        return None
+    rate = sum(xh) / sum(nh) + shift
+    if not 0 <= rate <= 1:
+        return None
+    a0 = _npp_a0(int(n_c), round(n_c * rate, 9), tuple(xh), tuple(nh))
+    return (round(a0 * sum(nh)), int(sum(nh))) if a0 is not None else None
+
+
+@functools.lru_cache(maxsize=256)
+def _npp_a0(n_c: int, x_c: float, xh: tuple, nh: tuple) -> float | None:
+    try:
+        from ..validation.analytic import npp_quadrature
+        ds = {"current": {"control": {"n": n_c, "x": x_c}}, "historical": [{"x": x, "n": n} for x, n in zip(xh, nh)]}
+        return float(npp_quadrature(ds)["a0_mean"])
+    except (ArithmeticError, ValueError, ImportError):
+        return None
+
+
+def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float, float] | None:
+    """Test-then-pool: (lowest, highest) current control count of events (binary) or mean (continuous) for which the
+    equality test does not reject, so all external controls are pooled, and the pooled external rate or mean. Binary: Pearson chi-square without continuity
+    correction on the pooled historical counts (the engine's default test); continuous: two-sided z-test against the
+    precision-weighted external mean."""
+    from scipy.stats import norm
+    ep = dataset["endpoint"]["type"]
+    arm = _arm(dataset)
+    n_c = arm.get("n")
+    if not n_c:
+        return None
+    if ep == "binary":
+        xh, nh = _hist_binary(dataset)
+        X, N = sum(xh), sum(nh)
+        if not N:
+            return None
+        pooled = []
+        for x in range(int(n_c) + 1):
+            pp = (x + X) / (n_c + N)
+            if pp <= 0 or pp >= 1:
+                pv = 1.0
+            else:
+                z = (x / n_c - X / N) / math.sqrt(pp * (1 - pp) * (1 / n_c + 1 / N))
+                pv = 2 * norm.sf(abs(z))
+            if pv > alpha:
+                pooled.append(x)
+        return (min(pooled), max(pooled), X / N) if pooled else None
+    if ep == "continuous":
+        h = _hist_normal(dataset)
+        if h is None or not arm.get("sd"):
+            return None
+        m_h, se_h = h
+        var = arm["sd"] * arm["sd"] / n_c + se_h * se_h
+        if not math.isfinite(var) or var <= 0:
+            return None
+        hw = norm.ppf(1 - alpha / 2) * math.sqrt(var)
+        return m_h - hw, m_h + hw, m_h
+    return None
+
+
+def _logistic(log_r: float) -> float:
+    """R / (1 + R) from log R, without overflow for large |log R|."""
+    if log_r >= 0:
+        return 1 / (1 + math.exp(-log_r))
+    e = math.exp(log_r)
+    return e / (1 + e)
+
+
+def sam_weight_reading(dataset: dict, delta: float) -> tuple[float, float, float, float] | None:
+    """SAM's likelihood-ratio weight w = R / (1 + R), R = L(theta_h) / max{L(theta_h - delta), L(theta_h + delta)} on the
+    current controls (SAMprior's LRT; R inverted with respect to the register's notation, the same weight):
+    (lowest, highest current control rate or mean with w above 1/2, theta_h, w when the current value equals theta_h).
+    The range does not depend on the number of current controls. Binary: theta_h = mean of the pooled historical Beta
+    with the plans' Beta(1, 1) vague prior, alternatives kept in [0.01, 0.99] as SAMprior does; continuous: theta_h =
+    precision-weighted external mean, the range is theta_h +- delta / 2 exactly."""
+    ep = dataset["endpoint"]["type"]
+    arm = _arm(dataset)
+    n = arm.get("n")
+    if not n or not isinstance(delta, (int, float)) or delta <= 0:
+        return None
+    if ep == "binary":
+        xh, nh = _hist_binary(dataset)
+        th = (_VAGUE[0] + sum(xh)) / (_VAGUE[0] + _VAGUE[1] + sum(nh))
+        if not 0.01 < th < 0.99 or delta > 1 or delta < 1e-6:
+            return None
+        hi_alt, lo_alt = min(th + delta, 0.99), max(th - delta, 0.01)
+
+        def cut(t1, edge):     # the observed rate at which L(t1) = L(theta_h); no boundary on a side clipped onto theta_h
+            if abs(t1 - th) < 1e-9:
+                return edge
+            a, b = math.log(t1 / th), math.log((1 - t1) / (1 - th))
+            return b / (b - a)
+
+        x = n * th
+
+        def k(t):
+            return x * math.log(t) + (n - x) * math.log(1 - t)
+        return cut(lo_alt, 0.0), cut(hi_alt, 1.0), th, _logistic(k(th) - max(k(hi_alt), k(lo_alt)))
+    if ep == "continuous":
+        h = _hist_normal(dataset)
+        if h is None or not arm.get("sd"):
+            return None
+        th = h[0]
+        se = arm["sd"] / math.sqrt(n)
+        if not (math.isfinite(se) and se > 0 and math.isfinite(delta)):
+            return None
+        z = delta / se
+        return th - delta / 2, th + delta / 2, th, _logistic(0.5 * z * z)     # z * z may be inf: the weight is then 1
+    return None
+
+
+def does_line(method_id: str, dataset: dict) -> str:
+    """What a method does to the control arm, in a dozen words or fewer."""
+    ep = dataset["endpoint"]["type"]
+    n_h = len(dataset.get("historical") or [])
+    lines = {
+        "NPP": f"Borrows more when the {_quantity(ep, True)} agree.",
+        "SAM": f"Borrows when the concurrent {_quantity(ep)} is close to the external one; δ sets how close.",
+        "PS_SAM": "Re-weights the external controls on the covariates, then works like SAM.",
+        "TEST_THEN_POOL": "All or nothing: pools all external controls unless a test finds a difference.",
+        "PSCL": "Borrows where current-trial patients and the external ones overlap on the covariates.",
+        "RMAP": (f"Meta-analysis of {'the external study' if n_h == 1 else f'the {n_h} external studies'}; a vague "
+                 f"part takes weight when the concurrent controls disagree."),
+        "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
+        "PP_FIXED": "Counts a fixed share a0 of the external data.",
+        "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
+        "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
+        "ADJ_REG": "Regression on the covariates with the external controls included.",
+    }
+    return lines.get(method_id) or METHOD_INFO.get(method_id, {}).get("how", "")
+
+
+def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, str | None]:
+    """{'does', 'set', 'note'} for the plan card, each short: what the method does, the value to pre-specify as a tag
+    (None: nothing to set) and the one thing most likely to surprise (None: nothing to add). `value` is the analyst's
+    current value of the method's one choice (ANALYST_CHOICES), if it has one."""
+    ep = dataset["endpoint"]["type"]
+    n_c = _arm(dataset).get("n")
+    shown = _fmt(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    s = note = None
+    if method_id == "NPP":
+        share = npp_share_when_rates_match(dataset)
+        if share:
+            note = f"Never borrows all: on average about {share[0]} of {share[1]} even when the rates match."
+        elif ep == "continuous":
+            note = "Never borrows all, even when the means match."
+    elif method_id in ("SAM", "PS_SAM"):
+        s = f"δ = {shown}" if shown else "δ: method default"
+        note = ("Not monotone in δ: try two or three values." if method_id == "SAM" else
+                "Drops external controls with a propensity score outside 0.1–0.9; its page shows how many.")
+    elif method_id == "TEST_THEN_POOL":
+        s = "test at 5%"
+        try:
+            rng = ttp_pooling_range(dataset)
+        except ArithmeticError:
+            rng = None
+        if rng and ep == "binary":
+            note = f"Pools all of them if {rng[0]}–{rng[1]} of the {n_c} concurrent controls have the outcome."
+        elif rng:
+            a, b = _fmt_range(rng[0], rng[1])
+            note = f"Pools all of them if the concurrent control mean is between about {a} and {b}."
+    elif method_id == "PSCL":
+        s = f"up to {shown} patients" if shown else "amount to set"
+        note = "Ignores differences in outcome: try two or three amounts."
+    elif method_id == "PP_FIXED":
+        s = f"a0 = {shown}" if shown else "a0 to set"
+        note = "Ignores conflict; take a0 from the protocol."
+    elif method_id == "RMAP" and len(dataset.get("historical") or []) >= 2:
+        note = "Borrows less the more the external studies differ."
+    elif method_id == "SURV_EXNEX":
+        note = "Early and late follow-up can borrow different amounts."
+    if note is None:
+        note = caution(method_id, dataset)
+    return {"does": does_line(method_id, dataset), "set": s, "note": note}
+
+
+def field_label(method_id: str, param: str, endpoint: str) -> str:
+    """The label of an analyst value's field."""
+    if param == "delta":
+        return f"δ, clinically significant difference in the {_quantity(endpoint)}"
+    return {"a0": "a0, the share of the external data counted",
+            "total_borrow": "Patients' worth to borrow at most"}.get(param, param)
+
+
+# ---------------------------------------------------------------------------------------------- analyst values
+def value_hint(method_id: str, param: str, dataset: dict) -> str:
+    endpoint = dataset["endpoint"]["type"]
+    name = dataset["endpoint"].get("name", "outcome")
+    n_hist = sum(h.get("n") or 0 for h in dataset.get("historical") or [])
+    n_c = (dataset.get("current") or {}).get("control", {}).get("n")
+    if param == "a0":
+        return f"0 = ignore the external data, 1 = count it fully ({n_hist} external controls)." if n_hist else \
+            "0 = ignore the external data, 1 = count it fully."
+    if param == "delta":
+        if endpoint == "binary":
+            return ("δ: the smallest gap between the concurrent control rate and the external rate that you would call "
+                    "clinically important (0.10 = 10 points). Not a non-inferiority margin.")
+        return (f"δ: the smallest gap between the concurrent control mean and the external mean that you would call clinically "
+                f"important, in units of {name}. Not a non-inferiority margin.")
+    if param == "total_borrow":
+        return (f"How many external patients' worth of information to borrow at most (the current control arm has {n_c})."
+                if n_c else "How many external patients' worth of information to borrow at most.")
+    return ""
+
+
+def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str | None:
+    """A live reading of the chosen value, e.g. a0 = 0.17 -> 'about 51 of the 300 external controls'."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    n_hist = sum(h.get("n") or 0 for h in dataset.get("historical") or [])
+    if param == "a0" and n_hist and 0 <= value <= 1:
+        return f"counts about {round(value * n_hist)} of the {n_hist} external controls"
+    if param == "delta" and value > 0:
+        try:
+            return delta_reading(method_id, value, dataset)
+        except ArithmeticError:
+            return None
+    return None
+
+
+def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
+    """One short line under the SAM / PS-SAM delta field. SAM: where the weight on the history stays above one half
+    (sam_weight_reading), as exact event counts for a binary endpoint. PS-SAM's historical value comes from the
+    re-weighted external controls, known only after the run, so the line only says the rule is SAM's. The weight at an
+    exact match and the approximations are in the 'How SAM uses delta' block."""
+    ep = dataset["endpoint"]["type"]
+    binary = ep == "binary"
+    if binary and value > 1:
+        return None
+    head = f"{value * 100:.0f} points" if binary else None
+    body = None
+    if method_id == "SAM":
+        r = sam_weight_reading(dataset, value)
+        if r:
+            lo, hi = r[0], r[1]
+            n = int(_arm(dataset).get("n") or 0)
+            counts = _count_range(lo, hi, n) if binary else None
+            if counts:
+                body = f"borrows mostly if {counts[0]}–{counts[1]} of the {n} concurrent controls have the outcome."
+            elif binary:
+                body = f"borrows mostly if the concurrent control rate is between about {lo:.1%} and {hi:.1%}."
+            else:
+                x, y = _fmt_range(lo, hi)
+                body = f"borrows mostly if the concurrent control mean is between about {x} and {y}."
+    elif method_id == "PS_SAM":
+        body = f"works like SAM around the re-weighted external {'rate' if binary else 'mean'}."
+    if body is None:
+        return head
+    if head:
+        return f"{head}: {body}" if method_id == "SAM" else f"{head}; {body}"
+    return body[0].upper() + body[1:]
+
+
+def analyst_values(plan: dict, dataset: dict) -> dict[str, dict[str, Any]]:
+    """method_id -> {param, value, label, hint}: the values an analyst must choose, prefilled with the platform's example
+    value from the compare-all plan (screening.ANALYST_CHOICES)."""
+    out = {}
+    for c in plan.get("configurations", []):
+        mid = c["method_id"]
+        if mid in ANALYST_CHOICES and mid not in out:
+            param, label = ANALYST_CHOICES[mid]
+            if param == "delta":        # the register calls it a clinical margin; on the page it is SAM's own term
+                label = field_label(mid, param, dataset["endpoint"]["type"])
+            out[mid] = {"param": param, "value": (c.get("params") or {}).get(param), "label": label,
+                        "hint": value_hint(mid, param, dataset)}
+    return out
+
+
+def initial_values(plan: dict, dataset: dict) -> tuple[dict[str, dict], dict[str, str]]:
+    """The analyst's values as the page starts them: method_id -> {param: value}, and where each came from: 'example'
+    (the platform's example value) or 'unset' (value None: the plan leaves it to the method's default, e.g. continuous
+    PS-SAM's clinically significant difference). An unset value keeps its field, so the analyst can still enter the
+    protocol's value."""
+    vals, src = {}, {}
+    for mid, v in analyst_values(plan, dataset).items():
+        vals[mid] = {v["param"]: v["value"]}
+        src[mid] = "unset" if v["value"] is None else "example"
+    return vals, src
+
+
+def value_source_note(source: str | None, method_id: str, endpoint: str | None) -> str:
+    """The line under a value's field: who set the value the next run uses."""
+    if source == "yours":
+        return "your value"
+    if source == "unset":
+        detail = UNSET_DEFAULTS.get((method_id, endpoint))
+        return "not set: the method's default applies" + (f" ({detail})" if detail else "") + "; enter a value to set your own"
+    return "prefilled example: set your own"
+
+
+def check_value(method_id: str, param: str, value: Any, register: MethodRegister, endpoint: str) -> str | None:
+    """None when the register accepts the value, else the problem in one sentence."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return "Enter a value."
+    try:
+        register.validate_params(method_id, {param: value}, endpoint)
+    except Exception as e:  # the register's schema message
+        return str(e).split("\n")[0][:200]
+    return None
+
+
+# ---------------------------------------------------------------------------------------------- run options
+def run_options(available: list[str], selected: list[str], values: dict[str, dict], decision_probability: float) -> dict:
+    """compare-all screen options for one run: every available non-anchor method that is not selected is excluded;
+    the analyst's values become overrides (an unset value, None, is left to the method's default); the decision cut-off
+    is the analyst's."""
+    exclude = [m for m in available if m not in ANCHORS and m not in selected]
+    given = {m: {k: x for k, x in (v or {}).items() if x is not None} for m, v in values.items() if m in selected}
+    overrides = {m: v for m, v in given.items() if v}
+    return {"exclude": exclude, "overrides": overrides, "decision_probability": float(decision_probability)}
+
+
+def run_signature(selected: list[str], values: dict[str, dict], decision_probability: float, mode: str | None,
+                  alpha: float | None = None) -> str:
+    """Identifies what a run was asked for, so the page can say when the results are out of date."""
+    return json.dumps({"sel": sorted(selected), "val": {m: values.get(m) for m in sorted(selected) if values.get(m)},
+                       "p": round(float(decision_probability), 6), "alpha": None if alpha is None else round(float(alpha), 6),
+                       "mode": mode}, sort_keys=True, default=str)
+
+
+# ---------------------------------------------------------------------------------------------- read-out
+def _norm_cdf(z: float) -> float:
+    return 0.5 * (1 + math.erf(z / math.sqrt(2)))
+
+
+def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | None]:
+    """One-sided p-value of a frequentist result for the plan's decision rule: the engine's own test when it reports
+    one, else computed from the estimate and its standard error (Wald). (p, how) or (None, None)."""
+    for d in result.get("frequentist_decisions") or []:
+        if d.get("p_value") is not None:
+            return float(d["p_value"]), d.get("test") or "engine test"
+    if not rule:
+        return None, None
+    est = (result.get("estimates") or {}).get(rule.get("quantity")) or {}
+    point = est.get("estimate", est.get("mean"))
+    se = est.get("se")
+    if point is None or not se or se <= 0:
+        return None, None
+    z = (float(point) - float(rule.get("threshold", 0))) / float(se)
+    p = 1 - _norm_cdf(z) if rule.get("direction") == "greater" else _norm_cdf(z)
+    return p, "one-sided Wald test from the estimate and its standard error"
+
+
+def frequentist_level(alpha: float | None, cut: float | None) -> float | None:
+    """The one-sided level frequentist methods are judged at: the analyst's own `alpha`, else 1 - the Bayesian cut-off.
+    The verdicts and every line that states the rule use this, so the two cannot disagree."""
+    if alpha is not None:
+        return float(alpha)
+    return None if cut is None else 1 - float(cut)
+
+
+def verdicts(rows: list[dict], results: list[dict], plan: dict, alpha: float | None = None) -> list[dict]:
+    """Per executed configuration: does it meet the decision rule? Bayesian: P(benefit) above the plan's cut-off.
+    Frequentist: one-sided p below `alpha`, the analyst's own level (1 - cut-off when not given). Numbers copied from the
+    engine results (p computed when the engine gives an estimate and SE but no test)."""
+    rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
+    cut = rule.get("probability") if rule else None
+    level = frequentist_level(alpha, cut)
+    by_id = {r["config_id"]: r for r in results}
+    out = []
+    for row in rows:
+        v = {"config_id": row["config_id"], "method_id": row["method_id"], "status": row["status"], "kind": None,
+             "value": None, "meets": None, "how": None}
+        if row["status"] == "ok" and cut is not None:
+            if row.get("decision_probability") is not None:
+                v.update(kind="probability", value=float(row["decision_probability"]),
+                         meets=float(row["decision_probability"]) > cut)
+            else:
+                p, how = frequentist_p(by_id.get(row["config_id"], {}), rule)
+                if p is not None and level is not None:
+                    v.update(kind="p_value", value=p, meets=p < level, how=how)
+        out.append(v)
+    return out
+
+
+def readout(rows: list[dict], verdict_rows: list[dict], plan: dict, register: MethodRegister | None = None) -> dict:
+    """The headline of a comparison: how many methods meet the rule, which ones, and where the two anchors stand."""
+    rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
+    base = [v for v, r in zip(verdict_rows, rows) if not r.get("base_config_id")]
+    judged = [v for v in base if v["meets"] is not None]
+    meeting = [v for v in judged if v["meets"]]
+    anchors = {v["method_id"]: v for v in base if v["method_id"] in ANCHORS}
+    names = [method_name(v["method_id"], register) for v in meeting if v["method_id"] not in ANCHORS]
+    failed = [v for v in base if v["status"] != "ok"]
+    if not judged:
+        headline = "No configuration could be judged against the decision rule."
+    elif not meeting:
+        headline = f"None of the {len(judged)} methods meets the decision rule."
+    else:
+        headline = f"{len(meeting)} of {len(judged)} methods meet the decision rule"
+        headline += (": " + ", ".join(names) + "." if names else ".")
+    nb = anchors.get("NO_BORROW")
+    anchor_line = None
+    if nb and nb["meets"] is not None:
+        anchor_line = ("Without borrowing the trial already meets the rule." if nb["meets"]
+                       else "Without borrowing the trial does not meet the rule.")
+    return {"headline": headline, "anchor_line": anchor_line, "n_judged": len(judged), "n_meeting": len(meeting),
+            "failed": [v["config_id"] for v in failed], "cut": rule.get("probability") if rule else None}
+
+
+def rule_text(plan: dict, dataset: dict) -> str:
+    """The decision rule in words, e.g. 'P(treatment response rate higher than control) > 0.975'."""
+    rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
+    if not rule:
+        return "no decision rule"
+    endpoint = dataset["endpoint"]["type"]
+    better = "higher" if rule.get("direction") == "greater" else "lower"
+    name = str(dataset["endpoint"].get("name") or "").strip()
+    what = {"binary": f"rate of {name}" if name else "response rate", "continuous": "mean",
+            "survival": "restricted mean survival time"}.get(endpoint, "outcome")
+    return f"P(treatment {what} {better} than control) > {rule['probability']:g}"
+
+
+# ---------------------------------------------------------------------------------------------- outcome direction
+# Whether a higher or a lower value is better is decided by a model from what the outcome is (its name, the disease, the
+# file and column names), never from the data's results: the direction sets which side the decision rule tests, so it must
+# not depend on which arm looks better. The analyst sees the answer and its reason and can turn it round.
+DIRECTION_INSTRUCTIONS = """You decide, for one outcome of a two-arm clinical trial, which way is better for the patient, so
+that the analysis tests the right side. "higher_is_better" means a larger value of the compared quantity is good for the
+patient; "lower_is_better" means a smaller value is.
+
+- Binary outcome: the compared quantity is the proportion of patients whose outcome is recorded as 1 (yes). A response,
+  remission, cure, success or responder definition (for example ASAS20, ACR20, PASI 75) is higher_is_better. Death, an
+  adverse event, relapse, infection, hospitalisation, treatment failure or any other harm is lower_is_better.
+- Continuous outcome: the compared quantity is the mean of the measured value. Use what the scale measures in the named
+  disease: a symptom, disease-activity or severity score where a higher score means worse disease (for example CDAI in
+  Crohn's disease, PASI, HAM-D, pain on a visual analogue scale, HbA1c in diabetes, viral load, systolic blood pressure in
+  hypertension) is lower_is_better; a function, capacity or quality-of-life measure (for example FEV1, 6-minute walk
+  distance, SF-36, haemoglobin in anaemia) is higher_is_better. A change from baseline keeps the direction of the scale.
+- Time to event: the compared quantity is the time until the event. When the event is harmful (death, progression,
+  relapse, a cardiovascular event) a longer time is better: higher_is_better. When the event is wanted (healing, response,
+  recovery, discharge) a shorter time is better: lower_is_better.
+
+Decide only from what the outcome is and the disease. You are shown no results, and the direction must never depend on
+which arm looks better. Answer "unsure" when the name does not tell which way is better, for example a generic name such as
+"outcome", "score" or "value", an abbreviation you do not know, or a measure whose good direction depends on a disease that
+is not given; then write in `question` the one short question to ask the analyst, and leave it empty otherwise. Write
+`compared` as what the analysis compares, in plain words (for example "the proportion of patients with an ASAS20
+response"), and `reason` in one or two plain sentences."""
+
+DIRECTION_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["direction", "compared", "reason", "question"],
+    "properties": {
+        "direction": {"enum": ["higher_is_better", "lower_is_better", "unsure"]},
+        "compared": {"type": "string", "description": "what the analysis compares, in plain words"},
+        "reason": {"type": "string", "description": "one or two plain sentences"},
+        "question": {"type": "string", "description": "when unsure, the one question to ask the analyst; otherwise empty"},
+    },
+}
+
+_COMPARED = {"binary": "the proportion of patients whose outcome below is recorded as 1 (yes)",
+             "continuous": "the mean of the outcome below",
+             "survival": "the time until the event below (patients without it are censored)"}
+
+
+def direction_context(*, endpoint: str, outcome_name: str, disease: str | None = None, file_name: str | None = None,
+                      other_columns: list[str] | None = None, time_unit: str | None = None) -> dict[str, Any]:
+    """What the model may read to decide the direction: what the outcome is, never any result of the trial."""
+    ctx: dict[str, Any] = {"endpoint_type": endpoint, "the_analysis_compares": _COMPARED[endpoint],
+                           "outcome": str(outcome_name or "").strip(),
+                           "disease_or_condition": str(disease or "").strip() or "(not given)"}
+    if file_name:
+        ctx["file_name"] = file_name
+    if other_columns:
+        ctx["other_columns_in_the_table"] = [str(c) for c in other_columns][:40]
+    if endpoint == "survival" and time_unit:
+        ctx["time_unit"] = time_unit
+    return ctx
+
+
+# whole endpoint names whose event is plainly adverse; anything else (a longer name, a condition, a good event) goes to the
+# model. Bare 'progression' is not here: it can be progression of labour, a good event.
+_ADVERSE_EVENTS = frozenset((
+    "death", "death from any cause", "all cause death", "all cause mortality", "mortality", "disease progression",
+    "progression or death", "disease progression or death", "death or progression", "relapse", "first relapse", "relapse or death",
+    "recurrence", "first recurrence", "disease recurrence", "recurrence or death", "treatment failure", "metastasis",
+    "distant metastasis"))
+_ADVERSE_SURVIVAL = frozenset((
+    "survival", "overall survival", "progression free survival", "event free survival", "disease free survival",
+    "relapse free survival", "recurrence free survival", "metastasis free survival", "distant metastasis free survival"))
+# an abbreviation alone can mean something else (TTP is also time to pregnancy): it counts only in brackets after a full name
+_ADVERSE_ABBREVIATIONS = frozenset(("os", "pfs", "efs", "dfs", "rfs", "mfs", "ttp"))
+
+
+def _plain_adverse(phrase: str) -> bool:
+    phrase = phrase.strip()
+    if phrase in _ADVERSE_SURVIVAL or phrase in _ADVERSE_EVENTS:
+        return True
+    for lead in ("time to ", "time until "):
+        if phrase.startswith(lead):
+            return phrase[len(lead):].strip() in _ADVERSE_EVENTS
+    return False
+
+
+def survival_direction_by_rule(outcome_name: str | None) -> dict[str, str] | None:
+    """Time to a plainly adverse event (death, progression, relapse, recurrence, treatment failure, or an overall / '...-free'
+    survival endpoint): a longer time is better, set by rule without a model call. Only a whole name from the list counts,
+    with an optional bracket that is itself on the list or a usual abbreviation ('death (overall survival)', 'overall
+    survival (OS)'); a bare abbreviation, a longer name ('time to clinical stabilization in acute heart failure'), a good
+    event or anything unclear is left to the model."""
+    name = " ".join(re.sub(r"[-\u2010-\u2015]", " ", str(outcome_name or "")).lower().split()).rstrip(".").strip()
+    m = re.fullmatch(r"([^()]+?)\s*(?:\(([^()]+)\))?", name)
+    bracket = None if m is None or m.group(2) is None else m.group(2).strip()
+    if not m or not _plain_adverse(m.group(1)) or (bracket is not None and not (_plain_adverse(bracket)
+                                                                               or bracket in _ADVERSE_ABBREVIATIONS)):
+        return None
+    return {"by": "rule", "direction": "higher_is_better",
+            "reason": f"the event behind '{m.group(1).strip()}' is adverse, so a longer time to it is better."}
+
+
+def check_direction_reply(data: Any) -> dict[str, str]:
+    """The model's answer in a fixed shape: an answer without a clear direction, or 'unsure' without a question, counts as
+    unsure, so the analyst is asked."""
+    if not isinstance(data, dict):
+        return {"direction": "unsure", "compared": "", "reason": "",
+                "question": "Is a higher or a lower value of this outcome better for the patient?"}
+    out = {k: " ".join(str(data.get(k) or "").split())[:600] for k in ("direction", "compared", "reason", "question")}
+    if out["direction"] not in ("higher_is_better", "lower_is_better"):
+        out["direction"] = "unsure"
+        out["question"] = out["question"] or "Is a higher or a lower value of this outcome better for the patient?"
+    else:
+        out["question"] = ""
+    return out
+
+
+def direction_words(direction: str) -> str:
+    return "higher is better" if direction == "higher_is_better" else "lower is better"
+
+
+# ---------------------------------------------------------------------------------------------- assistant
+ASSISTANT_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["reply", "actions"],
+    "properties": {
+        "reply": {"type": "string", "description": "Answer to the analyst, short Markdown. A number from the results is "
+                                                   "written as {{path}}; never type it."},
+        "actions": {
+            "type": "array",
+            "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["type", "method_ids", "method_id", "param", "value", "label"],
+                "properties": {
+                    "type": {"type": "string", "enum": ["select_methods", "open_method", "set_value", "show_comparison"]},
+                    "method_ids": {"type": "array", "items": {"type": "string"}},
+                    "method_id": {"type": "string"},
+                    "param": {"type": "string"},
+                    "value": {"type": ["number", "null"]},
+                    "label": {"type": "string", "description": "Button text, at most 6 words"},
+                },
+            },
+        },
+    },
+}
+
+ASSISTANT_INSTRUCTIONS = """You are the assistant inside a dashboard for borrowing external controls in a clinical trial.
+The analyst sees: their data, a list of methods on the left (some selected; two benchmarks, no borrowing and full
+pooling, always run), and the results of the last run. The analyst is a trial statistician who may not have used
+borrowing methods: explain a term the first time you use it.
+
+Answer the analyst's message in plain words, briefly (at most about 120 words), as a statistician colleague would.
+- Use only the context below. If something is not in it, say so.
+- Numbers from the results: write {{path}} (the path of the number in `results`, keys joined by '/', list items by their
+  config_id), never type them. The program fills them in. Numbers that are not results (a parameter value the analyst
+  may choose, a probability cut-off) may be typed.
+- Recommending methods: base it on the design of the data (endpoint, number of external studies, covariates, the
+  analyst's covariate answer), never on which method gives the more favourable result.
+- Asked which method to report: say that the primary analysis should be the one the analysis plan prespecified, with
+  its settings; if the context does not say which one that is, say so and ask. Do not pick a method because of its
+  result. You may describe what each method assumes and how the results differ.
+- When the context has `primary_analysis`, the analyst fixed it before the run, and the conclusion is the one in
+  `conclusion_by_rule` (the plan's rule table). Never say or imply anything that contradicts it: a sensitivity analysis
+  that meets the decision rule does not make the trial a success when the primary analysis does not; a failed check on
+  the primary analysis means "discuss before reporting". `checks` lists the six checks and their status.
+- A value marked "prefilled example" was not chosen by the analyst: say so when it matters (a clinically significant
+  difference δ, a fixed discount, a borrowing amount must come from the protocol). δ is a difference in the control
+  arm, not a non-inferiority margin.
+- Use the methods' names as the page shows them (`name`), not their ids.
+- You cannot run anything. Running needs the analyst to press Run. You may propose up to four actions as buttons:
+  select_methods (method_ids = the methods to select; the two benchmarks always run), open_method (method_id), set_value
+  (method_id, param, value: only for the values listed under `values_to_choose`), show_comparison.
+  Fill every field of an action; use "" or [] or null for the fields an action does not use.
+- If the question is about what a parameter does, use `parameter_guide`.
+"""
+
+
+def assistant_context(*, dataset: dict, question: dict | None, mode: str | None, methods: list[dict],
+                      values: dict[str, dict], decision_rule: str, guide: list[dict] | None,
+                      facts: dict | None, history: list[dict]) -> dict:
+    """What the assistant reads: compact and free of patient-level data."""
+    cur = dataset.get("current") or {}
+    return {
+        "data": {"endpoint": dataset["endpoint"], "current_trial": cur,
+                 "historical_studies": [{k: h.get(k) for k in ("study_id", "n", "x", "mean", "sd") if k in h}
+                                        for h in dataset.get("historical") or []],
+                 "covariates": (question or {}).get("covariates"), "covariate_balance": (question or {}).get("why"),
+                 "covariate_answer": mode},
+        "decision_rule": decision_rule,
+        "methods": methods,
+        "values_to_choose": values,
+        "parameter_guide": guide or [],
+        "results": facts,
+        "conversation": history[-8:],
+    }
+
+
+def check_actions(actions: list[dict], available: list[str], values: dict[str, dict]) -> list[dict]:
+    """Keep the actions the page can apply: known methods, and set_value only for a value the analyst chooses."""
+    ok = []
+    for a in actions or []:
+        t = a.get("type")
+        if t == "select_methods":
+            ids = [m for m in a.get("method_ids") or [] if m in available and m not in ANCHORS]
+            if ids:
+                ok.append({"type": t, "method_ids": ids, "label": a.get("label") or "Select these methods"})
+        elif t == "open_method" and a.get("method_id") in available:
+            ok.append({"type": t, "method_id": a["method_id"], "label": a.get("label") or "Open"})
+        elif t == "set_value" and a.get("method_id") in values and a.get("param") == values[a["method_id"]]["param"] \
+                and isinstance(a.get("value"), (int, float)) and not isinstance(a.get("value"), bool):
+            ok.append({"type": t, "method_id": a["method_id"], "param": a["param"], "value": a["value"],
+                       "label": a.get("label") or f"Set {a['param']} = {a['value']:g}"})
+        elif t == "show_comparison":
+            ok.append({"type": t, "label": a.get("label") or "Show the comparison"})
+    return ok[:4]
+
+
+def _as_number(token: str) -> float | None:
+    try:
+        return float(token.replace("−", "-").rstrip("%").strip())
+    except ValueError:
+        return None
+
+
+def render_reply(text: str, box, allowed_numbers: set[float] | None = None) -> dict:
+    """Fill the {{references}} of a reply from the results (agent.explain.render_explanation). A typed number is
+    accepted only when it is one the analyst chooses (a parameter value, the cut-off: `allowed_numbers`); any other typed
+    number, an unknown reference or a number placed next to another method is listed as unverified. Without results the
+    text is returned as written. Returns {'text', 'verified', 'unverified'}."""
+    if box is None:
+        return {"text": text, "verified": None, "unverified": []}
+    from ..agent.explain import render_explanation
+    study_ids = tuple(h.get("study_id") for h in box.dataset.get("historical") or [] if h.get("study_id"))
+    out = render_explanation(text, box.quotable(), box._configs(), identifiers=study_ids)
+    allowed = {round(x, 9) for x in (allowed_numbers or set())}
+    problems = [p for p in out["problems"]
+                if not (p["kind"] == "typed_number" and (n := _as_number(p["token"])) is not None
+                        and (round(n, 9) in allowed or round(n / 100, 9) in allowed and p["token"].endswith("%")))]
+    unverified = list(dict.fromkeys(p["token"] for p in problems))
+    return {"text": out["text"], "verified": not problems, "unverified": unverified}
+
+
+# ---------------------------------------------------------------------------------------------- cautions
+SERIOUS_WORDS = ("divergent", "r-hat", "rhat", "did not converge", "not converge", "failed", "unstable", "singular", "non-finite")
+
+
+def cautions(result: dict | None, row: dict | None = None) -> list[str]:
+    """Short warnings to show next to a method's verdict: too many external controls dropped for poor overlap, a
+    covariate still imbalanced after the adjustment, a clear conflict between the current controls and the prior the
+    method borrowed, and engine warnings about the fit itself (divergences, convergence). Informational engine notes are
+    not cautions (engine_notes lists them all)."""
+    out: list[str] = []
+    if not result or result.get("status") != "ok":
+        return out
+    b = result.get("borrowing") or {}
+    ps = b.get("ps_diagnostics") or {}
+    if ps:
+        thr = ps.get("thresholds") or {}
+        trim = ps.get("trimming") or {}
+        n_ext, n_trim = trim.get("n_external"), trim.get("n_trimmed", 0)
+        if n_ext and n_trim / n_ext > thr.get("trimmed_fraction", 0.2):
+            out.append(f"{n_trim} of {n_ext} external controls ({n_trim / n_ext:.0%}) were dropped for poor overlap.")
+        after = [(abs(x[k]), x.get("covariate"), k) for x in (ps.get("smd") or {}).get("rows", [])
+                 for k in ("after_weighting", "within_strata") if x.get(k) is not None]
+        worst = max(after, default=None)
+        if worst and worst[0] > thr.get("abs_smd", 0.1):
+            where = "after weighting" if worst[2] == "after_weighting" else "within the strata"
+            out.append(f"{worst[1]} is still imbalanced {where} (|SMD| {worst[0]:.2f}; limit {thr.get('abs_smd', 0.1):g}).")
+    p = (row or {}).get("prior_predictive_p")
+    if (row or {}).get("method_id") not in ("NO_BORROW", "FULL_POOL") and isinstance(p, (int, float)) and p < 0.05:
+        out.append(f"The current controls conflict with the prior this method borrowed (prior-predictive p = {p:.3f}).")
+    for w in result.get("warnings") or []:
+        text = str(w).strip()
+        if any(s in text.lower() for s in SERIOUS_WORDS) and text not in out:
+            out.append(text[:200])
+    return out
+
+
+def engine_notes(result: dict | None) -> list[str]:
+    """Every warning the engine attached to the result, as written."""
+    return [str(w).strip() for w in (result or {}).get("warnings") or [] if str(w).strip()]
+
+
+_EXTERNAL_WORDS = ((re.compile(r"\bHistorical\b"), "External"), (re.compile(r"\bhistorical\b"), "external"),
+                   (re.compile(r"\bThe history\b"), "The external data"), (re.compile(r"\bthe history\b"), "the external data"))
+
+
+def external_words(text):
+    """Text that the engines or the shared code wrote, in the Studio's words (Steve 2026-11-29: "external controls"
+    everywhere): 'historical' as a word becomes 'external' and 'the history' 'the external data'; package names such as
+    historicalborrow and keys such as historical_n stay. Display only: result files, R calls and the review table keep
+    the original words."""
+    if not isinstance(text, str) or not text:
+        return text
+    for rx, word in _EXTERNAL_WORDS:
+        text = rx.sub(word, text)
+    return text
+
+
+def weight_words(weight: dict | None) -> str | None:
+    """'SAM data-dependent weight 0.561' from a borrowing weight, or None when the method has no weight."""
+    from ..agent.explain import WEIGHT_LABELS
+    if not weight or weight.get("value") is None or weight.get("definition") in (None, "", "none"):
+        return None
+    label = WEIGHT_LABELS.get(weight["definition"], weight["definition"].replace("_", " "))
+    v = weight["value"]
+    return f"{label[:1].upper()}{label[1:]}: {v:.3g}" if isinstance(v, (int, float)) else f"{label}: {v}"
+
+
+# ---------------------------------------------------------------------------------------------- display of AI text
+def display_text(text: str, register: MethodRegister | None = None) -> str:
+    """Make a verified explanation readable on screen: method ids become the methods' names, and a bracketed definition
+    after a number ('(ELIR definition, effective control prior)') is kept at its first appearance only. Display only:
+    the check has already run on the text the agent submitted."""
+    import re
+    ids = "|".join(re.escape(m) for m in sorted(METHOD_INFO, key=len, reverse=True))
+    out = re.sub(rf"(?<![\w(-])({ids})(?![\w)-])", lambda m: METHOD_INFO[m.group(1)]["name"], text)   # one pass; "(PSCL)" stays
+    seen: set[str] = set()
+
+    def once(m):
+        key = m.group(0)
+        if key in seen:
+            return ""
+        seen.add(key)
+        return key
+
+    return re.sub(r" \((?:[^()]*definition[^()]*)\)", once, out)
+
+
+# ---------------------------------------------------------------------------------------------- comparison summary
+INTERVAL_KIND = {"equal_tailed_credible": "credible", "hpd_credible": "credible"}
+
+
+def interval_kind(summary: dict | None) -> str:
+    t = (summary or {}).get("interval_type") or ""
+    return INTERVAL_KIND.get(t, "credible" if "credible" in t else ("confidence" if t else ""))
+
+
+def favours(rule: dict | None) -> tuple[str, str]:
+    """(left, right) labels of an effect axis: which side favours the treatment under the decision rule."""
+    if rule and rule.get("direction") == "less":
+        return "favours treatment", "favours control"
+    return "favours control", "favours treatment"
+
+
+def summary_lines(rows: list[dict], verdict_rows: list[dict], plan: dict, results: list[dict],
+                  register: MethodRegister | None = None) -> dict:
+    """The top of a comparison: the range of effect estimates first (how much the conclusion moves with borrowing), then
+    which analyses meet the decision rule and how, then the cautions to check before reporting. Numbers are the engines'."""
+    base = [r for r in rows if not r.get("base_config_id") and r["status"] == "ok" and (r.get("effect") or {}).get("point") is not None]
+    by_cfg = {v["config_id"]: v for v in verdict_rows}
+    res = {r["config_id"]: r for r in results}
+    cont = bool(rows) and rows[0]["control_quantity"] in ("mean_control", "rmst_control")
+    from .views import _decimals  # local: views imports plotly
+
+    def fmt(x, width=None):
+        d = _decimals(width) if cont and width else 3
+        return f"{x:+.{d}f}"
+
+    out: dict[str, Any] = {"effect": None, "met": None, "cautions": []}
+    if base:
+        width = max((r["effect"].get("upper", 0) - r["effect"].get("lower", 0)) for r in base) or None
+        nb = next((r for r in base if r["method_id"] == "NO_BORROW"), None)
+
+        def span(group, words):
+            if not group:
+                return ""
+            lo = min(group, key=lambda r: r["effect"]["point"]); hi = max(group, key=lambda r: r["effect"]["point"])
+            if lo is hi:
+                return f"{words}: {fmt(lo['effect']['point'], width)} ({method_name(lo['method_id'], register)})."
+            return (f"{words}: from {fmt(lo['effect']['point'], width)} ({method_name(lo['method_id'], register)}) to "
+                    f"{fmt(hi['effect']['point'], width)} ({method_name(hi['method_id'], register)}).")
+
+        unadj = [r for r in base if adjustment_label(r["method_id"]) == "unadjusted"]
+        adj = [r for r in base if adjustment_label(r["method_id"]) != "unadjusted"]
+        if adj:
+            text = " ".join(x for x in (span(unadj, f"Treatment effect, {len(unadj)} unadjusted analyses"),
+                                        span(adj, f"{len(adj)} covariate-adjusted")) if x)
+        else:
+            text = span(base, f"Treatment effect across {len(base)} analyses")
+        if nb and nb["effect"].get("lower") is not None:
+            text += (f" Without borrowing: {fmt(nb['effect']['point'], width)}, 95% {interval_kind(nb['effect'])} interval "
+                     f"{fmt(nb['effect']['lower'], width)} to {fmt(nb['effect']['upper'], width)}.")
+        out["effect"] = text
+    met = []
+    for r in base:
+        v = by_cfg.get(r["config_id"]) or {}
+        if v.get("meets"):
+            how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else f"one-sided p {v['value']:.3f}"
+            concern = "; diagnostic concerns unresolved" if cautions(res.get(r["config_id"]), r) else ""
+            met.append(f"{method_name(r['method_id'], register)} ({how}{concern})")
+    judged = [r for r in base if (by_cfg.get(r["config_id"]) or {}).get("meets") is not None]
+    nb_v = next((by_cfg.get(r["config_id"]) for r in base if r["method_id"] == "NO_BORROW"), None)
+    if judged:
+        out["met"] = ("Decision rule met by " + ", ".join(met) if met else f"Decision rule met by none of the {len(judged)} analyses") \
+            + ("; without borrowing it is " + ("met." if nb_v and nb_v.get("meets") else "not met.") if nb_v and nb_v.get("meets") is not None else ".")
+    for r in base:
+        cs = cautions(res.get(r["config_id"]), r)
+        if cs:
+            out["cautions"].append({"method_id": r["method_id"], "name": method_name(r["method_id"], register), "items": cs})
+    return out
+
+
+
+def short_name(method_id: str, register: MethodRegister | None = None) -> str:
+    """The method's short label (PSCL, PS-SAM, NPP ...) for places where the full name would crowd the line."""
+    return METHOD_INFO.get(method_id, {}).get("short") or method_name(method_id, register)
+
+
+def results_header(rows: list[dict], verdict_rows: list[dict], results: list[dict],
+                   register: MethodRegister | None = None) -> dict:
+    """The top of a comparison, kept short: one sentence on the decision rule with and without borrowing, three number
+    tiles (no borrowing; the range across the borrowing methods; full pooling) and the cautions by short name. Every
+    number is the engines' (the same rows and verdicts as the table below)."""
+    base = [r for r in rows if not r.get("base_config_id") and r["status"] == "ok" and (r.get("effect") or {}).get("point") is not None]
+    by_cfg = {v["config_id"]: v for v in verdict_rows}
+    res = {r["config_id"]: r for r in results}
+    cont = bool(rows) and rows[0]["control_quantity"] in ("mean_control", "rmst_control")
+    from .views import _decimals  # local: views imports plotly
+    width = max(((r["effect"].get("upper") or 0) - (r["effect"].get("lower") or 0) for r in base), default=0) or None
+
+    def fmt(x):
+        d = _decimals(width) if cont and width else 3
+        return f"{x:+.{d}f}"
+
+    def verdict_words(v):
+        if not v or v.get("meets") is None:
+            return None
+        how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else f"one-sided p {v['value']:.3f}"
+        return f"{how}, {'met' if v['meets'] else 'not met'}"
+
+    nb = next((r for r in base if r["method_id"] == "NO_BORROW"), None)
+    fp = next((r for r in base if r["method_id"] == "FULL_POOL"), None)
+    nb_v = by_cfg.get(nb["config_id"]) if nb else None
+    fp_v = by_cfg.get(fp["config_id"]) if fp else None
+    borrowing = [r for r in base if r["method_id"] not in ANCHORS]
+    judged = [r for r in borrowing if (by_cfg.get(r["config_id"]) or {}).get("meets") is not None]
+    meeting = [r for r in judged if by_cfg[r["config_id"]]["meets"]]
+    k, m = len(meeting), len(judged)
+    nb_meets = (nb_v or {}).get("meets")
+    methods = "borrowing method" if m == 1 else "borrowing methods"
+    fp_meets = (fp_v or {}).get("meets")
+    # no borrowing either met the rule, did not (False), or could not be judged (None: failed or no verdict)
+    nb_words = {False: "without borrowing it is not met", None: "the no-borrowing analysis could not be judged"}
+    if m == 0 and nb_meets is None and fp_meets is None:
+        headline = "No analysis could be judged against the decision rule."
+    elif nb_meets:
+        headline = ("The decision rule is met without borrowing" + (
+            ("; the borrowing method meets it too." if m == 1 else f", and by all {m} borrowing methods.") if m and k == m else
+            f"; {k} of {m} {methods} {'meets' if k == 1 else 'meet'} it too." if m else "."))
+    elif k:
+        headline = f"{k} of {m} {methods} {'meets' if k == 1 else 'meet'} the decision rule; {nb_words[nb_meets]}."
+    elif fp_meets:
+        headline = "; ".join(["Only full pooling meets the decision rule"] + (["no borrowing method does"] if m else [])
+                             + [nb_words[nb_meets]]) + "."
+    elif nb_meets is False:
+        headline = ("No analysis meets the decision rule, with or without borrowing." if m else
+                    "Without borrowing the decision rule is not met; no borrowing method could be judged.")
+    else:
+        headline = (f"None of the {m} {methods} meets the decision rule; {nb_words[None]}." if m else
+                    f"No analysis meets the decision rule; {nb_words[None]}.")
+
+    tiles = []
+    if nb:
+        e = nb["effect"]
+        ci = (f"95% {'CrI' if interval_kind(e) == 'credible' else 'CI'} {fmt(e['lower'])} to {fmt(e['upper'])}"
+              if e.get("lower") is not None and e.get("upper") is not None else None)
+        tiles.append({"label": "No borrowing", "value": fmt(e["point"]),
+                      "sub": " · ".join(x for x in (ci, verdict_words(nb_v)) if x), "tone": "good" if nb_meets else "plain"})
+    if borrowing:
+        pts = [r["effect"]["point"] for r in borrowing]
+        value = fmt(min(pts)) if len(pts) == 1 else f"{fmt(min(pts))} to {fmt(max(pts))}"
+        names = ", ".join(short_name(r["method_id"], register) for r in meeting)
+        sub = (f"{k} of {m} {'meets' if k == 1 else 'meet'} the rule" + (f": {names}" if names else "")) if m else "not judged"
+        tiles.append({"label": f"{len(borrowing)} borrowing method{'s' if len(borrowing) != 1 else ''}", "value": value,
+                      "sub": sub, "tone": "good" if k else "plain"})
+    if fp:
+        tiles.append({"label": "Full pooling", "value": fmt(fp["effect"]["point"]),
+                      "sub": verdict_words(fp_v) or "", "tone": "plain"})
+    cauts = []
+    for r in base:
+        cs = cautions(res.get(r["config_id"]), r)
+        if cs:
+            cauts.append({"method_id": r["method_id"], "name": short_name(r["method_id"], register), "items": cs})
+    return {"headline": headline, "tiles": tiles, "cautions": cauts}
+
+# ---------------------------------------------------------------------------------------------- data check before borrowing
+# The page shown right after the data are loaded, before any method is chosen (professor, 2026-11-23: show how far the
+# history's outcome and covariates are from the current trial before borrowing, not after it). Covariates first, without
+# any outcome; then the outcome of the control arms only, never the treatment effect. Every number is worked out here from
+# the dataset, so the tests check them against hand computations.
+Z95 = 1.959963984540054
+SMD_FLAG, SMD_MARK = SMD_NEGLIGIBLE, SMD_SUBSTANTIAL     # |SMD| worth a look (0.1), and substantial (0.25)
+VR_LOW, VR_HIGH = 0.5, 2.0       # variance ratios outside this range: the spreads differ (Rubin 2001; Austin 2009)
+SAME_RMST = 0.005                # RMSTs closer than half a percent of t* count as about the same (any time unit)
+
+
+def wilson(x: float, n: float, z: float = Z95) -> tuple[float, float]:
+    """Wilson score interval for x of n (the intervals of the Studio's data plots)."""
+    if not n:
+        return (math.nan, math.nan)
+    p = x / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (max(0.0, c - h), min(1.0, c + h))
+
+
+def newcombe_difference(x1: float, n1: float, x2: float, n2: float, z: float = Z95) -> tuple[float, float, float]:
+    """p1 - p2 for two independent proportions with Newcombe's hybrid score interval (Newcombe 1998, Stat Med 17:873,
+    method 10), built from the two Wilson intervals."""
+    p1, p2 = x1 / n1, x2 / n2
+    l1, u1 = wilson(x1, n1, z)
+    l2, u2 = wilson(x2, n2, z)
+    d = p1 - p2
+    return d, d - math.sqrt((p1 - l1) ** 2 + (u2 - p2) ** 2), d + math.sqrt((u1 - p1) ** 2 + (p2 - l2) ** 2)
+
+
+def pwe_hazard_ratio(events_h: list, exposure_h: list, events_c: list, exposure_c: list,
+                     z: float = Z95) -> tuple[float, float, float] | None:
+    """Hazard ratio of group h to group c in a piecewise-exponential model with a free hazard in each interval and one
+    common ratio: the maximum-likelihood estimate and a Wald interval on the log scale. Given an interval's total events
+    d_k, group h's events are Binomial(d_k, psi T_hk / (psi T_hk + T_ck)), whose likelihood has the same maximum as the
+    full Poisson likelihood. Intervals in which either group has no follow-up carry no information and are left out.
+    None when either group has no events in the intervals both were followed in."""
+    rows = [(float(dh), float(th), float(dc), float(tc)) for dh, th, dc, tc in zip(events_h, exposure_h, events_c, exposure_c)
+            if th and tc and th > 0 and tc > 0]
+    dh_sum, dc_sum = sum(r[0] for r in rows), sum(r[2] for r in rows)
+    if not rows or dh_sum <= 0 or dc_sum <= 0:
+        return None
+    # the crude ratio to start, on the log scale (tiny exposures would overflow a rate)
+    b = (math.log(dh_sum) - math.log(sum(r[1] for r in rows))) - (math.log(dc_sum) - math.log(sum(r[3] for r in rows)))
+
+    def score_info(beta):
+        u, i = dh_sum, 0.0
+        for dh, th, dc, tc in rows:
+            q = _logistic(beta + math.log(th) - math.log(tc))     # psi T_h / (psi T_h + T_c), without overflow
+            u -= (dh + dc) * q
+            i += (dh + dc) * q * (1 - q)
+        return u, i
+
+    for _ in range(200):          # the log-likelihood is concave in beta; steps capped at 1 on the log scale
+        u, i = score_info(b)
+        if i <= 0:
+            return None
+        step = max(-1.0, min(1.0, u / i))
+        b += step
+        if abs(step) < 1e-12:
+            break
+    u, i = score_info(b)
+    if i <= 0 or not math.isfinite(b) or not math.isfinite(i):
+        return None
+    se = 1 / math.sqrt(i)
+
+    def exp(x):                   # a very wide interval ends at infinity instead of overflowing
+        return math.exp(x) if x < 700 else math.inf
+    return exp(b), exp(b - z * se), exp(b + z * se)
+
+
+def _ratio(x: float) -> str:
+    return "∞" if math.isinf(x) else f"{x:.2f}"
+
+
+def _pct(p: float) -> str:
+    return f"{100 * p:.1f}%"
+
+
+def _pts(d: float, signed: bool = True) -> str:
+    v = 100 * d
+    if not signed or round(v, 1) == 0:
+        return f"{abs(v):.1f}"
+    return f"{v:+.1f}"
+
+
+def _num_dec(v: float, width: float) -> str:
+    from .views import _decimals  # local: views imports plotly
+    return f"{v:.{_decimals(width)}f}"
+
+
+def _did(hist_higher: bool, higher_is_better: bool) -> str:
+    return "better" if hist_higher == higher_is_better else "worse"
+
+
+def _survival_groups(dataset: dict) -> tuple[dict, list[dict], dict]:
+    """(current control, external studies, pooled history) as interval events and exposure."""
+    cc = _arm(dataset)
+    hs = [h for h in dataset.get("historical") or [] if h.get("interval_events") is not None]
+    k = len(dataset["endpoint"].get("time_breaks") or []) - 1
+    pooled = {"interval_events": [sum(h["interval_events"][j] for h in hs) for j in range(k)],
+              "interval_exposure": [sum(h["interval_exposure"][j] for h in hs) for j in range(k)],
+              "n": sum(h["n"] for h in hs) if hs and all(h.get("n") for h in hs) else None}
+    return cc, hs, pooled
+
+
+def _rmst(obj: dict, breaks: list[float], t: float) -> float | None:
+    """Restricted mean survival up to t of the piecewise-exponential model fitted to one group's interval counts (hazard =
+    events / exposure); None when the group was not followed in an interval that starts before t."""
+    from ..survival import pwe_rmst
+    hz = []
+    for j, (r, e) in enumerate(zip(obj["interval_events"], obj["interval_exposure"])):
+        if breaks[j] >= t:
+            hz.append(0.0)
+        elif not e or e <= 0:
+            return None
+        else:
+            hz.append(r / e)
+    return pwe_rmst(t, hz, breaks)
+
+
+def survival_curve(obj: dict, breaks: list[float], until: float | None = None, steps: int = 12) -> tuple[list, list]:
+    """S(t) of the piecewise-exponential model fitted to one group's interval counts (hazard = events / exposure in each
+    interval), up to `until` or the end of the last interval with follow-up."""
+    xs, ys, cum = [0.0], [1.0], 0.0
+    for j, (r, e) in enumerate(zip(obj["interval_events"], obj["interval_exposure"])):
+        a, b = float(breaks[j]), float(breaks[j + 1])
+        if not e or e <= 0:
+            break
+        if until is not None and a >= until:
+            break
+        lam = r / e
+        end = min(b, until) if until is not None else b
+        for i in range(1, steps + 1):
+            t = a + (end - a) * i / steps
+            xs.append(t)
+            ys.append(math.exp(-(cum + lam * (t - a))))
+        cum += lam * (end - a)
+    return xs, ys
+
+
+def outcome_check(dataset: dict) -> dict | None:
+    """How the outcome of the external controls compares with the current control arm, before any borrowing: a
+    one-sentence headline, three tiles and short notes. Binary: rates with the Newcombe interval of the difference
+    (historical pooled minus current); continuous: means with a normal interval, the arm sds treated as known as the
+    engines do, the history pooled with precision weights as full pooling does; time to event: the hazard ratio of the
+    pooled history to the current control in the piecewise-exponential model on the dataset's intervals. None when the
+    data hold no external controls to compare."""
+    ep = dataset["endpoint"]
+    kind = ep["type"]
+    hib = ep.get("direction", "higher_is_better") == "higher_is_better"
+    name = (ep.get("name") or "the outcome").strip()
+    cc = _arm(dataset)
+    hs = dataset.get("historical") or []
+    n_c = cc.get("n")
+    if not hs or not n_c:
+        return None
+    k = len(hs)
+    studies = "1 study" if k == 1 else f"{k} studies pooled"
+    out: dict[str, Any] = {"endpoint": kind, "n_control": n_c, "studies": k}
+    notes: list[str] = []
+    if kind == "binary":
+        xs = [(h.get("x"), h.get("n")) for h in hs]
+        if any(x is None or not n for x, n in xs):
+            return None
+        X, N = sum(x for x, _ in xs), sum(n for _, n in xs)
+        x_c = cc["x"]
+        p_c, p_h = x_c / n_c, X / N
+        d, lo, hi = newcombe_difference(X, N, x_c, n_c)
+        same = X * n_c == x_c * N
+        out.update(rate_control=p_c, rate_history=p_h, difference=d, lower=lo, upper=hi,
+                   better=None if same else ("historical" if (p_h > p_c) == hib else "yours"))
+        headline = (f"The external controls had the same rate as the concurrent controls ({_pct(p_c)})." if same else
+                    f"The external controls did {_did(p_h > p_c, hib)} than the concurrent controls by {_pts(d, False)} percentage points.")
+        tiles = [{"label": "Concurrent controls", "value": _pct(p_c), "sub": f"{x_c} of {n_c} with {name}", "tone": "plain"},
+                 {"label": "External controls", "value": _pct(p_h), "sub": f"{X} of {N} · {studies}", "tone": "plain"},
+                 {"label": "Difference, external − concurrent", "value": f"{_pts(d)} points",
+                  "sub": f"95% CI {_pts(lo)} to {_pts(hi)} (Newcombe)", "tone": "plain", "hide": True}]
+        includes = lo <= 0 <= hi
+        toward = f"toward the external {_pct(p_h)}"
+        what = "rate"
+    elif kind == "continuous":
+        rows = [(h.get("mean"), h.get("sd"), h.get("n")) for h in hs]
+        if any(m is None or not sd or not n for m, sd, n in rows) or not cc.get("sd"):
+            return None
+        pooled = _hist_normal(dataset)
+        if pooled is None:
+            return None
+        m_h, se_h = pooled
+        m_c, sd_c = cc["mean"], cc["sd"]
+        N = sum(n for _, _, n in rows)
+        se = math.hypot(se_h, sd_c / math.sqrt(n_c))      # no squares: a huge sd would overflow
+        d = m_h - m_c
+        lo, hi = d - Z95 * se, d + Z95 * se
+        if not all(math.isfinite(v) for v in (d, lo, hi)):
+            return None
+        w = hi - lo
+        same = abs(d) < 0.005 * w           # unit-free, and the shown precision (about 3 digits of w) resolves anything larger
+        out.update(mean_control=m_c, mean_history=m_h, difference=d, lower=lo, upper=hi, se=se, in_sd=d / sd_c,
+                   better=None if same else ("historical" if (d > 0) == hib else "yours"))
+        sd_words = f"{abs(d) / sd_c:.2f} of the concurrent controls' SD"
+        headline = (f"The external controls had about the same mean as the concurrent controls ({_num_dec(m_c, w)})." if same else
+                    f"The external controls did {_did(d > 0, hib)} than the concurrent controls by {_num_dec(abs(d), w)} ({sd_words}).")
+        hsub = (f"mean of {N} · SD {_num_dec(rows[0][1], w)}" if k == 1 else f"mean of {N} · {k} studies, precision-weighted")
+        tiles = [{"label": "Concurrent controls", "value": _num_dec(m_c, w), "sub": f"mean of {n_c} · SD {_num_dec(sd_c, w)}", "tone": "plain"},
+                 {"label": "External controls", "value": _num_dec(m_h, w), "sub": hsub, "tone": "plain"},
+                 {"label": "Difference, external − concurrent", "value": ("+" if d > 0 else "") + _num_dec(d, w),
+                  "sub": f"95% CI {_num_dec(lo, w)} to {_num_dec(hi, w)} · {d / sd_c:+.2f} SD", "tone": "plain", "hide": True}]
+        includes = lo <= 0 <= hi
+        toward = f"toward the external {_num_dec(m_h, w)}"
+        what = "mean"
+    elif kind == "survival":
+        # The Studio's survival comparison is RMST up to t*: it decides "better / worse" and which way borrowing moves the
+        # control arm (with crossing hazards a common hazard ratio can point the other way). The hazard ratio is shown too.
+        from ..survival import default_t_star
+        breaks = ep.get("time_breaks") or []
+        cc_s, hs_s, pooled = _survival_groups(dataset)
+        if not hs_s or cc_s.get("interval_events") is None:
+            return None
+        unit = (ep.get("time_unit") or "").strip()
+        u = f" {unit}" if unit else ""
+        e_c, e_h = sum(cc_s["interval_events"]), sum(pooled["interval_events"])
+        hr = pwe_hazard_ratio(pooled["interval_events"], pooled["interval_exposure"], cc_s["interval_events"], cc_s["interval_exposure"])
+        try:
+            t_star = float(default_t_star(dataset)[0])
+        except (KeyError, TypeError, ValueError):
+            t_star = None
+        both = {k: [a + b for a, b in zip(cc_s[k], pooled[k])] for k in ("interval_events", "interval_exposure")}
+        rm_c, rm_h, rm_pool = ((_rmst(g, breaks, t_star) if t_star else None) for g in (cc_s, pooled, both))
+        from .views import _decimals  # local: views imports plotly
+        dec = _decimals(t_star) if t_star else 1          # about three significant digits of t*, in any time unit
+
+        def tm(x):
+            return f"{x:.{dec}f}{u}"
+        hist_n = f"{e_h} events in {pooled['n']}" if pooled["n"] else f"{e_h} events"
+        upto = f"RMST up to {t_star:.3g}{u}" if t_star else ""
+        tiles = [{"label": "Concurrent controls", "value": tm(rm_c) if rm_c is not None else f"{e_c} of {n_c}",
+                  "sub": f"{upto} · {e_c} events in {n_c}" if rm_c is not None else "had the event", "tone": "plain"},
+                 {"label": "External controls", "value": tm(rm_h) if rm_h is not None else hist_n,
+                  "sub": f"{upto} · {hist_n} · {studies}" if rm_h is not None else
+                  (f"{studies} · not followed up to {t_star:.3g}{u}" if t_star else studies), "tone": "plain"}]
+        if hr is None:
+            tiles.append({"label": "Hazard ratio, external / concurrent", "value": "—", "sub": "no events in one group", "tone": "plain"})
+        else:
+            tiles.append({"label": "Hazard ratio, external / concurrent", "value": _ratio(hr[0]),
+                          "sub": f"95% CI {_ratio(hr[1])} to {_ratio(hr[2])} · on the model's time intervals", "tone": "plain"})
+        out.update(events_control=e_c, events_history=e_h, breaks=breaks, t_star=t_star, rmst_control=rm_c, rmst_history=rm_h,
+                   rmst_full_pooling=rm_pool, hazard_ratio=hr[0] if hr else None, lower=hr[1] if hr else None,
+                   upper=hr[2] if hr else None)
+        if rm_c is not None and rm_h is not None:
+            d = rm_h - rm_c
+            same = abs(d) < SAME_RMST * t_star            # unit-free; the shown precision resolves anything larger
+            hist_better = (d > 0) == hib
+            headline = (f"The external controls had about the same RMST as the concurrent controls ({tm(rm_c)})." if same else
+                        f"The external controls did {'better' if hist_better else 'worse'} than the concurrent controls: RMST {tm(abs(d))} "
+                        f"{'longer' if d > 0 else 'shorter'}.")
+            if not same and hr is not None and abs(hr[0] - 1) > 1e-12 and (hr[0] < 1) != (d > 0):
+                notes.append("The hazards cross: the hazard ratio and the RMST point different ways.")
+        elif hr is not None:
+            # no RMST for the history up to t* (not followed that long): the hazard ratio is reported, without a verdict,
+            # because hazards that differ by interval can make it point the other way
+            same, hist_better = True, False
+            headline = (f"Hazard ratio {_ratio(hr[0])}, external / concurrent" +
+                        (f"; the external controls were not followed up to {t_star:.3g}{u}." if t_star else "."))
+        else:
+            same, hist_better = True, False
+            headline = "The two groups cannot be compared: one has no events in the intervals both were followed in."
+        out["better"] = None if same else ("historical" if hist_better else "yours")
+        # full pooling only: with hazards that differ by interval, partial borrowing can move the RMST the other way
+        if rm_c is not None and rm_pool is not None:
+            if abs(rm_pool - rm_c) < SAME_RMST * t_star:
+                notes.insert(0, f"Full pooling would hardly change the concurrent control RMST ({tm(rm_c)}).")
+            else:
+                up = rm_pool > rm_c
+                notes.insert(0, f"Full pooling would move the concurrent control RMST to {tm(rm_pool)}, so the treatment would look "
+                                f"{'worse' if up == hib else 'better'}.")
+        if hr is not None and hr[1] <= 1 <= hr[2]:
+            notes.append(f"The hazard ratio's interval includes 1, but with {e_c} events in the concurrent controls that does not show "
+                         "the two groups are alike.")
+        out.update(headline=headline, tiles=tiles, notes=notes)
+        return out
+    else:
+        return None
+    if not same:
+        hist_better = out["better"] == "historical"
+        # full pooling only: with several studies, a method that weights them differently can move the other way
+        notes.append(f"Full pooling would pull the concurrent control {what} {toward}, so the treatment would look "
+                     f"{'worse' if hist_better else 'better'}.")
+    if includes:
+        notes.append(f"The interval includes 0, but with {n_c} controls that does not show the two groups are alike.")
+    out.update(headline=headline, tiles=tiles, notes=notes)
+    return out
+
+
+def _variance_ratio(va: float, vb: float, binary: bool) -> float | None:
+    """Historical / current variance of a continuous covariate: infinite when only the history varies, None when neither
+    does or a variance is undefined (a group of one)."""
+    if binary or math.isnan(va) or math.isnan(vb) or (va == 0 and vb == 0):
+        return None
+    return math.inf if va == 0 else float(vb / va)
+
+
+def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
+    """The covariates of the external controls against the current trial, before any weighting: a Table 1 by group
+    (current treatment, current control, external controls), the standardized mean difference of the historical
+    controls against the whole current trial with the variance ratio, and the overlap of a propensity score for being in
+    the current trial. The SMDs, the propensity model and its c-statistic are screening.assess_covariates' own (same
+    functions, same data), so they match the covariate question. None without patient-level covariates and historical
+    controls."""
+    import warnings
+
+    import numpy as np
+
+    from ..screening import _auc, _logistic, _participants, _smd
+    loaded = _participants(dataset, dataset_dir)
+    if loaded is None:
+        return None
+    df, cols = loaded
+    covs = list(cols.get("covariates") or [])
+    src = df[cols["source"]].astype(str)
+    arm = df[cols["arm"]].astype(str)
+    cur = df[src == "current"]
+    ext = df[(src == "historical") & (arm == "control")]
+    if not covs or cur.empty or ext.empty:
+        return None
+    trt = cur[arm[cur.index] == "treatment"]
+    ctl = cur[arm[cur.index] == "control"]
+
+    def describe(v: np.ndarray, binary: bool) -> dict:
+        if not len(v):
+            return {"mean": None, "sd": None}
+        return {"mean": float(v.mean()), "sd": None if binary or len(v) < 2 else float(v.std(ddof=1))}
+
+    rows = []
+    for c in covs:
+        a, b = cur[c].to_numpy(float), ext[c].to_numpy(float)
+        binary = set(np.unique(np.concatenate([a, b]))) <= {0.0, 1.0}
+        with warnings.catch_warnings():         # a group of one has no standard deviation: nan, shown as "—"
+            warnings.simplefilter("ignore", RuntimeWarning)
+            smd = _smd(a, b)
+            va, vb = a.var(ddof=1), b.var(ddof=1)
+        rows.append({"covariate": c, "type": "binary" if binary else "continuous",
+                     "treatment": describe(trt[c].to_numpy(float), binary), "control": describe(ctl[c].to_numpy(float), binary),
+                     "historical": describe(b, binary), "smd": float(smd),
+                     "variance_ratio": _variance_ratio(va, vb, binary)})
+    idx = cur.index.union(ext.index)
+    X = np.column_stack([df.loc[idx, c].to_numpy(float) for c in covs])
+    y = (df.loc[idx, cols["source"]].astype(str) == "current").to_numpy(float)
+    ps = _logistic((X - X.mean(0)) / np.where(X.std(0) > 0, X.std(0), 1), y)
+    ps_cur, ps_ext = ps[y == 1], ps[y == 0]
+    auc = _auc(ps_cur, ps_ext)
+    lo, hi = float(ps_cur.min()), float(ps_cur.max())
+    outside = float(np.mean((ps_ext < lo) | (ps_ext > hi)))
+    edges = np.linspace(0, 1, 21)
+    hist = {"edges": [float(e) for e in edges],
+            "current": np.histogram(ps_cur, bins=edges)[0].tolist(),
+            "historical": np.histogram(ps_ext, bins=edges)[0].tolist()}
+    # an SMD is undefined (nan) when a group is too small for a standard deviation, infinite when both groups are constant
+    # at different values: undefined ones are left out of the counts, infinite ones count as different
+    defined = [r for r in rows if not math.isnan(r["smd"])]
+    flagged = sorted([r for r in defined if abs(r["smd"]) >= SMD_FLAG], key=lambda r: -abs(r["smd"]))
+    worst = flagged[0] if flagged else max(defined, key=lambda r: abs(r["smd"]), default=None)
+    m = len(rows)
+    if worst is None:
+        headline = "The covariate differences cannot be worked out: too few patients in a group."
+    elif len(flagged) == m and m > 2:
+        headline = f"The external controls differ on all {m} covariates, most on {worst['covariate']}."
+    elif len(flagged) > 3:
+        headline = f"The external controls differ on {len(flagged)} of {m} covariates, most on {worst['covariate']}."
+    elif flagged:
+        names = [r["covariate"] for r in flagged]
+        listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        headline = f"The external controls differ on {listed}."
+    else:
+        headline = f"The external controls match the current trial in the mean of {'the covariate' if m == 1 else f'all {len(defined)} covariates'}."
+    w = abs(worst["smd"]) if worst else math.nan
+    poor = auc >= AUC_POOR_OVERLAP or outside > OUTSIDE_SUPPORT_POOR     # the flags of the covariate question
+    tiles = [{"label": "Largest |SMD|", "value": "—" if worst is None else (f"{w:.2f}" if math.isfinite(w) else "∞"),
+              "sub": f"{worst['covariate']} (standardized mean difference)" if worst else "not computable",
+              "tone": "plain" if worst is None else ("bad" if w >= SMD_MARK else ("warn" if w >= SMD_FLAG else "good"))},
+             {"label": "Covariates that differ", "value": f"{len(flagged)} of {m}", "sub": f"|SMD| ≥ {SMD_FLAG:g}",
+              "tone": "warn" if flagged else "good"},
+             {"label": "Separation by covariates (c-statistic)", "value": f"{auc:.2f}",
+              "sub": f"0.5 = not separated, 1 = completely · {outside:.0%} of external controls outside the current trial's range",
+              "tone": "warn" if poor else "plain"}]
+    notes = []
+    spread = [r for r in rows if r["variance_ratio"] is not None and not VR_LOW <= r["variance_ratio"] <= VR_HIGH]
+    if len(spread) == 1:
+        vr = spread[0]["variance_ratio"]
+        notes.append(f"{spread[0]['covariate']} differs in spread: variance ratio {'∞' if math.isinf(vr) else f'{vr:.2f}'} "
+                     f"(external / the current trial).")
+    elif spread:
+        notes.append(f"{len(spread)} covariates differ in spread (variance ratio outside {VR_LOW:g}–{VR_HIGH:g}): "
+                     + ", ".join(r["covariate"] for r in spread) + ".")
+    if poor:
+        notes.append("Overlap is limited: the covariate-adjusted methods will rely on part of the external controls only.")
+    return {"rows": rows, "n": {"treatment": len(trt), "control": len(ctl), "historical": len(ext)},
+            "c_statistic": auc, "outside_current_range": outside, "ps_histogram": hist, "headline": headline,
+            "tiles": tiles, "notes": notes, "flagged": [r["covariate"] for r in flagged]}
+
+
+# ---------------------------------------------------------------------------------------------- safe Markdown
+_SAFE_MD = None
+
+
+def render_markdown(text: str | None) -> str:
+    """Markdown to HTML for text that comes from a model or from uploaded data. Raw HTML is escaped, never passed
+    through (shiny.ui.markdown lets `<script>` and `<img onerror=...>` through), and only http, https and mailto links
+    become links. The result is safe to wrap in ui.HTML."""
+    global _SAFE_MD
+    if _SAFE_MD is None:
+        from markdown_it import MarkdownIt
+        md = MarkdownIt("commonmark", {"html": False}).enable("table")
+        md.validateLink = lambda url: url.strip().lower().startswith(("http://", "https://", "mailto:"))
+        _SAFE_MD = md
+    return _SAFE_MD.render(text or "")

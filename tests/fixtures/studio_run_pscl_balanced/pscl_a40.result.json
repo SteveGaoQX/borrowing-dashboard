@@ -1,0 +1,269 @@
+{
+  "schema_version": "0.1",
+  "config_id": "pscl_a40",
+  "method_id": "PSCL",
+  "method_version": "1.1",
+  "engine": {
+    "name": "psrwe",
+    "package": "psrwe",
+    "package_version": "3.2.2",
+    "function": "psrwe_est -> psrwe_borrow -> psrwe_compl -> psrwe_ci(wald)"
+  },
+  "status": "ok",
+  "estimates": {
+    "p_control": {
+      "estimate": 0.360261086721615,
+      "se": 0.0398611929951081,
+      "se_method": "jk within stratum where external controls are borrowed (PS model, strata and borrowing amounts held fixed), binomial Wald elsewhere; strata combined as independent",
+      "interval": {
+        "type": "wald_confidence",
+        "level": 0.95,
+        "lower": 0.282134584070402,
+        "upper": 0.438387589372827
+      },
+      "basis": "composite_likelihood",
+      "note": "stratum composite-likelihood estimates weighted by current-control counts per stratum"
+    },
+    "p_treatment": {
+      "estimate": 0.5,
+      "se": 0.0493710205052818,
+      "se_method": "binomial Wald within stratum",
+      "interval": {
+        "type": "wald_confidence",
+        "level": 0.95,
+        "lower": 0.403234577929659,
+        "upper": 0.596765422070341
+      },
+      "basis": "composite_likelihood",
+      "note": "current treatment arm only; stratum rates weighted by current-treatment counts"
+    },
+    "risk_difference": {
+      "estimate": 0.135377219972493,
+      "se": 0.0662177045467353,
+      "se_method": "stratum treatment-minus-control; SE jk within stratum where external controls are borrowed (PS model, strata and borrowing amounts held fixed), binomial Wald elsewhere; strata combined as independent",
+      "interval": {
+        "type": "wald_confidence",
+        "level": 0.95,
+        "lower": 0.00559290392197723,
+        "upper": 0.265161536023008
+      },
+      "basis": "composite_likelihood",
+      "note": "stratum differences weighted by current-trial counts per stratum"
+    }
+  },
+  "decision_probabilities": [],
+  "borrowing": {
+    "weight": {
+      "value": 40,
+      "definition": "ps_borrow_total",
+      "note": "requested total_borrow = 40, realised 40 external controls' worth of information; allocation 'distance'; per-stratum lambda_s = N_borrow,s / n_ext,s in ps_diagnostics; not a power-prior a0"
+    },
+    "prior_description": "PSCL: 5 PS strata from current-control quantiles; external likelihood in stratum s raised to lambda_s; total borrowing 40 split by 'distance'",
+    "ps_diagnostics": {
+      "ps_model": "logistic regression of current-trial membership on x1, x2, x3, x4 (psrwe ps_method = logistic)",
+      "stratification": "5 strata at quantiles of the current-control PS; trim_ab = both",
+      "allocation": {
+        "method": "distance",
+        "total_borrow_requested": 40,
+        "total_borrow_realised": 40,
+        "rule": "proportion_s = overlap_s / sum(overlap)"
+      },
+      "overlap_metric": "overlapping coefficient of current-control and external-control PS densities within stratum (psrwe calls it 'Distance'; higher = more similar)",
+      "overlap_overall": 0.784494656464756,
+      "trimming": {
+        "n_external": 300,
+        "n_trimmed": 30,
+        "n_retained": 270,
+        "n_trimmed_below": 25,
+        "n_trimmed_above": 5
+      },
+      "strata": [
+        {
+          "stratum": 1,
+          "ps_lower": 0.168970176147228,
+          "ps_upper": 0.220153045627406,
+          "n_external": 76,
+          "n_current_control": 10,
+          "n_current_treatment": 9,
+          "overlap": 0.808760771150895,
+          "external_ignored": false,
+          "proportion": 0.22737301619865,
+          "n_borrow": 9.09492064794599,
+          "lambda": 0.119670008525605,
+          "control": {
+            "estimate": 0.330355931989712,
+            "se": 0.0780897007255358
+          },
+          "treatment": {
+            "estimate": 0.666666666666667,
+            "se": 0.157134840263677
+          },
+          "effect": {
+            "estimate": 0.336310734676955,
+            "se": 0.175468969861042
+          }
+        },
+        {
+          "stratum": 2,
+          "ps_lower": 0.220153045627406,
+          "ps_upper": 0.38606100402368,
+          "n_external": 91,
+          "n_current_control": 10,
+          "n_current_treatment": 35,
+          "overlap": 0.552023008523164,
+          "external_ignored": false,
+          "proportion": 0.155194392379285,
+          "n_borrow": 6.20777569517139,
+          "lambda": 0.0682173153315537,
+          "control": {
+            "estimate": 0.476850911477303,
+            "se": 0.105486839798139
+          },
+          "treatment": {
+            "estimate": 0.514285714285714,
+            "se": 0.0844809223379282
+          },
+          "effect": {
+            "estimate": 0.0374348028084116,
+            "se": 0.13514621566905
+          }
+        },
+        {
+          "stratum": 3,
+          "ps_lower": 0.38606100402368,
+          "ps_upper": 0.42142145473767,
+          "n_external": 34,
+          "n_current_control": 10,
+          "n_current_treatment": 18,
+          "overlap": 0.716485350716329,
+          "external_ignored": false,
+          "proportion": 0.201430931204407,
+          "n_borrow": 8.05723724817629,
+          "lambda": 0.236977566122832,
+          "control": {
+            "estimate": 0.268243182880215,
+            "se": 0.0831746614379208
+          },
+          "treatment": {
+            "estimate": 0.555555555555556,
+            "se": 0.117121394821051
+          },
+          "effect": {
+            "estimate": 0.28731237267534,
+            "se": 0.143650427880119
+          }
+        },
+        {
+          "stratum": 4,
+          "ps_lower": 0.42142145473767,
+          "ps_upper": 0.446013142240244,
+          "n_external": 31,
+          "n_current_control": 10,
+          "n_current_treatment": 17,
+          "overlap": 0.846380283351111,
+          "external_ignored": false,
+          "proportion": 0.237949273433175,
+          "n_borrow": 9.51797093732701,
+          "lambda": 0.307031320558936,
+          "control": {
+            "estimate": 0.543369484586212,
+            "se": 0.0944197324311889
+          },
+          "treatment": {
+            "estimate": 0.470588235294118,
+            "se": 0.121057824806477
+          },
+          "effect": {
+            "estimate": -0.0727812492920942,
+            "se": 0.153525511949164
+          }
+        },
+        {
+          "stratum": 5,
+          "ps_lower": 0.446013142240244,
+          "ps_upper": 0.525050819264585,
+          "n_external": 38,
+          "n_current_control": 10,
+          "n_current_treatment": 21,
+          "overlap": 0.633328387196419,
+          "external_ignored": false,
+          "proportion": 0.178052386784483,
+          "n_borrow": 7.12209547137934,
+          "lambda": 0.187423565036298,
+          "control": {
+            "estimate": 0.182485922674632,
+            "se": 0.0816350584439024
+          },
+          "treatment": {
+            "estimate": 0.380952380952381,
+            "se": 0.105971169574131
+          },
+          "effect": {
+            "estimate": 0.198466458277749,
+            "se": 0.133769097881568
+          }
+        }
+      ],
+      "smd": {
+        "definition": "(external mean - current-control mean) / sqrt((var_current_control + var_external) / 2), denominator from untrimmed data; within_strata averages stratum differences with current-control stratum shares",
+        "rows": [
+          {
+            "covariate": "x1",
+            "before": 0.106936104662763,
+            "after_trimming": 0.0439410154716943,
+            "within_strata": -0.0610742104557862
+          },
+          {
+            "covariate": "x2",
+            "before": 0.0509455309358213,
+            "after_trimming": -0.0345616049842551,
+            "within_strata": -0.0880752063697479
+          },
+          {
+            "covariate": "x3",
+            "before": 0.506644810534769,
+            "after_trimming": 0.42180757308998,
+            "within_strata": 0.111977834614402
+          },
+          {
+            "covariate": "x4",
+            "before": 0.0199322953894656,
+            "after_trimming": 0.042817523429222,
+            "within_strata": 0.0501151049224618
+          }
+        ]
+      },
+      "ps_histogram": {
+        "breaks": [0.121733455927273, 0.13974497289336, 0.157756489859448, 0.175768006825536, 0.193779523791624, 0.211791040757711, 0.229802557723799, 0.247814074689887, 0.265825591655975, 0.283837108622062, 0.30184862558815, 0.319860142554238, 0.337871659520326, 0.355883176486413, 0.373894693452501, 0.391906210418589, 0.409917727384677, 0.427929244350764, 0.445940761316852, 0.46395227828294, 0.481963795249028, 0.499975312215115, 0.517986829181203, 0.535998346147291, 0.554009863113379, 0.572021380079466],
+        "current_control": [0, 0, 3, 3, 4, 1, 1, 0, 0, 0, 0, 1, 3, 2, 3, 6, 6, 7, 2, 3, 2, 2, 1, 0, 0],
+        "current_treatment": [0, 0, 2, 3, 3, 3, 6, 4, 2, 2, 2, 6, 2, 6, 6, 10, 9, 13, 5, 6, 2, 3, 1, 3, 1],
+        "external_retained": [0, 0, 14, 26, 26, 20, 14, 9, 7, 3, 2, 4, 15, 14, 15, 21, 19, 23, 17, 13, 5, 3, 0, 0, 0],
+        "external_trimmed": [4, 12, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2]
+      },
+      "thresholds": {
+        "abs_smd": 0.1,
+        "stratum_overlap": 0.5,
+        "trimmed_fraction": 0.2,
+        "min_external_per_stratum": 10
+      }
+    }
+  },
+  "warnings": ["30 of 300 external controls trimmed (PS outside the current-control range [0.169, 0.5251])", "residual imbalance within strata: x3 0.11 (|SMD| > 0.1)", "PSCL weights strata differently for p_control (current controls), p_treatment (current treated) and risk_difference (all current); the reported risk_difference differs from p_treatment - p_control by -0.004362", "decision rules are posterior probabilities; PSCL is frequentist, so none were computed"],
+  "provenance": {
+    "data_hash": "sha256:c65a7fb7a1fd0435a33bfc03faf9287c2128e60cf55a4ca90cc9fb8d90fb8070",
+    "config_hash": "sha256:38b9b29c1e687b4ed72820e4e2a6aa73f7ab0abf238197a792d538f78c065a2b",
+    "seed": 20261020,
+    "n_draws": 20000,
+    "r_version": "R version 4.5.1 (2025-06-13)",
+    "package_versions": {
+      "RBesT": "1.12.0",
+      "BayesPPD": "1.1.3",
+      "NPP": "0.7.0",
+      "SAMprior": "3.0.0",
+      "psrwe": "3.2.2",
+      "rstan": "2.32.7"
+    },
+    "timestamp": "2026-11-29T22:24:18-0500",
+    "runtime_s": 1.21830916404724
+  }
+}

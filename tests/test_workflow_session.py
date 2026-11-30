@@ -249,3 +249,13 @@ def test_starting_draft_names_a_documented_default_instead_of_an_example_value(t
     assert any(q.startswith("PS_SAM: ") and "documented default" in q for q in questions)
     assert not any("None (platform example value)" in q for q in questions)
     assert any(q.startswith("SAM: ") and "(platform example value)" in q for q in questions)   # a real example value
+
+
+def test_extra_context_reaches_the_explanation_and_cannot_replace_the_request(session):
+    session.draft("Compare methods")
+    session.confirm_and_run("Test analyst")
+    session.explain(extra_context={"primary_analysis": {"method": "SAM", "fixed": "before the run"}})
+    sent = json.dumps(session.adapter.calls[-1], default=str)
+    assert "primary_analysis" in sent and "before the run" in sent
+    with pytest.raises(ValueError, match="may not replace request"):
+        session.explain(extra_context={"request": "something else"})

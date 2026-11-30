@@ -249,20 +249,31 @@ def method_overview(dataset: dict, register: MethodRegister | None = None, datas
 def comparison_plan(dataset: dict, register: MethodRegister | None = None, dataset_dir: Path | None = None,
                     clinical_margin: float | None = None, overrides: dict[str, dict] | None = None,
                     exclude: tuple[str, ...] | list[str] = (), request_text: str | None = None,
-                    seed: int = 20261020, n_draws: int = 20000, grids: bool | dict | None = None) -> dict:
+                    seed: int = 20261020, n_draws: int = 20000, grids: bool | dict | None = None,
+                    decision_probability: float | None = None) -> dict:
     """A draft plan with every compatible ready method (anchors first), each with register defaults or the platform's
     example values; `overrides` maps method_id -> params that replace them, `exclude` drops methods (e.g. slow MCMC
     engines for a quick look). The analyst-dependent choices are listed in review_questions.
 
     `grids`: None or False = one configuration per method. True = DEFAULT_GRIDS: each listed method's main parameter is
     also run at two more values, as a sensitivity grid on its base configuration. A dict changes that per method:
-    {"PP_FIXED": {"param": "a0", "values": [0.1, 0.9]}} replaces a grid, {"RMAP": None} removes one."""
+    {"PP_FIXED": {"param": "a0", "values": [0.1, 0.9]}} replaces a grid, {"RMAP": None} removes one.
+
+    `decision_probability`: the analyst's probability cut-off for every decision rule that has one (the example plan's
+    0.975 otherwise); a cut-off set this way is not asked about again in review_questions."""
+    if decision_probability is not None and not (isinstance(decision_probability, (int, float))
+                                                 and not isinstance(decision_probability, bool) and 0.5 <= decision_probability < 1):
+        raise ValueError(f"decision_probability must be a number in [0.5, 1), not {decision_probability!r}")
     register = register or MethodRegister()
     overrides = overrides or {}
     available = {r["method_id"] for r in register.compatibility(dataset) if r["compatible"]}
     plan = example_plan(dataset, clinical_margin=clinical_margin, include_sensitivity=False, dataset_dir=dataset_dir,
                         seed=seed, n_draws=n_draws, plan_id=f"compare-all-{dataset['dataset_id']}",
                         request_text=request_text or "Compare every available borrowing method on this dataset against the anchors.")
+    if decision_probability is not None:
+        for rule in plan.get("decision_rules", []):
+            if rule.get("probability") is not None:
+                rule["probability"] = float(decision_probability)
     present = {c["method_id"] for c in plan["configurations"]}
     example_params = {c["method_id"]: dict(c["params"]) for c in plan["configurations"]}   # before any override
     endpoint = dataset["endpoint"]["type"]
@@ -305,7 +316,8 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
                 questions.append(f"{c['method_id']}: {what} is set to {value} (platform example value); change it if the protocol says otherwise.")
     if plan["estimand"].get("clinical_margin") is not None and clinical_margin is None:
         questions.append(f"Clinical margin set to {plan['estimand']['clinical_margin']} (platform example value).")
-    questions += decision_rule_questions(plan)
+    if decision_probability is None:
+        questions += decision_rule_questions(plan)
     # a configuration the plan's gates refuse (e.g. survival NPP while the estimand includes log_hr) is left out with the
     # gates' reason instead of blocking the whole comparison; anchors are never dropped
     from .agent.tools import PlanningToolbox   # local import: agent.tools imports this module

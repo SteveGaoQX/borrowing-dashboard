@@ -72,6 +72,7 @@ class WorkflowState(TypedDict, total=False):
     plan_attempts: int
     explanation_attempts: int
     feedback: Any
+    explain_context: Any       # extra keys for the explanation's context (the Studio's primary analysis and rule)
     previous_output: Any
     record: dict
     explanation: dict | None
@@ -121,6 +122,11 @@ def example_template(dataset: dict, *, dataset_dir: Path | None = None) -> dict:
     plan["configurations"] = [c for c in plan["configurations"]
                               if c["method_id"] in EXAMPLE_METHODS]
     return plan
+
+
+# what the explanation's context is built from; extra context (explain_context) adds keys but never replaces these
+EXPLAIN_BASE_KEYS = frozenset({"request", "corrections", "covariate_assessment", "covariate_aware_methods_available",
+                               "failed_configurations", "note"})
 
 
 def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
@@ -236,7 +242,7 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         try:
             plan = comparison_plan(dataset, register, dataset_dir, clinical_margin=options.get("clinical_margin"),
                                    overrides=options.get("overrides"), exclude=tuple(options.get("exclude", ())),
-                                   grids=options.get("grids"),
+                                   grids=options.get("grids"), decision_probability=options.get("decision_probability"),
                                    request_text=state.get("request") or COMPARE_ALL_REQUEST)
         except (ValueError, KeyError, TypeError) as exc:
             return {"status": "failed", "error": f"screening failed: {exc}",
@@ -329,6 +335,11 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
             context["failed_configurations"] = failed
             context["note"] = ("These configurations failed and have no results: name them in one sentence, "
                                "without numbers, and explain the others.")
+        if state.get("explain_context"):     # e.g. the primary analysis fixed before the run and the rule's conclusion
+            clash = sorted(set(state["explain_context"]) & set(context))
+            if clash:                         # extra context adds keys; it never replaces the request or the failures
+                raise ValueError(f"explain_context may not replace {', '.join(clash)}")
+            context.update(state["explain_context"])
         result = run_agent(adapter, box, stage="explain",
                            prompt=EXPLAIN_PROMPT_PATH.read_text(encoding="utf-8"),
                            context=context,

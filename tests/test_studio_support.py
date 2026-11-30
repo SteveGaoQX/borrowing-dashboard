@@ -1,0 +1,1168 @@
+"""Studio dashboard rules (src/dynborrow/app/studio_support.py) and the analyst's decision cut-off in compare-all plans."""
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+from dynborrow import EXAMPLES_DIR
+from dynborrow.agent.explain import Quotable
+from dynborrow.app import studio_results as SR
+from dynborrow.app import studio_support as S
+from dynborrow.register import MethodRegister
+from dynborrow.screening import assess_covariates, comparison_plan, comparison_table
+
+R = MethodRegister()
+
+
+def _ds(name):
+    p = EXAMPLES_DIR / "datasets" / f"{name}.json"
+    return json.loads(p.read_text()), p.parent
+
+
+def test_starting_set_follows_the_design_not_the_outcomes():
+    ds, _ = _ds("synthetic_pscl_balanced_v1")          # one historical study, patient-level covariates
+    avail = ["PP_FIXED", "NPP", "RMAP", "SAM", "PSCL", "PS_SAM", "COMMENSURATE", "DISCOUNT_PRIOR", "TEST_THEN_POOL"]
+    both = S.starting_set(avail, ds, "both")
+    assert set(both) == {"PS_SAM", "PSCL", "SAM", "NPP", "TEST_THEN_POOL"}      # one study: test-then-pool, not RMAP
+    assert set(S.starting_set(avail, ds, "adjust")) == {"PS_SAM", "PSCL"}
+    assert "PS_SAM" not in S.starting_set(avail, ds, "ignore")
+    conflict, _ = _ds("synthetic_conflict_v1")          # three historical studies: RMAP uses their spread
+    sug = S.starting_set(avail, conflict, None)
+    assert "RMAP" in sug and "TEST_THEN_POOL" not in sug and "PS_SAM" not in sug
+    surv, _ = _ds("synthetic_survival_v1")
+    assert set(S.starting_set(["PP_FIXED", "SURV_EXNEX"], surv, None)) == {"SURV_EXNEX"}
+    # the outcomes do not enter: the same design with other counts gives the same set
+    other = json.loads(json.dumps(conflict)); other["current"]["treatment"]["x"] = 1
+    assert S.starting_set(avail, other, None) == sug
+
+
+def test_covariate_question_and_mode_filter():
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    q = S.covariate_question(assess_covariates(ds, d))
+    assert q["default"] == "both" and "x3" in q["why"] and set(q["choices"]) == {"adjust", "ignore", "both"}
+    agg, d2 = _ds("synthetic_conflict_v1")
+    assert S.covariate_question(assess_covariates(agg, d2)) is None
+    assert S.keep_for_mode("PS_SAM", "ignore", R) is False and S.keep_for_mode("SAM", "ignore", R) is True
+    assert S.keep_for_mode("SAM", "adjust", R) is False and S.keep_for_mode("PSCL", "adjust", R) is True
+    assert S.keep_for_mode("NO_BORROW", "adjust", R) is True
+
+
+def test_typical_runtime_uses_the_endpoints_engine(monkeypatch):
+    monkeypatch.setenv("DYNBORROW_DEFAULT_SITE", "local")
+    monkeypatch.delenv("DYNBORROW_LOCAL_STAN", raising=False)
+    monkeypatch.delenv("DYNBORROW_LOCAL_JAGS", raising=False)
+    # a machine that does not compile Stan or run JAGS: those fits go to the cluster
+    assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is True          # rstan
+    assert S.typical_runtime("COMMENSURATE", R, "continuous")["remote"] is False     # quadrature, local
+    assert S.typical_runtime("SURV_EXNEX", R, "survival")["label"].endswith("cluster")
+    # a machine with local Stan and JAGS: nothing goes to the cluster
+    monkeypatch.setenv("DYNBORROW_LOCAL_STAN", "1")
+    monkeypatch.setenv("DYNBORROW_LOCAL_JAGS", "1")
+    assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is False
+    assert not S.typical_runtime("SURV_EXNEX", R, "survival")["label"].endswith("cluster")
+    assert S.batch_seconds(["NO_BORROW", "FULL_POOL", "SAM"], R, endpoint="binary") == 2
+
+
+def test_run_options_exclude_unselected_and_override_only_selected():
+    opts = S.run_options(["NPP", "SAM", "PSCL"], ["SAM"], {"SAM": {"delta": 0.1}, "PSCL": {"total_borrow": 50}}, 0.99)
+    assert opts == {"exclude": ["NPP", "PSCL"], "overrides": {"SAM": {"delta": 0.1}}, "decision_probability": 0.99}
+    a = S.run_signature(["SAM", "NPP"], {"SAM": {"delta": 0.1}}, 0.975, "both")
+    assert a == S.run_signature(["NPP", "SAM"], {"SAM": {"delta": 0.1}}, 0.975, "both")
+    assert a != S.run_signature(["NPP", "SAM"], {"SAM": {"delta": 0.15}}, 0.975, "both")
+
+
+def test_comparison_plan_takes_the_analysts_cutoff():
+    ds, d = _ds("synthetic_conflict_v1")
+    plan = comparison_plan(ds, R, d, decision_probability=0.99)
+    assert all(r["probability"] == 0.99 for r in plan["decision_rules"] if r.get("probability") is not None)
+    assert not any(q.startswith("Decision rule") for q in plan["review_questions"])
+    default = comparison_plan(ds, R, d)
+    assert any(q.startswith("Decision rule") for q in default["review_questions"])
+    with pytest.raises(ValueError):
+        comparison_plan(ds, R, d, decision_probability=1.0)
+
+
+def test_verdicts_bayesian_and_frequentist():
+    plan = {"decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0,
+                                "probability": 0.975}]}
+    rows = [{"config_id": "sam", "method_id": "SAM", "status": "ok", "decision_probability": 0.98},
+            {"config_id": "ttp", "method_id": "TEST_THEN_POOL", "status": "ok", "decision_probability": None},
+            {"config_id": "pscl", "method_id": "PSCL", "status": "ok", "decision_probability": None},
+            {"config_id": "no_borrow", "method_id": "NO_BORROW", "status": "ok", "decision_probability": 0.96}]
+    results = [{"config_id": "ttp", "frequentist_decisions": [{"p_value": 0.038, "test": "one-sided Wald z-test"}]},
+               {"config_id": "pscl", "estimates": {"risk_difference": {"estimate": 0.12, "se": 0.05}}}]
+    v = {x["config_id"]: x for x in S.verdicts(rows, results, plan)}
+    assert v["sam"]["meets"] is True and v["sam"]["kind"] == "probability"
+    assert v["ttp"]["meets"] is False and v["ttp"]["value"] == 0.038                 # 0.038 > 0.025
+    assert v["pscl"]["kind"] == "p_value" and v["pscl"]["value"] == pytest.approx(0.0082, abs=1e-4) and v["pscl"]["meets"]
+    ro = S.readout(rows, list(v.values()), plan, R)
+    assert ro["n_meeting"] == 2 and ro["n_judged"] == 4
+    assert ro["headline"].startswith("2 of 4 methods meet") and "Self-adapting mixture (SAM) prior" in ro["headline"]
+    assert ro["anchor_line"] == "Without borrowing the trial does not meet the rule."
+
+
+def test_rule_text_follows_direction():
+    ds, _ = _ds("rbest_crohn")
+    plan = comparison_plan(ds, R, EXAMPLES_DIR / "datasets")
+    assert S.rule_text(plan, ds) == "P(treatment mean lower than control) > 0.975"
+
+
+def test_check_actions_keeps_only_what_the_page_can_apply():
+    avail = ["NO_BORROW", "FULL_POOL", "SAM", "NPP"]
+    acts = [{"type": "select_methods", "method_ids": ["SAM", "MADE_UP", "NO_BORROW"], "label": ""},
+            {"type": "set_value", "method_id": "SAM", "param": "delta", "value": 0.1, "label": ""},
+            {"type": "set_value", "method_id": "SAM", "param": "robust_weight", "value": 0.1, "label": ""},
+            {"type": "open_method", "method_id": "RMAP", "label": ""},
+            {"type": "run", "label": "Run"}]
+    ok = S.check_actions(acts, avail, {"SAM": {"param": "delta"}})
+    assert [a["type"] for a in ok] == ["select_methods", "set_value"]
+    assert ok[0]["method_ids"] == ["SAM"]
+
+
+class _Box:
+    """The two things render_reply needs from an ExplanationToolbox."""
+    dataset = {"historical": [{"study_id": "H1"}]}
+
+    def quotable(self):
+        return {"configurations/sam/borrowing/comparison/prior_ess_elir":
+                Quotable("configurations/sam/borrowing/comparison/prior_ess_elir", "130 (ELIR definition)", 130.0, "ess",
+                         "elir", frozenset({"sam"}))}
+
+    def _configs(self):
+        return [("sam", "SAM")]
+
+
+def test_render_reply_fills_references_and_flags_other_typed_numbers():
+    ok = S.render_reply("SAM borrowed {{configurations/sam/borrowing/comparison/prior_ess_elir}} at delta 0.15.", _Box(), {0.15})
+    assert ok["verified"] and "130 (ELIR definition)" in ok["text"]
+    bad = S.render_reply("SAM borrowed about 131 patients.", _Box(), {0.15})
+    assert bad["verified"] is False and "131" in bad["unverified"]
+    assert S.render_reply("No results yet: delta 0.15.", None)["verified"] is None
+
+
+def test_analyst_values_and_hints():
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    vals = S.analyst_values(comparison_plan(ds, R, d), ds)
+    assert vals["SAM"]["param"] == "delta" and vals["PSCL"]["param"] == "total_borrow" and vals["PP_FIXED"]["param"] == "a0"
+    assert "(0.10 = 10 points)" in vals["SAM"]["hint"] and "50" in vals["PSCL"]["hint"]
+    assert S.value_meaning("PP_FIXED", "a0", 0.17, ds) == "counts about 51 of the 300 external controls"
+    assert S.check_value("SAM", "delta", 0.1, R, "binary") is None
+    assert S.check_value("SAM", "delta", 2.0, R, "binary") is not None
+
+
+def test_cautions_and_summary_lines_lead_with_effects():
+    plan = {"decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0,
+                                "probability": 0.975}]}
+    eff = lambda p, lo, hi: {"point": p, "lower": lo, "upper": hi, "interval_type": "equal_tailed_credible"}
+    rows = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "status": "ok", "effect": eff(0.153, -0.010, 0.309),
+             "control_quantity": "p_control", "decision_probability": 0.967, "prior_predictive_p": 0.58},
+            {"config_id": "full_pool", "method_id": "FULL_POOL", "status": "ok", "effect": eff(0.099, -0.010, 0.208),
+             "control_quantity": "p_control", "decision_probability": 0.964, "prior_predictive_p": 0.04},
+            {"config_id": "ps_sam", "method_id": "PS_SAM", "status": "ok", "effect": eff(0.157, 0.039, 0.274),
+             "control_quantity": "p_control", "decision_probability": 0.996, "prior_predictive_p": 0.9}]
+    ps = {"thresholds": {"trimmed_fraction": 0.2, "abs_smd": 0.1}, "trimming": {"n_external": 300, "n_trimmed": 143},
+          "smd": {"rows": [{"covariate": "x3", "after_weighting": 0.514}, {"covariate": "x1", "after_weighting": 0.05}]}}
+    results = [{"config_id": "ps_sam", "status": "ok", "borrowing": {"ps_diagnostics": ps}, "warnings": []},
+               {"config_id": "no_borrow", "status": "ok", "borrowing": {}}, {"config_id": "full_pool", "status": "ok", "borrowing": {}}]
+    cs = S.cautions(results[0], rows[2])
+    assert cs[0].startswith("143 of 300 external controls (48%)") and "x3 is still imbalanced" in cs[1]
+    assert S.cautions(results[2], rows[1]) == []                     # the references are not flagged for prior-data conflict
+    v = S.verdicts(rows, results, plan)
+    sm = S.summary_lines(rows, v, plan, results, R)
+    # the range does not mix borrowing and covariate adjustment
+    assert sm["effect"].startswith("Treatment effect, 2 unadjusted analyses: from +0.099 (Full pooling) to +0.153 (No borrowing). "
+                                   "1 covariate-adjusted: +0.157 (PS-SAM prior).")
+    assert "Without borrowing: +0.153, 95% credible interval -0.010 to +0.309." in sm["effect"]
+    assert sm["met"] == ("Decision rule met by PS-SAM prior (P(benefit) 0.996; diagnostic concerns unresolved); "
+                         "without borrowing it is not met.")
+    assert [c["method_id"] for c in sm["cautions"]] == ["PS_SAM"]
+    # the header above the table: one sentence, three tiles, cautions by short name
+    hd = S.results_header(rows, v, results, R)
+    assert hd["headline"] == "1 of 1 borrowing method meets the decision rule; without borrowing it is not met."
+    assert [(t["label"], t["value"], t["sub"]) for t in hd["tiles"]] == [
+        ("No borrowing", "+0.153", "95% CrI -0.010 to +0.309 · P(benefit) 0.967, not met"),
+        ("1 borrowing method", "+0.157", "1 of 1 meets the rule: PS-SAM"),
+        ("Full pooling", "+0.099", "P(benefit) 0.964, not met")]
+    assert [c["name"] for c in hd["cautions"]] == ["PS-SAM"]
+    yes = [dict(x, meets=True) if x["method_id"] == "NO_BORROW" else x for x in v]
+    assert S.results_header(rows, yes, results, R)["headline"] == \
+        "The decision rule is met without borrowing; the borrowing method meets it too."
+    none = [dict(x, meets=False) for x in v]
+    assert S.results_header(rows, none, results, R)["headline"] == "No analysis meets the decision rule, with or without borrowing."
+    only_fp = [dict(x, meets=x["method_id"] == "FULL_POOL") for x in v]
+    assert S.results_header(rows, only_fp, results, R)["headline"] == \
+        "Only full pooling meets the decision rule; no borrowing method does; without borrowing it is not met."
+    # an unjudged no-borrowing analysis is never reported as "not met"; full pooling alone can be judged
+    failed_nb = [dict(r, status="failed") if r["method_id"] == "NO_BORROW" else r for r in rows]
+    v_nb = [dict(x, meets=None) if x["method_id"] == "NO_BORROW" else x for x in v]
+    assert S.results_header(failed_nb, v_nb, results, R)["headline"] == \
+        "1 of 1 borrowing method meets the decision rule; the no-borrowing analysis could not be judged."
+    v_fp = [dict(x, meets=None) if x["method_id"] == "NO_BORROW" else dict(x, meets=x["method_id"] == "FULL_POOL") for x in v]
+    assert S.results_header(failed_nb, v_fp, results, R)["headline"] == \
+        "Only full pooling meets the decision rule; no borrowing method does; the no-borrowing analysis could not be judged."
+    only_fp_rows = [r for r in rows if r["method_id"] == "FULL_POOL"]
+    only_fp_v = [dict(x, meets=True) for x in v if x["method_id"] == "FULL_POOL"]
+    assert S.results_header(only_fp_rows, only_fp_v, results, R)["headline"] == \
+        "Only full pooling meets the decision rule; the no-borrowing analysis could not be judged."
+    assert S.results_header([], [], [], R) == {"headline": "No analysis could be judged against the decision rule.",
+                                                "tiles": [], "cautions": []}
+
+
+def test_display_text_names_methods_once_and_keeps_first_definition():
+    t = "NO_BORROW 0 (ELIR definition, effective control prior); PS_SAM 133 (ELIR definition, effective control prior); SAM."
+    assert S.display_text(t) == "No borrowing 0 (ELIR definition, effective control prior); PS-SAM prior 133; Self-adapting mixture (SAM) prior."
+    assert S.adjustment_label("PSCL") == "PS-stratified" and S.adjustment_label("SAM") == "unadjusted"
+    assert S.favours({"direction": "less"}) == ("favours treatment", "favours control")
+
+
+def test_frequentist_level_is_independent_of_the_bayesian_cutoff():
+    plan = {"decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0,
+                                "probability": 0.975}]}
+    rows = [{"config_id": "ttp", "method_id": "TEST_THEN_POOL", "status": "ok", "decision_probability": None}]
+    results = [{"config_id": "ttp", "frequentist_decisions": [{"p_value": 0.038}]}]
+    assert S.verdicts(rows, results, plan)[0]["meets"] is False                # default level 1 - 0.975
+    assert S.verdicts(rows, results, plan, alpha=0.05)[0]["meets"] is True     # the analyst's own level
+    assert S.run_signature(["SAM"], {}, 0.975, None, 0.025) != S.run_signature(["SAM"], {}, 0.975, None, 0.05)
+    # the level the method page states is the one the verdict used
+    assert S.frequentist_level(0.05, 0.975) == 0.05
+    assert S.frequentist_level(None, 0.975) == pytest.approx(0.025)
+    assert S.frequentist_level(None, None) is None
+
+
+def test_unset_value_keeps_its_field_and_is_left_to_the_methods_default():
+    ds, d = _ds("synthetic_pscl_continuous_imbalanced_v1")    # continuous PS-SAM: the plan leaves delta to the engine
+    plan = comparison_plan(ds, R, d)
+    vals, src = S.initial_values(plan, ds)
+    assert vals["PS_SAM"] == {"delta": None} and src["PS_SAM"] == "unset"
+    assert src["SAM"] == "example" and vals["SAM"]["delta"] == pytest.approx(3.295)
+    note = S.value_source_note("unset", "PS_SAM", "continuous")
+    assert note.startswith("not set") and "0.2 x the current-control sd" in note
+    assert S.value_source_note("yours", "PS_SAM", "continuous") == "your value"
+    assert S.value_source_note("example", "SAM", "continuous").startswith("prefilled example")
+    # unset is no override (the method's default applies); a value the analyst enters is one, and the plan takes it
+    opts = S.run_options(["SAM", "PS_SAM"], ["SAM", "PS_SAM"], vals, 0.975)
+    assert "PS_SAM" not in opts["overrides"] and opts["overrides"]["SAM"] == vals["SAM"]
+    mine = S.run_options(["SAM", "PS_SAM"], ["PS_SAM"], {**vals, "PS_SAM": {"delta": 2.5}}, 0.975)
+    assert mine["overrides"] == {"PS_SAM": {"delta": 2.5}} and mine["exclude"] == ["SAM"]
+    ran = comparison_plan(ds, R, d, overrides=mine["overrides"], exclude=mine["exclude"], decision_probability=0.975)
+    assert next(c for c in ran["configurations"] if c["method_id"] == "PS_SAM")["params"]["delta"] == 2.5
+    # the assistant may propose it too: every analyst value is offered, set or not
+    act = {"type": "set_value", "method_id": "PS_SAM", "param": "delta", "value": 2.5, "label": ""}
+    assert S.check_actions([act], ["PS_SAM"], {m: {"param": next(iter(v))} for m, v in vals.items()})[0]["value"] == 2.5
+    binary, d2 = _ds("synthetic_pscl_balanced_v1")             # binary: every analyst value has an example
+    assert set(S.initial_values(comparison_plan(binary, R, d2), binary)[1].values()) == {"example"}
+
+
+def test_render_markdown_escapes_html_and_drops_unsafe_links():
+    out = S.render_markdown("hello <img src=x onerror=alert(1)> **b** <script>alert(2)</script>")
+    assert "<script" not in out and "<img" not in out and "<strong>b</strong>" in out
+    links = S.render_markdown("[bad](javascript:alert(1)) [data](data:text/html;base64,AAAA) [ok](https://example.org)")
+    assert links.count("<a ") == 1 and 'href="https://example.org"' in links
+    assert "<table>" in S.render_markdown("| a | b |\n|---|---|\n| 1 | 2 |")
+    assert S.render_markdown(None) == ""
+
+
+def test_direction_context_holds_what_the_outcome_is_never_results():
+    """The model that decides which way is better reads the outcome's description only, so the decision rule's side
+    cannot depend on which arm looks better."""
+    ctx = S.direction_context(endpoint="binary", outcome_name="  serious adverse event ", disease="rheumatoid arthritis",
+                              file_name="sae.csv", other_columns=["age", "sex"], time_unit="months")
+    assert set(ctx) == {"endpoint_type", "the_analysis_compares", "outcome", "disease_or_condition", "file_name",
+                        "other_columns_in_the_table"}          # no time unit for a binary outcome, no counts or rates
+    assert ctx["outcome"] == "serious adverse event" and "recorded as 1" in ctx["the_analysis_compares"]
+    surv = S.direction_context(endpoint="survival", outcome_name="death", time_unit="months")
+    assert surv["time_unit"] == "months" and surv["disease_or_condition"] == "(not given)"
+    assert "time until the event" in surv["the_analysis_compares"]
+
+
+def test_direction_reply_is_checked_and_unclear_answers_ask_the_analyst():
+    from jsonschema import Draft202012Validator
+    Draft202012Validator.check_schema(S.DIRECTION_SCHEMA)
+    ok = S.check_direction_reply({"direction": "lower_is_better", "compared": " the proportion\nwith a  SAE ",
+                                  "reason": "Harm.", "question": "leftover"})
+    assert ok == {"direction": "lower_is_better", "compared": "the proportion with a SAE", "reason": "Harm.", "question": ""}
+    unsure = S.check_direction_reply({"direction": "unsure", "compared": "", "reason": "", "question": ""})
+    assert unsure["direction"] == "unsure" and unsure["question"]           # a question is always there to ask
+    for bad in (None, "higher", {"direction": "up"}, {"direction": None}):
+        assert S.check_direction_reply(bad)["direction"] == "unsure"
+    assert S.direction_words("lower_is_better") == "lower is better" and S.direction_words("higher_is_better") == "higher is better"
+
+
+def test_rule_text_names_a_binary_outcome_and_its_side():
+    ds, d = _ds("synthetic_concordant_v1")
+    ds["endpoint"].update(name="serious adverse event", direction="lower_is_better")
+    plan = comparison_plan(ds, R, d)
+    assert S.rule_text(plan, ds) == "P(treatment rate of serious adverse event lower than control) > 0.975"
+
+
+def test_method_names_are_the_fields_names_without_package_or_status_words():
+    """What the page shows for every registered method: no package or function names, no internal status words, and
+    short labels that tell the methods apart (2026-11-29 name check: three reviewers and Codex)."""
+    shown = {m: S.method_name(m, R) for m in R.ids()}
+    for m, name in shown.items():
+        low = name.lower()
+        assert not any(w in low for w in ("psrwe", "psborrow2", "psbayesborrow", "provisional", "_")), (m, name)
+    shorts = [S.METHOD_INFO[m]["short"] for m in S.METHOD_INFO]
+    assert len(shorts) == len(set(shorts)), shorts
+    assert S.METHOD_INFO["PP_FIXED"]["short"] == "Fixed power prior" and S.METHOD_INFO["SURV_EXNEX"]["short"] == "EXNEX (survival)"
+    assert "probability that the two sets of controls agree" not in S.METHOD_INFO["DISCOUNT_PRIOR"]["how"]
+    assert "test of whether" not in S.METHOD_INFO["SAM"]["how"]
+
+
+# ---------------------------------------------------------------------------------------------- the plan in plain words
+def test_sam_weight_reading_matches_samprior_lrt_and_ignores_the_sample_size():
+    """The range where the SAM weight is above 1/2 is theta_h +- about delta/2 and the same for any number of current
+    controls; the weight at an exact match equals SAMprior's LRT weight computed directly."""
+    import numpy as np
+    from scipy.stats import binom
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")       # 132 / 300 historical, 50 current controls
+    lo, hi, th, w0 = S.sam_weight_reading(ds, 0.10)
+    assert th == pytest.approx(133 / 302)
+    assert lo == pytest.approx(th - 0.05, abs=0.002) and hi == pytest.approx(th + 0.05, abs=0.002)
+
+    def w(x, n, d):                                    # SAMprior::SAM_weight (LRT), binary
+        r = max(binom.pmf(x, n, min(th + d, .99)), binom.pmf(x, n, max(th - d, .01))) / binom.pmf(x, n, th)
+        return 1 / (1 + r)
+    for n in (50, 200, 1000):                          # just inside / just outside the range, any n
+        assert w(int(np.floor(hi * n)) - 1, n, 0.10) > 0.5 > w(int(np.ceil(hi * n)) + 1, n, 0.10)
+    assert w0 == pytest.approx(1 / (1 + np.exp(-0.10 ** 2 / (2 * th * (1 - th) / 50))), abs=0.01)
+    big = json.loads(json.dumps(ds)); big["current"]["control"]["n"] = 500
+    assert S.sam_weight_reading(big, 0.10)[:3] == pytest.approx((lo, hi, th))     # the range does not move with n
+    cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    lo, hi, th, w0 = S.sam_weight_reading(cont, 2.0)
+    assert hi - lo == pytest.approx(2.0) and (lo + hi) / 2 == pytest.approx(th)
+
+
+def test_test_then_pool_range_is_where_the_engine_test_does_not_reject():
+    from scipy.stats import chi2_contingency
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    X, N = ds["historical"][0]["x"], ds["historical"][0]["n"]
+    for n in (50, 300):                                # the page gives counts: exact where a rounded rate is not
+        big = json.loads(json.dumps(ds)); big["current"]["control"]["n"] = n
+        lo, hi, ph = S.ttp_pooling_range(big)
+        assert ph == pytest.approx(X / N)
+        for x in range(n + 1):                         # prop.test(correct = FALSE) = Pearson chi-square, no correction
+            pools = chi2_contingency([[x, n - x], [X, N - X]], correction=False)[1] > 0.05
+            assert pools == (lo <= x <= hi)
+    assert S.ttp_pooling_range(big)[:2] == (109, 155)
+
+
+def test_plan_guide_numbers_and_words():
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    assert S.npp_share_when_rates_match(ds) == (162, 300)          # a0 about 0.54 even when the rates match
+    assert S.plan_guide("TEST_THEN_POOL", ds) == {
+        "does": "All or nothing: pools all external controls unless a test finds a difference.", "set": "test at 5%",
+        "note": "Pools all of them if 15–29 of the 50 concurrent controls have the outcome."}
+    assert S.plan_guide("NPP", ds)["note"] == "Never borrows all: on average about 162 of 300 even when the rates match."
+    assert S.plan_guide("PSCL", ds, 40)["set"] == "up to 40 patients"
+    assert S.plan_guide("SAM", ds, 0.15)["set"] == "δ = 0.15" and S.plan_guide("PS_SAM", ds, None)["set"] == "δ: method default"
+    for mid in ("NPP", "SAM", "PS_SAM", "TEST_THEN_POOL", "PSCL", "RMAP", "SURV_EXNEX", "PP_FIXED", "COMMENSURATE",
+                "DISCOUNT_PRIOR", "ADJ_REG"):
+        g = S.plan_guide(mid, ds)
+        assert g["does"] and len(g["does"].split()) <= 16                       # one short line each
+        assert g["note"] is None or len(g["note"].split()) <= 16
+    assert S.value_meaning("SAM", "delta", 0.10, ds) == "10 points: borrows mostly if 20–24 of the 50 concurrent controls have the outcome."
+    assert S.value_meaning("PS_SAM", "delta", 0.10, ds) == "10 points; works like SAM around the re-weighted external rate."
+    assert S.field_label("SAM", "delta", "binary") == "δ, clinically significant difference in the control rate"
+    assert [m for m, _ in S.benchmark_lines(ds)] == ["NO_BORROW", "FULL_POOL"]
+    assert S.inference_word("PSCL") == "Frequentist" and S.inference_word("SAM") == "Bayesian" and S.inference_word("NO_BORROW") is None
+    assert S.covariate_chip("PS_SAM") == "adjusts for covariates" and S.covariate_chip("SAM") is None
+
+
+def test_delta_explainer_escapes_the_endpoint_name():
+    from dynborrow.app import studio as St
+    html = str(St.delta_details("SAM", "continuous", S.value_hint("SAM", "delta", {
+        "endpoint": {"type": "continuous", "name": "<img src=x onerror=alert(1)>"}, "historical": [], "current": {}})))
+    assert "<img" not in html and "&lt;img" in html
+
+
+def test_delta_reading_survives_extreme_values_and_missing_counts():
+    """Valid but extreme values must not break the page: large arms, delta near 1 or near 0, clipped alternatives, and
+    historical summaries without a patient count."""
+    cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    big = json.loads(json.dumps(cont)); big["current"]["control"].update(n=6000, sd=1)
+    assert S.sam_weight_reading(big, 0.5)[3] == pytest.approx(1.0)
+    assert S.value_meaning("SAM", "delta", 6.0, cont)
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    b = json.loads(json.dumps(ds)); b["current"]["control"]["n"] = 1000
+    for d in (0.49, 1.0, 1e-20, 1e-7):
+        S.value_meaning("SAM", "delta", d, b)          # no exception
+    low = json.loads(json.dumps(ds)); low["historical"][0].update(x=9, n=98); low["current"]["control"].update(n=10, x=1)
+    lo, hi, th, w0 = S.sam_weight_reading(low, 0.4)    # theta_h = 0.1: the lower alternative is clipped at 0.01
+    assert th == pytest.approx(0.1) and 0 <= lo < th < hi <= 1 and 0.5 < w0 < 0.9
+    surv, _ = _ds("synthetic_survival_v1")
+    s2 = json.loads(json.dumps(surv))
+    for h in s2["historical"][1:]:
+        h.pop("n", None)
+    assert "all the external data" in dict(S.benchmark_lines(s2))["FULL_POOL"]
+
+
+def test_ranges_shown_are_exact_counts_or_precise_enough():
+    """The counts in the SAM reading are exactly those with weight above 1/2; a continuous pooling range keeps enough
+    decimals that a mean shown outside it is not pooled."""
+    from scipy.stats import binom, norm
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    tiny = json.loads(json.dumps(ds)); tiny["historical"][0].update(x=1, n=98); tiny["current"]["control"].update(n=3000, x=43)
+    lo, hi, th, _ = S.sam_weight_reading(tiny, 0.10)
+    a, b = S._count_range(lo, hi, 3000)
+
+    def w(x):
+        r = max(binom.pmf(x, 3000, min(th + .1, .99)), binom.pmf(x, 3000, max(th - .1, .01))) / binom.pmf(x, 3000, th)
+        return 1 / (1 + r)
+    assert w(a - 1) < 0.5 < w(a) and w(b) > 0.5 > w(b + 1)
+    assert f"if {a}–{b} of the 3000 concurrent controls" in S.value_meaning("SAM", "delta", 0.10, tiny)
+    cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    c2 = json.loads(json.dumps(cont))
+    c2["current"]["control"].update(n=50, sd=1.0); c2["historical"] = [{"study_id": "H", "n": 300, "mean": 100.4, "sd": 1.0}]
+    note = S.plan_guide("TEST_THEN_POOL", c2)["note"]
+    assert "between about 100.101 and 100.699" in note
+    se = (1 / 50 + 1 / 300) ** 0.5
+    assert 2 * norm.sf(abs(100.9 - 100.4) / se) < 0.05      # 100.9 is outside the range shown and is not pooled
+
+
+def test_count_range_leaves_out_ties_and_huge_delta_does_not_break():
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    sym = json.loads(json.dumps(ds)); sym["historical"][0].update(x=44, n=98)      # theta_h = 0.45: symmetric at 25/50
+    lo, hi, th, _ = S.sam_weight_reading(sym, 0.10)
+    assert th == pytest.approx(0.45) and S._count_range(lo, hi, 50) == (20, 24)
+    tie = json.loads(json.dumps(ds)); tie["historical"][0].update(x=48, n=98); tie["current"]["control"]["n"] = 10
+    lo, hi, _, _ = S.sam_weight_reading(tie, 0.02)
+    assert S._count_range(lo, hi, 10) is None                                   # 5/10 has weight exactly 1/2
+    assert "between about" in S.value_meaning("SAM", "delta", 0.02, tie)
+    cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    assert S.sam_weight_reading(cont, 1e155)[3] == 1.0
+    assert S.value_meaning("SAM", "delta", 1e155, cont)
+
+
+def test_extreme_continuous_sds_do_not_break_the_page():
+    crohn, _ = _ds("rbest_crohn")
+    for sd in (1e-162, 1e155):
+        d = json.loads(json.dumps(crohn)); d["historical"] = d["historical"][:1]; d["current"]["control"]["sd"] = sd
+        S.value_meaning("SAM", "delta", 2.0, d)
+        S.plan_guide("TEST_THEN_POOL", d)
+        S.plan_guide("SAM", d, 2.0)
+
+
+# ---------------------------------------------------------------------------------------------- data check before borrowing
+def test_wilson_matches_the_data_plots():
+    from dynborrow.app.views import wilson as plot_wilson
+    for x, n in [(0, 10), (1, 6), (22, 50), (132, 300), (10, 10)]:
+        assert S.wilson(x, n) == pytest.approx(plot_wilson(x, n), abs=1e-7)
+
+
+@pytest.mark.parametrize("x1,n1,x2,n2,lo,hi", [        # Newcombe (1998) Stat Med 17:873, Table II, method 10
+    (56, 70, 48, 80, 0.0524, 0.3339), (9, 10, 3, 10, 0.1705, 0.8090), (6, 7, 2, 7, 0.0582, 0.8062),
+    (5, 56, 0, 29, -0.0381, 0.1926), (0, 10, 0, 20, -0.1611, 0.2775), (0, 10, 0, 10, -0.2775, 0.2775),
+    (10, 10, 0, 20, 0.6791, 1.0000), (10, 10, 0, 10, 0.6075, 1.0000)])
+def test_newcombe_difference_matches_the_published_table(x1, n1, x2, n2, lo, hi):
+    d, l, u = S.newcombe_difference(x1, n1, x2, n2)
+    assert d == pytest.approx(x1 / n1 - x2 / n2)
+    assert (round(l, 4), round(u, 4)) == (lo, hi)
+
+
+def _pwe_mle_by_optimizer(eh, th, ec, tc):
+    """The full Poisson likelihood (free hazard per interval, one log hazard ratio), maximized numerically."""
+    import numpy as np
+    from scipy.optimize import minimize
+    keep = [k for k in range(len(eh)) if th[k] > 0 and tc[k] > 0]
+    eh, th, ec, tc = (np.array([v[k] for k in keep], float) for v in (eh, th, ec, tc))
+
+    def nll(par):
+        b, loglam = par[0], par[1:]
+        lam = np.exp(loglam)
+        return -(np.sum(eh * (loglam + b) - lam * np.exp(b) * th) + np.sum(ec * loglam - lam * tc))
+    start = np.concatenate([[0.0], np.log((eh + ec + 0.5) / (th + tc))])
+    r = minimize(nll, start, method="BFGS", options={"gtol": 1e-10})
+    return r.x[0]
+
+
+def test_pwe_hazard_ratio_is_the_poisson_maximum_likelihood():
+    import math
+    ds, _ = _ds("synthetic_survival_v1")
+    cc, hs, pooled = S._survival_groups(ds)
+    hr, lo, hi = S.pwe_hazard_ratio(pooled["interval_events"], pooled["interval_exposure"],
+                                    cc["interval_events"], cc["interval_exposure"])
+    b = _pwe_mle_by_optimizer(pooled["interval_events"], pooled["interval_exposure"], cc["interval_events"], cc["interval_exposure"])
+    assert math.log(hr) == pytest.approx(b, abs=1e-6)
+    # Wald interval from the profile information: the curvature of the profile log-likelihood at the maximum
+    def prof(beta):
+        psi = math.exp(beta)
+        return sum(dh * beta - (dh + dc) * math.log(psi * th + tc)
+                   for dh, th, dc, tc in zip(pooled["interval_events"], pooled["interval_exposure"], cc["interval_events"], cc["interval_exposure"]))
+    h = 1e-4
+    info = -(prof(b + h) - 2 * prof(b) + prof(b - h)) / h ** 2
+    se = 1 / math.sqrt(info)
+    assert (math.log(lo), math.log(hi)) == pytest.approx((b - S.Z95 * se, b + S.Z95 * se), abs=1e-5)
+    # identical groups: ratio 1; no events in one group: no estimate
+    assert S.pwe_hazard_ratio([3, 4], [10, 12], [3, 4], [10, 12])[0] == pytest.approx(1.0)
+    assert S.pwe_hazard_ratio([0, 0], [10, 12], [3, 4], [10, 12]) is None
+    assert S.pwe_hazard_ratio([3, 4], [10, 0], [3, 0], [0, 12]) is None      # no interval both groups were followed in
+
+
+def test_outcome_check_binary_by_hand():
+    ds, _ = _ds("synthetic_conflict_v1")          # your controls 8 / 30; history 47 + 41 + 55 = 143 / 300
+    oc = S.outcome_check(ds)
+    d, lo, hi = S.newcombe_difference(143, 300, 8, 30)
+    assert (oc["rate_control"], oc["rate_history"]) == (8 / 30, 143 / 300)
+    assert (oc["difference"], oc["lower"], oc["upper"]) == (d, lo, hi)
+    assert oc["better"] == "historical"
+    assert oc["headline"] == "The external controls did better than the concurrent controls by 21.0 percentage points."
+    assert [t["value"] for t in oc["tiles"]] == ["26.7%", "47.7%", "+21.0 points"]
+    assert oc["tiles"][2]["sub"] == f"95% CI +{100 * lo:.1f} to +{100 * hi:.1f} (Newcombe)"
+    assert oc["notes"] == ["Full pooling would pull the concurrent control rate toward the external 47.7%, so the treatment would look worse."]
+    # the same counts with a lower rate being better: the history did worse, and borrowing flatters the treatment
+    low = json.loads(json.dumps(ds)); low["endpoint"]["direction"] = "lower_is_better"
+    ol = S.outcome_check(low)
+    assert ol["better"] == "yours" and "did worse than the concurrent controls" in ol["headline"] and ol["notes"][0].endswith("would look better.")
+
+
+def test_outcome_check_equal_rates_and_small_arms():
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")    # 22 / 50 and 132 / 300: both 44%
+    oc = S.outcome_check(ds)
+    assert oc["better"] is None and oc["headline"] == "The external controls had the same rate as the concurrent controls (44.0%)."
+    assert oc["tiles"][2]["value"] == "0.0 points"
+    assert oc["notes"] == ["The interval includes 0, but with 50 controls that does not show the two groups are alike."]
+    tiny, _ = _ds("rbest_as_placebo")              # 1 of 6 controls
+    ot = S.outcome_check(tiny)
+    assert ot["lower"] < 0 < ot["upper"] and any("with 6 controls" in n for n in ot["notes"])
+
+
+def test_outcome_check_continuous_by_hand():
+    import math
+    ds, _ = _ds("rbest_crohn")                     # lower is better
+    hs = ds["historical"]; cc = ds["current"]["control"]
+    w = [h["n"] / h["sd"] ** 2 for h in hs]
+    m_h = sum(wi * h["mean"] for wi, h in zip(w, hs)) / sum(w)
+    se = math.sqrt(1 / sum(w) + cc["sd"] ** 2 / cc["n"])
+    oc = S.outcome_check(ds)
+    assert oc["mean_history"] == pytest.approx(m_h) and oc["difference"] == pytest.approx(m_h - cc["mean"])
+    assert (oc["lower"], oc["upper"]) == pytest.approx((m_h - cc["mean"] - S.Z95 * se, m_h - cc["mean"] + S.Z95 * se))
+    assert oc["in_sd"] == pytest.approx((m_h - cc["mean"]) / cc["sd"])
+    assert oc["better"] == "yours"                 # the history's mean is higher and lower is better
+    assert oc["headline"].startswith("The external controls did worse than the concurrent controls by 18.3 (0.29 of the concurrent controls' SD)")
+    assert oc["notes"][0] == "Full pooling would pull the concurrent control mean toward the external -44.8, so the treatment would look better."
+    same = json.loads(json.dumps(ds))                   # identical means: precision weighting must not invent a difference
+    same["current"]["control"] = {"n": 10, "mean": 10.3, "sd": 10}
+    same["historical"] = [{"study_id": "H", "arm": "control", "n": 10, "mean": 10.3, "sd": 10}]
+    os_ = S.outcome_check(same)
+    assert os_["better"] is None and os_["headline"].startswith("The external controls had about the same mean as the concurrent controls")
+    assert not any(n.startswith("Full pooling") for n in os_["notes"])
+
+
+def test_outcome_check_survival():
+    import math
+
+    from dynborrow.survival import default_t_star, pwe_rmst
+    ds, _ = _ds("synthetic_survival_v1")
+    oc = S.outcome_check(ds)
+    cc = ds["current"]["control"]; hs = ds["historical"]
+    t = default_t_star(ds)[0]
+    br = ds["endpoint"]["time_breaks"]
+    k = len(br) - 1
+    rh = [sum(h["interval_events"][j] for h in hs) for j in range(k)]; eh = [sum(h["interval_exposure"][j] for h in hs) for j in range(k)]
+    rm_c = pwe_rmst(t, [r / e for r, e in zip(cc["interval_events"], cc["interval_exposure"])], br)
+    rm_h = pwe_rmst(t, [r / e for r, e in zip(rh, eh)], br)
+    rm_p = pwe_rmst(t, [(r + a) / (e + b) for r, e, a, b in zip(cc["interval_events"], cc["interval_exposure"], rh, eh)], br)
+    assert (oc["t_star"], oc["rmst_control"], oc["rmst_history"], oc["rmst_full_pooling"]) == pytest.approx((t, rm_c, rm_h, rm_p))
+    assert oc["events_control"] == 34 and oc["events_history"] == sum(rh)
+    assert oc["better"] == "historical" and rm_h > rm_c                 # longer RMST, and longer is better here
+    assert oc["headline"] == f"The external controls did better than the concurrent controls: RMST {rm_h - rm_c:.1f} months longer."
+    assert oc["tiles"][1]["sub"] == f"RMST up to {t:.3g} months · {sum(rh)} events in 470 · 3 studies pooled"
+    assert oc["notes"][0] == f"Full pooling would move the concurrent control RMST to {rm_p:.1f} months, so the treatment would look worse."
+    assert any("34 events in the concurrent controls" in n for n in oc["notes"]) and not any("cross" in n for n in oc["notes"])
+    assert math.log(oc["hazard_ratio"]) < 0
+    none = json.loads(json.dumps(ds))
+    for h in none["historical"]:
+        h["interval_events"] = [0] * len(h["interval_events"])
+    on = S.outcome_check(none)
+    assert on["hazard_ratio"] is None and on["tiles"][2]["value"] == "—" and on["better"] == "historical"   # no events at all
+    no_n = json.loads(json.dumps(ds)); no_n["historical"][1].pop("n")    # a study given without its size
+    assert S.outcome_check(no_n)["tiles"][1]["sub"] == f"RMST up to {t:.3g} months · {sum(rh)} events · 3 studies pooled"
+
+
+def _crossing(ds, cur, hist, breaks=(0, 1, 10), followup=10):
+    x = json.loads(json.dumps(ds))
+    x["endpoint"]["time_breaks"] = list(breaks)
+    for arm in ("treatment", "control"):
+        x["current"][arm].update(interval_events=list(cur[0]), interval_exposure=list(cur[1]), max_followup=followup, n=100,
+                                 events=sum(cur[0]))
+    x["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 100,
+                        "interval_events": list(hist[0]), "interval_exposure": list(hist[1])}]
+    return x
+
+
+def test_survival_direction_follows_rmst_when_hazards_cross():
+    ds, _ = _ds("synthetic_survival_v1")
+    # Codex's example: a common hazard ratio below 1, yet full pooling lowers the control RMST, so the treatment looks better
+    x = _crossing(ds, ([10, 40], [95, 610]), ([30, 10], [85, 580]))
+    oc = S.outcome_check(x)
+    assert oc["hazard_ratio"] < 1 and oc["rmst_history"] < oc["rmst_control"] and oc["rmst_full_pooling"] < oc["rmst_control"]
+    assert oc["better"] == "yours" and oc["headline"].startswith("The external controls did worse than the concurrent controls: RMST")
+    assert oc["notes"][0].endswith("so the treatment would look better.")
+    assert "The hazards cross: the hazard ratio and the RMST point different ways." in oc["notes"]
+    # the other crossing: a hazard ratio above 1 (no early events in the history) while full pooling raises the control RMST
+    oy = S.outcome_check(_crossing(ds, ([10, 40], [95, 610]), ([0, 45], [99, 500])))
+    assert oy["hazard_ratio"] > 1 and oy["rmst_full_pooling"] > oy["rmst_control"] and oy["rmst_history"] > oy["rmst_control"]
+    assert oy["better"] == "historical" and oy["notes"][0].endswith("so the treatment would look worse.")
+    assert "The hazards cross: the hazard ratio and the RMST point different ways." in oy["notes"]
+
+
+def test_survival_check_does_not_depend_on_the_time_unit():
+    ds, _ = _ds("synthetic_survival_v1")
+
+    def one_interval(scale):
+        x = json.loads(json.dumps(ds))
+        x["endpoint"].update(time_breaks=[0, 10 * scale], time_unit="days" if scale == 1 else "years")
+        for arm in ("treatment", "control"):
+            x["current"][arm].update(n=100, events=50, interval_events=[50], interval_exposure=[550 * scale], max_followup=10 * scale)
+        x["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 100, "interval_events": [10],
+                            "interval_exposure": [950 * scale]}]
+        return S.outcome_check(x)
+    days, years = one_interval(1), one_interval(1 / 365.25)
+    assert days["better"] == years["better"] == "historical"
+    assert "hardly" not in years["notes"][0] and years["notes"][0].endswith("would look worse.")
+    assert years["headline"].startswith("The external controls did better than the concurrent controls: RMST 0.00") and "0.0 years" not in years["headline"]
+
+    def close(scale):                                   # RMSTs 9.063 and 9.105 days apart by 0.4% of t*: about the same
+        x = json.loads(json.dumps(ds))
+        x["endpoint"].update(time_breaks=[0, 10 * scale])
+        for arm in ("treatment", "control"):
+            x["current"][arm].update(n=100, events=10, interval_events=[10], interval_exposure=[500 * scale], max_followup=10 * scale)
+        x["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 100, "interval_events": [10],
+                            "interval_exposure": [525 * scale]}]
+        return S.outcome_check(x)
+    for scale in (1, 24, 1 / 365.25):
+        o = close(scale)
+        assert o["better"] is None and "about the same" in o["headline"] and o["notes"][0].startswith("Full pooling would hardly change")
+
+
+def test_outcome_check_huge_sd_and_tiny_exposure():
+    ds, _ = _ds("rbest_crohn")
+    big = json.loads(json.dumps(ds)); big["current"]["control"]["sd"] = 1e155
+    ob = S.outcome_check(big)
+    assert ob is not None and math.isfinite(ob["se"]) and ob["lower"] < 0 < ob["upper"]
+    hist = json.loads(json.dumps(ds))                   # a huge historical sd: the comparison stays, with a huge interval
+    hist["current"] = {"treatment": {"n": 10, "mean": 0, "sd": 1}, "control": {"n": 10, "mean": 0, "sd": 1}}
+    hist["historical"] = [{"study_id": "H", "arm": "control", "n": 10, "mean": 1, "sd": 1e155}]
+    oh = S.outcome_check(hist)
+    assert oh["difference"] == pytest.approx(1) and oh["se"] == pytest.approx(1e155 / math.sqrt(10), rel=1e-9)
+    for args in (([1], [1], [1], [1e-310]), ([1], [1e-310], [1], [1])):      # either group with a tiny exposure
+        assert S.pwe_hazard_ratio(*args) is not None
+    sv, _ = _ds("synthetic_survival_v1")
+    tiny = json.loads(json.dumps(sv))
+    tiny["endpoint"]["time_breaks"] = [0, 1]
+    for arm in ("treatment", "control"):
+        tiny["current"][arm].update(n=1, events=1, interval_events=[1], interval_exposure=[1], max_followup=1)
+    tiny["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 1, "interval_events": [1],
+                           "interval_exposure": [1e-310]}]
+    assert S.outcome_check(tiny)["tiles"][2]["value"] == "∞"
+
+
+def test_survival_without_historical_follow_up_to_t_star():
+    ds, _ = _ds("synthetic_survival_v1")
+    x = json.loads(json.dumps(ds))
+    x["endpoint"]["time_breaks"] = [0, 5, 10, 15]
+    for arm in ("treatment", "control"):
+        x["current"][arm].update(n=100, events=40, interval_events=[10, 20, 10], interval_exposure=[475, 400, 325], max_followup=15)
+    x["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 100, "interval_events": [20, 9, 0],
+                        "interval_exposure": [475, 400, 0]}]
+    oc = S.outcome_check(x)
+    assert oc["rmst_history"] is None and oc["better"] is None
+    assert oc["headline"] == f"Hazard ratio {oc['hazard_ratio']:.2f}, external / concurrent; the external controls were not followed up to 15 months."
+    assert oc["rmst_full_pooling"] < oc["rmst_control"] and oc["notes"][0].endswith("so the treatment would look better.")
+    assert oc["tiles"][1]["sub"].endswith("not followed up to 15 months")
+
+
+def test_pwe_hazard_ratio_wide_interval_does_not_overflow():
+    import math
+    hr, lo, hi = S.pwe_hazard_ratio([1, 0], [1, 1e6], [0, 1], [1e6, 1])
+    assert hr == pytest.approx(1.0) and lo == 0.0 and math.isinf(hi)
+
+
+def test_survival_curve_follows_the_interval_hazards():
+    import math
+    x, y = S.survival_curve({"interval_events": [2, 3], "interval_exposure": [10, 30]}, [0, 5, 10], steps=5)
+    assert x[0] == 0 and y[0] == 1
+    assert y[5] == pytest.approx(math.exp(-0.2 * 5)) and y[-1] == pytest.approx(math.exp(-0.2 * 5 - 0.1 * 5))
+    xu, _ = S.survival_curve({"interval_events": [2, 3], "interval_exposure": [10, 30]}, [0, 5, 10], until=7.5)
+    assert max(xu) == pytest.approx(7.5)
+    xz, _ = S.survival_curve({"interval_events": [2, 0], "interval_exposure": [10, 0]}, [0, 5, 10])
+    assert max(xz) == pytest.approx(5)
+
+
+@pytest.mark.parametrize("name", ["synthetic_pscl_balanced_v1", "synthetic_pscl_imbalanced_v1", "synthetic_pscl_poor_overlap_v1",
+                                  "synthetic_pscl_continuous_imbalanced_v1", "synthetic_pscl_imbalanced_drift_v1"])
+def test_covariate_check_matches_the_screening_and_the_raw_rows(name):
+    import pandas as pd
+    ds, d = _ds(name)
+    cov = S.covariate_check(ds, d)
+    a = assess_covariates(ds, d)
+    assert [round(r["smd"], 4) for r in cov["rows"]] == [b["smd"] for b in a["balance"]]
+    assert round(cov["c_statistic"], 4) == a["propensity"]["c_statistic"]
+    assert round(cov["outside_current_range"], 4) == a["propensity"]["external_outside_current_range"]
+    raw = pd.read_csv(d / ds["participant_level"]["path"])
+    trt = raw[(raw.source == "current") & (raw.arm == "treatment")]
+    ctl = raw[(raw.source == "current") & (raw.arm == "control")]
+    ext = raw[(raw.source == "historical") & (raw.arm == "control")]
+    assert cov["n"] == {"treatment": len(trt), "control": len(ctl), "historical": len(ext)}
+    assert sum(cov["ps_histogram"]["current"]) == len(trt) + len(ctl) and sum(cov["ps_histogram"]["historical"]) == len(ext)
+    for r in cov["rows"]:
+        c = r["covariate"]
+        assert r["treatment"]["mean"] == pytest.approx(trt[c].mean()) and r["historical"]["mean"] == pytest.approx(ext[c].mean())
+        if r["type"] == "continuous":
+            assert r["control"]["sd"] == pytest.approx(ctl[c].std(ddof=1))
+            cur = pd.concat([trt[c], ctl[c]])
+            assert r["variance_ratio"] == pytest.approx(ext[c].var(ddof=1) / cur.var(ddof=1))
+        else:
+            assert r["control"]["sd"] is None and r["variance_ratio"] is None
+    flagged = [b["covariate"] for b in a["balance"] if abs(b["smd"]) >= 0.1]
+    assert sorted(cov["flagged"]) == sorted(flagged)
+    assert cov["tiles"][1]["value"] == f"{len(flagged)} of {len(cov['rows'])}"
+    assert len(cov["headline"].split()) <= 16
+
+
+def test_covariate_check_needs_patient_level_covariates():
+    for name in ("synthetic_survival_v1", "synthetic_conflict_v1", "rbest_crohn"):
+        ds, d = _ds(name)
+        assert S.covariate_check(ds, d) is None
+
+
+def test_covariate_headlines():
+    ds, d = _ds("synthetic_pscl_poor_overlap_v1")
+    cov = S.covariate_check(ds, d)
+    assert cov["headline"] == "The external controls differ on all 4 covariates, most on x2."
+    assert cov["tiles"][2]["tone"] == "warn" and any(n.startswith("Overlap is limited") for n in cov["notes"])
+    bal, d2 = _ds("synthetic_pscl_balanced_v1")
+    assert S.covariate_check(bal, d2)["headline"] == "The external controls differ on x3, x1 and x2."
+
+
+def test_covariate_check_negligible_undefined_and_spread(tmp_path):
+    import pandas as pd
+    bal, d = _ds("synthetic_pscl_balanced_v1")
+    one = json.loads(json.dumps(bal)); one["participant_level"]["columns"]["covariates"] = ["x4"]       # |SMD| 0.02
+    cov = S.covariate_check(one, d)
+    assert cov["headline"] == "The external controls match the current trial in the mean of the covariate." and cov["tiles"][0]["tone"] == "good"
+    assert cov["tiles"][2]["sub"].startswith("0.5 = not separated, 1 = completely")
+    # one historical control and constant covariates: no standard deviation, so no SMD (not an infinite one)
+    rows = pd.read_csv(d / bal["participant_level"]["path"])
+    tiny = pd.concat([rows[(rows.source == "current") & (rows.arm == "treatment")].head(2),
+                      rows[(rows.source == "current") & (rows.arm == "control")].head(2),
+                      rows[(rows.source == "historical") & (rows.arm == "control")].head(1)])
+    for c in ("x1", "x2"):
+        tiny[c] = 50.0
+    for c in ("x3", "x4"):
+        tiny[c] = 1
+    tiny.to_csv(tmp_path / bal["participant_level"]["path"], index=False)
+    ct = S.covariate_check(bal, tmp_path)
+    assert all(math.isnan(r["smd"]) for r in ct["rows"]) and ct["flagged"] == []
+    assert ct["headline"] == "The covariate differences cannot be worked out: too few patients in a group."
+    assert ct["tiles"][0]["value"] == "—" and ct["tiles"][1]["value"] == "0 of 4"
+    # spreads: the poor-overlap example shrinks the external spread (x0.6)
+    po, d2 = _ds("synthetic_pscl_poor_overlap_v1")
+    cp = S.covariate_check(po, d2)
+    outside = [r["covariate"] for r in cp["rows"] if r["variance_ratio"] is not None and not 0.5 <= r["variance_ratio"] <= 2]
+    assert outside and any("differ" in n and "spread" in n for n in cp["notes"])
+
+
+def test_variance_ratio_when_only_the_history_varies():
+    assert S._variance_ratio(0.0, 4.0, False) == math.inf and S._variance_ratio(0.0, 0.0, False) is None
+    assert S._variance_ratio(float("nan"), 1.0, False) is None and S._variance_ratio(2.0, 1.0, True) is None
+    assert S._variance_ratio(2.0, 1.0, False) == 0.5
+
+
+def test_love_plot_shows_infinite_differences():
+    from dynborrow.app import studio
+    cov = {"rows": [{"covariate": "a", "smd": 0.3}, {"covariate": "b", "smd": math.inf}, {"covariate": "c", "smd": math.nan}]}
+    tr = studio.love_fig(cov).data[0]
+    assert list(tr.y) == ["a", "b"] and tr.x[1] > tr.x[0] and list(tr.marker.symbol) == ["circle", "triangle-right"]
+
+
+def test_love_plot_keeps_names_apart():
+    from dynborrow.app import studio
+    cov = {"rows": [{"covariate": "age<65", "smd": 0.3}, {"covariate": "age>65", "smd": -0.2}, {"covariate": "x&y", "smd": 0.05}]}
+    ys = list(studio.love_fig(cov).data[0].y)
+    assert len(set(ys)) == 3 and "age&lt;65" in ys and "x&amp;y" in ys
+
+
+def test_data_check_figures_build_for_every_example():
+    from dynborrow.app import studio
+    for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json")):
+        ds = json.loads(p.read_text())
+        fig, cap = studio.control_fig(ds)
+        assert fig is not None and cap
+        cov = S.covariate_check(ds, p.parent)
+        if cov:
+            assert len(studio.love_fig(cov).data[0].x) == len(cov["rows"])
+            assert len(studio.overlap_fig(cov).data) == 2
+        oc = S.outcome_check(ds)
+        assert oc and len(oc["tiles"]) == 3 and len(oc["headline"].split()) <= 20
+
+
+# ---------------------------------------------------------------------------------------------- results by the plan's rule
+
+FIX = Path(__file__).parent / "fixtures" / "studio_run_pscl_balanced"     # a Studio run of synthetic_pscl_balanced_v1, 2026-11-29
+
+
+def _fixture_run():
+    plan = json.loads((FIX / "plan.json").read_text())
+    results = [json.loads((FIX / f"{c['config_id']}.result.json").read_text()) for c in plan["configurations"]]
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    rows = comparison_table(results, plan, ds, R)
+    v = S.verdicts(rows, results, plan, alpha=0.025)
+    chk = SR.run_checks(S.covariate_check(ds, d), S.outcome_check(ds), rows, results, R)
+    return plan, results, rows, v, chk
+
+
+def test_acceptance_numbers_of_the_checklist():
+    """implementation_checklist.md (2026-11-29), synthetic_pscl_balanced_v1 with NPP, SAM (δ 0.15), test-then-pool, PSCL,
+    PS-SAM and the two benchmarks."""
+    plan, results, rows, v, chk = _fixture_run()
+    st = {c["key"]: c for c in chk["checks"]}
+    assert st["covariates"]["status"] == "Attention" and "x3" in st["covariates"]["line"] and "0.49" in st["covariates"]["line"]
+    assert st["balance"]["status"] == "Fail" and "0.51" in st["balance"]["line"] and "0.11" in st["balance"]["line"]
+    assert st["overlap"]["status"] == "Attention" and "143 of 300" in st["overlap"]["line"] and "48%" in st["overlap"]["line"]
+    assert st["convergence"]["status"] == "Not applicable" and st["type1"]["status"] == "Not run"
+    assert st["control_outcome"]["status"] == "Info"
+    assert chk["failed"] == {"pscl_a40": ["balance"], "ps_sam": ["balance"]}
+    sam = SR.rule_outcome("sam", v, chk["failed"])
+    assert sam["key"] == "not_met" and round(sam["verdict"]["value"], 3) == 0.964
+    assert SR.headline(sam, "SAM (δ 0.15)") == "Primary analysis SAM (δ 0.15) does not meet the decision rule: no claim of benefit."
+    line = SR.sensitivity_line("sam", rows, v, chk["failed"], R)
+    assert line == ("Sensitivity analyses: 2 of 4 meet the rule (PSCL, PS-SAM, each with a failed check). "
+                    "No borrowing does not meet it (0.967).")
+    for prim in ("ps_sam", "pscl_a40"):          # met, but a failed check on the primary's own row: discuss
+        assert SR.rule_outcome(prim, v, chk["failed"])["key"] == "discuss"
+    for prim in ("npp", "test_then_pool"):
+        assert SR.rule_outcome(prim, v, chk["failed"])["key"] == "not_met"
+    cards = SR.scorecard(rows, v, "sam", chk["failed"], plan, R)
+    assert [c["role"] for c in cards] == ["Primary"] + ["Sensitivity"] * 4 + ["Benchmark"] * 2
+    assert [c["config_id"] for c in cards][1:5] == ["npp", "pscl_a40", "ps_sam", "test_then_pool"]      # plan order
+    by = {c["config_id"]: c for c in cards}
+    assert by["ps_sam"]["tag"] == "met · check failed" and by["pscl_a40"]["warn"] == ["balance"]
+    assert by["pscl_a40"]["ess"] is None and by["test_then_pool"]["ess"] is None       # frequentist: no prior ESS
+    assert by["sam"]["name"] == "SAM (δ 0.15)" and by["pscl_a40"]["name"] == "PSCL (up to 40 patients)"
+
+
+def test_rule_table_branches_and_frequentist_primary():
+    rows = [{"config_id": "a", "status": "ok", "kind": "probability", "value": 0.99, "meets": True},
+            {"config_id": "b", "status": "ok", "kind": "p_value", "value": 0.01, "meets": True},
+            {"config_id": "c", "status": "ok", "kind": "probability", "value": 0.5, "meets": False},
+            {"config_id": "d", "status": "failed", "kind": None, "value": None, "meets": None},
+            {"config_id": "e", "status": "ok", "kind": None, "value": None, "meets": None}]
+    assert SR.rule_outcome("a", rows, {})["key"] == "holds"
+    assert SR.rule_outcome("b", rows, {})["key"] == "holds"                       # a frequentist primary analysis
+    assert SR.rule_outcome("a", rows, {"a": ["convergence"]})["key"] == "discuss"
+    assert SR.rule_outcome("a", rows, {"z": ["balance"]})["key"] == "holds"       # a failed check elsewhere changes nothing
+    assert SR.rule_outcome("c", rows, {"c": ["balance"]})["key"] == "not_met"
+    assert SR.rule_outcome("d", rows, {})["key"] == "no_result" and SR.rule_outcome("e", rows, {})["key"] == "no_result"
+    assert "failed: no conclusion" in SR.headline(SR.rule_outcome("d", rows, {}), "X")
+    assert "could not be judged" in SR.headline(SR.rule_outcome("e", rows, {}), "X")
+    assert SR.rule_outcome(None, rows, {})["key"] == "no_result"
+
+
+def _mcmc_result(cid, rhat=None, div=0, warnings=()):
+    b = {"conflict_diagnostics": {}}
+    if rhat is not None:
+        b["conflict_diagnostics"].update(max_rhat=rhat, divergent_transitions=div)
+    return {"config_id": cid, "method_id": "COMMENSURATE", "status": "ok", "warnings": list(warnings), "borrowing": b,
+            "estimates": {"p_control": {"basis": "mcmc"}}}
+
+
+def test_check_thresholds():
+    rows = [{"config_id": c, "method_id": "COMMENSURATE", "status": "ok"} for c in ("a", "b", "c", "d")]
+    ok = SR.run_checks(None, None, rows[:1], [_mcmc_result("a", rhat=1.005)])
+    st = {c["key"]: c["status"] for c in ok["checks"]}
+    assert st["convergence"] == "Pass" and st["covariates"] == "Not applicable" and st["type1"] == "Not run"
+    assert st["balance"] == st["overlap"] == "Not applicable"
+    bad = SR.run_checks(None, None, rows, [_mcmc_result("a", rhat=1.06), _mcmc_result("b", rhat=1.0, div=3),
+                                          _mcmc_result("c", rhat=1.0, warnings=["max Rhat 1.080 > 1.05"]), _mcmc_result("d")])
+    assert {c["key"]: c["status"] for c in bad["checks"]}["convergence"] == "Fail"
+    assert set(bad["failed"]) == {"a", "b", "c"} and bad["attention"] == {"d": ["convergence"]}    # no R-hat reported: a look
+    assert bad["checks"][0]["key"] == "convergence"                                                  # problems first
+    # PS methods: balance limit, trimmed share, PSCL strata
+    ps = {"thresholds": {"abs_smd": 0.1, "trimmed_fraction": 0.2, "stratum_overlap": 0.5, "min_external_per_stratum": 10},
+          "smd": {"rows": [{"covariate": "x", "after_weighting": 0.1}]}, "trimming": {"n_external": 100, "n_trimmed": 20},
+          "strata": [{"stratum": 1, "n_external": 30, "overlap": 0.6}, {"stratum": 2, "n_external": 9, "overlap": 0.9}]}
+    res = [{"config_id": "p", "method_id": "PSCL", "status": "ok", "borrowing": {"ps_diagnostics": ps}, "estimates": {}}]
+    out = SR.run_checks(None, None, [{"config_id": "p", "method_id": "PSCL", "status": "ok"}], res)
+    st = {c["key"]: c for c in out["checks"]}
+    assert st["balance"]["status"] == "Pass"                        # exactly at the limit
+    assert st["overlap"]["status"] == "Attention" and "fewer than 10" in st["overlap"]["line"]   # 20/100 is not above 20%
+    ps["smd"]["rows"][0]["after_weighting"] = -0.12; ps["strata"][1]["n_external"] = 12; ps["strata"][0]["overlap"] = 0.4
+    out = SR.run_checks(None, None, [{"config_id": "p", "method_id": "PSCL", "status": "ok"}], res)
+    st = {c["key"]: c for c in out["checks"]}
+    assert st["balance"]["status"] == "Fail" and out["failed"] == {"p": ["balance"]}
+    assert st["overlap"]["status"] == "Attention" and "low overlap in stratum 1" in st["overlap"]["line"]
+
+
+def test_validation_words_from_the_review_table():
+    w = SR.validation_words
+    assert w("validated (check)") == ("Checked", None)
+    assert w("validated (check + package)") == ("Checked + authors' package", None)
+    assert w("validated (package)") == ("Authors' package", None)
+    assert w("validated (check), MAP part only") == ("Checked", "MAP part only")
+    assert w("used, unchecked") == ("Used, not checked", None) and w("used, flagged") == ("Used, flagged", None)
+    assert w("defect found in the WOW copy") == ("Defect found", "in the WOW copy")
+    assert w("not run") == (None, None) and w("no code") == (None, None)
+    assert w("partially validated")[0] == "Partly checked"
+    v = SR.validation("SAM", "binary", R)
+    assert v["label"] == "Checked + authors' package" and v["phrase"] == "validated (check + package)"
+    assert v["summary"].startswith("Weights equal SAMprior's SAM_weight")          # the review table's English sentence
+    assert "evidence" not in v                                                        # the Chinese evidence is not shown
+    assert SR._endpoint_line("binary: Defect found: on a grid\nsurvival: x", "binary") == "Defect found: on a grid"
+    assert SR._endpoint_line("", "binary") is None and SR._endpoint_line(None, "survival") is None
+    assert SR.validation("SURV_EXNEX", "survival", R)["label"] == "Checked"      # through its review_row (A7)
+    assert SR.validation("NO_BORROW", "binary", R) is None
+
+
+def test_decision_record_is_append_only_and_deviations_need_a_reason(tmp_path):
+    e1 = SR.decision_entry(rule_key="not_met", adopted_key="not_met", recorder="A", now="2026-11-29T22:00:00-05:00")
+    assert e1["deviation_from_plan"] is False
+    with pytest.raises(ValueError, match="deviation"):
+        SR.decision_entry(rule_key="not_met", adopted_key="holds", recorder="A")
+    with pytest.raises(ValueError, match="name"):
+        SR.decision_entry(rule_key="not_met", adopted_key="not_met", recorder=" ")
+    e2 = SR.decision_entry(rule_key="not_met", adopted_key="holds", recorder="B", reason="r")
+    assert e2["deviation_from_plan"] is True and e2["adopted_conclusion"]["words"] == "Conclusion holds"
+    SR.append_decision(tmp_path, e1)
+    all_ = SR.append_decision(tmp_path, e2)
+    assert SR.load_decisions(tmp_path) == all_ == [e1, e2]
+    assert json.loads((tmp_path / SR.DECISION_FILE).read_text())["entries"][0] == e1      # the first entry is unchanged
+
+
+def test_r_call_is_cut_from_the_script():
+    script, blocks = SR.r_script("/runs/x", ["no_borrow", "sam"])
+    assert all(b in script for b in blocks.values())
+    assert 'read_json_file(file.path(run_dir, "sam.envelope.json"))' in blocks["sam"] and "run_configuration(env, dataset)" in blocks["sam"]
+    assert "res$estimates$mean_difference" in script and "rmst_difference" in script
+
+
+def test_method_appendix_is_a_word_document():
+    import io
+    import zipfile
+
+    from dynborrow.app.studio_report import method_appendix
+    plan, results, rows, v, chk = _fixture_run()
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    cfg = next(c for c in plan["configurations"] if c["config_id"] == "sam")
+    rule = SR.rule_record(cfg, plan, 0.025, "tester", R)
+    out = SR.rule_outcome("sam", v, chk["failed"])
+    cards = SR.scorecard(rows, v, "sam", chk["failed"], plan, R)
+    data = method_appendix(dataset=ds, label="x", check={"cov": S.covariate_check(ds, d), "outcome": S.outcome_check(ds)}, plan=plan,
+                           rule=rule, outcome=out, checks=chk["checks"], cards=cards, results=results,
+                           decisions=[SR.decision_entry(rule_key="not_met", adopted_key="not_met", recorder="tester")],
+                           run_id="r1", register=R)
+    xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode()
+    assert "Primary analysis: SAM (δ 0.15)" in xml and "Balance after adjustment" in xml and "Decision record" in xml
+    assert rule["plan_hash"].startswith("sha256:") and rule["primary"]["config_id"] == "sam"
+
+
+def test_sensitivity_line_counts_failed_analyses_and_undefined_covariates_are_not_a_pass(tmp_path):
+    plan, results, rows, v, chk = _fixture_run()
+    bad_rows = [dict(r, status="failed") if r["config_id"] == "npp" else r for r in rows]
+    bad_v = [dict(x, status="failed", kind=None, value=None, meets=None) if x["config_id"] == "npp" else x for x in v]
+    line = SR.sensitivity_line("sam", bad_rows, bad_v, chk["failed"], R)
+    assert line.startswith("Sensitivity analyses: 2 of 4 meet the rule (PSCL, PS-SAM, each with a failed check); NPP failed.")
+    cov = {"rows": [{"covariate": "x", "smd": float("nan")}], "flagged": []}
+    st = {c["key"]: c for c in SR.run_checks(cov, None, [], [])["checks"]}
+    assert st["covariates"]["status"] == "Attention" and "could not be worked out" in st["covariates"]["line"]
+    cov2 = {"rows": [{"covariate": "x", "smd": 0.02}, {"covariate": "y", "smd": float("nan")}], "flagged": []}
+    st2 = {c["key"]: c for c in SR.run_checks(cov2, None, [], [])["checks"]}
+    assert st2["covariates"]["status"] == "Attention" and "1 of 2" in st2["covariates"]["line"]
+    cfg = next(c for c in plan["configurations"] if c["config_id"] == "sam")
+    path = SR.save_approval(tmp_path, SR.rule_record(cfg, plan, 0.025, "tester", R))
+    assert path.parent.name == "approvals" and json.loads(path.read_text())["primary"]["config_id"] == "sam"
+
+
+def test_missing_balance_numbers_are_not_a_pass():
+    ps = {"thresholds": {"abs_smd": 0.1}, "smd": {"rows": [{"covariate": "x", "after_weighting": None},
+                                                           {"covariate": "y", "after_weighting": float("nan")}]}}
+    res = [{"config_id": "p", "method_id": "PS_SAM", "status": "ok", "borrowing": {"ps_diagnostics": ps}, "estimates": {}}]
+    out = SR.run_checks(None, None, [{"config_id": "p", "method_id": "PS_SAM", "status": "ok"}], res)
+    st = {c["key"]: c for c in out["checks"]}
+    assert st["balance"]["status"] == "Attention" and "reported no balance" in st["balance"]["line"]
+    assert out["attention"]["p"] == ["balance"] and "p" not in out["failed"]
+
+
+def test_partly_missing_balance_unreadable_record_and_snapshot(tmp_path):
+    ps = {"thresholds": {"abs_smd": 0.1}, "smd": {"rows": [{"covariate": "x1", "after_weighting": 0.02},
+                                                           {"covariate": "x2", "after_weighting": None}]}}
+    res = [{"config_id": "p", "method_id": "PS_SAM", "status": "ok", "borrowing": {"ps_diagnostics": ps}, "estimates": {}}]
+    out = SR.run_checks(None, None, [{"config_id": "p", "method_id": "PS_SAM", "status": "ok"}], res)
+    bal = next(c for c in out["checks"] if c["key"] == "balance")
+    assert bal["status"] == "Attention" and "x2" in bal["line"]
+    ps["smd"]["rows"][0]["after_weighting"] = 0.3                  # a known value over the limit still fails
+    out = SR.run_checks(None, None, [{"config_id": "p", "method_id": "PS_SAM", "status": "ok"}], res)
+    assert next(c for c in out["checks"] if c["key"] == "balance")["status"] == "Fail"
+    (tmp_path / SR.DECISION_FILE).write_text("{not json")
+    with pytest.raises(RuntimeError, match="cannot be read"):
+        SR.append_decision(tmp_path, SR.decision_entry(rule_key="holds", adopted_key="holds", recorder="A"))
+    assert (tmp_path / SR.DECISION_FILE).read_text() == "{not json"                  # left as it was
+    a = SR.results_digest([{"config_id": "x", "estimates": {"m": 1}}])
+    assert a == SR.results_digest([{"estimates": {"m": 1}, "config_id": "x"}]) and a != SR.results_digest([{"config_id": "x", "estimates": {"m": 2}}])
+
+
+def test_convergence_says_what_was_reported():
+    rmap = {"config_id": "r", "method_id": "RMAP", "status": "ok", "warnings": [], "estimates": {"p_control": {"basis": "mixture_exact"}},
+            "borrowing": {"weight": {"max_rhat": 1.001}}}
+    out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [rmap])
+    cv = next(c for c in out["checks"] if c["key"] == "convergence")
+    assert cv["status"] == "Pass" and "divergent transitions not reported" in cv["items"][0]
+    na = dict(rmap, borrowing={"weight": {"max_rhat": None}})       # the engine wrote NA
+    out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [na])
+    assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"
+    plain = dict(rmap, borrowing={}, engine={"package": "RBesT", "function": "gMAP/automixfit/mixcombine/postmix"})
+    out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [plain])
+    assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"      # sampled, no R-hat
+    dp = {"config_id": "d", "method_id": "DISCOUNT_PRIOR", "status": "ok", "warnings": [], "estimates": {}, "borrowing": {},
+          "engine": {"package": "bayesDP", "function": "bdpbinomial(method = 'fixed')"}}
+    out = SR.run_checks(None, None, [{"config_id": "d", "method_id": "DISCOUNT_PRIOR", "status": "ok"}], [dp])
+    assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Not applicable"     # Monte Carlo, no chains
+    quad = {"config_id": "c", "method_id": "COMMENSURATE", "status": "ok", "warnings": [], "estimates": {"mean_control": {"basis": "quadrature"}},
+            "borrowing": {}, "engine": {"package": "borrowengines", "function": "engine_commensurate_normal"}}
+    out = SR.run_checks(None, None, [{"config_id": "c", "method_id": "COMMENSURATE", "status": "ok"}], [quad])
+    assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Not applicable"     # quadrature engine
+    from dynborrow.app.studio_report import _external_size
+    assert _external_size([{"n": 100}, {"n": None}, {"n": 50}]) == "3 studies; size not given for 1, 150 controls in the others"
+    assert _external_size([{"n": 100}, {"n": 50}]) == "2 studies, 150 controls"
+
+
+def test_the_studio_says_external_controls():
+    from dynborrow.app import studio
+    from dynborrow.app.views import rates_fig
+    ds, d = _ds("synthetic_conflict_v1")
+    ys = list(studio._external_labels(rates_fig(ds)).data[0].y)
+    assert any(y.startswith("external ") for y in ys) and not any("historical" in y for y in ys)
+    oc = S.outcome_check(ds)
+    assert oc["headline"].startswith("The external controls") and oc["tiles"][1]["label"] == "External controls"
+    texts = " ".join(S.does_line(m, ds) for m in ("SAM", "TEST_THEN_POOL", "RMAP", "PP_FIXED", "COMMENSURATE", "DISCOUNT_PRIOR"))
+    assert "historical" not in texts.lower()
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("death (overall survival)", "higher_is_better"), ("progression or death (progression-free survival)", "higher_is_better"),
+    ("first relapse", "higher_is_better"), ("overall survival", "higher_is_better"), ("time to treatment failure", "higher_is_better"),
+    ("complete wound healing", None), ("discharge from hospital", None), ("clinical recovery", None),
+    ("time to response or death", None), ("time to first event", None), ("engraftment", None),
+    ("Overall Survival (OS)", "higher_is_better"), ("Progression-Free Survival", "higher_is_better"),
+    ("time to disease progression.", "higher_is_better"), ("all-cause mortality", "higher_is_better"),
+    ("time to clinical stabilization in acute heart failure", None), ("time to heart failure", None),
+    ("death (or discharge)", None), ("overall survival in responders", None), ("survival without relapse", None),
+    ("time to remission", None), ("treatment failure free", None), ("TTP", None), ("PFS", None), ("os", None),
+    ("time to progression (TTP)", None), ("time to progression", None), ("time to disease progression (TTP)", "higher_is_better"),
+    ("time to pregnancy (TTP)", None), ("death (TTP)", "higher_is_better"),
+    ("overall survival (time to pregnancy)", None), ("", None), (None, None), ("()", None), ("death ()", None)])
+def test_survival_direction_by_rule(name, expected):
+    """The survival cases of stat_ai/borrowing_review/studio_direction_agent_2026-11-29/cases.json, and a few more: a plainly
+    adverse event is set by rule; a good or unclear event goes to the model (None)."""
+    r = S.survival_direction_by_rule(name)
+    assert (r["direction"] if r else None) == expected
+    if r:
+        assert r["by"] == "rule" and "adverse" in r["reason"]
+
+
+def test_rhat_uses_the_engines_own_flag_and_warnings_are_read_evenly():
+    """Stats AI 常驻2's recompute (2026-11-30): the engines flag R-hat above 1.05 themselves, so a COMMENSURATE fit at 1.03
+    without a flag passes; SAM's MAP fit records R-hat without a flag, so 1.01 applies to it. Both rstan spellings of the
+    ESS warning fail the check, tree depth only asks for a look, and a warning's own full stop is not doubled."""
+    def one(res, mid="COMMENSURATE"):
+        out = SR.run_checks(None, None, [{"config_id": res["config_id"], "method_id": mid, "status": "ok"}], [res])
+        return next(c for c in out["checks"] if c["key"] == "convergence"), out
+    cv, out = one(_mcmc_result("a", rhat=1.03))
+    assert cv["status"] == "Pass" and "the engine flags above 1.05" in cv["items"][0] and not out["failed"]
+    sam = dict(_mcmc_result("s", rhat=1.03), method_id="SAM")
+    cv, out = one(sam, "SAM")
+    assert cv["status"] == "Fail" and "limit 1.01; the engine sets none" in cv["line"] and out["failed"] == {"s": ["convergence"]}
+    for w in ("Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.",
+              "EXNEX fit: min effective sample size of theta = 210 (< 400)", "The largest R-hat is 1.07, indicating chains have not mixed."):
+        cv, out = one(_mcmc_result("a", rhat=1.0, warnings=[w]))
+        assert cv["status"] == "Fail", w
+        assert ".." not in cv["line"]
+    cv, out = one(_mcmc_result("a", rhat=1.0, warnings=["There were 12 transitions after warmup that exceeded the maximum treedepth."]))
+    assert cv["status"] == "Attention" and "efficiency" in cv["line"] and ".." not in cv["line"] and not out["failed"]
+    cv, _ = one(_mcmc_result("a", rhat=1.0, warnings=["prior ESS (ELIR) undefined when robust_mean is not 0.5"]))
+    assert cv["status"] == "Pass"                       # a prior-ESS note is not a sampling problem
+
+
+def test_checks_name_what_did_not_run_and_pscl_short_of_its_request():
+    plan, results, rows, v, chk = _fixture_run()
+    # PSCL realised less than it was asked to borrow: overlap asks for a look, on its row too
+    pscl = json.loads(json.dumps(next(r for r in results if r["config_id"] == "pscl_a40")))
+    pscl["borrowing"]["ps_diagnostics"]["allocation"].update(total_borrow_requested=200, total_borrow_realised=177.1)
+    out = SR.run_checks(None, None, rows, [pscl if r["config_id"] == "pscl_a40" else r for r in results], R)
+    ov = next(c for c in out["checks"] if c["key"] == "overlap")
+    assert ov["status"] == "Attention" and "borrowed 177.1 of the requested 200" in ov["line"]
+    assert "overlap" in out["attention"]["pscl_a40"]
+    # the only adjusted methods gave no result: say so, not "no covariate-adjusted method"
+    gone = [dict(r, status="failed", error="x") if r["config_id"] in ("pscl_a40", "ps_sam") else r for r in results]
+    out = SR.run_checks(None, None, rows, gone, R)
+    st = {c["key"]: c for c in out["checks"]}
+    assert st["balance"]["status"] == st["overlap"]["status"] == "Not run"
+    assert "gave no result (PSCL, PS-SAM)" in st["balance"]["line"]
+    # a configuration whose result is missing did not run; it did not fail
+    nr_rows = [dict(r, status="not run") if r["config_id"] == "npp" else r for r in rows]
+    nr_v = [dict(x, status="not run", meets=None, value=None) if x["config_id"] == "npp" else x for x in v]
+    assert "NPP did not run" in SR.sensitivity_line("sam", nr_rows, nr_v, chk["failed"], R)
+    assert {c["config_id"]: c["tag"] for c in SR.scorecard(nr_rows, nr_v, "sam", chk["failed"], plan, R)}["npp"] == "did not run"
+    assert SR.headline(SR.rule_outcome("npp", nr_v, {}), "NPP") == "Primary analysis NPP did not run: no conclusion can be drawn."
+    assert SR.headline(SR.rule_outcome(None, v, {}), "—") == "No primary analysis was chosen: no conclusion can be drawn."
+
+
+def test_engine_and_shared_text_reads_external_in_the_studio():
+    """Display only: engine and shared-code text says 'historical'; the Studio shows 'external' (Steve 2026-11-29)."""
+    from dynborrow.screening import prior_ess_note
+    w = S.external_words
+    assert w("pooled: 300 historical controls added to 50 current controls") == "pooled: 300 external controls added to 50 current controls"
+    assert w("Pooling indicator, one when the history was pooled: 1") == "Pooling indicator, one when the external data was pooled: 1"
+    assert w("Synthetic: conflicting historical controls") == "Synthetic: conflicting external controls"
+    assert w("Historical data not used. The history is old.") == "External data not used. The external data is old."
+    assert w("RBesT gMAP, hdbayes glm.bhm and historicalborrow") == "RBesT gMAP, hdbayes glm.bhm and historicalborrow"
+    assert w("historical_n_pooled") == "historical_n_pooled" and w("prehistorical") == "prehistorical"
+    assert w(None) is None and w("") == ""
+    plan, results, rows, v, chk = _fixture_run()
+    note = w(prior_ess_note(rows))
+    assert "with all 300 external control patients at full weight" in note and "historical" not in note
+
+
+def test_overlap_informs_and_never_changes_the_conclusion():
+    """Steve 2026-11-30 (option A): only balance after adjustment and sampling convergence on the primary change the
+    conclusion; overlap stays Attention."""
+    assert SR.RULE_CHECKS == ("balance", "convergence")
+    rows = [{"config_id": "a", "status": "ok", "kind": "probability", "value": 0.99, "meets": True}]
+    assert SR.rule_outcome("a", rows, {"a": ["overlap"]})["key"] == "holds"
+    assert SR.rule_outcome("a", rows, {"a": ["balance"]})["key"] == "discuss"
+
+
+def test_data_page_names_and_words():
+    """Steve 2026-11-30: short example names, 'concurrent controls', no 'your trial', SMD and PS explained."""
+    from dynborrow.app import studio
+    names = studio._example_names()
+    assert names["synthetic_pscl_imbalanced_drift_neg_v1"].startswith("Synthetic data set ")
+    assert len(set(names.values())) == len(names)
+    assert studio.data_name("synthetic_pscl_imbalanced_drift_neg_v1", "long title") == names["synthetic_pscl_imbalanced_drift_neg_v1"]
+    assert studio.data_name("upload.csv", "Uploaded table (upload.csv)") == "upload.csv"
+    assert studio._external_size([{"n": 300}]) == "1 external study, 300 patients"
+    assert studio._external_size([{"n": 100}, {"n": None}]) == "2 external studies"
+    assert "√((s²_external + s²_current) / 2)" in studio.SMD_NOTE and "c-statistic" in studio.PS_NOTE
+    ds, d = _ds("synthetic_pscl_imbalanced_drift_neg_v1")
+    oc = S.outcome_check(ds)
+    assert [t["label"] for t in oc["tiles"] if not t.get("hide")] == ["Concurrent controls", "External controls"]
+    assert "the concurrent controls" in oc["headline"] and "yours" not in oc["headline"]
+
+
+def test_example_tags():
+    """Steve 2026-11-30: a covariate tag (patient-level data only) and an outcome tag on every synthetic example."""
+    from dynborrow.app import studio
+    tags = {k: v for k, v in studio._example_tags().items()}
+    assert tags["synthetic_pscl_imbalanced_drift_neg_v1"] == ["Covariate imbalance", "External controls worse"]
+    assert tags["synthetic_pscl_imbalanced_drift_v1"] == ["Covariate imbalance", "External controls better"]
+    assert tags["synthetic_pscl_poor_overlap_v1"][0] == "Poor overlap"
+    assert tags["synthetic_conflict_v1"] == ["External controls better"]          # summary data: no covariate tag
+    assert all(1 <= len(v) <= 2 for v in tags.values()) and not any(k.startswith("rbest") for k in tags)
+
+
+def test_real_examples_keep_their_titles():
+    from dynborrow.app import studio
+    assert studio.data_name("rbest_as_placebo", "RBesT: ankylosing spondylitis placebo arms") == "RBesT: ankylosing spondylitis placebo arms"
+    assert studio.data_name("sae_binary.csv", "Uploaded table (sae_binary.csv)") == "sae_binary.csv"
