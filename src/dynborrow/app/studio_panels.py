@@ -272,9 +272,11 @@ def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dic
     if cc is not None and ext is not None and same_way:
         f = (lambda v: f"{100 * v:.0f}%") if ep == "binary" else (lambda v: f"{v:.3g}")
         sentence = f"Methods that borrow more move the {what} from the concurrent {f(cc)} towards the external {f(ext)}."
-        sentence += _reweighted_clause(out, res, cc, ext, f, "rate" if ep == "binary" else "mean")
     else:
         sentence = f"The {what} of each method after borrowing."
+    if cc is not None and ext is not None:      # also when the raw rates agree: re-weighting can still separate them (Codex)
+        f = (lambda v: f"{100 * v:.0f}%") if ep == "binary" else (lambda v: f"{v:.3g}")
+        sentence += _reweighted_clause(out, res, cc, ext, f, "rate" if ep == "binary" else "mean")
     freq = [x["name"] for x in out if x["frequentist"]]
     note = "Curves are posterior densities."
     if freq:
@@ -286,8 +288,8 @@ def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dic
 
 def reweighted_external(method_id: str, result: dict | None) -> float | None:
     """The external control rate (or mean) a covariate-adjusted method borrows: PS-SAM's PS-weighted prior mean; for PSCL the
-    stratum means of the retained external controls, weighted by the current controls in the strata that borrow (the
-    rate its stratum estimates are pulled towards). None when the result does not carry it."""
+    stratum means of the retained external controls, each weighted by its share of the control estimate,
+    n_s N_borrow,s / (n_s + N_borrow,s), so the rate is the one its estimate is pulled towards. None when not carried."""
     b = (result or {}).get("borrowing") or {}
     if method_id == "PS_SAM":
         v = (b.get("conflict_diagnostics") or {}).get("theta_h")
@@ -298,7 +300,8 @@ def reweighted_external(method_id: str, result: dict | None) -> float | None:
             e = (st.get("external") or {}).get("estimate")
             n, nb = st.get("n_current_control"), st.get("n_borrow")
             if isinstance(e, (int, float)) and math.isfinite(e) and isinstance(n, (int, float)) and isinstance(nb, (int, float)) and nb > 0:
-                num += n * e; den += n
+                c = n * nb / (n + nb)       # stratum s enters as (n c + nb e) / (n + nb) with weight n: e's share (Codex)
+                num += c * e; den += c
         return num / den if den > 0 else None
     return None
 
@@ -322,7 +325,7 @@ def _reweighted_clause(out: list[dict], res: dict, cc: float, ext: float, f, wor
         if all(abs(v - cc) < abs(ext - cc) for v in vals):
             text += f"{lead} ({shown}) {'is' if one else 'are'} closer to the concurrent {word} than the raw external {word} ({f(ext)})."
         else:
-            text += f"{lead} {'is' if one else 'are'} {shown}, against the raw external {f(ext)}."
+            text += f"{lead} {'is' if one else 'are'} {shown}, against the raw external {f(ext)} and the concurrent {f(cc)}."
     if unknown:
         one = len(unknown) == 1
         text += (f" {_list(unknown)} borrow{'s' if one else ''} external controls re-weighted on the covariates, so how much "
