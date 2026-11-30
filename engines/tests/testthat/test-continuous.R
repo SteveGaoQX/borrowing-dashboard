@@ -43,7 +43,8 @@ test_that("continuous power prior: closed form with common and per-study a0, anc
     d_sd <- sqrt(1 / pt + 1 / prec1)
     expect_lt(abs(r$estimates$mean_difference$mean - (mt - m1)), 4 * d_sd / sqrt(40000))
     p_exact <- pnorm(0, mt - m1, d_sd, lower.tail = FALSE)
-    expect_lt(abs(r$decision_probabilities[[1]]$posterior_probability - p_exact), mc_tol(p_exact, 40000))
+    expect_equal(r$decision_probabilities[[1]]$posterior_probability, p_exact, tolerance = 1e-10)
+    expect_equal(r$decision_probabilities[[1]]$basis, "exact")
     expect_true(is.finite(r$provenance$mc_se_mean_difference))
     expect_null(r$provenance$mc_se_mean_risk_difference)
   }
@@ -108,7 +109,7 @@ test_that("continuous RMAP equals the RBesT normal-endpoint article pipeline (Cr
   expect_equal(r$estimates$mean_treatment$sd, unname(summary(post_act)["sd"]), tolerance = 1e-10)
   p_exact <- c(RBesT::pmixdiff(post_act, post_pbo, 0), RBesT::pmixdiff(post_act, post_pbo, -50))
   dp <- vapply(r$decision_probabilities, `[[`, 0, "posterior_probability")
-  for (k in 1:2) expect_lt(abs(dp[k] - p_exact[k]), mc_tol(p_exact[k], 40000))
+  for (k in 1:2) expect_equal(dp[k], p_exact[k], tolerance = 1e-8)                 # normal mixtures: both exact
   ess <- setNames(vapply(r$borrowing$prior_ess, `[[`, 0, "value"), vapply(r$borrowing$prior_ess, `[[`, "", "definition"))
   for (m in c("elir", "moment", "morita")) expect_equal(unname(ess[m]), unname(suppressMessages(RBesT::ess(map_robust, method = m))), tolerance = 1e-8)
   expect_equal(r$borrowing$conflict_diagnostics$posterior_informative_weight, 1 - unname(post_pbo[1, ncol(post_pbo)]), tolerance = 1e-10)

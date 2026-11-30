@@ -82,7 +82,7 @@ engine_discount_prior_bayesdp <- function(dataset, params, estimand, execution, 
     number_mcmc = pr$number_mcmc, weibull_scale = pr$weibull_scale, weibull_shape = pr$weibull_shape, method = "fixed"))
   pc <- as.numeric(fit$posterior_control$posterior)
   alpha <- as.numeric(fit$posterior_control$alpha_discount); p_hat <- as.numeric(fit$posterior_control$p_hat)
-  out <- assemble_from_control_draws(pc, dataset, estimand, execution, rules)
+  out <- assemble_from_control_draws(pc, dataset, estimand, execution, rules, basis = "monte_carlo")   # bayesDP draws the Beta posterior with rbeta()
   a_prior <- cp$a + alpha * d$y0; b_prior <- cp$b + alpha * (d$n0 - d$y0)
   out$borrowing <- list(
     prior_ess = list(list(value = a_prior + b_prior, definition = "beta_a_plus_b", note = "initial Beta(a,b) plus alpha-weighted pooled historical sample size")),

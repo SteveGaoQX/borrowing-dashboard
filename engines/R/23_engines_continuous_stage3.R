@@ -319,6 +319,7 @@ commensurate_fit_normal <- function(dataset, estimand, execution, rules, pr, z, 
                                           seed = execution$seed, refresh = 0,
                                           control = list(adapt_delta = mc$adapt_delta %||% 0.95, max_treedepth = mc$max_treedepth %||% 12)))
   dr <- as.data.frame(rstan::extract(fit, pars = c("mean_control", "mean_treatment", "mean_difference", "mean_external", "tau"), permuted = TRUE))
+  cd <- stan_draws_by_chain(fit, c("mean_control", "mean_treatment", "mean_difference"))   # 19_engine_commensurate.R
   sm <- rstan::summary(fit, pars = c("mu_ext", "beta_trt", "tau", "mean_control"))$summary
   sp <- rstan::get_sampler_params(fit, inc_warmup = FALSE)
   diag <- list(max_rhat = max(sm[, "Rhat"], na.rm = TRUE), min_n_eff = min(sm[, "n_eff"], na.rm = TRUE),
@@ -329,7 +330,7 @@ commensurate_fit_normal <- function(dataset, estimand, execution, rules, pr, z, 
   out <- list(estimates = list(mean_control = draw_summary(dr$mean_control, level, basis = "mcmc"),
                                mean_treatment = draw_summary(dr$mean_treatment, level, basis = "mcmc"),
                                mean_difference = draw_summary(dr$mean_difference, level, basis = "mcmc")),
-              decision_probabilities = decision_probs(rules, list(mean_control = dr$mean_control, mean_treatment = dr$mean_treatment, mean_difference = dr$mean_difference)),
+              decision_probabilities = decision_probs(rules, cd, basis = "mcmc", chains = attr(cd, "chains")),
               mc_se_mean_rd = stats::sd(dr$mean_difference) / sqrt(nrow(dr)))
   tau_q <- stats::quantile(dr$tau, c(0.05, 0.5, 0.95), names = FALSE)
   out$borrowing <- commensurate_borrowing_normal(tau_q, mean(dr$mean_control - dr$mean_external), mean(dr$mean_external),

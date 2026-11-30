@@ -132,6 +132,8 @@ test_that("log HR quadrature equals integrate() of its one-dimensional posterior
   expect_equal(r$estimates$log_hr$mean, m, tolerance = 1e-6)
   expect_equal(r$survival$log_hr$label, "marginal"); expect_true(r$survival$log_hr$computed)
   expect_lt(abs(r$decision_probabilities[[1]]$posterior_probability - p0), mc_tol(p0, 40000))
+  d <- r$decision_probabilities[[1]]   # independent draws by inverse CDF of the quadrature
+  expect_equal(d$basis, "monte_carlo"); expect_equal(d$mc_se, sqrt(d$posterior_probability * (1 - d$posterior_probability) / 40000))
   # a rule on log_hr alone makes the engine compute it even when the quantity list leaves it out
   r2 <- run_configuration(surv_env("NO_BORROW", rules = rule, estimand = surv_estimand(log_hr = FALSE)), ds)
   expect_equal(r2$status, "ok"); expect_false(is.null(r2$estimates$log_hr))

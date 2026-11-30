@@ -44,6 +44,12 @@ test_that("RMAP engine on the vignette dataset agrees with the direct RBesT call
   ess <- setNames(vapply(r$borrowing$prior_ess, `[[`, numeric(1), "value"), vapply(r$borrowing$prior_ess, `[[`, character(1), "definition"))
   expect_lt(abs(ess[["elir"]] - 25), 3)
   expect_lt(abs(r$decision_probabilities[[1]]$posterior_probability - 0.9914633), 0.01)
+  # exact on the engine's own posterior (its MAP prior updated with 1 / 6): RBesT::pmixdiff, accurate to about 1e-6
+  comps <- r$borrowing$control_prior_mixture
+  prior <- do.call(RBesT::mixbeta, lapply(comps, function(k) c(k$weight, k$a, k$b)))
+  p_rbest <- RBesT::pmixdiff(RBesT::mixbeta(c(1, 0.5 + 14, 1 + 10)), RBesT::postmix(prior, r = 1, n = 6), 0, lower.tail = FALSE)
+  expect_lt(abs(r$decision_probabilities[[1]]$posterior_probability - p_rbest), 2e-6)
+  expect_equal(r$decision_probabilities[[1]]$basis, "exact")
   expect_equal(r$borrowing$weight$definition, "rmap_prespecified_informative_weight")
   expect_equal(r$borrowing$weight$value, 0.8)
   comps <- r$borrowing$control_prior_mixture
@@ -64,6 +70,11 @@ test_that("SAM engine posterior equals the conjugate mixture update of its own p
   expect_equal(r$estimates$p_control$mean, ref$mean, tolerance = 1e-8)
   expect_equal(r$estimates$p_control$interval$lower, ref$interval$lower, tolerance = 1e-8)
   expect_equal(r$borrowing$conflict_diagnostics$posterior_informative_weight, pw[1], tolerance = 1e-8)
+  # exact P(RD > 0) of the same mixture against Beta(31, 31): integer treatment parameter, so a finite sum
+  rs <- engine_sam_samprior(d, list(delta = 0.15), est, ex, list(list(name = "sup", quantity = "risk_difference", direction = "greater", threshold = 0)))
+  j <- 0:30
+  p_ref <- sum(pw * vapply(1:2, function(k) sum(exp(lgamma(31 + j) - lgamma(31) - lgamma(j + 1) + lbeta(pri$a[k] + 12 + j, pri$b[k] + 18 + 31) - lbeta(pri$a[k] + 12, pri$b[k] + 18))), 0))
+  expect_equal(rs$decision_probabilities[[1]]$posterior_probability, p_ref, tolerance = 1e-10)
   # degenerate check: a huge margin means any current data are 'consistent' -> weight -> 1
   r_big <- engine_sam_samprior(d, list(delta = 0.9), est, ex)
   expect_gt(r_big$borrowing$weight$value, 0.99)

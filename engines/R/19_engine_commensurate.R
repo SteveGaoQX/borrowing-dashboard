@@ -24,13 +24,17 @@ commensurate_params <- function(params) {
        mcmc = params$mcmc %||% list())
 }
 
-commensurate_summarise <- function(draws, dataset, estimand, execution, rules, engine, tau_prior, tau_fixed, hc, extra_diag = list()) {
-  # draws: data.frame with columns p_control, p_treatment, p_external, risk_difference, tau, alpha_c, alpha_ext, beta_trt
+commensurate_summarise <- function(draws, dataset, estimand, execution, rules, engine, tau_prior, tau_fixed, hc, extra_diag = list(), chain_draws = NULL) {
+  # draws: data.frame with columns p_control, p_treatment, p_external, risk_difference, tau, alpha_c, alpha_ext, beta_trt.
+  # chain_draws: p_control, p_treatment and risk_difference in chain order (extra_diag$chains chains stacked), for the
+  # MCMC standard error of the decision probabilities; NULL when draws already are in chain order (psborrow2)
   level <- execution$credible_level %||% 0.95
   est <- list(p_control = draw_summary(draws$p_control, level, basis = "mcmc"),
               p_treatment = draw_summary(draws$p_treatment, level, basis = "mcmc"),
               risk_difference = draw_summary(draws$risk_difference, level, basis = "mcmc"))
-  dp <- decision_probs(rules, list(p_control = draws$p_control, p_treatment = draws$p_treatment, risk_difference = draws$risk_difference))
+  cd <- chain_draws %||% draws
+  dp <- decision_probs(rules, list(p_control = cd$p_control, p_treatment = cd$p_treatment, risk_difference = cd$risk_difference),
+                       basis = "mcmc", chains = attr(chain_draws, "chains") %||% extra_diag$chains)
   tau_q <- stats::quantile(draws$tau, c(0.05, 0.5, 0.95))
   list(estimates = est, decision_probabilities = dp,
        borrowing = list(
@@ -61,13 +65,22 @@ commensurate_fit_counts <- function(n_c, x_c, n_t, x_t, n_h, x_h, pr, seed) {
                                           refresh = 0, control = list(adapt_delta = mc$adapt_delta %||% 0.95, max_treedepth = mc$max_treedepth %||% 12)))
   pars <- c("p_control", "p_treatment", "p_external", "risk_difference", "tau", "alpha_c", "alpha_ext", "beta_trt")
   draws <- as.data.frame(rstan::extract(fit, pars = pars, permuted = TRUE))
+  chain_draws <- stan_draws_by_chain(fit, c("p_control", "p_treatment", "risk_difference"))
   sm <- rstan::summary(fit, pars = c("alpha_c", "alpha_ext", "beta_trt", "tau"))$summary
   sp <- rstan::get_sampler_params(fit, inc_warmup = FALSE)
   diag <- list(max_rhat = max(sm[, "Rhat"], na.rm = TRUE), min_n_eff = min(sm[, "n_eff"], na.rm = TRUE),
                divergent_transitions = sum(sapply(sp, function(m) sum(m[, "divergent__"]))),
                max_treedepth_hits = sum(sapply(sp, function(m) sum(m[, "treedepth__"] >= (mc$max_treedepth %||% 12)))),
                chains = chains, iter = iter, warmup = warmup)
-  list(draws = draws, diag = diag)
+  list(draws = draws, diag = diag, chain_draws = chain_draws)
+}
+
+# Draws of the scalar parameters `pars` in chain order (chain 1's iterations, then chain 2's, ...), with the number of
+# chains as attribute "chains": extract(permuted = TRUE) shuffles them, and the MCMC standard error of a decision
+# probability needs the order. Same draws, so the same shares.
+stan_draws_by_chain <- function(fit, pars) {
+  arr <- rstan::extract(fit, pars = pars, permuted = FALSE)
+  structure(setNames(lapply(pars, function(p) as.vector(arr[, , p])), pars), chains = dim(arr)[2])
 }
 
 # drop_external = TRUE (COMMENSURATE 1.2, 2026-10-31): the same model and priors with the external likelihood removed
@@ -85,7 +98,7 @@ engine_commensurate_rstan <- function(dataset, params, estimand, execution, rule
                                if (drop) 0 else sum(hc$n), if (drop) 0 else sum(hc$x), pr, execution$seed)
   if (drop) f$diag$external_likelihood <- "dropped (drop_external): no borrowing, the external data are not used"
   out <- commensurate_summarise(f$draws, dataset, estimand, execution, rules,
-                                engine_meta("rstan", "rstan", "sampling(commensurate_logit.stan)"), pr$tau_prior, pr$tau_fixed, hc, f$diag)
+                                engine_meta("rstan", "rstan", "sampling(commensurate_logit.stan)"), pr$tau_prior, pr$tau_fixed, hc, f$diag, f$chain_draws)
   if (drop) out$borrowing$prior_description <- paste0(out$borrowing$prior_description, "; external likelihood DROPPED (drop_external): no borrowing")
   warns <- character()
   if (is.finite(f$diag$max_rhat) && f$diag$max_rhat > 1.05) warns <- c(warns, sprintf("max Rhat %.3f > 1.05", f$diag$max_rhat))

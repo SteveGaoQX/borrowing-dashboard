@@ -137,6 +137,22 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1
+          },
+          "basis": {
+            "enum": [
+              "exact",
+              "monte_carlo",
+              "mcmc"
+            ],
+            "description": "how posterior_probability was computed: exact = from the posterior itself (closed form, or numerical integration to about 1e-10), no Monte Carlo error; monte_carlo = share of independent posterior draws on the rule's side; mcmc = the same from Markov chain draws. Absent in older results"
+          },
+          "mc_se": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "monte_carlo and mcmc only: Monte Carlo SE sqrt(p (1 - p) / n_eff) of posterior_probability, n_eff = the number of draws (monte_carlo) or the effective sample size of the 0/1 indicator over the chains (mcmc); 0 when every draw falls on one side; null when the effective sample size could not be estimated"
           }
         }
       }

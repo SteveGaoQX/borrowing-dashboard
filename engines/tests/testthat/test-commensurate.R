@@ -67,6 +67,9 @@ test_that("dispatcher runs COMMENSURATE and the result carries decision probabil
   r <- run_configuration(env, conc)
   expect_equal(r$status, "ok")
   expect_equal(r$decision_probabilities[[1]]$name, "sup")
+  # from the Stan draws: the Monte Carlo SE uses the effective sample size over the chains (draws in chain order)
+  d <- r$decision_probabilities[[1]]
+  expect_equal(d$basis, "mcmc"); expect_true(is.finite(d$mc_se) && d$mc_se > 0 && d$mc_se < 0.05)
   expect_equal(r$estimates$p_control$basis, "mcmc")
   expect_true(all(c("tau_posterior_median", "logit_gap_posterior_mean", "divergent_transitions") %in% names(r$borrowing$conflict_diagnostics)))
   expect_error(engine_commensurate_rstan(example_dataset(hist = list()), fast, com_est, com_ex()), "requires at least one")
