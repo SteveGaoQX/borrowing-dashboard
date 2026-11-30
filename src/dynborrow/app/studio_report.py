@@ -48,7 +48,7 @@ def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict
 
     doc = Document()
     doc.add_heading("Borrowing analysis: method appendix", 0)
-    doc.add_paragraph(f"Run {run_id} · data: {dataset.get('title') or label} · written "
+    doc.add_paragraph(f"Run {run_id} · data: {S.external_words(dataset.get('title') or label)} · written "
                       f"{dt.datetime.now().astimezone().strftime('%Y-%m-%d %H:%M %Z')} by Borrowing Studio. "
                       "Numbers are copied from the engine results of this run; edit the text as your SAP or report needs.")
 
@@ -101,8 +101,8 @@ def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict
         lines = [f"Version {r.get('method_version') or '—'}.",
                  "Engine: " + (" · ".join(x for x in (pkg, eng.get("function")) if x) or "—")
                  + (f" (package {pkg} {pv[pkg]})." if pkg and pv.get(pkg) else "."),
-                 ("Prior: " + b["prior_description"]) if b.get("prior_description") else None,
-                 ("Weight: " + (S.weight_words(b.get("weight")) or "")) if S.weight_words(b.get("weight")) else None,
+                 ("Prior: " + S.external_words(b["prior_description"])) if b.get("prior_description") else None,
+                 ("Weight: " + S.external_words(S.weight_words(b.get("weight")))) if S.weight_words(b.get("weight")) else None,
                  None if c["method_id"] in ANCHORS else ("How it borrows: " + S.method_how(c["method_id"]))]
         for line in lines:
             if line:

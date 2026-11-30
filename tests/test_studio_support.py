@@ -1107,3 +1107,19 @@ def test_checks_name_what_did_not_run_and_pscl_short_of_its_request():
     assert {c["config_id"]: c["tag"] for c in SR.scorecard(nr_rows, nr_v, "sam", chk["failed"], plan, R)}["npp"] == "did not run"
     assert SR.headline(SR.rule_outcome("npp", nr_v, {}), "NPP") == "Primary analysis NPP did not run: no conclusion can be drawn."
     assert SR.headline(SR.rule_outcome(None, v, {}), "—") == "No primary analysis was chosen: no conclusion can be drawn."
+
+
+def test_engine_and_shared_text_reads_external_in_the_studio():
+    """Display only: engine and shared-code text says 'historical'; the Studio shows 'external' (Steve 2026-11-29)."""
+    from dynborrow.screening import prior_ess_note
+    w = S.external_words
+    assert w("pooled: 300 historical controls added to 50 current controls") == "pooled: 300 external controls added to 50 current controls"
+    assert w("Pooling indicator, one when the history was pooled: 1") == "Pooling indicator, one when the external data was pooled: 1"
+    assert w("Synthetic: conflicting historical controls") == "Synthetic: conflicting external controls"
+    assert w("Historical data not used. The history is old.") == "External data not used. The external data is old."
+    assert w("RBesT gMAP, hdbayes glm.bhm and historicalborrow") == "RBesT gMAP, hdbayes glm.bhm and historicalborrow"
+    assert w("historical_n_pooled") == "historical_n_pooled" and w("prehistorical") == "prehistorical"
+    assert w(None) is None and w("") == ""
+    plan, results, rows, v, chk = _fixture_run()
+    note = w(prior_ess_note(rows))
+    assert "with all 300 external control patients at full weight" in note and "historical" not in note

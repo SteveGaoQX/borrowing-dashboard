@@ -1021,6 +1021,22 @@ def engine_notes(result: dict | None) -> list[str]:
     return [str(w).strip() for w in (result or {}).get("warnings") or [] if str(w).strip()]
 
 
+_EXTERNAL_WORDS = ((re.compile(r"\bHistorical\b"), "External"), (re.compile(r"\bhistorical\b"), "external"),
+                   (re.compile(r"\bThe history\b"), "The external data"), (re.compile(r"\bthe history\b"), "the external data"))
+
+
+def external_words(text):
+    """Text that the engines or the shared code wrote, in the Studio's words (Steve 2026-11-29: "external controls"
+    everywhere): 'historical' as a word becomes 'external' and 'the history' 'the external data'; package names such as
+    historicalborrow and keys such as historical_n stay. Display only: result files, R calls and the review table keep
+    the original words."""
+    if not isinstance(text, str) or not text:
+        return text
+    for rx, word in _EXTERNAL_WORDS:
+        text = rx.sub(word, text)
+    return text
+
+
 def weight_words(weight: dict | None) -> str | None:
     """'SAM data-dependent weight 0.561' from a borrowing weight, or None when the method has no weight."""
     from ..agent.explain import WEIGHT_LABELS

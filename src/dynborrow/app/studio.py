@@ -297,7 +297,7 @@ def start_screen():
                     ui.span(_plural(c["n_h"], "external study", "external studies") + f" · {c['n_hist']} controls", class_="chip")]
             if c["patients"]:
                 meta.append(ui.span("patient-level", class_="chip warm"))
-            cards.append(ui.div(ui.div(c["title"], class_="ex-title"), ui.div(*meta, class_="ex-meta"),
+            cards.append(ui.div(ui.div(S.external_words(c["title"]), class_="ex-title"), ui.div(*meta, class_="ex-meta"),
                                 class_="ex-card", onclick=js("pick_example", c["id"]), title=c["id"]))
         if cards:
             groups.append(ui.div(ui.div(ENDPOINT_TITLES[ep], class_="sec-label"), ui.div(*cards, class_="ex-grid"), class_="ex-group"))
@@ -458,7 +458,7 @@ def server(input, output, session):
         if not d:
             return None
         return ui.div(
-            ui.div("You were working on ", ui.tags.b(d.get("title") or ds_label()),
+            ui.div("You were working on ", ui.tags.b(S.external_words(d.get("title") or ds_label())),
                    ". Your choices there are kept until you open other data.", class_="rtext"),
             ui.tags.button("← Back to it", class_="btn2 primary", onclick=js("resume_data", 1)),
             class_="resume-card")
@@ -608,7 +608,7 @@ def server(input, output, session):
         return ui.TagList(
             ui.span(ui.tags.b(ds_label()), " · ", ENDPOINT_WORDS.get(d["endpoint"]["type"], ""), " · ",
                     f"{(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} controls · ",
-                    _plural(len(h), "external study", "external studies"), class_="hdr-chip", title=d.get("title") or ""),
+                    _plural(len(h), "external study", "external studies"), class_="hdr-chip", title=S.external_words(d.get("title") or "")),
             ui.tags.button("Change data", class_="linkbtn", onclick=js("change_data", 1)))
 
     # templates and upload ----------------------------------------------------------------------------------
@@ -1640,7 +1640,7 @@ def server(input, output, session):
         better = "higher is better" if ep.get("direction", "higher_is_better") == "higher_is_better" else "lower is better"
         data_card = ui.div(
             ui.div("Data", class_="kick"),
-            ui.div(d.get("title") or ds_label(), class_="t"),
+            ui.div(S.external_words(d.get("title") or ds_label()), class_="t"),
             ui.div(f"Current trial: {(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} controls. "
                    f"External controls: {_plural(len(hist), 'study', 'studies')}, {n_hist} controls.", class_="s"),
             ui.div(f"Outcome: {ep.get('name', '')} ({ENDPOINT_WORDS.get(ep['type'], ep['type'])}; {better}).",
@@ -2039,7 +2039,7 @@ def server(input, output, session):
         return ui.div(ui.div(ui.tags.h3("Analyses"),
                              ui.span(f"filled dot = rule met · ⚠ = a check failed · {direction_words()} · click a row for how it was computed",
                                      class_="sub"), class_="card2-h"),
-                      ui.div(axis, *out, ui.div(prior_ess_note(rows), class_="note"), class_="card2-b scorecard"), class_="card2")
+                      ui.div(axis, *out, ui.div(S.external_words(prior_ess_note(rows)), class_="note"), class_="card2-b scorecard"), class_="card2")
 
     def row_expansion(c: dict):
         """How one analysis was computed: method and version, engine and package, prior, weight, the settings against
@@ -2063,8 +2063,8 @@ def server(input, output, session):
             engine += f" (package {pkg} {pv[pkg]})"
         facts = [("Method", f"{S.method_name(c['method_id'], REGISTER)}, version {result.get('method_version') or '—'}"),
                  ("Engine", engine),
-                 ("Prior", b.get("prior_description") or "—"),
-                 ("Weight", ". ".join(x.rstrip(".") for x in (S.weight_words(b.get("weight")), (b.get("weight") or {}).get("note")) if x) or "—")]
+                 ("Prior", S.external_words(b.get("prior_description")) or "—"),
+                 ("Weight", S.external_words(". ".join(x.rstrip(".") for x in (S.weight_words(b.get("weight")), (b.get("weight") or {}).get("note")) if x)) or "—")]
         notes = (RUN.get("checks") or {}).get("row_notes", {}).get(c["config_id"], [])
         return ui.div(
             ui.tags.table(*[ui.tags.tr(ui.tags.td(k, class_="k"), ui.tags.td(v)) for k, v in facts], class_="spec"),
@@ -2196,10 +2196,10 @@ def server(input, output, session):
         else:
             parts.append(ui.div("Not run yet. Add it to the next run and approve the plan to see its result." if mid not in ANCHORS
                                 else "The benchmarks run with every analysis plan.", class_="callout2", style="margin-bottom:16px"))
-        weight = S.weight_words(((result or {}).get("borrowing") or {}).get("weight"))
+        weight = S.external_words(S.weight_words(((result or {}).get("borrowing") or {}).get("weight")))
         if mini is not None:
             parts.append(ui.div(mini, borrowing_card(mid, result, weight), class_="two-col"))
-        notes = S.engine_notes(result)
+        notes = [S.external_words(n) for n in S.engine_notes(result)]
         if notes:
             parts.append(ui.tags.details(ui.tags.summary(f"Engine notes ({len(notes)})"), ui.tags.ul(*[ui.tags.li(n) for n in notes]),
                                          class_="card2 data-details"))
@@ -2217,9 +2217,9 @@ def server(input, output, session):
             lines.append(ui.p(ui.tags.b(weight)))
         w = b.get("weight") or {}
         if w.get("note"):
-            lines.append(ui.p(w["note"], class_="note", style="margin-top:0"))
+            lines.append(ui.p(S.external_words(w["note"]), class_="note", style="margin-top:0"))
         if b.get("prior_description"):
-            lines.append(ui.p(ui.tags.b("Prior used: "), b["prior_description"], class_="note"))
+            lines.append(ui.p(ui.tags.b("Prior used: "), S.external_words(b["prior_description"]), class_="note"))
         if not lines:
             lines.append(ui.p("This method has no borrowing weight of its own." if mid in ANCHORS else "No weight reported.", class_="note"))
         return ui.div(ui.div(ui.tags.h3("How it borrowed"), class_="card2-h"), ui.div(*lines, class_="card2-b"), class_="card2")
