@@ -107,7 +107,8 @@ Per method x history x n_c:
 - **certification list**: up to 8 frontier settings with a worst type I error of at most 0.10 (`--frontier-max`,
   `--frontier-max-type1`), spread evenly in worst type I error from the lowest to the highest, both ends kept.
 
-A setting with any cell of the window missing is kept as incomplete and never chosen. Everything is empirical: restricted
+A setting with any cell of the window missing is kept as incomplete and never chosen; the command line declares the 9
+window drifts by default, so a drift missing everywhere is caught. Everything is empirical: restricted
 to the simulated settings and drifts, chosen and reported on the same replicates (so the screening gains are optimistic),
 and the SE of a maximum is the pointwise SE where it occurs.
 

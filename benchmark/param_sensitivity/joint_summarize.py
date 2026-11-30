@@ -30,7 +30,7 @@ replicates (so optimistic), the SE of a maximum is the pointwise SE where it occ
 
 Usage:
     python benchmark/param_sensitivity/joint_summarize.py <oc_summary.csv> --grid <name> --out <folder>
-        [--window 0.5] [--drifts -0.5,...,0.5] [--frontier-max 8] [--frontier-max-type1 0.10]
+        [--window 0.5] [--drifts -0.5,...,0.5 (default: the Track-S window)] [--frontier-max 8] [--frontier-max-type1 0.10]
         [--heatmap-group history,n_control]... [--no-heatmaps]
 """
 from __future__ import annotations
@@ -316,7 +316,8 @@ def main() -> None:
     ap.add_argument("--grid", required=True, help="a name for this grid, used in the file names")
     ap.add_argument("--out", required=True)
     ap.add_argument("--window", type=float, default=0.5, help="drift window in SD units (default 0.5)")
-    ap.add_argument("--drifts", default="", help="the declared drift grid, comma-separated (default: the drifts in the file)")
+    ap.add_argument("--drifts", default="", help="the declared drift grid, comma-separated (default: the Track-S window drifts, so a "
+                    "drift missing everywhere makes every setting incomplete instead of shrinking the window)")
     ap.add_argument("--frontier-max", type=int, default=8, help="frontier settings per method, history and n_c in the certification list")
     ap.add_argument("--frontier-max-type1", type=float, default=0.10, help="leave frontier settings above this worst type I error out of the list")
     ap.add_argument("--heatmap-group", action="append", default=[], help="history,n_control: heat maps for these groups only (default: every group)")
@@ -324,7 +325,7 @@ def main() -> None:
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    drifts = [float(x) for x in a.drifts.split(",")] if a.drifts else None
+    drifts = [float(x) for x in a.drifts.split(",")] if a.drifts else list(ts.WINDOW_DRIFTS)
     settings, budgets, cert = summarize_joint(S.read_rows(Path(a.oc_summary)), a.grid, a.window, drifts, a.frontier_max, a.frontier_max_type1)
     S.write_csv(settings, out / f"{a.grid}_joint_settings.csv")
     S.write_csv(budgets, out / f"{a.grid}_joint_budgets.csv")

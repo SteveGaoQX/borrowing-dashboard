@@ -143,3 +143,21 @@ def test_heatmaps_per_method_with_facets(tmp_path):
         assert {f"heat_toy_{m}_h1_20_type1.png", f"heat_toy_{m}_h1_20_power.png"} <= names
     assert not any("PP_FIXED" in n or "NO_BORROW" in n for n in names)                         # one parameter: no heat map
     assert all(p.stat().st_size > 5000 for p in paths)
+
+
+def test_cli_declares_the_window_drifts(tmp_path, monkeypatch, capsys):
+    import csv
+    rows = [r for r in _grid() if r["hist_shift_sd"] in ("-0.5", "0.0", "0.5")]      # 3 of the 9 window drifts simulated
+    path = tmp_path / "oc_summary.csv"
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+    monkeypatch.setattr(sys, "argv", ["joint_summarize.py", str(path), "--grid", "toy", "--out", str(tmp_path / "o"), "--no-heatmaps"])
+    J.main()
+    settings = list(csv.DictReader(open(tmp_path / "o" / "toy_joint_settings.csv")))
+    assert settings and all(r["status"] == "incomplete" for r in settings)               # the missing drifts are caught
+    monkeypatch.setattr(sys, "argv", ["joint_summarize.py", str(path), "--grid", "toy", "--out", str(tmp_path / "o2"), "--no-heatmaps",
+                                      "--drifts=-0.5,0,0.5"])
+    J.main()
+    settings = list(csv.DictReader(open(tmp_path / "o2" / "toy_joint_settings.csv")))
+    assert any(r["status"] == "ok" for r in settings) and (tmp_path / "o2" / "toy_joint_frontier.csv").exists()
+    assert "settings in the certification list" in capsys.readouterr().out
