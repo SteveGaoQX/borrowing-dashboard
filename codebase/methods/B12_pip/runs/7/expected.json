@@ -11,5 +11,12 @@
     "odds_ratio_informative": 1.64,
     "odds_ratio_mixture": 0.03
   },
-  "tolerance": "T0 = 0 in every seed; informative prior SD within 0.02; paper medians inside the range over 30 seeds"
+  "tolerance": {
+    "T": "T0 = 0 in every seed",
+    "informative_prior_sd": "median over seeds within 0.02",
+    "median_weak / median_informative / median_mixture": "inside the range over 30 seeds; median_weak under both the prior written in the paper (unscaled) and the authors' code (rstanarm default)",
+    "psi": "selected by the authors' function in at least half of 30 seeds",
+    "odds_ratio_*": "inside exp(range of the medians) over 30 seeds, the same two weak priors"
+  },
+  "pass": "every value above meets its tolerance"
 }

@@ -8,5 +8,13 @@
     "P_informative": 0.023,
     "P_weak_Evans_Jang": 0.1073
   },
-  "tolerance": "T to 2 decimals; P_weak inside the range of the authors procedure over seeds; psi: compared, not required (see CHECK.md)"
+  "tolerance": {
+    "T": "to 2 decimals",
+    "P_weak": "inside the range of the authors' procedure over 10 seeds",
+    "P_informative": "inside the range of the authors' procedure over 10 seeds",
+    "psi_reference_mixture": "selected by the authors' code in at least half of 20 seeds",
+    "psi_predictive_mixture": "selected by the authors' code in at least half of 20 seeds",
+    "P_weak_Evans_Jang": "not computed here (the paper quotes it from Evans & Jang 2011a): counts as not passed"
+  },
+  "pass": "every value above meets its tolerance"
 }

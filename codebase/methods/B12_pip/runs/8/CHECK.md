@@ -21,5 +21,5 @@
   #define Sint int
   ' lasso2/src/lasso.h && R CMD INSTALL lasso2
   ```
-- 结论：**通过**。
+- 结论：**通过**（actual.json 的 verdict "reproduced"、pass true）：expected.json 的 3 条标准（σ̂²、两种 mixture 的 ψ 按论文公式都是 0）全部满足；按作者代码的规则 6/10 个种子是 0，记录在 actual.json 的 psi_authors_rule_share_zero，不是标准。
 - 一条命令：`Rscript codebase/methods/B12_pip/runs/8/run.R`（约 7 分钟，要 lasso2、mvtnorm）。

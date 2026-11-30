@@ -184,9 +184,54 @@
     "p_curve_predictive": [0.93673579, 0.94143605, 0.94613631, 0.95083656, 0.95553682, 0.96023707, 0.96493733, 0.96963758, 0.97433784, 0.96949692, 0.86614003],
     "psi_grid": [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
   },
-  "pass_T": true,
-  "pass_P_weak_in_seed_range": true,
-  "psi_reproducible": false,
+  "checks": [
+    {
+      "criterion": "T = sum z*y, to 2 decimals",
+      "paper": 3.24,
+      "ours": 3.2417,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "P value of the weak prior N(0, 2.5^2) (authors' algorithm) inside its range over 10 seeds",
+      "paper": 0.021,
+      "ours": [0.0108, 0.0287],
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "P value of the informative prior N(0, 1) (authors' algorithm) inside its range over 10 seeds",
+      "paper": 0.023,
+      "ours": [0.0239, 0.0374],
+      "pass": false,
+      "gap": "0.0009 below the seed range [0.0239, 0.0374]"
+    },
+    {
+      "criterion": "psi of the reference mixture: the paper value selected in at least half of 20 seeds (authors' code)",
+      "paper": 0.5,
+      "ours": "selected in 0/20 seeds; seeds give 0.2-1",
+      "pass": false,
+      "gap": "the paper value is never selected; exact P values with Eq. 6 give psi 0"
+    },
+    {
+      "criterion": "psi of the predictive mixture: the paper value selected in at least half of 20 seeds (authors' code)",
+      "paper": 0.3,
+      "ours": "selected in 2/20 seeds; seeds give 0-0.9",
+      "pass": false,
+      "gap": "selected in 10% of seeds; exact P values with Eq. 6 give psi 0"
+    },
+    {
+      "criterion": "P value of the weak prior quoted by the paper from Evans & Jang (2011a)",
+      "paper": 0.1073,
+      "ours": null,
+      "pass": null,
+      "gap": "not computed: the paper quotes it from Evans & Jang (2011a) and does not say which statistic it uses"
+    }
+  ],
+  "n_checks": 6,
+  "n_passed": 2,
+  "verdict": "partially reproduced",
+  "pass": false,
   "R": "R version 4.3.3 (2024-02-29)",
-  "run_at": "2026-11-16 04:18:26 UTC"
+  "run_at": "2026-11-30 04:59:08 UTC"
 }

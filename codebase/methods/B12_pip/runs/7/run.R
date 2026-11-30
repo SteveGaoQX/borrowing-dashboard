@@ -37,19 +37,39 @@ one <- function(seed) {
 r <- as.data.frame(t(sapply(par$seeds, one)))
 s <- function(v) list(median = median(v), min = min(v), max = max(v))
 inr <- function(x, v) x >= min(v) && x <= max(v)
-checks <- list(T0_all_zero = all(r$T0 == 0),
-               informative_sd_close = abs(median(r$informative_prior_sd) - exp$values$informative_prior_sd) <= 0.02,
-               mixture_median_in_range = inr(exp$values$median_mixture, r$median_mixture),
-               weak_median_in_range_unscaled = inr(exp$values$median_weak, r$median_weak_unscaled),
-               weak_median_in_range_rstanarm_default = inr(exp$values$median_weak, r$median_weak_rstanarm_default),
-               informative_median_in_range = inr(exp$values$median_informative, r$median_informative))
+gapr <- function(x, v) if (inr(x, v)) NA else sprintf("%.3g %s the seed range [%.3g, %.3g]", if (x < min(v)) min(v) - x else x - max(v),
+                                                     if (x < min(v)) "below" else "above", min(v), max(v))
+chk <- function(criterion, paper, ours, pass, gap = NA) list(criterion = criterion, paper = paper, ours = ours, pass = pass, gap = gap)
+ev <- exp$values; rg <- function(v) round(range(v), 4)
+med_chk <- function(what, key, v) chk(sprintf("posterior median of beta2, %s, inside the range over %d seeds", what, nrow(r)),
+                                       ev[[key]], rg(v), inr(ev[[key]], v), gapr(ev[[key]], v))
+or_chk <- function(what, key, v) chk(sprintf("odds ratio exp(median), %s, inside the range over %d seeds", what, nrow(r)),
+                                      ev[[key]], rg(exp(v)), inr(ev[[key]], exp(v)), gapr(ev[[key]], exp(v)))
+n0 <- sum(r$psi_from_authors_function == 0, na.rm = TRUE)
+checks <- list(
+  chk("separation statistic T0 = 0 in every seed", ev$T, sprintf("%d/%d seeds", sum(r$T0 == 0), nrow(r)), all(r$T0 == 0)),
+  chk("informative prior SD (median over seeds) within 0.02", ev$informative_prior_sd, round(median(r$informative_prior_sd), 4),
+      abs(median(r$informative_prior_sd) - ev$informative_prior_sd) <= 0.02),
+  med_chk("mixture prior (psi = 0)", "median_mixture", r$median_mixture),
+  med_chk("weakly informative prior as written in the paper (unscaled N(0, 2.5^2), N(0, 10^2))", "median_weak", r$median_weak_unscaled),
+  med_chk("weakly informative prior as in the authors' code (rstanarm default, autoscaled)", "median_weak", r$median_weak_rstanarm_default),
+  med_chk("informative prior", "median_informative", r$median_informative),
+  chk(sprintf("psi selected by the authors' function: the paper value in at least half of %d seeds", nrow(r)), ev$psi,
+      sprintf("0 in %d/%d seeds; seeds give %s", n0, nrow(r), paste(range(r$psi_from_authors_function, na.rm = TRUE), collapse = "-")),
+      n0 / nrow(r) >= 0.5, if (n0 / nrow(r) >= 0.5) NA else sprintf("0 in %.0f%% of seeds; the fits use psi = 0 as the authors' script does", 100 * n0 / nrow(r))),
+  or_chk("mixture prior", "odds_ratio_mixture", r$median_mixture),
+  or_chk("weakly informative prior as written in the paper", "odds_ratio_weak", r$median_weak_unscaled),
+  or_chk("weakly informative prior as in the authors' code", "odds_ratio_weak", r$median_weak_rstanarm_default),
+  or_chk("informative prior", "odds_ratio_informative", r$median_informative))
+pv_ <- vapply(checks, function(x) isTRUE(x$pass), TRUE); ok <- all(pv_)
 act <- c(list(by_seed = r, summary = lapply(r[, -1], s), psi_from_authors_function_table = as.list(table(r$psi_from_authors_function)),
-              checks = checks, rstanarm = as.character(packageVersion("rstanarm")), rstan = as.character(packageVersion("rstan"))), stamp())
-ok <- checks$T0_all_zero && checks$informative_sd_close && checks$mixture_median_in_range && checks$weak_median_in_range_unscaled
-act$pass <- ok
-write_json(act, file.path(here, "actual.json"), auto_unbox = TRUE, digits = 6, pretty = TRUE)
-cat(sprintf("B12 runs/7 (Section 4.1, %d seeds): mixture median %.2f [%.2f, %.2f] (paper -3.5); weak unscaled %.2f [%.2f, %.2f] (paper -5.5); informative %.2f [%.2f, %.2f] (paper 0.5) -> %s\n",
+              checks = checks, n_checks = length(checks), n_passed = sum(pv_),
+              verdict = if (ok) "reproduced" else if (any(pv_)) "partially reproduced" else "not reproduced", pass = ok,
+              rstanarm = as.character(packageVersion("rstanarm")), rstan = as.character(packageVersion("rstan"))), stamp())
+write_json(act, file.path(here, "actual.json"), auto_unbox = TRUE, digits = 6, pretty = TRUE, na = "null")
+cat(sprintf("B12 runs/7 (Section 4.1, %d seeds): mixture median %.2f [%.2f, %.2f] (paper -3.5); weak unscaled %.2f [%.2f, %.2f], rstanarm default %.2f [%.2f, %.2f] (paper -5.5); informative %.2f [%.2f, %.2f] (paper 0.5); %d/%d criteria -> %s\n",
             nrow(r), median(r$median_mixture), min(r$median_mixture), max(r$median_mixture), median(r$median_weak_unscaled),
-            min(r$median_weak_unscaled), max(r$median_weak_unscaled), median(r$median_informative), min(r$median_informative),
-            max(r$median_informative), if (ok) "PASS" else "FAIL"))
+            min(r$median_weak_unscaled), max(r$median_weak_unscaled), median(r$median_weak_rstanarm_default),
+            min(r$median_weak_rstanarm_default), max(r$median_weak_rstanarm_default), median(r$median_informative), min(r$median_informative),
+            max(r$median_informative), sum(pv_), length(checks), if (ok) "PASS" else toupper(act$verdict)))
 if (!ok) quit(status = 1)

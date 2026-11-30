@@ -8,5 +8,13 @@
     "psi_predictive_prior": 0,
     "P_predictive_prior": 1
   },
-  "tolerance": "psi exact on the 0.01 grid for every scanned mean; P_informative to 2 decimals"
+  "tolerance": {
+    "P_informative_conflict": "at sample mean 10, to 2 decimals",
+    "psi_reference_mixture": "exact on the 0.01 grid at every scanned sample mean 9.7-10.3",
+    "P_at_psi": "at sample mean 10, to 2 decimals",
+    "psi_predictive_prior": "exact",
+    "P_predictive_prior": "exact",
+    "P_informative_no_conflict": "the paper gives no sample mean: compatible when the sample mean that gives 0.985 lies within 2 SE of theta0"
+  },
+  "pass": "every value above meets its tolerance"
 }

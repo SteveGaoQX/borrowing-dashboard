@@ -58,6 +58,6 @@ posterior weights are computed on the log scale. Register 1.0 → 1.1.
 ## TODO
 
 - Done: exact binary p-value in the platform engine (2026-11-16; fixed 2026-11-27); the smoke-test checks saved as
-  runs/1–4; the paper reproduced (runs/5–8); operating characteristics on grid_v1 (runs/9); the exact check after
+  runs/1–4; the paper (runs/5–8: sections 3.8 and 4.3 reproduced, 4.1 and 4.2 partially reproduced, see runs/README.md); operating characteristics on grid_v1 (runs/9); the exact check after
   Steve's review (runs/10).
 - Steve: which code and weak component for continuous data; the agent benchmark with planning-v0.13 (needs a Claude login).

@@ -17,15 +17,20 @@ r <- as.data.frame(t(sapply(par$seeds, function(s) { set.seed(s)
                        prior_noninf_location = 0, prior_inf_sd = 1, prior_noninf_sd = 10)
   c(seed = s, psi_authors_rule = rr$psi, psi_eq6_rule = seq(0, 1, by = 0.1)[which(rr$p_value >= par$alpha)[1]],
     p_at_psi_0 = rr$p_value[1]) })))
-checks <- list(sigma2_hat_close = abs(sigma2_hat - exp$values$sigma2_hat_lasso) <= 0.01,
-               psi_eq6_all_zero = all(r$psi_eq6_rule == 0),
-               psi_authors_rule_share_zero = mean(r$psi_authors_rule == 0))
+chk <- function(criterion, paper, ours, pass, gap = NA) list(criterion = criterion, paper = paper, ours = ours, pass = pass, gap = gap)
+ev <- exp$values; z6 <- sum(r$psi_eq6_rule == 0); za <- sum(r$psi_authors_rule == 0)
+checks <- list(
+  chk("LASSO residual variance within 0.01", ev$sigma2_hat_lasso, round(sigma2_hat, 4), abs(sigma2_hat - ev$sigma2_hat_lasso) <= 0.01),
+  chk(sprintf("psi of the reference mixture = 0 in every seed under the paper rule (Eq. 6), %d seeds", nrow(r)), ev$psi_reference_mixture,
+      sprintf("0 in %d/%d seeds", z6, nrow(r)), z6 == nrow(r)),
+  chk("psi of the predictive mixture = 0 in every seed under the paper rule (the authors' code reuses the reference-mixture psi)",
+      ev$psi_predictive_mixture, sprintf("0 in %d/%d seeds", z6, nrow(r)), z6 == nrow(r)))
+pv_ <- vapply(checks, function(x) isTRUE(x$pass), TRUE); ok <- all(pv_)
 act <- c(list(N = N, sigma2_hat = sigma2_hat, predictive_prior_mean = sum(y) / (N * sigma2_hat),
-              lasso_coefficients = as.list(summ$coefficients[, 1]), by_seed = r, checks = checks,
-              lasso2 = as.character(packageVersion("lasso2"))), stamp())
-ok <- checks$sigma2_hat_close && checks$psi_eq6_all_zero
-act$pass <- ok
-write_json(act, file.path(here, "actual.json"), auto_unbox = TRUE, digits = 8, pretty = TRUE)
-cat(sprintf("B12 runs/8 (Section 4.3): sigma2_hat %.3f (paper 0.52); psi by Eq. 6 = 0 in %d/%d seeds, by the code's rule in %d/%d (paper 0) -> %s\n",
-            sigma2_hat, sum(r$psi_eq6_rule == 0), nrow(r), sum(r$psi_authors_rule == 0), nrow(r), if (ok) "PASS" else "FAIL"))
+              lasso_coefficients = as.list(summ$coefficients[, 1]), by_seed = r, checks = checks, n_checks = length(checks),
+              n_passed = sum(pv_), verdict = if (ok) "reproduced" else if (any(pv_)) "partially reproduced" else "not reproduced", pass = ok,
+              psi_authors_rule_share_zero = za / nrow(r), lasso2 = as.character(packageVersion("lasso2"))), stamp())
+write_json(act, file.path(here, "actual.json"), auto_unbox = TRUE, digits = 8, pretty = TRUE, na = "null")
+cat(sprintf("B12 runs/8 (Section 4.3): sigma2_hat %.3f (paper 0.52); psi by Eq. 6 = 0 in %d/%d seeds, by the code's rule in %d/%d (paper 0); %d/%d criteria -> %s\n",
+            sigma2_hat, z6, nrow(r), za, nrow(r), sum(pv_), length(checks), if (ok) "PASS" else toupper(act$verdict)))
 if (!ok) quit(status = 1)

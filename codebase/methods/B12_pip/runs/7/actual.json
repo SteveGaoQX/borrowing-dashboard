@@ -385,17 +385,91 @@
     "0.8": 1,
     "0.9": 1
   },
-  "checks": {
-    "T0_all_zero": true,
-    "informative_sd_close": true,
-    "mixture_median_in_range": true,
-    "weak_median_in_range_unscaled": true,
-    "weak_median_in_range_rstanarm_default": false,
-    "informative_median_in_range": false
-  },
+  "checks": [
+    {
+      "criterion": "separation statistic T0 = 0 in every seed",
+      "paper": 0,
+      "ours": "30/30 seeds",
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "informative prior SD (median over seeds) within 0.02",
+      "paper": 0.33,
+      "ours": 0.3301,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "posterior median of beta2, mixture prior (psi = 0), inside the range over 30 seeds",
+      "paper": -3.5,
+      "ours": [-3.711, -3.0274],
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "posterior median of beta2, weakly informative prior as written in the paper (unscaled N(0, 2.5^2), N(0, 10^2)), inside the range over 30 seeds",
+      "paper": -5.5,
+      "ours": [-6.8386, -5.1015],
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "posterior median of beta2, weakly informative prior as in the authors' code (rstanarm default, autoscaled), inside the range over 30 seeds",
+      "paper": -5.5,
+      "ours": [-8.5972, -6.0247],
+      "pass": false,
+      "gap": "0.525 above the seed range [-8.6, -6.02]"
+    },
+    {
+      "criterion": "posterior median of beta2, informative prior, inside the range over 30 seeds",
+      "paper": 0.5,
+      "ours": [-0.2171, 0.4144],
+      "pass": false,
+      "gap": "0.0856 above the seed range [-0.217, 0.414]"
+    },
+    {
+      "criterion": "psi selected by the authors' function: the paper value in at least half of 30 seeds",
+      "paper": 0,
+      "ours": "0 in 9/30 seeds; seeds give 0-0.9",
+      "pass": false,
+      "gap": "0 in 30% of seeds; the fits use psi = 0 as the authors' script does"
+    },
+    {
+      "criterion": "odds ratio exp(median), mixture prior, inside the range over 30 seeds",
+      "paper": 0.03,
+      "ours": [0.0245, 0.0484],
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "odds ratio exp(median), weakly informative prior as written in the paper, inside the range over 30 seeds",
+      "paper": 0.004,
+      "ours": [0.0011, 0.0061],
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "odds ratio exp(median), weakly informative prior as in the authors' code, inside the range over 30 seeds",
+      "paper": 0.004,
+      "ours": [0.0002, 0.0024],
+      "pass": false,
+      "gap": "0.00158 above the seed range [0.000185, 0.00242]"
+    },
+    {
+      "criterion": "odds ratio exp(median), informative prior, inside the range over 30 seeds",
+      "paper": 1.64,
+      "ours": [0.8049, 1.5135],
+      "pass": false,
+      "gap": "0.127 above the seed range [0.805, 1.51]"
+    }
+  ],
+  "n_checks": 11,
+  "n_passed": 6,
+  "verdict": "partially reproduced",
+  "pass": false,
   "rstanarm": "2.32.1",
   "rstan": "2.32.5",
   "R": "R version 4.3.3 (2024-02-29)",
-  "run_at": "2026-11-16 04:27:47 UTC",
-  "pass": true
+  "run_at": "2026-11-30 05:18:43 UTC"
 }

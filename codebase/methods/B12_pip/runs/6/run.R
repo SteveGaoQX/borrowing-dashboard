@@ -36,15 +36,39 @@ exact <- list(P_weak_sd2.5 = pv(qd), P_informative_sd1 = pv(tm(marg(0, 1))),
               p_curve_reference = sapply(g, function(s) pv((1 - s) * tm(marg(0, 1)) + s * qd)),
               p_curve_predictive = sapply(g, function(s) pv((1 - s) * tm(marg(T0, 1)) + s * qd)), psi_grid = g)
 exp <- fromJSON(file.path(here, "expected.json"))
-ok_T <- round(T0, 2) == exp$values$T
-ok_P <- exp$values$P_weak >= min(pq[, 2]) && exp$values$P_weak <= max(pq[, 2])
+chk <- function(criterion, paper, ours, pass, gap = NA) list(criterion = criterion, paper = paper, ours = ours, pass = pass, gap = gap)
+inr <- function(v, x) v >= min(x) && v <= max(x)
+gapr <- function(v, x) if (inr(v, x)) NA else sprintf("%.4f %s the seed range [%.4f, %.4f]", if (v < min(x)) min(x) - v else v - max(x),
+                                                     if (v < min(x)) "below" else "above", min(x), max(x))
+share <- function(v, x) mean(abs(x - v) < 1e-9, na.rm = TRUE)
+ev <- exp$values
+checks <- list(
+  chk("T = sum z*y, to 2 decimals", ev$T, round(T0, 4), round(T0, 2) == ev$T),
+  chk("P value of the weak prior N(0, 2.5^2) (authors' algorithm) inside its range over 10 seeds", ev$P_weak, range(pq[, 2]),
+      inr(ev$P_weak, pq[, 2]), gapr(ev$P_weak, pq[, 2])),
+  chk("P value of the informative prior N(0, 1) (authors' algorithm) inside its range over 10 seeds", ev$P_informative, range(pq[, 3]),
+      inr(ev$P_informative, pq[, 3]), gapr(ev$P_informative, pq[, 3])),
+  chk("psi of the reference mixture: the paper value selected in at least half of 20 seeds (authors' code)", ev$psi_reference_mixture,
+      sprintf("selected in %d/%d seeds; seeds give %s", sum(abs(psi[, 2] - ev$psi_reference_mixture) < 1e-9, na.rm = TRUE), nrow(psi),
+              paste(range(psi[, 2], na.rm = TRUE), collapse = "-")), share(ev$psi_reference_mixture, psi[, 2]) >= 0.5,
+      "the paper value is never selected; exact P values with Eq. 6 give psi 0"),
+  chk("psi of the predictive mixture: the paper value selected in at least half of 20 seeds (authors' code)", ev$psi_predictive_mixture,
+      sprintf("selected in %d/%d seeds; seeds give %s", sum(abs(psi[, 3] - ev$psi_predictive_mixture) < 1e-9, na.rm = TRUE), nrow(psi),
+              paste(range(psi[, 3], na.rm = TRUE), collapse = "-")), share(ev$psi_predictive_mixture, psi[, 3]) >= 0.5,
+      sprintf("selected in %.0f%% of seeds; exact P values with Eq. 6 give psi 0", 100 * share(ev$psi_predictive_mixture, psi[, 3]))),
+  chk("P value of the weak prior quoted by the paper from Evans & Jang (2011a)", ev$P_weak_Evans_Jang, NA, NA,
+      "not computed: the paper quotes it from Evans & Jang (2011a) and does not say which statistic it uses"))
+for (i in 4:5) if (isTRUE(checks[[i]]$pass)) checks[[i]]$gap <- NA
+pv_ <- vapply(checks, function(x) isTRUE(x$pass), TRUE)
+ok <- all(pv_)
 act <- c(list(T = T0, psi_by_seed = as.data.frame(psi), psi_reference_table = as.list(table(psi[, 2])),
               psi_predictive_table = as.list(table(psi[, 3])), P_by_seed = as.data.frame(pq),
               P_weak_range = range(pq[, 2]), P_informative_range = range(pq[, 3]), exact = exact,
-              pass_T = ok_T, pass_P_weak_in_seed_range = ok_P,
-              psi_reproducible = FALSE), stamp())
-write_json(act, file.path(here, "actual.json"), auto_unbox = TRUE, digits = 8, pretty = TRUE)
-cat(sprintf("B12 runs/6 (Section 4.2): T = %.2f (paper 3.24) %s; P_weak over seeds [%.3f, %.3f] (paper 0.021) %s; psi reference over %d seeds %s (paper 0.5), predictive %s (paper 0.3): not reproducible\n",
-            T0, if (ok_T) "PASS" else "FAIL", min(pq[, 2]), max(pq[, 2]), if (ok_P) "PASS" else "FAIL", nrow(psi),
-            paste(range(psi[, 2], na.rm = TRUE), collapse = "-"), paste(range(psi[, 3], na.rm = TRUE), collapse = "-")))
-if (!(ok_T && ok_P)) quit(status = 1)
+              checks = checks, n_checks = length(checks), n_passed = sum(pv_),
+              verdict = if (ok) "reproduced" else if (any(pv_)) "partially reproduced" else "not reproduced", pass = ok), stamp())
+write_json(act, file.path(here, "actual.json"), auto_unbox = TRUE, digits = 8, pretty = TRUE, na = "null")
+cat(sprintf("B12 runs/6 (Section 4.2): T = %.2f (paper 3.24); P_weak over seeds [%.3f, %.3f] (paper 0.021); P_informative [%.4f, %.4f] (paper 0.023); psi reference over %d seeds %s (paper 0.5), predictive %s (paper 0.3); %d/%d criteria -> %s\n",
+            T0, min(pq[, 2]), max(pq[, 2]), min(pq[, 3]), max(pq[, 3]), nrow(psi),
+            paste(range(psi[, 2], na.rm = TRUE), collapse = "-"), paste(range(psi[, 3], na.rm = TRUE), collapse = "-"),
+            sum(pv_), length(checks), if (ok) "PASS" else toupper(act$verdict)))
+if (!ok) quit(status = 1)

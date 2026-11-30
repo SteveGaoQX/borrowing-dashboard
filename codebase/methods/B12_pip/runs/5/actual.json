@@ -94,6 +94,53 @@
   "no_conflict_sbar_giving_P_0.985": 0.07522678,
   "predictive_prior_P": 1,
   "R": "R version 4.3.3 (2024-02-29)",
-  "run_at": "2026-11-28 04:03:51 UTC",
+  "run_at": "2026-11-30 04:57:54 UTC",
+  "checks": [
+    {
+      "criterion": "P value of the informative prior under conflict, sample mean 10, to 2 decimals",
+      "paper": 0.01,
+      "ours": 0.0124,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "psi of the reference mixture, exact on the 0.01 grid, at every scanned sample mean 9.7-10.3",
+      "paper": 0.25,
+      "ours": 0.25,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "P value at the selected psi, sample mean 10, to 2 decimals",
+      "paper": 0.25,
+      "ours": 0.2543,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "psi of the predictive prior, exact",
+      "paper": 0,
+      "ours": 0,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "P value of the predictive prior, exact",
+      "paper": 1,
+      "ours": 1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "P value of the informative prior without conflict: the paper gives no sample mean, so checked only as compatible: the sample mean that gives 0.985 lies within 2 SE of theta0",
+      "paper": 0.985,
+      "ours": "0.985 at sample mean 0.075 (2 SE = 0.20)",
+      "pass": true,
+      "gap": null
+    }
+  ],
+  "n_checks": 6,
+  "n_passed": 6,
+  "verdict": "reproduced",
   "pass": true
 }
