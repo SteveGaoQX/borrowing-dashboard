@@ -189,11 +189,17 @@ def _has_key(obj, key: str) -> bool:
     return False
 
 
+MCMC_PACKAGES = {"rstan", "cmdstanr", "rjags", "psborrow2"}      # engines that sample by MCMC chains
+MCMC_FUNCTIONS = ("gMAP", "MCMC", "random.a0")                    # RBesT's MAP fit, NPP's BerNPP_MCMC, BayesPPD's random a0
+
+
 def _uses_mcmc(result: dict) -> bool:
-    """Sampled by MCMC chains: an MCMC estimate, an R-hat field (even an empty one), or a method that always samples."""
+    """Sampled by MCMC chains, judged from what actually ran: an MCMC estimate, an R-hat field (even an empty one), or an
+    engine that samples (the same method can run by quadrature: continuous commensurate)."""
     est = result.get("estimates") or {}
+    eng = result.get("engine") or {}
     return (any(isinstance(v, dict) and v.get("basis") == "mcmc" for v in est.values()) or _has_key(result, "max_rhat")
-            or result.get("method_id") in MCMC_METHODS)
+            or eng.get("package") in MCMC_PACKAGES or any(f in str(eng.get("function") or "") for f in MCMC_FUNCTIONS))
 
 
 def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results: list[dict], register=None) -> dict:
@@ -316,7 +322,7 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
     cv_items, cv_problems, cv_fail, cv_attn, mcmc = [], [], False, False, 0
     for r in base:
         result = res.get(r["config_id"]) or {}
-        if result.get("status") != "ok" or not _uses_mcmc(dict(result, method_id=r["method_id"])):
+        if result.get("status") != "ok" or not _uses_mcmc(result):
             continue
         mcmc += 1
         name = S.short_name(r["method_id"], register)
@@ -507,11 +513,7 @@ def method_status(compat_row: dict, endpoint: str | None, register=None) -> str:
     if not compat_row.get("compatible"):
         return "Not for these data"
     rt = S.typical_runtime(compat_row["method_id"], register, endpoint) if register is not None else {"label": ""}
-    mc = compat_row["method_id"] in MCMC_METHODS
-    return f"Runs in {rt['label']}" + (" (MCMC)" if mc else "")
-
-
-MCMC_METHODS = {"COMMENSURATE", "SURV_EXNEX", "RMAP"}     # sample by MCMC chains (RMAP: its MAP prior, by gMAP)
+    return f"Runs in {rt['label']}"
 
 
 # ---------------------------------------------------------------------------------------------- decision record

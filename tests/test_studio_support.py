@@ -1008,9 +1008,17 @@ def test_convergence_says_what_was_reported():
     na = dict(rmap, borrowing={"weight": {"max_rhat": None}})       # the engine wrote NA
     out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [na])
     assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"
-    plain = dict(rmap, borrowing={})                                 # an MCMC method that reports nothing
+    plain = dict(rmap, borrowing={}, engine={"package": "RBesT", "function": "gMAP/automixfit/mixcombine/postmix"})
     out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [plain])
-    assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"
-    dp = {"config_id": "d", "method_id": "DISCOUNT_PRIOR", "status": "ok", "warnings": [], "estimates": {}, "borrowing": {}}
+    assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"      # sampled, no R-hat
+    dp = {"config_id": "d", "method_id": "DISCOUNT_PRIOR", "status": "ok", "warnings": [], "estimates": {}, "borrowing": {},
+          "engine": {"package": "bayesDP", "function": "bdpbinomial(method = 'fixed')"}}
     out = SR.run_checks(None, None, [{"config_id": "d", "method_id": "DISCOUNT_PRIOR", "status": "ok"}], [dp])
     assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Not applicable"     # Monte Carlo, no chains
+    quad = {"config_id": "c", "method_id": "COMMENSURATE", "status": "ok", "warnings": [], "estimates": {"mean_control": {"basis": "quadrature"}},
+            "borrowing": {}, "engine": {"package": "borrowengines", "function": "engine_commensurate_normal"}}
+    out = SR.run_checks(None, None, [{"config_id": "c", "method_id": "COMMENSURATE", "status": "ok"}], [quad])
+    assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Not applicable"     # quadrature engine
+    from dynborrow.app.studio_report import _external_size
+    assert _external_size([{"n": 100}, {"n": None}, {"n": 50}]) == "3 studies; size not given for 1, 150 controls in the others"
+    assert _external_size([{"n": 100}, {"n": 50}]) == "2 studies, 150 controls"

@@ -26,6 +26,15 @@ def _table(doc, header: list[str], rows: list[list[str]]):
     return t
 
 
+def _external_size(hist: list[dict]) -> str:
+    """'3 studies, 470 controls'; a study given without its size is said so, never counted as zero."""
+    known = [h["n"] for h in hist if h.get("n")]
+    head = f"{len(hist)} stud{'y' if len(hist) == 1 else 'ies'}"
+    if len(known) == len(hist):
+        return f"{head}, {sum(known)} controls"
+    return f"{head}; size not given for {len(hist) - len(known)}" + (f", {sum(known)} controls in the others" if known else "")
+
+
 def _num(x, d=3, signed=False) -> str:
     if x is None:
         return "—"
@@ -52,8 +61,7 @@ def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict
     _table(doc, ["Item", "Value"], [
         ["Outcome", f"{ep.get('name', '')} ({ep['type']}; {better} is better)"],
         ["Current trial", f"{(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} controls"],
-        ["History", (f"{len(hist)} stud{'y' if len(hist) == 1 else 'ies'}, "
-                     f"{sum(h.get('n') or 0 for h in hist)} controls")]])
+        ["External controls", _external_size(hist)]])
     ck = check or {}
     for key, title in (("cov", "Covariates (before any weighting)"), ("outcome", "Outcome of the control arms")):
         part = ck.get(key)
