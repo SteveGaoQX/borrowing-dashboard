@@ -20,7 +20,8 @@ log-odds for the pooled external controls (α_ext) and the current trial (α_c),
 - One external / historical control cohort (or several that can reasonably be pooled), binary endpoint, and the
   goal is to augment the current control arm with data-driven discounting.
 - When a single weight in [0, 1] is not required: the output is a posterior for τ and for the logit gap α_c − α_ext,
-  not a mixture weight (no closed-form prior ESS).
+  not a mixture weight. The platform engine reports a plug-in prior ESS beside them (the effective prior
+  N(m_e, 1 / E[1 / (v_e + 1/τ) | data]) of the control log-odds, in patients and as its ELIR).
 - With **several** historical studies whose between-study heterogeneity matters, prefer MAP / robust MAP (A5) or
   BHM / EXNEX (A7): pooling them into one cohort, as psborrow2 and the platform engine do, ignores that heterogeneity.
 

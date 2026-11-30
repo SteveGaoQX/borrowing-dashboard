@@ -78,17 +78,25 @@ commensurate_external_logit_moments <- function(x_h, n_h, baseline_prior, n_grid
 # p (1 - p) about a log-odds (tau -> infinity gives 1 / (v_e p_e (1 - p_e)), close to n_h); and the ELIR ESS of a
 # logit-normal N(m, s^2) prior under a binomial likelihood, (2 + exp(-m + s^2 / 2) + exp(m + s^2 / 2)) / s^2.
 # ELIR of the strict prior (tau at its Gamma(0.001, 0.001) prior) or of the prior averaged over the whole tau posterior
-# does not exist in practice: most of that prior sits at control rates within 1e-6 of 0 or 1.
+# does not exist in practice: most of that prior sits at control rates within 1e-6 of 0 or 1. For the same reason the
+# ELIR of the plug-in prior is reported only while that prior has one mode on the rate scale (s^2 < 2; a logit-normal
+# with a larger variance can pile up at 0 and 1): beyond that its ELIR grows without bound as borrowing shrinks (it
+# overflows for a tiny fixed tau), while the precision form goes to 0 as it should.
 commensurate_prior_ess_binary <- function(tau, x_h, n_h, baseline_prior) {
   me <- commensurate_external_logit_moments(x_h, n_h, baseline_prior)
   P <- mean(tau / (1 + me$var * tau))
   pe <- stats::plogis(me$mean); s2 <- 1 / P
   rule <- "plug-in: the effective prior of the control log-odds is N(m_e, 1 / P), P = the posterior mean of 1 / (v_e + 1 / tau), m_e and v_e from the external controls alone"
-  list(prior_ess = list(
-         list(value = P / (pe * (1 - pe)), definition = "logit_precision_plug_in",
-              note = sprintf("%s; in patients P / (p_e (1 - p_e)) with p_e = %.4g; upper end (tau -> infinity) %.4g of %d external controls", rule, pe, 1 / (me$var * pe * (1 - pe)), as.integer(n_h))),
-         list(value = (2 + exp(-me$mean + s2 / 2) + exp(me$mean + s2 / 2)) / s2, definition = "elir_logit_normal_plug_in",
-              note = sprintf("%s; ELIR ESS of that logit-normal prior under a binomial likelihood", rule))),
+  one_mode <- is.finite(s2) && s2 < 2
+  elir <- if (one_mode) (2 + exp(-me$mean + s2 / 2) + exp(me$mean + s2 / 2)) / s2 else NA_real_
+  ess <- list(
+    list(value = P / (pe * (1 - pe)), definition = "logit_precision_plug_in",
+         note = sprintf("%s; in patients P / (p_e (1 - p_e)) with p_e = %.4g; upper end (tau -> infinity) %.4g of %d external controls%s", rule, pe,
+                        1 / (me$var * pe * (1 - pe)), as.integer(n_h),
+                        if (one_mode) "" else sprintf("; no ELIR beside it: with a log-odds sd of %.3g the plug-in prior is so wide that it can pile up at rates 0 and 1, where ELIR is not a sample size", sqrt(s2)))),
+    list(value = elir, definition = "elir_logit_normal_plug_in",
+         note = sprintf("%s; ELIR ESS of that logit-normal prior under a binomial likelihood", rule)))
+  list(prior_ess = Filter(function(e) is.finite(e$value), ess),
        diagnostics = list(external_logit_mean_given_historical_only = me$mean, external_logit_sd_given_historical_only = sqrt(me$var),
                           effective_prior_precision_logit = P, effective_prior_logit_sd = sqrt(s2)))
 }

@@ -23,6 +23,10 @@ test_that("fixed-tau limits reproduce pooling and no borrowing within Monte Carl
   expect_lt(abs(r_big$estimates$p_control$mean - mean(f_pool$draws$p_control)), 0.01)
   expect_lt(abs(r_small$estimates$p_control$mean - mean(f_lone$draws$p_control)), 0.015)
   expect_lt(r_big$estimates$p_control$sd, r_small$estimates$p_control$sd)
+  # prior ESS at the two ends: close to the 300 external controls, and next to nothing with finite values only
+  expect_lt(abs(r_big$borrowing$prior_ess[[1]]$value - 300), 6)
+  expect_equal(vapply(r_small$borrowing$prior_ess, `[[`, "", "definition"), "logit_precision_plug_in")
+  expect_lt(r_small$borrowing$prior_ess[[1]]$value, 1e-4)
   expect_lte(r_big$borrowing$conflict_diagnostics$divergent_transitions, div_tol)
 })
 
@@ -67,7 +71,11 @@ test_that("estimated tau: more borrowing under agreement than under conflict; p_
   e1 <- ess(r1); e2 <- ess(r2)
   expect_setequal(names(e1), c("logit_precision_plug_in", "elir_logit_normal_plug_in"))
   expect_true(all(is.finite(c(e1, e2))) && all(c(e1, e2) > 0))
-  expect_gt(e1[["logit_precision_plug_in"]], e2[["logit_precision_plug_in"]]); expect_gt(e1[["elir_logit_normal_plug_in"]], e2[["elir_logit_normal_plug_in"]])
+  expect_gt(e1[["logit_precision_plug_in"]], e2[["logit_precision_plug_in"]])
+  # under conflict the plug-in prior may be too wide for an ELIR (reported only below a log-odds variance of 2)
+  wide <- r2$borrowing$conflict_diagnostics$effective_prior_logit_sd^2 >= 2
+  expect_equal("elir_logit_normal_plug_in" %in% names(e2), !wide)
+  if (!wide) expect_gt(e1[["elir_logit_normal_plug_in"]], e2[["elir_logit_normal_plug_in"]])
   d1 <- r1$borrowing$conflict_diagnostics
   pe <- stats::plogis(d1$external_logit_mean_given_historical_only)
   top <- 1 / (d1$external_logit_sd_given_historical_only^2 * pe * (1 - pe))

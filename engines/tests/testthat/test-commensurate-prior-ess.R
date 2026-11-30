@@ -41,3 +41,19 @@ test_that("plug-in prior ESS: the two ends in tau, the worked example, and no ex
   none <- commensurate_prior_ess_binary(rep(1e9, 5), 0, 0, bp)
   expect_equal(ess_of(none)[["logit_precision_plug_in"]], 0.01 / 0.25, tolerance = 1e-6)
 })
+
+test_that("a wide plug-in prior reports the precision form only: every value in the result is finite", {
+  # the ELIR of a logit-normal grows without bound as its variance grows (the prior piles up at rates 0 and 1) and
+  # overflows for a tiny fixed tau; the result schema takes finite numbers only
+  for (tau in c(1e-4, 1e-6, 0.4)) {
+    r <- commensurate_prior_ess_binary(rep(tau, 5), 30, 100, bp)
+    expect_equal(names(ess_of(r)), "logit_precision_plug_in", info = tau)
+    expect_true(all(is.finite(unlist(lapply(r$prior_ess, `[[`, "value")))) && all(is.finite(unlist(r$diagnostics))), info = tau)
+    expect_match(r$prior_ess[[1]]$note, "no ELIR beside it", info = tau)
+  }
+  # both forms while the plug-in prior has one mode (variance below 2), and the precision form is monotone in tau throughout
+  expect_setequal(names(ess_of(commensurate_prior_ess_binary(rep(1, 5), 30, 100, bp))), c("logit_precision_plug_in", "elir_logit_normal_plug_in"))
+  v <- vapply(c(1e-6, 1e-2, 0.4, 1, 10, 1e3, 1e9), function(tau) ess_of(commensurate_prior_ess_binary(tau, 30, 100, bp))[["logit_precision_plug_in"]], 0)
+  expect_true(all(diff(v) > 0))
+  expect_no_match(commensurate_prior_ess_binary(rep(1, 5), 30, 100, bp)$prior_ess[[1]]$note, "no ELIR")
+})
