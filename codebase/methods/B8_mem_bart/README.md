@@ -1,6 +1,6 @@
 # B8 — MEM + BART causal borrowing (Boatman, Vock, Koopmeiners 2021)
 
-**Method.** Estimates the population average treatment effect (PATE) in a primary data source while borrowing from
+Estimates the population average treatment effect (PATE) in a primary data source while borrowing from
 supplemental sources. Each supplemental source is either exchangeable with the primary source (same conditional mean
 model) or not; every combination is a multisource exchangeability model (MEM). Each MEM's outcome model
 E[Y | treatment, covariates] is fitted with BART (or a Bayesian linear model), its marginal likelihood weighs the MEMs,
@@ -22,9 +22,8 @@ URLs: CRAN, GitHub mirror and the simulation repository return 200 (`curl -sI`, 
 
 ## Which one we use and why
 
-borrowr — the authors' own package and the only implementation of MEM with covariates in the outcome model
-(`borrowing_methods_table.md` §2, `platform_todo_detail.md` T6-5). It installs as a CRAN binary (its BART sampler is
-compiled C++ inside the binary — a modified copy of `BART::wbart`; it imports only `bartModelMatrix` from BART 2.9.10), so it runs here.
+borrowr: the authors' own package and the only implementation of MEM with covariates in the outcome model. It installs
+as a CRAN binary (its BART sampler is a modified copy of `BART::wbart`, compiled inside), so it runs on the Mac.
 
 ## How to run the smoke test
 
@@ -35,7 +34,7 @@ Rscript codebase/methods/B8_mem_bart/smoke_test.R      # ~10 s; writes smoke_res
 
 Simulates a randomized primary source (n = 120) and two external-control-only sources (n = 150 each), one exchangeable
 and one with an outcome shift of +1.5 that the covariates cannot explain; three covariates with a nonlinear term;
-true PATE 1.0. Runs `pate(estimator = "BART")` with reduced BART settings. Result on this Mac 2026-10-19: **ok** —
+true PATE 1.0. Runs `pate(estimator = "BART")` with reduced BART settings. Result on the Mac 2026-10-19: ok,
 PATE 0.924 [0.640, 1.203]; P(exchangeable) 1.00 for the good source and ~0 for the shifted one; primary-only OLS 0.907
 (se 0.199) vs BART-MEM posterior sd 0.148.
 
@@ -55,6 +54,12 @@ PATE 0.924 [0.640, 1.203]; P(exchangeable) 1.00 for the good source and ~0 for t
   manual's IG(0.1, 0.1); it depends on the units of y (runs/1 reproduces the code's version exactly).
 - The BART marginal likelihoods are Monte Carlo averages over `nprior` prior ensembles; for a source between clear
   borrowing and none, P(exchangeable) varies between seeds by an SD of 0.18 at the default nprior = 100 (runs/3).
+
+## Validation (runs/README.md)
+
+runs/1, 2, 4, 5, 6 passed: the paper's Figure 1 (176/176 read points) and Figure 2 (50/50 box statistics) reproduced
+with the authors' own simulation code; the Bayesian-linear-model MEM equals a closed form; the BART MEM step is rebuilt
+exactly. runs/3 not passed: P(exchangeable) varies between seeds by SD 0.18 at nprior 100 (criterion 0.05).
 
 ## Endpoint gaps
 

@@ -1,14 +1,14 @@
-# B8 — validated reproducible runs (task 4)
+# B8 runs
 
-Each run is a folder `runs/<k>/` with input.json, params.json, seed.txt, expected.json, actual.json, CHECK.md and its
-script; runs/1, 3, 4, 5 share `common.R`. borrowr 0.2.0, BART 2.9.10. MDS-1 has no B8 method (its outcomes are
-survival; borrowr is continuous only).
+Each `runs/<k>/` has input.json, params.json, seed.txt, expected.json, actual.json, CHECK.md and its script; runs/1, 3,
+4, 5 share `common.R`. borrowr 0.2.0, BART 2.9.10. actual.json `pass` covers every criterion of expected.json. MDS-1 has
+no B8 method (its outcomes are survival; borrowr is continuous only).
 
-| # | run | input | seed / hyperparameters | trusted reference | tolerance | status |
-|---|---|---|---|---|---|---|
-| 1 | Package example vs closed form | `data(adapt)` shipped with borrowr (3 sources, 180 rows, both arms in every source) | `pate(y ~ treatment*x + treatment*I(x^2), estimator = "bayesian_lm")`, 20,000 draws, exch_prob (0.5, 0.5), (0.2, 0.8), (0.9, 0.1); seed 20261128 | the normal-inverse-gamma closed form written in run.R (log marginal likelihoods from the normalising constants, MEM probabilities, posterior means and variances) | log ML 1e-6, MEM probabilities 1e-7, means \|z\| ≤ 4, variances 5% | **passed** (2026-11-29): 18 of 18 |
-| 2 | Paper Figure 1 (Simulation Part 1) | the authors' `main_sim()` (code/authors_sim, commit f17300f), paper scenarios 1–3 = code scenarios 1, 3, 4, δ = −2.5…2.5 | 1,000 replicates per point, as in the paper; seeds in runs/2/seed.txt | Figure 1, page 8 of arXiv 2003.09680 (read off the plot, `expected.json`) | 3 × sqrt(2 MCSE² + reading error²), reading error 0.02 (weights) / 0.03 (bias, root MSE) | **passed** (2026-11-16, Harvard Cannon): 176 of 176 read points agree, largest difference 0.056 (limit 0.13), most within 0.02. See runs/2/CHECK.md |
-| 3 | MEM probability stability | smoke-test DGP: ec_ok (no shift), ec_mid (shift +0.85) | BART defaults, nprior ∈ {50, 100, 400}, 10 seeds each | itself (stability) | SD of P(exchangeable) across seeds < 0.05 at nprior 100 | **criterion not met** (2026-11-29): SD 0.18 for ec_mid at nprior 100 (range 0.06–0.63), 0.11 at 400; ec_ok 0.999 throughout |
-| 4 | MEM step and its limits | smoke-test DGP, both arms in every source (s1 no shift, s2 +0.3) | reduced BART; exch_prob 0.5, 1e-20, 1 − 1e-10 | the fits replayed from borrowr's single-source bart() in pate()'s random-number order, MEM bookkeeping written in run.R; limits = primary-only fit / fully pooled fit | exact | **passed** (2026-11-29): 16 of 16 |
-| 5 | The warning of every BART fit | smoke-test DGP | fixed seeds | the same fits with a one-row test set | exact | **passed** (2026-11-29): 15 of 15; source `src/cwbart.cpp` line 82 (address of element 0 of the empty test vector), no effect on any result |
-| 6 | Paper Figure 2 (Simulation Part 2, ACIC 2016) | the 77 ACIC 2016 scenarios via the authors' `acic_sim()` (unchanged), δ = 0 | 50 replicates per scenario as in the paper; L'Ecuyer-CMRG with set.seed(seed) as the authors' workers; seeds 1–50 | Figure 2 of arXiv 2003.09680 (box plots of bias and root MSE over the 77 scenarios), read with read_figure2.py | 3 × sqrt(2 SE² + reading error²) | **passed** (2026-11-29, Harvard Cannon job 64621799): 50 of 50 box statistics agree, hinges and medians within 0.014; 3,850 replicates, 0 failed |
+| # | run | reference and tolerance | result |
+|---|---|---|---|
+| 1 | package example `?pate`, Bayesian linear model, 3 exch_prob settings | normal-inverse-gamma closed form in run.R; log ML 1e-6, MEM probabilities 1e-7 | passed, 18/18 |
+| 2 | paper Figure 1, 33 cells × 1,000 (Cannon) | values read from Figure 1; 3 √(2 MCSE² + reading error²) | passed, 176/176, largest difference 0.056 |
+| 3 | stability of the BART MEM probabilities over seeds | SD of P(exchangeable) < 0.05 at nprior 100 | not passed: SD 0.18 (0.11 at nprior 400) |
+| 4 | MEM step of pate(BART) rebuilt from bart(), and its two limits | exact | passed, 16/16 |
+| 5 | the warning of every BART fit | the same fits with a one-row test set; exact | passed, 15/15; from `src/cwbart.cpp` line 82, no effect |
+| 6 | paper Figure 2 (ACIC 2016), 77 scenarios × 50 (Cannon) | box statistics read from Figure 2; 3 √(2 SE² + 0.006²) | passed, 50/50, all 3,850 replicates complete |

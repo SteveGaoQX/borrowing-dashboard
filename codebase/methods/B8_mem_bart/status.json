@@ -47,7 +47,7 @@
     }
   ],
   "chosen": "borrowr",
-  "chosen_reason": "选的是 borrowr 0.2.0，因为它是论文作者（Boatman、Vock、Koopmeiners）自己写的包，也是 MEM（多源可交换性模型：每个外部来源要么与主数据可交换而合并、要么不合并，再按后验概率对所有组合加权）这一类方法里唯一在结局模型中放协变量的实现。它的 CRAN 二进制包已经把 BART（贝叶斯加性回归树）的 C++ 采样器编译好了，所以能在这台 Mac（Steve 的 MacBook）上直接安装运行。",
+  "chosen_reason": "borrowr 0.2.0：论文作者自己的包，也是 MEM 这一类方法里唯一在结局模型里放协变量的实现。CRAN 二进制包里 BART 采样器已编译好，在 Steve 的 Mac 上能直接装。",
   "local_status": "saved",
   "local_path": "codebase/packages/borrowr",
   "confirm_status": "codebase confirmed",
@@ -59,27 +59,27 @@
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上用 borrowr 0.2.0 跑通了 smoke test（小例子试跑）：模拟一个随机化的主数据（n = 120）和两个只有对照病人的外部来源（各 150 人），其中一个可交换，另一个结局整体偏移 +1.5（协变量解释不了），真值 PATE（主数据人群的总体平均治疗效应）为 1.0，BART（贝叶斯加性回归树）用的是比默认小的设置（ntree 50、nskip 200、ndpost 400、nprior 50）。pate(estimator = 'BART') 给出 PATE 0.924，95% 区间 [0.640, 1.203]，可交换来源的后验可交换概率是 1.00，偏移来源是 0.00，只用主数据的 OLS 估计是 0.907。estimator = 'bayesian_lm' 在这种只有对照的外部来源下直接报错（“0 (non-NA) cases”），所以贝叶斯线性模型这条路没有结果。"
   },
   "simulation_validation_status": "validated",
-  "validation_evidence": "结论：validated。B8 只做 continuous，已经用作者自己的模拟代码复现了论文的 Figure 1（codebase/methods/B8_mem_bart/runs/2/CHECK.md）。做法：作者仓库 jeffrey-boatman/asymmetric-borrowing-simulation 的 main_sim()（快照在 code/authors_sim/，commit f17300f）加 borrowr 0.2.0，论文的 3 个场景 × 11 个 δ，共 33 个格子，每个格子 1000 次重复，在 Harvard Cannon 上跑（作业 61201860，每个格子约 9 分钟）。比较的是论文图上读出的后验可交换权重、PATE 的偏差和均方根误差，BLM_NB（不借用）、BART、BART_r、BLM、BLM_r 五个估计量：图上读出的 176 个点全部通过 expected.json 的标准（差不超过 3 × √(2 MCSE² + 读图误差²)，读图误差权重 0.02、偏差和均方根误差 0.03）：最大差 0.056（标准 0.13），大多数在 0.02 以内。两点说明：论文的场景 1、2、3 对应代码的场景 1、3、4（作者汇总脚本的注释写成 1、3、5，先试跑确认了是 4）；作者的并行随机数流没法重建，所以我们的数字是同一个实验的新一次抽样，不是逐位复制。2026-11-29 Sijia 补了 runs/1、3、4、5、6。runs/6 复现了论文的 Simulation Part 2（arXiv 2003.09680 的 Figure 2）：ACIC 2016 的 77 个场景各 50 次重复（δ = 0），全部用作者原样的 acic_sim()，在 Harvard Cannon 上跑（作业 64621799），3850 次重复 0 次失败；五个估计量（BART_NB、BART、BART_log2r、BART_r2、BLM_r）的偏差和均方根误差箱线图，50 个箱线图统计量全部在 Monte Carlo 误差加读图误差内与论文一致，四分位数和中位数和论文的差都不超过 0.014。runs/1：贝叶斯线性模型的 MEM 和独立推导的正态-逆伽马闭式解一致（18 项）；runs/4：用 borrowr 的单源 bart() 按 pate() 的随机数顺序重建 MEM 步骤，逐位一致，两个极限情形等于只用主数据和全部合并的拟合（16 项）；runs/5：BART 每次拟合打印的“subscript out of bounds”警告来自 cwbart.cpp 第 82 行，对结果没有影响（15 项，逐位一致）；runs/3：对一个介于该借和不该借之间的来源，P(可交换) 在不同种子之间的 SD 在默认 nprior = 100 时是 0.18（计划标准 < 0.05，没达到），nprior = 400 时 0.11。每个 actual.json 的 pass 都把 expected.json 里的每一条标准算进去：runs/1、2、4、5、6 通过，runs/3 没通过（标准 < 0.05，实际 0.18，差 0.13）。",
+  "validation_evidence": "validated（只做 continuous）。用作者自己的模拟代码和 borrowr 0.2.0 复现了论文的两个模拟。runs/2（Figure 1，33 个格子 × 1000 次，Cannon）：图上读出的 176 个点全部在 3 × √(2 MCSE² + 读图误差²) 以内，最大差 0.056（标准 0.13）。论文场景 1、2、3 对应代码场景 1、3、4。runs/6（Figure 2，ACIC 2016 的 77 个场景 × 50 次，Cannon）：50 个箱线图统计量全部一致，四分位数和中位数差都不超过 0.014，3850 次 0 次失败。runs/1：贝叶斯线性模型的 MEM 和正态-逆伽马闭式解一致，18/18。runs/4：用单源 bart() 重建 MEM 步骤，逐位一致，16/16。runs/5：每次 BART 拟合的警告来自 cwbart.cpp 第 82 行，对结果没有影响，15/15。runs/3 没通过：介于该借和不该借之间的来源，P(可交换) 在种子之间的 SD 在默认 nprior = 100 时是 0.18（标准 < 0.05），nprior = 400 时 0.11。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "不适用：B8 第一版只做 continuous。borrowr 的 pate() 没有 binary 选项，论文也没有 binary 版本。",
-    "continuous": "无缺口：borrowr 的 pate() 可以跑 continuous（结局模型可选 BART 或贝叶斯线性模型）。会让包出错的三种输入（bayesian_lm 遇到某个来源里有不变的列，比如只含对照的来源；BART 在某个来源里只剩一个会变的预测变量时报错，一个都不剩时 R 直接崩溃）由平台的包装层 engines/R/30_mem_bart_wrapper.R 事先拦住并给出说明（engines/tests/testthat/test-mem-bart.R）。",
-    "survival": "不适用：B8 第一版只做 continuous，包和论文都没有 survival。",
-    "count": "不适用（第一版不做 count）：包和论文都没有 count。"
+    "binary": "不适用：pate() 没有 binary 选项，论文也没有。",
+    "continuous": "无缺口：pate() 支持 continuous（BART 或贝叶斯线性模型）。会让 borrowr 报错或崩溃的三种输入由包装层 engines/R/30_mem_bart_wrapper.R 事先拦住（test-mem-bart.R）。",
+    "survival": "不适用：包和论文都没有。",
+    "count": "不适用：包和论文都没有。"
   },
   "todos": {
     "binary": [],
     "continuous": [],
     "survival": [],
     "general": [
-      "由 Steve 决定 B8 是否留在第一版：B8 只有 continuous，而 MEM（多源可交换性模型）本身那一行 A12 已经暂停，它在 register（平台的方法登记表 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里的状态是 deferred。做出决定就算完成。"
+      "Steve 决定 B8 是否留在第一版：B8 只有 continuous，MEM 那一行 A12 在 methods.yaml 里是 deferred。"
     ]
   },
-  "updated": "2026-11-29",
-  "updated_by": "Sijia：runs/1、3、4、5、6（ACIC 复现）；borrowr 输入检查包装层；文档更新",
+  "updated": "2026-11-30",
+  "updated_by": "Sijia：runs/2、6 的结论按 expected.json 的全部标准给出；文档精简",
   "validation_by_endpoint": {
-    "continuous": "validated (check): runs/2 reproduces Figure 1 (Simulation Part 1, 33 cells x 1,000 replicates) and runs/6 reproduces Figure 2 (Simulation Part 2, 77 ACIC 2016 scenarios x 50 replicates, 50/50 box statistics) of Boatman et al. with the authors' own code and borrowr 0.2.0; runs/1 (BLM MEM = normal-inverse-gamma closed form), runs/4 (MEM step replayed exactly), runs/5 (warning source, no effect) pass; runs/3 records the seed-to-seed Monte Carlo error of the BART MEM probabilities (SD 0.18 at nprior 100 for an intermediate source)"
+    "continuous": "validated (check): runs/2 Figure 1 (176/176) and runs/6 Figure 2 (50/50) with the authors' code; runs/1, 4, 5 pass; runs/3 not passed (MEM probability SD 0.18 between seeds at nprior 100, criterion < 0.05)"
   },
   "own_project_summary": "",
   "notes": ""
