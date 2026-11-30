@@ -325,6 +325,11 @@ details.checks[open] .ck-more{visibility:hidden}
 .dc-head h2{font-size:1.2rem;font-weight:600;margin:0 0 4px}
 .dc-head p{margin:0;color:var(--ink2);font-size:.9rem}
 .dc-head .btn2{margin-left:auto;flex:none}
+.dc-head h2{margin:0}
+.dc-sec{padding:16px 20px 18px;border-top:1px solid var(--line2)}
+.dc-sec-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.dc-sec-h h3{font-size:1rem;font-weight:600;margin:0}
+.dc-sec-h .sub{font-size:.8rem;color:var(--muted)}
 .dc-big{font-size:1.05rem;font-weight:600;line-height:1.35;color:var(--ink)}
 .dc-q{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 0;font-size:.86rem}
 .dc-q .seg{margin-top:0}

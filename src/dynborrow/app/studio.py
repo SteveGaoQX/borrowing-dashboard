@@ -1798,9 +1798,12 @@ def server(input, output, session):
         ck = check() or {}
         q = question()
         nxt = ui.tags.button("Next: your plan →", class_="btn2 primary", onclick=js_view("go_compare", time.time()))
-        parts = [ui.div(ui.div(ui.div(ui.tags.h2("Are the external controls like the concurrent controls?"),
-                                      ui.p("Covariates first, then the outcome of the control arms."),
-                                      style="min-width:0"), nxt, class_="dc-head"), class_="card2 data-page")]
+
+        def section(title, sub, *body):
+            return ui.div(ui.div(ui.tags.h3(title), ui.span(sub, class_="sub") if sub else None, class_="dc-sec-h"),
+                          *body, class_="dc-sec")
+        # one card (Steve 2026-11-30): the title, then the covariate check and the outcome check as its two sections
+        sections = []
         cov = ck.get("cov")
         if cov:
             choice = None
@@ -1809,8 +1812,8 @@ def server(input, output, session):
                                 ui.div(*[ui.tags.button(lbl, class_="on" if mode() == k else None, onclick=js("cov_mode", k))
                                          for k, lbl in q["choices"].items()], class_="seg"),
                                 ui.span(f"suggested: {q['choices'][q['default']].lower()}", class_="src"), class_="dc-q")
-            parts.append(card_of(
-                "1 · Covariates", "external controls vs the whole current trial (treatment and control arms)",
+            sections.append(section(
+                "1 · Covariate check", "external controls vs the whole current trial (treatment and control arms)",
                 ui.div(cov["headline"], class_="dc-big"), tiles_of(cov["tiles"]), choice,
                 ui.div(ui.div(ui.div("Standardized mean difference (SMD) by covariate", class_="src"), plot(love_fig(cov)),
                               ui.div(SMD_NOTE, class_="note")),
@@ -1821,19 +1824,22 @@ def server(input, output, session):
         else:
             why = (f"The covariate check could not be worked out ({ck['cov_error']})." if ck.get("cov_error") else
                    "No patient-level covariates in these data: only the outcome can be compared.")
-            parts.append(card_of("1 · Covariates", None, ui.p(why, class_="dc-note", style="margin:0")))
+            sections.append(section("1 · Covariate check", None, ui.p(why, class_="dc-note", style="margin:0")))
         oc = ck.get("outcome")
         if oc:
             fig, cap = control_fig(d)
-            parts.append(card_of(
-                "2 · Outcome: external vs concurrent controls", None,
+            sections.append(section(
+                "2 · Outcome check", "external vs concurrent controls",
                 ui.div(oc["headline"], class_="dc-big"), tiles_of(oc["tiles"]),
                 ui.div(ui.div(cap, class_="src", style="margin:12px 0 2px"), plot(fig)) if fig is not None else None,
                 *[ui.p(x, class_="dc-note") for x in oc["notes"]]))
         else:
             why = (f"The outcome comparison could not be worked out ({ck['outcome_error']})." if ck.get("outcome_error") else
                    "No external controls with outcome counts to compare.")
-            parts.append(card_of("2 · Outcome: external vs concurrent controls", None, ui.p(why, class_="dc-note", style="margin:0")))
+            sections.append(section("2 · Outcome check", None, ui.p(why, class_="dc-note", style="margin:0")))
+        parts = [ui.div(ui.div(ui.tags.h2("Similarity check between the external controls and concurrent controls",
+                                          style="min-width:0"), nxt, class_="dc-head"),
+                        *sections, class_="card2 data-page")]
         parts.append(ui.div(ui.tags.button("Next: your plan →", class_="btn2 primary", onclick=js_view("go_compare", time.time())),
                             class_="dc-next"))
         return ui.TagList(*parts)
