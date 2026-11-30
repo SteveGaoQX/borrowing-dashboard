@@ -274,9 +274,10 @@ def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dic
         sentence = f"Methods that borrow more move the {what} from the concurrent {f(cc)} towards the external {f(ext)}."
     else:
         sentence = f"The {what} of each method after borrowing."
-    if cc is not None and ext is not None:      # also when the raw rates agree: re-weighting can still separate them (Codex)
+    raw = refs.get("external_raw", ext)         # the re-weighted rates are per-patient: compare with the per-patient pool
+    if cc is not None and raw is not None:      # also when the raw rates agree: re-weighting can still separate them (Codex)
         f = (lambda v: f"{100 * v:.0f}%") if ep == "binary" else (lambda v: f"{v:.3g}")
-        sentence += _reweighted_clause(out, res, cc, ext, f, "rate" if ep == "binary" else "mean")
+        sentence += _reweighted_clause(out, res, cc, raw, f, "rate" if ep == "binary" else "mean")
     freq = [x["name"] for x in out if x["frequentist"]]
     note = "Curves are posterior densities."
     if freq:
@@ -361,8 +362,11 @@ def reference_values(dataset: dict) -> dict[str, float | None]:
                 "treatment": t["x"] / t["n"] if t.get("n") and t.get("x") is not None else None}
     if ep == "continuous":
         w = [(h.get("n") or 0) / (h["sd"] ** 2) if h.get("sd") else 0.0 for h in hist]     # precision weights, as pooling uses
+        n = [h.get("n") or 0 for h in hist]
         return {"concurrent": c.get("mean"),
                 "external": sum(wi * (h.get("mean") or 0) for wi, h in zip(w, hist)) / sum(w) if sum(w) else None,
+                "external_raw": sum(ni * (h.get("mean") or 0) for ni, h in zip(n, hist)) / sum(n)    # every external patient alike,
+                if sum(n) and all(h.get("mean") is not None for h in hist) else None,                   # as the data tile (Codex)
                 "treatment": t.get("mean")}
     return {"concurrent": None, "external": None, "treatment": None}
 

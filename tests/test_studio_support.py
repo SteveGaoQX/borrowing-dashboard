@@ -1309,3 +1309,13 @@ def test_reweighted_rate_shown_when_raw_rates_agree():
     assert abs(v - sum(c * x for c, x in zip(sh, e)) / sum(sh)) < 1e-12
     t = P._reweighted_clause(out, {"b": r}, 0.44, 0.44, lambda x: f"{100 * x:.0f}%", "rate")
     assert t == f" PSCL borrows external controls re-weighted on the covariates, whose rate is {100 * v:.0f}%, against the raw external 44% and the concurrent 44%."
+
+
+def test_reweighted_clause_uses_the_per_patient_external_mean():
+    """Codex: with two continuous external studies of unequal SD the precision-weighted pool differs from the per-patient
+    mean; the re-weighted comparison uses the per-patient mean, as the data tile does."""
+    from dynborrow.app import studio_panels as P
+    ds = {"endpoint": {"type": "continuous"}, "current": {"control": {"mean": 22.2, "sd": 5, "n": 50}, "treatment": {"mean": 25, "sd": 5, "n": 50}},
+          "historical": [{"mean": 21.0, "sd": 10.0, "n": 100}, {"mean": 23.4, "sd": 2.0, "n": 100}]}
+    refs = P.reference_values(ds)
+    assert abs(refs["external_raw"] - 22.2) < 1e-12 and refs["external"] > 23
