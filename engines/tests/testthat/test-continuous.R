@@ -111,7 +111,21 @@ test_that("continuous RMAP equals the RBesT normal-endpoint article pipeline (Cr
   dp <- vapply(r$decision_probabilities, `[[`, 0, "posterior_probability")
   for (k in 1:2) expect_equal(dp[k], p_exact[k], tolerance = 1e-8)                 # normal mixtures: both exact
   ess <- setNames(vapply(r$borrowing$prior_ess, `[[`, 0, "value"), vapply(r$borrowing$prior_ess, `[[`, "", "definition"))
-  for (m in c("elir", "moment", "morita")) expect_equal(unname(ess[m]), unname(suppressMessages(RBesT::ess(map_robust, method = m))), tolerance = 1e-8)
+  # the list counts current-control patients (the unit of every method's list and of the comparison block); the
+  # article's numbers, RBesT::ess() on its own scale sigma_h = 88, are kept beside it
+  sc <- ds$current$control$sd
+  for (m in c("elir", "moment", "morita")) expect_equal(unname(ess[m]), unname(suppressMessages(RBesT::ess(map_robust, method = m, sigma = sc))), tolerance = 1e-8)
+  expect_equal(unname(ess["elir"]), r$borrowing$comparison$prior_ess_elir, tolerance = 1e-6)
+  own <- r$borrowing$conflict_diagnostics$prior_ess_own_scale
+  expect_equal(own$sigma, CROHN_SIGMA, tolerance = 1e-12)
+  own_v <- setNames(vapply(own$values, `[[`, 0, "value"), vapply(own$values, `[[`, "", "definition"))
+  for (m in c("elir", "moment", "morita")) expect_equal(unname(own_v[m]), unname(suppressMessages(RBesT::ess(map_robust, method = m))), tolerance = 1e-8)
+  expect_equal(unname(own_v["elir"] / ess["elir"]), (CROHN_SIGMA / sc)^2, tolerance = 1e-6)
+  cd <- r$borrowing$conflict_diagnostics
+  map_cur <- setNames(vapply(cd$map_ess, `[[`, 0, "value"), vapply(cd$map_ess, `[[`, "", "definition"))
+  map_own <- setNames(vapply(cd$map_ess_own_scale, `[[`, 0, "value"), vapply(cd$map_ess_own_scale, `[[`, "", "definition"))
+  expect_equal(unname(map_cur["elir"]), unname(suppressMessages(RBesT::ess(map, method = "elir", sigma = sc))), tolerance = 1e-8)
+  expect_equal(unname(map_own["elir"]), unname(suppressMessages(RBesT::ess(map, method = "elir"))), tolerance = 1e-8)
   expect_equal(r$borrowing$conflict_diagnostics$posterior_informative_weight, 1 - unname(post_pbo[1, ncol(post_pbo)]), tolerance = 1e-10)
   # the article's story: a MAP prior centred near -50 and a negative trial (the dual criterion P(active better) > 0.95 fails)
   expect_true(abs(unname(summary(map)["mean"]) + 50) < 5)
@@ -213,6 +227,12 @@ test_that("continuous SAM weight from the summary data equals SAMprior's weight 
     r <- run_configuration(cont_env("SAM", list(delta = delta)), ds)
     w_raw <- unname(SAMprior::SAM_weight(if.prior = if_prior, theta.h = m_pool, method.w = "LRT", data = y, delta = delta))
     expect_equal(r$borrowing$weight$value, w_raw, tolerance = 1e-8)
+    # prior ESS in current-control patients, equal to the comparison block's; the historical-SD values beside it
+    ess <- setNames(vapply(r$borrowing$prior_ess, `[[`, 0, "value"), vapply(r$borrowing$prior_ess, `[[`, "", "definition"))
+    expect_equal(unname(ess["elir"]), r$borrowing$comparison$prior_ess_elir, tolerance = 1e-6)
+    own <- r$borrowing$conflict_diagnostics$prior_ess_own_scale
+    expect_equal(own$sigma, sigma_h, tolerance = 1e-12)
+    expect_equal(own$values[[1]]$value / unname(ess["elir"]), (sigma_h / ds$current$control$sd)^2, tolerance = 1e-6)
   }
 })
 

@@ -23,7 +23,9 @@ arm_normal <- function(arm) {
 sigma_ref <- function(dataset) as.numeric(dataset$current$control$sd)
 
 # RBesT's reference scale of a gaussian gMAP fit, sqrt(sum(n) / sum(1 / se^2)), here from the historical arms; RMAP and
-# SAM keep RBesT's / SAMprior's convention of using it for the unit-information components and the method's own ESS.
+# SAM keep RBesT's / SAMprior's convention of using it for the unit-information components. Their prior ESS is
+# reported in current-control patients like every other method's (prior_ess_normal below), with the values on this
+# scale kept beside it.
 hist_sigma_ref <- function(hn) sqrt(sum(hn$n) / sum(1 / hn$se^2))
 
 need_normal_prior <- function(p, label) {
@@ -117,6 +119,18 @@ normal_components <- function(mix, label_informative = "map", label_robust = "ro
   K <- ncol(mix)
   lapply(seq_len(K), function(k) list(weight = unname(mix[1, k]), mean = unname(mix[2, k]), sd = unname(mix[3, k]),
                                       component = if (k > K - n_robust) label_robust else paste0(label_informative, "_", k)))
+}
+
+# The per-method prior ESS list of a normal-mixture prior (RMAP, SAM, PS-SAM): elir / moment / morita in current-control
+# patients (sigma_ref), the unit of the power priors, the commensurate prior and the comparison block, so that one
+# continuous result never counts patients with two different SDs. `own_scale` holds the same three on the method's own
+# reference SD `sigma_own` (RBesT's sigma of the fit: what RBesT::ess() returns by default and the RBesT article
+# quotes); an ESS scales with the square of the reference SD.
+prior_ess_normal <- function(mix, sref, sigma_own, own_label) {
+  note <- sprintf("current-control patients (sigma_ref = %.4g, the current-control sd); in patients with %s %.4g the same prior counts %.4g times as many (conflict_diagnostics$prior_ess_own_scale)",
+                  sref, own_label, sigma_own, (sigma_own / sref)^2)
+  list(prior_ess = lapply(ess_all_normal(mix, sref), function(e) c(e, list(note = note))),
+       own_scale = list(sigma = sigma_own, sigma_label = own_label, values = ess_all_normal(mix, sigma_own)))
 }
 
 # elir / moment / morita ESS of a normal mixture in units of patients with SD `sigma` (RBesT::ess(sigma = )).

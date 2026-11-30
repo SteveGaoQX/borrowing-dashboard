@@ -53,6 +53,58 @@ commensurate_summarise <- function(draws, dataset, estimand, execution, rules, e
        engine = engine)
 }
 
+# Mean and variance of alpha_ext (the external control log-odds) given the external controls only: the prior
+# N(mu0, sd0^2) times the binomial likelihood of x_h of n_h, on a one-dimensional grid. The log density is concave, so
+# the grid runs between the two points where it has fallen 40 below its maximum. n_h = 0 returns the prior's moments.
+commensurate_external_logit_moments <- function(x_h, n_h, baseline_prior, n_grid = 4001L) {
+  mu0 <- baseline_prior$mean; sd0 <- baseline_prior$sd
+  if (n_h <= 0) return(list(mean = mu0, var = sd0^2))
+  lf <- function(a) stats::dnorm(a, mu0, sd0, log = TRUE) + x_h * stats::plogis(a, log.p = TRUE) + (n_h - x_h) * stats::plogis(-a, log.p = TRUE)
+  far <- 10 * sd0 + 50
+  mode <- stats::optimize(lf, c(mu0 - far, mu0 + far), maximum = TRUE, tol = 1e-10)$maximum
+  drop <- function(a) lf(a) - lf(mode) + 40
+  lo <- stats::uniroot(drop, c(mode - 2 * far, mode), tol = 1e-8)$root
+  hi <- stats::uniroot(drop, c(mode, mode + 2 * far), tol = 1e-8)$root
+  a <- seq(lo, hi, length.out = n_grid)
+  w <- exp(lf(a) - lf(mode)); w <- w / sum(w)
+  m <- sum(w * a)
+  list(mean = m, var = sum(w * (a - m)^2))
+}
+
+# Prior ESS of the binary commensurate prior by the continuous engine's plug-in rule (commensurate_borrowing_normal, the
+# rule that is the posterior mean of a0 for NPP): the effective prior of the current control log-odds is
+# N(m_e, 1 / P) with P = E[1 / (v_e + 1 / tau) | data], m_e and v_e the moments of alpha_ext given the external
+# controls only. In patients: P / (p_e (1 - p_e)) with p_e = plogis(m_e), because one patient carries information
+# p (1 - p) about a log-odds (tau -> infinity gives 1 / (v_e p_e (1 - p_e)), close to n_h); and the ELIR ESS of a
+# logit-normal N(m, s^2) prior under a binomial likelihood, (2 + exp(-m + s^2 / 2) + exp(m + s^2 / 2)) / s^2.
+# ELIR of the strict prior (tau at its Gamma(0.001, 0.001) prior) or of the prior averaged over the whole tau posterior
+# does not exist in practice: most of that prior sits at control rates within 1e-6 of 0 or 1.
+commensurate_prior_ess_binary <- function(tau, x_h, n_h, baseline_prior) {
+  me <- commensurate_external_logit_moments(x_h, n_h, baseline_prior)
+  P <- mean(tau / (1 + me$var * tau))
+  pe <- stats::plogis(me$mean); s2 <- 1 / P
+  rule <- "plug-in: the effective prior of the control log-odds is N(m_e, 1 / P), P = the posterior mean of 1 / (v_e + 1 / tau), m_e and v_e from the external controls alone"
+  list(prior_ess = list(
+         list(value = P / (pe * (1 - pe)), definition = "logit_precision_plug_in",
+              note = sprintf("%s; in patients P / (p_e (1 - p_e)) with p_e = %.4g; upper end (tau -> infinity) %.4g of %d external controls", rule, pe, 1 / (me$var * pe * (1 - pe)), as.integer(n_h))),
+         list(value = (2 + exp(-me$mean + s2 / 2) + exp(me$mean + s2 / 2)) / s2, definition = "elir_logit_normal_plug_in",
+              note = sprintf("%s; ELIR ESS of that logit-normal prior under a binomial likelihood", rule))),
+       diagnostics = list(external_logit_mean_given_historical_only = me$mean, external_logit_sd_given_historical_only = sqrt(me$var),
+                          effective_prior_precision_logit = P, effective_prior_logit_sd = sqrt(s2)))
+}
+
+# The prior ESS is a summary beside the analysis: if it cannot be computed the result keeps its estimates and says so.
+commensurate_add_prior_ess <- function(out, tau, x_h, n_h, baseline_prior) {
+  pe <- tryCatch(commensurate_prior_ess_binary(tau, x_h, n_h, baseline_prior), error = function(e) conditionMessage(e))
+  if (is.character(pe)) {
+    out$prior_ess_note <- paste("prior ESS not computed:", pe)
+    return(out)
+  }
+  out$borrowing$prior_ess <- pe$prior_ess
+  out$borrowing$conflict_diagnostics <- c(out$borrowing$conflict_diagnostics, pe$diagnostics)
+  out
+}
+
 # Fit the Stan program on counts. Used by the engine and, with n_h = 0 or tau_fixed > 0, by the reference checks.
 commensurate_fit_counts <- function(n_c, x_c, n_t, x_t, n_h, x_h, pr, seed) {
   mc <- pr$mcmc
@@ -99,12 +151,13 @@ engine_commensurate_rstan <- function(dataset, params, estimand, execution, rule
   if (drop) f$diag$external_likelihood <- "dropped (drop_external): no borrowing, the external data are not used"
   out <- commensurate_summarise(f$draws, dataset, estimand, execution, rules,
                                 engine_meta("rstan", "rstan", "sampling(commensurate_logit.stan)"), pr$tau_prior, pr$tau_fixed, hc, f$diag, f$chain_draws)
+  out <- commensurate_add_prior_ess(out, f$draws$tau, if (drop) 0 else sum(hc$x), if (drop) 0 else sum(hc$n), pr$baseline_prior)
   if (drop) out$borrowing$prior_description <- paste0(out$borrowing$prior_description, "; external likelihood DROPPED (drop_external): no borrowing")
   warns <- character()
   if (is.finite(f$diag$max_rhat) && f$diag$max_rhat > 1.05) warns <- c(warns, sprintf("max Rhat %.3f > 1.05", f$diag$max_rhat))
   if (f$diag$divergent_transitions > 0) warns <- c(warns, sprintf("%d divergent transitions", f$diag$divergent_transitions))
   if (f$diag$max_treedepth_hits > 0) warns <- c(warns, sprintf("%d iterations hit max treedepth", f$diag$max_treedepth_hits))
-  out$warnings <- warns
+  out$warnings <- c(warns, out$prior_ess_note); out$prior_ess_note <- NULL
   out
 }
 
@@ -141,6 +194,8 @@ engine_commensurate_psborrow2 <- function(dataset, params, estimand, execution, 
                cmdstan_version = tryCatch(as.character(cmdstanr::cmdstan_version()), error = function(e) NA_character_))
   out <- commensurate_summarise(draws, dataset, estimand, execution, rules,
                                 engine_meta("psborrow2", "psborrow2", "create_analysis_obj/borrowing_hierarchical_commensurate/mcmc_sample"), pr$tau_prior, 0, hc, diag)
-  out$warnings <- if (is.finite(diag$max_rhat) && diag$max_rhat > 1.05) sprintf("max Rhat %.3f > 1.05", diag$max_rhat) else character()
+  out <- commensurate_add_prior_ess(out, draws$tau, sum(hc$x), sum(hc$n), pr$baseline_prior)
+  out$warnings <- c(if (is.finite(diag$max_rhat) && diag$max_rhat > 1.05) sprintf("max Rhat %.3f > 1.05", diag$max_rhat) else character(), out$prior_ess_note)
+  out$prior_ess_note <- NULL
   out
 }

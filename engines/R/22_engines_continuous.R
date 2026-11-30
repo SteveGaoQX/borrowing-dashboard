@@ -92,13 +92,18 @@ engine_rmap_rbest_normal <- function(dataset, params, estimand, execution, rules
   rob_sd <- fm$sigma_h / sqrt(n_rob)
   rob_desc <- if (has_rob) sprintf("robust component N(%.6g, %.6g^2) = RBesT robustify(mean = %.6g, n = %g, sigma = %.4g) with prespecified weight %g", m_rob, rob_sd, m_rob, n_rob, fm$sigma_h, w_rob) else "no robust component (robust_weight = 0, plain MAP)"
   tau_sum <- tryCatch(as.list(fm$summary$tau[1, ]), error = function(e) NULL)
+  sref <- sigma_ref(dataset)
+  pe <- prior_ess_normal(prior, sref, fm$sigma_h, "the historical reference SD (RBesT sigma of the MAP fit)")
   out$borrowing <- list(
-    prior_ess = lapply(ess_all_normal(prior, fm$sigma_h), function(e) c(e, list(note = sprintf("patients with the historical reference SD %.4g (RBesT sigma of the MAP fit)", fm$sigma_h)))),
+    prior_ess = pe$prior_ess,
     weight = list(value = 1 - w_rob, definition = "rmap_prespecified_informative_weight",
                   note = sprintf("%s; posterior informative weight %.4g (reported separately in conflict_diagnostics)", rob_desc, post_inf_w)),
     conflict_diagnostics = list(posterior_informative_weight = post_inf_w, posterior_informative_weight_definition = "rmap_posterior_informative_weight",
                                 tau_posterior = tau_sum, tau_prior = fm$tau_prior, beta_prior = fm$beta_prior, sigma_historical = fm$sigma_h,
-                                n_mixture_components_map = ncol(map_mix), max_rhat = fm$max_rhat, map_ess = ess_all_normal(map_mix, fm$sigma_h)),
+                                n_mixture_components_map = ncol(map_mix), max_rhat = fm$max_rhat,
+                                # the MAP prior alone (before robustification), in current-control patients and on RBesT's scale
+                                map_ess = ess_all_normal(map_mix, sref), map_ess_own_scale = ess_all_normal(map_mix, fm$sigma_h),
+                                prior_ess_own_scale = pe$own_scale),
     prior_description = sprintf("MAP prior from %d historical studies (normal random effects on the mean, tau ~ %s(%.4g), intercept ~ N(%g, %.4g^2)), %d-component normal mixture%s",
                                 hn$H, fm$tau_prior$dist, fm$tau_prior$scale, fm$beta_prior$mean, fm$beta_prior$sd, ncol(map_mix),
                                 if (has_rob) sprintf(", robustified with weight %g on N(%.6g, %.6g^2)", w_rob, m_rob, rob_sd) else ""),
@@ -157,14 +162,16 @@ engine_sam_samprior_normal <- function(dataset, params, estimand, execution, rul
   post <- suppressMessages(RBesT::postmix(prior, m = cc$mean, se = cc$se))
   out <- assemble_from_control_normal_mixture(post[1, ], post[2, ], post[3, ], dataset, estimand, execution, rules, basis_control = "mixture_exact")
   R <- sam_normal_lrt(theta_h, delta, cc$mean, cc$n, cc$sd)
+  pe <- prior_ess_normal(prior, sigma_ref(dataset), sigma_h, "the historical reference SD")
   out$borrowing <- list(
-    prior_ess = lapply(ess_all_normal(prior, sigma_h), function(e) c(e, list(note = sprintf("patients with the historical reference SD %.4g", sigma_h)))),
+    prior_ess = pe$prior_ess,
     weight = list(value = w, definition = "sam_data_dependent_weight",
                   note = sprintf("w = 1/(1+R%s), R = %.4g from the summary-data LRT with theta_h = %.6g, delta = %g, current-control mean %.6g, n %g, sd %.4g; this weight depends on the current data",
                                  if (odds == 1) "" else sprintf(" / %g", odds), R, theta_h, delta, cc$mean, cc$n, cc$sd)),
     conflict_diagnostics = c(list(likelihood_ratio_R = R, theta_h = theta_h, delta = delta, method = method_w,
                                   prior_odds = odds, informative_prior = if_desc,
-                                  nf_prior = nf_desc, posterior_informative_weight = 1 - unname(post[1, ncol(post)])), map_info),
+                                  nf_prior = nf_desc, posterior_informative_weight = 1 - unname(post[1, ncol(post)]),
+                                  prior_ess_own_scale = pe$own_scale), map_info),
     prior_description = sprintf("SAM prior: %s mixed with %s, data-dependent weight %.4g", if_desc, nf_desc, w),
     control_prior_mixture = normal_components(prior, "informative", "vague", 1))
   out$warnings <- character()

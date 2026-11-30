@@ -37,6 +37,9 @@ test_that("drop_external: the same model without the external likelihood, whatev
   expect_equal(a$estimates$p_control$mean, mean(lone$draws$p_control), tolerance = 1e-12)
   expect_match(a$borrowing$conflict_diagnostics$external_likelihood, "dropped")
   expect_match(a$borrowing$prior_description, "DROPPED")
+  # no external data in the fit: the plug-in prior is the baseline prior widened by 1 / tau, worth next to no patients
+  expect_lt(a$borrowing$prior_ess[[1]]$value, 0.05)
+  expect_equal(a$borrowing$conflict_diagnostics$external_logit_sd_given_historical_only, pr$baseline_prior$sd)
   # all-zero current controls: the proper prior keeps the posterior proper and the fit converges
   z <- example_dataset(hist = conc$historical, xc = 0, nc = 20)
   rz <- engine_commensurate_rstan(z, p, com_est, com_ex())
@@ -58,6 +61,19 @@ test_that("estimated tau: more borrowing under agreement than under conflict; p_
   expect_lte(r1$borrowing$conflict_diagnostics$max_rhat, 1.05)
   expect_lte(r2$borrowing$conflict_diagnostics$divergent_transitions, div_tol)
   if (r2$borrowing$conflict_diagnostics$divergent_transitions > 0) expect_match(paste(r2$warnings, collapse = " "), "divergent")
+  # plug-in prior ESS (commensurate_prior_ess_binary): both definitions reported, larger under agreement, never above the
+  # tau -> infinity end, which is close to the 300 external controls
+  ess <- function(r) setNames(vapply(r$borrowing$prior_ess, `[[`, 0, "value"), vapply(r$borrowing$prior_ess, `[[`, "", "definition"))
+  e1 <- ess(r1); e2 <- ess(r2)
+  expect_setequal(names(e1), c("logit_precision_plug_in", "elir_logit_normal_plug_in"))
+  expect_true(all(is.finite(c(e1, e2))) && all(c(e1, e2) > 0))
+  expect_gt(e1[["logit_precision_plug_in"]], e2[["logit_precision_plug_in"]]); expect_gt(e1[["elir_logit_normal_plug_in"]], e2[["elir_logit_normal_plug_in"]])
+  d1 <- r1$borrowing$conflict_diagnostics
+  pe <- stats::plogis(d1$external_logit_mean_given_historical_only)
+  top <- 1 / (d1$external_logit_sd_given_historical_only^2 * pe * (1 - pe))
+  expect_lt(abs(top - 300), 6); expect_lt(e1[["logit_precision_plug_in"]], top)
+  expect_equal(e1[["logit_precision_plug_in"]], d1$effective_prior_precision_logit / (pe * (1 - pe)), tolerance = 1e-12)
+  expect_equal(d1$effective_prior_logit_sd, 1 / sqrt(d1$effective_prior_precision_logit), tolerance = 1e-12)
 })
 
 test_that("dispatcher runs COMMENSURATE and the result carries decision probabilities and MCMC diagnostics", {
