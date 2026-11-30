@@ -1141,7 +1141,7 @@ def test_data_page_names_and_words():
     assert names["synthetic_pscl_imbalanced_drift_neg_v1"].startswith("Synthetic data set ")
     assert len(set(names.values())) == len(names)
     assert studio.data_name("synthetic_pscl_imbalanced_drift_neg_v1", "long title") == names["synthetic_pscl_imbalanced_drift_neg_v1"]
-    assert studio.data_name("upload.csv", None) == "upload.csv"
+    assert studio.data_name("upload.csv", "Uploaded table (upload.csv)") == "upload.csv"
     assert studio._external_size([{"n": 300}]) == "1 external study, 300 patients"
     assert studio._external_size([{"n": 100}, {"n": None}]) == "2 external studies"
     assert "√((s²_external + s²_current) / 2)" in studio.SMD_NOTE and "c-statistic" in studio.PS_NOTE

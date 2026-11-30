@@ -92,8 +92,8 @@ PS_NOTE = ("The propensity score is each patient's estimated probability of belo
 
 
 def data_name(dataset_id: str | None, title: str | None) -> str:
-    """What the page calls a data set: the short example name, else its title or file name."""
-    return _example_names().get(dataset_id or "") or S.external_words(title or dataset_id or "")
+    """What the page calls a data set: the short example name, else its file name (or its title)."""
+    return _example_names().get(dataset_id or "") or dataset_id or S.external_words(title or "")
 
 
 def _external_size(hist: list[dict]) -> str:
