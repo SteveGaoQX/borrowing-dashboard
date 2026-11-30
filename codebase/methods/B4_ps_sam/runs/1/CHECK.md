@@ -1,8 +1,6 @@
 # B4 runs/1: the PS step against an independent recomputation and SAMprior's PS_prior
 
-Status (2026-11-26, Sijia): **passed**, 42 of 42 checks, every difference 0 (tolerance 1e-10).
-
-## What is checked
+Result: passed, 42 of 42 checks, every difference 0 (tolerance 1e-10).
 
 PS-SAM's first step (`engines/R/24_engine_ps_sam.R`, which calls SAMprior's PS_prior.beta / PS_prior.norm with
 ps.method "Weighting"): a logistic PS of current-control membership on all covariates (control rows only), external
@@ -10,8 +8,6 @@ controls outside the trim range dropped, ATT odds weights e/(1 − e) rescaled t
 Beta(Σ w y, n* − Σ w y) or N(weighted mean, weighted variance / n*). Reference: `recompute_ps_prior()` in `../common.R`,
 base-R glm on a covariate matrix (no MatchIt, no formula), and SAMprior's documented generic `PS_prior`.
 4 datasets (balanced, imbalanced, poor overlap: binary; continuous imbalanced) × trim (0.1, 0.9) and (0.01, 0.99).
-
-## Result (actual.json)
 
 | dataset | trim | retained of 300 | Kish n* | informative prior |
 |---|---|---|---|---|
@@ -27,8 +23,7 @@ base-R glm on a covariate matrix (no MatchIt, no formula), and SAMprior's docume
 Engine, recomputation and SAMprior::PS_prior agree exactly in every cell. The same checks are in
 `engines/tests/testthat/test-ps-sam.R`.
 
-## Rerun
-
+Rerun:
 ```
 cd codebase/methods/B4_ps_sam/runs/1 && Rscript run.R     # about 10 s; SAMprior, RBesT, MatchIt, jsonlite
 ```

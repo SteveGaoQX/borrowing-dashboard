@@ -1,15 +1,11 @@
 # B4 runs/6: RWD_lang's PS_SAM block reproduced
 
-Status (2026-11-26, Sijia): **passed**, 10 of 10 checks, largest difference 6.7e-16.
-
-## What is checked
+Result: passed, 10 of 10 checks, largest difference 6.7e-16.
 
 One dataset from RWD_lang's own simulation (experiment 26, seed 1; the study Steve and Lang Lang ran on Rockfish),
 stored as the engines test fixture `rwd_lang_exp26_seed1`, with RWD_lang's settings (δ = 0.1, vague component and
 treatment prior N(0, 5²), trim (0.1, 0.9)). Reference: RWD_lang's PS_SAM block run verbatim with SAMprior 2.0.0, whose
 outputs are stored in `rwd_lang_exp26_seed1.expected.json` (copied into actual.json as `rwd_lang_expected`).
-
-## Result (actual.json)
 
 | quantity | platform engine | RWD_lang |
 |---|---|---|
@@ -24,8 +20,7 @@ outputs are stored in `rwd_lang_exp26_seed1.expected.json` (copied into actual.j
 The engine (SAMprior 3.0.0) and RWD_lang (SAMprior 2.0.0) give the same numbers, so the package upgrade changed nothing
 in this example.
 
-## Rerun
-
+Rerun:
 ```
 cd codebase/methods/B4_ps_sam/runs/6 && Rscript run.R     # about 20 s
 ```

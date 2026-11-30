@@ -1,8 +1,6 @@
 # B4 runs/2: the SAM step against the closed form and the official package calls
 
-Status (2026-11-26, Sijia): **passed**, 24 of 24 checks, largest difference 3.6e-15.
-
-## What is checked
+Result: passed, 24 of 24 checks, largest difference 3.6e-15.
 
 Binary (`synthetic_pscl_imbalanced_v1`, informative prior Beta(50.17, 68.94), θ_h = 0.4212, current controls 22 / 50):
 for δ = 0.05, 0.1, 0.2 the weight equals the closed-form likelihood-ratio weight w = 1/(1 + R),
@@ -11,8 +9,6 @@ SAMprior::SAM_prior; the posterior mean, SD and posterior informative weight equ
 0.25 the weight equals SAMprior's PPR weight 1/(1 + R/0.25). Continuous (`synthetic_pscl_continuous_imbalanced_v1`):
 the PS prior equals SAMprior::PS_prior.norm, the default δ is 0.2 × the current-control SD, the weight equals
 SAM_weight and the closed-form normal R, the mixture SAM_prior, the posterior postmix, the ELIR ESS RBesT::ess.
-
-## Result (actual.json)
 
 | case | SAM weight | posterior control mean (SD) |
 |---|---|---|
@@ -24,8 +20,7 @@ SAM_weight and the closed-form normal R, the mixture SAM_prior, the posterior po
 
 Every comparison within 1e-12 (weights) / 1e-10 (priors, posteriors) / 1e-8 (ESS); the largest difference is 3.6e-15.
 
-## Rerun
-
+Rerun:
 ```
 cd codebase/methods/B4_ps_sam/runs/2 && Rscript run.R
 ```

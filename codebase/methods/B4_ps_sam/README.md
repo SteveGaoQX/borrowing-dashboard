@@ -6,12 +6,10 @@ platform engine `engines/R/24_engine_ps_sam.R`; defaults = the RWD_lang setup, r
 Review row B4 of `stat_ai/borrowing_review/borrowing_methods_table.md` (ref [32] Zhao, Yang, Laird, Chen & Yuan 2025;
 SAM itself is row A8c, ref [31] Yang et al. 2023).
 
-**Method.** Two steps. (1) A propensity score for "current control vs external control" turns the external controls into
-an informative prior that resembles the current population: either by matching (the matched external controls form a
-Beta / normal prior) or by ATT odds weights e/(1−e), standardised to Kish's effective sample size n*. (2) That prior is
-fed to SAM: a two-component mixture of the informative prior and a vague prior whose weight w is computed from the
-current control data by a likelihood-ratio test of prior-data conflict at a clinically significant difference δ —
-so borrowing shrinks automatically when the current controls disagree with the PS-adjusted external controls.
+Two steps. (1) A propensity score for "current control vs external control" turns the external controls into an
+informative prior that resembles the current population, by matching or by ATT odds weights e/(1−e) scaled to Kish's
+n*. (2) SAM mixes that prior with a vague one; the weight w comes from a likelihood-ratio test of prior-data conflict at
+a clinically significant difference δ, so borrowing drops when the current controls disagree.
 
 ## Candidate code
 
@@ -27,11 +25,9 @@ packages loaded here: MatchIt 4.8.1, RBesT 1.12.0 (engines renv).
 
 ## What we use and why
 
-SAMprior 3.0.0 — the authors' implementation and the only one with the PS step — through the platform engine (#2), which
-calls it the way Steve and Lang Lang did in RWD_lang (Steve's decision, 2026-10-27; every default with its source line in
-`HYPERPARAMS.md`). `engines/tests/testthat/test-ps-sam.R` checks it: the smoke-test numbers below come out of the engine,
-the PS prior equals an independent glm / trimming / Kish recomputation, the SAM weight the closed-form LRT, continuous
-results the direct package calls, and RWD_lang's own block is reproduced on one of its simulated datasets to 1e-10.
+SAMprior 3.0.0, the authors' code and the only one with the PS step, through the platform engine (#2), called the way
+Steve and Lang Lang did in RWD_lang (Steve's decision, 2026-10-27; defaults in `HYPERPARAMS.md`). Checked in
+`engines/tests/testthat/test-ps-sam.R` and runs/1–3, 6.
 
 ## Smoke test
 
@@ -46,10 +42,10 @@ independent glm / trimming / Kish recomputation exactly; Matching gives Beta(25,
 
 ## Code facts found while testing (SAMprior 3.0.0)
 
-- The informative Beta prior is **Beta(Σw*y, n* − Σw*y)** (Weighting) or **Beta(x_h, n_h − x_h)** (Matching), with no
+- The informative Beta prior is Beta(Σw*y, n* − Σw*y) (Weighting) or Beta(x_h, n_h − x_h) (Matching), with no
   initial Beta(1, 1); the roxygen text of `PS_prior` says Beta(a + …, b + …) with a = b = 1. With all external outcomes
   0 or all 1 the code would give a zero shape parameter (not tested).
-- Weighting trims on the **absolute** PS range `trim = c(0.1, 0.9)`; the PS is P(current | x) estimated on current +
+- Weighting trims on the absolute PS range `trim = c(0.1, 0.9)`; the PS is P(current | x) estimated on current +
   external controls, so with 50 current vs 300 external controls most PS are small and 140 of 300 external controls were
   trimmed in the smoke test. The trimming bounds need to be set relative to the current/external size ratio.
 - Weighting estimates the PS through `MatchIt::matchit(..., method = "nearest")` and discards the matching; Matching
@@ -59,23 +55,20 @@ independent glm / trimming / Kish recomputation exactly; Matching gives Beta(25,
 
 ## Endpoint gaps
 
-- **survival:** not in the code or the paper (Zhao 2025 points to Yang 2023's exponential SAM). Task T5-7 (student):
+- survival: not in the code or the paper (Zhao 2025 points to Yang 2023's exponential SAM). Task T5-7 (student):
   write `PS_prior.gamma` = PS-weighted (Q_h, r_h) → `mixgamma(..., likelihood = "exp")`, with four modelling choices the
   papers do not settle (how to weight two sufficient statistics, δ on the hazard scale, follow-up-length mismatch,
   explicit vague-component likelihood). About thirty lines of glue.
-- **count:** no paper, no code.
+- count: no paper, no code.
 
-## Paper reproduction (runs/4)
+## Validation (runs/README.md)
 
-Zhao et al. (2025) section 3 rerun with the printed settings (`runs/4/CHECK.md`). Verdict: **partially reproduced**
-(actual.json `pass: false`): the 38 internal checks pass, 3 of the 14 groups of paper numbers pass in full. For No-borrow, SAM, PS matching,
-PS-SAM_M, IPTW and PS-SAM_W, type I error / power (96 of 96 bars with the paper's cutoffs), bias (96 of 96, the paper
-plots −bias) and EPSS (81 of 96) agree within Monte Carlo error, and so do the normal-endpoint cutoffs of Table A1 (6 of
-6); the binary cutoffs are 0.002-0.011 higher than the paper's (5 of 6 within 3 SE). The MSE bars agree in 48 of 96: the
-paper's No-borrow MSE corresponds to 100 treated patients, while its power corresponds to the stated 200. PS-CP is not
-reproduced under either reading of its printed prior "log(τ) ~ InverseGamma(0.01, 0.01)". Figure A1 draws scenario S3's
-weights in all four panels. With the history held fixed, `calibrate_cutoff_bin_2arm` gives cutoffs 0.936-0.940 for SAM
-and PS-SAM_W on the binary design (`runs/4/conditional_cutoff.json`).
+runs/1, 2, 3 and 6 passed (PS step, SAM step, degenerate weights, RWD_lang's block, all to 1e-10 or better). runs/4,
+the Zhao et al. (2025) simulation, is partially reproduced (`pass: false`): the 38 internal checks pass and 3 of the 14
+groups of paper numbers agree in full. For the six methods other than PS-CP, type I error / power with the paper's
+cutoffs and bias agree in 96 of 96 bars, EPSS in 81 of 96, MSE in 48 of 96 (the paper's No-borrow MSE matches 100
+treated patients, not 200); the paper's binary cutoffs are all lower than ours. PS-CP is not reproduced under either
+reading of its printed prior. Figure A1 draws scenario S3 in all four panels.
 
 ## Operating characteristics
 
@@ -92,4 +85,3 @@ meets it at prior odds 0.003 (delta 0.1 SD: 0.049 and 0.044, fresh 0.053 and 0.0
 - Whether the missing Beta(1, 1) initial prior in `PS_prior.beta` is intended stays open (the paper's sections 2.2.1 and
   2.2.2 include it; no contact with the authors without Steve's OK); the platform follows the code and refuses the
   all-0 / all-1 case.
-- Done 2026-10-27: continuous check (engine tests, instead of a separate smoke run) and the engine adapter (`PS_SAM` ready).

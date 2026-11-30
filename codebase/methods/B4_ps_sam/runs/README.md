@@ -1,15 +1,15 @@
-# B4 PS-SAM — validated reproducible runs (task 4)
+# B4 PS-SAM runs
 
-runs/1, 2, 3 and 6 are assembled as `runs/<k>/` folders (2026-11-26, Sijia): input.json, params.json, seed.txt,
-expected.json, actual.json, CHECK.md and `run.R`; they share `common.R`, which sources the engine files. Re-run with
-SAMprior 3.0.0, RBesT 1.12.0, MatchIt 4.8.1 (engines/renv.lock); `engines/tests/testthat/test-ps-sam.R` passes too.
-runs/4 (2026-11-28) is the paper's simulation study, with its own code (`sim.R`, `run.R`, `compare.R`; see its CHECK.md).
+Each `runs/<k>/` has input.json, params.json, seed.txt, expected.json, actual.json, CHECK.md and its script. runs/1, 2,
+3 and 6 share `common.R`, which sources the engine files; runs/4 has its own simulation code. SAMprior 3.0.0, RBesT
+1.12.0, MatchIt 4.8.1 (engines/renv.lock); `engines/tests/testthat/test-ps-sam.R` passes. actual.json `pass` covers
+every criterion of expected.json.
 
-| k | Run | Input | Fixed seed / hyperparameters | Trusted reference and tolerance | Status |
-|---|---|---|---|---|---|
-| 1 | PS step: `PS_prior` Weighting vs an independent recomputation | `examples/datasets/synthetic_pscl_{balanced,imbalanced,poor_overlap}_v1` (control rows) | trim ∈ {(0.1, 0.9), (0.01, 0.99)}; no randomness | base-R glm PS, trimming, odds weights, Kish ESS, weighted Beta / normal parameters; abs 1e-10 | **runs/1, passed 2026-11-26**: 42 checks, every difference 0 |
-| 2 | SAM step: weight and posterior vs closed form | same | δ ∈ {0.1, 0.2}; LRT and PPR | w = 1/(1 + R) and conjugate mixture posterior; abs 1e-10. The SAM step alone already has **exists:** `engines/tests/testthat/test-package-engines.R` ("SAM weight falls under conflict …") and `test-reference-runs.R` (platform SAM engine, aggregate prior) | **runs/2, passed 2026-11-26**: 24 checks, largest difference 3.6e-15 |
-| 3 | Degenerate checks | covariates independent of source (balanced, constant PS) and extreme conflict (flip external outcomes) | δ = 0.2 | constant PS (inside the trim bounds) → Kish n* = number kept and the prior equals Beta(x_h, n_h − x_h) of the raw external data (the platform SAM engine uses Beta(1 + x_h, 1 + n_h − x_h), so compare with the base prior removed); extreme conflict → w < 0.1; δ large → w → 1 | **runs/3, passed 2026-11-26**: 11 checks, largest difference 1.4e-11 (constant-PS case not included: no example dataset has a constant PS) |
-| 4 | Paper reproduction | Zhao et al. 2025 section 3: 4 scenarios × φ {0.25, 1} × with / without unmeasured confounder, simulated in `runs/4/sim.R` | 10,000 null runs per endpoint for the cutoffs, 2,000 runs per cell; seeds in `runs/4/seed.txt` | Table A1 and the bars of Figures 1-4 and A1 (read from the PDF vector drawing); within 3 combined MC SEs | **runs/4, partially reproduced 2026-11-28** (`pass: false`; 3 of 14 groups of paper numbers in full): 38 internal checks pass. No-borrow, SAM, PS matching, PS-SAM_M, IPTW, PS-SAM_W: type I error / power 96 of 96 bars (with the paper's cutoffs), bias 96 of 96 (the paper plots it with the opposite sign), EPSS 81 of 96, normal cutoffs 6 of 6, binary cutoffs 5 of 6 (all lower in the paper); MSE 48 of 96 (the paper's No-borrow MSE matches 100 treated patients, not 200). PS-CP (two readings of the printed τ prior) not reproduced. Figure A1 shows scenario S3 in all four panels |
-| 6 | RWD_lang reproduction | `engines/tests/testthat/fixtures/rwd_lang_exp26_seed1*` (one dataset from RWD_lang's own `sim_data`, exp 26, seed 1) | RWD_lang's settings: delta 0.1, vague and treatment priors N(0, 5^2), trim (0.1, 0.9) | RWD_lang's PS_SAM block run verbatim (SAMprior 2.0.0), outputs in the fixture; abs/rel 1e-10, P(diff > 0) within MC error | **runs/6, passed 2026-11-26**: 10 checks, largest difference 6.7e-16 |
-| 5 | Survival PS-SAM (T5-7) internal acceptance | simulated exponential survival with covariates | to fix | unit weights reduce to `SAM_prior.gammaMix` on raw (Q_h, r_h); perfect balance equals the unweighted fit; w → 0 / 1 limits | TODO (student implementation) |
+| k | run | reference and tolerance | result |
+|---|---|---|---|
+| 1 | PS step: `PS_prior` Weighting, 4 datasets × 2 trim ranges | base-R recomputation (glm PS, trimming, odds weights, Kish n*) and SAMprior::PS_prior; 1e-10 | passed, 42/42, every difference 0 |
+| 2 | SAM step: weight and posterior | closed-form LRT weight, SAMprior::SAM_weight / SAM_prior, RBesT::postmix / ess; 1e-12 to 1e-8 | passed, 24/24, largest 3.6e-15 |
+| 3 | degenerate weights w = 1 and w = 0 | conjugate updates and the NO_BORROW engine; 1e-10 | passed, 11/11, largest 1.4e-11 (no example dataset has a constant PS, so that case is not included) |
+| 4 | Zhao et al. 2025 section 3 simulation | Table A1 and the bars of Figures 1-4 and A1; 3 combined SE | partially reproduced (`pass: false`): 38 internal checks pass; 3 of 14 groups of paper numbers agree in full; MSE 48/96, EPSS 81/96, PS-CP not reproduced |
+| 6 | RWD_lang's PS_SAM block (exp 26, seed 1) | the block run verbatim with SAMprior 2.0.0; 1e-10 | passed, 10/10, largest 6.7e-16 |
+| 5 | survival PS-SAM (T5-7) | unit weights = `SAM_prior.gammaMix`; balance and w limits | not done (out of scope for v1) |
