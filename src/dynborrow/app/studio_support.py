@@ -799,9 +799,10 @@ def direction_context(*, endpoint: str, outcome_name: str, disease: str | None =
     return ctx
 
 
-# whole endpoint names whose event is plainly adverse; anything else (a longer name, a condition, a good event) goes to the model
+# whole endpoint names whose event is plainly adverse; anything else (a longer name, a condition, a good event) goes to the
+# model. Bare 'progression' is not here: it can be progression of labour, a good event.
 _ADVERSE_EVENTS = frozenset((
-    "death", "death from any cause", "all cause death", "all cause mortality", "mortality", "progression", "disease progression",
+    "death", "death from any cause", "all cause death", "all cause mortality", "mortality", "disease progression",
     "progression or death", "disease progression or death", "death or progression", "relapse", "first relapse", "relapse or death",
     "recurrence", "first recurrence", "disease recurrence", "recurrence or death", "treatment failure", "metastasis",
     "distant metastasis"))
