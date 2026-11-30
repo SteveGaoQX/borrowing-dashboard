@@ -81,7 +81,7 @@
   "validation_summary_en": {
     "binary": "Our analytic engine agrees with bayesDP's bdpbinomial (alpha within 0.02, posterior means within 0.005); with alpha fixed it equals the fixed power prior to 1e-10.",
     "continuous": "Matches the closed form to 1e-12; bayesDP's bdpnormal, which treats variances as unknown, agrees within Monte Carlo error once variances are pinned.",
-    "survival": "Fixed alpha only: bayesDP's bdpsurvival draws match its own closed form (6 of 6 within 3 MCSE); that formula differs from the standard power prior."
+    "survival": "One three-interval example, fixed alpha only: bayesDP's bdpsurvival matches its own closed form (6 of 6 within 3 MCSE); that formula differs from the standard power prior."
   },
   "own_project_summary": "",
   "notes": "",

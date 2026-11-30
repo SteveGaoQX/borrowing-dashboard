@@ -89,7 +89,7 @@
     "survival": "no code"
   },
   "validation_summary_en": {
-    "binary": "Single-rate intervals match prop.test to 1e-10 and a published example within 5e-4; with the exact test option it reproduces the published pooling region (109–149).",
+    "binary": "Wilson intervals match prop.test to 1e-10, a Newcombe difference interval matches a published example within 5e-4, and the exact test reproduces the published pooling region (109–149).",
     "continuous": "Matches the closed form to 1e-12 and a separate implementation from our earlier simulation study to 1e-10 across 12 cases.",
     "survival": "No implementation exists; this method's first version covers only binary and continuous endpoints."
   },
