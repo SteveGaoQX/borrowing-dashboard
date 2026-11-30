@@ -86,13 +86,14 @@ commensurate_prior_ess_binary <- function(tau, x_h, n_h, baseline_prior) {
   me <- commensurate_external_logit_moments(x_h, n_h, baseline_prior)
   P <- mean(tau / (1 + me$var * tau))
   pe <- stats::plogis(me$mean); s2 <- 1 / P
+  info <- stats::plogis(me$mean) * stats::plogis(-me$mean)   # p_e (1 - p_e) without 1 - p_e rounding to 0 for an extreme external rate
   rule <- "plug-in: the effective prior of the control log-odds is N(m_e, 1 / P), P = the posterior mean of 1 / (v_e + 1 / tau), m_e and v_e from the external controls alone"
   one_mode <- is.finite(s2) && s2 < 2
   elir <- if (one_mode) (2 + exp(-me$mean + s2 / 2) + exp(me$mean + s2 / 2)) / s2 else NA_real_
   ess <- list(
-    list(value = P / (pe * (1 - pe)), definition = "logit_precision_plug_in",
+    list(value = P / info, definition = "logit_precision_plug_in",
          note = sprintf("%s; in patients P / (p_e (1 - p_e)) with p_e = %.4g; upper end (tau -> infinity) %.4g of %d external controls%s", rule, pe,
-                        1 / (me$var * pe * (1 - pe)), as.integer(n_h),
+                        1 / (me$var * info), as.integer(n_h),
                         if (one_mode) "" else sprintf("; no ELIR beside it: with a log-odds sd of %.3g the plug-in prior is so wide that it can pile up at rates 0 and 1, where ELIR is not a sample size", sqrt(s2)))),
     list(value = elir, definition = "elir_logit_normal_plug_in",
          note = sprintf("%s; ELIR ESS of that logit-normal prior under a binomial likelihood", rule)))

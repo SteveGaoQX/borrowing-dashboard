@@ -56,4 +56,10 @@ test_that("a wide plug-in prior reports the precision form only: every value in 
   v <- vapply(c(1e-6, 1e-2, 0.4, 1, 10, 1e3, 1e9), function(tau) ess_of(commensurate_prior_ess_binary(tau, 30, 100, bp))[["logit_precision_plug_in"]], 0)
   expect_true(all(diff(v) > 0))
   expect_no_match(commensurate_prior_ess_binary(rep(1, 5), 30, 100, bp)$prior_ess[[1]]$note, "no ELIR")
+  # an extreme external rate under a very wide baseline prior (20 of 20, N(0, 50^2)): p_e rounds to 1 but p_e (1 - p_e)
+  # does not round to 0, so the precision form is still reported, the same as for 0 of 20
+  wide <- list(dist = "normal", mean = 0, sd = 50)
+  hi <- commensurate_prior_ess_binary(rep(5, 5), 20, 20, wide); lo <- commensurate_prior_ess_binary(rep(5, 5), 0, 20, wide)
+  expect_true(is.finite(ess_of(hi)[["logit_precision_plug_in"]]))
+  expect_equal(ess_of(hi)[["logit_precision_plug_in"]], ess_of(lo)[["logit_precision_plug_in"]], tolerance = 1e-6)
 })
