@@ -1748,9 +1748,10 @@ def server(input, output, session):
         return None, None
 
     def tiles_of(tiles: list[dict]):
+        shown = [t for t in tiles if not t.get("hide")]          # the tiles share the row equally, however many
         return ui.div(*[ui.div(ui.div(t["label"], class_="l"), ui.div(t["value"], class_="v"),
                                ui.div(t["sub"], class_="d") if t.get("sub") else None, class_="kpi2 " + t.get("tone", "plain"))
-                        for t in tiles if not t.get("hide")], class_="kpis res")
+                        for t in shown], class_="kpis res", style=f"--kpi-n:{max(len(shown), 1)}")
 
     def card_of(title: str, sub: str | None, *body):
         return ui.div(ui.div(ui.tags.h3(title), ui.span(sub, class_="sub") if sub else None, class_="card2-h"),
@@ -1825,7 +1826,7 @@ def server(input, output, session):
         if oc:
             fig, cap = control_fig(d)
             parts.append(card_of(
-                "2 · Outcome: external vs concurrent controls", "In a confirmatory trial, fix the methods before you look at this.",
+                "2 · Outcome: external vs concurrent controls", None,
                 ui.div(oc["headline"], class_="dc-big"), tiles_of(oc["tiles"]),
                 ui.div(ui.div(cap, class_="src", style="margin:12px 0 2px"), plot(fig)) if fig is not None else None,
                 *[ui.p(x, class_="dc-note") for x in oc["notes"]]))

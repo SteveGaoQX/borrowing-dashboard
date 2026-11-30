@@ -140,7 +140,7 @@ body{margin:0} .container-fluid{padding:0!important}
 .kpi2 .v{font-size:1.45rem;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums;line-height:1.2}
 .kpi2 .d{font-size:.78rem;color:var(--muted);margin-top:3px;line-height:1.35}
 .kpi2.good{border-top:3px solid var(--ok)} .kpi2.plain{border-top:3px solid var(--accent)} .kpi2.no{border-top:3px solid #9CA3AF}
-.kpis.res{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 0}
+.kpis.res{grid-template-columns:repeat(var(--kpi-n,3),minmax(0,1fr));margin:12px 0 0}
 .kpi2.warn{border-top:3px solid var(--warn)} .kpi2.bad{border-top:3px solid var(--bad)}
 .kpis.res .v{font-size:1.25rem}
 .two-col{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px}
