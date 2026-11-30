@@ -358,9 +358,9 @@ def effect_rows(rows: list[dict], dataset: dict, register=None) -> dict[str, Any
         if not narrow:
             parts.append("No method narrows the interval by 5% or more.")
         elif len(narrow) * 2 <= len(others):
-            parts.append(f"Only {_list(narrow)} narrow{'s' if len(narrow) == 1 else ''} the interval.")
+            parts.append(f"Only {_list(narrow)} narrow{'s' if len(narrow) == 1 else ''} the interval by 5% or more.")
         else:
-            parts.append(f"{len(narrow)} of {len(others)} methods narrow the interval: {_list(narrow)}.")
+            parts.append(f"{len(narrow)} of {len(others)} methods narrow the interval by 5% or more: {_list(narrow)}.")
     return {"rows": out, "sentence": " ".join(parts), "decimals": d}
 
 

@@ -1981,16 +1981,16 @@ def server(input, output, session):
 
     def _logpos(v: float, lo: float = 0.01) -> float:
         """Panel 1's axis, lo (0.01, or a decade below the smallest threshold) to 1 on a log scale, as a share of the width."""
-        return 100.0 * min(1.0, max(0.0, math.log10(max(v, 1e-12) / lo) / -math.log10(lo)))
+        return 100.0 * min(1.0, max(0.0, math.log10(max(v, lo) / lo) / -math.log10(lo)))
 
     def panel_test(test: dict, hyp: dict):
         shared = test["shared_threshold"]
         thr = [x["threshold"] for x in test["rows"] if x["threshold"]]
         lo = 0.01 if not thr or min(thr) > 0.01 else 10.0 ** (math.floor(math.log10(min(thr))) - 1)   # strictly below
         lp = lambda v: _logpos(v, lo)          # noqa: E731
-        ticks = sorted({lo, 0.1, 1.0} | ({round(shared, 6)} if shared else set()))
+        ticks = sorted({lo, 0.1, 1.0} | ({shared} if shared else set()))
         head = ui.div(ui.span("Method"),
-                      ui.div(*[ui.span(f"{t:g}", style=f"left:{lp(t):.1f}%") for t in ticks], class_="rs-ax"),
+                      ui.div(*[ui.span(f"{t:.3g}", style=f"left:{lp(t):.1f}%") for t in ticks], class_="rs-ax"),
                       ui.span("Evidence"), class_="rs-r1 rs-hd")
         out = [head]
         for x in test["rows"]:
@@ -2082,7 +2082,7 @@ def server(input, output, session):
     CHECK_SHORT = {
         ("balance", "Fail"): "Covariates are still unbalanced after the propensity-score adjustment.",
         ("balance", "Attention"): "Balance after the propensity-score adjustment could not be confirmed for every covariate.",
-        ("overlap", "Attention"): "Part of the external controls has no comparable concurrent patients, so less is borrowed.",
+        ("overlap", "Attention"): "Part of the external controls has few comparable concurrent patients (limited overlap).",
         ("convergence", "Fail"): "Sampling did not converge cleanly; the estimate may be unreliable.",
         ("convergence", "Attention"): "Sampling convergence could not be confirmed (the engine reported no R-hat) or was slow.",
         ("covariates", "Attention"): "External and current patients differ on the covariates.",
