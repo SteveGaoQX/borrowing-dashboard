@@ -1,5 +1,5 @@
 # B4 runs/4: summarise raw/*.rds (written by run.R), compare with the paper (expected.json), run the internal checks,
-# and write actual.json.   cd codebase/methods/B4_ps_sam/runs/4 && Rscript compare.R
+# and write actual.json (verdict and pass count the internal checks and every number of expected.json).   cd codebase/methods/B4_ps_sam/runs/4 && Rscript compare.R
 source("sim.R")
 suppressPackageStartupMessages(library(jsonlite))
 exp <- fromJSON("expected.json", simplifyVector = FALSE)
@@ -204,10 +204,30 @@ chk("true risk difference (numerical integration) = Monte Carlo over 4e6 patient
     { set.seed(9); X <- gen_x(4e6, .5, 0, .5); l <- SETTINGS$binary$beta[1] + X %*% SETTINGS$binary$beta[2:4]; mean(plogis(l + .9)) - mean(plogis(l)) }, 1e-3)
 
 ok <- all(vapply(checks, `[[`, TRUE, "pass"))
+
+# ------------------------------------------------------------------ verdict: every number of expected.json
+# Each criterion: |z| <= 3 for every number of that group (Table A1 cutoffs by endpoint; each figure metric, the six
+# methods other than PS-CP and the PS-CP rows, both readings, separately). pass = the internal checks pass and every
+# criterion passes.
+crit <- function(label, z) { z <- z[is.finite(z)]; k <- sum(abs(z) <= 3)
+  list(criterion = label, agree = sprintf("%d/%d", k, length(z)), max_abs_z = round(max(abs(z)), 2), pass = k == length(z)) }
+paper_checks <- list()
+for (ep in c("binary", "normal")) { cc <- cal[cal$endpoint == ep & !is.na(cal$paper), ]
+  paper_checks[[length(paper_checks) + 1]] <- crit(sprintf("Table A1 cutoffs, %s, all methods: |z| <= 3", ep), cc$z) }
+is_cp <- grepl("^PS-CP", cmp$method)
+for (k in unique(cmp$metric)) for (cp_part in c(FALSE, TRUE)) { sel <- cmp$metric == k & is_cp == cp_part
+  if (any(sel)) paper_checks[[length(paper_checks) + 1]] <- crit(sprintf("%s, %s: |z| <= 3 for every bar", k,
+    if (cp_part) "PS-CP_M and PS-CP_W, both readings of the tau prior" else if (grepl("^figA1", k)) "SAM prior, PS-SAM_M, PS-SAM_W, every scenario"
+    else "the six methods other than PS-CP"), cmp$z[sel]) }
+pc_ok <- vapply(paper_checks, `[[`, TRUE, "pass")
+all_ok <- ok && all(pc_ok)
+verdict <- if (all_ok) "reproduced" else if (any(pc_ok) || ok) "partially reproduced" else "not reproduced"
 versions <- list(R = R.version.string, SAMprior = as.character(packageVersion("SAMprior")), RBesT = as.character(packageVersion("RBesT")),
                  MatchIt = as.character(packageVersion("MatchIt")))
-write_json(list(versions = versions, n_checks = length(checks), n_pass = sum(vapply(checks, `[[`, TRUE, "pass")), pass = ok,
-                checks = checks, cutoffs = cal, agreement = agree_tab, bias_sign_check = sign_check, no_borrow_arm_size = nb,
+write_json(list(versions = versions, verdict = verdict, pass = all_ok, n_criteria = length(checks) + length(paper_checks),
+                n_criteria_passed = sum(vapply(checks, `[[`, TRUE, "pass")) + sum(pc_ok),
+                paper_checks = paper_checks, n_internal_checks = length(checks),
+                n_internal_pass = sum(vapply(checks, `[[`, TRUE, "pass")), internal_checks_pass = ok, checks = checks, cutoffs = cal, agreement = agree_tab, bias_sign_check = sign_check, no_borrow_arm_size = nb,
                 figure_A1_matches = a1,
                 results = res, comparison = cmp),
            "actual.json", auto_unbox = TRUE, digits = 6, pretty = TRUE, na = "null")
@@ -217,4 +237,6 @@ print(cal[, c("endpoint", "method", "C", "se", "paper", "diff", "z", "typeI_at_p
 print(agree_tab, row.names = FALSE)
 for (S in names(a1)) cat("figure A1 vs our", S, ":", a1[[S]]$within_3_se, "of", a1[[S]]$bars, "within 3 SE\n")
 cat("bias sign check:", sign_check$opposite_sign, "of", sign_check$bars, "clearly non-zero bars have the opposite sign\n")
-if (!ok) quit(status = 1)
+for (p in paper_checks) cat(sprintf("%-4s %s: %s (max |z| %.2f)\n", if (p$pass) "ok" else "MISS", p$criterion, p$agree, p$max_abs_z))
+cat(sprintf("B4 runs/4: internal checks %s; paper criteria %d/%d -> %s\n", if (ok) "pass" else "FAIL", sum(pc_ok), length(pc_ok), toupper(verdict)))
+if (!all_ok) quit(status = 1)

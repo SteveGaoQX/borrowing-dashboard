@@ -67,7 +67,8 @@ independent glm / trimming / Kish recomputation exactly; Matching gives Beta(25,
 
 ## Paper reproduction (runs/4)
 
-Zhao et al. (2025) section 3 rerun with the printed settings (`runs/4/CHECK.md`). For No-borrow, SAM, PS matching,
+Zhao et al. (2025) section 3 rerun with the printed settings (`runs/4/CHECK.md`). Verdict: **partially reproduced**
+(actual.json `pass: false`): the 38 internal checks pass, 3 of the 14 groups of paper numbers pass in full. For No-borrow, SAM, PS matching,
 PS-SAM_M, IPTW and PS-SAM_W, type I error / power (96 of 96 bars with the paper's cutoffs), bias (96 of 96, the paper
 plots −bias) and EPSS (81 of 96) agree within Monte Carlo error, and so do the normal-endpoint cutoffs of Table A1 (6 of
 6); the binary cutoffs are 0.002-0.011 higher than the paper's (5 of 6 within 3 SE). The MSE bars agree in 48 of 96: the

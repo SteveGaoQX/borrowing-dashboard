@@ -1,10 +1,23 @@
 # B4 runs/4: reproduction of the Zhao et al. (2025) simulation study
 
 Zhao, Yang, Laird, Chen & Yuan (2025), J Biopharm Stat 35(6):1066-1082, section 3: Table A1 (cutoffs), Figures 1-4
-(type I error / power, bias, MSE, EPSS) and Figure A1 (average mixture weight). Status (2026-11-28, Sijia):
-- internal checks 38 / 38 pass;
-- the six methods other than PS-CP reproduce the type I error / power, bias and EPSS bars and the normal-endpoint
-  cutoffs within Monte Carlo error; the MSE bars and both PS-CP methods do not reproduce (details below).
+(type I error / power, bias, MSE, EPSS) and Figure A1 (average mixture weight).
+
+Verdict (actual.json `verdict`, `pass`; every number of expected.json counted, a group passes when every number in it
+is within 3 combined SE): **partially reproduced, `pass: false`.** The 38 internal checks pass. Of the 14 groups of
+paper numbers (`paper_checks`), 3 pass:
+
+| group | within 3 SE | max \|z\| | |
+|---|---|---|---|
+| Table A1 cutoffs, normal (10 rows, incl. PS-CP and No-borrow with 100 treated) | 10/10 | 2.84 | ✓ |
+| type I error / power with Table A1's cutoffs, six methods other than PS-CP | 96/96 | 2.30 | ✓ |
+| bias (the paper plots −bias), six methods | 96/96 | 1.35 | ✓ |
+| Table A1 cutoffs, binary | 6/10 | 8.04 | ✗ (binary cutoffs of the six methods: 5/6; the paper's are lower by 0.002-0.011) |
+| type I error / power with our own cutoffs, six methods | 94/96 | 3.29 | ✗ |
+| EPSS, six methods | 81/96 | 21.49 | ✗ |
+| MSE, six methods | 48/96 | 8.22 | ✗ (the paper's No-borrow MSE matches 100 treated patients, not 200) |
+| Figure A1 posterior weight / prior weight, SAM prior, PS-SAM_M, PS-SAM_W, every scenario | 21/48, 17/48 | 129.6, 109.3 | ✗ (Figure A1 draws scenario S3 in all four panels; against S3: 24/24) |
+| PS-CP_M and PS-CP_W, both readings of the τ prior: type I error / power (our cutoffs, Table A1's), bias, MSE, EPSS | 30/64, 32/64, 25/64, 1/64, 0/64 | up to 412.6 | ✗ (not reproduced under either reading) |
 
 ## Design
 
@@ -110,7 +123,7 @@ Rscript run.R calib binary 10000; Rscript run.R calib normal 10000          # ab
 for S in S1 S2 S3 S4; do Rscript run.R scen $S 2000; done                   # about 3-9 min each
 Rscript run.R cpcalib binary 10000; Rscript run.R cpcalib normal 10000      # about 12 + 14 min
 for S in S1 S2 S3 S4; do Rscript run.R cpscen $S 2000; done                 # about 9-12 min each
-Rscript compare.R                                                           # 1 min -> actual.json
+Rscript compare.R                                                           # 1 min -> actual.json (verdict, pass, paper_checks)
 Rscript conditional_cutoff.R                                                # 3 min -> conditional_cutoff.json
 ```
 
