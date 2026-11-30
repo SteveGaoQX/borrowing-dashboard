@@ -37,10 +37,14 @@ cmpt <- do.call(rbind, rows); cmpt$agrees <- abs(cmpt$z) <= 3
 print(cmpt, digits = 3, row.names = FALSE)
 cat(sprintf("%d of %d box statistics agree (hinges and medians: %d of %d)\n", sum(cmpt$agrees), nrow(cmpt),
             sum(cmpt$agrees[cmpt$statistic %in% c("q1", "median", "q3")]), sum(cmpt$statistic %in% c("q1", "median", "q3"))))
+complete <- counts$scenarios == 77 && counts$replicates == 3850 && counts$failed == 0 && all(unlist(counts$missing_estimates) == 0)
+pass_all <- all(cmpt$agrees) && complete
+cat(sprintf("all replicates complete: %s -> %s\n", complete, if (pass_all) "PASS" else "NOT PASSED"))
 write.csv(ps, "acic_per_scenario.csv", row.names = FALSE)
 write_json(list(versions = list(R = R.version.string, borrowr = as.character(packageVersion("borrowr")),
                                 aciccomp2016 = tryCatch(as.character(packageVersion("aciccomp2016")), error = function(e) NA)),
                 counts = counts, comparison = cmpt,
-                n_agree = sum(cmpt$agrees), n = nrow(cmpt),
+                n_agree = sum(cmpt$agrees), n = nrow(cmpt), all_replicates_complete = complete,
+                verdict = if (pass_all) "reproduced" else if (any(cmpt$agrees)) "partially reproduced" else "not reproduced", pass = pass_all,
                 mean_seconds_per_replicate = mean(tab$seconds, na.rm = TRUE)),
            "actual.json", auto_unbox = TRUE, digits = 6, pretty = TRUE, na = "null")

@@ -2,6 +2,7 @@
  "source": "Boatman, Vock & Koopmeiners, arXiv 2003.09680 (2020), Figure 2 (page 9): ACIC 2016 simulation, delta = 0; each box summarises 77 scenario means of 50 replicates",
  "read_with": "read_figure2.py (pixel positions of the box parts on the 1440 x 720 image)",
  "reading_error": 0.006,
+ "tolerance": "a box statistic agrees when |ours - paper| <= 3 sqrt(2 SE^2 + reading error^2); pass = every box statistic agrees and every replicate returns all five estimates",
  "panels": {
   "bias": {
    "BART_NB (nbbart)": {

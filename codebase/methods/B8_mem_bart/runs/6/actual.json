@@ -514,5 +514,8 @@
   ],
   "n_agree": 50,
   "n": 50,
+  "all_replicates_complete": true,
+  "verdict": "reproduced",
+  "pass": true,
   "mean_seconds_per_replicate": 17.5918
 }

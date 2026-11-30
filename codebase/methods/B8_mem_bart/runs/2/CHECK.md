@@ -1,8 +1,10 @@
 # B8 runs/2: Figure 1 (Simulation Part 1) of Boatman, Vock & Koopmeiners (2021)
 
-Status (2026-11-16, Sijia): **done, reproduced.** 33 cells × 1,000 replicates (33,000 replicates, each fitting BART and
-four Bayesian linear models) on Harvard FASRC Cannon, job 61201860, about 9 minutes per cell. Every point we compared
-lies within the reading error of the paper's plot; the largest difference is 0.056 (root MSE, Scenario 3).
+Verdict (actual.json `verdict`, `pass`): **reproduced, `pass: true`: 176 of 176 points read from Figure 1 agree**
+(a point agrees when |ours − paper| ≤ 3 √(2 MCSE² + reading error²), reading error 0.02 for weights and 0.03 for bias and
+root MSE; expected.json `tolerance`). The largest difference is 0.056 (root MSE, Scenario 3, limit 0.13). 33 cells ×
+1,000 replicates (33,000 replicates, each fitting BART and four Bayesian linear models) on Harvard FASRC Cannon, job
+61201860, about 9 minutes per cell.
 
 ## What is reproduced
 

@@ -1,7 +1,8 @@
 # B8 runs/6: Figure 2 (Simulation Part 2, ACIC 2016) of Boatman, Vock & Koopmeiners
 
-Status (2026-11-29, Sijia): **reproduced**. 50 of 50 box-plot statistics agree with the paper
-(largest |z| 1.09).
+Verdict (actual.json `verdict`, `pass`): **reproduced, `pass: true`**. Both criteria of expected.json are met: 50 of 50
+box-plot statistics agree with the paper (largest |z| 1.09, limit 3), and all 3,850 replicates of the 77 scenarios return
+all five estimates.
 
 ## What is reproduced
 
