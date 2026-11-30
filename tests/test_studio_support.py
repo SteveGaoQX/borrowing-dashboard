@@ -1319,3 +1319,8 @@ def test_reweighted_clause_uses_the_per_patient_external_mean():
           "historical": [{"mean": 21.0, "sd": 10.0, "n": 100}, {"mean": 23.4, "sd": 2.0, "n": 100}]}
     refs = P.reference_values(ds)
     assert abs(refs["external_raw"] - 22.2) < 1e-12 and refs["external"] > 23
+    far = {"endpoint": {"type": "continuous"}, "current": {"control": {"mean": 0.0, "sd": 1, "n": 50}, "treatment": {"mean": 1.0, "sd": 1, "n": 50}},
+           "historical": [{"mean": 0.0, "sd": 1.0, "n": 100}, {"mean": 1000.0, "sd": 10000.0, "n": 100}]}
+    assert P.reference_values(far)["external_raw"] == 500.0
+    rows = [{"config_id": "nb", "method_id": "NO_BORROW", "status": "ok", "control": {"point": 0.0, "lower": -0.3, "upper": 0.3}}]
+    assert P.control_rows(rows, [], far, None, R)["range"][1] < 5      # the per-patient mean is for the sentence, not the plot

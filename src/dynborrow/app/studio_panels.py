@@ -246,7 +246,7 @@ def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dic
     lo = min([p.get("lower") for p in pts if p.get("lower") is not None] or [0.0])
     hi = max([p.get("upper") for p in pts if p.get("upper") is not None] or [1.0])
     refs = reference_values(dataset)
-    vals = [v for v in refs.values() if v is not None]
+    vals = [v for k, v in refs.items() if v is not None and k != "external_raw"]   # sentence only, not drawn (Codex)
     lo, hi = min([lo] + vals), max([hi] + vals)
     pad = 0.08 * ((hi - lo) or 1.0)
     lo, hi = (max(0.0, lo - pad), min(1.0, hi + pad)) if ep == "binary" else (lo - pad, hi + pad)
