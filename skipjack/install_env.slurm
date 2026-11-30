@@ -7,8 +7,8 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
 #SBATCH --output=skipjack/logs/%x.%j.out
-# Rebuild the whole engine environment on Skipjack, the same versions as Rockfish on 2026-11-13. DRAFT, not yet run on
-# Skipjack. Idempotent: every step skips what is already there, so a failed run can simply be resubmitted.
+# Rebuild the whole engine environment on Skipjack, the same versions as Rockfish on 2026-11-13 (run on Skipjack
+# 2026-11-29: about 25 min on 8 cores). Idempotent: every step skips what is already there, so a failed run can simply be resubmitted.
 # Account = the PI's username (default allocation; override with SBATCH_ACCOUNT=<account>); partition med; no --qos.
 # Installs run in a job, not on the login node (ARCH: no heavy work on login nodes). Submit from the checkout root:
 #   sbatch skipjack/install_env.slurm                        all steps

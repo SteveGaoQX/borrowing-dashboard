@@ -1,12 +1,10 @@
 #!/bin/bash
-# Shared environment for the Skipjack job scripts (skipjack/*.slurm). DRAFT 2026-11-13: written on Rockfish before anyone
-# had a Skipjack account, so nothing here has run on Skipjack yet. skipjack/check_site.sh prints what to confirm first.
+# Shared environment for the Skipjack job scripts (skipjack/*.slurm); tested on Skipjack 2026-11-29 (skipjack/README.md).
 # The Rockfish version is rockfish/env.sh; the differences are listed in skipjack/README.md.
 #
 #   PROJECT   = the checkout a job was submitted from (sbatch is run from the checkout root), or $PROJECT if preset
 #   SKJ_PI    = the PI's Skipjack username: the Slurm account of the free default allocation and the scratch folder name
-#               (docs: "<PI> is your PI's username"). Assumed yxu70 as on Rockfish -- CONFIRM with
-#               `sacctmgr -n -P show assoc user=$USER format=Account` once Prof. Xu has added us.
+#               (docs: "<PI> is your PI's username"): yxu70, the account of project 368's allocation.
 #   SCRATCH   = this user's folder in the group scratch (/scratch/jhu/<PI>, 1 TB shared by the whole group): job outputs
 #   SKJ_SOFT  = rebuildable software (micromamba, the conda env, CmdStan, uv, Python, caches). Default: the home directory
 #               (100 GB per user, never shared with the group, and not in the group's 1 TB). skipjack/install_env.slurm builds it.

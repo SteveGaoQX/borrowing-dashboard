@@ -6,7 +6,7 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=2G
 #SBATCH --output=skipjack/logs/%x.%j.out
-# Skipjack copy of rockfish/backup.slurm (DRAFT 2026-11-13, not yet run on Skipjack): account = the PI's username (default
+# Skipjack copy of rockfish/backup.slurm (not yet run on Skipjack): account = the PI's username (default
 # allocation; override with SBATCH_ACCOUNT=<account>), partition med (CPU batch, 72 h, 4 GB per core), no --qos (the account sets it).
 # Daily snapshot of this user's Skipjack scratch folder ($SCRATCH) into ~/backups (rockfish/backup.sh, same rsync
 # --link-dest snapshots); re-submits itself for tomorrow. Whether Skipjack allows scrontab is not known; until then the job chains itself.

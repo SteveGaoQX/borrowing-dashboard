@@ -7,7 +7,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --output=skipjack/logs/%x.%j.out
-# Skipjack copy of rockfish/run_app.slurm (DRAFT 2026-11-13, not yet run on Skipjack): account = the PI's username (default
+# Skipjack copy of rockfish/run_app.slurm (not yet run on Skipjack): account = the PI's username (default
 # allocation; override with SBATCH_ACCOUNT=<account>), partition med (CPU batch, 72 h, 4 GB per core), no --qos (the account sets it).
 # The dashboard (Shiny) on a compute node, to check the pages from the laptop through an ssh tunnel:
 #   sbatch skipjack/run_app.slurm              the node and port are printed in skipjack/logs/bd_app.<job>.out

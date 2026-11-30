@@ -7,7 +7,7 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
 #SBATCH --output=skipjack/logs/%x.%A_%a.out
-# Skipjack copy of rockfish/oc_ps_sam.slurm (DRAFT 2026-11-13, not yet run on Skipjack): account = the PI's username (default
+# Skipjack copy of rockfish/oc_ps_sam.slurm (not yet run on Skipjack): account = the PI's username (default
 # allocation; override with SBATCH_ACCOUNT=<account>), partition med (CPU batch, 72 h, 4 GB per core), no --qos (the account sets it).
 # PS_SAM operating characteristics: one array task = one cell of scripts/run_oc_ps_sam.py (index = SLURM_ARRAY_TASK_ID,
 # 0-based; `.venv/bin/python scripts/run_oc_ps_sam.py cells` lists them). Each task writes OUT_DIR/<cell>.oc.json and

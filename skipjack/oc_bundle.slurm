@@ -7,7 +7,7 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
 #SBATCH --output=skipjack/logs/%x.%A_%a.out
-# Skipjack copy of rockfish/oc_bundle.slurm (DRAFT 2026-11-13, not yet run on Skipjack): account = the PI's username (default
+# Skipjack copy of rockfish/oc_bundle.slurm (not yet run on Skipjack): account = the PI's username (default
 # allocation; override with SBATCH_ACCOUNT=<account>), partition med (CPU batch, 72 h, 4 GB per core), no --qos (the account sets it).
 # One array task = PER_TASK consecutive scenarios of a spec bundle (SPECS: one spec per line, written by
 # scripts/make_oc_grid_continuous.py) through engines/exec/simulate.R. The results stay on the node until the task ends

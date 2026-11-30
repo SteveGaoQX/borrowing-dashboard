@@ -7,7 +7,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --output=skipjack/logs/%x.%j.out
-# Skipjack copy of rockfish/run_envelope.slurm (DRAFT 2026-11-13, not yet run on Skipjack): account = the PI's username (default
+# Skipjack copy of rockfish/run_envelope.slurm (not yet run on Skipjack): account = the PI's username (default
 # allocation; override with SBATCH_ACCOUNT=<account>), partition med (CPU batch, 72 h, 4 GB per core), no --qos (the account sets it).
 # Runs one configuration envelope. The remote runner submits it from the checkout root:
 #   cd <project> && sbatch --export=ALL,JOB_DIR=<dir> skipjack/run_envelope.slurm

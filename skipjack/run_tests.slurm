@@ -7,7 +7,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --output=skipjack/logs/%x.%j.out
-# Skipjack copy of rockfish/run_tests.slurm (DRAFT 2026-11-13, not yet run on Skipjack): account = the PI's username (default
+# Skipjack copy of rockfish/run_tests.slurm (tested on Skipjack 2026-11-29): account = the PI's username (default
 # allocation; override with SBATCH_ACCOUNT=<account>), partition med (CPU batch, 72 h, 4 GB per core), no --qos (the account sets it).
 # Engine self-test + full testthat suite on the cluster, with Stan enabled (rstan compiles, psborrow2 via CmdStan), then
 # the Python suite (schemas, register, gates, runner -> R engines end to end) from the project .venv.
