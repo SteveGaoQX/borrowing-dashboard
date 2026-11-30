@@ -616,13 +616,39 @@ def test_survival_check_does_not_depend_on_the_time_unit():
     assert "hardly" not in years["notes"][0] and years["notes"][0].endswith("would look worse.")
     assert years["headline"].startswith("The historical controls did better than yours: RMST 0.00") and "0.0 years" not in years["headline"]
 
+    def close(scale):                                   # RMSTs 9.063 and 9.105 days apart by 0.4% of t*: about the same
+        x = json.loads(json.dumps(ds))
+        x["endpoint"].update(time_breaks=[0, 10 * scale])
+        for arm in ("treatment", "control"):
+            x["current"][arm].update(n=100, events=10, interval_events=[10], interval_exposure=[500 * scale], max_followup=10 * scale)
+        x["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 100, "interval_events": [10],
+                            "interval_exposure": [525 * scale]}]
+        return S.outcome_check(x)
+    for scale in (1, 24, 1 / 365.25):
+        o = close(scale)
+        assert o["better"] is None and "about the same" in o["headline"] and o["notes"][0].startswith("Full pooling would hardly change")
+
 
 def test_outcome_check_huge_sd_and_tiny_exposure():
     ds, _ = _ds("rbest_crohn")
     big = json.loads(json.dumps(ds)); big["current"]["control"]["sd"] = 1e155
     ob = S.outcome_check(big)
     assert ob is not None and math.isfinite(ob["se"]) and ob["lower"] < 0 < ob["upper"]
-    assert S.pwe_hazard_ratio([1], [1], [1], [1e-310]) is not None
+    hist = json.loads(json.dumps(ds))                   # a huge historical sd: the comparison stays, with a huge interval
+    hist["current"] = {"treatment": {"n": 10, "mean": 0, "sd": 1}, "control": {"n": 10, "mean": 0, "sd": 1}}
+    hist["historical"] = [{"study_id": "H", "arm": "control", "n": 10, "mean": 1, "sd": 1e155}]
+    oh = S.outcome_check(hist)
+    assert oh["difference"] == pytest.approx(1) and oh["se"] == pytest.approx(1e155 / math.sqrt(10), rel=1e-9)
+    for args in (([1], [1], [1], [1e-310]), ([1], [1e-310], [1], [1])):      # either group with a tiny exposure
+        assert S.pwe_hazard_ratio(*args) is not None
+    sv, _ = _ds("synthetic_survival_v1")
+    tiny = json.loads(json.dumps(sv))
+    tiny["endpoint"]["time_breaks"] = [0, 1]
+    for arm in ("treatment", "control"):
+        tiny["current"][arm].update(n=1, events=1, interval_events=[1], interval_exposure=[1], max_followup=1)
+    tiny["historical"] = [{"study_id": "H", "arm": "control", "format": "interval_summary", "n": 1, "interval_events": [1],
+                           "interval_exposure": [1e-310]}]
+    assert S.outcome_check(tiny)["tiles"][2]["value"] == "∞"
 
 
 def test_pwe_hazard_ratio_wide_interval_does_not_overflow():

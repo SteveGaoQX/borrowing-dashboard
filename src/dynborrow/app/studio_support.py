@@ -287,12 +287,13 @@ def _hist_binary(dataset: dict) -> tuple[list[float], list[float]]:
 
 def _hist_normal(dataset: dict) -> tuple[float, float] | None:
     """Precision-weighted pooled historical mean and its standard error (arm sds treated as known, as the engines do)."""
-    rows = [(h["mean"], h["sd"] * h["sd"] / h["n"]) for h in dataset.get("historical") or []
+    # weights 1 / se^2 from 1 / se = sqrt(n) / sd: squaring a huge sd itself would overflow
+    rows = [(h["mean"], (math.sqrt(h["n"]) / h["sd"]) ** 2) for h in dataset.get("historical") or []
             if h.get("mean") is not None and h.get("sd") and h.get("n")]
-    if not rows or not all(math.isfinite(v) and v > 0 for _, v in rows):
+    if not rows or not all(math.isfinite(w) and w > 0 for _, w in rows):
         return None
-    prec = sum(1 / v for _, v in rows)
-    out = sum(m / v for m, v in rows) / prec, math.sqrt(1 / prec)
+    prec = sum(w for _, w in rows)
+    out = sum(m * w for m, w in rows) / prec, 1 / math.sqrt(prec)
     return out if all(math.isfinite(x) for x in out) else None
 
 
@@ -1170,6 +1171,7 @@ def results_header(rows: list[dict], verdict_rows: list[dict], results: list[dic
 Z95 = 1.959963984540054
 SMD_FLAG, SMD_MARK = SMD_NEGLIGIBLE, SMD_SUBSTANTIAL     # |SMD| worth a look (0.1), and substantial (0.25)
 VR_LOW, VR_HIGH = 0.5, 2.0       # variance ratios outside this range: the spreads differ (Rubin 2001; Austin 2009)
+SAME_RMST = 0.005                # RMSTs closer than half a percent of t* count as about the same (any time unit)
 
 
 def wilson(x: float, n: float, z: float = Z95) -> tuple[float, float]:
@@ -1209,10 +1211,9 @@ def pwe_hazard_ratio(events_h: list, exposure_h: list, events_c: list, exposure_
     b = (math.log(dh_sum) - math.log(sum(r[1] for r in rows))) - (math.log(dc_sum) - math.log(sum(r[3] for r in rows)))
 
     def score_info(beta):
-        psi = math.exp(beta)
         u, i = dh_sum, 0.0
         for dh, th, dc, tc in rows:
-            q = psi * th / (psi * th + tc)
+            q = _logistic(beta + math.log(th) - math.log(tc))     # psi T_h / (psi T_h + T_c), without overflow
             u -= (dh + dc) * q
             i += (dh + dc) * q * (1 - q)
         return u, i
@@ -1226,13 +1227,17 @@ def pwe_hazard_ratio(events_h: list, exposure_h: list, events_c: list, exposure_
         if abs(step) < 1e-12:
             break
     u, i = score_info(b)
-    if i <= 0 or not math.isfinite(b):
+    if i <= 0 or not math.isfinite(b) or not math.isfinite(i):
         return None
     se = 1 / math.sqrt(i)
 
     def exp(x):                   # a very wide interval ends at infinity instead of overflowing
         return math.exp(x) if x < 700 else math.inf
     return exp(b), exp(b - z * se), exp(b + z * se)
+
+
+def _ratio(x: float) -> str:
+    return "∞" if math.isinf(x) else f"{x:.2f}"
 
 
 def _pct(p: float) -> str:
@@ -1404,23 +1409,22 @@ def outcome_check(dataset: dict) -> dict | None:
         if hr is None:
             tiles.append({"label": "Hazard ratio, historical / yours", "value": "—", "sub": "no events in one group", "tone": "plain"})
         else:
-            tiles.append({"label": "Hazard ratio, historical / yours", "value": f"{hr[0]:.2f}",
-                          "sub": f"95% CI {hr[1]:.2f} to {'∞' if math.isinf(hr[2]) else f'{hr[2]:.2f}'} · on the model's time intervals",
-                          "tone": "plain"})
+            tiles.append({"label": "Hazard ratio, historical / yours", "value": _ratio(hr[0]),
+                          "sub": f"95% CI {_ratio(hr[1])} to {_ratio(hr[2])} · on the model's time intervals", "tone": "plain"})
         out.update(events_control=e_c, events_history=e_h, breaks=breaks, t_star=t_star, rmst_control=rm_c, rmst_history=rm_h,
                    rmst_full_pooling=rm_pool, hazard_ratio=hr[0] if hr else None, lower=hr[1] if hr else None,
                    upper=hr[2] if hr else None)
         if rm_c is not None and rm_h is not None:
             d = rm_h - rm_c
-            same = round(d, dec) == 0                    # the comparison and the text use the same precision
+            same = abs(d) < SAME_RMST * t_star            # unit-free; the shown precision resolves anything larger
             hist_better = (d > 0) == hib
             headline = (f"The historical controls had about the same RMST as yours ({tm(rm_c)})." if same else
                         f"The historical controls did {'better' if hist_better else 'worse'} than yours: RMST {tm(abs(d))} "
                         f"{'longer' if d > 0 else 'shorter'}.")
-            if not same and hr is not None and abs(math.log(hr[0])) > 1e-12 and (hr[0] < 1) != (d > 0):
+            if not same and hr is not None and abs(hr[0] - 1) > 1e-12 and (hr[0] < 1) != (d > 0):
                 notes.append("The hazards cross: the hazard ratio and the RMST point different ways.")
         elif hr is not None:
-            same = abs(math.log(hr[0])) < 1e-12
+            same = abs(hr[0] - 1) < 1e-12
             hist_better = (hr[0] < 1) == hib       # a lower hazard is better when a longer time to the event is better
             headline = ("The historical controls had the same hazard as yours." if same else
                         f"The historical controls did {'better' if hist_better else 'worse'} than yours: hazard ratio {hr[0]:.2f}.")
@@ -1430,7 +1434,7 @@ def outcome_check(dataset: dict) -> dict | None:
         out["better"] = None if same else ("historical" if hist_better else "yours")
         # full pooling only: with hazards that differ by interval, partial borrowing can move the RMST the other way
         if rm_c is not None and rm_pool is not None:
-            if round(rm_pool - rm_c, dec) == 0:
+            if abs(rm_pool - rm_c) < SAME_RMST * t_star:
                 notes.insert(0, f"Full pooling would hardly change your control RMST ({tm(rm_c)}).")
             else:
                 up = rm_pool > rm_c
