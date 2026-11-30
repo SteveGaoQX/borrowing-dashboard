@@ -275,11 +275,6 @@ details.checks[open] .ck-more{visibility:hidden}
 .ck-items{margin:4px 0 0;padding-left:18px;color:var(--ink2);font-size:.82rem}
 .ck-links .linkbtn{padding:2px 0;margin-right:12px}
 .scorecard{padding-top:8px;container-type:inline-size}
-@container (max-width: 880px){   /* a narrow card (the assistant open, a small window): each row in three lines */
-  .sc-head{display:none}
-  .sc-grid{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"role name tag" "bar bar bar" "est ev ess";row-gap:6px}
-  .sc-est{flex-direction:row;gap:6px;align-items:baseline}
-}
 .sc-grid{display:grid;grid-template-columns:96px minmax(110px,1.2fr) minmax(120px,1.8fr) 150px 70px 128px 104px;grid-template-areas:"role name bar est ev tag ess";gap:10px;align-items:center}
 .sc-grid>:nth-child(1){grid-area:role} .sc-grid>:nth-child(2){grid-area:name} .sc-grid>:nth-child(3){grid-area:bar}
 .sc-grid>:nth-child(4){grid-area:est} .sc-grid>:nth-child(5){grid-area:ev} .sc-grid>:nth-child(6){grid-area:tag} .sc-grid>:nth-child(7){grid-area:ess}
@@ -316,6 +311,11 @@ details.checks[open] .ck-more{visibility:hidden}
 .rhead{display:flex;align-items:center;gap:10px}
 .keep-case{text-transform:none;letter-spacing:0}
 .rcall{font-variant-ligatures:none;font-feature-settings:'liga' 0,'calt' 0;font-family:var(--mono);font-size:.74rem;background:#0F172A;color:#E2E8F0;border-radius:8px;padding:10px 12px;margin:4px 0;white-space:pre-wrap;word-break:break-word}
+@container (max-width: 880px){   /* a narrow card (the assistant open, a small window): each row in three lines */
+  .sc-head{display:none}
+  .sc-grid{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"role name tag" "bar bar bar" "est ev ess";row-gap:6px}
+  .sc-est{flex-direction:row;gap:6px;align-items:baseline}
+}
 .dec-list{list-style:none;padding:0;margin:14px 0 0;border-top:1px solid var(--line2)}
 .dec-list li{padding:8px 0;border-bottom:1px solid var(--line2);font-size:.86rem}
 .dec-list .dev{color:var(--warn);font-weight:600}

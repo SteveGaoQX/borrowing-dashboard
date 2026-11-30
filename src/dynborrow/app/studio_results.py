@@ -231,7 +231,7 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
                              f"(prior-predictive p {p:.3f}).")
         add("control_outcome", "Info", f"{outcome['headline']} {t['label']}: {t['value']}, {t['sub']}.", items, link="data")
     # 3. balance after adjustment and 4. overlap (the PS methods' own diagnostics and limits)
-    bal_items, bal_fail, ov_items, ov_attn, adj = [], False, [], False, 0
+    bal_items, bal_fail, bal_attn, ov_items, ov_attn, adj = [], False, False, [], False, 0
     for r in base:
         result = res.get(r["config_id"]) or {}
         ps = (result.get("borrowing") or {}).get("ps_diagnostics")
@@ -242,9 +242,15 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         thr = ps.get("thresholds") or {}
         limit = thr.get("abs_smd", 0.1)
         after = [(abs(x[k]), x.get("covariate"), k) for x in (ps.get("smd") or {}).get("rows", [])
-                 for k in ("after_weighting", "within_strata") if isinstance(x.get(k), (int, float))]
+                 for k in ("after_weighting", "within_strata")
+                 if isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool) and not math.isnan(x[k])]
         worst = max(after, default=None)
-        if worst and worst[0] > limit:
+        if worst is None:          # no balance after the adjustment reported: not a pass
+            bal_items.append(f"{name}: the engine reported no balance after the adjustment.")
+            row_notes[r["config_id"]].append("Balance after adjustment: the engine reported no numbers.")
+            attention[r["config_id"]].append("balance")
+            bal_attn = True
+        elif worst[0] > limit:
             where = "after weighting" if worst[2] == "after_weighting" else "within the strata"
             bal_items.append(f"{name}: {worst[1]} still differs {where} (|SMD| {worst[0]:.2f}; limit {limit:g}).")
             row_notes[r["config_id"]].append(f"Balance after adjustment failed: {worst[1]} still differs {where} "
@@ -280,9 +286,9 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         add("balance", "Not applicable", "No covariate-adjusted method in this run.")
         add("overlap", "Not applicable", "No covariate-adjusted method in this run.")
     else:
-        add("balance", "Fail" if bal_fail else "Pass",
-            " ".join(i for i in bal_items if "still differs" in i) if bal_fail else "Every adjusted method within the limit.",
-            bal_items)
+        add("balance", "Fail" if bal_fail else ("Attention" if bal_attn else "Pass"),
+            " ".join(i for i in bal_items if "still differs" in i or "reported no" in i) if (bal_fail or bal_attn)
+            else "Every adjusted method within the limit.", bal_items)
         add("overlap", "Attention" if ov_attn else "Pass",
             " ".join(i for i in ov_items if "within the engine" not in i) if ov_attn else "Every adjusted method within the limits.",
             ov_items)

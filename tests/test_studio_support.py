@@ -969,3 +969,13 @@ def test_sensitivity_line_counts_failed_analyses_and_undefined_covariates_are_no
     cfg = next(c for c in plan["configurations"] if c["config_id"] == "sam")
     path = SR.save_approval(tmp_path, SR.rule_record(cfg, plan, 0.025, "tester", R))
     assert path.parent.name == "approvals" and json.loads(path.read_text())["primary"]["config_id"] == "sam"
+
+
+def test_missing_balance_numbers_are_not_a_pass():
+    ps = {"thresholds": {"abs_smd": 0.1}, "smd": {"rows": [{"covariate": "x", "after_weighting": None},
+                                                           {"covariate": "y", "after_weighting": float("nan")}]}}
+    res = [{"config_id": "p", "method_id": "PS_SAM", "status": "ok", "borrowing": {"ps_diagnostics": ps}, "estimates": {}}]
+    out = SR.run_checks(None, None, [{"config_id": "p", "method_id": "PS_SAM", "status": "ok"}], res)
+    st = {c["key"]: c for c in out["checks"]}
+    assert st["balance"]["status"] == "Attention" and "reported no balance" in st["balance"]["line"]
+    assert out["attention"]["p"] == ["balance"] and "p" not in out["failed"]
