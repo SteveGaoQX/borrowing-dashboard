@@ -90,14 +90,25 @@ if has cmdstan; then
   V="${CMDSTAN_VERSION:-2.40.0}"; D="$CMDSTAN_DIR/cmdstan-$V"
   echo "== CmdStan $V in $D"
   if [ ! -x "$D/bin/stanc" ]; then
-    [ -d "$D" ] || (cd "$CMDSTAN_DIR" && curl -fsSL "https://github.com/stan-dev/cmdstan/releases/download/v$V/cmdstan-$V.tar.gz" | tar -xz) \
-      || step_fail "cmdstan (download)"
-    if [ -d "$D" ]; then
-      # The conda env's compiler, the same one R uses (Makeconf), so rstan and CmdStan models are built alike.
-      # TBB_CXX_TYPE: Stan's bundled TBB recognises only compilers named gcc or clang (Skipjack, 2026-11-29: "Need to set
-      # TBB_CXX_TYPE for non-standard compiler"); conda's x86_64-conda-linux-gnu-c++ is GCC 15.1.
-      printf 'CC=%s\nCXX=%s\nTBB_CXX_TYPE=gcc\nCXXFLAGS += -Wno-deprecated-declarations\n' \
-        "$SKJ_ENV/bin/x86_64-conda-linux-gnu-cc" "$SKJ_ENV/bin/x86_64-conda-linux-gnu-c++" > "$D/make/local"
+    # Download and extract into a temporary folder and move it into place only when complete (marker .extracted), so an
+    # interrupted download is fetched again on the next run instead of being built half-extracted.
+    if [ ! -f "$D/.extracted" ]; then
+      rm -rf "$D" "$D.part" && mkdir -p "$D.part" \
+        && curl -fsSL "https://github.com/stan-dev/cmdstan/releases/download/v$V/cmdstan-$V.tar.gz" | tar -xz -C "$D.part" \
+        && mv "$D.part/cmdstan-$V" "$D" && rm -rf "$D.part" && touch "$D/.extracted" \
+        || { rm -rf "$D.part"; step_fail "cmdstan (download)"; }
+    fi
+    if [ -f "$D/.extracted" ]; then
+      if [ "${DYNBORROW_R:-}" = conda ]; then
+        # The conda env's compiler, the same one R uses (Makeconf), so rstan and CmdStan models are built alike.
+        # TBB_CXX_TYPE: Stan's bundled TBB recognises only compilers named gcc or clang (Skipjack, 2026-11-29: "Need to set
+        # TBB_CXX_TYPE for non-standard compiler"); conda's x86_64-conda-linux-gnu-c++ is GCC 15.1.
+        printf 'CC=%s\nCXX=%s\nTBB_CXX_TYPE=gcc\nCXXFLAGS += -Wno-deprecated-declarations\n' \
+          "$SKJ_ENV/bin/x86_64-conda-linux-gnu-cc" "$SKJ_ENV/bin/x86_64-conda-linux-gnu-c++" > "$D/make/local"
+      else
+        # module mode: the loaded toolchain's gcc / g++ from PATH (names TBB recognises)
+        printf 'CXXFLAGS += -Wno-deprecated-declarations\n' > "$D/make/local"
+      fi
       (cd "$D" && make build -j"$NCPU") || step_fail "cmdstan (make build)"
     fi
   fi
