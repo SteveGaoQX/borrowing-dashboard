@@ -378,6 +378,10 @@ def test_frontier_list_to_certification_bundle(tmp_path, monkeypatch):
     pd.DataFrame(rows + [dict(rows[0], experiment="repeated")]).to_csv(lst, index=False)
     with pytest.raises(SystemExit, match="one screening experiment"):
         run("--map-cache", str(cache), "--force")
+    # a list from the percentage-point scale: its certification set is not built, so it is refused, never certified in SD units
+    pd.DataFrame([dict(r, drift_scale="pp", window=15) for r in rows]).to_csv(lst, index=False)
+    with pytest.raises(SystemExit, match="percentage-point"):
+        run("--map-cache", str(cache), "--force")
     # a robust MAP setting without the screening digest (a list from an older summary, or a run without one MAP cache)
     pd.DataFrame([dict(r, screen_map_priors_digest=None) for r in rows]).to_csv(lst, index=False)
     with pytest.raises(SystemExit, match="do not carry one screening MAP-prior digest"):

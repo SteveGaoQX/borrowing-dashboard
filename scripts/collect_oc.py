@@ -9,7 +9,8 @@ both runs, e.g. the no_borrow reference, must agree in every field but its run t
 Track-S grids (the fair-start benchmark, docs/design/BENCHMARK_TRACK_S_BINARY.md: specs whose design block has track "S")
 get their own columns (track_s_row: bank history, experiment and anchor, drift and effect in SD units, stage and role,
 each configuration's own decision threshold, the extra paired differences as JSON, the mean borrowed patients of the
-current-control posterior, engines/R/80_simulate.R sim_borrowed_patients) and a cost ledger, cost_ledger.csv:
+current-control posterior, engines/R/80_simulate.R sim_borrowed_patients; for the joint grids on the percentage-point
+scale also drift_scale and drift_pp) and a cost ledger, cost_ledger.csv:
 fits and engine seconds per stage x design x n_c x method. When the run kept per-replicate files (REPS_OUT=1 in
 rockfish/oc_bundle.slurm), a Track-S grid also gets reps_scores.csv.gz, replicate-level decision scores kept compact:
 the trial-only analysis's posterior probability in every screening replicate (every member of the trial-only threshold
@@ -184,6 +185,7 @@ def track_s_row(d: dict, r: dict) -> dict:
             "experiment": des.get("experiment"), "design": bank["design"], "history": bank["history_id"], "history_k": bank["k"],
             "anchor_rate": des.get("anchor_rate"), "realized_rate": des.get("realized_rate"), "sd_reference": des.get("sd_reference"),
             "n_control": sc["n_control"], "n_treatment": sc["n_treatment"], "effect_sd": des.get("effect_sd"), "hist_shift_sd": des.get("hist_shift_sd"),
+            "drift_scale": des.get("drift_scale"), "drift_pp": des.get("drift_pp"),
             "true_p_control": sc["p_control"], "true_p_treatment": sc["p_treatment"], "true_rd": d["truth"]["true_effect"],
             "config": r["config_id"], "method": r["method_id"], "rule_probability": r.get("rule_probability", d["truth"]["rule"]["probability"]),
             "reps": r["fitted"], "attempted": r["reps"], "failed": r["failed"], "failure_rate": g("failure_rate"), "warned": g("warned"),

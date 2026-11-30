@@ -288,10 +288,15 @@ JOINT_ZERO_ENDS = {"PP_FIXED": "pp_m0", "NPP": "no_borrow", "RMAP": "rmap_w1", "
 # are the no-borrowing analysis): the joint summaries measure these methods from them, and the frontier certification
 # bundle runs them beside the listed settings and pairs them in the evaluation
 JOINT_OWN_REFERENCES = {"COMMENSURATE": "commensurate_noext", "TEST_THEN_POOL": "ttp_a1"}
+JOINT_METHODS = ("NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM", "DISCOUNT_PRIOR", "COMMENSURATE", "TEST_THEN_POOL")
+# the binary pilot's methods (Steve, 2026-11-29): the anchors (no borrowing with the trial-only threshold family, full
+# pooling) and five borrowing methods; the commensurate and discount priors are left out of the pilot
+PILOT_METHODS = ("NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM", "TEST_THEN_POOL")
 _NUM = r"\d+(?:\.\d+)?"
 _JOINT_IDS = (   # (method, id pattern); fixed ids first. Group names are joint_parameters() keys.
     ("NO_BORROW", re.compile(r"no_borrow")),
     ("NO_BORROW", re.compile(rf"nb_p(?P<threshold>{_NUM})")),
+    ("FULL_POOL", re.compile(r"full_pool")),
     ("PP_FIXED", re.compile(r"pp_m(?P<borrowed_patients>\d+)")),
     ("NPP", re.compile(rf"npp_m(?P<a0_mean>{_NUM})_c(?P<a0_concentration>{_NUM})")),
     ("RMAP", re.compile(r"rmap_w1")),
@@ -304,15 +309,15 @@ _JOINT_IDS = (   # (method, id pattern); fixed ids first. Group names are joint_
     ("TEST_THEN_POOL", re.compile(r"ttp_a1")),
     ("TEST_THEN_POOL", re.compile(rf"ttp_a(?P<alpha_test>{_NUM})_(?P<test>chisq|fisher)")),
 )
-_FIXED_PARAMETERS = {"no_borrow": {"threshold": 0.975}, "rmap_w1": {"tau_scale": RMAP_TAU["scale"], "robust_weight": 1.0},
+_FIXED_PARAMETERS = {"no_borrow": {"threshold": 0.975}, "full_pool": {"a0": 1.0}, "rmap_w1": {"tau_scale": RMAP_TAU["scale"], "robust_weight": 1.0},
                      "discount_amax0": {"alpha_max": 0.0}, "commensurate_noext": {"external": "dropped"}, "ttp_a1": {"alpha_test": 1.0}}
 
 
 def joint_config_ids() -> list:
     """Every configuration id of the joint grids, in a fixed order: no_borrow (the paired reference) first, then the
-    trial-only threshold family R2, then each method's grid and its zero-borrowing end."""
+    trial-only threshold family R2, full pooling (the other anchor), then each method's grid and its zero-borrowing end."""
     g = JOINT_GRID
-    ids = ["no_borrow"] + [f"nb_p{t:g}" for t in R2_THRESHOLDS if t != 0.975]
+    ids = ["no_borrow"] + [f"nb_p{t:g}" for t in R2_THRESHOLDS if t != 0.975] + ["full_pool"]
     ids += [f"pp_m{m}" for m in g["PP_FIXED"]["borrowed_patients"]]
     ids += [f"npp_m{m:g}_c{c:g}" for m in g["NPP"]["a0_mean"] for c in g["NPP"]["a0_concentration"]]
     ids += [f"rmap_t{s:g}_w{w:g}" for s in g["RMAP"]["tau_scale"] for w in g["RMAP"]["robust_weight"]] + ["rmap_w1"]
@@ -340,6 +345,8 @@ def joint_config(config_id: str, design: str) -> dict:
     v = variance_unit_of(design)
     if method == "NO_BORROW":
         return _cfg(config_id, method, {}, None if config_id == "no_borrow" else p["threshold"])
+    if method == "FULL_POOL":
+        return _cfg(config_id, method, {})
     if method == "PP_FIXED":
         return _cfg(config_id, method, {"a0": round(p["borrowed_patients"] / history_total(design), 12)})
     if method == "NPP":
@@ -366,11 +373,27 @@ def joint_config(config_id: str, design: str) -> dict:
     return _cfg(config_id, method, {"alpha_test": p["alpha_test"], "test": p["test"]})
 
 
-def joint_configurations(design: str) -> list:
-    """The joint grids for one history design (the power prior's a0 depends on its total historical size)."""
+def joint_configurations(design: str, methods=None) -> list:
+    """The joint grids for one history design (the power prior's a0 depends on its total historical size); methods: None
+    for every method, or the method ids to keep (joint_methods)."""
     if design not in DESIGNS:
         raise KeyError(f"unknown design {design}")
-    return [joint_config(c, design) for c in joint_config_ids()]
+    keep = None if methods is None else set(methods)
+    return [c for c in (joint_config(i, design) for i in joint_config_ids()) if keep is None or c["method_id"] in keep]
+
+
+def joint_methods(spec: str | None) -> tuple | None:
+    """'all' (or None) = every method, 'pilot' = PILOT_METHODS, or comma-separated method ids; NO_BORROW must stay (its
+    0.975 member is every scenario's paired reference)."""
+    if spec in (None, "", "all"):
+        return None
+    ms = PILOT_METHODS if spec == "pilot" else tuple(dict.fromkeys(m.strip() for m in spec.split(",") if m.strip()))
+    unknown = sorted(set(ms) - set(JOINT_METHODS))
+    if unknown:
+        raise ValueError(f"unknown methods {unknown} (known: {', '.join(JOINT_METHODS)}, or 'pilot' / 'all')")
+    if "NO_BORROW" not in ms:
+        raise ValueError("keep NO_BORROW: no_borrow is the paired reference of every scenario")
+    return ms
 
 
 def resolve_joint_config(config_id: str, design: str) -> dict:
@@ -525,6 +548,44 @@ def spec_seed(stage: str, design: str, k: int) -> int:
     return STREAMS_EXT[stage] + SLOT_STEP_EXT * slot(design, k)
 
 
+# ---- the percentage-point drift scale (joint grids, common-rate family) ---------------------------------------------
+# Steve (2026-11-29): binary drift in percentage points of the control rate, p_c = anchor - d / 100, d = the history's
+# advantage in the good direction (the sign convention above). The effect stays 0.4 SD_REF = 18.33 points, so the drifts
+# are 0.136, 0.273, 0.409, 0.546, 0.818 and 1.091 times it (about 1/8, 1/4, 3/8, 1/2, 3/4 and 1). The pilot's dense grid;
+# the summaries read symmetric windows of it (PP_WINDOWS, in points). The rare-event family keeps its log-odds scale.
+JOINT_PP_DRIFTS = (-20.0, -15.0, -10.0, -7.5, -5.0, -2.5, 0.0, 2.5, 5.0, 7.5, 10.0, 15.0, 20.0)
+PP_WINDOWS = (7.5, 15.0, 20.0)
+EFFECT_PP = 100 * EFFECT_SD * SD_REF
+
+
+def true_rates_pp(design: str, anchor: float, drift_pp: float, effect_sd: float) -> dict:
+    """true_rates on the percentage-point scale: the current control at anchor - drift_pp / 100, the treatment effect_sd
+    SD_REF above it (common-rate family only)."""
+    if family_of(design) != "common":
+        raise ValueError(f"{design}: the percentage-point drift scale is for the common-rate family (the rare-event family drifts on the log-odds scale)")
+    p_c = anchor - drift_pp / 100
+    rates = {"current control": p_c, "current treatment": p_c + effect_sd * SD_REF}
+    rates.update({f"historical population {sid}": p for sid, _, p in DESIGNS[design]["studies"]})
+    return rates
+
+
+def pp_window_status(design: str, history: dict, experiment: str, drifts=JOINT_PP_DRIFTS) -> dict:
+    """The null and the effect at every percentage-point drift checked against the declared domain: the history is
+    unavailable if any is refused (all-or-nothing, as window_status), and is counted, never redrawn."""
+    anchor = anchor_rate(design, history, experiment)
+    refused = []
+    for d in drifts:
+        for e in (0.0, EFFECT_SD):
+            why = refusal(true_rates_pp(design, anchor, d, e), domain_of(design))
+            if why:
+                refused.append({"drift_pp": d, "drift_sd": d / 100 / SD_REF, "effect_sd": e, "reason": why})
+    return {"anchor_rate": round(anchor, 10), "window_available": not refused, "refused": refused}
+
+
+def _tag_pp(d: float) -> str:
+    return f"{d:+05.1f}".replace("+", "p").replace("-", "m")
+
+
 def _tag(x: float) -> str:
     return f"{x:+.4f}".replace("+", "p").replace("-", "m")
 
@@ -574,6 +635,23 @@ def _histories(bank: dict, k: int) -> list:
 
 
 MAP_SETTINGS = ("tau_prior", "n_components", "mcmc", "beta_prior_sd")   # what keys a MAP fit (engines/R/14_engine_rmap.R)
+
+
+def scenario_spec_pp(design: str, history: dict, experiment: str, n_c: int, drift_pp: float, effect_sd: float, stage: str,
+                     role: str, reps: int, configurations: list, paired_references: list | None = None) -> dict:
+    """scenario_spec on the percentage-point scale: p_c = anchor - drift_pp / 100 exactly. hist_shift_sd keeps its meaning
+    (the same drift in SD_REF units); the design block adds drift_scale "pp", drift_pp and effect_pp."""
+    rates = true_rates_pp(design, anchor_rate(design, history, experiment), drift_pp, effect_sd)
+    why = refusal(rates, domain_of(design))
+    if why:
+        raise ValueError(f"{history['history_id']} drift {drift_pp:+g} points, effect {effect_sd:g}: {why}")
+    spec = scenario_spec(design, history, experiment, n_c, drift_pp / 100 / SD_REF, effect_sd, stage, role, reps, configurations, paired_references)
+    spec["scenario_id"] = f"{stage}_{history['history_id']}_{experiment[:4]}_nc{n_c}_eff{effect_sd:.1f}_pp{_tag_pp(drift_pp)}"
+    spec["p_control"], spec["p_treatment"] = round(rates["current control"], 10), round(rates["current treatment"], 10)
+    spec["design"].update({"drift_scale": "pp", "drift_pp": drift_pp, "effect_pp": round(100 * effect_sd * SD_REF, 6),
+                           "note": "drift_pp: the anchor's rate exceeds the true current-control rate by this many percentage points "
+                                   "(positive = history better; negative favours the treatment); hist_shift_sd: the same drift in SD_REF units"})
+    return spec
 
 
 def map_prefit_configs(configs: list) -> list:
@@ -642,6 +720,47 @@ def joint_screening_bundle(banks: dict, k: int, experiment: str, n_controls, rep
                       {"config_set": "joint"})
 
 
+def joint_pp_screening_bundle(banks: dict, k: int, experiment: str, n_controls, reps: int, config_ids=None, methods=None,
+                              drifts=JOINT_PP_DRIFTS) -> tuple:
+    """Screening specs of the joint grids on the percentage-point scale (common-rate family; seed stream 'screen', the
+    calibration bundle's seeds): the null and the effect at every drift, 26 cells per history and n_c with the 13 default
+    drifts, so power is known on both sides. methods: None, or the method ids to keep (joint_methods). Every scenario also
+    pairs each configuration with the own zero ends it holds (ttp_a1, commensurate_noext; simulate.R paired_references),
+    so the summaries' differences against them are paired. A history with any scenario outside the domain is skipped and
+    listed. Returns (specs, refused, prefit_specs)."""
+    keep = None if config_ids is None else set(config_ids)
+    specs, refused, prefit = [], [], []
+    for design, bank in banks.items():
+        if family_of(design) != "common":
+            raise SystemExit(f"{design}: the percentage-point drift scale is for the common-rate family (the rare-event family drifts on the log-odds scale)")
+        configs = [c for c in joint_configurations(design, methods) if keep is None or c["config_id"] in keep]
+        if not configs or configs[0]["config_id"] != "no_borrow":
+            raise SystemExit("keep no_borrow: it is the paired reference of every scenario")
+        refs = [c["config_id"] for c in configs if c["config_id"] in JOINT_OWN_REFERENCES.values()]
+        rmap = map_prefit_configs(configs)
+        ncs = n_control_of(design) if n_controls is None else tuple(n_controls)
+        for h in _histories(bank, k):
+            st = pp_window_status(design, h, experiment, drifts)
+            if not st["window_available"]:
+                refused += [{"history": h["history_id"], "experiment": experiment, "status": "conditional window unavailable"
+                             if experiment == "conditional" else "window unavailable", **r} for r in st["refused"]]
+                continue
+            out = []
+            for n_c in ncs:
+                for d in drifts:
+                    for e, role in ((0.0, "window"), (EFFECT_SD, "power")):
+                        out.append(scenario_spec_pp(design, h, experiment, n_c, d, e, "screen", role, reps, configs, refs or None))
+            if rmap:
+                pf = scenario_spec_pp(design, h, experiment, ncs[0], 0.0, 0.0, "screen", "map_prefit", 1, rmap)
+                pf["scenario_id"] = "prefit_" + pf["scenario_id"]
+                out.append(pf)
+            for x in out:
+                x["design"]["config_set"] = "joint"
+            specs += [x for x in out if x["design"]["role"] != "map_prefit"]
+            prefit += [x for x in out if x["design"]["role"] == "map_prefit"]
+    return specs, refused, prefit
+
+
 def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certify: int, reps_evaluate: int,
                          resolve=None, design_note: dict | None = None) -> tuple:
     """Certification (stream 'certify': the null at every point of G, plus the stress points inside the domain) and
@@ -680,10 +799,14 @@ def certification_bundle(banks: dict, frozen: dict, experiment: str, reps_certif
 COST_LEDGER = Path("examples") / "oc_full" / "track_s_binary_pilot" / "cost_ledger.csv"
 
 
+LEDGER_PROXY = {"FULL_POOL": "PP_FIXED"}   # full pooling runs the power prior's analytic engine at a0 = 1
+
+
 def engine_cost_estimate(specs: list, ledger_rows: list) -> list:
     """Fits and engine hours per method and n_c of a spec bundle, at the engine seconds per 1,000 fits the pilot measured
-    (cost_ledger.csv, screening rows, every design pooled; at an n_c the ledger lacks, its nearest n_c). Engine time only:
-    R start-up, data generation and the MAP prefit are not in it. A method the ledger lacks gets no estimate."""
+    (cost_ledger.csv, screening rows, every design pooled; at an n_c the ledger lacks, its nearest n_c; full pooling at the
+    power prior's rate, the same engine). Engine time only: R start-up, data generation and the MAP prefit are not in it.
+    A method the ledger lacks gets no estimate."""
     led: dict = {}
     for r in ledger_rows:
         if r["stage"] == "screen":
@@ -699,11 +822,12 @@ def engine_cost_estimate(specs: list, ledger_rows: list) -> list:
             fits[(m, int(s["n_control"]))]["specs"] += 1
     out = []
     for (m, n_c), f in sorted(fits.items()):
-        have = sorted(n for mm, n in led if mm == m)
+        lm = LEDGER_PROXY.get(m, m) if not any(mm == m for mm, _ in led) else m
+        have = sorted(n for mm, n in led if mm == lm)
         src = min(have, key=lambda n: (abs(n - n_c), n)) if have else None
-        rate = 1000 * led[(m, src)][0] / led[(m, src)][1] if src is not None else None
+        rate = 1000 * led[(lm, src)][0] / led[(lm, src)][1] if src is not None else None
         out.append({"method": m, "n_control": n_c, "configurations": len(f["configs"]), "specs": f["specs"], "fits": f["fits"],
-                    "seconds_per_1000_fits": round(rate, 2) if rate is not None else None, "ledger_n_control": src,
+                    "seconds_per_1000_fits": round(rate, 2) if rate is not None else None, "ledger_method": lm, "ledger_n_control": src,
                     "engine_hours": round(f["fits"] * rate / 1000 / 3600, 2) if rate is not None else None})
     return out
 

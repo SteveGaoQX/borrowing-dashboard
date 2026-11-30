@@ -340,7 +340,7 @@ def test_ladder_outcomes_are_reported_not_repaired():
 
 def test_joint_configurations_ids_parameters_and_register():
     ids = ts.joint_config_ids()
-    assert ids[0] == "no_borrow" and len(ids) == len(set(ids)) == 221
+    assert ids[0] == "no_borrow" and len(ids) == len(set(ids)) == 222
     reg = MethodRegister()
     cal = ts.configurations_by_id()
     for d in ts.JOINT_DESIGNS + ts.RARE_DESIGNS:
@@ -356,8 +356,9 @@ def test_joint_configurations_ids_parameters_and_register():
     for c in ts.joint_configurations("hetero5"):
         by.setdefault(c["method_id"], []).append(c)
     sizes = {m: len(v) for m, v in by.items()}
-    assert sizes == {"NO_BORROW": 23, "PP_FIXED": 10, "NPP": 20, "RMAP": 29, "SAM": 30, "DISCOUNT_PRIOR": 73, "COMMENSURATE": 19,
-                     "TEST_THEN_POOL": 17}
+    assert sizes == {"NO_BORROW": 23, "FULL_POOL": 1, "PP_FIXED": 10, "NPP": 20, "RMAP": 29, "SAM": 30, "DISCOUNT_PRIOR": 73,
+                     "COMMENSURATE": 19, "TEST_THEN_POOL": 17}
+    assert by["FULL_POOL"][0] == {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {}}
     # power prior: a0 x 300 historical patients = the borrowed patients in the id
     pp = {ts.joint_parameters(c["config_id"])[1]["borrowed_patients"]: c["params"]["a0"] for c in by["PP_FIXED"]}
     assert sorted(pp) == [0, 1, 2, 3, 5, 8, 12, 20, 30, 50] and all(a0 * 300 == pytest.approx(m) for m, a0 in pp.items())
@@ -398,7 +399,7 @@ def test_joint_screening_bundle_grid_script_and_cost(banks, tmp_path, monkeypatc
     jb = {d: banks[d] for d in ts.JOINT_DESIGNS}
     specs, refused, prefit = ts.joint_screening_bundle(jb, 2, "conditional", (20, 50), 500)
     assert len(specs) == 5 * 2 * 2 * (len(ts.WINDOW_DRIFTS) + 1) and refused == [] and len(prefit) == 10
-    assert all(len(s["configurations"]) == 221 and s["configurations"][0]["config_id"] == "no_borrow" for s in specs)
+    assert all(len(s["configurations"]) == 222 and s["configurations"][0]["config_id"] == "no_borrow" for s in specs)
     assert all(s["design"]["config_set"] == "joint" for s in specs + prefit)
     # the same scenarios and seeds as the calibration bundle: identical datasets for a setting both sets hold
     cal, _, cal_prefit = ts.screening_bundle({"homog3": banks["homog3"]}, 2, "conditional", (20, 50), 500)
@@ -418,18 +419,18 @@ def test_joint_screening_bundle_grid_script_and_cost(banks, tmp_path, monkeypatc
     # the grid script: same bundle, a register check, a cost estimate from the pilot's ledger
     grid = _script("make_oc_grid")
     out = tmp_path / "joint"
-    monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--out", str(out)])
+    monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--drift-scale", "sd", "--out", str(out)])
     grid.main()
     assert [json.loads(x) for x in (out / "specs.jsonl").read_text().splitlines()] == json.loads(json.dumps(specs))
     assert len((out / "prefit_specs.jsonl").read_text().splitlines()) == 10 and pd.read_csv(out / "refused.csv").empty
     cost = pd.read_csv(out / "cost_estimate.csv")
-    assert cost.fits.sum() == 200 * 221 * 500 and set(cost.method) == set(ts.JOINT_GRID) | {"NO_BORROW"}
+    assert cost.fits.sum() == 200 * 222 * 500 and set(cost.method) == set(ts.JOINT_GRID) | {"NO_BORROW", "FULL_POOL"}
     led = pd.read_csv(REPO_ROOT / ts.COST_LEDGER)
     led = led[(led.stage == "screen") & (led.method == "COMMENSURATE") & (led.n_control == 50)]
     c50 = cost[(cost.method == "COMMENSURATE") & (cost.n_control == 50)].iloc[0]
     assert c50.seconds_per_1000_fits == pytest.approx(1000 * led.engine_seconds.sum() / led.fits.sum(), abs=0.01)
     assert c50.engine_hours == pytest.approx(c50.fits * c50.seconds_per_1000_fits / 1000 / 3600, abs=0.01)
-    assert "22,100,000 fits" in capsys.readouterr().out
+    assert "22,200,000 fits" in capsys.readouterr().out
     # an n_c the ledger lacks takes its nearest n_c
     far = ts.engine_cost_estimate([dict(specs[0], n_control=100)], led.assign(stage="screen").to_dict("records"))
     assert {r["ledger_n_control"] for r in far if r["method"] == "COMMENSURATE"} == {50}
@@ -510,7 +511,115 @@ def test_rare_event_family(banks, tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--family", "rare", "--out", str(out)])
     grid.main()
     cost = pd.read_csv(out / "cost_estimate.csv")
-    assert cost.fits.sum() == 6 * 2 * 2 * 10 * 221 * 500 and set(cost.n_control) == {50, 100} and set(cost.ledger_n_control) == {50}
+    assert cost.fits.sum() == 6 * 2 * 2 * 10 * 222 * 500 and set(cost.n_control) == {50, 100} and set(cost.ledger_n_control) == {50}
     monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--calibration", "--designs", "homog3r_p10", "--out", str(out)])
     with pytest.raises(SystemExit, match="common-rate family"):
         grid.main()
+
+
+def test_calibration_bundle_is_byte_identical_to_main(tmp_path, monkeypatch):
+    """The one-parameter ladders' screening bundle, written by main b4b223e (--calibration --k 2 --reps 10): its files'
+    SHA-256 digests. Every change on the joint grids must leave this path byte for byte as it was."""
+    import hashlib
+    grid = _script("make_oc_grid")
+    monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--calibration", "--k", "2", "--reps", "10", "--out", str(tmp_path)])
+    grid.main()
+    main_sha = {"specs.jsonl": "9302c897846c637cb6747c32b8e772a335df3c49f9ee3add3eacddada93ac11f",
+                "prefit_specs.jsonl": "51d3c1d1efcabb6f0beb1963d2ef9b36a1bb8a01968cd5a080d2d5b35f4dd995",
+                "index.txt": "66247c05e69e6324127b6d38d80901de16fb617a6acddd0fce842e41ee3aa3c0",
+                "refused.csv": "ac9fc0c47eada07e1894017a7bd2d08be2ac99894e40966740e19053ca9fe6c0"}
+    assert {f: hashlib.sha256((tmp_path / f).read_bytes()).hexdigest() for f in main_sha} == main_sha
+
+
+def test_percentage_point_drift_truth(banks):
+    """p_c = anchor - d / 100 exactly, d = the history's advantage (positive = history better), the effect 0.4 SD_REF above
+    it; hist_shift_sd keeps its meaning (the same drift in SD_REF units)."""
+    assert ts.JOINT_PP_DRIFTS == (-20, -15, -10, -7.5, -5, -2.5, 0, 2.5, 5, 7.5, 10, 15, 20) and ts.PP_WINDOWS == (7.5, 15, 20)
+    assert ts.EFFECT_PP == pytest.approx(18.3303, abs=1e-4)
+    h = banks["hetero5"]["histories"][0]
+    for design, hist, exp in (("homog3", banks["homog3"]["histories"][0], "repeated"), ("hetero5", h, "conditional")):
+        anchor = ts.anchor_rate(design, hist, exp)
+        for d in (-20, -7.5, 0, 2.5, 20):
+            for e in (0.0, ts.EFFECT_SD):
+                sp = ts.scenario_spec_pp(design, hist, exp, 20, d, e, "screen", "power" if e else "window", 10, [ts.joint_config("no_borrow", design)])
+                assert sp["p_control"] == round(anchor - d / 100, 10) and sp["p_treatment"] == round(anchor - d / 100 + e * ts.SD_REF, 10)
+                assert sp["design"]["drift_scale"] == "pp" and sp["design"]["drift_pp"] == d and sp["design"]["hist_shift_sd"] == pytest.approx(d / 100 / ts.SD_REF)
+                assert sp["design"]["effect_pp"] == pytest.approx(100 * e * ts.SD_REF) and list(sp)[0] == "scenario_id"
+    assert ts.scenario_spec_pp("homog3", banks["homog3"]["histories"][0], "repeated", 20, 7.5, 0.0, "screen", "window", 10, [])["scenario_id"] == \
+        "screen_homog3_k01_repe_nc20_eff0.0_ppp07.5"
+    low = {"k": 30, "history_id": "homog3_k30", "seed": 0, "studies": [{"study_id": f"H{i}", "n": 100, "x": 21} for i in (1, 2, 3)]}
+    with pytest.raises(ValueError, match="outside the declared domain"):         # 0.21 - 0.20 = 0.01 < 0.02: refused, never clipped
+        ts.scenario_spec_pp("homog3", low, "conditional", 20, 20, 0.0, "screen", "window", 10, [])
+    st = ts.pp_window_status("homog3", low, "conditional")
+    assert not st["window_available"] and {r["drift_pp"] for r in st["refused"]} == {20.0}
+    with pytest.raises(ValueError, match="log-odds"):
+        ts.true_rates_pp("homog3r_p05", 0.05, 5, 0.0)
+    # every bank history of the common-rate designs, both experiments: no scenario of the grid leaves the domain
+    assert [(d, x["history_id"], e) for d in ts.JOINT_DESIGNS for x in banks[d]["histories"] for e in ts.EXPERIMENTS
+            if not ts.pp_window_status(d, x, e)["window_available"]] == []
+
+
+def test_percentage_point_bundle_power_at_every_drift_and_the_pilot_methods(banks, tmp_path, monkeypatch, capsys):
+    assert ts.joint_methods("pilot") == ts.PILOT_METHODS and ts.joint_methods("all") is None and ts.joint_methods(None) is None
+    assert ts.joint_methods("NO_BORROW,SAM") == ("NO_BORROW", "SAM")
+    for bad, msg in (("SAM", "keep NO_BORROW"), ("NO_BORROW,FOO", "unknown methods")):
+        with pytest.raises(ValueError, match=msg):
+            ts.joint_methods(bad)
+    pilot = ts.joint_configurations("homog5", ts.joint_methods("pilot"))
+    assert {c["method_id"] for c in pilot} == set(ts.PILOT_METHODS) and len(pilot) == 130 and pilot[0]["config_id"] == "no_borrow"
+    assert "full_pool" in {c["config_id"] for c in pilot} and not {"COMMENSURATE", "DISCOUNT_PRIOR"} & {c["method_id"] for c in pilot}
+    reg = MethodRegister()
+    for c in pilot:
+        reg.validate_params(c["method_id"], c["params"])
+    jb = {d: banks[d] for d in ("homog3", "hetero5")}
+    specs, refused, prefit = ts.joint_pp_screening_bundle(jb, 2, "conditional", None, 500, methods=ts.joint_methods("pilot"))
+    assert refused == [] and len(specs) == 2 * 2 * 2 * 26 and len(prefit) == 4 and len({s["scenario_id"] for s in specs}) == len(specs)
+    cells = {}
+    for s in specs:
+        cells.setdefault((s["design"]["bank"]["history_id"], s["n_control"]), set()).add((s["design"]["drift_pp"], s["design"]["effect_sd"]))
+    for got in cells.values():                                                    # the null and the effect at all 13 drifts
+        assert got == {(d, e) for d in ts.JOINT_PP_DRIFTS for e in (0.0, ts.EFFECT_SD)}
+    assert all(s["seed"] == ts.spec_seed("screen", s["design"]["bank"]["design"], s["design"]["bank"]["k"]) for s in specs)
+    assert all(s["paired_references"] == ["ttp_a1"] and [c["config_id"] for c in s["configurations"]] == [c["config_id"] for c in pilot] for s in specs)
+    assert all(s["design"]["config_set"] == "joint" and s["design"]["drift_scale"] == "pp" for s in specs + prefit)
+    # drift 0 is the SD-unit grid's drift 0: the same seed and truth, so the same datasets
+    sd_specs = ts.joint_screening_bundle({"homog3": banks["homog3"]}, 1, "conditional", (20,), 500)[0]
+    z_sd = next(s for s in sd_specs if s["design"]["hist_shift_sd"] == 0 and s["design"]["effect_sd"] == 0)
+    z_pp = next(s for s in specs if s["design"]["bank"]["history_id"] == "homog3_k01" and s["n_control"] == 20 and s["design"]["drift_pp"] == 0
+                and s["design"]["effect_sd"] == 0)
+    assert (z_pp["seed"], z_pp["p_control"], z_pp["p_treatment"], z_pp["historical"]) == (z_sd["seed"], z_sd["p_control"], z_sd["p_treatment"], z_sd["historical"])
+    with pytest.raises(SystemExit, match="log-odds"):
+        ts.joint_pp_screening_bundle({"single1r_p05": banks["single1r_p05"]}, 1, "conditional", None, 10)
+    # the grid script: percentage points are the common family's default; the pilot's counts and its cost
+    grid = _script("make_oc_grid")
+    out = tmp_path / "pilot"
+    monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--methods", "pilot", "--out", str(out)])
+    grid.main()
+    assert len((out / "specs.jsonl").read_text().splitlines()) == 5 * 2 * 2 * 26 and pd.read_csv(out / "refused.csv").empty
+    cost = pd.read_csv(out / "cost_estimate.csv")
+    assert cost.fits.sum() == 520 * 130 * 500 and set(cost.method) == set(ts.PILOT_METHODS)
+    fp = cost[cost.method == "FULL_POOL"]
+    assert set(fp.ledger_method) == {"PP_FIXED"} and (fp.seconds_per_1000_fits == cost[cost.method == "PP_FIXED"].seconds_per_1000_fits.values).all()
+    assert "33,800,000 fits" in capsys.readouterr().out
+    for argv, msg in ((["--family", "rare", "--drift-scale", "pp"], "rare-event"), (["--drift-scale", "logodds"], "common-rate"),
+                      (["--methods", "SAM"], "keep NO_BORROW"), (["--designs", "homog3,single1r_p05"], "one bundle per design family")):
+        monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", *argv, "--out", str(tmp_path / "x")])
+        with pytest.raises(SystemExit, match=msg):
+            grid.main()
+    # the SD-unit grid with the pilot's methods: the same filter
+    monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--joint", "--drift-scale", "sd", "--methods", "pilot", "--designs", "homog3", "--k", "1",
+                                      "--out", str(tmp_path / "sd")])
+    grid.main()
+    sd = [json.loads(x) for x in (tmp_path / "sd" / "specs.jsonl").read_text().splitlines()]
+    assert len(sd) == 20 and all(len(x["configurations"]) == 130 and "drift_scale" not in x["design"] for x in sd)
+
+
+def test_collector_carries_the_drift_scale(banks):
+    collect = _script("collect_oc")
+    h = banks["homog3"]["histories"][0]
+    sp = ts.scenario_spec_pp("homog3", h, "conditional", 20, -7.5, 0.0, "screen", "window", 10, [ts.joint_config("no_borrow", "homog3")])
+    d = {"scenario": {k: v for k, v in sp.items() if k != "configurations"}, "truth": {"true_effect": 0.0, "rule": {"probability": 0.975}},
+         "reference_config": "no_borrow", "results": [{"config_id": "no_borrow", "method_id": "NO_BORROW", "reps": 10, "fitted": 10, "failed": 0,
+                                                       "rejection_rate": 0.1, "seconds": 0.1}]}
+    row = collect.track_s_row(d, d["results"][0])
+    assert row["drift_scale"] == "pp" and row["drift_pp"] == -7.5 and row["hist_shift_sd"] == pytest.approx(-0.075 / ts.SD_REF)

@@ -385,6 +385,9 @@ def frontier_specs_main(a) -> None:
     need = {"design", "history", "n_control", "method", "config"}
     if front.empty or not need <= set(front.columns):
         raise SystemExit(f"{a.frontier}: no frontier settings, or the columns {sorted(need - set(front.columns))} are missing")
+    if "drift_scale" in front and (front.drift_scale.dropna().astype(str) == "pp").any():
+        raise SystemExit(f"{a.frontier} comes from a joint grid on the percentage-point drift scale: its certification (the acceptance set "
+                         "of drifts in points) is not built yet, and the SD-unit set would certify another window")
     for c, d in front[["config", "design"]].drop_duplicates().itertuples(index=False):
         try:
             ts.resolve_joint_config(c, d)                                # every listed setting is a declared joint setting

@@ -1,6 +1,7 @@
 """benchmark/param_sensitivity/joint_summarize.py: the joint grids' settings, frontier, budget read-offs, borrowed patients
 and half-borrowing drifts, heat maps and the certification list, checked on a small hand-made grid."""
 import importlib.util
+import json
 import math
 import sys
 
@@ -200,3 +201,134 @@ def test_the_list_carries_the_screening_map_priors():
         next(r for r in rows2 if r["method"] == "RMAP").update(change)
         _, _, cert2 = J.summarize_joint(rows2, "toy")
         assert {r["screen_map_priors_digest"] for r in cert2} == {""}
+
+
+# ---- percentage-point scale: left (history worse) and right (history better) reported separately ------------------------
+PPD = (-10.0, -5.0, 0.0, 5.0, 10.0)
+
+
+def _pp_grid():
+    """Rates by drift in points for the null and the effect; borrowed patients by drift; test-then-pool's alpha 0.2 chi-square
+    setting has its paired differences against ttp_a1 (the simulator's paired column), the Fisher one does not."""
+    const = lambda v: {d: v for d in PPD}
+    nb_null, nb_pow = const(0.025), {-10.0: 0.40, -5.0: 0.35, 0.0: 0.30, 5.0: 0.25, 10.0: 0.20}
+    a1_null, a1_pow = const(0.05), const(0.33)
+    spec = {  # config: (method, null, power, borrowed, paired against ttp_a1)
+        "no_borrow": ("NO_BORROW", nb_null, nb_pow, const(0.0), False),
+        "full_pool": ("FULL_POOL", {-10.0: 0.30, -5.0: 0.12, 0.0: 0.03, 5.0: 0.005, 10.0: 0.001}, {-10.0: 0.95, -5.0: 0.85, 0.0: 0.65, 5.0: 0.40, 10.0: 0.15}, const(300.0), False),
+        "pp_m0": ("PP_FIXED", nb_null, nb_pow, const(0.0), False),
+        "pp_m12": ("PP_FIXED", {-10.0: 0.06, -5.0: 0.04, 0.0: 0.025, 5.0: 0.015, 10.0: 0.01}, {-10.0: 0.55, -5.0: 0.45, 0.0: 0.38, 5.0: 0.30, 10.0: 0.17}, const(12.0), False),
+        "sam_d0.2sd_q0.3": ("SAM", {-10.0: 0.03, -5.0: 0.045, 0.0: 0.025, 5.0: 0.02, 10.0: 0.025}, {-10.0: 0.42, -5.0: 0.44, 0.0: 0.40, 5.0: 0.28, 10.0: 0.19},
+                            {-10.0: 2.0, -5.0: 6.0, 0.0: 20.0, 5.0: 12.0, 10.0: 4.0}, False),
+        "ttp_a1": ("TEST_THEN_POOL", a1_null, a1_pow, const(0.0), True),
+        "ttp_a0.2_chisq": ("TEST_THEN_POOL", {-10.0: 0.07, -5.0: 0.09, 0.0: 0.05, 5.0: 0.03, 10.0: 0.04}, {-10.0: 0.50, -5.0: 0.52, 0.0: 0.48, 5.0: 0.30, 10.0: 0.25}, const(150.0), True),
+        "ttp_a0.2_fisher": ("TEST_THEN_POOL", {-10.0: 0.05, -5.0: 0.06, 0.0: 0.05, 5.0: 0.05, 10.0: 0.05}, {-10.0: 0.50, -5.0: 0.50, 0.0: 0.45, 5.0: 0.32, 10.0: 0.30}, const(140.0), False),
+    }
+    rows = []
+    for config, (method, null, pw, bp, paired) in spec.items():
+        for eff, rates, nb, a1 in (("0.0", null, nb_null, a1_null), ("0.4", pw, nb_pow, a1_pow)):
+            for d in PPD:
+                rows.append({"history": "h1", "n_control": "20", "design": "homog3", "experiment": "conditional", "config": config, "method": method,
+                             "effect_sd": eff, "drift_scale": "pp", "drift_pp": str(d), "hist_shift_sd": str(d / 100 / 0.4583),
+                             "rejection_rate": str(rates[d]), "rejection_rate_mc_se": "0.01", "rejection_diff_vs_reference": str(rates[d] - nb[d]),
+                             "rejection_diff_mc_se": "0.005", "reference_config": "no_borrow", "reps": "500",
+                             "mean_borrowed_patients": str(bp[d]), "borrowed_patients_mc_se": "0.1",
+                             "paired": json.dumps([{"reference": "ttp_a1", "rejection_diff": rates[d] - a1[d], "rejection_diff_mc_se": 0.004}]) if paired else ""})
+    return rows
+
+
+def _pp(windows=(5.0, 10.0), **kw):
+    return J.summarize_joint_pp(_pp_grid(), "toy", windows, PPD, **kw)
+
+
+def _at(settings, config, window, method=None):
+    return next(r for r in settings if r["config"] == config and r["window"] == window and (method is None or r["method"] == method))
+
+
+def test_pp_left_and_right_sides_by_hand():
+    settings, budgets, wide, cert = _pp()
+    r = _at(settings, "pp_m12", 10.0)
+    assert r["status"] == "ok" and r["reference"] == "no_borrow" and r["drifts"] == "-10,-5,0,5,10"
+    assert r["left_worst_type1"] == pytest.approx(0.06) and r["left_worst_drift"] == -10.0
+    assert r["left_type1_rise"] == pytest.approx(0.035) and r["left_type1_rise_drift"] == -10.0 and r["left_rise_paired"] is True
+    assert r["power_drift0"] == pytest.approx(0.38) and r["power_gain0"] == pytest.approx(0.08) and r["power_gain0_se"] == pytest.approx(0.005)
+    assert r["right_lowest_power"] == pytest.approx(0.17) and r["right_lowest_power_drift"] == 10.0
+    assert r["right_power_loss"] == pytest.approx(0.03) and r["right_power_loss_drift"] == 10.0 and r["right_loss_paired"] is True
+    w5 = _at(settings, "pp_m12", 5.0)                                               # the narrower window sees only -5 .. +5
+    assert w5["left_worst_type1"] == pytest.approx(0.04) and w5["left_type1_rise"] == pytest.approx(0.015) and w5["left_type1_rise_drift"] == -5.0
+    assert w5["right_lowest_power"] == pytest.approx(0.30) and w5["right_power_loss"] == pytest.approx(-0.05) and w5["right_power_loss_drift"] == 5.0
+    sam = _at(settings, "sam_d0.2sd_q0.3", 10.0)                                    # not monotone: the worst type I sits inside the window
+    assert sam["left_worst_type1"] == pytest.approx(0.045) and sam["left_worst_drift"] == -5.0 and sam["right_power_loss"] == pytest.approx(0.01)
+    assert sam["borrowed_drift0"] == pytest.approx(20.0) and sam["half_borrowing_drift_neg"] == 5.0 and sam["half_borrowing_drift_neg_interp"] == pytest.approx(5 * 10 / 14)
+    assert sam["half_borrowing_drift_pos"] == 10.0 and sam["half_borrowing_drift_pos_interp"] == pytest.approx(6.25)
+    assert _at(settings, "sam_d0.2sd_q0.3", 5.0)["half_borrowing_note_pos"] == "not below half within the window"
+    fp = _at(settings, "full_pool", 10.0)
+    assert fp["method"] == "FULL_POOL" and fp["left_type1_rise"] == pytest.approx(0.275) and fp["right_power_loss"] == pytest.approx(0.05)
+    # test-then-pool against its own never-pool end: paired from the simulator's paired column, or unpaired without it
+    chi = _at(settings, "ttp_a0.2_chisq", 10.0)
+    assert chi["reference"] == "ttp_a1" and chi["left_type1_rise"] == pytest.approx(0.04) and chi["left_rise_paired"] is True
+    assert chi["left_type1_rise_se"] == pytest.approx(0.004) and chi["power_gain0"] == pytest.approx(0.15)
+    assert chi["right_power_loss"] == pytest.approx(0.08) and chi["right_power_loss_drift"] == 10.0 and chi["right_loss_paired"] is True
+    fis = _at(settings, "ttp_a0.2_fisher", 10.0)
+    assert fis["left_type1_rise"] == pytest.approx(0.01) and fis["left_rise_paired"] is False and fis["left_type1_rise_se"] == pytest.approx(math.hypot(0.01, 0.01))
+    assert fis["right_power_loss"] == pytest.approx(0.03) and fis["right_loss_paired"] is False
+    a1 = _at(settings, "ttp_a1", 10.0)
+    assert (a1["left_type1_rise"], a1["left_type1_rise_se"], a1["right_power_loss"], a1["borrowed_drift0_se"]) == (0.0, 0.0, 0.0, 0.0)
+
+
+def test_pp_budgets_primary_side_by_side_with_one_point_extra():
+    _, budgets, wide, _ = _pp()
+    b = {(x["method"], x["window"], x["budget"]): x for x in budgets}
+    assert b[("PP_FIXED", 10.0, 0.025)]["best_config"] == "pp_m0" and b[("PP_FIXED", 10.0, 0.05)]["best_config"] == "pp_m12"
+    five = b[("PP_FIXED", 10.0, 0.05)]                                               # the chosen setting's right-side cost next to it
+    assert five["power_gain0"] == pytest.approx(0.08) and five["right_power_loss"] == pytest.approx(0.03) and five["right_power_loss_drift"] == 10.0
+    assert b[("PP_FIXED", 5.0, 0.025)]["best_config"] == "pp_m12" and b[("PP_FIXED", 5.0, 0.01)]["best_config"] == "pp_m0"
+    assert b[("SAM", 10.0, 0.025)]["best_config"] == "sam_d0.2sd_q0.3" and b[("SAM", 10.0, 0.01)]["best_config"] == "no_borrow"
+    assert {x["primary"] for x in budgets if x["budget"] in (0.025, 0.05)} == {True} and {x["primary"] for x in budgets if x["budget"] == 0.01} == {False}
+    w = next(x for x in wide if x["method"] == "PP_FIXED" and x["window"] == 10.0)
+    keys = list(w)
+    first = lambda prefix: next(i for i, k in enumerate(keys) if k.startswith(prefix))
+    assert first("b2.5_") < first("b5_") < first("extra_b1_")                     # +2.5 and +5 side by side, +1 after them
+    assert w["b2.5_best_config"] == "pp_m0" and w["b5_best_config"] == "pp_m12" and w["b5_right_power_loss"] == pytest.approx(0.03)
+    assert w["extra_b1_best_config"] == "pp_m0" and w["n_settings"] == 2
+
+
+def test_pp_frontier_with_the_right_side_loss_and_the_list():
+    settings, _, _, cert = _pp()
+    front = {(r["method"], r["config"]) for r in settings if r["window"] == 10.0 and r["on_frontier"]}
+    assert ("TEST_THEN_POOL", "ttp_a0.2_fisher") in front and ("TEST_THEN_POOL", "ttp_a0.2_chisq") in front
+    assert {c for m, c in front if m == "PP_FIXED"} == {"pp_m0", "pp_m12"}
+    assert all(r["right_power_loss"] is not None for r in settings if r["on_frontier"])
+    lst = [r for r in cert if r["window"] == 10.0 and r["method"] == "PP_FIXED"]
+    assert [r["config"] for r in lst] == ["pp_m0", "pp_m12"] and {r["drift_scale"] for r in cert} == {"pp"}
+    assert lst[1]["right_power_loss"] == pytest.approx(0.03) and lst[1]["left_worst_type1"] == pytest.approx(0.06)
+    with pytest.raises(ValueError, match="positive"):
+        _pp(windows=(0.0, 10.0))
+    rows = [r for r in _pp_grid() if not (r["config"] == "pp_m12" and r["drift_pp"] == "10.0" and r["effect_sd"] == "0.4")]
+    s2, _, _, _ = J.summarize_joint_pp(rows, "toy", (5.0, 10.0), PPD)
+    assert _at(s2, "pp_m12", 10.0)["status"] == "incomplete" and "the effect at +10 points" in _at(s2, "pp_m12", 10.0)["missing"]
+    assert _at(s2, "pp_m12", 5.0)["status"] == "ok"                                 # the 5-point window does not need it
+
+
+def test_pp_command_line_files_and_heat_maps(tmp_path, monkeypatch, capsys):
+    import csv
+    path = tmp_path / "oc_summary.csv"
+    rows = _pp_grid()
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+    out = tmp_path / "o"
+    monkeypatch.setattr(sys, "argv", ["joint_summarize.py", str(path), "--grid", "toy", "--out", str(out), "--windows", "5,10",
+                                      "--drifts=-10,-5,0,5,10", "--heatmap-windows", "10"])
+    J.main()
+    for f in ("settings", "budgets", "budgets_wide", "frontier", "frontier_points"):
+        assert (out / f"toy_joint_{f}.csv").stat().st_size > 0, f
+    pts = list(csv.DictReader(open(out / "toy_joint_frontier_points.csv")))
+    assert pts and all(p["right_power_loss"] != "" for p in pts)
+    names = {p.name for p in out.glob("heat_*.png")}
+    assert {f"heat_toy_TEST_THEN_POOL_h1_20_w10_{m}.png" for m in ("left_type1", "power", "right_loss")} <= names
+    assert not any("_w5_" in n for n in names) and "percentage points" in capsys.readouterr().out
+    mixed = rows + [dict(rows[0], drift_scale="", drift_pp="", config="nb_p0.95")]
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(mixed)
+    with pytest.raises(SystemExit, match="one drift scale"):
+        J.main()

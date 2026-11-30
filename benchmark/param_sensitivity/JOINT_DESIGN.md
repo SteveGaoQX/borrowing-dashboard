@@ -2,44 +2,65 @@
 
 Every borrowing method's tuning parameters are explored jointly, not one at a time: for each method, history and current
 control size, every combination on a declared grid is simulated, and the summary is the method's empirical frontier of
-worst type I error against power, the power it buys within a type I budget, and how much it borrows and how fast it
-backs off as the history drifts away. Frontier settings are then certified on fresh replicates. The one-parameter
-ladders of `DESIGN.md` and `docs/design/BENCHMARK_TRACK_S_BINARY.md` are unchanged; the joint grids sit beside them.
+worst type I error against power, the power it buys within a type I budget, what it costs when the history is better
+than the current control, and how much it borrows and how fast it backs off as the history drifts away. The
+one-parameter ladders of `DESIGN.md` and `docs/design/BENCHMARK_TRACK_S_BINARY.md` are unchanged; the joint grids sit
+beside them.
+
+Decisions for the binary runs (Steve):
+- drift is set in percentage points of the control rate, not in SD_REF units;
+- the pilot uses a dense grid of drifts; later formal runs use fewer points;
+- the two directions are reported separately: on the left (history worse) the cost is the rise in type I error, on the
+  right (history better) the cost is lost power, and both are reported;
+- windows are symmetric;
+- budgets: +2.5 and +5 points are the primary read-offs, side by side; +1 point is an extra column.
 
 Code: `src/dynborrow/sim/track_s_binary.py` (grids, scenarios, seeds), `scripts/make_oc_grid.py --joint` (screening
 bundle and cost estimate), `engines/R/80_simulate.R` (borrowed patients), `joint_summarize.py` (summaries, heat maps,
-certification list), `scripts/certify_calibration.py frontier-specs` (certification bundle).
+frontier lists), `scripts/certify_calibration.py frontier-specs` (certification bundle).
 
-## Scenarios (common-rate family, the default)
+## Scenarios (common-rate family)
 
 | | |
 |---|---|
 | histories | homog3 (3 x 100 at 0.30), hetero3 (3 x 100 at 0.25 / 0.30 / 0.35), single1 (1 x 300), homog5 (5 x 60 at 0.30), hetero5 (5 x 60 at 0.25 / 0.275 / 0.30 / 0.325 / 0.35); the five-study designs have the three-study designs' 300 patients and range of study rates, so they differ in the number of studies only. Realised histories from the history bank (K = 30 per design); the first k = 2 of each by default |
 | control rate | population pooled rate 0.30 in every design |
-| drift | on the risk scale in units of SD_REF = sqrt(0.30 x 0.70) = 0.458; the window -0.5 .. +0.5 SD in 9 steps of 1/8; positive = the history's rate is higher than the current control's; negative drift makes borrowing favour the treatment |
+| drift | in percentage points of the control rate: p_c = anchor - d / 100 at d = 0, +-2.5, +-5, +-7.5, +-10, +-15, +-20 (13 drifts, the pilot's dense grid); d is the history's advantage in the good direction: positive = the history's rate is higher than the current control's, negative makes borrowing favour the treatment |
+| effect | 0.4 SD_REF = 18.33 points (risk difference 0.183), at every drift |
+| cells | the null and the effect at all 13 drifts: 26 per history and n_c, so power is known on both sides |
 | anchor | the realised pooled rate of the history (conditional experiment, the default) or the population rate (repeated) |
-| effect | 0.4 SD (risk difference 0.183) at drift 0 for power |
 | current trial | n_c = 20 or 50 controls, 2 n_c treated; decision: posterior probability of a positive risk difference > 0.975 (test-then-pool: one-sided 0.025) |
 | replicates | 500 per cell in screening |
-| seeds | the screening stream with the calibration bundle's scenario ids and seeds: a setting that both sets hold gives identical results, and every setting of one history sees the same datasets |
+| seeds | the screening stream with the calibration bundle's seeds: drift 0 is the same scenario, with the same datasets, as in every other grid of that history |
+| domain | every true rate strictly inside (0.02, 0.98); at the realised anchors of all 150 bank histories (both experiments) the grid's control rates run from 0.027 to 0.57 and its treatment rates up to 0.753, so no scenario is refused |
+
+The drifts against the effect (Steve phrased them as about 1/8, 1/4, 3/8, 1/2, 3/4 and 1 effect, 2.3, 4.6, 6.9, 9.2, 13.7
+and 18.3 points, rounded to the grid):
+
+| drift (points) | 2.5 | 5 | 7.5 | 10 | 15 | 20 |
+|---|---|---|---|---|---|---|
+| / effect (18.33) | 0.136 | 0.273 | 0.409 | 0.546 | 0.818 | 1.091 |
+| about | 1/8 | 1/4 | 3/8 | 1/2 | 3/4 | 1 |
+
+`--drift-scale sd` keeps the earlier SD-unit grid (the 9 null drifts -0.5 .. +0.5 SD_REF, that is +-22.9 points in
+steps of 5.7, and the effect at drift 0 only), whose summaries are described below.
 
 ### Rare-event family (`--family rare`)
 
 | | |
 |---|---|
 | histories | single1r (1 x 600), homog3r (3 x 200), hetero3r (3 x 200 at p0 x 0.75 / 1 / 1.25), each at p0 = 0.05 and 0.10: six designs (`single1r_p05` .. `hetero3r_p10`), K = 30 histories each, every window and both stress points available |
-| drift | on the log-odds scale: logit(p_c) = logit(anchor) - drift x ln 4. The drift coordinate keeps its points, so the window -0.5 .. +0.5 is an odds ratio of 2 .. 1/2 between the anchor and the current control (G and the stress points +-0.75 likewise) and every summary, selection and certification step reads it unchanged; the specs record the log-odds drift (`drift_log_odds`) |
-| effect | the risk difference that gives 50% power without borrowing at n_c = 50 (n_t = 100) under the 0.975 rule, by the normal approximation for the one-sided unpooled Wald test: 0.0911 at p0 = 0.05 and 0.1158 at p0 = 0.10 (79% power at n_c = 100 by the same approximation); the same risk difference at every drift |
+| drift | on the log-odds scale: logit(p_c) = logit(anchor) - drift x ln 4. The drift coordinate keeps the SD-unit grid's points, so the window -0.5 .. +0.5 is an odds ratio of 2 .. 1/2 between the anchor and the current control (G and the stress points +-0.75 likewise); the specs record the log-odds drift (`drift_log_odds`) |
+| effect | the risk difference that gives 50% power without borrowing at n_c = 50 (n_t = 100) under the 0.975 rule, by the normal approximation for the one-sided unpooled Wald test: 0.0911 at p0 = 0.05 and 0.1158 at p0 = 0.10 (79% power at n_c = 100 by the same approximation), at drift 0 |
 | units | sd_ref = sqrt(p0 (1 - p0)) (0.218 / 0.300) for the effect (effect_sd = RD / sd_ref: 0.418 / 0.386) and SAM's delta; v = p0 (1 - p0) for the commensurate prior; the power prior's a0 = patients / 600 |
 | domain | every true rate strictly inside (0.005, 0.995): the common family's (0.02, 0.98) would refuse current-control rates of 0.013 that the family is for (an odds ratio of 1/2 from a realised rate of 0.025) |
 | current trial | n_c = 50 or 100, 2 n_c treated |
 
-The common-rate family's constants and functions are unchanged (its bundles are byte-identical); the family is a
-property of each design. At these rates SAMprior clips its alternatives theta_h +- delta to [0.01, 0.99], so the lower
-alternative is clipped for the larger deltas (from 0.2 SD at p0 = 0.05 for most histories, from 0.35 SD at p0 = 0.10),
-and the weight's response to drift is asymmetric there. The robust MAP intercept prior (N(0, 2^2) on the logit scale)
-carries more weight with rare events. The one-parameter ladders (`--calibration`) are set in the common family's units
-and refuse the rare designs.
+The family is a property of each design. At these rates SAMprior clips its alternatives theta_h +- delta to
+[0.01, 0.99], so the lower alternative is clipped for the larger deltas (from 0.2 SD at p0 = 0.05 for most histories,
+from 0.35 SD at p0 = 0.10), and the weight's response to drift is asymmetric there. The robust MAP intercept prior
+(N(0, 2^2) on the logit scale) carries more weight with rare events. The one-parameter ladders (`--calibration`) are set
+in the common family's units and refuse the rare designs; the percentage-point scale is for the common family only.
 
 ## Parameters and what each knob does
 
@@ -49,6 +70,7 @@ how quickly that falls as the drift grows. Some knobs act on both; the table nam
 | Method | Grid | How much at most | How fast it backs off | Zero-borrowing end | Settings |
 |---|---|---|---|---|---|
 | Power prior | a0 = m / 300 with m = 0, 1, 2, 3, 5, 8, 12, 20, 30, 50 borrowed patients | m: exactly m patients' worth | never: a fixed a0 borrows the same at every drift | pp_m0 | 10 |
+| Full pooling | a0 = 1 (the other anchor) | all 300 | never | no_borrow | 1 |
 | NPP | a0 ~ Beta(m c, (1 - m) c); prior mean m = 0.02, 0.05, 0.1, 0.2, 0.5 x concentration c = 2, 10, 50, 250 | m, the prior mean of a0 (about m x 300 patients when c is large) | c: a small c lets the data move a0 (away from 0 when they agree, towards 0 when they conflict); a large c holds a0 near m, close to a fixed power prior | no borrowing (m -> 0) | 20 |
 | Robust MAP | tau ~ HalfNormal(s) on the logit scale, s = 0.125, 0.25, 0.5, 1 x robust weight w = 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9 | w (the MAP part's prior weight is 1 - w), and s: a smaller s gives a narrower MAP prior holding more patients | the posterior weight moves to the vague Beta(1, 1) part as the data conflict: sooner with a larger w, and sooner with a smaller s (a narrower MAP prior accepts a narrower range of rates) | rmap_w1 | 29 |
 | SAM | delta = 0.05, 0.1, 0.2, 0.35, 0.5 SD x prior odds of no conflict q = 0.01, 0.03, 0.1, 0.3, 1, 3; pooled Beta informative part | q: the weight is 1 / (1 + R / q), so q sets the weight at agreement | delta: the weight falls as the observed rate moves about delta / 2 from the historical rate; a small delta also lowers the weight at agreement, so delta is not a monotone borrowing knob | no borrowing (q -> 0) | 30 |
@@ -57,128 +79,145 @@ how quickly that falls as the drift grows. Some knobs act on both; the table nam
 | Test-then-pool | alpha_test = 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8, 0.9 x test = chi-square, Fisher | fixed: all 300 historical controls when it pools | alpha_test: a larger alpha rejects equality more easily and stops pooling at smaller drifts; Fisher's exact test is more conservative than the chi-square test, so it pools up to larger drifts | ttp_a1: never pools (the test is not used, so alpha 1 is run once); the current-only Wald test | 17 |
 | No borrowing | the 0.975 rule and the trial-only threshold family 0.99 .. 0.88 in steps of 0.005 | none | none | no_borrow | 23 |
 
-221 settings per design. The 300 historical patients in the table are the common-rate designs'; the rare-event designs
-have 600 (a0 = m / 600, at most alpha_max x 600, and so on). The robust MAP prior is fitted once per history and tau scale before the array runs
-(`prefit_specs.jsonl` holds one spec per history with one setting per scale; `engines/exec/prefit_map.R`), and every
-scenario of that history uses the same MAP prior. Every setting is checked against the method register's parameter schema
-(`MethodRegister.validate_params`) when the bundle is written and in the tests.
+222 settings per design. The 300 historical patients in the table are the common-rate designs'; the rare-event designs
+have 600 (a0 = m / 600, at most alpha_max x 600, and so on). The robust MAP prior is fitted once per history and tau
+scale before the array runs (`prefit_specs.jsonl` holds one spec per history with one setting per scale;
+`engines/exec/prefit_map.R`), and every scenario of that history uses the same MAP prior. Every setting is checked
+against the method register's parameter schema (`MethodRegister.validate_params`) when the bundle is written and in the
+tests.
 
 Configuration ids name their values and are read back by `joint_parameters()`: `pp_m12`, `npp_m0.1_c50`,
 `rmap_t0.25_w0.2`, `sam_d0.2sd_q0.3`, `discount_a0.5_s0.135_k3`, `commensurate_T10_g0.3`, `ttp_a0.2_fisher`, `nb_p0.95`,
-and the zero ends above. `joint_config(id, design)` rebuilds a setting from its id (the power prior needs the design's
-total historical size).
+`full_pool`, and the zero ends above. `joint_config(id, design)` rebuilds a setting from its id (the power prior needs
+the design's total historical size).
+
+## Pilot scope
+
+`make_oc_grid.py --joint --methods pilot`: no borrowing at 0.975 with the trial-only threshold family (23 settings), full
+pooling (1), the power prior (10), NPP (20), robust MAP (29), SAM (30) and test-then-pool (17): 130 settings. The
+commensurate and discount priors are not in the pilot. Five common-rate designs x 2 histories x n_c 20 and 50 x 26
+cells = 520 specs, 500 replicates each.
 
 ## Metrics (`joint_summarize.py`)
 
-Per method x history x n_c, for every setting:
+On the percentage-point scale (detected from the summary's `drift_scale`), per method x history x n_c x window, for every
+setting. A window is symmetric, +-W points, W = 7.5, 15 and 20 by default (`--windows`); both sides include drift 0.
 
-- **worst type I error**: the largest rejection rate with no effect over the 9 window drifts, and where; **power** at
-  drift 0. Absolute values.
-- **gains over the reference**: the largest same-drift type I increase over the window and the power gain at drift 0. The
-  reference is no borrowing (paired differences and SEs from the simulator), or the method's own zero end when that is
-  another analysis with its own error rates (commensurate_noext, ttp_a1; unpaired, SE from the independent-settings
-  approximation). The other zero ends give the no-borrowing decisions exactly (pp_m0, rmap_w1, discount_amax0) or are the
-  no-borrowing analysis itself (SAM and NPP, which reach it only in the limit, so no_borrow joins their settings as their
-  zero end).
-- **borrowed patients**: per replicate, `p (1 - p) / Var - 1 - (n_c + 2)`, with p and Var the posterior mean and variance
-  of the current control rate. A Beta(a, b) posterior has `p (1 - p) / Var = a + b + 1`, and the no-borrowing posterior
-  Beta(1 + x, 1 + n_c - x) has a + b = n_c + 2, so the value is 0 without borrowing, exactly a0 x the historical size for the power prior
-  and the size of the Beta with the same mean and variance for mixtures and MCMC posteriors (negative when a conflict
-  widens the posterior). Test-then-pool has no posterior; it is read through its Beta-equivalent prior updated with the
-  current data, which gives all or none of the historical patients. The simulator reports the mean and its Monte Carlo SE per cell
-  (`mean_borrowed_patients`); the summary takes it over the reference at the same drift (this removes the commensurate
-  model's own offset: its no-external analysis has a flat logit prior, about 2 patients less than Beta(1, 1)), and a
-  reference against itself is exactly 0 with SE 0. The
-  commensurate value comes from 2,000 MCMC draws per fit, so a single replicate carries a Monte Carlo error of about one
-  or two patients; the cell mean over 500 replicates does not.
-- **half-borrowing drift**: on each side, the smallest |drift| at which the borrowed patients fall below half their
-  drift-0 value, at the simulated drifts and linearly interpolated between them; empty, with the reason, when fewer than
-  0.5 patients are borrowed at drift 0 or the value never halves inside the window.
-- **frontier**: the settings no other complete setting dominates in (worst type I error, power at drift 0): none has a
-  lower or equal worst type I error and a higher or equal power, one of them strictly.
+- **left side** (history worse, d = -W .. 0): the worst type I error and where, and its largest rise over the reference
+  at the same drift.
+- **right side** (history better, d = 0 .. +W): the lowest power and where, and the largest power loss against the
+  reference at the same drift (reference minus setting; negative when the setting gains power everywhere on that side).
+- **power at drift 0** and its gain over the reference.
+- **reference and pairing**: no borrowing, or the method's own zero end when that is another analysis with its own error
+  rates (ttp_a1, commensurate_noext). Differences are paired where the simulator has the pair: against no_borrow by
+  default, and against the own zero ends because the percentage-point bundle lists them as `paired_references`;
+  otherwise the SE is the independent-settings approximation. A setting against itself is 0 with SE 0. The other zero
+  ends give the no-borrowing decisions exactly (pp_m0, rmap_w1, discount_amax0) or are the no-borrowing analysis itself
+  (SAM and NPP, which reach it only in the limit, so no_borrow joins their settings as their zero end).
+- **borrowed patients** at drift 0 and the **half-borrowing drift** on each side (below), in points.
+- **frontier** per window: the settings no other complete setting dominates in (left worst type I error, power at
+  drift 0); every frontier point is listed with its right-side power loss (`_joint_frontier_points.csv`).
 
-Per method x history x n_c:
+Per method x history x n_c x window:
 
-- **budget read-offs**: the largest power gain among all of the method's settings whose largest type I increase over the
-  reference is at most +1, +2.5 or +5 percentage points, with the setting, the cost actually spent and where, and its
-  absolute worst type I error.
-- **heat maps** for the methods with two or more parameters: one PNG of the worst type I error and one of the power at
-  drift 0 (%), rows = the knob for how much at most, columns = the knob for how fast it backs off, the discount prior
-  faceted by its Weibull shape; the title gives the reference's value.
-- **certification list**: up to 8 frontier settings with a worst type I error of at most 0.10 (`--frontier-max`,
-  `--frontier-max-type1`), spread evenly in worst type I error from the lowest to the highest, both ends kept. With
-  `--frontier-max 1` the list keeps, per method, history and n_c, the frontier setting with the highest power at drift
-  0 under the type I limit (on a frontier, also the one with the highest worst type I error under it); a limit below 1
-  is refused. Each row carries the MAP priors the screening run's robust MAP results held (`screen_map_priors_digest`,
-  the digest `scripts/collect_oc.py` records, and `screen_map_cache`), empty when that history's results do not share one.
+- **budget read-offs** on the left side: the largest power gain at drift 0 among all of the method's settings whose
+  left-side type I rise is at most +2.5 and +5 points (the primary read-offs, side by side in
+  `_joint_budgets_wide.csv`), and +1 point as an extra column; each with the chosen setting's right-side power loss and
+  where, its left-side cost and its worst type I error (the long form, one row per budget, is `_joint_budgets.csv`).
+- **heat maps** for the methods with two or more parameters, per window (by default the 15-point window,
+  `--heatmap-windows`): the left worst type I error, the power at drift 0 and the right-side power loss; rows = the knob
+  for how much at most, columns = the knob for how fast it backs off, the discount prior faceted by its Weibull shape.
+- **frontier list**: up to 8 frontier settings per window with a left worst type I error of at most 0.10, spread evenly
+  in it from the lowest to the highest (both ends kept; with `--frontier-max 1` the one with the highest power at drift
+  0), with the screening run's MAP-prior digest (below).
 
-A setting with any cell of the window missing is kept as incomplete and never chosen; the command line declares the 9
-window drifts by default, so a drift missing everywhere is caught. Everything is empirical: restricted
-to the simulated settings and drifts, chosen and reported on the same replicates (so the screening gains are optimistic),
-and the SE of a maximum is the pointwise SE where it occurs.
+**Borrowed patients**: per replicate, `p (1 - p) / Var - 1 - (n_c + 2)`, with p and Var the posterior mean and variance
+of the current control rate. A Beta(a, b) posterior has `p (1 - p) / Var = a + b + 1`, and the no-borrowing posterior
+Beta(1 + x, 1 + n_c - x) has a + b = n_c + 2, so the value is 0 without borrowing, exactly a0 x the historical size for
+the power prior and the size of the Beta with the same mean and variance for mixtures and MCMC posteriors (negative when
+a conflict widens the posterior). Test-then-pool has no posterior; it is read through its Beta-equivalent prior updated
+with the current data, which gives all or none of the historical patients. The simulator reports the mean and its Monte
+Carlo SE per cell (`mean_borrowed_patients`); the summary takes it over the reference at the same drift (this removes
+the commensurate model's own offset: its no-external analysis has a flat logit prior, about 2 patients less than
+Beta(1, 1)), and a reference against itself is exactly 0 with SE 0. The commensurate value comes from 2,000 MCMC draws
+per fit, so a single replicate carries a Monte Carlo error of about one or two patients; the cell mean over 500
+replicates does not. The **half-borrowing drift** is, on each side, the smallest |drift| at which the borrowed patients
+fall below half their drift-0 value, at the simulated drifts and linearly interpolated between them; empty, with the
+reason, when fewer than 0.5 patients are borrowed at drift 0 or the value never halves inside the window.
 
-Outputs: `<grid>_joint_settings.csv` (one row per setting, with the parameters as columns `p_<name>`),
-`<grid>_joint_budgets.csv`, `<grid>_joint_frontier.csv` (the certification list), `heat_<grid>_<method>_<history>_<n_c>_{type1,power}.png`.
+A setting with any cell of a side missing is kept as incomplete for that window and never chosen; the command line
+declares the grid's drifts by default, so a drift missing everywhere is caught. Everything is empirical: restricted to the
+simulated settings and drifts, chosen and reported on the same replicates (so the screening gains are optimistic), and
+the SE of a maximum is the pointwise SE where it occurs.
+
+Outputs: `<grid>_joint_settings.csv` (one row per setting and window, the parameters as columns `p_<name>`),
+`<grid>_joint_budgets.csv`, `<grid>_joint_budgets_wide.csv`, `<grid>_joint_frontier_points.csv`,
+`<grid>_joint_frontier.csv` (the frontier list), `heat_<grid>_<method>_<history>_<n_c>_w<W>_{left_type1,power,right_loss}.png`.
+
+**SD-unit grids** (`--drift-scale sd`, and the rare-event family): one window of +-0.5 (`--window`); the worst type I error
+over its 9 null drifts, the power at drift 0, the largest same-drift type I increase over the reference and the power gain
+at drift 0; budgets at +1 / +2.5 / +5 points of that increase; the frontier on (worst type I error, power at drift 0); heat
+maps of both; outputs as above without the window in the names and without the wide budget table.
 
 ## Certification
 
 `scripts/certify_calibration.py frontier-specs <grid>_joint_frontier.csv --out <job>/specs [--reps 2000] [--eval-reps 2000]
-[--map-cache <map_cache.rds>]` treats the list as the freeze (written before any certification replicate) and builds the
-bundle with the existing `certification_bundle`: the certification seed stream, the null at the 17 points of G (the
-window's drifts and midpoints) and the stress points -0.75 and +0.75 where the domain allows them (only -0.75 at a
-control rate of 0.30); the evaluation stream, the effect
-at the 9 window drifts; 2,000 replicates per point by default. no_borrow runs first in every scenario, and a listed
-method's own zero end that is another analysis (commensurate_noext, ttp_a1) runs beside it and is paired in the
-evaluation. A listed robust MAP setting needs the screening run's MAP cache, so its MAP prior is the screened one: the
-list must carry one screening MAP-prior digest for its robust MAP settings, and before writing any spec the step
-recomputes that digest from the `--map-cache` file (`engines/exec/map_priors.R` lists the file's priors exactly as
-`simulate.R` reports them for a run given the file, fit seeds included) and refuses a file that differs, such as a
-refit of the same histories and settings with another seed, which the engine's cache key does not tell apart.
-`frontier_freeze.json` records the list's checksum, the settings per history and n_c, the experiment, the replicates,
-the MAP cache with its checksum and MAP-prior digest next to the screening run's, and the code commit. The `report` step of `certify_calibration.py` reads the budget-based
-freeze (`frozen.csv`); a report for the frontier bundle is not built yet.
+[--map-cache <map_cache.rds>]` treats a list from an SD-unit grid as the freeze (written before any certification
+replicate) and builds the bundle with the existing `certification_bundle`: the certification seed stream, the null at
+the 17 points of G (the window's drifts and midpoints) and the stress points -0.75 and +0.75 where the domain allows them
+(only -0.75 at a control rate of 0.30); the evaluation stream, the effect at the 9 window drifts; 2,000 replicates per
+point by default. no_borrow runs first in every scenario, and a listed method's own zero end that is another analysis
+(commensurate_noext, ttp_a1) runs beside it and is paired in the evaluation. A listed robust MAP setting needs the
+screening run's MAP cache, so its MAP prior is the screened one: the list must carry one screening MAP-prior digest for
+its robust MAP settings, and before writing any spec the step recomputes that digest from the `--map-cache` file
+(`engines/exec/map_priors.R` lists the file's priors exactly as `simulate.R` reports them for a run given the file, fit
+seeds included) and refuses a file that differs, such as a refit of the same histories and settings with another seed,
+which the engine's cache key does not tell apart. `frontier_freeze.json` records the list's checksum, the settings per
+history and n_c, the experiment, the replicates, the MAP cache with its checksum and MAP-prior digest next to the
+screening run's, and the code commit. The `report` step of `certify_calibration.py` reads the budget-based freeze
+(`frozen.csv`); a report for the frontier bundle is not built yet.
+
+Lists from the percentage-point scale are refused: their certification (the acceptance set of drifts in points, and its
+stress points) is not built yet, and the SD-unit set would certify another window.
 
 ## Cost
 
 Engine seconds per 1,000 fits from the pilot's cost ledger (`examples/oc_full/track_s_binary_pilot/cost_ledger.csv`,
-one core; R start-up and data generation not included). Default screening run: 5 designs x 2 histories x 2 n_c x 10
-scenarios (9 null drifts and the power at drift 0) = 200 specs x 221 settings x 500 replicates = 22,100,000 fits.
+one core; R start-up and data generation not included). Full pooling is priced at the power prior's rate (the same
+analytic engine; the ledger has no full-pooling row).
+
+Pilot (`--joint --methods pilot`): 520 specs x 130 settings x 500 replicates = 33,800,000 fits, about 326 engine-hours,
+plus 40 MAP priors (10 histories x 4 tau scales).
 
 | Method | Settings | Fits | Seconds per 1,000 fits | Engine-hours |
 |---|---|---|---|---|
-| commensurate | 19 | 1,900,000 | 168.4 | 88.9 |
-| discount prior | 73 | 7,300,000 | 30.4 | 61.6 |
-| robust MAP | 29 | 2,900,000 | 49.4 | 39.8 |
-| SAM | 30 | 3,000,000 | 39.8 | 33.1 |
-| NPP | 20 | 2,000,000 | 49.1 | 27.2 |
-| no borrowing (threshold family) | 23 | 2,300,000 | 15.5 | 9.9 |
-| test-then-pool | 17 | 1,700,000 | 15.8 | 7.5 |
-| power prior | 10 | 1,000,000 | 25.3 | 7.0 |
-| total | 221 | 22,100,000 | | 275 |
+| robust MAP | 29 | 7,540,000 | 49.4 | 103.6 |
+| SAM | 30 | 7,800,000 | 39.8 | 86.1 |
+| NPP | 20 | 5,200,000 | 49.1 | 70.9 |
+| no borrowing (threshold family) | 23 | 5,980,000 | 15.5 | 25.8 |
+| test-then-pool | 17 | 4,420,000 | 15.8 | 19.4 |
+| power prior | 10 | 2,600,000 | 25.3 | 18.2 |
+| full pooling | 1 | 260,000 | 25.3 | 1.8 |
+| total | 130 | 33,800,000 | | 326 |
 
-Plus the MAP prefit: 40 MAP priors (10 histories x 4 tau scales), seconds each. `make_oc_grid.py --joint` writes this
-table for any bundle (`cost_estimate.csv`).
+Other runs at 500 replicates: every method on the percentage-point grid, 520 specs x 222 settings = 57,720,000 fits,
+about 717 engine-hours (the commensurate prior alone 231); the SD-unit grid, 200 specs x 222 = 22,200,000 fits, about 276;
+the rare-event family, 240 specs x 222 = 26,640,000 fits, about 335 (its n_c = 100 priced at the ledger's n_c = 50
+rates, since the ledger has no n_c = 100; the commensurate prior took 9% longer at 50 than at 20, so it may cost
+somewhat more). `make_oc_grid.py --joint` writes the per-method table of any bundle (`cost_estimate.csv`).
 
-Rare-event family (`--joint --family rare`): 6 designs x 2 histories x 2 n_c x 10 scenarios = 240 specs x 221 settings x
-500 replicates = 26,520,000 fits, about 334 engine-hours (commensurate 111, discount prior 73, robust MAP 48, SAM 40, NPP
-33, no borrowing 12, test-then-pool 9, power prior 8), plus 48 MAP priors. The ledger has no n_c = 100, so those fits are
-priced at its n_c = 50 rates (the commensurate prior took 9% longer at 50 than at 20, so n_c = 100 may cost somewhat
-more).
-
-Certifying the frontier lists at 2,000 replicates costs at most, with every method listing 8 settings per history and n_c
-(plus no_borrow and the two own zero ends): for the common-rate run, 20 history x n_c x 27 scenarios x 2,000 x 67
-settings = 72,360,000 fits, about 1,000 engine-hours (a listed commensurate setting alone is about 50 of them); for the
-rare-event run, 24 history x n_c x 28 scenarios (both stress points exist there) = 90,048,000 fits, about 1,280. The real
-lists are shorter where a frontier has fewer than 8 points at or below 0.10.
+Certifying the frontier lists of an SD-unit run at 2,000 replicates costs at most, with every method listing 8 settings
+per history and n_c (plus full pooling, no_borrow and the two own zero ends): 20 history x n_c x 27 scenarios x 2,000 x
+68 settings = 73,440,000 fits, about 1,010 engine-hours for the common-rate run, and 24 history x n_c x 28 scenarios =
+91,392,000 fits, about 1,290, for the rare-event run. The real lists are shorter where a frontier has fewer than 8 points
+at or below 0.10.
 
 Run (a job folder J on the cluster; the commands of `docs/design/BENCHMARK_TRACK_S_BINARY.md` section 11 with the joint
 bundle):
 
 ```
-python scripts/make_oc_grid.py --joint --out $J/specs                      # 200 specs, prefit_specs.jsonl, cost_estimate.csv
-                                                                          # (--family rare: 240 specs)
+python scripts/make_oc_grid.py --joint --methods pilot --out $J/specs   # 520 specs, prefit_specs.jsonl, cost_estimate.csv
 Rscript engines/exec/prefit_map.R --specs $J/specs/prefit_specs.jsonl --out $J/map_cache.rds --report $J/map_priors.json
 # array over $J/specs/specs.jsonl with MAP_CACHE=$J/map_cache.rds, then scripts/collect_oc.py <grid> --host local --remote $J
 python benchmark/param_sensitivity/joint_summarize.py examples/oc_full/<grid>/oc_summary.csv --grid <grid> --out <folder>
-python scripts/certify_calibration.py frontier-specs <folder>/<grid>_joint_frontier.csv --out $C/specs --map-cache $J/map_cache.rds
 ```
