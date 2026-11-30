@@ -222,7 +222,8 @@ def test_collector_track_s_rows_and_ledger():
     d = {"scenario": {k: v for k, v in spec.items() if k != "configurations"}, "endpoint": "binary", "history_mode": "fixed",
          "truth": {"true_effect": 0.0, "rule": {"probability": 0.975}}, "reference_config": "no_borrow",
          "results": [{"config_id": "no_borrow", "method_id": "NO_BORROW", "reps": 100, "fitted": 100, "failed": 0, "rejection_rate": 0.03,
-                      "rejection_mc_se": 0.017, "rejection_is": "type_I_error", "seconds": 0.2,
+                      "rejection_mc_se": 0.017, "rejection_is": "type_I_error", "seconds": 0.2, "mean_borrowed_patients": 1e-14,
+                      "borrowed_patients_mc_se": 0.0,
                       "paired_differences": [{"reference": "nb_p0.95", "paired_n": 100, "rejection_diff": -0.02, "rejection_diff_mc_se": 0.01}]},
                      {"config_id": "nb_p0.95", "method_id": "NO_BORROW", "rule_probability": 0.95, "reps": 100, "fitted": 99, "failed": 1,
                       "rejection_rate": 0.05, "rejection_mc_se": 0.02, "rejection_is": "type_I_error", "seconds": 0.3}]}
@@ -230,6 +231,7 @@ def test_collector_track_s_rows_and_ledger():
     assert [r["rule_probability"] for r in rows] == [0.975, 0.95] and rows[0]["history"] == "homog3_k01" and rows[0]["stage"] == "certify"
     assert rows[0]["hist_shift_sd"] == -0.25 and rows[0]["role"] == "acceptance" and rows[1]["attempted"] == 100 and rows[1]["reps"] == 99
     assert json.loads(rows[0]["paired"])[0]["reference"] == "nb_p0.95" and rows[1]["paired"] is None
+    assert rows[0]["mean_borrowed_patients"] == 1e-14 and rows[0]["borrowed_patients_mc_se"] == 0.0 and rows[1]["mean_borrowed_patients"] is None
     assert rows[0]["map_priors_digest"] is None                                   # no MAP priors held
     d2 = dict(d, map_priors=[{"fit_seed": 101, "weight": [1.0], "par1": [30.0], "par2": [70.0]}])
     dig = collect.map_priors_digest(d2)

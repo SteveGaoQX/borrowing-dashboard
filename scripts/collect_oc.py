@@ -8,7 +8,8 @@ Usage: python scripts/collect_oc.py grid_v1 [--remote /scratch4/yxu70/qgao13/bor
 both runs, e.g. the no_borrow reference, must agree in every field but its run time).
 Track-S grids (the fair-start benchmark, docs/design/BENCHMARK_TRACK_S_BINARY.md: specs whose design block has track "S")
 get their own columns (track_s_row: bank history, experiment and anchor, drift and effect in SD units, stage and role,
-each configuration's own decision threshold, the extra paired differences as JSON) and a cost ledger, cost_ledger.csv:
+each configuration's own decision threshold, the extra paired differences as JSON, the mean borrowed patients of the
+current-control posterior, engines/R/80_simulate.R sim_borrowed_patients) and a cost ledger, cost_ledger.csv:
 fits and engine seconds per stage x design x n_c x method. When the run kept per-replicate files (REPS_OUT=1 in
 rockfish/oc_bundle.slurm), a Track-S grid also gets reps_scores.csv.gz, replicate-level decision scores kept compact:
 the trial-only analysis's posterior probability in every screening replicate (every member of the trial-only threshold
@@ -193,6 +194,7 @@ def track_s_row(d: dict, r: dict) -> dict:
             "rmse": g("rmse"), "rmse_mc_se": g("rmse_mc_se"), "width": g("mean_interval_width"), "width_mc_se": g("width_mc_se"),
             "mean_weight": g("mean_weight"), "weight_definition": g("weight_definition"), "mean_post_inf_weight": g("mean_posterior_informative_weight"),
             "mean_prior_ess": g("mean_prior_ess"), "mean_borrowed_fraction": g("mean_borrowed_fraction"),
+            "mean_borrowed_patients": g("mean_borrowed_patients"), "borrowed_patients_mc_se": g("borrowed_patients_mc_se"),
             "rejection_diff_vs_reference": g("rejection_diff_vs_reference"), "rejection_diff_mc_se": g("rejection_diff_mc_se"),
             "mse_diff_vs_reference": g("mse_diff_vs_reference"), "mse_diff_mc_se": g("mse_diff_mc_se"),
             "paired": json.dumps(r["paired_differences"]) if r.get("paired_differences") else None,

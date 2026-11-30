@@ -204,3 +204,36 @@ test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cach
   expect_null(o_red$map_priors)
   expect_null(getOption("borrowengines.map_cache"))                               # the option is restored
 })
+
+test_that("binary borrowed patients: 0 without borrowing, a0 sum n_h for a fixed power prior, all or none for test-then-pool", {
+  sp <- list(scenario_id = "bp", seed = 17, reps = 40, engine_seed_offset = 1000000, history_mode = "fixed",
+             n_treatment = 40, n_control = 20, p_treatment = 0.3, p_control = 0.3,
+             historical = list(list(study_id = "H1", n = 100, x = 30), list(study_id = "H2", n = 50, x = 14)),
+             configurations = list(cfg("nb", "NO_BORROW"), cfg("pp", "PP_FIXED", list(a0 = 0.1)),
+                                   cfg("ttp0", "TEST_THEN_POOL", list(alpha_test = 0)), cfg("ttp1", "TEST_THEN_POOL", list(alpha_test = 1)),
+                                   cfg("sam", "SAM", list(delta = 0.1)), cfg("disc", "DISCOUNT_PRIOR", list(alpha_max = 0.5))),
+             estimand = list(quantities = list("p_control", "p_treatment", "risk_difference"),
+                             treatment_prior = list(dist = "beta", a = 1, b = 1), control_vague_prior = list(dist = "beta", a = 1, b = 1)),
+             execution = list(n_draws = 2000, credible_level = 0.95), rule = list(threshold = 0, probability = 0.975))
+  f <- tempfile(fileext = ".csv")
+  o <- simulate_oc(sp, reps_out = f, verbose = FALSE)
+  r <- setNames(o$results, vapply(o$results, `[[`, "", "config_id"))
+  expect_equal(r$nb$mean_borrowed_patients, 0, tolerance = 1e-8)
+  expect_equal(r$pp$mean_borrowed_patients, 15, tolerance = 1e-8)                 # a0 x 150 historical patients, every replicate
+  expect_equal(r$pp$borrowed_patients_mc_se, 0, tolerance = 1e-6)
+  expect_equal(r$ttp0$mean_borrowed_patients, 150, tolerance = 1e-8)              # alpha 0 always pools: no posterior SD, read
+  expect_equal(r$ttp1$mean_borrowed_patients, 0, tolerance = 1e-8)                # through the effective prior; alpha 1 never pools
+  reps <- utils::read.csv(f)
+  for (id in c("sam", "disc", "nb")) {                                             # the moment identity, replicate by replicate
+    s <- reps[reps$config_id == id, ]
+    expect_equal(s$borrowed, s$ctl * (1 - s$ctl) / s$ctl_sd^2 - 1 - 22, tolerance = 1e-5)
+    expect_equal(r[[id]]$mean_borrowed_patients, mean(s$borrowed), tolerance = 1e-6)
+  }
+  # the discount prior's posterior is Beta(1 + alpha y0 + x, ...): borrowed = alpha x 150 exactly, alpha in [0, 0.5]
+  d <- reps[reps$config_id == "disc", ]
+  expect_true(all(d$borrowed >= -1e-6 & d$borrowed <= 75 + 1e-6))
+  expect_null(r$nb$metric_n)                                                       # defined in every fitted replicate
+  # binary only: a continuous result does not carry it, and its other fields are as before
+  oc <- simulate_oc(sim_cont_spec(list(cfg("nb", "NO_BORROW")), reps = 3), verbose = FALSE)
+  expect_null(oc$results[[1]]$mean_borrowed_patients); expect_null(oc$results[[1]]$borrowed_patients_mc_se)
+})
