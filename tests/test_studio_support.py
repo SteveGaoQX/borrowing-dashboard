@@ -997,3 +997,20 @@ def test_partly_missing_balance_unreadable_record_and_snapshot(tmp_path):
     assert (tmp_path / SR.DECISION_FILE).read_text() == "{not json"                  # left as it was
     a = SR.results_digest([{"config_id": "x", "estimates": {"m": 1}}])
     assert a == SR.results_digest([{"estimates": {"m": 1}, "config_id": "x"}]) and a != SR.results_digest([{"config_id": "x", "estimates": {"m": 2}}])
+
+
+def test_convergence_says_what_was_reported():
+    rmap = {"config_id": "r", "method_id": "RMAP", "status": "ok", "warnings": [], "estimates": {"p_control": {"basis": "mixture_exact"}},
+            "borrowing": {"weight": {"max_rhat": 1.001}}}
+    out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [rmap])
+    cv = next(c for c in out["checks"] if c["key"] == "convergence")
+    assert cv["status"] == "Pass" and "divergent transitions not reported" in cv["items"][0]
+    na = dict(rmap, borrowing={"weight": {"max_rhat": None}})       # the engine wrote NA
+    out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [na])
+    assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"
+    plain = dict(rmap, borrowing={})                                 # an MCMC method that reports nothing
+    out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [plain])
+    assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"
+    dp = {"config_id": "d", "method_id": "DISCOUNT_PRIOR", "status": "ok", "warnings": [], "estimates": {}, "borrowing": {}}
+    out = SR.run_checks(None, None, [{"config_id": "d", "method_id": "DISCOUNT_PRIOR", "status": "ok"}], [dp])
+    assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Not applicable"     # Monte Carlo, no chains

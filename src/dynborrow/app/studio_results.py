@@ -180,9 +180,20 @@ def _walk_numbers(obj, key: str) -> list[float]:
     return out
 
 
+def _has_key(obj, key: str) -> bool:
+    """Whether `key` appears anywhere in a nested result, whatever its value (an engine may report NA)."""
+    if isinstance(obj, dict):
+        return key in obj or any(_has_key(v, key) for v in obj.values())
+    if isinstance(obj, list):
+        return any(_has_key(v, key) for v in obj)
+    return False
+
+
 def _uses_mcmc(result: dict) -> bool:
+    """Sampled by MCMC chains: an MCMC estimate, an R-hat field (even an empty one), or a method that always samples."""
     est = result.get("estimates") or {}
-    return any(isinstance(v, dict) and v.get("basis") == "mcmc" for v in est.values()) or bool(_walk_numbers(result, "max_rhat"))
+    return (any(isinstance(v, dict) and v.get("basis") == "mcmc" for v in est.values()) or _has_key(result, "max_rhat")
+            or result.get("method_id") in MCMC_METHODS)
 
 
 def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results: list[dict], register=None) -> dict:
@@ -302,36 +313,40 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             " ".join(i for i in ov_items if "within the engine" not in i) if ov_attn else "Every adjusted method within the limits.",
             ov_items)
     # 5. sampling convergence (MCMC methods only)
-    cv_items, cv_fail, cv_attn, mcmc = [], False, False, 0
+    cv_items, cv_problems, cv_fail, cv_attn, mcmc = [], [], False, False, 0
     for r in base:
         result = res.get(r["config_id"]) or {}
-        if result.get("status") != "ok" or not _uses_mcmc(result):
+        if result.get("status") != "ok" or not _uses_mcmc(dict(result, method_id=r["method_id"])):
             continue
         mcmc += 1
         name = S.short_name(r["method_id"], register)
         rhat = max(_walk_numbers(result, "max_rhat"), default=None)
         div = sum(_walk_numbers(result, "divergent_transitions"))
+        div_reported = _has_key(result, "divergent_transitions")
         flags = [str(w) for w in result.get("warnings") or [] if any(s in str(w).lower() for s in CONVERGENCE_WORDS)]
         if flags or (rhat is not None and rhat > RHAT_LIMIT) or div > 0:
             what = flags[0] if flags else (f"max R-hat {rhat:.3f} (limit {RHAT_LIMIT})" if rhat is not None and rhat > RHAT_LIMIT
                                            else f"{div:.0f} divergent transitions")
             cv_items.append(f"{name}: {what}.")
+            cv_problems.append(cv_items[-1])
             row_notes[r["config_id"]].append(f"Sampling convergence failed: {what}.")
             failed[r["config_id"]].append("convergence")
             cv_fail = True
         elif rhat is None:
             cv_items.append(f"{name}: samples by MCMC but reported no R-hat.")
+            cv_problems.append(cv_items[-1])
             row_notes[r["config_id"]].append("Sampling convergence: the engine reported no R-hat.")
             attention[r["config_id"]].append("convergence")
             cv_attn = True
         else:
-            cv_items.append(f"{name}: max R-hat {rhat:.3f} (limit {RHAT_LIMIT}), no divergent transitions.")
+            cv_items.append(f"{name}: max R-hat {rhat:.3f} (limit {RHAT_LIMIT})"
+                            + (", no divergent transitions." if div_reported else "; divergent transitions not reported."))
     if not mcmc:
         add("convergence", "Not applicable", "No method in this run samples by MCMC.")
     else:
-        problems = [i for i in cv_items if "no divergent" not in i]
         add("convergence", "Fail" if cv_fail else ("Attention" if cv_attn else "Pass"),
-            " ".join(problems) if (cv_fail or cv_attn) else f"{mcmc} MCMC method{'s' if mcmc != 1 else ''} converged.", cv_items)
+            " ".join(cv_problems) if (cv_fail or cv_attn) else
+            f"{mcmc} MCMC method{'s' if mcmc != 1 else ''} within the R-hat limit.", cv_items)
     # 6. type I error: not run before the comparison page exists
     add("type1", "Not run", TYPE1_LINE)
     checks.sort(key=lambda c: (STATUS_RANK[c["status"]], CHECK_ORDER.index(c["key"])))
@@ -496,7 +511,7 @@ def method_status(compat_row: dict, endpoint: str | None, register=None) -> str:
     return f"Runs in {rt['label']}" + (" (MCMC)" if mc else "")
 
 
-MCMC_METHODS = {"COMMENSURATE", "SURV_EXNEX", "DISCOUNT_PRIOR", "RMAP"}     # sample by MCMC (RMAP: its MAP prior, by gMAP)
+MCMC_METHODS = {"COMMENSURATE", "SURV_EXNEX", "RMAP"}     # sample by MCMC chains (RMAP: its MAP prior, by gMAP)
 
 
 # ---------------------------------------------------------------------------------------------- decision record
