@@ -113,8 +113,8 @@ def test_rows(rows: list[dict], verdicts: list[dict], cut: float | None, level: 
         sentence = f"All {len(judged)} methods reject H₀."
     else:
         sentence = f"{len(yes)} of {len(judged)} methods reject H₀: {_list(yes)}."
-    thresholds = {round(x["threshold"], 10) for x in out if x["threshold"] is not None}
-    shared = thresholds.pop() if len(thresholds) == 1 else None
+    ths = [x["threshold"] for x in out if x["threshold"] is not None]
+    shared = ths[0] if ths and all(math.isclose(t, ths[0], rel_tol=1e-9, abs_tol=0.0) for t in ths) else None
     note = (f"Rejects H₀ in the shaded zone, below {shared:g}: one-sided p, or posterior P({hyp['complement']})."
             if shared is not None else
             f"Each row rejects H₀ below its own mark: one-sided p below {level:g} (frequentist), posterior "
@@ -177,7 +177,7 @@ def control_density(row: dict, result: dict, dataset: dict, plan: dict | None, g
     mix = ((result or {}).get("borrowing") or {}).get("control_prior_mixture") or []
     params = next((c.get("params") or {} for c in (plan or {}).get("configurations", []) if c["config_id"] == row["config_id"]), {})
     target = (row.get("control") or {}).get("point")
-    dens, mean = None, None
+    dens, mean, sd_m = None, None, None
     try:
         if ep == "binary" and cur.get("x") is not None and cur.get("n"):
             x, n = int(cur["x"]), int(cur["n"])
@@ -197,16 +197,22 @@ def control_density(row: dict, result: dict, dataset: dict, plan: dict | None, g
                 w = np.exp(logw - logw.max()); w /= w.sum()
                 A, B = a + a0 * X + x, b + a0 * (N - X) + n - x
                 dens = sum(wi * stats.beta.pdf(grid, Ai, Bi) for wi, Ai, Bi in zip(w, A, B))
-                mean = float(np.sum(w * A / (A + B)))
+                mu = A / (A + B)
+                mean = float(np.sum(w * mu))
+                sd_m = math.sqrt(max(float(np.sum(w * (mu * (1 - mu) / (A + B + 1) + mu ** 2))) - mean ** 2, 0.0))
             elif mix and all("a" in m and "b" in m for m in mix) and not any("plug_in" in str(m.get("component")) for m in mix):
+                mix = [m for m in mix if m.get("weight", 0) > 0]          # a zero-weight component plays no part (Codex)
                 lw = np.array([math.log(m["weight"]) + betaln(m["a"] + x, m["b"] + n - x) - betaln(m["a"], m["b"]) for m in mix])
                 w = np.exp(lw - lw.max()); w /= w.sum()
                 A = np.array([m["a"] + x for m in mix]); B = np.array([m["b"] + n - x for m in mix])
                 dens = sum(wi * stats.beta.pdf(grid, Ai, Bi) for wi, Ai, Bi in zip(w, A, B))
-                mean = float(np.sum(w * A / (A + B)))
+                mu = A / (A + B)
+                mean = float(np.sum(w * mu))
+                sd_m = math.sqrt(max(float(np.sum(w * (mu * (1 - mu) / (A + B + 1) + mu ** 2))) - mean ** 2, 0.0))
             scale = 1.0
         elif ep == "continuous" and cur.get("mean") is not None and cur.get("sd") and cur.get("n"):
             if mix and all("mean" in m and "sd" in m for m in mix) and not any("plug_in" in str(m.get("component")) for m in mix):
+                mix = [m for m in mix if m.get("weight", 0) > 0]
                 ybar, se2 = float(cur["mean"]), float(cur["sd"]) ** 2 / float(cur["n"])
                 lw = np.array([math.log(m["weight"]) + stats.norm.logpdf(ybar, m["mean"], math.sqrt(m["sd"] ** 2 + se2)) for m in mix])
                 w = np.exp(lw - lw.max()); w /= w.sum()
@@ -214,6 +220,7 @@ def control_density(row: dict, result: dict, dataset: dict, plan: dict | None, g
                 mu = np.array([vk * (m["mean"] / m["sd"] ** 2 + ybar / se2) for vk, m in zip(v, mix)])
                 dens = sum(wi * stats.norm.pdf(grid, mk, math.sqrt(vk)) for wi, mk, vk in zip(w, mu, v))
                 mean = float(np.sum(w * mu))
+                sd_m = math.sqrt(max(float(np.sum(w * (v + mu ** 2))) - mean ** 2, 0.0))
             scale = max(abs(float(cur.get("sd") or 1.0)), 1e-9)
         else:
             return None
@@ -223,17 +230,11 @@ def control_density(row: dict, result: dict, dataset: dict, plan: dict | None, g
         return None
     if abs(mean - float(target)) > MEAN_TOL * scale:
         return None          # the mixture is not the posterior the engine reported: show its interval only
-    dens = np.asarray(dens, dtype=float)
-    z = float(np.trapezoid(dens, grid))
     sd_engine = (row.get("control") or {}).get("sd")
-    if z <= 0 or not math.isfinite(z):
-        return None
-    if isinstance(sd_engine, (int, float)) and sd_engine > 0:      # the shape too, not only the mean (Codex)
-        m = float(np.trapezoid(grid * dens, grid)) / z
-        sd = math.sqrt(max(float(np.trapezoid((grid - m) ** 2 * dens, grid)) / z, 0.0))
-        if abs(sd - sd_engine) > 0.05 * sd_engine + 1e-9:
+    if isinstance(sd_engine, (int, float)) and sd_engine > 0 and sd_m is not None:
+        if abs(sd_m - sd_engine) > 0.05 * sd_engine + 1e-9:     # the spread too, from the full mixture, not the plotted range
             return None
-    return dens
+    return np.asarray(dens, dtype=float)
 
 
 def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dict | None, register=None) -> dict[str, Any]:
@@ -365,19 +366,25 @@ def effect_rows(rows: list[dict], dataset: dict, register=None) -> dict[str, Any
 
 # ---------------------------------------------------------------------------------------------- panel 4: to check
 def to_check(chk: dict, rows: list[dict], register=None) -> dict[str, Any]:
-    """Only the checks that failed or ask for a look, each tagged with the methods it concerns or 'Data'."""
+    """Only what failed or asks for a look, each tagged with the methods it concerns (or 'Data'). A check where some methods
+    failed and others only ask for a look gives two items, so a look is never reported as a failure (Codex)."""
     mid_of = {r["config_id"]: r["method_id"] for r in rows}
     items = []
     for c in chk.get("checks") or []:
         if c["status"] not in ("Fail", "Attention"):
             continue
         if c.get("link") == "data":
-            tags = ["Data"]
-        else:
-            cfgs = [cfg for cfg, ks in list((chk.get("failed") or {}).items()) + list((chk.get("attention") or {}).items())
-                    if c["key"] in ks]
-            tags = list(dict.fromkeys(S.short_name(mid_of.get(cfg, cfg), register) for cfg in cfgs)) or ["All methods"]
-        items.append({"key": c["key"], "name": c["name"], "status": c["status"], "tags": tags, "line": c["line"]})
+            items.append({"key": c["key"], "name": c["name"], "status": c["status"], "tags": ["Data"], "line": c["line"]})
+            continue
+        for status, mapping in (("Fail", chk.get("failed") or {}), ("Attention", chk.get("attention") or {})):
+            cfgs = [cfg for cfg, ks in mapping.items() if c["key"] in ks]
+            if not cfgs:
+                continue
+            tags = list(dict.fromkeys(S.short_name(mid_of.get(cfg, cfg), register) for cfg in cfgs))
+            items.append({"key": c["key"], "name": c["name"], "status": status, "tags": tags, "line": c["line"]})
+        if not any(i["key"] == c["key"] for i in items):
+            items.append({"key": c["key"], "name": c["name"], "status": c["status"], "tags": ["All methods"], "line": c["line"]})
+    items.sort(key=lambda i: 0 if i["status"] == "Fail" else 1)
     quiet = [c for c in chk.get("checks") or [] if c["status"] not in ("Fail", "Attention")]
     return {"items": items, "quiet": quiet}
 

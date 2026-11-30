@@ -801,7 +801,7 @@ def test_acceptance_numbers_of_the_checklist():
     assert [x["name"] for x in test["rows"]][0] == "No borrowing" and test["rows"][-1]["name"] == "Full pooling"
     by = {x["config_id"]: x for x in test["rows"]}
     assert by["sam"]["text"] == "P(RD ≤ 0) 0.036" and by["pscl_a40"]["text"].startswith("p ")
-    assert test["shared_threshold"] == 0.025
+    assert abs(test["shared_threshold"] - 0.025) < 1e-12
 
 
 def _mcmc_result(cid, rhat=None, div=0, warnings=()):
@@ -1229,3 +1229,31 @@ def test_panel_fixes_round_two():
     assert "other way" not in ctl["sentence"]           # the concurrent observed rate is the reference, not no borrowing's mean
     assert P._fmt_vs(0.000999, 0.001, True) == "9.99e-04" and P._fmt_vs(0.0004, 0.001, True) == "4.0e-04"
     assert P._ctl_text({"point": 0.001, "lower": 0.0008, "upper": 0.0012}, "continuous") != "0.00 (0.00, 0.00)"
+
+
+def test_panel_fixes_round_four():
+    """Codex round four: a look is not reported as a failure; zero-weight components; a wide posterior keeps its curve;
+    a tiny threshold stays a threshold; compare-all plans have no primary role."""
+    import numpy as np
+
+    from dynborrow.app import studio_panels as P
+    from dynborrow.screening import comparison_plan
+    rows = [{"config_id": c, "method_id": m, "status": "ok"} for c, m in (("c", "COMMENSURATE"), ("r", "RMAP"))]
+    chk = {"checks": [{"key": "convergence", "name": "Sampling convergence", "status": "Fail", "line": "x", "items": []}],
+           "failed": {"c": ["convergence"]}, "attention": {"r": ["convergence"]}}
+    items = P.to_check(chk, rows, R)["items"]
+    rmap, comm = S.short_name("RMAP", R), S.short_name("COMMENSURATE", R)
+    assert [(i["status"], i["tags"]) for i in items] == [("Fail", [comm]), ("Attention", [rmap])]
+    ds = {"endpoint": {"type": "binary"}, "current": {"control": {"x": 500, "n": 1000}}, "historical": [{"x": 500, "n": 1000}]}
+    res = {"borrowing": {"control_prior_mixture": [{"weight": 1.0, "a": 501, "b": 501}, {"weight": 0.0, "a": 1, "b": 1}]}}
+    row = {"config_id": "s", "method_id": "SAM", "status": "ok", "control": {"point": 0.5, "sd": math.sqrt(0.25 / 2004)}}
+    assert P.control_density(row, res, ds, {"configurations": []}, np.linspace(0.45, 0.55, 201)) is not None
+    cont = {"endpoint": {"type": "continuous"}, "current": {"control": {"mean": 0.0, "sd": 1.0, "n": 100}}, "historical": []}
+    res_c = {"borrowing": {"control_prior_mixture": [{"weight": 1, "mean": 0.0, "sd": 1e4}]}}
+    row_c = {"config_id": "n", "method_id": "NO_BORROW", "status": "ok", "control": {"point": 0.0, "sd": 0.1}}
+    assert P.control_density(row_c, res_c, cont, {"configurations": []}, np.linspace(-0.22, 0.22, 201)) is not None
+    v = [{"config_id": "a", "status": "ok", "kind": "probability", "value": 1 - 5e-12, "meets": True}]
+    t = P.test_rows([{"config_id": "a", "method_id": "SAM", "status": "ok"}], v, 1 - 1e-11, 1e-11, S.plan_hypothesis(None), R)
+    assert t["shared_threshold"] and t["shared_threshold"] > 0
+    b, d = _ds("synthetic_concordant_v1")
+    assert all(c["role"] != "primary" for c in comparison_plan(b, R, d)["configurations"])

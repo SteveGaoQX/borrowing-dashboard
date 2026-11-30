@@ -291,6 +291,9 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
                                        "label": meta["label"], "rationale": meta["rationale"]})
     plan["configurations"] = [c for c in plan["configurations"]
                               if c["method_id"] in available and (c["method_id"] in ANCHORS or c["method_id"] not in exclude)]
+    for c in plan["configurations"]:          # comparing all methods side by side: none of them is the primary analysis
+        if c.get("role") == "primary":
+            c["role"] = "comparator"
     questions = []
     for c in plan["configurations"]:
         if c["method_id"] in overrides:
