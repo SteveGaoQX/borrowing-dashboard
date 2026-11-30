@@ -393,6 +393,7 @@ def server(input, output, session):
     PENDING: dict = {"session": None}
     CHAT: dict = {"messages": [], "busy": False, "started": None}
     UPL: dict = {"busy": False, "result": None, "token": 0}   # a table waiting for the assistant to say which way is better
+    DRAFT: dict = {}                      # unsaved decision fields per run id
     ACTIVE: dict = {"conv": None, "file": None, "answer": None}  # the uploaded table on screen and the assistant's answer for it
     lock = threading.Lock()
     seen = {"run": None, "exp": None, "chat": None}
@@ -979,7 +980,7 @@ def server(input, output, session):
             ui.notification_show("Fix the value of " + ", ".join(S.method_name(m) for m in bad) + " first.", type="warning", duration=6)
             return
         if primary() not in chosen:      # the conclusion follows a primary analysis fixed before the run
-            ui.notification_show("Choose the primary analysis on the plan first.", type="warning", duration=6)
+            ui.notification_show("Choose the primary analysis first: ☆ make primary on a selected method.", type="warning", duration=6)
             return
         try:   # draft the exact plan that will run, so the analyst approves what executes
             s = RunSession(d, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=4)
@@ -1045,6 +1046,7 @@ def server(input, output, session):
                        primary=PENDING["primary"]["config_id"],
                        rule=SR.rule_record(PENDING["primary"], s.plan, PENDING.get("alpha"), name, REGISTER))
             EXP.clear(); EXP["session"] = None
+            RUN["approval_file"] = str(SR.save_approval(STUDIO_RUNS, RUN["rule"]))
             s.confirm_and_run(name, background=True)
         except Exception as e:
             RUN.clear(); RUN["session"] = None
@@ -1439,8 +1441,11 @@ def server(input, output, session):
             vc, vnote = vchip(mid) if not locked else (None, None)
             if vc is not None:
                 chips.append(vc)
-            if mid == prim and not locked:
-                chips.insert(0, ui.span("★ primary", class_="chip blue", title="The conclusion follows this analysis"))
+            if on and not locked:       # the primary analysis can be chosen here too, on every page
+                chips.insert(0, ui.tags.button("★ primary" if mid == prim else "☆ make primary",
+                                               class_="chip prim-chip" + (" on" if mid == prim else ""),
+                                               title="The conclusion follows the primary analysis; the others are sensitivity analyses",
+                                               onclick=f"event.stopPropagation();{js('set_primary', mid)}"))
             why = sug.get(mid) if mid in sug else None
             warn = S.caution(mid, d)
             head = ui.div(
@@ -1509,7 +1514,7 @@ def server(input, output, session):
                 ui.tags.button("Running…" if running else f"Review and run {n_run} analyses", class_="btn-run",
                                onclick=js("run_click", time.time()), disabled=running or prim not in sel or None),
                 ui.div(f"2 benchmarks + {n_run - len(ANCHORS)} selected · about {secs} s · you see the full plan first"
-                       if prim in sel else "Choose the primary analysis on the plan first (Make primary).", class_="foot-note"),
+                       if prim in sel else "Choose the primary analysis first: ☆ make primary on a selected method.", class_="foot-note"),
                 class_="ws-left-foot"),
             style="display:flex;flex-direction:column;height:100%")
 
@@ -1530,6 +1535,7 @@ def server(input, output, session):
         entries = SR.load_decisions(STUDIO_RUNS / rec.run_id)
         with reactive.isolate():
             who = analyst()
+        draft = DRAFT.get(rec.run_id) or {}       # what was typed before leaving this page
         prim = next((c for c in RUN.get("cards") or [] if c["role"] == "Primary"), None)
         rows = [ui.tags.li(
             ui.div(ui.tags.b(e["adopted_conclusion"]["words"]),
@@ -1545,16 +1551,30 @@ def server(input, output, session):
                 ui.p(ui.span("By the plan's rule: ", class_="src"), ui.tags.b(SR.CONCLUSIONS[out["key"]]),
                      f" (primary analysis {prim['name']})" if prim else None, style="margin:0 0 10px"),
                 ui.layout_columns(
-                    ui.input_select("dec_adopted", "Conclusion you adopt", {k: v for k, v in SR.CONCLUSIONS.items()}, selected=out["key"]),
-                    ui.input_text("dec_recorder", "Recorded by", value=who, placeholder="your name"),
+                    ui.input_select("dec_adopted", "Conclusion you adopt", dict(SR.CONCLUSIONS),
+                                    selected=draft.get("adopted") if draft.get("adopted") in SR.CONCLUSIONS else out["key"]),
+                    ui.input_text("dec_recorder", "Recorded by", value=draft.get("recorder", who), placeholder="your name"),
                     col_widths=(6, 6)),
                 ui.input_text_area("dec_reason", "Reason (required when it differs from the rule: a deviation from the plan)", rows=2,
-                                   width="100%"),
-                ui.input_text_area("dec_sens", "How you read the sensitivity analyses (optional)", rows=2, width="100%"),
+                                   width="100%", value=draft.get("reason", "")),
+                ui.input_text_area("dec_sens", "How you read the sensitivity analyses (optional)", rows=2, width="100%",
+                                   value=draft.get("sens", "")),
                 ui.input_action_button("dec_save", "Save to the run record and analysis package", class_="btn2 primary"),
                 ui.tags.ul(*rows, class_="dec-list") if rows else None,
                 class_="card2-b"),
             class_="card2", id="decision")
+
+    @reactive.effect
+    def _dec_draft():
+        """Keep the decision fields of the shown run while the analyst types, so leaving the page and coming back keeps them."""
+        try:
+            vals = {"adopted": input.dec_adopted(), "recorder": input.dec_recorder(), "reason": input.dec_reason(),
+                    "sens": input.dec_sens()}
+        except Exception:  # noqa: BLE001 - the card is not on the page
+            return
+        rec = RUN.get("record")
+        if rec is not None:
+            DRAFT[rec.run_id] = vals
 
     @reactive.effect
     @reactive.event(input.dec_save)
@@ -1573,6 +1593,7 @@ def server(input, output, session):
             ui.notification_show(str(e), type="warning", duration=8)
             return
         analyst.set(entry["recorder"])
+        DRAFT.pop(rec.run_id, None)
         bump(ver_dec)
         ui.notification_show("Saved to the run record (decision_log.json); the analysis package includes it.", duration=6)
 

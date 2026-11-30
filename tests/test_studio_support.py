@@ -952,3 +952,20 @@ def test_method_appendix_is_a_word_document():
     xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode()
     assert "Primary analysis: SAM (δ 0.15)" in xml and "Balance after adjustment" in xml and "Decision record" in xml
     assert rule["plan_hash"].startswith("sha256:") and rule["primary"]["config_id"] == "sam"
+
+
+def test_sensitivity_line_counts_failed_analyses_and_undefined_covariates_are_not_a_pass(tmp_path):
+    plan, results, rows, v, chk = _fixture_run()
+    bad_rows = [dict(r, status="failed") if r["config_id"] == "npp" else r for r in rows]
+    bad_v = [dict(x, status="failed", kind=None, value=None, meets=None) if x["config_id"] == "npp" else x for x in v]
+    line = SR.sensitivity_line("sam", bad_rows, bad_v, chk["failed"], R)
+    assert line.startswith("Sensitivity analyses: 2 of 4 meet the rule (PSCL, PS-SAM, each with a failed check); NPP failed.")
+    cov = {"rows": [{"covariate": "x", "smd": float("nan")}], "flagged": []}
+    st = {c["key"]: c for c in SR.run_checks(cov, None, [], [])["checks"]}
+    assert st["covariates"]["status"] == "Attention" and "could not be worked out" in st["covariates"]["line"]
+    cov2 = {"rows": [{"covariate": "x", "smd": 0.02}, {"covariate": "y", "smd": float("nan")}], "flagged": []}
+    st2 = {c["key"]: c for c in SR.run_checks(cov2, None, [], [])["checks"]}
+    assert st2["covariates"]["status"] == "Attention" and "1 of 2" in st2["covariates"]["line"]
+    cfg = next(c for c in plan["configurations"] if c["config_id"] == "sam")
+    path = SR.save_approval(tmp_path, SR.rule_record(cfg, plan, 0.025, "tester", R))
+    assert path.parent.name == "approvals" and json.loads(path.read_text())["primary"]["config_id"] == "sam"

@@ -77,6 +77,18 @@ def rule_record(primary_config: dict, plan: dict, alpha: float | None, analyst: 
     }
 
 
+def save_approval(runs_root: Path, rule: dict) -> Path:
+    """Keep the approved primary analysis and rules at approval time, before the engines start (a run that fails never
+    gets a run folder of its own): runs/studio/approvals/<time>_<plan hash>.json. The run folder gets its own copy,
+    studio_rule.json, when the run finishes."""
+    d = Path(runs_root) / "approvals"
+    d.mkdir(parents=True, exist_ok=True)
+    stamp = dt.datetime.now().strftime("%Y%m%dT%H%M%S%f")
+    p = d / f"{stamp}_{str(rule.get('plan_hash') or '')[7:19] or 'plan'}.json"
+    p.write_text(json.dumps(rule, indent=2, ensure_ascii=False), encoding="utf-8")
+    return p
+
+
 def rule_outcome(primary_config_id: str | None, verdict_rows: list[dict], failed: dict[str, list[str]]) -> dict:
     """The row of the rule table that applies: from the primary's verdict and its own failed method checks."""
     v = next((x for x in verdict_rows if x["config_id"] == primary_config_id), None)
@@ -120,20 +132,22 @@ def sensitivity_line(primary_config_id: str, rows: list[dict], verdict_rows: lis
     sens = [r for r in rows if not r.get("base_config_id") and r["method_id"] not in ANCHORS and r["config_id"] != primary_config_id]
     judged = [r for r in sens if (by.get(r["config_id"]) or {}).get("meets") is not None]
     meeting = [r for r in judged if by[r["config_id"]]["meets"]]
+    failed_runs = [r for r in sens if r.get("status") != "ok"]
+    unjudged = [r for r in sens if r.get("status") == "ok" and r not in judged]
     parts = []
     if sens:
-        if not judged:
-            parts.append(f"Sensitivity analyses: none of the {len(sens)} could be judged.")
-        else:
-            names = ", ".join(S.short_name(r["method_id"], register) for r in meeting)
-            flagged = [r for r in meeting if failed.get(r["config_id"])]
-            tail = ""
-            if meeting and flagged:
-                tail = (", each with a failed check" if len(flagged) == len(meeting) and len(meeting) > 1 else
-                        ", with a failed check" if len(flagged) == len(meeting) else
-                        f"; {', '.join(S.short_name(r['method_id'], register) for r in flagged)} with a failed check")
-            parts.append(f"Sensitivity analyses: {len(meeting)} of {len(judged)} meet the rule" +
-                         (f" ({names}{tail})" if meeting else "") + ".")
+        names = ", ".join(S.short_name(r["method_id"], register) for r in meeting)
+        flagged = [r for r in meeting if failed.get(r["config_id"])]
+        tail = ""
+        if meeting and flagged:
+            tail = (", each with a failed check" if len(flagged) == len(meeting) and len(meeting) > 1 else
+                    ", with a failed check" if len(flagged) == len(meeting) else
+                    f"; {', '.join(S.short_name(r['method_id'], register) for r in flagged)} with a failed check")
+        text = f"Sensitivity analyses: {len(meeting)} of {len(sens)} meet the rule" + (f" ({names}{tail})" if meeting else "")
+        for group, words in ((failed_runs, "failed"), (unjudged, "could not be judged")):
+            if group:
+                text += f"; {', '.join(S.short_name(r['method_id'], register) for r in group)} {words}"
+        parts.append(text + ".")
     nb = next((r for r in rows if r["method_id"] == "NO_BORROW" and not r.get("base_config_id")), None)
     nv = by.get(nb["config_id"]) if nb else None
     if nv and nv.get("meets") is not None:
@@ -190,12 +204,18 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         add("covariates", "Not applicable", "No patient-level covariates in these data.", link="data")
     else:
         rows_cov = [r for r in cov["rows"] if not math.isnan(r["smd"])]
+        undefined = len(cov["rows"]) - len(rows_cov)
         worst = max(rows_cov, key=lambda r: abs(r["smd"]), default=None)
         n_flag = len(cov["flagged"])
-        if n_flag and worst is not None:
+        if worst is None:
+            add("covariates", "Attention", "The differences could not be worked out: too few patients in a group.", link="data")
+        elif n_flag:
             w = abs(worst["smd"])
             add("covariates", "Attention", f"{worst['covariate']} differs most (|SMD| {'∞' if math.isinf(w) else f'{w:.2f}'}); "
                 f"{n_flag} of {len(cov['rows'])} covariates at {S.SMD_FLAG:g} or more.", link="data")
+        elif undefined:
+            add("covariates", "Attention", f"Every computable |SMD| below {S.SMD_FLAG:g}, but {undefined} of {len(cov['rows'])} "
+                "could not be worked out (too few patients in a group).", link="data")
         else:
             add("covariates", "Pass", f"Every |SMD| below {S.SMD_FLAG:g}.", link="data")
     # 2. control outcome (data check): always information, never a verdict on likeness

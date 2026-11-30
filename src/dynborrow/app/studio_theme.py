@@ -238,6 +238,8 @@ body.chat-open .setup{display:none}
 .prim{border:1px solid var(--accent-line);background:#fff;color:var(--accent-dk);border-radius:999px;padding:1px 9px;font-size:.72rem;font-weight:600;cursor:pointer;margin-right:7px;vertical-align:1px}
 .prim:hover{background:var(--accent-soft)}
 .prim.on{background:var(--accent);border-color:var(--accent);color:#fff}
+button.prim-chip{cursor:pointer;font-weight:600;color:var(--accent-dk);background:#fff;border-color:var(--accent-line)}
+button.prim-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 li.prim-on{background:var(--accent-soft);border-radius:8px;padding:4px 6px;margin-left:-6px!important}
 .prim-line{font-size:.86rem;color:var(--ink2);margin:8px 0 0}
 .prim-line.need{color:var(--warn);font-weight:600}
@@ -272,7 +274,12 @@ details.checks[open] .ck-more{visibility:hidden}
 .ck-line{color:var(--ink2);margin-top:2px;line-height:1.45}
 .ck-items{margin:4px 0 0;padding-left:18px;color:var(--ink2);font-size:.82rem}
 .ck-links .linkbtn{padding:2px 0;margin-right:12px}
-.scorecard{padding-top:8px}
+.scorecard{padding-top:8px;container-type:inline-size}
+@container (max-width: 880px){   /* a narrow card (the assistant open, a small window): each row in three lines */
+  .sc-head{display:none}
+  .sc-grid{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"role name tag" "bar bar bar" "est ev ess";row-gap:6px}
+  .sc-est{flex-direction:row;gap:6px;align-items:baseline}
+}
 .sc-grid{display:grid;grid-template-columns:96px minmax(110px,1.2fr) minmax(120px,1.8fr) 150px 70px 128px 104px;grid-template-areas:"role name bar est ev tag ess";gap:10px;align-items:center}
 .sc-grid>:nth-child(1){grid-area:role} .sc-grid>:nth-child(2){grid-area:name} .sc-grid>:nth-child(3){grid-area:bar}
 .sc-grid>:nth-child(4){grid-area:est} .sc-grid>:nth-child(5){grid-area:ev} .sc-grid>:nth-child(6){grid-area:tag} .sc-grid>:nth-child(7){grid-area:ess}
