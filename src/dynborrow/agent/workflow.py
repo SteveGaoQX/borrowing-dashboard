@@ -124,6 +124,11 @@ def example_template(dataset: dict, *, dataset_dir: Path | None = None) -> dict:
     return plan
 
 
+# what the explanation's context is built from; extra context (explain_context) adds keys but never replaces these
+EXPLAIN_BASE_KEYS = frozenset({"request", "corrections", "covariate_assessment", "covariate_aware_methods_available",
+                               "failed_configurations", "note"})
+
+
 def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
                    dataset_dir: Path | None = None, out_root: Path | None = None,
                    register: MethodRegister | None = None, workers: int = 1,
@@ -331,6 +336,9 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
             context["note"] = ("These configurations failed and have no results: name them in one sentence, "
                                "without numbers, and explain the others.")
         if state.get("explain_context"):     # e.g. the primary analysis fixed before the run and the rule's conclusion
+            clash = sorted(set(state["explain_context"]) & set(context))
+            if clash:                         # extra context adds keys; it never replaces the request or the failures
+                raise ValueError(f"explain_context may not replace {', '.join(clash)}")
             context.update(state["explain_context"])
         result = run_agent(adapter, box, stage="explain",
                            prompt=EXPLAIN_PROMPT_PATH.read_text(encoding="utf-8"),

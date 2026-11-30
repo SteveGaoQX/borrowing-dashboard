@@ -253,7 +253,13 @@ class WorkflowSession:
 
     def explain(self, *, background=False, extra_context: dict | None = None):
         """Retry explanation on an existing run without repeating the engines. `extra_context` adds keys to what the
-        explanation reads (the Studio passes the primary analysis fixed before the run and the rule's conclusion)."""
+        explanation reads (the Studio passes the primary analysis fixed before the run and the rule's conclusion); it may
+        not replace the keys the explanation is built from (the request, corrections, failures ...)."""
+        from .workflow import EXPLAIN_BASE_KEYS
+        clash = sorted(set(extra_context or {}) & EXPLAIN_BASE_KEYS)
+        if clash:
+            raise ValueError(f"extra_context may not replace {', '.join(clash)}")
+
         def run():
             if not self.plan or not self.record or not any(r["status"] == "ok" for r in self.record.results):
                 raise RuntimeError("Nothing to explain: at least one configuration must have run successfully")

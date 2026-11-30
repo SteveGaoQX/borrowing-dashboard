@@ -1128,7 +1128,8 @@ def server(input, output, session):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             for f in sorted(run_dir.rglob("*")):
-                if f.is_file() and not f.name.endswith(".stderr.log"):
+                # remote_job.json holds the cluster path with the user name: not part of an export
+                if f.is_file() and not f.name.endswith(".stderr.log") and f.name != "remote_job.json":
                     z.write(f, f"{rec.run_id}/{f.relative_to(run_dir)}")
             z.writestr(f"{rec.run_id}/results.csv", results_table(rec.results, _ep()).to_csv(index=False))
             z.writestr(f"{rec.run_id}/plan_and_record.json", json.dumps(record_bundle(), indent=2, default=str))
