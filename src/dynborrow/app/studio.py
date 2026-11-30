@@ -1099,17 +1099,13 @@ def server(input, output, session):
                                 "rule": " (set by rule: the event is adverse; turn it round on the data card if it is wrong)",
                                 "analyst": " (chosen by you)"}.get((dir_src() or {}).get("by"), "")),
                  ("Effect", QUANTITY_LABELS.get(eq, eq or "")),
-                 ("Covariates", ({"adjust": "adjusted methods only", "ignore": "unadjusted methods only", "both": "adjusted and unadjusted methods"}.get(mode(), "")
-                                 + (f"; propensity score on {', '.join(question()['covariates'])} (main effects), fitted on the control arms"
-                                    if question() and mode() != "ignore" else "")) if question() else "none recorded in the data"),
-                 ("Decision", f"Bayesian: P(benefit) > {prob:g}. Frequentist: one-sided p < {alpha():g}."),
+                 ("Covariates", _covariates_row(plan)),
+                 ("Decision", f"{S.plan_hypothesis(plan)['null']} Reject H₀ if P({S.plan_hypothesis(plan)['event']} | data) > {prob:g} "
+                              f"(Bayesian) or one-sided p < {alpha():g} (frequentist)."),
                  ("Primary", SR.primary_label(prim_cfg["method_id"], prim_cfg.get("params"), REGISTER)
                   + "; every other method is a sensitivity analysis")]
         ui.modal_show(ui.modal(
             ui.tags.table(*[ui.tags.tr(ui.tags.td(k, class_="k"), ui.tags.td(v)) for k, v in facts], class_="spec"),
-            ui.div("Conclusion rules, fixed with this plan", class_="kick", style="margin-top:14px"),
-            ui.tags.table(*[ui.tags.tr(ui.tags.td(w), ui.tags.td(ui.tags.b(c))) for _, w, c in SR.RULE_TABLE],
-                          class_="spec rules"),
             ui.div(f"{len(plan['configurations'])} analyses", class_="kick", style="margin-top:14px"),
             ui.tags.ul(*spec_rows(plan), class_="confirm-list"),
             ui.p(f"Usually about {secs} seconds; analyses run side by side" + (", and those marked 'cluster' run on Rockfish and may wait in its queue." if remote else "."),
@@ -1259,6 +1255,22 @@ def server(input, output, session):
             return {}
 
     # -------------------------------------------------------------------------------- assistant
+    def _cut_level():
+        """The shown run's Bayesian cut-off and frequentist level (what its verdicts used)."""
+        rule = next((r for r in (RUN.get("plan") or {}).get("decision_rules", []) if r.get("probability") is not None), None)
+        cut = rule.get("probability") if rule else None
+        return cut, S.frequentist_level(RUN.get("alpha"), cut)
+
+    def _covariates_row(plan: dict) -> str:
+        """The approval dialog's covariate line: the covariates and which chosen methods adjust for them (Steve 2026-11-30)."""
+        q = question()
+        if not q:
+            return "none recorded in the data"
+        adj = [S.short_name(c["method_id"], REGISTER) for c in plan["configurations"]
+               if S.covariate_chip(c["method_id"]) and c["method_id"] not in S.ANCHORS]
+        adj = list(dict.fromkeys(adj))
+        return f"{', '.join(q['covariates'])}; " + (f"adjusted for by {', '.join(adj)}" if adj else "no chosen method adjusts for them")
+
     def rule_context() -> dict:
         """The primary analysis and the rule table's conclusion of the shown run, for the assistant and the explanation."""
         if not RUN.get("outcome") or not RUN.get("cards"):
@@ -1269,7 +1281,9 @@ def server(input, output, session):
         out = RUN["outcome"]
         return {"primary_analysis": {"method": prim["full_name"] if prim else None, "label": prim["name"] if prim else None,
                                      "config_id": RUN.get("primary"), "fixed": "before the run, with the plan"},
-                "conclusion_by_rule": SR.headline(out, prim["name"] if prim else "—", [SR.CHECK_NAMES[k].lower() for k in out["failed_checks"]]),
+                "null_hypothesis": S.plan_hypothesis(RUN.get("plan"))["null"],
+                "conclusion_by_rule": SR.headline(out, prim["name"] if prim else "—", [SR.CHECK_NAMES[k].lower() for k in out["failed_checks"]],
+                                                  *_cut_level(), S.plan_hypothesis(RUN.get("plan"))["event"]),
                 "rule_table": [{"when": w, "conclusion": c} for _, w, c in SR.RULE_TABLE],
                 "checks": [{"name": c["name"], "status": c["status"], "detail": c["line"]} for c in RUN["checks"]["checks"]],
                 "on_the_conclusion": ("The primary analysis was fixed before the run. State the conclusion exactly as "
@@ -1729,7 +1743,7 @@ def server(input, output, session):
                 class_="scard")
         rule_card = ui.div(
             ui.div("Decision rule", class_="kick"),
-            ui.div(ui.span("Bayesian: success when P(benefit) >"),
+            ui.div(ui.span(f"Bayesian: reject H₀ when P({S.plan_hypothesis(base_plan())['event']} | data) >"),
                    ui.tags.input(type="number", min="0.5", max="0.999", step="0.005", value=f"{cutoff():g}",
                                  onchange="studioSend('cutoff_set', this.value)"),
                    class_="cut t"),
@@ -1997,11 +2011,10 @@ def server(input, output, session):
 
         nb = next((c for c in cards if c["method_id"] == "NO_BORROW"), None)
         fp = next((c for c in cards if c["method_id"] == "FULL_POOL"), None)
-        detail = SR._verdict_words(out.get("verdict"), cut, level)
         head = ui.div(
             ui.div(ui.div(ui.span("By the plan's rule", class_="kick"), class_="rule-kick"),
-                   ui.div(SR.headline(out, label, failed_names), class_="big"),
-                   ui.div((detail + ". ") if detail else "", SR.sensitivity_line(RUN["primary"], rows, RUN["verdicts"], chk["failed"], REGISTER),
+                   ui.div(SR.headline(out, label, failed_names, cut, level, S.plan_hypothesis(plan)["event"]), class_="big"),
+                   ui.div(SR.sensitivity_line(RUN["primary"], rows, RUN["verdicts"], chk["failed"], REGISTER),
                           class_="rule"),
                    ui.div(f"Treatment effect: {QUANTITY_LABELS.get(eq, 'effect')}", class_="rule"),
                    ui.div(tile(prim, f"Primary · {label}"), tile(nb, "No borrowing"), tile(fp, "Full pooling"), class_="kpis res"),
@@ -2101,7 +2114,7 @@ def server(input, output, session):
         axis = ui.div(ui.span(""), ui.span(""), ui.div(ui.span(f"{lo:+.{d}f}", style="left:0"),
                                                       ui.span("0", style=f"left:{pos(0.0)}", class_="z") if 0.14 < zero_at < 0.86 else None,
                                                       ui.span(f"{hi:+.{d}f}", style="left:100%"), class_="axis"),
-                      ui.span(QUANTITY_LABELS.get(eq, eq).split(" (")[0], class_="src"), ui.span("P(benefit) / p", class_="src"),
+                      ui.span(QUANTITY_LABELS.get(eq, eq).split(" (")[0], class_="src"), ui.span(f"P({S.plan_hypothesis(RUN.get('plan'))['event']}) / p", class_="src"),
                       ui.span("Rule", class_="src"), ui.span(f"Prior ESS ({unit})", class_="src"), class_="sc-grid sc-head")
         return ui.div(ui.div(ui.tags.h3("Analyses"),
                              ui.span(f"filled dot = rule met · ⚠ = a check failed · {direction_words()} · click a row for how it was computed",
@@ -2233,7 +2246,7 @@ def server(input, output, session):
             ess = row.get("prior_ess_elir"); unit = prior_ess_unit(rows)
             cut = RUN["readout"]["cut"]
             if v and v.get("kind") == "probability":
-                evl, ev, evd = "Posterior P(benefit)", f"{v['value']:.3f}", f"rule: above {cut:g}"
+                evl, ev, evd = f"Posterior P({S.plan_hypothesis(RUN.get('plan'))['event']})", f"{v['value']:.3f}", f"rule: above {cut:g}"
             elif v and v.get("kind") == "p_value":
                 level = S.frequentist_level(RUN.get("alpha"), cut)     # the level the verdict used, not 1 - cut
                 evl, ev, evd = "One-sided p (frequentist)", f"{v['value']:.3f}", f"rule: below {level:.3g}; {v.get('how')}"

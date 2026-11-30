@@ -670,6 +670,32 @@ def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | 
     return p, "one-sided Wald test from the estimate and its standard error"
 
 
+QUANTITY_SYMBOLS = {"risk_difference": ("RD", "risk difference (treatment − control)"),
+                    "mean_difference": ("MD", "mean difference (treatment − control)"),
+                    "rmst_difference": ("ΔRMST", "RMST difference (treatment − control)"),
+                    "log_hr": ("HR", "hazard ratio (treatment / control)")}
+
+
+def hypothesis(rule: dict | None) -> dict[str, str]:
+    """The tested hypothesis of a decision rule in plain symbols (Steve 2026-11-30: say what 'benefit' is):
+    {'event': 'RD > 0', 'null': 'H₀: risk difference (treatment − control) ≤ 0.'}. A hazard ratio is shown against 1."""
+    if not rule or rule.get("quantity") not in QUANTITY_SYMBOLS:
+        return {"event": "benefit", "null": "H₀: the treatment is no better than control (one-sided)."}
+    sym, name = QUANTITY_SYMBOLS[rule["quantity"]]
+    t = float(rule.get("threshold") or 0.0)
+    if rule["quantity"] == "log_hr":
+        t = math.exp(t)
+    greater = rule.get("direction", "greater") == "greater"
+    tt = f"{t:g}"
+    return {"event": f"{sym} {'>' if greater else '<'} {tt}", "null": f"H₀: {name} {'≤' if greater else '≥'} {tt}."}
+
+
+def plan_hypothesis(plan: dict | None) -> dict[str, str]:
+    """hypothesis() of the plan's decision rule with a probability (the one the verdicts use)."""
+    rules = (plan or {}).get("decision_rules") or []
+    return hypothesis(next((r for r in rules if r.get("probability") is not None), rules[0] if rules else None))
+
+
 def frequentist_level(alpha: float | None, cut: float | None) -> float | None:
     """The one-sided level frequentist methods are judged at: the analyst's own `alpha`, else 1 - the Bayesian cut-off.
     The verdicts and every line that states the rule use this, so the two cannot disagree."""
@@ -1126,7 +1152,7 @@ def summary_lines(rows: list[dict], verdict_rows: list[dict], plan: dict, result
     for r in base:
         v = by_cfg.get(r["config_id"]) or {}
         if v.get("meets"):
-            how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else f"one-sided p {v['value']:.3f}"
+            how = f"P({plan_hypothesis(plan)['event']}) {v['value']:.3f}" if v["kind"] == "probability" else f"one-sided p {v['value']:.3f}"
             concern = "; diagnostic concerns unresolved" if cautions(res.get(r["config_id"]), r) else ""
             met.append(f"{method_name(r['method_id'], register)} ({how}{concern})")
     judged = [r for r in base if (by_cfg.get(r["config_id"]) or {}).get("meets") is not None]

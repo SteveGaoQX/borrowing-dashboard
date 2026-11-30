@@ -174,7 +174,7 @@ def test_cautions_and_summary_lines_lead_with_effects():
     assert sm["effect"].startswith("Treatment effect, 2 unadjusted analyses: from +0.099 (Full pooling) to +0.153 (No borrowing). "
                                    "1 covariate-adjusted: +0.157 (PS-SAM prior).")
     assert "Without borrowing: +0.153, 95% credible interval -0.010 to +0.309." in sm["effect"]
-    assert sm["met"] == ("Decision rule met by PS-SAM prior (P(benefit) 0.996; diagnostic concerns unresolved); "
+    assert sm["met"] == ("Decision rule met by PS-SAM prior (P(RD > 0) 0.996; diagnostic concerns unresolved); "
                          "without borrowing it is not met.")
     assert [c["method_id"] for c in sm["cautions"]] == ["PS_SAM"]
     # the header above the table: one sentence, three tiles, cautions by short name
@@ -827,10 +827,10 @@ def test_acceptance_numbers_of_the_checklist():
     assert chk["failed"] == {"pscl_a40": ["balance"], "ps_sam": ["balance"]}
     sam = SR.rule_outcome("sam", v, chk["failed"])
     assert sam["key"] == "not_met" and round(sam["verdict"]["value"], 3) == 0.964
-    assert SR.headline(sam, "SAM (δ 0.15)") == "Primary analysis SAM (δ 0.15) does not meet the decision rule: no claim of benefit."
+    assert SR.headline(sam, "SAM (δ 0.15)", cut=0.975, event="RD > 0") == "SAM (δ 0.15): do not reject H₀ (P(RD > 0) 0.964 ≤ 0.975)."
     line = SR.sensitivity_line("sam", rows, v, chk["failed"], R)
-    assert line == ("Sensitivity analyses: 2 of 4 meet the rule (PSCL, PS-SAM, each with a failed check). "
-                    "No borrowing does not meet it (0.967).")
+    assert line == ("Sensitivity analyses, for discussion only: 2 of 4 reject H₀ (PSCL, PS-SAM, each with a failed check). "
+                    "No borrowing does not reject H₀ (0.967).")
     for prim in ("ps_sam", "pscl_a40"):          # met, but a failed check on the primary's own row: discuss
         assert SR.rule_outcome(prim, v, chk["failed"])["key"] == "discuss"
     for prim in ("npp", "test_then_pool"):
@@ -841,7 +841,7 @@ def test_acceptance_numbers_of_the_checklist():
     by = {c["config_id"]: c for c in cards}
     assert by["ps_sam"]["tag"] == "met · check failed" and by["pscl_a40"]["warn"] == ["balance"]
     assert by["pscl_a40"]["ess"] is None and by["test_then_pool"]["ess"] is None       # frequentist: no prior ESS
-    assert by["sam"]["name"] == "SAM (δ 0.15)" and by["pscl_a40"]["name"] == "PSCL (up to 40 patients)"
+    assert by["sam"]["name"] == "SAM (δ 0.15)" and by["pscl_a40"]["name"] == "PSCL (borrows up to 40 external patients)"
 
 
 def test_rule_table_branches_and_frequentist_primary():
@@ -856,7 +856,7 @@ def test_rule_table_branches_and_frequentist_primary():
     assert SR.rule_outcome("a", rows, {"z": ["balance"]})["key"] == "holds"       # a failed check elsewhere changes nothing
     assert SR.rule_outcome("c", rows, {"c": ["balance"]})["key"] == "not_met"
     assert SR.rule_outcome("d", rows, {})["key"] == "no_result" and SR.rule_outcome("e", rows, {})["key"] == "no_result"
-    assert "failed: no conclusion" in SR.headline(SR.rule_outcome("d", rows, {}), "X")
+    assert SR.headline(SR.rule_outcome("d", rows, {}), "X") == "No test result: the primary analysis X failed."
     assert "could not be judged" in SR.headline(SR.rule_outcome("e", rows, {}), "X")
     assert SR.rule_outcome(None, rows, {})["key"] == "no_result"
 
@@ -924,7 +924,7 @@ def test_decision_record_is_append_only_and_deviations_need_a_reason(tmp_path):
     with pytest.raises(ValueError, match="name"):
         SR.decision_entry(rule_key="not_met", adopted_key="not_met", recorder=" ")
     e2 = SR.decision_entry(rule_key="not_met", adopted_key="holds", recorder="B", reason="r")
-    assert e2["deviation_from_plan"] is True and e2["adopted_conclusion"]["words"] == "Conclusion holds"
+    assert e2["deviation_from_plan"] is True and e2["adopted_conclusion"]["words"] == "Reject H₀"
     SR.append_decision(tmp_path, e1)
     all_ = SR.append_decision(tmp_path, e2)
     assert SR.load_decisions(tmp_path) == all_ == [e1, e2]
@@ -963,7 +963,7 @@ def test_sensitivity_line_counts_failed_analyses_and_undefined_covariates_are_no
     bad_rows = [dict(r, status="failed") if r["config_id"] == "npp" else r for r in rows]
     bad_v = [dict(x, status="failed", kind=None, value=None, meets=None) if x["config_id"] == "npp" else x for x in v]
     line = SR.sensitivity_line("sam", bad_rows, bad_v, chk["failed"], R)
-    assert line.startswith("Sensitivity analyses: 2 of 4 meet the rule (PSCL, PS-SAM, each with a failed check); NPP failed.")
+    assert line.startswith("Sensitivity analyses, for discussion only: 2 of 4 reject H₀ (PSCL, PS-SAM, each with a failed check); NPP failed.")
     cov = {"rows": [{"covariate": "x", "smd": float("nan")}], "flagged": []}
     st = {c["key"]: c for c in SR.run_checks(cov, None, [], [])["checks"]}
     assert st["covariates"]["status"] == "Attention" and "could not be worked out" in st["covariates"]["line"]
@@ -1105,8 +1105,8 @@ def test_checks_name_what_did_not_run_and_pscl_short_of_its_request():
     nr_v = [dict(x, status="not run", meets=None, value=None) if x["config_id"] == "npp" else x for x in v]
     assert "NPP did not run" in SR.sensitivity_line("sam", nr_rows, nr_v, chk["failed"], R)
     assert {c["config_id"]: c["tag"] for c in SR.scorecard(nr_rows, nr_v, "sam", chk["failed"], plan, R)}["npp"] == "did not run"
-    assert SR.headline(SR.rule_outcome("npp", nr_v, {}), "NPP") == "Primary analysis NPP did not run: no conclusion can be drawn."
-    assert SR.headline(SR.rule_outcome(None, v, {}), "—") == "No primary analysis was chosen: no conclusion can be drawn."
+    assert SR.headline(SR.rule_outcome("npp", nr_v, {}), "NPP") == "No test result: the primary analysis NPP did not run."
+    assert SR.headline(SR.rule_outcome(None, v, {}), "—") == "No primary analysis was chosen: no test result."
 
 
 def test_engine_and_shared_text_reads_external_in_the_studio():
@@ -1166,3 +1166,21 @@ def test_real_examples_keep_their_titles():
     from dynborrow.app import studio
     assert studio.data_name("rbest_as_placebo", "RBesT: ankylosing spondylitis placebo arms") == "RBesT: ankylosing spondylitis placebo arms"
     assert studio.data_name("sae_binary.csv", "Uploaded table (sae_binary.csv)") == "sae_binary.csv"
+
+
+
+def test_hypothesis_words():
+    """Steve 2026-11-30: say what is tested instead of 'benefit'; the result in testing language."""
+    assert S.hypothesis({"quantity": "risk_difference", "direction": "greater", "threshold": 0}) == \
+        {"event": "RD > 0", "null": "H₀: risk difference (treatment − control) ≤ 0."}
+    assert S.hypothesis({"quantity": "log_hr", "direction": "less", "threshold": 0})["event"] == "HR < 1"
+    assert S.hypothesis({"quantity": "mean_difference", "direction": "less", "threshold": 0})["null"] == \
+        "H₀: mean difference (treatment − control) ≥ 0."
+    rows = [{"config_id": "a", "status": "ok", "kind": "probability", "value": 0.991, "meets": True},
+            {"config_id": "b", "status": "ok", "kind": "p_value", "value": 0.008, "meets": True}]
+    assert SR.headline(SR.rule_outcome("a", rows, {}), "SAM (δ 0.15)", cut=0.975, event="RD > 0") == \
+        "SAM (δ 0.15): reject H₀ (P(RD > 0) 0.991 > 0.975)."
+    assert SR.headline(SR.rule_outcome("a", rows, {"a": ["convergence"]}), "X", ["sampling convergence"], 0.975, event="RD > 0") == \
+        "X: reject H₀, with a caveat: sampling convergence flagged (P(RD > 0) 0.991 > 0.975)."
+    assert SR.headline(SR.rule_outcome("b", rows, {}), "PSCL", cut=0.975, level=0.025) == "PSCL: reject H₀ (one-sided p 0.008 < 0.025)."
+    assert set(SR.CONCLUSIONS.values()) == {"Reject H₀", "Reject H₀ (caveat)", "Do not reject H₀", "No test result"}

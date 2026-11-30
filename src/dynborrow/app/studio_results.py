@@ -32,15 +32,16 @@ from . import studio_support as S
 # of the row that applies. Only the primary analysis's own method checks (balance, convergence) can turn "holds"
 # into "discuss"; the data checks and the type I error never change the conclusion.
 RULE_TABLE = (
-    ("holds", "The primary analysis meets the decision rule and none of its checks failed.", "The conclusion holds."),
+    ("holds", "The primary analysis meets the decision rule and none of its checks failed.", "Reject H₀."),
     ("discuss", "The primary analysis meets the decision rule, but one of its checks failed.",
-     "Discuss before reporting; the failed check is named."),
+     "Reject H₀, with a caveat: the flagged check is named."),
     ("not_met", "The primary analysis does not meet the decision rule.",
-     "The conclusion does not hold; the sensitivity analyses are for discussion only."),
-    ("no_result", "The primary analysis has no result (it failed or could not be judged).", "No conclusion can be drawn."),
+     "Do not reject H₀; the sensitivity analyses are for discussion only."),
+    ("no_result", "The primary analysis has no result (it failed, did not run or could not be judged).", "No test result."),
 )
-CONCLUSIONS = {"holds": "Conclusion holds", "discuss": "Discuss before reporting", "not_met": "Conclusion does not hold",
-               "no_result": "No conclusion"}
+CONCLUSIONS = {"holds": "Reject H₀", "discuss": "Reject H₀ (caveat)", "not_met": "Do not reject H₀",
+               "no_result": "No test result"}
+
 # method-level checks; only a Fail on the primary's row counts. Overlap informs only (Steve 2026-11-30, option A):
 # trimming and low-overlap strata reduce how much is borrowed by design; what is borrowed is judged by the balance check.
 RULE_CHECKS = ("balance", "convergence")
@@ -52,7 +53,7 @@ def primary_label(method_id: str, params: dict | None, register=None) -> str:
     name = S.short_name(method_id, register)
     p = params or {}
     if method_id == "PSCL" and isinstance(p.get("total_borrow"), (int, float)):
-        return f"{name} (up to {p['total_borrow']:g} patients)"
+        return f"{name} (borrows up to {p['total_borrow']:g} external patients)"
     if method_id == "TEST_THEN_POOL" and isinstance(p.get("alpha_test"), (int, float)):
         return f"{name} (test at {p['alpha_test']:g})"
     for k in ("delta", "a0", "robust_weight"):
@@ -73,7 +74,9 @@ def rule_record(primary_config: dict, plan: dict, alpha: float | None, analyst: 
         "rule_table": [{"key": k, "when": w, "conclusion": c} for k, w, c in RULE_TABLE],
         "rule_checks": list(RULE_CHECKS),
         "decision_rule": {"bayesian_probability_above": cut,
-                          "frequentist_one_sided_p_below": S.frequentist_level(alpha, cut)},
+                          "frequentist_one_sided_p_below": S.frequentist_level(alpha, cut),
+                          "quantity": (rule or {}).get("quantity"), "direction": (rule or {}).get("direction"),
+                          "threshold": (rule or {}).get("threshold"), **S.plan_hypothesis(plan)},
         "approved_by": analyst, "approved_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "plan_hash": plan_hash(plan),
     }
@@ -113,22 +116,37 @@ def _verdict_words(v: dict | None, cut: float | None, level: float | None) -> st
     return f"one-sided p {v['value']:.3f}" + (f"; the rule needs below {level:.3g}" if level is not None else "")
 
 
-def headline(outcome: dict, label: str, failed_names: list[str] | None = None) -> str:
-    """The rule table's sentence for this run, with the primary analysis named."""
+def _evidence(v: dict | None, cut: float | None, level: float | None, event: str = "benefit") -> str | None:
+    """'P(RD > 0) 0.991 > 0.975' or 'one-sided p 0.008 < 0.025' (the sign says which side of the cut-off it is on)."""
+    if not v or v.get("value") is None or v.get("meets") is None:
+        return None
+    if v["kind"] == "probability" and cut is not None:
+        return f"P({event}) {v['value']:.3f} {'>' if v['meets'] else '≤'} {cut:g}"
+    if v["kind"] == "p_value" and level is not None:
+        return f"one-sided p {v['value']:.3f} {'<' if v['meets'] else '≥'} {level:.3g}"
+    return None
+
+
+def headline(outcome: dict, label: str, failed_names: list[str] | None = None, cut: float | None = None,
+             level: float | None = None, event: str = "benefit") -> str:
+    """The test result of the primary analysis, in hypothesis-testing words (Steve 2026-11-30), with its number against
+    the cut-off: 'SAM (δ 0.15): reject H₀ (P(RD > 0) 0.991 > 0.975)'."""
     k = outcome["key"]
     if outcome.get("no_primary"):
-        return "No primary analysis was chosen: no conclusion can be drawn."
+        return "No primary analysis was chosen: no test result."
+    ev = _evidence(outcome.get("verdict"), cut, level, event)
+    tail = f" ({ev})" if ev else ""
     if k == "holds":
-        return f"Primary analysis {label} meets the decision rule: the conclusion holds."
+        return f"{label}: reject H₀{tail}."
     if k == "discuss":
-        what = " and ".join(failed_names or outcome["failed_checks"]) or "a"
-        return f"Primary analysis {label} meets the decision rule, but its {what} check failed: discuss before reporting."
+        what = " and ".join(failed_names or outcome["failed_checks"]) or "a check"
+        return f"{label}: reject H₀, with a caveat: {what} flagged{tail}."
     if k == "not_met":
-        return f"Primary analysis {label} does not meet the decision rule: no claim of benefit."
+        return f"{label}: do not reject H₀{tail}."
     v = outcome.get("verdict") or {}
     st = v.get("status")
     why = "did not run" if st == "not run" else "failed" if st not in (None, "ok") else "could not be judged"
-    return f"Primary analysis {label} {why}: no conclusion can be drawn."
+    return f"No test result: the primary analysis {label} {why}."
 
 
 def sensitivity_line(primary_config_id: str, rows: list[dict], verdict_rows: list[dict], failed: dict[str, list[str]],
@@ -137,6 +155,7 @@ def sensitivity_line(primary_config_id: str, rows: list[dict], verdict_rows: lis
     by = {v["config_id"]: v for v in verdict_rows}
     sens = [r for r in rows if not r.get("base_config_id") and r["method_id"] not in ANCHORS and r["config_id"] != primary_config_id]
     judged = [r for r in sens if (by.get(r["config_id"]) or {}).get("meets") is not None]
+    also = " also" if (by.get(primary_config_id) or {}).get("meets") else ""
     meeting = [r for r in judged if by[r["config_id"]]["meets"]]
     failed_runs = [r for r in sens if r.get("status") not in ("ok", "not run")]
     not_run = [r for r in sens if r.get("status") == "not run"]
@@ -150,7 +169,9 @@ def sensitivity_line(primary_config_id: str, rows: list[dict], verdict_rows: lis
             tail = (", each with a failed check" if len(flagged) == len(meeting) and len(meeting) > 1 else
                     ", with a failed check" if len(flagged) == len(meeting) else
                     f"; {', '.join(S.short_name(r['method_id'], register) for r in flagged)} with a failed check")
-        text = f"Sensitivity analyses: {len(meeting)} of {len(sens)} meet the rule" + (f" ({names}{tail})" if meeting else "")
+        lead = "Sensitivity analyses" if (by.get(primary_config_id) or {}).get("meets") is not False else \
+            "Sensitivity analyses, for discussion only"
+        text = f"{lead}: {len(meeting)} of {len(sens)}{also} reject H₀" + (f" ({names}{tail})" if meeting else "")
         for group, words in ((failed_runs, "failed"), (not_run, "did not run"), (unjudged, "could not be judged")):
             if group:
                 text += f"; {', '.join(S.short_name(r['method_id'], register) for r in group)} {words}"
@@ -158,7 +179,7 @@ def sensitivity_line(primary_config_id: str, rows: list[dict], verdict_rows: lis
     nb = next((r for r in rows if r["method_id"] == "NO_BORROW" and not r.get("base_config_id")), None)
     nv = by.get(nb["config_id"]) if nb else None
     if nv and nv.get("meets") is not None:
-        parts.append(f"No borrowing {'meets it too' if nv['meets'] else 'does not meet it'} ({nv['value']:.3f}).")
+        parts.append(f"No borrowing {('also rejects' if also else 'rejects') if nv['meets'] else 'does not reject'} H₀ ({nv['value']:.3f}).")
     return " ".join(parts)
 
 

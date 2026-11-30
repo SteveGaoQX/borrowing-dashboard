@@ -75,18 +75,22 @@ def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict
             doc.add_paragraph(n, style="List Bullet")
 
     # primary analysis and rules
-    doc.add_heading("Primary analysis and conclusion rules", 1)
+    doc.add_heading("Primary analysis and decision rule", 1)
     if rule:
         dr = rule.get("decision_rule") or {}
         doc.add_paragraph(f"Primary analysis: {rule['primary']['label']}; every other borrowing method is a sensitivity "
                           f"analysis. Approved by {rule.get('approved_by', '')} on {str(rule.get('approved_at', ''))[:16].replace('T', ' ')}.")
-        doc.add_paragraph(f"Decision rule: Bayesian, P(benefit) above {dr.get('bayesian_probability_above')}; frequentist, "
-                          f"one-sided p below {dr.get('frequentist_one_sided_p_below')}.")
-        _table(doc, ["When", "Conclusion"], [[r["when"], r["conclusion"]] for r in rule.get("rule_table", [])])
+        h = S.hypothesis(dr) if dr.get("quantity") else {"event": dr.get("event") or "benefit", "null": dr.get("null") or ""}
+        doc.add_paragraph(f"{h['null']} Reject H₀ if P({h['event']} | data) > {dr.get('bayesian_probability_above')} (Bayesian); "
+                          f"or one-sided p < {dr.get('frequentist_one_sided_p_below')} (frequentist).")
+
     if outcome:
         prim = next((c for c in cards if c["role"] == "Primary"), None)
-        doc.add_paragraph("Conclusion by the rule for this run: " +
-                          SR.headline(outcome, prim["name"] if prim else "—", [SR.CHECK_NAMES[k].lower() for k in outcome["failed_checks"]]))
+        dr = (rule or {}).get("decision_rule") or {}
+        doc.add_paragraph("Test result of the primary analysis: " +
+                          SR.headline(outcome, prim["name"] if prim else "—", [SR.CHECK_NAMES[k].lower() for k in outcome["failed_checks"]],
+                                      dr.get("bayesian_probability_above"), dr.get("frequentist_one_sided_p_below"),
+                                      dr.get("event") or "benefit"))
 
     # methods
     doc.add_heading("Methods", 1)
@@ -118,7 +122,7 @@ def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict
 
     # results
     doc.add_heading("Results", 1)
-    _table(doc, ["Role", "Analysis", "Estimate", "95% interval", "P(benefit) or p", "Rule", "Prior ESS"], [
+    _table(doc, ["Role", "Analysis", "Estimate", "95% interval", f"P({((rule or {}).get('decision_rule') or {}).get('event') or 'benefit'}) or p", "Rule", "Prior ESS"], [
         [c["role"], c["name"], _num(c["point"], signed=True),
          f"{_num(c['lower'], signed=True)} to {_num(c['upper'], signed=True)}" if c["point"] is not None else "—",
          (f"P {c['evidence']:.3f}" if c["evidence_kind"] == "probability" else f"p {c['evidence']:.3f}" if c["evidence_kind"] == "p_value" else "—"),
