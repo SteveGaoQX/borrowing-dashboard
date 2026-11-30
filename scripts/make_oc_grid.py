@@ -110,7 +110,7 @@ def main():
                     "not used with --calibration, whose seeds come from the screening stream of track_s_binary")
     ap.add_argument("--history-mode", choices=("fixed", "redraw"), default="fixed", help="fixed: counts x = round(n p) used as observed; redraw: redrawn from p in every replicate (grid_v1)")
     ap.add_argument("--calibration", action="store_true", help="the Track-S screening grid from the history bank (docstring)")
-    ap.add_argument("--designs", default=",".join(ts.DESIGNS), help="--calibration: history designs")
+    ap.add_argument("--designs", default=",".join(ts.CALIBRATION_DESIGNS), help="--calibration: history designs")
     ap.add_argument("--k", type=int, default=ts.K_BANK, help="--calibration: the first k histories of each design")
     ap.add_argument("--experiment", choices=tuple(ts.EXPERIMENTS), default="conditional", help="--calibration: the drift anchor")
     ap.add_argument("--n-control", default=",".join(map(str, ts.N_CONTROL)), help="--calibration: current control sizes")

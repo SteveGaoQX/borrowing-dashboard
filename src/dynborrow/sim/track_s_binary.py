@@ -43,8 +43,16 @@ DESIGNS = {
                 "studies": (("H1", 100, 0.25), ("H2", 100, 0.30), ("H3", 100, 0.35))},
     "single1": {"label": "1 study x 300 at 0.30 (the pooled information of homog3 in one study)",
                 "studies": (("H1", 300, 0.30),)},
+    # appended (the design index fixes the seeds, so existing designs keep theirs): homog3 and hetero3 split into five
+    # studies, the same 300 patients and the same range of study rates, so the contrast is the number of studies only
+    "homog5": {"label": "5 studies x 60 at the same rate 0.30 (homog3's 300 patients in five studies)",
+               "studies": tuple((f"H{j}", 60, 0.30) for j in range(1, 6))},
+    "hetero5": {"label": "5 studies x 60 at fixed study rates 0.25 / 0.275 / 0.30 / 0.325 / 0.35 (hetero3's range in five studies)",
+                "studies": (("H1", 60, 0.25), ("H2", 60, 0.275), ("H3", 60, 0.30), ("H4", 60, 0.325), ("H5", 60, 0.35))},
 }
 DESIGN_INDEX = {name: i for i, name in enumerate(DESIGNS)}
+CALIBRATION_DESIGNS = ("homog3", "hetero3", "single1")      # the one-parameter ladders' default designs (the pilot's)
+JOINT_DESIGNS = ("homog3", "hetero3", "single1", "homog5", "hetero5")   # the joint grids' default designs
 POPULATION_MODEL = ("each study's count x_j ~ Binomial(n_j, p_j) independently, with the study rates p_j fixed by the design "
                     "(no random study effect); the population pooled control rate is sum n_j p_j / sum n_j = 0.30 in every design")
 BANK_SEED_BASE = 31_000_000                     # history k of design d: numpy RandomState(BANK_SEED_BASE + 1000 d + k)
@@ -70,6 +78,17 @@ EXPERIMENTS = {"conditional": "realized pooled rate of the history (sum x / sum 
 STREAMS = {"screen": 100_000, "certify": 300_000, "evaluate": 500_000}
 ENGINE_SEED_OFFSET = 1_000_000_000
 MAX_REPS = 1_000_000
+# The layout above holds the first 4 designs (index 0..3). Designs from index 4 on use the extended layout in the free
+# data-seed range 700,000,001 .. 1,000,000,000 (engine seeds 1.7e9 .. 2.0e9, below 2^31 - 1): spec seed = STREAMS_EXT +
+# 100 x slot, slot = 50 (d - 4) + (k - 1), so a history holds 100,000 replicate seeds; screening 700,000,001 ..
+# 800,000,000, certification .. 900,000,000, evaluation .. 1,000,000,000, for at most 20 such designs x 50 histories.
+ORIGINAL_LAYOUT_DESIGNS = 4
+STREAMS_EXT = {"screen": 700_000, "certify": 800_000, "evaluate": 900_000}
+SLOT_STEP_EXT = 100
+MAX_REPS_EXT = 100_000
+EXT_LAYOUT_DESIGNS = 20
+if len(DESIGNS) > ORIGINAL_LAYOUT_DESIGNS + EXT_LAYOUT_DESIGNS:
+    raise RuntimeError("the seed layouts hold at most 24 designs")
 
 # ---- methods -------------------------------------------------------------------------------------------------------
 R2_THRESHOLDS = (0.99, 0.985, 0.98, 0.975) + tuple(round(0.97 - 0.005 * i, 3) for i in range(19))   # 0.99 .. 0.88
@@ -157,9 +176,16 @@ def resolve_config(config_id: str) -> dict:
 
 # ---- history bank --------------------------------------------------------------------------------------------------
 def slot(design: str, k: int) -> int:
+    """History k's slot within its design's seed layout (the original one for designs 0..3, the extended one after)."""
     if not 1 <= k <= K_MAX:
         raise ValueError(f"history index k = {k} outside 1..{K_MAX} (the seed layout holds {K_MAX} histories per design)")
-    return K_MAX * DESIGN_INDEX[design] + (k - 1)
+    d = DESIGN_INDEX[design]
+    return K_MAX * (d if d < ORIGINAL_LAYOUT_DESIGNS else d - ORIGINAL_LAYOUT_DESIGNS) + (k - 1)
+
+
+def max_reps(design: str) -> int:
+    """Replicates a spec of this design may hold without touching the next history's seeds."""
+    return MAX_REPS if DESIGN_INDEX[design] < ORIGINAL_LAYOUT_DESIGNS else MAX_REPS_EXT
 
 
 def history_seed(design: str, k: int) -> int:
@@ -176,6 +202,10 @@ def draw_history(design: str, k: int) -> dict:
 def population_rate(design: str) -> float:
     st = DESIGNS[design]["studies"]
     return sum(n * p for _, n, p in st) / sum(n for _, n, _ in st)
+
+
+def history_total(design: str) -> int:
+    return sum(n for _, n, _ in DESIGNS[design]["studies"])
 
 
 def realized_rate(history: dict) -> float:
@@ -267,7 +297,9 @@ def load_bank(repo_root: Path, design: str) -> dict:
 
 # ---- specs ---------------------------------------------------------------------------------------------------------
 def spec_seed(stage: str, design: str, k: int) -> int:
-    return STREAMS[stage] + 1000 * slot(design, k)
+    if DESIGN_INDEX[design] < ORIGINAL_LAYOUT_DESIGNS:
+        return STREAMS[stage] + 1000 * slot(design, k)
+    return STREAMS_EXT[stage] + SLOT_STEP_EXT * slot(design, k)
 
 
 def _tag(x: float) -> str:
@@ -276,8 +308,8 @@ def _tag(x: float) -> str:
 
 def scenario_spec(design: str, history: dict, experiment: str, n_c: int, drift: float, effect_sd: float, stage: str,
                   role: str, reps: int, configurations: list, paired_references: list | None = None) -> dict:
-    if not 1 <= reps <= MAX_REPS:
-        raise ValueError(f"reps must lie in 1..{MAX_REPS} (the seed streams are disjoint up to that many replicates)")
+    if not 1 <= reps <= max_reps(design):
+        raise ValueError(f"reps must lie in 1..{max_reps(design)} (the seed streams are disjoint up to that many replicates)")
     anchor = anchor_rate(design, history, experiment)
     rates = true_rates(design, anchor, drift, effect_sd)
     why = refusal(rates)

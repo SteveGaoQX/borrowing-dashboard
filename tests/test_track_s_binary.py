@@ -37,7 +37,13 @@ def test_committed_bank_is_reproducible_and_recorded(banks):
             assert [(s["study_id"], s["n"]) for s in h["studies"]] == [(sid, n) for sid, n, _ in ts.DESIGNS[d]["studies"]]
             assert h["pooled_rate"] == pytest.approx(sum(s["x"] for s in h["studies"]) / sum(s["n"] for s in h["studies"]))
         assert b["population_model"]["pooled_rate"] == pytest.approx(0.30)
-    assert len({h["seed"] for b in banks.values() for h in b["histories"]}) == 3 * ts.K_BANK
+    assert len({h["seed"] for b in banks.values() for h in b["histories"]}) == len(ts.DESIGNS) * ts.K_BANK
+    # the five-study designs: the same 300 patients and the same range of study rates as homog3 / hetero3
+    for five, three in (("homog5", "homog3"), ("hetero5", "hetero3")):
+        st5, st3 = ts.DESIGNS[five]["studies"], ts.DESIGNS[three]["studies"]
+        assert len(st5) == 5 and ts.history_total(five) == ts.history_total(three) == 300
+        assert (min(p for *_, p in st5), max(p for *_, p in st5)) == (min(p for *_, p in st3), max(p for *_, p in st3))
+    assert list(ts.DESIGNS)[:3] == list(ts.CALIBRATION_DESIGNS) and set(ts.JOINT_DESIGNS) == set(ts.DESIGNS)
     # a history whose window leaves the domain is counted, never redrawn (hetero3_k20, pooled rate 0.247, in the committed bank)
     un = {d: b["summary"]["conditional_window_unavailable"] for d, b in banks.items()}
     for d, ids in un.items():
@@ -81,19 +87,35 @@ def test_anchors_drift_algebra_and_domain(banks):
 
 
 def test_seed_streams_are_disjoint():
+    # every (stage, design, history) block of data seeds and its engine seeds, for every design of both layouts
     ranges = []
     for stage in ts.STREAMS:
-        lo = min(ts.spec_seed(stage, d, 1) for d in ts.DESIGNS) * 1000 + 1
-        hi = max(ts.spec_seed(stage, d, ts.K_MAX) for d in ts.DESIGNS) * 1000 + ts.MAX_REPS
-        ranges += [(lo, hi), (lo + ts.ENGINE_SEED_OFFSET, hi + ts.ENGINE_SEED_OFFSET)]
+        for d in ts.DESIGNS:
+            for k in range(1, ts.K_MAX + 1):
+                lo = ts.spec_seed(stage, d, k) * 1000 + 1
+                hi = ts.spec_seed(stage, d, k) * 1000 + ts.max_reps(d)
+                ranges += [(lo, hi), (lo + ts.ENGINE_SEED_OFFSET, hi + ts.ENGINE_SEED_OFFSET)]
     ranges.sort()
     assert all(a[1] < b[0] for a, b in zip(ranges, ranges[1:])) and ranges[-1][1] < 2 ** 31 - 1   # no overlap, no wrap
-    # one history's slots never touch the next history's: seed * 1000 + i, i <= MAX_REPS
+    # the original layout holds the first four designs, unchanged: spec seed = stream + 1000 (50 d + k - 1)
+    for stage, base in ts.STREAMS.items():
+        for d in list(ts.DESIGNS)[:ts.ORIGINAL_LAYOUT_DESIGNS]:
+            assert ts.spec_seed(stage, d, 7) == base + 1000 * (50 * ts.DESIGN_INDEX[d] + 6) and ts.max_reps(d) == ts.MAX_REPS
+    assert ts.spec_seed("screen", "homog3", 1) == 100_000 and ts.spec_seed("evaluate", "single1", 30) == 500_000 + 1000 * 129
+    # the extended layout: stream + 100 slot, 100,000 replicates per history, data seeds 700,000,001 .. 1,000,000,000
+    assert ts.DESIGN_INDEX["hetero5"] == ts.ORIGINAL_LAYOUT_DESIGNS and ts.spec_seed("screen", "hetero5", 1) == 700_000
+    assert ts.spec_seed("certify", "hetero5", 2) == 800_100 and ts.max_reps("hetero5") == ts.MAX_REPS_EXT
+    ext = [r for r in ranges if 700_000_000 < r[0] <= 1_000_000_000]
+    assert ext and max(r[1] for r in ext) <= 1_000_000_000
+    # one history's slots never touch the next history's: seed * 1000 + i, i <= max_reps
     assert ts.spec_seed("screen", "homog3", 2) * 1000 - ts.spec_seed("screen", "homog3", 1) * 1000 >= ts.MAX_REPS
+    assert ts.spec_seed("screen", "hetero5", 2) * 1000 - ts.spec_seed("screen", "hetero5", 1) * 1000 >= ts.MAX_REPS_EXT
     with pytest.raises(ValueError):
         ts.slot("homog3", ts.K_MAX + 1)
     with pytest.raises(ValueError, match="reps"):
         ts.scenario_spec("homog3", ts.draw_history("homog3", 1), "repeated", 20, 0.0, 0.0, "screen", "window", ts.MAX_REPS + 1, [])
+    with pytest.raises(ValueError, match="reps"):
+        ts.scenario_spec("hetero5", ts.draw_history("hetero5", 1), "repeated", 20, 0.0, 0.0, "screen", "window", ts.MAX_REPS_EXT + 1, [])
 
 
 def test_ladders_zero_limits_and_register():
@@ -123,6 +145,7 @@ def test_ladders_zero_limits_and_register():
 
 
 def test_screening_bundle_and_grid_script(banks, tmp_path, monkeypatch):
+    banks = {d: banks[d] for d in ts.CALIBRATION_DESIGNS}          # the --calibration default
     specs, refused, prefit = ts.screening_bundle(banks, 3, "conditional", (20, 50), 500)
     assert len(specs) == 3 * 3 * 2 * (len(ts.WINDOW_DRIFTS) + 1) and refused == [] and len(prefit) == 9
     null = [s for s in specs if s["design"]["effect_sd"] == 0]
@@ -310,3 +333,4 @@ def test_ladder_outcomes_are_reported_not_repaired():
     assert pick(0.08, 0.0, mid)["PP_FIXED"] == "interior"
     assert set(pick(0.02, 0.0)) == {"no qualifying setting"}
     assert pick(0.025, 0.0)["NO_BORROW"] == "chosen at the highest threshold of the ladder" and pick(0.05, 0.0)["NO_BORROW"] == "interior"
+
