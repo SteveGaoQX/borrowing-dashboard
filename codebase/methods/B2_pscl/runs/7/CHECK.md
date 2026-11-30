@@ -1,6 +1,6 @@
 # B2 runs/7: supplementary PSCL operating characteristics (sample size, strata, allocation, PS model, continuous overlap)
 
-Status (2026-11-27, Sijia): **done.** 40 new cells × 1,000 replicates, plus one cell that repeats the original study
+Verdict (actual.json `pass`): **passed, 2 of 2 criteria of expected.json:** the repeated original cell reproduces `examples/oc_demo_pscl/imbalanced_null.oc.json` (rejection rates and coverages equal), and all 41 cells ran. The bias flags and the other findings below are reported, not pass / fail criteria. 40 new cells × 1,000 replicates, plus one cell that repeats the original study
 exactly. This study fills the two gaps listed in the B2 to-dos: the original study (`examples/oc_demo_pscl`, runs/4)
 had one design point, and the continuous study had no poor-overlap scenario. It found two problems, both described
 below: psrwe's inverse_distance allocation gives undefined SEs when overlap is poor, and 10 strata with 50 current
