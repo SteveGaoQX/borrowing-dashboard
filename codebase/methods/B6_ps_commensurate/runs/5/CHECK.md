@@ -1,6 +1,6 @@
 # B6 runs/5: PS-weighting route of psborrow2 against its vignette
 
-Status (2026-11-23, Sijia): **passed: all 99 printed numbers of the vignette reproduced to the last printed digit.**
+Verdict (actual.json `verdict`, `pass`): **passed, 99 of 99 checks: every printed number of the vignette reproduced to the last printed digit.**
 
 ## What is checked
 

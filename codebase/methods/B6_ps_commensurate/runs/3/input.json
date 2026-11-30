@@ -1,0 +1,4 @@
+{
+  "data": "the runs/1-2 cohort: trial 100 treated / 50 controls + 50 PS-matched external controls (../cohort.R, ../1/matched_external_ids.json; data seed 20261019)",
+  "endpoints": ["binary", "continuous", "survival"]
+}

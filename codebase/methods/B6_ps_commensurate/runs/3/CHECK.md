@@ -1,8 +1,9 @@
 # B6 runs/3: degenerate tau
 
-Status (Sijia): **tau → large passed for continuous and survival; binary 0.106 MLE-SE (tolerance 0.1, not passed).
-tau → 0 not passed: continuous 3.72 MC SE from fullborrow; the fits have 7–31 % divergent draws.** Numbers from
-`../2/run.R` (same fits, `../2/actual.json`) and `divscan.R` (`divscan_binary.json`).
+Verdict (actual.json `verdict`, `pass`): **partly passed, 4 of 6 checks.** Not passed: tau → large, binary,
+0.106 MLE-SE from the separate-intercept MLE (limit 0.1, over by 0.006); tau → 0, continuous, 3.72 MC SE from
+fullborrow (limit 2, over by 1.72). The tau → 0 fits have 13–17 % divergent draws. Numbers from `../2/run.R` (same
+fits, `../2/actual.json`) and `divscan.R` (`divscan_binary.json`).
 
 ## What is checked
 
@@ -48,6 +49,7 @@ The package writes the model in the centred form (`gammaCC ~ normal(gammaEC, tau
 ```
 Rscript ../2/run.R 4 5000 ../2      # tau → 0 and tau → large, all endpoints
 Rscript divscan.R                    # divergences against the scale (binary, two seeds), about 15 min
+python3 ../verdict.py 3              # checks every rule of expected.json, writes actual.json
 ```
 
 The cohort is that of runs/1–2 (`../cohort.R`, `../1/matched_external_ids.json`).

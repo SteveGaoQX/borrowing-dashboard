@@ -1,6 +1,6 @@
 # B6 runs/6: psborrow2's PS-weighting route on the smoke-test data
 
-Status (2026-11-23, Sijia): **passed (binary and survival).** The weighted fences sit on weighted maximum likelihood
+Verdict (actual.json `verdict`, `pass`): **passed, 8 of 8 checks (binary and survival).** The weighted fences sit on weighted maximum likelihood
 and both commensurate fits lie between them. Run in the container (CmdStan 2.36.0).
 
 ## What is run
@@ -47,4 +47,5 @@ Two things to note for the platform:
 ```
 cd codebase/methods/B6_ps_commensurate/runs/6
 Rscript run.R .      # about 5 minutes; psborrow2 0.0.5.1 and CmdStan
+python3 ../verdict.py 6   # checks every rule of expected.json, writes rule_checks, verdict and pass into actual.json
 ```

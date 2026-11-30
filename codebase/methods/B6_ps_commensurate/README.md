@@ -66,19 +66,26 @@ produced divergent transitions in the commensurate fits (24 and 3 binary, 27 sur
 
 ## Validation runs (2026-11-23, Sijia; details in runs/README.md and runs/<k>/CHECK.md)
 
-- runs/1: psBayesborrow ↔ psborrow2 on the same data, all three endpoints. Given the same matched data the two packages
-  fit the same likelihood (only the control intercepts are linked, covariate coefficients shared); they differ in the
-  scale of the borrowing prior (SD vs precision) and in how PS enters. Aligned by importance reweighting
-  (half-Cauchy(1) on σ → Gamma(0.5, b) on 1/σ²): within 2 MCSE for continuous and survival; binary within 2 MCSE on a
-  repeat, narrowly outside on the first seeds (psBayesborrow's Monte Carlo error is understated by its divergences).
-- runs/2: noborrow / fullborrow within 0.1 MLE-SE of glm / lm / survreg (binary, continuous, survival).
-- runs/3: τ → large matches the separate-intercept MLE; τ → 0 cannot be sampled reliably (7–31 % divergent draws,
-  n_eff down to 33, continuous 3.7 MC SE from fullborrow): psBayesborrow's centred parametrisation, no adapt_delta.
-- runs/4: 8 drift scenarios × 500 replicates (Cannon): both commensurate priors lie between the fences in 16/16 cells;
+Verdicts count every rule of each run's expected.json (actual.json `verdict`, `pass`): runs/2, 5, 6 passed; runs/1, 3, 4
+partly passed.
+
+- runs/1 (partly passed, 10/12): psBayesborrow ↔ psborrow2 on the same data, all three endpoints. Given the same matched
+  data the two packages fit the same likelihood (only the control intercepts are linked, covariate coefficients
+  shared); they differ in the scale of the borrowing prior (SD vs precision) and in how PS enters. Aligned by importance
+  reweighting (half-Cauchy(1) on σ → Gamma(0.5, b) on 1/σ²): within 2 MCSE for continuous and survival and for binary
+  at b = 2; binary at b = 0.125 is 2.05 (mean) and 2.36 (SD) MCSE apart, limit 2. On a repeat with fresh seeds the
+  binary comparisons are within 2 MCSE (psBayesborrow's two runs differ by 2.36 of its own MCSE).
+- runs/2 (passed, 6/6): noborrow / fullborrow within 0.1 MLE-SE of glm / lm / survreg (binary, continuous, survival).
+- runs/3 (partly passed, 4/6): τ → large matches the separate-intercept MLE for continuous and survival, binary 0.106
+  MLE-SE (limit 0.1); τ → 0 cannot be sampled reliably (7–31 % divergent draws, n_eff down to 33, continuous 3.72 MC SE
+  from fullborrow, limit 2): psBayesborrow's centred parametrisation, no adapt_delta.
+- runs/4 (partly passed, 38/40): 8 drift scenarios × 500 replicates (Cannon): both commensurate priors lie between the
+  fences in 16/16 cells; noborrow's type I error is 0.042 and 0.044 in scenarios 1 and 4, above 0.025 + 0.014;
   half-normal(0.5) type I error 0.060 under adverse drift; divergent transitions in 96–100 % of borrowing fits.
-- runs/5: psborrow2's PS-weighting vignette (IPTW weights, exponential and Weibull PH) reproduced, 99/99 printed numbers.
-- runs/6: psborrow2's PS-weighting route on the smoke-test data (binary, survival): weighted fences on weighted
-  maximum likelihood, commensurate fits between them.
+- runs/5 (passed, 99/99): psborrow2's PS-weighting vignette (IPTW weights, exponential and Weibull PH) reproduced, every
+  printed number.
+- runs/6 (passed, 8/8): psborrow2's PS-weighting route on the smoke-test data (binary, survival): weighted fences on
+  weighted maximum likelihood, commensurate fits between them.
 
 CmdStan 2.36.0 runs in Claude's cloud workspace and on Cannon, so psborrow2 is no longer Rockfish-only.
 

@@ -1,6 +1,6 @@
 # B6 runs/2: fences (noborrow / fullborrow against maximum likelihood)
 
-Status (2026-11-23, Sijia): **passed, all three endpoints.**
+Verdict (actual.json `verdict`, `pass`): **passed, 6 of 6 checks** (three endpoints × noborrow / fullborrow).
 
 ## What is checked
 
@@ -29,6 +29,7 @@ sample size above 6,000 for the treatment effect.
 ```
 cd codebase/methods/B6_ps_commensurate/runs/2
 Rscript run.R 4 5000 .      # about 10 min on one core; also produces the runs/3 numbers
+python3 ../verdict.py 2     # checks every rule of expected.json, writes rule_checks, verdict and pass into actual.json
 ```
 
 The cohort is that of runs/1 (`../cohort.R`, `../1/matched_external_ids.json`).

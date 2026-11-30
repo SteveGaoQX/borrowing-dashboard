@@ -261,5 +261,95 @@
       }
     }
   },
-  "note": "binary_seed+1000: the binary comparison repeated with every Stan seed + 1000 (Rscript run.R binary . 1000)"
+  "note": "binary_seed+1000: the binary comparison repeated with every Stan seed + 1000 (Rscript run.R binary . 1000)",
+  "rule_checks": [
+    {
+      "criterion": "binary, Gamma(shape 0.5, rate 0.125): posterior mean of theta, psBayesborrow (reweighted) vs psborrow2, |difference| in combined MCSE",
+      "ours": 2.048,
+      "limit": 2,
+      "pass": false,
+      "gap": 0.048
+    },
+    {
+      "criterion": "binary, Gamma(shape 0.5, rate 0.125): posterior SD of theta, |difference| in combined MCSE",
+      "ours": 2.3581,
+      "limit": 2,
+      "pass": false,
+      "gap": 0.3581
+    },
+    {
+      "criterion": "binary, Gamma(shape 0.5, rate 2): posterior mean of theta, psBayesborrow (reweighted) vs psborrow2, |difference| in combined MCSE",
+      "ours": 1.1558,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "binary, Gamma(shape 0.5, rate 2): posterior SD of theta, |difference| in combined MCSE",
+      "ours": 0.3874,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "continuous, Gamma(shape 0.5, rate 0.125): posterior mean of theta, psBayesborrow (reweighted) vs psborrow2, |difference| in combined MCSE",
+      "ours": 0.2376,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "continuous, Gamma(shape 0.5, rate 0.125): posterior SD of theta, |difference| in combined MCSE",
+      "ours": 0.6844,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "continuous, Gamma(shape 0.5, rate 2): posterior mean of theta, psBayesborrow (reweighted) vs psborrow2, |difference| in combined MCSE",
+      "ours": 1.0835,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "continuous, Gamma(shape 0.5, rate 2): posterior SD of theta, |difference| in combined MCSE",
+      "ours": 0.6991,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, Gamma(shape 0.5, rate 0.125): posterior mean of theta, psBayesborrow (reweighted) vs psborrow2, |difference| in combined MCSE",
+      "ours": 1.6049,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, Gamma(shape 0.5, rate 0.125): posterior SD of theta, |difference| in combined MCSE",
+      "ours": 0.1794,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, Gamma(shape 0.5, rate 2): posterior mean of theta, psBayesborrow (reweighted) vs psborrow2, |difference| in combined MCSE",
+      "ours": 1.6962,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, Gamma(shape 0.5, rate 2): posterior SD of theta, |difference| in combined MCSE",
+      "ours": 0.3003,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    }
+  ],
+  "n_checks": 12,
+  "n_passed": 10,
+  "verdict": "partly passed",
+  "pass": false
 }

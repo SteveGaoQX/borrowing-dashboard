@@ -1,9 +1,11 @@
 # B6 runs/1: psBayesborrow against psborrow2, same data and same commensurate model
 
-Status (2026-11-23, Sijia): **passed for continuous and survival (both priors); binary passed on a repeat with fresh
-seeds and missed 2 MCSE narrowly on the first seeds (z 2.05 / 2.36 at the strong-borrowing prior), which we trace
-to psBayesborrow understating its own Monte Carlo error (see below).** The two programs agree to within 0.007 on
-every posterior mean, against posterior SDs of 0.16–0.39. Run in the container (CmdStan 2.36.0), not on Cannon.
+Verdict (actual.json `verdict`, `pass`): **partly passed, 10 of 12 checks.** Not passed: binary at the
+strong-borrowing prior Gamma(0.5, 0.125), posterior mean 2.05 combined MCSE apart (limit 2, over by 0.05) and posterior
+SD 2.36 apart (over by 0.36). Continuous and survival pass at both priors, binary at Gamma(0.5, 2). On a repeat of the
+binary fits with every Stan seed + 1000 all four binary comparisons are within 2 MCSE (z 0.92 / 0.32 and 0.99 / 1.97);
+the repeat is reported, not counted. The two programs agree to within 0.007 on every posterior mean, against posterior
+SDs of 0.16–0.39. Run in the container (CmdStan 2.36.0), not on Cannon.
 
 ## Why reweighting
 
@@ -47,6 +49,7 @@ combined MCSE, the two psborrow2 runs by 1.1 of theirs.
 cd codebase/methods/B6_ps_commensurate/runs/1
 Rscript run.R all .          # about 6 minutes; rstan, psBayesborrow 1.1.0, psborrow2 0.0.5.1, CmdStan
 Rscript run.R binary . 1000  # the repeat with fresh seeds (writes actual_binary_seed+1000.json)
+python3 ../verdict.py 1      # checks every rule of expected.json, writes rule_checks, verdict and pass into actual.json
 ```
 
 The 50 external controls are read from `matched_external_ids.json` (`../cohort.R`).

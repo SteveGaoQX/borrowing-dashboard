@@ -232,5 +232,53 @@
       "seconds": 469.81568432
     }
   },
-  "written": "2026-11-23 22:25:45 UTC"
+  "written": "2026-11-23 22:25:45 UTC",
+  "rule_checks": [
+    {
+      "criterion": "binary, noborrow: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0365,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "binary, fullborrow: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0551,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "continuous, noborrow: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0325,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "continuous, fullborrow: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0263,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, noborrow: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0148,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, fullborrow: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0326,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    }
+  ],
+  "n_checks": 6,
+  "n_passed": 6,
+  "verdict": "passed",
+  "pass": true
 }

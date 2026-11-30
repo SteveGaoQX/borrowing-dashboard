@@ -1,0 +1,7 @@
+{
+  "reference": "the limits of the commensurate prior: tau -> 0 ties the current and external control intercepts (fullborrow of the same package); tau -> large unlinks them (the separate-intercept MLE on current + matched external data, not noborrow, because psBayesborrow shares the covariate coefficients across sources)",
+  "rules": [
+    "tau -> 0 (half-normal scale 1e-3), each endpoint: |posterior mean - fullborrow posterior mean| <= 2 Monte Carlo SE of the difference",
+    "tau -> large (half-Cauchy scale 1e3), each endpoint: |posterior mean - separate-intercept MLE| <= 0.1 MLE-SE"
+  ]
+}

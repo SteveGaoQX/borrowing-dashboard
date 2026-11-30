@@ -1,8 +1,11 @@
 # B6 runs/4: operating characteristics against outcome drift
 
-Status (2026-11-23, Sijia): **passed: in all 8 scenarios both commensurate priors lie between the two fences
-(rejection rate and mean estimate). Run on Cannon, job 63277685, 8 scenarios × 500 replicates, 4 chains × 2000
-(4,000 post-warmup draws per fit).** Two findings to carry forward: the half-normal(0.5) prior inflates type I error to
+Verdict (actual.json `verdict`, `pass`): **partly passed, 38 of 40 checks.** Not passed: noborrow's type I error
+in scenario 1 (driftOR 1) 0.042 and in scenario 4 (driftOR 1/1.5) 0.044, above the limit 0.025 + 0.014 = 0.039 by
+0.003 and 0.005 (scenarios 2 and 3, 0.038 and 0.034, pass). Passed: in all 8 scenarios both commensurate priors lie
+between the two fences (rejection rate and mean estimate, 32 checks); with driftOR 1 fullborrow is unbiased and has a
+smaller empirical SD than noborrow (4 checks). Run on Cannon, job 63277685, 8 scenarios × 500 replicates, 4 chains ×
+2000 (4,000 post-warmup draws per fit). Two findings to carry forward: the half-normal(0.5) prior inflates type I error to
 0.060 under adverse drift, and 96–100 % of commensurate fits have divergent transitions (2–8 % of their draws).
 
 ## Design
@@ -27,7 +30,7 @@ package's centred parametrisation diverges; the pilot had 15–51 divergent draw
 bash -l cannon_setup.sh                      # installs psBayesborrow 1.1.0, quick test, submits the 8-task array
 # when the 8 tasks finish (about 10 minutes each on 16 cores):
 module load R/4.5.1-fasrc01 && export R_LIBS_USER=$HOME/apps/R/4.5.1
-Rscript summarise.R results actual.json      # prints the table and the check; copy actual.json back here
+Rscript summarise.R results actual.json      # prints the table and every check of expected.json; copy actual.json back here
 ```
 
 ## Result (actual.json; rejection rate with Monte Carlo SE in brackets, 500 replicates per cell)
@@ -56,15 +59,15 @@ and -0.170 to -0.373 (fullborrow).
 
 Reading:
 
-- **Main check passed:** 16 of 16 (scenario × prior) cells have both the rejection rate and the mean between the
+- **Between the fences:** 16 of 16 (scenario × prior) cells have both the rejection rate and the mean between the
   fences. The commensurate prior behaves as designed: it gains power when the external controls agree (0.554 / 0.600
   vs 0.510) and moves toward noborrow as the drift grows. The half-Cauchy(2) prior stays closer to noborrow than the
   half-normal(0.5) prior, i.e. it borrows less.
 - **Type I error under adverse drift** (external controls with lower response, driftOR 1/1.5): fullborrow 0.090,
   half-normal(0.5) 0.060, half-Cauchy(2) 0.042, noborrow 0.044. The half-normal(0.5) setting of the package examples is
   not robust to this drift; half-Cauchy(2) is.
-- **noborrow is itself above 0.025** (0.034–0.044; the four null cells together 0.040, MC SE 0.004), so the
-  expected.json rule "noborrow about 0.025" fails. This is the small-sample logistic model, not the borrowing: with
+- **noborrow is itself above 0.025** (0.034–0.044; the four null cells together 0.040, MC SE 0.004); the
+  expected.json rule "noborrow about 0.025, within 0.014" fails in scenarios 1 and 4. This is the small-sample logistic model, not the borrowing: with
   150 patients the posterior SD of the log-OR is smaller than its sampling SD (0.46–0.47 vs 0.50–0.52) and the estimate is
   biased away from zero (0.853 vs 0.767). The same holds for every method fitted to these data, so it does not affect
   the between-the-fences check.
