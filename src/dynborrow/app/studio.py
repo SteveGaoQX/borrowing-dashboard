@@ -2256,7 +2256,7 @@ def server(input, output, session):
             else:
                 nxt = ui.span("same", class_="src")
             return ui.tags.tr(ui.tags.td(r["param"], class_="p"), ui.tags.td(used), ui.tags.td(nxt),
-                              ui.tags.td(r["default"], class_="e"), ui.tags.td(r["effect"], class_="e"))
+                              ui.tags.td(S.external_words(r["default"]), class_="e"), ui.tags.td(S.external_words(r["effect"]), class_="e"))
 
         head = ui.tags.thead(ui.tags.tr(ui.tags.th("Setting"), ui.tags.th("Used in this run"), ui.tags.th("Next run"),
                                         ui.tags.th("Default"), ui.tags.th("What it does")))

@@ -29,7 +29,7 @@ from . import studio_support as S
 
 # ---------------------------------------------------------------------------------------------- primary analysis, rules
 # key, when it applies, what follows. Written into the run's rule file at approval; the results headline is the sentence
-# of the row that applies. Only the primary analysis's own method checks (balance, overlap, convergence) can turn "holds"
+# of the row that applies. Only the primary analysis's own method checks (balance, convergence) can turn "holds"
 # into "discuss"; the data checks and the type I error never change the conclusion.
 RULE_TABLE = (
     ("holds", "The primary analysis meets the decision rule and none of its checks failed.", "The conclusion holds."),
@@ -41,7 +41,9 @@ RULE_TABLE = (
 )
 CONCLUSIONS = {"holds": "Conclusion holds", "discuss": "Discuss before reporting", "not_met": "Conclusion does not hold",
                "no_result": "No conclusion"}
-RULE_CHECKS = ("balance", "overlap", "convergence")      # method-level checks; only a Fail on the primary's row counts
+# method-level checks; only a Fail on the primary's row counts. Overlap informs only (Steve 2026-11-30, option A):
+# trimming and low-overlap strata reduce how much is borrowed by design; what is borrowed is judged by the balance check.
+RULE_CHECKS = ("balance", "convergence")
 PARAM_SHORT = {"delta": "δ", "a0": "a0", "robust_weight": "robust weight", "alpha_test": "test at"}
 
 

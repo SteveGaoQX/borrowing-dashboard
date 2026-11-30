@@ -1123,3 +1123,12 @@ def test_engine_and_shared_text_reads_external_in_the_studio():
     plan, results, rows, v, chk = _fixture_run()
     note = w(prior_ess_note(rows))
     assert "with all 300 external control patients at full weight" in note and "historical" not in note
+
+
+def test_overlap_informs_and_never_changes_the_conclusion():
+    """Steve 2026-11-30 (option A): only balance after adjustment and sampling convergence on the primary change the
+    conclusion; overlap stays Attention."""
+    assert SR.RULE_CHECKS == ("balance", "convergence")
+    rows = [{"config_id": "a", "status": "ok", "kind": "probability", "value": 0.99, "meets": True}]
+    assert SR.rule_outcome("a", rows, {"a": ["overlap"]})["key"] == "holds"
+    assert SR.rule_outcome("a", rows, {"a": ["balance"]})["key"] == "discuss"
