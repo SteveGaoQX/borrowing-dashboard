@@ -76,13 +76,14 @@ treatment_posterior_normal <- function(dataset, estimand) {
 }
 
 # Exact decision probabilities when every quantity's posterior is a normal mixture {w, m, s}: P(X > threshold) or
-# P(X < threshold) summed over the components. Same output as decision_probs() on draws.
+# P(X < threshold) summed over the components (basis exact). Same fields as decision_probs() on draws.
 decision_probs_mixture <- function(rules, mixes) {
   if (length(rules) == 0) return(list())
   lapply(rules, function(r) {
     x <- mixes[[r$quantity]]
+    if (is.null(x)) stop(sprintf("decision rule quantity not available: %s", r$quantity), call. = FALSE)
     p <- sum(x$w / sum(x$w) * stats::pnorm(r$threshold, x$m, x$s, lower.tail = !identical(r$direction, "greater")))
-    list(name = r$name, quantity = r$quantity, direction = r$direction, threshold = r$threshold, posterior_probability = p)
+    decision_entry(r, p, "exact")
   })
 }
 

@@ -19,7 +19,7 @@ engine_npp_npp <- function(dataset, params, estimand, execution, rules = list())
                           control.mcmc = list(delta.ini = NULL, burnin = burnin, thin = 1))
   p <- as.numeric(fit$p %||% fit$P %||% stop("NPP::BerNPP_MCMC returned no p samples"))
   d <- as.numeric(fit$delta %||% stop("NPP::BerNPP_MCMC returned no delta samples"))
-  out <- assemble_from_control_draws(p, dataset, estimand, execution, rules)
+  out <- assemble_from_control_draws(p, dataset, estimand, execution, rules, basis = "mcmc", chains = 1L)   # one Metropolis-Hastings chain
   out$borrowing <- list(
     prior_ess = list(list(value = cp$a + cp$b + mean(d) * sum(hc$n), definition = "beta_a_plus_b",
                           note = "evaluated at the posterior mean of delta (= a0); approximation")),

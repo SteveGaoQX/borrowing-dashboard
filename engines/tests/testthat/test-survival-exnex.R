@@ -117,6 +117,7 @@ test_that("SURV_EXNEX treatment arm: the proportional-hazards fit recovers a kno
   expect_true(r$survival$log_hr$computed)
   expect_false(is.null(r$borrowing$conflict_diagnostics$diagnostics$proportional_hazards))
   expect_gt(r$decision_probabilities[[1]]$posterior_probability, 0.95)
+  expect_equal(r$decision_probabilities[[1]]$basis, "mcmc"); expect_true("mc_se" %in% names(r$decision_probabilities[[1]]))   # JAGS draws of the log HR
   expect_false(is.null(r$borrowing$conflict_diagnostics$diagnostics$proportional_hazards$max_rhat))
   # the Monte Carlo SE uses the effective sample size of the correlated MCMC draws, not their number
   nd <- r$survival$n_draws

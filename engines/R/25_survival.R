@@ -170,7 +170,10 @@ assemble_survival <- function(Lc, dataset, estimand, execution, rules, log_hr = 
          upper = unname(apply(S, 2, stats::quantile, 1 - (1 - level) / 2)))
   }
   list(estimates = est,
-       decision_probabilities = decision_probs(rules, draws),
+       # from the draws (basis monte_carlo or mcmc, with the Monte Carlo SE); log_hr draws from its quadrature are independent
+       # (inverse CDF), MCMC draws of it are labelled as its estimate is
+       decision_probabilities = decision_probs(rules, draws, chains = chains,
+                                               basis = list(default = basis, log_hr = if (is.null(log_hr$quantile)) log_hr$basis %||% "mcmc" else "monte_carlo")),
        mc_se_mean_rd = (function(e) if (is.finite(e)) stats::sd(draws$rmst_difference) / sqrt(e))(survival_ess(draws$rmst_difference, chains)),
        survival = list(t_star = ts$value, t_star_source = ts$source, time_unit = dataset$endpoint$time_unit %||% "unspecified",
                        time_breaks = b, n_draws = nd,

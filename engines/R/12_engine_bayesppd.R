@@ -57,7 +57,7 @@ engine_npp_bayesppd <- function(dataset, params, estimand, execution, rules = li
   a0s <- ps[["posterior samples of a0"]]
   a0s <- if (is.null(dim(a0s))) matrix(as.numeric(a0s), ncol = 1) else as.matrix(a0s)
   if (!length(mu_c)) stop("BayesPPD::two.grp.random.a0 returned no mu_c samples")
-  out <- assemble_from_control_draws(mu_c, dataset, estimand, execution, rules)
+  out <- assemble_from_control_draws(mu_c, dataset, estimand, execution, rules, basis = "mcmc", chains = 1L)   # one slice-sampler chain
   a0_mean <- colMeans(a0s)
   out$borrowing <- list(
     prior_ess = list(list(value = cp$a + cp$b + sum(a0_mean * hc$n), definition = "beta_a_plus_b",

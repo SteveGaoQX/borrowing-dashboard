@@ -37,8 +37,8 @@ def test_binary_rule_without_a_direction_is_higher_is_better():
 
 
 def test_lower_is_better_binary_reports_the_probability_of_fewer_events(tmp_path):
-    """No borrowing, Beta(1, 1) priors: the engine's P(risk difference < 0) is the exact P(p_t < p_c) within Monte Carlo
-    error, and with the same draws it is 1 - P(risk difference > 0)."""
+    """No borrowing, Beta(1, 1) priors: the engine's P(risk difference < 0) is P(p_t < p_c) computed exactly (no draws),
+    and it is 1 - P(risk difference > 0)."""
     reg = MethodRegister()
     probs = {}
     for direction in ("higher_is_better", "lower_is_better"):
@@ -52,12 +52,12 @@ def test_lower_is_better_binary_reports_the_probability_of_fewer_events(tmp_path
         assert res["status"] == "ok", res.get("error")
         (dec,) = res["decision_probabilities"]
         assert dec["direction"] == ("greater" if direction == "higher_is_better" else "less")
+        assert dec["basis"] == "exact" and "mc_se" not in dec
         probs[direction] = dec["posterior_probability"]
     assert probs["higher_is_better"] + probs["lower_is_better"] == pytest.approx(1.0, abs=1e-12)
     ds = _load("synthetic_concordant_v1")
     cur = ds["current"]
     t = stats.beta(1 + cur["treatment"]["x"], 1 + cur["treatment"]["n"] - cur["treatment"]["x"])
     c = stats.beta(1 + cur["control"]["x"], 1 + cur["control"]["n"] - cur["control"]["x"])
-    exact = integrate.quad(lambda x: c.pdf(x) * t.cdf(x), 0, 1)[0]          # P(p_t < p_c)
-    n = example_plan(ds, dataset_dir=DATASETS)["execution"]["n_draws"]
-    assert probs["lower_is_better"] == pytest.approx(exact, abs=4 * (exact * (1 - exact) / n) ** 0.5 + 1e-9)
+    exact = integrate.quad(lambda x: c.pdf(x) * t.cdf(x), 0, 1, epsabs=1e-13, epsrel=1e-12)[0]          # P(p_t < p_c)
+    assert probs["lower_is_better"] == pytest.approx(exact, abs=1e-10)
