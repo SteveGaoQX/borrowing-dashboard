@@ -138,6 +138,7 @@ ESS_LABELS = {   # the whole wording printed in brackets after the number
     "elir_events": "ELIR definition, in events",
     "gamma_shape_events": "sum of the Gamma shapes, in events",
     "historical_n_pooled": "pooled historical sample size",
+    "logit_precision_plug_in": "share of the external controls' log-odds precision kept by the plug-in prior, times their number",
     "moment": "moment-based definition",
     "morita": "Morita definition",
     "normal_precision_sigma_ref": "prior precision in units of sigma_ref",

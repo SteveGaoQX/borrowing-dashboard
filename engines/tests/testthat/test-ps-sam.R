@@ -182,9 +182,14 @@ test_that("continuous PS-SAM equals the official package calls; delta defaults t
   post <- RBesT::postmix(sp, data = yc)
   expect_equal(r$estimates$mean_control$mean, unname(summary(post)["mean"]), tolerance = 1e-10)
   expect_equal(r$estimates$mean_control$sd, unname(summary(post)["sd"]), tolerance = 1e-10)
-  # prior ESS in patients with the PS-weighted external SD, as RBesT::ess(sigma = ) computes it
+  # prior ESS in current-control patients (sigma_ref), as RBesT::ess(sigma = ) computes it and as the comparison block
+  # reports it; the values in patients with the PS-weighted external SD are kept beside it
   ess <- setNames(vapply(r$borrowing$prior_ess, `[[`, 0, "value"), vapply(r$borrowing$prior_ess, `[[`, "", "definition"))
-  expect_equal(unname(ess["elir"]), unname(suppressMessages(RBesT::ess(sp, "elir", sigma = RBesT::sigma(hp)))), tolerance = 1e-8)
+  expect_equal(unname(ess["elir"]), unname(suppressMessages(RBesT::ess(sp, "elir", sigma = sd(yc)))), tolerance = 1e-8)
+  expect_equal(unname(ess["elir"]), r$borrowing$comparison$prior_ess_elir, tolerance = 1e-6)
+  own <- cd$prior_ess_own_scale
+  expect_equal(own$sigma, RBesT::sigma(hp), tolerance = 1e-12)
+  expect_equal(own$values[[1]]$value, unname(suppressMessages(RBesT::ess(sp, "elir", sigma = RBesT::sigma(hp)))), tolerance = 1e-8)
   # an explicit delta and vague component
   r2 <- run_configuration(ps_sam_env(list(delta = 3, nf_prior = list(mean = 20, sd = 50)), normal_estimand(0, s0)), ds)
   expect_equal(r2$borrowing$conflict_diagnostics$delta, 3)

@@ -26,13 +26,15 @@ Survival comes after continuous; its estimand (which log HR, or RMST) is still o
 - The sampling SD of each arm is treated as known and equal to its observed sd (plug-in), so an arm mean has standard
   error sd / sqrt(n). This is the convention of RBesT's gaussian family (response = mean and its standard error).
 - Two reference scales, each where its source package puts it:
-  - **sigma_ref = the current-control sd**: the unit of every ESS in the cross-method comparison block and of the power
-    prior's own ESS (an ESS of 10 means the information of 10 current-control patients), so that all methods are read
-    on one scale.
+  - **sigma_ref = the current-control sd**: the unit of every ESS in the cross-method comparison block and of every
+    method's own prior ESS list (an ESS of 10 means the information of 10 current-control patients), so that one
+    result is read on one scale.
   - **sigma_h = sqrt(sum n_h / sum(1 / se_h^2))**, RBesT's reference scale of a gaussian gMAP fit computed from the
-    historical arms: RMAP and SAM use it for their unit-information components and their own ESS, as RBesT and SAMprior
-    do. This is what makes the RBesT article reproducible through the engine (sigma_h = 88 for the Crohn data, while
-    the current-control sd is 62.2). Each ESS entry says in its note which scale it uses.
+    historical arms: RMAP and SAM use it for their unit-information components, as RBesT and SAMprior do. This is what
+    makes the RBesT article reproducible through the engine (sigma_h = 88 for the Crohn data, while the current-control
+    sd is 62.2). The ESS on this scale, the number RBesT::ess() returns by default and the article quotes, is kept in
+    `conflict_diagnostics.prior_ess_own_scale` (PS-SAM: the PS-weighted external SD); it is (sigma_h / sigma_ref)^2
+    times the listed one.
 
 ## Estimand and priors
 
@@ -55,7 +57,8 @@ Survival comes after continuous; its estimand (which log HR, or RMST) is still o
   single study; the article uses the unit-information N(0, sigma^2)). The robust component is RBesT's unit-information
   normal N(robust_mean, sigma_h^2 / robust_n); robust_mean defaults to the MAP prior mean (RBesT's default; the article
   recommends choosing it explicitly). Unlike binary, any robust_mean is allowed: the ELIR ESS of a normal component is
-  always defined. ESS (elir, moment, morita) is `RBesT::ess(sigma = sigma_h)`.
+  always defined. ESS (elir, moment, morita) is `RBesT::ess(sigma = sigma_ref)`; on RBesT's own scale, `sigma = sigma_h`,
+  in `conflict_diagnostics.prior_ess_own_scale`.
 - **SAM**: informative prior = the pooled normal (precision-weighted historical means) or the MAP mixture; weight
   w = 1 / (1 + R) from SAMprior's summary-data likelihood-ratio test at margin delta with the current-control mean, n
   and sd (method LRT); with `prior_odds` other than 1 (Steve, 2026-10-28) SAMprior's posterior-probability-ratio weight

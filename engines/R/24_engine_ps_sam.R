@@ -111,8 +111,8 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   post <- RBesT::postmix(prior, data = yc)
   out <- (if (cont) assemble_from_control_normal_mixture else assemble_from_control_mixture)(
     post[1, ], post[2, ], post[3, ], dataset, estimand, execution, rules, basis_control = "mixture_exact")
-  ess <- if (cont) lapply(ess_all_normal(prior, RBesT::sigma(if_prior)), function(e)
-    c(e, list(note = sprintf("patients with the PS-weighted external SD %.4g (reference scale of the PS prior)", RBesT::sigma(if_prior))))) else ess_all(prior)
+  pe <- if (cont) prior_ess_normal(prior, sigma_ref(dataset), RBesT::sigma(if_prior), "the PS-weighted external SD (reference scale of the PS prior)")
+  ess <- if (cont) pe$prior_ess else ess_all(prior)
   undefined <- !vapply(ess, function(e) isTRUE(is.finite(e$value)), logical(1))
   if (any(undefined))
     warns <- c(warns, sprintf("prior ESS (%s) not defined for this mixture and left out", paste(vapply(ess[undefined], `[[`, "", "definition"), collapse = ", ")))
@@ -122,9 +122,10 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
     weight = list(value = w, definition = "sam_data_dependent_weight",
                   note = sprintf("w = 1/(1+R%s), R = %.4g from SAMprior's LRT on the %d current-control records with theta_h = %.6g (mean of the PS-weighted prior) and delta = %.6g (%s); this weight depends on the current data",
                                  if (odds == 1) "" else sprintf(" / %g", odds), R, n, theta_h, delta, delta_source)),
-    conflict_diagnostics = list(likelihood_ratio_R = R, theta_h = theta_h, delta = delta, delta_source = delta_source, method = method_w, prior_odds = odds,
-                                informative_prior = if_desc, nf_prior = nf_desc, nf_prior_source = nf_source, kish_ess = nstar,
-                                posterior_informative_weight = unname(post[1, 1])),
+    conflict_diagnostics = c(list(likelihood_ratio_R = R, theta_h = theta_h, delta = delta, delta_source = delta_source, method = method_w, prior_odds = odds,
+                                  informative_prior = if_desc, nf_prior = nf_desc, nf_prior_source = nf_source, kish_ess = nstar,
+                                  posterior_informative_weight = unname(post[1, 1])),
+                             if (cont) list(prior_ess_own_scale = pe$own_scale)),
     ps_diagnostics = diag$table,
     prior_description = sprintf("PS-SAM prior: %s mixed with %s, data-dependent weight %.4g", if_desc, nf_desc, w),
     control_prior_mixture = (if (cont) normal_components else mixture_components)(prior, "ps_informative", "vague", 1))

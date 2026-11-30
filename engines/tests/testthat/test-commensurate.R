@@ -23,6 +23,10 @@ test_that("fixed-tau limits reproduce pooling and no borrowing within Monte Carl
   expect_lt(abs(r_big$estimates$p_control$mean - mean(f_pool$draws$p_control)), 0.01)
   expect_lt(abs(r_small$estimates$p_control$mean - mean(f_lone$draws$p_control)), 0.015)
   expect_lt(r_big$estimates$p_control$sd, r_small$estimates$p_control$sd)
+  # prior ESS at the two ends: close to the 300 external controls, and next to nothing with finite values only
+  expect_equal(r_big$borrowing$prior_ess[[1]]$value, 300, tolerance = 1e-3)
+  expect_equal(vapply(r_small$borrowing$prior_ess, `[[`, "", "definition"), "logit_precision_plug_in")
+  expect_lt(r_small$borrowing$prior_ess[[1]]$value, 1e-4)
   expect_lte(r_big$borrowing$conflict_diagnostics$divergent_transitions, div_tol)
 })
 
@@ -37,6 +41,9 @@ test_that("drop_external: the same model without the external likelihood, whatev
   expect_equal(a$estimates$p_control$mean, mean(lone$draws$p_control), tolerance = 1e-12)
   expect_match(a$borrowing$conflict_diagnostics$external_likelihood, "dropped")
   expect_match(a$borrowing$prior_description, "DROPPED")
+  # no external data in the fit: nothing to borrow
+  expect_equal(a$borrowing$prior_ess[[1]]$value, 0)
+  expect_equal(a$borrowing$conflict_diagnostics$external_logit_sd_given_historical_only, pr$baseline_prior$sd)
   # all-zero current controls: the proper prior keeps the posterior proper and the fit converges
   z <- example_dataset(hist = conc$historical, xc = 0, nc = 20)
   rz <- engine_commensurate_rstan(z, p, com_est, com_ex())
@@ -58,6 +65,15 @@ test_that("estimated tau: more borrowing under agreement than under conflict; p_
   expect_lte(r1$borrowing$conflict_diagnostics$max_rhat, 1.05)
   expect_lte(r2$borrowing$conflict_diagnostics$divergent_transitions, div_tol)
   if (r2$borrowing$conflict_diagnostics$divergent_transitions > 0) expect_match(paste(r2$warnings, collapse = " "), "divergent")
+  # plug-in prior ESS (commensurate_prior_ess_binary): one labelled number, larger under agreement, between 0 and
+  # the 300 external controls, equal to 300 x the share of the external precision the prior keeps
+  for (r in list(r1, r2)) expect_equal(vapply(r$borrowing$prior_ess, `[[`, "", "definition"), "logit_precision_plug_in")
+  e1 <- r1$borrowing$prior_ess[[1]]$value; e2 <- r2$borrowing$prior_ess[[1]]$value
+  expect_true(e2 > 0 && e1 > e2 && e1 < 300)
+  d1 <- r1$borrowing$conflict_diagnostics
+  expect_equal(e1, 300 * d1$external_precision_share, tolerance = 1e-12)
+  expect_equal(d1$external_precision_share, d1$effective_prior_precision_logit * d1$external_logit_sd_given_historical_only^2, tolerance = 1e-12)
+  expect_equal(d1$effective_prior_logit_sd, 1 / sqrt(d1$effective_prior_precision_logit), tolerance = 1e-12)
 })
 
 test_that("dispatcher runs COMMENSURATE and the result carries decision probabilities and MCMC diagnostics", {
