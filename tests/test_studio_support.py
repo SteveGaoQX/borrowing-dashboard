@@ -795,40 +795,13 @@ def test_acceptance_numbers_of_the_checklist():
     assert st["convergence"]["status"] == "Not applicable" and st["type1"]["status"] == "Not run"
     assert st["control_outcome"]["status"] == "Info"
     assert chk["failed"] == {"pscl_a40": ["balance"], "ps_sam": ["balance"]}
-    sam = SR.rule_outcome("sam", v, chk["failed"])
-    assert sam["key"] == "not_met" and round(sam["verdict"]["value"], 3) == 0.964
-    assert SR.headline(sam, "SAM (δ 0.15)", cut=0.975, event="RD > 0") == "SAM (δ 0.15): do not reject H₀ (P(RD > 0) 0.964 ≤ 0.975)."
-    line = SR.sensitivity_line("sam", rows, v, chk["failed"], R)
-    assert line == ("Sensitivity analyses, for discussion only: 2 of 4 reject H₀ (PSCL, PS-SAM, each with a failed check). "
-                    "No borrowing does not reject H₀ (0.967).")
-    for prim in ("ps_sam", "pscl_a40"):          # met, but a failed check on the primary's own row: discuss
-        assert SR.rule_outcome(prim, v, chk["failed"])["key"] == "discuss"
-    for prim in ("npp", "test_then_pool"):
-        assert SR.rule_outcome(prim, v, chk["failed"])["key"] == "not_met"
-    cards = SR.scorecard(rows, v, "sam", chk["failed"], plan, R)
-    assert [c["role"] for c in cards] == ["Primary"] + ["Sensitivity"] * 4 + ["Benchmark"] * 2
-    assert [c["config_id"] for c in cards][1:5] == ["npp", "pscl_a40", "ps_sam", "test_then_pool"]      # plan order
-    by = {c["config_id"]: c for c in cards}
-    assert by["ps_sam"]["tag"] == "met · check failed" and by["pscl_a40"]["warn"] == ["balance"]
-    assert by["pscl_a40"]["ess"] is None and by["test_then_pool"]["ess"] is None       # frequentist: no prior ESS
-    assert by["sam"]["name"] == "SAM (δ 0.15)" and by["pscl_a40"]["name"] == "PSCL (borrows up to 40 external patients)"
-
-
-def test_rule_table_branches_and_frequentist_primary():
-    rows = [{"config_id": "a", "status": "ok", "kind": "probability", "value": 0.99, "meets": True},
-            {"config_id": "b", "status": "ok", "kind": "p_value", "value": 0.01, "meets": True},
-            {"config_id": "c", "status": "ok", "kind": "probability", "value": 0.5, "meets": False},
-            {"config_id": "d", "status": "failed", "kind": None, "value": None, "meets": None},
-            {"config_id": "e", "status": "ok", "kind": None, "value": None, "meets": None}]
-    assert SR.rule_outcome("a", rows, {})["key"] == "holds"
-    assert SR.rule_outcome("b", rows, {})["key"] == "holds"                       # a frequentist primary analysis
-    assert SR.rule_outcome("a", rows, {"a": ["convergence"]})["key"] == "discuss"
-    assert SR.rule_outcome("a", rows, {"z": ["balance"]})["key"] == "holds"       # a failed check elsewhere changes nothing
-    assert SR.rule_outcome("c", rows, {"c": ["balance"]})["key"] == "not_met"
-    assert SR.rule_outcome("d", rows, {})["key"] == "no_result" and SR.rule_outcome("e", rows, {})["key"] == "no_result"
-    assert SR.headline(SR.rule_outcome("d", rows, {}), "X") == "No test result: the primary analysis X failed."
-    assert "could not be judged" in SR.headline(SR.rule_outcome("e", rows, {}), "X")
-    assert SR.rule_outcome(None, rows, {})["key"] == "no_result"
+    from dynborrow.app import studio_panels as P
+    test = P.test_rows(rows, v, 0.975, 0.025, S.plan_hypothesis(plan), R)
+    assert test["sentence"] == "2 of 7 methods reject H₀: PS-SAM and PSCL."
+    assert [x["name"] for x in test["rows"]][0] == "No borrowing" and test["rows"][-1]["name"] == "Full pooling"
+    by = {x["config_id"]: x for x in test["rows"]}
+    assert by["sam"]["text"] == "P(RD ≤ 0) 0.036" and by["pscl_a40"]["text"].startswith("p ")
+    assert test["shared_threshold"] == 0.025
 
 
 def _mcmc_result(cid, rhat=None, div=0, warnings=()):
@@ -886,20 +859,19 @@ def test_validation_words_from_the_review_table():
     assert SR.validation("NO_BORROW", "binary", R) is None
 
 
-def test_decision_record_is_append_only_and_deviations_need_a_reason(tmp_path):
-    e1 = SR.decision_entry(rule_key="not_met", adopted_key="not_met", recorder="A", now="2026-11-29T22:00:00-05:00")
-    assert e1["deviation_from_plan"] is False
-    with pytest.raises(ValueError, match="deviation"):
-        SR.decision_entry(rule_key="not_met", adopted_key="holds", recorder="A")
+def test_decision_record_is_append_only(tmp_path):
+    e1 = SR.decision_entry(adopted_key="do_not_reject", recorder="A", test_summary="No method rejects H₀.",
+                           now="2026-11-30T15:00:00-05:00")
+    assert e1["adopted_conclusion"]["words"] == "Do not reject H₀" and e1["test_results"] == "No method rejects H₀."
     with pytest.raises(ValueError, match="name"):
-        SR.decision_entry(rule_key="not_met", adopted_key="not_met", recorder=" ")
-    e2 = SR.decision_entry(rule_key="not_met", adopted_key="holds", recorder="B", reason="r")
-    assert e2["deviation_from_plan"] is True and e2["adopted_conclusion"]["words"] == "Reject H₀"
+        SR.decision_entry(adopted_key="reject", recorder=" ")
+    with pytest.raises(ValueError, match="unknown"):
+        SR.decision_entry(adopted_key="holds", recorder="A")
+    e2 = SR.decision_entry(adopted_key="reject", recorder="B", reason="r")
     SR.append_decision(tmp_path, e1)
     all_ = SR.append_decision(tmp_path, e2)
     assert SR.load_decisions(tmp_path) == all_ == [e1, e2]
     assert json.loads((tmp_path / SR.DECISION_FILE).read_text())["entries"][0] == e1      # the first entry is unchanged
-
 
 def test_r_call_is_cut_from_the_script():
     script, blocks = SR.r_script("/runs/x", ["no_borrow", "sam"])
@@ -912,37 +884,38 @@ def test_method_appendix_is_a_word_document():
     import io
     import zipfile
 
+    from dynborrow.app import studio_panels as P
     from dynborrow.app.studio_report import method_appendix
     plan, results, rows, v, chk = _fixture_run()
     ds, d = _ds("synthetic_pscl_balanced_v1")
-    cfg = next(c for c in plan["configurations"] if c["config_id"] == "sam")
-    rule = SR.rule_record(cfg, plan, 0.025, "tester", R)
-    out = SR.rule_outcome("sam", v, chk["failed"])
-    cards = SR.scorecard(rows, v, "sam", chk["failed"], plan, R)
+    rule = SR.rule_record(plan, 0.025, "tester")
+    test = P.test_rows(rows, v, 0.975, 0.025, S.plan_hypothesis(plan), R)
     data = method_appendix(dataset=ds, label="x", check={"cov": S.covariate_check(ds, d), "outcome": S.outcome_check(ds)}, plan=plan,
-                           rule=rule, outcome=out, checks=chk["checks"], cards=cards, results=results,
-                           decisions=[SR.decision_entry(rule_key="not_met", adopted_key="not_met", recorder="tester")],
-                           run_id="r1", register=R)
+                           rule=rule, test=test, effect=P.effect_rows(rows, ds, R), control=P.control_rows(rows, results, ds, plan, R),
+                           checks=chk["checks"], rows=rows, results=results,
+                           decisions=[SR.decision_entry(adopted_key="do_not_reject", recorder="tester")], run_id="r1", register=R)
     xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode()
-    assert "Primary analysis: SAM (δ 0.15)" in xml and "Balance after adjustment" in xml and "Decision record" in xml
-    assert rule["plan_hash"].startswith("sha256:") and rule["primary"]["config_id"] == "sam"
+    assert "2 of 7 methods reject H₀" in xml and "Balance after adjustment" in xml and "Decision record" in xml
+    assert "Primary" not in xml and "H₀: risk difference (treatment − control) ≤ 0." in xml
+    assert rule["plan_hash"].startswith("sha256:") and "primary" not in rule and rule["approved_by"] == "tester"
 
-
-def test_sensitivity_line_counts_failed_analyses_and_undefined_covariates_are_not_a_pass(tmp_path):
+def test_failed_analyses_and_undefined_covariates_are_not_a_pass(tmp_path):
     plan, results, rows, v, chk = _fixture_run()
+    from dynborrow.app import studio_panels as P
     bad_rows = [dict(r, status="failed") if r["config_id"] == "npp" else r for r in rows]
     bad_v = [dict(x, status="failed", kind=None, value=None, meets=None) if x["config_id"] == "npp" else x for x in v]
-    line = SR.sensitivity_line("sam", bad_rows, bad_v, chk["failed"], R)
-    assert line.startswith("Sensitivity analyses, for discussion only: 2 of 4 reject H₀ (PSCL, PS-SAM, each with a failed check); NPP failed.")
+    t = P.test_rows(bad_rows, bad_v, 0.975, 0.025, S.plan_hypothesis(plan), R)
+    assert t["sentence"] == "2 of 6 methods reject H₀: PS-SAM and PSCL."
+    assert next(x for x in t["rows"] if x["config_id"] == "npp")["text"] == "no result"
     cov = {"rows": [{"covariate": "x", "smd": float("nan")}], "flagged": []}
     st = {c["key"]: c for c in SR.run_checks(cov, None, [], [])["checks"]}
     assert st["covariates"]["status"] == "Attention" and "could not be worked out" in st["covariates"]["line"]
     cov2 = {"rows": [{"covariate": "x", "smd": 0.02}, {"covariate": "y", "smd": float("nan")}], "flagged": []}
     st2 = {c["key"]: c for c in SR.run_checks(cov2, None, [], [])["checks"]}
     assert st2["covariates"]["status"] == "Attention" and "1 of 2" in st2["covariates"]["line"]
-    cfg = next(c for c in plan["configurations"] if c["config_id"] == "sam")
-    path = SR.save_approval(tmp_path, SR.rule_record(cfg, plan, 0.025, "tester", R))
-    assert path.parent.name == "approvals" and json.loads(path.read_text())["primary"]["config_id"] == "sam"
+    path = SR.save_approval(tmp_path, SR.rule_record(plan, 0.025, "tester"))
+    saved = json.loads(path.read_text())
+    assert path.parent.name == "approvals" and saved["decision_rule"]["event"] == "RD > 0" and "primary" not in saved
 
 
 def test_missing_balance_numbers_are_not_a_pass():
@@ -967,7 +940,7 @@ def test_partly_missing_balance_unreadable_record_and_snapshot(tmp_path):
     assert next(c for c in out["checks"] if c["key"] == "balance")["status"] == "Fail"
     (tmp_path / SR.DECISION_FILE).write_text("{not json")
     with pytest.raises(RuntimeError, match="cannot be read"):
-        SR.append_decision(tmp_path, SR.decision_entry(rule_key="holds", adopted_key="holds", recorder="A"))
+        SR.append_decision(tmp_path, SR.decision_entry(adopted_key="reject", recorder="A"))
     assert (tmp_path / SR.DECISION_FILE).read_text() == "{not json"                  # left as it was
     a = SR.results_digest([{"config_id": "x", "estimates": {"m": 1}}])
     assert a == SR.results_digest([{"estimates": {"m": 1}, "config_id": "x"}]) and a != SR.results_digest([{"config_id": "x", "estimates": {"m": 2}}])
@@ -1073,10 +1046,10 @@ def test_checks_name_what_did_not_run_and_pscl_short_of_its_request():
     # a configuration whose result is missing did not run; it did not fail
     nr_rows = [dict(r, status="not run") if r["config_id"] == "npp" else r for r in rows]
     nr_v = [dict(x, status="not run", meets=None, value=None) if x["config_id"] == "npp" else x for x in v]
-    assert "NPP did not run" in SR.sensitivity_line("sam", nr_rows, nr_v, chk["failed"], R)
-    assert {c["config_id"]: c["tag"] for c in SR.scorecard(nr_rows, nr_v, "sam", chk["failed"], plan, R)}["npp"] == "did not run"
-    assert SR.headline(SR.rule_outcome("npp", nr_v, {}), "NPP") == "No test result: the primary analysis NPP did not run."
-    assert SR.headline(SR.rule_outcome(None, v, {}), "—") == "No primary analysis was chosen: no test result."
+    from dynborrow.app import studio_panels as P
+    t = P.test_rows(nr_rows, nr_v, 0.975, 0.025, S.plan_hypothesis(plan), R)
+    assert next(x for x in t["rows"] if x["config_id"] == "npp")["text"] == "no result"
+    assert "of 6 methods" in t["sentence"]
 
 
 def test_engine_and_shared_text_reads_external_in_the_studio():
@@ -1093,15 +1066,6 @@ def test_engine_and_shared_text_reads_external_in_the_studio():
     plan, results, rows, v, chk = _fixture_run()
     note = w(prior_ess_note(rows))
     assert "with all 300 external control patients at full weight" in note and "historical" not in note
-
-
-def test_overlap_informs_and_never_changes_the_conclusion():
-    """Steve 2026-11-30 (option A): only balance after adjustment and sampling convergence on the primary change the
-    conclusion; overlap stays Attention."""
-    assert SR.RULE_CHECKS == ("balance", "convergence")
-    rows = [{"config_id": "a", "status": "ok", "kind": "probability", "value": 0.99, "meets": True}]
-    assert SR.rule_outcome("a", rows, {"a": ["overlap"]})["key"] == "holds"
-    assert SR.rule_outcome("a", rows, {"a": ["balance"]})["key"] == "discuss"
 
 
 def test_data_page_names_and_words():
@@ -1140,29 +1104,15 @@ def test_real_examples_keep_their_titles():
 
 
 def test_hypothesis_words():
-    """Steve 2026-11-30: say what is tested instead of 'benefit'; the result in testing language."""
+    """Steve 2026-11-30: say what is tested instead of 'benefit'."""
     assert S.hypothesis({"quantity": "risk_difference", "direction": "greater", "threshold": 0}) == \
-        {"event": "RD > 0", "null": "H₀: risk difference (treatment − control) ≤ 0."}
+        {"event": "RD > 0", "complement": "RD ≤ 0", "null": "H₀: risk difference (treatment − control) ≤ 0.",
+         "null_short": "risk difference ≤ 0"}
     assert S.hypothesis({"quantity": "log_hr", "direction": "less", "threshold": 0})["event"] == "HR < 1"
+    assert S.hypothesis({"quantity": "log_hr", "direction": "less", "threshold": 0})["complement"] == "HR ≥ 1"
     assert S.hypothesis({"quantity": "mean_difference", "direction": "less", "threshold": 0})["null"] == \
         "H₀: mean difference (treatment − control) ≥ 0."
-    rows = [{"config_id": "a", "status": "ok", "kind": "probability", "value": 0.991, "meets": True},
-            {"config_id": "b", "status": "ok", "kind": "p_value", "value": 0.008, "meets": True}]
-    assert SR.headline(SR.rule_outcome("a", rows, {}), "SAM (δ 0.15)", cut=0.975, event="RD > 0") == \
-        "SAM (δ 0.15): reject H₀ (P(RD > 0) 0.991 > 0.975)."
-    assert SR.headline(SR.rule_outcome("a", rows, {"a": ["convergence"]}), "X", ["sampling convergence"], 0.975, event="RD > 0") == \
-        "X: reject H₀, with a caveat: sampling convergence flagged (P(RD > 0) 0.991 > 0.975)."
-    assert SR.headline(SR.rule_outcome("b", rows, {}), "PSCL", cut=0.975, level=0.025) == "PSCL: reject H₀ (one-sided p 0.008 < 0.025)."
-    assert set(SR.CONCLUSIONS.values()) == {"Reject H₀", "Reject H₀ (caveat)", "Do not reject H₀", "No test result"}
-
-
-
-def test_evidence_never_shows_a_false_inequality():
-    assert SR._evidence({"kind": "probability", "value": 0.9751, "meets": True}, 0.975, None, "RD > 0") == "P(RD > 0) 0.9751 > 0.975"
-    assert SR._evidence({"kind": "p_value", "value": 0.0249, "meets": True}, None, 0.025) == "one-sided p 0.0249 < 0.025"
-    assert SR._evidence({"kind": "probability", "value": 0.97499, "meets": False}, 0.975, None, "RD > 0") == "P(RD > 0) 0.97499 ≤ 0.975"
-    assert SR._evidence({"kind": "probability", "value": 0.991, "meets": True}, 0.975, None, "RD > 0") == "P(RD > 0) 0.991 > 0.975"
-
+    assert set(SR.CONCLUSIONS.values()) == {"Reject H₀", "Do not reject H₀", "No conclusion yet"}
 
 def test_setting_lines_in_words_with_real_defaults():
     """Steve 2026-11-30: settings in words, the value actually used (never 'not set'), defaults marked."""
@@ -1179,3 +1129,55 @@ def test_setting_lines_in_words_with_real_defaults():
     flat = " ".join(x for v in lines.values() for x in v)
     assert "not set" not in flat and "engine default" not in flat and "pooled_beta" not in flat and "chisq" not in flat
     assert S.setting_name("nf_prior") == "non-informative prior"
+
+
+
+def test_results_panels_match_the_approved_mockup():
+    """Steve 2026-11-30 approved the results mockup (run 20261130T135009-8c38d3, synthetic_pscl_imbalanced_drift_v1):
+    one row order in all panels, 'smaller = more evidence' in panel 1, exact control densities, widths against no
+    borrowing. The fixture here is the balanced example; the same rules apply."""
+    import numpy as np
+
+    from dynborrow.app import studio_panels as P
+    plan, results, rows, v, chk = _fixture_run()
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    order = [r["config_id"] for r in P.ordered(rows)]
+    assert order[0] == "no_borrow" and order[-1] == "full_pool"
+    ctl = P.control_rows(rows, results, ds, plan, R)
+    assert [x["config_id"] for x in ctl["rows"]] == order
+    assert [x["config_id"] for x in P.effect_rows(rows, ds, R)["rows"]] == order
+    g = ctl["grid"]
+    for x in ctl["rows"]:
+        if x["frequentist"]:
+            assert x["density"] is None                       # PSCL, test-then-pool: interval only
+        elif x["density"] is not None:                         # an exact density reproduces the engine's posterior mean
+            m = np.trapezoid(g * x["density"], g) / np.trapezoid(x["density"], g)
+            assert abs(m - x["point"]) < 3e-3, (x["name"], m, x["point"])
+    assert {x["method_id"] for x in ctl["rows"] if x["density"] is not None} >= {"NO_BORROW", "FULL_POOL", "SAM", "NPP", "PS_SAM"}
+    assert "frequentist and show a confidence interval only" in ctl["note"]
+    eff = P.effect_rows(rows, ds, R)
+    assert eff["rows"][0]["width"] == "ref." and all(x["width"].endswith("%") for x in eff["rows"][1:] if x["point"] is not None)
+    assert "−" in "".join(x["text"] for x in eff["rows"]) or all(x["lower"] >= 0 for x in eff["rows"] if x["lower"] is not None)
+    tiles = P.data_tiles(ds)
+    assert [t["label"] for t in tiles] == ["Treatment", "Concurrent control", "External control"] and tiles[2]["sub"] == "123/300"
+    tc = P.to_check(chk, rows, R)
+    assert {i["key"] for i in tc["items"]} >= {"balance", "covariates"} and all(i["status"] in ("Fail", "Attention") for i in tc["items"])
+    bal = next(i for i in tc["items"] if i["key"] == "balance")
+    assert set(bal["tags"]) == {"PSCL", "PS-SAM"} and next(i for i in tc["items"] if i["key"] == "covariates")["tags"] == ["Data"]
+
+
+def test_npp_density_integrates_over_a0():
+    """NPP's control density from a 400-point a0 grid: the mockup run's numbers (x 18/50, external 169/300, Beta(1, 1))
+    give mean 0.4674 and sd 0.0689, as the engine's quadrature did."""
+    import numpy as np
+
+    from dynborrow.app import studio_panels as P
+    ds = {"endpoint": {"type": "binary"}, "current": {"control": {"x": 18, "n": 50}, "treatment": {"x": 49, "n": 100}},
+          "historical": [{"x": 169, "n": 300}]}
+    plan = {"estimand": {"control_vague_prior": {"a": 1, "b": 1}},
+            "configurations": [{"config_id": "npp", "method_id": "NPP", "params": {"a0_prior": "Beta(1, 1)"}}]}
+    g = np.linspace(0.0, 1.0, 4001)
+    dens = P.control_density({"config_id": "npp", "method_id": "NPP", "status": "ok", "control": {"point": 0.4674}}, {}, ds, plan, g)
+    z = np.trapezoid(dens, g); m = np.trapezoid(g * dens, g) / z; sd = np.sqrt(np.trapezoid((g - m) ** 2 * dens, g) / z)
+    assert abs(m - 0.4674) < 5e-4 and abs(sd - 0.0689) < 5e-4
+    assert P.control_density({"config_id": "npp", "method_id": "NPP", "status": "ok", "control": {"point": 0.40}}, {}, ds, plan, g) is None

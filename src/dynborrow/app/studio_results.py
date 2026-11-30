@@ -1,11 +1,10 @@
-"""Results by the plan's own rule (Studio, Steve 2026-11-29: "强制选主分析，规则表就这样"). Plain Python, tested directly.
+"""Studio results bookkeeping, plain Python, tested directly (no primary analysis since Steve 2026-11-30: every method
+is tested against the same decision rule; the panels themselves are in studio_panels).
 
-- the primary analysis, chosen among the selected borrowing methods before the run, and the rule table that turns its
-  verdict and its checks into the conclusion (holds / discuss / does not hold / no conclusion);
-- six named checks above the results (covariates and the control outcome from the data check; balance after adjustment,
-  overlap and sampling convergence from the engine results; type I error not run yet), with the rows they concern;
-- one scorecard row per analysis (primary, sensitivity analyses in plan order, benchmarks), and what its expansion shows
-  (method and version, engine, prior, weight, settings, the R call cut from the run's own script);
+- the approval record: the decision rule approved with the plan, kept as studio_rule.json;
+- six named checks (covariates and the control outcome from the data check; balance after adjustment, overlap and
+  sampling convergence from the engine results; type I error not run yet), with the methods they concern;
+- the R call of one analysis, cut from the run's own script;
 - the method list's status and the review table's validation per endpoint (codebase/CHECKLIST.csv, copied from main);
 - the append-only decision record of the run (decision_log.json in the run folder).
 Numbers are copied from the engine results, the comparison rows and the data check; nothing is recomputed here.
@@ -27,163 +26,37 @@ from ..provenance import plan_hash
 from ..screening import ANCHORS
 from . import studio_support as S
 
-# ---------------------------------------------------------------------------------------------- primary analysis, rules
-# key, when it applies, what follows. Written into the run's rule file at approval; the results headline is the sentence
-# of the row that applies. Only the primary analysis's own method checks (balance, convergence) can turn "holds"
-# into "discuss"; the data checks and the type I error never change the conclusion.
-RULE_TABLE = (
-    ("holds", "The primary analysis meets the decision rule and none of its checks failed.", "Reject H₀."),
-    ("discuss", "The primary analysis meets the decision rule, but one of its checks failed.",
-     "Reject H₀, with a caveat: the flagged check is named."),
-    ("not_met", "The primary analysis does not meet the decision rule.",
-     "Do not reject H₀; the sensitivity analyses are for discussion only."),
-    ("no_result", "The primary analysis has no result (it failed, did not run or could not be judged).", "No test result."),
-)
-CONCLUSIONS = {"holds": "Reject H₀", "discuss": "Reject H₀ (caveat)", "not_met": "Do not reject H₀",
-               "no_result": "No test result"}
-
-# method-level checks; only a Fail on the primary's row counts. Overlap informs only (Steve 2026-11-30, option A):
-# trimming and low-overlap strata reduce how much is borrowed by design; what is borrowed is judged by the balance check.
-RULE_CHECKS = ("balance", "convergence")
-PARAM_SHORT = {"delta": "δ", "a0": "a0", "robust_weight": "robust weight", "alpha_test": "test at"}
+# ---------------------------------------------------------------------------------------------- approval record
+# No primary analysis (Steve 2026-11-30): every method is shown side by side and tested against the same decision rule.
+CONCLUSIONS = {"reject": "Reject H₀", "do_not_reject": "Do not reject H₀", "undecided": "No conclusion yet"}
 
 
-def primary_label(method_id: str, params: dict | None, register=None) -> str:
-    """'SAM (δ 0.15)', 'PSCL (up to 40 patients)', 'NPP': the short name and the one value the analyst set."""
-    name = S.short_name(method_id, register)
-    p = params or {}
-    if method_id == "PSCL" and isinstance(p.get("total_borrow"), (int, float)):
-        return f"{name} (borrows up to {p['total_borrow']:g} external patients)"
-    if method_id == "TEST_THEN_POOL" and isinstance(p.get("alpha_test"), (int, float)):
-        return f"{name} (test at {p['alpha_test']:g})"
-    for k in ("delta", "a0", "robust_weight"):
-        if isinstance(p.get(k), (int, float)) and not isinstance(p.get(k), bool):
-            return f"{name} ({PARAM_SHORT[k]} {p[k]:g})"
-    return name
-
-
-def rule_record(primary_config: dict, plan: dict, alpha: float | None, analyst: str, register=None) -> dict:
-    """What the analyst approves together with the plan: the primary analysis and the rule table, with the decision rule
-    they refer to. Written as studio_rule.json into the run folder once the run has one; never changed afterwards."""
+def rule_record(plan: dict, alpha: float | None, analyst: str) -> dict:
+    """What the analyst approves with the plan: the decision rule (the tested hypothesis and its cut-offs) and who approved
+    it. Written as studio_rule.json into the run folder once the run has one; never changed afterwards."""
     rule = next((r for r in plan.get("decision_rules", []) if r.get("probability") is not None), None)
     cut = rule.get("probability") if rule else None
     return {
-        "primary": {"config_id": primary_config["config_id"], "method_id": primary_config["method_id"],
-                    "label": primary_label(primary_config["method_id"], primary_config.get("params"), register),
-                    "params": primary_config.get("params") or {}},
-        "rule_table": [{"key": k, "when": w, "conclusion": c} for k, w, c in RULE_TABLE],
-        "rule_checks": list(RULE_CHECKS),
         "decision_rule": {"bayesian_probability_above": cut,
                           "frequentist_one_sided_p_below": S.frequentist_level(alpha, cut),
                           "quantity": (rule or {}).get("quantity"), "direction": (rule or {}).get("direction"),
                           "threshold": (rule or {}).get("threshold"), **S.plan_hypothesis(plan)},
+        "methods": [c["config_id"] for c in plan.get("configurations", [])],
         "approved_by": analyst, "approved_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "plan_hash": plan_hash(plan),
     }
 
 
 def save_approval(runs_root: Path, rule: dict) -> Path:
-    """Keep the approved primary analysis and rules at approval time, before the engines start (a run that fails never
-    gets a run folder of its own): runs/studio/approvals/<time>_<plan hash>.json. The run folder gets its own copy,
-    studio_rule.json, when the run finishes."""
+    """Keep the approved decision rule at approval time, before the engines start (a run that fails never gets a run
+    folder of its own): runs/studio/approvals/<time>_<plan hash>.json. The run folder gets its own copy, studio_rule.json,
+    when the run finishes."""
     d = Path(runs_root) / "approvals"
     d.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%dT%H%M%S%f")
     p = d / f"{stamp}_{str(rule.get('plan_hash') or '')[7:19] or 'plan'}.json"
     p.write_text(json.dumps(rule, indent=2, ensure_ascii=False), encoding="utf-8")
     return p
-
-
-def rule_outcome(primary_config_id: str | None, verdict_rows: list[dict], failed: dict[str, list[str]]) -> dict:
-    """The row of the rule table that applies: from the primary's verdict and its own failed method checks."""
-    v = next((x for x in verdict_rows if x["config_id"] == primary_config_id), None) if primary_config_id else None
-    own = [c for c in (failed or {}).get(primary_config_id, []) if c in RULE_CHECKS] if primary_config_id else []
-    if not v or v.get("status") != "ok" or v.get("meets") is None:
-        key = "no_result"
-    elif v["meets"]:
-        key = "discuss" if own else "holds"
-    else:
-        key = "not_met"
-    return {"key": key, "verdict": v, "failed_checks": own, "conclusion": {k: c for k, _, c in RULE_TABLE}[key],
-            "no_primary": not primary_config_id}
-
-
-def _evidence(v: dict | None, cut: float | None, level: float | None, event: str = "benefit") -> str | None:
-    """'P(RD > 0) 0.991 > 0.975' or 'one-sided p 0.008 < 0.025' (the sign says which side of the cut-off it is on)."""
-    if not v or v.get("value") is None or v.get("meets") is None:
-        return None
-    if v["kind"] == "probability" and cut is not None:
-        return f"P({event}) {_beside(v['value'], cut, v['meets'], above=True)} {'>' if v['meets'] else '≤'} {cut:g}"
-    if v["kind"] == "p_value" and level is not None:
-        return f"one-sided p {_beside(v['value'], level, v['meets'], above=False)} {'<' if v['meets'] else '≥'} {level:.3g}"
-    return None
-
-
-def _beside(x: float, cut: float, meets: bool, above: bool) -> str:
-    """x with three decimals, or more when three would put it on the wrong side of (or on) the cut-off: 0.9751 against
-    0.975 reads 0.9751, never 0.975 > 0.975 (Codex)."""
-    for d in range(3, 9):
-        r = round(x, d)
-        ok = (r > cut if above else r < cut) if meets else (r <= cut if above else r >= cut)
-        if ok and r != cut:
-            return f"{x:.{d}f}"
-    return f"{x:.10g}"
-
-
-def headline(outcome: dict, label: str, failed_names: list[str] | None = None, cut: float | None = None,
-             level: float | None = None, event: str = "benefit") -> str:
-    """The test result of the primary analysis, in hypothesis-testing words (Steve 2026-11-30), with its number against
-    the cut-off: 'SAM (δ 0.15): reject H₀ (P(RD > 0) 0.991 > 0.975)'."""
-    k = outcome["key"]
-    if outcome.get("no_primary"):
-        return "No primary analysis was chosen: no test result."
-    ev = _evidence(outcome.get("verdict"), cut, level, event)
-    tail = f" ({ev})" if ev else ""
-    if k == "holds":
-        return f"{label}: reject H₀{tail}."
-    if k == "discuss":
-        what = " and ".join(failed_names or outcome["failed_checks"]) or "a check"
-        return f"{label}: reject H₀, with a caveat: {what} flagged{tail}."
-    if k == "not_met":
-        return f"{label}: do not reject H₀{tail}."
-    v = outcome.get("verdict") or {}
-    st = v.get("status")
-    why = "did not run" if st == "not run" else "failed" if st not in (None, "ok") else "could not be judged"
-    return f"No test result: the primary analysis {label} {why}."
-
-
-def sensitivity_line(primary_config_id: str, rows: list[dict], verdict_rows: list[dict], failed: dict[str, list[str]],
-                     register=None) -> str:
-    """One sentence on the sensitivity analyses (every other borrowing method) and one on no borrowing."""
-    by = {v["config_id"]: v for v in verdict_rows}
-    sens = [r for r in rows if not r.get("base_config_id") and r["method_id"] not in ANCHORS and r["config_id"] != primary_config_id]
-    judged = [r for r in sens if (by.get(r["config_id"]) or {}).get("meets") is not None]
-    also = " also" if (by.get(primary_config_id) or {}).get("meets") else ""
-    meeting = [r for r in judged if by[r["config_id"]]["meets"]]
-    failed_runs = [r for r in sens if r.get("status") not in ("ok", "not run")]
-    not_run = [r for r in sens if r.get("status") == "not run"]
-    unjudged = [r for r in sens if r.get("status") == "ok" and r not in judged]
-    parts = []
-    if sens:
-        names = ", ".join(S.short_name(r["method_id"], register) for r in meeting)
-        flagged = [r for r in meeting if failed.get(r["config_id"])]
-        tail = ""
-        if meeting and flagged:
-            tail = (", each with a failed check" if len(flagged) == len(meeting) and len(meeting) > 1 else
-                    ", with a failed check" if len(flagged) == len(meeting) else
-                    f"; {', '.join(S.short_name(r['method_id'], register) for r in flagged)} with a failed check")
-        lead = "Sensitivity analyses" if (by.get(primary_config_id) or {}).get("meets") is not False else \
-            "Sensitivity analyses, for discussion only"
-        text = f"{lead}: {len(meeting)} of {len(sens)}{also} reject H₀" + (f" ({names}{tail})" if meeting else "")
-        for group, words in ((failed_runs, "failed"), (not_run, "did not run"), (unjudged, "could not be judged")):
-            if group:
-                text += f"; {', '.join(S.short_name(r['method_id'], register) for r in group)} {words}"
-        parts.append(text + ".")
-    nb = next((r for r in rows if r["method_id"] == "NO_BORROW" and not r.get("base_config_id")), None)
-    nv = by.get(nb["config_id"]) if nb else None
-    if nv and nv.get("meets") is not None:
-        parts.append(f"No borrowing {('also rejects' if also else 'rejects') if nv['meets'] else 'does not reject'} H₀ ({nv['value']:.3f}).")
-    return " ".join(parts)
 
 
 # ---------------------------------------------------------------------------------------------- the six checks
@@ -242,8 +115,8 @@ def _uses_mcmc(result: dict) -> bool:
 
 def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results: list[dict], register=None) -> dict:
     """The six checks of a finished run, problems first. `failed` maps a configuration to the method checks that failed
-    on it (shown as ⚠ on its row; on the primary's row they turn "holds" into "discuss"); `attention` likewise for checks
-    that only ask for a look. Thresholds are the engines' and the data check's own."""
+    on it; `attention` likewise for checks that only ask for a look (the page lists both under 'To check', tagged with
+    the methods). Thresholds are the engines' and the data check's own."""
     res = {r["config_id"]: r for r in results}
     base = [r for r in rows if not r.get("base_config_id")]
     failed: dict[str, list[str]] = defaultdict(list)
@@ -425,59 +298,6 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
     return {"checks": checks, "failed": dict(failed), "attention": dict(attention), "row_notes": dict(row_notes)}
 
 
-# ---------------------------------------------------------------------------------------------- scorecard rows
-def scorecard(rows: list[dict], verdict_rows: list[dict], primary_config_id: str | None, failed: dict[str, list[str]],
-              plan: dict | None = None, register=None) -> list[dict]:
-    """One row per analysis: the primary, the sensitivity analyses in plan order, the benchmarks. Each row carries its role,
-    name, ⚠ (failed checks), interval, the evidence (P(benefit) or one-sided p), the verdict tag and the prior ESS (none for
-    the frequentist methods)."""
-    by = {v["config_id"]: v for v in verdict_rows}
-    params = {c["config_id"]: c.get("params") or {} for c in (plan or {}).get("configurations", [])}
-    base = [r for r in rows if not r.get("base_config_id")]
-    prim = [r for r in base if r["config_id"] == primary_config_id]
-    sens = [r for r in base if r["config_id"] != primary_config_id and r["method_id"] not in ANCHORS]
-    bench = [r for r in base if r["method_id"] in ANCHORS]
-    out = []
-    for role, group in (("Primary", prim), ("Sensitivity", sens), ("Benchmark", bench)):
-        for r in group:
-            v = by.get(r["config_id"]) or {}
-            e = r.get("effect") or {}
-            ok = r["status"] == "ok" and e.get("point") is not None
-            meets, fails = v.get("meets"), list(failed.get(r["config_id"], []))
-            if r["status"] == "not run":
-                tag, tone = "did not run", "bad"
-            elif r["status"] != "ok":
-                tag, tone = "failed", "bad"
-            elif meets is None:
-                tag, tone = "not judged", "plain"
-            elif meets:
-                tag, tone = ("met · check failed", "warn") if fails else ("met", "ok")
-            else:
-                tag, tone = "not met", "plain"
-            freq = S.inference_word(r["method_id"]) == "Frequentist"
-            ess, full = r.get("prior_ess_elir"), r.get("prior_ess_full_pooling")
-            out.append({
-                "config_id": r["config_id"], "method_id": r["method_id"], "role": role,
-                "name": primary_label(r["method_id"], params.get(r["config_id"]), register) if r["method_id"] not in ANCHORS
-                else S.short_name(r["method_id"], register),
-                "full_name": S.method_name(r["method_id"], register), "warn": fails,
-                "point": e.get("point") if ok else None, "lower": e.get("lower") if ok else None, "upper": e.get("upper") if ok else None,
-                "interval_kind": S.interval_kind(e) if ok else None,
-                "evidence_kind": v.get("kind"), "evidence": v.get("value"), "meets": meets, "tag": tag, "tone": tone,
-                "ess": None if freq or not isinstance(ess, (int, float)) else float(ess),
-                "ess_full": float(full) if isinstance(full, (int, float)) and full > 0 else None,
-                "error": (r.get("error") or "")[:200] if r["status"] != "ok" else None})
-    return out
-
-
-def axis_range(cards: list[dict]) -> tuple[float, float]:
-    """A shared axis for the interval bars: every interval and 0, with a margin."""
-    xs = [x for c in cards for x in (c["lower"], c["upper"], c["point"]) if isinstance(x, (int, float)) and math.isfinite(x)]
-    lo, hi = min(xs + [0.0]), max(xs + [0.0])
-    pad = 0.06 * (hi - lo) or 0.1
-    return lo - pad, hi + pad
-
-
 # ---------------------------------------------------------------------------------------------- the R call of one analysis
 def r_script(run_dir: str, config_ids: list[str]) -> tuple[str, dict[str, str]]:
     """The run's R script, one block per analysis, and the blocks themselves: a row's expansion shows its block cut from
@@ -600,21 +420,17 @@ def results_digest(results: list[dict]) -> str:
     return "sha256:" + hashlib.sha256(json.dumps(results, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def decision_entry(*, rule_key: str, adopted_key: str, recorder: str, reason: str = "", sensitivity_note: str = "",
+def decision_entry(*, adopted_key: str, recorder: str, reason: str = "", note: str = "", test_summary: str = "",
                    snapshot: str | None = None, rule_file_sha256: str | None = None, now: str | None = None) -> dict:
-    """One entry of the decision record. The adopted conclusion defaults to the rule table's; any other is a deviation from
-    the plan and needs a reason. Raises ValueError for a missing recorder or a deviation without a reason."""
-    if rule_key not in CONCLUSIONS or adopted_key not in CONCLUSIONS:
+    """One entry of the decision record: the conclusion the analyst adopts, why, who and when, with the test results it
+    was read from. Raises ValueError for an unknown conclusion or a missing recorder."""
+    if adopted_key not in CONCLUSIONS:
         raise ValueError("unknown conclusion")
     if not (recorder or "").strip():
         raise ValueError("Enter your name: every decision records who made it.")
-    deviation = adopted_key != rule_key
-    if deviation and not (reason or "").strip():
-        raise ValueError("A conclusion other than the rule's is a deviation from the plan: give the reason.")
     return {"time": now or dt.datetime.now().astimezone().isoformat(timespec="seconds"), "recorder": recorder.strip(),
-            "rule_conclusion": {"key": rule_key, "words": CONCLUSIONS[rule_key]},
             "adopted_conclusion": {"key": adopted_key, "words": CONCLUSIONS[adopted_key]},
-            "deviation_from_plan": deviation, "reason": (reason or "").strip(), "sensitivity_note": (sensitivity_note or "").strip(),
+            "test_results": test_summary, "reason": (reason or "").strip(), "note": (note or "").strip(),
             "results_snapshot": snapshot, "rule_file_sha256": rule_file_sha256}
 
 

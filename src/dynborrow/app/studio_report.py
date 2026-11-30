@@ -1,14 +1,14 @@
-"""The editable method appendix of a Studio run (Word, python-docx): the data, the primary analysis and the conclusion
-rules, each method with its version, engine, prior and settings, the checks, the results and the decision record. Every
-number is copied from what the page shows (the data check, the engine results, the rule outcome); nothing is computed
-here."""
+"""The editable method appendix of a Studio run (Word, python-docx): the data, the decision rule and the test results,
+each method with its version, engine, prior and settings, the checks, the results in the page's row order and the
+decision record. Every number is copied from what the page shows (the data check, the engine results, the panels);
+nothing is computed here."""
 from __future__ import annotations
 
 import datetime as dt
 import io
 
 from ..screening import ANCHORS
-from . import studio_results as SR
+from . import studio_panels as P
 from . import studio_support as S
 
 
@@ -41,9 +41,9 @@ def _num(x, d=3, signed=False) -> str:
     return f"{x:+.{d}f}" if signed else f"{x:.{d}f}"
 
 
-def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict, rule: dict | None, outcome: dict | None,
-                    checks: list[dict], cards: list[dict], results: list[dict], decisions: list[dict], run_id: str,
-                    register=None, parameter_rows: dict | None = None) -> bytes:
+def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict, rule: dict | None, test: dict | None,
+                    effect: dict | None, control: dict | None, checks: list[dict], rows: list[dict], results: list[dict],
+                    decisions: list[dict], run_id: str, register=None, parameter_rows: dict | None = None) -> bytes:
     from docx import Document  # python-docx (pinned in uv.lock)
 
     doc = Document()
@@ -74,33 +74,26 @@ def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict
         for n in part.get("notes") or []:
             doc.add_paragraph(n, style="List Bullet")
 
-    # primary analysis and rules
-    doc.add_heading("Primary analysis and decision rule", 1)
+    # decision rule and test results (no primary analysis: every method against the same rule)
+    doc.add_heading("Decision rule and test results", 1)
     if rule:
         dr = rule.get("decision_rule") or {}
-        doc.add_paragraph(f"Primary analysis: {rule['primary']['label']}; every other borrowing method is a sensitivity "
-                          f"analysis. Approved by {rule.get('approved_by', '')} on {str(rule.get('approved_at', ''))[:16].replace('T', ' ')}.")
         h = S.hypothesis(dr) if dr.get("quantity") else {"event": dr.get("event") or "benefit", "null": dr.get("null") or ""}
-        doc.add_paragraph(f"{h['null']} Reject H₀ if P({h['event']} | data) > {dr.get('bayesian_probability_above')} (Bayesian); "
-                          f"or one-sided p < {dr.get('frequentist_one_sided_p_below')} (frequentist).")
-
-    if outcome:
-        prim = next((c for c in cards if c["role"] == "Primary"), None)
-        dr = (rule or {}).get("decision_rule") or {}
-        doc.add_paragraph("Test result of the primary analysis: " +
-                          SR.headline(outcome, prim["name"] if prim else "—", [SR.CHECK_NAMES[k].lower() for k in outcome["failed_checks"]],
-                                      dr.get("bayesian_probability_above"), dr.get("frequentist_one_sided_p_below"),
-                                      dr.get("event") or "benefit"))
+        doc.add_paragraph(f"{h['null']} Reject H₀ if P({h['event']} | data) > {dr.get('bayesian_probability_above')} (Bayesian) "
+                          f"or one-sided p < {dr.get('frequentist_one_sided_p_below')} (frequentist). Approved by "
+                          f"{rule.get('approved_by', '')} on {str(rule.get('approved_at', ''))[:16].replace('T', ' ')}.")
+    if test:
+        doc.add_paragraph(test["sentence"])
 
     # methods
     doc.add_heading("Methods", 1)
     res = {r["config_id"]: r for r in results}
-    for c in cards:
+    for c in P.ordered(rows):
         r = res.get(c["config_id"]) or {}
         eng = r.get("engine") or {}
         pv = (r.get("provenance") or {}).get("package_versions") or {}
         pkg = eng.get("package")
-        doc.add_paragraph(f"{S.method_name(c['method_id'], register)} ({c['role'].lower()})", style="Heading 3")
+        doc.add_paragraph(S.method_name(c["method_id"], register), style="Heading 3")
         b = r.get("borrowing") or {}
         lines = [f"Version {r.get('method_version') or '—'}.",
                  "Engine: " + (" · ".join(x for x in (pkg, eng.get("function")) if x) or "—")
@@ -120,13 +113,20 @@ def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict
     _table(doc, ["Check", "Status", "Detail"], [[c["name"], c["status"], " ".join([c["line"]] + [i for i in c["items"] if i not in c["line"]])]
                                                for c in checks])
 
-    # results
+    # results: the three panels of the page as tables, in the page's row order
     doc.add_heading("Results", 1)
-    _table(doc, ["Role", "Analysis", "Estimate", "95% interval", f"P({((rule or {}).get('decision_rule') or {}).get('event') or 'benefit'}) or p", "Rule", "Prior ESS"], [
-        [c["role"], c["name"], _num(c["point"], signed=True),
-         f"{_num(c['lower'], signed=True)} to {_num(c['upper'], signed=True)}" if c["point"] is not None else "—",
-         (f"P {c['evidence']:.3f}" if c["evidence_kind"] == "probability" else f"p {c['evidence']:.3f}" if c["evidence_kind"] == "p_value" else "—"),
-         c["tag"], f"{c['ess']:.0f}" if c["ess"] is not None else "—"] for c in cards])
+    tr = {x["config_id"]: x for x in (test or {}).get("rows", [])}
+    cr = {x["config_id"]: x for x in (control or {}).get("rows", [])}
+    er = {x["config_id"]: x for x in (effect or {}).get("rows", [])}
+    order = [r["config_id"] for r in P.ordered(rows)]
+    if control and control.get("sentence"):
+        doc.add_paragraph(control["sentence"])
+    if effect and effect.get("sentence"):
+        doc.add_paragraph(effect["sentence"])
+    _table(doc, ["Method", "Evidence", "Rejects H₀", "Control, 95% interval", "Effect, 95% interval", "Width vs no borrowing"], [
+        [(tr.get(c) or er.get(c) or {}).get("name", c), (tr.get(c) or {}).get("text", "—"),
+         {True: "yes", False: "no"}.get((tr.get(c) or {}).get("rejects"), "—"), (cr.get(c) or {}).get("text", "—"),
+         (er.get(c) or {}).get("text", "—"), (er.get(c) or {}).get("width", "—")] for c in order])
 
     # decisions
     doc.add_heading("Decision record", 1)
@@ -134,12 +134,11 @@ def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict
         doc.add_paragraph("No decision recorded yet.")
     for e in decisions:
         doc.add_paragraph(f"{e['time'][:16].replace('T', ' ')} · {e['recorder']}: {e['adopted_conclusion']['words']}"
-                          + (" (deviation from the plan)" if e.get("deviation_from_plan") else "")
-                          + f"; the rule gave: {e['rule_conclusion']['words']}.", style="List Bullet")
+                          + (f" (test results: {e['test_results']})" if e.get("test_results") else ""), style="List Bullet")
         if e.get("reason"):
             doc.add_paragraph("Reason: " + e["reason"])
-        if e.get("sensitivity_note"):
-            doc.add_paragraph("Sensitivity analyses: " + e["sensitivity_note"])
+        if e.get("note"):
+            doc.add_paragraph("Note: " + e["note"])
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()

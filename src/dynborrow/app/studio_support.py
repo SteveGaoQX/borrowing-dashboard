@@ -680,14 +680,17 @@ def hypothesis(rule: dict | None) -> dict[str, str]:
     """The tested hypothesis of a decision rule in plain symbols (Steve 2026-11-30: say what 'benefit' is):
     {'event': 'RD > 0', 'null': 'H₀: risk difference (treatment − control) ≤ 0.'}. A hazard ratio is shown against 1."""
     if not rule or rule.get("quantity") not in QUANTITY_SYMBOLS:
-        return {"event": "benefit", "null": "H₀: the treatment is no better than control (one-sided)."}
+        return {"event": "benefit", "complement": "no benefit", "null": "H₀: the treatment is no better than control (one-sided).",
+                "null_short": "the treatment is no better than control"}
     sym, name = QUANTITY_SYMBOLS[rule["quantity"]]
     t = float(rule.get("threshold") or 0.0)
     if rule["quantity"] == "log_hr":
         t = math.exp(t)
     greater = rule.get("direction", "greater") == "greater"
     tt = f"{t:g}"
-    return {"event": f"{sym} {'>' if greater else '<'} {tt}", "null": f"H₀: {name} {'≤' if greater else '≥'} {tt}."}
+    short = name.split(" (")[0]
+    return {"event": f"{sym} {'>' if greater else '<'} {tt}", "complement": f"{sym} {'≤' if greater else '≥'} {tt}",
+            "null": f"H₀: {name} {'≤' if greater else '≥'} {tt}.", "null_short": f"{short} {'≤' if greater else '≥'} {tt}"}
 
 
 def plan_hypothesis(plan: dict | None) -> dict[str, str]:
@@ -1056,13 +1059,11 @@ Answer the analyst's message in plain words, briefly (at most about 120 words), 
   may choose, a probability cut-off) may be typed.
 - Recommending methods: base it on the design of the data (endpoint, number of external studies, covariates, the
   analyst's covariate answer), never on which method gives the more favourable result.
-- Asked which method to report: say that the primary analysis should be the one the analysis plan prespecified, with
-  its settings; if the context does not say which one that is, say so and ask. Do not pick a method because of its
-  result. You may describe what each method assumes and how the results differ.
-- When the context has `primary_analysis`, the analyst fixed it before the run, and the conclusion is the one in
-  `conclusion_by_rule` (the plan's rule table). Never say or imply anything that contradicts it: a sensitivity analysis
-  that meets the decision rule does not make the trial a success when the primary analysis does not; a failed check on
-  the primary analysis means "discuss before reporting". `checks` lists the six checks and their status.
+- Asked which method to report: there is no primary analysis in this studio; every method is tested against the same
+  decision rule. Say what each method assumes and how the results differ, and that a confirmatory analysis must be the
+  one its analysis plan prespecified. Do not pick a method because of its result.
+- When the context has `test_results`, state the test results exactly as given there (reject / do not reject H₀ per
+  method); never call one method the conclusion. `checks` lists the six checks and their status.
 - A value marked "prefilled example" was not chosen by the analyst: say so when it matters (a clinically significant
   difference δ, a fixed discount, a borrowing amount must come from the protocol). δ is a difference in the control
   arm, not a non-inferiority margin.
