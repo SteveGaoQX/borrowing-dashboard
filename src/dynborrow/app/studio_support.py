@@ -3,7 +3,7 @@
 - the method catalogue in plain words (standard names, one sentence on how each method borrows);
 - typical run times, so the page can say how long a method takes before it is run;
 - the covariate question asked up front, and which methods each answer keeps;
-- a suggested starting set of methods, from the design of the data only (endpoint, number of historical studies,
+- a suggested starting set of methods, from the design of the data only (endpoint, number of external studies,
   covariates), never from its outcomes;
 - the values an analyst must choose (a fixed discount, a clinically significant difference, a borrowing amount), with
   what they mean;
@@ -17,6 +17,7 @@ from __future__ import annotations
 import functools
 import json
 import math
+import re
 from typing import Any
 
 from ..register import MethodRegister
@@ -36,28 +37,28 @@ METHOD_INFO: dict[str, dict[str, str]] = {
     "NO_BORROW": {"name": "No borrowing", "short": "No borrowing",
         "how": "Uses only the current trial's controls. Every other method is read against it."},
     "FULL_POOL": {"name": "Full pooling", "short": "Full pooling",
-        "how": "Counts every historical control as if it were in the current trial: the opposite end from no "
+        "how": "Counts every external control as if it were in the current trial: the opposite end from no "
                "borrowing."},
     "PP_FIXED": {"name": "Power prior (fixed a0)", "short": "Fixed power prior",
-        "how": "Discounts the historical data by a fixed factor a0 that you choose. It does not react when the "
-               "historical and current controls disagree."},
+        "how": "Discounts the external data by a fixed factor a0 that you choose. It does not react when the "
+               "external and current controls disagree."},
     "NPP": {"name": "Normalized power prior", "short": "NPP",
-        "how": "Puts a prior on the discount factor a0 and lets the data update it: a0 falls when the historical and "
+        "how": "Puts a prior on the discount factor a0 and lets the data update it: a0 falls when the external and "
                "current controls conflict, but even when they agree it does not reach full borrowing."},
     "RMAP": {"name": "Robust MAP prior", "short": "Robust MAP",
-        "how": "A meta-analysis of the historical studies predicts the current control (the "
+        "how": "A meta-analysis of the external studies predicts the current control (the "
                "meta-analytic-predictive, MAP, prior), mixed with a vague component; when the current controls "
                "disagree with the prediction, the data shift weight towards the vague component. A robust weight of "
                "0 gives the plain MAP prior, which is the same as fitting a hierarchical model to all control arms."},
     "SAM": {"name": "Self-adapting mixture (SAM) prior", "short": "SAM",
-        "how": "Mixes the historical information with a vague prior. The weight is a smooth function of a likelihood "
-               "ratio on the current controls: 'same as the historical estimate' against 'off by the clinically "
+        "how": "Mixes the external information with a vague prior. The weight is a smooth function of a likelihood "
+               "ratio on the current controls: 'same as the external estimate' against 'off by the clinically "
                "significant difference δ'. Nothing is accepted or rejected."},
     "COMMENSURATE": {"name": "Commensurate prior", "short": "Commensurate",
-        "how": "Pulls the current control towards the historical one; how strongly is learned from how close the two "
+        "how": "Pulls the current control towards the external one; how strongly is learned from how close the two "
                "are."},
     "DISCOUNT_PRIOR": {"name": "Bayesian discount prior", "short": "Bayesian discount prior",
-        "how": "Compares the current and historical controls with a two-sided posterior tail probability (it behaves "
+        "how": "Compares the current and external controls with a two-sided posterior tail probability (it behaves "
                "like a p-value: near 1 when they look alike, but not the probability that they agree) and turns it "
                "into the power-prior weight through a discount function (Weibull by default)."},
     "TEST_THEN_POOL": {"name": "Test-then-pool", "short": "Test-then-pool",
@@ -75,8 +76,8 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "patients. A frequentist benchmark."},
     "SURV_EXNEX": {"name": "Robust MAP prior for survival (EXNEX per interval)", "short": "EXNEX (survival)",
         "how": "A MAP prior for the control hazard in each time interval. In each interval the current control is "
-               "exchangeable with the history with a preset probability that the data update; otherwise it gets a "
-               "weak prior of its own (by default centred on the historical estimate)."},
+               "exchangeable with the external data with a preset probability that the data update; otherwise it gets a "
+               "weak prior of its own (by default centred on the external estimate)."},
     # not runnable in the Studio yet: only their names show, under 'Not listed here'
     "PS_PP": {"name": "Propensity score-integrated power prior (PSPP)", "short": "PSPP",
         "how": ""},
@@ -90,7 +91,7 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": ""},
     "EB_RMAP": {"name": "Empirical Bayes robust MAP prior (EB-rMAP)", "short": "EB-rMAP",
         "how": ""},
-    "BHM_EXNEX": {"name": "EXNEX prior (historical studies may also be non-exchangeable)", "short": "EXNEX",
+    "BHM_EXNEX": {"name": "EXNEX prior (external studies may also be non-exchangeable)", "short": "EXNEX",
         "how": ""},
     "LEAP": {"name": "Latent exchangeability prior (LEAP)", "short": "LEAP",
         "how": ""},
@@ -204,7 +205,7 @@ def keep_for_mode(method_id: str, mode: str | None, register: MethodRegister) ->
 
 # ---------------------------------------------------------------------------------------------- starting set
 def starting_set(available: list[str], dataset: dict, mode: str | None) -> dict[str, str]:
-    """Suggested methods (method_id -> why), from the design of the data only: endpoint, number of historical studies
+    """Suggested methods (method_id -> why), from the design of the data only: endpoint, number of external studies
     and the covariate answer. The anchors are always run and are not listed here."""
     endpoint = dataset["endpoint"]["type"]
     n_hist = len(dataset.get("historical") or [])
@@ -234,7 +235,7 @@ def caution(method_id: str, dataset: dict) -> str | None:
     """A one-line caution shown under a method in the list, when the data make it a weaker choice."""
     n_hist = len(dataset.get("historical") or [])
     if method_id == "RMAP" and n_hist == 1:
-        return "One historical study: the between-study spread comes from its prior."
+        return "One external study: the between-study spread comes from its prior."
     if method_id == "PP_FIXED":
         return "Borrows the same amount whatever the data show."
     if method_id == "FULL_POOL":
@@ -265,7 +266,7 @@ def covariate_chip(method_id: str) -> str | None:
 def benchmark_lines(dataset: dict) -> list[tuple[str, str]]:
     hs = dataset.get("historical") or []
     known = bool(hs) and all(h.get("n") for h in hs)       # interval summaries of a survival study may have no count
-    whom = f"all {sum(h['n'] for h in hs)} historical controls" if known else "all the historical data"
+    whom = f"all {sum(h['n'] for h in hs)} external controls" if known else "all the external data"
     return [("NO_BORROW", "your trial's controls only."),
             ("FULL_POOL", f"{whom}, as if randomized in your trial.")]
 
@@ -286,7 +287,7 @@ def _hist_binary(dataset: dict) -> tuple[list[float], list[float]]:
 
 
 def _hist_normal(dataset: dict) -> tuple[float, float] | None:
-    """Precision-weighted pooled historical mean and its standard error (arm sds treated as known, as the engines do)."""
+    """Precision-weighted pooled external mean and its standard error (arm sds treated as known, as the engines do)."""
     # weights 1 / se^2 from 1 / se = sqrt(n) / sd: squaring a huge sd itself would overflow
     rows = [(h["mean"], (math.sqrt(h["n"]) / h["sd"]) ** 2) for h in dataset.get("historical") or []
             if h.get("mean") is not None and h.get("sd") and h.get("n")]
@@ -319,9 +320,9 @@ def _count_range(lo: float, hi: float, n: int, tie: float = 1e-9) -> tuple[int, 
 
 
 def npp_share_when_rates_match(dataset: dict, shift: float = 0.0) -> tuple[int, int] | None:
-    """Binary endpoint: (posterior mean of a0 times the number of historical controls, rounded; that number) when the
-    current control rate equals the pooled historical rate plus `shift`; uniform prior on a0 (the plans' default).
-    The first number is the posterior-mean discounted amount of historical information, not an exact effective
+    """Binary endpoint: (posterior mean of a0 times the number of external controls, rounded; that number) when the
+    current control rate equals the pooled external rate plus `shift`; uniform prior on a0 (the plans' default).
+    The first number is the posterior-mean discounted amount of external information, not an exact effective
     sample size."""
     if dataset["endpoint"]["type"] != "binary":
         return None
@@ -348,9 +349,9 @@ def _npp_a0(n_c: int, x_c: float, xh: tuple, nh: tuple) -> float | None:
 
 def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float, float] | None:
     """Test-then-pool: (lowest, highest) current control count of events (binary) or mean (continuous) for which the
-    equality test does not reject, so all historical controls are pooled, and the pooled historical rate or mean. Binary: Pearson chi-square without continuity
+    equality test does not reject, so all external controls are pooled, and the pooled external rate or mean. Binary: Pearson chi-square without continuity
     correction on the pooled historical counts (the engine's default test); continuous: two-sided z-test against the
-    precision-weighted historical mean."""
+    precision-weighted external mean."""
     from scipy.stats import norm
     ep = dataset["endpoint"]["type"]
     arm = _arm(dataset)
@@ -400,7 +401,7 @@ def sam_weight_reading(dataset: dict, delta: float) -> tuple[float, float, float
     (lowest, highest current control rate or mean with w above 1/2, theta_h, w when the current value equals theta_h).
     The range does not depend on the number of current controls. Binary: theta_h = mean of the pooled historical Beta
     with the plans' Beta(1, 1) vague prior, alternatives kept in [0.01, 0.99] as SAMprior does; continuous: theta_h =
-    precision-weighted historical mean, the range is theta_h +- delta / 2 exactly."""
+    precision-weighted external mean, the range is theta_h +- delta / 2 exactly."""
     ep = dataset["endpoint"]["type"]
     arm = _arm(dataset)
     n = arm.get("n")
@@ -443,16 +444,16 @@ def does_line(method_id: str, dataset: dict) -> str:
     n_h = len(dataset.get("historical") or [])
     lines = {
         "NPP": f"Borrows more when the {_quantity(ep, True)} agree.",
-        "SAM": f"Borrows when your {_quantity(ep)} is close to the historical one; δ sets how close.",
+        "SAM": f"Borrows when your {_quantity(ep)} is close to the external one; δ sets how close.",
         "PS_SAM": "Re-weights the external controls on the covariates, then works like SAM.",
-        "TEST_THEN_POOL": "All or nothing: pools all historical controls unless a test finds a difference.",
+        "TEST_THEN_POOL": "All or nothing: pools all external controls unless a test finds a difference.",
         "PSCL": "Borrows where your patients and the external ones overlap on the covariates.",
-        "RMAP": (f"Meta-analysis of {'the historical study' if n_h == 1 else f'the {n_h} historical studies'}; a vague "
+        "RMAP": (f"Meta-analysis of {'the external study' if n_h == 1 else f'the {n_h} external studies'}; a vague "
                  f"part takes weight when yours disagree."),
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
-        "PP_FIXED": "Counts a fixed share a0 of the historical data.",
-        "COMMENSURATE": "Pulls your control estimate toward the historical one, less when they differ.",
-        "DISCOUNT_PRIOR": "Discounts the history by how different the two control groups look.",
+        "PP_FIXED": "Counts a fixed share a0 of the external data.",
+        "COMMENSURATE": "Pulls your control estimate toward the external one, less when they differ.",
+        "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
         "ADJ_REG": "Regression on the covariates with the external controls included.",
     }
     return lines.get(method_id) or METHOD_INFO.get(method_id, {}).get("how", "")
@@ -494,7 +495,7 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         s = f"a0 = {shown}" if shown else "a0 to set"
         note = "Ignores conflict; take a0 from the protocol."
     elif method_id == "RMAP" and len(dataset.get("historical") or []) >= 2:
-        note = "Borrows less the more the historical studies differ."
+        note = "Borrows less the more the external studies differ."
     elif method_id == "SURV_EXNEX":
         note = "Early and late follow-up can borrow different amounts."
     if note is None:
@@ -506,7 +507,7 @@ def field_label(method_id: str, param: str, endpoint: str) -> str:
     """The label of an analyst value's field."""
     if param == "delta":
         return f"δ, clinically significant difference in the {_quantity(endpoint)}"
-    return {"a0": "a0, the share of the historical data counted",
+    return {"a0": "a0, the share of the external data counted",
             "total_borrow": "Patients' worth to borrow at most"}.get(param, param)
 
 
@@ -517,13 +518,13 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
     n_hist = sum(h.get("n") or 0 for h in dataset.get("historical") or [])
     n_c = (dataset.get("current") or {}).get("control", {}).get("n")
     if param == "a0":
-        return f"0 = ignore the history, 1 = count it fully ({n_hist} historical controls)." if n_hist else \
-            "0 = ignore the history, 1 = count it fully."
+        return f"0 = ignore the external data, 1 = count it fully ({n_hist} external controls)." if n_hist else \
+            "0 = ignore the external data, 1 = count it fully."
     if param == "delta":
         if endpoint == "binary":
-            return ("δ: the smallest gap between your control rate and the historical rate that you would call "
+            return ("δ: the smallest gap between your control rate and the external rate that you would call "
                     "clinically important (0.10 = 10 points). Not a non-inferiority margin.")
-        return (f"δ: the smallest gap between your control mean and the historical mean that you would call clinically "
+        return (f"δ: the smallest gap between your control mean and the external mean that you would call clinically "
                 f"important, in units of {name}. Not a non-inferiority margin.")
     if param == "total_borrow":
         return (f"How many external patients' worth of information to borrow at most (the current control arm has {n_c})."
@@ -532,12 +533,12 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
 
 
 def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str | None:
-    """A live reading of the chosen value, e.g. a0 = 0.17 -> 'about 51 of the 300 historical controls'."""
+    """A live reading of the chosen value, e.g. a0 = 0.17 -> 'about 51 of the 300 external controls'."""
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
     n_hist = sum(h.get("n") or 0 for h in dataset.get("historical") or [])
     if param == "a0" and n_hist and 0 <= value <= 1:
-        return f"counts about {round(value * n_hist)} of the {n_hist} historical controls"
+        return f"counts about {round(value * n_hist)} of the {n_hist} external controls"
     if param == "delta" and value > 0:
         try:
             return delta_reading(method_id, value, dataset)
@@ -798,6 +799,25 @@ def direction_context(*, endpoint: str, outcome_name: str, disease: str | None =
     return ctx
 
 
+_ADVERSE = re.compile(r"\b(death|deaths|die|died|dying|mortality|progression|relapse|relapses|recurrence|failure|"
+                      r"event-free|progression-free|disease-free|relapse-free|recurrence-free|survival|metastas[ie]s)\b", re.IGNORECASE)
+_GOOD = re.compile(r"\b(respon\w*|recover\w*|remission|heal\w*|engraft\w*|discharge\w*|cure\w*|improv\w*|resolution|"
+                   r"clearance|conversion|closure|success\w*)\b", re.IGNORECASE)
+
+
+def survival_direction_by_rule(outcome_name: str | None) -> dict[str, str] | None:
+    """Time to an event that is plainly adverse (death, progression, relapse, recurrence, failure, any '...-free' or
+    overall survival): a longer time is better, set by rule without a model call (Stats AI 常驻2, 2026-11-29: the model
+    once answered 'death' the wrong way round). A name that also mentions a good event (response, recovery, healing,
+    discharge ...) is left to the model."""
+    name = " ".join(str(outcome_name or "").split())
+    m = _ADVERSE.search(name)
+    if not m or _GOOD.search(name):
+        return None
+    return {"by": "rule", "direction": "higher_is_better",
+            "reason": f"the event ({m.group(0).lower()}) is adverse, so a longer time to it is better."}
+
+
 def check_direction_reply(data: Any) -> dict[str, str]:
     """The model's answer in a fixed shape: an answer without a clear direction, or 'unsure' without a question, counts as
     unsure, so the analyst is asked."""
@@ -843,7 +863,7 @@ ASSISTANT_SCHEMA = {
     },
 }
 
-ASSISTANT_INSTRUCTIONS = """You are the assistant inside a dashboard for borrowing historical controls in a clinical trial.
+ASSISTANT_INSTRUCTIONS = """You are the assistant inside a dashboard for borrowing external controls in a clinical trial.
 The analyst sees: their data, a list of methods on the left (some selected; two benchmarks, no borrowing and full
 pooling, always run), and the results of the last run. The analyst is a trial statistician who may not have used
 borrowing methods: explain a term the first time you use it.
@@ -853,7 +873,7 @@ Answer the analyst's message in plain words, briefly (at most about 120 words), 
 - Numbers from the results: write {{path}} (the path of the number in `results`, keys joined by '/', list items by their
   config_id), never type them. The program fills them in. Numbers that are not results (a parameter value the analyst
   may choose, a probability cut-off) may be typed.
-- Recommending methods: base it on the design of the data (endpoint, number of historical studies, covariates, the
+- Recommending methods: base it on the design of the data (endpoint, number of external studies, covariates, the
   analyst's covariate answer), never on which method gives the more favourable result.
 - Asked which method to report: say that the primary analysis should be the one the analysis plan prespecified, with
   its settings; if the context does not say which one that is, say so and ask. Do not pick a method because of its
@@ -1265,7 +1285,7 @@ def _did(hist_higher: bool, higher_is_better: bool) -> str:
 
 
 def _survival_groups(dataset: dict) -> tuple[dict, list[dict], dict]:
-    """(current control, historical studies, pooled history) as interval events and exposure."""
+    """(current control, external studies, pooled history) as interval events and exposure."""
     cc = _arm(dataset)
     hs = [h for h in dataset.get("historical") or [] if h.get("interval_events") is not None]
     k = len(dataset["endpoint"].get("time_breaks") or []) - 1
@@ -1311,12 +1331,12 @@ def survival_curve(obj: dict, breaks: list[float], until: float | None = None, s
 
 
 def outcome_check(dataset: dict) -> dict | None:
-    """How the outcome of the historical controls compares with the current control arm, before any borrowing: a
+    """How the outcome of the external controls compares with the current control arm, before any borrowing: a
     one-sentence headline, three tiles and short notes. Binary: rates with the Newcombe interval of the difference
     (historical pooled minus current); continuous: means with a normal interval, the arm sds treated as known as the
     engines do, the history pooled with precision weights as full pooling does; time to event: the hazard ratio of the
     pooled history to the current control in the piecewise-exponential model on the dataset's intervals. None when the
-    data hold no historical controls to compare."""
+    data hold no external controls to compare."""
     ep = dataset["endpoint"]
     kind = ep["type"]
     hib = ep.get("direction", "higher_is_better") == "higher_is_better"
@@ -1341,14 +1361,14 @@ def outcome_check(dataset: dict) -> dict | None:
         same = X * n_c == x_c * N
         out.update(rate_control=p_c, rate_history=p_h, difference=d, lower=lo, upper=hi,
                    better=None if same else ("historical" if (p_h > p_c) == hib else "yours"))
-        headline = (f"The historical controls had the same rate as yours ({_pct(p_c)})." if same else
-                    f"The historical controls did {_did(p_h > p_c, hib)} than yours by {_pts(d, False)} percentage points.")
+        headline = (f"The external controls had the same rate as yours ({_pct(p_c)})." if same else
+                    f"The external controls did {_did(p_h > p_c, hib)} than yours by {_pts(d, False)} percentage points.")
         tiles = [{"label": "Your controls", "value": _pct(p_c), "sub": f"{x_c} of {n_c} with {name}", "tone": "plain"},
-                 {"label": "Historical controls", "value": _pct(p_h), "sub": f"{X} of {N} · {studies}", "tone": "plain"},
-                 {"label": "Difference, historical − yours", "value": f"{_pts(d)} points",
+                 {"label": "External controls", "value": _pct(p_h), "sub": f"{X} of {N} · {studies}", "tone": "plain"},
+                 {"label": "Difference, external − yours", "value": f"{_pts(d)} points",
                   "sub": f"95% CI {_pts(lo)} to {_pts(hi)} (Newcombe)", "tone": "plain"}]
         includes = lo <= 0 <= hi
-        toward = f"toward the historical {_pct(p_h)}"
+        toward = f"toward the external {_pct(p_h)}"
         what = "rate"
     elif kind == "continuous":
         rows = [(h.get("mean"), h.get("sd"), h.get("n")) for h in hs]
@@ -1370,15 +1390,15 @@ def outcome_check(dataset: dict) -> dict | None:
         out.update(mean_control=m_c, mean_history=m_h, difference=d, lower=lo, upper=hi, se=se, in_sd=d / sd_c,
                    better=None if same else ("historical" if (d > 0) == hib else "yours"))
         sd_words = f"{abs(d) / sd_c:.2f} of your controls' SD"
-        headline = (f"The historical controls had about the same mean as yours ({_num_dec(m_c, w)})." if same else
-                    f"The historical controls did {_did(d > 0, hib)} than yours by {_num_dec(abs(d), w)} ({sd_words}).")
+        headline = (f"The external controls had about the same mean as yours ({_num_dec(m_c, w)})." if same else
+                    f"The external controls did {_did(d > 0, hib)} than yours by {_num_dec(abs(d), w)} ({sd_words}).")
         hsub = (f"mean of {N} · SD {_num_dec(rows[0][1], w)}" if k == 1 else f"mean of {N} · {k} studies, precision-weighted")
         tiles = [{"label": "Your controls", "value": _num_dec(m_c, w), "sub": f"mean of {n_c} · SD {_num_dec(sd_c, w)}", "tone": "plain"},
-                 {"label": "Historical controls", "value": _num_dec(m_h, w), "sub": hsub, "tone": "plain"},
-                 {"label": "Difference, historical − yours", "value": ("+" if d > 0 else "") + _num_dec(d, w),
+                 {"label": "External controls", "value": _num_dec(m_h, w), "sub": hsub, "tone": "plain"},
+                 {"label": "Difference, external − yours", "value": ("+" if d > 0 else "") + _num_dec(d, w),
                   "sub": f"95% CI {_num_dec(lo, w)} to {_num_dec(hi, w)} · {d / sd_c:+.2f} SD", "tone": "plain"}]
         includes = lo <= 0 <= hi
-        toward = f"toward the historical {_num_dec(m_h, w)}"
+        toward = f"toward the external {_num_dec(m_h, w)}"
         what = "mean"
     elif kind == "survival":
         # The Studio's survival comparison is RMST up to t*: it decides "better / worse" and which way borrowing moves the
@@ -1407,13 +1427,13 @@ def outcome_check(dataset: dict) -> dict | None:
         upto = f"RMST up to {t_star:.3g}{u}" if t_star else ""
         tiles = [{"label": "Your controls", "value": tm(rm_c) if rm_c is not None else f"{e_c} of {n_c}",
                   "sub": f"{upto} · {e_c} events in {n_c}" if rm_c is not None else "had the event", "tone": "plain"},
-                 {"label": "Historical controls", "value": tm(rm_h) if rm_h is not None else hist_n,
+                 {"label": "External controls", "value": tm(rm_h) if rm_h is not None else hist_n,
                   "sub": f"{upto} · {hist_n} · {studies}" if rm_h is not None else
                   (f"{studies} · not followed up to {t_star:.3g}{u}" if t_star else studies), "tone": "plain"}]
         if hr is None:
-            tiles.append({"label": "Hazard ratio, historical / yours", "value": "—", "sub": "no events in one group", "tone": "plain"})
+            tiles.append({"label": "Hazard ratio, external / yours", "value": "—", "sub": "no events in one group", "tone": "plain"})
         else:
-            tiles.append({"label": "Hazard ratio, historical / yours", "value": _ratio(hr[0]),
+            tiles.append({"label": "Hazard ratio, external / yours", "value": _ratio(hr[0]),
                           "sub": f"95% CI {_ratio(hr[1])} to {_ratio(hr[2])} · on the model's time intervals", "tone": "plain"})
         out.update(events_control=e_c, events_history=e_h, breaks=breaks, t_star=t_star, rmst_control=rm_c, rmst_history=rm_h,
                    rmst_full_pooling=rm_pool, hazard_ratio=hr[0] if hr else None, lower=hr[1] if hr else None,
@@ -1422,8 +1442,8 @@ def outcome_check(dataset: dict) -> dict | None:
             d = rm_h - rm_c
             same = abs(d) < SAME_RMST * t_star            # unit-free; the shown precision resolves anything larger
             hist_better = (d > 0) == hib
-            headline = (f"The historical controls had about the same RMST as yours ({tm(rm_c)})." if same else
-                        f"The historical controls did {'better' if hist_better else 'worse'} than yours: RMST {tm(abs(d))} "
+            headline = (f"The external controls had about the same RMST as yours ({tm(rm_c)})." if same else
+                        f"The external controls did {'better' if hist_better else 'worse'} than yours: RMST {tm(abs(d))} "
                         f"{'longer' if d > 0 else 'shorter'}.")
             if not same and hr is not None and abs(hr[0] - 1) > 1e-12 and (hr[0] < 1) != (d > 0):
                 notes.append("The hazards cross: the hazard ratio and the RMST point different ways.")
@@ -1431,8 +1451,8 @@ def outcome_check(dataset: dict) -> dict | None:
             # no RMST for the history up to t* (not followed that long): the hazard ratio is reported, without a verdict,
             # because hazards that differ by interval can make it point the other way
             same, hist_better = True, False
-            headline = (f"Hazard ratio {_ratio(hr[0])}, historical / yours" +
-                        (f"; the history was not followed up to {t_star:.3g}{u}." if t_star else "."))
+            headline = (f"Hazard ratio {_ratio(hr[0])}, external / yours" +
+                        (f"; the external controls were not followed up to {t_star:.3g}{u}." if t_star else "."))
         else:
             same, hist_better = True, False
             headline = "The two groups cannot be compared: one has no events in the intervals both were followed in."
@@ -1472,8 +1492,8 @@ def _variance_ratio(va: float, vb: float, binary: bool) -> float | None:
 
 
 def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
-    """The covariates of the historical controls against the current trial, before any weighting: a Table 1 by group
-    (current treatment, current control, historical controls), the standardized mean difference of the historical
+    """The covariates of the external controls against the current trial, before any weighting: a Table 1 by group
+    (current treatment, current control, external controls), the standardized mean difference of the historical
     controls against the whole current trial with the variance ratio, and the overlap of a propensity score for being in
     the current trial. The SMDs, the propensity model and its c-statistic are screening.assess_covariates' own (same
     functions, same data), so they match the covariate question. None without patient-level covariates and historical
@@ -1535,15 +1555,15 @@ def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
     if worst is None:
         headline = "The covariate differences cannot be worked out: too few patients in a group."
     elif len(flagged) == m and m > 2:
-        headline = f"The historical controls differ on all {m} covariates, most on {worst['covariate']}."
+        headline = f"The external controls differ on all {m} covariates, most on {worst['covariate']}."
     elif len(flagged) > 3:
-        headline = f"The historical controls differ on {len(flagged)} of {m} covariates, most on {worst['covariate']}."
+        headline = f"The external controls differ on {len(flagged)} of {m} covariates, most on {worst['covariate']}."
     elif flagged:
         names = [r["covariate"] for r in flagged]
         listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-        headline = f"The historical controls differ on {listed}."
+        headline = f"The external controls differ on {listed}."
     else:
-        headline = f"The historical controls match your trial in the mean of {'the covariate' if m == 1 else f'all {len(defined)} covariates'}."
+        headline = f"The external controls match your trial in the mean of {'the covariate' if m == 1 else f'all {len(defined)} covariates'}."
     w = abs(worst["smd"]) if worst else math.nan
     poor = auc >= AUC_POOR_OVERLAP or outside > OUTSIDE_SUPPORT_POOR     # the flags of the covariate question
     tiles = [{"label": "Largest |SMD|", "value": "—" if worst is None else (f"{w:.2f}" if math.isfinite(w) else "∞"),
@@ -1552,19 +1572,19 @@ def covariate_check(dataset: dict, dataset_dir=None) -> dict | None:
              {"label": "Covariates that differ", "value": f"{len(flagged)} of {m}", "sub": f"|SMD| ≥ {SMD_FLAG:g}",
               "tone": "warn" if flagged else "good"},
              {"label": "Overlap (c-statistic)", "value": f"{auc:.2f}",
-              "sub": f"0.5 = the model cannot tell them apart · {outside:.0%} of historical controls outside your trial's range",
+              "sub": f"0.5 = the model cannot tell them apart · {outside:.0%} of external controls outside your trial's range",
               "tone": "warn" if poor else "plain"}]
     notes = []
     spread = [r for r in rows if r["variance_ratio"] is not None and not VR_LOW <= r["variance_ratio"] <= VR_HIGH]
     if len(spread) == 1:
         vr = spread[0]["variance_ratio"]
         notes.append(f"{spread[0]['covariate']} differs in spread: variance ratio {'∞' if math.isinf(vr) else f'{vr:.2f}'} "
-                     f"(historical / your trial).")
+                     f"(external / your trial).")
     elif spread:
         notes.append(f"{len(spread)} covariates differ in spread (variance ratio outside {VR_LOW:g}–{VR_HIGH:g}): "
                      + ", ".join(r["covariate"] for r in spread) + ".")
     if poor:
-        notes.append("Overlap is limited: the covariate-adjusted methods will rely on part of the historical controls only.")
+        notes.append("Overlap is limited: the covariate-adjusted methods will rely on part of the external controls only.")
     notes.append("Covariates that were not recorded can differ too; the outcome below shows the total difference.")
     return {"rows": rows, "n": {"treatment": len(trt), "control": len(ctl), "historical": len(ext)},
             "c_statistic": auc, "outside_current_range": outside, "ps_histogram": hist, "headline": headline,

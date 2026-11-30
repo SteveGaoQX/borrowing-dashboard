@@ -1,6 +1,6 @@
 """Borrowing Studio: the dashboard redesigned as a product (2026-11-23 meeting: the old pages read like a research report).
 
-Flow: pick the data (an example or the upload template) -> the data check: how far the historical controls are from
+Flow: pick the data (an example or the upload template) -> the data check: how far the external controls are from
 the current trial on the covariates, then on the outcome of the control arms, with the covariate question next to it ->
 set the decision rule and tick methods in the list on the left (a starting set is suggested from the design of the
 data) -> Run: the plan is drafted first and shown in full, and the analyst approves it by name -> compare the analyses
@@ -121,14 +121,14 @@ def delta_details(mid: str, endpoint: str, hint: str):
     binary = endpoint == "binary"
     who = "PS-SAM" if mid == "PS_SAM" else "SAM"
     what = "rate" if binary else "mean"
-    th = ("the external " + what + " after re-weighting" if mid == "PS_SAM" else "the historical " + what)
+    th = ("the external " + what + " after re-weighting" if mid == "PS_SAM" else "the external " + what)
     lik = ("θ<sup>x</sup>(1 − θ)<sup>n − x</sup> for x of your n controls" if binary
            else "the normal likelihood of your control mean")
     html = (
         f"<p style='margin:6px 0'>{html_escape(hint)}</p>"
         "<p style='margin:6px 0;padding:6px 10px;background:#F3F5F8;border-radius:8px;font-family:ui-serif,Georgia,serif'>"
         "w = R / (1 + R),&nbsp;&nbsp; R = L(θ<sub>h</sub>) / max{ L(θ<sub>h</sub> − δ), L(θ<sub>h</sub> + δ) }<br>"
-        "prior = w × historical prior + (1 − w) × vague prior</p>"
+        "prior = w × informative prior + (1 − w) × vague prior</p>"
         f"<p style='margin:6px 0'>L(θ) = {lik}; θ<sub>h</sub> = {th}"
         + ("; θ<sub>h</sub> ± δ kept within 0.01–0.99" if binary else "") + ".</p>"
         "<ul style='margin:4px 0 0;padding-left:18px'>"
@@ -178,8 +178,16 @@ def _plain(text) -> str:
     return html_escape(str(text or "").strip(), quote=False)
 
 
+def _external_labels(fig: go.Figure) -> go.Figure:
+    """The shared data plots (views.rates_fig / means_fig) say 'historical'; the Studio says 'external' (Steve 2026-11-29)."""
+    for tr in fig.data:
+        if tr.y is not None:
+            tr.y = [str(v).replace("historical ", "external ") for v in tr.y]
+    return fig
+
+
 def love_fig(cov: dict) -> go.Figure:
-    """|SMD| of each covariate, historical controls against the whole current trial, with the 0.1 and 0.25 marks. An
+    """|SMD| of each covariate, external controls against the whole current trial, with the 0.1 and 0.25 marks. An
     infinite SMD (both groups constant at different values) sits at the right edge as an arrow; an undefined one (a group
     of one) is left out, the table shows it as a dash."""
     rows = sorted([r for r in cov["rows"] if not math.isnan(r["smd"])], key=lambda r: abs(r["smd"]))   # largest on top
@@ -207,7 +215,7 @@ def overlap_fig(cov: dict) -> go.Figure:
     e = h["edges"]
     centers = [(a + b) / 2 for a, b in pairwise(e)]
     fig = go.Figure()
-    for key, label, col in (("current", "your trial", "#1F5FA8"), ("historical", "historical controls", "#C7612B")):
+    for key, label, col in (("current", "your trial", "#1F5FA8"), ("historical", "external controls", "#C7612B")):
         n = sum(h[key])
         fig.add_trace(go.Bar(x=centers, y=[100 * c / n if n else 0 for c in h[key]], width=e[1] - e[0], name=f"{label} (n {n})",
                              marker_color=col, opacity=0.55, customdata=h[key],
@@ -219,7 +227,7 @@ def overlap_fig(cov: dict) -> go.Figure:
 
 
 def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
-    """The outcome of the control arms only: your controls, each historical study and, with more than one, the pooled
+    """The outcome of the control arms only: your controls, each external study and, with more than one, the pooled
     history. Binary: rates with 95% Wilson intervals; continuous: means with 95% intervals (arm sd treated as known, the
     pooled mean precision-weighted as in full pooling); time to event: survival from each group's events and follow-up per
     interval (the piecewise-exponential model the methods use)."""
@@ -229,9 +237,9 @@ def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
     hs = dataset.get("historical") or []
     dot = {"size": 11, "line": {"width": 1, "color": "#fff"}}
     if ep["type"] == "binary":
-        rows = [("your controls", cc["x"], cc["n"], "#15213B")] + [(f"historical {_plain(h['study_id'])}", h["x"], h["n"], "#9CA3AF") for h in hs]
+        rows = [("your controls", cc["x"], cc["n"], "#15213B")] + [(f"external {_plain(h['study_id'])}", h["x"], h["n"], "#9CA3AF") for h in hs]
         if len(hs) > 1:
-            rows.append(("historical, pooled", sum(h["x"] for h in hs), sum(h["n"] for h in hs), "#C7612B"))
+            rows.append(("external, pooled", sum(h["x"] for h in hs), sum(h["n"] for h in hs), "#C7612B"))
         rows = rows[::-1]
         rates = [x / n for _, x, n, _ in rows]
         ci = [S.wilson(x, n) for _, x, n, _ in rows]
@@ -245,11 +253,11 @@ def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
         return _style(fig, 52 * len(rows) + 90), "rates with 95% Wilson intervals"
     if ep["type"] == "continuous":
         pts = [("your controls", cc["mean"], cc["sd"] / cc["n"] ** 0.5, cc["n"], "#15213B")]
-        pts += [(f"historical {_plain(h['study_id'])}", h["mean"], h["sd"] / h["n"] ** 0.5, h["n"], "#9CA3AF") for h in hs]
+        pts += [(f"external {_plain(h['study_id'])}", h["mean"], h["sd"] / h["n"] ** 0.5, h["n"], "#9CA3AF") for h in hs]
         if len(hs) > 1:
             pooled = S._hist_normal(dataset)
             if pooled:
-                pts.append(("historical, pooled", pooled[0], pooled[1], sum(h["n"] for h in hs), "#C7612B"))
+                pts.append(("external, pooled", pooled[0], pooled[1], sum(h["n"] for h in hs), "#C7612B"))
         pts = pts[::-1]
         fig = go.Figure(go.Scatter(
             x=[p[1] for p in pts], y=[p[0] for p in pts], mode="markers", marker={**dot, "color": [p[4] for p in pts]},
@@ -263,9 +271,9 @@ def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
         unit = _plain(ep.get("time_unit"))
         cc_s, hs_s, pooled = S._survival_groups(dataset)
         fig = go.Figure()
-        groups = [(f"historical {_plain(h['study_id'])}", h, None, "#C7612B", "dot", 1.4) for h in hs_s]
+        groups = [(f"external {_plain(h['study_id'])}", h, None, "#C7612B", "dot", 1.4) for h in hs_s]
         if len(hs_s) > 1:
-            groups.append(("historical, pooled", pooled, None, "#C7612B", "solid", 2.4))
+            groups.append(("external, pooled", pooled, None, "#C7612B", "solid", 2.4))
         groups.append(("your controls", cc_s, cc_s.get("max_followup"), "#15213B", "solid", 2.4))
         for label, obj, until, col, dash, wd in groups:
             x, y = S.survival_curve(obj, breaks, until)
@@ -286,7 +294,7 @@ def start_screen():
         cards = []
         for c in [c for c in EXAMPLES if c["endpoint"] == ep]:
             meta = [ui.span(f"{c['n_t']} treated · {c['n_c']} controls", class_="chip"),
-                    ui.span(_plural(c["n_h"], "historical study", "historical studies") + f" · {c['n_hist']} controls", class_="chip")]
+                    ui.span(_plural(c["n_h"], "external study", "external studies") + f" · {c['n_hist']} controls", class_="chip")]
             if c["patients"]:
                 meta.append(ui.span("patient-level", class_="chip warm"))
             cards.append(ui.div(ui.div(c["title"], class_="ex-title"), ui.div(*meta, class_="ex-meta"),
@@ -306,14 +314,14 @@ def start_screen():
                    ui.download_link("tpl_survival", "time to event"), class_="tpl-links"),
             class_="upload-card"),
         ui.div(ui.div("What happens next", class_="sec-label", style="margin-top:22px"),
-               ui.tags.ol(ui.tags.li("See how the historical controls compare with yours: covariates, then the control arms' outcome."),
+               ui.tags.ol(ui.tags.li("See how the external controls compare with yours: covariates, then the control arms' outcome."),
                           ui.tags.li("Set the decision rule; keep or change the suggested methods, each shows what it needs from you."),
                           ui.tags.li("Approve the analysis plan by name; nothing runs before that."),
                           ui.tags.li("Compare the results side by side, open any method, export."), class_="steps"),
                class_="upload-card", style="margin-top:12px"))
     return ui.div(
         ui.output_ui("resume_card"),
-        ui.h1("Borrow historical controls, and see what it changes"),
+        ui.h1("Borrow external controls, and see what it changes"),
         ui.p("Choose your trial data. The studio suggests methods that suit its design, runs them when you approve, and "
              "puts the results side by side with two benchmarks: no borrowing and full pooling.", class_="lead"),
         ui.div(ui.div(*groups), upload, class_="start-grid"),
@@ -339,7 +347,7 @@ app_ui = ui.page_fluid(
                     ui.tags.title("Borrowing Studio")),
     ui.div(
         ui.div(ui.div(ui.span(class_="brand-mark"), ui.div(ui.div("Borrowing Studio", class_="brand-name"),
-                                                           ui.div("historical controls for clinical trials", class_="brand-sub")),
+                                                           ui.div("external controls for clinical trials", class_="brand-sub")),
                       class_="brand"),
                ui.output_ui("header_data", class_="hdr-data"),
                ui.div(ui.input_action_button("open_settings", "Settings", class_="btn-ghost"), class_="hdr-right"),
@@ -600,7 +608,7 @@ def server(input, output, session):
         return ui.TagList(
             ui.span(ui.tags.b(ds_label()), " · ", ENDPOINT_WORDS.get(d["endpoint"]["type"], ""), " · ",
                     f"{(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} controls · ",
-                    _plural(len(h), "historical study", "historical studies"), class_="hdr-chip", title=d.get("title") or ""),
+                    _plural(len(h), "external study", "external studies"), class_="hdr-chip", title=d.get("title") or ""),
             ui.tags.button("Change data", class_="linkbtn", onclick=js("change_data", 1)))
 
     # templates and upload ----------------------------------------------------------------------------------
@@ -644,7 +652,7 @@ def server(input, output, session):
                                                    ui.input_text("up_breaks", "Interval cut points (optional)", placeholder="0, 3, 6, 12, 24"),
                                                    col_widths=(6, 6))),
             ui.input_checkbox("up_randomized", "The current trial is randomized", value=True),
-            ui.input_checkbox("up_same", "The historical studies measured the same endpoint", value=True),
+            ui.input_checkbox("up_same", "The external studies measured the same endpoint", value=True),
             ui.input_file("up_file", "Table (CSV)", accept=[".csv"]),
             ui.output_ui("upload_feedback"),
             title="Upload your own data", easy_close=True, size="l",
@@ -707,6 +715,11 @@ def server(input, output, session):
         if choice in ingest.DIRECTIONS:
             cancel_pending()
             finish_upload(conv, choice, {"by": "analyst"}, f[0]["name"])
+            return
+        rule = S.survival_direction_by_rule(name) if endpoint == "survival" else None
+        if rule:          # a plainly adverse event: longer is better, no model call
+            cancel_pending()
+            finish_upload(conv, rule["direction"], rule, f[0]["name"], answer=rule)
             return
         # the assistant reads what the outcome is (never the results) and says which way is better
         fixed = {c.lower() for c in ingest.BASE + ("id", "n", "events", "mean", "sd", "outcome", "time", "event")}
@@ -778,7 +791,7 @@ def server(input, output, session):
             return
         new = "lower_is_better" if d["endpoint"].get("direction", "higher_is_better") == "higher_is_better" else "higher_is_better"
         answer = ACTIVE.get("answer") or {}
-        src = answer if answer.get("direction") == new else {"by": "analyst", "changed_from": "assistant"}
+        src = answer if answer.get("direction") == new else {"by": "analyst", "changed_from": answer.get("by") or "assistant"}
         if finish_upload(conv, new, src, ACTIVE.get("file") or ds_label(), answer=ACTIVE.get("answer")):
             ui.notification_show(f"Now: {S.direction_words(new)}. The method choices were reset for the new direction.", duration=8)
 
@@ -1007,6 +1020,7 @@ def server(input, output, session):
                  ("Outcome", f"{ep.get('name', '')}: {ENDPOINT_WORDS.get(ep['type'], ep['type'])}, "
                              f"{'higher' if ep.get('direction', 'higher_is_better') == 'higher_is_better' else 'lower'} is better"
                              + {"assistant": " (worked out by the assistant; turn it round on the data card if it is wrong)",
+                                "rule": " (set by rule: the event is adverse; turn it round on the data card if it is wrong)",
                                 "analyst": " (chosen by you)"}.get((dir_src() or {}).get("by"), "")),
                  ("Effect", QUANTITY_LABELS.get(eq, eq or "")),
                  ("Covariates", ({"adjust": "adjusted methods only", "ignore": "unadjusted methods only", "both": "adjusted and unadjusted methods"}.get(mode(), "")
@@ -1369,7 +1383,7 @@ def server(input, output, session):
         if RUN.get("rows"):
             items = [("Explain the differences", "__explain__"),
                      ("Which one should I report?", "Which method should I report, and why?"),
-                     ("How much did each borrow?", "How much did each method borrow from the historical controls?")]
+                     ("How much did each borrow?", "How much did each method borrow from the external controls?")]
         else:
             first = next((m for m in selected() if m in values()), None)
             items = [("Which methods suit my data?", "Which methods suit the design of these data, and why?"),
@@ -1602,12 +1616,14 @@ def server(input, output, session):
         src = dir_src()
         if not src:
             return None
-        if src.get("by") == "assistant":
-            return ui.div(ui.tags.b("Which way is better was worked out by the assistant: "), src.get("reason") or "",
+        if src.get("by") in ("assistant", "rule"):
+            who = "worked out by the assistant" if src["by"] == "assistant" else "set by rule"
+            return ui.div(ui.tags.b(f"Which way is better was {who}: "), src.get("reason") or "",
                           " ", ui.tags.button("It is the other way round", class_="linkbtn", onclick=js("flip_direction", time.time())),
                           class_="m dirnote")
-        if src.get("changed_from") == "assistant":
-            return ui.div("You turned round the assistant's answer about which way is better. ",
+        if src.get("changed_from") in ("assistant", "rule"):
+            whose = "the assistant's answer" if src["changed_from"] == "assistant" else "the rule"
+            return ui.div(f"You turned round {whose} about which way is better. ",
                           ui.tags.button("Turn it back", class_="linkbtn", onclick=js("flip_direction", time.time())),
                           class_="m dirnote")
         return None
@@ -1626,7 +1642,7 @@ def server(input, output, session):
             ui.div("Data", class_="kick"),
             ui.div(d.get("title") or ds_label(), class_="t"),
             ui.div(f"Current trial: {(cur.get('treatment') or {}).get('n')} treated, {(cur.get('control') or {}).get('n')} controls. "
-                   f"History: {_plural(len(hist), 'study', 'studies')}, {n_hist} controls.", class_="s"),
+                   f"External controls: {_plural(len(hist), 'study', 'studies')}, {n_hist} controls.", class_="s"),
             ui.div(f"Outcome: {ep.get('name', '')} ({ENDPOINT_WORDS.get(ep['type'], ep['type'])}; {better}).",
                    None if on_data else ui.tags.button("Data check", class_="linkbtn", onclick=js_view("open_data", time.time())),
                    class_="m"),
@@ -1705,9 +1721,9 @@ def server(input, output, session):
             name = "".join(ch for ch in (d["endpoint"].get("name") or "") if ch not in "<>&").strip()
             fig = rates_fig(d)
             fig.update_xaxes(title=f"observed rate of {name}" if name else "observed rate")
-            return fig, (f"observed rates of {name} with 95% intervals" if name else "observed rates with 95% intervals")
+            return _external_labels(fig), (f"observed rates of {name} with 95% intervals" if name else "observed rates with 95% intervals")
         if d["endpoint"]["type"] == "continuous":
-            return means_fig(d), "observed means with 95% intervals"
+            return _external_labels(means_fig(d)), "observed means with 95% intervals"
         return None, None
 
     def tiles_of(tiles: list[dict]):
@@ -1720,7 +1736,7 @@ def server(input, output, session):
                       ui.div(*body, class_="card2-b"), class_="card2")
 
     def table1(cov: dict):
-        """Table 1 of the covariates by group; SMD and variance ratio of the historical controls against your trial."""
+        """Table 1 of the covariates by group; SMD and variance ratio of the external controls against your trial."""
         n = cov["n"]
 
         def g(x):
@@ -1747,10 +1763,10 @@ def server(input, output, session):
                 ui.tags.td("—" if vr is None else ("∞" if math.isinf(vr) else f"{vr:.2f}"), class_="num")))
         return ui.TagList(
             ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Covariate"), ui.tags.th(f"Treatment, n {n['treatment']}"),
-                                                   ui.tags.th(f"Control, n {n['control']}"), ui.tags.th(f"Historical, n {n['historical']}"),
+                                                   ui.tags.th(f"Control, n {n['control']}"), ui.tags.th(f"External, n {n['historical']}"),
                                                    ui.tags.th("SMD"), ui.tags.th("Variance ratio"))),
                           ui.tags.tbody(*trs), class_="t2"),
-            ui.div("SMD = (historical − your trial) / pooled SD, your trial = both arms; variance ratio = historical / your trial. "
+            ui.div("SMD = (external − your trial) / pooled SD, your trial = both arms; variance ratio = external / your trial. "
                    "PS-SAM's own check after a run compares with your control arm.", class_="note"))
 
     def data_view():
@@ -1761,7 +1777,7 @@ def server(input, output, session):
         ck = check() or {}
         q = question()
         nxt = ui.tags.button("Next: your plan →", class_="btn2 primary", onclick=js_view("go_compare", time.time()))
-        parts = [ui.div(ui.div(ui.div(ui.tags.h2("Are the historical controls like yours?"),
+        parts = [ui.div(ui.div(ui.div(ui.tags.h2("Are the external controls like yours?"),
                                       ui.p("Covariates first, then the outcome of the control arms; the treatment arm's outcome is not shown."),
                                       style="min-width:0"), nxt, class_="dc-head"), class_="card2 data-page")]
         cov = ck.get("cov")
@@ -1773,7 +1789,7 @@ def server(input, output, session):
                                          for k, lbl in q["choices"].items()], class_="seg"),
                                 ui.span(f"suggested: {q['choices'][q['default']].lower()}", class_="src"), class_="dc-q")
             parts.append(card_of(
-                "1 · Covariates", "historical controls vs your whole trial, before any weighting",
+                "1 · Covariates", "external controls vs your whole trial, before any weighting",
                 ui.div(cov["headline"], class_="dc-big"), tiles_of(cov["tiles"]), choice,
                 ui.div(ui.div(ui.div("|SMD| by covariate; lines at 0.1 and 0.25", class_="src"), plot(love_fig(cov))),
                        ui.div(ui.div("propensity score: the probability of being in your trial, given the covariates", class_="src"),
@@ -1794,7 +1810,7 @@ def server(input, output, session):
                 *[ui.p(x, class_="dc-note") for x in oc["notes"]]))
         else:
             why = (f"The outcome comparison could not be worked out ({ck['outcome_error']})." if ck.get("outcome_error") else
-                   "No historical controls with outcome counts to compare.")
+                   "No external controls with outcome counts to compare.")
             parts.append(card_of("2 · Outcome in the control arms", None, ui.p(why, class_="dc-note", style="margin:0")))
         parts.append(ui.div(ui.tags.button("Next: your plan →", class_="btn2 primary", onclick=js_view("go_compare", time.time())),
                             class_="dc-next"))

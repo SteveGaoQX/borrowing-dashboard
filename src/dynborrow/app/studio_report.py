@@ -67,7 +67,7 @@ def method_appendix(*, dataset: dict, label: str, check: dict | None, plan: dict
         part = ck.get(key)
         doc.add_paragraph(title, style="Heading 3")
         if not part:
-            doc.add_paragraph("Not available for these data." if key == "cov" else "No historical controls to compare.")
+            doc.add_paragraph("Not available for these data." if key == "cov" else "No external controls to compare.")
             continue
         doc.add_paragraph(part["headline"])
         _table(doc, ["", "Value", "Detail"], [[t["label"], t["value"], t.get("sub") or ""] for t in part["tiles"]])

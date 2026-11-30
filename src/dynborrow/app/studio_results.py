@@ -237,7 +237,7 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             add("covariates", "Pass", f"Every |SMD| below {S.SMD_FLAG:g}.", link="data")
     # 2. control outcome (data check): always information, never a verdict on likeness
     if not outcome:
-        add("control_outcome", "Not applicable", "No historical controls with outcomes to compare.", link="data")
+        add("control_outcome", "Not applicable", "No external controls with outcomes to compare.", link="data")
     else:
         t = outcome["tiles"][2]
         items = []
@@ -290,7 +290,7 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         frac_limit = thr.get("trimmed_fraction", 0.2)
         problems = []
         if n_ext and n_trim / n_ext > frac_limit:
-            problems.append(f"dropped {n_trim} of {n_ext} historical controls ({n_trim / n_ext:.0%}; flagged above {frac_limit:.0%})")
+            problems.append(f"dropped {n_trim} of {n_ext} external controls ({n_trim / n_ext:.0%}; flagged above {frac_limit:.0%})")
         strata = ps.get("strata") or []
         if strata:
             ov_limit, min_ext = thr.get("stratum_overlap", 0.5), thr.get("min_external_per_stratum", 10)
@@ -300,7 +300,7 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             if low:
                 problems.append(f"low overlap in stratum {', '.join(map(str, low))} (below {ov_limit:g})")
             if few:
-                problems.append(f"fewer than {min_ext} historical controls in stratum {', '.join(map(str, few))}, which borrows nothing")
+                problems.append(f"fewer than {min_ext} external controls in stratum {', '.join(map(str, few))}, which borrows nothing")
         if problems:
             ov_items.append(f"{name}: " + "; ".join(problems) + ".")
             row_notes[r["config_id"]].append("Overlap: " + "; ".join(problems) + ".")
