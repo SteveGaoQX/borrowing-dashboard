@@ -87,7 +87,8 @@ Per method x history x n_c, for every setting:
   widens the posterior). Test-then-pool has no posterior; it is read through its Beta-equivalent prior updated with the
   current data, which gives all or none of the historical patients. The simulator reports the mean and its Monte Carlo SE per cell
   (`mean_borrowed_patients`); the summary takes it over the reference at the same drift (this removes the commensurate
-  model's own offset: its no-external analysis has a flat logit prior, about 2 patients less than Beta(1, 1)). The
+  model's own offset: its no-external analysis has a flat logit prior, about 2 patients less than Beta(1, 1)), and a
+  reference against itself is exactly 0 with SE 0. The
   commensurate value comes from 2,000 MCMC draws per fit, so a single replicate carries a Monte Carlo error of about one
   or two patients; the cell mean over 500 replicates does not.
 - **half-borrowing drift**: on each side, the smallest |drift| at which the borrowed patients fall below half their
@@ -105,7 +106,11 @@ Per method x history x n_c:
   drift 0 (%), rows = the knob for how much at most, columns = the knob for how fast it backs off, the discount prior
   faceted by its Weibull shape; the title gives the reference's value.
 - **certification list**: up to 8 frontier settings with a worst type I error of at most 0.10 (`--frontier-max`,
-  `--frontier-max-type1`), spread evenly in worst type I error from the lowest to the highest, both ends kept.
+  `--frontier-max-type1`), spread evenly in worst type I error from the lowest to the highest, both ends kept. With
+  `--frontier-max 1` the list keeps, per method, history and n_c, the frontier setting with the highest power at drift
+  0 under the type I limit (on a frontier, also the one with the highest worst type I error under it); a limit below 1
+  is refused. Each row carries the MAP priors the screening run's robust MAP results held (`screen_map_priors_digest`,
+  the digest `scripts/collect_oc.py` records, and `screen_map_cache`), empty when that history's results do not share one.
 
 A setting with any cell of the window missing is kept as incomplete and never chosen; the command line declares the 9
 window drifts by default, so a drift missing everywhere is caught. Everything is empirical: restricted
@@ -124,9 +129,13 @@ window's drifts and midpoints) and the stress points -0.75 and +0.75 where the d
 control rate of 0.30); the evaluation stream, the effect
 at the 9 window drifts; 2,000 replicates per point by default. no_borrow runs first in every scenario, and a listed
 method's own zero end that is another analysis (commensurate_noext, ttp_a1) runs beside it and is paired in the
-evaluation. A listed robust MAP setting needs the screening run's MAP cache, so its MAP prior is the screened one.
+evaluation. A listed robust MAP setting needs the screening run's MAP cache, so its MAP prior is the screened one: the
+list must carry one screening MAP-prior digest for its robust MAP settings, and before writing any spec the step
+recomputes that digest from the `--map-cache` file (`engines/exec/map_priors.R` lists the file's priors exactly as
+`simulate.R` reports them for a run given the file, fit seeds included) and refuses a file that differs, such as a
+refit of the same histories and settings with another seed, which the engine's cache key does not tell apart.
 `frontier_freeze.json` records the list's checksum, the settings per history and n_c, the experiment, the replicates,
-the MAP cache and its checksum, and the code commit. The `report` step of `certify_calibration.py` reads the budget-based
+the MAP cache with its checksum and MAP-prior digest next to the screening run's, and the code commit. The `report` step of `certify_calibration.py` reads the budget-based
 freeze (`frozen.csv`); a report for the frontier bundle is not built yet.
 
 ## Cost

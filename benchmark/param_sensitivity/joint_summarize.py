@@ -22,8 +22,9 @@ most +1 / +2.5 / +5 points, with the cost spent and where), two heat maps per me
 type I error, power at drift 0; rows = the knob that sets how much is borrowed at most, columns = the knob that sets how
 fast borrowing backs off; the discount prior faceted by its Weibull shape), and the frontier list for certification: up
 to --frontier-max frontier settings with worst type I error at most --frontier-max-type1, spread evenly in worst type I
-error from the lowest to the highest (both ends kept). scripts/certify_calibration.py frontier-specs turns the list into
-a certification bundle.
+error from the lowest to the highest (both ends kept; with --frontier-max 1, the most powerful), with the MAP priors the
+screening run's robust MAP results held (digest and cache). scripts/certify_calibration.py frontier-specs turns the list
+into a certification bundle.
 
 Read-offs and the frontier are empirical: restricted to the simulated settings and drifts, chosen and reported on the same
 replicates (so optimistic), the SE of a maximum is the pointwise SE where it occurs.
@@ -96,9 +97,11 @@ def borrowed_curve(cells: dict, group: tuple, config: str, reference: str, drift
         x, y = S._f(a.get("mean_borrowed_patients")), S._f(b.get("mean_borrowed_patients"))
         if x is None or y is None:
             continue
-        se_a = S._f(a.get("borrowed_patients_mc_se")) or 0.0
-        se_b = 0.0 if config == reference else (S._f(b.get("borrowed_patients_mc_se")) or 0.0)
-        out[d] = (x - y if config != reference else 0.0, math.hypot(se_a, se_b))
+        if config == reference:          # the reference against itself: exactly 0 with SE 0, as summarize.step does
+            out[d] = (0.0, 0.0)
+            continue
+        se_a, se_b = S._f(a.get("borrowed_patients_mc_se")) or 0.0, S._f(b.get("borrowed_patients_mc_se")) or 0.0
+        out[d] = (x - y, math.hypot(se_a, se_b))
     return out
 
 
@@ -139,9 +142,14 @@ def frontier(rows: list[dict]) -> list[dict]:
 
 def spread(points: list[dict], k: int) -> list[dict]:
     """Up to k points of a frontier sorted by worst type I error: both ends, and the points nearest to evenly spaced worst
-    type I errors in between."""
+    type I errors in between. k = 1 keeps the point with the highest power at drift 0 (on a frontier, the one with the
+    highest worst type I error under the list's cap)."""
+    if k < 1:
+        raise ValueError(f"the frontier list needs at least one setting per method, history and n_c (got {k})")
     if len(points) <= k:
         return list(points)
+    if k == 1:
+        return [max(points, key=lambda p: (p["power_drift0"], -p["type1_worst"]))]
     lo, hi = points[0]["type1_worst"], points[-1]["type1_worst"]
     chosen: list[int] = []
     for i in range(k):
@@ -149,6 +157,15 @@ def spread(points: list[dict], k: int) -> list[dict]:
         j = min((j for j in range(len(points)) if j not in chosen), key=lambda j: (abs(points[j]["type1_worst"] - target), j))
         chosen.append(j)
     return [points[j] for j in sorted(chosen)]
+
+
+def screening_map_provenance(prov: list[tuple]) -> dict:
+    """The MAP priors one history's robust MAP results held in screening: their digest and prefit cache when every result
+    records the same one (a run with one MAP_CACHE), else empty, which the certification step refuses for a listed
+    robust MAP setting."""
+    digests, caches = {d for d, _ in prov}, {c for _, c in prov}
+    one = lambda s: next(iter(s)) if len(s) == 1 and "" not in s else ""
+    return {"screen_map_priors_digest": one(digests), "screen_map_cache": one(caches)}
 
 
 def method_settings(configs: set[str], method_of: dict, method: str) -> list[str]:
@@ -163,11 +180,13 @@ def method_settings(configs: set[str], method_of: dict, method: str) -> list[str
 def summarize_joint(rows: list[dict], grid: str, window: float = 0.5, drifts: list[float] | None = None,
                     frontier_max: int = 8, frontier_max_type1: float = 0.10) -> tuple[list[dict], list[dict], list[dict]]:
     """(settings, budgets, frontier list) of one oc_summary of a joint run."""
+    if frontier_max < 1:
+        raise ValueError(f"frontier_max must be at least 1 (got {frontier_max})")
     cells = S._cells(rows)
     grid_drifts = sorted(drifts) if drifts else sorted({k[3] for k in cells})
     window_drifts = [d for d in grid_drifts if abs(d) <= window + 1e-9]
     configs_by_group: dict[tuple, set[str]] = {}
-    method_of, design_of, experiment_of = {}, {}, {}
+    method_of, design_of, experiment_of, map_prov = {}, {}, {}, {}
     for r in rows:
         configs_by_group.setdefault(tuple(r[k] for k in GROUP_KEYS), set()).add(r["config"])
         method_of[r["config"]] = r.get("method")
@@ -175,6 +194,8 @@ def summarize_joint(rows: list[dict], grid: str, window: float = 0.5, drifts: li
             design_of[r["history"]] = r["design"]
         if r.get("experiment"):
             experiment_of[r["history"]] = r["experiment"]
+        if r.get("method") == "RMAP":   # the MAP priors the robust MAP results held (scripts/collect_oc.py map_priors_digest)
+            map_prov.setdefault(r["history"], []).append((r.get("map_priors_digest") or "", r.get("map_cache") or ""))
     settings, budgets, cert = [], [], []
     for group in sorted(configs_by_group):
         configs = configs_by_group[group]
@@ -224,9 +245,10 @@ def summarize_joint(rows: list[dict], grid: str, window: float = 0.5, drifts: li
                                 "type1_increase_max": pick("type1_increase_max"), "type1_increase_drift": pick("type1_increase_drift"),
                                 "type1_worst": pick("type1_worst"), "power_drift0": pick("power_drift0"), "borrowed_drift0": pick("borrowed_drift0")})
             eligible = [r for r in front if r["type1_worst"] <= frontier_max_type1 + 1e-12]
+            prov = screening_map_provenance(map_prov.get(group[0], []))
             for rank, r in enumerate(spread(eligible, frontier_max), 1):
                 cert.append({"grid": grid, "design": r["design"], "experiment": experiment_of.get(group[0]), **{k: r[k] for k in GROUP_KEYS},
-                             "method": method, "config": r["config"],
+                             **prov, "method": method, "config": r["config"],
                              "parameters": r["parameters"], "frontier_rank": rank, "frontier_size": len(front), "type1_worst": r["type1_worst"],
                              "type1_worst_drift": r["type1_worst_drift"], "power_drift0": r["power_drift0"], "power_gain": r["power_gain"],
                              "type1_increase_max": r["type1_increase_max"], "reference": reference, "borrowed_drift0": r["borrowed_drift0"]})
@@ -310,6 +332,13 @@ def plot_heatmaps(settings: list[dict], grid: str, group: tuple, out_dir: Path) 
     return written
 
 
+def _at_least_one(text: str) -> int:
+    k = int(text)
+    if k < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, not {k}")
+    return k
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("oc_summary")
@@ -318,7 +347,8 @@ def main() -> None:
     ap.add_argument("--window", type=float, default=0.5, help="drift window in SD units (default 0.5)")
     ap.add_argument("--drifts", default="", help="the declared drift grid, comma-separated (default: the Track-S window drifts, so a "
                     "drift missing everywhere makes every setting incomplete instead of shrinking the window)")
-    ap.add_argument("--frontier-max", type=int, default=8, help="frontier settings per method, history and n_c in the certification list")
+    ap.add_argument("--frontier-max", type=_at_least_one, default=8, help="frontier settings per method, history and n_c in the certification "
+                    "list (at least 1; 1 keeps the most powerful)")
     ap.add_argument("--frontier-max-type1", type=float, default=0.10, help="leave frontier settings above this worst type I error out of the list")
     ap.add_argument("--heatmap-group", action="append", default=[], help="history,n_control: heat maps for these groups only (default: every group)")
     ap.add_argument("--no-heatmaps", action="store_true")

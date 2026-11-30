@@ -193,6 +193,12 @@ test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cach
   f <- tempfile(fileext = ".rds"); saveRDS(cache, f)
   o_pre <- simulate_oc(sp, map_cache = f, verbose = FALSE)
   expect_equal(o_pre$map_priors[[1]]$fit_seed, 101)
+  # exec/map_priors.R lists a cache file's priors exactly as a run given the file reports them; a refit of the same
+  # history and settings with another seed has the same cache key but other priors, and the listing tells them apart
+  expect_identical(sim_map_priors_file(f), o_pre$map_priors)
+  f2 <- tempfile(fileext = ".rds"); saveRDS(sim_prefit_map(list(sp), seed = 303), f2)
+  expect_identical(ls(readRDS(f2)), ls(cache))
+  expect_false(identical(sim_map_priors_file(f2), o_pre$map_priors))
   expect_true(all(vapply(o_pre$results, `[[`, 0, "failed") == 0))
   # a history the frozen cache does not hold: every RMAP replicate fails with a clear message, nothing is refitted
   other <- sim_cont_spec(list(rm1), reps = 3, hist = list(list(study_id = "H1", n = 50, mean = 50, sd = 10)))

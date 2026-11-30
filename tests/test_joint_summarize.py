@@ -161,3 +161,42 @@ def test_cli_declares_the_window_drifts(tmp_path, monkeypatch, capsys):
     settings = list(csv.DictReader(open(tmp_path / "o2" / "toy_joint_settings.csv")))
     assert any(r["status"] == "ok" for r in settings) and (tmp_path / "o2" / "toy_joint_frontier.csv").exists()
     assert "settings in the certification list" in capsys.readouterr().out
+
+
+def test_a_reference_against_itself_is_zero_with_se_zero():
+    by = _by(J.summarize_joint(_grid(), "toy")[0])
+    for key in (("COMMENSURATE", "commensurate_noext"), ("TEST_THEN_POOL", "ttp_a1"), ("SAM", "no_borrow"), ("NO_BORROW", "no_borrow")):
+        assert by[key]["config"] == by[key]["reference"]
+        assert by[key]["borrowed_drift0"] == 0.0 and by[key]["borrowed_drift0_se"] == 0.0, key   # round 1: it kept the setting's own SE
+    assert by[("COMMENSURATE", "commensurate_T10_g1")]["borrowed_drift0_se"] == pytest.approx(math.hypot(0.1, 0.1))
+
+
+def test_a_list_of_one_keeps_the_most_powerful_and_fewer_is_refused(tmp_path, monkeypatch):
+    _, _, cert = J.summarize_joint(_grid(), "toy", frontier_max=1)                 # round 1: ZeroDivisionError
+    assert [r["config"] for r in cert if r["method"] == "SAM"] == ["sam_d0.2sd_q0.3"]   # the highest power under the cap
+    assert all(sum(1 for r in cert if r["method"] == m) == 1 for m in {r["method"] for r in cert})
+    pts = [{"type1_worst": t, "power_drift0": p} for t, p in ((0.02, 0.30), (0.04, 0.38), (0.06, 0.45))]
+    assert J.spread(pts, 1) == [pts[-1]] and J.spread(pts, 2) == [pts[0], pts[-1]]
+    for bad in (0, -1):
+        with pytest.raises(ValueError, match="at least"):
+            J.summarize_joint(_grid(), "toy", frontier_max=bad)
+        with pytest.raises(ValueError, match="at least"):
+            J.spread(pts, bad)
+    monkeypatch.setattr(sys, "argv", ["joint_summarize.py", "x.csv", "--grid", "toy", "--out", str(tmp_path), "--frontier-max", "0"])
+    with pytest.raises(SystemExit):                                                  # refused by the argument parser
+        J.main()
+
+
+def test_the_list_carries_the_screening_map_priors():
+    rows = _grid()
+    for r in rows:
+        if r["method"] == "RMAP":
+            r["map_priors_digest"], r["map_cache"] = "d1", "/job/map_cache.rds"
+    _, _, cert = J.summarize_joint(rows, "toy")
+    assert {(r["screen_map_priors_digest"], r["screen_map_cache"]) for r in cert} == {("d1", "/job/map_cache.rds")}
+    # results that held different MAP priors, or a result without a digest: no single provenance, left empty
+    for change in ({"map_priors_digest": "d2"}, {"map_priors_digest": ""}):
+        rows2 = [dict(r) for r in rows]
+        next(r for r in rows2 if r["method"] == "RMAP").update(change)
+        _, _, cert2 = J.summarize_joint(rows2, "toy")
+        assert {r["screen_map_priors_digest"] for r in cert2} == {""}

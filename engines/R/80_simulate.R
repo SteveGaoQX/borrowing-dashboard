@@ -358,6 +358,13 @@ sim_map_priors <- function(cache) {
   })
 }
 
+# The same list for a prefit cache file (exec/map_priors.R): what a run given this file with --map-cache will report, so
+# a cache can be checked against the priors a screening run recorded before any certification replicate is drawn.
+sim_map_priors_file <- function(path) {
+  need_package("RBesT")                     # as in a run, where the robust MAP engine has loaded it
+  sim_map_priors(readRDS(path))
+}
+
 # ---- MAP prefit (exec/prefit_map.R) -----------------------------------------------------------------------------------
 # Every configuration of every fixed-history spec runs once on the fixed history with a dedicated seed; the ones that
 # fit a MAP prior (RMAP; SAM with informative_prior = "map") leave it in the cache, which is then saved and loaded frozen
