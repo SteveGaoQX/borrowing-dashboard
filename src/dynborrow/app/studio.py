@@ -390,43 +390,50 @@ def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
 
 # ------------------------------------------------------------------------------------------------ static UI
 def start_screen():
+    """Jiayue via Steve 2026-12-01: a simple first screen; uploading is the main, large thing on the left and the demo data
+    sets are a compact list of examples on the right."""
     groups = []
     for ep in ("binary", "continuous", "survival"):
-        cards = []
+        rows = []
         for c in [c for c in EXAMPLES if c["endpoint"] == ep]:
             meta = [ui.span(f"{c['n_t']} treated · {c['n_c']} concurrent controls", class_="chip"),
                     ui.span(_plural(c["n_h"], "external study", "external studies") + f" · {c['n_hist']} patients", class_="chip")]
             if c["patients"]:
                 meta.append(ui.span("patient-level", class_="chip warm"))
             meta += [ui.span(t, class_="chip tag") for t in _example_tags().get(c["id"], [])]
-            cards.append(ui.div(ui.div(data_name(c["id"], c["title"]), class_="ex-title"), ui.div(*meta, class_="ex-meta"),
-                                class_="ex-card", onclick=js("pick_example", c["id"]), title=S.external_words(c["title"])))
-        if cards:
-            groups.append(ui.div(ui.div(ENDPOINT_TITLES[ep], class_="sec-label"), ui.div(*cards, class_="ex-grid"), class_="ex-group"))
-    upload = ui.div(
-        ui.div("Your own data", class_="sec-label"),
-        ui.div(
-            ui.p("One CSV file: one row per arm (counts, or n / mean / sd) or one row per patient. Every problem is "
-                 "reported with its row and column."),
-            ui.input_action_button("open_upload", "Upload a table", class_="btn2 primary"),
-            ui.div(ui.span("Templates, filled with an example:", class_="src"),
-                   ui.download_link("tpl_binary", "binary, per arm"), ui.span(" · ", class_="src"),
-                   ui.download_link("tpl_continuous", "continuous, per arm"), ui.span(" · ", class_="src"),
-                   ui.download_link("tpl_patients", "binary, per patient"), ui.span(" · ", class_="src"),
-                   ui.download_link("tpl_survival", "time to event"), class_="tpl-links"),
-            class_="upload-card"),
-        ui.div(ui.div("What happens next", class_="sec-label", style="margin-top:22px"),
-               ui.tags.ol(ui.tags.li("See how the external controls compare with the concurrent controls: covariates, then the control arms' outcome."),
-                          ui.tags.li("Set the decision rule; keep or change the suggested methods, each shows what it needs from you."),
-                          ui.tags.li("Approve the analysis plan by name; nothing runs before that."),
-                          ui.tags.li("Compare the results side by side, open any method, export."), class_="steps"),
-               class_="upload-card", style="margin-top:12px"))
+            rows.append(ui.div(ui.div(data_name(c["id"], c["title"]), class_="ex-title"), ui.div(*meta, class_="ex-sub"),
+                               class_="ex-row", onclick=js("pick_example", c["id"]), title=S.external_words(c["title"])))
+        if rows:
+            groups.append(ui.div(ui.div(ENDPOINT_TITLES[ep], class_="ex-ep"), *rows, class_="ex-group"))
+    upload = ui.div(ui.div("Your own data", class_="sec-label"), ui.div(
+        ui.tags.h2("Upload your trial data"),
+        ui.p("One CSV file with the current trial and the external controls: one row per arm (counts, or n / mean / sd) "
+             "or one row per patient.", class_="up-lead"),
+        ui.div(ui.div("⇪", class_="up-icon"),
+               ui.input_action_button("open_upload", "Choose a CSV file", class_="btn2 primary up-btn"),
+               ui.div("Every problem in the table is reported with its row and column.", class_="up-hint"),
+               class_="up-drop", onclick="if(event.target.tagName!=='BUTTON'){document.getElementById('open_upload').click()}"),
+        ui.div(ui.span("Start from a template: ", class_="src"),
+               ui.download_link("tpl_binary", "binary, per arm"), ui.span(" · ", class_="src"),
+               ui.download_link("tpl_continuous", "continuous, per arm"), ui.span(" · ", class_="src"),
+               ui.download_link("tpl_patients", "binary, per patient"), ui.span(" · ", class_="src"),
+               ui.download_link("tpl_survival", "time to event"), class_="tpl-links"),
+        ui.div(ui.div("What happens next", class_="sec-label", style="margin-top:20px"),
+               ui.tags.ol(ui.tags.li("Compare the external controls with the concurrent controls."),
+                          ui.tags.li("Keep or change the suggested methods and the decision rule."),
+                          ui.tags.li("Approve the plan by name; nothing runs before that."),
+                          ui.tags.li("Compare the results side by side and export."), class_="steps")),
+        class_="upload-hero"))
+    examples = ui.div(ui.div("Examples", class_="sec-label"),
+                      ui.div(ui.tags.h2("Or try an example"),
+                             ui.p("Simulated demos and two published data sets; click one to open it.", class_="up-lead"),
+                             *groups, class_="ex-list"))
     return ui.div(
         ui.output_ui("resume_card"),
         ui.h1("Borrow external controls, and see what it changes"),
-        ui.p("Choose the current trial data. The studio suggests methods that suit its design, runs them when you approve, and "
-             "puts the results side by side with two benchmarks: no borrowing and full pooling.", class_="lead"),
-        ui.div(ui.div(*groups), upload, class_="start-grid"),
+        ui.p("The studio suggests methods that suit your data, runs them when you approve, and puts the results side by "
+             "side with no borrowing and full pooling.", class_="lead"),
+        ui.div(upload, examples, class_="start-grid"),
         class_="start")
 
 

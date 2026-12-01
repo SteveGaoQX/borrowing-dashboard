@@ -29,13 +29,9 @@ body{margin:0} .container-fluid{padding:0!important}
 .start{max-width:1120px;margin:0 auto;padding:44px 28px 80px}
 .start h1{font-size:1.85rem;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
 .start .lead{color:var(--muted);font-size:1rem;margin:0 0 28px;max-width:70ch}
-.start-grid{display:grid;grid-template-columns:2fr 1fr;gap:22px;align-items:start}
+.start-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
 .sec-label{font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 10px}
-.ex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.ex-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;transition:border-color .12s,box-shadow .12s;display:flex;flex-direction:column;gap:6px}
-.ex-card:hover{border-color:var(--accent-line);box-shadow:0 4px 14px rgba(20,33,61,.07)}
 .ex-title{font-weight:600;font-size:.93rem;line-height:1.3;color:var(--ink)}
-.ex-meta{display:flex;flex-wrap:wrap;gap:6px}
 .ex-id{font-family:var(--mono);font-size:.72rem;color:var(--faint)}
 .upload-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .upload-card p{font-size:.86rem;color:var(--ink2)}
@@ -388,7 +384,6 @@ details.checks[open] .ck-more{visibility:hidden}
   .rs-legend{display:block}
 }
 
-.ex-meta .chip.tag{background:var(--accent-soft,#E8EEF8);color:var(--accent,#1F4E9A);border-color:transparent}
 .dc-sec{padding:16px 20px 18px;border-top:1px solid var(--line2)}
 .dc-sec-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .dc-sec-h h3{font-size:1rem;font-weight:600;margin:0}
@@ -416,7 +411,6 @@ details.checks[open] .ck-more{visibility:hidden}
   .hdr-data .linkbtn{flex:none;white-space:nowrap;border:1px solid var(--accent-line);padding:5px 10px}
   .start{padding:20px 14px 90px}
   .start h1{font-size:1.4rem}
-  .ex-grid{grid-template-columns:1fr}
   .workspace{display:flex;flex-direction:column;min-height:0}
   .ws-main,.ws-main-inner{display:contents}
   #setup_bar,#stale_banner,#main_view{display:block}
@@ -451,6 +445,27 @@ details.checks[open] .ck-more{visibility:hidden}
   body.chat-open{overflow:hidden}
   body.chat-open .ws-main{padding-right:0}
 }
+/* start page (2026-12-01): upload first and large, examples a compact list */
+.upload-hero{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 28px}
+.upload-hero h2{font-size:1.25rem;font-weight:600;margin:0 0 6px}
+.upload-hero .up-lead{font-size:.92rem;color:var(--ink2);margin:0 0 16px}
+.up-drop{border:2px dashed var(--accent-line);border-radius:14px;background:var(--accent-soft);padding:38px 20px;text-align:center;cursor:pointer;transition:border-color .12s}
+.up-drop:hover{border-color:var(--accent)}
+.up-icon{font-size:2rem;color:var(--accent);line-height:1;margin-bottom:10px}
+.up-btn{font-size:1rem;padding:10px 22px}
+.up-hint{font-size:.8rem;color:var(--muted);margin-top:10px}
+.ex-list{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 20px}
+.ex-list h2{font-size:1.05rem;font-weight:600;margin:0 0 4px}
+.ex-list .up-lead{font-size:.84rem;color:var(--muted);margin:0 0 12px}
+.ex-ep{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:14px 0 6px}
+.ex-row{background:var(--bg,#F6F7F9);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:6px;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+.ex-row:hover{border-color:var(--accent-line);background:var(--panel);box-shadow:0 3px 10px rgba(20,33,61,.07)}
+.ex-row .ex-title{font-size:.87rem;font-weight:600;line-height:1.3}
+.ex-sub{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.ex-sub .chip.tag{background:var(--accent-soft,#E8EEF8);color:var(--accent,#1F4E9A);border-color:transparent}
+.ex-size{font-size:.74rem;color:var(--muted)}
+@media (max-width:1100px){.start-grid{grid-template-columns:1fr}}
+@media (max-width:640px){.upload-hero{padding:18px 16px}.up-drop{padding:26px 12px}}
 """
 
 STUDIO_JS = r"""

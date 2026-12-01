@@ -1339,3 +1339,15 @@ def test_start_page_lists_the_demos_not_the_six_old_examples():
                    "synthetic_pscl_poor_overlap_v1", "rbest_as_placebo", "synthetic_pscl_continuous_imbalanced_v1",
                    "rbest_crohn", "synthetic_survival_v1"]          # Steve 2026-11-30: demos numbered on, before real data
     assert studio.data_name("demo3_external_better", "Demo 3: external controls better") == "Demo 3: external controls better"
+
+
+def test_start_page_upload_left_examples_right():
+    """Jiayue via Steve 2026-12-01: upload on the left as the main thing, the examples a boxed list of small cards on the
+    right, both columns the same width; every example keeps its size, patient-level and situation chips."""
+    from dynborrow.app import studio
+    html = str(studio.start_screen())
+    assert html.index("upload-hero") < html.index("ex-list")
+    assert "Your own data" in html and "Examples" in html and "Choose a CSV file" in html
+    assert html.count('class="ex-row"') == len(studio.EXAMPLES) == 9
+    assert html.count("concurrent controls</span>") == 9 and "patient-level" in html and "Covariate imbalance" in html
+    assert "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" in studio.STUDIO_CSS
