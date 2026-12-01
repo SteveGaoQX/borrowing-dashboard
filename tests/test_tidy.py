@@ -85,7 +85,7 @@ def test_percentage_to_count_within_its_rounding(pct, n, want):
 
 
 @pytest.mark.parametrize("pct, n, msg", [("40.5", "60", "not a whole number"),    # 24.3 patients; 38 of 60 is fine (38.3% rounds to 38)
-                                         ("33", "300", "rounded too much"),       # 99 ± 1.5: two counts possible
+                                         ("33", "300", "could be 98 to 100"),    # 99 ± 1.5: three counts possible
                                          ("120", "50", "not a share"), ("abc", "50", "not a number"),
                                          ("40", "12.5", "not a share")])
 def test_percentage_that_gives_no_single_count_is_refused(pct, n, msg):
@@ -216,3 +216,82 @@ def test_tidied_table_keeps_every_reader_check():
                                        arm("control", "n (active)", "responders (active)")])]
     res = tidy.propose(FakeAdapter(reply(plan)), _read(WIDE), endpoint="binary", problems=["p"], check=_check)
     assert any("historical rows must be control arms" in p for p in res["problems"])
+
+
+# ---- GPT and Codex reviews 2026-12-01 -----------------------------------------------------------------------------------
+def test_a_semicolon_file_keeps_its_decimal_commas_through_tidying():
+    text = ("study;source;arm;n;mean;sd;comment\nT;current;treatment;20;0,125;1,250;ok\nT;current;control;20;0,100;0,200;ok\n"
+            "H;historical;control;20;0,150;0,300;ok\n")
+    table, _ = tidy.apply_plan(_read(text), [step("drop_columns", columns=["comment"])])
+    assert tidy.to_csv_text(table).splitlines()[0] == "study;source;arm;n;mean;sd"
+    t = _load(table, endpoint="continuous").dataset["current"]["treatment"]
+    assert (t["mean"], t["sd"]) == (0.125, 1.25)
+
+
+def test_a_tab_file_stays_a_tab_file_so_an_undecided_comma_stays_refused():
+    text = "study\tsource\tarm\tn\tmean\tsd\tx\nT\tcurrent\ttreatment\t20\t1,250\t2\t\nT\tcurrent\tcontrol\t20\t8\t2\t\nH\thistorical\tcontrol\t20\t7\t2\t\n"
+    df = _read(text)
+    table, _ = tidy.apply_plan(df, [step("rename", column="x", to="note"), step("drop_columns", columns=["note"])])
+    with pytest.raises(ingest.TableError, match="could be 1250"):
+        _load(table, endpoint="continuous")
+
+
+def test_percent_signs_need_scale_100():
+    df = _read("study,source,arm,n,pct\nT,current,treatment,100,1.000%\nT,current,control,100,0.000%\nH,historical,control,100,1.000%\n")
+    with pytest.raises(tidy.TidyError, match="scale must be 100"):
+        tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=1)])
+    table, _ = tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+    assert table["events"].tolist() == ["1", "0", "1"]
+
+
+@pytest.mark.parametrize("pct,n,want", [("50", "100", "50"), ("30%", "100", "30"), ("0", "100", "0"), ("100", "100", "100"),
+                                        ("1e1", "100", "10"), ("33.3", "30", "10"), ("50", "2", "1")])
+def test_whole_percentages_with_one_possible_count(pct, n, want):
+    df = _read(f"study,n,pct\nT,{n},{pct}\n")
+    table, _ = tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+    assert table["events"].tolist() == [want]
+
+
+def test_a_count_on_the_rounding_edge_with_two_possibilities_is_refused():
+    df = _read("study,n,pct\nT,300,33.5\n")          # 100.5 ± 0.15: no whole count
+    with pytest.raises(tidy.TidyError, match="not a whole number"):
+        tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+    df = _read("study,n,pct\nT,99,50\n")              # 49.5 ± 0.495: 49 or 50? neither is within; 49.005..49.995 → none
+    with pytest.raises(tidy.TidyError):
+        tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+    df = _read("study,n,pct\nT,200,25\n")             # 50 ± 1: 49, 50, 51
+    with pytest.raises(tidy.TidyError, match="could be 49 to 51"):
+        tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+
+
+def test_wide_to_long_lists_where_every_value_comes_from():
+    df = _read("study,source,n_t,mean_t,sd_t,n_c,mean_c,sd_c\nT,current,20,10,2,20,8,1\nH,historical,,,,20,7,1\n")
+    swapped = step("wide_to_long", columns=["study", "source"],
+                   arms=[arm("treatment", "n_t", mean="sd_t", sd="mean_t"), arm("control", "n_c", mean="mean_c", sd="sd_c")])
+    _, changes = tidy.apply_plan(df, [swapped])
+    assert "treatment: n from 'n_t', mean from 'sd_t', sd from 'mean_t'" in changes[0]
+    assert "control: n from 'n_c', mean from 'mean_c', sd from 'sd_c'" in changes[0]
+    assert "Copied to every row: 'study', 'source'" in changes[0]
+
+
+def test_propose_reports_how_the_tidied_table_will_be_read():
+    text = "Study,Source,Arm,Total,Events,junk\nT,current,treatment,60,23,x\nT,current,control,30,10,x\nH,historical,control,100,30,x\n"
+    check = lambda t: ingest.dataset_from_table(t, endpoint="binary", name="x", dataset_id="t")
+    res = tidy.propose(FakeAdapter(reply([step("drop_columns", columns=["junk"])])), _read(text), endpoint="binary",
+                       problems=["p"], check=check)
+    assert res["status"] == "ok" and any("'total' read as n" in r for r in res["reading"])
+
+
+def test_an_approved_survival_flip_keeps_the_event_direction():
+    df = _read("id,study,source,arm,time,censored\n1,T,current,treatment,5,1\n2,T,current,control,6,0\n3,H,historical,control,7,0\n")
+    table, _ = tidy.apply_plan(df, [step("flip_01", column="censored"), step("rename", column="censored", to="event")])
+    ds = _load(table, endpoint="survival", time_unit="months").dataset
+    assert ds["current"]["treatment"]["events"] == 0 and ds["current"]["control"]["events"] == 1
+
+
+def test_yes_no_mapped_by_an_approved_step_is_listed():
+    df = _read("id,study,source,arm,outcome\n1,T,current,treatment,Yes\n2,T,current,control,No\n3,H,historical,control,yes\n")
+    table, changes = tidy.apply_plan(df, [step("map_values", column="outcome",
+                                               mapping=[{"from": "yes", "to": "1"}, {"from": "no", "to": "0"}])])
+    assert "'yes' → 1, 'no' → 0 (3 cells)" in changes[0]
+    assert _load(table).dataset["current"]["treatment"]["x"] == 1

@@ -509,7 +509,9 @@ def server(input, output, session):
     PENDING: dict = {"session": None}
     CHAT: dict = {"messages": [], "busy": False, "started": None}
     UPL: dict = {"busy": False, "result": None, "token": 0}   # a table waiting for the assistant to say which way is better
-    TIDY: dict = {"df": None, "proposal": None}   # a refused table the assistant may tidy, and its proposed version
+    # a refused table the assistant may tidy, its proposed version and the version the analyst approved; "gen" changes
+    # with every new refused table or chosen file, so an answer or an approval for an earlier one is never used
+    TIDY: dict = {"df": None, "proposal": None, "approved": None, "gen": 0}
     DRAFT: dict = {}                      # unsaved decision fields per run id
     ACTIVE: dict = {"conv": None, "file": None, "answer": None}  # the uploaded table on screen and the assistant's answer for it
     lock = threading.Lock()
@@ -808,7 +810,10 @@ def server(input, output, session):
                           ui.span(" Or correct the file yourself and choose it again.", class_="src"), style="margin-top:8px")
         return ui.div(ui.tags.b(head), ui.p(p["explanation"]) if p["explanation"] else None,
                       ui.div("Changes:", class_="src"), ui.tags.ol(*[ui.tags.li(c) for c in p["changes"]]),
-                      ui.div(table, class_="tidy-wrap"), more, foot, class_="callout2", style="margin-top:10px")
+                      ui.div(table, class_="tidy-wrap"), more,
+                      (ui.div(ui.div("How this table will be read:", class_="src"),
+                              ui.tags.ul(*[ui.tags.li(x) for x in p["reading"][:12]])) if p.get("reading") else None),
+                      foot, class_="callout2", style="margin-top:10px")
 
     def finish_upload(conv, direction: str, source: dict, file_name: str, answer: dict | None = None) -> bool:
         """Load a checked table with its direction; `source` says who set the direction (shown on the data card) and
@@ -860,6 +865,14 @@ def server(input, output, session):
             upload_msg.set({"head": "Name the outcome first: what a 1 in the table, the measured value or the event is "
                                     "(for example ASAS20 response, serious adverse event, CDAI score, death).", "items": []})
             return
+        ok = TIDY.get("approved")
+        if ok and ok["gen"] == TIDY["gen"] and ok["file"] == f[0]["name"]:   # the approved tidy version of this file
+            if st["endpoint"] != ok["endpoint"]:
+                upload_msg.set({"head": "The endpoint type changed since the tidied table was approved; choose the file "
+                                        "again to start over.", "items": []})
+                return
+            _check_and_load(tidy.reread(ok["table"]), ok["file"], st, tidied=ok["changes"])
+            return
         try:
             df = ingest.read_table(f[0]["datapath"])
         except Exception as e:
@@ -874,7 +887,12 @@ def server(input, output, session):
             conv = _convert(df, fname, st)
         except Exception as e:
             items = e.problems if isinstance(e, ingest.TableError) else [f"{type(e).__name__}: {e}"]
-            TIDY.update(df=df, file=fname, problems=items, settings=st, proposal=None)
+            if tidied is not None:      # the approved version no longer passes (other settings): back to the original
+                TIDY["approved"] = None
+                upload_msg.set({"head": f"The tidied {fname} does not pass with these settings; nothing was loaded.",
+                                "items": items, "tidy_offer": TIDY.get("df") is not None})
+                return
+            TIDY.update(df=df, file=fname, problems=items, settings=st, proposal=None, approved=None, gen=TIDY["gen"] + 1)
             upload_msg.set({"head": f"{fname}: {len(items)} problem(s); nothing was loaded.", "items": items,
                             "tidy_offer": isinstance(e, ingest.TableError)})
             return
@@ -900,7 +918,7 @@ def server(input, output, session):
         with lock:
             UPL["token"] += 1
             tok = UPL["token"]
-            UPL.update(busy=True, result=None, conv=conv, file=fname, name=name, started=time.time(), provider=prov)
+            UPL.update(busy=True, kind="direction", result=None, conv=conv, file=fname, name=name, started=time.time(), provider=prov)
         upload_msg.set({"head": f"The table is fine. Working out whether a higher or a lower {name} is better…", "items": [], "busy": True})
 
         def work():
@@ -922,12 +940,12 @@ def server(input, output, session):
     def _tidy_ask():
         if UPL.get("busy") or TIDY.get("df") is None:
             return
-        df, fname, problems, st = TIDY["df"], TIDY["file"], TIDY["problems"], TIDY["settings"]
+        df, fname, problems, st, gen = TIDY["df"], TIDY["file"], TIDY["problems"], TIDY["settings"], TIDY["gen"]
         prov, mdl = provider(), model_name()
         with lock:
             UPL["token"] += 1
             tok = UPL["token"]
-            UPL.update(busy=True, tidy_result=None, started=time.time(), provider=prov)
+            UPL.update(busy=True, kind="tidy", tidy_result=None, started=time.time(), provider=prov)
         upload_msg.set({"head": "The assistant is reading the table and the problems to propose a tidied version "
                                 "(it sees the column names, the first 15 rows and the words in text columns)…",
                         "items": [], "busy": True})
@@ -938,6 +956,7 @@ def server(input, output, session):
                                    file_name=fname, check=lambda t: _convert(t, fname, st))
             except Exception as e:  # the page must keep working whatever the model does
                 res = {"status": "error", "error": f"{type(e).__name__}: {e}"}
+            res["gen"] = gen
             with lock:
                 if UPL["token"] == tok:
                     UPL["tidy_result"] = res
@@ -949,7 +968,7 @@ def server(input, output, session):
     def _finish_tidy():
         with lock:
             res, UPL["tidy_result"] = UPL.get("tidy_result"), None
-        if res is None:
+        if res is None or res.get("gen") != TIDY["gen"]:     # an answer for a table no longer on the page
             return
         fname = TIDY.get("file") or "the table"
         if res.get("status") == "error":
@@ -965,24 +984,40 @@ def server(input, output, session):
             upload_msg.set({"head": "The assistant's plan did not fit the table, so nothing was changed. Correct it by hand.",
                             "items": [res.get("error", "")] + (TIDY.get("problems") or []), "tidy_offer": True})
             return
-        TIDY["proposal"] = {"table": res["table"], "changes": res["changes"]}
+        TIDY["proposal"] = {"table": res["table"], "changes": res["changes"], "gen": res["gen"], "file": fname,
+                            "endpoint": TIDY["settings"]["endpoint"]}
         upload_msg.set({"head": f"Proposed tidy version of {fname}", "items": [], "proposal": {
             "explanation": res.get("explanation", ""), "changes": res["changes"], "table": res["table"],
-            "problems": res.get("problems") or []}})
+            "problems": res.get("problems") or [], "reading": res.get("reading") or []}})
 
     @reactive.effect
     @reactive.event(input.up_tidy_use)
     def _tidy_use():
         prop = TIDY.get("proposal")
-        if UPL.get("busy") or not prop:
+        if UPL.get("busy") or not prop or prop["gen"] != TIDY["gen"]:
             return
-        st = TIDY["settings"]
-        _check_and_load(tidy.reread(prop["table"]), TIDY["file"], st, tidied=prop["changes"])
+        st = _upload_settings()          # the settings on the page now (direction, name, ...), checked again below
+        if not st["name"]:
+            upload_msg.set({"head": "Name the outcome first.", "items": []})
+            return
+        if st["endpoint"] != prop["endpoint"]:
+            upload_msg.set({"head": "The endpoint type changed since the proposal; ask the assistant again for this "
+                                    "endpoint.", "items": TIDY.get("problems") or [], "tidy_offer": True})
+            TIDY["proposal"] = None
+            return
+        TIDY["approved"] = prop
+        _check_and_load(tidy.reread(prop["table"]), prop["file"], st, tidied=prop["changes"])
 
     @reactive.effect
     @reactive.event(input.up_file)
     def _new_file():
-        TIDY.update(df=None, proposal=None)
+        with lock:                       # an answer still coming for the earlier file is dropped
+            if UPL.get("kind") == "tidy" and (UPL.get("busy") or UPL.get("tidy_result") is not None):
+                UPL["token"] += 1
+                UPL.update(busy=False, tidy_result=None)
+        if TIDY.get("df") is not None or TIDY.get("approved"):
+            upload_msg.set(None)         # the message was about the earlier file
+        TIDY.update(df=None, proposal=None, approved=None, gen=TIDY["gen"] + 1)
 
     def cancel_pending():
         """Drop a table still waiting for the assistant (dialog closed, other data opened, or the analyst chose)."""

@@ -156,6 +156,7 @@ def apply_plan(df: pd.DataFrame, steps: list[dict]) -> tuple[pd.DataFrame, list[
         except TidyError as e:
             raise TidyError(f"Step {k} ({step['op']}): {e}") from None
         changes.append(line)
+    out.attrs = {k: df.attrs[k] for k in ("sep", "decimal_comma") if k in df.attrs}   # the upload's separator
     return out, changes
 
 
@@ -259,6 +260,8 @@ def _share_to_count(df, s):
     scale = s.get("scale")
     if scale not in (1, 100, 1.0, 100.0):
         raise TidyError("scale must be 100 (a percentage) or 1 (a proportion)")
+    if float(scale) == 1 and df[c].str.contains("%", regex=False).any():
+        raise TidyError(f"column {c!r} has % signs, so it is a percentage: scale must be 100")
     counts = []
     for i, (raw, rn) in enumerate(zip(df[c], df[nc])):
         if raw.strip() == "" and rn.strip() == "":
@@ -273,12 +276,14 @@ def _share_to_count(df, s):
             raise TidyError(f"row {i + 2}: {raw!r} of n {rn!r} is not a share of a whole number of patients")
         exact = share * n / Decimal(scale)
         bound = n * Decimal(5) / Decimal(10) ** (_decimals(raw) + 1) / Decimal(scale)   # the share's own rounding
-        whole = exact.to_integral_value()
-        if bound >= Decimal("0.5"):
-            raise TidyError(f"row {i + 2}: {raw!r} is rounded too much to give the count out of {rn}; give the count itself")
-        if abs(exact - whole) > bound + Decimal("1e-9"):
+        lo, hi = exact - bound, exact + bound
+        whole = [k for k in range(max(0, int(lo) - 1), int(hi) + 2) if lo <= k <= hi and k <= n]
+        if len(whole) > 1:
+            raise TidyError(f"row {i + 2}: {raw!r} of {rn} could be {whole[0]} to {whole[-1]} patients (the share is "
+                            "rounded); give the count itself")
+        if not whole:
             raise TidyError(f"row {i + 2}: {raw!r} of {rn} is {float(exact):.3f} patients, not a whole number")
-        counts.append(str(int(whole)))
+        counts.append(str(whole[0]))
     df = df.copy()
     df[to] = counts
     unit = "percentage" if float(scale) == 100 else "proportion"
@@ -316,7 +321,9 @@ def _wide_to_long(df, s):
         raise TidyError("a copied column is already called arm")
     left = [c for c in df.columns if c not in used]
     out = pd.DataFrame(rows, columns=keep + ["arm"] + fields).astype(str)
-    note = f"Arms side by side turned into one row per arm ({len(df)} rows → {len(out)})."
+    where = "; ".join(f"{arm}: " + ", ".join(f"{f} from {cname!r}" for f, cname in m.items()) for arm, m in spec)
+    note = (f"Arms side by side turned into one row per arm ({len(df)} rows → {len(out)}), each value from its column: "
+            f"{where}." + (f" Copied to every row: {', '.join(map(repr, keep))}." if keep else ""))
     if left:
         note += f" Columns not carried over: {', '.join(map(repr, left))}."
     return out, note
@@ -327,17 +334,21 @@ _STEPS = {"rename": _rename, "map_values": _map_values, "add_column": _add_colum
 
 
 def to_csv_text(df: pd.DataFrame) -> str:
-    return df.to_csv(index=False)
+    """The table as a CSV file with the upload's own separator (semicolon, tab or comma), so its numbers are read the same
+    way after tidying as before (a semicolon file's decimal commas, a tab file's undecided '1,250')."""
+    sep = df.attrs.get("sep") or (";" if df.attrs.get("decimal_comma") else ",")
+    return df.to_csv(index=False, sep=sep)
 
 
 def propose(adapter, df: pd.DataFrame, *, endpoint: str, problems: list[str], file_name: str | None = None,
             check=None) -> dict[str, Any]:
     """Ask the assistant for a plan and apply it; when the plan does not fit the table, ask once more with the error. Then
     read the tidied table with `check` (the template reader; it raises ingest.TableError with the remaining problems).
-    Returns {status: ok | question | failed | error, explanation, question, changes, table, problems, error, attempts}."""
+    Returns {status: ok | question | failed | error, explanation, question, changes, table, problems, reading (how the
+    reader will read the tidied table: other names, separators, number formats), error, attempts}."""
     ctx = tidy_context(df, endpoint=endpoint, problems=problems, file_name=file_name)
     out: dict[str, Any] = {"status": "failed", "explanation": "", "question": "", "changes": [], "table": None,
-                           "problems": [], "error": "", "attempts": 0}
+                           "problems": [], "reading": [], "error": "", "attempts": 0}
     for attempt in (1, 2):
         out["attempts"] = attempt
         res = adapter.generate(TIDY_INSTRUCTIONS, ctx, TIDY_SCHEMA)
@@ -358,7 +369,8 @@ def propose(adapter, df: pd.DataFrame, *, endpoint: str, problems: list[str], fi
         out.update(table=table, changes=changes, error="")
         if check is not None:
             try:
-                check(reread(table))
+                conv = check(reread(table))
+                out["reading"] = list(getattr(conv, "warnings", None) or [])
             except ingest.TableError as e:
                 out["problems"] = list(e.problems)
         out["status"] = "ok"
