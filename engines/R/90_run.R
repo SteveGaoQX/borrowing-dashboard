@@ -4,8 +4,8 @@
 # docs/design/PS_SAM.md; ADJ_REG, docs/design/BENCHMARK_TRACK_P.md); every other method refuses a continuous dataset here instead of failing somewhere inside a
 # binary engine. For methods with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first
 # is the default).
-CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "ADJ_REG")
-CONTINUOUS_ENGINES <- list(PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic", NPP = "quadrature", COMMENSURATE = c("quadrature", "rstan"))
+CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "ADJ_REG", "EB_PP")
+CONTINUOUS_ENGINES <- list(EB_PP = "analytic", PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic", NPP = "quadrature", COMMENSURATE = c("quadrature", "rstan"))
 
 check_continuous_engine <- function(method_id, params) {
   if (!(method_id %in% CONTINUOUS_METHODS))
@@ -58,7 +58,7 @@ run_configuration <- function(envelope, dataset) {
         RMAP = engine_rmap_rbest(dataset, params, est, exec, rules),
         SURV_EXNEX = engine_surv_exnex(dataset, params, est, exec, rules),
         COMMENSURATE_SURV = engine_commensurate_survival(dataset, params, est, exec, rules),
-        EB_PP = engine_eb_pp_survival(dataset, params, est, exec, rules),
+        EB_PP = if (is_continuous(dataset)) engine_eb_pp_normal(dataset, params, est, exec, rules) else engine_eb_pp_survival(dataset, params, est, exec, rules),
         SAM = engine_sam_samprior(dataset, params, est, exec, rules),
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
         PS_SAM = engine_ps_sam(dataset, params, est, exec, rules),
@@ -84,7 +84,8 @@ run_configuration <- function(envelope, dataset) {
     # prior-predictive tail of the current control count (binary), mean (continuous) or total events (survival, with the ENE
     # and the borrowed events; 25_survival.R). Absent when the engine has no mixture effective prior (Beta for binary,
     # normal for continuous, Gamma or normal-on-the-log-hazard per interval for survival).
-    cmp <- tryCatch(if (is_survival(dataset)) comparison_block_survival(res$borrowing %||% list(), dataset, est, exec)
+    cmp <- tryCatch(if (identical(cfg$method_id, "EB_PP") && is_continuous(dataset)) res$borrowing$comparison
+                    else if (is_survival(dataset)) comparison_block_survival(res$borrowing %||% list(), dataset, est, exec)
                     else (if (is_continuous(dataset)) comparison_block_normal else comparison_block)(res$borrowing %||% list(), dataset, est), error = function(e) {
       warns <<- c(warns, paste("comparison metrics not computed:", conditionMessage(e))); NULL })
     if (!is.null(cmp)) res$borrowing$comparison <- cmp

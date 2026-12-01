@@ -213,6 +213,7 @@
                 "a0_posterior_mean",
                 "a0_posterior_median",
                 "eb_marginal_mle_exposure_fraction",
+                "eb_marginal_mle_delta",
                 "rmap_prespecified_informative_weight",
                 "rmap_posterior_informative_weight",
                 "sam_data_dependent_weight",

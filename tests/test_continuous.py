@@ -71,12 +71,12 @@ def test_register_parameters_and_compatibility_by_endpoint():
         reg.validate_params("SAM", {"delta": 20, "informative_prior": "pooled_beta"}, "continuous")
     with pytest.raises(ParamError):
         reg.validate_params("PP_FIXED", {"a0": 0.5, "engine": "BayesPPD"}, "continuous")
-    with pytest.raises(ParamError, match="has no continuous engine"):
-        reg.validate_params("EB_PP", {}, "continuous")
+    assert reg.validate_params("EB_PP", {}, "continuous") == {"engine": "analytic", "initial_prior": "flat"}
     assert reg.validate_params("PSCL", {"total_borrow": 40}, "continuous")["n_strata"] == 5
     rows = {r["method_id"]: r for r in reg.compatibility(_load("rbest_crohn"))}
     assert all(rows[m]["compatible"] for m in ("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE"))
-    assert "endpoint 'continuous' not supported" in rows["EB_PP"]["reasons"]
+    assert "endpoint 'continuous' not supported" not in rows["EB_PP"]["reasons"]
+    assert "continuous EB_PP requires exactly one historical study" in rows["EB_PP"]["reasons"]
     assert not rows["PSCL"]["compatible"]
     assert {r["method_id"]: r for r in reg.compatibility(_load("synthetic_pscl_continuous_imbalanced_v1"))}["PSCL"]["compatible"]
 
@@ -90,9 +90,9 @@ def test_gates_refuse_a_binary_estimand_or_method_on_a_continuous_dataset(plan_f
         run_plan(plan, ds, reg, out_root=tmp_path)
     plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
     assert estimand_endpoint_issues(plan, "continuous") == [] and estimand_endpoint_issues(plan, "binary")
-    # every ready method has a continuous engine since stage 3; a binary-only method still under validation is refused
+    # EB_PP continuous supports exactly one history; the Crohn dataset has several.
     plan["configurations"].append({"config_id": "eb_pp", "method_id": "EB_PP", "role": "comparator", "params": {}, "label": "eb_pp"})
-    with pytest.raises(ExecutionRefused, match="EB_PP, which has no continuous engine"):
+    with pytest.raises(ExecutionRefused, match="continuous EB_PP requires exactly one historical study"):
         run_plan(plan, ds, reg, out_root=tmp_path, allow_pending=True)
 
 

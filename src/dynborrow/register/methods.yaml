@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-11-29"
+updated: "2026-11-30"
 changelog:
+  - "2026-11-30: A3a EB_PP continuous closed-form engine, one history, known SEs and flat control initial prior; 81-point evidence in codebase/methods/A3a_eb_pp/runs/continuous_closed_form. Global status remains validation_pending for maintainer review."
   - "2026-11-29: names and descriptions only; no schema, default or version change (Steve's decisions after the method-name check, stat_ai/borrowing_review/method_names_2026-11-29). BHM_EXNEX is now the EXNEX prior, in which each historical study may also be non-exchangeable; the plain hierarchical model (every control arm exchangeable) gives the same inference as the MAP prior (MAP-MAC equivalence, Schmidli et al. 2014), so it is RMAP with robust weight 0 and is not listed separately, and RMAP's model text says so. PS_COMMENSURATE is now the propensity-score-weighted commensurate prior, and the new entry PS_COMMENSURATE_MATCHED (implementation_needed, review row B6) the propensity-score-matched one: the two routes are different models (codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md, decision 2) and are named separately"
   - "2026-11-18: param_guide added to every ready method with parameters: one or two sentences per main parameter on what it does and which way it moves the borrowing. Read by the dashboard parameter guide (dynborrow.param_guide), not part of get_method_doc; no schema, default or version change. The directions are checked with engine runs (docs/design/PARAMETER_GUIDE.md)."
   - "2026-10-31: COMMENSURATE 1.1 -> 1.2: binary params gain drop_external (rstan engine): the external likelihood removed, the commensurate analysis's own no-borrowing reference, used as the zero-borrowing end of the Track-S ladder (docs/design/BENCHMARK_TRACK_S_BINARY.md); absent = false, results unchanged. TEST_THEN_POOL 1.1 -> 1.2: binary one-sided Wald test with zero SE and the estimate on the threshold (both arms at the same boundary rate) now gives z = 0, p = 1/2 (no rejection) instead of NaN (no decision); every other case unchanged (found by the Codex design review of the Track-S pilot)"
@@ -676,14 +677,22 @@ methods:
     review_row: A3a
     version: "0.1"
     status: validation_pending
-    endpoints: [binary, survival]
-    reason: binary author implementation has worked-example checks but no platform adapter or completed OC reproduction; the in-house survival extension is available in development mode.
-    model: normalized power prior with discounts selected by maximizing the current control marginal likelihood. Survival uses independent Gamma-PWE hazards and jointly estimated study-specific discounts shared across intervals (Combined), or one common discount (Pooled). Posterior inference conditions on the estimated discounts.
-    weight_definition: survival weight is the exposure-weighted mean of marginal-MLE discounts; individual study discounts and borrowed events are reported in diagnostics
-    ess_definition: survival prior ENE is the sum of Gamma shapes; borrowed events are the discounted historical event counts
+    endpoints: [binary, continuous, survival]
+    reason: binary author implementation has worked-example checks but no platform adapter or completed OC reproduction; continuous closed-form and the in-house survival extension are available in development mode.
+    references:
+      - "Gravestock and Held (2017), Adaptive power priors with empirical Bayes for clinical trials, Pharmaceutical Statistics 16:349-360. https://doi.org/10.1002/pst.1814; Supplement A.3 equations (3)-(4) and A.1 normal posterior."
+    model: Continuous uses Gravestock and Held (2017) Supplement A.3 equation (4) for one history, known SEs and a flat initial control prior, with the A.1 normal posterior. Survival uses the normalized power prior with discounts selected by maximizing the current control marginal likelihood. Survival uses independent Gamma-PWE hazards and jointly estimated study-specific discounts shared across intervals (Combined), or one common discount (Pooled). Posterior inference conditions on the estimated discounts.
+    weight_definition: continuous weight is the marginal-MLE historical likelihood exponent delta; survival weight is the exposure-weighted mean of marginal-MLE discounts; individual study discounts and borrowed events are reported in diagnostics
+    ess_definition: continuous prior ESS is current-control SD squared times discounted historical precision; survival prior ENE is the sum of Gamma shapes; borrowed events are the discounted historical event counts
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema: {type: object, properties: {}, additionalProperties: false}
     params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        properties:
+          engine: {type: string, const: analytic, default: analytic}
+          initial_prior: {type: string, const: flat, default: flat}
       survival:
         type: object
         additionalProperties: false
@@ -692,12 +701,14 @@ methods:
           weight_mode: {type: string, enum: [combined, pooled], default: combined}
           grid_size: {type: integer, minimum: 65, maximum: 4097, default: 257}
     engines:
+      - {name: analytic, package: borrowengines, site: local, endpoints: [continuous]}
       - {name: marginal_mle, package: borrowengines, site: local, endpoints: [survival]}
-    assumptions: [independent censoring, prespecified common time intervals, positive proper Gamma baseline priors, no covariates]
+    assumptions: [continuous uses one historical study with known positive SEs and a flat initial control prior, survival assumes independent censoring and prespecified common time intervals with positive proper Gamma baseline priors, no covariates]
     validation_evidence:
+      - "2026-11-30: continuous equation (4) checked against all 81 reviewed conflict-grid values at absolute tolerance 1e-12; R dispatcher, posterior integration and Python-to-R schema round-trip tests in test-eb-pp-normal.R and test_eb_pp_normal.py; saved results in runs/continuous_closed_form."
       - "2026-11-07: test-eb-pp-survival.R compares the normalized marginal with direct Gamma integration (1e-8), independently optimized objectives (1e-7), exact conditional survival/RMST moments within Monte Carlo error, and independent log-HR integration (1e-5); test_eb_pp_survival.py checks pending gates, schema/parameter parity and SciPy round trips."
       - "Survival reference checks and censored survival OC are in runs/7 and runs/8. OC report bias, coverage, rejection and Monte Carlo uncertainty; they do not establish uniform type I error control."
-    support_boundaries: [survival is an in-house A3a extension; the StudyPrior snapshot has no survival implementation, discounts use current control data only, discount estimation uncertainty is not propagated, log HR is a separately labelled proportional-hazards working model, continuous has no dashboard adapter]
+    support_boundaries: [survival is an in-house A3a extension; the StudyPrior snapshot has no survival implementation, discounts use current control data only, discount estimation uncertainty is not propagated, log HR is a separately labelled proportional-hazards working model, continuous requires exactly one history and known positive SEs with a flat initial control prior; shared control_vague_prior is not applied]
 
   - method_id: ELASTIC_PRIOR
     name: Elastic prior

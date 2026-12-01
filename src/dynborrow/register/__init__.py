@@ -165,6 +165,8 @@ class MethodRegister:
             reasons: list[str] = []
             if endpoint not in m.endpoints:
                 reasons.append(f"endpoint {endpoint!r} not supported")
+            if m.method_id == "EB_PP" and endpoint == "continuous" and n_hist != 1:
+                reasons.append("continuous EB_PP requires exactly one historical study")
             need = _min_required(m.data_requirements.get("historical_studies"))
             if n_hist < need:
                 reasons.append(f"needs >= {need} historical stud{'y' if need == 1 else 'ies'}, dataset has {n_hist}")

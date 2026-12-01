@@ -284,7 +284,7 @@ test_that("continuous participant-level records that disagree with the aggregate
 
 test_that("methods without a continuous engine, binary-only engines and Beta priors are refused on a continuous dataset", {
   ds <- cont_dataset()
-  for (m in c("EB_PP", "MEM")) {
+  for (m in c("MEM")) {
     r <- run_configuration(cont_env(m), ds)
     expect_equal(r$status, "failed", info = m)
     expect_match(r$error, "has no engine for a continuous endpoint", info = m)

@@ -119,6 +119,7 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
 # or an ESS, the definition that is printed with it.
 
 WEIGHT_LABELS = {
+    "eb_marginal_mle_delta": "empirical-Bayes fitted historical likelihood exponent",
     "a0_fixed": "fixed power-prior weight a0",
     "a0_posterior_mean": "posterior mean of the power-prior weight a0",
     "eb_marginal_mle_exposure_fraction": "exposure-weighted mean of the empirical-Bayes fitted historical discounts",
