@@ -412,7 +412,7 @@ def start_screen():
         ui.div(ui.div("⇪", class_="up-icon"),
                ui.input_action_button("open_upload", "Choose a CSV file", class_="btn2 primary up-btn"),
                ui.div("Every problem in the table is reported with its row and column.", class_="up-hint"),
-               class_="up-drop", onclick="if(event.target.tagName!=='BUTTON'){document.getElementById('open_upload').click()}"),
+               class_="up-drop", onclick="if(!event.target.closest('#open_upload')){document.getElementById('open_upload').click()}"),
         ui.div(ui.span("Start from a template: ", class_="src"),
                ui.download_link("tpl_binary", "binary, per arm"), ui.span(" · ", class_="src"),
                ui.download_link("tpl_continuous", "continuous, per arm"), ui.span(" · ", class_="src"),

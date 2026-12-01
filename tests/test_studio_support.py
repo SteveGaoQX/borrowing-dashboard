@@ -1351,3 +1351,4 @@ def test_start_page_upload_left_examples_right():
     assert html.count('class="ex-row"') == len(studio.EXAMPLES) == 9
     assert html.count("concurrent controls</span>") == 9 and "patient-level" in html and "Covariate imbalance" in html
     assert "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" in studio.STUDIO_CSS
+    assert "event.target.closest(&apos;#open_upload&apos;)" in html          # a click inside the button: no 2nd dialog (Codex)
