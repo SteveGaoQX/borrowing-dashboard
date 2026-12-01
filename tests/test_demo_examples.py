@@ -6,6 +6,8 @@ files must also be exactly what the generator writes from its seeds."""
 import json
 from statistics import NormalDist
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from dynborrow import EXAMPLES_DIR
@@ -76,7 +78,9 @@ def runs(tmp_path_factory):
 
 
 def test_committed_files_are_what_the_generator_writes(tmp_path):
-    """Same calls and seeds as scripts/make_examples.py; JSON compared without the creation date, CSV byte for byte."""
+    """Same calls and seeds as scripts/make_examples.py. Counts, labels and seeds must be identical; the true rates (by
+    quadrature) and the covariate values may differ in the last digits between platforms (seen on GitHub's Linux runner:
+    16th significant digit), so numbers are compared to a relative 1e-12. The creation date is ignored."""
     hist3 = [{"study_id": "H1", "n": 100}, {"study_id": "H2", "n": 80}, {"study_id": "H3", "n": 120}]
     made = {
         "demo1_borrowing_helps": make_dataset("demo1_borrowing_helps", seed=3804, p_treatment=0.50, p_control=0.30, n_treatment=60, n_control=30,
@@ -94,9 +98,30 @@ def test_committed_files_are_what_the_generator_writes(tmp_path):
         old = _load(name)
         for d in (old, new):
             d["provenance"].pop("created_at", None)
-        assert new == old, name
+        assert _flat(new).keys() == _flat(old).keys(), name
+        for k, v in _flat(old).items():
+            w = _flat(new)[k]
+            if isinstance(v, float) or isinstance(w, float):
+                assert w == pytest.approx(v, rel=1e-12, abs=1e-15), (name, k)
+            else:
+                assert w == v, (name, k)
     for name in ("demo3_external_better", "demo4_covariates_explain"):
-        assert (tmp_path / f"{name}.participants.csv").read_bytes() == (DATASETS / f"{name}.participants.csv").read_bytes(), name
+        a = pd.read_csv(tmp_path / f"{name}.participants.csv"); b = pd.read_csv(DATASETS / f"{name}.participants.csv")
+        assert list(a.columns) == list(b.columns), name
+        for col in a.columns:
+            if pd.api.types.is_float_dtype(b[col]):
+                np.testing.assert_allclose(a[col].to_numpy(), b[col].to_numpy(), rtol=1e-12, atol=1e-15, err_msg=f"{name}: {col}")
+            else:
+                assert a[col].tolist() == b[col].tolist(), (name, col)
+
+
+def _flat(obj, prefix=""):
+    """{'a.b.0': leaf, ...}: every leaf of a nested JSON value with its path."""
+    if isinstance(obj, dict):
+        return {k2: v for k, val in obj.items() for k2, v in _flat(val, f"{prefix}{k}.").items()}
+    if isinstance(obj, list):
+        return {k2: v for i, val in enumerate(obj) for k2, v in _flat(val, f"{prefix}{i}.").items()}
+    return {prefix.rstrip("."): obj}
 
 
 def test_demo_datasets_are_valid_and_carry_their_truth():
