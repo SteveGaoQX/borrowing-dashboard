@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import signal
+import shutil
 import subprocess
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -23,6 +24,10 @@ def main():
     release = (base / "shared-current").resolve(strict=True)
     config_path = Path.home() / ".config/borrowing-studio-share/config.json"
     config = json.loads(config_path.read_text())
+    temporary = base / "data/shared/tmp"
+    if temporary.exists():
+        shutil.rmtree(temporary)
+    temporary.mkdir(parents=True, mode=0o700)
     registry = json.loads((Path.home() / ".config/portreg/ports.json").read_text())["ports"]
     port = next(p for p, v in registry.items() if v.get("name") == "borrowing-studio-share")
     proc = subprocess.run(["/bin/zsh", "-c", 'source /Volumes/T7/BorrowingStudio/config/env.sh && env -0'],
@@ -32,7 +37,7 @@ def main():
                DYNBORROW_RUNS_DIR=str(base / "data/shared/runs"), DYNBORROW_PROVIDER="codex",
                DYNBORROW_CODEX_MODEL=config.get("model", "gpt-5.6-sol"),
                DYNBORROW_CODEX_EFFORT=config.get("effort", "high"), DYNBORROW_ANALYST="",
-               COPYFILE_DISABLE="1", PYTHONUNBUFFERED="1")
+               COPYFILE_DISABLE="1", PYTHONUNBUFFERED="1", TMPDIR=str(temporary))
     Path(env["DYNBORROW_RUNS_DIR"]).mkdir(parents=True, exist_ok=True)
     log = logging.getLogger("shared-studio")
     log.setLevel(logging.INFO)

@@ -19,6 +19,7 @@ from starlette.routing import get_route_path
 
 COOKIE = "borrowing_share"
 MAX_AGE = 30 * 24 * 3600
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
            "X-Robots-Tag": "noindex, nofollow", "X-Content-Type-Options": "nosniff",
            "X-Frame-Options": "DENY"}
@@ -55,8 +56,8 @@ class InvitationGate:
     def sign(self, value: str) -> str:
         return hmac.new(self.cookie_key, value.encode(), hashlib.sha256).hexdigest()
 
-    def mint_cookie(self) -> str:
-        value = f"{int(time.time()) + MAX_AGE}.{secrets.token_hex(16)}"
+    def mint_cookie(self, visitor: str | None = None) -> str:
+        value = f"{int(time.time()) + MAX_AGE}.{visitor or secrets.token_hex(16)}"
         return f"{value}.{self.sign(value)}"
 
     def identity(self, scope) -> str | None:
@@ -106,7 +107,7 @@ class InvitationGate:
                 if not valid:
                     return await PlainTextResponse("Invalid invitation", 401)(scope, receive, protected_send)
                 response = JSONResponse({"ok": True})
-                response.set_cookie(COOKIE, self.mint_cookie(), max_age=MAX_AGE,
+                response.set_cookie(COOKIE, self.mint_cookie(visitor), max_age=MAX_AGE,
                                     path=self.path + "/", secure=True, httponly=True, samesite="strict")
                 return await response(scope, receive, protected_send)
             if not visitor:

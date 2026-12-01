@@ -14,6 +14,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -90,37 +91,65 @@ def _resolve_command(name: str, cli_path: str | None) -> list[str]:
     return [str(path)]
 
 
+_PROCESS_LOCK = threading.Lock()
+_ACTIVE_PROCESSES: set[subprocess.Popen] = set()
+_STOPPING = False
+
+
+def _kill_process_group(proc):
+    # Detached CLI groups must be stopped on both timeout and application shutdown.
+    if os.name == "nt":
+        try:
+            subprocess.run(["taskkill.exe", "/PID", str(proc.pid), "/T", "/F"],
+                           capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    if proc.poll() is None:
+        proc.kill()
+
+
+def stop_active_processes():
+    """Prevent new CLI calls, terminate active groups, and reap their processes."""
+    global _STOPPING
+    with _PROCESS_LOCK:
+        _STOPPING = True
+        processes = list(_ACTIVE_PROCESSES)
+    for proc in processes:
+        _kill_process_group(proc)
+    for proc in processes:
+        proc.wait(timeout=10)
+
+
 def _run(command: list[str], *, cwd: Path, env: dict[str, str],
          timeout: float, stdin: str = "") -> subprocess.CompletedProcess:
     options: dict = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {
         "start_new_session": True,
     }
-    with subprocess.Popen(
-        command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", **options,
-    ) as proc:
-        try:
-            stdout, stderr = proc.communicate(stdin, timeout=timeout)
-        except subprocess.TimeoutExpired:
-            # Kill descendants too (npm/Node launchers can otherwise survive).
-            if os.name == "nt":
-                try:
-                    subprocess.run(
-                        ["taskkill.exe", "/PID", str(proc.pid), "/T", "/F"],
-                        capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, timeout=10,
-                    )
-                except (OSError, subprocess.SubprocessError):
-                    pass  # still terminate the direct child below
-            else:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-            if proc.poll() is None:
-                proc.kill()
-            proc.communicate()
-            raise AdapterError("timeout", f"CLI exceeded its {timeout:g}-second timeout.") from None
-        return subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
+    with _PROCESS_LOCK:
+        if _STOPPING:
+            raise AdapterError("shutdown", "The assistant service is stopping. Please try again shortly.")
+        proc = subprocess.Popen(
+            command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", **options,
+        )
+        _ACTIVE_PROCESSES.add(proc)
+    try:
+        with proc:
+            try:
+                stdout, stderr = proc.communicate(stdin, timeout=timeout)
+            except subprocess.TimeoutExpired:
+                _kill_process_group(proc)
+                proc.communicate()
+                raise AdapterError("timeout", f"CLI exceeded its {timeout:g}-second timeout.") from None
+            return subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
+    finally:
+        with _PROCESS_LOCK:
+            _ACTIVE_PROCESSES.discard(proc)
 
 
 class _SubscriptionAdapter:

@@ -25,6 +25,12 @@ engine workers; at most two assistant calls run concurrently. Host subscription
 limits still apply. The subscription adapter disables command execution, apps,
 plugins, browsing and inherited API overrides.
 
+HTTP uploads are limited to 10 MB. Converted upload data and CLI temporary files
+stay under `data/shared/tmp`. Converted data are removed after the browser session
+ends and its active analyses finish; the launcher removes leftovers before the
+next start. Approved run artifacts are retained separately. Graceful shutdown
+terminates detached assistant subprocesses as well as the web service.
+
 ## Mac mini deployment
 
 - Source: branch `codex/advisor-share`, based on the deployed Studio release.

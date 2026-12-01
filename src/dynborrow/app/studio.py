@@ -50,7 +50,7 @@ STUDIO_RUNS = RUNS_DIR / "studio"
 SHARED_MODE = os.environ.get("DYNBORROW_SHARED", "") == "1"
 PROVIDERS = {"codex": "Codex (ChatGPT subscription)", "claude_code": "Claude Code (Claude subscription)"}
 if SHARED_MODE:
-    from .shared_runtime import EFFORT, MODEL, launch_shared, make_shared_adapter
+    from .shared_runtime import EFFORT, MODEL, SharedUploads, launch_shared, make_shared_adapter
     make_adapter = make_shared_adapter
     PROVIDERS = {"codex": f"{MODEL} · {EFFORT} (host subscription)"}
 DEFAULT_PROVIDER = os.environ.get("DYNBORROW_PROVIDER", "codex")
@@ -518,6 +518,10 @@ def server(input, output, session):
     ACTIVE: dict = {"conv": None, "file": None, "answer": None}  # the uploaded table on screen and the assistant's answer for it
     lock = threading.Lock()
     seen = {"run": None, "exp": None, "chat": None}
+    if SHARED_MODE:
+        shared_uploads = SharedUploads(RUNS_DIR.parent / "tmp")
+        shared_work = []
+        session.on_ended(lambda: shared_uploads.close_when_idle(lambda: any(s.busy for s in shared_work)))
 
     def wake():
         with reactive.isolate():
@@ -748,7 +752,8 @@ def server(input, output, session):
     def _open_upload():
         upload_msg.set(None)
         ui.modal_show(ui.modal(
-            ui.p("One CSV file in the template layout. Column names are fixed; their order is free.", style="font-size:.88rem"),
+            ui.p("One CSV file in the template layout. Column names are fixed; their order is free."
+                 + (" Maximum upload: 10 MB." if SHARED_MODE else ""), style="font-size:.88rem"),
             ui.layout_columns(
                 ui.input_select("up_endpoint", "Endpoint", {"binary": "Binary (responder yes / no)", "continuous": "Continuous",
                                                             "survival": "Time to event"}),
@@ -787,7 +792,7 @@ def server(input, output, session):
         `answer` is the assistant's answer for this table, kept so that turning the direction back restores it."""
         try:
             conv.dataset["endpoint"]["direction"] = direction
-            d = Path(tempfile.mkdtemp(prefix="studio-upload-"))
+            d = shared_uploads.new() if SHARED_MODE else Path(tempfile.mkdtemp(prefix="studio-upload-"))
             _, warnings = ingest.write_dataset(conv, d)
             load_dataset(conv.dataset, d, file_name)
         except Exception as e:
@@ -1100,6 +1105,8 @@ def server(input, output, session):
             return
         try:   # draft the exact plan that will run, so the analyst approves what executes
             s = RunSession(d, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=4)
+            if SHARED_MODE:
+                shared_work.append(s)
             s.compare_all(S.run_options(available(), chosen, values(), cutoff()))
             if s.error or s.state.get("status") != "needs_review":
                 raise RuntimeError(s.error or f"the plan could not be prepared (status {s.state.get('status')})")
@@ -1171,6 +1178,8 @@ def server(input, output, session):
         try:
             adapter = make_adapter(provider(), model=model_name() or None)
             e = WorkflowSession(ds(), adapter, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=1)
+            if SHARED_MODE:
+                shared_work.append(e)
             e.load_run(RUN["plan"], RUN["record"])
             e.explain(background=True, extra_context=rule_context() or None)
         except Exception as ex:
