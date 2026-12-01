@@ -185,14 +185,18 @@ def _pick_separator(text: str) -> str:
     best, score = ",", None
     for sep in (",", ";", "\t"):
         try:
-            rows = [r for r in itertools.islice(csv.reader(io.StringIO(text), delimiter=sep, skipinitialspace=True), 51)
+            rows = [r for r in itertools.islice(csv.reader(io.StringIO(text, newline=""), delimiter=sep,
+                                                           skipinitialspace=True), 51)
                     if any(c.strip() for c in r)]
         except csv.Error:
             continue
         if not rows:
             continue
         width, data = len(rows[0]), [len(r) for r in rows[1:]]
-        fit = sum(n == width for n in data) / len(data) if data else 1.0
+        named = width
+        while named > 1 and not rows[0][named - 1].strip():   # trailing nameless columns may be left off a row
+            named -= 1
+        fit = sum(named <= n <= width for n in data) / len(data) if data else 1.0
         key = (width > 1, fit, width, sep == ",")    # one column is a reading only when no separator splits the header
         if score is None or key > score:
             best, score = sep, key

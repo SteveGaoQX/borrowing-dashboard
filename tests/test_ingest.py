@@ -601,3 +601,16 @@ def test_an_inch_mark_after_a_comma_in_a_semicolon_header():
     text = 'height, ";id;study;source;arm;outcome\n60;1;T;current;treatment;1\n61;2;T;current;control;0\n62;3;H;historical;control;1\n'
     df = ingest.read_table(io.StringIO(text))
     assert df.attrs["sep"] == ";" and len(df.columns) == 6
+
+
+@pytest.mark.parametrize("sep", [";", "\t"])
+def test_old_mac_line_endings_in_semicolon_and_tab_files(sep):
+    text = ARM_CSV.replace(",", sep).replace("\n", "\r")
+    ds, _ = _text(text)
+    assert _counts(ds) == WANT
+
+
+def test_rows_that_leave_off_a_trailing_nameless_column_still_fit():
+    text = "id,study,source,arm,outcome,age;years,\n1,T;A,current,treatment,1,50\n2,T;A,current,control,0,61\n3,H,historical,control,1,55\n"
+    df = ingest.read_table(io.StringIO(text))
+    assert df.attrs["sep"] == "," and "age;years" in df.columns
