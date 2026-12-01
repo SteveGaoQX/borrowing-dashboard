@@ -180,14 +180,26 @@ def read_table(source) -> pd.DataFrame:
 
 def _header_outside_quotes(text: str) -> str:
     """The header record's characters outside quotes; a quoted name may hold separators and line breaks."""
-    out, quoted = [], False
-    for ch in text:
-        if ch == '"':
-            quoted = not quoted          # a doubled quote inside a name toggles twice
-        elif not quoted:
-            if ch in "\r\n":
-                break
+    out, quoted, start, i = [], False, True, 0
+    while i < len(text):
+        ch = text[i]
+        if quoted:
+            if ch == '"':
+                if text[i + 1:i + 2] == '"':     # a doubled quote inside a quoted name
+                    i += 1
+                else:
+                    quoted = False
+        elif ch == '"' and start:                # a quote opens a quoted name only at the start of a field
+            quoted = True
+        elif ch in "\r\n":
+            break
+        else:
             out.append(ch)
+            start = ch in ",;\t"
+            i += 1
+            continue
+        start = False
+        i += 1
     return "".join(out)
 
 

@@ -351,3 +351,9 @@ def test_flip_never_reads_a_thousands_comma_as_one():
     df = _read("id;time;censored\n1;5,0;1,0\n2;6,0;0\n")        # a semicolon file: 1,0 is one
     table, _ = tidy.apply_plan(df, [step("flip_01", column="censored")])
     assert table["censored"].tolist() == ["0", "1"]
+
+
+def test_labels_do_not_decide_the_number_format():
+    df = _read('study,n,pct\n"1,01","1,000",50.00\n')
+    table, _ = tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+    assert table["events"].tolist() == ["500"]

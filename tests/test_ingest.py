@@ -583,3 +583,9 @@ def test_a_quoted_header_name_with_a_line_break_and_semicolons():
     text = 'study,"score;x;y\nz",source,arm,n,events\nT,1,current,treatment,60,23\n'
     df = ingest.read_table(io.StringIO(text))
     assert df.attrs["sep"] == "," and list(df.columns)[:3] == ["study", "score;x;y\nz", "source"]
+
+
+def test_a_quote_inside_an_unquoted_header_name_is_part_of_the_name():
+    text = 'id;study;source;arm;outcome;height (in")\n1;T;current;treatment;1;60\n2;T;current;control;0;61\n3;H;historical;control;1;62\n'
+    df = ingest.read_table(io.StringIO(text))
+    assert df.attrs["sep"] == ";" and len(df.columns) == 6
