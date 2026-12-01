@@ -87,7 +87,7 @@ def test_percentage_to_count_within_its_rounding(pct, n, want):
 @pytest.mark.parametrize("pct, n, msg", [("40.5", "60", "not a whole number"),    # 24.3 patients; 38 of 60 is fine (38.3% rounds to 38)
                                          ("33", "300", "could be 98 to 100"),    # 99 ± 1.5: three counts possible
                                          ("120", "50", "not a share"), ("abc", "50", "not a number"),
-                                         ("40", "12.5", "not a share")])
+                                         ("40", "12.5", "not a whole number of patients")])
 def test_percentage_that_gives_no_single_count_is_refused(pct, n, msg):
     df = _read(f"study,n,pct\nT,{n},{pct}\n")
     with pytest.raises(tidy.TidyError, match=msg):
@@ -375,3 +375,16 @@ def test_the_share_column_counts_whatever_its_name():
     df = _read("study\tn\tgroup\nT\t1,000\t100,00\n")
     with pytest.raises(tidy.TidyError, match="could be one"):
         tidy.apply_plan(df, [step("share_to_count", column="group", n_column="n", to="events", scale=100)])
+
+
+@pytest.mark.parametrize("n,pct,want", [("12.000", "25,00", "thousands dot"), ("60,0", "50,0", "30"), ("60.0", "50", "30"),
+                                        ("1 200", "25", "written plainly"), ("1.2e3", "25", "written plainly")])
+def test_the_count_of_a_share_is_read_only_when_written_plainly(n, pct, want):
+    df = _read(f"study\tn\tpct\nT\t{n}\t{pct}\n")
+    plan = [step("share_to_count", column="pct", n_column="n", to="events", scale=100)]
+    if want.isdigit():
+        table, _ = tidy.apply_plan(df, plan)
+        assert table["events"].tolist() == [want]
+    else:
+        with pytest.raises(tidy.TidyError, match=want):
+            tidy.apply_plan(df, plan)

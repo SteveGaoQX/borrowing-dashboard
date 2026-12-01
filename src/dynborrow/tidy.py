@@ -282,12 +282,19 @@ def _share_to_count(df, s):
             continue
         try:
             share = Decimal(raw.strip().rstrip("%").strip().replace(",", "."))
-            rn_text = rn.strip()
-            if re.fullmatch(r"[1-9]\d{0,2}(,\d{3})+", rn_text):   # 1,200: a thousand only where the reader reads it so
+            rn_text = rn.strip()               # a count: plain digits; 1,200 where commas are not decimals; 60.0 / 60,0
+            if re.fullmatch(r"[1-9]\d{0,2}(,\d{3})+", rn_text):
                 if decimal_commas:
                     raise TidyError(f"row {i + 2}: n {rn!r} could be one (decimal comma) or a thousand; the table "
                                     "writes decimal commas")
                 rn_text = rn_text.replace(",", "")
+            elif re.fullmatch(r"[1-9]\d{0,2}(\.\d{3})+", rn_text) and decimal_commas:
+                raise TidyError(f"row {i + 2}: n {rn!r} could be a decimal or a number with a thousands dot; write the "
+                                "count as a plain whole number")
+            elif re.fullmatch(r"\d+,0+", rn_text) and decimal_commas:
+                rn_text = rn_text.split(",")[0]
+            elif not re.fullmatch(r"\d+(\.0+)?", rn_text):
+                raise TidyError(f"row {i + 2}: n {rn!r} is not a whole number of patients written plainly")
             n = Decimal(rn_text)
         except InvalidOperation:
             raise TidyError(f"row {i + 2}: {raw!r} or {rn!r} is not a number") from None
