@@ -445,6 +445,11 @@ details.checks[open] .ck-more{visibility:hidden}
   body.chat-open{overflow:hidden}
   body.chat-open .ws-main{padding-right:0}
 }
+/* the assistant's tidied table (2026-12-01) */
+.tidy-wrap{overflow-x:auto;margin:8px 0;max-width:100%}
+.tidy-table{border-collapse:collapse;font-size:.78rem}
+.tidy-table th,.tidy-table td{border:1px solid var(--line);padding:3px 8px;white-space:nowrap;text-align:left}
+.tidy-table th{background:var(--bg);font-weight:600}
 /* start page (2026-12-01): upload first and large, examples a compact list */
 .upload-hero{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 28px}
 .upload-hero h2{font-size:1.25rem;font-weight:600;margin:0 0 6px}
