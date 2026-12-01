@@ -577,3 +577,9 @@ def test_separators_inside_quoted_names_do_not_decide_the_separator():
     text = 'id,study,source,arm,outcome,"score;a;b;c;d;e;f"\n1,T,current,treatment,1,2\n2,T,current,control,0,3\n3,H,historical,control,1,4\n'
     df = ingest.read_table(io.StringIO(text))
     assert list(df.columns)[-1] == "score;a;b;c;d;e;f" and df.attrs["sep"] == ","
+
+
+def test_a_quoted_header_name_with_a_line_break_and_semicolons():
+    text = 'study,"score;x;y\nz",source,arm,n,events\nT,1,current,treatment,60,23\n'
+    df = ingest.read_table(io.StringIO(text))
+    assert df.attrs["sep"] == "," and list(df.columns)[:3] == ["study", "score;x;y\nz", "source"]

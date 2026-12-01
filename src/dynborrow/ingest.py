@@ -131,8 +131,7 @@ def read_table(source) -> pd.DataFrame:
     lead = 0
     while lead < len(lines) and not lines[lead].strip():
         lead += 1
-    head = lines[lead] if lead < len(lines) else ""
-    bare = re.sub(r'"[^"]*"', "", head)                        # separators inside quoted names do not count
+    bare = _header_outside_quotes("".join(lines[lead:]))        # separators inside quoted names do not count
     counts = {",": bare.count(","), ";": bare.count(";"), "\t": bare.count("\t")}
     sep = max(counts, key=lambda k: (counts[k], k == ","))        # a comma wins a tie; no separator at all: comma
     try:
@@ -177,6 +176,19 @@ def read_table(source) -> pd.DataFrame:
     df.attrs["read_notes"] = ({";": ["Columns separated by semicolons; a decimal comma is read as a decimal point."],
                                "\t": ["Columns separated by tabs."]}.get(sep, [])) + notes
     return df
+
+
+def _header_outside_quotes(text: str) -> str:
+    """The header record's characters outside quotes; a quoted name may hold separators and line breaks."""
+    out, quoted = [], False
+    for ch in text:
+        if ch == '"':
+            quoted = not quoted          # a doubled quote inside a name toggles twice
+        elif not quoted:
+            if ch in "\r\n":
+                break
+            out.append(ch)
+    return "".join(out)
 
 
 UNNAMED = re.compile(r"unnamed: ?\d+")             # pandas' name for a nameless column: 'Unnamed: 0'

@@ -240,12 +240,9 @@ def _drop_rows(df, s):
 def _flip_01(df, s):
     c = _col(df, s.get("column"))
     col = df[c].str.strip()
-    def bit(v):              # 0, 1, 0.0, 1.0, 1e0 ...: the reader's 0/1; anything else is refused
-        try:
-            d = Decimal(v.replace(",", "."))
-        except InvalidOperation:
-            return None
-        return int(d) if d in (0, 1) else None
+    zero_one = r"[01](\.0+)?" if df.attrs.get("sep") != ";" else r"[01]([.,]0+)?"   # a decimal comma only where the
+    def bit(v):              # reader reads one: 0, 1, 0.0, 1.0 (1,0 in a semicolon file); '1,000' is never a 1
+        return int(v[0]) if re.fullmatch(zero_one, v) else None
     bits = col.map(bit)
     bad = sorted(set(col[bits.isna()]))
     if bad:
@@ -269,6 +266,8 @@ def _share_to_count(df, s):
     scale = s.get("scale")
     if scale not in (1, 100, 1.0, 100.0):
         raise TidyError("scale must be 100 (a percentage) or 1 (a proportion)")
+    decimal_commas = df.attrs.get("sep") == ";" or any(                # the reader's rule: a comma that cannot be a
+        (df[k].str.fullmatch(ingest._DEC) & ~df[k].str.fullmatch(ingest._TH)).any() for k in df.columns)  # thousands
     if float(scale) == 1 and df[c].str.contains("%", regex=False).any():
         raise TidyError(f"column {c!r} has % signs, so it is a percentage: scale must be 100")
     counts = []
@@ -279,8 +278,11 @@ def _share_to_count(df, s):
         try:
             share = Decimal(raw.strip().rstrip("%").strip().replace(",", "."))
             rn_text = rn.strip()
-            if df.attrs.get("sep") != ";" and re.fullmatch(r"[1-9]\d{0,2}(,\d{3})+", rn_text):   # 1,200: as the reader
-                rn_text = rn_text.replace(",", "")                                             # reads a count
+            if re.fullmatch(r"[1-9]\d{0,2}(,\d{3})+", rn_text):   # 1,200: a thousand only where the reader reads it so
+                if decimal_commas:
+                    raise TidyError(f"row {i + 2}: n {rn!r} could be one (decimal comma) or a thousand; the table "
+                                    "writes decimal commas")
+                rn_text = rn_text.replace(",", "")
             n = Decimal(rn_text)
         except InvalidOperation:
             raise TidyError(f"row {i + 2}: {raw!r} or {rn!r} is not a number") from None

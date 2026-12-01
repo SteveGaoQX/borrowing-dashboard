@@ -326,7 +326,7 @@ def test_a_count_with_a_thousands_comma_gives_its_share():
     table, _ = tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
     assert table["events"].tolist() == ["300"]
     df = _read("study;n;pct\nT;1,200;25\n")                  # a semicolon file: one or a thousand, not read
-    with pytest.raises(tidy.TidyError, match="not a number"):
+    with pytest.raises(tidy.TidyError, match="could be one"):
         tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
 
 
@@ -336,3 +336,18 @@ def test_flip_accepts_decimal_zeros_and_ones():
     assert table["event"].tolist() == ["0", "1", "1"]
     with pytest.raises(tidy.TidyError, match="other than 0 and 1"):
         tidy.apply_plan(_read("id,c\n1,0.5\n2,1\n"), [step("flip_01", column="c")])
+
+
+def test_a_count_with_a_comma_beside_decimal_commas_is_not_guessed():
+    df = _read('study\tn\tpct\nT\t1,000\t50,00\n')
+    with pytest.raises(tidy.TidyError, match="could be one"):
+        tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+
+
+def test_flip_never_reads_a_thousands_comma_as_one():
+    df = _read('id,time,censored\n1,5.0,"1,000"\n2,6.0,0\n')
+    with pytest.raises(tidy.TidyError, match="other than 0 and 1"):
+        tidy.apply_plan(df, [step("flip_01", column="censored")])
+    df = _read("id;time;censored\n1;5,0;1,0\n2;6,0;0\n")        # a semicolon file: 1,0 is one
+    table, _ = tidy.apply_plan(df, [step("flip_01", column="censored")])
+    assert table["censored"].tolist() == ["0", "1"]
