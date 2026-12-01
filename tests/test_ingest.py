@@ -595,3 +595,9 @@ def test_a_quoted_header_name_after_a_space():
     text = 'id,study,source,arm,outcome, "score;a;b;c;d;e;f"\n1,T,current,treatment,1,2\n2,T,current,control,0,3\n3,H,historical,control,1,4\n'
     df = ingest.read_table(io.StringIO(text))
     assert df.attrs["sep"] == "," and list(df.columns)[-1] == "score;a;b;c;d;e;f"
+
+
+def test_an_inch_mark_after_a_comma_in_a_semicolon_header():
+    text = 'height, ";id;study;source;arm;outcome\n60;1;T;current;treatment;1\n61;2;T;current;control;0\n62;3;H;historical;control;1\n'
+    df = ingest.read_table(io.StringIO(text))
+    assert df.attrs["sep"] == ";" and len(df.columns) == 6

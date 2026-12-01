@@ -25,6 +25,8 @@ import difflib
 import io
 import json
 import math
+import csv
+import itertools
 import re
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -131,9 +133,7 @@ def read_table(source) -> pd.DataFrame:
     lead = 0
     while lead < len(lines) and not lines[lead].strip():
         lead += 1
-    bare = _header_outside_quotes("".join(lines[lead:]))        # separators inside quoted names do not count
-    counts = {",": bare.count(","), ";": bare.count(";"), "\t": bare.count("\t")}
-    sep = max(counts, key=lambda k: (counts[k], k == ","))        # a comma wins a tie; no separator at all: comma
+    sep = _pick_separator("".join(lines[lead:]))
     try:
         raw = pd.read_csv(io.StringIO("".join(lines[lead:])), header=None, dtype=str, keep_default_na=False,
                           skipinitialspace=True, skip_blank_lines=False, sep=sep)
@@ -178,29 +178,25 @@ def read_table(source) -> pd.DataFrame:
     return df
 
 
-def _header_outside_quotes(text: str) -> str:
-    """The header record's characters outside quotes; a quoted name may hold separators and line breaks."""
-    out, quoted, start, i = [], False, True, 0
-    while i < len(text):
-        ch = text[i]
-        if quoted:
-            if ch == '"':
-                if text[i + 1:i + 2] == '"':     # a doubled quote inside a quoted name
-                    i += 1
-                else:
-                    quoted = False
-        elif ch == '"' and start:                # a quote opens a quoted name only at the start of a field
-            quoted = True
-        elif ch in "\r\n":
-            break
-        else:
-            out.append(ch)
-            start = ch in ",;\t" or (start and ch == " ")       # spaces after a separator are skipped, as pandas does
-            i += 1
+def _pick_separator(text: str) -> str:
+    """The separator under which the file reads as a table: it splits the header, and the first rows (CSV quoting rules,
+    spaces after a separator skipped as pandas skips them) have as many values as the header has names; then the most
+    columns; a comma wins a tie. A separator inside a quoted name, or an inch mark inside an unquoted one, never decides."""
+    best, score = ",", None
+    for sep in (",", ";", "\t"):
+        try:
+            rows = [r for r in itertools.islice(csv.reader(io.StringIO(text), delimiter=sep, skipinitialspace=True), 51)
+                    if any(c.strip() for c in r)]
+        except csv.Error:
             continue
-        start = False
-        i += 1
-    return "".join(out)
+        if not rows:
+            continue
+        width, data = len(rows[0]), [len(r) for r in rows[1:]]
+        fit = sum(n == width for n in data) / len(data) if data else 1.0
+        key = (width > 1, fit, width, sep == ",")    # one column is a reading only when no separator splits the header
+        if score is None or key > score:
+            best, score = sep, key
+    return best
 
 
 UNNAMED = re.compile(r"unnamed: ?\d+")             # pandas' name for a nameless column: 'Unnamed: 0'

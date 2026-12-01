@@ -363,3 +363,9 @@ def test_a_spaced_percentage_with_a_decimal_comma_still_marks_the_table():
     df = _read("study\tn\tpct\nT\t2,000\t50,00\nU\t2,000\t50,00 %\n")
     with pytest.raises(tidy.TidyError, match="could be one"):
         tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+
+
+def test_labels_under_another_name_do_not_decide_the_number_format():
+    df = _read('trial,n,pct\n"1,01","1,000",50.00\nH,"1,000",50.00\n')
+    table, _ = tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+    assert table["events"].tolist() == ["500", "500"]
