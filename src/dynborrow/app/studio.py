@@ -47,7 +47,12 @@ from .views import QUANTITY_LABELS, _decimals, _style, means_fig, ps_hist_fig, r
 REGISTER = MethodRegister()
 DATASETS = {p.stem: p for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json"))}
 STUDIO_RUNS = RUNS_DIR / "studio"
+SHARED_MODE = os.environ.get("DYNBORROW_SHARED", "") == "1"
 PROVIDERS = {"codex": "Codex (ChatGPT subscription)", "claude_code": "Claude Code (Claude subscription)"}
+if SHARED_MODE:
+    from .shared_runtime import EFFORT, MODEL, launch_shared, make_shared_adapter
+    make_adapter = make_shared_adapter
+    PROVIDERS = {"codex": f"{MODEL} · {EFFORT} (host subscription)"}
 DEFAULT_PROVIDER = os.environ.get("DYNBORROW_PROVIDER", "codex")
 if DEFAULT_PROVIDER not in PROVIDERS:
     DEFAULT_PROVIDER = "codex"
@@ -64,7 +69,14 @@ class RunSession(WorkflowSession):
     """The compare-all route with no model: screen, the analyst's confirmation, engines, comparison table."""
 
     def __init__(self, dataset, register, **kw):
+        if SHARED_MODE:
+            kw["workers"] = 2
         super().__init__(dataset, None, register, **kw)
+
+    def _launch(self, operation, *, background=False, activity="Running engines"):
+        if SHARED_MODE:
+            return launch_shared(super()._launch, operation, background=background, activity=activity)
+        return super()._launch(operation, background=background, activity=activity)
 
     def _trace(self, stage=None):
         return AgentTrace("none", "no model", error=self.error)
@@ -904,8 +916,12 @@ def server(input, output, session):
     def _open_settings():
         ui.modal_show(ui.modal(
             ui.input_text("set_analyst", "Your name (recorded when you approve a run)", value=analyst()),
+            ui.p(f"Assistant: {MODEL} · {EFFORT}. Provided through Steve's subscription.") if SHARED_MODE else
             ui.input_select("set_provider", "Assistant model", PROVIDERS, selected=provider()),
-            ui.input_text("set_model", "Model name (optional)", value=model_name(), placeholder="the subscription's default"),
+            None if SHARED_MODE else ui.input_text("set_model", "Model name (optional)", value=model_name(), placeholder="the subscription's default"),
+            ui.p("Analyses run on Steve's Mac mini. Uploaded data and approved runs are saved in the shared workspace. "
+                 "The assistant receives summaries and settings, never patient-level rows. No OpenAI login is needed. "
+                 "Keep your invitation link within the research group.", style="font-size:.8rem;color:var(--muted)") if SHARED_MODE else
             ui.p("Where the data go: the engines run on this computer (methods marked 'cluster' send the dataset and plan to "
                  "your Rockfish account). Runs are saved under runs/studio/ in this folder. The assistant uses your own "
                  "subscription login; it reads summary numbers and settings, never patient-level rows. Everything except "
@@ -917,8 +933,9 @@ def server(input, output, session):
     @reactive.event(input.set_save)
     def _save_settings():
         analyst.set((input.set_analyst() or "").strip())
-        provider.set(input.set_provider())
-        model_name.set((input.set_model() or "").strip())
+        if not SHARED_MODE:
+            provider.set(input.set_provider())
+            model_name.set((input.set_model() or "").strip())
         ui.modal_remove()
 
     # -------------------------------------------------------------------------------- choices
