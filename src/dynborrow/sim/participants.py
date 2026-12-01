@@ -684,13 +684,16 @@ PSCL_SCENARIOS: dict[str, ParticipantScenario] = {
 # Demonstration examples (examples/datasets/demo3_*, demo4_*; scripts/make_examples.py): each shows one thing on the
 # results page. They are not part of PSCL_SCENARIOS, which the tests and the OC simulator iterate over.
 #   external_better: the external controls respond better than any covariate explains (drift +0.7 on the logit scale) and
-#     the treatment effect is real: pooling hides the effect, the methods that detect the conflict keep it.
+#     the treatment effect is real: pooling hides the effect; the methods that read the conflict (SAM, PS-SAM,
+#     test-then-pool) stay out and keep it. No method does better than no borrowing here.
 #   covariates_explain: the external controls respond better only because their covariates differ (strongly prognostic
-#     covariates shifted 0.4 SD, outcome model shared): the unadjusted methods see a conflict and do not borrow, the
-#     propensity-score methods adjust, borrow and gain the precision the small control arm lacks.
+#     covariates shifted 0.4 SD, outcome model shared). Unadjusted, SAM and test-then-pool read the raw gap as a conflict
+#     and stay out, NPP and full pooling are pulled towards the higher raw rate; the propensity-score methods adjust,
+#     borrow and gain the precision the small control arm lacks. The effect (+0.135) is sized so that the expected data
+#     show this: z about 1.7 without borrowing, above 2 with the adjusted external controls.
 DEMO_SCENARIOS: dict[str, ParticipantScenario] = {
     "external_better": ParticipantScenario(n_external=150, ext_shift=0.3, outcome_drift=0.7, gamma=0.9),
-    "covariates_explain": ParticipantScenario(n_external=150, b0=-2.05, beta=(1.2, 1.2, 0.9, 0.7), ext_shift=0.4),
+    "covariates_explain": ParticipantScenario(n_external=150, b0=-2.05, beta=(1.2, 1.2, 0.9, 0.7), gamma=0.9, ext_shift=0.4),
 }
 
 # Continuous counterpart (identity link): treatment effect 3 against a residual SD of 6 and a marginal SD near 7. The
