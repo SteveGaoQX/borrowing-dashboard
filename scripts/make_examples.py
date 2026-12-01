@@ -34,9 +34,10 @@ for d in (conc, conf):
     (out / f"{d['dataset_id']}.json").write_text(json.dumps(d, indent=1))
 print("wrote", sorted(p.name for p in out.glob("*.json")))
 
-# Demonstration examples: four data sets that each show one thing on the results page (threshold 0.975). The seeds were
-# chosen so that the drawn counts are typical of the scenario and the decisions show its point; tests/test_demo_examples.py
-# runs the engines and checks each point.
+# Demonstration examples: four data sets that each show one thing on the results page (threshold 0.975). Each is one
+# draw, chosen among the seeds whose decisions show the scenario's point as the one with counts closest to their
+# expected values (for demo 4 also with the adjusted control estimates close to the true control rate); a demo shows a
+# pattern, not how often it occurs. tests/test_demo_examples.py runs the engines and checks each point.
 #   demo 1  borrowing helps: external controls agree, the effect is real, the current control arm is small
 #   demo 2  external controls worse and no true effect: full pooling rejects (a false positive), the dynamic methods do not
 HIST3 = [{"study_id": "H1", "n": 100}, {"study_id": "H2", "n": 80}, {"study_id": "H3", "n": 120}]
@@ -52,11 +53,12 @@ for d in (demo1, demo2):
 # Participant-level scenarios for the PSCL covariate route (truth by quadrature; see dynborrow.sim.participants)
 from dynborrow.sim.participants import DEMO_SCENARIOS, PSCL_SCENARIOS, make_participant_dataset
 
-#   demo 3  external controls better than any covariate explains, real effect: full pooling hides it
+#   demo 3  external controls better than any covariate explains, real effect: full pooling hides it; SAM, PS-SAM and
+#           test-then-pool stay out and keep it (PSCL borrows its fixed amount and its effect shrinks)
 #   demo 4  the external controls differ only through their covariates: the propensity-score methods adjust and borrow
 make_participant_dataset("demo3_external_better", seed=1312, sc=DEMO_SCENARIOS["external_better"], out_dir=out, scenario="external_better",
                          title="Demo 3: external controls better")
-make_participant_dataset("demo4_covariates_explain", seed=1883, sc=DEMO_SCENARIOS["covariates_explain"], out_dir=out, scenario="covariates_explain",
+make_participant_dataset("demo4_covariates_explain", seed=887, sc=DEMO_SCENARIOS["covariates_explain"], out_dir=out, scenario="covariates_explain",
                          title="Demo 4: covariates explain the gap")
 print("wrote", sorted(p.name for p in out.glob("demo*")))
 
