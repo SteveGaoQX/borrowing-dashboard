@@ -195,7 +195,7 @@ def _header_outside_quotes(text: str) -> str:
             break
         else:
             out.append(ch)
-            start = ch in ",;\t"
+            start = ch in ",;\t" or (start and ch == " ")       # spaces after a separator are skipped, as pandas does
             i += 1
             continue
         start = False

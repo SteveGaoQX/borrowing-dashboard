@@ -589,3 +589,9 @@ def test_a_quote_inside_an_unquoted_header_name_is_part_of_the_name():
     text = 'id;study;source;arm;outcome;height (in")\n1;T;current;treatment;1;60\n2;T;current;control;0;61\n3;H;historical;control;1;62\n'
     df = ingest.read_table(io.StringIO(text))
     assert df.attrs["sep"] == ";" and len(df.columns) == 6
+
+
+def test_a_quoted_header_name_after_a_space():
+    text = 'id,study,source,arm,outcome, "score;a;b;c;d;e;f"\n1,T,current,treatment,1,2\n2,T,current,control,0,3\n3,H,historical,control,1,4\n'
+    df = ingest.read_table(io.StringIO(text))
+    assert df.attrs["sep"] == "," and list(df.columns)[-1] == "score;a;b;c;d;e;f"

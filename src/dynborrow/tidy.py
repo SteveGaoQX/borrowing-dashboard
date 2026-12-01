@@ -266,10 +266,11 @@ def _share_to_count(df, s):
     scale = s.get("scale")
     if scale not in (1, 100, 1.0, 100.0):
         raise TidyError("scale must be 100 (a percentage) or 1 (a proportion)")
-    numeric = [k for k in df.columns if k not in ingest.BASE + ("id",)                # as the reader: labels and ids
-               and df[k].str.strip().replace("", "0").str.fullmatch(r"[-+]?[\d.,]+%?|[-+]?\d*\.?\d+e[-+]?\d+").all()]
-    decimal_commas = df.attrs.get("sep") == ";" or any(              # never decide, nor columns with any text
-        (df[k].str.fullmatch(ingest._DEC) & ~df[k].str.fullmatch(ingest._TH)).any() for k in numeric)
+    # does the table write decimal commas? Any cell outside the template's label columns that reads as one (a share
+    # such as '50,00 %' included) says yes; when unsure, a count with a comma is refused rather than read as a thousand
+    cells = [df[k].str.strip().str.rstrip("%").str.strip() for k in df.columns if k not in ingest.BASE + ("id",)]
+    decimal_commas = df.attrs.get("sep") == ";" or any(
+        (v.str.fullmatch(ingest._DEC) & ~v.str.fullmatch(ingest._TH)).any() for v in cells)
     if float(scale) == 1 and df[c].str.contains("%", regex=False).any():
         raise TidyError(f"column {c!r} has % signs, so it is a percentage: scale must be 100")
     counts = []

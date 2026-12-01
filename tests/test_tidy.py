@@ -354,6 +354,12 @@ def test_flip_never_reads_a_thousands_comma_as_one():
 
 
 def test_labels_do_not_decide_the_number_format():
-    df = _read('study,n,pct\n"1,01","1,000",50.00\n')
+    df = _read('study,n,pct\n"1,01","1,000",50.00\n')               # the study label is a label, not a number
     table, _ = tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
     assert table["events"].tolist() == ["500"]
+
+
+def test_a_spaced_percentage_with_a_decimal_comma_still_marks_the_table():
+    df = _read("study\tn\tpct\nT\t2,000\t50,00\nU\t2,000\t50,00 %\n")
+    with pytest.raises(tidy.TidyError, match="could be one"):
+        tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
