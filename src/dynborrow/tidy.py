@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import io
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
 from typing import Any
 
 import pandas as pd
@@ -145,6 +145,7 @@ def apply_plan(df: pd.DataFrame, steps: list[dict]) -> tuple[pd.DataFrame, list[
         raise TidyError("The plan has no steps.")
     if len(steps) > MAX_STEPS:
         raise TidyError(f"The plan has {len(steps)} steps; at most {MAX_STEPS}.")
+    attrs = {k: df.attrs[k] for k in ("sep", "decimal_comma") if k in df.attrs}   # the upload's separator
     out = df.copy().reset_index(drop=True).astype(str)
     out.columns = [str(c) for c in out.columns]
     changes: list[str] = []
@@ -152,11 +153,12 @@ def apply_plan(df: pd.DataFrame, steps: list[dict]) -> tuple[pd.DataFrame, list[
         if not isinstance(step, dict) or step.get("op") not in OPS:
             raise TidyError(f"Step {k}: not an allowed step.")
         try:
+            out.attrs = attrs
             out, line = _STEPS[step["op"]](out, step)
         except TidyError as e:
             raise TidyError(f"Step {k} ({step['op']}): {e}") from None
         changes.append(line)
-    out.attrs = {k: df.attrs[k] for k in ("sep", "decimal_comma") if k in df.attrs}   # the upload's separator
+    out.attrs = attrs
     return out, changes
 
 
@@ -238,11 +240,18 @@ def _drop_rows(df, s):
 def _flip_01(df, s):
     c = _col(df, s.get("column"))
     col = df[c].str.strip()
-    bad = sorted(set(col) - {"0", "1"})
+    def bit(v):              # 0, 1, 0.0, 1.0, 1e0 ...: the reader's 0/1; anything else is refused
+        try:
+            d = Decimal(v.replace(",", "."))
+        except InvalidOperation:
+            return None
+        return int(d) if d in (0, 1) else None
+    bits = col.map(bit)
+    bad = sorted(set(col[bits.isna()]))
     if bad:
         raise TidyError(f"column {c!r} has values other than 0 and 1 ({', '.join(map(repr, bad[:5]))})")
     df = df.copy()
-    df[c] = col.map({"0": "1", "1": "0"})
+    df[c] = bits.map({0: "1", 1: "0"})
     return df, f"Column {c!r}: 0 and 1 swapped."
 
 
@@ -269,21 +278,24 @@ def _share_to_count(df, s):
             continue
         try:
             share = Decimal(raw.strip().rstrip("%").strip().replace(",", "."))
-            n = Decimal(rn.strip())
+            rn_text = rn.strip()
+            if df.attrs.get("sep") != ";" and re.fullmatch(r"[1-9]\d{0,2}(,\d{3})+", rn_text):   # 1,200: as the reader
+                rn_text = rn_text.replace(",", "")                                             # reads a count
+            n = Decimal(rn_text)
         except InvalidOperation:
             raise TidyError(f"row {i + 2}: {raw!r} or {rn!r} is not a number") from None
         if n <= 0 or n != n.to_integral_value() or share < 0 or share > Decimal(scale):
             raise TidyError(f"row {i + 2}: {raw!r} of n {rn!r} is not a share of a whole number of patients")
         exact = share * n / Decimal(scale)
         bound = n * Decimal(5) * Decimal(10) ** (_last_place(share) - 1) / Decimal(scale)   # the share's own rounding
-        lo, hi = exact - bound, exact + bound
-        whole = [k for k in range(max(0, int(lo) - 1), int(hi) + 2) if lo <= k <= hi and k <= n]
-        if len(whole) > 1:
-            raise TidyError(f"row {i + 2}: {raw!r} of {rn} could be {whole[0]} to {whole[-1]} patients (the share is "
+        first = max(0, int((exact - bound).to_integral_value(rounding=ROUND_CEILING)))     # the whole counts within
+        last = min(int(n), int((exact + bound).to_integral_value(rounding=ROUND_FLOOR)))   # the share's rounding
+        if last > first:
+            raise TidyError(f"row {i + 2}: {raw!r} of {rn} could be {first} to {last} patients (the share is "
                             "rounded); give the count itself")
-        if not whole:
+        if last < first:
             raise TidyError(f"row {i + 2}: {raw!r} of {rn} is {float(exact):.3f} patients, not a whole number")
-        counts.append(str(whole[0]))
+        counts.append(str(first))
     df = df.copy()
     df[to] = counts
     unit = "percentage" if float(scale) == 100 else "proportion"

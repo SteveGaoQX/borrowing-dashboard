@@ -132,7 +132,8 @@ def read_table(source) -> pd.DataFrame:
     while lead < len(lines) and not lines[lead].strip():
         lead += 1
     head = lines[lead] if lead < len(lines) else ""
-    counts = {",": head.count(","), ";": head.count(";"), "\t": head.count("\t")}
+    bare = re.sub(r'"[^"]*"', "", head)                        # separators inside quoted names do not count
+    counts = {",": bare.count(","), ";": bare.count(";"), "\t": bare.count("\t")}
     sep = max(counts, key=lambda k: (counts[k], k == ","))        # a comma wins a tie; no separator at all: comma
     try:
         raw = pd.read_csv(io.StringIO("".join(lines[lead:])), header=None, dtype=str, keep_default_na=False,

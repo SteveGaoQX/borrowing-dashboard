@@ -313,3 +313,26 @@ def test_wide_to_long_round_trip_keeps_the_separator(sep):
     assert sep in tidy.to_csv_text(table).splitlines()[0]
     t = _load(table, endpoint="continuous").dataset["current"]["treatment"]
     assert t["mean"] == (0.5 if sep == ";" else 10.5)
+
+
+def test_huge_counts_are_judged_from_the_bounds_not_by_listing_them():
+    df = _read("study,n,pct\nT,1000000000000,50\n")
+    with pytest.raises(tidy.TidyError, match="could be 495000000000 to 505000000000"):
+        tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+
+
+def test_a_count_with_a_thousands_comma_gives_its_share():
+    df = _read('study\tn\tpct\nT\t"1,200"\t25.00\n')
+    table, _ = tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+    assert table["events"].tolist() == ["300"]
+    df = _read("study;n;pct\nT;1,200;25\n")                  # a semicolon file: one or a thousand, not read
+    with pytest.raises(tidy.TidyError, match="not a number"):
+        tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+
+
+def test_flip_accepts_decimal_zeros_and_ones():
+    df = _read("id,study,source,arm,time,censored\n1,T,current,treatment,5,1.0\n2,T,current,control,6,0.0\n3,H,historical,control,7,0\n")
+    table, _ = tidy.apply_plan(df, [step("flip_01", column="censored"), step("rename", column="censored", to="event")])
+    assert table["event"].tolist() == ["0", "1", "1"]
+    with pytest.raises(tidy.TidyError, match="other than 0 and 1"):
+        tidy.apply_plan(_read("id,c\n1,0.5\n2,1\n"), [step("flip_01", column="c")])

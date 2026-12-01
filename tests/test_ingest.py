@@ -571,3 +571,9 @@ def test_an_event_column_and_a_censoring_column_together_are_refused(cols):
             "3,H,historical,control,7,1,1\n")
     msg = _msg(text, endpoint="survival", time_unit="months")
     assert f"Columns {ev!r} and {ce!r} both say whether the event happened" in msg
+
+
+def test_separators_inside_quoted_names_do_not_decide_the_separator():
+    text = 'id,study,source,arm,outcome,"score;a;b;c;d;e;f"\n1,T,current,treatment,1,2\n2,T,current,control,0,3\n3,H,historical,control,1,4\n'
+    df = ingest.read_table(io.StringIO(text))
+    assert list(df.columns)[-1] == "score;a;b;c;d;e;f" and df.attrs["sep"] == ","
