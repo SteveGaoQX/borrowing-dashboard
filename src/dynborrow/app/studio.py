@@ -743,7 +743,9 @@ def server(input, output, session):
     def _open_upload():
         upload_msg.set(None)
         ui.modal_show(ui.modal(
-            ui.p("One CSV file in the template layout. Column names are fixed; their order is free.", style="font-size:.88rem"),
+            ui.p("One CSV file in the template layout; the column order is free. Common other names are read too (for example "
+                 "responders, group, total; external, placebo, trt), as are semicolon or tab separated files. Every such "
+                 "reading is listed when the table loads.", style="font-size:.88rem"),
             ui.layout_columns(
                 ui.input_select("up_endpoint", "Endpoint", {"binary": "Binary (responder yes / no)", "continuous": "Continuous",
                                                             "survival": "Time to event"}),
@@ -792,8 +794,11 @@ def server(input, output, session):
         ACTIVE.update(conv=conv, file=file_name, answer=answer)
         dir_src.set(source)
         ui.modal_remove()
-        if warnings:
-            ui.notification_show("Loaded with notes: " + "; ".join(warnings[:3]), duration=10)
+        if warnings:      # every reading of another name, separator or number format is shown, not just the first few
+            ui.notification_show(ui.div(ui.tags.b("Loaded. How the table was read:"),
+                                        ui.tags.ul(*[ui.tags.li(w) for w in warnings[:12]]),
+                                        ui.span(f"and {len(warnings) - 12} more") if len(warnings) > 12 else None),
+                                 duration=20)
         return True
 
     @reactive.effect

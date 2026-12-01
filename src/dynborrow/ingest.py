@@ -8,8 +8,11 @@ Two layouts, told apart by their columns:
   number) or ``time`` and ``event`` (survival, 1 = event, 0 = censored). Every other column is a covariate: numeric, with
   categories coded as 0/1 indicators.
 
-``source`` is ``current`` or ``historical``; ``arm`` is ``treatment`` or ``control``. Column names are fixed (case and
-surrounding spaces are ignored); their order is free. The endpoint type, the outcome's name and direction, whether the trial
+``source`` is ``current`` or ``historical``; ``arm`` is ``treatment`` or ``control``. Column names are the template's
+(case, surrounding spaces and the separators space, hyphen and dot are ignored); their order is free. A few common other
+names for the fixed columns and labels are recognised (``COLUMN_SYNONYMS``, ``LABEL_SYNONYMS``: unambiguous ones only,
+never a covariate), semicolon- or tab-separated files are read (a semicolon file with decimal commas too), and every such
+reading is reported back as a note. The endpoint type, the outcome's name and direction, whether the trial
 is randomized and, for survival, the time unit and the interval cut points come from the upload form, not from the table.
 Every problem is reported with its spreadsheet row (the header is row 1) and column. The converted dataset then goes
 through ``check_dataset`` like every other dataset; nothing here is a statistical computation beyond counts, means, standard
@@ -43,6 +46,36 @@ PATIENT_LAYOUT = {"binary": ("id", "outcome"), "continuous": ("id", "outcome"), 
 KNOWN = set(BASE) | {"id", "n", "events", "mean", "sd", "outcome", "time", "event"}
 PER_COLUMN = 5          # problems listed per column before "and k more"
 INTERVALS = 6           # automatic survival cut points: this many intervals
+
+# Other names recognised for the fixed columns (Steve 2026-12-01: users should not have to rename the usual ones). Matched
+# after lower-casing and turning spaces, hyphens and dots into "_"; only the columns the table's layout needs are looked up,
+# so a covariate is never renamed, and two columns that could both be the same one are reported, not guessed.
+COLUMN_SYNONYMS = {
+    "study": ("trial", "study_id", "studyid", "study_name", "trial_id", "trial_name"),
+    "source": ("data_source", "source_type", "origin"),
+    "arm": ("group", "treatment_group", "treatment_arm", "arm_name", "trt_group", "trtgrp"),
+    "id": ("patient_id", "subject_id", "subject", "usubjid", "subjid", "patient", "pid", "participant_id", "participant"),
+    "n": ("total", "n_total", "n_patients", "patients", "sample_size", "num_patients", "number_of_patients"),
+    "events": ("responders", "n_responders", "responses", "n_responses", "successes", "n_events", "number_of_events"),
+    "mean": ("avg", "average", "mean_value"),
+    "sd": ("std", "stdev", "std_dev", "standard_deviation"),
+    "outcome": ("y", "response", "responder"),
+    "time": ("survival_time", "time_to_event", "followup", "follow_up", "futime", "os_time", "pfs_time", "tte"),
+    "event": ("status", "event_status", "death", "died", "dead", "event_flag"),
+}
+# Other words for the two labels (whole cell, lower-cased; spaces, hyphens and underscores alike).
+LABEL_SYNONYMS = {
+    "source": {"current": ("current", "concurrent", "trial", "rct", "current_trial", "new"),
+               "historical": ("historical", "historic", "history", "hist", "external", "ext", "external_control",
+                              "external_controls", "rwd", "real_world", "prior", "past")},
+    "arm": {"treatment": ("treatment", "treated", "trt", "active", "experimental", "exp", "intervention", "investigational", "drug"),
+            "control": ("control", "ctrl", "ctl", "placebo", "pbo", "soc", "standard_of_care", "usual_care", "comparator",
+                        "vehicle", "sham")},
+}
+CENSOR_NAMES = ("censor", "censored", "cens", "censoring", "is_censored", "censor_flag")   # 1 = censored: the other way round
+SHARE_WORDS = re.compile(r"(^|_)(pct|percent|percentage|rate|proportion|prop|ratio)($|_)|%")
+ARM_WORDS = {"treatment": re.compile(r"(^|_)(trt|treat|treatment|treated|active|exp|experimental|drug)($|_)"),
+             "control": re.compile(r"(^|_)(ctrl|ctl|control|placebo|pbo|soc)($|_)")}
 
 # The templates are the bundled examples written in the template layout, so a downloaded template uploads as it is.
 TEMPLATE_SOURCES = {
@@ -98,9 +131,12 @@ def read_table(source) -> pd.DataFrame:
     lead = 0
     while lead < len(lines) and not lines[lead].strip():
         lead += 1
+    head = lines[lead] if lead < len(lines) else ""
+    counts = {",": head.count(","), ";": head.count(";"), "\t": head.count("\t")}
+    sep = max(counts, key=lambda k: (counts[k], k == ","))        # a comma wins a tie; no separator at all: comma
     try:
         raw = pd.read_csv(io.StringIO("".join(lines[lead:])), header=None, dtype=str, keep_default_na=False,
-                          skipinitialspace=True, skip_blank_lines=False)
+                          skipinitialspace=True, skip_blank_lines=False, sep=sep)
     except pd.errors.ParserError as exc:
         m = re.search(r"Expected (\d+) fields in line (\d+), saw (\d+)", str(exc))
         if m:
@@ -127,6 +163,9 @@ def read_table(source) -> pd.DataFrame:
     rows = [lead + int(i) + 1 for i in df.index]
     df = df.reset_index(drop=True)
     df.attrs["rows"] = rows
+    df.attrs["decimal_comma"] = sep == ";"
+    df.attrs["read_notes"] = ({";": ["Columns separated by semicolons; a decimal comma is read as a decimal point."],
+                               "\t": ["Columns separated by tabs."]}.get(sep, []))
     return df
 
 
@@ -135,8 +174,84 @@ def layout_of(df: pd.DataFrame) -> str:
         return "patient"
     if "n" in df.columns:
         return "arm"
+    keys = [_key(c) for c in df.columns]
+    if all(any(w.search(k) for k in keys) for w in ARM_WORDS.values()):
+        raise TableError([("The table seems to have the treatment and control arms side by side in one row per study "
+                           f"(columns {', '.join(map(repr, df.columns))}). The template has one row per arm: columns study, "
+                           "source, arm, n and events (or mean and sd). Rearrange it like the template, or let the assistant "
+                           "tidy it.")])
     raise TableError([("The table needs either an id column (one row per patient) or an n column (one row per arm, "
                        "summary counts). Download the template to see both layouts.")])
+
+
+def _key(name) -> str:
+    """A column name or a label as matched against the recognised names: lower case, spaces, hyphens and dots as '_'."""
+    return re.sub(r"[\s.\-_]+", "_", str(name).strip().lower()).strip("_")
+
+
+def recognise_columns(df: pd.DataFrame, endpoint: str) -> tuple[pd.DataFrame, list[str]]:
+    """Rename the usual other names of the columns this table's layout needs to the template's names (COLUMN_SYNONYMS).
+    The layout is read first (an id column or one of its other names: one row per patient; else n or one of its): only
+    the columns that layout needs are looked up, so a covariate keeps its name. Returns the table and one note per
+    renamed column; two columns that could both be the same one are an error, never a guess."""
+    cols = list(df.columns)
+    keys = {c: _key(c) for c in cols}
+    def candidates(target):
+        return [c for c in cols if keys[c] == target or keys[c] in COLUMN_SYNONYMS.get(target, ())]
+    if "id" in cols or (candidates("id") and "n" not in cols):
+        layout = "patient"
+    elif "n" in cols or candidates("n"):
+        layout = "arm"
+    else:
+        return df, []
+    if endpoint not in ENDPOINTS or (endpoint == "survival" and layout == "arm"):
+        return df, []
+    needed = BASE + (PATIENT_LAYOUT[endpoint] if layout == "patient" else ARM_LAYOUT[endpoint])
+    rename, notes, problems, used = {}, [], [], set()
+    for target in needed:
+        if target in cols:
+            used.add(target)
+    for target in needed:
+        if target in cols:
+            continue
+        found = [c for c in candidates(target) if c not in used]
+        if len(found) == 1:
+            rename[found[0]] = target
+            used.add(found[0])
+            notes.append(f"Column {found[0]!r} read as {target}.")
+        elif len(found) > 1:
+            problems.append(f"Columns {' and '.join(map(repr, found))} could each be the {target} column; rename the one "
+                            f"that is to {target!r}.")
+    if endpoint == "survival" and "event" not in cols and "event" not in rename.values():
+        cens = [c for c in cols if keys[c] in CENSOR_NAMES]
+        if cens:
+            problems.append(f"Column {cens[0]!r} looks like a censoring indicator (1 = censored). The table needs event: "
+                            "1 = event, 0 = censored, the other way round. Turn its 0s and 1s round and name it 'event'.")
+    if problems:
+        raise TableError(problems)
+    return (df.rename(columns=rename) if rename else df), notes
+
+
+def _numeric_text(df: pd.DataFrame, columns: list[str], decimal_comma: bool, p: "_Problems") -> list[str]:
+    """Numbers written with separators: a decimal comma in a semicolon file ('0,5'), thousands commas in a comma file
+    ('1,200'). A thousands dot in a semicolon file ('1.000') could be one or a thousand, so it is reported, not read."""
+    notes = []
+    for c in columns:
+        col = df[c]
+        if decimal_comma:
+            amb = col.str.fullmatch(r"[-+]?\d{1,3}(\.\d{3})+")
+            for i in col.index[amb]:
+                p.cell(i, c, f"{col[i]!r} could be a decimal or a number with a thousands dot; write it without the dot "
+                             "(1000) or with a decimal comma (1,000)")
+            dec = col.str.fullmatch(r"[-+]?\d*,\d+")
+            if dec.any():
+                df.loc[dec, c] = col[dec].str.replace(",", ".", regex=False)
+        else:
+            th = col.str.fullmatch(r"[-+]?\d{1,3}(,\d{3})+(\.\d+)?")
+            if th.any():
+                df.loc[th, c] = col[th].str.replace(",", "", regex=False)
+                notes.append(f"Column {c}: thousands separators removed ({col[th].iloc[0]!r} read as {df.loc[th, c].iloc[0]}).")
+    return notes
 
 
 def parse_breaks(text: str | None) -> list[float] | None:
@@ -192,22 +307,35 @@ def _require(df: pd.DataFrame, needed: tuple[str, ...], layout: str, endpoint: s
     if not missing:
         return
     problems = [f"Missing column(s) for a {endpoint} endpoint, one row per {layout}: {', '.join(missing)}."]
+    shares = [x for x in df.columns if SHARE_WORDS.search(_key(x))]
+    if "events" in missing and shares:
+        problems.append(f"Column {shares[0]!r} looks like a percentage or a rate; the table needs events, the number of "
+                        "patients with the event (a count, not a share). The assistant can work it out from n.")
     for c in missing:
-        close = difflib.get_close_matches(c, [x for x in df.columns if x not in needed], n=1, cutoff=0.6)
+        close = difflib.get_close_matches(c, [x for x in df.columns if x not in needed and x not in shares], n=1, cutoff=0.6)
         if close:
             problems.append(f"Column {close[0]!r} looks like {c!r}; rename it to {c!r}.")
     raise TableError(problems)
 
 
-def _labels(df: pd.DataFrame, p: _Problems) -> None:
+def _labels(df: pd.DataFrame, p: _Problems) -> list[str]:
+    """source and arm labels: the template's words or a recognised other word (LABEL_SYNONYMS); one note per word read."""
+    notes = []
     for column, allowed in (("source", SOURCES), ("arm", ARMS)):
-        df[column] = df[column].str.lower()
+        lookup = {_key(w): label for label, words in LABEL_SYNONYMS[column].items() for w in words}
+        raw = df[column].copy()
+        read = raw.map(lambda v: lookup.get(_key(v), str(v).lower()))
+        df[column] = read
+        for (before, after), k in (pd.DataFrame({"b": raw, "a": read})[raw.str.lower() != read]
+                                   .value_counts(["b", "a"], sort=False).items()):
+            notes.append(f"In column {column}, {before!r} read as {after} ({k} row{'s' if k > 1 else ''}).")
         for i, v in df[column].items():
             if v not in allowed:
-                p.cell(i, column, f"{v!r} is not one of {', '.join(allowed)}")
+                p.cell(i, column, f"{raw[i]!r} is not one of {', '.join(allowed)}")
     for i, v in df["study"].items():
         if not v:
             p.cell(i, "study", "empty; every row needs a study label")
+    return notes
 
 
 def _numbers(df: pd.DataFrame, column: str, p: _Problems, *, integer=False, minimum=None, strict=False,
@@ -277,7 +405,11 @@ def dataset_from_table(df: pd.DataFrame, *, endpoint: str, name: str, direction:
     rows = df.attrs.get("rows")
     if rows is not None and len(rows) != len(df):
         rows = None
+    decimal_comma = bool(df.attrs.get("decimal_comma"))
+    notes = list(df.attrs.get("read_notes") or [])
     df = df.copy().reset_index(drop=True)
+    df, renamed = recognise_columns(df, endpoint)
+    notes += renamed
     layout = layout_of(df)
     if endpoint == "survival" and layout == "arm":
         raise TableError(["Survival data need one row per patient: columns id, study, source, arm, time, event."])
@@ -298,10 +430,14 @@ def dataset_from_table(df: pd.DataFrame, *, endpoint: str, name: str, direction:
           "provenance": {"source": "user_upload", "created_at": dt.date.today().isoformat(),
                          "notes": f"converted from the upload template{f' file {filename}' if filename else ''}"}}
     p = _Problems(rows)
-    _labels(df, p)
-    if layout == "arm":
-        return _from_arms(df, ds, p, endpoint, definitions_match)
-    return _from_patients(df, ds, p, endpoint, definitions_match, time_unit, time_breaks)
+    notes += _labels(df, p)
+    notes += _numeric_text(df, [c for c in df.columns if c not in BASE + ("id",)], decimal_comma, p)
+    conv = (_from_arms(df, ds, p, endpoint, definitions_match) if layout == "arm" else
+            _from_patients(df, ds, p, endpoint, definitions_match, time_unit, time_breaks))
+    if notes:
+        conv.warnings[:0] = notes
+        conv.dataset["provenance"]["notes"] += "; read as: " + " ".join(notes)
+    return conv
 
 
 def _from_arms(df, ds, p: _Problems, endpoint: str, definitions_match: bool) -> Converted:
