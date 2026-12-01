@@ -246,9 +246,9 @@ def _flip_01(df, s):
     return df, f"Column {c!r}: 0 and 1 swapped."
 
 
-def _decimals(text: str) -> int:
-    t = text.strip().rstrip("%").replace(",", ".")
-    return len(t.split(".")[1]) if "." in t else 0
+def _last_place(share: Decimal) -> int:
+    """The power of ten of the share's last written digit: '40.5' -1, '50' 0, '1e1' 1 (written to the tens)."""
+    return share.as_tuple().exponent
 
 
 def _share_to_count(df, s):
@@ -275,7 +275,7 @@ def _share_to_count(df, s):
         if n <= 0 or n != n.to_integral_value() or share < 0 or share > Decimal(scale):
             raise TidyError(f"row {i + 2}: {raw!r} of n {rn!r} is not a share of a whole number of patients")
         exact = share * n / Decimal(scale)
-        bound = n * Decimal(5) / Decimal(10) ** (_decimals(raw) + 1) / Decimal(scale)   # the share's own rounding
+        bound = n * Decimal(5) * Decimal(10) ** (_last_place(share) - 1) / Decimal(scale)   # the share's own rounding
         lo, hi = exact - bound, exact + bound
         whole = [k for k in range(max(0, int(lo) - 1), int(hi) + 2) if lo <= k <= hi and k <= n]
         if len(whole) > 1:

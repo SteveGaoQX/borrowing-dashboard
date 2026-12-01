@@ -418,6 +418,9 @@ def test_quoted_fields_with_commas_and_quotes_inside():
             '"Jones, 2015",historical,control,100,30\n')
     ds, _ = _text(text)
     assert ds["current"]["treatment"]["n"] == 60 and ds["historical"][0]["n"] == 100
+    df = ingest.read_table(io.StringIO(text))
+    assert df["study"].tolist() == ['Smith, 2019 "A"', 'Smith, 2019 "A"', "Jones, 2015"]
+    assert [h["study_id"] for h in ds["historical"]] == ["Jones, 2015"] or ds["historical"][0].get("label") == "Jones, 2015"
 
 
 def test_trailing_blank_whitespace_and_comma_only_rows_are_ignored_but_a_half_row_is_reported():
@@ -477,6 +480,20 @@ def test_a_nameless_row_number_column_is_left_out_with_a_note(first, start):
     text = "\n".join([f"{first},{lines[0]}"] + [f"{start + i},{ln}" for i, ln in enumerate(lines[1:])]) + "\n"
     ds, notes = _text(text)
     assert any("row numbers" in n for n in notes)
+    pl = pd.read_csv(io.StringIO(ingest.read_table(io.StringIO(text)).to_csv(index=False)), dtype=str)
+    assert list(pl.columns) == ["id", "study", "source", "arm", "outcome", "age"]     # age kept, nothing shifted
+
+
+@pytest.mark.parametrize("first,values", [("", ("01", "02", "03")), ("unnamed1", ("1", "2", "3")), ("", ("2", "3", "4")),
+                                          ("x", ("1", "2", "3"))])
+def test_codes_and_named_columns_are_not_taken_for_row_numbers(first, values):
+    lines = PAT.strip().split("\n")
+    text = "\n".join([f"{first},{lines[0]}"] + [f"{v},{ln}" for v, ln in zip(values, lines[1:])]) + "\n"
+    if first:                                            # a named column stays: a covariate of the patient table
+        df = ingest.read_table(io.StringIO(text))
+        assert first in df.columns and df[first].tolist() == list(values)
+    else:
+        assert "has no name" in _msg(text)
 
 
 def test_a_nameless_column_that_is_not_row_numbers_is_refused():
@@ -494,8 +511,28 @@ def test_tab_file_with_decimal_commas_reads_every_comma_as_a_decimal():
     ds, notes = _text(CONT.format(a="0,125", b="1,250", n="1200"), endpoint="continuous")
     t = ds["current"]["treatment"]
     assert (t["mean"], t["sd"]) == (0.125, 1.25) and any("decimal commas read as decimal points" in n for n in notes)
-    assert "row 4, column n: '1.200' must be a whole number" in _msg(CONT.format(a="0,125", b="1,250", n="1,200"),
-                                                                     endpoint="continuous")
+    assert "row 4, column n: '1,200' could be one (decimal comma) or a thousand" in _msg(
+        CONT.format(a="0,125", b="1,250", n="1,200"), endpoint="continuous")
+
+
+def test_a_comma_file_does_not_settle_an_undecided_measurement():
+    text = 'study,source,arm,n,mean,sd\nT,current,treatment,20,"1,250",2\nT,current,control,20,8,2\nH,historical,control,20,7,2\n'
+    assert "'1,250' could be 1250 (thousands comma) or 1.250 (decimal comma)" in _msg(text, endpoint="continuous")
+    ds, _ = _text(text.replace("T,current,control,20,8,2", "T,current,control,20,8.5,2"), endpoint="continuous")
+    assert ds["current"]["treatment"]["mean"] == 1250                     # a decimal point elsewhere settles it
+
+
+def test_counts_with_a_comma_in_a_file_of_decimal_commas_are_refused():
+    text = ("study\tsource\tarm\tn\tmean\tsd\nT\tcurrent\ttreatment\t1,000\t0,125\t2\nT\tcurrent\tcontrol\t2,000\t0,100\t2\n"
+            "H\thistorical\tcontrol\t3,000\t0,150\t2\n")
+    msg = _msg(text, endpoint="continuous")
+    for r, v in ((2, "1,000"), (3, "2,000"), (4, "3,000")):
+        assert f"row {r}, column n: '{v}' could be one (decimal comma) or a thousand" in msg
+
+
+def test_a_covariate_called_n_in_a_patient_table_is_a_measurement():
+    text = "id\tstudy\tsource\tarm\toutcome\tn\n1\tT\tcurrent\ttreatment\t1\t1,250\n2\tT\tcurrent\tcontrol\t0\t2\n3\tH\thistorical\tcontrol\t1\t3\n"
+    assert "'1,250' could be 1250 (thousands comma) or 1.250 (decimal comma)" in _msg(text)
 
 
 def test_tab_file_decides_commas_from_its_cells():

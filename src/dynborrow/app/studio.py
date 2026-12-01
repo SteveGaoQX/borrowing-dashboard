@@ -1000,10 +1000,10 @@ def server(input, output, session):
         if not st["name"]:
             upload_msg.set({"head": "Name the outcome first.", "items": []})
             return
-        if st["endpoint"] != prop["endpoint"]:
-            upload_msg.set({"head": "The endpoint type changed since the proposal; ask the assistant again for this "
-                                    "endpoint.", "items": TIDY.get("problems") or [], "tidy_offer": True})
-            TIDY["proposal"] = None
+        if st["endpoint"] != prop["endpoint"]:     # the proposal was made for the other endpoint: start from the file
+            upload_msg.set({"head": "The endpoint type changed since the proposal, so it no longer applies. Press "
+                                    "'Use this table' to check the file again for this endpoint.", "items": []})
+            TIDY.update(proposal=None, gen=TIDY["gen"] + 1)
             return
         TIDY["approved"] = prop
         _check_and_load(tidy.reread(prop["table"]), prop["file"], st, tidied=prop["changes"])
@@ -1011,11 +1011,12 @@ def server(input, output, session):
     @reactive.effect
     @reactive.event(input.up_file)
     def _new_file():
-        with lock:                       # an answer still coming for the earlier file is dropped
-            if UPL.get("kind") == "tidy" and (UPL.get("busy") or UPL.get("tidy_result") is not None):
+        with lock:                       # an answer still coming for the earlier file (tidy or direction) is dropped
+            pending = UPL.get("busy") or UPL.get("tidy_result") is not None or UPL.get("result") is not None
+            if pending:
                 UPL["token"] += 1
-                UPL.update(busy=False, tidy_result=None)
-        if TIDY.get("df") is not None or TIDY.get("approved"):
+                UPL.update(busy=False, tidy_result=None, result=None, conv=None)
+        if pending or TIDY.get("df") is not None or TIDY.get("approved"):
             upload_msg.set(None)         # the message was about the earlier file
         TIDY.update(df=None, proposal=None, approved=None, gen=TIDY["gen"] + 1)
 

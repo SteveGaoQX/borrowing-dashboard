@@ -245,7 +245,7 @@ def test_percent_signs_need_scale_100():
 
 
 @pytest.mark.parametrize("pct,n,want", [("50", "100", "50"), ("30%", "100", "30"), ("0", "100", "0"), ("100", "100", "100"),
-                                        ("1e1", "100", "10"), ("33.3", "30", "10"), ("50", "2", "1")])
+                                        ("1.0e1", "100", "10"), ("33.3", "30", "10"), ("50", "2", "1")])
 def test_whole_percentages_with_one_possible_count(pct, n, want):
     df = _read(f"study,n,pct\nT,{n},{pct}\n")
     table, _ = tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
@@ -295,3 +295,21 @@ def test_yes_no_mapped_by_an_approved_step_is_listed():
                                                mapping=[{"from": "yes", "to": "1"}, {"from": "no", "to": "0"}])])
     assert "'yes' → 1, 'no' → 0 (3 cells)" in changes[0]
     assert _load(table).dataset["current"]["treatment"]["x"] == 1
+
+
+def test_a_share_in_scientific_notation_keeps_its_written_precision():
+    df = _read("study,n,pct\nT,100,1e1\n")              # one significant digit: 5% to 15%
+    with pytest.raises(tidy.TidyError, match="could be 5 to 15"):
+        tidy.apply_plan(df, [step("share_to_count", column="pct", n_column="n", to="events", scale=100)])
+
+
+@pytest.mark.parametrize("sep", [";", "\t"])
+def test_wide_to_long_round_trip_keeps_the_separator(sep):
+    text = ("study,source,n_t,mean_t,sd_t,n_c,mean_c,sd_c\nT,current,20,{a},2,20,8,1\nH,historical,,,,20,7,1\n"
+            .replace(",", sep).format(a="0,5" if sep == ";" else "10.5"))
+    plan = [step("wide_to_long", columns=["study", "source"],
+                 arms=[arm("treatment", "n_t", mean="mean_t", sd="sd_t"), arm("control", "n_c", mean="mean_c", sd="sd_c")])]
+    table, _ = tidy.apply_plan(_read(text), plan)
+    assert sep in tidy.to_csv_text(table).splitlines()[0]
+    t = _load(table, endpoint="continuous").dataset["current"]["treatment"]
+    assert t["mean"] == (0.5 if sep == ";" else 10.5)

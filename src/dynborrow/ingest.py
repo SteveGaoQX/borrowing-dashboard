@@ -178,15 +178,17 @@ def read_table(source) -> pd.DataFrame:
     return df
 
 
-UNNAMED = re.compile(r"unnamed:?\s*\d+")
+UNNAMED = re.compile(r"unnamed: ?\d+")             # pandas' name for a nameless column: 'Unnamed: 0'
 
 
 def _row_numbers(col: pd.Series) -> bool:
-    """A column of the row numbers 0, 1, 2, ... or 1, 2, 3, ... in order (what R and pandas write for row names)."""
-    if not col.str.fullmatch(r"\d+").all():
+    """A column of the row numbers 0, 1, 2, ... or 1, 2, 3, ... in order, written plainly (what R and pandas write for row
+    names). '01', '02' is a code, not a row number."""
+    if not col.str.fullmatch(r"0|[1-9]\d*").all():
         return False
     v = col.astype(int).tolist()
     return v[0] in (0, 1) and v == list(range(v[0], v[0] + len(v)))
+
 
 
 def layout_of(df: pd.DataFrame) -> str:
@@ -255,20 +257,21 @@ def recognise_columns(df: pd.DataFrame, endpoint: str) -> tuple[pd.DataFrame, li
     return (df.rename(columns=rename) if rename else df), notes
 
 
-COUNTS = ("n", "events")       # whole numbers: a comma in them can only be a thousands separator
+COUNTS = ("n", "events")       # a summary table's whole numbers: a comma in them is a thousands separator
 _TH = r"[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?"   # 1,200  12,345.5  1,234,567 (a thousands comma; never after a leading 0)
 _AMB = r"[-+]?[1-9]\d{0,2},\d{3}"             # 1,250: a thousands comma or a decimal comma
 _DEC = r"[-+]?\d*,\d+"                        # one comma as the decimal mark: 0,125  10,5  1,250
 _DOT = r"[-+]?\d*\.\d+"                       # a decimal point
 
 
-def _numeric_text(df: pd.DataFrame, columns: list[str], sep: str, p: "_Problems") -> list[str]:
+def _numeric_text(df: pd.DataFrame, columns: list[str], sep: str, p: "_Problems", counts: tuple = ()) -> list[str]:
     """Numbers written with separators. A semicolon file uses the decimal comma ('0,5'); there a thousands dot ('1.000')
     could be one or a thousand and is reported, as is '1,000' in a count, which could be one or a thousand. In a comma or
     tab file the cells decide: a comma that cannot be a thousands separator ('0,125', '10,5') or a decimal point in use
     elsewhere settles whether commas are decimal marks or thousands separators; a cell such as '1,250' that could be
-    either is read only when the file settles it (or when it is a count, which cannot have decimals) and reported
-    otherwise. Every reading is returned as a note."""
+    either is read only when the file settles it (or when it is a count of a summary table, `counts`, which cannot have
+    decimals) and reported otherwise; in a file of decimal commas a count such as '1,000' is reported too (one or a
+    thousand). Every reading is returned as a note."""
     notes = []
     cols = [c for c in columns if c in df.columns]
     if sep == ";":
@@ -278,12 +281,12 @@ def _numeric_text(df: pd.DataFrame, columns: list[str], sep: str, p: "_Problems"
             for i in col.index[amb]:
                 p.cell(i, c, f"{col[i]!r} could be a decimal or a number with a thousands dot; write it without the dot "
                              "(1000) or with a decimal comma (1,000)")
-            if c in COUNTS:
+            if c in counts:
                 for i in col.index[col.str.fullmatch(_AMB)]:
                     p.cell(i, c, f"{col[i]!r} could be one (decimal comma) or a thousand (thousands comma); write the count "
                                  "without separators")
             dec = col.str.fullmatch(_DEC)
-            if c in COUNTS:
+            if c in counts:
                 dec &= ~col.str.fullmatch(_AMB)
             if dec.any():
                 df.loc[dec, c] = col[dec].str.replace(",", ".", regex=False)
@@ -304,6 +307,11 @@ def _numeric_text(df: pd.DataFrame, columns: list[str], sep: str, p: "_Problems"
     if dec_seen:                    # the file writes decimal commas: every one-comma number is a decimal
         for c, col in cells.items():
             m = col.str.fullmatch(_DEC)
+            if c in counts:
+                for i in col.index[col.str.fullmatch(_AMB)]:
+                    p.cell(i, c, f"{col[i]!r} could be one (decimal comma) or a thousand (thousands comma); write the "
+                                 "count without separators")
+                m &= ~col.str.fullmatch(_AMB)
             if m.any():
                 df.loc[m, c] = col[m].str.replace(",", ".", regex=False)
                 notes.append(f"Column {c}: decimal commas read as decimal points ({col[m].iloc[0]!r} read as "
@@ -312,7 +320,7 @@ def _numeric_text(df: pd.DataFrame, columns: list[str], sep: str, p: "_Problems"
     for c, col in cells.items():   # commas are thousands separators, where the file or the column settles it
         th = col.str.fullmatch(_TH)
         amb = col.str.fullmatch(_AMB)
-        if not (th_seen or dots or c in COUNTS or sep == ","):
+        if not (th_seen or dots or c in counts):
             for i in col.index[amb]:
                 p.cell(i, c, f"{col[i]!r} could be {col[i].replace(',', '')} (thousands comma) or "
                              f"{col[i].replace(',', '.')} (decimal comma); write it without the comma")
@@ -500,7 +508,8 @@ def dataset_from_table(df: pd.DataFrame, *, endpoint: str, name: str, direction:
                          "notes": f"converted from the upload template{f' file {filename}' if filename else ''}"}}
     p = _Problems(rows)
     notes += _labels(df, p)
-    notes += _numeric_text(df, [c for c in df.columns if c not in BASE + ("id",)], sep, p)
+    notes += _numeric_text(df, [c for c in df.columns if c not in BASE + ("id",)], sep, p,
+                           counts=COUNTS if layout == "arm" else ())
     conv = (_from_arms(df, ds, p, endpoint, definitions_match) if layout == "arm" else
             _from_patients(df, ds, p, endpoint, definitions_match, time_unit, time_breaks))
     if notes:
