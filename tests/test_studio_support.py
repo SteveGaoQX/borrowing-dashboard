@@ -1072,7 +1072,7 @@ def test_data_page_names_and_words():
     """Steve 2026-11-30: short example names, 'concurrent controls', no 'your trial', SMD and PS explained."""
     from dynborrow.app import studio
     names = studio._example_names()
-    assert names["synthetic_pscl_poor_overlap_v1"].startswith("Synthetic data set ")
+    assert names["synthetic_pscl_poor_overlap_v1"] == "Demo 5: poor overlap"
     assert len(set(names.values())) == len(names)
     assert studio.data_name("synthetic_pscl_poor_overlap_v1", "long title") == names["synthetic_pscl_poor_overlap_v1"]
     assert studio.data_name("upload.csv", "Uploaded table (upload.csv)") == "upload.csv"
@@ -1328,11 +1328,14 @@ def test_reweighted_clause_uses_the_per_patient_external_mean():
 
 def test_start_page_lists_the_demos_not_the_six_old_examples():
     """Steve 2026-11-30 (relayed): four demo data sets first, six old synthetic examples off the start page; their files
-    stay and can still be opened by id; the synthetic sets that stay are numbered 1-3 in page order."""
+    stay and can still be opened by id; the simulated sets that stay continue as Demo 5-7, before the real data."""
     from dynborrow.app import studio
     ids = [c["id"] for c in studio.EXAMPLES]
     assert ids[:4] == ["demo1_borrowing_helps", "demo2_external_worse", "demo3_external_better", "demo4_covariates_explain"]
     assert not studio.HIDDEN_EXAMPLES & set(ids) and all(h in studio.DATASETS for h in studio.HIDDEN_EXAMPLES)
     assert len(ids) == 9
-    assert list(studio._example_names().values()) == ["Synthetic data set 1", "Synthetic data set 2", "Synthetic data set 3"]
+    assert list(studio._example_names().values()) == ["Demo 5: poor overlap", "Demo 6: continuous outcome", "Demo 7: survival outcome"]
+    assert ids == ["demo1_borrowing_helps", "demo2_external_worse", "demo3_external_better", "demo4_covariates_explain",
+                   "synthetic_pscl_poor_overlap_v1", "rbest_as_placebo", "synthetic_pscl_continuous_imbalanced_v1",
+                   "rbest_crohn", "synthetic_survival_v1"]          # Steve 2026-11-30: demos numbered on, before real data
     assert studio.data_name("demo3_external_better", "Demo 3: external controls better") == "Demo 3: external controls better"

@@ -71,14 +71,29 @@ class RunSession(WorkflowSession):
 
 
 # ------------------------------------------------------------------------------------------------ small helpers
+# Steve 2026-11-30: the simulated examples that are not one of the four demo files continue the demo numbering
+# ("Demo 5, 6, 7 ... coherent"), each with a few words like the demo titles.
+SIMULATED_LABELS = {"synthetic_pscl_poor_overlap_v1": "poor overlap",
+                    "synthetic_pscl_continuous_imbalanced_v1": "continuous outcome",
+                    "synthetic_survival_v1": "survival outcome"}
+
+
+def _simulated(stem: str) -> bool:
+    return stem.startswith(("synthetic", "demo"))
+
+
 @functools.lru_cache(maxsize=1)
 def _example_names() -> dict[str, str]:
-    """Short names for the synthetic examples (Steve 2026-11-30: 'Synthetic data set 1', not the file name or a long
-    title), numbered in the order the start page lists them."""
+    """Short names for the simulated examples listed on the start page that have no demo title: 'Demo N: a few words',
+    numbered after the demo files in the order the start page lists them."""
+    cards = _example_cards()
+    n = sum(1 for c in cards if c["id"].startswith("demo"))
     names = {}
-    for c in _example_cards():
+    for c in cards:
         if c["id"].startswith("synthetic"):
-            names[c["id"]] = f"Synthetic data set {len(names) + 1}"
+            n += 1
+            words = SIMULATED_LABELS.get(c["id"])
+            names[c["id"]] = f"Demo {n}: {words}" if words else f"Demo {n}"
     return names
 
 
@@ -101,7 +116,7 @@ def _example_tags() -> dict[str, list[str]]:
     has |SMD| of 0.1 or more, else balanced) and the control outcome (external controls better or worse when the
     interval excludes no difference, else similar)."""
     out: dict[str, list[str]] = {}
-    for stem in [c["id"] for c in _example_cards() if c["id"].startswith(("synthetic", "demo"))]:   # simulated data only
+    for stem in [c["id"] for c in _example_cards() if _simulated(c["id"])]:   # simulated data only
         p = DATASETS[stem]
         try:
             d = json.loads(p.read_text())
@@ -168,7 +183,7 @@ def _example_cards() -> list[dict]:
                       "n_h": len(hist), "n_hist": sum(h.get("n") or 0 for h in hist),
                       "patients": bool(d.get("participant_level"))})
     order = {"binary": 0, "continuous": 1, "survival": 2}
-    return sorted(cards, key=lambda c: (order.get(c["endpoint"], 3), c["id"]))
+    return sorted(cards, key=lambda c: (order.get(c["endpoint"], 3), not _simulated(c["id"]), c["id"]))  # demos before real data
 
 
 EXAMPLES = _example_cards()
