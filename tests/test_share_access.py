@@ -15,7 +15,7 @@ from starlette.testclient import TestClient
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from dynborrow.app.share_access import COOKIE, MAX_UPLOAD_BYTES, InvitationGate
-from dynborrow.app.shared_runtime import ENGINE_SLOT, SharedUploads, launch_shared, make_shared_adapter
+from dynborrow.app.shared_runtime import EFFORT, MODEL, ENGINE_SLOT, SharedUploads, launch_shared, make_shared_adapter
 
 ORIGIN = "https://studio.example.test"
 INVITE = "a" * 48
@@ -115,7 +115,7 @@ def test_rotation_revokes_existing_cookies(setup):
 
 def test_host_selected_model_cannot_be_overridden_by_browser_inputs():
     adapter = make_shared_adapter("claude_code", model="other-model", effort="low")
-    assert (adapter.provider, adapter.model, adapter.effort) == ("codex", "gpt-5.6-sol", "high")
+    assert (adapter.provider, adapter.model, adapter.effort) == ("codex", MODEL, EFFORT)
 
 
 def test_analysis_slot_is_released_on_errors_and_refuses_concurrent_runs():
