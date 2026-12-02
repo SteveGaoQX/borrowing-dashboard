@@ -1,0 +1,5 @@
+{"cjk": {"cells": ["imbalanced_null", "imbalanced_alt"], "outcome": "binary", "scenario": "PSCL_SCENARIOS['imbalanced'], gamma 0 and 0.7",
+         "reps": 1000, "total_borrow": [0, 50], "allocation": "distance", "n_strata": 5, "ps_method": "logistic", "trim_ab": "both",
+         "stderr_method": ["jk", "cjk"], "level": 0.95, "software": "R 4.5.1, psrwe 3.2-2 (Cannon)"},
+ "invdist": {"datasets": ["balanced", "imbalanced", "imbalanced_drift_neg", "poor_overlap"], "n_strata": [5, 10], "total_borrow": 40,
+             "allocation": ["distance", "inverse_distance"], "software": "R 4.5.1, psrwe 3.2-2 (Cannon)"}}
