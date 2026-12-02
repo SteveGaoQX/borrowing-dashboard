@@ -15,7 +15,7 @@ conformal + FRT). Review row B10.
 
 | # | name | kind | version | URL | endpoints | snapshot path |
 |---|---|---|---|---|---|---|
-| 1 | Gaochenyin/SelectiveIntegrative (`srEC`, `srEC_Surv`) | github package | 2.0, HEAD c126485d (2025-05-14) | https://github.com/Gaochenyin/SelectiveIntegrative | continuous (ATE), survival (RMST / survival curves, no PH) | `codebase/methods/B10_srec/code/Gaochenyin_SelectiveIntegrative-main/` (copy of the StatsBench artifact; not yet in `codebase/packages/`) |
+| 1 | Gaochenyin/SelectiveIntegrative (`srEC`, `srEC_Surv`) | github package | 2.0, HEAD c126485d (2025-05-14) | https://github.com/Gaochenyin/SelectiveIntegrative | continuous (ATE), survival (RMST / survival curves, no PH) | `codebase/packages/SelectiveIntegrative_Gaochenyin/` (snapshot of c126485; the StatsBench copy in `code/` was removed 2026-12-02, same R code) |
 | 2 | IntegrativeStats/SelectiveIntegrative (`dataInput`, `srEC`) | github package | 0.5, commit 9aa23352 (2024-12-15) | https://github.com/IntegrativeStats/SelectiveIntegrative | continuous only (`outcome.type` hard-coded "cont") | `codebase/packages/SelectiveIntegrative/` |
 | 3 | IntegrativeStats/intFRT (`ec_borrow`, conformal selective borrowing + FRT) | github package | 0.3, commit 036dc9d6 (2025-10-03) | https://github.com/IntegrativeStats/intFRT (older: https://github.com/ke-zhu/intFRT) | continuous, binary (RD / RR / OR); no survival | `codebase/packages/intFRT/` |
 
@@ -43,12 +43,13 @@ cd /Users/stevegao/Documents/Codex/AI_agent_26fall/borrowing-dashboard
 Rscript codebase/methods/B10_srec/smoke_test.R      # ~13 s; writes smoke_result.json
 ```
 
-Step 0 checks the installed 2.0 functions are identical to `code/`; step 1 `srEC()` on continuous data (trial n = 300,
+Step 0 checks the installed 2.0 functions are identical to the snapshot in `codebase/packages/SelectiveIntegrative_Gaochenyin`; step 1 `srEC()` on continuous data (trial n = 300,
 2:1; 300 ECs, 30 % with an unexplained +2 shift; truth ATE 1); step 2 `srEC_Surv()` on exponential survival data with
 administrative censoring (RMST at τ = 4); step 3 the v0.5 code base on the step-1 data (separate R process via
 `callr` + `pkgload::load_all`, because both packages are named SelectiveIntegrative; needs nleqslv, installed
 2026-10-19 as a CRAN binary); step 4 intFRT `ec_borrow()` binary (no borrowing vs conformal selective borrowing).
-Result on this Mac 2026-10-19: **ok**.
+Result on this Mac 2026-10-19: **ok**. Rerun 2026-12-02 after the switch to the snapshot (Linux, R 4.3.3): ok, every
+number the same as the stored smoke_result.json to 2.2e-16 (that file is still the Mac run).
 
 What the single smoke data set showed (one draw — not a property): continuous srEC kept 6/300 ECs, final 0.807
 (sd 0.074) vs trial-only AIPW 0.801 (sd 0.126) and naive ACW-with-all-ECs 0.464 (biased); the share of biased ECs among
@@ -60,14 +61,12 @@ kept and rejected ECs was similar (33 % vs 33 %). Survival: 261/300 ECs kept, RM
 | endpoint | status |
 |---|---|
 | continuous | covered (candidates 1, 2, 3) |
-| survival | code exists in candidate 1 (`srEC_Surv`; RMST / survival curve, no PH). **No standard error is returned** — the paper uses a bootstrap (B = 50); a wrapper is needed. Known quirk: the lasso response gets a +h/2 offset from `RMST.surv` prepending S(0) = 1 (run_M8_srEC.R header). Nuisance models are hard-coded `glm` / `coxph` (paper uses SuperLearner). |
+| survival | code exists in candidate 1 (`srEC_Surv`; RMST / survival curve, no PH). **No standard error is returned** — the paper uses a bootstrap (B = 50); `boot/srec_surv_boot.R` does it (test: `boot/test_boot.R`, equal to runs/4 to 9.2e-16). Known quirk: the lasso response gets a +h/2 offset from `RMST.surv` prepending S(0) = 1 (run_M8_srEC.R header). Nuisance models are hard-coded `glm` / `coxph` (paper uses SuperLearner). |
 | binary | intFRT has code (RD/RR/OR); neither paper defines the binary estimand for srEC (review table B10) |
 | count | none |
 
 ## TODOs
 
-- Clone Gaochenyin/SelectiveIntegrative and snapshot it via `scripts/vendor_packages.py` (add to `fetch_sources.sh`);
-- Bootstrap SE wrapper for `srEC_Surv` (stratified, B = 50 as in the paper / MDS-1 adapter).
-- Move the selection-quality question into a run: with 30 % biased ECs the smoke data did not separate biased from
-  unbiased ECs well (continuous and survival) — needs a replicated simulation before any conclusion.
+- Done 2026-12-02: snapshot (codebase/packages/SelectiveIntegrative_Gaochenyin), bootstrap wrapper (`boot/`), selection
+  quality in repeated simulation (runs/5: about 5 of 300 ECs kept; ACW.final unbiased, SE too small).
 - Note the doc/code swap in `srEC_Surv` (roxygen says `X.pred.c` = event model; the code uses `X.pred.f` for events).

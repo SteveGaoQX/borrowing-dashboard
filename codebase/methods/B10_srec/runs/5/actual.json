@@ -1,0 +1,449 @@
+{
+ "acw_paper_r_vs_srEC": {
+  "0": {
+   "median_SE": 0.046,
+   "max_SE": 0.279
+  },
+  "0.3": {
+   "median_SE": 1.372,
+   "max_SE": 2.87
+  }
+ },
+ "summary": [
+  {
+   "scenario": "none",
+   "reps": 500,
+   "bias_aipw": 0.011,
+   "mcse_bias_aipw": 0.0059,
+   "emp_sd_aipw": 0.1324,
+   "coverage_aipw": 0.93,
+   "mean_se_aipw": 0.1224,
+   "bias_acw": -0.0005,
+   "mcse_bias_acw": 0.0042,
+   "emp_sd_acw": 0.0933,
+   "coverage_acw": 0.938,
+   "mean_se_acw": 0.0874,
+   "bias_final": 0.0108,
+   "mcse_bias_final": 0.0059,
+   "emp_sd_final": 0.1322,
+   "coverage_final": 0.756,
+   "mean_se_final": 0.0826,
+   "bias_acw_paper_r": 0.0002,
+   "mcse_bias_acw_paper_r": 0.0042,
+   "emp_sd_acw_paper_r": 0.0935,
+   "kept_mean": 4.8,
+   "kept_good_share": 0.016,
+   "kept_bad_share": null,
+   "r_code_median": 0.986,
+   "r_paper_median": 0.928
+  },
+  {
+   "scenario": "bias2",
+   "reps": 500,
+   "bias_aipw": 0.0023,
+   "mcse_bias_aipw": 0.0052,
+   "emp_sd_aipw": 0.1156,
+   "coverage_aipw": 0.958,
+   "mean_se_aipw": 0.1215,
+   "bias_acw": -0.4342,
+   "mcse_bias_acw": 0.0045,
+   "emp_sd_acw": 0.1004,
+   "coverage_acw": 0.012,
+   "mean_se_acw": 0.0965,
+   "bias_final": 0.0025,
+   "mcse_bias_final": 0.0052,
+   "emp_sd_final": 0.1155,
+   "coverage_final": 0.806,
+   "mean_se_final": 0.079,
+   "bias_acw_paper_r": -0.3208,
+   "mcse_bias_acw_paper_r": 0.0043,
+   "emp_sd_acw_paper_r": 0.0966,
+   "kept_mean": 7.7,
+   "kept_good_share": 0.033,
+   "kept_bad_share": 0.007,
+   "r_code_median": 1.011,
+   "r_paper_median": 0.427
+  },
+  {
+   "scenario": "bias05",
+   "reps": 500,
+   "bias_aipw": -0.0057,
+   "mcse_bias_aipw": 0.0058,
+   "emp_sd_aipw": 0.1289,
+   "coverage_aipw": 0.944,
+   "mean_se_aipw": 0.1224,
+   "bias_acw": -0.1146,
+   "mcse_bias_acw": 0.0041,
+   "emp_sd_acw": 0.0917,
+   "coverage_acw": 0.722,
+   "mean_se_acw": 0.0882,
+   "bias_final": -0.0058,
+   "mcse_bias_final": 0.0058,
+   "emp_sd_final": 0.1293,
+   "coverage_final": 0.768,
+   "mean_se_final": 0.0806,
+   "bias_acw_paper_r": -0.109,
+   "mcse_bias_acw_paper_r": 0.0041,
+   "emp_sd_acw_paper_r": 0.091,
+   "kept_mean": 5.2,
+   "kept_good_share": 0.018,
+   "kept_bad_share": 0.017,
+   "r_code_median": 0.993,
+   "r_paper_median": 0.855
+  }
+ ],
+ "final_under_coverage": {
+  "none": {
+   "kept_1": {
+    "reps": 84,
+    "coverage_final": 0.952,
+    "mean_se_final": 0.123,
+    "emp_sd_final": 0.1255
+   },
+   "kept_2plus": {
+    "reps": 416,
+    "coverage_final": 0.716,
+    "mean_se_final": 0.0745,
+    "emp_sd_final": 0.1336
+   },
+   "corr_final_aipw": 0.9994,
+   "covariance_fix": {
+    "reps": 500,
+    "max_diff_final_vs_selection_sim": 0.0,
+    "coverage_final": 0.756,
+    "coverage_final_fix": 0.748,
+    "mean_se_final_fix": 0.0804
+   },
+   "after_selection": {
+    "reps": 100,
+    "reps_kept_2plus": 79,
+    "median_r_all": 0.985,
+    "median_w_all": 0.272,
+    "median_r_kept": 1.617,
+    "median_w_kept": 0.184
+   },
+   "paper_variants": {
+    "both": {
+     "reps": 500,
+     "kept_mean": 18.7,
+     "kept_good_share": 0.062,
+     "kept_bad_share": null,
+     "bias_final": 0.0111,
+     "emp_sd_final": 0.1354,
+     "mean_se_final": 0.1132,
+     "coverage_final": 0.9,
+     "mean_se_lasso": 0.1273,
+     "coverage_lasso": 0.906
+    },
+    "denom": {
+     "reps": 500,
+     "kept_mean": 4.8,
+     "kept_good_share": 0.016,
+     "kept_bad_share": null,
+     "bias_final": 0.0114,
+     "emp_sd_final": 0.1325,
+     "mean_se_final": 0.1168,
+     "coverage_final": 0.918,
+     "mean_se_lasso": 0.1216,
+     "coverage_lasso": 0.932
+    },
+    "pkg": {
+     "reps": 500,
+     "kept_mean": 4.8,
+     "kept_good_share": 0.016,
+     "kept_bad_share": null,
+     "bias_final": 0.0108,
+     "emp_sd_final": 0.1322,
+     "mean_se_final": 0.0826,
+     "coverage_final": 0.756,
+     "mean_se_lasso": 0.0826,
+     "coverage_lasso": 0.756
+    },
+    "resp": {
+     "reps": 500,
+     "kept_mean": 18.7,
+     "kept_good_share": 0.062,
+     "kept_bad_share": null,
+     "bias_final": 0.0106,
+     "emp_sd_final": 0.1327,
+     "mean_se_final": 0.0768,
+     "coverage_final": 0.744,
+     "mean_se_lasso": 0.0768,
+     "coverage_lasso": 0.746
+    }
+   }
+  },
+  "bias2": {
+   "kept_1": {
+    "reps": 31,
+    "coverage_final": 0.935,
+    "mean_se_final": 0.1207,
+    "emp_sd_final": 0.1128
+   },
+   "kept_2plus": {
+    "reps": 469,
+    "coverage_final": 0.797,
+    "mean_se_final": 0.0763,
+    "emp_sd_final": 0.1158
+   },
+   "corr_final_aipw": 0.9995,
+   "covariance_fix": {
+    "reps": 500,
+    "max_diff_final_vs_selection_sim": 0.0,
+    "coverage_final": 0.806,
+    "coverage_final_fix": 0.768,
+    "mean_se_final_fix": 0.0746
+   },
+   "after_selection": {
+    "reps": 100,
+    "reps_kept_2plus": 97,
+    "median_r_all": 1.017,
+    "median_w_all": 0.266,
+    "median_r_kept": 1.004,
+    "median_w_kept": 0.261
+   },
+   "paper_variants": {
+    "both": {
+     "reps": 500,
+     "kept_mean": 4.8,
+     "kept_good_share": 0.017,
+     "kept_bad_share": 0.014,
+     "bias_final": 0.0008,
+     "emp_sd_final": 0.1154,
+     "mean_se_final": 0.1189,
+     "coverage_final": 0.952,
+     "mean_se_lasso": 0.1336,
+     "coverage_lasso": 0.962
+    },
+    "denom": {
+     "reps": 500,
+     "kept_mean": 7.7,
+     "kept_good_share": 0.033,
+     "kept_bad_share": 0.007,
+     "bias_final": 0.0029,
+     "emp_sd_final": 0.1157,
+     "mean_se_final": 0.1157,
+     "coverage_final": 0.948,
+     "mean_se_lasso": 0.1174,
+     "coverage_lasso": 0.948
+    },
+    "pkg": {
+     "reps": 500,
+     "kept_mean": 7.7,
+     "kept_good_share": 0.033,
+     "kept_bad_share": 0.007,
+     "bias_final": 0.0025,
+     "emp_sd_final": 0.1155,
+     "mean_se_final": 0.079,
+     "coverage_final": 0.806,
+     "mean_se_lasso": 0.079,
+     "coverage_lasso": 0.806
+    },
+    "resp": {
+     "reps": 500,
+     "kept_mean": 4.8,
+     "kept_good_share": 0.017,
+     "kept_bad_share": 0.014,
+     "bias_final": 0.0016,
+     "emp_sd_final": 0.1154,
+     "mean_se_final": 0.0921,
+     "coverage_final": 0.852,
+     "mean_se_lasso": 0.0921,
+     "coverage_lasso": 0.852
+    }
+   }
+  },
+  "bias05": {
+   "kept_1": {
+    "reps": 64,
+    "coverage_final": 1.0,
+    "mean_se_final": 0.1234,
+    "emp_sd_final": 0.1145
+   },
+   "kept_2plus": {
+    "reps": 436,
+    "coverage_final": 0.734,
+    "mean_se_final": 0.0744,
+    "emp_sd_final": 0.1315
+   },
+   "corr_final_aipw": 0.9993,
+   "covariance_fix": {
+    "reps": 500,
+    "max_diff_final_vs_selection_sim": 0.0,
+    "coverage_final": 0.768,
+    "coverage_final_fix": 0.758,
+    "mean_se_final_fix": 0.0785
+   },
+   "after_selection": {
+    "reps": 100,
+    "reps_kept_2plus": 88,
+    "median_r_all": 0.972,
+    "median_w_all": 0.273,
+    "median_r_kept": 2.091,
+    "median_w_kept": 0.156
+   },
+   "paper_variants": {
+    "both": {
+     "reps": 500,
+     "kept_mean": 16.6,
+     "kept_good_share": 0.056,
+     "kept_bad_share": 0.054,
+     "bias_final": -0.0066,
+     "emp_sd_final": 0.1321,
+     "mean_se_final": 0.1139,
+     "coverage_final": 0.918,
+     "mean_se_lasso": 0.1282,
+     "coverage_lasso": 0.918
+    },
+    "denom": {
+     "reps": 500,
+     "kept_mean": 5.2,
+     "kept_good_share": 0.018,
+     "kept_bad_share": 0.017,
+     "bias_final": -0.0072,
+     "emp_sd_final": 0.1314,
+     "mean_se_final": 0.1165,
+     "coverage_final": 0.926,
+     "mean_se_lasso": 0.1222,
+     "coverage_lasso": 0.932
+    },
+    "pkg": {
+     "reps": 500,
+     "kept_mean": 5.2,
+     "kept_good_share": 0.018,
+     "kept_bad_share": 0.017,
+     "bias_final": -0.0058,
+     "emp_sd_final": 0.1293,
+     "mean_se_final": 0.0806,
+     "coverage_final": 0.768,
+     "mean_se_lasso": 0.0806,
+     "coverage_lasso": 0.768
+    },
+    "resp": {
+     "reps": 500,
+     "kept_mean": 16.6,
+     "kept_good_share": 0.056,
+     "kept_bad_share": 0.054,
+     "bias_final": -0.006,
+     "emp_sd_final": 0.1296,
+     "mean_se_final": 0.0764,
+     "coverage_final": 0.736,
+     "mean_se_lasso": 0.0764,
+     "coverage_lasso": 0.734
+    }
+   }
+  }
+ },
+ "rule_checks": [
+  {
+   "criterion": "our AIPW = srEC AIPW, max |difference|, 40 data sets",
+   "ours": 2.22044604925031e-16,
+   "limit": 1e-10,
+   "pass": true
+  },
+  {
+   "criterion": "our ACW (Eq. 2, srEC's r) = srEC ACW, max |difference|, 40 data sets",
+   "ours": 1.23896448656069e-11,
+   "limit": 1e-08,
+   "pass": true
+  },
+  {
+   "criterion": "none: AIPW |bias| <= 2 MC SE",
+   "ours": 0.011,
+   "limit": 0.0118,
+   "pass": true
+  },
+  {
+   "criterion": "none: AIPW coverage within 2 MC SE of 0.95",
+   "ours": 0.93,
+   "limit": [
+    0.9305,
+    0.9695
+   ],
+   "pass": false,
+   "gap": -0.0005
+  },
+  {
+   "criterion": "none: selective (ACW.final) |bias| <= 2 MC SE",
+   "ours": 0.0108,
+   "limit": 0.0118,
+   "pass": true
+  },
+  {
+   "criterion": "none: selective (ACW.final) coverage within 2 MC SE of 0.95",
+   "ours": 0.756,
+   "limit": [
+    0.9305,
+    0.9695
+   ],
+   "pass": false,
+   "gap": -0.1745
+  },
+  {
+   "criterion": "bias2: AIPW |bias| <= 2 MC SE",
+   "ours": 0.0023,
+   "limit": 0.0103,
+   "pass": true
+  },
+  {
+   "criterion": "bias2: AIPW coverage within 2 MC SE of 0.95",
+   "ours": 0.958,
+   "limit": [
+    0.9305,
+    0.9695
+   ],
+   "pass": true
+  },
+  {
+   "criterion": "bias2: selective (ACW.final) |bias| <= 2 MC SE",
+   "ours": 0.0025,
+   "limit": 0.0103,
+   "pass": true
+  },
+  {
+   "criterion": "bias2: selective (ACW.final) coverage within 2 MC SE of 0.95",
+   "ours": 0.806,
+   "limit": [
+    0.9305,
+    0.9695
+   ],
+   "pass": false,
+   "gap": -0.1245
+  },
+  {
+   "criterion": "bias05: AIPW |bias| <= 2 MC SE",
+   "ours": 0.0057,
+   "limit": 0.0115,
+   "pass": true
+  },
+  {
+   "criterion": "bias05: AIPW coverage within 2 MC SE of 0.95",
+   "ours": 0.944,
+   "limit": [
+    0.9305,
+    0.9695
+   ],
+   "pass": true
+  },
+  {
+   "criterion": "bias05: selective (ACW.final) |bias| <= 2 MC SE",
+   "ours": 0.0058,
+   "limit": 0.0116,
+   "pass": true
+  },
+  {
+   "criterion": "bias05: selective (ACW.final) coverage within 2 MC SE of 0.95",
+   "ours": 0.768,
+   "limit": [
+    0.9305,
+    0.9695
+   ],
+   "pass": false,
+   "gap": -0.1625
+  }
+ ],
+ "n_checks": 14,
+ "n_passed": 10,
+ "verdict": "partly passed",
+ "pass": false
+}

@@ -2,6 +2,7 @@
   "source": "Gao, Yang, Shan, Ye, Lipkovich, Faries (ICML 2025), arXiv 2410.18409v2, Figure 2 (page 14): type I error, coverage probability and power of 95% Wald intervals, bootstrap SE with B = 50, 500 Monte Carlo replicates",
   "read_by": "Sijia, by eye from the vector figure rendered at 400 dpi; reading error about +-0.02",
   "note": "In every cell the plotted type I error equals 1 - coverage to within the reading error, so the paper's type I error is the rejection rate of H0: theta = true theta; power is for 'detecting theta > -0.3' (text, page 13)",
+  "pass_rule": "matched when |ours - paper| <= 0.02 (reading error) + 2 MC SE of ours, sqrt(p (1 - p) / 500); every type I error, coverage and power (two-sided vs -0.3) of the three estimators x 3 settings x 5 N0 is a check (135); verdict.py",
   "N0": [
     50,
     100,
