@@ -1,7 +1,9 @@
 # B4 runs/4: reproduction of the Zhao et al. (2025) simulation study
 
 Zhao, Yang, Laird, Chen & Yuan (2025), J Biopharm Stat 35(6):1066-1082, section 3: Table A1 (cutoffs), Figures 1-4
-(type I error / power, bias, MSE, EPSS) and Figure A1 (average mixture weight). Status (2026-11-28, Sijia):
+(type I error / power, bias, MSE, EPSS) and Figure A1 (average mixture weight). Verdict (actual.json): partially
+reproduced, `pass: false`: the 38 internal checks pass; of the 14 groups of paper numbers (`paper_checks`, each passes
+when every number is within 3 combined SE) 3 pass. Status (2026-11-28, Sijia):
 - internal checks 38 / 38 pass;
 - for the six methods other than PS-CP, the type I error / power bars, the bias bars (up to the paper's sign) and the
   normal-endpoint cutoffs reproduce within Monte Carlo error; the EPSS bars reproduce on 81 of 96 (binary 35 / 48, PS

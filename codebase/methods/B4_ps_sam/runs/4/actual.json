@@ -5,9 +5,99 @@
     "RBesT": "1.12.0",
     "MatchIt": "4.8.1"
   },
-  "n_checks": 38,
-  "n_pass": 38,
-  "pass": true,
+  "verdict": "partially reproduced",
+  "pass": false,
+  "n_criteria": 52,
+  "n_criteria_passed": 41,
+  "paper_checks": [
+    {
+      "criterion": "Table A1 cutoffs, binary, all methods: |z| <= 3",
+      "agree": "6/10",
+      "max_abs_z": 8.04,
+      "pass": false
+    },
+    {
+      "criterion": "Table A1 cutoffs, normal, all methods: |z| <= 3",
+      "agree": "10/10",
+      "max_abs_z": 2.84,
+      "pass": true
+    },
+    {
+      "criterion": "reject (our C), the six methods other than PS-CP: |z| <= 3 for every bar",
+      "agree": "94/96",
+      "max_abs_z": 3.29,
+      "pass": false
+    },
+    {
+      "criterion": "reject (our C), PS-CP_M and PS-CP_W, both readings of the tau prior: |z| <= 3 for every bar",
+      "agree": "30/64",
+      "max_abs_z": 28.96,
+      "pass": false
+    },
+    {
+      "criterion": "reject (Table A1 C), the six methods other than PS-CP: |z| <= 3 for every bar",
+      "agree": "96/96",
+      "max_abs_z": 2.3,
+      "pass": true
+    },
+    {
+      "criterion": "reject (Table A1 C), PS-CP_M and PS-CP_W, both readings of the tau prior: |z| <= 3 for every bar",
+      "agree": "32/64",
+      "max_abs_z": 21.92,
+      "pass": false
+    },
+    {
+      "criterion": "bias_flipped, the six methods other than PS-CP: |z| <= 3 for every bar",
+      "agree": "96/96",
+      "max_abs_z": 1.35,
+      "pass": true
+    },
+    {
+      "criterion": "bias_flipped, PS-CP_M and PS-CP_W, both readings of the tau prior: |z| <= 3 for every bar",
+      "agree": "25/64",
+      "max_abs_z": 31.37,
+      "pass": false
+    },
+    {
+      "criterion": "mse, the six methods other than PS-CP: |z| <= 3 for every bar",
+      "agree": "48/96",
+      "max_abs_z": 8.22,
+      "pass": false
+    },
+    {
+      "criterion": "mse, PS-CP_M and PS-CP_W, both readings of the tau prior: |z| <= 3 for every bar",
+      "agree": "1/64",
+      "max_abs_z": 31.89,
+      "pass": false
+    },
+    {
+      "criterion": "epss, the six methods other than PS-CP: |z| <= 3 for every bar",
+      "agree": "81/96",
+      "max_abs_z": 21.49,
+      "pass": false
+    },
+    {
+      "criterion": "epss, PS-CP_M and PS-CP_W, both readings of the tau prior: |z| <= 3 for every bar",
+      "agree": "0/64",
+      "max_abs_z": 412.64,
+      "pass": false
+    },
+    {
+      "criterion": "figA1 shown vs posterior w, SAM prior, PS-SAM_M, PS-SAM_W, every scenario: |z| <= 3 for every bar",
+      "agree": "21/48",
+      "max_abs_z": 129.64,
+      "pass": false
+    },
+    {
+      "criterion": "figA1 underneath vs prior w, SAM prior, PS-SAM_M, PS-SAM_W, every scenario: |z| <= 3 for every bar",
+      "agree": "17/48",
+      "max_abs_z": 109.29,
+      "pass": false
+    }
+  ],
+  "n_internal_checks": 38,
+  "n_internal_pass": 38,
+  "internal_checks_pass": true,
   "checks": [
     {
       "check": "IPTW prior = SAMprior::PS_prior (Weighting) plus the paper's Beta(1, 1)",
