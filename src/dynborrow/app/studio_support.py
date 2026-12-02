@@ -469,7 +469,11 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None, params: dict | 
     n_c = _arm(dataset).get("n")
     shown = _fmt(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
     s = note = None
-    if method_id == "NPP":
+    a0_prior = params.get("a0_prior")
+    uniform = not isinstance(a0_prior, dict) or (a0_prior.get("a", 1), a0_prior.get("b", 1)) == (1, 1)
+    if method_id == "NPP" and not uniform:      # the share below is worked out for the uniform prior on a0 only
+        note = "Never borrows all; how much it borrows with your prior on a0 shows in the results."
+    elif method_id == "NPP":
         share = npp_share_when_rates_match(dataset)
         if share:
             note = f"Never borrows all: on average about {share[0]} of {share[1]} even when the rates match."
@@ -790,6 +794,39 @@ def missing_fields(spec: dict, value: Any) -> list[str]:
         if node is None:
             out.append(f["label"])
     return out
+
+
+def range_problem(spec: dict, value: Any) -> str | None:
+    """A range entered as two numbers (PS trim, the w range of EXNEX) must have its lower end below its upper end."""
+    seen = set()
+    for f in spec["fields"]:
+        if not f["path"] or not isinstance(f["path"][-1], int):
+            continue
+        key = tuple(f["path"][:-1])
+        if key in seen:
+            continue
+        seen.add(key)
+        node = value
+        for k in key:
+            node = node.get(k) if isinstance(node, dict) else None
+        if isinstance(node, list) and len(node) == 2 and all(isinstance(x, (int, float)) for x in node) and node[0] >= node[1]:
+            return "The lower end must be below the upper end."
+    return None
+
+
+def setting_in_force(method_id: str, param: str, params: dict, register: MethodRegister, endpoint: str) -> bool:
+    """False for a setting used only with another choice (its guide text says 'used only when X = Y') while that
+    choice is not made, e.g. SAM's MAP settings with the pooled prior."""
+    m = register.get(method_id)
+    hit = re.search(r"used only when (\w+) = (\w+)", (m.param_guide or {}).get(param, ""))
+    if not hit:
+        return True
+    try:
+        effective = register.validate_params(method_id, {k: v for k, v in params.items() if v is not None}, endpoint)
+    except Exception:
+        schema = (m.params_schema_for(endpoint) or {}).get("properties") or {}
+        effective = {k: (params[k] if k in params else p.get("default")) for k, p in schema.items()}
+    return str(effective.get(hit.group(1))) == hit.group(2)
 
 
 def check_settings(method_id: str, params: dict, register: MethodRegister, endpoint: str) -> str | None:

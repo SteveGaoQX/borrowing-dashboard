@@ -1465,3 +1465,19 @@ def test_readouts_follow_the_changed_settings():
     assert S.ttp_pooling_range(d, 0.1)[0] >= S.ttp_pooling_range(d, 0.05)[0]
     assert "Pools all" not in (S.plan_guide("TEST_THEN_POOL", d, None, {"test": "fisher"})["note"] or "")
     assert "outside 0.2–0.8" in S.plan_guide("PS_SAM", d, 0.1, {"trim": [0.2, 0.8]})["note"]
+
+
+def test_second_review_fixes():
+    d = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_pscl_balanced_v1.json").read_text())
+    spec = S.setting_fields("PS_SAM", "trim", R, "binary", None)
+    assert S.range_problem(spec, [0.95, 0.9]) == "The lower end must be below the upper end."
+    assert S.range_problem(spec, [0.1, 0.9]) is None
+    spec = S.setting_fields("SURV_EXNEX", "hyperpriors", R, "survival", None)
+    assert S.range_problem(spec, S.with_field(None, ["discount", 0], 1, spec["base"])) is not None
+    assert "162" in (S.plan_guide("NPP", d)["note"] or "") or "of 300" in (S.plan_guide("NPP", d)["note"] or "")
+    t = S.plan_guide("NPP", d, None, {"a0_prior": {"dist": "beta", "a": 100, "b": 1}})["note"]
+    assert "of 300" not in t and "your prior" in t
+    on = {"delta": 0.1, "informative_prior": "map", "tau_prior": {"dist": "HalfNormal", "scale": 1}}
+    assert S.setting_in_force("SAM", "tau_prior", on, R, "continuous")
+    assert not S.setting_in_force("SAM", "tau_prior", dict(on, informative_prior="pooled_normal"), R, "continuous")
+    assert S.setting_in_force("SAM", "prior_odds", on, R, "continuous")

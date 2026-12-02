@@ -1239,6 +1239,10 @@ def server(input, output, session):
             return apply_value(mid, param, value)
         new = S.with_field(cur, path, value, spec.get("base"))
         missing = S.missing_fields(spec, new) if path else []
+        bad_range = S.range_problem(spec, new) if not missing else None
+        if bad_range:
+            _setting_error(mid, param, bad_range)
+            return bad_range
         if missing:
             d = {m: dict(v) for m, v in drafts().items()}; d.setdefault(mid, {})[param] = new; drafts.set(d)
             msg = "Also enter " + ", ".join(missing) + ": the run uses this setting once every number is in."
@@ -1254,17 +1258,13 @@ def server(input, output, session):
         return None
 
     def active_errors(mid) -> dict:
-        """The problems of the settings that are in force for the next run (a setting used only with another choice, e.g.
-        SAM's MAP settings with the pooled prior, is not shown then and cannot block the run)."""
+        """The problems of the settings in force for the next run: a setting used only with another choice (SAM's MAP
+        settings with the pooled prior) cannot block the run while that choice is not made."""
         errs = extra_errors().get(mid) or {}
         if not errs:
             return {}
-        try:
-            e = next((x for x in parameter_guide(next_plan(), ds(), REGISTER) if x["method_id"] == mid), None)
-        except Exception:
-            return dict(errs)
-        shown = {r["param"] for r in (e or {}).get("rows", [])}
-        return {k: v for k, v in errs.items() if k in shown}
+        params, ep = next_params(mid), _ep()
+        return {k: v for k, v in errs.items() if S.setting_in_force(mid, k, params, REGISTER, ep)}
 
     def reset_setting(mid, param):
         _drop(extra, mid, param); _drop(drafts, mid, param); _setting_error(mid, param, None)
