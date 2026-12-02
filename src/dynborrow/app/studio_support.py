@@ -628,6 +628,169 @@ def check_value(method_id: str, param: str, value: Any, register: MethodRegister
     return None
 
 
+# ---------------------------------------------------------------------------------------------- settings panel
+# Every setting with guide text can be changed on the method page. The fields come from the register's schema: a number
+# (with its range), a choice, yes / no, or the numbers inside a prior (Beta(a, b), HalfNormal(scale), N(mean, sd) ...).
+# The engine is the platform's choice (other engines need packages the Studio does not install); a constant is fixed.
+FIXED_SETTINGS = {"engine"}
+FIELD_WORDS = {"a": "a", "b": "b", "scale": "scale", "shape": "shape", "rate": "rate", "mean": "mean", "sd": "SD",
+               "initial_mean": "mean of the first log hazard", "initial_sd": "SD of the first log hazard",
+               "rho_mean": "mean of the change between intervals", "rho_sd": "SD of the change between intervals",
+               "heterogeneity_sd": "between-study SD scale (half-normal)", "time_log_mean": "log mean of the time SD",
+               "time_log_sd": "log SD of the time SD", "discount": "w range"}
+DIST_WORDS = {"beta": "Beta", "halfnormal": "HalfNormal", "gamma": "Gamma", "normal": "Normal"}
+
+
+def _number_branch(prop: dict) -> dict | None:
+    """The number (or integer) form of a property, also inside oneOf (a scalar or one value per study / interval)."""
+    if prop.get("type") in ("number", "integer"):
+        return prop
+    for o in prop.get("oneOf") or []:
+        if o.get("type") in ("number", "integer"):
+            return o
+    return None
+
+
+def _leaf(path: list, label: str, prop: dict, value: Any, default: Any) -> dict | None:
+    if "enum" in prop and len(prop["enum"]) > 1:
+        return {"path": path, "label": label, "kind": "choice", "options": list(prop["enum"]), "value": value, "default": default}
+    if prop.get("type") == "boolean":
+        return {"path": path, "label": label, "kind": "yesno", "value": value, "default": default}
+    num = _number_branch(prop)
+    if num is None:
+        return None
+    lo, lo_open = (num["exclusiveMinimum"], True) if "exclusiveMinimum" in num else (num.get("minimum"), False)
+    hi, hi_open = (num["exclusiveMaximum"], True) if "exclusiveMaximum" in num else (num.get("maximum"), False)
+    return {"path": path, "label": label, "kind": "integer" if num.get("type") == "integer" else "number",
+            "min": lo, "min_open": lo_open, "max": hi, "max_open": hi_open,
+            "value": value if not isinstance(value, list) else None, "list_value": value if isinstance(value, list) else None,
+            "default": default}
+
+
+def setting_fields(method_id: str, param: str, register: MethodRegister, endpoint: str, current: Any) -> dict:
+    """How the settings panel edits one setting: {"editable", "prefix", "fields": [{"path", "label", "kind", ...}], "why"}.
+    `current` is the value the next run uses (None: the method's default). A field's path is where its value sits inside
+    the setting ([] for a plain number or choice, ["scale"] in HalfNormal(scale), ["discount", 0] for a range's lower end)."""
+    schema = register.get(method_id).params_schema_for(endpoint) or {}
+    prop = (schema.get("properties") or {}).get(param) or {}
+    default = prop.get("default")
+    if param in FIXED_SETTINGS:
+        return {"editable": False, "fields": [], "why": "chosen by the platform"}
+    if "const" in prop:
+        return {"editable": False, "fields": [], "why": "fixed for this endpoint"}
+    if prop.get("type") == "object":
+        cur = current if isinstance(current, dict) else (default if isinstance(default, dict) else {})
+        dflt = default if isinstance(default, dict) else {}
+        props = prop.get("properties") or {}
+        dist = props.get("dist") or {}
+        dist_name = cur.get("dist") or dist.get("const") or (dist.get("enum") or [None])[0]
+        fields = []
+        for k, sub in props.items():
+            if k == "dist":
+                continue
+            sd = sub.get("default", dflt.get(k))
+            if sub.get("type") == "array" and sub.get("minItems") == 2 and sub.get("maxItems") == 2:
+                items = sub.get("items") or {}
+                pair = cur.get(k, sd) if isinstance(cur.get(k, sd), list) else [None, None]
+                for i, end in enumerate(("lower", "upper")):
+                    f = _leaf([k, i], f"{FIELD_WORDS.get(k, k)}, {end}", items, pair[i] if len(pair) > i else None,
+                              (sd or [None, None])[i] if isinstance(sd, list) else None)
+                    if f:
+                        fields.append(f)
+                continue
+            f = _leaf([k], FIELD_WORDS.get(k, k.replace("_", " ")), sub, cur.get(k, sd), sd)
+            if f:
+                fields.append(f)
+        prefix = DIST_WORDS.get(str(dist_name).lower(), str(dist_name)) if dist_name else None
+        if "enum" in dist and len(dist["enum"]) > 1:
+            fields.insert(0, {"path": ["dist"], "label": "distribution", "kind": "choice", "options": list(dist["enum"]),
+                              "value": dist_name, "default": dflt.get("dist")})
+            prefix = None
+        base = dict(dflt)                  # what a changed field starts from when the setting is not set yet
+        for k, sub in props.items():
+            if k != "dist" and k not in base and "default" in sub:
+                base[k] = sub["default"]
+        if dist_name and "dist" in props:
+            base.setdefault("dist", dist_name)
+        return {"editable": bool(fields), "prefix": prefix, "fields": fields, "base": base,
+                "why": None if fields else "not editable here"}
+    if prop.get("type") == "array" and prop.get("minItems") == 2 and prop.get("maxItems") == 2:
+        items = prop.get("items") or {}
+        pair = current if isinstance(current, list) else (default if isinstance(default, list) else [None, None])
+        fields = [f for i, end in enumerate(("lower", "upper"))
+                  if (f := _leaf([i], end, items, pair[i], default[i] if isinstance(default, list) else None))]
+        return {"editable": True, "prefix": None, "fields": fields, "base": default if isinstance(default, list) else [None, None],
+                "why": None}
+    f = _leaf([], "value", prop, current if current is not None else default, default)
+    if f is None:
+        return {"editable": False, "fields": [], "why": "not editable here"}
+    return {"editable": True, "prefix": None, "fields": [f], "why": None}
+
+
+def field_problem(field: dict, value: Any) -> str | None:
+    """None when one entered field is in its range, else the problem in words ('Enter a number greater than 0.')."""
+    if field["kind"] in ("choice", "yesno"):
+        ok = value in field.get("options", [True, False])
+        return None if ok else "Choose one of the options."
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return "Enter a number."
+    if field["kind"] == "integer" and float(value) != int(value):
+        return "Enter a whole number."
+    lo, hi = field.get("min"), field.get("max")
+    if lo is not None and (value <= lo if field.get("min_open") else value < lo):
+        return f"Enter a number {'greater than' if field.get('min_open') else 'at least'} {lo:g}."
+    if hi is not None and (value >= hi if field.get("max_open") else value > hi):
+        return f"Enter a number {'below' if field.get('max_open') else 'at most'} {hi:g}."
+    return None
+
+
+def with_field(current: Any, path: list, value: Any, schema_default: Any = None) -> Any:
+    """The setting after one field changes: a copy with `value` at `path` (path [] replaces the whole value)."""
+    if not path:
+        return value
+    base = current if current is not None else schema_default
+    base = json.loads(json.dumps(base)) if base is not None else ({} if isinstance(path[0], str) else [None, None])
+    node = base
+    for i, key in enumerate(path[:-1]):
+        if isinstance(node, dict) and key not in node:
+            node[key] = {} if isinstance(path[i + 1], str) else [None, None]
+        node = node[key]
+    node[path[-1]] = value
+    return base
+
+
+def missing_fields(spec: dict, value: Any) -> list[str]:
+    """The fields of a prior or a range still empty in `value` (the run uses it only once every number is in)."""
+    out = []
+    for f in spec["fields"]:
+        node = value
+        for key in f["path"]:
+            node = node.get(key) if isinstance(node, dict) else (node[key] if isinstance(node, list) and len(node) > key else None)
+        if node is None:
+            out.append(f["label"])
+    return out
+
+
+def check_settings(method_id: str, params: dict, register: MethodRegister, endpoint: str) -> str | None:
+    """None when the register accepts a method's whole set of settings, else its first problem in one sentence."""
+    try:
+        register.validate_params(method_id, {k: v for k, v in params.items() if v is not None}, endpoint)
+    except Exception as e:
+        msg = str(e).split("\n")[0]
+        msg = re.sub(r"^\w+ params: ", "", msg).split("; ")[0]
+        return msg[:200]
+    return None
+
+
+def merged_values(values: dict[str, dict], extra: dict[str, dict]) -> dict[str, dict]:
+    """The analyst's values for a run: the method's main value (values) plus every other setting changed on its page."""
+    out = {m: dict(v or {}) for m, v in values.items()}
+    for m, v in extra.items():
+        if v:
+            out.setdefault(m, {}).update(v)
+    return out
+
+
 # ---------------------------------------------------------------------------------------------- run options
 def run_options(available: list[str], selected: list[str], values: dict[str, dict], decision_probability: float) -> dict:
     """compare-all screen options for one run: every available non-anchor method that is not selected is excluded;

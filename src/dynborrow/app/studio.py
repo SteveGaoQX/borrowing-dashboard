@@ -33,7 +33,7 @@ from .. import EXAMPLES_DIR, RUNS_DIR, ingest, tidy
 from ..agent.adapters import make_adapter
 from ..agent.explain import ExplanationToolbox
 from ..agent.orchestrator import AgentTrace, WorkflowSession
-from ..param_guide import parameter_guide
+from ..param_guide import parameter_guide, show_value
 from ..register import MethodRegister
 from ..schemas import check_dataset
 from ..screening import ANCHORS, assess_covariates, comparison_plan, prior_ess_unit
@@ -489,6 +489,9 @@ def server(input, output, session):
     values = reactive.Value({})           # method_id -> {param: value}
     values_src = reactive.Value({})       # method_id -> 'example' | 'yours'
     value_errors = reactive.Value({})     # method_id -> message
+    extra = reactive.Value({})            # method_id -> {setting: value}: every other setting changed on the method's page
+    extra_errors = reactive.Value({})     # method_id -> {setting: message}
+    drafts = reactive.Value({})           # method_id -> {setting: value}: a prior with numbers still empty, not used yet
     cutoff = reactive.Value(0.975)
     alpha = reactive.Value(0.025)          # one-sided level of the frequentist methods, set apart from the Bayesian cut-off
     view = reactive.Value("compare")      # 'compare' or a method_id
@@ -674,6 +677,7 @@ def server(input, output, session):
         m = q["default"] if q else None
         ds.set(d); ds_dir.set(directory); ds_label.set(label); question.set(q); mode.set(m); dir_src.set(None)
         base_plan.set(plan); available.set(avail); values.set(vals); values_src.set(vsrc); value_errors.set({})
+        extra.set({}); extra_errors.set({}); drafts.set({})
         ck = {}
         for key, fn in (("cov", lambda: S.covariate_check(d, directory)), ("outcome", lambda: S.outcome_check(d))):
             try:
@@ -1158,6 +1162,114 @@ def server(input, output, session):
         if v.get("mid") in available():
             apply_value(v.get("mid"), v.get("param"), v.get("value"))
 
+    def next_params(mid: str) -> dict:
+        """The settings the next run uses for one method: the plan's, then its main value, then the ones changed on its page."""
+        cfg = next((c for c in (base_plan() or {}).get("configurations", []) if c["method_id"] == mid), None)
+        p = dict((cfg or {}).get("params") or {})
+        p.update({k: x for k, x in (values().get(mid) or {}).items() if x is not None})
+        p.update(extra().get(mid) or {})
+        return p
+
+    def next_plan() -> dict:
+        """The plan as the next run would draft it, for the settings table: every method with next_params."""
+        p = dict(base_plan() or {})
+        p["configurations"] = [dict(c, params=next_params(c["method_id"])) if c["method_id"] not in ANCHORS else c
+                               for c in p.get("configurations", [])]
+        return p
+
+    def _setting_error(mid, param, msg):
+        errs = {m: dict(v) for m, v in extra_errors().items()}
+        if msg:
+            errs.setdefault(mid, {})[param] = msg
+        else:
+            errs.get(mid, {}).pop(param, None)
+            if not errs.get(mid):
+                errs.pop(mid, None)
+        extra_errors.set(errs)
+
+    def _drop(store, mid, param):
+        d = {m: dict(v) for m, v in store().items()}
+        d.get(mid, {}).pop(param, None)
+        if mid in d and not d[mid]:
+            d.pop(mid)
+        store.set(d)
+
+    def apply_setting(mid, param, path, raw) -> str | None:
+        """One field of a setting changed on the method page: checked against its range and against the method's whole
+        set of settings before the next run uses it."""
+        ep = _ep()
+        cur = (drafts().get(mid) or {}).get(param, next_params(mid).get(param))
+        try:
+            spec = S.setting_fields(mid, param, REGISTER, ep, cur)
+        except Exception:
+            return "This setting cannot be changed here."
+        path = list(path or [])
+        field = next((f for f in spec["fields"] if f["path"] == path), None)
+        if not spec["editable"] or field is None:
+            return "This setting cannot be changed here."
+        if field["kind"] in ("number", "integer"):
+            try:
+                value = None if raw is None or raw == "" else float(raw)
+            except (TypeError, ValueError):
+                value = None
+            if value is not None and math.isnan(value):
+                value = None
+            if value is None and not path and param not in (values().get(mid) or {}):
+                reset_setting(mid, param)          # an emptied box goes back to the method's default
+                return None
+            if field["kind"] == "integer" and value is not None and float(value).is_integer():
+                value = int(value)
+        elif field["kind"] == "yesno":
+            value = raw in (True, "true", "yes", 1)
+        else:
+            value = raw
+        err = S.field_problem(field, value)
+        if err:
+            _setting_error(mid, param, err)
+            return err
+        if param in (values().get(mid) or {}) and not path:
+            _setting_error(mid, param, None)
+            return apply_value(mid, param, value)
+        new = S.with_field(cur, path, value, spec.get("base"))
+        missing = S.missing_fields(spec, new) if path else []
+        if missing:
+            d = {m: dict(v) for m, v in drafts().items()}; d.setdefault(mid, {})[param] = new; drafts.set(d)
+            msg = "Also enter " + ", ".join(missing) + ": the run uses this setting once every number is in."
+            _setting_error(mid, param, msg)
+            return msg
+        _drop(drafts, mid, param)
+        err = S.check_settings(mid, {**next_params(mid), param: new}, REGISTER, ep)
+        if err:
+            _setting_error(mid, param, err)
+            return err
+        x = {m: dict(v) for m, v in extra().items()}; x.setdefault(mid, {})[param] = new; extra.set(x)
+        _setting_error(mid, param, None)
+        return None
+
+    def reset_setting(mid, param):
+        _drop(extra, mid, param); _drop(drafts, mid, param); _setting_error(mid, param, None)
+
+    @reactive.effect
+    @reactive.event(input.set_setting)
+    def _set_setting():
+        v = input.set_setting() or {}
+        if v.get("mid") in available():
+            apply_setting(v.get("mid"), v.get("param"), v.get("path"), v.get("value"))
+
+    @reactive.effect
+    @reactive.event(input.reset_all_settings)
+    def _reset_all_settings():
+        mid = (input.reset_all_settings() or {}).get("mid")
+        for param in list((extra().get(mid) or {})) + list((drafts().get(mid) or {})):
+            reset_setting(mid, param)
+
+    @reactive.effect
+    @reactive.event(input.reset_setting)
+    def _reset_setting():
+        v = input.reset_setting() or {}
+        if v.get("mid") in available():
+            reset_setting(v.get("mid"), v.get("param"))
+
     @reactive.effect
     @reactive.event(input.cutoff_set)
     def _cutoff():
@@ -1207,7 +1319,7 @@ def server(input, output, session):
         return list(ANCHORS) + [m for m in listed() if m in selected()]
 
     def current_signature() -> str:
-        return S.run_signature([m for m in listed() if m in selected()], values(), cutoff(), mode(), alpha())
+        return S.run_signature([m for m in listed() if m in selected()], S.merged_values(values(), extra()), cutoff(), mode(), alpha())
 
     def plan_with_cutoff() -> dict:
         p = dict(base_plan() or {})
@@ -1230,6 +1342,8 @@ def server(input, output, session):
             def tag_of(r, mid=mid, src=src):
                 if src in ("yours", "example") and r["param"] in (values().get(mid) or {}):
                     return " (input value)" if src == "yours" else " (prefilled example)"
+                if r["param"] in (extra().get(mid) or {}):
+                    return " (input value)"
                 return " (default)" if r["source"] in ("register default", "engine default") else ""
             sets = S.setting_lines(mid, rows, d, plan, tag_of)
             adj = S.adjustment_label(mid)
@@ -1252,9 +1366,14 @@ def server(input, output, session):
         if bad:
             ui.notification_show("Fix the value of " + ", ".join(S.method_name(m) for m in bad) + " first.", type="warning", duration=6)
             return
+        bad = [m for m, e in extra_errors().items() if e and m in chosen]
+        if bad:
+            ui.notification_show("Fix the settings of " + ", ".join(S.method_name(m) for m in bad) + " first (on the method's page).",
+                                 type="warning", duration=8)
+            return
         try:   # draft the exact plan that will run, so the analyst approves what executes
             s = RunSession(d, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=4)
-            s.compare_all(S.run_options(available(), chosen, values(), cutoff()))
+            s.compare_all(S.run_options(available(), chosen, S.merged_values(values(), extra()), cutoff()))
             if s.error or s.state.get("status") != "needs_review":
                 raise RuntimeError(s.error or f"the plan could not be prepared (status {s.state.get('status')})")
         except Exception as e:
@@ -1262,7 +1381,7 @@ def server(input, output, session):
             return
         plan = s.plan
         PENDING.clear(); PENDING.update(session=s, sig=current_signature(), chosen=chosen, alpha=alpha(), values=dict(values()),
-                                        values_src=dict(values_src()))
+                                        values_src=dict(values_src()), extra={m: dict(v) for m, v in extra().items()})
         ep = d["endpoint"]
         eq = next((r["quantity"] for r in plan.get("decision_rules", [])), None)
         prob = next((r["probability"] for r in plan.get("decision_rules", []) if r.get("probability") is not None), cutoff())
@@ -1303,7 +1422,7 @@ def server(input, output, session):
         try:
             RUN.clear()
             RUN.update(session=s, sig=PENDING.get("sig"), started=time.time(), finished=None, error=None, chosen=PENDING.get("chosen"),
-                       alpha=PENDING.get("alpha"), values=PENDING.get("values"), values_src=PENDING.get("values_src"),
+                       alpha=PENDING.get("alpha"), values=PENDING.get("values"), values_src=PENDING.get("values_src"), extra=PENDING.get("extra") or {},
                        rule=SR.rule_record(s.plan, PENDING.get("alpha"), name))
             EXP.clear(); EXP["session"] = None
             RUN["approval_file"] = str(SR.save_approval(STUDIO_RUNS, RUN["rule"]))
@@ -1499,8 +1618,16 @@ def server(input, output, session):
 
     def allowed_numbers() -> set[float]:
         nums = {float(cutoff()), round(1 - float(cutoff()), 9)}
-        for v in values().values():
-            nums |= {float(x) for x in v.values() if isinstance(x, (int, float)) and not isinstance(x, bool)}
+        def walk(x):
+            if isinstance(x, dict):
+                for y in x.values():
+                    walk(y)
+            elif isinstance(x, (list, tuple)):
+                for y in x:
+                    walk(y)
+            elif isinstance(x, (int, float)) and not isinstance(x, bool):
+                nums.add(float(x))
+        walk(values()); walk(extra())
         plan = RUN.get("plan") or base_plan() or {}
         for c in plan.get("configurations", []):
             for x in (c.get("params") or {}).values():
@@ -1525,6 +1652,10 @@ def server(input, output, session):
                                   decision_rule=S.rule_text(plan_with_cutoff(), ds()), guide=guide_for_assistant(), facts=facts,
                                   history=history + [{"role": "user", "text": text}])
         ctx.update(rule_context())
+        changed = {S.method_name(m, REGISTER): {S.setting_name(k): show_value(x) for k, x in v.items()}
+                   for m, v in extra().items() if v and m in listed()}
+        if changed:
+            ctx["other_settings_set_by_analyst"] = changed
         prov, mdl = provider(), model_name()
         avail, vals, allowed = list(ANCHORS) + listed(), {m: {"param": next(iter(v))} for m, v in values().items() if v}, allowed_numbers()
 
@@ -1670,6 +1801,8 @@ def server(input, output, session):
         if not d:
             return None
         sug = suggested(); sel = set(selected()); vals = values(); errs = value_errors(); src = values_src()
+        n_changed = {m: len(v) for m, v in extra().items() if v}
+        bad_settings = {m for m, v in extra_errors().items() if v}
         base_ids = {r["config_id"] for r in (RUN.get("rows") or []) if not r.get("base_config_id")}
         verdict = {v["method_id"]: v for v in (RUN.get("verdicts") or []) if v["config_id"] in base_ids}
         mid_of = {r["config_id"]: r["method_id"] for r in (RUN.get("rows") or [])}
@@ -1736,7 +1869,14 @@ def server(input, output, session):
                     ui.div(errs[mid], class_="err") if mid in errs else None,
                     delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, param, d)) if param == "delta" else None,
                     class_="mval")
-            return ui.TagList(head, extra)
+            link = None
+            if on and not locked:
+                n = n_changed.get(mid, 0)
+                link = ui.div(ui.tags.a("All settings" + (f" · {n} changed" if n else "") + " ›", href="#", class_="mlink",
+                                        onclick=f"event.preventDefault();{js_view('open_method', mid)}"),
+                              ui.span(" · a setting needs fixing", class_="err") if mid in bad_settings else None,
+                              class_="mset")
+            return ui.TagList(head, extra, link)
 
         bench = {m: t[0].upper() + t[1:] for m, t in S.benchmark_lines(d)}
         items = listed()
@@ -2488,41 +2628,102 @@ def server(input, output, session):
             lines.append(ui.p("This method has no borrowing weight of its own." if mid in ANCHORS else "No weight reported.", class_="note"))
         return ui.div(ui.div(ui.tags.h3("How it borrowed"), class_="card2-h"), ui.div(*lines, class_="card2-b"), class_="card2")
 
+    def setting_editor(mid: str, r: dict, d: dict):
+        """The 'Next run' cell of one setting: a field for every number and choice in it (a prior's numbers side by side),
+        with its range, whether the value is yours, the problem if one was entered, and the way back to the default."""
+        param, ep = r["param"], d["endpoint"]["type"]
+        choice = values().get(mid) or {}
+        if param in choice:                       # the method's main value: also in the method list
+            cur = choice[param]                   # None: not set, the method's default applies
+            shown = f"{cur:g}" if isinstance(cur, (int, float)) and not isinstance(cur, bool) else ""
+            return ui.div(ui.div(ui.tags.input(type="number", step="any", value=shown,
+                                               onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: this.valueAsNumber}})"),
+                                 class_="inline-edit"),
+                          ui.div(S.value_meaning(mid, param, cur, d) or "", class_="src"),
+                          ui.div(S.value_source_note(values_src().get(mid), mid, ep), class_="src"),
+                          ui.div(value_errors()[mid], class_="err") if mid in value_errors() else None)
+        draft = (drafts().get(mid) or {}).get(param)
+        mine = param in (extra().get(mid) or {})
+        cur = draft if draft is not None else next_params(mid).get(param)
+        try:
+            spec = S.setting_fields(mid, param, REGISTER, ep, cur)
+        except Exception:
+            spec = {"editable": False, "fields": [], "why": None}
+        if not spec["editable"]:
+            return ui.span(spec.get("why") or "same", class_="src")
+        parts = []
+        for f in spec["fields"]:
+            def send(expr, f=f):
+                return (f"studioSend('set_setting', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, "
+                        f"path: {json.dumps(f['path'])}, value: {expr}, t: Date.now()}})")
+            v = f.get("value")
+            if f["kind"] in ("number", "integer"):
+                lo, hi = f.get("min"), f.get("max")
+                rng = (f"{'>' if f.get('min_open') else '≥'} {lo:g}" if lo is not None else "") + \
+                      (" and " if lo is not None and hi is not None else "") + \
+                      (f"{'<' if f.get('max_open') else '≤'} {hi:g}" if hi is not None else "")
+                el = ui.tags.input(type="number", step="1" if f["kind"] == "integer" else "any",
+                                   value=f"{v:g}" if isinstance(v, (int, float)) and not isinstance(v, bool) else "",
+                                   placeholder="default" if v is None else None, title=rng or None,
+                                   onchange=send("this.value === '' ? null : this.valueAsNumber"))
+            elif f["kind"] == "yesno":
+                el = ui.tags.select(ui.tags.option("no", value="no", selected="selected" if not v else None),
+                                    ui.tags.option("yes", value="yes", selected="selected" if v else None),
+                                    onchange=send("this.value === 'yes'"))
+            else:
+                el = ui.tags.select(*[ui.tags.option(str(o).replace("_", " "), value=str(o), selected="selected" if o == v else None)
+                                      for o in f["options"]], onchange=send("this.value"))
+            parts.append(ui.tags.label(ui.span(f["label"], class_="fl"), el, class_="fld") if f["label"] != "value" else el)
+        prefix = spec.get("prefix")
+        row = ui.div(ui.span(prefix + "(", class_="pfx") if prefix else None, *parts, ui.span(")", class_="pfx") if prefix else None,
+                     class_="inline-edit")
+        lst = next((f["list_value"] for f in spec["fields"] if f.get("list_value")), None)
+        err = (extra_errors().get(mid) or {}).get(param)
+        status = ui.div("your value · " if mine or draft is not None else "",
+                        ui.tags.a("back to default", href="#", class_="mlink",
+                                  onclick=f"event.preventDefault();{js('reset_setting', {'mid': mid, 'param': param})}"),
+                        class_="src") if mine or draft is not None or err else ui.div("the plan's value" if r["source"] == "set in the plan" else "default", class_="src")
+        return ui.div(row,
+                      ui.div(f"per-study values {show_value(lst)}; a number here applies to every one", class_="src") if lst else None,
+                      status, ui.div(err, class_="err") if err else None)
+
     def settings_card(mid: str):
         d = ds()
         ran = bool(RUN.get("plan")) and any(c["method_id"] == mid for c in RUN["plan"]["configurations"])
-        plan = RUN["plan"] if ran else base_plan()
         try:
-            entry = next((e for e in parameter_guide(plan, d, REGISTER) if e["method_id"] == mid), None)
+            entry = next((e for e in parameter_guide(next_plan(), d, REGISTER) if e["method_id"] == mid), None)
         except Exception:
             entry = None
+        try:
+            used_entry = next((e for e in parameter_guide(RUN["plan"], d, REGISTER) if e["method_id"] == mid), None) if ran else None
+        except Exception:
+            used_entry = None
+        used_rows = {r["param"]: r for r in (used_entry or {}).get("rows", [])}
         choice = values().get(mid) or {}
-        src = values_src().get(mid)
+        mine = extra().get(mid) or {}
         used_src = (RUN.get("values_src") or {}).get(mid) if ran else None
+        used_mine = (RUN.get("extra") or {}).get(mid) or {}
         main, more = [], []
         for r in (entry or {}).get("rows", []):
-            if r["param"] == "engine":
+            if r["param"] in S.FIXED_SETTINGS:
                 more.append(r); continue
-            (main if r["param"] in choice or r["param"] in MAIN_PARAMS.get(mid, ()) else more).append(r)
+            (main if r["param"] in choice or r["param"] in mine or r["param"] in MAIN_PARAMS.get(mid, ()) else more).append(r)
 
         def tr(r):
-            used_words = (("your value" if used_src == "yours" else "prefilled example")
-                          if r["param"] in choice and used_src in ("yours", "example") else r["source"])
-            shown_value = (S.setting_lines(mid, [r], d, plan, lambda _r: "") or [r["value"]])[0].split(": ", 1)[-1] \
-                if r["value"] == "not set" else r["value"]
-            used = ui.TagList(ui.span(shown_value), ui.div(used_words.replace("engine default", "default").replace("register default", "default"),
-                                                            class_="src")) if ran else ui.span("not run yet", class_="src")
-            if r["param"] in choice:
-                cur = choice[r["param"]]     # None: not set, the method's default applies
-                shown = f"{cur:g}" if isinstance(cur, (int, float)) and not isinstance(cur, bool) else ""
-                nxt = ui.div(ui.div(ui.tags.input(type="number", step="any", value=shown,
-                                                  onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(r['param'])}, value: this.valueAsNumber}})"),
-                                    class_="inline-edit"),
-                             ui.div(S.value_meaning(mid, r["param"], cur, d) or "", class_="src"),
-                             ui.div(S.value_source_note(src, mid, d["endpoint"]["type"]), class_="src"))
+            u = used_rows.get(r["param"])
+            if not ran:
+                used = ui.span("not run yet", class_="src")
+            elif u is None:
+                used = ui.span("not used", class_="src")
             else:
-                nxt = ui.span("same", class_="src")
-            return ui.tags.tr(ui.tags.td(S.setting_name(r["param"]), class_="p"), ui.tags.td(used), ui.tags.td(nxt),
+                used_words = ("your value" if r["param"] in used_mine else
+                              ("your value" if used_src == "yours" else "prefilled example") if r["param"] in choice and used_src in ("yours", "example")
+                              else u["source"])
+                shown_value = (S.setting_lines(mid, [u], d, RUN["plan"], lambda _r: "") or [u["value"]])[0].split(": ", 1)[-1] \
+                    if u["value"] == "not set" else u["value"]
+                used = ui.TagList(ui.span(shown_value), ui.div(used_words.replace("engine default", "default").replace("register default", "default"),
+                                                                class_="src"))
+            return ui.tags.tr(ui.tags.td(S.setting_name(r["param"]), class_="p"), ui.tags.td(used), ui.tags.td(setting_editor(mid, r, d)),
                               ui.tags.td(S.external_words(r["default"]), class_="e"), ui.tags.td(S.external_words(r["effect"]), class_="e"))
 
         head = ui.tags.thead(ui.tags.tr(ui.tags.th("Setting"), ui.tags.th("Used in this run"), ui.tags.th("Next run"),
@@ -2533,19 +2734,26 @@ def server(input, output, session):
             body.append(ui.tags.table(head, ui.tags.tbody(*[tr(r) for r in main]), class_="t2 ptable"))
         if more:
             body.append(ui.tags.details(ui.tags.summary(f"More settings ({len(more)})"),
-                                        ui.tags.table(head, ui.tags.tbody(*[tr(r) for r in more]), class_="t2 ptable"), class_="more"))
+                                        ui.tags.table(head, ui.tags.tbody(*[tr(r) for r in more]), class_="t2 ptable"), class_="more",
+                                        open=True if any(r["param"] in mine or r["param"] in (drafts().get(mid) or {})
+                                                          or r["param"] in (extra_errors().get(mid) or {}) for r in more) else None))
         if not body:
             body.append(ui.p("No settings: this method has nothing to tune.", style="color:var(--muted);font-size:.86rem;margin:0"))
         if tech:
             body.append(ui.div("Sampling and accuracy settings (" + ", ".join(tech) + ") change precision and run time, not the model.", class_="note"))
         if mid in ("SAM", "PS_SAM"):
             body.append(delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, "delta", d)))
+        if mine or (drafts().get(mid) or {}):
+            body.append(ui.div(ui.tags.button("Back to the defaults", class_="btn2", onclick=js("reset_all_settings", {"mid": mid, "t": time.time()})),
+                               style="margin-top:10px"))
         changed = RUN.get("sig") is not None and current_signature() != RUN.get("sig") and mid in selected()
         if changed:
             body.append(ui.div(ui.tags.button("Review and run again with these settings", class_="btn2 primary", onclick=js("run_click", time.time())),
                                style="margin-top:12px"))
-        sub = "the value in the box is the one you set; the other settings show what the plan uses" if choice else None
-        return ui.div(ui.div(ui.tags.h3("Settings"), ui.span(sub, class_="sub") if sub else None, class_="card2-h"),
+        elif mid not in selected() and mid not in ANCHORS and mine:
+            body.append(ui.div("Add this method to the analysis (tick it in the list) to run it with these settings.", class_="note"))
+        sub = "change any setting in the Next run column; each is checked against its range and the method's other settings"
+        return ui.div(ui.div(ui.tags.h3("Settings"), ui.span(sub, class_="sub"), class_="card2-h"),
                       ui.div(*body, class_="card2-b"), class_="card2")
 
     def ps_card(result: dict):

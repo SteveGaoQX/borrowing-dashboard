@@ -1352,3 +1352,100 @@ def test_start_page_upload_left_examples_right():
     assert html.count("concurrent controls</span>") == 9 and "patient-level" in html and "Covariate imbalance" in html
     assert "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" in studio.STUDIO_CSS
     assert "event.target.closest(&apos;#open_upload&apos;)" in html          # a click inside the button: no 2nd dialog (Codex)
+
+
+# ---------------------------------------------------------------------------------------------- settings panel
+def _all_settings():
+    for mid in R.ids():
+        m = R.get(mid)
+        for ep in m.endpoints or []:
+            props = (m.params_schema_for(ep) or {}).get("properties") or {}
+            for param in props:
+                if param in (m.param_guide or {}):
+                    yield mid, ep, param
+
+
+@pytest.mark.parametrize("mid,ep,param", list(_all_settings()))
+def test_every_setting_has_fields_and_its_defaults_pass(mid, ep, param):
+    spec = S.setting_fields(mid, param, R, ep, None)
+    if not spec["editable"]:
+        assert param in S.FIXED_SETTINGS or "const" in R.get(mid).params_schema_for(ep)["properties"][param]
+        return
+    assert spec["fields"]
+    for f in spec["fields"]:
+        assert f["kind"] in ("number", "integer", "choice", "yesno")
+        if f.get("default") is not None and f["kind"] in ("number", "integer"):
+            assert S.field_problem(f, f["default"]) is None, (mid, param, f)
+
+
+def test_prior_fields_keep_the_distribution_and_range():
+    spec = S.setting_fields("RMAP", "tau_prior", R, "binary", None)
+    assert spec["prefix"] == "HalfNormal" and [f["path"] for f in spec["fields"]] == [["scale"]]
+    new = S.with_field(None, ["scale"], 1.0, spec["base"])
+    assert new == {"dist": "HalfNormal", "scale": 1.0}
+    assert S.check_settings("RMAP", {"tau_prior": new}, R, "binary") is None
+    # SAM's map prior has no default: a changed scale still carries its distribution
+    spec = S.setting_fields("SAM", "tau_prior", R, "binary", None)
+    assert S.with_field(None, ["scale"], 0.3, spec["base"]) == {"dist": "HalfNormal", "scale": 0.3}
+    spec = S.setting_fields("COMMENSURATE", "tau_prior", R, "binary", None)
+    assert spec["prefix"] == "Gamma" and [f["label"] for f in spec["fields"]] == ["shape", "rate"]
+    assert S.with_field({"dist": "gamma", "shape": 0.001, "rate": 0.001}, ["rate"], 1.0) == {"dist": "gamma", "shape": 0.001, "rate": 1.0}
+
+
+def test_a_prior_with_an_empty_number_waits():
+    spec = S.setting_fields("SAM", "nf_prior", R, "continuous", None)   # no default: N(mean, sd) from the plan
+    half = S.with_field(None, ["mean"], 0.0, spec["base"])
+    assert S.missing_fields(spec, half) == ["SD"]
+    assert S.missing_fields(spec, S.with_field(half, ["sd"], 10.0, spec["base"])) == []
+
+
+def test_ranges_and_choices():
+    f = S.setting_fields("RMAP", "robust_weight", R, "binary", None)["fields"][0]
+    assert f["kind"] == "number" and f["min"] == 0 and f["max"] == 1 and f["value"] == 0.2
+    assert S.field_problem(f, 1.2) == "Enter a number at most 1."
+    assert S.field_problem(f, None) == "Enter a number."
+    g = S.setting_fields("RMAP", "tau_prior", R, "binary", None)["fields"][0]
+    assert S.field_problem(g, 0) == "Enter a number greater than 0."
+    n = S.setting_fields("RMAP", "n_components", R, "binary", None)["fields"][0]
+    assert n["kind"] == "integer" and S.field_problem(n, 2.5) == "Enter a whole number."
+    c = S.setting_fields("SAM", "informative_prior", R, "binary", None)["fields"][0]
+    assert c["kind"] == "choice" and c["options"] == ["map", "pooled_beta"] and c["value"] == "pooled_beta"
+    y = S.setting_fields("DISCOUNT_PRIOR", "fix_alpha", R, "binary", None)["fields"][0]
+    assert y["kind"] == "yesno" and S.field_problem(y, True) is None
+    assert not S.setting_fields("NPP", "engine", R, "binary", None)["editable"]
+    assert not S.setting_fields("RMAP", "robust_mean", R, "binary", None)["editable"]
+    assert S.setting_fields("RMAP", "robust_mean", R, "continuous", None)["editable"]
+
+
+def test_pairs_and_per_study_values():
+    spec = S.setting_fields("PS_SAM", "trim", R, "binary", None)
+    assert [f["value"] for f in spec["fields"]] == [0.1, 0.9]
+    assert S.with_field([0.1, 0.9], [1], 0.8) == [0.1, 0.8]
+    assert S.check_settings("PS_SAM", {"delta": 0.1, "trim": [0.1, 0.8]}, R, "binary") is None
+    spec = S.setting_fields("SURV_EXNEX", "ex_probability", R, "survival", [0.2, 0.5, 0.8])
+    assert spec["fields"][0]["list_value"] == [0.2, 0.5, 0.8] and spec["fields"][0]["value"] is None
+    spec = S.setting_fields("SURV_EXNEX", "hyperpriors", R, "survival", None)
+    new = S.with_field(None, ["heterogeneity_sd"], 1.0, spec["base"])
+    assert new["heterogeneity_sd"] == 1.0 and new["initial_sd"] == 10 and new["discount"] == [0, 1]
+    assert S.check_settings("SURV_EXNEX", {"hyperpriors": new}, R, "survival") is None
+
+
+def test_whole_set_is_checked_and_merged_into_the_run():
+    assert S.check_settings("SAM", {"delta": 0.1, "prior_odds": 0.5}, R, "binary") is None
+    assert "prior_odds" in S.check_settings("SAM", {"delta": 0.1, "prior_odds": -1}, R, "binary")
+    merged = S.merged_values({"SAM": {"delta": 0.1}, "PSCL": {"total_borrow": None}},
+                             {"SAM": {"prior_odds": 0.5}, "RMAP": {"robust_weight": 0.5}})
+    assert merged == {"SAM": {"delta": 0.1, "prior_odds": 0.5}, "PSCL": {"total_borrow": None}, "RMAP": {"robust_weight": 0.5}}
+    opts = S.run_options(["SAM", "PSCL", "RMAP"], ["SAM", "RMAP"], merged, 0.975)
+    assert opts["overrides"] == {"SAM": {"delta": 0.1, "prior_odds": 0.5}, "RMAP": {"robust_weight": 0.5}}
+    assert S.run_signature(["SAM"], merged, 0.975, None) != S.run_signature(["SAM"], {"SAM": {"delta": 0.1}}, 0.975, None)
+
+
+def test_changed_settings_reach_the_drafted_plan(tmp_path):
+    from dynborrow.app.studio import RunSession
+    d = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_pscl_balanced_v1.json").read_text())
+    s = RunSession(d, R, dataset_dir=EXAMPLES_DIR / "datasets", out_root=tmp_path, workers=1)
+    merged = {"RMAP": {"robust_weight": 0.5, "tau_prior": {"dist": "HalfNormal", "scale": 1.0}}}
+    s.compare_all(S.run_options(["RMAP"], ["RMAP"], merged, 0.975))
+    cfg = next(c for c in s.plan["configurations"] if c["method_id"] == "RMAP")
+    assert cfg["params"]["robust_weight"] == 0.5 and cfg["params"]["tau_prior"] == {"dist": "HalfNormal", "scale": 1.0}
