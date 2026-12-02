@@ -1,6 +1,37 @@
 # B8 — MEM + BART: hyperparameters
 
-DRAFT — not yet reviewed
+Sources: Boatman, Vock & Koopmeiners (2021), Stat Med 40(24):5115–5130; borrowr 0.2.0 source (`pate()`, `bart()`,
+`wbart()`, `make_prior_trees()`).
+
+## exch_prob: (a) and (b)
+
+- Paper: not fixed. Pr(Z = 1) = 1/2 and (1/2)^r (r = number of predictors) in the first simulation (p. 5122), 1/r and
+  (1/2)^(r²) in the second, where (1/2)^r "discouraged borrowing too strongly" (p. 5124), (1/2)^r with r = 39 in the
+  example (p. 5127). Package default 1/2.
+- Effect: bias and RMSE under drift are "higher using model priors that do not discourage borrowing" (pp. 5124–5125);
+  no type I error or power reported.
+- Range: {0.03, 0.1, 0.2, 0.5} (for our r = 5: (1/2)^r, 0.1, 1/r, 1/2).
+
+## model_prior: (a) and (b)
+
+"power" = (1/2)^(p+1), "powerlog" = 1/(p + 1) (`pate()`), the paper's r rules; both override exch_prob. Same knob, so
+fix "none".
+
+## BART priors: modelling choice
+
+- `bart()` uses ntree in the leaf prior and the prior trees, but does not pass it to `wbart()`, so the posterior always
+  has 200 trees. Only ntree = 200 keeps the two parts the same model.
+- Marginal-likelihood part: ν = 3, sigquant 0.9, base 0.95, power 2 hard-coded (`bart()`, `make_prior_trees()`);
+  `wbart()` defaults are the same. They agree only at the defaults.
+- Paper: "the default hyperparameters m = 200 and ν = 3" (p. 5122).
+
+## nprior: (c)
+
+Prior-tree draws for the marginal likelihood; 100 as in the paper (p. 5122). Fix after a stability check.
+
+**Conclusion:** tune exch_prob only (one value for all sources); fix model_prior "none", ntree 200, BART defaults.
+
+## Reference
 
 Chosen implementation: `borrowr::pate(formula, estimator, data, src_var, primary_source, exch_prob, trt_var,
 compliance_var, ndpost = 1000, model_prior = c("none", "power", "powerlog"), ...)`, borrowr 0.2.0. Arguments in
