@@ -2,6 +2,8 @@
 
 Status (2026-11-23, Sijia): **passed: all 99 printed numbers of the vignette reproduced to the last printed digit.**
 
+actual.json: `pass` true, 99/99 numbers.
+
 ## What is checked
 
 psborrow2's own worked example of PS-weighted dynamic borrowing, the vignette "2. Matching and Weighting Application

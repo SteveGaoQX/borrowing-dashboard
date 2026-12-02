@@ -1,0 +1,1 @@
+data 20261019; Stan seeds (fits in ../2/run.R): binary 201, continuous 202, survival 203; divscan.R: 301, 302

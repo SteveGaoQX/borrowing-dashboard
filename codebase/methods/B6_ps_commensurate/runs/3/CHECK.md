@@ -4,6 +4,8 @@ Status (Sijia): **tau → large passed for continuous and survival; binary 0.106
 tau → 0 not passed: continuous 3.72 MC SE from fullborrow; the fits have 7–31 % divergent draws.** Numbers from
 `../2/run.R` (same fits, `../2/actual.json`) and `divscan.R` (`divscan_binary.json`).
 
+actual.json: `pass` false, 4/6 checks passed. Failed: binary tau → large 0.106 MLE-SE (limit 0.1); continuous tau → 0 3.72 MC SE (limit 2).
+
 ## What is checked
 
 1. **tau → 0** (half-normal scale 1e-3 on the SD tau): the current and external control intercepts are tied, so the
@@ -48,6 +50,7 @@ The package writes the model in the centred form (`gammaCC ~ normal(gammaEC, tau
 ```
 Rscript ../2/run.R 4 5000 ../2      # tau → 0 and tau → large, all endpoints
 Rscript divscan.R                    # divergences against the scale (binary, two seeds), about 15 min
+python3 ../verdict.py 3  # adds rule_checks, n_checks, n_passed, verdict, pass to actual.json
 ```
 
 The cohort is that of runs/1–2 (`../cohort.R`, `../1/matched_external_ids.json`).

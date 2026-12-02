@@ -3,6 +3,10 @@
 Each run gets `runs/<k>/` with input.json, params.json, seed, expected.json, actual.json, CHECK.md. runs/1–6 assembled (2026-11-23);
 MDS-1 has no B6 method.
 
+`pass` in each actual.json covers every rule of its expected.json, with `n_checks`, `n_passed` and `verdict`
+(`verdict.py k` for runs/1–3 and 6, `4/summarise.R`, `5/compare.py`). Now: runs/2, 5, 6 passed; runs/1 10/12, runs/3 4/6,
+runs/4 38/40 partly passed.
+
 runs/1–3 share one cohort: `cohort.R` regenerates the 450 patients and takes the 50 matched external controls from
 `1/matched_external_ids.json`.
 

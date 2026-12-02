@@ -123,5 +123,67 @@
       "hcp_gamma_0.5_0.125": true,
       "hcp_gamma_0.001_0.001": true
     }
-  }
+  },
+  "rule_checks": [
+    {
+      "criterion": "binary, borrowing_none vs MLE: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0443,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "binary, borrowing_full vs weighted MLE: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0377,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "binary, hcp_gamma_0.5_0.125: posterior mean between borrowing_none and borrowing_full, within 2 combined MCSE",
+      "ours": true,
+      "limit": true,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "binary, hcp_gamma_0.001_0.001: posterior mean between borrowing_none and borrowing_full, within 2 combined MCSE",
+      "ours": true,
+      "limit": true,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, borrowing_none vs MLE: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0229,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, borrowing_full vs weighted MLE: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0222,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, hcp_gamma_0.5_0.125: posterior mean between borrowing_none and borrowing_full, within 2 combined MCSE",
+      "ours": true,
+      "limit": true,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, hcp_gamma_0.001_0.001: posterior mean between borrowing_none and borrowing_full, within 2 combined MCSE",
+      "ours": true,
+      "limit": true,
+      "pass": true,
+      "gap": null
+    }
+  ],
+  "n_checks": 8,
+  "n_passed": 8,
+  "verdict": "passed",
+  "pass": true
 }

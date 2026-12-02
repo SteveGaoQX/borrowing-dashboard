@@ -1002,5 +1002,9 @@
   "weibull_ph": 0
  },
  "n_cells": 99,
- "n_fail": 0
+ "n_fail": 0,
+ "n_checks": 99,
+ "n_passed": 99,
+ "verdict": "passed",
+ "pass": true
 }

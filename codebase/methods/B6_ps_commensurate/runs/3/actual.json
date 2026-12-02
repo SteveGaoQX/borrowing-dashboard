@@ -1,0 +1,85 @@
+{
+  "source": "fits written by ../2/run.R (../2/actual.json, checks.<endpoint>.runs3); divergences by scale: divscan_binary.json",
+  "tau0_vs_fullborrow": {
+    "binary": {
+      "diff": 0.02561264,
+      "z_mcse": 0.48960842
+    },
+    "continuous": {
+      "diff": -0.01825982,
+      "z_mcse": 3.71569449
+    },
+    "survival": {
+      "diff": 0.00213484,
+      "z_mcse": 0.59263445
+    }
+  },
+  "tau_large_vs_separate_intercepts": {
+    "binary": {
+      "post": 0.36534004,
+      "mle": 0.32461816,
+      "mle_se": 0.38564805,
+      "diff_in_mle_se": 0.10559338
+    },
+    "continuous": {
+      "post": 0.43972415,
+      "mle": 0.43686268,
+      "mle_se": 0.16903988,
+      "diff_in_mle_se": 0.01692777
+    },
+    "survival": {
+      "post": -0.56313893,
+      "mle": -0.57492704,
+      "mle_se": 0.21041708,
+      "diff_in_mle_se": 0.05602257
+    }
+  },
+  "rule_checks": [
+    {
+      "criterion": "binary, tau -> 0 (half-normal 1e-3) vs fullborrow: |difference| in MC SE",
+      "ours": 0.4896,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "binary, tau -> large (half-Cauchy 1e3) vs the separate-intercept MLE: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.1056,
+      "limit": 0.1,
+      "pass": false,
+      "gap": 0.0056
+    },
+    {
+      "criterion": "continuous, tau -> 0 (half-normal 1e-3) vs fullborrow: |difference| in MC SE",
+      "ours": 3.7157,
+      "limit": 2,
+      "pass": false,
+      "gap": 1.7157
+    },
+    {
+      "criterion": "continuous, tau -> large (half-Cauchy 1e3) vs the separate-intercept MLE: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.0169,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, tau -> 0 (half-normal 1e-3) vs fullborrow: |difference| in MC SE",
+      "ours": 0.5926,
+      "limit": 2,
+      "pass": true,
+      "gap": null
+    },
+    {
+      "criterion": "survival, tau -> large (half-Cauchy 1e3) vs the separate-intercept MLE: |posterior mean - MLE| in MLE-SE",
+      "ours": 0.056,
+      "limit": 0.1,
+      "pass": true,
+      "gap": null
+    }
+  ],
+  "n_checks": 6,
+  "n_passed": 4,
+  "verdict": "partly passed",
+  "pass": false
+}
