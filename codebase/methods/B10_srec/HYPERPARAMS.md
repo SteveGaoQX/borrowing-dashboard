@@ -2,7 +2,7 @@
 
 Sources: Gao et al. (2025), Biometrika 112(2):asae069 (arXiv 2306.16642v2; continuous); Gao et al. (2025), ICML
 (arXiv 2410.18409v2; survival); Zhu, Yang & Wang (2025), ICML (arXiv 2410.11713; intFRT); SelectiveIntegrative 2.0 in
-`code/`.
+`codebase/packages/SelectiveIntegrative_Gaochenyin`.
 
 ## Survival (srEC_Surv)
 
