@@ -1,8 +1,11 @@
 # B6 runs/3: degenerate tau
 
 Status (Sijia): **tau → large passed for continuous and survival; binary 0.106 MLE-SE (tolerance 0.1, not passed).
-tau → 0 not passed: continuous 3.72 MC SE from fullborrow; the fits have 7–31 % divergent draws.** Numbers from
-`../2/run.R` (same fits, `../2/actual.json`) and `divscan.R` (`divscan_binary.json`).
+tau → 0 passed for all three; continuous only with 10 Stan seeds pooled (z 1.19): the first seed alone gave 3.72, but
+with 4–34 % divergent draws rstan's MC SE is 2.7 times too small (runs/7).** Numbers from `../2/run.R` (same fits,
+`../2/actual.json`), `../7/tau0_seeds.R` (`../7/tau0_seeds.csv`) and `divscan.R` (`divscan_binary.json`).
+
+actual.json: `pass` false, 5/6 checks passed. Failed: binary tau → large 0.106 MLE-SE (limit 0.1).
 
 ## What is checked
 
@@ -29,6 +32,11 @@ Divergent transitions: 118–336 of 10,000 draws.
 |---|---|---|---|---|---|---|
 | binary | 0.669 | 0.643 | 0.49 | 1,668 | 1.105 | 33 |
 | continuous | 0.420 | 0.438 | 3.72 | 1,683 | 1.012 | 805 |
+
+Continuous over 10 Stan seeds (`../7/tau0_seeds.csv`; seed 202 is the row above, reproduced exactly): single-seed z 0.02–3.72,
+2 of 10 above 2; the difference varies between seeds with SD 0.0095, rstan reports a combined MC SE of 0.0035. Pooled
+difference −0.0036, SE 0.0030 from the spread between seeds, z 1.19. Steve's rerun (CmdStan 2.40) gave z 0.12: another
+platform, another path of the chains.
 | survival | -0.502 | -0.504 | 0.59 | 1,279 | 1.001 | 3,269 |
 
 Binary, same data, by half-normal scale (`divscan.R`, two Stan seeds, 10,000 draws each; fullborrow 0.643, noborrow 0.339):
@@ -48,6 +56,8 @@ The package writes the model in the centred form (`gammaCC ~ normal(gammaEC, tau
 ```
 Rscript ../2/run.R 4 5000 ../2      # tau → 0 and tau → large, all endpoints
 Rscript divscan.R                    # divergences against the scale (binary, two seeds), about 15 min
+(cd ../7 && Rscript tau0_seeds.R 10 2)   # the continuous tau → 0 fit over 10 Stan seeds, about 20 min
+python3 ../verdict.py 3  # adds rule_checks, n_checks, n_passed, verdict, pass to actual.json
 ```
 
 The cohort is that of runs/1–2 (`../cohort.R`, `../1/matched_external_ids.json`).

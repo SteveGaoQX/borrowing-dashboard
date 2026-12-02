@@ -6,6 +6,8 @@ of 0.005 in the posterior mean, about 1 % of the posterior SD. psBayesborrow's d
 too small (see below); the tau-integrated prototype in code/ agrees with psborrow2.** The two programs agree to within 0.007 on
 every posterior mean, against posterior SDs of 0.16–0.39. Run in the container (CmdStan 2.36.0), not on Cannon.
 
+actual.json: `pass` false, 10/12 checks passed. Failed: binary Gamma(0.5, 0.125), mean 2.05 and SD 2.36 combined MCSE (limit 2).
+
 ## Why reweighting
 
 Both packages fit the same model for each endpoint: linear predictor γ_source + θ·treat + β'x with β shared across
@@ -48,6 +50,7 @@ combined MCSE, the two psborrow2 runs by 1.1 of theirs.
 cd codebase/methods/B6_ps_commensurate/runs/1
 Rscript run.R all .          # about 6 minutes; rstan, psBayesborrow 1.1.0, psborrow2 0.0.5.1, CmdStan
 Rscript run.R binary . 1000  # the repeat with fresh seeds (writes actual_binary_seed+1000.json)
+python3 ../verdict.py 1  # adds rule_checks, n_checks, n_passed, verdict, pass to actual.json
 ```
 
 The 50 external controls are read from `matched_external_ids.json` (`../cohort.R`).

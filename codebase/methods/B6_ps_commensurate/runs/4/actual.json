@@ -490,5 +490,251 @@
         "mean_between_fences": true
       }
     }
-  }
+  },
+  "rule_checks": [
+    {
+      "criterion": "sc1 (driftOR 1, p_CT 0.20), cauchy2: rejection rate between the fences",
+      "ours": 0.028,
+      "limit": [0.042, 0.022],
+      "pass": true
+    },
+    {
+      "criterion": "sc1 (driftOR 1, p_CT 0.20), cauchy2: mean between the fences",
+      "ours": 0.0228,
+      "limit": [0.0452, -0.0089],
+      "pass": true
+    },
+    {
+      "criterion": "sc1 (driftOR 1, p_CT 0.20), normal0.5: rejection rate between the fences",
+      "ours": 0.022,
+      "limit": [0.042, 0.022],
+      "pass": true
+    },
+    {
+      "criterion": "sc1 (driftOR 1, p_CT 0.20), normal0.5: mean between the fences",
+      "ours": 0.0041,
+      "limit": [0.0452, -0.0089],
+      "pass": true
+    },
+    {
+      "criterion": "sc1 (driftOR 1, null): noborrow type I error within 2 MC SE of 0.025",
+      "ours": 0.042,
+      "limit": [0.011, 0.039],
+      "pass": false
+    },
+    {
+      "criterion": "sc1 (driftOR 1, p_CT 0.20): fullborrow bias within 2 MC SE of 0",
+      "ours": -0.0089,
+      "limit": 0.033,
+      "pass": true
+    },
+    {
+      "criterion": "sc1 (driftOR 1, p_CT 0.20): fullborrow empirical SD below noborrow's",
+      "ours": 0.3685,
+      "limit": 0.5228,
+      "pass": true
+    },
+    {
+      "criterion": "sc2 (driftOR 1.5, p_CT 0.20), cauchy2: rejection rate between the fences",
+      "ours": 0.024,
+      "limit": [0.038, 0.006],
+      "pass": true
+    },
+    {
+      "criterion": "sc2 (driftOR 1.5, p_CT 0.20), cauchy2: mean between the fences",
+      "ours": -0.0494,
+      "limit": [0.0243, -0.2312],
+      "pass": true
+    },
+    {
+      "criterion": "sc2 (driftOR 1.5, p_CT 0.20), normal0.5: rejection rate between the fences",
+      "ours": 0.008,
+      "limit": [0.038, 0.006],
+      "pass": true
+    },
+    {
+      "criterion": "sc2 (driftOR 1.5, p_CT 0.20), normal0.5: mean between the fences",
+      "ours": -0.1322,
+      "limit": [0.0243, -0.2312],
+      "pass": true
+    },
+    {
+      "criterion": "sc2 (driftOR 1.5, null): noborrow type I error within 2 MC SE of 0.025",
+      "ours": 0.038,
+      "limit": [0.011, 0.039],
+      "pass": true
+    },
+    {
+      "criterion": "sc3 (driftOR 2, p_CT 0.20), cauchy2: rejection rate between the fences",
+      "ours": 0.016,
+      "limit": [0.034, 0.002],
+      "pass": true
+    },
+    {
+      "criterion": "sc3 (driftOR 2, p_CT 0.20), cauchy2: mean between the fences",
+      "ours": -0.0242,
+      "limit": [0.0841, -0.3732],
+      "pass": true
+    },
+    {
+      "criterion": "sc3 (driftOR 2, p_CT 0.20), normal0.5: rejection rate between the fences",
+      "ours": 0.012,
+      "limit": [0.034, 0.002],
+      "pass": true
+    },
+    {
+      "criterion": "sc3 (driftOR 2, p_CT 0.20), normal0.5: mean between the fences",
+      "ours": -0.1704,
+      "limit": [0.0841, -0.3732],
+      "pass": true
+    },
+    {
+      "criterion": "sc3 (driftOR 2, null): noborrow type I error within 2 MC SE of 0.025",
+      "ours": 0.034,
+      "limit": [0.011, 0.039],
+      "pass": true
+    },
+    {
+      "criterion": "sc4 (driftOR 0.667, p_CT 0.20), cauchy2: rejection rate between the fences",
+      "ours": 0.042,
+      "limit": [0.044, 0.09],
+      "pass": true
+    },
+    {
+      "criterion": "sc4 (driftOR 0.667, p_CT 0.20), cauchy2: mean between the fences",
+      "ours": 0.0906,
+      "limit": [0.0482, 0.2193],
+      "pass": true
+    },
+    {
+      "criterion": "sc4 (driftOR 0.667, p_CT 0.20), normal0.5: rejection rate between the fences",
+      "ours": 0.06,
+      "limit": [0.044, 0.09],
+      "pass": true
+    },
+    {
+      "criterion": "sc4 (driftOR 0.667, p_CT 0.20), normal0.5: mean between the fences",
+      "ours": 0.1454,
+      "limit": [0.0482, 0.2193],
+      "pass": true
+    },
+    {
+      "criterion": "sc4 (driftOR 0.667, null): noborrow type I error within 2 MC SE of 0.025",
+      "ours": 0.044,
+      "limit": [0.011, 0.039],
+      "pass": false
+    },
+    {
+      "criterion": "sc5 (driftOR 1, p_CT 0.35), cauchy2: rejection rate between the fences",
+      "ours": 0.554,
+      "limit": [0.51, 0.672],
+      "pass": true
+    },
+    {
+      "criterion": "sc5 (driftOR 1, p_CT 0.35), cauchy2: mean between the fences",
+      "ours": 0.8265,
+      "limit": [0.853, 0.7899],
+      "pass": true
+    },
+    {
+      "criterion": "sc5 (driftOR 1, p_CT 0.35), normal0.5: rejection rate between the fences",
+      "ours": 0.6,
+      "limit": [0.51, 0.672],
+      "pass": true
+    },
+    {
+      "criterion": "sc5 (driftOR 1, p_CT 0.35), normal0.5: mean between the fences",
+      "ours": 0.8071,
+      "limit": [0.853, 0.7899],
+      "pass": true
+    },
+    {
+      "criterion": "sc5 (driftOR 1, p_CT 0.35): fullborrow bias within 2 MC SE of 0",
+      "ours": 0.0226,
+      "limit": 0.0311,
+      "pass": true
+    },
+    {
+      "criterion": "sc5 (driftOR 1, p_CT 0.35): fullborrow empirical SD below noborrow's",
+      "ours": 0.3472,
+      "limit": 0.4671,
+      "pass": true
+    },
+    {
+      "criterion": "sc6 (driftOR 1.5, p_CT 0.35), cauchy2: rejection rate between the fences",
+      "ours": 0.512,
+      "limit": [0.534, 0.422],
+      "pass": true
+    },
+    {
+      "criterion": "sc6 (driftOR 1.5, p_CT 0.35), cauchy2: mean between the fences",
+      "ours": 0.7782,
+      "limit": [0.8655, 0.5799],
+      "pass": true
+    },
+    {
+      "criterion": "sc6 (driftOR 1.5, p_CT 0.35), normal0.5: rejection rate between the fences",
+      "ours": 0.456,
+      "limit": [0.534, 0.422],
+      "pass": true
+    },
+    {
+      "criterion": "sc6 (driftOR 1.5, p_CT 0.35), normal0.5: mean between the fences",
+      "ours": 0.6865,
+      "limit": [0.8655, 0.5799],
+      "pass": true
+    },
+    {
+      "criterion": "sc7 (driftOR 2, p_CT 0.35), cauchy2: rejection rate between the fences",
+      "ours": 0.44,
+      "limit": [0.508, 0.252],
+      "pass": true
+    },
+    {
+      "criterion": "sc7 (driftOR 2, p_CT 0.35), cauchy2: mean between the fences",
+      "ours": 0.7239,
+      "limit": [0.8303, 0.4082],
+      "pass": true
+    },
+    {
+      "criterion": "sc7 (driftOR 2, p_CT 0.35), normal0.5: rejection rate between the fences",
+      "ours": 0.356,
+      "limit": [0.508, 0.252],
+      "pass": true
+    },
+    {
+      "criterion": "sc7 (driftOR 2, p_CT 0.35), normal0.5: mean between the fences",
+      "ours": 0.5925,
+      "limit": [0.8303, 0.4082],
+      "pass": true
+    },
+    {
+      "criterion": "sc8 (driftOR 0.667, p_CT 0.35), cauchy2: rejection rate between the fences",
+      "ours": 0.654,
+      "limit": [0.572, 0.858],
+      "pass": true
+    },
+    {
+      "criterion": "sc8 (driftOR 0.667, p_CT 0.35), cauchy2: mean between the fences",
+      "ours": 0.9446,
+      "limit": [0.9059, 1.0598],
+      "pass": true
+    },
+    {
+      "criterion": "sc8 (driftOR 0.667, p_CT 0.35), normal0.5: rejection rate between the fences",
+      "ours": 0.77,
+      "limit": [0.572, 0.858],
+      "pass": true
+    },
+    {
+      "criterion": "sc8 (driftOR 0.667, p_CT 0.35), normal0.5: mean between the fences",
+      "ours": 0.9969,
+      "limit": [0.9059, 1.0598],
+      "pass": true
+    }
+  ],
+  "n_checks": 40,
+  "n_passed": 38,
+  "verdict": "partly passed",
+  "pass": false
 }

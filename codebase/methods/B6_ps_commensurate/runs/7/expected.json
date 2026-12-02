@@ -1,0 +1,6 @@
+{"n_checks": 55,
+ "rules": ["item 5: Stan seed 202 reproduces the runs/2-3 continuous fits (|difference| <= 1e-6); over 10 Stan seeds, the half-normal(1e-3) fit minus fullborrow pooled is within 2 MC SE, the MC SE taken from the spread between seeds",
+           "item 1: tau-integrated program with tau_fixed 1e8 on the pooled glm and with tau_fixed 1e-8 on the separate-intercept glm, |posterior mean - MLE| <= 0.1 MLE-SE (as runs/2); tau estimated, Gamma(0.5, 2), within 2 combined MC SE of the stored prototype result; 0 divergent transitions in all engine_checks fits",
+           "item 4: per runs/4 scenario (8) and tau prior (3), rejection rate and mean log-OR between the noborrow and fullborrow fits of the same program on the same replicates, within 2 MC SE (as runs/4); 0 divergent transitions in all fits"],
+ "reported": ["items 2 and 3: weight scale (max-scaled vs Kish n*) and conditional vs marginal log-OR, engine_checks.json",
+              "item 4: type I error, power, mean estimate, posterior vs empirical SD, tau median per scenario and prior, oc_summary.csv"]}

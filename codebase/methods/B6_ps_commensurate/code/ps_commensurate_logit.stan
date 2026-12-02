@@ -10,6 +10,7 @@
 // The sampler works on (alpha_ext, delta, beta_trt, beta) only, so the tau-delta funnel of both the centred form
 // (psBayesborrow, psborrow2) and the non-centred form (A4's commensurate_logit.stan) is gone; tau is drawn from its
 // exact conditional in generated quantities, so the joint posterior is the same model's.
+// tau_fixed > 0 fixes tau (as A4's survival engine): delta ~ N(0, 1/tau_fixed), no funnel either; 0 estimates tau.
 // generated quantities: marginal (covariate-standardised) control and treatment response rates over the current
 // trial's patients, and their difference, so that the result can sit next to the platform's other methods.
 data {
@@ -25,6 +26,7 @@ data {
   real mu0; real<lower=0> sd0;
   real<lower=0> sd_trt; real<lower=0> sd_cov;
   real<lower=0> tau_a; real<lower=0> tau_b;
+  real<lower=0> tau_fixed;
 }
 parameters {
   real alpha_ext;
@@ -40,11 +42,12 @@ model {
   alpha_ext ~ normal(mu0, sd0);
   beta_trt ~ normal(0, sd_trt);
   beta ~ normal(0, sd_cov);
-  delta ~ student_t(2 * tau_a, 0, sqrt(tau_b / tau_a));
+  if (tau_fixed > 0) delta ~ normal(0, 1 / sqrt(tau_fixed));
+  else delta ~ student_t(2 * tau_a, 0, sqrt(tau_b / tau_a));
   for (i in 1:N) target += w[i] * bernoulli_logit_lpmf(y[i] | lp[i]);
 }
 generated quantities {
-  real<lower=0> tau = gamma_rng(tau_a + 0.5, tau_b + square(delta) / 2);
+  real<lower=0> tau = tau_fixed > 0 ? tau_fixed : gamma_rng(tau_a + 0.5, tau_b + square(delta) / 2);
   real p_control;
   real p_treatment;
   real risk_difference;

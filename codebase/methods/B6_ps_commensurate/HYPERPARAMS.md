@@ -10,7 +10,7 @@ runs/1, 5, 6); its knobs are listed after psBayesborrow's.
 
 | setting | finding | run | recommendation |
 |---|---|---|---|
-| half-normal `scale` small (τ → 0, strong borrowing) | 7–31 % divergent draws at scales 0.001–0.1; continuous 3.7 MC SE from fullborrow | runs/3 | not for strong-borrowing settings; the τ-integrated prototype (`code/`) had no divergences |
+| half-normal `scale` small (τ → 0, strong borrowing) | 7–31 % divergent draws at scales 0.001–0.1; continuous 3.7 MC SE from fullborrow on one seed, 1.19 over 10 seeds (rstan's MC SE 2.7 × too small) | runs/3, runs/7 | not for strong-borrowing settings; the τ-integrated prototype (`code/`) had no divergences |
 | half-normal(0.5) (package example) | 5.6–7.8 % divergent draws per fit; type I error 0.060 when the external controls have lower response (driftOR 1/1.5), against 0.044 for noborrow | runs/4 | not robust to adverse drift; report divergences if used |
 | half-Cauchy(2) (package example) | 2.2–3.4 % divergent draws; type I error 0.042 under the same drift; power 0.554 vs 0.510 for noborrow without drift | runs/4 | the safer of the two package examples |
 | `chains` / `iter` | 4 × 2000 enough for R-hat and ESS at moderate scales; divergences do not go away with longer chains (they come from the centred parametrisation) and they make the Monte Carlo SE optimistic (runs/1, binary: two seed sets 2.4 MCSE apart) | runs/1, 4 | at least 4 × 2000; always report divergent transitions and R-hat from `stan.obj` |

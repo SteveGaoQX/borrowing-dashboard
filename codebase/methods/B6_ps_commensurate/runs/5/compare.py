@@ -22,6 +22,8 @@ for model in ("exponential", "weibull_ph"):
             out["cells"].append({"model": model, "variable": var, "stat": st, "vignette": v, "ours": a,
                                  "abs_diff": abs(a - v), "tolerance": tol, "pass": ok})
 out["n_cells"] = len(out["cells"]); out["n_fail"] = fails
+out["n_checks"] = out["n_cells"]; out["n_passed"] = out["n_cells"] - fails
+out["verdict"] = "passed" if not fails else ("partly passed" if fails < out["n_cells"] else "not passed"); out["pass"] = not fails
 json.dump(out, open("actual.json", "w"), indent=1)
 print(f"{out['n_cells']} printed numbers compared, {fails} outside half a unit of the last printed digit")
 for c in out["cells"]:

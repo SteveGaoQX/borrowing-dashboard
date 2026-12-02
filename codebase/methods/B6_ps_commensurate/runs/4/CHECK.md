@@ -6,6 +6,8 @@ the 4 null scenarios (0.042 and 0.044; upper bound 0.039); see the noborrow para
 (4,000 post-warmup draws per fit).** Two findings to carry forward: the half-normal(0.5) prior inflates type I error to
 0.060 under adverse drift, and 96–100 % of commensurate fits have divergent transitions (2–8 % of their draws).
 
+actual.json: `pass` false, 38/40 checks passed. Failed: noborrow type I error sc1 0.042, sc4 0.044 (limit [0.011, 0.039]).
+
 ## Design
 
 Binary endpoint, the package's own simulator `trial.simulation.bin`: current trial 100 treated + 50 concurrent

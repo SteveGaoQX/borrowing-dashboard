@@ -2,6 +2,8 @@
 
 Status (2026-11-23, Sijia): **passed, all three endpoints.**
 
+actual.json: `pass` true, 6/6 checks passed.
+
 ## What is checked
 
 psBayesborrow's `noborrow` and `fullborrow` models put flat priors on every parameter, so their posterior mean of the
@@ -29,6 +31,7 @@ sample size above 6,000 for the treatment effect.
 ```
 cd codebase/methods/B6_ps_commensurate/runs/2
 Rscript run.R 4 5000 .      # about 10 min on one core; also produces the runs/3 numbers
+python3 ../verdict.py 2  # adds rule_checks, n_checks, n_passed, verdict, pass to actual.json
 ```
 
 The cohort is that of runs/1 (`../cohort.R`, `../1/matched_external_ids.json`).

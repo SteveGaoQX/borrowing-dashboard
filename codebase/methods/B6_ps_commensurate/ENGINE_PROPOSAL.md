@@ -107,3 +107,15 @@ From reading how A4 COMMENSURATE and B4 PS_SAM are wired in:
   a weight vector, so one engine can serve both. Still open: decision 1 (sampler), decision 3 (what the engine reports),
   decision 4 (defaults), and for the weighted route the PS model, the trimming and the scale of the weights.
 
+- **2026-12-02, Sijia, the rest (Steve asked me to decide; evidence in `runs/7/CHECK.md`):**
+  1. Sampler: the τ-integrated program through rstan, cached with `auto_write` as A4 (first compile 71 s). `tau_fixed`
+     added (0 estimates τ, > 0 fixes it): at 1e8 and 1e-8 it sits on the pooled and the separate-intercept glm (0.05 MLE-SE).
+  2. Weighted route: odds weights rescaled to sum to Kish's n* (as PS_SAM). The max-scaled sum moves 16 % when the one
+     largest weight is dropped; only Σw = n* makes the weighted likelihood's precision equal the variance of Σwy/Σw.
+     The scale matters little here: borrowing reaches α_c through 1/(1/τ + 1/I_ext), and the log-OR posterior was the
+     same under both scales (0.371 / 0.371; 0.396 / 0.397 under Gamma(0.001, 0.001)).
+  3. Report the covariate-standardised control rate, treatment rate and risk difference; the conditional log-OR also,
+     labelled conditional (0.03–0.04 above the marginal log-OR here).
+  4. Default τ prior Gamma(0.5, 0.125) = Cauchy(0, 0.5) on the baseline gap. On the runs/4 replicates it keeps most of
+     the power of Gamma(0.001, 0.001) (0.566 vs 0.586 without drift) with a lower worst type I error (0.046 vs 0.054);
+     Gamma(0.001, 0.001) stays an option.
