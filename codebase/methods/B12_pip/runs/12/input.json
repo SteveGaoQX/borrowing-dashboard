@@ -1,0 +1,4 @@
+{
+  "scenarios": "the known-SD block of examples/oc_full/continuous_v1 (homog3 history, current_sd true): 13 drifts x n_c {20, 50} x effect {0, 0.4 SD}",
+  "comparison": "examples/oc_full/continuous_v1/oc_summary.csv, rows with current_sd true"
+}

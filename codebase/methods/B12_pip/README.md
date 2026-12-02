@@ -30,6 +30,9 @@ only: under conflict it picks ψ too small (24/30 against 20/80: median 0.16, ex
 - Default α and weak component (runs/11, exact OC on grid_v1): the peak is set by α, the weak component changes it
   little. Proposed default α = 0.5 with Beta(1, 1): worst type I error 0.135 / 0.132, power 0.531 / 0.753, on the same
   trade-off as SAM; α = 0.7 brings the peak to about 0.10.
+- Continuous (runs/12, exact OC with known SD): use the exact engine (WOW's Monte Carlo ψ matches it in 64 % of cases).
+  With the weak component N(0, 1000²) PIP almost fully pools (worst type I error 0.71 at α 0.05, 0.40 at α 0.7).
+  Proposed: weak N(pooled historical mean, σ²) and α 0.5: worst type I error 0.148 / 0.149, power 0.582 / 0.880.
 
 The selection rule is the paper's Eq. 6 (the smallest passing ψ). The authors' code takes the passing ψ with the
 smallest p. The two agree when p(ψ) is monotone, which holds for the Beta(1, 1) weak component in every case checked but
@@ -37,6 +40,6 @@ not for other weak components or for continuous data (runs/10).
 
 ## Open
 
-- Steve: accept or change the proposed binary default (α = 0.5, Beta(1, 1); runs/11), which code and weak component to
-  use for continuous data, and the agent benchmark with planning-v0.13.
+- Steve: accept or change the proposed defaults (binary α 0.5 with Beta(1, 1), runs/11; continuous α 0.5 with weak
+  N(pooled historical mean, σ²) and the exact engine, runs/12), and the agent benchmark with planning-v0.13.
 - survival / count: not defined in the paper.

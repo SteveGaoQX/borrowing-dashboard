@@ -1,0 +1,8 @@
+{
+  "purpose": "which continuous PIP code is authoritative, and the weak component and alpha for continuous data: exact OC (known SD) on the homog3 history of the continuous grid, compared with the other methods of continuous_v1",
+  "checks": [
+    "the Python p(psi) equals the engine's pip_pvalue_normal in 800 random cases, within 1e-8",
+    "the psi = 0 and psi = 1 limits agree with continuous_v1's simulated full_pool and no_borrow (known SD), |z| <= 3"
+  ],
+  "pass": "both checks"
+}
