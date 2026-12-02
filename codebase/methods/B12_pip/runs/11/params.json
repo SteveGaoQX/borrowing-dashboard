@@ -1,0 +1,14 @@
+{
+  "alpha": [0.05, 0.1, 0.2, 0.3, 0.5, 0.7],
+  "psi_step": 0.02,
+  "weak_component": {
+    "u": "Beta(1, 1), the engine's weak component (the grid's control vague prior)",
+    "c2": "Beta(m p_h, m (1 - p_h)), m = 2, p_h = (1 + X_h) / (2 + N_h)",
+    "c10": "the same with m = 10"
+  },
+  "informative_component": "Beta(1 + X_h, 1 + N_h - X_h), pooled history under the vague prior (engine)",
+  "treatment_prior": "Beta(1, 1)",
+  "rule": "P(p_t - p_c > 0 | data) > 0.975, exact by Gauss-Legendre quadrature (200 nodes on the central 1 - 2e-15 of each control component)",
+  "estimate": "posterior mean of p_t - p_c",
+  "historical_mass_cut": 1e-12
+}

@@ -27,6 +27,9 @@ only: under conflict it picks ψ too small (24/30 against 20/80: median 0.16, ex
   Details in `runs/README.md`.
 - Operating characteristics on grid_v1 (runs/9): with α = 0.05 PIP barely reacts to a historical shift; type I error
   0.275 / 0.330 at shift −0.10.
+- Default α and weak component (runs/11, exact OC on grid_v1): the peak is set by α, the weak component changes it
+  little. Proposed default α = 0.5 with Beta(1, 1): worst type I error 0.135 / 0.132, power 0.531 / 0.753, on the same
+  trade-off as SAM; α = 0.7 brings the peak to about 0.10.
 
 The selection rule is the paper's Eq. 6 (the smallest passing ψ). The authors' code takes the passing ψ with the
 smallest p. The two agree when p(ψ) is monotone, which holds for the Beta(1, 1) weak component in every case checked but
@@ -34,6 +37,6 @@ not for other weak components or for continuous data (runs/10).
 
 ## Open
 
-- Steve: the default α and weak component (type I error at shift −0.10 above), which code and weak component to use for
-  continuous data, and the agent benchmark with planning-v0.13.
+- Steve: accept or change the proposed binary default (α = 0.5, Beta(1, 1); runs/11), which code and weak component to
+  use for continuous data, and the agent benchmark with planning-v0.13.
 - survival / count: not defined in the paper.

@@ -1,0 +1,9 @@
+{
+  "purpose": "default alpha and weak component of binary PIP: exact operating characteristics on the grid_v1 scenarios, compared with the other grid_v1 methods (runs/9)",
+  "checks": [
+    "the Python port's p(psi) equals the engine's pip_pvalue_binary in 1,500 random cases, within 1e-12",
+    "exact rejection rates of PIP (alpha 0.05, Beta(1, 1)) agree with runs/9's simulated PIP in all 40 scenarios, |z| <= 3",
+    "historical mass dropped by the 1e-12 cut below 1e-9 in every scenario"
+  ],
+  "pass": "all three checks"
+}

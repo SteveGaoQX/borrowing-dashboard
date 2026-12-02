@@ -1,0 +1,4 @@
+{
+  "scenarios": "the 40 grid_v1 specs in ../9/specs (p_control 0.30; three historical studies of 100, one rate or -0.05/0/+0.05; shift -0.20 to +0.20; effect 0 or +0.15; 30 or 60 current controls, twice as many treated)",
+  "comparison": "../9/oc_comparison.csv (the other nine methods, simulated, 1,000 replicates)"
+}

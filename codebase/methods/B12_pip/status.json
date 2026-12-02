@@ -83,7 +83,7 @@
     "binary": "validated (check): engine and code/exact/pip_exact.R give the exact-rule psi (runs/1: 0, runs/2: 0.24); equal to exact rational arithmetic in 77,875 cases (runs/10). The WOW Monte Carlo version is flagged (24/30: median 0.16, exact 0.24)",
     "continuous": "validated (check): psi 0.05 as the exact rule (runs/3); equal to the authors' closed form to 1.07e-14 (runs/4); a mean far from both components gives psi = 1 (runs/10)"
   },
-  "validation_evidence": "validated。binary 和 continuous 都和精确规则核对过。binary：平台引擎（PIP 1.1）和 code/exact/pip_exact.R 在 runs/1、2 得到 ψ = 0 和 0.24；和精确分数运算比 77,875 个情形全对（runs/10；1.0 错 7,385 个，全部偏大，Steve 复核 PR 3 时发现）。WOW 的 Monte Carlo 版本冲突时 ψ 偏小（24/30：中位数 0.16，精确 0.24），只作对照；在 MDS-1 的 75 个重复上和参考答案 70 个相同、5 个差一个步长。continuous：runs/3 ψ = 0.05；和作者闭式解最大差 1.07e-14（runs/4）。论文复现（runs/5–8）：3.8 节通过 6/6；4.3 节通过 3/3；4.1 节部分复现 6/11（informative 后验中位数高出 30 个种子的范围 0.086，作者代码默认先验下 weak 中位数高 0.525）；4.2 节部分复现 2/6（论文的 ψ = 0.5 / 0.3 用作者代码也复现不出来）。OC（runs/9，grid_v1 40 个场景）：默认 α = 0.05 时 PIP 对历史偏移反应很弱，历史对照差 0.10 时 I 类错误 0.275 / 0.330，仅次于完全合并；历史一致时 power 0.615 / 0.849，接近完全合并。",
+  "validation_evidence": "validated。binary 和 continuous 都和精确规则核对过。binary：平台引擎（PIP 1.1）和 code/exact/pip_exact.R 在 runs/1、2 得到 ψ = 0 和 0.24；和精确分数运算比 77,875 个情形全对（runs/10；1.0 错 7,385 个，全部偏大，Steve 复核 PR 3 时发现）。WOW 的 Monte Carlo 版本冲突时 ψ 偏小（24/30：中位数 0.16，精确 0.24），只作对照；在 MDS-1 的 75 个重复上和参考答案 70 个相同、5 个差一个步长。continuous：runs/3 ψ = 0.05；和作者闭式解最大差 1.07e-14（runs/4）。论文复现（runs/5–8）：3.8 节通过 6/6；4.3 节通过 3/3；4.1 节部分复现 6/11（informative 后验中位数高出 30 个种子的范围 0.086，作者代码默认先验下 weak 中位数高 0.525）；4.2 节部分复现 2/6（论文的 ψ = 0.5 / 0.3 用作者代码也复现不出来）。OC（runs/9，grid_v1 40 个场景）：默认 α = 0.05 时 PIP 对历史偏移反应很弱，历史对照差 0.10 时 I 类错误 0.275 / 0.330，仅次于完全合并；历史一致时 power 0.615 / 0.849，接近完全合并。默认 α 和弱成分（runs/11，grid_v1 40 个场景精确计算）：I 类错误峰值主要由 α 决定，弱成分影响小；建议默认 α = 0.5、弱成分 Beta(1, 1)，最大 I 类错误 0.135 / 0.132、power 0.531 / 0.753，和 SAM（0.118 / 0.128，0.467 / 0.763）相当；α = 0.7 时峰值约 0.10。",
   "own_project_use": [
     {
       "project": "WAIC_gated (WOW paper, Biometrics R1)",
@@ -114,11 +114,11 @@
     ],
     "survival": [],
     "general": [
-      "等 Steve 定默认 α 和弱成分（runs/9：偏移 −0.10 时 I 类错误 0.275 / 0.330）；OC 研究在做。",
+      "等 Steve 决定 binary 默认值：runs/11 建议 α = 0.5、弱成分保持 Beta(1, 1)（最大 I 类错误 0.135 / 0.132，原来 0.277 / 0.315）。定了以后改 methods.yaml 的默认值，PR 3 再合并。",
       "agent benchmark 用 planning-v0.13 重跑，确认 19/19、10/10、14/14 不变（需要 Claude 登录）。"
     ]
   },
   "notes": "2026-10-19 Steve 把这一行从 parked 重新打开：WOW 论文把 PIP 用作借用方法的对照。作者补充代码有三处和论文不同（runs/6–8）：(1) 选 ψ 的规则，论文公式 (6) 是“P ≥ α 的最小 ψ”，代码是“通过的 ψ 里取 P 最小的”；(2) P 值在直方图计数上算，`cand` 在 breaks 上找、拿去取 counts，错一格；(3) bioassay 代码的阈值是 0.001，正文 α = 0.05。4.3 节要用已下架的 lasso2（存档 1.2-22，R ≥ 4 要在 src/lasso.h 加 #define Sint int）。",
-  "updated": "2026-11-30",
-  "updated_by": "Sijia：runs/5–8 的结论按 expected.json 的全部标准重写（runs/6、7 部分复现），文档精简"
+  "updated": "2026-12-02",
+  "updated_by": "Sijia：runs/11（binary PIP 默认 α 和弱成分的精确 OC）"
 }
