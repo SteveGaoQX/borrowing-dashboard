@@ -459,15 +459,21 @@ def does_line(method_id: str, dataset: dict) -> str:
     return lines.get(method_id) or METHOD_INFO.get(method_id, {}).get("how", "")
 
 
-def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, str | None]:
+def plan_guide(method_id: str, dataset: dict, value: Any = None, params: dict | None = None) -> dict[str, str | None]:
     """{'does', 'set', 'note'} for the plan card, each short: what the method does, the value to pre-specify as a tag
     (None: nothing to set) and the one thing most likely to surprise (None: nothing to add). `value` is the analyst's
-    current value of the method's one choice (ANALYST_CHOICES), if it has one."""
+    current value of the method's one choice (ANALYST_CHOICES), if it has one; `params` the settings the next run uses
+    (the numbers in the notes follow them)."""
+    params = params or {}
     ep = dataset["endpoint"]["type"]
     n_c = _arm(dataset).get("n")
     shown = _fmt(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
     s = note = None
-    if method_id == "NPP":
+    a0_prior = params.get("a0_prior")
+    uniform = not isinstance(a0_prior, dict) or (a0_prior.get("a", 1), a0_prior.get("b", 1)) == (1, 1)
+    if method_id == "NPP" and not uniform:      # the share below is worked out for the uniform prior on a0 only
+        note = "Never borrows all; how much it borrows with your prior on a0 shows in the results."
+    elif method_id == "NPP":
         share = npp_share_when_rates_match(dataset)
         if share:
             note = f"Never borrows all: on average about {share[0]} of {share[1]} even when the rates match."
@@ -475,12 +481,15 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
             note = "Never borrows all, even when the means match."
     elif method_id in ("SAM", "PS_SAM"):
         s = f"δ = {shown}" if shown else "δ: method default"
+        trim = params.get("trim") if isinstance(params.get("trim"), list) and len(params["trim"]) == 2 else [0.1, 0.9]
         note = ("Not monotone in δ: try two or three values." if method_id == "SAM" else
-                "Drops external controls with a propensity score outside 0.1–0.9; its page shows how many.")
+                f"Drops external controls with a propensity score outside {_fmt(trim[0])}–{_fmt(trim[1])}; its page shows how many.")
     elif method_id == "TEST_THEN_POOL":
-        s = "test at 5%"
-        try:
-            rng = ttp_pooling_range(dataset)
+        alpha = params.get("alpha_test", 0.05)
+        alpha = alpha if isinstance(alpha, (int, float)) and not isinstance(alpha, bool) else 0.05
+        s = f"test at {alpha * 100:g}%"
+        try:   # the range is worked out for the chi-square test (the default); Fisher's test gets no numbers here
+            rng = ttp_pooling_range(dataset, alpha) if params.get("test", "chisq") == "chisq" and 0 < alpha < 1 else None
         except ArithmeticError:
             rng = None
         if rng and ep == "binary":
@@ -532,7 +541,7 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
     return ""
 
 
-def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str | None:
+def value_meaning(method_id: str, param: str, value: Any, dataset: dict, params: dict | None = None) -> str | None:
     """A live reading of the chosen value, e.g. a0 = 0.17 -> 'about 51 of the 300 external controls'."""
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
@@ -541,13 +550,26 @@ def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str 
         return f"counts about {round(value * n_hist)} of the {n_hist} external controls"
     if param == "delta" and value > 0:
         try:
-            return delta_reading(method_id, value, dataset)
+            return delta_reading(method_id, value, dataset, params)
         except ArithmeticError:
             return None
     return None
 
 
-def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
+def sam_default_weight(params: dict | None) -> str | None:
+    """None when SAM's weight is the default likelihood-ratio weight on the pooled external data, else what changes it
+    (the borrowing window on the page is worked out for the default only)."""
+    params = params or {}
+    q = params.get("prior_odds")
+    why = []
+    if isinstance(q, (int, float)) and not isinstance(q, bool) and q != 1:
+        why.append("prior odds")
+    if params.get("informative_prior") == "map":
+        why.append("MAP prior")
+    return " and ".join(why) or None
+
+
+def delta_reading(method_id: str, value: float, dataset: dict, params: dict | None = None) -> str | None:
     """One short line under the SAM / PS-SAM delta field. SAM: where the weight on the history stays above one half
     (sam_weight_reading), as exact event counts for a binary endpoint. PS-SAM's historical value comes from the
     re-weighted external controls, known only after the run, so the line only says the rule is SAM's. The weight at an
@@ -558,7 +580,10 @@ def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
         return None
     head = f"{value * 100:.0f} points" if binary else None
     body = None
-    if method_id == "SAM":
+    changed = sam_default_weight(params) if method_id == "SAM" else None
+    if changed:
+        body = f"where it borrows depends on your {changed}; the results show the weight it used."
+    elif method_id == "SAM":
         r = sam_weight_reading(dataset, value)
         if r:
             lo, hi = r[0], r[1]
@@ -626,6 +651,202 @@ def check_value(method_id: str, param: str, value: Any, register: MethodRegister
     except Exception as e:  # the register's schema message
         return str(e).split("\n")[0][:200]
     return None
+
+
+# ---------------------------------------------------------------------------------------------- settings panel
+# Every setting with guide text can be changed on the method page. The fields come from the register's schema: a number
+# (with its range), a choice, yes / no, or the numbers inside a prior (Beta(a, b), HalfNormal(scale), N(mean, sd) ...).
+# The engine is the platform's choice (other engines need packages the Studio does not install); a constant is fixed.
+FIXED_SETTINGS = {"engine"}
+FIELD_WORDS = {"a": "a", "b": "b", "scale": "scale", "shape": "shape", "rate": "rate", "mean": "mean", "sd": "SD",
+               "initial_mean": "mean of the first log hazard", "initial_sd": "SD of the first log hazard",
+               "rho_mean": "mean of the change between intervals", "rho_sd": "SD of the change between intervals",
+               "heterogeneity_sd": "between-study SD scale (half-normal)", "time_log_mean": "log mean of the time SD",
+               "time_log_sd": "log SD of the time SD", "discount": "w range"}
+DIST_WORDS = {"beta": "Beta", "halfnormal": "HalfNormal", "gamma": "Gamma", "normal": "Normal"}
+
+
+def _number_branch(prop: dict) -> dict | None:
+    """The number (or integer) form of a property, also inside oneOf (a scalar or one value per study / interval)."""
+    if prop.get("type") in ("number", "integer"):
+        return prop
+    for o in prop.get("oneOf") or []:
+        if o.get("type") in ("number", "integer"):
+            return o
+    return None
+
+
+def _leaf(path: list, label: str, prop: dict, value: Any, default: Any) -> dict | None:
+    if "enum" in prop and len(prop["enum"]) > 1:
+        return {"path": path, "label": label, "kind": "choice", "options": list(prop["enum"]), "value": value, "default": default}
+    if prop.get("type") == "boolean":
+        return {"path": path, "label": label, "kind": "yesno", "value": value, "default": default}
+    num = _number_branch(prop)
+    if num is None:
+        return None
+    lo, lo_open = (num["exclusiveMinimum"], True) if "exclusiveMinimum" in num else (num.get("minimum"), False)
+    hi, hi_open = (num["exclusiveMaximum"], True) if "exclusiveMaximum" in num else (num.get("maximum"), False)
+    return {"path": path, "label": label, "kind": "integer" if num.get("type") == "integer" else "number",
+            "min": lo, "min_open": lo_open, "max": hi, "max_open": hi_open,
+            "value": value if not isinstance(value, list) else None, "list_value": value if isinstance(value, list) else None,
+            "default": default}
+
+
+def setting_fields(method_id: str, param: str, register: MethodRegister, endpoint: str, current: Any) -> dict:
+    """How the settings panel edits one setting: {"editable", "prefix", "fields": [{"path", "label", "kind", ...}], "why"}.
+    `current` is the value the next run uses (None: the method's default). A field's path is where its value sits inside
+    the setting ([] for a plain number or choice, ["scale"] in HalfNormal(scale), ["discount", 0] for a range's lower end)."""
+    schema = register.get(method_id).params_schema_for(endpoint) or {}
+    prop = (schema.get("properties") or {}).get(param) or {}
+    default = prop.get("default")
+    if param in FIXED_SETTINGS:
+        return {"editable": False, "fields": [], "why": "chosen by the platform"}
+    if "const" in prop:
+        return {"editable": False, "fields": [], "why": "fixed for this endpoint"}
+    if prop.get("type") == "object":
+        cur = current if isinstance(current, dict) else (default if isinstance(default, dict) else {})
+        dflt = default if isinstance(default, dict) else {}
+        props = prop.get("properties") or {}
+        dist = props.get("dist") or {}
+        dist_name = cur.get("dist") or dist.get("const") or (dist.get("enum") or [None])[0]
+        fields = []
+        for k, sub in props.items():
+            if k == "dist":
+                continue
+            sd = sub.get("default", dflt.get(k))
+            if sub.get("type") == "array" and sub.get("minItems") == 2 and sub.get("maxItems") == 2:
+                items = sub.get("items") or {}
+                pair = cur.get(k, sd) if isinstance(cur.get(k, sd), list) else [None, None]
+                for i, end in enumerate(("lower", "upper")):
+                    f = _leaf([k, i], f"{FIELD_WORDS.get(k, k)}, {end}", items, pair[i] if len(pair) > i else None,
+                              (sd or [None, None])[i] if isinstance(sd, list) else None)
+                    if f:
+                        fields.append(f)
+                continue
+            f = _leaf([k], FIELD_WORDS.get(k, k.replace("_", " ")), sub, cur.get(k, sd), sd)
+            if f:
+                fields.append(f)
+        prefix = DIST_WORDS.get(str(dist_name).lower(), str(dist_name)) if dist_name else None
+        if "enum" in dist and len(dist["enum"]) > 1:
+            fields.insert(0, {"path": ["dist"], "label": "distribution", "kind": "choice", "options": list(dist["enum"]),
+                              "value": dist_name, "default": dflt.get("dist")})
+            prefix = None
+        base = dict(dflt)                  # what a changed field starts from when the setting is not set yet
+        for k, sub in props.items():
+            if k != "dist" and k not in base and "default" in sub:
+                base[k] = sub["default"]
+        if dist_name and "dist" in props:
+            base.setdefault("dist", dist_name)
+        return {"editable": bool(fields), "prefix": prefix, "fields": fields, "base": base,
+                "why": None if fields else "not editable here"}
+    if prop.get("type") == "array" and prop.get("minItems") == 2 and prop.get("maxItems") == 2:
+        items = prop.get("items") or {}
+        pair = current if isinstance(current, list) else (default if isinstance(default, list) else [None, None])
+        fields = [f for i, end in enumerate(("lower", "upper"))
+                  if (f := _leaf([i], end, items, pair[i], default[i] if isinstance(default, list) else None))]
+        return {"editable": True, "prefix": None, "fields": fields, "base": default if isinstance(default, list) else [None, None],
+                "why": None}
+    f = _leaf([], "value", prop, current if current is not None else default, default)
+    if f is None:
+        return {"editable": False, "fields": [], "why": "not editable here"}
+    return {"editable": True, "prefix": None, "fields": [f], "why": None}
+
+
+def field_problem(field: dict, value: Any) -> str | None:
+    """None when one entered field is in its range, else the problem in words ('Enter a number greater than 0.')."""
+    if field["kind"] in ("choice", "yesno"):
+        ok = value in field.get("options", [True, False])
+        return None if ok else "Choose one of the options."
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return "Enter a number."
+    if field["kind"] == "integer" and float(value) != int(value):
+        return "Enter a whole number."
+    lo, hi = field.get("min"), field.get("max")
+    if lo is not None and (value <= lo if field.get("min_open") else value < lo):
+        return f"Enter a number {'greater than' if field.get('min_open') else 'at least'} {lo:g}."
+    if hi is not None and (value >= hi if field.get("max_open") else value > hi):
+        return f"Enter a number {'below' if field.get('max_open') else 'at most'} {hi:g}."
+    return None
+
+
+def with_field(current: Any, path: list, value: Any, schema_default: Any = None) -> Any:
+    """The setting after one field changes: a copy with `value` at `path` (path [] replaces the whole value)."""
+    if not path:
+        return value
+    base = current if current is not None else schema_default
+    base = json.loads(json.dumps(base)) if base is not None else ({} if isinstance(path[0], str) else [None, None])
+    node = base
+    for i, key in enumerate(path[:-1]):
+        if isinstance(node, dict) and key not in node:
+            node[key] = {} if isinstance(path[i + 1], str) else [None, None]
+        node = node[key]
+    node[path[-1]] = value
+    return base
+
+
+def missing_fields(spec: dict, value: Any) -> list[str]:
+    """The fields of a prior or a range still empty in `value` (the run uses it only once every number is in)."""
+    out = []
+    for f in spec["fields"]:
+        node = value
+        for key in f["path"]:
+            node = node.get(key) if isinstance(node, dict) else (node[key] if isinstance(node, list) and len(node) > key else None)
+        if node is None:
+            out.append(f["label"])
+    return out
+
+
+def range_problem(spec: dict, value: Any) -> str | None:
+    """A range entered as two numbers (PS trim, the w range of EXNEX) must have its lower end below its upper end."""
+    seen = set()
+    for f in spec["fields"]:
+        if not f["path"] or not isinstance(f["path"][-1], int):
+            continue
+        key = tuple(f["path"][:-1])
+        if key in seen:
+            continue
+        seen.add(key)
+        node = value
+        for k in key:
+            node = node.get(k) if isinstance(node, dict) else None
+        if isinstance(node, list) and len(node) == 2 and all(isinstance(x, (int, float)) for x in node) and node[0] >= node[1]:
+            return "The lower end must be below the upper end."
+    return None
+
+
+def setting_in_force(method_id: str, param: str, params: dict, register: MethodRegister, endpoint: str) -> bool:
+    """False for a setting used only with another choice (its guide text says 'used only when X = Y') while that
+    choice is not made, e.g. SAM's MAP settings with the pooled prior."""
+    m = register.get(method_id)
+    hit = re.search(r"used only when (\w+) = (\w+)", (m.param_guide or {}).get(param, ""))
+    if not hit:
+        return True
+    try:
+        effective = register.validate_params(method_id, {k: v for k, v in params.items() if v is not None}, endpoint)
+    except Exception:
+        schema = (m.params_schema_for(endpoint) or {}).get("properties") or {}
+        effective = {k: (params[k] if k in params else p.get("default")) for k, p in schema.items()}
+    return str(effective.get(hit.group(1))) == hit.group(2)
+
+
+def check_settings(method_id: str, params: dict, register: MethodRegister, endpoint: str) -> str | None:
+    """None when the register accepts a method's whole set of settings, else its first problem in one sentence."""
+    try:
+        register.validate_params(method_id, {k: v for k, v in params.items() if v is not None}, endpoint)
+    except Exception as e:
+        msg = str(e).split("\n")[0]
+        msg = re.sub(r"^\w+ params: ", "", msg).split("; ")[0]
+        return msg[:200]
+    return None
+
+
+def merged_values(values: dict[str, dict], extra: dict[str, dict]) -> dict[str, dict]:
+    """The analyst's values for a run: the method's main value (values) plus every other setting changed on its page."""
+    out = {m: dict(v or {}) for m, v in values.items()}
+    for m, v in extra.items():
+        if v:
+            out.setdefault(m, {}).update(v)
+    return out
 
 
 # ---------------------------------------------------------------------------------------------- run options
