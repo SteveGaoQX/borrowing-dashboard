@@ -73,12 +73,14 @@ produced divergent transitions in the commensurate fits (24 and 3 binary, 27 sur
   repeat, narrowly outside on the first seeds (psBayesborrow's Monte Carlo error is understated by its divergences).
 - runs/2: noborrow / fullborrow within 0.1 MLE-SE of glm / lm / survreg (binary, continuous, survival).
 - runs/3: τ → large matches the separate-intercept MLE; τ → 0 cannot be sampled reliably (7–31 % divergent draws,
-  n_eff down to 33, continuous 3.7 MC SE from fullborrow): psBayesborrow's centred parametrisation, no adapt_delta.
+  n_eff down to 33, continuous 3.7 MC SE from fullborrow on one seed, 1.19 over 10 seeds): psBayesborrow's centred parametrisation, no adapt_delta.
 - runs/4: 8 drift scenarios × 500 replicates (Cannon): both commensurate priors lie between the fences in 16/16 cells;
   half-normal(0.5) type I error 0.060 under adverse drift; divergent transitions in 96–100 % of borrowing fits.
 - runs/5: psborrow2's PS-weighting vignette (IPTW weights, exponential and Weibull PH) reproduced, 99/99 printed numbers.
 - runs/6: psborrow2's PS-weighting route on the smoke-test data (binary, survival): weighted fences on weighted
   maximum likelihood, commensurate fits between them.
+- runs/7: Steve's 5 points at the PR 13 merge: τ-integrated sampler with `tau_fixed`, Kish-scaled weights, standardised
+  rates as the main output, default τ prior Gamma(0.5, 0.125) (runs/4 replicates, 8 × 500); runs/3 continuous τ → 0 over 10 seeds.
 
 CmdStan 2.36.0 runs in Claude's cloud workspace and on Cannon, so psborrow2 is no longer Rockfish-only.
 

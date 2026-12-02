@@ -26,7 +26,7 @@ fit_ps_commensurate <- function(d, covariates, w, tau_prior, seed, chains = 4, i
   cur <- d$study == 1
   sd <- list(N = nrow(d), y = as.integer(d$y), trt = as.numeric(d$treat), ext = as.numeric(d$study == 0), P = ncol(X), X = X,
              w = as.numeric(w), N_cur = sum(cur), X_cur = X[cur, , drop = FALSE], mu0 = 0, sd0 = sd0, sd_trt = sd_trt,
-             sd_cov = sd_cov, tau_a = tau_prior[1], tau_b = tau_prior[2])
+             sd_cov = sd_cov, tau_a = tau_prior[1], tau_b = tau_prior[2], tau_fixed = 0)
   f <- suppressWarnings(rstan::sampling(mod, data = sd, chains = chains, iter = iter, warmup = warmup, seed = seed,
                                         refresh = 0, control = list(adapt_delta = 0.9)))
   dr <- posterior::as_draws_array(as.array(f, pars = c("beta_trt", "tau", "risk_difference", "p_control", "p_treatment")))

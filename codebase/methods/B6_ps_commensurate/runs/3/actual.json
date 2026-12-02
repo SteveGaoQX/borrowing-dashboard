@@ -7,7 +7,25 @@
     },
     "continuous": {
       "diff": -0.01825982,
-      "z_mcse": 3.71569449
+      "z_mcse": 3.71569449,
+      "pooled_10_seeds": {
+        "diff": -0.00359,
+        "se_between_seeds": 0.00301,
+        "z": 1.1942,
+        "single_seed_diff": [
+          -0.0183,
+          0.0009,
+          -0.0018,
+          -0.0001,
+          0.0085,
+          -0.0054,
+          0.0012,
+          0.0011,
+          -0.0224,
+          0.0003
+        ],
+        "source": "../7/tau0_seeds.csv"
+      }
     },
     "survival": {
       "diff": 0.00213484,
@@ -50,11 +68,11 @@
       "gap": 0.0056
     },
     {
-      "criterion": "continuous, tau -> 0 (half-normal 1e-3) vs fullborrow: |difference| in MC SE",
-      "ours": 3.7157,
+      "criterion": "continuous, tau -> 0 (half-normal 1e-3) vs fullborrow: |difference| in MC SE, 10 Stan seeds pooled (MC SE between seeds)",
+      "ours": 1.1942,
       "limit": 2,
-      "pass": false,
-      "gap": 1.7157
+      "pass": true,
+      "gap": null
     },
     {
       "criterion": "continuous, tau -> large (half-Cauchy 1e3) vs the separate-intercept MLE: |posterior mean - MLE| in MLE-SE",
@@ -79,7 +97,7 @@
     }
   ],
   "n_checks": 6,
-  "n_passed": 4,
+  "n_passed": 5,
   "verdict": "partly passed",
   "pass": false
 }
