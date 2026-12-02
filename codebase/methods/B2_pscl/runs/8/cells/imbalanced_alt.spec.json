@@ -1,0 +1,18 @@
+{
+ "cell_id": "imbalanced_alt",
+ "gamma": 0.7,
+ "seed": 1802,
+ "reps": 1000,
+ "truth": {
+  "p_control": 0.3913093014691652,
+  "p_treatment": 0.5439074979155897,
+  "risk_difference": 0.15259819644642447
+ },
+ "total_borrow": [
+  0,
+  50
+ ],
+ "allocation": "distance",
+ "n_strata": 5,
+ "level": 0.95
+}

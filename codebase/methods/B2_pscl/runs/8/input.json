@@ -1,0 +1,2 @@
+{"cjk": "dynborrow.sim.participants via gen.py: cells/<cell>.spec.json (kept) and cells/<cell>.reps.csv (not kept: rerun gen.py); per-replicate results in results.csv.gz",
+ "invdist": "examples/datasets/synthetic_pscl_{balanced,imbalanced,imbalanced_drift_neg,poor_overlap}_v1.participants.csv"}

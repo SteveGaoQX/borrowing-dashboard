@@ -1,0 +1,239 @@
+{
+ "summary": [
+  {
+   "cell": "imbalanced_alt",
+   "total_borrow": 0,
+   "reps": 1000,
+   "truth": 0.15259819644642447,
+   "bias": 0.002552483184392107,
+   "empirical_sd": 0.08449988950495867,
+   "nan_se_jk": 0,
+   "mean_se_jk": 0.08253242719288198,
+   "se_over_sd_jk": 0.9767163918958589,
+   "coverage_jk": 0.942,
+   "power_jk": 0.479,
+   "nan_se_cjk": 2,
+   "mean_se_cjk": 0.11992699442461753,
+   "se_over_sd_cjk": 1.4192562277561311,
+   "coverage_cjk": 0.9889779559118237,
+   "power_cjk": 0.22745490981963928,
+   "mean_seconds_cjk": 8.661373
+  },
+  {
+   "cell": "imbalanced_alt",
+   "total_borrow": 50,
+   "reps": 1000,
+   "truth": 0.15259819644642447,
+   "bias": 0.0015617345289110074,
+   "empirical_sd": 0.06220425317643062,
+   "nan_se_jk": 0,
+   "mean_se_jk": 0.06308313531681789,
+   "se_over_sd_jk": 1.0141289718227866,
+   "coverage_jk": 0.956,
+   "power_jk": 0.673,
+   "nan_se_cjk": 2,
+   "mean_se_cjk": 0.0959043156007897,
+   "se_over_sd_cjk": 1.5417646013492874,
+   "coverage_cjk": 0.9929859719438878,
+   "power_cjk": 0.3697394789579158,
+   "mean_seconds_cjk": 8.67634
+  },
+  {
+   "cell": "imbalanced_null",
+   "total_borrow": 0,
+   "reps": 1000,
+   "truth": 0.0,
+   "bias": -0.0066636722877244,
+   "empirical_sd": 0.08679888375447628,
+   "nan_se_jk": 0,
+   "mean_se_jk": 0.08207814334578076,
+   "se_over_sd_jk": 0.9456128903448937,
+   "coverage_jk": 0.923,
+   "type1_jk": 0.039,
+   "nan_se_cjk": 0,
+   "mean_se_cjk": 0.11866470499661298,
+   "se_over_sd_cjk": 1.3671224774304007,
+   "coverage_cjk": 0.979,
+   "type1_cjk": 0.011,
+   "mean_seconds_cjk": 8.540325000000001
+  },
+  {
+   "cell": "imbalanced_null",
+   "total_borrow": 50,
+   "reps": 1000,
+   "truth": 0.0,
+   "bias": -0.004820858694744665,
+   "empirical_sd": 0.06171846750457948,
+   "nan_se_jk": 0,
+   "mean_se_jk": 0.06244861093486923,
+   "se_over_sd_jk": 1.0118302261836876,
+   "coverage_jk": 0.944,
+   "type1_jk": 0.025,
+   "nan_se_cjk": 0,
+   "mean_se_cjk": 0.09646005721194081,
+   "se_over_sd_cjk": 1.562904283143186,
+   "coverage_cjk": 0.993,
+   "type1_cjk": 0.004,
+   "mean_seconds_cjk": 8.562288
+  }
+ ],
+ "rule_checks": [
+  {
+   "criterion": "imbalanced_alt, A = 0, jk: coverage of the 95 % Wald interval within 2 MC SE of 0.95",
+   "ours": 0.942,
+   "limit": [
+    0.9362,
+    0.9638
+   ],
+   "pass": true
+  },
+  {
+   "criterion": "imbalanced_alt, A = 0, cjk: coverage of the 95 % Wald interval within 2 MC SE of 0.95",
+   "ours": 0.989,
+   "limit": [
+    0.9362,
+    0.9638
+   ],
+   "pass": false,
+   "gap": 0.0252
+  },
+  {
+   "criterion": "imbalanced_alt, A = 0: jk and cjk give the same estimate (max |difference| <= 1e-12)",
+   "ours": 0.0,
+   "limit": 1e-12,
+   "pass": true
+  },
+  {
+   "criterion": "imbalanced_alt, A = 50, jk: coverage of the 95 % Wald interval within 2 MC SE of 0.95",
+   "ours": 0.956,
+   "limit": [
+    0.9362,
+    0.9638
+   ],
+   "pass": true
+  },
+  {
+   "criterion": "imbalanced_alt, A = 50, cjk: coverage of the 95 % Wald interval within 2 MC SE of 0.95",
+   "ours": 0.993,
+   "limit": [
+    0.9362,
+    0.9638
+   ],
+   "pass": false,
+   "gap": 0.0292
+  },
+  {
+   "criterion": "imbalanced_alt, A = 50: jk and cjk give the same estimate (max |difference| <= 1e-12)",
+   "ours": 0.0,
+   "limit": 1e-12,
+   "pass": true
+  },
+  {
+   "criterion": "imbalanced_null, A = 0, jk: coverage of the 95 % Wald interval within 2 MC SE of 0.95",
+   "ours": 0.923,
+   "limit": [
+    0.9362,
+    0.9638
+   ],
+   "pass": false,
+   "gap": -0.0132
+  },
+  {
+   "criterion": "imbalanced_null, A = 0, cjk: coverage of the 95 % Wald interval within 2 MC SE of 0.95",
+   "ours": 0.979,
+   "limit": [
+    0.9362,
+    0.9638
+   ],
+   "pass": false,
+   "gap": 0.0152
+  },
+  {
+   "criterion": "imbalanced_null, A = 0: jk and cjk give the same estimate (max |difference| <= 1e-12)",
+   "ours": 0.0,
+   "limit": 1e-12,
+   "pass": true
+  },
+  {
+   "criterion": "imbalanced_null, A = 50, jk: coverage of the 95 % Wald interval within 2 MC SE of 0.95",
+   "ours": 0.944,
+   "limit": [
+    0.9362,
+    0.9638
+   ],
+   "pass": true
+  },
+  {
+   "criterion": "imbalanced_null, A = 50, cjk: coverage of the 95 % Wald interval within 2 MC SE of 0.95",
+   "ours": 0.993,
+   "limit": [
+    0.9362,
+    0.9638
+   ],
+   "pass": false,
+   "gap": 0.0292
+  },
+  {
+   "criterion": "imbalanced_null, A = 50: jk and cjk give the same estimate (max |difference| <= 1e-12)",
+   "ours": 0.0,
+   "limit": 1e-12,
+   "pass": true
+  },
+  {
+   "criterion": "balanced, 5 strata, inverse_distance, A = 40: borrowing in strata psrwe ignores (< 10 external controls) is 0",
+   "ours": 0.0,
+   "limit": 0,
+   "pass": true
+  },
+  {
+   "criterion": "balanced, 10 strata, inverse_distance, A = 40: borrowing in strata psrwe ignores (< 10 external controls) is 0",
+   "ours": 1.119,
+   "limit": 0,
+   "pass": false,
+   "gap": 1.119
+  },
+  {
+   "criterion": "imbalanced, 5 strata, inverse_distance, A = 40: borrowing in strata psrwe ignores (< 10 external controls) is 0",
+   "ours": 0.0,
+   "limit": 0,
+   "pass": true
+  },
+  {
+   "criterion": "imbalanced, 10 strata, inverse_distance, A = 40: borrowing in strata psrwe ignores (< 10 external controls) is 0",
+   "ours": 3.579,
+   "limit": 0,
+   "pass": false,
+   "gap": 3.579
+  },
+  {
+   "criterion": "imbalanced_drift_neg, 5 strata, inverse_distance, A = 40: borrowing in strata psrwe ignores (< 10 external controls) is 0",
+   "ours": 0.0,
+   "limit": 0,
+   "pass": true
+  },
+  {
+   "criterion": "imbalanced_drift_neg, 10 strata, inverse_distance, A = 40: borrowing in strata psrwe ignores (< 10 external controls) is 0",
+   "ours": 6.503,
+   "limit": 0,
+   "pass": false,
+   "gap": 6.503
+  },
+  {
+   "criterion": "poor_overlap, 5 strata, inverse_distance, A = 40: borrowing in strata psrwe ignores (< 10 external controls) is 0",
+   "ours": 0.0,
+   "limit": 0,
+   "pass": true
+  },
+  {
+   "criterion": "poor_overlap, 10 strata, inverse_distance, A = 40: borrowing in strata psrwe ignores (< 10 external controls) is 0",
+   "ours": 3.265,
+   "limit": 0,
+   "pass": false,
+   "gap": 3.265
+  }
+ ],
+ "n_checks": 20,
+ "n_passed": 11,
+ "verdict": "partly passed",
+ "pass": false
+}

@@ -1,0 +1,17 @@
+"dataset","n_strata","allocation","n_external","alpha","ignored_strata","ignored_borrowing","ignored_max_alpha","realised"
+"balanced",5,"distance","76 91 34 31 38","0.12 0.07 0.24 0.31 0.19",0,0,NA,40
+"balanced",5,"inverse_distance","76 91 34 31 38","0.14 0.05 0.21 0.42 0.14",0,0,NA,40
+"balanced",10,"distance","25 51 63 28 11 23 17 14 30 8","0.18 0.10 0.06 0.18 0.31 0.20 0.28 0.35 0.15 0.00",1,0,0,40
+"balanced",10,"inverse_distance","25 51 63 28 11 23 17 14 30 8","0.16 0.12 0.04 0.19 0.23 0.19 0.28 0.37 0.14 0.14",1,1.11903480088625,0.139879350110781,40
+"imbalanced",5,"distance","90 99 43 21 16","0.11 0.07 0.22 0.43 0.34",0,0,NA,40
+"imbalanced",5,"inverse_distance","90 99 43 21 16","0.12 0.06 0.23 0.43 0.29",0,0,NA,40
+"imbalanced",10,"distance","57 33 42 57 35 8 10 11 12 4","0.11 0.16 0.13 0.05 0.16 0.00 0.52 0.31 0.49 0.00",2,0,0,40
+"imbalanced",10,"inverse_distance","57 33 42 57 35 8 10 11 12 4","0.11 0.13 0.11 0.05 0.15 0.22 0.45 0.27 0.47 0.45",2,3.57946124533863,0.447432655667329,40
+"imbalanced_drift_neg",5,"distance","119 86 26 17 15","0.07 0.10 0.29 0.42 0.54",0,0,NA,40
+"imbalanced_drift_neg",5,"inverse_distance","119 86 26 17 15","0.08 0.11 0.26 0.36 0.52",0,0,NA,40
+"imbalanced_drift_neg",10,"distance","82 37 38 48 8 18 4 13 8 7","0.08 0.20 0.18 0.12 0.00 0.34 0.00 0.50 0.00 0.00",4,0,0,40
+"imbalanced_drift_neg",10,"inverse_distance","82 37 38 48 8 18 4 13 8 7","0.07 0.21 0.16 0.09 0.20 0.25 0.41 0.38 0.20 0.23",4,6.50296884392404,0.406435552745253,40
+"poor_overlap",5,"distance","34 0 0 0 0","1.00 NaN NaN NaN NaN",4,0,NA,34
+"poor_overlap",5,"inverse_distance","34 0 0 0 0","0.42 NaN NaN NaN NaN",4,0,NA,14.3810293928764
+"poor_overlap",10,"distance","29 5 0 0 0 0 0 0 0 0","1.00 0.00 NaN NaN NaN NaN NaN NaN NaN NaN",9,0,0,29
+"poor_overlap",10,"inverse_distance","29 5 0 0 0 0 0 0 0 0","0.37 0.65 NaN NaN NaN NaN NaN NaN NaN NaN",9,3.26463631646208,0.652927263292415,13.8829094683034

@@ -1,0 +1,6 @@
+{"n_checks": 20,
+ "pass_fail": ["jk and cjk: coverage of the 95 % Wald interval within 2 MC SE of 0.95, per cell (imbalanced_null, imbalanced_alt) and total_borrow (0, 50): 8 checks",
+               "jk and cjk give the same point estimate (max |difference| <= 1e-12) per cell and total_borrow: 4 checks",
+               "inverse_distance, A = 40, every example dataset x 5 and 10 strata: strata that psrwe ignores (fewer than min_n0 = 10 external controls) borrow 0, as under distance: 8 checks"],
+ "reported": ["SE / empirical SD, bias, type I error, power and seconds per cjk fit (cjk_summary.csv)",
+              "alpha per stratum and realised total borrowing under both allocations (invdist.csv)"]}

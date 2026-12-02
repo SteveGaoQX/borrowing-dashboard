@@ -1,0 +1,1 @@
+imbalanced_null seed 1801, imbalanced_alt seed 1802; replicate r uses seed * 10000 + r (numpy default_rng in dynborrow.sim.participants)
