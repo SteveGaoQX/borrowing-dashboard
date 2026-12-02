@@ -1449,3 +1449,19 @@ def test_changed_settings_reach_the_drafted_plan(tmp_path):
     s.compare_all(S.run_options(["RMAP"], ["RMAP"], merged, 0.975))
     cfg = next(c for c in s.plan["configurations"] if c["method_id"] == "RMAP")
     assert cfg["params"]["robust_weight"] == 0.5 and cfg["params"]["tau_prior"] == {"dist": "HalfNormal", "scale": 1.0}
+
+
+def test_readouts_follow_the_changed_settings():
+    d = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_pscl_balanced_v1.json").read_text())
+    plain = S.value_meaning("SAM", "delta", 0.15, d)
+    assert "borrows mostly if" in plain
+    for params in ({"prior_odds": 0.01}, {"informative_prior": "map"}):
+        t = S.value_meaning("SAM", "delta", 0.15, d, params)
+        assert "borrows mostly" not in t and "depends on your" in t
+    assert S.value_meaning("SAM", "delta", 0.15, d, {"prior_odds": 1}) == plain
+    g = S.plan_guide("TEST_THEN_POOL", d, None, {"alpha_test": 0.1})
+    assert g["set"] == "test at 10%"
+    assert g["note"] != S.plan_guide("TEST_THEN_POOL", d)["note"]
+    assert S.ttp_pooling_range(d, 0.1)[0] >= S.ttp_pooling_range(d, 0.05)[0]
+    assert "Pools all" not in (S.plan_guide("TEST_THEN_POOL", d, None, {"test": "fisher"})["note"] or "")
+    assert "outside 0.2–0.8" in S.plan_guide("PS_SAM", d, 0.1, {"trim": [0.2, 0.8]})["note"]

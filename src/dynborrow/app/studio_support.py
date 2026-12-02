@@ -459,10 +459,12 @@ def does_line(method_id: str, dataset: dict) -> str:
     return lines.get(method_id) or METHOD_INFO.get(method_id, {}).get("how", "")
 
 
-def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, str | None]:
+def plan_guide(method_id: str, dataset: dict, value: Any = None, params: dict | None = None) -> dict[str, str | None]:
     """{'does', 'set', 'note'} for the plan card, each short: what the method does, the value to pre-specify as a tag
     (None: nothing to set) and the one thing most likely to surprise (None: nothing to add). `value` is the analyst's
-    current value of the method's one choice (ANALYST_CHOICES), if it has one."""
+    current value of the method's one choice (ANALYST_CHOICES), if it has one; `params` the settings the next run uses
+    (the numbers in the notes follow them)."""
+    params = params or {}
     ep = dataset["endpoint"]["type"]
     n_c = _arm(dataset).get("n")
     shown = _fmt(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
@@ -475,12 +477,15 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
             note = "Never borrows all, even when the means match."
     elif method_id in ("SAM", "PS_SAM"):
         s = f"δ = {shown}" if shown else "δ: method default"
+        trim = params.get("trim") if isinstance(params.get("trim"), list) and len(params["trim"]) == 2 else [0.1, 0.9]
         note = ("Not monotone in δ: try two or three values." if method_id == "SAM" else
-                "Drops external controls with a propensity score outside 0.1–0.9; its page shows how many.")
+                f"Drops external controls with a propensity score outside {_fmt(trim[0])}–{_fmt(trim[1])}; its page shows how many.")
     elif method_id == "TEST_THEN_POOL":
-        s = "test at 5%"
-        try:
-            rng = ttp_pooling_range(dataset)
+        alpha = params.get("alpha_test", 0.05)
+        alpha = alpha if isinstance(alpha, (int, float)) and not isinstance(alpha, bool) else 0.05
+        s = f"test at {alpha * 100:g}%"
+        try:   # the range is worked out for the chi-square test (the default); Fisher's test gets no numbers here
+            rng = ttp_pooling_range(dataset, alpha) if params.get("test", "chisq") == "chisq" and 0 < alpha < 1 else None
         except ArithmeticError:
             rng = None
         if rng and ep == "binary":
@@ -532,7 +537,7 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
     return ""
 
 
-def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str | None:
+def value_meaning(method_id: str, param: str, value: Any, dataset: dict, params: dict | None = None) -> str | None:
     """A live reading of the chosen value, e.g. a0 = 0.17 -> 'about 51 of the 300 external controls'."""
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
@@ -541,13 +546,26 @@ def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str 
         return f"counts about {round(value * n_hist)} of the {n_hist} external controls"
     if param == "delta" and value > 0:
         try:
-            return delta_reading(method_id, value, dataset)
+            return delta_reading(method_id, value, dataset, params)
         except ArithmeticError:
             return None
     return None
 
 
-def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
+def sam_default_weight(params: dict | None) -> str | None:
+    """None when SAM's weight is the default likelihood-ratio weight on the pooled external data, else what changes it
+    (the borrowing window on the page is worked out for the default only)."""
+    params = params or {}
+    q = params.get("prior_odds")
+    why = []
+    if isinstance(q, (int, float)) and not isinstance(q, bool) and q != 1:
+        why.append("prior odds")
+    if params.get("informative_prior") == "map":
+        why.append("MAP prior")
+    return " and ".join(why) or None
+
+
+def delta_reading(method_id: str, value: float, dataset: dict, params: dict | None = None) -> str | None:
     """One short line under the SAM / PS-SAM delta field. SAM: where the weight on the history stays above one half
     (sam_weight_reading), as exact event counts for a binary endpoint. PS-SAM's historical value comes from the
     re-weighted external controls, known only after the run, so the line only says the rule is SAM's. The weight at an
@@ -558,7 +576,10 @@ def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
         return None
     head = f"{value * 100:.0f} points" if binary else None
     body = None
-    if method_id == "SAM":
+    changed = sam_default_weight(params) if method_id == "SAM" else None
+    if changed:
+        body = f"where it borrows depends on your {changed}; the results show the weight it used."
+    elif method_id == "SAM":
         r = sam_weight_reading(dataset, value)
         if r:
             lo, hi = r[0], r[1]

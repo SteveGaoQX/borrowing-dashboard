@@ -215,7 +215,7 @@ def _est(s: dict | None, cont: bool, signed=False) -> tuple[str, str]:
     return pt, ci
 
 
-def delta_details(mid: str, endpoint: str, hint: str):
+def delta_details(mid: str, endpoint: str, hint: str, params: dict | None = None):
     """'How SAM uses δ', short: what δ is, the weight's formula as SAMprior computes it, and two things that follow
     (studio_support.sam_weight_reading works the numbers out for the dataset). The hint can hold an uploaded endpoint
     name, so it is escaped."""
@@ -225,16 +225,23 @@ def delta_details(mid: str, endpoint: str, hint: str):
     th = ("the external " + what + " after re-weighting" if mid == "PS_SAM" else "the external " + what)
     lik = ("θ<sup>x</sup>(1 − θ)<sup>n − x</sup> for x of the n concurrent controls" if binary
            else "the normal likelihood of the concurrent control mean")
+    q = (params or {}).get("prior_odds")
+    q = q if isinstance(q, (int, float)) and not isinstance(q, bool) and q != 1 else None
+    if mid == "SAM" and (params or {}).get("informative_prior") == "map":
+        th = "the mean of the MAP prior"
+    weight = (f"w = qR / (1 + qR) with your prior odds q = {q:g},&nbsp;&nbsp; " if q else "w = R / (1 + R),&nbsp;&nbsp; ")
+    band = (f"<li>With q = {q:g}, w &gt; ½ only where R &gt; 1/q: a {'narrower' if q < 1 else 'wider'} band than with q = 1.</li>" if q else
+            f"<li>w &gt; ½ while the concurrent {what} is within {'about ' if binary else ''}δ/2 of θ<sub>h</sub>"
+            + (" (not near 0% or 100%)" if binary else "") + ", whatever the sample size.</li>")
     html = (
         f"<p style='margin:6px 0'>{html_escape(hint)}</p>"
         "<p style='margin:6px 0;padding:6px 10px;background:#F3F5F8;border-radius:8px;font-family:ui-serif,Georgia,serif'>"
-        "w = R / (1 + R),&nbsp;&nbsp; R = L(θ<sub>h</sub>) / max{ L(θ<sub>h</sub> − δ), L(θ<sub>h</sub> + δ) }<br>"
+        + weight + "R = L(θ<sub>h</sub>) / max{ L(θ<sub>h</sub> − δ), L(θ<sub>h</sub> + δ) }<br>"
         "prior = w × informative prior + (1 − w) × vague prior</p>"
         f"<p style='margin:6px 0'>L(θ) = {lik}; θ<sub>h</sub> = {th}"
         + ("; θ<sub>h</sub> ± δ kept within 0.01–0.99" if binary else "") + ".</p>"
         "<ul style='margin:4px 0 0;padding-left:18px'>"
-        + (f"<li>w &gt; ½ while the concurrent {what} is within {'about ' if binary else ''}δ/2 of θ<sub>h</sub>"
-           + (" (not near 0% or 100%)" if binary else "") + ", whatever the sample size.</li>")
+        + band
         + "<li>A larger δ does not always mean more borrowing: try two or three values.</li></ul>"
         "<p style='margin:6px 0 0;color:var(--muted)'>Yang et al. (2023), Biometrics 79:2857–2868"
         + ("; Zhao et al. (2025), J Biopharm Stat 35:1067–1082" if mid == "PS_SAM" else "") + ".</p>")
@@ -1246,6 +1253,19 @@ def server(input, output, session):
         _setting_error(mid, param, None)
         return None
 
+    def active_errors(mid) -> dict:
+        """The problems of the settings that are in force for the next run (a setting used only with another choice, e.g.
+        SAM's MAP settings with the pooled prior, is not shown then and cannot block the run)."""
+        errs = extra_errors().get(mid) or {}
+        if not errs:
+            return {}
+        try:
+            e = next((x for x in parameter_guide(next_plan(), ds(), REGISTER) if x["method_id"] == mid), None)
+        except Exception:
+            return dict(errs)
+        shown = {r["param"] for r in (e or {}).get("rows", [])}
+        return {k: v for k, v in errs.items() if k in shown}
+
     def reset_setting(mid, param):
         _drop(extra, mid, param); _drop(drafts, mid, param); _setting_error(mid, param, None)
 
@@ -1260,7 +1280,7 @@ def server(input, output, session):
     @reactive.event(input.reset_all_settings)
     def _reset_all_settings():
         mid = (input.reset_all_settings() or {}).get("mid")
-        for param in list((extra().get(mid) or {})) + list((drafts().get(mid) or {})):
+        for param in set(extra().get(mid) or {}) | set(drafts().get(mid) or {}) | set(extra_errors().get(mid) or {}):
             reset_setting(mid, param)
 
     @reactive.effect
@@ -1366,7 +1386,7 @@ def server(input, output, session):
         if bad:
             ui.notification_show("Fix the value of " + ", ".join(S.method_name(m) for m in bad) + " first.", type="warning", duration=6)
             return
-        bad = [m for m, e in extra_errors().items() if e and m in chosen]
+        bad = [m for m in chosen if active_errors(m)]
         if bad:
             ui.notification_show("Fix the settings of " + ", ".join(S.method_name(m) for m in bad) + " first (on the method's page).",
                                  type="warning", duration=8)
@@ -1597,7 +1617,7 @@ def server(input, output, session):
         out = []
         for mid in list(ANCHORS) + listed():
             v = next(iter((values().get(mid) or {}).values()), None)
-            g = S.plan_guide(mid, ds(), v) if mid not in ANCHORS else {}
+            g = S.plan_guide(mid, ds(), v, next_params(mid)) if mid not in ANCHORS else {}
             out.append({"method_id": mid, "name": S.method_name(mid, REGISTER), "how": S.method_how(mid),
                         "adjustment": S.adjustment_label(mid), "benchmark": mid in ANCHORS,
                         "selected": mid in ANCHORS or mid in selected(), "suggested_because": sug.get(mid),
@@ -1802,7 +1822,7 @@ def server(input, output, session):
             return None
         sug = suggested(); sel = set(selected()); vals = values(); errs = value_errors(); src = values_src()
         n_changed = {m: len(v) for m, v in extra().items() if v}
-        bad_settings = {m for m, v in extra_errors().items() if v}
+        bad_settings = {m for m in extra_errors() if active_errors(m)}
         base_ids = {r["config_id"] for r in (RUN.get("rows") or []) if not r.get("base_config_id")}
         verdict = {v["method_id"]: v for v in (RUN.get("verdicts") or []) if v["config_id"] in base_ids}
         mid_of = {r["config_id"]: r["method_id"] for r in (RUN.get("rows") or [])}
@@ -1857,7 +1877,7 @@ def server(input, output, session):
             extra = None
             if on and not locked and mid in vals:
                 param, value = next(iter(vals[mid].items()))
-                live = S.value_meaning(mid, param, value, d)
+                live = S.value_meaning(mid, param, value, d, next_params(mid))
                 extra = ui.div(
                     ui.div(ui.tags.label(S.field_label(mid, param, d["endpoint"]["type"])), style="margin-bottom:4px"),
                     ui.div(ui.tags.input(type="number", value=f"{value:g}" if isinstance(value, (int, float)) else "",
@@ -1867,7 +1887,7 @@ def server(input, output, session):
                            class_="mval-row"),
                     ui.div(live, class_="live", style="margin-top:4px;line-height:1.35") if live else None,
                     ui.div(errs[mid], class_="err") if mid in errs else None,
-                    delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, param, d)) if param == "delta" else None,
+                    delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, param, d), next_params(mid)) if param == "delta" else None,
                     class_="mval")
             link = None
             if on and not locked:
@@ -2219,7 +2239,7 @@ def server(input, output, session):
         muted = "color:var(--muted);font-size:.84rem"
 
         def item(m):
-            g = S.plan_guide(m, d, next(iter((vals.get(m) or {}).values()), None))
+            g = S.plan_guide(m, d, next(iter((vals.get(m) or {}).values()), None), next_params(m))
             word = S.inference_word(m)
             return ui.tags.li(
                 ui.div(ui.tags.a(S.short_name(m, REGISTER), class_="mlink", title=S.method_name(m, REGISTER),
@@ -2639,7 +2659,7 @@ def server(input, output, session):
             return ui.div(ui.div(ui.tags.input(type="number", step="any", value=shown,
                                                onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: this.valueAsNumber}})"),
                                  class_="inline-edit"),
-                          ui.div(S.value_meaning(mid, param, cur, d) or "", class_="src"),
+                          ui.div(S.value_meaning(mid, param, cur, d, next_params(mid)) or "", class_="src"),
                           ui.div(S.value_source_note(values_src().get(mid), mid, ep), class_="src"),
                           ui.div(value_errors()[mid], class_="err") if mid in value_errors() else None)
         draft = (drafts().get(mid) or {}).get(param)
@@ -2742,8 +2762,8 @@ def server(input, output, session):
         if tech:
             body.append(ui.div("Sampling and accuracy settings (" + ", ".join(tech) + ") change precision and run time, not the model.", class_="note"))
         if mid in ("SAM", "PS_SAM"):
-            body.append(delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, "delta", d)))
-        if mine or (drafts().get(mid) or {}):
+            body.append(delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, "delta", d), next_params(mid)))
+        if mine or (drafts().get(mid) or {}) or (extra_errors().get(mid) or {}):
             body.append(ui.div(ui.tags.button("Back to the defaults", class_="btn2", onclick=js("reset_all_settings", {"mid": mid, "t": time.time()})),
                                style="margin-top:10px"))
         changed = RUN.get("sig") is not None and current_signature() != RUN.get("sig") and mid in selected()
