@@ -29,7 +29,7 @@ import numpy as np
 import plotly.graph_objects as go
 from shiny import App, reactive, render, ui
 
-from .. import EXAMPLES_DIR, RUNS_DIR, ingest
+from .. import EXAMPLES_DIR, RUNS_DIR, ingest, tidy
 from ..agent.adapters import make_adapter
 from ..agent.explain import ExplanationToolbox
 from ..agent.orchestrator import AgentTrace, WorkflowSession
@@ -402,43 +402,50 @@ def control_fig(dataset: dict) -> tuple[go.Figure | None, str | None]:
 
 # ------------------------------------------------------------------------------------------------ static UI
 def start_screen():
+    """Jiayue via Steve 2026-12-01: a simple first screen; uploading is the main, large thing on the left and the demo data
+    sets are a compact list of examples on the right."""
     groups = []
     for ep in ("binary", "continuous", "survival"):
-        cards = []
+        rows = []
         for c in [c for c in EXAMPLES if c["endpoint"] == ep]:
             meta = [ui.span(f"{c['n_t']} treated · {c['n_c']} concurrent controls", class_="chip"),
                     ui.span(_plural(c["n_h"], "external study", "external studies") + f" · {c['n_hist']} patients", class_="chip")]
             if c["patients"]:
                 meta.append(ui.span("patient-level", class_="chip warm"))
             meta += [ui.span(t, class_="chip tag") for t in _example_tags().get(c["id"], [])]
-            cards.append(ui.div(ui.div(data_name(c["id"], c["title"]), class_="ex-title"), ui.div(*meta, class_="ex-meta"),
-                                class_="ex-card", onclick=js("pick_example", c["id"]), title=S.external_words(c["title"])))
-        if cards:
-            groups.append(ui.div(ui.div(ENDPOINT_TITLES[ep], class_="sec-label"), ui.div(*cards, class_="ex-grid"), class_="ex-group"))
-    upload = ui.div(
-        ui.div("Your own data", class_="sec-label"),
-        ui.div(
-            ui.p("One CSV file: one row per arm (counts, or n / mean / sd) or one row per patient. Every problem is "
-                 "reported with its row and column."),
-            ui.input_action_button("open_upload", "Upload a table", class_="btn2 primary"),
-            ui.div(ui.span("Templates, filled with an example:", class_="src"),
-                   ui.download_link("tpl_binary", "binary, per arm"), ui.span(" · ", class_="src"),
-                   ui.download_link("tpl_continuous", "continuous, per arm"), ui.span(" · ", class_="src"),
-                   ui.download_link("tpl_patients", "binary, per patient"), ui.span(" · ", class_="src"),
-                   ui.download_link("tpl_survival", "time to event"), class_="tpl-links"),
-            class_="upload-card"),
-        ui.div(ui.div("What happens next", class_="sec-label", style="margin-top:22px"),
-               ui.tags.ol(ui.tags.li("See how the external controls compare with the concurrent controls: covariates, then the control arms' outcome."),
-                          ui.tags.li("Set the decision rule; keep or change the suggested methods, each shows what it needs from you."),
-                          ui.tags.li("Approve the analysis plan by name; nothing runs before that."),
-                          ui.tags.li("Compare the results side by side, open any method, export."), class_="steps"),
-               class_="upload-card", style="margin-top:12px"))
+            rows.append(ui.div(ui.div(data_name(c["id"], c["title"]), class_="ex-title"), ui.div(*meta, class_="ex-sub"),
+                               class_="ex-row", onclick=js("pick_example", c["id"]), title=S.external_words(c["title"])))
+        if rows:
+            groups.append(ui.div(ui.div(ENDPOINT_TITLES[ep], class_="ex-ep"), *rows, class_="ex-group"))
+    upload = ui.div(ui.div("Your own data", class_="sec-label"), ui.div(
+        ui.tags.h2("Upload your trial data"),
+        ui.p("One CSV file with the current trial and the external controls: one row per arm (counts, or n / mean / sd) "
+             "or one row per patient.", class_="up-lead"),
+        ui.div(ui.div("⇪", class_="up-icon"),
+               ui.input_action_button("open_upload", "Choose a CSV file", class_="btn2 primary up-btn"),
+               ui.div("Every problem in the table is reported with its row and column.", class_="up-hint"),
+               class_="up-drop", onclick="if(!event.target.closest('#open_upload')){document.getElementById('open_upload').click()}"),
+        ui.div(ui.span("Start from a template: ", class_="src"),
+               ui.download_link("tpl_binary", "binary, per arm"), ui.span(" · ", class_="src"),
+               ui.download_link("tpl_continuous", "continuous, per arm"), ui.span(" · ", class_="src"),
+               ui.download_link("tpl_patients", "binary, per patient"), ui.span(" · ", class_="src"),
+               ui.download_link("tpl_survival", "time to event"), class_="tpl-links"),
+        ui.div(ui.div("What happens next", class_="sec-label", style="margin-top:20px"),
+               ui.tags.ol(ui.tags.li("Compare the external controls with the concurrent controls."),
+                          ui.tags.li("Keep or change the suggested methods and the decision rule."),
+                          ui.tags.li("Approve the plan by name; nothing runs before that."),
+                          ui.tags.li("Compare the results side by side and export."), class_="steps")),
+        class_="upload-hero"))
+    examples = ui.div(ui.div("Examples", class_="sec-label"),
+                      ui.div(ui.tags.h2("Or try an example"),
+                             ui.p("Simulated demos and two published data sets; click one to open it.", class_="up-lead"),
+                             *groups, class_="ex-list"))
     return ui.div(
         ui.output_ui("resume_card"),
         ui.h1("Borrow external controls, and see what it changes"),
-        ui.p("Choose the current trial data. The studio suggests methods that suit its design, runs them when you approve, and "
-             "puts the results side by side with two benchmarks: no borrowing and full pooling.", class_="lead"),
-        ui.div(ui.div(*groups), upload, class_="start-grid"),
+        ui.p("The studio suggests methods that suit your data, runs them when you approve, and puts the results side by "
+             "side with no borrowing and full pooling.", class_="lead"),
+        ui.div(upload, examples, class_="start-grid"),
         class_="start")
 
 
@@ -514,6 +521,9 @@ def server(input, output, session):
     PENDING: dict = {"session": None}
     CHAT: dict = {"messages": [], "busy": False, "started": None}
     UPL: dict = {"busy": False, "result": None, "token": 0}   # a table waiting for the assistant to say which way is better
+    # a refused table the assistant may tidy, its proposed version and the version the analyst approved; "gen" changes
+    # with every new refused table or chosen file, so an answer or an approval for an earlier one is never used
+    TIDY: dict = {"df": None, "proposal": None, "approved": None, "gen": 0}
     DRAFT: dict = {}                      # unsaved decision fields per run id
     ACTIVE: dict = {"conv": None, "file": None, "answer": None}  # the uploaded table on screen and the assistant's answer for it
     lock = threading.Lock()
@@ -616,10 +626,13 @@ def server(input, output, session):
             if CHAT["busy"]:
                 busy = True
             upl_done = UPL.get("result") is not None
+            tidy_done = UPL.get("tidy_result") is not None
             if UPL.get("busy"):
                 busy = True
         if upl_done:
             _finish_direction()
+        if tidy_done:
+            _finish_tidy()
         if cfp != seen["chat"]:
             seen["chat"] = cfp
             bump(ver_chat)
@@ -752,8 +765,10 @@ def server(input, output, session):
     def _open_upload():
         upload_msg.set(None)
         ui.modal_show(ui.modal(
-            ui.p("One CSV file in the template layout. Column names are fixed; their order is free."
-                 + (" Maximum upload: 10 MB." if SHARED_MODE else ""), style="font-size:.88rem"),
+            ui.p("One CSV file in the template layout; the column order is free. Common other names are read too (for example "
+                 "responders, group, total; external, placebo, trt), as are semicolon or tab separated files. Every such "
+                 "reading is listed when the table loads." + (" Maximum upload: 10 MB." if SHARED_MODE else ""),
+                 style="font-size:.88rem"),
             ui.layout_columns(
                 ui.input_select("up_endpoint", "Endpoint", {"binary": "Binary (responder yes / no)", "continuous": "Continuous",
                                                             "survival": "Time to event"}),
@@ -783,9 +798,39 @@ def server(input, output, session):
         m = upload_msg()
         if not m:
             return None
+        if m.get("proposal"):
+            return _tidy_proposal(m["head"], m["proposal"])
+        offer = None
+        if m.get("tidy_offer") and not m.get("busy"):
+            offer = ui.div(ui.input_action_button("up_tidy", "Let the assistant tidy it", class_="btn2"),
+                           ui.span(" It proposes a tidied table and every change; nothing is used until you approve. It "
+                                   "reads the column names, the first 15 rows and the words in text columns.", class_="src"),
+                           style="margin-top:8px")
         return ui.div(ui.span(class_="spin") if m.get("busy") else None, ui.tags.b(m["head"]),
-                      ui.tags.ul(*[ui.tags.li(x) for x in m["items"][:30]]) if m["items"] else None,
+                      ui.tags.ul(*[ui.tags.li(x) for x in m["items"][:30]]) if m["items"] else None, offer,
                       class_="callout2 " + ("" if m.get("busy") else "bad"), style="margin-top:10px")
+
+    def _tidy_proposal(head: str, p: dict):
+        t = p["table"]
+        shown = t.head(12)
+        table = ui.tags.table(ui.tags.thead(ui.tags.tr(*[ui.tags.th(c) for c in shown.columns])),
+                              ui.tags.tbody(*[ui.tags.tr(*[ui.tags.td(v) for v in r]) for r in shown.astype(str).values.tolist()]),
+                              class_="tidy-table")
+        more = ui.div(f"… and {len(t) - 12} more rows", class_="src") if len(t) > 12 else None
+        if p["problems"]:
+            foot = ui.div(ui.tags.b("The tidied table still has problems, so it cannot be used:"),
+                          ui.tags.ul(*[ui.tags.li(x) for x in p["problems"][:20]]),
+                          ui.input_action_button("up_tidy", "Ask the assistant again", class_="btn2"), class_="callout2 bad")
+        else:
+            foot = ui.div(ui.input_action_button("up_tidy_use", "Use the tidied table", class_="btn2 primary"),
+                          ui.input_action_button("up_tidy", "Ask again", class_="btn2"),
+                          ui.span(" Or correct the file yourself and choose it again.", class_="src"), style="margin-top:8px")
+        return ui.div(ui.tags.b(head), ui.p(p["explanation"]) if p["explanation"] else None,
+                      ui.div("Changes:", class_="src"), ui.tags.ol(*[ui.tags.li(c) for c in p["changes"]]),
+                      ui.div(table, class_="tidy-wrap"), more,
+                      (ui.div(ui.div("How this table will be read:", class_="src"),
+                              ui.tags.ul(*[ui.tags.li(x) for x in p["reading"][:12]])) if p.get("reading") else None),
+                      foot, class_="callout2", style="margin-top:10px")
 
     def finish_upload(conv, direction: str, source: dict, file_name: str, answer: dict | None = None) -> bool:
         """Load a checked table with its direction; `source` says who set the direction (shown on the data card) and
@@ -802,9 +847,26 @@ def server(input, output, session):
         ACTIVE.update(conv=conv, file=file_name, answer=answer)
         dir_src.set(source)
         ui.modal_remove()
-        if warnings:
-            ui.notification_show("Loaded with notes: " + "; ".join(warnings[:3]), duration=10)
+        if warnings:      # every reading of another name, separator or number format is shown, not just the first few
+            ui.notification_show(ui.div(ui.tags.b("Loaded. How the table was read:"),
+                                        ui.tags.ul(*[ui.tags.li(w) for w in warnings[:12]]),
+                                        ui.span(f"and {len(warnings) - 12} more") if len(warnings) > 12 else None),
+                                 duration=20)
         return True
+
+    def _upload_settings():
+        endpoint = input.up_endpoint()
+        return dict(endpoint=endpoint, name=(input.up_name() or "").strip(), choice=input.up_direction(),
+                    randomized=input.up_randomized(), time_unit=input.up_unit() if endpoint == "survival" else None,
+                    breaks=input.up_breaks() if endpoint == "survival" else None, same=input.up_same())
+
+    def _convert(df, fname: str, st: dict):
+        return ingest.dataset_from_table(
+            df, endpoint=st["endpoint"], name=st["name"],
+            direction=st["choice"] if st["choice"] in ingest.DIRECTIONS else "higher_is_better",
+            dataset_id=ingest.slug(Path(fname).stem), randomized=st["randomized"], time_unit=st["time_unit"],
+            time_breaks=ingest.parse_breaks(st["breaks"]) if st["endpoint"] == "survival" else None,
+            definitions_match=st["same"], filename=fname)
 
     @reactive.effect
     @reactive.event(input.up_use)
@@ -815,42 +877,65 @@ def server(input, output, session):
         if not f:
             upload_msg.set({"head": "Choose a CSV file first.", "items": []})
             return
-        endpoint, name, choice = input.up_endpoint(), (input.up_name() or "").strip(), input.up_direction()
-        if not name:
+        st = _upload_settings()
+        if not st["name"]:
             upload_msg.set({"head": "Name the outcome first: what a 1 in the table, the measured value or the event is "
                                     "(for example ASAS20 response, serious adverse event, CDAI score, death).", "items": []})
             return
-        try:   # check the whole table first; the direction is filled in below
+        ok = TIDY.get("approved")
+        if ok and ok["gen"] == TIDY["gen"] and ok["file"] == f[0]["name"]:   # the approved tidy version of this file
+            if st["endpoint"] != ok["endpoint"]:
+                upload_msg.set({"head": "The endpoint type changed since the tidied table was approved; choose the file "
+                                        "again to start over.", "items": []})
+                return
+            _check_and_load(tidy.reread(ok["table"]), ok["file"], st, tidied=ok["changes"])
+            return
+        try:
             df = ingest.read_table(f[0]["datapath"])
-            conv = ingest.dataset_from_table(
-                df, endpoint=endpoint, name=name,
-                direction=choice if choice in ingest.DIRECTIONS else "higher_is_better", dataset_id=ingest.slug(Path(f[0]["name"]).stem),
-                randomized=input.up_randomized(), time_unit=input.up_unit() if endpoint == "survival" else None,
-                time_breaks=ingest.parse_breaks(input.up_breaks()) if endpoint == "survival" else None,
-                definitions_match=input.up_same(), filename=f[0]["name"])
         except Exception as e:
             items = e.problems if isinstance(e, ingest.TableError) else [f"{type(e).__name__}: {e}"]
             upload_msg.set({"head": f"{f[0]['name']}: {len(items)} problem(s); nothing was loaded.", "items": items})
             return
+        _check_and_load(df, f[0]["name"], st)
+
+    def _check_and_load(df, fname: str, st: dict, tidied: list[str] | None = None):
+        """The template reader's checks, then the outcome's direction; a refused table can be handed to the assistant."""
+        try:   # check the whole table first; the direction is filled in below
+            conv = _convert(df, fname, st)
+        except Exception as e:
+            items = e.problems if isinstance(e, ingest.TableError) else [f"{type(e).__name__}: {e}"]
+            if tidied is not None:      # the approved version no longer passes (other settings): back to the original
+                TIDY["approved"] = None
+                upload_msg.set({"head": f"The tidied {fname} does not pass with these settings; nothing was loaded.",
+                                "items": items, "tidy_offer": TIDY.get("df") is not None})
+                return
+            TIDY.update(df=df, file=fname, problems=items, settings=st, proposal=None, approved=None, gen=TIDY["gen"] + 1)
+            upload_msg.set({"head": f"{fname}: {len(items)} problem(s); nothing was loaded.", "items": items,
+                            "tidy_offer": isinstance(e, ingest.TableError)})
+            return
+        if tidied:
+            conv.warnings[:0] = ["Tidied by the assistant, as you approved: " + " ".join(tidied)]
+            conv.dataset["provenance"]["notes"] += "; tidied by the assistant (approved by the analyst): " + " ".join(tidied)
+        endpoint, name, choice = st["endpoint"], st["name"], st["choice"]
         if choice in ingest.DIRECTIONS:
             cancel_pending()
-            finish_upload(conv, choice, {"by": "analyst"}, f[0]["name"])
+            finish_upload(conv, choice, {"by": "analyst"}, fname)
             return
         rule = S.survival_direction_by_rule(name) if endpoint == "survival" else None
         if rule:          # a plainly adverse event: longer is better, no model call
             cancel_pending()
-            finish_upload(conv, rule["direction"], rule, f[0]["name"], answer=rule)
+            finish_upload(conv, rule["direction"], rule, fname, answer=rule)
             return
         # the assistant reads what the outcome is (never the results) and says which way is better
         fixed = {c.lower() for c in ingest.BASE + ("id", "n", "events", "mean", "sd", "outcome", "time", "event")}
-        ctx = S.direction_context(endpoint=endpoint, outcome_name=name, disease=input.up_disease(), file_name=f[0]["name"],
+        ctx = S.direction_context(endpoint=endpoint, outcome_name=name, disease=input.up_disease(), file_name=fname,
                                   other_columns=[c for c in df.columns if str(c).strip().lower() not in fixed],
-                                  time_unit=input.up_unit() if endpoint == "survival" else None)
+                                  time_unit=st["time_unit"])
         prov, mdl = provider(), model_name()
         with lock:
             UPL["token"] += 1
             tok = UPL["token"]
-            UPL.update(busy=True, result=None, conv=conv, file=f[0]["name"], name=name, started=time.time(), provider=prov)
+            UPL.update(busy=True, kind="direction", result=None, conv=conv, file=fname, name=name, started=time.time(), provider=prov)
         upload_msg.set({"head": f"The table is fine. Working out whether a higher or a lower {name} is better…", "items": [], "busy": True})
 
         def work():
@@ -865,6 +950,92 @@ def server(input, output, session):
 
         threading.Thread(target=work, daemon=True).start()
         wake()
+
+    # the assistant tidies a refused table: it proposes, the program applies and checks, the analyst approves
+    @reactive.effect
+    @reactive.event(input.up_tidy)
+    def _tidy_ask():
+        if UPL.get("busy") or TIDY.get("df") is None:
+            return
+        df, fname, problems, st, gen = TIDY["df"], TIDY["file"], TIDY["problems"], TIDY["settings"], TIDY["gen"]
+        prov, mdl = provider(), model_name()
+        with lock:
+            UPL["token"] += 1
+            tok = UPL["token"]
+            UPL.update(busy=True, kind="tidy", tidy_result=None, started=time.time(), provider=prov)
+        upload_msg.set({"head": "The assistant is reading the table and the problems to propose a tidied version "
+                                "(it sees the column names, the first 15 rows and the words in text columns)…",
+                        "items": [], "busy": True})
+
+        def work():
+            try:
+                res = tidy.propose(make_adapter(prov, model=mdl or None), df, endpoint=st["endpoint"], problems=problems,
+                                   file_name=fname, check=lambda t: _convert(t, fname, st))
+            except Exception as e:  # the page must keep working whatever the model does
+                res = {"status": "error", "error": f"{type(e).__name__}: {e}"}
+            res["gen"] = gen
+            with lock:
+                if UPL["token"] == tok:
+                    UPL["tidy_result"] = res
+                    UPL["busy"] = False
+
+        threading.Thread(target=work, daemon=True).start()
+        wake()
+
+    def _finish_tidy():
+        with lock:
+            res, UPL["tidy_result"] = UPL.get("tidy_result"), None
+        if res is None or res.get("gen") != TIDY["gen"]:     # an answer for a table no longer on the page
+            return
+        fname = TIDY.get("file") or "the table"
+        if res.get("status") == "error":
+            upload_msg.set({"head": "The assistant could not answer; correct the table by hand using the problems above.",
+                            "items": [res.get("error", "")], "tidy_offer": True})
+            return
+        if res.get("status") == "question":
+            upload_msg.set({"head": "The assistant needs to know one thing before it can tidy the table: "
+                                    + (res.get("question") or res.get("explanation") or "it could not tell how."),
+                            "items": TIDY.get("problems") or [], "tidy_offer": True})
+            return
+        if res.get("status") != "ok":
+            upload_msg.set({"head": "The assistant's plan did not fit the table, so nothing was changed. Correct it by hand.",
+                            "items": [res.get("error", "")] + (TIDY.get("problems") or []), "tidy_offer": True})
+            return
+        TIDY["proposal"] = {"table": res["table"], "changes": res["changes"], "gen": res["gen"], "file": fname,
+                            "endpoint": TIDY["settings"]["endpoint"]}
+        upload_msg.set({"head": f"Proposed tidy version of {fname}", "items": [], "proposal": {
+            "explanation": res.get("explanation", ""), "changes": res["changes"], "table": res["table"],
+            "problems": res.get("problems") or [], "reading": res.get("reading") or []}})
+
+    @reactive.effect
+    @reactive.event(input.up_tidy_use)
+    def _tidy_use():
+        prop = TIDY.get("proposal")
+        if UPL.get("busy") or not prop or prop["gen"] != TIDY["gen"]:
+            return
+        st = _upload_settings()          # the settings on the page now (direction, name, ...), checked again below
+        if not st["name"]:
+            upload_msg.set({"head": "Name the outcome first.", "items": []})
+            return
+        if st["endpoint"] != prop["endpoint"]:     # the proposal was made for the other endpoint: start from the file
+            upload_msg.set({"head": "The endpoint type changed since the proposal, so it no longer applies. Press "
+                                    "'Use this table' to check the file again for this endpoint.", "items": []})
+            TIDY.update(proposal=None, gen=TIDY["gen"] + 1)
+            return
+        TIDY["approved"] = prop
+        _check_and_load(tidy.reread(prop["table"]), prop["file"], st, tidied=prop["changes"])
+
+    @reactive.effect
+    @reactive.event(input.up_file)
+    def _new_file():
+        with lock:                       # an answer still coming for the earlier file (tidy or direction) is dropped
+            pending = UPL.get("busy") or UPL.get("tidy_result") is not None or UPL.get("result") is not None
+            if pending:
+                UPL["token"] += 1
+                UPL.update(busy=False, tidy_result=None, result=None, conv=None)
+        if pending or TIDY.get("df") is not None or TIDY.get("approved"):
+            upload_msg.set(None)         # the message was about the earlier file
+        TIDY.update(df=None, proposal=None, approved=None, gen=TIDY["gen"] + 1)
 
     def cancel_pending():
         """Drop a table still waiting for the assistant (dialog closed, other data opened, or the analyst chose)."""

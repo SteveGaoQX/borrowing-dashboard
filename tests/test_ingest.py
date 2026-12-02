@@ -111,10 +111,10 @@ def _problems(df, **kw):
 def test_problems_carry_row_and_column():
     df = ingest.template_table("binary", "arm")
     df.loc[2, "events"] = 500                     # spreadsheet row 4
-    df.loc[3, "source"] = "external"              # spreadsheet row 5
+    df.loc[3, "source"] = "elsewhere"             # spreadsheet row 5 (not a recognised word)
     msg = _problems(df, endpoint="binary")
     assert "row 4, column events: 500 events but only 100 patients" in msg
-    assert "row 5, column source: 'external' is not one of current, historical" in msg
+    assert "row 5, column source: 'elsewhere' is not one of current, historical" in msg
     assert msg.index("row 4,") < msg.index("row 5,")                   # listed in spreadsheet order
 
 
@@ -254,3 +254,363 @@ def test_labels_that_look_like_numbers_are_kept_as_written(tmp_path):
         assert [h["study_id"] for h in ds["historical"]] == ["02"]
         records = read_participant_level(tmp_path / endpoint / ds["participant_level"]["path"], ds)
         assert list(records["id"][:3]) == ["001", "1", "01"] and set(records["study"]) == {"01", "02"}
+
+
+
+# ---- other names, separators and number formats (Steve 2026-12-01: test the usual ways a table is written) ----------
+def _text(text: str, **kw):
+    """Read CSV text as the dashboard does and convert it; returns (dataset, warnings) or raises TableError."""
+    df = ingest.read_table(io.BytesIO(text.encode("utf-8")))
+    kw.setdefault("name", "response")
+    kw.setdefault("endpoint", "binary")
+    conv = ingest.dataset_from_table(df, dataset_id="t", **kw)
+    return conv.dataset, conv.warnings
+
+
+def _msg(text: str, **kw) -> str:
+    with pytest.raises(ingest.TableError) as e:
+        _text(text, **kw)
+    return " | ".join(e.value.problems)
+
+
+ARM_CSV = "study,source,arm,n,events\nTRIAL,current,treatment,60,23\nTRIAL,current,control,30,10\nH1,historical,control,100,30\nH2,historical,control,80,23\n"
+WANT = {"current": {"treatment": {"n": 60, "x": 23}, "control": {"n": 30, "x": 10}},
+        "historical": {"H1": {"n": 100, "x": 30}, "H2": {"n": 80, "x": 23}}}
+
+
+def _counts(ds):
+    return {"current": {a: {k: ds["current"][a][k] for k in ("n", "x")} for a in ("treatment", "control")},
+            "historical": {h["study_id"]: {"n": h["n"], "x": h["x"]} for h in ds["historical"]}}
+
+
+@pytest.mark.parametrize("header", ["Study ID,Data Source,Group,Total,Responders", "trial,origin,treatment-arm,n_patients,n_events",
+                                    "STUDY,SOURCE,ARM,N,EVENTS", " study , source , arm , sample.size , successes "])
+def test_other_column_names_are_read(header):
+    ds, notes = _text(header + "\n" + ARM_CSV.split("\n", 1)[1])
+    assert _counts(ds) == WANT
+    renamed = [n for n in notes if n.startswith("Column ")]
+    assert len(renamed) == sum(1 for h in header.split(",") if h.strip().lower() not in ("study", "source", "arm", "n", "events"))
+    assert all(" read as " in n for n in renamed) and "read as:" in ds["provenance"]["notes"] if renamed else True
+
+
+@pytest.mark.parametrize("cur,hist,trt,ctl", [("current", "external", "trt", "ctrl"), ("Trial", "Historical", "Active", "Placebo"),
+                                               ("concurrent", "RWD", "experimental", "standard of care"),
+                                               ("CURRENT", "ext", "Treated", "SoC"), ("rct", "external control", "drug", "pbo")])
+def test_other_label_words_are_read(cur, hist, trt, ctl):
+    text = (f"study,source,arm,n,events\nTRIAL,{cur},{trt},60,23\nTRIAL,{cur},{ctl},30,10\n"
+            f"H1,{hist},{ctl},100,30\nH2,{hist},{ctl},80,23\n")
+    ds, notes = _text(text)
+    assert _counts(ds) == WANT
+    for word in [w for w in (cur, hist, trt, ctl) if w.lower() not in ("current", "historical", "treatment", "control")]:
+        assert any(f"{word!r} read as" in n for n in notes), (word, notes)
+
+
+def test_label_notes_count_rows_and_template_words_give_no_note():
+    ds, notes = _text(ARM_CSV.replace("historical", "external"))
+    assert notes == ["In column source, 'external' read as historical (2 rows)."]
+    ds, notes = _text(ARM_CSV)
+    assert notes == []
+    ds, notes = _text(ARM_CSV.replace("historical", "Historical"))     # the template's word in capitals: no note
+    assert notes == []
+
+
+def test_unknown_label_is_still_refused_with_its_row():
+    msg = _msg(ARM_CSV.replace("H2,historical", "H2,maybe"))
+    assert "row 5, column source: 'maybe' is not one of current, historical" in msg
+
+
+def test_semicolon_file_with_decimal_commas():
+    text = ("study;source;arm;n;mean;sd\nTRIAL;current;treatment;60;-2,5;1,25\nTRIAL;current;control;30;-1;1,5\n"
+            "H1;historical;control;100;-0,75;1,4\n")
+    ds, notes = _text(text, endpoint="continuous", name="score")
+    assert ds["current"]["treatment"]["mean"] == -2.5 and ds["current"]["treatment"]["sd"] == 1.25
+    assert ds["historical"][0]["mean"] == -0.75
+    assert notes[0].startswith("Columns separated by semicolons")
+
+
+def test_semicolon_thousands_dot_is_refused_not_guessed():
+    text = ARM_CSV.replace(",", ";").replace("H1;historical;control;100;30", "H1;historical;control;1.000;30")
+    msg = _msg(text)
+    assert "row 4, column n: '1.000' could be a decimal or a number with a thousands dot" in msg
+
+
+def test_tab_file_and_thousands_commas():
+    ds, notes = _text(ARM_CSV.replace(",", "\t"))
+    assert _counts(ds) == WANT and notes == ["Columns separated by tabs."]
+    ds, notes = _text(ARM_CSV.replace("H1,historical,control,100,30", 'H1,historical,control,"1,200",30'))
+    assert ds["historical"][0]["n"] == 1200 and any("thousands separators removed" in n for n in notes)
+
+
+def test_comma_decimal_in_a_comma_file_is_not_read_as_thousands():
+    msg = _msg(ARM_CSV.replace("H1,historical,control,100,30", 'H1,historical,control,"10,5",30'))
+    assert "row 4, column n: '10.5' must be a whole number" in msg
+
+
+def test_two_columns_that_could_be_the_same_are_not_guessed():
+    msg = _msg("study,source,arm,total,patients,events\nTRIAL,current,treatment,60,60,23\n")
+    assert "'total' and 'patients' could each be the n column" in msg
+
+
+def test_a_covariate_is_never_renamed():
+    df = ingest.template_table("binary", "patient").rename(columns={"x1": "total", "x2": "group_size"})
+    ds, notes = _text(df.to_csv(index=False))
+    assert ds["participant_level"]["columns"]["covariates"] == ["total", "group_size", "x3", "x4"]
+    assert not any("read as" in n for n in notes)
+
+
+def test_patient_table_with_other_names():
+    df = ingest.template_table("binary", "patient").rename(
+        columns={"id": "USUBJID", "study": "Trial", "arm": "Group", "outcome": "Response"})
+    df["source"] = df["source"].replace({"historical": "external"})
+    df["Group"] = df["Group"].replace({"treatment": "Active", "control": "Placebo"})
+    ds, notes = _text(df.to_csv(index=False))
+    assert _arms(ds) == _arms(_example("synthetic_pscl_balanced_v1"))
+    assert {"Column 'usubjid' read as id.", "Column 'response' read as outcome."} <= set(notes)
+
+
+def test_survival_status_read_as_event_and_censor_column_refused():
+    df = ingest.template_table("survival", "patient").rename(columns={"event": "status", "time": "OS time"})
+    ds, notes = _text(df.to_csv(index=False), endpoint="survival", name="death", time_unit="months",
+                      direction="lower_is_better")
+    assert "Column 'status' read as event." in notes and "Column 'os time' read as time." in notes
+    cens = ingest.template_table("survival", "patient").rename(columns={"event": "censored"})
+    msg = _msg(cens.to_csv(index=False), endpoint="survival", name="death", time_unit="months")
+    assert "'censored' looks like a censoring indicator (1 = censored)" in msg and "the other way round" in msg
+
+
+def test_percent_column_gets_the_right_hint():
+    msg = _msg(ARM_CSV.replace(",events", ",percent"))
+    assert "'percent' looks like a percentage or a rate" in msg and "rename it to 'events'" not in msg
+    msg = _msg(ARM_CSV.replace(",events", ",response rate"))
+    assert "'response rate' looks like a percentage or a rate" in msg
+
+
+def test_wide_table_is_named_as_such():
+    msg = _msg("study,source,n_treatment,events_treatment,n_control,events_control\nTRIAL,current,60,23,30,10\n")
+    assert "treatment and control arms side by side" in msg
+    msg = _msg("trial,trt_n,trt_resp,pbo_n,pbo_resp\nA,60,23,30,10\n")
+    assert "side by side" in msg
+
+
+def test_x_and_events_synonyms_stay_out_of_patient_tables():
+    """'responders' is the number of events only in a table with one row per arm; in a patient table it stays a column."""
+    df = ingest.template_table("binary", "patient")
+    df["responders"] = 1
+    ds, notes = _text(df.to_csv(index=False))
+    assert "responders" in ds["participant_level"]["columns"]["covariates"]
+
+
+# ---- files as statisticians export them (GPT review 2026-12-01: cases the tests did not cover) -----------------------
+PAT = "id,study,source,arm,outcome,age\n1,T,current,treatment,1,50\n2,T,current,control,0,61\n3,H,historical,control,1,55\n"
+
+
+@pytest.mark.parametrize("prefix,ending", [("﻿", "\n"), ("﻿", "\r\n"), ("", "\r\n")])
+def test_excel_byte_order_mark_and_windows_line_endings(prefix, ending):
+    text = prefix + ARM_CSV.replace("\n", ending)
+    ds, _ = _text(text)
+    assert _counts(ds) == WANT
+    df = ingest.read_table(io.StringIO(text))                    # text, not bytes: the same
+    assert list(df.columns) == ["study", "source", "arm", "n", "events"]
+
+
+def test_quoted_fields_with_commas_and_quotes_inside():
+    text = ('study,source,arm,n,events\n"Smith, 2019 ""A""",current,treatment,60,23\n"Smith, 2019 ""A""",current,control,30,10\n'
+            '"Jones, 2015",historical,control,100,30\n')
+    ds, _ = _text(text)
+    assert ds["current"]["treatment"]["n"] == 60 and ds["historical"][0]["n"] == 100
+    df = ingest.read_table(io.StringIO(text))
+    assert df["study"].tolist() == ['Smith, 2019 "A"', 'Smith, 2019 "A"', "Jones, 2015"]
+    assert [h["study_id"] for h in ds["historical"]] == ["Jones, 2015"] or ds["historical"][0].get("label") == "Jones, 2015"
+
+
+def test_trailing_blank_whitespace_and_comma_only_rows_are_ignored_but_a_half_row_is_reported():
+    ds, _ = _text(ARM_CSV + "\n   \n,,,,\n ,  , ,,\n")
+    assert _counts(ds) == WANT
+    msg = _msg(ARM_CSV + "H3,historical,control,,\n")
+    assert "row 6, column n: empty" in msg
+
+
+def test_padded_and_mixed_case_labels_in_one_column():
+    text = ('study,source,arm,n,events\nT," Current ",Treatment ,60,23\nT,current,CONTROL,30,10\n'
+            'H1,Historical,control,100,30\nH2,HISTORICAL , Control,80,23\n')
+    ds, notes = _text(text)
+    assert _counts(ds) == WANT and not [n for n in notes if "read as" in n and "'" in n]   # template words: no note
+
+
+@pytest.mark.parametrize("endpoint,text", [
+    ("binary", PAT.replace("treatment,1,", "treatment,Yes,").replace("control,0,", "control,No,")),
+    ("survival", "id,study,source,arm,time,event\n1,T,current,treatment,5,yes\n2,T,current,control,6,no\n3,H,historical,control,7,yes\n")])
+def test_yes_no_outcomes_are_refused_not_guessed(endpoint, text):
+    msg = _msg(text, endpoint=endpoint, time_unit="months")
+    assert "'Yes' is not 0 or 1" in msg or "'yes'" in msg
+
+
+@pytest.mark.parametrize("n,events,ok", [("60", "0", True), ("60", "60", True), ("0", "0", False), ("-5", "0", False),
+                                         ("60.5", "3", False), ("60", "61", False), ("60", "-1", False), ("60", "2.5", False)])
+def test_count_boundaries(n, events, ok):
+    text = ARM_CSV.replace("TRIAL,current,treatment,60,23", f"TRIAL,current,treatment,{n},{events}")
+    if ok:
+        ds, _ = _text(text)
+        assert ds["current"]["treatment"]["x"] == int(events)
+    else:
+        assert "row 2" in _msg(text)
+
+
+@pytest.mark.parametrize("extra", ["TRIAL,current,control,30,10", "TRIAL,current,Placebo,30,10", "TRIAL,trial,treatment,60,23"])
+def test_duplicate_current_arms_are_refused_not_chosen(extra):
+    msg = _msg(ARM_CSV + extra + "\n")
+    assert "one row per arm" in msg or "rows" in msg
+
+
+@pytest.mark.parametrize("missing", ["NA", "N/A", ".", "NaN", "null", "-"])
+def test_missing_value_codes_are_reported_in_counts_and_covariates(missing):
+    msg = _msg(ARM_CSV.replace("H1,historical,control,100,30", f"H1,historical,control,{missing},30"))
+    assert "row 4, column n" in msg
+    msg = _msg(PAT.replace("treatment,1,50", f"treatment,1,{missing}"))
+    assert "row 2, column age" in msg
+
+
+@pytest.mark.parametrize("first,start", [("", 0), ("", 1), ("Unnamed: 0", 0), ('""', 1)])
+def test_a_nameless_row_number_column_is_left_out_with_a_note(first, start):
+    lines = ARM_CSV.strip().split("\n")
+    text = "\n".join([f"{first},{lines[0]}"] + [f"{start + i},{ln}" for i, ln in enumerate(lines[1:])]) + "\n"
+    ds, notes = _text(text)
+    assert _counts(ds) == WANT and any("row numbers" in n for n in notes)
+    lines = PAT.strip().split("\n")                                  # a patient table: never a covariate
+    text = "\n".join([f"{first},{lines[0]}"] + [f"{start + i},{ln}" for i, ln in enumerate(lines[1:])]) + "\n"
+    ds, notes = _text(text)
+    assert any("row numbers" in n for n in notes)
+    pl = pd.read_csv(io.StringIO(ingest.read_table(io.StringIO(text)).to_csv(index=False)), dtype=str)
+    assert list(pl.columns) == ["id", "study", "source", "arm", "outcome", "age"]     # age kept, nothing shifted
+
+
+@pytest.mark.parametrize("first,values", [("", ("01", "02", "03")), ("unnamed1", ("1", "2", "3")), ("", ("2", "3", "4")),
+                                          ("x", ("1", "2", "3"))])
+def test_codes_and_named_columns_are_not_taken_for_row_numbers(first, values):
+    lines = PAT.strip().split("\n")
+    text = "\n".join([f"{first},{lines[0]}"] + [f"{v},{ln}" for v, ln in zip(values, lines[1:])]) + "\n"
+    if first:                                            # a named column stays: a covariate of the patient table
+        df = ingest.read_table(io.StringIO(text))
+        assert first in df.columns and df[first].tolist() == list(values)
+    else:
+        assert "has no name" in _msg(text)
+
+
+def test_a_nameless_column_that_is_not_row_numbers_is_refused():
+    lines = ARM_CSV.strip().split("\n")
+    text = "\n".join([f",{lines[0]}"] + [f"{v},{ln}" for v, ln in zip((5, 3, 9, 1), lines[1:])]) + "\n"
+    assert "has no name" in _msg(text)
+    text = "\n".join([f"Unnamed: 0,{lines[0]}"] + [f"{v},{ln}" for v, ln in zip((5, 3, 9, 1), lines[1:])]) + "\n"
+    assert "has no name" in _msg(text)
+
+
+CONT = "study\tsource\tarm\tn\tmean\tsd\nT\tcurrent\ttreatment\t20\t{a}\t{b}\nT\tcurrent\tcontrol\t20\t0,100\t0,200\nH\thistorical\tcontrol\t{n}\t0,150\t0,300\n"
+
+
+def test_tab_file_with_decimal_commas_reads_every_comma_as_a_decimal():
+    ds, notes = _text(CONT.format(a="0,125", b="1,250", n="1200"), endpoint="continuous")
+    t = ds["current"]["treatment"]
+    assert (t["mean"], t["sd"]) == (0.125, 1.25) and any("decimal commas read as decimal points" in n for n in notes)
+    assert "row 4, column n: '1,200' could be one (decimal comma) or a thousand" in _msg(
+        CONT.format(a="0,125", b="1,250", n="1,200"), endpoint="continuous")
+
+
+def test_a_comma_file_does_not_settle_an_undecided_measurement():
+    text = 'study,source,arm,n,mean,sd\nT,current,treatment,20,"1,250",2\nT,current,control,20,8,2\nH,historical,control,20,7,2\n'
+    assert "'1,250' could be 1250 (thousands comma) or 1.250 (decimal comma)" in _msg(text, endpoint="continuous")
+    ds, _ = _text(text.replace("T,current,control,20,8,2", "T,current,control,20,8.5,2"), endpoint="continuous")
+    assert ds["current"]["treatment"]["mean"] == 1250                     # a decimal point elsewhere settles it
+
+
+def test_counts_with_a_comma_in_a_file_of_decimal_commas_are_refused():
+    text = ("study\tsource\tarm\tn\tmean\tsd\nT\tcurrent\ttreatment\t1,000\t0,125\t2\nT\tcurrent\tcontrol\t2,000\t0,100\t2\n"
+            "H\thistorical\tcontrol\t3,000\t0,150\t2\n")
+    msg = _msg(text, endpoint="continuous")
+    for r, v in ((2, "1,000"), (3, "2,000"), (4, "3,000")):
+        assert f"row {r}, column n: '{v}' could be one (decimal comma) or a thousand" in msg
+
+
+def test_a_covariate_called_n_in_a_patient_table_is_a_measurement():
+    text = "id\tstudy\tsource\tarm\toutcome\tn\n1\tT\tcurrent\ttreatment\t1\t1,250\n2\tT\tcurrent\tcontrol\t0\t2\n3\tH\thistorical\tcontrol\t1\t3\n"
+    assert "'1,250' could be 1250 (thousands comma) or 1.250 (decimal comma)" in _msg(text)
+
+
+def test_tab_file_decides_commas_from_its_cells():
+    base = "study\tsource\tarm\tn\tmean\tsd\nT\tcurrent\ttreatment\t20\t{a}\t2\nT\tcurrent\tcontrol\t20\t{b}\t2\nH\thistorical\tcontrol\t{n}\t7\t2\n"
+    # nothing settles '1,250': refused in a measurement, read as a thousand in a count
+    msg = _msg(base.format(a="1,250", b="8", n="30"), endpoint="continuous")
+    assert "'1,250' could be 1250 (thousands comma) or 1.250 (decimal comma)" in msg
+    ds, _ = _text(base.format(a="12", b="8", n="1,250"), endpoint="continuous")
+    assert ds["historical"][0]["n"] == 1250
+    # a decimal point elsewhere settles it: commas are thousands
+    ds, _ = _text(base.format(a="1,250", b="8.5", n="30"), endpoint="continuous")
+    assert ds["current"]["treatment"]["mean"] == 1250
+    # a decimal comma and a thousands comma in one file: refused
+    msg = _msg(base.format(a="0,5", b="12,345.5", n="30"), endpoint="continuous")
+    assert "'0,5' has a decimal comma but the file also uses" in msg
+
+
+def test_leading_zero_comma_is_never_a_thousands_separator():
+    ds, _ = _text('study,source,arm,n,mean,sd\nT,current,treatment,20,"0,125",2\nT,current,control,20,"0,5",2\n'
+                  'H,historical,control,20,7,2\n', endpoint="continuous")
+    assert ds["current"]["treatment"]["mean"] == 0.125
+
+
+def test_semicolon_file_counts_and_decimal_points():
+    text = ARM_CSV.replace(",", ";").replace("H1;historical;control;100;30", "H1;historical;control;1,000;30")
+    assert "row 4, column n: '1,000' could be one (decimal comma) or a thousand" in _msg(text)
+    text = "study;source;arm;n;mean;sd\nT;current;treatment;20;0.125;2\nT;current;control;20;0,5;2\nH;historical;control;20;7;2\n"
+    ds, _ = _text(text, endpoint="continuous")
+    assert ds["current"]["treatment"]["mean"] == 0.125 and ds["current"]["control"]["mean"] == 0.5
+
+
+@pytest.mark.parametrize("cols", [("status", "censored"), ("event", "censor"), ("dead", "cens")])
+def test_an_event_column_and_a_censoring_column_together_are_refused(cols):
+    ev, ce = cols
+    text = (f"id,study,source,arm,time,{ev},{ce}\n1,T,current,treatment,5,1,1\n2,T,current,control,6,0,0\n"
+            "3,H,historical,control,7,1,1\n")
+    msg = _msg(text, endpoint="survival", time_unit="months")
+    assert f"Columns {ev!r} and {ce!r} both say whether the event happened" in msg
+
+
+def test_separators_inside_quoted_names_do_not_decide_the_separator():
+    text = 'id,study,source,arm,outcome,"score;a;b;c;d;e;f"\n1,T,current,treatment,1,2\n2,T,current,control,0,3\n3,H,historical,control,1,4\n'
+    df = ingest.read_table(io.StringIO(text))
+    assert list(df.columns)[-1] == "score;a;b;c;d;e;f" and df.attrs["sep"] == ","
+
+
+def test_a_quoted_header_name_with_a_line_break_and_semicolons():
+    text = 'study,"score;x;y\nz",source,arm,n,events\nT,1,current,treatment,60,23\n'
+    df = ingest.read_table(io.StringIO(text))
+    assert df.attrs["sep"] == "," and list(df.columns)[:3] == ["study", "score;x;y\nz", "source"]
+
+
+def test_a_quote_inside_an_unquoted_header_name_is_part_of_the_name():
+    text = 'id;study;source;arm;outcome;height (in")\n1;T;current;treatment;1;60\n2;T;current;control;0;61\n3;H;historical;control;1;62\n'
+    df = ingest.read_table(io.StringIO(text))
+    assert df.attrs["sep"] == ";" and len(df.columns) == 6
+
+
+def test_a_quoted_header_name_after_a_space():
+    text = 'id,study,source,arm,outcome, "score;a;b;c;d;e;f"\n1,T,current,treatment,1,2\n2,T,current,control,0,3\n3,H,historical,control,1,4\n'
+    df = ingest.read_table(io.StringIO(text))
+    assert df.attrs["sep"] == "," and list(df.columns)[-1] == "score;a;b;c;d;e;f"
+
+
+def test_an_inch_mark_after_a_comma_in_a_semicolon_header():
+    text = 'height, ";id;study;source;arm;outcome\n60;1;T;current;treatment;1\n61;2;T;current;control;0\n62;3;H;historical;control;1\n'
+    df = ingest.read_table(io.StringIO(text))
+    assert df.attrs["sep"] == ";" and len(df.columns) == 6
+
+
+@pytest.mark.parametrize("sep", [";", "\t"])
+def test_old_mac_line_endings_in_semicolon_and_tab_files(sep):
+    text = ARM_CSV.replace(",", sep).replace("\n", "\r")
+    ds, _ = _text(text)
+    assert _counts(ds) == WANT
+
+
+def test_rows_that_leave_off_a_trailing_nameless_column_still_fit():
+    text = "id,study,source,arm,outcome,age;years,\n1,T;A,current,treatment,1,50\n2,T;A,current,control,0,61\n3,H,historical,control,1,55\n"
+    df = ingest.read_table(io.StringIO(text))
+    assert df.attrs["sep"] == "," and "age;years" in df.columns
