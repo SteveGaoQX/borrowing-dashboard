@@ -2724,7 +2724,10 @@ def server(input, output, session):
         used_src = (RUN.get("values_src") or {}).get(mid) if ran else None
         used_mine = (RUN.get("extra") or {}).get(mid) or {}
         main, more = [], []
-        for r in (entry or {}).get("rows", []):
+        rows = list((entry or {}).get("rows", []))
+        nxt_params = {r["param"] for r in rows}
+        rows += [dict(u, inactive=True) for p, u in used_rows.items() if p not in nxt_params]   # ran, not in the next run
+        for r in rows:
             if r["param"] in S.FIXED_SETTINGS:
                 more.append(r); continue
             (main if r["param"] in choice or r["param"] in mine or r["param"] in MAIN_PARAMS.get(mid, ()) else more).append(r)
@@ -2743,7 +2746,9 @@ def server(input, output, session):
                     if u["value"] == "not set" else u["value"]
                 used = ui.TagList(ui.span(shown_value), ui.div(used_words.replace("engine default", "default").replace("register default", "default"),
                                                                 class_="src"))
-            return ui.tags.tr(ui.tags.td(S.setting_name(r["param"]), class_="p"), ui.tags.td(used), ui.tags.td(setting_editor(mid, r, d)),
+            nxt = (ui.span("not used in the next run with these settings", class_="src") if r.get("inactive")
+                   else setting_editor(mid, r, d))
+            return ui.tags.tr(ui.tags.td(S.setting_name(r["param"]), class_="p"), ui.tags.td(used), ui.tags.td(nxt),
                               ui.tags.td(S.external_words(r["default"]), class_="e"), ui.tags.td(S.external_words(r["effect"]), class_="e"))
 
         head = ui.tags.thead(ui.tags.tr(ui.tags.th("Setting"), ui.tags.th("Used in this run"), ui.tags.th("Next run"),
