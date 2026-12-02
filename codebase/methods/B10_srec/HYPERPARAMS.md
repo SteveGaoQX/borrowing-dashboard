@@ -1,9 +1,39 @@
-# B10 — srEC / conformal selective borrowing: hyperparameters
+# B10 SREC — hyperparameters
 
-DRAFT — not yet reviewed
+Sources: Gao et al. (2025), Biometrika 112(2):asae069 (arXiv 2306.16642v2; continuous); Gao et al. (2025), ICML
+(arXiv 2410.18409v2; survival); Zhu, Yang & Wang (2025), ICML (arXiv 2410.11713; intFRT); SelectiveIntegrative 2.0 in
+`codebase/packages/SelectiveIntegrative_Gaochenyin`.
 
-Chosen implementation: SelectiveIntegrative 2.0 (Gaochenyin) — `srEC()` and `srEC_Surv()`. intFRT `ec_borrow()` is
-listed for the binary endpoint.
+## Survival (srEC_Surv)
+
+- **ν: (b).** The paper only says the penalty "can be the adaptive lasso" (Sec. 3.3, Sec. 4); no ν, nothing varied.
+  Code: ν = 1 (`srEC_Surv.R` line 605). Keep 1.
+- **λ range (lambda.min.ratio 0.005): (a) and (b).** Larger λ shrinks more bias terms to 0, so more ECs are borrowed.
+  The paper gives no λ rule or range (Algorithm 1, Sec. 3.3). The code picks λ on glmnet's path by the smallest bias² +
+  variance of the RMST (lines 616–660); the range only limits how strict selection can be. Keep fixed; settable only for
+  a sensitivity check. nlambda = 10 is (c).
+- **RMST horizon τ (last point of k_grid): estimand.** The event rate at τ should exceed 10 % (Sec. 3.3); τ = 2 in
+  Sec. 4, 6 months in Sec. 5. The spacing of k_grid is (c); the paper has no grid.
+
+## Continuous (srEC)
+
+- **ν and λ: (a) and (b).** Penalty |b_i| / |b̂_i|^ν, "two tuning parameters" chosen "by minimizing the mean square
+  error using cross validation" (Sec. 2.3). Code: ν from {1, 2} and λ from 100 values between n^−(1+ν/5)/2 and n^−0.1,
+  both by the smallest estimated MSE (`srEC.R` lines 182–295). Data-driven, not tuned.
+- **Learner (method): modelling choice.** Linear models in the simulations, with a boosting variant as a second
+  estimator (Sec. 3, Table 1(b)). Fix glm.
+- **selective = FALSE:** the ACW estimator with all ECs (Table 1(b)); a diagnostic.
+
+## Binary
+
+srEC has no binary version. intFRT's `ec_borrow()` is a different method: its paper picks γ by the smallest estimated
+MSE over {0, 0.1, ..., 1} (Sec. 3.3, Algorithm 1); 0.6 is only one fixed comparison (Appendix C.3, Fig. 5), and type I
+error "remains controlled with all selection thresholds" there. Binary is out of scope for B10.
+
+**Conclusion:** nothing to tune (ν, λ chosen from the data, τ part of the estimand); fix ν = 1, lambda.min.ratio
+0.005, glm.
+
+## Reference
 
 ## `srEC(data_rt, data_ec = NULL, rt.ctrl, hc.ctrl, method = "gbm", selective = TRUE, ...)` — continuous
 

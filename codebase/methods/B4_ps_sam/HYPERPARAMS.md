@@ -1,5 +1,34 @@
 # B4 PS-SAM — hyperparameters
 
+## For the comparison page
+
+Sources: Zhao et al. (2025), J Biopharm Stat 35(6):1067–1082 (PS-SAM); Yang et al. (2023), Biometrics 79(4):2857–2868
+(SAM; PMC10842647); runs/7 (PR 24).
+
+- **δ: (a) and (b).** SAM: set "through consultation with domain experts and regulatory bodies" (Sec. 2.2), then the
+  prior is "essentially calibration-free" (Sec. 2.2.2). Not fixed: binary 0.1, normal 0.2σ, 0.5σ, 0.8σ (SAM Sec. 3.1);
+  PS-SAM binary 0.15, normal 1 with σ 3.5 (≈ 0.29σ) (p. 1073), calibrating the cutoff C instead. Larger δ keeps more
+  weight on the informative component, so power and type I error both rise. Range: binary {0.05, 0.1, 0.15, 0.2};
+  continuous {0.1, 0.2, 0.3, 0.5} × the current-control SD.
+- **prior_odds: (a) and (b).** SAM defines the PPR weight with prior odds (Eq. 4) but uses the LRT everywhere
+  (Sec. 3.1); PS-SAM uses only w = R/(1 + R) (p. 1070). For continuous, odds k and the vague width are one knob
+  (k 0.003 with N(0, 711²) ≈ k 0.3 with unit information, runs/7). Fix: continuous 0.3, binary unset.
+- **nf_prior: (b).** SAM: uniform or Jeffreys for binary, unit information otherwise (Sec. 2.1); PS-SAM Beta(1, 1)
+  (pp. 1070–1071). Fix those (runs/7 moved continuous to unit information).
+- **trim: modelling choice.** PS-SAM: a symmetric rule "can be used", "e.g." [0.1, 0.9] (p. 1071), not varied. With far
+  more external than current controls [0.1, 0.9] drops 45–87 % of them and leaves a bias of −0.216 under imbalance
+  ([0.01, 0.99]: +0.001; `examples/oc_demo_ps_sam`); runs/7 chose [0.01, 0.99]. Fix [0.01, 0.99].
+- **PS model, weighting: platform-fixed, as PS-SAM_W.** Logistic PS (p. 1071), weights rescaled to Kish n*, though
+  "other choices for n*_h may be used" (p. 1071). PS-SAM_M (nearest neighbour, caliper 0.2 SD of logit PS, 1:2;
+  p. 1070) is not on the platform.
+- Binary informative component: Beta(1 + S, 1 + n* − S) as SAM Sec. 2.2 and PS-SAM; SAMprior leaves out the 1s
+  (runs/7).
+
+**Conclusion:** tune δ only; fix prior odds (continuous 0.3, binary LRT), unit-information / Beta(1, 1) vague
+component, trim [0.01, 0.99]. δ and the odds move borrowing the same way, so not both.
+
+## Earlier notes (platform defaults of 2026-10-27, reference)
+
 **Platform defaults decided 2026-10-27.** Steve: "PS score 我们自己 rockfish 上弄过，先默认用那个，然后把这个 setup 需要记录一下"
 (use the propensity-score setup we ran on Rockfish as the default, and record it). The register entry `PS_SAM` 1.0
 (`src/dynborrow/register/methods.yaml`, engine `engines/R/24_engine_ps_sam.R`) therefore takes its defaults from the PS-SAM
