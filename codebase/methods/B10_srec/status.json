@@ -118,7 +118,7 @@
   },
   "validation_summary_en": {
     "binary": "Ran once in a small test with intFRT's ec_borrow() (risk difference 0.215; no borrowing 0.176; truth 0.180); not compared with a published table.",
-    "continuous": "srEC's estimators match the paper's formulas (except how r is estimated); in our simulation the selective estimate is unbiased but its reported SE is too small (coverage 0.76-0.81), because the code drops a term of the paper's Eq. 4; with it back coverage is 0.93-0.95.",
+    "continuous": "srEC matches the paper's formulas except for r; the selective estimate is unbiased but its SE is too small (coverage 0.76-0.81) because the code omits one term.",
     "survival": "The authors' srEC_Surv reproduced the paper's Figures 1–2 (patterns in all three settings, numbers in two)."
   },
   "notes": ""
