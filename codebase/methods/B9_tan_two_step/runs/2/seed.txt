@@ -1,0 +1,1 @@
+The data sets of runs/1: set.seed(20261019 + s), s = 0, ..., 19. Neither method has randomness.

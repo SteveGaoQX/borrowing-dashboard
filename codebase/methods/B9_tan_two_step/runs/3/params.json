@@ -1,0 +1,12 @@
+{
+ "c_adj": [
+  8.25,
+  6,
+  8,
+  12
+ ],
+ "c_adj_note": "8.25 is the paper's choice (Web Appendix Table C.1); 6, 8, 12 are Figure 3",
+ "alpha_one_sided": 0.025,
+ "replicates_per_cell": 5000,
+ "no_borrowing": "the same exponential model on the trial alone"
+}

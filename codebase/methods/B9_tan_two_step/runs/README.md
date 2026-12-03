@@ -1,12 +1,13 @@
-# B9 — proposed validated reproducible runs (task 4)
+# B9 runs
 
-Each run gets its own subfolder `runs/<k>/` with input.json, params.json, seed, expected.json, actual.json, CHECK.md
-(codebase/README.md). None has been assembled here yet.
+Each `runs/<k>/` has input.json, params.json, seed.txt, expected.json, actual.json, CHECK.md and its scripts; all share
+`common.R`, which loads the chosen `tan_exp_twostep` (code/run_M6_TAN.R, functions only) and `TAN_method`
+(code/TAN_method.R). Run on Harvard Cannon, R 4.5.1, survival 3.8.3 (`run_cannon.sh`; R 4.3.3 with survival 3.5.8
+gave the same numbers to 1e-15). actual.json has n_checks, n_passed, verdict and `pass` over every criterion of
+expected.json.
 
-| # | run | input | seed / hyperparameters | trusted reference | tolerance | status |
-|---|---|---|---|---|---|---|
-| 1 | MDS-1 M6_TAN, 25 replicates × {null, alt, congruent} | `stat_ai/master_dataset/data/mds1_ipd_<setting>.rds` (View B: time, event, A, E) | no randomness; c = 10, α = 0.025 one-sided, τ = 24, exponential both steps | MDS-1 reference answers + analytic truth (`truth/mds1_truth.csv`: `tan_step1_limit`, `loghr_exponential_unadj`); independent re-implementation matched all 22 columns in strict mode | `reference/tolerances.csv` (M6_TAN rows; e.g. β_ext exact, w rel 1e-9) | **exists:** `stat_ai/master_dataset/reference/run_M6_TAN.R` → `reference/answers/M6_TAN.csv`; check with `Rscript check_submission.R M6_TAN <csv>`. TODO: copy into `runs/1/` |
-| 2 | Closed form vs numerical fit | the smoke-test simulator, 20 seeds | c = 10 | `glm(event ~ Z, poisson, offset = log(time), weights = w)` and `survreg(dist = "exponential", weights = w)` | β abs 1e-8, SE rel 1e-6 | TODO (the smoke test checks one seed) |
-| 3 | Paper anchors (Fig. 2b / text) | Web Appendix C DGP: λ0 = 0.043, p_lost = 0.05, w_down = 0.6, d_target = 655, accrual 34/month, n as in Table 3 | c = 8.25, α = 0.025 one-sided, ≥ 1000 reps per scenario, fixed seed | paper: power 0.885 at no bias; maximum type I error 0.097 over the bias range | MC error (±0.01 at 1000 reps for power ≈ 0.885) | TODO — the review table says a Rockfish run reproduced these on 2026-09-15; script/output not found on this Mac (task T3-8 in platform_todo_detail.md) |
-| 4 | Degenerate limits | smoke-test simulator | c = 0 (w ≡ 1) and c = 1e6 (w ≈ 0) | full-pooling exponential fit; concurrent-only exponential fit | abs 1e-10 | TODO |
-| 5 | Exponential vs Cox variant | MDS-1 alt setting, 150 reps | c = 10; Cox with `robust = FALSE` | each other (agreement measured in adapters/M6_TAN.md: mean β_h −0.367 vs −0.372, rejection 0.780 vs 0.773 on 150 alt reps) | report, not pass/fail | TODO |
+| # | run | reference and tolerance | result |
+|---|---|---|---|
+| 1 | exponential two-step, 20 data sets | Poisson GLM and survreg with the same weights, c = 0 / 1e6 limits; 1e-10 (survreg 1e-8) | passed, 11/11 |
+| 2 | Cox two-step (TAN_method), 20 data sets | weighted Cox written in base R; 1e-10 (TAN_method's coxph defaults 1e-7) | passed, 7/7: its SE is the robust one (0.96 of the model-based) |
+| 3 | Tan et al. (2022) Section 3, 64 cells × 5,000 | the paper's text and Figures 2a, 2b, 3; 3 MC SE + reading error | reproduced, 195/195: power 0.885 (paper 0.885), maximum type I error 0.098 (0.097) |

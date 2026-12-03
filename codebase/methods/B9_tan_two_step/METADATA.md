@@ -37,12 +37,13 @@ possible). Output is **frequentist**: estimate, model-based SE, Wald CI, reject 
   drift that cancels on average (part of the cohort better, part worse) gives β̂_ext ≈ 0 and full borrowing. Drift
   that is non-proportional in time is not captured by one HR.
 - **Small drift is still borrowed.** With c = 10, β̂_ext = 0.05 still gives w ≈ 0.61, so a modest bias enters the
-  estimate; the maximum type I error over the bias range is the quantity to report (paper: 0.097 at c = 8.25).
+  estimate; the maximum type I error over the bias range is the quantity to report (paper: 0.097 at c = 8.25;
+  runs/3: 0.098).
 - **Working-model misspecification.** The exponential model's estimand is a pseudo-true log-HR: on MDS-1 its
   no-borrowing limit is −0.339 against a conditional log(0.70) = −0.357 and an unadjusted Cox limit of −0.328
   (master_dataset/README.md and the comments in run_M6_TAN.R). Grade against the right limit.
 - **Cox variant**: `coxph` with non-integer weights silently switches to a robust variance; specify `robust = FALSE` if
-  the model-based SE is intended.
+  the model-based SE is intended (runs/2: TAN_method's SE is the robust one, 0.96 of the model-based on its data).
 - **Zero events** in either control group makes β̂_ext undefined (the reference returns status "undefined_step1").
 - **Endpoints:** survival only in the paper. Binary/continuous/count would need a re-derivation of c.
 - **Covariates:** none in the paper's models; differences in prognostic covariates between cohorts inflate |β̂_ext| and

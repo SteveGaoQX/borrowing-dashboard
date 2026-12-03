@@ -1,0 +1,4 @@
+{
+ "pass_rule": "pass = all 11 checks in actual.json pass (tolerances in each check)",
+ "reference": "computed in run.R: glm(event ~ x + offset(log(time)), family = poisson, weights) converged to 1e-14 and refitted from its own estimate, and survreg(dist = 'exponential', weights); the same model fitted numerically. c = 0 against the full-pooling fit, c = 1e6 against the concurrent-only fit; RMST by integrate()"
+}

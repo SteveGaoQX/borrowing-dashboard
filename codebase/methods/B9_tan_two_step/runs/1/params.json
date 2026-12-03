@@ -1,0 +1,16 @@
+{
+ "c_adj": 10,
+ "alpha_one_sided": 0.025,
+ "tau": 24,
+ "limits": {
+  "c = 0": "w = 1, full pooling",
+  "c = 1e6": "w = 0, concurrent trial only"
+ },
+ "tolerances": {
+  "against the Poisson GLM, the limits": 1e-10,
+  "against survreg": 1e-08,
+  "weight": 1e-15,
+  "RMST (integrate)": 1e-08,
+  "z": 1e-12
+ }
+}

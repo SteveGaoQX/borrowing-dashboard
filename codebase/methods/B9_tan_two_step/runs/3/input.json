@@ -1,0 +1,5 @@
+{
+ "design": "Tan et al. (2022) Web Appendix C.1, dgp.R: 450 experimental, 225 trial controls, 375 external controls, 34 trial patients per month (2:1), external patients over the same period; exponential events (lambda0 0.043 per month) and loss to follow-up (5 %); analysis when trial events + 0.6 x external events reach 655",
+ "cells": "HR_exp 0.7, 0.78, 0.85, 1 x HR_RWD 0.5, 0.6, ..., 2.0 (64 cells)",
+ "code": "tan_exp_twostep() from code/run_M6_TAN.R"
+}

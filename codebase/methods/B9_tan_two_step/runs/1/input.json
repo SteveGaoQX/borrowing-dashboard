@@ -1,0 +1,4 @@
+{
+ "data": "20 simulated data sets, sim_smoke() in runs/common.R (the smoke-test generator): 150 treated, 75 concurrent controls, 150 external controls; exponential event times with rate 0.05 exp(0.3 X1 - 0.4 X2 + 0.2 X3 + log(0.7) Z + log(drift) E), external X1 mean 0.3; follow-up U(24, 48); drift 0.8, 1, 1.1, 1.5 in turn",
+ "code": "tan_exp_twostep() from code/run_M6_TAN.R (functions only)"
+}

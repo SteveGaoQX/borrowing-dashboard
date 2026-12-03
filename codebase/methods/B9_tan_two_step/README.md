@@ -53,11 +53,15 @@ checks that the estimate lies between the no-borrowing and full-pooling fits, an
 | binary, continuous, count | no paper, no code. The two-step recipe is model-agnostic (any regression with a weight), but c would need recalibrating per endpoint. |
 | covariates | the paper's models contain no covariates; covariate balancing is a prerequisite step (§2.3). A covariate-adjusted version is not defined in the paper. |
 
+## Validation runs
+
+`runs/` (details in `runs/README.md`): the exponential two-step equals the Poisson GLM and survreg fits of the same
+model to 1e-12, with the right limits at c = 0 and c = 1e6; the Cox two-step equals a base-R weighted Cox model, and its
+SE is coxph's robust one; the paper's Section 3 is reproduced with c = 8.25 (power 0.885, maximum type I error 0.098
+against the paper's 0.097; 195 of 195 checks).
+
 ## TODOs
 
-- Locate the "Rockfish run, validated 2026-09-15" that reproduces the paper's anchors (power 0.885, max type I error
-  0.097 with Web Appendix C parameters λ0 = 0.043, p_lost = 0.05, w_down = 0.6, d_target = 655, accrual 34/month,
-  c = 8.25). Not found on this Mac; copy script and output into `runs/` when found, or run task T3-8 of
-  `platform_todo_detail.md`.
 - Wrap candidate 1 as an engine (`engines/`) with a register entry (B9 has no `method_id` in `methods.yaml`).
-- Decide whether the platform exposes the Cox variant; if so, pin `robust = FALSE` explicitly.
+- Decide whether the platform exposes the Cox variant; if so, pin `robust = FALSE` explicitly (runs/2: TAN_method's SE
+  is the robust one).

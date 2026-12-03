@@ -1,0 +1,1 @@
+Cell i (1-64, HR_RWD fastest): set.seed(20261203 + i), then 5,000 data sets in a row; all c values and no borrowing use the same data sets.

@@ -1,0 +1,10 @@
+{
+ "c_adj_TAN": 10,
+ "power_eta": 0.975,
+ "rmst_tau": 24,
+ "tolerances": {
+  "coxph converged to 1e-14 against ours": 1e-10,
+  "TAN_method (coxph defaults) against ours": "1e-7; RMST 1e-6",
+  "decision": "exact"
+ }
+}

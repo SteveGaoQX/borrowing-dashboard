@@ -19,5 +19,4 @@ Not copied (recorded only):
 - The "in-house implementation validated on Rockfish 2026-09-15" named in `borrowing_methods_table.md` (row B9) and
   `platform_todo_draft.md` could **not** be located on this Mac: no R, shell or Markdown file with the Web Appendix C parameters
   (λ0 = 0.043, p_lost = 0.05, w_down = 0.6, d_target = 655) exists under `/Users/stevegao/Documents/Codex` outside the
-  review notes. If that run exists it is on Rockfish (path unknown; candidates: `~/research_project/RWD_survival`,
-  `/scratch4/yxu70/…`). TODO: find it and copy the script + output here.
+  review notes. No longer needed: runs/3 reproduces the paper's numbers with the chosen code.

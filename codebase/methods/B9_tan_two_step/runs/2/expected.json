@@ -1,0 +1,4 @@
+{
+ "pass_rule": "pass = all 7 checks in actual.json pass (tolerances in each check)",
+ "reference": "a weighted Cox model written in base R in run.R: Newton-Raphson on the Breslow partial likelihood, model-based variance 1 / I, robust variance I^-1 sum (w_i U_i)^2 I^-1, Breslow baseline for the RMST"
+}
