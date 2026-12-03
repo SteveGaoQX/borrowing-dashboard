@@ -65,7 +65,7 @@
     "continuous": "validated (check): runs/2 Figure 1 (176/176) and runs/6 Figure 2 (51/51) with the authors' code; runs/1, 4, 5 pass; runs/3 not passed (MEM probability SD 0.18 between seeds at nprior 100, criterion < 0.05)"
   },
   "validation_summary_en": {
-    "continuous": "Rerunning the authors' simulation code with borrowr reproduced the paper's Figure 1 (176/176 read points, within 0.056) and Figure 2 (ACIC 2016, all 50 box statistics); the MEM probabilities of the BART version move between seeds (SD 0.18 at the default nprior)."
+    "continuous": "The authors' code with borrowr reproduced Figures 1 and 2 of the paper (176/176 and 50/50 points); BART's MEM probabilities vary between seeds (SD 0.18)."
   },
   "own_project_summary": "",
   "notes": ""
