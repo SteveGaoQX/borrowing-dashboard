@@ -1,6 +1,8 @@
 {
   "source": "Boatman, Vock & Koopmeiners, arXiv 2003.09680 (2020), Figure 1 (page 8), Simulation Part 1, 1,000 replicates per point",
   "read_by": "Sijia, by eye from the figure rendered at 300 dpi; reading error about +-0.02 for weights and +-0.02-0.03 for bias and RMSE",
+  "reading_error": {"weight": 0.02, "bias": 0.03, "rmse": 0.03},
+  "tolerance": "a read point agrees when |ours - paper| <= 3 sqrt(2 MCSE^2 + reading error^2); pass = every read point agrees",
   "note": "Not every curve is read: the BART and BLM weights in all three scenarios, BLM_r weights in Scenario 1, and the bias and RMSE of the estimator that is most visible in each panel",
   "delta": [
     -2.5,

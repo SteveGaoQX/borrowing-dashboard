@@ -1,0 +1,82 @@
+{
+ "source": "Boatman, Vock & Koopmeiners, arXiv 2003.09680 (2020), Figure 2 (page 9): ACIC 2016 simulation, delta = 0; each box summarises 77 scenario means of 50 replicates",
+ "read_with": "read_figure2.py (pixel positions of the box parts on the 1440 x 720 image)",
+ "reading_error": 0.006,
+ "tolerance": "a box statistic agrees when |ours - paper| <= 3 sqrt(2 SE^2 + reading error^2); pass = every box statistic agrees and every replicate returns all five estimates",
+ "panels": {
+  "bias": {
+   "BART_NB (nbbart)": {
+    "whisker_low": -0.1807,
+    "q1": -0.0304,
+    "median": 0.0339,
+    "q3": 0.0735,
+    "whisker_high": 0.1992
+   },
+   "BART (bart)": {
+    "whisker_low": -0.055,
+    "q1": 0.0024,
+    "median": 0.0339,
+    "q3": 0.0708,
+    "whisker_high": 0.1309
+   },
+   "BART_log2r (bartlogp)": {
+    "whisker_low": -0.055,
+    "q1": 0.0052,
+    "median": 0.0339,
+    "q3": 0.0735,
+    "whisker_high": 0.1282
+   },
+   "BART_r2 (bartp2)": {
+    "whisker_low": -0.1041,
+    "q1": -0.0085,
+    "median": 0.0339,
+    "q3": 0.068,
+    "whisker_high": 0.1528
+   },
+   "BLM_r (blmp)": {
+    "whisker_low": -0.0577,
+    "q1": 0.0872,
+    "median": 0.1842,
+    "q3": 0.314,
+    "whisker_high": 0.5217
+   }
+  },
+  "rmse": {
+   "BART_NB (nbbart)": {
+    "whisker_low": 0.2053,
+    "q1": 0.3396,
+    "median": 0.398,
+    "q3": 0.4489,
+    "whisker_high": 0.5931
+   },
+   "BART (bart)": {
+    "whisker_low": 0.1606,
+    "q1": 0.2426,
+    "median": 0.2811,
+    "q3": 0.3445,
+    "whisker_high": 0.4862
+   },
+   "BART_log2r (bartlogp)": {
+    "whisker_low": 0.1606,
+    "q1": 0.2426,
+    "median": 0.2836,
+    "q3": 0.3669,
+    "whisker_high": 0.5359
+   },
+   "BART_r2 (bartp2)": {
+    "whisker_low": 0.1755,
+    "q1": 0.2849,
+    "median": 0.3184,
+    "q3": 0.3992,
+    "whisker_high": 0.5583
+   },
+   "BLM_r (blmp)": {
+    "whisker_low": 0.3967,
+    "q1": 0.6801,
+    "median": 0.8007,
+    "q3": 0.9685,
+    "whisker_high": 1.2096
+   }
+  }
+ }
+}

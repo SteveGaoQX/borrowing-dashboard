@@ -1,0 +1,5 @@
+{
+ "data": "data(adapt) shipped with borrowr 0.2.0: 180 rows, sources Primary (61), Supp1 (55), Supp2 (64), both arms in every source",
+ "formula": "y ~ treatment * x + treatment * I(x^2)",
+ "primary_source": "Primary"
+}

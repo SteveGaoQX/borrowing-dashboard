@@ -1,0 +1,1 @@
+Data: set.seed(20261128). pate() and the replay both start from set.seed(11), so they consume the same random-number stream.
