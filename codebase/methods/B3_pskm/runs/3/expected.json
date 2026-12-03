@@ -1,0 +1,249 @@
+{
+  "source": "Chen W-C, Lu N, Wang C, Li H, Song C, Tiwari R, Xu Y, Yue LQ (2024). A propensity score-integrated approach for leveraging external data in a randomized controlled trial with time-to-event endpoints. Pharmaceutical Statistics 23(5):645-661, doi:10.1002/pst.2377. Tables 4-7, 3000 replicates per row; tau = 1 year (365 days), A = 200, two-sided alpha 0.05",
+  "variances": "jackknife = psrwe stderr_method sjk (Appendix A); conventional = psrwe stderr_method naive",
+  "pass_rule": "pass = every number of Tables 4-7 agrees, plus the two external survival probabilities of Table 3 and the fast-jackknife check. A rate agrees when |ours - paper| <= 3 sqrt(p (1 - p) (1/3000 + 1/R)) with p the paper's rate; the mean estimate, bias x 100 and MSE x 100 when |ours - paper| <= 0.0005 (rounding, on the paper's scale) + 3 sqrt(2) x our Monte Carlo SE",
+  "table3_external_S1": {
+    "S2": 0.494,
+    "S3": 0.537
+  },
+  "rows": {
+    "S0N": {
+      "theta_hat": 0.0,
+      "bias_x100": -0.02,
+      "mse_x100": 0.125,
+      "km_test": {
+        "jackknife": 0.042,
+        "conventional": 0.042
+      },
+      "logrank_test": {
+        "jackknife": 0.047,
+        "conventional": 0.048
+      },
+      "rmst_test": {
+        "jackknife": 0.054,
+        "conventional": 0.054
+      }
+    },
+    "S1N_K5": {
+      "theta_hat": 0.001,
+      "bias_x100": 0.119,
+      "mse_x100": 0.098,
+      "km_test": {
+        "jackknife": 0.041,
+        "conventional": 0.044
+      },
+      "logrank_test": {
+        "jackknife": 0.038,
+        "conventional": 0.02
+      },
+      "rmst_test": {
+        "jackknife": 0.046,
+        "conventional": 0.022
+      }
+    },
+    "S1N_K1": {
+      "theta_hat": 0.001,
+      "bias_x100": 0.122,
+      "mse_x100": 0.1,
+      "km_test": {
+        "jackknife": 0.042,
+        "conventional": 0.042
+      },
+      "logrank_test": {
+        "jackknife": 0.04,
+        "conventional": 0.022
+      },
+      "rmst_test": {
+        "jackknife": 0.048,
+        "conventional": 0.024
+      }
+    },
+    "S2N_K5": {
+      "theta_hat": 0.003,
+      "bias_x100": 0.352,
+      "mse_x100": 0.1,
+      "km_test": {
+        "jackknife": 0.05,
+        "conventional": 0.052
+      },
+      "logrank_test": {
+        "jackknife": 0.052,
+        "conventional": 0.026
+      },
+      "rmst_test": {
+        "jackknife": 0.05,
+        "conventional": 0.027
+      }
+    },
+    "S2N_K1": {
+      "theta_hat": 0.043,
+      "bias_x100": 4.327,
+      "mse_x100": 0.287,
+      "km_test": {
+        "jackknife": 0.286,
+        "conventional": 0.288
+      },
+      "logrank_test": {
+        "jackknife": 0.304,
+        "conventional": 0.215
+      },
+      "rmst_test": {
+        "jackknife": 0.281,
+        "conventional": 0.192
+      }
+    },
+    "S3N_K5": {
+      "theta_hat": 0.002,
+      "bias_x100": 0.201,
+      "mse_x100": 0.096,
+      "km_test": {
+        "jackknife": 0.045,
+        "conventional": 0.047
+      },
+      "logrank_test": {
+        "jackknife": 0.047,
+        "conventional": 0.025
+      },
+      "rmst_test": {
+        "jackknife": 0.048,
+        "conventional": 0.026
+      }
+    },
+    "S3N_K1": {
+      "theta_hat": 0.022,
+      "bias_x100": 2.2,
+      "mse_x100": 0.147,
+      "km_test": {
+        "jackknife": 0.107,
+        "conventional": 0.11
+      },
+      "logrank_test": {
+        "jackknife": 0.117,
+        "conventional": 0.064
+      },
+      "rmst_test": {
+        "jackknife": 0.113,
+        "conventional": 0.067
+      }
+    },
+    "S0A": {
+      "theta_hat": 0.098,
+      "bias_x100": -0.036,
+      "mse_x100": 0.121,
+      "km_test": {
+        "jackknife": 0.803,
+        "conventional": 0.804
+      },
+      "logrank_test": {
+        "jackknife": 0.814,
+        "conventional": 0.815
+      },
+      "rmst_test": {
+        "jackknife": 0.744,
+        "conventional": 0.746
+      }
+    },
+    "S1A_K5": {
+      "theta_hat": 0.099,
+      "bias_x100": 0.021,
+      "mse_x100": 0.089,
+      "km_test": {
+        "jackknife": 0.904,
+        "conventional": 0.908
+      },
+      "logrank_test": {
+        "jackknife": 0.915,
+        "conventional": 0.866
+      },
+      "rmst_test": {
+        "jackknife": 0.874,
+        "conventional": 0.801
+      }
+    },
+    "S1A_K1": {
+      "theta_hat": 0.099,
+      "bias_x100": 0.013,
+      "mse_x100": 0.091,
+      "km_test": {
+        "jackknife": 0.906,
+        "conventional": 0.907
+      },
+      "logrank_test": {
+        "jackknife": 0.916,
+        "conventional": 0.86
+      },
+      "rmst_test": {
+        "jackknife": 0.874,
+        "conventional": 0.794
+      }
+    },
+    "S2A_K5": {
+      "theta_hat": 0.103,
+      "bias_x100": 0.465,
+      "mse_x100": 0.098,
+      "km_test": {
+        "jackknife": 0.92,
+        "conventional": 0.923
+      },
+      "logrank_test": {
+        "jackknife": 0.929,
+        "conventional": 0.889
+      },
+      "rmst_test": {
+        "jackknife": 0.887,
+        "conventional": 0.829
+      }
+    },
+    "S2A_K1": {
+      "theta_hat": 0.143,
+      "bias_x100": 4.451,
+      "mse_x100": 0.293,
+      "km_test": {
+        "jackknife": 0.995,
+        "conventional": 0.995
+      },
+      "logrank_test": {
+        "jackknife": 0.996,
+        "conventional": 0.992
+      },
+      "rmst_test": {
+        "jackknife": 0.992,
+        "conventional": 0.985
+      }
+    },
+    "S3A_K5": {
+      "theta_hat": 0.101,
+      "bias_x100": 0.275,
+      "mse_x100": 0.092,
+      "km_test": {
+        "jackknife": 0.909,
+        "conventional": 0.914
+      },
+      "logrank_test": {
+        "jackknife": 0.926,
+        "conventional": 0.87
+      },
+      "rmst_test": {
+        "jackknife": 0.876,
+        "conventional": 0.806
+      }
+    },
+    "S3A_K1": {
+      "theta_hat": 0.121,
+      "bias_x100": 2.264,
+      "mse_x100": 0.144,
+      "km_test": {
+        "jackknife": 0.977,
+        "conventional": 0.977
+      },
+      "logrank_test": {
+        "jackknife": 0.984,
+        "conventional": 0.963
+      },
+      "rmst_test": {
+        "jackknife": 0.961,
+        "conventional": 0.93
+      }
+    }
+  }
+}

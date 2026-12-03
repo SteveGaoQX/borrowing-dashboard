@@ -1,0 +1,5 @@
+{
+ "pass_rule": "pass = all 16 checks in actual.json pass (tolerances in each check)",
+ "reference": "psrwe 3.2-2 (psrwe_est, psrwe_borrow, psrwe_survkm, psrwe_survrmst, psrwe_survlrk) on the same data; ours is base R only (run.R), written from Chen et al. 2022 and 2024",
+ "note": "the overlap coefficient uses our own kernel density on a grid, so it and the n_s derived from it get looser tolerances (2e-3 and 0.2 patients); n_s from psrwe's own r_s must match to 1e-10"
+}
