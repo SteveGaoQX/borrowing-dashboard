@@ -1,0 +1,1 @@
+psrwe_powerp(seed = 11) for every fit. Data sets are fixed files; the closed forms have no randomness.

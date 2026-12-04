@@ -1,0 +1,27 @@
+{
+ "ps_model": "~ x1 + x2 + x3 + x4",
+ "binary": {
+  "initial_prior": "Beta(0.5, 0.5)",
+  "vague": "Beta(0.5, 0.5)",
+  "mixture_weights": [
+   0.5,
+   0.5
+  ]
+ },
+ "normal": {
+  "initial_prior": "N(0, 100)",
+  "external_sd": "sample SD of the external controls",
+  "internal_sd": "sample SD of the current controls",
+  "vague": "robustify_norm(n = number of external controls)",
+  "mixture_weights": [
+   0.5,
+   0.5
+  ]
+ },
+ "tolerances": {
+  "IPW weights": 1e-08,
+  "what is built on the weights": 1e-07,
+  "binary posterior mean and SD": 1e-10,
+  "treated arm": 1e-12
+ }
+}

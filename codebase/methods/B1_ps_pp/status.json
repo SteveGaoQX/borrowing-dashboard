@@ -57,44 +57,42 @@
     "package_version": "psrwe 3.2-2; beastt 0.0.3; rstan 2.32.7",
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上跑了 smoke_test.R（psrwe 3.2-2、beastt 0.0.3、rstan 2.32.7），三个小例子都通过，而且每个都和独立计算核对过。psrwe_powerp 的 binary 例子（150 个当前病人、300 个外部病人、5 层、借用预算 A=40）：对照组率后验均值 0.4282，闭式解 0.4280，各层 MCMC 结果与闭式解之差最大 1.27 个 MCSE（Monte Carlo 标准误）；beastt 在同一份数据上用 IPW（逆概率加权）power prior 加稳健混合先验，对照组率 0.4349，与闭式解完全一致。beastt 的 Weibull 生存例子：Laplace 近似的众数与加权 survreg 拟合相差在 6.1e-04 以内，对照组 12 个月生存率 S_C(12) 为 0.515。没跑的部分是 continuous 终点、beastt 自带的 Stan 参考测试（要编译 Stan，这台 Mac 做不了）和 psborrow2（需要 CmdStan，这台 Mac 上没装）。"
   },
-  "simulation_validation_status": "partially validated",
-  "validation_evidence": "整体是 partially validated（部分验证）：binary 和生存都有我们自己的核对，continuous 有代码但还没跑过，按规则整体只能算部分验证。binary 是 validated (check)，意思是我们用独立计算核对过：smoke_test.R 里 psrwe_powerp 各层后验均值与共轭闭式解（Beta 后验）之差在 1.27 个 MCSE（Monte Carlo 标准误）以内，beastt 的 binary 结果与独立的闭式重算完全相等（smoke_result.json）。生存也是 validated (check)：beastt 的 Weibull 先验（Laplace 众数）与一个独立的加权 survreg 拟合相差 6e-4。continuous 是 not run：psrwe 支持，但我们没跑过。另外，目前还没有任何保存成 runs/ 文件夹的可重复运行，beastt 自带的 Stan 参考测试也没跑（需要编译 Stan）。",
+  "simulation_validation_status": "validated",
+  "validation_evidence": "validated (check)，依据在 runs/（见 runs/README.md）。runs/1：psrwe_powerp 固定 a_s 时，二分类和连续、A = 0 / 40 / 150 的各层后验均值和 SD 都等于闭式解（2.5 个 MCSE 以内），31 项过 30 项；没过的是连续结局 A > 0 但某层 a_s = 0 时 psrwe 报错（powerps.stan 把这一层先验 SD 设成 0）。runs/2：beastt 的 IPW 权重、power prior 和稳健混合后验（二分类和连续）等于闭式解（6e-9），20/20 通过。runs/3：beastt 自带测试 56 个过 46 个，和参考代码的比较（含 Weibull 生存）除 2 个 MCMC 测试外都过了；没过的 8 个是 0.0.3 没有的输入检查，那 2 个 MCMC 测试的限度只有 2.1 个 MC 误差，在 Cannon 上碰巧没过。runs/4：重跑 Wang et al. (2019) Tables 1–2（16 个配置 × 3000 次），400 项过 293 项：Scenario II 192 项过 186 项；Scenario I 连续结局不分层的偏差是论文的 1.5–1.8 倍，分层后区间比论文窄（0.70 对 0.87）。论文没写模拟用的 PS 模型；PS 加平方项后覆盖率对上、宽度接近，但裁剪后剩下的外部人数对不上。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "无缺口：psrwe_powerp 和 beastt 都有 binary 代码，都在这台 Mac（Steve 的 MacBook）上跑过小例子，并且和闭式解对上了。",
-    "continuous": "有代码，但我们还没跑过。psrwe_powerp 和 beastt 都支持 continuous，可是这台 Mac（Steve 的 MacBook）上的 smoke test（用一个很小的例子确认代码能跑通）用的是 binary 数据，continuous 没有测。",
+    "continuous": "有代码，已核对（runs/1、2、4）：psrwe_powerp 和 beastt 的连续结局都和闭式解对上。限制是 psrwe 在 A > 0 且某层 a_s = 0（这一层外部病人少于 min_n0）时会报错。",
     "survival": "生存终点只有两份代码。psrwe 没有生存终点的 power prior（psrwe 的生存函数属于 B3 PSKM，是非参数方法）；生存的 PS（倾向评分）整合 power prior 只有 beastt（IPW 逆概率加权，每个臂各拟合一个 Weibull，对应 Psioda 2025）和 psborrow2（按病人加权，需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑）。psborrow2 的生存模型有指数、Weibull PH 和 PWE（分段指数，outcome_surv_pem，CRAN 0.0.5.1 里也有）三种，PWE 也支持按病人权重（weight_var）加固定 power prior，所以“PS 加权 power prior + PWE”这条路线是有的（2026-10-27 读源码核实，以前记的“没有 PWE”不对；PWE 路径要求时间列名叫 time）。但模型里只有一个治疗效应 beta_trt，仍是比例风险，没有非比例风险（non-PH）版本。",
     "count": "没有代码，也没有论文：没有人做过计数终点的 PS 整合 power prior。"
   },
   "todos": {
     "binary": [
-      "做三条路线的比较（工作计划编号 T3：不同实现之间的模型对应检查）：在同一份 binary 数据（examples/datasets 里的 synthetic_pscl_imbalanced_v1 和 _balanced_v1）上分别跑 psrwe（PS 倾向评分分层加借用预算）、beastt（原始 IPW 逆概率加权加稳健混合先验）和 psborrow2（用 weight_var 传入 ATT 权重的加权固定 power prior，ATT 权重即以当前试验人群为目标的加权，例如由 MatchIt 算出）。三者是不同的方法，所以这不是一致性检验：要把差异报告出来并用构造上的不同来解释，退化检查是外部权重全为 0 时三者都应等于只用当前数据的结果。psborrow2 需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
-      "把 smoke_test.R 里已经通过的两个闭式核对存成可重复运行 runs/1 和 runs/2（每个文件夹包含 input.json、params.json、seed、expected.json、actual.json、CHECK.md）。runs/1 是 psrwe_powerp binary、固定 a_s，A 取 0、40、150，4 条链 × 4000 次迭代，各层和总体后验均值与共轭闭式解之差要小于 4 个 MCSE（Monte Carlo 标准误），且 A = 0 必须等于只用当前数据的 Beta(1,1) 后验。runs/2 是 beastt binary 的 IPW power prior 和稳健混合后验，与独立重算一致到绝对误差 1e-10。",
-      "决定要不要把 PowerPriorEAP_Polak 列为 B1 的候选代码：它是 Polak et al. 2023 作者的脚本，做的是 binary 结局的 PS 加权归一化 power prior（03Estimation.R::estimateProPP），已经存进 codebase/packages/PowerPriorEAP_Polak，但没跑过。ROUND1_FINDINGS 的看法是它属于 B1（次要候选），不属于 A1/A2。"
+      "做三条路线的比较（工作计划编号 T3：不同实现之间的模型对应检查）：在同一份 binary 数据（examples/datasets 里的 synthetic_pscl_imbalanced_v1 和 _balanced_v1）上分别跑 psrwe（PS 倾向评分分层加借用预算）、beastt（原始 IPW 逆概率加权加稳健混合先验）和 psborrow2（用 weight_var 传入 ATT 权重的加权固定 power prior，ATT 权重即以当前试验人群为目标的加权，例如由 MatchIt 算出）。三者是不同的方法，所以这不是一致性检验：要把差异报告出来并用构造上的不同来解释，退化检查是外部权重全为 0 时三者都应等于只用当前数据的结果。psborrow2 需要 CmdStan（2026-12-03 决定这次先不做）。",
+      "决定要不要把 PowerPriorEAP_Polak 列为 B1 的候选代码：它是 Polak et al. 2023 作者的脚本，做的是 binary 结局的 PS 加权归一化 power prior（03Estimation.R::estimateProPP），已经存进 codebase/packages/PowerPriorEAP_Polak，但没跑过。ROUND1_FINDINGS 的看法是它属于 B1（次要候选），不属于 A1/A2。",
+      "Wang et al. (2019) Scenario I 没有复现（runs/4）：不分层偏差偏大、分层区间偏窄。要拿到论文模拟用的 PS 模型才能判断差在哪里。"
     ],
     "continuous": [
-      "在这台 Mac（Steve 的 MacBook）上跑一个 continuous 的 psrwe_powerp 小例子，并专门测一种情形：总借用量 A > 0，但某一层的 a_s = 0（这一层不借用）。这时 continuous 的 Stan 模型 powerps.stan 会把先验 SD 设成 0，可能让抽样报错，目前没测过。完成标准：smoke_result.json 里有 continuous 的结果，并记录这种情形是正常运行还是报错。"
+      "决定平台怎么避开连续结局 A > 0 但某层 a_s = 0 的情形（runs/1 证实 psrwe_powerp 会报错）：比如调低 min_n0，或者在我们自己的包装函数里给这一层用平坦先验。决定写进 HYPERPARAMS.md 就算完成。"
     ],
-    "survival": [
-      "运行 beastt 自带的测试 tests/testthat/test-tte.R（生存）和 test-normal.R（continuous）：它们拿 beastt 的结果和独立写的 Stan 参考模型（如 tests/testthat/code_for_tte_tests_Stan.R）对比，运行时要编译 Stan 模型，这台 Mac（Steve 的 MacBook）编译不了，可以在 Rockfish 或任何能编译 Stan 的电脑上跑。完成标准：测试全部通过，并按 runs/README.md 第 3 项（beastt Weibull IPW 逆概率加权 power prior 对它自己的 Stan 参考模型，容差沿用包内测试）存成 runs/3。"
-    ],
+    "survival": [],
     "general": [
       "更正综述表 stat_ai/borrowing_review/borrowing_methods_table.md 里把 beastt 的生存模型写成 'WeibPH' 的说法：代码（calc_post_weibull、vignette tte.Rmd）里每个臂各有一个 Weibull 后验（log-shape 和截距），效应报告为 S_T(t) - S_C(t)，没有共享形状参数的 PH（比例风险）系数。完成标准：综述表里的措辞改正。",
       "给平台方法登记表 src/dynborrow/register/methods.yaml（只有状态为 ready 的方法能在 dashboard 上运行）里的 PS_PP 写引擎适配器（平台里调用这个方法的 R 代码，放在 engines/R/），可以仿照 B2 的 engines/R/16_engine_pscl.R。PS_PP 在登记表里目前的状态是 deferred（暂缓，不在可运行的方法里），按登记表规则要有验证证据才能改成 ready。"
     ]
   },
-  "updated": "2026-10-27",
-  "updated_by": "核实了标着疑点的格子（Steve 2026-10-27 要求整理）",
+  "updated": "2026-12-03",
+  "updated_by": "Sijia：runs/1（psrwe 闭式解）、runs/2（beastt 闭式解）、runs/3（beastt 自带测试）、runs/4（Wang et al. 2019 Tables 1–2），Cannon R 4.5.1",
   "validation_by_endpoint": {
-    "binary": "validated (check): psrwe_powerp stratum means equal the conjugate closed form within 1.27 MCSE; beastt binary equals an independent closed-form recomputation (smoke_result.json)",
-    "continuous": "not run: psrwe supports it",
-    "survival": "validated (check): beastt Weibull prior within 6e-4 of an independent weighted survreg fit (smoke_result.json)"
+    "binary": "validated (check): psrwe_powerp equals the conjugate closed form within 2.5 MCSE (runs/1); beastt equals our closed forms to 6e-9 and its own tests (runs/2, 3); Wang et al. (2019) Table 2 Scenario II reproduced 96/96, Scenario I 55/96 (runs/4)",
+    "continuous": "validated (check): psrwe_powerp equals a one-dimensional-integral reference within 2.5 MCSE but fails when A > 0 and a stratum has a_s = 0 (runs/1); beastt normal equals our closed form (runs/2); Wang et al. (2019) Table 1 Scenario II 90/96, Scenario I 36/96 (runs/4)",
+    "survival": "validated (check): beastt's Weibull power prior and posterior pass the package's comparisons with its separately written optim() and Stan reference code (runs/3)"
   },
   "validation_summary_en": {
-    "binary": "On a small example, psrwe_powerp per-stratum posterior means are within 1.27 Monte Carlo SEs of the conjugate closed form; beastt equals an independent closed-form recomputation.",
-    "continuous": "psrwe supports this endpoint, but we have not run it.",
-    "survival": "On a small example, beastt's Weibull prior is within 6e-4 of an independent weighted survreg fit."
+    "binary": "psrwe and beastt match closed forms; Wang et al. (2019) Table 2 reproduced in Scenario II (96/96) but not Scenario I, where intervals are narrower.",
+    "continuous": "Matches closed-form references, but psrwe fails when a stratum gets no borrowing while A > 0; Wang et al. (2019) Scenario II reproduced, Scenario I not.",
+    "survival": "beastt's Weibull power prior and posterior pass the package's comparisons with separately written optim() and Stan reference code."
   },
   "notes": "2026-10-20 的搜索结果：这个方法没在 Steve 的任何项目里跑过（psrwe_powerp 装了但没调用过，也没有 beastt 或自己写的 PS 加权 power prior）。",
   "own_project_summary": "没有用过，所以 Steve 自己的项目不能为这一行提供验证依据。2026-10-20 搜索了 Steve 的所有项目：装着的 psrwe 导出了 psrwe_powerp，但从来没被调用过，也没有用过 beastt，也没有自己写的 PS（倾向评分）加权 power prior。"

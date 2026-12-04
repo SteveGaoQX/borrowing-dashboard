@@ -1,0 +1,13 @@
+{
+ "data": {
+  "binary": [
+   "synthetic_pscl_imbalanced_v1",
+   "synthetic_pscl_balanced_v1",
+   "synthetic_pscl_imbalanced_drift_neg_v1"
+  ],
+  "normal": "synthetic_pscl_continuous_imbalanced_v1"
+ },
+ "internal": "current controls",
+ "external": "external controls",
+ "code": "beastt 0.0.3: calc_prop_scr, calc_power_prior_beta / _norm, robustify_norm, calc_post_beta / _norm"
+}

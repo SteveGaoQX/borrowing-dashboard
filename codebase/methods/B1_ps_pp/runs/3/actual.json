@@ -1,0 +1,429 @@
+{
+  "versions": {
+    "R": "R version 4.5.1 (2025-06-13)",
+    "psrwe": "3.2.2",
+    "beastt": "0.0.3",
+    "rstan": "2.32.7"
+  },
+  "n_checks": 56,
+  "n_passed": 46,
+  "verdict": "partly passed",
+  "pass": false,
+  "by_file": {
+    "test-binary.R": {
+      "tests": 13,
+      "expectations": 28,
+      "failed": 3,
+      "errors": 0,
+      "skipped": 0
+    },
+    "test-normal.R": {
+      "tests": 23,
+      "expectations": 60,
+      "failed": 6,
+      "errors": 0,
+      "skipped": 0
+    },
+    "test-tte.R": {
+      "tests": 20,
+      "expectations": 48,
+      "failed": 6,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "checks": [
+    {
+      "check": "test-binary.R: calc_power_prior_beta returns correct values when using prop_scr_obj",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-binary.R: calc_power_prior_beta returns correct values when using external data",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-binary.R: calc_power_prior_beta handles invalid external data",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-binary.R: calc_power_prior_beta handles invalid response data types",
+      "expectations": 2,
+      "failed": 1,
+      "skipped": false,
+      "pass": false
+    },
+    {
+      "check": "test-binary.R: calc_power_prior_beta handles invalid prior",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-binary.R: calc_power_prior_beta handles invalid response",
+      "expectations": 1,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-binary.R: calc_power_prior_beta handles different response variable names",
+      "expectations": 1,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-binary.R: calc_posterior_beta returns correct values with single beta prior",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-binary.R: calc_posterior_beta returns correct values with mixture prior with two beta components",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-binary.R: calc_post_beta handles invalid internal data",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-binary.R: calc_post_beta handles invalid response data types",
+      "expectations": 2,
+      "failed": 2,
+      "skipped": false,
+      "pass": false
+    },
+    {
+      "check": "test-binary.R: calc_post_beta handles invalid prior",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-binary.R: calc_post_beta handles invalid response",
+      "expectations": 1,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm returns correct values for first case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm returns correct values for second case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm returns correct values for third case",
+      "expectations": 4,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm returns correct values for fourth case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm returns correct values for fifth case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm returns correct values for sixth case",
+      "expectations": 4,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm handles invalid external data",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm handles invalid response data types",
+      "expectations": 1,
+      "failed": 1,
+      "skipped": false,
+      "pass": false
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm handles invalid prior",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm handles invalid response",
+      "expectations": 1,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm handles invalid external sd",
+      "expectations": 5,
+      "failed": 2,
+      "skipped": false,
+      "pass": false
+    },
+    {
+      "check": "test-normal.R: calc_power_prior_norm handles different response variable names",
+      "expectations": 1,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_post_norm returns the correct values for first case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_post_norm returns the correct values for second case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_post_norm returns the correct values for third case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_post_norm returns the correct values for fourth case",
+      "expectations": 3,
+      "failed": 1,
+      "skipped": false,
+      "pass": false
+    },
+    {
+      "check": "test-normal.R: calc_post_norm returns the correct values for fifth case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_post_norm returns the correct values for sixth case",
+      "expectations": 3,
+      "failed": 1,
+      "skipped": false,
+      "pass": false
+    },
+    {
+      "check": "test-normal.R: calc_post_norm handles invalid internal data",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_post_norm handles invalid response data types",
+      "expectations": 1,
+      "failed": 1,
+      "skipped": false,
+      "pass": false
+    },
+    {
+      "check": "test-normal.R: calc_post_norm handles invalid prior",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_post_norm handles invalid response",
+      "expectations": 1,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-normal.R: calc_post_norm handles invalid internal sd",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull returns correct values for first case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull returns correct values for second case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull returns correct values for third case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull returns correct values for fourth case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull handles invalid external data",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull handles invalid response data types",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull handles invalid event data types",
+      "expectations": 2,
+      "failed": 2,
+      "skipped": false,
+      "pass": false
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull handles invalid intercept",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull handles invalid shape",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull handles invalid approximation method",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_power_prior_weibull handles different response variable names",
+      "expectations": 1,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_post_weibull returns correct values for first case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_post_weibull returns correct values for second case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_post_weibull returns correct values for third case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_post_weibull returns correct values for fourth case",
+      "expectations": 3,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_post_weibull handles invalid internal data",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_post_weibull handles invalid response data types",
+      "expectations": 2,
+      "failed": 2,
+      "skipped": false,
+      "pass": false
+    },
+    {
+      "check": "test-tte.R: calc_post_weibull handles invalid event data types",
+      "expectations": 2,
+      "failed": 2,
+      "skipped": false,
+      "pass": false
+    },
+    {
+      "check": "test-tte.R: calc_post_weibull handles invalid prior",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    },
+    {
+      "check": "test-tte.R: calc_post_weibull handles invalid analysis_time",
+      "expectations": 2,
+      "failed": 0,
+      "skipped": false,
+      "pass": true
+    }
+  ]
+}

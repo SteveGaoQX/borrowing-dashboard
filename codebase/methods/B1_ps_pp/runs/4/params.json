@@ -1,0 +1,10 @@
+{
+ "replicates_per_configuration": 3000,
+ "strategies": {
+  "no_stratification": "psrwe_est(nstrata = 1), alpha = min(1, A / N0) after trimming",
+  "fixed_proportion": "5 strata, psrwe prior_type fixed",
+  "fully_bayesian": "5 strata, psrwe prior_type random (Dirichlet(r / sum r) on the split), psrwe_powerp 1 chain x 2000 (1000 warm-up)"
+ },
+ "ps": "logistic, all p covariates in linear terms (psrwe default; the paper does not state its simulation PS model); ps_squares.R adds squared terms of X5-Xp for Scenario I",
+ "interval": "95% equal-tailed credible interval; no stratification and fixed proportion from 20,000 draws of the closed-form posterior (checked against psrwe_powerp by check_fast.R)"
+}

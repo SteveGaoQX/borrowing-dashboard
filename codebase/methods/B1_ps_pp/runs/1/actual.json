@@ -1,0 +1,245 @@
+{
+  "versions": {
+    "R": "R version 4.5.1 (2025-06-13)",
+    "psrwe": "3.2.2",
+    "beastt": "0.0.3",
+    "rstan": "2.32.7"
+  },
+  "n_checks": 31,
+  "n_passed": 30,
+  "verdict": "partly passed",
+  "pass": false,
+  "fits": {
+    "binary, A = 0": {
+      "a_s": [0, 0, 0, 0, 0],
+      "control_mean": 0.449048141211569,
+      "control_mean_closed_form": 0.45,
+      "max_rhat": 1.00027128991086
+    },
+    "binary, A = 40": {
+      "a_s": [0.106534645442812, 0.067443965086104, 0.218682507292675, 0.426532224187231, 0.335900302819111],
+      "control_mean": 0.427982317456114,
+      "control_mean_closed_form": 0.427998995585288,
+      "max_rhat": 1.00068241164016
+    },
+    "binary, A = 150": {
+      "a_s": [0.399504920410544, 0.25291486907289, 0.820059402347533, 1, 1],
+      "control_mean": 0.410167498403703,
+      "control_mean_closed_form": 0.411091166148694,
+      "max_rhat": 1.00027128991086
+    },
+    "continuous, A = 0": {
+      "a_s": [0, 0, 0, 0, 0],
+      "control_mean": 21.7966410170656,
+      "control_mean_closed_form": 21.8019308250869,
+      "max_rhat": 1.00084079397924
+    },
+    "continuous, A = 40": {
+      "a_s": [0.0648663745134197, 0.227908752908091, 0.168580669748923, 0.254305515380035, 0.348866272201473],
+      "control_mean": 21.8204289794772,
+      "control_mean_closed_form": 21.8242757473761,
+      "max_rhat": 1.00078007769341
+    },
+    "continuous, A = 150": {
+      "a_s": [0.243248904425324, 0.854657823405343, 0.632177511558463, 0.953645682675131, 1],
+      "control_mean": 21.8372688736738,
+      "control_mean_closed_form": 21.8398377296326,
+      "max_rhat": 1.00078007769341
+    }
+  },
+  "zero_a_case": {
+    "a_s": [0.268456375838926, 0, 0, 0, 0],
+    "error": "argument is not a matrix",
+    "prior_sd": [1.20658075773619, 0, 0, 0, 0],
+    "stan": "[1] \"Error : Exception: no more scalars to read (in 'powerps', line 33, column 2 to column 28)\""
+  },
+  "checks": [
+    {
+      "check": "binary, A = 0: a_s used by psrwe = min(1, A r_s / n0_s)",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 0: control stratum means = closed form (z)",
+      "max_abs_z": 1.82922361950096,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 0: control stratum SDs = closed form (z)",
+      "max_abs_z": 1.2648507061393,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 0: control overall mean = sum w_s E(theta_s) (z)",
+      "max_abs_z": 1.41075073863918,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 0: treated stratum means, no borrowing (z)",
+      "max_abs_z": 1.49072904223071,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 40: a_s used by psrwe = min(1, A r_s / n0_s)",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 40: control stratum means = closed form (z)",
+      "max_abs_z": 0.843521229647845,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 40: control stratum SDs = closed form (z)",
+      "max_abs_z": 0.687505012081203,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 40: control overall mean = sum w_s E(theta_s) (z)",
+      "max_abs_z": 0.0303227337429892,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 40: treated stratum means, no borrowing (z)",
+      "max_abs_z": 1.49072904223071,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 150: a_s used by psrwe = min(1, A r_s / n0_s)",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 150: control stratum means = closed form (z)",
+      "max_abs_z": 1.74104419063364,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 150: control stratum SDs = closed form (z)",
+      "max_abs_z": 1.44551985695384,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 150: control overall mean = sum w_s E(theta_s) (z)",
+      "max_abs_z": 2.20260018301156,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "binary, A = 150: treated stratum means, no borrowing (z)",
+      "max_abs_z": 1.49072904223071,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 0: a_s used by psrwe = min(1, A r_s / n0_s)",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 0: control stratum means = closed form (z)",
+      "max_abs_z": 0.670556546678477,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 0: control stratum SDs = closed form (z)",
+      "max_abs_z": 2.48390434165462,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 0: control overall mean = sum w_s E(theta_s) (z)",
+      "max_abs_z": 0.389038812901309,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 0: treated stratum means, no borrowing (z)",
+      "max_abs_z": 0.753392293373085,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 40: a_s used by psrwe = min(1, A r_s / n0_s)",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 40: control stratum means = closed form (z)",
+      "max_abs_z": 1.11411445094715,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 40: control stratum SDs = closed form (z)",
+      "max_abs_z": 1.53621321830559,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 40: control overall mean = sum w_s E(theta_s) (z)",
+      "max_abs_z": 0.480182356435221,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 40: treated stratum means, no borrowing (z)",
+      "max_abs_z": 0.753392293373085,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 150: a_s used by psrwe = min(1, A r_s / n0_s)",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 150: control stratum means = closed form (z)",
+      "max_abs_z": 1.16831332866519,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 150: control stratum SDs = closed form (z)",
+      "max_abs_z": 0.780921855818694,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 150: control overall mean = sum w_s E(theta_s) (z)",
+      "max_abs_z": 0.475019246486319,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 150: treated stratum means, no borrowing (z)",
+      "max_abs_z": 0.753392293373085,
+      "limit": 4,
+      "pass": true
+    },
+    {
+      "check": "continuous, A = 40, a_s = 0 in strata 2-5: psrwe_powerp returns a posterior",
+      "max_abs_diff": 1,
+      "tolerance": 0,
+      "pass": false,
+      "gap": 1
+    }
+  ]
+}

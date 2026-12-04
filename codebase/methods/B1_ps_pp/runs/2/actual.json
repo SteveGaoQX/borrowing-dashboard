@@ -1,0 +1,156 @@
+{
+  "versions": {
+    "R": "R version 4.5.1 (2025-06-13)",
+    "psrwe": "3.2.2",
+    "beastt": "0.0.3",
+    "rstan": "2.32.7"
+  },
+  "n_checks": 20,
+  "n_passed": 20,
+  "verdict": "passed",
+  "pass": true,
+  "data_sets": {
+    "binary imbalanced_v1": {
+      "sum_ipw": 48.8898497049273,
+      "posterior_weight_informative": 0.861502368951346,
+      "control_mean": 0.434906774674172
+    },
+    "binary balanced_v1": {
+      "sum_ipw": 50.0003231449018,
+      "posterior_weight_informative": 0.856901208532162,
+      "control_mean": 0.355078665325447
+    },
+    "binary imbalanced_drift_neg_v1": {
+      "sum_ipw": 50.3063193051293,
+      "posterior_weight_informative": 0.656176588436496,
+      "control_mean": 0.411632675313602
+    },
+    "normal continuous_imbalanced_v1": {
+      "sum_ipw": 49.8002935038223,
+      "posterior_weight_informative": 0.927066603710396,
+      "control_mean": 21.9109384581274
+    }
+  },
+  "checks": [
+    {
+      "check": "binary imbalanced_v1: IPW weights = e / (1 - e)",
+      "max_abs_diff": 2.65568678159411e-11,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "check": "binary imbalanced_v1: power prior Beta parameters",
+      "max_abs_diff": 6.07997208135203e-10,
+      "tolerance": 1e-07,
+      "pass": true
+    },
+    {
+      "check": "binary imbalanced_v1: posterior components and weights",
+      "max_abs_diff": 6.07997208135203e-10,
+      "tolerance": 1e-07,
+      "pass": true
+    },
+    {
+      "check": "binary imbalanced_v1: posterior mean and SD",
+      "max_abs_diff": 2.38781217021256e-13,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary imbalanced_v1: treated arm, Beta(0.5, 0.5) prior",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary balanced_v1: IPW weights = e / (1 - e)",
+      "max_abs_diff": 6.4850902425917e-14,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "check": "binary balanced_v1: power prior Beta parameters",
+      "max_abs_diff": 4.32009983342141e-12,
+      "tolerance": 1e-07,
+      "pass": true
+    },
+    {
+      "check": "binary balanced_v1: posterior components and weights",
+      "max_abs_diff": 4.32009983342141e-12,
+      "tolerance": 1e-07,
+      "pass": true
+    },
+    {
+      "check": "binary balanced_v1: posterior mean and SD",
+      "max_abs_diff": 7.16093850883226e-15,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary balanced_v1: treated arm, Beta(0.5, 0.5) prior",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "binary imbalanced_drift_neg_v1: IPW weights = e / (1 - e)",
+      "max_abs_diff": 6.91314339107407e-10,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "check": "binary imbalanced_drift_neg_v1: power prior Beta parameters",
+      "max_abs_diff": 5.92024207435315e-09,
+      "tolerance": 1e-07,
+      "pass": true
+    },
+    {
+      "check": "binary imbalanced_drift_neg_v1: posterior components and weights",
+      "max_abs_diff": 5.92024207435315e-09,
+      "tolerance": 1e-07,
+      "pass": true
+    },
+    {
+      "check": "binary imbalanced_drift_neg_v1: posterior mean and SD",
+      "max_abs_diff": 3.15869552736103e-12,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "binary imbalanced_drift_neg_v1: treated arm, Beta(0.5, 0.5) prior",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "normal continuous_imbalanced_v1: IPW weights = e / (1 - e)",
+      "max_abs_diff": 1.11706199845685e-11,
+      "tolerance": 1e-08,
+      "pass": true
+    },
+    {
+      "check": "normal continuous_imbalanced_v1: power prior mean and SD",
+      "max_abs_diff": 2.08633110787559e-12,
+      "tolerance": 1e-07,
+      "pass": true
+    },
+    {
+      "check": "normal continuous_imbalanced_v1: vague component N(m, n_ext s^2)",
+      "max_abs_diff": 3.61382035407587e-11,
+      "tolerance": 1e-07,
+      "pass": true
+    },
+    {
+      "check": "normal continuous_imbalanced_v1: posterior components and weights",
+      "max_abs_diff": 6.15951734062037e-13,
+      "tolerance": 1e-07,
+      "pass": true
+    },
+    {
+      "check": "normal continuous_imbalanced_v1: posterior mean and SD",
+      "max_abs_diff": 4.7661874447158e-13,
+      "tolerance": 1e-07,
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+ "design": "Wang et al. (2019) Section 3.1, dgp.R: single-arm current study N1 = 200 or 400, 3000 external patients; p = 10 or 15 covariates (X1-X4 binary); Scenario I external mean 1.2, variance 1.5; Scenario II external 50/50 mixture of means 1 and 1.5; continuous Y = sum X + N(0, 1), binary logit = b0 + sum X with E(Y | current) = 0.4",
+ "configurations": "configs.R: outcome x scenario x p x N1 = 16; A = 20, 40 (N1 = 200) or 40, 80 (N1 = 400) on the same data sets",
+ "truth": "truth.R -> truth.json"
+}

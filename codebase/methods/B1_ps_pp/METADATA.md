@@ -51,7 +51,12 @@ trial. Two published constructions, implemented by two packages, are different m
 - **Treatment arm.** Both routes borrow for the control arm only; the treatment arm gets a vague prior.
 - **psrwe 3.2-2 RNG side effect.** `psrwe_powerp(seed =)` reseeds the global RNG and does not restore it.
 - **Continuous psrwe model** uses the external stratum SD as known in the prior; a stratum with a_s = 0 while A > 0
-  gives a zero prior SD in `powerps.stan` (untested failure mode).
+  gets prior SD 0 in `powerps.stan` and psrwe_powerp stops with an error (runs/1). This happens whenever a stratum has
+  fewer than `min_n0` external patients.
+- **Interval coverage of the stratified psrwe route.** The 95 % intervals can be too narrow even when the bias is small:
+  coverage 0.67–0.88 in Scenario II of Wang et al. (2019), in the paper and in runs/4.
+- **beastt 0.0.3 does not check its input:** a binary response coded 1/2, an event indicator that is not 0/1 or a
+  negative external SD gives a prior without an error (runs/3); the vendored snapshot has the checks.
 
 ## Output
 
