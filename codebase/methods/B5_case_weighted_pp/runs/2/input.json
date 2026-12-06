@@ -1,0 +1,4 @@
+{
+ "data": "three data sets from the authors' generator: cell 18 (low censoring), cell 64 (high censoring), and cell 18 with staggered entry (follow-up at most U(300, 1500) days, so trial patients are censored too). Box p-value: exponential and piecewise-exponential predictives with known parameters. Guard: cell 18 with the censoring cut below the first external censoring, and cell 18 with no external censoring",
+ "code": "cwpp() and box_p() in code/cwpp.R"
+}

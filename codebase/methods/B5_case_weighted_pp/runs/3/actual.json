@@ -1,0 +1,2867 @@
+{
+  "versions": {
+    "R": "R version 4.5.1 (2025-06-13)",
+    "ks": "1.15.3",
+    "hesim": "0.5.8",
+    "survival": "3.8.3",
+    "MASS": "7.3.65"
+  },
+  "n_checks": 191,
+  "n_passed": 119,
+  "verdict": "partly reproduced",
+  "pass": false,
+  "judged": "censoring = \"authors\" (the published code); censoring = \"last_row\" under by_rule",
+  "rule": "pass = every check agrees. A rate agrees when |ours - paper| <= 3 sqrt(p (1 - p) / 10000 + q (1 - q) / R + e^2), p the paper, q ours, R our data sets, e the reading error (0.005 for the two-digit numbers in the text); \"above\"/\"below\" when ours is beyond the panel edge minus that limit. A weight quantile agrees when |ours - paper| <= 3 sqrt(sd^2 / R + sd^2 / 10000 + e^2), sd the SD over our data sets",
+  "replicates_per_cell": 2000,
+  "by_rule": {
+    "authors": {
+      "n_checks": 191,
+      "n_passed": 119,
+      "verdict": "partly reproduced"
+    },
+    "last_row": {
+      "n_checks": 191,
+      "n_passed": 102,
+      "verdict": "partly reproduced"
+    }
+  },
+  "checks": [
+    {
+      "check": "text: maximum power, homogeneous case (beta3 = 0), 100 external controls (ours: pool)",
+      "ours": 0.8585,
+      "paper": 0.86,
+      "limit": 0.0297,
+      "pass": true
+    },
+    {
+      "check": "text: same, 200 external controls (ours: pool)",
+      "ours": 0.9145,
+      "paper": 0.92,
+      "limit": 0.0254,
+      "pass": true
+    },
+    {
+      "check": "text: same, 50 external controls (ours: pool)",
+      "ours": 0.7985,
+      "paper": 0.82,
+      "limit": 0.0329,
+      "pass": true
+    },
+    {
+      "check": "text: same, treatment effect delayed 50 days (ours: pool)",
+      "ours": 0.761,
+      "paper": 0.82,
+      "limit": 0.0343,
+      "pass": false,
+      "gap": 0.0247
+    },
+    {
+      "check": "text: same, treatment effect delayed 100 days (ours: pool)",
+      "ours": 0.6955,
+      "paper": 0.77,
+      "limit": 0.0366,
+      "pass": false,
+      "gap": 0.0379
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 -1.10",
+      "ours": 0.0165,
+      "paper": 0.0168,
+      "limit": 0.0095,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 -0.69",
+      "ours": 0.0275,
+      "paper": 0.0214,
+      "limit": 0.0119,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 -0.41",
+      "ours": 0.031,
+      "paper": 0.024,
+      "limit": 0.0126,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 +0.00",
+      "ours": 0.0345,
+      "paper": 0.0288,
+      "limit": 0.0133,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 +0.41",
+      "ours": 0.0215,
+      "paper": 0.0273,
+      "limit": 0.011,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 +0.69",
+      "ours": 0.022,
+      "paper": 0.0234,
+      "limit": 0.0109,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 +1.10",
+      "ours": 0.014,
+      "paper": 0.0225,
+      "limit": 0.0091,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 -1.10",
+      "ours": 0.0255,
+      "paper": 0.0235,
+      "limit": 0.0116,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 -0.69",
+      "ours": 0.032,
+      "paper": 0.0286,
+      "limit": 0.0129,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 -0.41",
+      "ours": 0.028,
+      "paper": 0.0282,
+      "limit": 0.0122,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 +0.00",
+      "ours": 0.032,
+      "paper": 0.0312,
+      "limit": 0.013,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 +0.41",
+      "ours": 0.0265,
+      "paper": 0.0307,
+      "limit": 0.012,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 +0.69",
+      "ours": 0.026,
+      "paper": 0.0279,
+      "limit": 0.0118,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 +1.10",
+      "ours": 0.0245,
+      "paper": 0.0293,
+      "limit": 0.0116,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, nb, beta3 +0.00",
+      "ours": 0.0305,
+      "paper": 0.0277,
+      "limit": 0.0126,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, pool, beta3 +0.00",
+      "ours": 0.0235,
+      "paper": 0.0255,
+      "limit": 0.0113,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 -1.10",
+      "ours": 0.0535,
+      "paper": 0.0191,
+      "limit": 0.0157,
+      "pass": false,
+      "gap": 0.0187
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 -0.69",
+      "ours": 0.047,
+      "paper": 0.0196,
+      "limit": 0.0148,
+      "pass": false,
+      "gap": 0.0126
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 -0.41",
+      "ours": 0.0315,
+      "paper": 0.0214,
+      "limit": 0.0126,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 +0.00",
+      "ours": 0.0305,
+      "paper": 0.024,
+      "limit": 0.0125,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 +0.41",
+      "ours": 0.0425,
+      "paper": 0.0236,
+      "limit": 0.0143,
+      "pass": false,
+      "gap": 0.0046
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 +0.69",
+      "ours": 0.0455,
+      "paper": 0.0228,
+      "limit": 0.0147,
+      "pass": false,
+      "gap": 0.008
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 +1.10",
+      "ours": 0.0495,
+      "paper": 0.0205,
+      "limit": 0.0152,
+      "pass": false,
+      "gap": 0.0138
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 -1.10",
+      "ours": 0.033,
+      "paper": 0.0288,
+      "limit": 0.013,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 -0.69",
+      "ours": 0.0315,
+      "paper": 0.0255,
+      "limit": 0.0129,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 -0.41",
+      "ours": 0.026,
+      "paper": 0.0271,
+      "limit": 0.0118,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 +0.00",
+      "ours": 0.0255,
+      "paper": 0.0276,
+      "limit": 0.0117,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 +0.41",
+      "ours": 0.032,
+      "paper": 0.0276,
+      "limit": 0.0128,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 +0.69",
+      "ours": 0.0315,
+      "paper": 0.0279,
+      "limit": 0.0128,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 +1.10",
+      "ours": 0.028,
+      "paper": 0.0284,
+      "limit": 0.0124,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, nb, beta3 +0.00",
+      "ours": 0.025,
+      "paper": 0.0278,
+      "limit": 0.0116,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, pool, beta3 +0.00",
+      "ours": 0.0235,
+      "paper": 0.0262,
+      "limit": 0.0113,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 -1.10",
+      "ours": 0.728,
+      "paper": 0.7559,
+      "limit": 0.0356,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 -0.69",
+      "ours": 0.763,
+      "paper": 0.7808,
+      "limit": 0.0343,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 -0.41",
+      "ours": 0.826,
+      "paper": 0.7975,
+      "limit": 0.0316,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 +0.00",
+      "ours": 0.84,
+      "paper": 0.826,
+      "limit": 0.0307,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 +0.41",
+      "ours": 0.8275,
+      "paper": 0.8046,
+      "limit": 0.0315,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 +0.69",
+      "ours": 0.781,
+      "paper": 0.788,
+      "limit": 0.0336,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 +1.10",
+      "ours": 0.7335,
+      "paper": 0.7642,
+      "limit": 0.0353,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 -1.10",
+      "ours": 0.742,
+      "paper": 0.7191,
+      "limit": 0.0354,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 -0.69",
+      "ours": 0.7255,
+      "paper": 0.7381,
+      "limit": 0.0357,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 -0.41",
+      "ours": 0.7715,
+      "paper": 0.765,
+      "limit": 0.042,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 +0.00",
+      "ours": 0.7745,
+      "paper": 0.7933,
+      "limit": 0.0338,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 +0.41",
+      "ours": 0.78,
+      "paper": 0.769,
+      "limit": 0.0338,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 +0.69",
+      "ours": 0.737,
+      "paper": 0.7381,
+      "limit": 0.0354,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 +1.10",
+      "ours": 0.7385,
+      "paper": 0.7161,
+      "limit": 0.0355,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, nb, beta3 +0.00",
+      "ours": 0.7195,
+      "paper": 0.7191,
+      "limit": 0.036,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, pool, beta3 +0.00",
+      "ours": 0.8585,
+      "paper": 0.8592,
+      "limit": 0.0294,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 -1.10",
+      "ours": 0.8595,
+      "paper": 0.7309,
+      "limit": 0.0305,
+      "pass": false,
+      "gap": 0.0981
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 -0.69",
+      "ours": 0.835,
+      "paper": 0.7666,
+      "limit": 0.0314,
+      "pass": false,
+      "gap": 0.037
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 -0.41",
+      "ours": 0.8135,
+      "paper": 0.7737,
+      "limit": 0.0324,
+      "pass": false,
+      "gap": 0.0074
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 +0.00",
+      "ours": 0.8045,
+      "paper": 0.782,
+      "limit": 0.0327,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 +0.41",
+      "ours": 0.8265,
+      "paper": 0.7761,
+      "limit": 0.0318,
+      "pass": false,
+      "gap": 0.0186
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 +0.69",
+      "ours": 0.8355,
+      "paper": 0.7761,
+      "limit": 0.0313,
+      "pass": false,
+      "gap": 0.0281
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 +1.10",
+      "ours": 0.837,
+      "paper": 0.7559,
+      "limit": 0.0314,
+      "pass": false,
+      "gap": 0.0497
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 -1.10",
+      "ours": 0.769,
+      "paper": 0.7167,
+      "limit": 0.0345,
+      "pass": false,
+      "gap": 0.0178
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 -0.69",
+      "ours": 0.765,
+      "paper": 0.7464,
+      "limit": 0.0344,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 -0.41",
+      "ours": 0.7495,
+      "paper": 0.756,
+      "limit": 0.0427,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 +0.00",
+      "ours": 0.748,
+      "paper": 0.762,
+      "limit": 0.0427,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 +0.41",
+      "ours": 0.7525,
+      "paper": 0.755,
+      "limit": 0.0426,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 +0.69",
+      "ours": 0.768,
+      "paper": 0.755,
+      "limit": 0.0422,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 +1.10",
+      "ours": 0.7255,
+      "paper": 0.735,
+      "limit": 0.0434,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, nb, beta3 +0.00",
+      "ours": 0.7405,
+      "paper": 0.7202,
+      "limit": 0.0354,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, pool, beta3 +0.00",
+      "ours": 0.791,
+      "paper": 0.8212,
+      "limit": 0.0329,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 -1.10",
+      "ours": 0.0005,
+      "paper": 0.0003,
+      "limit": 0.0068,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 -0.69",
+      "ours": 0.001,
+      "paper": 0.0024,
+      "limit": 0.0071,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 -0.41",
+      "ours": 0.005,
+      "paper": 0.003,
+      "limit": 0.0083,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 +0.00",
+      "ours": 0.0325,
+      "paper": 0.0289,
+      "limit": 0.0145,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 +0.41",
+      "ours": 0.1465,
+      "paper": 0.1361,
+      "limit": 0.0267,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 +0.69",
+      "ours": 0.2975,
+      "paper": 0.2568,
+      "limit": 0.034,
+      "pass": false,
+      "gap": 0.0067
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 +1.10 (paper: above 0.25, off the panel)",
+      "ours": 0.4655,
+      "paper": "above",
+      "limit": 0.0359,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 -1.10",
+      "ours": 0.0295,
+      "paper": 0.0305,
+      "limit": 0.0141,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 -0.69",
+      "ours": 0.0225,
+      "paper": 0.0256,
+      "limit": 0.0128,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 -0.41",
+      "ours": 0.03,
+      "paper": 0.0251,
+      "limit": 0.014,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 +0.00",
+      "ours": 0.0305,
+      "paper": 0.0289,
+      "limit": 0.0142,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 +0.41",
+      "ours": 0.0725,
+      "paper": 0.1015,
+      "limit": 0.0235,
+      "pass": false,
+      "gap": 0.0055
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 +0.69",
+      "ours": 0.1465,
+      "paper": 0.1517,
+      "limit": 0.0269,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 +1.10",
+      "ours": 0.152,
+      "paper": 0.0462,
+      "limit": 0.0258,
+      "pass": false,
+      "gap": 0.08
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, nb, beta3 +0.00",
+      "ours": 0.0275,
+      "paper": 0.0278,
+      "limit": 0.0176,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, pool, beta3 +0.00",
+      "ours": 0.022,
+      "paper": 0.029,
+      "limit": 0.017,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 -1.10",
+      "ours": 0.012,
+      "paper": 0.0003,
+      "limit": 0.0099,
+      "pass": false,
+      "gap": 0.0018
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 -0.69",
+      "ours": 0.017,
+      "paper": 0.0003,
+      "limit": 0.0109,
+      "pass": false,
+      "gap": 0.0058
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 -0.41",
+      "ours": 0.0185,
+      "paper": 0.004,
+      "limit": 0.0114,
+      "pass": false,
+      "gap": 0.0031
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 +0.00",
+      "ours": 0.036,
+      "paper": 0.0229,
+      "limit": 0.0148,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 +0.41",
+      "ours": 0.079,
+      "paper": 0.0953,
+      "limit": 0.0212,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 +0.69",
+      "ours": 0.115,
+      "paper": 0.182,
+      "limit": 0.0252,
+      "pass": false,
+      "gap": 0.0418
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 +1.10 (paper: above 0.25, off the panel)",
+      "ours": 0.238,
+      "paper": "above",
+      "limit": 0.0314,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 -1.10",
+      "ours": 0.027,
+      "paper": 0.0154,
+      "limit": 0.0132,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 -0.69",
+      "ours": 0.032,
+      "paper": 0.0251,
+      "limit": 0.0143,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 -0.41",
+      "ours": 0.0235,
+      "paper": 0.0229,
+      "limit": 0.0129,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 +0.00",
+      "ours": 0.0305,
+      "paper": 0.0229,
+      "limit": 0.014,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 +0.41",
+      "ours": 0.0435,
+      "paper": 0.069,
+      "limit": 0.0203,
+      "pass": false,
+      "gap": 0.0052
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 +0.69",
+      "ours": 0.058,
+      "paper": 0.1031,
+      "limit": 0.0193,
+      "pass": false,
+      "gap": 0.0258
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 +1.10",
+      "ours": 0.1105,
+      "paper": 0.057,
+      "limit": 0.0231,
+      "pass": false,
+      "gap": 0.0304
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, nb, beta3 +0.00",
+      "ours": 0.03,
+      "paper": 0.0278,
+      "limit": 0.0141,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, pool, beta3 +0.00",
+      "ours": 0.031,
+      "paper": 0.025,
+      "limit": 0.018,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 -0.69 (paper: below 0.45, off the panel)",
+      "ours": 0.3875,
+      "paper": "below",
+      "limit": 0.0359,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 -0.41",
+      "ours": 0.5845,
+      "paper": 0.5195,
+      "limit": 0.039,
+      "pass": false,
+      "gap": 0.026
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 +0.00",
+      "ours": 0.8445,
+      "paper": 0.8272,
+      "limit": 0.0304,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 +0.41",
+      "ours": 0.9685,
+      "paper": 0.9519,
+      "limit": 0.0196,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 +0.69",
+      "ours": 0.987,
+      "paper": 0.9828,
+      "limit": 0.0167,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 +1.10",
+      "ours": 0.997,
+      "paper": 0.9923,
+      "limit": 0.0151,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 -0.69",
+      "ours": 0.719,
+      "paper": 0.7167,
+      "limit": 0.036,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 -0.41",
+      "ours": 0.7235,
+      "paper": 0.6858,
+      "limit": 0.0437,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 +0.00",
+      "ours": 0.775,
+      "paper": 0.7963,
+      "limit": 0.0337,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 +0.41",
+      "ours": 0.841,
+      "paper": 0.8854,
+      "limit": 0.03,
+      "pass": false,
+      "gap": 0.0144
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 +0.69",
+      "ours": 0.8495,
+      "paper": 0.8462,
+      "limit": 0.03,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 +1.10",
+      "ours": 0.8105,
+      "paper": 0.7274,
+      "limit": 0.0328,
+      "pass": false,
+      "gap": 0.0503
+    },
+    {
+      "check": "Figure 3, power, low censoring, nb, beta3 +0.00",
+      "ours": 0.7255,
+      "paper": 0.7202,
+      "limit": 0.0358,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, pool, beta3 +0.00",
+      "ours": 0.8615,
+      "paper": 0.8711,
+      "limit": 0.0291,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 -1.10 (paper: below 0.45, off the panel)",
+      "ours": 0.641,
+      "paper": "below",
+      "limit": 0.0355,
+      "pass": false,
+      "gap": 0.1555
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 -0.69 (paper: below 0.45, off the panel)",
+      "ours": 0.6775,
+      "paper": "below",
+      "limit": 0.0347,
+      "pass": false,
+      "gap": 0.1928
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 -0.41",
+      "ours": 0.7095,
+      "paper": 0.542,
+      "limit": 0.0369,
+      "pass": false,
+      "gap": 0.1306
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 +0.00",
+      "ours": 0.7905,
+      "paper": 0.7802,
+      "limit": 0.0333,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 +0.41",
+      "ours": 0.894,
+      "paper": 0.921,
+      "limit": 0.0264,
+      "pass": false,
+      "gap": 0.0006
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 +0.69",
+      "ours": 0.945,
+      "paper": 0.9638,
+      "limit": 0.0217,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 +1.10",
+      "ours": 0.973,
+      "paper": 0.9852,
+      "limit": 0.0184,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 -1.10",
+      "ours": 0.709,
+      "paper": 0.6905,
+      "limit": 0.0364,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 -0.69",
+      "ours": 0.7185,
+      "paper": 0.6638,
+      "limit": 0.0363,
+      "pass": false,
+      "gap": 0.0184
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 -0.41",
+      "ours": 0.7295,
+      "paper": 0.6727,
+      "limit": 0.036,
+      "pass": false,
+      "gap": 0.0208
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 +0.00",
+      "ours": 0.747,
+      "paper": 0.7802,
+      "limit": 0.0348,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 +0.41",
+      "ours": 0.7745,
+      "paper": 0.8474,
+      "limit": 0.0333,
+      "pass": false,
+      "gap": 0.0396
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 +0.69",
+      "ours": 0.7965,
+      "paper": 0.826,
+      "limit": 0.0327,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 +1.10",
+      "ours": 0.8465,
+      "paper": 0.7274,
+      "limit": 0.0312,
+      "pass": false,
+      "gap": 0.0879
+    },
+    {
+      "check": "Figure 3, power, high censoring, nb, beta3 +0.00",
+      "ours": 0.7355,
+      "paper": 0.7214,
+      "limit": 0.0355,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, pool, beta3 +0.00",
+      "ours": 0.7735,
+      "paper": 0.8141,
+      "limit": 0.0336,
+      "pass": false,
+      "gap": 0.007
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 -1.10, 90 %",
+      "ours": 0.8668,
+      "paper": 0.85,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 -1.10, 75 %",
+      "ours": 0.6887,
+      "paper": 0.7,
+      "limit": 0.0239,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 -1.10, 50 %",
+      "ours": 0.4184,
+      "paper": 0.451,
+      "limit": 0.0239,
+      "pass": false,
+      "gap": 0.0087
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 -1.10, 25 %",
+      "ours": 0.1846,
+      "paper": 0.193,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 -1.10, 10 %",
+      "ours": 0.0589,
+      "paper": 0.059,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +0.00, 90 %",
+      "ours": 0.8746,
+      "paper": 0.874,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +0.00, 75 %",
+      "ours": 0.6956,
+      "paper": 0.731,
+      "limit": 0.0239,
+      "pass": false,
+      "gap": 0.0114
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +0.00, 50 %",
+      "ours": 0.4446,
+      "paper": 0.502,
+      "limit": 0.0239,
+      "pass": false,
+      "gap": 0.0335
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +0.00, 25 %",
+      "ours": 0.2755,
+      "paper": 0.269,
+      "limit": 0.0239,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +0.00, 10 %",
+      "ours": 0.141,
+      "paper": 0.118,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +1.10, 90 %",
+      "ours": 0.8673,
+      "paper": 0.85,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +1.10, 75 %",
+      "ours": 0.6877,
+      "paper": 0.688,
+      "limit": 0.0239,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +1.10, 50 %",
+      "ours": 0.418,
+      "paper": 0.445,
+      "limit": 0.0239,
+      "pass": false,
+      "gap": 0.0032
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +1.10, 25 %",
+      "ours": 0.182,
+      "paper": 0.195,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +1.10, 10 %",
+      "ours": 0.0576,
+      "paper": 0.047,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 -1.10, 90 %",
+      "ours": 0.8363,
+      "paper": 0.807,
+      "limit": 0.0238,
+      "pass": false,
+      "gap": 0.0055
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 -1.10, 75 %",
+      "ours": 0.6224,
+      "paper": 0.629,
+      "limit": 0.0239,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 -1.10, 50 %",
+      "ours": 0.3124,
+      "paper": 0.417,
+      "limit": 0.024,
+      "pass": false,
+      "gap": 0.0807
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 -1.10, 25 %",
+      "ours": 0.094,
+      "paper": 0.178,
+      "limit": 0.0238,
+      "pass": false,
+      "gap": 0.0602
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 -1.10, 10 %",
+      "ours": 0.0206,
+      "paper": 0.047,
+      "limit": 0.0237,
+      "pass": false,
+      "gap": 0.0026
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +0.00, 90 %",
+      "ours": 0.8733,
+      "paper": 0.858,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +0.00, 75 %",
+      "ours": 0.6955,
+      "paper": 0.706,
+      "limit": 0.0239,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +0.00, 50 %",
+      "ours": 0.4436,
+      "paper": 0.492,
+      "limit": 0.0239,
+      "pass": false,
+      "gap": 0.0245
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +0.00, 25 %",
+      "ours": 0.277,
+      "paper": 0.269,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +0.00, 10 %",
+      "ours": 0.1424,
+      "paper": 0.122,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +1.10, 90 %",
+      "ours": 0.8554,
+      "paper": 0.85,
+      "limit": 0.024,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +1.10, 75 %",
+      "ours": 0.6671,
+      "paper": 0.692,
+      "limit": 0.0244,
+      "pass": false,
+      "gap": 0.0005
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +1.10, 50 %",
+      "ours": 0.4271,
+      "paper": 0.437,
+      "limit": 0.0242,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +1.10, 25 %",
+      "ours": 0.2348,
+      "paper": 0.178,
+      "limit": 0.0239,
+      "pass": false,
+      "gap": 0.0328
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +1.10, 10 %",
+      "ours": 0.1145,
+      "paper": 0.063,
+      "limit": 0.0238,
+      "pass": false,
+      "gap": 0.0277
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 -1.10, 90 %",
+      "ours": 0.0303,
+      "paper": 0.506,
+      "limit": 0.0249,
+      "pass": false,
+      "gap": 0.4508
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 -1.10, 75 %",
+      "ours": 0.0229,
+      "paper": 0.344,
+      "limit": 0.0244,
+      "pass": false,
+      "gap": 0.2968
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 -1.10, 50 %",
+      "ours": 0.0198,
+      "paper": 0.185,
+      "limit": 0.0242,
+      "pass": false,
+      "gap": 0.141
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 -1.10, 25 %",
+      "ours": 0.017,
+      "paper": 0,
+      "limit": 0.0241,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 -1.10, 10 %",
+      "ours": 0.008,
+      "paper": 0,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +0.00, 90 %",
+      "ours": 0.2489,
+      "paper": 0.7,
+      "limit": 0.03,
+      "pass": false,
+      "gap": 0.4211
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +0.00, 75 %",
+      "ours": 0.1865,
+      "paper": 0.544,
+      "limit": 0.0274,
+      "pass": false,
+      "gap": 0.3301
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +0.00, 50 %",
+      "ours": 0.167,
+      "paper": 0.486,
+      "limit": 0.0267,
+      "pass": false,
+      "gap": 0.2923
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +0.00, 25 %",
+      "ours": 0.1564,
+      "paper": 0.431,
+      "limit": 0.0264,
+      "pass": false,
+      "gap": 0.2482
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +0.00, 10 %",
+      "ours": 0.1093,
+      "paper": 0.269,
+      "limit": 0.0251,
+      "pass": false,
+      "gap": 0.1346
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +1.10, 90 %",
+      "ours": 0.0253,
+      "paper": 0.498,
+      "limit": 0.0247,
+      "pass": false,
+      "gap": 0.4481
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +1.10, 75 %",
+      "ours": 0.0191,
+      "paper": 0.249,
+      "limit": 0.0243,
+      "pass": false,
+      "gap": 0.2057
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +1.10, 50 %",
+      "ours": 0.0165,
+      "paper": 0.146,
+      "limit": 0.0241,
+      "pass": false,
+      "gap": 0.1054
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +1.10, 25 %",
+      "ours": 0.0142,
+      "paper": 0,
+      "limit": 0.024,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +1.10, 10 %",
+      "ours": 0.0066,
+      "paper": 0,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 -1.10, 90 %",
+      "ours": 0.0005,
+      "paper": 0.395,
+      "limit": 0.0237,
+      "pass": false,
+      "gap": 0.3707
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 -1.10, 75 %",
+      "ours": 0.0004,
+      "paper": 0.083,
+      "limit": 0.0237,
+      "pass": false,
+      "gap": 0.0589
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 -1.10, 50 %",
+      "ours": 0.0004,
+      "paper": 0.025,
+      "limit": 0.0237,
+      "pass": false,
+      "gap": 0.0009
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 -1.10, 25 %",
+      "ours": 0.0003,
+      "paper": 0,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 -1.10, 10 %",
+      "ours": 0.0002,
+      "paper": 0,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +0.00, 90 %",
+      "ours": 0.2455,
+      "paper": 0.68,
+      "limit": 0.0301,
+      "pass": false,
+      "gap": 0.4044
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +0.00, 75 %",
+      "ours": 0.184,
+      "paper": 0.534,
+      "limit": 0.0275,
+      "pass": false,
+      "gap": 0.3226
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +0.00, 50 %",
+      "ours": 0.1648,
+      "paper": 0.488,
+      "limit": 0.0267,
+      "pass": false,
+      "gap": 0.2965
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +0.00, 25 %",
+      "ours": 0.1547,
+      "paper": 0.447,
+      "limit": 0.0264,
+      "pass": false,
+      "gap": 0.2659
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +0.00, 10 %",
+      "ours": 0.1086,
+      "paper": 0.284,
+      "limit": 0.0251,
+      "pass": false,
+      "gap": 0.1502
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +1.10, 90 %",
+      "ours": 0.2153,
+      "paper": 0.538,
+      "limit": 0.0299,
+      "pass": false,
+      "gap": 0.2928
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +1.10, 75 %",
+      "ours": 0.1624,
+      "paper": 0.449,
+      "limit": 0.0274,
+      "pass": false,
+      "gap": 0.2592
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +1.10, 50 %",
+      "ours": 0.1431,
+      "paper": 0.199,
+      "limit": 0.0266,
+      "pass": false,
+      "gap": 0.0293
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +1.10, 25 %",
+      "ours": 0.1321,
+      "paper": 0,
+      "limit": 0.0262,
+      "pass": false,
+      "gap": 0.1059
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +1.10, 10 %",
+      "ours": 0.0834,
+      "paper": 0,
+      "limit": 0.0248,
+      "pass": false,
+      "gap": 0.0586
+    }
+  ],
+  "checks_last_row": [
+    {
+      "check": "text: maximum power, homogeneous case (beta3 = 0), 100 external controls (ours: pool)",
+      "ours": 0.8585,
+      "paper": 0.86,
+      "limit": 0.0297,
+      "pass": true
+    },
+    {
+      "check": "text: same, 200 external controls (ours: pool)",
+      "ours": 0.9145,
+      "paper": 0.92,
+      "limit": 0.0254,
+      "pass": true
+    },
+    {
+      "check": "text: same, 50 external controls (ours: pool)",
+      "ours": 0.7985,
+      "paper": 0.82,
+      "limit": 0.0329,
+      "pass": true
+    },
+    {
+      "check": "text: same, treatment effect delayed 50 days (ours: pool)",
+      "ours": 0.761,
+      "paper": 0.82,
+      "limit": 0.0343,
+      "pass": false,
+      "gap": 0.0247
+    },
+    {
+      "check": "text: same, treatment effect delayed 100 days (ours: pool)",
+      "ours": 0.6955,
+      "paper": 0.77,
+      "limit": 0.0366,
+      "pass": false,
+      "gap": 0.0379
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 -1.10",
+      "ours": 0.004,
+      "paper": 0.0168,
+      "limit": 0.0059,
+      "pass": false,
+      "gap": 0.0069
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 -0.69",
+      "ours": 0.012,
+      "paper": 0.0214,
+      "limit": 0.0086,
+      "pass": false,
+      "gap": 0.0008
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 -0.41",
+      "ours": 0.011,
+      "paper": 0.024,
+      "limit": 0.0085,
+      "pass": false,
+      "gap": 0.0045
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 +0.00",
+      "ours": 0.012,
+      "paper": 0.0288,
+      "limit": 0.0089,
+      "pass": false,
+      "gap": 0.0079
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 +0.41",
+      "ours": 0.0105,
+      "paper": 0.0273,
+      "limit": 0.0085,
+      "pass": false,
+      "gap": 0.0083
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 +0.69",
+      "ours": 0.0075,
+      "paper": 0.0234,
+      "limit": 0.0075,
+      "pass": false,
+      "gap": 0.0084
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, trans, beta3 +1.10",
+      "ours": 0.005,
+      "paper": 0.0225,
+      "limit": 0.0066,
+      "pass": false,
+      "gap": 0.0109
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 -1.10",
+      "ours": 0.0255,
+      "paper": 0.0235,
+      "limit": 0.0116,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 -0.69",
+      "ours": 0.0295,
+      "paper": 0.0286,
+      "limit": 0.0125,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 -0.41",
+      "ours": 0.0195,
+      "paper": 0.0282,
+      "limit": 0.0106,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 +0.00",
+      "ours": 0.021,
+      "paper": 0.0312,
+      "limit": 0.011,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 +0.41",
+      "ours": 0.0205,
+      "paper": 0.0307,
+      "limit": 0.0109,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 +0.69",
+      "ours": 0.023,
+      "paper": 0.0279,
+      "limit": 0.0113,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, disc, beta3 +1.10",
+      "ours": 0.0235,
+      "paper": 0.0293,
+      "limit": 0.0114,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, nb, beta3 +0.00",
+      "ours": 0.0305,
+      "paper": 0.0277,
+      "limit": 0.0126,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, low censoring, pool, beta3 +0.00",
+      "ours": 0.0235,
+      "paper": 0.0255,
+      "limit": 0.0113,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 -1.10",
+      "ours": 0.0355,
+      "paper": 0.0191,
+      "limit": 0.0131,
+      "pass": false,
+      "gap": 0.0033
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 -0.69",
+      "ours": 0.0345,
+      "paper": 0.0196,
+      "limit": 0.013,
+      "pass": false,
+      "gap": 0.0019
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 -0.41",
+      "ours": 0.023,
+      "paper": 0.0214,
+      "limit": 0.011,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 +0.00",
+      "ours": 0.0215,
+      "paper": 0.024,
+      "limit": 0.0108,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 +0.41",
+      "ours": 0.03,
+      "paper": 0.0236,
+      "limit": 0.0124,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 +0.69",
+      "ours": 0.0325,
+      "paper": 0.0228,
+      "limit": 0.0128,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, trans, beta3 +1.10",
+      "ours": 0.0315,
+      "paper": 0.0205,
+      "limit": 0.0125,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 -1.10",
+      "ours": 0.0335,
+      "paper": 0.0288,
+      "limit": 0.0131,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 -0.69",
+      "ours": 0.034,
+      "paper": 0.0255,
+      "limit": 0.0133,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 -0.41",
+      "ours": 0.0245,
+      "paper": 0.0271,
+      "limit": 0.0115,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 +0.00",
+      "ours": 0.022,
+      "paper": 0.0276,
+      "limit": 0.0111,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 +0.41",
+      "ours": 0.0305,
+      "paper": 0.0276,
+      "limit": 0.0126,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 +0.69",
+      "ours": 0.0325,
+      "paper": 0.0279,
+      "limit": 0.0129,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, disc, beta3 +1.10",
+      "ours": 0.0225,
+      "paper": 0.0284,
+      "limit": 0.0114,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, nb, beta3 +0.00",
+      "ours": 0.025,
+      "paper": 0.0278,
+      "limit": 0.0116,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, type_I, high censoring, pool, beta3 +0.00",
+      "ours": 0.0235,
+      "paper": 0.0262,
+      "limit": 0.0113,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 -1.10",
+      "ours": 0.576,
+      "paper": 0.7559,
+      "limit": 0.0384,
+      "pass": false,
+      "gap": 0.1415
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 -0.69",
+      "ours": 0.6205,
+      "paper": 0.7808,
+      "limit": 0.0377,
+      "pass": false,
+      "gap": 0.1226
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 -0.41",
+      "ours": 0.692,
+      "paper": 0.7975,
+      "limit": 0.0362,
+      "pass": false,
+      "gap": 0.0693
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 +0.00",
+      "ours": 0.713,
+      "paper": 0.826,
+      "limit": 0.0355,
+      "pass": false,
+      "gap": 0.0775
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 +0.41",
+      "ours": 0.703,
+      "paper": 0.8046,
+      "limit": 0.0359,
+      "pass": false,
+      "gap": 0.0657
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 +0.69",
+      "ours": 0.645,
+      "paper": 0.788,
+      "limit": 0.0373,
+      "pass": false,
+      "gap": 0.1057
+    },
+    {
+      "check": "Figure 2, power, low censoring, trans, beta3 +1.10",
+      "ours": 0.5795,
+      "paper": 0.7642,
+      "limit": 0.0383,
+      "pass": false,
+      "gap": 0.1464
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 -1.10",
+      "ours": 0.7325,
+      "paper": 0.7191,
+      "limit": 0.0356,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 -0.69",
+      "ours": 0.6925,
+      "paper": 0.7381,
+      "limit": 0.0366,
+      "pass": false,
+      "gap": 0.009
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 -0.41",
+      "ours": 0.7235,
+      "paper": 0.765,
+      "limit": 0.0433,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 +0.00",
+      "ours": 0.709,
+      "paper": 0.7933,
+      "limit": 0.0358,
+      "pass": false,
+      "gap": 0.0485
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 +0.41",
+      "ours": 0.726,
+      "paper": 0.769,
+      "limit": 0.0355,
+      "pass": false,
+      "gap": 0.0075
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 +0.69",
+      "ours": 0.7055,
+      "paper": 0.7381,
+      "limit": 0.0363,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, disc, beta3 +1.10",
+      "ours": 0.7275,
+      "paper": 0.7161,
+      "limit": 0.0358,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, nb, beta3 +0.00",
+      "ours": 0.7195,
+      "paper": 0.7191,
+      "limit": 0.036,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, low censoring, pool, beta3 +0.00",
+      "ours": 0.8585,
+      "paper": 0.8592,
+      "limit": 0.0294,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 -1.10",
+      "ours": 0.812,
+      "paper": 0.7309,
+      "limit": 0.0327,
+      "pass": false,
+      "gap": 0.0484
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 -0.69",
+      "ours": 0.7975,
+      "paper": 0.7666,
+      "limit": 0.0331,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 -0.41",
+      "ours": 0.769,
+      "paper": 0.7737,
+      "limit": 0.0341,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 +0.00",
+      "ours": 0.7635,
+      "paper": 0.782,
+      "limit": 0.0343,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 +0.41",
+      "ours": 0.7895,
+      "paper": 0.7761,
+      "limit": 0.0333,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 +0.69",
+      "ours": 0.794,
+      "paper": 0.7761,
+      "limit": 0.0332,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, trans, beta3 +1.10",
+      "ours": 0.78,
+      "paper": 0.7559,
+      "limit": 0.0338,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 -1.10",
+      "ours": 0.762,
+      "paper": 0.7167,
+      "limit": 0.0347,
+      "pass": false,
+      "gap": 0.0106
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 -0.69",
+      "ours": 0.7745,
+      "paper": 0.7464,
+      "limit": 0.0341,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 -0.41",
+      "ours": 0.7585,
+      "paper": 0.756,
+      "limit": 0.0425,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 +0.00",
+      "ours": 0.755,
+      "paper": 0.762,
+      "limit": 0.0425,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 +0.41",
+      "ours": 0.761,
+      "paper": 0.755,
+      "limit": 0.0424,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 +0.69",
+      "ours": 0.7705,
+      "paper": 0.755,
+      "limit": 0.0421,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, disc, beta3 +1.10",
+      "ours": 0.7225,
+      "paper": 0.735,
+      "limit": 0.0435,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, nb, beta3 +0.00",
+      "ours": 0.7405,
+      "paper": 0.7202,
+      "limit": 0.0354,
+      "pass": true
+    },
+    {
+      "check": "Figure 2, power, high censoring, pool, beta3 +0.00",
+      "ours": 0.791,
+      "paper": 0.8212,
+      "limit": 0.0329,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 -1.10",
+      "ours": 0,
+      "paper": 0.0003,
+      "limit": 0.0066,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 -0.69",
+      "ours": 0.0005,
+      "paper": 0.0024,
+      "limit": 0.0069,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 -0.41",
+      "ours": 0.0015,
+      "paper": 0.003,
+      "limit": 0.0073,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 +0.00",
+      "ours": 0.01,
+      "paper": 0.0289,
+      "limit": 0.0106,
+      "pass": false,
+      "gap": 0.0083
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 +0.41",
+      "ours": 0.0595,
+      "paper": 0.1361,
+      "limit": 0.02,
+      "pass": false,
+      "gap": 0.0566
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 +0.69",
+      "ours": 0.1395,
+      "paper": 0.2568,
+      "limit": 0.0275,
+      "pass": false,
+      "gap": 0.0898
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, trans, beta3 +1.10 (paper: above 0.25, off the panel)",
+      "ours": 0.2475,
+      "paper": "above",
+      "limit": 0.0317,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 -1.10",
+      "ours": 0.0295,
+      "paper": 0.0305,
+      "limit": 0.0141,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 -0.69",
+      "ours": 0.0195,
+      "paper": 0.0256,
+      "limit": 0.0123,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 -0.41",
+      "ours": 0.0255,
+      "paper": 0.0251,
+      "limit": 0.0133,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 +0.00",
+      "ours": 0.0175,
+      "paper": 0.0289,
+      "limit": 0.0121,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 +0.41",
+      "ours": 0.034,
+      "paper": 0.1015,
+      "limit": 0.0199,
+      "pass": false,
+      "gap": 0.0476
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 +0.69",
+      "ours": 0.04,
+      "paper": 0.1517,
+      "limit": 0.0182,
+      "pass": false,
+      "gap": 0.0935
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, disc, beta3 +1.10",
+      "ours": 0.0265,
+      "paper": 0.0462,
+      "limit": 0.0141,
+      "pass": false,
+      "gap": 0.0056
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, nb, beta3 +0.00",
+      "ours": 0.0275,
+      "paper": 0.0278,
+      "limit": 0.0176,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, low censoring, pool, beta3 +0.00",
+      "ours": 0.022,
+      "paper": 0.029,
+      "limit": 0.017,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 -1.10",
+      "ours": 0.0065,
+      "paper": 0.0003,
+      "limit": 0.0085,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 -0.69",
+      "ours": 0.0105,
+      "paper": 0.0003,
+      "limit": 0.0095,
+      "pass": false,
+      "gap": 0.0007
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 -0.41",
+      "ours": 0.0135,
+      "paper": 0.004,
+      "limit": 0.0103,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 +0.00",
+      "ours": 0.028,
+      "paper": 0.0229,
+      "limit": 0.0136,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 +0.41",
+      "ours": 0.063,
+      "paper": 0.0953,
+      "limit": 0.0197,
+      "pass": false,
+      "gap": 0.0126
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 +0.69",
+      "ours": 0.0855,
+      "paper": 0.182,
+      "limit": 0.023,
+      "pass": false,
+      "gap": 0.0735
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, trans, beta3 +1.10 (paper: above 0.25, off the panel)",
+      "ours": 0.1755,
+      "paper": "above",
+      "limit": 0.0286,
+      "pass": false,
+      "gap": 0.0459
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 -1.10",
+      "ours": 0.0175,
+      "paper": 0.0154,
+      "limit": 0.0116,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 -0.69",
+      "ours": 0.023,
+      "paper": 0.0251,
+      "limit": 0.0129,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 -0.41",
+      "ours": 0.019,
+      "paper": 0.0229,
+      "limit": 0.0121,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 +0.00",
+      "ours": 0.0295,
+      "paper": 0.0229,
+      "limit": 0.0139,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 +0.41",
+      "ours": 0.0465,
+      "paper": 0.069,
+      "limit": 0.0206,
+      "pass": false,
+      "gap": 0.0019
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 +0.69",
+      "ours": 0.051,
+      "paper": 0.1031,
+      "limit": 0.0186,
+      "pass": false,
+      "gap": 0.0335
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, disc, beta3 +1.10",
+      "ours": 0.0685,
+      "paper": 0.057,
+      "limit": 0.0195,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, nb, beta3 +0.00",
+      "ours": 0.03,
+      "paper": 0.0278,
+      "limit": 0.0141,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, type_I, high censoring, pool, beta3 +0.00",
+      "ours": 0.031,
+      "paper": 0.025,
+      "limit": 0.018,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 -0.69 (paper: below 0.45, off the panel)",
+      "ours": 0.2715,
+      "paper": "below",
+      "limit": 0.0334,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 -0.41",
+      "ours": 0.4525,
+      "paper": 0.5195,
+      "limit": 0.0393,
+      "pass": false,
+      "gap": 0.0277
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 +0.00",
+      "ours": 0.723,
+      "paper": 0.8272,
+      "limit": 0.0352,
+      "pass": false,
+      "gap": 0.069
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 +0.41",
+      "ours": 0.8955,
+      "paper": 0.9519,
+      "limit": 0.0259,
+      "pass": false,
+      "gap": 0.0305
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 +0.69",
+      "ours": 0.9485,
+      "paper": 0.9828,
+      "limit": 0.021,
+      "pass": false,
+      "gap": 0.0133
+    },
+    {
+      "check": "Figure 3, power, low censoring, trans, beta3 +1.10",
+      "ours": 0.9765,
+      "paper": 0.9923,
+      "limit": 0.0178,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 -0.69",
+      "ours": 0.6525,
+      "paper": 0.7167,
+      "limit": 0.0376,
+      "pass": false,
+      "gap": 0.0266
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 -0.41",
+      "ours": 0.63,
+      "paper": 0.6858,
+      "limit": 0.0453,
+      "pass": false,
+      "gap": 0.0105
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 +0.00",
+      "ours": 0.721,
+      "paper": 0.7963,
+      "limit": 0.0355,
+      "pass": false,
+      "gap": 0.0398
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 +0.41",
+      "ours": 0.751,
+      "paper": 0.8854,
+      "limit": 0.0338,
+      "pass": false,
+      "gap": 0.1006
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 +0.69",
+      "ours": 0.7395,
+      "paper": 0.8462,
+      "limit": 0.0345,
+      "pass": false,
+      "gap": 0.0722
+    },
+    {
+      "check": "Figure 3, power, low censoring, disc, beta3 +1.10",
+      "ours": 0.725,
+      "paper": 0.7274,
+      "limit": 0.0358,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, nb, beta3 +0.00",
+      "ours": 0.7255,
+      "paper": 0.7202,
+      "limit": 0.0358,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, low censoring, pool, beta3 +0.00",
+      "ours": 0.8615,
+      "paper": 0.8711,
+      "limit": 0.0291,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 -1.10 (paper: below 0.45, off the panel)",
+      "ours": 0.581,
+      "paper": "below",
+      "limit": 0.0363,
+      "pass": false,
+      "gap": 0.0947
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 -0.69 (paper: below 0.45, off the panel)",
+      "ours": 0.617,
+      "paper": "below",
+      "limit": 0.0359,
+      "pass": false,
+      "gap": 0.1311
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 -0.41",
+      "ours": 0.6615,
+      "paper": 0.542,
+      "limit": 0.0379,
+      "pass": false,
+      "gap": 0.0816
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 +0.00",
+      "ours": 0.759,
+      "paper": 0.7802,
+      "limit": 0.0344,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 +0.41",
+      "ours": 0.862,
+      "paper": 0.921,
+      "limit": 0.0284,
+      "pass": false,
+      "gap": 0.0306
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 +0.69",
+      "ours": 0.914,
+      "paper": 0.9638,
+      "limit": 0.0243,
+      "pass": false,
+      "gap": 0.0255
+    },
+    {
+      "check": "Figure 3, power, high censoring, trans, beta3 +1.10",
+      "ours": 0.9585,
+      "paper": 0.9852,
+      "limit": 0.02,
+      "pass": false,
+      "gap": 0.0067
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 -1.10",
+      "ours": 0.6405,
+      "paper": 0.6905,
+      "limit": 0.0379,
+      "pass": false,
+      "gap": 0.0121
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 -0.69",
+      "ours": 0.6745,
+      "paper": 0.6638,
+      "limit": 0.0374,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 -0.41",
+      "ours": 0.691,
+      "paper": 0.6727,
+      "limit": 0.037,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 +0.00",
+      "ours": 0.7535,
+      "paper": 0.7802,
+      "limit": 0.0346,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 +0.41",
+      "ours": 0.8025,
+      "paper": 0.8474,
+      "limit": 0.0322,
+      "pass": false,
+      "gap": 0.0127
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 +0.69",
+      "ours": 0.7935,
+      "paper": 0.826,
+      "limit": 0.0328,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, disc, beta3 +1.10",
+      "ours": 0.784,
+      "paper": 0.7274,
+      "limit": 0.0339,
+      "pass": false,
+      "gap": 0.0227
+    },
+    {
+      "check": "Figure 3, power, high censoring, nb, beta3 +0.00",
+      "ours": 0.7355,
+      "paper": 0.7214,
+      "limit": 0.0355,
+      "pass": true
+    },
+    {
+      "check": "Figure 3, power, high censoring, pool, beta3 +0.00",
+      "ours": 0.7735,
+      "paper": 0.8141,
+      "limit": 0.0336,
+      "pass": false,
+      "gap": 0.007
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 -1.10, 90 %",
+      "ours": 0.8849,
+      "paper": 0.85,
+      "limit": 0.0238,
+      "pass": false,
+      "gap": 0.0112
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 -1.10, 75 %",
+      "ours": 0.7233,
+      "paper": 0.7,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 -1.10, 50 %",
+      "ours": 0.4418,
+      "paper": 0.451,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 -1.10, 25 %",
+      "ours": 0.1745,
+      "paper": 0.193,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 -1.10, 10 %",
+      "ours": 0.052,
+      "paper": 0.059,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +0.00, 90 %",
+      "ours": 0.8933,
+      "paper": 0.874,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +0.00, 75 %",
+      "ours": 0.746,
+      "paper": 0.731,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +0.00, 50 %",
+      "ours": 0.4988,
+      "paper": 0.502,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +0.00, 25 %",
+      "ours": 0.2488,
+      "paper": 0.269,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +0.00, 10 %",
+      "ours": 0.1006,
+      "paper": 0.118,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +1.10, 90 %",
+      "ours": 0.8844,
+      "paper": 0.85,
+      "limit": 0.0238,
+      "pass": false,
+      "gap": 0.0106
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +1.10, 75 %",
+      "ours": 0.7219,
+      "paper": 0.688,
+      "limit": 0.0238,
+      "pass": false,
+      "gap": 0.0101
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +1.10, 50 %",
+      "ours": 0.441,
+      "paper": 0.445,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +1.10, 25 %",
+      "ours": 0.1749,
+      "paper": 0.195,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, partial, beta3 +1.10, 10 %",
+      "ours": 0.052,
+      "paper": 0.047,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 -1.10, 90 %",
+      "ours": 0.8641,
+      "paper": 0.807,
+      "limit": 0.0238,
+      "pass": false,
+      "gap": 0.0334
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 -1.10, 75 %",
+      "ours": 0.6782,
+      "paper": 0.629,
+      "limit": 0.0239,
+      "pass": false,
+      "gap": 0.0254
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 -1.10, 50 %",
+      "ours": 0.3849,
+      "paper": 0.417,
+      "limit": 0.024,
+      "pass": false,
+      "gap": 0.0081
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 -1.10, 25 %",
+      "ours": 0.1407,
+      "paper": 0.178,
+      "limit": 0.0239,
+      "pass": false,
+      "gap": 0.0134
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 -1.10, 10 %",
+      "ours": 0.037,
+      "paper": 0.047,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +0.00, 90 %",
+      "ours": 0.8928,
+      "paper": 0.858,
+      "limit": 0.0237,
+      "pass": false,
+      "gap": 0.0111
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +0.00, 75 %",
+      "ours": 0.7456,
+      "paper": 0.706,
+      "limit": 0.0238,
+      "pass": false,
+      "gap": 0.0158
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +0.00, 50 %",
+      "ours": 0.4982,
+      "paper": 0.492,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +0.00, 25 %",
+      "ours": 0.2482,
+      "paper": 0.269,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +0.00, 10 %",
+      "ours": 0.1005,
+      "paper": 0.122,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +1.10, 90 %",
+      "ours": 0.7914,
+      "paper": 0.85,
+      "limit": 0.024,
+      "pass": false,
+      "gap": 0.0346
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +1.10, 75 %",
+      "ours": 0.5658,
+      "paper": 0.692,
+      "limit": 0.0241,
+      "pass": false,
+      "gap": 0.1021
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +1.10, 50 %",
+      "ours": 0.31,
+      "paper": 0.437,
+      "limit": 0.0239,
+      "pass": false,
+      "gap": 0.1031
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +1.10, 25 %",
+      "ours": 0.1361,
+      "paper": 0.178,
+      "limit": 0.0238,
+      "pass": false,
+      "gap": 0.0182
+    },
+    {
+      "check": "Figure 1, untransformed weights, shift, beta3 +1.10, 10 %",
+      "ours": 0.0515,
+      "paper": 0.063,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 -1.10, 90 %",
+      "ours": 0.0505,
+      "paper": 0.506,
+      "limit": 0.0256,
+      "pass": false,
+      "gap": 0.43
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 -1.10, 75 %",
+      "ours": 0.038,
+      "paper": 0.344,
+      "limit": 0.0248,
+      "pass": false,
+      "gap": 0.2812
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 -1.10, 50 %",
+      "ours": 0.0322,
+      "paper": 0.185,
+      "limit": 0.0245,
+      "pass": false,
+      "gap": 0.1283
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 -1.10, 25 %",
+      "ours": 0.0266,
+      "paper": 0,
+      "limit": 0.0242,
+      "pass": false,
+      "gap": 0.0023
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 -1.10, 10 %",
+      "ours": 0.0113,
+      "paper": 0,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +0.00, 90 %",
+      "ours": 0.4149,
+      "paper": 0.7,
+      "limit": 0.0309,
+      "pass": false,
+      "gap": 0.2542
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +0.00, 75 %",
+      "ours": 0.3141,
+      "paper": 0.544,
+      "limit": 0.028,
+      "pass": false,
+      "gap": 0.2019
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +0.00, 50 %",
+      "ours": 0.272,
+      "paper": 0.486,
+      "limit": 0.027,
+      "pass": false,
+      "gap": 0.1871
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +0.00, 25 %",
+      "ours": 0.2438,
+      "paper": 0.431,
+      "limit": 0.0264,
+      "pass": false,
+      "gap": 0.1608
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +0.00, 10 %",
+      "ours": 0.1422,
+      "paper": 0.269,
+      "limit": 0.0247,
+      "pass": false,
+      "gap": 0.1021
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +1.10, 90 %",
+      "ours": 0.0437,
+      "paper": 0.498,
+      "limit": 0.0253,
+      "pass": false,
+      "gap": 0.4289
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +1.10, 75 %",
+      "ours": 0.033,
+      "paper": 0.249,
+      "limit": 0.0246,
+      "pass": false,
+      "gap": 0.1914
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +1.10, 50 %",
+      "ours": 0.028,
+      "paper": 0.146,
+      "limit": 0.0244,
+      "pass": false,
+      "gap": 0.0936
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +1.10, 25 %",
+      "ours": 0.0232,
+      "paper": 0,
+      "limit": 0.0242,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, partial, beta3 +1.10, 10 %",
+      "ours": 0.0099,
+      "paper": 0,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 -1.10, 90 %",
+      "ours": 0.0203,
+      "paper": 0.395,
+      "limit": 0.0246,
+      "pass": false,
+      "gap": 0.3501
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 -1.10, 75 %",
+      "ours": 0.0153,
+      "paper": 0.083,
+      "limit": 0.0242,
+      "pass": false,
+      "gap": 0.0435
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 -1.10, 50 %",
+      "ours": 0.0132,
+      "paper": 0.025,
+      "limit": 0.0241,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 -1.10, 25 %",
+      "ours": 0.0115,
+      "paper": 0,
+      "limit": 0.024,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 -1.10, 10 %",
+      "ours": 0.0058,
+      "paper": 0,
+      "limit": 0.0238,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +0.00, 90 %",
+      "ours": 0.4164,
+      "paper": 0.68,
+      "limit": 0.0309,
+      "pass": false,
+      "gap": 0.2326
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +0.00, 75 %",
+      "ours": 0.3146,
+      "paper": 0.534,
+      "limit": 0.0281,
+      "pass": false,
+      "gap": 0.1913
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +0.00, 50 %",
+      "ours": 0.2723,
+      "paper": 0.488,
+      "limit": 0.027,
+      "pass": false,
+      "gap": 0.1887
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +0.00, 25 %",
+      "ours": 0.2437,
+      "paper": 0.447,
+      "limit": 0.0264,
+      "pass": false,
+      "gap": 0.1769
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +0.00, 10 %",
+      "ours": 0.1426,
+      "paper": 0.284,
+      "limit": 0.0247,
+      "pass": false,
+      "gap": 0.1167
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +1.10, 90 %",
+      "ours": 0.0013,
+      "paper": 0.538,
+      "limit": 0.0238,
+      "pass": false,
+      "gap": 0.513
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +1.10, 75 %",
+      "ours": 0.0009,
+      "paper": 0.449,
+      "limit": 0.0237,
+      "pass": false,
+      "gap": 0.4243
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +1.10, 50 %",
+      "ours": 0.0008,
+      "paper": 0.199,
+      "limit": 0.0237,
+      "pass": false,
+      "gap": 0.1744
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +1.10, 25 %",
+      "ours": 0.0007,
+      "paper": 0,
+      "limit": 0.0237,
+      "pass": true
+    },
+    {
+      "check": "Figure 1, discounted weights, shift, beta3 +1.10, 10 %",
+      "ours": 0.0004,
+      "paper": 0,
+      "limit": 0.0237,
+      "pass": true
+    }
+  ]
+}

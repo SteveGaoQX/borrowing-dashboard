@@ -1,0 +1,281 @@
+{
+  "versions": {
+    "R": "R version 4.5.1 (2025-06-13)",
+    "ks": "1.15.3",
+    "hesim": "0.5.8",
+    "survival": "3.8.3",
+    "MASS": "7.3.65"
+  },
+  "n_checks": 24,
+  "n_passed": 24,
+  "verdict": "passed",
+  "pass": true,
+  "cases": [
+    {
+      "cell": 4,
+      "idx_n": 1,
+      "idx_a0_n": 1,
+      "external_rows": 142,
+      "mean_a0": 0.462865492957746,
+      "HR_a0": 0.678882601048417,
+      "tau": 346.578501542744,
+      "kappa": 357.384440990413
+    },
+    {
+      "cell": 18,
+      "idx_n": 1,
+      "idx_a0_n": 1,
+      "external_rows": 146,
+      "mean_a0": 0.440231506849315,
+      "HR_a0": 0.632266349395122,
+      "tau": 354.871433132891,
+      "kappa": 310.346333359154
+    },
+    {
+      "cell": 21,
+      "idx_n": 1,
+      "idx_a0_n": 1,
+      "external_rows": 113,
+      "mean_a0": 0.423784955752212,
+      "HR_a0": 0.644001985984181,
+      "tau": 275.050836668607,
+      "kappa": 328.176434323408
+    },
+    {
+      "cell": 30,
+      "idx_n": 1,
+      "idx_a0_n": 1,
+      "external_rows": 142,
+      "mean_a0": 0.446218316901408,
+      "HR_a0": 0.575123605747306,
+      "tau": 357.92911530067,
+      "kappa": 386.711836475602
+    },
+    {
+      "cell": 46,
+      "idx_n": 1,
+      "idx_a0_n": 1,
+      "external_rows": 102,
+      "mean_a0": 0.438664705882353,
+      "HR_a0": 0.825036172007733,
+      "tau": 356.517107187752,
+      "kappa": 62.491691100227
+    },
+    {
+      "cell": 64,
+      "idx_n": 1,
+      "idx_a0_n": 1,
+      "external_rows": 107,
+      "mean_a0": 0.397952336448598,
+      "HR_a0": 0.877625636587162,
+      "tau": 286.613109106366,
+      "kappa": 75.2357038374233
+    },
+    {
+      "cell": 88,
+      "idx_n": 1,
+      "idx_a0_n": 1,
+      "external_rows": 137,
+      "mean_a0": 0.432332846715328,
+      "HR_a0": 0.768548373490205,
+      "tau": 374.935628547986,
+      "kappa": 196.398388935602
+    },
+    {
+      "cell": 130,
+      "idx_n": 1,
+      "idx_a0_n": 1,
+      "external_rows": 140,
+      "mean_a0": 0.524345714285714,
+      "HR_a0": 0.695531482724341,
+      "tau": 325.189252767203,
+      "kappa": 328.403649475933
+    },
+    {
+      "cell": 172,
+      "idx_n": 1,
+      "idx_a0_n": 1,
+      "external_rows": 279,
+      "mean_a0": 0.497740143369176,
+      "HR_a0": 0.521449748018414,
+      "tau": 333.978373569982,
+      "kappa": 300.25843259853
+    },
+    {
+      "cell": 214,
+      "idx_n": 1,
+      "idx_a0_n": 1,
+      "external_rows": 67,
+      "mean_a0": 0.512535820895522,
+      "HR_a0": 0.795214402261884,
+      "tau": 434.316542670538,
+      "kappa": 356.831072739051
+    },
+    {
+      "cell": 18,
+      "idx_n": 2,
+      "idx_a0_n": 3,
+      "external_rows": 146,
+      "mean_a0": 0.447445776255708,
+      "HR_a0": 0.638329297449821,
+      "tau": 354.871433132891,
+      "kappa": 310.346333359154
+    },
+    {
+      "cell": 64,
+      "idx_n": 2,
+      "idx_a0_n": 3,
+      "external_rows": 107,
+      "mean_a0": 0.395529595015576,
+      "HR_a0": 0.878102453198632,
+      "tau": 286.613109106366,
+      "kappa": 75.2357038374233
+    }
+  ],
+  "checks": [
+    {
+      "check": "cell 4 (idx_n 1, idx_a0_n 1) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 4 (idx_n 1, idx_a0_n 1) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 18 (idx_n 1, idx_a0_n 1) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 18 (idx_n 1, idx_a0_n 1) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 21 (idx_n 1, idx_a0_n 1) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 21 (idx_n 1, idx_a0_n 1) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 30 (idx_n 1, idx_a0_n 1) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 30 (idx_n 1, idx_a0_n 1) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 46 (idx_n 1, idx_a0_n 1) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 46 (idx_n 1, idx_a0_n 1) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 64 (idx_n 1, idx_a0_n 1) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 64 (idx_n 1, idx_a0_n 1) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 88 (idx_n 1, idx_a0_n 1) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 88 (idx_n 1, idx_a0_n 1) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 130 (idx_n 1, idx_a0_n 1) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 130 (idx_n 1, idx_a0_n 1) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 172 (idx_n 1, idx_a0_n 1) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 172 (idx_n 1, idx_a0_n 1) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 214 (idx_n 1, idx_a0_n 1) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 214 (idx_n 1, idx_a0_n 1) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 18 (idx_n 2, idx_a0_n 3) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 18 (idx_n 2, idx_a0_n 3) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    },
+    {
+      "check": "cell 64 (idx_n 2, idx_a0_n 3) case weights a0",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "cell 64 (idx_n 2, idx_a0_n 3) HR, lower, upper of the 8 weightings",
+      "max_abs_diff": 0,
+      "tolerance": 1e-12,
+      "pass": true
+    }
+  ]
+}

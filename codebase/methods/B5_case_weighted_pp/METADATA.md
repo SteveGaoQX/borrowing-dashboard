@@ -42,14 +42,25 @@ are not, instead of one study-level a0. In the authors' implementation:
 - **Censoring.** Censored external rows are compared against a predictive of the *observed* time (min of event and
   censoring), so the censoring model matters; the supplement fits it on its own partition (median external censoring
   time). In the authors' simulation code the trial rows are uncensored (02A-data-gen.R, "RCT all observed").
+- **Censoring count.** The supplement's `1 - nu` on the split rows also counts every external patient still at risk at
+  the censoring cut point as censored, so on cell 18 the censoring rate before the cut point is 14 times the rate after
+  it (about equal with the last-row count). `cwpp()` counts only each patient's last row by default. The choice changes the results:
+  in the authors' design the transformed weights give power 0.840 with the authors' count and 0.713 with the last-row
+  count (no borrowing 0.720), type I error 0.035 and 0.012 (runs/3, β3 = 0, low censoring).
+- **Empty censoring interval.** With no external censoring in one censoring interval the log-rate has no finite MLE
+  (glm stops at about −22) and the predictive draws break the KDE. `cwpp()` then fits one censoring rate (runs/2).
+- **KDE accuracy.** Box's p-value from `ks::kde` is within about 0.01 of the exact one on average when the censoring
+  rate is constant, but off by up to 0.08 where the predictive density jumps (censoring rate changing at the cut
+  point); a single draw set of 10⁴ is off by up to 0.14–0.19 (runs/2).
 - **Discrete outcomes.** Binary and count outcomes break the construction (degenerate p-values); continuous is
   contested (variance handling unspecified).
 - **Monte-Carlo noise.** Weights depend on random predictive draws and parameter draws; with idx_n = idx_a0_n = 1 the
   weights are noisy. MDS-1 measured a worst-case sd(logHR) of 0.009 across seeds at M = 10, and a single knife-edge
   replicate where `g` flips (slope 200) amplifies the noise strongly.
 - **Inference.** Frequentist-looking output (Wald CI from a weighted GLM); the SE ignores the estimation of the weights.
-- **Hard-coded structure.** Covariates (age, sex2), two intervals and their naming are hard-coded in the R formulas
-  and in the Stan data blocks; the code is a simulation driver, not an API.
+- **Hard-coded structure.** In the supplement, covariates (age, sex2), two intervals and their naming are hard-coded in
+  the R formulas and in the Stan data blocks. `cwpp()` takes covariates and cut points as arguments but keeps two
+  intervals.
 
 ## References
 

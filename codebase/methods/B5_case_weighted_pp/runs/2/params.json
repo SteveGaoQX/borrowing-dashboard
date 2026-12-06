@@ -1,0 +1,19 @@
+{
+ "box_p_cases": {
+  "exponential": {"lam": 0.0021, "th1": 0.00019, "th2": 0.00019, "kap": 310},
+  "piecewise": {"lam": 0.0021, "th1": 0.0027, "th2": 0.00019, "kap": 310},
+  "note": "rates per day as fitted on the cell-18 data: external events; censoring with the last-row count (about constant) and with the authors' count (14 times higher before kappa)"
+ },
+ "box_p_points": "quantiles 0.5 %, 2 %, 5 %, 10 %, 20 %, ..., 90 %, 95 %, 99 % of the predictive",
+ "box_p_draw_sets": 50,
+ "predictive_draws": 10000,
+ "tolerances": {
+  "glm fits (default glm control, as the authors)": 1e-6,
+  "glm with epsilon 1e-14": 1e-10,
+  "a0 = 1 / a0 = 0 fits": 1e-10,
+  "rotate3": 1e-15,
+  "Box p, exact p <= 0.6": 0.02,
+  "Box p, exact p > 0.6": 0.06,
+  "Box p, exact by grid vs Monte Carlo": 0.005
+ }
+}

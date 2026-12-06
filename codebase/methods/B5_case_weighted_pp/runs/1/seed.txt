@@ -1,0 +1,1 @@
+The authors' seed for idx_outer = 1: set.seed(23 * as.integer(mod(cell, 800) * 500 + 1)), then 02A-data-gen.R; cwpp() continues from the same random-number state as 02-full-sims.R.

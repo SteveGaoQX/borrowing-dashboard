@@ -1,0 +1,4 @@
+{
+ "pass_rule": "pass = all 24 checks in actual.json pass: for each case, the case weights equal the authors' a0.outer exactly and HR, lower and upper of the 8 weightings equal the authors' outermost to 1e-12",
+ "reference": "computed in run.R: the authors' 02-full-sims.R (supplement 2023-12-31) run as published on the same cell, in its own R process (authors_cell.R)"
+}

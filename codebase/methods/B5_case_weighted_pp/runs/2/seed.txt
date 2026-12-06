@@ -1,0 +1,1 @@
+Data: the authors' seed for cells 18 and 64 (set.seed(23 * as.integer(mod(cell, 800) * 500 + 1)) before 02A-data-gen.R); staggered follow-up set.seed(7). cwpp() calls: set.seed(1) (censoring fits), set.seed(2) (final fits), set.seed(5), set.seed(6) (guard). Box p: reference draws set.seed(3), draw set s set.seed(100 + s), compatible points set.seed(4).

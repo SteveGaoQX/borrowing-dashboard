@@ -1,0 +1,11 @@
+{
+ "replicates_per_cell": 2000,
+ "n_imp": 1,
+ "n_a0": 1,
+ "n_a0_note": "the supplement's idx_n = idx_a0_n = 1 (its comments give 20 and 5 as defaults); not tried",
+ "predictive_draws": 10000,
+ "cut_points": "authors' defaults: median event time; median external censoring time",
+ "weights": {"nb": 0, "half": 0.5, "pool": 1, "a0": "raw case weights", "trans": "rotate3(a0, 3), t = 0", "disc": "rotate3(a0, 3) g(2 mean(a0), 0.99)"},
+ "test": "reject when the upper end of the 95 % Wald interval of the HR is below 1, as 02-full-sims.R",
+ "figure_1_cells": "low censoring, beta3 -log 3, 0, log 3; H0 and H1 cells pooled (4,000 data sets per mark)"
+}

@@ -1,0 +1,4 @@
+{
+ "pass_rule": "pass = all 47 checks in actual.json pass (tolerances in each check)",
+ "reference": "computed in run.R: censoring MLE = log(count / exposure) per interval, counted from the patient-level data; the weighted PWE Poisson log-likelihood maximised by our own Newton-Raphson, SE from the inverse information; unweighted glm on the pooled and on the trial rows; the paper's f_p; the exact Box p-value from the density of log Y on a grid of 2e6 points, confirmed by 2e5 draws; the guard's pooled rate = all external censorings / all external follow-up"
+}

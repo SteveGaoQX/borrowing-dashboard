@@ -1,0 +1,4 @@
+{
+ "data": "one data set per case from the authors' generator (02A-data-gen.R, args_model-2022.RData) for their design cells 4, 18, 21, 30, 46, 64 (X3 patterns 0-2, low and high censoring, beta3 from -log 3 to log 3, H0 and H1), 88 and 130 (treatment delayed 50 and 100 days), 172 and 214 (200 and 50 external controls); cells 18 and 64 again with idx_n = 2, idx_a0_n = 3",
+ "code": "cwpp() in code/cwpp.R with censoring = \"authors\"; the authors' 02-full-sims.R as published (authors_cell.R)"
+}

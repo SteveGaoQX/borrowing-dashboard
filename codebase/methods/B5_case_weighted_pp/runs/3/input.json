@@ -1,0 +1,5 @@
+{
+ "design": "the authors' simulation (code/supplement_2023-12-31: 01A, 01B, 02A-data-gen.R, args_model-2022.RData): 200 treated, 100 concurrent controls and 100 external controls (200 or 50 in cells 172, 214), no trial censoring, PWE event times with age and sex2, external drift beta3 on part of the external controls (X3 = 0, partial contamination, Figure 2) or all of them (X3 = 1, shift, Figure 3), low or high external censoring, true HR 0.73 or 1",
+ "cells": "the authors' grid cells 1-28 and 43-70 (X3 0 and 1, low and high censoring, beta3 0, +-log 1.5, +-log 2, +-log 3, H0 and H1); 88 and 130 (treatment effect delayed 50 and 100 days), 172 and 214 (200 and 50 external controls), beta3 = 0, H1",
+ "code": "cwpp() in code/cwpp.R, censoring = \"authors\" and \"last_row\" on the same data sets and draws"
+}

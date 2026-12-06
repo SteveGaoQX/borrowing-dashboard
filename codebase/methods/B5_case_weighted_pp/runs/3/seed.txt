@@ -1,0 +1,1 @@
+Cell k, data set r = 1, ..., 2000: set.seed(20261204 + 10000 k + r) before 02A-data-gen.R; then set.seed(20261204 + 10000 k + 5000 + r) before each cwpp() call, so both censoring counts use the same draws.

@@ -33,3 +33,8 @@ by a closed-form Box p-value.
 
 TODO: vendor the supplement properly into `codebase/packages/` via `scripts/vendor_packages.py` (it currently only
 handles cloned repositories), then point this folder at it.
+
+`cwpp.R` (2026-12-05, Sijia) is not from the authors: it is `02A1-fit-initial-models.R` and the case-weight and fit part
+of `02-full-sims.R` written as one function `cwpp()`, with the censoring count as an option (`"last_row"` default,
+`"authors"`), a guard for empty censoring intervals, and covariates and cut points as arguments. runs/1 checks that
+`censoring = "authors"` gives the authors' output exactly.

@@ -1,0 +1,310 @@
+{
+  "versions": {
+    "R": "R version 4.5.1 (2025-06-13)",
+    "ks": "1.15.3",
+    "hesim": "0.5.8",
+    "survival": "3.8.3",
+    "MASS": "7.3.65"
+  },
+  "n_checks": 47,
+  "n_passed": 46,
+  "verdict": "partly passed",
+  "pass": false,
+  "box_p": {
+    "exponential": {
+      "params": {
+        "lam": 0.0021,
+        "th1": 0.00019,
+        "th2": 0.00019,
+        "kap": 310
+      },
+      "exact": [0.0057, 0.0231, 0.06, 0.1252, 0.264, 0.4149, 0.5755, 0.748, 0.9343, 0.8614, 0.6349, 0.3694, 0.2136, 0.0576],
+      "kde_average": [0.0052, 0.0219, 0.0576, 0.1218, 0.2616, 0.4151, 0.5761, 0.7591, 0.9376, 0.8536, 0.6344, 0.3727, 0.2201, 0.0645],
+      "kde_sd": [0.0009, 0.0022, 0.003, 0.0044, 0.0079, 0.013, 0.0208, 0.0367, 0.0463, 0.0543, 0.0296, 0.0185, 0.0126, 0.0062],
+      "worst_single": 0.136
+    },
+    "piecewise": {
+      "params": {
+        "lam": 0.0021,
+        "th1": 0.0027,
+        "th2": 0.00019,
+        "kap": 310
+      },
+      "exact": [0.0056, 0.0244, 0.0641, 0.137, 0.4258, 0.5254, 0.6253, 0.7493, 0.9364, 0.8626, 0.3479, 0.269, 0.1687, 0.0481],
+      "kde_average": [0.0054, 0.0239, 0.0625, 0.1357, 0.3747, 0.5202, 0.6497, 0.7948, 0.9392, 0.8355, 0.4258, 0.2711, 0.1706, 0.0522],
+      "kde_sd": [0.0012, 0.0022, 0.0036, 0.0059, 0.0246, 0.0073, 0.0117, 0.0325, 0.0341, 0.0523, 0.0184, 0.013, 0.0109, 0.0064],
+      "worst_single": 0.189
+    }
+  },
+  "checks": [
+    {
+      "check": "censoring log-rates = log(count / exposure), low data, last_row",
+      "max_abs_diff": 5.32907051820075e-15,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "censoring counts, low data, last_row",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "censoring log-rates = log(count / exposure), low data, authors",
+      "max_abs_diff": 5.65782620753907e-09,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "censoring counts, low data, authors",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "censoring log-rates = log(count / exposure), high data, last_row",
+      "max_abs_diff": 1.94068014991444e-08,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "censoring counts, high data, last_row",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "censoring log-rates = log(count / exposure), high data, authors",
+      "max_abs_diff": 1.15791056742864e-08,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "censoring counts, high data, authors",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "censoring log-rates = log(count / exposure), staggered data, last_row",
+      "max_abs_diff": 8.72208971713917e-11,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "censoring counts, staggered data, last_row",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "censoring log-rates = log(count / exposure), staggered data, authors",
+      "max_abs_diff": 2.03926475705885e-08,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "censoring counts, staggered data, authors",
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "log-HR and SE, weights a0, low data",
+      "max_abs_diff": 3.22070195929447e-08,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "glm with epsilon 1e-14 vs Newton, weights a0, low data",
+      "max_abs_diff": 1.83186799063151e-14,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "log-HR and SE, weights trans, low data",
+      "max_abs_diff": 4.87358643996849e-08,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "log-HR and SE, weights disc, low data",
+      "max_abs_diff": 1.07828572057378e-07,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "a0 = 1 equals the unweighted pooled fit, low data",
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "a0 = 0 equals the trial-only fit, low data",
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "log-HR and SE, weights a0, high data",
+      "max_abs_diff": 3.95193306301778e-07,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "glm with epsilon 1e-14 vs Newton, weights a0, high data",
+      "max_abs_diff": 2.4655000263607e-12,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "log-HR and SE, weights trans, high data",
+      "max_abs_diff": 4.18096248580579e-07,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "log-HR and SE, weights disc, high data",
+      "max_abs_diff": 5.21356107563431e-07,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "a0 = 1 equals the unweighted pooled fit, high data",
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "a0 = 0 equals the trial-only fit, high data",
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "log-HR and SE, weights a0, staggered data",
+      "max_abs_diff": 3.55958617748175e-07,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "glm with epsilon 1e-14 vs Newton, weights a0, staggered data",
+      "max_abs_diff": 1.77133308021382e-12,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "log-HR and SE, weights trans, staggered data",
+      "max_abs_diff": 3.6380066167907e-07,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "log-HR and SE, weights disc, staggered data",
+      "max_abs_diff": 3.97021908404849e-07,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "a0 = 1 equals the unweighted pooled fit, staggered data",
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "a0 = 0 equals the trial-only fit, staggered data",
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "rotate3(a, p) = f_p(a), p = 1, 2, 3, 5",
+      "max_abs_diff": 0,
+      "tolerance": 1e-15,
+      "pass": true
+    },
+    {
+      "check": "Box p, exponential: exact (grid) vs 2e5 draws with the true density",
+      "max_abs_diff": 0.00124617114792336,
+      "tolerance": 0.005,
+      "pass": true
+    },
+    {
+      "check": "Box p, exponential: KDE average over 50 draw sets vs exact, exact p <= 0.6 (10 points)",
+      "max_abs_diff": 0.00696479095299371,
+      "tolerance": 0.02,
+      "pass": true
+    },
+    {
+      "check": "Box p, exponential: same, exact p > 0.6 (4 points)",
+      "max_abs_diff": 0.0111186432222008,
+      "tolerance": 0.06,
+      "pass": true
+    },
+    {
+      "check": "Box p, exponential: mean over 2,000 compatible points = 0.5 (3 SE)",
+      "max_abs_diff": 0.00307115000000002,
+      "tolerance": 0.0193649167310371,
+      "pass": true
+    },
+    {
+      "check": "Box p, exponential: uniform on (0, 1), KS p-value 0.50 > 0.01",
+      "pass": true
+    },
+    {
+      "check": "Box p, piecewise: exact (grid) vs 2e5 draws with the true density",
+      "max_abs_diff": 0.00125023937125329,
+      "tolerance": 0.005,
+      "pass": true
+    },
+    {
+      "check": "Box p, piecewise: KDE average over 50 draw sets vs exact, exact p <= 0.6 (10 points)",
+      "max_abs_diff": 0.0779606501234781,
+      "tolerance": 0.02,
+      "pass": false,
+      "gap": 0.0579606501234781
+    },
+    {
+      "check": "Box p, piecewise: same, exact p > 0.6 (4 points)",
+      "max_abs_diff": 0.0454941076955967,
+      "tolerance": 0.06,
+      "pass": true
+    },
+    {
+      "check": "Box p, piecewise: mean over 2,000 compatible points = 0.5 (3 SE)",
+      "max_abs_diff": 0.000592799999999949,
+      "tolerance": 0.0193649167310371,
+      "pass": true
+    },
+    {
+      "check": "Box p, piecewise: uniform on (0, 1), KS p-value 0.89 > 0.01",
+      "pass": true
+    },
+    {
+      "check": "no censoring before the cut: unguarded interval-1 log-rate -22.2 (SE 1554), no finite MLE",
+      "pass": true
+    },
+    {
+      "check": "no censoring before the cut: cwpp warns: an external censoring interval has no censoring: one censoring rate used for both intervals",
+      "pass": true
+    },
+    {
+      "check": "no censoring before the cut: pooled log-rate = log(censored / exposure)",
+      "max_abs_diff": 5.24129717405231e-09,
+      "tolerance": 1e-06,
+      "pass": true
+    },
+    {
+      "check": "no censoring before the cut: weights in (0, 1] and finite HRs",
+      "pass": true
+    },
+    {
+      "check": "no external censoring: cwpp warns: no external censoring: predictive censoring rate set to 0",
+      "pass": true
+    },
+    {
+      "check": "no external censoring: weights in (0, 1] and finite HRs",
+      "pass": true
+    }
+  ]
+}
