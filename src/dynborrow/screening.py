@@ -441,6 +441,10 @@ def _add_sets(plan: dict, box, register: MethodRegister, endpoint: str, c: dict,
         (refused if problems else kept).append((x, problems))
     notes = []
     if kept:
+        # as for a one-parameter grid: the configuration is named after the method and its label carries no value (the
+        # example plan's "Power prior a0 = 0.5" would contradict a set with a0 = 0.25); each row's values are in its settings
+        c["config_id"] = c["method_id"].lower()
+        c["label"] = GRID_LABELS.get(c["method_id"], register.get(c["method_id"]).name)
         plan.setdefault("sensitivity", []).append({"base_config_id": c["config_id"], "sets": [x for x, _ in kept]})
         notes.append(f"{c['method_id']}: also run with {len(kept)} other set{'s' if len(kept) > 1 else ''} of settings: "
                      + "; ".join(", ".join(f"{k} = {_show(v)}" for k, v in x.items()) for x, _ in kept) + ".")

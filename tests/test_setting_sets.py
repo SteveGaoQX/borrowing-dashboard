@@ -173,3 +173,25 @@ def test_checks_cover_the_analyses_at_other_settings():
     assert any("Commensurate" in i and "(" in i and "R-hat" in i for i in conv["items"])
     ok = SR.run_checks(None, None, rows, [mcmc("c", 1.001), mcmc("c__set1_x", 1.002)])
     assert next(c for c in ok["checks"] if c["key"] == "convergence")["line"] == "2 MCMC analyses within the R-hat limit."
+
+
+def test_a_set_never_keeps_a_stale_value_in_its_label():
+    ds = _ds("demo1_borrowing_helps")
+    plan = comparison_plan(ds, dataset_dir=DATA, grids={**{m: None for m in ("RMAP", "SAM", "TEST_THEN_POOL", "PSCL", "PS_SAM", "SURV_EXNEX")},
+                                                        "PP_FIXED": {"sets": [{"a0": 0.25}]}})
+    pp = next(c for c in plan["configurations"] if c["method_id"] == "PP_FIXED")
+    assert pp["config_id"] == "pp_fixed" and "0.5" not in pp["label"]
+    extra = next(c for c in expand_configurations(plan) if c["role"] == "sensitivity" and c["method_id"] == "PP_FIXED")
+    assert extra["label"].count("a0") == 1 and "a0 = 0.25" in extra["label"]
+
+
+def test_benchmark_scoring_reads_a_one_parameter_set_as_its_grid():
+    import importlib.util
+    from dynborrow import REPO_ROOT
+    spec = importlib.util.spec_from_file_location("bench_score", REPO_ROOT / "benchmark" / "score.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    _, plan = _sam_plan([{"delta": 0.05}, {"delta": 0.2}])
+    out = mod.score_plan(plan, {"sensitivity": [{"method_id": "SAM", "param": "delta", "values": [0.05, 0.2]}]})
+    assert out["checks"]["sensitivity:delta"] is True
+    _, joint = _sam_plan()                       # two parameters at once: not a one-parameter grid, scored as missing
+    assert mod.score_plan(joint, {"sensitivity": [{"method_id": "SAM", "param": "delta", "values": [0.05, 0.2]}]})["checks"]["sensitivity:delta"] is False

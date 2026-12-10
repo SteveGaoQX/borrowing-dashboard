@@ -55,8 +55,17 @@ def score_plan(plan: dict | None, expect: dict) -> dict:
         checks["unsupported_any_of"] = any(f.lower() in unsupported_txt for f in expect["unsupported_any_of"])
     if "review_questions_min" in expect:
         checks["review_questions"] = len(plan.get("review_questions", [])) >= expect["review_questions_min"]
+    grids = []
+    for g in plan.get("sensitivity", []):          # a "sets" entry that varies one parameter counts as its grid
+        if "sets" in g:
+            keys = {k for x in g["sets"] for k in x}
+            if len(keys) == 1:
+                k = keys.pop()
+                grids.append({"base_config_id": g["base_config_id"], "param": k, "values": [x[k] for x in g["sets"]]})
+        else:
+            grids.append(g)
     for s in expect.get("sensitivity", []):
-        got = [g for g in plan.get("sensitivity", []) if g["param"] == s["param"]]
+        got = [g for g in grids if g["param"] == s["param"]]
         base_ok = any(c["config_id"] == g["base_config_id"] and c["method_id"] == s["method_id"] for g in got for c in plan["configurations"])
         checks[f"sensitivity:{s['param']}"] = base_ok and any(sorted(map(float, g["values"])) == sorted(map(float, s["values"])) for g in got)
     estimand = plan.get("estimand", {})
