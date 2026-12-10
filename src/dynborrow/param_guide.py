@@ -11,6 +11,7 @@ import json
 import re
 from typing import Any
 
+from .engine.runner import sensitivity_changes
 from .register import MethodRegister
 from .screening import ANCHORS, UNSET_DEFAULTS
 
@@ -111,7 +112,11 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
     endpoint = dataset["endpoint"]["type"]
     grids: dict[tuple[str, str], list] = {}
     for s in plan.get("sensitivity", []) or []:
-        grids.setdefault((s["base_config_id"], s["param"]), []).extend(s.get("values", []))
+        for change in sensitivity_changes(s):      # a set of several settings adds each of its values to its parameter
+            for key, v in change.items():
+                vals = grids.setdefault((s["base_config_id"], key), [])
+                if v not in vals:
+                    vals.append(v)
 
     def entry(method_id: str, config: dict | None, asked: set[str]) -> dict | None:
         try:

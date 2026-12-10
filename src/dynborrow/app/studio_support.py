@@ -25,6 +25,7 @@ from ..screening import (
     ANALYST_CHOICES,
     ANCHORS,
     AUC_POOR_OVERLAP,
+    DEFAULT_GRIDS,
     OUTSIDE_SUPPORT_POOR,
     SMD_NEGLIGIBLE,
     SMD_SUBSTANTIAL,
@@ -849,23 +850,169 @@ def merged_values(values: dict[str, dict], extra: dict[str, dict]) -> dict[str, 
     return out
 
 
+# ---------------------------------------------------------------------------------------------- several settings
+# "Try several settings" on a method page: up to two of the method's settings, each with a few values; every combination
+# runs next to the method's own settings (the Next run column) in the same run, so settings that work together (SAM's
+# margin and prior odds) are explored jointly rather than one at a time.
+MAX_AXES = 2
+MAX_AXIS_VALUES = 5
+MAX_SETS = 12            # extra analyses per method, the method's own settings not counted
+
+
+def axis_key(param: str, path: list) -> str:
+    return f"{param}|{json.dumps(path)}"
+
+
+def axis_options(method_id: str, params: dict, register: MethodRegister, endpoint: str, guided: list[str]) -> list[dict]:
+    """The settings a method's 'try several' card can vary: every editable field of the guided settings in force with
+    these params ({"key", "label", "param", "path", "field"})."""
+    out = []
+    for param in guided:
+        if not setting_in_force(method_id, param, params, register, endpoint):
+            continue
+        spec = setting_fields(method_id, param, register, endpoint, params.get(param))
+        if not spec["editable"]:
+            continue
+        for f in spec["fields"]:
+            if f.get("list_value") is not None:      # one value per study: varied as a whole on the settings card only
+                continue
+            label = setting_name(param) + (f": {f['label']}" if f["path"] else "")
+            out.append({"key": axis_key(param, f["path"]), "label": label, "param": param, "path": f["path"], "field": f,
+                        "base": spec.get("base")})
+    return out
+
+
+def parse_axis_values(field: dict, raw: str) -> tuple[list, str | None]:
+    """The values typed for one axis ('0.1, 0.2, 0.5'; 'pooled, map'; 'yes, no'): (values, problem)."""
+    tokens = [t for t in re.split(r"[,;\s]+", (raw or "").strip()) if t]
+    if not tokens:
+        return [], "Enter at least one value."
+    out = []
+    for t in tokens:
+        if field["kind"] == "choice":
+            hit = next((o for o in field["options"] if str(o).lower() == t.lower()), None)
+            if hit is None:
+                return [], f"'{t}' is not one of: {', '.join(map(str, field['options']))}."
+            v = hit
+        elif field["kind"] == "yesno":
+            if t.lower() not in ("yes", "no", "true", "false"):
+                return [], f"'{t}': enter yes or no."
+            v = t.lower() in ("yes", "true")
+        else:
+            try:
+                v = float(t)
+            except ValueError:
+                return [], f"'{t}' is not a number."
+            if math.isnan(v) or math.isinf(v):
+                return [], f"'{t}' is not a number."
+            if field["kind"] == "integer" and v.is_integer():
+                v = int(v)
+            problem = field_problem(field, v)
+            if problem:
+                return [], f"{t}: {problem}"
+        if v not in out:
+            out.append(v)
+    if len(out) > MAX_AXIS_VALUES:
+        return [], f"At most {MAX_AXIS_VALUES} values."
+    return out, None
+
+
+def setting_sets(method_id: str, params: dict, axes: list[dict], register: MethodRegister, endpoint: str,
+                 guided: list[str]) -> dict:
+    """Every combination of the axes' values, as the changes to run next to `params` (the method's own settings):
+    {"sets": [{param: value}], "labels": [[(axis label, value)]], "axes": [{"key", "label", "values", "problem"}],
+    "problems": [...], "same": n}. A combination equal to the method's own settings is not added (it runs anyway);
+    a combination the register refuses is named in problems and left out."""
+    options = {o["key"]: o for o in axis_options(method_id, params, register, endpoint, guided)}
+    used, problems = [], []
+    for a in axes[:MAX_AXES]:
+        o = options.get(a.get("key"))
+        if o is None:
+            continue
+        values, problem = parse_axis_values(o["field"], a.get("raw", ""))
+        used.append({"key": o["key"], "label": o["label"], "param": o["param"], "path": o["path"], "base": o["base"],
+                     "values": values, "problem": problem})
+    if len({u["key"] for u in used}) < len(used):
+        problems.append("Choose two different settings.")
+    out = {"sets": [], "labels": [], "axes": used, "problems": problems, "same": 0}
+    if problems or not used or any(u["problem"] for u in used):
+        return out
+    try:          # the method's own settings with its defaults filled in: a combination equal to them is not added
+        effective = register.validate_params(method_id, {k: v for k, v in params.items() if v is not None}, endpoint)
+    except Exception:
+        effective = dict(params)
+    combos = [[]]
+    for u in used:
+        combos = [c + [(u, v)] for c in combos for v in u["values"]]
+    for combo in combos:
+        changed = {}
+        for u, v in combo:
+            current = changed.get(u["param"], params.get(u["param"]))
+            changed[u["param"]] = with_field(current, u["path"], v, u["base"])
+        full = dict(params, **changed)
+        if all(effective.get(k, params.get(k)) == x for k, x in changed.items()):
+            out["same"] += 1
+            continue
+        for u in used:
+            spec = setting_fields(method_id, u["param"], register, endpoint, full.get(u["param"]))
+            gap = missing_fields(spec, full.get(u["param"])) if u["path"] else []
+            if gap:
+                problems.append(f"{setting_name(u['param'])}: fill in {', '.join(gap)} in the Next run column first.")
+                break
+            bad = range_problem(spec, full.get(u["param"]))
+            if bad:
+                problems.append(" × ".join(f"{uu['label']} {show_axis_value(vv)}" for uu, vv in combo) + f": {bad}")
+                break
+        else:
+            bad = check_settings(method_id, full, register, endpoint)
+            if bad:
+                problems.append(" × ".join(f"{uu['label']} {show_axis_value(vv)}" for uu, vv in combo) + f": {bad}")
+                continue
+            out["sets"].append(changed)
+            out["labels"].append([(uu["label"], vv) for uu, vv in combo])
+    out["problems"] = list(dict.fromkeys(problems))
+    if len(out["sets"]) > MAX_SETS:
+        out["problems"].append(f"{len(out['sets'])} combinations; at most {MAX_SETS} can run with one method. Use fewer values.")
+        out["sets"], out["labels"] = [], []
+    return out
+
+
+def show_axis_value(v: Any) -> str:
+    if v is None:                 # not set: the method's own default applies
+        return "default"
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if isinstance(v, float):
+        return f"{v:g}"
+    return str(v)
+
+
 # ---------------------------------------------------------------------------------------------- run options
-def run_options(available: list[str], selected: list[str], values: dict[str, dict], decision_probability: float) -> dict:
+def run_options(available: list[str], selected: list[str], values: dict[str, dict], decision_probability: float,
+                sets: dict[str, list[dict]] | None = None) -> dict:
     """compare-all screen options for one run: every available non-anchor method that is not selected is excluded;
     the analyst's values become overrides (an unset value, None, is left to the method's default); the decision cut-off
-    is the analyst's."""
+    is the analyst's. `sets`: per method, the other settings to run next to its own (no platform grids otherwise)."""
     exclude = [m for m in available if m not in ANCHORS and m not in selected]
     given = {m: {k: x for k, x in (v or {}).items() if x is not None} for m, v in values.items() if m in selected}
     overrides = {m: v for m, v in given.items() if v}
-    return {"exclude": exclude, "overrides": overrides, "decision_probability": float(decision_probability)}
+    out = {"exclude": exclude, "overrides": overrides, "decision_probability": float(decision_probability)}
+    tried = {m: {"sets": list(v)} for m, v in (sets or {}).items() if v and m in selected}
+    if tried:      # the platform's default grids stay off: only the analyst's sets run
+        out["grids"] = {**{m: None for m in DEFAULT_GRIDS}, **tried}
+    return out
 
 
 def run_signature(selected: list[str], values: dict[str, dict], decision_probability: float, mode: str | None,
-                  alpha: float | None = None) -> str:
+                  alpha: float | None = None, sets: dict[str, list[dict]] | None = None) -> str:
     """Identifies what a run was asked for, so the page can say when the results are out of date."""
-    return json.dumps({"sel": sorted(selected), "val": {m: values.get(m) for m in sorted(selected) if values.get(m)},
-                       "p": round(float(decision_probability), 6), "alpha": None if alpha is None else round(float(alpha), 6),
-                       "mode": mode}, sort_keys=True, default=str)
+    sig = {"sel": sorted(selected), "val": {m: values.get(m) for m in sorted(selected) if values.get(m)},
+           "p": round(float(decision_probability), 6), "alpha": None if alpha is None else round(float(alpha), 6),
+           "mode": mode}
+    tried = {m: (sets or {}).get(m) for m in sorted(selected) if (sets or {}).get(m)}
+    if tried:
+        sig["sets"] = tried
+    return json.dumps(sig, sort_keys=True, default=str)
 
 
 # ---------------------------------------------------------------------------------------------- read-out

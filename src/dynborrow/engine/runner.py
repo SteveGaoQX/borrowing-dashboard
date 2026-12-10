@@ -46,22 +46,50 @@ class RunRecord:
         return asdict(self)
 
 
+def sensitivity_changes(s: dict) -> list[dict]:
+    """The parameter changes of one sensitivity entry, one dict per configuration it adds: {param: value} for each value
+    of a one-parameter grid, or each item of `sets` (several parameters changed together)."""
+    if "sets" in s:
+        return [dict(x) for x in s["sets"]]
+    return [{s["param"]: v} for v in s["values"]]
+
+
+def sensitivity_name(s: dict) -> str:
+    """The parameter(s) a sensitivity entry varies, as a name: "a0", or "delta, prior_odds" for sets."""
+    if "sets" in s:
+        names: list[str] = []
+        for x in s["sets"]:
+            names += [k for k in x if k not in names]
+        return ", ".join(names)
+    return s["param"]
+
+
+def _show_change(v) -> str:
+    return json.dumps(v, sort_keys=True) if isinstance(v, (list, dict)) else str(v)
+
+
 def expand_configurations(plan: dict) -> list[dict]:
     """Materialise sensitivity grids into concrete configurations (role = sensitivity)."""
     configs = [copy.deepcopy(c) for c in plan["configurations"]]
     by_id = {c["config_id"]: c for c in configs}
     for s in plan.get("sensitivity", []):
         base = by_id[s["base_config_id"]]
-        for i, v in enumerate(s["values"]):
+        for i, change in enumerate(sensitivity_changes(s)):
             c = copy.deepcopy(base)
-            if isinstance(v, (list, dict)):   # e.g. one value per interval: a short, file- and Slurm-safe id; the label keeps the value
-                tag = f"v{i + 1}_{hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()[:8]}"
+            if "sets" in s:          # several settings at once: a short id; the label names every changed value
+                tag = f"set{i + 1}_{hashlib.sha256(json.dumps(change, sort_keys=True).encode()).hexdigest()[:8]}"
+                c["config_id"] = f"{base['config_id']}__{tag}"
+                c["label"] = f"{base['label']} (" + ", ".join(f"{k} = {_show_change(x)}" for k, x in change.items()) + ")"
             else:
-                tag = str(v).replace('.', 'p')
-            c["config_id"] = f"{base['config_id']}__{s['param']}_{tag}"
+                v = change[s["param"]]
+                if isinstance(v, (list, dict)):   # e.g. one value per interval: a short, file- and Slurm-safe id; the label keeps the value
+                    tag = f"v{i + 1}_{hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()[:8]}"
+                else:
+                    tag = str(v).replace('.', 'p')
+                c["config_id"] = f"{base['config_id']}__{s['param']}_{tag}"
+                c["label"] = f"{base['label']} ({s['param']} = {v})"
             c["role"] = "sensitivity"
-            c["params"] = dict(base.get("params", {}), **{s["param"]: v})
-            c["label"] = f"{base['label']} ({s['param']} = {v})"
+            c["params"] = dict(base.get("params", {}), **change)
             configs.append(c)
     return configs
 

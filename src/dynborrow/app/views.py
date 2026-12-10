@@ -6,6 +6,7 @@ import json
 import pandas as pd
 import plotly.graph_objects as go
 
+from ..engine.runner import sensitivity_name
 from ..screening import prior_ess_unit
 
 
@@ -96,7 +97,7 @@ def plan_tables(plan: dict) -> dict[str, pd.DataFrame]:
     missing = pd.DataFrame(plan.get("missing_specifications", []))
     unsupported = pd.DataFrame(plan.get("unsupported_requests", []))
     rules = pd.DataFrame(plan.get("decision_rules", []))
-    sens = pd.DataFrame([{"base_config_id": s["base_config_id"], "param": s["param"], "values": json.dumps(s["values"])} for s in plan.get("sensitivity", [])])
+    sens = pd.DataFrame([{"base_config_id": s["base_config_id"], "param": sensitivity_name(s), "values": json.dumps(s["sets"] if "sets" in s else s["values"])} for s in plan.get("sensitivity", [])])
     return {"configurations": cfg, "missing": missing, "unsupported": unsupported, "rules": rules, "sensitivity": sens}
 
 

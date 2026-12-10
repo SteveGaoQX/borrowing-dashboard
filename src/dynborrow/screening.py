@@ -36,7 +36,7 @@ import numpy as np
 import pandas as pd
 
 from .compare import anchor_positions
-from .engine.runner import expand_configurations
+from .engine.runner import expand_configurations, sensitivity_changes, sensitivity_name
 from .plans import example_plan
 from .register import MethodRegister
 from .schemas import participant_level_path, read_participant_level
@@ -385,8 +385,12 @@ def _add_grids(plan: dict, box, register: MethodRegister, endpoint: str, specs: 
         spec = specs.get(c["method_id"])
         if not spec or c["method_id"] in ANCHORS:
             continue
+        if isinstance(spec, dict) and "sets" in spec:
+            notes += _add_sets(plan, box, register, endpoint, c, spec["sets"])
+            continue
         if not isinstance(spec, dict) or not isinstance(spec.get("param"), str):
-            raise ValueError(f"grid for {c['method_id']} must be {{'param': name, 'values': [...]}} or {{'param': name, 'factors': [...]}}")
+            raise ValueError(f"grid for {c['method_id']} must be {{'param': name, 'values': [...]}}, {{'param': name, 'factors': [...]}}"
+                             " or {'sets': [{name: value, ...}, ...]}")
         param = spec["param"]
         base = c["params"].get(param, register.validate_params(c["method_id"], c["params"], endpoint).get(param))
         values = _grid_values(spec, base)
@@ -416,6 +420,36 @@ def _add_grids(plan: dict, box, register: MethodRegister, endpoint: str, specs: 
     return notes
 
 
+def _add_sets(plan: dict, box, register: MethodRegister, endpoint: str, c: dict, sets: Any) -> list[str]:
+    """Several settings changed together, run next to a configuration (the Studio's "try several settings"): each set
+    maps parameter names to the values that replace the configuration's. A set that changes nothing or repeats another is
+    dropped; a set the plan's gates refuse is left out and named."""
+    if not isinstance(sets, list) or not all(isinstance(x, dict) and x and all(isinstance(k, str) for k in x) for x in sets):
+        raise ValueError(f"sets for {c['method_id']} must be a list of {{name: value}} dicts, each changing at least one setting")
+    try:
+        full = register.validate_params(c["method_id"], c["params"], endpoint)
+    except Exception:
+        full = dict(c["params"])
+    kept, refused, seen = [], [], set()
+    for x in sets:
+        key = json.dumps(x, sort_keys=True, default=str)
+        if key in seen or all(c["params"].get(k, full.get(k)) == v for k, v in x.items()):
+            continue
+        seen.add(key)
+        trial = dict(plan, sensitivity=plan.get("sensitivity", []) + [{"base_config_id": c["config_id"], "sets": [x]}])
+        problems = [p for p in box.validate_plan(trial)["problems"] if p.startswith(f"sensitivity on {c['config_id']}:")]
+        (refused if problems else kept).append((x, problems))
+    notes = []
+    if kept:
+        plan.setdefault("sensitivity", []).append({"base_config_id": c["config_id"], "sets": [x for x, _ in kept]})
+        notes.append(f"{c['method_id']}: also run with {len(kept)} other set{'s' if len(kept) > 1 else ''} of settings: "
+                     + "; ".join(", ".join(f"{k} = {_show(v)}" for k, v in x.items()) for x, _ in kept) + ".")
+    for x, problems in refused:
+        notes.append(f"{c['method_id']}: settings " + ", ".join(f"{k} = {_show(v)}" for k, v in x.items())
+                     + " left out: " + problems[0].split(": ", 1)[-1])
+    return notes
+
+
 def _show(value: Any) -> str:
     """A parameter value in a label: numbers compactly, anything structured as JSON."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -439,26 +473,31 @@ EFFECT = {"binary": ("p_control", "risk_difference"), "continuous": ("mean_contr
 
 def _table_order(plan: dict, register: MethodRegister, endpoint: str) -> list[tuple[dict, dict]]:
     """(configuration, grid) in table order: the plan's order, each base configuration together with its grid values,
-    sorted by the value where every value is a number. grid = {"base_config_id", "param", "value"} or {}."""
+    sorted by the value where every value is a number. grid = {"base_config_id", "param", "value", "settings"} or {}:
+    param names the varied parameter(s), settings maps each of them to this configuration's value."""
     by_id = {c["config_id"]: c for c in plan["configurations"]}
     members: dict[str, list[tuple[dict, dict]]] = {}
     for s in plan.get("sensitivity", []):
         base = by_id[s["base_config_id"]]
+        name = sensitivity_name(s)
+        keys = list(dict.fromkeys(k for change in sensitivity_changes(s) for k in change))
         if s["base_config_id"] not in members:
             try:
                 full = register.validate_params(base["method_id"], base.get("params"), endpoint)
             except Exception:
                 full = {}
-            members[s["base_config_id"]] = [(base, {"base_config_id": None, "param": s["param"],
-                                                    "value": (base.get("params") or {}).get(s["param"], full.get(s["param"]))})]
+            own = {k: (base.get("params") or {}).get(k, full.get(k)) for k in keys}
+            members[s["base_config_id"]] = [(base, {"base_config_id": None, "param": name,
+                                                    "value": own if "sets" in s else own[s["param"]], "settings": own})]
         # this grid's configurations exactly as the runner names them: expand the base with this one grid. A plan may
         # split one parameter's grid over several entries; each configuration is listed once.
         listed = {c["config_id"] for c, _ in members[s["base_config_id"]]}
-        for c in expand_configurations({"configurations": [base], "sensitivity": [s]})[1:]:
+        for c, change in zip(expand_configurations({"configurations": [base], "sensitivity": [s]})[1:], sensitivity_changes(s)):
             if c["config_id"] not in listed:
                 listed.add(c["config_id"])
-                members[s["base_config_id"]].append((c, {"base_config_id": s["base_config_id"], "param": s["param"],
-                                                         "value": c["params"][s["param"]]}))
+                members[s["base_config_id"]].append((c, {"base_config_id": s["base_config_id"], "param": name,
+                                                         "value": change if "sets" in s else change[s["param"]],
+                                                         "settings": {k: c["params"].get(k) for k in keys}}))
     out = []
     for c in plan["configurations"]:
         family = members.get(c["config_id"], [(c, {})])
@@ -491,7 +530,7 @@ def comparison_table(results: list[dict], plan: dict, dataset: dict, register: M
         rows.append({
             "config_id": c["config_id"], "method_id": c["method_id"], "label": labels[c["config_id"]],
             "role": c.get("role"), "base_config_id": grid.get("base_config_id"),
-            "grid_param": grid.get("param"), "grid_value": grid.get("value"),
+            "grid_param": grid.get("param"), "grid_value": grid.get("value"), "grid_settings": grid.get("settings"),
             "uses_covariates": uses_covariates(register, c["method_id"]), "status": r.get("status"),
             "error": r.get("error"),
             "control": _summary(est.get(control_q)), "effect": _summary(est.get(effect_q)),

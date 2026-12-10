@@ -1,0 +1,156 @@
+"""Several settings changed together ("try several settings" on a Studio method page): the plan's `sets` form of a
+sensitivity entry, its expansion and table rows, compare-all's `sets` grids, and the Studio helpers that build them."""
+import json
+
+import pytest
+
+from dynborrow import EXAMPLES_DIR
+from dynborrow.app import studio_support as S
+from dynborrow.engine.runner import expand_configurations, sensitivity_changes, sensitivity_name
+from dynborrow.param_guide import parameter_guide
+from dynborrow.register import MethodRegister
+from dynborrow.schemas import SchemaError, check_plan
+from dynborrow.screening import comparison_plan, comparison_table
+
+R = MethodRegister()
+DATA = EXAMPLES_DIR / "datasets"
+
+
+def _ds(name):
+    return json.loads((DATA / f"{name}.json").read_text())
+
+
+def _guided(mid):
+    return list(R.get(mid).param_guide)
+
+
+SAM_SETS = [{"delta": 0.05, "prior_odds": 0.3}, {"delta": 0.2, "prior_odds": 0.3}]
+
+
+def _sam_plan(sets=SAM_SETS):
+    ds = _ds("demo1_borrowing_helps")
+    return ds, comparison_plan(ds, dataset_dir=DATA, exclude=["PP_FIXED", "NPP", "RMAP", "COMMENSURATE", "DISCOUNT_PRIOR", "TEST_THEN_POOL"],
+                               overrides={"SAM": {"delta": 0.1}},
+                               grids={**{m: None for m in ("PP_FIXED", "RMAP", "TEST_THEN_POOL", "PSCL", "PS_SAM", "SURV_EXNEX")},
+                                      "SAM": {"sets": sets}})
+
+
+def test_sets_expand_into_one_configuration_each():
+    ds, plan = _sam_plan()
+    check_plan(plan)
+    sens = [s for s in plan["sensitivity"] if s["base_config_id"] == "sam"]
+    assert sens == [{"base_config_id": "sam", "sets": SAM_SETS}]
+    assert sensitivity_changes(sens[0]) == SAM_SETS and sensitivity_name(sens[0]) == "delta, prior_odds"
+    extra = [c for c in expand_configurations(plan) if c["role"] == "sensitivity"]
+    assert [c["params"]["delta"] for c in extra] == [0.05, 0.2] and all(c["params"]["prior_odds"] == 0.3 for c in extra)
+    assert len({c["config_id"] for c in extra}) == 2 and all(c["config_id"].startswith("sam__set") for c in extra)
+    assert all("delta = " in c["label"] and "prior_odds = 0.3" in c["label"] for c in extra)
+    assert any("also run with 2 other sets" in q for q in plan["review_questions"])
+    # the one-parameter form still expands as before
+    one = {"configurations": plan["configurations"], "sensitivity": [{"base_config_id": "sam", "param": "delta", "values": [0.3]}]}
+    assert [c["config_id"] for c in expand_configurations(one)][-1] == "sam__delta_0p3"
+
+
+def test_sets_schema_forms():
+    _, plan = _sam_plan()
+    both = json.loads(json.dumps(plan)); both["sensitivity"][0]["param"] = "delta"
+    with pytest.raises(SchemaError):
+        check_plan(both)
+    empty = json.loads(json.dumps(plan)); empty["sensitivity"][0]["sets"] = [{}]
+    with pytest.raises(SchemaError):
+        check_plan(empty)
+    twice = json.loads(json.dumps(plan)); twice["sensitivity"][0]["sets"] = [SAM_SETS[0], dict(SAM_SETS[0])]
+    with pytest.raises(SchemaError, match="listed twice"):
+        check_plan(twice)
+
+
+def test_sets_that_change_nothing_or_are_refused_are_left_out():
+    ds, plan = _sam_plan([{"delta": 0.1}, {"delta": 0.05, "prior_odds": 0.3}, {"delta": 0.05, "prior_odds": 0.3}, {"delta": -1}])
+    sens = next(s for s in plan["sensitivity"] if s["base_config_id"] == "sam")
+    assert sens["sets"] == [{"delta": 0.05, "prior_odds": 0.3}]
+    assert any(q.startswith("SAM: settings delta = -1 left out") for q in plan["review_questions"])
+    with pytest.raises(ValueError):
+        comparison_plan(ds, dataset_dir=DATA, grids={"SAM": {"sets": [{}]}})
+
+
+def test_table_rows_carry_each_sets_values():
+    ds, plan = _sam_plan()
+    results = [{"config_id": c["config_id"], "method_id": c["method_id"], "status": "failed"} for c in expand_configurations(plan)]
+    rows = [r for r in comparison_table(results, plan, ds, R) if r["method_id"] == "SAM"]
+    assert [r["base_config_id"] for r in rows] == [None, "sam", "sam"]
+    assert rows[0]["grid_settings"] == {"delta": 0.1, "prior_odds": None}
+    assert [r["grid_settings"] for r in rows[1:]] == SAM_SETS
+    guide = next(e for e in parameter_guide(plan, ds, R) if e["method_id"] == "SAM")
+    grid = {r["param"]: r["grid"] for r in guide["rows"]}
+    assert grid["delta"] == [0.05, 0.2] and grid["prior_odds"] == [0.3]
+
+
+def test_axis_options_follow_the_settings_in_force():
+    keys = [o["key"] for o in S.axis_options("SAM", {"delta": 0.1}, R, "binary", _guided("SAM"))]
+    assert S.axis_key("delta", []) in keys and S.axis_key("prior_odds", []) in keys
+    assert not any(k.startswith("tau_prior") for k in keys)             # MAP settings only with the map prior
+    keys = [o["key"] for o in S.axis_options("SAM", {"informative_prior": "map"}, R, "binary", _guided("SAM"))]
+    assert any(k.startswith("tau_prior") for k in keys)
+    rmap = {o["key"]: o for o in S.axis_options("RMAP", {}, R, "binary", _guided("RMAP"))}
+    assert rmap['tau_prior|["scale"]']["label"].endswith(": scale")
+    assert not any(k.startswith("engine") for k in rmap)
+
+
+def test_axis_values_are_checked_against_the_range():
+    field = {"kind": "number", "min": 0, "max": 1, "min_open": False, "max_open": False}
+    assert S.parse_axis_values(field, "0.1, 0.5;0.9 0.5") == ([0.1, 0.5, 0.9], None)
+    assert S.parse_axis_values(field, "0.1, 1.5")[1] == "1.5: Enter a number at most 1."
+    assert S.parse_axis_values(field, "0.1, x")[1] == "'x' is not a number."
+    assert S.parse_axis_values(field, "")[1] == "Enter at least one value."
+    assert S.parse_axis_values(field, "nan")[1] == "'nan' is not a number."
+    assert "At most" in S.parse_axis_values(field, "0.1 0.2 0.3 0.4 0.5 0.6")[1]
+    assert S.parse_axis_values({"kind": "integer", "min": 1, "max": None}, "2, 3")[0] == [2, 3]
+    assert S.parse_axis_values({"kind": "integer", "min": 1, "max": None}, "2.5")[1] == "2.5: Enter a whole number."
+    choice = {"kind": "choice", "options": ["pooled_beta", "map"]}
+    assert S.parse_axis_values(choice, "MAP, pooled_beta")[0] == ["map", "pooled_beta"]
+    assert "not one of" in S.parse_axis_values(choice, "mixture")[1]
+    assert S.parse_axis_values({"kind": "yesno"}, "yes no")[0] == [True, False]
+
+
+def test_setting_sets_are_every_combination():
+    axes = [{"key": S.axis_key("delta", []), "raw": "0.05, 0.1, 0.2"}, {"key": S.axis_key("prior_odds", []), "raw": "0.3, 0.5"}]
+    t = S.setting_sets("SAM", {"delta": 0.1}, axes, R, "binary", _guided("SAM"))
+    assert len(t["sets"]) == 6 and not t["problems"]
+    assert {"delta": 0.1, "prior_odds": 0.3} in t["sets"]
+    # a combination equal to the method's own settings runs once, as the method's own
+    t = S.setting_sets("SAM", {"delta": 0.1}, axes[:1], R, "binary", _guided("SAM"))
+    assert t["sets"] == [{"delta": 0.05}, {"delta": 0.2}] and t["same"] == 1
+    # a setting inside a prior keeps the prior's other numbers
+    t = S.setting_sets("RMAP", {}, [{"key": 'tau_prior|["scale"]', "raw": "0.25, 1"}], R, "binary", _guided("RMAP"))
+    assert t["sets"] == [{"tau_prior": {"dist": "HalfNormal", "scale": 0.25}}, {"tau_prior": {"dist": "HalfNormal", "scale": 1.0}}]
+    # the same setting twice, a value out of range, too many combinations
+    assert S.setting_sets("SAM", {}, [axes[0], axes[0]], R, "binary", _guided("SAM"))["problems"] == ["Choose two different settings."]
+    bad = S.setting_sets("SAM", {}, [{"key": S.axis_key("delta", []), "raw": "-1"}], R, "binary", _guided("SAM"))
+    assert bad["sets"] == [] and bad["axes"][0]["problem"]
+    many = S.setting_sets("SAM", {}, [{"key": S.axis_key("delta", []), "raw": "0.01 0.02 0.03 0.04 0.06"},
+                                      {"key": S.axis_key("prior_odds", []), "raw": "0.2 0.3 0.4"}], R, "binary", _guided("SAM"))
+    assert many["sets"] == [] and "at most 12" in many["problems"][0]
+
+
+def test_setting_sets_reject_ranges_and_register_refusals():
+    lower = 'trim|[0]'
+    own = {"delta": 0.1, "trim": [0.1, 0.9]}
+    assert lower in [o["key"] for o in S.axis_options("PS_SAM", own, R, "binary", _guided("PS_SAM"))]
+    t = S.setting_sets("PS_SAM", own, [{"key": lower, "raw": "0.05, 0.95"}], R, "binary", _guided("PS_SAM"))
+    assert t["sets"] == [{"trim": [0.05, 0.9]}]
+    assert t["problems"] == ["PS trim: lower 0.95: The lower end must be below the upper end."]
+    # the register's own refusal of the whole set (PS-SAM needs its margin) is named, not run
+    t = S.setting_sets("PS_SAM", {"trim": [0.1, 0.9]}, [{"key": lower, "raw": "0.05"}], R, "binary", _guided("PS_SAM"))
+    assert t["sets"] == [] and "delta" in t["problems"][0]
+
+
+def test_run_options_and_signature_carry_the_sets():
+    sets = {"SAM": SAM_SETS, "RMAP": [{"robust_weight": 0.5}]}
+    opts = S.run_options(["SAM", "RMAP", "PP_FIXED"], ["SAM"], {"SAM": {"delta": 0.1}}, 0.975, sets)
+    assert opts["grids"]["SAM"] == {"sets": SAM_SETS} and "RMAP" not in [m for m, g in opts["grids"].items() if g]
+    assert all(opts["grids"][m] is None for m in ("PP_FIXED", "TEST_THEN_POOL"))     # no platform grids
+    assert "grids" not in S.run_options(["SAM"], ["SAM"], {}, 0.975, {})
+    a = S.run_signature(["SAM"], {}, 0.975, None, 0.025)
+    assert a == S.run_signature(["SAM"], {}, 0.975, None, 0.025, {})
+    assert a != S.run_signature(["SAM"], {}, 0.975, None, 0.025, {"SAM": SAM_SETS})
+    assert S.show_axis_value(None) == "default" and S.show_axis_value(0.5) == "0.5" and S.show_axis_value(True) == "yes"

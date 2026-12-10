@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from ..engine.runner import sensitivity_changes
 from ..provenance import dataset_hash
 from ..register import MethodRegister, ParamError, UnknownMethod
 from ..screening import assess_covariates, uses_covariates
@@ -170,9 +171,9 @@ class PlanningToolbox:
             for s in plan.get("sensitivity", []):
                 base = next((c for c in plan["configurations"] if c["config_id"] == s["base_config_id"]), None)
                 if base:
-                    for v in s["values"]:
+                    for change in sensitivity_changes(s):
                         try:
-                            full = self.register.validate_params(base["method_id"], dict(base.get("params", {}), **{s["param"]: v}),
+                            full = self.register.validate_params(base["method_id"], dict(base.get("params", {}), **change),
                                                                  self.dataset["endpoint"]["type"])
                             if self.dataset["endpoint"]["type"] == "survival":
                                 from ..survival import survival_param_issues

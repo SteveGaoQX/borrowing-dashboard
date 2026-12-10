@@ -249,6 +249,9 @@ def plan_semantic_issues(plan: dict) -> list[str]:
     for s in plan.get("sensitivity", []):
         if s["base_config_id"] not in ids:
             errors.append(f"sensitivity base_config_id {s['base_config_id']!r} is not a configuration")
+        sets = [json.dumps(x, sort_keys=True) for x in s.get("sets", [])]
+        if len(set(sets)) != len(sets):
+            errors.append(f"sensitivity on {s['base_config_id']!r}: the same set of settings is listed twice")
     return errors
 
 
