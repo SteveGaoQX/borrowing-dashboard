@@ -157,6 +157,7 @@ body{margin:0} .container-fluid{padding:0!important}
 .tgrid th:first-child{background:#FAFBFC}
 .tgrid td.gmet{background:var(--ok-soft);color:#166534;font-weight:600}
 .tgrid td.gno{background:#F9FAFB;color:var(--ink2)}
+ul.twarn{margin:4px 0 0;padding-left:16px;max-width:260px}
 ul.err{color:var(--bad);font-size:.8rem;margin:6px 0;padding-left:18px}
 .inline-edit .pfx{font-family:var(--mono);font-size:.8rem;color:var(--ink2);align-self:flex-end;padding-bottom:5px}
 .ptable .err{color:var(--bad);font-size:.74rem;margin-top:3px}

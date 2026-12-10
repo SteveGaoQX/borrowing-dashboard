@@ -154,3 +154,22 @@ def test_run_options_and_signature_carry_the_sets():
     assert a == S.run_signature(["SAM"], {}, 0.975, None, 0.025, {})
     assert a != S.run_signature(["SAM"], {}, 0.975, None, 0.025, {"SAM": SAM_SETS})
     assert S.show_axis_value(None) == "default" and S.show_axis_value(0.5) == "0.5" and S.show_axis_value(True) == "yes"
+
+
+def test_checks_cover_the_analyses_at_other_settings():
+    """A fit at other settings that did not converge fails the run's convergence check and is named with its settings."""
+    from dynborrow.app import studio_results as SR
+
+    def mcmc(cid, rhat):
+        return {"config_id": cid, "method_id": "COMMENSURATE", "status": "ok", "warnings": [],
+                "borrowing": {"conflict_diagnostics": {"max_rhat": rhat, "divergent_transitions": 0}},
+                "estimates": {"p_control": {"basis": "mcmc"}}}
+    rows = [{"config_id": "c", "method_id": "COMMENSURATE", "status": "ok"},
+            {"config_id": "c__set1_x", "method_id": "COMMENSURATE", "status": "ok", "base_config_id": "c",
+             "grid_settings": {"tau_prior": {"dist": "gamma", "shape": 1, "rate": 0.01}}}]
+    out = SR.run_checks(None, None, rows, [mcmc("c", 1.001), mcmc("c__set1_x", 1.2)])
+    conv = next(c for c in out["checks"] if c["key"] == "convergence")
+    assert conv["status"] == "Fail" and "c__set1_x" in out["failed"] and "c" not in out["failed"]
+    assert any("Commensurate" in i and "(" in i and "R-hat" in i for i in conv["items"])
+    ok = SR.run_checks(None, None, rows, [mcmc("c", 1.001), mcmc("c__set1_x", 1.002)])
+    assert next(c for c in ok["checks"] if c["key"] == "convergence")["line"] == "2 MCMC analyses within the R-hat limit."

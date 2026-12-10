@@ -22,6 +22,7 @@ from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 
+from ..param_guide import show_value
 from ..provenance import plan_hash
 from ..screening import ANCHORS
 from . import studio_support as S
@@ -113,6 +114,16 @@ def _uses_mcmc(result: dict) -> bool:
             or eng.get("package") in MCMC_PACKAGES or any(f in str(eng.get("function") or "") for f in MCMC_FUNCTIONS))
 
 
+def _shown(v) -> str:
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if isinstance(v, float):
+        return f"{v:g}"
+    if v is None:
+        return "default"
+    return show_value(v)
+
+
 def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results: list[dict], register=None) -> dict:
     """The six checks of a finished run, problems first. `failed` maps a configuration to the method checks that failed
     on it; `attention` likewise for checks that only ask for a look (the page lists both under 'To check', tagged with
@@ -123,6 +134,13 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
     attention: dict[str, list[str]] = defaultdict(list)
     row_notes: dict[str, list[str]] = defaultdict(list)      # a row's own problems, for its expansion
     checks = []
+
+    def who(r):
+        """A row's method, and for an analysis at other settings ("try several settings") the settings it ran with."""
+        name = S.short_name(r["method_id"], register)
+        if r.get("base_config_id"):
+            name += " (" + ", ".join(f"{S.setting_name(k)} {_shown(v)}" for k, v in (r.get("grid_settings") or {}).items()) + ")"
+        return name
 
     def add(key, status, line, items=None, link=None):
         checks.append({"key": key, "name": CHECK_NAMES[key], "status": status, "line": line, "items": items or [], "link": link})
@@ -152,21 +170,21 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
     else:
         t = outcome["tiles"][2]
         items = []
-        for r in base:
+        for r in rows:
             p = r.get("prior_predictive_p")
             if r["method_id"] not in ANCHORS and isinstance(p, (int, float)) and p < 0.05:
-                items.append(f"{S.short_name(r['method_id'], register)}: the concurrent controls conflict with its prior "
+                items.append(f"{who(r)}: the concurrent controls conflict with its prior "
                              f"(prior-predictive p {p:.3f}).")
         add("control_outcome", "Info", f"{outcome['headline']} {t['label']}: {t['value']}, {t['sub']}.", items, link="data")
     # 3. balance after adjustment and 4. overlap (the PS methods' own diagnostics and limits)
     bal_items, bal_fail, bal_attn, ov_items, ov_attn, adj = [], False, False, [], False, 0
-    for r in base:
+    for r in rows:             # every analysis, the ones at other settings included
         result = res.get(r["config_id"]) or {}
         ps = (result.get("borrowing") or {}).get("ps_diagnostics")
         if result.get("status") != "ok" or not ps:
             continue
         adj += 1
-        name = S.short_name(r["method_id"], register)
+        name = who(r)
         thr = ps.get("thresholds") or {}
         limit = thr.get("abs_smd", 0.1)
         smd_rows = (ps.get("smd") or {}).get("rows", [])
@@ -245,12 +263,12 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             ov_items)
     # 5. sampling convergence (MCMC methods only)
     cv_items, cv_problems, cv_fail, cv_attn, mcmc = [], [], False, False, 0
-    for r in base:
+    for r in rows:             # every analysis, the ones at other settings included
         result = res.get(r["config_id"]) or {}
         if result.get("status") != "ok" or not _uses_mcmc(result):
             continue
         mcmc += 1
-        name = S.short_name(r["method_id"], register)
+        name = who(r)
         rhat = max(_walk_numbers(result, "max_rhat"), default=None)
         div = sum(_walk_numbers(result, "divergent_transitions"))
         div_reported = _has_key(result, "divergent_transitions")
@@ -291,7 +309,8 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
     else:
         add("convergence", "Fail" if cv_fail else ("Attention" if cv_attn else "Pass"),
             " ".join(cv_problems) if (cv_fail or cv_attn) else
-            f"{mcmc} MCMC method{'s' if mcmc != 1 else ''} within the R-hat limit.", cv_items)
+            (f"{mcmc} MCMC method{'s' if mcmc != 1 else ''} within the R-hat limit." if len(rows) == len(base) else
+             f"{mcmc} MCMC analys{'es' if mcmc != 1 else 'is'} within the R-hat limit."), cv_items)
     # 6. type I error: not run before the comparison page exists
     add("type1", "Not run", TYPE1_LINE)
     checks.sort(key=lambda c: (STATUS_RANK[c["status"]], CHECK_ORDER.index(c["key"])))

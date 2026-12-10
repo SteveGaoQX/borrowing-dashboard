@@ -1455,6 +1455,11 @@ def server(input, output, session):
                                  + " first (Try several settings, on the method's page), or clear them.", type="warning", duration=8)
             return
         sets = all_sets()
+        n_sets = sum(len(v) for v in sets.values())
+        if n_sets > S.MAX_SETS_PER_RUN:
+            ui.notification_show(f"{n_sets} analyses with other settings; at most {S.MAX_SETS_PER_RUN} in one run. "
+                                 "Try fewer values, or fewer methods at once.", type="warning", duration=8)
+            return
         try:   # draft the exact plan that will run, so the analyst approves what executes
             s = RunSession(d, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=4)
             s.compare_all(S.run_options(available(), chosen, S.merged_values(values(), extra()), cutoff(), sets))
@@ -1693,7 +1698,8 @@ def server(input, output, session):
                         "adjustment": S.adjustment_label(mid), "benchmark": mid in ANCHORS,
                         "selected": mid in ANCHORS or mid in selected(), "suggested_because": sug.get(mid),
                         "analyst_sets": g.get("set"), "good_to_know": g.get("note"),
-                        "caution": S.caution(mid, ds()), "typical_time": S.typical_runtime(mid, REGISTER, _ep())["label"]})
+                        "caution": S.caution(mid, ds()), "typical_time": S.typical_runtime(mid, REGISTER, _ep())["label"],
+                        "other_settings_to_try_next_run": (all_sets().get(mid) or None) if mid not in ANCHORS else None})
         return out
 
     def guide_for_assistant() -> list[dict]:
@@ -1718,7 +1724,7 @@ def server(input, output, session):
                     walk(y)
             elif isinstance(x, (int, float)) and not isinstance(x, bool):
                 nums.add(float(x))
-        walk(values()); walk(extra())
+        walk(values()); walk(extra()); walk(all_sets()); walk((RUN.get("plan") or {}).get("sensitivity", []))
         plan = RUN.get("plan") or base_plan() or {}
         for c in plan.get("configurations", []):
             for x in (c.get("params") or {}).values():
@@ -2353,12 +2359,22 @@ def server(input, output, session):
         ex = s.exec_state or {}
         latest = ex.get("latest") or {}
         items = []
-        for c in (s.plan or {}).get("configurations", []):
+        plan = s.plan or {}
+        shown = []
+        for c in plan.get("configurations", []):       # each method, then its analyses at other settings
+            shown.append((c, None))
+            extra = [x for x in expand_configurations({"configurations": [c], "sensitivity":
+                     [e for e in plan.get("sensitivity", []) if e["base_config_id"] == c["config_id"]]})[1:]]
+            changes = [ch for e in plan.get("sensitivity", []) if e["base_config_id"] == c["config_id"] for ch in sensitivity_changes(e)]
+            shown += list(zip(extra, changes))
+        for c, change in shown:
             st = latest.get(c["config_id"])
             mark = (ui.span(class_="spin") if st in ("SUBMITTING", "RUNNING") else
                     ui.span("✓", class_="okmark") if st == "DONE" else ui.span("✗", class_="failmark") if st == "FAILED" else ui.span("•", class_="waitmark"))
             words = {"SUBMITTING": "sent to the cluster", "RUNNING": "running", "DONE": "done", "FAILED": "failed"}.get(st, "waiting")
-            items.append(ui.tags.li(mark, ui.span(S.method_name(c["method_id"], REGISTER)),
+            name = S.method_name(c["method_id"], REGISTER) + ("" if change is None else
+                   " · " + ", ".join(f"{S.setting_name(k)} {show_value(v)}" for k, v in change.items()))
+            items.append(ui.tags.li(mark, ui.span(name),
                                     ui.span(words + " · typically " + S.typical_runtime(c["method_id"], REGISTER, _ep())["label"], class_="st")))
         el = time.time() - (RUN.get("started") or time.time())
         return ui.div(ui.div(ui.tags.h3("Running"), ui.span(f"{el:.0f} s so far · approved by {analyst()} · you can keep reading other pages", class_="sub"),
@@ -2888,9 +2904,18 @@ def server(input, output, session):
                 return ui.span("—"), None
             return ui.span(txt), v.get("meets")
 
+        notes = (RUN.get("checks") or {}).get("row_notes") or {}
+        res = {x["config_id"]: x for x in (RUN["record"].results if RUN.get("record") else [])}
+
+        def checks_of(r):
+            out = list(notes.get(r["config_id"], []))
+            out += [c for c in S.cautions(res.get(r["config_id"]), r) if c not in out]
+            return out
+
         body = []
         for r in family:
             ev, meets = evidence(r)
+            warn = checks_of(r)
             ept, eci = _est(r.get("effect"), cont, signed=True)
             cpt, _ = _est(r.get("control"), cont)
             ess = r.get("prior_ess_elir")
@@ -2902,25 +2927,39 @@ def server(input, output, session):
                 ui.tags.td(ev, class_="num"),
                 ui.tags.td(ui.span("met", class_="chip ok") if meets else (ui.span("not met", class_="chip") if meets is False else "—")),
                 ui.tags.td(f"{ess:.0f}" if isinstance(ess, (int, float)) else "—", class_="num"),
+                ui.tags.td(ui.span(f"⚠ {len(warn)} to check", class_="chip warn", title=" ".join(warn)) if warn else "", ui.tags.ul(*[ui.tags.li(w) for w in warn], class_="src twarn") if warn else None),
                 ui.tags.td("the method's own settings" if own else "", class_="src"),
                 class_="anchor" if own else None))
         head = ui.tags.thead(ui.tags.tr(*[ui.tags.th(a["label"]) for a in axes], ui.tags.th("Treatment effect"), ui.tags.th("Control arm"),
                                         ui.tags.th("Evidence"), ui.tags.th("Decision rule"), ui.tags.th(f"Prior ESS ({prior_ess_unit(rows)})"),
-                                        ui.tags.th("")))
+                                        ui.tags.th("Check"), ui.tags.th("")))
         out = [ui.div(ui.tags.table(head, ui.tags.tbody(*body), class_="t2"), class_="tscroll")]
+        def norm(v):          # 1 and 1.0 are the same value (a default may be an integer, a typed value a float)
+            return ("n", float(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) else ("o", json.dumps(v, sort_keys=True, default=str))
+
+        kinds = {(verdict.get(r["config_id"]) or {}).get("kind") for r in family} - {None}
+        if kinds == {"p_value"}:
+            level = S.frequentist_level(RUN.get("alpha"), cut)
+            rule_words = f" (one-sided p below {level:.3g})" if isinstance(level, (int, float)) else ""
+        elif kinds == {"probability"} and isinstance(cut, (int, float)):
+            rule_words = f" (posterior probability above {cut:g})"
+        else:
+            rule_words = ""
         if len(axes) == 2:
-            xs = list(dict.fromkeys(val(r, axes[0]) for r in family))
-            ys = list(dict.fromkeys(val(r, axes[1]) for r in family))
+            xs = list({norm(val(r, axes[0])): val(r, axes[0]) for r in reversed(family)}.values())[::-1]
+            ys = list({norm(val(r, axes[1])): val(r, axes[1]) for r in reversed(family)}.values())[::-1]
             if len(xs) > 1 and len(ys) > 1:
                 def key(v):
                     return (0, v) if isinstance(v, (int, float)) and not isinstance(v, bool) else (1, str(v))
                 xs.sort(key=key); ys.sort(key=key)
-                at = {(json.dumps(val(r, axes[0]), default=str), json.dumps(val(r, axes[1]), default=str)): r for r in family}
+                at = {}
+                for r in family:
+                    at.setdefault((norm(val(r, axes[0])), norm(val(r, axes[1]))), r)
                 grid_rows = []
                 for x in xs:
                     cells = []
                     for y in ys:
-                        r = at.get((json.dumps(x, default=str), json.dumps(y, default=str)))
+                        r = at.get((norm(x), norm(y)))
                         if r is None:
                             cells.append(ui.tags.td("—", class_="num")); continue
                         ev, meets = evidence(r)
@@ -2929,7 +2968,7 @@ def server(input, output, session):
                     grid_rows.append(ui.tags.tr(ui.tags.th(S.show_axis_value(x)), *cells))
                 out.append(ui.div(
                     ui.div(f"Evidence by {axes[0]['label']} (rows) and {axes[1]['label']} (columns); green meets the decision rule"
-                           + (f" (cut-off {cut:g})" if isinstance(cut, (int, float)) else "") + ".", class_="note"),
+                           + rule_words + ".", class_="note"),
                     ui.div(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th(""), *[ui.tags.th(S.show_axis_value(y)) for y in ys])),
                                          ui.tags.tbody(*grid_rows), class_="t2 tgrid"), class_="tscroll"), style="margin-top:12px"))
         return ui.TagList(*out)

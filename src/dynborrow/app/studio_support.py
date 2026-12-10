@@ -857,6 +857,7 @@ def merged_values(values: dict[str, dict], extra: dict[str, dict]) -> dict[str, 
 MAX_AXES = 2
 MAX_AXIS_VALUES = 5
 MAX_SETS = 12            # extra analyses per method, the method's own settings not counted
+MAX_SETS_PER_RUN = 24    # extra analyses in one run, every method together
 
 
 def axis_key(param: str, path: list) -> str:
