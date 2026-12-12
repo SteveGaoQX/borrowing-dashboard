@@ -16,7 +16,7 @@ from ..register import MethodRegister, ParamError, UnknownMethod
 from ..screening import assess_covariates, uses_covariates
 from ..schemas import SchemaError, check_dataset, estimand_endpoint_issues, plan_semantic_issues, schema_errors, dataset_semantic_issues
 
-PROMPT_VERSION = "planning-v0.11"  # 0.11 (2026-11-18): the agent edits a code-recommended starting draft; 0.10: new tool assess_covariates; 0.9: same prompt file, now run through the LangGraph harness and a subscription CLI
+PROMPT_VERSION = "planning-v0.12"  # 0.12: continuous EB_PP scope; 0.11 (2026-11-18): the agent edits a code-recommended starting draft; 0.10: new tool assess_covariates; 0.9: same prompt file, now run through the LangGraph harness and a subscription CLI
 
 
 def round_outcome(x: Any) -> Any:

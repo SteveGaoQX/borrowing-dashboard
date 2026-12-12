@@ -66,6 +66,7 @@ submit it unchanged only when the request asks for exactly that.
 - `status` is always `draft`; the analyst confirms in the dashboard.
 
 ## Method parameters (see get_method_doc for the schemas)
+- `EB_PP` (continuous, development mode only): `engine` analytic, `initial_prior` flat; exactly one historical study, known SEs; the shared control_vague_prior is not used and discount-estimation uncertainty is not propagated. Do not offer it while its register status is validation_pending.
 - `PP_FIXED`: `a0` in [0,1] (scalar or one per historical study) — required, no default.
 - `NPP`: `a0_prior` Beta(a,b), default Beta(1,1).
 - `RMAP` (binary): `tau_prior` {dist: HalfNormal, scale} default 0.5; `robust_weight` default 0.2 (0 = plain MAP); `robust_mean` is fixed at 0.5 for binary (vague component Beta(1, 1)): omit it or set 0.5, any other value is refused because the ELIR ESS would be undefined; `beta_prior_sd` default 2 (SD of the normal prior on the MAP intercept, logit scale); `n_components` default 3 is the maximum number of mixture components (AIC picks 1..n_components), not a fixed number.

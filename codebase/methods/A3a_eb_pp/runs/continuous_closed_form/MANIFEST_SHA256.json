@@ -1,0 +1,19 @@
+{
+  "codebase/methods/A3a_eb_pp/runs/continuous_closed_form/CHECK.md": "5db260a8655732cacb5b1f2077bcba2d0c0855cd8211e51a0b949ae9dcd0994b",
+  "codebase/methods/A3a_eb_pp/runs/continuous_closed_form/check.R": "8a8e354c00fe572932a71d7c7f908f0071d6385eb5849cef0c4dc6fc517017ea",
+  "codebase/methods/A3a_eb_pp/runs/continuous_closed_form/grid_results.csv": "1cfe456611327a05630d67100a46984b4b6c40c029f76c616cbb4e7b9ce28da9",
+  "engines/R/32_engine_eb_pp_normal.R": "61e381e7a38a52921485c724186cb0d5be874b44194e4890a3af2002f62a6c8f",
+  "engines/R/90_run.R": "bbbb7d29df7149dabc5ed6e9b56bce0d5e07f8a9c6b31a8cf7fd8ff88b9aea6d",
+  "engines/tests/testthat/test-continuous.R": "438eb20b9fb9c6457e00563b0f632a610fe803e97cc5eb6f17c5e6aacd5e732a",
+  "engines/tests/testthat/test-eb-pp-normal.R": "cb06237f198a2418998d3973d4cb45408b888e359aa794926f147fde1a652643",
+  "src/dynborrow/agent/explain.py": "8b92a79b0aa0c1d2bcd6c1a235e319a25c055d7a5a1c7e914f53251469dfeb4e",
+  "src/dynborrow/agent/prompts/planning_system.md": "97556d37d1e083f4e3102141516f125ccde3fc579c8da367066f88e98bde4563",
+  "src/dynborrow/agent/tools.py": "9788341af915fa85e19183ec71fced0441f8f598e438435a382c2b7882c34994",
+  "src/dynborrow/engine/runner.py": "d6bd0874b428b771ae96c22533a0ed30d210b687cf8f0af6b33d733188ac15e4",
+  "src/dynborrow/register/__init__.py": "e5fac0525660a48dd071889ba0aed136991e68381a21fa28570cbef03b0ce775",
+  "src/dynborrow/register/methods.yaml": "cd67ab654d626d106423839a85046cfb1bfdf20cf660a8fb66e32167e78d2f69",
+  "src/dynborrow/schemas/result.schema.json": "a1210bfceaa9f2dbc8f6c32fc3c587cc69f40d2f370480c17991445592a7a4bf",
+  "tests/test_app_continuous.py": "74aeae05bbfd1793305e91d9642bacdb98cae05c1974baef45435f02afaa3697",
+  "tests/test_continuous.py": "993a3bb22dba3c93e0f3afce4ab4968b23b933cbe3c5d3cee01b0ad4d916d21f",
+  "tests/test_eb_pp_normal.py": "d1f176d7368ee9efbbcc2b076659518e7c7c26efe356ca36971d1bd11470953c"
+}

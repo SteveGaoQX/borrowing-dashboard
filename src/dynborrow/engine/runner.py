@@ -94,6 +94,8 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
                 raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id} with status {m.status}; not executable")
         if endpoint not in m.endpoints:
             raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id}, which has no {endpoint} engine")
+        if m.method_id == "EB_PP" and endpoint == "continuous" and len(dataset.get("historical", [])) != 1:
+            raise ExecutionRefused("gate: continuous EB_PP requires exactly one historical study")
         full = register.validate_params(m.method_id, c.get("params"), endpoint)
         if endpoint == "survival":
             from ..survival import survival_param_issues
