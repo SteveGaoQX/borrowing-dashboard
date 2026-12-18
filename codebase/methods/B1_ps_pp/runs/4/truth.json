@@ -1,0 +1,14 @@
+{
+  "p10": {
+    "theta_continuous": 9.3653789843,
+    "theta_continuous_mc": 9.3682049008,
+    "b0_binary": -10.3455824335,
+    "theta_binary": 0.4
+  },
+  "p15": {
+    "theta_continuous": 14.3653789843,
+    "theta_continuous_mc": 14.3609918438,
+    "b0_binary": -15.7381353295,
+    "theta_binary": 0.4
+  }
+}

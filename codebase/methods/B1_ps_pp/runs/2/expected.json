@@ -1,0 +1,4 @@
+{
+ "pass_rule": "pass = all 20 checks in actual.json pass (tolerances in each check)",
+ "reference": "closed forms written in run.R: ATT weights e / (1 - e) from glm(binomial) converged to 1e-14; Beta and normal power priors; the robust mixture posterior's components and weights; its mean and SD"
+}

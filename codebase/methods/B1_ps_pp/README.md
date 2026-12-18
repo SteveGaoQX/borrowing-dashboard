@@ -71,15 +71,21 @@ Three parts, each checked against an independent computation (all passed, 2026-1
 - **survival via psrwe:** none (psrwe's survival functions are B3, nonparametric). The survival PS-PP exists only as
   beastt (IPW, Weibull per arm) and psborrow2 (weights, CmdStan); the review's paper cell for B1-TTE is "P ✗" except
   Psioda et al. 2025.
-- **continuous via psrwe:** in the code but not smoke-tested here (the example dataset is binary).
+- **continuous via psrwe:** checked in runs/1 and runs/4; fails when A > 0 and a stratum has a_s = 0 (runs/1).
+
+## Validation runs
+
+`runs/` (details in `runs/README.md`): psrwe_powerp equals its closed-form posteriors (binary and continuous), except
+that the continuous model stops with an error when A > 0 and a stratum has a_s = 0 (prior SD 0 in `powerps.stan`);
+beastt equals our closed forms and passes its own reference tests apart from 8 input checks that 0.0.3 lacks; Wang et
+al. (2019) is reproduced in Scenario II but not in Scenario I (narrower intervals, larger no-stratification bias).
 
 ## TODOs
 
 - T3 cross-check of the three routes on one dataset (psrwe vs beastt vs psborrow2 weighted fixed power prior), reported
-  as a comparison of different methods, not an agreement test (psborrow2 on Rockfish).
-- Run beastt's own test-suite (`tests/testthat/test-tte.R`, `test-normal.R`) on Rockfish; it compiles Stan models.
-- Continuous psrwe_powerp smoke run; check what happens when A > 0 but a stratum has a_s = 0 in the continuous Stan
-  model (`powerps.stan` sets the prior SD to 0 there — possible sampler error; not tested).
+  as a comparison of different methods, not an agreement test (psborrow2 needs CmdStan).
+- Continuous psrwe route: decide how the platform avoids a_s = 0 in a stratum while A > 0 (runs/1), e.g. a lower
+  `min_n0` or a flat prior for that stratum in our own wrapper.
+- Wang et al. (2019) Scenario I: needs the paper's simulation PS model to tell whether the gap is ours or the paper's.
 - Decide whether `prior_type = "random"` (a_s from a Dirichlet(r_s) on the budget split) is in scope.
-- Promote the smoke-test closed-form checks to saved runs (runs/README.md).
 - Register: `PS_PP` is `deferred`; an engine adapter would mirror `16_engine_pscl.R`.

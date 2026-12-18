@@ -1,0 +1,5 @@
+{
+ "settings": "as written in the test files",
+ "NOT_CRAN": "true (the normal and TTE files start with skip_on_cran())",
+ "reference_models": "tests/testthat/code_for_normal_tests_Stan.R and code_for_tte_tests_Stan.R, compiled with rstan"
+}

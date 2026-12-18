@@ -1,0 +1,1 @@
+No randomness: every quantity is in closed form.

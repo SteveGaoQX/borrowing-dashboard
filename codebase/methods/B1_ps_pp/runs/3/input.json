@@ -1,0 +1,5 @@
+{
+ "tests": "codebase/packages/beastt/tests/testthat/test-binary.R, test-normal.R, test-tte.R (snapshot d265759, beastt 0.0.3.9000)",
+ "package_tested": "beastt 0.0.3 (CRAN), installed",
+ "data": "the package's own example data (int_binary_df, ex_binary_df, int_norm_df, ex_norm_df, int_tte_df, ex_tte_df)"
+}

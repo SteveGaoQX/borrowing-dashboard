@@ -14,7 +14,7 @@
 | `total_borrow` (A) | total external patients' worth of information to borrow | required | pre-specify, e.g. a fraction of the current control size (A ≤ n_c is common); report realised vs requested; run a grid | 40 |
 | `method` (allocation of A) | split by overlap `"distance"`, `"inverse_distance"`, `"n_current"`, `"n_external"` | `"distance"` | distance gives more to strata where the populations overlap more | distance |
 | `metric` (in `psrwe_borrow(...)` → `summary`) | similarity measure per stratum | `"ovl"` overlap coefficient (also ksd, astd, std, abd, ley, mhb, omkss) | keep ovl | ovl |
-| `min_n0` | strata with fewer external patients get overlap 0 (no borrowing) | 10 | raise if strata are noisy | 10 |
+| `min_n0` | strata with fewer external patients get overlap 0 (no borrowing) | 10 | raise if strata are noisy; for continuous outcomes a stratum with overlap 0 while A > 0 makes psrwe_powerp fail (runs/1) | 10 |
 | `outcome_type` | `"binary"` or `"continuous"` | continuous | match the endpoint | binary |
 | `prior_type` | a_s fixed at A·r_s/n_ext,s (`"fixed"`) or a Dirichlet(r) prior on the split (`"random"`) | fixed | fixed is the published primary; random is exploratory | fixed |
 | initial prior | binary: Beta(1, 1) per stratum; continuous: N(0, 1000) when A = 0, Cauchy(0, 2.5) on the SD | hard-coded in Stan | not exposed | — |

@@ -1,0 +1,4 @@
+{
+ "pass_rule": "pass = every test (test_that block) of the three files passes, i.e. all its expectations; skipped tests count as not passed",
+ "reference": "the package's own tests: closed forms, optim() fits and separately written Stan models, with the package's tolerances"
+}

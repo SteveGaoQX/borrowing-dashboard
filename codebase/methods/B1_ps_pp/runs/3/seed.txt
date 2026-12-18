@@ -1,0 +1,1 @@
+set.seed(20261203) before each test file; the files set their own seeds for the Stan fits.

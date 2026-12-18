@@ -1,0 +1,4 @@
+{
+ "pass_rule": "pass = all 31 checks in actual.json pass (limits in each check)",
+ "reference": "closed forms in run.R and common.R: binary stratum posterior Beta(1 + a x0 + x1, 1 + a (n0 - x0) + n1 - x1), treated Beta(1 + x1, 1 + n1 - x1); continuous: the posterior of powerps.stan's stratum mean by one-dimensional integration over the stratum SD (post_cont); a_s = min(1, A r_s / n0_s); the last check expects psrwe_powerp to return a posterior when A > 0 and a stratum has a_s = 0"
+}

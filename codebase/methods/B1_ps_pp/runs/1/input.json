@@ -1,0 +1,7 @@
+{
+ "data": {
+  "binary": "examples/datasets/synthetic_pscl_imbalanced_v1 (150 current patients in two arms, 50 controls; 300 external controls; covariates x1-x4)",
+  "continuous": "examples/datasets/synthetic_pscl_continuous_imbalanced_v1 (same design, continuous outcome)"
+ },
+ "code": "psrwe 3.2-2: psrwe_est, psrwe_borrow, psrwe_powerp (Stan models powerpsbinary and powerps)"
+}
