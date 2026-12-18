@@ -94,7 +94,7 @@ observed counts [new].
   - continuous: the control mean and the mean difference [new];
   - survival [new, open]: which log HR is meant has to be settled first. The lesson from MDS-1 is that one dataset can
     have three different "log HR" truths: conditional, unadjusted Cox limit and unadjusted exponential limit.
-    Settled 2026-10-27 (Steve with Prof. Xu): the RMST difference at t* is the default estimand, the log HR an alternative
+    Current default: the RMST difference at t* is the default estimand, the log HR an alternative
     labelled marginal or conditional; first batch in docs/design/SURVIVAL_ENDPOINT.md [exists].
 
 **Reason**: likelihood, estimand and ESS definition all differ by endpoint, and validation is already recorded per

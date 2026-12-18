@@ -27,7 +27,7 @@ def arm_summary(time: Iterable[float], event: Iterable[int], breaks: list[float]
 
 
 def default_t_star(ds: dict) -> tuple[float, str]:
-    """The smaller of the two current arms' maximum follow-up, capped at the last time break (Steve and Prof. Xu, 2026-10-27);
+    """The smaller of the two current arms' maximum follow-up, capped at the last time break;
     the same rule as survival_t_star() in engines/R/25_survival.R."""
     last = float(ds["endpoint"]["time_breaks"][-1])
     mf = min(float(ds["current"]["treatment"]["max_followup"]), float(ds["current"]["control"]["max_followup"]))

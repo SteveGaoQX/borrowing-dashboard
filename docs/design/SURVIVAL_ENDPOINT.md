@@ -30,7 +30,7 @@ propagate a0 uncertainty. Tests live in `test-survival-npp.R` and
 
 ## Original survival implementation
 
-Prof. Xu wants a usable survival version first and completeness later. This first batch adds the survival endpoint end to
+This first batch adds the survival endpoint end to
 end, the way the continuous endpoint was added (docs/design/CONTINUOUS_ENDPOINT.md): dataset, plan, register, gates, R
 engines, result, comparison block, the planning and explanation agents, and the Data, Methods and Results pages. Four
 methods run on it:
@@ -40,7 +40,7 @@ methods run on it:
 | NO_BORROW, FULL_POOL, PP_FIXED | piecewise-exponential (PWE) hazards with conjugate Gamma power priors (`engines/R/25_survival.R`) | Gamma prior and posterior of every interval hazard in closed form; exact posterior means of S(t*) and of the RMST (by numerical integration) within Monte Carlo error; a0 = 0 / 1 equal NO_BORROW / FULL_POOL; RMST of a hazard vector equal to integrate(); the log-HR quadrature equal to integrate() of its one-dimensional posterior and close to the Poisson-regression estimate with flat priors |
 | SURV_EXNEX | Jiayue's survborrowpaper 0.1.1 JAGS core, vendored (`engines/R/26_survborrowpaper_core.R`, engine `27_engine_surv_exnex.R`) | the numbers of Roychoudhury & Neuenschwander (2020, "RN2020") that the 2026-10-27 review reproduced (Fiocco data): Table 2 yearly survival and median survival for EX and EXNEX, the prior ENE 58.8 (paper 58), the posterior ENE (review 100 / 79, paper 96 / 76), the robust prior ENE 28.1; ex_probability = 1 / 0; the treatment-arm extension recovers a known log HR |
 
-Decisions behind it (Steve with Prof. Xu, 2026-10-27; recorded in the review session for Jiayue's package and in
+Design choices in this batch (proposed in the 2026-10-27 review of Jiayue's package,
 `stat_ai/borrowing_review/survival_pwe_map_review_2026-10-27/`):
 
 - The default estimand is the **RMST difference at t\***, computed per posterior draw under the PWE model.

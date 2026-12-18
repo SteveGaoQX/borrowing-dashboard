@@ -30,7 +30,7 @@ need_gamma_prior <- function(p, label) {
 }
 
 # t*: the plan's estimand.t_star, or by default the smaller of the two current arms' maximum follow-up, capped at the last
-# time break (Steve and Prof. Xu, 2026-10-27).
+# time break.
 survival_t_star <- function(dataset, estimand) {
   last <- tail(surv_breaks(dataset), 1)
   ts <- estimand$t_star
