@@ -25,3 +25,55 @@ Historical 20/80, current control 13/30, treatment 18/30; `a0_prior = Beta(1, 1)
 Beta(1, 1); `grid_size = 2001`; package engines `mcmc = list(n_iter = 2000, burnin = 500)`;
 `execution = list(seed = 20261019, n_draws = 2000, credible_level = 0.95)`; NPP `MCMCmethod = "IND"`; BayesPPD slice
 width 0.1. hdbayes block (needs CmdStan; not run on this Mac): 21-point a0 grid, `glm.npp.lognc` 500 + 500 iterations, `glm.npp` 500 + 1000, one chain.
+
+## Survival: which settings should Studio tune?(Working draft 12-13--12-15, 12-17)
+The roles of these hyper params are one of these:  (a) it controls maximum available borrowing, (b) it controls withdrawal of borrowing under conflict.
+
+The [survival engine](../../../engines/R/28_engine_npp_survival.R#L12) uses one
+random discount `a0` for all historical controls and time intervals. It multiplies
+both historical events and time at risk by `a0`. Current control data update that
+weight; Studio chooses its **prior**, `a0_prior = Beta(a,b)`.
+
+- **Mean, m = a/(a+b):** sets the expected historical fraction before seeing the
+  current controls. A higher m favors more borrowing at the same concentration.
+  This is closest to role (a), but neither shape sets a hard cap below 1.
+- **Concentration, k = a+b:** it mainly controls how readily borrowing backs off
+  under conflict (b). At fixed m, the prior variance is `m(1-m)/(k+1)`. A large
+  k keeps the weight near m even under conflict; it also limits upward movement
+  under agreement. To vary these separately, set `a=m*k` and `b=(1-m)*k`.
+
+**Authors' choices.** [Neuenschwander et al. (2009), Table I, p. 3564](https://doi.org/10.1002/sim.3722)
+kept Beta(1,1) across four binary scenarios. It is also the
+[platform default](../../../src/dynborrow/register/methods.yaml#L215) for binary,
+continuous and survival, and the [hdbayes survival default](../../packages/hdbayes/R/pwe_npp.R#L147).
+The interpretation of m and k is the same across endpoints; no single pair is optimal for every design.
+
+- [Ibrahim et al. (2015), §8, Table 4](https://pmc.ncbi.nlm.nih.gov/articles/PMC4626399/)
+  varied b over 1, 5 and 10 with a=1. At γ=0.95 and a control rate of 8%, power
+  fell from 94.5% to 91.6% to 86.8%, and type I error from 7.0% to 6.1% to 5.3%.
+  This was a binary design with study-specific weights. Both m and k changed.
+- [Shen et al. (2026), pp. 123–125, Table 5](https://journal.r-project.org/articles/RJ-2026-009/RJ-2026-009.pdf#page=13)
+  used Beta(1,1) in a survival example and Beta(1000,1000) as a check against
+  fixed `a0=0.5`. Power was 76.8% vs 77.0%; type I error was 2.8% vs 2.9%.
+  This illustrates how high concentration can mimic a fixed weight. Their
+  proportional hazards model differs from A2, so these are not A2 performance estimates.
+
+**A2 survival example.** One interval, Gamma(shape=1, rate=10) initial hazard
+prior and 40 historical events in 400 person-months. The last two columns show
+posterior mean `a0` for 10 or 30 current control events in 100 person-months.
+
+| Prior | Mean m | Concentration k | Agreement (10) | Conflict (30) |
+|---|---:|---:|---:|---:|
+| Beta(1,1) | 0.500 | 2 | 0.544 | 0.080 |
+| Beta(1,5) | 0.167 | 6 | 0.198 | 0.051 |
+| Beta(1,10) | 0.091 | 11 | 0.110 | 0.039 |
+| Beta(5,5) | 0.500 | 10 | 0.508 | 0.340 |
+
+Beta(1,1) and Beta(5,5) have the same mean. Under conflict the more concentrated
+prior retained about four times as much weight. This checks borrowing, not power or type I error.
+
+**Numerical settings (c):** keep quadrature and `grid_size=2001` fixed;
+the [survival checks](../../../engines/tests/testthat/test-survival-npp.R#L28)
+compare against adaptive integration and a finer grid.
+
+**Studio recommendation:** fix `a=1` and try [`b ∈ {1,5,10}`](../../../benchmark/param_sensitivity/realistic_ranges.yaml#L31) first (higher b lowers m and raises k); keep one shared discount and quadrature at 2001 nodes per pass, choosing the highest zero-drift power within the error budget.
