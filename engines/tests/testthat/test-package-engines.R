@@ -99,10 +99,17 @@ test_that("MAP settings whose defaults changed are filled before the cache key; 
   assign(paste(deparse(list("binomial", hc, imp), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = ""),
          list(implied = TRUE), envir = cache)
   expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$implied)
+  # an entry with scale written before dist
+  rm(list = ls(cache), envir = cache)
+  rev <- map_settings(list(tau_prior = list(scale = 0.5, dist = "HalfNormal"), n_components = 3L), keys)
+  assign(paste(deparse(list("binomial", hc, rev), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = ""),
+         list(reversed = TRUE), envir = cache)
+  expect_true(fit_map_mixture(hc, list(tau_prior = list(scale = 0.5), n_components = 3L), list(seed = 1))$reversed)
+  expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$reversed)
   # continuous: only n_components had an old default in the key; a NULL tau prior stays as it is, a written-out one is
   # also tried with dist implied
   expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = NULL, n_components = 3L))), 1)
-  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 4L))), 1)
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 4L))), 2)
   expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfCauchy", scale = 0.5), n_components = 4L))), 0)
 })
 

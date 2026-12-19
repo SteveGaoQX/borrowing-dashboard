@@ -36,11 +36,12 @@ map_legacy_keys <- function(key) {
   s <- key[[3]]
   nc_forms <- list(s["n_components"])
   if (identical(as.numeric(s$n_components), 3)) nc_forms <- c(nc_forms, list(list(n_components = NULL)))
-  # the tau prior as asked, in both spellings an entry may carry (dist written out or implied), and NULL when it is
+  # the tau prior as asked, in the spellings an entry may carry (dist written out, before or after scale, or implied), and NULL when it is
   # exactly the old binary default
   tau <- s$tau_prior; tau_forms <- list(s["tau_prior"])
   if (is.list(tau) && all(names(tau) %in% c("dist", "scale")) && identical(tau$dist %||% "HalfNormal", "HalfNormal") && !is.null(tau$scale)) {
-    tau_forms <- c(tau_forms, list(list(tau_prior = list(dist = "HalfNormal", scale = tau$scale))), list(list(tau_prior = list(scale = tau$scale))))
+    tau_forms <- c(tau_forms, list(list(tau_prior = list(dist = "HalfNormal", scale = tau$scale))),
+                   list(list(tau_prior = list(scale = tau$scale, dist = "HalfNormal"))), list(list(tau_prior = list(scale = tau$scale))))
     if (identical(key[[1]], "binomial") && identical(as.numeric(tau$scale), 0.5)) tau_forms <- c(tau_forms, list(list(tau_prior = NULL)))
   }
   out <- list(); seen <- map_cache_name(key)
