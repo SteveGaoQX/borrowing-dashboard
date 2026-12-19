@@ -87,8 +87,13 @@ Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list
 - `RMAP`: `tau_prior` {dist: HalfNormal, scale} in outcome units, default sigma_h / 2 (sigma_h = RBesT's reference scale of the
   historical arms); `robust_weight` default 0.2; `robust_mean` free, default the MAP prior mean (say so in the rationale; the
   RBesT article recommends choosing it explicitly); `robust_n` default 1 (unit-information robust component); `beta_prior`
-  {mean, sd} for the MAP intercept, default N(0, (100 sigma_h)^2); `n_components` as for binary.
-- `SAM`: `delta` in outcome units — required; `informative_prior` pooled_normal (default) or map (then `tau_prior` and `beta_prior` as for RMAP); `nf_prior` {mean, sd},
+  {mean, sd}, the normal prior on the MAP intercept: `mean` is required and has no default, the analyst chooses it:
+  `historical_mean` (the pooled mean of all historical patients) or a number in outcome units. Take it only from the
+  request (the analyst may also describe how to choose it, e.g. "centre it on the historical data" = `historical_mean`);
+  never pick it yourself. When the request does not give it, rule 3 applies: ask in `missing_specifications` (field
+  `RMAP beta_prior.mean`) and leave RMAP out. `sd` default `unit_information` (sigma_h, the RBesT article's scale);
+  `wide` = 100 sigma_h; or a number. `n_components` as for binary.
+- `SAM`: `delta` in outcome units — required; `informative_prior` pooled_normal (default) or map (then `tau_prior` as for RMAP and `beta_prior` {mean, sd} numbers only, optional, default N(0, (100 sigma_h)^2): SAM's centre has a default and the RMAP rule above does not apply); `nf_prior` {mean, sd},
   default SAMprior's unit-information prior.
 - `TEST_THEN_POOL`: `alpha_test` only (default 0.05): a two-sided z-test of the control means with the arm sds treated as
   known; there is no `test` parameter.

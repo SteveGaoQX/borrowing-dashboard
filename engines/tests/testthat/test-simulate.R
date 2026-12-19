@@ -175,7 +175,8 @@ test_that("lower is better: the rule tests P(MD < 0) and the effect is signed ac
 })
 
 test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cache is frozen; redraw keeps no cache", {
-  rm1 <- cfg("rmap_w0.2", "RMAP", list(robust_weight = 0.2, mcmc = light_mcmc)); rm2 <- cfg("rmap_w0.5", "RMAP", list(robust_weight = 0.5, mcmc = light_mcmc))
+  bp <- list(mean = "historical_mean")
+  rm1 <- cfg("rmap_w0.2", "RMAP", list(robust_weight = 0.2, beta_prior = bp, mcmc = light_mcmc)); rm2 <- cfg("rmap_w0.5", "RMAP", list(robust_weight = 0.5, beta_prior = bp, mcmc = light_mcmc))
   sp <- sim_cont_spec(list(cfg("nb", "NO_BORROW"), rm1, rm2), reps = 6)
   out <- simulate_oc(sp, verbose = FALSE)
   expect_length(out$map_priors, 1)

@@ -105,7 +105,11 @@ def test_planning_tools_describe_and_default_a_continuous_dataset():
     assert d["historical_pooled"]["mean"] == pytest.approx(sum(wi * h["mean"] for wi, h in zip(w, ds["historical"])) / sum(w), abs=1e-4)
     cfgs = [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing"},
             {"config_id": "rmap", "method_id": "RMAP", "role": "primary", "params": {"robust_weight": 0.2, "robust_mean": -50}}]
-    check = tb.validate_plan({"request": {"text": "rMAP on the Crohn data", "received_at": "2026-10-26T00:00:00"}, "configurations": cfgs})
+    req = {"text": "rMAP on the Crohn data", "received_at": "2026-10-26T00:00:00"}
+    check = tb.validate_plan({"request": req, "configurations": cfgs})
+    assert not check["ok"] and any("beta_prior" in p for p in check["problems"])   # the centre has no default (RMAP 1.6)
+    cfgs[1]["params"]["beta_prior"] = {"mean": "historical_mean"}
+    check = tb.validate_plan({"request": req, "configurations": cfgs})
     assert check["ok"], check["problems"]
     est = check["normalised_plan"]["estimand"]
     assert est["quantities"] == ["mean_control", "mean_treatment", "mean_difference"] and est["control_vague_prior"]["dist"] == "normal"
@@ -145,7 +149,8 @@ def test_crohn_example_plan_runs_end_to_end(tmp_path):
     pos = {p["config_id"]: p for p in anchor_positions(rec.results)}
     assert pos["pp_a0_0.5"]["ess_position"] == pytest.approx(0.5, abs=1e-6)
     assert pos["full_pool"]["position_control_estimate"] == pytest.approx(1.0) and pos["pp_a0_0.5"]["position_p_control"] is None
-    for cid in ("rmap", "sam"):
+    assert "rmap" not in by       # continuous robust MAP waits for the analyst's centre of its intercept prior (RMAP 1.6)
+    for cid in ("sam",):
         assert 0 < pos[cid]["ess_position"] < 1
         assert comparison_summary(by[cid])["sigma_ref"] == pytest.approx(ds["current"]["control"]["sd"])
     facts = results_facts(plan, rec.results, ds)

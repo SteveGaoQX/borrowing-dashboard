@@ -59,7 +59,8 @@ def configurations(sigma: float) -> list:
     """The same configurations in every scenario; settings with units are in outcome units (multiples of sigma). RMAP:
     tau ~ HalfNormal(sigma / 2) is the platform default (the RBesT article's choice); HalfNormal(sigma / 8) is a labelled
     sensitivity setting, crossed with both robust weights."""
-    rmap = lambda w, tau_div: {"robust_weight": w, "tau_prior": {"dist": "HalfNormal", "scale": round(sigma / tau_div, 10)}, "n_components": 3}   # 3: engine default before RMAP 1.4
+    rmap = lambda w, tau_div: {"robust_weight": w, "tau_prior": {"dist": "HalfNormal", "scale": round(sigma / tau_div, 10)}, "n_components": 3,
+                              "beta_prior": {"mean": 0, "sd": "wide"}}   # 3: engine default before RMAP 1.4; intercept prior N(0, (100 sigma_h)^2) as before RMAP 1.6
     return [
         {"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}},
         {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {}},
@@ -91,7 +92,7 @@ def calibration_configurations(sigma: float) -> list:
     cfg = lambda cid, mid, params: {"config_id": cid, "method_id": mid, "params": params}
     out = [cfg("no_borrow", "NO_BORROW", {})]
     out += [cfg(f"pp_a0_{a}", "PP_FIXED", {"a0": a}) for a in (0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5)]
-    out += [cfg(f"rmap_w{w}", "RMAP", {"robust_weight": w, "tau_prior": {"dist": "HalfNormal", "scale": round(sigma / 2, 10)}, "n_components": 3}) for w in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9)]
+    out += [cfg(f"rmap_w{w}", "RMAP", {"robust_weight": w, "tau_prior": {"dist": "HalfNormal", "scale": round(sigma / 2, 10)}, "n_components": 3, "beta_prior": {"mean": 0, "sd": "wide"}}) for w in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9)]
     out += [cfg(f"sam_d{d}sd", "SAM", {"delta": round(d * sigma, 10), "informative_prior": "pooled_normal"}) for d in (0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5)]
     out += [cfg(f"sam_d{d}sd_q{q}", "SAM", {"delta": round(d * sigma, 10), "informative_prior": "pooled_normal", "prior_odds": q})
             for d in (0.1, 0.2, 0.35, 0.5) for q in (0.3, 0.1, 0.03, 0.01)]

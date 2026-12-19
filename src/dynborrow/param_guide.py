@@ -56,6 +56,19 @@ def _bounds(prop: dict) -> str:
     return ""
 
 
+def _alternatives(prop: dict) -> list[str]:
+    """The alternatives of an anyOf field, e.g. ['a number > 0', 'unit_information', 'wide']."""
+    out = []
+    for a in prop.get("anyOf", []):
+        if "const" in a:
+            out.append(show_value(a["const"]))
+        elif "enum" in a:
+            out += [show_value(x) for x in a["enum"]]
+        elif a.get("type") in ("number", "integer"):
+            out.append("a number" + (f" {_bounds(a)}" if _bounds(a) else ""))
+    return out
+
+
 def allowed_text(prop: dict) -> str:
     """What the register accepts for one parameter, from its JSON schema."""
     if "const" in prop:
@@ -83,7 +96,8 @@ def allowed_text(prop: dict) -> str:
         parts = [k for k in sub if k != "dist"]
         if known and set(parts) == set(args):
             name, parts = known, list(args)
-        limits = [f"{k} {_bounds(sub[k])}" for k in parts if _bounds(sub[k])]
+        limits = [f"{k} {_bounds(sub[k])}" if _bounds(sub[k]) else f"{k}: " + " or ".join(_alternatives(sub[k]))
+                  for k in parts if _bounds(sub[k]) or "anyOf" in sub[k]]
         head = f"{name}({', '.join(parts)})" if name else "{" + ", ".join(parts) + "}"
         return head + (" with " + ", ".join(limits) if limits else "")
     return ""

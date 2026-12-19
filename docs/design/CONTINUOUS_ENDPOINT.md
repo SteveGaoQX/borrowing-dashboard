@@ -50,9 +50,12 @@ Survival comes after continuous; its estimand (which log HR, or RMST) is still o
   control adds n_c / sd_c^2. Prior ESS = sigma_ref^2 x prior precision (`normal_precision_sigma_ref`). The BayesPPD
   cross-check engine stays binary.
 - **RMAP**: `beta_prior` and `tau_prior` are in data units. Defaults when not given: tau ~ HalfNormal(sigma_h / 2), the
-  article's conservative choice; intercept prior N(0, (100 sigma_h)^2), effectively flat (RBesT's own default is
+  article's conservative choice. The intercept prior N(m0, s0^2) has no default centre: the analyst chooses m0, either
+  `historical_mean` (the pooled mean of all historical patients, sum n_h mean_h / sum n_h) or a number, and the run
+  refuses without it. s0 defaults to `unit_information` = sigma_h, the article's unit-information N(0, sigma^2) scale;
+  `wide` = 100 sigma_h, effectively flat, was the default before RMAP 1.6 (RBesT's own default is
   N(0, (100 tau_guess)^2) with tau_guess = max(sigma_h / 10, sd of the study means), which is only 100 units wide for a
-  single study; the article uses the unit-information N(0, sigma^2)). The robust component is RBesT's unit-information
+  single study). The robust component is RBesT's unit-information
   normal N(robust_mean, sigma_h^2 / robust_n); robust_mean defaults to the MAP prior mean (RBesT's default; the article
   recommends choosing it explicitly). Unlike binary, any robust_mean is allowed: the ELIR ESS of a normal component is
   always defined. ESS (elir, moment, morita) is `RBesT::ess(sigma = sigma_h)`.

@@ -79,7 +79,8 @@ def test_values_and_allowed_ranges_read_like_statistics_not_json():
     assert allowed_text(props("RMAP", "binary")["tau_prior"]) == "HalfNormal(scale) with scale > 0"
     assert allowed_text(props("RMAP", "binary")["robust_mean"]) == "fixed at 0.5"
     assert allowed_text(props("RMAP", "binary")["n_components"]) == "whole number in [1, 4]"
-    assert allowed_text(props("RMAP", "continuous")["beta_prior"]) == "N(mean, sd) with sd > 0"
+    assert allowed_text(props("RMAP", "continuous")["beta_prior"]) == \
+        "N(mean, sd) with mean: a number or historical_mean, sd: a number > 0 or unit_information or wide"
     assert allowed_text(props("PS_SAM", "binary")["trim"]) == "2 values, each a number in [0, 1]"
     assert "allocation" not in props("PSCL", "binary")
     assert allowed_text(props("PSCL", "binary")["total_borrow"]) == "number >= 0"
@@ -126,7 +127,7 @@ def test_a_parameter_used_only_under_another_setting_is_listed_only_then():
 
 def test_continuous_ps_sam_delta_is_set_in_the_plan():
     ds = load("synthetic_pscl_continuous_imbalanced_v1")
-    r = rows_of(parameter_guide(comparison_plan(ds, dataset_dir=DATA), ds, REG))
+    r = rows_of(parameter_guide(comparison_plan(ds, dataset_dir=DATA, overrides={"RMAP": {"beta_prior": {"mean": "historical_mean"}}}), ds, REG))
     delta = r[("PS_SAM", "delta")]   # PS_SAM 1.2: required, the plan's clinical margin (before: the engine's 0.2 x sd)
     assert (delta["value"], delta["source"], delta["default"]) == ("3.295", "set in the plan", "required, no default")
     assert r[("RMAP", "tau_prior")]["value"] == "not set" and r[("RMAP", "robust_n")]["value"] == "1"
