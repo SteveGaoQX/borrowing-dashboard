@@ -193,6 +193,10 @@ engine_npp_quadrature_normal <- function(dataset, params, estimand, execution, r
 # sd_prior = half-Cauchy(sigma_ref, 5 sigma_ref) on the outcome sd (psborrow2's own form: a Cauchy density restricted to
 # sd > 0), and slopes ~ N(0, (covariate_prior_scale sigma_ref / sd_k)^2) per unit of covariate k (default scale 100).
 commensurate_params_normal <- function(params, dataset, estimand) {
+  # drop_external is not a continuous parameter (the register's continuous schema rejects it); refused here for direct R
+  # callers, read with [[ ]] so the register-parity test does not count it as a continuous setting
+  if (isTRUE(params[["drop_external"]]))   # binary rstan reference only; no continuous engine drops the external data
+    stop("drop_external is not available on the continuous endpoint (only the binary reference engine 'rstan' has it); for the continuous no-borrowing reference use NO_BORROW or tau_fixed with a tiny value", call. = FALSE)
   sref <- sigma_ref(dataset)
   vague <- need_normal_prior(estimand$control_vague_prior, "estimand.control_vague_prior")
   bp <- params$baseline_prior; tp <- params$trt_prior; tau <- params$tau_prior; sdp <- params$sd_prior

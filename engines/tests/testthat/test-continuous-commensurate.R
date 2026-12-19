@@ -118,6 +118,21 @@ test_that("dispatcher, decision rules and guards", {
   expect_equal(fx$estimates, run_configuration(cont_env("COMMENSURATE", c(qd, list(tau_fixed = 1))), com_ds())$estimates)
   expect_match(fx$warnings[[1]], "^tau_fixed given: ran the reference engine 'quadrature'")
   expect_match(fx$borrowing$conflict_diagnostics$engine_note, "no fixed tau")
+  # drop_external exists only for the binary reference: refused on the continuous endpoint, whatever the engine
+  for (eng in list(NULL, "quadrature", "rstan")) {   # (90_run.R refuses an explicit psborrow2 on continuous before the engine)
+    dx <- run_configuration(cont_env("COMMENSURATE", list(tau_fixed = 1, drop_external = TRUE, engine = eng)), com_ds())
+    expect_equal(dx$status, "failed"); expect_match(dx$error, "drop_external is not available on the continuous endpoint")
+  }
+  # the rescaled priors are rounded relative to their own scale: a plan's 6-digit 100 sigma_ref gives the same numbers
+  # for any sigma_ref (plans.py: f"{100 * sigma_ref:.6g}"), and outcome units keep the numbers as given
+  sp <- lapply(c(1.234564, 7.654321, 4.2), function(sr) {
+    d <- com_ds(sd = sr)
+    commensurate_std_priors(com_pr(d, list(), cont_estimand(c_sd = signif(100 * sr, 6))), sr, 100 * sr)
+  })
+  expect_identical(sp[[1]], sp[[2]]); expect_identical(sp[[1]], sp[[3]])
+  expect_identical(sp[[1]], list(baseline = c(0, 100), trt = c(0, 100), tau = c(0.001, 0.001), sd = c(1, 5), slope_sd = 100))
+  pr1 <- com_pr(com_ds(sd = 1.234564), list(), cont_estimand(c_sd = 123.456))
+  expect_equal(commensurate_std_priors(pr1, 1, 100)$baseline, c(0, 123.456))
   expect_error(engine_commensurate_normal(cont_dataset(hist = list()), list(), cont_estimand(), com_ex()), "requires at least one")
   expect_error(engine_commensurate_normal(com_ds(), list(tau_prior = list(dist = "gamma", shape = 0, rate = 1)), cont_estimand(), com_ex()), "tau_prior")
   expect_error(engine_commensurate_normal(com_ds(), list(sd_prior = list(dist = "HalfCauchy", location = 1, scale = 0)), cont_estimand(), com_ex()), "sd_prior")
@@ -258,18 +273,18 @@ test_that("psborrow2 continuous is fitted to y / sigma_ref: the posterior of the
   }
   expect_lt(abs(log(median(a$draws$tau) / median(b$draws$tau))), 0.35)
   expect_lt(abs(median(a$draws$std_dev_outcome) / median(b$draws$std_dev_outcome) - 1), 0.03)
-  # default priors and a baseline prior proportional to sigma_ref (as the plans set it): one executable for two sds
+  # default priors and the baseline prior a plan writes (100 sigma_ref to 6 significant digits, plans.py): the same Stan
+  # code and one executable for sds 1.234564 (plan sd 123.456) and 7.654321
   withr::local_envvar(DYNBORROW_CMDSTAN_CACHE = tempfile("cmdstan_cache"))
-  exe <- function() { f <- list.files(cmdstan_setup()$cache_dir, pattern = "^model_"); f[!grepl("\\.[A-Za-z]+$", f)] }
+  files <- function(code) { f <- list.files(cmdstan_setup()$cache_dir, pattern = "^model_"); if (code) grep("\\.stan$", f, value = TRUE) else f[!grepl("\\.[A-Za-z]+$", f)] }
   quick <- list(mcmc = list(chains = 2, iter = 600, warmup = 300))
-  for (sc in c(1, 2.3)) {
-    d <- com_ds(scale = sc)
-    e <- cont_estimand(c_sd = signif(100 * 4.2 * sc, 6))
-    r <- commensurate_psborrow2_fit(d, com_pr(d, quick, e), com_ex(5))
-    expect_equal(length(exe()), 1L, label = sprintf("programs after the dataset with sd %g", 4.2 * sc))
+  for (sr in c(1.234564, 7.654321)) {
+    d <- com_ds(sd = sr)
+    r <- commensurate_psborrow2_fit(d, com_pr(d, quick, cont_estimand(c_sd = signif(100 * sr, 6))), com_ex(5))
+    expect_equal(c(length(files(TRUE)), length(files(FALSE))), c(1L, 1L), label = sprintf("Stan files and programs after sd %g", sr))
   }
   # in outcome units the second dataset needs its own program (psborrow2 writes the prior numbers into the code)
-  d <- com_ds(scale = 2.3)
-  commensurate_psborrow2_fit(d, com_pr(d, quick, cont_estimand(c_sd = signif(100 * 4.2 * 2.3, 6))), com_ex(5), standardize = FALSE)
-  expect_equal(length(exe()), 2L)
+  d <- com_ds(sd = 7.654321)
+  commensurate_psborrow2_fit(d, com_pr(d, quick, cont_estimand(c_sd = signif(100 * 7.654321, 6))), com_ex(5), standardize = FALSE)
+  expect_equal(length(files(FALSE)), 2L)
 })

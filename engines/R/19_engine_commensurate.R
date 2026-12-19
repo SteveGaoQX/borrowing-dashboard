@@ -90,8 +90,8 @@ commensurate_psborrow2_run <- function(dataset, pr, estimand, execution, rules =
 # current intercept, alpha[2] external intercept, beta_trt, tau, beta[k] slope per covariate sd, std_dev_outcome), the
 # patient frame, each covariate's sd (covariate_sd), the slope prior sd per covariate sd (slope_prior_sd) and diagnostics.
 # Continuous: the model is fitted to y / sigma_ref (standardize = TRUE, the default) with every prior rescaled to that unit
-# (tau by sigma_ref^2) and its numbers rounded to 6 significant digits, and the draws are scaled back: the same model
-# (up to that rounding), but the default priors become fixed numbers (tau Gamma(0.001, 0.001), treatment N(0, 100^2), sd
+# (tau by sigma_ref^2) and rounded relative to the prior's own scale (commensurate_std_priors()), and the draws are
+# scaled back: the same model up to that rounding, but the default priors become fixed numbers (tau Gamma(0.001, 0.001), treatment N(0, 100^2), sd
 # half-Cauchy(1, 5), slopes N(0, 100^2) per covariate sd), so datasets with different sds share one compiled program
 # whenever the baseline prior is also proportional to sigma_ref (psborrow2 writes prior numbers into the Stan code).
 commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRUE) {
@@ -104,7 +104,7 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRU
   K <- length(pf$covariates)
   m <- if (cont) pr$covariate_prior_scale * pr$sigma_ref else pr$covariate_prior_scale
   s <- if (cont && standardize) pr$sigma_ref else 1                 # outcome unit of the fit
-  r6 <- function(x) if (s == 1) x else signif(x, 6)
+  sp <- commensurate_std_priors(pr, s, if (cont) pr$covariate_prior_scale * pr$sigma_ref else pr$covariate_prior_scale)
   M <- cbind(y = as.numeric(d$y) / s, trt = as.numeric(d$trt), ext = as.numeric(d$ext))
   sdk <- numeric()
   if (K) {
@@ -117,16 +117,15 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRU
     M <- cbind(M, sweep(X, 2, sdk, "/"))
   }
   cs <- cmdstan_setup("psborrow2")
-  covs <- if (K) psborrow2::add_covariates(pf$covariates, psborrow2::prior_normal(0, r6(m / s))) else NULL
-  bp <- pr$baseline_prior; tp <- pr$trt_prior; tau <- pr$tau_prior
+  covs <- if (K) psborrow2::add_covariates(pf$covariates, psborrow2::prior_normal(0, sp$slope_sd)) else NULL
   outcome <- if (cont) {
-    psborrow2::outcome_cont_normal("y", baseline_prior = psborrow2::prior_normal(r6(bp$mean / s), r6(bp$sd / s)),
-                                   std_dev_prior = psborrow2::prior_half_cauchy(r6(pr$sd_prior$location / s), r6(pr$sd_prior$scale / s)))
-  } else psborrow2::outcome_bin_logistic("y", baseline_prior = psborrow2::prior_normal(bp$mean, bp$sd))
+    psborrow2::outcome_cont_normal("y", baseline_prior = psborrow2::prior_normal(sp$baseline[1], sp$baseline[2]),
+                                   std_dev_prior = psborrow2::prior_half_cauchy(sp$sd[1], sp$sd[2]))
+  } else psborrow2::outcome_bin_logistic("y", baseline_prior = psborrow2::prior_normal(sp$baseline[1], sp$baseline[2]))
   an <- cmdstan_cached(cs, psborrow2::create_analysis_obj(
     data_matrix = M, outcome = outcome,
-    borrowing = psborrow2::borrowing_hierarchical_commensurate("ext", tau_prior = psborrow2::prior_gamma(tau$shape, r6(tau$rate / s^2))),
-    treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(r6(tp$mean / s), r6(tp$sd / s))),
+    borrowing = psborrow2::borrowing_hierarchical_commensurate("ext", tau_prior = psborrow2::prior_gamma(sp$tau[1], sp$tau[2])),
+    treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(sp$trt[1], sp$trt[2])),
     covariates = covs, quiet = TRUE))
   mc <- pr$mcmc
   chains <- as.integer(mc$chains %||% 4); iter <- as.integer(mc$iter %||% 3000); warmup <- as.integer(mc$warmup %||% 1000)
@@ -147,8 +146,25 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRU
     dr[["tau"]] <- dr[["tau"]] / s^2
   }
   diag <- c(cmdstan_fit_diagnostics(fit, vars), list(cmdstan_version = cs$version),
-            if (cont) list(fitted_outcome_unit = if (s != 1) "y / sigma_ref (priors rescaled, 6 significant digits; draws scaled back)" else "outcome units"))
+            if (cont) list(fitted_outcome_unit = if (s != 1) "y / sigma_ref (priors rescaled and rounded relative to their own scale; draws scaled back)" else "outcome units"))
   list(draws = dr, frame = pf, covariate_sd = sdk, slope_prior_sd = m, n_historical = n_hist, diag = diag)
+}
+
+# The prior numbers psborrow2 writes into the Stan code, for a fit in units of s (s = 1: the numbers as given). With
+# s != 1 each prior is rescaled (tau's rate by s^2) and rounded relative to its own scale, so that datasets whose priors
+# are the same multiples of sigma_ref give identical code even after a plan has rounded them (plans.py writes
+# 100 sigma_ref to 6 significant digits): sds, scales and the tau rate to 4 significant digits (a relative change below
+# 5e-4), means and the half-Cauchy location to a multiple of 1e-4 of the matching sd or scale. m: the slope prior sd
+# per covariate sd in outcome units. Returns c(mean, sd) / c(shape, rate) / c(location, scale) pairs and slope_sd.
+commensurate_std_priors <- function(pr, s, m) {
+  bp <- pr$baseline_prior; tp <- pr$trt_prior; tau <- pr$tau_prior; sdp <- pr$sd_prior
+  if (s == 1) return(list(baseline = c(bp$mean, bp$sd), trt = c(tp$mean, tp$sd), tau = c(tau$shape, tau$rate),
+                          sd = if (!is.null(sdp)) c(sdp$location, sdp$scale), slope_sd = m))
+  sd4 <- function(x) signif(x, 4)
+  on_grid <- function(x, unit) signif(round(x / (1e-4 * unit)) * (1e-4 * unit), 12)   # signif: no binary noise in the code
+  b_sd <- sd4(bp$sd / s); t_sd <- sd4(tp$sd / s); c_sc <- sd4(sdp$scale / s)
+  list(baseline = c(on_grid(bp$mean / s, b_sd), b_sd), trt = c(on_grid(tp$mean / s, t_sd), t_sd),
+       tau = c(tau$shape, sd4(tau$rate / s^2)), sd = c(on_grid(sdp$location / s, c_sc), c_sc), slope_sd = sd4(m / s))
 }
 
 # Estimates, decision probabilities and the borrowing block from a commensurate_psborrow2_fit() result. Slopes are turned

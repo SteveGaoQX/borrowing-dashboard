@@ -583,7 +583,8 @@ methods:
       N(0, (100 sigma_ref)^2) (continuous); slope of covariate k ~ N(0, (covariate_prior_scale / sd_k)^2) per unit, sd_k its
       sd over the records used (covariate_prior_scale 10 on the log-odds scale, or 100 sigma_ref for a continuous outcome);
       outcome sd ~ half-Cauchy(sigma_ref, 5 sigma_ref) as psborrow2 writes it, a Cauchy density restricted to sd > 0.
-      Continuous fits run on y / sigma_ref with every prior rescaled (numbers rounded to 6 significant digits) and the
+      Continuous fits run on y / sigma_ref with every prior rescaled (sds, scales and the tau rate rounded to 4 significant
+      digits, means and the sd prior's location to 1e-4 of the matching sd or scale) and the
       draws scaled back, so the default priors are fixed numbers and one compiled program serves datasets with different
       sds when the baseline prior is also proportional to sigma_ref.
       Reference engines for tests and benchmarks only, without covariates: rstan (binary, our Stan program on the counts) and

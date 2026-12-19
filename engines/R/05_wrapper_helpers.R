@@ -155,24 +155,44 @@ cmdstan_cached <- function(cs, expr, wait = 3600) {
 
 # An interprocess lock: a directory (mkdir is atomic) with a file `owner` naming the holder's host, process id and a
 # random token. A waiting process removes the lock only when its owner is gone: same host and that process no longer
-# alive, or the lock older than `very_old` seconds (a holder on another host, or an owner file never written). A slow
-# compile therefore keeps the lock however long it takes. Release removes the lock only if the owner file still carries
-# our token, so we never delete a lock another process has taken since.
+# alive, or the lock older than `very_old` seconds (a holder on another host). A slow compile therefore keeps the lock
+# however long it takes. Removing a stale lock is serialised by a second mkdir lock, `<lock>.reap`: only its holder
+# checks staleness again and removes the lock, so two waiters can never both remove the same dead owner's lock (the
+# second would delete the first one's new lock). If the owner file cannot be written, the directory is removed and
+# the error raised, so no ownerless lock is left behind. Release removes the lock only if the owner file still
+# carries our token, so we never delete a lock another process has taken since.
 compile_lock_acquire <- function(lock, wait = 3600, very_old = 7200, poll = 0.25) {
   host <- Sys.info()[["nodename"]]; pid <- Sys.getpid()
   token <- paste(host, pid, format(Sys.time(), "%Y%m%d%H%M%OS6"), sample.int(.Machine$integer.max, 1), sep = "|")
   t0 <- Sys.time()
   repeat {
     if (dir.create(lock, showWarnings = FALSE)) {
-      writeLines(token, file.path(lock, "owner"))
+      tryCatch(compile_lock_write_owner(lock, token), error = function(e) { unlink(lock, recursive = TRUE); stop(e) })
       return(list(lock = lock, token = token))
     }
-    if (compile_lock_stale(lock, very_old)) { unlink(lock, recursive = TRUE); next }
+    if (compile_lock_stale(lock, very_old) && compile_lock_reap(lock, very_old)) next
     if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > wait)
       stop(sprintf("waited %d s for the CmdStan compile lock %s, held by %s (remove it if that process is not compiling)",
                    as.integer(wait), lock, paste(compile_lock_owner(lock), collapse = " ")), call. = FALSE)
     Sys.sleep(poll)
   }
+}
+
+compile_lock_write_owner <- function(lock, token) writeLines(token, file.path(lock, "owner"))
+
+# Remove `lock` if it is (still) stale, holding `<lock>.reap` while checking and removing. TRUE if this call removed it.
+# A `.reap` directory older than `reap_stale` seconds was left by a killed process and is removed (the next call reaps).
+compile_lock_reap <- function(lock, very_old = 7200, reap_stale = 60) {
+  reap <- paste0(lock, ".reap")
+  if (!dir.create(reap, showWarnings = FALSE)) {
+    age <- as.numeric(difftime(Sys.time(), file.mtime(reap), units = "secs"))
+    if (is.finite(age) && age > reap_stale) unlink(reap, recursive = TRUE)
+    return(FALSE)
+  }
+  on.exit(unlink(reap, recursive = TRUE), add = TRUE)
+  if (!compile_lock_stale(lock, very_old)) return(FALSE)
+  unlink(lock, recursive = TRUE)
+  TRUE
 }
 
 compile_lock_owner <- function(lock) {

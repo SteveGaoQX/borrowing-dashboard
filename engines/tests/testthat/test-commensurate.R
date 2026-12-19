@@ -110,6 +110,28 @@ test_that("compile lock: held by its owner however long; taken over only from a 
   expect_false(dir.exists(lock))
 })
 
+test_that("compile lock: a stale lock is removed under the .reap lock only; an owner file that cannot be written leaves no lock", {
+  lock <- file.path(tempfile("lk"), ".compile.lock"); dir.create(dirname(lock)); reap <- paste0(lock, ".reap")
+  dead <- function() { dir.create(lock, showWarnings = FALSE); writeLines(paste(Sys.info()[["nodename"]], 999999L, "x", sep = "|"), file.path(lock, "owner")) }
+  dead()
+  dir.create(reap)                                                           # another waiter is reaping
+  expect_false(compile_lock_reap(lock)); expect_true(dir.exists(lock))       # so this one leaves the lock alone
+  Sys.setFileTime(reap, Sys.time() - 120)                                    # a .reap left by a killed process
+  expect_false(compile_lock_reap(lock)); expect_false(dir.exists(reap)); expect_true(dir.exists(lock))
+  expect_true(compile_lock_reap(lock)); expect_false(dir.exists(lock)); expect_false(dir.exists(reap))
+  # the race: waiter B judged the dead owner stale, but waiter A has reaped it and taken the lock meanwhile
+  dead(); expect_true(compile_lock_stale(lock))                              # B's judgement
+  expect_true(compile_lock_reap(lock)); lkA <- compile_lock_acquire(lock)    # A reaps and takes the lock
+  expect_false(compile_lock_reap(lock)); expect_equal(compile_lock_owner(lock), lkA$token)   # B re-checks under .reap: not stale
+  compile_lock_release(lkA)
+  # the owner file cannot be written: the directory is removed and the error raised
+  env <- environment(compile_lock_acquire); keep <- get("compile_lock_write_owner", env)
+  assign("compile_lock_write_owner", function(lock, token) stop("No space left on device"), envir = env)
+  on.exit(assign("compile_lock_write_owner", keep, envir = env), add = TRUE)
+  expect_error(compile_lock_acquire(lock), "No space left on device")
+  expect_false(dir.exists(lock))
+})
+
 test_that("participant-level records give the covariates; records that cannot be used fall back with a warning", {
   ds <- pl_binary()
   pf <- patient_frame(ds)
