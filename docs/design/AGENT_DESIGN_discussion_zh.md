@@ -246,7 +246,7 @@ CHECKLIST 中 `simulation_validation_status = validated` 的行有四个：
           "robust_weight": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.2, "description": "weight of the vague component; 0 = plain MAP"},
           "robust_mean": {"type": "number", "const": 0.5, "default": 0.5, "description": "centre m of the vague (robust) component, built by RBesT robustify(): Beta(2m, 2(1-m)). Fixed at 0.5 for the binary endpoint, which gives the uniform Beta(1, 1): every other centre gives a Beta parameter below 1, where the ELIR ESS that every result reports is undefined (Steve, 2026-10-25; to be reopened with a continuous endpoint). Unused when robust_weight = 0"},
           "beta_prior_sd": {"type": "number", "exclusiveMinimum": 0, "default": 2, "description": "SD of the normal prior N(0, sd^2) on the MAP intercept mu, the mean control rate on the logit scale (RBesT gMAP beta.prior); 2 is the RBesT default for binary data, about one patient's information at p = 0.5; matters with few historical studies or rare events"},
-          "n_components": {"type": "integer", "minimum": 1, "maximum": 4, "default": 3, "description": "maximum number of Beta components in the mixture approximation of the MAP prior: RBesT automixfit fits 1..n_components components and keeps the lowest AIC (penalty k = 6, favours fewer components); the number used is reported as conflict_diagnostics.n_mixture_components_map"},
+          "n_components": {"type": "integer", "minimum": 1, "maximum": 4, "default": 4, "description": "maximum number of Beta components in the mixture approximation of the MAP prior: RBesT automixfit fits 1..n_components components and keeps the lowest AIC (penalty k = 6, favours fewer components); the number used is reported as conflict_diagnostics.n_mixture_components_map"},
           "mcmc": {"type": "object", "properties": {"chains": {"type": "integer", "default": 4}, "iter": {"type": "integer", "default": 6000},
                                                     "warmup": {"type": "integer", "default": 2000}}}
         }
@@ -265,7 +265,7 @@ CHECKLIST 中 `simulation_validation_status = validated` 的行有四个：
 ```json
 {
   "tool": {"name": "rmap_binary", "version": "0.1", "method_id": "RMAP", "method_version": "1.1", "endpoint": "binary", "register_version": "0.1.0"},
-  "params_resolved": {"tau_prior": {"dist": "HalfNormal", "scale": 1}, "robust_weight": 0.2, "robust_mean": 0.5, "beta_prior_sd": 2, "n_components": 3},
+  "params_resolved": {"tau_prior": {"dist": "HalfNormal", "scale": 1}, "robust_weight": 0.2, "robust_mean": 0.5, "beta_prior_sd": 2, "n_components": 4},
   "param_sources": {"tau_prior": "register_default", "robust_weight": "register_default", "robust_mean": "register_default", "beta_prior_sd": "register_default", "n_components": "register_default"},
   "dataset_warnings": ["no participant-level data: covariate-aware routes (PSCL) unavailable"],
   "run_dir": "runs/<run_id>",

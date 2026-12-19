@@ -29,7 +29,7 @@ fit_map_mixture_uncached <- function(hc, params, execution) {
   # between about 20% and 80%); HalfNormal(0.5) until register RMAP 1.3 (2026-12-18). Also the fallback of SAM with
   # informative_prior = map, whose plans give tau_prior explicitly.
   tau <- params$tau_prior %||% list(dist = "HalfNormal", scale = 1)
-  Nc <- as.integer(params$n_components %||% 3)
+  Nc <- as.integer(params$n_components %||% 4)   # at most 4 components, RBesT automixfit's default Nc = 1:4 (RMAP 1.4; 3 before)
   mc <- params$mcmc %||% list()
   hist_df <- data.frame(study = factor(hc$id), r = hc$x, n = hc$n)
   set.seed(execution$seed)

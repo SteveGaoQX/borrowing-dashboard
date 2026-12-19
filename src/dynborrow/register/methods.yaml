@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-18"
 changelog:
+  - "2026-12-18: RMAP 1.3 -> 1.4: n_components default 4 (was 3) on both endpoints, RBesT automixfit's own default Nc = 1:4; the maximum stays 4 and the parameter text names the source. AIC still picks 1..4, so the number used is reported as before"
   - "2026-12-18: RMAP 1.2 -> 1.3: the binary tau_prior default is HalfNormal(1) (was 0.5), as in Schmidli et al. (2014) and the RBesT binary vignette; the parameter guide marks tau_prior as the most important setting and gives how much each scale borrows from existing runs. Plans that state tau_prior are unchanged; the planning prompt (planning-v0.13) and the code starting draft (plans.py) use 1"
   - "2026-12-18: PSCL 1.1 -> 1.2: strata and trimming on the PS of all current participants (psrwe stra_ctl_only = FALSE, as in Chen et al. 2020; the overlap r_s is still from controls only, fixed by psrwe); allocation inverse_distance removed (only distance). Results and replays of earlier PSCL records (1.0, 1.1) were made with control-only strata and are not reproduced by 1.2; the OC and calibration evidence below predates the change (Steve's decisions on the PSCL method card, 2026-12-18)"
   - "2026-11-30: A3a EB_PP continuous closed-form engine, one history, known SEs and flat control initial prior; 81-point evidence in codebase/methods/A3a_eb_pp/runs/continuous_closed_form. Global status remains validation_pending for maintainer review."
@@ -242,7 +243,7 @@ methods:
     name: Meta-analytic-predictive (MAP) prior, optionally robustified
     family: hierarchical
     review_row: A5
-    version: "1.3"
+    version: "1.4"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -268,7 +269,7 @@ methods:
       robust_n: "Information of the vague component in patients (continuous endpoint); 1 = unit information. A larger value makes the vague component itself informative."
       beta_prior_sd: "SD of the prior on the MAP intercept, the mean control response across studies (logit scale). It changes little with several historical studies and matters with one or two studies or rare events."
       beta_prior: "Prior on the MAP intercept, the mean control response across studies (outcome units). It changes little with several historical studies and matters with one or two."
-      n_components: "Largest number of mixture components used to approximate the MAP prior (AIC picks the number). An approximation setting, not a borrowing parameter."
+      n_components: "Largest number of mixture components used to approximate the MAP prior (AIC picks the number); default and maximum 4, RBesT automixfit's own default. An approximation setting, not a borrowing parameter."
     data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: false}
     params_schema:
       type: object
@@ -278,7 +279,7 @@ methods:
         robust_weight: {type: number, minimum: 0, maximum: 1, default: 0.2, description: "weight of the vague component; 0 = plain MAP"}
         robust_mean: {type: number, const: 0.5, default: 0.5, description: "centre m of the vague (robust) component, built by RBesT robustify(): Beta(2m, 2(1-m)). Fixed at 0.5 for the binary endpoint, which gives the uniform Beta(1, 1): every other centre gives a Beta parameter below 1, where the ELIR ESS that every result reports is undefined (Steve, 2026-10-25). The continuous endpoint has its own, free robust_mean (params_schema_by_endpoint.continuous). Unused when robust_weight = 0"}
         beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "SD of the normal prior N(0, sd^2) on the MAP intercept mu, the mean control rate on the logit scale (RBesT gMAP beta.prior); 2 is the RBesT default for binary data, about one patient's information at p = 0.5; matters with few historical studies or rare events"}
-        n_components: {type: integer, minimum: 1, maximum: 4, default: 3, description: "maximum number of Beta components in the mixture approximation of the MAP prior: RBesT automixfit fits 1..n_components components and keeps the lowest AIC (penalty k = 6, favours fewer components); the number used is reported as conflict_diagnostics.n_mixture_components_map"}
+        n_components: {type: integer, minimum: 1, maximum: 4, default: 4, description: "maximum number of Beta components in the mixture approximation of the MAP prior (at most 4: RBesT automixfit's own default, Nc = 1..4 (R/automixfit.R)): RBesT automixfit fits 1..n_components components and keeps the lowest AIC (penalty k = 6, favours fewer components); the number used is reported as conflict_diagnostics.n_mixture_components_map"}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
     params_schema_by_endpoint:
       continuous:
@@ -290,7 +291,7 @@ methods:
           robust_mean: {type: number, description: "centre of the robust component N(robust_mean, sigma_h^2 / robust_n); default the MAP prior mean (RBesT robustify default). The RBesT article recommends choosing it explicitly (it uses -50 for the Crohn data). Unused when robust_weight = 0"}
           robust_n: {type: number, exclusiveMinimum: 0, default: 1, description: "information of the robust component in patients with SD sigma_h; 1 = unit-information prior (RBesT default)"}
           beta_prior: {type: object, additionalProperties: false, properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "normal prior on the MAP intercept mu, the mean control outcome (RBesT gMAP beta.prior); default N(0, (100 sigma_h)^2), effectively flat; the RBesT article uses the unit-information N(0, sigma^2)"}
-          n_components: {type: integer, minimum: 1, maximum: 4, default: 3, description: "maximum number of normal components in the mixture approximation of the MAP prior (RBesT automixfit, lowest AIC)"}
+          n_components: {type: integer, minimum: 1, maximum: 4, default: 4, description: "maximum number of normal components in the mixture approximation of the MAP prior (RBesT automixfit, lowest AIC; at most 4: RBesT automixfit's own default, Nc = 1..4 (R/automixfit.R))"}
           mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
     engines:
       - {name: RBesT, package: RBesT, function: "gMAP -> automixfit -> robustify -> postmix", note: "primary; continuous: gMAP(family = gaussian), engine_rmap_rbest_normal"}

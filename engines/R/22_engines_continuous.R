@@ -57,7 +57,7 @@ fit_map_mixture_normal_uncached <- function(hn, params, execution) {
   bp <- params$beta_prior %||% list()
   bp_mean <- bp$mean %||% 0
   bp_sd <- bp$sd %||% (100 * sigma_h)
-  Nc <- as.integer(params$n_components %||% 3)
+  Nc <- as.integer(params$n_components %||% 4)   # at most 4 components, RBesT automixfit's default Nc = 1:4 (RMAP 1.4; 3 before)
   mc <- params$mcmc %||% list()
   hist_df <- data.frame(study = factor(hn$id, levels = hn$id), y = hn$mean, y_se = hn$se, n = hn$n)
   set.seed(execution$seed)

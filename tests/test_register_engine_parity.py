@@ -142,7 +142,7 @@ def test_ps_sam_register_parameters_equal_engine_reads():
 def test_continuous_robust_mean_is_free_and_binary_names_are_refused():
     reg = MethodRegister()
     assert reg.validate_params("RMAP", {"robust_mean": -50}, "continuous")["robust_mean"] == -50
-    assert reg.validate_params("RMAP", {}, "continuous") == {"robust_weight": 0.2, "robust_n": 1, "n_components": 3}
+    assert reg.validate_params("RMAP", {}, "continuous") == {"robust_weight": 0.2, "robust_n": 1, "n_components": 4}
     for bad in ({"beta_prior_sd": 2}, {"robust_n": 0}, {"tau_prior": {"dist": "HalfNormal", "scale": 0}}):
         with pytest.raises(ParamError):
             reg.validate_params("RMAP", bad, "continuous")
