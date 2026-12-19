@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-18"
 changelog:
+  - "2026-12-18: SURV_EXNEX 1.0 -> 2.0: one model for the estimates, the paper's proportional-hazards model (RN2020 eq. (12); the authors' MAPSURV code): RMST, survival and the log HR of both arms come from one EXNEX fit with treatment hazard = current control hazard x exp(log_hr). The treatment arm's separate conjugate Gamma hazards are gone (Steve 2026-12-18: keep the paper's PH model). The borrowed-events comparison stays on the control data alone. A saved 1.0 analysis is refused"
   - "2026-12-18: RMAP 1.4 -> 1.5: a binary tau_prior must give its scale (the engine got an empty scale before); the binary engine refuses a robust_weight outside [0, 1] when called directly; method text corrected (robustify, not mixcombine; plain MAP only approximately equals the hierarchical model; the vague centre matters whenever the robust weight is above 0; continuous validation tolerances as tested). Prefit MAP check reports read the tau median again"
   - "2026-12-18: RMAP 1.3 -> 1.4: n_components default 4 (was 3) on both endpoints, RBesT automixfit's own default Nc = 1:4; the maximum stays 4 and the parameter text names the source. AIC still picks 1..4, so the number used is reported as before"
   - "2026-12-18: RMAP 1.2 -> 1.3: the binary tau_prior default is HalfNormal(1) (was 0.5), as in Schmidli et al. (2014) and the RBesT binary vignette; the parameter guide marks tau_prior as the most important setting and gives how much each scale borrows from existing runs. Plans that state tau_prior are unchanged; the planning prompt (planning-v0.13) and the code starting draft (plans.py) use 1"
@@ -773,7 +774,7 @@ methods:
     name: Survival EXNEX (interval-specific exchangeability, piecewise exponential)
     family: hierarchical
     review_row: A7
-    version: "1.0"
+    version: "2.0"
     status: ready
     endpoints: [survival]
     references:
@@ -790,9 +791,11 @@ methods:
       (one weight for the whole curve): Steve kept only the per-interval version (2026-10-27). ex_probability = 1 is the
       exchangeable MAP / MAC analysis (checklist A5 survival). Jiayue's survborrowpaper 0.1.1 JAGS core, vendored
       (engines/R/26_survborrowpaper_core.R); one set of hyperpriors serves the MAP prior derivation (ENE, default NEX
-      centres), the analysis and the stratified current-only reference. The treatment arm has its own conjugate Gamma
-      hazards for the RMST and survival estimands; the log HR comes from the same EXNEX model with the treatment arm under
-      proportional hazards (treatment hazard = control hazard x exp(log_hr)).
+      centres), the analysis and the stratified current-only reference. The treatment arm follows the paper's
+      proportional-hazards model (RN2020 eq. (12)): treatment hazard = current control hazard x exp(log_hr) in every
+      interval, log_hr ~ the estimand's log_hr_prior. RMST, survival and the log HR of both arms come from this one fit.
+      The posterior ENE and borrowed events are computed from the EXNEX fit of the current control data alone, since under
+      PH the treatment arm also informs the control hazards, which is not borrowing.
     weight_definition: exnex_prior_ex_probability (mean over intervals of the prespecified ex_probability); the posterior exchangeability probability of each interval is reported separately in conflict_diagnostics
     ess_definition: elir_events (prior ENE, RN2020 Sec. 2.3; per interval ELIR with sigma = 1 of ex_probability MAP_k + (1 - ex_probability) NEX_k, summed); the comparison block adds the posterior ENE and the borrowed events (posterior ENE minus the stratified current-only fit's)
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
@@ -846,11 +849,11 @@ methods:
             iter: {type: integer, minimum: 1}
             thin: {type: integer, minimum: 1, default: 1}
     engines:
-      - {name: survborrowpaper, package: rjags, function: "fit_survival_borrowing (survborrowpaper 0.1.1 core): MAP_PRIOR, EXNEX, STRAT (+ EXNEX with the treatment arm for log_hr)", site: local_if_jags, note: "JAGS; runs locally where JAGS and rjags are installed (set DYNBORROW_LOCAL_JAGS=1: Rockfish), otherwise on Rockfish"}
+      - {name: survborrowpaper, package: rjags, function: "fit_survival_borrowing (survborrowpaper 0.1.1 core): MAP_PRIOR, EXNEX with the treatment arm under PH (the estimates), EXNEX and STRAT (the borrowed events)", site: local_if_jags, note: "JAGS; runs locally where JAGS and rjags are installed (set DYNBORROW_LOCAL_JAGS=1: Rockfish), otherwise on Rockfish"}
     assumptions:
       - piecewise-constant hazards on the dataset's time breaks; independent censoring
       - historical studies exchangeable with each other in every interval; the time structure links neighbouring intervals
-      - the treatment arm's own hazards for RMST; proportional hazards only in the working model of log_hr
+      - proportional hazards between the current treatment arm and the current control in every interval (RN2020 eq. (12)), behind RMST, survival and log HR alike; the treatment arm uses the estimand's log_hr_prior, not the Gamma treatment_prior, also when log_hr is not requested
     validation_evidence:
       - "RN2020 Fiocco data (9 historical studies + target, 12 intervals, Table 1) through the engine with the paper's analysis settings (2026-10-27, Rockfish): yearly survival medians EX 0.725 / 0.503 / 0.426 / 0.407 and EXNEX 0.743 / 0.528 / 0.447 / 0.425 (journal Table 2: 0.72 / 0.50 / 0.43 / 0.41 and 0.74 / 0.53 / 0.45 / 0.44; tests: within 0.012 of the review's long-chain values and 0.02 of the journal's), median survival EX 2.02 and EXNEX 2.51 (journal 2.01, 2.51), posterior ENE EX / EXNEX 101.6 / 78.6 (review 100.0 / 79.1, paper 96 / 76), robust prior ENE 27.8 (review 28.1); the MAP prior with the paper's MAP-derivation hyperpriors has ENE 58.6 with the review's chain length (paper 58, review 58.8), but moves by 2-3 events between chains of 24,000-40,000 draws (test-survival-exnex.R, docs/design/SURVIVAL_ENDPOINT.md)"
       - "2026-10-27 review of survborrowpaper 0.1.1 (stat_ai/borrowing_review/survival_pwe_map_review_2026-10-27/): statistical core matches RN2020 and the authors' MAPSURV code; an independent Stan model agrees with the JAGS fits (172 quantities, max |z| 2.74); per-interval MAP prior means agree with RBesT gMAP; the Schmidli weight rule by hand agrees with the posterior exchangeability probabilities"

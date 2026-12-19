@@ -170,8 +170,8 @@ assemble_survival <- function(Lc, dataset, estimand, execution, rules, log_hr = 
          upper = unname(apply(S, 2, stats::quantile, 1 - (1 - level) / 2)))
   }
   list(estimates = est,
-       # from the draws (basis monte_carlo or mcmc, with the Monte Carlo SE). Treatment hazards drawn here are independent
-       # draws even when the control's are MCMC (SURV_EXNEX); log_hr draws from its quadrature are independent (inverse
+       # from the draws (basis monte_carlo or mcmc, with the Monte Carlo SE). Treatment hazards drawn here (when no
+       # treatment_hazards are passed) are independent draws even when the control's are MCMC; log_hr draws from its quadrature are independent (inverse
        # CDF), MCMC draws of it are labelled as its estimate is
        decision_probabilities = decision_probs(rules, draws, chains = chains,
                                                basis = c(list(default = basis, log_hr = if (is.null(log_hr$quantile)) log_hr$basis %||% "mcmc" else "monte_carlo"),

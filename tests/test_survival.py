@@ -248,9 +248,28 @@ def test_survival_views(survival_run):
         assert "surv_exnex" in views.weights_fig(rec.results).data[0].x
     fig = views.survival_curves_fig(rec.results)
     assert len(fig.data) >= len(rec.results) + 1
+    names = [d.name for d in fig.data]
+    if HAS_JAGS:   # SURV_EXNEX's treatment arm is its own PH curve, not the shared one
+        assert "treatment · surv_exnex (proportional hazards)" in names and "treatment (shared)" in names
+    else:
+        assert "treatment (all methods)" in names
     views.forest_fig(rec.results, "rmst_difference", ds["provenance"]["truth"]["rmst_difference"])
     views.forest_fig(rec.results, "log_hr", ds["provenance"]["truth"]["log_hr"])
     assert "rmst_difference" in views.reproduce_r_script("runs/x", ["no_borrow"])
+
+
+def test_survival_curves_keep_a_saved_exnex_1_result_on_the_shared_treatment_arm():
+    curves = {"time": [0.0, 1.0], "control": {"median": [1.0, 0.8], "lower": [1.0, 0.7], "upper": [1.0, 0.9]},
+              "treatment": {"median": [1.0, 0.85], "lower": [1.0, 0.8], "upper": [1.0, 0.9]}}
+    base = {"status": "ok", "survival": {"curves": curves, "t_star": 1.0, "time_unit": "years"}}
+    old = dict(base, config_id="surv_exnex", method_id="SURV_EXNEX", method_version="1.0", borrowing={"conflict_diagnostics": {}})
+    new = dict(base, config_id="surv_exnex2", method_id="SURV_EXNEX", method_version="2.0",
+               borrowing={"conflict_diagnostics": {"model": "proportional hazards (RN2020 eq. (12)): ..."}})
+    assert not views.ph_treatment(old) and views.ph_treatment(new)
+    names = [d.name for d in views.survival_curves_fig([old]).data]
+    assert "treatment (all methods)" in names and not any("proportional hazards" in n for n in names)
+    names = [d.name for d in views.survival_curves_fig([old, new]).data]
+    assert "treatment (shared)" in names and "treatment · surv_exnex2 (proportional hazards)" in names
 
 
 def test_dashboard_offers_the_survival_example():
