@@ -192,6 +192,10 @@ def test_explanation_facts_carry_the_intercept_prior_robust_map_used():
     assert cd["intercept_prior_centre"] == "the patient-weighted mean of all historical patients"
     assert abs(facts["dataset"]["pooled_historical"]["mean"] - centre) > 0.05      # differs from the precision-weighted mean
     q = quotables(facts)["configurations/rmap/borrowing/conflict_diagnostics/intercept_prior_mean"]
-    assert q.kind == "outcome" and q.value == pytest.approx(centre)
+    assert q.value == pytest.approx(centre, abs=1e-3) and q.kind.startswith(("fix", "outcome"))
+    # a narrow prior far from zero keeps the digits its sd needs
+    narrow = dict(res[0], borrowing={"conflict_diagnostics": {"beta_prior": dict(bp, mean=1000.45, sd=0.02)}})
+    qn = quotables(results_facts(plan, [narrow], ds))["configurations/rmap/borrowing/conflict_diagnostics/intercept_prior_mean"]
+    assert "1000.45" in qn.text
     # binary results and results without the record are unchanged
     assert "intercept_prior_mean" not in results_facts(plan, [dict(res[0], borrowing={"conflict_diagnostics": {}})], ds)["configurations"][0]["borrowing"]["conflict_diagnostics"]

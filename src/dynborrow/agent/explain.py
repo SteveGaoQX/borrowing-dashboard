@@ -52,7 +52,7 @@ def _intercept_prior(cd: dict, endpoint: str) -> dict:
     bp = cd.get("beta_prior")
     if endpoint != "continuous" or not isinstance(bp, dict):
         return {}
-    out = {f"intercept_prior_{k}": bp[k] for k in ("mean", "sd") if isinstance(bp.get(k), (int, float)) and not isinstance(bp[k], bool)}
+    out = {f"intercept_prior_{k}": round_outcome(bp[k]) for k in ("mean", "sd") if isinstance(bp.get(k), (int, float)) and not isinstance(bp[k], bool)}
     centre = {"historical_mean": "the patient-weighted mean of all historical patients", "number": "set by the analyst"}.get(bp.get("mean_source"))
     if centre:
         out["intercept_prior_centre"] = centre
@@ -353,6 +353,10 @@ def quotables(facts: dict) -> dict[str, Quotable]:
                 arm = next((h for h in arm if str(h.get("study_id")) == key), {}) if isinstance(arm, list) else (arm or {}).get(key, {})
             sd = arm.get("sd") if isinstance(arm, dict) else None   # the pooled mean has no sd of its own: the smallest arm sd
             d = _outcome_decimals(abs(float(v)), sd if isinstance(sd, (int, float)) and sd > 0 else min(arm_sds, default=None))
+            kind = f"fix{d}" if d is not None else kind
+        elif kind == "outcome" and cfg and path[-1] == "intercept_prior_mean":   # the digits its own sd needs
+            sd = ((cfg.get("borrowing") or {}).get("conflict_diagnostics") or {}).get("intercept_prior_sd")
+            d = _outcome_decimals(abs(float(v)), sd if isinstance(sd, (int, float)) and sd > 0 else None)
             kind = f"fix{d}" if d is not None else kind
         tag, family = _tag(path, cfg, endpoint) if cfg else (None, None)
         text = format_number(v, kind) + (f" ({tag})" if tag else "")
