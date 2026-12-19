@@ -67,8 +67,8 @@ stub_fail <- function(data_rt, data_ec, method, selective = TRUE, ...) {
 f <- srec_bc_fit(rt, ec, srec_fun = stub_fail)
 stopifnot(is.na(f$est[["ACW"]]), f$est[["AIPW"]] == 1, f$est[["ACW.lasso"]] == 1, f$est[["ACW.final"]] == 1)
 ## a non-glm method warns
-w <- NULL; withCallingHandlers(srec_bc_boot(rt, ec, B = 3, method = "gbm", fit_fun = stub),
-                               warning = function(x) { w <<- conditionMessage(x); invokeRestart("muffleWarning") })
+w <- NULL; invisible(withCallingHandlers(srec_bc_boot(rt, ec, B = 3, method = "gbm", fit_fun = stub),
+                               warning = function(x) { w <<- conditionMessage(x); invokeRestart("muffleWarning") }))
 stopifnot(!is.null(w), grepl("deterministic", w))
 cat("part 1 (stub): ok\n")
 
