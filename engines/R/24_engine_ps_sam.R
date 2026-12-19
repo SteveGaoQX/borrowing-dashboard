@@ -65,7 +65,7 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   # with a zero shape, which rounding can make slightly negative (RBesT then refuses it); the engine takes its own
   # recomputation, the same numbers, and the paper's Beta(1, 1) is added below
   degenerate <- !cont && (all(yk == 0) || all(yk == 1))
-  if_prior <- if (degenerate) RBesT::mixbeta(c(1, pmax(recomputed, 0))) else withCallingHandlers(
+  if_prior <- if (degenerate) RBesT::mixbeta(c(1, pmax(recomputed, 0))) else withCallingHandlers(   # engine's own glm / Kish
     suppressMessages(ps_fun(formula = fml, data = d, outcome = "Y", study = "G", treat = "A", distance = "glm",
                             ps.method = "Weighting", trim = trim)),
     # the Weighting branch runs MatchIt's default 1:1 nearest-neighbour matching only to obtain the PS; a matching
@@ -98,9 +98,17 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   method_w <- if (odds == 1) "LRT" else "PPR"
   w <- unname(as.numeric(suppressMessages(SAMprior::SAM_weight(if.prior = if_prior, theta.h = theta_h, method.w = method_w, prior.odds = odds,
                                                                delta = delta, data = yc))))
-  # LRT statistic for the record (SAMprior's formulas: SAM_weight.normMix in summary form, SAM_weight.betaMix)
-  R <- if (cont) sam_normal_lrt(theta_h, delta, mean(yc), n, stats::sd(yc)) else
-    max(stats::dbinom(sum(yc), n, min(theta_h + delta, 0.99)), stats::dbinom(sum(yc), n, max(theta_h - delta, 0.01))) / stats::dbinom(sum(yc), n, theta_h)
+  # LRT statistic for the record (SAMprior's formulas: SAM_weight.normMix in summary form, SAM_weight.betaMix); binary on the
+  # log scale, because with theta_h near 0 or 1 and strongly conflicting current data all three binomial probabilities
+  # underflow to 0 and SAM_weight returns NaN: the weight is then taken from the log-scale ratio (it is ~0, no borrowing)
+  R <- if (cont) sam_normal_lrt(theta_h, delta, mean(yc), n, stats::sd(yc)) else {
+    lp <- function(p) stats::dbinom(sum(yc), n, p, log = TRUE)
+    exp(max(lp(min(theta_h + delta, 0.99)), lp(max(theta_h - delta, 0.01))) - lp(theta_h))
+  }
+  if (!is.finite(w) && !cont) {
+    w <- 1 / (1 + R / odds)
+    warns <- c(warns, sprintf("SAMprior's SAM_weight returned NaN (every binomial probability underflowed); the weight %.3g is from the log-scale likelihood ratio", w))
+  }
   nf_source <- if (!is.null(params$nf_prior)) "params nf_prior" else if (cont)
     "SAMprior's default unit-information prior N(theta_h, s*^2)" else "the plan's control_vague_prior"
   if (cont) {
@@ -130,6 +138,7 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   if (any(undefined))
     warns <- c(warns, sprintf("prior ESS (%s) not defined for this mixture and left out", paste(vapply(ess[undefined], `[[`, "", "definition"), collapse = ", ")))
   diag <- ps_sam_diagnostics(d, ps, kept, wr, nstar, trim, af, if_prior, cont)
+  if (degenerate) diag$table$ps_model <- sub("SAMprior PS_prior, MatchIt [^ ]+ distance 'glm'", "base-R glm, the model SAMprior's PS_prior fits; PS_prior.beta is skipped when the retained external outcomes are all equal", diag$table$ps_model)
   out$borrowing <- list(
     prior_ess = ess[!undefined],
     weight = list(value = w, definition = "sam_data_dependent_weight",
@@ -142,7 +151,8 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
     prior_description = sprintf("PS-SAM prior: %s mixed with %s, data-dependent weight %.4g", if_desc, nf_desc, w),
     control_prior_mixture = (if (cont) normal_components else mixture_components)(prior, "ps_informative", "vague", 1))
   out$warnings <- c(warns, diag$flags)
-  out$engine <- engine_meta("SAMprior", "SAMprior", sprintf("%s(Weighting) -> SAM_weight(%s) -> SAM_prior + RBesT::postmix", if (cont) "PS_prior.norm" else "PS_prior.beta", method_w))
+  out$engine <- engine_meta("SAMprior", "SAMprior", sprintf("%s -> SAM_weight(%s) -> SAM_prior + RBesT::postmix",
+    if (cont) "PS_prior.norm(Weighting)" else if (degenerate) "engine glm / trimming / Kish (PS_prior.beta skipped: retained external outcomes all equal) + Beta(1, 1)" else "PS_prior.beta(Weighting) + Beta(1, 1)", method_w))
   out
 }
 

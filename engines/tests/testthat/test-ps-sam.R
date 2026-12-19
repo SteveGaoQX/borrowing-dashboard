@@ -337,6 +337,20 @@ test_that("PS-SAM refuses aggregate data, a missing delta and bad trims; all-0 e
   ref1 <- recompute_ps_prior(all1)
   expect_equal(c(r1$borrowing$control_prior_mixture[[1]]$a, r1$borrowing$control_prior_mixture[[1]]$b), c(1 + ref1$nstar, 1), tolerance = 1e-10)
   expect_false(any(grepl("differs from the engine's", r1$warnings)))
+  # all-0 external controls and 1,200 current controls, 80% responders: every binomial probability in SAM_weight underflows
+  # (0 / 0, NaN); the weight comes from the log-scale likelihood ratio and is ~0 instead of the fit failing
+  big <- modified_dataset(none, function(df) {
+    cc <- which(df$source == "current" & df$arm == "control")
+    extra <- df[rep(cc, 19), ]; extra$id <- paste0(extra$id, "_r", seq_len(nrow(extra)))
+    df <- rbind(df, extra); cc <- which(df$source == "current" & df$arm == "control")
+    df$outcome[cc] <- rep_len(c(1L, 1L, 1L, 1L, 0L), length(cc)); df
+  }, function(d, df) {
+    y <- df$outcome[df$source == "current" & df$arm == "control"]; d$current$control$n <- length(y); d$current$control$x <- sum(y); d
+  })
+  rb <- run_configuration(ps_sam_env(list(delta = 0.15)), big)
+  expect_equal(rb$status, "ok", info = rb$error)
+  expect_lt(rb$borrowing$weight$value, 1e-12)
+  expect_true(any(grepl("SAM_weight returned NaN", rb$warnings)))
   off <- modified_dataset(ds, edit_dataset = function(d, df) { d$historical[[1]]$x <- d$historical[[1]]$x + 1; d })
   expect_match(run_configuration(ps_sam_env(list(delta = 0.2)), off)$error, "aggregate view")
   dc <- load_ds("synthetic_pscl_continuous_imbalanced_v1")

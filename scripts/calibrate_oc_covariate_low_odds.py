@@ -104,7 +104,8 @@ def collect(out_dir: Path, reps: int) -> None:
     new.to_csv(DEST / "oc_summary_low_odds.csv", index=False)
     both = pd.concat([old, new[new.method == "PS_SAM"]], ignore_index=True)
     cal = base._calibrate_module().calibrate(both, required_drifts=base.DRIFTS)
-    cal = cal[cal.method == "PS_SAM"].assign(ladder="delta x prior odds incl. 0.003-0.0001 (default trim and vague component)")
+    cal = cal[cal.method == "PS_SAM"].assign(ladder="delta x prior odds incl. 0.003-0.0001 (default trim, the plan's vague component)",
+                                             ps_sam_version=base.PS_SAM_VERSION)
     cal.to_csv(DEST / "calibration_ps_sam_odds_low.csv", index=False)
     # every new setting on the validation seeds: largest type I error over the drifts, power, paired gain over no_borrow
     dec, vrows, vcommits = {}, [], set()

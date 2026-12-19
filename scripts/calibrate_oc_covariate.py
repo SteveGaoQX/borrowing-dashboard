@@ -343,15 +343,15 @@ def gains_all_replicates(tab: pd.DataFrame) -> pd.DataFrame:
 
 def calibration_tables(tab: pd.DataFrame) -> dict:
     """Steve's criterion on every setting of each method; for PS_SAM also restricted to the register defaults other than
-    delta (trim [0.1, 0.9], the plan's vague component), and every setting under a cap of 0.10 (as `calibrate_oc.py --cap
+    delta (trim [0.1, 0.9], the plan's vague component, pinned), and every setting under a cap of 0.10 (as `calibrate_oc.py --cap
     0.1` for the summary-level methods); both labelled sensitivities, the second not validated on fresh seeds."""
     cal = _calibrate_module()
     tab = tab[tab.method != "FULL_POOL"]          # an anchor with nothing to tune; its rows stay in oc_summary.csv
     full = cal.calibrate(tab, required_drifts=DRIFTS).assign(ladder="all settings")
     dflt = tab[(tab.method != "PS_SAM") | (tab.config.str.endswith("_t10"))]
-    dflt = cal.calibrate(dflt[dflt.method.isin(["NO_BORROW", "PS_SAM"])], required_drifts=DRIFTS).assign(ladder="delta only (default trim and vague component)")
+    dflt = cal.calibrate(dflt[dflt.method.isin(["NO_BORROW", "PS_SAM"])], required_drifts=DRIFTS).assign(ladder="delta only (default trim, the plan's vague component)")
     odds = tab[(tab.method != "PS_SAM") | tab.config.str.fullmatch(r"ps_sam_d[0-9.]+sd_t10(_o[0-9.]+)?")]
-    odds = cal.calibrate(odds[odds.method.isin(["NO_BORROW", "PS_SAM"])], required_drifts=DRIFTS).assign(ladder="delta x prior odds (default trim and vague component)")
+    odds = cal.calibrate(odds[odds.method.isin(["NO_BORROW", "PS_SAM"])], required_drifts=DRIFTS).assign(ladder="delta x prior odds (default trim, the plan's vague component)")
     lrt = cal.calibrate(tab[~tab.config.str.contains(r"_o[0-9.]+$")], required_drifts=DRIFTS).assign(ladder="all settings without prior odds (as 2026-10-28)")
     cap10 = cal.calibrate(tab, cap=0.10, required_drifts=DRIFTS).assign(ladder="all settings, cap 0.10 (sensitivity, not validated)")
     return {"calibration.csv": full, "calibration_ps_sam_delta_only.csv": dflt[dflt.method == "PS_SAM"],
@@ -366,13 +366,21 @@ def calibration_tables(tab: pd.DataFrame) -> dict:
 VALIDATED_FILES = ("calibration.csv", "calibration_without_odds.csv", "calibration_ps_sam_delta_only.csv", "calibration_ps_sam_odds_default.csv")
 
 
+def read_calibration(name: str) -> pd.DataFrame:
+    """A calibration table made with the current PS_SAM; the committed tables predate PS_SAM 1.2 and must be rerun first."""
+    cal = pd.read_csv(DEST / name)
+    if "ps_sam_version" not in cal or set(cal.ps_sam_version.astype(str)) != {PS_SAM_VERSION}:
+        raise SystemExit(f"{name} was calibrated before PS_SAM {PS_SAM_VERSION}; rerun the calibration (run + collect) before validating")
+    return cal
+
+
 def chosen_settings(endpoint: str, name: str) -> list[dict]:
     """NO_BORROW, then the setting calibration.csv chose for PSCL and PS_SAM (or the least-inflated one when none met the
     cap), then the delta-only PS_SAM choice if it differs; full configuration dicts from the ladders."""
     ladder = {x["config_id"]: x for fam in ALL_FAMILIES for x in configurations(endpoint, name, fam)}
     hist = f"{endpoint}_{name}"; out = [ladder["no_borrow"]]
     for f in VALIDATED_FILES:
-        cal = pd.read_csv(DEST / f)
+        cal = read_calibration(f)
         for cid in cal[(cal.history == hist) & cal.method.isin(["PSCL", "PS_SAM"])].config:
             if all(x["config_id"] != cid for x in out):
                 out.append(ladder[cid])
@@ -428,7 +436,7 @@ def collect_validation(out_dir: Path, reps: int) -> pd.DataFrame:
         diff = dec[(ep, name, r.hist_shift_sd, r.effect_sd, r.config)] - dec[(ep, name, r.hist_shift_sd, r.effect_sd, "no_borrow")]
         tab.loc[i, "rejection_diff_vs_reference"] = diff.mean(); tab.loc[i, "rejection_diff_mc_se"] = diff.std(ddof=1) / math.sqrt(len(diff))
     main_commit = sorted(set(pd.read_csv(DEST / "oc_summary.csv").code_commit))
-    cal = pd.concat([pd.read_csv(DEST / f) for f in VALIDATED_FILES])
+    cal = pd.concat([read_calibration(f) for f in VALIDATED_FILES])
     out = []
     for (hist, cfg), g in tab.groupby(["history", "config"], sort=False):
         null = g[g.effect_sd == 0]; pw = g[g.effect_sd > 0].iloc[0]
@@ -476,7 +484,7 @@ if __name__ == "__main__":
         DEST.mkdir(parents=True, exist_ok=True)
         tab.to_csv(DEST / "oc_summary.csv", index=False)
         for name, cal in calibration_tables(tab).items():
-            cal.to_csv(DEST / name, index=False)
+            cal.assign(ps_sam_version=PS_SAM_VERSION).to_csv(DEST / name, index=False)
         print(f"wrote {DEST.relative_to(REPO_ROOT)}: oc_summary.csv ({len(tab)} rows, {int(tab.failed.sum())} failed fits), calibration.csv")
         pd.set_option("display.width", 220)
         for name in ("calibration.csv", "calibration_ps_sam_delta_only.csv", "calibration_ps_sam_odds_default.csv"):
