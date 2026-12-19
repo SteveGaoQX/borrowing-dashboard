@@ -90,9 +90,13 @@ def spec_for(c: dict, reps: int) -> dict:
         flat = {"dist": "normal", "mean": 0, "sd": float(f"{100 * sigma:.6g}")}
         truth = {"true_effect": t["mean_difference"], "true_control": t["mean_control"], "external_control": t["historical_mean"][0], "sigma": sigma}
         estimand = {"quantities": ["mean_control", "mean_treatment", "mean_difference"], "treatment_prior": dict(flat), "control_vague_prior": dict(flat)}
-        ps = {cid: ({} if trim is None else {"trim": trim}) for cid, trim in TRIMS.items()}
+        # PS_SAM 1.2 requires delta and defaults to SAMprior's unit-information vague component. The recorded runs
+        # (examples/oc_demo_ps_sam, 1.0) used delta = 0.2 x each replicate's current-control sd and the plan's vague prior;
+        # these settings pin the vague prior and take 0.2 x the true marginal SD, so a rerun is close to, not equal to, them.
+        base = {"delta": float(f"{0.2 * sigma:.6g}"), "nf_prior": {"mean": 0, "sd": flat["sd"]}}
+        ps = {cid: (dict(base) if trim is None else {**base, "trim": trim}) for cid, trim in TRIMS.items()}
         # sensitivity: vague component N(0, (10 sigma)^2) instead of the plan's N(0, (100 sigma)^2); RWD_lang's N(0, 5^2) was 10 outcome SDs
-        ps["ps_sam_nf10"] = {"nf_prior": {"mean": 0, "sd": float(f"{10 * sigma:.6g}")}}
+        ps["ps_sam_nf10"] = {"delta": base["delta"], "nf_prior": {"mean": 0, "sd": float(f"{10 * sigma:.6g}")}}
     else:
         truth = {"true_effect": t["risk_difference"], "true_control": t["p_control"], "external_control": t["historical_p"][0], "sigma": None}
         estimand = {"quantities": ["p_control", "p_treatment", "risk_difference"], "treatment_prior": {"dist": "beta", "a": 1, "b": 1},

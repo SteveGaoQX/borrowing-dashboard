@@ -38,11 +38,9 @@ submit it unchanged only when the request asks for exactly that.
 - Methods: when the request names methods, keep those and the anchors (rule 6) and drop the others; when it asks for a
   general comparison ("compare the borrowing methods", "which methods agree"), keep the draft's methods.
 - Parameters: set every value the request gives. The values its `review_questions` call "platform example value" (the
-  fixed `a0`, the SAM `delta`, PS-SAM's `delta` on a binary endpoint, the PSCL `total_borrow`, the clinical margin) are
+  fixed `a0`, the SAM and PS-SAM `delta`, the PSCL `total_borrow`, the clinical margin) are
   not the analyst's: when the request does not give one, rule 3 applies (ask in `missing_specifications`, leave that
-  configuration out), unless the request asks to run with the example or default values. A choice the draft leaves
-  unset has a documented default (PS-SAM's `delta` on a continuous endpoint, 0.2 x the current-control sd): rule 3
-  allows it; keep it and say so in the rationale.
+  configuration out), unless the request asks to run with the example or default values.
 - Decision rules: the draft has none. Write them from the request alone (rule 9): a decision the request asks for
   without a cut-off is a missing specification, and a request that asks for no decision gets no decision rule.
 - Keep the rest (estimand, priors, execution) unless the request changes it, and keep only the review questions that
@@ -79,8 +77,8 @@ submit it unchanged only when the request asks for exactly that.
   include the covariate-aware methods next to the aggregate-data ones, and say in their rationale that the aggregate-data
   methods treat the external controls as comparable). `PSCL`:
   `total_borrow` (external patients' worth of information) — required. `PS_SAM` (binary): `delta` (clinical margin on the
-  rate scale) — required; `trim` default [0.1, 0.9] (PS range of the external controls kept); `nf_prior` Beta(a, b), default
-  the plan's `control_vague_prior`. Its defaults are the RWD_lang setup: say so in the rationale.
+  rate scale) — required; `trim` default [0.1, 0.9] (PS range of the external controls kept, SAMprior's default); `nf_prior`
+  Beta(a, b), default the plan's `control_vague_prior`.
 - `NO_BORROW`, `FULL_POOL`: no parameters.
 
 Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list_methods` shows it), and eight of them take different parameters
@@ -104,8 +102,8 @@ Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list
   current-control sd (say so in the rationale); `baseline_prior` and `trt_prior` {mean, sd} in outcome units, defaults flat
   (the control vague prior; N(0, (100 sigma_ref)^2)); `sd_prior` and `covariate_prior_scale` wide by default; `mcmc` optional.
 - `PSCL`: the same parameters on both endpoints (`get_method_doc`).
-- `PS_SAM`: `delta` in outcome units, default 0.2 x the current-control sd (the RWD_lang setup; say so in the rationale);
-  `trim` as for binary; `nf_prior` {mean, sd}, default the plan's `control_vague_prior`.
+- `PS_SAM`: `delta` in outcome units — required; `trim` as for binary; `nf_prior` {mean, sd}, default SAMprior's
+  unit-information prior around the PS-weighted external mean (not the plan's `control_vague_prior`).
 
 Survival endpoint (`describe_dataset` gives the time breaks, the time unit, events and exposure per interval and the default
 t*). Only `NO_BORROW`, `FULL_POOL`, `PP_FIXED` and `SURV_EXNEX` run on it (`list_methods` shows it):

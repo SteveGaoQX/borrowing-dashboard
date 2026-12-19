@@ -304,12 +304,13 @@ def test_a_grid_value_the_method_refuses_is_left_out_and_named():
     assert PlanningToolbox(ds, dataset_dir=d).validate_plan(none_left)["ok"]
 
 
-def test_no_grid_for_a_value_the_engine_derives_from_the_data():
-    """Continuous PS-SAM runs with delta = 0.2 current-control sd, set by the engine: nothing to scale at planning time."""
+def test_continuous_ps_sam_delta_is_the_clinical_margin_and_gets_a_grid():
+    """PS_SAM 1.2: continuous delta is required; the plan gives the clinical margin, which the grid scales."""
     ds, d = load("synthetic_pscl_continuous_imbalanced_v1")
     plan = comparison_plan(ds, dataset_dir=d, grids=True)
-    assert not any(g["base_config_id"] in ("ps_sam",) for g in plan["sensitivity"])
-    assert any(q.startswith("PS_SAM: no parameter grid") for q in plan["review_questions"])
+    m = plan["estimand"]["clinical_margin"]
+    assert next(g for g in plan["sensitivity"] if g["base_config_id"] == "ps_sam")["values"] == pytest.approx([0.5 * m, 1.5 * m])
+    assert not any(q.startswith("PS_SAM: no parameter grid") for q in plan["review_questions"])
     with_delta = comparison_plan(ds, dataset_dir=d, grids=True, overrides={"PS_SAM": {"delta": 2.0}})
     assert next(g for g in with_delta["sensitivity"] if g["base_config_id"] == "ps_sam")["values"] == [1.0, 3.0]
 
@@ -415,13 +416,13 @@ def test_the_explanation_describes_a_grid_result_with_the_value_it_ran_with(data
 
 
 # ------------------------------------------------------------------------------------------- review questions (2026-11-18)
-def test_an_unset_choice_names_the_documented_default_not_none():
-    """Continuous PS-SAM has no delta in the plan and no register default: the engine uses 0.2 x the current-control sd.
-    The question used to read "is set to None (platform example value)"."""
+def test_continuous_ps_sam_delta_is_an_example_value_never_none():
+    """PS_SAM 1.2: continuous PS-SAM takes the clinical margin as delta, shown as a platform example value like SAM's.
+    Before 1.2 the plan left it unset (the question once read "is set to None (platform example value)")."""
     ds, d = load("synthetic_pscl_continuous_imbalanced_v1")
     questions = comparison_plan(ds, dataset_dir=d)["review_questions"]
     ps_sam = [q for q in questions if q.startswith("PS_SAM: ")]
-    assert len(ps_sam) == 1 and "documented default" in ps_sam[0] and "0.2 x the current-control sd" in ps_sam[0]
+    assert len(ps_sam) == 1 and "is set to 3.295 (platform example value)" in ps_sam[0]
     assert not any("None" in q for q in questions)
     assert any(q.startswith("SAM: ") and "is set to 3.295 (platform example value)" in q for q in questions)   # a set value is still shown
     # a value the analyst gives is no question at all, as before

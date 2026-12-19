@@ -1,18 +1,23 @@
 # PS-integrated self-adapting mixture prior (PS-SAM; Zhao, Yang, Laird, Chen & Yuan 2025) via SAMprior, the authors'
 # package: PS_prior.beta / PS_prior.norm (ps.method = "Weighting") -> SAM_weight (LRT, or PPR with prior_odds) -> SAM_prior -> RBesT::postmix.
 # Participant-level records with covariates are required, as for PSCL; binary and continuous outcomes share the code.
-# Defaults are the setup Steve and Lang Lang ran on Rockfish (RWD_lang exp 26/27, R/experiment/26/parallel_comparison.R,
-# block "PS_SAM", lines 118-152; copy in codebase/own_projects/RWD_lang). codebase/methods/B4_ps_sam/HYPERPARAMS.md gives
-# each default with its source line, SAMprior's own default where it differs, and why:
+# The PS step follows the setup Steve and Lang Lang ran on Rockfish (RWD_lang exp 26/27, R/experiment/26/parallel_comparison.R,
+# block "PS_SAM", lines 118-152; copy in codebase/own_projects/RWD_lang), whose trim is also SAMprior's default; from
+# PS_SAM 1.2 the informative and vague priors and delta follow the paper and SAMprior instead of RWD_lang.
+# codebase/methods/B4_ps_sam/HYPERPARAMS.md gives each default with its source:
 #  - PS model: logistic regression (MatchIt distance "glm") of current-control membership G on every listed covariate,
 #    main effects, fitted on the current controls (G = 1) and all external controls (G = 0); the current treated rows are
 #    left out and every row gets treat = 0, as RWD_lang's data_hybrid. Several historical studies form one external group.
 #  - trim = [0.1, 0.9] on the PS: external controls outside are dropped; the rest get ATT odds weights e / (1 - e), which
 #    PS_prior rescales to sum to Kish's n* = (sum w)^2 / sum w^2.
-#  - SAM: LRT weight on the current-control records at theta_h = the mean of the PS prior; delta is required for a binary
-#    endpoint (RWD_lang is continuous only) and defaults to 0.2 x the current-control sd for a continuous one (RWD_lang:
-#    0.2 x sigma with sigma = 0.5, the simulation's residual SD); the vague component is the plan's control_vague_prior
-#    (RWD_lang: N(0, 5^2), the prior it also gave the treatment arm), so a SAM weight of 0 is exactly NO_BORROW.
+#  - informative prior (PS_SAM 1.2): binary Beta(1 + sum w*y, 1 + n* - sum w*y), the paper's initial Beta(a, b) with
+#    a = b = 1 (Zhao et al. 2025, section 2.2.2) added to PS_prior.beta's result, which has none; so retained external
+#    controls that are all responders or all non-responders still give a proper prior. Continuous N(ybar*, s*^2 / n*).
+#  - SAM: LRT weight on the current-control records at theta_h = the mean of the informative prior; delta is required on
+#    both endpoints (the paper and SAMprior give no default). The vague component: binary the plan's control_vague_prior
+#    (Beta(1, 1) in example plans, also SAMprior's default); continuous SAMprior's own default (PS_SAM 1.2), the
+#    unit-information N(theta_h, s*^2), so a SAM weight of 0 leaves about one external patient's worth in the prior and
+#    is not exactly NO_BORROW. nf_prior overrides either.
 # The engine recomputes the PS prior with glm / trimming / Kish for the diagnostics and warns if PS_prior disagrees.
 
 PS_SAM_THRESHOLDS <- list(abs_smd = 0.1, trimmed_fraction = 0.2)
@@ -52,10 +57,7 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
     if (!(v_star > 0)) stop("the retained external controls all have the same outcome: the PS-weighted variance is 0")
     recomputed <- c(m_star, sqrt(v_star / nstar))
   } else {
-    if (all(yk == 0) || all(yk == 1))
-      stop(sprintf("the %d retained external controls are all %s: SAMprior's PS_prior.beta adds no initial Beta prior, so its informative prior Beta(%.4g, %.4g) would be improper",
-                   sum(kept), if (all(yk == 0)) "non-responders" else "responders", sum(wc * yk), nstar - sum(wc * yk)))
-    recomputed <- c(sum(wc * yk), nstar - sum(wc * yk))
+    recomputed <- c(sum(wc * yk), nstar - sum(wc * yk))   # PS_prior.beta's Beta, before the paper's initial Beta(1, 1)
   }
   set.seed(execution$seed)
   ps_fun <- if (cont) SAMprior::PS_prior.norm else SAMprior::PS_prior.beta
@@ -71,18 +73,21 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   if (cont) gap <- max(gap, abs(RBesT::sigma(if_prior) - sqrt(v_star)) / max(1, sqrt(v_star)))
   if (!is.finite(gap) || gap > 1e-8)
     warns <- c(warns, sprintf("PS_prior's informative prior differs from the engine's glm / trimming / Kish recomputation by %.3g (relative); the PS diagnostics come from the recomputation", gap))
+  if (!cont) {
+    # the paper's initial Beta(a, b), a = b = 1, which PS_prior.beta leaves out
+    pkg <- pkg + 1
+    if_prior <- RBesT::mixbeta(c(1, pkg[1], pkg[2]))
+  }
   # SAM step
   theta_h <- if (cont) pkg[1] else pkg[1] / sum(pkg)   # mean of the PS prior = SAMprior's default theta.h
   delta <- params$delta
   delta_source <- "plan"
-  if (is.null(delta)) {
-    if (!cont) stop("PS_SAM requires params$delta (clinically significant difference on the response-rate scale) for a binary endpoint")
-    delta <- 0.2 * stats::sd(yc)
-    delta_source <- "default 0.2 x current-control sd (RWD_lang setup)"
-  }
+  if (is.null(delta))
+    stop(sprintf("PS_SAM requires params$delta, the clinically significant difference (%s); it has no default",
+                 if (cont) "outcome units" else "response-rate scale"))
   delta <- as.numeric(delta)
   if (!is.finite(delta) || delta <= 0) stop("delta must be > 0")
-  # prior odds p(H0: no conflict) / p(H1) (Steve, 2026-10-29, as for SAM on 2026-10-28): SAMprior applies them only in its
+  # prior odds p(H0: no conflict) / p(H1), as for SAM: SAMprior applies them only in its
   # PPR weight, w = 1 / (1 + R / prior_odds), which equals the LRT weight at odds 1, so odds 1 (the default) keeps method LRT
   odds <- params$prior_odds %||% 1
   if (!is.numeric(odds) || length(odds) != 1 || !is.finite(odds) || odds <= 0) stop("prior_odds must be a positive number")
@@ -92,10 +97,11 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   # LRT statistic for the record (SAMprior's formulas: SAM_weight.normMix in summary form, SAM_weight.betaMix)
   R <- if (cont) sam_normal_lrt(theta_h, delta, mean(yc), n, stats::sd(yc)) else
     max(stats::dbinom(sum(yc), n, min(theta_h + delta, 0.99)), stats::dbinom(sum(yc), n, max(theta_h - delta, 0.01))) / stats::dbinom(sum(yc), n, theta_h)
-  nf_source <- if (is.null(params$nf_prior)) "the plan's control_vague_prior" else "params nf_prior"
+  nf_source <- if (!is.null(params$nf_prior)) "params nf_prior" else if (cont)
+    "SAMprior's default unit-information prior N(theta_h, s*^2)" else "the plan's control_vague_prior"
   if (cont) {
-    vague <- need_normal_prior(estimand$control_vague_prior, "estimand.control_vague_prior")
-    nf <- params$nf_prior %||% list(mean = vague$mean, sd = vague$sd)
+    # SAM_prior.normMix's default nf.prior: mixnorm(c(1, mean of the informative prior, sigma(if.prior)))
+    nf <- params$nf_prior %||% list(mean = unname(summary(if_prior)["mean"]), sd = RBesT::sigma(if_prior))
     nf_prior <- RBesT::mixnorm(vague = c(1, nf$mean, nf$sd), sigma = RBesT::sigma(if_prior))
     nf_desc <- sprintf("N(%.6g, %.6g^2)", nf$mean, nf$sd)
     if_desc <- sprintf("PS-weighted external N(%.6g, %.6g^2) (Kish n* = %.4g of %d retained external controls, weighted SD %.4g)",
@@ -105,15 +111,18 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
     nf <- params$nf_prior %||% list(dist = "beta", a = cp$a, b = cp$b)
     nf_prior <- RBesT::mixbeta(vague = c(1, nf$a, nf$b))
     nf_desc <- sprintf("Beta(%g, %g)", nf$a, nf$b)
-    if_desc <- sprintf("PS-weighted external Beta(%.6g, %.6g) (Kish n* = %.4g of %d retained external controls)", pkg[1], pkg[2], nstar, sum(kept))
+    if_desc <- sprintf("PS-weighted external Beta(%.6g, %.6g) (initial Beta(1, 1) + Kish n* = %.4g of %d retained external controls)", pkg[1], pkg[2], nstar, sum(kept))
   }
   prior <- suppressMessages(SAMprior::SAM_prior(if.prior = if_prior, nf.prior = nf_prior, weight = w))
   post <- RBesT::postmix(prior, data = yc)
   out <- (if (cont) assemble_from_control_normal_mixture else assemble_from_control_mixture)(
     post[1, ], post[2, ], post[3, ], dataset, estimand, execution, rules, basis_control = "mixture_exact")
   ess <- if (cont) lapply(ess_all_normal(prior, RBesT::sigma(if_prior)), function(e)
-    c(e, list(note = sprintf("patients with the PS-weighted external SD %.4g (reference scale of the PS prior)", RBesT::sigma(if_prior))))) else ess_all(prior)
-  undefined <- !vapply(ess, function(e) isTRUE(is.finite(e$value)), logical(1))
+    c(e, list(note = sprintf("patients with the PS-weighted external SD %.4g (reference scale of the PS prior)", RBesT::sigma(if_prior))))) else
+    # RBesT's ELIR integration can fail on a Beta component near the 0 or 1 boundary (e.g. Beta(1, 1 + n*) when every
+    # retained external control is a non-responder) and returns a negative value with a warning: left out like an undefined one
+    withCallingHandlers(ess_all(prior), warning = function(w) if (grepl("Negative ESS", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning"))
+  undefined <- !vapply(ess, function(e) isTRUE(is.finite(e$value) && e$value >= 0), logical(1))
   if (any(undefined))
     warns <- c(warns, sprintf("prior ESS (%s) not defined for this mixture and left out", paste(vapply(ess[undefined], `[[`, "", "definition"), collapse = ", ")))
   diag <- ps_sam_diagnostics(d, ps, kept, wr, nstar, trim, af, if_prior, cont)
@@ -169,7 +178,7 @@ ps_sam_diagnostics <- function(d, ps, kept, wr, nstar, trim, af, if_prior, conti
                      kish_ess = nstar, n_retained = n_kept, max_rescaled_weight = max(wr) / sum(wr) * nstar, weight_ratio_max_min = max(wr) / min(wr)),
     informative_prior = if (continuous) list(dist = "normal", mean = pkg[1], sd = pkg[2], sigma = RBesT::sigma(if_prior),
                                              note = "N(ybar*, s*^2 / n*): PS-weighted mean and variance (divisor n* - 1) of the retained external controls; sigma = s*") else
-      list(dist = "beta", a = pkg[1], b = pkg[2], note = "Beta(sum w*y, n* - sum w*y) with the rescaled weights w*; SAMprior adds no initial Beta prior"),
+      list(dist = "beta", a = pkg[1], b = pkg[2], note = "Beta(1 + sum w*y, 1 + n* - sum w*y) with the rescaled weights w*: the paper's initial Beta(1, 1), which SAMprior's PS_prior.beta leaves out, plus the PS-weighted external controls"),
     smd = list(definition = "(external mean - current-control mean) / sqrt((var_current_control + var_external) / 2), denominator from untrimmed data; after_weighting uses the PS-weighted mean of the retained external controls",
                rows = smd),
     ps_histogram = list(breaks = br, current_control = h(cc), external_retained = h(kept), external_trimmed = h(ex & !kept), trim = trim),

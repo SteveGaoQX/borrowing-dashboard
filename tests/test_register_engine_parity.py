@@ -76,16 +76,16 @@ def test_sam_continuous_prior_odds_is_exposed_and_read():
 
 
 def test_ps_sam_prior_odds_is_validated_and_has_no_default():
-    # Steve, 2026-10-29: PS_SAM's prior odds opened on both endpoints (absent = the LRT weight, earlier plans unchanged)
+    # PS_SAM's prior odds on both endpoints (absent = the LRT weight); delta is required on both since PS_SAM 1.2
     reg = MethodRegister()
     assert reg.validate_params("PS_SAM", {"delta": 0.15, "prior_odds": 0.1})["prior_odds"] == 0.1
-    assert "prior_odds" not in reg.validate_params("PS_SAM", {"delta": 0.15}) and "prior_odds" not in reg.validate_params("PS_SAM", {}, endpoint="continuous")
-    assert reg.validate_params("PS_SAM", {"prior_odds": 0.03}, endpoint="continuous")["prior_odds"] == 0.03
+    assert "prior_odds" not in reg.validate_params("PS_SAM", {"delta": 0.15}) and "prior_odds" not in reg.validate_params("PS_SAM", {"delta": 2}, endpoint="continuous")
+    assert reg.validate_params("PS_SAM", {"delta": 2, "prior_odds": 0.03}, endpoint="continuous")["prior_odds"] == 0.03
     for bad in (0, -1, "1"):
         with pytest.raises(ParamError):
             reg.validate_params("PS_SAM", {"delta": 0.15, "prior_odds": bad})
         with pytest.raises(ParamError):
-            reg.validate_params("PS_SAM", {"prior_odds": bad}, endpoint="continuous")
+            reg.validate_params("PS_SAM", {"delta": 2, "prior_odds": bad}, endpoint="continuous")
 
 
 def test_intercept_prior_sd_is_validated():

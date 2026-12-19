@@ -177,9 +177,9 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         # the draft drops the example rule, and with it the question about that rule's cut-off
         plan["review_questions"] = [q for q in plan["review_questions"] if q not in decision_rule_questions(plan)]
         plan["decision_rules"] = []
-        # A choice the draft leaves unset runs at the method's documented default for this endpoint (PS-SAM's delta on a
-        # continuous endpoint); the screen's question names that default (screening.UNSET_DEFAULTS), and the prompt
-        # (rule 3) lets the agent use it.
+        # A choice the draft leaves unset runs at the method's documented default for this endpoint; the screen's
+        # question names that default (screening.UNSET_DEFAULTS, empty since PS_SAM 1.2 made the continuous delta
+        # required), and the prompt (rule 3) lets the agent use it.
         return plan
 
     def draft(state: WorkflowState) -> dict:

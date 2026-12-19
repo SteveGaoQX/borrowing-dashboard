@@ -1,6 +1,11 @@
 # B4 PS-SAM — hyperparameters
 
-**Platform defaults decided 2026-10-27.** Steve: "PS score 我们自己 rockfish 上弄过，先默认用那个，然后把这个 setup 需要记录一下"
+**PS_SAM 1.2 (2026-12-18).** Steve chose to follow the paper and the authors' code on three settings: the binary
+informative prior carries the paper's initial Beta(1, 1); the continuous vague component is SAMprior's unit-information
+prior; continuous `delta` is required. The rows "Informative prior", "delta, continuous" and "Vague component" below
+give the 1.2 values; everything else is unchanged. Results and simulations computed before 1.2 were not rerun.
+
+**Platform defaults decided 2026-10-27.** Steve (confirmed as his words, 2026-12-18): "PS score 我们自己 rockfish 上弄过，先默认用那个，然后把这个 setup 需要记录一下"
 (use the propensity-score setup we ran on Rockfish as the default, and record it). The register entry `PS_SAM` 1.0
 (`src/dynborrow/register/methods.yaml`, engine `engines/R/24_engine_ps_sam.R`) therefore takes its defaults from the PS-SAM
 block that Steve and Lang Lang ran in the RWD_lang study. Section 1 lists every default with its source, SAMprior's own
@@ -17,21 +22,21 @@ source, `codebase/packages/SAMprior/R/` (3.0.0). Versions 2.0.0 and 3.0.0 have i
 `PS_prior.norm`, `SAM_weight.betaMix`, `SAM_weight.normMix`, `SAM_prior.betaMix` and `SAM_prior.normMix` (function bodies
 deparsed and compared on Rockfish, 2026-10-27; 3.0.0 only rebuilt `get_OC()`).
 
-## 1. Platform defaults = the RWD_lang setup
+## 1. Platform defaults (the PS step from the RWD_lang setup)
 
-| Setting | Platform default (PS_SAM 1.0) | Where it comes from | SAMprior's own default | Why the platform uses it |
+| Setting | Platform default (PS_SAM 1.2) | Where it comes from | SAMprior's own default | Why the platform uses it |
 |---|---|---|---|---|
 | Rows given to `PS_prior` | current controls (G = 1) and every external control (G = 0); current treated rows left out; treatment column A = 0 on every row; several external studies pooled into G = 0 | RWD_lang lines 120-125: `data_hybrid = data %>% filter(C == 1 \| E == 1) %>% mutate(A = 0, G = if_else(E == 1, 0L, 1L))` (one external source there) | none: the caller decides; the package example passes control rows only (`PS_SAM_data[PS_SAM_data$A == 0, ]`, `R/PS_prior.R` line 118) | same as RWD_lang and the package example: the PS compares current with external *controls*; treated patients would change P(current control \| x). Pooling several external studies is the platform's choice (RWD_lang had one) and is stated in the register's support boundaries |
 | Covariates, PS model | every covariate listed in `participant_level.columns.covariates`, main effects, logistic regression (MatchIt `distance = "glm"`) | lines 127-128: `formula = 'G ~ X + X_cat'`, `distance = "glm"`; X and X_cat are all the covariates RWD_lang's simulation generates (`sim_data_func.R` lines 40-41, 76-77) | formula: none; distance `"glm"` (`PS_prior.R` lines 173-176) | RWD_lang used every available covariate as a main effect; the dataset's covariate list is the platform's only list (PSCL uses the same) |
 | PS method | `Weighting`: ATT odds weights e / (1 - e) of the kept external controls | line 129: `ps.method = 'Weighting'` | `Weighting` (lines 178-180) | same. Matching (nearest 1:1, caliper 0.2 hard-coded, lines 264-265) is not exposed |
 | Trimming (`trim`) | [0.1, 0.9]: external controls whose PS lies outside are dropped (bounds included); current controls are never dropped | line 131: `trim = c(0.1,0.9)` | [0.1, 0.9] (lines 201-206) | same. It is a parameter of the register entry, so it can be changed or run as a sensitivity grid (see the note below the table) |
 | Kish effective sample size | n* = (sum w)^2 / sum w^2 over the kept external controls; weights rescaled to sum to n* | inside `PS_prior` (`PS_prior.R` lines 296-302 binary, 361-367 continuous); RWD_lang sets nothing else (no other ESS setting anywhere in the block) | the same, fixed | no choice to make; reported in `ps_diagnostics.weighting.kish_ess` |
-| Informative prior | continuous N(ybar*, s*^2 / n*) with ybar* = sum w* y / sum w*, s*^2 = sum w* (y - ybar*)^2 / (n* - 1), reference scale s*; binary Beta(sum w* y, n* - sum w* y) | `PS_prior.norm` as called on lines 127-131; `PS_prior.R` lines 370-374 and 305-308 | the same code; note that the roxygen text promises an initial Beta(1, 1) for binary that the code does not add | follows the code. The engine refuses the binary case where the kept external controls are all responders or all non-responders (the Beta would be improper) |
+| Informative prior | continuous N(ybar*, s*^2 / n*) with ybar* = sum w* y / sum w*, s*^2 = sum w* (y - ybar*)^2 / (n* - 1), reference scale s*; binary Beta(sum w* y, n* - sum w* y) | `PS_prior.norm` as called on lines 127-131; `PS_prior.R` lines 370-374 and 305-308 | the same code; note that the roxygen text promises an initial Beta(1, 1) for binary that the code does not add | binary since 1.2: Beta(1 + sum w* y, 1 + n* - sum w* y), the paper's initial Beta(a, b) with a = b = 1 (Zhao et al. 2025, section 2.2.2) added to the package's result; kept external controls that are all responders or all non-responders now give a proper prior. Before 1.2 the engine followed the code and refused that case |
 | SAM weight | likelihood-ratio test (LRT), theta_h = mean of the PS prior; `prior_odds` absent (= 1) | lines 139-142 pass neither `method.w` nor `theta.h` | LRT and the informative prior's mean (`SAM_weight.R` lines 226-231, 293-298) | same. Since PS_SAM 1.1 (2026-10-29, Steve) `prior_odds` can be given: SAMprior's PPR weight 1 / (1 + R / odds), used in the matched-type-I comparison (`examples/oc_full/covariate_calib_v1`) |
 | Data in the LRT | the current-control records, so the LRT's sigma is their sample sd | line 141: `data = data.control`, no `sigma` argument | with records and no sigma, `sigma <- sd(data)` (`SAM_weight.R` line 275) | same call with the records |
-| delta, continuous | **0.2 x the current-control sd** | line 140: `delta = 0.2 * sigma` with `sigma = 0.5` (line 138), the simulation's residual SD (`sim_data_func.R` line 27: `sigma <- 0.5   # Noise std. dev`) | none: `delta` must be given | keeps RWD_lang's "0.2 outcome SDs". The platform does not know a residual SD, so it takes the observed current-control sd, its plug-in for the known SD everywhere. On the RWD_lang fixture the current-control sd is 0.627, so the default delta is 0.125 instead of RWD_lang's 0.1; give `delta` explicitly to reproduce RWD_lang |
+| delta, continuous | **required, no default** (since 1.2; example plans give the plan's clinical margin) | line 140: `delta = 0.2 * sigma` with `sigma = 0.5` (line 138), the simulation's residual SD | none: `delta` must be given | as the paper and SAMprior. Before 1.2 the engine used 0.2 x the current-control sd, after RWD_lang; give `delta = 0.1` to reproduce RWD_lang |
 | delta, binary | required, no default | none: RWD_lang ran continuous data only | none | no code fact to take a value from; the same rule as the platform's SAM: the analyst's clinical margin on the rate scale (example plans use the plan's clinical margin, 0.15) |
-| Vague component (`nf_prior`) | the plan's `control_vague_prior` (example plans: N(0, (100 x current-control sd)^2) continuous, Beta(1, 1) binary) | line 143: `nf.prior = mixnorm(c(1,0,5))` = N(0, 5^2), the same prior RWD_lang gives the treatment arm (line 150) | continuous: unit-information N(theta_h, sigma^2) (`SAM_prior.R` lines 192-197); binary: Beta(1, 1) (line 147) | RWD_lang mixes in the analysis's vague prior, not SAMprior's unit-information prior; N(0, 5^2) is vague only on RWD_lang's scale (10 x its outcome SD 0.5), so the platform takes the plan's vague prior, which plays the same role on any scale. Then a SAM weight of 0 gives exactly NO_BORROW (tested). `nf_prior: {mean: 0, sd: 5}` reproduces RWD_lang exactly (tested) |
+| Vague component (`nf_prior`) | continuous since 1.2: SAMprior's unit-information N(theta_h, s*^2); binary: the plan's `control_vague_prior` (Beta(1, 1) in example plans) | line 143: `nf.prior = mixnorm(c(1,0,5))` = N(0, 5^2), the same prior RWD_lang gives the treatment arm (line 150) | continuous: unit-information N(theta_h, sigma^2) (`SAM_prior.R` lines 192-197); binary: Beta(1, 1) (line 147) | continuous follows SAMprior: a very wide vague component lets the posterior hand weight back to the external part under conflict. The price: a SAM weight of 0 keeps about one external patient's worth and is not exactly NO_BORROW (give the plan's vague prior as `nf_prior` for that). Before 1.2 the engine took the plan's vague prior, as RWD_lang mixed in its analysis prior N(0, 5^2); `nf_prior: {mean: 0, sd: 5}` reproduces RWD_lang exactly (tested) |
 | `sigma` argument of `SAM_prior` | not passed | line 146 passes `sigma = 0.5` | used only to build the default vague prior (`SAM_prior.R` lines 192-198) | it has no effect in RWD_lang, because `nf.prior` is given and `RBesT::mixcombine` keeps the informative prior's reference scale |
 | Posterior | RBesT `postmix` with the current-control records (standard error = sample sd / sqrt(n)) | line 149: `postmix(SAM.prior, data = data.control)` | — | same |
 | Treatment arm, decision | the plan's `treatment_prior` and decision rules (not method settings) | line 150: N(0, 5^2) + treated records; line 152: `pmixdiff(post_theta_t, post_SAM, 0, lower.tail = FALSE) > 0.95` | — | plan-level settings in the platform; the fixture test sets them to RWD_lang's values |
@@ -43,8 +48,8 @@ PS weighting the standardized mean differences are -0.05, -0.16, -0.07, -0.17 (x
 with `trim = [0.01, 0.99]` nothing is dropped (Kish n* 168.4) and they are 0.05, 0.05, 0.02, 0.02. On
 `synthetic_pscl_balanced_v1` the default leaves x3 at -0.51 after weighting (0.00 with [0.01, 0.99]). In RWD_lang's
 setting (100 : 400, fixture below) the default drops 178 of 400. The engine reports these numbers in `ps_diagnostics` and
-warns when more than 20 % are trimmed or an |SMD| after weighting exceeds 0.1; `trim` stays at the RWD_lang value by
-Steve's decision. Operating characteristics of both trims (2026-10-27, `examples/oc_demo_ps_sam/FINDINGS.md`): under
+warns when more than 20 % are trimmed or an |SMD| after weighting exceeds 0.1; `trim` stays at [0.1, 0.9], SAMprior's
+default (the paper gives it as an example). Operating characteristics of both trims (2026-10-27, `examples/oc_demo_ps_sam/FINDINGS.md`): under
 imbalance the default leaves a continuous control-mean bias of -0.216 (trim [0.01, 0.99]: +0.001); with 600 external
 controls (true PS 0.077 < 0.1) it drops about 87% and 49-71 of 1000 fits fail, none with [0.01, 0.99].
 
@@ -80,14 +85,14 @@ Round-1 draft of 2026-10-19, with the platform exposure added.
 
 ### SAM step (`SAM_weight`, `SAM_prior`)
 
-| Hyperparameter | Meaning | SAMprior default | Platform (PS_SAM 1.0) | How to choose / when to change |
+| Hyperparameter | Meaning | SAMprior default | Platform (PS_SAM 1.2) | How to choose / when to change |
 |---|---|---|---|---|
-| `delta` (δ) | clinically significant difference in the control rate (binary) or mean (continuous) | required | `delta`: binary required; continuous default 0.2 x current-control sd | the smallest control-arm difference that matters clinically; package examples 0.15–0.2 (binary), 0.3–0.5 σ (continuous); calibrate by simulation |
+| `delta` (δ) | clinically significant difference in the control rate (binary) or mean (continuous) | required | `delta`: required on both endpoints (continuous since 1.2) | the smallest control-arm difference that matters clinically; package examples 0.15–0.2 (binary), 0.3–0.5 σ (continuous); calibrate by simulation |
 | `method.w` | LRT (likelihood ratio at θ_h ± δ vs θ_h) or PPR (posterior probability ratio) | LRT | LRT, or PPR when `prior_odds` ≠ 1 (since 1.1) | PPR when prior odds of conflict are to be stated |
 | `prior.odds` | prior odds for PPR | 1 | `prior_odds`, no default (absent = LRT; since 1.1, 2026-10-29) | below 1 borrows less; as δ → 0 the weight tends to odds / (1 + odds) instead of 1/2 |
 | `theta.h` | the external estimate the test centres on | mean of the informative prior | the same; not a parameter | keep |
 | binary clipping | θ_h ± δ clipped to [0.01, 0.99] in the LRT | fixed | fixed | matters only near 0 or 1; it makes δ = 1 give a weight of 1 |
-| `nf.prior` | vague component | Beta(1, 1) (binary); unit-information N(θ_h, σ²) (continuous) | `nf_prior`, default the plan's `control_vague_prior` | section 1 |
+| `nf.prior` | vague component | Beta(1, 1) (binary); unit-information N(θ_h, σ²) (continuous) | `nf_prior`; default the plan's `control_vague_prior` (binary), SAMprior's unit-information (continuous, since 1.2) | section 1 |
 | `weight` | mixture weight passed to `SAM_prior` | from `SAM_weight` | from `SAM_weight` | fix it only for sensitivity analyses |
 | decision cutoff | posterior probability threshold for "treatment better" | — | the plan's decision rules | calibrate type I error under no conflict with `calibrate_cutoff_bin_2arm` / `_cont_2arm`; evaluate with `get_OC` / `eval_oc_*` (not done for PS-SAM yet) |
 

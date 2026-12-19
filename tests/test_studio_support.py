@@ -310,19 +310,18 @@ def test_frequentist_level_is_independent_of_the_bayesian_cutoff():
     assert S.frequentist_level(None, None) is None
 
 
-def test_unset_value_keeps_its_field_and_is_left_to_the_methods_default():
-    ds, d = _ds("synthetic_pscl_continuous_imbalanced_v1")    # continuous PS-SAM: the plan leaves delta to the engine
+def test_analyst_values_start_from_the_example_and_the_analysts_value_wins():
+    ds, d = _ds("synthetic_pscl_continuous_imbalanced_v1")    # continuous PS-SAM 1.2: delta required, the plan's margin
     plan = comparison_plan(ds, R, d)
     vals, src = S.initial_values(plan, ds)
-    assert vals["PS_SAM"] == {"delta": None} and src["PS_SAM"] == "unset"
+    assert vals["PS_SAM"] == {"delta": pytest.approx(3.295)} and src["PS_SAM"] == "example"
     assert src["SAM"] == "example" and vals["SAM"]["delta"] == pytest.approx(3.295)
-    note = S.value_source_note("unset", "PS_SAM", "continuous")
-    assert note.startswith("not set") and "0.2 x the current-control sd" in note
+    assert S.value_source_note("unset", "PS_SAM", "continuous").startswith("not set")
     assert S.value_source_note("yours", "PS_SAM", "continuous") == "your value"
     assert S.value_source_note("example", "SAM", "continuous").startswith("prefilled example")
-    # unset is no override (the method's default applies); a value the analyst enters is one, and the plan takes it
+    # example values run as they are; a value the analyst enters replaces one, and the plan takes it
     opts = S.run_options(["SAM", "PS_SAM"], ["SAM", "PS_SAM"], vals, 0.975)
-    assert "PS_SAM" not in opts["overrides"] and opts["overrides"]["SAM"] == vals["SAM"]
+    assert opts["overrides"]["SAM"] == vals["SAM"]
     mine = S.run_options(["SAM", "PS_SAM"], ["PS_SAM"], {**vals, "PS_SAM": {"delta": 2.5}}, 0.975)
     assert mine["overrides"] == {"PS_SAM": {"delta": 2.5}} and mine["exclude"] == ["SAM"]
     ran = comparison_plan(ds, R, d, overrides=mine["overrides"], exclude=mine["exclude"], decision_probability=0.975)

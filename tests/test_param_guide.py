@@ -124,11 +124,11 @@ def test_a_parameter_used_only_under_another_setting_is_listed_only_then():
     assert ("SAM", "tau_prior") in r and ("SAM", "beta_prior_sd") in r
 
 
-def test_a_value_the_engine_derives_is_named():
+def test_continuous_ps_sam_delta_is_set_in_the_plan():
     ds = load("synthetic_pscl_continuous_imbalanced_v1")
     r = rows_of(parameter_guide(comparison_plan(ds, dataset_dir=DATA), ds, REG))
-    delta = r[("PS_SAM", "delta")]
-    assert (delta["value"], delta["source"], delta["default"]) == ("0.2 x the current-control sd", "engine default", "engine default")
+    delta = r[("PS_SAM", "delta")]   # PS_SAM 1.2: required, the plan's clinical margin (before: the engine's 0.2 x sd)
+    assert (delta["value"], delta["source"], delta["default"]) == ("3.295", "set in the plan", "required, no default")
     assert r[("RMAP", "tau_prior")]["value"] == "not set" and r[("RMAP", "robust_n")]["value"] == "1"
     assert ("RMAP", "beta_prior") in r and ("RMAP", "beta_prior_sd") not in r           # the continuous schema, not the binary one
 

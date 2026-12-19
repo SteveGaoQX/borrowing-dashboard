@@ -81,7 +81,7 @@ DEFAULT_GRIDS = {
 }
 # An analyst's choice that neither the plan nor the register sets runs at a default the engine derives; the review question
 # names it instead of printing "None" (found 2026-11-18 on continuous PS-SAM).
-UNSET_DEFAULTS = {("PS_SAM", "continuous"): "0.2 x the current-control sd"}
+UNSET_DEFAULTS: dict[tuple[str, str], str] = {}   # PS_SAM 1.2: continuous delta is required, no derived default left
 # a gridded configuration's label carries no parameter value: the value is in its parameters and in the table's own column
 GRID_LABELS = {"PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
                "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX"}

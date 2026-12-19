@@ -75,8 +75,8 @@ def sens_params(method_id: str, ds: dict | None) -> dict:
 
 def effective_param(cfg: dict, param: str, results: list[dict], endpoint: str | None = None):
     """The value of `param` a configuration ran with: its own, else the register default, else the value the engine
-    recorded in conflict_diagnostics (a default it derives from the data, such as PS-SAM's continuous delta = 0.2 x the
-    current-control sd); None when none of these has it."""
+    recorded in conflict_diagnostics (a default it derives from the data; PS-SAM's continuous delta was one before
+    PS_SAM 1.2); None when none of these has it."""
     params = cfg.get("params") or {}
     if param in params:
         return _one_number(params[param])

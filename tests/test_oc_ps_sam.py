@@ -63,7 +63,8 @@ def test_configurations_are_valid_plan_parameters(oc):
         for x in spec["configurations"][2:]:
             p = reg.validate_params(x["method_id"], x["params"], c["endpoint"])
             assert p["trim"] == ([0.01, 0.99] if x["config_id"] == "ps_sam_trim01" else [0.1, 0.9])
-            assert (p.get("delta") == oc.BINARY_DELTA) if c["endpoint"] == "binary" else ("delta" not in p)
+            # continuous: PS_SAM 1.2 requires delta; the script gives 0.2 x the true marginal SD and pins a vague prior
+            assert (p.get("delta") == oc.BINARY_DELTA) if c["endpoint"] == "binary" else (p["delta"] > 0 and "nf_prior" in p)
 
 
 def test_committed_summary(oc):

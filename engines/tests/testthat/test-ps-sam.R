@@ -1,8 +1,10 @@
 # PS-SAM (SAMprior PS_prior -> SAM_weight -> SAM_prior -> RBesT::postmix): the binary smoke-test checks of
 # codebase/methods/B4_ps_sam/smoke_result.json as engine tests, the PS prior against an independent glm / trimming / Kish
 # recomputation, the SAM weight against the closed-form likelihood-ratio test, continuous results against the official
-# package calls and against RWD_lang's own PS_SAM block (fixture), degenerate weights (0 = NO_BORROW, 1 = the PS-weighted
-# prior alone), the weight under conflict, diagnostics and input rejection.
+# package calls and against RWD_lang's own PS_SAM block (fixture), degenerate weights (0 = NO_BORROW with the plan's vague
+# prior, 1 = the PS-weighted prior alone), the weight under conflict, diagnostics and input rejection. PS_SAM 1.2: binary
+# informative prior = the paper's initial Beta(1, 1) + PS_prior.beta's Beta; continuous vague component = SAMprior's
+# unit-information default; delta required on both endpoints.
 skip_if_not_installed("SAMprior")
 skip_if_not_installed("MatchIt")
 
@@ -51,20 +53,22 @@ modified_dataset <- function(ds, edit_records = identity, edit_dataset = functio
   ds <- edit_dataset(ds, df); attr(ds, "base_dir") <- dir; ds
 }
 
-test_that("the binary smoke-test numbers (smoke_result.json) come out of the engine", {
+test_that("the binary smoke test (smoke_result.json) plus the initial Beta(1, 1) comes out of the engine", {
+  # smoke_result.json documents SAMprior's own calls (no initial Beta); PS_SAM 1.2 adds the paper's Beta(1, 1) to that
+  # prior, so the weight and the posterior are the closed-form LRT and conjugate update of Beta(51.166, 69.941)
   ds <- load_ds("synthetic_pscl_imbalanced_v1")
   r <- run_configuration(ps_sam_env(list(delta = 0.2, trim = list(0.1, 0.9)), seed = 20261019), ds)
   expect_equal(r$status, "ok")
   inf <- r$borrowing$control_prior_mixture[[1]]
   expect_equal(inf$component, "ps_informative_1")
-  expect_equal(c(inf$a, inf$b), c(50.16585057, 68.94072405), tolerance = 1e-8)
+  expect_equal(c(inf$a, inf$b), c(51.16585057, 69.94072405), tolerance = 1e-8)   # 1 + PS_prior.beta's Beta(50.166, 68.941)
   dg <- r$borrowing$ps_diagnostics
   expect_equal(dg$weighting$kish_ess, 119.10657461, tolerance = 1e-8)
   expect_equal(c(dg$trimming$n_external, dg$trimming$n_retained), c(300, 160))
-  expect_equal(r$borrowing$weight$value, 0.96517289, tolerance = 1e-8)
+  expect_equal(r$borrowing$weight$value, 0.96698053, tolerance = 1e-8)   # 0.96517289 without the initial Beta
   expect_equal(r$borrowing$weight$definition, "sam_data_dependent_weight")
-  expect_equal(r$estimates$p_control$mean, 0.42686612, tolerance = 1e-8)
-  expect_equal(r$estimates$p_control$sd, 0.03826769, tolerance = 1e-6)
+  expect_equal(r$estimates$p_control$mean, 0.42770924, tolerance = 1e-8)   # 0.42686612 without
+  expect_equal(r$estimates$p_control$sd, 0.03803699, tolerance = 1e-6)
   expect_false(any(grepl("differs from the engine's", r$warnings)))
 })
 
@@ -78,7 +82,7 @@ test_that("the PS prior equals an independent glm / trimming / Kish recomputatio
     info <- paste(cs[[1]], paste(tr, collapse = "-"))
     expect_equal(r$status, "ok", info = info)
     inf <- r$borrowing$control_prior_mixture[[1]]
-    if (cont) expect_equal(c(inf$mean, inf$sd), ref$normal, tolerance = 1e-10, info = info) else expect_equal(c(inf$a, inf$b), ref$beta, tolerance = 1e-10, info = info)
+    if (cont) expect_equal(c(inf$mean, inf$sd), ref$normal, tolerance = 1e-10, info = info) else expect_equal(c(inf$a, inf$b), ref$beta + 1, tolerance = 1e-10, info = info)
     dg <- r$borrowing$ps_diagnostics
     expect_equal(dg$weighting$kish_ess, ref$nstar, tolerance = 1e-10, info = info)
     expect_equal(r$borrowing$conflict_diagnostics$kish_ess, ref$nstar, tolerance = 1e-10, info = info)
@@ -86,6 +90,7 @@ test_that("the PS prior equals an independent glm / trimming / Kish recomputatio
     if (cont) expect_equal(dg$informative_prior$sigma, ref$sigma, tolerance = 1e-10, info = info)
     expect_false(any(grepl("differs from the engine's", r$warnings)), info = info)
     # SAMprior's documented generic PS_prior (which picks .beta / .norm from the outcome values) gives the same prior
+    # (binary: before the engine's initial Beta(1, 1))
     dat <- data.frame(G = ref$G, A = 0L, Y = ref$ctl[[ds$participant_level$columns$outcome]], ref$ctl[unlist(ds$participant_level$columns$covariates)])
     pkg <- suppressMessages(SAMprior::PS_prior(formula = paste("G ~", paste(unlist(ds$participant_level$columns$covariates), collapse = " + ")),
                                                data = dat, outcome = "Y", study = "G", treat = "A", ps.method = "Weighting", trim = tr))
@@ -96,8 +101,8 @@ test_that("the PS prior equals an independent glm / trimming / Kish recomputatio
 test_that("binary SAM weight equals the closed-form LRT and SAM_weight; prior equals SAM_prior; posterior equals postmix", {
   ds <- load_ds("synthetic_pscl_imbalanced_v1")
   ref <- recompute_ps_prior(ds)
-  yc <- ref$yc; n <- length(yc); x <- sum(yc); th <- ref$beta[1] / sum(ref$beta)
-  if_prior <- RBesT::mixbeta(c(1, ref$beta[1], ref$beta[2]))
+  yc <- ref$yc; n <- length(yc); x <- sum(yc); ab <- ref$beta + 1; th <- ab[1] / sum(ab)
+  if_prior <- RBesT::mixbeta(c(1, ab[1], ab[2]))   # the paper's Beta(1 + sum w*y, 1 + n* - sum w*y)
   for (delta in c(0.05, 0.1, 0.2)) {
     r <- run_configuration(ps_sam_env(list(delta = delta)), ds)
     R <- max(dbinom(x, n, min(th + delta, 0.99)), dbinom(x, n, max(th - delta, 0.01))) / dbinom(x, n, th)
@@ -120,9 +125,8 @@ test_that("binary SAM weight equals the closed-form LRT and SAM_weight; prior eq
 })
 
 test_that("prior odds: odds 1 is the default LRT weight, other odds give SAMprior's PPR weight 1 / (1 + R / odds)", {
-  # Steve, 2026-10-29: PS-SAM's prior odds opened as for SAM (earlier results unchanged)
   ds <- load_ds("synthetic_pscl_imbalanced_v1")
-  ref <- recompute_ps_prior(ds); if_prior <- RBesT::mixbeta(c(1, ref$beta[1], ref$beta[2])); th <- ref$beta[1] / sum(ref$beta)
+  ref <- recompute_ps_prior(ds); ab <- ref$beta + 1; if_prior <- RBesT::mixbeta(c(1, ab[1], ab[2])); th <- ab[1] / sum(ab)
   run <- function(p) run_configuration(ps_sam_env(p), ds)
   base <- run(list(delta = 0.1)); one <- run(list(delta = 0.1, prior_odds = 1)); q <- run(list(delta = 0.1, prior_odds = 0.25))
   expect_identical(one$borrowing$weight$value, base$borrowing$weight$value)
@@ -147,7 +151,7 @@ test_that("prior odds: odds 1 is the default LRT weight, other odds give SAMprio
   dc <- load_ds("synthetic_pscl_continuous_imbalanced_v1"); est <- normal_estimand()
   rules <- list(list(name = "rule", quantity = "mean_difference", direction = "greater", threshold = 0, probability = 0.975))
   rc <- function(p) run_configuration(ps_sam_env(p, estimand = est, rules = rules), dc)
-  cb <- rc(list()); c1 <- rc(list(prior_odds = 1)); cq <- rc(list(prior_odds = 0.1))
+  cb <- rc(list(delta = 1.5)); c1 <- rc(list(delta = 1.5, prior_odds = 1)); cq <- rc(list(delta = 1.5, prior_odds = 0.1))
   expect_identical(c1$estimates, cb$estimates)
   expect_identical(c1$decision_probabilities, cb$decision_probabilities)
   expect_identical(c1$borrowing$weight$value, cb$borrowing$weight$value)
@@ -156,7 +160,7 @@ test_that("prior odds: odds 1 is the default LRT weight, other odds give SAMprio
   expect_equal(cq$borrowing$conflict_diagnostics$method, "PPR")
 })
 
-test_that("continuous PS-SAM equals the official package calls; delta defaults to 0.2 x current-control sd", {
+test_that("continuous PS-SAM equals the official package calls with SAMprior's default unit-information vague component", {
   ds <- load_ds("synthetic_pscl_continuous_imbalanced_v1")
   ref <- recompute_ps_prior(ds)
   dat <- data.frame(G = ref$G, A = 0, Y = ref$ctl$outcome, ref$ctl[c("x1", "x2", "x3", "x4")])
@@ -165,20 +169,22 @@ test_that("continuous PS-SAM equals the official package calls; delta defaults t
   expect_equal(unname(hp[2:3, 1]), ref$normal, tolerance = 1e-10)
   expect_equal(RBesT::sigma(hp), ref$sigma, tolerance = 1e-10)
   yc <- ref$yc; s0 <- 100 * ds$current$control$sd
-  r <- run_configuration(ps_sam_env(list(), normal_estimand(0, s0)), ds)
+  delta <- 0.2 * sd(yc)
+  r <- run_configuration(ps_sam_env(list(delta = delta), normal_estimand(0, s0)), ds)
   expect_equal(r$status, "ok")
   cd <- r$borrowing$conflict_diagnostics
-  delta <- 0.2 * sd(yc)
   expect_equal(cd$delta, delta, tolerance = 1e-12)
-  expect_match(cd$delta_source, "default 0.2 x current-control sd")
+  expect_equal(cd$delta_source, "plan")
+  expect_match(cd$nf_prior_source, "SAMprior's default unit-information")
   w <- unname(suppressMessages(SAMprior::SAM_weight(if.prior = hp, delta = delta, data = yc)))
   expect_equal(r$borrowing$weight$value, w, tolerance = 1e-10)
   m <- mean(yc); n <- length(yc); s <- sd(yc); th <- ref$normal[1]
   R <- exp(max(-n * delta * (delta - 2 * m + 2 * th) / (2 * s^2), -n * delta * (delta + 2 * m - 2 * th) / (2 * s^2)))
   expect_equal(w, 1 / (1 + R), tolerance = 1e-10)
   expect_equal(cd$likelihood_ratio_R, R, tolerance = 1e-10)
-  sp <- suppressMessages(SAMprior::SAM_prior(if.prior = hp, nf.prior = RBesT::mixnorm(c(1, 0, s0)), weight = w))
+  sp <- suppressMessages(SAMprior::SAM_prior(if.prior = hp, weight = w))   # SAMprior's default nf.prior
   expect_equal(normal_matrix(r$borrowing$control_prior_mixture), unname(sp[1:3, ]), tolerance = 1e-10)
+  expect_equal(normal_matrix(r$borrowing$control_prior_mixture)[2:3, 2], c(ref$normal[1], ref$sigma), tolerance = 1e-10)   # N(theta_h, s*^2)
   post <- RBesT::postmix(sp, data = yc)
   expect_equal(r$estimates$mean_control$mean, unname(summary(post)["mean"]), tolerance = 1e-10)
   expect_equal(r$estimates$mean_control$sd, unname(summary(post)["sd"]), tolerance = 1e-10)
@@ -214,21 +220,21 @@ test_that("RWD_lang's PS_SAM block (exp 26, seed 1; SAMprior 2.0.0) is reproduce
   p <- r$decision_probabilities[[1]]$posterior_probability   # exact normal mixture here, RBesT::pmixdiff (also exact for normal mixtures) in RWD_lang
   expect_equal(p, ex$p_mean_difference_gt_0, tolerance = 1e-8)
   expect_equal(as.numeric(p > 0.95), ex$decision)
-  # the platform defaults change exactly two things: delta = 0.2 x the current-control sd (RWD_lang: 0.2 x 0.5) and the
-  # vague component = the plan's control_vague_prior (N(0, 5^2) here as well); the PS prior is the same
-  d <- run_configuration(ps_sam_env(list(), est), ds)
-  expect_equal(d$borrowing$conflict_diagnostics$delta, 0.2 * ds$current$control$sd, tolerance = 1e-6)
-  expect_equal(normal_matrix(d$borrowing$control_prior_mixture)[2:3, ], normal_matrix(r$borrowing$control_prior_mixture)[2:3, ], tolerance = 1e-12)
+  # without nf_prior the vague component is SAMprior's unit-information N(theta_h, s*^2) (PS_SAM 1.2) instead of RWD_lang's
+  # N(0, 5^2); the PS prior is the same
+  d <- run_configuration(ps_sam_env(list(delta = ex$settings$delta), est), ds)
+  expect_equal(normal_matrix(d$borrowing$control_prior_mixture)[2:3, 1], normal_matrix(r$borrowing$control_prior_mixture)[2:3, 1], tolerance = 1e-12)
+  expect_equal(normal_matrix(d$borrowing$control_prior_mixture)[2:3, 2], c(ex$hist_prior$mean, ex$hist_prior$sigma), tolerance = 1e-10)
 })
 
-test_that("degenerate weights: w = 0 is NO_BORROW, w = 1 is the PS-weighted prior alone (binary and continuous)", {
+test_that("degenerate weights: w = 0 is NO_BORROW with the plan's vague prior, w = 1 is the PS-weighted prior alone", {
   rules <- list(list(name = "sup", quantity = "risk_difference", direction = "greater", threshold = 0))
   ds <- load_ds("synthetic_pscl_imbalanced_v1")
   ref <- recompute_ps_prior(ds); x <- sum(ref$yc); n <- length(ref$yc)
   # delta = 1 puts theta_h +- delta at SAMprior's clipping bounds 0.01 / 0.99, so R vanishes and w = 1
   r1 <- run_configuration(ps_sam_env(list(delta = 1), rules = rules), ds)
   expect_gt(r1$borrowing$weight$value, 1 - 1e-12)
-  a <- ref$beta[1] + x; b <- ref$beta[2] + n - x
+  a <- ref$beta[1] + 1 + x; b <- ref$beta[2] + 1 + n - x
   expect_equal(r1$estimates$p_control$mean, a / (a + b), tolerance = 1e-10)
   expect_equal(r1$estimates$p_control$sd, sqrt(a * b / ((a + b)^2 * (a + b + 1))), tolerance = 1e-10)
   expect_equal(c(r1$estimates$p_control$interval$lower, r1$estimates$p_control$interval$upper), qbeta(c(0.025, 0.975), a, b), tolerance = 1e-8)
@@ -247,7 +253,7 @@ test_that("degenerate weights: w = 0 is NO_BORROW, w = 1 is the PS-weighted prio
   sh <- 20 * dc$current$control$sd
   far <- modified_dataset(dc, function(df) { df$outcome[hist(df)] <- df$outcome[hist(df)] + sh; df },
                           function(d, df) { d$historical[[1]]$mean <- mean(df$outcome[hist(df)]); d })
-  c0 <- run_configuration(ps_sam_env(list(), est), far)
+  c0 <- run_configuration(ps_sam_env(list(delta = 0.2 * dc$current$control$sd, nf_prior = list(mean = 0, sd = s0)), est), far)
   nbc <- run_configuration(anchor_env("NO_BORROW", est), far)
   expect_lt(c0$borrowing$weight$value, 1e-12)
   yf <- read_participant_level(far); yf <- yf$outcome[yf$source == "current" & yf$arm == "control"]
@@ -255,6 +261,14 @@ test_that("degenerate weights: w = 0 is NO_BORROW, w = 1 is the PS-weighted prio
   expect_equal(c(c0$estimates$mean_control$mean, c0$estimates$mean_control$sd), c(up0$mean, up0$sd), tolerance = 1e-10)
   # NO_BORROW reads the aggregate view, whose mean is rounded to 10 significant digits in this example
   for (k in c("mean", "sd")) expect_equal(c0$estimates$mean_control[[k]], nbc$estimates$mean_control[[k]], tolerance = 1e-8)
+  # with the default unit-information vague component, w = 0 is the update of N(theta_h, s*^2): about one external
+  # patient's worth stays in the prior, so it is not NO_BORROW
+  cu <- run_configuration(ps_sam_env(list(delta = 0.2 * dc$current$control$sd), est), far)
+  expect_lt(cu$borrowing$weight$value, 1e-12)
+  nfu <- normal_matrix(cu$borrowing$control_prior_mixture)[2:3, 2]
+  upu <- normal_update(nfu[1], nfu[2], mean(yf), sd(yf) / sqrt(length(yf)))
+  expect_equal(c(cu$estimates$mean_control$mean, cu$estimates$mean_control$sd), c(upu$mean, upu$sd), tolerance = 1e-10)
+  expect_gt(abs(cu$estimates$mean_control$mean - up0$mean), 1e-3)
   c1 <- run_configuration(ps_sam_env(list(delta = 1000 * dc$current$control$sd), est), dc)
   expect_equal(c1$borrowing$weight$value, 1)
   rc <- recompute_ps_prior(dc); yc <- rc$yc
@@ -301,20 +315,27 @@ test_that("PS diagnostics: trimming, Kish ESS, SMDs before / after trimming / af
   expect_equal(cmp$prior_ess_elir, unname(RBesT::ess(RBesT::mixbeta(M[, 1], M[, 2]), method = "elir")), tolerance = 1e-10)
 })
 
-test_that("PS-SAM refuses aggregate data, a missing binary delta, bad trims and degenerate external data", {
+test_that("PS-SAM refuses aggregate data, a missing delta and bad trims; all-0 external outcomes give a proper prior", {
   ds <- load_ds("synthetic_pscl_imbalanced_v1")
   agg <- ds; agg$participant_level <- NULL
   expect_match(run_configuration(ps_sam_env(list(delta = 0.2)), agg)$error, "requires participant-level records")
   expect_match(run_configuration(ps_sam_env(list()), ds)$error, "requires params\\$delta")
   expect_match(run_configuration(ps_sam_env(list(delta = 0.2, trim = list(0.9, 0.1))), ds)$error, "trim must be")
   expect_match(run_configuration(ps_sam_env(list(delta = 0.2, trim = list(0.95, 1))), ds)$error, "no external control has a propensity score inside trim")
+  # retained external controls all non-responders: with the paper's initial Beta(1, 1) the prior is Beta(1, 1 + n*)
   none <- modified_dataset(ds, function(df) { df$outcome[df$source == "historical"] <- 0L; df }, function(d, df) { d$historical[[1]]$x <- 0; d })
-  expect_match(run_configuration(ps_sam_env(list(delta = 0.2)), none)$error, "all non-responders.*improper")
+  # the shared comparison block's ELIR (21_comparison_metrics.R, elir_ess) still passes on RBesT's warning for this prior
+  expect_warning(rn <- run_configuration(ps_sam_env(list(delta = 0.2)), none), "Negative ESS elir")
+  expect_equal(rn$status, "ok")
+  ref0 <- recompute_ps_prior(none)
+  expect_equal(c(rn$borrowing$control_prior_mixture[[1]]$a, rn$borrowing$control_prior_mixture[[1]]$b), c(1, 1 + ref0$nstar), tolerance = 1e-10)
+  expect_true(all(vapply(rn$borrowing$prior_ess, function(e) e$value >= 0, logical(1))))   # a failed (negative) ELIR is left out
   off <- modified_dataset(ds, edit_dataset = function(d, df) { d$historical[[1]]$x <- d$historical[[1]]$x + 1; d })
   expect_match(run_configuration(ps_sam_env(list(delta = 0.2)), off)$error, "aggregate view")
   dc <- load_ds("synthetic_pscl_continuous_imbalanced_v1")
   expect_match(run_configuration(ps_sam_env(list(delta = -1), normal_estimand()), dc)$error, "delta must be > 0")
-  expect_equal(run_configuration(ps_sam_env(list(), example_estimand()), dc)$status, "failed")   # Beta priors on a continuous endpoint
+  expect_match(run_configuration(ps_sam_env(list(), normal_estimand()), dc)$error, "requires params\\$delta.*outcome units")
+  expect_equal(run_configuration(ps_sam_env(list(delta = 1.5), example_estimand()), dc)$status, "failed")   # Beta priors on a continuous endpoint
 })
 
 test_that("more current than external controls: MatchIt's matching warning is not passed on, the weights are unchanged", {
@@ -325,5 +346,5 @@ test_that("more current than external controls: MatchIt's matching warning is no
   expect_equal(r$status, "ok")
   expect_false(any(grepl("Fewer control units", r$warnings)))
   ref <- recompute_ps_prior(few, c(0.01, 0.99))
-  expect_equal(c(r$borrowing$control_prior_mixture[[1]]$a, r$borrowing$control_prior_mixture[[1]]$b), ref$beta, tolerance = 1e-10)
+  expect_equal(c(r$borrowing$control_prior_mixture[[1]]$a, r$borrowing$control_prior_mixture[[1]]$b), ref$beta + 1, tolerance = 1e-10)
 })

@@ -79,7 +79,7 @@ test_that("PSCL, PS-SAM and ADJ_REG give the same results with numeric-looking l
   for (name in binary_and_continuous) {
     cont <- grepl("continuous", name)
     envs <- list(PSCL = label_env("PSCL", list(total_borrow = 40, n_strata = 5, allocation = "distance", stderr_method = "jk"), cont),
-                 PS_SAM = label_env("PS_SAM", if (cont) list() else list(delta = 0.15), cont),
+                 PS_SAM = label_env("PS_SAM", list(delta = if (cont) 1.5 else 0.15), cont),   # delta required on both (PS_SAM 1.2)
                  ADJ_REG = label_env("ADJ_REG", list(external_weight = 0.5, ps_weight = "odds"), cont))
     numbers <- relabelled(name); letters <- relabelled(name, letters = TRUE)
     for (m in names(envs)) {
