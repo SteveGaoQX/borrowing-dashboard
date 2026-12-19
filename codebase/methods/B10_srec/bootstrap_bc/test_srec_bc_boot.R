@@ -1,0 +1,54 @@
+## Test for srec_bc_boot.R. Run from the repository root:
+##   Rscript codebase/methods/B10_srec/bootstrap_bc/test_srec_bc_boot.R
+## Part 1 uses a stub fit (no package needed): group sizes are kept, resampling stays within groups, the no-kept
+## fallback, failed fits are dropped, SE = SD of the resampled estimates. Part 2 runs the real srEC() once on small
+## continuous and binary data with B = 10 (skipped if SelectiveIntegrative is not installed).
+args <- commandArgs(FALSE); me <- sub("^--file=", "", grep("^--file=", args, value = TRUE)[1])
+here <- dirname(normalizePath(me)); source(file.path(here, "srec_bc_boot.R"))
+
+set.seed(1)
+n_t <- 20; n_c <- 10; n_e <- 15
+X_rt <- cbind(1, x = rnorm(n_t + n_c)); A_rt <- c(rep(1, n_t), rep(0, n_c)); Y_rt <- c(rep(5, n_t), rep(1, n_c))
+X_ec <- cbind(1, x = rnorm(n_e)); Y_ec <- rep(-7, n_e)
+rt <- list(X = X_rt, A = A_rt, Y = Y_rt); ec <- list(X = X_ec, Y = Y_ec)
+
+## ---- part 1: stub ------------------------------------------------------------------------------
+calls <- list()
+stub <- function(data_rt, data_ec, method, ...) {
+  calls[[length(calls) + 1L]] <<- list(nt = sum(data_rt$A == 1), nc = sum(data_rt$A == 0), ne = length(data_ec$Y),
+                                       yt = unique(data_rt$Y[data_rt$A == 1]), yc = unique(data_rt$Y[data_rt$A == 0]),
+                                       ye = unique(data_ec$Y))
+  if (length(calls) == 3L) stop("simulated failure")
+  m <- mean(data_rt$X[, "x"])
+  list(est = c(AIPW = m, ACW = m + 1, ACW.lasso = m, ACW.final = m), n_kept = 0L)
+}
+r <- srec_bc_boot(rt, ec, B = 12, seed = 2, fit_fun = stub)
+stopifnot(length(calls) == 13L)                                             # original + 12 resamples
+for (cl in calls) stopifnot(cl$nt == n_t, cl$nc == n_c, cl$ne == n_e,       # sizes kept per group
+                            identical(cl$yt, 5), identical(cl$yc, 1), identical(cl$ye, -7))  # no mixing of groups
+stopifnot(r$B_ok == 11L, length(r$errors) == 1L,                            # the failed resample is dropped
+          isTRUE(all.equal(unname(r$se["AIPW"]), sd(r$boot[complete.cases(r$boot), "AIPW"]))),
+          isTRUE(all.equal(unname(r$se["ACW"]), unname(r$se["AIPW"]))))
+cat("part 1 (stub): ok\n")
+
+## ---- part 2: real srEC() ------------------------------------------------------------------------
+if (requireNamespace("SelectiveIntegrative", quietly = TRUE) && "srEC" %in% getNamespaceExports("SelectiveIntegrative") &&
+    "data_rt" %in% names(formals(SelectiveIntegrative::srEC))) {
+  suppressPackageStartupMessages({ library(SelectiveIntegrative); library(glmnet); library(caret) })
+  set.seed(20261219)
+  n_rt <- 150; n_ec <- 150
+  mkX <- function(n, m) cbind(1, X1 = rnorm(n, m), X2 = rbinom(n, 1, 0.5))
+  Xr <- mkX(n_rt, 0); Xe <- mkX(n_ec, 0.3); A <- rbinom(n_rt, 1, 2 / 3); bad <- rbinom(n_ec, 1, 0.3)
+  ## continuous: ATE 1, 30% of externals biased by +2
+  Yr <- 1 + Xr[, "X1"] + 0.5 * Xr[, "X2"] + A + rnorm(n_rt); Ye <- 1 + Xe[, "X1"] + 0.5 * Xe[, "X2"] + 2 * bad + rnorm(n_ec)
+  rc <- srec_bc_boot(list(X = Xr, A = A, Y = Yr), list(X = Xe, Y = Ye), B = 10, seed = 3)
+  ## binary: logit model, 30% of externals biased by +1.5 on the logit scale
+  pl <- function(X, a, e) plogis(-0.5 + 0.5 * X[, "X1"] + 0.3 * X[, "X2"] + a + e)
+  Ybr <- rbinom(n_rt, 1, pl(Xr, A, 0)); Ybe <- rbinom(n_ec, 1, pl(Xe, 0, 1.5 * bad))
+  rb <- srec_bc_boot(list(X = Xr, A = A, Y = Ybr), list(X = Xe, Y = Ybe), B = 10, seed = 4)
+  for (r2 in list(rc, rb)) stopifnot(r2$B_ok >= 8, all(is.finite(r2$est)), all(is.finite(r2$se)), all(r2$se > 0))
+  stopifnot(abs(rb$est["AIPW"]) < 1)                                         # a risk difference
+  cat(sprintf("part 2 (srEC): continuous ACW.final %.3f (boot se %.3f, kept %d); binary ACW.final %.3f (boot se %.3f, kept %d)\n",
+              rc$est["ACW.final"], rc$se["ACW.final"], rc$n_kept, rb$est["ACW.final"], rb$se["ACW.final"], rb$n_kept))
+} else cat("part 2 skipped: SelectiveIntegrative 2.0 not installed\n")
+cat("test_srec_bc_boot: ok\n")
