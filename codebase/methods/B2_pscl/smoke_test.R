@@ -18,7 +18,7 @@ res <- tryCatch({
     estimand = list(quantities = list("p_control", "p_treatment", "risk_difference"),
                     treatment_prior = list(dist = "beta", a = 1, b = 1), control_vague_prior = list(dist = "beta", a = 1, b = 1)),
     execution = list(seed = 7, n_draws = 1000, credible_level = 0.95), decision_rules = list(),
-    data_hash = "sha256:smoke", config_hash = "sha256:smoke", method_version = "1.0")
+    data_hash = "sha256:smoke", config_hash = "sha256:smoke", method_version = "1.2")
   out <- list(); maxdiff <- 0
   for (A in c(0, 40)) {
     r <- run_configuration(env(A), ds)
