@@ -26,7 +26,7 @@ SREC_BC_ESTIMATORS <- c("AIPW", "ACW", "ACW.lasso", "ACW.final")
 ## Turn one srEC() return value into the four estimates and the number of external controls kept.
 ## When none is kept, srEC 2.0 (srEC.R, the "no external controls are selected" branch) reads a list element that does
 ## not exist (EST.ACW.res$tau_hc_i), so its ACW comes back empty and there is no ACW.final. The selective estimates are
-## then the AIPW, and the full-borrowing ACW is NA for that fit only; it does not drop the other columns.
+## then the AIPW; the full-borrowing ACW is left NA here and srec_bc_fit() fetches it with selective = FALSE.
 srec_bc_parse <- function(out) {
   if (is.null(out$subset.idx)) stop("srEC() returned no subset.idx (was selective = FALSE?)")
   one <- function(v) { v <- unname(as.numeric(unlist(v))); if (length(v) >= 1L && is.finite(v[1])) v[1] else NA_real_ }
@@ -36,13 +36,18 @@ srec_bc_parse <- function(out) {
   list(est = est, n_kept = n_kept)
 }
 
-## One srEC fit.
-srec_bc_fit <- function(data_rt, data_ec, method = "glm", ...) {
-  out <- SelectiveIntegrative::srEC(
-    data_rt = data_rt,
-    data_ec = list(list(X = data_ec$X, A = 0, Y = data_ec$Y)),
-    method = method, ...)
-  srec_bc_parse(out)
+## One srEC fit. If the selective fit returns no ACW (none kept), the full-borrowing ACW is computed by a second call
+## with selective = FALSE: srEC 2.0 computes ACW before any selection (srEC.R, the `if(!selective)` return), so it is
+## the same ACW the selective fit would have used.
+srec_bc_fit <- function(data_rt, data_ec, method = "glm", ..., srec_fun = SelectiveIntegrative::srEC) {
+  ec <- list(list(X = data_ec$X, A = 0, Y = data_ec$Y))
+  r <- srec_bc_parse(srec_fun(data_rt = data_rt, data_ec = ec, method = method, selective = TRUE, ...))
+  if (is.na(r$est[["ACW"]])) {
+    full <- srec_fun(data_rt = data_rt, data_ec = ec, method = method, selective = FALSE, ...)
+    v <- unname(as.numeric(unlist(full$est$ACW)))
+    if (length(v) >= 1L && is.finite(v[1])) r$est[["ACW"]] <- v[1]
+  }
+  r
 }
 
 ## Resample one trial list by row index: X, A, Y and any per-patient element (length n) follow the rows; scalars such
@@ -57,37 +62,56 @@ srec_bc_take_rt <- function(data_rt, ir) {
   })
 }
 
-srec_bc_boot <- function(data_rt, data_ec, B = 100L, seed = NULL, method = "glm",
-                         fit_fun = srec_bc_fit, ...) {
-  if ("selective" %in% names(list(...)))
+## Arguments in `...` go to srEC() unchanged in every resample, so one value per patient cannot follow the resampled
+## rows. Refuse them (and `weights` by name).
+srec_bc_check_dots <- function(dots, n_rt, n_e) {
+  if ("selective" %in% names(dots))
     stop("srec_bc_boot() always fits the selective estimator; do not pass 'selective' (with selective = FALSE ",
          "srEC() returns no subset.idx and every fit would look as if no external control were kept)")
+  sizes <- c(n_rt, n_e, n_rt + n_e)
+  for (k in seq_along(dots)) {
+    v <- dots[[k]]; nm <- if (is.null(names(dots))) "" else names(dots)[k]
+    len <- if (is.matrix(v) || is.data.frame(v)) nrow(v) else if (is.atomic(v)) length(v) else NA_integer_
+    if (identical(nm, "weights") || (!is.na(len) && len > 1L && len %in% sizes))
+      stop("argument '", nm, "' in ... looks like one value per patient (length ", len, "); it cannot follow the ",
+           "bootstrap rows. Put per-patient values in data_rt instead, or leave them out.")
+  }
+  invisible(TRUE)
+}
+
+srec_bc_boot <- function(data_rt, data_ec, B = 100L, seed = NULL, method = "glm",
+                         fit_fun = srec_bc_fit, ...) {
   stopifnot(is.list(data_rt), all(c("X", "A", "Y") %in% names(data_rt)),
             is.list(data_ec), all(c("X", "Y") %in% names(data_ec)),
             B >= 2, all(data_rt$A %in% c(0, 1)))
-  if (!is.null(seed)) set.seed(seed)
   idx_t <- which(data_rt$A == 1); idx_c <- which(data_rt$A == 0); n_e <- length(data_ec$Y)
   stopifnot(length(idx_t) > 0, length(idx_c) > 0, n_e > 0)
+  srec_bc_check_dots(list(...), length(data_rt$Y), n_e)
+
+  ## All resampling indices are drawn before any fit, so a set.seed() inside a fit (or caret's seeds) cannot make
+  ## the resamples repeat.
+  if (!is.null(seed)) set.seed(seed)
+  draw <- function(i) if (length(i) == 1L) i else sample(i, length(i), replace = TRUE)
+  idx <- lapply(seq_len(B), function(b) list(ir = c(draw(idx_t), draw(idx_c)),
+                                             ie = sample.int(n_e, n_e, replace = TRUE)))
 
   fit0 <- fit_fun(data_rt, data_ec, method = method, ...)
 
-  draw <- function(i) if (length(i) == 1L) i else sample(i, length(i), replace = TRUE)
   boot <- matrix(NA_real_, nrow = B, ncol = length(SREC_BC_ESTIMATORS),
                  dimnames = list(NULL, SREC_BC_ESTIMATORS))
   kept <- rep(NA_integer_, B); err <- character(0)
   for (b in seq_len(B)) {
-    ir <- c(draw(idx_t), draw(idx_c))
-    ie <- sample.int(n_e, n_e, replace = TRUE)
-    rt_b <- srec_bc_take_rt(data_rt, ir)
+    rt_b <- srec_bc_take_rt(data_rt, idx[[b]]$ir)
+    ie <- idx[[b]]$ie
     ec_b <- list(X = data_ec$X[ie, , drop = FALSE], Y = data_ec$Y[ie])
     fb <- tryCatch(fit_fun(rt_b, ec_b, method = method, ...), error = function(e) e)
     if (inherits(fb, "error")) { err <- c(err, conditionMessage(fb)); next }
     boot[b, ] <- fb$est[SREC_BC_ESTIMATORS]; kept[b] <- fb$n_kept
   }
-  ok <- !is.na(kept)                                   # resamples whose fit ran (an NA ACW alone does not drop one)
+  ok <- !is.na(kept)                                   # resamples whose fit ran
   if (sum(ok) < 2L) stop("fewer than 2 bootstrap fits succeeded: ", paste(unique(err), collapse = "; "))
   se <- apply(boot[ok, , drop = FALSE], 2, function(v) { v <- v[!is.na(v)]; if (length(v) >= 2L) stats::sd(v) else NA_real_ })
   list(est = fit0$est, se = se, n_kept = fit0$n_kept,
        B = B, B_ok = sum(ok), B_by_estimator = colSums(!is.na(boot[ok, , drop = FALSE])),
-       boot_n_kept = kept, boot = boot, errors = unique(err))
+       boot_n_kept = kept, boot = boot, idx = idx, errors = unique(err))
 }

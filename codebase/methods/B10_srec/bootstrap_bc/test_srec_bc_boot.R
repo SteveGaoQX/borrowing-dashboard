@@ -29,32 +29,43 @@ for (cl in calls) stopifnot(cl$nt == n_t, cl$nc == n_c, cl$ne == n_e,       # si
 stopifnot(r$B_ok == 11L, length(r$errors) == 1L,                            # the failed resample is dropped
           isTRUE(all.equal(unname(r$se["AIPW"]), sd(r$boot[complete.cases(r$boot), "AIPW"]))),
           isTRUE(all.equal(unname(r$se["ACW"]), unname(r$se["AIPW"]))))
-## srEC 2.0 shape when no external control is kept: ACW empty, no ACW.final; such resamples must be kept
-calls <- list()
-stub_none <- function(data_rt, data_ec, method, ...) {
-  calls[[length(calls) + 1L]] <<- data_rt
-  m <- mean(data_rt$X[, "x"])
-  kept_some <- length(calls) %% 2L == 0L
-  out <- if (kept_some) list(est = list(AIPW = m, ACW = m + 1, ACW.lasso = m + 2, ACW.final = m + 3), subset.idx = 1:3)
-         else list(est = list(AIPW = m, ACW = list(), ACW.lasso = m), subset.idx = integer(0))
-  srec_bc_parse(out)
+## srEC 2.0 shapes, through srec_bc_fit(): with selective = TRUE and none kept, ACW is empty and there is no
+## ACW.final; with selective = FALSE, AIPW and ACW come back. Every stub call resets the RNG, as a fit may.
+ncall <- 0L; seen <- list()
+stub_srec <- function(data_rt, data_ec, method, selective = TRUE, ...) {
+  set.seed(99)                                                              # a fit that resets the RNG
+  ncall <<- ncall + 1L
+  if (selective) seen[[length(seen) + 1L]] <<- data_rt
+  m <- mean(data_rt$X[, "x"]); acw <- m + mean(data_ec[[1]]$X[, "x"])
+  if (!selective) return(list(est = list(AIPW = m, ACW = acw)))
+  if (length(seen) %% 2L == 0L)
+    list(est = list(AIPW = m, ACW = acw, ACW.lasso = m + 2, ACW.final = m + 3), subset.idx = 1:3)
+  else list(est = list(AIPW = m, ACW = list(), ACW.lasso = m), subset.idx = integer(0))
 }
+fit_stub <- function(data_rt, data_ec, method = "glm", ...) srec_bc_fit(data_rt, data_ec, method, ..., srec_fun = stub_srec)
 rt_p <- c(rt, list(prob_A = 2 / 3, w = seq_len(n_t + n_c)))                 # scalar and per-patient extras
-r2 <- srec_bc_boot(rt_p, ec, B = 10, seed = 5, fit_fun = stub_none)
-stopifnot(r2$B_ok == 10L, r2$B_by_estimator[["AIPW"]] == 10L,              # no-kept resamples are not dropped
-          r2$B_by_estimator[["ACW"]] == 5L, r2$B_by_estimator[["ACW.final"]] == 10L,
-          is.na(r2$est[["ACW"]]), r2$est[["ACW.final"]] == r2$est[["AIPW"]],
-          all(r2$boot[r2$boot_n_kept == 0L, "ACW.final"] == r2$boot[r2$boot_n_kept == 0L, "AIPW"]))
-for (cl in calls) stopifnot(identical(cl$prob_A, 2 / 3), length(cl$w) == n_t + n_c,
-                            all(cl$w[cl$A == 1] <= n_t), all(cl$w[cl$A == 0] > n_t))   # w follows its rows
-## selective = FALSE is refused
-e <- tryCatch(srec_bc_boot(rt, ec, B = 3, fit_fun = stub, selective = FALSE), error = function(e) conditionMessage(e))
-stopifnot(is.character(e), grepl("selective", e))
+r2 <- srec_bc_boot(rt_p, ec, B = 10, seed = 5, fit_fun = fit_stub)
+stopifnot(r2$B_ok == 10L, all(r2$B_by_estimator == 10L),                    # ACW is there for every resample
+          is.finite(r2$est[["ACW"]]), r2$est[["ACW.final"]] == r2$est[["AIPW"]],
+          all(r2$boot[r2$boot_n_kept == 0L, "ACW.final"] == r2$boot[r2$boot_n_kept == 0L, "AIPW"]),
+          ncall == 11L + 6L,                                                # one extra selective = FALSE call per none-kept fit
+          length(unique(lapply(r2$idx, `[[`, "ir"))) == 10L,                # the RNG reset inside fits did not repeat draws
+          all(r2$se > 0))
+for (cl in seen) stopifnot(identical(cl$prob_A, 2 / 3), length(cl$w) == n_t + n_c,
+                           all(cl$w[cl$A == 1] <= n_t), all(cl$w[cl$A == 0] > n_t))   # w follows its rows
+## refused arguments
+e1 <- tryCatch(srec_bc_boot(rt, ec, B = 3, fit_fun = stub, selective = FALSE), error = function(e) conditionMessage(e))
+e2 <- tryCatch(srec_bc_boot(rt, ec, B = 3, fit_fun = stub, weights = rep(1, n_t + n_c)), error = function(e) conditionMessage(e))
+e3 <- tryCatch(srec_bc_boot(rt, ec, B = 3, fit_fun = stub, foo = rnorm(n_e)), error = function(e) conditionMessage(e))
+stopifnot(grepl("selective", e1), grepl("per patient", e2), grepl("per patient", e3))
 cat("part 1 (stub): ok\n")
 
 ## ---- part 2: real srEC() ------------------------------------------------------------------------
-if (requireNamespace("SelectiveIntegrative", quietly = TRUE) && "srEC" %in% getNamespaceExports("SelectiveIntegrative") &&
-    "data_rt" %in% names(formals(SelectiveIntegrative::srEC))) {
+source(file.path(here, "..", "..", "..", "smoke_env.R"))                     # library paths, as B10's smoke_test.R
+need <- c("SelectiveIntegrative", "caret", "glmnet", "nleqslv")
+miss <- need[!vapply(need, requireNamespace, logical(1), quietly = TRUE)]
+if (!length(miss) && !("data_rt" %in% names(formals(SelectiveIntegrative::srEC)))) miss <- "SelectiveIntegrative 2.0 (installed version is not 2.0)"
+if (!length(miss)) {
   suppressPackageStartupMessages({ library(SelectiveIntegrative); library(glmnet); library(caret) })
   set.seed(20261219)
   n_rt <- 150; n_ec <- 150
@@ -71,5 +82,5 @@ if (requireNamespace("SelectiveIntegrative", quietly = TRUE) && "srEC" %in% getN
   stopifnot(abs(rb$est["AIPW"]) < 1)                                         # a risk difference
   cat(sprintf("part 2 (srEC): continuous ACW.final %.3f (boot se %.3f, kept %d); binary ACW.final %.3f (boot se %.3f, kept %d)\n",
               rc$est["ACW.final"], rc$se["ACW.final"], rc$n_kept, rb$est["ACW.final"], rb$se["ACW.final"], rb$n_kept))
-} else cat("part 2 skipped: SelectiveIntegrative 2.0 not installed\n")
+} else cat("part 2 skipped: missing", paste(miss, collapse = ", "), "\n")
 cat("test_srec_bc_boot: ok\n")
