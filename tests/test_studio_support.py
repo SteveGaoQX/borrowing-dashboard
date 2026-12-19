@@ -185,6 +185,26 @@ def test_analyst_values_and_hints():
     assert S.check_value("SAM", "delta", 2.0, R, "binary") is not None
 
 
+def test_commensurate_with_covariates_is_read_as_adjusted():
+    # COMMENSURATE (participant_level: optional) is adjusted only in a result that fitted covariates
+    assert S.adjustment_label("COMMENSURATE") == "unadjusted"
+    assert S.adjustment_label("COMMENSURATE", False) == "unadjusted"
+    assert S.adjustment_label("COMMENSURATE", True) == "regression-adjusted"
+    assert S.adjustment_label("NO_BORROW", True) == "unadjusted" and S.adjustment_label("PSCL") == "PS-stratified"
+    plan = {"decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0,
+                                "probability": 0.975}]}
+    eff = lambda p, lo, hi: {"point": p, "lower": lo, "upper": hi, "interval_type": "equal_tailed_credible"}
+    row = lambda cid, mid, p, cov: {"config_id": cid, "method_id": mid, "status": "ok", "effect": eff(p, p - 0.15, p + 0.15),
+                                    "control_quantity": "p_control", "decision_probability": 0.9, "prior_predictive_p": 0.5,
+                                    "uses_covariates": cov}
+    results = [{"config_id": c, "status": "ok", "borrowing": {}, "warnings": []} for c in ("no_borrow", "comm")]
+    for cov, words in ((True, "1 unadjusted analyses: +0.150 (No borrowing). 1 covariate-adjusted: +0.120"),
+                       (False, "Treatment effect across 2 analyses")):
+        rows = [row("no_borrow", "NO_BORROW", 0.15, False), row("comm", "COMMENSURATE", 0.12, cov)]
+        sm = S.summary_lines(rows, S.verdicts(rows, results, plan), plan, results, R)
+        assert words in sm["effect"], sm["effect"]
+
+
 def test_cautions_and_summary_lines_lead_with_effects():
     plan = {"decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0,
                                 "probability": 0.975}]}

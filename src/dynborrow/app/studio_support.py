@@ -173,7 +173,15 @@ COVARIATE_MODES = {"adjust": "Covariate-adjusted", "ignore": "Outcome-based", "b
 ADJUSTMENT = {"PSCL": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regression-adjusted", "PS_PP": "PS-stratified"}
 
 
-def adjustment_label(method_id: str) -> str:
+# methods whose covariates are optional (participant_level: optional): adjusted only in a result that fitted them
+ADJUSTMENT_OPTIONAL = {"COMMENSURATE": "regression-adjusted"}
+
+
+def adjustment_label(method_id: str, uses_covariates: bool | None = None) -> str:
+    """How a method treats covariates. For a method whose covariates are optional, pass the result row's
+    `uses_covariates` (screening.comparison_table): adjusted when that configuration fitted covariates."""
+    if uses_covariates and method_id in ADJUSTMENT_OPTIONAL:
+        return ADJUSTMENT_OPTIONAL[method_id]
     return ADJUSTMENT.get(method_id, "unadjusted")
 
 
@@ -1133,8 +1141,8 @@ def summary_lines(rows: list[dict], verdict_rows: list[dict], plan: dict, result
             return (f"{words}: from {fmt(lo['effect']['point'], width)} ({method_name(lo['method_id'], register)}) to "
                     f"{fmt(hi['effect']['point'], width)} ({method_name(hi['method_id'], register)}).")
 
-        unadj = [r for r in base if adjustment_label(r["method_id"]) == "unadjusted"]
-        adj = [r for r in base if adjustment_label(r["method_id"]) != "unadjusted"]
+        unadj = [r for r in base if adjustment_label(r["method_id"], r.get("uses_covariates")) == "unadjusted"]
+        adj = [r for r in base if adjustment_label(r["method_id"], r.get("uses_covariates")) != "unadjusted"]
         if adj:
             text = " ".join(x for x in (span(unadj, f"Treatment effect, {len(unadj)} unadjusted analyses"),
                                         span(adj, f"{len(adj)} covariate-adjusted")) if x)
