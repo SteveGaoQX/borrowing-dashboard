@@ -35,12 +35,12 @@ def _schema_params(method_id: str, endpoint: str | None = None) -> set[str]:
 
 
 def test_rmap_register_parameters_equal_engine_reads():
-    reads = _engine_reads(("14_engine_rmap.R", "engine_rmap_rbest"), ("14_engine_rmap.R", "fit_map_mixture"))
+    reads = _engine_reads(("14_engine_rmap.R", "engine_rmap_rbest"), ("14_engine_rmap.R", "fit_map_mixture"), ("14_engine_rmap.R", "fit_map_mixture_uncached"))
     assert reads == _schema_params("RMAP")
 
 
 def test_sam_register_parameters_are_read_and_known_gaps_are_listed():
-    reads = _engine_reads(("15_engine_sam.R", "engine_sam_samprior"), ("14_engine_rmap.R", "fit_map_mixture"))
+    reads = _engine_reads(("15_engine_sam.R", "engine_sam_samprior"), ("14_engine_rmap.R", "fit_map_mixture"), ("14_engine_rmap.R", "fit_map_mixture_uncached"))
     schema = _schema_params("SAM")
     assert schema <= reads, schema - reads
     # Engine settings the SAM entry does not expose (found 2026-10-25, not yet decided): theta_h and method_w of
@@ -122,8 +122,10 @@ def test_robust_mean_is_fixed_at_one_half_for_binary():
 def test_continuous_register_parameters_equal_engine_reads():
     assert _engine_reads(("22_engines_continuous.R", "engine_pp_fixed_normal")) == _schema_params("PP_FIXED", "continuous")
     assert _engine_reads(("22_engines_continuous.R", "engine_rmap_rbest_normal"),
-                         ("22_engines_continuous.R", "fit_map_mixture_normal")) == _schema_params("RMAP", "continuous")
-    reads = _engine_reads(("22_engines_continuous.R", "engine_sam_samprior_normal"), ("22_engines_continuous.R", "fit_map_mixture_normal"))
+                         ("22_engines_continuous.R", "fit_map_mixture_normal"),
+                         ("22_engines_continuous.R", "fit_map_mixture_normal_uncached")) == _schema_params("RMAP", "continuous")
+    reads = _engine_reads(("22_engines_continuous.R", "engine_sam_samprior_normal"), ("22_engines_continuous.R", "fit_map_mixture_normal"),
+                         ("22_engines_continuous.R", "fit_map_mixture_normal_uncached"))
     schema = _schema_params("SAM", "continuous")
     assert schema <= reads, schema - reads
     assert reads - schema == {"n_components", "mcmc"}   # the same MAP-branch settings the binary SAM entry leaves out

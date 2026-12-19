@@ -439,7 +439,7 @@ values are rounded from `examples/runs/rbest_as_placebo/rmap.result.json`. The s
 ```json
 {
   "tool": {"name": "rmap_binary", "version": "0.1", "method_id": "RMAP", "method_version": "1.1", "endpoint": "binary", "register_version": "0.1.0"},
-  "params_resolved": {"tau_prior": {"dist": "HalfNormal", "scale": 1}, "robust_weight": 0.2, "robust_mean": 0.5, "beta_prior_sd": 2, "n_components": 4},
+  "params_resolved": {"tau_prior": {"dist": "HalfNormal", "scale": 0.5}, "robust_weight": 0.2, "robust_mean": 0.5, "beta_prior_sd": 2, "n_components": 3},
   "param_sources": {"tau_prior": "register_default", "robust_weight": "register_default", "robust_mean": "register_default", "beta_prior_sd": "register_default", "n_components": "register_default"},
   "dataset_warnings": ["no participant-level data: covariate-aware routes (PSCL) unavailable"],
   "run_dir": "runs/<run_id>",

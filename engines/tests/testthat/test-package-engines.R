@@ -63,6 +63,21 @@ test_that("rMAP robust component follows robust_mean by the RBesT rule, Beta(2m,
     expect_error(engine_rmap_rbest(example_dataset(), list(robust_weight = bad), example_estimand(), example_execution()), "robust_weight must lie in")
 })
 
+test_that("MAP settings whose defaults changed are filled before the cache key; SAM keeps the old ones", {
+  expect_equal(map_with_defaults(list())[c("tau_prior", "n_components")], list(tau_prior = list(dist = "HalfNormal", scale = 1), n_components = 4L))
+  expect_equal(map_with_defaults(list(), tau_scale = 0.5, n_components = 3L)$tau_prior$scale, 0.5)
+  given <- list(tau_prior = list(dist = "HalfNormal", scale = 0.25), n_components = 2L)
+  expect_identical(map_with_defaults(given)[names(given)], given)                  # explicit values are never replaced
+  expect_null(map_with_defaults(list(), tau_scale = NULL)$tau_prior)              # continuous: tau default unchanged
+  # a frozen cache made before RMAP 1.3 / 1.4 stored an omitted setting as NULL; it must not answer for the new defaults
+  hc <- hist_counts(example_dataset()); keys <- c("tau_prior", "n_components", "mcmc", "beta_prior_sd")
+  cache <- new.env(); cache$.frozen <- TRUE
+  old_key <- paste(deparse(list("binomial", hc, map_settings(list(), keys)), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = "")
+  assign(old_key, list(stale = TRUE), envir = cache)
+  old <- options(borrowengines.map_cache = cache); on.exit(options(old))
+  expect_error(fit_map_mixture(hc, list(), list(seed = 1)), "not in the prefit MAP cache")
+})
+
 test_that("SAM weight falls under conflict and the engine reproduces SAMprior::SAM_weight", {
   skip_if_not_installed("SAMprior")
   est <- example_estimand(); ex <- example_execution()

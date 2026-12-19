@@ -18,7 +18,7 @@ engine_sam_samprior <- function(dataset, params, estimand, execution, rules = li
     if_prior <- RBesT::mixbeta(c(1, cp$a + sum(hc$x), cp$b + sum(hc$n - hc$x)))
     if_desc <- sprintf("pooled historical Beta(%g, %g)", cp$a + sum(hc$x), cp$b + sum(hc$n - hc$x))
   } else if (identical(ip_type, "map")) {
-    fm <- fit_map_mixture(hc, params, execution)
+    fm <- fit_map_mixture(hc, map_with_defaults(params, tau_scale = 0.5, n_components = 3L), execution)   # SAM keeps the MAP defaults before RMAP 1.3 / 1.4
     if_prior <- fm$map_mix; map_info <- list(max_rhat = fm$max_rhat, n_components = ncol(fm$map_mix))
     if_desc <- sprintf("MAP prior (%d components) from %d studies", ncol(fm$map_mix), hc$H)
   } else stop("informative_prior must be 'pooled_beta' or 'map'")

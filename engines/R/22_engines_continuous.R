@@ -44,9 +44,11 @@ engine_pp_fixed_normal <- function(dataset, params, estimand, execution, rules =
 # gMAP(cbind(mean, se) ~ 1 | study, weights = n, family = gaussian) as in RBesT's normal-endpoint article. tau_prior$scale
 # and beta_prior$sd are in data units; null means tau ~ HalfNormal(sigma_h / 2) (the article's choice) and an intercept
 # prior N(beta_prior$mean, (100 sigma_h)^2), much wider than the article's N(0, sigma^2) for the Crohn data. The fitted mixture keeps RBesT's reference scale sigma_h = sqrt(sum n / sum 1/se^2).
-fit_map_mixture_normal <- function(hn, params, execution)
+fit_map_mixture_normal <- function(hn, params, execution) {
+  params <- map_with_defaults(params, tau_scale = NULL)   # 14_engine_rmap.R; the continuous tau default (sigma_h / 2) is unchanged
   map_fit_cached(list("normal", hn, map_settings(params, c("tau_prior", "beta_prior", "n_components", "mcmc"))),   # 14_engine_rmap.R
                  function() fit_map_mixture_normal_uncached(hn, params, execution), execution$seed)
+}
 
 fit_map_mixture_normal_uncached <- function(hn, params, execution) {
   need_package("RBesT"); need_package("rstan")
@@ -136,7 +138,7 @@ engine_sam_samprior_normal <- function(dataset, params, estimand, execution, rul
     if_prior <- RBesT::mixnorm(informative = c(1, m_pool, sqrt(1 / prec)), sigma = sigma_h)
     if_desc <- sprintf("pooled historical N(%.6g, %.6g^2)", m_pool, sqrt(1 / prec))
   } else if (identical(ip_type, "map")) {
-    fm <- fit_map_mixture_normal(hn, params, execution)
+    fm <- fit_map_mixture_normal(hn, map_with_defaults(params, tau_scale = NULL, n_components = 3L), execution)   # SAM keeps 3 components (RMAP default before 1.4)
     if_prior <- fm$map_mix; map_info <- list(max_rhat = fm$max_rhat, n_components = ncol(fm$map_mix))
     if_desc <- sprintf("MAP prior (%d components) from %d studies", ncol(fm$map_mix), hn$H)
   } else stop("informative_prior must be 'pooled_normal' or 'map' for a continuous endpoint")

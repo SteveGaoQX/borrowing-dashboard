@@ -19,15 +19,25 @@ map_fit_cached <- function(key, fit, seed = NULL) {
 
 map_settings <- function(params, keys) setNames(lapply(keys, function(k) params[[k]]), keys)
 
-fit_map_mixture <- function(hc, params, execution)
+# Fill the MAP settings whose engine defaults changed (tau_prior HalfNormal(0.5) -> 1 in RMAP 1.3, n_components 3 -> 4 in
+# RMAP 1.4) before the cache key is built, so that a cache entry fitted under the old defaults (key NULL) never answers
+# for the new ones. SAM with informative_prior = map passes the old values and keeps its earlier behaviour.
+map_with_defaults <- function(params, tau_scale = 1, n_components = 4L) {
+  if (is.null(params$tau_prior) && !is.null(tau_scale)) params$tau_prior <- list(dist = "HalfNormal", scale = tau_scale)
+  if (is.null(params$n_components)) params$n_components <- n_components
+  params
+}
+
+fit_map_mixture <- function(hc, params, execution) {
+  params <- map_with_defaults(params)
   map_fit_cached(list("binomial", hc, map_settings(params, c("tau_prior", "n_components", "mcmc", "beta_prior_sd"))),
                  function() fit_map_mixture_uncached(hc, params, execution), execution$seed)
+}
 
 fit_map_mixture_uncached <- function(hc, params, execution) {
   need_package("RBesT"); need_package("rstan")
   # Default HalfNormal(1) on the logit scale: Schmidli et al. (2014) example and the RBesT binary vignette (control rates
-  # between about 20% and 80%); HalfNormal(0.5) until register RMAP 1.3 (2026-12-18). Also the fallback of SAM with
-  # informative_prior = map, whose plans give tau_prior explicitly.
+  # between about 20% and 80%); HalfNormal(0.5) until register RMAP 1.3 (2026-12-18). fit_map_mixture() fills it first.
   tau <- params$tau_prior %||% list(dist = "HalfNormal", scale = 1)
   Nc <- as.integer(params$n_components %||% 4)   # at most 4 components, RBesT automixfit's default Nc = 1:4 (RMAP 1.4; 3 before)
   mc <- params$mcmc %||% list()
