@@ -28,3 +28,55 @@ n = (88, 122), X = 7, N = 34. Reference optimizers: `optimize(tol = 1e-10)`; mul
 ## Survival extension
 
 `engine = marginal_mle`; `weight_mode = combined` (default, study-specific discounts) or `pooled` (one common discount); `grid_size = 257` (65?4097). The estimand supplies proper positive Gamma shape and rate. Discounts are fitted using current control data only.
+
+## Survival review: one discount per study or one shared discount? (working draft, 12-17--12-18)
+
+**Model choice — [`weight_mode`](../../../engines/R/30_engine_eb_pp_survival.R#L31).**
+We choose whether historical studies share a borrowing weight. For example, with
+three studies, `combined` estimates three weights jointly, one per study, while
+`pooled` estimates one weight and applies it to all three. In either case, the
+EB model estimates the weights by maximizing the marginal likelihood of the
+current control data. Each study's weight applies to its events and time at risk
+in every interval. With one study, both modes give the same result.
+
+- **(a) Maximum borrowing:** Both modes allow a weight of 1 for every study,
+  so the model can use all historical events and time at risk.
+  **Thus no survival EB hyperparameter sets a borrowing cap (a).**
+
+- **(b) Response to conflict:** If one historical study disagrees with the current
+  controls, `combined` can reduce that study's weight alone. With `pooled`, a
+  drop in the shared weight from 1 to 0.5 halves every study's contribution,
+  even if some studies agree with the current controls.
+  **So `weight_mode` is a modeling choice affecting (b).** It determines
+  whether borrowing backs off study by study or for all studies together.
+
+- **(c) Numerical accuracy:** `grid_size` controls how finely the engine
+  [searches for a single weight](../../../engines/R/30_engine_eb_pp_survival.R#L42)
+  (one study or `pooled`). Increasing the grid from 257 to 1025 barely changed
+  the maximum marginal log likelihood in the [accuracy check](../../../engines/tests/testthat/test-eb-pp-survival.R#L98).
+  With multiple studies, `combined` estimates the weights without this grid.
+  **So `grid_size` belongs to (c) only.** Keep it fixed at the
+  [default of 257](../../../src/dynborrow/register/methods.yaml#L734).
+
+**Authors' choices.** [Gravestock & Held (2019)](https://doi.org/10.1002/bimj.201700246)
+compared Combined, Pooled and Separate for **binary** outcomes. They favored Combined;
+Pooled borrowed over a narrower range of current responses. In the cure example,
+Combined gave Kollef, Freire and Shorr weights (1, 0, 0); Pooled gave each 0.25
+([preprint, Table 1, §§5.1 and 6](https://arxiv.org/pdf/1708.08239#page=11);
+[authors' code](code/journal_supplement/Code/Examples/Section_3.R#L234)).
+Separate fits each study independently and is not offered for survival.
+
+**A3a survival check.** Both modes were applied to the same 5,000 simulated
+trials per scenario in a local rerun of [run 8](runs/8/CHECK.md), scenarios 7 and 8.
+One historical hazard matched the current control (0.10); the other was twice as high (0.20).
+
+| Mode | Type I error (treatment HR 1) | Power (treatment HR 0.65) |
+|---|---:|---:|
+| Combined | 7.48% | 56.16% |
+| Pooled | 9.62% | 52.56% |
+
+Combined matched the [saved rejection rates](runs/8/actual.json). For Pooled,
+only the [fit](run_validation.R#L86) changed to `weight_mode="pooled"`.
+This one-interval comparison does not establish type I error control across drifts.
+
+**Studio recommendation:** Consulted with codex, should probably fix `weight_mode=combined`, `engine=marginal_mle` and `grid_size=257`; tune nothing, and use `pooled` only as a sensitivity check with multiple histories.
