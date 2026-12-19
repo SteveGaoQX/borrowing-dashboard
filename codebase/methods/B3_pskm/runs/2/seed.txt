@@ -1,0 +1,1 @@
+set.seed(seed) before generating each data set, seed = 20261020, ..., 20261024 (the same data for A = 30 and 100). The estimators have no randomness.

@@ -1,0 +1,1216 @@
+{
+ "versions": {
+  "R": "4.5.1 (Harvard Cannon, module R/4.5.1-fasrc01)",
+  "psrwe": "3.2-2",
+  "run_by": "run_cannon.slurm (test partition)"
+ },
+ "n_checks": 129,
+ "n_passed": 128,
+ "verdict": "partly reproduced",
+ "pass": false,
+ "rule": "pass = every number of Tables 4-7 agrees, plus the two external survival probabilities of Table 3 and the fast-jackknife check. A rate agrees when |ours - paper| <= 3 sqrt(p (1 - p) (1/3000 + 1/R)) with p the paper's rate; the mean estimate, bias x 100 and MSE x 100 when |ours - paper| <= 0.0005 (rounding, on the paper's scale) + 3 sqrt(2) x our Monte Carlo SE",
+ "truth": {
+  "b0": -0.94925185,
+  "h": -0.36031241,
+  "bc0": -2.33168343,
+  "S_rct_control": 0.58712917,
+  "S_rct_treated_alt": 0.68610991,
+  "S_external": {
+   "S1": 0.58708059,
+   "S2": 0.49302501,
+   "S3": 0.53709938
+  },
+  "theta_true": {
+   "null": 0,
+   "alt": 0.09898074
+  },
+  "mc_n": 2000000,
+  "paper_table3": {
+   "S_rct_control": 0.587,
+   "S_rct_treated_alt": 0.686,
+   "S_external": {
+    "S1": 0.587,
+    "S2": 0.494,
+    "S3": 0.537
+   },
+   "theta": {
+    "null": -0.000179,
+    "alt": 0.0987
+   },
+   "b0": -0.28,
+   "h": -0.359,
+   "bc0": -0.072
+  }
+ },
+ "summary": [
+  {
+   "config": "S0N",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": -0.00016719199435416999,
+   "bias_x100": -0.016719199435416998,
+   "mse_x100": 0.13125988733883337,
+   "mean_borrowed": 0.0,
+   "km_test_jackknife": 0.050666666666666665,
+   "km_test_conventional": 0.051,
+   "km_test_appendix_formula": 0.051,
+   "logrank_test_jackknife": 0.04633333333333333,
+   "logrank_test_conventional": 0.04733333333333333,
+   "logrank_test_appendix_formula": 0.04733333333333333,
+   "rmst_test_jackknife": 0.04466666666666667,
+   "rmst_test_conventional": 0.04566666666666667,
+   "rmst_test_appendix_formula": 0.04566666666666667
+  },
+  {
+   "config": "S1N_K5",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": -0.0009497084584062742,
+   "bias_x100": -0.09497084584062741,
+   "mse_x100": 0.10135906270224666,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.051666666666666666,
+   "km_test_conventional": 0.054,
+   "km_test_appendix_formula": 0.029666666666666668,
+   "logrank_test_jackknife": 0.05366666666666667,
+   "logrank_test_conventional": 0.029,
+   "logrank_test_appendix_formula": 0.029,
+   "rmst_test_jackknife": 0.05,
+   "rmst_test_conventional": 0.025666666666666667,
+   "rmst_test_appendix_formula": 0.02666666666666667,
+   "max_psrwe_minus_fast": 6.98108237884298e-13
+  },
+  {
+   "config": "S1N_K1",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.0005298129875496106,
+   "bias_x100": 0.05298129875496106,
+   "mse_x100": 0.09828297679161661,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.054,
+   "km_test_conventional": 0.055,
+   "km_test_appendix_formula": 0.026333333333333334,
+   "logrank_test_jackknife": 0.052,
+   "logrank_test_conventional": 0.02266666666666667,
+   "logrank_test_appendix_formula": 0.02266666666666667,
+   "rmst_test_jackknife": 0.051666666666666666,
+   "rmst_test_conventional": 0.023666666666666666,
+   "rmst_test_appendix_formula": 0.024666666666666667,
+   "max_psrwe_minus_fast": 4.86366502627789e-12
+  },
+  {
+   "config": "S2N_K5",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.004138537067943962,
+   "bias_x100": 0.41385370679439626,
+   "mse_x100": 0.09797952832480424,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.04833333333333333,
+   "km_test_conventional": 0.049666666666666665,
+   "km_test_appendix_formula": 0.03133333333333333,
+   "logrank_test_jackknife": 0.050333333333333334,
+   "logrank_test_conventional": 0.029,
+   "logrank_test_appendix_formula": 0.029,
+   "rmst_test_jackknife": 0.046,
+   "rmst_test_conventional": 0.023333333333333334,
+   "rmst_test_appendix_formula": 0.023333333333333334,
+   "max_psrwe_minus_fast": 8.09574629556664e-13
+  },
+  {
+   "config": "S2N_K1",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.044163697167807055,
+   "bias_x100": 4.4163697167807054,
+   "mse_x100": 0.2932772544694,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.28933333333333333,
+   "km_test_conventional": 0.29133333333333333,
+   "km_test_appendix_formula": 0.20266666666666666,
+   "logrank_test_jackknife": 0.30866666666666664,
+   "logrank_test_conventional": 0.21533333333333332,
+   "logrank_test_appendix_formula": 0.21533333333333332,
+   "rmst_test_jackknife": 0.273,
+   "rmst_test_conventional": 0.18666666666666668,
+   "rmst_test_appendix_formula": 0.188,
+   "max_psrwe_minus_fast": 4.99023045108515e-12
+  },
+  {
+   "config": "S3N_K5",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.002601178182478797,
+   "bias_x100": 0.26011781824787966,
+   "mse_x100": 0.09905995912732327,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.054,
+   "km_test_conventional": 0.057666666666666665,
+   "km_test_appendix_formula": 0.026,
+   "logrank_test_jackknife": 0.055,
+   "logrank_test_conventional": 0.028333333333333332,
+   "logrank_test_appendix_formula": 0.028333333333333332,
+   "rmst_test_jackknife": 0.048,
+   "rmst_test_conventional": 0.027,
+   "rmst_test_appendix_formula": 0.027,
+   "max_psrwe_minus_fast": 7.68413110918686e-13
+  },
+  {
+   "config": "S3N_K1",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.021030468386395218,
+   "bias_x100": 2.103046838639522,
+   "mse_x100": 0.14493113309794353,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.10733333333333334,
+   "km_test_conventional": 0.108,
+   "km_test_appendix_formula": 0.068,
+   "logrank_test_jackknife": 0.11766666666666667,
+   "logrank_test_conventional": 0.07066666666666667,
+   "logrank_test_appendix_formula": 0.07066666666666667,
+   "rmst_test_jackknife": 0.10633333333333334,
+   "rmst_test_conventional": 0.061,
+   "rmst_test_appendix_formula": 0.06166666666666667,
+   "max_psrwe_minus_fast": 4.43023395746422e-12
+  },
+  {
+   "config": "S0A",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.09799754791343095,
+   "bias_x100": -0.09831920865690467,
+   "mse_x100": 0.11783333839027997,
+   "mean_borrowed": 0.0,
+   "km_test_jackknife": 0.808,
+   "km_test_conventional": 0.8086666666666666,
+   "km_test_appendix_formula": 0.8086666666666666,
+   "logrank_test_jackknife": 0.8193333333333334,
+   "logrank_test_conventional": 0.8193333333333334,
+   "logrank_test_appendix_formula": 0.8193333333333334,
+   "rmst_test_jackknife": 0.7546666666666667,
+   "rmst_test_conventional": 0.7563333333333333,
+   "rmst_test_appendix_formula": 0.7563333333333333
+  },
+  {
+   "config": "S1A_K5",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.09906051035660643,
+   "bias_x100": 0.007977035660642864,
+   "mse_x100": 0.09282645375429269,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.9,
+   "km_test_conventional": 0.9056666666666666,
+   "km_test_appendix_formula": 0.8483333333333334,
+   "logrank_test_jackknife": 0.9156666666666666,
+   "logrank_test_conventional": 0.8533333333333334,
+   "logrank_test_appendix_formula": 0.8533333333333334,
+   "rmst_test_jackknife": 0.8593333333333333,
+   "rmst_test_conventional": 0.785,
+   "rmst_test_appendix_formula": 0.7863333333333333,
+   "max_psrwe_minus_fast": 6.75015598972095e-13
+  },
+  {
+   "config": "S1A_K1",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.09983516552208145,
+   "bias_x100": 0.08544255220814592,
+   "mse_x100": 0.09456132488844965,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.9003333333333333,
+   "km_test_conventional": 0.9023333333333333,
+   "km_test_appendix_formula": 0.8436666666666667,
+   "logrank_test_jackknife": 0.9166666666666666,
+   "logrank_test_conventional": 0.857,
+   "logrank_test_appendix_formula": 0.857,
+   "rmst_test_jackknife": 0.8606666666666667,
+   "rmst_test_conventional": 0.7816666666666666,
+   "rmst_test_appendix_formula": 0.7846666666666666,
+   "max_psrwe_minus_fast": 4.38404867963982e-12
+  },
+  {
+   "config": "S2A_K5",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.10414873421653248,
+   "bias_x100": 0.5167994216532484,
+   "mse_x100": 0.09527730253292807,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.9233333333333333,
+   "km_test_conventional": 0.9273333333333333,
+   "km_test_appendix_formula": 0.8843333333333333,
+   "logrank_test_jackknife": 0.9363333333333334,
+   "logrank_test_conventional": 0.896,
+   "logrank_test_appendix_formula": 0.896,
+   "rmst_test_jackknife": 0.89,
+   "rmst_test_conventional": 0.8313333333333334,
+   "rmst_test_appendix_formula": 0.8333333333333334,
+   "max_psrwe_minus_fast": 8.63309423948522e-13
+  },
+  {
+   "config": "S2A_K1",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.14316263914908228,
+   "bias_x100": 4.418189914908228,
+   "mse_x100": 0.2874247349406496,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.996,
+   "km_test_conventional": 0.9963333333333333,
+   "km_test_appendix_formula": 0.9893333333333333,
+   "logrank_test_jackknife": 0.9966666666666667,
+   "logrank_test_conventional": 0.9923333333333333,
+   "logrank_test_appendix_formula": 0.9923333333333333,
+   "rmst_test_jackknife": 0.9916666666666667,
+   "rmst_test_conventional": 0.981,
+   "rmst_test_appendix_formula": 0.9823333333333333,
+   "max_psrwe_minus_fast": 4.66826577394386e-12
+  },
+  {
+   "config": "S3A_K5",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.10281926257496009,
+   "bias_x100": 0.3838522574960086,
+   "mse_x100": 0.09145253622097732,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.921,
+   "km_test_conventional": 0.925,
+   "km_test_appendix_formula": 0.8756666666666667,
+   "logrank_test_jackknife": 0.9333333333333333,
+   "logrank_test_conventional": 0.883,
+   "logrank_test_appendix_formula": 0.883,
+   "rmst_test_jackknife": 0.8863333333333333,
+   "rmst_test_conventional": 0.83,
+   "rmst_test_appendix_formula": 0.833,
+   "max_psrwe_minus_fast": 7.24753590475302e-13
+  },
+  {
+   "config": "S3A_K1",
+   "reps": 3000,
+   "failed": 0,
+   "theta_hat": 0.1211029661916764,
+   "bias_x100": 2.212222619167641,
+   "mse_x100": 0.13806791644075977,
+   "mean_borrowed": 200.0,
+   "km_test_jackknife": 0.9793333333333333,
+   "km_test_conventional": 0.9796666666666667,
+   "km_test_appendix_formula": 0.959,
+   "logrank_test_jackknife": 0.985,
+   "logrank_test_conventional": 0.9666666666666667,
+   "logrank_test_appendix_formula": 0.9666666666666667,
+   "rmst_test_jackknife": 0.973,
+   "rmst_test_conventional": 0.941,
+   "rmst_test_appendix_formula": 0.9413333333333334,
+   "max_psrwe_minus_fast": 4.55813164990104e-12
+  }
+ ],
+ "checks": [
+  {
+   "check": "S0N: mean estimate",
+   "ours": -0.00017,
+   "paper": 0.0,
+   "limit": 0.00331,
+   "pass": true
+  },
+  {
+   "check": "S0N: bias x 100",
+   "ours": -0.01672,
+   "paper": -0.02,
+   "limit": 0.28118,
+   "pass": true
+  },
+  {
+   "check": "S0N: MSE x 100",
+   "ours": 0.13126,
+   "paper": 0.125,
+   "limit": 0.01484,
+   "pass": true
+  },
+  {
+   "check": "S0N: km test rejection rate, jackknife variance",
+   "ours": 0.05067,
+   "paper": 0.042,
+   "limit": 0.01554,
+   "pass": true
+  },
+  {
+   "check": "S0N: km test rejection rate, conventional variance",
+   "ours": 0.051,
+   "paper": 0.042,
+   "limit": 0.01554,
+   "pass": true
+  },
+  {
+   "check": "S0N: logrank test rejection rate, jackknife variance",
+   "ours": 0.04633,
+   "paper": 0.047,
+   "limit": 0.01639,
+   "pass": true
+  },
+  {
+   "check": "S0N: logrank test rejection rate, conventional variance",
+   "ours": 0.04733,
+   "paper": 0.048,
+   "limit": 0.01656,
+   "pass": true
+  },
+  {
+   "check": "S0N: rmst test rejection rate, jackknife variance",
+   "ours": 0.04467,
+   "paper": 0.054,
+   "limit": 0.01751,
+   "pass": true
+  },
+  {
+   "check": "S0N: rmst test rejection rate, conventional variance",
+   "ours": 0.04567,
+   "paper": 0.054,
+   "limit": 0.01751,
+   "pass": true
+  },
+  {
+   "check": "S1N_K5: mean estimate",
+   "ours": -0.00095,
+   "paper": 0.001,
+   "limit": 0.00297,
+   "pass": true
+  },
+  {
+   "check": "S1N_K5: bias x 100",
+   "ours": -0.09497,
+   "paper": 0.119,
+   "limit": 0.24704,
+   "pass": true
+  },
+  {
+   "check": "S1N_K5: MSE x 100",
+   "ours": 0.10136,
+   "paper": 0.098,
+   "limit": 0.01248,
+   "pass": true
+  },
+  {
+   "check": "S1N_K5: km test rejection rate, jackknife variance",
+   "ours": 0.05167,
+   "paper": 0.041,
+   "limit": 0.01536,
+   "pass": true
+  },
+  {
+   "check": "S1N_K5: km test rejection rate, conventional variance",
+   "ours": 0.054,
+   "paper": 0.044,
+   "limit": 0.01589,
+   "pass": true
+  },
+  {
+   "check": "S1N_K5: logrank test rejection rate, jackknife variance",
+   "ours": 0.05367,
+   "paper": 0.038,
+   "limit": 0.01481,
+   "pass": false,
+   "gap": 0.00086
+  },
+  {
+   "check": "S1N_K5: logrank test rejection rate, conventional variance",
+   "ours": 0.029,
+   "paper": 0.02,
+   "limit": 0.01084,
+   "pass": true
+  },
+  {
+   "check": "S1N_K5: rmst test rejection rate, jackknife variance",
+   "ours": 0.05,
+   "paper": 0.046,
+   "limit": 0.01623,
+   "pass": true
+  },
+  {
+   "check": "S1N_K5: rmst test rejection rate, conventional variance",
+   "ours": 0.02567,
+   "paper": 0.022,
+   "limit": 0.01136,
+   "pass": true
+  },
+  {
+   "check": "S1N_K1: mean estimate",
+   "ours": 0.00053,
+   "paper": 0.001,
+   "limit": 0.00293,
+   "pass": true
+  },
+  {
+   "check": "S1N_K1: bias x 100",
+   "ours": 0.05298,
+   "paper": 0.122,
+   "limit": 0.24334,
+   "pass": true
+  },
+  {
+   "check": "S1N_K1: MSE x 100",
+   "ours": 0.09828,
+   "paper": 0.1,
+   "limit": 0.01096,
+   "pass": true
+  },
+  {
+   "check": "S1N_K1: km test rejection rate, jackknife variance",
+   "ours": 0.054,
+   "paper": 0.042,
+   "limit": 0.01554,
+   "pass": true
+  },
+  {
+   "check": "S1N_K1: km test rejection rate, conventional variance",
+   "ours": 0.055,
+   "paper": 0.042,
+   "limit": 0.01554,
+   "pass": true
+  },
+  {
+   "check": "S1N_K1: logrank test rejection rate, jackknife variance",
+   "ours": 0.052,
+   "paper": 0.04,
+   "limit": 0.01518,
+   "pass": true
+  },
+  {
+   "check": "S1N_K1: logrank test rejection rate, conventional variance",
+   "ours": 0.02267,
+   "paper": 0.022,
+   "limit": 0.01136,
+   "pass": true
+  },
+  {
+   "check": "S1N_K1: rmst test rejection rate, jackknife variance",
+   "ours": 0.05167,
+   "paper": 0.048,
+   "limit": 0.01656,
+   "pass": true
+  },
+  {
+   "check": "S1N_K1: rmst test rejection rate, conventional variance",
+   "ours": 0.02367,
+   "paper": 0.024,
+   "limit": 0.01186,
+   "pass": true
+  },
+  {
+   "check": "S2N_K5: mean estimate",
+   "ours": 0.00414,
+   "paper": 0.003,
+   "limit": 0.0029,
+   "pass": true
+  },
+  {
+   "check": "S2N_K5: bias x 100",
+   "ours": 0.41385,
+   "paper": 0.352,
+   "limit": 0.24087,
+   "pass": true
+  },
+  {
+   "check": "S2N_K5: MSE x 100",
+   "ours": 0.09798,
+   "paper": 0.1,
+   "limit": 0.01172,
+   "pass": true
+  },
+  {
+   "check": "S2N_K5: km test rejection rate, jackknife variance",
+   "ours": 0.04833,
+   "paper": 0.05,
+   "limit": 0.01688,
+   "pass": true
+  },
+  {
+   "check": "S2N_K5: km test rejection rate, conventional variance",
+   "ours": 0.04967,
+   "paper": 0.052,
+   "limit": 0.0172,
+   "pass": true
+  },
+  {
+   "check": "S2N_K5: logrank test rejection rate, jackknife variance",
+   "ours": 0.05033,
+   "paper": 0.052,
+   "limit": 0.0172,
+   "pass": true
+  },
+  {
+   "check": "S2N_K5: logrank test rejection rate, conventional variance",
+   "ours": 0.029,
+   "paper": 0.026,
+   "limit": 0.01233,
+   "pass": true
+  },
+  {
+   "check": "S2N_K5: rmst test rejection rate, jackknife variance",
+   "ours": 0.046,
+   "paper": 0.05,
+   "limit": 0.01688,
+   "pass": true
+  },
+  {
+   "check": "S2N_K5: rmst test rejection rate, conventional variance",
+   "ours": 0.02333,
+   "paper": 0.027,
+   "limit": 0.01255,
+   "pass": true
+  },
+  {
+   "check": "S2N_K1: mean estimate",
+   "ours": 0.04416,
+   "paper": 0.043,
+   "limit": 0.00293,
+   "pass": true
+  },
+  {
+   "check": "S2N_K1: bias x 100",
+   "ours": 4.41637,
+   "paper": 4.327,
+   "limit": 0.24332,
+   "pass": true
+  },
+  {
+   "check": "S2N_K1: MSE x 100",
+   "ours": 0.29328,
+   "paper": 0.287,
+   "limit": 0.02482,
+   "pass": true
+  },
+  {
+   "check": "S2N_K1: km test rejection rate, jackknife variance",
+   "ours": 0.28933,
+   "paper": 0.286,
+   "limit": 0.035,
+   "pass": true
+  },
+  {
+   "check": "S2N_K1: km test rejection rate, conventional variance",
+   "ours": 0.29133,
+   "paper": 0.288,
+   "limit": 0.03508,
+   "pass": true
+  },
+  {
+   "check": "S2N_K1: logrank test rejection rate, jackknife variance",
+   "ours": 0.30867,
+   "paper": 0.304,
+   "limit": 0.03563,
+   "pass": true
+  },
+  {
+   "check": "S2N_K1: logrank test rejection rate, conventional variance",
+   "ours": 0.21533,
+   "paper": 0.215,
+   "limit": 0.03182,
+   "pass": true
+  },
+  {
+   "check": "S2N_K1: rmst test rejection rate, jackknife variance",
+   "ours": 0.273,
+   "paper": 0.281,
+   "limit": 0.03482,
+   "pass": true
+  },
+  {
+   "check": "S2N_K1: rmst test rejection rate, conventional variance",
+   "ours": 0.18667,
+   "paper": 0.192,
+   "limit": 0.03051,
+   "pass": true
+  },
+  {
+   "check": "S3N_K5: mean estimate",
+   "ours": 0.0026,
+   "paper": 0.002,
+   "limit": 0.00293,
+   "pass": true
+  },
+  {
+   "check": "S3N_K5: bias x 100",
+   "ours": 0.26012,
+   "paper": 0.201,
+   "limit": 0.2435,
+   "pass": true
+  },
+  {
+   "check": "S3N_K5: MSE x 100",
+   "ours": 0.09906,
+   "paper": 0.096,
+   "limit": 0.01162,
+   "pass": true
+  },
+  {
+   "check": "S3N_K5: km test rejection rate, jackknife variance",
+   "ours": 0.054,
+   "paper": 0.045,
+   "limit": 0.01606,
+   "pass": true
+  },
+  {
+   "check": "S3N_K5: km test rejection rate, conventional variance",
+   "ours": 0.05767,
+   "paper": 0.047,
+   "limit": 0.01639,
+   "pass": true
+  },
+  {
+   "check": "S3N_K5: logrank test rejection rate, jackknife variance",
+   "ours": 0.055,
+   "paper": 0.047,
+   "limit": 0.01639,
+   "pass": true
+  },
+  {
+   "check": "S3N_K5: logrank test rejection rate, conventional variance",
+   "ours": 0.02833,
+   "paper": 0.025,
+   "limit": 0.01209,
+   "pass": true
+  },
+  {
+   "check": "S3N_K5: rmst test rejection rate, jackknife variance",
+   "ours": 0.048,
+   "paper": 0.048,
+   "limit": 0.01656,
+   "pass": true
+  },
+  {
+   "check": "S3N_K5: rmst test rejection rate, conventional variance",
+   "ours": 0.027,
+   "paper": 0.026,
+   "limit": 0.01233,
+   "pass": true
+  },
+  {
+   "check": "S3N_K1: mean estimate",
+   "ours": 0.02103,
+   "paper": 0.022,
+   "limit": 0.00296,
+   "pass": true
+  },
+  {
+   "check": "S3N_K1: bias x 100",
+   "ours": 2.10305,
+   "paper": 2.2,
+   "limit": 0.24635,
+   "pass": true
+  },
+  {
+   "check": "S3N_K1: MSE x 100",
+   "ours": 0.14493,
+   "paper": 0.147,
+   "limit": 0.01562,
+   "pass": true
+  },
+  {
+   "check": "S3N_K1: km test rejection rate, jackknife variance",
+   "ours": 0.10733,
+   "paper": 0.107,
+   "limit": 0.02394,
+   "pass": true
+  },
+  {
+   "check": "S3N_K1: km test rejection rate, conventional variance",
+   "ours": 0.108,
+   "paper": 0.11,
+   "limit": 0.02424,
+   "pass": true
+  },
+  {
+   "check": "S3N_K1: logrank test rejection rate, jackknife variance",
+   "ours": 0.11767,
+   "paper": 0.117,
+   "limit": 0.0249,
+   "pass": true
+  },
+  {
+   "check": "S3N_K1: logrank test rejection rate, conventional variance",
+   "ours": 0.07067,
+   "paper": 0.064,
+   "limit": 0.01896,
+   "pass": true
+  },
+  {
+   "check": "S3N_K1: rmst test rejection rate, jackknife variance",
+   "ours": 0.10633,
+   "paper": 0.113,
+   "limit": 0.02452,
+   "pass": true
+  },
+  {
+   "check": "S3N_K1: rmst test rejection rate, conventional variance",
+   "ours": 0.061,
+   "paper": 0.067,
+   "limit": 0.01937,
+   "pass": true
+  },
+  {
+   "check": "S0A: mean estimate",
+   "ours": 0.098,
+   "paper": 0.098,
+   "limit": 0.00316,
+   "pass": true
+  },
+  {
+   "check": "S0A: bias x 100",
+   "ours": -0.09832,
+   "paper": -0.036,
+   "limit": 0.26633,
+   "pass": true
+  },
+  {
+   "check": "S0A: MSE x 100",
+   "ours": 0.11783,
+   "paper": 0.121,
+   "limit": 0.01341,
+   "pass": true
+  },
+  {
+   "check": "S0A: km test rejection rate, jackknife variance",
+   "ours": 0.808,
+   "paper": 0.803,
+   "limit": 0.03081,
+   "pass": true
+  },
+  {
+   "check": "S0A: km test rejection rate, conventional variance",
+   "ours": 0.80867,
+   "paper": 0.804,
+   "limit": 0.03075,
+   "pass": true
+  },
+  {
+   "check": "S0A: logrank test rejection rate, jackknife variance",
+   "ours": 0.81933,
+   "paper": 0.814,
+   "limit": 0.03014,
+   "pass": true
+  },
+  {
+   "check": "S0A: logrank test rejection rate, conventional variance",
+   "ours": 0.81933,
+   "paper": 0.815,
+   "limit": 0.03008,
+   "pass": true
+  },
+  {
+   "check": "S0A: rmst test rejection rate, jackknife variance",
+   "ours": 0.75467,
+   "paper": 0.744,
+   "limit": 0.03381,
+   "pass": true
+  },
+  {
+   "check": "S0A: rmst test rejection rate, conventional variance",
+   "ours": 0.75633,
+   "paper": 0.746,
+   "limit": 0.03372,
+   "pass": true
+  },
+  {
+   "check": "S1A_K5: mean estimate",
+   "ours": 0.09906,
+   "paper": 0.099,
+   "limit": 0.00286,
+   "pass": true
+  },
+  {
+   "check": "S1A_K5: bias x 100",
+   "ours": 0.00798,
+   "paper": 0.021,
+   "limit": 0.23654,
+   "pass": true
+  },
+  {
+   "check": "S1A_K5: MSE x 100",
+   "ours": 0.09283,
+   "paper": 0.089,
+   "limit": 0.01074,
+   "pass": true
+  },
+  {
+   "check": "S1A_K5: km test rejection rate, jackknife variance",
+   "ours": 0.9,
+   "paper": 0.904,
+   "limit": 0.02282,
+   "pass": true
+  },
+  {
+   "check": "S1A_K5: km test rejection rate, conventional variance",
+   "ours": 0.90567,
+   "paper": 0.908,
+   "limit": 0.02239,
+   "pass": true
+  },
+  {
+   "check": "S1A_K5: logrank test rejection rate, jackknife variance",
+   "ours": 0.91567,
+   "paper": 0.915,
+   "limit": 0.0216,
+   "pass": true
+  },
+  {
+   "check": "S1A_K5: logrank test rejection rate, conventional variance",
+   "ours": 0.85333,
+   "paper": 0.866,
+   "limit": 0.02639,
+   "pass": true
+  },
+  {
+   "check": "S1A_K5: rmst test rejection rate, jackknife variance",
+   "ours": 0.85933,
+   "paper": 0.874,
+   "limit": 0.0257,
+   "pass": true
+  },
+  {
+   "check": "S1A_K5: rmst test rejection rate, conventional variance",
+   "ours": 0.785,
+   "paper": 0.801,
+   "limit": 0.03093,
+   "pass": true
+  },
+  {
+   "check": "S1A_K1: mean estimate",
+   "ours": 0.09984,
+   "paper": 0.099,
+   "limit": 0.00288,
+   "pass": true
+  },
+  {
+   "check": "S1A_K1: bias x 100",
+   "ours": 0.08544,
+   "paper": 0.013,
+   "limit": 0.23864,
+   "pass": true
+  },
+  {
+   "check": "S1A_K1: MSE x 100",
+   "ours": 0.09456,
+   "paper": 0.091,
+   "limit": 0.01102,
+   "pass": true
+  },
+  {
+   "check": "S1A_K1: km test rejection rate, jackknife variance",
+   "ours": 0.90033,
+   "paper": 0.906,
+   "limit": 0.0226,
+   "pass": true
+  },
+  {
+   "check": "S1A_K1: km test rejection rate, conventional variance",
+   "ours": 0.90233,
+   "paper": 0.907,
+   "limit": 0.0225,
+   "pass": true
+  },
+  {
+   "check": "S1A_K1: logrank test rejection rate, jackknife variance",
+   "ours": 0.91667,
+   "paper": 0.916,
+   "limit": 0.02149,
+   "pass": true
+  },
+  {
+   "check": "S1A_K1: logrank test rejection rate, conventional variance",
+   "ours": 0.857,
+   "paper": 0.86,
+   "limit": 0.02688,
+   "pass": true
+  },
+  {
+   "check": "S1A_K1: rmst test rejection rate, jackknife variance",
+   "ours": 0.86067,
+   "paper": 0.874,
+   "limit": 0.0257,
+   "pass": true
+  },
+  {
+   "check": "S1A_K1: rmst test rejection rate, conventional variance",
+   "ours": 0.78167,
+   "paper": 0.794,
+   "limit": 0.03133,
+   "pass": true
+  },
+  {
+   "check": "S2A_K5: mean estimate",
+   "ours": 0.10415,
+   "paper": 0.103,
+   "limit": 0.00286,
+   "pass": true
+  },
+  {
+   "check": "S2A_K5: bias x 100",
+   "ours": 0.5168,
+   "paper": 0.465,
+   "limit": 0.23626,
+   "pass": true
+  },
+  {
+   "check": "S2A_K5: MSE x 100",
+   "ours": 0.09528,
+   "paper": 0.098,
+   "limit": 0.01094,
+   "pass": true
+  },
+  {
+   "check": "S2A_K5: km test rejection rate, jackknife variance",
+   "ours": 0.92333,
+   "paper": 0.92,
+   "limit": 0.02101,
+   "pass": true
+  },
+  {
+   "check": "S2A_K5: km test rejection rate, conventional variance",
+   "ours": 0.92733,
+   "paper": 0.923,
+   "limit": 0.02065,
+   "pass": true
+  },
+  {
+   "check": "S2A_K5: logrank test rejection rate, jackknife variance",
+   "ours": 0.93633,
+   "paper": 0.929,
+   "limit": 0.01989,
+   "pass": true
+  },
+  {
+   "check": "S2A_K5: logrank test rejection rate, conventional variance",
+   "ours": 0.896,
+   "paper": 0.889,
+   "limit": 0.02433,
+   "pass": true
+  },
+  {
+   "check": "S2A_K5: rmst test rejection rate, jackknife variance",
+   "ours": 0.89,
+   "paper": 0.887,
+   "limit": 0.02452,
+   "pass": true
+  },
+  {
+   "check": "S2A_K5: rmst test rejection rate, conventional variance",
+   "ours": 0.83133,
+   "paper": 0.829,
+   "limit": 0.02916,
+   "pass": true
+  },
+  {
+   "check": "S2A_K1: mean estimate",
+   "ours": 0.14316,
+   "paper": 0.143,
+   "limit": 0.00285,
+   "pass": true
+  },
+  {
+   "check": "S2A_K1: bias x 100",
+   "ours": 4.41819,
+   "paper": 4.451,
+   "limit": 0.23577,
+   "pass": true
+  },
+  {
+   "check": "S2A_K1: MSE x 100",
+   "ours": 0.28742,
+   "paper": 0.293,
+   "limit": 0.02328,
+   "pass": true
+  },
+  {
+   "check": "S2A_K1: km test rejection rate, jackknife variance",
+   "ours": 0.996,
+   "paper": 0.995,
+   "limit": 0.00546,
+   "pass": true
+  },
+  {
+   "check": "S2A_K1: km test rejection rate, conventional variance",
+   "ours": 0.99633,
+   "paper": 0.995,
+   "limit": 0.00546,
+   "pass": true
+  },
+  {
+   "check": "S2A_K1: logrank test rejection rate, jackknife variance",
+   "ours": 0.99667,
+   "paper": 0.996,
+   "limit": 0.00489,
+   "pass": true
+  },
+  {
+   "check": "S2A_K1: logrank test rejection rate, conventional variance",
+   "ours": 0.99233,
+   "paper": 0.992,
+   "limit": 0.0069,
+   "pass": true
+  },
+  {
+   "check": "S2A_K1: rmst test rejection rate, jackknife variance",
+   "ours": 0.99167,
+   "paper": 0.992,
+   "limit": 0.0069,
+   "pass": true
+  },
+  {
+   "check": "S2A_K1: rmst test rejection rate, conventional variance",
+   "ours": 0.981,
+   "paper": 0.985,
+   "limit": 0.00942,
+   "pass": true
+  },
+  {
+   "check": "S3A_K5: mean estimate",
+   "ours": 0.10282,
+   "paper": 0.101,
+   "limit": 0.00282,
+   "pass": true
+  },
+  {
+   "check": "S3A_K5: bias x 100",
+   "ours": 0.38385,
+   "paper": 0.275,
+   "limit": 0.23289,
+   "pass": true
+  },
+  {
+   "check": "S3A_K5: MSE x 100",
+   "ours": 0.09145,
+   "paper": 0.092,
+   "limit": 0.01019,
+   "pass": true
+  },
+  {
+   "check": "S3A_K5: km test rejection rate, jackknife variance",
+   "ours": 0.921,
+   "paper": 0.909,
+   "limit": 0.02228,
+   "pass": true
+  },
+  {
+   "check": "S3A_K5: km test rejection rate, conventional variance",
+   "ours": 0.925,
+   "paper": 0.914,
+   "limit": 0.02172,
+   "pass": true
+  },
+  {
+   "check": "S3A_K5: logrank test rejection rate, jackknife variance",
+   "ours": 0.93333,
+   "paper": 0.926,
+   "limit": 0.02028,
+   "pass": true
+  },
+  {
+   "check": "S3A_K5: logrank test rejection rate, conventional variance",
+   "ours": 0.883,
+   "paper": 0.87,
+   "limit": 0.02605,
+   "pass": true
+  },
+  {
+   "check": "S3A_K5: rmst test rejection rate, jackknife variance",
+   "ours": 0.88633,
+   "paper": 0.876,
+   "limit": 0.02553,
+   "pass": true
+  },
+  {
+   "check": "S3A_K5: rmst test rejection rate, conventional variance",
+   "ours": 0.83,
+   "paper": 0.806,
+   "limit": 0.03063,
+   "pass": true
+  },
+  {
+   "check": "S3A_K1: mean estimate",
+   "ours": 0.1211,
+   "paper": 0.121,
+   "limit": 0.00281,
+   "pass": true
+  },
+  {
+   "check": "S3A_K1: bias x 100",
+   "ours": 2.21222,
+   "paper": 2.264,
+   "limit": 0.23179,
+   "pass": true
+  },
+  {
+   "check": "S3A_K1: MSE x 100",
+   "ours": 0.13807,
+   "paper": 0.144,
+   "limit": 0.01448,
+   "pass": true
+  },
+  {
+   "check": "S3A_K1: km test rejection rate, jackknife variance",
+   "ours": 0.97933,
+   "paper": 0.977,
+   "limit": 0.01161,
+   "pass": true
+  },
+  {
+   "check": "S3A_K1: km test rejection rate, conventional variance",
+   "ours": 0.97967,
+   "paper": 0.977,
+   "limit": 0.01161,
+   "pass": true
+  },
+  {
+   "check": "S3A_K1: logrank test rejection rate, jackknife variance",
+   "ours": 0.985,
+   "paper": 0.984,
+   "limit": 0.00972,
+   "pass": true
+  },
+  {
+   "check": "S3A_K1: logrank test rejection rate, conventional variance",
+   "ours": 0.96667,
+   "paper": 0.963,
+   "limit": 0.01462,
+   "pass": true
+  },
+  {
+   "check": "S3A_K1: rmst test rejection rate, jackknife variance",
+   "ours": 0.973,
+   "paper": 0.961,
+   "limit": 0.015,
+   "pass": true
+  },
+  {
+   "check": "S3A_K1: rmst test rejection rate, conventional variance",
+   "ours": 0.941,
+   "paper": 0.93,
+   "limit": 0.01976,
+   "pass": true
+  },
+  {
+   "check": "Table 3: external-control survival at 1 year, S2",
+   "ours": 0.49303,
+   "paper": 0.494,
+   "limit": 0.0015,
+   "pass": true
+  },
+  {
+   "check": "Table 3: external-control survival at 1 year, S3",
+   "ours": 0.5371,
+   "paper": 0.537,
+   "limit": 0.0015,
+   "pass": true
+  },
+  {
+   "check": "fast jackknife = psrwe sjk and naive on 6 full-size data sets",
+   "max_abs_diff": 1.37490019369579e-12,
+   "limit": 1e-10,
+   "pass": true
+  }
+ ]
+}
