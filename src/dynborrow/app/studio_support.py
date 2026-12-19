@@ -605,7 +605,7 @@ def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str 
     """A live reading of the chosen value, e.g. a0 = 0.17 -> 'about 51 of the 300 external controls'."""
     if value == HISTORICAL_MEAN:
         m = pooled_historical_mean(dataset)
-        return "the pooled mean of all historical patients" + (f" ({m:.4g})" if m is not None else "")
+        return "the mean of all historical patients, patient-weighted" + (f" ({m:.4g})" if m is not None else "")
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
     n_hist = sum(h.get("n") or 0 for h in dataset.get("historical") or [])
@@ -689,7 +689,7 @@ def value_source_note(source: str | None, method_id: str, endpoint: str | None) 
     if source == "yours":
         return "your value"
     if source == "required":
-        return "no default: choose the pooled historical mean or enter your own number; the run waits for it"
+        return "no default: use the mean of all historical patients or enter your own number; the run waits for it"
     if source == "unset":
         detail = UNSET_DEFAULTS.get((method_id, endpoint))
         return "not set: the method's default applies" + (f" ({detail})" if detail else "") + "; enter a value to set your own"

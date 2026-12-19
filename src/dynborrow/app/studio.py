@@ -1314,7 +1314,7 @@ def server(input, output, session):
     def guide_for_assistant() -> list[dict]:
         plan = RUN.get("plan") if RUN.get("plan") else base_plan()
         try:
-            g = parameter_guide(plan, ds(), REGISTER)
+            g = guide_with_required(plan, ds())
         except Exception:
             return []
         keep = set(selected()) | set(ANCHORS) | {view()}
@@ -2311,11 +2311,20 @@ def server(input, output, session):
             lines.append(ui.p("This method has no borrowing weight of its own." if mid in ANCHORS else "No weight reported.", class_="note"))
         return ui.div(ui.div(ui.tags.h3("How it borrowed"), class_="card2-h"), ui.div(*lines, class_="card2-b"), class_="card2")
 
+    def guide_with_required(plan: dict, d: dict) -> list[dict]:
+        """parameter_guide plus an entry for each method waiting for a value without a default (not in the plan yet)."""
+        g = parameter_guide(plan, d, REGISTER)
+        have = {e["method_id"] for e in g}
+        need = [{"field": f"{m} {S.REQUIRED_VALUES[(m, d['endpoint']['type'])][0]}", "question": ""}
+                for m in S.required_methods(d, REGISTER) if m not in have]
+        return g + (parameter_guide({"configurations": [], "missing_specifications": need}, d, REGISTER) if need else [])
+
     def historical_mean_button(mid: str, param: str, d: dict):
         """For a value without a default that may be the pooled historical mean (robust MAP's centre, continuous)."""
         if (mid, d["endpoint"]["type"]) not in S.REQUIRED_VALUES:
             return None
-        return ui.tags.button("Use the pooled historical mean", class_="btn2", type="button",
+        return ui.tags.button("Use the mean of all historical patients", class_="btn2", type="button",
+                              title="Patient-weighted: sum of n x mean over the historical studies, divided by their total n",
                               onclick=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: {json.dumps(S.HISTORICAL_MEAN)}}})")
 
     def settings_card(mid: str):
@@ -2323,11 +2332,7 @@ def server(input, output, session):
         ran = bool(RUN.get("plan")) and any(c["method_id"] == mid for c in RUN["plan"]["configurations"])
         plan = RUN["plan"] if ran else base_plan()
         try:
-            entry = next((e for e in parameter_guide(plan, d, REGISTER) if e["method_id"] == mid), None)
-            if entry is None and (mid, d["endpoint"]["type"]) in S.REQUIRED_VALUES:   # not in the plan until the analyst chooses
-                need = S.REQUIRED_VALUES[(mid, d["endpoint"]["type"])][0]
-                entry = next((e for e in parameter_guide({"configurations": [], "missing_specifications": [
-                    {"field": f"{mid} {need}", "question": ""}]}, d, REGISTER) if e["method_id"] == mid), None)
+            entry = next((e for e in guide_with_required(plan, d) if e["method_id"] == mid), None)
         except Exception:
             entry = None
         choice = values().get(mid) or {}
