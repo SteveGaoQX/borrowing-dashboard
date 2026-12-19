@@ -46,6 +46,9 @@ run_configuration <- function(envelope, dataset) {
       # COMMENSURATE 2.0 fits psborrow2's model (covariates, estimated continuous sd); a saved 1.x analysis would silently get other numbers
       if (identical(cfg$method_id, "COMMENSURATE") && grepl("^1\\.", envelope$method_version %||% ""))
         stop(sprintf("this COMMENSURATE %s analysis was made before COMMENSURATE 2.0, whose default engine and model changed (psborrow2, covariates when the data have them, the continuous sd estimated), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit 55b753b", envelope$method_version), call. = FALSE)
+      # SURV_EXNEX 2.0 takes RMST and survival of both arms from the paper's PH fit; a saved 1.0 analysis would silently change
+      if (identical(cfg$method_id, "SURV_EXNEX") && grepl("^1\\.", envelope$method_version %||% ""))
+        stop(sprintf("this SURV_EXNEX %s analysis was made before SURV_EXNEX 2.0, which takes RMST, survival and the log HR of both arms from the paper's proportional-hazards model (the treatment arm had separate hazards per interval before), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit d7025a8", envelope$method_version), call. = FALSE)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)

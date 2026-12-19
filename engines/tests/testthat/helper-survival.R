@@ -45,7 +45,9 @@ fiocco_dataset <- function(fx = fiocco_fixture()) {
   b <- as.numeric(unlist(fx$time_breaks))
   ev <- lapply(fx$events, function(x) as.numeric(unlist(x))); ex <- lapply(fx$exposure, function(x) as.numeric(unlist(x)))
   tgt <- fx$target_study
-  ds <- surv_dataset(breaks = b, ctl = list(r = ev[[tgt]], E = ex[[tgt]]), trt = list(r = ev[[tgt]], E = ex[[tgt]]),
+  # RN2020's Fiocco analysis has no treatment arm: an arm without exposure leaves SURV_EXNEX's proportional-hazards fit
+  # equal to the paper's control-only EXNEX (the treatment likelihood is constant); its treatment estimates mean nothing
+  ds <- surv_dataset(breaks = b, ctl = list(r = ev[[tgt]], E = ex[[tgt]]), trt = list(r = 0 * ev[[tgt]], E = 0 * ex[[tgt]]),
                      hist = lapply(setdiff(seq_along(ev), tgt), function(j) list(r = ev[[j]], E = ex[[j]])))
   ds$endpoint$time_unit <- "years"
   ds

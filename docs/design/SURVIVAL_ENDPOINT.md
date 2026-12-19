@@ -88,9 +88,9 @@ Design choices in this batch (proposed in the 2026-10-27 review of Jiayue's pack
   expanding an interval until the score changes sign); the range mode +- 15 curvature SDs is widened until both ends are
   40 log units below the mode, and the trapezoid grid has at least 100 points per curvature SD (4001 to 200001 points);
   draws by inverse CDF. The Codex review cases (posterior far from an informative prior, a very wide prior with an interval
-  without treatment exposure, a control prior that puts the mode at 34.5) are regression tests. For
-  SURV_EXNEX a fourth JAGS fit adds the treatment arm to the EXNEX model. The PH fit is separate from the RMST fit, so a
-  plan without log_hr gives exactly the same RMST numbers.
+  without treatment exposure, a control prior that puts the mode at 34.5) are regression tests. SURV_EXNEX
+  is different: it follows the paper's PH model (RN2020 eq. (12)), so the treatment arm is in the EXNEX fit, treatment
+  hazard = control hazard x exp(log_hr), and RMST, survival and log HR of both arms all come from that one fit.
 - Decision rules use the quantity names; `rmst_difference > 0` = the treatment arm lives longer up to t\*, `log_hr < 0` =
   lower hazard on treatment. `clinical_margin` is not used.
 
@@ -110,10 +110,12 @@ Design choices in this batch (proposed in the 2026-10-27 review of Jiayue's pack
   survival). One set of hyperpriors (defaults: eta ~ N(0, 10^2), rho ~ N(0, 1), tau_time ~ logN(log 0.25, 0.707293^2),
   w ~ U(0, 1)) serves the four JAGS fits:
   1. MAP_PRIOR: the historical studies plus a study without data, for the MAP prior (the ENE and the default NEX centres);
-  2. EXNEX: historical studies and the current control: the control hazard draws behind every estimate;
-  3. STRAT: the current control alone with the same time structure (run twice as long, thinned by 2, because it mixes
-     slowly where the current control has no events): the reference for the borrowed events;
-  4. only for log_hr: EXNEX with the current treatment arm under proportional hazards.
+  2. PH: EXNEX with the historical studies, the current control and the current treatment arm under proportional
+     hazards (RN2020 eq. (12)): the hazard draws of both arms and the log HR behind every estimate;
+  3. EXNEX: historical studies and the current control only: the posterior ENE (under PH the treatment arm also informs
+     the control hazards, which is not borrowing, so it is left out of this comparison);
+  4. STRAT: the current control alone with the same time structure (run twice as long, thinned by 2, because it mixes
+     slowly where the current control has no events): the reference for the borrowed events.
   MCMC default 4 chains x (1000 adaptation, 4000 burn-in, n_draws / 4 kept); a warning when a fit's log hazards have
   Rhat > 1.05 or an effective sample size below 400. On the example (3 historical studies, 6 intervals) the engine takes
   about 90 s on a Rockfish core with log_hr; JAGS runs where `DYNBORROW_LOCAL_JAGS=1` (Rockfish, through the conda env

@@ -81,7 +81,9 @@ test_that("RN2020 Fiocco: prior ENE 58.8 (paper 58) for the MAP prior with the p
 })
 
 test_that("SURV_EXNEX limits: ex_probability = 1 has no NEX component, ex_probability = 0 equals the NEX prior alone (numerical integration)", {
-  ds <- surv_dataset()
+  # a treatment arm without exposure: under PH a treatment arm also informs the control hazards, and the exact integral
+  # below is on the control data alone
+  ds <- surv_dataset(trt = list(r = c(0, 0, 0), E = c(0, 0, 0)))
   mc <- list(chains = 2, adapt = 500, burnin = 1000, iter = 3000)
   r1 <- run_configuration(surv_env("SURV_EXNEX", list(ex_probability = 1, mcmc = mc), estimand = surv_estimand(log_hr = FALSE)), ds)
   expect_equal(r1$status, "ok")
@@ -102,7 +104,7 @@ test_that("SURV_EXNEX limits: ex_probability = 1 has no NEX component, ex_probab
   expect_equal(r0$borrowing$comparison$prior_ess_elir, 3, tolerance = 1e-6)
 })
 
-test_that("SURV_EXNEX treatment arm: the proportional-hazards fit recovers a known log HR; without log_hr no fourth fit", {
+test_that("SURV_EXNEX: one proportional-hazards fit gives the log HR, RMST and survival of both arms", {
   set.seed(5)
   b <- c(0, 3, 6, 12); lam <- c(0.05, 0.04, 0.03); E_c <- c(600, 520, 800); E_t <- c(1200, 1050, 1600); E_h <- c(900, 800, 1200)
   hr <- exp(-0.5)
@@ -122,10 +124,18 @@ test_that("SURV_EXNEX treatment arm: the proportional-hazards fit recovers a kno
   # the Monte Carlo SE uses the effective sample size of the correlated MCMC draws, not their number
   nd <- r$survival$n_draws
   expect_gte(r$provenance$mc_se_mean_rmst_difference, 0.999 * r$estimates$rmst_difference$sd / sqrt(nd))
-  # the same seed without log_hr: identical control estimates (the PH fit is separate and does not touch the others)
+  # the treatment arm is the PH model's, not separate conjugate hazards: S_t(t) = S_c(t)^HR draw by draw, so the
+  # posterior median of S_t is S_c's median raised to the HR at that draw's quantile (monotone map, same draws)
+  expect_match(r$borrowing$conflict_diagnostics$model, "^proportional hazards")
+  expect_equal(r$decision_probabilities[[1]]$basis, "mcmc")
+  expect_lt(abs(r$estimates$survival_treatment$median - r$estimates$survival_control$median^exp(r$estimates$log_hr$median)), 0.03)
+  expect_lt(abs(r$estimates$survival_treatment$median - r$estimates$survival_control$median^hr), 0.06)
+  # the same seed without log_hr: the same fit, so identical estimates; the PH fit always runs
   r2 <- run_configuration(surv_env("SURV_EXNEX", list(mcmc = mc), estimand = surv_estimand(log_hr = FALSE)), ds)
   expect_equal(r2$estimates$rmst_control, r$estimates$rmst_control)
-  expect_null(r2$borrowing$conflict_diagnostics$diagnostics$proportional_hazards)
+  expect_equal(r2$estimates$rmst_treatment, r$estimates$rmst_treatment)
+  expect_null(r2$estimates$log_hr)
+  expect_false(is.null(r2$borrowing$conflict_diagnostics$diagnostics$proportional_hazards))
   # the PH model text is her EXNEX model with the treatment block before the closing brace
   f <- fit_survival_borrowing(surv_exnex_input(ds), "EXNEX", survival_prior(0, 10, 0, 1, 0.5, log(0.25), 0.707293, c(0, 1)),
                               nex_mean = rep(-3, 3), nex_sd = 1, ex_probability = 0.5, seed = 3,
@@ -133,6 +143,13 @@ test_that("SURV_EXNEX treatment arm: the proportional-hazards fit recovers a kno
                               treatment = list(events = arm_surv(ds$current$treatment)$r, exposure = E_t, beta_prior = c(0, 10)))
   expect_true(startsWith(f$model_source, sub("\\}\\s*$", "", .paper_models$EXNEX)))
   expect_match(f$model_source, "events.trt[k] ~ dpois(exposure.trt[k] * hazard[target_index,k] * exp(beta.trt))", fixed = TRUE)
+})
+
+test_that("a saved SURV_EXNEX 1.0 analysis is refused, not rerun with the PH model", {
+  env <- surv_env("SURV_EXNEX"); env$method_version <- "1.0"
+  r <- run_configuration(env, surv_dataset())
+  expect_equal(r$status, "failed")
+  expect_match(r$error, "SURV_EXNEX 1.0 analysis was made before SURV_EXNEX 2.0.*commit d7025a8")
 })
 
 test_that("SURV_EXNEX refuses one interval and a dataset without history", {

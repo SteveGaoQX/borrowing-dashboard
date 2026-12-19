@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-11-30"
+updated: "2026-12-18"
 changelog:
+  - "2026-12-18: SURV_EXNEX 1.0 -> 2.0: one model for the estimates, the paper's proportional-hazards model (RN2020 eq. (12); the authors' MAPSURV code): RMST, survival and the log HR of both arms come from one EXNEX fit with treatment hazard = current control hazard x exp(log_hr). The treatment arm's separate conjugate Gamma hazards are gone (Steve 2026-12-18: keep the paper's PH model). The borrowed-events comparison stays on the control data alone. A saved 1.0 analysis is refused"
   - "2026-12-18: PSCL 1.1 -> 1.2: strata and trimming on the PS of all current participants (psrwe stra_ctl_only = FALSE, as in Chen et al. 2020; the overlap r_s is still from controls only, fixed by psrwe); allocation inverse_distance removed (only distance). Results and replays of earlier PSCL records (1.0, 1.1) were made with control-only strata and are not reproduced by 1.2; the OC and calibration evidence below predates the change (Steve's decisions on the PSCL method card, 2026-12-18)"
   - "2026-11-30: A3a EB_PP continuous closed-form engine, one history, known SEs and flat control initial prior; 81-point evidence in codebase/methods/A3a_eb_pp/runs/continuous_closed_form. Global status remains validation_pending for maintainer review."
   - "2026-11-29: names and descriptions only; no schema, default or version change (Steve's decisions after the method-name check, stat_ai/borrowing_review/method_names_2026-11-29). BHM_EXNEX is now the EXNEX prior, in which each historical study may also be non-exchangeable; the plain hierarchical model (every control arm exchangeable) gives the same inference as the MAP prior (MAP-MAC equivalence, Schmidli et al. 2014), so it is RMAP with robust weight 0 and is not listed separately, and RMAP's model text says so. PS_COMMENSURATE is now the propensity-score-weighted commensurate prior, and the new entry PS_COMMENSURATE_MATCHED (implementation_needed, review row B6) the propensity-score-matched one: the two routes are different models (codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md, decision 2) and are named separately"
@@ -769,7 +770,7 @@ methods:
     name: Survival EXNEX (interval-specific exchangeability, piecewise exponential)
     family: hierarchical
     review_row: A7
-    version: "1.0"
+    version: "2.0"
     status: ready
     endpoints: [survival]
     references:
@@ -786,9 +787,11 @@ methods:
       (one weight for the whole curve): Steve kept only the per-interval version (2026-10-27). ex_probability = 1 is the
       exchangeable MAP / MAC analysis (checklist A5 survival). Jiayue's survborrowpaper 0.1.1 JAGS core, vendored
       (engines/R/26_survborrowpaper_core.R); one set of hyperpriors serves the MAP prior derivation (ENE, default NEX
-      centres), the analysis and the stratified current-only reference. The treatment arm has its own conjugate Gamma
-      hazards for the RMST and survival estimands; the log HR comes from the same EXNEX model with the treatment arm under
-      proportional hazards (treatment hazard = control hazard x exp(log_hr)).
+      centres), the analysis and the stratified current-only reference. The treatment arm follows the paper's
+      proportional-hazards model (RN2020 eq. (12)): treatment hazard = current control hazard x exp(log_hr) in every
+      interval, log_hr ~ the estimand's log_hr_prior. RMST, survival and the log HR of both arms come from this one fit.
+      The posterior ENE and borrowed events are computed from the EXNEX fit of the current control data alone, since under
+      PH the treatment arm also informs the control hazards, which is not borrowing.
     weight_definition: exnex_prior_ex_probability (mean over intervals of the prespecified ex_probability); the posterior exchangeability probability of each interval is reported separately in conflict_diagnostics
     ess_definition: elir_events (prior ENE, RN2020 Sec. 2.3; per interval ELIR with sigma = 1 of ex_probability MAP_k + (1 - ex_probability) NEX_k, summed); the comparison block adds the posterior ENE and the borrowed events (posterior ENE minus the stratified current-only fit's)
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
@@ -842,7 +845,7 @@ methods:
             iter: {type: integer, minimum: 1}
             thin: {type: integer, minimum: 1, default: 1}
     engines:
-      - {name: survborrowpaper, package: rjags, function: "fit_survival_borrowing (survborrowpaper 0.1.1 core): MAP_PRIOR, EXNEX, STRAT (+ EXNEX with the treatment arm for log_hr)", site: local_if_jags, note: "JAGS; runs locally where JAGS and rjags are installed (set DYNBORROW_LOCAL_JAGS=1: Rockfish), otherwise on Rockfish"}
+      - {name: survborrowpaper, package: rjags, function: "fit_survival_borrowing (survborrowpaper 0.1.1 core): MAP_PRIOR, EXNEX with the treatment arm under PH (the estimates), EXNEX and STRAT (the borrowed events)", site: local_if_jags, note: "JAGS; runs locally where JAGS and rjags are installed (set DYNBORROW_LOCAL_JAGS=1: Rockfish), otherwise on Rockfish"}
     assumptions:
       - piecewise-constant hazards on the dataset's time breaks; independent censoring
       - historical studies exchangeable with each other in every interval; the time structure links neighbouring intervals
