@@ -2,6 +2,7 @@
 through the register, the gates and the R engines on the RBesT Crohn example, against the anchors and the closed forms."""
 import json
 import math
+import os
 
 import pytest
 
@@ -45,12 +46,17 @@ def test_register_parameters_and_compatibility():
     for engine in ("BayesPPD", "NPP"):
         with pytest.raises(ParamError):
             reg.validate_params("NPP", {"engine": engine}, "continuous")
-    assert reg.validate_params("COMMENSURATE", {}, "continuous") == {"tau_fixed": 0, "engine": "quadrature"}   # priors default in the engine (outcome units)
-    assert reg.validate_params("COMMENSURATE", {})["engine"] == "rstan"                                       # binary unchanged
-    for bad in ({"engine": "psborrow2"}, {"tau_prior": {"dist": "gamma", "shape": 1}}, {"baseline_prior": {"mean": 0}}):
+    # COMMENSURATE 2.0: psborrow2 on both endpoints; the continuous priors default in the engine (outcome units), and the
+    # continuous plan leaves the engine out (engines/R/90_run.R accepts only the reference engines by name there)
+    assert reg.validate_params("COMMENSURATE", {}, "continuous") == {"covariate_prior_scale": 100, "adjust": True}
+    assert reg.validate_params("COMMENSURATE", {})["engine"] == "psborrow2"
+    for bad in ({"engine": "psborrow2"}, {"tau_prior": {"dist": "gamma", "shape": 1}}, {"baseline_prior": {"mean": 0}},
+                {"sd_prior": {"location": 1, "scale": 0}}):
         with pytest.raises(ParamError):
             reg.validate_params("COMMENSURATE", bad, "continuous")
-    assert reg.get("COMMENSURATE").site_for("quadrature") == "local"   # the continuous default needs no Stan
+    com = reg.get("COMMENSURATE")
+    assert com.site_for("quadrature") == "local"                       # the quadrature reference needs no Stan
+    assert com.site_for(None) == com.site_for("psborrow2")             # no engine named: the default, psborrow2 (CmdStan)
     rows = {r["method_id"]: r for r in reg.compatibility(_crohn())}
     assert all(rows[m]["compatible"] for m in ("TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE"))
     assert "npp" in {c["config_id"] for c in example_plan(_crohn(), dataset_dir=DATASETS)["configurations"]}
@@ -75,7 +81,7 @@ def test_crohn_runs_end_to_end(tmp_path):
         _cfg("ttp", "TEST_THEN_POOL", {"alpha_test": 0.05}), _cfg("ttp_always", "TEST_THEN_POOL", {"alpha_test": 0}),
         _cfg("ttp_never", "TEST_THEN_POOL", {"alpha_test": 1}), _cfg("dp", "DISCOUNT_PRIOR", {}),
         _cfg("dp_fix", "DISCOUNT_PRIOR", {"fix_alpha": True, "alpha_max": 0.5}), _cfg("npp", "NPP", {}),
-        _cfg("com", "COMMENSURATE", {}), _cfg("com_pool", "COMMENSURATE", {"tau_fixed": 1e10})]
+        _cfg("com", "COMMENSURATE", {"engine": "quadrature"}), _cfg("com_pool", "COMMENSURATE", {"engine": "quadrature", "tau_fixed": 1e10})]
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
     by = {r["config_id"]: r for r in rec.results}
@@ -110,13 +116,47 @@ def test_crohn_runs_end_to_end(tmp_path):
     npp = by["npp"]
     assert 0 < npp["borrowing"]["weight"]["value"] < 1 and npp["estimates"]["mean_control"]["basis"] == "quadrature"
     assert comparison_summary(npp)["borrowed_fraction"] == pytest.approx(npp["borrowing"]["weight"]["value"], abs=1e-6)
-    # COMMENSURATE: the quadrature engine by default; tau fixed huge is full pooling
+    # COMMENSURATE, quadrature reference (the default engine, psborrow2, is the next test): tau fixed huge is full pooling;
+    # no prior ESS, so no comparison block (COMMENSURATE 2.0)
     com = by["com"]
     assert com["engine"]["name"] == "quadrature" and com["borrowing"]["weight"]["definition"] == "commensurate_tau_posterior_median"
-    assert 0 <= comparison_summary(com)["borrowed_fraction"] <= 1 and comparison_summary(com)["sigma_ref"] == pytest.approx(cc["sd"])
+    assert "prior_ess" not in com["borrowing"] and comparison_summary(com)["borrowed_fraction"] is None
     got, ref = by["com_pool"]["estimates"]["mean_control"], by["full_pool"]["estimates"]["mean_control"]
     assert got["mean"] == pytest.approx(ref["mean"], rel=1e-4) and got["sd"] == pytest.approx(ref["sd"], rel=1e-4)
     # the explanation facts read the frequentist and the Bayesian continuous results alike
     facts = {c["config_id"]: c for c in results_facts(plan, rec.results, ds)["configurations"]}
     assert facts["ttp"]["estimates"]["mean_control"]["interval_type"] == "wald_confidence"
     assert facts["ttp"]["frequentist_decisions"][0]["p_value"] is not None
+
+
+
+@pytest.mark.skipif(os.environ.get("DYNBORROW_LOCAL_STAN") != "1", reason="Stan compilation disabled")
+def test_crohn_commensurate_default_engine_psborrow2(tmp_path):
+    """COMMENSURATE 2.0's default engine, psborrow2 (CmdStan), through the plan, the runner and the R engines on the Crohn
+    summary data: pseudo-patients with each arm's and each study's exact mean and sd, one outcome sd for all patients,
+    estimated; a result that passes the schema."""
+    ds = _crohn()
+    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
+    plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] == "NO_BORROW"] + [_cfg("com", "COMMENSURATE", {})]
+    rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
+    by = {r["config_id"]: r for r in rec.results}
+    com = by["com"]
+    if com["status"] != "ok" and any(s in (com.get("error") or "") for s in ("is not installed", "CmdStan was not found")):
+        pytest.skip(f"psborrow2 or CmdStan missing on this machine: {com['error']}")
+    assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
+    for r in rec.results:
+        assert schema_errors(r, "result") == [], r["config_id"]
+    cd = com["borrowing"]["conflict_diagnostics"]
+    assert com["engine"]["name"] == "psborrow2" and cd["patient_data"] == "summary" and cd["n_historical_studies"] == len(ds["historical"])
+    assert "prior_ess" not in com["borrowing"] and comparison_summary(com)["borrowed_fraction"] is None
+    # the outcome sd: the residual sd of all patients around the model's three means (current control, current treatment,
+    # all external controls together), about 88 here, not the current control's own sd of 62
+    groups, ext = [ds["current"]["control"], ds["current"]["treatment"]], ds["historical"]
+    n_e = sum(h["n"] for h in ext)
+    m_e = sum(h["n"] * h["mean"] for h in ext) / n_e
+    ss = sum((g["n"] - 1) * g["sd"] ** 2 for g in groups + ext) + sum(h["n"] * (h["mean"] - m_e) ** 2 for h in ext)
+    n = n_e + sum(g["n"] for g in groups)
+    assert cd["outcome_sd_posterior_median"] == pytest.approx(math.sqrt(ss / (n - 3)), rel=0.03)
+    # borrowing pulls the control mean from the current trial's -63.1 toward the external controls' -44.8, never past it
+    mc = com["estimates"]["mean_control"]["mean"]
+    assert ds["current"]["control"]["mean"] < mc < m_e

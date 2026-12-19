@@ -53,8 +53,8 @@ def test_typical_runtime_uses_the_endpoints_engine(monkeypatch):
     monkeypatch.delenv("DYNBORROW_LOCAL_STAN", raising=False)
     monkeypatch.delenv("DYNBORROW_LOCAL_JAGS", raising=False)
     # a machine that does not compile Stan or run JAGS: those fits go to the cluster
-    assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is True          # rstan
-    assert S.typical_runtime("COMMENSURATE", R, "continuous")["remote"] is False     # quadrature, local
+    assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is True          # psborrow2 (CmdStan)
+    assert S.typical_runtime("COMMENSURATE", R, "continuous")["remote"] is True      # psborrow2 on this endpoint too (COMMENSURATE 2.0)
     assert S.typical_runtime("SURV_EXNEX", R, "survival")["label"].endswith("cluster")
     # a machine with local Stan and JAGS: nothing goes to the cluster
     monkeypatch.setenv("DYNBORROW_LOCAL_STAN", "1")
