@@ -171,7 +171,8 @@ prior also carries the historical variance and a0 reacts to how well the sample 
 like every continuous method here, reacts to the means only. The exact check of the engine is therefore numerical
 integration of its definition; the package comparison confirms the direction of the difference. Steve decided on
 2026-10-27 not to add shared- or unknown-variance versions (of NPP or the discount prior): every continuous method keeps
-the known-sd convention. He also kept the commensurate default tau prior below.
+the known-sd convention except COMMENSURATE from version 2.0, whose default engine (psborrow2) estimates one outcome sd
+for all patients (its quadrature and Stan references keep the known sds). He also kept the commensurate default tau prior below.
 
 **COMMENSURATE: engine and defaults.** The binary engine needs MCMC because the logistic likelihood is not conjugate. With
 the arm sds known the continuous model is normal given tau, so the default engine integrates tau numerically and is exact
