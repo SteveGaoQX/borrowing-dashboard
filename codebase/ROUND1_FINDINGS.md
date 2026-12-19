@@ -111,7 +111,8 @@ table, defects in upstream packages, open decisions, and the questions they aske
   survival code exists (a local copy was in `stat_ai/workspace 2/RDB_008_…`, now in `methods/B10_srec/code/`). The 0.5
   snapshot agrees with 2.0 to 1e-15 on the continuous example. `srEC_Surv` returns no standard error (bootstrap needed).
   `sources.md` line 55 wrongly says the two SelectiveIntegrative repositories are the same.
-- **B9**: no authors' code; the chosen code is the closed-form exponential two-step in MDS-1 `run_M6_TAN.R` plus the
+- **B9** (update 2026-12-18: Steve chose the Cox version only; `run_M6_TAN.R` was removed from the repo, the original
+  stays in `stat_ai/master_dataset/reference/`): no authors' code; the chosen code is the closed-form exponential two-step in MDS-1 `run_M6_TAN.R` plus the
   Cox version `TAN_method.R` (copied into `methods/B9_tan_two_step/code/`). The "validated on Rockfish 2026-09-15"
   statement in the review table could not be matched to any script or output on this Mac (the StatsBench RDB_006 run
   used a wrong baseline hazard); the paper's power 0.885 / type I 0.097 anchors have not been reproduced here.
