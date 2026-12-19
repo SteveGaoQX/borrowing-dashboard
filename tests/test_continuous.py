@@ -170,3 +170,28 @@ def test_participant_level_continuous_example_runs_end_to_end(tmp_path):
     truth = ds["provenance"]["truth"]["mean_difference"]
     md = pscl["estimates"]["mean_difference"]
     assert md["interval"]["lower"] < truth < md["interval"]["upper"]
+
+
+def test_explanation_facts_carry_the_intercept_prior_robust_map_used():
+    # RMAP 1.6: with historical_mean the centre is patient-weighted; the dataset block's pooled mean is precision-weighted,
+    # so the explanation agent needs the centre that was used as a fact of its own
+    from dynborrow.agent.explain import quotables
+    ds = json.loads(json.dumps(_load("rbest_crohn")))
+    for h, sd in zip(ds["historical"], (60, 88, 120, 70, 90, 100)):
+        h["sd"] = sd
+    n = [h["n"] for h in ds["historical"]]; m = [h["mean"] for h in ds["historical"]]
+    centre = sum(a * b for a, b in zip(n, m)) / sum(n)
+    bp = {"mean": centre, "sd": 85.0, "mean_source": "historical_mean", "sd_source": "unit_information"}
+    res = [{"config_id": "rmap", "method_id": "RMAP", "status": "ok", "estimates": {},
+            "borrowing": {"weight": {"value": 0.8, "definition": "rmap_prespecified_informative_weight"},
+                          "conflict_diagnostics": {"beta_prior": bp, "tau_prior": {"dist": "HalfNormal", "scale": 44}}}}]
+    plan = {"configurations": [{"config_id": "rmap", "method_id": "RMAP", "role": "primary", "params": {"beta_prior": {"mean": "historical_mean"}}}]}
+    facts = results_facts(plan, res, ds)
+    cd = facts["configurations"][0]["borrowing"]["conflict_diagnostics"]
+    assert cd["intercept_prior_mean"] == pytest.approx(centre) and cd["intercept_prior_sd"] == 85.0
+    assert cd["intercept_prior_centre"] == "the patient-weighted mean of all historical patients"
+    assert abs(facts["dataset"]["pooled_historical"]["mean"] - centre) > 0.05      # differs from the precision-weighted mean
+    q = quotables(facts)["configurations/rmap/borrowing/conflict_diagnostics/intercept_prior_mean"]
+    assert q.kind == "outcome" and q.value == pytest.approx(centre)
+    # binary results and results without the record are unchanged
+    assert "intercept_prior_mean" not in results_facts(plan, [dict(res[0], borrowing={"conflict_diagnostics": {}})], ds)["configurations"][0]["borrowing"]["conflict_diagnostics"]

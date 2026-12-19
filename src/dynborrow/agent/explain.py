@@ -45,6 +45,20 @@ def _number_list(v: Any) -> bool:
     return isinstance(v, list) and bool(v) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)
 
 
+def _intercept_prior(cd: dict, endpoint: str) -> dict:
+    """The normal prior on the MAP intercept that a continuous RMAP fit used (RMAP 1.6), lifted out of its nested
+    record: its centre can be the patient-weighted mean of all historical patients, which differs from the
+    precision-weighted pooled mean of the dataset block when the historical sds differ."""
+    bp = cd.get("beta_prior")
+    if endpoint != "continuous" or not isinstance(bp, dict):
+        return {}
+    out = {f"intercept_prior_{k}": bp[k] for k in ("mean", "sd") if isinstance(bp.get(k), (int, float)) and not isinstance(bp[k], bool)}
+    centre = {"historical_mean": "the patient-weighted mean of all historical patients", "number": "set by the analyst"}.get(bp.get("mean_source"))
+    if centre:
+        out["intercept_prior_centre"] = centre
+    return out
+
+
 def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
     """The compact, rounded view of a run that the agent explains from; also the universe of numbers it may quote."""
     cur = dataset["current"]; hist = dataset.get("historical", [])
@@ -93,7 +107,8 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
             "borrowing": {"weight": {"value": _r((b.get("weight") or {}).get("value")), "definition": (b.get("weight") or {}).get("definition"), "note": (b.get("weight") or {}).get("note")},
                           "prior_ess": [{"value": _r(e.get("value")), "definition": e.get("definition")} for e in b.get("prior_ess", []) or []],
                           "conflict_diagnostics": {k: (_r(v) if not isinstance(v, list) else [_r(x) for x in v]) for k, v in (b.get("conflict_diagnostics") or {}).items()
-                                                   if isinstance(v, (int, float, str)) or (endpoint == "survival" and _number_list(v))},
+                                                   if isinstance(v, (int, float, str)) or (endpoint == "survival" and _number_list(v))}
+                                                  | _intercept_prior(b.get("conflict_diagnostics") or {}, endpoint),
                           # common currency across methods (same definitions for every configuration; see get_method_doc / compare.py)
                           "comparison": {k: _r(v) for k, v in comparison_summary(r).items()},
                           "anchor_position": {k: _r(pos.get(k)) for k in position_keys}},
@@ -247,6 +262,8 @@ def _kind(path: tuple, endpoint: str) -> str:
         return "level"
     if "estimates" in path and key in ("point", "sd", "lower", "upper"):
         return "fix3" if endpoint == "binary" else "outcome"
+    if key in ("intercept_prior_mean", "intercept_prior_sd"):     # outcome units (continuous RMAP)
+        return "outcome"
     if key in _COUNT_KEYS:
         return "count"
     if key in _ESS_KEYS or (len(path) > 3 and path[3] == "prior_ess"):
