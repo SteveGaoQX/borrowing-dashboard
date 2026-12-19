@@ -185,6 +185,31 @@ def test_analyst_values_and_hints():
     assert S.check_value("SAM", "delta", 2.0, R, "binary") is not None
 
 
+def test_commensurate_groups_and_labels_follow_the_covariate_answer():
+    # the ready view groups the chosen methods by covariate_chip(m, mode()): "Adjust for covariates first" when it is set,
+    # "Borrow as is" otherwise; COMMENSURATE (covariates optional) follows the analyst's answer, as the run does
+    chosen = ["NO_BORROW", "PSCL", "COMMENSURATE", "SAM"]
+    group = lambda mode: ([m for m in chosen if not S.covariate_chip(m, mode)], [m for m in chosen if S.covariate_chip(m, mode)])
+    plain, adjusted = group("adjust")
+    assert "COMMENSURATE" in adjusted and "COMMENSURATE" not in plain
+    plain, adjusted = group("both")
+    assert "COMMENSURATE" in adjusted
+    plain, adjusted = group("ignore")
+    assert "COMMENSURATE" in plain and "COMMENSURATE" not in adjusted
+    assert group(None)[0] == ["NO_BORROW", "COMMENSURATE", "SAM"]           # no answer (no covariates): as before
+    assert "PSCL" in group("ignore")[1] and "SAM" in group("adjust")[0]     # the other methods do not move
+    assert S.adjustment_label("COMMENSURATE", mode="adjust") == "regression-adjusted"
+    assert S.adjustment_label("COMMENSURATE", mode="ignore") == "unadjusted"
+    assert S.adjustment_label("COMMENSURATE", False, "adjust") == "unadjusted"   # a result that fitted none wins
+    # Studio passes the answer at every pre-run label and at the grouping
+    import inspect
+    from dynborrow.app import studio
+    src = inspect.getsource(studio)
+    assert "plain = [m for m in chosen if not S.covariate_chip(m, mode())]" in src
+    assert "adjusted = [m for m in chosen if S.covariate_chip(m, mode())]" in src
+    assert "S.adjustment_label(mid)" not in src and "S.adjustment_label(m)" not in src and "S.covariate_chip(mid)" not in src
+
+
 def test_commensurate_with_covariates_is_read_as_adjusted():
     # COMMENSURATE (participant_level: optional) is adjusted only in a result that fitted covariates
     assert S.adjustment_label("COMMENSURATE") == "unadjusted"

@@ -1051,7 +1051,7 @@ def server(input, output, session):
                 sets.append(f"{r['param']} = {r['value']}{tag}")
             items.append(ui.tags.li(
                 ui.span(class_="dot", style=f"background:{_color(mid)}"),
-                ui.div(ui.div(ui.tags.b(S.method_name(mid, REGISTER)), ui.span(f"  {S.adjustment_label(mid)}", class_="src"),
+                ui.div(ui.div(ui.tags.b(S.method_name(mid, REGISTER)), ui.span(f"  {S.adjustment_label(mid, mode=mode())}", class_="src"),
                               ui.span("  benchmark", class_="src") if mid in ANCHORS else None),
                        ui.div("; ".join(sets) if sets else "no settings", class_="src", style="margin-top:2px"), style="min-width:0"),
                 ui.span(S.typical_runtime(mid, REGISTER, _ep())["label"], class_="set")))
@@ -1289,7 +1289,7 @@ def server(input, output, session):
             v = next(iter((values().get(mid) or {}).values()), None)
             g = S.plan_guide(mid, ds(), v) if mid not in ANCHORS else {}
             out.append({"method_id": mid, "name": S.method_name(mid, REGISTER), "how": S.method_how(mid),
-                        "adjustment": S.adjustment_label(mid), "benchmark": mid in ANCHORS,
+                        "adjustment": S.adjustment_label(mid, mode=mode()), "benchmark": mid in ANCHORS,
                         "selected": mid in ANCHORS or mid in selected(), "suggested_because": sug.get(mid),
                         "analyst_sets": g.get("set"), "good_to_know": g.get("note"),
                         "caution": S.caution(mid, ds()), "typical_time": S.typical_runtime(mid, REGISTER, _ep())["label"]})
@@ -1515,8 +1515,8 @@ def server(input, output, session):
             chips = [ui.span(rt["label"], class_="chip warm" if rt["remote"] else "chip")]
             if mid in sug and not locked:
                 chips.insert(0, ui.span("suggested", class_="chip blue"))
-            if S.covariate_chip(mid):
-                chips.append(ui.span(S.covariate_chip(mid), class_="chip", title=S.adjustment_label(mid)))
+            if S.covariate_chip(mid, mode()):
+                chips.append(ui.span(S.covariate_chip(mid, mode()), class_="chip", title=S.adjustment_label(mid, mode=mode())))
             if S.inference_word(mid):
                 chips.append(ui.span(S.inference_word(mid).lower(), class_="chip"))
             if on and not locked:       # the primary analysis can be chosen here too, on every page
@@ -1716,14 +1716,14 @@ def server(input, output, session):
         cov_card = None
         if q:
             names = ", ".join(q["covariates"][:6]) + ("…" if len(q["covariates"]) > 6 else "")
-            adj = [m for m in available() if S.adjustment_label(m) != "unadjusted"]
+            adj = [m for m in available() if S.adjustment_label(m, mode=mode()) != "unadjusted"]
             cov_card = ui.div(
                 ui.div(f"Covariates ({names})", class_="kick"),
                 ui.div("Which analyses do you want?", class_="t"),
                 ui.div(*[ui.tags.button(lbl, class_="on" if mode() == k else None, onclick=js("cov_mode", k)) for k, lbl in q["choices"].items()],
                        class_="seg"),
                 ui.div(q["why"], class_="m"),
-                ui.div("Adjusted here: " + ", ".join(f"{S.METHOD_INFO.get(m, {}).get('short', m)} ({S.adjustment_label(m)})" for m in adj)
+                ui.div("Adjusted here: " + ", ".join(f"{S.METHOD_INFO.get(m, {}).get('short', m)} ({S.adjustment_label(m, mode=mode())})" for m in adj)
                        + (". SAM and PS-SAM are related analyses, but PS-SAM builds its prior from trimmed, re-weighted external controls, so their external information differs." if {"SAM", "PS_SAM"} <= set(available()) else "."),
                        class_="m") if adj else None,
                 class_="scard")
@@ -1893,8 +1893,8 @@ def server(input, output, session):
         chosen = [m for m in listed() if m in selected()]
         vals = values()
         q = question()
-        plain = [m for m in chosen if not S.covariate_chip(m)]
-        adjusted = [m for m in chosen if S.covariate_chip(m)]
+        plain = [m for m in chosen if not S.covariate_chip(m, mode())]
+        adjusted = [m for m in chosen if S.covariate_chip(m, mode())]
         muted = "color:var(--muted);font-size:.84rem"
 
         prim = primary()
@@ -2214,7 +2214,7 @@ def server(input, output, session):
             verdict_chip = ui.span("decision rule met" if v["meets"] else "decision rule not met", class_="chip ok" if v["meets"] else "chip")
         cs = S.cautions(result, row)
         head = ui.div(ui.div(ui.div(ui.tags.h1(S.method_name(mid, REGISTER)), verdict_chip,
-                                    ui.span(S.adjustment_label(mid) if mid not in ANCHORS else "benchmark", class_="chip"),
+                                    ui.span(S.adjustment_label(mid, mode=mode()) if mid not in ANCHORS else "benchmark", class_="chip"),
                                     style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"),
                              ui.div(S.method_how(mid), class_="how"),
                              ui.div(S.caution(mid, d), class_="mwarn", style="margin-top:4px") if S.caution(mid, d) else None),

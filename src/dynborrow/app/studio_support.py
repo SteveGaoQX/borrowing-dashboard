@@ -177,10 +177,21 @@ ADJUSTMENT = {"PSCL": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regr
 ADJUSTMENT_OPTIONAL = {"COMMENSURATE": "regression-adjusted"}
 
 
-def adjustment_label(method_id: str, uses_covariates: bool | None = None) -> str:
+def optional_adjusted(method_id: str, uses_covariates: bool | None = None, mode: str | None = None) -> bool:
+    """Whether a method whose covariates are optional is adjusted: after a run, as the result row says
+    (`uses_covariates`, screening.comparison_table); before, as the analyst's covariate answer says (run_options
+    passes adjust = mode != 'ignore', so 'adjust' and 'both' fit covariates)."""
+    if method_id not in ADJUSTMENT_OPTIONAL:
+        return False
+    if uses_covariates is not None:
+        return bool(uses_covariates)
+    return mode in ("adjust", "both")
+
+
+def adjustment_label(method_id: str, uses_covariates: bool | None = None, mode: str | None = None) -> str:
     """How a method treats covariates. For a method whose covariates are optional, pass the result row's
-    `uses_covariates` (screening.comparison_table): adjusted when that configuration fitted covariates."""
-    if uses_covariates and method_id in ADJUSTMENT_OPTIONAL:
+    `uses_covariates` after a run, or the analyst's covariate answer `mode` before one."""
+    if optional_adjusted(method_id, uses_covariates, mode):
         return ADJUSTMENT_OPTIONAL[method_id]
     return ADJUSTMENT.get(method_id, "unadjusted")
 
@@ -281,8 +292,10 @@ def inference_word(method_id: str) -> str | None:
     return "Frequentist" if method_id in FREQUENTIST else "Bayesian"
 
 
-def covariate_chip(method_id: str) -> str | None:
-    return "adjusts for covariates" if method_id in ADJUSTMENT else None
+def covariate_chip(method_id: str, mode: str | None = None) -> str | None:
+    """'adjusts for covariates' for a covariate-adjusted method; one whose covariates are optional is adjusted under
+    the analyst's answer `mode` 'adjust' or 'both'."""
+    return "adjusts for covariates" if method_id in ADJUSTMENT or optional_adjusted(method_id, None, mode) else None
 
 
 def benchmark_lines(dataset: dict) -> list[tuple[str, str]]:
