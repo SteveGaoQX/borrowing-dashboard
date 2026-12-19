@@ -183,6 +183,7 @@ if len(DESIGNS) > ORIGINAL_LAYOUT_DESIGNS + EXT_LAYOUT_DESIGNS:
 R2_THRESHOLDS = (0.99, 0.985, 0.98, 0.975) + tuple(round(0.97 - 0.005 * i, 3) for i in range(19))   # 0.99 .. 0.88
 COMMENSURATE_MCMC = {"chains": 2, "iter": 1500, "warmup": 500, "adapt_delta": 0.95}                   # grid_v1's settings
 RMAP_TAU = {"dist": "HalfNormal", "scale": 0.5}                                                         # the engine default until RMAP 1.3; kept so stored runs stay comparable
+RMAP_N_COMPONENTS = 3                    # the engine default until RMAP 1.4 (now 4), written out so the grids stay comparable
 # the zero-borrowing limit of each ladder: a configuration of the method's own analysis that borrows nothing. SAM (weight
 # 0: the vague Beta(1, 1) component alone) and NPP (a0 = 0: the Beta(1, 1) initial prior alone) reduce exactly to the
 # no-borrowing analysis, which their parameters can approach but not reach (prior odds > 0, Beta(1, b) with b finite), so
@@ -212,7 +213,7 @@ def calibration_configurations() -> list:
     out = [_cfg("no_borrow", "NO_BORROW", {})]
     out += [_cfg(f"nb_p{t:g}", "NO_BORROW", {}, t) for t in R2_THRESHOLDS if t != 0.975]
     out += [_cfg(f"pp_a0_{a:g}", "PP_FIXED", {"a0": a}) for a in (0.5, 0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0)]
-    out += [_cfg(f"rmap_w{w:g}", "RMAP", {"robust_weight": w, "tau_prior": dict(RMAP_TAU)}) for w in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 1)]
+    out += [_cfg(f"rmap_w{w:g}", "RMAP", {"robust_weight": w, "tau_prior": dict(RMAP_TAU), "n_components": RMAP_N_COMPONENTS}) for w in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 1)]
     out += [_cfg(f"sam_d{d:g}sd", "SAM", {"delta": round(d * SD_REF, 6), "informative_prior": "pooled_beta"})
             for d in (0.5, 0.35, 0.25, 0.2, 0.15, 0.1, 0.05)]
     out += [_cfg(f"sam_d{d:g}sd_q{q:g}", "SAM", {"delta": round(d * SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": q})
@@ -359,7 +360,7 @@ def joint_config(config_id: str, design: str) -> dict:
         return _cfg(config_id, method, {"a0_prior": {"dist": "beta", "a": round(m * c, 10), "b": round((1 - m) * c, 10)}})
     if method == "RMAP":
         return _cfg(config_id, method, {"robust_weight": 1 if config_id == "rmap_w1" else p["robust_weight"],
-                                        "tau_prior": {"dist": "HalfNormal", "scale": p["tau_scale"]}})
+                                        "tau_prior": {"dist": "HalfNormal", "scale": p["tau_scale"]}, "n_components": RMAP_N_COMPONENTS})
     if method == "SAM":
         return _cfg(config_id, method, {"delta": round(p["delta_sd"] * sd_ref_of(design), 6), "informative_prior": "pooled_beta",
                                         "prior_odds": p["prior_odds"]})

@@ -368,7 +368,7 @@ def test_joint_configurations_ids_parameters_and_register():
         assert a / (a + b) == pytest.approx(p["a0_mean"]) and a + b == pytest.approx(p["a0_concentration"])
     assert {(ts.joint_parameters(c["config_id"])[1]["tau_scale"], c["params"]["tau_prior"]["scale"]) for c in by["RMAP"]} == \
         {(s, s) for s in (0.125, 0.25, 0.5, 1.0)}
-    assert next(c for c in by["RMAP"] if c["config_id"] == "rmap_w1")["params"] == {"robust_weight": 1, "tau_prior": ts.RMAP_TAU}
+    assert next(c for c in by["RMAP"] if c["config_id"] == "rmap_w1")["params"] == {"robust_weight": 1, "tau_prior": ts.RMAP_TAU, "n_components": 3}
     # SAM: delta in SD_REF units, every prior odds explicit (odds 1 = the likelihood-ratio weight)
     s = next(c for c in by["SAM"] if c["config_id"] == "sam_d0.35sd_q1")["params"]
     assert s == {"delta": round(0.35 * ts.SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": 1.0}
@@ -452,7 +452,7 @@ def test_addon_bundle_pairs_with_the_pilot_and_records_its_engines(banks, tmp_pa
     cfg = {c["config_id"]: c for c in ts.joint_addon_configurations("homog3")}
     assert cfg["pp_a0_0.3"] == {"config_id": "pp_a0_0.3", "method_id": "PP_FIXED", "params": {"a0": 0.3}}   # a0 itself, not patients
     assert cfg["sam_d0.2sd_q0.75"]["params"] == {"delta": round(0.2 * ts.SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": 0.75}
-    assert cfg["rmap_t0.01_w0.5"]["params"] == {"robust_weight": 0.5, "tau_prior": {"dist": "HalfNormal", "scale": 0.01}}
+    assert cfg["rmap_t0.01_w0.5"]["params"] == {"robust_weight": 0.5, "tau_prior": {"dist": "HalfNormal", "scale": 0.01}, "n_components": 3}
     assert ts.CONFIG_LABELS["rmap_t0.01_w0.5"] == "wow_mix50" and ts.resolve_joint_config("pp_a0_0.5", "single1")["params"] == {"a0": 0.5}
     common = {d: banks[d] for d in ts.JOINT_DESIGNS}
     pilot, _, _ = ts.joint_pp_screening_bundle(common, 2, "conditional", None, 500, methods=ts.joint_methods("pilot"))
@@ -558,8 +558,9 @@ def test_rare_event_family(banks, tmp_path, monkeypatch):
 def test_calibration_bundle_is_byte_identical_to_main(tmp_path, monkeypatch):
     """The one-parameter ladders' screening bundle, written by main b4b223e (--calibration --k 2 --reps 10): its files'
     SHA-256 digests. Every change on the joint grids must leave this path byte for byte as it was. The one exception is
-    COMMENSURATE's engine, written out as rstan in every configuration (the register default is psborrow2): with that key
-    taken out again, specs.jsonl is main's byte for byte."""
+    COMMENSURATE's engine, written out as rstan in every configuration (the register default is psborrow2), and RMAP's
+    n_components, written out as 3 (the default before RMAP 1.4): with those keys taken out again, specs.jsonl is main's
+    byte for byte."""
     import hashlib
     grid = _script("make_oc_grid")
     monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--calibration", "--k", "2", "--reps", "10", "--out", str(tmp_path)])
@@ -567,6 +568,12 @@ def test_calibration_bundle_is_byte_identical_to_main(tmp_path, monkeypatch):
     specs = [json.loads(line) for line in (tmp_path / "specs.jsonl").read_text().splitlines()]
     com = [c for s in specs for c in s["configurations"] if c["method_id"] == "COMMENSURATE"]
     assert com and all(c["params"].pop("engine") == "rstan" for c in com)
+    rmap = [c for s in specs for c in s["configurations"] if c["method_id"] == "RMAP"]
+    assert rmap and all(c["params"].pop("n_components") == 3 for c in rmap)
+    prefit = [json.loads(line) for line in (tmp_path / "prefit_specs.jsonl").read_text().splitlines()]
+    pre = [c for s in prefit for c in s["configurations"]]                 # the MAP prefits carry the same settings,
+    assert pre and all(c["params"].pop("n_components") == 3 for c in pre)  # so their cache keys match the fits'
+    (tmp_path / "prefit_specs.jsonl").write_text("".join(json.dumps(s, separators=(",", ":")) + "\n" for s in prefit))
     (tmp_path / "specs.jsonl").write_text("".join(json.dumps(s, separators=(",", ":")) + "\n" for s in specs))
     main_sha = {"specs.jsonl": "9302c897846c637cb6747c32b8e772a335df3c49f9ee3add3eacddada93ac11f",
                 "prefit_specs.jsonl": "51d3c1d1efcabb6f0beb1963d2ef9b36a1bb8a01968cd5a080d2d5b35f4dd995",
