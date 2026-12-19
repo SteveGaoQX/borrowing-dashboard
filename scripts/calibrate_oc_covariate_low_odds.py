@@ -90,6 +90,8 @@ def collect(out_dir: Path, reps: int) -> None:
     base.check_commits(commits)
     new = base.gains_all_replicates(pd.DataFrame(rows))
     old = pd.read_csv(base.DEST / "oc_summary.csv")
+    if "ps_sam_version" not in old or set(old.ps_sam_version.astype(str)) != {base.PS_SAM_VERSION}:
+        raise SystemExit(f"oc_summary.csv was made before PS_SAM {base.PS_SAM_VERSION}; rerun the base calibration (run + collect) first")
     old = old[(old.endpoint == ENDPOINT) & ((old.method == "NO_BORROW") | old.config.str.fullmatch(DEFAULT_LADDER))]
     old = old.drop_duplicates(["history", "hist_shift_sd", "effect_sd", "config"])
     # the calibration seeds are covariate_calib_v1's: no_borrow must give the committed numbers (stored to 6 digits)

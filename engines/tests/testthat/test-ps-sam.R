@@ -350,7 +350,7 @@ test_that("PS-SAM refuses aggregate data, a missing delta and bad trims; all-0 e
   rb <- run_configuration(ps_sam_env(list(delta = 0.15)), big)
   expect_equal(rb$status, "ok", info = rb$error)
   expect_lt(rb$borrowing$weight$value, 1e-12)
-  expect_true(any(grepl("SAM_weight returned NaN", rb$warnings)))
+  expect_true(any(grepl("SAM_weight gave NaN", rb$warnings)))
   off <- modified_dataset(ds, edit_dataset = function(d, df) { d$historical[[1]]$x <- d$historical[[1]]$x + 1; d })
   expect_match(run_configuration(ps_sam_env(list(delta = 0.2)), off)$error, "aggregate view")
   dc <- load_ds("synthetic_pscl_continuous_imbalanced_v1")

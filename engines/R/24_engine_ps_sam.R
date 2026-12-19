@@ -99,15 +99,20 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   w <- unname(as.numeric(suppressMessages(SAMprior::SAM_weight(if.prior = if_prior, theta.h = theta_h, method.w = method_w, prior.odds = odds,
                                                                delta = delta, data = yc))))
   # LRT statistic for the record (SAMprior's formulas: SAM_weight.normMix in summary form, SAM_weight.betaMix); binary on the
-  # log scale, because with theta_h near 0 or 1 and strongly conflicting current data all three binomial probabilities
-  # underflow to 0 and SAM_weight returns NaN: the weight is then taken from the log-scale ratio (it is ~0, no borrowing)
+  # log scale. SAM_weight.betaMix divides ordinary binomial probabilities, which underflow with a large current arm far
+  # from theta_h (all of them: NaN; some of them: a finite but wrong weight); the same formula on the log scale is used
+  # whenever the two disagree
   R <- if (cont) sam_normal_lrt(theta_h, delta, mean(yc), n, stats::sd(yc)) else {
     lp <- function(p) stats::dbinom(sum(yc), n, p, log = TRUE)
     exp(max(lp(min(theta_h + delta, 0.99)), lp(max(theta_h - delta, 0.01))) - lp(theta_h))
   }
-  if (!is.finite(w) && !cont) {
-    w <- 1 / (1 + R / odds)
-    warns <- c(warns, sprintf("SAMprior's SAM_weight returned NaN (every binomial probability underflowed); the weight %.3g is from the log-scale likelihood ratio", w))
+  if (!cont) {
+    w_log <- stats::plogis(log(odds) - log(R))
+    if (!is.finite(w) || abs(w - w_log) > 1e-8) {
+      warns <- c(warns, sprintf("SAMprior's SAM_weight gave %s because the binomial probabilities underflowed; the weight %.3g is the same formula on the log scale",
+                                format(w, digits = 4), w_log))
+      w <- w_log
+    }
   }
   nf_source <- if (!is.null(params$nf_prior)) "params nf_prior" else if (cont)
     "SAMprior's default unit-information prior N(theta_h, s*^2)" else "the plan's control_vague_prior"

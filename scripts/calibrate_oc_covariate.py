@@ -482,7 +482,7 @@ if __name__ == "__main__":
     elif cmd == "collect":
         tab = collect(Path(sys.argv[2]), reps)
         DEST.mkdir(parents=True, exist_ok=True)
-        tab.to_csv(DEST / "oc_summary.csv", index=False)
+        tab.assign(ps_sam_version=PS_SAM_VERSION).to_csv(DEST / "oc_summary.csv", index=False)
         for name, cal in calibration_tables(tab).items():
             cal.assign(ps_sam_version=PS_SAM_VERSION).to_csv(DEST / name, index=False)
         print(f"wrote {DEST.relative_to(REPO_ROOT)}: oc_summary.csv ({len(tab)} rows, {int(tab.failed.sum())} failed fits), calibration.csv")
