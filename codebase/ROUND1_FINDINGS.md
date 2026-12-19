@@ -79,7 +79,7 @@ table, defects in upstream packages, open decisions, and the questions they aske
 5. A14's engine default stays chi-square (as registered and tested); Fisher reproduces Viele and is available via
    `test = "fisher"`. Changing the default is a register decision.
 6. A15 stays one folder until the row split (hdbayes ensemble vs Schwartz SPx) is agreed.
-7. **No emails to method authors** (Steve, 2026-10-19). Hyperparameters follow the paper; where the paper is silent the
+7. Hyperparameters follow the paper; where the paper is silent the
    agent will tune them later. Package defects stay recorded in the row README and are worked around in our adapters.
 8. **A16 ABB stays parked; no email to the authors** (Steve, 2026-10-19).
 9. **A8 elastic prior is assigned by Prof. Xu to an undergraduate** (Steve, 2026-10-19; the assignment is in email). The

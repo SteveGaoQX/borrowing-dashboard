@@ -75,7 +75,7 @@
     ],
     "survival": [
       "（暂缓，Steve 2026-11-10：生存终点现在只提供逐区间的版本，以后需要再做）按 hdbayes 的写法，把 glm_rmap.R 里约 90 行的做法移植到 aft.bhm，得到 AFT（加速失效时间模型）rMAP，结构上与 glm.rmap 一致、退化情形检查通过就算完成；hdbayes 需要 CmdStan（Stan 的命令行编译运行环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑（工作计划编号 T3-10）。PWE（分段指数）的移植已经由 Jiayue 做完并接进 dashboard（SURV_EXNEX，见 A7），这一条只剩 AFT。",
-      "（可选）如果想把 RE_MA_AD_Roever（Röver 等 2026 的汇总事件数据 robust MAP 代码，在 codebase/packages/RE_MA_AD_Roever）当作参考，需要向作者要它的输入数据（oncology_data.xlsx 和 results/*.RData 都不在仓库里）；即使拿到数据，它也只是试验层面的竞争风险模型，补不上患者层面带删失的 survival 缺口。所以这一条目前不做：按 Steve 2026-10-19 的决定，不给方法作者发邮件；如果以后确实需要联系作者或向上游报告，先问 Steve。"
+      "（可选）如果想把 RE_MA_AD_Roever（Röver 等 2026 的汇总事件数据 robust MAP 代码，在 codebase/packages/RE_MA_AD_Roever）当作参考，需要向作者要它的输入数据（oncology_data.xlsx 和 results/*.RData 都不在仓库里）；即使拿到数据，它也只是试验层面的竞争风险模型，补不上患者层面带删失的 survival 缺口。所以这一条目前不做。"
     ],
     "general": [
       "重新做 RBesT 的本地快照（vendor：把上游代码复制一份冻结在 codebase/packages/ 里）：现在快照是 1.11-0，而实际安装、平台在用的是 1.12-0（R 里显示为 1.12.0）。快照只能用 scripts/vendor_packages.py 生成、不能手改，快照版本变成 1.12-0 就算完成。"
