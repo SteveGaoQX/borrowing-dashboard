@@ -42,9 +42,8 @@ engine_pp_fixed_normal <- function(dataset, params, estimand, execution, rules =
 
 # ---- MAP / robust MAP with RBesT's gaussian family ----------------------------------------------------------------------
 # gMAP(cbind(mean, se) ~ 1 | study, weights = n, family = gaussian) as in RBesT's normal-endpoint article. tau_prior$scale
-# and beta_prior$sd are in data units; null means the article's choices relative to the historical reference scale:
-# tau ~ HalfNormal(sigma_h / 2) and an intercept prior N(beta_prior$mean, (100 sigma_h)^2) (the article itself uses
-# N(0, sigma^2) for the Crohn data). The fitted mixture keeps RBesT's reference scale sigma_h = sqrt(sum n / sum 1/se^2).
+# and beta_prior$sd are in data units; null means tau ~ HalfNormal(sigma_h / 2) (the article's choice) and an intercept
+# prior N(beta_prior$mean, (100 sigma_h)^2), much wider than the article's N(0, sigma^2) for the Crohn data. The fitted mixture keeps RBesT's reference scale sigma_h = sqrt(sum n / sum 1/se^2).
 fit_map_mixture_normal <- function(hn, params, execution)
   map_fit_cached(list("normal", hn, map_settings(params, c("tau_prior", "beta_prior", "n_components", "mcmc"))),   # 14_engine_rmap.R
                  function() fit_map_mixture_normal_uncached(hn, params, execution), execution$seed)

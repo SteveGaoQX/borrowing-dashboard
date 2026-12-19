@@ -91,6 +91,7 @@ engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("RMAP requires at least one historical study")
   w_rob <- params$robust_weight %||% 0.2
+  if (!is.numeric(w_rob) || length(w_rob) != 1 || !is.finite(w_rob) || w_rob < 0 || w_rob > 1) stop("robust_weight must lie in [0, 1]")
   m_rob <- params$robust_mean %||% 0.5
   rmap_check_robust_component(w_rob, m_rob)
   xc <- dataset$current$control$x; nc <- dataset$current$control$n
@@ -119,6 +120,6 @@ engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list
   if (hc$H < 3) warns <- c(warns, sprintf("only %d historical stud%s: between-study heterogeneity tau is driven by its prior", hc$H, if (hc$H == 1) "y" else "ies"))
   if (is.finite(fm$max_rhat) && fm$max_rhat > 1.05) warns <- c(warns, sprintf("gMAP max Rhat = %.3f (> 1.05): MCMC may not have converged", fm$max_rhat))
   out$warnings <- warns
-  out$engine <- engine_meta("RBesT", "RBesT", "gMAP/automixfit/mixcombine/postmix")
+  out$engine <- engine_meta("RBesT", "RBesT", "gMAP/automixfit/robustify/postmix")
   out
 }

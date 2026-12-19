@@ -1092,7 +1092,7 @@ def test_convergence_says_what_was_reported():
     na = dict(rmap, borrowing={"weight": {"max_rhat": None}})       # the engine wrote NA
     out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [na])
     assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"
-    plain = dict(rmap, borrowing={}, engine={"package": "RBesT", "function": "gMAP/automixfit/mixcombine/postmix"})
+    plain = dict(rmap, borrowing={}, engine={"package": "RBesT", "function": "gMAP/automixfit/robustify/postmix"})
     out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [plain])
     assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"      # sampled, no R-hat
     dp = {"config_id": "d", "method_id": "DISCOUNT_PRIOR", "status": "ok", "warnings": [], "estimates": {}, "borrowing": {},

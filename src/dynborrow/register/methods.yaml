@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-18"
 changelog:
+  - "2026-12-18: RMAP 1.4 -> 1.5: a binary tau_prior must give its scale (the engine got an empty scale before); the binary engine refuses a robust_weight outside [0, 1] when called directly; method text corrected (robustify, not mixcombine; plain MAP only approximately equals the hierarchical model; the vague centre matters whenever the robust weight is above 0; continuous validation tolerances as tested). Prefit MAP check reports read the tau median again"
   - "2026-12-18: RMAP 1.3 -> 1.4: n_components default 4 (was 3) on both endpoints, RBesT automixfit's own default Nc = 1:4; the maximum stays 4 and the parameter text names the source. AIC still picks 1..4, so the number used is reported as before"
   - "2026-12-18: RMAP 1.2 -> 1.3: the binary tau_prior default is HalfNormal(1) (was 0.5), as in Schmidli et al. (2014) and the RBesT binary vignette; the parameter guide marks tau_prior as the most important setting and gives how much each scale borrows from existing runs. Plans that state tau_prior are unchanged; the planning prompt (planning-v0.13) and the code starting draft (plans.py) use 1"
   - "2026-12-18: PSCL 1.1 -> 1.2: strata and trimming on the PS of all current participants (psrwe stra_ctl_only = FALSE, as in Chen et al. 2020; the overlap r_s is still from controls only, fixed by psrwe); allocation inverse_distance removed (only distance). Results and replays of earlier PSCL records (1.0, 1.1) were made with control-only strata and are not reproduced by 1.2; the OC and calibration evidence below predates the change (Steve's decisions on the PSCL method card, 2026-12-18)"
@@ -243,7 +244,7 @@ methods:
     name: Meta-analytic-predictive (MAP) prior, optionally robustified
     family: hierarchical
     review_row: A5
-    version: "1.4"
+    version: "1.5"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -254,8 +255,9 @@ methods:
       logit(p_h) ~ N(mu, tau^2) across historical studies; the MAP prior is the predictive distribution of a new study's
       control rate, approximated by a Beta mixture (RBesT::automixfit). Robust MAP adds a vague Beta component with a
       prespecified weight w_robust so that the prior down-weights itself under prior-data conflict. A robust weight of 0 is
-      the plain MAP prior, which gives the same inference as a hierarchical model fitted to all control arms together (the
-      meta-analytic-combined analysis; Schmidli et al. 2014), so that model is not listed as a method of its own.
+      the plain MAP prior. Schmidli et al. (2014) show that the exact MAP prior gives the same inference as a hierarchical
+      model fitted to all control arms together (the meta-analytic-combined analysis); the engine uses a mixture
+      approximation of the MAP prior, so the two agree only approximately. That model is not listed as a method of its own.
       Continuous (RBesT normal-endpoint article): historical arm means with standard errors sd_h / sqrt(n_h), normal
       random effects mu_h ~ N(mu, tau^2) (RBesT gMAP family = gaussian), normal-mixture MAP prior; the robust component is
       the unit-information normal N(robust_mean, sigma_h^2 / robust_n) RBesT robustify() builds, with sigma_h =
@@ -265,7 +267,7 @@ methods:
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       tau_prior: "The most important setting of this method. Prior on the between-study SD tau (HalfNormal scale; logit scale for a binary endpoint, outcome units for a continuous one). A larger scale allows more heterogeneity between the historical studies, so the MAP prior is wider and borrows less; with few historical studies the data hardly inform tau and this prior sets the borrowing. Binary default HalfNormal(1), as in Schmidli et al. (2014) and the RBesT binary vignette, which suggests it for control rates between about 20% and 80%. How much it borrows: one historical study of 300 patients gave a MAP prior worth about 27 patients under HalfNormal(0.5) and 11 under HalfNormal(1); three agreeing studies of 100 about 59 to 71 against 51 to 63 (2026-11-30 binary simulations, two data sets each); on synthetic_concordant_v1 HalfNormal(0.25), (0.5) and (1) borrow 27%, 20% and 17% of full pooling (docs/design/PARAMETER_GUIDE.md). With fewer than four historical studies, show the results under more than one tau prior (Schmidli et al. 2014)."
       robust_weight: "Weight of the vague component mixed into the MAP prior: 0 = plain MAP. A larger weight protects more against prior-data conflict and borrows less."
-      robust_mean: "Centre of the vague component (fixed at 0.5 for a binary endpoint; free for a continuous one, default the MAP prior mean). It matters only when the current data conflict with the history."
+      robust_mean: "Centre of the vague component (fixed at 0.5 for a binary endpoint; free for a continuous one, default the MAP prior mean). It shapes the prior whenever the robust weight is above 0, and most of all when the current data conflict with the history."
       robust_n: "Information of the vague component in patients (continuous endpoint); 1 = unit information. A larger value makes the vague component itself informative."
       beta_prior_sd: "SD of the prior on the MAP intercept, the mean control response across studies (logit scale). It changes little with several historical studies and matters with one or two studies or rare events."
       beta_prior: "Prior on the MAP intercept, the mean control response across studies (outcome units). It changes little with several historical studies and matters with one or two."
@@ -275,7 +277,7 @@ methods:
       type: object
       additionalProperties: false
       properties:
-        tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, default: {dist: HalfNormal, scale: 1}}
+        tau_prior: {type: object, required: [scale], properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, default: {dist: HalfNormal, scale: 1}}
         robust_weight: {type: number, minimum: 0, maximum: 1, default: 0.2, description: "weight of the vague component; 0 = plain MAP"}
         robust_mean: {type: number, const: 0.5, default: 0.5, description: "centre m of the vague (robust) component, built by RBesT robustify(): Beta(2m, 2(1-m)). Fixed at 0.5 for the binary endpoint, which gives the uniform Beta(1, 1): every other centre gives a Beta parameter below 1, where the ELIR ESS that every result reports is undefined (Steve, 2026-10-25). The continuous endpoint has its own, free robust_mean (params_schema_by_endpoint.continuous). Unused when robust_weight = 0"}
         beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "SD of the normal prior N(0, sd^2) on the MAP intercept mu, the mean control rate on the logit scale (RBesT gMAP beta.prior); 2 is the RBesT default for binary data, about one patient's information at p = 0.5; matters with few historical studies or rare events"}
@@ -301,7 +303,7 @@ methods:
       - engine output on the same data agrees with the direct RBesT calls; robust component is Beta(1,1) as in robustify(mean = 0.5)
       - "2026-10-25: the robust component is RBesT::robustify(mean = robust_mean), independent of estimand.control_vague_prior; robust_mean is fixed at 0.5 for binary because 0.3 would give Beta(0.6, 1.4), whose ELIR ESS is undefined; the register refuses other values and so does the engine, before the MCMC (test-package-engines.R, tests/test_mcp_method_tool.py); register parameters equal the parameters the engine reads (tests/test_register_engine_parity.py)"
       - posterior informative weight falls under prior-data conflict (test-package-engines.R)
-      - "continuous: RBesT normal-endpoint article (Crohn's disease, 6 studies, sigma 88) with the article's tau prior HalfNormal(44), intercept prior N(0, 88^2), robust weight 0.2 at mean -50: prior and posterior mixtures equal the direct RBesT calls with the same seed, P(mean_difference < 0) and P(mean_difference < -50) within Monte Carlo error of RBesT::pmixdiff (test-continuous.R, 2026-10-26)"
+      - "continuous: RBesT normal-endpoint article (Crohn's disease, 6 studies, sigma 88) with the article's tau prior HalfNormal(44), intercept prior N(0, 88^2), robust weight 0.2 at mean -50: with the same seed the prior mixture and the treatment posterior mean and SD equal the direct RBesT calls to 1e-10, the control posterior mean and SD to 1e-8 and its 95% interval to 1e-6; P(mean_difference < 0) and P(mean_difference < -50) equal RBesT::pmixdiff to 1e-8 (test-continuous.R)"
     support_boundaries: [no covariates; ESS depends on the definition — compare like with like; continuous arm sd treated as known]
 
   - method_id: SAM

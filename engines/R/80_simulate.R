@@ -399,7 +399,7 @@ sim_map_report <- function(cache, check_seed) {
       ess <- tryCatch(unname(suppressMessages(if (normal) RBesT::ess(mx, "elir", sigma = f$sigma_h) else RBesT::ess(mx, "elir"))), error = function(e) NA_real_)
       list(map_mean = unname(s["mean"]), map_sd = unname(s["sd"]), quantiles_mixture = qmix, quantiles_mcmc = qmc,
            max_quantile_gap_in_sd = max(abs(qmix - qmc)) / unname(s["sd"]), ess_elir = ess, max_rhat = f$max_rhat,
-           tau_median = tryCatch(unname(f$summary$tau[1, "50%"]), error = function(e) NA_real_), n_components = ncol(mx))
+           tau_median = tryCatch({ tq <- f$summary$tau; unname(tq[1, intersect(c("median", "50%"), colnames(tq))[1]]) }, error = function(e) NA_real_), n_components = ncol(mx))
     }
     refit <- if (normal) fit_map_mixture_normal_uncached(kp[[2]], kp[[3]], list(seed = check_seed)) else fit_map_mixture_uncached(kp[[2]], kp[[3]], list(seed = check_seed))
     list(endpoint = kp[[1]], studies = kp[[2]], settings = kp[[3]], fit_seed = fm$fit_seed, probs = probs,

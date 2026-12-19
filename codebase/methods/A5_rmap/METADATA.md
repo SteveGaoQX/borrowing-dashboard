@@ -41,7 +41,7 @@ posterior for the current parameter (up to the mixture approximation); the A7 sm
 - **Choice of the vague component** (mean, n): a unit-information Beta(1,1) for binary; for normal / Poisson the
   location must be set explicitly (RBesT warns), usually at the null.
 - **Survival:** no censored-likelihood rMAP exists in any package (see README endpoint gaps).
-- **Summary data only** in RBesT: no covariate adjustment (use hdbayes `glm.rmap` for regressions).
+- **Summary data only** in our engine: no covariate adjustment. RBesT `gMAP` can take study-level covariates; hdbayes `glm.rmap` takes patient-level covariates.
 
 ## Endpoints
 

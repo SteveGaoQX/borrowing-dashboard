@@ -98,6 +98,13 @@ def test_intercept_prior_sd_is_validated():
             reg.validate_params("RMAP", {"beta_prior_sd": bad})
 
 
+def test_rmap_binary_tau_prior_needs_its_scale():
+    reg = MethodRegister()
+    assert reg.validate_params("RMAP", {"tau_prior": {"dist": "HalfNormal", "scale": 0.5}})["tau_prior"]["scale"] == 0.5
+    with pytest.raises(ParamError):
+        reg.validate_params("RMAP", {"tau_prior": {"dist": "HalfNormal"}})
+
+
 def test_robust_mean_is_fixed_at_one_half_for_binary():
     # Another centre gives a robust component with a Beta parameter below 1, where the ELIR ESS is undefined, so Steve
     # fixed it at 0.5, i.e. Beta(1, 1), for the binary endpoint (2026-10-25); the continuous endpoint has its own, free

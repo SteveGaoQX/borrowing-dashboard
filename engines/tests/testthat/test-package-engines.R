@@ -58,6 +58,9 @@ test_that("rMAP robust component follows robust_mean by the RBesT rule, Beta(2m,
   expect_error(rmap_check_robust_component(0.2, 0.7), "ELIR")
   expect_true(rmap_check_robust_component(0.2, 0.5))
   expect_true(rmap_check_robust_component(0, 0.3))      # no robust component, nothing to check
+  # called directly (no register check), a robust weight outside [0, 1] is refused before any MCMC
+  for (bad in list(-0.1, 1.5, NA_real_, "0.2"))
+    expect_error(engine_rmap_rbest(example_dataset(), list(robust_weight = bad), example_estimand(), example_execution()), "robust_weight must lie in")
 })
 
 test_that("SAM weight falls under conflict and the engine reproduces SAMprior::SAM_weight", {
