@@ -258,6 +258,20 @@ def test_survival_views(survival_run):
     assert "rmst_difference" in views.reproduce_r_script("runs/x", ["no_borrow"])
 
 
+def test_survival_curves_keep_a_saved_exnex_1_result_on_the_shared_treatment_arm():
+    curves = {"time": [0.0, 1.0], "control": {"median": [1.0, 0.8], "lower": [1.0, 0.7], "upper": [1.0, 0.9]},
+              "treatment": {"median": [1.0, 0.85], "lower": [1.0, 0.8], "upper": [1.0, 0.9]}}
+    base = {"status": "ok", "survival": {"curves": curves, "t_star": 1.0, "time_unit": "years"}}
+    old = dict(base, config_id="surv_exnex", method_id="SURV_EXNEX", method_version="1.0", borrowing={"conflict_diagnostics": {}})
+    new = dict(base, config_id="surv_exnex2", method_id="SURV_EXNEX", method_version="2.0",
+               borrowing={"conflict_diagnostics": {"model": "proportional hazards (RN2020 eq. (12)): ..."}})
+    assert not views.ph_treatment(old) and views.ph_treatment(new)
+    names = [d.name for d in views.survival_curves_fig([old]).data]
+    assert "treatment (all methods)" in names and not any("proportional hazards" in n for n in names)
+    names = [d.name for d in views.survival_curves_fig([old, new]).data]
+    assert "treatment (shared)" in names and "treatment · surv_exnex2 (proportional hazards)" in names
+
+
 def test_dashboard_offers_the_survival_example():
     from dynborrow.app import app
     assert NAME in app.DATASETS and "survival" in app.DEFAULT_REQUESTS

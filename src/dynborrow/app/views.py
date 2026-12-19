@@ -562,6 +562,15 @@ def km_fig(ds: dict, records: pd.DataFrame | None) -> go.Figure:
 PH_TREATMENT_METHODS = {"SURV_EXNEX", "COMMENSURATE_SURV"}
 
 
+def ph_treatment(r: dict) -> bool:
+    """Whether this result's treatment curve comes from its own PH model. SURV_EXNEX 1.x results (before 2.0) had the
+    shared conjugate treatment arm; 2.0 records its model in conflict_diagnostics."""
+    if r["method_id"] == "SURV_EXNEX":
+        model = ((r.get("borrowing") or {}).get("conflict_diagnostics") or {}).get("model") or ""
+        return model.startswith("proportional hazards")
+    return r["method_id"] in PH_TREATMENT_METHODS
+
+
 def survival_curves_fig(results: list[dict]) -> go.Figure:
     """Posterior median S(t) of the control arm for every configuration (95% band for the anchors), the shared treatment
     arm once (it does not depend on the borrowing method), each proportional-hazards method's own treatment curve, and t*."""
@@ -576,13 +585,13 @@ def survival_curves_fig(results: list[dict]) -> go.Figure:
         fig.add_trace(go.Scatter(x=cv["time"], y=cv["control"]["median"], mode="lines", line=dict(color=col, width=2), name=f"control · {r['config_id']}",
                                  hovertemplate=f"control · {r['config_id']}<br>t %{{x:.3g}}<br>S %{{y:.3f}}<extra></extra>"))
     if ok:
-        shared = [r for r in ok if r["method_id"] not in PH_TREATMENT_METHODS]
+        shared = [r for r in ok if not ph_treatment(r)]
         if shared:
             cv = shared[0]["survival"]["curves"]
             fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines", line=dict(color="#1F5FA8", width=2, dash="dash"),
                                      name="treatment (shared)" if len(shared) < len(ok) else "treatment (all methods)"))
         for r in ok:
-            if r["method_id"] in PH_TREATMENT_METHODS:
+            if ph_treatment(r):
                 cv = r["survival"]["curves"]
                 fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines",
                                          line=dict(color=_METHOD_COLORS.get(r["method_id"], "#1F5FA8"), width=2, dash="dash"),
