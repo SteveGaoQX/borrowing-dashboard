@@ -41,7 +41,7 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
              "label": f"SAM prior (delta = {clinical_margin})", "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin."},
         ]
     if has_hist and dataset.get("participant_level"):
-        a_total = max(10, int(round(0.8 * dataset["current"]["control"]["n"])))
+        a_total = int(round(0.8 * dataset["current"]["control"]["n"]))
         cfgs.append({"config_id": f"pscl_a{a_total}", "method_id": "PSCL", "role": "comparator", "params": {"total_borrow": a_total},
                      "label": f"PS-integrated composite likelihood (A = {a_total})",
                      "rationale": "Propensity-score stratified borrowing of a prespecified number of external patients' worth of information (80% of the current control arm)."})
@@ -93,7 +93,7 @@ def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: f
              "label": f"SAM prior (delta = {margin:g})", "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin."},
         ]
     if has_hist and dataset.get("participant_level"):
-        a_total = max(10, int(round(0.8 * dataset["current"]["control"]["n"])))
+        a_total = int(round(0.8 * dataset["current"]["control"]["n"]))
         cfgs.append({"config_id": f"pscl_a{a_total}", "method_id": "PSCL", "role": "comparator", "params": {"total_borrow": a_total},
                      "label": f"PS-integrated composite likelihood (A = {a_total})",
                      "rationale": "Propensity-score stratified borrowing of a prespecified number of external patients' worth of information (80% of the current control arm)."})
