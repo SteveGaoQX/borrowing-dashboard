@@ -119,7 +119,7 @@ test_that("dispatcher, decision rules and guards", {
   expect_match(fx$warnings[[1]], "^tau_fixed given: ran the reference engine 'quadrature'")
   expect_match(fx$borrowing$conflict_diagnostics$engine_note, "no fixed tau")
   # drop_external exists only for the binary reference: refused on the continuous endpoint, whatever the engine
-  for (eng in list(NULL, "quadrature", "rstan")) {   # (90_run.R refuses an explicit psborrow2 on continuous before the engine)
+  for (eng in list(NULL, "psborrow2", "quadrature", "rstan")) {
     dx <- run_configuration(cont_env("COMMENSURATE", list(tau_fixed = 1, drop_external = TRUE, engine = eng)), com_ds())
     expect_equal(dx$status, "failed"); expect_match(dx$error, "drop_external is not available on the continuous endpoint")
   }

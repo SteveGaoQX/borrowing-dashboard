@@ -46,11 +46,11 @@ def test_register_parameters_and_compatibility():
     for engine in ("BayesPPD", "NPP"):
         with pytest.raises(ParamError):
             reg.validate_params("NPP", {"engine": engine}, "continuous")
-    # COMMENSURATE 2.0: psborrow2 on both endpoints; the continuous priors default in the engine (outcome units), and the
-    # continuous plan leaves the engine out (engines/R/90_run.R accepts only the reference engines by name there)
-    assert reg.validate_params("COMMENSURATE", {}, "continuous") == {"covariate_prior_scale": 100, "adjust": True}
+    # COMMENSURATE 2.0: psborrow2 on both endpoints; the continuous priors default in the engine (outcome units)
+    assert reg.validate_params("COMMENSURATE", {}, "continuous") == {"covariate_prior_scale": 100, "adjust": True, "engine": "psborrow2"}
     assert reg.validate_params("COMMENSURATE", {})["engine"] == "psborrow2"
-    for bad in ({"engine": "psborrow2"}, {"tau_prior": {"dist": "gamma", "shape": 1}}, {"baseline_prior": {"mean": 0}},
+    assert reg.validate_params("COMMENSURATE", {"engine": "quadrature"}, "continuous")["engine"] == "quadrature"
+    for bad in ({"engine": "BayesPPD"}, {"tau_prior": {"dist": "gamma", "shape": 1}}, {"baseline_prior": {"mean": 0}},
                 {"sd_prior": {"location": 1, "scale": 0}}):
         with pytest.raises(ParamError):
             reg.validate_params("COMMENSURATE", bad, "continuous")

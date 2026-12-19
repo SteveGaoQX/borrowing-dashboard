@@ -557,11 +557,17 @@ def test_rare_event_family(banks, tmp_path, monkeypatch):
 
 def test_calibration_bundle_is_byte_identical_to_main(tmp_path, monkeypatch):
     """The one-parameter ladders' screening bundle, written by main b4b223e (--calibration --k 2 --reps 10): its files'
-    SHA-256 digests. Every change on the joint grids must leave this path byte for byte as it was."""
+    SHA-256 digests. Every change on the joint grids must leave this path byte for byte as it was. The one exception is
+    COMMENSURATE's engine, written out as rstan in every configuration (the register default is psborrow2): with that key
+    taken out again, specs.jsonl is main's byte for byte."""
     import hashlib
     grid = _script("make_oc_grid")
     monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--calibration", "--k", "2", "--reps", "10", "--out", str(tmp_path)])
     grid.main()
+    specs = [json.loads(line) for line in (tmp_path / "specs.jsonl").read_text().splitlines()]
+    com = [c for s in specs for c in s["configurations"] if c["method_id"] == "COMMENSURATE"]
+    assert com and all(c["params"].pop("engine") == "rstan" for c in com)
+    (tmp_path / "specs.jsonl").write_text("".join(json.dumps(s, separators=(",", ":")) + "\n" for s in specs))
     main_sha = {"specs.jsonl": "9302c897846c637cb6747c32b8e772a335df3c49f9ee3add3eacddada93ac11f",
                 "prefit_specs.jsonl": "51d3c1d1efcabb6f0beb1963d2ef9b36a1bb8a01968cd5a080d2d5b35f4dd995",
                 "index.txt": "66247c05e69e6324127b6d38d80901de16fb617a6acddd0fce842e41ee3aa3c0",

@@ -290,7 +290,7 @@ test_that("methods without a continuous engine, binary-only engines and Beta pri
     expect_equal(r$status, "failed", info = m)
     expect_match(r$error, "has no engine for a continuous endpoint", info = m)
   }
-  for (me in list(c("PP_FIXED", "BayesPPD"), c("DISCOUNT_PRIOR", "bayesDP"), c("NPP", "BayesPPD"), c("NPP", "NPP"), c("COMMENSURATE", "psborrow2"))) {
+  for (me in list(c("PP_FIXED", "BayesPPD"), c("DISCOUNT_PRIOR", "bayesDP"), c("NPP", "BayesPPD"), c("NPP", "NPP"), c("COMMENSURATE", "bayesDP"))) {   # COMMENSURATE: psborrow2, quadrature, rstan
     r <- run_configuration(cont_env(me[1], list(a0 = 0.5, engine = me[2])), ds)
     expect_equal(r$status, "failed"); expect_match(r$error, sprintf("%s engine '%s' has no continuous-endpoint path", me[1], me[2]), fixed = TRUE)
   }

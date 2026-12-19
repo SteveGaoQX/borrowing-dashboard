@@ -96,10 +96,12 @@ Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list
   known; there is no `test` parameter.
 - `DISCOUNT_PRIOR`: the binary parameters; `engine` analytic only.
 - `NPP`: `a0_prior` as for binary; `engine` quadrature only.
-- `COMMENSURATE`: `engine` quadrature (default; exact, seconds) or rstan (MCMC); `tau_prior` Gamma(shape, rate) on the
-  precision in 1 / outcome units^2, default Gamma(0.001, 0.001 x sigma_ref^2) with sigma_ref the current-control sd (say so in
-  the rationale); `baseline_prior` and `trt_prior` {mean, sd} in outcome units, defaults flat (the control vague prior;
-  N(0, (100 sigma_ref)^2)); `mcmc` only with rstan.
+- `COMMENSURATE`: `engine` psborrow2 (the default; MCMC, about 7 s): fits the participant-level covariates when the dataset
+  has them (`adjust` false fits the summary data only) and estimates one outcome sd for all patients (the arm sds given are
+  not used); quadrature and rstan are reference engines for tests and benchmarks, not for analyses. `tau_prior`
+  Gamma(shape, rate) on the precision in 1 / outcome units^2, default Gamma(0.001, 0.001 x sigma_ref^2) with sigma_ref the
+  current-control sd (say so in the rationale); `baseline_prior` and `trt_prior` {mean, sd} in outcome units, defaults flat
+  (the control vague prior; N(0, (100 sigma_ref)^2)); `sd_prior` and `covariate_prior_scale` wide by default; `mcmc` optional.
 - `PSCL`: the same parameters on both endpoints (`get_method_doc`).
 - `PS_SAM`: `delta` in outcome units, default 0.2 x the current-control sd (the RWD_lang setup; say so in the rationale);
   `trim` as for binary; `nf_prior` {mean, sd}, default the plan's `control_vague_prior`.

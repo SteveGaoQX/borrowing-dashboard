@@ -214,8 +214,15 @@ def _thresholds() -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ 2. methods
-def uses_covariates(register: MethodRegister, method_id: str) -> bool:
-    return register.get(method_id).data_requirements.get("participant_level") is True
+def uses_covariates(register: MethodRegister, method_id: str, params: dict | None = None, dataset: dict | None = None) -> bool:
+    """Whether the method fits participant-level covariates: always for participant_level: true; for
+    participant_level: optional (COMMENSURATE) only when the dataset is given and has covariate columns and the
+    configuration's `adjust` is not false (the engine's rule); without a dataset, False."""
+    req = register.get(method_id).data_requirements.get("participant_level")
+    if req == "optional":
+        cols = ((dataset or {}).get("participant_level") or {}).get("columns") or {}
+        return bool(cols.get("covariates")) and (params or {}).get("adjust", True) is not False
+    return req is True
 
 
 def method_overview(dataset: dict, register: MethodRegister | None = None, dataset_dir: Path | None = None,
@@ -227,7 +234,7 @@ def method_overview(dataset: dict, register: MethodRegister | None = None, datas
     verdict = covariates["verdict"]
     rows = []
     for r in register.compatibility(dataset):
-        cov = uses_covariates(register, r["method_id"])
+        cov = uses_covariates(register, r["method_id"], None, dataset)
         if r["method_id"] in ANCHORS:
             note = "anchor: every comparison is read against it"
         elif cov and r["compatible"]:
@@ -489,7 +496,7 @@ def comparison_table(results: list[dict], plan: dict, dataset: dict, register: M
             "config_id": c["config_id"], "method_id": c["method_id"], "label": labels[c["config_id"]],
             "role": c.get("role"), "base_config_id": grid.get("base_config_id"),
             "grid_param": grid.get("param"), "grid_value": grid.get("value"),
-            "uses_covariates": uses_covariates(register, c["method_id"]), "status": r.get("status"),
+            "uses_covariates": uses_covariates(register, c["method_id"], c.get("params"), dataset), "status": r.get("status"),
             "error": r.get("error"),
             "control": _summary(est.get(control_q)), "effect": _summary(est.get(effect_q)),
             "control_quantity": control_q, "effect_quantity": effect_q,

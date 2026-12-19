@@ -75,7 +75,7 @@ def configurations(sigma: float) -> list:
         {"config_id": "ttp_a0.05", "method_id": "TEST_THEN_POOL", "params": {"alpha_test": 0.05}},
         {"config_id": "discount_weibull", "method_id": "DISCOUNT_PRIOR", "params": {"discount_function": "weibull", "alpha_max": 1}},
         {"config_id": "npp", "method_id": "NPP", "params": {"a0_prior": {"dist": "beta", "a": 1, "b": 1}}},
-        {"config_id": "commensurate", "method_id": "COMMENSURATE", "params": {}},
+        {"config_id": "commensurate", "method_id": "COMMENSURATE", "params": {"engine": "quadrature"}},   # the grid's engine (default now psborrow2)
     ]
 
 
@@ -98,7 +98,8 @@ def calibration_configurations(sigma: float) -> list:
     out += [cfg(f"ttp_a{a}", "TEST_THEN_POOL", {"alpha_test": a}) for a in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8, 0.9, 0.95)]
     out += [cfg(f"discount_scale{s}", "DISCOUNT_PRIOR", {"discount_function": "weibull", "alpha_max": 1, "weibull_scale": s}) for s in (0.135, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 5.0)]
     out += [cfg(f"npp_b{b}", "NPP", {"a0_prior": {"dist": "beta", "a": 1, "b": b}}) for b in (1, 2, 5, 10, 30, 100, 300, 1000)]
-    out += [cfg(f"commensurate_T{t}", "COMMENSURATE", {"tau_prior": {"dist": "gamma", "shape": 1, "rate": round(sigma ** 2 / t, 10)}}) for t in (0.3, 1, 3, 10, 30, 100)]
+    out += [cfg(f"commensurate_T{t}", "COMMENSURATE", {"tau_prior": {"dist": "gamma", "shape": 1, "rate": round(sigma ** 2 / t, 10)}, "engine": "quadrature"})
+            for t in (0.3, 1, 3, 10, 30, 100)]
     return out
 
 

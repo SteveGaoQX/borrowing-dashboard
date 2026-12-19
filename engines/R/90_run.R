@@ -5,7 +5,7 @@
 # binary engine. For methods with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first
 # is the default).
 CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "ADJ_REG", "EB_PP")
-CONTINUOUS_ENGINES <- list(EB_PP = "analytic", PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic", NPP = "quadrature", COMMENSURATE = c("quadrature", "rstan"))
+CONTINUOUS_ENGINES <- list(EB_PP = "analytic", PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic", NPP = "quadrature", COMMENSURATE = c("psborrow2", "quadrature", "rstan"))
 
 check_continuous_engine <- function(method_id, params) {
   if (!(method_id %in% CONTINUOUS_METHODS))
@@ -71,7 +71,7 @@ run_configuration <- function(envelope, dataset) {
                                 analytic = engine_discount_prior(dataset, params, est, exec, rules),
                                 bayesDP = engine_discount_prior_bayesdp(dataset, params, est, exec, rules),
                                 stop("unknown DISCOUNT_PRIOR engine: ", params$engine)),
-        COMMENSURATE = if (is_continuous(dataset)) engine_commensurate_normal(dataset, params, est, exec, rules) else switch(params$engine %||% "rstan",
+        COMMENSURATE = if (is_continuous(dataset)) engine_commensurate_normal(dataset, params, est, exec, rules) else switch(params$engine %||% "psborrow2",
           rstan = engine_commensurate_rstan(dataset, params, est, exec, rules),
           psborrow2 = engine_commensurate_psborrow2(dataset, params, est, exec, rules),
           stop("unknown engine for COMMENSURATE")),
@@ -112,7 +112,7 @@ run_configuration <- function(envelope, dataset) {
       data_hash = envelope$data_hash %||% "unknown",
       config_hash = envelope$config_hash %||% "unknown",
       seed = as.integer(exec$seed),
-      n_draws = as.integer(if (identical(cfg$method_id, "COMMENSURATE_SURV") && !is.null(res$survival$n_draws)) res$survival$n_draws else exec$n_draws),
+      n_draws = as.integer(res$n_draws %||% (if (identical(cfg$method_id, "COMMENSURATE_SURV") && !is.null(res$survival$n_draws)) res$survival$n_draws else exec$n_draws)),
       r_version = R.version.string,
       package_versions = package_versions(),
       timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),

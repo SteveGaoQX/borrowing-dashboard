@@ -48,6 +48,36 @@ def test_covariate_question_and_mode_filter():
     assert S.keep_for_mode("NO_BORROW", "adjust", R) is True
 
 
+def test_unadjusted_answer_reaches_a_method_with_optional_covariates():
+    # COMMENSURATE fits participant-level covariates when the data have them (participant_level: optional, adjust
+    # default true). The analyst's "Outcome-based" answer must reach the engine as adjust = false; it used to run the
+    # adjusted model under that answer.
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    assert S.keep_for_mode("COMMENSURATE", "ignore", R) and S.keep_for_mode("COMMENSURATE", "adjust", R)
+    sel = ["SAM", "COMMENSURATE"]
+    ign = S.run_options(sel, sel, {"COMMENSURATE": {"tau_prior": None}}, 0.975, mode="ignore", register=R)
+    assert ign["overrides"] == {"COMMENSURATE": {"adjust": False}}
+    assert S.run_options(sel, sel, {}, 0.975, mode="adjust", register=R)["overrides"] == {"COMMENSURATE": {"adjust": True}}
+    assert S.run_options(sel, sel, {}, 0.975, mode="both", register=R)["overrides"] == {"COMMENSURATE": {"adjust": True}}
+    assert S.run_options(sel, sel, {}, 0.975)["overrides"] == {}                 # no answer passed: the method's default
+    plan = comparison_plan(ds, R, d, overrides=ign["overrides"])
+    com = next(c for c in plan["configurations"] if c["method_id"] == "COMMENSURATE")
+    assert com["params"]["adjust"] is False
+    for mode in ("adjust", "both"):                                            # adjusted or the default answer: covariates fitted
+        o = S.run_options(sel, sel, {}, 0.975, mode=mode, register=R)["overrides"]
+        c = next(c for c in comparison_plan(ds, R, d, overrides=o)["configurations"] if c["method_id"] == "COMMENSURATE")
+        assert c["params"]["adjust"] is True
+    # Studio passes the answer: the run call in studio.py hands mode() to run_options
+    import inspect
+    from dynborrow.app import studio
+    assert "S.run_options(available(), chosen, values(), cutoff(), mode(), REGISTER)" in inspect.getsource(studio)
+    from dynborrow.screening import uses_covariates
+    assert uses_covariates(R, "COMMENSURATE", com["params"], ds) is False
+    assert uses_covariates(R, "COMMENSURATE", {}, ds) is True
+    agg, _ = _ds("synthetic_conflict_v1")                                      # summary data only: nothing to adjust for
+    assert uses_covariates(R, "COMMENSURATE", {}, agg) is False and uses_covariates(R, "PSCL") is True
+
+
 def test_typical_runtime_uses_the_endpoints_engine(monkeypatch):
     monkeypatch.setenv("DYNBORROW_DEFAULT_SITE", "local")
     monkeypatch.delenv("DYNBORROW_LOCAL_STAN", raising=False)
@@ -60,6 +90,10 @@ def test_typical_runtime_uses_the_endpoints_engine(monkeypatch):
     monkeypatch.setenv("DYNBORROW_LOCAL_STAN", "1")
     monkeypatch.setenv("DYNBORROW_LOCAL_JAGS", "1")
     assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is False
+    # measured with the compiled program cached; the first fit compiles it
+    assert S.typical_runtime("COMMENSURATE", R, "binary")["seconds"] == 15
+    assert S.typical_runtime("COMMENSURATE", R, "continuous")["seconds"] == 7
+    assert S.typical_runtime("COMMENSURATE", R, "continuous")["label"] == "≈7 s (+3 s first run)"
     assert not S.typical_runtime("SURV_EXNEX", R, "survival")["label"].endswith("cluster")
     assert S.batch_seconds(["NO_BORROW", "FULL_POOL", "SAM"], R, endpoint="binary") == 2
 

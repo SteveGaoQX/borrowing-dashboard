@@ -17,7 +17,7 @@ Historical interval log hazards have independent Normal(log(0.1), 2²) priors in
 | `adjust` | true: fit the participant-level covariates when the dataset has records; false: fit the summary data without covariates | true | — | To compare with and without covariate adjustment |
 | `engine` | psborrow2 (the analysis engine) or rstan (in-house reference for tests and benchmarks: summary data, no covariates, treatment prior centred at 0) | psborrow2 | — | Tests and benchmarks only |
 | `tau_fixed`, `drop_external` | reference engine only: a positive `tau_fixed` holds τ fixed; `drop_external` drops the external likelihood (the no-borrowing end in benchmarks); given with the default engine, the run uses the reference engine (binary rstan, continuous quadrature) and the result notes it | absent | Degenerate checks (τ = 1e6 → pooling, 1e-6 → no borrowing) | Validation runs, benchmarks |
-| `mcmc` chains / iter / warmup / adapt_delta / max_treedepth | sampler settings (iter counts warmup) | 4 / 3000 / 1000 / 0.95 / 12 | Increase iter if bulk ESS is low; raise adapt_delta if divergences appear | Divergences, R-hat > 1.01 |
+| `mcmc` chains / iter / warmup / adapt_delta / max_treedepth | sampler settings (iter counts warmup) | 4 / 3000 / 1000 / 0.99 / 12 (adapt_delta 0.95 on the rstan references) | Increase iter if bulk ESS is low; with the default Gamma(0.001, 0.001) tau prior some divergences remain at 0.99 and are reported as warnings | Divergences, R-hat > 1.01 |
 
 Continuous endpoint (`params_schema_by_endpoint.continuous`): the same parameters in outcome units, σ_ref the
 current-control sd. Defaults: `tau_prior` Gamma(0.001, 0.001 σ_ref²) (the binary default applied to τ σ_ref², so the

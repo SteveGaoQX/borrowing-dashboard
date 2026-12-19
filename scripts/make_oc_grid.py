@@ -63,7 +63,8 @@ CONFIGURATIONS = [
                                                               "mcmc": {"chains": 2, "iter": 2000, "warmup": 500}}},
     {"config_id": "ttp_a0.05", "method_id": "TEST_THEN_POOL", "params": {"alpha_test": 0.05, "test": "chisq"}},
     {"config_id": "commensurate", "method_id": "COMMENSURATE", "params": {"tau_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001},
-                                                                         "mcmc": {"chains": 2, "iter": 1500, "warmup": 500, "adapt_delta": 0.95}}},
+                                                                         "mcmc": {"chains": 2, "iter": 1500, "warmup": 500, "adapt_delta": 0.95},
+                                                                         "engine": "rstan"}},   # the grid's engine, written out (default now psborrow2)
     {"config_id": "discount_weibull", "method_id": "DISCOUNT_PRIOR", "params": {"discount_function": "weibull", "alpha_max": 1}},
 ]
 P_C = 0.30

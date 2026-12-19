@@ -118,9 +118,13 @@ def method_how(method_id: str) -> str:
 # ---------------------------------------------------------------------------------------------- run times
 # Typical wall-clock time of one fit, measured on this MacBook on 2026-11-23 (runs/compare_all/*/record.json,
 # provenance.runtime_s): the analytic and quadrature engines take about 2 seconds each (four run side by side), RMAP and
-# the propensity-score methods about 3; COMMENSURATE (rstan) runs on Rockfish in about 10 seconds, SURV_EXNEX (JAGS) on
-# Rockfish in about a minute and a half. Rockfish times exclude any wait in the cluster's queue.
-TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_SAM": 3, "ADJ_REG": 3, "COMMENSURATE": 10, "SURV_EXNEX": 90}
+# the propensity-score methods about 3; SURV_EXNEX (JAGS) on Rockfish in about a minute and a half. Rockfish times exclude
+# any wait in the cluster's queue. COMMENSURATE (psborrow2, CmdStan), measured on the Mac mini on 2026-12-18 with the
+# compiled program cached: about 15 s binary (covariates, pseudo-patient rows) and 7 s continuous; the first fit of a
+# model compiles it, about 3 s more (COMMENSURATE_FIRST_COMPILE).
+TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_SAM": 3, "ADJ_REG": 3, "COMMENSURATE": 15, "SURV_EXNEX": 90}
+COMMENSURATE_SECONDS = {"binary": 15, "continuous": 7}
+COMMENSURATE_FIRST_COMPILE = 3
 
 
 def _default_engine(method_id: str, register: MethodRegister, endpoint: str | None) -> str | None:
@@ -132,20 +136,23 @@ def _default_engine(method_id: str, register: MethodRegister, endpoint: str | No
 
 
 def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | None = None) -> dict[str, Any]:
-    """{'seconds', 'label', 'remote'}: how long one fit usually takes and whether it runs on the cluster."""
+    """{'seconds', 'label', 'remote'}: how long one fit usually takes and whether it runs on the cluster (COMMENSURATE:
+    with its compiled program cached; the label adds the first compile)."""
     engine = _default_engine(method_id, register, endpoint)
     try:
         site = register.get(method_id).site_for(engine)
     except Exception:
         site = "local"
     seconds = TYPICAL_SECONDS.get(method_id, 2)
-    if method_id == "COMMENSURATE" and site == "local":
-        seconds = 2
+    if method_id == "COMMENSURATE":
+        seconds = COMMENSURATE_SECONDS.get(endpoint or "binary", TYPICAL_SECONDS["COMMENSURATE"])
     remote = site == "rockfish"
     if seconds < 60:
         label = f"≈{seconds} s"
     else:
         label = f"≈{seconds / 60:.1f} min".replace(".0 min", " min")
+    if method_id == "COMMENSURATE":
+        label += f" (+{COMMENSURATE_FIRST_COMPILE} s first run)"
     if remote:
         label += " · cluster"
     return {"seconds": seconds, "label": label, "remote": remote}
@@ -192,12 +199,19 @@ def covariate_question(cov: dict | None) -> dict | None:
 
 
 def uses_covariates(register: MethodRegister, method_id: str) -> bool:
+    """Whether the method needs participant-level covariates (participant_level: true). A method with
+    participant_level: optional (COMMENSURATE) fits them or not as its `adjust` parameter says: see covariates_optional."""
     return register.get(method_id).data_requirements.get("participant_level") is True
 
 
+def covariates_optional(register: MethodRegister, method_id: str) -> bool:
+    return register.get(method_id).data_requirements.get("participant_level") == "optional"
+
+
 def keep_for_mode(method_id: str, mode: str | None, register: MethodRegister) -> bool:
-    """Whether a method belongs to the list under the analyst's covariate answer (anchors always do)."""
-    if method_id in ANCHORS or mode in (None, "both"):
+    """Whether a method belongs to the list under the analyst's covariate answer (anchors always do; a method whose
+    covariates are optional belongs to both lists and runs adjusted or not as the answer says, see run_options)."""
+    if method_id in ANCHORS or mode in (None, "both") or covariates_optional(register, method_id):
         return True
     cov = uses_covariates(register, method_id)
     return cov if mode == "adjust" else not cov
@@ -629,12 +643,20 @@ def check_value(method_id: str, param: str, value: Any, register: MethodRegister
 
 
 # ---------------------------------------------------------------------------------------------- run options
-def run_options(available: list[str], selected: list[str], values: dict[str, dict], decision_probability: float) -> dict:
+def run_options(available: list[str], selected: list[str], values: dict[str, dict], decision_probability: float,
+                mode: str | None = None, register: MethodRegister | None = None) -> dict:
     """compare-all screen options for one run: every available non-anchor method that is not selected is excluded;
     the analyst's values become overrides (an unset value, None, is left to the method's default); the decision cut-off
-    is the analyst's."""
+    is the analyst's. The covariate answer `mode` reaches the methods whose covariates are optional as params.adjust:
+    'ignore' (outcome-based) fits them without covariates, 'adjust' and 'both' with (when the data have them); None
+    (no answer passed) leaves the method's default."""
     exclude = [m for m in available if m not in ANCHORS and m not in selected]
     given = {m: {k: x for k, x in (v or {}).items() if x is not None} for m, v in values.items() if m in selected}
+    if mode in ("adjust", "ignore", "both"):
+        reg = register or MethodRegister()
+        for m in selected:
+            if m not in ANCHORS and covariates_optional(reg, m):
+                given[m] = {**given.get(m, {}), "adjust": mode != "ignore"}
     overrides = {m: v for m, v in given.items() if v}
     return {"exclude": exclude, "overrides": overrides, "decision_probability": float(decision_probability)}
 

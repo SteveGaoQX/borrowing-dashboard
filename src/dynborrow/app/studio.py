@@ -1073,7 +1073,7 @@ def server(input, output, session):
             return
         try:   # draft the exact plan that will run, so the analyst approves what executes
             s = RunSession(d, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=4)
-            s.compare_all(S.run_options(available(), chosen, values(), cutoff()))
+            s.compare_all(S.run_options(available(), chosen, values(), cutoff(), mode(), REGISTER))
             if s.error or s.state.get("status") != "needs_review":
                 raise RuntimeError(s.error or f"the plan could not be prepared (status {s.state.get('status')})")
         except Exception as e:

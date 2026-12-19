@@ -198,7 +198,7 @@ test_that("psborrow2 with covariates: the tau limits are psborrow2's full borrow
       data_matrix = M, outcome = psborrow2::outcome_bin_logistic("y", baseline_prior = psborrow2::prior_normal(0, 10)),
       borrowing = borrowing, treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(0, 10)),
       covariates = if (length(covariates)) psborrow2::add_covariates(covariates, psborrow2::prior_normal(0, 10)) else NULL, quiet = TRUE))
-    utils::capture.output(fit <- psborrow2::mcmc_sample(an, iter_warmup = 1000, iter_sampling = 2000, chains = 4, seed = 9, verbose = FALSE, adapt_delta = 0.95))
+    utils::capture.output(fit <- psborrow2::mcmc_sample(an, iter_warmup = 1000, iter_sampling = 2000, chains = 4, seed = 9, verbose = FALSE, adapt_delta = 0.99))   # the engine's default
     dr <- posterior::as_draws_df(fit$draws()); cmdstan_remove_files(fit)
     G <- if (length(intersect(covariates, pf$covariates)))
       sweep(sapply(seq_along(pf$covariates), function(k) dr[[sprintf("beta[%d]", match(pf$covariates[k], covariates))]]), 2, sdk, "/") else NULL

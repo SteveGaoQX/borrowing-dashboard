@@ -222,11 +222,13 @@ def calibration_configurations() -> list:
             for s in (0.135, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 5.0)]
     out.append(_cfg("discount_amax0", "DISCOUNT_PRIOR", {"discount_function": "weibull", "alpha_max": 0}))
     out += [_cfg(f"npp_b{b:g}", "NPP", {"a0_prior": {"dist": "beta", "a": 1, "b": b}}) for b in (1, 2, 5, 10, 30, 100, 300, 1000)]
+    # COMMENSURATE: the rstan reference engine written out (the register default is psborrow2), so
+    # the grids stay comparable with the stored results
     out += [_cfg(f"commensurate_T{t:g}", "COMMENSURATE", {"tau_prior": {"dist": "gamma", "shape": 1, "rate": round(1 / (t * v), 10)},
-                                                          "mcmc": dict(COMMENSURATE_MCMC)}) for t in (100, 30, 10, 3, 1, 0.3)]
+                                                          "mcmc": dict(COMMENSURATE_MCMC), "engine": "rstan"}) for t in (100, 30, 10, 3, 1, 0.3)]
     # no borrowing in the commensurate analysis: the external likelihood dropped, tau fixed at 1, so the current control
     # log-odds has the proper prior N(0, 10^2 + 1) of the model's own baseline prior (COMMENSURATE 1.2)
-    out.append(_cfg("commensurate_noext", "COMMENSURATE", {"drop_external": True, "tau_fixed": 1, "mcmc": dict(COMMENSURATE_MCMC)}))
+    out.append(_cfg("commensurate_noext", "COMMENSURATE", {"drop_external": True, "tau_fixed": 1, "mcmc": dict(COMMENSURATE_MCMC), "engine": "rstan"}))
     return out
 
 
@@ -368,9 +370,10 @@ def joint_config(config_id: str, design: str) -> dict:
                                         "weibull_shape": p["weibull_shape"]})
     if method == "COMMENSURATE":
         if config_id == "commensurate_noext":
-            return _cfg(config_id, method, {"drop_external": True, "tau_fixed": 1, "mcmc": dict(COMMENSURATE_MCMC)})
+            return _cfg(config_id, method, {"drop_external": True, "tau_fixed": 1, "mcmc": dict(COMMENSURATE_MCMC), "engine": "rstan"})
         t, s = p["T"], p["gamma_shape"]
-        return _cfg(config_id, method, {"tau_prior": {"dist": "gamma", "shape": s, "rate": round(s / (t * v), 10)}, "mcmc": dict(COMMENSURATE_MCMC)})
+        return _cfg(config_id, method, {"tau_prior": {"dist": "gamma", "shape": s, "rate": round(s / (t * v), 10)}, "mcmc": dict(COMMENSURATE_MCMC),
+                                        "engine": "rstan"})
     if config_id == "ttp_a1":
         return _cfg(config_id, method, {"alpha_test": 1, "test": "chisq"})
     return _cfg(config_id, method, {"alpha_test": p["alpha_test"], "test": p["test"]})

@@ -133,7 +133,7 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRU
   # cmdstanr prints its progress to standard output; keep it out of the logs, and show its last lines if sampling fails
   sampler_log <- utils::capture.output(fit <- tryCatch(
     psborrow2::mcmc_sample(an, iter_warmup = warmup, iter_sampling = iter - warmup, chains = chains, verbose = FALSE,
-                           seed = execution$seed, adapt_delta = as.numeric(mc$adapt_delta %||% 0.95),
+                           seed = execution$seed, adapt_delta = as.numeric(mc$adapt_delta %||% 0.99),   # 0.99 for psborrow2 (rstan references: 0.95)
                            max_treedepth = as.integer(mc$max_treedepth %||% 12)),
     error = function(e) e))
   if (inherits(fit, "error"))
