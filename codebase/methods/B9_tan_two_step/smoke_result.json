@@ -22,6 +22,7 @@
     "rmst_diff_tau24": 3.00946758,
     "beta_h_noborrow": -0.52720068,
     "beta_h_fullpool": -0.49140621,
+    "guard_zero_event_example": "undefined_step1",
     "check_w_absdiff": 0,
     "check_beta_absdiff": 0,
     "check_se_reldiff": 0,
@@ -33,6 +34,6 @@
   "platform": "aarch64-apple-darwin20",
   "r_version": "R version 4.5.1 (2025-06-13)",
   "lib_paths": ["/Volumes/T7/BorrowingStudio/dev/tmp/tan-drop-exp/codebase/.library", "/Volumes/T7/BorrowingStudio/dev/borrowing-dashboard/engines/renv/library/macos/R-4.5/aarch64-apple-darwin20", "/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library"],
-  "date": "2026-12-18 23:44 EST",
-  "runtime_s": 0.6
+  "date": "2026-12-18 23:59 EST",
+  "runtime_s": 0.4
 }

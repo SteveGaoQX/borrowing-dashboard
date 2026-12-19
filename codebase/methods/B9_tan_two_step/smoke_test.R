@@ -28,6 +28,16 @@ res <- tryCatch({
   d <- rbind(sim_arm(n_trt, 1L, 0L, 0, 1), sim_arm(n_ctl, 0L, 0L, 0, 1), sim_arm(n_ext, 0L, 1L, 0.3, 1.10))
   d$A <- d$Z
 
+  ## ---- step-1 guard (TAN_method() itself does not check) -------------------------------------------
+  ## With zero events in either control group, beta_ext is undefined and coxph returns a diverging coefficient
+  ## with a normal-looking weight, so check before calling TAN_method() and report "undefined_step1".
+  step1_status <- function(dd) {
+    ev <- tapply(dd$event[dd$Z == 0], factor(dd$E[dd$Z == 0], levels = c(0, 1)), sum)
+    if (any(is.na(ev)) || any(ev == 0)) "undefined_step1" else "ok"
+  }
+  d0 <- d; d0$event[d0$E == 1] <- 0L                       # zero-event example: no external events
+  stopifnot(identical(step1_status(d0), "undefined_step1"), identical(step1_status(d), "ok"))
+
   ## ---- chosen: Cox two-step, code/TAN_method.R ----------------------------------------------------
   cenv <- new.env(parent = globalenv())
   sys.source(file.path(code_dir, "TAN_method.R"), envir = cenv)
@@ -59,6 +69,7 @@ res <- tryCatch({
                       se_h_robust = unname(rc$estimate_se), se_h_model_based = sqrt(vcov(f2_mb)["Z", "Z"]),
                       z = unname(rc$z_score), reject = unname(rc$decision), rmst_diff_tau24 = unname(rc$est_diff),
                       beta_h_noborrow = unname(coef(f2_w0)["Z"]), beta_h_fullpool = unname(coef(f2_w1)["Z"]),
+                      guard_zero_event_example = step1_status(d0),
                       check_w_absdiff = dev_w, check_beta_absdiff = dev_beta, check_se_reldiff = dev_se,
                       true_loghr_conditional = log(0.70), true_external_drift_loghr = log(1.10)))
 }, error = function(e) list(status = "failed", summary = "smoke test errored", numbers = list(), error = conditionMessage(e)))

@@ -42,16 +42,16 @@ Rscript codebase/methods/B9_tan_two_step/smoke_test.R      # < 1 s; writes smoke
 ```
 
 It simulates 150 treated + 75 concurrent controls + 150 external controls (three covariates, exponential times,
-administrative censoring, external hazard ×1.10), runs candidate 1, refits the same exponential model with
-`glm(poisson, offset = log(time), weights = w)` as an independent check (agreement 3e-12 on β, 8e-7 relative on SE),
-checks that the estimate lies between the no-borrowing and full-pooling fits, and runs candidate 2. Result on this Mac
-2026-10-19: **ok** (see `smoke_result.json`).
+administrative censoring, external hazard ×1.10). It first checks that both control groups have events (and that a
+zero-event example is reported as "undefined_step1"), runs `TAN_method()`, writes the two `coxph` fits out by hand and
+checks w, β and the robust SE against them, and checks that the estimate lies between the no-borrowing and
+full-pooling fits. Result on the mini 2026-12-18: **ok** (see `smoke_result.json`).
 
 ## Endpoint gaps
 
 | endpoint | status |
 |---|---|
-| survival | covered (exponential closed form; Cox via candidate 2). Weibull/PWE versions of the same two steps are not written. |
+| survival | covered (Cox in both steps, `TAN_method()`). Weibull/PWE versions of the same two steps are not written. |
 | binary, continuous, count | no paper, no code. The two-step recipe is model-agnostic (any regression with a weight), but c would need recalibrating per endpoint. |
 | covariates | the paper's models contain no covariates; covariate balancing is a prerequisite step (§2.3). A covariate-adjusted version is not defined in the paper. |
 
@@ -61,5 +61,5 @@ checks that the estimate lies between the no-borrowing and full-pooling fits, an
   0.097 with Web Appendix C parameters λ0 = 0.043, p_lost = 0.05, w_down = 0.6, d_target = 655, accrual 34/month,
   c = 8.25). Not found on this Mac; copy script and output into `runs/` when found, or run task T3-8 of
   `platform_todo_detail.md`.
-- Wrap candidate 1 as an engine (`engines/`) with a register entry (B9 has no `method_id` in `methods.yaml`).
-- Decide whether the platform exposes the Cox variant; if so, pin `robust = FALSE` explicitly.
+- Wrap `TAN_method()` as an engine (`engines/`) with a register entry (B9 has no `method_id` in `methods.yaml`). Keep
+  coxph's robust SE as in `TAN_method.R`, and check for zero events in either control group before calling it.
