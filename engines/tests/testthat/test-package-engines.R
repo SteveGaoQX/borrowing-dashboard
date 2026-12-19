@@ -76,6 +76,20 @@ test_that("MAP settings whose defaults changed are filled before the cache key; 
   assign(old_key, list(stale = TRUE), envir = cache)
   old <- options(borrowengines.map_cache = cache); on.exit(options(old))
   expect_error(fit_map_mixture(hc, list(), list(seed = 1)), "not in the prefit MAP cache")
+  # but a key that asks for exactly the old defaults (the benchmarks pin them) is answered by that entry
+  pinned <- list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 3L)
+  expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$stale)
+  expect_true(fit_map_mixture(hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 3), list(seed = 1))$stale)
+  expect_error(fit_map_mixture(hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 4L), list(seed = 1)), "not in the prefit MAP cache")
+  expect_error(fit_map_mixture(hc, list(tau_prior = list(dist = "HalfNormal", scale = 1), n_components = 3L), list(seed = 1)), "not in the prefit MAP cache")
+  # an entry stored with the tau prior written out and n_components NULL (the Track S pilot's prefit file)
+  part <- map_settings(list(tau_prior = list(dist = "HalfNormal", scale = 0.5)), keys)
+  assign(paste(deparse(list("binomial", hc, part), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = ""),
+         list(pilot = TRUE), envir = cache)
+  expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$pilot)
+  # continuous: only n_components had an old default in the key; a NULL tau prior stays as it is
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = NULL, n_components = 3L))), 1)
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 4L))), 0)
 })
 
 test_that("SAM weight falls under conflict and the engine reproduces SAMprior::SAM_weight", {
