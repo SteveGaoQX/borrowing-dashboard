@@ -109,7 +109,7 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
     # near 1 does not round the vague component away
     bw <- ps_sam_binary_weight(theta_h, delta, sum(yc), n, odds)
     if (!is.finite(w) || abs(w - bw$w) > 1e-8 || (w == 1 && bw$w_c > 0) || (w == 0 && bw$w > 0))
-      warns <- c(warns, sprintf("SAMprior's SAM_weight gave %s because the binomial probabilities underflowed; the weight %.12g (vague component %.3g) is the same formula on the log scale",
+      warns <- c(warns, sprintf("SAMprior's SAM_weight gave %s, which loses numerical precision here; the weight is the same formula on the log scale, w = %.12g with the vague component's weight 1 - w = %.3g computed separately",
                                 format(w, digits = 12), bw$w, bw$w_c))
     R <- bw$R; w <- bw$w; w_c <- bw$w_c
   }
@@ -157,8 +157,10 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
     prior_description = sprintf("PS-SAM prior: %s mixed with %s, data-dependent weight %.4g", if_desc, nf_desc, w),
     control_prior_mixture = (if (cont) normal_components else mixture_components)(prior, "ps_informative", "vague", 1))
   out$warnings <- c(warns, diag$flags)
-  out$engine <- engine_meta("SAMprior", "SAMprior", sprintf("%s -> SAM_weight(%s) -> SAM_prior + RBesT::postmix",
-    if (cont) "PS_prior.norm(Weighting)" else if (degenerate) "engine glm / trimming / Kish (PS_prior.beta skipped: retained external outcomes all equal) + Beta(1, 1)" else "PS_prior.beta(Weighting) + Beta(1, 1)", method_w))
+  out$engine <- engine_meta("SAMprior", "SAMprior", if (cont)
+    sprintf("PS_prior.norm(Weighting) -> SAM_weight(%s) -> SAM_prior + RBesT::postmix", method_w) else
+    sprintf("%s -> SAMprior's %s weight on the log scale, with 1 - w computed separately -> RBesT::mixcombine(informative, vague, weight = c(w, 1 - w)) -> RBesT::postmix",
+            if (degenerate) "engine glm / trimming / Kish (PS_prior.beta skipped: retained external outcomes all equal) + Beta(1, 1)" else "PS_prior.beta(Weighting) + Beta(1, 1)", method_w))
   out
 }
 

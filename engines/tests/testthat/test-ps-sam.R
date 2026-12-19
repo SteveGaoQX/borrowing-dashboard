@@ -139,7 +139,7 @@ test_that("prior odds: odds 1 is the default LRT weight, other odds give SAMprio
   expect_lt(q$borrowing$weight$value, base$borrowing$weight$value)
   expect_equal(q$borrowing$conflict_diagnostics[c("method", "prior_odds")], list(method = "PPR", prior_odds = 0.25))
   expect_match(q$borrowing$weight$note, "R / 0.25", fixed = TRUE)
-  expect_match(q$engine$function_name %||% paste(unlist(q$engine), collapse = " "), "SAM_weight(PPR)", fixed = TRUE)
+  expect_match(q$engine$function_name %||% paste(unlist(q$engine), collapse = " "), "PPR weight on the log scale", fixed = TRUE)
   prior_pkg <- suppressMessages(SAMprior::SAM_prior(if.prior = if_prior, nf.prior = RBesT::mixbeta(c(1, 1, 1)), weight = w_pkg))
   expect_equal(beta_matrix(q$borrowing$control_prior_mixture), unname(prior_pkg[1:3, ]), tolerance = 1e-10)
   # as delta -> 0, R -> 1 whatever the data: the weight tends to odds / (1 + odds) (1/2 under LRT)
@@ -360,6 +360,14 @@ test_that("PS-SAM refuses aggregate data, a missing delta and bad trims; all-0 e
   post_mean <- function(wt) { p <- RBesT::postmix(RBesT::mixcombine(RBesT::mixbeta(c(1, 1, 89)), RBesT::mixbeta(c(1, 1, 1)), weight = wt), n = 774, r = 270); sum(p[1, ] * p[2, ] / (p[2, ] + p[3, ])) }
   expect_equal(post_mean(c(1, 0)), 0.314, tolerance = 3e-3)
   expect_equal(post_mean(c(bw$w, bw$w_c)), 0.349, tolerance = 2e-3)
+  # w rounds to exactly 1 while its complement does not (theta_h 1/90, delta 0.9, 382 of 1,100): the vague component keeps a
+  # nonzero weight and the posterior differs from the informative-only one
+  b1 <- ps_sam_binary_weight(1 / 90, 0.9, 382, 1100)
+  expect_identical(b1$w, 1); expect_gt(b1$w_c, 0)
+  mix1 <- RBesT::mixcombine(RBesT::mixbeta(c(1, 1, 89)), RBesT::mixbeta(c(1, 1, 1)), weight = c(b1$w, b1$w_c))
+  expect_gt(mix1[1, 2], 0)
+  pm1 <- function(wt) { p <- RBesT::postmix(RBesT::mixcombine(RBesT::mixbeta(c(1, 1, 89)), RBesT::mixbeta(c(1, 1, 1)), weight = wt), n = 1100, r = 382); sum(p[1, ] * p[2, ] / (p[2, ] + p[3, ])) }
+  expect_gt(abs(pm1(c(b1$w, b1$w_c)) - pm1(c(1, 0))), 1e-6)   # about 8e-6
   # the same case through the engine: identical covariates give the 88 external controls equal weights
   near1 <- modified_dataset(none, function(df) {
     ext <- which(df$source == "historical"); df <- df[-ext[-(1:88)], ]; ext <- which(df$source == "historical")
