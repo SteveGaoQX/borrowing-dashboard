@@ -7,6 +7,7 @@
 #   cmdstan_setup()            psborrow2 / cmdstanr / CmdStan present, the persistent compile cache, the CmdStan version
 #   cmdstan_cached()           evaluate a compile step with that cache and a lock shared by every R process
 #   compile_lock_acquire() / compile_lock_release()   that lock: a directory holding its owner (host, pid, token)
+#   cmdstan_check_chains()     stop if any chain did not finish (cmdstanr returns a fit with the finished chains only)
 #   cmdstan_fit_diagnostics()  sampler diagnostics of a CmdStanMCMC fit; mcmc_warnings() turns them into result warnings
 #   cmdstan_draws_by_chain()   draws of some variables in chain order (chain 1's iterations, then chain 2's, ...)
 #   cmdstan_remove_files()     delete a fit's CSV and data files once its draws have been read
@@ -220,6 +221,18 @@ compile_lock_release <- function(lk) {
 # Sampler diagnostics of a CmdStanMCMC fit, under the names the rstan engines use: the largest Rhat and the smallest bulk
 # ESS over `pars`, divergent transitions and iterations at the maximum tree depth (after warmup), the run's settings and
 # the number of draws kept (draws_retained = chains x sampling iterations).
+# cmdstanr returns a fit even when some chains failed, and reading its draws silently drops those chains; the draw
+# counts and diagnostics would then describe fewer chains than were asked for. Every wrapper calls this after sampling.
+cmdstan_check_chains <- function(fit, log = character(), label = "sampling") {
+  rc <- tryCatch(as.integer(fit$return_codes()), error = function(e) NA_integer_)
+  bad <- which(is.na(rc) | rc != 0L)
+  if (!length(rc) || length(bad))
+    stop(paste(c(sprintf("%s: %s of %d chains did not finish (CmdStan return codes %s); no result is reported from the remaining chains",
+                         label, if (length(rc)) length(bad) else "all", length(rc), paste(rc, collapse = ", ")),
+                 utils::tail(log[nzchar(log)], 5)), collapse = "\n"), call. = FALSE)
+  invisible(TRUE)
+}
+
 cmdstan_fit_diagnostics <- function(fit, pars) {
   sm <- posterior::summarise_draws(fit$draws(pars, format = "draws_array"), "rhat", "ess_bulk")
   sd <- fit$sampler_diagnostics(format = "draws_array")

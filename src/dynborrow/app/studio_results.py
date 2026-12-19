@@ -326,25 +326,32 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             ov_attn = True
         else:
             ov_items.append(f"{name}: overlap within the engine's limits.")
-    no_result = [r for r in base if r.get("uses_covariates") and (res.get(r["config_id"]) or {}).get("status") != "ok"]
+    # these two checks read propensity-score diagnostics only; a method that adjusts by regression without propensity
+    # scores (COMMENSURATE with covariates, ADJ_REG without PS weighting) is named as not covered, not counted as passing
+    no_result = [r for r in base if r.get("uses_covariates") and r["method_id"] in S.ADJUSTMENT
+                 and (res.get(r["config_id"]) or {}).get("status") != "ok"]
     gone = ", ".join(S.short_name(r["method_id"], register) for r in no_result)
+    regression = [r for r in base if r.get("uses_covariates") and (res.get(r["config_id"]) or {}).get("status") == "ok"
+                  and not ((res.get(r["config_id"]) or {}).get("borrowing") or {}).get("ps_diagnostics")]
+    reg_note = (f" Regression adjustment ({', '.join(S.short_name(r['method_id'], register) for r in regression)}) is not "
+                "covered by the balance and overlap checks.") if regression else ""
     if not adj and no_result:
         for key in ("balance", "overlap"):
-            add(key, "Not run", f"The covariate-adjusted method{'s' if len(no_result) > 1 else ''} gave no result ({gone}).")
+            add(key, "Not run", f"The propensity-score method{'s' if len(no_result) > 1 else ''} gave no result ({gone}).{reg_note}")
     elif not adj:
-        add("balance", "Not applicable", "No covariate-adjusted method in this run.")
-        add("overlap", "Not applicable", "No covariate-adjusted method in this run.")
+        add("balance", "Not applicable", f"No propensity-score method in this run.{reg_note}")
+        add("overlap", "Not applicable", f"No propensity-score method in this run.{reg_note}")
     else:
         if no_result:
             bal_items.append(f"{gone}: no result.")
             ov_items.append(f"{gone}: no result.")
         add("balance", "Fail" if bal_fail else ("Attention" if bal_attn else "Pass"),
-            " ".join(i for i in bal_items if "still differs" in i or "reported no" in i or "no balance" in i) if (bal_fail or bal_attn)
-            else "Every adjusted method that ran within the limit." if no_result else "Every adjusted method within the limit.",
+            (" ".join(i for i in bal_items if "still differs" in i or "reported no" in i or "no balance" in i) if (bal_fail or bal_attn)
+             else "Every propensity-score method that ran within the limit." if no_result else "Every propensity-score method within the limit.") + reg_note,
             bal_items)
         add("overlap", "Attention" if ov_attn else "Pass",
-            " ".join(i for i in ov_items if "within the engine" not in i and not i.endswith("no result.")) if ov_attn
-            else "Every adjusted method that ran within the limits." if no_result else "Every adjusted method within the limits.",
+            (" ".join(i for i in ov_items if "within the engine" not in i and not i.endswith("no result.")) if ov_attn
+             else "Every propensity-score method that ran within the limits." if no_result else "Every propensity-score method within the limits.") + reg_note,
             ov_items)
     # 5. sampling convergence (MCMC methods only)
     cv_items, cv_problems, cv_fail, cv_attn, mcmc = [], [], False, False, 0

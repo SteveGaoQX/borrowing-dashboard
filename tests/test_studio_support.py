@@ -1180,6 +1180,24 @@ def test_checks_name_what_did_not_run_and_pscl_short_of_its_request():
     st = {c["key"]: c for c in out["checks"]}
     assert st["balance"]["status"] == st["overlap"]["status"] == "Not run"
     assert "gave no result (PSCL, PS-SAM)" in st["balance"]["line"]
+    # COMMENSURATE with covariates adjusts by regression: it is named as not covered, never counted as a PS method
+    com_row = {"config_id": "com", "method_id": "COMMENSURATE", "label": "commensurate", "uses_covariates": True, "status": "ok"}
+    com_res = {"config_id": "com", "method_id": "COMMENSURATE", "status": "ok", "estimates": {},
+               "borrowing": {"conflict_diagnostics": {"covariates": [{"covariate": "x1"}]}}}
+    only = SR.run_checks(None, None, [r for r in rows if r["method_id"] not in ("PSCL", "PS_SAM")] + [com_row],
+                         [r for r in results if r["method_id"] not in ("PSCL", "PS_SAM")] + [com_res], R)
+    st = {c["key"]: c for c in only["checks"]}
+    assert st["balance"]["status"] == st["overlap"]["status"] == "Not applicable"
+    for key in ("balance", "overlap"):
+        assert st[key]["line"].startswith("No propensity-score method in this run.")
+        assert "Regression adjustment (Commensurate) is not covered by the balance and overlap checks." in st[key]["line"]
+    both = SR.run_checks(None, None, rows + [com_row], results + [com_res], R)
+    st = {c["key"]: c for c in both["checks"]}
+    assert "Regression adjustment (Commensurate) is not covered" in st["balance"]["line"]
+    assert "Every adjusted method" not in st["balance"]["line"] + st["overlap"]["line"]
+    failed_com = SR.run_checks(None, None, [r for r in rows if r["method_id"] not in ("PSCL", "PS_SAM")] + [dict(com_row, status="failed")],
+                               [r for r in results if r["method_id"] not in ("PSCL", "PS_SAM")] + [dict(com_res, status="failed")], R)
+    assert {c["key"]: c["status"] for c in failed_com["checks"]}["balance"] == "Not applicable"   # not a missing PS method
     # a configuration whose result is missing did not run; it did not fail
     nr_rows = [dict(r, status="not run") if r["config_id"] == "npp" else r for r in rows]
     nr_v = [dict(x, status="not run", meets=None, value=None) if x["config_id"] == "npp" else x for x in v]

@@ -103,7 +103,8 @@
      "iter": 1500,
      "warmup": 500,
      "adapt_delta": 0.95
-    }
+    },
+    "engine": "rstan"
    }
   },
   {

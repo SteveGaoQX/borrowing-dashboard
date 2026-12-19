@@ -134,6 +134,24 @@ test_that("compile lock: a stale lock is removed under the .reap lock only; an o
   expect_false(dir.exists(lock))
 })
 
+test_that("a saved COMMENSURATE 1.x analysis is refused, not rerun with the 2.0 model", {
+  for (v in c("1.0", "1.2")) {
+    env <- com_env(); env$method_version <- v
+    r <- run_configuration(env, example_dataset())
+    expect_equal(r$status, "failed")
+    expect_match(r$error, sprintf("COMMENSURATE %s analysis .*commit 55b753b", v))
+  }
+})
+
+test_that("a CmdStan fit with a chain that did not finish is refused", {
+  fit_with <- function(codes) list(return_codes = function() codes)
+  expect_true(cmdstan_check_chains(fit_with(c(0L, 0L, 0L, 0L))))
+  expect_error(cmdstan_check_chains(fit_with(c(0L, 1L, 0L, 0L)), c("", "Chain 2 Exception: x"), "psborrow2 sampling"),
+               "psborrow2 sampling: 1 of 4 chains did not finish \\(CmdStan return codes 0, 1, 0, 0\\).*Chain 2 Exception")
+  expect_error(cmdstan_check_chains(fit_with(integer())), "all of 0 chains")
+  expect_error(cmdstan_check_chains(list(return_codes = function() stop("no codes"))), "did not finish")
+})
+
 test_that("participant-level records give the covariates; records that cannot be used fall back with a warning", {
   ds <- pl_binary()
   pf <- patient_frame(ds)

@@ -139,6 +139,7 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRU
   if (inherits(fit, "error"))
     stop(paste(c(sprintf("psborrow2 sampling failed: %s", conditionMessage(fit)), utils::tail(sampler_log[nzchar(sampler_log)], 5)), collapse = "\n"), call. = FALSE)
   on.exit(cmdstan_remove_files(fit), add = TRUE)
+  cmdstan_check_chains(fit, sampler_log, "psborrow2 sampling")
   vars <- c("alpha[1]", "alpha[2]", "beta_trt", "tau", sprintf("beta[%d]", seq_len(K)), if (cont) "std_dev_outcome")
   dr <- cmdstan_draws_by_chain(fit, vars)
   if (s != 1) {   # back to outcome units: intercepts, treatment effect, slopes and sd times s; the precision tau over s^2
