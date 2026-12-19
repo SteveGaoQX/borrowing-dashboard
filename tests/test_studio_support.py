@@ -1198,6 +1198,17 @@ def test_checks_name_what_did_not_run_and_pscl_short_of_its_request():
     failed_com = SR.run_checks(None, None, [r for r in rows if r["method_id"] not in ("PSCL", "PS_SAM")] + [dict(com_row, status="failed")],
                                [r for r in results if r["method_id"] not in ("PSCL", "PS_SAM")] + [dict(com_res, status="failed")], R)
     assert {c["key"]: c["status"] for c in failed_com["checks"]}["balance"] == "Not applicable"   # not a missing PS method
+    # a PS result without its diagnostics stays a PS method: never named as regression adjustment
+    bare = [dict(r, borrowing={k: v for k, v in (r.get("borrowing") or {}).items() if k != "ps_diagnostics"})
+            if r["method_id"] == "PSCL" else r for r in results]
+    out = SR.run_checks(None, None, rows, bare, R)
+    lines = " ".join(c["line"] for c in out["checks"])
+    assert "Regression adjustment (PSCL)" not in lines and "Regression adjustment" not in lines
+    # a failed ADJ_REG is a regression method, not a missing propensity-score method
+    adj_row = {"config_id": "adj", "method_id": "ADJ_REG", "label": "adj", "uses_covariates": True, "status": "failed"}
+    out = SR.run_checks(None, None, [r for r in rows if r["method_id"] not in ("PSCL", "PS_SAM")] + [adj_row],
+                        [r for r in results if r["method_id"] not in ("PSCL", "PS_SAM")] + [{"config_id": "adj", "method_id": "ADJ_REG", "status": "failed"}], R)
+    assert {c["key"]: c["status"] for c in out["checks"]}["balance"] == "Not applicable"
     # a configuration whose result is missing did not run; it did not fail
     nr_rows = [dict(r, status="not run") if r["config_id"] == "npp" else r for r in rows]
     nr_v = [dict(x, status="not run", meets=None, value=None) if x["config_id"] == "npp" else x for x in v]

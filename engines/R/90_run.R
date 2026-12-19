@@ -45,7 +45,7 @@ run_configuration <- function(envelope, dataset) {
         stop(sprintf("this PSCL %s analysis was made with strata on current controls only; PSCL 1.2 cuts them on all current participants and gives different numbers. Rerun it as a new analysis, or reproduce it at commit 55b753b", envelope$method_version), call. = FALSE)
       # COMMENSURATE 2.0 fits psborrow2's model (covariates, estimated continuous sd); a saved 1.x analysis would silently get other numbers
       if (identical(cfg$method_id, "COMMENSURATE") && grepl("^1\\.", envelope$method_version %||% ""))
-        stop(sprintf("this COMMENSURATE %s analysis was made with our own Stan / quadrature engine without covariates; COMMENSURATE 2.0 fits psborrow2's model and gives different numbers. Rerun it as a new analysis, or reproduce it at commit 55b753b", envelope$method_version), call. = FALSE)
+        stop(sprintf("this COMMENSURATE %s analysis was made before COMMENSURATE 2.0, whose default engine and model changed (psborrow2, covariates when the data have them, the continuous sd estimated), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit 55b753b", envelope$method_version), call. = FALSE)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)

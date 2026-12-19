@@ -139,7 +139,8 @@ test_that("a saved COMMENSURATE 1.x analysis is refused, not rerun with the 2.0 
     env <- com_env(); env$method_version <- v
     r <- run_configuration(env, example_dataset())
     expect_equal(r$status, "failed")
-    expect_match(r$error, sprintf("COMMENSURATE %s analysis .*commit 55b753b", v))
+    expect_match(r$error, sprintf("COMMENSURATE %s analysis was made before COMMENSURATE 2.0, whose default engine and model changed.*commit 55b753b", v))
+    expect_no_match(r$error, "our own Stan")
   }
 })
 
