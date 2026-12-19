@@ -37,6 +37,9 @@ CONTINUOUS_ORDER = ["continuous_balanced", "continuous_imbalanced", "continuous_
 EXEC = {"n_draws": 4000, "credible_level": 0.95}
 RULE = {"threshold": 0, "probability": 0.975}
 OUT_CSV = REPO_ROOT / "examples" / "oc_demo_ps_sam" / "oc_ps_sam_summary.csv"
+# PS_SAM 1.2 changed the binary prior and the continuous defaults; result files without this version (the committed
+# 1.0 run) are not collected together with new ones
+PS_SAM_VERSION = "1.2"
 
 
 def marginal_sd(sc) -> float:
@@ -106,7 +109,7 @@ def spec_for(c: dict, reps: int) -> dict:
     cfgs += [{"config_id": cid, "method_id": "PS_SAM", "params": p} for cid, p in ps.items()]
     return {"cell_id": c["cell_id"], "grid": c["grid"], "endpoint": c["endpoint"], "scenario": c["scenario"], "effect": c["effect"], "gamma": c["gamma"],
             "seed": c["seed"], "reps": reps, "scenario_parameters": asdict(sc), "truth": truth, "configurations": cfgs, "estimand": estimand,
-            "execution": dict(EXEC), "rule": dict(RULE)}
+            "execution": dict(EXEC), "rule": dict(RULE), "ps_sam_version": PS_SAM_VERSION}
 
 
 def code_commit() -> str:
@@ -153,7 +156,7 @@ def same(a, b, tol: float = 1e-12) -> bool:
 def check_result(c: dict, oc: dict, reps: int) -> None:
     """A stale or foreign result file must not be collected: its design has to be the one this script writes now."""
     cell = oc["cell"]; want = spec_for(c, reps)
-    for key in ("seed", "reps", "scenario_parameters", "truth", "estimand", "execution", "rule"):
+    for key in ("seed", "reps", "scenario_parameters", "truth", "estimand", "execution", "rule", "ps_sam_version"):
         if not same(cell.get(key), json.loads(json.dumps(want[key]))):
             raise ValueError(f"{key} differs from the current design")
     if not same([[r["config_id"], r["method_id"], r.get("params") or {}] for r in oc["results"]],

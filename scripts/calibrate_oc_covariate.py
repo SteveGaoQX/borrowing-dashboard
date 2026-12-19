@@ -73,6 +73,9 @@ HISTORY_SEED = {"binary": 4101, "continuous": 4201}      # + index of the histor
 REP_SEED0 = {"binary": 61_000_000, "continuous": 62_000_000}   # replicate r: seed0 + r, shared by drifts, effects, histories
 VALIDATION_SEED_OFFSET = 500_000                                 # validation replicates: seed0 + 500,000 + r (fresh data)
 PS_SAM_DELTA_SD = (0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5)
+# PS_SAM 1.2 changed the binary prior and the continuous default vague component; result files without this version
+# (the committed runs, 1.0 / 1.1) are not collected together with new ones
+PS_SAM_VERSION = "1.2"
 TRIMS = {"t10": [0.1, 0.9], "t01": [0.01, 0.99]}
 PSCL_A = (0, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100)
 # PS_SAM's prior odds (Steve, 2026-10-29, as for SAM): the PPR weight 1 / (1 + R / odds); the same delta x odds grid as the
@@ -150,7 +153,8 @@ def configurations(endpoint: str, name: str, family: str) -> list[dict]:
     cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}}]
     if family in ("pscl", "pscl_fine"):
         return cfgs + [{"config_id": f"pscl_A{a}", "method_id": "PSCL", "params": {"total_borrow": a}} for a in (PSCL_A if family == "pscl" else PSCL_A_FINE)]
-    vague = {"": None} if endpoint == "binary" else {"": None, "_ui": {"mean": round(h["mean"], 6), "sd": round(h["sd_observed"], 6)}}
+    # continuous "": the plan's vague component, pinned since PS_SAM 1.2 made SAMprior's unit-information prior the default
+    vague = {"": None} if endpoint == "binary" else {"": plan_vague(h), "_ui": {"mean": round(h["mean"], 6), "sd": round(h["sd_observed"], 6)}}
     if family.startswith("ps_sam_odds_"):
         tname = family.rsplit("_", 1)[1]
         for k in ODDS_DELTA_SD:
@@ -184,6 +188,11 @@ def tasks() -> list[dict]:
     return out
 
 
+def plan_vague(h: dict) -> dict:
+    """The continuous plan's vague component N(0, (100 sd)^2) as a PS_SAM nf_prior (the default before PS_SAM 1.2)."""
+    return {"mean": 0, "sd": float(f"{100 * h['sd']:.6g}")}
+
+
 def _estimand(endpoint: str, h: dict) -> dict:
     if endpoint == "continuous":
         flat = {"dist": "normal", "mean": 0, "sd": float(f"{100 * h['sd']:.6g}")}
@@ -201,7 +210,8 @@ def spec_for(t: dict, reps: int) -> dict:
             "history_summary": {"n": h["n"], "mean": h["mean"], "sd": h["sd_observed"], "intercept": h["intercept"], "anchor": h["anchor"], "sd_unit": h["sd"]},
             "scenario_parameters": asdict(sc["scenario_obj"]),
             "truth": {"true_effect": sc["true_effect"], "true_control": sc["true_control"], "sigma": h["sd"] if t["endpoint"] == "continuous" else None},
-            "configurations": cfgs, "estimand": _estimand(t["endpoint"], h), "execution": dict(EXEC), "rule": dict(RULE)}
+            "configurations": cfgs, "estimand": _estimand(t["endpoint"], h), "execution": dict(EXEC), "rule": dict(RULE),
+            "ps_sam_version": PS_SAM_VERSION}
 
 
 def _run(t: dict, out_dir: Path, reps: int, reps_out: bool = False) -> int:
@@ -230,7 +240,7 @@ def run_task(index: int, out_dir: Path, reps: int, reps_out: bool = False) -> in
 def check_result(t: dict, oc: dict, reps: int) -> None:
     """A stale or foreign result file must not be collected: its design has to be the one this script writes now."""
     same = _run_oc().same; cell = oc["cell"]; want = spec_for(t, reps)
-    for key in ("seed", "reps", "history_seed", "history_summary", "scenario_parameters", "truth", "estimand", "execution", "rule", "drift_sd", "effect_sd"):
+    for key in ("seed", "reps", "history_seed", "history_summary", "scenario_parameters", "truth", "estimand", "execution", "rule", "drift_sd", "effect_sd", "ps_sam_version"):
         if not same(cell.get(key), json.loads(json.dumps(want[key]))):
             raise ValueError(f"{key} differs from the current design")
     if not same([[r["config_id"], r["method_id"], r.get("params") or {}] for r in oc["results"]],

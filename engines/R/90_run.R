@@ -46,6 +46,10 @@ run_configuration <- function(envelope, dataset) {
       # COMMENSURATE 2.0 fits psborrow2's model (covariates, estimated continuous sd); a saved 1.x analysis would silently get other numbers
       if (identical(cfg$method_id, "COMMENSURATE") && grepl("^1\\.", envelope$method_version %||% ""))
         stop(sprintf("this COMMENSURATE %s analysis was made before COMMENSURATE 2.0, whose default engine and model changed (psborrow2, covariates when the data have them, the continuous sd estimated), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit 55b753b", envelope$method_version), call. = FALSE)
+      # PS_SAM 1.2 adds the paper's Beta(1, 1) (binary), SAMprior's unit-information vague component and a required delta
+      # (continuous); a saved PS_SAM 1.0 / 1.1 analysis would silently get other numbers
+      if (identical(cfg$method_id, "PS_SAM") && (envelope$method_version %||% "") %in% c("1.0", "1.1"))
+        stop(sprintf("this PS_SAM %s analysis was made before PS_SAM 1.2, which adds the paper's initial Beta(1, 1) to the binary prior, uses SAMprior's unit-information vague component and requires delta on a continuous endpoint, so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit 4693aaf", envelope$method_version), call. = FALSE)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)

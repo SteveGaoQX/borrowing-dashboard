@@ -54,7 +54,7 @@ def configurations(name: str) -> list[dict]:
     for k in base.ODDS_DELTA_SD:
         for o in LOW_ODDS:
             cfgs.append({"config_id": f"ps_sam_d{k:g}sd_t10_o{o:g}", "method_id": "PS_SAM",
-                         "params": {"delta": round(k * h["sd"], 8), "trim": base.TRIMS["t10"], "prior_odds": o}})
+                         "params": {"delta": round(k * h["sd"], 8), "trim": base.TRIMS["t10"], "prior_odds": o, "nf_prior": base.plan_vague(h)}})
     return cfgs
 
 

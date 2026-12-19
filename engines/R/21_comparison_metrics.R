@@ -35,13 +35,16 @@ mixture_from_components <- function(cpm) {
   list(w = w[keep] / sum(w[keep]), a = a[keep], b = b[keep])
 }
 
-# ELIR ESS of a Beta mixture (binomial likelihood). Returns NULL when RBesT is unavailable or the computation fails.
+# ELIR ESS of a Beta mixture (binomial likelihood). Returns NULL when RBesT is unavailable or the computation fails,
+# including RBesT's failed integration that returns a negative value with a warning (seen on Beta(1, 1 + n*) components).
 elir_ess <- function(w, a, b) {
   if (!requireNamespace("RBesT", quietly = TRUE)) return(NULL)
   mix <- tryCatch(do.call(RBesT::mixbeta, lapply(seq_along(w), function(k) c(w[k], a[k], b[k]))), error = function(e) NULL)
   if (is.null(mix)) return(NULL)
-  v <- tryCatch(unname(RBesT::ess(mix, method = "elir")), error = function(e) NULL)
-  if (is.null(v) || !is.finite(v)) NULL else v
+  v <- tryCatch(withCallingHandlers(unname(RBesT::ess(mix, method = "elir")),
+                                    warning = function(w) if (grepl("Negative ESS", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")),
+                error = function(e) NULL)
+  if (is.null(v) || !is.finite(v) || v < 0) NULL else v
 }
 
 # Beta-binomial mixture pmf on 0..n and the tails at x.

@@ -18,7 +18,7 @@ load_ds <- function(name, dir = examples_dir) {
 ps_sam_env <- function(params = list(), estimand = example_estimand(), rules = list(), seed = 7, n_draws = 20000)
   list(config = list(config_id = "ps_sam", method_id = "PS_SAM", role = "primary", label = "PS-SAM", params = params),
        estimand = estimand, execution = example_execution(seed = seed, n_draws = n_draws), decision_rules = rules,
-       data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.0")
+       data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.2")
 anchor_env <- function(method_id, estimand) {
   e <- ps_sam_env(estimand = estimand); e$config$method_id <- method_id; e$config$config_id <- tolower(method_id); e
 }
@@ -324,18 +324,31 @@ test_that("PS-SAM refuses aggregate data, a missing delta and bad trims; all-0 e
   expect_match(run_configuration(ps_sam_env(list(delta = 0.2, trim = list(0.95, 1))), ds)$error, "no external control has a propensity score inside trim")
   # retained external controls all non-responders: with the paper's initial Beta(1, 1) the prior is Beta(1, 1 + n*)
   none <- modified_dataset(ds, function(df) { df$outcome[df$source == "historical"] <- 0L; df }, function(d, df) { d$historical[[1]]$x <- 0; d })
-  # the shared comparison block's ELIR (21_comparison_metrics.R, elir_ess) still passes on RBesT's warning for this prior
-  expect_warning(rn <- run_configuration(ps_sam_env(list(delta = 0.2)), none), "Negative ESS elir")
+  rn <- run_configuration(ps_sam_env(list(delta = 0.2)), none)
   expect_equal(rn$status, "ok")
   ref0 <- recompute_ps_prior(none)
   expect_equal(c(rn$borrowing$control_prior_mixture[[1]]$a, rn$borrowing$control_prior_mixture[[1]]$b), c(1, 1 + ref0$nstar), tolerance = 1e-10)
   expect_true(all(vapply(rn$borrowing$prior_ess, function(e) e$value >= 0, logical(1))))   # a failed (negative) ELIR is left out
+  expect_true(is.null(rn$borrowing$comparison$prior_ess_elir) || rn$borrowing$comparison$prior_ess_elir >= 0)   # also in the comparison block
+  # all responders: the engine builds Beta(1 + n*, 1) itself (rounding could make the package's zero shape negative)
+  all1 <- modified_dataset(ds, function(df) { df$outcome[df$source == "historical"] <- 1L; df }, function(d, df) { d$historical[[1]]$x <- d$historical[[1]]$n; d })
+  r1 <- run_configuration(ps_sam_env(list(delta = 0.2)), all1)
+  expect_equal(r1$status, "ok")
+  ref1 <- recompute_ps_prior(all1)
+  expect_equal(c(r1$borrowing$control_prior_mixture[[1]]$a, r1$borrowing$control_prior_mixture[[1]]$b), c(1 + ref1$nstar, 1), tolerance = 1e-10)
+  expect_false(any(grepl("differs from the engine's", r1$warnings)))
   off <- modified_dataset(ds, edit_dataset = function(d, df) { d$historical[[1]]$x <- d$historical[[1]]$x + 1; d })
   expect_match(run_configuration(ps_sam_env(list(delta = 0.2)), off)$error, "aggregate view")
   dc <- load_ds("synthetic_pscl_continuous_imbalanced_v1")
   expect_match(run_configuration(ps_sam_env(list(delta = -1), normal_estimand()), dc)$error, "delta must be > 0")
   expect_match(run_configuration(ps_sam_env(list(), normal_estimand()), dc)$error, "requires params\\$delta.*outcome units")
   expect_equal(run_configuration(ps_sam_env(list(delta = 1.5), example_estimand()), dc)$status, "failed")   # Beta priors on a continuous endpoint
+  # a saved PS_SAM 1.0 / 1.1 analysis is not silently rerun with the 1.2 priors
+  for (v in c("1.0", "1.1")) {
+    env <- ps_sam_env(list(delta = 0.2)); env$method_version <- v
+    r <- run_configuration(env, ds)
+    expect_equal(r$status, "failed"); expect_match(r$error, sprintf("PS_SAM %s analysis .*commit 4693aaf", v))
+  }
 })
 
 test_that("more current than external controls: MatchIt's matching warning is not passed on, the weights are unchanged", {

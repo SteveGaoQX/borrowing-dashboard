@@ -61,7 +61,11 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   }
   set.seed(execution$seed)
   ps_fun <- if (cont) SAMprior::PS_prior.norm else SAMprior::PS_prior.beta
-  if_prior <- withCallingHandlers(
+  # retained external controls all responders or all non-responders: PS_prior.beta would build Beta(sum w*y, n* - sum w*y)
+  # with a zero shape, which rounding can make slightly negative (RBesT then refuses it); the engine takes its own
+  # recomputation, the same numbers, and the paper's Beta(1, 1) is added below
+  degenerate <- !cont && (all(yk == 0) || all(yk == 1))
+  if_prior <- if (degenerate) RBesT::mixbeta(c(1, pmax(recomputed, 0))) else withCallingHandlers(
     suppressMessages(ps_fun(formula = fml, data = d, outcome = "Y", study = "G", treat = "A", distance = "glm",
                             ps.method = "Weighting", trim = trim)),
     # the Weighting branch runs MatchIt's default 1:1 nearest-neighbour matching only to obtain the PS; a matching
