@@ -49,7 +49,8 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": "A meta-analysis of the external studies predicts the current control (the "
                "meta-analytic-predictive, MAP, prior), mixed with a vague component; when the current controls "
                "disagree with the prediction, the data shift weight towards the vague component. A robust weight of "
-               "0 gives the plain MAP prior, which is the same as fitting a hierarchical model to all control arms."},
+               "0 gives the plain MAP prior, which approximately equals fitting a hierarchical model to all control "
+               "arms (exactly so for the exact MAP prior; Schmidli et al. 2014)."},
     "SAM": {"name": "Self-adapting mixture (SAM) prior", "short": "SAM",
         "how": "Mixes the external information with a vague prior. The weight is a smooth function of a likelihood "
                "ratio on the current controls: 'same as the external estimate' against 'off by the clinically "
