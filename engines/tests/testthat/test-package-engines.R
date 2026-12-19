@@ -113,8 +113,12 @@ test_that("MAP settings whose defaults changed are filled before the cache key; 
   expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfCauchy", scale = 0.5), n_components = 4L))), 0)
   # continuous intercept prior: {mean: 0, sd: "wide"} is what a NULL meant before RMAP 1.6; any other prior has no alias
   wide <- map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = 0, sd = "wide"), n_components = 4L)))
-  expect_length(wide, 1); expect_null(wide[[1]][[3]]$beta_prior); expect_true("beta_prior" %in% names(wide[[1]][[3]]))
-  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = "historical_mean", sd = "wide"), n_components = 4L))), 0)
+  expect_length(wide, 2); expect_null(wide[[2]][[3]]$beta_prior); expect_true("beta_prior" %in% names(wide[[2]][[3]]))
+  expect_silent(nohm <- map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = "historical_mean", sd = "wide"), n_components = 4L))))
+  expect_length(nohm, 0)
+  # a mean-only prior before 1.6 had sd 100 sigma_h: {mean: -40, sd: "wide"} finds it
+  m40 <- map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = -40, sd = "wide"), n_components = 4L)))
+  expect_length(m40, 1); expect_identical(m40[[1]][[3]]$beta_prior, list(mean = -40))
 })
 
 test_that("an old prefit entry is checked against a refit with its own settings, not today's defaults", {

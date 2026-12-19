@@ -93,7 +93,7 @@ Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list
   never pick it yourself. When the request does not give it, rule 3 applies: ask in `missing_specifications` (field
   `RMAP beta_prior.mean`) and leave RMAP out. `sd` default `unit_information` (sigma_h, the RBesT article's scale);
   `wide` = 100 sigma_h; or a number. `n_components` as for binary.
-- `SAM`: `delta` in outcome units — required; `informative_prior` pooled_normal (default) or map (then `tau_prior` and `beta_prior` as for RMAP); `nf_prior` {mean, sd},
+- `SAM`: `delta` in outcome units — required; `informative_prior` pooled_normal (default) or map (then `tau_prior` as for RMAP and `beta_prior` {mean, sd} numbers only, optional, default N(0, (100 sigma_h)^2): SAM's centre has a default and the RMAP rule above does not apply); `nf_prior` {mean, sd},
   default SAMprior's unit-information prior.
 - `TEST_THEN_POOL`: `alpha_test` only (default 0.05): a two-sided z-test of the control means with the arm sds treated as
   known; there is no `test` parameter.

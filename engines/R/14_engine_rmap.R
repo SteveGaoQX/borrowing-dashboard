@@ -44,11 +44,15 @@ map_legacy_keys <- function(key) {
                    list(list(tau_prior = list(scale = tau$scale, dist = "HalfNormal"))), list(list(tau_prior = list(scale = tau$scale))))
     if (identical(key[[1]], "binomial") && identical(as.numeric(tau$scale), 0.5)) tau_forms <- c(tau_forms, list(list(tau_prior = NULL)))
   }
-  # continuous: before RMAP 1.6 a NULL intercept prior meant N(0, (100 sigma_h)^2), which is now written {mean: 0, sd: "wide"}
+  # continuous: before RMAP 1.6 a missing intercept sd meant 100 sigma_h, now written sd: "wide", and a missing prior
+  # meant N(0, (100 sigma_h)^2); {mean: m, sd: "wide"} also finds an entry stored as {mean: m}, and as NULL when m = 0
   bp_forms <- list(s["beta_prior"])
   bp <- s$beta_prior
-  if (identical(key[[1]], "normal") && is.list(bp) && setequal(names(bp), c("mean", "sd")) && identical(as.numeric(bp$mean), 0) && identical(bp$sd, "wide"))
-    bp_forms <- c(bp_forms, list(list(beta_prior = NULL)))
+  if (identical(key[[1]], "normal") && is.list(bp) && setequal(names(bp), c("mean", "sd")) && is.numeric(bp$mean) && length(bp$mean) == 1 &&
+      identical(bp$sd, "wide")) {
+    bp_forms <- c(bp_forms, list(list(beta_prior = list(mean = bp$mean))))
+    if (bp$mean == 0) bp_forms <- c(bp_forms, list(list(beta_prior = NULL)))
+  }
   out <- list(); seen <- map_cache_name(key)
   for (nc in nc_forms) for (tp in tau_forms) for (bf in bp_forms) {
     s2 <- s

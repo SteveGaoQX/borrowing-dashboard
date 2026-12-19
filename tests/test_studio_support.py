@@ -1300,6 +1300,10 @@ def test_continuous_robust_map_waits_for_the_analysts_centre():
     assert S.run_options(["RMAP"], ["RMAP"], {"RMAP": {"beta_prior": None}}, 0.975)["overrides"] == {}
     ran = comparison_plan(ds, reg, overrides=opts["overrides"])
     assert [c["params"]["beta_prior"] for c in ran["configurations"] if c["method_id"] == "RMAP"] == [{"mean": "historical_mean"}]
+    # a centre given with an invalid sd: the reason names the real problem, not the missing centre
+    bad = comparison_plan(ds, reg, overrides={"RMAP": {"beta_prior": {"mean": 0, "sd": -5}}})
+    q = next(q for q in bad["review_questions"] if q.startswith("RMAP is available but not included"))
+    assert "historical_mean (the pooled mean" not in q and "sd" in q
     # the binary endpoint has a default intercept prior: nothing to wait for
     binary = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_conflict_v1.json").read_text())
     assert S.required_methods(binary, reg) == [] and "RMAP" not in S.initial_values(comparison_plan(binary, reg), binary)[0]

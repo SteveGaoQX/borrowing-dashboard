@@ -143,6 +143,11 @@ test_that("continuous RMAP defaults: tau ~ HalfNormal(sigma_h / 2), unit-informa
                                    crohn_rules, crohn_estimand(), seed = 7), ds)
   expect_equal(c(rw$borrowing$conflict_diagnostics$beta_prior$mean, rw$borrowing$conflict_diagnostics$beta_prior$sd), c(-40, 100 * CROHN_SIGMA), tolerance = 1e-12)
   expect_match(rw$borrowing$prior_description, "centre set by the analyst")
+  # a saved continuous RMAP analysis from before 1.6 is refused (its intercept prior would change silently)
+  old <- cont_env("RMAP", list(robust_weight = 0.2, beta_prior = list(mean = -40), mcmc = mc), crohn_rules, crohn_estimand(), seed = 7)
+  old$method_version <- "1.5"
+  r_old <- run_configuration(old, ds)
+  expect_equal(r_old$status, "failed"); expect_match(r_old$error, "made before RMAP 1.6.*commit 4693aaf")
   M <- mix_matrix(r$borrowing$control_prior_mixture); K <- ncol(M)
   expect_equal(M[1, K], 0.2, tolerance = 1e-12)
   expect_equal(M[3, K], CROHN_SIGMA, tolerance = 1e-12)
