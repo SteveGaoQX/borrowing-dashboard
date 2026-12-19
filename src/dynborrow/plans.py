@@ -7,6 +7,12 @@ from pathlib import Path
 from .provenance import dataset_hash
 
 
+def pscl_default_total_borrow(dataset: dict) -> int:
+    """PSCL's starting A: 80% of the current control arm, at most the number of external controls."""
+    n_ext = sum(int(h.get("n") or 0) for h in dataset.get("historical") or [])
+    return min(int(round(0.8 * dataset["current"]["control"]["n"])), n_ext)
+
+
 def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float = 0.5, robust_weight: float = 0.2,
                  seed: int = 20261020, n_draws: int = 20000, plan_id: str | None = None, request_text: str | None = None,
                  include_sensitivity: bool = True, status: str = "draft", dataset_dir: Path | None = None) -> dict:
@@ -41,10 +47,10 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
              "label": f"SAM prior (delta = {clinical_margin})", "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin."},
         ]
     if has_hist and dataset.get("participant_level"):
-        a_total = int(round(0.8 * dataset["current"]["control"]["n"]))
+        a_total = pscl_default_total_borrow(dataset)
         cfgs.append({"config_id": f"pscl_a{a_total}", "method_id": "PSCL", "role": "comparator", "params": {"total_borrow": a_total},
                      "label": f"PS-integrated composite likelihood (A = {a_total})",
-                     "rationale": "Propensity-score stratified borrowing of a prespecified number of external patients' worth of information (80% of the current control arm)."})
+                     "rationale": "Propensity-score stratified borrowing of a prespecified number of external patients' worth of information (80% of the current control arm, at most the number of external controls)."})
         cfgs.append({"config_id": "ps_sam", "method_id": "PS_SAM", "role": "comparator", "params": {"delta": clinical_margin},
                      "label": f"PS-SAM prior (delta = {clinical_margin})",
                      "rationale": "Propensity-score-weighted external controls (trim [0.1, 0.9], scaled to their Kish effective sample size) as the informative part of a SAM prior; data-dependent weight from a likelihood-ratio test at the clinical margin."})
@@ -92,10 +98,10 @@ def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: f
              "label": f"SAM prior (delta = {margin:g})", "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin."},
         ]
     if has_hist and dataset.get("participant_level"):
-        a_total = int(round(0.8 * dataset["current"]["control"]["n"]))
+        a_total = pscl_default_total_borrow(dataset)
         cfgs.append({"config_id": f"pscl_a{a_total}", "method_id": "PSCL", "role": "comparator", "params": {"total_borrow": a_total},
                      "label": f"PS-integrated composite likelihood (A = {a_total})",
-                     "rationale": "Propensity-score stratified borrowing of a prespecified number of external patients' worth of information (80% of the current control arm)."})
+                     "rationale": "Propensity-score stratified borrowing of a prespecified number of external patients' worth of information (80% of the current control arm, at most the number of external controls)."})
         cfgs.append({"config_id": "ps_sam", "method_id": "PS_SAM", "role": "comparator", "params": {"delta": margin},
                      "label": f"PS-SAM prior (delta = {margin:g})",
                      "rationale": "Propensity-score-weighted external controls (trim [0.1, 0.9], scaled to their Kish effective sample size) as the informative part of a SAM prior; data-dependent weight from a likelihood-ratio test at the clinical margin."})
