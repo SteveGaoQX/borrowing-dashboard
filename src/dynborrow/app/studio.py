@@ -196,7 +196,9 @@ def delta_details(mid: str, endpoint: str, hint: str):
     binary = endpoint == "binary"
     who = "PS-SAM" if mid == "PS_SAM" else "SAM"
     what = "rate" if binary else "mean"
-    th = ("the external " + what + " after re-weighting" if mid == "PS_SAM" else "the external " + what)
+    th = ("the external " + what if mid != "PS_SAM" else
+          "the mean of the informative prior, (1 + Σw·y) / (2 + n*) from the re-weighted external controls" if binary else
+          "the mean of the informative prior, the re-weighted external mean")
     lik = ("θ<sup>x</sup>(1 − θ)<sup>n − x</sup> for x of the n concurrent controls" if binary
            else "the normal likelihood of the concurrent control mean")
     html = (

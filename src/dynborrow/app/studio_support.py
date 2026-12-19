@@ -586,7 +586,8 @@ def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str 
 def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
     """One short line under the SAM / PS-SAM delta field. SAM: where the weight on the history stays above one half
     (sam_weight_reading), as exact event counts for a binary endpoint. PS-SAM's historical value comes from the
-    re-weighted external controls, known only after the run, so the line only says the rule is SAM's. The weight at an
+    informative prior's mean (binary: (1 + sum w*y) / (2 + n*) after the initial Beta(1, 1)), known only after the run, so
+    the line only says the rule is SAM's. The weight at an
     exact match and the approximations are in the 'How SAM uses delta' block."""
     ep = dataset["endpoint"]["type"]
     binary = ep == "binary"
@@ -608,7 +609,8 @@ def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
                 x, y = _fmt_range(lo, hi)
                 body = f"borrows mostly if the concurrent control mean is between about {x} and {y}."
     elif method_id == "PS_SAM":
-        body = f"works like SAM around the re-weighted external {'rate' if binary else 'mean'}."
+        body = ("works like SAM around the informative prior's mean (re-weighted external controls plus Beta(1, 1))." if binary
+                else "works like SAM around the informative prior's mean (the re-weighted external mean).")
     if body is None:
         return head
     if head:

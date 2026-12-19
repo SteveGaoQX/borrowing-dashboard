@@ -442,7 +442,7 @@ def test_plan_guide_numbers_and_words():
         assert g["does"] and len(g["does"].split()) <= 16                       # one short line each
         assert g["note"] is None or len(g["note"].split()) <= 16
     assert S.value_meaning("SAM", "delta", 0.10, ds) == "10 points: borrows mostly if 20–24 of the 50 concurrent controls have the outcome."
-    assert S.value_meaning("PS_SAM", "delta", 0.10, ds) == "10 points; works like SAM around the re-weighted external rate."
+    assert S.value_meaning("PS_SAM", "delta", 0.10, ds) == "10 points; works like SAM around the informative prior's mean (re-weighted external controls plus Beta(1, 1))."
     assert S.field_label("SAM", "delta", "binary") == "δ, clinically significant difference in the control rate"
     assert [m for m, _ in S.benchmark_lines(ds)] == ["NO_BORROW", "FULL_POOL"]
     assert S.inference_word("PSCL") == "Frequentist" and S.inference_word("SAM") == "Bayesian" and S.inference_word("NO_BORROW") is None

@@ -98,21 +98,20 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
   method_w <- if (odds == 1) "LRT" else "PPR"
   w <- unname(as.numeric(suppressMessages(SAMprior::SAM_weight(if.prior = if_prior, theta.h = theta_h, method.w = method_w, prior.odds = odds,
                                                                delta = delta, data = yc))))
-  # LRT statistic for the record (SAMprior's formulas: SAM_weight.normMix in summary form, SAM_weight.betaMix); binary on the
-  # log scale. SAM_weight.betaMix divides ordinary binomial probabilities, which underflow with a large current arm far
-  # from theta_h (all of them: NaN; some of them: a finite but wrong weight); the same formula on the log scale is used
-  # whenever the two disagree
-  R <- if (cont) sam_normal_lrt(theta_h, delta, mean(yc), n, stats::sd(yc)) else {
-    lp <- function(p) stats::dbinom(sum(yc), n, p, log = TRUE)
-    exp(max(lp(min(theta_h + delta, 0.99)), lp(max(theta_h - delta, 0.01))) - lp(theta_h))
-  }
-  if (!cont) {
-    w_log <- stats::plogis(log(odds) - log(R))
-    if (!is.finite(w) || abs(w - w_log) > 1e-8) {
-      warns <- c(warns, sprintf("SAMprior's SAM_weight gave %s because the binomial probabilities underflowed; the weight %.3g is the same formula on the log scale",
-                                format(w, digits = 4), w_log))
-      w <- w_log
-    }
+  # LRT statistic for the record (SAMprior's formulas: SAM_weight.normMix in summary form, SAM_weight.betaMix)
+  w_c <- 1 - w
+  if (cont) {
+    R <- sam_normal_lrt(theta_h, delta, mean(yc), n, stats::sd(yc))
+  } else {
+    # binary: always SAMprior's formula on the log scale. SAM_weight.betaMix divides ordinary binomial probabilities, which
+    # underflow with a large current arm far from theta_h (all of them: NaN; some of them: a wrong weight, or exactly 1
+    # where the vague component still matters after updating); the complement 1 - w is kept separately so a weight
+    # near 1 does not round the vague component away
+    bw <- ps_sam_binary_weight(theta_h, delta, sum(yc), n, odds)
+    if (!is.finite(w) || abs(w - bw$w) > 1e-8 || (w == 1 && bw$w_c > 0) || (w == 0 && bw$w > 0))
+      warns <- c(warns, sprintf("SAMprior's SAM_weight gave %s because the binomial probabilities underflowed; the weight %.12g (vague component %.3g) is the same formula on the log scale",
+                                format(w, digits = 12), bw$w, bw$w_c))
+    R <- bw$R; w <- bw$w; w_c <- bw$w_c
   }
   nf_source <- if (!is.null(params$nf_prior)) "params nf_prior" else if (cont)
     "SAMprior's default unit-information prior N(theta_h, s*^2)" else "the plan's control_vague_prior"
@@ -130,7 +129,9 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
     nf_desc <- sprintf("Beta(%g, %g)", nf$a, nf$b)
     if_desc <- sprintf("PS-weighted external Beta(%.6g, %.6g) (initial Beta(1, 1) + Kish n* = %.4g of %d retained external controls)", pkg[1], pkg[2], nstar, sum(kept))
   }
-  prior <- suppressMessages(SAMprior::SAM_prior(if.prior = if_prior, nf.prior = nf_prior, weight = w))
+  # SAM_prior.betaMix is mixcombine(if, nf, weight = c(w, 1 - w)); binary passes the separately computed complement
+  prior <- if (cont) suppressMessages(SAMprior::SAM_prior(if.prior = if_prior, nf.prior = nf_prior, weight = w)) else
+    RBesT::mixcombine(if_prior, nf_prior, weight = c(w, w_c))
   post <- RBesT::postmix(prior, data = yc)
   out <- (if (cont) assemble_from_control_normal_mixture else assemble_from_control_mixture)(
     post[1, ], post[2, ], post[3, ], dataset, estimand, execution, rules, basis_control = "mixture_exact")
@@ -163,6 +164,14 @@ engine_ps_sam <- function(dataset, params, estimand, execution, rules = list()) 
 
 # Diagnostics to read before a PS-SAM result: trimming, Kish ESS, standardized mean differences (before trimming, after
 # trimming, after PS weighting) and a PS histogram with the trimming range. Computed from the engine's recomputation.
+# SAMprior's binary LRT weight (SAM_weight.betaMix: theta_h +/- delta clipped to [0.01, 0.99], w = 1 / (1 + R / odds)) on
+# the log scale, with the complement 1 - w computed directly
+ps_sam_binary_weight <- function(theta_h, delta, x, n, odds = 1) {
+  lp <- function(p) stats::dbinom(x, n, p, log = TRUE)
+  log_r <- max(lp(min(theta_h + delta, 0.99)), lp(max(theta_h - delta, 0.01))) - lp(theta_h)
+  list(w = stats::plogis(log(odds) - log_r), w_c = stats::plogis(log_r - log(odds)), R = exp(log_r), log_R = log_r)
+}
+
 ps_sam_diagnostics <- function(d, ps, kept, wr, nstar, trim, af, if_prior, continuous) {
   cc <- d$G == 1; ex <- d$G == 0
   thr <- PS_SAM_THRESHOLDS

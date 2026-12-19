@@ -351,6 +351,32 @@ test_that("PS-SAM refuses aggregate data, a missing delta and bad trims; all-0 e
   expect_equal(rb$status, "ok", info = rb$error)
   expect_lt(rb$borrowing$weight$value, 1e-12)
   expect_true(any(grepl("SAM_weight gave NaN", rb$warnings)))
+  # weight near 1: 88 equally weighted external non-responders (Beta(1, 89), theta_h = 1/90), 270 of 774 current controls,
+  # delta 0.9. SAMprior gives exactly 1, which drops the vague component (control mean 0.314); the log-scale weight is
+  # 0.999999999975 and its complement, kept separately, still moves the posterior to about 0.349
+  bw <- ps_sam_binary_weight(1 / 90, 0.9, 270, 774)
+  expect_equal(suppressMessages(SAMprior::SAM_weight(if.prior = RBesT::mixbeta(c(1, 1, 89)), theta.h = 1 / 90, delta = 0.9, n = 774, r = 270)), 1)
+  expect_lt(bw$w, 1); expect_gt(bw$w_c, 1e-12); expect_equal(bw$w + bw$w_c, 1)
+  post_mean <- function(wt) { p <- RBesT::postmix(RBesT::mixcombine(RBesT::mixbeta(c(1, 1, 89)), RBesT::mixbeta(c(1, 1, 1)), weight = wt), n = 774, r = 270); sum(p[1, ] * p[2, ] / (p[2, ] + p[3, ])) }
+  expect_equal(post_mean(c(1, 0)), 0.314, tolerance = 3e-3)
+  expect_equal(post_mean(c(bw$w, bw$w_c)), 0.349, tolerance = 2e-3)
+  # the same case through the engine: identical covariates give the 88 external controls equal weights
+  near1 <- modified_dataset(none, function(df) {
+    ext <- which(df$source == "historical"); df <- df[-ext[-(1:88)], ]; ext <- which(df$source == "historical")
+    for (v in c("x1", "x2", "x3", "x4")) df[[v]][ext] <- df[[v]][ext[1]]
+    cc <- which(df$source == "current" & df$arm == "control")
+    extra <- df[rep(cc, length.out = 774 - length(cc)), ]; extra$id <- paste0(extra$id, "_r", seq_len(nrow(extra)))
+    df <- rbind(df, extra); cc <- which(df$source == "current" & df$arm == "control")
+    df$outcome[cc] <- c(rep(1L, 270), rep(0L, 774 - 270)); df
+  }, function(d, df) {
+    d$historical[[1]]$n <- 88; d$historical[[1]]$x <- 0; d$current$control$n <- 774; d$current$control$x <- 270; d
+  })
+  r9 <- run_configuration(ps_sam_env(list(delta = 0.9, trim = list(0.001, 0.999))), near1)
+  expect_equal(r9$status, "ok", info = r9$error)
+  expect_equal(r9$borrowing$conflict_diagnostics$kish_ess, 88, tolerance = 1e-8)
+  expect_equal(r9$borrowing$weight$value, bw$w, tolerance = 1e-12)
+  expect_equal(r9$estimates$p_control$mean, post_mean(c(bw$w, bw$w_c)), tolerance = 1e-8)
+  expect_equal(r9$estimates$p_control$mean, 0.349, tolerance = 2e-3)
   off <- modified_dataset(ds, edit_dataset = function(d, df) { d$historical[[1]]$x <- d$historical[[1]]$x + 1; d })
   expect_match(run_configuration(ps_sam_env(list(delta = 0.2)), off)$error, "aggregate view")
   dc <- load_ds("synthetic_pscl_continuous_imbalanced_v1")
