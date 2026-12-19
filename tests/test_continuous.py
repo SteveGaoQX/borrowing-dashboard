@@ -197,5 +197,9 @@ def test_explanation_facts_carry_the_intercept_prior_robust_map_used():
     narrow = dict(res[0], borrowing={"conflict_diagnostics": {"beta_prior": dict(bp, mean=1000.45, sd=0.02)}})
     qn = quotables(results_facts(plan, [narrow], ds))["configurations/rmap/borrowing/conflict_diagnostics/intercept_prior_mean"]
     assert "1000.45" in qn.text
+    tiny = dict(res[0], borrowing={"conflict_diagnostics": {"beta_prior": dict(bp, mean=12.34564, sd=0.00001)}})
+    ft = results_facts(plan, [tiny], ds)
+    assert ft["configurations"][0]["borrowing"]["conflict_diagnostics"]["intercept_prior_mean"] == pytest.approx(12.34564, abs=1e-6)
+    assert "12.34564" in quotables(ft)["configurations/rmap/borrowing/conflict_diagnostics/intercept_prior_mean"].text
     # binary results and results without the record are unchanged
     assert "intercept_prior_mean" not in results_facts(plan, [dict(res[0], borrowing={"conflict_diagnostics": {}})], ds)["configurations"][0]["borrowing"]["conflict_diagnostics"]

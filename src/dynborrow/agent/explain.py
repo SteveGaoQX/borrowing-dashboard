@@ -52,7 +52,15 @@ def _intercept_prior(cd: dict, endpoint: str) -> dict:
     bp = cd.get("beta_prior")
     if endpoint != "continuous" or not isinstance(bp, dict):
         return {}
-    out = {f"intercept_prior_{k}": round_outcome(bp[k]) for k in ("mean", "sd") if isinstance(bp.get(k), (int, float)) and not isinstance(bp[k], bool)}
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
+    out = {}
+    if num(bp.get("sd")):
+        out["intercept_prior_sd"] = round_outcome(bp["sd"])
+    if num(bp.get("mean")):
+        # rounded like the other outcome facts, but never coarser than the prior's own sd needs (_outcome_decimals)
+        m, d = float(bp["mean"]), _outcome_decimals(abs(float(bp["mean"])), bp.get("sd") if num(bp.get("sd")) and bp["sd"] > 0 else None)
+        r = round_outcome(m)
+        out["intercept_prior_mean"] = round(m, d + 1) if d is not None and abs(r - m) > 10 ** -(d + 1) else r
     centre = {"historical_mean": "the patient-weighted mean of all historical patients", "number": "set by the analyst"}.get(bp.get("mean_source"))
     if centre:
         out["intercept_prior_centre"] = centre
