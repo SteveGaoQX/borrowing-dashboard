@@ -40,6 +40,9 @@ run_configuration <- function(envelope, dataset) {
       if (!v$ok) stop(paste(v$errors, collapse = "; "))
       # dataset-level warnings belong to the dataset view; keep only engine warnings on the result
       params <- cfg$params %||% list()
+      # PSCL 1.2 cuts strata on all current participants; a saved PSCL 1.0 / 1.1 analysis would silently get other numbers
+      if (identical(cfg$method_id, "PSCL") && (envelope$method_version %||% "") %in% c("1.0", "1.1"))
+        stop(sprintf("this PSCL %s analysis was made with strata on current controls only; PSCL 1.2 cuts them on all current participants and gives different numbers. Rerun it as a new analysis, or reproduce it at commit 55b753b", envelope$method_version), call. = FALSE)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)

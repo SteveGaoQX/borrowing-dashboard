@@ -13,7 +13,7 @@ pscl_env <- function(A, n_strata = 5, rules = list()) {
   list(config = list(config_id = "pscl", method_id = "PSCL", role = "primary", label = "PSCL",
                      params = list(total_borrow = A, n_strata = n_strata, stderr_method = "jk")),
        estimand = example_estimand(), execution = example_execution(seed = 7), decision_rules = rules,
-       data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.0")
+       data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.2")
 }
 
 # write a modified copy of an example dataset (records and/or aggregate counts) to a temp dir
@@ -112,6 +112,11 @@ test_that("a stratum with too few current controls is refused with a clear messa
   r <- run_configuration(pscl_env(0, n_strata = 7), pscl_dataset("balanced"))
   expect_equal(r$status, "failed")
   expect_match(r$error, "too few current controls.*Use fewer strata")
+  # a saved PSCL 1.1 analysis is not silently rerun with the new strata
+  env <- pscl_env(40); env$method_version <- "1.1"
+  r11 <- run_configuration(env, pscl_dataset("balanced"))
+  expect_equal(r11$status, "failed")
+  expect_match(r11$error, "PSCL 1.1 analysis .*commit 55b753b")
 })
 
 test_that("borrowing more lowers the control-rate SE when sources agree", {

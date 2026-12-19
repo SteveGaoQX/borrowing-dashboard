@@ -28,7 +28,7 @@ engine_pscl_psrwe <- function(dataset, params, estimand, execution, rules = list
   set.seed(execution$seed)
   ps_obj <- psrwe::psrwe_est(af$frame, v_covs = af$covariates, v_grp = "grp", cur_grp_level = 1, v_arm = "arm",
                              ctl_arm_level = "control", ps_method = "logistic", nstrata = S, trim_ab = "both", stra_ctl_only = FALSE)
-  pscl_check_strata(ps_obj, S)
+  pscl_check_strata(ps_obj, S, continuous = cont)
   bor <- psrwe::psrwe_borrow(ps_obj, total_borrow = A, method = alloc)
   fit <- psrwe::psrwe_compl(bor, v_outcome = "y", outcome_type = if (cont) "continuous" else "binary", stderr_method = se_m)
   fit <- psrwe::psrwe_ci(fit, method_ci = "wald", conf_int = level)
@@ -66,18 +66,20 @@ engine_pscl_psrwe <- function(dataset, params, estimand, execution, rules = list
        engine = engine_meta("psrwe", "psrwe", "psrwe_est -> psrwe_borrow -> psrwe_compl -> psrwe_ci(wald)"))
 }
 
-# Strata are cut on all current participants, but psrwe computes a stratum's overlap from its current controls (a
-# kernel density, which needs at least 2 of them) whenever the stratum has at least min_n0 external controls, and a
-# stratum without current controls has no control estimate. Stop with a clear message instead of inside psrwe.
+# Strata are cut on all current participants, so a stratum can hold very few current controls. psrwe computes a
+# stratum's overlap from its current controls (a kernel density, which needs at least 2) whenever the stratum has at
+# least min_n0 external controls; a continuous outcome needs 2 for the sample SD; a stratum without current controls
+# has no control estimate. Stop with a clear message instead of inside psrwe or with an undefined SE.
 # Shared with exec/simulate_pscl.R so that simulated replicates fail exactly when the engine would.
-pscl_check_strata <- function(ps_obj, S, min_n0 = PSCL_THRESHOLDS$min_external_per_stratum) {
+pscl_check_strata <- function(ps_obj, S, continuous = FALSE, min_n0 = PSCL_THRESHOLDS$min_external_per_stratum) {
   d <- ps_obj$data; st <- as.integer(d[["_strata_"]])
   n_cc <- tabulate(st[d[["_grp_"]] == 1 & d[["_arm_"]] == 0], S)
   n_ex <- tabulate(st[d[["_grp_"]] == 0], S)
-  bad <- which(n_cc == 0 | (n_cc == 1 & n_ex >= min_n0))
+  bad <- which(n_cc == 0 | (n_cc == 1 & (continuous | n_ex >= min_n0)))
   if (length(bad))
-    stop(sprintf("PSCL: stratum %s has too few current controls (%s; at least 1, and at least 2 when the stratum has %d or more external controls). Use fewer strata (n_strata = %d now)",
-                 paste(bad, collapse = ", "), paste(n_cc[bad], collapse = ", "), min_n0, S))
+    stop(sprintf("PSCL: stratum %s has too few current controls (%s; at least %s). Use fewer strata (n_strata = %d now)",
+                 paste(bad, collapse = ", "), paste(n_cc[bad], collapse = ", "),
+                 if (continuous) "2 for a continuous outcome" else sprintf("1, and 2 when the stratum has %d or more external controls", min_n0), S))
   invisible(TRUE)
 }
 

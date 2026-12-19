@@ -32,7 +32,7 @@ label_env <- function(method_id, params, cont) {
   list(config = list(config_id = tolower(method_id), method_id = method_id, role = "primary", label = method_id, params = params),
        estimand = if (cont) cont_estimand() else example_estimand(), execution = example_execution(seed = 7),
        decision_rules = list(list(name = "sup", quantity = q, direction = "greater", threshold = 0, probability = 0.975)),
-       data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.0")
+       data_hash = "sha256:test", config_hash = "sha256:test", method_version = "test")
 }
 binary_and_continuous <- c("synthetic_pscl_imbalanced_v1", "synthetic_pscl_continuous_imbalanced_v1")
 

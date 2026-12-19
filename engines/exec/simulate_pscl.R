@@ -87,6 +87,7 @@ for (r in results) cat(sprintf("  %-12s RD bias %+.4f rmse %.4f cover %.3f rejec
                                r$rd$coverage, r$rd$rejection_rate, r$p_control$bias,
                                if (!is.null(r$mean_borrowed)) sprintf(" | borrowed %.1f trimmed %.0f%% SE/SD %.2f", r$mean_borrowed, 100 * r$mean_trimmed_frac, r$mean_se_rd / r$rd$sd_estimate) else ""))
 out <- list(cell = spec, reps = R, results = results,
+            estimator = list(method_id = "PSCL", version = "1.2", strata = "quantiles of the PS of all current participants (stra_ctl_only = FALSE)"),
             provenance = list(r_version = R.version.string, package_versions = package_versions(), timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
                               seconds = as.numeric(difftime(Sys.time(), t0, units = "secs"))))
 jsonlite::write_json(out, out_path, auto_unbox = TRUE, digits = NA, null = "null", pretty = TRUE)
