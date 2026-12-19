@@ -1,8 +1,45 @@
+# A8 Elastic prior — hyperparameter guide (as specified in Jiang, Nie & Yuan 2023; the settings of the scripts in `code/` are at the end)
+
+**DRAFT — not yet reviewed** (round-1 agent, 2026-10-19)
+
+| hyperparameter | meaning | paper's value | how the paper chooses it | when to change |
+|---|---|---|---|---|
+| δ | clinically significant difference between θ_c and θ_h; defines the incongruent scenarios of the calibration | binary 0.24; normal 1 (σ = 1); survival exp(1) on the HR scale; elastic MAP 1 | elicited from subject-matter experts (§2.1.2 step 1); must be large enough for T to separate it from 0 at the given n | larger δ → more borrowing and more type I inflation |
+| elastic function form | logistic g(T) = 1/(1 + exp(a + b log T)); generalized logistic with exponent c on log T; step g = 1{T ≤ T_q0} | EP1 = logistic, EP2 = step | step "recommended for practical use" (§2.1.2) | logistic for smoother borrowing |
+| a, b (logistic) | location and slope of g on log T; b > 0 | per scenario (not reported) | closed form from eq. (3) given T_q0, T_q1, C1, C2 | recompute whenever n_c, n_h or D_h change |
+| c (generalized logistic) | rate of change from borrowing to no borrowing | not used in the simulations | — | optional |
+| C1, C2 | target g at T_q0 and T_q1 | 0.99, 0.01 ("e.g.") | fixed constants close to 1 and 0 | rarely |
+| q0, q1 | percentiles of T under congruence (q0) and incongruence (q1) defining the borrowing / no-borrowing regions | chosen by grid search | maximize utility U over {0.3, …, 0.9}² step 0.1 (SI Appendix A); step function: q0 only | — |
+| w1, w2, η | utility U = ρ − w1·ψ − w2·(ψ − η)·1{ψ > η} | 1, 2, 0.1 | stated in §2.1.2 / §3.1 | w2 = ∞ caps type I error at η; customize to the application |
+| R | number of simulated current-control datasets per calibration scenario | not stated | — | ≥ 10,000 recommended (choose so percentiles are stable) |
+| congruence statistic T | scaled chi-square (binary), scaled abs(t) (normal), scaled log-rank (survival); each multiplied by max(n_c, n_h)^(−1/4) | as listed | needed for consistency (Theorem 1) | any statistic that → 0 under congruence and → ∞ otherwise |
+| π0 | vague initial prior | binary Beta(α0, β0), "e.g. α0 = β0 = 0.1"; normal flat; survival Ga(0.1, 0.1) per interval | small values | sensitivity |
+| PWE cutpoints | survival intervals | J = 3, cutpoints 16 and 28 (SI Appendix I) | not discussed | revisit the cutpoint convention after reproducing SI Table 1 |
+| probability cutoff C | reject H0 if P(θ_t − θ_c > 0 \| data) > C | calibrated per method | 5% type I error under the null congruent scenario, 10,000 simulated trials | — |
+| treatment-arm prior | vague, no borrowing | NP | — | — |
+
+## Settings in the scripts (`code/`, reviewed 2026-11-10)
+
+C1 = 0.99 and C2 = 0.01 everywhere; R = 50,000 calibration simulations; c = 1. The quantiles are the ones fixed in the
+source code for the paper's designs; the grid search over (q0, q1) is not part of the scripts, so a new design needs new ones.
+
+| script | delta | logistic: q0 (congruent), q1 (incongruent) | step: quantile of T under congruence | efficacy cutoff |
+|---|---|---|---|---|
+| `binary_calibrated.R` | 0.24 | 0.90, 0.10 | 0.91 | calibrated on 10,000 null trials: 0.9420 (EP1), 0.9443 (EP2) |
+| `normal_optimized.R` | 1 | 0.95, 0.02 | 0.987 | the source's 0.918 |
+| `normal_covariate_optimized.R` | 1, 0.2, 1.5 (outcome, binary covariate, continuous covariate) | 0.999, 0.001 | 0.999 | calibrated: 0.9189 (both); the source's 0.912 with `use_calibrated_cutoff <- FALSE` |
+| `multiple_optimized.R` | 1 | 0.995, 0.03 | 0.99 | calibrated: 0.9180 (EMAP1), 0.9233 (EMAP2) |
+| `survival_optimized.R` | hazard ratio exp(1) | 0.99, 0.05 | 0.995 | calibrated: 0.9708 (both); the source's was 0.922 |
+
+`smoke_test.R` still records `not_run` (it predates the code).
+
+---
+
 # A8 Elastic prior — hyperparameter review
 
-**Working draft (2026-12-10--12-12) — recommendations are provisional for discussion.**
+**Working draft (2026-12-10--12-12, 12-17) —  the recommendations are provisional for discussion.**
 
-The roles of these hyper params follow the review request: (a) it controls maximum available borrowing, (b) it controls withdrawal of borrowing under conflict. 
+The roles of these hyper params follow the review request: (a) it controls maximum available borrowing, (b) it controls withdrawal of borrowing under conflict.
 Here I wrote modeling and decision choices separately. Authors' choices and our recommendations are kept apart.
 
 ## δ: review note
@@ -21,10 +58,10 @@ clinically meaningful discrepancy under which borrowing is inappropriate. We can
   are design specific, and they do not establish a universal value or tuning range.
 - **Our provisional recommendation:** use the authors' choices as reference
   settings for their respective designs. For a new application, prespecify δ
-  clinically and assess plausible alternatives; recalibrate when δ changes.
+  clinically and assess possible alternatives; should recalibrate when δ changes.
 
-**Code notation:** In the authors' code, δ is called `gamma` for binary, 
-normal and covariate calibration,and `hr` for survival. 
+**Code notation:** In the authors' code, δ is called `gamma` for binary,
+normal and covariate calibration,and `hr` for survival.
 [Elastic MAP](code/multiple_optimized.R) uses `gamma*sig`,
 so its `gamma` is an SD multiplier; single-history normal `gamma` is in outcome units.
 
@@ -35,7 +72,7 @@ so its `gamma` is an SD multiplier; single-history normal `gamma` is in outcome 
   operating characteristics and recommends the simpler step function for practical
   use (§2.1.1–2.1.2, pp. 51–54, equations 2/5).
 - **Our provisional recommendation:** use step as the primary reference; treat
-  logistic as a separately declared variant rather than an extra continuous tuner.
+  logistic as a separately declared variant rather than an extra continuous reference.
 
 ## Shape parameter c
 
@@ -63,11 +100,11 @@ so its `gamma` is an SD multiplier; single-history normal `gamma` is in outcome 
   step uses q0 alone. The supplied code uses the endpoint-specific values below,
   with paper q0/q1 named `q1`/`q2` in the functions.
 - **Evidence limit:** several supplied settings fall outside that Appendix A
-  grid; the scripts supply chosen values, but without a utility-search implementation(which is what the paper said how we should actually choose those values for q0 and q1. I am a bit lost here and my suggestions might be wrong).
+  grid; the scripts supply chosen values, but without a utility-search implementation(which is what the paper said how we should actually choose those values for q0 and q1.).
   Their selection history is therefore not established by this code.
 - **Our provisional recommendation:** these should be studio's main tuning candidate:
   q0 alone for step, or q0/q1 jointly for logistic. Use the paper grid and reported
-  code values(such as type1 error and power) as reference to pick the best performing candidates. 
+  code values(such as type1 error and power) as reference to pick the best performing candidates.
 
 
 ## Anchor weights C1 and C2
@@ -101,7 +138,7 @@ so its `gamma` is an SD multiplier; single-history normal `gamma` is in outcome 
 - **Elastic MAP:** `T=-log(two-sided posterior predictive p)`, without that
   scaling; the paper distinguishes this from its consistency-preserving
   alternative (§2.3, pp. 55–56; [MAP code](code/multiple_optimized.R)).
-- **Our provisional recommendation:** fix the statistic and scaling within
+- **Our provisional recommendation:** probably fix the statistic and scaling within
   each declared variant; recalibrate if they change.
 
 ## Priors constructing the elastic MAP prior
@@ -115,8 +152,7 @@ so its `gamma` is an SD multiplier; single-history normal `gamma` is in outcome 
   ([JAGS model](code/multiple_optimized.R), `model`).
 - **Our provisional recommendation:** keep these as reference priors for the
   authors' data scale, with sensitivity assessment for a new scale/design.
-  No prior-sensitivity sweep is supplied. JAGS `sig` is a precision; the
-  same name outside JAGS is also used for the sampling SD.
+  I didnt find any prior sensitivity checks from code or paper. Note JAGS `sig` is a precision;the same name outside JAGS is also used for the sampling SD.
 
 ## Other fixed modeling and decision settings
 
@@ -126,20 +162,19 @@ so its `gamma` is an SD multiplier; single-history normal `gamma` is in outcome 
   shape `lambda_hat²/100` and rate `lambda_hat/100`. Record this difference
   and retain the chosen implementation's priors as fixed modeling settings.
 - **Survival intervals:** three PWE intervals, with cuts 16 and 28
-  (Supplement I, p. 11). Retain for the paper reference; prespecify the
-  interval model for a new study rather than adding a power-driven cutpoint search.
+  (Supplement I, p. 11).
 - **Decision cutoff C:** calibrate to the declared error criterion for each
-  design; the paper targets 5% at the congruent null (§3.1, p. 56;
-  Supplement A/I). It is a decision setting, not a borrowing parameter.
-  Supplied and repository-recorded numerical cutoffs are separated below.
+  design, which the paper targets at 5% at the congruent null (§3.1, p. 56;
+  Supplement A/I). We have Supplied and our own calibrated
+  numerical cutoffs separated below.
 - **Numerical approximations:** hold fixed after accuracy checks; simulation
-  effort and sampler settings are excluded from the substantive tuning set.
+  effort and sampler settings are excluded from the tuning set.
 
 ## Supplied author-code choices versus repository settings
 
 The quantile choices below are from authors' `SimulationCode` scripts.(their code is in large incomplete in terms of reflecting the modeling procedure of what they wrote in the paper, for example, the utility-search driver described in Appendix A) The
-repository [adaptations](code/SOURCE.md) retain these inputs, while several
-efficacy cutoffs were recalibrated. The recorded repository values are not new
+repository [adaptations](code/SOURCE.md) retain these inputs, but several
+efficacy cutoffs were recalibrated by me. The recorded repository values are not new
 results from this review.
 
 | Repository script | δ input | Logistic q0, q1 | Step q0 | Supplied author C: logistic / step | Recorded repository C: logistic / step |
@@ -156,11 +191,7 @@ variants are described in [SOURCE.md](code/SOURCE.md).
 
 ## Provisional minimal tuning set
 
-For Studio, tune **q0 only for step**, or **q0/q1 jointly for logistic**, deriving
-a,b for each candidate; prespecify δ clinically, fix c=1 and C1/C2=0.99/0.01,
-and keep the statistic, reference priors, interval model and comparison objective
-declared and fixed. This is a proposed tuning strategy; its performance under
-Studio's drift-window budget has not been established by this documentation review.
+For Studio, I think we should focus first on tune **q0 only for step**, or **q0/q1 jointly for logistic**, deriving a,b for each candidate; prespecify δ clinically(not through the model), fix c=1 and C1/C2=0.99/0.01,and keep the statistic, reference priors, interval model and comparison objective declared and fixed.
 
 ## References
 
