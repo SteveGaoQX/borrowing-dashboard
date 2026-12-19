@@ -57,7 +57,19 @@ for (cl in seen) stopifnot(identical(cl$prob_A, 2 / 3), length(cl$w) == n_t + n_
 e1 <- tryCatch(srec_bc_boot(rt, ec, B = 3, fit_fun = stub, selective = FALSE), error = function(e) conditionMessage(e))
 e2 <- tryCatch(srec_bc_boot(rt, ec, B = 3, fit_fun = stub, weights = rep(1, n_t + n_c)), error = function(e) conditionMessage(e))
 e3 <- tryCatch(srec_bc_boot(rt, ec, B = 3, fit_fun = stub, foo = rnorm(n_e)), error = function(e) conditionMessage(e))
-stopifnot(grepl("selective", e1), grepl("per patient", e2), grepl("per patient", e3))
+e4 <- tryCatch(srec_bc_boot(rt, ec, B = 3, fit_fun = stub, subset = 1:5), error = function(e) conditionMessage(e))
+stopifnot(grepl("selective", e1), grepl("weights.*not supported", e2), grepl("per patient", e3), grepl("subset", e4))
+## a failed selective = FALSE refit leaves only ACW as NA
+stub_fail <- function(data_rt, data_ec, method, selective = TRUE, ...) {
+  if (!selective) stop("refit failed")
+  list(est = list(AIPW = 1, ACW = list(), ACW.lasso = 1), subset.idx = integer(0))
+}
+f <- srec_bc_fit(rt, ec, srec_fun = stub_fail)
+stopifnot(is.na(f$est[["ACW"]]), f$est[["AIPW"]] == 1, f$est[["ACW.lasso"]] == 1, f$est[["ACW.final"]] == 1)
+## a non-glm method warns
+w <- NULL; withCallingHandlers(srec_bc_boot(rt, ec, B = 3, method = "gbm", fit_fun = stub),
+                               warning = function(x) { w <<- conditionMessage(x); invokeRestart("muffleWarning") })
+stopifnot(!is.null(w), grepl("deterministic", w))
 cat("part 1 (stub): ok\n")
 
 ## ---- part 2: real srEC() ------------------------------------------------------------------------

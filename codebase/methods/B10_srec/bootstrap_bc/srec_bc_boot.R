@@ -15,6 +15,10 @@
 ## resampling scheme is taken from it. A binary outcome is passed to srEC() as 0/1 numeric, so with method = "glm"
 ## the outcome models are linear probability models and the estimand is the risk difference.
 ##
+## Full-borrowing ACW when no external control is kept: srEC 2.0 returns none, so it is fetched with a second
+## srEC(selective = FALSE) fit. That refit gives the same ACW as the first fit only for a deterministic `method`
+## (the default "glm"); with a random one (e.g. "gbm", "rf") it may differ, and srec_bc_boot() warns.
+##
 ## Usage:
 ##   source("codebase/methods/B10_srec/bootstrap_bc/srec_bc_boot.R")
 ##   r <- srec_bc_boot(data_rt = list(X = cbind(1, X_rt), A = A_rt, Y = Y_rt),
@@ -43,8 +47,9 @@ srec_bc_fit <- function(data_rt, data_ec, method = "glm", ..., srec_fun = Select
   ec <- list(list(X = data_ec$X, A = 0, Y = data_ec$Y))
   r <- srec_bc_parse(srec_fun(data_rt = data_rt, data_ec = ec, method = method, selective = TRUE, ...))
   if (is.na(r$est[["ACW"]])) {
-    full <- srec_fun(data_rt = data_rt, data_ec = ec, method = method, selective = FALSE, ...)
-    v <- unname(as.numeric(unlist(full$est$ACW)))
+    full <- tryCatch(srec_fun(data_rt = data_rt, data_ec = ec, method = method, selective = FALSE, ...),
+                     error = function(e) NULL)          # a failed refit leaves only ACW as NA
+    v <- if (is.null(full)) numeric(0) else unname(as.numeric(unlist(full$est$ACW)))
     if (length(v) >= 1L && is.finite(v[1])) r$est[["ACW"]] <- v[1]
   }
   r
@@ -68,13 +73,17 @@ srec_bc_check_dots <- function(dots, n_rt, n_e) {
   if ("selective" %in% names(dots))
     stop("srec_bc_boot() always fits the selective estimator; do not pass 'selective' (with selective = FALSE ",
          "srEC() returns no subset.idx and every fit would look as if no external control were kept)")
+  if ("subset" %in% names(dots))
+    stop("argument 'subset' is not supported: it picks trial rows by position, which no longer match after resampling")
+  if ("weights" %in% names(dots))
+    stop("argument 'weights' is not supported by this wrapper")
   sizes <- c(n_rt, n_e, n_rt + n_e)
   for (k in seq_along(dots)) {
     v <- dots[[k]]; nm <- if (is.null(names(dots))) "" else names(dots)[k]
     len <- if (is.matrix(v) || is.data.frame(v)) nrow(v) else if (is.atomic(v)) length(v) else NA_integer_
-    if (identical(nm, "weights") || (!is.na(len) && len > 1L && len %in% sizes))
+    if (!is.na(len) && len > 1L && len %in% sizes)
       stop("argument '", nm, "' in ... looks like one value per patient (length ", len, "); it cannot follow the ",
-           "bootstrap rows. Put per-patient values in data_rt instead, or leave them out.")
+           "bootstrap rows and is not supported by this wrapper")
   }
   invisible(TRUE)
 }
@@ -87,6 +96,9 @@ srec_bc_boot <- function(data_rt, data_ec, B = 100L, seed = NULL, method = "glm"
   idx_t <- which(data_rt$A == 1); idx_c <- which(data_rt$A == 0); n_e <- length(data_ec$Y)
   stopifnot(length(idx_t) > 0, length(idx_c) > 0, n_e > 0)
   srec_bc_check_dots(list(...), length(data_rt$Y), n_e)
+  if (!identical(method, "glm"))
+    warning("method = '", method, "': when no external control is kept, the full-borrowing ACW is refitted with ",
+            "selective = FALSE; this matches the first fit only for a deterministic method such as the default 'glm'")
 
   ## All resampling indices are drawn before any fit, so a set.seed() inside a fit (or caret's seeds) cannot make
   ## the resamples repeat.
