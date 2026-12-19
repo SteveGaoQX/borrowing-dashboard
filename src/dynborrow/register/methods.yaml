@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-11-30"
+updated: "2026-12-18"
 changelog:
+  - "2026-12-18: RMAP 1.2 -> 1.3: the binary tau_prior default is HalfNormal(1) (was 0.5), as in Schmidli et al. (2014) and the RBesT binary vignette; the parameter guide marks tau_prior as the most important setting and gives how much each scale borrows from existing runs. Plans that state tau_prior are unchanged; the planning prompt (planning-v0.13) and the code starting draft (plans.py) use 1"
   - "2026-12-18: PSCL 1.1 -> 1.2: strata and trimming on the PS of all current participants (psrwe stra_ctl_only = FALSE, as in Chen et al. 2020; the overlap r_s is still from controls only, fixed by psrwe); allocation inverse_distance removed (only distance). Results and replays of earlier PSCL records (1.0, 1.1) were made with control-only strata and are not reproduced by 1.2; the OC and calibration evidence below predates the change (Steve's decisions on the PSCL method card, 2026-12-18)"
   - "2026-11-30: A3a EB_PP continuous closed-form engine, one history, known SEs and flat control initial prior; 81-point evidence in codebase/methods/A3a_eb_pp/runs/continuous_closed_form. Global status remains validation_pending for maintainer review."
   - "2026-11-29: names and descriptions only; no schema, default or version change (Steve's decisions after the method-name check, stat_ai/borrowing_review/method_names_2026-11-29). BHM_EXNEX is now the EXNEX prior, in which each historical study may also be non-exchangeable; the plain hierarchical model (every control arm exchangeable) gives the same inference as the MAP prior (MAP-MAC equivalence, Schmidli et al. 2014), so it is RMAP with robust weight 0 and is not listed separately, and RMAP's model text says so. PS_COMMENSURATE is now the propensity-score-weighted commensurate prior, and the new entry PS_COMMENSURATE_MATCHED (implementation_needed, review row B6) the propensity-score-matched one: the two routes are different models (codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md, decision 2) and are named separately"
@@ -241,7 +242,7 @@ methods:
     name: Meta-analytic-predictive (MAP) prior, optionally robustified
     family: hierarchical
     review_row: A5
-    version: "1.2"
+    version: "1.3"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -261,7 +262,7 @@ methods:
     weight_definition: rmap_prespecified_informative_weight (1 - w_robust, fixed before data) and rmap_posterior_informative_weight (updated mixture weight after current data); these are different quantities and are reported separately
     ess_definition: elir (default), moment, morita — all three reported, never averaged; continuous in patients with SD sigma_h (RBesT's reference scale of the MAP fit); the cross-method comparison block uses the current-control sd
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
-      tau_prior: "Prior on the between-study SD tau (HalfNormal scale; logit scale for a binary endpoint, outcome units for a continuous one). A larger scale allows more heterogeneity between the historical studies, so the MAP prior is wider and borrows less."
+      tau_prior: "The most important setting of this method. Prior on the between-study SD tau (HalfNormal scale; logit scale for a binary endpoint, outcome units for a continuous one). A larger scale allows more heterogeneity between the historical studies, so the MAP prior is wider and borrows less; with few historical studies the data hardly inform tau and this prior sets the borrowing. Binary default HalfNormal(1), as in Schmidli et al. (2014) and the RBesT binary vignette, which suggests it for control rates between about 20% and 80%. How much it borrows: one historical study of 300 patients gave a MAP prior worth about 27 patients under HalfNormal(0.5) and 11 under HalfNormal(1); three agreeing studies of 100 about 59 to 71 against 51 to 63 (2026-11-30 binary simulations, two data sets each); on synthetic_concordant_v1 HalfNormal(0.25), (0.5) and (1) borrow 27%, 20% and 17% of full pooling (docs/design/PARAMETER_GUIDE.md). With fewer than four historical studies, show the results under more than one tau prior (Schmidli et al. 2014)."
       robust_weight: "Weight of the vague component mixed into the MAP prior: 0 = plain MAP. A larger weight protects more against prior-data conflict and borrows less."
       robust_mean: "Centre of the vague component (fixed at 0.5 for a binary endpoint; free for a continuous one, default the MAP prior mean). It matters only when the current data conflict with the history."
       robust_n: "Information of the vague component in patients (continuous endpoint); 1 = unit information. A larger value makes the vague component itself informative."
@@ -273,7 +274,7 @@ methods:
       type: object
       additionalProperties: false
       properties:
-        tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, default: {dist: HalfNormal, scale: 0.5}}
+        tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, default: {dist: HalfNormal, scale: 1}}
         robust_weight: {type: number, minimum: 0, maximum: 1, default: 0.2, description: "weight of the vague component; 0 = plain MAP"}
         robust_mean: {type: number, const: 0.5, default: 0.5, description: "centre m of the vague (robust) component, built by RBesT robustify(): Beta(2m, 2(1-m)). Fixed at 0.5 for the binary endpoint, which gives the uniform Beta(1, 1): every other centre gives a Beta parameter below 1, where the ELIR ESS that every result reports is undefined (Steve, 2026-10-25). The continuous endpoint has its own, free robust_mean (params_schema_by_endpoint.continuous). Unused when robust_weight = 0"}
         beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "SD of the normal prior N(0, sd^2) on the MAP intercept mu, the mean control rate on the logit scale (RBesT gMAP beta.prior); 2 is the RBesT default for binary data, about one patient's information at p = 0.5; matters with few historical studies or rare events"}

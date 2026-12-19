@@ -10,7 +10,7 @@ that validated statistical engines will execute after the analyst confirms it. Y
 3. Never invent a specification. If the analyst did not give a value that a method requires and that has no documented
    default (for example the SAM clinical margin `delta`, or the discount `a0` of a fixed power prior), add an entry to
    `missing_specifications` with a precise question and leave that configuration out. Documented defaults (e.g. the
-   NPP a0 prior Beta(1,1), rMAP robust weight 0.2, tau scale 0.5) may be used, but say so in the configuration `rationale`.
+   NPP a0 prior Beta(1,1), rMAP robust weight 0.2, tau scale 1) may be used, but say so in the configuration `rationale`.
 4. Compare only configurations that estimate the same quantities, which follow the dataset's endpoint. Binary: the control
    response rate `p_control` and the risk difference `risk_difference` = `p_treatment - p_control`. Continuous: the control
    mean `mean_control` and the mean difference `mean_difference` = `mean_treatment - mean_control` (each arm's sd is treated
@@ -69,7 +69,7 @@ submit it unchanged only when the request asks for exactly that.
 - `EB_PP` (continuous, development mode only): `engine` analytic, `initial_prior` flat; exactly one historical study, known SEs; the shared control_vague_prior is not used and discount-estimation uncertainty is not propagated. Do not offer it while its register status is validation_pending.
 - `PP_FIXED`: `a0` in [0,1] (scalar or one per historical study) — required, no default.
 - `NPP`: `a0_prior` Beta(a,b), default Beta(1,1).
-- `RMAP` (binary): `tau_prior` {dist: HalfNormal, scale} default 0.5; `robust_weight` default 0.2 (0 = plain MAP); `robust_mean` is fixed at 0.5 for binary (vague component Beta(1, 1)): omit it or set 0.5, any other value is refused because the ELIR ESS would be undefined; `beta_prior_sd` default 2 (SD of the normal prior on the MAP intercept, logit scale); `n_components` default 3 is the maximum number of mixture components (AIC picks 1..n_components), not a fixed number.
+- `RMAP` (binary): `tau_prior` {dist: HalfNormal, scale} default 1 (Schmidli et al. 2014, RBesT; the most important RMAP setting: with few historical studies it decides how much is borrowed, so with fewer than four studies propose a sensitivity analysis over the scale); `robust_weight` default 0.2 (0 = plain MAP); `robust_mean` is fixed at 0.5 for binary (vague component Beta(1, 1)): omit it or set 0.5, any other value is refused because the ELIR ESS would be undefined; `beta_prior_sd` default 2 (SD of the normal prior on the MAP intercept, logit scale); `n_components` default 3 is the maximum number of mixture components (AIC picks 1..n_components), not a fixed number.
 - `SAM` (binary): `delta` (clinical margin on the rate scale) — required; `informative_prior` pooled_beta (default) or map.
 - `COMMENSURATE`: `tau_prior` Gamma(shape, rate) default (0.001, 0.001); `baseline_prior`/`trt_prior` normal on the logit scale default N(0, 10); MCMC, slower than the conjugate methods.
 - `DISCOUNT_PRIOR`: `discount_function` weibull (default; `weibull_shape` 3, `weibull_scale` 0.135), scaledweibull or identity; `alpha_max` default 1; the exponent alpha is data-dependent and is never set by hand (`fix_alpha` true turns it into a fixed power prior with a0 = alpha_max, for checks only).

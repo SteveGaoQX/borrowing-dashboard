@@ -182,7 +182,7 @@ if len(DESIGNS) > ORIGINAL_LAYOUT_DESIGNS + EXT_LAYOUT_DESIGNS:
 # ---- methods -------------------------------------------------------------------------------------------------------
 R2_THRESHOLDS = (0.99, 0.985, 0.98, 0.975) + tuple(round(0.97 - 0.005 * i, 3) for i in range(19))   # 0.99 .. 0.88
 COMMENSURATE_MCMC = {"chains": 2, "iter": 1500, "warmup": 500, "adapt_delta": 0.95}                   # grid_v1's settings
-RMAP_TAU = {"dist": "HalfNormal", "scale": 0.5}                                                         # the engine's default, written out
+RMAP_TAU = {"dist": "HalfNormal", "scale": 0.5}                                                         # the engine default until RMAP 1.3; kept so stored runs stay comparable
 # the zero-borrowing limit of each ladder: a configuration of the method's own analysis that borrows nothing. SAM (weight
 # 0: the vague Beta(1, 1) component alone) and NPP (a0 = 0: the Beta(1, 1) initial prior alone) reduce exactly to the
 # no-borrowing analysis, which their parameters can approach but not reach (prior odds > 0, Beta(1, b) with b finite), so

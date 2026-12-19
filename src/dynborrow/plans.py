@@ -35,7 +35,7 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
              "rationale": "Fixed discount chosen before seeing the current data."},
             {"config_id": "npp", "method_id": "NPP", "role": "comparator", "params": {"a0_prior": {"dist": "beta", "a": 1, "b": 1}}, "label": "Normalized power prior",
              "rationale": "Random discount, uniform prior on a0; adapts to prior-data conflict."},
-            {"config_id": "rmap", "method_id": "RMAP", "role": "comparator", "params": {"tau_prior": {"dist": "HalfNormal", "scale": 0.5}, "robust_weight": robust_weight},
+            {"config_id": "rmap", "method_id": "RMAP", "role": "comparator", "params": {"tau_prior": {"dist": "HalfNormal", "scale": 1}, "robust_weight": robust_weight},
              "label": f"Robust MAP (w_robust = {robust_weight})", "rationale": "Meta-analytic-predictive prior with a prespecified vague component."},
             {"config_id": "sam", "method_id": "SAM", "role": "comparator", "params": {"delta": clinical_margin, "informative_prior": "pooled_beta"},
              "label": f"SAM prior (delta = {clinical_margin})", "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin."},
