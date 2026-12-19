@@ -31,6 +31,7 @@ fit_pscl <- function(d) {
   fr <- data.frame(grp = as.integer(d$source == "current"), arm = d$arm, y = d$outcome, d[covs])
   ps <- psrwe_est(fr, v_covs = covs, v_grp = "grp", cur_grp_level = 1, v_arm = "arm", ctl_arm_level = "control",
                   ps_method = "logistic", nstrata = S, trim_ab = "both", stra_ctl_only = FALSE)
+  pscl_check_strata(ps, S)          # same refusal as the engine (R/16_engine_pscl.R); counted as a failed replicate
   n_ext <- sum(fr$grp == 0); trimmed <- sum(ps$data[["_grp_"]] == 0 & is.na(ps$data[["_strata_"]]))
   lapply(A_grid, function(A) {
     fit <- psrwe_compl(psrwe_borrow(ps, total_borrow = A, method = alloc), v_outcome = "y", outcome_type = "binary", stderr_method = "jk")
