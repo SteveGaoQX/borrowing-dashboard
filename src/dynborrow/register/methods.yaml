@@ -4,7 +4,7 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-12-18"
+updated: "2026-12-19"
 changelog:
   - "2026-12-19: RMAP 1.5 -> 1.6 (Steve, 2026-12-18: the analyst must choose the centre): on a continuous endpoint beta_prior.mean, the centre of the normal prior on the MAP intercept mu, is required and has no default: \"historical_mean\" (the pooled mean of all historical patients) or a number in outcome units; the run refuses without it, and the result records the resolved centre and where it came from. beta_prior.sd defaults to \"unit_information\" = sigma_h, the unit-information scale of the RBesT normal-endpoint article (was 100 sigma_h, now available as \"wide\"). SAM with informative_prior = map is unchanged"
   - "2026-12-18: PS_SAM 1.1 -> 1.2 (Steve, 2026-12-18: follow the paper and the authors' code): binary informative prior gains the paper's initial Beta(1, 1), Beta(1 + sum w*y, 1 + n* - sum w*y) (Zhao et al. 2025, section 2.2.2; SAMprior's PS_prior.beta has none), so retained external controls that are all responders or all non-responders are no longer refused; continuous vague component defaults to SAMprior's unit-information N(theta_h, s*^2) instead of the plan's control_vague_prior (a weight of 0 is then no longer exactly NO_BORROW); continuous delta is required, the 0.2 x current-control sd default is gone (example plans give the clinical margin). A saved PS_SAM 1.0 / 1.1 analysis is refused on replay (reproduce it at commit 4693aaf). Earlier PS-SAM results and the operating characteristics below were computed before 1.2 and not rerun"
