@@ -2,14 +2,14 @@
 
 DRAFT — not yet reviewed
 
-Chosen implementation: `tan_exp_twostep(d, c_adj, alpha, tau)` in `code/run_M6_TAN.R`. Second candidate:
-`TAN_method(data, c_adj_TAN, rmst_tau, power_eta)` in `code/TAN_method.R`.
+Chosen implementation: `TAN_method(data, c_adj_TAN, rmst_tau, power_eta)` in `code/TAN_method.R` (Cox in both steps).
+The exponential version `tan_exp_twostep()` (`run_M6_TAN.R`) was removed on 2026-12-18 (Steve: Cox only).
 
 | hyperparameter | meaning | default in code | how to choose | when to change |
 |---|---|---|---|---|
-| `c_adj` (`c_adj_TAN`) | decay constant in w = exp(−c·\|β̂_ext\|). Larger c → weight falls faster → less borrowing, lower type I error inflation, lower power when there is no bias | 10 (MDS-1 pin; `C_ADJ_TAN`); no default in `TAN_method` | Pre-specify by simulation of the planned design: grid over c, pick the value meeting the type I error ceiling over a plausible range of residual bias and the power target at no bias (paper §2.2.1, Fig. 3). The paper's design gives c = 8.25 (Web Appendix C). | Whenever sample sizes, event counts, accrual or the plausible bias range change. Never tune on the analysed data. |
+| `c_adj` (`c_adj_TAN`) | decay constant in w = exp(−c·\|β̂_ext\|). Larger c → weight falls faster → less borrowing, lower type I error inflation, lower power when there is no bias | no default in `TAN_method` (the removed MDS-1 script pinned 10) | Pre-specify by simulation of the planned design: grid over c, pick the value meeting the type I error ceiling over a plausible range of residual bias and the power target at no bias (paper §2.2.1, Fig. 3). The paper's design gives c = 8.25 (Web Appendix C). | Whenever sample sizes, event counts, accrual or the plausible bias range change. Never tune on the analysed data. |
 | `alpha` (`1 − power_eta`) | one-sided significance level of the step-2 Wald test; reject if z = β̂_h / se_h < qnorm(alpha) | 0.025 (MDS-1 pin = paper Table 3); `TAN_method` takes `power_eta`, the RWD_survival Rockfish script passes 0.95 (i.e. α = 0.05) | Protocol's α | Only to match a protocol. Check which convention a caller uses (`power_eta = 0.975` ↔ α = 0.025). |
-| model family (steps 1 and 2) | exponential (closed form) in candidate 1, Cox in candidate 2; paper: same family in both steps | exponential | Exponential reproduces the paper's simulations; Cox is more robust to non-constant hazards | Use Cox (or Weibull, not implemented) if the baseline hazard is clearly non-constant; then also re-calibrate c |
+| model family (steps 1 and 2) | Cox in both steps; paper: same family in both steps | Cox | Steve 2026-12-18: Cox only (no constant-hazard assumption) | — |
 | `tau` (`rmst_tau`) | horizon for the secondary RMST difference output (closed form under exponential; `survfit` under Cox) | 24 (MDS-1 pin) | Clinical horizon within follow-up | Must not exceed minimum follow-up if extrapolation is to be avoided |
 | SE type | model-based sqrt(1/D1w + 1/D0w) (candidate 1); `vcov(coxph)` in candidate 2, which is robust/sandwich when weights are non-integer | model-based | Paper does not correct for the estimated w | Only if a study-specific bootstrap is pre-specified; the MDS-1 adapter forbids it for grading |
 | continuity correction | added events/exposure to avoid log(0) | none | none | Do not add the eps = 0.5 used by the RDB_006 harness; with zero events report "undefined" |

@@ -16,7 +16,7 @@ The authors released **no code** (verified: the journal/PMC supplement is `mmc1.
 
 | # | name | kind | version | URL / location | endpoints | snapshot path |
 |---|---|---|---|---|---|---|
-| 1 | `tan_exp_twostep()` in `run_M6_TAN.R` (MDS-1 reference) | in-house | file of 2026-07-24 | `stat_ai/master_dataset/reference/run_M6_TAN.R` | survival (exponential, both steps) | `codebase/methods/B9_tan_two_step/code/run_M6_TAN.R` |
+| 1 | `tan_exp_twostep()` in `run_M6_TAN.R` (MDS-1 reference) | in-house | file of 2026-07-24 | `stat_ai/master_dataset/reference/run_M6_TAN.R` | survival (exponential, both steps) | **removed 2026-12-18** (Steve: Cox only) |
 | 2 | `TAN_method()` in `TAN_method.R` (RWD_survival project) | in-house | file of 2026-04-02 | `stat_ai/tmp/reference/multi_type_data/R/func/TAN_method.R` (= `Codex/RWD_survival/TAN_method.R`; Rockfish copy under `~/research_project/RWD_survival`) | survival (Cox, both steps) | `codebase/methods/B9_tan_two_step/code/TAN_method.R` |
 | 3 | `run_exponential_twostep_simulation.R` (StatsBench RDB_006 agent) | in-house (agent-written) | 2026-07-03 | `stat_ai/workspace 2/RDB_006_…/workspace/outputs/codes/` | survival (exponential) | not saved — known defects (wrong λ0, eps = 0.5 continuity correction, fitted c); not a reference |
 
@@ -24,13 +24,15 @@ Paper URLs checked 2026-10-19 with `curl -sI`: doi.org → 302 to the publisher;
 
 ## Which one we use and why
 
-Candidate 1. The paper says it used an exponential model in both steps for its Section 3 simulations (§2.2.2, "While
-we used an exponential model in steps 1 and 2 in the simulations of Section 3 …"); candidate 1 is exactly that, in
-closed form, and it is the MDS-1 reference whose output an independently written implementation matched bit for bit
-on 22 columns (`stat_ai/master_dataset/README.md`, "End-to-end test with a genuinely independent implementation").
-Candidate 2 (Cox in both steps) is the paper-named alternative and is run alongside in the smoke test for comparison.
-Note: `coxph(..., weights = w)` with non-integer weights returns a **robust** (sandwich) variance by default, so
-candidate 2's SE and test differ from the model-based SE of candidate 1 (adapters/M6_TAN.md).
+Candidate 2, `TAN_method()` (Cox in both steps). Steve decided on 2026-12-18 to keep only the Cox version and remove
+the exponential one ("那肯定用 cox 啊，不用 exponential … 你把 exponential 的给扔了吧"). The exponential model assumes
+the control hazard is constant over time; when it is not and follow-up differs between groups, step 1's log-HR is
+biased and so is the weight. Cox needs no such assumption. `TAN_method()` is also the code Steve's RWD_survival and
+multi_type_data projects use.
+
+Notes: `coxph(..., weights = w)` with non-integer weights returns a **robust** (sandwich) variance by default; the
+code keeps that default (the paper does not say which SE to use). The paper's own simulations use the exponential
+model, so there are no paper numbers for the Cox version to check against.
 
 ## How to run the smoke test
 

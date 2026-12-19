@@ -40,7 +40,7 @@ possible). Output is **frequentist**: estimate, model-based SE, Wald CI, reject 
   estimate; the maximum type I error over the bias range is the quantity to report (paper: 0.097 at c = 8.25).
 - **Working-model misspecification.** The exponential model's estimand is a pseudo-true log-HR: on MDS-1 its
   no-borrowing limit is −0.339 against a conditional log(0.70) = −0.357 and an unadjusted Cox limit of −0.328
-  (master_dataset/README.md and the comments in run_M6_TAN.R). Grade against the right limit.
+  (master_dataset/README.md and the comments in the removed run_M6_TAN.R). Applies to the removed exponential version only.
 - **Cox variant**: `coxph` with non-integer weights silently switches to a robust variance; specify `robust = FALSE` if
   the model-based SE is intended.
 - **Zero events** in either control group makes β̂_ext undefined (the reference returns status "undefined_step1").
