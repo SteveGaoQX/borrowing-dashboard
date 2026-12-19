@@ -34,19 +34,35 @@ map_cache_name <- function(key) paste(deparse(key, control = c("keepNA", "keepIn
 # had a version that fitted the new defaults under a NULL key. The binary fit also records its tau prior, checked here.
 map_legacy_keys <- function(key) {
   s <- key[[3]]
-  old_nc <- identical(as.numeric(s$n_components), 3)
-  tau <- s$tau_prior
-  old_tau <- identical(key[[1]], "binomial") && is.list(tau) && all(names(tau) %in% c("dist", "scale")) &&
-    identical(tau$dist %||% "HalfNormal", "HalfNormal") && identical(as.numeric(tau$scale), 0.5)
-  out <- list()
-  for (nc in unique(c(FALSE, old_nc))) for (tp in unique(c(FALSE, old_tau))) {
-    if (!nc && !tp) next
+  nc_forms <- list(s["n_components"])
+  if (identical(as.numeric(s$n_components), 3)) nc_forms <- c(nc_forms, list(list(n_components = NULL)))
+  # the tau prior as asked, in the spellings an entry may carry (dist written out, before or after scale, or implied), and NULL when it is
+  # exactly the old binary default
+  tau <- s$tau_prior; tau_forms <- list(s["tau_prior"])
+  if (is.list(tau) && all(names(tau) %in% c("dist", "scale")) && identical(tau$dist %||% "HalfNormal", "HalfNormal") && !is.null(tau$scale)) {
+    tau_forms <- c(tau_forms, list(list(tau_prior = list(dist = "HalfNormal", scale = tau$scale))),
+                   list(list(tau_prior = list(scale = tau$scale, dist = "HalfNormal"))), list(list(tau_prior = list(scale = tau$scale))))
+    if (identical(key[[1]], "binomial") && identical(as.numeric(tau$scale), 0.5)) tau_forms <- c(tau_forms, list(list(tau_prior = NULL)))
+  }
+  out <- list(); seen <- map_cache_name(key)
+  for (nc in nc_forms) for (tp in tau_forms) {
     s2 <- s
-    if (nc) s2["n_components"] <- list(NULL)
-    if (tp) s2["tau_prior"] <- list(NULL)
-    k2 <- key; k2[[3]] <- s2; out[[length(out) + 1]] <- k2
+    s2["n_components"] <- list(nc$n_components); s2["tau_prior"] <- list(tp$tau_prior)
+    k2 <- key; k2[[3]] <- s2; nm <- map_cache_name(k2)
+    if (nm %in% seen) next
+    seen <- c(seen, nm); out[[length(out) + 1]] <- k2
   }
   out
+}
+
+# The settings an entry was fitted with: an entry from before RMAP 1.3 / 1.4 stored a default as NULL, which meant
+# n_components 3 and, binary, tau_prior HalfNormal(0.5) (the fitters now fill NULL with the new defaults). A binary
+# fit that recorded its tau prior (`recorded_tau`) is refitted with that one.
+map_settings_as_fitted <- function(endpoint, s, recorded_tau = NULL) {
+  if (is.null(s$n_components)) s["n_components"] <- list(3L)
+  if (identical(endpoint, "binomial") && is.null(s$tau_prior))
+    s["tau_prior"] <- list(if (!is.null(recorded_tau)) recorded_tau else list(dist = "HalfNormal", scale = 0.5))
+  s
 }
 
 map_settings <- function(params, keys) setNames(lapply(keys, function(k) params[[k]]), keys)
