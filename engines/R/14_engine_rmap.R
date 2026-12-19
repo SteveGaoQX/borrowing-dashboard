@@ -55,10 +55,12 @@ map_legacy_keys <- function(key) {
 }
 
 # The settings an entry was fitted with: an entry from before RMAP 1.3 / 1.4 stored a default as NULL, which meant
-# n_components 3 and, binary, tau_prior HalfNormal(0.5) (the fitters now fill NULL with the new defaults).
-map_settings_as_fitted <- function(endpoint, s) {
+# n_components 3 and, binary, tau_prior HalfNormal(0.5) (the fitters now fill NULL with the new defaults). A binary
+# fit that recorded its tau prior (`recorded_tau`) is refitted with that one.
+map_settings_as_fitted <- function(endpoint, s, recorded_tau = NULL) {
   if (is.null(s$n_components)) s["n_components"] <- list(3L)
-  if (identical(endpoint, "binomial") && is.null(s$tau_prior)) s["tau_prior"] <- list(list(dist = "HalfNormal", scale = 0.5))
+  if (identical(endpoint, "binomial") && is.null(s$tau_prior))
+    s["tau_prior"] <- list(if (!is.null(recorded_tau)) recorded_tau else list(dist = "HalfNormal", scale = 0.5))
   s
 }
 

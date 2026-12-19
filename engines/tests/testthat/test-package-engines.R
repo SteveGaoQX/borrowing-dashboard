@@ -112,6 +112,9 @@ test_that("an old prefit entry is checked against a refit with its own settings,
                list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 3L, mcmc = NULL))
   expect_equal(map_settings_as_fitted("normal", list(tau_prior = NULL, beta_prior = NULL, n_components = NULL)),
                list(tau_prior = NULL, beta_prior = NULL, n_components = 3L))
+  # a binary fit that recorded its tau prior is refitted with that one
+  expect_equal(map_settings_as_fitted("binomial", list(tau_prior = NULL, n_components = 3L), list(dist = "HalfNormal", scale = 1))$tau_prior,
+               list(dist = "HalfNormal", scale = 1))
   now <- list(tau_prior = list(dist = "HalfNormal", scale = 1), n_components = 4L)
   expect_identical(map_settings_as_fitted("binomial", now), now)
 })

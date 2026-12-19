@@ -402,7 +402,7 @@ sim_map_report <- function(cache, check_seed) {
            tau_median = tryCatch({ tq <- f$summary$tau; unname(tq[1, intersect(c("median", "50%"), colnames(tq))[1]]) }, error = function(e) NA_real_), n_components = ncol(mx))
     }
     # refit with the settings the entry was fitted with (an old entry's NULL meant the defaults of its time), so only the seed differs
-    fitted <- map_settings_as_fitted(kp[[1]], kp[[3]])
+    fitted <- map_settings_as_fitted(kp[[1]], kp[[3]], if (normal) NULL else fm$tau_prior)
     refit <- if (normal) fit_map_mixture_normal_uncached(kp[[2]], fitted, list(seed = check_seed)) else fit_map_mixture_uncached(kp[[2]], fitted, list(seed = check_seed))
     list(endpoint = kp[[1]], studies = kp[[2]], settings = kp[[3]], fit_seed = fm$fit_seed, probs = probs,
          mixture = list(weight = unname(mix[1, ]), par1 = unname(mix[2, ]), par2 = unname(mix[3, ])),
