@@ -1304,6 +1304,8 @@ def test_continuous_robust_map_waits_for_the_analysts_centre():
     bad = comparison_plan(ds, reg, overrides={"RMAP": {"beta_prior": {"mean": 0, "sd": -5}}})
     q = next(q for q in bad["review_questions"] if q.startswith("RMAP is available but not included"))
     assert "historical_mean (the pooled mean" not in q and "sd" in q
+    odd = comparison_plan(ds, reg, overrides={"RMAP": {"beta_prior": "historical_mean"}})   # not an object: skipped, no crash
+    assert any(q.startswith("RMAP is available but not included: needs an analyst choice: RMAP params") for q in odd["review_questions"])
     # the binary endpoint has a default intercept prior: nothing to wait for
     binary = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_conflict_v1.json").read_text())
     assert S.required_methods(binary, reg) == [] and "RMAP" not in S.initial_values(comparison_plan(binary, reg), binary)[0]

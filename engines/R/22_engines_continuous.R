@@ -104,6 +104,8 @@ engine_rmap_rbest_normal <- function(dataset, params, estimand, execution, rules
   cc <- arm_normal(dataset$current$control)
   fm <- fit_map_mixture_normal(hn, params, execution)
   map_mix <- fm$map_mix
+  # the intercept prior as this request resolves it (a cache hit may carry another spelling of the same prior)
+  bp_req <- resolve_beta_prior_normal(params$beta_prior, hn, fm$sigma_h)
   m_rob <- params$robust_mean %||% unname(summary(map_mix)["mean"])
   prior <- if (w_rob > 0) suppressMessages(RBesT::robustify(map_mix, weight = w_rob, mean = m_rob, n = n_rob, sigma = fm$sigma_h)) else map_mix
   post <- suppressMessages(RBesT::postmix(prior, m = cc$mean, se = cc$se))
@@ -118,11 +120,11 @@ engine_rmap_rbest_normal <- function(dataset, params, estimand, execution, rules
     weight = list(value = 1 - w_rob, definition = "rmap_prespecified_informative_weight",
                   note = sprintf("%s; posterior informative weight %.4g (reported separately in conflict_diagnostics)", rob_desc, post_inf_w)),
     conflict_diagnostics = list(posterior_informative_weight = post_inf_w, posterior_informative_weight_definition = "rmap_posterior_informative_weight",
-                                tau_posterior = tau_sum, tau_prior = fm$tau_prior, beta_prior = fm$beta_prior, sigma_historical = fm$sigma_h,
+                                tau_posterior = tau_sum, tau_prior = fm$tau_prior, beta_prior = bp_req, sigma_historical = fm$sigma_h,
                                 n_mixture_components_map = ncol(map_mix), max_rhat = fm$max_rhat, map_ess = ess_all_normal(map_mix, fm$sigma_h)),
     prior_description = sprintf("MAP prior from %d historical studies (normal random effects on the mean, tau ~ %s(%.4g), intercept ~ N(%.6g, %.4g^2), centre %s), %d-component normal mixture%s",
-                                hn$H, fm$tau_prior$dist, fm$tau_prior$scale, fm$beta_prior$mean, fm$beta_prior$sd,
-                                if (identical(fm$beta_prior$mean_source, "historical_mean")) "the pooled mean of all historical patients" else "set by the analyst", ncol(map_mix),
+                                hn$H, fm$tau_prior$dist, fm$tau_prior$scale, bp_req$mean, bp_req$sd,
+                                if (identical(bp_req$mean_source, "historical_mean")) "the pooled mean of all historical patients" else "set by the analyst", ncol(map_mix),
                                 if (has_rob) sprintf(", robustified with weight %g on N(%.6g, %.6g^2)", w_rob, m_rob, rob_sd) else ""),
     control_prior_mixture = normal_components(prior, "map", "robust", if (has_rob) 1 else 0))
   warns <- character()

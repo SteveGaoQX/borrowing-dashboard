@@ -119,6 +119,10 @@ test_that("MAP settings whose defaults changed are filled before the cache key; 
   # a mean-only prior before 1.6 had sd 100 sigma_h: {mean: -40, sd: "wide"} finds it
   m40 <- map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = -40, sd = "wide"), n_components = 4L)))
   expect_length(m40, 1); expect_identical(m40[[1]][[3]]$beta_prior, list(mean = -40))
+  # {mean: 0, sd: 88} finds an entry written {sd: 88}; a non-zero centre has no such alias
+  s88 <- map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = 0, sd = 88), n_components = 4L)))
+  expect_length(s88, 1); expect_identical(s88[[1]][[3]]$beta_prior, list(sd = 88))
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = 5, sd = 88), n_components = 4L))), 0)
 })
 
 test_that("an old prefit entry is checked against a refit with its own settings, not today's defaults", {

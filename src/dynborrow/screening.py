@@ -316,7 +316,8 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
         try:
             register.validate_params(mid, params, endpoint)
         except Exception as e:   # a parameter without a default: the analyst has to choose it
-            needs_centre = mid == "RMAP" and endpoint == "continuous" and (params.get("beta_prior") or {}).get("mean") is None
+            bp = params.get("beta_prior")
+            needs_centre = mid == "RMAP" and endpoint == "continuous" and (bp is None or (isinstance(bp, dict) and bp.get("mean") is None))
             reason = REQUIRED_CHOICES[(mid, endpoint)] if needs_centre else f"needs an analyst choice: {e}"
             skipped.append({"method_id": mid, "reason": reason})
             continue
