@@ -557,9 +557,14 @@ def km_fig(ds: dict, records: pd.DataFrame | None) -> go.Figure:
     return _style(fig, 380)
 
 
+# survival methods whose treatment arm is part of their proportional-hazards model (treatment hazard = control hazard x
+# exp(log_hr)), so its curve depends on the method; the others share the conjugate treatment arm
+PH_TREATMENT_METHODS = {"SURV_EXNEX", "COMMENSURATE_SURV"}
+
+
 def survival_curves_fig(results: list[dict]) -> go.Figure:
-    """Posterior median S(t) of the control arm for every configuration (95% band for the anchors), the treatment arm once
-    (it does not depend on the borrowing method), and t*."""
+    """Posterior median S(t) of the control arm for every configuration (95% band for the anchors), the shared treatment
+    arm once (it does not depend on the borrowing method), each proportional-hazards method's own treatment curve, and t*."""
     ok = [r for r in results if r["status"] == "ok" and (r.get("survival") or {}).get("curves")]
     fig = go.Figure()
     for r in ok:
@@ -571,8 +576,17 @@ def survival_curves_fig(results: list[dict]) -> go.Figure:
         fig.add_trace(go.Scatter(x=cv["time"], y=cv["control"]["median"], mode="lines", line=dict(color=col, width=2), name=f"control · {r['config_id']}",
                                  hovertemplate=f"control · {r['config_id']}<br>t %{{x:.3g}}<br>S %{{y:.3f}}<extra></extra>"))
     if ok:
-        cv = ok[0]["survival"]["curves"]
-        fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines", line=dict(color="#1F5FA8", width=2, dash="dash"), name="treatment (all methods)"))
+        shared = [r for r in ok if r["method_id"] not in PH_TREATMENT_METHODS]
+        if shared:
+            cv = shared[0]["survival"]["curves"]
+            fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines", line=dict(color="#1F5FA8", width=2, dash="dash"),
+                                     name="treatment (shared)" if len(shared) < len(ok) else "treatment (all methods)"))
+        for r in ok:
+            if r["method_id"] in PH_TREATMENT_METHODS:
+                cv = r["survival"]["curves"]
+                fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines",
+                                         line=dict(color=_METHOD_COLORS.get(r["method_id"], "#1F5FA8"), width=2, dash="dash"),
+                                         name=f"treatment · {r['config_id']} (proportional hazards)"))
         ts = ok[0]["survival"]["t_star"]
         fig.add_vline(x=ts, line=dict(color="#B42318", dash="dash", width=1), annotation_text=f"t* = {ts:.4g}", annotation_position="top",
                       annotation_font=dict(size=10, color="#B42318"))

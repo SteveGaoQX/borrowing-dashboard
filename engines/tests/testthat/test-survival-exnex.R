@@ -124,17 +124,21 @@ test_that("SURV_EXNEX: one proportional-hazards fit gives the log HR, RMST and s
   # the Monte Carlo SE uses the effective sample size of the correlated MCMC draws, not their number
   nd <- r$survival$n_draws
   expect_gte(r$provenance$mc_se_mean_rmst_difference, 0.999 * r$estimates$rmst_difference$sd / sqrt(nd))
-  # the treatment arm is the PH model's, not separate conjugate hazards: S_t(t) = S_c(t)^HR draw by draw, so the
-  # posterior median of S_t is S_c's median raised to the HR at that draw's quantile (monotone map, same draws)
   expect_match(r$borrowing$conflict_diagnostics$model, "^proportional hazards")
-  expect_equal(r$decision_probabilities[[1]]$basis, "mcmc")
-  expect_lt(abs(r$estimates$survival_treatment$median - r$estimates$survival_control$median^exp(r$estimates$log_hr$median)), 0.03)
-  expect_lt(abs(r$estimates$survival_treatment$median - r$estimates$survival_control$median^hr), 0.06)
+  # paired draws: S_t = S_c^exp(beta) in every draw, so the RMST difference is positive exactly when beta < 0
+  rr <- c(rule, list(list(name = "rmst", quantity = "rmst_difference", direction = "greater", threshold = 0)))
+  r3 <- run_configuration(surv_env("SURV_EXNEX", list(mcmc = mc), rr), ds)
+  expect_equal(r3$decision_probabilities[[2]]$posterior_probability, r3$decision_probabilities[[1]]$posterior_probability)
+  expect_equal(r3$decision_probabilities[[2]]$basis, "mcmc")
+  # the log HR prior shapes both arms, so it is recorded also when log_hr is not requested
+  expect_equal(r$borrowing$conflict_diagnostics$treatment_log_hr_prior, list(dist = "normal", mean = 0, sd = 10))
+  expect_match(r$borrowing$prior_description, "log HR ~ N\\(0, 10\\^2\\)")
   # the same seed without log_hr: the same fit, so identical estimates; the PH fit always runs
   r2 <- run_configuration(surv_env("SURV_EXNEX", list(mcmc = mc), estimand = surv_estimand(log_hr = FALSE)), ds)
   expect_equal(r2$estimates$rmst_control, r$estimates$rmst_control)
   expect_equal(r2$estimates$rmst_treatment, r$estimates$rmst_treatment)
   expect_null(r2$estimates$log_hr)
+  expect_equal(r2$borrowing$conflict_diagnostics$treatment_log_hr_prior$sd, 10)
   expect_false(is.null(r2$borrowing$conflict_diagnostics$diagnostics$proportional_hazards))
   # the PH model text is her EXNEX model with the treatment block before the closing brace
   f <- fit_survival_borrowing(surv_exnex_input(ds), "EXNEX", survival_prior(0, 10, 0, 1, 0.5, log(0.25), 0.707293, c(0, 1)),

@@ -248,6 +248,11 @@ def test_survival_views(survival_run):
         assert "surv_exnex" in views.weights_fig(rec.results).data[0].x
     fig = views.survival_curves_fig(rec.results)
     assert len(fig.data) >= len(rec.results) + 1
+    names = [d.name for d in fig.data]
+    if HAS_JAGS:   # SURV_EXNEX's treatment arm is its own PH curve, not the shared one
+        assert "treatment · surv_exnex (proportional hazards)" in names and "treatment (shared)" in names
+    else:
+        assert "treatment (all methods)" in names
     views.forest_fig(rec.results, "rmst_difference", ds["provenance"]["truth"]["rmst_difference"])
     views.forest_fig(rec.results, "log_hr", ds["provenance"]["truth"]["log_hr"])
     assert "rmst_difference" in views.reproduce_r_script("runs/x", ["no_borrow"])
