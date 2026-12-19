@@ -10,7 +10,12 @@ map_fit_cached <- function(key, fit, seed = NULL) {
   if (!is.environment(cache)) return(fit())
   k <- map_cache_name(key)
   if (!exists(k, envir = cache, inherits = FALSE)) {
-    for (old in map_legacy_keys(key)) if (exists(map_cache_name(old), envir = cache, inherits = FALSE)) return(get(map_cache_name(old), envir = cache, inherits = FALSE))
+    for (old in map_legacy_keys(key)) {
+      if (!exists(map_cache_name(old), envir = cache, inherits = FALSE)) next
+      v <- get(map_cache_name(old), envir = cache, inherits = FALSE)
+      used <- v$tau_prior$scale
+      if (is.null(used) || identical(as.numeric(used), as.numeric(key[[3]]$tau_prior$scale %||% used))) return(v)
+    }
   }
   if (!exists(k, envir = cache, inherits = FALSE)) {
     if (isTRUE(cache$.frozen)) stop("this history and these MAP settings are not in the prefit MAP cache (exec/prefit_map.R)", call. = FALSE)
@@ -25,13 +30,14 @@ map_cache_name <- function(key) paste(deparse(key, control = c("keepNA", "keepIn
 # Prefit files written before RMAP 1.3 / 1.4 stored a default MAP setting as NULL, meaning the default of that time:
 # n_components 3 on both endpoints and, binary, tau_prior HalfNormal(0.5). A key that asks for exactly those values also
 # matches such an entry (the same fit), so frozen caches from earlier runs still serve the benchmarks that pin them.
-# Since map_with_defaults() fills both before every key, a NULL in a key can no longer mean anything else.
+# Since map_with_defaults() fills both before every key, a NULL in a key can no longer mean anything else; main never
+# had a version that fitted the new defaults under a NULL key. The binary fit also records its tau prior, checked here.
 map_legacy_keys <- function(key) {
   s <- key[[3]]
   old_nc <- identical(as.numeric(s$n_components), 3)
   tau <- s$tau_prior
-  old_tau <- identical(key[[1]], "binomial") && is.list(tau) && setequal(names(tau), c("dist", "scale")) &&
-    identical(tau$dist, "HalfNormal") && identical(as.numeric(tau$scale), 0.5)
+  old_tau <- identical(key[[1]], "binomial") && is.list(tau) && all(names(tau) %in% c("dist", "scale")) &&
+    identical(tau$dist %||% "HalfNormal", "HalfNormal") && identical(as.numeric(tau$scale), 0.5)
   out <- list()
   for (nc in unique(c(FALSE, old_nc))) for (tp in unique(c(FALSE, old_tau))) {
     if (!nc && !tp) next

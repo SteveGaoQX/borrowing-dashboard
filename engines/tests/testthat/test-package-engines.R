@@ -80,6 +80,10 @@ test_that("MAP settings whose defaults changed are filled before the cache key; 
   pinned <- list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 3L)
   expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$stale)
   expect_true(fit_map_mixture(hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 3), list(seed = 1))$stale)
+  expect_true(fit_map_mixture(hc, list(tau_prior = list(scale = 0.5), n_components = 3L), list(seed = 1))$stale)   # dist implied
+  assign(old_key, list(tau_prior = list(dist = "HalfNormal", scale = 1)), envir = cache)                              # fitted with another tau
+  expect_error(fit_map_mixture(hc, pinned, list(seed = 1)), "not in the prefit MAP cache")
+  assign(old_key, list(stale = TRUE), envir = cache)
   expect_error(fit_map_mixture(hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 4L), list(seed = 1)), "not in the prefit MAP cache")
   expect_error(fit_map_mixture(hc, list(tau_prior = list(dist = "HalfNormal", scale = 1), n_components = 3L), list(seed = 1)), "not in the prefit MAP cache")
   # an entry stored with the tau prior written out and n_components NULL (the Track S pilot's prefit file)
