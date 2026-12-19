@@ -225,6 +225,24 @@ def uses_covariates(register: MethodRegister, method_id: str, params: dict | Non
     return req is True
 
 
+def fitted_covariates(result: dict | None) -> bool | None:
+    """What a successful result says it fitted: True when the engine fitted covariates (borrowing.conflict_diagnostics
+    lists them), False when its diagnostics list none (the summary-only reference engines, or psborrow2 falling back to
+    the summary data); None when the result has no conflict diagnostics."""
+    cd = ((result or {}).get("borrowing") or {}).get("conflict_diagnostics")
+    return bool(cd.get("covariates")) if isinstance(cd, dict) else None
+
+
+def _row_uses_covariates(register: MethodRegister, config: dict, result: dict | None, dataset: dict) -> bool:
+    """A result row's covariate flag: for a method whose covariates are optional, what the successful fit actually did
+    (fitted_covariates); otherwise, and before a result exists, what the configuration asks for (uses_covariates)."""
+    asked = uses_covariates(register, config["method_id"], config.get("params"), dataset)
+    if result is None or register.get(config["method_id"]).data_requirements.get("participant_level") != "optional":
+        return asked
+    fitted = fitted_covariates(result)
+    return asked if fitted is None else fitted
+
+
 def method_overview(dataset: dict, register: MethodRegister | None = None, dataset_dir: Path | None = None,
                     covariates: dict | None = None) -> list[dict]:
     """Every register method: available on this dataset or not (with reasons), whether it uses covariates, and the
@@ -496,7 +514,7 @@ def comparison_table(results: list[dict], plan: dict, dataset: dict, register: M
             "config_id": c["config_id"], "method_id": c["method_id"], "label": labels[c["config_id"]],
             "role": c.get("role"), "base_config_id": grid.get("base_config_id"),
             "grid_param": grid.get("param"), "grid_value": grid.get("value"),
-            "uses_covariates": uses_covariates(register, c["method_id"], c.get("params"), dataset), "status": r.get("status"),
+            "uses_covariates": _row_uses_covariates(register, c, r if ok else None, dataset), "status": r.get("status"),
             "error": r.get("error"),
             "control": _summary(est.get(control_q)), "effect": _summary(est.get(effect_q)),
             "control_quantity": control_q, "effect_quantity": effect_q,

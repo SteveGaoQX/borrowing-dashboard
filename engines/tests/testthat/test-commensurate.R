@@ -132,6 +132,31 @@ test_that("compile lock: a stale lock is removed under the .reap lock only; an o
   expect_false(dir.exists(lock))
 })
 
+test_that("compile lock: a leftover .reap is cleared by rename; a live reaper's .reap is never deleted", {
+  lock <- file.path(tempfile("lk"), ".compile.lock"); dir.create(dirname(lock)); reap <- paste0(lock, ".reap")
+  own <- function(dir, tok) { dir.create(dir, showWarnings = FALSE); writeLines(tok, file.path(dir, "owner")) }
+  own(reap, "live|1|a")
+  expect_false(compile_lock_clear_reap(reap)); expect_true(dir.exists(reap))          # fresh: left alone
+  Sys.setFileTime(reap, Sys.time() - 120)
+  expect_true(compile_lock_clear_reap(reap)); expect_false(dir.exists(reap))          # leftover: removed
+  expect_length(list.files(dirname(lock), all.files = TRUE, no.. = TRUE), 0)          # nothing moved aside is left
+  # the race: between our age check and the rename, the old .reap was removed and a new reaper took .reap. The
+  # rename then moves the new one, whose owner differs from the one we judged old, so it is moved back intact.
+  own(reap, "old|1|a"); Sys.setFileTime(reap, Sys.time() - 120)
+  env <- environment(compile_lock_clear_reap); keep <- get("compile_lock_owner", env); n <- 0
+  assign("compile_lock_owner", function(l) { n <<- n + 1; if (n == 1) "old|1|a" else keep(l) }, envir = env)
+  on.exit(assign("compile_lock_owner", keep, envir = env), add = TRUE)
+  unlink(reap, recursive = TRUE); own(reap, "new|2|b")                                  # what happens in between
+  Sys.setFileTime(reap, Sys.time() - 120)                                               # (aged only so the check passes)
+  expect_false(compile_lock_clear_reap(reap))
+  assign("compile_lock_owner", keep, envir = env)
+  expect_equal(compile_lock_owner(reap), "new|2|b")
+  # a reaper exits: it removes .reap only while .reap still carries its token
+  unlink(reap, recursive = TRUE)
+  dead <- function() { dir.create(lock, showWarnings = FALSE); writeLines(paste(Sys.info()[["nodename"]], 999999L, "x", sep = "|"), file.path(lock, "owner")) }
+  dead(); expect_true(compile_lock_reap(lock)); expect_false(dir.exists(reap))
+})
+
 test_that("participant-level records give the covariates; records that cannot be used fall back with a warning", {
   ds <- pl_binary()
   pf <- patient_frame(ds)

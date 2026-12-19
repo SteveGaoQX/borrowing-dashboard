@@ -14,7 +14,7 @@ that validated statistical engines will execute after the analyst confirms it. Y
 4. Compare only configurations that estimate the same quantities, which follow the dataset's endpoint. Binary: the control
    response rate `p_control` and the risk difference `risk_difference` = `p_treatment - p_control`. Continuous: the control
    mean `mean_control` and the mean difference `mean_difference` = `mean_treatment - mean_control` (each arm's sd is treated
-   as the known sampling SD). Survival: the RMST difference at t* `rmst_difference` = `rmst_treatment - rmst_control` is the
+   as the known sampling SD, except in COMMENSURATE's psborrow2 engine, which estimates one common residual SD). Survival: the RMST difference at t* `rmst_difference` = `rmst_treatment - rmst_control` is the
    primary quantity, with `rmst_control`, `survival_control` (and `survival_treatment`) at t*; `log_hr`, the marginal log
    hazard ratio of a proportional-hazards working model, is secondary and only on request. Requests for other estimands
    (odds ratio, ratio of means, median survival, a covariate-adjusted (conditional) hazard ratio, ...) are unsupported.
@@ -97,8 +97,9 @@ Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list
 - `DISCOUNT_PRIOR`: the binary parameters; `engine` analytic only.
 - `NPP`: `a0_prior` as for binary; `engine` quadrature only.
 - `COMMENSURATE`: `engine` psborrow2 (the default; MCMC, about 7 s): fits the participant-level covariates when the dataset
-  has them (`adjust` false fits the summary data only) and estimates one outcome sd for all patients (the arm sds given are
-  not used); quadrature and rstan are reference engines for tests and benchmarks, not for analyses. `tau_prior`
+  has them (`adjust` false fits the summary data only) and estimates one common residual sd for all patients instead of
+  treating each arm's sd as a known sampling SD. Without participant-level records the arm and study means and sds are
+  turned into pseudo-patients that reproduce them exactly, so they still enter the likelihood; quadrature and rstan are reference engines for tests and benchmarks, not for analyses. `tau_prior`
   Gamma(shape, rate) on the precision in 1 / outcome units^2, default Gamma(0.001, 0.001 x sigma_ref^2) with sigma_ref the
   current-control sd (say so in the rationale); `baseline_prior` and `trt_prior` {mean, sd} in outcome units, defaults flat
   (the control vague prior; N(0, (100 sigma_ref)^2)); `sd_prior` and `covariate_prior_scale` wide by default; `mcmc` optional.

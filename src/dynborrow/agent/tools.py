@@ -128,7 +128,7 @@ class PlanningToolbox:
     def assess_covariates(self) -> dict:
         out = assess_covariates(self.dataset, self.dataset_dir)
         out["covariate_aware_methods"] = [r["method_id"] for r in self.register.compatibility(self.dataset)
-                                          if r["compatible"] and uses_covariates(self.register, r["method_id"])]
+                                          if r["compatible"] and uses_covariates(self.register, r["method_id"], None, self.dataset)]
         return out
 
     def get_method_doc(self, method_id: str) -> dict:

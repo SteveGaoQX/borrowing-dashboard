@@ -92,7 +92,7 @@ def test_planning_agent_tool():
     box = PlanningToolbox(ds, dataset_dir=d)
     assert "assess_covariates" in {s.name for s in box.specs()}
     out = box.dispatch("assess_covariates", {})
-    assert out["verdict"] == "substantial" and out["covariate_aware_methods"] == ["PSCL", "PS_SAM"]
+    assert out["verdict"] == "substantial" and out["covariate_aware_methods"] == ["PSCL", "PS_SAM", "COMMENSURATE"]   # COMMENSURATE: covariates optional, the data have them
     ds, d = load("synthetic_conflict_v1")
     assert PlanningToolbox(ds, dataset_dir=d).dispatch("assess_covariates", {})["covariate_aware_methods"] == []
 
@@ -459,3 +459,21 @@ def test_comparison_plan_takes_a_cutoff_for_every_endpoint(name):
     assert strip(base) == strip(cut)                       # only the cut-off changes, not the side or the quantity
     with pytest.raises(ValueError):
         comparison_plan(ds, reg, d, decision_probability=0.4)
+
+
+def test_optional_covariate_flag_follows_what_the_fit_did():
+    # COMMENSURATE's covariates are optional: before a result the flag follows the request; after a successful fit it
+    # follows the engine's diagnostics, so a summary-only reference fit (rstan, quadrature) or psborrow2's fallback to
+    # the summary data is read as unadjusted even on data with covariates
+    from dynborrow.screening import _row_uses_covariates, fitted_covariates
+    ds, d = load("synthetic_pscl_imbalanced_v1")
+    reg = MethodRegister()
+    cfg = {"config_id": "c", "method_id": "COMMENSURATE", "params": {}}
+    with_cov = {"status": "ok", "borrowing": {"conflict_diagnostics": {"covariates": [{"covariate": "x1"}]}}}
+    without = {"status": "ok", "borrowing": {"conflict_diagnostics": {"tau_posterior_median": 1.0}}}
+    assert fitted_covariates(with_cov) is True and fitted_covariates(without) is False and fitted_covariates({}) is None
+    assert _row_uses_covariates(reg, cfg, None, ds) is True                       # asked: adjust defaults to true
+    assert _row_uses_covariates(reg, cfg, with_cov, ds) is True
+    assert _row_uses_covariates(reg, cfg, without, ds) is False                   # the fit used no covariates
+    assert _row_uses_covariates(reg, dict(cfg, params={"adjust": False}), None, ds) is False
+    assert _row_uses_covariates(reg, {"config_id": "p", "method_id": "PSCL", "params": {}}, without, ds) is True
