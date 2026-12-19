@@ -111,6 +111,10 @@ test_that("MAP settings whose defaults changed are filled before the cache key; 
   expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = NULL, n_components = 3L))), 1)
   expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 4L))), 2)
   expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfCauchy", scale = 0.5), n_components = 4L))), 0)
+  # continuous intercept prior: {mean: 0, sd: "wide"} is what a NULL meant before RMAP 1.6; any other prior has no alias
+  wide <- map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = 0, sd = "wide"), n_components = 4L)))
+  expect_length(wide, 1); expect_null(wide[[1]][[3]]$beta_prior); expect_true("beta_prior" %in% names(wide[[1]][[3]]))
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = "historical_mean", sd = "wide"), n_components = 4L))), 0)
 })
 
 test_that("an old prefit entry is checked against a refit with its own settings, not today's defaults", {

@@ -44,10 +44,16 @@ map_legacy_keys <- function(key) {
                    list(list(tau_prior = list(scale = tau$scale, dist = "HalfNormal"))), list(list(tau_prior = list(scale = tau$scale))))
     if (identical(key[[1]], "binomial") && identical(as.numeric(tau$scale), 0.5)) tau_forms <- c(tau_forms, list(list(tau_prior = NULL)))
   }
+  # continuous: before RMAP 1.6 a NULL intercept prior meant N(0, (100 sigma_h)^2), which is now written {mean: 0, sd: "wide"}
+  bp_forms <- list(s["beta_prior"])
+  bp <- s$beta_prior
+  if (identical(key[[1]], "normal") && is.list(bp) && setequal(names(bp), c("mean", "sd")) && identical(as.numeric(bp$mean), 0) && identical(bp$sd, "wide"))
+    bp_forms <- c(bp_forms, list(list(beta_prior = NULL)))
   out <- list(); seen <- map_cache_name(key)
-  for (nc in nc_forms) for (tp in tau_forms) {
+  for (nc in nc_forms) for (tp in tau_forms) for (bf in bp_forms) {
     s2 <- s
     s2["n_components"] <- list(nc$n_components); s2["tau_prior"] <- list(tp$tau_prior)
+    if ("beta_prior" %in% names(s)) s2["beta_prior"] <- list(bf$beta_prior)
     k2 <- key; k2[[3]] <- s2; nm <- map_cache_name(k2)
     if (nm %in% seen) next
     seen <- c(seen, nm); out[[length(out) + 1]] <- k2

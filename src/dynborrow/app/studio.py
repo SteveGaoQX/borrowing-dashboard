@@ -631,7 +631,8 @@ def server(input, output, session):
         cov = assess_covariates(d, directory)
         q = S.covariate_question(cov)
         plan = comparison_plan(d, REGISTER, directory)
-        avail = list(dict.fromkeys(c["method_id"] for c in plan["configurations"] if c["method_id"] not in ANCHORS))
+        avail = list(dict.fromkeys([c["method_id"] for c in plan["configurations"] if c["method_id"] not in ANCHORS]
+                                   + S.required_methods(d, REGISTER)))   # listed with an empty field; runs once chosen
         vals, vsrc = S.initial_values(plan, d)     # an unset value (None) keeps its field; the method's default applies
         m = q["default"] if q else None
         ds.set(d); ds_dir.set(directory); ds_label.set(label); question.set(q); mode.set(m); dir_src.set(None); primary.set(None)
@@ -951,7 +952,14 @@ def server(input, output, session):
         if isinstance(value, float) and value.is_integer() and param == "total_borrow":
             value = int(value)
         empty = value is None or (isinstance(value, float) and math.isnan(value))
-        if empty and S.initial_values(base_plan() or {}, ds())[1].get(mid) == "unset":
+        start = S.initial_values(base_plan() or {}, ds())[1].get(mid)
+        if empty and start == "required":
+            # clearing a value without a default leaves it unchosen; the run waits for it
+            errs = dict(value_errors()); errs.pop(mid, None); value_errors.set(errs)
+            vals = dict(values()); vals[mid] = {param: None}; values.set(vals)
+            src = dict(values_src()); src[mid] = "required"; values_src.set(src)
+            return None
+        if empty and start == "unset":
             # clearing a value the plan leaves to the method's default goes back to that default, not to an error
             errs = dict(value_errors()); errs.pop(mid, None); value_errors.set(errs)
             vals = dict(values()); vals[mid] = {param: None}; values.set(vals)
@@ -1069,6 +1077,12 @@ def server(input, output, session):
         bad = {m: e for m, e in value_errors().items() if m in chosen}
         if bad:
             ui.notification_show("Fix the value of " + ", ".join(S.method_name(m) for m in bad) + " first.", type="warning", duration=6)
+            return
+        unchosen = [m for m in chosen if values_src().get(m) == "required"]
+        if unchosen:
+            ui.notification_show("Choose " + "; ".join(f"{S.field_label(m, next(iter(values()[m])), d['endpoint']['type']).lower()} for "
+                                                         f"{S.method_name(m)}" for m in unchosen)
+                                 + " first: it has no default.", type="warning", duration=8)
             return
         if primary() not in chosen:      # the conclusion follows a primary analysis fixed before the run
             ui.notification_show("Choose the primary analysis first: ☆ make primary on a selected method.", type="warning", duration=6)
@@ -1330,14 +1344,16 @@ def server(input, output, session):
         facts = box.get_results() if box is not None else None
         ctx = S.assistant_context(dataset=ds(), question=question(), mode=mode(), methods=method_rows_for_assistant(),
                                   values={m: {"param": next(iter(v)), "value": next(iter(v.values())),
-                                              "set_by": {"yours": "the analyst", "unset": S.value_source_note("unset", m, _ep())}.get(
+                                              "set_by": {"yours": "the analyst", "unset": S.value_source_note("unset", m, _ep()),
+                                                         "required": "no default: not chosen yet, the method does not run until the analyst chooses"}.get(
                                                   values_src().get(m), "prefilled example, not chosen by the analyst"),
                                               "meaning": S.value_hint(m, next(iter(v)), ds())} for m, v in values().items() if v and m in listed()},
                                   decision_rule=S.rule_text(plan_with_cutoff(), ds()), guide=guide_for_assistant(), facts=facts,
                                   history=history + [{"role": "user", "text": text}])
         ctx.update(rule_context())
         prov, mdl = provider(), model_name()
-        avail, vals, allowed = list(ANCHORS) + listed(), {m: {"param": next(iter(v))} for m, v in values().items() if v}, allowed_numbers()
+        avail, allowed = list(ANCHORS) + listed(), allowed_numbers()
+        vals = {m: {"param": next(iter(v)), "required": (m, _ep()) in S.REQUIRED_VALUES} for m, v in values().items() if v}
 
         def work():
             t0 = time.time()
@@ -1414,7 +1430,8 @@ def server(input, output, session):
             else:
                 if act["method_id"] not in selected():
                     selected.set(list(selected()) + [act["method_id"]])
-                msg = f"Set {act['param']} = {act['value']:g} for {S.method_name(act['method_id'], REGISTER)}. Press Run to use it."
+                shown = act["value"] if isinstance(act["value"], str) else f"{act['value']:g}"
+                msg = f"Set {act['param']} = {shown} for {S.method_name(act['method_id'], REGISTER)}. Press Run to use it."
         else:
             view.set("compare"); nav_push("workspace", "compare"); msg = "Showing the comparison."
         note(msg)
@@ -1546,6 +1563,7 @@ def server(input, output, session):
                     ui.div(ui.tags.input(type="number", value=f"{value:g}" if isinstance(value, (int, float)) else "",
                                          step="any", title=S.value_hint(mid, param, d),
                                          onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: this.valueAsNumber}})"),
+                           historical_mean_button(mid, param, d),
                            ui.span(S.value_source_note(src.get(mid), mid, d["endpoint"]["type"]), class_="hint", style="margin:0"),
                            class_="mval-row"),
                     ui.div(live, class_="live", style="margin-top:4px;line-height:1.35") if live else None,
@@ -2293,12 +2311,23 @@ def server(input, output, session):
             lines.append(ui.p("This method has no borrowing weight of its own." if mid in ANCHORS else "No weight reported.", class_="note"))
         return ui.div(ui.div(ui.tags.h3("How it borrowed"), class_="card2-h"), ui.div(*lines, class_="card2-b"), class_="card2")
 
+    def historical_mean_button(mid: str, param: str, d: dict):
+        """For a value without a default that may be the pooled historical mean (robust MAP's centre, continuous)."""
+        if (mid, d["endpoint"]["type"]) not in S.REQUIRED_VALUES:
+            return None
+        return ui.tags.button("Use the pooled historical mean", class_="btn2", type="button",
+                              onclick=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: {json.dumps(S.HISTORICAL_MEAN)}}})")
+
     def settings_card(mid: str):
         d = ds()
         ran = bool(RUN.get("plan")) and any(c["method_id"] == mid for c in RUN["plan"]["configurations"])
         plan = RUN["plan"] if ran else base_plan()
         try:
             entry = next((e for e in parameter_guide(plan, d, REGISTER) if e["method_id"] == mid), None)
+            if entry is None and (mid, d["endpoint"]["type"]) in S.REQUIRED_VALUES:   # not in the plan until the analyst chooses
+                need = S.REQUIRED_VALUES[(mid, d["endpoint"]["type"])][0]
+                entry = next((e for e in parameter_guide({"configurations": [], "missing_specifications": [
+                    {"field": f"{mid} {need}", "question": ""}]}, d, REGISTER) if e["method_id"] == mid), None)
         except Exception:
             entry = None
         choice = values().get(mid) or {}
@@ -2319,7 +2348,7 @@ def server(input, output, session):
                 shown = f"{cur:g}" if isinstance(cur, (int, float)) and not isinstance(cur, bool) else ""
                 nxt = ui.div(ui.div(ui.tags.input(type="number", step="any", value=shown,
                                                   onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(r['param'])}, value: this.valueAsNumber}})"),
-                                    class_="inline-edit"),
+                                    historical_mean_button(mid, r["param"], d), class_="inline-edit"),
                              ui.div(S.value_meaning(mid, r["param"], cur, d) or "", class_="src"),
                              ui.div(S.value_source_note(src, mid, d["endpoint"]["type"]), class_="src"))
             else:

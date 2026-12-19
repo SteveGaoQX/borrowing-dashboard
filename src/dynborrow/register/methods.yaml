@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-18"
 changelog:
+  - "2026-12-19: RMAP 1.5 -> 1.6 (Steve, 2026-12-18: the analyst must choose the centre): on a continuous endpoint beta_prior.mean, the centre of the normal prior on the MAP intercept mu, is required and has no default: \"historical_mean\" (the pooled mean of all historical patients) or a number in outcome units; the run refuses without it, and the result records the resolved centre and where it came from. beta_prior.sd defaults to \"unit_information\" = sigma_h, the unit-information scale of the RBesT normal-endpoint article (was 100 sigma_h, now available as \"wide\"). SAM with informative_prior = map is unchanged"
   - "2026-12-18: PS_SAM 1.1 -> 1.2 (Steve, 2026-12-18: follow the paper and the authors' code): binary informative prior gains the paper's initial Beta(1, 1), Beta(1 + sum w*y, 1 + n* - sum w*y) (Zhao et al. 2025, section 2.2.2; SAMprior's PS_prior.beta has none), so retained external controls that are all responders or all non-responders are no longer refused; continuous vague component defaults to SAMprior's unit-information N(theta_h, s*^2) instead of the plan's control_vague_prior (a weight of 0 is then no longer exactly NO_BORROW); continuous delta is required, the 0.2 x current-control sd default is gone (example plans give the clinical margin). A saved PS_SAM 1.0 / 1.1 analysis is refused on replay (reproduce it at commit 4693aaf). Earlier PS-SAM results and the operating characteristics below were computed before 1.2 and not rerun"
   - "2026-12-18: SURV_EXNEX 1.0 -> 2.0: one model for the estimates, the paper's proportional-hazards model (RN2020 eq. (12); the authors' MAPSURV code): RMST, survival and the log HR of both arms come from one EXNEX fit with treatment hazard = current control hazard x exp(log_hr). The treatment arm's separate conjugate Gamma hazards are gone (Steve 2026-12-18: keep the paper's PH model). The borrowed-events comparison stays on the control data alone. A saved 1.0 analysis is refused"
   - "2026-12-18: RMAP 1.4 -> 1.5: a binary tau_prior must give its scale (the engine got an empty scale before); the binary engine refuses a robust_weight outside [0, 1] when called directly; method text corrected (robustify, not mixcombine; plain MAP only approximately equals the hierarchical model; the vague centre matters whenever the robust weight is above 0; continuous validation tolerances as tested). Prefit MAP check reports read the tau median again"
@@ -246,7 +247,7 @@ methods:
     name: Meta-analytic-predictive (MAP) prior, optionally robustified
     family: hierarchical
     review_row: A5
-    version: "1.5"
+    version: "1.6"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -272,7 +273,7 @@ methods:
       robust_mean: "Centre of the vague component (fixed at 0.5 for a binary endpoint; free for a continuous one, default the MAP prior mean). It shapes the prior whenever the robust weight is above 0, and most of all when the current data conflict with the history."
       robust_n: "Information of the vague component in patients (continuous endpoint); 1 = unit information. A larger value makes the vague component itself informative."
       beta_prior_sd: "SD of the prior on the MAP intercept, the mean control response across studies (logit scale). It changes little with several historical studies and matters with one or two studies or rare events."
-      beta_prior: "Prior on the MAP intercept, the mean control response across studies (outcome units). It changes little with several historical studies and matters with one or two."
+      beta_prior: "Prior on the MAP intercept, the mean control response across studies (outcome units). Its centre has no default and must be chosen: the pooled mean of all historical patients (historical_mean) or a number. It changes little with several historical studies and matters with one or two."
       n_components: "Largest number of mixture components used to approximate the MAP prior (AIC picks the number); default and maximum 4, RBesT automixfit's own default. An approximation setting, not a borrowing parameter."
     data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: false}
     params_schema:
@@ -289,12 +290,13 @@ methods:
       continuous:
         type: object
         additionalProperties: false
+        required: [beta_prior]
         properties:
           tau_prior: {type: object, additionalProperties: false, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, description: "between-study SD prior in outcome units; default HalfNormal(sigma_h / 2), the conservative choice of the RBesT article (sigma_h = sqrt(sum n_h / sum(1 / se_h^2)))"}
           robust_weight: {type: number, minimum: 0, maximum: 1, default: 0.2, description: "weight of the robust component; 0 = plain MAP"}
           robust_mean: {type: number, description: "centre of the robust component N(robust_mean, sigma_h^2 / robust_n); default the MAP prior mean (RBesT robustify default). The RBesT article recommends choosing it explicitly (it uses -50 for the Crohn data). Unused when robust_weight = 0"}
           robust_n: {type: number, exclusiveMinimum: 0, default: 1, description: "information of the robust component in patients with SD sigma_h; 1 = unit-information prior (RBesT default)"}
-          beta_prior: {type: object, additionalProperties: false, properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "normal prior on the MAP intercept mu, the mean control outcome (RBesT gMAP beta.prior); default N(0, (100 sigma_h)^2), effectively flat; the RBesT article uses the unit-information N(0, sigma^2)"}
+          beta_prior: {type: object, additionalProperties: false, required: [mean], properties: {mean: {anyOf: [{type: number}, {const: historical_mean}]}, sd: {anyOf: [{type: number, exclusiveMinimum: 0}, {enum: [unit_information, wide]}], default: unit_information}}, description: "normal prior N(mean, sd^2) on the MAP intercept mu, the mean control outcome (RBesT gMAP beta.prior). mean is required, no default (the analyst chooses it): historical_mean = the pooled mean of all historical patients (sum n_h mean_h / sum n_h), or a number in outcome units. sd: unit_information (default) = sigma_h, the unit-information scale of the RBesT normal-endpoint article (its Crohn example is N(0, 88^2)); wide = 100 sigma_h, effectively flat (the engine default before RMAP 1.6); or a number"}
           n_components: {type: integer, minimum: 1, maximum: 4, default: 4, description: "maximum number of normal components in the mixture approximation of the MAP prior (RBesT automixfit, lowest AIC; at most 4: RBesT automixfit's own default, Nc = 1..4 (R/automixfit.R))"}
           mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
     engines:

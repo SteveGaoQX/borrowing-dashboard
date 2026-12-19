@@ -86,9 +86,8 @@ def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: f
              "rationale": "Fixed discount chosen before seeing the current data."},
             {"config_id": "npp", "method_id": "NPP", "role": "comparator", "params": {"a0_prior": {"dist": "beta", "a": 1, "b": 1}}, "label": "Normalized power prior",
              "rationale": "Random discount, uniform prior on a0; adapts to prior-data conflict."},
-            {"config_id": "rmap", "method_id": "RMAP", "role": "comparator", "params": {"robust_weight": robust_weight},
-             "label": f"Robust MAP (w_robust = {robust_weight})",
-             "rationale": "Meta-analytic-predictive prior (normal random effects) with a prespecified unit-information vague component."},
+            # no robust MAP here: on a continuous endpoint the centre of its intercept prior has no default and the
+            # analyst chooses it (RMAP 1.6), so the example cannot run it without choosing for them
             {"config_id": "sam", "method_id": "SAM", "role": "comparator", "params": {"delta": margin, "informative_prior": "pooled_normal"},
              "label": f"SAM prior (delta = {margin:g})", "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin."},
         ]

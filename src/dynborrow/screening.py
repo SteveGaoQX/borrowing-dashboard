@@ -83,6 +83,12 @@ DEFAULT_GRIDS = {
 # names it instead of printing "None" (found 2026-11-18 on continuous PS-SAM).
 UNSET_DEFAULTS: dict[tuple[str, str], str] = {}   # PS_SAM 1.2: continuous delta is required, no derived default left
 # a gridded configuration's label carries no parameter value: the value is in its parameters and in the table's own column
+# Parameters without a default, in words the analyst can act on (shown when compare-all leaves the method out)
+REQUIRED_CHOICES = {
+    ("RMAP", "continuous"): ("needs an analyst choice: the centre of the prior on the MAP intercept (beta_prior.mean) has no default. "
+                             "Choose historical_mean (the pooled mean of all historical patients), a number in outcome units, "
+                             "or tell the agent how you want it chosen"),
+}
 GRID_LABELS = {"PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
                "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX"}
 
@@ -310,7 +316,7 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
         try:
             register.validate_params(mid, params, endpoint)
         except Exception as e:   # a parameter without a default: the analyst has to choose it
-            skipped.append({"method_id": mid, "reason": f"needs an analyst choice: {e}"})
+            skipped.append({"method_id": mid, "reason": REQUIRED_CHOICES.get((mid, endpoint), f"needs an analyst choice: {e}")})
             continue
         plan["configurations"].append({"config_id": mid.lower(), "method_id": mid, "role": "comparator", "params": dict(params),
                                        "label": meta["label"], "rationale": meta["rationale"]})

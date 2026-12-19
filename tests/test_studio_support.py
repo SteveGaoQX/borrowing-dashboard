@@ -1274,3 +1274,38 @@ def test_real_examples_keep_their_titles():
     from dynborrow.app import studio
     assert studio.data_name("rbest_as_placebo", "RBesT: ankylosing spondylitis placebo arms") == "RBesT: ankylosing spondylitis placebo arms"
     assert studio.data_name("sae_binary.csv", "Uploaded table (sae_binary.csv)") == "sae_binary.csv"
+
+
+def test_continuous_robust_map_waits_for_the_analysts_centre():
+    # RMAP 1.6: the centre of the intercept prior has no default; compare-all leaves RMAP out and says what to choose,
+    # the page lists it with an empty field, and the analyst's choice becomes beta_prior {mean: ...}
+    reg = MethodRegister()
+    ds = json.loads((EXAMPLES_DIR / "datasets" / "rbest_crohn.json").read_text())
+    plan = comparison_plan(ds, reg)
+    assert "RMAP" not in {c["method_id"] for c in plan["configurations"]}
+    assert any(q.startswith("RMAP is available but not included") and "historical_mean" in q for q in plan["review_questions"])
+    assert S.required_methods(ds, reg) == ["RMAP"]
+    vals, src = S.initial_values(plan, ds)
+    assert vals["RMAP"] == {"beta_prior": None} and src["RMAP"] == "required"
+    assert "no default" in S.value_source_note("required", "RMAP", "continuous")
+    assert S.field_label("RMAP", "beta_prior", "continuous").startswith("Centre of the prior")
+    assert S.check_value("RMAP", "beta_prior", None, reg, "continuous") == "Enter a value."
+    assert S.check_value("RMAP", "beta_prior", S.HISTORICAL_MEAN, reg, "continuous") is None
+    assert S.check_value("RMAP", "beta_prior", -50, reg, "continuous") is None
+    pooled = sum(h["n"] * h["mean"] for h in ds["historical"]) / sum(h["n"] for h in ds["historical"])
+    assert S.pooled_historical_mean(ds) == pytest.approx(pooled)
+    assert f"{pooled:.4g}" in S.value_meaning("RMAP", "beta_prior", S.HISTORICAL_MEAN, ds)
+    opts = S.run_options(["RMAP"], ["RMAP"], {"RMAP": {"beta_prior": S.HISTORICAL_MEAN}}, 0.975)
+    assert opts["overrides"] == {"RMAP": {"beta_prior": {"mean": "historical_mean"}}}
+    assert S.run_options(["RMAP"], ["RMAP"], {"RMAP": {"beta_prior": None}}, 0.975)["overrides"] == {}
+    ran = comparison_plan(ds, reg, overrides=opts["overrides"])
+    assert [c["params"]["beta_prior"] for c in ran["configurations"] if c["method_id"] == "RMAP"] == [{"mean": "historical_mean"}]
+    # the binary endpoint has a default intercept prior: nothing to wait for
+    binary = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_conflict_v1.json").read_text())
+    assert S.required_methods(binary, reg) == [] and "RMAP" not in S.initial_values(comparison_plan(binary, reg), binary)[0]
+    # the assistant may propose historical_mean only for the value without a default, and numbers as before
+    acts = [{"type": "set_value", "method_id": "RMAP", "param": "beta_prior", "value": "historical_mean"},
+            {"type": "set_value", "method_id": "SAM", "param": "delta", "value": "historical_mean"},
+            {"type": "set_value", "method_id": "RMAP", "param": "beta_prior", "value": -40}]
+    kept = S.check_actions(acts, ["RMAP", "SAM"], {"RMAP": {"param": "beta_prior", "required": True}, "SAM": {"param": "delta", "required": False}})
+    assert [(a["method_id"], a["value"]) for a in kept] == [("RMAP", "historical_mean"), ("RMAP", -40)]

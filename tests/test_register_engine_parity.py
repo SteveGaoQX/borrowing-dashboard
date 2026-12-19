@@ -150,11 +150,16 @@ def test_ps_sam_register_parameters_equal_engine_reads():
 
 def test_continuous_robust_mean_is_free_and_binary_names_are_refused():
     reg = MethodRegister()
-    assert reg.validate_params("RMAP", {"robust_mean": -50}, "continuous")["robust_mean"] == -50
-    assert reg.validate_params("RMAP", {}, "continuous") == {"robust_weight": 0.2, "robust_n": 1, "n_components": 4}
+    with pytest.raises(ParamError, match="beta_prior"):      # the centre of the intercept prior has no default (RMAP 1.6)
+        reg.validate_params("RMAP", {}, "continuous")
+    with pytest.raises(ParamError, match="mean"):
+        reg.validate_params("RMAP", {"beta_prior": {"sd": "wide"}}, "continuous")
+    bp = {"beta_prior": {"mean": "historical_mean"}}
+    assert reg.validate_params("RMAP", bp, "continuous") == {**bp, "robust_weight": 0.2, "robust_n": 1, "n_components": 4}
+    assert reg.validate_params("RMAP", {**bp, "robust_mean": -50}, "continuous")["robust_mean"] == -50
     for bad in ({"beta_prior_sd": 2}, {"robust_n": 0}, {"tau_prior": {"dist": "HalfNormal", "scale": 0}}):
         with pytest.raises(ParamError):
-            reg.validate_params("RMAP", bad, "continuous")
+            reg.validate_params("RMAP", {**bp, **bad}, "continuous")
 
 
 def test_adj_reg_register_parameters_equal_engine_reads():

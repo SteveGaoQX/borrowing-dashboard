@@ -541,6 +541,8 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
 
 def field_label(method_id: str, param: str, endpoint: str) -> str:
     """The label of an analyst value's field."""
+    if (method_id, endpoint) in REQUIRED_VALUES and param == REQUIRED_VALUES[(method_id, endpoint)][0]:
+        return REQUIRED_VALUES[(method_id, endpoint)][1]
     if param == "delta":
         return f"δ, clinically significant difference in the {_quantity(endpoint)}"
     return {"a0": "a0, the share of the external data counted",
@@ -548,8 +550,39 @@ def field_label(method_id: str, param: str, endpoint: str) -> str:
 
 
 # ---------------------------------------------------------------------------------------------- analyst values
+# Values without a default: the method is listed, the field starts empty and the run waits until the analyst chooses.
+# The page holds the centre itself (a number, or HISTORICAL_MEAN); required_override() turns it into the plan parameter.
+HISTORICAL_MEAN = "historical_mean"
+REQUIRED_VALUES = {
+    ("RMAP", "continuous"): ("beta_prior", "Centre of the prior on the mean control outcome (MAP intercept)"),
+}
+
+
+def required_methods(dataset: dict, register: MethodRegister) -> list[str]:
+    """The compatible methods whose plan needs a value the analyst must choose (compare-all leaves them out until then)."""
+    endpoint = dataset["endpoint"]["type"]
+    ok = {r["method_id"] for r in register.compatibility(dataset) if r["compatible"]}
+    return [m for (m, ep) in REQUIRED_VALUES if ep == endpoint and m in ok]
+
+
+def required_override(method_id: str, param: str, value: Any) -> Any:
+    """The plan parameter for a required value the page holds as a bare centre: RMAP's beta_prior {mean: value}."""
+    if method_id == "RMAP" and param == "beta_prior" and not isinstance(value, dict):
+        return {"mean": value}
+    return value
+
+
+def pooled_historical_mean(dataset: dict) -> float | None:
+    h = [s for s in dataset.get("historical") or [] if s.get("n") and s.get("mean") is not None]
+    n = sum(s["n"] for s in h)
+    return sum(s["n"] * s["mean"] for s in h) / n if n else None
+
+
 def value_hint(method_id: str, param: str, dataset: dict) -> str:
     endpoint = dataset["endpoint"]["type"]
+    if (method_id, endpoint) in REQUIRED_VALUES and param == REQUIRED_VALUES[(method_id, endpoint)][0]:
+        return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "
+                "units: the pooled mean of all historical patients, or your own number. Its SD is one patient's information.")
     name = dataset["endpoint"].get("name", "outcome")
     n_hist = sum(h.get("n") or 0 for h in dataset.get("historical") or [])
     n_c = (dataset.get("current") or {}).get("control", {}).get("n")
@@ -570,6 +603,9 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
 
 def value_meaning(method_id: str, param: str, value: Any, dataset: dict) -> str | None:
     """A live reading of the chosen value, e.g. a0 = 0.17 -> 'about 51 of the 300 external controls'."""
+    if value == HISTORICAL_MEAN:
+        m = pooled_historical_mean(dataset)
+        return "the pooled mean of all historical patients" + (f" ({m:.4g})" if m is not None else "")
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
     n_hist = sum(h.get("n") or 0 for h in dataset.get("historical") or [])
@@ -642,6 +678,9 @@ def initial_values(plan: dict, dataset: dict) -> tuple[dict[str, dict], dict[str
     for mid, v in analyst_values(plan, dataset).items():
         vals[mid] = {v["param"]: v["value"]}
         src[mid] = "unset" if v["value"] is None else "example"
+    for (mid, ep), (param, _) in REQUIRED_VALUES.items():
+        if ep == dataset["endpoint"]["type"] and mid not in vals:
+            vals[mid] = {param: None}; src[mid] = "required"
     return vals, src
 
 
@@ -649,6 +688,8 @@ def value_source_note(source: str | None, method_id: str, endpoint: str | None) 
     """The line under a value's field: who set the value the next run uses."""
     if source == "yours":
         return "your value"
+    if source == "required":
+        return "no default: choose the pooled historical mean or enter your own number; the run waits for it"
     if source == "unset":
         detail = UNSET_DEFAULTS.get((method_id, endpoint))
         return "not set: the method's default applies" + (f" ({detail})" if detail else "") + "; enter a value to set your own"
@@ -660,7 +701,7 @@ def check_value(method_id: str, param: str, value: Any, register: MethodRegister
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return "Enter a value."
     try:
-        register.validate_params(method_id, {param: value}, endpoint)
+        register.validate_params(method_id, {param: required_override(method_id, param, value)}, endpoint)
     except Exception as e:  # the register's schema message
         return str(e).split("\n")[0][:200]
     return None
@@ -675,7 +716,7 @@ def run_options(available: list[str], selected: list[str], values: dict[str, dic
     'ignore' (outcome-based) fits them without covariates, 'adjust' and 'both' with (when the data have them); None
     (no answer passed) leaves the method's default."""
     exclude = [m for m in available if m not in ANCHORS and m not in selected]
-    given = {m: {k: x for k, x in (v or {}).items() if x is not None} for m, v in values.items() if m in selected}
+    given = {m: {k: required_override(m, k, x) for k, x in (v or {}).items() if x is not None} for m, v in values.items() if m in selected}
     if mode in ("adjust", "ignore", "both"):
         reg = register or MethodRegister()
         for m in selected:
@@ -922,7 +963,7 @@ ASSISTANT_SCHEMA = {
                     "method_ids": {"type": "array", "items": {"type": "string"}},
                     "method_id": {"type": "string"},
                     "param": {"type": "string"},
-                    "value": {"type": ["number", "null"]},
+                    "value": {"type": ["number", "string", "null"], "description": "a number; or \"historical_mean\" for a value marked no default that offers it"},
                     "label": {"type": "string", "description": "Button text, at most 6 words"},
                 },
             },
@@ -949,6 +990,10 @@ Answer the analyst's message in plain words, briefly (at most about 120 words), 
   `conclusion_by_rule` (the plan's rule table). Never say or imply anything that contradicts it: a sensitivity analysis
   that meets the decision rule does not make the trial a success when the primary analysis does not; a failed check on
   the primary analysis means "discuss before reporting". `checks` lists the six checks and their status.
+- A value marked "no default" (robust MAP's centre of the prior on the mean control outcome, continuous endpoint) has
+  to be chosen by the analyst; the method does not run without it. Never choose it on your own: when the analyst says
+  how they want it chosen, propose set_value with "historical_mean" (the pooled mean of all historical patients) or
+  with their number.
 - A value marked "prefilled example" was not chosen by the analyst: say so when it matters (a clinically significant
   difference δ, a fixed discount, a borrowing amount must come from the protocol). δ is a difference in the control
   arm, not a non-inferiority margin.
@@ -993,9 +1038,11 @@ def check_actions(actions: list[dict], available: list[str], values: dict[str, d
         elif t == "open_method" and a.get("method_id") in available:
             ok.append({"type": t, "method_id": a["method_id"], "label": a.get("label") or "Open"})
         elif t == "set_value" and a.get("method_id") in values and a.get("param") == values[a["method_id"]]["param"] \
-                and isinstance(a.get("value"), (int, float)) and not isinstance(a.get("value"), bool):
+                and ((isinstance(a.get("value"), (int, float)) and not isinstance(a.get("value"), bool))
+                     or (a.get("value") == HISTORICAL_MEAN and values[a["method_id"]].get("required"))):
+            shown = a["value"] if isinstance(a["value"], str) else f"{a['value']:g}"
             ok.append({"type": t, "method_id": a["method_id"], "param": a["param"], "value": a["value"],
-                       "label": a.get("label") or f"Set {a['param']} = {a['value']:g}"})
+                       "label": a.get("label") or f"Set {a['param']} = {shown}"})
         elif t == "show_comparison":
             ok.append({"type": t, "label": a.get("label") or "Show the comparison"})
     return ok[:4]
