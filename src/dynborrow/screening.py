@@ -309,14 +309,14 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
     example_params = {c["method_id"]: dict(c["params"]) for c in plan["configurations"]}   # before any override
     endpoint = dataset["endpoint"]["type"]
     skipped = []
-    for mid in [m for m in register.ids() if m in available and m not in present]:
+    for mid in [m for m in register.ids() if m in available and m not in present and m not in exclude]:   # excluded: no questions
         meta = EXTRA_METHODS.get(mid, {"label": f"{register.get(mid).name} (register defaults)",
                                        "rationale": "Available on this dataset; run with the register's default parameters."})
         params = overrides.get(mid, {})
         try:
             register.validate_params(mid, params, endpoint)
         except Exception as e:   # a parameter without a default: the analyst has to choose it
-            bp = params.get("beta_prior")
+            bp = params.get("beta_prior") if isinstance(params, dict) else "malformed"
             needs_centre = mid == "RMAP" and endpoint == "continuous" and (bp is None or (isinstance(bp, dict) and bp.get("mean") is None))
             reason = REQUIRED_CHOICES[(mid, endpoint)] if needs_centre else f"needs an analyst choice: {e}"
             skipped.append({"method_id": mid, "reason": reason})

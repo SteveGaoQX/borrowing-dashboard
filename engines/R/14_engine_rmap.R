@@ -51,7 +51,7 @@ map_legacy_keys <- function(key) {
   if (identical(key[[1]], "normal") && is.list(bp) && setequal(names(bp), c("mean", "sd")) && is.numeric(bp$mean) && length(bp$mean) == 1 &&
       identical(bp$sd, "wide")) {
     bp_forms <- c(bp_forms, list(list(beta_prior = list(mean = bp$mean))))
-    if (bp$mean == 0) bp_forms <- c(bp_forms, list(list(beta_prior = NULL)))
+    if (bp$mean == 0) bp_forms <- c(bp_forms, list(list(beta_prior = NULL)), list(list(beta_prior = list())))
   }
   # and a centre-0 prior with a numeric sd was also written {sd: s} (the centre defaulted to 0)
   if (identical(key[[1]], "normal") && is.list(bp) && setequal(names(bp), c("mean", "sd")) && is.numeric(bp$mean) && length(bp$mean) == 1 &&
