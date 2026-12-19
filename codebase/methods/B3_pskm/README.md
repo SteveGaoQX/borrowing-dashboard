@@ -49,7 +49,7 @@ Binary / continuous / count: not applicable (survival-only row). Within survival
 
 `runs/` (details in `runs/README.md`): the no-borrowing case equals survfit / survdiff except the naive RMST SE, which
 psrwe integrates to the first event time after τ (0.8 % too large; this is the 0.6454 vs 0.6385 of the smoke test);
-a base-R rewrite of the whole pipeline equals psrwe to 1e-12; Chen et al. (2024) Tables 4–7 reproduced in 128 of 129
+given psrwe's borrowing amounts, a base-R rewrite of the estimator and its SEs equals psrwe to 1e-12 (its own borrowing amounts differ by up to 0.0011 patients); Chen et al. (2024) Tables 4–7 reproduced in 128 of 129
 checks on Cannon. With borrowing, psrwe's naive KM SE is survfit's infinitesimal jackknife, which is what the paper's
 "conventional" column uses.
 
