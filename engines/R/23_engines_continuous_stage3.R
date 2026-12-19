@@ -284,16 +284,20 @@ engine_commensurate_normal <- function(dataset, params, estimand, execution, rul
   hn <- hist_normal(dataset)
   if (hn$H == 0) stop("COMMENSURATE requires at least one historical study")
   pr <- commensurate_params_normal(params, dataset, estimand)
+  route_note <- NULL
   if (identical(pr$engine, "psborrow2")) {
-    commensurate_default_engine_only(pr, continuous = TRUE)
-    return(commensurate_psborrow2_run(dataset, pr, estimand, execution, rules))
+    ref <- commensurate_reference_settings(pr)          # tau_fixed: psborrow2 has no fixed tau, run the reference
+    if (!length(ref)) return(commensurate_psborrow2_run(dataset, pr, estimand, execution, rules))
+    pr$engine <- "quadrature"
+    route_note <- commensurate_reference_note(ref, "quadrature")
   }
-  ref_warn <- commensurate_reference_warning(dataset, pr, pr$engine)
+  ref_warn <- c(route_note, commensurate_reference_warning(dataset, pr, pr$engine))
   cc <- arm_normal(dataset$current$control); tt <- arm_normal(dataset$current$treatment); hp <- hist_pooled_normal(hn)
   z <- commensurate_normal_parts(hp, cc, tt, pr)
   if (identical(pr$engine, "rstan")) {
     out <- commensurate_fit_normal(dataset, estimand, execution, rules, pr, z, hn, hp, cc, tt)
     out$warnings <- c(ref_warn, out$warnings)
+    out$borrowing$conflict_diagnostics$engine_note <- route_note
     return(out)
   }
   level <- execution$credible_level %||% 0.95
@@ -315,6 +319,7 @@ engine_commensurate_normal <- function(dataset, params, estimand, execution, rul
   if (max(nodes$end_density) > 1e-8) warns <- c(warns, sprintf("tau quadrature: the posterior density at the ends of the log-tau range is %.2g of its maximum; the range may be too narrow", max(nodes$end_density)))
   out$borrowing <- commensurate_borrowing_normal(tau_q, sum(w * (g$mc - g$me)), sum(w * g$me), z, pr, hn, hp,
                                                  list(quadrature_nodes = length(w), log_tau_range = range(nodes$t), end_density_relative = max(nodes$end_density)))
+  out$borrowing$conflict_diagnostics$engine_note <- route_note
   out$warnings <- warns
   out$engine <- engine_meta("quadrature", "borrowengines", "engine_commensurate_normal")
   out
@@ -347,13 +352,13 @@ commensurate_fit_normal <- function(dataset, estimand, execution, rules, pr, z, 
   diag <- list(max_rhat = max(sm[, "Rhat"], na.rm = TRUE), min_n_eff = min(sm[, "n_eff"], na.rm = TRUE),
                divergent_transitions = sum(sapply(sp, function(m) sum(m[, "divergent__"]))),
                max_treedepth_hits = sum(sapply(sp, function(m) sum(m[, "treedepth__"] >= (mc$max_treedepth %||% 12)))),
-               chains = chains, iter = iter, warmup = warmup)
+               chains = chains, iter = iter, warmup = warmup, draws_retained = as.integer(chains * (iter - warmup)))
   level <- execution$credible_level %||% 0.95
   out <- list(estimates = list(mean_control = draw_summary(dr$mean_control, level, basis = "mcmc"),
                                mean_treatment = draw_summary(dr$mean_treatment, level, basis = "mcmc"),
                                mean_difference = draw_summary(dr$mean_difference, level, basis = "mcmc")),
               decision_probabilities = decision_probs(rules, cd, basis = "mcmc", chains = attr(cd, "chains")),
-              mc_se_mean_rd = stats::sd(dr$mean_difference) / sqrt(nrow(dr)))
+              mc_se_mean_rd = mcse_mean_chains(cd$mean_difference, attr(cd, "chains")), n_draws = diag$draws_retained)
   tau_q <- stats::quantile(dr$tau, c(0.05, 0.5, 0.95), names = FALSE)
   out$borrowing <- commensurate_borrowing_normal(tau_q, mean(dr$mean_control - dr$mean_external), mean(dr$mean_external), z, pr, hn, hp, diag)
   out$warnings <- mcmc_warnings(diag)   # 05_wrapper_helpers.R: the same three warnings as before

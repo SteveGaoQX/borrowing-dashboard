@@ -16,7 +16,7 @@ Historical interval log hazards have independent Normal(log(0.1), 2²) priors in
 | `covariate_prior_scale` | prior sd of each covariate slope per sd of that covariate: slope_k ~ N(0, (scale / sd_k)²) per unit, sd_k over the records used | 10 (log-odds per covariate sd) | Wide by default; psborrow2 itself has no default for covariate priors | A smaller value pulls the covariate adjustment toward none |
 | `adjust` | true: fit the participant-level covariates when the dataset has records; false: fit the summary data without covariates | true | — | To compare with and without covariate adjustment |
 | `engine` | psborrow2 (the analysis engine) or rstan (in-house reference for tests and benchmarks: summary data, no covariates, treatment prior centred at 0) | psborrow2 | — | Tests and benchmarks only |
-| `tau_fixed`, `drop_external` | reference engine only: a positive `tau_fixed` holds τ fixed; `drop_external` drops the external likelihood (the no-borrowing end in benchmarks); the default engine refuses both | absent | Degenerate checks (τ = 1e6 → pooling, 1e-6 → no borrowing) | Validation runs |
+| `tau_fixed`, `drop_external` | reference engine only: a positive `tau_fixed` holds τ fixed; `drop_external` drops the external likelihood (the no-borrowing end in benchmarks); given with the default engine, the run uses the reference engine (binary rstan, continuous quadrature) and the result notes it | absent | Degenerate checks (τ = 1e6 → pooling, 1e-6 → no borrowing) | Validation runs, benchmarks |
 | `mcmc` chains / iter / warmup / adapt_delta / max_treedepth | sampler settings (iter counts warmup) | 4 / 3000 / 1000 / 0.95 / 12 | Increase iter if bulk ESS is low; raise adapt_delta if divergences appear | Divergences, R-hat > 1.01 |
 
 Continuous endpoint (`params_schema_by_endpoint.continuous`): the same parameters in outcome units, σ_ref the
@@ -24,7 +24,10 @@ current-control sd. Defaults: `tau_prior` Gamma(0.001, 0.001 σ_ref²) (the bina
 borrowing does not depend on the outcome's units), `baseline_prior` = the plan's control vague prior, `trt_prior`
 N(0, (100 σ_ref)²), `covariate_prior_scale` 100 (slope prior sd per covariate sd, in current-control sds:
 slope_k ~ N(0, (100 σ_ref / sd_k)²)), and `sd_prior` = half-Cauchy(σ_ref, 5 σ_ref) on the one outcome sd of all
-patients (psborrow2's form: a Cauchy density restricted to sd > 0; psborrow2 itself has no default). The engine is left
+patients (psborrow2's form: a Cauchy density restricted to sd > 0; psborrow2 itself has no default). The fit runs on y / σ_ref with
+these priors rescaled (6 significant digits), so with the defaults they are fixed numbers (Gamma(0.001, 0.001),
+N(0, 100²), half-Cauchy(1, 5), slopes N(0, 100²) per covariate sd) and one compiled program serves datasets with
+different sds. The engine is left
 out of a continuous plan to run psborrow2; `quadrature` (τ integrated numerically, exact otherwise) and `rstan` are the
 in-house references with the arm sds known, the only engines that take `tau_fixed`.
 

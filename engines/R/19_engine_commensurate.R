@@ -9,7 +9,9 @@
 #
 # Engines: psborrow2 is the default (and the only engine with covariates). Our own programs stay as references for tests
 # and benchmarks only: binary 'rstan' (inst/stan/commensurate_logit.stan, below), continuous 'quadrature' and 'rstan'
-# (engine_commensurate_normal, 23_engines_continuous_stage3.R; arm sds known). tau_fixed and drop_external exist only there.
+# (engine_commensurate_normal, 23_engines_continuous_stage3.R; arm sds known). tau_fixed and drop_external exist only there:
+# given without a reference engine, the configuration runs the reference (binary rstan, continuous quadrature) and the
+# result says so, since psborrow2 has no fixed tau (the benchmarks' own no-borrowing reference uses them).
 # 90_run.R sends a binary configuration without an engine to engine_commensurate_rstan (its default before 2.0); that
 # function hands it to the default engine, so a configuration without an engine runs psborrow2 on either endpoint.
 
@@ -38,14 +40,15 @@ commensurate_params <- function(params) {
   pr
 }
 
-# tau_fixed and drop_external are reference settings: the default engine estimates tau and always uses the external data.
-commensurate_default_engine_only <- function(pr, continuous) {
-  if (pr$tau_fixed > 0)
-    stop(sprintf("tau_fixed is a reference setting: only engine %s holds tau fixed (tests and benchmarks); the default engine (psborrow2) estimates tau",
-                 if (continuous) "'quadrature' or 'rstan'" else "'rstan'"), call. = FALSE)
-  if (isTRUE(pr$drop_external))
-    stop("drop_external is a reference setting: only engine 'rstan' drops the external likelihood (tests and benchmarks); the default engine (psborrow2) always uses the external controls", call. = FALSE)
-  invisible(TRUE)
+# tau_fixed and drop_external are reference settings: psborrow2 estimates tau and always uses the external data. A
+# configuration that gives them without a reference engine runs the reference engine instead (binary 'rstan', continuous
+# 'quadrature'); commensurate_reference_note() is the result's note saying so.
+commensurate_reference_settings <- function(pr) {
+  c(if (pr$tau_fixed > 0) "tau_fixed", if (isTRUE(pr$drop_external)) "drop_external")
+}
+commensurate_reference_note <- function(settings, engine) {
+  sprintf("%s given: ran the reference engine '%s' (our own program on the summary data, no covariates; tests and benchmarks), not psborrow2, which has no %s",
+          paste(settings, collapse = " and "), engine, if ("tau_fixed" %in% settings) "fixed tau" else "option to drop the external data")
 }
 
 # A reference engine is fitted to the summary data: say so when the dataset offers covariates that were asked for.
@@ -57,9 +60,16 @@ commensurate_reference_warning <- function(dataset, pr, engine) {
 
 # ---- default engine: psborrow2 ----------------------------------------------------------------------------------------
 engine_commensurate_psborrow2 <- function(dataset, params, estimand, execution, rules = list()) {
-  cont <- is_continuous(dataset)
-  pr <- if (cont) commensurate_params_normal(params, dataset, estimand) else commensurate_params(params)
-  commensurate_default_engine_only(pr, cont)
+  if (is_continuous(dataset)) return(engine_commensurate_normal(dataset, params, estimand, execution, rules))  # 23_...
+  pr <- commensurate_params(params)
+  ref <- commensurate_reference_settings(pr)
+  if (length(ref)) {
+    out <- engine_commensurate_rstan(dataset, utils::modifyList(params, list(engine = "rstan")), estimand, execution, rules)
+    note <- commensurate_reference_note(ref, "rstan")
+    out$warnings <- c(note, out$warnings)
+    out$borrowing$conflict_diagnostics$engine_note <- note
+    return(out)
+  }
   commensurate_psborrow2_run(dataset, pr, estimand, execution, rules)
 }
 
@@ -68,6 +78,7 @@ commensurate_psborrow2_run <- function(dataset, pr, estimand, execution, rules =
   out <- commensurate_psborrow2_summary(f, dataset, pr, execution, rules)
   out$warnings <- c(f$frame$warnings, mcmc_warnings(f$diag))
   out$engine <- engine_meta("psborrow2", "psborrow2", "create_analysis_obj(borrowing_hierarchical_commensurate) + mcmc_sample")
+  out$n_draws <- f$diag$draws_retained   # the draws actually kept (chains x sampling iterations), not execution$n_draws
   out
 }
 
@@ -78,7 +89,12 @@ commensurate_psborrow2_run <- function(dataset, pr, estimand, execution, rules =
 # and its compiled executable is reused across datasets. Returns the draws in chain order (psborrow2's names: alpha[1]
 # current intercept, alpha[2] external intercept, beta_trt, tau, beta[k] slope per covariate sd, std_dev_outcome), the
 # patient frame, each covariate's sd (covariate_sd), the slope prior sd per covariate sd (slope_prior_sd) and diagnostics.
-commensurate_psborrow2_fit <- function(dataset, pr, execution) {
+# Continuous: the model is fitted to y / sigma_ref (standardize = TRUE, the default) with every prior rescaled to that unit
+# (tau by sigma_ref^2) and its numbers rounded to 6 significant digits, and the draws are scaled back: the same model
+# (up to that rounding), but the default priors become fixed numbers (tau Gamma(0.001, 0.001), treatment N(0, 100^2), sd
+# half-Cauchy(1, 5), slopes N(0, 100^2) per covariate sd), so datasets with different sds share one compiled program
+# whenever the baseline prior is also proportional to sigma_ref (psborrow2 writes prior numbers into the Stan code).
+commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRUE) {
   cont <- is_continuous(dataset)
   n_hist <- length(dataset$historical %||% list())
   if (n_hist == 0) stop("COMMENSURATE requires at least one historical study")
@@ -87,7 +103,9 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution) {
   if (!any(d$ext == 1L)) stop("COMMENSURATE needs at least one external control")
   K <- length(pf$covariates)
   m <- if (cont) pr$covariate_prior_scale * pr$sigma_ref else pr$covariate_prior_scale
-  M <- cbind(y = as.numeric(d$y), trt = as.numeric(d$trt), ext = as.numeric(d$ext))
+  s <- if (cont && standardize) pr$sigma_ref else 1                 # outcome unit of the fit
+  r6 <- function(x) if (s == 1) x else signif(x, 6)
+  M <- cbind(y = as.numeric(d$y) / s, trt = as.numeric(d$trt), ext = as.numeric(d$ext))
   sdk <- numeric()
   if (K) {
     X <- as.matrix(d[pf$covariates])
@@ -99,16 +117,16 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution) {
     M <- cbind(M, sweep(X, 2, sdk, "/"))
   }
   cs <- cmdstan_setup("psborrow2")
-  covs <- if (K) psborrow2::add_covariates(pf$covariates, psborrow2::prior_normal(0, m)) else NULL
+  covs <- if (K) psborrow2::add_covariates(pf$covariates, psborrow2::prior_normal(0, r6(m / s))) else NULL
   bp <- pr$baseline_prior; tp <- pr$trt_prior; tau <- pr$tau_prior
   outcome <- if (cont) {
-    psborrow2::outcome_cont_normal("y", baseline_prior = psborrow2::prior_normal(bp$mean, bp$sd),
-                                   std_dev_prior = psborrow2::prior_half_cauchy(pr$sd_prior$location, pr$sd_prior$scale))
+    psborrow2::outcome_cont_normal("y", baseline_prior = psborrow2::prior_normal(r6(bp$mean / s), r6(bp$sd / s)),
+                                   std_dev_prior = psborrow2::prior_half_cauchy(r6(pr$sd_prior$location / s), r6(pr$sd_prior$scale / s)))
   } else psborrow2::outcome_bin_logistic("y", baseline_prior = psborrow2::prior_normal(bp$mean, bp$sd))
   an <- cmdstan_cached(cs, psborrow2::create_analysis_obj(
     data_matrix = M, outcome = outcome,
-    borrowing = psborrow2::borrowing_hierarchical_commensurate("ext", tau_prior = psborrow2::prior_gamma(tau$shape, tau$rate)),
-    treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(tp$mean, tp$sd)),
+    borrowing = psborrow2::borrowing_hierarchical_commensurate("ext", tau_prior = psborrow2::prior_gamma(tau$shape, r6(tau$rate / s^2))),
+    treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(r6(tp$mean / s), r6(tp$sd / s))),
     covariates = covs, quiet = TRUE))
   mc <- pr$mcmc
   chains <- as.integer(mc$chains %||% 4); iter <- as.integer(mc$iter %||% 3000); warmup <- as.integer(mc$warmup %||% 1000)
@@ -124,7 +142,12 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution) {
   on.exit(cmdstan_remove_files(fit), add = TRUE)
   vars <- c("alpha[1]", "alpha[2]", "beta_trt", "tau", sprintf("beta[%d]", seq_len(K)), if (cont) "std_dev_outcome")
   dr <- cmdstan_draws_by_chain(fit, vars)
-  diag <- c(cmdstan_fit_diagnostics(fit, vars), list(cmdstan_version = cs$version))
+  if (s != 1) {   # back to outcome units: intercepts, treatment effect, slopes and sd times s; the precision tau over s^2
+    for (v in setdiff(vars, "tau")) dr[[v]] <- dr[[v]] * s
+    dr[["tau"]] <- dr[["tau"]] / s^2
+  }
+  diag <- c(cmdstan_fit_diagnostics(fit, vars), list(cmdstan_version = cs$version),
+            if (cont) list(fitted_outcome_unit = if (s != 1) "y / sigma_ref (priors rescaled, 6 significant digits; draws scaled back)" else "outcome units"))
   list(draws = dr, frame = pf, covariate_sd = sdk, slope_prior_sd = m, n_historical = n_hist, diag = diag)
 }
 
@@ -181,7 +204,7 @@ commensurate_psborrow2_summary <- function(f, dataset, pr, execution, rules = li
        decision_probabilities = decision_probs(rules, draws, basis = "mcmc", chains = attr(dr, "chains")),
        borrowing = list(weight = list(value = tau_q[2], definition = "commensurate_tau_posterior_median", note = note),
                         conflict_diagnostics = cd, prior_description = desc),
-       mc_se_mean_rd = stats::sd(draws[[3]]) / sqrt(length(draws[[3]])))
+       mc_se_mean_rd = mcse_mean_chains(draws[[3]], attr(dr, "chains")))
 }
 
 # ---- binary reference engine 'rstan': our own Stan program (tests and benchmarks) ---------------------------------
@@ -223,7 +246,8 @@ commensurate_summarise <- function(draws, dataset, estimand, execution, rules, e
          prior_description = sprintf("commensurate prior: alpha_c ~ N(alpha_ext, 1/tau), %s; external controls from %d stud%s pooled into one cohort; treatment effect not borrowed",
                                      if (tau_fixed > 0) sprintf("tau fixed at %g", tau_fixed) else sprintf("tau ~ Gamma(shape %g, rate %g)", tau_prior$shape, tau_prior$rate),
                                      hc$H, if (hc$H == 1) "y" else "ies")),
-       mc_se_mean_rd = stats::sd(draws$risk_difference) / sqrt(nrow(draws)),
+       mc_se_mean_rd = mcse_mean_chains(cd$risk_difference, attr(chain_draws, "chains") %||% extra_diag$chains),
+       n_draws = if (!is.null(extra_diag$chains)) as.integer(extra_diag$chains * (extra_diag$iter - extra_diag$warmup)),
        engine = engine)
 }
 
@@ -245,7 +269,7 @@ commensurate_fit_counts <- function(n_c, x_c, n_t, x_t, n_h, x_h, pr, seed) {
   diag <- list(max_rhat = max(sm[, "Rhat"], na.rm = TRUE), min_n_eff = min(sm[, "n_eff"], na.rm = TRUE),
                divergent_transitions = sum(sapply(sp, function(m) sum(m[, "divergent__"]))),
                max_treedepth_hits = sum(sapply(sp, function(m) sum(m[, "treedepth__"] >= (mc$max_treedepth %||% 12)))),
-               chains = chains, iter = iter, warmup = warmup)
+               chains = chains, iter = iter, warmup = warmup, draws_retained = as.integer(chains * (iter - warmup)))
   list(draws = draws, diag = diag, chain_draws = chain_draws)
 }
 

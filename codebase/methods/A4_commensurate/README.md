@@ -46,13 +46,19 @@ patient from the counts; continuous: pseudo-patients whose mean and sd equal eac
 exactly, which give the model the same likelihood). Binary: logistic model; p_control, p_treatment and the risk
 difference are averaged over all current-trial participants, draw by draw (g-computation). Continuous: normal model
 with one outcome sd for all patients, estimated (the arm sds of the summary data are not used); the mean difference is
-the treatment coefficient. No prior ESS is reported. Compiled programs are kept in `DYNBORROW_CMDSTAN_CACHE` (default
-`tools::R_user_dir("dynborrow", "cache")`) and reused across runs.
+the treatment coefficient; the continuous fit runs on y / σ_ref with the priors rescaled and the draws scaled back, so
+datasets with different sds share one compiled program under the default priors. No prior ESS is reported. The Monte
+Carlo standard error of the effect accounts for the autocorrelation within chains, and
+`conflict_diagnostics.draws_retained` gives the draws kept (4 × 2000 by default). Compiled programs are kept in
+`DYNBORROW_CMDSTAN_CACHE` (default `tools::R_user_dir("dynborrow", "cache")`) and reused across runs; a lock in that
+folder, owned by one process, keeps two processes from compiling the same program at once.
 
 **References for tests and benchmarks, not offered for analyses:** our own programs without covariates — binary `rstan`
 (`engines/inst/stan/commensurate_logit.stan`, non-centred), continuous `quadrature` (τ integrated numerically, the rest
 exact) and `rstan` (`commensurate_normal.stan`), both with the arm sds known. `tau_fixed` and `drop_external` exist
-only there. psBayesborrow and hdbayes implement *different* definitions (τ as an SD; per-coefficient spike-and-slab)
+only there; a configuration that gives them without a reference engine (the benchmarks' no-borrowing reference) runs
+the reference (binary rstan, continuous quadrature), and the result's warnings and `conflict_diagnostics.engine_note`
+say so. psBayesborrow and hdbayes implement *different* definitions (τ as an SD; per-coefficient spike-and-slab)
 and are not substitutes for the engine.
 
 **The smoke test below runs psBayesborrow, not the platform engine.** psBayesborrow is a CRAN binary with precompiled

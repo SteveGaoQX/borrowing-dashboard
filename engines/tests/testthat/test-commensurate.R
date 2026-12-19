@@ -81,6 +81,35 @@ test_that("g-computation: plogis without covariates; with covariates the populat
   expect_error(gcomp_draws(a, b, G[1:2, ], X), "one row per draw")
 })
 
+test_that("MCSE of a mean from chain-ordered draws: posterior::mcse_mean per chain matrix, larger than sd / sqrt(n) for sticky chains", {
+  skip_if_not_installed("posterior")
+  set.seed(1); ar <- function(n) as.numeric(stats::filter(rnorm(n), 0.9, method = "recursive"))
+  x <- c(ar(2000), ar(2000), ar(2000), ar(2000))
+  expect_equal(mcse_mean_chains(x, 4), posterior::mcse_mean(matrix(x, ncol = 4)))
+  expect_gt(mcse_mean_chains(x, 4), 3 * sd(x) / sqrt(length(x)))           # autocorrelation 0.9: about sqrt(19) times larger
+  expect_equal(mcse_mean_chains(x), sd(x) / sqrt(length(x)))                 # no chain structure: the independent-draw formula
+})
+
+test_that("compile lock: held by its owner however long; taken over only from a dead owner on this host; released only by its owner", {
+  lock <- file.path(tempfile("lk"), ".compile.lock"); dir.create(dirname(lock))
+  lk <- compile_lock_acquire(lock)
+  expect_true(dir.exists(lock)); expect_equal(compile_lock_owner(lock), lk$token)
+  Sys.setFileTime(lock, Sys.time() - 1800)                                   # an old lock whose owner (this process) is alive
+  expect_false(compile_lock_stale(lock))
+  expect_error(compile_lock_acquire(lock, wait = 0.5), "waited 0 s for the CmdStan compile lock")
+  writeLines(paste(Sys.info()[["nodename"]], 999999L, "x", sep = "|"), file.path(lock, "owner"))   # a dead owner
+  expect_true(compile_lock_stale(lock))
+  compile_lock_release(lk)                                                   # not ours any more: left alone
+  expect_true(dir.exists(lock))
+  lk2 <- compile_lock_acquire(lock, wait = 5)                                # takes over from the dead owner
+  expect_equal(compile_lock_owner(lock), lk2$token)
+  writeLines(paste("another-host", 1L, "y", sep = "|"), file.path(lock, "owner"))
+  expect_false(compile_lock_stale(lock))                                     # another host: only the very-old rule
+  Sys.setFileTime(lock, Sys.time() - 8000); expect_true(compile_lock_stale(lock))
+  writeLines(lk2$token, file.path(lock, "owner")); compile_lock_release(lk2)
+  expect_false(dir.exists(lock))
+})
+
 test_that("participant-level records give the covariates; records that cannot be used fall back with a warning", {
   ds <- pl_binary()
   pf <- patient_frame(ds)
@@ -97,11 +126,10 @@ test_that("participant-level records give the covariates; records that cannot be
   expect_equal(sum(pb$data$y[pb$data$ext == 0 & pb$data$trt == 0]), 23)
 })
 
-test_that("settings: tau_fixed and drop_external only with the reference engine; a constant covariate is refused", {
-  expect_error(engine_commensurate_rstan(conc, list(tau_fixed = 1), com_est, com_ex()), "tau_fixed is a reference setting")
-  expect_error(engine_commensurate_psborrow2(conc, list(drop_external = TRUE), com_est, com_ex()), "drop_external is a reference setting")
-  r <- run_configuration(com_env(list(tau_fixed = 2)), conc)
-  expect_equal(r$status, "failed"); expect_match(r$error, "tau_fixed is a reference setting")
+test_that("settings: tau_fixed and drop_external send the run to the reference engine; a constant covariate is refused", {
+  expect_equal(commensurate_reference_settings(commensurate_params(list(tau_fixed = 1, drop_external = TRUE))), c("tau_fixed", "drop_external"))
+  expect_length(commensurate_reference_settings(commensurate_params(list())), 0)
+  expect_match(commensurate_reference_note("drop_external", "rstan"), "^drop_external given: ran the reference engine 'rstan'")
   expect_error(engine_commensurate_rstan(conc, list(engine = "nonsense"), com_est, com_ex()), "COMMENSURATE engine 'nonsense' has no binary-endpoint path")
   expect_error(engine_commensurate_rstan(conc, list(engine = "rstan", trt_prior = list(dist = "normal", mean = 0.5, sd = 10)), com_est, com_ex()),
                "centres the treatment prior at 0")
@@ -196,6 +224,8 @@ test_that("dispatcher: participant-level records with covariates, default engine
   expect_equal(d$basis, "mcmc"); expect_true(is.finite(d$mc_se) && d$mc_se > 0 && d$mc_se < 0.05)
   expect_equal(r$estimates$p_control$basis, "mcmc")
   cd <- r$borrowing$conflict_diagnostics
+  expect_equal(cd$draws_retained, 2L * 1000L)                                   # the draws kept, not execution$n_draws
+  expect_true(is.finite(r$provenance$mc_se_mean_risk_difference) && r$provenance$mc_se_mean_risk_difference > 0)
   expect_true(all(c("tau_posterior_median", "logit_gap_posterior_mean", "p_external_posterior_mean", "divergent_transitions", "max_rhat",
                     "min_ess_bulk", "cmdstan_version", "patient_data", "averaging_population") %in% names(cd)))
   expect_equal(cd$patient_data, "participant_level")
@@ -245,6 +275,15 @@ test_that("rstan reference, drop_external: the same model without the external l
   expect_lt(rz$borrowing$conflict_diagnostics$max_rhat, 1.05)
   expect_lt(rz$estimates$p_control$mean, 0.1)
   expect_null(engine_commensurate_rstan(conc, ref, com_est, com_ex())$borrowing$conflict_diagnostics$external_likelihood)
+  # the benchmark's no-borrowing reference without an engine (Track S commensurate_noext; the register fills in engine
+  # psborrow2): it runs the rstan reference, the same numbers, with a note
+  for (eng in list(NULL, "psborrow2")) {
+    r <- run_configuration(com_env(c(fast, list(drop_external = TRUE, tau_fixed = 1, engine = eng))), conc)
+    expect_equal(r$status, "ok"); expect_equal(r$engine$name, "rstan")
+    expect_equal(r$estimates$p_control$mean, engine_commensurate_rstan(conc, p, com_est, com_ex())$estimates$p_control$mean, tolerance = 1e-12)
+    expect_true(any(grepl("^tau_fixed and drop_external given: ran the reference engine 'rstan'", unlist(r$warnings))))
+    expect_match(r$borrowing$conflict_diagnostics$engine_note, "not psborrow2, which has no fixed tau")
+  }
   # a dataset with covariates: the reference fits the summary data and says so
   w <- engine_commensurate_rstan(pl_binary(), ref, com_est, com_ex())$warnings
   expect_true("engine 'rstan' is a reference fitted to the summary data: the participant-level covariates are not used" %in% w)

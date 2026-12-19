@@ -6,9 +6,11 @@
 #   gcomp_draws()              per-draw control and treatment means averaged over the covariates of a population
 #   cmdstan_setup()            psborrow2 / cmdstanr / CmdStan present, the persistent compile cache, the CmdStan version
 #   cmdstan_cached()           evaluate a compile step with that cache and a lock shared by every R process
+#   compile_lock_acquire() / compile_lock_release()   that lock: a directory holding its owner (host, pid, token)
 #   cmdstan_fit_diagnostics()  sampler diagnostics of a CmdStanMCMC fit; mcmc_warnings() turns them into result warnings
 #   cmdstan_draws_by_chain()   draws of some variables in chain order (chain 1's iterations, then chain 2's, ...)
 #   cmdstan_remove_files()     delete a fit's CSV and data files once its draws have been read
+#   mcse_mean_chains()         Monte Carlo standard error of a posterior mean from chain-ordered draws
 
 # ---- patient rows -----------------------------------------------------------------------------------------------
 # n values with mean `mean` and sd `sd` exactly (sd with the n - 1 denominator, as the dataset's arm sd): evenly spaced
@@ -142,27 +144,62 @@ cmdstan_setup <- function(packages = c("psborrow2", "cmdstanr")) {
 
 # Evaluate `expr` (a step that writes and compiles a Stan program, e.g. psborrow2::create_analysis_obj) with cmdstanr
 # writing program files into the cache of `cs` (from cmdstan_setup()), holding a lock shared by every R process that uses
-# the cache, so two processes never build the same executable at the same time. The lock is a directory (mkdir is
-# atomic); one older than `stale` seconds is left over from a killed process and is removed.
-cmdstan_cached <- function(cs, expr, wait = 900, stale = 300) {
+# the cache, so two processes never build the same executable at the same time.
+cmdstan_cached <- function(cs, expr, wait = 3600) {
   old <- options(cmdstanr_write_stan_file_dir = cs$cache_dir)
   on.exit(options(old), add = TRUE)
-  lock <- file.path(cs$cache_dir, ".compile.lock")
-  t0 <- Sys.time()
-  repeat {
-    if (dir.create(lock, showWarnings = FALSE)) break
-    age <- as.numeric(difftime(Sys.time(), file.mtime(lock), units = "secs"))
-    if (is.finite(age) && age > stale) { unlink(lock, recursive = TRUE); next }
-    if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > wait)
-      stop(sprintf("waited %d s for the CmdStan compile lock %s (remove it if no compile is running)", as.integer(wait), lock), call. = FALSE)
-    Sys.sleep(0.25)
-  }
-  on.exit(unlink(lock, recursive = TRUE), add = TRUE)
+  lk <- compile_lock_acquire(file.path(cs$cache_dir, ".compile.lock"), wait = wait)
+  on.exit(compile_lock_release(lk), add = TRUE)
   expr
 }
 
+# An interprocess lock: a directory (mkdir is atomic) with a file `owner` naming the holder's host, process id and a
+# random token. A waiting process removes the lock only when its owner is gone: same host and that process no longer
+# alive, or the lock older than `very_old` seconds (a holder on another host, or an owner file never written). A slow
+# compile therefore keeps the lock however long it takes. Release removes the lock only if the owner file still carries
+# our token, so we never delete a lock another process has taken since.
+compile_lock_acquire <- function(lock, wait = 3600, very_old = 7200, poll = 0.25) {
+  host <- Sys.info()[["nodename"]]; pid <- Sys.getpid()
+  token <- paste(host, pid, format(Sys.time(), "%Y%m%d%H%M%OS6"), sample.int(.Machine$integer.max, 1), sep = "|")
+  t0 <- Sys.time()
+  repeat {
+    if (dir.create(lock, showWarnings = FALSE)) {
+      writeLines(token, file.path(lock, "owner"))
+      return(list(lock = lock, token = token))
+    }
+    if (compile_lock_stale(lock, very_old)) { unlink(lock, recursive = TRUE); next }
+    if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > wait)
+      stop(sprintf("waited %d s for the CmdStan compile lock %s, held by %s (remove it if that process is not compiling)",
+                   as.integer(wait), lock, paste(compile_lock_owner(lock), collapse = " ")), call. = FALSE)
+    Sys.sleep(poll)
+  }
+}
+
+compile_lock_owner <- function(lock) {
+  f <- file.path(lock, "owner")
+  x <- tryCatch(if (file.exists(f)) readLines(f, n = 1, warn = FALSE) else character(), error = function(e) character())
+  if (length(x)) x else NA_character_
+}
+
+compile_lock_stale <- function(lock, very_old = 7200) {
+  age <- as.numeric(difftime(Sys.time(), file.mtime(lock), units = "secs"))
+  if (!is.finite(age)) return(FALSE)                      # gone meanwhile: the next mkdir decides
+  if (age > very_old) return(TRUE)
+  own <- strsplit(compile_lock_owner(lock), "|", fixed = TRUE)[[1]]
+  if (length(own) < 2 || is.na(own[1])) return(FALSE)     # owner not written yet (or unreadable): wait
+  if (!identical(own[1], Sys.info()[["nodename"]])) return(FALSE)
+  pid <- suppressWarnings(as.integer(own[2]))
+  is.finite(pid) && !isTRUE(tools::pskill(pid, 0L))       # signal 0 tests whether the process exists
+}
+
+compile_lock_release <- function(lk) {
+  if (identical(compile_lock_owner(lk$lock), lk$token)) unlink(lk$lock, recursive = TRUE)
+  invisible(NULL)
+}
+
 # Sampler diagnostics of a CmdStanMCMC fit, under the names the rstan engines use: the largest Rhat and the smallest bulk
-# ESS over `pars`, divergent transitions and iterations at the maximum tree depth (after warmup), and the run's settings.
+# ESS over `pars`, divergent transitions and iterations at the maximum tree depth (after warmup), the run's settings and
+# the number of draws kept (draws_retained = chains x sampling iterations).
 cmdstan_fit_diagnostics <- function(fit, pars) {
   sm <- posterior::summarise_draws(fit$draws(pars, format = "draws_array"), "rhat", "ess_bulk")
   sd <- fit$sampler_diagnostics(format = "draws_array")
@@ -172,6 +209,7 @@ cmdstan_fit_diagnostics <- function(fit, pars) {
        divergent_transitions = as.integer(sum(sd[, , "divergent__"])),
        max_treedepth_hits = as.integer(sum(sd[, , "treedepth__"] >= md$max_treedepth)),
        chains = as.integer(fit$num_chains()), iter = as.integer(md$iter_warmup + md$iter_sampling), warmup = as.integer(md$iter_warmup),
+       draws_retained = as.integer(fit$num_chains() * md$iter_sampling),
        adapt_delta = md$adapt_delta, max_treedepth = as.integer(md$max_treedepth))
 }
 
@@ -198,4 +236,16 @@ cmdstan_remove_files <- function(fit) {
   files <- files[!is.na(files) & nzchar(files)]
   if (length(files)) unlink(files)
   invisible(files)
+}
+
+# Monte Carlo standard error of the posterior mean of `x`, draws in chain order (`chains` chains of equal length):
+# posterior::mcse_mean on the iterations x chains matrix, which accounts for the autocorrelation within chains. Without
+# the chain structure (or posterior) it falls back to sd / sqrt(n), the independent-draw formula.
+mcse_mean_chains <- function(x, chains = NULL) {
+  n <- length(x)
+  if (!is.null(chains) && chains >= 1 && n %% chains == 0 && n / chains >= 4 && requireNamespace("posterior", quietly = TRUE)) {
+    v <- tryCatch(posterior::mcse_mean(matrix(x, ncol = chains)), error = function(e) NA_real_)
+    if (is.finite(v)) return(v)
+  }
+  stats::sd(x) / sqrt(n)
 }

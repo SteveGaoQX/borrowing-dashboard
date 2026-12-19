@@ -112,10 +112,12 @@ test_that("dispatcher, decision rules and guards", {
   bad <- run_configuration(cont_env("COMMENSURATE", list(engine = "nonsense")), com_ds())
   expect_equal(bad$status, "failed"); expect_match(bad$error, "COMMENSURATE engine 'nonsense' has no continuous-endpoint path", fixed = TRUE)
   expect_error(commensurate_params_normal(list(engine = "nonsense"), com_ds(), cont_estimand()), "no continuous-endpoint path")
-  # reference settings: the default engine refuses them
-  expect_error(engine_commensurate_normal(com_ds(), list(tau_fixed = 1), cont_estimand(), com_ex()), "tau_fixed is a reference setting: only engine 'quadrature' or 'rstan'")
+  # reference settings without an engine run the quadrature reference, with a note
   fx <- run_configuration(cont_env("COMMENSURATE", list(tau_fixed = 1)), com_ds())
-  expect_equal(fx$status, "failed"); expect_match(fx$error, "tau_fixed is a reference setting")
+  expect_equal(fx$status, "ok"); expect_equal(fx$engine$name, "quadrature")
+  expect_equal(fx$estimates, run_configuration(cont_env("COMMENSURATE", c(qd, list(tau_fixed = 1))), com_ds())$estimates)
+  expect_match(fx$warnings[[1]], "^tau_fixed given: ran the reference engine 'quadrature'")
+  expect_match(fx$borrowing$conflict_diagnostics$engine_note, "no fixed tau")
   expect_error(engine_commensurate_normal(cont_dataset(hist = list()), list(), cont_estimand(), com_ex()), "requires at least one")
   expect_error(engine_commensurate_normal(com_ds(), list(tau_prior = list(dist = "gamma", shape = 0, rate = 1)), cont_estimand(), com_ex()), "tau_prior")
   expect_error(engine_commensurate_normal(com_ds(), list(sd_prior = list(dist = "HalfCauchy", location = 1, scale = 0)), cont_estimand(), com_ex()), "sd_prior")
@@ -231,4 +233,43 @@ test_that("psborrow2 with participant-level covariates: the mean difference is t
   expect_equal(r$status, "ok"); expect_equal(r$engine$name, "psborrow2")
   expect_equal(r$borrowing$conflict_diagnostics$patient_data, "participant_level")
   expect_match(r$borrowing$prior_description, "covariates x1, x2, x3, x4")
+  # adjust = false: the summary data (pseudo-patients), no covariates
+  r0 <- run_configuration(cont_env("COMMENSURATE", list(adjust = FALSE, mcmc = list(chains = 2, iter = 2000, warmup = 1000)), estimand = est), ds)
+  expect_equal(r0$status, "ok"); expect_equal(r0$engine$name, "psborrow2")
+  expect_equal(r0$borrowing$conflict_diagnostics$patient_data, "summary"); expect_null(r0$borrowing$conflict_diagnostics$covariates)
+  expect_match(r0$borrowing$prior_description, "no covariates")
+  expect_equal(r0$borrowing$conflict_diagnostics$draws_retained, 2000L)
+})
+
+test_that("psborrow2 continuous is fitted to y / sigma_ref: the posterior of the fit in outcome units, and one program for datasets with different sds", {
+  skip_if_not(com_cmdstan_ok(), no_cmdstan)
+  # the same model up to the 6-digit rounding of the rescaled priors: two independent runs agree within Monte Carlo error
+  mc <- list(chains = 4, iter = 6000, warmup = 1000)
+  ds <- com_ds(mean_h = 11.5, sd = 4.2, n_h = 400, n_c = 200, n_t = 200)
+  est <- cont_estimand(c_sd = signif(100 * 4.2, 6))
+  pr <- com_pr(ds, list(mcmc = mc), est)
+  a <- commensurate_psborrow2_fit(ds, pr, com_ex(5))                          # y / sigma_ref (the default)
+  b <- commensurate_psborrow2_fit(ds, pr, com_ex(6), standardize = FALSE)     # outcome units
+  expect_match(a$diag$fitted_outcome_unit, "^y / sigma_ref"); expect_equal(b$diag$fitted_outcome_unit, "outcome units")
+  sa <- commensurate_psborrow2_summary(a, ds, pr, com_ex()); sb <- commensurate_psborrow2_summary(b, ds, pr, com_ex())
+  for (k in c("mean_control", "mean_treatment", "mean_difference")) {
+    expect_lt(abs(sa$estimates[[k]]$mean - sb$estimates[[k]]$mean), 0.1 * sb$estimates[[k]]$sd, label = k)
+    expect_lt(abs(sa$estimates[[k]]$sd / sb$estimates[[k]]$sd - 1), 0.08, label = k)
+  }
+  expect_lt(abs(log(median(a$draws$tau) / median(b$draws$tau))), 0.35)
+  expect_lt(abs(median(a$draws$std_dev_outcome) / median(b$draws$std_dev_outcome) - 1), 0.03)
+  # default priors and a baseline prior proportional to sigma_ref (as the plans set it): one executable for two sds
+  withr::local_envvar(DYNBORROW_CMDSTAN_CACHE = tempfile("cmdstan_cache"))
+  exe <- function() { f <- list.files(cmdstan_setup()$cache_dir, pattern = "^model_"); f[!grepl("\\.[A-Za-z]+$", f)] }
+  quick <- list(mcmc = list(chains = 2, iter = 600, warmup = 300))
+  for (sc in c(1, 2.3)) {
+    d <- com_ds(scale = sc)
+    e <- cont_estimand(c_sd = signif(100 * 4.2 * sc, 6))
+    r <- commensurate_psborrow2_fit(d, com_pr(d, quick, e), com_ex(5))
+    expect_equal(length(exe()), 1L, label = sprintf("programs after the dataset with sd %g", 4.2 * sc))
+  }
+  # in outcome units the second dataset needs its own program (psborrow2 writes the prior numbers into the code)
+  d <- com_ds(scale = 2.3)
+  commensurate_psborrow2_fit(d, com_pr(d, quick, cont_estimand(c_sd = signif(100 * 4.2 * 2.3, 6))), com_ex(5), standardize = FALSE)
+  expect_equal(length(exe()), 2L)
 })
