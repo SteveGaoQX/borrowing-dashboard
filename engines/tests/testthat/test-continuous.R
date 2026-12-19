@@ -216,22 +216,22 @@ test_that("continuous SAM weight from the summary data equals SAMprior's weight 
   }
 })
 
-test_that("continuous PSCL equals the independent reference (estimates, SEs, intervals, allocation)", {
+test_that("continuous PSCL equals the independent reference (estimates, SEs, intervals, allocation, strata on all current)", {
   skip_if_not_installed("psrwe")
   ds <- example_json("synthetic_pscl_continuous_imbalanced_v1")
   af <- pl_analysis_frame(ds, read_participant_level(ds))
   expect_type(af$frame$y, "double")
   q <- c("mean_control", "mean_treatment", "mean_difference")
-  for (alloc in c("distance", "inverse_distance")) for (A in c(0, 40, 150)) {
-    r <- run_configuration(cont_env("PSCL", list(total_borrow = A, n_strata = 5, allocation = alloc, stderr_method = "jk")), ds)
-    expect_equal(r$status, "ok", info = paste(alloc, A))
+  for (A in c(0, 40, 150)) {
+    r <- run_configuration(cont_env("PSCL", list(total_borrow = A, n_strata = 5, stderr_method = "jk")), ds)
+    expect_equal(r$status, "ok", info = paste(A))
     st <- r$borrowing$ps_diagnostics$strata
     ovl <- vapply(st, `[[`, numeric(1), "overlap")
-    ref <- pscl_reference(af$frame, af$covariates, 5, A, alloc, 0.95, ovl = ovl, outcome_type = "continuous")
+    ref <- pscl_reference(af$frame, af$covariates, 5, A, "distance", 0.95, ovl = ovl, outcome_type = "continuous")
     for (k in q) {
       e <- r$estimates[[k]]
-      expect_equal(e$estimate, ref[[k]]$estimate, tolerance = 1e-12, info = paste(alloc, A, k))
-      expect_equal(e$se, ref[[k]]$se, tolerance = 1e-12, info = paste(alloc, A, k))
+      expect_equal(e$estimate, ref[[k]]$estimate, tolerance = 1e-12, info = paste(A, k))
+      expect_equal(e$se, ref[[k]]$se, tolerance = 1e-12, info = paste(A, k))
       expect_equal(c(e$interval$lower, e$interval$upper), c(ref[[k]]$lower, ref[[k]]$upper), tolerance = 1e-12)
       expect_equal(e$interval$type, "wald_confidence")
     }
@@ -241,8 +241,9 @@ test_that("continuous PSCL equals the independent reference (estimates, SEs, int
     expect_null(r$borrowing$comparison)
   }
   # total_borrow = 0: post-stratified current-only means with sample-sd SEs, by hand from psrwe's strata
-  r0 <- run_configuration(cont_env("PSCL", list(total_borrow = 0, n_strata = 5, allocation = "distance", stderr_method = "jk")), ds)
-  ps <- psrwe::psrwe_est(af$frame, v_covs = af$covariates, v_grp = "grp", cur_grp_level = 1, v_arm = "arm", ctl_arm_level = "control", nstrata = 5)
+  r0 <- run_configuration(cont_env("PSCL", list(total_borrow = 0, n_strata = 5, stderr_method = "jk")), ds)
+  ps <- psrwe::psrwe_est(af$frame, v_covs = af$covariates, v_grp = "grp", cur_grp_level = 1, v_arm = "arm", ctl_arm_level = "control", nstrata = 5,
+                         stra_ctl_only = FALSE)
   d <- ps$data[ps$data$grp == 1, ]
   by <- split(d, d[["_strata_"]])
   mu <- function(s, a) mean(s$y[s$arm == a]); se <- function(s, a) sd(s$y[s$arm == a]) / sqrt(sum(s$arm == a)); n <- function(s, a) sum(s$arm == a)
@@ -263,7 +264,7 @@ test_that("continuous participant-level records that disagree with the aggregate
     ds$participant_level$path <- "p.csv"
     ds <- edit_dataset(ds); attr(ds, "base_dir") <- dir; ds
   }
-  env <- cont_env("PSCL", list(total_borrow = 40, n_strata = 5, allocation = "distance", stderr_method = "jk"))
+  env <- cont_env("PSCL", list(total_borrow = 40, n_strata = 5, stderr_method = "jk"))
   first_cc <- function(df) which(df$source == "current" & df$arm == "control")[1]
   r <- run_configuration(env, edited(function(df) { df$outcome[first_cc(df)] <- df$outcome[first_cc(df)] + 1; df }))
   expect_equal(r$status, "failed"); expect_match(r$error, "current control has n=50, mean=.* but the aggregate view says")

@@ -97,7 +97,6 @@ def test_pscl_end_to_end(plan_factory, tmp_path):
         {"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "no borrowing"},
         {"config_id": "pscl0", "method_id": "PSCL", "role": "comparator", "params": {"total_borrow": 0}, "label": "PSCL A = 0"},
         {"config_id": "pscl", "method_id": "PSCL", "role": "primary", "params": {"total_borrow": 50}, "label": "PSCL A = 50"},
-        {"config_id": "pscl_inv", "method_id": "PSCL", "role": "comparator", "params": {"total_borrow": 50, "allocation": "inverse_distance"}, "label": "PSCL A = 50, inverse"},
     ])
     plan["dataset_ref"]["data_hash"] = dataset_hash(ds, DATASETS)
     rec = run_plan(plan, ds, reg, out_root=tmp_path, dataset_dir=DATASETS)
@@ -114,8 +113,8 @@ def test_pscl_end_to_end(plan_factory, tmp_path):
     dg = r["borrowing"]["ps_diagnostics"]
     assert {"strata", "smd", "trimming", "ps_histogram", "allocation"} <= set(dg)
     assert sum(s["n_borrow"] for s in dg["strata"]) == pytest.approx(50.0)
-    assert by["pscl_inv"]["borrowing"]["ps_diagnostics"]["allocation"]["method"] == "inverse_distance"
-    # total_borrow = 0: current-only control rate (equal-size strata) with no external information
+    assert dg["allocation"]["method"] == "distance" and "PS of all current participants" in dg["stratification"]
+    # total_borrow = 0: strata weighted by current-control counts, so the control rate is the crude current rate
     cc = ds["current"]["control"]
     assert by["pscl0"]["estimates"]["p_control"]["estimate"] == pytest.approx(cc["x"] / cc["n"], abs=1e-14)
     assert by["pscl0"]["borrowing"]["weight"]["value"] == 0

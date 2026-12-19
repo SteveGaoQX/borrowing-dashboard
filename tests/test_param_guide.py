@@ -81,7 +81,7 @@ def test_values_and_allowed_ranges_read_like_statistics_not_json():
     assert allowed_text(props("RMAP", "binary")["n_components"]) == "whole number in [1, 4]"
     assert allowed_text(props("RMAP", "continuous")["beta_prior"]) == "N(mean, sd) with sd > 0"
     assert allowed_text(props("PS_SAM", "binary")["trim"]) == "2 values, each a number in [0, 1]"
-    assert allowed_text(props("PSCL", "binary")["allocation"]) == "one of: distance, inverse_distance"
+    assert "allocation" not in props("PSCL", "binary")
     assert allowed_text(props("PSCL", "binary")["total_borrow"]) == "number >= 0"
     assert allowed_text(props("COMMENSURATE", "binary")["tau_prior"]) == "Gamma(shape, rate) with shape > 0, rate > 0"
 

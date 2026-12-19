@@ -61,5 +61,4 @@ size, number of strata, inverse_distance, PS-model misspecification and continuo
 ## TODOs
 
 None for this row. Platform decisions, not made here: whether to expose cjk (or sjk / sbs) in methods.yaml (runs/6 recommends cjk as an
-option and cbs not as it is), and whether the engine should guard `inverse_distance` against strata with overlap 0
-(runs/7, finding 3).
+option and cbs not as it is). `inverse_distance` is no longer offered (the engine accepts only `distance`).

@@ -2,12 +2,13 @@
 # Written from the method (Chen et al. 2020) and the psrwe 3.2 documentation of its choices; it calls no psrwe code.
 #
 #   1. PS = P(current trial | x) from a main-effects logistic regression on all participants.
-#   2. Strata: S quantile intervals (c_{k-1}, c_k] of the current-control PS. External controls outside
-#      (c_0, c_S] are trimmed; current participants outside it go to the first / last stratum.
+#   2. Strata: S quantile intervals (c_{k-1}, c_k] of the PS of all current participants (Chen et al. 2020; psrwe
+#      stra_ctl_only = FALSE), or of the current controls only with stra_ctl_only = TRUE (psrwe's default). External
+#      controls outside (c_0, c_S] are trimmed; current participants outside it go to the first / last stratum.
 #   3. Overlap per stratum: overlapping coefficient of the PS densities of current and external controls
 #      (kernel density, bandwidth "nrd"); a stratum with fewer than min_n0 external controls gets overlap 0.
-#   4. Allocation of the total borrowing A: "distance" uses r_s / sum(r), "inverse_distance" uses
-#      (1/(1 - r_s)) / sum(1/(1 - r)); N_borrow,s = min(n_ext,s, A * proportion_s), lambda_s = N_borrow,s / n_ext,s.
+#   4. Allocation of the total borrowing A in proportion to the overlap, r_s / sum(r);
+#      N_borrow,s = min(n_ext,s, A * proportion_s), lambda_s = N_borrow,s / n_ext,s.
 #   5. Control rate in stratum s: maximiser of the composite likelihood L_cur * L_ext^lambda_s, i.e.
 #      (n_1 ybar_1 + N_borrow ybar_0) / (n_1 + N_borrow). Jackknife SE leaves out each current and each external
 #      control once with N_borrow fixed; without borrowing the binomial Wald SE (binary) or the sample sd / sqrt(n)
@@ -30,15 +31,15 @@ ovl_density <- function(p0, p1) {
   sum((m[-1] + m[-length(m)]) / 2 * diff(d0$x))
 }
 
-pscl_reference <- function(frame, covs, n_strata = 5, total_borrow, allocation = c("distance", "inverse_distance"),
-                           level = 0.95, min_n0 = 10, ovl = NULL, outcome_type = c("binary", "continuous")) {
-  allocation <- match.arg(allocation)
+pscl_reference <- function(frame, covs, n_strata = 5, total_borrow, allocation = "distance", level = 0.95, min_n0 = 10,
+                           ovl = NULL, outcome_type = c("binary", "continuous"), stra_ctl_only = FALSE) {
+  if (!identical(allocation, "distance")) stop("pscl_reference: only allocation = 'distance' is implemented")
   outcome_type <- match.arg(outcome_type)
   se_wald <- function(y1) if (outcome_type == "continuous") stats::sd(y1) / sqrt(length(y1)) else { th <- mean(y1); sqrt(th * (1 - th) / length(y1)) }
   S <- n_strata
   ps <- stats::glm(stats::reformulate(covs, "grp"), family = stats::binomial(), data = frame)$fitted.values
   cur <- frame$grp == 1; ctl <- frame$arm == "control"; ext <- !cur
-  cuts <- stats::quantile(ps[cur & ctl], seq(0, 1, length.out = S + 1), names = FALSE)
+  cuts <- stats::quantile(ps[if (stra_ctl_only) cur & ctl else cur], seq(0, 1, length.out = S + 1), names = FALSE)
   st <- rep(NA_integer_, length(ps))
   for (k in seq_len(S)) st[ps > cuts[k] & ps <= cuts[k + 1]] <- k
   st[cur & ps <= cuts[1]] <- 1L
@@ -51,7 +52,7 @@ pscl_reference <- function(frame, covs, n_strata = 5, total_borrow, allocation =
   })
   r <- vapply(tab, `[[`, numeric(1), "ovl")
   n_e <- vapply(tab, function(t) length(t$i_e), numeric(1))
-  prop <- if (allocation == "distance") r / sum(r) else (1 / (1 - r)) / sum(1 / (1 - r))
+  prop <- r / sum(r)
   nb <- pmin(n_e, total_borrow * prop)
   ctl_s <- t(vapply(seq_len(S), function(k) {
     y1 <- y[tab[[k]]$i_cc]; y0 <- y[tab[[k]]$i_e]; n1 <- length(y1); n0 <- length(y0); b <- nb[k]
