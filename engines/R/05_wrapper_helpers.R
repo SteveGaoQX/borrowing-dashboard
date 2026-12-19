@@ -172,8 +172,10 @@ compile_lock_acquire <- function(lock, wait = 3600, very_old = 7200, poll = 0.25
     }
     if (compile_lock_stale(lock, very_old) && compile_lock_reap(lock, very_old)) next
     if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > wait)
-      stop(sprintf("waited %d s for the CmdStan compile lock %s, held by %s (remove it if that process is not compiling)",
-                   as.integer(wait), lock, paste(compile_lock_owner(lock), collapse = " ")), call. = FALSE)
+      stop(sprintf("waited %d s for the CmdStan compile lock %s, held by %s (remove it if that process is not compiling)%s",
+                   as.integer(wait), lock, paste(compile_lock_owner(lock), collapse = " "),
+                   if (dir.exists(paste0(lock, ".reap"))) sprintf("; %s.reap exists: if no process is reaping, remove it too", lock) else ""),
+           call. = FALSE)
     Sys.sleep(poll)
   }
 }
@@ -181,39 +183,15 @@ compile_lock_acquire <- function(lock, wait = 3600, very_old = 7200, poll = 0.25
 compile_lock_write_owner <- function(lock, token) writeLines(token, file.path(lock, "owner"))
 
 # Remove `lock` if it is (still) stale, holding `<lock>.reap` while checking and removing. TRUE if this call removed it.
-# `.reap` carries its holder's token like the lock itself; on exit it is removed only if it is still ours.
-compile_lock_reap <- function(lock, very_old = 7200, reap_stale = 60) {
+# Only the process that created `.reap` ever removes it (on exit), so no other process can delete a live `.reap` and two
+# reapers can never run at once. Reaping takes milliseconds; a `.reap` left by a process killed in that moment is not
+# cleared automatically: waiters then time out with an error that names it (compile_lock_acquire), to be removed by hand.
+compile_lock_reap <- function(lock, very_old = 7200) {
   reap <- paste0(lock, ".reap")
-  if (!dir.create(reap, showWarnings = FALSE)) {
-    compile_lock_clear_reap(reap, reap_stale)
-    return(FALSE)
-  }
-  token <- paste(Sys.info()[["nodename"]], Sys.getpid(), format(Sys.time(), "%Y%m%d%H%M%OS6"), sample.int(.Machine$integer.max, 1), sep = "|")
-  if (!isTRUE(tryCatch({ compile_lock_write_owner(reap, token); TRUE }, error = function(e) FALSE))) {
-    unlink(reap, recursive = TRUE)
-    return(FALSE)
-  }
-  on.exit(if (identical(compile_lock_owner(reap), token)) unlink(reap, recursive = TRUE), add = TRUE)
+  if (!dir.create(reap, showWarnings = FALSE)) return(FALSE)
+  on.exit(unlink(reap, recursive = TRUE), add = TRUE)
   if (!compile_lock_stale(lock, very_old)) return(FALSE)
   unlink(lock, recursive = TRUE)
-  TRUE
-}
-
-# A `.reap` older than `reap_stale` seconds was left by a killed process. It is cleared without a check-then-delete
-# race: one atomic rename moves it to a name of our own (if another waiter moved it first, the rename fails and we stop),
-# and if the directory we moved is not the one we judged old (its owner differs: a new reaper took `.reap` between our
-# check and the rename), it is moved back instead of deleted. TRUE if this call removed a leftover.
-compile_lock_clear_reap <- function(reap, reap_stale = 60) {
-  mt <- file.mtime(reap)
-  if (is.na(mt) || as.numeric(difftime(Sys.time(), mt, units = "secs")) <= reap_stale) return(FALSE)
-  seen <- compile_lock_owner(reap)
-  aside <- paste0(reap, ".old.", Sys.getpid(), ".", sample.int(.Machine$integer.max, 1))
-  if (!suppressWarnings(file.rename(reap, aside))) return(FALSE)
-  if (!identical(compile_lock_owner(aside), seen)) {
-    suppressWarnings(file.rename(aside, reap))
-    return(FALSE)
-  }
-  unlink(aside, recursive = TRUE)
   TRUE
 }
 

@@ -2214,7 +2214,7 @@ def server(input, output, session):
             verdict_chip = ui.span("decision rule met" if v["meets"] else "decision rule not met", class_="chip ok" if v["meets"] else "chip")
         cs = S.cautions(result, row)
         head = ui.div(ui.div(ui.div(ui.tags.h1(S.method_name(mid, REGISTER)), verdict_chip,
-                                    ui.span(S.adjustment_label(mid, mode=mode()) if mid not in ANCHORS else "benchmark", class_="chip"),
+                                    ui.span(S.adjustment_label(mid, row.get("uses_covariates") if row and row.get("status") == "ok" else None, mode()) if mid not in ANCHORS else "benchmark", class_="chip"),
                                     style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"),
                              ui.div(S.method_how(mid), class_="how"),
                              ui.div(S.caution(mid, d), class_="mwarn", style="margin-top:4px") if S.caution(mid, d) else None),

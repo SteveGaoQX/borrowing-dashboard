@@ -207,6 +207,7 @@ def test_commensurate_groups_and_labels_follow_the_covariate_answer():
     src = inspect.getsource(studio)
     assert "plain = [m for m in chosen if not S.covariate_chip(m, mode())]" in src
     assert "adjusted = [m for m in chosen if S.covariate_chip(m, mode())]" in src
+    assert 'S.adjustment_label(mid, row.get("uses_covariates") if row and row.get("status") == "ok" else None, mode())' in src   # method page: the fit wins
     assert "S.adjustment_label(mid)" not in src and "S.adjustment_label(m)" not in src and "S.covariate_chip(mid)" not in src
 
 
