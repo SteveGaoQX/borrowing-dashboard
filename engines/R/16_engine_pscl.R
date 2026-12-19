@@ -28,6 +28,12 @@ engine_pscl_psrwe <- function(dataset, params, estimand, execution, rules = list
   set.seed(execution$seed)
   ps_obj <- psrwe::psrwe_est(af$frame, v_covs = af$covariates, v_grp = "grp", cur_grp_level = 1, v_arm = "arm",
                              ctl_arm_level = "control", ps_method = "logistic", nstrata = S, trim_ab = "both", stra_ctl_only = FALSE)
+  # strata are cut on all current participants, but psrwe computes each stratum's overlap from its current controls
+  # (a kernel density), which needs at least 2 of them; fail with a clear message instead of inside psrwe
+  n_cc <- tabulate(as.integer(ps_obj$data[["_strata_"]])[ps_obj$data[["_grp_"]] == 1 & ps_obj$data[["_arm_"]] == 0], S)
+  if (any(n_cc < 2))
+    stop(sprintf("PSCL: stratum %s has fewer than 2 current controls (%s); the overlap cannot be computed. Use fewer strata (n_strata = %d now)",
+                 paste(which(n_cc < 2), collapse = ", "), paste(n_cc[n_cc < 2], collapse = ", "), S))
   bor <- psrwe::psrwe_borrow(ps_obj, total_borrow = A, method = alloc)
   fit <- psrwe::psrwe_compl(bor, v_outcome = "y", outcome_type = if (cont) "continuous" else "binary", stderr_method = se_m)
   fit <- psrwe::psrwe_ci(fit, method_ci = "wald", conf_int = level)

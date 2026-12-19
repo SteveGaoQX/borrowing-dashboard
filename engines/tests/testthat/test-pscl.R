@@ -107,6 +107,13 @@ test_that("a single stratum is the pooled composite likelihood over the retained
   expect_equal(r$estimates$risk_difference$estimate, pt - r$estimates$p_control$estimate, tolerance = 1e-14)
 })
 
+test_that("a stratum with fewer than 2 current controls is refused with a clear message", {
+  # strata cut on all current participants: with 7 strata the balanced example has a stratum with one current control
+  r <- run_configuration(pscl_env(0, n_strata = 7), pscl_dataset("balanced"))
+  expect_equal(r$status, "failed")
+  expect_match(r$error, "fewer than 2 current controls.*Use fewer strata")
+})
+
 test_that("borrowing more lowers the control-rate SE when sources agree", {
   ds <- pscl_dataset("balanced")
   se <- vapply(c(0, 25, 75, 150), function(A) run_configuration(pscl_env(A), ds)$estimates$p_control$se, numeric(1))
