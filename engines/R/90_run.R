@@ -50,6 +50,9 @@ run_configuration <- function(envelope, dataset) {
       # (continuous); a saved PS_SAM 1.0 / 1.1 analysis would silently get other numbers
       if (identical(cfg$method_id, "PS_SAM") && (envelope$method_version %||% "") %in% c("1.0", "1.1"))
         stop(sprintf("this PS_SAM %s analysis was made before PS_SAM 1.2, which adds the paper's initial Beta(1, 1) to the binary prior, uses SAMprior's unit-information vague component and requires delta on a continuous endpoint, so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit 4693aaf", envelope$method_version), call. = FALSE)
+      # SURV_EXNEX 2.0 takes RMST and survival of both arms from the paper's PH fit; a saved 1.0 analysis would silently change
+      if (identical(cfg$method_id, "SURV_EXNEX") && grepl("^1\\.", envelope$method_version %||% ""))
+        stop(sprintf("this SURV_EXNEX %s analysis was made before SURV_EXNEX 2.0, which takes RMST, survival and the log HR of both arms from the paper's proportional-hazards model (the treatment arm had separate hazards per interval before), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit d7025a8", envelope$method_version), call. = FALSE)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)

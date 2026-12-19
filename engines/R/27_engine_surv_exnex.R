@@ -5,13 +5,18 @@
 # mu_k ~ N(mu_{k-1} + rho_{k-1}, w tau_time^2)); the current control is exchangeable in interval k with prior probability
 # ex_probability_k, otherwise theta_k ~ N(nex_mean_k, nex_sd_k^2) (NEX). One set of hyperpriors serves every fit: the
 # historical MAP prior (for the ENE and the default NEX centres), the EXNEX analysis and the stratified current-only
-# reference (Steve, 2026-10-27: MAP derivation and analysis must share them). Four JAGS fits:
+# reference (Steve, 2026-10-27: MAP derivation and analysis must share them). One model for the estimates, the paper's
+# proportional-hazards model (RN2020 eq. (12); the authors' MAPSURV code): treatment hazard = current control hazard x
+# exp(beta) in every interval, beta ~ log_hr_prior. RMST, survival and the log HR all come from that one fit (Steve
+# 2026-12-18: "那肯定留原文的 pH model"; until then the treatment arm had separate conjugate hazards per interval). Four
+# JAGS fits:
 #   1. MAP_PRIOR  historical studies + one study without data -> MAP prior draws of the current control's log hazards;
-#   2. EXNEX      historical studies + the current control     -> control hazard draws (the estimates);
-#   3. STRAT      the current control alone (same time structure) -> reference posterior ENE for the borrowed events;
-#   4. EXNEX with the treatment arm under proportional hazards   -> log HR draws, only when the plan asks for log_hr.
-# The treatment arm's hazards for the RMST / survival estimates are conjugate (treatment_prior and the treatment data),
-# as for every survival method. ENE (RN2020 Sec. 2.3): per interval a normal mixture is fitted to the draws
+#   2. PH         historical studies + current control + treatment arm (EXNEX, proportional hazards) -> the estimates:
+#                 control and treatment hazards, log HR, posterior exchangeability probabilities;
+#   3. EXNEX      historical studies + the current control only  -> posterior ENE of the control data, compared with
+#   4. STRAT      the current control alone (same time structure) -> the reference ENE. The ENE pair is on the control
+#                 data only: under PH the treatment arm also informs the control hazards, which is not borrowing.
+# ENE (RN2020 Sec. 2.3): per interval a normal mixture is fitted to the draws
 # (RBesT::automixfit) and its ELIR ESS taken with sigma = 1 (one event); the prior of interval k is
 # ex_probability_k MAP_k + (1 - ex_probability_k) N(nex_mean_k, nex_sd_k^2) (RBesT::robustify), summed over intervals.
 
@@ -64,18 +69,17 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   seed <- as.integer(execution$seed)
   map <- fit_survival_borrowing(input, "MAP_PRIOR", prior, control = ctl, seed = seed)
   nex_mean <- if (is.null(params$nex_mean)) unname(colMeans(map$theta_draws)) else .paper_vector(as.numeric(unlist(params$nex_mean)), K, "nex_mean")
+  tt <- arm_surv(dataset$current$treatment); bp <- log_hr_prior(estimand)
+  ph <- fit_survival_borrowing(input, "EXNEX", prior, nex_mean = nex_mean, nex_sd = nex_sd, ex_probability = pe, control = ctl, seed = seed + 30L,
+                               treatment = list(events = tt$r, exposure = tt$E, beta_prior = c(bp$mean, bp$sd)))
+  beta <- unname(as.matrix(ph$samples)[, "beta.trt"])
   fit <- fit_survival_borrowing(input, "EXNEX", prior, nex_mean = nex_mean, nex_sd = nex_sd, ex_probability = pe, control = ctl, seed = seed + 10L)
   # STRAT mixes slowly where the current control has no events (review Sec. 4); it is small, so it runs twice as long, thinned by 2
   strat <- fit_survival_borrowing(input, "STRAT", prior, control = utils::modifyList(ctl, list(n_iter = 2L * ctl$n_iter, thin = 2L * ctl$thin)), seed = seed + 20L)
-  lhr <- NULL; ph <- NULL
-  if (wants_log_hr(estimand, rules)) {
-    tt <- arm_surv(dataset$current$treatment); bp <- log_hr_prior(estimand)
-    ph <- fit_survival_borrowing(input, "EXNEX", prior, nex_mean = nex_mean, nex_sd = nex_sd, ex_probability = pe, control = ctl, seed = seed + 30L,
-                                 treatment = list(events = tt$r, exposure = tt$E, beta_prior = c(bp$mean, bp$sd)))
-    lhr <- list(draws = unname(as.matrix(ph$samples)[, "beta.trt"]), basis = "mcmc")
-  }
+  lhr <- if (wants_log_hr(estimand, rules)) list(draws = beta, basis = "mcmc") else NULL
+  Lc <- ph$hazard_draws; Lt <- Lc * exp(beta)   # per draw and interval: treatment hazard = control hazard x exp(log HR)
   set.seed(execution$seed)
-  out <- assemble_survival(fit$hazard_draws, dataset, estimand, execution, rules, log_hr = lhr, basis = "mcmc", chains = ctl$n_chains)
+  out <- assemble_survival(Lc, dataset, estimand, execution, rules, log_hr = lhr, basis = "mcmc", chains = ctl$n_chains, treatment_hazards = Lt)
   # ENE: prior (MAP_k robustified with the NEX component), MAP alone, posterior, and the stratified reference
   map_mix <- lapply(seq_len(K), function(k) surv_mixfit(map$theta_draws[, k], seed + k))
   prior_mix <- lapply(seq_len(K), function(k) {
@@ -97,23 +101,27 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   Z <- matrix(stats::runif(nd * K) < rep(pe, each = nd), nd, K)
   nex <- matrix(stats::rnorm(nd * K, rep(nex_mean, each = nd), rep(nex_sd, each = nd)), nd, K)
   mu <- as.numeric(exp(ifelse(Z, th, nex)) %*% cc$E)
-  dg <- list(map_prior = jags_diagnostics(map, "theta.pred"), exnex = jags_diagnostics(fit, "theta.target"), strat = jags_diagnostics(strat, "theta"))
-  if (!is.null(ph)) dg$proportional_hazards <- jags_diagnostics(ph, "theta.target", extra = "beta.trt")
+  dg <- list(map_prior = jags_diagnostics(map, "theta.pred"), proportional_hazards = jags_diagnostics(ph, "theta.target", extra = "beta.trt"),
+             exnex = jags_diagnostics(fit, "theta.target"), strat = jags_diagnostics(strat, "theta"))
   hp_out <- hp; hp_out$discount <- as.numeric(unlist(hp$discount))
   out$borrowing <- list(
     prior_ess = list(list(value = sum(vapply(prior_mix, surv_elir, numeric(1))), definition = "elir_events",
                           note = "prior ENE: per interval the ELIR ESS (sigma = 1, one event) of ex_probability MAP_k + (1 - ex_probability) NEX_k, summed over intervals")),
     weight = list(value = mean(pe), definition = "exnex_prior_ex_probability",
                   note = sprintf("prior exchangeability probability per interval: %s; posterior: %s (conflict_diagnostics)",
-                                 paste(signif(pe, 3), collapse = ", "), paste(signif(fit$posterior_ex_probability, 3), collapse = ", "))),
-    conflict_diagnostics = list(posterior_ex_probability = unname(fit$posterior_ex_probability), prior_ex_probability = pe,
-                                posterior_ex_probability_definition = "posterior probability that the current control is exchangeable with the historical studies in each interval (mean of the JAGS indicator)",
+                                 paste(signif(pe, 3), collapse = ", "), paste(signif(ph$posterior_ex_probability, 3), collapse = ", "))),
+    conflict_diagnostics = list(posterior_ex_probability = unname(ph$posterior_ex_probability), prior_ex_probability = pe,
+                                posterior_ex_probability_definition = "posterior probability that the current control is exchangeable with the historical studies in each interval (mean of the JAGS indicator in the proportional-hazards fit)",
+                                model = "proportional hazards (RN2020 eq. (12)): treatment hazard = current control hazard x exp(beta) in every interval; RMST, survival and log HR from this one fit",
+                                treatment_log_hr_prior = list(dist = "normal", mean = bp$mean, sd = bp$sd),
+                                posterior_ene_basis = "EXNEX on the current control data alone: under PH the treatment arm also informs the control hazards, which is not borrowing, so it is left out of the borrowed-events comparison",
                                 nex_mean = nex_mean, nex_mean_source = if (is.null(params$nex_mean)) "MAP prior mean of each interval (same hyperpriors)" else "plan",
                                 nex_sd = nex_sd, hyperpriors = hp_out, map_prior_ene = sum(vapply(map_mix, surv_elir, numeric(1))),
                                 map_prior_mean_log_hazard = unname(colMeans(map$theta_draws)), mcmc = ctl, diagnostics = dg),
-    prior_description = sprintf("SURV_EXNEX: %d historical studies, %d intervals; current control exchangeable in each interval with prior probability %s, otherwise N(nex_mean, %s^2) on the log hazard; tau_k ~ HalfNormal(%g), time structure eta ~ N(%g, %g^2), rho ~ N(%g, %g^2), tau_time ~ logN(%.4g, %.4g^2)",
+    prior_description = paste0(sprintf("SURV_EXNEX: %d historical studies, %d intervals; current control exchangeable in each interval with prior probability %s, otherwise N(nex_mean, %s^2) on the log hazard; tau_k ~ HalfNormal(%g), time structure eta ~ N(%g, %g^2), rho ~ N(%g, %g^2), tau_time ~ logN(%.4g, %.4g^2)",
                                 hs$H, K, paste(unique(signif(pe, 3)), collapse = "/"), paste(unique(signif(nex_sd, 3)), collapse = "/"), hp$heterogeneity_sd,
                                 hp$initial_mean, hp$initial_sd, hp$rho_mean, hp$rho_sd, hp$time_log_mean, hp$time_log_sd),
+                               sprintf("; treatment arm under proportional hazards, log HR ~ N(%g, %g^2)", bp$mean, bp$sd)),
     control_prior_mixture = comps,
     survival_ene = list(posterior = post_ene, reference = ref_ene,
                         reference_label = "STRAT: the current control alone with the same time structure and hyperpriors (JAGS)"),
@@ -127,6 +135,6 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   }
   if (hs$H < 3) warns <- c(warns, sprintf("only %d historical stud%s: the between-study heterogeneity tau_k is driven by its prior", hs$H, if (hs$H == 1) "y" else "ies"))
   out$warnings <- warns
-  out$engine <- engine_meta("survborrowpaper", "rjags", "fit_survival_borrowing (survborrowpaper 0.1.1 core, vendored) MAP_PRIOR/EXNEX/STRAT")
+  out$engine <- engine_meta("survborrowpaper", "rjags", "fit_survival_borrowing (survborrowpaper 0.1.1 core, vendored) MAP_PRIOR / EXNEX with the treatment arm under PH (estimates) / EXNEX and STRAT (ENE)")
   out
 }

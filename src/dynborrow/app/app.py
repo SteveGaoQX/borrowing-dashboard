@@ -942,7 +942,7 @@ def server(input, output, session):
         sv = ok[0]["survival"]; lh = sv.get("log_hr") or {}
         note = (f"t* = {sv['t_star']:.4g} {sv.get('time_unit', '')} ({sv['t_star_source']}). "
                 + (f"log HR: {lh.get('label')} — {lh.get('definition')}" if lh.get("computed") else "log HR not requested in this plan."))
-        return _card("Posterior survival curves (control by method; treatment arm shared)", ui.p(note, class_="meta"), ui.output_ui("surv_plot"))
+        return _card("Posterior survival curves (control by method; treatment arm shared, except the proportional-hazards methods' own)", ui.p(note, class_="meta"), ui.output_ui("surv_plot"))
 
     @render.ui
     def surv_plot():

@@ -91,9 +91,39 @@ test_that("MAP settings whose defaults changed are filled before the cache key; 
   assign(paste(deparse(list("binomial", hc, part), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = ""),
          list(pilot = TRUE), envir = cache)
   expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$pilot)
-  # continuous: only n_components had an old default in the key; a NULL tau prior stays as it is
+  # the caller leaves dist implied while the entry wrote it out (only n_components omitted): found, not refitted
+  expect_true(fit_map_mixture(hc, list(tau_prior = list(scale = 0.5), n_components = 3L), list(seed = 1))$pilot)
+  # and the other way round: an entry with dist implied answers a key with it written out
+  rm(list = ls(cache), envir = cache)
+  imp <- map_settings(list(tau_prior = list(scale = 0.5)), keys)
+  assign(paste(deparse(list("binomial", hc, imp), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = ""),
+         list(implied = TRUE), envir = cache)
+  expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$implied)
+  # an entry with scale written before dist
+  rm(list = ls(cache), envir = cache)
+  rev <- map_settings(list(tau_prior = list(scale = 0.5, dist = "HalfNormal"), n_components = 3L), keys)
+  assign(paste(deparse(list("binomial", hc, rev), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = ""),
+         list(reversed = TRUE), envir = cache)
+  expect_true(fit_map_mixture(hc, list(tau_prior = list(scale = 0.5), n_components = 3L), list(seed = 1))$reversed)
+  expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$reversed)
+  # continuous: only n_components had an old default in the key; a NULL tau prior stays as it is, a written-out one is
+  # also tried with dist implied
   expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = NULL, n_components = 3L))), 1)
-  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 4L))), 0)
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 4L))), 2)
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfCauchy", scale = 0.5), n_components = 4L))), 0)
+})
+
+test_that("an old prefit entry is checked against a refit with its own settings, not today's defaults", {
+  # sim_map_report() refits each entry with another seed; a NULL setting meant the default of its time
+  expect_equal(map_settings_as_fitted("binomial", list(tau_prior = NULL, n_components = NULL, mcmc = NULL)),
+               list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 3L, mcmc = NULL))
+  expect_equal(map_settings_as_fitted("normal", list(tau_prior = NULL, beta_prior = NULL, n_components = NULL)),
+               list(tau_prior = NULL, beta_prior = NULL, n_components = 3L))
+  # a binary fit that recorded its tau prior is refitted with that one
+  expect_equal(map_settings_as_fitted("binomial", list(tau_prior = NULL, n_components = 3L), list(dist = "HalfNormal", scale = 1))$tau_prior,
+               list(dist = "HalfNormal", scale = 1))
+  now <- list(tau_prior = list(dist = "HalfNormal", scale = 1), n_components = 4L)
+  expect_identical(map_settings_as_fitted("binomial", now), now)
 })
 
 test_that("SAM weight falls under conflict and the engine reproduces SAMprior::SAM_weight", {
