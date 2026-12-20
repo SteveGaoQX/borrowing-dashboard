@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-20"
 changelog:
+  - "2026-12-20: COMMENSURATE_SURV 0.1 -> 1.0 (Steve, 2026-12-20: wrap psborrow2, tau prior Gamma(0.001, 0.001)): the engine is psborrow2's piecewise exponential model (outcome_surv_pem + borrowing_hierarchical_commensurate, CmdStan), pinned to psborrow2 0.0.5.1 with its three defects on this route worked around; the model is unchanged (one tau shared by every interval, no smoothing between intervals, treatment in the same proportional-hazards model). Defaults: tau ~ Gamma(0.001, 0.001) (was Gamma(2, 2)), historical log hazards N(0, 10^2) (was N(log 0.1, 2^2)). tau_fixed and the rstan engine are gone (the prototype stays a test reference); one interval, or interval summaries no set of patients can have, are refused. Status stays validation_pending"
   - "2026-12-20: new entry PSKM 1.0 (ready, survival only; Steve, 2026-12-19/20): PS-stratified Kaplan-Meier borrowing (Chen et al. 2024) with strata on all current participants, A prefilled at min(0.8 n_C, n_E), tau required with no default, survival difference + RMST difference + stratified log-rank all computed (RMST difference reported first), simple jackknife SE, one-sided 0.025 by default or two-sided 0.05, 5 strata (docs/design/PSKM.md)"
   - "2026-12-20: SREC 1.0 (srEC, review row B10; Steve, 2026-12-20): continuous and survival, no binary. Continuous SE from the paper's Eq. (4) by default, bootstrap as an option; survival SE by the paper's bootstrap (n_boot 50)"
   - "2026-12-19: RMAP 1.5 -> 1.6 (Steve, 2026-12-18: the analyst must choose the centre): on a continuous endpoint beta_prior.mean, the centre of the normal prior on the MAP intercept mu, is required and has no default: \"historical_mean\" (the pooled mean of all historical patients) or a number in outcome units; the run refuses without it, and the result records the resolved centre and where it came from. beta_prior.sd defaults to \"unit_information\" = sigma_h, the unit-information scale of the RBesT normal-endpoint article (was 100 sigma_h, now available as \"wide\"). SAM with informative_prior = map is unchanged"
@@ -766,14 +767,17 @@ methods:
     support_boundaries: [covariates only from participant-level records, main effects with slopes shared by current and external patients; without usable records the summary data are fitted without covariates; continuous: one outcome sd for all patients, estimated, and an arm or historical study with fewer than 2 patients cannot be rebuilt from the summary data; treatment effect never borrowed; MCMC with CmdStan (a compile of a few seconds the first time a program is used, then reused; a continuous baseline prior that is not proportional to sigma_ref, e.g. fixed in outcome units while the current sd varies across simulated datasets, needs a new program per dataset) — Rhat and divergent transitions are reported and should be checked; sensitivity to the tau prior must be shown, not assumed; no prior ESS]
 
   - method_id: COMMENSURATE_SURV
-    name: Commensurate prior for survival (provisional)
+    name: Commensurate prior for survival (piecewise exponential, psborrow2)
     family: hierarchical
     review_row: A4
-    version: "0.1"
+    version: "1.0"
     status: validation_pending
     endpoints: [survival]
-    reason: "PWE proportional-hazards survival extension is available in development mode pending independent review and complete validation."
-    model: "Pooled historical control log hazards have independent normal priors by interval. Current-control log hazards are normally centered on historical hazards with one shared precision tau. Treatment has one proportional log hazard ratio. The estimand's Gamma priors are not used."
+    reason: "psborrow2 wrapper available in development mode; agrees with the A4 prototype on the same data, intervals and priors; not yet in the Studio's method list."
+    references:
+      - "psborrow2 (Roche/Genentech, CRAN) 0.0.5.1: outcome_surv_pem + borrowing_hierarchical_commensurate, the engine of this entry."
+      - "Hobbs, Carlin and Sargent (2013), Clinical Trials 10:430-440 (piecewise exponential commensurate prior, one tau per interval) and Murray et al. (2014), Biometrics 70:185-191 (one shared tau plus smoothing between neighbouring intervals): the published versions closest to this model; neither is this model."
+    model: "psborrow2's piecewise exponential commensurate model on the dataset's time breaks. Historical control (all studies pooled into one): log hazard per interval ~ N(baseline_prior), independent over intervals. Current control: log hazard per interval ~ N(historical log hazard of that interval, 1/tau), one precision tau shared by every interval, no smoothing between intervals; tau ~ Gamma(0.001, 0.001) by default. Treatment: hazard = current control hazard x exp(beta) in every interval (proportional hazards), beta ~ the estimand's log_hr_prior, not borrowed. RMST, survival and the log HR come from this one fit; the estimand's Gamma control and treatment priors are not used. Each group's events and exposure per interval are handed to psborrow2 as weighted records with exactly those totals (no covariates)."
     weight_definition: "commensurate_tau_posterior_median (shared precision of control log hazards; not a probability)"
     ess_definition: "none"
     data_requirements: {historical_studies: ">=1", participant_level: false}
@@ -781,12 +785,12 @@ methods:
       type: object
       additionalProperties: false
       properties:
-        engine: {type: string, const: rstan, default: rstan}
+        engine: {type: string, const: psborrow2, default: psborrow2}
         baseline_prior:
           type: object
           additionalProperties: false
           required: [dist, mean, sd]
-          default: {dist: normal, mean: -2.302585092994046, sd: 2}
+          default: {dist: normal, mean: 0, sd: 10}
           properties:
             dist: {const: normal}
             mean: {type: number}
@@ -795,12 +799,11 @@ methods:
           type: object
           additionalProperties: false
           required: [dist, shape, rate]
-          default: {dist: gamma, shape: 2, rate: 2}
+          default: {dist: gamma, shape: 0.001, rate: 0.001}
           properties:
             dist: {const: gamma}
             shape: {type: number, exclusiveMinimum: 0}
             rate: {type: number, exclusiveMinimum: 0}
-        tau_fixed: {type: number, minimum: 0, default: 0}
         mcmc:
           type: object
           additionalProperties: false
@@ -811,11 +814,12 @@ methods:
             adapt_delta: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1}
             max_treedepth: {type: integer, minimum: 1}
     engines:
-      - {name: rstan, package: rstan, function: engine_commensurate_survival, site: local_if_stan}
-    assumptions: [pooled historical controls, independent censoring, prespecified common intervals, shared precision, proportional treatment hazards, no covariates]
+      - {name: psborrow2, package: psborrow2, function: engine_commensurate_survival, site: local_if_stan, note: "psborrow2 0.0.5.1 only (its external flag is passed reversed, see engines/R/31_engine_commensurate_survival.R); CmdStan; compiled programs kept in DYNBORROW_CMDSTAN_CACHE"}
+    assumptions: [pooled historical controls, independent censoring, prespecified common intervals (at least two), one precision shared by every interval, no smoothing between intervals, proportional treatment hazards, no covariates]
     validation_evidence:
-      - "Fixed-tau one-interval posterior checked against independent numerical integration; three treatment-data cases checked against independent Gaussian quadrature; a three-interval random-tau case compared with psborrow2 0.0.5.1 using an explicit indicator reversal. See A4 runs/6-10."
-    support_boundaries: [validation pending, prior sensitivity not established, no independent gamma treatment prior]
+      - "psborrow2 wrapper vs the A4 prototype (our own Stan program, same model), same data, intervals and priors (baseline N(0, 10^2), tau Gamma(0.001, 0.001)), two datasets (one historical study in agreement; two historical studies in conflict): log HR and the three interval control log hazards differ by at most 2.6 combined MCSE (test-survival-commensurate.R). Weighted records reproduce each group's events and exposure exactly; psborrow2's Stan data are checked against the dataset's totals before every fit."
+      - "Prototype (reference): fixed-tau one-interval posterior checked against independent numerical integration; three treatment-data cases checked against independent Gaussian quadrature; a three-interval random-tau case compared with psborrow2 0.0.5.1 using an explicit indicator reversal. See A4 runs/6-10."
+    support_boundaries: [validation pending, prior sensitivity not established, no independent gamma treatment prior, psborrow2 0.0.5.1 only]
 
   - method_id: EB_PP
     name: Empirical-Bayes power prior

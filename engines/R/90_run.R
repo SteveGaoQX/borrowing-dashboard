@@ -53,6 +53,9 @@ run_configuration <- function(envelope, dataset) {
       # SURV_EXNEX 2.0 takes RMST and survival of both arms from the paper's PH fit; a saved 1.0 analysis would silently change
       if (identical(cfg$method_id, "SURV_EXNEX") && grepl("^1\\.", envelope$method_version %||% ""))
         stop(sprintf("this SURV_EXNEX %s analysis was made before SURV_EXNEX 2.0, which takes RMST, survival and the log HR of both arms from the paper's proportional-hazards model (the treatment arm had separate hazards per interval before), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit d7025a8", envelope$method_version), call. = FALSE)
+      # COMMENSURATE_SURV 1.0 is fitted by psborrow2 with other default priors (tau Gamma(0.001, 0.001), baseline N(0, 10^2))
+      if (identical(cfg$method_id, "COMMENSURATE_SURV") && grepl("^0\\.", envelope$method_version %||% ""))
+        stop(sprintf("this COMMENSURATE_SURV %s analysis was made with the prototype engine before COMMENSURATE_SURV 1.0 (psborrow2, default tau prior Gamma(0.001, 0.001) and baseline prior N(0, 10^2)), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit cbc8de3", envelope$method_version), call. = FALSE)
       # RMAP 1.6 (continuous): the intercept prior's centre has no default and its sd default became sigma_h (was 100 sigma_h),
       # so a saved continuous RMAP analysis from before would silently get another prior
       if (identical(cfg$method_id, "RMAP") && is_continuous(dataset) && grepl("^1\\.[0-5]$", envelope$method_version %||% ""))

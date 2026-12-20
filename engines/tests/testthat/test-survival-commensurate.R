@@ -1,5 +1,5 @@
-# A4 PWE prototype: fixed-tau numerical reference and input/summary checks.
-# No paper reproduction or psborrow2 comparison is claimed here.
+# COMMENSURATE_SURV: the psborrow2 wrapper (records, direction watch, agreement with the prototype) and the A4 prototype
+# kept as its reference (commensurate_survival_reference: fixed-tau numerical reference and input/summary checks).
 
 test_that("survival commensurate input pools histories and rejects invalid data", {
   ds <- surv_dataset(); est <- surv_estimand(); ex <- list(seed = 12, n_draws = 4000)
@@ -55,7 +55,7 @@ test_that("a fixed tau does not enter the convergence summary", {
   est <- surv_estimand(t_star = 5, log_hr = TRUE); est$log_hr_prior <- list(dist = "normal", mean = 0, sd = .5)
   params <- list(tau_fixed = 0.3, baseline_prior = list(dist = "normal", mean = log(.1), sd = .7),
                  mcmc = list(chains = 4, iter = 1500, warmup = 500))
-  d <- engine_commensurate_survival(ds, params, est, list(seed = 12, n_draws = 4000, credible_level = .95))$borrowing$conflict_diagnostics
+  d <- commensurate_survival_reference(ds, params, est, list(seed = 12, n_draws = 4000, credible_level = .95))$borrowing$conflict_diagnostics
   # a constant tau has no effective sample size of its own; it must not set the minimum over the sampled parameters
   expect_gt(d$min_n_eff, 400)
   expect_lt(d$max_rhat, 1.05)
@@ -68,7 +68,7 @@ test_that("Stan fixed-tau posterior matches independent numerical integration", 
   est <- surv_estimand(t_star = 5, log_hr = TRUE); est$log_hr_prior <- list(dist = "normal", mean = 0, sd = .5)
   params <- list(tau_fixed = 2, baseline_prior = list(dist = "normal", mean = log(.1), sd = .7),
                  mcmc = list(chains = 4, iter = 2500, warmup = 1000))
-  out <- engine_commensurate_survival(ds, params, est, list(seed = 12, n_draws = 6000, credible_level = .95))
+  out <- commensurate_survival_reference(ds, params, est, list(seed = 12, n_draws = 6000, credible_level = .95))
   ref <- comm_surv_numerical_reference(2)
   d <- out$borrowing$conflict_diagnostics
   expect_lt(d$max_rhat, 1.05); expect_gt(d$min_n_eff, 400); expect_equal(d$divergent_transitions, 0)
@@ -91,7 +91,7 @@ test_that("treatment and control summaries agree with independent three-dimensio
     est <- surv_estimand(t_star = 5, log_hr = TRUE); est$log_hr_prior <- list(dist = "normal", mean = 0, sd = .5)
     params <- list(tau_fixed = input$tau, baseline_prior = list(dist = "normal", mean = log(.1), sd = .7),
                    mcmc = list(chains = 4, iter = 2500, warmup = 1000))
-    got <- engine_commensurate_survival(ds, params, est, list(seed = 20261123 + id, n_draws = 6000, credible_level = .95))
+    got <- commensurate_survival_reference(ds, params, est, list(seed = 20261123 + id, n_draws = 6000, credible_level = .95))
     d <- got$borrowing$conflict_diagnostics
     expect_lt(d$max_rhat, 1.05); expect_gt(d$min_n_eff, 400); expect_equal(d$divergent_transitions, 0)
     if (identical(Sys.getenv("A4_REPORT_COMPARISON"), "1"))
@@ -114,78 +114,108 @@ test_that("treatment and control summaries agree with independent three-dimensio
   }
 })
 
-test_that("PWE commensurate posterior agrees with matched psborrow2", {
-  skip_if_not_installed("rstan"); skip_if(Sys.getenv("DYNBORROW_LOCAL_STAN") != "1", "local Stan compilation disabled")
+
+# ---- the psborrow2 wrapper ----------------------------------------------------------------------------------------------
+
+# Events and exposure per interval implied by weighted records (time, cens, w) on `breaks`, as psborrow2 splits them.
+records_totals <- function(rec, breaks) {
+  K <- length(breaks) - 1
+  list(r = vapply(seq_len(K), function(k) sum(rec[rec[, "cens"] == 0 & rec[, "time"] > breaks[k] & rec[, "time"] <= breaks[k + 1], "w"]), 0),
+       E = vapply(seq_len(K), function(k) sum(rec[, "w"] * pmax(0, pmin(rec[, "time"], breaks[k + 1]) - breaks[k])), 0))
+}
+
+test_that("weighted records carry exactly the interval events and exposure, and impossible summaries are refused", {
+  br <- c(0, 3, 6, 12)
+  set.seed(5); t <- rexp(70, .08); people <- data.frame(time = pmin(t, 12), ev = as.integer(t <= 12))
+  r <- vapply(1:3, function(k) sum(people$ev == 1 & people$time > br[k] & people$time <= br[k + 1]), 0)
+  E <- vapply(1:3, function(k) sum(pmax(0, pmin(people$time, br[k + 1]) - br[k])), 0)
+  for (case in list(list(r = r, E = E), list(r = c(20, 14, 12), E = c(400, 340, 520)), list(r = c(0, 0, 3), E = c(90, 60, 40)),
+                    list(r = c(5, 0, 0), E = c(100, 0, 0)))) {
+    rec <- commensurate_survival_records(case$r, case$E, br, "test")
+    got <- records_totals(rec, br)
+    expect_equal(got$r, case$r); expect_equal(got$E, case$E, tolerance = 1e-12)
+    expect_true(all(rec[, "w"] > 0) && all(rec[, "time"] > 0) && all(rec[, "time"] <= 12))
+  }
+  # the second interval cannot hold less exposure than the follow-up that passes through it to the third
+  expect_error(commensurate_survival_records(c(2, 0, 1), c(30, 6, 60), br, "H1"), "cannot come from one set of patients")
+  # events in an interval whose exposure is all follow-up passing through
+  expect_error(commensurate_survival_records(c(0, 2, 0), c(60, 30, 60), br, "H1"), "no exposure of its own")
+})
+
+test_that("the wrapper's parameters and the cases it refuses before fitting", {
+  est <- surv_estimand(); ex <- list(seed = 1, n_draws = 4000)
+  pr <- commensurate_survival_params(list(), ex)
+  expect_equal(pr$tau_prior, list(shape = 0.001, rate = 0.001))
+  expect_equal(pr$baseline_prior$mean, 0); expect_equal(pr$baseline_prior$sd, 10)
+  expect_equal(pr$mcmc$iter, 2000L); expect_equal(pr$mcmc$adapt_delta, 0.99)
+  expect_error(commensurate_survival_params(list(engine = "rstan"), ex), "one engine, psborrow2")
+  expect_error(commensurate_survival_params(list(tau_prior = list(dist = "gamma", shape = 0, rate = 1)), ex), "tau_prior")
+  expect_error(commensurate_survival_params(list(mcmc = list(chains = 2, iter = 600, warmup = 500)), ex), "1000 retained")
+  one <- surv_dataset(breaks = c(0, 5), ctl = list(r = 5, E = 50), trt = list(r = 3, E = 55), hist = list(list(r = 10, E = 100)))
+  expect_error(engine_commensurate_survival(one, list(), est, ex), "at least two intervals")
+  none <- surv_dataset(); none$historical <- list()
+  expect_error(engine_commensurate_survival(none, list(), est, ex), "historical")
+  empty_last <- surv_dataset(ctl = list(r = c(8, 6, 0), E = c(150, 130, 0)), trt = list(r = c(6, 4, 0), E = c(160, 150, 0)),
+                             hist = list(list(r = c(20, 14, 0), E = c(400, 340, 0))))
+  expect_error(engine_commensurate_survival(empty_last, list(), est, ex), "no arm has follow-up in the last interval")
+})
+
+cmdstan_ready <- function() {
   skip_if_not_installed("psborrow2"); skip_if_not_installed("cmdstanr"); skip_if_not_installed("posterior")
-  skip_if(as.character(utils::packageVersion("psborrow2")) != "0.0.5.1", "mapping checked only for psborrow2 0.0.5.1")
-  skip_if(is.null(tryCatch(cmdstanr::cmdstan_path(), error = function(e) NULL)), "CmdStan unavailable")
-  # Version 0.0.5.1 uses Z0=ext and Z1=1-ext, but alpha1 has the
-  # historical baseline prior. Invert that package's ext indicator explicitly;
-  # verify the resulting design matrix and exposure/event totals below.
+  skip_if(is.null(tryCatch(cmdstanr::cmdstan_version(error_on_NA = FALSE), error = function(e) NULL)), "CmdStan unavailable")
+}
+
+test_that("psborrow2 0.0.5.1 still reverses the external flag (the wrapper passes it reversed; fails when upstream changes)", {
+  cmdstan_ready()
+  expect_identical(as.character(utils::packageVersion("psborrow2")), COMMENSURATE_SURV_PSBORROW2)
+  # the Stan program: alpha1 gets the baseline prior and alpha0 is centred on alpha1
+  stan <- readLines(system.file("stan", "surv", "pem_hcp.stan", package = "psborrow2"))
+  expect_true(any(grepl("alpha1\\[i\\] ~ \\{\\{ baseline.prior \\}\\}", stan)))
+  expect_true(any(grepl("alpha0\\[i\\] ~ normal\\(alpha1\\[i\\]", stan)))
+  # the data: rows with ext = 1 go on alpha0 (Z0), rows with ext = 0 on alpha1 (Z1); exposure from the "time" column
+  M <- cbind(time = c(2, 5, 1, 4), cens = c(0, 1, 0, 1), trt = c(0, 0, 0, 1), ext = c(1, 1, 0, 0), w = 1)
+  cs <- cmdstan_setup("psborrow2")
+  an <- cmdstan_cached(cs, psborrow2::create_analysis_obj(
+    data_matrix = M, outcome = psborrow2::outcome_surv_pem("time", "cens", weight_var = "w", cut_points = 3, baseline_prior = psborrow2::prior_normal(0, 10)),
+    borrowing = psborrow2::borrowing_hierarchical_commensurate("ext", tau_prior = psborrow2::prior_gamma(0.001, 0.001)),
+    treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(0, 10)), quiet = TRUE))
+  dat <- psborrow2:::prepare_stan_data_inputs(an@outcome, an@borrowing, an)
+  ext_rows <- dat$Z0[, 1] + dat$Z0[, 2] == 1
+  expect_equal(sum(dat$time[ext_rows]), 2 + 5)        # ext = 1 rows: exposures 2 and 3 + 2
+  expect_equal(sum(dat$time[!ext_rows]), 1 + 4)
+  expect_equal(as.numeric(colSums(dat$Z1)), c(2, 1))   # ext = 0: two rows in (0, 3], one in (3, Inf)
+})
+
+test_that("the psborrow2 wrapper agrees with the prototype on the same data, intervals and priors", {
+  cmdstan_ready()
+  skip_if_not_installed("rstan"); skip_if(Sys.getenv("DYNBORROW_LOCAL_STAN") != "1", "local Stan compilation disabled")
   set.seed(731)
-  make_arm <- function(n, rate, ext, trt) {
-    t <- rexp(n, rate); data.frame(time = pmin(t, 12), cens = as.integer(t > 12), ext = ext, trt = trt)
+  arm <- function(n, rate) { t <- rexp(n, rate); data.frame(time = pmin(t, 12), ev = as.integer(t <= 12)) }
+  br <- c(0, 4, 8, 12)
+  agg <- function(x) list(r = vapply(1:3, function(k) sum(x$ev == 1 & x$time > br[k] & x$time <= br[k + 1]), 0),
+                          E = vapply(1:3, function(k) sum(pmax(0, pmin(x$time, br[k + 1]) - br[k])), 0))
+  cases <- list(
+    agree = surv_dataset(breaks = br, ctl = agg(arm(65, .085)), trt = agg(arm(65, .07)), hist = list(agg(arm(80, .11)))),
+    # two historical studies (pooled by both) in conflict with the current control
+    conflict = surv_dataset(breaks = br, ctl = agg(arm(65, .2)), trt = agg(arm(65, .15)), hist = list(agg(arm(120, .06)), agg(arm(80, .07)))))
+  est <- surv_estimand(t_star = 8, log_hr = TRUE)
+  priors <- list(baseline_prior = list(dist = "normal", mean = 0, sd = 10), tau_prior = list(dist = "gamma", shape = 0.001, rate = 0.001))
+  ex <- list(n_draws = 12000, credible_level = .95)
+  for (nm in names(cases)) {
+    ds <- cases[[nm]]
+    ours <- engine_commensurate_survival(ds, priors, est, c(ex, seed = 917))
+    ref <- commensurate_survival_reference(ds, c(priors, list(mcmc = list(chains = 4, warmup = 1000, iter = 4000, adapt_delta = .99))), est, c(ex, seed = 918))
+    a <- ours$borrowing$conflict_diagnostics; b <- ref$borrowing$conflict_diagnostics
+    expect_lt(a$max_rhat, 1.05); expect_gt(a$min_ess_bulk, 400); expect_lt(b$max_rhat, 1.05)
+    rows <- c(list(log_hr = c(ours$estimates$log_hr$mean, ref$estimates$log_hr$mean, a$posterior_mcse$log_hr, b$posterior_mcse$log_hr)),
+              lapply(setNames(1:3, paste0("log_hazard_", 1:3)), function(k)
+                c(a$control_log_hazard_mean[k], b$control_log_hazard_mean[k], a$posterior_mcse$control_log_hazards[k], b$posterior_mcse$control_log_hazards[k])))
+    for (q in names(rows)) {
+      v <- rows[[q]]; se <- sqrt(v[3]^2 + v[4]^2)
+      if (identical(Sys.getenv("A4_REPORT_COMPARISON"), "1"))
+        cat(sprintf("\nCOMMENSURATE_SURV vs prototype %s %s: psborrow2=%.5f prototype=%.5f diff=%.5f combined_mcse=%.5f divergences=%d/%d\n",
+                    nm, q, v[1], v[2], v[1] - v[2], se, a$divergent_transitions, b$divergent_transitions))
+      expect_lt(abs(v[1] - v[2]), 4 * se, label = paste(nm, q))
+    }
   }
-  h <- make_arm(80, .11, 0, 0); cc <- make_arm(65, .085, 1, 0); tt <- make_arm(65, .07, 1, 1)
-  people <- rbind(h, cc, tt); breaks <- c(0, 4, 8, 12)
-  aggregate_arm <- function(x) {
-    exposure <- vapply(seq_len(3), function(k) sum(pmax(0, pmin(x$time, breaks[k+1]) - breaks[k])), numeric(1))
-    event <- vapply(seq_len(3), function(k) sum(x$cens == 0 & x$time > breaks[k] & x$time <= breaks[k+1]), numeric(1))
-    list(r = event, E = exposure)
-  }
-  ds <- surv_dataset(breaks = breaks, ctl = aggregate_arm(cc), trt = aggregate_arm(tt), hist = list(aggregate_arm(h)))
-  est <- surv_estimand(t_star = 8, log_hr = TRUE); est$log_hr_prior <- list(dist = "normal", mean = 0, sd = .5)
-  params <- list(baseline_prior = list(dist = "normal", mean = log(.1), sd = .7),
-                 tau_prior = list(dist = "gamma", shape = 2, rate = 2),
-                 mcmc = list(chains = 4, iter = 2500, warmup = 1000, adapt_delta = .99))
-  ours <- engine_commensurate_survival(ds, params, est, list(seed = 917, n_draws = 6000, credible_level = .95))
-  dm <- psborrow2::create_data_matrix(people, outcome = c("time", "cens"), trt_flag_col = "trt", ext_flag_col = "ext")
-  analysis <- psborrow2::create_analysis_obj(data_matrix = dm,
-    outcome = psborrow2::outcome_surv_pem("time", "cens", baseline_prior = psborrow2::prior_normal(log(.1), .7), cut_points = c(4, 8)),
-    borrowing = psborrow2::borrowing_hierarchical_commensurate("ext", psborrow2::prior_gamma(2, 2)),
-    treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(0, .5)), quiet = TRUE)
-  dat <- psborrow2:::prepare_stan_data_inputs(analysis@outcome, analysis@borrowing, analysis)
-  expect_equal(as.numeric(crossprod(dat$Z1, dat$time)), aggregate_arm(h)$E, tolerance = 1e-8)
-  expect_equal(as.numeric(crossprod(dat$Z0, dat$time * (1 - dat$trt))), aggregate_arm(cc)$E, tolerance = 1e-8)
-  expect_equal(as.numeric(crossprod(dat$Z0, dat$time * dat$trt)), aggregate_arm(tt)$E, tolerance = 1e-8)
-  expect_equal(as.numeric(crossprod(dat$Z1, 1 - dat$cens)), aggregate_arm(h)$r)
-  expect_equal(as.numeric(crossprod(dat$Z0, (1 - dat$cens) * (1 - dat$trt))), aggregate_arm(cc)$r)
-  expect_equal(as.numeric(crossprod(dat$Z0, (1 - dat$cens) * dat$trt)), aggregate_arm(tt)$r)
-  fit <- psborrow2::mcmc_sample(analysis, chains = 4, iter_warmup = 1000, iter_sampling = 1500,
-                                seed = 918, adapt_delta = .99)
-  dr <- posterior::as_draws_df(fit$draws(c("alpha0", "beta_trt", "tau")))
-  sm <- posterior::summarise_draws(dr, "rhat", "ess_bulk", "mcse_mean")
-  expect_lt(max(sm$rhat, na.rm = TRUE), 1.05); expect_gt(min(sm$ess_bulk, na.rm = TRUE), 400)
-  expect_equal(sum(fit$diagnostic_summary()$num_divergent), 0)
-  expect_lt(ours$borrowing$conflict_diagnostics$max_rhat, 1.05)
-  expect_gt(ours$borrowing$conflict_diagnostics$min_n_eff, 400)
-  expect_equal(ours$borrowing$conflict_diagnostics$divergent_transitions, 0)
-  report <- function(name, a, b, se) {
-    if (identical(Sys.getenv("A4_REPORT_COMPARISON"), "1"))
-      cat(sprintf("\nA4 comparison %s: engine=%.8f psborrow2=%.8f abs_diff=%.8f tolerance=%.8f\n", name, a, b, abs(a-b), 6*se))
-  }
-  if (identical(Sys.getenv("A4_REPORT_COMPARISON"), "1"))
-    cat(sprintf("\nA4 diagnostics: rstan max_rhat=%.5f min_ess=%.1f divergences=%d; cmdstan max_rhat=%.5f min_ess=%.1f divergences=%d\n",
-                ours$borrowing$conflict_diagnostics$max_rhat, ours$borrowing$conflict_diagnostics$min_n_eff,
-                ours$borrowing$conflict_diagnostics$divergent_transitions, max(sm$rhat, na.rm = TRUE),
-                min(sm$ess_bulk, na.rm = TRUE), sum(fit$diagnostic_summary()$num_divergent)))
-  for (k in seq_len(3)) {
-    ref <- dr[[paste0("alpha0[", k, "]")]]
-    got <- ours$borrowing$conflict_diagnostics$control_log_hazard_mean[k]
-    se <- sqrt(ours$borrowing$conflict_diagnostics$posterior_mcse$control_log_hazards[k]^2 +
-                 sm$mcse_mean[sm$variable == paste0("alpha0[", k, "]")]^2)
-    report(paste0("log_hazard_", k), got, mean(ref), se)
-    expect_lt(abs(got - mean(ref)), 6 * se, label = paste("interval", k))
-  }
-  se_beta <- sqrt(ours$borrowing$conflict_diagnostics$posterior_mcse$log_hr^2 + sm$mcse_mean[sm$variable == "beta_trt"]^2)
-  report("log_hr", ours$estimates$log_hr$mean, mean(dr$beta_trt), se_beta)
-  expect_lt(abs(ours$estimates$log_hr$mean - mean(dr$beta_trt)), 6 * se_beta)
-  se_tau <- sqrt(ours$borrowing$conflict_diagnostics$posterior_mcse$tau^2 + sm$mcse_mean[sm$variable == "tau"]^2)
-  report("tau", ours$borrowing$conflict_diagnostics$tau_posterior_mean, mean(dr$tau), se_tau)
-  expect_lt(abs(ours$borrowing$conflict_diagnostics$tau_posterior_mean - mean(dr$tau)), 6 * se_tau)
-  ar <- posterior::as_draws_array(fit$draws(c("alpha0[1]", "alpha0[2]")))
-  surv <- exp(-4 * exp(ar[, , "alpha0[1]"]) - 4 * exp(ar[, , "alpha0[2]"]))
-  se_surv <- sqrt(ours$borrowing$conflict_diagnostics$posterior_mcse$survival_control^2 + posterior::mcse_mean(surv)^2)
-  report("survival_8", ours$estimates$survival_control$mean, mean(surv), se_surv)
-  expect_lt(abs(ours$estimates$survival_control$mean - mean(surv)), 6 * se_surv)
 })

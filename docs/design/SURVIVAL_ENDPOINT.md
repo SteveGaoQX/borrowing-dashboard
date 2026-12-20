@@ -246,9 +246,45 @@ further substantive issues.
 - Per-(method, endpoint) MCP tools. (The SURV_EXNEX ex_probability slider was added on 2026-11-10, see Pages.)
 - Breaks are part of the dataset; choosing them (e.g. by event quantiles) is left to the analyst.
 
-## A4 commensurate survival (development only)
+## A4 commensurate survival: COMMENSURATE_SURV 1.0, psborrow2 (development only)
 
-`COMMENSURATE_SURV` is a separate validation-pending registration; existing binary and continuous `COMMENSURATE` readiness is unchanged. The PWE model pools historical controls, links current/historical log hazards through one shared precision and estimates a common proportional treatment log hazard ratio. The baseline Normal and Gamma tau priors are provisional; the plan Gamma control and treatment priors are not used. All survival, RMST and log-HR quantities use the same PH posterior draws. Independent integration, Gaussian-quadrature and matched psborrow2 checks are documented under `codebase/methods/A4_commensurate/runs/6` through `runs/10`; broader numerical and prior-sensitivity checks and review remain pending.
+`COMMENSURATE_SURV` is a separate registration from the binary and continuous `COMMENSURATE`. It wraps psborrow2's piecewise exponential commensurate model (`outcome_surv_pem` + `borrowing_hierarchical_commensurate`, CmdStan); the engine is `engines/R/31_engine_commensurate_survival.R`. It stays `validation_pending`, so it is not in the Studio's method list.
+
+**Model.** On the dataset's time breaks:
+- historical control, all studies pooled into one: log hazard per interval ~ N(0, 10²), independent over intervals;
+- current control: log hazard per interval ~ N(historical log hazard of that interval, 1/τ), with one τ shared by every interval and no smoothing between intervals; τ ~ Gamma(0.001, 0.001);
+- treatment: hazard = current control hazard × exp(β) in every interval (proportional hazards), β ~ the estimand's `log_hr_prior`, not borrowed.
+
+RMST, survival and the log HR all come from this one fit. The plan's Gamma control and treatment priors are not used. No paper has exactly this model: Hobbs et al. (2013) give each interval its own τ, and Murray et al. (2014) share one τ but also smooth neighbouring intervals.
+
+**Data handed to psborrow2.** The piecewise exponential likelihood depends only on each group's events and exposure per interval, and covariates are not used. Each group (historical pooled, current control, current treatment) is therefore passed as a few weighted records, using psborrow2's own likelihood weights, with exactly those totals. Working back from the last interval, the records that end in interval k get the smallest weight that works, W_k = max(r_k, R_k / len_k), where R_k is the exposure left after the follow-up passing through to later intervals. So the construction succeeds whenever any set of patients, even fractional, has these totals.
+
+**psborrow2 0.0.5.1, pinned; three defects on this route, all worked around from the outside:**
+1. The external flag is reversed: rows with ext = 1 are centred on the rows with the baseline prior. Historical rows are passed with ext = 0 and current rows with ext = 1.
+2. The flag is read from a column named "ext", whatever `ext_flag_col` says. The column is named "ext".
+3. A split row's exposure is computed from a column named "time", whatever `time_var` says. The column is named "time".
+
+Before every fit, psborrow2's Stan data are checked against the dataset's totals per group and interval. Another psborrow2 version is refused. A test fails if upstream changes the flag direction.
+
+**Refused:**
+- a single interval (psborrow2 needs one cut point between 0 and the last break);
+- no follow-up in the last interval in any arm (psborrow2 drops a cut point at or beyond the longest follow-up);
+- interval summaries that no set of patients can have: an interval with less exposure than the follow-up passing through it, or with events but no exposure of its own. This applies to the historical studies, which are summed first, and to the current arms.
+
+The first two are also checked at the gate (`survival_param_issues`); the third is checked when the engine runs.
+
+**Not done:**
+- covariates;
+- one τ per interval;
+- smoothing between intervals;
+- fixing τ (`tau_fixed` is gone, because psborrow2 cannot fix τ);
+- separate historical studies (they are summed).
+
+**Checks** (`engines/tests/testthat/test-survival-commensurate.R`):
+- The weighted records reproduce each group's events and exposure exactly.
+- On two datasets, the wrapper agrees with the A4 prototype (`commensurate_survival_reference`: our own Stan program, same model, kept only as this reference) given the same data, intervals and priors. The datasets are one historical study in agreement with the current control, and two historical studies in conflict with it. Log HR and the three interval control log hazards agree within 2.6 combined MCSE.
+- Under the default Gamma(0.001, 0.001), four datasets had 0, 0, 2 and 0 divergent transitions in 8,000 draws.
+- The prototype's own checks against numerical integration and Gaussian quadrature are under `codebase/methods/A4_commensurate/runs/6` to `runs/10`.
 
 ## A3a empirical-Bayes power prior extension
 

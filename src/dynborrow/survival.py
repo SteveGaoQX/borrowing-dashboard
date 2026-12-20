@@ -231,6 +231,13 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
     if method_id == "COMMENSURATE_SURV":
         if H < 1:
             out.append("COMMENSURATE_SURV needs at least one historical study")
+        if K < 2:
+            out.append("COMMENSURATE_SURV needs at least two intervals: psborrow2's piecewise exponential model needs one cut "
+                       "point between 0 and the last time break")
+        elif not any(float((arm.get("interval_exposure") or [0] * K)[K - 1] or 0) > 0
+                     for arm in [ds["current"]["treatment"], ds["current"]["control"], *ds.get("historical", [])]):
+            out.append("COMMENSURATE_SURV: no arm has follow-up in the last interval; psborrow2 drops a cut point at or beyond "
+                       "the longest follow-up, so leave the empty interval out of time_breaks")
         mc = params.get("mcmc") or {}
         chains, warmup = mc.get("chains", 4), mc.get("warmup", 1000)
         iterations = mc.get("iter", warmup + math.ceil((n_draws or 20000) / chains))
