@@ -210,3 +210,15 @@ def test_srec_grid_check_in_units_of_t_star():
     assert 1.3 / 3.9 > 1 / 3
     assert srec_survival_issues(ds, {"t_star": 3.9}, {"n_grid": 3}, cache={"time": 1.3}) == []
     assert srec_survival_issues(ds, {"t_star": 3.9}, {"n_grid": 3}, cache={"time": 1.31})
+
+
+def test_screening_checks_srec_after_pskm(tmp_path):
+    """compare-all checks srEC last, at the final t*: a PSKM tau the gates refuse leaves PSKM out and the plan at the default
+    t*, where srEC runs, so srEC stays in."""
+    from dynborrow.screening import comparison_plan
+    d = _surv_records(tmp_path)
+    cp = comparison_plan(d, R, tmp_path, overrides={"PSKM": {"tau": 100}})
+    ids = [c["method_id"] for c in cp["configurations"]]
+    assert "PSKM" not in ids and "SREC" in ids
+    assert cp["estimand"].get("t_star") is None
+    assert not [q for q in cp["review_questions"] if q.startswith("SREC is available but not included")]

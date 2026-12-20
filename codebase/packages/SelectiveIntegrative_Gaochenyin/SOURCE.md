@@ -18,4 +18,7 @@ on one dataset, x1 + 60 changed the external controls kept from 232 to 1). `DESC
 changed line ends with `# Studio 2.0.1`. Nothing else is changed; the time-unit dependence of the augmentation term is
 handled in `engines/R/34_engine_srec.R` (codebase/methods/B10_srec/README.md).
 
+Applied by scripts/vendor_packages.py from `scripts/vendor_patches/SelectiveIntegrative_Gaochenyin.patch` on every
+snapshot (a refresh with --force re-applies it, and stops if it no longer applies).
+
 Note (Sijia, 2026-11-15): cloned directly from GitHub into a temporary folder (not through borrowing_review/fetch_sources.sh), then copied by `vendor_packages.snapshot()`; the row was added to INDEX.csv by hand because `vendor_packages.py --only` rewrites INDEX.csv with the selected entries only. The R code is identical to `codebase/methods/B10_srec/code/Gaochenyin_SelectiveIntegrative-main/R/`.

@@ -52,12 +52,18 @@ What the Studio adds around the package (the package itself is called as written
   (e.g. t* = 3.9, n_grid = 3, earliest time 1.3: 1.3 / 3.9 is above 1/3 in floating point). The same check, in the
   same units, runs in the run gate, in the planning tools' plan check (sensitivity values included) and in compare-all
   screening, which leaves srEC out with the reason (`survival.srec_survival_issues`); the engine checks again.
+- Survival covariates are centred at their mean over trial and external records before the fit: with the snapshot's
+  `reference = 'zero'` the Cox risk is computed at the covariates as given and overflows far from 0 (a year 2020 with a
+  coefficient 0.4 is exp(808)). The result is the same (test-srec.R: x1 + 60 and x1 + 2000).
 - "Borrowed directly" = the external controls whose bias term the adaptive lasso sets to zero; they enter the effect
   estimate. The other records still enter the nuisance fits. Continuous: every external record enters the
   calibration weights and the external outcome model (fitted on the external records only); the trial outcome model
-  and the propensity score use the trial records. Survival: every record enters the Cox models for events and for
-  censoring (one model each on trial and external records, with a source term) and the trial-membership model of the
-  full-borrowing estimate; the selective estimate refits the membership model on the trial and the borrowed records.
+  and the propensity score use the trial records. Survival: every record enters the trial-membership model and the
+  Cox models for events and for censoring (one model each on trial and external records, with a source term); the
+  propensity score uses the trial records. The selective estimate reuses these fits (srEC_Surv passes the full-data
+  membership probabilities to `aipcw.S0.est()`, so its refit branch does not run) and adds one logistic model on the
+  external records: which of them are borrowed, given the covariates (`fit.b`). The package also fits a Cox model with
+  the borrowed records as trial (`fit.event.update`) whose result is not used.
 - The package uses caret and nleqslv without listing them in its DESCRIPTION: `codebase/setup_library.R`, CI and the
   cluster setup jobs install them first.
 - Fit warnings (glm separation, non-convergence) are shown: the point fit's one by one, the bootstrap's counted by kind.

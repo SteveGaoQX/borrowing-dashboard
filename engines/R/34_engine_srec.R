@@ -209,8 +209,12 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     # reported by srec_surv_boot().
     if (k_unit[1] < min(yu))
       stop(sprintf("srEC: the first time-grid point t*/n_grid = %.4g is before the earliest follow-up time in the data (%.4g); use a larger t* or a smaller n_grid", u / ng, min(tm)), call. = FALSE)
-    rt <- data.frame(Y = yu[cur], D = ev[cur], X[cur, , drop = FALSE], A = A[cur])
-    ec <- data.frame(Y = yu[!cur], D = ev[!cur], X[!cur, , drop = FALSE])
+    # Covariates centred at their mean over trial and external records: with reference = 'zero' (2.0.1) the Cox risk is
+    # exp(x'beta) at the covariates as given, which overflows when they are far from 0 (a year 2020 with a coefficient
+    # 0.4 is exp(808)). The result is the same either way (test-srec.R: x1 + 60 and x1 + 2000).
+    Xc <- sweep(X, 2, colMeans(X))
+    rt <- data.frame(Y = yu[cur], D = ev[cur], Xc[cur, , drop = FALSE], A = A[cur])
+    ec <- data.frame(Y = yu[!cur], D = ev[!cur], Xc[!cur, , drop = FALSE])
     xs <- colnames(X)
     bb <- e$srec_surv_boot(rt, ec, k_grid = k_unit, X.pred.R = xs, X.pred.A = xs, X.pred.c = xs, X.pred.f = c("A", xs),
                            B = B, level = level, seed = execution$seed)
@@ -250,7 +254,7 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     borrowing = list(
       weight = list(value = n_b, definition = "selected_external_count",
                     note = sprintf("%d of %d external controls borrowed directly: the adaptive lasso sets their bias term to zero, so they enter the effect estimate. %s", n_b, n_ext,
-                                   if (is_survival(dataset)) "Every record, borrowed or not, enters the Cox models for events and for censoring (one model each on trial and external records, with a source term) and the trial-membership model of the full-borrowing estimate; the selective estimate refits the membership model on the trial and the borrowed external records"
+                                   if (is_survival(dataset)) "Every record, borrowed or not, enters the trial-membership model and the Cox models for events and for censoring (one model each on trial and external records, with a source term); the propensity score uses the trial records. The selective estimate reuses these fits and adds one model, fitted on the external records: which of them are borrowed, given the covariates"
                                    else "Every external record, borrowed or not, enters the calibration weights and the external outcome model (fitted on the external records only); the trial outcome model and the propensity score use the trial records")),
       prior_description = sprintf("srEC: trial-only AIPW augmented with the external controls whose estimated bias is zero (adaptive lasso); covariates %s; glm / Cox nuisance models", paste(labels, collapse = ", ")),
       conflict_diagnostics = diag),

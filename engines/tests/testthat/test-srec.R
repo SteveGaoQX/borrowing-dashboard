@@ -10,10 +10,13 @@ srec_ready <- function() {
 srec_surv_ready <- function() srec_ready() && utils::packageVersion("SelectiveIntegrative") >= "2.0.1"
 SREC_SURV_SKIP <- "SelectiveIntegrative 2.0.1 (the Studio's snapshot) / caret / glmnet / nleqslv / survival not installed"
 # what engine_srec() fits for survival: time in units of t* (times within 1e-9 of a grid point put on it; records
-# censored at the last break kept alive at t*), grid (1..n_grid)/n_grid, RMST converted back
+# censored at the last break kept alive at t*), covariates centred at their trial-and-external mean, grid
+# (1..n_grid)/n_grid, RMST converted back
 srec_surv_ref <- function(f, ts, ng, B, seed = 5) {
   e <- srec_load(); k <- seq_len(ng) / ng; k[ng] <- 1
-  sc <- function(d, adm) { y <- d$Y / ts; for (g in k) y[abs(y - g) <= 1e-9] <- g; y[adm] <- pmax(y[adm], 1 + 1e-6); d$Y <- y; d }
+  mu <- colMeans(rbind(f$rt[c("X1", "X2")], f$ec[c("X1", "X2")]))
+  sc <- function(d, adm) { y <- d$Y / ts; for (g in k) y[abs(y - g) <= 1e-9] <- g; y[adm] <- pmax(y[adm], 1 + 1e-6); d$Y <- y
+                           d$X1 <- d$X1 - mu[["X1"]]; d$X2 <- d$X2 - mu[["X2"]]; d }
   r <- e$srec_surv_boot(sc(f$rt, f$adm_rt), sc(f$ec, f$adm_ec), k_grid = k, X.pred.R = c("X1", "X2"), X.pred.A = c("X1", "X2"), X.pred.c = c("X1", "X2"),
                         X.pred.f = c("A", "X1", "X2"), B = B, level = 0.95, seed = seed)
   r$est <- r$est * ts; r$se <- r$se * ts; r
@@ -149,7 +152,7 @@ test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
   expect_match(res$warnings, "decision rule 'hr' on log_hr not evaluated", all = FALSE)
   expect_true(f$n_over > 0)                          # the fixture follows patients to 8, beyond the last break 6
   expect_true(sprintf("srEC: %d record(s) followed beyond the last time break 6 were censored there", f$n_over) %in% res$warnings)
-  expect_match(res$borrowing$weight$note, "Every record, borrowed or not, enters the Cox models for events and for censoring")
+  expect_match(res$borrowing$weight$note, "Every record, borrowed or not, enters the trial-membership model and the Cox models for events and for censoring")
 })
 
 test_that("survival SREC refuses one covariate, a design column as covariate and external interval summaries", {
@@ -221,8 +224,9 @@ test_that("survival SREC: the same data in days or months, or with a covariate's
   base <- run(srec_surv_fixture(), 4)
   days <- run(srec_surv_fixture(scale = 30.4375), 4 * 30.4375)
   aged <- run(srec_surv_fixture(x_shift = 60), 4)
+  year <- run(srec_surv_fixture(x_shift = 2000), 4)     # far from 0: without centring the Cox risk would overflow
   b <- base$estimates$rmst_difference
-  for (o in list(list(days, 30.4375), list(aged, 1))) {
+  for (o in list(list(days, 30.4375), list(aged, 1), list(year, 1))) {
     m <- o[[1]]$estimates$rmst_difference
     expect_equal(m$estimate / o[[2]], b$estimate, tolerance = 1e-8)
     expect_equal(m$se / o[[2]], b$se, tolerance = 1e-8)

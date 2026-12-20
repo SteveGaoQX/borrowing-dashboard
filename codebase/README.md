@@ -38,7 +38,9 @@ codebase/
 ```
 
 `packages/` is produced by `python3 scripts/vendor_packages.py` from the shallow clones in
-`stat_ai/borrowing_review/src/` (made by `borrowing_review/fetch_sources.sh`). Snapshots are never edited by hand.
+`stat_ai/borrowing_review/src/` (made by `borrowing_review/fetch_sources.sh`). Snapshots are never edited by hand. A
+local change to a snapshot is kept as a patch in `scripts/vendor_patches/` and applied by the script on every copy, with a
+record in the snapshot's SOURCE.md and SOURCE.json (one so far: SelectiveIntegrative 2.0.1).
 
 ## Status vocabulary (Yao Zhao's four columns, plus two for tasks 2–3)
 

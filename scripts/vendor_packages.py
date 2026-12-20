@@ -7,6 +7,10 @@ codebase/packages/INDEX.csv lists all snapshots with the review rows that use th
 
 Re-runnable: an existing snapshot is replaced only with --force.
 
+Local changes: a snapshot listed in LOCAL_PATCHES gets its patch (scripts/vendor_patches/<name>.patch) applied after
+every copy, and SOURCE.md / SOURCE.json record it; if the patch no longer applies to the upstream copy, the script stops
+and leaves the old snapshot in place, so a refresh can never silently drop the change.
+
     python3 scripts/vendor_packages.py            # snapshot everything listed in PACKAGES
     python3 scripts/vendor_packages.py --only RBesT hdbayes
     python3 scripts/vendor_packages.py --force
@@ -27,6 +31,17 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_SRC = Path("/Users/stevegao/Documents/Codex/stat_ai/borrowing_review/src")
 DEST = REPO / "codebase" / "packages"
+PATCHES = REPO / "scripts" / "vendor_patches"
+
+# snapshot -> the local change applied on every copy (scripts/vendor_patches/<name>.patch) and its record
+LOCAL_PATCHES: dict[str, str] = {
+    "SelectiveIntegrative_Gaochenyin": (
+        "2.0.1 (Steve, 2026-12-20): R/srEC_Surv.R, the 10 predict(<coxph>, type = 'risk') calls get reference = 'zero', "
+        "the reference of basehaz(centered = FALSE); upstream mixes the two, so survival curves and the selection depended "
+        "on where covariates are zero (x1 + 60: 232 -> 1 external controls kept). DESCRIPTION Version 2.0 -> 2.0.1. Nothing "
+        "else changed: the '* len' factor in the augmentation is kept and engine_srec() gives the time in units of t* "
+        "(codebase/methods/B10_srec/README.md)."),
+}
 
 # name in borrowing_review/src  ->  (scope, review rows that use it, one-line role)
 # scope: kept = in the platform's candidate set; parked = belongs to a method dropped from version one (A12 MEM, B7, B11)
@@ -148,7 +163,6 @@ def snapshot(name: str, src_root: Path, max_size: int, force: bool) -> dict[str,
             meta = json.loads((dest / "SOURCE.json").read_text()) if (dest / "SOURCE.json").is_file() else {}
             meta.update({"status": "exists (kept)"})
             return meta
-        shutil.rmtree(dest)
 
     excluded: list[tuple[str, int]] = []
     n_files = 0
@@ -186,7 +200,24 @@ def snapshot(name: str, src_root: Path, max_size: int, force: bool) -> dict[str,
                     total += size
         return skip
 
-    shutil.copytree(src, dest, ignore=ignore, symlinks=False)
+    # copy to a staging folder, patch there, and only then replace the old snapshot
+    stage = DEST / f".{name}.staging"
+    if stage.exists():
+        shutil.rmtree(stage)
+    shutil.copytree(src, stage, ignore=ignore, symlinks=False)
+    patch_note = LOCAL_PATCHES.get(name)
+    if patch_note:
+        pf = PATCHES / f"{name}.patch"
+        r = subprocess.run(["patch", "-p1", "--forward", "--batch", "-d", str(stage), "-i", str(pf)], capture_output=True, text=True)
+        if r.returncode != 0 or list(stage.rglob("*.rej")):
+            shutil.rmtree(stage)
+            raise SystemExit(f"{name}: the local patch {pf.relative_to(REPO)} does not apply to the upstream copy; the old "
+                             f"snapshot is kept. Update the patch first.\n{r.stdout}{r.stderr}")
+        for f in list(stage.rglob("*.orig")):
+            f.unlink()
+    if dest.exists():
+        shutil.rmtree(dest)
+    stage.rename(dest)
 
     url = sh(["git", "remote", "get-url", "origin"], src)
     commit = sh(["git", "rev-parse", "HEAD"], src)
@@ -194,7 +225,9 @@ def snapshot(name: str, src_root: Path, max_size: int, force: bool) -> dict[str,
     desc_path = find_description(src)
     desc = parse_description(desc_path) if desc_path else {}
     pkg = desc.get("Package", "")
-    ver = desc.get("Version", "")
+    ver_up = desc.get("Version", "")
+    patched = find_description(dest) if patch_note else None
+    ver = parse_description(patched).get("Version", ver_up) if patched else ver_up
     lic = desc.get("License", "")
     kind = "R package" if desc_path else "scripts / repository"
     today = dt.date.today().isoformat()
@@ -204,7 +237,7 @@ def snapshot(name: str, src_root: Path, max_size: int, force: bool) -> dict[str,
         "",
         f"- Upstream: {url}",
         f"- Commit: `{commit}` ({cdate})",
-        f"- Kind: {kind}" + (f"; package `{pkg}` version {ver}" if pkg else ""),
+        f"- Kind: {kind}" + (f"; package `{pkg}` version {ver_up}" if pkg else ""),
         f"- License (DESCRIPTION): {lic or 'see LICENSE file in the tree, if any'}",
         f"- Snapshot taken: {today} by scripts/vendor_packages.py from borrowing_review/src/{name}",
         f"- Scope: {scope}; used by review rows: {rows}",
@@ -213,6 +246,9 @@ def snapshot(name: str, src_root: Path, max_size: int, force: bool) -> dict[str,
         "",
         "Do not edit files inside this folder: it is a snapshot. Fixes go into engines/ or codebase/methods/<row>/ with a note here.",
     ]
+    if patch_note:
+        lines += ["", f"**Local change, version {patch_note}**", "", "Applied by scripts/vendor_packages.py from "
+                  f"`scripts/vendor_patches/{name}.patch` on every snapshot; each changed line of R code is marked `# Studio {ver}`."]
     if excluded:
         lines += ["", "## Excluded files (above the size limit)", ""]
         lines += [f"- `{rel}` ({size/1e6:.1f} MB)" for rel, size in sorted(excluded)]
@@ -223,6 +259,8 @@ def snapshot(name: str, src_root: Path, max_size: int, force: bool) -> dict[str,
         "snapshot_date": today, "n_files": str(n_files), "mb": f"{total/1e6:.1f}",
         "excluded": str(len(excluded)), "status": "snapshot",
     }
+    if patch_note:
+        meta["local_changes"] = patch_note
     (dest / "SOURCE.json").write_text(json.dumps(meta, indent=2) + "\n")
     return meta
 
