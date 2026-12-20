@@ -21,7 +21,7 @@ and a round trip through the Python gates (`src/dynborrow/register/methods.yaml`
 | DISCOUNT_PRIOR | bayesDP bdpbinomial (method fixed), 3 histories x 2 discount functions; fixed alpha vs PP_FIXED | p_hat within 0.01, alpha within 0.02; 1e-10 for fixed alpha | test-discount-prior.R |
 
 Suite sizes (2026-10-18): 600 R assertions in CI (Ubuntu, Stan compiled, psborrow2 skipped), 608 on Rockfish (everything),
-27 Python tests. CI runs both suites on every push (`.github/workflows/ci.yml`).
+27 Python tests. CI runs both suites on every push to main (`.github/workflows/ci.yml`); pull requests are tested on the Mac mini.
 
 Definitions are labelled, never pooled: interval types (equal-tailed credible, Wald, Wilson score, Newcombe hybrid score),
 borrowing weights (`a0_fixed`, `a0_posterior_mean`, `rmap_prespecified_informative_weight` vs `rmap_posterior_informative_weight`,
