@@ -119,9 +119,13 @@ engine_commensurate_survival <- function(dataset, params, estimand, execution, r
     treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(beta$mean, beta$sd)), quiet = TRUE))
   commensurate_survival_check_mapping(an, grp)
   mc <- pr$mcmc
+  # Each run writes to its own folder: cmdstanr names its files from the minute and R's random numbers, so two fits started
+  # in the same minute after the same set.seed() would share file names and one fit's clean-up would delete the other's.
+  out_dir <- tempfile("cmdstan-"); dir.create(out_dir)
+  on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
   sampler_log <- utils::capture.output(fit <- tryCatch(
     psborrow2::mcmc_sample(an, iter_warmup = mc$warmup, iter_sampling = mc$iter - mc$warmup, chains = mc$chains, verbose = FALSE,
-                           seed = execution$seed, adapt_delta = mc$adapt_delta, max_treedepth = mc$max_treedepth),
+                           seed = execution$seed, adapt_delta = mc$adapt_delta, max_treedepth = mc$max_treedepth, output_dir = out_dir),
     error = function(e) e))
   if (inherits(fit, "error"))
     stop(paste(c(sprintf("psborrow2 sampling failed: %s", conditionMessage(fit)), utils::tail(sampler_log[nzchar(sampler_log)], 5)), collapse = "\n"), call. = FALSE)
