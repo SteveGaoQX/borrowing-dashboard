@@ -403,7 +403,7 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
                          f"RMST and survival so that the rows compare the same quantity.")
     if grids:
         specs = {**DEFAULT_GRIDS, **(grids if isinstance(grids, dict) else {})}
-        if (specs.get("PSKM") or {}).get("param") == "tau":       # one comparison, one time point: no grid on PSKM's tau
+        if isinstance(specs.get("PSKM"), dict) and specs["PSKM"].get("param") == "tau":   # one comparison, one time point
             specs.pop("PSKM")
             questions.append("PSKM: no grid on tau: one comparison has one time point t* for every method; run another "
                              "comparison for another tau.")

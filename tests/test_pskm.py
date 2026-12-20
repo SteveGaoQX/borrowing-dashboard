@@ -119,6 +119,8 @@ def test_no_grid_on_PSKM_tau_in_a_comparison():
     assert [c["params"]["tau"] for c in plan["configurations"] if c["method_id"] == "PSKM"] == [12]
     assert not any(g["base_config_id"].startswith("pskm") for g in plan.get("sensitivity", []))
     assert any(q.startswith("PSKM: no grid on tau") for q in plan["review_questions"])
+    with pytest.raises(ValueError, match="grid for PSKM must be"):                     # a malformed grid keeps the usual error
+        comparison_plan(_ds(), REG, DATASETS, overrides={"PSKM": {"tau": 12}}, grids={"PSKM": [6, 12]})
     plan = comparison_plan(_ds(), REG, DATASETS, overrides={"PSKM": {"tau": 12}}, grids=True)          # the default grid is on A
     g = next(g for g in plan["sensitivity"] if g["base_config_id"] == "pskm")
     assert g["param"] == "total_borrow" and g["values"] == [32, 96]
