@@ -22,8 +22,8 @@ cran_wanted <- c("psBayesborrow", "BayesPPDSurv", "borrowr", "bhmbasket", "OncoB
                  "BayesCTDesign", "BayesFBHborrow", "powerprior", "NAPrior", "basket", "rdborrow", "InfluenceBorrowing",
                  "historicalborrow", "MatchIt", "loo", "posterior", "survival")
 # GitHub-only packages: snapshot folder -> package subfolder (relative to codebase/packages/<name>/)
-github_wanted <- list(StudyPrior = "StudyPrior/StudyPrior", EBrmap = "EBrmap", SelectiveIntegrative = "SelectiveIntegrative",
-                      intFRT = "intFRT", ElasticIntegrative = "ElasticIntegrative", npowerPrioR = "npowerPrioR",
+github_wanted <- list(StudyPrior = "StudyPrior/StudyPrior", EBrmap = "EBrmap", SelectiveIntegrative = "SelectiveIntegrative_Gaochenyin",
+                      ElasticIntegrative = "ElasticIntegrative", npowerPrioR = "npowerPrioR",
                       exnexstan = "exnexstan", historicalborrowlong = "historicalborrowlong")
 
 is_installed <- function(p) nzchar(system.file(package = p, lib.loc = .libPaths()))

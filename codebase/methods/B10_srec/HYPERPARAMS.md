@@ -1,9 +1,8 @@
-# B10 — srEC / conformal selective borrowing: hyperparameters
+# B10 — srEC selective borrowing: hyperparameters
 
 DRAFT — not yet reviewed
 
-Chosen implementation: SelectiveIntegrative 2.0 (Gaochenyin) — `srEC()` and `srEC_Surv()`. intFRT `ec_borrow()` is
-listed for the binary endpoint.
+Chosen implementation: SelectiveIntegrative 2.0 (Gaochenyin) — `srEC()` and `srEC_Surv()`. No binary.
 
 ## `srEC(data_rt, data_ec = NULL, rt.ctrl, hc.ctrl, method = "gbm", selective = TRUE, ...)` — continuous
 
@@ -14,8 +13,8 @@ listed for the binary endpoint.
 | `method` | caret learner for the outcome models (trial: Y ~ 0 + . + A·(.); ECs) | `"gbm"` | `"glm"` / `"lm"` for linear outcome; flexible learners for nonlinear but slower | small samples → linear |
 | `rt.ctrl`, `hc.ctrl` | caret `trainControl` for trial and EC outcome models | 10-fold CV | defaults | speed (`method = "none"` for fixed tuning) |
 | `selective` | TRUE = adaptive-lasso selection; FALSE = return AIPW and ACW with all ECs | TRUE | TRUE | diagnostics |
-| ν (`nu.vector`) | adaptive-lasso weight exponent, chosen from {1, 2} by the MSE trade-off | c(1, 2), hard-coded in 2.0 (argument in v0.5) | as is | — |
-| λ grid | 100 values from n^−(1+ν/5)/2 to n^−0.1 (2.0) | hard-coded in 2.0; `min.lambda` argument in v0.5 | as is | v0.5 only |
+| ν (`nu.vector`) | adaptive-lasso weight exponent, chosen from {1, 2} by the MSE trade-off | c(1, 2), hard-coded in 2.0 | as is | — |
+| λ grid | 100 values from n^−(1+ν/5)/2 to n^−0.1 (2.0) | hard-coded in 2.0 | as is | — |
 | `...` | passed to `caret::train` | — | — | — |
 
 ## `srEC_Surv(data_rt, data_ec, k_grid, X.pred.R, X.pred.A, X.pred.c, X.pred.f)` — survival
@@ -32,22 +31,10 @@ listed for the binary endpoint.
 | hard-coded | ν = 1, glmnet nlambda = 10, lambda.min.ratio = 0.005, survival-probability floor 1e-8, prob.R capped [0.01, 0.99] in the subset fits | — | — | needs a fork |
 | bootstrap B (outside the function) | SE / CI | none in code; paper B = 50 | stratified by source and arm | always for inference |
 
-## intFRT `ec_borrow(data.rct, data.ec, outcome.type, method, gamma.select = 0.6, n.fisher = 0, n.boot = 0, ...)`
-
-`method` (one of NbUnadj, NbCovAdj, Naive, OM, IPW, sIPW, CW, AIPW, ACW, CfAIPW, CfACW; one per call),
-`gamma.select` (conformal selection threshold; `compute_ada_gamma()` picks it adaptively by MSE),
-`n.fisher` (FRT randomizations; 0 = none, the manual recommends 5000), `n.boot`, `outcome.regressor` / `ps.regressor`
-(`Regressor("glm", …)` by default), `seed`. Models are passed through `dataInput(rct, ec, models = list(outcome, ps,
-ss, cf))`.
-
 ## Settings used in `smoke_test.R` (2026-10-19)
 
 - Data seed 20261019; trial n = 300 with P(A = 1) = 2/3; 300 ECs with X1 mean 0.3; 30 % of ECs biased (continuous +2;
-  survival hazard × 2; binary logit + 1.5).
+  survival hazard × 2).
 - `srEC(data_rt = list(X = cbind(1, X), A, Y), data_ec = list(list(X = cbind(1, X_ec), A = 0, Y = Y_ec)), method = "glm")`.
 - `srEC_Surv(..., k_grid = 1:4, X.pred.R = X.pred.A = X.pred.c = c("X1","X2","X3"), X.pred.f = c("A","X1","X2","X3"))`;
   follow-up U(4, 8).
-- v0.5: `dataInput(df, outcome.model = Y ~ A*X1 + A*X2 + A*X3, ps.model = A ~ X1 + X2 + X3)`, `srEC(..., method = "glm")`.
-- intFRT: `dataInput(rct, ec, models = list(outcome = Y ~ A*(X1 + X2 + X3), ps = A ~ 1, ss = ~ X1 + X2 + X3,
-  cf = ~ X1 + X2 + X3))`; `ec_borrow(..., outcome.type = "bin", method = "NbCovAdj" / "CfAIPW", gamma.select = 0.6,
-  n.fisher = 0, seed = 7)`.
