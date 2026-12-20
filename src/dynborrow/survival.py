@@ -156,6 +156,14 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
         iterations = mc.get("iter", warmup + math.ceil((n_draws or 20000) / chains))
         if iterations <= warmup or chains * (iterations - warmup) < 1000:
             out.append("COMMENSURATE_SURV needs at least 1000 retained draws and iter greater than warmup")
+    if method_id == "PSKM":
+        out += pskm_data_issues(ds)
+        tau = params.get("tau")
+        if isinstance(tau, (int, float)) and not isinstance(tau, bool):
+            mf = min(float(ds["current"][a]["max_followup"]) for a in ("treatment", "control"))
+            if tau > mf:
+                out.append(f"PSKM: tau = {tau:g} is beyond the follow-up of the current trial (the shorter of the two arms' "
+                           f"longest follow-up is {mf:.4g}); choose a time point within it")
     if method_id == "EB_PP" and H < 1:
         out.append("EB_PP needs at least one historical study")
     if method_id == "PP_FIXED" and isinstance(a0, list) and H and len(a0) not in (1, H):
@@ -181,6 +189,22 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
         out.append(f"SURV_EXNEX: mcmc.thin ({thin}) exceeds the draws kept per chain ({it})")
     elif chains * (it // thin) < 1000:
         out.append(f"SURV_EXNEX: mcmc keeps {chains * (it // thin)} draws (chains x iter / thin); the survival summaries need at least 1000")
+    return out
+
+
+def pskm_data_issues(ds: dict) -> list[str]:
+    """What PSKM needs from a survival dataset beyond the endpoint: covariates in the participant records, and every
+    external study as participant records (its propensity score needs each patient's covariates)."""
+    out = []
+    pl = ds.get("participant_level") or {}
+    if not (pl.get("columns") or {}).get("covariates"):
+        out.append("PSKM needs covariates in the participant-level records (the propensity score is fitted on them)")
+    hist = ds.get("historical") or []
+    if not hist:
+        out.append("PSKM needs at least one external control study")
+    agg = [h["study_id"] for h in hist if h.get("format") != "participant_level"]
+    if agg:
+        out.append("PSKM needs every external study as participant-level records with covariates; interval summaries only: " + ", ".join(agg))
     return out
 
 

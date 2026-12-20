@@ -1,0 +1,123 @@
+{
+ "schema_version": "0.1",
+ "dataset_id": "synthetic_pskm_v1",
+ "title": "Synthetic survival with covariates for PSKM: 120 + 80 current, 300 external controls with shifted covariates (HR 0.7)",
+ "endpoint": {
+  "type": "survival",
+  "name": "overall survival",
+  "direction": "higher_is_better",
+  "time_unit": "months",
+  "time_breaks": [
+   0.0,
+   3.0,
+   6.0,
+   9.0,
+   12.0,
+   18.0,
+   24.0,
+   30.0
+  ]
+ },
+ "design": {
+  "arms": 2,
+  "randomized": true
+ },
+ "current": {
+  "treatment": {
+   "n": 120,
+   "events": 85,
+   "max_followup": 29.4449,
+   "interval_events": [
+    20,
+    19,
+    16,
+    8,
+    13,
+    7,
+    2
+   ],
+   "interval_exposure": [
+    331.8892,
+    279.4034,
+    219.2558,
+    178.9427,
+    314.0675,
+    183.0265,
+    54.0472
+   ]
+  },
+  "control": {
+   "n": 80,
+   "events": 64,
+   "max_followup": 27.6378,
+   "interval_events": [
+    13,
+    13,
+    13,
+    9,
+    10,
+    5,
+    1
+   ],
+   "interval_exposure": [
+    215.4977,
+    183.2504,
+    142.764,
+    108.2221,
+    168.4711,
+    89.0763,
+    11.7148
+   ]
+  }
+ },
+ "historical": [
+  {
+   "study_id": "EXT1",
+   "arm": "control",
+   "format": "participant_level",
+   "n": 300,
+   "interval_events": [
+    75,
+    59,
+    38,
+    17,
+    37,
+    23,
+    2
+   ],
+   "interval_exposure": [
+    775.8386,
+    586.8503,
+    451.8081,
+    357.3165,
+    540.4527,
+    278.1043,
+    64.5043
+   ],
+   "endpoint_definition_matches": true,
+   "source": "uploaded table"
+  }
+ ],
+ "participant_level": {
+  "path": "synthetic_pskm_v1.participants.csv",
+  "format": "csv",
+  "columns": {
+   "id": "id",
+   "source": "source",
+   "arm": "arm",
+   "study": "study",
+   "time": "time",
+   "event": "event",
+   "covariates": [
+    "age_std",
+    "stage3",
+    "ecog1"
+   ]
+  }
+ },
+ "provenance": {
+  "source": "synthetic",
+  "created_at": "2026-12-20",
+  "notes": "scripts/make_pskm_example.py, numpy seed 4202; outcome model identical in both sources (no drift after covariate adjustment)"
+ }
+}

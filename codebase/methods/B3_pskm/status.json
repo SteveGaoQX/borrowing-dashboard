@@ -1,7 +1,7 @@
 {
   "row_id": "B3",
   "slug": "pskm",
-  "method_id": null,
+  "method_id": "PSKM",
   "name": "PS-stratified Kaplan-Meier / PS-integrated survival tests (PSKM)",
   "endpoints_in_scope": [
     "survival"
@@ -38,8 +38,8 @@
       "note": "pinned-settings wrapper over psrwe with stored answers (M7_PSKM.csv); not an independent implementation; lives outside codebase/"
     }
   ],
-  "chosen": "psrwe::psrwe_survkm / psrwe_survlrk / psrwe_survrmst",
-  "chosen_reason": "选 psrwe 的 psrwe_survkm / psrwe_survlrk / psrwe_survrmst，因为这是 PSKM（倾向评分分层的 Kaplan-Meier 借用方法）唯一的实现，而且是方法作者（Chen 2022 / 2024，FDA CDRH）自己的代码。另用 survival 包的 survfit / survdiff 作为独立参照，核对不借用的退化情形。",
+  "chosen": "Studio engine PSKM 1.0 (engines/R/33_engine_pskm.R): psrwe::psrwe_est (stra_ctl_only = FALSE) + psrwe_borrow (distance); three statistics and the simple jackknife in base R, equal to psrwe_survkm / psrwe_survrmst / psrwe_survlrk stderr_method \"sjk\"",
+  "chosen_reason": "选 psrwe 的 psrwe_survkm / psrwe_survlrk / psrwe_survrmst，因为这是 PSKM（倾向评分分层的 Kaplan-Meier 借用方法）唯一的实现，而且是方法作者（Chen 2022 / 2024，FDA CDRH）自己的代码。另用 survival 包的 survfit / survdiff 作为独立参照，核对不借用的退化情形。 Studio 的 engine（PSKM 1.0）用 psrwe 分层和分配借用量，三个统计量和 jackknife SE 用 runs/3/fastjk.R 的向量化写法算（比 psrwe 快约 100 倍），每次跑测试都和 psrwe 的 sjk 对一遍（engines/tests/testthat/test-pskm.R，差 < 1e-9）。设置见 docs/design/PSKM.md。",
   "local_status": "saved",
   "local_path": "codebase/packages/psrwe",
   "confirm_status": "codebase confirmed",
@@ -70,8 +70,8 @@
       "如果要让 agent 能调用 B3，就在平台方法登记表 src/dynborrow/register/methods.yaml（只有状态为 ready 的方法能在 dashboard 上运行）里新增 PSKM 一条，并写引擎适配器（平台里调用这个方法的 R 代码，放在 engines/R/）。目前登记表里没有 PSKM，这一行的 method_id 也是空的。"
     ]
   },
-  "updated": "2026-12-03",
-  "updated_by": "Sijia：runs/1（退化情形，查清 RMST SE 的 0.8%）、runs/2（base R 重写整个流程）、runs/3（论文 Tables 4-7，Cannon R 4.5.1）",
+  "updated": "2026-12-20",
+  "updated_by": "Claude（卡 4 会话）：接进 Studio，engine PSKM 1.0；此前 Sijia：runs/1–3",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
@@ -92,5 +92,5 @@
   "validation_summary_en": {
     "survival": "Given psrwe's borrowing amounts, a base-R rewrite equals psrwe to 1e-12; the paper's Tables 4-7 reproduced in 128 of 129 checks; naive RMST SE 0.8% too large."
   },
-  "notes": "两边的标准误按设计就不同：T-RECS 用分层 bootstrap（1000 次重抽样），psrwe 默认用 naive（Greenwood 型）或 jackknife SE，所以上面的一致性只针对点估计。\n代码细节（2026-10-20 核实）：Steve 的 PSKM.R 里 pskm_core 接收参数 K（默认 4），但调用 psrwe::psrwe_est 时没有把它传成 nstrata，所以实际总是用 psrwe 的默认 5 层。T-RECS 的 exp 25 调用时传的是 K = 5，结果不受影响；以后如果用别的 K，要先把 nstrata = K 加上。"
+  "notes": "两边的标准误按设计就不同：T-RECS 用分层 bootstrap（1000 次重抽样），psrwe 默认用 naive（Greenwood 型）或 jackknife SE，所以上面的一致性只针对点估计。\n代码细节（2026-10-20 核实）：Steve 的 PSKM.R 里 pskm_core 接收参数 K（默认 4），但调用 psrwe::psrwe_est 时没有把它传成 nstrata，所以实际总是用 psrwe 的默认 5 层。T-RECS 的 exp 25 调用时传的是 K = 5，结果不受影响；以后如果用别的 K，要先把 nstrata = K 加上。\nStudio 的 engine 不用 T-RECS 的 PSKM.R（它按 current control 切层、用 bootstrap SE、只算 RMST）；PSKM.R 留在 code/ 里作为 T-RECS 用过的代码副本。"
 }

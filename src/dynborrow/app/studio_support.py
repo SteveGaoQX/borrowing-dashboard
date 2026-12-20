@@ -69,6 +69,11 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": "Groups patients into propensity-score strata and borrows up to a number of external patients' worth "
                "of information that you set, allocated by how well the populations overlap and capped in each "
                "stratum. The amount does not react to a difference in outcomes. Frequentist."},
+    "PSKM": {"name": "Propensity score-stratified Kaplan-Meier (PSKM)", "short": "PSKM",
+        "how": "Groups patients into propensity-score strata and adds up to a number of external patients' worth of "
+               "controls that you set to each stratum's control Kaplan-Meier curve, allocated by how well the "
+               "populations overlap. Compares survival and RMST at a time point you set, with a stratified log-rank "
+               "test. The amount does not react to a difference in outcomes. Frequentist."},
     "PS_SAM": {"name": "PS-SAM prior", "short": "PS-SAM",
         "how": "The SAM prior built from external controls re-weighted by propensity score to resemble the current "
                "controls."},
@@ -100,7 +105,7 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": ""},
 }
 
-FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG"}
+FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG", "PSKM"}
 
 
 def method_name(method_id: str, register: MethodRegister | None = None) -> str:
@@ -123,7 +128,7 @@ def method_how(method_id: str) -> str:
 # any wait in the cluster's queue. COMMENSURATE (psborrow2, CmdStan), measured on the Mac mini on 2026-12-18 with the
 # compiled program cached: about 15 s binary (covariates, pseudo-patient rows) and 7 s continuous; the first fit of a
 # model compiles it, about 3 s more (COMMENSURATE_FIRST_COMPILE).
-TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_SAM": 3, "ADJ_REG": 3, "COMMENSURATE": 15, "SURV_EXNEX": 90}
+TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "SURV_EXNEX": 90}
 COMMENSURATE_SECONDS = {"binary": 15, "continuous": 7}
 COMMENSURATE_FIRST_COMPILE = 3
 
@@ -171,7 +176,7 @@ def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int 
 # ---------------------------------------------------------------------------------------------- covariates
 COVARIATE_MODES = {"adjust": "Covariate-adjusted", "ignore": "Outcome-based", "both": "Both"}  # Steve 2026-11-30
 # How a method uses the covariates; every other method compares the external controls as they are.
-ADJUSTMENT = {"PSCL": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regression-adjusted", "PS_PP": "PS-stratified"}
+ADJUSTMENT = {"PSCL": "PS-stratified", "PSKM": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regression-adjusted", "PS_PP": "PS-stratified"}
 
 
 # methods whose covariates are optional (participant_level: optional): adjusted only in a result that fitted them
@@ -251,6 +256,8 @@ def starting_set(available: list[str], dataset: dict, mode: str | None) -> dict[
 
     if endpoint == "survival":
         add("SURV_EXNEX", does_line("SURV_EXNEX", dataset))
+        if mode in ("adjust", "both"):
+            add("PSKM", does_line("PSKM", dataset))
         return out
     if mode in ("adjust", "both"):
         add("PS_SAM", does_line("PS_SAM", dataset))
@@ -484,6 +491,7 @@ def does_line(method_id: str, dataset: dict) -> str:
         "PS_SAM": "Re-weights the external controls on the covariates, then works like SAM.",
         "TEST_THEN_POOL": "All or nothing: pools all external controls unless a test finds a difference.",
         "PSCL": "Borrows where current-trial patients and the external ones overlap on the covariates.",
+        "PSKM": "Adds external controls to the control survival curve where the covariates overlap.",
         "RMAP": (f"Meta-analysis of {'the external study' if n_h == 1 else f'the {n_h} external studies'}; a vague "
                  f"part takes weight when the concurrent controls disagree."),
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
@@ -527,6 +535,9 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
     elif method_id == "PSCL":
         s = f"up to {shown} patients" if shown else "amount to set"
         note = "Ignores differences in outcome: try two or three amounts."
+    elif method_id == "PSKM":
+        s = f"τ = {shown}" if shown else "time point τ to set"
+        note = "The amount borrowed ignores differences in outcome: try two or three amounts."
     elif method_id == "PP_FIXED":
         s = f"a0 = {shown}" if shown else "a0 to set"
         note = "Ignores conflict; take a0 from the protocol."
@@ -555,6 +566,12 @@ def field_label(method_id: str, param: str, endpoint: str) -> str:
 HISTORICAL_MEAN = "historical_mean"
 REQUIRED_VALUES = {
     ("RMAP", "continuous"): ("beta_prior", "Centre of the prior on the mean control outcome (MAP intercept)"),
+    ("PSKM", "survival"): ("tau", "τ, the time point of the comparison"),
+}
+# what the field under a required value says before it is chosen
+REQUIRED_NOTES = {
+    ("RMAP", "continuous"): "no default: use the mean of all historical patients or enter your own number; the run waits for it",
+    ("PSKM", "survival"): "no default: set the time point from your estimand; the run waits for it",
 }
 
 
@@ -580,6 +597,14 @@ def pooled_historical_mean(dataset: dict) -> float | None:
 
 def value_hint(method_id: str, param: str, dataset: dict) -> str:
     endpoint = dataset["endpoint"]["type"]
+    if (method_id, endpoint) == ("PSKM", "survival") and param == "tau":
+        unit = dataset["endpoint"].get("time_unit") or "time units"
+        try:
+            mf = min(float(dataset["current"][a]["max_followup"]) for a in ("treatment", "control"))
+        except (KeyError, TypeError, ValueError):
+            mf = None
+        return (f"No default: the time point at which survival and RMST are compared, in {unit}, from your estimand"
+                + (f" (at most {mf:.4g}, the current trial's follow-up)." if mf else "."))
     if (method_id, endpoint) in REQUIRED_VALUES and param == REQUIRED_VALUES[(method_id, endpoint)][0]:
         return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "
                 "units: the pooled mean of all historical patients, or your own number. Its SD is one patient's information.")
@@ -689,7 +714,7 @@ def value_source_note(source: str | None, method_id: str, endpoint: str | None) 
     if source == "yours":
         return "your value"
     if source == "required":
-        return "no default: use the mean of all historical patients or enter your own number; the run waits for it"
+        return REQUIRED_NOTES.get((method_id, endpoint), "no default: enter a value; the run waits for it")
     if source == "unset":
         detail = UNSET_DEFAULTS.get((method_id, endpoint))
         return "not set: the method's default applies" + (f" ({detail})" if detail else "") + "; enter a value to set your own"
@@ -703,7 +728,11 @@ def check_value(method_id: str, param: str, value: Any, register: MethodRegister
     try:
         register.validate_params(method_id, {param: required_override(method_id, param, value)}, endpoint)
     except Exception as e:  # the register's schema message
-        return str(e).split("\n")[0][:200]
+        # another parameter that the page does not hold (PSKM's prefilled A next to its tau) is not this field's problem
+        msg = "; ".join(x for x in str(e).split("\n")[0].split("; ")
+                        if not re.search(r"'(\w+)' is a required property", x) or f"'{param}' is a required property" in x)
+        msg = re.sub(r"^\w+ params: <root>: ", "", msg) if msg else msg
+        return msg[:200] if msg and not msg.endswith("params:") else None
     return None
 
 
@@ -743,7 +772,7 @@ def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | 
     """One-sided p-value of a frequentist result for the plan's decision rule: the engine's own test when it reports
     one, else computed from the estimate and its standard error (Wald). (p, how) or (None, None)."""
     for d in result.get("frequentist_decisions") or []:
-        if d.get("p_value") is not None:
+        if d.get("p_value") is not None and (rule is None or d.get("quantity") in (None, rule.get("quantity"))):
             return float(d["p_value"]), d.get("test") or "engine test"
     if not rule:
         return None, None
@@ -755,6 +784,15 @@ def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | 
     z = (float(point) - float(rule.get("threshold", 0))) / float(se)
     p = 1 - _norm_cdf(z) if rule.get("direction") == "greater" else _norm_cdf(z)
     return p, "one-sided Wald test from the estimate and its standard error"
+
+
+def two_sided(result: dict, rule: dict | None) -> dict | None:
+    """{'favourable': bool} when the engine's test of the rule is two-sided, else None."""
+    for d in result.get("frequentist_decisions") or []:
+        if d.get("sides") == "two-sided" and (rule is None or d.get("quantity") == rule.get("quantity")):
+            z = d.get("statistic") or 0.0
+            return {"favourable": (z > 0) if d.get("direction") == "greater" else (z < 0)}
+    return None
 
 
 def frequentist_level(alpha: float | None, cut: float | None) -> float | None:
@@ -782,9 +820,14 @@ def verdicts(rows: list[dict], results: list[dict], plan: dict, alpha: float | N
                 v.update(kind="probability", value=float(row["decision_probability"]),
                          meets=float(row["decision_probability"]) > cut)
             else:
-                p, how = frequentist_p(by_id.get(row["config_id"], {}), rule)
+                res = by_id.get(row["config_id"], {})
+                p, how = frequentist_p(res, rule)
                 if p is not None and level is not None:
-                    v.update(kind="p_value", value=p, meets=p < level, how=how)
+                    # a two-sided p (PSKM's test_sides two_sided) is judged at twice the one-sided level, in the rule's
+                    # direction only: the same threshold for benefit (one-sided 0.025 / two-sided 0.05)
+                    two = two_sided(res, rule)
+                    ok = p < 2 * level and two["favourable"] if two else p < level
+                    v.update(kind="p_value", value=p, meets=ok, how=how)
         out.append(v)
     return out
 

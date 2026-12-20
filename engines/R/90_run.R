@@ -17,8 +17,8 @@ check_continuous_engine <- function(method_id, params) {
 }
 # Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
 # survival data only.
-SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP")
-SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV")
+SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM")
+SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV", "PSKM")
 
 check_survival_engine <- function(method_id, params) {
   if (identical(method_id, "NPP") && !identical(params$engine %||% "quadrature", "quadrature"))
@@ -78,6 +78,7 @@ run_configuration <- function(envelope, dataset) {
         EB_PP = if (is_continuous(dataset)) engine_eb_pp_normal(dataset, params, est, exec, rules) else engine_eb_pp_survival(dataset, params, est, exec, rules),
         SAM = engine_sam_samprior(dataset, params, est, exec, rules),
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
+        PSKM = engine_pskm_psrwe(dataset, params, est, exec, rules),   # survival only (33_engine_pskm.R)
         PS_SAM = engine_ps_sam(dataset, params, est, exec, rules),
         ADJ_REG = engine_adj_reg(dataset, params, est, exec, rules),   # benchmark-only reference (28_engine_adjusted_regression.R)
         TEST_THEN_POOL = engine_test_then_pool(dataset, params, est, exec, rules),

@@ -1,0 +1,132 @@
+"""PSKM (propensity-score-stratified Kaplan-Meier, survival): register, gates, compare-all and Studio handling, and one
+round trip through the R engine with the result schema checked. The engine's numbers are checked against psrwe in
+engines/tests/testthat/test-pskm.R. docs/design/PSKM.md lists the decisions these tests pin."""
+import copy
+import json
+
+import pytest
+
+from dynborrow import EXAMPLES_DIR
+from dynborrow.app import studio_support as S
+from dynborrow.engine.runner import ExecutionRefused, run_plan
+from dynborrow.plans import pscl_default_total_borrow
+from dynborrow.provenance import dataset_hash
+from dynborrow.register import MethodRegister
+from dynborrow.screening import comparison_plan
+
+DATASETS = EXAMPLES_DIR / "datasets"
+REG = MethodRegister()
+
+
+def _ds(name: str = "synthetic_pskm_v1") -> dict:
+    return json.loads((DATASETS / f"{name}.json").read_text())
+
+
+def _plan(ds: dict, params: dict, rules: list | None = None, t_star=None) -> dict:
+    return {
+        "schema_version": "0.1", "plan_id": "test-pskm",
+        "request": {"text": "PSKM on the example", "received_at": "2026-12-20T00:00:00"},
+        "dataset_ref": {"dataset_id": ds["dataset_id"], "data_hash": dataset_hash(ds, DATASETS)},
+        "estimand": {"quantities": ["rmst_control", "rmst_treatment", "rmst_difference", "survival_control", "survival_treatment"],
+                     "treatment_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001},
+                     "control_vague_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001}, "clinical_margin": None, "t_star": t_star},
+        "configurations": [
+            {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "No borrowing"},
+            {"config_id": "pskm", "method_id": "PSKM", "role": "primary", "params": params, "label": "PSKM"}],
+        "decision_rules": rules if rules is not None else
+        [{"name": "rmst_superiority", "quantity": "rmst_difference", "direction": "greater", "threshold": 0.0, "probability": 0.975}],
+        "execution": {"seed": 20261220, "n_draws": 20000, "credible_level": 0.95},
+        "status": "confirmed", "missing_specifications": [], "unsupported_requests": [],
+        "agent": {"backend": "test", "model": "none", "prompt_version": "0"},
+    }
+
+
+def test_register_entry_pins_the_decisions():
+    m = REG.get("PSKM")
+    assert m.status == "ready" and m.endpoints == ["survival"]
+    full = REG.validate_params("PSKM", {"total_borrow": 40, "tau": 12}, "survival")
+    assert full == {"total_borrow": 40, "tau": 12, "n_strata": 5, "test_sides": "one_sided"}     # K = 5, one-sided default
+    for missing in ({"total_borrow": 40}, {"tau": 12}):                                         # tau and A have no default
+        with pytest.raises(Exception, match="required property"):
+            REG.validate_params("PSKM", missing, "survival")
+    with pytest.raises(Exception):
+        REG.validate_params("PSKM", {"total_borrow": 40, "tau": 12, "test_sides": "both"}, "survival")
+
+
+def test_compatibility_needs_covariates_and_participant_level_external_studies():
+    ok = next(r for r in REG.compatibility(_ds()) if r["method_id"] == "PSKM")
+    assert ok["compatible"], ok["reasons"]
+    old = next(r for r in REG.compatibility(_ds("synthetic_survival_v1")) if r["method_id"] == "PSKM")
+    assert not old["compatible"]
+    assert any("covariates" in x for x in old["reasons"]) and any("interval summaries only: H2, H3" in x for x in old["reasons"])
+    binary = next(r for r in REG.compatibility(_ds("synthetic_pscl_balanced_v1")) if r["method_id"] == "PSKM")
+    assert not binary["compatible"]
+
+
+def test_starting_A_is_80_percent_of_current_controls_capped_at_the_external_controls():
+    ds = _ds()
+    assert pscl_default_total_borrow(ds) == 64                        # 0.8 x 80 current controls, 300 external
+    few = copy.deepcopy(ds); few["historical"][0]["n"] = 30
+    assert pscl_default_total_borrow(few) == 30
+
+
+def test_compare_all_waits_for_tau_and_prefills_A():
+    ds = _ds()
+    plan = comparison_plan(ds, REG, DATASETS)
+    assert "PSKM" not in {c["method_id"] for c in plan["configurations"]}
+    assert any(q.startswith("PSKM is available but not included") and "tau" in q and "no default" in q for q in plan["review_questions"])
+    plan = comparison_plan(ds, REG, DATASETS, overrides={"PSKM": {"tau": 12}})
+    c = next(c for c in plan["configurations"] if c["method_id"] == "PSKM")
+    assert c["params"] == {"total_borrow": 64, "tau": 12}
+    assert any(q.startswith("PSKM: number of external patients") and "64" in q for q in plan["review_questions"])
+    plan = comparison_plan(ds, REG, DATASETS, overrides={"PSKM": {"tau": 12, "total_borrow": 30}})
+    c = next(c for c in plan["configurations"] if c["method_id"] == "PSKM")
+    assert c["params"]["total_borrow"] == 30 and not any(q.startswith("PSKM: number") for q in plan["review_questions"])
+    plan = comparison_plan(ds, REG, DATASETS, overrides={"PSKM": {"tau": 40}})        # beyond follow-up: left out with the reason
+    assert "PSKM" not in {c["method_id"] for c in plan["configurations"]}
+    assert any("beyond the follow-up" in q for q in plan["review_questions"])
+
+
+def test_studio_lists_PSKM_with_an_empty_required_tau_field():
+    ds = _ds()
+    assert "PSKM" in S.required_methods(ds, REG)
+    vals, src = S.initial_values(comparison_plan(ds, REG, DATASETS), ds)
+    assert vals["PSKM"] == {"tau": None} and src["PSKM"] == "required"
+    assert "estimand" in S.value_source_note("required", "PSKM", "survival")
+    assert "months" in S.value_hint("PSKM", "tau", ds) and "27.64" in S.value_hint("PSKM", "tau", ds)
+    assert S.check_value("PSKM", "tau", 12, REG, "survival") is None              # A is the plan's, not this field's
+    assert "less than or equal to the minimum" in S.check_value("PSKM", "tau", 0, REG, "survival")
+    assert S.check_value("PSKM", "tau", None, REG, "survival") == "Enter a value."
+    assert "PSKM" in S.starting_set(["SURV_EXNEX", "PSKM"], ds, "adjust") and "PSKM" not in S.starting_set(["SURV_EXNEX", "PSKM"], ds, "ignore")
+
+
+def test_gate_refuses_PSKM_without_what_it_needs(tmp_path):
+    ds = _ds()
+    with pytest.raises(ExecutionRefused, match="beyond the follow-up"):
+        run_plan(_plan(ds, {"total_borrow": 64, "tau": 40}), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    with pytest.raises(Exception, match="required property"):
+        run_plan(_plan(ds, {"total_borrow": 64}), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+
+
+@pytest.mark.parametrize("sides", ["one_sided", "two_sided"])
+def test_round_trip_and_verdict(sides, tmp_path):
+    ds = _ds()
+    rules = [{"name": "rmst_superiority", "quantity": "rmst_difference", "direction": "greater", "threshold": 0.0, "probability": 0.975},
+             {"name": "hazard_reduction", "quantity": "log_hr", "direction": "less", "threshold": 0.0}]
+    rec = run_plan(_plan(ds, {"total_borrow": 64, "tau": 12, "test_sides": sides}, rules), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    by = {r["config_id"]: r for r in rec.results}
+    assert all(r["status"] == "ok" for r in rec.results), [r.get("error") for r in rec.results]
+    r = by["pskm"]
+    for q in ("rmst_control", "rmst_treatment", "rmst_difference", "survival_control", "survival_treatment", "survival_difference"):
+        assert r["estimates"][q]["interval"]["type"] == "jackknife_confidence" and r["estimates"][q]["basis"] == "ps_stratified_km"
+    tests = {t["statistic"]: t for t in r["survival"]["tests"]}
+    assert set(tests) == {"rmst_difference", "survival_difference", "logrank"}
+    want = ("one-sided", 0.025) if sides == "one_sided" else ("two-sided", 0.05)
+    assert all((t["sides"], t["alpha"]) == want for t in tests.values())
+    assert r["survival"]["t_star"] == 12 and r["survival"]["log_hr"]["computed"] is False
+    assert r["borrowing"]["weight"] == pytest.approx({**r["borrowing"]["weight"], "value": 64.0})
+    assert [d["quantity"] for d in r["frequentist_decisions"]] == ["rmst_difference"]
+    rows = [{"config_id": c, "method_id": by[c]["method_id"], "status": "ok", "decision_probability": None} for c in ("pskm",)]
+    v = S.verdicts(rows, rec.results, _plan(ds, {}, rules))[0]
+    z = tests["rmst_difference"]["z"]
+    assert v["kind"] == "p_value" and v["meets"] == (z > 1.959963984540054)     # same threshold for benefit either way

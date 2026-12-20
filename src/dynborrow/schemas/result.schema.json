@@ -102,6 +102,9 @@
         },
         "log_hr": {
           "$ref": "#/$defs/summary"
+        },
+        "survival_difference": {
+          "$ref": "#/$defs/summary"
         }
       }
     },
@@ -584,6 +587,13 @@
           },
           "test": {
             "type": "string"
+          },
+          "sides": {
+            "enum": [
+              "one-sided",
+              "two-sided"
+            ],
+            "description": "absent = one-sided; two-sided p-values are judged at twice the one-sided level (one-sided 0.025 / two-sided 0.05), and only in the rule's direction"
           }
         }
       }
@@ -723,6 +733,71 @@
               }
             }
           }
+        },
+        "tests": {
+          "type": "array",
+          "description": "frequentist tests of a survival engine at t* (PSKM: RMST difference, survival difference, stratified log-rank)",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "statistic",
+              "estimate",
+              "se",
+              "z",
+              "sides",
+              "alpha",
+              "p_value",
+              "rejects"
+            ],
+            "properties": {
+              "statistic": {
+                "enum": [
+                  "rmst_difference",
+                  "survival_difference",
+                  "logrank"
+                ]
+              },
+              "definition": {
+                "type": "string"
+              },
+              "estimate": {
+                "type": "number"
+              },
+              "se": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "favourable_direction": {
+                "enum": [
+                  "positive",
+                  "negative"
+                ]
+              },
+              "sides": {
+                "enum": [
+                  "one-sided",
+                  "two-sided"
+                ]
+              },
+              "alpha": {
+                "type": "number"
+              },
+              "p_value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "rejects": {
+                "type": "boolean"
+              },
+              "favourable": {
+                "type": "boolean"
+              }
+            }
+          }
         }
       }
     }
@@ -791,7 +866,8 @@
           "enum": [
             "composite_likelihood",
             "maximum_likelihood",
-            "weighted_likelihood"
+            "weighted_likelihood",
+            "ps_stratified_km"
           ]
         },
         "note": {

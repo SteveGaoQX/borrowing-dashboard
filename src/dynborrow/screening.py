@@ -76,6 +76,7 @@ DEFAULT_GRIDS = {
     "SAM": {"param": "delta", "factors": [0.5, 1.5]},
     "TEST_THEN_POOL": {"param": "alpha_test", "values": [0.01, 0.1]},
     "PSCL": {"param": "total_borrow", "factors": [0.5, 1.5]},
+    "PSKM": {"param": "total_borrow", "factors": [0.5, 1.5]},
     "PS_SAM": {"param": "delta", "factors": [0.5, 1.5]},
     "SURV_EXNEX": {"param": "ex_probability", "values": [0.2, 0.8]},
 }
@@ -83,14 +84,26 @@ DEFAULT_GRIDS = {
 # names it instead of printing "None" (found 2026-11-18 on continuous PS-SAM).
 UNSET_DEFAULTS: dict[tuple[str, str], str] = {}   # PS_SAM 1.2: continuous delta is required, no derived default left
 # a gridded configuration's label carries no parameter value: the value is in its parameters and in the table's own column
+# Methods added by compare-all with a platform example value for a parameter that has no register default (the analyst
+# can change it); PSKM's A follows PSCL's rule (Steve, 2026-12-19).
+def example_values(method_id: str, dataset: dict) -> dict:
+    if method_id == "PSKM" and dataset.get("historical"):
+        from .plans import pscl_default_total_borrow
+        return {"total_borrow": pscl_default_total_borrow(dataset)}
+    return {}
+
+
 # Parameters without a default, in words the analyst can act on (shown when compare-all leaves the method out)
 REQUIRED_CHOICES = {
     ("RMAP", "continuous"): ("needs an analyst choice: the centre of the prior on the MAP intercept (beta_prior.mean) has no default. "
                              "Choose historical_mean (the pooled mean of all historical patients), a number in outcome units, "
                              "or tell the agent how you want it chosen"),
+    ("PSKM", "survival"): ("needs an analyst choice: the time point tau of the comparison (survival at tau, RMST up to tau) "
+                           "has no default. Set it from the estimand, within the current trial's follow-up"),
 }
 GRID_LABELS = {"PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
-               "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX"}
+               "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX",
+               "PSKM": "PS-stratified Kaplan-Meier"}
 
 
 # ------------------------------------------------------------------------------------------------ 1. covariates
@@ -309,20 +322,27 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
     example_params = {c["method_id"]: dict(c["params"]) for c in plan["configurations"]}   # before any override
     endpoint = dataset["endpoint"]["type"]
     skipped = []
+    prefill_questions: list[str] = []
     for mid in [m for m in register.ids() if m in available and m not in present and m not in exclude]:   # excluded: no questions
         meta = EXTRA_METHODS.get(mid, {"label": f"{register.get(mid).name} (register defaults)",
                                        "rationale": "Available on this dataset; run with the register's default parameters."})
-        params = overrides.get(mid, {})
+        params = {**example_values(mid, dataset), **overrides.get(mid, {})}
         try:
             register.validate_params(mid, params, endpoint)
         except Exception as e:   # a parameter without a default: the analyst has to choose it
             bp = params.get("beta_prior") if isinstance(params, dict) else "malformed"
             needs_centre = mid == "RMAP" and endpoint == "continuous" and (bp is None or (isinstance(bp, dict) and bp.get("mean") is None))
-            reason = REQUIRED_CHOICES[(mid, endpoint)] if needs_centre else f"needs an analyst choice: {e}"
+            needs_tau = mid == "PSKM" and params.get("tau") is None
+            reason = REQUIRED_CHOICES[(mid, endpoint)] if (needs_centre or needs_tau) else f"needs an analyst choice: {e}"
             skipped.append({"method_id": mid, "reason": reason})
             continue
         plan["configurations"].append({"config_id": mid.lower(), "method_id": mid, "role": "comparator", "params": dict(params),
                                        "label": meta["label"], "rationale": meta["rationale"]})
+        if mid == "PSKM" and "total_borrow" not in overrides.get(mid, {}):
+            example_params[mid] = example_values(mid, dataset)
+            prefill_questions.append(f"PSKM: number of external patients' worth of information to borrow is set to "
+                                     f"{params['total_borrow']} (platform example: 80% of the current control arm, at most "
+                                     f"the number of external controls); change it if the protocol says otherwise.")
     plan["configurations"] = [c for c in plan["configurations"]
                               if c["method_id"] in available and (c["method_id"] in ANCHORS or c["method_id"] not in exclude)]
     questions = []
@@ -348,6 +368,7 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
                                  + (f" ({detail})" if detail else "") + "; set it if the protocol says otherwise.")
             else:
                 questions.append(f"{c['method_id']}: {what} is set to {value} (platform example value); change it if the protocol says otherwise.")
+    questions += prefill_questions
     if plan["estimand"].get("clinical_margin") is not None and clinical_margin is None:
         questions.append(f"Clinical margin set to {plan['estimand']['clinical_margin']} (platform example value).")
     if decision_probability is None:

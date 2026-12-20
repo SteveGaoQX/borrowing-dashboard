@@ -55,7 +55,7 @@ ENDPOINT_TITLES = {"binary": "Binary outcome", "continuous": "Continuous outcome
 MAIN_PARAMS = {"PP_FIXED": ("a0",), "NPP": ("a0_prior",), "RMAP": ("robust_weight", "tau_prior"), "SAM": ("delta",),
                "COMMENSURATE": ("tau_prior",), "DISCOUNT_PRIOR": ("weibull_scale", "weibull_shape", "alpha_max"),
                "TEST_THEN_POOL": ("alpha_test",), "PSCL": ("total_borrow", "n_strata"), "PS_SAM": ("delta", "trim"),
-               "SURV_EXNEX": ("ex_probability",)}
+               "SURV_EXNEX": ("ex_probability",), "PSKM": ("tau", "total_borrow", "test_sides", "n_strata")}
 
 
 class RunSession(WorkflowSession):

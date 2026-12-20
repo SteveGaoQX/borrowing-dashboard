@@ -172,6 +172,9 @@ class MethodRegister:
                 reasons.append(f"needs >= {need} historical stud{'y' if need == 1 else 'ies'}, dataset has {n_hist}")
             if m.data_requirements.get("participant_level") is True and not has_pl:
                 reasons.append("needs participant-level covariates; dataset has aggregate counts only")
+            if m.method_id == "PSKM" and endpoint == "survival":
+                from ..survival import pskm_data_issues
+                reasons += pskm_data_issues(dataset)
             need_k = _min_required(m.data_requirements.get("time_intervals"))
             n_k = len(dataset["endpoint"].get("time_breaks") or []) - 1
             if endpoint == "survival" and n_k < need_k:

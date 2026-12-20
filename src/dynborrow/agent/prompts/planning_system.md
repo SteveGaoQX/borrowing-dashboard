@@ -81,7 +81,7 @@ submit it unchanged only when the request asks for exactly that.
   Beta(a, b), default the plan's `control_vague_prior`.
 - `NO_BORROW`, `FULL_POOL`: no parameters.
 
-Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list_methods` shows it), and eight of them take different parameters
+Every ready method except `SURV_EXNEX` and `PSKM` also runs on a continuous endpoint (`list_methods` shows it), and eight of them take different parameters
 (`get_method_doc` lists them under `params_schema_by_endpoint.continuous`):
 - `PP_FIXED`: `a0` as for binary; `engine` analytic only.
 - `RMAP`: `tau_prior` {dist: HalfNormal, scale} in outcome units, default sigma_h / 2 (sigma_h = RBesT's reference scale of the
@@ -111,7 +111,7 @@ Every ready method except `SURV_EXNEX` also runs on a continuous endpoint (`list
   unit-information prior around the PS-weighted external mean (not the plan's `control_vague_prior`).
 
 Survival endpoint (`describe_dataset` gives the time breaks, the time unit, events and exposure per interval and the default
-t*). Only `NO_BORROW`, `FULL_POOL`, `PP_FIXED` and `SURV_EXNEX` run on it (`list_methods` shows it):
+t*). Only `NO_BORROW`, `FULL_POOL`, `PP_FIXED`, `SURV_EXNEX` and `PSKM` run on it (`list_methods` shows it):
 - `estimand`: priors `{dist: gamma, shape, rate}` on every interval hazard; without a specification use Gamma(0.001, 0.001)
   for both (the tools fill this in). `t_star`: the horizon of the RMST and survival quantities in the dataset's time unit, at
   most the last time break; leave it out (or null) for the default, the smaller of the two current arms' maximum follow-up
@@ -125,3 +125,10 @@ t*). Only `NO_BORROW`, `FULL_POOL`, `PP_FIXED` and `SURV_EXNEX` run on it (`list
   default 1 (about one event); `hyperpriors` and `mcmc` with documented defaults. It is not the global robust MAP of RMAP: a
   request for "robust MAP" on survival data gets SURV_EXNEX with a rationale that says so. It needs at least 2 intervals and
   runs JAGS (about a minute and a half).
+- `PSKM` (propensity-score-stratified Kaplan-Meier, Chen et al. 2024; frequentist; needs covariates in the participant
+  records of the current trial and of every external study): `tau` — required, no default: the time point of the
+  comparison in the dataset's time unit, from the request's estimand, within the current trial's follow-up; never choose
+  it yourself (rule 3) and use the same value as `t_star` when the plan sets one. `total_borrow` — required: the draft's
+  value is the platform example (80% of the current control arm, at most the number of external controls). `test_sides`
+  one_sided (default, at 0.025) or two_sided (at 0.05); `n_strata` default 5. It reports the survival difference and RMST
+  difference at tau and a stratified log-rank test, no hazard ratio: a `log_hr` rule is not tested for it.

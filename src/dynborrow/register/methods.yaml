@@ -4,8 +4,9 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-12-19"
+updated: "2026-12-20"
 changelog:
+  - "2026-12-20: new entry PSKM 1.0 (ready, survival only; Steve, 2026-12-19/20): PS-stratified Kaplan-Meier borrowing (Chen et al. 2024) with strata on all current participants, A prefilled at min(0.8 n_C, n_E), tau required with no default, survival difference + RMST difference + stratified log-rank all computed (RMST difference reported first), simple jackknife SE, one-sided 0.025 by default or two-sided 0.05, 5 strata (docs/design/PSKM.md)"
   - "2026-12-19: RMAP 1.5 -> 1.6 (Steve, 2026-12-18: the analyst must choose the centre): on a continuous endpoint beta_prior.mean, the centre of the normal prior on the MAP intercept mu, is required and has no default: \"historical_mean\" (the pooled mean of all historical patients) or a number in outcome units; the run refuses without it, and the result records the resolved centre and where it came from. beta_prior.sd defaults to \"unit_information\" = sigma_h, the unit-information scale of the RBesT normal-endpoint article (was 100 sigma_h, now available as \"wide\"). SAM with informative_prior = map is unchanged"
   - "2026-12-18: PS_SAM 1.1 -> 1.2 (Steve, 2026-12-18: follow the paper and the authors' code): binary informative prior gains the paper's initial Beta(1, 1), Beta(1 + sum w*y, 1 + n* - sum w*y) (Zhao et al. 2025, section 2.2.2; SAMprior's PS_prior.beta has none), so retained external controls that are all responders or all non-responders are no longer refused; continuous vague component defaults to SAMprior's unit-information N(theta_h, s*^2) instead of the plan's control_vague_prior (a weight of 0 is then no longer exactly NO_BORROW); continuous delta is required, the 0.2 x current-control sd default is gone (example plans give the clinical margin). A saved PS_SAM 1.0 / 1.1 analysis is refused on replay (reproduce it at commit 4693aaf). Earlier PS-SAM results and the operating characteristics below were computed before 1.2 and not rerun"
   - "2026-12-18: SURV_EXNEX 1.0 -> 2.0: one model for the estimates, the paper's proportional-hazards model (RN2020 eq. (12); the authors' MAPSURV code): RMST, survival and the log HR of both arms come from one EXNEX fit with treatment hazard = current control hazard x exp(log_hr). The treatment arm's separate conjugate Gamma hazards are gone (Steve 2026-12-18: keep the paper's PH model). The borrowed-events comparison stays on the control data alone. A saved 1.0 analysis is refused"
@@ -497,6 +498,58 @@ methods:
       - "binary: the informative Beta carries the paper's initial Beta(1, 1), which SAMprior's code leaves out; results therefore differ from direct SAMprior calls, most when n* is small"
       - "continuous: the informative prior is SAMprior's normal approximation N(ybar*, s*^2 / n*); arm sds treated as known"
     diagnostics_required: [PS distributions with the trimming range, trimmed external counts, Kish n* of the kept external controls, standardized mean differences before trimming / after trimming / after PS weighting]
+
+  - method_id: PSKM
+    name: Propensity-score-stratified Kaplan-Meier borrowing (survival)
+    family: covariate_aware
+    review_row: B3
+    version: "1.0"
+    status: ready
+    endpoints: [survival]
+    references:
+      - Chen, Lu, Li, Wang, Yue, Xu (2024) Propensity score-integrated Kaplan-Meier method and log-rank test in randomized controlled trials augmented with real-world data. Pharm Stat 23:645-661.
+      - Chen, Wang, Li, Lu, Yue (2022) Propensity score-integrated Kaplan-Meier method in single-arm clinical studies with real-world data. J Biopharm Stat 32:400-413.
+    model: >
+      Estimate the PS of current-trial membership by main-effects logistic regression on the listed covariates; form
+      n_strata strata at quantiles of the PS of all current participants (both arms, as in Chen et al. 2024; psrwe
+      stra_ctl_only = FALSE); trim external controls outside that PS range; split a total borrowing amount A across
+      strata in proportion to the PS overlapping coefficient (psrwe computes it from current controls and external
+      controls only), capped at each stratum's external count and not redistributed; strata with fewer than 10 external
+      controls borrow nothing. In stratum k the control curve is the Kaplan-Meier estimate of the current controls
+      (weight 1) and the retained external controls (weight lambda_k = A_k / n_ext,k each); the treated curve uses the
+      current treated only. At the analyst's time point tau: survival difference S_T(tau) - S_C(tau), RMST difference
+      int_0^tau (S_T - S_C), and the stratified log-rank O - E of the treated arm up to tau, each combined over strata with
+      weights n_k / n of current participants (eq. 4); the arm values (survival and RMST of each arm) use the same weights,
+      so each difference equals treatment minus control. SE: the paper's simple jackknife (Appendix A; psrwe 'sjk'),
+      deleting one retained patient at a time with strata and A_k fixed; Wald intervals; Wald z-tests, one-sided at 0.025
+      (default) or two-sided at 0.05. No hazard model, no hazard ratio; covariates enter only the PS.
+    weight_definition: ps_borrow_total (A, number of external patients' worth of information) with per-stratum allocation; distinct from any power-prior a0
+    ess_definition: not comparable to a prior ESS; report A (requested and realised) and per-stratum lambda_k instead
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      total_borrow: "Total information borrowed from the external controls, in patients: 0 = none. A larger value borrows more; it is split over the propensity-score strata."
+      tau: "Time point of the comparison (survival at tau, RMST up to tau, log-rank up to tau), in the dataset's time unit. Set from the estimand; there is no default."
+      n_strata: "Number of propensity-score strata."
+      test_sides: "One-sided test at 0.025 (default) or two-sided at 0.05: the same threshold for benefit; two-sided also counts a significant harm as a rejection."
+    data_requirements: {historical_studies: ">=1 external source with participant-level records and covariates", participant_level: true}
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [total_borrow, tau]
+      properties:
+        total_borrow: {type: number, minimum: 0, description: "external controls' worth of information to borrow in total (A); the platform's example is 80% of the current control arm, at most the number of external controls"}
+        tau: {type: number, exclusiveMinimum: 0, description: "time point of the comparison in the dataset's time unit; no default, set from the estimand; at most the follow-up of the current trial"}
+        n_strata: {type: integer, minimum: 1, maximum: 10, default: 5}
+        test_sides: {enum: [one_sided, two_sided], default: one_sided, description: "one-sided Wald test at 0.025 or two-sided at 0.05"}
+    engines:
+      - {name: psrwe, package: psrwe, function: "psrwe_est(stra_ctl_only = FALSE) -> psrwe_borrow(distance) -> PS-stratified weighted Kaplan-Meier at tau, simple jackknife (equal to psrwe_survkm / psrwe_survrmst / psrwe_survlrk stderr_method sjk)", note: "frequentist; strata and borrowing from the authors' package, the three statistics and the jackknife in vectorised base R (codebase/methods/B3_pskm/runs/3/fastjk.R), checked against psrwe on every test run"}
+    assumptions: [no unmeasured confounding of trial membership; adequate PS overlap; outcome and follow-up definitions aligned; total_borrow and tau fixed before seeing outcomes]
+    validation_evidence:
+      - "survival difference, RMST difference and log-rank O - E at tau, with their simple-jackknife SEs, equal psrwe_survkm / psrwe_survrmst / psrwe_survlrk (stderr_method sjk) on the same psrwe strata and borrowing to 1e-9, for (A, tau, K) = (64, 12, 5), (0, 6, 5), (120, 18, 3) on synthetic_pskm_v1 (engines/tests/testthat/test-pskm.R, 2026-12-20)"
+      - "degenerate check: A = 0 with one stratum gives the current trial's Kaplan-Meier survival at tau and RMST up to tau of each arm (survival::survfit, summary times / rmean) and the log-rank O - E of the treated arm on data censored at tau (survival::survdiff), to 1e-10 (test-pskm.R)"
+      - "the method itself: psrwe with strata on all RCT patients reproduces Chen et al. (2024) Tables 4-7 (14 rows x 3000 replicates; 128 of 129 rejection rates within 3 Monte Carlo SEs) and the base-R rewrite equals psrwe to 1e-12 (codebase/methods/B3_pskm/runs/2-3, Sijia, merged 2026-12-19); the jackknife code used here is that rewrite"
+      - "input rejection (tau missing, not positive or beyond the current follow-up; no covariates; an external study with interval summaries only; a missing covariate value; records disagreeing with the aggregate counts; A < 0; test_sides outside the two options) in R and at the Python gate (tests/test_pskm.py)"
+    support_boundaries: [requires participant-level records with covariates for the current trial and every external study; frequentist confidence intervals and tests, no decision probabilities; no hazard ratio (the plan's log_hr rule is not tested); SE ignores PS-estimation uncertainty; total_borrow does not react to prior-data conflict, so run it as a sensitivity grid; the overlap r_k uses current controls only (fixed in psrwe; the paper uses all RCT patients); tau at most the shorter longest follow-up of the two current arms]
+    diagnostics_required: [PS overlap plot, standardized mean differences before/after, trimmed counts per stratum, per-stratum lambda_k]
 
   - method_id: ADJ_REG
     name: Covariate-adjusted regression with g-computation (benchmark reference, modular)

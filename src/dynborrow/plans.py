@@ -8,7 +8,8 @@ from .provenance import dataset_hash
 
 
 def pscl_default_total_borrow(dataset: dict) -> int:
-    """PSCL's starting A: 80% of the current control arm, at most the number of external controls."""
+    """PSCL's and PSKM's starting A: 80% of the current control arm, at most the number of external controls
+    (Steve, 2026-12-19)."""
     n_ext = sum(int(h.get("n") or 0) for h in dataset.get("historical") or [])
     return min(int(round(0.8 * dataset["current"]["control"]["n"])), n_ext)
 

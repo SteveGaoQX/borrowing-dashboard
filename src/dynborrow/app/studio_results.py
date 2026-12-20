@@ -53,6 +53,8 @@ def primary_label(method_id: str, params: dict | None, register=None) -> str:
     p = params or {}
     if method_id == "PSCL" and isinstance(p.get("total_borrow"), (int, float)):
         return f"{name} (up to {p['total_borrow']:g} patients)"
+    if method_id == "PSKM" and isinstance(p.get("tau"), (int, float)):
+        return f"{name} (τ {p['tau']:g}" + (f", up to {p['total_borrow']:g} patients)" if isinstance(p.get("total_borrow"), (int, float)) else ")")
     if method_id == "TEST_THEN_POOL" and isinstance(p.get("alpha_test"), (int, float)):
         return f"{name} (test at {p['alpha_test']:g})"
     for k in ("delta", "a0", "robust_weight"):
