@@ -1,3 +1,5 @@
+Parked 2026-12-20: Steve decided not to do this row (neither the hdbayes ensemble nor Schwartz et al.'s SPx), in his words "这个不要做了，直接扔掉". The folder is kept here as it was in `codebase/methods/`; see `codebase/parked/README.md`.
+
 # A15 — hdbayes ensemble: binary, continuous and PWE validation
 
 Completed locally 2026-11-18; **submitted for maintainer review on 2026-11-19**. Overall scope is **partially validated**: the required binary execution/reference checks and the new Gaussian/PWE checks below are complete; this is not validation of every supported model or the separate SPx method.

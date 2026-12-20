@@ -80,7 +80,7 @@ PACKAGES: dict[str, tuple[str, str, str]] = {
     "psioda_hist_control":     ("kept",   "A1",                    "Psioda & Ibrahim design code: Bayesian design with historical controls"),
     "psioda_hist_cure_rate":   ("kept",   "A1",                    "Psioda & Ibrahim design code: cure-rate models with historical data"),
     "psioda_treatment_effect": ("kept",   "A1",                    "Psioda & Ibrahim design code: borrowing on the treatment effect"),
-    "psioda_BMA_basket":       ("kept",   "A15",                   "Psioda BMA for basket trials (model averaging over borrowing)"),
+    "psioda_BMA_basket":       ("parked", "A15",                   "Psioda BMA for basket trials (model averaging over borrowing)"),
     "PowerPriorEAP_Polak":     ("kept",   "B1",                    "propensity-score-weighted normalized power prior (03Estimation.R); secondary code for B1, not in its top three (classified 2026-10-19)"),
     "RE_MA_AD_Roever":         ("kept",   "A5",                    "robust MAP for trial-level event counts under competing constant hazards (Stan, MAP mixed with a vague prior at weight mw); cannot run as-is: Windows paths, data not in repo, needs Stan (classified 2026-10-19)"),
     # ---- parked (methods dropped from version one; kept so they can be found later) ----
