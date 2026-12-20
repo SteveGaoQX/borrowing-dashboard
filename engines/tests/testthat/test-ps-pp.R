@@ -59,6 +59,8 @@ test_that("check 1, binary: the posterior means equal the conjugate closed form 
     z <- vapply(seq_along(st), function(k) (st[[k]]$control$estimate - cf$stratum_control[k]) / (st[[k]]$control$se / sqrt(r$borrowing$conflict_diagnostics$min_n_eff)), 0)
     expect_lt(max(abs(z)), 4.5)
     expect_lt(r$borrowing$conflict_diagnostics$max_rhat, 1.05)
+    expect_gt(r$borrowing$conflict_diagnostics$min_n_eff, 1000)   # 4000 draws of the sampled parameters only
+    expect_false(any(grepl("effective sample size|R-hat", r$warnings)))
   }
 })
 
@@ -130,4 +132,5 @@ test_that("continuous strata with constant outcomes are refused; diagnostics are
   expect_identical(a$estimates, b$estimates)
   expect_identical(a$borrowing$ps_diagnostics, b$borrowing$ps_diagnostics)
   expect_true(all(is.finite(a$borrowing$conflict_diagnostics$max_rhat)))
+  expect_gt(a$borrowing$conflict_diagnostics$min_n_eff, 1000)
 })

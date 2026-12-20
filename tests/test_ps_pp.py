@@ -83,3 +83,19 @@ def test_time_points_in_the_parameter_guide_are_shown_as_entered():
             "estimand": {"t_star": 13.164399999}}
     rows = parameter_guide(plan, pk, REG)[0]["rows"]
     assert next(r for r in rows if r["param"] == "tau")["value"] == "13.164399999"
+
+
+def test_invalid_override_drops_only_that_method():
+    ds = _ds()
+    plan = comparison_plan(ds, REG, DATASETS, overrides={"PSCL": {"n_strata": 11}, "PS_PP": {"n_strata": 11}})
+    ids = {c["method_id"] for c in plan["configurations"]}
+    assert "PSCL" not in ids and "PS_PP" not in ids and "NO_BORROW" in ids
+    for mid in ("PSCL", "PS_PP"):
+        assert any(q.startswith(f"{mid} is available but not included:") and "n_strata" in q for q in plan["review_questions"])
+
+
+def test_changed_A_label_names_the_analyst_value():
+    ds = _ds()
+    plan = comparison_plan(ds, REG, DATASETS, overrides={"PS_PP": {"total_borrow": 25}})
+    c = next(c for c in plan["configurations"] if c["method_id"] == "PS_PP")
+    assert "total_borrow = 25" in c["label"] and "80%" not in c.get("rationale", "")

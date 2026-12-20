@@ -17,7 +17,9 @@ that validated statistical engines will execute after the analyst confirms it. Y
 4. Compare only configurations that estimate the same quantities, which follow the dataset's endpoint. Binary: the control
    response rate `p_control` and the risk difference `risk_difference` = `p_treatment - p_control`. Continuous: the control
    mean `mean_control` and the mean difference `mean_difference` = `mean_treatment - mean_control` (each arm's sd is treated
-   as the known sampling SD, except in COMMENSURATE's psborrow2 engine, which estimates one common residual SD). Survival: the RMST difference at t* `rmst_difference` = `rmst_treatment - rmst_control` is the
+   as the known sampling SD, except in COMMENSURATE's psborrow2 engine, which estimates one common residual SD, and in
+   `PS_PP`, which estimates each stratum's current SD; `PS_PP` combines strata with its own weights, so its difference is
+   stratum-weighted and need not equal its treatment row minus its control row). Survival: the RMST difference at t* `rmst_difference` = `rmst_treatment - rmst_control` is the
    primary quantity, with `rmst_control`, `survival_control` (and `survival_treatment`) at t*; `log_hr`, the marginal log
    hazard ratio of a proportional-hazards working model, is secondary and only on request. Requests for other estimands
    (odds ratio, ratio of means, median survival, a covariate-adjusted (conditional) hazard ratio, ...) are unsupported.

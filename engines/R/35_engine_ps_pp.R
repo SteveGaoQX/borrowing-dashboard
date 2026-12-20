@@ -53,13 +53,16 @@ engine_ps_pp_psrwe <- function(dataset, params, estimand, execution, rules = lis
   tc <- th(fit$stan_rst$ctl_post); tt <- th(fit$stan_rst$trt_post)
   w <- function(n) n / sum(n)
   draws <- setNames(list(drop(tc %*% w(tb$N_Cur_CTL)), drop(tt %*% w(tb$N_Cur_TRT)), drop((tt - tc) %*% w(tb$N_Current))), q)
-  allp <- function(post) { s <- rstan::summary(post)$summary; s[rownames(s) != "lp__", , drop = FALSE] }
-  sm <- rbind(allp(fit$stan_rst$ctl_post), allp(fit$stan_rst$trt_post))
+  # the sampled parameters: stratum means or rates, and the current SDs for a continuous outcome. With prior_type
+  # "fixed" the powers, their shares (vs: a draw from its own prior, not in the likelihood) and the transformed
+  # parameters are constants or prior-only, so they stay out of the convergence summary.
+  pars <- c("thetas", if (cont) "taus")
+  sm <- rbind(rstan::summary(fit$stan_rst$ctl_post, pars = pars)$summary, rstan::summary(fit$stan_rst$trt_post, pars = pars)$summary)
   sp <- c(rstan::get_sampler_params(fit$stan_rst$ctl_post, inc_warmup = FALSE), rstan::get_sampler_params(fit$stan_rst$trt_post, inc_warmup = FALSE))
   mcmc <- list(max_rhat = max(sm[, "Rhat"], na.rm = TRUE), min_n_eff = min(sm[, "n_eff"], na.rm = TRUE),
                divergent_transitions = sum(vapply(sp, function(m) sum(m[, "divergent__"]), 0)),
                chains = mc$chains, iter = iter, warmup = mc$warmup, draws_retained = as.integer(mc$chains * (iter - mc$warmup)),
-               note = "two Stan fits (control arm with the power prior, treated arm without borrowing); R-hat and n_eff over all their parameters (stratum means or rates, and the SDs for a continuous outcome)")
+               note = "two Stan fits (control arm with the power prior, treated arm without borrowing); R-hat and n_eff over the stratum means or rates, and the current SDs for a continuous outcome")
   warns <- character()
   if (mcmc$max_rhat > 1.05) warns <- c(warns, sprintf("max R-hat %.3f above 1.05: the chains have not converged", mcmc$max_rhat))
   if (mcmc$divergent_transitions > 0) warns <- c(warns, sprintf("%d divergent transitions after warmup", mcmc$divergent_transitions))
@@ -82,7 +85,7 @@ engine_ps_pp_psrwe <- function(dataset, params, estimand, execution, rules = lis
        borrowing = list(
          weight = list(value = realised, definition = "ps_borrow_total",
                        note = sprintf("requested total_borrow = %g, realised %.4g external controls' worth of information; per-stratum power a_s = N_borrow,s / n_ext,s (lambda in ps_diagnostics), fixed (psrwe prior_type = fixed)", A, realised)),
-         prior_description = sprintf("PS power prior: %d PS strata from quantiles of the PS of all current participants; in stratum s the external likelihood raised to the fixed power a_s; %s; total borrowing %g split by the overlap",
+         prior_description = sprintf("PS power prior: %d PS strata from quantiles of the PS of all current participants; in stratum s the external likelihood raised to the fixed power a_s; %s; total borrowing %g split by the overlap. psrwe's own initial priors are used in both arms; the plan's treatment_prior and control_vague_prior are not used by this method",
                                      S, if (cont) "normal outcome, external SD treated as known, current SD half-Cauchy(0, 2.5) (psrwe)" else "Beta(1, 1) initial prior", A),
          ps_diagnostics = diag$table, conflict_diagnostics = mcmc),
        n_draws = mcmc$draws_retained,

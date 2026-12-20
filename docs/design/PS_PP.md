@@ -62,4 +62,5 @@ everything not done for this method is recorded here and nowhere else in the rep
 6. **和 psrwe 不同的一处**：psrwe 把两组的抽样随机配对再相减，这个配对不受 seed 控制，同样的数据和 seed 跑两次，差值的 SD 会差一点；engine 按链的顺序配对，结果可重复。均值和后验分布一样，SD 只差 Monte Carlo 误差。
 7. **psrwe 的做法，照用**：三个量的分层权重不同（对照按每层 current control 人数，治疗按 current treated，差值按全部 current），所以报告的差值不一定正好等于两组相减；结果里有一条说明。
 8. **没做**：Studio 里 PS power prior 只能改 A，层数固定用 5；external 太少、5 层切不开时，engine 停下并建议少切几层，要改层数得通过 agent 或 plan（`n_strata`）。PSCL 也是这样。
+9. **psrwe 的做法，照用**：每层的初始 prior 用 psrwe 自己的（binary Beta(1, 1)），计划里写的 treatment prior 和 control vague prior 这个方法不用；结果的 prior 说明里写明了。
 

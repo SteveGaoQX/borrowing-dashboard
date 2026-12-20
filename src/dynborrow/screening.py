@@ -55,9 +55,8 @@ EXTRA_METHODS = {
                        "rationale": "Discount set by the agreement between the historical and current controls."},
     "TEST_THEN_POOL": {"label": "Test-then-pool (alpha = 0.05)",
                        "rationale": "Pools the historical controls only if a test does not reject their equality with the current controls."},
-    "PS_PP": {"label": "PS-integrated power prior (platform example A)",
-              "rationale": "Propensity-score strata as PSCL, with a fixed power prior on each stratum's external controls; "
-                           "A is the platform example (80% of the current control arm, at most the external controls)."},
+    "PS_PP": {"label": "PS-integrated power prior",
+              "rationale": "Propensity-score strata as PSCL, with a fixed power prior on each stratum's external controls."},
     "COMMENSURATE": {"label": "Commensurate prior (register defaults)",
                      "rationale": "Hierarchical shrinkage of the current towards the historical control parameter; the commensurability is learned."},
 }
@@ -372,7 +371,13 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
                               + ", ".join(f"{k} = {_show(v)}" for k, v in sorted(changed.items())) + "; set by the analyst)")
         if c["method_id"] in ANALYST_CHOICES and ANALYST_CHOICES[c["method_id"]][0] not in overrides.get(c["method_id"], {}):
             key, what = ANALYST_CHOICES[c["method_id"]]
-            value = c["params"].get(key, register.validate_params(c["method_id"], c["params"], endpoint).get(key))
+            if key in c["params"]:
+                value = c["params"][key]
+            else:   # invalid parameters elsewhere in the configuration: the method is dropped below with the reason
+                try:
+                    value = register.validate_params(c["method_id"], c["params"], endpoint).get(key)
+                except Exception:
+                    continue
             if value is None:
                 detail = UNSET_DEFAULTS.get((c["method_id"], endpoint))
                 questions.append(f"{c['method_id']}: {what} is not set, so the method's documented default for this endpoint applies"
