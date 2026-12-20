@@ -88,10 +88,11 @@ srec_records <- function(dataset) {
   chk(src == "current" & arm == "treatment", dataset$current$treatment$n, "current treatment")
   chk(src == "current" & arm == "control", dataset$current$control$n, "current control")
   # administrative censoring at the last time break, as the other survival engines (25_survival.R): the dataset's
-  # follow-up ends there; the bootstrap resamples these censored records
+  # follow-up ends there; the bootstrap resamples these censored records. `admin` marks them: they are known to be alive
+  # at the last break (engine_srec() keeps them alive at t*)
   last <- tail(surv_breaks(dataset), 1); over <- tm > last
   tm[over] <- last; ev[over] <- 0
-  list(df = df, labels = labels, time = tm, event = ev, n_admin_censored = sum(over), last_break = last)
+  list(df = df, labels = labels, time = tm, event = ev, admin = over, n_admin_censored = sum(over), last_break = last)
 }
 
 # Run expr and keep its warnings (glm separation, non-convergence, rank deficiency, ...) instead of printing them.
@@ -180,18 +181,11 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     if (ng < 2) stop("srEC n_grid must be at least 2", call. = FALSE)
     B <- as.integer(params$n_boot %||% 50)
     if (B < 2) stop("srEC n_boot must be at least 2", call. = FALSE)
-    k_grid <- hs$value * seq_len(ng) / ng
-    k_grid[ng] <- hs$value                                  # exactly t* (t* * ng / ng can differ in the last digit)
     tm <- recs$time; ev <- recs$event
     # t* within the current trial's follow-up, as PSKM: the shorter of the two arms' longest follow-up in the records
     mf <- min(max(tm[cur & A == 1]), max(tm[cur & A == 0]))
     if (hs$value > mf)
       stop(sprintf("srEC: t* = %g is beyond the follow-up of the current trial (the shorter of the two arms' longest follow-up is %.4g): the survival curves are not estimated there", hs$value, mf), call. = FALSE)
-    # srEC_Surv looks up the baseline cumulative hazard with findInterval(k_grid, times); a grid point before the earliest
-    # follow-up time gives index 0 and the fit fails (subscript out of bounds). Refused here; a bootstrap resample where
-    # this happens is counted and reported by srec_surv_boot().
-    if (k_grid[1] < min(tm))
-      stop(sprintf("srEC: the first time-grid point t*/n_grid = %.4g is before the earliest follow-up time in the data (%.4g); use a larger t* or a smaller n_grid", k_grid[1], min(tm)), call. = FALSE)
     if (utils::packageVersion("SelectiveIntegrative") < "2.0.1")
       stop("srEC survival needs SelectiveIntegrative 2.0.1, the Studio's snapshot (codebase/packages/SelectiveIntegrative_Gaochenyin: Cox risk with reference = 'zero', as its baseline hazard); 2.0 is installed: run renv::restore() in engines/", call. = FALSE)
     # srEC_Surv multiplies its augmentation term by the gap between consecutive follow-up times, so its result depends on
@@ -199,10 +193,25 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     # B10 README); the time is given to it in units of t* (t* = 1) and the RMST converted back, so the result is the same
     # whatever unit the data use.
     u <- hs$value
-    rt <- data.frame(Y = tm[cur] / u, D = ev[cur], X[cur, , drop = FALSE], A = A[cur])
-    ec <- data.frame(Y = tm[!cur] / u, D = ev[!cur], X[!cur, , drop = FALSE])
+    k_unit <- seq_len(ng) / ng; k_unit[ng] <- 1             # grid t* * (1..n_grid) / n_grid, last point exactly t*
+    yu <- tm / u
+    # The times and the grid are divided by t* separately, so a time equal to a grid point in the data's unit could land
+    # a rounding error to either side of it (a tied death moved across the grid point, or the earliest time just after
+    # the first grid point). Times within SREC_TIME_TOL (survival.py) of a grid point are put on it.
+    for (g in k_unit) yu[abs(yu - g) <= 1e-9] <- g
+    # Records followed beyond the last break were censored there (srec_records) but are known to be alive at t*; the
+    # package counts survival at t* as I(Y > t*), so at t* = the last break they are censored just after it (1e-6 of t*
+    # later). Nothing after t* enters the estimate: the augmentation stops at t* and the censoring survival is read at t*.
+    yu[recs$admin] <- pmax(yu[recs$admin], 1 + 1e-6)
+    # srEC_Surv looks up the baseline cumulative hazard with findInterval(k_grid, times); a grid point before the earliest
+    # follow-up time gives index 0 and the fit fails (subscript out of bounds). Refused here, in the units the package
+    # gets, as the planning checks (survival.srec_survival_issues); a bootstrap resample where this happens is counted and
+    # reported by srec_surv_boot().
+    if (k_unit[1] < min(yu))
+      stop(sprintf("srEC: the first time-grid point t*/n_grid = %.4g is before the earliest follow-up time in the data (%.4g); use a larger t* or a smaller n_grid", u / ng, min(tm)), call. = FALSE)
+    rt <- data.frame(Y = yu[cur], D = ev[cur], X[cur, , drop = FALSE], A = A[cur])
+    ec <- data.frame(Y = yu[!cur], D = ev[!cur], X[!cur, , drop = FALSE])
     xs <- colnames(X)
-    k_unit <- seq_len(ng) / ng; k_unit[ng] <- 1
     bb <- e$srec_surv_boot(rt, ec, k_grid = k_unit, X.pred.R = xs, X.pred.A = xs, X.pred.c = xs, X.pred.f = c("A", xs),
                            B = B, level = level, seed = execution$seed)
     bb$est <- bb$est * u; bb$se <- bb$se * u                # RMST back in the data's time unit
@@ -240,8 +249,9 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
   out <- list(estimates = estimates, decision_probabilities = list(), frequentist_decisions = fdec,
     borrowing = list(
       weight = list(value = n_b, definition = "selected_external_count",
-                    note = sprintf("%d of %d external controls borrowed directly: the adaptive lasso sets their bias term to zero, so they enter the effect estimate. Every record, borrowed or not, is used to fit the nuisance models (calibration weights, the external outcome model, the trial-membership model%s)", n_b, n_ext,
-                                   if (is_survival(dataset)) ", the Cox models for events and censoring" else "")),
+                    note = sprintf("%d of %d external controls borrowed directly: the adaptive lasso sets their bias term to zero, so they enter the effect estimate. %s", n_b, n_ext,
+                                   if (is_survival(dataset)) "Every record, borrowed or not, enters the Cox models for events and for censoring (one model each on trial and external records, with a source term) and the trial-membership model of the full-borrowing estimate; the selective estimate refits the membership model on the trial and the borrowed external records"
+                                   else "Every external record, borrowed or not, enters the calibration weights and the external outcome model (fitted on the external records only); the trial outcome model and the propensity score use the trial records")),
       prior_description = sprintf("srEC: trial-only AIPW augmented with the external controls whose estimated bias is zero (adaptive lasso); covariates %s; glm / Cox nuisance models", paste(labels, collapse = ", ")),
       conflict_diagnostics = diag),
     warnings = warns,

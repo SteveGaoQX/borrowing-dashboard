@@ -420,6 +420,13 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
     if endpoint == "survival" and plan["estimand"].get("t_star") is None and align_pskm_t_star(plan)["estimand"].get("t_star") is not None:
         questions.append(f"t* = {plan['estimand']['t_star']:g}: the time point you set for PSKM (tau), used for every method's "
                          f"RMST and survival so that the rows compare the same quantity.")
+        # srEC's time grid depends on t*: checked again at PSKM's tau
+        for c in [c for c in plan["configurations"] if c["method_id"] == "SREC"]:
+            problems = [p for p in box.validate_plan(plan)["problems"] if p.startswith(f"{c['config_id']}:")]
+            if problems:
+                plan["configurations"].remove(c)
+                skipped.append({"method_id": "SREC", "reason": "; ".join(problems)})
+                questions = [q for q in questions if not q.startswith("SREC:")]
     if grids:
         specs = {**DEFAULT_GRIDS, **(grids if isinstance(grids, dict) else {})}
         if isinstance(specs.get("PSKM"), dict) and specs["PSKM"].get("param") == "tau":   # one comparison, one time point

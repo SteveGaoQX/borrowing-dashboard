@@ -150,6 +150,7 @@ class PlanningToolbox:
             if plan["dataset_ref"]["data_hash"] != self.data_hash:
                 problems.append("dataset_ref.data_hash does not match the dataset under analysis")
             seen = set()
+            earliest: dict = {}                              # srEC survival: the records' earliest follow-up time, read once
             for c in plan["configurations"]:
                 try:
                     m = self.register.get(c["method_id"])
@@ -163,6 +164,9 @@ class PlanningToolbox:
                     if self.dataset["endpoint"]["type"] == "survival":
                         from ..survival import survival_param_issues
                         problems += [f"{c['config_id']}: {x}" for x in survival_param_issues(m.method_id, full, self.dataset, plan["execution"]["n_draws"])]
+                        if m.method_id == "SREC":
+                            from ..survival import srec_survival_issues
+                            problems += [f"{c['config_id']}: {x}" for x in srec_survival_issues(self.dataset, plan["estimand"], full, self.dataset_dir, earliest)]
                 except ParamError as e:
                     problems.append(f"{c['config_id']}: {e}")
                 comp = {r["method_id"]: r for r in self.register.compatibility(self.dataset)}.get(m.method_id)
@@ -180,6 +184,10 @@ class PlanningToolbox:
                                 from ..survival import survival_param_issues
                                 problems += [f"sensitivity on {s['base_config_id']}: {x}"
                                              for x in survival_param_issues(base["method_id"], full, self.dataset, plan["execution"]["n_draws"])]
+                                if base["method_id"] == "SREC":
+                                    from ..survival import srec_survival_issues
+                                    problems += [f"sensitivity on {s['base_config_id']}: {x}"
+                                                 for x in srec_survival_issues(self.dataset, plan["estimand"], full, self.dataset_dir, earliest)]
                         except ParamError as e:
                             problems.append(f"sensitivity on {s['base_config_id']}: {e}")
             if plan["configurations"] and self.dataset.get("historical") and "NO_BORROW" not in seen:

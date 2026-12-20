@@ -59,7 +59,7 @@ PACKAGES: dict[str, tuple[str, str, str]] = {
     "npowerPrioR":             ("kept",   "A2",                    "normalized power prior: normalizing-constant estimation (Grinsztajn-style)"),
     "propriety_power_priors":  ("kept",   "A2",                    "scripts behind the normalized-power-prior propriety / normalizing-constant paper"),
     "case-weighted-power-priors": ("kept", "B5",                   "authors' R + Stan simulation code for case-weighted power priors (survival)"),
-    "SelectiveIntegrative_Gaochenyin": ("kept", "B10",            "srEC / srEC_Surv, the authors' repository (Gaochenyin, version 2.0): continuous and survival; the code B10 runs (added 2026-11-15)"),
+    "SelectiveIntegrative_Gaochenyin": ("kept", "B10",            "srEC / srEC_Surv, the authors' repository (Gaochenyin, version 2.0; the Studio's snapshot is 2.0.1, one local change in srEC_Surv, SOURCE.md): continuous and survival; the code B10 runs (added 2026-11-15)"),
     "ElasticIntegrative":      ("kept",   "A14;B10",               "elastic integrative analysis (test-then-integrate); closest public code to test-then-pool"),
     "the-code-of-ECP":         ("kept",   "A8",                    "elastic commensurate prior repository: README only, scripts never pushed"),
     "psioda_hist_control":     ("kept",   "A1",                    "Psioda & Ibrahim design code: Bayesian design with historical controls"),

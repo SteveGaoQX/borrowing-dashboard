@@ -113,30 +113,14 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
 def _srec_gate_issues(dataset: dict, plan: dict, params: dict, endpoint: str, dataset_dir: Path | None,
                       earliest: dict) -> list[str]:
     """What srec_records() and engine_srec() in engines/R/34_engine_srec.R refuse, checked before any fit: the data
-    (register.srec_data_issues); for survival, t* within the current trial's follow-up and the last time break (as PSKM's
-    tau) and the first grid point t*/n_grid not before the earliest follow-up time in the records (srEC_Surv's
-    cumulative-hazard lookup fails there)."""
+    (register.srec_data_issues) and, for survival, t* and the time grid (survival.srec_survival_issues, shared with the
+    planning tools and compare-all screening)."""
     from ..register import srec_data_issues
     issues = srec_data_issues(dataset)
     if endpoint != "survival" or issues:
         return issues
-    from ..survival import pskm_tau_limit, t_star_of
-    ts, lim = t_star_of(dataset, plan.get("estimand")), pskm_tau_limit(dataset)
-    if lim is not None and ts > lim:
-        return [f"srEC: t* = {ts:g} is beyond {lim:g}, the earlier of the last time break and the current "
-                "trial's follow-up (the shorter of the two arms' longest follow-up)"]
-    if "time" not in earliest:
-        from ..schemas import read_participant_level
-        path = participant_level_path(dataset, dataset_dir)
-        df = read_participant_level(path, dataset) if path is not None and path.exists() else None
-        col = dataset["participant_level"]["columns"]["time"]
-        earliest["time"] = float(df[col].min()) if df is not None and len(df) else None
-    ng, t0 = int(params.get("n_grid") or 10), earliest["time"]
-    first = ts / ng                                           # as engine_srec(): k_grid = t* * (1..n_grid) / n_grid
-    if t0 is not None and first < t0:
-        return [f"srEC: the first time-grid point t*/n_grid = {first:.4g} is before the earliest follow-up time in the "
-                f"data ({t0:.4g}); use a larger t* or a smaller n_grid"]
-    return []
+    from ..survival import srec_survival_issues
+    return srec_survival_issues(dataset, plan.get("estimand"), params, dataset_dir, earliest)
 
 
 def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str, endpoint: str = "binary") -> dict:

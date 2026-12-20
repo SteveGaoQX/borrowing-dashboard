@@ -157,3 +157,56 @@ def test_balance_and_overlap_checks_name_srec_as_regression_adjustment():
     st = {c["key"]: c for c in SR.run_checks(None, None, [row], [res], R)["checks"]}
     for key in ("balance", "overlap"):
         assert "Regression adjustment (srEC) is not covered by the balance and overlap checks." in st[key]["line"], st[key]["line"]
+
+
+def _surv_records(tmp_path):
+    """_surv_with_covariates() with covariate values in its records (earliest follow-up 0.0707) and matching arm summaries."""
+    import csv
+    import random
+    ds = _surv_with_covariates()
+    rows = list(csv.DictReader(open(DATASETS / ds["participant_level"]["path"], newline="")))
+    rnd = random.Random(1)
+    for r in rows:
+        r["x1"], r["x2"] = f"{rnd.gauss(0, 1):.4f}", str(rnd.randint(0, 1))
+    with open(tmp_path / "surv.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+    ds["participant_level"]["path"] = "surv.csv"
+    for arm in ("treatment", "control"):
+        mine = [r for r in rows if r["source"] == "current" and r["arm"] == arm]
+        ds["current"][arm] = arm_summary([float(r["time"]) for r in mine], [int(r["event"]) for r in mine], ds["endpoint"]["time_breaks"])
+    return ds
+
+
+def test_planning_checks_and_screening_leave_out_the_srec_grid_the_engine_refuses(tmp_path):
+    """The run gate's srEC time-grid check (survival.srec_survival_issues) also runs in the planning tools' validate_plan,
+    on sensitivity values too, and in compare-all screening, so a draft that cannot run is not confirmed first."""
+    from dynborrow.agent.tools import PlanningToolbox
+    from dynborrow.screening import comparison_plan
+    d = _surv_records(tmp_path)
+    box = PlanningToolbox(d, R, dataset_dir=tmp_path)
+    plan = example_plan(d, dataset_dir=tmp_path); plan["estimand"]["t_star"] = 0.5
+    srec = next(c for c in plan["configurations"] if c["method_id"] == "SREC")
+    srec["params"] = {"n_grid": 10}                                               # 0.05: before the earliest time
+    first = "srEC: the first time-grid point t*/n_grid = 0.05 is before the earliest follow-up time in the data (0.0707)"
+    assert any(p.startswith(f"{srec['config_id']}: {first}") for p in box.validate_plan(plan)["problems"])
+    srec["params"] = {"n_grid": 5}
+    assert not [p for p in box.validate_plan(plan)["problems"] if "srEC" in p]
+    plan["sensitivity"] = [{"base_config_id": srec["config_id"], "param": "n_grid", "values": [10]}]
+    assert any(p.startswith(f"sensitivity on {srec['config_id']}: {first}") for p in box.validate_plan(plan)["problems"])
+    # compare-all: PSKM's tau 0.5 becomes every method's t*, and srEC at n_grid 10 is left out with the reason
+    cp = comparison_plan(d, R, tmp_path, overrides={"PSKM": {"tau": 0.5}, "SREC": {"n_grid": 10}})
+    assert cp["estimand"]["t_star"] == 0.5
+    assert "SREC" not in [c["method_id"] for c in cp["configurations"]]
+    assert any(q.startswith("SREC is available but not included: ") and first in q for q in cp["review_questions"])
+    cp = comparison_plan(d, R, tmp_path, overrides={"PSKM": {"tau": 0.5}, "SREC": {"n_grid": 5}})
+    assert "SREC" in [c["method_id"] for c in cp["configurations"]]
+
+
+def test_srec_grid_check_in_units_of_t_star():
+    """engine_srec() divides the times and the grid by t* and puts a time within 1e-9 of a grid point on it: an earliest
+    time 1.3 with t* = 3.9 and n_grid = 3 is on the first grid point although 1.3 / 3.9 > 1 / 3 in floating point."""
+    from dynborrow.survival import srec_survival_issues
+    ds = _surv_with_covariates()
+    assert 1.3 / 3.9 > 1 / 3
+    assert srec_survival_issues(ds, {"t_star": 3.9}, {"n_grid": 3}, cache={"time": 1.3}) == []
+    assert srec_survival_issues(ds, {"t_star": 3.9}, {"n_grid": 3}, cache={"time": 1.31})

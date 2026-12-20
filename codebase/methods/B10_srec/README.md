@@ -40,14 +40,24 @@ all listed covariates enter every model, outcome learner glm, survival grid `n_g
 What the Studio adds around the package (the package itself is called as written):
 
 - Survival follow-up beyond the dataset's last time break is censored there before the point fit and the bootstrap,
-  as in the other survival engines; the result warns how many records were censored.
+  as in the other survival engines; the result warns how many records were censored. These patients are known to be
+  alive at t*. The package counts survival at t* as I(Y > t*), so when t* is the last break (the default when both
+  current arms are followed beyond it) they are censored just after it (1e-6 of t* later); otherwise they would count
+  as not surviving to t*. Nothing after t* enters the estimate (the augmentation stops at t*, the censoring survival
+  is read at t*): the result equals that of the same data censored well after t* (test-srec.R).
 - t* is at most the shorter of the two current arms' longest follow-up and the last time break (as PSKM's tau); the
   last grid point is t* itself; a first grid point t*/n_grid before the earliest follow-up time is refused (the
-  package's cumulative-hazard lookup fails there). The run gate checks all three against the records before any fit,
-  sensitivity values included; the engine checks them again.
+  package's cumulative-hazard lookup fails there). The times and the grid are both divided by t*; a time within 1e-9
+  (in units of t*) of a grid point is put on it, so a time equal to a grid point in the data's unit stays equal to it
+  (e.g. t* = 3.9, n_grid = 3, earliest time 1.3: 1.3 / 3.9 is above 1/3 in floating point). The same check, in the
+  same units, runs in the run gate, in the planning tools' plan check (sensitivity values included) and in compare-all
+  screening, which leaves srEC out with the reason (`survival.srec_survival_issues`); the engine checks again.
 - "Borrowed directly" = the external controls whose bias term the adaptive lasso sets to zero; they enter the effect
-  estimate. Every record, borrowed or not, still enters the nuisance fits (calibration weights, the external outcome
-  model, the trial-membership model, and for survival the Cox models).
+  estimate. The other records still enter the nuisance fits. Continuous: every external record enters the
+  calibration weights and the external outcome model (fitted on the external records only); the trial outcome model
+  and the propensity score use the trial records. Survival: every record enters the Cox models for events and for
+  censoring (one model each on trial and external records, with a source term) and the trial-membership model of the
+  full-borrowing estimate; the selective estimate refits the membership model on the trial and the borrowed records.
 - The package uses caret and nleqslv without listing them in its DESCRIPTION: `codebase/setup_library.R`, CI and the
   cluster setup jobs install them first.
 - Fit warnings (glm separation, non-convergence) are shown: the point fit's one by one, the bootstrap's counted by kind.
@@ -89,7 +99,7 @@ kept and rejected ECs was similar (33 % vs 33 %). Survival: 261/300 ECs kept, RM
 | endpoint | status |
 |---|---|
 | continuous | covered (`srEC`). SE: candidate 1's `estimate_hc` puts 1 where the paper's Eq. (4) has pr(b = 0 \| X), so its SE is too small (runs/5, coverage 0.76–0.81); `eq4_se/srec_eq4.R` calls `srEC()` with that term put back as the share of ECs kept, the "denom" variant of runs/5 (coverage 0.918, 0.948, 0.926); test `eq4_se/test_srec_eq4.R`. The package snapshot is not changed. Option: bootstrap SE, `bootstrap_bc/srec_bc_boot.R` (test `bootstrap_bc/test_srec_bc_boot.R`). In the Studio: SREC. |
-| survival | code exists in candidate 1 (`srEC_Surv`; RMST / survival curve, no PH). **No standard error is returned** — the paper uses a bootstrap (B = 50); `boot/srec_surv_boot.R` does it (test: `boot/test_boot.R`, equal to runs/4 to 9.2e-16). In the Studio: SREC. Known quirk: the lasso response gets a +h/2 offset from `RMST.surv` prepending S(0) = 1 (run_M8_srEC.R header). Nuisance models are hard-coded `glm` / `coxph` (paper uses SuperLearner). |
+| survival | code exists in candidate 1 (`srEC_Surv`; RMST / survival curve, no PH). **No standard error is returned** — the paper uses a bootstrap (B = 50); `boot/srec_surv_boot.R` does it (test: `boot/test_boot.R`, equal to runs/4 to 9.2e-16 under the original 2.0; under the Studio's 2.0.1 it checks `boot/expected_2.0.1.csv`, up to 0.006 from 2.0's values; runs/4 not rerun under 2.0.1). In the Studio: SREC. Known quirk: the lasso response gets a +h/2 offset from `RMST.surv` prepending S(0) = 1 (run_M8_srEC.R header). Nuisance models are hard-coded `glm` / `coxph` (paper uses SuperLearner). |
 | binary | none: srEC has no binary version (neither paper nor package) |
 | count | none |
 

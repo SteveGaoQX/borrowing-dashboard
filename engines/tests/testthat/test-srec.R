@@ -9,10 +9,12 @@ srec_ready <- function() {
 # survival needs the Studio's snapshot 2.0.1 (Cox risk with reference = 'zero')
 srec_surv_ready <- function() srec_ready() && utils::packageVersion("SelectiveIntegrative") >= "2.0.1"
 SREC_SURV_SKIP <- "SelectiveIntegrative 2.0.1 (the Studio's snapshot) / caret / glmnet / nleqslv / survival not installed"
-# what engine_srec() fits for survival: time in units of t*, grid (1..n_grid)/n_grid, RMST converted back
+# what engine_srec() fits for survival: time in units of t* (times within 1e-9 of a grid point put on it; records
+# censored at the last break kept alive at t*), grid (1..n_grid)/n_grid, RMST converted back
 srec_surv_ref <- function(f, ts, ng, B, seed = 5) {
-  e <- srec_load(); sc <- function(d) { d$Y <- d$Y / ts; d }; k <- seq_len(ng) / ng; k[ng] <- 1
-  r <- e$srec_surv_boot(sc(f$rt), sc(f$ec), k_grid = k, X.pred.R = c("X1", "X2"), X.pred.A = c("X1", "X2"), X.pred.c = c("X1", "X2"),
+  e <- srec_load(); k <- seq_len(ng) / ng; k[ng] <- 1
+  sc <- function(d, adm) { y <- d$Y / ts; for (g in k) y[abs(y - g) <= 1e-9] <- g; y[adm] <- pmax(y[adm], 1 + 1e-6); d$Y <- y; d }
+  r <- e$srec_surv_boot(sc(f$rt, f$adm_rt), sc(f$ec, f$adm_ec), k_grid = k, X.pred.R = c("X1", "X2"), X.pred.A = c("X1", "X2"), X.pred.c = c("X1", "X2"),
                         X.pred.f = c("A", "X1", "X2"), B = B, level = 0.95, seed = seed)
   r$est <- r$est * ts; r$se <- r$se * ts; r
 }
@@ -100,7 +102,7 @@ test_that("continuous SREC with no external control kept reports the trial-only 
 # simulated survival records (150 trial + 150 external, 30 % of the external controls with a doubled hazard) as a dataset
 # whose one external study is participant-level; `shift` moves every time later, `early` puts one trial control at 0.01
 srec_surv_fixture <- function(shift = 0, early = FALSE, covariates = list("x1", "x2"), at = NULL, cap_treated = NULL,
-                              scale = 1, x_shift = 0) {
+                              scale = 1, x_shift = 0, early_at = 0.01, cut_at = NULL) {
   set.seed(20261220)
   n_rt <- 150; n_ec <- 150
   x1 <- rnorm(n_rt + n_ec, c(rep(0, n_rt), rep(0.3, n_ec))); x2 <- rbinom(n_rt + n_ec, 1, 0.5)
@@ -108,21 +110,27 @@ srec_surv_fixture <- function(shift = 0, early = FALSE, covariates = list("x1", 
   bad <- !cur & runif(n_rt + n_ec) < 0.3
   t_ev <- rexp(n_rt + n_ec, 0.2 * exp(0.3 * x1 + 0.2 * x2 - 0.5 * A + log(2) * bad)); cens <- runif(n_rt + n_ec, 4, 8)
   tm <- pmin(t_ev, cens) + shift; ev <- as.integer(t_ev <= cens)
-  if (early) { i <- which(cur & A == 0)[1]; tm[i] <- 0.01; ev[i] <- 1L }
+  if (early) { i <- which(cur & A == 0)[1]; tm[i] <- early_at; ev[i] <- 1L }
   if (!is.null(at)) { i <- c(which(cur & A == 0)[2], which(cur & A == 1)[2]); tm[i] <- at; ev[i] <- 1L }   # tied deaths at `at`
   if (!is.null(cap_treated)) { i <- cur & A == 1 & tm > cap_treated; tm[i] <- cap_treated; ev[i] <- 0L }      # shorter follow-up
+  # every time beyond 6 censored at cut_at instead, with a last break at 8 (nothing is cut by the engine)
+  if (!is.null(cut_at)) { i <- tm > 6; tm[i] <- cut_at; ev[i] <- 0L }
+  brk <- c(0, 2, 4, 6, if (!is.null(cut_at)) 8)
   tm <- tm * scale; x1 <- x1 + x_shift               # the same data in another time unit, or with x1's zero moved
   df <- data.frame(id = seq_along(tm), source = ifelse(cur, "current", "historical"), arm = ifelse(A == 1, "treatment", "control"),
                    time = tm, event = ev, x1 = x1, x2 = x2)
   dir <- tempfile("srecsurv"); dir.create(dir); utils::write.csv(df, file.path(dir, "p.csv"), row.names = FALSE)
-  ds <- surv_dataset(breaks = c(0, 2, 4, 6) * scale)
+  ds <- surv_dataset(breaks = brk * scale)
   ds$current$treatment$n <- sum(cur & A == 1); ds$current$control$n <- sum(cur & A == 0)
   ds$historical <- list(list(study_id = "H1", arm = "control", format = "participant_level", n = n_ec))
   ds$participant_level <- list(path = "p.csv", columns = list(id = "id", source = "source", arm = "arm", time = "time", event = "event", covariates = covariates))
   attr(ds, "base_dir") <- dir
-  over <- tm > 6 * scale; tm[over] <- 6 * scale; ev[over] <- 0L   # what the engine fits: censored at the last break
+  ds$current$treatment$max_followup <- max(tm[cur & A == 1]); ds$current$control$max_followup <- max(tm[cur & A == 0])
+  last <- tail(brk, 1) * scale
+  over <- tm > last; tm[over] <- last; ev[over] <- 0L   # what the engine fits: censored at the last break
   list(ds = ds, rt = data.frame(Y = tm[cur], D = ev[cur], X1 = x1[cur], X2 = x2[cur], A = A[cur]),
-       ec = data.frame(Y = tm[!cur], D = ev[!cur], X1 = x1[!cur], X2 = x2[!cur]), n_over = sum(over))
+       ec = data.frame(Y = tm[!cur], D = ev[!cur], X1 = x1[!cur], X2 = x2[!cur]), n_over = sum(over),
+       adm_rt = over[cur], adm_ec = over[!cur])
 }
 
 test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
@@ -141,7 +149,7 @@ test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
   expect_match(res$warnings, "decision rule 'hr' on log_hr not evaluated", all = FALSE)
   expect_true(f$n_over > 0)                          # the fixture follows patients to 8, beyond the last break 6
   expect_true(sprintf("srEC: %d record(s) followed beyond the last time break 6 were censored there", f$n_over) %in% res$warnings)
-  expect_match(res$borrowing$weight$note, "Every record, borrowed or not, is used to fit the nuisance models")
+  expect_match(res$borrowing$weight$note, "Every record, borrowed or not, enters the Cox models for events and for censoring")
 })
 
 test_that("survival SREC refuses one covariate, a design column as covariate and external interval summaries", {
@@ -220,4 +228,41 @@ test_that("survival SREC: the same data in days or months, or with a covariate's
     expect_equal(m$se / o[[2]], b$se, tolerance = 1e-8)
     expect_identical(o[[1]]$borrowing$weight$value, base$borrowing$weight$value)
   }
+})
+
+test_that("survival SREC at the default t* = the last break: patients followed beyond it still count as alive at t*", {
+  # They are censored at the last break; the package counts survival at t* as I(Y > t*), so at t* = the last break the
+  # engine censors them just after it. Same result as the same data with those patients censored well after t* (at 7,
+  # with a last break at 8 and t* = 6 set in the plan): nothing after t* enters the estimate.
+  skip_if_not(srec_surv_ready(), SREC_SURV_SKIP)
+  ex <- list(seed = 5, credible_level = 0.95); pr <- list(n_boot = 2, n_grid = 4)
+  f <- srec_surv_fixture()
+  res <- engine_srec(f$ds, pr, list(), ex)
+  expect_equal(res$survival$t_star, 6)
+  expect_match(res$survival$t_star_source, "last time break")
+  expect_true(f$n_over > 0)
+  later <- engine_srec(srec_surv_fixture(cut_at = 7)$ds, pr, list(t_star = 6), ex)
+  for (k in c("estimate", "se")) expect_equal(res$estimates$rmst_difference[[k]], later$estimates$rmst_difference[[k]], tolerance = 1e-8)
+  expect_identical(res$borrowing$weight$value, later$borrowing$weight$value)
+  ref <- srec_surv_ref(f, ts = 6, ng = 4, B = 2)
+  expect_equal(res$estimates$rmst_difference$estimate, unname(ref$est[["adapt"]]), tolerance = 1e-12)
+})
+
+test_that("survival SREC: times on a grid point stay on it after the change to units of t* (t* = 3.9, n_grid = 3)", {
+  skip_if_not(srec_surv_ready(), SREC_SURV_SKIP)
+  ex <- list(seed = 5, credible_level = 0.95); ts <- 3.9; ng <- 3L
+  # the earliest time 1.3 is the first grid point t*/3, but 1.3 / 3.9 > 1/3 in floating point: without putting it on
+  # the grid point the package's cumulative-hazard lookup fails; a death at 2.6 is on the second grid point
+  expect_gt(1.3 / 3.9, 1 / 3); expect_false(2.6 / 3.9 == 2 / 3)
+  f <- srec_surv_fixture(shift = 1.3, early = TRUE, early_at = 1.3, at = 2.6)
+  expect_equal(min(c(f$rt$Y, f$ec$Y)), 1.3)
+  k <- seq_len(ng) / ng; k[ng] <- 1
+  expect_error(suppressWarnings(SelectiveIntegrative::srEC_Surv(transform(f$rt, Y = Y / ts), transform(f$ec, Y = Y / ts), k_grid = k,
+               X.pred.R = c("X1", "X2"), X.pred.A = c("X1", "X2"), X.pred.c = c("X1", "X2"), X.pred.f = c("A", "X1", "X2"))),
+               "subscript out of bounds")
+  # resamples without the patient at 1.3 cannot be fitted on this grid (counted, as in the test above): 6 resamples
+  res <- engine_srec(f$ds, list(n_boot = 6, n_grid = ng), list(t_star = ts), ex)
+  ref <- srec_surv_ref(f, ts = ts, ng = ng, B = 2)
+  expect_equal(res$estimates$rmst_difference$estimate, unname(ref$est[["adapt"]]), tolerance = 1e-12)
+  expect_true(is.finite(res$estimates$rmst_difference$se))
 })

@@ -120,6 +120,35 @@ def t_star_of(ds: dict, estimand: dict | None) -> float:
     return float(ts) if ts is not None else default_t_star(ds)[0]
 
 
+# srEC survival (engines/R/34_engine_srec.R): the follow-up times and the time grid are given to srEC_Surv in units of t*;
+# a time within this distance of a grid point (in those units) is put on the grid point, so that a time equal to a grid
+# point in the data's unit stays equal to it after both are divided by t*.
+SREC_TIME_TOL = 1e-9
+
+
+def srec_survival_issues(ds: dict, estimand: dict | None, params: dict, dataset_dir=None, cache: dict | None = None) -> list[str]:
+    """What engine_srec() refuses on a survival endpoint, checked before anything runs (the run gate, the planning tools'
+    validate_plan and its sensitivity values, compare-all screening): t* within the current trial's follow-up and the last
+    time break (as PSKM's tau), and the first grid point t*/n_grid not before the earliest follow-up time in the records
+    (srEC_Surv's cumulative-hazard lookup fails there). `cache` keeps the earliest time read from the records."""
+    ts, lim = t_star_of(ds, estimand), pskm_tau_limit(ds)
+    if lim is not None and ts > lim:
+        return [f"srEC: t* = {ts:g} is beyond {lim:g}, the earlier of the last time break and the current "
+                "trial's follow-up (the shorter of the two arms' longest follow-up)"]
+    cache = {} if cache is None else cache
+    if "time" not in cache:
+        from .schemas import participant_level_path, read_participant_level
+        path = participant_level_path(ds, dataset_dir) if ds.get("participant_level") else None
+        df = read_participant_level(path, ds) if path is not None and path.exists() else None
+        col = ds["participant_level"]["columns"]["time"] if df is not None else None
+        cache["time"] = float(df[col].min()) if df is not None and len(df) else None
+    ng, t0 = int(params.get("n_grid") or 10), cache["time"]
+    if t0 is not None and ts > 0 and 1 / ng < t0 / ts - SREC_TIME_TOL:     # as engine_srec(), in units of t*
+        return [f"srEC: the first time-grid point t*/n_grid = {ts / ng:.4g} is before the earliest follow-up time in the "
+                f"data ({t0:.4g}); use a larger t* or a smaller n_grid"]
+    return []
+
+
 def breaks_issues(ds: dict) -> list[str]:
     b = ds["endpoint"].get("time_breaks") or []
     if len(b) < 2 or b[0] != 0 or any(not (b[i + 1] > b[i]) for i in range(len(b) - 1)) or not all(math.isfinite(x) for x in b):
