@@ -53,7 +53,12 @@ def pskm_t_star_issues(plan: dict, ds: dict) -> list[str]:
         ts = t_star_of(ds, plan.get("estimand"))
     except (KeyError, TypeError, ValueError, IndexError):
         return []
-    taus = _pskm_taus(plan)
+    try:
+        lim = pskm_tau_limit(ds)
+    except (KeyError, TypeError, ValueError, IndexError):
+        lim = None
+    lim = math.inf if lim is None else lim
+    taus = [(cid, t) for cid, t in _pskm_taus(plan) if 0 < float(t) <= lim]   # an out-of-range tau: the parameter check says so
     if not taus:
         return []
     src = "estimand.t_star" if (plan.get("estimand") or {}).get("t_star") is not None else "default"

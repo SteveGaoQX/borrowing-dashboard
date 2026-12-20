@@ -18,6 +18,12 @@ PSKM_SIDES <- c(one_sided = "one-sided", two_sided = "two-sided")
 # Participant records of a survival dataset as an analysis frame: grp (1 = current trial), arm, time, event, cov_1..cov_k.
 # Refuses what PSKM cannot use; agreement of the records with the aggregate view is checked by the Python gate
 # (survival.records_issues) and again here for the counts that decide the strata.
+# a number written to full precision (shortest form that reads back the same), so two different time points never print alike
+pskm_num <- function(x) {
+  for (d in 1:17) { s <- formatC(x, digits = d, format = "g"); if (as.numeric(s) == x) return(trimws(s)) }
+  format(x, digits = 17)
+}
+
 pskm_frame <- function(dataset) {
   pl <- dataset$participant_level
   if (is.null(pl)) stop("PSKM needs participant-level records (dataset.participant_level)", call. = FALSE)
@@ -241,7 +247,8 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
   # the other survival methods of the plan report RMST and survival at t* (the plan's, or its default)
   ts <- tryCatch(survival_t_star(dataset, estimand), error = function(e) NULL)
   if (!is.null(ts) && ts$value != tau)
-    warns <- c(warns, sprintf("PSKM compares at tau = %g but the other survival methods of this plan report RMST and survival at t* = %.4g (%s): their rows are at a different time point", tau, ts$value, ts$source))
+    warns <- c(warns, sprintf("PSKM compares at tau = %s but the other survival methods of this plan report RMST and survival at t* = %s (%s): their rows are at a different time point",
+                              pskm_num(tau), pskm_num(ts$value), ts$source))
   # the PS diagnostics shared with PSCL, with the RMST per stratum in the effect columns
   ses <- function(a, b = NULL) data.frame(Mean = if (is.null(b)) e$stratum[, a] else e$stratum[, a] - e$stratum[, b],
                                           StdErr = if (is.null(b)) e$stratum_se[, a] else NA_real_)
@@ -249,12 +256,27 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
                    Effect = list(Stratum_Estimate = ses("rt", "rc")))
   if (few) {
     n_ext <- sum(pdat[["_grp_"]] == 0)
+    # what can still be shown: the PS histogram and the covariate differences before and after trimming
+    ps <- pdat[["_ps_"]]; g <- pdat[["_grp_"]]; a <- pdat[["_arm_"]]
+    cc <- g == 1 & a == 0; ex <- g == 0; kept <- ex & !is.na(pst)
+    smd <- lapply(names(af$labels), function(v) {
+      x <- pdat[[v]]; s <- sqrt((stats::var(x[cc]) + stats::var(x[ex])) / 2)
+      if (!is.finite(s) || s == 0) s <- NA_real_
+      list(covariate = unname(af$labels[v]), before = (mean(x[ex]) - mean(x[cc])) / s,
+           after_trimming = if (any(kept)) (mean(x[kept]) - mean(x[cc])) / s else NA_real_, within_strata = NA_real_)
+    })
+    br <- seq(min(ps), max(ps), length.out = 26)
+    h <- function(m) as.integer(graphics::hist(ps[m], breaks = br, plot = FALSE, include.lowest = TRUE)$counts)
     strata <- lapply(seq_len(K), function(k) list(stratum = k, n_external = tb$N_RWD[k], n_current_control = tb$N_Cur_CTL[k],
                                                   n_current_treatment = tb$N_Cur_TRT[k], overlap = NULL, proportion = 0, n_borrow = 0, lambda = 0))
     diag <- list(table = list(note = sprintf("%d of %d external controls inside the current trial's propensity-score range: no overlap can be measured and nothing is borrowed", n_kept, n_ext),
                               overlap_measured = FALSE,
                               trimming = list(n_external = n_ext, n_trimmed = n_ext - n_kept, n_retained = n_kept),
-                              strata = strata, thresholds = PSCL_THRESHOLDS), flags = character())
+                              strata = strata, thresholds = PSCL_THRESHOLDS,
+                              smd = list(definition = "(external mean - current-control mean) / sqrt((var_current_control + var_external) / 2); within_strata undefined: no stratum has external controls to compare",
+                                         rows = smd),
+                              ps_histogram = list(breaks = br, current_control = h(cc), current_treatment = h(g == 1 & a == 1),
+                                                  external_retained = h(kept), external_trimmed = h(ex & is.na(pst)))), flags = character())
     warns <- c(warns, sprintf("only %d external control%s left after trimming to the current trial's propensity-score range: run without borrowing (total_borrow = 0)", n_kept, if (n_kept == 1) " is" else "s are"))
   } else {
     diag <- pscl_diagnostics(ps_obj, fit_like, af$labels, A, "distance", level)
