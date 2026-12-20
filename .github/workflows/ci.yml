@@ -42,9 +42,11 @@ jobs:
         working-directory: engines
         # PPM first (Linux binaries), CRAN second: PPM lags CRAN by days, so a package whose pinned version is newer than
         # PPM's snapshot (e.g. RcppArmadillo 15.6.2-1 on 2026-10-18) is built from the CRAN source instead of failing.
+        # caret first: SelectiveIntegrative 2.0 imports caret in its NAMESPACE but does not list it in DESCRIPTION (upstream
+        # too), so renv does not know to install caret before it and its lazy loading can fail.
         run: >
-          Rscript -e 'renv::restore(prompt = FALSE,
-            repos = c(PPM = "https://packagemanager.posit.co/cran/__linux__/noble/latest", CRAN = "https://cloud.r-project.org"))'
+          Rscript -e 'r <- c(PPM = "https://packagemanager.posit.co/cran/__linux__/noble/latest", CRAN = "https://cloud.r-project.org");
+            renv::restore(packages = "caret", prompt = FALSE, repos = r); renv::restore(prompt = FALSE, repos = r)'
 
       - name: Engine self-test (package versions)
         working-directory: engines
