@@ -68,7 +68,7 @@
   "todos": {
     "binary": [],
     "continuous": [
-      "ACW.final 的 SE 偏小（runs/5）：原因已定位（estimate_hc 用 1 代替 pr(b̃ = 0 | X)）。平台要用 srEC continuous 的话，要么在引擎里照论文改这一项（paper_variants.R 的 denom），要么 SE 用 bootstrap；改哪种等 Steve 定，也可以先问作者。"
+      "ACW.final 的 SE 偏小（runs/5，estimate_hc 用 1 代替 pr(b̃ = 0 | X)）。引擎已改用 bootstrap SE（bootstrap_bc/srec_bc_boot.R：治疗组、trial control、external 三组分开重抽，B = 100），没有照论文改这一项。还没做：用重复模拟核对 bootstrap SE 的覆盖率。"
     ],
     "survival": [],
     "general": []
