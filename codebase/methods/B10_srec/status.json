@@ -68,15 +68,15 @@
   "todos": {
     "binary": [],
     "continuous": [
-      "ACW.final 的 SE 偏小（runs/5，estimate_hc 用 1 代替 pr(b̃ = 0 | X)）。引擎已改用 bootstrap SE（bootstrap_bc/srec_bc_boot.R：治疗组、trial control、external 三组分开重抽，B = 100），没有照论文改这一项。还没做：用重复模拟核对 bootstrap SE 的覆盖率。"
+      "ACW.final 的 SE：作者包的 estimate_hc 在论文 Eq. (4) 的 pr(b̃ = 0 | X) 处用了 1，SE 偏小（runs/5，覆盖率 0.76–0.81）。现在用 eq4_se/srec_eq4.R 调 srEC()，把这一项放回去（用留下的 EC 占比，即 runs/5 的 denom 变体；runs/5 里 ACW.final 覆盖率 0.918、0.948、0.926），作者包的快照不改。还没做：Studio 里没有 srEC，接进引擎时用这个函数。"
     ],
     "survival": [
       "查清 T-RECS 实验 26 里 srEC 原因不明的偏差：和 runs/4 的设定对比，找出是数据生成、调用方式还是方法本身的问题，写进 CHECK.md 就算完成。"
     ],
     "general": []
   },
-  "updated": "2026-12-02",
-  "updated_by": "B10 收尾：runs/4 的 pass 判定；runs/5（公式核对和选择的重复模拟）；survival bootstrap 包装函数和测试；改成从快照加载，删掉 code/ 副本",
+  "updated": "2026-12-20",
+  "updated_by": "continuous 的 SE 改为论文 Eq. (4)（eq4_se/），去掉 bootstrap 包装（Steve 2026-12-20 定）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",

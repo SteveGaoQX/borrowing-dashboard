@@ -14,7 +14,8 @@ only for those patients for whom, they look comparable — and never doing worse
 3. For each EC, a bias contrast (EC outcome vs the trial-based outcome model) is estimated; an adaptive lasso with
    penalty weights 1/|bias|^ν shrinks small biases to exactly zero. ν ∈ {1, 2} and λ are chosen by minimising an
    estimated MSE (bias² + variance).
-4. Final estimator: ACW using only the selected ECs (bias = 0), with an influence-function-based SE.
+4. Final estimator: ACW using only the selected ECs (bias = 0), with an influence-function-based SE. We use the SE of
+   the paper's Eq. (4) (`eq4_se/srec_eq4.R`); the package leaves out one term of it and its SE is too small (runs/5).
 
 **srEC_Surv (survival; Gao et al., ICML 2025).** The same idea for survival curves: AIPCW estimators of S1(t), S0(t)
 with Cox nuisance models for event and censoring times, trial-membership odds q(X), per-EC bias terms summarised as
