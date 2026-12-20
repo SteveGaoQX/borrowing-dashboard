@@ -831,6 +831,20 @@ def survival_tests_line(result: dict) -> str | None:
     return f"At τ = {surv.get('t_star'):g}, jackknife SE: " + "; ".join(parts) + ". Log-rank: negative = fewer treated events than expected."
 
 
+PS_FIT = {
+    "PS_SAM": "PS-SAM: current controls vs external controls",
+    "PSCL": "PSCL: trial membership (both current arms vs the external controls), strata on both current arms, overlap from the current controls",
+    "PSKM": "PSKM: trial membership (both current arms vs the external controls), strata on both current arms, overlap from the current controls",
+    "PS_PP": "PS power prior: trial membership (both current arms vs the external controls)",
+}
+
+
+def ps_fit_words(method_ids) -> str | None:
+    """How each propensity-score method in the plan fits its score, one clause per method; None when none does."""
+    parts = [PS_FIT[m] for m in dict.fromkeys(method_ids) if m in PS_FIT]
+    return "; ".join(parts) if parts else None
+
+
 def p_words(v: dict) -> str:
     """'one-sided p 0.012' or 'two-sided p 0.040' for a frequentist verdict."""
     return f"{v.get('sides') or 'one-sided'} p {v['value']:.3f}"
@@ -1560,7 +1574,7 @@ def survival_curve(obj: dict, breaks: list[float], until: float | None = None, s
     return xs, ys
 
 
-def outcome_check(dataset: dict) -> dict | None:
+def outcome_check(dataset: dict, t_star: float | None = None) -> dict | None:
     """How the outcome of the external controls compares with the current control arm, before any borrowing: a
     one-sentence headline, three tiles and short notes. Binary: rates with the Newcombe interval of the difference
     (historical pooled minus current); continuous: means with a normal interval, the arm sds treated as known as the
@@ -1642,10 +1656,11 @@ def outcome_check(dataset: dict) -> dict | None:
         u = f" {unit}" if unit else ""
         e_c, e_h = sum(cc_s["interval_events"]), sum(pooled["interval_events"])
         hr = pwe_hazard_ratio(pooled["interval_events"], pooled["interval_exposure"], cc_s["interval_events"], cc_s["interval_exposure"])
-        try:
-            t_star = float(default_t_star(dataset)[0])
-        except (KeyError, TypeError, ValueError):
-            t_star = None
+        if t_star is None:
+            try:
+                t_star = float(default_t_star(dataset)[0])
+            except (KeyError, TypeError, ValueError):
+                t_star = None
         both = {k: [a + b for a, b in zip(cc_s[k], pooled[k])] for k in ("interval_events", "interval_exposure")}
         rm_c, rm_h, rm_pool = ((_rmst(g, breaks, t_star) if t_star else None) for g in (cc_s, pooled, both))
         from .views import _decimals  # local: views imports plotly

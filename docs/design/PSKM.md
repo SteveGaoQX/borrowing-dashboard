@@ -30,11 +30,16 @@ external controls); single-arm version Chen et al. (2022), J Biopharm Stat 32:40
   or a measured overlap of 0 in every stratum, the run stops with the reason (A has nowhere to go); with A = 0 it runs
   without borrowing.
 - Every external study needs its number of patients n (for the record count check and the starting A).
+- A covariate may not be one of the record columns (time, event, arm, source, study, id): the PS must not be fitted on
+  the outcome or the design.
+- With 0 or 1 external control left after trimming to the current trial's PS range, no overlap can be measured: A > 0
+  stops with the reason, A = 0 runs without borrowing.
 - When the jackknife SE of a statistic is 0 (for example τ before the first event) the estimate is reported and no test is
   computed (`note` on the test, a warning for a decision rule).
-- Compare-all sets the plan's t* to PSKM's τ when the analyst has not set t*, so that every method's RMST and survival
-  rows are at the same time point (Studio's confirmation shows that t*); if the plan's t* (set or default) differs from
-  τ, the engine warns. In a comparison τ must also be at most the last time break, the furthest point the piecewise
+- Every method of a plan is compared at PSKM's τ: drafting (compare-all, the planning tools) sets the plan's t* to τ
+  when the plan sets no t*, and the gates (plan check and runner, so every entry: Studio, agent, CLI) refuse a plan whose
+  t* (set or default) differs from a PSKM τ, a grid value on τ included. Studio's confirmation shows that t*, and the
+  run checks and the exported appendix compare the control arms at it. The engine also warns on a mismatch. In a comparison τ must also be at most the last time break, the furthest point the piecewise
   survival methods estimate; otherwise compare-all leaves PSKM out and says why. Studio's τ field shows and checks this
   limit, and compare-all runs no grid on τ (one comparison, one time point).
 

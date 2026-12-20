@@ -238,6 +238,9 @@ def estimand_endpoint_issues(plan: dict, endpoint: str, dataset: dict | None = N
         last = float(dataset["endpoint"]["time_breaks"][-1])
         if not 0 < float(est["t_star"]) <= last:
             errors.append(f"estimand.t_star = {est['t_star']} must lie in (0, {last:g}], the last time break of the dataset")
+    if endpoint == "survival" and dataset is not None:
+        from ..survival import pskm_t_star_issues     # local: survival imports this module
+        errors += pskm_t_star_issues(plan, dataset)
     return errors
 
 

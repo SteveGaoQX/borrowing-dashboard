@@ -45,6 +45,35 @@ def pskm_tau_limit(ds: dict) -> float | None:
         return None
 
 
+def pskm_t_star_issues(plan: dict, ds: dict) -> list[str]:
+    """PSKM compares at its tau; every other survival method reports RMST and survival at the plan's t* (set, or the
+    default). A plan whose PSKM tau (a configuration's or a grid value) differs from that t* would set rows at different
+    time points side by side, so the gates refuse it; drafting sets t* = tau (align_pskm_t_star)."""
+    try:
+        ts = t_star_of(ds, plan.get("estimand"))
+    except (KeyError, TypeError, ValueError, IndexError):
+        return []
+    taus = []
+    for c in plan.get("configurations", []):
+        if c.get("method_id") == "PSKM" and (c.get("params") or {}).get("tau") is not None:
+            taus.append((c["config_id"], c["params"]["tau"]))
+            for s in plan.get("sensitivity", []):
+                if s.get("base_config_id") == c["config_id"] and s.get("param") == "tau":
+                    taus += [(f"{c['config_id']} (grid)", v) for v in s.get("values", [])]
+    bad = [(cid, t) for cid, t in taus if isinstance(t, (int, float)) and abs(float(t) - ts) > 1e-9 * max(1.0, ts)]
+    return [f"{cid}: PSKM tau = {t:g} differs from the plan's t* = {ts:g} ({'estimand.t_star' if (plan.get('estimand') or {}).get('t_star') is not None else 'default'}); "
+            f"set estimand.t_star = {t:g} so that every method is compared at the same time point" for cid, t in bad]
+
+
+def align_pskm_t_star(plan: dict) -> dict:
+    """Draft step: when the plan sets no t* and its PSKM configurations share one tau, t* becomes that tau."""
+    est = plan.setdefault("estimand", {})
+    taus = {(c.get("params") or {}).get("tau") for c in plan.get("configurations", []) if c.get("method_id") == "PSKM"} - {None}
+    if est.get("t_star") is None and len(taus) == 1:
+        est["t_star"] = float(next(iter(taus)))
+    return plan
+
+
 def t_star_of(ds: dict, estimand: dict | None) -> float:
     ts = (estimand or {}).get("t_star")
     return float(ts) if ts is not None else default_t_star(ds)[0]
@@ -207,8 +236,14 @@ def pskm_data_issues(ds: dict) -> list[str]:
     external study as participant records (its propensity score needs each patient's covariates)."""
     out = []
     pl = ds.get("participant_level") or {}
-    if not (pl.get("columns") or {}).get("covariates"):
+    cols = pl.get("columns") or {}
+    if not cols.get("covariates"):
         out.append("PSKM needs covariates in the participant-level records (the propensity score is fitted on them)")
+    mapped = {cols.get(k) for k in ("id", "source", "arm", "study", "time", "event")} - {None}
+    clash = [c for c in cols.get("covariates") or [] if c in mapped]
+    if clash:
+        out.append("PSKM: covariate " + ", ".join(clash) + " is also a record column (time, event, arm, source, study or id); "
+                   "the propensity score must not be fitted on the outcome or the design columns")
     hist = ds.get("historical") or []
     if not hist:
         out.append("PSKM needs at least one external control study")

@@ -100,6 +100,39 @@ def test_compare_all_puts_every_method_at_PSKM_tau():
     assert PlanningToolbox(ds, REG, dataset_dir=DATASETS).validate_plan(plan)["problems"] == []
 
 
+def test_every_entry_compares_PSKM_at_the_plan_t_star(tmp_path):
+    """tau and t* must agree: drafting sets t* = tau; a plan given to the runner with another t* (set or default), or a
+    tau grid, is refused before anything runs."""
+    ds = _ds()
+    with pytest.raises(ExecutionRefused, match=r"PSKM tau = 12 differs from the plan's t\* = 27.6378 \(default\)"):
+        run_plan(_plan(ds, {"total_borrow": 64, "tau": 12}), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    with pytest.raises(ExecutionRefused, match=r"differs from the plan's t\* = 18 \(estimand.t_star\)"):
+        run_plan(_plan(ds, {"total_borrow": 64, "tau": 12}, t_star=18), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    grid = dict(_plan(ds, {"total_borrow": 64, "tau": 12}, t_star=12), sensitivity=[{"base_config_id": "pskm", "param": "tau", "values": [6]}])
+    with pytest.raises(ExecutionRefused, match=r"pskm \(grid\): PSKM tau = 6"):
+        run_plan(grid, ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    from dynborrow.agent.tools import PlanningToolbox
+    v = PlanningToolbox(ds, REG, dataset_dir=DATASETS).validate_plan(_plan(ds, {"total_borrow": 64, "tau": 12}))
+    assert v["ok"], v["problems"]
+    assert v["normalised_plan"]["estimand"]["t_star"] == 12.0                    # the draft is aligned
+
+
+def test_covariates_cannot_be_record_columns():
+    ds = _ds(); ds["participant_level"]["columns"]["covariates"] = ["age_std", "time"]
+    row = next(r for r in REG.compatibility(ds) if r["method_id"] == "PSKM")
+    assert not row["compatible"] and any("covariate time is also a record column" in x for x in row["reasons"])
+
+
+def test_outcome_check_and_confirmation_follow_the_plan():
+    ds = _ds()
+    default, at12 = S.outcome_check(ds), S.outcome_check(ds, t_star=12)
+    assert "RMST up to 27.6" in default["tiles"][0]["sub"] and "RMST up to 12" in at12["tiles"][0]["sub"]
+    assert default["headline"] != at12["headline"]
+    w = S.ps_fit_words(["NO_BORROW", "PSKM", "PS_SAM"])
+    assert "PSKM: trial membership (both current arms vs the external controls)" in w and "PS-SAM: current controls vs external controls" in w
+    assert S.ps_fit_words(["NO_BORROW", "SAM"]) is None
+
+
 def test_tau_hint_never_shows_a_value_above_the_follow_up():
     for x in (27.6378, 123.45678, 0.000012345, 5.0, 99999.99):
         assert float(S.floor_text(x)) <= x and float(S.floor_text(x)) > 0
@@ -141,8 +174,10 @@ def test_studio_lists_PSKM_with_an_empty_required_tau_field():
 
 def test_gate_refuses_PSKM_without_what_it_needs(tmp_path):
     ds = _ds()
-    with pytest.raises(ExecutionRefused, match="beyond the follow-up"):
+    with pytest.raises(ExecutionRefused, match="tau = 40"):
         run_plan(_plan(ds, {"total_borrow": 64, "tau": 40}), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    assert any("beyond the follow-up" in x for x in __import__("dynborrow.survival", fromlist=["x"]).survival_param_issues(
+        "PSKM", {"total_borrow": 64, "tau": 40}, ds))
     with pytest.raises(Exception, match="required property"):
         run_plan(_plan(ds, {"total_borrow": 64}), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
     no_n = copy.deepcopy(ds); del no_n["historical"][0]["n"]
@@ -155,7 +190,7 @@ def test_round_trip_and_verdict(sides, tmp_path):
     ds = _ds()
     rules = [{"name": "rmst_superiority", "quantity": "rmst_difference", "direction": "greater", "threshold": 0.0, "probability": 0.975},
              {"name": "hazard_reduction", "quantity": "log_hr", "direction": "less", "threshold": 0.0}]
-    rec = run_plan(_plan(ds, {"total_borrow": 64, "tau": 12, "test_sides": sides}, rules), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    rec = run_plan(_plan(ds, {"total_borrow": 64, "tau": 12, "test_sides": sides}, rules, t_star=12), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
     by = {r["config_id"]: r for r in rec.results}
     assert all(r["status"] == "ok" for r in rec.results), [r.get("error") for r in rec.results]
     r = by["pskm"]

@@ -38,6 +38,7 @@ import pandas as pd
 from .compare import anchor_positions
 from .engine.runner import expand_configurations
 from .plans import example_plan
+from .survival import align_pskm_t_star
 from .register import MethodRegister
 from .schemas import participant_level_path, read_participant_level
 
@@ -396,9 +397,7 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
                             f"({last:g}), the furthest time point the other survival methods estimate; set tau at most {last:g} "
                             f"to compare them at the same time point"})
             questions = [q for q in questions if not q.startswith("PSKM:")]
-    taus = {c["params"].get("tau") for c in plan["configurations"] if c["method_id"] == "PSKM" and c["params"].get("tau") is not None}
-    if endpoint == "survival" and len(taus) == 1 and plan["estimand"].get("t_star") is None:
-        plan["estimand"]["t_star"] = float(next(iter(taus)))
+    if endpoint == "survival" and plan["estimand"].get("t_star") is None and align_pskm_t_star(plan)["estimand"].get("t_star") is not None:
         questions.append(f"t* = {plan['estimand']['t_star']:g}: the time point you set for PSKM (tau), used for every method's "
                          f"RMST and survival so that the rows compare the same quantity.")
     if grids:

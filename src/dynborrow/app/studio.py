@@ -599,7 +599,16 @@ def server(input, output, session):
         RUN["readout"] = S.readout(rows, RUN["verdicts"], s.plan, REGISTER)
         RUN["summary"] = S.summary_lines(rows, RUN["verdicts"], s.plan, s.record.results, REGISTER)
         with reactive.isolate():
-            ck = check() or {}
+            ck = dict(check() or {})
+            d = ds()
+        # the outcome check at the confirmed plan's t* (PSKM's tau, or the analyst's), not the dataset's default
+        ts = (s.plan.get("estimand") or {}).get("t_star")
+        if d and d["endpoint"]["type"] == "survival" and ts is not None:
+            try:
+                ck["outcome"] = S.outcome_check(d, t_star=float(ts))
+            except Exception:  # noqa: BLE001 - keep the data page's check
+                pass
+        RUN["check"] = ck
         RUN["checks"] = SR.run_checks(ck.get("cov"), ck.get("outcome"), rows, s.record.results, REGISTER)
         RUN["outcome"] = SR.rule_outcome(RUN.get("primary"), RUN["verdicts"], RUN["checks"]["failed"])
         RUN["cards"] = SR.scorecard(rows, RUN["verdicts"], RUN.get("primary"), RUN["checks"]["failed"], s.plan, REGISTER)
@@ -1120,8 +1129,9 @@ def server(input, output, session):
                      + (" (PSKM's tau)" if any(c["method_id"] == "PSKM" for c in plan["configurations"]) else "")
                      if ep["type"] == "survival" else "")),
                  ("Covariates", ({"adjust": "adjusted methods only", "ignore": "unadjusted methods only", "both": "adjusted and unadjusted methods"}.get(mode(), "")
-                                 + (f"; propensity score on {', '.join(question()['covariates'])} (main effects), fitted on the control arms"
-                                    if question() and mode() != "ignore" else "")) if question() else "none recorded in the data"),
+                                 + (f"; propensity score on {', '.join(question()['covariates'])} (main effects), fitted by "
+                                    + S.ps_fit_words(c["method_id"] for c in plan["configurations"])
+                                    if question() and mode() != "ignore" and S.ps_fit_words(c["method_id"] for c in plan["configurations"]) else "")) if question() else "none recorded in the data"),
                  ("Decision", f"Bayesian: P(benefit) > {prob:g}. Frequentist: one-sided p < {alpha():g}."),
                  ("Primary", SR.primary_label(prim_cfg["method_id"], prim_cfg.get("params"), REGISTER)
                   + "; every other method is a sensitivity analysis")]
@@ -1267,7 +1277,7 @@ def server(input, output, session):
     def appendix_bytes() -> bytes:
         from .studio_report import method_appendix
         rec = RUN["record"]
-        return method_appendix(dataset=ds(), label=ds_label(), check=check(), plan=RUN["plan"], rule=RUN.get("rule"),
+        return method_appendix(dataset=ds(), label=ds_label(), check=RUN.get("check") or check(), plan=RUN["plan"], rule=RUN.get("rule"),
                                outcome=RUN.get("outcome"), checks=(RUN.get("checks") or {}).get("checks", []), cards=RUN.get("cards") or [],
                                results=rec.results, decisions=SR.load_decisions(STUDIO_RUNS / rec.run_id), run_id=rec.run_id,
                                register=REGISTER, parameter_rows=_parameter_rows())

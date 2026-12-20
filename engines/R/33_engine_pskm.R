@@ -29,6 +29,10 @@ pskm_frame <- function(dataset) {
   agg <- vapply(hist, function(h) !identical(h$format, "participant_level"), logical(1))
   if (any(agg)) stop(sprintf("PSKM needs every external study as participant-level records with covariates; study %s has interval summaries only",
                              paste(vapply(hist[agg], function(h) as.character(h$study_id), ""), collapse = ", ")), call. = FALSE)
+  mapped <- unlist(cols[intersect(c("id", "source", "arm", "study", "time", "event"), names(cols))])
+  clash <- intersect(labels, mapped)
+  if (length(clash)) stop(sprintf("PSKM: covariate %s is also a record column (time, event, arm, source, study or id); the propensity score must not be fitted on the outcome or the design columns",
+                                  paste(clash, collapse = ", ")), call. = FALSE)
   df <- read_participant_level(dataset)
   need <- c(cols$source, cols$arm, cols$time, cols$event, labels)
   miss <- setdiff(need, names(df))
@@ -141,14 +145,30 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
   pskm_check_strata(ps_obj$data, K)
   # psrwe measures the overlap only in strata with at least 10 retained external controls; with none, A has nowhere to go
   # (psrwe divides by a zero sum of overlaps)
-  sm <- summary(ps_obj)$Summary[seq_len(K), ]
-  if (A > 0 && all(sm$Distance == 0)) {
-    if (all(sm$N_RWD < 10))
-      stop("PSKM: no stratum has at least 10 retained external controls, the minimum psrwe needs to measure the overlap, so the external controls cannot be borrowed. Use fewer strata, or total_borrow = 0", call. = FALSE)
-    stop("PSKM: the measured overlap of current and external controls is 0 in every stratum, so the external controls cannot be borrowed (their propensity scores do not overlap the current trial's). Use total_borrow = 0", call. = FALSE)
+  # with 0 or 1 external control left after trimming, psrwe cannot measure any overlap (its summary fits a density to
+  # the retained external controls and fails): nothing can be borrowed, so A = 0 runs without borrowing and A > 0 stops
+  pdat <- ps_obj$data; pst <- as.integer(pdat[["_strata_"]])
+  n_kept <- sum(pdat[["_grp_"]] == 0 & !is.na(pst))
+  few <- n_kept < 2
+  if (few && A > 0)
+    stop(sprintf("PSKM: after trimming to the current trial's propensity-score range, %d external control%s left, so nothing can be borrowed. Use total_borrow = 0",
+                 n_kept, if (n_kept == 1) " is" else "s are"), call. = FALSE)
+  if (!few) {
+    sm <- summary(ps_obj)$Summary[seq_len(K), ]
+    if (A > 0 && all(sm$Distance == 0)) {
+      if (all(sm$N_RWD < 10))
+        stop("PSKM: no stratum has at least 10 retained external controls, the minimum psrwe needs to measure the overlap, so the external controls cannot be borrowed. Use fewer strata, or total_borrow = 0", call. = FALSE)
+      stop("PSKM: the measured overlap of current and external controls is 0 in every stratum, so the external controls cannot be borrowed (their propensity scores do not overlap the current trial's). Use total_borrow = 0", call. = FALSE)
+    }
+    bor <- if (A > 0) psrwe::psrwe_borrow(ps_obj, total_borrow = A, method = "distance") else
+      suppressWarnings(psrwe::psrwe_borrow(ps_obj, total_borrow = 0, method = "distance"))
+  } else {
+    cnt <- function(m) tabulate(pst[m & !is.na(pst)], K)
+    bor <- list(data = pdat, Borrow = data.frame(Stratum = seq_len(K), N_RWD = cnt(pdat[["_grp_"]] == 0),
+                                                 N_Cur_CTL = cnt(pdat[["_grp_"]] == 1 & pdat[["_arm_"]] == 0),
+                                                 N_Cur_TRT = cnt(pdat[["_grp_"]] == 1 & pdat[["_arm_"]] == 1),
+                                                 Distance = 0, Proportion = 0, N_Borrow = 0, Alpha = 0))
   }
-  bor <- if (A > 0) psrwe::psrwe_borrow(ps_obj, total_borrow = A, method = "distance") else
-    suppressWarnings(psrwe::psrwe_borrow(ps_obj, total_borrow = 0, method = "distance"))
   tb <- bor$Borrow
   if (A == 0) {                                                      # nothing borrowed, whatever the overlaps
     tb$N_Borrow <- 0; tb$Alpha <- 0
@@ -227,9 +247,16 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
                                           StdErr = if (is.null(b)) e$stratum_se[, a] else NA_real_)
   fit_like <- list(Borrow = tb, Control = list(Stratum_Estimate = ses("rc")), Treatment = list(Stratum_Estimate = ses("rt")),
                    Effect = list(Stratum_Estimate = ses("rt", "rc")))
-  diag <- pscl_diagnostics(ps_obj, fit_like, af$labels, A, "distance", level)
-  diag$table$stratification <- sprintf("%d strata at quantiles of the PS of all current participants (psrwe stra_ctl_only = FALSE, as in Chen et al. 2024); trim_ab = both", K)
-  diag$table$stratum_quantity <- sprintf("control / treatment / effect columns of the strata table: RMST up to tau = %g (control, treated, difference)", tau)
+  if (few) {
+    n_ext <- sum(pdat[["_grp_"]] == 0)
+    diag <- list(table = list(note = sprintf("%d of %d external controls inside the current trial's propensity-score range: no overlap can be measured and nothing is borrowed", n_kept, n_ext),
+                              trimming = list(n_external = n_ext, n_trimmed = n_ext - n_kept, n_retained = n_kept)), flags = character())
+    warns <- c(warns, sprintf("only %d external control%s left after trimming to the current trial's propensity-score range: run without borrowing (total_borrow = 0)", n_kept, if (n_kept == 1) " is" else "s are"))
+  } else {
+    diag <- pscl_diagnostics(ps_obj, fit_like, af$labels, A, "distance", level)
+    diag$table$stratification <- sprintf("%d strata at quantiles of the PS of all current participants (psrwe stra_ctl_only = FALSE, as in Chen et al. 2024); trim_ab = both", K)
+    diag$table$stratum_quantity <- sprintf("control / treatment / effect columns of the strata table: RMST up to tau = %g (control, treated, difference)", tau)
+  }
   warns <- c(warns, grep("SE is 0", diag$flags, invert = TRUE, value = TRUE))
   realised <- sum(tb$N_Borrow)
   list(estimates = est,

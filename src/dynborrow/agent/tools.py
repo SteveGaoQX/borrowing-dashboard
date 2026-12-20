@@ -16,7 +16,7 @@ from ..register import MethodRegister, ParamError, UnknownMethod
 from ..screening import assess_covariates, uses_covariates
 from ..schemas import SchemaError, check_dataset, estimand_endpoint_issues, plan_semantic_issues, schema_errors, dataset_semantic_issues
 
-PROMPT_VERSION = "planning-v0.17"  # 0.17: new survival method PSKM (tau required with no default, total_borrow example, test_sides); 0.16: continuous RMAP beta_prior.mean required, no default (historical_mean or a number; ask when not given), sd default unit_information; 0.15: PS-SAM delta required on a continuous endpoint, continuous vague component SAMprior's unit-information (PS_SAM 1.2); 0.14: RMAP binary tau_prior default 1 (was 0.5) and n_components default 4 (was 3); 0.13: continuous COMMENSURATE default engine psborrow2 (covariates, estimated sd), quadrature / rstan references; 0.12: continuous EB_PP scope; 0.11 (2026-11-18): the agent edits a code-recommended starting draft; 0.10: new tool assess_covariates; 0.9: same prompt file, now run through the LangGraph harness and a subscription CLI
+PROMPT_VERSION = "planning-v0.17"  # 0.17: new survival method PSKM (tau required with no default and equal to t_star, total_borrow example, test_sides); 0.16: continuous RMAP beta_prior.mean required, no default (historical_mean or a number; ask when not given), sd default unit_information; 0.15: PS-SAM delta required on a continuous endpoint, continuous vague component SAMprior's unit-information (PS_SAM 1.2); 0.14: RMAP binary tau_prior default 1 (was 0.5) and n_components default 4 (was 3); 0.13: continuous COMMENSURATE default engine psborrow2 (covariates, estimated sd), quadrature / rstan references; 0.12: continuous EB_PP scope; 0.11 (2026-11-18): the agent edits a code-recommended starting draft; 0.10: new tool assess_covariates; 0.9: same prompt file, now run through the LangGraph harness and a subscription CLI
 
 
 def round_outcome(x: Any) -> Any:
@@ -207,6 +207,8 @@ class PlanningToolbox:
             est.setdefault("quantities", ["rmst_control", "rmst_treatment", "rmst_difference", "survival_control", "survival_treatment"])
             est.setdefault("treatment_prior", dict(SURVIVAL_VAGUE_PRIOR))
             est.setdefault("control_vague_prior", dict(SURVIVAL_VAGUE_PRIOR))
+            from ..survival import align_pskm_t_star   # PSKM's tau is every method's t* unless the plan sets t*
+            align_pskm_t_star(plan)
         elif self.dataset["endpoint"]["type"] == "continuous":
             # same convention as plans.example_plan: flat normal priors N(0, (100 sigma_ref)^2), sigma_ref = current-control sd
             flat = {"dist": "normal", "mean": 0, "sd": float(f"{100 * float(self.dataset['current']['control']['sd']):.6g}")}

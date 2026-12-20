@@ -142,6 +142,15 @@ test_that("edge cases: tau before the first event, too few external controls, mi
   st0 <- r0$borrowing$ps_diagnostics$strata                             # defined per-stratum diagnostics, all zero
   expect_true(length(st0) > 0)
   for (k in st0) { expect_equal(k$n_borrow, 0); expect_equal(k$lambda, 0); expect_true(is.finite(k$proportion)) }
+  far <- pskm_modified(edit_records = function(df) {                         # all but one external control outside the PS range
+    h <- which(df$source == "historical"); df$age_std[h[-1]] <- 40; df })
+  expect_match(run_configuration(pskm_env(A = 10, n_strata = 1), far)$error, "1 external control is left")
+  rf <- run_configuration(pskm_env(A = 0, n_strata = 1), far)
+  expect_equal(rf$status, "ok"); expect_equal(rf$borrowing$weight$value, 0)
+  expect_true(any(grepl("run without borrowing", rf$warnings)))
+  expect_equal(rf$borrowing$ps_diagnostics$trimming$n_retained, 1)
+  clash <- pskm_modified(edit_dataset = function(ds) { ds$participant_level$columns$covariates <- list("age_std", "time"); ds })
+  expect_match(run_configuration(pskm_env(), clash)$error, "covariate time is also a record column")
   no_n <- pskm_modified(edit_dataset = function(ds) { ds$historical[[1]]$n <- NULL; ds })
   expect_match(run_configuration(pskm_env(), no_n)$error, "has no n")
   d <- data.frame(`_strata_` = factor(c(1, 1, 1, 1, 2, 2, 2)), `_grp_` = 1, `_arm_` = c(0, 0, 1, 1, 0, 1, 1), check.names = FALSE)
