@@ -19,7 +19,12 @@
 ##   source("codebase/methods/B10_srec/eq4_se/srec_eq4.R")
 ##   fit <- srec_eq4(data_rt = list(X = cbind(1, X_rt), A = A_rt, Y = Y_rt),
 ##                   data_ec = list(list(X = cbind(1, X_ec), A = 0, Y = Y_ec)), method = "glm")
-##   fit$est$ACW.final; fit$sd$ACW.final     # same return value as srEC()
+##   fit$est$ACW.final; fit$sd$ACW.final     # srEC()'s return value, plus `borrowed` and `n_borrowed`
+##
+## When the lasso keeps no external control, srEC() returns only ACW.lasso (= the trial-only AIPW) and no ACW.final.
+## srec_eq4() then sets ACW.final (estimate and SE) to the trial-only AIPW, and marks the fit with borrowed = FALSE.
+## In that branch srEC() also returns an empty full-borrowing ACW estimate (it reads a list element that does not
+## exist); srec_eq4() leaves that as it is.
 
 srec_eq4_dir <- local({
   arg <- grep("^--file=", commandArgs(), value = TRUE)
@@ -63,10 +68,24 @@ srec_eq4_build <- function(pkg_src = NULL) {
   f
 }
 
+## Complete one srEC() return value: ACW.final = trial-only AIPW when no external control was kept; borrowed flag.
+srec_eq4_finish <- function(p) {
+  if (is.null(p$subset.idx)) stop("srEC() returned no subset.idx (srec_eq4() needs selective = TRUE)")
+  p$n_borrowed <- length(p$subset.idx)
+  p$borrowed <- p$n_borrowed > 0L
+  if (!p$borrowed) {
+    p$est$ACW.final <- p$est$AIPW
+    p$sd$ACW.final <- p$sd$AIPW
+  }
+  if (is.null(p$est$ACW.final) || is.null(p$sd$ACW.final)) stop("srEC() kept external controls but returned no ACW.final")
+  p
+}
+
 srec_eq4 <- local({
   fun <- NULL
   function(data_rt, data_ec, method = "glm", ...) {
+    if ("selective" %in% names(list(...))) stop("srec_eq4() always fits the selective estimator; do not pass 'selective'")
     if (is.null(fun)) fun <<- srec_eq4_build()
-    fun(data_rt = data_rt, data_ec = data_ec, method = method, ...)
+    srec_eq4_finish(fun(data_rt = data_rt, data_ec = data_ec, method = method, ...))
   }
 })
