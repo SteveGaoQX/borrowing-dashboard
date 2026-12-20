@@ -94,7 +94,7 @@
     "survival": "validated (check): runs/4 reproduces Figures 1 and 2 of Gao et al. (ICML 2025) with the authors' srEC_Surv (SelectiveIntegrative 2.0), Settings One-Three, 500 replicates (Figure 2 with a B = 50 bootstrap SE; Cannon jobs 61192538, 61219736): the pattern of both figures in all settings, the numbers in Settings One and Three; gaps documented (Setting Two ACW bias about 20 % smaller, so its coverage 0.18-0.36 vs 0.03-0.10; Setting One SE at N0 = 50); flagged: the T-RECS exp 26 bias is still unexplained"
   },
   "validation_summary_en": {
-    "continuous": "srEC matches the paper's formulas except for r; the selective estimate is unbiased but its SE is too small (coverage 0.76-0.81) because the code omits one term.",
+    "continuous": "srEC matches the paper's formulas except for r; the package's own SE is too small (coverage 0.76-0.81) because it omits one term; with that term restored (the paper's Eq. 4, the Studio default) coverage is 0.918-0.948.",
     "survival": "The authors' srEC_Surv reproduced the paper's Figures 1–2 (patterns in all three settings, numbers in two)."
   },
   "notes": ""

@@ -175,6 +175,8 @@ class MethodRegister:
             if m.method_id == "PSKM" and endpoint == "survival":
                 from ..survival import pskm_data_issues
                 reasons += pskm_data_issues(dataset)
+            if m.method_id == "SREC" and has_pl and not (dataset["participant_level"].get("columns") or {}).get("covariates"):
+                reasons.append("srEC needs at least one covariate in the participant-level records")
             need_k = _min_required(m.data_requirements.get("time_intervals"))
             n_k = len(dataset["endpoint"].get("time_breaks") or []) - 1
             if endpoint == "survival" and n_k < need_k:

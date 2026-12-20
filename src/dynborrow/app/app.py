@@ -1072,7 +1072,7 @@ def server(input, output, session):
                  (pill(f"{n_fail} failed", "bad") if n_fail else None), pill(f"run {res['record'].run_id}", "muted")]
         ctrl, eff = quantity_keys([r for _, r in rows], _endpoint()); cont = ctrl in ("mean_control", "rmst_control")
         cn, en = {"mean_control": ("control mean", "mean difference"), "rmst_control": ("control RMST", "RMST difference")}.get(ctrl, ("p_control", "risk difference"))
-        tbl_rows = [[f"{x:g}", fmt_estimate(r["estimates"][ctrl], cont), fmt_estimate(r["estimates"][eff], cont, signed=True),
+        tbl_rows = [[f"{x:g}", fmt_estimate(r["estimates"][ctrl], cont) if ctrl in r["estimates"] else "—", fmt_estimate(r["estimates"][eff], cont, signed=True),
                      "; ".join(f"{d['name']} {d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", []) or []) or "—",
                      (f"{(r.get('borrowing') or {}).get('weight', {}).get('value'):.3f}" if (r.get('borrowing') or {}).get('weight', {}).get('value') is not None else "—")]
                     for x, r in sorted(rows, key=lambda t: t[0])]

@@ -109,17 +109,19 @@ def results_table(results: list[dict], endpoint: str | None = None) -> pd.DataFr
         num, iv = (lambda v: round(v, 4)), (lambda s: f"[{s['interval']['lower']:.4f}, {s['interval']['upper']:.4f}]")
     else:
         num, iv = (lambda v: float(f"{v:.10g}")), (lambda s: f"[{s['interval']['lower']:.10g}, {s['interval']['upper']:.10g}]")
+    ref = next((r["estimates"][ctrl] for r in results if r["status"] == "ok" and ctrl in r["estimates"]), None)
+    ctrl_col = f"{ctrl} {int(ref['interval']['level']*100)}% {ref['interval']['type']}" if ref else f"{ctrl} interval"
     rows = []
     for r in results:
         if r["status"] != "ok":
             rows.append({"config_id": r["config_id"], "method": r["method_id"], "status": "FAILED", "error": (r.get("error") or "")[:120]})
             continue
         e = r["estimates"]; b = r.get("borrowing", {})
-        pc, rd = e[ctrl], e[eff]
+        pc, rd = e.get(ctrl), e[eff]    # a method that reports only the effect (SREC) has no control estimate
         w = b.get("weight") or {}
         ess = {x["definition"]: round(x["value"], 1) for x in b.get("prior_ess", []) if x.get("value") is not None}
         rows.append({"config_id": r["config_id"], "method": r["method_id"], "engine": r["engine"]["name"],
-                     f"{ctrl} point": num(point(pc)), f"{ctrl} {int(pc['interval']['level']*100)}% {pc['interval']['type']}": iv(pc),
+                     f"{ctrl} point": num(point(pc)) if pc else "—", ctrl_col: iv(pc) if pc else "—",
                      f"{el} point": num(point(rd)), "point type": "posterior mean" if "mean" in rd else "frequentist estimate", f"{el} interval": iv(rd),
                      f"{eb} basis": rd.get("basis", ""),
                      "weight": None if not w else round(w["value"], 4), "weight definition": w.get("definition", ""),
@@ -130,7 +132,7 @@ def results_table(results: list[dict], endpoint: str | None = None) -> pd.DataFr
 
 
 def forest_plot(results: list[dict], quantity: str = "risk_difference", title: str | None = None) -> go.Figure:
-    ok = [r for r in results if r["status"] == "ok"]
+    ok = [r for r in results if r["status"] == "ok" and quantity in r["estimates"]]   # no row for a method without this quantity
     labels = [f"{r['config_id']} ({r['method_id']})" for r in ok]
     means = [point(r["estimates"][quantity]) for r in ok]
     lo = [r["estimates"][quantity]["interval"]["lower"] for r in ok]
@@ -185,7 +187,7 @@ def forest_png_uri(results: list[dict], quantity: str, title: str, truth: float 
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    ok = [r for r in results if r["status"] == "ok"][::-1]
+    ok = [r for r in results if r["status"] == "ok" and quantity in r["estimates"]][::-1]
     labels = [f"{r['config_id']} ({r['method_id']})" for r in ok]
     means = [point(r["estimates"][quantity]) for r in ok]
     lo = [r["estimates"][quantity]["interval"]["lower"] for r in ok]
@@ -284,7 +286,7 @@ def means_fig(ds: dict) -> go.Figure:
 
 
 def forest_fig(results: list[dict], quantity: str, truth: float | None = None) -> go.Figure:
-    ok = [r for r in results if r["status"] == "ok"][::-1]
+    ok = [r for r in results if r["status"] == "ok" and quantity in r["estimates"]][::-1]
     labels = [f"{r['config_id']}  ·  {r['method_id']}" for r in ok]
     means = [point(r["estimates"][quantity]) for r in ok]
     lo = [r["estimates"][quantity]["interval"]["lower"] for r in ok]; hi = [r["estimates"][quantity]["interval"]["upper"] for r in ok]
@@ -339,7 +341,7 @@ def results_display(results: list[dict], endpoint: str | None = None) -> pd.Data
                          "PP tail": "", "anchor position": "", "site": "", "warnings": ""})
             continue
         e = r["estimates"]; b = r.get("borrowing", {}) or {}
-        pc, rd = e[ctrl], e[eff]
+        pc, rd = e.get(ctrl), e[eff]    # no control estimate: SREC reports only the effect
         w = b.get("weight") or {}
         cmp = comparison_summary(r); pos = positions.get(r["config_id"], {})
         elir = (f"{cmp['prior_ess_elir']:.1f}  (+{cmp['borrowed_ess']:.1f})" if cmp.get("prior_ess_elir") is not None and cmp.get("borrowed_ess") is not None else "—")
@@ -351,7 +353,7 @@ def results_display(results: list[dict], endpoint: str | None = None) -> pd.Data
         prov = r.get("provenance", {}) or {}
         site = (prov.get("executed_on") or "local") + (f" · job {prov.get('slurm_job_id')}" if prov.get("slurm_job_id") else "")
         rows.append({"configuration": r["config_id"], "method": r["method_id"],
-                     cn: fmt_estimate(pc, cont), en: fmt_estimate(rd, cont, signed=True),
+                     cn: fmt_estimate(pc, cont) if pc else "—", en: fmt_estimate(rd, cont, signed=True),
                      "interval": f"{int(rd['interval']['level'] * 100)}% {rd['interval']['type'].replace('_', ' ')}" + ("" if "mean" in rd else " (frequentist)"),
                      "weight": (f"{w['value']:.3f}  {w['definition'].replace('_', ' ')}" if w and w.get("value") is not None and w.get("definition") not in (None, "none") else "—"),
                      "prior ESS": ess or "—", "P(rule)": prob or "—", en_ess: elir,
@@ -434,8 +436,9 @@ def sens_fig(rows: list[tuple[float, dict]], param: str, base_value: float | Non
     fig = make_subplots(rows=1, cols=2, subplot_titles=(QUANTITY_LABELS[eff], QUANTITY_LABELS[ctrl]), horizontal_spacing=0.1)
     for col, q in ((1, eff), (2, ctrl)):
         nf = ".4f" if q in ("p_control", "risk_difference") else ".4g"
-        xs = [x for x, _ in rows]; m = [point(r["estimates"][q]) for _, r in rows]
-        lo = [r["estimates"][q]["interval"]["lower"] for _, r in rows]; hi = [r["estimates"][q]["interval"]["upper"] for _, r in rows]
+        have = [(x, r) for x, r in rows if q in r["estimates"]]   # a method without a control estimate leaves that panel empty
+        xs = [x for x, _ in have]; m = [point(r["estimates"][q]) for _, r in have]
+        lo = [r["estimates"][q]["interval"]["lower"] for _, r in have]; hi = [r["estimates"][q]["interval"]["upper"] for _, r in have]
         fig.add_trace(go.Scatter(x=xs, y=hi, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"), row=1, col=col)
         fig.add_trace(go.Scatter(x=xs, y=lo, mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(31,95,168,0.12)", showlegend=False, hoverinfo="skip"), row=1, col=col)
         fig.add_trace(go.Scatter(x=xs, y=m, mode="lines+markers", line=dict(color="#1F5FA8", width=2), marker=dict(size=8, color="#1F5FA8"), name=q.replace("_", " "),
