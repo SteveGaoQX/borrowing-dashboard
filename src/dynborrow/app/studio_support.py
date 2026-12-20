@@ -93,8 +93,6 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "exchangeable with the external data with a preset probability that the data update; otherwise it gets a "
                "weak prior of its own (by default centred on the external estimate)."},
     # not runnable in the Studio yet: only their names show, under 'Not listed here'
-    "PS_PP": {"name": "Propensity score-integrated power prior (PSPP)", "short": "PSPP",
-        "how": ""},
     "PS_COMMENSURATE": {"name": "Propensity score-weighted commensurate prior", "short": "PS-weighted commensurate",
         "how": ""},
     "PS_COMMENSURATE_MATCHED": {"name": "Propensity score-matched commensurate prior", "short": "PS-matched commensurate",

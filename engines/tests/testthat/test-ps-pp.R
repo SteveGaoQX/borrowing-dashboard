@@ -120,3 +120,14 @@ test_that("decision probabilities are shares of psrwe's draws; the run path retu
   expect_true(is.finite(out$borrowing$conflict_diagnostics$max_rhat))
   expect_length(out$borrowing$ps_diagnostics$strata, 5)
 })
+
+test_that("continuous strata with constant outcomes are refused; diagnostics are reproducible", {
+  const <- pp_modified("continuous_imbalanced", edit_records = function(x) { cc <- x$source == "current" & x$arm == "control"; x$outcome[cc] <- 1; x },
+                       edit_dataset = function(ds) { ds$current$control$mean <- 1; ds$current$control$sd <- 0; ds })
+  expect_error(pp_run(const, 40), "current controls all have the same outcome")
+  ds <- pp_dataset("continuous_imbalanced")
+  a <- pp_run(ds, 40); b <- pp_run(ds, 40)
+  expect_identical(a$estimates, b$estimates)
+  expect_identical(a$borrowing$ps_diagnostics, b$borrowing$ps_diagnostics)
+  expect_true(all(is.finite(a$borrowing$conflict_diagnostics$max_rhat)))
+})

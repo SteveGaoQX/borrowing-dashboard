@@ -37,9 +37,13 @@ engine_ps_pp_psrwe <- function(dataset, params, estimand, execution, rules = lis
   nd <- as.integer(execution$n_draws %||% 20000)
   mc <- PS_PP_MCMC
   iter <- mc$warmup + max(1000L, as.integer(ceiling(nd / mc$chains)))
-  fit <- suppressWarnings(psrwe::psrwe_powerp(bor, v_outcome = "y", outcome_type = if (cont) "continuous" else "binary",
-                                              prior_type = "fixed", seed = execution$seed, chains = mc$chains, iter = iter,
-                                              warmup = mc$warmup, control = list(adapt_delta = mc$adapt_delta), refresh = 0))
+  if (cont) ps_pp_check_continuous(bor, S)
+  stan_warn <- character()
+  fit <- withCallingHandlers(
+    psrwe::psrwe_powerp(bor, v_outcome = "y", outcome_type = if (cont) "continuous" else "binary",
+                        prior_type = "fixed", seed = execution$seed, chains = mc$chains, iter = iter,
+                        warmup = mc$warmup, control = list(adapt_delta = mc$adapt_delta), refresh = 0),
+    warning = function(w) { stan_warn <<- c(stan_warn, conditionMessage(w)); invokeRestart("muffleWarning") })
   # psrwe's draws combined with psrwe's weights: control by current controls, treatment by current treated, difference by
   # all current participants per stratum. Taken in chain order (rstan permuted = FALSE): the same draws as psrwe's
   # Overall_Samples for control and treatment, and the Monte Carlo SE of a decision probability can use the chains.
@@ -49,22 +53,26 @@ engine_ps_pp_psrwe <- function(dataset, params, estimand, execution, rules = lis
   tc <- th(fit$stan_rst$ctl_post); tt <- th(fit$stan_rst$trt_post)
   w <- function(n) n / sum(n)
   draws <- setNames(list(drop(tc %*% w(tb$N_Cur_CTL)), drop(tt %*% w(tb$N_Cur_TRT)), drop((tt - tc) %*% w(tb$N_Current))), q)
-  sm <- rbind(rstan::summary(fit$stan_rst$ctl_post, pars = "thetas")$summary, rstan::summary(fit$stan_rst$trt_post, pars = "thetas")$summary)
+  allp <- function(post) { s <- rstan::summary(post)$summary; s[rownames(s) != "lp__", , drop = FALSE] }
+  sm <- rbind(allp(fit$stan_rst$ctl_post), allp(fit$stan_rst$trt_post))
   sp <- c(rstan::get_sampler_params(fit$stan_rst$ctl_post, inc_warmup = FALSE), rstan::get_sampler_params(fit$stan_rst$trt_post, inc_warmup = FALSE))
   mcmc <- list(max_rhat = max(sm[, "Rhat"], na.rm = TRUE), min_n_eff = min(sm[, "n_eff"], na.rm = TRUE),
                divergent_transitions = sum(vapply(sp, function(m) sum(m[, "divergent__"]), 0)),
                chains = mc$chains, iter = iter, warmup = mc$warmup, draws_retained = as.integer(mc$chains * (iter - mc$warmup)),
-               note = "two Stan fits (control arm with the power prior, treated arm without borrowing); R-hat and n_eff over the stratum parameters of both")
+               note = "two Stan fits (control arm with the power prior, treated arm without borrowing); R-hat and n_eff over all their parameters (stratum means or rates, and the SDs for a continuous outcome)")
   warns <- character()
   if (mcmc$max_rhat > 1.05) warns <- c(warns, sprintf("max R-hat %.3f above 1.05: the chains have not converged", mcmc$max_rhat))
   if (mcmc$divergent_transitions > 0) warns <- c(warns, sprintf("%d divergent transitions after warmup", mcmc$divergent_transitions))
+  if (mcmc$min_n_eff < 400) warns <- c(warns, sprintf("smallest effective sample size %.0f is below 400: the chains have not mixed well enough", mcmc$min_n_eff))
+  # Stan's own sampler warnings (treedepth, effective sample size, R-hat, ...) are kept, without repeats
+  warns <- c(warns, unique(sprintf("Stan: %s", trimws(grep("^\\s*$", stan_warn, invert = TRUE, value = TRUE)))))
   est <- setNames(lapply(draws, draw_summary, level = level, basis = "mcmc"), q)
   warns <- c(warns, sprintf("psrwe weights strata differently for %s (current controls), %s (current treated) and %s (all current), so the reported %s need not equal %s - %s",
                             q[1], q[2], q[3], q[3], q[2], q[1]))
   # psrwe's own diagnostics table needs the stratum estimates as data frames (posterior mean and SD per stratum)
-  sdf <- function(part) { m <- fit[[part]]$Stratum_Estimate; data.frame(Mean = m[, "Mean"], StdErr = m[, "StdErr"]) }
-  fit_like <- list(Borrow = tb, Control = list(Stratum_Estimate = sdf("Control")), Treatment = list(Stratum_Estimate = sdf("Treatment")),
-                   Effect = list(Stratum_Estimate = sdf("Effect")))
+  sdf <- function(m) data.frame(Mean = colMeans(m), StdErr = apply(m, 2, stats::sd))
+  fit_like <- list(Borrow = tb, Control = list(Stratum_Estimate = sdf(tc)), Treatment = list(Stratum_Estimate = sdf(tt)),
+                   Effect = list(Stratum_Estimate = sdf(tt - tc)))
   diag <- pscl_diagnostics(ps_obj, fit_like, af$labels, A, "distance", level, cont)
   diag$table$stratum_quantity <- "control / treatment / effect columns of the strata table: posterior mean and SD per stratum"
   warns <- c(warns, grep("SE is 0", diag$flags, invert = TRUE, value = TRUE))
@@ -91,12 +99,35 @@ ps_pp_check_strata <- function(ps_obj, S, min_n0 = PSCL_THRESHOLDS$min_external_
   if (length(small))
     stop(sprintf("PS power prior: stratum %s has fewer than %d external controls (%s), so psrwe's sampler cannot start (a stratum below %d gets a borrowing share of 0, which its model does not allow). Use fewer strata (n_strata = %d now)",
                  paste(small, collapse = ", "), min_n0, paste(n_ex[small], collapse = ", "), min_n0, S), call. = FALSE)
-  for (arm in c(0, 1)) {
-    n <- tabulate(st[g == 1 & a == arm & !is.na(st)], S)
-    if (any(n == 0))
-      stop(sprintf("PS power prior: stratum %s has no current %s. Use fewer strata (n_strata = %d now)",
-                   paste(which(n == 0), collapse = ", "), if (arm == 0) "control" else "treated patient", S), call. = FALSE)
-  }
+  # the overlap is measured from the current and external controls of each stratum, which needs at least 2 current
+  # controls (one gives no density); a stratum also needs a current treated patient
+  n_cc <- tabulate(st[g == 1 & a == 0 & !is.na(st)], S)
+  if (any(n_cc < 2))
+    stop(sprintf("PS power prior: stratum %s has fewer than 2 current controls (%s). Use fewer strata (n_strata = %d now)",
+                 paste(which(n_cc < 2), collapse = ", "), paste(n_cc[n_cc < 2], collapse = ", "), S), call. = FALSE)
+  n_ct <- tabulate(st[g == 1 & a == 1 & !is.na(st)], S)
+  if (any(n_ct == 0))
+    stop(sprintf("PS power prior: stratum %s has no current treated patient. Use fewer strata (n_strata = %d now)",
+                 paste(which(n_ct == 0), collapse = ", "), S), call. = FALSE)
   invisible(TRUE)
 }
 
+
+# Continuous outcome: psrwe estimates each stratum's current SD (half-Cauchy prior) and uses the external SD of the
+# stratum as known. Constant outcomes give an improper posterior (current) or a zero prior scale (external), so each
+# stratum needs at least 2 different current outcomes in each arm, and different external outcomes where it borrows.
+ps_pp_check_continuous <- function(bor, S) {
+  d <- bor$data; st <- as.integer(d[["_strata_"]]); g <- d[["_grp_"]]; a <- d[["_arm_"]]; y <- d$y
+  nd <- function(m) vapply(seq_len(S), function(k) length(unique(y[m & st %in% k])), 0L)
+  for (arm in c(0, 1)) {
+    k <- which(nd(g == 1 & a == arm) < 2)
+    if (length(k))
+      stop(sprintf("PS power prior: in stratum %s the current %s all have the same outcome, so the stratum's SD cannot be estimated. Use fewer strata (n_strata = %d now)",
+                   paste(k, collapse = ", "), if (arm == 0) "controls" else "treated patients", S), call. = FALSE)
+  }
+  k <- which(nd(g == 0) < 2 & bor$Borrow$N_Borrow > 0)
+  if (length(k))
+    stop(sprintf("PS power prior: in stratum %s the external controls all have the same outcome (SD 0), which psrwe uses as a known SD. Use fewer strata (n_strata = %d now)",
+                 paste(k, collapse = ", "), S), call. = FALSE)
+  invisible(TRUE)
+}

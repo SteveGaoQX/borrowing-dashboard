@@ -54,6 +54,8 @@ def test_compare_all_prefills_A_with_the_PSCL_rule():
     c = next(c for c in plan["configurations"] if c["method_id"] == "PS_PP")
     assert c["params"]["total_borrow"] == a
     assert any(q.startswith(f"PS_PP: number of external patients' worth of information to borrow is set to {a}") for q in plan["review_questions"])
+    plan = comparison_plan(ds, REG, DATASETS, overrides={"PS_PP": {"n_strata": 3}})       # A still the example: still asked
+    assert any(q.startswith(f"PS_PP: number of external patients' worth of information to borrow is set to {a}") for q in plan["review_questions"])
     plan = comparison_plan(ds, REG, DATASETS, overrides={"PS_PP": {"total_borrow": 25}})
     assert next(c for c in plan["configurations"] if c["method_id"] == "PS_PP")["params"]["total_borrow"] == 25
 
