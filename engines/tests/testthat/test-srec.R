@@ -108,8 +108,9 @@ srec_surv_fixture <- function(shift = 0, early = FALSE, covariates = list("x1", 
   ds$historical <- list(list(study_id = "H1", arm = "control", format = "participant_level", n = n_ec))
   ds$participant_level <- list(path = "p.csv", columns = list(id = "id", source = "source", arm = "arm", time = "time", event = "event", covariates = covariates))
   attr(ds, "base_dir") <- dir
+  over <- tm > 6; tm[over] <- 6; ev[over] <- 0L      # what the engine fits: follow-up censored at the last break, 6
   list(ds = ds, rt = data.frame(Y = tm[cur], D = ev[cur], X1 = x1[cur], X2 = x2[cur], A = A[cur]),
-       ec = data.frame(Y = tm[!cur], D = ev[!cur], X1 = x1[!cur], X2 = x2[!cur]))
+       ec = data.frame(Y = tm[!cur], D = ev[!cur], X1 = x1[!cur], X2 = x2[!cur]), n_over = sum(over))
 }
 
 test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
@@ -129,6 +130,9 @@ test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
   expect_equal(res$survival$t_star, 4)
   expect_false(res$survival$log_hr$computed)
   expect_match(res$warnings, "decision rule 'hr' on log_hr not evaluated", all = FALSE)
+  expect_true(f$n_over > 0)                          # the fixture follows patients to 8, beyond the last break 6
+  expect_true(sprintf("srEC: %d record(s) followed beyond the last time break 6 were censored there", f$n_over) %in% res$warnings)
+  expect_match(res$borrowing$weight$note, "Every record, borrowed or not, is used to fit the nuisance models")
 })
 
 test_that("survival SREC refuses one covariate, a design column as covariate and external interval summaries", {

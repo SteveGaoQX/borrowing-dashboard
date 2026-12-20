@@ -87,7 +87,11 @@ srec_records <- function(dataset) {
     stop(sprintf("participant_level: %s has %d records but the aggregate view says n = %s", label, sum(mask), format(n)), call. = FALSE)
   chk(src == "current" & arm == "treatment", dataset$current$treatment$n, "current treatment")
   chk(src == "current" & arm == "control", dataset$current$control$n, "current control")
-  list(df = df, labels = labels, time = tm, event = ev)
+  # administrative censoring at the last time break, as the other survival engines (25_survival.R): the dataset's
+  # follow-up ends there; the bootstrap resamples these censored records
+  last <- tail(surv_breaks(dataset), 1); over <- tm > last
+  tm[over] <- last; ev[over] <- 0
+  list(df = df, labels = labels, time = tm, event = ev, n_admin_censored = sum(over), last_break = last)
 }
 
 # Run expr and keep its warnings (glm separation, non-convergence, rank deficiency, ...) instead of printing them.
@@ -168,7 +172,7 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
         if (length(bb$errors)) paste(unique(bb$errors), collapse = "; ") else "the fit returned no finite ACW.final")
     }
     q <- "mean_difference"
-    effect_note <- sprintf("srEC selective estimator (ACW.final): %d of %d external controls kept by the adaptive lasso", n_b, n_ext)
+    effect_note <- sprintf("srEC selective estimator (ACW.final): %d of %d external controls borrowed directly (adaptive lasso)", n_b, n_ext)
     engine_fn <- "srEC(method = 'glm') with estimate_hc's Eq. (4) term (codebase/methods/B10_srec/eq4_se)"
   } else {
     hs <- survival_t_star(dataset, estimand)
@@ -202,7 +206,7 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     if (bb$boot_ok < B) srec_warn <- sprintf("srEC bootstrap: %d of %d resamples failed and are left out of the SE (%s)", B - bb$boot_ok, B,
       if (length(bb$errors)) paste(sprintf("%s: %d", names(bb$errors), unlist(bb$errors)), collapse = "; ") else "the fit returned no estimate")
     q <- "rmst_difference"
-    effect_note <- sprintf("srEC_Surv selective estimator (aipcw_lasso): RMST difference at t* = %g, trapezoid rule on %d equal steps; %d of %d external controls kept", hs$value, ng, n_b, n_ext)
+    effect_note <- sprintf("srEC_Surv selective estimator (aipcw_lasso): RMST difference at t* = %g, trapezoid rule on %d equal steps; %d of %d external controls borrowed directly", hs$value, ng, n_b, n_ext)
     engine_fn <- "srEC_Surv + bootstrap (codebase/methods/B10_srec/boot)"
   }
   if (!is.finite(est) || !is.finite(se) || se <= 0) stop("srEC returned no finite estimate or standard error", call. = FALSE)
@@ -210,6 +214,8 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     interval = list(type = "wald_confidence", level = level, lower = est - z * se, upper = est + z * se),
     basis = "estimating_equation", note = effect_note)), q)
   warns <- c(srec_warn, srec_warning_lines(point_w, boot_w))
+  if (isTRUE(recs$n_admin_censored > 0))
+    warns <- c(warns, sprintf("srEC: %d record(s) followed beyond the last time break %g were censored there", recs$n_admin_censored, recs$last_break))
   fdec <- list()
   for (r in rules) {
     if (!identical(r$quantity, q)) { warns <- c(warns, sprintf("srEC reports only %s: decision rule '%s' on %s not evaluated", q, r$name, r$quantity)); next }
@@ -225,7 +231,8 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
   out <- list(estimates = estimates, decision_probabilities = list(), frequentist_decisions = fdec,
     borrowing = list(
       weight = list(value = n_b, definition = "selected_external_count",
-                    note = sprintf("%d of %d external controls kept by srEC's adaptive lasso (bias term set to zero); the others are not used", n_b, n_ext)),
+                    note = sprintf("%d of %d external controls borrowed directly: the adaptive lasso sets their bias term to zero, so they enter the effect estimate. Every record, borrowed or not, is used to fit the nuisance models (calibration weights, the external outcome model, the trial-membership model%s)", n_b, n_ext,
+                                   if (is_survival(dataset)) ", the Cox models for events and censoring" else "")),
       prior_description = sprintf("srEC: trial-only AIPW augmented with the external controls whose estimated bias is zero (adaptive lasso); covariates %s; glm / Cox nuisance models", paste(labels, collapse = ", ")),
       conflict_diagnostics = diag),
     warnings = warns,

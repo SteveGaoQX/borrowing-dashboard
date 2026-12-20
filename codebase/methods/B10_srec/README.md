@@ -37,6 +37,21 @@ In the Studio this is method SREC (`engines/R/34_engine_srec.R`, register entry 
 `src/dynborrow/register/methods.yaml`): the engine sources the three wrappers above and calls the installed package;
 all listed covariates enter every model, outcome learner glm, survival grid `n_grid` equal steps up to t*.
 
+What the Studio adds around the package (the package itself is called as written):
+
+- Survival follow-up beyond the dataset's last time break is censored there before the point fit and the bootstrap,
+  as in the other survival engines; the result warns how many records were censored.
+- t* is at most the shorter of the two current arms' longest follow-up and the last time break (as PSKM's tau); the
+  last grid point is t* itself; a first grid point t*/n_grid before the earliest follow-up time is refused (the
+  package's cumulative-hazard lookup fails there). The run gate checks all three against the records before any fit,
+  sensitivity values included; the engine checks them again.
+- "Borrowed directly" = the external controls whose bias term the adaptive lasso sets to zero; they enter the effect
+  estimate. Every record, borrowed or not, still enters the nuisance fits (calibration weights, the external outcome
+  model, the trial-membership model, and for survival the Cox models).
+- The package uses caret and nleqslv without listing them in its DESCRIPTION: `codebase/setup_library.R`, CI and the
+  cluster setup jobs install them first.
+- Fit warnings (glm separation, non-convergence) are shown: the point fit's one by one, the bootstrap's counted by kind.
+
 ## How to run the smoke test
 
 ```

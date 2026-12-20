@@ -85,6 +85,7 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
     mismatch = estimand_endpoint_issues(plan, endpoint, dataset)
     if mismatch:
         raise ExecutionRefused("gate: estimand does not match the dataset's endpoint: " + "; ".join(mismatch))
+    earliest: dict = {}                                      # the records' earliest follow-up time, read once
     for c in expand_configurations(plan):
         m = register.get(c["method_id"])
         if m.status != "ready":
@@ -96,25 +97,46 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
             raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id}, which has no {endpoint} engine")
         if m.method_id == "EB_PP" and endpoint == "continuous" and len(dataset.get("historical", [])) != 1:
             raise ExecutionRefused("gate: continuous EB_PP requires exactly one historical study")
+        full = register.validate_params(m.method_id, c.get("params"), endpoint)
         if m.method_id == "SREC":
-            from ..register import srec_data_issues
-            issues = srec_data_issues(dataset)
-            if endpoint == "survival" and not issues:
-                # t* within the current trial's follow-up and the last time break, as PSKM's tau (pskm_tau_limit)
-                from ..survival import pskm_tau_limit, t_star_of
-                ts, lim = t_star_of(dataset, plan.get("estimand")), pskm_tau_limit(dataset)
-                if lim is not None and ts > lim:
-                    issues = [f"srEC: t* = {ts:g} is beyond {lim:g}, the earlier of the last time break and the current "
-                              "trial's follow-up (the shorter of the two arms' longest follow-up)"]
+            issues = _srec_gate_issues(dataset, plan, full, endpoint, dataset_dir, earliest)
             if issues:
                 raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
-        full = register.validate_params(m.method_id, c.get("params"), endpoint)
         if endpoint == "survival":
             from ..survival import survival_param_issues
             issues = survival_param_issues(m.method_id, full, dataset, plan["execution"]["n_draws"])
             if issues:
                 raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
     return notes
+
+
+def _srec_gate_issues(dataset: dict, plan: dict, params: dict, endpoint: str, dataset_dir: Path | None,
+                      earliest: dict) -> list[str]:
+    """What srec_records() and engine_srec() in engines/R/34_engine_srec.R refuse, checked before any fit: the data
+    (register.srec_data_issues); for survival, t* within the current trial's follow-up and the last time break (as PSKM's
+    tau) and the first grid point t*/n_grid not before the earliest follow-up time in the records (srEC_Surv's
+    cumulative-hazard lookup fails there)."""
+    from ..register import srec_data_issues
+    issues = srec_data_issues(dataset)
+    if endpoint != "survival" or issues:
+        return issues
+    from ..survival import pskm_tau_limit, t_star_of
+    ts, lim = t_star_of(dataset, plan.get("estimand")), pskm_tau_limit(dataset)
+    if lim is not None and ts > lim:
+        return [f"srEC: t* = {ts:g} is beyond {lim:g}, the earlier of the last time break and the current "
+                "trial's follow-up (the shorter of the two arms' longest follow-up)"]
+    if "time" not in earliest:
+        from ..schemas import read_participant_level
+        path = participant_level_path(dataset, dataset_dir)
+        df = read_participant_level(path, dataset) if path is not None and path.exists() else None
+        col = dataset["participant_level"]["columns"]["time"]
+        earliest["time"] = float(df[col].min()) if df is not None and len(df) else None
+    ng, t0 = int(params.get("n_grid") or 10), earliest["time"]
+    first = ts / ng                                           # as engine_srec(): k_grid = t* * (1..n_grid) / n_grid
+    if t0 is not None and first < t0:
+        return [f"srEC: the first time-grid point t*/n_grid = {first:.4g} is before the earliest follow-up time in the "
+                f"data ({t0:.4g}); use a larger t* or a smaller n_grid"]
+    return []
 
 
 def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str, endpoint: str = "binary") -> dict:

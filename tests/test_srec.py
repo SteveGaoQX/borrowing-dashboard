@@ -104,6 +104,17 @@ def test_run_gate_keeps_t_star_within_the_current_trials_follow_up(tmp_path):
     plan = example_plan(d, status="confirmed", dataset_dir=tmp_path); plan["estimand"]["t_star"] = 18
     with pytest.raises(ExecutionRefused, match=r"srEC: t\* = 18 is beyond 15, the earlier of the last time break"):
         gate_plan(plan, d, R, dataset_dir=tmp_path)
+    # the first grid point t*/n_grid before the earliest follow-up time in the records (0.0707): what engine_srec()
+    # refuses, here before any fit, sensitivity values included
+    d = write(rows, "surv.csv")
+    plan = example_plan(d, status="confirmed", dataset_dir=tmp_path); plan["estimand"]["t_star"] = 0.5
+    srec = next(c for c in plan["configurations"] if c["method_id"] == "SREC")
+    srec["params"] = dict(srec.get("params") or {}, n_grid=5)                     # 0.1: after the earliest time
+    gate_plan(plan, d, R, dataset_dir=tmp_path)
+    plan["sensitivity"] = [{"base_config_id": srec["config_id"], "param": "n_grid", "values": [5, 10]}]
+    with pytest.raises(ExecutionRefused, match=srec["config_id"] + r"__n_grid_10: srEC: the first time-grid point "
+                       r"t\*/n_grid = 0.05 is before the earliest follow-up time in the data \(0.0707\)"):
+        gate_plan(plan, d, R, dataset_dir=tmp_path)
 
 
 def test_parameters_by_endpoint():

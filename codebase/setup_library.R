@@ -20,7 +20,10 @@ cat("library:", lib, "\nlibPaths:", paste(.libPaths(), collapse = "\n          "
 # CRAN packages wanted for smoke tests that are not in engines/renv (binary only)
 cran_wanted <- c("psBayesborrow", "BayesPPDSurv", "borrowr", "bhmbasket", "OncoBayes2", "beastt", "tipmap",
                  "BayesCTDesign", "BayesFBHborrow", "powerprior", "NAPrior", "basket", "rdborrow", "InfluenceBorrowing",
-                 "historicalborrow", "MatchIt", "loo", "posterior", "survival")
+                 "historicalborrow", "MatchIt", "loo", "posterior", "survival",
+                 # SelectiveIntegrative (below) uses caret (NAMESPACE import) and nleqslv (srEC's calibration) without
+                 # listing them in its DESCRIPTION, so its dependency install does not bring them: installed here first
+                 "caret", "nleqslv")
 # GitHub-only packages: snapshot folder -> package subfolder (relative to codebase/packages/<name>/)
 github_wanted <- list(StudyPrior = "StudyPrior/StudyPrior", EBrmap = "EBrmap", SelectiveIntegrative = "SelectiveIntegrative_Gaochenyin",
                       ElasticIntegrative = "ElasticIntegrative", npowerPrioR = "npowerPrioR",
