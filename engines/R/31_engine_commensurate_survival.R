@@ -28,6 +28,8 @@ COMMENSURATE_SURV_PSBORROW2 <- "0.0.5.1"
 # n_draws sets the draws kept, as in the prototype. adapt_delta 0.99, as for the binary and continuous psborrow2 wrapper.
 commensurate_survival_params <- function(params, execution = list()) {
   if (!identical(params$engine %||% "psborrow2", "psborrow2")) stop("COMMENSURATE_SURV has one engine, psborrow2", call. = FALSE)
+  if (!is.null(params$tau_fixed))
+    stop("COMMENSURATE_SURV 1.0 has no tau_fixed: psborrow2 estimates tau from its Gamma prior (tau_prior)", call. = FALSE)
   base <- need_normal_prior(params$baseline_prior %||% list(dist = "normal", mean = 0, sd = 10), "params.baseline_prior")
   tau <- params$tau_prior %||% list(dist = "gamma", shape = 0.001, rate = 0.001)
   if (!identical(tau$dist, "gamma") || length(tau$shape) != 1 || length(tau$rate) != 1 ||
@@ -37,9 +39,11 @@ commensurate_survival_params <- function(params, execution = list()) {
   chains <- as.integer(mc$chains %||% 4L); warmup <- as.integer(mc$warmup %||% 1000L)
   iter <- as.integer(mc$iter %||% (warmup + ceiling((execution$n_draws %||% 20000L) / chains)))
   adapt <- as.numeric(mc$adapt_delta %||% 0.99); depth <- as.integer(mc$max_treedepth %||% 12L)
-  if (any(!is.finite(c(chains, iter, warmup))) || chains < 2 || warmup < 0 || iter <= warmup || chains * (iter - warmup) < 1000)
-    stop("mcmc needs at least two chains and 1000 retained draws", call. = FALSE)
-  if (!is.finite(adapt) || adapt <= 0 || adapt >= 1 || !is.finite(depth) || depth < 1) stop("invalid mcmc adapt_delta or max_treedepth", call. = FALSE)
+  # CmdStan 2.40 limits: warmup >= 1 while adaptation is on (it always is here), 0.1 <= adapt_delta < 1
+  if (any(!is.finite(c(chains, iter, warmup))) || chains < 2 || warmup < 1 || iter <= warmup || chains * (iter - warmup) < 1000)
+    stop("mcmc needs at least two chains, at least one warmup iteration and 1000 retained draws", call. = FALSE)
+  if (!is.finite(adapt) || adapt < 0.1 || adapt >= 1 || !is.finite(depth) || depth < 1)
+    stop("mcmc adapt_delta must be in [0.1, 1) and max_treedepth at least 1", call. = FALSE)
   list(baseline_prior = base, tau_prior = list(shape = as.numeric(tau$shape), rate = as.numeric(tau$rate)),
        mcmc = list(chains = chains, iter = iter, warmup = warmup, adapt_delta = adapt, max_treedepth = depth))
 }
@@ -68,6 +72,8 @@ commensurate_survival_records <- function(r, E, breaks, label, tol = 1e-9) {
     if (R > tol * scale) { W[k] <- max(r[k], R / len[k]); x[k] <- R / W[k] }
     S <- S + W[k]
   }
+  # a group with no follow-up at all (every interval 0 events and 0 exposure) gives no records, in the same columns
+  if (!any(W > 0)) return(matrix(numeric(0), 0, 3, dimnames = list(NULL, c("time", "cens", "w"))))
   rows <- lapply(which(W > 0), function(k) {
     t <- min(breaks[k] + x[k], breaks[k + 1])
     rbind(if (r[k] > 0) c(time = t, cens = 0, w = r[k]),
@@ -89,6 +95,8 @@ engine_commensurate_survival <- function(dataset, params, estimand, execution, r
     v <- grp[[g]]
     if (length(v$r) != K || length(v$E) != K || any(!is.finite(c(v$r, v$E))) || any(v$r < 0) || any(v$r != floor(v$r)) || any(v$E < 0))
       stop(sprintf("%s: events and exposure must be %d finite nonnegative numbers (events whole)", g, K), call. = FALSE)
+    if (sum(v$E) <= 0)
+      stop(sprintf("%s has no follow-up in any interval (0 events and 0 exposure throughout); COMMENSURATE_SURV needs follow-up in the historical, current control and treatment groups", g), call. = FALSE)
   }
   if (!any(vapply(grp, function(v) v$E[K] > 0, logical(1))))
     stop(sprintf("no arm has follow-up in the last interval (%g, %g]: psborrow2 drops a cut point at or beyond the longest follow-up; leave the empty interval out of time_breaks",

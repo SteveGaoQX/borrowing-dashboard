@@ -37,7 +37,8 @@ def test_register_preserves_existing_a4_and_gates_survival():
     defaults = reg.validate_params("COMMENSURATE_SURV", {}, "survival")
     assert defaults["tau_prior"] == {"dist": "gamma", "shape": 0.001, "rate": 0.001}
     assert defaults["baseline_prior"] == {"dist": "normal", "mean": 0, "sd": 10}
-    for params in ({"engine": "rstan"}, {"engine": "quadrature"}, {"tau_fixed": 2}, {"tau_prior": {"dist": "gamma", "shape": 0, "rate": 1}}):
+    for params in ({"engine": "rstan"}, {"engine": "quadrature"}, {"tau_fixed": 2}, {"tau_prior": {"dist": "gamma", "shape": 0, "rate": 1}},
+                   {"mcmc": {"warmup": 0}}, {"mcmc": {"adapt_delta": 0.05}}):
         with pytest.raises(ParamError):
             reg.validate_params("COMMENSURATE_SURV", params, "survival")
     plan["configurations"][0]["params"] = {"mcmc": {"chains": 2, "iter": 500, "warmup": 400}}

@@ -848,8 +848,8 @@ methods:
           properties:
             chains: {type: integer, minimum: 2}
             iter: {type: integer, minimum: 2}
-            warmup: {type: integer, minimum: 0}
-            adapt_delta: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1}
+            warmup: {type: integer, minimum: 1}
+            adapt_delta: {type: number, minimum: 0.1, exclusiveMaximum: 1}
             max_treedepth: {type: integer, minimum: 1}
     engines:
       - {name: psborrow2, package: psborrow2, function: engine_commensurate_survival, site: local_if_stan, note: "psborrow2 0.0.5.1 only (its external flag is passed reversed, see engines/R/31_engine_commensurate_survival.R); CmdStan; compiled programs kept in DYNBORROW_CMDSTAN_CACHE"}
