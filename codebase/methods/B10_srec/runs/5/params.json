@@ -1,0 +1,19 @@
+{
+  "package": "SelectiveIntegrative 2.0 (codebase/packages/SelectiveIntegrative_Gaochenyin)",
+  "srEC_call": "srEC(data_rt = list(X = cbind(1, X), A, Y), data_ec = list(list(X = cbind(1, X_ec), A = 0, Y = Y_ec)), method = \"glm\"), defaults otherwise (selective = TRUE)",
+  "replications": {
+    "check_formulas.R": 40,
+    "selection_sim.R": "500 per scenario",
+    "final_se_check.R": "500 per scenario",
+    "r_post.R": "100 per scenario",
+    "paper_variants.R": "500 per scenario x 4 variants (pkg, denom, resp, both)"
+  },
+  "estimators": {
+    "AIPW": "est$AIPW",
+    "ACW": "est$ACW (full borrowing)",
+    "ACW_paper_r": "Eq. 2 with r from Remark 1 (check_formulas.R, ours)",
+    "selective": "est$ACW.final (est$ACW.lasso when no EC is kept)"
+  },
+  "coverage": "95 % Wald interval with the returned SE",
+  "run": "Harvard FASRC Cannon, R 4.5.1 (run_cannon.sh; versions.txt)"
+}

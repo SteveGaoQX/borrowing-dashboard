@@ -815,5 +815,988 @@
   ],
   "R": "R version 4.3.3 (2024-02-29)",
   "SelectiveIntegrative": "2.0",
-  "run_at": "2026-11-16 21:08:21 UTC"
+  "run_at": "2026-11-16 21:08:21 UTC",
+  "rule": "|ours - paper| <= 0.02 (reading error) + 2 MC SE, MC SE = sqrt(p (1 - p) / 500)",
+  "rule_checks": [
+    {
+      "criterion": "Fig. 2, setting 1, N0 50, AIPW: type1",
+      "ours": 0.1,
+      "paper": 0.08,
+      "tolerance": 0.0468,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 50, AIPW: coverage",
+      "ours": 0.9,
+      "paper": 0.91,
+      "tolerance": 0.0468,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 50, AIPW: power",
+      "ours": 0.658,
+      "paper": 0.64,
+      "tolerance": 0.0624,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 50, ACW: type1",
+      "ours": 0.056,
+      "paper": 0.07,
+      "tolerance": 0.0406,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 50, ACW: coverage",
+      "ours": 0.944,
+      "paper": 0.92,
+      "tolerance": 0.0406,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 50, ACW: power",
+      "ours": 0.986,
+      "paper": 1.0,
+      "tolerance": 0.0305,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 50, selective: type1",
+      "ours": 0.092,
+      "paper": 0.06,
+      "tolerance": 0.0459,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 50, selective: coverage",
+      "ours": 0.908,
+      "paper": 0.935,
+      "tolerance": 0.0459,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 50, selective: power",
+      "ours": 0.714,
+      "paper": 0.765,
+      "tolerance": 0.0604,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 100, AIPW: type1",
+      "ours": 0.078,
+      "paper": 0.05,
+      "tolerance": 0.044,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 100, AIPW: coverage",
+      "ours": 0.922,
+      "paper": 0.945,
+      "tolerance": 0.044,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 100, AIPW: power",
+      "ours": 0.828,
+      "paper": 0.86,
+      "tolerance": 0.0538,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 100, ACW: type1",
+      "ours": 0.06,
+      "paper": 0.055,
+      "tolerance": 0.0412,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 100, ACW: coverage",
+      "ours": 0.94,
+      "paper": 0.945,
+      "tolerance": 0.0412,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 100, ACW: power",
+      "ours": 0.992,
+      "paper": 1.0,
+      "tolerance": 0.028,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 100, selective: type1",
+      "ours": 0.064,
+      "paper": 0.08,
+      "tolerance": 0.0419,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 100, selective: coverage",
+      "ours": 0.936,
+      "paper": 0.915,
+      "tolerance": 0.0419,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 100, selective: power",
+      "ours": 0.86,
+      "paper": 0.9,
+      "tolerance": 0.051,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 200, AIPW: type1",
+      "ours": 0.07,
+      "paper": 0.04,
+      "tolerance": 0.0428,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 200, AIPW: coverage",
+      "ours": 0.93,
+      "paper": 0.96,
+      "tolerance": 0.0428,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 200, AIPW: power",
+      "ours": 0.91,
+      "paper": 0.975,
+      "tolerance": 0.0456,
+      "pass": false,
+      "gap": 0.0194
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 200, ACW: type1",
+      "ours": 0.086,
+      "paper": 0.03,
+      "tolerance": 0.0451,
+      "pass": false,
+      "gap": 0.0109
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 200, ACW: coverage",
+      "ours": 0.914,
+      "paper": 0.975,
+      "tolerance": 0.0451,
+      "pass": false,
+      "gap": 0.0159
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 200, ACW: power",
+      "ours": 0.99,
+      "paper": 1.0,
+      "tolerance": 0.0289,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 200, selective: type1",
+      "ours": 0.054,
+      "paper": 0.01,
+      "tolerance": 0.0402,
+      "pass": false,
+      "gap": 0.0038
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 200, selective: coverage",
+      "ours": 0.946,
+      "paper": 0.985,
+      "tolerance": 0.0402,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 200, selective: power",
+      "ours": 0.93,
+      "paper": 0.975,
+      "tolerance": 0.0428,
+      "pass": false,
+      "gap": 0.0022
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 300, AIPW: type1",
+      "ours": 0.066,
+      "paper": 0.04,
+      "tolerance": 0.0422,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 300, AIPW: coverage",
+      "ours": 0.934,
+      "paper": 0.96,
+      "tolerance": 0.0422,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 300, AIPW: power",
+      "ours": 0.976,
+      "paper": 0.96,
+      "tolerance": 0.0337,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 300, ACW: type1",
+      "ours": 0.064,
+      "paper": 0.065,
+      "tolerance": 0.0419,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 300, ACW: coverage",
+      "ours": 0.936,
+      "paper": 0.93,
+      "tolerance": 0.0419,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 300, ACW: power",
+      "ours": 0.99,
+      "paper": 1.0,
+      "tolerance": 0.0289,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 300, selective: type1",
+      "ours": 0.054,
+      "paper": 0.025,
+      "tolerance": 0.0402,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 300, selective: coverage",
+      "ours": 0.946,
+      "paper": 0.97,
+      "tolerance": 0.0402,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 300, selective: power",
+      "ours": 0.982,
+      "paper": 0.985,
+      "tolerance": 0.0319,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 400, AIPW: type1",
+      "ours": 0.064,
+      "paper": 0.05,
+      "tolerance": 0.0419,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 400, AIPW: coverage",
+      "ours": 0.936,
+      "paper": 0.955,
+      "tolerance": 0.0419,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 400, AIPW: power",
+      "ours": 0.982,
+      "paper": 0.975,
+      "tolerance": 0.0319,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 400, ACW: type1",
+      "ours": 0.064,
+      "paper": 0.045,
+      "tolerance": 0.0419,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 400, ACW: coverage",
+      "ours": 0.936,
+      "paper": 0.955,
+      "tolerance": 0.0419,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 400, ACW: power",
+      "ours": 0.994,
+      "paper": 0.99,
+      "tolerance": 0.0269,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 400, selective: type1",
+      "ours": 0.056,
+      "paper": 0.045,
+      "tolerance": 0.0406,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 400, selective: coverage",
+      "ours": 0.944,
+      "paper": 0.955,
+      "tolerance": 0.0406,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 1, N0 400, selective: power",
+      "ours": 0.99,
+      "paper": 0.985,
+      "tolerance": 0.0289,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 50, AIPW: type1",
+      "ours": 0.098,
+      "paper": 0.14,
+      "tolerance": 0.0466,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 50, AIPW: coverage",
+      "ours": 0.902,
+      "paper": 0.86,
+      "tolerance": 0.0466,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 50, AIPW: power",
+      "ours": 0.408,
+      "paper": 0.45,
+      "tolerance": 0.064,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 50, ACW: type1",
+      "ours": 0.786,
+      "paper": 0.935,
+      "tolerance": 0.0567,
+      "pass": false,
+      "gap": 0.0923
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 50, ACW: coverage",
+      "ours": 0.214,
+      "paper": 0.065,
+      "tolerance": 0.0567,
+      "pass": false,
+      "gap": 0.0923
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 50, ACW: power",
+      "ours": 0.998,
+      "paper": 1.0,
+      "tolerance": 0.024,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 50, selective: type1",
+      "ours": 0.094,
+      "paper": 0.15,
+      "tolerance": 0.0461,
+      "pass": false,
+      "gap": 0.0099
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 50, selective: coverage",
+      "ours": 0.906,
+      "paper": 0.85,
+      "tolerance": 0.0461,
+      "pass": false,
+      "gap": 0.0099
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 50, selective: power",
+      "ours": 0.42,
+      "paper": 0.415,
+      "tolerance": 0.0641,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 100, AIPW: type1",
+      "ours": 0.068,
+      "paper": 0.13,
+      "tolerance": 0.0425,
+      "pass": false,
+      "gap": 0.0195
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 100, AIPW: coverage",
+      "ours": 0.932,
+      "paper": 0.87,
+      "tolerance": 0.0425,
+      "pass": false,
+      "gap": 0.0195
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 100, AIPW: power",
+      "ours": 0.598,
+      "paper": 0.56,
+      "tolerance": 0.0639,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 100, ACW: type1",
+      "ours": 0.822,
+      "paper": 0.97,
+      "tolerance": 0.0542,
+      "pass": false,
+      "gap": 0.0938
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 100, ACW: coverage",
+      "ours": 0.178,
+      "paper": 0.03,
+      "tolerance": 0.0542,
+      "pass": false,
+      "gap": 0.0938
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 100, ACW: power",
+      "ours": 1.0,
+      "paper": 1.0,
+      "tolerance": 0.02,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 100, selective: type1",
+      "ours": 0.096,
+      "paper": 0.11,
+      "tolerance": 0.0463,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 100, selective: coverage",
+      "ours": 0.904,
+      "paper": 0.89,
+      "tolerance": 0.0463,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 100, selective: power",
+      "ours": 0.61,
+      "paper": 0.54,
+      "tolerance": 0.0636,
+      "pass": false,
+      "gap": 0.0064
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 200, AIPW: type1",
+      "ours": 0.076,
+      "paper": 0.12,
+      "tolerance": 0.0437,
+      "pass": false,
+      "gap": 0.0003
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 200, AIPW: coverage",
+      "ours": 0.924,
+      "paper": 0.88,
+      "tolerance": 0.0437,
+      "pass": false,
+      "gap": 0.0003
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 200, AIPW: power",
+      "ours": 0.804,
+      "paper": 0.8,
+      "tolerance": 0.0555,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 200, ACW: type1",
+      "ours": 0.79,
+      "paper": 0.96,
+      "tolerance": 0.0564,
+      "pass": false,
+      "gap": 0.1136
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 200, ACW: coverage",
+      "ours": 0.21,
+      "paper": 0.04,
+      "tolerance": 0.0564,
+      "pass": false,
+      "gap": 0.1136
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 200, ACW: power",
+      "ours": 1.0,
+      "paper": 1.0,
+      "tolerance": 0.02,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 200, selective: type1",
+      "ours": 0.092,
+      "paper": 0.12,
+      "tolerance": 0.0459,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 200, selective: coverage",
+      "ours": 0.908,
+      "paper": 0.88,
+      "tolerance": 0.0459,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 200, selective: power",
+      "ours": 0.798,
+      "paper": 0.74,
+      "tolerance": 0.0559,
+      "pass": false,
+      "gap": 0.0021
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 300, AIPW: type1",
+      "ours": 0.076,
+      "paper": 0.03,
+      "tolerance": 0.0437,
+      "pass": false,
+      "gap": 0.0023
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 300, AIPW: coverage",
+      "ours": 0.924,
+      "paper": 0.97,
+      "tolerance": 0.0437,
+      "pass": false,
+      "gap": 0.0023
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 300, AIPW: power",
+      "ours": 0.888,
+      "paper": 0.85,
+      "tolerance": 0.0482,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 300, ACW: type1",
+      "ours": 0.698,
+      "paper": 0.92,
+      "tolerance": 0.0611,
+      "pass": false,
+      "gap": 0.1609
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 300, ACW: coverage",
+      "ours": 0.302,
+      "paper": 0.08,
+      "tolerance": 0.0611,
+      "pass": false,
+      "gap": 0.1609
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 300, ACW: power",
+      "ours": 0.998,
+      "paper": 1.0,
+      "tolerance": 0.024,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 300, selective: type1",
+      "ours": 0.076,
+      "paper": 0.04,
+      "tolerance": 0.0437,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 300, selective: coverage",
+      "ours": 0.924,
+      "paper": 0.96,
+      "tolerance": 0.0437,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 300, selective: power",
+      "ours": 0.888,
+      "paper": 0.85,
+      "tolerance": 0.0482,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 400, AIPW: type1",
+      "ours": 0.068,
+      "paper": 0.02,
+      "tolerance": 0.0425,
+      "pass": false,
+      "gap": 0.0055
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 400, AIPW: coverage",
+      "ours": 0.932,
+      "paper": 0.98,
+      "tolerance": 0.0425,
+      "pass": false,
+      "gap": 0.0055
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 400, AIPW: power",
+      "ours": 0.932,
+      "paper": 0.955,
+      "tolerance": 0.0425,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 400, ACW: type1",
+      "ours": 0.636,
+      "paper": 0.9,
+      "tolerance": 0.063,
+      "pass": false,
+      "gap": 0.201
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 400, ACW: coverage",
+      "ours": 0.364,
+      "paper": 0.1,
+      "tolerance": 0.063,
+      "pass": false,
+      "gap": 0.201
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 400, ACW: power",
+      "ours": 1.0,
+      "paper": 1.0,
+      "tolerance": 0.02,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 400, selective: type1",
+      "ours": 0.072,
+      "paper": 0.03,
+      "tolerance": 0.0431,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 400, selective: coverage",
+      "ours": 0.928,
+      "paper": 0.97,
+      "tolerance": 0.0431,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 2, N0 400, selective: power",
+      "ours": 0.93,
+      "paper": 0.95,
+      "tolerance": 0.0428,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 50, AIPW: type1",
+      "ours": 0.078,
+      "paper": 0.09,
+      "tolerance": 0.044,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 50, AIPW: coverage",
+      "ours": 0.922,
+      "paper": 0.905,
+      "tolerance": 0.044,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 50, AIPW: power",
+      "ours": 0.712,
+      "paper": 0.62,
+      "tolerance": 0.0605,
+      "pass": false,
+      "gap": 0.0315
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 50, ACW: type1",
+      "ours": 0.328,
+      "paper": 0.295,
+      "tolerance": 0.062,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 50, ACW: coverage",
+      "ours": 0.672,
+      "paper": 0.7,
+      "tolerance": 0.062,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 50, ACW: power",
+      "ours": 1.0,
+      "paper": 1.0,
+      "tolerance": 0.02,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 50, selective: type1",
+      "ours": 0.07,
+      "paper": 0.08,
+      "tolerance": 0.0428,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 50, selective: coverage",
+      "ours": 0.93,
+      "paper": 0.92,
+      "tolerance": 0.0428,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 50, selective: power",
+      "ours": 0.736,
+      "paper": 0.715,
+      "tolerance": 0.0594,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 100, AIPW: type1",
+      "ours": 0.086,
+      "paper": 0.055,
+      "tolerance": 0.0451,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 100, AIPW: coverage",
+      "ours": 0.914,
+      "paper": 0.945,
+      "tolerance": 0.0451,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 100, AIPW: power",
+      "ours": 0.78,
+      "paper": 0.83,
+      "tolerance": 0.0571,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 100, ACW: type1",
+      "ours": 0.32,
+      "paper": 0.315,
+      "tolerance": 0.0617,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 100, ACW: coverage",
+      "ours": 0.68,
+      "paper": 0.68,
+      "tolerance": 0.0617,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 100, ACW: power",
+      "ours": 0.996,
+      "paper": 1.0,
+      "tolerance": 0.0256,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 100, selective: type1",
+      "ours": 0.084,
+      "paper": 0.125,
+      "tolerance": 0.0448,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 100, selective: coverage",
+      "ours": 0.916,
+      "paper": 0.87,
+      "tolerance": 0.0448,
+      "pass": false,
+      "gap": 0.0012
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 100, selective: power",
+      "ours": 0.808,
+      "paper": 0.86,
+      "tolerance": 0.0552,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 200, AIPW: type1",
+      "ours": 0.052,
+      "paper": 0.04,
+      "tolerance": 0.0399,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 200, AIPW: coverage",
+      "ours": 0.948,
+      "paper": 0.96,
+      "tolerance": 0.0399,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 200, AIPW: power",
+      "ours": 0.92,
+      "paper": 0.945,
+      "tolerance": 0.0443,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 200, ACW: type1",
+      "ours": 0.246,
+      "paper": 0.18,
+      "tolerance": 0.0585,
+      "pass": false,
+      "gap": 0.0075
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 200, ACW: coverage",
+      "ours": 0.754,
+      "paper": 0.815,
+      "tolerance": 0.0585,
+      "pass": false,
+      "gap": 0.0025
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 200, ACW: power",
+      "ours": 0.996,
+      "paper": 1.0,
+      "tolerance": 0.0256,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 200, selective: type1",
+      "ours": 0.074,
+      "paper": 0.05,
+      "tolerance": 0.0434,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 200, selective: coverage",
+      "ours": 0.926,
+      "paper": 0.945,
+      "tolerance": 0.0434,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 200, selective: power",
+      "ours": 0.93,
+      "paper": 0.945,
+      "tolerance": 0.0428,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 300, AIPW: type1",
+      "ours": 0.066,
+      "paper": 0.055,
+      "tolerance": 0.0422,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 300, AIPW: coverage",
+      "ours": 0.934,
+      "paper": 0.945,
+      "tolerance": 0.0422,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 300, AIPW: power",
+      "ours": 0.97,
+      "paper": 0.99,
+      "tolerance": 0.0353,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 300, ACW: type1",
+      "ours": 0.212,
+      "paper": 0.225,
+      "tolerance": 0.0566,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 300, ACW: coverage",
+      "ours": 0.788,
+      "paper": 0.77,
+      "tolerance": 0.0566,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 300, ACW: power",
+      "ours": 0.998,
+      "paper": 1.0,
+      "tolerance": 0.024,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 300, selective: type1",
+      "ours": 0.08,
+      "paper": 0.055,
+      "tolerance": 0.0443,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 300, selective: coverage",
+      "ours": 0.92,
+      "paper": 0.94,
+      "tolerance": 0.0443,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 300, selective: power",
+      "ours": 0.974,
+      "paper": 1.0,
+      "tolerance": 0.0342,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 400, AIPW: type1",
+      "ours": 0.072,
+      "paper": 0.04,
+      "tolerance": 0.0431,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 400, AIPW: coverage",
+      "ours": 0.928,
+      "paper": 0.96,
+      "tolerance": 0.0431,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 400, AIPW: power",
+      "ours": 0.982,
+      "paper": 0.98,
+      "tolerance": 0.0319,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 400, ACW: type1",
+      "ours": 0.226,
+      "paper": 0.175,
+      "tolerance": 0.0574,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 400, ACW: coverage",
+      "ours": 0.774,
+      "paper": 0.82,
+      "tolerance": 0.0574,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 400, ACW: power",
+      "ours": 1.0,
+      "paper": 1.0,
+      "tolerance": 0.02,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 400, selective: type1",
+      "ours": 0.076,
+      "paper": 0.06,
+      "tolerance": 0.0437,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 400, selective: coverage",
+      "ours": 0.924,
+      "paper": 0.94,
+      "tolerance": 0.0437,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 2, setting 3, N0 400, selective: power",
+      "ours": 0.986,
+      "paper": 0.98,
+      "tolerance": 0.0305,
+      "pass": true
+    }
+  ],
+  "n_checks": 135,
+  "n_passed": 104,
+  "verdict": "partly reproduced",
+  "pass": false
 }

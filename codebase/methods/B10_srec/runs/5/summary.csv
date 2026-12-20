@@ -1,0 +1,4 @@
+scenario,reps,bias_aipw,mcse_bias_aipw,emp_sd_aipw,coverage_aipw,mean_se_aipw,bias_acw,mcse_bias_acw,emp_sd_acw,coverage_acw,mean_se_acw,bias_final,mcse_bias_final,emp_sd_final,coverage_final,mean_se_final,bias_acw_paper_r,mcse_bias_acw_paper_r,emp_sd_acw_paper_r,kept_mean,kept_good_share,kept_bad_share,r_code_median,r_paper_median
+none,500,0.011,0.0059,0.1324,0.93,0.1224,-0.0005,0.0042,0.0933,0.938,0.0874,0.0108,0.0059,0.1322,0.756,0.0826,0.0002,0.0042,0.0935,4.8,0.016,,0.986,0.928
+bias2,500,0.0023,0.0052,0.1156,0.958,0.1215,-0.4342,0.0045,0.1004,0.012,0.0965,0.0025,0.0052,0.1155,0.806,0.079,-0.3208,0.0043,0.0966,7.7,0.033,0.007,1.011,0.427
+bias05,500,-0.0057,0.0058,0.1289,0.944,0.1224,-0.1146,0.0041,0.0917,0.722,0.0882,-0.0058,0.0058,0.1293,0.768,0.0806,-0.109,0.0041,0.091,5.2,0.018,0.017,0.993,0.855

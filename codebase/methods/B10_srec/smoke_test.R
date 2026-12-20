@@ -5,9 +5,10 @@ source(file.path(dirname(normalizePath(sub("^--file=", "", grep("^--file=", comm
 #
 # Chosen code: SelectiveIntegrative 2.0 from github.com/Gaochenyin/SelectiveIntegrative (the repository the survival paper
 # cites). It is already installed on this Mac (system library, installed 2025-07-21 with remotes from GitHub, RemoteSha
-# c126485dda959982198b3deb93487e1a0a24350f) and a copy of its source tree is in ./code (see code/SOURCE.md). Exports srEC()
+# c126485dda959982198b3deb93487e1a0a24350f); its source is snapshotted in codebase/packages/SelectiveIntegrative_Gaochenyin
+# (see SOURCE.md there; the ./code copy from StatsBench was removed 2026-12-02, same R code). Exports srEC()
 # (continuous) and srEC_Surv() (survival, RMST). Pure R, no compilation.
-# Step 0 checks that the installed functions are the same code as ./code (deparsed bodies compared).
+# Step 0 checks that the installed functions are the same code as the snapshot (deparsed bodies compared).
 # Step 1: srEC() on a continuous example. Step 2: srEC_Surv() on a survival example.
 # Step 3 (second implementation, continuous): IntegrativeStats/SelectiveIntegrative 0.5 from codebase/packages, loaded with
 #   pkgload::load_all() in a separate R process (same package name as 2.0, so it cannot share the session). Needs nleqslv.
@@ -21,10 +22,10 @@ source(file.path(dirname(normalizePath(sub("^--file=", "", grep("^--file=", comm
 row_id <- "B10"; chosen <- "SelectiveIntegrative 2.0 (Gaochenyin/SelectiveIntegrative)"; pkg <- "SelectiveIntegrative"
 res <- tryCatch({
   suppressPackageStartupMessages({ library(SelectiveIntegrative); library(survival); library(glmnet); library(caret) })
-  code_dir <- file.path(SMOKE_DIR, "code", "Gaochenyin_SelectiveIntegrative-main")
   root <- SMOKE_ROOT
+  code_dir <- file.path(root, "codebase", "packages", "SelectiveIntegrative_Gaochenyin")
 
-  ## ---- step 0: installed 2.0 == bundled source? --------------------------------------------------
+  ## ---- step 0: installed 2.0 == snapshot source? -------------------------------------------------
   src_env <- new.env()
   for (f in list.files(file.path(code_dir, "R"), full.names = TRUE)) sys.source(f, envir = src_env, keep.source = FALSE)
   ns <- asNamespace("SelectiveIntegrative")
@@ -109,7 +110,7 @@ res <- tryCatch({
   if (is.null(frt$error)) frt$RD_true_mc <- mean(pb(Xmc, 1, 0) - pb(Xmc, 0, 0))
   stopifnot(all(same), length(fns) >= 2L, all(is.finite(est)), is.finite(rmst(outS$aipcw_lasso)))
   list(status = "ok",
-       summary = sprintf("installed 2.0 == bundled source (%d functions). srEC cont: AIPW %.3f (sd %.3f), final %.3f (sd %.3f), %d/%d ECs kept (%.0f%% of kept are biased; truth ATE 1). srEC_Surv RMST(4): RCT-only %.3f, ACW %.3f, selective %.3f, %d ECs kept (truth %.3f). v0.5 final %s (max |diff| vs 2.0 %s, same selected set %s). intFRT RD no-borrow %s, CSB %s",
+       summary = sprintf("installed 2.0 == snapshot source (%d functions). srEC cont: AIPW %.3f (sd %.3f), final %.3f (sd %.3f), %d/%d ECs kept (%.0f%% of kept are biased; truth ATE 1). srEC_Surv RMST(4): RCT-only %.3f, ACW %.3f, selective %.3f, %d ECs kept (truth %.3f). v0.5 final %s (max |diff| vs 2.0 %s, same selected set %s). intFRT RD no-borrow %s, CSB %s",
                          length(fns), est[["AIPW"]], sdv[["AIPW"]], est[["ACW.final"]], sdv[["ACW.final"]],
                          length(sel), n_ec, 100 * mean(bad[sel]),
                          rmst(outS$aipcw.RCT), rmst(outS$aipcw), rmst(outS$aipcw_lasso), length(selS), rmst_true,

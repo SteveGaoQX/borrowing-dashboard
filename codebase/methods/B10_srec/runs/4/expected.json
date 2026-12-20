@@ -1,6 +1,7 @@
 {
   "paper": "Gao, Yang, Shan, Ye, Lipkovich, Faries (ICML 2025), Doubly protected estimation for survival outcomes utilizing external controls for randomized clinical trials; arXiv 2410.18409v2, Figure 1 (page 13)",
   "how_read": "read by eye from the PDF rendered at 160 dpi (Sijia, 2026-11-16); about +-0.1 on the plotted scale. The plot is on 10 x the RMST scale (the pilot's SEs match it at x 10). Bias is plotted as an absolute value.",
+  "pass_rule": "matched when |ours - paper| <= 0.1 (reading error, x 10 scale) + 2 MC SE of ours; every bias, SE and RMSE of the three estimators x 3 settings x 5 N0 is a check (135); verdict.py",
   "N0": [50, 100, 200, 300, 400],
   "figure1": {
     "setting1": {
