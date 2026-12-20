@@ -24,9 +24,10 @@ psc_direct <- function(fr, w, borrowing, seed) {
   an <- cmdstan_cached(cmdstan_setup("psborrow2"), psborrow2::create_analysis_obj(
     data_matrix = M, outcome = psborrow2::outcome_bin_logistic("y", baseline_prior = psborrow2::prior_normal(0, 100), weight_var = "w"),
     borrowing = borrowing, treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(0, 100)), quiet = TRUE))
+  od <- tempfile("psc-direct-"); dir.create(od); on.exit(unlink(od, recursive = TRUE))   # own folder: see commensurate_psborrow2_fit()
   utils::capture.output(fit <- psborrow2::mcmc_sample(an, iter_warmup = 1000, iter_sampling = 1000, chains = 2, seed = seed,
-                                                      verbose = FALSE, adapt_delta = 0.99, max_treedepth = 12))
-  dr <- posterior::as_draws_df(fit$draws()); cmdstan_remove_files(fit)
+                                                      verbose = FALSE, adapt_delta = 0.99, max_treedepth = 12, output_dir = od))
+  dr <- posterior::as_draws_df(fit$draws())
   a <- if ("alpha" %in% names(dr)) dr$alpha else dr[["alpha[1]"]]
   list(p_control = plogis(a), risk_difference = plogis(a + dr$beta_trt) - plogis(a))
 }

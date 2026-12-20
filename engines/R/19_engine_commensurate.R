@@ -137,9 +137,13 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRU
   mc <- pr$mcmc
   chains <- as.integer(mc$chains %||% 4); iter <- as.integer(mc$iter %||% 3000); warmup <- as.integer(mc$warmup %||% 1000)
   if (!(chains >= 1 && warmup >= 0 && iter > warmup)) stop("mcmc: need chains >= 1 and iter > warmup >= 0 (iter counts warmup)")
-  # cmdstanr prints its progress to standard output; keep it out of the logs, and show its last lines if sampling fails
+  # cmdstanr prints its progress to standard output; keep it out of the logs, and show its last lines if sampling fails.
+  # Each fit writes to its own folder: cmdstanr names the files from the minute and R's random numbers, so two fits
+  # started in the same minute after the same set.seed() get the same names, and one fit's clean-up removed the other's.
+  out_dir <- tempfile("cmdstan-"); dir.create(out_dir)
+  on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
   sampler_log <- utils::capture.output(fit <- tryCatch(
-    psborrow2::mcmc_sample(an, iter_warmup = warmup, iter_sampling = iter - warmup, chains = chains, verbose = FALSE,
+    psborrow2::mcmc_sample(an, iter_warmup = warmup, iter_sampling = iter - warmup, chains = chains, verbose = FALSE, output_dir = out_dir,
                            seed = execution$seed, adapt_delta = as.numeric(mc$adapt_delta %||% 0.99),   # 0.99 for psborrow2 (rstan references: 0.95)
                            max_treedepth = as.integer(mc$max_treedepth %||% 12)),
     error = function(e) e))
