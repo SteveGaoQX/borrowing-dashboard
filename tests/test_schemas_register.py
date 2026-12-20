@@ -18,7 +18,7 @@ def test_dataset_semantic_errors(dataset):
 def test_register_statuses_and_params():
     reg = MethodRegister()
     assert {m.status for m in reg.methods.values()} <= set(STATUSES)
-    assert {m.method_id for m in reg.executable()} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "COMMENSURATE", "DISCOUNT_PRIOR", "SURV_EXNEX", "PSKM", "SREC", "PS_PP"}
+    assert {m.method_id for m in reg.executable()} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "COMMENSURATE", "DISCOUNT_PRIOR", "SURV_EXNEX", "PSKM", "SREC", "PS_PP", "PS_COMMENSURATE"}
     assert reg.validate_params("PP_FIXED", {"a0": 0.5}) == {"a0": 0.5, "engine": "analytic"}
     with pytest.raises(ParamError):
         reg.validate_params("PP_FIXED", {"a0": 1.5})
@@ -44,3 +44,16 @@ def test_plan_schema(dataset, plan_factory):
     dup = plan_factory(dataset, [{"config_id": "a", "method_id": "PP_FIXED", "role": "primary", "params": {"a0": 0.5}, "label": "PP"}] * 2)
     with pytest.raises(SchemaError):
         check_plan(dup)
+
+
+def test_ps_commensurate_compatibility_needs_covariates_and_refuses_record_columns():
+    import json
+    from pathlib import Path
+    reg = MethodRegister()
+    ds = json.loads((Path(__file__).resolve().parents[1] / "examples" / "datasets" / "synthetic_pscl_imbalanced_v1.json").read_text())
+    row = lambda d: next(r for r in reg.compatibility(d) if r["method_id"] == "PS_COMMENSURATE")
+    assert row(ds)["compatible"]
+    for covs, why in ((["x1", "outcome"], "record column"), ([], "at least one covariate")):
+        bad = json.loads(json.dumps(ds)); bad["participant_level"]["columns"]["covariates"] = covs
+        r = row(bad)
+        assert not r["compatible"] and any(why in x for x in r["reasons"]), r

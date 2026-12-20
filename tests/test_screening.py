@@ -92,7 +92,7 @@ def test_planning_agent_tool():
     box = PlanningToolbox(ds, dataset_dir=d)
     assert "assess_covariates" in {s.name for s in box.specs()}
     out = box.dispatch("assess_covariates", {})
-    assert out["verdict"] == "substantial" and out["covariate_aware_methods"] == ["PSCL", "PS_SAM", "PS_PP", "COMMENSURATE"]   # COMMENSURATE: covariates optional, the data have them
+    assert out["verdict"] == "substantial" and out["covariate_aware_methods"] == ["PSCL", "PS_SAM", "PS_PP", "COMMENSURATE", "PS_COMMENSURATE"]   # COMMENSURATE: covariates optional, the data have them
     ds, d = load("synthetic_conflict_v1")
     assert PlanningToolbox(ds, dataset_dir=d).dispatch("assess_covariates", {})["covariate_aware_methods"] == []
 

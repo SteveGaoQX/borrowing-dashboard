@@ -3600,6 +3600,55 @@
       "NeedsCompilation": "no",
       "Repository": "CRAN"
     },
+    "optmatch": {
+      "Package": "optmatch",
+      "Version": "0.10.8",
+      "Source": "Repository",
+      "Priority": null,
+      "Depends": [
+        "R (>= 3.5.0)"
+      ],
+      "Imports": [
+        "Rcpp",
+        "dplyr",
+        "stats",
+        "tibble",
+        "methods",
+        "graphics",
+        "rlemon"
+      ],
+      "LinkingTo": [
+        "Rcpp"
+      ],
+      "Suggests": [
+        "RItools",
+        "boot",
+        "biglm",
+        "survey",
+        "testthat (>= 0.11.0)",
+        "roxygen2",
+        "brglm",
+        "arm",
+        "knitr",
+        "rmarkdown",
+        "markdown",
+        "pander",
+        "xtable",
+        "rrelaxiv",
+        "magrittr"
+      ],
+      "Enhances": [
+        "CBPS",
+        "haven"
+      ],
+      "License": "MIT + file LICENSE",
+      "License_is_FOSS": "yes",
+      "License_restricts_use": "no",
+      "OS_type": null,
+      "NeedsCompilation": "yes",
+      "Repository": "CRAN",
+      "Type": "source"
+    },
     "otel": {
       "Package": "otel",
       "Version": "0.2.0",
@@ -4683,6 +4732,35 @@
       "Author": "Lionel Henry [aut, cre], Hadley Wickham [aut], mikefc [cph] (Hash implementation based on Mike's xxhashlite), Yann Collet [cph] (Author of the embedded xxHash library), Posit, PBC [cph, fnd]",
       "Maintainer": "Lionel Henry <lionel@posit.co>",
       "Repository": "CRAN"
+    },
+    "rlemon": {
+      "Package": "rlemon",
+      "Version": "0.2.1",
+      "Source": "Repository",
+      "Priority": null,
+      "Depends": [
+        "R (>= 2.10)"
+      ],
+      "Imports": [
+        "Rcpp (>= 1.0.5)"
+      ],
+      "LinkingTo": [
+        "Rcpp"
+      ],
+      "Suggests": [
+        "testthat",
+        "covr"
+      ],
+      "Enhances": [
+        null
+      ],
+      "License": "BSL-1.0",
+      "License_is_FOSS": null,
+      "License_restricts_use": null,
+      "OS_type": null,
+      "NeedsCompilation": "yes",
+      "Repository": "CRAN",
+      "Type": "source"
     },
     "rprojroot": {
       "Package": "rprojroot",

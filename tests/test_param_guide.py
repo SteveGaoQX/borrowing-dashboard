@@ -40,7 +40,7 @@ def test_every_guide_text_belongs_to_a_real_parameter_and_every_required_one_has
             assert set(required) <= set(guide), (method.method_id, endpoint, set(required) - set(guide))
         for key, text in guide.items():
             assert text.endswith(".") and len(text) > 30 and '"' not in text, (method.method_id, key)
-    assert with_guide == 13                      # every ready method except the two anchors, which have no parameters
+    assert with_guide == 14                      # every ready method except the two anchors, which have no parameters
 
 
 def test_only_numerical_settings_are_left_without_a_text():

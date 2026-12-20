@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-20"
 changelog:
+  - "2026-12-20: PS_COMMENSURATE 0.0 -> 1.0 (ready, binary; Steve, 2026-12-20: one method with both weighting and matching, weighting by default; defaults as the paper; matching as the authors' code; wrap psborrow2): step 1 PS weights (sum = number of external controls, Kish as an option) or optimal 1:1 matching of all current patients, step 2 psborrow2's commensurate prior with likelihood weights, tau ~ Gamma(1, 1). The separate entry PS_COMMENSURATE_MATCHED is removed (now route = matching)"
   - "2026-12-20: COMMENSURATE_SURV 0.1 -> 1.0 (Steve, 2026-12-20: wrap psborrow2, tau prior Gamma(0.001, 0.001)): the engine is psborrow2's piecewise exponential model (outcome_surv_pem + borrowing_hierarchical_commensurate, CmdStan), pinned to psborrow2 0.0.5.1 with its three defects on this route worked around; the model is unchanged (one tau shared by every interval, no smoothing between intervals, treatment in the same proportional-hazards model). Defaults: tau ~ Gamma(0.001, 0.001) (was Gamma(2, 2)), historical log hazards N(0, 10^2) (was N(log 0.1, 2^2)). tau_fixed and the rstan engine are gone (the prototype stays a test reference); one interval, or interval summaries no set of patients can have, are refused. Status stays validation_pending"
   - "2026-12-20: new entry PSKM 1.0 (ready, survival only; Steve, 2026-12-19/20): PS-stratified Kaplan-Meier borrowing (Chen et al. 2024) with strata on all current participants, A prefilled at min(0.8 n_C, n_E), tau required with no default, survival difference + RMST difference + stratified log-rank all computed (RMST difference reported first), simple jackknife SE, one-sided 0.025 by default or two-sided 0.05, 5 strata (docs/design/PSKM.md)"
   - "2026-12-20: SREC 1.0 (srEC, review row B10; Steve, 2026-12-20): continuous and survival, no binary. Continuous SE from the paper's Eq. (4) by default, bootstrap as an option; survival SE by the paper's bootstrap (n_boot 50)"
@@ -1162,19 +1163,54 @@ methods:
     reason: basket-trial framing; three disjoint codebases.
 
   - method_id: PS_COMMENSURATE
-    name: Propensity score-weighted commensurate prior
+    name: Propensity score commensurate prior (weighting or matching)
     family: covariate_aware
     review_row: B6
-    version: "0.0"
-    status: implementation_needed
+    version: "1.0"
+    status: ready
     endpoints: [binary]
-    reason: "all external controls kept, each patient's likelihood weighted by propensity score (psborrow2's route); a different model from the matched version (PS_COMMENSURATE_MATCHED) and named separately (Steve, 2026-11-29). Engine proposal: codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md (own Stan program with tau integrated out)."
-
-  - method_id: PS_COMMENSURATE_MATCHED
-    name: Propensity score-matched commensurate prior
-    family: covariate_aware
-    review_row: B6
-    version: "0.0"
-    status: implementation_needed
-    endpoints: [binary]
-    reason: "external controls matched to the current patients by propensity score, the matched ones with weight 1 (psBayesborrow's route); a different model from the weighted version (PS_COMMENSURATE) and named separately (Steve, 2026-11-29). The prototype in codebase/methods/B6_ps_commensurate/code/ takes either."
+    references:
+      - Wang, Lu, Lin, Li, Yue (2022) Propensity score-integrated Bayesian methods for augmenting the control arm of a randomized controlled trial using real-world data (IPTW and matched commensurate priors, binary outcome).
+      - AugRCT (the authors' R code, GitHub, 0.1.0) psmatch, followed for matching.
+      - psborrow2 (Roche/Genentech, CRAN) borrowing_hierarchical_commensurate with weight_var, the engine of step 2.
+    model: >
+      Two steps. Step 1: the propensity score of current-trial membership, by main-effects logistic regression on the
+      listed covariates, all current patients (both arms) against the external controls. route = weighting (default):
+      every external control kept, its log-likelihood multiplied by w = e / (1 - e) (e its PS), the weights rescaled to add
+      up to the number of external controls (Wang 2022 section 2.2.1; weight_scale = n_external, the default) or to their
+      Kish effective sample size (weight_scale = kish). route = matching: as the authors' code, optimal 1:1 matching
+      (MatchIt method optimal, optmatch) of all current patients to external controls on the PS, then N_E - N_CD of the
+      matched external controls kept at random (the plan's seed), each with weight 1. Step 2: psborrow2's hierarchical
+      commensurate prior on the patient rows, no covariates in the outcome model (as the paper): logit p = alpha_c or
+      alpha_ext for current or external controls, plus beta for treatment; alpha_c ~ N(alpha_ext, 1/tau). Defaults as the
+      paper: tau ~ Gamma(1, 1) (the paper's sigma^2 ~ IG(1, 1)), alpha_ext ~ N(0, 100^2); beta ~ N(0, 100^2). p_control =
+      plogis(alpha_c), p_treatment = plogis(alpha_c + beta). Historical studies are pooled into one external cohort.
+    weight_definition: commensurate_tau_posterior_median (precision of the commensurability prior; larger = more borrowing; not a 0-1 weight); the external weight total (or the number kept by matching) is in conflict_diagnostics.ps_step
+    ess_definition: none (no prior ESS, as COMMENSURATE)
+    param_guide:
+      route: "weighting (default) keeps every external control with a propensity-score weight; matching keeps N_E - N_CD external controls matched 1:1 to the current patients, each with weight 1."
+      weight_scale: "Weighting only: the external weights add up to the number of external controls (n_external, the paper; default) or to their Kish effective sample size (kish), which borrows less when the weights are uneven."
+      tau_prior: "Prior Gamma(shape, rate) on the commensurability precision tau between the current and the external control log-odds; a large tau borrows more. Default Gamma(1, 1), the paper's sigma^2 ~ IG(1, 1)."
+      baseline_prior: "Prior on the external control log-odds; default N(0, 100^2), the paper's."
+      trt_prior: "Prior on the treatment log odds ratio; default N(0, 100^2)."
+    data_requirements: {historical_studies: ">=1 external source with participant-level records", participant_level: true}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        route: {enum: [weighting, matching], default: weighting}
+        weight_scale: {enum: [n_external, kish], default: n_external, description: "weighting only: what the external weights add up to"}
+        tau_prior: {type: object, properties: {dist: {const: gamma}, shape: {type: number, exclusiveMinimum: 0}, rate: {type: number, exclusiveMinimum: 0}}, default: {dist: gamma, shape: 1, rate: 1}}
+        baseline_prior: {type: object, properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 100}, description: "prior on the external control log-odds alpha_ext"}
+        trt_prior: {type: object, properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 100}, description: "prior on the treatment log odds ratio"}
+        mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000, description: "per chain, warmup included"}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.99}, max_treedepth: {type: integer, default: 12}}}
+    engines:
+      - {name: psborrow2, package: psborrow2, function: "glm PS -> weights or MatchIt optimal matching -> create_analysis_obj(borrowing_hierarchical_commensurate, weight_var) -> mcmc_sample", site: local_if_stan, note: "CmdStan; the same psborrow2 wrapper as COMMENSURATE, with one likelihood weight per patient; matching needs MatchIt and optmatch"}
+    assumptions: [no unmeasured confounding of trial membership; adequate PS overlap; external controls pooled into one cohort; the tau prior sets how quickly borrowing is withdrawn under conflict and is prespecified]
+    validation_evidence:
+      - "the engine's draws equal a direct psborrow2 fit with the same patient rows, weights and seed (test-ps-commensurate.R, 2026-12-20)"
+      - "step 1 equals an independent computation: the weights from glm() rescaled to n_external or Kish, and matching keeps N_E - N_CD external controls, all among those MatchIt matches (test-ps-commensurate.R)"
+      - "every external weight 0 gives the current-only analysis (psborrow2 borrowing_none with the same priors) within Monte Carlo error (test-ps-commensurate.R)"
+      - "input refusal with the reason: no covariates, a covariate that is a record column (outcome, arm, source, study, id), no external participant records, a continuous or survival endpoint, matching with N_E <= N_CD or fewer external controls than current patients (test-ps-commensurate.R)"
+    support_boundaries: [binary only (the paper has the binary model only); requires participant-level covariates for current and external patients; the outcome model has no covariates; matching results depend on the seed (N_E - N_CD kept at random); the paper's Beta(1, 1) prior on the treated rate is replaced by psborrow2's logistic treatment coefficient with prior N(0, 100^2); no prior ESS]
+    diagnostics_required: [PS distributions of current and external patients, standardized mean differences before and after weighting or matching, external weight total and Kish size, tau posterior, R-hat and divergent transitions]

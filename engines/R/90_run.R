@@ -84,6 +84,7 @@ run_configuration <- function(envelope, dataset) {
         PS_PP = engine_ps_pp_psrwe(dataset, params, est, exec, rules),
         PSKM = engine_pskm_psrwe(dataset, params, est, exec, rules),   # survival only (33_engine_pskm.R)
         PS_SAM = engine_ps_sam(dataset, params, est, exec, rules),
+        PS_COMMENSURATE = engine_ps_commensurate(dataset, params, est, exec, rules),   # binary only (36_engine_ps_commensurate.R)
         SREC = engine_srec(dataset, params, est, exec, rules),   # continuous and survival; no binary (34_engine_srec.R)
         ADJ_REG = engine_adj_reg(dataset, params, est, exec, rules),   # benchmark-only reference (28_engine_adjusted_regression.R)
         TEST_THEN_POOL = engine_test_then_pool(dataset, params, est, exec, rules),

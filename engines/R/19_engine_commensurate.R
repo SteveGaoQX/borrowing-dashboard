@@ -94,11 +94,13 @@ commensurate_psborrow2_run <- function(dataset, pr, estimand, execution, rules =
 # scaled back: the same model up to that rounding, but the default priors become fixed numbers (tau Gamma(0.001, 0.001), treatment N(0, 100^2), sd
 # half-Cauchy(1, 5), slopes N(0, 100^2) per covariate sd), so datasets with different sds share one compiled program
 # whenever the baseline prior is also proportional to sigma_ref (psborrow2 writes prior numbers into the Stan code).
-commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRUE) {
+# pf and weights: a patient frame built elsewhere and one likelihood weight per row (psborrow2 weight_var); the PS
+# commensurate prior (36_engine_ps_commensurate.R) passes its PS weights this way. Without them: patient_frame(), weight 1.
+commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRUE, pf = NULL, weights = NULL) {
   cont <- is_continuous(dataset)
   n_hist <- length(dataset$historical %||% list())
   if (n_hist == 0) stop("COMMENSURATE requires at least one historical study")
-  pf <- patient_frame(dataset, pr$adjust)
+  pf <- pf %||% patient_frame(dataset, pr$adjust)
   d <- pf$data
   if (!any(d$ext == 1L)) stop("COMMENSURATE needs at least one external control")
   K <- length(pf$covariates)
@@ -106,6 +108,11 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRU
   s <- if (cont && standardize) pr$sigma_ref else 1                 # outcome unit of the fit
   sp <- commensurate_std_priors(pr, s, if (cont) pr$covariate_prior_scale * pr$sigma_ref else pr$covariate_prior_scale)
   M <- cbind(y = as.numeric(d$y) / s, trt = as.numeric(d$trt), ext = as.numeric(d$ext))
+  wv <- ""   # psborrow2: "" = no weights
+  if (!is.null(weights)) {
+    if (length(weights) != nrow(d) || any(!is.finite(weights)) || any(weights < 0)) stop("weights: one finite value >= 0 per patient row", call. = FALSE)
+    M <- cbind(M, w = as.numeric(weights)); wv <- "w"
+  }
   sdk <- numeric()
   if (K) {
     X <- as.matrix(d[pf$covariates])
@@ -120,8 +127,8 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRU
   covs <- if (K) psborrow2::add_covariates(pf$covariates, psborrow2::prior_normal(0, sp$slope_sd)) else NULL
   outcome <- if (cont) {
     psborrow2::outcome_cont_normal("y", baseline_prior = psborrow2::prior_normal(sp$baseline[1], sp$baseline[2]),
-                                   std_dev_prior = psborrow2::prior_half_cauchy(sp$sd[1], sp$sd[2]))
-  } else psborrow2::outcome_bin_logistic("y", baseline_prior = psborrow2::prior_normal(sp$baseline[1], sp$baseline[2]))
+                                   std_dev_prior = psborrow2::prior_half_cauchy(sp$sd[1], sp$sd[2]), weight_var = wv)
+  } else psborrow2::outcome_bin_logistic("y", baseline_prior = psborrow2::prior_normal(sp$baseline[1], sp$baseline[2]), weight_var = wv)
   an <- cmdstan_cached(cs, psborrow2::create_analysis_obj(
     data_matrix = M, outcome = outcome,
     borrowing = psborrow2::borrowing_hierarchical_commensurate("ext", tau_prior = psborrow2::prior_gamma(sp$tau[1], sp$tau[2])),

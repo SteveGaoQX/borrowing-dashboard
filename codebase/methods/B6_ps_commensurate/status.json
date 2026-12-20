@@ -44,8 +44,8 @@
       "note": "AstraZeneca; commensurate-type prior on piecewise baseline log-hazards with RJMCMC split points and covariates; no PS stage"
     }
   ],
-  "chosen": "psBayesborrow",
-  "chosen_reason": "选的是 psBayesborrow 1.1.0，因为它能在这台 Mac（Steve 的 MacBook）上直接运行：它的 CRAN 二进制包里自带 12 个预编译好的 Stan 模型，不需要现场编译。官方路线是 Genentech 的 psborrow2，但它要用 CmdStan（编译和运行 Stan 模型的命令行工具）现场编译 Stan 模板，这台 Mac 没有装 CmdStan。psborrow2 需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。要注意这两个包不是同一个模型的两份实现，而是两个不同的模型：psborrow2 里的 commensurability 参数 τ（决定外部对照与同期对照的基线能差多少）是精度，PS（倾向评分）通过权重列进入；psBayesborrow 里的 τ 是标准差，PS 通过匹配进入。",
+  "chosen": "Studio engine PS_COMMENSURATE 1.0 (engines/R/36_engine_ps_commensurate.R): glm PS -> weights (sum = n external, Kish option) or MatchIt optimal matching -> psborrow2 borrowing_hierarchical_commensurate with weight_var (binary)",
+  "chosen_reason": "Steve 12-20 定：一个方法里提供加权和 matching 两种，默认加权（\"在方法里面提供两种选项，默认用加权\"）；权重照原文合计等于 historical 人数，Kish 作选项；matching 照作者代码（optimal，全部 current 配 historical）；包 psborrow2。psBayesborrow 不进 Studio。设置和没做的清单见 docs/design/PS_COMMENSURATE.md。",
   "local_status": "saved",
   "local_path": "codebase/packages/psBayesborrow",
   "confirm_status": "codebase confirmed",
@@ -69,15 +69,13 @@
   "todos": {
     "binary": [],
     "continuous": [],
-    "survival": [],
-    "general": [
-      "决定 B6 的平台引擎：方案写在 codebase/methods/B6_ps_commensurate/ENGINE_PROPOSAL.md，要定四件事：怎么抽样、PS 用匹配还是加权（加权的话 PS 模型、截尾和权重尺度怎么定）、引擎报告什么（协变量标准化后的控制组率、治疗组率和率差）、默认先验。推荐用我们自己的 Stan 程序（rstan），把 τ 解析地积分掉：binary 原型（code/ 文件夹）在 runs/1 和 runs/6 的数据上和 psborrow2 在 2 个 MCSE 以内对上（4 种设定，z 最大 1.11），8 万个抽样里没有一个发散；psBayesborrow 和 psborrow2 都是中心化写法，都会发散。Steve 定下来就算完成。 Steve 2026-11-29 已定第二件（PS 怎么进来）：两条路线都要，作为两个分开命名的方法，加权的叫 Propensity score-weighted commensurate prior（登记表 PS_COMMENSURATE），匹配的叫 Propensity score-matched commensurate prior（PS_COMMENSURATE_MATCHED）。其余三件（怎么抽样、报告什么、默认先验）和加权时的 PS 模型、截尾、权重尺度仍待定。",
-      "等 B6 有了引擎之后，更新 register（src/dynborrow/register/methods.yaml）里的 PS_COMMENSURATE 条目：它现在的状态是 implementation_needed，endpoints 只写了 [binary]，要补上终点和引擎。条目里的终点和引擎与实际引擎一致就算完成。",
-      "正式运行一律报告发散数和 R-hat：runs/4 里包示例的 half-normal(0.5) 先验每次拟合有 5.6% 到 7.8% 的抽样发散，half-Cauchy(2) 有 2.2% 到 3.4%；psborrow2 用 Gamma(0.001, 0.001) 时也有 1.5% 到 2.9%（runs/6）。在引擎改成把 τ 积分掉的写法之前，不要用 psBayesborrow 跑小 τ（强借用）的设定；psborrow2 也是中心化写法，同样会发散。"
-    ]
+    "survival": [
+      "接 survival：把卡 3 的 survival commensurate wrapper（31_engine_commensurate_survival.R）拆出能收每人权重的函数，PS 权重接进去；三种 model，默认 piecewise exponential（Steve 12-20 定）"
+    ],
+    "general": []
   },
-  "updated": "2026-11-29",
-  "updated_by": "合并 PR 13（Sijia，runs/1–6、引擎方案、binary 原型）后的记账：认领删掉；binary 跨包比较两组种子合起来 z 2.11，未在 2 MCSE 内；τ 很大那项的原因改正；runs/4 汇总的容差改回 2 个 MC SE，并加上不借用零假设拒绝率那条规则（4 个零假设场景里 2 个没过）",
+  "updated": "2026-12-20",
+  "updated_by": "PS_COMMENSURATE 1.0 引擎（binary，加权 + matching，包 psborrow2）；PS_COMMENSURATE_MATCHED 并进 route = matching；四条核对见 engines/tests/testthat/test-ps-commensurate.R",
   "validation_by_endpoint": {
     "binary": "validated (check): runs/1 psBayesborrow vs psborrow2 (2 priors; strong-borrowing prior not within 2 MCSE: both seed sets pooled z 2.11 / 1.90, a gap of 0.005, about 1 % of the posterior SD; the tau-integrated prototype agrees with psborrow2); runs/2 fences vs glm; runs/3 tau -> large vs separate-intercept MLE (0.106 MLE-SE, over the 0.1 tolerance: half-Cauchy scale 1e3 still leaves 10.5 % of the posterior at tau < 1, so the fit still borrows; likelihood skewness explains 0.033 MLE-SE); runs/4 500-rep OC between the fences (noborrow's null rejection rate above its 2-MCSE bound in 2 of 4 scenarios); whether binary counts as validated is open (Sijia to decide, with Steve if needed); runs/6 psborrow2 weighted route vs weighted glm; flagged: tau -> 0 not samplable in psBayesborrow, divergences in its borrowing fits",
     "continuous": "validated (check): runs/1 psBayesborrow vs psborrow2 (z <= 1.08); runs/2 fences vs lm; runs/3 tau -> large; flagged: tau -> 0 failed (z 3.72, sampler); a rerun with the same seeds on the Mac mini gave z 0.12, the divergences recur",

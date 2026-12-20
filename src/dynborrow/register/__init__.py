@@ -38,6 +38,22 @@ def ps_pp_data_issues(dataset: dict) -> list[str]:
     return out
 
 
+def ps_commensurate_data_issues(dataset: dict) -> list[str]:
+    """What the PS commensurate prior (PS_COMMENSURATE) needs beyond the endpoint; the same rules as
+    engine_ps_commensurate() in engines/R/36_engine_ps_commensurate.R (the matching route's own limits are checked there)."""
+    cols = ((dataset.get("participant_level") or {}).get("columns")) or {}
+    covs = list(cols.get("covariates") or [])
+    out: list[str] = []
+    if not covs:
+        out.append("PS commensurate prior needs at least one covariate in the participant-level records (the propensity score is fitted on them)")
+    mapped = {cols.get(k) for k in ("id", "source", "arm", "study", "outcome")} - {None}
+    clash = [c for c in covs if c in mapped]
+    if clash:
+        out.append("PS commensurate prior: covariate " + ", ".join(clash) + " is also a record column (outcome, arm, source, study "
+                   "or id); the propensity score must not be fitted on the outcome or the design columns")
+    return out
+
+
 def srec_data_issues(dataset: dict) -> list[str]:
     """What srEC (SREC) needs from a dataset beyond the endpoint; the same rules as srec_records() in
     engines/R/34_engine_srec.R. Checked by the register's compatibility, the example plans and the run gate."""
@@ -239,6 +255,8 @@ class MethodRegister:
                 reasons += srec_data_issues(dataset)
             if m.method_id == "PS_PP" and has_pl and endpoint in m.endpoints:
                 reasons += ps_pp_data_issues(dataset)
+            if m.method_id == "PS_COMMENSURATE" and has_pl and endpoint in m.endpoints:
+                reasons += ps_commensurate_data_issues(dataset)
             need_k = _min_required(m.data_requirements.get("time_intervals"))
             n_k = len(dataset["endpoint"].get("time_breaks") or []) - 1
             if endpoint == "survival" and n_k < need_k:

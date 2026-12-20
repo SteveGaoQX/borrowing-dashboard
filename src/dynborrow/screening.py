@@ -59,6 +59,8 @@ EXTRA_METHODS = {
               "rationale": "Propensity-score strata as PSCL, with a fixed power prior on each stratum's external controls."},
     "COMMENSURATE": {"label": "Commensurate prior (register defaults)",
                      "rationale": "Hierarchical shrinkage of the current towards the historical control parameter; the commensurability is learned."},
+    "PS_COMMENSURATE": {"label": "PS commensurate prior (propensity-score weights, register defaults)",
+                        "rationale": "External controls weighted by the propensity score, then a commensurate prior that borrows less when the control outcomes disagree."},
 }
 # parameters for which the example plan chooses a value that the analyst should confirm
 ANALYST_CHOICES = {

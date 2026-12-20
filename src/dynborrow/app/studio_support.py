@@ -93,10 +93,10 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "exchangeable with the external data with a preset probability that the data update; otherwise it gets a "
                "weak prior of its own (by default centred on the external estimate)."},
     # not runnable in the Studio yet: only their names show, under 'Not listed here'
-    "PS_COMMENSURATE": {"name": "Propensity score-weighted commensurate prior", "short": "PS-weighted commensurate",
-        "how": ""},
-    "PS_COMMENSURATE_MATCHED": {"name": "Propensity score-matched commensurate prior", "short": "PS-matched commensurate",
-        "how": ""},
+    "PS_COMMENSURATE": {"name": "Propensity score commensurate prior", "short": "PS commensurate",
+        "how": "Brings in the external controls by propensity-score weights (default) or by matching them to the "
+               "current patients, then borrows them through a commensurate prior, which borrows less when the "
+               "control outcomes disagree. Bayesian."},
     "COMMENSURATE_SURV": {"name": "Commensurate prior (piecewise-exponential survival)", "short": "Commensurate (survival)",
         "how": ""},
     "EB_PP": {"name": "Empirical Bayes power prior", "short": "EB power prior",
@@ -134,7 +134,7 @@ def method_how(method_id: str) -> str:
 # any wait in the cluster's queue. COMMENSURATE (psborrow2, CmdStan), measured on the Mac mini on 2026-12-18 with the
 # compiled program cached: about 15 s binary (covariates, pseudo-patient rows) and 7 s continuous; the first fit of a
 # model compiles it, about 3 s more (COMMENSURATE_FIRST_COMPILE).
-TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_PP": 10, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "SURV_EXNEX": 90}
+TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_PP": 10, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "PS_COMMENSURATE": 10, "SURV_EXNEX": 90}
 COMMENSURATE_SECONDS = {"binary": 15, "continuous": 7}
 # SREC on the Mac mini, 2026-12-20, 300 trial + 300 external patients, one core: continuous 0.3 s per fit (Eq. (4) SE: one
 # fit; the bootstrap option: n_boot + 1 fits); survival 11.7 s per srEC_Surv fit at n_grid 10, and the default runs
