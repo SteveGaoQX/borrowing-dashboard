@@ -23,6 +23,7 @@ cat("part 1 (fallback): ok\n")
 source(file.path(here, "..", "..", "..", "smoke_env.R"))                     # library paths, as B10's smoke_test.R
 need <- c("SelectiveIntegrative", "caret", "glmnet", "nleqslv")
 miss <- need[!vapply(need, requireNamespace, logical(1), quietly = TRUE)]
+if (!length(miss) && !("data_rt" %in% names(formals(SelectiveIntegrative::srEC)))) miss <- "SelectiveIntegrative 2.0 (installed version is not 2.0)"
 if (length(miss)) { cat("test_srec_eq4 skipped: missing", paste(miss, collapse = ", "), "\n"); quit(status = 0) }
 suppressPackageStartupMessages({ library(SelectiveIntegrative); library(caret) })
 
@@ -60,7 +61,8 @@ p0 <- srec_eq4(list(X = cbind(1, Xr), A = A, Y = Xr[, 1] + A + rnorm(200)),
                list(list(X = cbind(1, Xe), A = 0, Y = Xe[, 1] + 20 + rnorm(200))), method = "glm")
 cat(sprintf("all ECs shifted by +20: kept %d, borrowed %s, ACW.final %.4f (AIPW %.4f), SE %.4f (AIPW %.4f)\n",
             p0$n_borrowed, p0$borrowed, p0$est$ACW.final, p0$est$AIPW, p0$sd$ACW.final, p0$sd$AIPW))
-if (!p0$borrowed) stopifnot(identical(p0$est$ACW.final, p0$est$AIPW), identical(p0$sd$ACW.final, p0$sd$AIPW))
+stopifnot(identical(p0$borrowed, FALSE), p0$n_borrowed == 0L,
+          identical(p0$est$ACW.final, p0$est$AIPW), identical(p0$sd$ACW.final, p0$sd$AIPW))
 
 ## the package's own estimate_hc is untouched
 stopifnot(!identical(deparse(environment(srEC)$estimate_hc), deparse(get("estimate_hc", environment(srec_eq4_build())))))
