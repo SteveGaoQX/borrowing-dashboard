@@ -51,7 +51,7 @@ def primary_label(method_id: str, params: dict | None, register=None) -> str:
     """'SAM (δ 0.15)', 'PSCL (up to 40 patients)', 'NPP': the short name and the one value the analyst set."""
     name = S.short_name(method_id, register)
     p = params or {}
-    if method_id == "PSCL" and isinstance(p.get("total_borrow"), (int, float)):
+    if method_id in ("PSCL", "PS_PP") and isinstance(p.get("total_borrow"), (int, float)):
         return f"{name} (up to {p['total_borrow']:g} patients)"
     if method_id == "PSKM" and isinstance(p.get("tau"), (int, float)):
         return f"{name} (τ {S.time_text(p['tau'])}" + (f", up to {p['total_borrow']:g} patients)" if isinstance(p.get("total_borrow"), (int, float)) else ")")

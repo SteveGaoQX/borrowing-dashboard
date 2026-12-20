@@ -63,12 +63,8 @@
   "todos": {
     "binary": [],
     "continuous": [],
-    "survival": [
-      "接进 dashboard（还没做；生存终点第一批接的是 NO_BORROW、FULL_POOL、PP_FIXED 和 SURV_EXNEX，见 docs/design/SURVIVAL_ENDPOINT.md）。要写一个 psrwe 的 adapter，输出 t* 时刻的 RMST 差和对照组 RMST（频率学派估计和区间，标明不是后验），在加了协变量的合成生存数据上跑通，不借用的退化情形和 survfit 一致（1e-10）就算完成。"
-    ],
-    "general": [
-      "如果要让 agent 能调用 B3，就在平台方法登记表 src/dynborrow/register/methods.yaml（只有状态为 ready 的方法能在 dashboard 上运行）里新增 PSKM 一条，并写引擎适配器（平台里调用这个方法的 R 代码，放在 engines/R/）。目前登记表里没有 PSKM，这一行的 method_id 也是空的。"
-    ]
+    "survival": [],
+    "general": []
   },
   "updated": "2026-12-20",
   "updated_by": "Claude（卡 4 会话）：接进 Studio，engine PSKM 1.0；此前 Sijia：runs/1–3",

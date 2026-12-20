@@ -75,6 +75,10 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "controls that you set to each stratum's control Kaplan-Meier curve, allocated by how well the "
                "populations overlap. Compares survival and RMST at a time point you set, with a stratified log-rank "
                "test. The amount does not react to a difference in outcomes. Frequentist."},
+    "PS_PP": {"name": "Propensity score-integrated power prior", "short": "PS power prior",
+        "how": "Groups patients into propensity-score strata and borrows up to a number of external patients' worth "
+               "of information that you set, as PSCL does, through a power prior on each stratum's external controls "
+               "(the power fixed by that amount). The amount does not react to a difference in outcomes. Bayesian."},
     "PS_SAM": {"name": "PS-SAM prior", "short": "PS-SAM",
         "how": "The SAM prior built from external controls re-weighted by propensity score to resemble the current "
                "controls."},
@@ -132,7 +136,7 @@ def method_how(method_id: str) -> str:
 # any wait in the cluster's queue. COMMENSURATE (psborrow2, CmdStan), measured on the Mac mini on 2026-12-18 with the
 # compiled program cached: about 15 s binary (covariates, pseudo-patient rows) and 7 s continuous; the first fit of a
 # model compiles it, about 3 s more (COMMENSURATE_FIRST_COMPILE).
-TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "SURV_EXNEX": 90}
+TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_PP": 10, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "SURV_EXNEX": 90}
 COMMENSURATE_SECONDS = {"binary": 15, "continuous": 7}
 # SREC on the Mac mini, 2026-12-20, 300 trial + 300 external patients, one core: continuous 0.3 s per fit (Eq. (4) SE: one
 # fit; the bootstrap option: n_boot + 1 fits); survival 11.7 s per srEC_Surv fit at n_grid 10, and the default runs
@@ -273,6 +277,7 @@ def starting_set(available: list[str], dataset: dict, mode: str | None) -> dict[
     if mode in ("adjust", "both"):
         add("PS_SAM", does_line("PS_SAM", dataset))
         add("PSCL", does_line("PSCL", dataset))
+        add("PS_PP", does_line("PS_PP", dataset))
     if mode != "adjust":
         add("SAM", does_line("SAM", dataset))
         add("NPP", does_line("NPP", dataset))
@@ -503,6 +508,7 @@ def does_line(method_id: str, dataset: dict) -> str:
         "TEST_THEN_POOL": "All or nothing: pools all external controls unless a test finds a difference.",
         "PSCL": "Borrows where current-trial patients and the external ones overlap on the covariates.",
         "PSKM": "Adds external controls to the control survival curve where the covariates overlap.",
+        "PS_PP": "Power prior on external controls where the covariates overlap.",
         "RMAP": (f"Meta-analysis of {'the external study' if n_h == 1 else f'the {n_h} external studies'}; a vague "
                  f"part takes weight when the concurrent controls disagree."),
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
@@ -544,6 +550,9 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
             a, b = _fmt_range(rng[0], rng[1])
             note = f"Pools all of them if the concurrent control mean is between about {a} and {b}."
     elif method_id == "PSCL":
+        s = f"up to {shown} patients" if shown else "amount to set"
+        note = "Ignores differences in outcome: try two or three amounts."
+    elif method_id == "PS_PP":
         s = f"up to {shown} patients" if shown else "amount to set"
         note = "Ignores differences in outcome: try two or three amounts."
     elif method_id == "PSKM":
@@ -861,7 +870,8 @@ def p_words(v: dict) -> str:
 
 
 def time_text(x) -> str:
-    """A time point as entered (shortest round-trip form), so 13.164399999 never shows as 13.1644."""
+    """A number as entered (shortest round-trip form), so 13.164399999 never shows as 13.1644: time points, and the
+    values in editable fields (a rounded field would change the value when saved again)."""
     from ..survival import _num
     return _num(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else str(x)
 

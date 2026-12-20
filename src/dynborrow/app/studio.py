@@ -55,7 +55,7 @@ ENDPOINT_TITLES = {"binary": "Binary outcome", "continuous": "Continuous outcome
 # parameters a reader cares about first; the rest of a method's settings go under "More settings"
 MAIN_PARAMS = {"PP_FIXED": ("a0",), "NPP": ("a0_prior",), "RMAP": ("robust_weight", "tau_prior"), "SAM": ("delta",),
                "COMMENSURATE": ("tau_prior",), "DISCOUNT_PRIOR": ("weibull_scale", "weibull_shape", "alpha_max"),
-               "TEST_THEN_POOL": ("alpha_test",), "PSCL": ("total_borrow", "n_strata"), "PS_SAM": ("delta", "trim"),
+               "TEST_THEN_POOL": ("alpha_test",), "PSCL": ("total_borrow", "n_strata"), "PS_PP": ("total_borrow", "n_strata"), "PS_SAM": ("delta", "trim"),
                "SURV_EXNEX": ("ex_probability",), "PSKM": ("tau", "total_borrow", "test_sides", "n_strata")}
 
 
@@ -1444,7 +1444,7 @@ def server(input, output, session):
             else:
                 if act["method_id"] not in selected():
                     selected.set(list(selected()) + [act["method_id"]])
-                shown = act["value"] if isinstance(act["value"], str) else f"{act['value']:g}"
+                shown = act["value"] if isinstance(act["value"], str) else S.time_text(act["value"])
                 msg = f"Set {act['param']} = {shown} for {S.method_name(act['method_id'], REGISTER)}. Press Run to use it."
         else:
             view.set("compare"); nav_push("workspace", "compare"); msg = "Showing the comparison."
@@ -1574,7 +1574,7 @@ def server(input, output, session):
                 live = S.value_meaning(mid, param, value, d)
                 extra = ui.div(
                     ui.div(ui.tags.label(S.field_label(mid, param, d["endpoint"]["type"])), style="margin-bottom:4px"),
-                    ui.div(ui.tags.input(type="number", value=f"{value:g}" if isinstance(value, (int, float)) else "",
+                    ui.div(ui.tags.input(type="number", value=S.time_text(value) if isinstance(value, (int, float)) else "",
                                          step="any", title=S.value_hint(mid, param, d),
                                          onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: this.valueAsNumber}})"),
                            historical_mean_button(mid, param, d),
@@ -2367,7 +2367,7 @@ def server(input, output, session):
             used = ui.TagList(ui.span(r["value"]), ui.div(used_words, class_="src")) if ran else ui.span("not run yet", class_="src")
             if r["param"] in choice:
                 cur = choice[r["param"]]     # None: not set, the method's default applies
-                shown = f"{cur:g}" if isinstance(cur, (int, float)) and not isinstance(cur, bool) else ""
+                shown = S.time_text(cur) if isinstance(cur, (int, float)) and not isinstance(cur, bool) else ""   # in full: re-saving never rounds it
                 nxt = ui.div(ui.div(ui.tags.input(type="number", step="any", value=shown,
                                                   onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(r['param'])}, value: this.valueAsNumber}})"),
                                     historical_mean_button(mid, r["param"], d), class_="inline-edit"),

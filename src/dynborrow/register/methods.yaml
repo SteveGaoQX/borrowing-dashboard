@@ -659,14 +659,50 @@ methods:
   # ---- catalogue entries (not executable in v0.1) ----
 
   - method_id: PS_PP
-    name: PS-integrated power prior (psrwe psrwe_powerp)
+    name: Propensity-score-integrated power prior (control augmentation)
     family: covariate_aware
     review_row: B1
-    version: "0.0"
-    status: deferred
-    endpoints: [binary]
-    reason: shares machinery with PSCL; add after PSCL adapter and diagnostics exist. Bayesian counterpart (stratum power prior).
-    data_requirements: {participant_level: true}
+    version: "1.0"
+    status: ready
+    endpoints: [binary, continuous]
+    references:
+      - Wang, Li, Chen, Lu, Yue (2019) Propensity score-integrated power prior approach for incorporating real-world evidence in single-arm clinical studies. JBS 29:731-748.
+      - Lu, Wang, Chen, Li, Yue (2022) Propensity score-integrated power prior approach for augmenting the control arm of a randomized controlled trial by incorporating multiple external data sources. JBS 32:158-169.
+      - psrwe 3.2-2 (the authors' package), psrwe_powerp with prior_type = fixed, the engine of this entry.
+    model: >
+      The same propensity score, strata and borrowing amounts as PSCL: PS of current-trial membership by main-effects
+      logistic regression on the listed covariates; n_strata strata at quantiles of the PS of all current participants
+      (psrwe stra_ctl_only = FALSE); external controls outside that range trimmed; a total amount A split across strata in
+      proportion to the PS overlap of current and external controls (distance), capped at each stratum's external count.
+      In stratum s the external controls' likelihood is raised to the fixed power a_s = A_s / n_ext,s, with a Beta(1, 1)
+      initial prior (binary) or, for a continuous outcome, a normal likelihood with the external SD treated as known and
+      a half-Cauchy(0, 2.5) prior on the current SD; stratum parameters independent. The treated arm has the same model
+      without borrowing. psrwe samples both with Stan (4 chains) and combines strata with weights: control by current
+      controls, treatment by current treated, difference by all current participants per stratum.
+    weight_definition: ps_borrow_total (A, number of external patients' worth of information) with per-stratum fixed power a_s
+    ess_definition: not comparable to Beta-prior ESS; report A (requested and realised) and per-stratum a_s instead
+    param_guide:
+      total_borrow: "Total information borrowed from the external controls, in patients: 0 = none. A larger value borrows more; it is split over the propensity-score strata."
+      n_strata: "Number of propensity-score strata; every stratum needs at least 10 external controls."
+    data_requirements: {historical_studies: ">=1 external source with participant-level records", participant_level: true}
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [total_borrow]
+      properties:
+        total_borrow: {type: number, minimum: 0, description: "external controls' worth of information to borrow in total"}
+        n_strata: {type: integer, minimum: 1, maximum: 10, default: 5}
+    engines:
+      - {name: psrwe, package: psrwe, function: "psrwe_est -> psrwe_borrow(distance) -> psrwe_powerp(fixed)", note: "Bayesian; Stan draws from the authors' package; strata with fewer than 10 external controls are refused before sampling (psrwe's Dirichlet on the strata's shares needs every share > 0)"}
+    assumptions: [no unmeasured confounding of trial membership; adequate PS overlap; outcome definitions aligned; total_borrow fixed before seeing outcomes]
+    validation_evidence:
+      - "binary: posterior means of p_control, p_treatment, risk_difference and of every stratum's control rate equal the conjugate closed form Beta(1 + a_s x0 + x1, 1 + a_s (n0 - x0) + n1 - x1) within 4.5 Monte Carlo SEs (synthetic_pscl_imbalanced_v1, A = 40 and 150; test-ps-pp.R, 2026-12-20)"
+      - "the engine's posterior means, SDs, per-stratum a_s and decision probabilities are those of a direct psrwe_powerp call with the same data and seed (binary and continuous; test-ps-pp.R)"
+      - "A = 0 is the stratified analysis without borrowing: closed form within Monte Carlo error, and flipping every external outcome leaves every draw unchanged (test-ps-pp.R)"
+      - "input refusal with the reason: a stratum with fewer than 10 external controls or no measured overlap, no covariates, no external participant records, negative total_borrow (test-ps-pp.R)"
+      - "the package itself (Sijia, PR #32, rechecked 2026-12-03): psrwe agrees with the closed form in 30 of 31 checks (the one that fails is the small-stratum error refused above); Wang 2019 Tables 1-2 reproduced in 293 of 400 items; Scenario I not reproduced (the paper does not give the PS model of its simulation)"
+    support_boundaries: [requires participant-level covariates for current and external patients; every stratum needs at least 10 external controls; total_borrow does not react to prior-data conflict, so run it as a sensitivity grid over A; Lu 2022's separate A per external source and equal stratum weights are not offered (psrwe has one external group and weights strata by counts)]
+    diagnostics_required: [PS overlap plot, standardized mean differences before/after, trimmed counts per stratum, per-stratum a_s, R-hat]
 
   - method_id: COMMENSURATE
     name: Hierarchical commensurate prior (control-baseline commensurability)

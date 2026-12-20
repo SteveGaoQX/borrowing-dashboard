@@ -63,6 +63,7 @@ ANALYST_CHOICES = {
     "PP_FIXED": ("a0", "fixed discount of the historical data"),
     "SAM": ("delta", "clinical margin of the SAM likelihood-ratio test"),
     "PSCL": ("total_borrow", "number of external patients' worth of information to borrow"),
+    "PS_PP": ("total_borrow", "number of external patients' worth of information to borrow"),
     "PS_SAM": ("delta", "clinical margin of the PS-SAM likelihood-ratio test"),
 }
 
@@ -78,6 +79,7 @@ DEFAULT_GRIDS = {
     "TEST_THEN_POOL": {"param": "alpha_test", "values": [0.01, 0.1]},
     "PSCL": {"param": "total_borrow", "factors": [0.5, 1.5]},
     "PSKM": {"param": "total_borrow", "factors": [0.5, 1.5]},
+    "PS_PP": {"param": "total_borrow", "factors": [0.5, 1.5]},
     "PS_SAM": {"param": "delta", "factors": [0.5, 1.5]},
     "SURV_EXNEX": {"param": "ex_probability", "values": [0.2, 0.8]},
 }
@@ -86,9 +88,9 @@ DEFAULT_GRIDS = {
 UNSET_DEFAULTS: dict[tuple[str, str], str] = {}   # PS_SAM 1.2: continuous delta is required, no derived default left
 # a gridded configuration's label carries no parameter value: the value is in its parameters and in the table's own column
 # Methods added by compare-all with a platform example value for a parameter that has no register default (the analyst
-# can change it); PSKM's A follows PSCL's rule (Steve, 2026-12-19).
+# can change it); PSKM's and the PS power prior's A follow PSCL's rule (Steve, 2026-12-19 and 2026-12-20).
 def example_values(method_id: str, dataset: dict) -> dict:
-    if method_id == "PSKM" and dataset.get("historical"):
+    if method_id in ("PSKM", "PS_PP") and dataset.get("historical"):
         from .plans import pscl_default_total_borrow
         return {"total_borrow": pscl_default_total_borrow(dataset)}
     return {}
@@ -104,7 +106,7 @@ REQUIRED_CHOICES = {
 }
 GRID_LABELS = {"PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
                "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX",
-               "PSKM": "PS-stratified Kaplan-Meier"}
+               "PSKM": "PS-stratified Kaplan-Meier", "PS_PP": "PS-integrated power prior"}
 
 
 # ------------------------------------------------------------------------------------------------ 1. covariates
@@ -343,8 +345,9 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             continue
         plan["configurations"].append({"config_id": mid.lower(), "method_id": mid, "role": "comparator", "params": dict(params),
                                        "label": meta["label"], "rationale": meta["rationale"]})
-        if mid == "PSKM" and "total_borrow" not in overrides.get(mid, {}):
+        if mid in ("PSKM", "PS_PP") and "total_borrow" not in overrides.get(mid, {}):
             example_params[mid] = example_values(mid, dataset)
+        if mid == "PSKM" and "total_borrow" not in overrides.get(mid, {}):   # PS_PP's question comes from ANALYST_CHOICES
             prefill_questions.append(f"PSKM: number of external patients' worth of information to borrow is set to "
                                      f"{params['total_borrow']} (platform example: 80% of the current control arm, at most "
                                      f"the number of external controls); change it if the protocol says otherwise.")

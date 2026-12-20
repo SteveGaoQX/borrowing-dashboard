@@ -24,6 +24,17 @@ def _is_number(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+# time points are shown as entered: a Kaplan-Meier curve can jump between 13.1644 and 13.164399999
+TIME_POINTS = {"tau", "t_star"}
+
+
+def time_point_text(v: Any) -> str:
+    if _is_number(v) and not isinstance(v, bool):
+        r = repr(float(v))
+        return r[:-2] if r.endswith(".0") else r
+    return show_value(v)
+
+
 def show_value(v: Any) -> str:
     """A parameter value as an analyst reads it: Beta(1, 1), HalfNormal(0.5), N(0, 10), a list, a compact number."""
     if isinstance(v, bool):
@@ -147,7 +158,7 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             if only_when and key not in params and key not in asked and str(effective.get(only_when.group(1))) != only_when.group(2):
                 continue                   # not in force here; a parameter the plan sets or asks for is always listed
             if key in params:
-                value, source = show_value(params[key]), "set in the plan"
+                value, source = (time_point_text(params[key]) if key in TIME_POINTS else show_value(params[key])), "set in the plan"
             elif key in asked or (config is None and key in required):
                 value, source = "—", "needs your value"
             elif "default" in prop:

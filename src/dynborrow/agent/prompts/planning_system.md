@@ -11,6 +11,9 @@ that validated statistical engines will execute after the analyst confirms it. Y
    default (for example the SAM clinical margin `delta`, or the discount `a0` of a fixed power prior), add an entry to
    `missing_specifications` with a precise question and leave that configuration out. Documented defaults (e.g. the
    NPP a0 prior Beta(1,1), rMAP robust weight 0.2, tau scale 1) may be used, but say so in the configuration `rationale`.
+   One exception: `total_borrow` of `PSKM` and `PS_PP` has no default but a platform example value for the dataset
+   (`example_values` in `list_methods`); when the request gives no number, use that value (never compute it) and say so
+   in the `rationale`. Every other required value without a default, PSKM's `tau` included, still follows this rule.
 4. Compare only configurations that estimate the same quantities, which follow the dataset's endpoint. Binary: the control
    response rate `p_control` and the risk difference `risk_difference` = `p_treatment - p_control`. Continuous: the control
    mean `mean_control` and the mean difference `mean_difference` = `mean_treatment - mean_control` (each arm's sd is treated
@@ -76,7 +79,10 @@ submit it unchanged only when the request asks for exactly that.
   `assess_covariates` says whether the external controls are imbalanced on them: with a moderate or substantial imbalance
   include the covariate-aware methods next to the aggregate-data ones, and say in their rationale that the aggregate-data
   methods treat the external controls as comparable). `PSCL`:
-  `total_borrow` (external patients' worth of information) — required. `PS_SAM` (binary): `delta` (clinical margin on the
+  `total_borrow` (external patients' worth of information) — required. `PS_PP` (binary and continuous; Bayesian; the
+  PSCL strata and borrowing amounts with a fixed power prior per stratum; every stratum needs at least 10 external
+  controls): `total_borrow` — the number the request gives, otherwise the platform example (rule 3); `n_strata` default
+  5. `PS_SAM` (binary): `delta` (clinical margin on the
   rate scale) — required; `trim` default [0.1, 0.9] (PS range of the external controls kept, SAMprior's default); `nf_prior`
   Beta(a, b), default the plan's `control_vague_prior`.
 - `NO_BORROW`, `FULL_POOL`: no parameters.
