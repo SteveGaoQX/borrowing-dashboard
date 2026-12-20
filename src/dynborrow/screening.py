@@ -402,7 +402,12 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
         questions.append(f"t* = {plan['estimand']['t_star']:g}: the time point you set for PSKM (tau), used for every method's "
                          f"RMST and survival so that the rows compare the same quantity.")
     if grids:
-        questions += _add_grids(plan, box, register, endpoint, {**DEFAULT_GRIDS, **(grids if isinstance(grids, dict) else {})})
+        specs = {**DEFAULT_GRIDS, **(grids if isinstance(grids, dict) else {})}
+        if (specs.get("PSKM") or {}).get("param") == "tau":       # one comparison, one time point: no grid on PSKM's tau
+            specs.pop("PSKM")
+            questions.append("PSKM: no grid on tau: one comparison has one time point t* for every method; run another "
+                             "comparison for another tau.")
+        questions += _add_grids(plan, box, register, endpoint, specs)
         in_plan = {c["method_id"] for c in plan["configurations"]} - set(ANCHORS)
         questions += [f"{mid}: the grid given for it is not used, because the method is not in this plan."
                       for mid in (grids if isinstance(grids, dict) else {}) if grids[mid] and mid not in in_plan]

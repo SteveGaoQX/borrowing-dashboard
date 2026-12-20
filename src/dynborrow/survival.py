@@ -35,6 +35,16 @@ def default_t_star(ds: dict) -> tuple[float, str]:
         (last, "default: the last time break (both current arms are followed beyond it)")
 
 
+def pskm_tau_limit(ds: dict) -> float | None:
+    """The largest tau PSKM can be compared at: within both current arms' follow-up (its Kaplan-Meier curves) and at most
+    the last time break (the furthest time point the piecewise survival methods estimate, so every row can share t*)."""
+    try:
+        mf = min(float(ds["current"][a]["max_followup"]) for a in ("treatment", "control"))
+        return min(mf, float(ds["endpoint"]["time_breaks"][-1]))
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+
+
 def t_star_of(ds: dict, estimand: dict | None) -> float:
     ts = (estimand or {}).get("t_star")
     return float(ts) if ts is not None else default_t_star(ds)[0]

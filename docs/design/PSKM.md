@@ -35,7 +35,8 @@ external controls); single-arm version Chen et al. (2022), J Biopharm Stat 32:40
 - Compare-all sets the plan's t* to PSKM's τ when the analyst has not set t*, so that every method's RMST and survival
   rows are at the same time point (Studio's confirmation shows that t*); if the plan's t* (set or default) differs from
   τ, the engine warns. In a comparison τ must also be at most the last time break, the furthest point the piecewise
-  survival methods estimate; otherwise compare-all leaves PSKM out and says why.
+  survival methods estimate; otherwise compare-all leaves PSKM out and says why. Studio's τ field shows and checks this
+  limit, and compare-all runs no grid on τ (one comparison, one time point).
 
 ## Decisions and where each is implemented and checked
 

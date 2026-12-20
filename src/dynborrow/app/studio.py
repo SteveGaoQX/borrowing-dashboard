@@ -966,7 +966,7 @@ def server(input, output, session):
             vals = dict(values()); vals[mid] = {param: None}; values.set(vals)
             src = dict(values_src()); src[mid] = "unset"; values_src.set(src)
             return None
-        err = S.check_value(mid, param, value, REGISTER, ds()["endpoint"]["type"])
+        err = S.check_value(mid, param, value, REGISTER, ds()["endpoint"]["type"], dataset=ds())
         errs = dict(value_errors())
         if err:
             errs[mid] = err

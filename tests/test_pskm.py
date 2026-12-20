@@ -104,6 +104,24 @@ def test_tau_hint_never_shows_a_value_above_the_follow_up():
     for x in (27.6378, 123.45678, 0.000012345, 5.0, 99999.99):
         assert float(S.floor_text(x)) <= x and float(S.floor_text(x)) > 0
     assert S.floor_text(123.45678) == "123.456" and S.floor_text(27.6378) == "27.6378"
+    assert S.floor_text(1.13) == "1.13" and float(S.floor_text(13.107299999999999)) <= 13.107299999999999
+
+
+def test_tau_limit_is_the_follow_up_and_the_last_time_break():
+    ds = _ds(); ds["endpoint"]["time_breaks"] = [0, 3, 6, 9, 12, 18, 24]
+    assert "at most 24:" in S.value_hint("PSKM", "tau", ds)
+    assert "at most 24" in S.check_value("PSKM", "tau", 26, REG, "survival", dataset=ds)
+    assert S.check_value("PSKM", "tau", 24, REG, "survival", dataset=ds) is None
+
+
+def test_no_grid_on_PSKM_tau_in_a_comparison():
+    plan = comparison_plan(_ds(), REG, DATASETS, overrides={"PSKM": {"tau": 12}}, grids={"PSKM": {"param": "tau", "values": [6, 26]}})
+    assert [c["params"]["tau"] for c in plan["configurations"] if c["method_id"] == "PSKM"] == [12]
+    assert not any(g["base_config_id"].startswith("pskm") for g in plan.get("sensitivity", []))
+    assert any(q.startswith("PSKM: no grid on tau") for q in plan["review_questions"])
+    plan = comparison_plan(_ds(), REG, DATASETS, overrides={"PSKM": {"tau": 12}}, grids=True)          # the default grid is on A
+    g = next(g for g in plan["sensitivity"] if g["base_config_id"] == "pskm")
+    assert g["param"] == "total_borrow" and g["values"] == [32, 96]
 
 
 def test_studio_lists_PSKM_with_an_empty_required_tau_field():
@@ -112,7 +130,7 @@ def test_studio_lists_PSKM_with_an_empty_required_tau_field():
     vals, src = S.initial_values(comparison_plan(ds, REG, DATASETS), ds)
     assert vals["PSKM"] == {"tau": None} and src["PSKM"] == "required"
     assert "estimand" in S.value_source_note("required", "PSKM", "survival")
-    assert "months" in S.value_hint("PSKM", "tau", ds) and "at most 27.6378," in S.value_hint("PSKM", "tau", ds)
+    assert "months" in S.value_hint("PSKM", "tau", ds) and "at most 27.6378:" in S.value_hint("PSKM", "tau", ds)
     assert S.check_value("PSKM", "tau", 12, REG, "survival") is None              # A is the plan's, not this field's
     assert "less than or equal to the minimum" in S.check_value("PSKM", "tau", 0, REG, "survival")
     assert S.check_value("PSKM", "tau", None, REG, "survival") == "Enter a value."

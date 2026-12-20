@@ -21,6 +21,7 @@ import re
 from typing import Any
 
 from ..register import MethodRegister
+from ..survival import pskm_tau_limit
 from ..screening import (
     ANALYST_CHOICES,
     ANCHORS,
@@ -599,12 +600,10 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
     endpoint = dataset["endpoint"]["type"]
     if (method_id, endpoint) == ("PSKM", "survival") and param == "tau":
         unit = dataset["endpoint"].get("time_unit") or "time units"
-        try:
-            mf = min(float(dataset["current"][a]["max_followup"]) for a in ("treatment", "control"))
-        except (KeyError, TypeError, ValueError):
-            mf = None
+        lim = pskm_tau_limit(dataset)
         return (f"No default: the time point at which survival and RMST are compared, in {unit}, from your estimand"
-                + (f" (at most {floor_text(mf)}, the current trial's follow-up)." if mf else "."))
+                + (f" (at most {floor_text(lim)}: within the current trial's follow-up and the last time break, so that "
+                   f"every method is compared at it)." if lim else "."))
     if (method_id, endpoint) in REQUIRED_VALUES and param == REQUIRED_VALUES[(method_id, endpoint)][0]:
         return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "
                 "units: the pooled mean of all historical patients, or your own number. Its SD is one patient's information.")
@@ -721,10 +720,17 @@ def value_source_note(source: str | None, method_id: str, endpoint: str | None) 
     return "prefilled example: set your own"
 
 
-def check_value(method_id: str, param: str, value: Any, register: MethodRegister, endpoint: str) -> str | None:
-    """None when the register accepts the value, else the problem in one sentence."""
+def check_value(method_id: str, param: str, value: Any, register: MethodRegister, endpoint: str,
+                dataset: dict | None = None) -> str | None:
+    """None when the register accepts the value (and, given the dataset, PSKM's tau is within its limit), else the
+    problem in one sentence."""
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return "Enter a value."
+    if (method_id, param) == ("PSKM", "tau") and dataset is not None and isinstance(value, (int, float)):
+        lim = pskm_tau_limit(dataset)
+        if lim is not None and value > lim:
+            return (f"tau must be at most {floor_text(lim)}: within the current trial's follow-up and the last time break, "
+                    "so that every method is compared at the same time point.")
     try:
         register.validate_params(method_id, {param: required_override(method_id, param, value)}, endpoint)
     except Exception as e:  # the register's schema message
@@ -817,12 +823,18 @@ def p_words(v: dict) -> str:
 
 
 def floor_text(x: float, digits: int = 6) -> str:
-    """x written with `digits` significant digits, rounded down, so that the number shown is never above x."""
-    if x <= 0:
+    """x written with `digits` significant digits, rounded down in decimal (from the float's shortest repr), so that the
+    number shown is never above x."""
+    from decimal import ROUND_FLOOR, Decimal
+    d = Decimal(repr(float(x)))
+    if d <= 0:
         return f"{x:g}"
-    e = digits - 1 - math.floor(math.log10(x))
-    v = math.floor(x * 10 ** e) / 10 ** e
-    return f"{v:.{max(e, 0)}f}".rstrip("0").rstrip(".") if e > 0 else f"{v:.0f}"
+    q = Decimal(1).scaleb(d.adjusted() - digits + 1)
+    v = d.quantize(q, rounding=ROUND_FLOOR)
+    if float(v) > x:                         # cannot happen from repr; kept as the guarantee
+        v -= q
+    t = format(v, "f")
+    return t.rstrip("0").rstrip(".") if "." in t else t
 
 
 def frequentist_level(alpha: float | None, cut: float | None) -> float | None:
