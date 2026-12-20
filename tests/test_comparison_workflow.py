@@ -141,7 +141,7 @@ def test_live_engines_on_the_imbalanced_example(tmp_path):
     because the external controls' raw rate (0.44) equals the current controls'."""
     p = EXAMPLES_DIR / "datasets" / "synthetic_pscl_imbalanced_v1.json"
     ds = json.loads(p.read_text())
-    graph, config, state = start(ds, None, {"exclude": ["COMMENSURATE"]}, dataset_dir=p.parent, out_root=tmp_path, workers=4)
+    graph, config, state = start(ds, None, {"exclude": ["COMMENSURATE", "PS_COMMENSURATE"]}, dataset_dir=p.parent, out_root=tmp_path, workers=4)   # CmdStan methods: CI has no CmdStan
     assert review_of(graph, config)["screening"]["covariates"]["verdict"] == "substantial"
     state = approve(graph, config)
     assert state["status"] == "complete", state.get("error")

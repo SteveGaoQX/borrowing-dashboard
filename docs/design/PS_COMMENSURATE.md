@@ -29,7 +29,8 @@ commensurate priors for augmenting the control arm with real-world data (binary 
   patients must have individual records.
 - Matching: N_E > N_CD (otherwise nothing is kept), and at least as many external controls as current patients (1:1
   matching of every current patient). The run stops and suggests the weighting route.
-- The PS regression must converge (no complete separation of current and external patients).
+- The PS regression must converge, and the covariates must not separate current and external patients (non-overlapping PS ranges, or fitted PS at 0 or 1): glm can report convergence under separation, and weights rescaled to a fixed total would then borrow fully from external controls with no overlap.
+- Studio reads the PS diagnostics from `borrowing.ps_diagnostics` (SMD before and after, weights and Kish size, PS histogram); the method is labelled "PS-weighted or matched".
 
 ## Decisions and where each is implemented and checked
 

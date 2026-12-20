@@ -189,7 +189,7 @@ def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int 
 COVARIATE_MODES = {"adjust": "Covariate-adjusted", "ignore": "Outcome-based", "both": "Both"}  # Steve 2026-11-30
 # How a method uses the covariates; every other method compares the external controls as they are.
 ADJUSTMENT = {"PSCL": "PS-stratified", "PSKM": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regression-adjusted", "PS_PP": "PS-stratified",
-              "SREC": "regression-adjusted (AIPW)"}
+              "SREC": "regression-adjusted (AIPW)", "PS_COMMENSURATE": "PS-weighted or matched"}
 
 
 # methods whose covariates are optional (participant_level: optional): adjusted only in a result that fitted them

@@ -52,13 +52,8 @@ engine_ps_commensurate <- function(dataset, params, estimand, execution, rules =
   f <- commensurate_psborrow2_fit(dataset, pr, execution, pf = pf, weights = w)
   out <- commensurate_psborrow2_summary(f, dataset, pr, execution, rules)
   ext_w <- w[fr$grp == 0L]
-  step1 <- list(route = route, weight_scale = if (route == "weighting") scale,
-                external_weight_total = sum(ext_w), external_kish_size = if (sum(ext_w^2) > 0) sum(ext_w)^2 / sum(ext_w^2) else 0,
-                external_kept = sum(ext_w > 0), n_external = length(ext_w),
-                ps_external = stats::quantile(ps[fr$grp == 0L], c(0, 0.25, 0.5, 0.75, 1), names = FALSE),
-                ps_current = stats::quantile(ps[fr$grp == 1L], c(0, 0.25, 0.5, 0.75, 1), names = FALSE),
-                smd = ps_commensurate_smd(fr, af$covariates, af$labels, w))
-  out$borrowing$conflict_diagnostics$ps_step <- step1
+  # the propensity-score diagnostics in the structure Studio's balance and overlap checks read (as PS-SAM and ADJ_REG)
+  out$borrowing$ps_diagnostics <- ps_commensurate_diagnostics(fr, af$covariates, af$labels, ps, w, route, scale)
   out$borrowing$prior_description <- paste0(
     sprintf("PS commensurate prior: step 1 %s (propensity score of current-trial membership by logistic regression on %s); step 2 ",
             if (route == "weighting") sprintf("weights e/(1 - e) on the external controls, adding up to %s (%.4g)",
@@ -66,18 +61,28 @@ engine_ps_commensurate <- function(dataset, params, estimand, execution, rules =
             else sprintf("optimal 1:1 matching of all current patients to external controls, %d matched external controls kept", sum(ext_w > 0)),
             paste(af$labels, collapse = ", ")),
     sub(" (conditional on the covariates)", "", out$borrowing$prior_description, fixed = TRUE), "; the outcome model has no covariates (as the paper)")
-  out$warnings <- c(out$warnings, f$frame$warnings)
+  out$warnings <- c(f$frame$warnings, mcmc_warnings(f$diag), out$borrowing$ps_diagnostics$flags)
+  out$n_draws <- f$diag$draws_retained   # the draws actually kept, not execution$n_draws
   out$engine <- engine_meta("psborrow2", "psborrow2",
                             sprintf("glm PS -> %s -> create_analysis_obj(borrowing_hierarchical_commensurate, weight_var) + mcmc_sample", route))
   out
 }
 
 # Propensity score of current-trial membership (both current arms against the external controls), main effects.
+# Refused before the PS is used: no convergence, non-finite coefficients, or (quasi-)complete separation, which
+# glm.fit can report as converged: the PS ranges of current and external patients do not overlap, or fitted values
+# sit at 0 or 1. Weights normalised to a fixed total would otherwise borrow fully from external controls with no overlap.
 ps_commensurate_ps <- function(fr, covs) {
-  x <- as.matrix(fr[covs])
-  fit <- suppressWarnings(stats::glm.fit(cbind(1, x), as.numeric(fr$grp == 1L), family = stats::binomial()))
-  if (!isTRUE(fit$converged)) stop("PS commensurate prior: the propensity-score logistic regression did not converge (complete separation of current and external patients?)", call. = FALSE)
-  as.numeric(fit$fitted.values)
+  x <- as.matrix(fr[covs]); cur <- fr$grp == 1L
+  fit <- suppressWarnings(stats::glm.fit(cbind(1, x), as.numeric(cur), family = stats::binomial()))
+  ps <- as.numeric(fit$fitted.values)
+  if (!isTRUE(fit$converged) || any(!is.finite(fit$coefficients[!is.na(fit$coefficients)])))
+    stop("PS commensurate prior: the propensity-score logistic regression did not converge", call. = FALSE)
+  eps <- 1e-8
+  if (max(ps[!cur]) <= min(ps[cur]) || max(ps[cur]) <= min(ps[!cur]) || any(ps < eps | ps > 1 - eps))
+    stop("PS commensurate prior: the covariates separate current and external patients (the propensity scores of the two groups do not overlap, or some are 0 or 1), so the external controls cannot be weighted or matched to the current patients",
+         call. = FALSE)
+  ps
 }
 
 # External weights e / (1 - e), rescaled to add up to the number of external controls (Wang 2022, 2.2.1) or to their Kish
@@ -109,13 +114,41 @@ ps_commensurate_match <- function(fr, covs, seed) {
   w
 }
 
-# Standardized mean differences of the covariates, current vs external controls, before and after step 1.
-ps_commensurate_smd <- function(fr, covs, labels, w) {
-  cur <- fr$grp == 1L; ext <- !cur
-  lapply(seq_along(covs), function(k) {
-    x <- fr[[covs[k]]]
-    s <- sqrt((stats::var(x[cur]) + stats::var(x[ext])) / 2)
-    mw <- if (sum(w[ext]) > 0) sum(w[ext] * x[ext]) / sum(w[ext]) else NA_real_
-    list(name = labels[k], before = (mean(x[cur]) - mean(x[ext])) / s, after = (mean(x[cur]) - mw) / s)
+# Propensity-score diagnostics in the shared structure (borrowing.ps_diagnostics): PS model, what was kept, the weights,
+# standardized mean differences (external - current) / pooled sd before and after step 1 (after = the weighted, or for
+# matching the kept, external controls), a PS histogram and the thresholds Studio's checks use.
+ps_commensurate_diagnostics <- function(fr, covs, labels, ps, w, route, scale) {
+  cur <- fr$grp == 1L; ext <- !cur; cc <- cur & fr$arm == "control"; ct <- cur & fr$arm == "treatment"
+  we <- w[ext]; kept <- ext & w > 0
+  thr <- PSCL_THRESHOLDS
+  smd <- lapply(seq_along(covs), function(k) {
+    x <- fr[[covs[k]]]; s <- sqrt((stats::var(x[cur]) + stats::var(x[ext])) / 2)
+    if (!is.finite(s) || s == 0) s <- NA_real_
+    list(covariate = unname(labels[k]), before = (mean(x[ext]) - mean(x[cur])) / s,
+         after_weighting = if (sum(we) > 0) (sum(we * x[ext]) / sum(we) - mean(x[cur])) / s else NA_real_)
   })
+  flags <- character()
+  bad <- Filter(function(r) is.finite(r$after_weighting) && abs(r$after_weighting) > thr$abs_smd, smd)
+  if (length(bad)) flags <- sprintf("residual imbalance after PS %s: %s (|SMD| > %.1f)", if (route == "weighting") "weighting" else "matching",
+                                    paste(vapply(bad, function(r) sprintf("%s %.2f", r$covariate, r$after_weighting), ""), collapse = ", "), thr$abs_smd)
+  br <- seq(0, 1, by = 0.05); h <- function(m) as.integer(graphics::hist(ps[m], breaks = br, plot = FALSE)$counts)
+  kish <- if (sum(we^2) > 0) sum(we)^2 / sum(we^2) else 0
+  list(route = route,
+       ps_model = sprintf("logistic regression of current-trial membership on %s, main effects, all %d current and %d external records",
+                          paste(unname(labels), collapse = ", "), sum(cur), sum(ext)),
+       trimming = list(n_external = sum(ext), n_trimmed = 0L, n_retained = sum(kept),
+                       note = if (route == "weighting") "no trimming: every external control keeps its weight"
+                              else sprintf("matching keeps %d matched external controls (N_E - N_CD); the others are not used, which is the design, not a trimming for poor overlap", sum(kept))),
+       weighting = list(definition = if (route == "weighting") sprintf("external weight = e / (1 - e), rescaled to add up to %s", if (scale == "kish") "the Kish effective sample size" else "the number of external controls")
+                                     else "external weight 1 for each kept matched control, 0 otherwise",
+                        weight_scale = if (route == "weighting") scale, weight_total = sum(we), kish_ess = kish,
+                        n_external = sum(ext), n_kept = sum(kept),
+                        max_rescaled_weight = max(we), weight_ratio_max_min = if (min(we[we > 0]) > 0) max(we) / min(we[we > 0]) else NA_real_),
+       smd = list(definition = "(external mean - current mean) / sqrt((var_current + var_external) / 2) over all current participants; after_weighting uses the PS-weighted (weighting) or the kept (matching) external controls",
+                  rows = smd),
+       ps_histogram = c(list(breaks = br, current_control = h(cc), current_treatment = h(ct), external_retained = h(kept)),
+                        if (route == "matching") list(external_not_kept = h(ext & !kept))),
+       overlap = list(ps_current_range = range(ps[cur]), ps_external_range = range(ps[ext]),
+                      n_external_outside_current_range = sum(ext & (ps < min(ps[cur]) | ps > max(ps[cur])))),
+       thresholds = thr, flags = flags)
 }

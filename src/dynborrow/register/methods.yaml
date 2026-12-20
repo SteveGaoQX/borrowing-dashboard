@@ -1200,9 +1200,9 @@ methods:
       properties:
         route: {enum: [weighting, matching], default: weighting}
         weight_scale: {enum: [n_external, kish], default: n_external, description: "weighting only: what the external weights add up to"}
-        tau_prior: {type: object, properties: {dist: {const: gamma}, shape: {type: number, exclusiveMinimum: 0}, rate: {type: number, exclusiveMinimum: 0}}, default: {dist: gamma, shape: 1, rate: 1}}
-        baseline_prior: {type: object, properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 100}, description: "prior on the external control log-odds alpha_ext"}
-        trt_prior: {type: object, properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 100}, description: "prior on the treatment log odds ratio"}
+        tau_prior: {type: object, additionalProperties: false, required: [shape, rate], properties: {dist: {const: gamma}, shape: {type: number, exclusiveMinimum: 0}, rate: {type: number, exclusiveMinimum: 0}}, default: {dist: gamma, shape: 1, rate: 1}, description: "a given prior must have both shape and rate"}
+        baseline_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 100}, description: "prior on the external control log-odds alpha_ext; a given prior must have both mean and sd"}
+        trt_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 100}, description: "prior on the treatment log odds ratio; a given prior must have both mean and sd"}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000, description: "per chain, warmup included"}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.99}, max_treedepth: {type: integer, default: 12}}}
     engines:
       - {name: psborrow2, package: psborrow2, function: "glm PS -> weights or MatchIt optimal matching -> create_analysis_obj(borrowing_hierarchical_commensurate, weight_var) -> mcmc_sample", site: local_if_stan, note: "CmdStan; the same psborrow2 wrapper as COMMENSURATE, with one likelihood weight per patient; matching needs MatchIt and optmatch"}

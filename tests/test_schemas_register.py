@@ -57,3 +57,12 @@ def test_ps_commensurate_compatibility_needs_covariates_and_refuses_record_colum
         bad = json.loads(json.dumps(ds)); bad["participant_level"]["columns"]["covariates"] = covs
         r = row(bad)
         assert not r["compatible"] and any(why in x for x in r["reasons"]), r
+
+
+def test_ps_commensurate_priors_must_be_complete():
+    reg = MethodRegister()
+    with pytest.raises(ParamError):
+        reg.validate_params("PS_COMMENSURATE", {"tau_prior": {"shape": 2}}, "binary")
+    with pytest.raises(ParamError):
+        reg.validate_params("PS_COMMENSURATE", {"trt_prior": {"sd": 5}}, "binary")
+    reg.validate_params("PS_COMMENSURATE", {"tau_prior": {"dist": "gamma", "shape": 2, "rate": 1}, "route": "matching"}, "binary")

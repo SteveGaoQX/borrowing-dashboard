@@ -45,7 +45,8 @@ test_that("check 1: the engine equals a direct psborrow2 fit with the same rows,
       expect_equal(r$estimates[[q]]$sd, sd(d[[q]]), tolerance = 1e-10, label = paste(route, q, "sd"))
     }
     cd <- r$borrowing$conflict_diagnostics
-    expect_lt(cd$max_rhat, 1.05); expect_equal(cd$ps_step$route, route)
+    expect_lt(cd$max_rhat, 1.05); expect_equal(r$borrowing$ps_diagnostics$route, route)
+    expect_equal(r$n_draws, 2L * 1000L)                                     # the draws kept, not execution$n_draws
     expect_match(r$borrowing$prior_description, "tau ~ Gamma\\(shape 1, rate 1\\)")
   }
 })
@@ -92,6 +93,15 @@ test_that("check 3: every external weight 0 is the current-only analysis (psborr
   }
 })
 
+test_that("check 4: complete separation of current and external patients is refused before the PS is used", {
+  # a binary covariate that tells the two groups apart: glm.fit can still report convergence, the PS go to 0 and 1
+  fr <- data.frame(grp = rep(c(1L, 0L), each = 10), arm = rep(c("treatment", "control", "control"), length.out = 20),
+                   y = rep(0:1, 10), z = rep(c(1, 0), each = 10), x = sin(1:20))
+  expect_error(ps_commensurate_ps(fr, c("z", "x")), "the covariates separate current and external patients")
+  fr$z[c(1, 11)] <- fr$z[c(11, 1)]                                       # one patient on each side swapped: overlap
+  expect_true(all(is.finite(ps_commensurate_ps(fr, c("z", "x")))))
+})
+
 test_that("check 4: inputs the method cannot use are refused with the reason", {
   run <- function(ds, params = list()) engine_ps_commensurate(ds, params, list(), psc_ex())
   expect_error(run(psc_data(covariates = character())), "needs at least one covariate")
@@ -111,7 +121,10 @@ test_that("dispatcher round trip: run_configuration with the default route", {
               data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.0")
   r <- run_configuration(env, psc_data())
   expect_equal(r$status, "ok"); expect_equal(r$engine$name, "psborrow2")
-  expect_equal(r$borrowing$conflict_diagnostics$ps_step$route, "weighting")
-  expect_equal(r$borrowing$conflict_diagnostics$ps_step$external_weight_total, 300)
+  ps <- r$borrowing$ps_diagnostics
+  expect_equal(ps$route, "weighting"); expect_equal(ps$weighting$weight_total, 300)
+  expect_equal(vapply(ps$smd$rows, `[[`, "", "covariate"), c("x1", "x2", "x3", "x4"))
+  expect_true(all(vapply(ps$smd$rows, function(x) is.finite(x$after_weighting), TRUE)))
+  expect_equal(r$provenance$n_draws, 2000L)                               # the draws kept (2 chains x 1000), not execution$n_draws
   expect_true(r$decision_probabilities[[1]]$posterior_probability > 0 && r$decision_probabilities[[1]]$posterior_probability < 1)
 })
