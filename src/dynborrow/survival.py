@@ -205,6 +205,9 @@ def pskm_data_issues(ds: dict) -> list[str]:
     agg = [h["study_id"] for h in hist if h.get("format") != "participant_level"]
     if agg:
         out.append("PSKM needs every external study as participant-level records with covariates; interval summaries only: " + ", ".join(agg))
+    no_n = [h["study_id"] for h in hist if h.get("format") == "participant_level" and not h.get("n")]
+    if no_n:
+        out.append("PSKM needs the number of patients (n) of every external study, for the starting amount of borrowing: " + ", ".join(no_n))
     return out
 
 

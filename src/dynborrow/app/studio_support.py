@@ -604,7 +604,7 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
         except (KeyError, TypeError, ValueError):
             mf = None
         return (f"No default: the time point at which survival and RMST are compared, in {unit}, from your estimand"
-                + (f" (at most {mf:.4g}, the current trial's follow-up)." if mf else "."))
+                + (f" (at most {math.floor(mf * 1e4) / 1e4:g}, the current trial's follow-up)." if mf else "."))   # rounded down: accepted
     if (method_id, endpoint) in REQUIRED_VALUES and param == REQUIRED_VALUES[(method_id, endpoint)][0]:
         return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "
                 "units: the pooled mean of all historical patients, or your own number. Its SD is one patient's information.")
@@ -771,9 +771,9 @@ def _norm_cdf(z: float) -> float:
 def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | None]:
     """One-sided p-value of a frequentist result for the plan's decision rule: the engine's own test when it reports
     one, else computed from the estimate and its standard error (Wald). (p, how) or (None, None)."""
-    for d in result.get("frequentist_decisions") or []:
-        if d.get("p_value") is not None and (rule is None or d.get("quantity") in (None, rule.get("quantity"))):
-            return float(d["p_value"]), d.get("test") or "engine test"
+    d = engine_decision(result, rule)
+    if d is not None:
+        return float(d["p_value"]), d.get("test") or "engine test"
     if not rule:
         return None, None
     est = (result.get("estimates") or {}).get(rule.get("quantity")) or {}
@@ -786,13 +786,36 @@ def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | 
     return p, "one-sided Wald test from the estimate and its standard error"
 
 
-def two_sided(result: dict, rule: dict | None) -> dict | None:
-    """{'favourable': bool} when the engine's test of the rule is two-sided, else None."""
+def engine_decision(result: dict, rule: dict | None) -> dict | None:
+    """The engine's own test of this decision rule: the same name, or (unnamed) the same quantity, direction and
+    threshold; a test that names neither a rule nor a quantity counts for any rule; with no rule, the first test that
+    has a p-value."""
     for d in result.get("frequentist_decisions") or []:
-        if d.get("sides") == "two-sided" and (rule is None or d.get("quantity") == rule.get("quantity")):
-            z = d.get("statistic") or 0.0
-            return {"favourable": (z > 0) if d.get("direction") == "greater" else (z < 0)}
+        if d.get("p_value") is None:
+            continue
+        if rule is None or (d.get("name") is None and d.get("quantity") is None):
+            return d
+        if d.get("name") is not None and rule.get("name") is not None:
+            if d["name"] == rule["name"]:
+                return d
+        elif (d.get("quantity"), d.get("direction"), float(d.get("threshold", 0))) == \
+                (rule.get("quantity"), rule.get("direction"), float(rule.get("threshold", 0))):
+            return d
     return None
+
+
+def two_sided(result: dict, rule: dict | None) -> dict | None:
+    """{'favourable': bool} when the engine's test of the rule is two-sided (PSKM test_sides two_sided), else None."""
+    d = engine_decision(result, rule)
+    if d is None or d.get("sides") != "two-sided":
+        return None
+    z = d.get("statistic") or 0.0
+    return {"favourable": (z > 0) if d.get("direction") == "greater" else (z < 0)}
+
+
+def p_words(v: dict) -> str:
+    """'one-sided p 0.012' or 'two-sided p 0.040' for a frequentist verdict."""
+    return f"{v.get('sides') or 'one-sided'} p {v['value']:.3f}"
 
 
 def frequentist_level(alpha: float | None, cut: float | None) -> float | None:
@@ -827,7 +850,8 @@ def verdicts(rows: list[dict], results: list[dict], plan: dict, alpha: float | N
                     # direction only: the same threshold for benefit (one-sided 0.025 / two-sided 0.05)
                     two = two_sided(res, rule)
                     ok = p < 2 * level and two["favourable"] if two else p < level
-                    v.update(kind="p_value", value=p, meets=ok, how=how)
+                    v.update(kind="p_value", value=p, meets=ok, how=how, sides="two-sided" if two else "one-sided",
+                             level=2 * level if two else level)
         out.append(v)
     return out
 
@@ -1262,7 +1286,7 @@ def summary_lines(rows: list[dict], verdict_rows: list[dict], plan: dict, result
     for r in base:
         v = by_cfg.get(r["config_id"]) or {}
         if v.get("meets"):
-            how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else f"one-sided p {v['value']:.3f}"
+            how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else p_words(v)
             concern = "; diagnostic concerns unresolved" if cautions(res.get(r["config_id"]), r) else ""
             met.append(f"{method_name(r['method_id'], register)} ({how}{concern})")
     judged = [r for r in base if (by_cfg.get(r["config_id"]) or {}).get("meets") is not None]
@@ -1302,7 +1326,7 @@ def results_header(rows: list[dict], verdict_rows: list[dict], results: list[dic
     def verdict_words(v):
         if not v or v.get("meets") is None:
             return None
-        how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else f"one-sided p {v['value']:.3f}"
+        how = f"P(benefit) {v['value']:.3f}" if v["kind"] == "probability" else p_words(v)
         return f"{how}, {'met' if v['meets'] else 'not met'}"
 
     nb = next((r for r in base if r["method_id"] == "NO_BORROW"), None)

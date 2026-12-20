@@ -85,6 +85,13 @@ def test_compare_all_waits_for_tau_and_prefills_A():
     plan = comparison_plan(ds, REG, DATASETS, overrides={"PSKM": {"tau": 40}})        # beyond follow-up: left out with the reason
     assert "PSKM" not in {c["method_id"] for c in plan["configurations"]}
     assert any("beyond the follow-up" in q for q in plan["review_questions"])
+    assert plan["estimand"]["t_star"] is None
+
+
+def test_compare_all_puts_every_method_at_PSKM_tau():
+    plan = comparison_plan(_ds(), REG, DATASETS, overrides={"PSKM": {"tau": 12}})
+    assert plan["estimand"]["t_star"] == 12.0                         # RMST and survival of every row at the same time point
+    assert any(q.startswith("t* = 12: the time point you set for PSKM") for q in plan["review_questions"])
 
 
 def test_studio_lists_PSKM_with_an_empty_required_tau_field():
@@ -93,7 +100,7 @@ def test_studio_lists_PSKM_with_an_empty_required_tau_field():
     vals, src = S.initial_values(comparison_plan(ds, REG, DATASETS), ds)
     assert vals["PSKM"] == {"tau": None} and src["PSKM"] == "required"
     assert "estimand" in S.value_source_note("required", "PSKM", "survival")
-    assert "months" in S.value_hint("PSKM", "tau", ds) and "27.64" in S.value_hint("PSKM", "tau", ds)
+    assert "months" in S.value_hint("PSKM", "tau", ds) and "at most 27.6378," in S.value_hint("PSKM", "tau", ds)
     assert S.check_value("PSKM", "tau", 12, REG, "survival") is None              # A is the plan's, not this field's
     assert "less than or equal to the minimum" in S.check_value("PSKM", "tau", 0, REG, "survival")
     assert S.check_value("PSKM", "tau", None, REG, "survival") == "Enter a value."
@@ -106,6 +113,9 @@ def test_gate_refuses_PSKM_without_what_it_needs(tmp_path):
         run_plan(_plan(ds, {"total_borrow": 64, "tau": 40}), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
     with pytest.raises(Exception, match="required property"):
         run_plan(_plan(ds, {"total_borrow": 64}), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    no_n = copy.deepcopy(ds); del no_n["historical"][0]["n"]
+    row = next(r for r in REG.compatibility(no_n) if r["method_id"] == "PSKM")
+    assert not row["compatible"] and any("number of patients (n)" in x for x in row["reasons"])
 
 
 @pytest.mark.parametrize("sides", ["one_sided", "two_sided"])
@@ -130,3 +140,21 @@ def test_round_trip_and_verdict(sides, tmp_path):
     v = S.verdicts(rows, rec.results, _plan(ds, {}, rules))[0]
     z = tests["rmst_difference"]["z"]
     assert v["kind"] == "p_value" and v["meets"] == (z > 1.959963984540054)     # same threshold for benefit either way
+    assert v["sides"] == want[0] and v["level"] == pytest.approx(want[1])
+    assert S.p_words(v).startswith(want[0] + " p ")
+
+
+def test_verdict_uses_the_engine_test_of_the_same_rule():
+    """A report-only rule on the same quantity must not lend its p-value to the decision rule."""
+    res = {"config_id": "pskm", "method_id": "PSKM", "status": "ok", "estimates": {"rmst_difference": {"estimate": 1.2, "se": 0.5}},
+           "frequentist_decisions": [
+               {"name": "any_gain", "quantity": "rmst_difference", "direction": "greater", "threshold": 0.0, "p_value": 0.008,
+                "statistic": 2.4, "sides": "two-sided"},
+               {"name": "margin", "quantity": "rmst_difference", "direction": "greater", "threshold": 1.0, "p_value": 0.689,
+                "statistic": 0.4, "sides": "two-sided"}]}
+    report = {"name": "any_gain", "quantity": "rmst_difference", "direction": "greater", "threshold": 0.0}
+    decide = {"name": "margin", "quantity": "rmst_difference", "direction": "greater", "threshold": 1.0, "probability": 0.975}
+    assert S.frequentist_p(res, decide)[0] == 0.689 and S.frequentist_p(res, report)[0] == 0.008
+    rows = [{"config_id": "pskm", "method_id": "PSKM", "status": "ok", "decision_probability": None}]
+    v = S.verdicts(rows, [res], {"decision_rules": [report, decide]})[0]
+    assert v["value"] == 0.689 and v["meets"] is False and v["sides"] == "two-sided"

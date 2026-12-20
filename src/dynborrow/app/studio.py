@@ -2321,7 +2321,7 @@ def server(input, output, session):
 
     def historical_mean_button(mid: str, param: str, d: dict):
         """For a value without a default that may be the pooled historical mean (robust MAP's centre, continuous)."""
-        if (mid, d["endpoint"]["type"]) not in S.REQUIRED_VALUES:
+        if (mid, d["endpoint"]["type"]) != ("RMAP", "continuous"):
             return None
         return ui.tags.button("Use the mean of all historical patients", class_="btn2", type="button",
                               title="Patient-weighted: sum of n x mean over the historical studies, divided by their total n",

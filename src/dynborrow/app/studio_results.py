@@ -112,7 +112,8 @@ def _verdict_words(v: dict | None, cut: float | None, level: float | None) -> st
         return None
     if v["kind"] == "probability":
         return f"P(benefit) {v['value']:.3f}" + (f"; the rule needs above {cut:g}" if cut is not None else "")
-    return f"one-sided p {v['value']:.3f}" + (f"; the rule needs below {level:.3g}" if level is not None else "")
+    lv = v.get("level", level)
+    return S.p_words(v) + (f"; the rule needs below {lv:.3g}" if lv is not None else "")
 
 
 def headline(outcome: dict, label: str, failed_names: list[str] | None = None) -> str:

@@ -386,6 +386,13 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             plan["configurations"].remove(c)
             skipped.append({"method_id": c["method_id"], "reason": "; ".join(problems)})
             questions = [q for q in questions if not q.startswith(c["method_id"] + ":")]
+    # PSKM's tau is the time point of the estimand: the other survival methods report RMST and survival at the same t*
+    # (after the gates' check, so a tau they refuse never becomes the plan's t*)
+    taus = {c["params"].get("tau") for c in plan["configurations"] if c["method_id"] == "PSKM" and c["params"].get("tau") is not None}
+    if endpoint == "survival" and len(taus) == 1 and plan["estimand"].get("t_star") is None:
+        plan["estimand"]["t_star"] = float(next(iter(taus)))
+        questions.append(f"t* = {plan['estimand']['t_star']:g}: the time point you set for PSKM (tau), used for every method's "
+                         f"RMST and survival so that the rows compare the same quantity.")
     if grids:
         questions += _add_grids(plan, box, register, endpoint, {**DEFAULT_GRIDS, **(grids if isinstance(grids, dict) else {})})
         in_plan = {c["method_id"] for c in plan["configurations"]} - set(ANCHORS)

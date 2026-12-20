@@ -106,7 +106,11 @@ test_that("tau is required, positive and within the current follow-up; a differe
   expect_match(run_configuration(pskm_env(tau = 0), ds)$error, "tau must be a number > 0")
   expect_match(run_configuration(pskm_env(tau = 40), ds)$error, "beyond the follow-up of the current trial")
   r <- run_configuration(pskm_env(tau = 12, estimand = surv_estimand(t_star = 18, log_hr = FALSE)), ds)
-  expect_true(any(grepl("t\\* = 18 for the other methods", r$warnings)))
+  expect_true(any(grepl("t\\* = 18 \\(plan", r$warnings)))
+  r <- run_configuration(pskm_env(tau = 12), ds)                     # no t* in the plan: the default t* differs too
+  expect_true(any(grepl("at t\\* = 27.64 \\(default", r$warnings)))
+  r <- run_configuration(pskm_env(tau = 12, estimand = surv_estimand(t_star = 12, log_hr = FALSE)), ds)
+  expect_false(any(grepl("different time point", r$warnings)))
 })
 
 test_that("rejects data PSKM cannot use and parameters outside their range", {
@@ -120,6 +124,26 @@ test_that("rejects data PSKM cannot use and parameters outside their range", {
   expect_match(run_configuration(pskm_env(), short)$error, "current treatment has 119 records")
   expect_match(run_configuration(pskm_env(A = -1), pskm_dataset())$error, "total_borrow must be a number >= 0")
   expect_match(run_configuration(pskm_env(sides = "both"), pskm_dataset())$error, "test_sides must be")
+})
+
+test_that("edge cases: tau before the first event, too few external controls, missing n, small strata", {
+  rule <- list(list(name = "rmst_superiority", quantity = "rmst_difference", direction = "greater", threshold = 0, probability = 0.975))
+  r <- run_configuration(pskm_env(64, 0.001, rules = rule), pskm_dataset())  # no event before tau: estimates exist, no test
+  expect_equal(r$status, "ok")
+  expect_equal(r$estimates$rmst_difference$se, 0)
+  for (t in r$survival$tests) { expect_null(t$p_value); expect_false(t$rejects); expect_match(t$note, "not tested") }
+  expect_length(r$frequentist_decisions, 0)
+  expect_true(any(grepl("jackknife SE is 0", r$warnings)))
+  few <- pskm_modified(edit_records = function(df) df[df$source == "current" | cumsum(df$source == "historical") <= 20, ],
+                       edit_dataset = function(ds) { ds$historical[[1]]$n <- 20; ds })
+  expect_match(run_configuration(pskm_env(A = 10), few)$error, "no stratum has at least 10 retained external controls")
+  r0 <- run_configuration(pskm_env(A = 0), few)                               # A = 0 needs no overlap
+  expect_equal(r0$status, "ok"); expect_equal(r0$borrowing$weight$value, 0)
+  no_n <- pskm_modified(edit_dataset = function(ds) { ds$historical[[1]]$n <- NULL; ds })
+  expect_match(run_configuration(pskm_env(), no_n)$error, "has no n")
+  d <- data.frame(`_strata_` = factor(c(1, 1, 1, 1, 2, 2, 2)), `_grp_` = 1, `_arm_` = c(0, 0, 1, 1, 0, 1, 1), check.names = FALSE)
+  expect_error(pskm_check_strata(d, 2), "stratum 2 has fewer than 2 current controls")
+  expect_invisible(pskm_check_strata(d[1:4, ], 1))
 })
 
 test_that("PSKM runs on a survival endpoint only", {

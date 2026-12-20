@@ -22,6 +22,18 @@ external controls); single-arm version Chen et al. (2022), J Biopharm Stat 32:40
 7. Wald intervals (`jackknife_confidence`) and Wald z-tests for the three statistics (`survival.tests`) and for the
    plan's decision rules on the quantities PSKM estimates (`frequentist_decisions`).
 
+## Limits the engine enforces
+
+- Every stratum needs at least 2 current treated and 2 current controls (a curve, and a jackknife that never deletes its
+  last patient); otherwise the run stops and asks for fewer strata.
+- psrwe measures the overlap only in strata with at least 10 retained external controls. With A > 0 and no such stratum
+  the run stops (A has nowhere to go); with A = 0 it runs without borrowing.
+- Every external study needs its number of patients n (for the record count check and the starting A).
+- When the jackknife SE of a statistic is 0 (for example τ before the first event) the estimate is reported and no test is
+  computed (`note` on the test, a warning for a decision rule).
+- Compare-all sets the plan's t* to PSKM's τ when the analyst has not set t*, so that every method's RMST and survival
+  rows are at the same time point; if the plan's t* (set or default) differs from τ, the engine warns.
+
 ## Decisions and where each is implemented and checked
 
 | Decision | Source | Code | Test |

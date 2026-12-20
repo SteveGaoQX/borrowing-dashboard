@@ -744,10 +744,8 @@
               "statistic",
               "estimate",
               "se",
-              "z",
               "sides",
               "alpha",
-              "p_value",
               "rejects"
             ],
             "properties": {
@@ -795,6 +793,10 @@
               },
               "favourable": {
                 "type": "boolean"
+              },
+              "note": {
+                "type": "string",
+                "description": "why z and p_value are absent (the test was not computed)"
               }
             }
           }

@@ -50,6 +50,9 @@ pskm_frame <- function(dataset) {
   chk <- function(mask, n, label) if (sum(mask) != n) stop(sprintf("participant_level: %s has %d records but the aggregate view says n = %d", label, sum(mask), n), call. = FALSE)
   chk(src == "current" & arm == "treatment", as.numeric(dataset$current$treatment$n), "current treatment")
   chk(src == "current" & arm == "control", as.numeric(dataset$current$control$n), "current control")
+  no_n <- vapply(hist, function(h) is.null(h$n) || !is.finite(as.numeric(h$n)), TRUE)
+  if (any(no_n)) stop(sprintf("participant_level: external study %s has no n (number of patients); PSKM needs it",
+                              paste(vapply(hist[no_n], function(h) as.character(h$study_id), ""), collapse = ", ")), call. = FALSE)
   chk(src == "historical", sum(vapply(hist, function(h) as.numeric(h$n), 0)), "historical (all studies)")
   out <- data.frame(grp = as.integer(src == "current"), arm = arm, time = tm, event = as.integer(ev))
   covs <- paste0("cov_", seq_along(labels))
@@ -102,15 +105,16 @@ pskm_estimates <- function(pd, nb, tau) {
   list(estimate = est, se = sqrt((n - 1) / n * colSums(dv^2))[names(est)], n = n, weights = wa, stratum = full, stratum_se = se_k)
 }
 
-# A stratum needs current treated and current controls for its two curves.
-pskm_check_strata <- function(ps_obj, K) {
-  d <- ps_obj$data; st <- as.integer(d[["_strata_"]])
+# A stratum needs at least two current treated and two current controls: one for each curve, and one more so that the
+# jackknife never deletes a curve's last patient.
+pskm_check_strata <- function(d, K) {
+  st <- as.integer(d[["_strata_"]])
   n_cc <- tabulate(st[d[["_grp_"]] == 1 & d[["_arm_"]] == 0], K)
   n_ct <- tabulate(st[d[["_grp_"]] == 1 & d[["_arm_"]] == 1], K)
-  bad <- which(n_cc == 0 | n_ct == 0)
+  bad <- which(n_cc < 2 | n_ct < 2)
   if (length(bad))
-    stop(sprintf("PSKM: stratum %s has no current %s, so its survival curve is undefined. Use fewer strata (n_strata = %d now)",
-                 paste(bad, collapse = ", "), paste(ifelse(n_cc[bad] == 0, "controls", "treated"), collapse = ", "), K), call. = FALSE)
+    stop(sprintf("PSKM: stratum %s has fewer than 2 current %s (the curve and its jackknife need at least 2). Use fewer strata (n_strata = %d now)",
+                 paste(bad, collapse = ", "), paste(ifelse(n_cc[bad] < 2, "controls", "treated"), collapse = ", "), K), call. = FALSE)
   invisible(TRUE)
 }
 
@@ -134,9 +138,16 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
   set.seed(execution$seed)
   ps_obj <- psrwe::psrwe_est(fr, v_covs = af$covariates, v_grp = "grp", cur_grp_level = 1, v_arm = "arm",
                              ctl_arm_level = "control", ps_method = "logistic", nstrata = K, trim_ab = "both", stra_ctl_only = FALSE)
-  pskm_check_strata(ps_obj, K)
-  bor <- psrwe::psrwe_borrow(ps_obj, total_borrow = A, method = "distance")
+  pskm_check_strata(ps_obj$data, K)
+  # psrwe measures the overlap only in strata with at least 10 retained external controls; with none, A has nowhere to go
+  # (psrwe divides by a zero sum of overlaps)
+  if (A > 0 && all(summary(ps_obj)$Summary$Distance[seq_len(K)] == 0))
+    stop("PSKM: no stratum has at least 10 retained external controls, the minimum psrwe needs to measure the overlap, so the external controls cannot be borrowed. Use fewer strata, or total_borrow = 0", call. = FALSE)
+  bor <- if (A > 0) psrwe::psrwe_borrow(ps_obj, total_borrow = A, method = "distance") else
+    suppressWarnings(psrwe::psrwe_borrow(ps_obj, total_borrow = 0, method = "distance"))
   tb <- bor$Borrow
+  if (A == 0) tb$N_Borrow <- 0                                       # nothing borrowed, whatever the overlaps
+  if (any(!is.finite(tb$N_Borrow))) stop("PSKM: psrwe returned undefined borrowed amounts (no measurable overlap)", call. = FALSE)
   e <- pskm_estimates(bor$data, tb$N_Borrow, tau)
   z_ci <- stats::qnorm(1 - (1 - level) / 2)
   se_desc <- "simple jackknife over all retained patients, strata and borrowed amounts held fixed (Chen et al. 2024, Appendix A; psrwe stderr_method 'sjk')"
@@ -156,14 +167,17 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
   higher <- !identical(dataset$endpoint$direction, "lower_is_better")
   # the paper's three tests at tau, all from the same strata and weights; 'favourable' = treatment better
   test <- function(name, key, fav_sign, what) {
-    z <- e$estimate[[key]] / e$se[[key]]
-    zf <- fav_sign * z
+    se <- unname(e$se[[key]])
+    out <- list(statistic = name, definition = what, estimate = unname(e$estimate[[key]]), se = se,
+                favourable_direction = if (fav_sign > 0) "positive" else "negative", sides = PSKM_SIDES[[sides]],
+                alpha = if (sides == "one_sided") 0.025 else 0.05)
+    if (!is.finite(se) || se <= 0)                                     # e.g. tau before the first event: nothing to test
+      return(c(out, list(rejects = FALSE, note = "not tested: the jackknife SE is 0 (no events up to tau that move the statistic)")))
+    z <- unname(e$estimate[[key]] / se); zf <- fav_sign * z
     p <- if (sides == "one_sided") stats::pnorm(zf, lower.tail = FALSE) else 2 * stats::pnorm(-abs(z))
-    list(statistic = name, definition = what, estimate = unname(e$estimate[[key]]), se = unname(e$se[[key]]), z = unname(z),
-         favourable_direction = if (fav_sign > 0) "positive" else "negative", sides = PSKM_SIDES[[sides]],
-         alpha = if (sides == "one_sided") 0.025 else 0.05, p_value = unname(p),
-         rejects = unname(if (sides == "one_sided") zf > stats::qnorm(0.975) else abs(z) > stats::qnorm(0.975)),
-         favourable = unname(zf > 0))
+    c(out, list(z = z, p_value = unname(p),
+                rejects = unname(if (sides == "one_sided") zf > stats::qnorm(0.975) else abs(z) > stats::qnorm(0.975)),
+                favourable = unname(zf > 0)))
   }
   s_rmst <- if (higher) 1 else -1
   tests <- list(
@@ -171,12 +185,13 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
     test("survival_difference", "km", s_rmst, "difference of survival at tau (treatment minus control), Wald z with the jackknife SE (2.3.1)"),
     test("logrank", "lrk", -s_rmst, "stratified log-rank: observed minus expected events of the treated arm up to tau, G / SE(G) (2.3.2); negative = fewer treated events than expected"))
   # the plan's decision rules on the quantities PSKM estimates: Wald tests from the estimate and its jackknife SE
-  fdec <- list(); skipped <- character()
+  fdec <- list(); skipped <- character(); flat <- character()
   for (r in rules) {
     qn <- as.character(r$quantity)
     if (!qn %in% names(est)) { skipped <- c(skipped, qn); next }
     x <- est[[qn]]; thr <- as.numeric(r$threshold %||% 0)
-    z <- if (x$se > 0) (x$estimate - thr) / x$se else if (x$estimate == thr) 0 else sign(x$estimate - thr) * Inf
+    if (!is.finite(x$se) || x$se <= 0) { flat <- c(flat, qn); next }
+    z <- (x$estimate - thr) / x$se
     zf <- if (identical(r$direction, "greater")) z else -z
     p <- if (sides == "one_sided") stats::pnorm(zf, lower.tail = FALSE) else 2 * stats::pnorm(-abs(z))
     fdec[[length(fdec) + 1]] <- list(name = r$name, quantity = qn, direction = r$direction, threshold = thr, p_value = p, statistic = z,
@@ -184,6 +199,8 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
                                      sides = PSKM_SIDES[[sides]])
   }
   warns <- character()
+  if (length(flat))
+    warns <- c(warns, sprintf("decision rule quantity %s: its jackknife SE is 0 (no events up to tau that move it), so no test computed", paste(unique(flat), collapse = ", ")))
   if (length(skipped))
     warns <- c(warns, sprintf("decision rule quantity %s: PSKM does not estimate it (no hazard model, so no hazard ratio); no test computed", paste(unique(skipped), collapse = ", ")))
   # per-stratum follow-up: a stratum's curve is flat after its last follow-up time
@@ -194,9 +211,10 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
   }, 0)
   if (any(short < tau)) warns <- c(warns, sprintf("stratum %s: a current arm is followed only to %s, before tau = %g; its Kaplan-Meier curve is held flat to tau",
                                                   paste(which(short < tau), collapse = ", "), paste(sprintf("%.4g", short[short < tau]), collapse = ", "), tau))
-  ts <- estimand$t_star
-  if (!is.null(ts) && abs(as.numeric(ts) - tau) > 1e-9 * max(1, tau))
-    warns <- c(warns, sprintf("PSKM compares at tau = %g but the plan's estimand sets t* = %g for the other methods: their RMST and survival rows are at a different time point", tau, as.numeric(ts)))
+  # the other survival methods of the plan report RMST and survival at t* (the plan's, or its default)
+  ts <- tryCatch(survival_t_star(dataset, estimand), error = function(e) NULL)
+  if (!is.null(ts) && abs(ts$value - tau) > 1e-9 * max(1, tau))
+    warns <- c(warns, sprintf("PSKM compares at tau = %g but the other survival methods of this plan report RMST and survival at t* = %.4g (%s): their rows are at a different time point", tau, ts$value, ts$source))
   # the PS diagnostics shared with PSCL, with the RMST per stratum in the effect columns
   ses <- function(a, b = NULL) data.frame(Mean = if (is.null(b)) e$stratum[, a] else e$stratum[, a] - e$stratum[, b],
                                           StdErr = if (is.null(b)) e$stratum_se[, a] else NA_real_)
