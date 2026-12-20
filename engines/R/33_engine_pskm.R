@@ -267,13 +267,14 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
     })
     br <- seq(min(ps), max(ps), length.out = 26)
     h <- function(m) as.integer(graphics::hist(ps[m], breaks = br, plot = FALSE, include.lowest = TRUE)$counts)
-    strata <- lapply(seq_len(K), function(k) list(stratum = k, n_external = tb$N_RWD[k], n_current_control = tb$N_Cur_CTL[k],
+    cuts <- stats::quantile(ps[g == 1], seq(0, 1, length.out = K + 1), names = FALSE)
+    strata <- lapply(seq_len(K), function(k) list(stratum = k, ps_lower = cuts[k], ps_upper = cuts[k + 1], n_external = tb$N_RWD[k], n_current_control = tb$N_Cur_CTL[k],
                                                   n_current_treatment = tb$N_Cur_TRT[k], overlap = NULL, proportion = 0, n_borrow = 0, lambda = 0))
     diag <- list(table = list(note = sprintf("%d of %d external controls inside the current trial's propensity-score range: no overlap can be measured and nothing is borrowed", n_kept, n_ext),
                               overlap_measured = FALSE,
                               trimming = list(n_external = n_ext, n_trimmed = n_ext - n_kept, n_retained = n_kept),
                               strata = strata, thresholds = PSCL_THRESHOLDS,
-                              smd = list(definition = "(external mean - current-control mean) / sqrt((var_current_control + var_external) / 2); within_strata undefined: no stratum has external controls to compare",
+                              smd = list(definition = "(external mean - current-control mean) / sqrt((var_current_control + var_external) / 2); within_strata undefined: too few external controls remain after trimming (fewer than 2) to compare within strata",
                                          rows = smd),
                               ps_histogram = list(breaks = br, current_control = h(cc), current_treatment = h(g == 1 & a == 1),
                                                   external_retained = h(kept), external_trimmed = h(ex & is.na(pst)))), flags = character())

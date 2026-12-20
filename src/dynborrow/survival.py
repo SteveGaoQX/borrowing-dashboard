@@ -58,9 +58,14 @@ def pskm_t_star_issues(plan: dict, ds: dict) -> list[str]:
     except (KeyError, TypeError, ValueError, IndexError):
         lim = None
     lim = math.inf if lim is None else lim
-    taus = [(cid, t) for cid, t in _pskm_taus(plan) if 0 < float(t) <= lim]   # an out-of-range tau: the parameter check says so
-    if not taus:
-        return []
+    every = _pskm_taus(plan)
+    # beyond the last time break or the follow-up, no other method has a row at tau: refused here, grid values included
+    far = [f"{cid}: PSKM tau = {_num(t)} is beyond {_num(lim)}, the earlier of the last time break and the current trial's "
+           f"follow-up; every method of the plan is compared at tau, so it must be at most {_num(lim)}"
+           for cid, t in every if float(t) > lim]
+    taus = [(cid, t) for cid, t in every if 0 < float(t) <= lim]   # tau <= 0: the parameter check says so
+    if far or not taus:
+        return far
     src = "estimand.t_star" if (plan.get("estimand") or {}).get("t_star") is not None else "default"
     distinct = list(dict.fromkeys(float(t) for _, t in taus))
     if len(distinct) > 1:      # one plan, one time point: no single t* can match them all

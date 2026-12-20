@@ -95,9 +95,21 @@ def test_compare_all_puts_every_method_at_PSKM_tau():
     ds = _ds(); ds["endpoint"]["time_breaks"] = [0, 3, 6, 9, 12, 18, 24]      # tau within follow-up, beyond the last break
     plan = comparison_plan(ds, REG, DATASETS, overrides={"PSKM": {"tau": 26}})
     assert "PSKM" not in {c["method_id"] for c in plan["configurations"]} and plan["estimand"]["t_star"] is None
-    assert any(q.startswith("PSKM is available but not included: tau = 26 is beyond the last time break (24)") for q in plan["review_questions"])
+    assert any(q.startswith("PSKM is available but not included:") and "tau = 26 is beyond 24" in q for q in plan["review_questions"])
     from dynborrow.agent.tools import PlanningToolbox
     assert PlanningToolbox(ds, REG, dataset_dir=DATASETS).validate_plan(plan)["problems"] == []
+    # given directly (agent, CLI), tau beyond the last break is refused, grid values too
+    tb = PlanningToolbox(ds, REG, dataset_dir=DATASETS)
+    assert any("PSKM tau = 26 is beyond 24" in p for p in tb.validate_plan(_plan(ds, {"total_borrow": 64, "tau": 26}))["problems"])
+    g = dict(_plan(ds, {"total_borrow": 64, "tau": 12}, t_star=12), sensitivity=[{"base_config_id": "pskm", "param": "tau", "values": [26]}])
+    assert any("pskm (grid): PSKM tau = 26 is beyond 24" in p for p in tb.validate_plan(g)["problems"])
+
+
+def test_ps_histogram_without_stratum_boundaries():
+    from dynborrow.app.views import ps_hist_fig
+    diag = {"ps_histogram": {"breaks": [0, 0.5, 1], "current_control": [1, 2], "external_trimmed": [3, 0]},
+            "strata": [{"stratum": 1, "n_external": 1}]}
+    assert len(ps_hist_fig(diag).data) == 2
 
 
 def test_every_entry_compares_PSKM_at_the_plan_t_star(tmp_path):

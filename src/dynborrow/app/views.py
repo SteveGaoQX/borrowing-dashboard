@@ -461,10 +461,10 @@ def ps_hist_fig(diag: dict) -> go.Figure:
     for name, key, col in groups:
         if key in h:
             fig.add_trace(go.Bar(x=centers, y=h[key], width=width, name=name, marker_color=col, opacity=0.55, hovertemplate=f"{name}<br>PS %{{x:.2f}}: %{{y}}<extra></extra>"))
-    for st in diag.get("strata") or []:
-        fig.add_vline(x=st["ps_lower"], line=dict(color="#9CA3AF", dash="dot", width=1))
-    if diag.get("strata"):
-        fig.add_vline(x=diag["strata"][-1]["ps_upper"], line=dict(color="#9CA3AF", dash="dot", width=1))
+    edges = [st.get("ps_lower") for st in diag.get("strata") or []] + [(diag.get("strata") or [{}])[-1].get("ps_upper")]
+    for x in edges:        # stratum boundaries, when the engine reports them
+        if isinstance(x, (int, float)):
+            fig.add_vline(x=x, line=dict(color="#9CA3AF", dash="dot", width=1))
     for x in h.get("trim") or []:   # PS-SAM: the trimming range of the external controls
         fig.add_vline(x=x, line=dict(color="#B42318", dash="dash", width=1))
     fig.update_layout(barmode="overlay", bargap=0.02)

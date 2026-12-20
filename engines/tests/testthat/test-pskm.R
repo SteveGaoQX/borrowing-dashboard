@@ -152,6 +152,7 @@ test_that("edge cases: tau before the first event, too few external controls, mi
   expect_false(rf$borrowing$ps_diagnostics$overlap_measured)
   expect_equal(rf$borrowing$ps_diagnostics$strata[[1]]$n_external, 1)
   expect_length(rf$borrowing$ps_diagnostics$smd$rows, 3)
+  expect_true(is.finite(rf$borrowing$ps_diagnostics$strata[[1]]$ps_lower) && is.finite(rf$borrowing$ps_diagnostics$strata[[1]]$ps_upper))
   expect_true(is.finite(rf$borrowing$ps_diagnostics$smd$rows[[1]]$before))
   expect_equal(sum(unlist(rf$borrowing$ps_diagnostics$ps_histogram$external_trimmed)), rf$borrowing$ps_diagnostics$trimming$n_trimmed)
   expect_equal(pskm_num(11.999999999), "11.999999999"); expect_equal(pskm_num(12), "12")
