@@ -170,3 +170,23 @@ test_that("PSKM runs on a survival endpoint only", {
   expect_equal(r$status, "failed")
   expect_match(r$error, "survival endpoint only")
 })
+
+test_that("a risk set used up by tied deaths gives survival exactly 0 and a jackknife SE of exactly 0", {
+  # one stratum: 10 current controls and 14 retained external controls (A = 4), all dying at tau; treated alive past tau
+  pd <- data.frame(`_strata_` = factor(rep(1, 34)), `_grp_` = c(rep(1, 20), rep(0, 14)), `_arm_` = c(rep(0, 10), rep(1, 10), rep(0, 14)),
+                   time = c(rep(5, 10), rep(8, 10), rep(5, 14)), event = c(rep(1, 10), rep(0, 10), rep(1, 14)), check.names = FALSE)
+  e <- pskm_estimates(pd, 4, 5)
+  expect_identical(unname(e$estimate[["sc"]]), 0)
+  expect_identical(unname(e$se[["sc"]]), 0)
+  expect_identical(unname(e$se[["km"]]), 0)
+  # censored at the same time as the deaths stay in the curve: half the risk set dies, survival exactly 0.5
+  s <- pskm_stratum(rep(5, 4), c(1, 1, 0, 0), rep(1, 4), 8, 0, 6)
+  expect_equal(unname(s[["sc"]]), 0.5)
+})
+
+test_that("follow-up: the control curve counts the borrowed external controls; a stretch they carry alone is named", {
+  r <- run_configuration(pskm_env(A = 64, tau = 19), pskm_dataset())
+  expect_equal(r$status, "ok")
+  expect_false(any(grepl("stratum 1: an arm is followed only", r$warnings)))
+  expect_true(any(grepl("stratum 1: the last current control is at 17.2482; from there to 19 the control curve rests on the borrowed external controls only", r$warnings, fixed = TRUE)))
+})

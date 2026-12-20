@@ -287,3 +287,22 @@ def test_schema_tells_a_computed_test_from_an_untested_one():
                 {**base, "z": 0.0, "p_value": 0.5, "rejects": False, "note": "x"}):
         with pytest.raises(jsonschema.ValidationError):
             jsonschema.validate(bad, sch)
+
+
+def test_time_points_shown_as_entered():
+    from dynborrow.app import studio_results as SR
+    assert SR.primary_label("PSKM", {"tau": 13.164399999, "total_borrow": 64}).startswith("PSKM (τ 13.164399999")
+    assert S.time_text(12.0) == "12" and S.time_text(13.164399999) == "13.164399999"
+    line = S.survival_tests_line({"survival": {"t_star": 13.164399999, "tests": [
+        {"statistic": "rmst_difference", "estimate": 0.3, "se": 0.4, "sides": "one_sided", "alpha": 0.025, "rejects": False, "z": 0.75, "p_value": 0.23}]}})
+    assert "τ = 13.164399999" in line
+
+
+def test_agent_gets_the_example_total_borrow_without_computing_it():
+    from dynborrow.agent.tools import PlanningToolbox
+    from dynborrow.plans import pscl_default_total_borrow
+    ds = _ds(); a = pscl_default_total_borrow(ds)
+    rows = PlanningToolbox(ds, REG, dataset_dir=DATASETS).list_methods()["executable_and_compatible"]
+    assert next(r for r in rows if r["method_id"] == "PSKM")["example_values"] == {"total_borrow": a}
+    q = next(q for q in comparison_plan(ds, REG, DATASETS)["review_questions"] if q.startswith("PSKM is available but not included"))
+    assert f"use total_borrow = {a} (the platform's example for these data)" in q

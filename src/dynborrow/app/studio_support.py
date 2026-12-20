@@ -828,7 +828,7 @@ def survival_tests_line(result: dict) -> str | None:
     for t in tests:
         head = f"{names.get(t['statistic'], t['statistic'])} {t['estimate']:+.3g} (SE {t['se']:.3g}"
         parts.append(head + (f", {t['sides']} p {t['p_value']:.3f})" if t.get("p_value") is not None else ", not tested: SE 0)"))
-    return f"At τ = {surv.get('t_star'):g}, jackknife SE: " + "; ".join(parts) + ". Log-rank: negative = fewer treated events than expected."
+    return f"At τ = {time_text(surv.get('t_star'))}, jackknife SE: " + "; ".join(parts) + ". Log-rank: negative = fewer treated events than expected."
 
 
 PS_FIT = {
@@ -848,6 +848,12 @@ def ps_fit_words(method_ids) -> str | None:
 def p_words(v: dict) -> str:
     """'one-sided p 0.012' or 'two-sided p 0.040' for a frequentist verdict."""
     return f"{v.get('sides') or 'one-sided'} p {v['value']:.3f}"
+
+
+def time_text(x) -> str:
+    """A time point as entered (shortest round-trip form), so 13.164399999 never shows as 13.1644."""
+    from ..survival import _num
+    return _num(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else str(x)
 
 
 def floor_text(x: float, digits: int = 6) -> str:

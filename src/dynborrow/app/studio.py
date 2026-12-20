@@ -1125,7 +1125,7 @@ def server(input, output, session):
                                 "rule": " (set by rule: the event is adverse; turn it round on the data card if it is wrong)",
                                 "analyst": " (chosen by you)"}.get((dir_src() or {}).get("by"), "")),
                  ("Effect", QUANTITY_LABELS.get(eq, eq or "")
-                  + (f"; t* = {t_star_of(d, plan.get('estimand')):g} {ep.get('time_unit') or 'time units'}, the same for every method"
+                  + (f"; t* = {S.time_text(t_star_of(d, plan.get('estimand')))} {ep.get('time_unit') or 'time units'}, the same for every method"
                      + (" (PSKM's tau)" if any(c["method_id"] == "PSKM" for c in plan["configurations"]) else "")
                      if ep["type"] == "survival" else "")),
                  ("Covariates", ({"adjust": "adjusted methods only", "ignore": "unadjusted methods only", "both": "adjusted and unadjusted methods"}.get(mode(), "")

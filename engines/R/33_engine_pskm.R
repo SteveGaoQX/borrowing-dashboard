@@ -78,10 +78,15 @@ pskm_stratum <- function(tc, ec, wc, tt, et, tau) {
   if (!length(ev)) return(c(st = 1, sc = 1, rt = tau, rc = tau, lrk = 0))
   ut <- sort(unique(ev)); dk <- diff(c(0, ut, tau))
   risk <- function(t, w) { o <- order(t); cw <- rev(cumsum(rev(w[o]))); c(cw, 0)[findInterval(ut, t[o], left.open = TRUE) + 1] }
-  dead <- function(t, e, w) { k <- e == 1 & t <= tau; out <- numeric(length(ut)); if (!any(k)) return(out)
-    g <- match(t[k], ut); s <- rowsum(w[k], g); out[as.integer(rownames(s))] <- s; out }   # by index: no time printed as a row name
+  at <- function(t, k, w) { k <- k & t <= tau & t %in% ut; out <- numeric(length(ut)); if (!any(k)) return(out)
+    g <- match(t[k], ut); s <- rowsum(w[k], g); out[as.integer(rownames(s))] <- s; out }      # by index: no time printed as a row name
+  dead <- function(t, e, w) at(t, e == 1, w)
+  # the weight still alive after each event time: later times plus those censored at it, summed on their own so that a
+  # risk set used up by tied deaths gives a factor of exactly 0 (1 - d / Y can miss 0 by rounding)
+  alive <- function(t, e, w) { o <- order(t); cw <- rev(cumsum(rev(w[o]))); c(cw, 0)[findInterval(ut, t[o]) + 1] + at(t, e == 0, w) }
   Yc <- risk(tc, wc); Yt <- risk(tt, rep(1, length(tt))); dc <- dead(tc, ec, wc); dt <- dead(tt, et, rep(1, length(tt)))
-  Sc <- cumprod(ifelse(Yc > 0, 1 - dc / Yc, 1)); St <- cumprod(ifelse(Yt > 0, 1 - dt / Yt, 1)); Y <- Yc + Yt; d <- dc + dt
+  Sc <- cumprod(ifelse(Yc > 0, alive(tc, ec, wc) / Yc, 1)); St <- cumprod(ifelse(Yt > 0, alive(tt, et, rep(1, length(tt))) / Yt, 1))
+  Y <- Yc + Yt; d <- dc + dt
   c(st = St[length(St)], sc = Sc[length(Sc)], rt = sum(c(1, St) * dk), rc = sum(c(1, Sc) * dk),
     lrk = sum(dt - ifelse(Y > 0, Yt * d / Y, 0)))
 }
@@ -238,12 +243,20 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
     warns <- c(warns, sprintf("decision rule quantity %s: PSKM does not estimate it (no hazard model, so no hazard ratio); no test computed", paste(unique(skipped), collapse = ", ")))
   # per-stratum follow-up: a stratum's curve is flat after its last follow-up time
   st <- as.integer(bor$data[["_strata_"]]); keep <- !is.na(st)
-  short <- vapply(seq_len(K), function(k) {
-    m <- keep & st == k & bor$data[["_grp_"]] == 1
-    min(max(bor$data$time[m & bor$data[["_arm_"]] == 1]), max(bor$data$time[m & bor$data[["_arm_"]] == 0]))
-  }, 0)
-  if (any(short < tau)) warns <- c(warns, sprintf("stratum %s: a current arm is followed only to %s, before tau = %g; its Kaplan-Meier curve is held flat to tau",
-                                                  paste(which(short < tau), collapse = ", "), paste(sprintf("%.4g", short[short < tau]), collapse = ", "), tau))
+  # (the control curve uses every control with weight > 0: the current controls and, where something is borrowed, the
+  # stratum's external controls)
+  fu <- t(vapply(seq_len(K), function(k) {
+    m <- keep & st == k; g <- bor$data[["_grp_"]]; a <- bor$data[["_arm_"]]; tm <- bor$data$time
+    mx <- function(x) if (length(x)) max(x) else -Inf
+    c(trt = mx(tm[m & g == 1 & a == 1]), cc = mx(tm[m & g == 1 & a == 0]), ext = if (tb$N_Borrow[k] > 0) mx(tm[m & g == 0]) else -Inf)
+  }, numeric(3)))
+  short <- pmin(fu[, "trt"], pmax(fu[, "cc"], fu[, "ext"]))
+  if (any(short < tau)) warns <- c(warns, sprintf("stratum %s: an arm is followed only to %s, before tau = %s; its Kaplan-Meier curve is held flat to tau",
+                                                  paste(which(short < tau), collapse = ", "), paste(vapply(short[short < tau], pskm_num, ""), collapse = ", "), pskm_num(tau)))
+  ext_only <- which(fu[, "cc"] < pmin(tau, fu[, "ext"]))
+  for (k in ext_only)
+    warns <- c(warns, sprintf("stratum %d: the last current control is at %s; from there to %s the control curve rests on the borrowed external controls only",
+                              k, pskm_num(fu[k, "cc"]), pskm_num(min(tau, fu[k, "ext"]))))
   # the other survival methods of the plan report RMST and survival at t* (the plan's, or its default)
   ts <- tryCatch(survival_t_star(dataset, estimand), error = function(e) NULL)
   if (!is.null(ts) && ts$value != tau)

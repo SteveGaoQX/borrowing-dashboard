@@ -335,6 +335,9 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             needs_centre = mid == "RMAP" and endpoint == "continuous" and (bp is None or (isinstance(bp, dict) and bp.get("mean") is None))
             needs_tau = mid == "PSKM" and params.get("tau") is None
             reason = REQUIRED_CHOICES[(mid, endpoint)] if (needs_centre or needs_tau) else f"needs an analyst choice: {e}"
+            ex = example_values(mid, dataset)
+            if ex:      # the platform's example values, so that whoever adds the method uses them rather than its own
+                reason += "; when it is added, use " + ", ".join(f"{k} = {v}" for k, v in ex.items()) + " (the platform's example for these data)"
             skipped.append({"method_id": mid, "reason": reason})
             continue
         plan["configurations"].append({"config_id": mid.lower(), "method_id": mid, "role": "comparator", "params": dict(params),
