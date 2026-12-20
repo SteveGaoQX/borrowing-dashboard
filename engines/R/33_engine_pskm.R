@@ -85,7 +85,9 @@ pskm_stratum <- function(tc, ec, wc, tt, et, tau) {
   # risk set used up by tied deaths gives a factor of exactly 0 (1 - d / Y can miss 0 by rounding)
   alive <- function(t, e, w) { o <- order(t); cw <- rev(cumsum(rev(w[o]))); c(cw, 0)[findInterval(ut, t[o]) + 1] + at(t, e == 0, w) }
   Yc <- risk(tc, wc); Yt <- risk(tt, rep(1, length(tt))); dc <- dead(tc, ec, wc); dt <- dead(tt, et, rep(1, length(tt)))
-  Sc <- cumprod(ifelse(Yc > 0, alive(tc, ec, wc) / Yc, 1)); St <- cumprod(ifelse(Yt > 0, alive(tt, et, rep(1, length(tt))) / Yt, 1))
+  # no death at a time: factor exactly 1; deaths: the weight still alive over the weight at risk
+  fac <- function(Yr, dr, al) ifelse(Yr > 0 & dr > 0, al / Yr, 1)
+  Sc <- cumprod(fac(Yc, dc, alive(tc, ec, wc))); St <- cumprod(fac(Yt, dt, alive(tt, et, rep(1, length(tt)))))
   Y <- Yc + Yt; d <- dc + dt
   c(st = St[length(St)], sc = Sc[length(Sc)], rt = sum(c(1, St) * dk), rc = sum(c(1, Sc) * dk),
     lrk = sum(dt - ifelse(Y > 0, Yt * d / Y, 0)))

@@ -129,8 +129,8 @@ t*). Only `NO_BORROW`, `FULL_POOL`, `PP_FIXED`, `SURV_EXNEX` and `PSKM` run on i
   records of the current trial and of every external study): `tau` — required, no default: the time point of the
   comparison in the dataset's time unit, from the request's estimand, within the current trial's follow-up; never choose
   it yourself (rule 3). Every method is compared at it: `estimand.t_star` must equal `tau` (the draft sets it when
-  absent; a different t* or a grid on `tau` is refused). `total_borrow` — required: use the platform example for these data, given as
-  `example_values` in `list_methods` and in the draft's question about PSKM (80% of the current control arm, at most
-  the number of external controls); never compute it yourself. `test_sides`
+  absent; a different t* or a grid on `tau` is refused). `total_borrow` — required: the number the request gives, when it gives one; otherwise the platform
+  example for these data, given as `example_values` in `list_methods` and in the draft's question about PSKM (80% of
+  the current control arm, at most the number of external controls); never compute it yourself. `test_sides`
   one_sided (default, at 0.025) or two_sided (at 0.05); `n_strata` default 5. It reports the survival difference and RMST
   difference at tau and a stratified log-rank test, no hazard ratio: a `log_hr` rule is not tested for it.

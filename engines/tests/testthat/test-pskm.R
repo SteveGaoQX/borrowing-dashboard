@@ -179,6 +179,14 @@ test_that("a risk set used up by tied deaths gives survival exactly 0 and a jack
   expect_identical(unname(e$estimate[["sc"]]), 0)
   expect_identical(unname(e$se[["sc"]]), 0)
   expect_identical(unname(e$se[["km"]]), 0)
+  # an arm with no death at a time keeps a factor of exactly 1: 10 current + 20 external controls (A = 4), all censored
+  # at tau, treated all dying at tau; the control curve stays exactly 1, so its SE and the survival difference's SE are 0
+  pd2 <- data.frame(`_strata_` = factor(rep(1, 40)), `_grp_` = c(rep(1, 20), rep(0, 20)), `_arm_` = c(rep(0, 10), rep(1, 10), rep(0, 20)),
+                    time = rep(5, 40), event = c(rep(0, 10), rep(1, 10), rep(0, 20)), check.names = FALSE)
+  e2 <- pskm_estimates(pd2, 4, 5)
+  expect_identical(unname(e2$estimate[["sc"]]), 1)
+  expect_identical(unname(e2$se[["sc"]]), 0)
+  expect_identical(unname(e2$se[["km"]]), 0)
   # censored at the same time as the deaths stay in the curve: half the risk set dies, survival exactly 0.5
   s <- pskm_stratum(rep(5, 4), c(1, 1, 0, 0), rep(1, 4), 8, 0, 6)
   expect_equal(unname(s[["sc"]]), 0.5)

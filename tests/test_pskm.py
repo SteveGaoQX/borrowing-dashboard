@@ -306,3 +306,6 @@ def test_agent_gets_the_example_total_borrow_without_computing_it():
     assert next(r for r in rows if r["method_id"] == "PSKM")["example_values"] == {"total_borrow": a}
     q = next(q for q in comparison_plan(ds, REG, DATASETS)["review_questions"] if q.startswith("PSKM is available but not included"))
     assert f"use total_borrow = {a} (the platform's example for these data)" in q
+    q = next(q for q in comparison_plan(ds, REG, DATASETS, overrides={"PSKM": {"total_borrow": 30}})["review_questions"]
+             if q.startswith("PSKM is available but not included"))
+    assert "total_borrow" not in q                               # the analyst's own A: no example offered
