@@ -1,7 +1,7 @@
 {
   "row_id": "B10",
   "slug": "srec",
-  "method_id": null,
+  "method_id": "SREC",
   "name": "Selective / doubly-protected integrative estimation (srEC family)",
   "endpoints_in_scope": [
     "continuous",
@@ -39,22 +39,20 @@
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "不适用：srEC 的论文和作者 package 都没有 binary 版本（Steve 2026-12-20：srEC 不写 binary）。",
-    "continuous": "无缺口：作者 package 2.0 的 srEC()；SE 默认用 eq4_se/srec_eq4.R（论文 Eq. (4)）。",
-    "survival": "代码有（srEC_Surv，估计生存曲线和 RMST 即限制平均生存时间之差，不假设比例风险），但它不返回 SE（标准误）：论文用 bootstrap（重抽样，B = 50）算 SE，现在用 boot/srec_surv_boot.R（按来源分开重抽样，整个拟合连同选择一起重做；test_boot.R 和 runs/4 同一重复的估计和 SE 一致到 9.2e-16）。另外有两个代码细节：干扰模型（结局、删失等辅助模型）写死为 glm / coxph，而论文用的是 SuperLearner（一种集成学习方法）；lasso 的响应量因为 RMST.surv 在前面补了 S(0) = 1，带有一个 +h/2 的偏移（h 是时间网格的间距）。",
+    "continuous": "无缺口：作者 package 2.0 的 srEC()；SE 默认用 eq4_se/srec_eq4.R（论文 Eq. (4)），可选 bootstrap_bc/srec_bc_boot.R（bootstrap）。Studio 里是方法 SREC。",
+    "survival": "代码有（srEC_Surv，估计生存曲线和 RMST 即限制平均生存时间之差，不假设比例风险），但它不返回 SE（标准误）：论文用 bootstrap（重抽样，B = 50）算 SE，现在用 boot/srec_surv_boot.R（按来源分开重抽样，整个拟合连同选择一起重做；test_boot.R 和 runs/4 同一重复的估计和 SE 一致到 9.2e-16）。另外有两个代码细节：干扰模型（结局、删失等辅助模型）写死为 glm / coxph，而论文用的是 SuperLearner（一种集成学习方法）；lasso 的响应量因为 RMST.surv 在前面补了 S(0) = 1，带有一个 +h/2 的偏移（h 是时间网格的间距）。 Studio 里是方法 SREC（SE 用 bootstrap，默认 n_boot 50、n_grid 10）。",
     "count": "不适用（第一版不做 count）：没有 count 版本。"
   },
   "todos": {
     "binary": [],
-    "continuous": [
-      "ACW.final 的 SE：作者包的 estimate_hc 在论文 Eq. (4) 的 pr(b̃ = 0 | X) 处用了 1，SE 偏小（runs/5，覆盖率 0.76–0.81）。现在用 eq4_se/srec_eq4.R 调 srEC()，把这一项放回去（用留下的 EC 占比，即 runs/5 的 denom 变体；runs/5 里 ACW.final 覆盖率 0.918、0.948、0.926），作者包的快照不改。还没做：Studio 里没有 srEC，接进引擎时用这个函数。"
-    ],
+    "continuous": [],
     "survival": [
       "查清 T-RECS 实验 26 里 srEC 原因不明的偏差：和 runs/4 的设定对比，找出是数据生成、调用方式还是方法本身的问题，写进 CHECK.md 就算完成。"
     ],
     "general": []
   },
   "updated": "2026-12-20",
-  "updated_by": "去掉 binary、0.5 快照和 intFRT（Steve 2026-12-20 定）；continuous 的 SE 改为论文 Eq. (4)",
+  "updated_by": "srEC 接进 Studio（SREC：continuous 默认 Eq. (4) SE、bootstrap 可选；survival bootstrap）；去掉 binary、0.5 快照和 intFRT（Steve 2026-12-20 定）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",

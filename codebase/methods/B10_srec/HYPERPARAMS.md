@@ -4,6 +4,17 @@ DRAFT — not yet reviewed
 
 Chosen implementation: SelectiveIntegrative 2.0 (Gaochenyin) — `srEC()` and `srEC_Surv()`. No binary.
 
+## What the Studio (method SREC) sets
+
+| setting | Studio value | where it comes from |
+|---|---|---|
+| covariates | every covariate listed in the upload, main effects, in all models (`X` with an intercept column for `srEC`; `X.pred.R` = `X.pred.A` = `X.pred.c` = all, `X.pred.f` = A + all for `srEC_Surv`) | no selection of covariates in the papers' code |
+| `method` (continuous outcome learner) | `"glm"` | the package default `"gbm"` is not installed and is slow; the smoke test, runs/5 and Lang Lang's wrapper use glm |
+| `se_method` (continuous) | `eq4` (default) or `bootstrap` | Steve 2026-12-20 |
+| `n_boot` | 100 (continuous bootstrap, as RWD_lang), 50 (survival, as the paper) | — |
+| `n_grid` (survival) | 10 equal steps up to t*: `k_grid` = t* · (1..n_grid) / n_grid | srEC_Surv's RMST is the trapezoid rule on c(0, k_grid); finer is closer to the exact RMST and slower. One fit on 300 current + 300 external patients (one Skipjack core): 16 s at 4 steps, 29 s at 10, 55 s at 20, 111 s at 40; with n_boot 50 that is 51 fits, so 20 steps would pass the runner's 30-minute limit |
+| `prob_A` | not given: the package fits a logistic PS on the trial | package default |
+
 ## `srEC(data_rt, data_ec = NULL, rt.ctrl, hc.ctrl, method = "gbm", selective = TRUE, ...)` — continuous
 
 | hyperparameter | meaning | default | how to choose | when to change |

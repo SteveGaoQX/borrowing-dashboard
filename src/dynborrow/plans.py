@@ -18,7 +18,8 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
                  seed: int = 20261020, n_draws: int = 20000, plan_id: str | None = None, request_text: str | None = None,
                  include_sensitivity: bool = True, status: str = "draft", dataset_dir: Path | None = None) -> dict:
     """Anchors + fixed PP + NPP + rMAP + SAM on the same estimand, with a superiority rule and an a0 sensitivity grid; with
-    participant-level records also PSCL and PS-SAM (codebase/methods/B4_ps_sam/HYPERPARAMS.md).
+    participant-level records also PSCL and PS-SAM (codebase/methods/B4_ps_sam/HYPERPARAMS.md), and srEC on a continuous
+    or survival endpoint (codebase/methods/B10_srec/HYPERPARAMS.md).
 
     Binary: rates and the risk difference with Beta(1, 1) priors; clinical_margin defaults to 0.15. Continuous
     (docs/design/CONTINUOUS_ENDPOINT.md): means and the mean difference with flat normal priors N(0, (100 sigma_ref)^2),
@@ -106,6 +107,7 @@ def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: f
         cfgs.append({"config_id": "ps_sam", "method_id": "PS_SAM", "role": "comparator", "params": {"delta": margin},
                      "label": f"PS-SAM prior (delta = {margin:g})",
                      "rationale": "Propensity-score-weighted external controls (trim [0.1, 0.9], scaled to their Kish effective sample size) as the informative part of a SAM prior; data-dependent weight from a likelihood-ratio test at the clinical margin."})
+        cfgs.append(_srec_config())
     return {
         "schema_version": "0.1", "plan_id": plan_id or f"example-{dataset['dataset_id']}",
         "request": {"text": request_text or "Example plan: compare the executable borrowing methods against the anchors on the same estimand.",
@@ -122,6 +124,13 @@ def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: f
         "agent": {"backend": "none", "model": "deterministic example", "prompt_version": "n/a"},
     }
 
+
+
+def _srec_config() -> dict:
+    """srEC (review row B10) with the register defaults: Eq. (4) SE on a continuous endpoint, a 50-resample bootstrap on a
+    survival endpoint (codebase/methods/B10_srec/HYPERPARAMS.md)."""
+    return {"config_id": "srec", "method_id": "SREC", "role": "comparator", "params": {}, "label": "srEC selective borrowing",
+            "rationale": "Trial-only doubly robust estimate augmented with the external controls whose estimated bias is zero (adaptive lasso on per-patient bias terms); falls back to the trial-only estimate when none is kept."}
 
 
 # vague Gamma prior of every interval hazard (shape 0.001: worth 0.001 events per interval; rate in exposure units)
@@ -144,6 +153,9 @@ def _example_plan_survival(dataset: dict, a0: float, seed: int, n_draws: int, pl
             cfgs.append({"config_id": "surv_exnex", "method_id": "SURV_EXNEX", "role": "comparator", "params": {"ex_probability": 0.5},
                          "label": "Survival EXNEX (ex_probability = 0.5)",
                          "rationale": "Interval-specific exchangeability (RN2020): borrowing stops in the intervals where the current control conflicts; documented defaults (NEX centre = MAP prior mean, NEX sd 1, RN2020 hyperpriors)."})
+        pl = dataset.get("participant_level") or {}
+        if (pl.get("columns") or {}).get("covariates"):
+            cfgs.append(_srec_config())
     higher = dataset["endpoint"].get("direction", "higher_is_better") == "higher_is_better"
     return {
         "schema_version": "0.1", "plan_id": plan_id or f"example-{dataset['dataset_id']}",

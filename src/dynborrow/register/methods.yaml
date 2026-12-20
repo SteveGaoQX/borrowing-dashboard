@@ -7,6 +7,7 @@ register_version: "0.1.0"
 updated: "2026-12-20"
 changelog:
   - "2026-12-20: new entry PSKM 1.0 (ready, survival only; Steve, 2026-12-19/20): PS-stratified Kaplan-Meier borrowing (Chen et al. 2024) with strata on all current participants, A prefilled at min(0.8 n_C, n_E), tau required with no default, survival difference + RMST difference + stratified log-rank all computed (RMST difference reported first), simple jackknife SE, one-sided 0.025 by default or two-sided 0.05, 5 strata (docs/design/PSKM.md)"
+  - "2026-12-20: SREC 1.0 (srEC, review row B10; Steve, 2026-12-20): continuous and survival, no binary. Continuous SE from the paper's Eq. (4) by default, bootstrap as an option; survival SE by the paper's bootstrap (n_boot 50)"
   - "2026-12-19: RMAP 1.5 -> 1.6 (Steve, 2026-12-18: the analyst must choose the centre): on a continuous endpoint beta_prior.mean, the centre of the normal prior on the MAP intercept mu, is required and has no default: \"historical_mean\" (the pooled mean of all historical patients) or a number in outcome units; the run refuses without it, and the result records the resolved centre and where it came from. beta_prior.sd defaults to \"unit_information\" = sigma_h, the unit-information scale of the RBesT normal-endpoint article (was 100 sigma_h, now available as \"wide\"). SAM with informative_prior = map is unchanged"
   - "2026-12-18: PS_SAM 1.1 -> 1.2 (Steve, 2026-12-18: follow the paper and the authors' code): binary informative prior gains the paper's initial Beta(1, 1), Beta(1 + sum w*y, 1 + n* - sum w*y) (Zhao et al. 2025, section 2.2.2; SAMprior's PS_prior.beta has none), so retained external controls that are all responders or all non-responders are no longer refused; continuous vague component defaults to SAMprior's unit-information N(theta_h, s*^2) instead of the plan's control_vague_prior (a weight of 0 is then no longer exactly NO_BORROW); continuous delta is required, the 0.2 x current-control sd default is gone (example plans give the clinical margin). A saved PS_SAM 1.0 / 1.1 analysis is refused on replay (reproduce it at commit 4693aaf). Earlier PS-SAM results and the operating characteristics below were computed before 1.2 and not rerun"
   - "2026-12-18: SURV_EXNEX 1.0 -> 2.0: one model for the estimates, the paper's proportional-hazards model (RN2020 eq. (12); the authors' MAPSURV code): RMST, survival and the log HR of both arms come from one EXNEX fit with treatment hazard = current control hazard x exp(log_hr). The treatment arm's separate conjugate Gamma hazards are gone (Steve 2026-12-18: keep the paper's PH model). The borrowed-events comparison stays on the control data alone. A saved 1.0 analysis is refused"
@@ -550,6 +551,53 @@ methods:
       - "input rejection (tau missing, not positive or beyond the current follow-up; no covariates; an external study with interval summaries only; a missing covariate value; records disagreeing with the aggregate counts; A < 0; test_sides outside the two options) in R and at the Python gate (tests/test_pskm.py)"
     support_boundaries: [requires participant-level records with covariates for the current trial and every external study; frequentist confidence intervals and tests, no decision probabilities; no hazard ratio (the plan's log_hr rule is not tested); SE ignores PS-estimation uncertainty; total_borrow does not react to prior-data conflict, so run it as a sensitivity grid; the overlap r_k uses current controls only (fixed in psrwe; the paper uses all RCT patients); tau at most the shorter longest follow-up of the two current arms]
     diagnostics_required: [PS overlap plot, standardized mean differences before/after, trimmed counts per stratum, per-stratum lambda_k]
+  - method_id: SREC
+    name: Selective borrowing of external controls (srEC)
+    family: covariate_aware
+    review_row: B10
+    version: "1.0"
+    status: ready
+    endpoints: [continuous, survival]
+    references:
+      - Gao, Yang, Shan, Ye, Lipkovich, Faries (2025) Improving randomized controlled trial analysis via data-adaptive borrowing. Biometrika 112(2):asae069 (arXiv 2306.16642).
+      - Gao, Yang, Shan, Ye, Lipkovich, Faries (2025) Doubly protected estimation for survival outcomes utilizing external controls for randomized clinical trials. ICML 2025 (arXiv 2410.18409).
+    model: >
+      Frequentist, through the authors' package SelectiveIntegrative 2.0 (Gaochenyin/SelectiveIntegrative, snapshot in
+      codebase/packages/SelectiveIntegrative_Gaochenyin). The trial-only doubly robust estimator (AIPW) is augmented with
+      external controls by calibration weighting (ACW); for every external control the package estimates a bias term
+      (its outcome against what the trial's outcome model predicts) and an adaptive lasso sets the bias of comparable
+      ones exactly to zero; only those enter the final selective estimator (no external control kept = the trial-only
+      AIPW). All listed covariates enter every nuisance model as main effects; outcome learner glm.
+      Continuous: srEC(), mean difference = ACW.final. SE from the paper's Eq. (4): the package's estimate_hc() has 1
+      where Eq. (4) has pr(b = 0 | X); the engine puts back the share of external controls kept (codebase/methods/B10_srec/
+      eq4_se/srec_eq4.R; the package itself is not modified). Option se_method = bootstrap: treated, trial controls and
+      external controls resampled separately and the whole fit (selection included) redone n_boot times; same estimate.
+      Survival: srEC_Surv() (no proportional-hazards assumption on the effect; Cox models for event and censoring times),
+      RMST difference at t* from the selective estimator. srEC_Surv's RMST is the trapezoid rule on c(0, k_grid), with
+      k_grid = n_grid equal steps up to t*. The package returns no SE: bootstrap as in the paper (trial and external
+      controls resampled separately, the whole fit redone, n_boot = 50). No binary version (neither paper nor package).
+    weight_definition: selected_external_count (number of external controls kept by the adaptive lasso); not a power-prior a0
+    ess_definition: none; the number of external controls kept is reported instead
+    param_guide:   # what each main parameter does (dashboard parameter guide)
+      se_method: "Continuous only. eq4 (default): the paper's Eq. (4) standard error, fast. bootstrap: resamples and refits n_boot times; slower, same estimate."
+      n_boot: "Bootstrap resamples (survival always; continuous when se_method = bootstrap). The paper used 50 for survival."
+      n_grid: "Survival only: number of equal steps up to t* on which srEC_Surv evaluates the survival curves; its RMST is the trapezoid rule on them, so more steps = closer to the exact RMST and slower."
+    data_requirements: {historical_studies: ">=1 external source with participant-level records", participant_level: true}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        se_method: {enum: [eq4, bootstrap], default: eq4, description: "continuous standard error: the paper's Eq. (4) or a bootstrap"}
+        n_boot: {type: integer, minimum: 2, maximum: 1000, description: "bootstrap resamples; default 100 (continuous bootstrap) or 50 (survival)"}
+        n_grid: {type: integer, minimum: 2, maximum: 100, default: 10, description: "survival: equal steps up to t* for srEC_Surv's survival curves"}
+    engines:
+      - {name: SelectiveIntegrative, package: SelectiveIntegrative, function: "srEC (Eq. 4 term put back) / srEC_Surv + bootstrap", note: "frequentist; wrappers in codebase/methods/B10_srec (eq4_se, bootstrap_bc, boot)"}
+    assumptions: [no unmeasured confounding of trial membership for the external controls that are kept; adequate covariate overlap; outcome definitions aligned; the trial's outcome model is correct or the trial-membership model is (double robustness)]
+    validation_evidence:
+      - "continuous: the package's AIPW and ACW equal the paper's Eq. 2 written independently (2e-16, 1e-11); with the Eq. (4) term put back, ACW.final is unbiased and covers 0.918, 0.948, 0.926 in 500-replicate simulations with no / +2 / +0.5 bias in 30% of 300 external controls (the package as is: 0.76-0.81); Sijia, codebase/methods/B10_srec/runs/5. The engine's estimate and SE equal runs/5's stored Eq. (4) values to 1e-6 (test-srec.R)"
+      - "survival: the package's srEC_Surv with the B = 50 bootstrap reproduces the pattern of Figures 1 and 2 of the ICML paper in all three settings and the numbers in Settings One and Three (Sijia, runs/4); coverage of the selective estimator 0.90-0.95. The bootstrap wrapper equals runs/4's stored estimates and SEs to 9e-16 (boot/test_boot.R)"
+    support_boundaries: [no binary endpoint; requires participant-level covariates for current and external patients; confidence intervals, never credible; no decision probabilities (decision rules become one-sided Wald tests); the Eq. (4) SE treats the selected set as fixed; survival RMST is the trapezoid rule on n_grid steps; survival reports no hazard ratio; the survival bootstrap refits srEC_Surv n_boot + 1 times: with 300 current and 300 external patients one fit took 16 / 29 / 55 s at n_grid 4 / 10 / 20 on one Skipjack core, so the default (n_grid 10, n_boot 50) runs about 25 minutes there, close to the runner limit of 30]
+    diagnostics_required: [number of external controls kept, trial-only AIPW and full-borrowing ACW next to the selective estimate]
 
   - method_id: ADJ_REG
     name: Covariate-adjusted regression with g-computation (benchmark reference, modular)

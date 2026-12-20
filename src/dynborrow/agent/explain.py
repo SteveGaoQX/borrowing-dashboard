@@ -155,6 +155,7 @@ WEIGHT_LABELS = {
     "rmap_posterior_informative_weight": "posterior weight of the informative MAP component",
     "rmap_prespecified_informative_weight": "prespecified weight of the informative MAP component",
     "sam_data_dependent_weight": "SAM data-dependent weight",
+    "selected_external_count": "number of external controls srEC kept, not a weight between zero and one",
 }
 ESS_LABELS = {   # the whole wording printed in brackets after the number
     "beta_a_plus_b": "Beta a + b definition",

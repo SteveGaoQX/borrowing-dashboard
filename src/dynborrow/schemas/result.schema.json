@@ -226,7 +226,8 @@
                 "discount_alpha",
                 "none",
                 "exnex_prior_ex_probability",
-                "external_weight_fixed"
+                "external_weight_fixed",
+                "selected_external_count"
               ]
             },
             "note": {
@@ -911,7 +912,8 @@
             "composite_likelihood",
             "maximum_likelihood",
             "weighted_likelihood",
-            "ps_stratified_km"
+            "ps_stratified_km",
+            "estimating_equation"
           ]
         },
         "note": {

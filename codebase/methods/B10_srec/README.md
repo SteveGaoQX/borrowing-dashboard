@@ -30,8 +30,12 @@ original authors' repository.
 ## Which one we use and why
 
 Gaochenyin/SelectiveIntegrative 2.0: the repository the survival paper cites, the only one with survival code
-(`srEC_Surv`), and what MDS-1 M8 uses. Continuous SE: `eq4_se/srec_eq4.R` (the paper's Eq. 4, default); survival SE:
-`boot/srec_surv_boot.R` (bootstrap, as the paper).
+(`srEC_Surv`), and what MDS-1 M8 uses. Continuous SE: `eq4_se/srec_eq4.R` (the paper's Eq. 4, default) or
+`bootstrap_bc/srec_bc_boot.R` (bootstrap, option); survival SE: `boot/srec_surv_boot.R` (bootstrap, as the paper).
+
+In the Studio this is method SREC (`engines/R/34_engine_srec.R`, register entry SREC in
+`src/dynborrow/register/methods.yaml`): the engine sources the three wrappers above and calls the installed package;
+all listed covariates enter every model, outcome learner glm, survival grid `n_grid` equal steps up to t*.
 
 ## How to run the smoke test
 
@@ -54,8 +58,8 @@ kept and rejected ECs was similar (33 % vs 33 %). Survival: 261/300 ECs kept, RM
 
 | endpoint | status |
 |---|---|
-| continuous | covered (`srEC`). SE: candidate 1's `estimate_hc` puts 1 where the paper's Eq. (4) has pr(b = 0 \| X), so its SE is too small (runs/5, coverage 0.76–0.81); `eq4_se/srec_eq4.R` calls `srEC()` with that term put back as the share of ECs kept, the "denom" variant of runs/5 (coverage 0.918, 0.948, 0.926); test `eq4_se/test_srec_eq4.R`. The package snapshot is not changed. |
-| survival | code exists in candidate 1 (`srEC_Surv`; RMST / survival curve, no PH). **No standard error is returned** — the paper uses a bootstrap (B = 50); `boot/srec_surv_boot.R` does it (test: `boot/test_boot.R`, equal to runs/4 to 9.2e-16). Known quirk: the lasso response gets a +h/2 offset from `RMST.surv` prepending S(0) = 1 (run_M8_srEC.R header). Nuisance models are hard-coded `glm` / `coxph` (paper uses SuperLearner). |
+| continuous | covered (`srEC`). SE: candidate 1's `estimate_hc` puts 1 where the paper's Eq. (4) has pr(b = 0 \| X), so its SE is too small (runs/5, coverage 0.76–0.81); `eq4_se/srec_eq4.R` calls `srEC()` with that term put back as the share of ECs kept, the "denom" variant of runs/5 (coverage 0.918, 0.948, 0.926); test `eq4_se/test_srec_eq4.R`. The package snapshot is not changed. Option: bootstrap SE, `bootstrap_bc/srec_bc_boot.R` (test `bootstrap_bc/test_srec_bc_boot.R`). In the Studio: SREC. |
+| survival | code exists in candidate 1 (`srEC_Surv`; RMST / survival curve, no PH). **No standard error is returned** — the paper uses a bootstrap (B = 50); `boot/srec_surv_boot.R` does it (test: `boot/test_boot.R`, equal to runs/4 to 9.2e-16). In the Studio: SREC. Known quirk: the lasso response gets a +h/2 offset from `RMST.surv` prepending S(0) = 1 (run_M8_srEC.R header). Nuisance models are hard-coded `glm` / `coxph` (paper uses SuperLearner). |
 | binary | none: srEC has no binary version (neither paper nor package) |
 | count | none |
 
@@ -63,5 +67,6 @@ kept and rejected ECs was similar (33 % vs 33 %). Survival: 261/300 ECs kept, RM
 
 - Done 2026-12-02: snapshot (codebase/packages/SelectiveIntegrative_Gaochenyin), bootstrap wrapper (`boot/`), selection
   quality in repeated simulation (runs/5: about 5 of 300 ECs kept; ACW.final unbiased, SE too small).
-- Done 2026-12-20: continuous SE from Eq. (4) (`eq4_se/`), Steve's choice over a bootstrap.
+- Done 2026-12-20: continuous SE from Eq. (4) (`eq4_se/`) by default, the bootstrap (`bootstrap_bc/`) as an option
+  (Steve 2026-12-20); srEC in the Studio as SREC (continuous and survival).
 - Note the doc/code swap in `srEC_Surv` (roxygen says `X.pred.c` = event model; the code uses `X.pred.f` for events).
