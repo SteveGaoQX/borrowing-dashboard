@@ -81,6 +81,9 @@ METHOD_INFO: dict[str, dict[str, str]] = {
     "ADJ_REG": {"name": "Covariate-adjusted regression", "short": "Adjusted regression",
         "how": "Regression on the covariates with the external controls included, averaged over the current trial's "
                "patients. A frequentist benchmark."},
+    "SREC": {"name": "Selective borrowing of external controls (srEC)", "short": "srEC",
+        "how": "Drops the external controls whose estimated bias is not zero, then combines the rest with the trial by a "
+               "doubly robust estimator."},
     "SURV_EXNEX": {"name": "Robust MAP prior for survival (EXNEX per interval)", "short": "EXNEX (survival)",
         "how": "A MAP prior for the control hazard in each time interval. In each interval the current control is "
                "exchangeable with the external data with a preset probability that the data update; otherwise it gets a "
@@ -106,7 +109,7 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": ""},
 }
 
-FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG", "PSKM"}
+FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG", "PSKM", "SREC"}
 
 
 def method_name(method_id: str, register: MethodRegister | None = None) -> str:
@@ -131,6 +134,10 @@ def method_how(method_id: str) -> str:
 # model compiles it, about 3 s more (COMMENSURATE_FIRST_COMPILE).
 TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "SURV_EXNEX": 90}
 COMMENSURATE_SECONDS = {"binary": 15, "continuous": 7}
+# SREC on the Mac mini, 2026-12-20, 300 trial + 300 external patients, one core: continuous 0.3 s per fit (Eq. (4) SE: one
+# fit; the bootstrap option: n_boot + 1 fits); survival 11.7 s per srEC_Surv fit at n_grid 10, and the default runs
+# n_boot + 1 = 51 fits, about 10 minutes (Skipjack's cores are slower: 29 s per fit there).
+SREC_SECONDS = {"continuous": 2, "survival": 600}
 COMMENSURATE_FIRST_COMPILE = 3
 
 
@@ -153,6 +160,8 @@ def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | No
     seconds = TYPICAL_SECONDS.get(method_id, 2)
     if method_id == "COMMENSURATE":
         seconds = COMMENSURATE_SECONDS.get(endpoint or "binary", TYPICAL_SECONDS["COMMENSURATE"])
+    if method_id == "SREC":
+        seconds = SREC_SECONDS.get(endpoint or "continuous", 2)
     remote = site == "rockfish"
     if seconds < 60:
         label = f"≈{seconds} s"
@@ -177,7 +186,8 @@ def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int 
 # ---------------------------------------------------------------------------------------------- covariates
 COVARIATE_MODES = {"adjust": "Covariate-adjusted", "ignore": "Outcome-based", "both": "Both"}  # Steve 2026-11-30
 # How a method uses the covariates; every other method compares the external controls as they are.
-ADJUSTMENT = {"PSCL": "PS-stratified", "PSKM": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regression-adjusted", "PS_PP": "PS-stratified"}
+ADJUSTMENT = {"PSCL": "PS-stratified", "PSKM": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regression-adjusted", "PS_PP": "PS-stratified",
+              "SREC": "regression-adjusted (AIPW)"}
 
 
 # methods whose covariates are optional (participant_level: optional): adjusted only in a result that fitted them
