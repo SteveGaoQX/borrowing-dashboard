@@ -115,6 +115,24 @@ def test_every_entry_compares_PSKM_at_the_plan_t_star(tmp_path):
     v = PlanningToolbox(ds, REG, dataset_dir=DATASETS).validate_plan(_plan(ds, {"total_borrow": 64, "tau": 12}))
     assert v["ok"], v["problems"]
     assert v["normalised_plan"]["estimand"]["t_star"] == 12.0                    # the draft is aligned
+    for bad in ("not-set", [12]):                                                  # malformed tau: a problem, not an exception
+        v = PlanningToolbox(ds, REG, dataset_dir=DATASETS).validate_plan(_plan(ds, {"total_borrow": 64, "tau": bad}))
+        assert not v["ok"] and any("tau" in p for p in v["problems"])
+    near = dict(_plan(ds, {"total_borrow": 64, "tau": 13.1644}, t_star=13.1644),
+                sensitivity=[{"base_config_id": "pskm", "param": "tau", "values": [13.164399999]}])
+    with pytest.raises(ExecutionRefused, match="13.1644"):                       # nearly equal is not equal at an event time
+        run_plan(near, ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+
+
+def test_unmeasured_overlap_is_not_a_pass():
+    from dynborrow.app import studio_results as SR
+    res = {"config_id": "pskm", "method_id": "PSKM", "status": "ok",
+           "borrowing": {"ps_diagnostics": {"overlap_measured": False, "trimming": {"n_external": 1, "n_trimmed": 0},
+                                            "strata": [{"stratum": 1, "n_external": 1}], "thresholds": {"min_external_per_stratum": 10}}}}
+    rows = [{"config_id": "pskm", "method_id": "PSKM", "status": "ok", "uses_covariates": True}]
+    out = SR.run_checks(None, None, rows, [res], REG)
+    ov = next(c for c in out["checks"] if c["key"] == "overlap")
+    assert ov["status"] != "Pass" and "no overlap could be measured" in " ".join(ov.get("items", [])) + ov.get("line", "")
 
 
 def test_covariates_cannot_be_record_columns():

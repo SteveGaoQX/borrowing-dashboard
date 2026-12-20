@@ -149,6 +149,8 @@ test_that("edge cases: tau before the first event, too few external controls, mi
   expect_equal(rf$status, "ok"); expect_equal(rf$borrowing$weight$value, 0)
   expect_true(any(grepl("run without borrowing", rf$warnings)))
   expect_equal(rf$borrowing$ps_diagnostics$trimming$n_retained, 1)
+  expect_false(rf$borrowing$ps_diagnostics$overlap_measured)
+  expect_equal(rf$borrowing$ps_diagnostics$strata[[1]]$n_external, 1)
   clash <- pskm_modified(edit_dataset = function(ds) { ds$participant_level$columns$covariates <- list("age_std", "time"); ds })
   expect_match(run_configuration(pskm_env(), clash)$error, "covariate time is also a record column")
   no_n <- pskm_modified(edit_dataset = function(ds) { ds$historical[[1]]$n <- NULL; ds })

@@ -240,7 +240,7 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
                                                   paste(which(short < tau), collapse = ", "), paste(sprintf("%.4g", short[short < tau]), collapse = ", "), tau))
   # the other survival methods of the plan report RMST and survival at t* (the plan's, or its default)
   ts <- tryCatch(survival_t_star(dataset, estimand), error = function(e) NULL)
-  if (!is.null(ts) && abs(ts$value - tau) > 1e-9 * max(1, tau))
+  if (!is.null(ts) && ts$value != tau)
     warns <- c(warns, sprintf("PSKM compares at tau = %g but the other survival methods of this plan report RMST and survival at t* = %.4g (%s): their rows are at a different time point", tau, ts$value, ts$source))
   # the PS diagnostics shared with PSCL, with the RMST per stratum in the effect columns
   ses <- function(a, b = NULL) data.frame(Mean = if (is.null(b)) e$stratum[, a] else e$stratum[, a] - e$stratum[, b],
@@ -249,13 +249,18 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
                    Effect = list(Stratum_Estimate = ses("rt", "rc")))
   if (few) {
     n_ext <- sum(pdat[["_grp_"]] == 0)
+    strata <- lapply(seq_len(K), function(k) list(stratum = k, n_external = tb$N_RWD[k], n_current_control = tb$N_Cur_CTL[k],
+                                                  n_current_treatment = tb$N_Cur_TRT[k], overlap = NULL, proportion = 0, n_borrow = 0, lambda = 0))
     diag <- list(table = list(note = sprintf("%d of %d external controls inside the current trial's propensity-score range: no overlap can be measured and nothing is borrowed", n_kept, n_ext),
-                              trimming = list(n_external = n_ext, n_trimmed = n_ext - n_kept, n_retained = n_kept)), flags = character())
+                              overlap_measured = FALSE,
+                              trimming = list(n_external = n_ext, n_trimmed = n_ext - n_kept, n_retained = n_kept),
+                              strata = strata, thresholds = PSCL_THRESHOLDS), flags = character())
     warns <- c(warns, sprintf("only %d external control%s left after trimming to the current trial's propensity-score range: run without borrowing (total_borrow = 0)", n_kept, if (n_kept == 1) " is" else "s are"))
   } else {
     diag <- pscl_diagnostics(ps_obj, fit_like, af$labels, A, "distance", level)
     diag$table$stratification <- sprintf("%d strata at quantiles of the PS of all current participants (psrwe stra_ctl_only = FALSE, as in Chen et al. 2024); trim_ab = both", K)
     diag$table$stratum_quantity <- sprintf("control / treatment / effect columns of the strata table: RMST up to tau = %g (control, treated, difference)", tau)
+    diag$table$overlap_measured <- TRUE
   }
   warns <- c(warns, grep("SE is 0", diag$flags, invert = TRUE, value = TRUE))
   realised <- sum(tb$N_Borrow)

@@ -322,6 +322,8 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
                 problems.append(f"low overlap in stratum {', '.join(map(str, low))} (below {ov_limit:g})")
             if few:
                 problems.append(f"fewer than {min_ext} external controls in stratum {', '.join(map(str, few))}, which borrows nothing")
+        if ps.get("overlap_measured") is False:
+            problems.insert(0, "no overlap could be measured (too few external controls left after trimming); nothing borrowed")
         if problems:
             ov_items.append(f"{name}: " + "; ".join(problems) + ".")
             row_notes[r["config_id"]].append("Overlap: " + "; ".join(problems) + ".")

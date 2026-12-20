@@ -60,7 +60,8 @@ def pskm_t_star_issues(plan: dict, ds: dict) -> list[str]:
             for s in plan.get("sensitivity", []):
                 if s.get("base_config_id") == c["config_id"] and s.get("param") == "tau":
                     taus += [(f"{c['config_id']} (grid)", v) for v in s.get("values", [])]
-    bad = [(cid, t) for cid, t in taus if isinstance(t, (int, float)) and abs(float(t) - ts) > 1e-9 * max(1.0, ts)]
+    # exactly equal: a Kaplan-Meier curve jumps at event times, so two nearly equal time points can differ by an event
+    bad = [(cid, t) for cid, t in taus if isinstance(t, (int, float)) and not isinstance(t, bool) and float(t) != ts]
     return [f"{cid}: PSKM tau = {t:g} differs from the plan's t* = {ts:g} ({'estimand.t_star' if (plan.get('estimand') or {}).get('t_star') is not None else 'default'}); "
             f"set estimand.t_star = {t:g} so that every method is compared at the same time point" for cid, t in bad]
 
@@ -68,7 +69,9 @@ def pskm_t_star_issues(plan: dict, ds: dict) -> list[str]:
 def align_pskm_t_star(plan: dict) -> dict:
     """Draft step: when the plan sets no t* and its PSKM configurations share one tau, t* becomes that tau."""
     est = plan.setdefault("estimand", {})
-    taus = {(c.get("params") or {}).get("tau") for c in plan.get("configurations", []) if c.get("method_id") == "PSKM"} - {None}
+    taus = {float(t) for c in plan.get("configurations", []) if c.get("method_id") == "PSKM"
+            for t in [(c.get("params") or {}).get("tau")]
+            if isinstance(t, (int, float)) and not isinstance(t, bool)}      # malformed values are left to the validators
     if est.get("t_star") is None and len(taus) == 1:
         est["t_star"] = float(next(iter(taus)))
     return plan
