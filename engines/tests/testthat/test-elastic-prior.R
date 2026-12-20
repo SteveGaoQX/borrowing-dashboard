@@ -65,7 +65,7 @@ test_that("ELASTIC_PRIOR is PP_FIXED with a0 = 1 under agreement and a0 = 0 unde
     el <- run_configuration(bin_env("ELASTIC_PRIOR", list(q0 = 0.91)), ds)
     expect_identical(el$status, "ok")
     g <- el$borrowing$weight$value
-    pp <- run_configuration(bin_env("PP_FIXED", list(a0 = g)), ds)
+    pp <- run_configuration(bin_env("PP_FIXED", list(a0 = g, engine = "analytic")), ds)   # PP_FIXED 2.0: the analytic engine
     expect_equal(el$estimates, pp$estimates)
     expect_equal(el$borrowing$prior_ess, pp$borrowing$prior_ess)
     expect_equal(el$borrowing$conflict_diagnostics$prior_ess_paper, g * 200)
@@ -77,7 +77,7 @@ test_that("ELASTIC_PRIOR is PP_FIXED with a0 = 1 under agreement and a0 = 0 unde
   for (ds in list(ca, cf)) {
     el <- run_configuration(cont_env("ELASTIC_PRIOR", list(q0 = 0.987)), ds)
     expect_identical(el$status, "ok")
-    pp <- run_configuration(cont_env("PP_FIXED", list(a0 = el$borrowing$weight$value)), ds)
+    pp <- run_configuration(cont_env("PP_FIXED", list(a0 = el$borrowing$weight$value, engine = "analytic")), ds)
     expect_equal(el$estimates, pp$estimates)
   }
   expect_equal(run_configuration(cont_env("ELASTIC_PRIOR", list(q0 = 0.987)), ca)$borrowing$weight$value, 1)

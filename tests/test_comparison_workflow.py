@@ -136,12 +136,15 @@ def test_rejection_never_executes(dataset, execute):
 
 
 def test_live_engines_on_the_imbalanced_example(tmp_path):
-    """Real R engines (no model): every available method except the Stan one runs, and the two covariate-aware methods
+    """Real R engines (no model): every available method except COMMENSURATE (psborrow2) runs, and the two PS methods
     move the control estimate towards the current-trial truth (0.391), which the aggregate-data methods cannot do here
-    because the external controls' raw rate (0.44) equals the current controls'."""
+    because the external controls' raw rate (0.44) equals the current controls'. PP_FIXED runs hdbayes where CmdStan is
+    installed, its analytic reference elsewhere."""
+    from conftest import cmdstan_available
     p = EXAMPLES_DIR / "datasets" / "synthetic_pscl_imbalanced_v1.json"
     ds = json.loads(p.read_text())
-    graph, config, state = start(ds, None, {"exclude": ["COMMENSURATE", "PS_COMMENSURATE"]}, dataset_dir=p.parent, out_root=tmp_path, workers=4)   # CmdStan methods: CI has no CmdStan
+    opts = {"exclude": ["COMMENSURATE", "PS_COMMENSURATE"]} | ({} if cmdstan_available() else {"overrides": {"PP_FIXED": {"engine": "analytic"}}})
+    graph, config, state = start(ds, None, opts, dataset_dir=p.parent, out_root=tmp_path, workers=4)
     assert review_of(graph, config)["screening"]["covariates"]["verdict"] == "substantial"
     state = approve(graph, config)
     assert state["status"] == "complete", state.get("error")

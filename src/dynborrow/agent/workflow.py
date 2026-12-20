@@ -116,11 +116,15 @@ def matches_example(plan: dict, template: dict) -> bool:
 
 
 def example_template(dataset: dict, *, dataset_dir: Path | None = None) -> dict:
-    """Reuse the established builder, keeping only the inexpensive example engines."""
+    """Reuse the established builder, keeping only the inexpensive example engines: PP_FIXED with its closed-form
+    engine (analytic), named, since its default (hdbayes) needs CmdStan."""
     plan = example_plan(dataset, request_text=EXAMPLE_REQUEST, include_sensitivity=False,
                         dataset_dir=dataset_dir)
     plan["configurations"] = [c for c in plan["configurations"]
                               if c["method_id"] in EXAMPLE_METHODS]
+    for c in plan["configurations"]:
+        if c["method_id"] == "PP_FIXED":
+            c["params"] = {**c.get("params", {}), "engine": "analytic"}
     return plan
 
 
@@ -221,7 +225,7 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
                   "received_at": received_at, "workspace": str(filesystem.workspace),
                   "feedback": None, "previous_output": None}
         if result.accepted:
-            plan = box.submitted_plan
+            plan = register.pin_plan(box.submitted_plan, dataset["endpoint"]["type"])   # what the analyst approves runs
             plan["agent"]["model"] = _drafting_model(result.records) or adapter.model or "CLI default"
             if getattr(adapter, "effort", None):
                 plan["agent"]["effort"] = adapter.effort
@@ -259,7 +263,7 @@ def build_workflow(adapter: GenerationAdapter, dataset: dict, *,
         if not check["ok"]:
             return {"status": "failed", "error": "; ".join(check["problems"])}
         request = plan["request"]
-        return {"plan": check["normalised_plan"], "request": request["text"],
+        return {"plan": register.pin_plan(check["normalised_plan"], dataset["endpoint"]["type"]), "request": request["text"],
                 "received_at": request.get("received_at"), "corrections": copy.deepcopy(request.get("corrections", [])),
                 "status": "needs_review", "error": None, "warning": None, "workspace": str(filesystem.workspace)}
 

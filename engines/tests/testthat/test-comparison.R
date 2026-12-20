@@ -11,7 +11,7 @@ test_that("anchors: fixed power prior ELIR ESS and prior-predictive tails are ex
   ds <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 80, x = 20)), xc = 13, nc = 30, xt = 18, nt = 30)
   full <- run_cfg("FULL_POOL", list(), ds)
   none <- run_cfg("NO_BORROW", list(), ds)
-  half <- run_cfg("PP_FIXED", list(a0 = 0.5), ds)
+  half <- run_cfg("PP_FIXED", list(a0 = 0.5, engine = "analytic"), ds)
   expect_equal(full$status, "ok"); expect_equal(none$status, "ok"); expect_equal(half$status, "ok")
   cf <- full$borrowing$comparison; c0 <- none$borrowing$comparison; ch <- half$borrowing$comparison
   # ELIR ESS of a single Beta(a, b) with a binomial likelihood is a + b for a, b > 1, and 0 for the flat Beta(1, 1):

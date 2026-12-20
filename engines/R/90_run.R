@@ -5,7 +5,7 @@
 # binary engine. For methods with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first
 # is the default).
 CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "EB_RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "ADJ_REG", "EB_PP", "SREC", "PS_PP", "ELASTIC_PRIOR")
-CONTINUOUS_ENGINES <- list(EB_PP = "analytic", PP_FIXED = "analytic", DISCOUNT_PRIOR = "analytic", NPP = "quadrature", COMMENSURATE = c("psborrow2", "quadrature", "rstan"))
+CONTINUOUS_ENGINES <- list(EB_PP = "analytic", PP_FIXED = c("hdbayes", "analytic"), DISCOUNT_PRIOR = "analytic", NPP = c("hdbayes", "quadrature"), COMMENSURATE = c("psborrow2", "quadrature", "rstan"))
 
 check_continuous_engine <- function(method_id, params) {
   if (!(method_id %in% CONTINUOUS_METHODS))
@@ -87,6 +87,12 @@ run_configuration <- function(envelope, dataset) {
       if (cfg$method_id %in% c("PP_FIXED", "NPP") && is_survival(dataset) && grepl("^1\\.", envelope$method_version %||% ""))
         stop(sprintf("this survival %s %s analysis was made before %s 2.0, whose survival engine became hdbayes' proportional-hazards power prior (RMST, survival and the log HR from one fit; the treatment arm had its own hazard in every interval before), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit cbc8de3",
                      cfg$method_id, envelope$method_version, cfg$method_id), call. = FALSE)
+      # PP_FIXED 2.0 (binary, continuous) and NPP 2.0 (continuous) fit hdbayes' regression power priors (covariates, the
+      # continuous variance estimated); a saved 1.x analysis on those endpoints would silently get other numbers
+      if (identical(cfg$method_id, "PP_FIXED") && !is_survival(dataset) && grepl("^1\\.", envelope$method_version %||% ""))
+        stop(sprintf("this PP_FIXED %s analysis was made before PP_FIXED 2.0, whose default engine and model changed on binary and continuous endpoints (hdbayes glm.pp: a regression with covariates when the data have them, a normal prior on the logit intercept, the continuous variance estimated), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit cbc8de3", envelope$method_version), call. = FALSE)
+      if (identical(cfg$method_id, "NPP") && is_continuous(dataset) && grepl("^1\\.", envelope$method_version %||% ""))
+        stop(sprintf("this continuous NPP %s analysis was made before NPP 2.0, whose default engine and model changed on the continuous endpoint (hdbayes lm.npp: the variance estimated and shared, one a0 per historical study, covariates when the data have them), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit cbc8de3", envelope$method_version), call. = FALSE)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)
@@ -95,11 +101,13 @@ run_configuration <- function(envelope, dataset) {
       else switch(cfg$method_id,
         NO_BORROW = engine_pp_fixed_analytic(dataset, list(a0 = 0), est, exec, rules),
         FULL_POOL = engine_pp_fixed_analytic(dataset, list(a0 = 1), est, exec, rules),
-        PP_FIXED = switch(params$engine %||% "analytic",
+        PP_FIXED = switch(params$engine %||% pp_default_engine("PP_FIXED", dataset),   # 35_engine_power_prior_hdbayes.R
+          hdbayes = engine_pp_fixed_hdbayes(dataset, params, est, exec, rules),
           analytic = engine_pp_fixed_analytic(dataset, params, est, exec, rules),
           BayesPPD = engine_pp_fixed_bayesppd(dataset, params, est, exec, rules),
           stop("unknown engine for PP_FIXED")),
-        NPP = switch(params$engine %||% "quadrature",
+        NPP = switch(params$engine %||% pp_default_engine("NPP", dataset),
+          hdbayes = engine_npp_hdbayes(dataset, params, est, exec, rules),
           quadrature = engine_npp_quadrature(dataset, params, est, exec, rules),
           BayesPPD = engine_npp_bayesppd(dataset, params, est, exec, rules),
           NPP = engine_npp_npp(dataset, params, est, exec, rules),

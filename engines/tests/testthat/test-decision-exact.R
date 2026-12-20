@@ -148,7 +148,7 @@ test_that("every binary quantity and direction through the engine; a harmful-out
                 list(name = "pc_gt", quantity = "p_control", direction = "greater", threshold = 0.3),
                 list(name = "pc_lt", quantity = "p_control", direction = "less", threshold = 0.3),
                 list(name = "pt_lt", quantity = "p_treatment", direction = "less", threshold = 0.45))
-  pp <- run_configuration(ex_env("PP_FIXED", list(a0 = 0.25), rules), ex_ds())   # control Beta(1 + 17 + 30.75, 1 + 33 + 44.25)
+  pp <- run_configuration(ex_env("PP_FIXED", list(a0 = 0.25, engine = "analytic"), rules), ex_ds())   # control Beta(1 + 17 + 30.75, 1 + 33 + 44.25)
   dp <- setNames(lapply(pp$decision_probabilities, `[[`, "posterior_probability"), vapply(pp$decision_probabilities, `[[`, "", "name"))
   ac <- 1 + 17 + 0.25 * 123; bc <- 1 + 33 + 0.25 * 177
   expect_equal(dp$rd_lt, swapped(-0.05, 1, ac, bc, 51, 51, FALSE), tolerance = 1e-9)
@@ -194,7 +194,7 @@ test_that("rules computed from draws say so: basis and Monte Carlo SE (independe
   d <- sr$decision_probabilities[[1]]
   expect_equal(d$basis, "monte_carlo"); expect_equal(d$mc_se, sqrt(d$posterior_probability * (1 - d$posterior_probability) / 40000))
   # continuous normal mixtures are exact
-  cr <- run_configuration(cont_env("PP_FIXED", list(a0 = 0.5), list(list(name = "sup", quantity = "mean_difference", direction = "greater", threshold = 0))), cont_dataset())
+  cr <- run_configuration(cont_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), list(list(name = "sup", quantity = "mean_difference", direction = "greater", threshold = 0))), cont_dataset())
   expect_equal(cr$decision_probabilities[[1]]$basis, "exact"); expect_false("mc_se" %in% names(cr$decision_probabilities[[1]]))
 })
 

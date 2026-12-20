@@ -11,6 +11,7 @@ from dynborrow.engine.runner import run_plan
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister, ParamError
 from dynborrow.schemas import schema_errors
+from conftest import reference_power_prior_engines
 
 DATASETS = EXAMPLES_DIR / "datasets"
 
@@ -59,7 +60,7 @@ def test_compatibility_needs_participant_level_records():
 ])
 def test_example_plan_runs_ps_sam_end_to_end(name, quantities, tmp_path):
     ds = _load(name)
-    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
+    plan = reference_power_prior_engines(example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False))   # no CmdStan: reference engines
     cfg = next(c for c in plan["configurations"] if c["method_id"] == "PS_SAM")
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]

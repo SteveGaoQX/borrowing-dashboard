@@ -27,7 +27,7 @@ from ..screening import (
     ANCHORS,
     AUC_POOR_OVERLAP,
     OUTSIDE_SUPPORT_POOR,
-    POWER_PRIOR_SURVIVAL,
+    POWER_PRIOR_METHODS,
     SMD_NEGLIGIBLE,
     SMD_SUBSTANTIAL,
     UNSET_DEFAULTS,
@@ -156,11 +156,14 @@ COMMENSURATE_FIRST_COMPILE = 3
 
 
 def _default_engine(method_id: str, register: MethodRegister, endpoint: str | None) -> str | None:
-    """The engine a method runs with by default on this endpoint (continuous COMMENSURATE: quadrature, not rstan)."""
+    """The engine a method runs with by default on this endpoint: the default of `engine` in the register's parameter
+    schema for that endpoint (PP_FIXED: hdbayes on every endpoint; NPP: quadrature on binary, hdbayes elsewhere). Read from the schema,
+    not by validating empty parameters, which fails for a method with a required parameter (PP_FIXED's a0)."""
     try:
-        return register.validate_params(method_id, {}, endpoint).get("engine")
+        schema = register.get(method_id).params_schema_for(endpoint) or {}
     except Exception:
         return None
+    return ((schema.get("properties") or {}).get("engine") or {}).get("default")
 
 
 def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | None = None) -> dict[str, Any]:
@@ -206,10 +209,19 @@ ADJUSTMENT = {"PSCL": "PS-stratified", "PSKM": "PS-stratified", "PS_SAM": "PS-we
               "SREC": "regression-adjusted (AIPW)", "PS_COMMENSURATE": "PS-weighted or matched"}
 
 
-# methods whose covariates are optional (participant_level: optional): adjusted only in a result that fitted them.
-# None = on every endpoint; otherwise only on the endpoints listed (the register's participant_level per endpoint).
+# methods whose covariates can be optional: adjusted only in a result that fitted them, and before a run only on an
+# endpoint where the register's participant_level is 'optional' (Method.participant_level: COMMENSURATE everywhere;
+# PP_FIXED on every endpoint; NPP on continuous and survival)
 ADJUSTMENT_OPTIONAL = {"COMMENSURATE": "regression-adjusted", "PP_FIXED": "regression-adjusted", "NPP": "regression-adjusted"}
-OPTIONAL_ENDPOINTS = {"COMMENSURATE": None, "PP_FIXED": {"survival"}, "NPP": {"survival"}}
+
+
+@functools.lru_cache(maxsize=None)
+def _optional_on(method_id: str, endpoint: str | None) -> bool:
+    """participant_level is 'optional' for this method on this endpoint (a per-endpoint entry needs the endpoint)."""
+    try:
+        return MethodRegister().get(method_id).participant_level(endpoint) == "optional"
+    except Exception:
+        return False
 
 
 def _endpoint(dataset: dict | None) -> str | None:
@@ -221,14 +233,13 @@ def optional_adjusted(method_id: str, uses_covariates: bool | None = None, mode:
     """Whether a method whose covariates are optional is adjusted: after a run, as the result row says
     (`uses_covariates`, screening.comparison_table); before, as the analyst's covariate answer says (run_options
     passes adjust = mode != 'ignore', so 'adjust' and 'both' fit covariates) where its covariates are optional: PP_FIXED
-    and NPP only on a survival dataset whose external studies are all participant-level (screening.covariates_possible;
-    without the dataset, not adjusted)."""
+    and NPP only where the register's participant_level for the endpoint is 'optional' and they can fit them on the
+    dataset (screening.covariates_possible; without the dataset, not adjusted)."""
     if method_id not in ADJUSTMENT_OPTIONAL:
         return False
     if uses_covariates is not None:
         return bool(uses_covariates)
-    eps = OPTIONAL_ENDPOINTS.get(method_id)
-    if eps is not None and (_endpoint(dataset) not in eps or not covariates_possible(method_id, dataset)):
+    if method_id in POWER_PRIOR_METHODS and not (_optional_on(method_id, _endpoint(dataset)) and covariates_possible(method_id, dataset)):
         return False
     return mode in ("adjust", "both")
 
@@ -265,17 +276,17 @@ def covariate_question(cov: dict | None) -> dict | None:
 
 def uses_covariates(register: MethodRegister, method_id: str, dataset: dict | None = None) -> bool:
     """Whether the method needs participant-level covariates (participant_level: true) on the dataset's endpoint. A
-    method with participant_level: optional (COMMENSURATE; PP_FIXED and NPP on survival) fits them or not as its
+    method with participant_level: optional (COMMENSURATE; PP_FIXED; NPP on continuous and survival) fits them or not as its
     `adjust` parameter says: see covariates_optional."""
     return register.get(method_id).participant_level(_endpoint(dataset)) is True
 
 
 def covariates_optional(register: MethodRegister, method_id: str, dataset: dict | None = None) -> bool:
-    """participant_level: optional on the dataset's endpoint; PP_FIXED and NPP also need every external study as
-    participant-level records (screening.covariates_possible), otherwise they are unadjusted only."""
+    """participant_level: optional on the dataset's endpoint; PP_FIXED and NPP also need records their hdbayes engine can
+    use (screening.covariates_possible), otherwise they are unadjusted only."""
     if register.get(method_id).participant_level(_endpoint(dataset)) != "optional":
         return False
-    return method_id not in POWER_PRIOR_SURVIVAL or covariates_possible(method_id, dataset)
+    return method_id not in POWER_PRIOR_METHODS or covariates_possible(method_id, dataset)
 
 
 def keep_for_mode(method_id: str, mode: str | None, register: MethodRegister, dataset: dict | None = None) -> bool:
@@ -571,7 +582,7 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         if share:
             note = f"Never borrows all: on average about {share[0]} of {share[1]} even when the rates match."
         elif ep == "continuous":
-            note = "Never borrows all, even when the means match."
+            note = "Never borrows all, even when the means match; borrows less when the SDs differ too."
     elif method_id in ("SAM", "PS_SAM"):
         s = f"δ = {shown}" if shown else ("δ to set" if (method_id, ep) in REQUIRED_VALUES else "δ: method default")
         note = ("Not monotone in δ: try two or three values." if method_id == "SAM" else
@@ -840,9 +851,10 @@ def run_options(available: list[str], selected: list[str], values: dict[str, dic
     """compare-all screen options for one run: every available non-anchor method that is not selected is excluded;
     the analyst's values become overrides (an unset value, None, is left to the method's default); the decision cut-off
     is the analyst's. The covariate answer `mode` reaches the methods whose covariates are optional on the
-    `dataset` (COMMENSURATE; PP_FIXED and NPP on survival with every external study participant-level) as params.adjust:
-    'ignore' (outcome-based) fits them without covariates, 'adjust' and 'both' with (when the data have them); None
-    (no answer passed) leaves the method's default."""
+    `dataset` (covariates_optional: COMMENSURATE; PP_FIXED and NPP where their hdbayes engine can use the records) as
+    params.adjust: 'ignore' (outcome-based) fits them without covariates, 'adjust' and 'both' with (when the data have
+    them); None (no answer passed) leaves the method's default. Without the dataset, PP_FIXED and NPP get no adjust
+    (binary NPP has no covariate path)."""
     exclude = [m for m in available if m not in ANCHORS and m not in selected]
     given = {m: {k: required_override(m, k, x) for k, x in (v or {}).items() if x is not None} for m, v in values.items() if m in selected}
     if mode in ("adjust", "ignore", "both"):

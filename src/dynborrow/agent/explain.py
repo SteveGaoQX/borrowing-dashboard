@@ -160,6 +160,7 @@ WEIGHT_LABELS = {
     "selected_external_count": "number of external controls srEC kept, not a weight between zero and one",
 }
 ESS_LABELS = {   # the whole wording printed in brackets after the number
+    "a0_weighted_external_n": "external controls counted at their study's a0",
     "beta_a_plus_b": "Beta a + b definition",
     "elir": "ELIR definition",
     "elir_events": "ELIR definition, in events",

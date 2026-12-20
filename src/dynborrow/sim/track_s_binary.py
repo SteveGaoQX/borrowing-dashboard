@@ -212,7 +212,9 @@ def calibration_configurations() -> list:
     v = P_POP * (1 - P_POP)
     out = [_cfg("no_borrow", "NO_BORROW", {})]
     out += [_cfg(f"nb_p{t:g}", "NO_BORROW", {}, t) for t in R2_THRESHOLDS if t != 0.975]
-    out += [_cfg(f"pp_a0_{a:g}", "PP_FIXED", {"a0": a}) for a in (0.5, 0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0)]
+    # PP_FIXED: the analytic engine written out (the register default is hdbayes since PP_FIXED 2.0), so the grids stay
+    # comparable with the stored results
+    out += [_cfg(f"pp_a0_{a:g}", "PP_FIXED", {"a0": a, "engine": "analytic"}) for a in (0.5, 0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0)]
     out += [_cfg(f"rmap_w{w:g}", "RMAP", {"robust_weight": w, "tau_prior": dict(RMAP_TAU), "n_components": RMAP_N_COMPONENTS}) for w in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 1)]
     out += [_cfg(f"sam_d{d:g}sd", "SAM", {"delta": round(d * SD_REF, 6), "informative_prior": "pooled_beta"})
             for d in (0.5, 0.35, 0.25, 0.2, 0.15, 0.1, 0.05)]
@@ -353,8 +355,8 @@ def joint_config(config_id: str, design: str) -> dict:
         return _cfg(config_id, method, {})
     if method == "PP_FIXED":
         if "a0" in p:                                   # an a0 value (the add-on grid; the calibration ladder's ids and params)
-            return _cfg(config_id, method, {"a0": p["a0"]})
-        return _cfg(config_id, method, {"a0": round(p["borrowed_patients"] / history_total(design), 12)})
+            return _cfg(config_id, method, {"a0": p["a0"], "engine": "analytic"})
+        return _cfg(config_id, method, {"a0": round(p["borrowed_patients"] / history_total(design), 12), "engine": "analytic"})
     if method == "NPP":
         m, c = p["a0_mean"], p["a0_concentration"]
         return _cfg(config_id, method, {"a0_prior": {"dist": "beta", "a": round(m * c, 10), "b": round((1 - m) * c, 10)}})

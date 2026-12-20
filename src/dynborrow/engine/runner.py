@@ -66,6 +66,32 @@ def expand_configurations(plan: dict) -> list[dict]:
     return configs
 
 
+def _major(version: str | None) -> str:
+    return str(version or "").split(".")[0]
+
+
+def approval_issues(cfg: dict, register: MethodRegister, endpoint: str) -> str | None:
+    """Whether an approved configuration still says exactly what will run (pinning: register.pin_configuration).
+    Approved with a method_version: the register's version must have the same major number (a major version changes
+    the model or a default). Approved without one (a plan drafted before pinning): refused when it leaves to its default
+    a parameter whose default changed on this endpoint (register default_changes), since what was approved is then
+    unclear; naming the parameter, or approving the plan again, settles it."""
+    m = register.get(cfg["method_id"])
+    v = cfg.get("method_version")
+    if v is not None:
+        if _major(v) != _major(m.version):
+            return (f"{cfg['config_id']} was approved under {m.method_id} {v}, and the register now has {m.method_id} {m.version}, "
+                    "whose model or defaults differ; draft the plan again and approve it")
+        return None
+    for d in register.default_changes(m.method_id, endpoint):
+        left = [p for p in d.get("params", []) if p not in (cfg.get("params") or {})]
+        if left:
+            return (f"{cfg['config_id']} was approved without a recorded method version and leaves {', '.join(left)} to the default, "
+                    f"which changed in {m.method_id} {d['version']} on {endpoint} endpoints ({d.get('note', '')}); approve the plan again "
+                    f"(it then runs {m.method_id} {m.version}), or name {', '.join(left)} in the configuration")
+    return None
+
+
 def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending: bool = False,
               dataset_dir: Path | None = None) -> list[str]:
     """All deterministic pre-execution checks. Raises ExecutionRefused with the first violated gate."""
@@ -95,6 +121,9 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
                 raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id} with status {m.status}; not executable")
         if endpoint not in m.endpoints:
             raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id}, which has no {endpoint} engine")
+        issue = approval_issues(c, register, endpoint)
+        if issue:
+            raise ExecutionRefused("gate: " + issue)
         if m.method_id == "EB_PP" and endpoint == "continuous" and len(dataset.get("historical", [])) != 1:
             raise ExecutionRefused("gate: continuous EB_PP requires exactly one historical study")
         if m.method_id == "ELASTIC_PRIOR" and len(dataset.get("historical", [])) != 1:

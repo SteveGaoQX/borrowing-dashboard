@@ -35,7 +35,7 @@ def test_analytic_engines_match_python_oracle(dataset, plan_factory, tmp_path):
     plan = plan_factory(dataset, [
         _cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing"),
         _cfg("pool", "FULL_POOL", {}, "anchor_full_pooling"),
-        _cfg("pp50", "PP_FIXED", {"a0": 0.5}, "primary"),
+        _cfg("pp50", "PP_FIXED", {"a0": 0.5, "engine": "analytic"}, "primary"),   # the closed form (PP_FIXED 2.0 default: hdbayes)
     ], sensitivity=[{"base_config_id": "pp50", "param": "a0", "values": [0.25, 0.75]}])
     rec = run_plan(plan, dataset, reg, out_root=tmp_path)
     assert [r["status"] for r in rec.results] == ["ok"] * 5

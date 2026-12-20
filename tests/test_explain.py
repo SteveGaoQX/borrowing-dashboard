@@ -24,7 +24,7 @@ def _cfg(cid, method, params, role="comparator"):
 def run3(dataset, tmp_path_factory):
     from conftest import base_plan
     plan = base_plan(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing"), _cfg("pool", "FULL_POOL", {}, "anchor_full_pooling"),
-                               _cfg("pp_0.5", "PP_FIXED", {"a0": 0.5}, "primary")])
+                               _cfg("pp_0.5", "PP_FIXED", {"a0": 0.5, "engine": "analytic"}, "primary")])   # exact numbers below
     rec = run_plan(plan, dataset, MethodRegister(), out_root=tmp_path_factory.mktemp("explain"))
     return plan, rec
 

@@ -27,7 +27,7 @@ test_that("continuous power prior: closed form with common and per-study a0, anc
     a <- rep(a0, length.out = 2)
     prec0 <- 1 / 1000^2 + sum(a * hn$n / hn$sd^2); m0 <- sum(a * hn$n * hn$mean / hn$sd^2) / prec0
     prec1 <- prec0 + cc$n / cc$sd^2; m1 <- (m0 * prec0 + cc$mean * cc$n / cc$sd^2) / prec1
-    r <- run_configuration(cont_env("PP_FIXED", list(a0 = a0), rule), ds)
+    r <- run_configuration(cont_env("PP_FIXED", list(a0 = a0, engine = "analytic"), rule), ds)
     expect_equal(r$status, "ok")
     mc <- r$estimates$mean_control
     expect_equal(mc$mean, m1, tolerance = 1e-12)
@@ -49,14 +49,14 @@ test_that("continuous power prior: closed form with common and per-study a0, anc
     expect_null(r$provenance$mc_se_mean_risk_difference)
   }
   # a0 = 0 and a0 = 1 are the anchors
-  r0 <- run_configuration(cont_env("PP_FIXED", list(a0 = 0)), ds); rn <- run_configuration(cont_env("NO_BORROW"), ds)
-  r1 <- run_configuration(cont_env("PP_FIXED", list(a0 = 1)), ds); rf <- run_configuration(cont_env("FULL_POOL"), ds)
+  r0 <- run_configuration(cont_env("PP_FIXED", list(a0 = 0, engine = "analytic")), ds); rn <- run_configuration(cont_env("NO_BORROW"), ds)
+  r1 <- run_configuration(cont_env("PP_FIXED", list(a0 = 1, engine = "analytic")), ds); rf <- run_configuration(cont_env("FULL_POOL"), ds)
   expect_equal(r0$estimates, rn$estimates)
   expect_equal(r1$estimates, rf$estimates)
   expect_equal(rn$estimates$mean_control$mean, (cc$mean * cc$n / cc$sd^2) / (1 / 1000^2 + cc$n / cc$sd^2), tolerance = 1e-12)
   expect_equal(rn$borrowing$weight$definition, "none")
   # with no historical study only the vague prior is left
-  rh <- run_configuration(cont_env("PP_FIXED", list(a0 = 0.5)), cont_dataset(hist = list()))
+  rh <- run_configuration(cont_env("PP_FIXED", list(a0 = 0.5, engine = "analytic")), cont_dataset(hist = list()))
   expect_equal(rh$estimates$mean_control, rn$estimates$mean_control)
 })
 
@@ -65,7 +65,7 @@ test_that("continuous comparison block: ELIR of a normal is sigma_ref^2 / s^2, a
   hn <- hist_normal(ds); cc <- arm_normal(ds$current$control)
   for (a0 in c(0.3, 0.8)) {
     prec0 <- 1 / 1000^2 + a0 * hn$n / hn$sd^2; m0 <- a0 * hn$n * hn$mean / hn$sd^2 / prec0
-    cmp <- run_configuration(cont_env("PP_FIXED", list(a0 = a0)), ds)$borrowing$comparison
+    cmp <- run_configuration(cont_env("PP_FIXED", list(a0 = a0, engine = "analytic")), ds)$borrowing$comparison
     expect_equal(cmp$sigma_ref, 4.2)
     expect_equal(cmp$prior_ess_elir, 4.2^2 * prec0, tolerance = 1e-6)
     expect_equal(cmp$vague_prior_ess_elir, 4.2^2 / 1000^2, tolerance = 1e-6)
@@ -318,7 +318,7 @@ test_that("methods without a continuous engine, binary-only engines and Beta pri
   r <- run_configuration(cont_env("PP_FIXED", list(a0 = 0.5), estimand = beta_est), ds)
   expect_equal(r$status, "failed"); expect_match(r$error, "must be a normal prior")
   # and a binary dataset still runs the binary engine
-  rb <- run_configuration(cont_env("PP_FIXED", list(a0 = 0.5), estimand = beta_est), example_dataset())
+  rb <- run_configuration(cont_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), estimand = beta_est), example_dataset())
   expect_equal(rb$status, "ok"); expect_false(is.null(rb$estimates$p_control))
   expect_true(is.finite(rb$provenance$mc_se_mean_risk_difference)); expect_null(rb$provenance$mc_se_mean_difference)
 })

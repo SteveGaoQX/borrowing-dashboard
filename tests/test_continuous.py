@@ -16,6 +16,7 @@ from dynborrow.engine.runner import ExecutionRefused, run_plan
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister, ParamError
 from dynborrow.schemas import check_dataset, check_plan, estimand_endpoint_issues, participant_level_issues, schema_errors
+from conftest import reference_power_prior_engines
 
 DATASETS = EXAMPLES_DIR / "datasets"
 CONTINUOUS = ("rbest_crohn", "synthetic_pscl_continuous_imbalanced_v1")
@@ -130,7 +131,7 @@ def _closed_form_control(ds: dict, a0: float, s0: float) -> tuple[float, float]:
 def test_crohn_example_plan_runs_end_to_end(tmp_path):
     ds = _load("rbest_crohn")
     reg = MethodRegister()
-    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
+    plan = reference_power_prior_engines(example_plan(ds, status="confirmed", dataset_dir=DATASETS), always=True)   # the closed forms below
     check_plan(plan)
     assert plan["estimand"]["clinical_margin"] == pytest.approx(0.5 * ds["current"]["control"]["sd"], rel=1e-3)
     assert plan["decision_rules"][0]["direction"] == "less"            # CDAI: lower is better
@@ -160,7 +161,7 @@ def test_crohn_example_plan_runs_end_to_end(tmp_path):
 
 def test_participant_level_continuous_example_runs_end_to_end(tmp_path):
     ds = _load("synthetic_pscl_continuous_imbalanced_v1")
-    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
+    plan = reference_power_prior_engines(example_plan(ds, status="confirmed", dataset_dir=DATASETS))   # no CmdStan: reference engines
     assert any(c["method_id"] == "PSCL" for c in plan["configurations"])
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]

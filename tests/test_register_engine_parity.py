@@ -120,7 +120,10 @@ def test_robust_mean_is_fixed_at_one_half_for_binary():
 # Continuous endpoint (docs/design/CONTINUOUS_ENDPOINT.md): the engines in 22_engines_continuous.R read the parameters of
 # params_schema_by_endpoint.continuous, and the binary entry points hand over to them without reading any parameter.
 def test_continuous_register_parameters_equal_engine_reads():
-    assert _engine_reads(("22_engines_continuous.R", "engine_pp_fixed_normal")) == _schema_params("PP_FIXED", "continuous")
+    # PP_FIXED 2.0: the hdbayes engine (default) and the analytic reference; pp_hdbayes_fit serves PP_FIXED (a0) and NPP
+    # (a0_prior), pp_hdbayes_adjust reads adjust; `engine` is read by the dispatcher and the reference's guard
+    hd = _engine_reads(("35_engine_power_prior_hdbayes.R", "pp_hdbayes_fit"), ("35_engine_power_prior_hdbayes.R", "pp_hdbayes_adjust"))
+    assert _engine_reads(("22_engines_continuous.R", "engine_pp_fixed_normal")) | (hd - {"a0_prior"}) == _schema_params("PP_FIXED", "continuous")
     assert _engine_reads(("22_engines_continuous.R", "engine_rmap_rbest_normal"),
                          ("22_engines_continuous.R", "fit_map_mixture_normal"),
                          ("22_engines_continuous.R", "fit_map_mixture_normal_uncached")) == _schema_params("RMAP", "continuous")
@@ -137,9 +140,19 @@ def test_continuous_stage3_register_parameters_equal_engine_reads():
     assert _engine_reads(("23_engines_continuous_stage3.R", "engine_test_then_pool_normal")) == _schema_params("TEST_THEN_POOL", "continuous")
     assert _engine_reads(("23_engines_continuous_stage3.R", "engine_discount_prior_normal"),
                          ("20_engine_discount_prior.R", "discount_params")) == _schema_params("DISCOUNT_PRIOR", "continuous")
-    assert _engine_reads(("23_engines_continuous_stage3.R", "engine_npp_quadrature_normal")) == _schema_params("NPP", "continuous")
+    hd = _engine_reads(("35_engine_power_prior_hdbayes.R", "pp_hdbayes_fit"), ("35_engine_power_prior_hdbayes.R", "pp_hdbayes_adjust"))
+    assert _engine_reads(("23_engines_continuous_stage3.R", "engine_npp_quadrature_normal")) | (hd - {"a0"}) == _schema_params("NPP", "continuous")   # NPP 2.0: hdbayes + the quadrature reference
     assert _engine_reads(("23_engines_continuous_stage3.R", "engine_commensurate_normal"), ("23_engines_continuous_stage3.R", "commensurate_params_normal"),
                          ("23_engines_continuous_stage3.R", "commensurate_fit_normal")) == _schema_params("COMMENSURATE", "continuous")
+
+
+def test_power_prior_binary_register_parameters_equal_engine_reads():
+    # PP_FIXED 2.0 binary: the hdbayes engine and the analytic / BayesPPD references read a0, adjust, mcmc; engine is the
+    # dispatcher's (90_run.R)
+    hd = _engine_reads(("35_engine_power_prior_hdbayes.R", "pp_hdbayes_fit"), ("35_engine_power_prior_hdbayes.R", "pp_hdbayes_adjust"))
+    reads = _engine_reads(("10_engine_pp_fixed.R", "engine_pp_fixed_analytic")) | (hd - {"a0_prior"})
+    assert reads | {"engine"} == _schema_params("PP_FIXED")
+    assert "adjust" not in _schema_params("NPP") and "mcmc" not in _schema_params("NPP")   # binary NPP: quadrature, unchanged
 
 
 def test_ps_sam_register_parameters_equal_engine_reads():

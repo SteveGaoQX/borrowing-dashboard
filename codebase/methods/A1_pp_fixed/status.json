@@ -47,10 +47,10 @@
       "note": "borrowing_fixed_power_prior (scalar a0; logistic, normal, Exp, WeibPH, PWE); needs CmdStan; that path untested (T3-7)"
     }
   ],
-  "chosen": "engines/R/10_engine_pp_fixed.R::engine_pp_fixed_analytic",
-  "chosen_reason": "选的是平台自己的闭式解引擎 engine_pp_fixed_analytic（在 engines/R/10_engine_pp_fixed.R；引擎即 engine，指平台里调用这个方法的 R 代码，都放在 engines/R/）。原因是 binary 终点下 fixed a0 的 power prior 后验是共轭的 Beta 分布，闭式解本身就是精确答案，不需要任何抽样。包层面的交叉核对用 BayesPPD::two.grp.fixed.a0（通过 engines/R/12_engine_bayesppd.R 调用），它和闭式解完全一致，而且据综述，BayesPPD 是这一行唯一和外部实现（SAS PROC MCMC）核对过的代码。要做 survival 或带协变量的分析需要 hdbayes 或 psborrow2，这两个包都需要 CmdStan（Stan 的命令行编译环境），可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
+  "chosen": "binary / continuous: engines/R/35_engine_power_prior_hdbayes.R::engine_pp_fixed_hdbayes (hdbayes glm.pp); survival: engines/R/35_engine_power_prior_survival.R (hdbayes pwe.pp)",
+  "chosen_reason": "binary 和 continuous 选的是 hdbayes 的 glm.pp（PP_FIXED 2.0，Steve 2026-12-20 定，经 engines/R/35_engine_power_prior_hdbayes.R 调用；引擎即 engine，指平台里调用这个方法的 R 代码，都放在 engines/R/）。它是回归形式的 power prior：binary 用 logistic，continuous 用正态模型、所有病人共用一个方差并估计它；数据有病人层面的协变量时一起调整；每个历史研究各有自己的 a0；外部数据只作为对照：只有当前试验有治疗组病人，但截距、协变量斜率和（continuous）方差由当前和外部病人共用，外部数据也会通过它们影响治疗效应。选 hdbayes 而不是 psborrow2，是因为 hdbayes 能给每个历史研究各自的 a0（psborrow2 只有一个 power_par），fixed、normalized 和不借用三种 power prior 在同一个包里、用同一套默认先验（psborrow2 没有 normalized power prior），而且出自提出 power prior 的 Ibrahim 组。它需要 CmdStan（Stan 的命令行编译环境）。原来的闭式解引擎 engine_pp_fixed_analytic（engines/R/10_engine_pp_fixed.R）和 BayesPPD::two.grp.fixed.a0 保留为参照引擎，测试和 benchmark 用它们。survival 用 hdbayes 的 pwe.pp（engines/R/35_engine_power_prior_survival.R，比例风险模型），原来的 engine_pp_fixed_survival（Gamma 共轭的闭式解）留作参照。设计和新旧对比见 docs/design/POWER_PRIOR_HDBAYES.md。",
   "local_status": "saved",
-  "local_path": "engines/R/10_engine_pp_fixed.R (cross-check engines/R/12_engine_bayesppd.R; packages codebase/packages/BayesPPD, hdbayes, psborrow2)",
+  "local_path": "engines/R/35_engine_power_prior_hdbayes.R (binary, continuous); engines/R/35_engine_power_prior_survival.R (survival); engines/R/10_engine_pp_fixed.R, 22_engines_continuous.R and 25_survival.R (closed-form references); cross-check engines/R/12_engine_bayesppd.R; packages codebase/packages/BayesPPD, hdbayes, psborrow2",
   "confirm_status": "codebase confirmed",
   "confirm_evidence": {
     "where": "mac",
@@ -60,12 +60,12 @@
     "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上运行 Rscript codebase/methods/A1_pp_fixed/smoke_test.R，冒烟测试（在一个小例子上把代码跑通）结果为 ok，用时 0.3 秒。例子是历史对照 20/80、当前对照 13/30、治疗组 18/30，a0 = 0.5，两组初始先验都是 Beta(1,1)：闭式解引擎给出对照组后验 Beta(24,48)，p_c（对照组反应率）后验均值 0.333333，用精确积分算出 P(p_t>p_c) = 0.9938。BayesPPD 1.1.3 算出的 p_c 后验均值和 StudyPrior 0.0.16（binom.PP.FIX）给出的先验密度都和闭式解一致，差为 0.0e+00。hdbayes 那一段被跳过，因为它需要 CmdStan（Stan 的命令行编译环境），这台 Mac 上没有，可以在 Rockfish 或任何装了 CmdStan 的电脑上补跑。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "整体状态是 partially validated，意思是只有部分终点有记录在案的核对。binary 是 validated (check)，即有一项记录在案的核对：engines 测试集里 test-pp-fixed-analytic.R 把引擎和闭式解比到 1e-12，并检查了 a0 = 0 / 1 两个极限和每个历史研究各用一个 a0 的情形，test-package-engines.R 显示 BayesPPD two.grp.fixed.a0 和闭式解一致到 1e-10。平台的方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 PP_FIXED 条目还引用了一个 scipy（Python）重写版本的核对。continuous 是 validated (check)：2026-10-26 平台接上了 continuous 引擎 engine_pp_fixed_normal（engines/R/22_engines_continuous.R，已知方差的正态模型闭式解），engines 测试 test-continuous.R 把它和闭式解比到 1e-12，检查了 a0 = 0 / 1 两个极限（分别等于 NO_BORROW、FULL_POOL）、每个历史研究各用一个 a0 的情形和先验 ESS（有效样本量），tests/test_continuous.py 又从 Python 端到端在 RBesT 的 Crohn 例子上核对了一遍。BayesPPD、hdbayes、psborrow2、powerprior 的 continuous 代码我们仍然一个都没跑过。survival 是 used, unchecked，即在 Steve 自己的项目里用过但没有和参照核对：RWD_two_steps 里自写的 rstan 分段指数（PWE）power prior 用的是从数据算出的权重，hdbayes、psborrow2、BayesPPDSurv 我们都没跑过，RWD_survival 里固定权重的加权 GLM 在 300 次重复中无偏，但它检查的不是 power prior 包。count 也没有任何验证运行。",
+  "validation_evidence": "整体状态是 partially validated，意思是只有部分终点有记录在案的核对。binary 是 validated (check)，即有一项记录在案的核对：engines 测试集里 test-pp-fixed-analytic.R 把引擎和闭式解比到 1e-12，并检查了 a0 = 0 / 1 两个极限和每个历史研究各用一个 a0 的情形，test-package-engines.R 显示 BayesPPD two.grp.fixed.a0 和闭式解一致到 1e-10。平台的方法登记表（register，即 src/dynborrow/register/methods.yaml，只有状态为 ready 的方法能在 dashboard 上运行）里 PP_FIXED 条目还引用了一个 scipy（Python）重写版本的核对。continuous 是 validated (check)：2026-10-26 平台接上了 continuous 引擎 engine_pp_fixed_normal（engines/R/22_engines_continuous.R，已知方差的正态模型闭式解），engines 测试 test-continuous.R 把它和闭式解比到 1e-12，检查了 a0 = 0 / 1 两个极限（分别等于 NO_BORROW、FULL_POOL）、每个历史研究各用一个 a0 的情形和先验 ESS（有效样本量），tests/test_continuous.py 又从 Python 端到端在 RBesT 的 Crohn 例子上核对了一遍。2026-12-20 起 binary 和 continuous 的默认引擎换成 hdbayes glm.pp（PP_FIXED 2.0）：engines 测试 test-power-prior-hdbayes.R 在大样本下把它和闭式解比（binary 和各组 sd 相同的 continuous，一个 a0 和每个研究各一个 a0），后验均值差在 0.1 个后验标准差加 4 个 MCSE 以内；带协变量时 a0 = 0 和 hdbayes 自己的不借用拟合 glm.post 一致，报告的效应等于对抽样做 g-computation 的结果（到 1e-12）；continuous 结局乘 10 时所有汇总也乘 10（到 1e-6）。BayesPPD、psborrow2、powerprior 的 continuous 代码我们没跑过。survival 是 used, unchecked，即在 Steve 自己的项目里用过但没有和参照核对：RWD_two_steps 里自写的 rstan 分段指数（PWE）power prior 用的是从数据算出的权重，hdbayes、psborrow2、BayesPPDSurv 我们都没跑过，RWD_survival 里固定权重的加权 GLM 在 300 次重复中无偏，但它检查的不是 power prior 包。count 也没有任何验证运行。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "无缺口：平台已经有 binary 引擎（闭式解，在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行），并用 BayesPPD 做过交叉核对。",
-    "continuous": "无缺口（2026-10-26 起）：平台有了 continuous 引擎（engine，即平台里调用这个方法的 R 代码）engines/R/22_engines_continuous.R 的 engine_pp_fixed_normal，用已知方差的正态模型闭式解（把每个臂的样本标准差当作已知的抽样标准差），register（平台的方法登记表 src/dynborrow/register/methods.yaml）里 PP_FIXED 1.1 登记了 binary 和 continuous。平台的 BayesPPD 交叉核对引擎仍只做 binary。如果以后要和现成包对照，要注意它们拟合的不是同一个模型：BayesPPD 给每个历史数据集各自一个方差，hdbayes、psborrow2、powerprior 假设所有数据共用一个方差，所以后验本来就不同，不能直接拿来互相当参照（工作计划 platform_todo_detail.md §5.1 列出的“看似可比、其实不可比”的陷阱之一）。dashboard 网页的数据选择框暂时只列 binary 数据（网页还只会显示计数和率，要等下一阶段改），continuous 目前通过 runner、agent 的规划工具和 R engine 运行。",
+    "binary": "无缺口：binary 引擎是 hdbayes glm.pp（logistic，可调整协变量，在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行），闭式解和 BayesPPD 留作参照。",
+    "continuous": "无缺口：continuous 引擎是 hdbayes glm.pp（正态模型，所有病人共用一个方差并估计，可调整协变量）；原来把每个臂的样本标准差当作已知的闭式解引擎 engine_pp_fixed_normal（engines/R/22_engines_continuous.R）留作参照，benchmark 用它。两者的差别：历史研究的 sd 和当前不同时，共用方差会把治疗组的后验也变宽（对比见 docs/design/POWER_PRIOR_HDBAYES.md）。",
     "survival": "无缺口：PP_FIXED 2.0（2026-12-20）起 survival 的默认 engine 是 hdbayes 0.2.0 的 pwe.pp（engines/R/35_engine_power_prior_survival.R），即 Psioda, Soukup & Ibrahim (2018) 的比例风险（PH）模型：分段指数（PWE），当前对照和外部对照共用每一段的基线风险（hdbayes 默认的 half-normal(0, 10) 初始先验），治疗效应是 log HR（用方案里的 log HR 先验，不借用），每个外部病人的对数似然乘同一个 a0（hdbayes 把外部研究叠在一起，所以只有一个 a0），RMST、t* 时生存率和 log HR 出自同一次拟合。有参与者层面数据且每个外部研究都有时用协变量（log HR 是条件的，RMST 和生存率按当前试验参与者平均）；只有区间汇总时，把每组的区间事件数和暴露时间还原成整数个伪病人，似然完全相同。旧 engine（engine_pp_fixed_survival，各组各段独立的 Gamma 风险）保留为 engine analytic，EB_PP 仍调用它；每个外部研究各用一个 a0 只能用它。a0 = 0 / 1 时这个 PH 模型不等于 NO_BORROW / FULL_POOL（它们仍是各组各段独立的 Gamma 风险）。没做的：psborrow2（没有 normalized power prior）、BayesPPDSurv（它的 normalized 版本不共用基线，借不到对照风险）。",
     "count": "（不在第一版范围内）平台没有 count 引擎。现成代码有 BayesPPD 的 Poisson 模型和 hdbayes 的 poisson GLM，论文方面只有一般 GLM 的定义，没有专门针对计数终点的应用。"
   },
@@ -81,8 +81,8 @@
       "把 runs/README.md 里拟定的第 1–4 项复现运行做成正式的 runs/<k>/ 文件夹，每个文件夹放 input.json、params.json、seed、expected.json、actual.json 和 CHECK.md（这是 Yao Zhao 清单的第 4 项任务：3–5 个保存了输入、固定了种子和超参数、并和可信参照核对过的可复现运行）。其中第 1、2 项已经存在于 engines 测试集，第 3 项的 a0 = 0.5 已在 smoke_test.R 里跑过，第 4 项就是上面的 C8。"
     ]
   },
-  "updated": "2026-10-27",
-  "updated_by": "Claude（生存终点第一批接进 dashboard，2026-10-27）",
+  "updated": "2026-12-20",
+  "updated_by": "Claude 2026-12-20：PP_FIXED 2.0，binary 和 continuous 默认引擎换成 hdbayes glm.pp",
   "notes": "count 终点不在第一版范围内（2026-10-19 决定）。综述表 stat_ai/borrowing_review/borrowing_methods_table.md 里 count 那一格保持原样，没有改。",
   "own_project_use": [
     {
@@ -121,13 +121,13 @@
   ],
   "own_project_summary": "Steve 自己的项目里有三处相关记录，但都不是对 power prior 包本身的验证。RWD_survival（T-RECS 生存分析论文）在 Rockfish 的 ~/tmp_plots/cwpp_fixedw_par.R（不在 git 仓库里，副本在 codebase/own_projects/RWD_survival/evidence/tmp_plots/）用固定权重 0、0.37、1 跑了病例加权（case-weighted）Poisson GLM，共 300 次重复，偏差为 -0.0074 / -0.0039 / -0.0041（SD 0.09-0.11，真值 -0.2），评级 STRONG（仅限固定权重 GLM），它说明固定权重的加权似然无偏，检查的是加权 GLM 的机制。RWD_two_steps（2024 年生存研究）有一个自写的 rstan 分段指数 power prior（Powerprior_Exp.stan），把历史对数似然乘以 alpha = |ratio_C_RWD - 1|，这个权重是拟合前从数据算出的 plug-in 值而不是事先定好的 a0，共产出 34 个结果文件（2024-04-11 至 04-15），没有和参照核对，评级 WEAK（跑过、未核对）。Incorp_His（WOW 的前身）里只有被注释掉的 BayesPPD 调用，从没运行过（not run）。",
   "validation_by_endpoint": {
-    "binary": "validated (check): closed form and BayesPPD in the engines test-suite",
-    "continuous": "validated (check): platform engine engine_pp_fixed_normal equals the closed form to 1e-12 (engines test-continuous.R, 2026-10-26); BayesPPD / hdbayes / psborrow2 / powerprior not run by us",
+    "binary": "validated (check): hdbayes engine agrees with the closed form in large samples (common and per-study a0) and, with covariates, at a0 = 0 with hdbayes' glm.post (engines test-power-prior-hdbayes.R, 2026-12-20); closed form and BayesPPD in the engines test-suite",
+    "continuous": "validated (check): hdbayes engine agrees with the closed form when the sds are equal (large samples, common and per-study a0), is scale invariant, and its effects equal the g-computation of the draws (engines test-power-prior-hdbayes.R, 2026-12-20); reference engine engine_pp_fixed_normal equals the closed form to 1e-12 (engines test-continuous.R, 2026-10-26)",
     "survival": "validated (check): hdbayes engine (PP_FIXED 2.0, engines test-survival-power-prior-hdbayes.R, 2026-12-20): the pseudo-patients carry exactly each group's interval events and exposure and hdbayes' own log likelihood of them equals the interval Poisson form; with the priors made equal the log HR posterior equals the previous engine's exact PH quadrature within MCSE; a0 = 0 equals hdbayes' pwe.post; two external studies under one a0 equal their summed data. Previous engine (now engine analytic): closed forms, test-survival.R (2026-10-27)"
   },
   "validation_summary_en": {
-    "binary": "Matches the closed-form posterior to 1e-12, including the a0 = 0 and 1 limits; BayesPPD's two.grp.fixed.a0 agrees with the closed form to 1e-10.",
-    "continuous": "Matches the closed-form normal posterior to 1e-12, including the no-borrowing and full-pooling limits; the BayesPPD, hdbayes, psborrow2 and powerprior versions were not run.",
+    "binary": "The hdbayes engine matches the closed form in large samples (one a0 or one per study) and, with covariates at a0 = 0, hdbayes' own no-borrowing fit.",
+    "continuous": "The hdbayes engine matches the closed form when external and current sds are equal and scales with the outcome; the closed-form reference matches to 1e-12.",
     "survival": "hdbayes pwe.pp: exact data construction, log HR equal to an exact quadrature when the priors match (within MCSE), a0 = 0 equal to hdbayes' pwe.post."
   }
 }

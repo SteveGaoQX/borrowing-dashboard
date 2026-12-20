@@ -76,7 +76,7 @@ test_that("a configuration's own decision threshold and extra paired references 
     if (!is.null(refs)) sp$paired_references <- refs
     sp
   }
-  nb <- cfg("nb", "NO_BORROW"); nb90 <- c(cfg("nb90", "NO_BORROW"), list(rule = list(probability = 0.9))); pp <- cfg("pp", "PP_FIXED", list(a0 = 0.3))
+  nb <- cfg("nb", "NO_BORROW"); nb90 <- c(cfg("nb90", "NO_BORROW"), list(rule = list(probability = 0.9))); pp <- cfg("pp", "PP_FIXED", list(a0 = 0.3, engine = "analytic"))
   f <- tempfile(fileext = ".csv")
   o <- simulate_oc(bin(list(nb, nb90, pp), refs = list("nb90", "nb")), reps_out = f, verbose = FALSE)
   reps <- utils::read.csv(f); p <- split(reps$prob, reps$config_id)
@@ -118,7 +118,7 @@ test_that("spec checks: endpoint, history mode, methods without a continuous eng
 })
 
 test_that("summaries: no borrowing gains nothing, a fixed power prior gains exactly sigma^2 a0 sum n_h / s_h^2, paired differences", {
-  sp <- sim_cont_spec(list(cfg("nb", "NO_BORROW"), cfg("pp", "PP_FIXED", list(a0 = 0.5)), cfg("fp", "FULL_POOL")), reps = 40)
+  sp <- sim_cont_spec(list(cfg("nb", "NO_BORROW"), cfg("pp", "PP_FIXED", list(a0 = 0.5, engine = "analytic")), cfg("fp", "FULL_POOL")), reps = 40)
   f <- tempfile(fileext = ".csv")
   out <- simulate_oc(sp, reps_out = f, verbose = FALSE)
   res <- setNames(out$results, vapply(out$results, `[[`, "", "config_id"))
@@ -144,7 +144,7 @@ test_that("summaries: no borrowing gains nothing, a fixed power prior gains exac
 })
 
 test_that("the paired reference is the NO_BORROW configuration wherever it sits; undefined metrics get their own denominators", {
-  o <- simulate_oc(sim_cont_spec(list(cfg("pp", "PP_FIXED", list(a0 = 0.5)), cfg("nb", "NO_BORROW")), reps = 12), verbose = FALSE)
+  o <- simulate_oc(sim_cont_spec(list(cfg("pp", "PP_FIXED", list(a0 = 0.5, engine = "analytic")), cfg("nb", "NO_BORROW")), reps = 12), verbose = FALSE)
   expect_equal(o$reference_config, "nb")
   expect_equal(o$results[[2]]$rejection_diff_vs_reference, 0)
   v <- matrix(NA_real_, 4, length(SIM_FIELDS), dimnames = list(NULL, SIM_FIELDS))
@@ -156,7 +156,7 @@ test_that("the paired reference is the NO_BORROW configuration wherever it sits;
 })
 
 test_that("each configuration sees the same data and random numbers whatever the configuration order", {
-  a <- cfg("sam", "SAM", list(delta = 5, informative_prior = "pooled_normal")); b <- cfg("pp", "PP_FIXED", list(a0 = 0.25))
+  a <- cfg("sam", "SAM", list(delta = 5, informative_prior = "pooled_normal")); b <- cfg("pp", "PP_FIXED", list(a0 = 0.25, engine = "analytic"))
   o1 <- simulate_oc(sim_cont_spec(list(a, b), reps = 15), verbose = FALSE)
   o2 <- simulate_oc(sim_cont_spec(list(b, a), reps = 15), verbose = FALSE)
   keep <- c("bias", "rmse", "coverage", "rejection_rate", "mean_interval_width", "mean_weight", "mean_precision_gain", "mean_prior_ess")
@@ -246,7 +246,7 @@ test_that("binary borrowed patients: 0 without borrowing, a0 sum n_h for a fixed
   sp <- list(scenario_id = "bp", seed = 17, reps = 40, engine_seed_offset = 1000000, history_mode = "fixed",
              n_treatment = 40, n_control = 20, p_treatment = 0.3, p_control = 0.3,
              historical = list(list(study_id = "H1", n = 100, x = 30), list(study_id = "H2", n = 50, x = 14)),
-             configurations = list(cfg("nb", "NO_BORROW"), cfg("pp", "PP_FIXED", list(a0 = 0.1)),
+             configurations = list(cfg("nb", "NO_BORROW"), cfg("pp", "PP_FIXED", list(a0 = 0.1, engine = "analytic")),
                                    cfg("ttp0", "TEST_THEN_POOL", list(alpha_test = 0)), cfg("ttp1", "TEST_THEN_POOL", list(alpha_test = 1)),
                                    cfg("sam", "SAM", list(delta = 0.1)), cfg("disc", "DISCOUNT_PRIOR", list(alpha_max = 0.5))),
              estimand = list(quantities = list("p_control", "p_treatment", "risk_difference"),

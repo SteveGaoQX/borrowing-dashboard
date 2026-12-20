@@ -19,7 +19,8 @@ def test_register_statuses_and_params():
     reg = MethodRegister()
     assert {m.status for m in reg.methods.values()} <= set(STATUSES)
     assert {m.method_id for m in reg.executable()} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "COMMENSURATE", "DISCOUNT_PRIOR", "SURV_EXNEX", "PSKM", "SREC", "PS_PP", "PS_COMMENSURATE", "EB_RMAP", "ELASTIC_PRIOR", "COMMENSURATE_SURV"}
-    assert reg.validate_params("PP_FIXED", {"a0": 0.5}) == {"a0": 0.5, "engine": "analytic"}
+    assert reg.validate_params("PP_FIXED", {"a0": 0.5}) == {"a0": 0.5, "adjust": True, "engine": "hdbayes"}   # PP_FIXED 2.0
+    assert reg.validate_params("PP_FIXED", {"a0": 0.5, "engine": "analytic"}) == {"a0": 0.5, "adjust": True, "engine": "analytic"}
     with pytest.raises(ParamError):
         reg.validate_params("PP_FIXED", {"a0": 1.5})
     with pytest.raises(ParamError):
@@ -66,3 +67,43 @@ def test_ps_commensurate_priors_must_be_complete():
     with pytest.raises(ParamError):
         reg.validate_params("PS_COMMENSURATE", {"trt_prior": {"sd": 5}}, "binary")
     reg.validate_params("PS_COMMENSURATE", {"tau_prior": {"dist": "gamma", "shape": 2, "rate": 1}, "route": "matching"}, "binary")
+
+
+def test_an_approved_plan_records_the_engine_and_the_method_version():
+    """What the analyst approves is what runs: a drafted plan carries each configuration's method version and, where the
+    method has engines, the engine (the default unless named), inside the plan hash. The gate refuses a configuration
+    approved under another major version, and one from before pinning (no method_version) that leaves to its default a
+    parameter whose default changed on this endpoint (register default_changes); naming it settles that."""
+    import copy
+    import json
+    from dynborrow import EXAMPLES_DIR
+    from dynborrow.engine.runner import ExecutionRefused, approval_issues, gate_plan
+    from dynborrow.plans import example_plan
+    reg = MethodRegister()
+    ds = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_concordant_v1.json").read_text())
+    plan = example_plan(ds, dataset_dir=EXAMPLES_DIR / "datasets", status="confirmed")
+    by = {c["method_id"]: c for c in plan["configurations"]}
+    assert all(c["method_version"] == reg.get(c["method_id"]).version for c in plan["configurations"])
+    assert by["PP_FIXED"]["params"]["engine"] == "hdbayes" and by["NPP"]["params"]["engine"] == "quadrature"
+    assert "engine" not in by["SAM"]["params"]                                  # no engine choice: nothing added
+    check_plan(plan)
+    assert reg.pin_plan(plan, "binary") == plan                                 # idempotent
+    named = reg.pin_configuration({**by["PP_FIXED"], "params": {"a0": 0.5, "engine": "analytic"}}, "binary")
+    assert named["params"]["engine"] == "analytic"                             # a named engine is kept
+    gate_plan(plan, ds, reg, dataset_dir=EXAMPLES_DIR / "datasets")             # pinned now: passes
+    # approved under PP_FIXED 1.2: refused (a major version changes the model or a default)
+    old = copy.deepcopy(plan)
+    next(c for c in old["configurations"] if c["method_id"] == "PP_FIXED")["method_version"] = "1.2"
+    with pytest.raises(ExecutionRefused, match="approved under PP_FIXED 1.2"):
+        gate_plan(old, ds, reg, dataset_dir=EXAMPLES_DIR / "datasets")
+    # a plan from before pinning (the saved example run): PP_FIXED leaves the engine to its default, which changed on
+    # binary in 2.0; refused until approved again or the engine is named
+    saved = json.loads((EXAMPLES_DIR / "runs" / "synthetic_concordant_v1" / "plan.json").read_text())
+    assert not any("method_version" in c for c in saved["configurations"])
+    with pytest.raises(ExecutionRefused, match="approved without a recorded method version.*PP_FIXED 2.0 on binary"):
+        gate_plan(saved, ds, reg, dataset_dir=EXAMPLES_DIR / "datasets")
+    pp = next(c for c in saved["configurations"] if c["method_id"] == "PP_FIXED")
+    assert approval_issues({**pp, "params": {**pp["params"], "engine": "analytic"}}, reg, "binary") is None
+    # NPP's default changed on continuous only; the binary NPP of the saved plan is not ambiguous
+    npp = next(c for c in saved["configurations"] if c["method_id"] == "NPP")
+    assert approval_issues(npp, reg, "binary") is None and "NPP 2.0 on continuous" in approval_issues(npp, reg, "continuous")

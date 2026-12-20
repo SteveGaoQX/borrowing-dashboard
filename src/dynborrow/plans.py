@@ -27,11 +27,13 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
     sigma_ref = current-control sd; clinical_margin defaults to half of sigma_ref, also the SAM and PS-SAM delta.
     Survival (docs/design/SURVIVAL_ENDPOINT.md): anchors, the fixed power prior and SURV_EXNEX on the
     RMST at the default t*, Gamma(0.001, 0.001) hazard priors, the marginal log HR as a secondary quantity."""
+    from .register import MethodRegister
+    pin = lambda plan: MethodRegister().pin_plan(plan, dataset["endpoint"]["type"])   # the engine and method version it runs
     if dataset["endpoint"]["type"] == "survival":
-        return _example_plan_survival(dataset, a0, seed, n_draws, plan_id, request_text, include_sensitivity, status, dataset_dir)
+        return pin(_example_plan_survival(dataset, a0, seed, n_draws, plan_id, request_text, include_sensitivity, status, dataset_dir))
     if dataset["endpoint"]["type"] == "continuous":
-        return _example_plan_continuous(dataset, clinical_margin, a0, robust_weight, seed, n_draws, plan_id, request_text,
-                                        include_sensitivity, status, dataset_dir)
+        return pin(_example_plan_continuous(dataset, clinical_margin, a0, robust_weight, seed, n_draws, plan_id, request_text,
+                                            include_sensitivity, status, dataset_dir))
     clinical_margin = 0.15 if clinical_margin is None else clinical_margin
     has_hist = bool(dataset.get("historical"))
     cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "No borrowing",
@@ -74,7 +76,7 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
         "status": status, "missing_specifications": [], "unsupported_requests": [], "review_questions": [],
         "agent": {"backend": "none", "model": "deterministic example", "prompt_version": "n/a"},
     }
-    return plan
+    return pin(plan)
 
 
 def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: float, robust_weight: float, seed: int, n_draws: int,

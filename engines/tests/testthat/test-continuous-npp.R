@@ -77,8 +77,8 @@ test_that("a0 near 1 / near 0 gives FULL_POOL / NO_BORROW; conflict lowers a0; t
   for (ds in list(cont_dataset(), npp_one(13))) {
     fp <- run_configuration(cont_env("FULL_POOL"), ds)$estimates$mean_control
     nb <- run_configuration(cont_env("NO_BORROW"), ds)$estimates$mean_control
-    r1 <- run_configuration(cont_env("NPP", list(a0_prior = list(dist = "beta", a = 1e5, b = 1))), ds)
-    r0 <- run_configuration(cont_env("NPP", list(a0_prior = list(dist = "beta", a = 1, b = 1e5))), ds)
+    r1 <- run_configuration(cont_env("NPP", list(engine = "quadrature", a0_prior = list(dist = "beta", a = 1e5, b = 1))), ds)
+    r0 <- run_configuration(cont_env("NPP", list(engine = "quadrature", a0_prior = list(dist = "beta", a = 1, b = 1e5))), ds)
     # Beta(1e5, 1) / Beta(1, 1e5) put a0 within about 1e-5 of 1 / 0; the bounds leave room for the quadrature
     expect_gt(r1$borrowing$weight$value, 0.9995); expect_lt(r0$borrowing$weight$value, 5e-4)
     expect_lt(abs(r1$estimates$mean_control$mean - fp$mean), 0.01 * fp$sd)
@@ -86,18 +86,18 @@ test_that("a0 near 1 / near 0 gives FULL_POOL / NO_BORROW; conflict lowers a0; t
     expect_lt(abs(r0$estimates$mean_control$mean - nb$mean), 0.01 * nb$sd)
     expect_lt(abs(r0$estimates$mean_control$sd / nb$sd - 1), 0.01)
   }
-  agree <- run_configuration(cont_env("NPP"), npp_one(10.4)); clash <- run_configuration(cont_env("NPP"), npp_one(13))
+  agree <- run_configuration(cont_env("NPP", list(engine = "quadrature")), npp_one(10.4)); clash <- run_configuration(cont_env("NPP", list(engine = "quadrature")), npp_one(13))
   expect_gt(agree$borrowing$weight$value, 0.5); expect_lt(clash$borrowing$weight$value, 0.3)   # z = -3.1: a0 0.23
   expect_lt(agree$estimates$mean_control$sd, clash$estimates$mean_control$sd)
-  g1 <- run_configuration(cont_env("NPP", list(grid_size = 501)), npp_one(11.6))
-  g2 <- run_configuration(cont_env("NPP", list(grid_size = 4001)), npp_one(11.6))
+  g1 <- run_configuration(cont_env("NPP", list(engine = "quadrature", grid_size = 501)), npp_one(11.6))
+  g2 <- run_configuration(cont_env("NPP", list(engine = "quadrature", grid_size = 4001)), npp_one(11.6))
   expect_lt(abs(g1$estimates$mean_control$mean - g2$estimates$mean_control$mean), 1e-4 * g2$estimates$mean_control$sd)
   expect_lt(abs(g1$borrowing$weight$value - g2$borrowing$weight$value), 1e-4)
 })
 
 test_that("plug-in effective prior at the posterior mean of a0, several arms pool by precision, inputs are checked", {
   ds <- cont_dataset()
-  r <- run_configuration(cont_env("NPP"), ds)
+  r <- run_configuration(cont_env("NPP", list(engine = "quadrature")), ds)
   expect_equal(r$status, "ok")
   a0 <- r$borrowing$weight$value
   hp <- hist_pooled_normal(hist_normal(ds)); v <- cont_estimand()$control_vague_prior
@@ -107,7 +107,7 @@ test_that("plug-in effective prior at the posterior mean of a0, several arms poo
   expect_equal(r$borrowing$comparison$borrowed_fraction, a0, tolerance = 1e-6)   # the precision is linear in a0
   # two arms and the single arm with their pooled mean and precision give the same posterior
   one <- cont_dataset(hist = list(list(study_id = "P", arm = "control", n = 100, mean = hp$mean, sd = sqrt(100 / hp$prec))))
-  r1 <- run_configuration(cont_env("NPP"), one)
+  r1 <- run_configuration(cont_env("NPP", list(engine = "quadrature")), one)
   expect_equal(r1$estimates$mean_control, r$estimates$mean_control, tolerance = 1e-10)
   expect_equal(r1$borrowing$weight$value, a0, tolerance = 1e-10)
   expect_error(engine_npp_quadrature(cont_dataset(hist = list()), list(), cont_estimand(), npp_ex()), "requires at least one")

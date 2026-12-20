@@ -6,6 +6,8 @@ os.environ["DYNBORROW_FORCE_SITE"] = "local"   # the test-suite exercises the lo
 
 import pytest
 
+from dynborrow.register import MethodRegister
+
 from dynborrow import EXAMPLES_DIR
 from dynborrow.provenance import dataset_hash
 
@@ -31,9 +33,29 @@ def base_plan(ds: dict, configurations: list[dict], status: str = "confirmed", *
         "agent": {"backend": "test", "model": "none", "prompt_version": "0"},
     }
     plan.update(extra)
-    return plan
+    # as a drafted plan: each configuration records its method version and engine (register.pin_configuration)
+    return MethodRegister().pin_plan(plan, ds["endpoint"]["type"])
 
 
 @pytest.fixture
 def plan_factory():
     return base_plan
+
+
+def cmdstan_available() -> bool:
+    """Whether cmdstanr will find CmdStan here: the CMDSTAN environment variable, else ~/.cmdstan/cmdstan-*."""
+    p = os.environ.get("CMDSTAN")
+    cands = [Path(p)] if p else sorted((Path.home() / ".cmdstan").glob("cmdstan-*"))
+    return any((c / "makefile").is_file() for c in cands)
+
+
+def reference_power_prior_engines(plan: dict, always: bool = False) -> dict:
+    """PP_FIXED and NPP with their reference engines (analytic, quadrature) instead of the hdbayes default (PP_FIXED 2.0,
+    continuous NPP 2.0): `always` for tests that check the closed forms; otherwise only where CmdStan is missing (GitHub
+    CI), for tests about something else, and with CmdStan the default engines run. The hdbayes path has its own tests."""
+    if always or not cmdstan_available():
+        for c in plan["configurations"]:
+            if c["method_id"] in ("PP_FIXED", "NPP"):
+                c["params"] = {**c.get("params", {}), "engine": "analytic" if c["method_id"] == "PP_FIXED" else "quadrature"}
+                c["params"].pop("adjust", None)
+    return plan

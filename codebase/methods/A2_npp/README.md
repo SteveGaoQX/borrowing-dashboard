@@ -39,6 +39,13 @@ external reference) and **BayesPPD::two.grp.random.a0** (slice sampler), via `en
 `12_engine_bayesppd.R`. Formulation differences the engines label: BayesPPD gives each historical study its own
 independent a0; NPP takes one historical dataset, so several studies are pooled.
 
+**Continuous (NPP 2.0): hdbayes `lm.npp`** through `engines/R/35_engine_power_prior_hdbayes.R` (Steve, 2026-12-20): the
+normal linear model with one variance for all patients, estimated, an independent a0_h ~ Beta(a, b) per historical study,
+the exact normalizing constant, and the participant-level covariates when the data have them
+(docs/design/POWER_PRIOR_HDBAYES.md). Because the variance is shared, a0 also falls when the external sds differ from
+the current ones. The quadrature engine with the arm sds known (`engine_npp_quadrature_normal`) is kept as the
+continuous reference for tests and benchmarks. Binary stays on quadrature.
+
 ## Smoke test
 
 ### Survival: hdbayes pwe.npp (NPP 2.0, 2026-12-20)
@@ -108,7 +115,7 @@ and BayesPPD 1.1.3 (0.4265, 0.3500) short chains (2000 draws after 500 burn-in) 
 | Endpoint | Platform engine | Code that exists | Gap |
 |---|---|---|---|
 | binary | ready (quadrature + NPP + BayesPPD) | NPP, BayesPPD, hdbayes, npowerPrioR | none |
-| continuous | platform engine `engine_npp_quadrature_normal` (2026-10-27, arm sds known, closed-form C(a0)), equal to numerical integration of the definition | NPP (`NormalNPP_MCMC`), BayesPPD, hdbayes `lm.npp` / `glm.npp`: one shared unknown variance, a different formulation (a0 also reacts to the sample variances) | optional C6/C7 comparisons (no shared-variance entry: Steve, 2026-10-27) |
+| continuous | hdbayes `lm.npp` (one shared variance estimated, one a0 per study, covariates; test-power-prior-hdbayes.R); reference `engine_npp_quadrature_normal` (arm sds known, closed-form C(a0)), equal to numerical integration of the definition | NPP (`NormalNPP_MCMC`), BayesPPD, hdbayes `lm.npp` / `glm.npp` | none |
 | count | none | NPP `PoissonNPP_MCMC` (analytic constant), BayesPPD, hdbayes | engine (Poisson-Gamma constant is analytic) |
 | survival | hdbayes `pwe.npp` (NPP 2.0, 2026-12-20; PH, log HR, covariates from records); the previous Gamma-PWE quadrature engine stays as engine `quadrature` (survival/RMST only) | hdbayes `pwe.npp`, `aft.npp` (non-PH), `curepwe.npp` (CmdStan); BayesPPDSurv `phm.random.a0` (approximation only) | per-study a0 (hdbayes stacks the external studies); BayesPPDSurv not done (its normalized version does not share the baseline) |
 

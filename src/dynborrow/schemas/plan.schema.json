@@ -194,6 +194,10 @@
           },
           "rationale": {
             "type": "string"
+          },
+          "method_version": {
+            "type": "string",
+            "description": "the method's register version when the plan was drafted for approval (register.pin_configuration)"
           }
         }
       }

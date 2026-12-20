@@ -287,7 +287,7 @@ def test_retuned_r2_is_frozen_certified_and_claims_pool_budgets(tmp_path, monkey
     with pytest.raises(ValueError):
         ts.r2_grid(0)
     assert ts.resolve_config("nb_s0.961") == {"config_id": "nb_s0.961", "method_id": "NO_BORROW", "params": {}, "rule": {"probability": 0.961}}
-    assert ts.resolve_config("pp_a0_0")["params"] == {"a0": 0}
+    assert ts.resolve_config("pp_a0_0")["params"] == {"a0": 0, "engine": "analytic"}
     for bad in ("nb_s0.5", "nope"):
         with pytest.raises(KeyError):
             ts.resolve_config(bad)

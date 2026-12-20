@@ -72,8 +72,8 @@ submit it unchanged only when the request asks for exactly that.
 
 ## Method parameters (see get_method_doc for the schemas)
 - `EB_PP` (continuous, development mode only): `engine` analytic, `initial_prior` flat; exactly one historical study, known SEs; the shared control_vague_prior is not used and discount-estimation uncertainty is not propagated. Do not offer it while its register status is validation_pending.
-- `PP_FIXED`: `a0` in [0,1] (scalar or one per historical study) — required, no default.
-- `NPP`: `a0_prior` Beta(a,b), default Beta(1,1).
+- `PP_FIXED`: `a0` in [0,1] (scalar or one per historical study) — required, no default. `engine` hdbayes (the default; MCMC, about 1 s): a logistic regression power prior that fits the participant-level covariates when the dataset has them (`adjust` false fits the summary data only); only the control is borrowed. With covariates, a0 = 0 / 1 is not the same model as `NO_BORROW` / `FULL_POOL`, which use no covariates. analytic and BayesPPD are reference engines for tests and benchmarks, not for analyses.
+- `NPP` (binary): `a0_prior` Beta(a,b), default Beta(1,1); one a0 for all historical studies; `engine` quadrature (the default; BayesPPD and NPP are cross-checks).
 - `RMAP` (binary): `tau_prior` {dist: HalfNormal, scale} default 1 (Schmidli et al. 2014, RBesT; the most important RMAP setting: with few historical studies it decides how much is borrowed, so with two or three historical studies propose a sensitivity analysis over the scale; with one historical study the study itself is the informative component and tau is not used, so propose none); `robust_weight` default 0.2 (0 = plain MAP); `robust_mean` is fixed at 0.5 for binary (vague component Beta(1, 1)): omit it or set 0.5, any other value is refused because the ELIR ESS would be undefined; `beta_prior_sd` default 2 (SD of the normal prior on the MAP intercept, logit scale); `n_components` default 4 (RBesT automixfit's default, also the maximum) is the maximum number of mixture components (AIC picks 1..n_components), not a fixed number.
 - `SAM` (binary): `delta` (clinical margin on the rate scale) — required; `informative_prior` pooled_beta (default) or map.
 - `COMMENSURATE`: `tau_prior` Gamma(shape, rate) default (0.001, 0.001); `baseline_prior`/`trt_prior` normal on the logit scale default N(0, 10); MCMC, slower than the conjugate methods.
@@ -96,7 +96,7 @@ submit it unchanged only when the request asks for exactly that.
 
 Every ready method except `SURV_EXNEX` and `PSKM` also runs on a continuous endpoint (`list_methods` shows it), and eight of them take different parameters
 (`get_method_doc` lists them under `params_schema_by_endpoint.continuous`):
-- `PP_FIXED`: `a0` as for binary; `engine` analytic only.
+- `PP_FIXED`: `a0` as for binary; `engine` hdbayes (the default): a normal regression power prior with one residual sd for all patients, estimated, and the participant-level covariates when the dataset has them (`adjust` false fits the summary data only; without participant-level records the arm and study means and sds become pseudo-patients that reproduce them exactly). analytic (arm sds known, no covariates) is a reference engine for tests and benchmarks.
 - `RMAP`: `tau_prior` {dist: HalfNormal, scale} in outcome units, default sigma_h / 2 (sigma_h = RBesT's reference scale of the
   historical arms); `robust_weight` default 0.2; `robust_mean` free, default the MAP prior mean (say so in the rationale; the
   RBesT article recommends choosing it explicitly); `robust_n` default 1 (unit-information robust component); `beta_prior`
@@ -113,7 +113,7 @@ Every ready method except `SURV_EXNEX` and `PSKM` also runs on a continuous endp
 - `TEST_THEN_POOL`: `alpha_test` only (default 0.05): a two-sided z-test of the control means with the arm sds treated as
   known; there is no `test` parameter.
 - `DISCOUNT_PRIOR`: the binary parameters; `engine` analytic only.
-- `NPP`: `a0_prior` as for binary; `engine` quadrature only.
+- `NPP`: `a0_prior` as for binary, the prior of each historical study's own a0; `engine` hdbayes (the default; MCMC, about 1 s): one residual sd for all patients, estimated, so a0 also falls when the external sds differ from the current ones; participant-level covariates as for `PP_FIXED`. quadrature (arm sds known, one common a0) is a reference engine for tests and benchmarks.
 - `COMMENSURATE`: `engine` psborrow2 (the default; MCMC, about 7 s): fits the participant-level covariates when the dataset
   has them (`adjust` false fits the summary data only) and estimates one common residual sd for all patients instead of
   treating each arm's sd as a known sampling SD. Without participant-level records the arm and study means and sds are

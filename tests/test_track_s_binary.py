@@ -129,7 +129,7 @@ def test_ladders_zero_limits_and_register():
             assert m in ts.ZERO_LIMIT_ALIASES
         else:
             assert by[m][-1]["config_id"] == lim                                  # the ladder ends in its zero-borrowing limit
-    assert by["PP_FIXED"][-1]["params"] == {"a0": 0} and by["RMAP"][-1]["params"]["robust_weight"] == 1
+    assert by["PP_FIXED"][-1]["params"] == {"a0": 0, "engine": "analytic"} and by["RMAP"][-1]["params"]["robust_weight"] == 1
     assert by["TEST_THEN_POOL"][-1]["params"]["alpha_test"] == 1 and by["DISCOUNT_PRIOR"][-1]["params"]["alpha_max"] == 0
     assert by["COMMENSURATE"][-1]["params"]["drop_external"] is True and by["COMMENSURATE"][-1]["params"]["tau_fixed"] == 1
     nb = [c for c in cs if c["method_id"] == "NO_BORROW"]
@@ -414,7 +414,7 @@ def test_joint_screening_bundle_grid_script_and_cost(banks, tmp_path, monkeypatc
     assert [c["config_id"] for c in cal_prefit[0]["configurations"]] == ["rmap_w0.05"]   # the calibration prefit as before
     # PP a0 follows the design's total size; a subset keeps no_borrow
     sub, _, sub_prefit = ts.joint_screening_bundle({"single1": banks["single1"]}, 1, "repeated", (20,), 10, ["no_borrow", "pp_m30"])
-    assert [c["params"] for c in sub[0]["configurations"]] == [{}, {"a0": 0.1}] and sub_prefit == []
+    assert [c["params"] for c in sub[0]["configurations"]] == [{}, {"a0": 0.1, "engine": "analytic"}] and sub_prefit == []
     with pytest.raises(SystemExit, match="keep no_borrow"):
         ts.joint_screening_bundle({"single1": banks["single1"]}, 1, "repeated", (20,), 10, ["pp_m30"])
     # the grid script: same bundle, a register check, a cost estimate from the pilot's ledger
@@ -450,10 +450,10 @@ def test_addon_bundle_pairs_with_the_pilot_and_records_its_engines(banks, tmp_pa
     ids = ts.joint_addon_config_ids()
     assert ids[0] == "no_borrow" and len(ids) == 1 + 5 * 2 + 3 + 3 and not set(ids[1:]) & set(ts.joint_config_ids())
     cfg = {c["config_id"]: c for c in ts.joint_addon_configurations("homog3")}
-    assert cfg["pp_a0_0.3"] == {"config_id": "pp_a0_0.3", "method_id": "PP_FIXED", "params": {"a0": 0.3}}   # a0 itself, not patients
+    assert cfg["pp_a0_0.3"] == {"config_id": "pp_a0_0.3", "method_id": "PP_FIXED", "params": {"a0": 0.3, "engine": "analytic"}}   # a0 itself, not patients
     assert cfg["sam_d0.2sd_q0.75"]["params"] == {"delta": round(0.2 * ts.SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": 0.75}
     assert cfg["rmap_t0.01_w0.5"]["params"] == {"robust_weight": 0.5, "tau_prior": {"dist": "HalfNormal", "scale": 0.01}, "n_components": 3}
-    assert ts.CONFIG_LABELS["rmap_t0.01_w0.5"] == "wow_mix50" and ts.resolve_joint_config("pp_a0_0.5", "single1")["params"] == {"a0": 0.5}
+    assert ts.CONFIG_LABELS["rmap_t0.01_w0.5"] == "wow_mix50" and ts.resolve_joint_config("pp_a0_0.5", "single1")["params"] == {"a0": 0.5, "engine": "analytic"}
     common = {d: banks[d] for d in ts.JOINT_DESIGNS}
     pilot, _, _ = ts.joint_pp_screening_bundle(common, 2, "conditional", None, 500, methods=ts.joint_methods("pilot"))
     add, refused, prefit = ts.joint_pp_screening_bundle(common, 2, "conditional", None, 500, config_set="addon")
@@ -558,9 +558,9 @@ def test_rare_event_family(banks, tmp_path, monkeypatch):
 def test_calibration_bundle_is_byte_identical_to_main(tmp_path, monkeypatch):
     """The one-parameter ladders' screening bundle, written by main b4b223e (--calibration --k 2 --reps 10): its files'
     SHA-256 digests. Every change on the joint grids must leave this path byte for byte as it was. The one exception is
-    COMMENSURATE's engine, written out as rstan in every configuration (the register default is psborrow2), and RMAP's
-    n_components, written out as 3 (the default before RMAP 1.4): with those keys taken out again, specs.jsonl is main's
-    byte for byte."""
+    COMMENSURATE's engine, written out as rstan in every configuration (the register default is psborrow2), PP_FIXED's
+    engine, written out as analytic (the register default is hdbayes since PP_FIXED 2.0), and RMAP's n_components, written
+    out as 3 (the default before RMAP 1.4): with those keys taken out again, specs.jsonl is main's byte for byte."""
     import hashlib
     grid = _script("make_oc_grid")
     monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--calibration", "--k", "2", "--reps", "10", "--out", str(tmp_path)])
@@ -568,6 +568,8 @@ def test_calibration_bundle_is_byte_identical_to_main(tmp_path, monkeypatch):
     specs = [json.loads(line) for line in (tmp_path / "specs.jsonl").read_text().splitlines()]
     com = [c for s in specs for c in s["configurations"] if c["method_id"] == "COMMENSURATE"]
     assert com and all(c["params"].pop("engine") == "rstan" for c in com)
+    pp = [c for s in specs for c in s["configurations"] if c["method_id"] == "PP_FIXED"]
+    assert pp and all(c["params"].pop("engine") == "analytic" for c in pp)
     rmap = [c for s in specs for c in s["configurations"] if c["method_id"] == "RMAP"]
     assert rmap and all(c["params"].pop("n_components") == 3 for c in rmap)
     prefit = [json.loads(line) for line in (tmp_path / "prefit_specs.jsonl").read_text().splitlines()]

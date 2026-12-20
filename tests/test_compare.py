@@ -11,7 +11,7 @@ def _cfg(cid, method, params, role="comparator"):
 
 def test_anchor_positions_and_engine_comparison_block(dataset, plan_factory, tmp_path):
     plan = plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing"), _cfg("fp", "FULL_POOL", {}, "anchor_full_pooling"),
-                                  _cfg("pp", "PP_FIXED", {"a0": 0.5}), _cfg("ttp", "TEST_THEN_POOL", {})])
+                                  _cfg("pp", "PP_FIXED", {"a0": 0.5, "engine": "analytic"}), _cfg("ttp", "TEST_THEN_POOL", {})])   # closed-form ESS below
     rec = run_plan(plan, dataset, MethodRegister(), out_root=tmp_path)
     assert all(r["status"] == "ok" for r in rec.results), [r.get("error") for r in rec.results]
     pos = {p["config_id"]: p for p in rec.comparison}

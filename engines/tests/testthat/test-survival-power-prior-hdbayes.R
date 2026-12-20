@@ -94,7 +94,7 @@ test_that("dispatch: hdbayes is the survival default, the previous engines stay 
   expect_equal(r$status, "failed"); expect_match(r$error, "grid_size applies only for engine quadrature")
 })
 
-test_that("a saved survival PP_FIXED 1.x / NPP 1.x analysis is refused; binary 1.x and survival 2.0 are not", {
+test_that("a saved survival PP_FIXED 1.x / NPP 1.x analysis is refused; binary NPP 1.x and survival 2.0 are not", {
   ds <- surv_dataset()
   for (m in list(c("PP_FIXED", "1.2"), c("NPP", "1.3"))) {
     env <- surv_env(m[1], if (m[1] == "PP_FIXED") list(a0 = 0.5) else list()); env$method_version <- m[2]
@@ -104,8 +104,9 @@ test_that("a saved survival PP_FIXED 1.x / NPP 1.x analysis is refused; binary 1
   }
   env <- surv_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), estimand = surv_estimand(log_hr = FALSE)); env$method_version <- "2.0"
   expect_equal(run_configuration(env, ds)$status, "ok")
-  benv <- list(config = list(config_id = "pp", method_id = "PP_FIXED", role = "primary", params = list(a0 = 0.5), label = "pp"),
-               estimand = example_estimand(), execution = example_execution(), decision_rules = list(), method_version = "1.2")
+  # binary: PP_FIXED 1.x is refused too (its binary engine changed in 2.0, test-power-prior-hdbayes.R); NPP 1.x still runs
+  benv <- list(config = list(config_id = "npp", method_id = "NPP", role = "primary", params = list(), label = "npp"),
+               estimand = example_estimand(), execution = example_execution(), decision_rules = list(), method_version = "1.3")
   expect_equal(run_configuration(benv, example_dataset())$status, "ok")
 })
 

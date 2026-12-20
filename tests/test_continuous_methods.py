@@ -14,6 +14,7 @@ from dynborrow.engine.runner import run_plan
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister, ParamError
 from dynborrow.schemas import schema_errors
+from conftest import reference_power_prior_engines
 
 DATASETS = EXAMPLES_DIR / "datasets"
 
@@ -42,7 +43,11 @@ def test_register_parameters_and_compatibility():
     with pytest.raises(ParamError):
         reg.validate_params("DISCOUNT_PRIOR", {"engine": "bayesDP"}, "continuous")
     assert reg.validate_params("DISCOUNT_PRIOR", {"engine": "bayesDP"})["engine"] == "bayesDP"  # binary keeps its cross-check
-    assert reg.validate_params("NPP", {}, "continuous") == {"a0_prior": {"dist": "beta", "a": 1, "b": 1}, "engine": "quadrature", "grid_size": 2001}
+    assert reg.validate_params("NPP", {}, "continuous") == {"a0_prior": {"dist": "beta", "a": 1, "b": 1}, "adjust": True, "engine": "hdbayes", "grid_size": 2001}   # NPP 2.0
+    assert reg.validate_params("NPP", {}) == {"a0_prior": {"dist": "beta", "a": 1, "b": 1}, "engine": "quadrature", "grid_size": 2001}   # binary unchanged
+    with pytest.raises(ParamError):
+        reg.validate_params("NPP", {"adjust": True})                                         # no covariate path on binary
+    assert reg.validate_params("PP_FIXED", {"a0": 0.5}, "continuous")["engine"] == "hdbayes" and reg.validate_params("PP_FIXED", {"a0": 0.5}, "survival")["engine"] == "hdbayes"
     for engine in ("BayesPPD", "NPP"):
         with pytest.raises(ParamError):
             reg.validate_params("NPP", {"engine": engine}, "continuous")
@@ -82,6 +87,7 @@ def test_crohn_runs_end_to_end(tmp_path):
         _cfg("ttp_never", "TEST_THEN_POOL", {"alpha_test": 1}), _cfg("dp", "DISCOUNT_PRIOR", {}),
         _cfg("dp_fix", "DISCOUNT_PRIOR", {"fix_alpha": True, "alpha_max": 0.5}), _cfg("npp", "NPP", {}),
         _cfg("com", "COMMENSURATE", {"engine": "quadrature"}), _cfg("com_pool", "COMMENSURATE", {"engine": "quadrature", "tau_fixed": 1e10})]
+    reference_power_prior_engines(plan, always=True)   # the power priors' closed-form / quadrature references (checked below)
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
     by = {r["config_id"]: r for r in rec.results}
@@ -160,3 +166,35 @@ def test_crohn_commensurate_default_engine_psborrow2(tmp_path):
     # borrowing pulls the control mean from the current trial's -63.1 toward the external controls' -44.8, never past it
     mc = com["estimates"]["mean_control"]["mean"]
     assert ds["current"]["control"]["mean"] < mc < m_e
+
+
+@pytest.mark.skipif(os.environ.get("DYNBORROW_LOCAL_STAN") != "1", reason="Stan compilation disabled")
+def test_power_priors_default_engine_hdbayes_end_to_end(tmp_path):
+    """PP_FIXED 2.0 and NPP 2.0's default engine on a continuous endpoint, hdbayes (CmdStan), through the plan, the runner
+    and the R engines: the participant-level example with its covariates and the Crohn summary data (pseudo-patients);
+    results pass the schema, the covariates are fitted where the records have them, the prior ESS is the a0-weighted
+    external n, and the comparison block has no ELIR ESS (the Studio shows a dash)."""
+    from conftest import cmdstan_available
+    if not cmdstan_available():
+        pytest.skip("CmdStan missing on this machine")
+    for name, covariates in (("synthetic_pscl_continuous_imbalanced_v1", True), ("rbest_crohn", False)):
+        ds = json.loads((DATASETS / f"{name}.json").read_text())
+        plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
+        plan["configurations"] = ([c for c in plan["configurations"] if c["method_id"] == "NO_BORROW"]
+                                  + [_cfg("pp", "PP_FIXED", {"a0": [0.3] * len(ds["historical"])}), _cfg("npp", "NPP", {})])
+        plan = MethodRegister().pin_plan(plan, "continuous")          # as a drafted plan: engine and method version recorded
+        rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path / name, dataset_dir=DATASETS)
+        assert [r["status"] for r in rec.results] == ["ok"] * 3, [r.get("error") for r in rec.results]
+        for r in rec.results:
+            assert schema_errors(r, "result") == [], r["config_id"]
+        for cid in ("pp", "npp"):
+            r = next(x for x in rec.results if x["config_id"] == cid)
+            cd = r["borrowing"]["conflict_diagnostics"]
+            assert r["engine"]["name"] == "hdbayes" and bool(cd.get("covariates")) is covariates
+            assert cd["patient_data"] == ("participant_level" if covariates else "summary")
+            ess = r["borrowing"]["prior_ess"][0]
+            assert ess["definition"] == "a0_weighted_external_n" and ess["value"] > 0
+            assert comparison_summary(r)["borrowed_fraction"] is None
+        pp = next(x for x in rec.results if x["config_id"] == "pp")
+        assert pp["borrowing"]["prior_ess"][0]["value"] == pytest.approx(0.3 * cd["n_external_fitted"])
+        assert ("not the same model as NO_BORROW" in pp["borrowing"]["prior_description"]) is covariates

@@ -241,6 +241,34 @@ class MethodRegister:
             raise ParamError(f"{method_id} params: " + "; ".join(f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}" for e in errs))
         return full
 
+    # ---- what an approved plan runs ------------------------------------------------------------------------------------
+    def pin_configuration(self, cfg: dict, endpoint: str | None) -> dict:
+        """The configuration as the analyst approves it: the method's current version (method_version) and, when the
+        method's parameter schema for this endpoint has an engine, the engine it will run (the default unless one is
+        named). Both are inside the plan hash, so a later change of default engine or a new major version cannot change
+        what an approved plan runs: the gate (engine.runner.approval_issues) refuses such a plan instead."""
+        m = self.get(cfg["method_id"])
+        params = dict(cfg.get("params") or {})
+        eng = (((m.params_schema_for(endpoint) or {}).get("properties") or {}).get("engine") or {})
+        if "default" in eng and "engine" not in params:
+            params["engine"] = eng["default"]
+        return {**cfg, "params": params, "method_version": m.version}
+
+    def pin_plan(self, plan: dict, endpoint: str | None) -> dict:
+        """pin_configuration for every configuration of a plan being drafted (a copy; unknown methods left as they
+        are, for validation to report). Call it where a plan is drafted for review, never on an approved plan."""
+        out = dict(plan)
+        out["configurations"] = [self.pin_configuration(c, endpoint) if c.get("method_id") in self.methods else dict(c)
+                                 for c in plan.get("configurations", [])]
+        return out
+
+    def default_changes(self, method_id: str, endpoint: str | None) -> list[dict]:
+        """The register's record of parameters whose default changed with a major version on this endpoint
+        (methods.yaml default_changes: version, endpoints, params, note). A configuration approved before pinning
+        (no method_version) that leaves one of these parameters to its default is ambiguous."""
+        return [d for d in (self.get(method_id).raw.get("default_changes") or [])
+                if endpoint is None or endpoint in (d.get("endpoints") or [endpoint])]
+
     def compatibility(self, dataset: dict, allow_pending: bool = False) -> list[dict]:
         """For each method: can it run on this dataset, and if not, why (catalogue evidence for exclusions)."""
         n_hist = len(dataset.get("historical", []))

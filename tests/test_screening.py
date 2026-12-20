@@ -55,7 +55,10 @@ def test_shifted_external_covariates_are_a_substantial_imbalance(name):
     assert smd["x1"] > 0.25 and smd["x2"] > 0.25              # the generator shifts the external x1, x2 by 0.5 SD
     rows = {r["method_id"]: r for r in method_overview(ds, dataset_dir=d, covariates=cov)}
     assert rows["PSCL"]["available"] and rows["PSCL"]["covariate_note"].startswith("priority")
-    assert "may be biased" in rows["PP_FIXED"]["covariate_note"]
+    assert "may be biased" in rows["SAM"]["covariate_note"]
+    # PP_FIXED 2.0 (hdbayes) fits the covariates on binary and continuous endpoints; NPP only on continuous
+    assert rows["PP_FIXED"]["uses_covariates"] and rows["PP_FIXED"]["covariate_note"].startswith("priority")
+    assert rows["NPP"]["uses_covariates"] is (ds["endpoint"]["type"] == "continuous")
     assert rows["NO_BORROW"]["covariate_note"].startswith("anchor")
 
 
@@ -92,7 +95,8 @@ def test_planning_agent_tool():
     box = PlanningToolbox(ds, dataset_dir=d)
     assert "assess_covariates" in {s.name for s in box.specs()}
     out = box.dispatch("assess_covariates", {})
-    assert out["verdict"] == "substantial" and out["covariate_aware_methods"] == ["PSCL", "PS_SAM", "PS_PP", "COMMENSURATE", "PS_COMMENSURATE"]   # COMMENSURATE: covariates optional, the data have them
+    # PP_FIXED and COMMENSURATE: covariates optional, the data have them (binary NPP has no covariate path)
+    assert out["verdict"] == "substantial" and out["covariate_aware_methods"] == ["PP_FIXED", "PSCL", "PS_SAM", "PS_PP", "COMMENSURATE", "PS_COMMENSURATE"]
     ds, d = load("synthetic_conflict_v1")
     assert PlanningToolbox(ds, dataset_dir=d).dispatch("assess_covariates", {})["covariate_aware_methods"] == []
 
@@ -414,8 +418,8 @@ def test_the_explanation_describes_a_grid_result_with_the_value_it_ran_with(data
     plan = example_plan(dataset, include_sensitivity=True)
     facts = {c["config_id"]: c for c in results_facts(plan, all_saved_results(), dataset)["configurations"]}
     grid = facts["pp_a0_0.5__a0_0p25"]
-    assert grid["role"] == "sensitivity" and grid["params"] == {"a0": 0.25} and "a0 = 0.25" in grid["label"]
-    assert facts["pp_a0_0.5"]["role"] == "primary" and facts["pp_a0_0.5"]["params"] == {"a0": 0.5}
+    assert grid["role"] == "sensitivity" and grid["params"] == {"a0": 0.25, "engine": "hdbayes"} and "a0 = 0.25" in grid["label"]
+    assert facts["pp_a0_0.5"]["role"] == "primary" and facts["pp_a0_0.5"]["params"] == {"a0": 0.5, "engine": "hdbayes"}
 
 
 # ------------------------------------------------------------------------------------------- review questions (2026-11-18)
@@ -481,3 +485,16 @@ def test_optional_covariate_flag_follows_what_the_fit_did():
     assert _row_uses_covariates(reg, cfg, without, ds) is False                   # the fit used no covariates
     assert _row_uses_covariates(reg, dict(cfg, params={"adjust": False}), None, ds) is False
     assert _row_uses_covariates(reg, {"config_id": "p", "method_id": "PSCL", "params": {}}, without, ds) is True
+    # PP_FIXED / NPP: a stored result is adjusted only when the engine it used is hdbayes; the reference engines
+    # (PP_FIXED analytic or BayesPPD, NPP quadrature, BayesPPD or NPP) are never adjusted, whatever the configuration
+    # asked for or the diagnostics say
+    hd = dict(with_cov, engine={"name": "hdbayes", "package": "hdbayes"})
+    for mid, refs in (("PP_FIXED", ("analytic", "BayesPPD")), ("NPP", ("quadrature", "BayesPPD", "NPP"))):
+        c = {"config_id": "x", "method_id": mid, "params": {"engine": "hdbayes"}}
+        assert _row_uses_covariates(reg, c, hd, ds) is (mid == "PP_FIXED")     # binary NPP has no covariate path
+        for ref in refs:
+            assert _row_uses_covariates(reg, c, dict(with_cov, engine={"name": ref}), ds) is False
+    cds, _ = load("synthetic_pscl_continuous_imbalanced_v1")
+    c = {"config_id": "x", "method_id": "NPP", "params": {"engine": "hdbayes"}}
+    assert _row_uses_covariates(reg, c, hd, cds) is True
+    assert _row_uses_covariates(reg, c, dict(with_cov, engine={"name": "quadrature"}), cds) is False

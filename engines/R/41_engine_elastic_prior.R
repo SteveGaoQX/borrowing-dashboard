@@ -10,7 +10,7 @@
 # whose T distribution depends on n_h and n_c only (s_h cancels): P(T <= t) is one integral over the chi-square. The paper picks
 # q0 by a utility search at the design stage and the authors' examples hard-code it (0.91 binary, 0.987 continuous in the
 # replication scripts), so q0 is required here. With g in {0, 1} the prior is the fixed power prior with a0 = g on the
-# plan's control vague prior, so the posterior is PP_FIXED's.
+# plan's control vague prior, so the posterior is that of PP_FIXED's analytic engine.
 # Not here: the logistic g (equation 2) and its calibration, several historical studies (the paper's elastic MAP),
 # covariates in T (Appendix H), survival.
 

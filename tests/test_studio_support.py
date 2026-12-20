@@ -1,4 +1,5 @@
 """Studio dashboard rules (src/dynborrow/app/studio_support.py) and the analyst's decision cut-off in compare-all plans."""
+import copy
 import json
 import math
 from pathlib import Path
@@ -86,6 +87,15 @@ def test_typical_runtime_uses_the_endpoints_engine(monkeypatch):
     assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is True          # psborrow2 (CmdStan)
     assert S.typical_runtime("COMMENSURATE", R, "continuous")["remote"] is True      # psborrow2 on this endpoint too (COMMENSURATE 2.0)
     assert S.typical_runtime("SURV_EXNEX", R, "survival")["label"].endswith("cluster")
+    # the default engine comes from the register schema of the endpoint, also for a method with a required parameter
+    # (PP_FIXED's a0): hdbayes (CmdStan) on binary and continuous, NPP hdbayes on continuous and quadrature on binary
+    for mid in ("PP_FIXED", "NPP"):
+        for e in ("binary", "continuous", "survival"):
+            assert S._default_engine(mid, R, e) == R.get(mid).params_schema_for(e)["properties"]["engine"]["default"]
+    assert [S._default_engine("PP_FIXED", R, e) for e in ("binary", "continuous")] == ["hdbayes", "hdbayes"]
+    assert [S._default_engine("NPP", R, e) for e in ("binary", "continuous")] == ["quadrature", "hdbayes"]
+    assert S.typical_runtime("PP_FIXED", R, "binary")["remote"] is True and S.typical_runtime("NPP", R, "continuous")["remote"] is True
+    assert S.typical_runtime("NPP", R, "binary")["remote"] is False
     # a machine with local Stan and JAGS: nothing goes to the cluster
     monkeypatch.setenv("DYNBORROW_LOCAL_STAN", "1")
     monkeypatch.setenv("DYNBORROW_LOCAL_JAGS", "1")
@@ -1321,33 +1331,58 @@ def test_continuous_robust_map_waits_for_the_analysts_centre():
     assert [(a["method_id"], a["value"]) for a in kept] == [("RMAP", "historical_mean"), ("RMAP", -40)]
 
 
-def test_power_priors_have_optional_covariates_on_survival_only():
-    """PP_FIXED and NPP (2.0) fit covariates on a survival endpoint only, with their hdbayes engine, and only when every
-    external study is participant-level (screening.covariates_possible): there they follow the covariate answer like
-    COMMENSURATE; otherwise (binary, continuous, or an external study given as interval summaries) they are unadjusted."""
+def test_power_priors_take_the_covariate_answer_where_they_can_fit_covariates():
+    """PP_FIXED and NPP (2.0) fit covariates only with their hdbayes engine and only from records it can use
+    (screening.covariates_possible, one rule for every endpoint): on survival every external study participant-level; on
+    binary and continuous a study column when several historical studies can get different discounts (NPP, or PP_FIXED
+    with different a0 values). There they follow the covariate answer like COMMENSURATE; otherwise (binary NPP, an
+    external study given as interval summaries, records without a study column, a reference engine) they are unadjusted."""
     from dynborrow.screening import _row_uses_covariates, covariates_possible, uses_covariates
-    pskm, _ = _ds("synthetic_pskm_v1")                       # survival, every external study participant-level
-    mixed, _ = _ds("synthetic_pskm_v1")                      # the same with an external study given as interval summaries
+    binary, _ = _ds("synthetic_pscl_imbalanced_v1")              # participant-level records with covariates and a study column
+    cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    pskm, _ = _ds("synthetic_pskm_v1")                            # survival, every external study participant-level
+    mixed = copy.deepcopy(pskm)                                   # the same with an external study given as interval summaries
     mixed["historical"] = [*mixed["historical"], dict(mixed["historical"][0], study_id="S2", format="interval_summary")]
-    binary = dict(pskm, endpoint={"type": "binary"})
     sel = ["NO_BORROW", "PP_FIXED", "NPP"]
-    for mid in ("PP_FIXED", "NPP"):
-        assert R.get(mid).participant_level("survival") == "optional" and R.get(mid).participant_level("binary") is False
-        assert S.covariates_optional(R, mid, pskm) and not S.covariates_optional(R, mid, mixed)
-        assert not S.covariates_optional(R, mid, binary)
-        assert S.keep_for_mode(mid, "adjust", R, pskm) and S.keep_for_mode(mid, "ignore", R, pskm)
-        assert not S.keep_for_mode(mid, "adjust", R, mixed) and S.keep_for_mode(mid, "ignore", R, mixed)
-        assert S.adjustment_label(mid, mode="adjust", dataset=pskm) == "regression-adjusted"
-        assert S.adjustment_label(mid, mode="adjust", dataset=mixed) == "unadjusted"
-        assert S.adjustment_label(mid, True) == "regression-adjusted" and S.adjustment_label(mid, False) == "unadjusted"
-        # the engine decides: the reference engines fit no covariates
+    assert [R.get("PP_FIXED").participant_level(e) for e in ("binary", "continuous", "survival")] == ["optional"] * 3
+    assert [R.get("NPP").participant_level(e) for e in ("binary", "continuous", "survival")] == [False, "optional", "optional"]
+    fits = [("PP_FIXED", binary), ("PP_FIXED", cont), ("NPP", cont), ("PP_FIXED", pskm), ("NPP", pskm)]
+    for mid, ds in fits:
+        assert covariates_possible(mid, ds) and S.covariates_optional(R, mid, ds)
+        assert S.keep_for_mode(mid, "adjust", R, ds) and S.keep_for_mode(mid, "ignore", R, ds)
+        assert S.adjustment_label(mid, mode="adjust", dataset=ds) == "regression-adjusted" and S.covariate_chip(mid, "both", ds)
+        # the engine decides: the reference engines fit no covariates, before a run and in a stored result
         ref = {"engine": "analytic" if mid == "PP_FIXED" else "quadrature"}
-        assert uses_covariates(R, mid, None, pskm) and not uses_covariates(R, mid, ref, pskm)
-        assert not covariates_possible(mid, mixed) and not uses_covariates(R, mid, None, mixed)
+        assert uses_covariates(R, mid, None, ds) and not uses_covariates(R, mid, ref, ds)
+        assert not uses_covariates(R, mid, {"adjust": False}, ds)
+        stored = {"engine": {"name": ref["engine"]}, "borrowing": {"conflict_diagnostics": {"covariates": ["x1"]}}}
         cfg = {"method_id": mid, "params": {}}
-        stored = {"engine": {"name": ref["engine"]}, "borrowing": {"conflict_diagnostics": {"covariates": ["age_std"]}}}
-        assert _row_uses_covariates(R, cfg, stored, pskm) is False
-        assert _row_uses_covariates(R, cfg, dict(stored, engine={"name": "hdbayes"}), pskm) is True
-    assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=pskm)["overrides"] == \
-        {"PP_FIXED": {"adjust": False}, "NPP": {"adjust": False}}
+        assert _row_uses_covariates(R, cfg, stored, ds) is False
+        assert _row_uses_covariates(R, cfg, dict(stored, engine={"name": "hdbayes"}), ds) is True
+    for ds in (binary, cont, pskm):
+        assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=ds)["overrides"] == (
+            {"PP_FIXED": {"adjust": False}} if ds is binary else {"PP_FIXED": {"adjust": False}, "NPP": {"adjust": False}})
+    assert S.run_options(sel, sel, {}, 0.975, mode="adjust", register=R)["overrides"] == {}      # no dataset: nothing passed
+    # binary NPP: no covariate path
+    assert not covariates_possible("NPP", binary) and not S.covariates_optional(R, "NPP", binary)
+    assert S.adjustment_label("NPP", mode="adjust", dataset=binary) == "unadjusted" and not S.covariate_chip("NPP", "adjust", binary)
+    assert S.keep_for_mode("NPP", "adjust", R, binary) is False and S.keep_for_mode("NPP", "ignore", R, binary) is True
+    # survival with an external study as interval summaries: the engine fits the summaries without covariates
+    for mid in ("PP_FIXED", "NPP"):
+        assert not covariates_possible(mid, mixed) and not uses_covariates(R, mid, None, mixed)
+        assert not S.keep_for_mode(mid, "adjust", R, mixed) and S.keep_for_mode(mid, "ignore", R, mixed)
+        assert S.adjustment_label(mid, mode="adjust", dataset=mixed) == "unadjusted"
     assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=mixed)["overrides"] == {}
+    # binary / continuous with two historical studies and records without a study column: one common a0 still fits the
+    # covariates; per-study discounts (NPP, PP_FIXED with different a0 values) cannot, so the engine uses the summary data
+    for ds in (binary, cont):
+        two = copy.deepcopy(ds)
+        two["historical"] = [*two["historical"], dict(two["historical"][0], study_id="EXT2")]
+        nostudy = copy.deepcopy(two)
+        del nostudy["participant_level"]["columns"]["study"]
+        assert covariates_possible("PP_FIXED", nostudy, {"a0": 0.5}) and covariates_possible("PP_FIXED", nostudy, {"a0": [0.5, 0.5]})
+        assert not covariates_possible("PP_FIXED", nostudy, {"a0": [0.5, 0.2]}) and covariates_possible("PP_FIXED", two, {"a0": [0.5, 0.2]})
+        assert not covariates_possible("NPP", nostudy) and covariates_possible("NPP", two) is (ds is cont)
+    for mid in ("PP_FIXED", "NPP"):
+        assert S.adjustment_label(mid, mode="adjust") == "unadjusted"                         # no dataset: not adjusted
+        assert S.adjustment_label(mid, True) == "regression-adjusted" and S.adjustment_label(mid, False) == "unadjusted"

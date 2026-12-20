@@ -39,14 +39,16 @@ def test_survival_npp_register_and_gate():
     assert reg.validate_params("NPP", {"engine": "quadrature"}, "survival")["engine"] == "quadrature"
     assert reg.get("NPP").version == "2.0"
     gate_plan(plan, ds, reg, dataset_dir=DATASETS)
-    gate_plan(_inputs(engine=None)[1], ds, reg, dataset_dir=DATASETS)
+    gate_plan(reg.pin_plan(_inputs(engine=None)[1], "survival"), ds, reg, dataset_dir=DATASETS)   # as drafted: engine recorded
+    with pytest.raises(ExecutionRefused, match="approved without a recorded method version.*NPP 2.0 on survival"):
+        gate_plan(_inputs(engine=None)[1], ds, reg, dataset_dir=DATASETS)                    # an older plan: approve it again
     for p in ({"engine": "NPP"}, {"engine": "BayesPPD"}, {"grid_size": 200},
               {"a0_prior": {"dist": "beta", "a": 0, "b": 1}}, {"a0_grid": [0, 2, 1]}, {"a0_grid": [0, 1]}):
         with pytest.raises(ParamError):
             reg.validate_params("NPP", p, "survival")
     for p, msg in (({"a0_grid": [0, 0.5, 0.3, 1]}, "a0_grid"), ({"grid_size": 2001}, "grid_size applies only for engine quadrature"),
                    ({"engine": "quadrature", "a0_grid": [0, 0.5, 1]}, "a0_grid applies only for engine hdbayes")):
-        bad = _inputs(engine=None)[1]; bad["configurations"][0]["params"] = p
+        bad = _inputs(engine=None)[1]; bad["configurations"][0]["params"] = p; bad = reg.pin_plan(bad, "survival")
         with pytest.raises(ExecutionRefused, match=msg):
             gate_plan(bad, ds, reg, dataset_dir=DATASETS)
     from test_register_engine_parity import _engine_reads, _schema_params
@@ -68,6 +70,7 @@ def test_survival_npp_refuses_log_hr_before_execution(in_rule):
             with pytest.raises(ExecutionRefused, match="engine quadrature .* does not support log_hr"):
                 gate_plan(plan, ds, MethodRegister(), dataset_dir=DATASETS)
         else:
+            plan = MethodRegister().pin_plan(plan, "survival")   # as drafted: the default engine recorded
             gate_plan(plan, ds, MethodRegister(), dataset_dir=DATASETS)
             # a sensitivity grid that switches the default configuration to the previous engine is refused as well
             plan["sensitivity"] = [{"base_config_id": "npp_survival", "param": "engine", "values": ["quadrature"]}]

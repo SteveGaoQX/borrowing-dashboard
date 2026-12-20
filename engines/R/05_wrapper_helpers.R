@@ -35,18 +35,29 @@ pseudo_patients <- function(n, mean, sd, label = "group") {
 # study). Otherwise the rows are rebuilt from the summary data, without covariates: binary, one row per patient from the
 # counts; continuous, pseudo_patients() per arm and per historical study. Historical studies become one external group
 # (ext = 1). When records were there and covariates were wanted but cannot be used, `warnings` says why.
-patient_frame <- function(dataset, adjust = TRUE) {
+# by_study = TRUE (models that give each historical study its own discount, e.g. the hdbayes power priors) adds a column
+# study: 0 for the current trial, h for the h-th entry of dataset$historical; binary summary rows are then built study by
+# study, and records are used only if they say which study each external control comes from (a study column, or a single
+# historical study). by_study = FALSE (the default, commensurate) returns exactly the frame it always did.
+patient_frame <- function(dataset, adjust = TRUE, by_study = FALSE) {
   if (!is.logical(adjust) || length(adjust) != 1 || is.na(adjust)) stop("adjust must be true or false", call. = FALSE)
   pl <- dataset$participant_level
   covs <- unlist(pl$columns$covariates)
+  hist_ids <- vapply(dataset$historical %||% list(), function(h) as.character(h$study_id), character(1))
   why <- NULL
   if (!is.null(pl) && adjust && length(covs)) {
     df <- tryCatch(read_participant_level(dataset), error = function(e) e)
     iss <- if (inherits(df, "error")) conditionMessage(df) else pl_issues(dataset, df)
+    if (!length(iss) && by_study && length(hist_ids) > 1 && is.null(pl$columns$study))
+      iss <- sprintf("the records have no study column, so their %d historical studies cannot each get their own discount", length(hist_ids))
     if (!length(iss)) {
       af <- pl_analysis_frame(dataset, df)
       fr <- af$frame
       data <- data.frame(y = fr$y, trt = as.integer(fr$arm == "treatment"), ext = as.integer(fr$grp == 0L))
+      if (by_study) {
+        st <- if (length(hist_ids) > 1) match(as.character(df[[pl$columns$study]]), hist_ids) else rep(1L, nrow(df))
+        data$study <- ifelse(data$ext == 1L, st, 0L)
+      }
       for (k in af$covariates) data[[k]] <- fr[[k]]
       return(list(data = data, covariates = af$covariates, labels = af$labels, source = "participant_level",
                   n_current = sum(data$ext == 0L), n_external = sum(data$ext == 1L), warnings = character(),
@@ -57,23 +68,32 @@ patient_frame <- function(dataset, adjust = TRUE) {
   }
   cur <- dataset$current; hist <- dataset$historical %||% list()
   if (is_continuous(dataset)) {
-    groups <- c(list(list(arm = cur$control, trt = 0L, ext = 0L, label = "current control"),
-                     list(arm = cur$treatment, trt = 1L, ext = 0L, label = "current treatment")),
-                lapply(hist, function(h) list(arm = h, trt = 0L, ext = 1L, label = sprintf("historical study %s", h$study_id))))
-    data <- do.call(rbind, lapply(groups, function(g)
-      data.frame(y = pseudo_patients(g$arm$n, g$arm$mean, g$arm$sd, g$label), trt = g$trt, ext = g$ext)))
+    groups <- c(list(list(arm = cur$control, trt = 0L, ext = 0L, study = 0L, label = "current control"),
+                     list(arm = cur$treatment, trt = 1L, ext = 0L, study = 0L, label = "current treatment")),
+                lapply(seq_along(hist), function(h) list(arm = hist[[h]], trt = 0L, ext = 1L, study = h,
+                                                         label = sprintf("historical study %s", hist[[h]]$study_id))))
+    data <- do.call(rbind, lapply(groups, function(g) {
+      r <- data.frame(y = pseudo_patients(g$arm$n, g$arm$mean, g$arm$sd, g$label), trt = g$trt, ext = g$ext)
+      if (by_study) r$study <- g$study
+      r
+    }))
     how <- "pseudo-patients with each arm's and each historical study's exact mean and sd"
   } else {
-    rows <- function(n, x, trt, ext, label) {
+    rows <- function(n, x, trt, ext, label, study = NULL) {
       n <- as.numeric(n); x <- as.numeric(x)
       if (!is.finite(n) || !is.finite(x) || n < 0 || x < 0 || x > n || n != round(n) || x != round(x))
         stop(sprintf("%s: counts must be whole numbers with 0 <= x <= n", label), call. = FALSE)
-      data.frame(y = c(rep(1L, x), rep(0L, n - x)), trt = rep(trt, n), ext = rep(ext, n))
+      r <- data.frame(y = c(rep(1L, x), rep(0L, n - x)), trt = rep(trt, n), ext = rep(ext, n))
+      if (!is.null(study)) r$study <- rep(as.integer(study), n)
+      r
     }
     hc <- hist_counts(dataset)
-    data <- rbind(rows(cur$control$n, cur$control$x, 0L, 0L, "current control"),
-                  rows(cur$treatment$n, cur$treatment$x, 1L, 0L, "current treatment"),
-                  rows(sum(hc$n), sum(hc$x), 0L, 1L, "historical studies"))
+    ext_rows <- if (by_study) do.call(rbind, c(list(rows(0, 0, 0L, 1L, "historical studies", 1L)),
+                                               lapply(seq_len(hc$H), function(h) rows(hc$n[h], hc$x[h], 0L, 1L, sprintf("historical study %s", hc$id[h]), h))))
+                else rows(sum(hc$n), sum(hc$x), 0L, 1L, "historical studies")
+    data <- rbind(rows(cur$control$n, cur$control$x, 0L, 0L, "current control", if (by_study) 0L),
+                  rows(cur$treatment$n, cur$treatment$x, 1L, 0L, "current treatment", if (by_study) 0L),
+                  ext_rows)
     how <- "one row per patient from the counts"
   }
   warns <- if (is.null(why)) character() else

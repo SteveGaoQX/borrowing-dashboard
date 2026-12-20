@@ -42,7 +42,8 @@
    "config_id": "pp_a0_0.5",
    "method_id": "PP_FIXED",
    "params": {
-    "a0": 0.5
+    "a0": 0.5,
+    "engine": "analytic"
    }
   },
   {

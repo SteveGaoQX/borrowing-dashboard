@@ -14,6 +14,7 @@ from dynborrow.app import views
 from dynborrow.engine.runner import run_plan
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister
+from conftest import reference_power_prior_engines
 
 DATASETS = EXAMPLES_DIR / "datasets"
 PROMPTS = EXAMPLES_DIR.parent / "src" / "dynborrow" / "agent" / "prompts"
@@ -26,7 +27,7 @@ def _load(name: str) -> dict:
 @pytest.fixture(scope="module")
 def crohn_run(tmp_path_factory):
     ds = _load("rbest_crohn")
-    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
+    plan = reference_power_prior_engines(example_plan(ds, status="confirmed", dataset_dir=DATASETS))   # no CmdStan: reference engines
     return ds, run_plan(plan, ds, MethodRegister(), out_root=tmp_path_factory.mktemp("runs"), dataset_dir=DATASETS)
 
 
@@ -107,7 +108,7 @@ def test_sam_delta_slider_follows_the_outcome_scale():
 
 
 def test_prompts_describe_the_continuous_endpoint():
-    assert PROMPT_VERSION == "planning-v0.20"
+    assert PROMPT_VERSION == "planning-v0.21"
     planning = (PROMPTS / "planning_system.md").read_text()
     for needle in ("binary, continuous or survival", "mean_difference", "pooled_normal", "lower_is_better", "params_schema_by_endpoint"):
         assert needle in planning, needle

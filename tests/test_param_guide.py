@@ -109,7 +109,7 @@ def test_guide_of_a_gridded_compare_all_plan():
     assert (odds["value"], odds["source"], odds["default"]) == ("not set", "engine default", "engine default")
     by_method = {e["method_id"]: e for e in guide}
     assert by_method["NPP"]["technical"] == ["grid_size"] and by_method["TEST_THEN_POOL"]["technical"] == []
-    assert r[("PP_FIXED", "engine")]["value"] == "analytic" and r[("PP_FIXED", "engine")]["allowed"] == "one of: analytic, BayesPPD"
+    assert r[("PP_FIXED", "engine")]["value"] == "hdbayes" and r[("PP_FIXED", "engine")]["allowed"] == "one of: hdbayes, analytic, BayesPPD"
     assert by_method["PP_FIXED"]["config_id"] == "pp_fixed"
     # the parameters this plan touches come first
     assert [x["param"] for x in by_method["RMAP"]["rows"]][:2] == ["tau_prior", "robust_weight"]
@@ -185,7 +185,7 @@ def test_guide_handles_plans_without_methods_and_the_survival_endpoint(dataset):
 def test_the_stated_directions_hold_on_the_engines(tmp_path):
     """A guard for the sentences that say which way a parameter moves the borrowing (analytic engines, a few seconds).
     SAM's delta is the one that is not monotone: more borrowing when the data agree, less when they conflict."""
-    grid = [("PP_FIXED", "a0", [0.25, 0.75], {}), ("SAM", "delta", [0.075, 0.225, 0.005, {"delta": 0.005, "prior_odds": 0.1}], {}),
+    grid = [("PP_FIXED", "a0", [0.25, 0.75], {"engine": "analytic"}), ("SAM", "delta", [0.075, 0.225, 0.005, {"delta": 0.005, "prior_odds": 0.1}], {}),
             ("SAM", "prior_odds", [0.1, 10], {"delta": 0.15}),
             ("TEST_THEN_POOL", "alpha_test", [0.01, 0.3], {}), ("DISCOUNT_PRIOR", "weibull_scale", [0.07, 0.27], {})]
     weight = {}

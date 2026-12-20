@@ -11,7 +11,7 @@ out_dir = REPO_ROOT / "examples" / "oc_demo"; out_dir.mkdir(parents=True, exist_
 base_cfgs = [
     {"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}},
     {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {}},
-    {"config_id": "pp_a0_0.5", "method_id": "PP_FIXED", "params": {"a0": 0.5}},
+    {"config_id": "pp_a0_0.5", "method_id": "PP_FIXED", "params": {"a0": 0.5, "engine": "analytic"}},   # the demo's engine (default now hdbayes)
     {"config_id": "npp", "method_id": "NPP", "params": {"a0_prior": {"dist": "beta", "a": 1, "b": 1}, "grid_size": 1001}},
     {"config_id": "sam_d0.15", "method_id": "SAM", "params": {"delta": 0.15, "informative_prior": "pooled_beta"}},
     {"config_id": "rmap_w0.2", "method_id": "RMAP", "params": {"tau_prior": {"dist": "HalfNormal", "scale": 0.5}, "robust_weight": 0.2, "n_components": 3, "mcmc": {"chains": 2, "iter": 2000, "warmup": 500}}},
