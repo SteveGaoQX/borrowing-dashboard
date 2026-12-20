@@ -140,6 +140,9 @@ test_that("weighted records carry exactly the interval events and exposure, and 
   expect_error(commensurate_survival_records(c(2, 0, 1), c(30, 6, 60), br, "H1"), "cannot come from one set of patients")
   # events in an interval whose exposure is all follow-up passing through
   expect_error(commensurate_survival_records(c(0, 2, 0), c(60, 30, 60), br, "H1"), "no exposure of its own")
+  # a group with no follow-up at all gives no records, in the same three columns
+  none <- commensurate_survival_records(c(0, 0, 0), c(0, 0, 0), br, "H1")
+  expect_identical(dim(none), c(0L, 3L)); expect_identical(colnames(none), c("time", "cens", "w"))
 })
 
 test_that("the wrapper's parameters and the cases it refuses before fitting", {
@@ -151,6 +154,13 @@ test_that("the wrapper's parameters and the cases it refuses before fitting", {
   expect_error(commensurate_survival_params(list(engine = "rstan"), ex), "one engine, psborrow2")
   expect_error(commensurate_survival_params(list(tau_prior = list(dist = "gamma", shape = 0, rate = 1)), ex), "tau_prior")
   expect_error(commensurate_survival_params(list(mcmc = list(chains = 2, iter = 600, warmup = 500)), ex), "1000 retained")
+  # tau cannot be fixed in psborrow2; a direct call must not silently estimate it instead
+  expect_error(commensurate_survival_params(list(tau_fixed = 2), ex), "no tau_fixed")
+  expect_error(commensurate_survival_params(list(tau_fixed = 0), ex), "no tau_fixed")
+  # CmdStan's own limits: warmup >= 1 with adaptation, 0.1 <= adapt_delta < 1
+  expect_error(commensurate_survival_params(list(mcmc = list(warmup = 0, iter = 1000)), ex), "warmup")
+  expect_error(commensurate_survival_params(list(mcmc = list(adapt_delta = 0.05)), ex), "adapt_delta")
+  expect_equal(commensurate_survival_params(list(mcmc = list(adapt_delta = 0.1, warmup = 1)), ex)$mcmc$warmup, 1L)
   one <- surv_dataset(breaks = c(0, 5), ctl = list(r = 5, E = 50), trt = list(r = 3, E = 55), hist = list(list(r = 10, E = 100)))
   expect_error(engine_commensurate_survival(one, list(), est, ex), "at least two intervals")
   none <- surv_dataset(); none$historical <- list()
@@ -158,6 +168,8 @@ test_that("the wrapper's parameters and the cases it refuses before fitting", {
   empty_last <- surv_dataset(ctl = list(r = c(8, 6, 0), E = c(150, 130, 0)), trt = list(r = c(6, 4, 0), E = c(160, 150, 0)),
                              hist = list(list(r = c(20, 14, 0), E = c(400, 340, 0))))
   expect_error(engine_commensurate_survival(empty_last, list(), est, ex), "no arm has follow-up in the last interval")
+  no_hist <- surv_dataset(hist = list(list(r = c(0, 0, 0), E = c(0, 0, 0))))
+  expect_error(engine_commensurate_survival(no_hist, list(), est, ex), "historical has no follow-up in any interval")
 })
 
 cmdstan_ready <- function() {
@@ -167,6 +179,8 @@ cmdstan_ready <- function() {
 
 test_that("psborrow2 0.0.5.1 still reverses the external flag (the wrapper passes it reversed; fails when upstream changes)", {
   cmdstan_ready()
+  # create_analysis_obj compiles psborrow2's program when the cache is cold
+  skip_if(Sys.getenv("DYNBORROW_LOCAL_STAN") != "1", "Stan compilation disabled; run where R can compile Stan")
   expect_identical(as.character(utils::packageVersion("psborrow2")), COMMENSURATE_SURV_PSBORROW2)
   # the Stan program: alpha1 gets the baseline prior and alpha0 is centred on alpha1
   stan <- readLines(system.file("stan", "surv", "pem_hcp.stan", package = "psborrow2"))

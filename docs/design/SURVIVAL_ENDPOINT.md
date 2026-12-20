@@ -273,6 +273,9 @@ Before every fit, psborrow2's Stan data are checked against the dataset's totals
 - a single interval (psborrow2 needs one cut point between 0 and the last break);
 - no follow-up in the last interval in any arm (psborrow2 drops a cut point at or beyond the longest follow-up);
 - interval summaries that no set of patients can have: an interval with less exposure than the follow-up passing through it, or with events but no exposure of its own. This applies to the historical studies, which are summed first, and to the current arms.
+- a group (historical, current control or treatment) with no follow-up at all, 0 events and 0 exposure in every interval;
+- `tau_fixed`, also when the engine is called directly (psborrow2 cannot fix τ, so it would otherwise be estimated silently);
+- MCMC settings CmdStan 2.40 refuses: warmup below 1 (adaptation is always on) or adapt_delta outside [0.1, 1). The register and the engine check the same limits.
 
 The first two are also checked at the gate (`survival_param_issues`); the third is checked when the engine runs.
 
