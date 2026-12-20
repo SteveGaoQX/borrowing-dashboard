@@ -6,6 +6,16 @@ srec_ready <- function() {
   ok <- all(vapply(c("SelectiveIntegrative", "caret", "glmnet", "nleqslv", "survival"), requireNamespace, logical(1), quietly = TRUE))
   ok && "data_rt" %in% names(formals(SelectiveIntegrative::srEC))
 }
+# survival needs the Studio's snapshot 2.0.1 (Cox risk with reference = 'zero')
+srec_surv_ready <- function() srec_ready() && utils::packageVersion("SelectiveIntegrative") >= "2.0.1"
+SREC_SURV_SKIP <- "SelectiveIntegrative 2.0.1 (the Studio's snapshot) / caret / glmnet / nleqslv / survival not installed"
+# what engine_srec() fits for survival: time in units of t*, grid (1..n_grid)/n_grid, RMST converted back
+srec_surv_ref <- function(f, ts, ng, B, seed = 5) {
+  e <- srec_load(); sc <- function(d) { d$Y <- d$Y / ts; d }; k <- seq_len(ng) / ng; k[ng] <- 1
+  r <- e$srec_surv_boot(sc(f$rt), sc(f$ec), k_grid = k, X.pred.R = c("X1", "X2"), X.pred.A = c("X1", "X2"), X.pred.c = c("X1", "X2"),
+                        X.pred.f = c("A", "X1", "X2"), B = B, level = 0.95, seed = seed)
+  r$est <- r$est * ts; r$se <- r$se * ts; r
+}
 srec_env_cfg <- function(params = list(), estimand = list(), rules = list(), seed = 7)
   list(config = list(config_id = "srec", method_id = "SREC", role = "comparator", label = "srEC", params = params),
        estimand = estimand, execution = list(seed = seed, n_draws = 1000, credible_level = 0.95), decision_rules = rules,
@@ -89,7 +99,8 @@ test_that("continuous SREC with no external control kept reports the trial-only 
 
 # simulated survival records (150 trial + 150 external, 30 % of the external controls with a doubled hazard) as a dataset
 # whose one external study is participant-level; `shift` moves every time later, `early` puts one trial control at 0.01
-srec_surv_fixture <- function(shift = 0, early = FALSE, covariates = list("x1", "x2"), at = NULL, cap_treated = NULL) {
+srec_surv_fixture <- function(shift = 0, early = FALSE, covariates = list("x1", "x2"), at = NULL, cap_treated = NULL,
+                              scale = 1, x_shift = 0) {
   set.seed(20261220)
   n_rt <- 150; n_ec <- 150
   x1 <- rnorm(n_rt + n_ec, c(rep(0, n_rt), rep(0.3, n_ec))); x2 <- rbinom(n_rt + n_ec, 1, 0.5)
@@ -100,29 +111,27 @@ srec_surv_fixture <- function(shift = 0, early = FALSE, covariates = list("x1", 
   if (early) { i <- which(cur & A == 0)[1]; tm[i] <- 0.01; ev[i] <- 1L }
   if (!is.null(at)) { i <- c(which(cur & A == 0)[2], which(cur & A == 1)[2]); tm[i] <- at; ev[i] <- 1L }   # tied deaths at `at`
   if (!is.null(cap_treated)) { i <- cur & A == 1 & tm > cap_treated; tm[i] <- cap_treated; ev[i] <- 0L }      # shorter follow-up
+  tm <- tm * scale; x1 <- x1 + x_shift               # the same data in another time unit, or with x1's zero moved
   df <- data.frame(id = seq_along(tm), source = ifelse(cur, "current", "historical"), arm = ifelse(A == 1, "treatment", "control"),
                    time = tm, event = ev, x1 = x1, x2 = x2)
   dir <- tempfile("srecsurv"); dir.create(dir); utils::write.csv(df, file.path(dir, "p.csv"), row.names = FALSE)
-  ds <- surv_dataset(breaks = c(0, 2, 4, 6))
+  ds <- surv_dataset(breaks = c(0, 2, 4, 6) * scale)
   ds$current$treatment$n <- sum(cur & A == 1); ds$current$control$n <- sum(cur & A == 0)
   ds$historical <- list(list(study_id = "H1", arm = "control", format = "participant_level", n = n_ec))
   ds$participant_level <- list(path = "p.csv", columns = list(id = "id", source = "source", arm = "arm", time = "time", event = "event", covariates = covariates))
   attr(ds, "base_dir") <- dir
-  over <- tm > 6; tm[over] <- 6; ev[over] <- 0L      # what the engine fits: follow-up censored at the last break, 6
+  over <- tm > 6 * scale; tm[over] <- 6 * scale; ev[over] <- 0L   # what the engine fits: censored at the last break
   list(ds = ds, rt = data.frame(Y = tm[cur], D = ev[cur], X1 = x1[cur], X2 = x2[cur], A = A[cur]),
        ec = data.frame(Y = tm[!cur], D = ev[!cur], X1 = x1[!cur], X2 = x2[!cur]), n_over = sum(over))
 }
 
 test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
-  skip_if_not(srec_ready(), "SelectiveIntegrative 2.0 / caret / glmnet / nleqslv / survival not installed")
+  skip_if_not(srec_surv_ready(), SREC_SURV_SKIP)
   f <- srec_surv_fixture(); ds <- f$ds; rt <- f$rt; ec <- f$ec
   est <- list(t_star = 4)
   res <- engine_srec(ds, list(n_boot = 3, n_grid = 4), est, list(seed = 5, credible_level = 0.95),
                      rules = list(list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0)))
-  e <- srec_load()
-  set.seed(5)
-  ref <- e$srec_surv_boot(rt, ec, k_grid = 1:4, X.pred.R = c("X1", "X2"), X.pred.A = c("X1", "X2"), X.pred.c = c("X1", "X2"),
-                          X.pred.f = c("A", "X1", "X2"), B = 3, level = 0.95, seed = 5)
+  ref <- srec_surv_ref(f, ts = 4, ng = 4, B = 3)
   m <- res$estimates$rmst_difference
   expect_equal(m$estimate, unname(ref$est[["adapt"]]), tolerance = 1e-12)
   expect_equal(m$se, unname(ref$se[["adapt"]]), tolerance = 1e-12)
@@ -136,7 +145,7 @@ test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
 })
 
 test_that("survival SREC refuses one covariate, a design column as covariate and external interval summaries", {
-  skip_if_not(srec_ready(), "SelectiveIntegrative 2.0 / caret / glmnet / nleqslv / survival not installed")
+  skip_if_not(srec_surv_ready(), SREC_SURV_SKIP)
   ex <- list(seed = 5, credible_level = 0.95)
   # one covariate: srEC_Surv's dat[, "X1"] loses the column name and its Cox prediction fails, so it is refused
   f <- srec_surv_fixture(covariates = list("x1"))
@@ -151,7 +160,7 @@ test_that("survival SREC refuses one covariate, a design column as covariate and
 })
 
 test_that("survival SREC: a first grid point before the earliest follow-up is refused; in a resample it is counted", {
-  skip_if_not(srec_ready(), "SelectiveIntegrative 2.0 / caret / glmnet / nleqslv / survival not installed")
+  skip_if_not(srec_surv_ready(), SREC_SURV_SKIP)
   ex <- list(seed = 5, credible_level = 0.95)
   # every time >= 0.5 and t*/n_grid = 0.4: the package would fail (findInterval index 0); the engine says why
   f <- srec_surv_fixture(shift = 0.5)
@@ -172,15 +181,13 @@ test_that("survival SREC: a first grid point before the earliest follow-up is re
 })
 
 test_that("survival SREC: the last grid point is exactly t* (tied deaths there count); t* beyond follow-up is refused", {
-  skip_if_not(srec_ready(), "SelectiveIntegrative 2.0 / caret / glmnet / nleqslv / survival not installed")
+  skip_if_not(srec_surv_ready(), SREC_SURV_SKIP)
   ex <- list(seed = 5, credible_level = 0.95)
   ts <- 1.35; ng <- 3L
   expect_false((ts * seq_len(ng) / ng)[ng] == ts)          # the multiply-then-divide grid misses t* in the last digit
   f <- srec_surv_fixture(at = ts)                          # a trial control and a treated patient die exactly at t*
   res <- engine_srec(f$ds, list(n_boot = 2, n_grid = ng), list(t_star = ts), ex)
-  e <- srec_load(); kg <- ts * seq_len(ng) / ng; kg[ng] <- ts
-  ref <- e$srec_surv_boot(f$rt, f$ec, k_grid = kg, X.pred.R = c("X1", "X2"), X.pred.A = c("X1", "X2"), X.pred.c = c("X1", "X2"),
-                          X.pred.f = c("A", "X1", "X2"), B = 2, level = 0.95, seed = 5)
+  ref <- srec_surv_ref(f, ts = ts, ng = ng, B = 2)
   expect_equal(res$estimates$rmst_difference$estimate, unname(ref$est[["adapt"]]), tolerance = 1e-12)
   # the treated arm followed only to 3: t* = 4 is beyond the shorter arm's follow-up
   f <- srec_surv_fixture(cap_treated = 3)
@@ -195,4 +202,22 @@ test_that("srEC fit warnings: the point fit's kept one by one, the bootstrap's s
   expect_equal(lines[1:2], c("srEC point fit: a", "srEC point fit: b"))
   expect_equal(lines[3], "srEC bootstrap: warnings in the resamples, by kind: Loglik converged before variable #; coefficient may be infinite. (2); c (1)")
   expect_length(srec_warning_lines(character(), character()), 0)
+})
+
+test_that("survival SREC: the same data in days or months, or with a covariate's zero moved, give the same result", {
+  # srEC_Surv's augmentation is multiplied by the gap between follow-up times (the engine gives it time in units of t*),
+  # and its Cox risk had another reference than its baseline hazard (snapshot 2.0.1: reference = 'zero')
+  skip_if_not(srec_surv_ready(), SREC_SURV_SKIP)
+  ex <- list(seed = 5, credible_level = 0.95); pr <- list(n_boot = 2, n_grid = 4)
+  run <- function(f, ts) engine_srec(f$ds, pr, list(t_star = ts), ex)
+  base <- run(srec_surv_fixture(), 4)
+  days <- run(srec_surv_fixture(scale = 30.4375), 4 * 30.4375)
+  aged <- run(srec_surv_fixture(x_shift = 60), 4)
+  b <- base$estimates$rmst_difference
+  for (o in list(list(days, 30.4375), list(aged, 1))) {
+    m <- o[[1]]$estimates$rmst_difference
+    expect_equal(m$estimate / o[[2]], b$estimate, tolerance = 1e-8)
+    expect_equal(m$se / o[[2]], b$se, tolerance = 1e-8)
+    expect_identical(o[[1]]$borrowing$weight$value, base$borrowing$weight$value)
+  }
 })

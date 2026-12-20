@@ -51,6 +51,21 @@ What the Studio adds around the package (the package itself is called as written
 - The package uses caret and nleqslv without listing them in its DESCRIPTION: `codebase/setup_library.R`, CI and the
   cluster setup jobs install them first.
 - Fit warnings (glm separation, non-convergence) are shown: the point fit's one by one, the bootstrap's counted by kind.
+- Two defects of `srEC_Surv` (Codex review of PR 54; Steve's choices of 2026-12-20, survival card items 2 and 3):
+  - The Cox risk (`predict(type = 'risk')`, centred at the sample mean) and the baseline hazard
+    (`basehaz(centered = FALSE)`, at zero) had different references, so the result depended on where the covariates
+    are zero. Fixed in the snapshot (version 2.0.1, `reference = 'zero'`); the engine refuses survival with 2.0.
+  - The augmentation term h (dN - Y dLambda) is multiplied by the gap between consecutive follow-up times, so the result
+    depends on the time unit. Removing the factor was tried and is not used: in 200 simulated datasets (300 trial + 300
+    unbiased external, censoring none / 30% Cox / 30% misspecified before t*) the trial-only S0(t*) stayed unbiased
+    either way, but its SD rose from 0.048 / 0.072 / 0.071 to 0.062 / 0.093 / 0.087 and the selective S0(t*) bias went
+    from -0.016 / -0.034 / -0.041 to -0.027 / -0.055 / -0.067 (Skipjack jobs 3002925, 3003239, 3003240). The package
+    formula is kept, and the engine gives the package the time in units of t* (t* = 1) and converts the RMST back, so
+    the result does not depend on the unit of the data.
+  - Regression test: `engines/tests/testthat/test-srec.R`, the same data in days and months and with x1 + 60 give the
+    same estimate, SE and number borrowed.
+- In the same simulation the selective S0(t*) is biased low (-0.016 to -0.041) although the external controls are
+  unbiased; this is the package's selection step, not changed.
 
 ## How to run the smoke test
 

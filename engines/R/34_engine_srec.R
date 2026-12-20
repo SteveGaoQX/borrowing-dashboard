@@ -192,11 +192,20 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     # this happens is counted and reported by srec_surv_boot().
     if (k_grid[1] < min(tm))
       stop(sprintf("srEC: the first time-grid point t*/n_grid = %.4g is before the earliest follow-up time in the data (%.4g); use a larger t* or a smaller n_grid", k_grid[1], min(tm)), call. = FALSE)
-    rt <- data.frame(Y = tm[cur], D = ev[cur], X[cur, , drop = FALSE], A = A[cur])
-    ec <- data.frame(Y = tm[!cur], D = ev[!cur], X[!cur, , drop = FALSE])
+    if (utils::packageVersion("SelectiveIntegrative") < "2.0.1")
+      stop("srEC survival needs SelectiveIntegrative 2.0.1, the Studio's snapshot (codebase/packages/SelectiveIntegrative_Gaochenyin: Cox risk with reference = 'zero', as its baseline hazard); 2.0 is installed: run renv::restore() in engines/", call. = FALSE)
+    # srEC_Surv multiplies its augmentation term by the gap between consecutive follow-up times, so its result depends on
+    # the time unit. The package's formula is kept (removing that factor gave a larger SD and selective bias in simulation,
+    # B10 README); the time is given to it in units of t* (t* = 1) and the RMST converted back, so the result is the same
+    # whatever unit the data use.
+    u <- hs$value
+    rt <- data.frame(Y = tm[cur] / u, D = ev[cur], X[cur, , drop = FALSE], A = A[cur])
+    ec <- data.frame(Y = tm[!cur] / u, D = ev[!cur], X[!cur, , drop = FALSE])
     xs <- colnames(X)
-    bb <- e$srec_surv_boot(rt, ec, k_grid = k_grid, X.pred.R = xs, X.pred.A = xs, X.pred.c = xs, X.pred.f = c("A", xs),
+    k_unit <- seq_len(ng) / ng; k_unit[ng] <- 1
+    bb <- e$srec_surv_boot(rt, ec, k_grid = k_unit, X.pred.R = xs, X.pred.A = xs, X.pred.c = xs, X.pred.f = c("A", xs),
                            B = B, level = level, seed = execution$seed)
+    bb$est <- bb$est * u; bb$se <- bb$se * u                # RMST back in the data's time unit
     point_w <- bb$point_warnings; boot_w <- bb$boot_warnings
     est <- unname(bb$est[["adapt"]]); se <- unname(bb$se[["adapt"]]); n_b <- bb$n_borrowed
     aipw <- c(est = unname(bb$est[["aipw"]]), se = unname(bb$se[["aipw"]]))
@@ -206,7 +215,7 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     if (bb$boot_ok < B) srec_warn <- sprintf("srEC bootstrap: %d of %d resamples failed and are left out of the SE (%s)", B - bb$boot_ok, B,
       if (length(bb$errors)) paste(sprintf("%s: %d", names(bb$errors), unlist(bb$errors)), collapse = "; ") else "the fit returned no estimate")
     q <- "rmst_difference"
-    effect_note <- sprintf("srEC_Surv selective estimator (aipcw_lasso): RMST difference at t* = %g, trapezoid rule on %d equal steps; %d of %d external controls borrowed directly", hs$value, ng, n_b, n_ext)
+    effect_note <- sprintf("srEC_Surv selective estimator (aipcw_lasso): RMST difference at t* = %g, trapezoid rule on %d equal steps, time given to the package in units of t*; %d of %d external controls borrowed directly", hs$value, ng, n_b, n_ext)
     engine_fn <- "srEC_Surv + bootstrap (codebase/methods/B10_srec/boot)"
   }
   if (!is.finite(est) || !is.finite(se) || se <= 0) stop("srEC returned no finite estimate or standard error", call. = FALSE)

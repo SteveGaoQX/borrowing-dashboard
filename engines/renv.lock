@@ -905,7 +905,7 @@
     },
     "SelectiveIntegrative": {
       "Package": "SelectiveIntegrative",
-      "Version": "2.0",
+      "Version": "2.0.1",
       "Source": "Local",
       "Title": "Selective Integrative Analyses for the Average Treatment Effect",
       "Authors@R": "c( person(\"Shu\", \"Yang\", , \"syang24@ncsu.edu\", role = c(\"aut\")), person(\"Chenyin\", \"Gao\", , \"cgao6@ncsu.edu\", role = c(\"aut\", \"cre\")) )",
