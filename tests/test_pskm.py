@@ -92,6 +92,18 @@ def test_compare_all_puts_every_method_at_PSKM_tau():
     plan = comparison_plan(_ds(), REG, DATASETS, overrides={"PSKM": {"tau": 12}})
     assert plan["estimand"]["t_star"] == 12.0                         # RMST and survival of every row at the same time point
     assert any(q.startswith("t* = 12: the time point you set for PSKM") for q in plan["review_questions"])
+    ds = _ds(); ds["endpoint"]["time_breaks"] = [0, 3, 6, 9, 12, 18, 24]      # tau within follow-up, beyond the last break
+    plan = comparison_plan(ds, REG, DATASETS, overrides={"PSKM": {"tau": 26}})
+    assert "PSKM" not in {c["method_id"] for c in plan["configurations"]} and plan["estimand"]["t_star"] is None
+    assert any(q.startswith("PSKM is available but not included: tau = 26 is beyond the last time break (24)") for q in plan["review_questions"])
+    from dynborrow.agent.tools import PlanningToolbox
+    assert PlanningToolbox(ds, REG, dataset_dir=DATASETS).validate_plan(plan)["problems"] == []
+
+
+def test_tau_hint_never_shows_a_value_above_the_follow_up():
+    for x in (27.6378, 123.45678, 0.000012345, 5.0, 99999.99):
+        assert float(S.floor_text(x)) <= x and float(S.floor_text(x)) > 0
+    assert S.floor_text(123.45678) == "123.456" and S.floor_text(27.6378) == "27.6378"
 
 
 def test_studio_lists_PSKM_with_an_empty_required_tau_field():
@@ -158,3 +170,27 @@ def test_verdict_uses_the_engine_test_of_the_same_rule():
     rows = [{"config_id": "pskm", "method_id": "PSKM", "status": "ok", "decision_probability": None}]
     v = S.verdicts(rows, [res], {"decision_rules": [report, decide]})[0]
     assert v["value"] == 0.689 and v["meets"] is False and v["sides"] == "two-sided"
+    same_name = {**res, "frequentist_decisions": [{**res["frequentist_decisions"][0], "name": "benefit", "quantity": "survival_control"},
+                                                  {**res["frequentist_decisions"][1], "name": "benefit"}]}
+    assert S.frequentist_p(same_name, {**decide, "name": "benefit"})[0] == 0.689      # a repeated name does not pick the wrong test
+
+
+def test_schema_tells_a_computed_test_from_an_untested_one():
+    import jsonschema
+    from dynborrow.schemas import load_schema
+    item = load_schema("result")
+    def tests_item(o):
+        if isinstance(o, dict):
+            if "tests" in o.get("properties", {}):
+                return o["properties"]["tests"]["items"]
+            for v in o.values():
+                r = tests_item(v)
+                if r: return r
+    sch = tests_item(item)
+    base = {"statistic": "logrank", "estimate": 0.0, "se": 0.0, "sides": "one-sided", "alpha": 0.025}
+    jsonschema.validate({**base, "rejects": False, "note": "not tested"}, sch)
+    jsonschema.validate({**base, "se": 1.0, "z": 2.5, "p_value": 0.006, "rejects": True}, sch)
+    for bad in ({**base, "se": 1.0, "rejects": True}, {**base, "rejects": True, "note": "not tested"},
+                {**base, "z": 0.0, "p_value": 0.5, "rejects": False, "note": "x"}):
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(bad, sch)

@@ -139,6 +139,9 @@ test_that("edge cases: tau before the first event, too few external controls, mi
   expect_match(run_configuration(pskm_env(A = 10), few)$error, "no stratum has at least 10 retained external controls")
   r0 <- run_configuration(pskm_env(A = 0), few)                               # A = 0 needs no overlap
   expect_equal(r0$status, "ok"); expect_equal(r0$borrowing$weight$value, 0)
+  st0 <- r0$borrowing$ps_diagnostics$strata                             # defined per-stratum diagnostics, all zero
+  expect_true(length(st0) > 0)
+  for (k in st0) { expect_equal(k$n_borrow, 0); expect_equal(k$lambda, 0); expect_true(is.finite(k$proportion)) }
   no_n <- pskm_modified(edit_dataset = function(ds) { ds$historical[[1]]$n <- NULL; ds })
   expect_match(run_configuration(pskm_env(), no_n)$error, "has no n")
   d <- data.frame(`_strata_` = factor(c(1, 1, 1, 1, 2, 2, 2)), `_grp_` = 1, `_arm_` = c(0, 0, 1, 1, 0, 1, 1), check.names = FALSE)

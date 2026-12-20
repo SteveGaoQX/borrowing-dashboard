@@ -604,7 +604,7 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
         except (KeyError, TypeError, ValueError):
             mf = None
         return (f"No default: the time point at which survival and RMST are compared, in {unit}, from your estimand"
-                + (f" (at most {math.floor(mf * 1e4) / 1e4:g}, the current trial's follow-up)." if mf else "."))   # rounded down: accepted
+                + (f" (at most {floor_text(mf)}, the current trial's follow-up)." if mf else "."))
     if (method_id, endpoint) in REQUIRED_VALUES and param == REQUIRED_VALUES[(method_id, endpoint)][0]:
         return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "
                 "units: the pooled mean of all historical patients, or your own number. Its SD is one patient's information.")
@@ -787,19 +787,17 @@ def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | 
 
 
 def engine_decision(result: dict, rule: dict | None) -> dict | None:
-    """The engine's own test of this decision rule: the same name, or (unnamed) the same quantity, direction and
-    threshold; a test that names neither a rule nor a quantity counts for any rule; with no rule, the first test that
-    has a p-value."""
+    """The engine's own test of this decision rule: the same quantity, direction and threshold, and the same name when
+    both have one (plans may repeat a name); a test that names neither a rule nor a quantity counts for any rule; with
+    no rule, the first test that has a p-value."""
     for d in result.get("frequentist_decisions") or []:
         if d.get("p_value") is None:
             continue
         if rule is None or (d.get("name") is None and d.get("quantity") is None):
             return d
-        if d.get("name") is not None and rule.get("name") is not None:
-            if d["name"] == rule["name"]:
-                return d
-        elif (d.get("quantity"), d.get("direction"), float(d.get("threshold", 0))) == \
-                (rule.get("quantity"), rule.get("direction"), float(rule.get("threshold", 0))):
+        same = (d.get("quantity"), d.get("direction"), float(d.get("threshold") or 0)) == \
+            (rule.get("quantity"), rule.get("direction"), float(rule.get("threshold") or 0))
+        if same and (d.get("name") is None or rule.get("name") is None or d["name"] == rule["name"]):
             return d
     return None
 
@@ -816,6 +814,15 @@ def two_sided(result: dict, rule: dict | None) -> dict | None:
 def p_words(v: dict) -> str:
     """'one-sided p 0.012' or 'two-sided p 0.040' for a frequentist verdict."""
     return f"{v.get('sides') or 'one-sided'} p {v['value']:.3f}"
+
+
+def floor_text(x: float, digits: int = 6) -> str:
+    """x written with `digits` significant digits, rounded down, so that the number shown is never above x."""
+    if x <= 0:
+        return f"{x:g}"
+    e = digits - 1 - math.floor(math.log10(x))
+    v = math.floor(x * 10 ** e) / 10 ** e
+    return f"{v:.{max(e, 0)}f}".rstrip("0").rstrip(".") if e > 0 else f"{v:.0f}"
 
 
 def frequentist_level(alpha: float | None, cut: float | None) -> float | None:

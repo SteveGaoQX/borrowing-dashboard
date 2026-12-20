@@ -141,12 +141,19 @@ engine_pskm_psrwe <- function(dataset, params, estimand, execution, rules = list
   pskm_check_strata(ps_obj$data, K)
   # psrwe measures the overlap only in strata with at least 10 retained external controls; with none, A has nowhere to go
   # (psrwe divides by a zero sum of overlaps)
-  if (A > 0 && all(summary(ps_obj)$Summary$Distance[seq_len(K)] == 0))
-    stop("PSKM: no stratum has at least 10 retained external controls, the minimum psrwe needs to measure the overlap, so the external controls cannot be borrowed. Use fewer strata, or total_borrow = 0", call. = FALSE)
+  sm <- summary(ps_obj)$Summary[seq_len(K), ]
+  if (A > 0 && all(sm$Distance == 0)) {
+    if (all(sm$N_RWD < 10))
+      stop("PSKM: no stratum has at least 10 retained external controls, the minimum psrwe needs to measure the overlap, so the external controls cannot be borrowed. Use fewer strata, or total_borrow = 0", call. = FALSE)
+    stop("PSKM: the measured overlap of current and external controls is 0 in every stratum, so the external controls cannot be borrowed (their propensity scores do not overlap the current trial's). Use total_borrow = 0", call. = FALSE)
+  }
   bor <- if (A > 0) psrwe::psrwe_borrow(ps_obj, total_borrow = A, method = "distance") else
     suppressWarnings(psrwe::psrwe_borrow(ps_obj, total_borrow = 0, method = "distance"))
   tb <- bor$Borrow
-  if (A == 0) tb$N_Borrow <- 0                                       # nothing borrowed, whatever the overlaps
+  if (A == 0) {                                                      # nothing borrowed, whatever the overlaps
+    tb$N_Borrow <- 0; tb$Alpha <- 0
+    if (any(!is.finite(tb$Proportion))) tb$Proportion <- 0           # psrwe's 0 / 0 when no overlap was measured
+  }
   if (any(!is.finite(tb$N_Borrow))) stop("PSKM: psrwe returned undefined borrowed amounts (no measurable overlap)", call. = FALSE)
   e <- pskm_estimates(bor$data, tb$N_Borrow, tau)
   z_ci <- stats::qnorm(1 - (1 - level) / 2)

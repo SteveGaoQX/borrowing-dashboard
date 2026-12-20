@@ -388,6 +388,14 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             questions = [q for q in questions if not q.startswith(c["method_id"] + ":")]
     # PSKM's tau is the time point of the estimand: the other survival methods report RMST and survival at the same t*
     # (after the gates' check, so a tau they refuse never becomes the plan's t*)
+    if endpoint == "survival":
+        last = float(dataset["endpoint"]["time_breaks"][-1])
+        for c in [c for c in plan["configurations"] if c["method_id"] == "PSKM" and (c["params"].get("tau") or 0) > last]:
+            plan["configurations"].remove(c)
+            skipped.append({"method_id": "PSKM", "reason": f"tau = {c['params']['tau']:g} is beyond the last time break "
+                            f"({last:g}), the furthest time point the other survival methods estimate; set tau at most {last:g} "
+                            f"to compare them at the same time point"})
+            questions = [q for q in questions if not q.startswith("PSKM:")]
     taus = {c["params"].get("tau") for c in plan["configurations"] if c["method_id"] == "PSKM" and c["params"].get("tau") is not None}
     if endpoint == "survival" and len(taus) == 1 and plan["estimand"].get("t_star") is None:
         plan["estimand"]["t_star"] = float(next(iter(taus)))
