@@ -134,3 +134,8 @@ test_that("continuous strata with constant outcomes are refused; diagnostics are
   expect_true(all(is.finite(a$borrowing$conflict_diagnostics$max_rhat)))
   expect_gt(a$borrowing$conflict_diagnostics$min_n_eff, 1000)
 })
+
+test_that("the outcome (or another record column) as a covariate is refused before the PS is fitted", {
+  bad <- pp_modified("imbalanced", edit_dataset = function(ds) { ds$participant_level$columns$covariates <- list("x1", "outcome"); ds })
+  expect_error(pp_run(bad, 40), "covariate outcome is also a record column")
+})

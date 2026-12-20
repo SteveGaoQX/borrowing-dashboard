@@ -14,6 +14,12 @@ engine_ps_pp_psrwe <- function(dataset, params, estimand, execution, rules = lis
   if (length(iss)) stop(paste(iss, collapse = "; "), call. = FALSE)
   if (!length(unlist(dataset$participant_level$columns$covariates)))
     stop("PS power prior needs at least one covariate in the participant-level records (participant_level.columns.covariates): the propensity score is fitted on them", call. = FALSE)
+  cols <- dataset$participant_level$columns
+  mapped <- unlist(cols[intersect(c("id", "source", "arm", "study", "outcome"), names(cols))])
+  clash <- intersect(unlist(cols$covariates), mapped)
+  if (length(clash))
+    stop(sprintf("PS power prior: covariate %s is also a record column (outcome, arm, source, study or id); the propensity score must not be fitted on the outcome or the design columns",
+                 paste(clash, collapse = ", ")), call. = FALSE)
   af <- pl_analysis_frame(dataset, df)
   A <- params$total_borrow
   if (is.null(A)) stop("PS power prior requires params$total_borrow (number of external controls' worth of information)", call. = FALSE)

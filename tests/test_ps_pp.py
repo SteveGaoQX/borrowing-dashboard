@@ -99,3 +99,26 @@ def test_changed_A_label_names_the_analyst_value():
     plan = comparison_plan(ds, REG, DATASETS, overrides={"PS_PP": {"total_borrow": 25}})
     c = next(c for c in plan["configurations"] if c["method_id"] == "PS_PP")
     assert "total_borrow = 25" in c["label"] and "80%" not in c.get("rationale", "")
+
+
+def test_prefilled_values_passed_back_stay_examples():
+    """Studio sends every prefilled field back as an override; an unchanged value keeps its example label and question."""
+    from dynborrow.app import studio_support as S
+    ds = _ds()
+    base = comparison_plan(ds, REG, DATASETS)
+    vals, _ = S.initial_values(base, ds)
+    plan = comparison_plan(ds, REG, DATASETS, overrides={m: dict(v) for m, v in vals.items() if all(x is not None for x in v.values())})
+    for mid in ("PS_PP", "PSCL", "PS_SAM"):
+        c = next(c for c in plan["configurations"] if c["method_id"] == mid)
+        assert "set by the analyst" not in c["label"] and "set by the analyst" not in c.get("rationale", ""), (mid, c["label"])
+        assert any(q.startswith(f"{mid}: ") and "platform example value" in q for q in plan["review_questions"]), mid
+
+
+def test_compatibility_refuses_outcome_as_covariate_and_too_few_externals():
+    ds = _ds()
+    bad = json.loads(json.dumps(ds)); bad["participant_level"]["columns"]["covariates"] = ["x1", "outcome"]
+    row = next(r for r in REG.compatibility(bad) if r["method_id"] == "PS_PP")
+    assert not row["compatible"] and any("record column" in x for x in row["reasons"])
+    few = json.loads(json.dumps(ds)); few["historical"][0]["n"] = 8
+    row = next(r for r in REG.compatibility(few) if r["method_id"] == "PS_PP")
+    assert not row["compatible"] and any("at least 10 external controls" in x for x in row["reasons"])

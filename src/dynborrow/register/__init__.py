@@ -13,6 +13,31 @@ from jsonschema import Draft202012Validator
 REGISTER_PATH = Path(__file__).resolve().parent / "methods.yaml"
 
 
+PS_PP_MIN_EXTERNAL_PER_STRATUM = 10   # psrwe's distance allocation gives a smaller stratum a share of 0, which its sampler rejects
+
+
+def ps_pp_data_issues(dataset: dict) -> list[str]:
+    """What the PS power prior (PS_PP) needs beyond the endpoint; the same rules as engine_ps_pp_psrwe() in
+    engines/R/35_engine_ps_pp.R. Checked by the register's compatibility, so Studio and compare-all never offer it on
+    data it cannot run on."""
+    pl = dataset.get("participant_level") or {}
+    cols = pl.get("columns") or {}
+    covs = list(cols.get("covariates") or [])
+    out: list[str] = []
+    if not covs:
+        out.append("PS power prior needs at least one covariate in the participant-level records (the propensity score is fitted on them)")
+    mapped = {cols.get(k) for k in ("id", "source", "arm", "study", "outcome")} - {None}
+    clash = [c for c in covs if c in mapped]
+    if clash:
+        out.append("PS power prior: covariate " + ", ".join(clash) + " is also a record column (outcome, arm, source, study or id); "
+                   "the propensity score must not be fitted on the outcome or the design columns")
+    n_ext = sum(int(h.get("n") or 0) for h in dataset.get("historical") or [])
+    if n_ext < PS_PP_MIN_EXTERNAL_PER_STRATUM:
+        out.append(f"PS power prior needs at least {PS_PP_MIN_EXTERNAL_PER_STRATUM} external controls (every propensity-score "
+                   f"stratum needs {PS_PP_MIN_EXTERNAL_PER_STRATUM} for psrwe's sampler to start); the dataset has {n_ext}")
+    return out
+
+
 def srec_data_issues(dataset: dict) -> list[str]:
     """What srEC (SREC) needs from a dataset beyond the endpoint; the same rules as srec_records() in
     engines/R/34_engine_srec.R. Checked by the register's compatibility, the example plans and the run gate."""
@@ -212,6 +237,8 @@ class MethodRegister:
                 reasons += pskm_data_issues(dataset)
             if m.method_id == "SREC" and has_pl and endpoint in m.endpoints:
                 reasons += srec_data_issues(dataset)
+            if m.method_id == "PS_PP" and has_pl and endpoint in m.endpoints:
+                reasons += ps_pp_data_issues(dataset)
             need_k = _min_required(m.data_requirements.get("time_intervals"))
             n_k = len(dataset["endpoint"].get("time_breaks") or []) - 1
             if endpoint == "survival" and n_k < need_k:

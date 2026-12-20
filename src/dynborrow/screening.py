@@ -347,9 +347,10 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             continue
         plan["configurations"].append({"config_id": mid.lower(), "method_id": mid, "role": "comparator", "params": dict(params),
                                        "label": meta["label"], "rationale": meta["rationale"]})
-        if mid in ("PSKM", "PS_PP") and "total_borrow" not in overrides.get(mid, {}):
-            example_params[mid] = example_values(mid, dataset)
-        if mid == "PSKM" and "total_borrow" not in overrides.get(mid, {}):   # PS_PP's question comes from ANALYST_CHOICES
+        # the platform's example values, kept apart from the overrides: a prefilled value passed back unchanged (Studio
+        # sends every field) is still the example, not the analyst's
+        example_params[mid] = {**example_params.get(mid, {}), **example_values(mid, dataset)}
+        if mid == "PSKM" and params.get("total_borrow") == example_params[mid].get("total_borrow"):   # PS_PP: ANALYST_CHOICES
             prefill_questions.append(f"PSKM: number of external patients' worth of information to borrow is set to "
                                      f"{params['total_borrow']} (platform example: 80% of the current control arm, at most "
                                      f"the number of external controls); change it if the protocol says otherwise.")
@@ -357,19 +358,21 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
                               if c["method_id"] in available and (c["method_id"] in ANCHORS or c["method_id"] not in exclude)]
     questions = []
     for c in plan["configurations"]:
+        changed: dict = {}
         if c["method_id"] in overrides:
             c["params"] = {**c["params"], **overrides[c["method_id"]]}
-            c["rationale"] = c.get("rationale", "") + " Parameters " + ", ".join(sorted(overrides[c["method_id"]])) + " set by the analyst."
             # The example plan's label and configuration id name its own values ("Power prior a0 = 0.5", pp_a0_0.5), and an
             # added method's label says "register defaults". Once the analyst changes a parameter, both are rewritten from
-            # the parameters that will run, so the table never attributes a result to values that were not executed.
+            # the parameters that will run, so the table never attributes a result to values that were not executed. A
+            # value equal to the platform's example (Studio passes its prefilled fields back) stays labelled as the example.
             changed = {k: v for k, v in overrides[c["method_id"]].items()
                        if k not in example_params.get(c["method_id"], {}) or example_params[c["method_id"]][k] != v}
             if changed:
+                c["rationale"] = c.get("rationale", "") + " Parameters " + ", ".join(sorted(changed)) + " set by the analyst."
                 c["config_id"] = c["method_id"].lower()
                 c["label"] = (f"{register.get(c['method_id']).name} ("
                               + ", ".join(f"{k} = {_show(v)}" for k, v in sorted(changed.items())) + "; set by the analyst)")
-        if c["method_id"] in ANALYST_CHOICES and ANALYST_CHOICES[c["method_id"]][0] not in overrides.get(c["method_id"], {}):
+        if c["method_id"] in ANALYST_CHOICES and ANALYST_CHOICES[c["method_id"]][0] not in changed:
             key, what = ANALYST_CHOICES[c["method_id"]]
             if key in c["params"]:
                 value = c["params"][key]
