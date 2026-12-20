@@ -52,6 +52,9 @@ PATE 0.924 [0.640, 1.203]; P(exchangeable) 1.00 for the good source and ~0 for t
   bit-identical with a test row added (runs/5).
 - The Bayesian linear model's prior on σ² is an inverse gamma with mean s² and SD √2 s⁴ (`R/bayes_lm.R`), not the
   manual's IG(0.1, 0.1); it depends on the units of y (runs/1 reproduces the code's version exactly).
+  The paper uses a = 2.5, b = 1.5 s² (SD √2 s², free of the units of y); the two agree only at s² = 1 (at s² = 0.25 the
+  prior SD is 0.09 against the paper's 0.35, at s² = 4 it is 22.6 against 5.7). The platform keeps the package's code
+  and does not wrap this line (Steve, 2026-12-20); a BLM analysis should state this difference.
 - The BART marginal likelihoods are Monte Carlo averages over `nprior` prior ensembles; for a source between clear
   borrowing and none, P(exchangeable) varies between seeds by an SD of 0.18 at the default nprior = 100 (runs/3).
 

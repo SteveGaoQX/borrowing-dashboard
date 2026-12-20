@@ -2,7 +2,7 @@
 
 Result: reproduced, 176 of 176 points read from Figure 1 agree. A point agrees when |ours − paper| ≤ 3 √(2 MCSE² +
 reading error²), with reading error 0.02 for weights and 0.03 for bias and root MSE. The largest difference is 0.056
-(root MSE, Scenario 3, limit 0.13).
+(root MSE, Scenario 3, BLM, δ = 1; the limit at that point is 0.120).
 
 Figure 1 of arXiv 2003.09680 (page 8): for scenarios 1–3 and δ = −2.5 … 2.5, the posterior weight for borrowing, the
 bias and the root MSE of the PATE for BLM_NB, BART, BART_r, BLM and BLM_r, 1,000 replicates per point. The paper only
