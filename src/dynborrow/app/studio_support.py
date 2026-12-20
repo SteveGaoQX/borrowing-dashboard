@@ -817,6 +817,20 @@ def two_sided(result: dict, rule: dict | None) -> dict | None:
     return {"favourable": (z > 0) if d.get("direction") == "greater" else (z < 0)}
 
 
+def survival_tests_line(result: dict) -> str | None:
+    """PSKM's three tests at tau in one line (RMST difference first), or None for a result without them."""
+    surv = result.get("survival") or {}
+    tests = surv.get("tests") or []
+    if not tests:
+        return None
+    names = {"rmst_difference": "RMST difference", "survival_difference": "survival difference", "logrank": "log-rank O − E"}
+    parts = []
+    for t in tests:
+        head = f"{names.get(t['statistic'], t['statistic'])} {t['estimate']:+.3g} (SE {t['se']:.3g}"
+        parts.append(head + (f", {t['sides']} p {t['p_value']:.3f})" if t.get("p_value") is not None else ", not tested: SE 0)"))
+    return f"At τ = {surv.get('t_star'):g}, jackknife SE: " + "; ".join(parts) + ". Log-rank: negative = fewer treated events than expected."
+
+
 def p_words(v: dict) -> str:
     """'one-sided p 0.012' or 'two-sided p 0.040' for a frequentist verdict."""
     return f"{v.get('sides') or 'one-sided'} p {v['value']:.3f}"

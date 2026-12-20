@@ -1116,7 +1116,7 @@ def server(input, output, session):
                                 "rule": " (set by rule: the event is adverse; turn it round on the data card if it is wrong)",
                                 "analyst": " (chosen by you)"}.get((dir_src() or {}).get("by"), "")),
                  ("Effect", QUANTITY_LABELS.get(eq, eq or "")
-                  + (f" at t* = {t_star_of(d, plan.get('estimand')):g} {ep.get('time_unit') or 'time units'}, the same for every method"
+                  + (f"; t* = {t_star_of(d, plan.get('estimand')):g} {ep.get('time_unit') or 'time units'}, the same for every method"
                      + (" (PSKM's tau)" if any(c["method_id"] == "PSKM" for c in plan["configurations"]) else "")
                      if ep["type"] == "survival" else "")),
                  ("Covariates", ({"adjust": "adjusted methods only", "ignore": "unadjusted methods only", "both": "adjusted and unadjusted methods"}.get(mode(), "")
@@ -2156,6 +2156,9 @@ def server(input, output, session):
                  ("Engine", engine),
                  ("Prior", S.external_words(b.get("prior_description")) or "—"),
                  ("Weight", S.external_words(". ".join(x.rstrip(".") for x in (S.weight_words(b.get("weight")), (b.get("weight") or {}).get("note")) if x)) or "—")]
+        tests = S.survival_tests_line(result)
+        if tests:
+            facts.append(("Tests", tests))
         notes = (RUN.get("checks") or {}).get("row_notes", {}).get(c["config_id"], [])
         return ui.div(
             ui.tags.table(*[ui.tags.tr(ui.tags.td(k, class_="k"), ui.tags.td(v)) for k, v in facts], class_="spec"),

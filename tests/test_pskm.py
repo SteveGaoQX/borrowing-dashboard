@@ -174,6 +174,9 @@ def test_round_trip_and_verdict(sides, tmp_path):
     assert v["kind"] == "p_value" and v["meets"] == (z > 1.959963984540054)     # same threshold for benefit either way
     assert v["sides"] == want[0] and v["level"] == pytest.approx(want[1])
     assert S.p_words(v).startswith(want[0] + " p ")
+    line = S.survival_tests_line(r)
+    assert line.startswith("At τ = 12, jackknife SE: RMST difference") and "survival difference" in line and "log-rank O − E" in line
+    assert S.survival_tests_line(by["no_borrow"]) is None
 
 
 def test_verdict_uses_the_engine_test_of_the_same_rule():
