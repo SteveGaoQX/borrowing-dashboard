@@ -333,13 +333,14 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             ov_items.append(f"{name}: overlap within the engine's limits.")
     # these two checks read propensity-score diagnostics only. Methods are sorted by their adjustment label, not by
     # whether diagnostics came back: the PS family ("PS-..." labels) is checked (a PS result without diagnostics is not
-    # a pass, as above); a regression-adjusted method (ADJ_REG, COMMENSURATE that fitted covariates) is named as not
+    # a pass, as above); a regression-adjusted method (ADJ_REG, SREC, COMMENSURATE that fitted covariates) is named as not
     # covered, unless its result does carry PS diagnostics (ADJ_REG with PS weighting), which the checks above read.
     label = lambda r: S.adjustment_label(r["method_id"], r.get("uses_covariates"))
     no_result = [r for r in base if r.get("uses_covariates") and label(r).startswith("PS-")
                  and (res.get(r["config_id"]) or {}).get("status") != "ok"]
     gone = ", ".join(S.short_name(r["method_id"], register) for r in no_result)
-    regression = [r for r in base if label(r) == "regression-adjusted" and (res.get(r["config_id"]) or {}).get("status") == "ok"
+    # startswith: SREC's label is "regression-adjusted (AIPW)"
+    regression = [r for r in base if label(r).startswith("regression-adjusted") and (res.get(r["config_id"]) or {}).get("status") == "ok"
                   and not ((res.get(r["config_id"]) or {}).get("borrowing") or {}).get("ps_diagnostics")]
     reg_note = (f" Regression adjustment ({', '.join(S.short_name(r['method_id'], register) for r in regression)}) is not "
                 "covered by the balance and overlap checks.") if regression else ""

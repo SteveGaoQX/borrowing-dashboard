@@ -11,6 +11,7 @@ from dynborrow.app import views
 from dynborrow.engine.runner import ExecutionRefused, gate_plan
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister, srec_data_issues
+from dynborrow.survival import arm_summary
 
 R = MethodRegister()
 DATASETS = EXAMPLES_DIR / "datasets"
@@ -72,6 +73,39 @@ def test_run_gate_refuses_what_the_engine_cannot_run():
         gate_plan(plan, ds, R, dataset_dir=DATASETS)
 
 
+def test_run_gate_keeps_t_star_within_the_current_trials_follow_up(tmp_path):
+    """As PSKM's tau: t* at most the earlier of the last time break and the shorter arm's follow-up."""
+    import csv
+    import random
+    ds = _surv_with_covariates()
+    rows = list(csv.DictReader(open(DATASETS / ds["participant_level"]["path"], newline="")))
+    rnd = random.Random(1)
+    for r in rows:
+        r["x1"], r["x2"] = f"{rnd.gauss(0, 1):.4f}", str(rnd.randint(0, 1))
+
+    def write(rows, name):
+        with open(tmp_path / name, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+        d = copy.deepcopy(ds); d["participant_level"]["path"] = name
+        for arm in ("treatment", "control"):                          # the aggregate view agrees with the records
+            mine = [r for r in rows if r["source"] == "current" and r["arm"] == arm]
+            d["current"][arm] = arm_summary([float(r["time"]) for r in mine], [int(r["event"]) for r in mine],
+                                            d["endpoint"]["time_breaks"])
+        return d
+
+    d = write(rows, "surv.csv")
+    plan = example_plan(d, status="confirmed", dataset_dir=tmp_path)
+    assert "SREC" in [c["method_id"] for c in plan["configurations"]]
+    plan["estimand"]["t_star"] = 18
+    gate_plan(plan, d, R, dataset_dir=tmp_path)                        # within both arms' follow-up (about 22)
+    short = [dict(r, time=str(min(float(r["time"]), 15.0)), event="0" if float(r["time"]) > 15 else r["event"])
+             if r["source"] == "current" and r["arm"] == "treatment" else r for r in rows]   # treated followed to 15
+    d = write(short, "short.csv")
+    plan = example_plan(d, status="confirmed", dataset_dir=tmp_path); plan["estimand"]["t_star"] = 18
+    with pytest.raises(ExecutionRefused, match=r"srEC: t\* = 18 is beyond 15, the earlier of the last time break"):
+        gate_plan(plan, d, R, dataset_dir=tmp_path)
+
+
 def test_parameters_by_endpoint():
     assert R.validate_params("SREC", {}, "continuous") == {"se_method": "eq4", "n_boot": 100}
     assert R.validate_params("SREC", {}, "survival") == {"n_boot": 50, "n_grid": 10}
@@ -102,3 +136,13 @@ def test_csv_keeps_each_rows_interval_type_and_leaves_a_missing_control_blank():
     assert tab.loc["no_borrow", cred] == "[19, 21]" and tab.loc["pscl", wald] == "[19, 21]"
     assert tab[cred].isna()["pscl"] and tab[wald].isna()["no_borrow"]          # not relabelled with another row's type
     assert tab.loc["srec", "mean_control point"] == "—" and tab.loc["srec", [cred, wald]].isna().all()
+
+
+def test_balance_and_overlap_checks_name_srec_as_regression_adjustment():
+    """SREC's label is 'regression-adjusted (AIPW)': the balance/overlap checks name it as not covered, as ADJ_REG."""
+    from dynborrow.app import studio_results as SR
+    row = {"config_id": "srec", "method_id": "SREC", "label": "srEC", "uses_covariates": True, "status": "ok"}
+    res = {"config_id": "srec", "method_id": "SREC", "status": "ok", "estimates": {}, "borrowing": {}}
+    st = {c["key"]: c for c in SR.run_checks(None, None, [row], [res], R)["checks"]}
+    for key in ("balance", "overlap"):
+        assert "Regression adjustment (srEC) is not covered by the balance and overlap checks." in st[key]["line"], st[key]["line"]

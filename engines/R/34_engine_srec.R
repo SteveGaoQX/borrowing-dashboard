@@ -90,6 +90,25 @@ srec_records <- function(dataset) {
   list(df = df, labels = labels, time = tm, event = ev)
 }
 
+# Run expr and keep its warnings (glm separation, non-convergence, rank deficiency, ...) instead of printing them.
+srec_capture <- function(expr) {
+  w <- character()
+  v <- withCallingHandlers(expr, warning = function(cnd) { w <<- c(w, conditionMessage(cnd)); invokeRestart("muffleWarning") })
+  list(value = v, warnings = w)
+}
+# The warnings of the point fit, one line each; the bootstrap's summed up by kind (numbers in a message do not make a new
+# kind) in one line.
+srec_warning_lines <- function(point, boot) {
+  out <- if (length(point)) sprintf("srEC point fit: %s", unique(point)) else character()
+  if (length(boot)) {
+    kind <- gsub("[-+]?[0-9]*\\.?[0-9]+([eE][-+]?[0-9]+)?", "#", boot)
+    n <- sort(table(kind), decreasing = TRUE)
+    out <- c(out, sprintf("srEC bootstrap: warnings in the resamples, by kind: %s",
+                          paste(sprintf("%s (%d)", names(n), as.integer(n)), collapse = "; ")))
+  }
+  out
+}
+
 engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
   if (!(is_continuous(dataset) || is_survival(dataset)))
     stop("srEC has no binary version (neither the papers nor the package); use it on a continuous or survival endpoint", call. = FALSE)
@@ -118,7 +137,8 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     rt <- list(X = cbind(1, X[cur, , drop = FALSE]), A = A[cur], Y = Y[cur])
     ec <- list(X = cbind(1, X[!cur, , drop = FALSE]), Y = Y[!cur])
     ec_l <- list(list(X = ec$X, A = 0, Y = ec$Y))
-    fit <- suppressWarnings(e$srec_eq4_finish(e$srec_fun(data_rt = rt, data_ec = ec_l, method = "glm")))
+    pf <- srec_capture(e$srec_eq4_finish(e$srec_fun(data_rt = rt, data_ec = ec_l, method = "glm")))
+    fit <- pf$value; point_w <- pf$warnings; boot_w <- character()
     one <- function(v) { v <- unname(as.numeric(unlist(v))); if (length(v) && is.finite(v[1])) v[1] else NA_real_ }
     est <- one(fit$est$ACW.final); n_b <- fit$n_borrowed
     aipw <- c(est = one(fit$est$AIPW), se = one(fit$sd$AIPW))
@@ -126,7 +146,8 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     if (!is.finite(acw[["est"]])) {
       # none kept: the selective fit returns no ACW; srEC(selective = FALSE) computes the same full-borrowing ACW before any
       # selection (as srec_bc_fit() does)
-      full <- suppressWarnings(e$srec_fun(data_rt = rt, data_ec = ec_l, method = "glm", selective = FALSE))
+      ff <- srec_capture(e$srec_fun(data_rt = rt, data_ec = ec_l, method = "glm", selective = FALSE))
+      full <- ff$value; point_w <- c(point_w, ff$warnings)
       acw <- c(est = one(full$est$ACW), se = one(full$sd$ACW))
     }
     if (identical(se_m, "eq4")) {
@@ -136,11 +157,15 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
       boot_note <- NULL
     } else {
       set.seed(execution$seed)
-      bb <- suppressWarnings(e$srec_bc_boot(rt, ec, B = B, seed = execution$seed, method = "glm", srec_fun = e$srec_fun))
+      bf <- srec_capture(e$srec_bc_boot(rt, ec, B = B, seed = execution$seed, method = "glm", srec_fun = e$srec_fun))
+      bb <- bf$value; boot_w <- bf$warnings
       if (abs(bb$est[["ACW.final"]] - est) > 1e-8 * max(1, abs(est))) stop("srEC bootstrap: point fit differs from the main fit", call. = FALSE)
       se <- unname(bb$se[["ACW.final"]])
-      se_desc <- sprintf("bootstrap SD of the selective estimate, %d of %d resamples fitted (treated, trial controls and external controls resampled separately; selection redone in each)", bb$B_ok, B)
-      boot_note <- list(n_boot = B, n_ok = bb$B_ok, errors = bb$errors)
+      n_ok <- as.integer(bb$B_by_estimator[["ACW.final"]])   # resamples with a finite selective estimate: those enter the SE
+      se_desc <- sprintf("bootstrap SD of the selective estimate, %d of %d resamples with an estimate (treated, trial controls and external controls resampled separately; selection redone in each)", n_ok, B)
+      boot_note <- list(n_boot = B, n_ok = n_ok, errors = bb$errors)
+      if (n_ok < B) srec_warn <- sprintf("srEC bootstrap: %d of %d resamples gave no selective estimate and are left out of the SE (%s)", B - n_ok, B,
+        if (length(bb$errors)) paste(unique(bb$errors), collapse = "; ") else "the fit returned no finite ACW.final")
     }
     q <- "mean_difference"
     effect_note <- sprintf("srEC selective estimator (ACW.final): %d of %d external controls kept by the adaptive lasso", n_b, n_ext)
@@ -152,7 +177,12 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     B <- as.integer(params$n_boot %||% 50)
     if (B < 2) stop("srEC n_boot must be at least 2", call. = FALSE)
     k_grid <- hs$value * seq_len(ng) / ng
+    k_grid[ng] <- hs$value                                  # exactly t* (t* * ng / ng can differ in the last digit)
     tm <- recs$time; ev <- recs$event
+    # t* within the current trial's follow-up, as PSKM: the shorter of the two arms' longest follow-up in the records
+    mf <- min(max(tm[cur & A == 1]), max(tm[cur & A == 0]))
+    if (hs$value > mf)
+      stop(sprintf("srEC: t* = %g is beyond the follow-up of the current trial (the shorter of the two arms' longest follow-up is %.4g): the survival curves are not estimated there", hs$value, mf), call. = FALSE)
     # srEC_Surv looks up the baseline cumulative hazard with findInterval(k_grid, times); a grid point before the earliest
     # follow-up time gives index 0 and the fit fails (subscript out of bounds). Refused here; a bootstrap resample where
     # this happens is counted and reported by srec_surv_boot().
@@ -163,6 +193,7 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     xs <- colnames(X)
     bb <- e$srec_surv_boot(rt, ec, k_grid = k_grid, X.pred.R = xs, X.pred.A = xs, X.pred.c = xs, X.pred.f = c("A", xs),
                            B = B, level = level, seed = execution$seed)
+    point_w <- bb$point_warnings; boot_w <- bb$boot_warnings
     est <- unname(bb$est[["adapt"]]); se <- unname(bb$se[["adapt"]]); n_b <- bb$n_borrowed
     aipw <- c(est = unname(bb$est[["aipw"]]), se = unname(bb$se[["aipw"]]))
     acw <- c(est = unname(bb$est[["acw"]]), se = unname(bb$se[["acw"]]))
@@ -178,7 +209,7 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
   estimates <- stats::setNames(list(list(estimate = est, se = se, se_method = se_desc,
     interval = list(type = "wald_confidence", level = level, lower = est - z * se, upper = est + z * se),
     basis = "estimating_equation", note = effect_note)), q)
-  warns <- srec_warn
+  warns <- c(srec_warn, srec_warning_lines(point_w, boot_w))
   fdec <- list()
   for (r in rules) {
     if (!identical(r$quantity, q)) { warns <- c(warns, sprintf("srEC reports only %s: decision rule '%s' on %s not evaluated", q, r$name, r$quantity)); next }

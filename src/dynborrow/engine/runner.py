@@ -99,6 +99,13 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
         if m.method_id == "SREC":
             from ..register import srec_data_issues
             issues = srec_data_issues(dataset)
+            if endpoint == "survival" and not issues:
+                # t* within the current trial's follow-up and the last time break, as PSKM's tau (pskm_tau_limit)
+                from ..survival import pskm_tau_limit, t_star_of
+                ts, lim = t_star_of(dataset, plan.get("estimand")), pskm_tau_limit(dataset)
+                if lim is not None and ts > lim:
+                    issues = [f"srEC: t* = {ts:g} is beyond {lim:g}, the earlier of the last time break and the current "
+                              "trial's follow-up (the shorter of the two arms' longest follow-up)"]
             if issues:
                 raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
         full = register.validate_params(m.method_id, c.get("params"), endpoint)

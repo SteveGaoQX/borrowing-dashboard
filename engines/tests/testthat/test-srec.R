@@ -89,7 +89,7 @@ test_that("continuous SREC with no external control kept reports the trial-only 
 
 # simulated survival records (150 trial + 150 external, 30 % of the external controls with a doubled hazard) as a dataset
 # whose one external study is participant-level; `shift` moves every time later, `early` puts one trial control at 0.01
-srec_surv_fixture <- function(shift = 0, early = FALSE, covariates = list("x1", "x2")) {
+srec_surv_fixture <- function(shift = 0, early = FALSE, covariates = list("x1", "x2"), at = NULL, cap_treated = NULL) {
   set.seed(20261220)
   n_rt <- 150; n_ec <- 150
   x1 <- rnorm(n_rt + n_ec, c(rep(0, n_rt), rep(0.3, n_ec))); x2 <- rbinom(n_rt + n_ec, 1, 0.5)
@@ -98,6 +98,8 @@ srec_surv_fixture <- function(shift = 0, early = FALSE, covariates = list("x1", 
   t_ev <- rexp(n_rt + n_ec, 0.2 * exp(0.3 * x1 + 0.2 * x2 - 0.5 * A + log(2) * bad)); cens <- runif(n_rt + n_ec, 4, 8)
   tm <- pmin(t_ev, cens) + shift; ev <- as.integer(t_ev <= cens)
   if (early) { i <- which(cur & A == 0)[1]; tm[i] <- 0.01; ev[i] <- 1L }
+  if (!is.null(at)) { i <- c(which(cur & A == 0)[2], which(cur & A == 1)[2]); tm[i] <- at; ev[i] <- 1L }   # tied deaths at `at`
+  if (!is.null(cap_treated)) { i <- cur & A == 1 & tm > cap_treated; tm[i] <- cap_treated; ev[i] <- 0L }      # shorter follow-up
   df <- data.frame(id = seq_along(tm), source = ifelse(cur, "current", "historical"), arm = ifelse(A == 1, "treatment", "control"),
                    time = tm, event = ev, x1 = x1, x2 = x2)
   dir <- tempfile("srecsurv"); dir.create(dir); utils::write.csv(df, file.path(dir, "p.csv"), row.names = FALSE)
@@ -126,7 +128,7 @@ test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
   expect_equal(res$borrowing$weight$value, ref$n_borrowed)
   expect_equal(res$survival$t_star, 4)
   expect_false(res$survival$log_hr$computed)
-  expect_match(res$warnings, "decision rule 'hr' on log_hr not evaluated")
+  expect_match(res$warnings, "decision rule 'hr' on log_hr not evaluated", all = FALSE)
 })
 
 test_that("survival SREC refuses one covariate, a design column as covariate and external interval summaries", {
@@ -163,4 +165,30 @@ test_that("survival SREC: a first grid point before the earliest follow-up is re
   expect_equal(bt$n_ok + n_early, 6)
   expect_match(res$warnings, sprintf("srEC bootstrap: %d of 6 resamples failed", n_early), fixed = TRUE, all = FALSE)
   expect_true(is.finite(res$estimates$rmst_difference$se))
+})
+
+test_that("survival SREC: the last grid point is exactly t* (tied deaths there count); t* beyond follow-up is refused", {
+  skip_if_not(srec_ready(), "SelectiveIntegrative 2.0 / caret / glmnet / nleqslv / survival not installed")
+  ex <- list(seed = 5, credible_level = 0.95)
+  ts <- 1.35; ng <- 3L
+  expect_false((ts * seq_len(ng) / ng)[ng] == ts)          # the multiply-then-divide grid misses t* in the last digit
+  f <- srec_surv_fixture(at = ts)                          # a trial control and a treated patient die exactly at t*
+  res <- engine_srec(f$ds, list(n_boot = 2, n_grid = ng), list(t_star = ts), ex)
+  e <- srec_load(); kg <- ts * seq_len(ng) / ng; kg[ng] <- ts
+  ref <- e$srec_surv_boot(f$rt, f$ec, k_grid = kg, X.pred.R = c("X1", "X2"), X.pred.A = c("X1", "X2"), X.pred.c = c("X1", "X2"),
+                          X.pred.f = c("A", "X1", "X2"), B = 2, level = 0.95, seed = 5)
+  expect_equal(res$estimates$rmst_difference$estimate, unname(ref$est[["adapt"]]), tolerance = 1e-12)
+  # the treated arm followed only to 3: t* = 4 is beyond the shorter arm's follow-up
+  f <- srec_surv_fixture(cap_treated = 3)
+  expect_error(engine_srec(f$ds, list(n_boot = 2, n_grid = 4), list(t_star = 4), ex), "t\\* = 4 is beyond the follow-up of the current trial")
+})
+
+test_that("srEC fit warnings: the point fit's kept one by one, the bootstrap's summed up by kind", {
+  w <- srec_capture({ warning("glm.fit: fitted probabilities numerically 0 or 1 occurred"); 3 })
+  expect_equal(w$value, 3); expect_equal(w$warnings, "glm.fit: fitted probabilities numerically 0 or 1 occurred")
+  lines <- srec_warning_lines(c("a", "a", "b"), c("Loglik converged before variable 1; coefficient may be infinite.",
+                                                  "Loglik converged before variable 2; coefficient may be infinite.", "c"))
+  expect_equal(lines[1:2], c("srEC point fit: a", "srEC point fit: b"))
+  expect_equal(lines[3], "srEC bootstrap: warnings in the resamples, by kind: Loglik converged before variable #; coefficient may be infinite. (2); c (1)")
+  expect_length(srec_warning_lines(character(), character()), 0)
 })
