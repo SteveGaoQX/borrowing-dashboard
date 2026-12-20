@@ -5,7 +5,7 @@ Status (2026-12-02, Sijia): **done, partly passed (10/14).** Run on Harvard Cann
 
 **Conclusion: srEC's estimates follow the paper and the selective estimate is unbiased, but its SE is too small
 (coverage 0.76–0.81). The cause is one term: `estimate_hc` uses 1 where the paper's Eq. (4) has pr(b̃ = 0 | X); with
-that term back, coverage is 0.93–0.95. The selection keeps about 5 of 300 ECs, so here it gains nothing over AIPW.**
+that term back, ACW.final covers 0.918, 0.948 and 0.926 in the three scenarios (ACW.lasso 0.932, 0.948, 0.932). The selection keeps about 5 of 300 ECs, so here it gains nothing over AIPW.**
 
 The Biometrika simulation cannot be rerun (runs/3), so the code is checked against the formulas of Gao et al. (2025,
 arXiv 2306.16642v2) and against simulated data with known truth: trial 300 (2:1), 300 ECs with X1 shifted by 0.3,
