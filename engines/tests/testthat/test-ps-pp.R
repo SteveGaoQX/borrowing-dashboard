@@ -121,6 +121,25 @@ test_that("decision probabilities are shares of psrwe's draws; the run path retu
   expect_equal(out$estimates$risk_difference$basis, "mcmc")
   expect_true(is.finite(out$borrowing$conflict_diagnostics$max_rhat))
   expect_length(out$borrowing$ps_diagnostics$strata, 5)
+  # Monte Carlo SE of the mean difference from the chain-ordered draws, as the other MCMC engines report it
+  expect_true(is.finite(out$provenance$mc_se_mean_risk_difference) && out$provenance$mc_se_mean_risk_difference > 0)
+  iid <- r$estimates$risk_difference$sd / sqrt(r$n_draws)   # the chain-based SE is near the independent-draws one here
+  expect_gt(r$mc_se_mean_rd, 0.5 * iid); expect_lt(r$mc_se_mean_rd, 3 * iid)
+})
+
+test_that("one current control in a stratum: allowed where psrwe uses frequencies, refused where it needs a density or an SD", {
+  # stratum 1 has 1 current control; external controls 10 per stratum; PS values given directly
+  fake <- function(ps1) {
+    d <- data.frame(`_strata_` = factor(c(rep(1, 12), rep(2, 13))), `_grp_` = c(rep(0, 10), 1, 1, rep(0, 10), 1, 1, 1),
+                    `_arm_` = c(rep(0, 10), 0, 1, rep(0, 10), 0, 0, 1), check.names = FALSE)
+    d[["_ps_"]] <- c(ps1, seq(0.2, 0.4, length.out = 13))
+    list(data = d)
+  }
+  few <- c(rep(c(0.1, 0.2, 0.3), length.out = 10), 0.2, 0.3)   # 3 distinct values: frequencies
+  many <- seq(0.1, 0.3, length.out = 12)                         # 12 distinct values: kernel density
+  expect_invisible(ps_pp_check_strata(fake(few), 2))
+  expect_error(ps_pp_check_strata(fake(many), 2), "stratum 1 has 1 current control, fewer than the 2 needed .*kernel density")
+  expect_error(ps_pp_check_strata(fake(few), 2, cont = TRUE), "stratum 1 has 1 current control, fewer than the 2 needed .*continuous")
 })
 
 test_that("continuous strata with constant outcomes are refused; diagnostics are reproducible", {
@@ -133,6 +152,9 @@ test_that("continuous strata with constant outcomes are refused; diagnostics are
   expect_identical(a$borrowing$ps_diagnostics, b$borrowing$ps_diagnostics)
   expect_true(all(is.finite(a$borrowing$conflict_diagnostics$max_rhat)))
   expect_gt(a$borrowing$conflict_diagnostics$min_n_eff, 1000)
+  # psrwe's prior on the stratum means of the groups without borrowing is written out
+  expect_match(a$borrowing$prior_description, "N\\(0, 1000\\^2\\) in the treatment arm, and with only")
+  expect_match(pp_run(ds, 0)$borrowing$prior_description, "N\\(0, 1000\\^2\\) in the treatment arm and in the control arm \\(total_borrow = 0\\)")
 })
 
 test_that("the outcome (or another record column) as a covariate is refused before the PS is fitted", {

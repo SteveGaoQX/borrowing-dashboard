@@ -32,7 +32,7 @@ engine_ps_pp_psrwe <- function(dataset, params, estimand, execution, rules = lis
   set.seed(execution$seed)
   ps_obj <- psrwe::psrwe_est(af$frame, v_covs = af$covariates, v_grp = "grp", cur_grp_level = 1, v_arm = "arm",
                              ctl_arm_level = "control", ps_method = "logistic", nstrata = S, trim_ab = "both", stra_ctl_only = FALSE)
-  ps_pp_check_strata(ps_obj, S)
+  ps_pp_check_strata(ps_obj, S, cont)
   bor <- psrwe::psrwe_borrow(ps_obj, total_borrow = A, method = "distance")
   tb <- bor$Borrow
   if (any(!is.finite(tb$Proportion)) || any(tb$Proportion <= 0)) {
@@ -92,28 +92,39 @@ engine_ps_pp_psrwe <- function(dataset, params, estimand, execution, rules = lis
          weight = list(value = realised, definition = "ps_borrow_total",
                        note = sprintf("requested total_borrow = %g, realised %.4g external controls' worth of information; per-stratum power a_s = N_borrow,s / n_ext,s (lambda in ps_diagnostics), fixed (psrwe prior_type = fixed)", A, realised)),
          prior_description = sprintf("PS power prior: %d PS strata from quantiles of the PS of all current participants; in stratum s the external likelihood raised to the fixed power a_s; %s; total borrowing %g split by the overlap. psrwe's own initial priors are used in both arms; the plan's treatment_prior and control_vague_prior are not used by this method",
-                                     S, if (cont) "normal outcome, external SD treated as known, current SD half-Cauchy(0, 2.5) (psrwe)" else "Beta(1, 1) initial prior", A),
+                                     S, if (cont) sprintf("normal outcome, external SD treated as known, current SD half-Cauchy(0, 2.5); each stratum mean ~ N(0, 1000^2) in the treatment arm%s, and with only the external power likelihood otherwise (psrwe)",
+                                                      if (A > 0) "" else " and in the control arm (total_borrow = 0)") else "Beta(1, 1) initial prior", A),
          ps_diagnostics = diag$table, conflict_diagnostics = mcmc),
        n_draws = mcmc$draws_retained,
+       mc_se_mean_rd = mcse_mean_chains(draws[[3]], mc$chains),
        warnings = warns,
        engine = engine_meta("psrwe", "psrwe", "psrwe_est -> psrwe_borrow(distance) -> psrwe_powerp(fixed)"))
 }
 
 # Before psrwe_powerp: every stratum needs at least 10 external controls (the distance allocation gives a smaller one a
 # share of 0, which psrwe's Dirichlet rejects) and at least one current control and one current treated patient.
-ps_pp_check_strata <- function(ps_obj, S, min_n0 = PSCL_THRESHOLDS$min_external_per_stratum) {
+ps_pp_check_strata <- function(ps_obj, S, cont = FALSE, min_n0 = PSCL_THRESHOLDS$min_external_per_stratum) {
   d <- ps_obj$data; st <- as.integer(d[["_strata_"]]); g <- d[["_grp_"]]; a <- d[["_arm_"]]
   n_ex <- tabulate(st[g == 0 & !is.na(st)], S)
   small <- which(n_ex < min_n0)
   if (length(small))
     stop(sprintf("PS power prior: stratum %s has fewer than %d external controls (%s), so psrwe's sampler cannot start (a stratum below %d gets a borrowing share of 0, which its model does not allow). Use fewer strata (n_strata = %d now)",
                  paste(small, collapse = ", "), min_n0, paste(n_ex[small], collapse = ", "), min_n0, S), call. = FALSE)
-  # the overlap is measured from the current and external controls of each stratum, which needs at least 2 current
-  # controls (one gives no density); a stratum also needs a current treated patient
+  # psrwe measures the overlap from the current and external controls of each stratum (metric_ovl): with at most 10
+  # distinct PS values it uses their frequencies, otherwise a kernel density of each group, which needs at least 2
+  # current controls; a continuous outcome needs 2 to estimate the stratum's SD. Every stratum needs a current control
+  # and a current treated patient.
   n_cc <- tabulate(st[g == 1 & a == 0 & !is.na(st)], S)
-  if (any(n_cc < 2))
-    stop(sprintf("PS power prior: stratum %s has fewer than 2 current controls (%s). Use fewer strata (n_strata = %d now)",
-                 paste(which(n_cc < 2), collapse = ", "), paste(n_cc[n_cc < 2], collapse = ", "), S), call. = FALSE)
+  ps <- d[["_ps_"]]
+  kde <- vapply(seq_len(S), function(k) length(unique(ps[st %in% k & (g == 0 | a == 0)])) > 10, logical(1))
+  need <- ifelse(cont | kde, 2L, 1L)
+  bad <- which(n_cc < need)
+  if (length(bad))
+    stop(sprintf("PS power prior: stratum %s has %s current control%s, fewer than the %s needed (%s). Use fewer strata (n_strata = %d now)",
+                 paste(bad, collapse = ", "), paste(n_cc[bad], collapse = ", "), if (all(n_cc[bad] == 1)) "" else "s",
+                 paste(need[bad], collapse = ", "),
+                 if (cont) "a continuous outcome needs 2 to estimate the stratum's SD" else "2 when psrwe measures the overlap with a kernel density, i.e. the stratum has more than 10 distinct propensity scores; at least 1 otherwise",
+                 S), call. = FALSE)
   n_ct <- tabulate(st[g == 1 & a == 1 & !is.na(st)], S)
   if (any(n_ct == 0))
     stop(sprintf("PS power prior: stratum %s has no current treated patient. Use fewer strata (n_strata = %d now)",
