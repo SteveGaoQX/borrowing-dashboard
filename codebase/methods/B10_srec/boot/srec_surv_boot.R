@@ -13,12 +13,18 @@ srec_surv_boot <- function(data_rt, data_ec, k_grid, X.pred.R, X.pred.A, X.pred.
   }
   point <- fit(data_rt, data_ec)                       # the point fit comes first, before any seeding
   if (!is.null(seed)) set.seed(seed)
+  why <- character(B)                                  # why a resample failed ("" when it was fitted)
   boot <- t(vapply(seq_len(B), function(b) {
     rt <- data_rt[sample.int(nrow(data_rt), replace = TRUE), , drop = FALSE]
     ec <- data_ec[sample.int(nrow(data_ec), replace = TRUE), , drop = FALSE]
-    tryCatch(fit(rt, ec)$est, error = function(e) c(aipw = NA_real_, acw = NA_real_, adapt = NA_real_))
+    if (k_grid[1] < min(c(rt$Y, ec$Y))) {             # srEC_Surv's findInterval would give index 0 (see the engine)
+      why[b] <<- "first grid point before the earliest follow-up time"
+      return(c(aipw = NA_real_, acw = NA_real_, adapt = NA_real_))
+    }
+    tryCatch(fit(rt, ec)$est, error = function(e) { why[b] <<- conditionMessage(e); c(aipw = NA_real_, acw = NA_real_, adapt = NA_real_) })
   }, numeric(3)))
   se <- apply(boot, 2, sd, na.rm = TRUE); zq <- qnorm(1 - (1 - level) / 2)
+  errors <- as.list(table(why[nzchar(why)]))           # reason -> number of resamples
   list(est = point$est, se = se, lower = point$est - zq * se, upper = point$est + zq * se,
-       boot_ok = sum(stats::complete.cases(boot)), n_borrowed = point$n_borrowed, B = B, level = level)
+       boot_ok = sum(stats::complete.cases(boot)), errors = errors, n_borrowed = point$n_borrowed, B = B, level = level)
 }

@@ -5,6 +5,7 @@ import datetime as dt
 from pathlib import Path
 
 from .provenance import dataset_hash
+from .register import srec_data_issues
 
 
 def pscl_default_total_borrow(dataset: dict) -> int:
@@ -107,7 +108,8 @@ def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: f
         cfgs.append({"config_id": "ps_sam", "method_id": "PS_SAM", "role": "comparator", "params": {"delta": margin},
                      "label": f"PS-SAM prior (delta = {margin:g})",
                      "rationale": "Propensity-score-weighted external controls (trim [0.1, 0.9], scaled to their Kish effective sample size) as the informative part of a SAM prior; data-dependent weight from a likelihood-ratio test at the clinical margin."})
-        cfgs.append(_srec_config())
+        if not srec_data_issues(dataset):
+            cfgs.append(_srec_config())
     return {
         "schema_version": "0.1", "plan_id": plan_id or f"example-{dataset['dataset_id']}",
         "request": {"text": request_text or "Example plan: compare the executable borrowing methods against the anchors on the same estimand.",
@@ -153,8 +155,7 @@ def _example_plan_survival(dataset: dict, a0: float, seed: int, n_draws: int, pl
             cfgs.append({"config_id": "surv_exnex", "method_id": "SURV_EXNEX", "role": "comparator", "params": {"ex_probability": 0.5},
                          "label": "Survival EXNEX (ex_probability = 0.5)",
                          "rationale": "Interval-specific exchangeability (RN2020): borrowing stops in the intervals where the current control conflicts; documented defaults (NEX centre = MAP prior mean, NEX sd 1, RN2020 hyperpriors)."})
-        pl = dataset.get("participant_level") or {}
-        if (pl.get("columns") or {}).get("covariates"):
+        if dataset.get("participant_level") and not srec_data_issues(dataset):
             cfgs.append(_srec_config())
     higher = dataset["endpoint"].get("direction", "higher_is_better") == "higher_is_better"
     return {

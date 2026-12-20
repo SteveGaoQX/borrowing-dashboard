@@ -109,8 +109,6 @@ def results_table(results: list[dict], endpoint: str | None = None) -> pd.DataFr
         num, iv = (lambda v: round(v, 4)), (lambda s: f"[{s['interval']['lower']:.4f}, {s['interval']['upper']:.4f}]")
     else:
         num, iv = (lambda v: float(f"{v:.10g}")), (lambda s: f"[{s['interval']['lower']:.10g}, {s['interval']['upper']:.10g}]")
-    ref = next((r["estimates"][ctrl] for r in results if r["status"] == "ok" and ctrl in r["estimates"]), None)
-    ctrl_col = f"{ctrl} {int(ref['interval']['level']*100)}% {ref['interval']['type']}" if ref else f"{ctrl} interval"
     rows = []
     for r in results:
         if r["status"] != "ok":
@@ -121,7 +119,8 @@ def results_table(results: list[dict], endpoint: str | None = None) -> pd.DataFr
         w = b.get("weight") or {}
         ess = {x["definition"]: round(x["value"], 1) for x in b.get("prior_ess", []) if x.get("value") is not None}
         rows.append({"config_id": r["config_id"], "method": r["method_id"], "engine": r["engine"]["name"],
-                     f"{ctrl} point": num(point(pc)) if pc else "—", ctrl_col: iv(pc) if pc else "—",
+                     f"{ctrl} point": num(point(pc)) if pc else "—",
+                     **({f"{ctrl} {int(pc['interval']['level']*100)}% {pc['interval']['type']}": iv(pc)} if pc else {}),   # each row its own interval type
                      f"{el} point": num(point(rd)), "point type": "posterior mean" if "mean" in rd else "frequentist estimate", f"{el} interval": iv(rd),
                      f"{eb} basis": rd.get("basis", ""),
                      "weight": None if not w else round(w["value"], 4), "weight definition": w.get("definition", ""),

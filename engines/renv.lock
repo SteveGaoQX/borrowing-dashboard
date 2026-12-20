@@ -932,7 +932,7 @@
       "Author": "Shu Yang [aut], Chenyin Gao [aut, cre]",
       "Maintainer": "Chenyin Gao <cgao6@ncsu.edu>",
       "RemoteType": "local",
-      "RemoteUrl": "codebase/packages/SelectiveIntegrative_Gaochenyin"
+      "RemoteUrl": "../codebase/packages/SelectiveIntegrative_Gaochenyin"
     },
     "SparseM": {
       "Package": "SparseM",

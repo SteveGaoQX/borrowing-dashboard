@@ -11,6 +11,41 @@ import yaml
 from jsonschema import Draft202012Validator
 
 REGISTER_PATH = Path(__file__).resolve().parent / "methods.yaml"
+
+
+def srec_data_issues(dataset: dict) -> list[str]:
+    """What srEC (SREC) needs from a dataset beyond the endpoint; the same rules as srec_records() in
+    engines/R/34_engine_srec.R. Checked by the register's compatibility, the example plans and the run gate."""
+    ep = dataset["endpoint"]["type"]
+    pl = dataset.get("participant_level") or {}
+    cols = pl.get("columns") or {}
+    covs = list(cols.get("covariates") or [])
+    hist = dataset.get("historical") or []
+    out: list[str] = []
+    if not pl:
+        return ["srEC needs participant-level records with covariates"]
+    if not covs:
+        out.append("srEC needs at least one covariate in the participant-level records")
+    elif ep == "survival" and len(covs) < 2:
+        out.append("srEC on a survival endpoint needs at least two covariates: with one, the package's srEC_Surv drops the "
+                   "covariate from its prediction data and the Cox prediction fails")
+    keys = ("id", "source", "arm", "study") + (("time", "event") if ep == "survival" else ("outcome",))
+    mapped = {cols.get(k) for k in keys} - {None}
+    clash = [c for c in covs if c in mapped]
+    if clash:
+        out.append("srEC: covariate " + ", ".join(clash) + " is also a record column (outcome, time, event, arm, source, study "
+                   "or id); the outcome and the design columns must not enter the treatment, membership and outcome models")
+    if not hist:
+        out.append("srEC needs at least one external control study")
+    elif ep == "continuous" and len(hist) != 1:
+        out.append(f"srEC on a continuous endpoint takes exactly one external study (the dataset has {len(hist)}): the package "
+                   "calibrates each external source separately, and our Eq. (4) SE and bootstrap are written for one source")
+    if ep == "survival":
+        agg = [str(h.get("study_id")) for h in hist if h.get("format") != "participant_level"]
+        if agg:
+            out.append("srEC needs every external study as participant-level records with covariates; interval summaries "
+                       "only: " + ", ".join(agg))
+    return out
 STATUSES = ("ready", "validation_pending", "implementation_needed", "research_extension", "deferred")
 # audience: "analyst" (default) = shown by the dashboard, the agent tools and the gates; "benchmark" = a reference estimator
 # of the fair-start benchmark (docs/design/BENCHMARK_TRACK_P.md), run by the benchmark drivers through the R dispatcher and
@@ -175,8 +210,8 @@ class MethodRegister:
             if m.method_id == "PSKM" and endpoint == "survival":
                 from ..survival import pskm_data_issues
                 reasons += pskm_data_issues(dataset)
-            if m.method_id == "SREC" and has_pl and not (dataset["participant_level"].get("columns") or {}).get("covariates"):
-                reasons.append("srEC needs at least one covariate in the participant-level records")
+            if m.method_id == "SREC" and has_pl and endpoint in m.endpoints:
+                reasons += srec_data_issues(dataset)
             need_k = _min_required(m.data_requirements.get("time_intervals"))
             n_k = len(dataset["endpoint"].get("time_breaks") or []) - 1
             if endpoint == "survival" and n_k < need_k:

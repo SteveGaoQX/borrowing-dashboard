@@ -30,6 +30,14 @@ test_that("SREC refuses a binary endpoint and records without covariates", {
   skip_if_not(srec_ready(), "SelectiveIntegrative 2.0 / caret / glmnet / nleqslv / survival not installed")
   ds <- srec_cont_ds(); ds$participant_level$columns$covariates <- list()
   expect_error(engine_srec(ds, list(), list(), list(seed = 1)), "at least one covariate")
+  # the outcome or a design column listed as a covariate
+  ds <- srec_cont_ds(); ds$participant_level$columns$covariates <- list("x1", "outcome")
+  expect_error(engine_srec(ds, list(), list(), list(seed = 1)), "covariate outcome is also a record column")
+  ds <- srec_cont_ds(); ds$participant_level$columns$covariates <- list("x1", "study")
+  expect_error(engine_srec(ds, list(), list(), list(seed = 1)), "covariate study is also a record column")
+  # continuous: exactly one external study
+  ds <- srec_cont_ds(); ds$historical <- list(ds$historical[[1]], ds$historical[[1]])
+  expect_error(engine_srec(ds, list(), list(), list(seed = 1)), "exactly one external study")
 })
 
 test_that("continuous SREC equals srec_eq4() (Eq. 4 SE) and srec_bc_boot() (bootstrap option) on the same data", {
@@ -72,30 +80,43 @@ test_that("continuous SREC with no external control kept reports the trial-only 
   expect_equal(cd$n_borrowed, 0)
   expect_equal(r$estimates$mean_difference$estimate, cd$trial_only_aipw$estimate, tolerance = 1e-12)
   expect_equal(r$estimates$mean_difference$se, cd$trial_only_aipw$se, tolerance = 1e-12)
+  # the full-borrowing ACW is still reported: srEC(selective = FALSE) on the same data
+  expect_true(is.finite(cd$full_borrowing_acw$estimate) && is.finite(cd$full_borrowing_acw$se))
+  e <- srec_load(); d <- srec_cont_lists(srec_cont_ds(), shift = 50)
+  full <- suppressWarnings(e$srec_fun(data_rt = d$rt, data_ec = list(list(X = d$ec$X, A = 0, Y = d$ec$Y)), method = "glm", selective = FALSE))
+  expect_equal(cd$full_borrowing_acw$estimate, as.numeric(full$est$ACW), tolerance = 1e-12)
 })
 
-test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
-  skip_if_not(srec_ready(), "SelectiveIntegrative 2.0 / caret / glmnet / nleqslv / survival not installed")
+# simulated survival records (150 trial + 150 external, 30 % of the external controls with a doubled hazard) as a dataset
+# whose one external study is participant-level; `shift` moves every time later, `early` puts one trial control at 0.01
+srec_surv_fixture <- function(shift = 0, early = FALSE, covariates = list("x1", "x2")) {
   set.seed(20261220)
   n_rt <- 150; n_ec <- 150
   x1 <- rnorm(n_rt + n_ec, c(rep(0, n_rt), rep(0.3, n_ec))); x2 <- rbinom(n_rt + n_ec, 1, 0.5)
   cur <- rep(c(TRUE, FALSE), c(n_rt, n_ec)); A <- c(rbinom(n_rt, 1, 2 / 3), rep(0, n_ec))
   bad <- !cur & runif(n_rt + n_ec) < 0.3
   t_ev <- rexp(n_rt + n_ec, 0.2 * exp(0.3 * x1 + 0.2 * x2 - 0.5 * A + log(2) * bad)); cens <- runif(n_rt + n_ec, 4, 8)
-  tm <- pmin(t_ev, cens); ev <- as.integer(t_ev <= cens)
+  tm <- pmin(t_ev, cens) + shift; ev <- as.integer(t_ev <= cens)
+  if (early) { i <- which(cur & A == 0)[1]; tm[i] <- 0.01; ev[i] <- 1L }
   df <- data.frame(id = seq_along(tm), source = ifelse(cur, "current", "historical"), arm = ifelse(A == 1, "treatment", "control"),
                    time = tm, event = ev, x1 = x1, x2 = x2)
   dir <- tempfile("srecsurv"); dir.create(dir); utils::write.csv(df, file.path(dir, "p.csv"), row.names = FALSE)
   ds <- surv_dataset(breaks = c(0, 2, 4, 6))
   ds$current$treatment$n <- sum(cur & A == 1); ds$current$control$n <- sum(cur & A == 0)
-  ds$participant_level <- list(path = "p.csv", columns = list(id = "id", source = "source", arm = "arm", time = "time", event = "event", covariates = list("x1", "x2")))
+  ds$historical <- list(list(study_id = "H1", arm = "control", format = "participant_level", n = n_ec))
+  ds$participant_level <- list(path = "p.csv", columns = list(id = "id", source = "source", arm = "arm", time = "time", event = "event", covariates = covariates))
   attr(ds, "base_dir") <- dir
+  list(ds = ds, rt = data.frame(Y = tm[cur], D = ev[cur], X1 = x1[cur], X2 = x2[cur], A = A[cur]),
+       ec = data.frame(Y = tm[!cur], D = ev[!cur], X1 = x1[!cur], X2 = x2[!cur]))
+}
+
+test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
+  skip_if_not(srec_ready(), "SelectiveIntegrative 2.0 / caret / glmnet / nleqslv / survival not installed")
+  f <- srec_surv_fixture(); ds <- f$ds; rt <- f$rt; ec <- f$ec
   est <- list(t_star = 4)
   res <- engine_srec(ds, list(n_boot = 3, n_grid = 4), est, list(seed = 5, credible_level = 0.95),
                      rules = list(list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0)))
   e <- srec_load()
-  rt <- data.frame(Y = tm[cur], D = ev[cur], X1 = x1[cur], X2 = x2[cur], A = A[cur])
-  ec <- data.frame(Y = tm[!cur], D = ev[!cur], X1 = x1[!cur], X2 = x2[!cur])
   set.seed(5)
   ref <- e$srec_surv_boot(rt, ec, k_grid = 1:4, X.pred.R = c("X1", "X2"), X.pred.A = c("X1", "X2"), X.pred.c = c("X1", "X2"),
                           X.pred.f = c("A", "X1", "X2"), B = 3, level = 0.95, seed = 5)
@@ -106,4 +127,40 @@ test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
   expect_equal(res$survival$t_star, 4)
   expect_false(res$survival$log_hr$computed)
   expect_match(res$warnings, "decision rule 'hr' on log_hr not evaluated")
+})
+
+test_that("survival SREC refuses one covariate, a design column as covariate and external interval summaries", {
+  skip_if_not(srec_ready(), "SelectiveIntegrative 2.0 / caret / glmnet / nleqslv / survival not installed")
+  ex <- list(seed = 5, credible_level = 0.95)
+  # one covariate: srEC_Surv's dat[, "X1"] loses the column name and its Cox prediction fails, so it is refused
+  f <- srec_surv_fixture(covariates = list("x1"))
+  expect_error(engine_srec(f$ds, list(n_boot = 2, n_grid = 4), list(t_star = 4), ex), "at least two covariates")
+  e <- srec_load()                                # the package failure the refusal stands in for
+  expect_error(suppressWarnings(SelectiveIntegrative::srEC_Surv(f$rt[, c("Y", "D", "X1", "A")], f$ec[, c("Y", "D", "X1")], k_grid = 1:4,
+                X.pred.R = "X1", X.pred.A = "X1", X.pred.c = "X1", X.pred.f = c("A", "X1"))))
+  f <- srec_surv_fixture(covariates = list("x1", "time"))
+  expect_error(engine_srec(f$ds, list(n_boot = 2, n_grid = 4), list(t_star = 4), ex), "covariate time is also a record column")
+  f <- srec_surv_fixture(); f$ds$historical[[1]]$format <- "interval_summary"
+  expect_error(engine_srec(f$ds, list(n_boot = 2, n_grid = 4), list(t_star = 4), ex), "interval summaries only: H1")
+})
+
+test_that("survival SREC: a first grid point before the earliest follow-up is refused; in a resample it is counted", {
+  skip_if_not(srec_ready(), "SelectiveIntegrative 2.0 / caret / glmnet / nleqslv / survival not installed")
+  ex <- list(seed = 5, credible_level = 0.95)
+  # every time >= 0.5 and t*/n_grid = 0.4: the package would fail (findInterval index 0); the engine says why
+  f <- srec_surv_fixture(shift = 0.5)
+  expect_error(engine_srec(f$ds, list(n_boot = 2, n_grid = 10), list(t_star = 4), ex), "first time-grid point t\\*/n_grid = 0.4 is before the earliest follow-up time")
+  e <- srec_load()
+  expect_error(suppressWarnings(SelectiveIntegrative::srEC_Surv(f$rt, f$ec, k_grid = 0.4 * 1:10, X.pred.R = c("X1", "X2"), X.pred.A = c("X1", "X2"),
+                X.pred.c = c("X1", "X2"), X.pred.f = c("A", "X1", "X2"))), "subscript out of bounds")
+  # one trial control at 0.01, every other time >= 0.5: resamples without that patient cannot be fitted on this grid;
+  # they are counted with their reason and named in a warning, the others give the SE
+  f <- srec_surv_fixture(shift = 0.5, early = TRUE)
+  res <- engine_srec(f$ds, list(n_boot = 6, n_grid = 10), list(t_star = 4), ex)
+  bt <- res$borrowing$conflict_diagnostics$bootstrap
+  n_early <- bt$errors[["first grid point before the earliest follow-up time"]] %||% 0
+  expect_gt(n_early, 0)
+  expect_equal(bt$n_ok + n_early, 6)
+  expect_match(res$warnings, sprintf("srEC bootstrap: %d of 6 resamples failed", n_early), fixed = TRUE, all = FALSE)
+  expect_true(is.finite(res$estimates$rmst_difference$se))
 })

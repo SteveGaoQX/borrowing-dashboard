@@ -37,12 +37,31 @@ srec_load <- function() {
   e
 }
 
-# The records srEC needs: survival records are checked here (pl_issues covers binary and continuous only).
+# The records srEC needs (the same rules as srec_data_issues() in src/dynborrow/register): survival records are checked
+# here (pl_issues covers binary and continuous only).
 srec_records <- function(dataset) {
+  if (is.null(dataset$participant_level)) stop("srEC needs participant-level records with covariates", call. = FALSE)
   cols <- dataset$participant_level$columns
   labels <- unlist(cols$covariates)
+  surv <- is_survival(dataset)
   if (!length(labels)) stop("srEC needs at least one covariate in the participant-level records", call. = FALSE)
-  if (!length(dataset$historical %||% list())) stop("srEC needs external (historical) controls", call. = FALSE)
+  # srEC_Surv takes dat[, setdiff(X.pred.f, "A")] without drop = FALSE: with one covariate the column loses its name and
+  # the Cox prediction fails. The package is used as written, so one covariate is refused.
+  if (surv && length(labels) < 2)
+    stop("srEC on a survival endpoint needs at least two covariates: with one, the package's srEC_Surv drops the covariate from its prediction data and the Cox prediction fails", call. = FALSE)
+  keys <- c("id", "source", "arm", "study", if (surv) c("time", "event") else "outcome")
+  clash <- intersect(labels, unlist(cols[intersect(keys, names(cols))]))
+  if (length(clash))
+    stop(sprintf("srEC: covariate %s is also a record column (outcome, time, event, arm, source, study or id); the outcome and the design columns must not enter the treatment, membership and outcome models", paste(clash, collapse = ", ")), call. = FALSE)
+  hist <- dataset$historical %||% list()
+  if (!length(hist)) stop("srEC needs external (historical) controls", call. = FALSE)
+  if (!surv && length(hist) != 1)
+    stop(sprintf("srEC on a continuous endpoint takes exactly one external study (the dataset has %d): the package calibrates each external source separately, and our Eq. (4) SE and bootstrap are written for one source", length(hist)), call. = FALSE)
+  if (surv) {
+    agg <- vapply(hist, function(h) !identical(h$format, "participant_level"), logical(1))
+    if (any(agg)) stop(sprintf("srEC needs every external study as participant-level records with covariates; interval summaries only: %s",
+                               paste(vapply(hist[agg], function(h) as.character(h$study_id), ""), collapse = ", ")), call. = FALSE)
+  }
   df <- read_participant_level(dataset)
   if (!is_survival(dataset)) {
     iss <- pl_issues(dataset, df)
@@ -88,6 +107,7 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
   n_ext <- sum(!cur)
   if (!n_ext || !any(cur & A == 0) || !any(cur & A == 1)) stop("srEC needs records of current treated patients, current controls and external controls", call. = FALSE)
   set.seed(execution$seed)
+  srec_warn <- character()
 
   if (is_continuous(dataset)) {
     se_m <- params$se_method %||% "eq4"
@@ -97,11 +117,18 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     Y <- recs$y
     rt <- list(X = cbind(1, X[cur, , drop = FALSE]), A = A[cur], Y = Y[cur])
     ec <- list(X = cbind(1, X[!cur, , drop = FALSE]), Y = Y[!cur])
-    fit <- suppressWarnings(e$srec_eq4_finish(e$srec_fun(data_rt = rt, data_ec = list(list(X = ec$X, A = 0, Y = ec$Y)), method = "glm")))
+    ec_l <- list(list(X = ec$X, A = 0, Y = ec$Y))
+    fit <- suppressWarnings(e$srec_eq4_finish(e$srec_fun(data_rt = rt, data_ec = ec_l, method = "glm")))
     one <- function(v) { v <- unname(as.numeric(unlist(v))); if (length(v) && is.finite(v[1])) v[1] else NA_real_ }
     est <- one(fit$est$ACW.final); n_b <- fit$n_borrowed
     aipw <- c(est = one(fit$est$AIPW), se = one(fit$sd$AIPW))
     acw <- c(est = one(fit$est$ACW), se = one(fit$sd$ACW))
+    if (!is.finite(acw[["est"]])) {
+      # none kept: the selective fit returns no ACW; srEC(selective = FALSE) computes the same full-borrowing ACW before any
+      # selection (as srec_bc_fit() does)
+      full <- suppressWarnings(e$srec_fun(data_rt = rt, data_ec = ec_l, method = "glm", selective = FALSE))
+      acw <- c(est = one(full$est$ACW), se = one(full$sd$ACW))
+    }
     if (identical(se_m, "eq4")) {
       se <- one(fit$sd$ACW.final)
       se_desc <- if (fit$borrowed) "the paper's Eq. (4) influence-function variance (share of external controls kept in place of the package's 1); selection treated as fixed"
@@ -126,6 +153,11 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     if (B < 2) stop("srEC n_boot must be at least 2", call. = FALSE)
     k_grid <- hs$value * seq_len(ng) / ng
     tm <- recs$time; ev <- recs$event
+    # srEC_Surv looks up the baseline cumulative hazard with findInterval(k_grid, times); a grid point before the earliest
+    # follow-up time gives index 0 and the fit fails (subscript out of bounds). Refused here; a bootstrap resample where
+    # this happens is counted and reported by srec_surv_boot().
+    if (k_grid[1] < min(tm))
+      stop(sprintf("srEC: the first time-grid point t*/n_grid = %.4g is before the earliest follow-up time in the data (%.4g); use a larger t* or a smaller n_grid", k_grid[1], min(tm)), call. = FALSE)
     rt <- data.frame(Y = tm[cur], D = ev[cur], X[cur, , drop = FALSE], A = A[cur])
     ec <- data.frame(Y = tm[!cur], D = ev[!cur], X[!cur, , drop = FALSE])
     xs <- colnames(X)
@@ -135,7 +167,9 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     aipw <- c(est = unname(bb$est[["aipw"]]), se = unname(bb$se[["aipw"]]))
     acw <- c(est = unname(bb$est[["acw"]]), se = unname(bb$se[["acw"]]))
     se_desc <- sprintf("bootstrap SD, %d of %d resamples fitted (trial and external controls resampled separately; selection redone in each)", bb$boot_ok, B)
-    boot_note <- list(n_boot = B, n_ok = bb$boot_ok)
+    boot_note <- list(n_boot = B, n_ok = bb$boot_ok, errors = bb$errors)
+    if (bb$boot_ok < B) srec_warn <- sprintf("srEC bootstrap: %d of %d resamples failed and are left out of the SE (%s)", B - bb$boot_ok, B,
+      if (length(bb$errors)) paste(sprintf("%s: %d", names(bb$errors), unlist(bb$errors)), collapse = "; ") else "the fit returned no estimate")
     q <- "rmst_difference"
     effect_note <- sprintf("srEC_Surv selective estimator (aipcw_lasso): RMST difference at t* = %g, trapezoid rule on %d equal steps; %d of %d external controls kept", hs$value, ng, n_b, n_ext)
     engine_fn <- "srEC_Surv + bootstrap (codebase/methods/B10_srec/boot)"
@@ -144,7 +178,7 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
   estimates <- stats::setNames(list(list(estimate = est, se = se, se_method = se_desc,
     interval = list(type = "wald_confidence", level = level, lower = est - z * se, upper = est + z * se),
     basis = "estimating_equation", note = effect_note)), q)
-  warns <- character()
+  warns <- srec_warn
   fdec <- list()
   for (r in rules) {
     if (!identical(r$quantity, q)) { warns <- c(warns, sprintf("srEC reports only %s: decision rule '%s' on %s not evaluated", q, r$name, r$quantity)); next }
