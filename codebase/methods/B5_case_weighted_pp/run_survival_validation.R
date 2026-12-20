@@ -16,14 +16,15 @@ environment$b5_validation_collector <- collector
 tests <- testthat::test_dir(file.path(repo, "engines", "tests", "testthat"),
   filter = "^cwpp-survival$", env = environment, reporter = "summary", stop_on_failure = TRUE)
 tests <- as.data.frame(tests)
-stopifnot(nrow(tests) == 7L, !any(tests$skipped), !any(tests$error), !any(tests$failed > 0))
+stopifnot(nrow(tests) == 8L, !any(tests$skipped), !any(tests$error), !any(tests$failed > 0))
 checks <- do.call(rbind, collector$rows)
 stopifnot(all(checks$passed[checks$required]), length(collector$outputs) == 6L)
 packages <- c("testthat", "jsonlite", "survival", "MASS", "ks")
 versions <- as.list(setNames(vapply(packages, function(p) as.character(packageVersion(p)), ""), packages))
-engine <- "codebase/own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R"
+engine <- "codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R"
 baseline <- "edf404e"
-object <- paste0(baseline, ":", engine)
+baseline_engine <- "codebase/own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R"   # the copy before the repairs
+object <- paste0(baseline, ":", baseline_engine)
 original_source <- system2("git", c("show", object), stdout = TRUE)
 if (!is.null(attr(original_source, "status"))) stop("Cannot read baseline source")
 original <- collector$load(original_source)
@@ -48,7 +49,7 @@ repairs <- list(
     original = original$calc_marginal_rmst(0, c(interval0 = log(1e-12)), 0, 1e12),
     repaired = current$calc_marginal_rmst(0, c(interval0 = log(1e-12)), 0, 1e12),
     expected = -expm1(-1) / 1e-12))
-provenance <- list(engine = engine, baseline_revision = baseline,
+provenance <- list(engine = engine, baseline_revision = baseline, baseline_engine = baseline_engine,
   baseline_blob = system2("git", c("rev-parse", object), stdout = TRUE),
   current_blob = system2("git", c("hash-object", engine), stdout = TRUE),
   R = R.version.string, platform = R.version$platform, packages = versions,

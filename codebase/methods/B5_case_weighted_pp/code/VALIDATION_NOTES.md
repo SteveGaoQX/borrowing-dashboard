@@ -1,7 +1,8 @@
 # B5 existing survival implementation: checks and repairs
 
-The implementation under test is the existing
-[freq_ppp.R](../../../own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R),
+The implementation under test is [freq_ppp_repaired.R](freq_ppp_repaired.R): the RWD_survival copy
+(../../../own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R, project commit 3740870, which already has repairs 2
+and 3 below) with repair 1 and a stop for intervals without external censoring,
 in particular `fit_adaptive_ph`, `one_box_p`, `f_p`, `g_c` and
 `calc_marginal_rmst`. No replacement production engine was created.
 The original repository version is available at Git revision `edf404e`.
@@ -35,7 +36,7 @@ the paper's settings.
 ## Independent references and recorded outcome
 
 [test-cwpp-survival.R](../../../../engines/tests/testthat/test-cwpp-survival.R)
-passes 107 implementation assertions and 91 required numerical checks, covering
+passes 109 implementation assertions and 91 required numerical checks, covering
 2,860 scalar values. Vector comparisons record their worst component and length.
 [Runs 1-4](../runs/README.md) save all inputs, settings, seeds, versions,
 actual/reference comparisons and tolerances. The 10 additional approximation

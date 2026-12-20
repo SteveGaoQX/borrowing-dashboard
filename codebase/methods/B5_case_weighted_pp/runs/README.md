@@ -9,7 +9,7 @@
 | [3](3/CHECK.md) | Terminal censoring and three adaptive fixtures | 31 assertions; 19 required checks pass |
 | [4](4/CHECK.md) | RMST, time scale and row-order invariance | 21 assertions; 20 required checks pass |
 
-Total: 107 assertions, 91 required numerical checks, and 10 additional KDE
+Total: 109 assertions (with the no-censoring stop test), 91 required numerical checks, and 10 additional KDE
 accuracy diagnostics. The missed diagnostic is saved as failed; overall method
 status remains partially validated. All settings/seeds are in params.json.
 Re-run: `Rscript --vanilla codebase/methods/B5_case_weighted_pp/run_survival_validation.R`.

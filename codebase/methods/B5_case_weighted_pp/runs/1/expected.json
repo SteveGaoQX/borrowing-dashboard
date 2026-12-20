@@ -3,7 +3,7 @@
     {
       "case": "split_likelihood",
       "quantity": "log_kernel",
-      "expected": -341.692003116674,
+      "expected": -341.692003116675,
       "absolute_tolerance": 1e-10,
       "values_compared": 1,
       "required": true,
@@ -39,7 +39,7 @@
     {
       "case": "fixed_weight_0",
       "quantity": "coefficients[worst=1]",
-      "expected": -2.40757190710885,
+      "expected": -2.40757190986582,
       "absolute_tolerance": 1e-06,
       "values_compared": 5,
       "required": true,
@@ -48,7 +48,7 @@
     {
       "case": "fixed_weight_0",
       "quantity": "logHR_standard_error",
-      "expected": 0.25322267241346,
+      "expected": 0.253222672237607,
       "absolute_tolerance": 1e-05,
       "values_compared": 1,
       "required": true,
@@ -65,8 +65,8 @@
     },
     {
       "case": "fixed_weight_0",
-      "quantity": "Wald_interval[worst=2]",
-      "expected": 0.385066943225023,
+      "quantity": "Wald_interval[worst=1]",
+      "expected": -0.607524557073931,
       "absolute_tolerance": 1e-12,
       "values_compared": 2,
       "required": true,
@@ -137,8 +137,8 @@
     },
     {
       "case": "fixed_weight_0.25",
-      "quantity": "Wald_interval[worst=2]",
-      "expected": 0.381182376109662,
+      "quantity": "Wald_interval[worst=1]",
+      "expected": -0.545434746999534,
       "absolute_tolerance": 1e-12,
       "values_compared": 2,
       "required": true,
@@ -147,7 +147,7 @@
     {
       "case": "fixed_weight_0.25",
       "quantity": "authors_logHR",
-      "expected": -0.0821261854449357,
+      "expected": -0.0821261854449359,
       "absolute_tolerance": 1e-10,
       "values_compared": 1,
       "required": true,
@@ -182,8 +182,8 @@
     },
     {
       "case": "fixed_weight_1",
-      "quantity": "coefficients[worst=2]",
-      "expected": -1.36640700057426,
+      "quantity": "coefficients[worst=1]",
+      "expected": -2.31709787723209,
       "absolute_tolerance": 1e-06,
       "values_compared": 5,
       "required": true,
@@ -192,7 +192,7 @@
     {
       "case": "fixed_weight_1",
       "quantity": "logHR_standard_error",
-      "expected": 0.209638556659339,
+      "expected": 0.20963855699371,
       "absolute_tolerance": 1e-05,
       "values_compared": 1,
       "required": true,
@@ -210,7 +210,7 @@
     {
       "case": "fixed_weight_1",
       "quantity": "Wald_interval[worst=1]",
-      "expected": -0.449608030986467,
+      "expected": -0.449608030986466,
       "absolute_tolerance": 1e-12,
       "values_compared": 2,
       "required": true,
@@ -219,7 +219,7 @@
     {
       "case": "fixed_weight_1",
       "quantity": "authors_logHR",
-      "expected": -0.0387327302896459,
+      "expected": -0.0387327302896457,
       "absolute_tolerance": 1e-10,
       "values_compared": 1,
       "required": true,

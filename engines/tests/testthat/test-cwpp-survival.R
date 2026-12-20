@@ -8,7 +8,7 @@ if (dir.exists(b5_lib)) .libPaths(c(.libPaths(), b5_lib))
 skip_if_not_installed("ks")
 skip_if_not_installed("MASS")
 skip_if_not_installed("survival")
-b5_engine <- file.path(b5_repo, "codebase", "own_projects", "RWD_survival", "R", "func", "ppp_method", "freq_ppp.R")
+b5_engine <- file.path(b5_repo, "codebase", "methods", "B5_case_weighted_pp", "code", "freq_ppp_repaired.R")
 b5_folder <- file.path(b5_repo, "codebase", "methods", "B5_case_weighted_pp")
 b5_harness <- new.env(parent = globalenv())
 sys.source(file.path(b5_folder, "code", "reference_authors.R"), envir = b5_harness)
@@ -243,6 +243,17 @@ test_that("CWPP run 3: censoring likelihood counts terminal censoring rather tha
     b5_check(unname(exp(coef(out$calls[[2]]$fit)[k])), rate, 1e-9, 3,
              paste0("censor_interval_", k), "hazard", "closed-form events/exposure censoring MLE")
   }
+})
+
+test_that("CWPP guard: an interval with no external censoring stops with a clear message", {
+  # 11-29 review example: external dropout only after the first cut point. With censoring counted once per person the
+  # censoring rate in interval 0 has no events; without the guard the draws overflow and ks::kde fails.
+  ds <- b5_fixture(seed = 61009L, external_censor = .2)
+  early <- ds$E == 1 & ds$event == 0 & ds$time < 5
+  ds$event[early] <- 1L
+  expect_gt(sum(ds$E == 1 & ds$event == 0), 5)                   # passes the existing "at least 5 censorings" check
+  expect_error(b5_run(ds, seed = 73009L, nsamp = 1L, nrep = 256L),
+               "External data have no censoring from time 0 to 5, an interval of the censoring model")
 })
 
 test_that("CWPP run 3: adaptive outputs match their conditional likelihood and reproduce with the same seed", {

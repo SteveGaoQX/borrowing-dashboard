@@ -165,7 +165,7 @@
     {
       "case": "row_permutation",
       "quantity": "logHR",
-      "expected": -0.0878992423848462,
+      "expected": -0.0878992423848459,
       "absolute_tolerance": 1e-09,
       "values_compared": 1,
       "required": true,

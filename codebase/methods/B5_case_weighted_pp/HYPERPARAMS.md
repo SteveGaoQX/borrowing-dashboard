@@ -4,7 +4,7 @@ DRAFT — not yet reviewed
 
 ## Existing callable variant (2026-11-29)
 
-The directly tested [freq_ppp.R](../../own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R)
+The platform's [freq_ppp_repaired.R](code/freq_ppp_repaired.R)
 retains nsamp_param=5, nrep=10000, c_star=.5, p_star=1.5, q=20 and rmst_tau=12;
 power_eta is a required input. The checks explicitly use power_eta=.975.
 The decision is `logHR + qnorm(power_eta)*SE < 0`; its calibration is not established.

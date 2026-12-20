@@ -1,34 +1,54 @@
 # B5 — Case-weighted power prior (Kwiatkowski et al. 2024)
 
-## Existing survival implementation: mathematical checks (2026-11-29)
+## Survival code used by the platform
 
-The implementation now being assessed is the existing callable
-[freq_ppp.R](../../own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R).
-No replacement engine was written. [Validation notes](code/VALIDATION_NOTES.md)
-describe the 17-added/23-removed-line source patch, independent references and
-remaining limitations. Three local repairs correct terminal censoring counts,
-RMST interval/time-origin mapping, and numerical integration at small hazards.
+The platform's survival code is [code/freq_ppp_repaired.R](code/freq_ppp_repaired.R). It is Steve's own rewrite of the
+method, `fit_adaptive_ph` and its helpers from the RWD_survival project
+([read-only copy](../../own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R), project commit 3740870, which already
+has the RMST fixes), with two changes marked `B5` in the file:
 
-[test-cwpp-survival.R](../../../engines/tests/testthat/test-cwpp-survival.R)
-passes 107 assertions and 91 required numerical checks. Ten additional finite-KDE
-accuracy diagnostics are reported separately; one misses the declared 0.03 target
-(0.943328857421875 versus ideal Box p=1). Overall status is **partially validated**.
-The old null-bias studies were not rerun, so those flags remain open.
+1. Censoring is counted once per person, on the last row (Zhenyu Tan, PR 16).
+2. The fit stops with a message when an interval of the censoring model has no external censoring. Without this stop
+   the censoring rate there has no finite estimate, the draws overflow, and `ks::kde` fails.
 
-Re-run the four saved [validation runs](runs/README.md) from the repository root:
+The copy in `own_projects/` is left as it was run in the project.
+
+### How this code differs from the authors' supplement code
+
+| | Authors' supplement (`02-full-sims.R`) | Platform (Steve's rewrite) |
+|---|---|---|
+| External patients who survive the first interval | the remaining time is imputed before the comparison | no imputation; the observed interval is compared |
+| Censoring model | events cut at τ, censoring cut separately at κ (median external censoring time); θ > 0 capped | censoring uses the event cut points; no cap |
+| Overall discount | `1/(1+exp(-200(2A - 0.99)))`, i.e. q = 400, c = 0.495: almost an on/off switch | q = 20, c = 0.5 (`g_c`) |
+| Shrinkage exponent p | 3 | default p_star = 1.5 (Steve's project used 1) |
+| Cut points | from the data (medians) | fixed, passed in |
+| Parameter draws for the weights | 1 | `nsamp_param = 5` |
+| Too few external censorings | runs | stops when fewer than 5 |
+| Output | log HR | log HR and RMST |
+
+### An error in the authors' code
+
+The authors fit the censoring model with `1 - nu` on every split row, so a person who is still followed past a cut point
+is also counted as censored in the earlier interval. Censoring happens once, at the end of follow-up. In the validation
+fixture the external patients have 27 censorings; the authors' rule counts 52. This changes the weights: on one test
+data set the mean final weight is 0.40 with the authors' rule and 0.29 with the correct one. Steve's project copies use the authors' rule; the platform does not.
+
+### Checks
+
+[test-cwpp-survival.R](../../../engines/tests/testthat/test-cwpp-survival.R) passes 109 assertions and 91 required
+numerical checks (runs/1-4, details in [code/VALIDATION_NOTES.md](code/VALIDATION_NOTES.md)). One of ten separate KDE
+accuracy diagnostics misses its 0.03 target (0.943328857421875 against the ideal Box p = 1). The old null-bias studies
+were not rerun. Rerun the four saved [validation runs](runs/README.md) from the repository root:
 
 ```sh
 Rscript --vanilla codebase/methods/B5_case_weighted_pp/run_survival_validation.R
 ```
 
-Requirements: R, testthat, jsonlite, survival, MASS and ks. The runner also checks
-the ignored `codebase/.library`; it installs nothing. The recorded Windows run uses
-R 4.5.2 and ks 1.15.3. CmdStan and hesim are not needed for these checks.
-The authors' supplement below is retained unchanged as a reference and legacy
-smoke-test target. The in-house implementation has different imputation,
-censoring-partition and calibration choices; full-pipeline equivalence is not claimed.
-Its decision remains a log-HR Wald test; RMST outputs are point summaries.
-Dashboard registration, paper reproduction and OC calibration remain pending.
+Requirements: R, testthat, jsonlite, survival, MASS and ks; the runner installs nothing. The saved runs are from the
+Mac mini (R 4.5, macOS arm64). Zhenyu's run on Windows gave the same checks but slightly different adaptive results
+(run 3, shifted fixture: log HR -0.4938 there, -0.4925 here): floating-point results differ in the last digits between
+the two machines, and the patients' Monte Carlo (KDE) Box p-values move with them. Same machine, same seed: identical results.
+The decision is a log-HR Wald test; RMST is a point summary. Studio registration and OC calibration are not done.
 
 **Method.** Each external-control patient (more precisely each person-interval row of a piecewise-exponential
 model) gets its own power-prior weight a0_i: Box's prior-predictive p-value of that patient's observed time under the
@@ -47,7 +67,7 @@ doi:10.1093/biomtc/ujae019 (PMC10968526; arXiv 2305.05913). Review row B5.
 |---|---|---|---|---|---|---|
 | 1 | Authors' code published with the paper (`2023-12-31-Code.zip`) | journal supplement (authors' scripts) | 2023-12-31 | https://pmc.ncbi.nlm.nih.gov/articles/PMC10968526/ (supporting information) | survival (PWE PH, covariates age + sex) | `codebase/methods/B5_case_weighted_pp/code/supplement_2023-12-31/` (see code/SOURCE.md) |
 | 2 | kwiatkowski-evan/case-weighted-power-priors | GitHub (authors' scripts) | HEAD 7570e7dd, 2022-06-30 | https://github.com/kwiatkowski-evan/case-weighted-power-priors | survival | `codebase/packages/case-weighted-power-priors/` (code/ only; logs, output, rpkgs, slurm excluded) |
-| 3 | Existing RWD_survival `fit_adaptive_ph` | in-house callable variant | baseline `edf404e` with mathematical repairs | [source](../../own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R) | survival | implementation directly assessed in runs/1-4; methodological differences and KDE accuracy flag retained |
+| 3 | Steve's RWD_survival `fit_adaptive_ph` | in-house rewrite, the platform's survival code | project commit 3740870 + censoring once per person + no-censoring stop | [code/freq_ppp_repaired.R](code/freq_ppp_repaired.R) | survival | implementation directly assessed in runs/1-4; methodological differences and KDE accuracy flag retained |
 
 The earlier MDS-1 M5_CWPP reimplementation follows the older GitHub settings and
 is a separate legacy comparison, not the mathematical oracle for these runs.

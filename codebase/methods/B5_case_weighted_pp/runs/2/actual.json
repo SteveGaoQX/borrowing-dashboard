@@ -12,12 +12,13 @@
   "outputs": {},
   "repairs": null,
   "provenance": {
-    "engine": "codebase/own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R",
+    "engine": "codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R",
     "baseline_revision": "edf404e",
+    "baseline_engine": "codebase/own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R",
     "baseline_blob": "0cb2f84cef219e181c3fe7abb32d8b092ea3ff07",
-    "current_blob": "889ef7b4472ae37f5c11762fefe78c4f697caa7d",
-    "R": "R version 4.5.2 (2025-10-31 ucrt)",
-    "platform": "x86_64-w64-mingw32",
+    "current_blob": "9e6903400424adb439da257aa5460c31c18ce2e1",
+    "R": "R version 4.5.1 (2025-06-13)",
+    "platform": "aarch64-apple-darwin20",
     "packages": {
       "testthat": "3.3.2",
       "jsonlite": "2.0.0",
@@ -30,6 +31,6 @@
       "Inversion",
       "Rejection"
     ],
-    "elapsed_seconds": 12.64
+    "elapsed_seconds": 2.465
   }
 }

@@ -39,7 +39,7 @@
     {
       "case": "compatible",
       "quantity": "final_weights[worst=1]",
-      "expected": 0.521357910644129,
+      "expected": 0.521350326129952,
       "absolute_tolerance": 1e-14,
       "values_compared": 85,
       "required": true,
@@ -48,7 +48,7 @@
     {
       "case": "compatible",
       "quantity": "conditional_coefficients[worst=3]",
-      "expected": 0.222331973670246,
+      "expected": 0.222334965865411,
       "absolute_tolerance": 1e-06,
       "values_compared": 5,
       "required": true,
@@ -57,7 +57,7 @@
     {
       "case": "compatible",
       "quantity": "conditional_SE",
-      "expected": 0.231755622780251,
+      "expected": 0.231756329772939,
       "absolute_tolerance": 1e-05,
       "values_compared": 1,
       "required": true,
@@ -66,7 +66,7 @@
     {
       "case": "compatible",
       "quantity": "RMST_Z0",
-      "expected": 6.26737846493088,
+      "expected": 6.2673855474795,
       "absolute_tolerance": 1e-08,
       "values_compared": 1,
       "required": true,
@@ -75,7 +75,7 @@
     {
       "case": "compatible",
       "quantity": "RMST_Z1",
-      "expected": 6.26030528655486,
+      "expected": 6.26029965284834,
       "absolute_tolerance": 1e-08,
       "values_compared": 1,
       "required": true,
@@ -93,7 +93,7 @@
     {
       "case": "shift",
       "quantity": "conditional_coefficients[worst=5]",
-      "expected": -0.66596991412131,
+      "expected": -0.665969922838864,
       "absolute_tolerance": 1e-06,
       "values_compared": 5,
       "required": true,
@@ -102,7 +102,7 @@
     {
       "case": "shift",
       "quantity": "conditional_SE",
-      "expected": 0.223179867983693,
+      "expected": 0.223179868998125,
       "absolute_tolerance": 1e-05,
       "values_compared": 1,
       "required": true,
@@ -129,7 +129,7 @@
     {
       "case": "heavy_censoring",
       "quantity": "final_weights[worst=1]",
-      "expected": 0.509068778508924,
+      "expected": 0.502910829906305,
       "absolute_tolerance": 1e-14,
       "values_compared": 69,
       "required": true,
@@ -137,8 +137,8 @@
     },
     {
       "case": "heavy_censoring",
-      "quantity": "conditional_coefficients[worst=3]",
-      "expected": 0.253598630290915,
+      "quantity": "conditional_coefficients[worst=5]",
+      "expected": -0.492468023358302,
       "absolute_tolerance": 1e-06,
       "values_compared": 5,
       "required": true,
@@ -147,7 +147,7 @@
     {
       "case": "heavy_censoring",
       "quantity": "conditional_SE",
-      "expected": 0.23099039380341,
+      "expected": 0.231210222526955,
       "absolute_tolerance": 1e-05,
       "values_compared": 1,
       "required": true,
@@ -156,7 +156,7 @@
     {
       "case": "heavy_censoring",
       "quantity": "RMST_Z0",
-      "expected": 5.86283340024461,
+      "expected": 5.86728538225354,
       "absolute_tolerance": 1e-08,
       "values_compared": 1,
       "required": true,
@@ -165,7 +165,7 @@
     {
       "case": "heavy_censoring",
       "quantity": "RMST_Z1",
-      "expected": 7.06929156924558,
+      "expected": 7.06985559874379,
       "absolute_tolerance": 1e-08,
       "values_compared": 1,
       "required": true,

@@ -4,13 +4,13 @@ DRAFT — not yet reviewed
 
 ## Current callable variant and validation (2026-11-29)
 
-The existing [freq_ppp.R](../../own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R)
-is checked directly; no replacement engine was created. Repairs and exact scope
+The platform's [freq_ppp_repaired.R](code/freq_ppp_repaired.R) (Steve's RWD_survival rewrite plus
+the changes listed in the README) is checked directly. Repairs and exact scope
 are in [VALIDATION_NOTES.md](code/VALIDATION_NOTES.md). Its event-interval censoring
 model now counts only terminal censorings. RMST uses correctly ordered interval
 hazards, time zero and a stable exponential integral.
 
-Four runs pass 107 assertions and 91 required numerical checks; one of ten KDE
+Four runs pass 109 assertions and 91 required numerical checks; one of ten KDE
 accuracy targets is missed. Thus this is partially validated, with the old study
 bias, finite-KDE accuracy, OC calibration and paper-equivalence flags retained.
 The in-house defaults p_star=1.5, c_star=.5 and q=20 are unchanged. It does not
