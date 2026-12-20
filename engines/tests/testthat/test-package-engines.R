@@ -42,6 +42,28 @@ test_that("rMAP engine runs, labels ESS definitions, and robust weight updates u
   expect_true(abs(sum(vapply(r_conc$borrowing$control_prior_mixture, `[[`, numeric(1), "weight")) - 1) < 1e-8)
 })
 
+test_that("rMAP with one historical study uses the study directly, not a MAP prior (RMAP 1.7)", {
+  skip_if_not_installed("RBesT")
+  # binary: informative component Beta(1 + x_h, 1 + n_h - x_h), robustified with Beta(1, 1); exact conjugate posterior
+  ds <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30)), xc = 9, nc = 30)
+  r <- engine_rmap_rbest(ds, list(robust_weight = 0.2), example_estimand(), example_execution(seed = 5, n_draws = 20000))
+  mix <- r$borrowing$control_prior_mixture
+  expect_equal(c(mix[[1]]$weight, mix[[1]]$a, mix[[1]]$b), c(0.8, 31, 71))
+  expect_equal(c(mix[[2]]$weight, mix[[2]]$a, mix[[2]]$b), c(0.2, 1, 1))
+  post <- RBesT::postmix(RBesT::mixbeta(c(0.8, 31, 71), c(0.2, 1, 1)), r = 9, n = 30)
+  expect_equal(r$borrowing$conflict_diagnostics$posterior_informative_weight, unname(post[1, 1]), tolerance = 1e-10)
+  expect_match(r$borrowing$prior_description, "one historical study used directly.*not a MAP prior")
+  expect_true(any(grepl("not a MAP prior", r$warnings)))
+  expect_gt(r$borrowing$conflict_diagnostics$map_ess[[1]]$value, 100)   # ~102 patients, not the ~9 a one-study gMAP gives
+  # continuous: N(mean_h, sd_h^2 / n_h) with sigma = sd_h; the intercept prior is not used
+  dc <- cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, mean = 10, sd = 4)))
+  rc <- engine_rmap_rbest(dc, list(robust_weight = 0.2, beta_prior = list(mean = "historical_mean")), cont_estimand(), list(seed = 3, n_draws = 20000))
+  m1 <- rc$borrowing$control_prior_mixture[[1]]
+  expect_equal(c(m1$weight, m1$mean, m1$sd), c(0.8, 10, 0.4))
+  expect_equal(rc$borrowing$conflict_diagnostics$sigma_historical, 4)
+  expect_match(rc$borrowing$prior_description, "one historical study used directly.*beta_prior is not used")
+})
+
 test_that("rMAP robust component follows robust_mean by the RBesT rule, Beta(2m, 2(1 - m))", {
   skip_if_not_installed("RBesT")
   map <- RBesT::mixbeta(c(0.6, 20, 60), c(0.4, 5, 12))

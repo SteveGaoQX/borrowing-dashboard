@@ -59,6 +59,13 @@ Survival comes after continuous; its estimand (which log HR, or RMST) is still o
   normal N(robust_mean, sigma_h^2 / robust_n); robust_mean defaults to the MAP prior mean (RBesT's default; the article
   recommends choosing it explicitly). Unlike binary, any robust_mean is allowed: the ELIR ESS of a normal component is
   always defined. ESS (elir, moment, morita) is `RBesT::ess(sigma = sigma_h)`.
+- **RMAP with one historical study** (RMAP 1.7, both endpoints): no MAP prior. With one study the between-study SD rests
+  on its prior alone and the MAP prior is very wide (binary, tau ~ HalfNormal(1), 100 patients at 30%: MAP ESS 8.9,
+  against 102 for the study itself). The study is the informative component itself: Beta(1 + x_h, 1 + n_h - x_h) on a
+  binary endpoint, N(mean_h, sd_h^2 / n_h) with sigma = sd_h on a continuous one, robustified as above. tau_prior,
+  n_components and beta_prior are not used; the continuous register still asks for beta_prior's centre, and the result
+  says it was not used. Results and warnings say the prior is not a MAP prior. SAM with `informative_prior: map` keeps
+  fitting gMAP to one study.
 - **SAM**: informative prior = the pooled normal (precision-weighted historical means) or the MAP mixture; weight
   w = 1 / (1 + R) from SAMprior's summary-data likelihood-ratio test at margin delta with the current-control mean, n
   and sd (method LRT); with `prior_odds` other than 1 (Steve, 2026-10-28) SAMprior's posterior-probability-ratio weight

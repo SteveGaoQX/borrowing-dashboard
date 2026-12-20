@@ -158,6 +158,14 @@ rmap_check_robust_component <- function(robust_weight, robust_mean) {
   invisible(TRUE)
 }
 
+# One historical study (RMAP 1.7, Steve 2026-12-20): no MAP. With a single study the between-study SD tau rests on its
+# prior alone and the MAP prior is very wide (binary, tau ~ HalfNormal(1), 100 patients at 30%: MAP ESS 8.9, against 102
+# for the study itself), so the study is used directly as the informative component, Beta(1 + x_h, 1 + n_h - x_h) (the
+# Mix50 construction: robustified as usual). This is not a meta-analytic-predictive prior; results say so.
+rmap_single_study_binary <- function(hc) {
+  list(map_mix = RBesT::mixbeta(c(1, 1 + hc$x, 1 + hc$n - hc$x)), summary = NULL, max_rhat = NA_real_, tau_prior = NULL, single_study = TRUE)
+}
+
 engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list()) {
   if (is_continuous(dataset)) return(engine_rmap_rbest_normal(dataset, params, estimand, execution, rules))  # 22_engines_continuous.R
   hc <- hist_counts(dataset)
@@ -167,7 +175,7 @@ engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list
   m_rob <- params$robust_mean %||% 0.5
   rmap_check_robust_component(w_rob, m_rob)
   xc <- dataset$current$control$x; nc <- dataset$current$control$n
-  fm <- fit_map_mixture(hc, params, execution)
+  fm <- if (hc$H == 1) rmap_single_study_binary(hc) else fit_map_mixture(hc, params, execution)
   map_mix <- fm$map_mix
   prior <- rmap_robustify(map_mix, w_rob, m_rob)
   post <- RBesT::postmix(prior, r = xc, n = nc)
@@ -184,14 +192,18 @@ engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list
     conflict_diagnostics = list(posterior_informative_weight = post_inf_w, posterior_informative_weight_definition = "rmap_posterior_informative_weight",
                                 tau_posterior = tau_sum, tau_prior = fm$tau_prior, n_mixture_components_map = ncol(map_mix),
                                 max_rhat = fm$max_rhat, map_ess = ess_all(map_mix)),
-    prior_description = sprintf("MAP prior from %d historical studies (logit-normal random effects, tau ~ %s(%g)), %d-component Beta mixture%s",
-                                hc$H, fm$tau_prior$dist %||% "HalfNormal", fm$tau_prior$scale, ncol(map_mix),
-                                if (n_rob) sprintf(", robustified with weight %g on Beta(%g, %g) (RBesT robustify, mean %g)", w_rob, rob_ab[1], rob_ab[2], m_rob) else ""),
+    prior_description = paste0(
+      if (isTRUE(fm$single_study))
+        sprintf("one historical study used directly as the informative component, Beta(1 + %g, 1 + %g - %g) (not a MAP prior: with one study the between-study SD would rest on its prior alone)", hc$x, hc$n, hc$x)
+      else sprintf("MAP prior from %d historical studies (logit-normal random effects, tau ~ %s(%g)), %d-component Beta mixture",
+                   hc$H, fm$tau_prior$dist %||% "HalfNormal", fm$tau_prior$scale, ncol(map_mix)),
+      if (n_rob) sprintf(", robustified with weight %g on Beta(%g, %g) (RBesT robustify, mean %g)", w_rob, rob_ab[1], rob_ab[2], m_rob) else ""),
     control_prior_mixture = mixture_components(prior, "map", "robust", n_rob))
   warns <- character()
-  if (hc$H < 3) warns <- c(warns, sprintf("only %d historical stud%s: between-study heterogeneity tau is driven by its prior", hc$H, if (hc$H == 1) "y" else "ies"))
+  if (hc$H == 1) warns <- c(warns, "one historical study: used directly as the informative component (Beta from its counts), not a MAP prior")
+  if (hc$H == 2) warns <- c(warns, "only 2 historical studies: between-study heterogeneity tau is driven by its prior")
   if (is.finite(fm$max_rhat) && fm$max_rhat > 1.05) warns <- c(warns, sprintf("gMAP max Rhat = %.3f (> 1.05): MCMC may not have converged", fm$max_rhat))
   out$warnings <- warns
-  out$engine <- engine_meta("RBesT", "RBesT", "gMAP/automixfit/robustify/postmix")
+  out$engine <- engine_meta("RBesT", "RBesT", if (hc$H == 1) "mixbeta/robustify/postmix (one historical study, no gMAP)" else "gMAP/automixfit/robustify/postmix")
   out
 }
