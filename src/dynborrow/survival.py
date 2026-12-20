@@ -53,27 +53,55 @@ def pskm_t_star_issues(plan: dict, ds: dict) -> list[str]:
         ts = t_star_of(ds, plan.get("estimand"))
     except (KeyError, TypeError, ValueError, IndexError):
         return []
-    taus = []
-    for c in plan.get("configurations", []):
-        if c.get("method_id") == "PSKM" and (c.get("params") or {}).get("tau") is not None:
-            taus.append((c["config_id"], c["params"]["tau"]))
-            for s in plan.get("sensitivity", []):
-                if s.get("base_config_id") == c["config_id"] and s.get("param") == "tau":
-                    taus += [(f"{c['config_id']} (grid)", v) for v in s.get("values", [])]
+    taus = _pskm_taus(plan)
+    if not taus:
+        return []
+    src = "estimand.t_star" if (plan.get("estimand") or {}).get("t_star") is not None else "default"
+    distinct = list(dict.fromkeys(float(t) for _, t in taus))
+    if len(distinct) > 1:      # one plan, one time point: no single t* can match them all
+        return [f"PSKM time points differ ({', '.join(_num(t) for t in distinct)}): every method of a plan is compared at one "
+                "time point, so remove the grid on tau, or run each time point as its own plan"]
     # exactly equal: a Kaplan-Meier curve jumps at event times, so two nearly equal time points can differ by an event
-    bad = [(cid, t) for cid, t in taus if isinstance(t, (int, float)) and not isinstance(t, bool) and float(t) != ts]
-    return [f"{cid}: PSKM tau = {t:g} differs from the plan's t* = {ts:g} ({'estimand.t_star' if (plan.get('estimand') or {}).get('t_star') is not None else 'default'}); "
-            f"set estimand.t_star = {t:g} so that every method is compared at the same time point" for cid, t in bad]
+    t = distinct[0]
+    if t == ts:
+        return []
+    return [f"{', '.join(cid for cid, _ in taus)}: PSKM tau = {_num(t)} differs from the plan's t* = {_num(ts)} ({src}); "
+            f"set estimand.t_star = {_num(t)} so that every method is compared at the same time point"]
+
+
+def _num(x: float) -> str:
+    """A time point written to full precision (shortest round-trip), so two values that differ never print the same."""
+    r = repr(float(x))
+    return r[:-2] if r.endswith(".0") else r
+
+
+def _pskm_taus(plan: dict) -> list[tuple[str, float]]:
+    """(where, tau) for every numeric PSKM tau of a plan, grid values included; malformed entries are left to the
+    schema and parameter validators."""
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    confs = plan.get("configurations") if isinstance(plan.get("configurations"), list) else []
+    sens = plan.get("sensitivity") if isinstance(plan.get("sensitivity"), list) else []
+    out = []
+    for c in confs:
+        if not (isinstance(c, dict) and c.get("method_id") == "PSKM" and isinstance(c.get("params"), dict)):
+            continue
+        if num(c["params"].get("tau")):
+            out.append((str(c.get("config_id")), c["params"]["tau"]))
+        for g in sens:
+            if isinstance(g, dict) and g.get("base_config_id") == c.get("config_id") and g.get("param") == "tau" \
+                    and isinstance(g.get("values"), list):
+                out += [(f"{c.get('config_id')} (grid)", v) for v in g["values"] if num(v)]
+    return out
 
 
 def align_pskm_t_star(plan: dict) -> dict:
     """Draft step: when the plan sets no t* and its PSKM configurations share one tau, t* becomes that tau."""
-    est = plan.setdefault("estimand", {})
-    taus = {float(t) for c in plan.get("configurations", []) if c.get("method_id") == "PSKM"
-            for t in [(c.get("params") or {}).get("tau")]
-            if isinstance(t, (int, float)) and not isinstance(t, bool)}      # malformed values are left to the validators
+    est = plan.get("estimand")
+    if not isinstance(est, dict):
+        return plan                    # left to the schema validator
+    taus = {float(t) for cid, t in _pskm_taus(plan) if not cid.endswith("(grid)")}
     if est.get("t_star") is None and len(taus) == 1:
-        est["t_star"] = float(next(iter(taus)))
+        est["t_star"] = next(iter(taus))
     return plan
 
 

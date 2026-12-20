@@ -104,12 +104,12 @@ def test_every_entry_compares_PSKM_at_the_plan_t_star(tmp_path):
     """tau and t* must agree: drafting sets t* = tau; a plan given to the runner with another t* (set or default), or a
     tau grid, is refused before anything runs."""
     ds = _ds()
-    with pytest.raises(ExecutionRefused, match=r"PSKM tau = 12 differs from the plan's t\* = 27.6378 \(default\)"):
+    with pytest.raises(ExecutionRefused, match=r"PSKM tau = 12 differs from the plan's t\* = 27.6378\d* \(default\)"):
         run_plan(_plan(ds, {"total_borrow": 64, "tau": 12}), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
     with pytest.raises(ExecutionRefused, match=r"differs from the plan's t\* = 18 \(estimand.t_star\)"):
         run_plan(_plan(ds, {"total_borrow": 64, "tau": 12}, t_star=18), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
     grid = dict(_plan(ds, {"total_borrow": 64, "tau": 12}, t_star=12), sensitivity=[{"base_config_id": "pskm", "param": "tau", "values": [6]}])
-    with pytest.raises(ExecutionRefused, match=r"pskm \(grid\): PSKM tau = 6"):
+    with pytest.raises(ExecutionRefused, match=r"PSKM time points differ \(12, 6\)"):
         run_plan(grid, ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
     from dynborrow.agent.tools import PlanningToolbox
     v = PlanningToolbox(ds, REG, dataset_dir=DATASETS).validate_plan(_plan(ds, {"total_borrow": 64, "tau": 12}))
@@ -118,9 +118,14 @@ def test_every_entry_compares_PSKM_at_the_plan_t_star(tmp_path):
     for bad in ("not-set", [12]):                                                  # malformed tau: a problem, not an exception
         v = PlanningToolbox(ds, REG, dataset_dir=DATASETS).validate_plan(_plan(ds, {"total_borrow": 64, "tau": bad}))
         assert not v["ok"] and any("tau" in p for p in v["problems"])
+    odd = _plan(ds, {"total_borrow": 64, "tau": 12}); odd["configurations"][0]["params"] = [1]   # malformed container
+    assert not PlanningToolbox(ds, REG, dataset_dir=DATASETS).validate_plan(odd)["ok"]
+    nt = _plan(ds, {"total_borrow": 64, "tau": 13.164399999}, t_star=13.1644)
+    with pytest.raises(ExecutionRefused, match=r"tau = 13.164399999 differs from the plan's t\* = 13.1644 "):
+        run_plan(nt, ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
     near = dict(_plan(ds, {"total_borrow": 64, "tau": 13.1644}, t_star=13.1644),
                 sensitivity=[{"base_config_id": "pskm", "param": "tau", "values": [13.164399999]}])
-    with pytest.raises(ExecutionRefused, match="13.1644"):                       # nearly equal is not equal at an event time
+    with pytest.raises(ExecutionRefused, match=r"time points differ \(13.1644, 13.164399999\)"):                       # nearly equal is not equal at an event time
         run_plan(near, ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
 
 
