@@ -93,6 +93,11 @@ run_configuration <- function(envelope, dataset) {
         stop(sprintf("this PP_FIXED %s analysis was made before PP_FIXED 2.0, whose default engine and model changed on binary and continuous endpoints (hdbayes glm.pp: a regression with covariates when the data have them, a normal prior on the logit intercept, the continuous variance estimated), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit cbc8de3", envelope$method_version), call. = FALSE)
       if (identical(cfg$method_id, "NPP") && is_continuous(dataset) && grepl("^1\\.", envelope$method_version %||% ""))
         stop(sprintf("this continuous NPP %s analysis was made before NPP 2.0, whose default engine and model changed on the continuous endpoint (hdbayes lm.npp: the variance estimated and shared, one a0 per historical study, covariates when the data have them), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit cbc8de3", envelope$method_version), call. = FALSE)
+      # RMAP 1.8: participant-level covariates are fitted with hdbayes; a saved analysis of such a dataset fitted the summary
+      # data without covariates (RBesT) and would silently change
+      if (identical(cfg$method_id, "RMAP") && length(unlist(dataset$participant_level$columns$covariates)) && !identical(cfg$params$adjust, FALSE) &&
+          grepl("^1\\.[0-7]$", envelope$method_version %||% ""))
+        stop(sprintf("this RMAP %s analysis was made before RMAP 1.8, which fits the dataset's participant-level covariates with hdbayes (earlier versions fitted the summary data without covariates), so the numbers differ. Rerun it as a new analysis, rerun it with adjust: false for the summary-data fit, or reproduce it at the commit before RMAP 1.8", envelope$method_version), call. = FALSE)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)

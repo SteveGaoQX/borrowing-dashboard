@@ -63,7 +63,10 @@ def test_example_plan_runs_ps_sam_end_to_end(name, quantities, tmp_path):
     plan = reference_power_prior_engines(example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False))   # no CmdStan: reference engines
     cfg = next(c for c in plan["configurations"] if c["method_id"] == "PS_SAM")
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
-    assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
+    # RMAP with participant-level covariates fits through hdbayes (CmdStan); GitHub's CI has no CmdStan
+    ran = [r for r in rec.results if "CmdStan was not found" not in (r.get("error") or "")]
+    assert all(r["method_id"] == "RMAP" for r in rec.results if r not in ran)
+    assert [r["status"] for r in ran] == ["ok"] * len(ran), [r.get("error") for r in ran]
     r = next(r for r in rec.results if r["method_id"] == "PS_SAM")
     assert schema_errors(r, "result") == []
     assert set(r["estimates"]) == set(quantities)

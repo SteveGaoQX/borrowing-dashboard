@@ -53,7 +53,9 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "meta-analytic-predictive, MAP, prior), mixed with a vague component; when the current controls "
                "disagree with the prediction, the data shift weight towards the vague component. A robust weight of "
                "0 gives the plain MAP prior, which approximately equals fitting a hierarchical model to all control "
-               "arms (exactly so for the exact MAP prior; Schmidli et al. 2014)."},
+               "arms (exactly so for the exact MAP prior; Schmidli et al. 2014). With one external study there is no "
+               "meta-analysis: the study itself is the informative part. With participant-level covariates the same "
+               "is done on regressions (hdbayes), and with one study the slopes then always come from that study."},
     "EB_RMAP": {"name": "Empirical Bayes robust MAP prior (EB-rMAP)", "short": "EB-rMAP",
         "how": "The robust MAP prior, but the weight of the vague component is not fixed in advance: it is the "
                "smallest weight that makes the current controls compatible enough with the prior (prior predictive "
@@ -336,7 +338,7 @@ def caution(method_id: str, dataset: dict) -> str | None:
     """A one-line caution shown under a method in the list, when the data make it a weaker choice."""
     n_hist = len(dataset.get("historical") or [])
     if method_id == "RMAP" and n_hist == 1:
-        return "One external study: the between-study spread comes from its prior."
+        return "One external study: used directly as the informative part, not a meta-analysis."
     if method_id == "PP_FIXED":
         return "Borrows the same amount whatever the data show."
     if method_id == "FULL_POOL":
@@ -555,8 +557,8 @@ def does_line(method_id: str, dataset: dict) -> str:
         "PSCL": "Borrows where current-trial patients and the external ones overlap on the covariates.",
         "PSKM": "Adds external controls to the control survival curve where the covariates overlap.",
         "PS_PP": "Power prior on external controls where the covariates overlap.",
-        "RMAP": (f"Meta-analysis of {'the external study' if n_h == 1 else f'the {n_h} external studies'}; a vague "
-                 f"part takes weight when the concurrent controls disagree."),
+        "RMAP": (("The external study itself" if n_h == 1 else f"Meta-analysis of the {n_h} external studies") +
+                 "; a vague part takes weight when the concurrent controls disagree."),
         "EB_RMAP": (f"Robust MAP from {'the external study itself' if n_h == 1 else f'a meta-analysis of the {n_h} external studies'}; "
                     f"the vague weight is chosen from how well the concurrent controls fit."),
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",

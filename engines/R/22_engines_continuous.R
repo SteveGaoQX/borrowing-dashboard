@@ -102,6 +102,8 @@ rmap_single_study_normal <- function(hn) {   # cached as rmap_single_study_binar
 engine_rmap_rbest_normal <- function(dataset, params, estimand, execution, rules = list()) {
   hn <- hist_normal(dataset)
   if (hn$H == 0) stop("RMAP requires at least one historical study")
+  cov <- rmap_try_covariates(dataset, params, estimand, execution, rules)   # 38_engine_rmap_hdbayes.R
+  if (length(cov)) return(cov)
   w_rob <- params$robust_weight %||% 0.2
   if (w_rob < 0 || w_rob > 1) stop("robust_weight must lie in [0, 1]")
   n_rob <- params$robust_n %||% 1
@@ -144,7 +146,7 @@ engine_rmap_rbest_normal <- function(dataset, params, estimand, execution, rules
   if (single) warns <- c(warns, "one historical study: used directly as the informative component (its mean and SE), not a MAP prior; the intercept prior beta_prior is not used")
   if (hn$H == 2) warns <- c(warns, "only 2 historical studies: between-study heterogeneity tau is driven by its prior")
   if (is.finite(fm$max_rhat) && fm$max_rhat > 1.05) warns <- c(warns, sprintf("gMAP max Rhat = %.3f (> 1.05): MCMC may not have converged", fm$max_rhat))
-  out$warnings <- warns
+  out$warnings <- c(attr(cov, "why"), warns)
   if (single) out$borrowing$conflict_diagnostics$max_rhat <- NULL   # no MCMC on this route
   out$engine <- engine_meta("RBesT", "RBesT", if (single) "mixnorm/robustify/postmix (one historical study used directly, no MCMC)" else "gMAP(gaussian)/automixfit/robustify/postmix")
   out

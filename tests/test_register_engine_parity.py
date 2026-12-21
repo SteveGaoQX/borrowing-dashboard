@@ -35,7 +35,8 @@ def _schema_params(method_id: str, endpoint: str | None = None) -> set[str]:
 
 
 def test_rmap_register_parameters_equal_engine_reads():
-    reads = _engine_reads(("14_engine_rmap.R", "engine_rmap_rbest"), ("14_engine_rmap.R", "fit_map_mixture"), ("14_engine_rmap.R", "fit_map_mixture_uncached"))
+    reads = _engine_reads(("14_engine_rmap.R", "engine_rmap_rbest"), ("14_engine_rmap.R", "fit_map_mixture"), ("14_engine_rmap.R", "fit_map_mixture_uncached"),
+                          ("38_engine_rmap_hdbayes.R", "rmap_try_covariates"), ("38_engine_rmap_hdbayes.R", "rmap_hdbayes_settings_binary"))
     assert reads == _schema_params("RMAP")
 
 
@@ -126,7 +127,8 @@ def test_continuous_register_parameters_equal_engine_reads():
     assert _engine_reads(("22_engines_continuous.R", "engine_pp_fixed_normal")) | (hd - {"a0_prior"}) == _schema_params("PP_FIXED", "continuous")
     assert _engine_reads(("22_engines_continuous.R", "engine_rmap_rbest_normal"),
                          ("22_engines_continuous.R", "fit_map_mixture_normal"),
-                         ("22_engines_continuous.R", "fit_map_mixture_normal_uncached")) == _schema_params("RMAP", "continuous")
+                         ("22_engines_continuous.R", "fit_map_mixture_normal_uncached"),
+                         ("38_engine_rmap_hdbayes.R", "rmap_try_covariates"), ("38_engine_rmap_hdbayes.R", "rmap_hdbayes_settings_normal")) == _schema_params("RMAP", "continuous")
     reads = _engine_reads(("22_engines_continuous.R", "engine_sam_samprior_normal"), ("22_engines_continuous.R", "fit_map_mixture_normal"),
                          ("22_engines_continuous.R", "fit_map_mixture_normal_uncached"))
     schema = _schema_params("SAM", "continuous")

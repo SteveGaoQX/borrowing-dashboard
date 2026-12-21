@@ -66,6 +66,27 @@ Survival comes after continuous; its estimand (which log HR, or RMST) is still o
   n_components and beta_prior are not used; the continuous register still asks for beta_prior's centre, and the result
   says it was not used. Results and warnings say the prior is not a MAP prior. SAM with `informative_prior: map` keeps
   fitting gMAP to one study.
+- **RMAP with participant-level covariates** (RMAP 1.8, both endpoints; engines/R/38_engine_rmap_hdbayes.R): when the
+  records list covariates and adjust is not false, hdbayes 0.2.0 replaces RBesT. One GLM per study (logit or normal) with
+  intercept, slopes (covariates centred and per sd over all records) and treatment; the treatment coefficient is not
+  borrowed. Several historical studies: `hdbayes::glm.rmap` as it is (every coefficient exchangeable across studies,
+  between-study SD ~ HalfNormal(tau_prior scale); MAP and vague parts mixed by marginal likelihood). One historical study
+  (no MAP): the current trial pooled with the study (one intercept, power prior a0 = 1), mixed with a model that gives
+  the current trial its own intercept but shares the slopes, both fitted with `hdbayes::glm.post` and weighted with
+  `glm.logml.post` as glm.rmap weights. The vague part shares the slopes because a vague part with vague slopes (as in
+  glm.rmap) must learn every slope again: the marginal likelihood penalizes each one and the vague part almost never
+  wins. In a simulation with one study of 300 at 0.29, 150 current patients, 4 covariates, a current control rate of 0.46
+  kept the informative weight at 1.00 (control estimate 0.36); with shared slopes it fell to 0.23 (0.48), close to the
+  covariate-free RBesT result (0.44). With one study the slopes therefore always come from the history; only the control
+  level is robustified. Checks: the engine equals a direct `glm.rmap` call with the same data, priors and seed
+  (test-rmap-hdbayes.R); without covariates (a noise covariate with slope prior sd 0.001), three studies of 100/120/90,
+  hdbayes and RBesT agree: 15/50 current controls, weight 0.953 vs 0.945, control mean 0.3042 vs 0.3037; 30/50, weight
+  0.446 vs 0.428, 0.5772 vs 0.5798 (their vague parts differ: N(0, 2^2) on the logit against Beta(1, 1)). Priors:
+  binary intercept N(0, beta_prior_sd^2), slopes N(0, covariate_prior_scale^2) per covariate sd (default 10), treatment
+  trt_prior (default N(0, 10^2)), the same in the MAP hyperprior and the vague part; continuous intercept from beta_prior
+  (centre required), vague intercept the unit-information N(robust_mean, sigma_h^2 / robust_n), slopes
+  N(0, (covariate_prior_scale sigma_h)^2) (default 100), outcome sd HalfNormal(10 sigma_h). hdbayes, bridgesampling,
+  instantiate and their dependencies are now in engines/renv.lock. Not done: prior ESS on this route (no mixture).
 - **SAM**: informative prior = the pooled normal (precision-weighted historical means) or the MAP mixture; weight
   w = 1 / (1 + R) from SAMprior's summary-data likelihood-ratio test at margin delta with the current-control mean, n
   and sd (method LRT); with `prior_odds` other than 1 (Steve, 2026-10-28) SAMprior's posterior-probability-ratio weight

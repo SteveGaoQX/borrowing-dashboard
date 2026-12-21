@@ -13,6 +13,7 @@ changelog:
   - "2026-12-21: COMMENSURATE_SURV 1.0 validation_pending -> ready (survival only): psborrow2's piecewise exponential commensurate model enters the Studio's method list and the planning tools; the model and its defaults are unchanged"
   - "2026-12-20: SURV_EXNEX 2.0 -> 2.1: eta's default prior is the paper's analysis prior N(log(pooled historical events / exposure), 1) (RN2020 Sec. 3.1 (ii); was N(0, 10^2)), used for the MAP prior derivation and the analysis; the stratified current-only reference keeps eta ~ N(0, 10^2) (Sec. 3.1 (iii)) whatever the analysis hyperpriors. hyperpriors.initial_mean takes a number or historical_pooled. A saved 2.0 analysis is refused"
   - "2026-12-20: PS_COMMENSURATE 0.0 -> 1.0 (ready, binary; Steve, 2026-12-20: one method with both weighting and matching, weighting by default; defaults as the paper; matching as the authors' code; wrap psborrow2): step 1 PS weights (sum = number of external controls, Kish as an option) or optimal 1:1 matching of all current patients, step 2 psborrow2's commensurate prior with likelihood weights, tau ~ Gamma(1, 1). The separate entry PS_COMMENSURATE_MATCHED is removed (now route = matching)"
+  - "2026-12-20: RMAP 1.7 -> 1.8 (Steve, 2026-12-18 and 2026-12-20: covariates through hdbayes; one study with covariates uses the study itself): when the dataset has participant-level records with covariates and adjust is not false, RMAP fits one GLM per study with hdbayes 0.2.0, glm.rmap for several historical studies and, for one, the current trial pooled with the study (power prior a0 = 1) mixed as glm.rmap mixes with a model that gives the current trial its own intercept but shares the slopes (Steve, 2026-12-20 19:32: a vague part with vague slopes almost never wins, even under clear conflict); new settings adjust, covariate_prior_scale and trt_prior; participant_level is optional. Without covariates: unchanged (RBesT)"
   - "2026-12-20: RMAP 1.6 -> 1.7 (Steve, 2026-12-20: with one historical study, no MAP): with a single historical study the between-study SD rests on its prior alone and the MAP prior is very wide (binary, tau ~ HalfNormal(1), 100 patients at 30%: MAP ESS 8.9 against 102 for the study itself), so the study is used directly as the informative component, Beta(1 + x_h, 1 + n_h - x_h) (binary) or N(mean_h, sd_h^2 / n_h) (continuous), and robustified as before (the Mix50 construction). Results say this is not a MAP prior. Two or more studies: unchanged"
   - "2026-12-20: PP_FIXED 1.2 -> 2.0 and NPP 1.3 -> 2.0 on a survival endpoint (Steve, 2026-12-20, method cards items 21 and 22): the default survival engine is hdbayes 0.2.0 (pwe.pp / pwe.npp with pwe.npp.lognc), the proportional-hazards model of Psioda, Soukup & Ibrahim (2018): baseline hazards shared by current and external controls (half-normal(0, 10) initial prior), the log HR as the treatment coefficient, RMST, survival at t* and the log HR from one fit, one a0 for all external studies, covariates from the participant-level records. NPP now gives the log HR; its log C(a0) grid is refined where the a0 posterior sits. PP_FIXED and NPP fit covariates on survival only (participant_level per endpoint: survival optional), and their log HR is conditional when they do. The previous engines stay as references (PP_FIXED engine analytic, NPP engine quadrature); a saved 1.x survival analysis is refused. Binary and continuous unchanged"
   - "2026-12-20: COMMENSURATE_SURV 0.1 -> 1.0 (Steve, 2026-12-20: wrap psborrow2, tau prior Gamma(0.001, 0.001)): the engine is psborrow2's piecewise exponential model (outcome_surv_pem + borrowing_hierarchical_commensurate, CmdStan), pinned to psborrow2 0.0.5.1 with its three defects on this route worked around; the model is unchanged (one tau shared by every interval, no smoothing between intervals, treatment in the same proportional-hazards model). Defaults: tau ~ Gamma(0.001, 0.001) (was Gamma(2, 2)), historical log hazards N(0, 10^2) (was N(log 0.1, 2^2)). tau_fixed and the rstan engine are gone (the prototype stays a test reference); one interval, or interval summaries no set of patients can have, are refused. Status stays validation_pending"
@@ -390,7 +391,7 @@ methods:
     name: Meta-analytic-predictive (MAP) prior, optionally robustified
     family: hierarchical
     review_row: A5
-    version: "1.7"
+    version: "1.8"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -411,6 +412,15 @@ methods:
       One historical study: no MAP prior (its between-study SD would rest on the tau prior alone, giving a very wide prior);
       the study itself is the informative component, Beta(1 + x_h, 1 + n_h - x_h) (binary) or N(mean_h, sd_h^2 / n_h)
       (continuous, sigma = sd_h), robustified as above. tau_prior, n_components and (continuous) beta_prior are then not used.
+      With participant-level records that list covariates (and adjust not false): hdbayes 0.2.0 instead of RBesT. One GLM
+      per study (logit for binary, normal for continuous) with intercept, covariate slopes (covariates centred and per sd
+      over all records) and treatment; several historical studies: hdbayes glm.rmap, every coefficient exchangeable across
+      the studies with a between-study SD ~ HalfNormal(tau_prior scale), the MAP prior mixed with a vague normal prior with
+      weight robust_weight and the posterior weight from the two marginal likelihoods (bridge sampling). One historical
+      study: no MAP; the current trial pooled with the study (one intercept, power prior a0 = 1), mixed in the same way
+      with a model that gives the current trial its own intercept but shares the slopes, so the slopes always come from
+      the study and only the control level is robustified. The treatment coefficient is not borrowed. Binary results are
+      averaged over the current-trial patients.
     weight_definition: rmap_prespecified_informative_weight (1 - w_robust, fixed before data) and rmap_posterior_informative_weight (updated mixture weight after current data); these are different quantities and are reported separately
     ess_definition: elir (default), moment, morita — all three reported, never averaged; continuous in patients with SD sigma_h (RBesT's reference scale of the MAP fit); the cross-method comparison block uses the current-control sd
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
@@ -420,8 +430,11 @@ methods:
       robust_n: "Information of the vague component in patients (continuous endpoint); 1 = unit information. A larger value makes the vague component itself informative."
       beta_prior_sd: "SD of the prior on the MAP intercept, the mean control response across studies (logit scale). It changes little with several historical studies and matters with two studies or rare events; not used with one historical study."
       beta_prior: "Prior on the MAP intercept, the mean control response across studies (outcome units). Its centre has no default and must be chosen: the pooled mean of all historical patients (historical_mean) or a number. It changes little with several historical studies and matters with two; with one historical study it is not used, since the study itself is then the informative component."
-      n_components: "Largest number of mixture components used to approximate the MAP prior (AIC picks the number); default and maximum 4, RBesT automixfit's own default. An approximation setting, not a borrowing parameter."
-    data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: false}
+      n_components: "Largest number of mixture components used to approximate the MAP prior (AIC picks the number); default and maximum 4, RBesT automixfit's own default. An approximation setting, not a borrowing parameter. Not used when covariates are fitted (hdbayes works with the draws, no mixture)."
+      adjust: "true (default) fits the participant-level covariates when the dataset has them (hdbayes); false fits the summary data with RBesT, without covariates."
+      covariate_prior_scale: "Covariates only: prior sd of each covariate slope per sd of that covariate, in the MAP hyperprior and the vague part; log-odds scale for a binary endpoint (default 10), multiples of sigma_h for a continuous one (default 100). Wide by default; a smaller value shrinks the slopes."
+      trt_prior: "Covariates only: normal prior on the treatment coefficient (not borrowed): log odds ratio conditional on the covariates (binary, default N(0, 10^2)) or the mean difference (continuous, default N(0, (100 sigma_h)^2))."
+    data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: optional}
     params_schema:
       type: object
       additionalProperties: false
@@ -432,6 +445,9 @@ methods:
         beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "SD of the normal prior N(0, sd^2) on the MAP intercept mu, the mean control rate on the logit scale (RBesT gMAP beta.prior); 2 is the RBesT default for binary data, about one patient's information at p = 0.5; matters with few historical studies or rare events"}
         n_components: {type: integer, minimum: 1, maximum: 4, default: 4, description: "maximum number of Beta components in the mixture approximation of the MAP prior (at most 4: RBesT automixfit's own default, Nc = 1..4 (R/automixfit.R)): RBesT automixfit fits 1..n_components components and keeps the lowest AIC (penalty k = 6, favours fewer components); the number used is reported as conflict_diagnostics.n_mixture_components_map"}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
+        adjust: {type: boolean, description: "fit the participant-level covariates when the dataset has them (hdbayes glm.rmap); default true; false = RBesT on the summary data"}
+        covariate_prior_scale: {type: number, exclusiveMinimum: 0, description: "covariates only: prior sd of each slope per covariate sd, log-odds scale; default 10"}
+        trt_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {dist: {enum: [normal]}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "covariates only: prior on the treatment log odds ratio conditional on the covariates; default N(0, 10^2)"}
     params_schema_by_endpoint:
       continuous:
         type: object
@@ -445,8 +461,12 @@ methods:
           beta_prior: {type: object, additionalProperties: false, required: [mean], properties: {mean: {anyOf: [{type: number}, {const: historical_mean}]}, sd: {anyOf: [{type: number, exclusiveMinimum: 0}, {enum: [unit_information, wide]}], default: unit_information}}, description: "normal prior N(mean, sd^2) on the MAP intercept mu, the mean control outcome (RBesT gMAP beta.prior). mean is required, no default (the analyst chooses it): historical_mean = the pooled mean of all historical patients (sum n_h mean_h / sum n_h), or a number in outcome units. sd: unit_information (default) = sigma_h, the unit-information scale of the RBesT normal-endpoint article (its Crohn example is N(0, 88^2)); wide = 100 sigma_h, effectively flat (the engine default before RMAP 1.6); or a number"}
           n_components: {type: integer, minimum: 1, maximum: 4, default: 4, description: "maximum number of normal components in the mixture approximation of the MAP prior (RBesT automixfit, lowest AIC; at most 4: RBesT automixfit's own default, Nc = 1..4 (R/automixfit.R))"}
           mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
+          adjust: {type: boolean, description: "fit the participant-level covariates when the dataset has them (hdbayes glm.rmap); default true; false = RBesT on the summary data"}
+          covariate_prior_scale: {type: number, exclusiveMinimum: 0, description: "covariates only: prior sd of each slope per covariate sd, in multiples of sigma_h; default 100"}
+          trt_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {dist: {enum: [normal]}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "covariates only: prior on the mean difference (outcome units); default N(0, (100 sigma_h)^2)"}
     engines:
       - {name: RBesT, package: RBesT, function: "gMAP -> automixfit -> robustify -> postmix", note: "primary; continuous: gMAP(family = gaussian), engine_rmap_rbest_normal"}
+      - {name: hdbayes, package: hdbayes, function: "glm.rmap (several studies); glm.post + glm.logml.post (one study)", note: "used when participant-level covariates are fitted (38_engine_rmap_hdbayes.R); hdbayes 0.2.0 only"}
     assumptions: [exchangeable historical control rates on the logit scale; tau prior encodes between-study heterogeneity belief]
     validation_evidence:
       - RBesT introduction vignette (ankylosing spondylitis placebo, 8 studies) reproduced with the vignette seed — tau mean 0.387 (+/-0.04), predictive mean 0.258 (+/-0.01), ESS elir 35 / moment 23 / morita 82 (+/-3, +/-3, +/-10), robust ESS 25 (+/-3), P(RD > 0) = 0.9915 (+/-0.005) (engines/tests/testthat/test-reference-runs.R, 2026-10-17)
@@ -454,7 +474,7 @@ methods:
       - "2026-10-25: the robust component is RBesT::robustify(mean = robust_mean), independent of estimand.control_vague_prior; robust_mean is fixed at 0.5 for binary because 0.3 would give Beta(0.6, 1.4), whose ELIR ESS is undefined; the register refuses other values and so does the engine, before the MCMC (test-package-engines.R, tests/test_mcp_method_tool.py); register parameters equal the parameters the engine reads (tests/test_register_engine_parity.py)"
       - posterior informative weight falls under prior-data conflict (test-package-engines.R)
       - "continuous: RBesT normal-endpoint article (Crohn's disease, 6 studies, sigma 88) with the article's tau prior HalfNormal(44), intercept prior N(0, 88^2), robust weight 0.2 at mean -50: with the same seed the prior mixture and the treatment posterior mean and SD equal the direct RBesT calls to 1e-10, the control posterior mean and SD to 1e-8 and its 95% interval to 1e-6; P(mean_difference < 0) and P(mean_difference < -50) equal RBesT::pmixdiff to 1e-8 (test-continuous.R)"
-    support_boundaries: [no covariates; ESS depends on the definition — compare like with like; continuous arm sd treated as known]
+    support_boundaries: [covariates only through participant-level records (hdbayes), none on the summary-data route; ESS depends on the definition — compare like with like; continuous arm sd treated as known]
 
   - method_id: SAM
     name: Self-adapting mixture (SAM) prior
