@@ -130,9 +130,14 @@ engine_discount_prior_survival <- function(dataset, params, estimand, execution,
     }
     q <- as.character(r$quantity)
     if (q %in% c("survival_treatment", "survival_control", "rmst_treatment", "rmst_control")) {
-      hit <- discount_arm_rule(if (endsWith(q, "_treatment")) dr$log_lt else dr$log_lc, q, r$threshold, r$direction, out$survival$t_star, b)
-      p <- mean(hit)
-      out$decision_probabilities[[j]] <- decision_entry(r, p, "monte_carlo", draws_probability_se(hit, p))
+      top <- if (startsWith(q, "rmst_")) out$survival$t_star else 1
+      if (r$threshold >= top || r$threshold <= 0) {   # outside (0, top), where Gamma hazards put every value: known exactly
+        out$decision_probabilities[[j]] <- decision_entry(r, as.numeric(identical(r$direction, "less") == (r$threshold >= top)), "exact")
+      } else {
+        hit <- discount_arm_rule(if (endsWith(q, "_treatment")) dr$log_lt else dr$log_lc, q, r$threshold, r$direction, out$survival$t_star, b)
+        p <- mean(hit)
+        out$decision_probabilities[[j]] <- decision_entry(r, p, "monte_carlo", draws_probability_se(hit, p))
+      }
     }
   }
   bl <- dr$bayesdp_log_hr
