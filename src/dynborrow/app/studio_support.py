@@ -141,7 +141,7 @@ def method_how(method_id: str) -> str:
 # any wait in the cluster's queue. COMMENSURATE (psborrow2, CmdStan), measured on the Mac mini on 2026-12-18 with the
 # compiled program cached: about 15 s binary (covariates, pseudo-patient rows) and 7 s continuous; the first fit of a
 # model compiles it, about 3 s more (COMMENSURATE_FIRST_COMPILE).
-TYPICAL_SECONDS = {"RMAP": 3, "EB_RMAP": 8, "PSCL": 3, "PS_PP": 10, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "PS_COMMENSURATE": 10, "SURV_EXNEX": 90}
+TYPICAL_SECONDS = {"RMAP": 3, "EB_RMAP": 8, "PSCL": 3, "PS_PP": 10, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "PS_COMMENSURATE": 10, "SURV_EXNEX": 90, "COMMENSURATE_SURV": 10}
 COMMENSURATE_SECONDS = {"binary": 15, "continuous": 7}
 # SREC on the Mac mini, 2026-12-20, 300 trial + 300 external patients, one core: continuous 0.3 s per fit (Eq. (4) SE: one
 # fit; the bootstrap option: n_boot + 1 fits); survival 11.7 s per srEC_Surv fit at n_grid 10, and the default runs

@@ -142,6 +142,10 @@ t*). The methods that run on it are the ones `list_methods` shows for a survival
   default 1 (about one event); `hyperpriors` and `mcmc` with documented defaults. It is not the global robust MAP of RMAP: a
   request for "robust MAP" on survival data gets SURV_EXNEX with a rationale that says so. It needs at least 2 intervals and
   runs JAGS (about a minute and a half).
+- `COMMENSURATE_SURV` (commensurate prior on the piecewise-exponential log hazards, psborrow2): one tau for every interval,
+  all historical studies pooled as one external group, no covariates; `tau_prior` default Gamma(0.001, 0.001),
+  `baseline_prior` default N(0, 10^2), `mcmc` with documented defaults. It needs at least one historical study and two
+  intervals and runs CmdStan (about ten seconds). The plan's Gamma hazard priors are not used by it.
 - `PSKM` (propensity-score-stratified Kaplan-Meier, Chen et al. 2024; frequentist; needs covariates in the participant
   records of the current trial and of every external study): `tau` — required, no default: the time point of the
   comparison in the dataset's time unit, from the request's estimand, within the current trial's follow-up; never choose

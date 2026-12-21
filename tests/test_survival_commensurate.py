@@ -28,10 +28,8 @@ def test_register_preserves_existing_a4_and_gates_survival():
     reg = MethodRegister()
     assert reg.get("COMMENSURATE").status == "ready"
     assert reg.get("COMMENSURATE").endpoints == ["binary", "continuous"]
-    assert reg.get("COMMENSURATE_SURV").status == "validation_pending"
-    with pytest.raises(ExecutionRefused, match="validation_pending"):
-        gate_plan(plan, ds, reg, dataset_dir=DATASETS)
-    assert any("development mode" in n for n in gate_plan(plan, ds, reg, allow_pending=True, dataset_dir=DATASETS))
+    assert reg.get("COMMENSURATE_SURV").status == "ready"
+    gate_plan(plan, ds, reg, dataset_dir=DATASETS)
     entry = reg.get("COMMENSURATE_SURV")
     assert entry.version == "1.0" and [e["name"] for e in entry.engines] == ["psborrow2"]
     defaults = reg.validate_params("COMMENSURATE_SURV", {}, "survival")
