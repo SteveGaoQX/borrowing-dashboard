@@ -135,6 +135,10 @@ test_that("TAN_TWO_STEP pools with weight 1 at c = 0 when step 1 has no coeffici
   ct <- df$source == "current" & df$arm == "control"; ex <- df$source == "historical"
   first <- min(df$time[ct & df$event == 1])
   df$time[ex] <- seq(0.01, 0.9 * first, length.out = sum(ex)); df$event[ex] <- 0L
+  # one treated event before every external censoring time, so the external controls are in a step-2 risk set and
+  # pooling them changes the estimate (step 1 only sees the controls, so it stays undefined)
+  tr <- which(df$source == "current" & df$arm == "treatment")[1]
+  df$time[tr] <- 0.005; df$event[tr] <- 1L
   tmp <- tempfile(fileext = ".csv"); utils::write.csv(df, tmp, row.names = FALSE)
   ds1 <- ds; ds1$participant_level$path <- tmp
   d <- data.frame(time = df$time, event = df$event, Z = as.integer(df$source == "current" & df$arm == "treatment"), E = as.integer(ex))
@@ -144,7 +148,10 @@ test_that("TAN_TWO_STEP pools with weight 1 at c = 0 when step 1 has no coeffici
   expect_equal(r$borrowing$weight$value, 1)
   # the unweighted Cox fit of all records, external controls included
   expect_equal(r$estimates$log_hr$estimate, unname(stats::coef(survival::coxph(survival::Surv(time, event) ~ Z, data = d))), tolerance = 1e-10)
+  # and not the trial-only fit: the external controls are really pooled, not dropped
+  expect_gt(abs(r$estimates$log_hr$estimate - unname(stats::coef(survival::coxph(survival::Surv(time, event) ~ Z, data = d[d$E == 0, ])))), 1e-4)
   expect_null(r$borrowing$conflict_diagnostics$log_hr_external_vs_trial_control)
+  expect_match(r$borrowing$conflict_diagnostics$log_hr_external_vs_trial_control_note, "step 1 has no log HR")
   expect_equal(r$borrowing$conflict_diagnostics$bootstrap$n_ok, 3)
   expect_false(is.null(r$estimates$rmst_difference))
   expect_error(engine_tan(ds1, list(c = 8.25, n_boot = 3), list(t_star = 12), list(seed = 1)),
@@ -199,6 +206,10 @@ test_that("TAN_TWO_STEP reports a log HR that is not estimable with a warning at
   expect_warning(survival::coxph(survival::Surv(time, event) ~ I(source == "historical"), data = d3[!(d3$source == "current" & d3$arm == "treatment"), ]),
                  "infinite")
   expect_false(any(grepl("infinite|converge", unlist(r$warnings), ignore.case = TRUE)))
+  # nor is its coefficient (about -21) reported as a diagnostic; the pooled estimate stays
+  expect_null(r$borrowing$conflict_diagnostics$log_hr_external_vs_trial_control)
+  expect_null(r$borrowing$conflict_diagnostics$abs_log_hr_external_vs_trial_control)
+  expect_match(r$borrowing$conflict_diagnostics$log_hr_external_vs_trial_control_note, "step 1's Cox coefficient .* is not reported: .*infinite")
   # with c = 100 the step-1 coefficient near -21 makes exp(-c |b|) exactly 0, and coxph cannot fit zero weights
   expect_error(engine_tan(ds3, list(c = 100, n_boot = 3), list(t_star = 12), list(seed = 1)),
                "external weight exp\\(-c \\|b\\|\\) is 0 to machine precision \\(c = 100.*use a smaller c")

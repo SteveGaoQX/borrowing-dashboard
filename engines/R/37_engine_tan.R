@@ -149,7 +149,7 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
     if (length(why) && strict) stop(paste(why, collapse = "; "), call. = FALSE)
     if (!is.finite(out$estimate_mean) || !is.finite(out$estimate_se) || out$estimate_se <= 0)
       stop("Tan two-step: the weighted Cox fit gave no finite log HR or SE", call. = FALSE)
-    attr(out, "warnings") <- g$w; attr(out, "not_estimable") <- why; attr(out, "step1") <- b
+    attr(out, "warnings") <- g$w; attr(out, "not_estimable") <- why; attr(out, "step1") <- b; attr(out, "step1_diverges") <- diverges(s1$w)
     out
   }
   ev_ctl <- c(trial = sum(d$event[d$Z == 0 & d$E == 0]), external = sum(d$event[d$E == 1]))
@@ -162,8 +162,13 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
   # coxph's variance: robust (sandwich) by default when a weight is not a whole number; with w = 1 (c = 0, or no
   # difference in step 1) every weight is 1 and it is the usual model-based (information) variance
   robust <- wt != round(wt)
-  # the step-1 coefficient itself, for the diagnostics (from the weight it is lost when c = 0; null when step 1 has none)
-  b1 <- attr(r, "step1"); if (!is.finite(b1)) b1 <- NULL
+  # the step-1 coefficient itself, for the diagnostics (from the weight it is lost when c = 0). Null when step 1 has none,
+  # or when its coxph warns that it may be infinite (no external events while they stay at risk gives about -21): a
+  # number like that is not a log HR to read or explain (Codex review of PR 86). The pooled estimate is unaffected at c = 0.
+  b1 <- attr(r, "step1"); s1_bad <- attr(r, "step1_diverges")
+  b1_note <- if (!is.finite(b1)) "step 1 has no log HR on these data (no external control at risk at a trial-control event)"
+             else if (length(s1_bad)) sprintf("step 1's Cox coefficient %.3g is not reported: %s", b1, trimws(s1_bad[1]))
+  if (!is.null(b1_note)) b1 <- NULL
   estimates <- list(log_hr = list(estimate = est, se = se,
     se_method = if (robust) "robust (sandwich) SE of the weighted Cox fit (coxph's default with non-integer weights); the weight w is treated as fixed"
                 else "model-based (information) SE of the Cox fit: with w = 1 every weight is 1 and coxph uses its usual variance",
@@ -191,6 +196,7 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
   wr <- wald_rule_decisions(estimates, rules, "Tan two-step")
   fdec <- wr$decisions; warns <- c(warns, wr$warnings)
   diag <- list(c = c_adj, log_hr_external_vs_trial_control = b1, abs_log_hr_external_vs_trial_control = if (is.null(b1)) NULL else abs(b1),
+               log_hr_external_vs_trial_control_note = b1_note,
                n_treated = recs$n[["treated"]], n_trial_control = recs$n[["trial_control"]], n_external = recs$n[["external"]],
                events_trial_control = ev_ctl[["trial"]], events_external = ev_ctl[["external"]],
                bootstrap = list(n_boot = B, n_ok = bb$n_ok, errors = bb$errors))
