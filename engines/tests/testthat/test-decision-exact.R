@@ -27,7 +27,7 @@ beta_mix_post <- function(w, a, b, x, n) {
 # Studio run 20261129T191541-840a3f: current controls 17/50, treated 50/100, one history 123/300, Beta(1, 1) priors
 ex_ds <- function() example_dataset(hist = list(list(study_id = "EXT1", arm = "control", n = 300, x = 123)), xt = 50, nt = 100, xc = 17, nc = 50)
 ex_env <- function(method_id, params = list(), rules = list(list(name = "superiority", quantity = "risk_difference", direction = "greater", threshold = 0, probability = 0.975)))
-  list(config = list(config_id = tolower(method_id), method_id = method_id, role = "comparator", params = params, label = method_id),
+  list(config = list(config_id = tolower(method_id), method_id = method_id, role = "comparator", params = closed_form_anchor(method_id, params), label = method_id),
        estimand = example_estimand(), execution = list(seed = 20261020, n_draws = 20000, credible_level = 0.95), decision_rules = rules,
        data_hash = "sha256:test", config_hash = "sha256:test", method_version = "test")
 

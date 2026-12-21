@@ -168,12 +168,15 @@ SREC_SECONDS = {"continuous": 2, "survival": 600}
 # PP_FIXED / NPP on survival (hdbayes, CmdStan), Mac mini 2026-12-20, synthetic_survival_v1, 20,000 draws: PP_FIXED about
 # 6 s; NPP about 30 s the first time for an external data set (log C(a0) on 19 a0 values), about 5 s after that.
 POWER_PRIOR_SURVIVAL_SECONDS = {"PP_FIXED": 6, "NPP": 30}
+# NPP on binary (hdbayes glm.npp), Mac mini 2026-12-21, 20,000 draws: the first fit on an external data set computes
+# log C(a0) per study (two studies about 40 s, three about 50 s, eight about 275 s), later fits reuse it (about 2 s).
+POWER_PRIOR_BINARY_SECONDS = {"NPP": 40}
 COMMENSURATE_FIRST_COMPILE = 3
 
 
 def _default_engine(method_id: str, register: MethodRegister, endpoint: str | None) -> str | None:
     """The engine a method runs with by default on this endpoint: the default of `engine` in the register's parameter
-    schema for that endpoint (PP_FIXED: hdbayes on every endpoint; NPP: quadrature on binary, hdbayes elsewhere). Read from the schema,
+    schema for that endpoint (PP_FIXED and NPP: hdbayes on every endpoint). Read from the schema,
     not by validating empty parameters, which fails for a method with a required parameter (PP_FIXED's a0)."""
     try:
         schema = register.get(method_id).params_schema_for(endpoint) or {}
@@ -197,6 +200,8 @@ def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | No
         seconds = SREC_SECONDS.get(endpoint or "continuous", 2)
     if endpoint == "survival" and engine == "hdbayes":
         seconds = POWER_PRIOR_SURVIVAL_SECONDS.get(method_id, seconds)
+    if endpoint in (None, "binary") and engine == "hdbayes":
+        seconds = POWER_PRIOR_BINARY_SECONDS.get(method_id, seconds)
     remote = site == "rockfish"
     if seconds < 60:
         label = f"≈{seconds} s"
@@ -226,9 +231,10 @@ ADJUSTMENT = {"LEAP": "regression-adjusted", "PSCL": "PS-stratified", "PSKM": "P
 
 
 # methods whose covariates can be optional: adjusted only in a result that fitted them, and before a run only on an
-# endpoint where the register's participant_level is 'optional' (Method.participant_level: COMMENSURATE and RMAP
-# everywhere; PP_FIXED on every endpoint; NPP on continuous and survival)
-ADJUSTMENT_OPTIONAL = {"COMMENSURATE": "regression-adjusted", "RMAP": "regression-adjusted", "PP_FIXED": "regression-adjusted", "NPP": "regression-adjusted"}
+# endpoint where the register's participant_level is 'optional' (Method.participant_level: COMMENSURATE, RMAP,
+# PP_FIXED, NPP and the anchors NO_BORROW and FULL_POOL on every endpoint)
+ADJUSTMENT_OPTIONAL = {"COMMENSURATE": "regression-adjusted", "RMAP": "regression-adjusted", "PP_FIXED": "regression-adjusted", "NPP": "regression-adjusted",
+                       "NO_BORROW": "regression-adjusted", "FULL_POOL": "regression-adjusted"}
 
 
 @functools.lru_cache(maxsize=None)
@@ -880,16 +886,16 @@ def run_options(available: list[str], selected: list[str], values: dict[str, dic
     """compare-all screen options for one run: every available non-anchor method that is not selected is excluded;
     the analyst's values become overrides (an unset value, None, is left to the method's default); the decision cut-off
     is the analyst's. The covariate answer `mode` reaches the methods whose covariates are optional on the
-    `dataset` (covariates_optional: COMMENSURATE; PP_FIXED and NPP where their hdbayes engine can use the records) as
-    params.adjust: 'ignore' (outcome-based) fits them without covariates, 'adjust' and 'both' with (when the data have
-    them); None (no answer passed) leaves the method's default. Without the dataset, PP_FIXED and NPP get no adjust
-    (binary NPP has no covariate path)."""
+    `dataset` (covariates_optional: COMMENSURATE; PP_FIXED, NPP and the anchors NO_BORROW and FULL_POOL where their
+    hdbayes engine can use the records) as params.adjust: 'ignore' (outcome-based) fits them without covariates,
+    'adjust' and 'both' with (when the data have them); None (no answer passed) leaves the method's default. Without the
+    dataset, the power priors and the anchors get no adjust."""
     exclude = [m for m in available if m not in ANCHORS and m not in selected]
     given = {m: {k: required_override(m, k, x) for k, x in (v or {}).items() if x is not None} for m, v in values.items() if m in selected}
     if mode in ("adjust", "ignore", "both"):
         reg = register or MethodRegister()
-        for m in selected:
-            if m not in ANCHORS and covariates_optional(reg, m, dataset):
+        for m in [*ANCHORS, *selected]:
+            if (m in ANCHORS or m in available) and covariates_optional(reg, m, dataset):
                 given[m] = {**given.get(m, {}), "adjust": mode != "ignore"}
     overrides = {m: v for m, v in given.items() if v}
     return {"exclude": exclude, "overrides": overrides, "decision_probability": float(decision_probability)}

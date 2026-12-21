@@ -250,20 +250,21 @@ def _thresholds() -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ 2. methods
-# PP_FIXED and NPP fit covariates only with their hdbayes engine and only from participant-level records the engine can
-# use (covariates_possible); their reference engines fit the summary data without covariates.
-POWER_PRIOR_METHODS = ("PP_FIXED", "NPP")
+# PP_FIXED, NPP and the anchors NO_BORROW and FULL_POOL (PP_FIXED's engine at a0 = 0 / 1) fit covariates only with their
+# hdbayes engine and only from participant-level records the engine can use (covariates_possible); their reference
+# engines fit the summary data without covariates.
+POWER_PRIOR_METHODS = ("PP_FIXED", "NPP", "NO_BORROW", "FULL_POOL")
 POWER_PRIOR_COVARIATE_ENGINE = "hdbayes"
 
 
 def covariates_possible(method_id: str, dataset: dict | None, params: dict | None = None) -> bool:
     """Whether a method whose covariates are optional can fit them on this dataset with these params: the dataset has
-    covariate columns, and for PP_FIXED and NPP also engine hdbayes (the default; the reference engines use no
+    covariate columns, and for PP_FIXED, NPP, NO_BORROW and FULL_POOL also engine hdbayes (the default; the reference engines use no
     covariates) and records the engine can use (patient_frame in engines/R/05_wrapper_helpers.R): on survival every
     external study as participant-level records; on binary and continuous (one record file for all groups) a study
     column when there are several historical studies whose discounts can differ (NPP, or PP_FIXED with different a0
-    values; otherwise the engine falls back to the summary data). Binary NPP has no covariate path. The screening, the
-    Studio and the planning tools use this one rule."""
+    values; otherwise the engine falls back to the summary data). The screening, the Studio and the planning tools use
+    this one rule."""
     cols = ((dataset or {}).get("participant_level") or {}).get("columns") or {}
     if not cols.get("covariates"):
         return False
@@ -271,7 +272,7 @@ def covariates_possible(method_id: str, dataset: dict | None, params: dict | Non
         return True
     endpoint = ((dataset or {}).get("endpoint") or {}).get("type")
     p = params or {}
-    if (method_id == "NPP" and endpoint == "binary") or p.get("engine", POWER_PRIOR_COVARIATE_ENGINE) != POWER_PRIOR_COVARIATE_ENGINE:
+    if p.get("engine", POWER_PRIOR_COVARIATE_ENGINE) != POWER_PRIOR_COVARIATE_ENGINE:
         return False
     hist = (dataset or {}).get("historical") or []
     if endpoint == "survival":

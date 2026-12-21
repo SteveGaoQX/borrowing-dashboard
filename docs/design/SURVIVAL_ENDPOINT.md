@@ -85,8 +85,9 @@ data are built by hdbayes' own `get.pwe.stan.data.pp` / `get.pwe.stan.data.npp`,
 - Comparison block: plug-in Gamma(vague shape + a0 sum_h r_hk, vague rate + a0 sum_h E_hk) per interval (NPP at the
   posterior mean a0), so the borrowed fraction is a0; hdbayes' half-normal initial prior and the covariate effects are not
   counted.
-- **a0 = 0 / 1 is not NO_BORROW / FULL_POOL** on survival any more: those keep independent Gamma hazards per arm and
-  interval (closed form). The register's model text and every result's weight note say so.
+- **a0 = 0 / 1 is NO_BORROW / FULL_POOL**: the anchors' default engine (NO_BORROW / FULL_POOL 2.0) is hdbayes, pwe.post
+  on the current trial and pwe.pp at a0 = 1, with the same rows, covariates and priors. Their engine `analytic` keeps
+  the closed form (independent Gamma hazards per arm and interval) as a reference; benchmarks and stored specs name it.
 - Replay: a saved survival PP_FIXED 1.x / NPP 1.x analysis is refused (reproduce it at commit cbc8de3); binary and
   continuous are unchanged.
 
@@ -243,7 +244,7 @@ methods run on it:
 
 | Method | Survival engine | Check (engines/tests/testthat/test-survival*.R, tests/test_survival.py) |
 |---|---|---|
-| NO_BORROW, FULL_POOL, PP_FIXED (PP_FIXED since 2.0: engine `analytic`, the reference; default hdbayes, section at the top) | piecewise-exponential (PWE) hazards with conjugate Gamma power priors (`engines/R/25_survival.R`) | Gamma prior and posterior of every interval hazard in closed form; exact posterior means of S(t*) and of the RMST (by numerical integration) within Monte Carlo error; a0 = 0 / 1 equal NO_BORROW / FULL_POOL; RMST of a hazard vector equal to integrate(); the log-HR quadrature equal to integrate() of its one-dimensional posterior and close to the Poisson-regression estimate with flat priors |
+| NO_BORROW, FULL_POOL, PP_FIXED (engine `analytic`, the reference; default hdbayes, section at the top) | piecewise-exponential (PWE) hazards with conjugate Gamma power priors (`engines/R/25_survival.R`) | Gamma prior and posterior of every interval hazard in closed form; exact posterior means of S(t*) and of the RMST (by numerical integration) within Monte Carlo error; a0 = 0 / 1 equal NO_BORROW / FULL_POOL; RMST of a hazard vector equal to integrate(); the log-HR quadrature equal to integrate() of its one-dimensional posterior and close to the Poisson-regression estimate with flat priors |
 | SURV_EXNEX | Jiayue's survborrowpaper 0.1.1 JAGS core, vendored (`engines/R/26_survborrowpaper_core.R`, engine `27_engine_surv_exnex.R`) | the numbers of Roychoudhury & Neuenschwander (2020, "RN2020") that the 2026-10-27 review reproduced (Fiocco data): Table 2 yearly survival and median survival for EX and EXNEX, the prior ENE 58.8 (paper 58), the posterior ENE (review 100 / 79, paper 96 / 76), the robust prior ENE 28.1; ex_probability = 1 / 0; the treatment-arm extension recovers a known log HR |
 
 Design choices in this batch (proposed in the 2026-10-27 review of Jiayue's package,

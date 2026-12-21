@@ -154,7 +154,9 @@ def test_power_prior_binary_register_parameters_equal_engine_reads():
     hd = _engine_reads(("35_engine_power_prior_hdbayes.R", "pp_hdbayes_fit"), ("35_engine_power_prior_hdbayes.R", "pp_hdbayes_adjust"))
     reads = _engine_reads(("10_engine_pp_fixed.R", "engine_pp_fixed_analytic")) | (hd - {"a0_prior"})
     assert reads | {"engine"} == _schema_params("PP_FIXED")
-    assert "adjust" not in _schema_params("NPP") and "mcmc" not in _schema_params("NPP")   # binary NPP: quadrature, unchanged
+    # NPP 3.0 binary: the hdbayes engine (glm.npp; a0_grid read by npp_a0_grid) and the quadrature reference
+    hd_npp = hd | _engine_reads(("35_engine_power_prior_hdbayes.R", "npp_a0_grid"))
+    assert _engine_reads(("11_engine_npp.R", "engine_npp_quadrature")) | (hd_npp - {"a0"}) | {"engine"} == _schema_params("NPP")
 
 
 def test_ps_sam_register_parameters_equal_engine_reads():

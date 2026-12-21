@@ -17,7 +17,7 @@ sim_cont_spec <- function(configs, reps = 25, history_mode = "fixed", current_sd
                        treatment_prior = list(dist = "normal", mean = 0, sd = 1000), control_vague_prior = list(dist = "normal", mean = 0, sd = 1000)),
        execution = list(n_draws = 4000, credible_level = 0.95), rule = list(threshold = 0, probability = 0.975))
 }
-cfg <- function(id, method, params = list()) list(config_id = id, method_id = method, params = params)
+cfg <- function(id, method, params = list()) list(config_id = id, method_id = method, params = closed_form_anchor(method, params))
 light_mcmc <- list(chains = 2, iter = 1200, warmup = 400)
 
 test_that("continuous replicates come from the sufficient statistics, current trial first, fixed history unchanged", {

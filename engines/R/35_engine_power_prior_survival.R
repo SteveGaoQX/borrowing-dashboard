@@ -1,4 +1,4 @@
-# PP_FIXED 2.0 and NPP 2.0 on a survival endpoint: hdbayes 0.2.0's piecewise exponential (PWE) power priors, fitted
+# PP_FIXED, NPP, NO_BORROW and FULL_POOL on a survival endpoint: hdbayes 0.2.0's piecewise exponential (PWE) power priors, fitted
 # with CmdStan (docs/design/SURVIVAL_ENDPOINT.md, "Power priors on survival: hdbayes"). The model is the one of
 # Psioda, Soukup & Ibrahim (2018) and of hdbayes `pwe.pp` / `pwe.npp`, on the dataset's time breaks 0 = b_0 < ... < b_K
 # (follow-up beyond b_K is censored at b_K):
@@ -10,10 +10,10 @@
 #   PP_FIXED: every external row's log likelihood times one fixed a0 (hdbayes stacks the external studies into one data
 #             set with one a0);  NPP: a0 ~ Beta(a, b), the power prior divided by C(a0), estimated on an a0 grid.
 # RMST, survival at t* and the log HR of both arms all come from this one fit (treatment hazard = control hazard x HR).
-# NO_BORROW and FULL_POOL keep their own closed form (independent Gamma hazards per arm, 25_survival.R), so this
-# engine at a0 = 0 / 1 is NOT the same model as NO_BORROW / FULL_POOL. The previous engines stay as named references:
-# PP_FIXED engine "analytic" (engine_pp_fixed_survival, also used by EB_PP) and NPP engine "quadrature"
-# (engine_npp_quadrature_survival).
+# NO_BORROW (2.0): hdbayes pwe.post on the current trial only; FULL_POOL (2.0): pwe.pp with a0 = 1; so they are this
+# model's a0 = 0 / 1 ends. The previous engines stay as named references: PP_FIXED, NO_BORROW and FULL_POOL engine
+# "analytic" (engine_pp_fixed_survival, independent Gamma hazards per arm; also used by EB_PP) and NPP engine
+# "quadrature" (engine_npp_quadrature_survival).
 #
 # Data. hdbayes takes one row per patient (time, event, covariates) and no case weights. Two routes:
 #  * records: the participant-level records, when the configuration adjusts (adjust, default true), the records list
@@ -28,9 +28,10 @@
 # against the dataset (power_prior_surv_check_data).
 HDBAYES_SURVIVAL_VERSION <- "0.2.0"
 POWER_PRIOR_SURVIVAL_LABEL <- c(PP_FIXED = "PP_FIXED (hdbayes pwe.pp)", NPP = "NPP (hdbayes pwe.npp)")
-POWER_PRIOR_SURVIVAL_NOT_ANCHORS <- "This proportional-hazards model at a0 = 0 / 1 is not the model of NO_BORROW / FULL_POOL, which give each arm its own hazard in every interval (no proportional hazards) with Gamma priors"
+POWER_PRIOR_SURVIVAL_ANCHORS <- "At a0 = 0 / 1 this proportional-hazards model is NO_BORROW / FULL_POOL (their engine hdbayes)"
 
-# The survival power-prior configurations, by engine: hdbayes (default) or the previous engine kept as a reference.
+# The survival power-prior configurations and anchors, by engine: hdbayes (default) or the previous engine kept as a
+# reference.
 engine_power_prior_survival <- function(method_id, dataset, params, estimand, execution, rules = list()) {
   eng <- params$engine %||% "hdbayes"
   # settings of one engine given to the other would be silently ignored (adjust has a default and is ignored by the
@@ -39,6 +40,15 @@ engine_power_prior_survival <- function(method_id, dataset, params, estimand, ex
   if (length(stray))
     stop(sprintf("survival %s: %s %s only for engine %s", method_id, paste(stray, collapse = ", "), if (length(stray) > 1) "apply" else "applies",
                  if (identical(eng, "hdbayes")) "quadrature" else "hdbayes"), call. = FALSE)
+  if (method_id %in% c("NO_BORROW", "FULL_POOL")) {
+    if (!is.null(params$a0)) stop(sprintf("%s takes no a0", method_id), call. = FALSE)
+    a0 <- if (identical(method_id, "NO_BORROW")) 0 else 1
+    return(switch(eng,
+      hdbayes = if (a0 == 0) engine_no_borrow_survival_hdbayes(dataset, params, estimand, execution, rules)
+                else engine_full_pool_survival_hdbayes(dataset, params, estimand, execution, rules),
+      analytic = engine_pp_fixed_survival(dataset, list(a0 = a0), estimand, execution, rules),
+      stop(sprintf("survival %s engine '%s' does not exist (hdbayes, or analytic: the previous closed-form engine, kept as a reference)", method_id, eng), call. = FALSE)))
+  }
   if (identical(method_id, "PP_FIXED")) switch(eng,
     hdbayes = engine_pp_fixed_survival_hdbayes(dataset, params, estimand, execution, rules),
     analytic = engine_pp_fixed_survival(dataset, params, estimand, execution, rules),
@@ -291,7 +301,7 @@ power_prior_surv_standat <- function(fun, pd, dataset, estimand, pr, ...) {
   sd
 }
 
-engine_pp_fixed_survival_hdbayes <- function(dataset, params, estimand, execution, rules = list()) {
+engine_pp_fixed_survival_hdbayes <- function(dataset, params, estimand, execution, rules = list(), label = "PP_FIXED") {
   pr <- power_prior_surv_params(params, execution)
   hs <- hist_surv(dataset)
   a0 <- params$a0
@@ -301,27 +311,64 @@ engine_pp_fixed_survival_hdbayes <- function(dataset, params, estimand, executio
   if (length(unique(a0)) > 1)
     stop("survival PP_FIXED (hdbayes pwe.pp) takes one a0 for all historical studies: hdbayes stacks them into one external data set. Give one value (per-study a0 needs engine = \"analytic\", the previous independent-hazard engine)", call. = FALSE)
   a0 <- a0[1]
-  pd <- power_prior_surv_data(dataset, pr$adjust, "PP_FIXED")
+  pd <- power_prior_surv_data(dataset, pr$adjust, label)
   cs <- hdbayes_setup()
   sd <- power_prior_surv_standat(hdbayes:::get.pwe.stan.data.pp, pd, dataset, estimand, pr, a0 = a0)
   fit <- hdbayes_sample(cs, "pwe_pp", sd, pr$mcmc, execution$seed, "hdbayes pwe.pp sampling")
   on.exit(cmdstan_remove_files(fit), add = TRUE)
-  out <- power_prior_surv_result(fit, character(), pd, dataset, estimand, execution, rules, cs, "PP_FIXED")
+  out <- power_prior_surv_result(fit, character(), pd, dataset, estimand, execution, rules, cs, label)
   bw <- power_prior_surv_borrowing(dataset, estimand, if (hs$H) a0 else 0)
   out$borrowing <- c(
     list(weight = list(value = if (hs$H) a0 else 0, definition = "a0_fixed",
                        note = paste0(if (hs$H > 1) "one a0 for all historical studies (hdbayes stacks them into one external data set). " else "",
-                                     POWER_PRIOR_SURVIVAL_NOT_ANCHORS, ".")),
+                                     POWER_PRIOR_SURVIVAL_ANCHORS, ".")),
          conflict_diagnostics = c(list(covariates = I(unname(pd$labels)), data_source = pd$source, data_note = pd$note, historical_studies_pooled = hs$H,
                                        log_hr_posterior_mcse = out$mcse$log_hr, control_log_hazard_mcse = out$mcse$control_log_hazards), out$diag),
          prior_description = sprintf("hdbayes pwe.pp: proportional hazards, baseline hazard of each of %d intervals shared by current and external controls, half-normal(0, %g) initial prior; every external patient's log likelihood x a0 = %s; log HR ~ N(%g, %g^2)%s. %s",
                                      hs$K, pr$baseline_sd, if (hs$H) format(signif(a0, 4)) else "n/a (no external data)",
                                      log_hr_prior(estimand)$mean, log_hr_prior(estimand)$sd,
                                      if (length(pd$covariates)) sprintf("; covariates %s, N(0, 10^2), shared and discounted", paste(pd$labels, collapse = ", ")) else "",
-                                     POWER_PRIOR_SURVIVAL_NOT_ANCHORS)),
+                                     POWER_PRIOR_SURVIVAL_ANCHORS)),
     bw)
   out$engine <- engine_meta("hdbayes", "hdbayes", "pwe.pp (get.pwe.stan.data.pp + its Stan program pwe_pp, CmdStan)")
   out$diag <- NULL; out$mcse <- NULL; out$dr <- NULL
+  out
+}
+
+# ---- the anchors ------------------------------------------------------------------------------------------------------
+# NO_BORROW: hdbayes pwe.post on the current trial only (the rows and covariates of PP_FIXED's route, without the
+# external rows); FULL_POOL: pwe.pp with a0 = 1.
+engine_no_borrow_survival_hdbayes <- function(dataset, params, estimand, execution, rules = list()) {
+  pr <- power_prior_surv_params(params, execution)
+  hs <- hist_surv(dataset)
+  pd <- power_prior_surv_data(dataset, pr$adjust, "NO_BORROW")
+  pd$external <- NULL; pd$expected$external <- NULL
+  pd$warnings <- setdiff(pd$warnings, grep("nothing is borrowed", pd$warnings, value = TRUE))
+  cs <- hdbayes_setup()
+  sd <- power_prior_surv_standat(hdbayes:::get.pwe.stan.data.post, pd, dataset, estimand, pr)
+  fit <- hdbayes_sample(cs, "pwe_post", sd, pr$mcmc, execution$seed, "hdbayes pwe.post sampling")
+  on.exit(cmdstan_remove_files(fit), add = TRUE)
+  out <- power_prior_surv_result(fit, character(), pd, dataset, estimand, execution, rules, cs, "NO_BORROW")
+  bw <- power_prior_surv_borrowing(dataset, estimand, 0)
+  out$borrowing <- c(
+    list(weight = list(value = 0, definition = "none", note = "historical data not used"),
+         conflict_diagnostics = c(list(covariates = I(unname(pd$labels)), data_source = pd$source, data_note = pd$note,
+                                       log_hr_posterior_mcse = out$mcse$log_hr, control_log_hazard_mcse = out$mcse$control_log_hazards), out$diag),
+         prior_description = sprintf("no borrowing (hdbayes pwe.post): proportional hazards on the current trial only, baseline hazard of each of %d intervals with a half-normal(0, %g) prior; log HR ~ N(%g, %g^2)%s; the model of PP_FIXED's engine at a0 = 0",
+                                     hs$K, pr$baseline_sd, log_hr_prior(estimand)$mean, log_hr_prior(estimand)$sd,
+                                     if (length(pd$covariates)) sprintf("; covariates %s, N(0, 10^2)", paste(pd$labels, collapse = ", ")) else "")),
+    bw)
+  out$engine <- engine_meta("hdbayes", "hdbayes", "pwe.post (get.pwe.stan.data.post + its Stan program pwe_post, CmdStan)")
+  out$diag <- NULL; out$mcse <- NULL; out$dr <- NULL
+  out
+}
+
+engine_full_pool_survival_hdbayes <- function(dataset, params, estimand, execution, rules = list()) {
+  if (!hist_surv(dataset)$H) stop("FULL_POOL requires at least one historical study", call. = FALSE)
+  out <- engine_pp_fixed_survival_hdbayes(dataset, c(params, list(a0 = 1)), estimand, execution, rules, label = "FULL_POOL")
+  out$borrowing$weight$note <- "a0 = 1: every external patient counts as a current control (hdbayes stacks the external studies into one data set)"
+  out$borrowing$prior_description <- sub(paste0(". ", POWER_PRIOR_SURVIVAL_ANCHORS), "",
+                                         sub("^hdbayes pwe.pp:", "full pooling (hdbayes pwe.pp at a0 = 1):", out$borrowing$prior_description), fixed = TRUE)
   out
 }
 
@@ -447,7 +494,7 @@ engine_npp_survival_hdbayes <- function(dataset, params, estimand, execution, ru
   out$borrowing <- c(
     list(weight = list(value = am, definition = "a0_posterior_mean",
                        note = sprintf("a0 ~ Beta(%g, %g), one a0 for all historical studies and intervals; posterior median %.4g, sd %.4g. %s.",
-                                      ap$a, ap$b, stats::median(a0), stats::sd(a0), POWER_PRIOR_SURVIVAL_NOT_ANCHORS)),
+                                      ap$a, ap$b, stats::median(a0), stats::sd(a0), POWER_PRIOR_SURVIVAL_ANCHORS)),
          conflict_diagnostics = c(list(a0_posterior_mean = am, a0_posterior_median = stats::median(a0), a0_posterior_sd = stats::sd(a0),
                                        a0_posterior_mcse = mcse_mean_chains(a0, chains), a0_prior_mean = ap$a / (ap$a + ap$b),
                                        a0_grid = I(lg$a0), lognc = I(lg$lognc), a0_grid_refinements = rounds, a0_grid_resolved = resolved,
@@ -459,7 +506,7 @@ engine_npp_survival_hdbayes <- function(dataset, params, estimand, execution, ru
          prior_description = sprintf("hdbayes pwe.npp: proportional hazards, baseline hazard of each of %d intervals shared by current and external controls, half-normal(0, %g) initial prior; external log likelihood x a0 divided by C(a0), a0 ~ Beta(%g, %g), log C(a0) by bridge sampling on %d a0 values (pwe.npp.lognc; the grid refined where the a0 posterior sits) and interpolated linearly; log HR ~ N(%g, %g^2)%s. %s",
                                      hs$K, pr$baseline_sd, ap$a, ap$b, length(grid), log_hr_prior(estimand)$mean, log_hr_prior(estimand)$sd,
                                      if (length(pd$covariates)) sprintf("; covariates %s, N(0, 10^2), shared and discounted", paste(pd$labels, collapse = ", ")) else "",
-                                     POWER_PRIOR_SURVIVAL_NOT_ANCHORS)),
+                                     POWER_PRIOR_SURVIVAL_ANCHORS)),
     bw)
   lw <- c(if (!resolved) sprintf("log C(a0): after %d refinements the a0 grid (%d values) still does not resolve where the a0 posterior sits (central 99%% %.3g to %.3g; estimated interpolation error of log C up to %.2g); the a0 posterior may be inaccurate",
                                   rounds, length(grid), stats::quantile(a0, 0.005), stats::quantile(a0, 0.995), finer$max_err),

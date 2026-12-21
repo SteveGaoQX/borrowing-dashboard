@@ -44,9 +44,10 @@ def test_register_parameters_and_compatibility():
         reg.validate_params("DISCOUNT_PRIOR", {"engine": "bayesDP"}, "continuous")
     assert reg.validate_params("DISCOUNT_PRIOR", {"engine": "bayesDP"})["engine"] == "bayesDP"  # binary keeps its cross-check
     assert reg.validate_params("NPP", {}, "continuous") == {"a0_prior": {"dist": "beta", "a": 1, "b": 1}, "adjust": True, "engine": "hdbayes", "grid_size": 2001}   # NPP 2.0
-    assert reg.validate_params("NPP", {}) == {"a0_prior": {"dist": "beta", "a": 1, "b": 1}, "engine": "quadrature", "grid_size": 2001}   # binary unchanged
+    assert reg.validate_params("NPP", {}) == {"a0_prior": {"dist": "beta", "a": 1, "b": 1}, "engine": "hdbayes", "adjust": True}   # binary: NPP 3.0
+    assert reg.validate_params("NPP", {"engine": "quadrature", "grid_size": 1001})["grid_size"] == 1001
     with pytest.raises(ParamError):
-        reg.validate_params("NPP", {"adjust": True})                                         # no covariate path on binary
+        reg.validate_params("NPP", {"a0_grid": [0, 1]})                                       # at least 3 values
     assert reg.validate_params("PP_FIXED", {"a0": 0.5}, "continuous")["engine"] == "hdbayes" and reg.validate_params("PP_FIXED", {"a0": 0.5}, "survival")["engine"] == "hdbayes"
     for engine in ("BayesPPD", "NPP"):
         with pytest.raises(ParamError):
@@ -69,7 +70,7 @@ def test_register_parameters_and_compatibility():
 
 def test_planning_tools_accept_the_methods_on_a_continuous_dataset():
     tb = PlanningToolbox(_crohn(), dataset_dir=DATASETS)
-    cfgs = [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing"},
+    cfgs = [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}},
             {"config_id": "ttp", "method_id": "TEST_THEN_POOL", "role": "primary", "params": {"alpha_test": 0.1}},
             {"config_id": "dp", "method_id": "DISCOUNT_PRIOR", "role": "comparator", "params": {"discount_function": "identity"}}]
     check = tb.validate_plan({"request": {"text": "test-then-pool and discount prior", "received_at": "2026-10-27T00:00:00"}, "configurations": cfgs})
@@ -170,7 +171,7 @@ def test_crohn_commensurate_default_engine_psborrow2(tmp_path):
 
 @pytest.mark.skipif(os.environ.get("DYNBORROW_LOCAL_STAN") != "1", reason="Stan compilation disabled")
 def test_power_priors_default_engine_hdbayes_end_to_end(tmp_path):
-    """PP_FIXED 2.0 and NPP 2.0's default engine on a continuous endpoint, hdbayes (CmdStan), through the plan, the runner
+    """PP_FIXED, NPP and NO_BORROW's default engine on a continuous endpoint, hdbayes (CmdStan), through the plan, the runner
     and the R engines: the participant-level example with its covariates and the Crohn summary data (pseudo-patients);
     results pass the schema, the covariates are fitted where the records have them, the prior ESS is the a0-weighted
     external n, and the comparison block has no ELIR ESS (the Studio shows a dash)."""
@@ -197,4 +198,8 @@ def test_power_priors_default_engine_hdbayes_end_to_end(tmp_path):
             assert comparison_summary(r)["borrowed_fraction"] is None
         pp = next(x for x in rec.results if x["config_id"] == "pp")
         assert pp["borrowing"]["prior_ess"][0]["value"] == pytest.approx(0.3 * cd["n_external_fitted"])
-        assert ("not the same model as NO_BORROW" in pp["borrowing"]["prior_description"]) is covariates
+        # NO_BORROW 2.0: the same regression on the current trial only (glm.post), with the same covariates; no ESS block
+        nb = next(x for x in rec.results if x["config_id"] == "no_borrow")
+        nbd = nb["borrowing"]["conflict_diagnostics"]
+        assert nb["engine"]["name"] == "hdbayes" and bool(nbd.get("covariates")) is covariates
+        assert nb["borrowing"]["prior_ess"][0]["value"] == 0 and comparison_summary(nb)["borrowed_fraction"] is None

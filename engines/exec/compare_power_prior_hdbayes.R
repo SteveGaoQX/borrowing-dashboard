@@ -1,10 +1,13 @@
-# Old engines vs hdbayes for PP_FIXED (binary, continuous) and NPP (continuous) on the same datasets: the table in
-# docs/design/POWER_PRIOR_HDBAYES.md. Run from engines/:  Rscript exec/compare_power_prior_hdbayes.R [out.csv]
+# Old engines vs hdbayes for PP_FIXED, NPP, NO_BORROW and FULL_POOL (binary, continuous) on the same datasets: the tables
+# in docs/design/POWER_PRIOR_HDBAYES.md. Run from engines/:
+#   Rscript exec/compare_power_prior_hdbayes.R [out.csv] [pp npp anchors]   (no part named: all three)
 # Default MCMC settings of the hdbayes engine (4 chains x 2000 draws), seed 2026.
 root <- normalizePath(Sys.getenv("BORROWENGINES_ROOT", unset = getwd()))
 Sys.setenv(BORROWENGINES_ROOT = root)
 for (f in sort(list.files(file.path(root, "R"), pattern = "\\.R$", full.names = TRUE))) source(f)
 out_csv <- commandArgs(trailingOnly = TRUE)[1]
+parts <- commandArgs(trailingOnly = TRUE)[-1]
+want <- function(part) !length(parts) || part %in% parts
 
 example <- function(name) {
   p <- file.path(root, "..", "examples", "datasets", paste0(name, ".json"))
@@ -32,11 +35,11 @@ continuous <- list(two_studies = cont("two_studies", list(h("H1", 100, 10, 4), h
 
 run <- function(ds, method, params, est) {
   env <- list(config = list(config_id = "cmp", method_id = method, params = params), estimand = est,
-              execution = list(seed = 2026, n_draws = 40000, credible_level = 0.95), decision_rules = list(), method_version = "2.0")
+              execution = list(seed = 2026, n_draws = 40000, credible_level = 0.95), decision_rules = list(), method_version = "3.0")
   t0 <- Sys.time(); r <- run_configuration(env, ds); dt <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
   if (!identical(r$status, "ok")) stop(sprintf("%s %s: %s", ds$dataset_id, method, r$error))
   q <- names(r$estimates); e <- r$estimates; cd <- r$borrowing$conflict_diagnostics %||% list()
-  a0 <- if (method == "NPP") {
+  a0 <- if (method %in% c("NO_BORROW", "FULL_POOL")) "-" else if (method == "NPP") {
     if (!is.null(cd$a0_posterior_mean_by_study)) paste(sprintf("%.3f", unlist(cd$a0_posterior_mean_by_study)), collapse = "/")
     else sprintf("%.3f (common)", cd$a0_posterior_mean)
   } else paste(format(unlist(params$a0)), collapse = "/")
@@ -49,6 +52,7 @@ run <- function(ds, method, params, est) {
 }
 
 rows <- list()
+if (want("pp")) {
 for (nm in names(binary)) {
   ds <- binary[[nm]]
   rows[[length(rows) + 1]] <- run(ds, "PP_FIXED", list(a0 = 0.5, engine = "analytic"), bin_est)
@@ -64,11 +68,28 @@ for (nm in names(continuous)) {
   rows[[length(rows) + 1]] <- run(ds, "PP_FIXED", list(a0 = 0.5, engine = "hdbayes"), est)
   if (!is.null(ds$participant_level)) rows[[length(rows) + 1]] <- run(ds, "PP_FIXED", list(a0 = 0.5, engine = "hdbayes", adjust = FALSE), est)
 }
+}
+if (want("npp")) {
+for (nm in names(binary)) {
+  ds <- binary[[nm]]
+  rows[[length(rows) + 1]] <- run(ds, "NPP", list(engine = "quadrature"), bin_est)
+  rows[[length(rows) + 1]] <- run(ds, "NPP", list(engine = "hdbayes"), bin_est)
+  if (!is.null(ds$participant_level)) rows[[length(rows) + 1]] <- run(ds, "NPP", list(engine = "hdbayes", adjust = FALSE), bin_est)
+}
 for (nm in names(continuous)) {
   ds <- continuous[[nm]]; est <- cont_est(ds)
   rows[[length(rows) + 1]] <- run(ds, "NPP", list(engine = "quadrature"), est)
   rows[[length(rows) + 1]] <- run(ds, "NPP", list(engine = "hdbayes"), est)
   if (!is.null(ds$participant_level)) rows[[length(rows) + 1]] <- run(ds, "NPP", list(engine = "hdbayes", adjust = FALSE), est)
+}
+}
+if (want("anchors")) {   # NO_BORROW / FULL_POOL 2.0: hdbayes (glm.post / glm.pp at a0 = 1) against the closed form
+for (m in c("NO_BORROW", "FULL_POOL")) for (set in list(binary, continuous)) for (nm in names(set)) {
+  ds <- set[[nm]]; est <- if (identical(set, binary)) bin_est else cont_est(ds)
+  rows[[length(rows) + 1]] <- run(ds, m, list(engine = "analytic"), est)
+  rows[[length(rows) + 1]] <- run(ds, m, list(engine = "hdbayes"), est)
+  if (!is.null(ds$participant_level)) rows[[length(rows) + 1]] <- run(ds, m, list(engine = "hdbayes", adjust = FALSE), est)
+}
 }
 tab <- do.call(rbind, rows)
 num <- vapply(tab, is.numeric, logical(1))

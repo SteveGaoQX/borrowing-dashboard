@@ -40,7 +40,7 @@ def test_every_guide_text_belongs_to_a_real_parameter_and_every_required_one_has
             assert set(required) <= set(guide), (method.method_id, endpoint, set(required) - set(guide))
         for key, text in guide.items():
             assert text.endswith(".") and len(text) > 30 and '"' not in text, (method.method_id, key)
-    assert with_guide == 20                      # every ready method except the two anchors, which have no parameters
+    assert with_guide == 22                      # every ready method (the anchors: engine, adjust, baseline_prior)
 
 
 def test_only_numerical_settings_are_left_without_a_text():
@@ -108,7 +108,7 @@ def test_guide_of_a_gridded_compare_all_plan():
     odds = r[("SAM", "prior_odds")]                                   # optional, no register default: the engine's rule applies
     assert (odds["value"], odds["source"], odds["default"]) == ("not set", "engine default", "engine default")
     by_method = {e["method_id"]: e for e in guide}
-    assert by_method["NPP"]["technical"] == ["grid_size"] and by_method["TEST_THEN_POOL"]["technical"] == []
+    assert by_method["NPP"]["technical"] == ["grid_size", "mcmc"] and by_method["TEST_THEN_POOL"]["technical"] == []
     assert r[("PP_FIXED", "engine")]["value"] == "hdbayes" and r[("PP_FIXED", "engine")]["allowed"] == "one of: hdbayes, analytic, BayesPPD"
     assert by_method["PP_FIXED"]["config_id"] == "pp_fixed"
     # the parameters this plan touches come first

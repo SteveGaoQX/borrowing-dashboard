@@ -108,7 +108,7 @@ def configurations(sc: BenchmarkScenario) -> list[dict]:
     if sc.outcome == "continuous":   # the plan's vague component, as designed (PS_SAM 1.2's default is SAMprior's unit-information prior)
         ps_sam["nf_prior"] = {"mean": 0, "sd": float(f"{100 * s_c:.6g}")}
     adj = lambda cid, p: {"config_id": cid, "method_id": "ADJ_REG", "params": p}
-    return [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}},
+    return [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {"engine": "analytic"}},
             {"config_id": "pscl_A0", "method_id": "PSCL", "params": {"total_borrow": 0}},
             {"config_id": "pscl_A5", "method_id": "PSCL", "params": {"total_borrow": 5}},
             {"config_id": "ps_sam", "method_id": "PS_SAM", "params": ps_sam},

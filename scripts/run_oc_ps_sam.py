@@ -105,7 +105,7 @@ def spec_for(c: dict, reps: int) -> dict:
         estimand = {"quantities": ["p_control", "p_treatment", "risk_difference"], "treatment_prior": {"dist": "beta", "a": 1, "b": 1},
                     "control_vague_prior": {"dist": "beta", "a": 1, "b": 1}, "clinical_margin": BINARY_DELTA}
         ps = {cid: ({"delta": BINARY_DELTA} if trim is None else {"delta": BINARY_DELTA, "trim": trim}) for cid, trim in TRIMS.items()}
-    cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}}, {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {}}]
+    cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {"engine": "analytic"}}, {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {"engine": "analytic"}}]
     cfgs += [{"config_id": cid, "method_id": "PS_SAM", "params": p} for cid, p in ps.items()]
     return {"cell_id": c["cell_id"], "grid": c["grid"], "endpoint": c["endpoint"], "scenario": c["scenario"], "effect": c["effect"], "gamma": c["gamma"],
             "seed": c["seed"], "reps": reps, "scenario_parameters": asdict(sc), "truth": truth, "configurations": cfgs, "estimand": estimand,

@@ -2,7 +2,7 @@
 # Box's prior-predictive tails. Exact checks on the conjugate cases, then presence on every engine that runs here.
 
 run_cfg <- function(method_id, params, ds, est = example_estimand(), ex = example_execution(n_draws = 4000)) {
-  run_configuration(list(config = list(config_id = tolower(method_id), method_id = method_id, params = params),
+  run_configuration(list(config = list(config_id = tolower(method_id), method_id = method_id, params = closed_form_anchor(method_id, params)),
                          estimand = est, execution = ex, decision_rules = list(list(name = "rd_gt_0", quantity = "risk_difference", direction = "greater", threshold = 0))), ds)
 }
 

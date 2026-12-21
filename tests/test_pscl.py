@@ -94,7 +94,7 @@ def test_pscl_end_to_end(plan_factory, tmp_path):
     reg = MethodRegister()
     assert next(r for r in reg.compatibility(ds) if r["method_id"] == "PSCL")["compatible"]
     plan = plan_factory(ds, [
-        {"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "no borrowing"},
+        {"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "no borrowing"},
         {"config_id": "pscl0", "method_id": "PSCL", "role": "comparator", "params": {"total_borrow": 0}, "label": "PSCL A = 0"},
         {"config_id": "pscl", "method_id": "PSCL", "role": "primary", "params": {"total_borrow": 50}, "label": "PSCL A = 50"},
     ])

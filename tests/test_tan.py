@@ -29,7 +29,7 @@ def _plan(ds: dict, params: dict, rules: list, t_star=12) -> dict:
                      "treatment_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001},
                      "control_vague_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001}, "clinical_margin": None, "t_star": t_star},
         "configurations": [
-            {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "No borrowing"},
+            {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "No borrowing"},
             {"config_id": "tan", "method_id": "TAN_TWO_STEP", "role": "primary", "params": params, "label": "Tan two-step"}],
         "decision_rules": rules,
         "execution": {"seed": 20261220, "n_draws": 20000, "credible_level": 0.95},

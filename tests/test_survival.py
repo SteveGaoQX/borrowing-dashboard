@@ -44,11 +44,11 @@ def _has_hdbayes() -> bool:
 
 
 def _reference_engines(plan: dict) -> dict:
-    """PP_FIXED and NPP on their reference engines (analytic, quadrature: closed form / quadrature in R, no hdbayes or
+    """PP_FIXED, NPP and the anchors on their reference engines (analytic, quadrature: closed form / quadrature in R, no hdbayes or
     CmdStan), for the tests that check the rest of the pipeline; the default engine has its own test below."""
     for c in plan["configurations"]:
-        if c["method_id"] in ("PP_FIXED", "NPP"):
-            c["params"] = {**c.get("params", {}), "engine": "analytic" if c["method_id"] == "PP_FIXED" else "quadrature"}
+        if c["method_id"] in ("PP_FIXED", "NPP", "NO_BORROW", "FULL_POOL"):
+            c["params"] = {**c.get("params", {}), "engine": "quadrature" if c["method_id"] == "NPP" else "analytic"}
     return plan
 
 
@@ -142,7 +142,7 @@ def test_register_on_a_survival_dataset():
     assert reg.validate_params("PP_FIXED", {"a0": 0.3}, "survival") == {"a0": 0.3, "engine": "hdbayes", "adjust": True}
     assert reg.validate_params("PP_FIXED", {"a0": 0.3, "engine": "analytic"}, "survival")["engine"] == "analytic"
     assert reg.validate_params("PP_FIXED", {"a0": 0.3}, "binary") == {"a0": 0.3, "adjust": True, "engine": "hdbayes"}
-    assert reg.get("PP_FIXED").version == "2.0"
+    assert reg.get("PP_FIXED").version == "3.0"
     for bad in ({"engine": "BayesPPD"}, {"baseline_prior": {"dist": "gamma", "sd": 1}}, {"baseline_prior": {"dist": "half_normal", "sd": 0}},
                 {"mcmc": {"chains": 1}}, {"adjust": "yes"}):
         with pytest.raises(ParamError):
@@ -192,7 +192,7 @@ def test_gates_on_a_survival_dataset(plan_factory):
         gate_plan(bad, ds, reg, dataset_dir=DATASETS)
     # survival settings in a binary plan are refused
     b = _load("synthetic_concordant_v1")
-    bp = plan_factory(b, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "nb"}])
+    bp = plan_factory(b, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "nb"}])
     bp["estimand"]["t_star"] = 12
     assert any("survival setting" in e for e in estimand_endpoint_issues(bp, "binary", b))
 
@@ -206,7 +206,7 @@ def test_planning_tools_describe_and_default_a_survival_dataset():
     assert d["historical_pooled"]["events"] == sum(sum(h["interval_events"]) for h in ds["historical"])
     lm = tb.list_methods()
     assert {m["method_id"] for m in lm["executable_and_compatible"]} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "SAM", "DISCOUNT_PRIOR", "COMMENSURATE_SURV"}
-    plan = {"request": {"text": "x"}, "configurations": [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing"},
+    plan = {"request": {"text": "x"}, "configurations": [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}},
                                                          {"config_id": "ex", "method_id": "SURV_EXNEX", "role": "primary"}]}
     v = tb.validate_plan(plan)
     assert v["ok"], v["problems"]

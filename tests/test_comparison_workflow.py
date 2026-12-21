@@ -138,12 +138,15 @@ def test_rejection_never_executes(dataset, execute):
 def test_live_engines_on_the_imbalanced_example(tmp_path):
     """Real R engines (no model): every available method except COMMENSURATE (psborrow2) runs, and the two PS methods
     move the control estimate towards the current-trial truth (0.391), which the aggregate-data methods cannot do here
-    because the external controls' raw rate (0.44) equals the current controls'. PP_FIXED runs hdbayes where CmdStan is
-    installed, its analytic reference elsewhere."""
+    because the external controls' raw rate (0.44) equals the current controls'. FULL_POOL runs its closed form (the
+    aggregate-data reference; on hdbayes it fits the covariates too); PP_FIXED and NPP run hdbayes where CmdStan is
+    installed, their reference engines elsewhere."""
     from conftest import cmdstan_available
     p = EXAMPLES_DIR / "datasets" / "synthetic_pscl_imbalanced_v1.json"
     ds = json.loads(p.read_text())
-    opts = {"exclude": ["COMMENSURATE", "PS_COMMENSURATE"]} | ({} if cmdstan_available() else {"overrides": {"PP_FIXED": {"engine": "analytic"}}})
+    overrides = {"FULL_POOL": {"engine": "analytic"}} | ({} if cmdstan_available() else
+                                                         {"PP_FIXED": {"engine": "analytic"}, "NPP": {"engine": "quadrature"}, "NO_BORROW": {"engine": "analytic"}})
+    opts = {"exclude": ["COMMENSURATE", "PS_COMMENSURATE"], "overrides": overrides}
     graph, config, state = start(ds, None, opts, dataset_dir=p.parent, out_root=tmp_path, workers=4)
     assert review_of(graph, config)["screening"]["covariates"]["verdict"] == "substantial"
     state = approve(graph, config)

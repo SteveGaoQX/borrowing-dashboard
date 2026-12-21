@@ -56,9 +56,9 @@ def test_shifted_external_covariates_are_a_substantial_imbalance(name):
     rows = {r["method_id"]: r for r in method_overview(ds, dataset_dir=d, covariates=cov)}
     assert rows["PSCL"]["available"] and rows["PSCL"]["covariate_note"].startswith("priority")
     assert "may be biased" in rows["SAM"]["covariate_note"]
-    # PP_FIXED 2.0 (hdbayes) fits the covariates on binary and continuous endpoints; NPP only on continuous
+    # PP_FIXED and NPP (hdbayes, their default engine) fit the covariates on binary and continuous endpoints
     assert rows["PP_FIXED"]["uses_covariates"] and rows["PP_FIXED"]["covariate_note"].startswith("priority")
-    assert rows["NPP"]["uses_covariates"] is (ds["endpoint"]["type"] == "continuous")
+    assert rows["NPP"]["uses_covariates"] and rows["NPP"]["covariate_note"].startswith("priority")
     assert rows["NO_BORROW"]["covariate_note"].startswith("anchor")
 
 
@@ -95,8 +95,8 @@ def test_planning_agent_tool():
     box = PlanningToolbox(ds, dataset_dir=d)
     assert "assess_covariates" in {s.name for s in box.specs()}
     out = box.dispatch("assess_covariates", {})
-    # PP_FIXED, RMAP and COMMENSURATE: covariates optional, the data have them (binary NPP has no covariate path)
-    assert out["verdict"] == "substantial" and out["covariate_aware_methods"] == ["PP_FIXED", "RMAP", "PSCL", "PS_SAM", "PS_PP", "COMMENSURATE", "LEAP", "PS_COMMENSURATE"]
+    # the anchors, PP_FIXED, NPP, RMAP and COMMENSURATE: covariates optional, the data have them
+    assert out["verdict"] == "substantial" and out["covariate_aware_methods"] == ["NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "PSCL", "PS_SAM", "PS_PP", "COMMENSURATE", "LEAP", "PS_COMMENSURATE"]
     ds, d = load("synthetic_conflict_v1")
     assert PlanningToolbox(ds, dataset_dir=d).dispatch("assess_covariates", {})["covariate_aware_methods"] == []
 
@@ -491,7 +491,7 @@ def test_optional_covariate_flag_follows_what_the_fit_did():
     hd = dict(with_cov, engine={"name": "hdbayes", "package": "hdbayes"})
     for mid, refs in (("PP_FIXED", ("analytic", "BayesPPD")), ("NPP", ("quadrature", "BayesPPD", "NPP"))):
         c = {"config_id": "x", "method_id": mid, "params": {"engine": "hdbayes"}}
-        assert _row_uses_covariates(reg, c, hd, ds) is (mid == "PP_FIXED")     # binary NPP has no covariate path
+        assert _row_uses_covariates(reg, c, hd, ds) is True
         for ref in refs:
             assert _row_uses_covariates(reg, c, dict(with_cov, engine={"name": ref}), ds) is False
     cds, _ = load("synthetic_pscl_continuous_imbalanced_v1")
