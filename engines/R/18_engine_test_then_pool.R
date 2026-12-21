@@ -48,12 +48,14 @@ engine_test_then_pool <- function(dataset, params, estimand, execution, rules = 
   fs <- function(est, se, ci, type, note) list(estimate = est, se = se, se_method = "binomial Wald SE (reported; intervals are score-based)",
                                                interval = list(type = type, level = level, lower = unname(ci[["lower"]]), upper = unname(ci[["upper"]])),
                                                basis = "maximum_likelihood", note = note)
-  # an arm at 0 or all responders has a zero Wald SE: the reported SEs, z statistics and one-sided p-values are then not
-  # meaningful (the Wilson and Newcombe score intervals remain valid); warned first, not refused
-  edge <- c(if (x_use %in% c(0, n_use)) sprintf("the %scontrol arm has %d of %d responders", if (pooled) "pooled " else "", x_use, n_use),
-            if (xt %in% c(0, nt)) sprintf("the treatment arm has %d of %d responders", xt, nt))
-  edge_warning <- if (length(edge)) sprintf("%s: %s Wald SE is 0, so the reported SEs, z statistics and one-sided p-values are not meaningful; the score intervals are still valid",
-                                            paste(edge, collapse = " and "), if (length(edge) > 1) "their" else "its")
+  # an arm at 0 or all responders has a zero Wald SE: the SE, z statistic and one-sided p-value of that arm's rate and of
+  # the risk difference are then not meaningful (the other arm's rate is unaffected); warned first, not refused
+  ctl_edge <- x_use %in% c(0, n_use); trt_edge <- xt %in% c(0, nt)
+  edge <- c(if (ctl_edge) sprintf("the %scontrol arm has %d of %d responders", if (pooled) "pooled " else "", x_use, n_use),
+            if (trt_edge) sprintf("the treatment arm has %d of %d responders", xt, nt))
+  edge_q <- c(if (ctl_edge) "p_control", if (trt_edge) "p_treatment", "risk_difference")
+  edge_warning <- if (length(edge)) sprintf("%s: %s Wald SE is 0, so the SE, z statistic and one-sided p-value of %s are not meaningful (the score intervals are still computed)",
+                                            paste(edge, collapse = " and "), if (length(edge) > 1) "their" else "its", paste(edge_q, collapse = ", "))
   pool_note <- if (pooled) sprintf("pooled: %d historical controls added to %d current controls", Nh, nc) else sprintf("not pooled: %d current controls only", nc)
   est <- list(
     p_control = fs(p_c, se_c, wc, "wilson_score_confidence", pool_note),

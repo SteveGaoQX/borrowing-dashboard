@@ -80,6 +80,8 @@ test_that("test-then-pool warns first, without refusing, when an arm is at 0 or 
     expect_true(is.finite(r$estimates$risk_difference$interval$lower))   # still reported
   }
   expect_match(a$warnings[1], "treatment arm has 0 of 40"); expect_match(b$warnings[1], "treatment arm has 40 of 40")
+  expect_match(a$warnings[1], "p-value of p_treatment, risk_difference are not")         # the control rate is not named
+  expect_match(c0$warnings[1], "p-value of p_control, p_treatment, risk_difference are not")
   expect_equal(c0$borrowing$weight$value, 0)
   expect_match(c0$warnings[1], "control arm has 0 of 30 responders and the treatment arm has 0 of 40")
   # the current control at 0 is not a problem once pooled: the pooled control rate is not at a boundary
