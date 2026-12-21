@@ -349,9 +349,22 @@ def read_records(path, ds: dict) -> "pd.DataFrame":
 def commensurate_surv_data_issues(ds: dict) -> list[str]:
     """What COMMENSURATE_SURV needs from the intervals beyond their number (the register's compatibility uses it too, so
     list_methods does not offer the method for data it then refuses): follow-up in the last interval."""
-    K = len(ds["endpoint"]["time_breaks"]) - 1
-    if K >= 2 and not any(float((arm.get("interval_exposure") or [0] * K)[K - 1] or 0) > 0
-                          for arm in [ds["current"]["treatment"], ds["current"]["control"], *ds.get("historical", [])]):
+    K = len((ds.get("endpoint") or {}).get("time_breaks") or []) - 1
+    if K < 2:
+        return []
+    arms = [(ds.get("current") or {}).get("treatment") or {}, (ds.get("current") or {}).get("control") or {}, *(ds.get("historical") or [])]
+    last = []
+    for arm in arms:
+        e = arm.get("interval_exposure") if isinstance(arm, dict) else None
+        if e is None:
+            continue        # participant-level arm: no interval summary to read here
+        try:
+            if not isinstance(e, list) or len(e) != K:
+                raise ValueError
+            last.append(float(e[K - 1] or 0))
+        except (TypeError, ValueError):   # a malformed upload: a reason, never an exception (the table must still render)
+            return [f"COMMENSURATE_SURV: an arm's interval_exposure does not have one number per interval ({K}); check the survival summary"]
+    if not any(x > 0 for x in last):
         return ["COMMENSURATE_SURV: no arm has follow-up in the last interval; psborrow2 drops a cut point at or beyond "
                 "the longest follow-up, so leave the empty interval out of time_breaks"]
     return []

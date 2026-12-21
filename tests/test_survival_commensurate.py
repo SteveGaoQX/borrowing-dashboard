@@ -89,3 +89,22 @@ def test_survival_commensurate_round_trip(tmp_path):
     assert any("Gamma control and treatment priors are not used" in w for w in result["warnings"])
     assert 0 <= result["estimates"]["survival_control"]["mean"] <= 1
     assert 0 <= result["estimates"]["survival_treatment"]["mean"] <= 1
+
+
+def test_a_malformed_exposure_array_is_an_incompatibility_not_an_exception():
+    """compatibility() runs on uploads before the dataset check: an arm whose interval_exposure is short (or not numbers)
+    makes COMMENSURATE_SURV incompatible with a reason, and the rest of the table still renders."""
+    import json
+    from dynborrow import EXAMPLES_DIR
+    from dynborrow.register import MethodRegister
+    from dynborrow.survival import commensurate_surv_data_issues
+    ds = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_survival_v1.json").read_text())
+    assert commensurate_surv_data_issues(ds) == []
+    for bad in (lambda e: e[:-1], lambda e: e[:-1] + ["x"], lambda e: "not a list"):
+        d = json.loads(json.dumps(ds))
+        d["current"]["treatment"]["interval_exposure"] = bad(d["current"]["treatment"]["interval_exposure"])
+        assert any("does not have one number per interval" in m for m in commensurate_surv_data_issues(d))
+        rows = {r["method_id"]: r for r in MethodRegister().compatibility(d)}
+        assert not rows["COMMENSURATE_SURV"]["compatible"]
+        assert any("one number per interval" in m for m in rows["COMMENSURATE_SURV"]["reasons"])
+        assert "NO_BORROW" in rows
