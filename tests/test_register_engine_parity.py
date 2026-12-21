@@ -56,7 +56,7 @@ def test_sam_binary_prior_odds_is_exposed_and_read():
     reg = MethodRegister()
     assert reg.validate_params("SAM", {"delta": 0.1, "prior_odds": 0.1})["prior_odds"] == 0.1
     assert "prior_odds" not in reg.validate_params("SAM", {"delta": 0.1})   # no default: earlier plans unchanged
-    assert reg.get("SAM").version == "1.3"
+    assert reg.get("SAM").version == "1.4"
     for bad in (0, -1, "1"):
         with pytest.raises(ParamError):
             reg.validate_params("SAM", {"delta": 0.1, "prior_odds": bad})

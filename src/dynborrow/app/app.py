@@ -70,6 +70,14 @@ def sens_params(method_id: str, ds: dict | None) -> dict:
     if method_id in ("SAM", "PS_SAM") and ds and ds["endpoint"]["type"] == "continuous":
         step = float(f"{float(ds['current']['control']['sd']) / 20:.2g}")
         return {"delta": (step, round(30 * step, 10), step, "clinical margin delta (outcome units)")}
+    if method_id == "SAM" and ds and ds["endpoint"]["type"] == "survival":
+        # delta on the hazard scale: 5% to 150% of the external hazard (SAM's exponential model)
+        from .studio_support import historical_hazard
+        lam = historical_hazard(ds)
+        if not lam:
+            return {}
+        step = float(f"{lam / 20:.2g}")
+        return {"delta": (step, round(30 * step, 10), step, "clinical margin delta (events per unit of time)")}
     return SENS_PARAMS.get(method_id, {})
 
 

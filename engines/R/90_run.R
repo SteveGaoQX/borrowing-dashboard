@@ -17,7 +17,7 @@ check_continuous_engine <- function(method_id, params) {
 }
 # Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
 # survival data only.
-SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC")
+SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM")
 SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV", "PSKM")
 
 check_survival_engine <- function(method_id, params) {
@@ -88,7 +88,7 @@ run_configuration <- function(envelope, dataset) {
         SURV_EXNEX = engine_surv_exnex(dataset, params, est, exec, rules),
         COMMENSURATE_SURV = engine_commensurate_survival(dataset, params, est, exec, rules),
         EB_PP = if (is_continuous(dataset)) engine_eb_pp_normal(dataset, params, est, exec, rules) else engine_eb_pp_survival(dataset, params, est, exec, rules),
-        SAM = engine_sam_samprior(dataset, params, est, exec, rules),
+        SAM = if (is_survival(dataset)) engine_sam_survival(dataset, params, est, exec, rules) else engine_sam_samprior(dataset, params, est, exec, rules),   # survival: 39_engine_sam_survival.R
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
         PS_PP = engine_ps_pp_psrwe(dataset, params, est, exec, rules),
         PSKM = engine_pskm_psrwe(dataset, params, est, exec, rules),   # survival only (33_engine_pskm.R)
@@ -117,7 +117,7 @@ run_configuration <- function(envelope, dataset) {
     # prior-predictive tail of the current control count (binary), mean (continuous) or total events (survival, with the ENE
     # and the borrowed events; 25_survival.R). Absent when the engine has no mixture effective prior (Beta for binary,
     # normal for continuous, Gamma or normal-on-the-log-hazard per interval for survival).
-    cmp <- tryCatch(if (identical(cfg$method_id, "EB_PP") && is_continuous(dataset)) res$borrowing$comparison
+    cmp <- tryCatch(if ((identical(cfg$method_id, "EB_PP") && is_continuous(dataset)) || (identical(cfg$method_id, "SAM") && is_survival(dataset))) res$borrowing$comparison
                     else if (is_survival(dataset)) comparison_block_survival(res$borrowing %||% list(), dataset, est, exec)
                     else (if (is_continuous(dataset)) comparison_block_normal else comparison_block)(res$borrowing %||% list(), dataset, est), error = function(e) {
       warns <<- c(warns, paste("comparison metrics not computed:", conditionMessage(e))); NULL })

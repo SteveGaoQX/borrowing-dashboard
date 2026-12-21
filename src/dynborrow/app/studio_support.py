@@ -272,6 +272,8 @@ def starting_set(available: list[str], dataset: dict, mode: str | None) -> dict[
 
     if endpoint == "survival":
         add("SURV_EXNEX", does_line("SURV_EXNEX", dataset))
+        if mode != "adjust":
+            add("SAM", does_line("SAM", dataset))
         if mode in ("adjust", "both"):
             add("PSKM", does_line("PSKM", dataset))
         return out
@@ -504,7 +506,9 @@ def does_line(method_id: str, dataset: dict) -> str:
     n_h = len(dataset.get("historical") or [])
     lines = {
         "NPP": f"Borrows more when the {_quantity(ep, True)} agree.",
-        "SAM": f"Borrows when the concurrent {_quantity(ep)} is close to the external one; δ sets how close.",
+        "SAM": ("One constant hazard per arm; borrows when the concurrent control hazard is close to the external one; δ sets "
+                "how close." if ep == "survival" else
+                f"Borrows when the concurrent {_quantity(ep)} is close to the external one; δ sets how close."),
         "PS_SAM": "Re-weights the external controls on the covariates, then works like SAM.",
         "TEST_THEN_POOL": "All or nothing: pools all external controls unless a test finds a difference.",
         "PSCL": "Borrows where current-trial patients and the external ones overlap on the covariates.",
@@ -538,7 +542,7 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         elif ep == "continuous":
             note = "Never borrows all, even when the means match."
     elif method_id in ("SAM", "PS_SAM"):
-        s = f"δ = {shown}" if shown else "δ: method default"
+        s = f"δ = {shown}" if shown else ("δ to set" if (method_id, ep) in REQUIRED_VALUES else "δ: method default")
         note = ("Not monotone in δ: try two or three values." if method_id == "SAM" else
                 "Drops external controls with a propensity score outside 0.1–0.9; its page shows how many.")
     elif method_id == "TEST_THEN_POOL":
@@ -591,12 +595,14 @@ REQUIRED_VALUES = {
     ("RMAP", "continuous"): ("beta_prior", "Centre of the prior on the mean control outcome (MAP intercept)"),
     ("EB_RMAP", "continuous"): ("beta_prior", "Centre of the prior on the mean control outcome (MAP intercept)"),
     ("PSKM", "survival"): ("tau", "τ, the time point of the comparison"),
+    ("SAM", "survival"): ("delta", "δ, the clinically important difference of the control hazard"),
 }
 # what the field under a required value says before it is chosen
 REQUIRED_NOTES = {
     ("RMAP", "continuous"): "no default: use the mean of all historical patients or enter your own number; the run waits for it",
     ("EB_RMAP", "continuous"): "no default: use the mean of all historical patients or enter your own number; the run waits for it",
     ("PSKM", "survival"): "no default: set the time point from your estimand; the run waits for it",
+    ("SAM", "survival"): "no default: set it from the protocol, in events per unit of time; the run waits for it",
 }
 
 
@@ -620,6 +626,18 @@ def pooled_historical_mean(dataset: dict) -> float | None:
     return sum(s["n"] * s["mean"] for s in h) / n if n else None
 
 
+def historical_hazard(dataset: dict) -> float | None:
+    """The external control hazard of SAM's exponential model: all historical events over all historical exposure, with
+    the engine's default vague component Gamma(0.1, 0.1) (39_engine_sam_survival.R)."""
+    h = dataset.get("historical") or []
+    try:
+        r = sum(sum(float(x) for x in s.get("interval_events") or []) for s in h)
+        e = sum(sum(float(x) for x in s.get("interval_exposure") or []) for s in h)
+    except (TypeError, ValueError):
+        return None
+    return (0.1 + r) / (0.1 + e) if h and e > 0 else None
+
+
 def value_hint(method_id: str, param: str, dataset: dict) -> str:
     endpoint = dataset["endpoint"]["type"]
     if (method_id, endpoint) == ("PSKM", "survival") and param == "tau":
@@ -628,7 +646,7 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
         return (f"No default: the time point at which survival and RMST are compared, in {unit}, from your estimand"
                 + (f" (at most {floor_text(lim)}: within the current trial's follow-up and the last time break, so that "
                    f"every method is compared at it)." if lim else "."))
-    if (method_id, endpoint) in REQUIRED_VALUES and param == REQUIRED_VALUES[(method_id, endpoint)][0]:
+    if (method_id, endpoint) == ("RMAP", "continuous") and param == REQUIRED_VALUES[(method_id, endpoint)][0]:
         return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "
                 "units: the pooled mean of all historical patients, or your own number. Its SD is one patient's information.")
     name = dataset["endpoint"].get("name", "outcome")
@@ -638,6 +656,12 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
         return f"0 = ignore the external data, 1 = count it fully ({n_hist} external controls)." if n_hist else \
             "0 = ignore the external data, 1 = count it fully."
     if param == "delta":
+        if endpoint == "survival":
+            unit = dataset["endpoint"].get("time_unit") or "unit of time"
+            lam = historical_hazard(dataset)
+            return (f"No default: δ is the smallest difference of the control hazard, in events per {unit.rstrip('s')}, that you "
+                    f"would call clinically important" + (f" (the external hazard is {lam:.3g} per {unit.rstrip('s')})." if lam else ".")
+                    + " SAM's survival model has one constant hazard per arm (the paper's exponential model).")
         if endpoint == "binary":
             return ("δ: the smallest gap between the concurrent control rate and the external rate that you would call "
                     "clinically important (0.10 = 10 points). Not a non-inferiority margin.")

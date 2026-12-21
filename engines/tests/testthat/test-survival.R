@@ -170,7 +170,7 @@ test_that("survival comparison block: ENE = sum of Gamma shapes, a common a0 is 
 
 test_that("survival guards: methods without a survival engine, SURV_EXNEX off survival, non-gamma priors and missing rule quantities", {
   ds <- surv_dataset()
-  for (m in c("RMAP", "SAM", "COMMENSURATE", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "PSCL", "PS_SAM")) {
+  for (m in c("RMAP", "COMMENSURATE", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "PSCL", "PS_SAM")) {
     r <- run_configuration(surv_env(m), ds)
     expect_equal(r$status, "failed"); expect_match(r$error, "no engine for a survival endpoint")
   }
