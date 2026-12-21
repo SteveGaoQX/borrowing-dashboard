@@ -110,10 +110,11 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": "Compares the external controls with the current controls in a Cox model, turns their hazard ratio into one "
                "weight for every external control (1 when they agree, smaller the more they differ; c sets how fast), "
                "then compares treatment with the weighted controls in a second Cox model. Frequentist."},
-    "CWPP": {"name": "Case-weighted power prior (survival)", "short": "Case-weighted PP",
-        "how": "Gives every external control its own weight in each time interval: how typical its observed time is under "
-               "the current trial's model, given its covariates; all weights shrink when the external controls look "
-               "atypical overall. Reports a covariate-adjusted hazard ratio. Frequentist fit."},
+    "CWPP": {"name": "Case-weighted power prior", "short": "Case-weighted PP",
+        "how": "Gives every external control its own weight: how typical its outcome is under the current trial's model, "
+               "given its covariates. Survival: a weight in each time interval, all weights shrink when the external "
+               "controls look atypical overall, a covariate-adjusted hazard ratio, frequentist fit. Continuous (the RWD_lang "
+               "code): the weights are used as they are, in a Bayesian weighted linear model."},
     "SURV_EXNEX": {"name": "Robust MAP prior for survival (EXNEX per interval)", "short": "EXNEX (survival)",
         "how": "A MAP prior for the control hazard in each time interval. In each interval the current control is "
                "exchangeable with the external data with a preset probability that the data update; otherwise it gets a "
@@ -165,6 +166,9 @@ COMMENSURATE_SECONDS = {"binary": 15, "continuous": 7}
 # fit; the bootstrap option: n_boot + 1 fits); survival 11.7 s per srEC_Surv fit at n_grid 10, and the default runs
 # n_boot + 1 = 51 fits, about 10 minutes (Skipjack's cores are slower: 29 s per fit there).
 SREC_SECONDS = {"continuous": 2, "survival": 600}
+# CWPP continuous on the Mac mini, 2026-12-21, synthetic_pscl_continuous_imbalanced_v1 (150 trial + 300 external): the
+# Gibbs draws and Box p-values about 3 s, Stan about 2 s with the program compiled (the first fit compiles it, about 10 s)
+CWPP_CONTINUOUS_SECONDS = 6
 # PP_FIXED / NPP on survival (hdbayes, CmdStan), Mac mini 2026-12-20, synthetic_survival_v1, 20,000 draws: PP_FIXED about
 # 6 s; NPP about 30 s the first time for an external data set (log C(a0) on 19 a0 values), about 5 s after that.
 POWER_PRIOR_SURVIVAL_SECONDS = {"PP_FIXED": 6, "NPP": 30}
@@ -198,6 +202,8 @@ def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | No
         seconds = COMMENSURATE_SECONDS.get(endpoint or "binary", TYPICAL_SECONDS["COMMENSURATE"])
     if method_id == "SREC":
         seconds = SREC_SECONDS.get(endpoint or "continuous", 2)
+    if method_id == "CWPP" and endpoint == "continuous":
+        seconds = CWPP_CONTINUOUS_SECONDS
     if endpoint == "survival" and engine == "hdbayes":
         seconds = POWER_PRIOR_SURVIVAL_SECONDS.get(method_id, seconds)
     if endpoint in (None, "binary") and engine == "hdbayes":
@@ -272,6 +278,8 @@ def adjustment_label(method_id: str, uses_covariates: bool | None = None, mode: 
     `uses_covariates` after a run, or the analyst's covariate answer `mode` (and the dataset) before one."""
     if optional_adjusted(method_id, uses_covariates, mode, dataset):
         return ADJUSTMENT_OPTIONAL[method_id]
+    if method_id == "CWPP" and _endpoint(dataset) == "continuous":
+        return "regression-adjusted (linear model)"
     return ADJUSTMENT.get(method_id, "unadjusted")
 
 
@@ -375,10 +383,13 @@ def caution(method_id: str, dataset: dict) -> str | None:
 _VAGUE = (1.0, 1.0)     # the plans' control vague prior for a binary endpoint, Beta(1, 1) (plans.py)
 
 
-def inference_word(method_id: str) -> str | None:
-    """'Bayesian' or 'Frequentist' for a borrowing method (None for the two benchmarks)."""
+def inference_word(method_id: str, endpoint: str | None = None) -> str | None:
+    """'Bayesian' or 'Frequentist' for a borrowing method (None for the two benchmarks). CWPP is frequentist on survival
+    and Bayesian on a continuous endpoint (its two codes differ)."""
     if method_id in ANCHORS:
         return None
+    if method_id == "CWPP" and endpoint == "continuous":
+        return "Bayesian"
     return "Frequentist" if method_id in FREQUENTIST else "Bayesian"
 
 
@@ -585,7 +596,9 @@ def does_line(method_id: str, dataset: dict) -> str:
         "LEAP": "Borrows the external patients who look exchangeable with the current ones, given the covariates.",
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
         "TAN_TWO_STEP": "One weight for all external controls, from their hazard ratio against the current controls; RMST SE by bootstrap.",
-        "CWPP": "Weights each external control by how typical its time is under the trial's model; adjusted hazard ratio, RMST SE by bootstrap.",
+        "CWPP": ("Weights each external control by how typical its outcome is under the trial controls' regression; adjusted mean difference."
+                 if ep == "continuous" else
+                 "Weights each external control by how typical its time is under the trial's model; adjusted hazard ratio, RMST SE by bootstrap."),
         "PP_FIXED": "Counts a fixed share a0 of the external data.",
         "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
         "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
@@ -648,6 +661,8 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
     elif method_id == "TAN_TWO_STEP":
         s = f"c = {shown}" if shown else "c = 8.25 (the paper's)"
         note = "The RMST SE is a bootstrap (100 resamples); choose c by simulating your design."
+    elif method_id == "CWPP" and _endpoint(dataset) == "continuous":
+        note = "Weights are not shrunk or discounted (the RWD_lang code); the weights also multiply sigma's part of the likelihood, which can make the interval narrow."
     elif method_id == "CWPP":
         s = "one cut at the median external censoring time"
         note = "Hazard ratio adjusted for the covariates; RMST SE by bootstrap, 100 full refits (about 5 minutes); every interval needs external censorings."

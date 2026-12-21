@@ -129,8 +129,16 @@ def tan_data_issues(dataset: dict) -> list[str]:
 
 
 def cwpp_data_issues(dataset: dict) -> list[str]:
-    """What the case-weighted power prior (CWPP) needs from a survival dataset beyond the endpoint; the same rules as
-    cwpp_records() in engines/R/38_engine_cwpp.R."""
+    """What the case-weighted power prior (CWPP) needs from a survival or continuous dataset beyond the endpoint; the same
+    rules as cwpp_records() in engines/R/38_engine_cwpp.R and cwpp_cont_records() in 38_engine_cwpp_continuous.R."""
+    if (dataset.get("endpoint") or {}).get("type") == "continuous":
+        pl = dataset.get("participant_level") or {}
+        out = [] if pl else ["CWPP needs participant-level records with covariates"]
+        if pl and not (pl.get("columns") or {}).get("covariates"):
+            out.append("CWPP needs at least one covariate in the participant-level records")
+        if not dataset.get("historical"):
+            out.append("CWPP needs at least one external control study")
+        return out
     pl = dataset.get("participant_level") or {}
     cols = pl.get("columns") or {}
     covs = list(cols.get("covariates") or [])
