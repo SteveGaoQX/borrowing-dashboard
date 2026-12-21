@@ -130,6 +130,10 @@ pscl_diagnostics <- function(ps_obj, fit, labels, total_borrow, allocation, leve
   zero <- which(tb$N_Borrow == 0 & (se("Control")$StdErr == 0))
   if (length(zero)) flags <- c(flags, sprintf("stratum %s: %s without borrowing, so its SE is 0", paste(zero, collapse = ", "),
                                               if (continuous) "all current-control outcomes equal" else "control rate 0 or 1, binomial Wald"))
+  zt <- which(se("Treatment")$StdErr == 0)
+  if (length(zt)) flags <- c(flags, sprintf("stratum %s: %s, so its treatment SE is 0 and the effect SE there reflects the control side only",
+                                            paste(zt, collapse = ", "),
+                                            if (continuous) "all current-treatment outcomes equal" else "treatment rate 0 or 1, binomial Wald"))
   list(flags = flags, table = list(
     ps_model = sprintf("logistic regression of current-trial membership on %s (psrwe ps_method = logistic)", paste(unname(labels), collapse = ", ")),
     stratification = sprintf("%d strata at quantiles of the PS of all current participants (psrwe stra_ctl_only = FALSE, as in Chen et al. 2020); trim_ab = both", S),
