@@ -168,3 +168,25 @@ test_that("diagnostics flag poor overlap and show imbalance removed by stratific
   expect_length(rr$decision_probabilities, 0)
   expect_true(any(grepl("frequentist", rr$warnings)))
 })
+
+test_that("a treatment arm with no (or only) responders is analysed with a zero-SE warning, not refused", {
+  for (val in c(0L, 1L)) {
+    ds <- modified_dataset("balanced",
+      edit_records = function(x) { x$outcome[x$source == "current" & x$arm == "treatment"] <- val; x },
+      edit_dataset = function(z) { z$current$treatment$x <- if (val == 1L) z$current$treatment$n else 0L; z })
+    r <- run_configuration(pscl_env(30), ds)
+    expect_equal(r$status, "ok")
+    expect_equal(r$estimates$p_treatment$estimate, as.numeric(val))
+    expect_equal(r$estimates$p_treatment$se, 0)
+    expect_true(any(grepl("treatment rate 0 or 1", r$warnings)))
+  }
+  # both current arms at 0: both zero-SE warnings, and the effect SE is 0 wherever nothing is borrowed
+  ds <- modified_dataset("balanced",
+    edit_records = function(x) { x$outcome[x$source == "current"] <- 0L; x },
+    edit_dataset = function(z) { z$current$treatment$x <- 0L; z$current$control$x <- 0L; z })
+  r <- run_configuration(pscl_env(0), ds)
+  expect_equal(r$status, "ok")
+  expect_true(any(grepl("treatment rate 0 or 1", r$warnings)))
+  expect_true(any(grepl("control rate 0 or 1", r$warnings)))
+  expect_equal(r$estimates$risk_difference$se, 0)
+})
