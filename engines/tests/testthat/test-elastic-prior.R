@@ -111,4 +111,8 @@ test_that("ELASTIC_PRIOR binary: the threshold group reaches q0 itself, not a va
   pg2 <- rowsum(elastic_binary_table(37, 1275452, 3251)$prob, elastic_binary_table(37, 1275452, 3251)$group, reorder = TRUE)[, 1]
   expect_lt(pg2[[1]], 0.91)
   expect_identical(attr(elastic_threshold_binary(37, 1275452, 3251, 0.91), "group"), 2L)
+  # a historical rate near 1: the probabilities come from the failure count, so the first group's 0.91000000000005
+  # (exact) is not rounded below q0 = 0.91; both orientations agree
+  expect_identical(attr(elastic_threshold_binary(2226823, 2226925, 2059, 0.91), "group"), 1L)
+  expect_identical(attr(elastic_threshold_binary(102, 2226925, 2059, 0.91), "group"), 1L)
 })

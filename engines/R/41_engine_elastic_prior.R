@@ -67,7 +67,9 @@ elastic_binary_table <- function(xh, nh, nc) {
     i <- j + 1L
   }
   Tf <- Tf[match(seq_len(g), grp)][grp]   # one T per tie group
-  list(T = Tf, group = grp, prob = stats::dbinom(k, nc, xh / nh))
+  # the smaller of the two rates, so rounding xh / nh near 1 is not amplified by the powers in dbinom
+  prob <- if (2 * xh > nh) stats::dbinom(nc - k, nc, (nh - xh) / nh) else stats::dbinom(k, nc, xh / nh)
+  list(T = Tf, group = grp, prob = prob)
 }
 
 # the smallest tie group whose cumulative probability under agreement reaches q0; returns its T and its group rank
