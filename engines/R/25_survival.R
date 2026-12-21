@@ -133,7 +133,25 @@ log_hr_gamma_quadrature <- function(shape, rate, cc, tt, prior, nd, n_grid = 400
   for (it in 1:60) { if (lp(hi) < lmax - 40) break; hi <- mode + (hi - mode) * 2 }
   n_grid <- as.integer(min(200001, max(n_grid, ceiling(100 * (hi - lo) / sd0) + 1)))
   g <- seq(lo, hi, length.out = n_grid)
-  lg <- lp(g); dens <- exp(lg - max(lg))
+  lg <- lp(g)
+  # A Gamma prior on the hazard ratio with a small shape and no treatment events leaves a tail thousands of log units long
+  # on one side and a steep edge on the other, which the capped uniform grid cannot resolve: halve every grid step across
+  # which the log density, where it matters (within 30 log units of its top), changes by more than 0.1, until none does;
+  # refuse if that needs more than a million points. The trapezoid sums below take uneven steps.
+  if (identical(prior$dist, "gamma_hr")) {
+    for (it in 1:60) {
+      top <- max(lg); near <- lg > top - 30
+      bad <- which(abs(diff(lg)) > 0.1 & (near[-1] | near[-length(g)]))
+      if (!length(bad)) break
+      mid <- (g[bad] + g[bad + 1]) / 2
+      o <- order(c(g, mid)); g <- c(g, mid)[o]; lg <- c(lg, lp(mid))[o]
+      if (length(g) > 1e6) break
+    }
+    if (length(bad))
+      stop(sprintf("the hazard ratio's posterior is too wide to integrate accurately with hr_prior Gamma(%g, %g) (%d treatment events); use a larger shape, such as the default 0.01", prior$shape, prior$rate, as.integer(sum(tt$r))), call. = FALSE)
+    n_grid <- length(g)
+  }
+  dens <- exp(lg - max(lg))
   w <- diff(g); cdf <- c(0, cumsum(w * (dens[-1] + dens[-n_grid]) / 2)); Z <- tail(cdf, 1)
   dens <- dens / Z; cdf <- cdf / Z
   q <- function(p) stats::approx(cdf, g, xout = p, ties = "ordered")$y

@@ -44,8 +44,10 @@ elastic_logrank_z <- function(t1, e1, t0, e0) {
   structure(oe / sqrt(v), variance = v)
 }
 
+# rounded to 12 significant digits, so that values equal in exact arithmetic but apart by rounding (the observed and a
+# simulated arm with the same counts) compare as equal against the threshold
 elastic_T_survival <- function(t1, e1, t0, e0) { z <- elastic_logrank_z(t1, e1, t0, e0)
-  structure(max(length(t1), length(t0))^(-1 / 4) * abs(as.numeric(z)), variance = attr(z, "variance")) }
+  structure(signif(max(length(t1), length(t0))^(-1 / 4) * abs(as.numeric(z)), 12), variance = attr(z, "variance")) }
 
 # Event times from a piecewise-constant hazard lam on breaks b (inverse cumulative hazard); Inf beyond the last break.
 elastic_rpwe <- function(n, lam, b) {
@@ -210,7 +212,7 @@ engine_elastic_survival <- function(dataset, params, estimand, execution, rules 
   out$borrowing$comparison <- comparison_block_survival(c(out$borrowing, list(vague_prior = list(dist = "gamma", shape = vague$shape, rate = vague$rate))),
                                                         dataset, estimand, execution)
   if (identical(attr(stat, "variance"), 0))
-    out$warnings <- c(out$warnings, "the log-rank comparison of the current and historical controls has no information (the two groups are never both at risk at an event time), so T = 0 and the historical data are borrowed in full whatever q0")
+    out$warnings <- c(out$warnings, "the log-rank statistic of the current against the historical controls has zero variance, so it carries no information: T = 0 and the historical data are borrowed in full whatever q0")
   if (sum(tt$r) == 0) out$warnings <- c(out$warnings, "the treatment arm has no events: the hazard ratio rests on its prior")
   out$engine <- engine_meta("analytic", "borrowengines", "engine_elastic_survival (step elastic function, Jiang, Nie & Yuan 2023 Appendix E-F; exact quadrature for the hazard ratio)")
   out

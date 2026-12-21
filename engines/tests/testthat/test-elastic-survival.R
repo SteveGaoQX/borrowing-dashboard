@@ -50,11 +50,15 @@ test_that("the log-rank Z is survival::survdiff's, with its sign, ties and censo
     sd <- survival::survdiff(survival::Surv(c(t1, t0), c(e1, e0)) ~ rep(1:0, c(37, 61)))
     expect_equal(as.numeric(z)^2, sd$chisq, tolerance = 1e-10)
     expect_equal(sign(as.numeric(z)), unname(sign(sd$obs[2] - sd$exp[2])))      # group "1" is the second level
-    expect_equal(as.numeric(elastic_T_survival(t1, e1, t0, e0)), 61^(-1 / 4) * abs(as.numeric(z)))
+    expect_equal(as.numeric(elastic_T_survival(t1, e1, t0, e0)), 61^(-1 / 4) * abs(as.numeric(z)), tolerance = 1e-11)
   }
   expect_equal(as.numeric(elastic_logrank_z(c(1, 2), c(0, 0), c(3, 4), c(0, 0))), 0)
   # censored before the first event of the other group: no information, flagged by a zero variance
   expect_identical(attr(elastic_logrank_z(c(1, 2), c(0, 0), c(3, 4), c(1, 1)), "variance"), 0)
+  # equal in exact arithmetic (Z^2 = 0.8 both), apart by rounding before T is rounded: compare as equal
+  h <- list(t = c(.5, 1, 1, 1, 1), e = c(1, 0, 0, 0, 0))
+  expect_identical(as.numeric(elastic_T_survival(c(.5, .5, 1, 1), c(1, 1, 0, 0), h$t, h$e)),
+                   as.numeric(elastic_T_survival(c(1, 1, 1, 1), c(0, 0, 0, 0), h$t, h$e)))
   # large tied trials: the variance's products exceed R's integers
   t1 <- rep(1:5, each = 200); t0 <- rep(1:5, each = 300); e1 <- rep(c(1, 0), 500); e0 <- rep(c(1, 1, 0), 500)
   sd <- survival::survdiff(survival::Surv(c(t1, t0), c(e1, e0)) ~ rep(1:0, c(1000, 1500)))
@@ -196,8 +200,28 @@ test_that("RMST against 0 is decided by the hazard ratio and one arm's survival 
   expect_true(any(grepl("no events: the hazard ratio rests on its prior", res$warnings)))
 })
 
+test_that("the hazard ratio's posterior is resolved also with a very flat prior and no treatment events", {
+  cc <- list(r = 0, E = 50); tt <- list(r = 0, E = 50)
+  # Gamma(1e-6, 1e-6): a uniform grid put the 0.9999 quantile at +35; the integral puts it near -103
+  expect_lt(log_hr_gamma_quadrature(10.1, 50, cc, tt, list(dist = "gamma_hr", shape = 1e-6, rate = 1e-6), 1000)$quantile(.9999), -50)
+  # the default and a much flatter prior, no treatment events: quantiles of log HR against integrate() in short pieces
+  for (sh in c(.01, 1e-4)) {
+    q <- log_hr_gamma_quadrature(10.1, 50, cc, tt, list(dist = "gamma_hr", shape = sh, rate = sh), 1000)
+    lp <- function(b) sh * b - sh * exp(b) - 10.1 * log(100 + exp(b) * 50)
+    f <- function(b) exp(lp(b) - lp(log(sh * 100 / (10.1 * 50))))
+    cut <- c(seq(q$grid[1], 0, length.out = 4001), seq(0.01, q$grid[2], length.out = 200))
+    piece <- vapply(seq_len(length(cut) - 1), function(i) stats::integrate(f, cut[i], cut[i + 1], rel.tol = 1e-10)$value, 0)
+    cdf <- cumsum(piece) / sum(piece)
+    for (p in c(.1, .5, .9, .999)) {
+      x <- q$quantile(p); i <- findInterval(x, cut)
+      ref <- (sum(piece[seq_len(i - 1)]) + stats::integrate(f, cut[i], x, rel.tol = 1e-10)$value) / sum(piece)
+      expect_equal(ref, p, tolerance = 1e-3, info = paste(sh, p))
+    }
+  }
+})
+
 test_that("a log-rank comparison without information is flagged", {
   ds <- es_records_dataset(lam_c = c(1e-4, 1e-4, 1e-4), n = c(trt = 30, ctl = 30, hist = 40))
   res <- engine_elastic_survival(ds, list(q0 = 0.9), surv_estimand(), es_exec)
-  expect_true(any(grepl("has no information", res$warnings))); expect_equal(res$borrowing$weight$value, 1)
+  expect_true(any(grepl("zero variance", res$warnings))); expect_equal(res$borrowing$weight$value, 1)
 })
