@@ -137,6 +137,8 @@ test_that("DISCOUNT_PRIOR survival: one arm's survival and RMST rules are not lo
   expect_identical(res$status, "ok")
   pp <- vapply(res$decision_probabilities, function(d) d$posterior_probability, 0)
   expect_equal(pp[1:4], c(1, 1, 1, 0))
+  expect_identical(vapply(res$decision_probabilities, function(d) d$basis, ""), c(rep("exact", 4), rep("monte_carlo", 3)))
+  expect_false("mc_se" %in% names(res$decision_probabilities[[1]]))
   # inside the support: decided on the log scale where the plain value rounds to 1 (or t*), so close to the exact answer
   b <- c(0, 12)
   set.seed(1); ll <- matrix(log(rgamma(4000, 0.001, 100.001)), ncol = 1)

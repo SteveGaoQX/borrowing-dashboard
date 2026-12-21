@@ -106,4 +106,9 @@ test_that("ELASTIC_PRIOR binary: the threshold group reaches q0 itself, not a va
   # an exact cumulative equal to q0 still counts: historical rate 1/2, two controls, P(central count) = 1/2
   expect_identical(attr(elastic_threshold_binary(1, 2, 2, 0.5), "group"), 1L)
   expect_identical(attr(elastic_threshold_binary(1, 2, 2, 0.5001), "group"), 2L)
+  # many groups: the slack follows the probabilities summed so far, not the number of groups (37/1275452, 3251 controls:
+  # the first group's probability is 0.9099999999978, so q0 = 0.91 needs the second)
+  pg2 <- rowsum(elastic_binary_table(37, 1275452, 3251)$prob, elastic_binary_table(37, 1275452, 3251)$group, reorder = TRUE)[, 1]
+  expect_lt(pg2[[1]], 0.91)
+  expect_identical(attr(elastic_threshold_binary(37, 1275452, 3251, 0.91), "group"), 2L)
 })
