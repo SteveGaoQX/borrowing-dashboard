@@ -48,6 +48,12 @@ engine_test_then_pool <- function(dataset, params, estimand, execution, rules = 
   fs <- function(est, se, ci, type, note) list(estimate = est, se = se, se_method = "binomial Wald SE (reported; intervals are score-based)",
                                                interval = list(type = type, level = level, lower = unname(ci[["lower"]]), upper = unname(ci[["upper"]])),
                                                basis = "maximum_likelihood", note = note)
+  # an arm at 0 or all responders has a zero Wald SE: the reported SEs, z statistics and one-sided p-values are then not
+  # meaningful (the Wilson and Newcombe score intervals remain valid); warned first, not refused
+  edge <- c(if (x_use %in% c(0, n_use)) sprintf("the %scontrol arm has %d of %d responders", if (pooled) "pooled " else "", x_use, n_use),
+            if (xt %in% c(0, nt)) sprintf("the treatment arm has %d of %d responders", xt, nt))
+  edge_warning <- if (length(edge)) sprintf("%s: %s Wald SE is 0, so the reported SEs, z statistics and one-sided p-values are not meaningful; the score intervals are still valid",
+                                            paste(edge, collapse = " and "), if (length(edge) > 1) "their" else "its")
   pool_note <- if (pooled) sprintf("pooled: %d historical controls added to %d current controls", Nh, nc) else sprintf("not pooled: %d current controls only", nc)
   est <- list(
     p_control = fs(p_c, se_c, wc, "wilson_score_confidence", pool_note),
@@ -82,6 +88,6 @@ engine_test_then_pool <- function(dataset, params, estimand, execution, rules = 
            list(list(weight = 1, a = cp$a + if (pooled) Xh else 0, b = cp$b + if (pooled) Nh - Xh else 0,
                      component = if (pooled) "pooled_historical_equivalent" else "vague_only"))
          })),
-       warnings = if (length(rules)) "decision rules reported as one-sided Wald z-tests (frequentist), not posterior probabilities" else character(),
+       warnings = c(edge_warning, if (length(rules)) "decision rules reported as one-sided Wald z-tests (frequentist), not posterior probabilities"),
        engine = engine_meta("analytic", "borrowengines", "engine_test_then_pool"))
 }
