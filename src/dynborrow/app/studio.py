@@ -49,7 +49,12 @@ from .views import QUANTITY_LABELS, _decimals, _style, means_fig, ps_hist_fig, r
 REGISTER = MethodRegister()
 DATASETS = {p.stem: p for p in sorted((EXAMPLES_DIR / "datasets").glob("*.json"))}
 STUDIO_RUNS = RUNS_DIR / "studio"
+SHARED_MODE = os.environ.get("DYNBORROW_SHARED", "") == "1"
 PROVIDERS = {"codex": "Codex (ChatGPT subscription)", "claude_code": "Claude Code (Claude subscription)"}
+if SHARED_MODE:
+    from .shared_runtime import EFFORT, MODEL, SharedUploads, launch_shared, make_shared_adapter
+    make_adapter = make_shared_adapter
+    PROVIDERS = {"codex": f"{MODEL} · {EFFORT} (host subscription)"}
 DEFAULT_PROVIDER = os.environ.get("DYNBORROW_PROVIDER", "codex")
 if DEFAULT_PROVIDER not in PROVIDERS:
     DEFAULT_PROVIDER = "codex"
@@ -66,7 +71,14 @@ class RunSession(WorkflowSession):
     """The compare-all route with no model: screen, the analyst's confirmation, engines, comparison table."""
 
     def __init__(self, dataset, register, **kw):
+        if SHARED_MODE:
+            kw["workers"] = 2
         super().__init__(dataset, None, register, **kw)
+
+    def _launch(self, operation, *, background=False, activity="Running engines"):
+        if SHARED_MODE:
+            return launch_shared(super()._launch, operation, background=background, activity=activity)
+        return super()._launch(operation, background=background, activity=activity)
 
     def _trace(self, stage=None):
         return AgentTrace("none", "no model", error=self.error)
@@ -535,6 +547,10 @@ def server(input, output, session):
     ACTIVE: dict = {"conv": None, "file": None, "answer": None}  # the uploaded table on screen and the assistant's answer for it
     lock = threading.Lock()
     seen = {"run": None, "exp": None, "chat": None}
+    if SHARED_MODE:
+        shared_uploads = SharedUploads(RUNS_DIR.parent / "tmp")
+        shared_work = []
+        session.on_ended(lambda: shared_uploads.close_when_idle(lambda: any(s.busy for s in shared_work)))
 
     def wake():
         with reactive.isolate():
@@ -781,7 +797,8 @@ def server(input, output, session):
         ui.modal_show(ui.modal(
             ui.p("One CSV file in the template layout; the column order is free. Common other names are read too (for example "
                  "responders, group, total; external, placebo, trt), as are semicolon or tab separated files. Every such "
-                 "reading is listed when the table loads.", style="font-size:.88rem"),
+                 "reading is listed when the table loads." + (" Maximum upload: 10 MB." if SHARED_MODE else ""),
+                 style="font-size:.88rem"),
             ui.layout_columns(
                 ui.input_select("up_endpoint", "Endpoint", {"binary": "Binary (responder yes / no)", "continuous": "Continuous",
                                                             "survival": "Time to event"}),
@@ -850,7 +867,7 @@ def server(input, output, session):
         `answer` is the assistant's answer for this table, kept so that turning the direction back restores it."""
         try:
             conv.dataset["endpoint"]["direction"] = direction
-            d = Path(tempfile.mkdtemp(prefix="studio-upload-"))
+            d = shared_uploads.new() if SHARED_MODE else Path(tempfile.mkdtemp(prefix="studio-upload-"))
             _, warnings = ingest.write_dataset(conv, d)
             load_dataset(conv.dataset, d, file_name)
         except Exception as e:
@@ -1105,8 +1122,12 @@ def server(input, output, session):
     def _open_settings():
         ui.modal_show(ui.modal(
             ui.input_text("set_analyst", "Your name (recorded when you approve a run)", value=analyst()),
+            ui.p(f"Assistant: {MODEL} · {EFFORT}. Provided through Steve's subscription.") if SHARED_MODE else
             ui.input_select("set_provider", "Assistant model", PROVIDERS, selected=provider()),
-            ui.input_text("set_model", "Model name (optional)", value=model_name(), placeholder="the subscription's default"),
+            None if SHARED_MODE else ui.input_text("set_model", "Model name (optional)", value=model_name(), placeholder="the subscription's default"),
+            ui.p("Analyses run on Steve's Mac mini. Uploaded data and approved runs are saved in the shared workspace. "
+                 "The assistant receives summaries and settings, never patient-level rows. No OpenAI login is needed. "
+                 "Keep your invitation link within the research group.", style="font-size:.8rem;color:var(--muted)") if SHARED_MODE else
             ui.p("Where the data go: the engines run on this computer (methods marked 'cluster' send the dataset and plan to "
                  "your Rockfish account). Runs are saved under runs/studio/ in this folder. The assistant uses your own "
                  "subscription login; it reads summary numbers and settings, never patient-level rows. Everything except "
@@ -1118,8 +1139,9 @@ def server(input, output, session):
     @reactive.event(input.set_save)
     def _save_settings():
         analyst.set((input.set_analyst() or "").strip())
-        provider.set(input.set_provider())
-        model_name.set((input.set_model() or "").strip())
+        if not SHARED_MODE:
+            provider.set(input.set_provider())
+            model_name.set((input.set_model() or "").strip())
         ui.modal_remove()
 
     # -------------------------------------------------------------------------------- choices
@@ -1499,6 +1521,8 @@ def server(input, output, session):
             return
         try:   # draft the exact plan that will run, so the analyst approves what executes
             s = RunSession(d, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=4)
+            if SHARED_MODE:
+                shared_work.append(s)
             s.compare_all(S.run_options(available(), chosen, S.merged_values(values(), extra()), cutoff(), mode(), REGISTER, ds(), sets=sets))
             if s.error or s.state.get("status") != "needs_review":
                 raise RuntimeError(s.error or f"the plan could not be prepared (status {s.state.get('status')})")
@@ -1580,6 +1604,8 @@ def server(input, output, session):
         try:
             adapter = make_adapter(provider(), model=model_name() or None)
             e = WorkflowSession(ds(), adapter, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=1)
+            if SHARED_MODE:
+                shared_work.append(e)
             e.load_run(RUN["plan"], RUN["record"])
             e.explain(background=True, extra_context=rule_context() or None)
         except Exception as ex:

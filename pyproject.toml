@@ -15,6 +15,7 @@ dependencies = [
   "scipy>=1.13",
   "plotly>=5.22",
   "shiny>=1.0",
+  "starlette>=1.9,<2",  # shared HTTP upload limit; tested with the locked Starlette 1.9 runtime
   "shinywidgets>=0.3",
   "typer>=0.12",
   "matplotlib>=3.8",
