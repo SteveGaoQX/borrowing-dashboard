@@ -37,6 +37,24 @@
       "reference": "closed-form events/exposure censoring MLE"
     },
     {
+      "case": "short_external_followup_end_4.5",
+      "quantity": "censor_hazard",
+      "expected": 0.189690274653572,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "closed-form events/exposure censoring MLE"
+    },
+    {
+      "case": "short_external_followup_end_8",
+      "quantity": "censor_hazard[worst=1]",
+      "expected": 0.0506114023115179,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 2,
+      "required": true,
+      "reference": "closed-form events/exposure censoring MLE"
+    },
+    {
       "case": "compatible",
       "quantity": "final_weights[worst=1]",
       "expected": 0.521350326129952,

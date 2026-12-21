@@ -256,6 +256,34 @@ test_that("CWPP guard: an interval with no external censoring stops with a clear
                "External data have no censoring from time 0 to 5, an interval of the censoring model")
 })
 
+test_that("CWPP guard: external follow-up shorter than the trial's is fitted, not refused", {
+  # The trial is followed to 12. Intervals that external follow-up never reaches need no censoring rate (Box p-values
+  # are computed for external rows only), so the censoring model has only the intervals external follow-up reaches.
+  # Case 1: external follow-up ends at 4.5, inside the first interval (0, 5]; case 2: it ends at 8 with cut points
+  # 0, 3, 9, so it reaches the first two of three intervals.
+  for (case in list(list(end = 4.5, cuts = c(0, 5), kept = 1L),
+                    list(end = 8, cuts = c(0, 3, 9), kept = 1:2))) {
+    ds <- b5_fixture(seed = 61010L)
+    ext <- ds$E == 1
+    ds$event[ext & ds$time > case$end] <- 0L
+    ds$time[ext] <- pmin(ds$time[ext], case$end)
+    expect_gt(max(ds$time[!ext]), max(case$cuts))
+    out <- b5_run(ds, cuts = case$cuts, seed = 73010L, nsamp = 1L, nrep = 256L)
+    got <- out$result
+    expect_true(all(is.finite(got$a0_raw)))
+    expect_true(is.finite(got$log_HR) && is.finite(got$se))
+    cen_fit <- out$calls[[2]]$fit
+    rows <- b5_split(ds, case$cuts); keep <- rows$E == 1
+    rates <- vapply(seq_along(case$kept), function(k) {
+      r <- keep & rows$physical_interval == k
+      sum(rows$censor[r]) / sum(rows$expo[r])
+    }, 0)
+    expect_length(coef(cen_fit), length(case$kept))
+    b5_check(unname(exp(coef(cen_fit))), rates, 1e-9, 3, paste0("short_external_followup_end_", case$end),
+             "censor_hazard", "closed-form events/exposure censoring MLE")
+  }
+})
+
 test_that("CWPP run 3: adaptive outputs match their conditional likelihood and reproduce with the same seed", {
   specs <- list(compatible = list(), shift = list(external_shift = log(2)),
                 heavy_censoring = list(external_censor = .2))

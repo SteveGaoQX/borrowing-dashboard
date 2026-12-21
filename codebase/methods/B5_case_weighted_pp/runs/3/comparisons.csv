@@ -3,6 +3,8 @@
 3,"terminal_censoring","interval_indicators[worst=1]",0,0,0,0,85,TRUE,TRUE,"independent person-interval splitter"
 3,"censor_interval_1","hazard",0.0949364097122738,0.0949364097122736,1.94289029309402e-16,1e-09,1,TRUE,TRUE,"closed-form events/exposure censoring MLE"
 3,"censor_interval_2","hazard",0.117002233305589,0.117002233305589,1.38777878078145e-17,1e-09,1,TRUE,TRUE,"closed-form events/exposure censoring MLE"
+3,"short_external_followup_end_4.5","censor_hazard",0.189690274653624,0.189690274653572,5.20417042793042e-14,1e-09,1,TRUE,TRUE,"closed-form events/exposure censoring MLE"
+3,"short_external_followup_end_8","censor_hazard[worst=1]",0.0506114023657496,0.0506114023115179,5.42317510343615e-11,1e-09,2,TRUE,TRUE,"closed-form events/exposure censoring MLE"
 3,"compatible","final_weights[worst=1]",0.521350326129952,0.521350326129952,0,1e-14,85,TRUE,TRUE,"independently evaluated existing in-house shrinkage/discount settings"
 3,"compatible","conditional_coefficients[worst=3]",0.222334988924043,0.222334965865411,2.30586314209358e-08,1e-06,5,TRUE,TRUE,"independent weighted-likelihood optimizer at the returned weights"
 3,"compatible","conditional_SE",0.231754275364844,0.231756329772939,2.05440809455948e-06,1e-05,1,TRUE,TRUE,"inverse analytic Hessian; 1e-5 allows default glm IRLS covariance precision"

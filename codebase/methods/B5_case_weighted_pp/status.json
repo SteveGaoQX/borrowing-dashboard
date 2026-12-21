@@ -48,10 +48,10 @@
     "date": "2026-11-29",
     "command": "Rscript --vanilla codebase/methods/B5_case_weighted_pp/run_survival_validation.R",
     "package_version": "R 4.5.2; ks 1.15.3; survival 3.8.3; MASS 7.3.65",
-    "summary": "直接调用现有生存函数，完成固定权重、三个自适应场景和独立积分核对。109 个实现断言与 91 项必需数值检查通过；另存 10 项 KDE 近似精度诊断，其中 1 项未达到预定 0.03 误差目标。旧版作者脚本的 2026-10-19 冒烟记录仍保留在 smoke_result.json，未覆盖。"
+    "summary": "直接调用现有生存函数，完成固定权重、三个自适应场景和独立积分核对。119 个实现断言与 93 项必需数值检查通过；另存 10 项 KDE 近似精度诊断，其中 1 项未达到预定 0.03 误差目标。旧版作者脚本的 2026-10-19 冒烟记录仍保留在 smoke_result.json，未覆盖。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "2026-11-29：现有 RWD_survival/freq_ppp.R 的加权 PWE 似然、log-HR Wald 量、删失事件计数及 RMST 已完成独立数学检查，见 runs/1-4。109 个实现断言、91 项必需数值检查通过，覆盖 2860 个标量值；参照包括独立记录分割、原始生存似然的 BFGS 优化与解析 Hessian、删失计数/暴露量闭式 MLE、log-time Box p 的已知密度积分及直接生存积分。作者的原始 KDE 语句和对应收缩/折扣、最终 GLM 语句也作了匹配输入比较，但不声称整条作者流程相同。源文件只增加 17 行、删除 23 行：修复把区间跨越当删失、RMST 标签/时间原点以及小风险率积分的问题。10 项独立 KDE 精度诊断有 1 项失败：真实预测众数上的理想 Box p 为 1，65536 次抽样得到 KDE 权重 0.943328857421875，误差 0.056671142578125，超过预定 0.03。该失败原样保存在 run 2 CSV，未计作通过。旧研究的原假设偏差、论文复现和一类错误校准尚未重跑，整体仍为 partially validated。",
+  "validation_evidence": "2026-11-29：生存函数（现在是 code/freq_ppp_repaired.R，来自 RWD_survival/freq_ppp.R）的加权 PWE 似然、log-HR Wald 量、删失事件计数及 RMST 已完成独立数学检查，见 runs/1-4。119 个实现断言、93 项必需数值检查通过，覆盖 2873 个标量值；参照包括独立记录分割、原始生存似然的 BFGS 优化与解析 Hessian、删失计数/暴露量闭式 MLE、log-time Box p 的已知密度积分及直接生存积分。作者的原始 KDE 语句和对应收缩/折扣、最终 GLM 语句也作了匹配输入比较，但不声称整条作者流程相同。源文件只增加 17 行、删除 23 行：修复把区间跨越当删失、RMST 标签/时间原点以及小风险率积分的问题。10 项独立 KDE 精度诊断有 1 项失败：真实预测众数上的理想 Box p 为 1，65536 次抽样得到 KDE 权重 0.943328857421875，误差 0.056671142578125，超过预定 0.03。该失败原样保存在 run 2 CSV，未计作通过。旧研究的原假设偏差、论文复现和一类错误校准尚未重跑，整体仍为 partially validated。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
@@ -125,9 +125,12 @@
   ],
   "own_project_summary": "用过四处，都不算验证（生存终点记为 used, flagged）：① T-RECS（RWD_survival）的 R/func/ppp_method/freq_ppp.R（fit_adaptive_ph、one_box_p、f_p、g_c、calc_marginal_rmst；提交 3740870：calc_marginal_rmst 按区间的实际先后取风险率、时间网格从 0 开始、小风险率用 expm1；在这之前切点含 0 时前两段风险率是对调的，exp 25 的 c(0, 3, 200) 就是这样，RMST 输出是错的，log-HR 检验不受影响）是对 Kwiatkowski et al. 2024 的自写重写，用在论文的 exp 25-27（16 个场景 × 500 个种子，p* = 1，另有 exp 13、19-24），最终模型和收缩函数 f_p 与作者代码一致，但和作者的 02-full-sims.R 有五处不同：（1）外部存活者不做剩余时间插补，（2）删失模型建在事件区间上且没有 theta > 0 的上限，（3）全局折扣用 1/(1+exp(-20(A-0.5)))，作者用 1/(1+exp(-200(2A-0.99)))，（4）收缩指数 p* = 1，作者是 3，（5）切点固定，作者用事件时间中位数。它在原假设、PH（比例风险）、无偏移的 exp 25/26 里偏差 -0.128、一类错误 0.008-0.010，固定权重检查（n = 300）显示加权 GLM 无偏、Box 权重带来 +0.029，所以偏差出在权重构造上；另外稿子写的是对 RMST（限制平均生存时间）做检验，代码检验的是 log-HR，它也从没在我们的数据生成器上和作者代码比较过，评级 MODERATE, with deviations。② multi_type_data 的 freq_ppp.R + competitors/adapt_freq_ppp.R（提交 8c60626 / c4d407b）是更旧的副本，用在 exp/7（nc 50/100/150 × 4 种偏移 × HR 1 / 0.72 × 500 个种子，exp/10 复用）：calc_marginal_rmst 查的是 interval<k>，而 GLM 把区间命名为 interval0、interval1（RWD 副本在 2026-03-19 已改为 k - 1），所以第一段用了第二个区间的风险，exp/7 两段基线相同、影响小且决策用 log-HR，但干净数据、HR = 1 时 RMST 偏差 -0.23 到 -0.53，原因不明，原假设下检验水平 0.2-1.6 %，评级 BUGGY (interval mapping)。③ 两个项目里的 case-weighted commensurate 变体（commensurate_ppp.R + com_a0.stan，提交 8842fa3 / 8c60626）有错（区间哑变量错位一格，int_d_1 标的是第二个区间且没有第一区间截距，只有一个协变量时第二个协变量不可识别，a0 向量假定 RCT 行排在前面），但从没用过（run_stan = FALSE），评级 BUGGY, unused；④ RWD_lang（R/func/methods/bayes_ppp_func.R + weighted_lm.stan，提交 56a78e45，2025-04-28，作者 thepianistalex 即 Lang Lang）里有一个 continuous 的贝叶斯 case-weighted power prior（对照组 Gibbs 抽样，每个外部病人一个后验预测相容性权重，Stan 加权似然拟合），用在 exp 16-27，没有任何参照核对，评级 WEAK (run, unchecked)，而综述表把 continuous 版标为有争议（论文没给方差未知时权重怎么算）。",
   "validation_by_endpoint": {
-    "survival": "partially validated (check): existing in-house PWE variant; 109 implementation assertions and 91 required numeric checks pass (runs/1-4). One of 10 ideal Box-p accuracy diagnostics fails (KDE 0.9433288574 vs 1, target 0.03). Historical null-bias studies, paper equivalence and OC calibration remain unresolved; other project copies and Stan variants are not covered."
+    "survival": "partially validated (check): existing in-house PWE variant; 119 implementation assertions and 93 required numeric checks pass (runs/1-4). One of 10 ideal Box-p accuracy diagnostics fails (KDE 0.9433288574 vs 1, target 0.03). Historical null-bias studies, paper equivalence and OC calibration remain unresolved; other project copies and Stan variants are not covered."
   },
-  "notes": "旧 own_project_use/own_project_summary 与 legacy_validation_evidence 保留历史研究审计，不等于本次对其它副本也作了验证。本次只修改 RWD_survival 的所列函数，不修改上游作者补充材料；决策仍是 log-HR Wald 检验，RMST 只是点估计。codebase/CHECKLIST.csv、CHECKLIST.xlsx 和 Google 表未手改。",
+  "validation_summary_en": {
+    "survival": "Fixed-weight fits, censoring counts and RMST match independent likelihood and integration checks (93 of 93); one of 10 Box-p KDE accuracy diagnostics misses its target."
+  },
+  "notes": "旧 own_project_use/own_project_summary 与 legacy_validation_evidence 保留历史研究审计，不等于本次对其它副本也作了验证。生存代码在 code/freq_ppp_repaired.R，own_projects 里的副本和上游作者补充材料都没有改；决策仍是 log-HR Wald 检验，RMST 只是点估计。codebase/CHECKLIST.csv、CHECKLIST.xlsx 和 Google 表未手改。",
   "legacy_validation_evidence": "整体是 not validated：选用的补充材料代码目前没有任何算数的核对。MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）里虽然有 M5_CWPP 的参考答案（reference/answers/M5_CWPP.csv，容差在 reference/tolerances.csv），但那是按较旧的 GitHub 版本重写的实现算的，不是补充材料代码的结果。补充材料代码能复现论文里的数字，只是因为论文的数字本来就是它算出来的，所以不算独立验证（stat_ai/borrowing_review/platform_todo_evidence.md 的 B5-survival-code 一行）。生存终点在 validation_by_endpoint 里记为 used, flagged：Steve 的 T-RECS 里用过（used）一个自己重写的版本，但被标记了问题（flagged），它和作者代码有几处不同、在原假设下有偏差，而且从没在我们的数据生成器上和作者代码对比过。",
   "claims": [
     {
@@ -148,10 +151,10 @@
     "runner": "codebase/methods/B5_case_weighted_pp/run_survival_validation.R",
     "notes": "codebase/methods/B5_case_weighted_pp/code/VALIDATION_NOTES.md",
     "baseline_revision": "edf404e",
-    "assertions_passed": 109,
-    "required_numeric_checks": 91,
+    "assertions_passed": 119,
+    "required_numeric_checks": 93,
     "required_failures": 0,
-    "required_scalar_values_compared": 2860,
+    "required_scalar_values_compared": 2873,
     "accuracy_diagnostics": 10,
     "accuracy_targets_unmet": 1,
     "KDE_flag": {

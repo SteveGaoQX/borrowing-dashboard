@@ -318,27 +318,40 @@ fit_adaptive_ph <- function(data,
   form_evt_hist <- as.formula(
     paste("event ~", paste(cov.names, collapse = "+"),
           "+ interval + offset(log(expo)) - 1"))
-  po_ext_evt <- glm(form_evt_hist,
+  # B5: this external event fit is not used below. When external follow-up stays in the first interval, glm cannot
+  # code the one-level interval factor, so that case fits a single baseline rate.
+  one_ext_interval <- nlevels(droplevels(splitdat$interval[splitdat$E == 1])) == 1
+  po_ext_evt <- glm(if (one_ext_interval) update(form_evt_hist, . ~ . - interval + 1) else form_evt_hist,
                     family = poisson(link="log"),
                     data   = splitdat[splitdat$E == 1, ])
   
   # B5 guard: an interval with no external censoring makes the censoring rate's MLE minus infinity (coefficient about
   # -22, SE about 3,000); the draws then overflow and ks::kde stops with "'from' must be a finite number".
-  ext_rows <- splitdat[splitdat$E == 1, ]
+  # Only intervals that external follow-up reaches enter the censoring model: when external follow-up ends before
+  # the trial's, the later intervals have no external rows and need no censoring rate (one_box_p is evaluated on
+  # external rows only).
+  ext_rows <- droplevels(splitdat[splitdat$E == 1, ])
   cen_by_int <- tapply(ext_rows$censor, ext_rows$interval, sum)
-  cen_by_int[is.na(cen_by_int)] <- 0
   if (any(cen_by_int == 0)) {
     empty <- names(cen_by_int)[cen_by_int == 0]
     spans <- vapply(empty, function(k) {
       r <- ext_rows[ext_rows$interval == k, ]
-      if (nrow(r)) sprintf("%g to %g", min(r$t0), max(r$time)) else sprintf("interval %s (no external follow-up)", k)
+      sprintf("%g to %g", min(r$t0), max(r$time))
     }, "")
     stop(sprintf("External data have no censoring from time %s, an interval of the censoring model (cut points %s); the censoring rate cannot be estimated there. Use fewer cut points.",
                  paste(spans, collapse = ", "), paste(cutpts, collapse = ", ")), call. = FALSE)
   }
-  po_ext_cen <- glm(censor ~ interval + offset(log(expo)) - 1,
+  # One interval reached: glm cannot code a one-level factor, so fit the single rate and give it that interval's name.
+  cen_form <- if (nlevels(ext_rows$interval) > 1) censor ~ interval + offset(log(expo)) - 1 else
+    censor ~ offset(log(expo))
+  po_ext_cen <- glm(cen_form,
                     family = poisson(link="log"),
-                    data   = splitdat[splitdat$E == 1, ])
+                    data   = ext_rows)
+  theta_mu <- coef(po_ext_cen); theta_V <- vcov(po_ext_cen)
+  if (nlevels(ext_rows$interval) == 1) {
+    names(theta_mu) <- paste0("interval", levels(ext_rows$interval))
+    dimnames(theta_V) <- list(names(theta_mu), names(theta_mu))
+  }
   
   form_evt_rct <- update(form_evt_hist, . ~ . + Z)
   po_rct_evt  <- glm(form_evt_rct,
@@ -360,7 +373,7 @@ fit_adaptive_ph <- function(data,
     
     # 1. 参数抽样 (如果这里报错，说明模型协方差矩阵有问题，直接 Stop 是对的)
     lambda_draw <- MASS::mvrnorm(1, coef(po_rct_evt), vcov(po_rct_evt))
-    theta_draw  <- MASS::mvrnorm(1, coef(po_ext_cen), vcov(po_ext_cen))
+    theta_draw  <- MASS::mvrnorm(1, theta_mu, theta_V)
     
     # 2. 检查参数有效性 (Inf/NA 必须报错，不能跳过)
     if (any(!is.finite(lambda_draw)) || any(!is.finite(theta_draw))) {

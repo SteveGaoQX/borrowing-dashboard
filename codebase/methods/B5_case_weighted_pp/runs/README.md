@@ -6,12 +6,12 @@
 |---|---|---|
 | [1](1/CHECK.md) | Weighted survival likelihood, fixed-weight limits, Wald inference | 28 assertions; 25 required numerical checks pass |
 | [2](2/CHECK.md) | Box compatibility, published KDE statements, transformations | 27 assertions; 27 required checks pass; 1 of 10 separate accuracy targets missed |
-| [3](3/CHECK.md) | Terminal censoring and three adaptive fixtures | 31 assertions; 19 required checks pass |
+| [3](3/CHECK.md) | Terminal censoring and three adaptive fixtures | 31 assertions; 21 required checks pass (2 from the short external follow-up test) |
 | [4](4/CHECK.md) | RMST, time scale and row-order invariance | 21 assertions; 20 required checks pass |
 
-Total: 109 assertions (with the no-censoring stop test), 91 required numerical checks, and 10 additional KDE
+Total: 119 assertions (with the no-censoring stop test and the short external follow-up test), 93 required numerical checks, and 10 additional KDE
 accuracy diagnostics. The missed diagnostic is saved as failed; overall method
-status remains partially validated. All settings/seeds are in params.json.
+status remains partially validated. The settings and seeds of every case are in each run's params.json (`cases`).
 Re-run: `Rscript --vanilla codebase/methods/B5_case_weighted_pp/run_survival_validation.R`.
 
 ## Legacy proposed studies, not completed by the checks above

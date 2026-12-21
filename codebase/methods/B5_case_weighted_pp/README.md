@@ -10,6 +10,9 @@ has the RMST fixes), with two changes marked `B5` in the file:
 1. Censoring is counted once per person, on the last row (Zhenyu Tan, PR 16).
 2. The fit stops with a message when an interval of the censoring model has no external censoring. Without this stop
    the censoring rate there has no finite estimate, the draws overflow, and `ks::kde` fails.
+3. The censoring model has only the intervals that external follow-up reaches. When external follow-up ends before the
+   trial's, the later intervals need no censoring rate (Box p-values are computed for external patients only), so they
+   are neither fitted nor refused; when it stays in the first interval, one rate is fitted.
 
 The copy in `own_projects/` is left as it was run in the project.
 
@@ -35,7 +38,7 @@ data set the mean final weight is 0.40 with the authors' rule and 0.29 with the 
 
 ### Checks
 
-[test-cwpp-survival.R](../../../engines/tests/testthat/test-cwpp-survival.R) passes 109 assertions and 91 required
+[test-cwpp-survival.R](../../../engines/tests/testthat/test-cwpp-survival.R) passes 119 assertions and 93 required
 numerical checks (runs/1-4, details in [code/VALIDATION_NOTES.md](code/VALIDATION_NOTES.md)). One of ten separate KDE
 accuracy diagnostics misses its 0.03 target (0.943328857421875 against the ideal Box p = 1). The old null-bias studies
 were not rerun. Rerun the four saved [validation runs](runs/README.md) from the repository root:
@@ -46,7 +49,7 @@ Rscript --vanilla codebase/methods/B5_case_weighted_pp/run_survival_validation.R
 
 Requirements: R, testthat, jsonlite, survival, MASS and ks; the runner installs nothing. The saved runs are from the
 Mac mini (R 4.5, macOS arm64). Zhenyu's run on Windows gave the same checks but slightly different adaptive results
-(run 3, shifted fixture: log HR -0.4938 there, -0.4925 here): floating-point results differ in the last digits between
+(run 3, heavy_censoring fixture: log HR -0.4938 there, -0.4925 here; the shift fixture gives -0.66597 on both): floating-point results differ in the last digits between
 the two machines, and the patients' Monte Carlo (KDE) Box p-values move with them. Same machine, same seed: identical results.
 The decision is a log-HR Wald test; RMST is a point summary. Studio registration and OC calibration are not done.
 

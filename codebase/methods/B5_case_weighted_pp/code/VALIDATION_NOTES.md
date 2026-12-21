@@ -36,7 +36,7 @@ the paper's settings.
 ## Independent references and recorded outcome
 
 [test-cwpp-survival.R](../../../../engines/tests/testthat/test-cwpp-survival.R)
-passes 109 implementation assertions and 91 required numerical checks, covering
+passes 119 implementation assertions and 93 required numerical checks, covering
 2,860 scalar values. Vector comparisons record their worst component and length.
 [Runs 1-4](../runs/README.md) save all inputs, settings, seeds, versions,
 actual/reference comparisons and tolerances. The 10 additional approximation

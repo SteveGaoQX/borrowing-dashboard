@@ -10,7 +10,7 @@ are in [VALIDATION_NOTES.md](code/VALIDATION_NOTES.md). Its event-interval censo
 model now counts only terminal censorings. RMST uses correctly ordered interval
 hazards, time zero and a stable exponential integral.
 
-Four runs pass 109 assertions and 91 required numerical checks; one of ten KDE
+Four runs pass 119 assertions and 93 required numerical checks; one of ten KDE
 accuracy targets is missed. Thus this is partially validated, with the old study
 bias, finite-KDE accuracy, OC calibration and paper-equivalence flags retained.
 The in-house defaults p_star=1.5, c_star=.5 and q=20 are unchanged. It does not

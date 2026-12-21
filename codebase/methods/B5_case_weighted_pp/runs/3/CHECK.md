@@ -1,7 +1,11 @@
 # B5 run 3: censoring and adaptive pipeline
 
-Result: **31 assertions and 19 required numerical checks passed**,
-covering 339 scalar values.
+Result: **31 assertions and 21 required numerical checks passed**,
+covering 342 scalar values. Two of the checks come from the short external
+follow-up test (external follow-up ending at 4.5 with cut points 0, 5, and at 8
+with cut points 0, 3, 9; trial followed to 12): the fit runs, and its censoring
+hazards for the intervals external follow-up reaches agree to 1e-9 with the
+closed-form count/exposure MLE.
 
 The reference splitter marks a censoring event only at a participant's final
 observed time if that participant was censored. Surviving a model cut point
