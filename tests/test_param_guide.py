@@ -235,3 +235,12 @@ def test_sam_map_defaults_are_named():
     r = rows_of(parameter_guide(comparison_plan(ds, dataset_dir=DATA), ds, REG))
     assert r[("SAM", "tau_prior")]["value"] == "HalfNormal(1) on the logit scale"
     assert r[("SAM", "n_components")]["value"] == "4"
+
+
+def test_one_study_map_settings_are_marked_unused():
+    """RMAP and SAM use one historical study directly: no heterogeneity prior and no mixture, whatever the default."""
+    one = load("synthetic_pscl_balanced_v1")
+    plan = comparison_plan(one, dataset_dir=DATA, overrides={"RMAP": {"tau_prior": {"dist": "HalfNormal", "scale": 0.5}}})
+    r = rows_of(parameter_guide(plan, one, REG))
+    assert r[("RMAP", "tau_prior")]["value"].endswith("not used: one historical study")
+    assert r[("RMAP", "n_components")]["value"] == "not used: one historical study"

@@ -162,6 +162,7 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             effective["informative_prior"] = "map" if several else ("pooled_beta" if endpoint == "binary" else "pooled_normal")
             derived_values["informative_prior"] = ("map (two or more historical studies)" if several else
                                                    "the historical study itself (one study)")
+        unused = set()
         if method_id in ("SAM", "RMAP") and endpoint in ("binary", "continuous"):
             # the MAP fit's engine defaults (engines/R/14_engine_rmap.R map_with_defaults, 22_engines_continuous.R); one
             # historical study is used directly, with no MAP fit and so no heterogeneity prior
@@ -170,7 +171,7 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
                                           else "HalfNormal(σ_h / 2), σ_h the external reference SD")
                 derived_values.setdefault("n_components", "4")
             else:
-                derived_values.setdefault("tau_prior", "not used: one historical study")
+                unused = {"tau_prior", "n_components"}
         rows = []
         for key, prop in props.items():
             if key not in guide:
@@ -178,7 +179,10 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             only_when = re.search(r"used only when (\w+) = (\w+)", guide[key])
             if only_when and key not in params and key not in asked and str(effective.get(only_when.group(1))) != only_when.group(2):
                 continue                   # not in force here; a parameter the plan sets or asks for is always listed
-            if key in params:
+            if key in unused:            # whatever the plan or the register says, the engine does not use it here
+                value = (f"{show_value(params[key])}, " if key in params else "") + "not used: one historical study"
+                source = "set in the plan" if key in params else "engine default"
+            elif key in params:
                 value, source = (time_point_text(params[key]) if key in TIME_POINTS else show_value(params[key])) + set_notes.get(key, ""), "set in the plan"
             elif key in asked or (config is None and key in required):
                 value, source = "—", "needs your value"
