@@ -61,8 +61,8 @@ EXTRA_METHODS = {
                      "rationale": "Hierarchical shrinkage of the current towards the historical control parameter; the commensurability is learned."},
     "TAN_TWO_STEP": {"label": "Tan two-step (c = 8.25, the paper's)",
                      "rationale": "One weight for all external controls from their Cox hazard ratio against the current controls, then a weighted Cox comparison of treatment with control; reports the log hazard ratio."},
-    "CWPP": {"label": "Case-weighted power prior (register defaults: cut at the median external censoring time)",
-             "rationale": "Each external control row weighted by a Box p-value against the trial's predictive distribution, shrunk and discounted overall; covariate-adjusted log hazard ratio from the weighted piecewise-exponential model."},
+    "CWPP": {"label": "Case-weighted power prior (register defaults; survival: cut at the median external censoring time)",
+             "rationale": "Each external control weighted by a Box p-value against the trial's predictive distribution. Survival: shrunk and discounted overall, covariate-adjusted log hazard ratio from the weighted piecewise-exponential model. Continuous (RWD_lang code): weights as they are, covariate-adjusted mean difference from a Bayesian weighted linear model."},
     "PS_COMMENSURATE": {"label": "PS commensurate prior (register defaults)",
                         "rationale": "External controls brought in by the propensity score (weighting by default, or matching), then a commensurate prior that borrows less when the control outcomes disagree."},
 }

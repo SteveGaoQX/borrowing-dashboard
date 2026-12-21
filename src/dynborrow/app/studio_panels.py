@@ -178,7 +178,7 @@ def control_density(row: dict, result: dict, dataset: dict, plan: dict | None, g
     """The posterior density of the control rate (binary) or mean (continuous) on `grid`, worked out exactly from the
     engine's prior mixture and the concurrent controls; NPP by integrating over a0 (400-point grid). None when the
     method is frequentist, has no closed form here, or the result does not reproduce the engine's posterior mean."""
-    if row.get("status") != "ok" or S.inference_word(row["method_id"]) == "Frequentist":
+    if row.get("status") != "ok" or S.inference_word(row["method_id"], dataset["endpoint"]["type"]) == "Frequentist":
         return None
     ep = dataset["endpoint"]["type"]
     cur = (dataset.get("current") or {}).get("control") or {}
@@ -264,14 +264,14 @@ def control_rows(rows: list[dict], results: list[dict], dataset: dict, plan: dic
         c = r.get("control") or {}
         d = control_density(r, res.get(r["config_id"]) or {}, dataset, plan, grid) if r.get("status") == "ok" else None
         name = S.short_name(r["method_id"], register)
-        if d is None and r.get("status") == "ok" and S.inference_word(r["method_id"]) != "Frequentist":
+        if d is None and r.get("status") == "ok" and S.inference_word(r["method_id"], ep) != "Frequentist":
             interval_only.append(name)
         out.append({"config_id": r["config_id"], "method_id": r["method_id"], "name": name, "density": d,
                     "point": c.get("point") if r.get("status") == "ok" else None,
                     "lower": c.get("lower") if r.get("status") == "ok" else None,
                     "upper": c.get("upper") if r.get("status") == "ok" else None,
                     "text": _ctl_text(c, ep) if r.get("status") == "ok" else "no result",
-                    "frequentist": S.inference_word(r["method_id"]) == "Frequentist"})
+                    "frequentist": S.inference_word(r["method_id"], ep) == "Frequentist"})
     what = {"binary": "control rate", "continuous": "control mean", "survival": "control estimate"}[ep]
     cc, ext = refs.get("concurrent"), refs.get("external")
     nb = next((x["point"] for x in out if x["method_id"] == "NO_BORROW" and x["point"] is not None), None)

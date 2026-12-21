@@ -1,4 +1,5 @@
-"""A3a survival extension: pending-mode gates, parameter parity and R round trip."""
+"""A3a survival extension: kept in engines/R but out of the register (EB_PP 1.0 is continuous only, method cards item 53).
+Plans cannot reach it; the engine is still checked here through run_one with a hand-built envelope."""
 import json
 import math
 from itertools import pairwise
@@ -10,8 +11,9 @@ from scipy.optimize import differential_evolution
 from scipy.special import gammaln
 
 from dynborrow import EXAMPLES_DIR
-from dynborrow.engine.runner import ExecutionRefused, gate_plan, run_plan
+from dynborrow.engine.runner import ExecutionRefused, gate_plan, run_one
 from dynborrow.plans import example_plan
+from dynborrow.provenance import dataset_hash
 from dynborrow.register import MethodRegister, ParamError
 from dynborrow.schemas import schema_errors
 from dynborrow.survival import survival_param_issues
@@ -33,23 +35,33 @@ def _inputs(log_hr=False):
     return ds, plan
 
 
-def test_survival_eb_register_pending_gate_and_parameters():
+def test_survival_eb_is_not_in_the_register():
     ds, plan = _inputs()
     reg = MethodRegister()
-    assert reg.get("EB_PP").status == "validation_pending"  # binary OC/adapter still outstanding
-    with pytest.raises(ExecutionRefused, match="validation_pending"):
-        gate_plan(plan, ds, reg, dataset_dir=DATASETS)
-    notes = gate_plan(plan, ds, reg, allow_pending=True, dataset_dir=DATASETS)
-    assert any("development mode" in n for n in notes)
-    assert reg.validate_params("EB_PP", {}, "survival") == {
-        "engine": "marginal_mle", "weight_mode": "combined", "grid_size": 257}
-    for params in ({"engine": "quadrature"}, {"weight_mode": "separate"}, {"grid_size": 10}, {"a0": .5}):
-        with pytest.raises(ParamError):
-            reg.validate_params("EB_PP", params, "survival")
-    from test_register_engine_parity import _engine_reads, _schema_params
-    assert _engine_reads(("30_engine_eb_pp_survival.R", "engine_eb_pp_survival")) == _schema_params("EB_PP", "survival")
+    assert reg.get("EB_PP").status == "ready" and reg.get("EB_PP").endpoints == ["continuous"]
+    for allow_pending in (False, True):
+        with pytest.raises(ExecutionRefused, match="has no survival engine"):
+            gate_plan(plan, ds, reg, allow_pending=allow_pending, dataset_dir=DATASETS)
+    with pytest.raises(ParamError, match="no survival engine"):
+        reg.validate_params("EB_PP", {}, "survival")
+    assert "EB_PP" not in {r["method_id"] for r in reg.compatibility(ds, dataset_dir=DATASETS) if r["compatible"]}
     empty = dict(ds, historical=[])
     assert "historical" in survival_param_issues("EB_PP", {}, empty)[0]
+    from test_register_engine_parity import _engine_reads
+    assert _engine_reads(("30_engine_eb_pp_survival.R", "engine_eb_pp_survival")) == set(PARAMS)
+
+
+PARAMS = {"engine": "marginal_mle", "weight_mode": "combined", "grid_size": 257}   # the engine's own defaults
+
+
+def _run_engine(plan, ds, run_dir):
+    """The kept survival engine through the R dispatcher, without the register (which no longer lists it)."""
+    cfg = dict(plan["configurations"][0], params=dict(PARAMS))
+    envelope = {"config": cfg, "estimand": plan["estimand"], "execution": plan["execution"],
+                "decision_rules": plan.get("decision_rules", []), "method_version": "0.2",
+                "data_hash": dataset_hash(ds), "config_hash": "sha256:" + "0" * 64}
+    run_dir.mkdir()
+    return run_one(envelope, ds, run_dir)
 
 
 def _reference(ds, est):
@@ -85,8 +97,7 @@ def _reference(ds, est):
 def test_survival_eb_end_to_end_matches_independent_scipy(tmp_path, log_hr):
     ds, plan = _inputs(log_hr)
     ref = _reference(ds, plan["estimand"])
-    rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS, allow_pending=True)
-    got = rec.results[0]
+    got = _run_engine(plan, ds, tmp_path / "run")
     assert got["status"] == "ok", got.get("error")
     assert not schema_errors(got, "result")
     assert got["borrowing"]["conflict_diagnostics"]["log_marginal"] == pytest.approx(ref["log_marginal"], abs=1e-6)
@@ -95,8 +106,4 @@ def test_survival_eb_end_to_end_matches_independent_scipy(tmp_path, log_hr):
         assert value["mean"] == pytest.approx(ref[name], abs=6*value["sd"]/math.sqrt(40000))
     assert got["survival"]["log_hr"]["computed"] is log_hr
     assert got["borrowing"]["weight"]["definition"] == "eb_marginal_mle_exposure_fraction"
-    from dynborrow.agent.explain import quotables, results_facts
-    label = quotables(results_facts(plan, rec.results, ds))["configurations/eb_survival/borrowing/weight/value"].text
-    assert "exposure-weighted mean of the empirical-Bayes fitted historical discounts" in label
     assert all(0 <= d <= 1 for d in got["borrowing"]["conflict_diagnostics"]["delta_hat"])
-    assert any("development mode" in note for note in rec.gate_notes)

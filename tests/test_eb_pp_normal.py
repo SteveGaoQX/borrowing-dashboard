@@ -1,4 +1,4 @@
-"""Continuous A3a: registration, gates and Python-to-R result validation."""
+"""Continuous A3a (EB_PP 1.0, ready, continuous only): registration, gates and Python-to-R result validation."""
 import pytest
 from dynborrow.engine.runner import ExecutionRefused, gate_plan, run_plan
 from dynborrow.register import MethodRegister, ParamError
@@ -19,14 +19,16 @@ def inputs(current):
     return data, plan
 
 
-def test_registration_and_pending_gates():
+def test_registration_and_gates():
     reg = MethodRegister()
     data, plan = inputs(.4)
+    m = reg.get("EB_PP")
+    assert m.status == "ready" and m.version == "1.0" and m.endpoints == ["continuous"]
     assert reg.validate_params("EB_PP", {}, "continuous") == {"engine":"analytic", "initial_prior":"flat"}
-    assert reg.validate_params("EB_PP", {}, "survival")["engine"] == "marginal_mle"
-    with pytest.raises(ExecutionRefused, match="validation_pending"):
-        gate_plan(plan, data, reg)
-    assert any("development mode" in n for n in gate_plan(plan, data, reg, allow_pending=True))
+    for endpoint in ("binary", "survival"):
+        with pytest.raises(ParamError, match=f"no {endpoint} engine"):
+            reg.validate_params("EB_PP", {}, endpoint)
+    assert not any("development mode" in n for n in gate_plan(plan, data, reg))
     for params in ({"initial_prior":"normal"}, {"engine":"marginal_mle"}, {"a0":.5}):
         with pytest.raises(ParamError): reg.validate_params("EB_PP", params, "continuous")
     from test_register_engine_parity import _engine_reads, _schema_params
@@ -36,13 +38,13 @@ def test_registration_and_pending_gates():
     plan0 = base_plan(none, plan["configurations"])
     plan0["estimand"], plan0["decision_rules"] = plan["estimand"], plan["decision_rules"]
     with pytest.raises(ExecutionRefused, match="EB_PP requires at least one historical study"):
-        gate_plan(plan0, none, reg, allow_pending=True)
+        gate_plan(plan0, none, reg)
 
 
 @pytest.mark.parametrize("current, expected", [(.4,1),(.9,.1/.23),(1.5,.1/1.19),(2.4,.1/3.98)])
 def test_python_r_roundtrip(tmp_path, current, expected):
     data, plan = inputs(current)
-    record = run_plan(plan, data, MethodRegister(), out_root=tmp_path, allow_pending=True)
+    record = run_plan(plan, data, MethodRegister(), out_root=tmp_path)
     result = record.results[0]
     assert result["status"] == "ok", result.get("error")
     assert not schema_errors(result,"result")
@@ -66,10 +68,10 @@ def test_several_histories_run_pooled(tmp_path):
     _, plan = inputs(.9)
     from dynborrow.provenance import dataset_hash
     plan["dataset_ref"]["data_hash"] = dataset_hash(data)
-    gate_plan(plan, data, MethodRegister(), allow_pending=True)
-    row = next(r for r in MethodRegister().compatibility(data, allow_pending=True) if r["method_id"] == "EB_PP")
+    gate_plan(plan, data, MethodRegister())
+    row = next(r for r in MethodRegister().compatibility(data) if r["method_id"] == "EB_PP")
     assert row["compatible"], row
-    result = run_plan(plan, data, MethodRegister(), out_root=tmp_path, allow_pending=True).results[0]
+    result = run_plan(plan, data, MethodRegister(), out_root=tmp_path).results[0]
     assert result["status"] == "ok", result.get("error")
     assert not schema_errors(result, "result")
     # the two studies as one: precision 10 + 30 = 40, mean (10 x .4 + 30 x .2) / 40 = .25; equation (4) with vh = 1/40, vc = .02

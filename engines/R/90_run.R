@@ -4,7 +4,7 @@
 # docs/design/PS_SAM.md; ADJ_REG, docs/design/BENCHMARK_TRACK_P.md); every other method refuses a continuous dataset here instead of failing somewhere inside a
 # binary engine. For methods with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first
 # is the default).
-CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "EB_RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "ADJ_REG", "EB_PP", "SREC", "PS_PP", "ELASTIC_PRIOR", "LEAP")
+CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "EB_RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "ADJ_REG", "EB_PP", "SREC", "PS_PP", "ELASTIC_PRIOR", "LEAP", "CWPP")
 CONTINUOUS_ENGINES <- list(EB_PP = "analytic", NO_BORROW = c("hdbayes", "analytic"), FULL_POOL = c("hdbayes", "analytic"), PP_FIXED = c("hdbayes", "analytic"), DISCOUNT_PRIOR = "analytic", NPP = c("hdbayes", "quadrature"), COMMENSURATE = c("psborrow2", "quadrature", "rstan"))
 
 check_continuous_engine <- function(method_id, params) {
@@ -18,7 +18,7 @@ check_continuous_engine <- function(method_id, params) {
 # Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
 # survival data only.
 SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM", "DISCOUNT_PRIOR", "TAN_TWO_STEP", "CWPP", "PS_COMMENSURATE")
-SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV", "PSKM", "TAN_TWO_STEP", "CWPP")
+SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV", "PSKM", "TAN_TWO_STEP")
 
 # PP_FIXED and NPP 2.0 fit hdbayes' proportional-hazards power priors (35_engine_power_prior_survival.R); their previous
 # engines stay as named references (the first engine listed is the default).
@@ -165,7 +165,7 @@ run_configuration <- function(envelope, dataset) {
         PS_COMMENSURATE = engine_ps_commensurate(dataset, params, est, exec, rules),   # binary (36_...R) and survival (37_engine_ps_commensurate_survival.R)
         SREC = engine_srec(dataset, params, est, exec, rules),   # continuous and survival; no binary (34_engine_srec.R)
         TAN_TWO_STEP = engine_tan(dataset, params, est, exec, rules),   # survival only (37_engine_tan.R)
-        CWPP = engine_cwpp(dataset, params, est, exec, rules),   # survival only (38_engine_cwpp.R)
+        CWPP = engine_cwpp(dataset, params, est, exec, rules),   # survival (38_engine_cwpp.R) and continuous (38_engine_cwpp_continuous.R)
         ADJ_REG = engine_adj_reg(dataset, params, est, exec, rules),   # benchmark-only reference (28_engine_adjusted_regression.R)
         TEST_THEN_POOL = engine_test_then_pool(dataset, params, est, exec, rules),
         ELASTIC_PRIOR = engine_elastic_prior(dataset, params, est, exec, rules),   # binary and continuous, step version (41_engine_elastic_prior.R)

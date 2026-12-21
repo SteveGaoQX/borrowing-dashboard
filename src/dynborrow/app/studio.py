@@ -1984,8 +1984,8 @@ def server(input, output, session):
                 chips.insert(0, ui.span("suggested", class_="chip blue"))
             if S.covariate_chip(mid, mode(), ds()):
                 chips.append(ui.span(S.covariate_chip(mid, mode(), ds()), class_="chip", title=S.adjustment_label(mid, mode=mode(), dataset=ds())))
-            if S.inference_word(mid):
-                chips.append(ui.span(S.inference_word(mid).lower(), class_="chip"))
+            if S.inference_word(mid, _ep()):
+                chips.append(ui.span(S.inference_word(mid, _ep()).lower(), class_="chip"))
             why = sug.get(mid) if mid in sug else None
             warn = S.caution(mid, d)
             head = ui.div(
@@ -2365,7 +2365,7 @@ def server(input, output, session):
 
         def item(m):
             g = S.plan_guide(m, d, next(iter((vals.get(m) or {}).values()), None), next_params(m))
-            word = S.inference_word(m)
+            word = S.inference_word(m, _ep())
             return ui.tags.li(
                 ui.div(ui.tags.a(S.short_name(m, REGISTER), class_="mlink", title=S.method_name(m, REGISTER),
                                  onclick=js_view("open_method", m)),

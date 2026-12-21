@@ -1,7 +1,9 @@
-"""CWPP (case-weighted power prior, survival): register, compatibility, compare-all and Studio handling, and one round
-trip through the R engine with the result schema checked. The engine's numbers are checked against fit_adaptive_ph()
-itself in engines/tests/testthat/test-cwpp-engine.R."""
+"""CWPP (case-weighted power prior; survival and, from 1.2, continuous): register, compatibility, compare-all and Studio
+handling, and one round trip per endpoint through the R engine with the result schema checked. The engine's numbers are
+checked against fit_adaptive_ph() in engines/tests/testthat/test-cwpp-engine.R and against the RWD_lang code in
+test-cwpp-continuous.R."""
 import json
+import os
 
 import pytest
 
@@ -40,7 +42,13 @@ def _plan(ds: dict, params: dict, rules: list, t_star=12) -> dict:
 
 def test_register_entry():
     m = REG.get("CWPP")
-    assert m.status == "ready" and m.endpoints == ["survival"]
+    assert m.status == "ready" and m.endpoints == ["continuous", "survival"]
+    assert REG.validate_params("CWPP", {}, "continuous") == {"engine": "rstan"}
+    # the continuous fit is Stan: it runs where Stan programs are compiled locally, else on the cluster; survival stays local
+    assert m.site_for("rstan") == ("local" if os.environ.get("DYNBORROW_LOCAL_STAN") == "1" and os.environ.get("DYNBORROW_DEFAULT_SITE", "local") == "local" else "rockfish")
+    assert m.site_for(None) == os.environ.get("DYNBORROW_DEFAULT_SITE", "local")
+    with pytest.raises(Exception):
+        REG.validate_params("CWPP", {"p_star": 3}, "continuous")
     assert REG.validate_params("CWPP", {}, "survival") == {"p_star": 1.5, "c_star": 0.5, "q": 20, "n_param_draws": 5, "n_boot": 100}
     for bad in ({"cut_points": []}, {"cut_points": [0]}, {"p_star": 0.5}, {"c_star": 2}):
         with pytest.raises(Exception):
@@ -55,6 +63,13 @@ def test_compatibility_needs_covariates_and_participant_level_external_studies()
     assert any("covariate" in x for x in old["reasons"]) and any("interval summaries only: H2, H3" in x for x in old["reasons"])
     binary = next(r for r in REG.compatibility(_ds("synthetic_pscl_balanced_v1")) if r["method_id"] == "CWPP")
     assert not binary["compatible"]
+    cont = next(r for r in REG.compatibility(_ds("synthetic_pscl_continuous_imbalanced_v1")) if r["method_id"] == "CWPP")
+    assert cont["compatible"], cont["reasons"]
+    summary = next(r for r in REG.compatibility(_ds("rbest_crohn")) if r["method_id"] == "CWPP")
+    assert not summary["compatible"]
+    few = _ds("synthetic_pscl_continuous_imbalanced_v1"); few["current"]["control"]["n"] = 5   # 4 covariates + intercept
+    from dynborrow.register import cwpp_data_issues
+    assert any("more trial controls than coefficients" in x for x in cwpp_data_issues(few))
 
 
 def test_compare_all_adds_it_with_the_register_defaults():
@@ -64,9 +79,15 @@ def test_compare_all_adds_it_with_the_register_defaults():
 
 
 def test_studio_names_it_frequentist_and_adjusted():
-    assert S.method_name("CWPP") == "Case-weighted power prior (survival)"
+    assert S.method_name("CWPP") == "Case-weighted power prior"
     assert "CWPP" in S.FREQUENTIST and S.adjustment_label("CWPP") == "regression-adjusted (PH model)"
+    assert S.inference_word("CWPP", "survival") == "Frequentist"
     assert "bootstrap" in S.plan_guide("CWPP", _ds())["note"]
+    cont = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    assert S.inference_word("CWPP", "continuous") == "Bayesian"
+    assert S.adjustment_label("CWPP", dataset=cont) == "regression-adjusted (linear model)"
+    g = S.plan_guide("CWPP", cont)
+    assert g["set"] is None and "not shrunk" in g["note"] and "mean difference" in g["does"]
 
 
 def test_round_trip(tmp_path):
@@ -86,3 +107,46 @@ def test_round_trip(tmp_path):
     assert [d["quantity"] for d in r["frequentist_decisions"]] == ["rmst_difference", "log_hr"]
     d = r["borrowing"]["conflict_diagnostics"]
     assert d["cut_points_source"].startswith("default") and isinstance(d["rmst"]["difference"], float)
+
+
+def test_continuous_gate_refuses_other_rule_quantities(tmp_path):
+    from dynborrow.engine.runner import ExecutionRefused
+    ds = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    plan = comparison_plan(ds, REG, DATASETS)
+    plan["configurations"] = [x for x in plan["configurations"] if x["method_id"] in ("NO_BORROW", "CWPP")]
+    plan["sensitivity"] = []
+    plan["decision_rules"] = [{"name": "ctl", "quantity": "mean_control", "direction": "greater", "threshold": 0.0, "probability": 0.975}]
+    plan["status"] = "confirmed"
+    with pytest.raises(ExecutionRefused, match="mean_difference only"):
+        run_plan(plan, ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+
+
+def test_anchor_positions_keep_a_bayesian_result_without_control_estimate():
+    from dynborrow.compare import anchor_positions
+    rows = [{"config_id": m, "method_id": m, "status": "ok", "decision_probabilities": [{"posterior_probability": p}],
+             "estimates": {"mean_difference": {"mean": 0.2}} if m == "CWPP" else {"mean_control": {"mean": p, "sd": 1.0}}}
+            for m, p in (("NO_BORROW", 0.8), ("FULL_POOL", 0.9), ("CWPP", 0.85))]
+    row = anchor_positions(rows)[-1]
+    assert row["position_decision_probability"] is not None
+    assert "frequentist" not in row["note"] and "no control-arm estimate" in row["note"]
+
+
+@pytest.mark.skipif(os.environ.get("DYNBORROW_LOCAL_STAN") != "1", reason="Stan compilation disabled")
+def test_continuous_round_trip_through_compare_all(tmp_path):
+    ds = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    plan = comparison_plan(ds, REG, DATASETS)
+    c = next(c for c in plan["configurations"] if c["method_id"] == "CWPP")
+    assert c["params"] in ({}, {"engine": "rstan"})
+    plan["configurations"] = [x for x in plan["configurations"] if x["method_id"] in ("NO_BORROW", "CWPP")]
+    plan["sensitivity"] = []
+    plan["decision_rules"] = [{"name": "benefit", "quantity": "mean_difference", "direction": "greater", "threshold": 0.0, "probability": 0.975}]
+    plan["status"] = "confirmed"
+    rec = run_plan(plan, ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    r = next(r for r in rec.results if r["method_id"] == "CWPP")
+    assert r["status"] == "ok", r.get("error")
+    md = r["estimates"]["mean_difference"]
+    assert md["basis"] == "mcmc" and md["interval"]["type"] == "equal_tailed_credible"
+    assert r["decision_probabilities"][0]["quantity"] == "mean_difference" and r["decision_probabilities"][0]["basis"] == "mcmc"
+    assert r["borrowing"]["weight"]["definition"] == "cwpp_mean_case_weight" and 0 <= r["borrowing"]["weight"]["value"] <= 1
+    d = r["borrowing"]["conflict_diagnostics"]
+    assert d["n_external"] == 300 and d["mcmc"]["draws_retained"] == 200

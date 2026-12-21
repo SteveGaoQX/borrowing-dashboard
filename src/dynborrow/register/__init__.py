@@ -129,8 +129,21 @@ def tan_data_issues(dataset: dict) -> list[str]:
 
 
 def cwpp_data_issues(dataset: dict) -> list[str]:
-    """What the case-weighted power prior (CWPP) needs from a survival dataset beyond the endpoint; the same rules as
-    cwpp_records() in engines/R/38_engine_cwpp.R."""
+    """What the case-weighted power prior (CWPP) needs from a survival or continuous dataset beyond the endpoint; the same
+    rules as cwpp_records() in engines/R/38_engine_cwpp.R and cwpp_cont_records() in 38_engine_cwpp_continuous.R."""
+    if (dataset.get("endpoint") or {}).get("type") == "continuous":
+        pl = dataset.get("participant_level") or {}
+        out = [] if pl else ["CWPP needs participant-level records with covariates"]
+        covs = list((pl.get("columns") or {}).get("covariates") or [])
+        if pl and not covs:
+            out.append("CWPP needs at least one covariate in the participant-level records")
+        n_c = ((dataset.get("current") or {}).get("control") or {}).get("n")
+        if covs and n_c is not None and int(n_c) <= len(covs) + 1:
+            out.append(f"CWPP: the linear regression of the trial controls on the intercept and {len(covs)} covariate(s) "
+                       f"needs more trial controls than coefficients (the trial has {int(n_c)})")
+        if not dataset.get("historical"):
+            out.append("CWPP needs at least one external control study")
+        return out
     pl = dataset.get("participant_level") or {}
     cols = pl.get("columns") or {}
     covs = list(cols.get("covariates") or [])
