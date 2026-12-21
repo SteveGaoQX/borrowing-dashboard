@@ -41,7 +41,7 @@ def _plan(ds: dict, params: dict, rules: list, t_star=12) -> dict:
 def test_register_entry():
     m = REG.get("TAN_TWO_STEP")
     assert m.status == "ready" and m.endpoints == ["survival"] and m.family == "frequentist"
-    assert REG.validate_params("TAN_TWO_STEP", {}, "survival") == {"c": 8.25}      # the paper's design value
+    assert REG.validate_params("TAN_TWO_STEP", {}, "survival") == {"c": 8.25, "n_boot": 100}      # c: the paper's design value
     with pytest.raises(Exception):
         REG.validate_params("TAN_TWO_STEP", {"c": -1}, "survival")
     assert m.data_requirements.get("participant_level") is None                       # no covariates needed
@@ -66,7 +66,7 @@ def test_studio_names_it_frequentist_and_unadjusted():
     assert S.method_name("TAN_TWO_STEP") == "Tan two-step hybrid control arm"
     assert "TAN_TWO_STEP" in S.FREQUENTIST and S.adjustment_label("TAN_TWO_STEP") == "unadjusted"
     g = S.plan_guide("TAN_TWO_STEP", _ds())
-    assert g["set"] == "c = 8.25 (the paper's)" and "hazard ratio" in g["note"]
+    assert g["set"] == "c = 8.25 (the paper's)" and "bootstrap" in g["note"]
 
 
 def test_round_trip(tmp_path):
@@ -77,11 +77,12 @@ def test_round_trip(tmp_path):
     by = {r["config_id"]: r for r in rec.results}
     assert all(r["status"] == "ok" for r in rec.results), [r.get("error") for r in rec.results]
     r = by["tan"]
-    assert list(r["estimates"]) == ["log_hr"]
+    assert list(r["estimates"]) == ["log_hr", "rmst_difference"]
+    rm = r["estimates"]["rmst_difference"]
+    assert rm["se"] > 0 and rm["interval"]["type"] == "wald_confidence" and "bootstrap" in rm["se_method"]
     e = r["estimates"]["log_hr"]
     assert e["interval"]["type"] == "wald_confidence" and e["basis"] == "weighted_likelihood"
     assert r["survival"]["log_hr"] == {**r["survival"]["log_hr"], "computed": True, "label": "marginal"}
     assert r["borrowing"]["weight"]["definition"] == "tan_two_step_weight" and 0 < r["borrowing"]["weight"]["value"] <= 1
-    assert [d["quantity"] for d in r["frequentist_decisions"]] == ["log_hr"]
-    assert any("rule 'rmst_superiority' on rmst_difference not evaluated" in w for w in r["warnings"])
-    assert isinstance(r["borrowing"]["conflict_diagnostics"]["rmst_difference"]["estimate"], float)
+    assert [d["quantity"] for d in r["frequentist_decisions"]] == ["rmst_difference", "log_hr"]
+    assert r["borrowing"]["conflict_diagnostics"]["bootstrap"]["n_ok"] == 100

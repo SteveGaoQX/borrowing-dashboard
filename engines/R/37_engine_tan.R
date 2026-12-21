@@ -5,8 +5,9 @@
 #   step 2, all records:    coxph(Surv(time, event) ~ Z, weights = w on external controls, 1 otherwise)
 # The log HR of treatment vs control is step 2's coefficient with coxph's robust (sandwich) SE, the default with
 # non-integer weights; w is treated as fixed. TAN_method() also returns the RMST difference at t* from survfit() on the
-# step-2 fit; it gives no SE for it, so it is reported in the diagnostics, not as an estimate. No covariates (the paper
-# leaves covariate balancing to the analyst, before the two steps). Survival only (the paper has no other endpoint).
+# step-2 fit, without an SE; its SE is a bootstrap (n_boot resamples, 39_rmst_bootstrap.R: the three groups resampled
+# separately, both steps redone). No covariates (the paper leaves covariate balancing to the analyst, before the two
+# steps). Survival only (the paper has no other endpoint).
 
 TAN_CACHE <- new.env()
 tan_load <- function() {
@@ -74,11 +75,18 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
   if (hs$value > mf)
     stop(sprintf("Tan two-step: t* = %g is beyond the follow-up of the current trial (the shorter of the two arms' longest follow-up is %.4g)", hs$value, mf), call. = FALSE)
   # Step 1 is undefined when either control group has no event: coxph then returns a diverging coefficient with a
-  # normal-looking weight (smoke test of B9), so it is refused here; TAN_method() itself does not check.
-  ev_ctl <- c(trial = sum(d$event[d$Z == 0 & d$E == 0]), external = sum(d$event[d$E == 1]))
-  if (any(ev_ctl == 0))
-    stop(sprintf("Tan two-step: step 1 is undefined, the %s controls have no event (the log HR of external vs trial controls cannot be estimated)",
-                 paste(names(ev_ctl)[ev_ctl == 0], collapse = " and ")), call. = FALSE)
+  # normal-looking weight (smoke test of B9), so it is refused here (and a bootstrap resample like that fails);
+  # TAN_method() itself does not check.
+  step1_check <- function(dd) {
+    ev <- c(trial = sum(dd$event[dd$Z == 0 & dd$E == 0]), external = sum(dd$event[dd$E == 1]))
+    if (any(ev == 0))
+      stop(sprintf("Tan two-step: step 1 is undefined, the %s controls have no event (the log HR of external vs trial controls cannot be estimated)",
+                   paste(names(ev)[ev == 0], collapse = " and ")), call. = FALSE)
+    ev
+  }
+  ev_ctl <- step1_check(d)
+  B <- as.integer(params$n_boot %||% 100)
+  if (length(B) != 1 || is.na(B) || B < 2) stop("Tan two-step: n_boot must be at least 2", call. = FALSE)
   level <- execution$credible_level %||% 0.95
   z <- stats::qnorm(1 - (1 - level) / 2)
   w <- character()
@@ -94,20 +102,19 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
   warns <- if (length(w)) sprintf("Tan two-step (coxph): %s", unique(w)) else character()
   if (recs$n_beyond > 0)
     warns <- c(warns, sprintf("Tan two-step: %d record(s) are followed beyond the last time break %g; the Cox fits use each record's own follow-up", recs$n_beyond, recs$last_break))
-  fdec <- list()
-  for (rl in rules) {
-    if (!identical(rl$quantity, "log_hr")) { warns <- c(warns, sprintf("Tan two-step reports only log_hr with a standard error: decision rule '%s' on %s not evaluated", rl$name, rl$quantity)); next }
-    zz <- (est - rl$threshold) / se
-    p <- if (identical(rl$direction, "greater")) stats::pnorm(zz, lower.tail = FALSE) else stats::pnorm(zz)
-    fdec[[length(fdec) + 1]] <- list(name = rl$name, quantity = rl$quantity, direction = rl$direction, threshold = rl$threshold,
-                                     p_value = p, statistic = zz, test = "one-sided Wald z-test")
-  }
-  rm <- r$est_diff
+  rm <- unname(r$est_diff)
+  bb <- rmst_boot_draws(d, function(dd) { step1_check(dd); unname(e$TAN_method(dd, c_adj_TAN = c_adj, rmst_tau = hs$value, power_eta = 0.975)$est_diff) },
+                        B = B, seed = execution$seed)
+  rb <- rmst_boot_estimate(rm, bb, B, level, "Tan two-step", "weighted_likelihood",
+                           sprintf("RMST difference at t* = %g (treatment minus control) from survfit() on the weighted Cox fit (TAN_method); SE by bootstrap", hs$value))
+  if (!is.null(rb$entry)) estimates$rmst_difference <- rb$entry
+  warns <- c(warns, rb$warnings)
+  wr <- wald_rule_decisions(estimates, rules, "Tan two-step")
+  fdec <- wr$decisions; warns <- c(warns, wr$warnings)
   diag <- list(c = c_adj, abs_log_hr_external_vs_trial_control = if (c_adj > 0) -log(wt) / c_adj else NA_real_,
                n_treated = recs$n[["treated"]], n_trial_control = recs$n[["trial_control"]], n_external = recs$n[["external"]],
                events_trial_control = ev_ctl[["trial"]], events_external = ev_ctl[["external"]],
-               rmst_difference = list(estimate = unname(rm), t_star = hs$value,
-                                      note = "TAN_method's RMST difference at t* from survfit() on the weighted Cox fit (treatment minus control); TAN_method gives no SE for it"))
+               bootstrap = list(n_boot = B, n_ok = bb$n_ok, errors = bb$errors))
   list(estimates = estimates, decision_probabilities = list(), frequentist_decisions = fdec,
     borrowing = list(
       weight = list(value = wt, definition = "tan_two_step_weight",

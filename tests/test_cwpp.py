@@ -41,7 +41,7 @@ def _plan(ds: dict, params: dict, rules: list, t_star=12) -> dict:
 def test_register_entry():
     m = REG.get("CWPP")
     assert m.status == "ready" and m.endpoints == ["survival"]
-    assert REG.validate_params("CWPP", {}, "survival") == {"p_star": 1.5, "c_star": 0.5, "q": 20, "n_param_draws": 5}
+    assert REG.validate_params("CWPP", {}, "survival") == {"p_star": 1.5, "c_star": 0.5, "q": 20, "n_param_draws": 5, "n_boot": 100}
     for bad in ({"cut_points": []}, {"cut_points": [0]}, {"p_star": 0.5}, {"c_star": 2}):
         with pytest.raises(Exception):
             REG.validate_params("CWPP", bad, "survival")
@@ -66,21 +66,23 @@ def test_compare_all_adds_it_with_the_register_defaults():
 def test_studio_names_it_frequentist_and_adjusted():
     assert S.method_name("CWPP") == "Case-weighted power prior (survival)"
     assert "CWPP" in S.FREQUENTIST and S.adjustment_label("CWPP") == "regression-adjusted (PH model)"
-    assert "hazard ratio" in S.plan_guide("CWPP", _ds())["note"]
+    assert "bootstrap" in S.plan_guide("CWPP", _ds())["note"]
 
 
 def test_round_trip(tmp_path):
     ds = _ds()
     rules = [{"name": "rmst_superiority", "quantity": "rmst_difference", "direction": "greater", "threshold": 0.0, "probability": 0.975},
              {"name": "hazard_reduction", "quantity": "log_hr", "direction": "less", "threshold": 0.0}]
-    rec = run_plan(_plan(ds, {}, rules), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    rec = run_plan(_plan(ds, {"n_boot": 3}, rules), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
     by = {r["config_id"]: r for r in rec.results}
     assert all(r["status"] == "ok" for r in rec.results), [r.get("error") for r in rec.results]
     r = by["cwpp"]
-    assert list(r["estimates"]) == ["log_hr"]
+    assert list(r["estimates"]) == ["log_hr", "rmst_difference"]
+    rm = r["estimates"]["rmst_difference"]
+    assert rm["se"] > 0 and rm["interval"]["type"] == "wald_confidence" and "bootstrap" in rm["se_method"]
     assert r["estimates"]["log_hr"]["basis"] == "weighted_likelihood"
     assert r["survival"]["log_hr"]["computed"] is True and r["survival"]["log_hr"]["label"] == "conditional"
     assert r["borrowing"]["weight"]["definition"] == "cwpp_mean_case_weight" and 0 <= r["borrowing"]["weight"]["value"] <= 1
-    assert [d["quantity"] for d in r["frequentist_decisions"]] == ["log_hr"]
+    assert [d["quantity"] for d in r["frequentist_decisions"]] == ["rmst_difference", "log_hr"]
     d = r["borrowing"]["conflict_diagnostics"]
     assert d["cut_points_source"].startswith("default") and isinstance(d["rmst"]["difference"], float)

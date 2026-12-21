@@ -14,10 +14,10 @@ tan_cfg <- function(params = list(), estimand = list(t_star = 12), rules = list(
        estimand = estimand, execution = list(seed = 7, n_draws = 1000, credible_level = 0.95), decision_rules = rules,
        data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.0")
 # the records as TAN_method() takes them, built here independently of the engine
-tan_direct <- function(ds, c, tau) {
+tan_direct <- function(ds, c, tau) tan_direct_df(read_participant_level(ds), c, tau)
+tan_direct_df <- function(df, c, tau) {
   att <- c("package:dplyr", "package:survival") %in% search()   # TAN_method.R attaches them; detached again below
   on.exit(for (p in c("package:dplyr", "package:survival")[!att]) if (p %in% search()) detach(p, character.only = TRUE))
-  df <- read_participant_level(ds)
   d <- data.frame(time = df$time, event = df$event, Z = as.integer(df$source == "current" & df$arm == "treatment"),
                   E = as.integer(df$source == "historical"))
   e <- new.env()
@@ -35,7 +35,7 @@ test_that("TAN_TWO_STEP gives exactly what TAN_method() gives on the same record
     expect_identical(r$estimates$log_hr$estimate, unname(ref$estimate_mean))
     expect_identical(r$estimates$log_hr$se, unname(ref$estimate_se))
     expect_identical(r$borrowing$weight$value, unname(ref$w_TAN))
-    expect_identical(r$borrowing$conflict_diagnostics$rmst_difference$estimate, unname(ref$est_diff))
+    expect_identical(r$estimates$rmst_difference$estimate, unname(ref$est_diff))
     # the one-sided rule at 0 is TAN_method's own z statistic
     expect_identical(r$frequentist_decisions[[1]]$statistic, unname(ref$z_score))
     expect_equal(r$frequentist_decisions[[1]]$p_value, pnorm(unname(ref$z_score)), tolerance = 1e-15)
@@ -68,17 +68,40 @@ test_that("TAN_TWO_STEP attaches no package in the engine process", {
   expect_identical(search(), before)
 })
 
-test_that("TAN_TWO_STEP evaluates rules on log_hr only and fills the survival block", {
+test_that("TAN_TWO_STEP's RMST SE is the SD of TAN_method() refitted on resamples of the three groups", {
+  skip_if_not(tan_ready(), TAN_SKIP)
+  ds <- tan_ds(); B <- 20
+  df <- read_participant_level(ds)
+  g <- ifelse(df$source == "historical", 3L, ifelse(df$arm == "treatment", 1L, 2L))
+  draws <- vapply(seq_len(B), function(b) {
+    set.seed(7 + b)
+    ii <- unlist(lapply(split(seq_len(nrow(df)), g), function(x) x[sample.int(length(x), length(x), replace = TRUE)]), use.names = FALSE)
+    unname(tan_direct_df(df[ii, ], 8.25, 12)$est_diff)
+  }, numeric(1))
+  r <- run_configuration(tan_cfg(list(n_boot = B)), ds)
+  expect_equal(r$estimates$rmst_difference$se, sd(draws), tolerance = 1e-12)
+  expect_match(r$estimates$rmst_difference$se_method, sprintf("%d of %d resamples", B, B))
+  expect_equal(r$borrowing$conflict_diagnostics$bootstrap$n_ok, B)
+  # the bootstrap does not change the log HR, and the same seed gives the same SE
+  expect_identical(r$estimates$log_hr, run_configuration(tan_cfg(), ds)$estimates$log_hr)
+  expect_identical(r$estimates$rmst_difference, run_configuration(tan_cfg(list(n_boot = B)), ds)$estimates$rmst_difference)
+  expect_error(engine_tan(ds, list(n_boot = 1), list(t_star = 12), list(seed = 1)), "n_boot must be at least 2")
+})
+
+test_that("TAN_TWO_STEP evaluates rules on log_hr and rmst_difference and fills the survival block", {
   skip_if_not(tan_ready(), TAN_SKIP)
   r <- run_configuration(tan_cfg(rules = list(list(name = "rmst", quantity = "rmst_difference", direction = "greater", threshold = 0),
-                                              list(name = "hr", quantity = "log_hr", direction = "greater", threshold = -0.5))), tan_ds())
-  expect_equal(length(r$frequentist_decisions), 1)
+                                              list(name = "hr", quantity = "log_hr", direction = "greater", threshold = -0.5),
+                                              list(name = "pc", quantity = "rmst_control", direction = "greater", threshold = 0))), tan_ds())
+  expect_equal(vapply(r$frequentist_decisions, `[[`, "", "quantity"), c("rmst_difference", "log_hr"))
   expect_equal(r$frequentist_decisions[[1]]$p_value,
+               pnorm(r$estimates$rmst_difference$estimate / r$estimates$rmst_difference$se, lower.tail = FALSE), tolerance = 1e-15)
+  expect_equal(r$frequentist_decisions[[2]]$p_value,
                pnorm((r$estimates$log_hr$estimate + 0.5) / r$estimates$log_hr$se, lower.tail = FALSE), tolerance = 1e-15)
-  expect_true(any(grepl("rule 'rmst' on rmst_difference not evaluated", unlist(r$warnings))))
+  expect_true(any(grepl("rule 'pc' on rmst_control not evaluated", unlist(r$warnings))))
   expect_true(r$survival$log_hr$computed)
   expect_equal(r$survival$t_star, 12)
-  expect_equal(names(r$estimates), "log_hr")
+  expect_equal(names(r$estimates), c("log_hr", "rmst_difference"))
   expect_equal(r$borrowing$weight$definition, "tan_two_step_weight")
 })
 

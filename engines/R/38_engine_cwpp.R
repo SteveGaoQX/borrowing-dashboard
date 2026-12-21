@@ -7,7 +7,8 @@
 #   censoring), averaged over n_param_draws parameter draws; shrunk towards 0.5 (p_star) and multiplied by one overall
 #   discount g(mean p; c_star, q); the weighted Poisson GLM of all records gives the log HR of treatment vs control,
 #   conditional on the covariates, with its model-based SE. fit_adaptive_ph() also gives the RMST of both arms at t*,
-#   standardised over the trial's patients; it gives no SE for them, so they are reported in the diagnostics.
+#   standardised over the trial's patients, without an SE; the RMST difference gets a bootstrap SE (n_boot resamples,
+#   39_rmst_bootstrap.R: the three groups resampled separately, the whole fit redone with the same cut points).
 # Cut points: fit_adaptive_ph() uses one set of cut points for the event and the censoring model, and stops when an
 # interval has no external censoring. By default one cut at the median external censoring time, the authors' cut of
 # their separate censoring model (supplement 02A1-fit-initial-models.R; they cut the event model at the median event
@@ -98,6 +99,8 @@ engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
     stop(sprintf("CWPP: t* = %g is beyond the follow-up of the current trial (the shorter of the two arms' longest follow-up is %.4g)", hs$value, mf), call. = FALSE)
   p_star <- as.numeric(params$p_star %||% 1.5); c_star <- as.numeric(params$c_star %||% 0.5)
   q <- as.numeric(params$q %||% 20); nsamp <- as.integer(params$n_param_draws %||% 5)
+  B <- as.integer(params$n_boot %||% 100)
+  if (length(B) != 1 || is.na(B) || B < 2) stop("CWPP: n_boot must be at least 2", call. = FALSE)
   level <- execution$credible_level %||% 0.95
   z <- stats::qnorm(1 - (1 - level) / 2)
   msgs <- character(); w <- character()
@@ -118,14 +121,15 @@ engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
   warns <- if (length(w)) sprintf("CWPP (glm): %s", unique(w)) else character()
   if (recs$n_beyond > 0)
     warns <- c(warns, sprintf("CWPP: %d record(s) are followed beyond the last time break %g; the fits use each record's own follow-up", recs$n_beyond, recs$last_break))
-  fdec <- list()
-  for (rl in rules) {
-    if (!identical(rl$quantity, "log_hr")) { warns <- c(warns, sprintf("CWPP reports only log_hr with a standard error: decision rule '%s' on %s not evaluated", rl$name, rl$quantity)); next }
-    zz <- (est - rl$threshold) / se
-    p <- if (identical(rl$direction, "greater")) stats::pnorm(zz, lower.tail = FALSE) else stats::pnorm(zz)
-    fdec[[length(fdec) + 1]] <- list(name = rl$name, quantity = rl$quantity, direction = rl$direction, threshold = rl$threshold,
-                                     p_value = p, statistic = zz, test = "one-sided Wald z-test")
-  }
+  bb <- rmst_boot_draws(d, function(dd) e$fit_adaptive_ph(dd, cutpts = cuts, cov.names = recs$xs, nsamp_param = nsamp, c_star = c_star,
+                                                          p_star = p_star, q = q, rmst_tau = hs$value, power_eta = 0.975)$rmst$diff,
+                        B = B, seed = execution$seed)
+  rb <- rmst_boot_estimate(r$rmst$diff, bb, B, level, "CWPP", "weighted_likelihood",
+                           sprintf("RMST difference at t* = %g (treatment minus control) of the weighted model, standardised over the trial's patients (fit_adaptive_ph); SE by bootstrap with the same cut points", hs$value))
+  if (!is.null(rb$entry)) estimates$rmst_difference <- rb$entry
+  warns <- c(warns, rb$warnings)
+  wr <- wald_rule_decisions(estimates, rules, "CWPP")
+  fdec <- wr$decisions; warns <- c(warns, wr$warnings)
   h <- r$h_vec; a0 <- r$a0_raw
   g <- 1 / (1 + exp(-q * (mean(a0) - c_star)))   # g_c() of the code, for the diagnostics
   diag <- list(cut_points = cuts, cut_points_source = if (length(params$cut_points)) "analyst" else "default: the median external censoring time (the authors' censoring cut)",
@@ -134,7 +138,8 @@ engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
                n_external_rows = length(h), box_p_mean = mean(a0), overall_discount = g,
                case_weight = list(min = min(h), mean = mean(h), max = max(h)),
                rmst = list(t_star = hs$value, treatment = r$rmst$treat, control = r$rmst$control, difference = r$rmst$diff,
-                           note = "fit_adaptive_ph's RMST at t* of the weighted model, standardised over the trial's patients (treatment minus control for the difference); no SE"),
+                           note = "fit_adaptive_ph's RMST at t* of the weighted model, standardised over the trial's patients (treatment minus control for the difference); the difference is also an estimate, with a bootstrap SE"),
+               bootstrap = list(n_boot = B, n_ok = bb$n_ok, errors = bb$errors),
                fit_messages = msgs)
   list(estimates = estimates, decision_probabilities = list(), frequentist_decisions = fdec,
     borrowing = list(

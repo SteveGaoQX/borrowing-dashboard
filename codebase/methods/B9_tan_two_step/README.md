@@ -60,15 +60,17 @@ full-pooling fits. Result on the mini 2026-12-18: **ok** (see `smoke_result.json
 `TAN_TWO_STEP` (`engines/R/37_engine_tan.R`, register entry in `src/dynborrow/register/methods.yaml`) calls
 `TAN_method()` from `code/TAN_method.R` as written, on the participant-level records (every external study pooled into
 one external group):
-- reports the log HR of treatment vs control with coxph's robust SE and a Wald interval; decision rules on `log_hr`
-  are one-sided Wald z-tests;
+- reports the log HR of treatment vs control with coxph's robust SE and a Wald interval;
 - `c` defaults to 8.25, the paper's design value (Web Appendix C);
-- the RMST difference at t* that `TAN_method()` also returns has no SE, so it is in the diagnostics, not an estimate;
+- also reports the RMST difference at t* that `TAN_method()` returns. Neither the paper (no RMST) nor `TAN_method()`
+  gives its SE; the engine's SE is a bootstrap (`n_boot`, default 100; `engines/R/39_rmst_bootstrap.R`): the treated,
+  the trial controls and the external controls are resampled separately and both steps are redone, so the SE includes
+  the estimated weight. Decision rules on `log_hr` and `rmst_difference` are one-sided Wald z-tests;
 - refuses an external study given as interval summaries, a control group (trial or external) with no event (step 1
   undefined) and a t* beyond the current trial's follow-up;
 - `TAN_method.R`'s `library(dplyr)` and `library(survival)` would attach both packages in the engine process; the file
   is sourced into an environment where they do nothing and the functions it uses are supplied.
 
-`engines/tests/testthat/test-tan.R` checks that the engine gives exactly what `TAN_method()` gives on the same records
+`engines/tests/testthat/test-tan.R` checks that the engine gives exactly what `TAN_method()` gives on the same records, and that the RMST SE is the SD of `TAN_method()` refitted on resamples drawn the same way
 (c = 0, 8.25, 30); `tests/test_tan.py` checks the register, compare-all, the Studio tables and one run through the
 runner with the result schema.

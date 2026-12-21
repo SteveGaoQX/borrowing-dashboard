@@ -574,8 +574,8 @@ def does_line(method_id: str, dataset: dict) -> str:
                     f"the vague weight is chosen from how well the concurrent controls fit."),
         "LEAP": "Borrows the external patients who look exchangeable with the current ones, given the covariates.",
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
-        "TAN_TWO_STEP": "One weight for all external controls, from their hazard ratio against the current controls; reports a hazard ratio.",
-        "CWPP": "Weights each external control by how typical its time is under the trial's model; reports an adjusted hazard ratio.",
+        "TAN_TWO_STEP": "One weight for all external controls, from their hazard ratio against the current controls; RMST SE by bootstrap.",
+        "CWPP": "Weights each external control by how typical its time is under the trial's model; adjusted hazard ratio, RMST SE by bootstrap.",
         "PP_FIXED": "Counts a fixed share a0 of the external data.",
         "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
         "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
@@ -636,10 +636,10 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         note = "Early and late follow-up can borrow different amounts."
     elif method_id == "TAN_TWO_STEP":
         s = f"c = {shown}" if shown else "c = 8.25 (the paper's)"
-        note = "Reports a hazard ratio, not RMST; choose c by simulating your design."
+        note = "The RMST SE is a bootstrap (100 resamples); choose c by simulating your design."
     elif method_id == "CWPP":
         s = "one cut at the median external censoring time"
-        note = "Reports a covariate-adjusted hazard ratio, not RMST; every interval needs external censorings."
+        note = "Hazard ratio adjusted for the covariates; RMST SE by bootstrap, 100 full refits (about 5 minutes); every interval needs external censorings."
     if note is None:
         note = caution(method_id, dataset)
     return {"does": does_line(method_id, dataset), "set": s, "note": note}

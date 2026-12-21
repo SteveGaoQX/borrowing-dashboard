@@ -790,7 +790,7 @@ methods:
     name: Tan two-step hybrid control arm
     family: frequentist
     review_row: B9
-    version: "1.0"
+    version: "1.1"
     status: ready
     endpoints: [survival]
     references:
@@ -802,32 +802,36 @@ methods:
       the log HR of external vs trial controls and every external control gets the weight w = exp(-c |beta_ext|). Step 2,
       all records: coxph(Surv(time, event) ~ Z, weights = w for external controls, 1 otherwise); the log HR of treatment vs
       control is its coefficient, with coxph's robust (sandwich) SE (its default with non-integer weights), w treated as
-      fixed. Decision rules on log_hr are one-sided Wald z-tests. TAN_method() also gives the RMST difference at t* from
-      survfit() on the step-2 fit, without an SE; it is reported in the diagnostics. All external studies are pooled into
-      one external group with one weight; no covariates (the paper leaves covariate balancing to the analyst).
+      fixed. TAN_method() also gives the RMST difference at t* from survfit() on the step-2 fit, without an SE; the engine
+      adds a bootstrap SE (not in the paper, which has no RMST): n_boot resamples of the treated, the trial controls and
+      the external controls, each group resampled separately, both steps redone in each, so the SE includes the estimated
+      weight. Decision rules on log_hr and rmst_difference are one-sided Wald z-tests. All external studies are pooled
+      into one external group with one weight; no covariates (the paper leaves covariate balancing to the analyst).
     weight_definition: tan_two_step_weight (w = exp(-c |log HR of external vs trial controls|), the weight of every external control in the step-2 partial likelihood; 1 = pooled, 0 = not borrowed); not a power-prior a0
     ess_definition: none
     param_guide:
       c: "How fast the weight falls as the external controls' log HR against the trial controls moves away from 0: w = exp(-c |log HR|). Larger c = less borrowing for the same difference. The paper chose 8.25 by simulation of its design; choose c by simulating yours."
+      n_boot: "Bootstrap resamples for the SE of the RMST difference (the treated, the trial controls and the external controls resampled separately, both steps redone). More = steadier SE; 100 takes a few seconds."
     data_requirements: {historical_studies: ">=1, every one participant-level (records without covariates are enough)"}
     params_schema:
       type: object
       additionalProperties: false
       properties:
         c: {type: number, minimum: 0, maximum: 100, default: 8.25, description: "decay constant of the weight w = exp(-c |log HR of external vs trial controls|); the paper's design value is 8.25"}
+        n_boot: {type: integer, minimum: 2, maximum: 2000, default: 100, description: "bootstrap resamples for the SE of the RMST difference"}
     engines:
       - {name: TAN_method, package: survival, function: "TAN_method(data, c_adj_TAN = c, rmst_tau = t*, power_eta)", note: "frequentist; codebase/methods/B9_tan_two_step/code/TAN_method.R, Cox in both steps"}
     assumptions: [proportional hazards between external and trial controls (step 1) and between treatment and control (step 2); the external controls are already balanced with the trial on covariates; one weight for all external controls]
     validation_evidence:
       - "TAN_method(): the weight, the step-2 log HR and its robust SE equal two coxph fits written out independently (1e-12; codebase/methods/B9_tan_two_step/smoke_test.R). The engine gives exactly what TAN_method() gives on the same records (test-tan.R)."
     support_boundaries: [survival only; every external study must be participant-level (pooled into one external group); refuses when either control group (trial or external) has no event, where step 1 is undefined; refuses a t* beyond the shorter of the two current arms' longest follow-up (as PSKM's tau); records keep their own follow-up beyond the last time break; no covariates; confidence intervals, never credible; no decision probabilities; the SE treats w as fixed; the RMST difference has no SE and is not an estimate of the comparison table; the paper's numbers have not been reproduced with the Cox version (the paper simulates with exponential models)]
-    diagnostics_required: [the weight w and c, the absolute log HR of external vs trial controls, events in each control group, RMST difference at t*]
+    diagnostics_required: [the weight w and c, the absolute log HR of external vs trial controls, events in each control group, bootstrap resamples fitted]
 
   - method_id: CWPP
     name: Case-weighted power prior (survival)
     family: covariate_aware
     review_row: B5
-    version: "1.0"
+    version: "1.1"
     status: ready
     endpoints: [survival]
     references:
@@ -842,9 +846,11 @@ methods:
       distribution of min(event, censoring) from the trial's event model and the external censoring model, averaged over
       n_param_draws parameter draws. The p-values are shrunk towards 0.5 (p_star) and multiplied by one overall discount
       1 / (1 + exp(-q (mean p - c_star))); the weighted GLM of all records gives the log HR of treatment vs control,
-      conditional on the covariates, with its model-based SE (weights treated as fixed). Decision rules on log_hr are
-      one-sided Wald z-tests. fit_adaptive_ph() also gives the RMST of both arms at t*, standardised over the trial's
-      patients, without an SE; they are reported in the diagnostics. Cut points: one set for the event and the censoring
+      conditional on the covariates, with its model-based SE (weights treated as fixed). fit_adaptive_ph() also gives the RMST of both arms at t*, standardised over the trial's
+      patients, without an SE; the engine adds a bootstrap SE of the RMST difference (not in the paper, which has no RMST):
+      n_boot resamples of the treated, the trial controls and the external controls, each group resampled separately, the
+      whole fit (case weights included) redone with the same cut points. Decision rules on log_hr and rmst_difference are
+      one-sided Wald z-tests. Cut points: one set for the event and the censoring
       model; by default one cut at the median external censoring time (the authors' censoring cut; they cut the event
       model at the median event time).
     weight_definition: cwpp_mean_case_weight (mean final case weight of the external control rows, one row per patient and interval reached); not a single power-prior a0
@@ -855,6 +861,7 @@ methods:
       c_star: "Centre of the overall discount: when the mean Box p-value falls well below it, all external controls are discounted. With q, sets how sharply."
       q: "Steepness of the overall discount around c_star: larger = closer to an on/off switch (the authors' scripts use 400 with c_star 0.495)."
       n_param_draws: "Parameter draws over which each Box p-value is averaged: more = less Monte Carlo noise in the weights and slower."
+      n_boot: "Bootstrap resamples for the SE of the RMST difference (the three groups resampled separately, the whole fit redone). Each is a full fit, about 3 s on 500 patients: 100 take about 5 minutes."
     data_requirements: {historical_studies: ">=1, every one participant-level", participant_level: true}
     params_schema:
       type: object
@@ -865,13 +872,14 @@ methods:
         c_star: {type: number, minimum: 0, maximum: 1, default: 0.5, description: "centre of the overall discount"}
         q: {type: number, exclusiveMinimum: 0, maximum: 1000, default: 20, description: "steepness of the overall discount"}
         n_param_draws: {type: integer, minimum: 1, maximum: 100, default: 5, description: "parameter draws per Box p-value"}
+        n_boot: {type: integer, minimum: 2, maximum: 2000, default: 100, description: "bootstrap resamples for the SE of the RMST difference (each one a full fit, about 3 s)"}
     engines:
       - {name: fit_adaptive_ph, package: ks, function: "fit_adaptive_ph(data, cutpts, cov.names, nsamp_param, c_star, p_star, q, rmst_tau = t*, power_eta)", note: "frequentist; codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R"}
     assumptions: [proportional hazards with piecewise-constant baseline hazard; the covariates enter the hazard linearly; the trial's event model is the reference for the external controls; censoring of the external controls follows the external censoring model]
     validation_evidence:
       - "fit_adaptive_ph(): fixed-weight fits, censoring counts and RMST match independent likelihood and integration checks (93 of 93 required); one of 10 Box-p KDE accuracy diagnostics misses its target (codebase/methods/B5_case_weighted_pp/runs, test-cwpp-survival.R). The engine gives exactly what fit_adaptive_ph() gives on the same records and seed (test-cwpp.R)."
     support_boundaries: [survival only; needs participant-level covariates (numeric, none of them a design column) and every external study as participant-level records, pooled into one external group; at least 5 external censorings; one set of cut points for the event and the censoring model, and every interval must contain external censorings (the fit stops otherwise; the authors cut the censoring model separately); refuses a t* beyond the shorter of the two current arms' longest follow-up; records keep their own follow-up beyond the last time break; the log HR is conditional on the covariates, unlike the unadjusted log HR of the other survival methods; the RMST has no SE and is not an estimate of the comparison table; the case weights carry Monte Carlo error (Box p-values from 10,000 predictive draws, n_param_draws parameter draws; the seed fixes them); confidence intervals, never credible; no decision probabilities; the SE treats the weights as fixed]
-    diagnostics_required: [cut points and their source, the mean Box p-value and the overall discount, min / mean / max case weight, RMST of both arms at t*]
+    diagnostics_required: [cut points and their source, the mean Box p-value and the overall discount, min / mean / max case weight, RMST of both arms at t*, bootstrap resamples fitted]
 
   - method_id: ADJ_REG
     name: Covariate-adjusted regression with g-computation (benchmark reference, modular)

@@ -70,9 +70,13 @@ doi:10.1093/biomtc/ujae019 (PMC10968526; arXiv 2305.05913). Review row B5.
 `fit_adaptive_ph()` from `code/freq_ppp_repaired.R` as written, on the participant-level records with every listed
 covariate (every external study pooled into one external group):
 - reports the log HR of treatment vs control, conditional on the covariates, with the weighted GLM's model-based SE and
-  a Wald interval; decision rules on `log_hr` are one-sided Wald z-tests;
-- the RMST of both arms at t* that `fit_adaptive_ph()` also returns has no SE, so it is in the diagnostics, not an
-  estimate;
+  a Wald interval;
+- also reports the RMST difference at t* that `fit_adaptive_ph()` returns (standardised over the trial's patients; both
+  arms' RMST are in the diagnostics). Neither the paper (no RMST) nor the code gives its SE; the engine's SE is a
+  bootstrap (`n_boot`, default 100; `engines/R/39_rmst_bootstrap.R`): the treated, the trial controls and the external
+  controls are resampled separately and the whole fit, case weights included, is redone with the same cut points. Each
+  resample is a full fit (about 3 s on the 500-patient example), so the default takes about 5 minutes. Decision rules
+  on `log_hr` and `rmst_difference` are one-sided Wald z-tests;
 - cut points: the code uses one set for the event and the censoring model and stops when an interval has no external
   censoring. The default is one cut at the median external censoring time (the authors' censoring cut). The authors'
   event cut, the median event time, would leave the first interval without external censoring on data with
@@ -83,7 +87,8 @@ covariate (every external study pooled into one external group):
   into an environment where they do nothing.
 
 `engines/tests/testthat/test-cwpp-engine.R` checks that the engine gives exactly what `fit_adaptive_ph()` gives on the
-same records and seed (defaults, and the authors' p 3, c 0.495, q 400 with two cut points); `tests/test_cwpp.py` checks
+same records and seed (defaults, and the authors' p 3, c 0.495, q 400 with two cut points) and that the RMST SE is
+the SD of `fit_adaptive_ph()` refitted on resamples drawn the same way; `tests/test_cwpp.py` checks
 the register, compare-all, the Studio tables and one run through the runner with the result schema.
 
 ## Candidate code
