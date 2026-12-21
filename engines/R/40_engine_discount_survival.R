@@ -51,9 +51,14 @@ discount_surv_draws <- function(pr, vague, tp, cc, tt, r0, E0, nd, seed, breaks)
   trt <- arm(discount_bdp_rows(tt$r, tt$E), NULL, tp)
   ctl <- arm(discount_bdp_rows(cc$r, cc$E), discount_bdp_rows(r0, E0), vague)
   bl <- tryCatch(drop(ns$bdp_survival_effect(trt, ctl)), error = function(e) NULL)
+  # the direction bayesDP's two-sided p_hat folds away, from the same comparison draws it used (no new draws):
+  # q = P(weighted historical minus current log hazard > 0), interval weights proportional to 1 / log-Gamma variance
+  v <- trigamma(vague$shape + cc$r) + trigamma(vague$shape + r0); w <- min(v) / v; w <- w / sum(w)
+  contrast <- drop((ctl$prior_log_hazard - ctl$posterior_flat_log_hazard) %*% w)
+  q <- mean(contrast > 0) + 0.5 * mean(contrast == 0)
   keep <- seq_len(nd)
   list(log_lt = trt$posterior_log_hazard[keep, , drop = FALSE], log_lc = ctl$posterior_log_hazard[keep, , drop = FALSE],
-       cmp = list(p_hat = ctl$p_hat), alpha = ctl$alpha_discount, number_mcmc = M,
+       cmp = list(p_hat = ctl$p_hat, q = q, weights = w), alpha = ctl$alpha_discount, number_mcmc = M,
        prior = list(shape = vague$shape + ctl$alpha_discount * r0, rate = vague$rate + ctl$alpha_discount * E0),
        bayesdp_log_hr = if (!is.null(bl)) bl[keep])
 }
@@ -105,7 +110,7 @@ engine_discount_prior_survival <- function(dataset, params, estimand, execution,
     weight = list(value = alpha, definition = "discount_alpha",
                   note = sprintf("alpha = alpha_max x %s(p_hat); p_hat = 2 min(q, 1 - q) = %.4f, q = P(inverse-variance weighted mean of the interval log hazard differences, historical minus current, > 0) by Monte Carlo (%d draws, bayesDP 1.3.9 method = 'fixed'); data-dependent, not a prespecified a0%s",
                                  pr$discount_function, cmp$p_hat, dr$number_mcmc, if (pr$fix_alpha) " (fix_alpha: alpha held at alpha_max)" else "")),
-    conflict_diagnostics = list(p_hat_two_sided = cmp$p_hat,
+    conflict_diagnostics = list(q = cmp$q, p_hat_two_sided = cmp$p_hat, interval_weights = I(cmp$weights),
                                 discount_function = pr$discount_function, alpha_max = pr$alpha_max,
                                 weibull_shape = pr$weibull_shape, weibull_scale = pr$weibull_scale, fix_alpha = pr$fix_alpha,
                                 p_hat_method = "monte_carlo", number_mcmc = dr$number_mcmc, bayesdp_version = "1.3.9",

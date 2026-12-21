@@ -7,6 +7,12 @@
 
 g01 <- list(dist = "gamma", shape = 0.1, rate = 0.1)
 
+# the engine runs only with bayesDP 1.3.9; every block that runs it skips otherwise
+skip_without_bayesdp139 <- function() {
+  skip_if_not_installed("bayesDP")
+  skip_if_not(identical(as.character(utils::packageVersion("bayesDP")), "1.3.9"), "needs bayesDP 1.3.9")
+}
+
 disc_ds <- function(ctl_r = c(8, 6, 5), ctl_E = c(150, 130, 200), hist = list(list(r = c(20, 14, 12), E = c(400, 340, 520))),
                     breaks = c(0, 3, 6, 12), trt_r = c(6, 4, 3), trt_E = c(160, 150, 240))
   surv_dataset(breaks = breaks, ctl = list(r = ctl_r, E = ctl_E), trt = list(r = trt_r, E = trt_E), hist = hist)
@@ -30,8 +36,7 @@ bdp_case <- function(seed_data, hazards, n = c(t = 80, c = 60, h = 150), breaks 
 }
 
 test_that("DISCOUNT_PRIOR survival equals bayesDP 1.3.9 bdpsurvival(method = 'fixed') draw for draw", {
-  skip_if_not_installed("bayesDP")
-  skip_if_not(identical(as.character(utils::packageVersion("bayesDP")), "1.3.9"))
+  skip_without_bayesdp139()
   est <- surv_estimand(); est$control_vague_prior <- g01; est$treatment_prior <- g01
   rules <- list(list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0))
   cases <- list(list(h = c(0.04, 0.06, 0.06), pr = list(discount_function = "identity", alpha_max = 1, weibull_shape = 3, weibull_scale = 0.135)),
@@ -51,7 +56,10 @@ test_that("DISCOUNT_PRIOR survival equals bayesDP 1.3.9 bdpsurvival(method = 'fi
     expect_identical(unname(dr$log_lc), unname(fit$posterior_control$posterior_log_hazard))
     expect_identical(unname(dr$log_lt), unname(fit$posterior_treatment$posterior_log_hazard))
     expect_identical(unname(dr$bayesdp_log_hr), unname(drop(fit$final$posterior_loghazard)))
-    if (!isTRUE(cs$pr$fix_alpha)) expect_identical(dr$cmp$p_hat, fit$posterior_control$p_hat)
+    if (!isTRUE(cs$pr$fix_alpha)) {
+      expect_identical(dr$cmp$p_hat, fit$posterior_control$p_hat)
+      expect_equal(2 * min(dr$cmp$q, 1 - dr$cmp$q), dr$cmp$p_hat, tolerance = 1e-12)   # the direction kept is bayesDP's comparison
+    }
     expect_identical(dr$alpha, fit$posterior_control$alpha_discount)
     # the run reports those draws
     expect_equal(res$borrowing$weight$value, dr$alpha, tolerance = 0)
@@ -69,6 +77,7 @@ test_that("DISCOUNT_PRIOR survival equals bayesDP 1.3.9 bdpsurvival(method = 'fi
 })
 
 test_that("DISCOUNT_PRIOR survival: closed-form control posterior, power-prior limits and the comparison block", {
+  skip_without_bayesdp139()
   ds <- disc_ds()
   r0 <- c(20, 14, 12); E0 <- c(400, 340, 520); rc <- c(8, 6, 5); Ec <- c(150, 130, 200)
   res <- run_configuration(surv_env("DISCOUNT_PRIOR", list(discount_function = "identity")), ds)
@@ -93,6 +102,7 @@ test_that("DISCOUNT_PRIOR survival: closed-form control posterior, power-prior l
 })
 
 test_that("DISCOUNT_PRIOR survival: RMST superiority with no events in either arm is decided on the hazards, not on ties", {
+  skip_without_bayesdp139()
   # one interval, no events, equal exposure, no borrowing: both arms have the same posterior, so P(RMST difference > 0) = 1/2
   ds <- surv_dataset(breaks = c(0, 12), ctl = list(r = 0, E = 100), trt = list(r = 0, E = 100), hist = list(list(r = 5, E = 50)))
   rules <- list(list(name = "rmst", quantity = "rmst_difference", direction = "greater", threshold = 0))
@@ -110,6 +120,7 @@ test_that("DISCOUNT_PRIOR survival: RMST superiority with no events in either ar
 })
 
 test_that("DISCOUNT_PRIOR survival borrows less under conflict and refuses what it cannot do", {
+  skip_without_bayesdp139()
   agree <- run_configuration(surv_env("DISCOUNT_PRIOR", list()), disc_ds(ctl_r = c(7, 5, 4)))
   conflict <- run_configuration(surv_env("DISCOUNT_PRIOR", list()), disc_ds(ctl_r = c(24, 18, 15)))
   expect_gt(agree$borrowing$weight$value, 0.5); expect_lt(conflict$borrowing$weight$value, 0.05)
