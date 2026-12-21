@@ -152,6 +152,7 @@ WEIGHT_LABELS = {
     "external_weight_fixed": "fixed weight of each external control in the outcome model",
     "pooling_indicator": "pooling indicator, one when the history was pooled",
     "ps_borrow_total": "realised total borrowing in external controls' worth of information, not a power-prior a0",
+    "eb_rmap_informative_weight": "weight of the MAP component after the vague weight was chosen from the current control data",
     "rmap_posterior_informative_weight": "posterior weight of the informative MAP component",
     "rmap_prespecified_informative_weight": "prespecified weight of the informative MAP component",
     "sam_data_dependent_weight": "SAM data-dependent weight",

@@ -53,7 +53,7 @@ if DEFAULT_PROVIDER not in PROVIDERS:
 ENDPOINT_WORDS = {"binary": "binary", "continuous": "continuous outcome", "survival": "time to event"}
 ENDPOINT_TITLES = {"binary": "Binary outcome", "continuous": "Continuous outcome", "survival": "Time to event"}
 # parameters a reader cares about first; the rest of a method's settings go under "More settings"
-MAIN_PARAMS = {"PP_FIXED": ("a0",), "NPP": ("a0_prior",), "RMAP": ("robust_weight", "tau_prior"), "SAM": ("delta",),
+MAIN_PARAMS = {"PP_FIXED": ("a0",), "NPP": ("a0_prior",), "RMAP": ("robust_weight", "tau_prior"), "EB_RMAP": ("gamma", "tau_prior"), "SAM": ("delta",),
                "COMMENSURATE": ("tau_prior",), "DISCOUNT_PRIOR": ("weibull_scale", "weibull_shape", "alpha_max"),
                "TEST_THEN_POOL": ("alpha_test",), "PSCL": ("total_borrow", "n_strata"), "PS_PP": ("total_borrow", "n_strata"), "PS_SAM": ("delta", "trim"),
                "SURV_EXNEX": ("ex_probability",), "PSKM": ("tau", "total_borrow", "test_sides", "n_strata")}
@@ -2338,7 +2338,7 @@ def server(input, output, session):
 
     def historical_mean_button(mid: str, param: str, d: dict):
         """For a value without a default that may be the pooled historical mean (robust MAP's centre, continuous)."""
-        if (mid, d["endpoint"]["type"]) != ("RMAP", "continuous"):
+        if d["endpoint"]["type"] != "continuous" or mid not in ("RMAP", "EB_RMAP"):
             return None
         return ui.tags.button("Use the mean of all historical patients", class_="btn2", type="button",
                               title="Patient-weighted: sum of n x mean over the historical studies, divided by their total n",

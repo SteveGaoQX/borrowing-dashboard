@@ -1284,7 +1284,7 @@ def test_continuous_robust_map_waits_for_the_analysts_centre():
     plan = comparison_plan(ds, reg)
     assert "RMAP" not in {c["method_id"] for c in plan["configurations"]}
     assert any(q.startswith("RMAP is available but not included") and "historical_mean" in q for q in plan["review_questions"])
-    assert S.required_methods(ds, reg) == ["RMAP"]
+    assert S.required_methods(ds, reg) == ["RMAP", "EB_RMAP"]   # EB-rMAP needs the same centre
     vals, src = S.initial_values(plan, ds)
     assert vals["RMAP"] == {"beta_prior": None} and src["RMAP"] == "required"
     assert "no default" in S.value_source_note("required", "RMAP", "continuous")
@@ -1305,7 +1305,7 @@ def test_continuous_robust_map_waits_for_the_analysts_centre():
     q = next(q for q in bad["review_questions"] if q.startswith("RMAP is available but not included"))
     assert "historical_mean (the pooled mean" not in q and "sd" in q
     # excluded on request: no question about its centre
-    assert not any("beta_prior" in q for q in comparison_plan(ds, reg, exclude=["RMAP"])["review_questions"])
+    assert not any("beta_prior" in q for q in comparison_plan(ds, reg, exclude=["RMAP", "EB_RMAP"])["review_questions"])
     odd = comparison_plan(ds, reg, overrides={"RMAP": {"beta_prior": "historical_mean"}})   # not an object: skipped, no crash
     assert any(q.startswith("RMAP is available but not included: needs an analyst choice: RMAP params") for q in odd["review_questions"])
     # the binary endpoint has a default intercept prior: nothing to wait for

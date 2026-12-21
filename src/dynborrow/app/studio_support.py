@@ -52,6 +52,11 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "disagree with the prediction, the data shift weight towards the vague component. A robust weight of "
                "0 gives the plain MAP prior, which approximately equals fitting a hierarchical model to all control "
                "arms (exactly so for the exact MAP prior; Schmidli et al. 2014)."},
+    "EB_RMAP": {"name": "Empirical Bayes robust MAP prior (EB-rMAP)", "short": "EB-rMAP",
+        "how": "The robust MAP prior, but the weight of the vague component is not fixed in advance: it is the "
+               "smallest weight that makes the current controls compatible enough with the prior (prior predictive "
+               "p-value at least γ). Current controls close to the prediction keep all of the MAP prior; the further "
+               "away they are, the more weight goes to the vague component. Bayesian."},
     "SAM": {"name": "Self-adapting mixture (SAM) prior", "short": "SAM",
         "how": "Mixes the external information with a vague prior. The weight is a smooth function of a likelihood "
                "ratio on the current controls: 'same as the external estimate' against 'off by the clinically "
@@ -101,8 +106,6 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": ""},
     "EB_PP": {"name": "Empirical Bayes power prior", "short": "EB power prior",
         "how": ""},
-    "EB_RMAP": {"name": "Empirical Bayes robust MAP prior (EB-rMAP)", "short": "EB-rMAP",
-        "how": ""},
     "BHM_EXNEX": {"name": "EXNEX prior (external studies may also be non-exchangeable)", "short": "EXNEX",
         "how": ""},
     "LEAP": {"name": "Latent exchangeability prior (LEAP)", "short": "LEAP",
@@ -134,7 +137,7 @@ def method_how(method_id: str) -> str:
 # any wait in the cluster's queue. COMMENSURATE (psborrow2, CmdStan), measured on the Mac mini on 2026-12-18 with the
 # compiled program cached: about 15 s binary (covariates, pseudo-patient rows) and 7 s continuous; the first fit of a
 # model compiles it, about 3 s more (COMMENSURATE_FIRST_COMPILE).
-TYPICAL_SECONDS = {"RMAP": 3, "PSCL": 3, "PS_PP": 10, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "PS_COMMENSURATE": 10, "SURV_EXNEX": 90}
+TYPICAL_SECONDS = {"RMAP": 3, "EB_RMAP": 8, "PSCL": 3, "PS_PP": 10, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "PS_COMMENSURATE": 10, "SURV_EXNEX": 90}
 COMMENSURATE_SECONDS = {"binary": 15, "continuous": 7}
 # SREC on the Mac mini, 2026-12-20, 300 trial + 300 external patients, one core: continuous 0.3 s per fit (Eq. (4) SE: one
 # fit; the bootstrap option: n_boot + 1 fits); survival 11.7 s per srEC_Surv fit at n_grid 10, and the default runs
@@ -509,6 +512,8 @@ def does_line(method_id: str, dataset: dict) -> str:
         "PS_PP": "Power prior on external controls where the covariates overlap.",
         "RMAP": (f"Meta-analysis of {'the external study' if n_h == 1 else f'the {n_h} external studies'}; a vague "
                  f"part takes weight when the concurrent controls disagree."),
+        "EB_RMAP": (f"Robust MAP from {'the external study itself' if n_h == 1 else f'a meta-analysis of the {n_h} external studies'}; "
+                    f"the vague weight is chosen from how well the concurrent controls fit."),
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
         "PP_FIXED": "Counts a fixed share a0 of the external data.",
         "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
@@ -584,11 +589,13 @@ def field_label(method_id: str, param: str, endpoint: str) -> str:
 HISTORICAL_MEAN = "historical_mean"
 REQUIRED_VALUES = {
     ("RMAP", "continuous"): ("beta_prior", "Centre of the prior on the mean control outcome (MAP intercept)"),
+    ("EB_RMAP", "continuous"): ("beta_prior", "Centre of the prior on the mean control outcome (MAP intercept)"),
     ("PSKM", "survival"): ("tau", "τ, the time point of the comparison"),
 }
 # what the field under a required value says before it is chosen
 REQUIRED_NOTES = {
     ("RMAP", "continuous"): "no default: use the mean of all historical patients or enter your own number; the run waits for it",
+    ("EB_RMAP", "continuous"): "no default: use the mean of all historical patients or enter your own number; the run waits for it",
     ("PSKM", "survival"): "no default: set the time point from your estimand; the run waits for it",
 }
 
@@ -602,7 +609,7 @@ def required_methods(dataset: dict, register: MethodRegister) -> list[str]:
 
 def required_override(method_id: str, param: str, value: Any) -> Any:
     """The plan parameter for a required value the page holds as a bare centre: RMAP's beta_prior {mean: value}."""
-    if method_id == "RMAP" and param == "beta_prior" and not isinstance(value, dict):
+    if method_id in ("RMAP", "EB_RMAP") and param == "beta_prior" and not isinstance(value, dict):
         return {"mean": value}
     return value
 

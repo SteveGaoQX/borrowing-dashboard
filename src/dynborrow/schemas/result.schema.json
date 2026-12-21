@@ -219,6 +219,7 @@
                 "eb_marginal_mle_delta",
                 "rmap_prespecified_informative_weight",
                 "rmap_posterior_informative_weight",
+                "eb_rmap_informative_weight",
                 "sam_data_dependent_weight",
                 "ps_borrow_total",
                 "pooling_indicator",

@@ -165,3 +165,12 @@ def test_continuous_robust_mean_is_free_and_binary_names_are_refused():
 def test_adj_reg_register_parameters_equal_engine_reads():
     # benchmark-only entry (audience benchmark, docs/design/BENCHMARK_TRACK_P.md)
     assert _engine_reads(("28_engine_adjusted_regression.R", "engine_adj_reg")) == _schema_params("ADJ_REG")
+
+
+def test_eb_rmap_register_parameters_equal_engine_reads():
+    binary = _engine_reads(("39_engine_eb_rmap.R", "engine_eb_rmap"), ("39_engine_eb_rmap.R", "eb_rmap_gamma"),
+                           ("14_engine_rmap.R", "fit_map_mixture"), ("14_engine_rmap.R", "fit_map_mixture_uncached"))
+    assert binary == _schema_params("EB_RMAP")
+    continuous = _engine_reads(("39_engine_eb_rmap.R", "engine_eb_rmap_normal"), ("39_engine_eb_rmap.R", "eb_rmap_gamma"),
+                               ("22_engines_continuous.R", "fit_map_mixture_normal"), ("22_engines_continuous.R", "fit_map_mixture_normal_uncached"))
+    assert continuous == _schema_params("EB_RMAP", "continuous")

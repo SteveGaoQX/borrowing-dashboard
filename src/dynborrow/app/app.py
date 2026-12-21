@@ -44,7 +44,7 @@ DEFAULT_REQUESTS = {
     "survival": "Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5 and the survival EXNEX method for the RMST difference at the default t*, with the control RMST and survival at t* and the log hazard ratio. 95% credible intervals.",
 }
 # Parameters that the Results page can vary on a slider: method -> {param: (min, max, step, label)}
-SENS_PARAMS = {"PP_FIXED": {"a0": (0.0, 1.0, 0.05, "discount a0")}, "RMAP": {"robust_weight": (0.0, 1.0, 0.05, "robust (vague) weight")},
+SENS_PARAMS = {"PP_FIXED": {"a0": (0.0, 1.0, 0.05, "discount a0")}, "RMAP": {"robust_weight": (0.0, 1.0, 0.05, "robust (vague) weight")}, "EB_RMAP": {"gamma": (0.5, 0.95, 0.05, "ppp cutoff gamma")},
                "SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")}, "TEST_THEN_POOL": {"alpha_test": (0.005, 0.3, 0.005, "test level alpha")},
                "DISCOUNT_PRIOR": {"alpha_max": (0.0, 1.0, 0.05, "alpha_max"), "weibull_scale": (0.05, 0.5, 0.005, "Weibull scale")},
                "PSCL": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}, "PS_PP": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}, "PS_SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")},

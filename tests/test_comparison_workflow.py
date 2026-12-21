@@ -11,7 +11,7 @@ from dynborrow.agent.adapters import AdapterResult
 from dynborrow.engine.runner import RunRecord
 
 SAVED = EXAMPLES_DIR / "runs" / "synthetic_concordant_v1"
-NOT_SAVED = ["DISCOUNT_PRIOR", "TEST_THEN_POOL", "COMMENSURATE"]   # the saved example run has no results for these
+NOT_SAVED = ["DISCOUNT_PRIOR", "TEST_THEN_POOL", "COMMENSURATE", "EB_RMAP"]   # the saved example run has no results for these
 
 
 class FakeAdapter:
