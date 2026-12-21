@@ -1226,6 +1226,11 @@ def setting_sets(method_id: str, params: dict, axes: list[dict], register: Metho
         effective = register.validate_params(method_id, {k: v for k, v in params.items() if v is not None}, endpoint)
     except Exception:
         effective = dict(params)
+    if method_id == "SAM" and dataset is not None and endpoint in ("binary", "continuous") and sam_uses_map(params, dataset):
+        # the MAP fit's engine defaults (engines/R/14_engine_rmap.R map_with_defaults): 4 components, binary tau HalfNormal(1)
+        effective.setdefault("n_components", 4)
+        if endpoint == "binary":
+            effective.setdefault("tau_prior", {"dist": "HalfNormal", "scale": 1})
     combos = [[]]
     for u in used:
         combos = [c + [(u, v)] for c in combos for v in u["values"]]
@@ -1235,7 +1240,12 @@ def setting_sets(method_id: str, params: dict, axes: list[dict], register: Metho
             current = changed.get(u["param"], params.get(u["param"]))
             changed[u["param"]] = with_field(current, u["path"], v, u["base"])
         full = dict(params, **changed)
-        if all(effective.get(k, params.get(k)) == x for k, x in changed.items()):
+        idle = [u for u, _ in combo if not setting_in_force(method_id, u["param"], full, register, endpoint, dataset)]
+        if idle:      # e.g. a MAP setting next to the pooled prior: the engine ignores it, so the run would repeat another
+            problems.append(" × ".join(f"{uu['label']} {show_axis_value(vv)}" for uu, vv in combo)
+                            + f": {setting_name(idle[0]['param'])} is not used with these settings; left out")
+            continue
+        if all(_same_value(effective.get(k, params.get(k)), x) for k, x in changed.items()):
             out["same"] += 1
             continue
         for u in used:
@@ -1260,6 +1270,13 @@ def setting_sets(method_id: str, params: dict, axes: list[dict], register: Metho
         out["problems"].append(f"{len(out['sets'])} combinations; at most {MAX_SETS} can run with one method. Use fewer values.")
         out["sets"], out["labels"] = [], []
     return out
+
+
+def _same_value(a: Any, b: Any) -> bool:
+    """Equal settings, a missing HalfNormal dist counting as HalfNormal (the only one the MAP prior takes)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return {"dist": "HalfNormal", **a} == {"dist": "HalfNormal", **b} if "scale" in a and "scale" in b else a == b
+    return a == b
 
 
 def show_axis_value(v: Any) -> str:

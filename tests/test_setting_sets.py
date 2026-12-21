@@ -97,6 +97,13 @@ def test_axis_options_follow_the_settings_in_force():
     assert tau({"delta": 0.1}, several) and not tau({"delta": 0.1, "informative_prior": "pooled_beta"}, several)
     assert not tau({"delta": 0.1, "informative_prior": "map"}, one)
     assert S.setting_in_force("SAM", "n_components", {}, R, "binary", several)
+    # the engine's MAP defaults count as the method's own settings; a MAP setting next to the pooled prior is left out
+    ax = {o["param"]: o for o in S.axis_options("SAM", {"delta": 0.1}, R, "binary", _guided("SAM"), several)}
+    nc = S.setting_sets("SAM", {"delta": 0.1}, [{"key": ax["n_components"]["key"], "raw": "4, 3"}], R, "binary", _guided("SAM"), several)
+    assert nc["same"] == 1 and nc["sets"] == [{"n_components": 3}]
+    both = S.setting_sets("SAM", {"delta": 0.1}, [{"key": ax["informative_prior"]["key"], "raw": "map, pooled_beta"},
+                                                 {"key": ax["n_components"]["key"], "raw": "2, 3"}], R, "binary", _guided("SAM"), several)
+    assert all(s.get("informative_prior") != "pooled_beta" for s in both["sets"]) and any("not used" in p for p in both["problems"])
     rmap = {o["key"]: o for o in S.axis_options("RMAP", {}, R, "binary", _guided("RMAP"))}
     assert rmap['tau_prior|["scale"]']["label"].endswith(": scale")
     assert not any(k.startswith("engine") for k in rmap)
