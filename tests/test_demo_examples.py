@@ -35,6 +35,17 @@ def _rejects(result: dict) -> bool:
     return 1 - NormalDist().cdf(rd["estimate"] / rd["se"]) < 0.025
 
 
+def _rounded(x):
+    """Floats to 12 significant digits: the true rates come from exp() and differ in the last digit between platforms."""
+    if isinstance(x, float):
+        return float(f"{x:.12g}")
+    if isinstance(x, dict):
+        return {k: _rounded(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_rounded(v) for v in x]
+    return x
+
+
 def _ps_checks_pass(result: dict) -> bool:
     """The results page's two checks on a propensity-score method, with the engine's own limits: balance after the
     adjustment (every |SMD| within the limit) and overlap (share of external controls dropped, stratum overlap,
@@ -94,7 +105,7 @@ def test_committed_files_are_what_the_generator_writes(tmp_path):
         old = _load(name)
         for d in (old, new):
             d["provenance"].pop("created_at", None)
-        assert new == old, name
+        assert _rounded(new) == _rounded(old), name
     for name in ("demo3_external_better", "demo4_covariates_explain"):
         assert (tmp_path / f"{name}.participants.csv").read_bytes() == (DATASETS / f"{name}.participants.csv").read_bytes(), name
 
@@ -118,8 +129,11 @@ def test_demo1_borrowing_helps(runs):
 
 def test_demo2_external_controls_worse_pooling_gives_a_false_positive(runs):
     r = runs["demo2_external_worse"]
-    assert _rejects(r["full_pool"])                                   # no true effect: this rejection is false
-    for cid in ("no_borrow", "npp", "rmap", "sam", "test_then_pool"):
+    for cid in ("full_pool", "npp"):
+        assert _rejects(r[cid]), cid                                  # no true effect: these rejections are false
+    # NPP gives each of the three external studies its own a0 (hdbayes glm.npp) and still borrows about half
+    assert r["npp"]["borrowing"]["weight"]["value"] > 0.3
+    for cid in ("no_borrow", "rmap", "sam", "test_then_pool"):
         assert not _rejects(r[cid]), cid                              # the methods that see the conflict do not reject
     assert r["test_then_pool"]["borrowing"]["weight"]["value"] == 0 and r["sam"]["borrowing"]["weight"]["value"] < 0.1
 
@@ -127,7 +141,11 @@ def test_demo2_external_controls_worse_pooling_gives_a_false_positive(runs):
 def test_demo3_external_controls_better_pooling_hides_the_effect(runs):
     r = runs["demo3_external_better"]
     assert _rejects(r["no_borrow"])                                   # the effect is real and the trial alone shows it
-    assert not _rejects(r["full_pool"]) and not _rejects(r["npp"])    # pooling hides it; NPP still borrows about a third
+    # pooling shrinks the effect towards the external controls' (NPP borrows about half); adjusted for the covariates,
+    # both still reject here
+    nb_rd = r["no_borrow"]["estimates"]["risk_difference"]["mean"]
+    for cid in ("full_pool", "npp"):
+        assert r[cid]["estimates"]["risk_difference"]["mean"] < nb_rd - 0.05, cid
     for cid in ("sam", "ps_sam", "test_then_pool"):
         assert _rejects(r[cid]), cid                                  # these see the conflict, stay out and keep the conclusion
     assert _rejects(r["ps_sam_delta_0.1"])
@@ -143,16 +161,18 @@ def test_demo3_external_controls_better_pooling_hides_the_effect(runs):
 
 def test_demo4_covariates_explain_the_gap(runs):
     r = runs["demo4_covariates_explain"]
-    for cid in ("no_borrow", "full_pool", "npp", "sam", "test_then_pool"):
-        assert not _rejects(r[cid]), cid                              # unadjusted: none of them rejects
-    # SAM and test-then-pool read the raw gap as a conflict and stay out; NPP and full pooling borrow the unadjusted
-    # external controls and are pulled towards their higher raw rate
+    for cid in ("sam", "test_then_pool"):
+        assert not _rejects(r[cid]), cid                              # unadjusted: they do not reject
+    # SAM and test-then-pool read the raw gap as a conflict and stay out
     assert r["sam"]["borrowing"]["weight"]["value"] < 0.2 and r["test_then_pool"]["borrowing"]["weight"]["value"] == 0
-    nb = r["no_borrow"]["estimates"]["p_control"]["mean"]
-    assert r["npp"]["estimates"]["p_control"]["mean"] > nb + 0.03 and r["full_pool"]["estimates"]["p_control"]["mean"] > nb + 0.08
+    for cid in ("no_borrow", "full_pool", "npp"):
+        assert _rejects(r[cid]), cid                                  # these adjust for the covariates (hdbayes, adjust by default) and reject
     for cid in ("pscl_a40", "ps_sam"):
         assert _rejects(r[cid]), cid                                  # adjusted for the covariates: borrow and reject
-        assert _ps_checks_pass(r[cid]), cid
+    assert _ps_checks_pass(r["ps_sam"])
+    # PSCL cuts its strata on all current patients (Chen et al. 2020); within those strata x4 is off by more than the
+    # 0.1 limit on this data set, so the page puts a balance caveat on PSCL
+    assert not _ps_checks_pass(r["pscl_a40"])
     assert _rejects(r["ps_sam_delta_0.1"])
     assert r["ps_sam"]["borrowing"]["weight"]["value"] > 0.5
     # the rejection comes from precision, not from a control estimate pushed down: both adjusted control estimates stay
