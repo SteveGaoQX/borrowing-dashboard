@@ -68,6 +68,8 @@ def test_survival_commensurate_round_trip(tmp_path):
     ds, plan = _inputs()
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS, allow_pending=True)
     result = rec.results[0]
+    if "CmdStan was not found" in (result.get("error") or ""):   # GitHub's CI has Stan through rstan but no CmdStan
+        pytest.skip(result["error"])
     assert result["status"] == "ok", result.get("error")
     assert schema_errors(result, "result") == []
     assert result["borrowing"]["weight"]["definition"] == "commensurate_tau_posterior_median"
