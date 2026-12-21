@@ -127,6 +127,30 @@ test_that("TAN_TWO_STEP refuses what it cannot run", {
   expect_error(engine_tan(ds, list(c = -1), list(t_star = 12), list(seed = 1)), "c must be a number >= 0")
 })
 
+test_that("TAN_TWO_STEP pools with weight 1 at c = 0 when step 1 has no coefficient, and refuses with c > 0", {
+  skip_if_not(tan_ready(), TAN_SKIP)
+  ds <- tan_ds(); df <- read_participant_level(ds)
+  # every external control censored before the first trial-control event: no external control is at risk at a
+  # trial-control event, so step 1's coefficient is NA, and TAN_method() would compute the weight exp(-0 * NA) = NA
+  ct <- df$source == "current" & df$arm == "control"; ex <- df$source == "historical"
+  first <- min(df$time[ct & df$event == 1])
+  df$time[ex] <- seq(0.01, 0.9 * first, length.out = sum(ex)); df$event[ex] <- 0L
+  tmp <- tempfile(fileext = ".csv"); utils::write.csv(df, tmp, row.names = FALSE)
+  ds1 <- ds; ds1$participant_level$path <- tmp
+  d <- data.frame(time = df$time, event = df$event, Z = as.integer(df$source == "current" & df$arm == "treatment"), E = as.integer(ex))
+  expect_true(is.na(stats::coef(suppressWarnings(survival::coxph(survival::Surv(time, event) ~ E, data = d[d$Z == 0, ])))[1]))
+  r <- run_configuration(tan_cfg(list(n_boot = 3, c = 0)), ds1)
+  expect_equal(r$status, "ok")
+  expect_equal(r$borrowing$weight$value, 1)
+  # the unweighted Cox fit of all records, external controls included
+  expect_equal(r$estimates$log_hr$estimate, unname(stats::coef(survival::coxph(survival::Surv(time, event) ~ Z, data = d))), tolerance = 1e-10)
+  expect_null(r$borrowing$conflict_diagnostics$log_hr_external_vs_trial_control)
+  expect_equal(r$borrowing$conflict_diagnostics$bootstrap$n_ok, 3)
+  expect_false(is.null(r$estimates$rmst_difference))
+  expect_error(engine_tan(ds1, list(c = 8.25, n_boot = 3), list(t_star = 12), list(seed = 1)),
+               "step 1 \\(external vs trial controls\\) has no log HR on these data.*weight exp\\(-c \\|b\\|\\) is undefined; c = 0 pools")
+})
+
 test_that("TAN_TWO_STEP reports a log HR that is not estimable with a warning at the top", {
   skip_if_not(tan_ready(), TAN_SKIP)
   ds <- tan_ds(); df <- read_participant_level(ds)
@@ -170,6 +194,11 @@ test_that("TAN_TWO_STEP reports a log HR that is not estimable with a warning at
   expect_null(r$estimates$log_hr$estimable)
   expect_length(r$frequentist_decisions, 1)
   expect_false(is.null(r$estimates$rmst_difference))
+  # step 1's own coxph warning (no external event) is not reported next to the pooled estimate (Codex review of PR 86)
+  d3 <- read_participant_level(ds3)
+  expect_warning(survival::coxph(survival::Surv(time, event) ~ I(source == "historical"), data = d3[!(d3$source == "current" & d3$arm == "treatment"), ]),
+                 "infinite")
+  expect_false(any(grepl("infinite|converge", unlist(r$warnings), ignore.case = TRUE)))
   # with c = 100 the step-1 coefficient near -21 makes exp(-c |b|) exactly 0, and coxph cannot fit zero weights
   expect_error(engine_tan(ds3, list(c = 100, n_boot = 3), list(t_star = 12), list(seed = 1)),
                "external weight exp\\(-c \\|b\\|\\) is 0 to machine precision \\(c = 100.*use a smaller c")
