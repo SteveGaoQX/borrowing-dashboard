@@ -97,13 +97,13 @@ def test_survival_round_trip_every_model_passes_the_result_schema(tmp_path):
     mc = {"chains": 2, "iter": 1500, "warmup": 500}
     plan["configurations"] = [{"config_id": f"pcs_{m}", "method_id": "PS_COMMENSURATE", "role": "primary",
                                "params": {"model": m, "mcmc": mc}, "label": f"PS commensurate {m}"}
-                              for m in ("weibull_ph", "exponential")]
+                              for m in ("pem", "weibull_ph", "exponential")]
     plan["execution"]["n_draws"] = 2000
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
-    for result, model in zip(rec.results, ("weibull_ph", "exponential")):
+    for result, model in zip(rec.results, ("pem", "weibull_ph", "exponential")):
         if "CmdStan was not found" in (result.get("error") or ""):
             pytest.skip(result["error"])
         assert result["status"] == "ok", result.get("error")
         assert schema_errors(result, "result") == []
         assert result["borrowing"]["conflict_diagnostics"]["model"] == model
-        assert model.split("_")[0].replace("weibull", "Weibull") in result["survival"]["log_hr"]["definition"]
+        assert {"pem": "piecewise exponential", "weibull_ph": "Weibull", "exponential": "exponential model"}[model] in result["survival"]["log_hr"]["definition"]

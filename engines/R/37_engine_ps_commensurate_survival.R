@@ -138,18 +138,16 @@ ps_commensurate_survival_fit <- function(fr, w, b, model, pr, beta, execution) {
 }
 
 # Summaries from the draws. pem and exponential hazards are constant within the dataset's intervals and go to
-# assemble_survival() as they are. The Weibull hazard is not: it goes in on a fine grid (the dataset's breaks, 1000 equal
-# steps from 0 to t*, 200 from t* to the last break and the 40 steps of the survival curves), each step's hazard set so
-# that the cumulative hazard is exact at every grid point; survival at t* and on the curves is then exact, and RMST
-# integrates the piecewise-exponential interpolation between grid points (relative error about 1e-6 or less for the
-# shapes met in practice; checked against the closed form in test-ps-commensurate-survival.R).
-PS_COMMENSURATE_WEIBULL_STEPS <- c(to_t_star = 1000L, beyond = 200L)
-ps_commensurate_weibull_grid <- function(b, ts) {
-  last <- b[length(b)]
-  sort(unique(c(seq(0, ts, length.out = PS_COMMENSURATE_WEIBULL_STEPS[["to_t_star"]] + 1L),
-                if (last > ts) seq(ts, last, length.out = PS_COMMENSURATE_WEIBULL_STEPS[["beyond"]] + 1L),
-                seq(0, last, length.out = 41), b)))
-}
+# assemble_survival() as they are. The Weibull hazard is not: survival is exact at any time (exp(-lambda t^k)), so its
+# hazards go in on the grid of the survival curves (the 40 curve steps, the breaks and t*), each step's hazard set so
+# that the cumulative hazard is exact at every grid point; survival at t* and on the curves is then exact, and RMST at
+# t* comes from its closed form (ps_commensurate_weibull_rmst), not from the grid.
+ps_commensurate_weibull_grid <- function(b, ts) sort(unique(c(seq(0, b[length(b)], length.out = 41), b, ts)))
+
+# Weibull RMST(t) = int_0^t exp(-lambda u^k) du = lambda^(-1/k) / k * Gamma(1/k) * P(1/k, lambda t^k), P the regularised
+# lower incomplete gamma; on the log scale so that a small lambda t^k (RMST close to t) does not underflow.
+ps_commensurate_weibull_rmst <- function(lambda, k, t)
+  exp(lgamma(1 / k) + stats::pgamma(lambda * t^k, shape = 1 / k, log.p = TRUE) - log(k) - log(lambda) / k)
 
 # The log-HR definition shown with each model's result (assemble_survival's default describes a piecewise-exponential
 # working model added to a method; here the log HR is the fitted model's own treatment coefficient).
@@ -172,7 +170,11 @@ ps_commensurate_survival_summary <- function(f, dataset, estimand, execution, ru
     })
   Lt <- Lc * exp(f$beta)
   loghr <- if (wants_log_hr(estimand, rules)) list(draws = f$beta, basis = "mcmc") else NULL
-  out <- assemble_survival(Lc, ds, estimand, execution, rules, log_hr = loghr, basis = "mcmc", chains = f$chains, treatment_hazards = Lt)
+  rm <- if (identical(f$model, "weibull_ph")) {
+    lam <- exp(f$current_log_hazard[, 1])
+    list(control = ps_commensurate_weibull_rmst(lam, f$shape, ts), treatment = ps_commensurate_weibull_rmst(lam * exp(f$beta), f$shape, ts))
+  }
+  out <- assemble_survival(Lc, ds, estimand, execution, rules, log_hr = loghr, basis = "mcmc", chains = f$chains, treatment_hazards = Lt, rmst = rm)
   out$survival$time_breaks <- b
   out$survival$log_hr$definition <- PS_COMMENSURATE_SURV_LOG_HR[[f$model]]
   mcse <- function(v) { e <- survival_ess(v, f$chains); if (is.finite(e)) stats::sd(v) / sqrt(e) else NA_real_ }
@@ -188,8 +190,7 @@ ps_commensurate_survival_summary <- function(f, dataset, estimand, execution, ru
                                   external_log_hazard_mean = unname(colMeans(f$external_log_hazard)),
                                   weibull_shape_mean = if (!is.null(f$shape)) mean(f$shape),
                                   summary_grid = if (identical(f$model, "weibull_ph"))
-                                    sprintf("Weibull hazards summarised on a grid (%d steps to t*, %d beyond, plus the time breaks): survival exact at the grid points, RMST integrated between them",
-                                            PS_COMMENSURATE_WEIBULL_STEPS[["to_t_star"]], PS_COMMENSURATE_WEIBULL_STEPS[["beyond"]]),
+                                    "Weibull: survival at t* and on the curves exact (cumulative hazard at each point), RMST at t* from its closed form (incomplete gamma)",
                                   posterior_mcse = list(log_hr = mcse(f$beta), tau = mcse(f$tau))),
                              f$diag),
     prior_description = sprintf("psborrow2 %s; current control log hazard N(external log hazard, 1/tau), tau ~ Gamma(%g, %g); external log hazard N(%g, %g^2); treatment PH log HR N(%g, %g^2); no covariates in the outcome model",
