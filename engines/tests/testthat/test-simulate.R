@@ -202,7 +202,8 @@ test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cach
   expect_false(identical(sim_map_priors_file(f2), o_pre$map_priors))
   expect_true(all(vapply(o_pre$results, `[[`, 0, "failed") == 0))
   # a history the frozen cache does not hold: every RMAP replicate fails with a clear message, nothing is refitted
-  other <- sim_cont_spec(list(rm1), reps = 3, hist = list(list(study_id = "H1", n = 50, mean = 50, sd = 10)))
+  # (two studies: with one, RMAP 1.7 uses the study directly and fits no MAP prior, so no cache is looked up)
+  other <- sim_cont_spec(list(rm1), reps = 3, hist = list(list(study_id = "H1", n = 50, mean = 50, sd = 10), list(study_id = "H2", n = 60, mean = 51, sd = 10)))
   o_miss <- simulate_oc(other, map_cache = f, verbose = FALSE)
   expect_equal(o_miss$results[[1]]$failed, 3)
   expect_match(o_miss$results[[1]]$first_error, "not in the prefit MAP cache")
