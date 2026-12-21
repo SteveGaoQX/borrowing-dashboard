@@ -25,6 +25,13 @@ test_that("binary T is the scaled Pearson chi-square and the threshold is the ex
   t4 <- elastic_binary_table(41382, 86286, 147)                                             # distinct, 13th digit apart
   expect_false(t4$group[60 + 1] == t4$group[81 + 1])
   expect_equal(which(decide(41382, 86286, 147, 0.91)) - 1, 61:81)
+  t5 <- elastic_binary_table(414, 115506, 834)                                              # 0 and 6 of 834 tie exactly (2484)
+  expect_identical(t5$group[0 + 1], t5$group[6 + 1])
+  d5 <- decide(414, 115506, 834, 0.91); expect_identical(d5[0 + 1], d5[6 + 1])
+  expect_identical(elastic_bigmul(elastic_limbs(2^52 + 1), elastic_limbs(2^52 + 3)),
+                   elastic_bigmul(elastic_limbs(2^52 + 3), elastic_limbs(2^52 + 1)))
+  expect_equal(elastic_bigcmp(elastic_bigmul(elastic_limbs(2^52 + 1), elastic_limbs(2^52 + 3)),
+                              elastic_bigmul(elastic_limbs(2^52 + 2), elastic_limbs(2^52 + 2))), -1)   # (m-1)(m+1) < m^2
   # the threshold group: cumulative probability reaches q0 there and not before
   for (cs in list(list(x = 60, n = 200, nc = 30, q0 = 0.91), list(x = 12, n = 40, nc = 60, q0 = 0.95), list(x = 5, n = 50, nc = 25, q0 = 0.8))) {
     tab <- elastic_binary_table(cs$x, cs$n, cs$nc); thr <- elastic_threshold_binary(cs$x, cs$n, cs$nc, cs$q0, tab)
