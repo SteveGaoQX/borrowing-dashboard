@@ -179,10 +179,7 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             only_when = re.search(r"used only when (\w+) = (\w+)", guide[key])
             if only_when and key not in params and key not in asked and str(effective.get(only_when.group(1))) != only_when.group(2):
                 continue                   # not in force here; a parameter the plan sets or asks for is always listed
-            if key in unused:            # whatever the plan or the register says, the engine does not use it here
-                value = (f"{show_value(params[key])}, " if key in params else "") + "not used: one historical study"
-                source = "set in the plan" if key in params else "engine default"
-            elif key in params:
+            if key in params:
                 value, source = (time_point_text(params[key]) if key in TIME_POINTS else show_value(params[key])) + set_notes.get(key, ""), "set in the plan"
             elif key in asked or (config is None and key in required):
                 value, source = "—", "needs your value"
@@ -191,6 +188,9 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             else:
                 derived = UNSET_DEFAULTS.get((method_id, endpoint)) if key == "delta" else derived_values.get(key)
                 value, source = (derived or "not set"), "engine default"
+            if key in unused:             # whatever the plan or the register says, the engine does not use it here
+                note = "not used: one historical study"
+                value = note if value == "not set" else (f"{value}; {note}" if source == "needs your value" else f"{value}, {note}")
             rows.append({"param": key, "value": value, "source": source, "allowed": allowed_text(prop),
                          "default": "required, no default" if key in required else (show_value(prop["default"]) if "default" in prop else "engine default"),
                          "effect": guide[key], "grid": list(grids.get(((config or {}).get("config_id"), key), [])),
