@@ -24,21 +24,25 @@ pskm_num <- function(x) {
   format(x, digits = 17)
 }
 
-pskm_frame <- function(dataset) {
+pskm_frame <- function(dataset) survival_records_frame(dataset)
+
+# The same frame for any method that fits a model to the survival records with covariates (also the power priors' hdbayes
+# route, 35_engine_power_prior_survival.R): `who` names the method in the messages, `use` says what the covariates are for.
+survival_records_frame <- function(dataset, who = "PSKM", use = "the propensity score", need_n = TRUE) {
   pl <- dataset$participant_level
-  if (is.null(pl)) stop("PSKM needs participant-level records (dataset.participant_level)", call. = FALSE)
+  if (is.null(pl)) stop(sprintf("%s needs participant-level records (dataset.participant_level)", who), call. = FALSE)
   cols <- pl$columns
   labels <- unlist(cols$covariates)
-  if (!length(labels)) stop("PSKM needs at least one covariate in the participant-level records (participant_level.columns.covariates): the propensity score is fitted on them", call. = FALSE)
+  if (!length(labels)) stop(sprintf("%s needs at least one covariate in the participant-level records (participant_level.columns.covariates): %s is fitted on them", who, use), call. = FALSE)
   hist <- dataset$historical %||% list()
-  if (!length(hist)) stop("PSKM needs external (historical) controls", call. = FALSE)
+  if (!length(hist)) stop(sprintf("%s needs external (historical) controls", who), call. = FALSE)
   agg <- vapply(hist, function(h) !identical(h$format, "participant_level"), logical(1))
-  if (any(agg)) stop(sprintf("PSKM needs every external study as participant-level records with covariates; study %s has interval summaries only",
-                             paste(vapply(hist[agg], function(h) as.character(h$study_id), ""), collapse = ", ")), call. = FALSE)
+  if (any(agg)) stop(sprintf("%s needs every external study as participant-level records with covariates; study %s has interval summaries only",
+                             who, paste(vapply(hist[agg], function(h) as.character(h$study_id), ""), collapse = ", ")), call. = FALSE)
   mapped <- unlist(cols[intersect(c("id", "source", "arm", "study", "time", "event"), names(cols))])
   clash <- intersect(labels, mapped)
-  if (length(clash)) stop(sprintf("PSKM: covariate %s is also a record column (time, event, arm, source, study or id); the propensity score must not be fitted on the outcome or the design columns",
-                                  paste(clash, collapse = ", ")), call. = FALSE)
+  if (length(clash)) stop(sprintf("%s: covariate %s is also a record column (time, event, arm, source, study or id); %s must not be fitted on the outcome or the design columns",
+                                  who, paste(clash, collapse = ", "), use), call. = FALSE)
   df <- read_participant_level(dataset)
   need <- c(cols$source, cols$arm, cols$time, cols$event, labels)
   miss <- setdiff(need, names(df))
@@ -60,10 +64,13 @@ pskm_frame <- function(dataset) {
   chk <- function(mask, n, label) if (sum(mask) != n) stop(sprintf("participant_level: %s has %d records but the aggregate view says n = %d", label, sum(mask), n), call. = FALSE)
   chk(src == "current" & arm == "treatment", as.numeric(dataset$current$treatment$n), "current treatment")
   chk(src == "current" & arm == "control", as.numeric(dataset$current$control$n), "current control")
+  # an external study's n is optional on a survival endpoint: PSKM needs it (need_n); the power priors check the records
+  # against the events and exposure per interval instead, so without n the record count of the external studies is
+  # not checked
   no_n <- vapply(hist, function(h) is.null(h$n) || !is.finite(as.numeric(h$n)), TRUE)
-  if (any(no_n)) stop(sprintf("participant_level: external study %s has no n (number of patients); PSKM needs it",
-                              paste(vapply(hist[no_n], function(h) as.character(h$study_id), ""), collapse = ", ")), call. = FALSE)
-  chk(src == "historical", sum(vapply(hist, function(h) as.numeric(h$n), 0)), "historical (all studies)")
+  if (any(no_n) && need_n) stop(sprintf("participant_level: external study %s has no n (number of patients); %s needs it",
+                                        paste(vapply(hist[no_n], function(h) as.character(h$study_id), ""), collapse = ", "), who), call. = FALSE)
+  if (!any(no_n)) chk(src == "historical", sum(vapply(hist, function(h) as.numeric(h$n), 0)), "historical (all studies)")
   out <- data.frame(grp = as.integer(src == "current"), arm = arm, time = tm, event = as.integer(ev))
   covs <- paste0("cov_", seq_along(labels))
   for (i in seq_along(labels)) out[[covs[i]]] <- as.numeric(df[[labels[i]]])

@@ -139,6 +139,16 @@ class Method:
     def ess_definition(self) -> str:
         return self.raw.get("ess_definition", "")
 
+    def participant_level(self, endpoint: str | None = None) -> bool | str:
+        """data_requirements.participant_level on this endpoint: True (needs participant-level covariates), False (summary
+        data only) or 'optional' (fits the covariates of participant-level records when the data have them and `adjust`
+        is not false). It may be given per endpoint ({binary: false, survival: optional}; PP_FIXED and NPP since 2.0, whose
+        survival engine fits covariates); an endpoint it does not list, or None, gives False."""
+        req = self.data_requirements.get("participant_level", False)
+        if isinstance(req, dict):
+            return req.get(endpoint, False) if endpoint else False
+        return req
+
     def site_for(self, engine_name: str | None) -> str:
         """Execution site of an engine ('local' default, or 'rockfish' for CmdStan-dependent engines; local_if_stan /
         local_if_jags = local where DYNBORROW_LOCAL_STAN / DYNBORROW_LOCAL_JAGS is 1, otherwise Rockfish)."""
@@ -248,7 +258,7 @@ class MethodRegister:
             need = _min_required(m.data_requirements.get("historical_studies"))
             if n_hist < need:
                 reasons.append(f"needs >= {need} historical stud{'y' if need == 1 else 'ies'}, dataset has {n_hist}")
-            if m.data_requirements.get("participant_level") is True and not has_pl:
+            if m.participant_level(endpoint) is True and not has_pl:
                 reasons.append("needs participant-level covariates; dataset has aggregate counts only")
             if m.method_id == "PSKM" and endpoint == "survival":
                 from ..survival import pskm_data_issues

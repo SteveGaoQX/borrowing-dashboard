@@ -26,7 +26,7 @@ from ..schemas import SchemaError, check_dataset, participant_level_path
 from ..screening import prior_ess_note
 from ..survival import read_records
 from .theme import CSS, FONTS, METHOD_COLORS, callout, empty, kpi, make_theme, page_head, pill, role_pill, status_pill, stepper, table, timeline
-from .views import (QUANTITY_LABELS, comparison_display, dataset_tables, fmt_estimate, forest_fig, km_fig, means_fig, oc_metric_fig,
+from .views import (QUANTITY_LABELS, comparison_display, log_hr_note, dataset_tables, fmt_estimate, forest_fig, km_fig, means_fig, oc_metric_fig,
                     plan_tables, ps_hist_fig, quantity_keys, rates_fig, reproduce_r_script, results_display, results_table, screening_tables,
                     sens_fig, smd_fig, survival_curves_fig, weights_fig, plotly_html)
 
@@ -948,9 +948,9 @@ def server(input, output, session):
         ok = [r for r in res if r.get("status") == "ok" and r.get("survival")]
         if not ok:
             return None
-        sv = ok[0]["survival"]; lh = sv.get("log_hr") or {}
-        note = (f"t* = {sv['t_star']:.4g} {sv.get('time_unit', '')} ({sv['t_star_source']}). "
-                + (f"log HR: {lh.get('label')} — {lh.get('definition')}" if lh.get("computed") else "log HR not requested in this plan."))
+        sv = ok[0]["survival"]
+        # each result's own log HR label (marginal, or conditional on the covariates it fitted); mixed ones are said to differ
+        note = f"t* = {sv['t_star']:.4g} {sv.get('time_unit', '')} ({sv['t_star_source']}). " + (log_hr_note(ok) or "log HR not requested in this plan.")
         return _card("Posterior survival curves (control by method; treatment arm shared, except the proportional-hazards methods' own)", ui.p(note, class_="meta"), ui.output_ui("surv_plot"))
 
     @render.ui

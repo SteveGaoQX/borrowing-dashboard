@@ -26,7 +26,7 @@ def point_label(results: list[dict]) -> str:
 QUANTITY_LABELS = {"p_control": "control response rate", "risk_difference": "risk difference (treatment − control)",
                    "mean_control": "control mean", "mean_difference": "mean difference (treatment − control)",
                    "rmst_control": "control RMST at t*", "rmst_difference": "RMST difference at t* (treatment − control)",
-                   "survival_control": "control survival at t*", "log_hr": "log hazard ratio (marginal, PH working model)"}
+                   "survival_control": "control survival at t*", "log_hr": "log hazard ratio (PH model; marginal or conditional, per result)"}
 EFFECT_QUANTITIES = ("risk_difference", "mean_difference", "rmst_difference", "log_hr")
 
 
@@ -285,9 +285,32 @@ def means_fig(ds: dict) -> go.Figure:
     return _style(fig, 60 * len(pts) + 90)
 
 
+def log_hr_kind(r: dict) -> str | None:
+    """'marginal' or 'conditional' (on the covariates the result fitted): each result's own label for its log HR."""
+    return ((r.get("survival") or {}).get("log_hr") or {}).get("label")
+
+
+def log_hr_note(results: list[dict]) -> str | None:
+    """What the log HRs of these results estimate, from each result's own label and definition; when the results
+    estimate different quantities (marginal and conditional), says so and which result is which."""
+    ok = [r for r in results if r.get("status") == "ok" and ((r.get("survival") or {}).get("log_hr") or {}).get("computed")]
+    if not ok:
+        return None
+    kinds: dict[str, list[dict]] = {}
+    for r in ok:
+        kinds.setdefault(log_hr_kind(r) or "marginal", []).append(r)
+    if len(kinds) == 1:
+        (k, rs), = kinds.items()
+        defs = list(dict.fromkeys(r["survival"]["log_hr"].get("definition") for r in rs if r["survival"]["log_hr"].get("definition")))
+        return f"log HR: {k} — " + " / ".join(defs) if defs else f"log HR: {k}"
+    parts = [f"{k}: {', '.join(r['config_id'] for r in rs)}" for k, rs in sorted(kinds.items())]
+    return ("log HR: these results estimate different quantities and are not directly comparable — " + "; ".join(parts)
+            + ". A conditional log HR is the treatment effect given the covariates a method fitted; a marginal one is not adjusted for them.")
+
+
 def forest_fig(results: list[dict], quantity: str, truth: float | None = None) -> go.Figure:
     ok = [r for r in results if r["status"] == "ok" and quantity in r["estimates"]][::-1]
-    labels = [f"{r['config_id']}  ·  {r['method_id']}" for r in ok]
+    labels = [f"{r['config_id']}  ·  {r['method_id']}" + (f"  ·  {log_hr_kind(r) or 'marginal'}" if quantity == "log_hr" else "") for r in ok]
     means = [point(r["estimates"][quantity]) for r in ok]
     lo = [r["estimates"][quantity]["interval"]["lower"] for r in ok]; hi = [r["estimates"][quantity]["interval"]["upper"] for r in ok]
     itypes = [r["estimates"][quantity]["interval"]["type"].replace("_", " ") for r in ok]
@@ -303,6 +326,9 @@ def forest_fig(results: list[dict], quantity: str, truth: float | None = None) -
     if truth is not None:
         fig.add_vline(x=truth, line=dict(color="#B42318", dash="dash", width=1), annotation_text="truth (synthetic)", annotation_position="top", annotation_font=dict(size=10, color="#B42318"))
     xt = QUANTITY_LABELS.get(quantity, quantity.replace("_", " "))
+    if quantity == "log_hr":
+        kinds = sorted({log_hr_kind(r) or "marginal" for r in ok})
+        xt = f"log hazard ratio ({kinds[0]})" if len(kinds) == 1 else "log hazard ratio (marginal and conditional: different quantities)"
     fig.update_xaxes(title=f"{xt} — {point_label(ok)}; {', '.join(sorted(set(itypes)))} interval")
     return _style(fig, 46 * max(len(ok), 2) + 110)
 
@@ -563,18 +589,24 @@ def km_fig(ds: dict, records: pd.DataFrame | None) -> go.Figure:
 
 
 # survival methods whose treatment arm is part of their proportional-hazards model (treatment hazard = control hazard x
-# exp(log_hr)), so its curve depends on the method; the others share the conjugate treatment arm
+# exp(log_hr)), so its curve depends on the method; the others share the conjugate treatment arm. PP_FIXED and NPP
+# are PH models only with their hdbayes engine (2.0); their reference engines (analytic, quadrature) share the
+# conjugate treatment arm.
 PH_TREATMENT_METHODS = {"SURV_EXNEX", "COMMENSURATE_SURV"}
 # survival methods with their own treatment model that is not the shared piecewise one: SAM 1.4's one constant hazard
 OWN_TREATMENT_MODELS = {"SAM": "exponential"}
+PH_TREATMENT_ENGINES = {"PP_FIXED": {"hdbayes"}, "NPP": {"hdbayes"}}
 
 
 def ph_treatment(r: dict) -> bool:
-    """Whether this result's treatment curve comes from its own PH model. SURV_EXNEX 1.x results (before 2.0) had the
-    shared conjugate treatment arm; 2.0 records its model in conflict_diagnostics."""
+    """Whether this result's treatment curve comes from its own PH model, decided by the result itself: SURV_EXNEX 1.x
+    results (before 2.0) had the shared conjugate treatment arm, 2.0 records its model in conflict_diagnostics;
+    PP_FIXED and NPP by the engine that ran (hdbayes)."""
     if r["method_id"] == "SURV_EXNEX":
         model = ((r.get("borrowing") or {}).get("conflict_diagnostics") or {}).get("model") or ""
         return model.startswith("proportional hazards")
+    if r["method_id"] in PH_TREATMENT_ENGINES:
+        return ((r.get("engine") or {}).get("name") or "") in PH_TREATMENT_ENGINES[r["method_id"]]
     return r["method_id"] in PH_TREATMENT_METHODS
 
 

@@ -21,7 +21,7 @@ from ..schemas import ENDPOINT_QUANTITIES
 from .tools import ToolCall, ToolSpec, round_outcome
 
 EXPLAIN_PROMPT_PATH = Path(__file__).parent / "prompts" / "explanation_system.md"
-EXPLAIN_PROMPT_VERSION = "explanation-v0.3"
+EXPLAIN_PROMPT_VERSION = "explanation-v0.4"  # 0.4: each configuration's own log HR label (marginal / conditional), mixed runs said to differ
 _NUM = re.compile(r"(?<![\w.])([-−+]?\d+(?:\.\d+)?(?:[eE][-−+]?\d+)?)(\s?%)?")
 _REF = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 _SENTENCE_END = re.compile(r"(?<=[.!?。！？])\s+|\n+")

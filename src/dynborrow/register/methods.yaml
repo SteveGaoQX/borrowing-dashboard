@@ -13,6 +13,7 @@ changelog:
   - "2026-12-20: SURV_EXNEX 2.0 -> 2.1: eta's default prior is the paper's analysis prior N(log(pooled historical events / exposure), 1) (RN2020 Sec. 3.1 (ii); was N(0, 10^2)), used for the MAP prior derivation and the analysis; the stratified current-only reference keeps eta ~ N(0, 10^2) (Sec. 3.1 (iii)) whatever the analysis hyperpriors. hyperpriors.initial_mean takes a number or historical_pooled. A saved 2.0 analysis is refused"
   - "2026-12-20: PS_COMMENSURATE 0.0 -> 1.0 (ready, binary; Steve, 2026-12-20: one method with both weighting and matching, weighting by default; defaults as the paper; matching as the authors' code; wrap psborrow2): step 1 PS weights (sum = number of external controls, Kish as an option) or optimal 1:1 matching of all current patients, step 2 psborrow2's commensurate prior with likelihood weights, tau ~ Gamma(1, 1). The separate entry PS_COMMENSURATE_MATCHED is removed (now route = matching)"
   - "2026-12-20: RMAP 1.6 -> 1.7 (Steve, 2026-12-20: with one historical study, no MAP): with a single historical study the between-study SD rests on its prior alone and the MAP prior is very wide (binary, tau ~ HalfNormal(1), 100 patients at 30%: MAP ESS 8.9 against 102 for the study itself), so the study is used directly as the informative component, Beta(1 + x_h, 1 + n_h - x_h) (binary) or N(mean_h, sd_h^2 / n_h) (continuous), and robustified as before (the Mix50 construction). Results say this is not a MAP prior. Two or more studies: unchanged"
+  - "2026-12-20: PP_FIXED 1.2 -> 2.0 and NPP 1.3 -> 2.0 on a survival endpoint (Steve, 2026-12-20, method cards items 21 and 22): the default survival engine is hdbayes 0.2.0 (pwe.pp / pwe.npp with pwe.npp.lognc), the proportional-hazards model of Psioda, Soukup & Ibrahim (2018): baseline hazards shared by current and external controls (half-normal(0, 10) initial prior), the log HR as the treatment coefficient, RMST, survival at t* and the log HR from one fit, one a0 for all external studies, covariates from the participant-level records. NPP now gives the log HR; its log C(a0) grid is refined where the a0 posterior sits. PP_FIXED and NPP fit covariates on survival only (participant_level per endpoint: survival optional), with engine hdbayes and every external study as participant-level records, and their log HR is conditional when they do. The previous engines stay as references (PP_FIXED engine analytic, NPP engine quadrature); a saved 1.x survival analysis is refused. Binary and continuous unchanged"
   - "2026-12-20: COMMENSURATE_SURV 0.1 -> 1.0 (Steve, 2026-12-20: wrap psborrow2, tau prior Gamma(0.001, 0.001)): the engine is psborrow2's piecewise exponential model (outcome_surv_pem + borrowing_hierarchical_commensurate, CmdStan), pinned to psborrow2 0.0.5.1 with its three defects on this route worked around; the model is unchanged (one tau shared by every interval, no smoothing between intervals, treatment in the same proportional-hazards model). Defaults: tau ~ Gamma(0.001, 0.001) (was Gamma(2, 2)), historical log hazards N(0, 10^2) (was N(log 0.1, 2^2)). tau_fixed and the rstan engine are gone (the prototype stays a test reference); one interval, or interval summaries no set of patients can have, are refused. Status stays validation_pending"
   - "2026-12-20: new entry PSKM 1.0 (ready, survival only; Steve, 2026-12-19/20): PS-stratified Kaplan-Meier borrowing (Chen et al. 2024) with strata on all current participants, A prefilled at min(0.8 n_C, n_E), tau required with no default, survival difference + RMST difference + stratified log-rank all computed (RMST difference reported first), simple jackknife SE, one-sided 0.025 by default or two-sided 0.05, 5 strata (docs/design/PSKM.md)"
   - "2026-12-20: SREC 1.0 (srEC, review row B10; Steve, 2026-12-20): continuous and survival, no binary. Continuous SE from the paper's Eq. (4) by default, bootstrap as an option; survival SE by the paper's bootstrap (n_boot 50)"
@@ -117,26 +118,38 @@ methods:
     name: Power prior with fixed discount a0
     family: power_prior
     review_row: A1
-    version: "1.2"
+    version: "2.0"
     status: ready
     endpoints: [binary, continuous, survival]
     references:
       - Ibrahim & Chen (2000) Power prior distributions for regression models. Statistical Science 15:46-60.
       - Ibrahim, Chen, Gwon, Chen (2015) The power prior: theory and applications. Statistics in Medicine 34:3724-3749.
+      - Psioda, Soukup, Ibrahim (2018) A practical Bayesian adaptive design incorporating data from historical controls. Statistics in Medicine 37:4054-4070 (the survival model).
+      - hdbayes 0.2.0 (Alt et al., CRAN) pwe.pp, the survival engine of this entry.
     model: >
       pi(p_c | D_h, a0) proportional to L(p_c | D_h)^a0 * Beta(a, b). For binomial data with a common a0 across historical
       studies this is Beta(a + a0 * sum(x_h), b + a0 * sum(n_h - x_h)); the current control data are then added.
       Continuous (arm sd known): N(m0, s0^2) prior times each historical normal likelihood raised to a0 is normal with
       precision 1/s0^2 + sum(a0_h n_h / sd_h^2) and the precision-weighted mean; the current control mean is then added.
-      Survival (piecewise-exponential): in every interval k the Poisson likelihood of a historical study's events r_hk with
-      exposure E_hk raised to a0 gives the control hazard prior Gamma(a + sum_h a0_h r_hk, b + sum_h a0_h E_hk) with
-      Gamma(a, b) = control_vague_prior; the current control's events and exposure are then added.
+      Survival (hdbayes pwe.pp, the model of Psioda, Soukup & Ibrahim 2018): proportional hazards on the dataset's time breaks,
+      hazard = lambda_k x exp(log_hr x treatment + covariates x gamma) in interval k; the baseline hazards lambda_k are shared by
+      the current and the external controls, with hdbayes' half-normal(0, 10) initial prior (baseline_prior); log_hr has the
+      plan's log_hr_prior and is not borrowed; covariate slopes N(0, 10^2), shared. Every external patient's log likelihood is
+      multiplied by one a0 (hdbayes stacks the external studies). RMST, survival at t* and the log HR of both arms come from
+      this one CmdStan fit. Covariates come from the participant-level records when every external study has them and adjust
+      is true; then the log HR is conditional on them and RMST and survival are averaged over the current-trial participants.
+      Otherwise each arm and external study is given as whole pseudo-patients with exactly its events and exposure per
+      interval, which gives the model the same likelihood as the patients themselves (summaries no set of whole patients can
+      have are refused). The plan's Gamma priors are not used. At a0 = 0 / 1 this is not the model of NO_BORROW / FULL_POOL,
+      which give each arm its own hazard in every interval (no proportional hazards) with Gamma priors.
     weight_definition: a0_fixed (analyst-specified discount in [0, 1]; the same a0 applies to every historical study unless a vector is given)
     ess_definition: beta_a_plus_b (prior ESS = a + b + a0 * sum(n_h)); continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd); survival gamma_shape_events (sum over intervals of a + a0 * sum_h r_hk, in events)
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       a0: "Weight of the historical likelihood, fixed in advance: 0 = no borrowing, 1 = full pooling; the historical controls count as a0 times their information. A larger a0 borrows more, whatever the data show."
-      engine: "Which implementation computes the posterior: analytic (closed form, the default) or, on a binary endpoint, the BayesPPD package as a cross-check. The model is the same."
-    data_requirements: {historical_studies: ">=1", participant_level: false}
+      engine: "Which implementation computes the posterior: analytic (closed form, the default) or, on a binary endpoint, the BayesPPD package as a cross-check. The model is the same. Survival: hdbayes (the default, proportional hazards, one a0 for all external studies) or analytic (the previous engine, kept as a reference: each arm its own hazard per interval, Gamma priors)."
+      baseline_prior: "Survival only: the half-normal prior on every interval's baseline hazard (hdbayes' default sd 10, in events per time unit). A smaller sd pulls the hazards toward 0; with any realistic hazard the default is nearly flat."
+      adjust: "Survival only: use the covariates of the participant-level records (true, the default) when every external study has them; false fits without covariates."
+    data_requirements: {historical_studies: ">=1", participant_level: {binary: false, continuous: false, survival: optional}}
     params_schema:
       type: object
       additionalProperties: false
@@ -166,14 +179,34 @@ methods:
         required: [a0]
         properties:
           a0:
-            description: fixed discount of every historical study's interval likelihoods; scalar or one value per historical study
+            description: "fixed discount of every external patient's log likelihood; one value (hdbayes stacks the external studies; one value per historical study only with engine analytic)"
             oneOf:
               - {type: number, minimum: 0, maximum: 1}
               - {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 1}
-          engine: {enum: [analytic], default: analytic, description: "conjugate Gamma hazards (engine_pp_fixed_survival)"}
+          engine: {enum: [hdbayes, analytic], default: hdbayes, description: "hdbayes: pwe.pp, proportional hazards (35_engine_power_prior_survival.R); analytic: the previous engine (independent Gamma hazards per arm, engine_pp_fixed_survival), kept as a reference"}
+          baseline_prior:
+            type: object
+            additionalProperties: false
+            required: [dist, sd]
+            properties:
+              dist: {const: half_normal}
+              sd: {type: number, exclusiveMinimum: 0}
+            description: "hdbayes engine: half-normal(0, sd) prior on every interval's baseline hazard; absent = hdbayes' default sd 10"
+          adjust: {type: boolean, default: true, description: "hdbayes engine: covariates from the participant-level records when every external study has them"}
+          mcmc:
+            type: object
+            additionalProperties: false
+            description: "hdbayes engine: chains (4), warmup (1000), iter (warmup + n_draws / chains), adapt_delta (0.8), max_treedepth (10)"
+            properties:
+              chains: {type: integer, minimum: 2}
+              iter: {type: integer, minimum: 2}
+              warmup: {type: integer, minimum: 0}
+              adapt_delta: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1}
+              max_treedepth: {type: integer, minimum: 1}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form; reference; continuous: engine_pp_fixed_normal; survival: engine_pp_fixed_survival"}
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form; reference; continuous: engine_pp_fixed_normal; survival: engine_pp_fixed_survival (the previous survival engine, kept as a reference and used by EB_PP)"}
       - {name: BayesPPD, package: BayesPPD, function: two.grp.fixed.a0, note: "package engine; cross-check only; binary"}
+      - {name: hdbayes, package: hdbayes, function: "pwe.pp (get.pwe.stan.data.pp + its Stan program pwe_pp)", site: local_if_stan, note: "survival only, the default there: hdbayes 0.2.0 pinned, CmdStan; the program is compiled into DYNBORROW_CMDSTAN_CACHE and reused"}
     assumptions:
       - the discount is chosen before seeing the current data (not data-adaptive)
       - historical studies are exchangeable with each other up to the discount
@@ -181,20 +214,22 @@ methods:
       - closed form vs scipy (python) and vs BayesPPD two.grp.fixed.a0 (R) — see engines/tests
       - a0 = 0 reproduces NO_BORROW; a0 = 1 reproduces FULL_POOL
       - "continuous: closed-form normal power prior and posterior, per-study a0, a0 = 0 / 1 equal NO_BORROW / FULL_POOL, prior ESS = sigma_ref^2 / prior variance (test-continuous.R, 2026-10-26)"
-      - "survival: Gamma power prior and posterior of every interval hazard in closed form (common and per-study a0), a0 = 0 / 1 equal NO_BORROW / FULL_POOL, exact posterior means of survival and RMST at t* within Monte Carlo error, prior ENE = sum of the Gamma shapes, log HR quadrature equals integrate() of the same one-dimensional posterior and approaches the Poisson-regression estimate with flat priors (test-survival.R, 2026-10-27)"
-    support_boundaries: [no covariates, binary or continuous (arm sd known) or survival (piecewise-exponential on the dataset's time breaks), no treatment-arm borrowing]
+      - "survival, analytic (the previous engine, now a reference): Gamma power prior and posterior of every interval hazard in closed form (common and per-study a0), a0 = 0 / 1 equal NO_BORROW / FULL_POOL, exact posterior means of survival and RMST at t* within Monte Carlo error, prior ENE = sum of the Gamma shapes, log HR quadrature equals integrate() of the same one-dimensional posterior and approaches the Poisson-regression estimate with flat priors (test-survival.R, 2026-10-27)"
+      - "survival, hdbayes (2026-12-20, test-survival-power-prior-hdbayes.R): the pseudo-patients carry exactly each group's events and exposure per interval, and hdbayes' own log likelihood of them equals the interval Poisson form; with the priors made equal (baseline half-normal sd 1e4, control Gamma(1, 1e-8)) the log HR posterior mean and sd equal the previous engine's exact PH quadrature within MCSE; a0 = 0 equals hdbayes' own pwe.post; the covariate route runs on the records and the summary route refuses summaries no set of patients can have. Compared with the previous engine on the example datasets in docs/design/SURVIVAL_ENDPOINT.md"
+    support_boundaries: ["binary or continuous (arm sd known): no covariates", "survival: proportional hazards on the dataset's time breaks (hdbayes pwe.pp), one a0 for all external studies, covariates only from participant-level records of every external study; at a0 = 0 / 1 not the NO_BORROW / FULL_POOL model", no treatment-arm borrowing]
 
   - method_id: NPP
     name: Normalized power prior (random a0)
     family: power_prior
     review_row: A2
-    version: "1.3"
+    version: "2.0"
     status: ready
     endpoints: [binary, continuous, survival]
     references:
       - Duan, Ye, Smith (2006) Evaluating water quality using power priors to incorporate historical information. Environmetrics 17:95-106.
       - Neuenschwander, Branson, Spiegelhalter (2009) A note on the power prior. Statistics in Medicine 28:3562-3566.
       - Ye, Han, Duan, Bai (2022) Normalized power prior Bayesian analysis. JSPI.
+      - hdbayes 0.2.0 (Alt et al., CRAN) pwe.npp and pwe.npp.lognc, the survival engine of this entry.
     model: >
       pi(p_c, a0 | D_h) = L(p_c | D_h)^a0 * pi0(p_c) / C(a0) * pi(a0), with C(a0) the normalizing constant of the conditional
       prior and pi(a0) = Beta(c, d). For binomial data C(a0) = B(a + a0 * sum(x_h), b + a0 * sum(n_h - x_h)) is analytic, so the
@@ -208,14 +243,27 @@ methods:
       concentrated Beta prior puts it in a narrow interior band; the control posterior is a normal mixture over the nodes. The NPP package (NormalNPP_MCMC), hdbayes (lm.npp)
       and BayesPPD give the current and historical data one shared unknown variance, so their a0 also reacts to how well the
       sample variances agree; that is a different formulation (see validation_evidence).
-      Survival: Gamma-PWE hazards conditional on a common a0, analytic Gamma normalizing constant,
-      posterior a0 by logit quadrature; survival and RMST draws propagate a0 uncertainty. No log_hr yet.
+      Survival (hdbayes pwe.npp): the proportional-hazards model of PP_FIXED's survival engine (baseline hazards shared by
+      current and external controls, half-normal(0, 10) initial prior, log_hr the treatment coefficient, covariates from the
+      records when available) with a0 ~ Beta(c, d) common to all external studies and intervals, and the power prior divided
+      by C(a0). log C(a0) is estimated by hdbayes' pwe.npp.lognc (MCMC from the power prior plus bridge sampling) on an a0
+      grid (log C(0) = 0 exactly), interpolated linearly by hdbayes, and kept for reuse with the same external data; the
+      grid is refined where the a0 posterior sits until the estimated interpolation error of log C there is small (a
+      precise, conflicting history puts a0 near 1e-3 or below) and the model refitted, up to four times (the diagnostics
+      report the grid used, the number of refinements and the estimated error). a0 is
+      updated by both current arms. RMST, survival at t* and the log HR all come from the one CmdStan fit and integrate over
+      a0. The plan's Gamma priors are not used. At a0 = 0 / 1 this is not the NO_BORROW / FULL_POOL model (independent Gamma
+      hazards per arm). The previous engine (quadrature: Gamma hazards with a closed-form C(a0), treatment hazards separate,
+      no log HR) is kept as a reference.
     weight_definition: a0_posterior_mean (also reports a0 posterior median; a0 is a random discount, not a mixture weight)
     ess_definition: beta_a_plus_b evaluated at the posterior mean of a0 (approximate; labelled); continuous normal_precision_sigma_ref (sigma_ref^2 x prior precision, sigma_ref = current-control sd) at the posterior mean of a0; survival gamma_shape_events at posterior mean a0 (plug-in comparison only)
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       a0_prior: "Prior Beta(a, b) on the discount a0, which the data then update; Beta(1, 1) is flat. More prior mass near 1 (a > b) borrows more, more mass near 0 (a < b) borrows less. A prior concentrated near 1 keeps borrowing even when the data conflict."
-      engine: "Which implementation: quadrature (the default and the reference: one a0 common to all historical studies) or, on a binary endpoint, the BayesPPD and NPP packages as cross-checks. BayesPPD gives every historical study its own a0, so with more than one study it is a different model."
-    data_requirements: {historical_studies: ">=1", participant_level: false}
+      engine: "Which implementation: quadrature (the default and the reference: one a0 common to all historical studies) or, on a binary endpoint, the BayesPPD and NPP packages as cross-checks. BayesPPD gives every historical study its own a0, so with more than one study it is a different model. Survival: hdbayes (the default, proportional hazards) or quadrature (the previous engine, kept as a reference)."
+      a0_grid: "Survival only: the starting a0 values at which log C(a0) is estimated (from 0 to 1); hdbayes interpolates linearly between them. Values are added where the a0 posterior sits when the grid does not resolve it (a conflicting, precise history); each value costs one MCMC fit, once per external data set."
+      baseline_prior: "Survival only: the half-normal prior on every interval's baseline hazard (hdbayes' default sd 10)."
+      adjust: "Survival only: use the covariates of the participant-level records (true, the default) when every external study has them."
+    data_requirements: {historical_studies: ">=1", participant_level: {binary: false, continuous: false, survival: optional}}
     params_schema:
       type: object
       additionalProperties: false
@@ -229,8 +277,32 @@ methods:
         additionalProperties: false
         properties:
           a0_prior: {type: object, additionalProperties: false, required: [dist, a, b], properties: {dist: {const: beta}, a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {dist: beta, a: 1, b: 1}}
-          engine: {enum: [quadrature], default: quadrature}
-          grid_size: {type: integer, minimum: 201, default: 2001, description: "a0 nodes per pass on the shared two-pass logit grid"}
+          engine: {enum: [hdbayes, quadrature], default: hdbayes, description: "hdbayes: pwe.npp, proportional hazards (35_engine_power_prior_survival.R); quadrature: the previous engine (Gamma hazards, closed-form C(a0), no log HR), kept as a reference"}
+          grid_size: {type: integer, minimum: 201, description: "quadrature engine only: a0 nodes per pass on the shared two-pass logit grid (default 2001)"}
+          a0_grid:
+            type: array
+            minItems: 3
+            items: {type: number, minimum: 0, maximum: 1}
+            description: "hdbayes engine: a0 values for log C(a0), increasing from 0 to 1 (default 0, 0.005, 0.01, 0.02, 0.035, 0.05, 0.075, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, ..., 0.9, 1)"
+          baseline_prior:
+            type: object
+            additionalProperties: false
+            required: [dist, sd]
+            properties:
+              dist: {const: half_normal}
+              sd: {type: number, exclusiveMinimum: 0}
+            description: "hdbayes engine: half-normal(0, sd) prior on every interval's baseline hazard; absent = hdbayes' default sd 10"
+          adjust: {type: boolean, default: true, description: "hdbayes engine: covariates from the participant-level records when every external study has them"}
+          mcmc:
+            type: object
+            additionalProperties: false
+            description: "hdbayes engine, main fit: chains (4), warmup (1000), iter (warmup + n_draws / chains), adapt_delta (0.8), max_treedepth (10); the log C(a0) fits use chains and pwe.npp.lognc's 1000 warmup + 1000 draws"
+            properties:
+              chains: {type: integer, minimum: 2}
+              iter: {type: integer, minimum: 2}
+              warmup: {type: integer, minimum: 0}
+              adapt_delta: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1}
+              max_treedepth: {type: integer, minimum: 1}
       continuous:
         type: object
         additionalProperties: false
@@ -239,7 +311,8 @@ methods:
           engine: {enum: [quadrature], default: quadrature, description: "the BayesPPD and NPP engines are binary-only here: their normal models give the current and historical data one shared unknown variance"}
           grid_size: {type: integer, minimum: 201, default: 2001, description: "a0 nodes per pass on the logit scale: pass 1 between 1e-15 and 1 - 1e-15 (plus 201 across the bulk of the Beta prior), pass 2 over the region that holds the posterior mass; plus nodes at 0 and 1"}
     engines:
-      - {name: quadrature, package: borrowengines, function: engine_npp_quadrature, note: "1-D numerical integration; reference; continuous: engine_npp_quadrature_normal; survival: engine_npp_quadrature_survival (analytic Gamma normalization; survival/RMST only)"}
+      - {name: quadrature, package: borrowengines, function: engine_npp_quadrature, note: "1-D numerical integration; reference; continuous: engine_npp_quadrature_normal; survival: engine_npp_quadrature_survival (the previous survival engine, kept as a reference: analytic Gamma normalization; survival/RMST only)"}
+      - {name: hdbayes, package: hdbayes, function: "pwe.npp.lognc on the a0 grid, then pwe.npp (get.pwe.stan.data.npp + its Stan program pwe_npp)", site: local_if_stan, note: "survival only, the default there: hdbayes 0.2.0 pinned, CmdStan; log C(a0) kept in DYNBORROW_CMDSTAN_CACHE for the same external data"}
       - {name: BayesPPD, package: BayesPPD, function: two.grp.random.a0, note: "slice sampler; cross-check; binary only"}
       - {name: NPP, package: NPP, function: BerNPP_MCMC, note: "analytic normalizing constant (lbeta); cross-check; binary only"}
     assumptions: [common a0 across historical studies; a0 prior chosen in advance]
@@ -251,7 +324,8 @@ methods:
       - "NOTE: BayesPPD uses an independent a0 per historical dataset; with > 1 study it is a different formulation from the common-a0 reference and results say so"
       - "continuous: the a0 posterior mean (1e-6 relative) and the control posterior mean and sd (within 1e-6 of a posterior sd) equal numerical integration of the definition: C(a0) and C*(a0) by optimize() + integrate() arm by arm with no closed form, a0 integrated adaptively on the logit scale; six cases including 10,000 precise historical patients 4 sds from the current mean, where the a0 posterior sits near 1e-5 (a uniform grid in a0 gave a control mean of 0.31 instead of 0.025), and a concentrated Beta(41000, 59000) a0 prior (a0 sd 0.0016; a single logit grid gave 5.7516 instead of 5.7617), both found by Codex in review. Beta(1e5, 1) / Beta(1, 1e5) a0 priors give FULL_POOL / NO_BORROW within 1% of a posterior sd; a0 falls under conflict; 501 vs 4001 nodes change the control mean by < 1e-4 posterior sd; several arms equal one arm with their pooled mean and precision (test-continuous-npp.R, 2026-10-27)"
       - "continuous vs NPP 0.7.0 NormalNPP_MCMC (Jeffreys prior on one variance shared by the current and historical data): with equal sample sds its a0 is higher than the engine's (0.608 vs 0.560 in the test case) and with sds 14 vs 10 much lower (0.170 vs 0.549), because a shared unknown variance makes a0 react to the sample variances too, while the engine reacts to the means only; a different formulation, not a numerical disagreement (test-continuous-npp.R, 2026-10-27)"
-    support_boundaries: ["no covariates; binary, continuous (arm sd known), or survival (independent Gamma-PWE hazards conditional on a common a0; independent censoring; no log_hr yet); survival comparison metrics use plug-in a0"]
+      - "survival, hdbayes (2026-12-20, test-survival-power-prior-hdbayes.R): hdbayes' log C(a0) (bridge sampling) equals the exact one-dimensional integrals of the half-normal power prior per interval within 0.05 on every grid value; a0 falls when the external hazards conflict with the current control; on one interval with a precise, conflicting history (control 30 events / 1500, treatment 20 / 1500, history 5000 / 100000; Codex review) the refined grid gives E[a0] 0.00149 and control survival 0.577 at 24 months against numerical integration 0.00170 and 0.577 (the fixed grid gave 0.0075 and 0.520); with no external events in 10,000 exposure on a grid bunched below 0.002, 0.00956 and 0.747 against 0.00997 and 0.751 (that grid alone gave 0.0047 and 0.705); same data construction and checks as PP_FIXED's survival engine. Compared with the previous engine on the example datasets in docs/design/SURVIVAL_ENDPOINT.md"
+    support_boundaries: ["binary or continuous (arm sd known): no covariates", "survival: proportional hazards on the dataset's time breaks (hdbayes pwe.npp), one a0 for all external studies, covariates only from participant-level records of every external study, log C(a0) interpolated between grid values; at a0 = 0 / 1 not the NO_BORROW / FULL_POOL model; comparison metrics use plug-in a0"]
 
   - method_id: RMAP
     name: Meta-analytic-predictive (MAP) prior, optionally robustified

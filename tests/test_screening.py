@@ -115,10 +115,13 @@ def test_plan_has_every_available_ready_method_and_passes_the_gates(name):
 
 
 def test_a_method_the_plan_cannot_carry_is_left_out_with_its_reason():
-    """Survival NPP has no log HR yet, while the survival estimand reports one: NPP is listed, not run, and the gates'
-    reason goes to the review questions."""
+    """Survival NPP's previous engine (quadrature) has no log HR, while the survival estimand reports one: asked for, NPP
+    is listed, not run, and the gates' reason goes to the review questions. Its default engine (hdbayes) gives the log HR
+    and runs."""
     ds, d = load("synthetic_survival_v1")
     plan = comparison_plan(ds, dataset_dir=d)
+    assert "NPP" in [c["method_id"] for c in plan["configurations"]]
+    plan = comparison_plan(ds, dataset_dir=d, overrides={"NPP": {"engine": "quadrature"}})
     assert "NPP" not in [c["method_id"] for c in plan["configurations"]]
     assert any(q.startswith("NPP is available but not included") and "log_hr" in q for q in plan["review_questions"])
 

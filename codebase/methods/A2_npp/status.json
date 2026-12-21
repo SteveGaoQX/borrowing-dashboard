@@ -67,7 +67,7 @@
   "endpoint_gaps": {
     "binary": "无缺口：平台已经有 binary 引擎（一维积分，在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行），并用 NPP 和 BayesPPD 两个包交叉核对过。",
     "continuous": "无缺口：平台已有 continuous 引擎 engine_npp_quadrature_normal（engines/R/23_engines_continuous_stage3.R），在方法登记表 src/dynborrow/register/methods.yaml 里是 ready，并和从定义出发的数值积分对上了。注意它和现成的包是不同的公式：NPP 包的 NormalNPP_MCMC、hdbayes 的 lm.npp 和 BayesPPD 都让当前和历史数据共用一个未知方差，a0 也会对方差是否一致做出反应；平台按已知标准差算，a0 只看均值。Steve 2026-10-27 决定不另外提供“共用未知方差”的 NPP。",
-    "survival": "无缺口（2026-11-10 复核过）：平台有 survival 引擎了，engine_npp_quadrature_survival（engines/R/28_engine_npp_survival.R，由 engine_npp_quadrature 分派），Zhenyu Tan 2026-11-06 推送（提交 7afe57c）；方法登记表里 NPP 升到 1.3，survival 是 ready。模型：各区间的对照风险用 Gamma-PWE（分段指数）power prior，所有历史研究和区间共用一个 a0（Beta 先验），归一化常数有闭式，a0 的后验用 logit 尺度上的数值积分。第一版只给生存曲线和 RMST：不算 log HR，也不接受用 log HR 的决策规则，不支持协变量。设计说明在 docs/design/SURVIVAL_ENDPOINT.md 开头一节。精确 NPP 的另一份实现 hdbayes pwe.npp 需要 CmdStan，没有用。",
+    "survival": "无缺口：NPP 2.0（2026-12-20）起 survival 的默认 engine 是 hdbayes 0.2.0 的 pwe.npp（engines/R/35_engine_power_prior_survival.R）：和 PP_FIXED 同一个比例风险 PWE 模型（当前和外部对照共用基线风险，half-normal(0, 10) 初始先验，log HR 是治疗系数，有参与者层面数据时用协变量），a0 ~ Beta 所有外部研究和区间共用一个，log C(a0) 用 hdbayes 的 pwe.npp.lognc（bridge sampling）在一组 a0 值上算好、线性插值，同一份外部数据重复使用；a0 后验落在网格分不清的地方时（外部数据很精确又冲突），在后验所在处加点重拟合（按 log C 插值误差判断，最多四次）。现在给 log HR。Zhenyu 的旧 engine（engine_npp_quadrature_survival，Gamma 风险、C(a0) 闭式、无 log HR）保留为 engine quadrature 作参照。a0 = 0 / 1 时不等于 NO_BORROW / FULL_POOL。",
     "count": "（不在第一版范围内）平台没有 count 引擎。NPP 包的 PoissonNPP_MCMC 有解析的归一化常数（Poisson-Gamma 的常数是解析的）。"
   },
   "todos": {
@@ -140,11 +140,11 @@
   "validation_by_endpoint": {
     "binary": "validated (check): quadrature vs BayesPPD vs NPP in the engines test-suite",
     "continuous": "validated (check): numerical integration of the definition to 1e-6 (incl. precise, conflicting history); NPP package differs by design (shared unknown variance) (engines test-continuous-npp.R)",
-    "survival": "validated (check): Zhenyu 的引擎测试把 a0 的后验均值和独立的数值积分比，相差在 1e-6 以内，对照组生存率和 RMST 的后验均值在 6 个 Monte Carlo 标准误以内：R 的 test-survival-npp.R 用一个区间、多个区间、有空区间和强冲突四种数据，和自适应积分比；Python 的 tests/test_survival_npp.py 用 synthetic_survival_v1 这一份数据走完整个运行流程，和 scipy 比。GitHub 自动测试通过（2026-11-06）；2026-11-10 我们复核过：归一化常数和 a0 的边际似然逐条推过，和代码一致；Codex 审过，没有发现问题；Rockfish 全套测试通过"
+    "survival": "validated (check): hdbayes engine (NPP 2.0, engines test-survival-power-prior-hdbayes.R, 2026-12-20): hdbayes' log C(a0) equals the exact one-dimensional integrals of the half-normal power prior within 0.05 on every grid value; a0 falls when the external hazards conflict; same data construction and checks as PP_FIXED. Previous engine (now engine quadrature): Zhenyu's tests against adaptive integration and scipy (test-survival-npp.R, tests/test_survival_npp.py)"
   },
   "validation_summary_en": {
     "binary": "Our quadrature engine agrees with BayesPPD's two.grp.random.a0 and NPP's BerNPP_MCMC: control-rate posterior means within 0.01, a0 posterior means within 0.03.",
     "continuous": "Matches numerical integration of the definition to 1e-6, including precise, conflicting external data; the NPP package differs by design (shared unknown variance).",
-    "survival": "The posterior mean of a0 matches independent numerical integration within 1e-6; control survival and RMST posterior means agree within 6 Monte Carlo SEs."
+    "survival": "hdbayes pwe.npp: log C(a0) matches exact integrals within 0.05; a0 falls under conflict; the previous quadrature engine still matches independent integration."
   }
 }

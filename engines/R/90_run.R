@@ -20,9 +20,13 @@ check_continuous_engine <- function(method_id, params) {
 SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM", "DISCOUNT_PRIOR")
 SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV", "PSKM")
 
+# PP_FIXED and NPP 2.0 fit hdbayes' proportional-hazards power priors (35_engine_power_prior_survival.R); their previous
+# engines stay as named references (the first engine listed is the default).
+SURVIVAL_ENGINES <- list(PP_FIXED = c("hdbayes", "analytic"), NPP = c("hdbayes", "quadrature"))
 check_survival_engine <- function(method_id, params) {
-  if (identical(method_id, "NPP") && !identical(params$engine %||% "quadrature", "quadrature"))
-    stop("survival NPP has only the quadrature engine", call. = FALSE)
+  ok <- SURVIVAL_ENGINES[[method_id]]
+  if (!is.null(ok) && !((params$engine %||% ok[1]) %in% ok))
+    stop(sprintf("survival %s engine '%s' does not exist; use engine '%s'", method_id, params$engine, paste(ok, collapse = "' or '")), call. = FALSE)
   if (!(method_id %in% SURVIVAL_METHODS))
     stop(sprintf("method '%s' has no engine for a survival endpoint yet (survival: %s)", method_id, paste(SURVIVAL_METHODS, collapse = ", ")), call. = FALSE)
   invisible(TRUE)
@@ -78,10 +82,17 @@ run_configuration <- function(envelope, dataset) {
       # RMAP 1.7: one historical study is used directly, not through gMAP; a saved one-study analysis would silently change
       if (identical(cfg$method_id, "RMAP") && length(dataset$historical %||% list()) == 1 && grepl("^1\\.[0-6]$", envelope$method_version %||% ""))
         stop(sprintf("this RMAP %s analysis with one historical study was made before RMAP 1.7, which uses that study directly as the informative component instead of a MAP prior fitted to one study, so the numbers differ. Rerun it as a new analysis, or reproduce it at commit 993ee77", envelope$method_version), call. = FALSE)
+      # PP_FIXED / NPP 2.0 on survival: hdbayes' proportional-hazards model (RMST, survival and log HR from one fit, one a0
+      # for all external studies, half-normal baseline prior); a saved 1.x survival analysis would silently get other numbers
+      if (cfg$method_id %in% c("PP_FIXED", "NPP") && is_survival(dataset) && grepl("^1\\.", envelope$method_version %||% ""))
+        stop(sprintf("this survival %s %s analysis was made before %s 2.0, whose survival engine became hdbayes' proportional-hazards power prior (RMST, survival and the log HR from one fit; the treatment arm had its own hazard in every interval before), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit cbc8de3",
+                     cfg$method_id, envelope$method_version, cfg$method_id), call. = FALSE)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)
-      out <- switch(cfg$method_id,
+      out <- if (is_survival(dataset) && cfg$method_id %in% names(SURVIVAL_ENGINES))
+        engine_power_prior_survival(cfg$method_id, dataset, params, est, exec, rules)   # 35_engine_power_prior_survival.R
+      else switch(cfg$method_id,
         NO_BORROW = engine_pp_fixed_analytic(dataset, list(a0 = 0), est, exec, rules),
         FULL_POOL = engine_pp_fixed_analytic(dataset, list(a0 = 1), est, exec, rules),
         PP_FIXED = switch(params$engine %||% "analytic",

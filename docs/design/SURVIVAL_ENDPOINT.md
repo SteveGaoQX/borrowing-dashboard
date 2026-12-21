@@ -1,6 +1,213 @@
 # Survival endpoint, first batch (2026-10-27)
 
-## A2 NPP extension (2026-11-06)
+## Power priors on survival: hdbayes (PP_FIXED 2.0, NPP 2.0; 2026-12-20)
+
+Steve, 2026-12-20 (method cards items 21 and 22): PP_FIXED and NPP on a survival endpoint keep only the source's
+proportional-hazards model (Psioda, Soukup & Ibrahim 2018) and wrap hdbayes 0.2.0.
+
+**Model** (`engines/R/35_engine_power_prior_survival.R`). Piecewise-exponential on the dataset's time breaks, hazard
+lambda_k x exp(log_hr x treatment + x'gamma) in interval k. The baseline hazards lambda_k are shared by the current and the
+external controls (hdbayes' default initial prior half-normal(0, 10) on each, or the plan's `baseline_prior` sd); log_hr is
+the treatment coefficient with the plan's `log_hr_prior` and is not borrowed; covariate slopes N(0, 10^2), shared and
+discounted with the external data. PP_FIXED: hdbayes `pwe.pp`, every external patient's log likelihood x a0. NPP: hdbayes
+`pwe.npp`, a0 ~ Beta(c, d), the power prior divided by C(a0); log C(a0) from hdbayes' `pwe.npp.lognc` (MCMC from the power
+prior and bridge sampling) on an a0 grid (default 0, 0.0025, 0.005, 0.0075, 0.01, 0.015, 0.02, 0.03, 0.04, 0.05, 0.065,
+0.08, 0.1, 0.125, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, ..., 1; log C(0) = 0 exactly), interpolated linearly inside hdbayes' Stan program. Each log C(a0) value depends only on the
+external data, the priors, a0, the MCMC settings and the seed (its seed is derived from the run's seed and a0, not from
+its place in the grid); values are kept under a hash of those (memory and `DYNBORROW_CMDSTAN_CACHE/hdbayes_lognc/`, one
+file per external data set, written atomically) and reused, so a run is reproducible whatever is in the cache.
+
+**Grid refinement (NPP).** A fixed grid can be too coarse where the a0 posterior sits. log C is convex, so linear
+interpolation overstates it inside a gap and pushes posterior mass out of the gap. Two cases from Codex's review, each
+with a single time interval:
+- a precise, conflicting history (control 30 events / 1500 exposure, treatment 20 / 1500, history 5000 / 100000):
+  numerical integration gives E[a0] 0.00170 and control survival 0.577; the fixed grid gave 0.0075 and 0.520 (the mass
+  sits below its first positive value);
+- a history with no events in 10000 exposure (control 4 / 100, treatment 3 / 100) on the grid 0, 1e-4, ..., 2e-3, 1:
+  numerical integration gives E[a0] 0.00997 and S_c(10) 0.751; even with the exact log C interpolated that grid gives
+  0.0047 and 0.705, and the interpolated posterior's central 99% holds 18 grid values, so counting values inside it
+  cannot detect the problem.
+
+After each fit the grid is judged on a window W = [lo / 4, min(1, 4 hi)] around the central 99% [lo, hi] of the a0 draws
+(`npp_survival_refine`): the first positive value must lie at or below W (values are added from lo / 16 up to it), and
+in every gap meeting W the estimated error of linear interpolation, (gap width)^2 / 8 x the curvature of log C, must be
+at most 0.05. The curvature comes from the second divided differences of the computed log C at the two ends of the gap
+(log C(0) = 0 included), times the ratio of the gap's ends because it grows towards 0; a gap over the limit is cut into
+enough parts spaced evenly on the log scale. The model is refitted on the finer grid, at most four times; a warning
+names a grid that still does not pass. The diagnostics report `a0_grid`, `lognc`, `a0_grid_refinements`,
+`a0_grid_resolved` and `lognc_max_interpolation_error`. Checked offline with the exact log C on both cases above and
+five ordinary ones: the check passes only where the interpolated posterior matches the exact one (E[a0] within 0.1%).
+The default grid (26 values) is spaced so that most data need at most one refinement (a few values and one refit).
+With hdbayes (8,000 draws), one refinement each: the first case gives E[a0] 0.00149 (MCSE 0.00003) and control survival
+0.577 (52 grid values); the second, from Codex's grid, 0.00956 (MCSE 0.00027) and 0.747 (63 values), and from the
+default grid 0.0106 and 0.757 (46 values). Control survival agrees with numerical integration within 0.005. log C at the
+refined values is within 0.013 of the exact integral and the interpolation is checked separately, so the remaining gap
+in E[a0] on the first case (0.00149 against 0.00170) comes from sampling a0's long right tail, not from the grid; the R
+test allows 4 MCSE plus 10%. Cost: the first case takes several minutes the first time (a 5000-event history, about
+50 log C fits), seconds once cached; the whole hdbayes test file took 8.4 minutes with an empty log C cache.
+RMST, survival at t\* and the log HR come from the same draws; the decision rules read those draws. The plan's
+Gamma control and treatment priors are not used (a warning says so). hdbayes' Stan programs are compiled into our CmdStan
+cache, not into the package library (instantiate's default), so the fit objects and their diagnostics stay available; the
+data are built by hdbayes' own `get.pwe.stan.data.pp` / `get.pwe.stan.data.npp`, and hdbayes is pinned to 0.2.0.
+
+**Data.**
+- Covariates: when the dataset has participant-level records with covariates for the current trial and every external
+  study, and `adjust` is true (the default), the records are used (time beyond the last break censored there). The log HR
+  is then conditional on the covariates, labelled so, and RMST and survival are averaged over the current-trial
+  participants draw by draw (g-computation, `assemble_survival(population =)`). The records must reproduce the interval
+  summaries of the dataset (events exactly, exposure to 1e-6); otherwise the summary route is used with a warning. An
+  external study's `n` is optional on survival: without it the record count of the external studies is not checked (the
+  events and exposure check still is); PSKM, which shares the record reader, still needs `n`.
+- Summary-only data: each arm and each external study is turned into whole pseudo-patients with exactly its events r_k and
+  exposure E_k per interval. The PWE log likelihood of a group with one linear predictor is sum_k r_k (log lambda_k + eta) -
+  exp(eta) lambda_k E_k, which depends on the records only through (r_k, E_k), so the fit is exact. Construction, from the
+  last interval back: S patients are still followed after interval k, n_k = max(r_k, ceil((E_k - len_k S) / len_k)) patients
+  end in it (r_k with an event, the rest censored), sharing the remaining exposure. This is the smallest number of patients
+  that fits, so it fails only when no set of whole patients has those summaries; then the run is refused with the interval
+  named (e.g. less exposure in an interval than the patients still at risk must spend there; events in an interval with no
+  exposure of its own; exposure later but none in the first interval, which needs late entry).
+- Before every fit the events and exposure per interval are recomputed from hdbayes' Stan data and checked against the
+  dataset; the first design-matrix column must be the treatment indicator.
+
+**Refusals and corner cases.**
+- One a0 for all external studies (hdbayes stacks them): a vector a0 with different values is refused for engine hdbayes
+  (equal values are accepted); per-study a0 needs engine `analytic`.
+- NPP needs at least one external study; `a0_grid` must increase strictly from 0 to 1 with at least 3 values.
+- Settings of one engine given to the other are refused (`grid_size` belongs to quadrature; `baseline_prior`, `mcmc`,
+  `a0_grid` to hdbayes).
+- MCMC: at least 2 chains and 1,000 retained draws; divergences, Rhat and ESS warnings as for the other CmdStan engines;
+  NPP also warns when a log C(a0) fit has bulk ESS < 1,000 or Rhat > 1.1. The log C(a0) fits use hdbayes' 1,000 warmup +
+  1,000 draws per chain.
+- No external study (PP_FIXED): the model is fitted to the current trial alone, weight 0. An external study with no
+  follow-up in the time breaks (0 events and 0 exposure everywhere) gives no rows; when the external studies' summed
+  exposure is 0 (on the records route too, e.g. every external patient censored at time 0), PP_FIXED fits the current
+  trial alone with a warning ("nothing is borrowed") and NPP is refused.
+- Comparison block: plug-in Gamma(vague shape + a0 sum_h r_hk, vague rate + a0 sum_h E_hk) per interval (NPP at the
+  posterior mean a0), so the borrowed fraction is a0; hdbayes' half-normal initial prior and the covariate effects are not
+  counted.
+- **a0 = 0 / 1 is not NO_BORROW / FULL_POOL** on survival any more: those keep independent Gamma hazards per arm and
+  interval (closed form). The register's model text and every result's weight note say so.
+- Replay: a saved survival PP_FIXED 1.x / NPP 1.x analysis is refused (reproduce it at commit cbc8de3); binary and
+  continuous are unchanged.
+
+**Studio and agent.**
+- Covariates: `data_requirements.participant_level` is given per endpoint for PP_FIXED and NPP (binary and continuous
+  false, survival optional, `MethodEntry.participant_level(endpoint)`). On survival they are in both the adjusted and the
+  unadjusted list like COMMENSURATE: the Studio passes `adjust` from the analyst's covariate answer, labels a result
+  regression-adjusted when it fitted covariates, and the screening reads the fitted covariates from
+  `conflict_diagnostics.covariates`. They can adjust only with engine hdbayes and when the current trial and every
+  external study come as participant-level records (`screening.covariates_possible`, the one rule for the screening, the
+  Studio helpers and the planning tools); otherwise they are unadjusted only. A stored result counts as adjusted only
+  when it came from hdbayes and lists fitted covariates. The Studio helpers that classify methods take the dataset.
+- Survival curves: a result's treatment curve is drawn as its own (PH) curve when it comes from hdbayes
+  (`views.ph_treatment` decides by the result's engine), so a power prior is never shown with the anchors' shared curve.
+- log HR: each result carries its own label (marginal, or conditional on the covariates it fitted). The survival card,
+  the forest plot of `log_hr` and the explanation prompt (explanation-v0.4) use each result's label and say so when a run
+  has both kinds; the planning prompt (planning-v0.18) lists NPP on survival and the two engines of each.
+- Gates: the NPP log_hr refusal for engine quadrature covers a sensitivity grid on `engine` as well.
+- Not done here: the Studio's runtime estimate reads the default engine by validating empty params, which fails for
+  PP_FIXED (a0 has no default) and falls back to the analytic estimate; that helper is fixed on another branch.
+- Saved plans: the runner fills a plan's missing `engine` with today's default and stamps today's method version, so an
+  approved older survival plan with PP_FIXED or NPP and no `engine` would now run hdbayes under the same plan hash. The
+  general fix (store the resolved engine and version in the approved plan) is being added on another branch; survival
+  PP_FIXED / NPP plans need it too (old ones: engine analytic / quadrature, or re-confirmation).
+
+**Engines.** `engine: hdbayes` is the survival default. The previous engines stay as named references: PP_FIXED `analytic`
+(`engine_pp_fixed_survival`, independent Gamma hazards per arm, per-study a0, log HR by a separate PH quadrature; EB_PP
+calls it) and NPP `quadrature` (`engine_npp_quadrature_survival`, Zhenyu Tan's, Gamma hazards with closed-form C(a0), no
+log HR; its log_hr refusal now applies only to it). Zhenyu's `28_engine_npp_survival.R` is kept as that reference and in
+its tests. No benchmark script stored survival PP_FIXED / NPP results, so none needed pinning.
+
+**Not done.**
+- psborrow2: it has no normalized power prior; hdbayes has the fixed and the normalized power prior in one package with
+  one set of default priors.
+- BayesPPDSurv: its normalized version does not share the baseline hazard between current and external data, so in our
+  use it borrows nothing on the control hazard.
+- Per-study a0 under hdbayes; covariates from interval summaries (impossible); non-PH power priors (hdbayes `aft.pp`,
+  `curepwe.pp`).
+
+**Checks** (`engines/tests/testthat/test-survival-power-prior-hdbayes.R`, CmdStan, small fits): pseudo-patients
+reproduce the summaries (fixed and 20 random simulated cases) and impossible summaries are refused; hdbayes' own R
+log likelihood (`pwe_lpdf`) of the Stan data equals the interval Poisson form at random parameters; with the priors made
+equal (baseline half-normal sd 1e4, previous engine Gamma(1, 1e-8)) the log HR posterior mean equals the previous engine's
+exact PH quadrature within 4 MCSE and its sd within 5%; under PH the RMST rule at 0 and the log HR rule give the same
+probability; a0 = 0 equals hdbayes' `pwe.post` on the current data; two external studies under one a0 equal their summed
+data as one study; hdbayes' log C(a0) equals the exact one-dimensional integrals sum_k log int 2 phi(l; 0, 10)
+exp(a0 (r_k log l - E_k l)) dl within 0.05 on every grid value; on Codex's one-interval case the refined grid's E[a0] and
+control survival match numerical integration (a0 on a log grid from 1e-12, the log hazard on a fine grid, the log HR
+integrated out of the treatment arm); external studies without follow-up and without `n`; the NPP a0 falls from about 0.6 to below 0.25 when the
+external hazards are three times the current control's; the cached log C(a0) gives the same numbers; the covariate route
+on `synthetic_pskm_v1` (its covariates in the diagnostics); dispatch, refusals and version refusal. Python: register
+defaults, gates and engine parity (`tests/test_survival.py`, `tests/test_survival_npp.py`, `tests/test_screening.py`);
+the Python tests that check the rest of the pipeline run PP_FIXED / NPP on the reference engines (CI's R library has no
+hdbayes and CI installs no CmdStan for it), and one test runs the default engines end to end where hdbayes, cmdstanr and
+CmdStan are present (skipped otherwise); the execution site of the hdbayes engines follows `DYNBORROW_LOCAL_STAN`.
+
+**Comparison with the previous engines** (`codebase/methods/A1_pp_fixed/runs/survival_hdbayes/compare.R`, results
+`compare_results.md` / `.json` there; 20,000 draws, t\* default, plan priors Gamma(0.001, 0.001) unless stated; MCSE of
+the hdbayes log HR 0.001-0.004, of the NPP a0 about 0.002):
+
+Datasets: test_helper = `surv_dataset()` of the R tests (3 intervals, two external studies, summaries);
+synthetic_survival_v1 (6 intervals, three external studies); synthetic_pskm_v1 (records with covariates);
+conflict = test_helper with external hazards about three times the current control's.
+
+| dataset | run | log HR (sd) | RMST diff (sd) | S_c(t\*) | S_t(t\*) | a0 (sd) |
+|---|---|---|---|---|---|---|
+| test_helper | PP_FIXED a0 0.5, previous (analytic) | -0.485 (0.311) | 0.80 (0.56) | 0.652 | 0.768 | 0.50 |
+| test_helper | PP_FIXED a0 0.5, previous, Gamma(1, 1e-8) | -0.534 (0.310) | 0.57 (0.58) | 0.638 | 0.721 | 0.50 |
+| test_helper | PP_FIXED a0 0.5, hdbayes | -0.535 (0.313) | 0.98 (0.53) | 0.639 | 0.764 | 0.50 |
+| test_helper | NPP, previous (quadrature) | — | 0.80 (0.56) | 0.652 | 0.768 | 0.61 (0.25) |
+| test_helper | NPP, previous, Gamma(1, 1e-8) | — | 0.57 (0.58) | 0.639 | 0.721 | 0.61 (0.25) |
+| test_helper | NPP, hdbayes | -0.529 (0.312) | 0.97 (0.53) | 0.640 | 0.764 | 0.62 (0.25) |
+| synthetic_survival_v1 | PP_FIXED a0 0.5, previous (analytic) | -0.175 (0.164) | 0.88 (0.86) | 0.417 | 0.515 | 0.50 |
+| synthetic_survival_v1 | PP_FIXED a0 0.5, previous, Gamma(1, 1e-8) | -0.209 (0.163) | 0.48 (0.85) | 0.404 | 0.433 | 0.50 |
+| synthetic_survival_v1 | PP_FIXED a0 0.5, hdbayes | -0.209 (0.163) | 1.09 (0.83) | 0.403 | 0.478 | 0.50 |
+| synthetic_survival_v1 | NPP, previous (quadrature) | — | 0.90 (0.88) | 0.414 | 0.515 | 0.56 (0.26) |
+| synthetic_survival_v1 | NPP, previous, Gamma(1, 1e-8) | — | 0.58 (0.93) | 0.392 | 0.433 | 0.51 (0.28) |
+| synthetic_survival_v1 | NPP, hdbayes | -0.215 (0.169) | 1.12 (0.87) | 0.401 | 0.478 | 0.59 (0.25) |
+| synthetic_pskm_v1 | PP_FIXED a0 0.5, previous (analytic) | -0.334 (0.131) | 2.69 (1.12) | 0.145 | 0.263 | 0.50 |
+| synthetic_pskm_v1 | PP_FIXED a0 0.5, previous, Gamma(1, 1e-8) | -0.374 (0.130) | 2.37 (1.08) | 0.125 | 0.223 | 0.50 |
+| synthetic_pskm_v1 | PP_FIXED a0 0.5, hdbayes | -0.265 (0.131) | 2.02 (1.00) | 0.172 | 0.246 | 0.50 |
+| synthetic_pskm_v1 | NPP, previous (quadrature) | — | 2.71 (1.12) | 0.144 | 0.263 | 0.61 (0.24) |
+| synthetic_pskm_v1 | NPP, previous, Gamma(1, 1e-8) | — | 2.38 (1.08) | 0.125 | 0.223 | 0.60 (0.24) |
+| synthetic_pskm_v1 | NPP, hdbayes | -0.260 (0.130) | 1.98 (0.99) | 0.176 | 0.248 | 0.68 (0.21) |
+| conflict | PP_FIXED a0 0.5, previous (analytic) | -1.339 (0.295) | 3.24 (0.56) | 0.368 | 0.768 | 0.50 |
+| conflict | PP_FIXED a0 0.5, previous, Gamma(1, 1e-8) | -1.360 (0.295) | 2.97 (0.58) | 0.360 | 0.721 | 0.50 |
+| conflict | PP_FIXED a0 0.5, hdbayes | -1.362 (0.292) | 3.39 (0.52) | 0.361 | 0.765 | 0.50 |
+| conflict | NPP, previous (quadrature) | — | 1.54 (0.82) | 0.563 | 0.768 | 0.05 (0.07) |
+| conflict | NPP, previous, Gamma(1, 1e-8) | — | 1.67 (0.87) | 0.505 | 0.721 | 0.10 (0.13) |
+| conflict | NPP, hdbayes | -0.967 (0.373) | 2.15 (0.83) | 0.501 | 0.765 | 0.11 (0.14) |
+
+Where they differ and why:
+- **log HR and control survival: the baseline prior.** With the previous engine's priors set to Gamma(1, 1e-8) (flat on
+  the hazard, as hdbayes' half-normal(0, 10) nearly is), its log HR and S_c(t\*) equal hdbayes' to the third decimal (e.g.
+  -0.534 vs -0.535 and 0.638 vs 0.639 on the test dataset). The default Gamma(0.001, 0.001) is flat on the log hazard;
+  with 3-8 events per interval the one-event difference in effective shape moves the log HR by about 0.05 (a sixth of its
+  sd). The half-normal sd itself does not matter (sd 1e4 gives the same numbers).
+- **RMST difference and treatment survival: PH vs independent hazards.** The previous engine gives the treatment arm its own
+  hazard in every interval from its own data; hdbayes ties it to the shared baseline through one log HR, so the treatment
+  curve borrows its shape. On the test dataset the RMST difference is 0.98 (hdbayes) vs 0.80 (previous, Gamma(0.001)) or
+  0.57 (previous, Gamma(1)); S_t(t\*) 0.764 vs 0.768 or 0.721. With few treatment events per interval the previous
+  engine's treatment curve depends on the vague prior, the PH curve does not. Since the log HR agrees once the priors
+  match, the RMST gap is the model (PH vs independent hazards), not the fit.
+- **NPP a0: the baseline prior, then PH.** Under conflict the previous engine with its default Gamma(0.001, 0.001) cuts a0
+  to 0.05; with the priors matched it gives 0.10, about as hdbayes does (0.11; S_c 0.505 vs 0.501), so that gap is the prior (the
+  vague prior's C(a0) falls faster near a0 = 0). With the priors matched hdbayes' a0 is still somewhat higher where the
+  data agree (0.62 vs 0.61 on the test dataset, 0.59 vs 0.51 on synthetic_survival_v1): under PH the treatment arm also
+  informs the shared baseline shape and so a0, which the previous engine (control arm only) cannot. Linear interpolation
+  of log C(a0) and MCMC error (MCSE about 0.002) are small beside this.
+- **synthetic_pskm_v1: covariates.** hdbayes adjusts for age_std, stage3, ecog1 from the records: the log HR is
+  conditional (-0.27 vs the previous engine's unadjusted -0.33, or -0.37 with matched priors), RMST is averaged over the
+  current-trial participants (difference 2.02 vs 2.69), and a0 is higher (0.68 vs 0.61) because the external controls
+  agree better once the covariates are accounted for. This is a different estimand, not a numerical difference.
+- **One a0 vs per-study a0.** The comparison uses one a0 for both engines; per-study a0 is available only in the previous
+  engine.
+- Runtime: PP_FIXED 2-7 s; NPP 12-40 s the first time for an external data set (log C(a0) on the 26 default values
+  plus the refinement: one on three datasets, two on synthetic_pskm_v1), about 10 s after that (cached log C, the main
+  fit and its refit).
+
+
+## A2 NPP extension (2026-11-06; now the reference engine `quadrature`)
 
 `NPP` now supports survival/RMST through `engine_npp_quadrature_survival` in
 `engines/R/28_engine_npp_survival.R`, dispatched from `engine_npp_quadrature`.
@@ -17,10 +224,9 @@ two-pass logit quadrature. A single a0 per posterior draw is used for every
 control interval; treatment hazards are updated independently from treatment
 data. Existing survival helpers produce the curves and RMST outputs.
 
-The first version refuses log_hr quantities and decision rules, in both Python
-and R: the proportional-hazards working model requires a separate joint a0/log-HR
-calculation. No covariates or smoothing priors across intervals are supported.
-The existing example plans are unchanged: select NPP explicitly and omit log_hr.
+This engine (NPP engine `quadrature` since NPP 2.0, kept as a reference; the default is hdbayes, section above)
+refuses log_hr quantities and decision rules, in both Python and R: the proportional-hazards working model requires a
+separate joint a0/log-HR calculation. No covariates or smoothing priors across intervals are supported.
 
 Comparison ENE and prior-predictive metrics use a labelled Gamma plug-in prior at
 posterior mean a0, consistent with the plug-in convention of other A2 endpoints.
@@ -37,7 +243,7 @@ methods run on it:
 
 | Method | Survival engine | Check (engines/tests/testthat/test-survival*.R, tests/test_survival.py) |
 |---|---|---|
-| NO_BORROW, FULL_POOL, PP_FIXED | piecewise-exponential (PWE) hazards with conjugate Gamma power priors (`engines/R/25_survival.R`) | Gamma prior and posterior of every interval hazard in closed form; exact posterior means of S(t*) and of the RMST (by numerical integration) within Monte Carlo error; a0 = 0 / 1 equal NO_BORROW / FULL_POOL; RMST of a hazard vector equal to integrate(); the log-HR quadrature equal to integrate() of its one-dimensional posterior and close to the Poisson-regression estimate with flat priors |
+| NO_BORROW, FULL_POOL, PP_FIXED (PP_FIXED since 2.0: engine `analytic`, the reference; default hdbayes, section at the top) | piecewise-exponential (PWE) hazards with conjugate Gamma power priors (`engines/R/25_survival.R`) | Gamma prior and posterior of every interval hazard in closed form; exact posterior means of S(t*) and of the RMST (by numerical integration) within Monte Carlo error; a0 = 0 / 1 equal NO_BORROW / FULL_POOL; RMST of a hazard vector equal to integrate(); the log-HR quadrature equal to integrate() of its one-dimensional posterior and close to the Poisson-regression estimate with flat priors |
 | SURV_EXNEX | Jiayue's survborrowpaper 0.1.1 JAGS core, vendored (`engines/R/26_survborrowpaper_core.R`, engine `27_engine_surv_exnex.R`) | the numbers of Roychoudhury & Neuenschwander (2020, "RN2020") that the 2026-10-27 review reproduced (Fiocco data): Table 2 yearly survival and median survival for EX and EXNEX, the prior ENE 58.8 (paper 58), the posterior ENE (review 100 / 79, paper 96 / 76), the robust prior ENE 28.1; ex_probability = 1 / 0; the treatment-arm extension recovers a known log HR |
 
 Design choices in this batch (proposed in the 2026-10-27 review of Jiayue's package,

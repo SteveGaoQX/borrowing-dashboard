@@ -3,6 +3,7 @@ records, the arm summaries a survival dataset carries, their check against the r
 Kaplan-Meier curves of the Data page. The R engines read only the per-interval summaries (engines/R/25_survival.R)."""
 from __future__ import annotations
 
+import itertools
 import math
 from typing import Iterable
 
@@ -310,6 +311,28 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
         out.append("EB_PP needs at least one historical study")
     if method_id == "PP_FIXED" and isinstance(a0, list) and H and len(a0) not in (1, H):
         out.append(f"PP_FIXED: a0 has {len(a0)} values; give one or one per historical study ({H})")
+    if method_id in ("PP_FIXED", "NPP"):
+        engine = params.get("engine", "hdbayes")
+        stray = (["grid_size"] if engine == "hdbayes" else ["baseline_prior", "mcmc", "a0_grid"])
+        stray = [k for k in stray if k in params]
+        if stray:
+            out.append(f"{method_id} on survival: {', '.join(stray)} {'apply' if len(stray) > 1 else 'applies'} only for engine "
+                       f"{'quadrature' if engine == 'hdbayes' else 'hdbayes'}")
+    if method_id in ("PP_FIXED", "NPP") and params.get("engine", "hdbayes") == "hdbayes":
+        # hdbayes' pwe.pp / pwe.npp (engines/R/35_engine_power_prior_survival.R): one a0 for the stacked external studies
+        if method_id == "PP_FIXED" and isinstance(a0, list) and len(set(a0)) > 1:
+            out.append("PP_FIXED on survival (hdbayes) takes one a0 for all historical studies; per-study a0 needs engine analytic")
+        if method_id == "NPP" and H < 1:
+            out.append("NPP needs at least one historical study")
+        grid = params.get("a0_grid")
+        if method_id == "NPP" and isinstance(grid, list) and (len(grid) < 3 or grid[0] != 0 or grid[-1] != 1
+                                                              or any(b <= a for a, b in itertools.pairwise(grid))):
+            out.append("NPP: a0_grid must increase strictly from 0 to 1 with at least 3 values")
+        mc = params.get("mcmc") or {}
+        chains, warmup = mc.get("chains", 4), mc.get("warmup", 1000)
+        iterations = mc.get("iter", warmup + math.ceil((n_draws or 20000) / chains))
+        if iterations <= warmup or chains * (iterations - warmup) < 1000:
+            out.append(f"{method_id} on survival (hdbayes) needs at least 1000 retained draws and iter greater than warmup")
     if method_id != "SURV_EXNEX":
         return out
     if K < 2:

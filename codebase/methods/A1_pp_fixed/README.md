@@ -56,7 +56,7 @@ the logit intercept instead of Beta(1, 1)). Runtime under 1 s.
 | binary | ready (closed form + BayesPPD) | BayesPPD, hdbayes, psborrow2, StudyPrior | none |
 | continuous | ready since 2026-10-26 (closed form, arm sd known: `engine_pp_fixed_normal`, engines/R/22_engines_continuous.R; checked in test-continuous.R) | BayesPPD (separate variance per historical dataset), hdbayes, psborrow2, powerprior (common variance) | none for the engine; a cross-package comparison would need matching variance models (trap 2 in platform_todo_detail.md §5.1) |
 | count | none | BayesPPD (Poisson), hdbayes (poisson GLM) | engine; paper side only GLM-general (no dedicated count application) |
-| survival | none | hdbayes (PWE, AFT, cure; CmdStan), BayesPPDSurv (PWE), psborrow2 (Exp, WeibPH, PWE) | engine; Rockfish for hdbayes / psborrow2; BayesPPDSurv borrows on the treatment effect by default |
+| survival | ready (PP_FIXED 2.0, 2026-12-20): hdbayes `pwe.pp` (`engines/R/35_engine_power_prior_survival.R`), the proportional-hazards model of Psioda, Soukup & Ibrahim (2018); the previous Gamma-PWE engine (`engine_pp_fixed_survival`) stays as engine `analytic` | hdbayes (PWE, AFT, cure; CmdStan), BayesPPDSurv (PWE), psborrow2 (Exp, WeibPH, PWE) | per-study a0 only with engine analytic; not done: BayesPPDSurv (its normalized version does not share the baseline), psborrow2 (no normalized power prior). Comparison with the previous engine: `runs/survival_hdbayes/` and docs/design/SURVIVAL_ENDPOINT.md |
 
 ## TODOs
 

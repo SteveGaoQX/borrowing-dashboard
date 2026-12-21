@@ -7,16 +7,17 @@ import json
 import math
 import os
 import re
+import subprocess
 
 import pandas as pd
 import pytest
 
-from dynborrow import EXAMPLES_DIR
+from dynborrow import ENGINES_DIR, EXAMPLES_DIR
 from dynborrow.agent.explain import results_facts
 from dynborrow.agent.tools import PlanningToolbox
 from dynborrow.app import views
 from dynborrow.compare import anchor_positions, comparison_summary
-from dynborrow.engine.runner import ExecutionRefused, gate_plan, run_plan
+from dynborrow.engine.runner import RSCRIPT, ExecutionRefused, gate_plan, run_plan
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister, ParamError
 from dynborrow.schemas import check_dataset, check_plan, estimand_endpoint_issues, participant_level_issues, schema_errors
@@ -26,6 +27,29 @@ from dynborrow.survival import (arm_summary, default_t_star, interval_summary, k
 DATASETS = EXAMPLES_DIR / "datasets"
 NAME = "synthetic_survival_v1"
 HAS_JAGS = os.environ.get("DYNBORROW_LOCAL_JAGS") == "1"
+
+
+def _has_hdbayes() -> bool:
+    """Whether the default survival engine of PP_FIXED and NPP (hdbayes + cmdstanr + CmdStan, Stan compiled locally) can
+    run here; CI's R library has no hdbayes."""
+    if os.environ.get("DYNBORROW_LOCAL_STAN") != "1":
+        return False
+    probe = ("ok <- requireNamespace('hdbayes', quietly = TRUE) && requireNamespace('cmdstanr', quietly = TRUE) && "
+             "!is.null(tryCatch(cmdstanr::cmdstan_version(error_on_NA = FALSE), error = function(e) NULL)); cat(if (isTRUE(ok)) 'yes' else 'no')")
+    try:
+        out = subprocess.run([RSCRIPT, "-e", probe], cwd=str(ENGINES_DIR), capture_output=True, text=True, timeout=120, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return out.stdout.strip().endswith("yes")
+
+
+def _reference_engines(plan: dict) -> dict:
+    """PP_FIXED and NPP on their reference engines (analytic, quadrature: closed form / quadrature in R, no hdbayes or
+    CmdStan), for the tests that check the rest of the pipeline; the default engine has its own test below."""
+    for c in plan["configurations"]:
+        if c["method_id"] in ("PP_FIXED", "NPP"):
+            c["params"] = {**c.get("params", {}), "engine": "analytic" if c["method_id"] == "PP_FIXED" else "quadrature"}
+    return plan
 
 
 def _load(name: str = NAME) -> dict:
@@ -114,9 +138,22 @@ def test_register_on_a_survival_dataset():
     assert "endpoint 'binary' not supported" in {r["method_id"]: r for r in reg.compatibility(_load("synthetic_concordant_v1"))}["SURV_EXNEX"]["reasons"]
     one = copy.deepcopy(ds); one["endpoint"]["time_breaks"] = [0, 24]
     assert any("needs >= 2 time intervals" in x for x in {r["method_id"]: r for r in reg.compatibility(one)}["SURV_EXNEX"]["reasons"])
-    assert reg.validate_params("PP_FIXED", {"a0": 0.3}, "survival") == {"a0": 0.3, "engine": "analytic"}
-    with pytest.raises(ParamError):
-        reg.validate_params("PP_FIXED", {"a0": 0.3, "engine": "BayesPPD"}, "survival")
+    # PP_FIXED 2.0: hdbayes' proportional-hazards pwe.pp is the survival default; the previous engine stays as analytic
+    assert reg.validate_params("PP_FIXED", {"a0": 0.3}, "survival") == {"a0": 0.3, "engine": "hdbayes", "adjust": True}
+    assert reg.validate_params("PP_FIXED", {"a0": 0.3, "engine": "analytic"}, "survival")["engine"] == "analytic"
+    assert reg.validate_params("PP_FIXED", {"a0": 0.3}, "binary") == {"a0": 0.3, "engine": "analytic"}
+    assert reg.get("PP_FIXED").version == "2.0"
+    for bad in ({"engine": "BayesPPD"}, {"baseline_prior": {"dist": "gamma", "sd": 1}}, {"baseline_prior": {"dist": "half_normal", "sd": 0}},
+                {"mcmc": {"chains": 1}}, {"adjust": "yes"}):
+        with pytest.raises(ParamError):
+            reg.validate_params("PP_FIXED", {"a0": 0.3, **bad}, "survival")
+    # what the schema cannot say: one a0 for the stacked studies, settings of the other engine, enough draws
+    issues = lambda p: survival_param_issues("PP_FIXED", reg.validate_params("PP_FIXED", p, "survival"), ds, 20000)
+    assert issues({"a0": [0.5, 0.5, 0.5]}) == []
+    assert any("one a0 for all historical studies" in x for x in issues({"a0": [0.2, 0.5, 0.9]}))
+    assert issues({"a0": [0.2, 0.5, 0.9], "engine": "analytic"}) == []
+    assert any("apply only for engine hdbayes" in x for x in issues({"a0": 0.5, "engine": "analytic", "mcmc": {"chains": 4}, "baseline_prior": {"dist": "half_normal", "sd": 5}}))
+    assert any("1000 retained draws" in x for x in issues({"a0": 0.5, "mcmc": {"chains": 2, "warmup": 100, "iter": 300}}))
     p = reg.validate_params("SURV_EXNEX", {}, "survival")
     assert p["ex_probability"] == 0.5 and p["nex_sd"] == 1 and "nex_mean" not in p
     for bad in ({"ex_probability": 1.5}, {"nex_sd": 0}, {"hyperpriors": {"heterogeneity_sd": -1}}, {"mcmc": {"chains": 0}}, {"robust_weight": 0.2}):
@@ -129,7 +166,10 @@ def test_register_on_a_survival_dataset():
 
 def test_register_survival_engine_reads_equal_the_schema():
     from test_register_engine_parity import _engine_reads, _schema_params
-    assert _engine_reads(("25_survival.R", "engine_pp_fixed_survival")) == _schema_params("PP_FIXED", "survival")
+    # PP_FIXED 2.0: the hdbayes engine and the previous one (engine analytic) together read exactly the schema's parameters
+    f = "35_engine_power_prior_survival.R"
+    assert _engine_reads((f, "engine_power_prior_survival"), (f, "engine_pp_fixed_survival_hdbayes"), (f, "power_prior_surv_params"),
+                         ("25_survival.R", "engine_pp_fixed_survival")) == _schema_params("PP_FIXED", "survival")
     assert _engine_reads(("27_engine_surv_exnex.R", "engine_surv_exnex")) == _schema_params("SURV_EXNEX", "survival")
 
 
@@ -180,7 +220,7 @@ def test_planning_tools_describe_and_default_a_survival_dataset():
 @pytest.fixture(scope="module")
 def survival_run(tmp_path_factory):
     ds = _load()
-    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
+    plan = _reference_engines(example_plan(ds, status="confirmed", dataset_dir=DATASETS))
     if not HAS_JAGS:
         plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] != "SURV_EXNEX"]
     return ds, plan, run_plan(plan, ds, MethodRegister(), out_root=tmp_path_factory.mktemp("runs"), dataset_dir=DATASETS)
@@ -328,7 +368,7 @@ def _one_interval(tmp_path):
 def test_one_interval_dataset_runs_end_to_end(tmp_path):
     ds = _one_interval(tmp_path)
     assert check_dataset(ds, tmp_path) == []
-    plan = example_plan(ds, status="confirmed", dataset_dir=tmp_path)
+    plan = _reference_engines(example_plan(ds, status="confirmed", dataset_dir=tmp_path))
     assert "SURV_EXNEX" not in {c["method_id"] for c in plan["configurations"]}   # needs >= 2 intervals
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path / "runs", dataset_dir=tmp_path)
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
@@ -403,3 +443,54 @@ def test_vector_sensitivity_values_get_safe_configuration_ids():
     assert vec[0]["params"]["ex_probability"] == [0.1, 0.2, 0.3, 0.4, 0.5, 0.6] and "[0.1, 0.2" in vec[0]["label"]
     assert "surv_exnex__ex_probability_0p7" in cfgs   # scalar values keep their readable ids
     assert [c["config_id"] for c in expand_configurations(plan)] == list(cfgs)   # deterministic
+
+
+@pytest.mark.parametrize("local_stan", ["1", None])
+def test_hdbayes_engine_site_follows_local_stan(monkeypatch, local_stan):
+    """The hdbayes engines run here where Stan programs are compiled locally (DYNBORROW_LOCAL_STAN=1), else on the cluster;
+    the reference engines always run here."""
+    monkeypatch.delenv("DYNBORROW_DEFAULT_SITE", raising=False)
+    if local_stan is None:
+        monkeypatch.delenv("DYNBORROW_LOCAL_STAN", raising=False)
+    else:
+        monkeypatch.setenv("DYNBORROW_LOCAL_STAN", local_stan)
+    reg = MethodRegister()
+    for mid, ref in (("PP_FIXED", "analytic"), ("NPP", "quadrature")):
+        assert reg.get(mid).site_for("hdbayes") == ("local" if local_stan == "1" else "rockfish")
+        assert reg.get(mid).site_for(ref) == "local"
+
+
+@pytest.mark.skipif(not _has_hdbayes(), reason="hdbayes, cmdstanr or CmdStan not available (or DYNBORROW_LOCAL_STAN != 1)")
+def test_default_power_prior_engines_run_end_to_end(tmp_path):
+    """PP_FIXED and NPP with their default survival engine (hdbayes): the plan as drafted, no engine given."""
+    ds = _load()
+    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
+    plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] in ("NO_BORROW", "PP_FIXED")]
+    plan["configurations"].append({"config_id": "npp", "method_id": "NPP", "role": "comparator", "params": {}, "label": "NPP", "rationale": "default engine"})
+    rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path / "runs", dataset_dir=DATASETS)
+    assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
+    by = {r["method_id"]: r for r in rec.results}
+    for mid in ("PP_FIXED", "NPP"):
+        r = by[mid]
+        assert r["engine"]["name"] == "hdbayes" and schema_errors(r, "result") == []
+        assert views.ph_treatment(r)
+        covs = r["borrowing"]["conflict_diagnostics"]["covariates"]
+        assert r["survival"]["log_hr"]["label"] == ("conditional" if covs else "marginal")
+    assert not views.ph_treatment(by["NO_BORROW"])
+
+
+def test_views_read_the_model_and_the_log_hr_label_of_each_result():
+    """The treatment curve of PP_FIXED / NPP is their own only with the hdbayes engine; the log HR is labelled per result,
+    and a run with marginal and conditional log HRs says they differ."""
+    def res(cid, mid, engine, label):
+        return {"config_id": cid, "method_id": mid, "status": "ok", "engine": {"name": engine},
+                "survival": {"log_hr": {"computed": True, "label": label, "definition": f"{label} log HR"}}}
+    pp_h, pp_a = res("pp", "PP_FIXED", "hdbayes", "conditional"), res("pp_ref", "PP_FIXED", "analytic", "marginal")
+    npp_h, npp_q = res("npp", "NPP", "hdbayes", "marginal"), res("npp_ref", "NPP", "quadrature", "marginal")
+    nb = res("nb", "NO_BORROW", "borrowengines", "marginal")
+    assert views.ph_treatment(pp_h) and views.ph_treatment(npp_h)
+    assert not any(views.ph_treatment(r) for r in (pp_a, npp_q, nb))
+    assert views.log_hr_note([nb, npp_h]) == "log HR: marginal — marginal log HR"
+    mixed = views.log_hr_note([nb, pp_h])
+    assert "not directly comparable" in mixed and "conditional: pp" in mixed and "marginal: nb" in mixed
+    assert "marginal" not in views.QUANTITY_LABELS["log_hr"].split("(")[0]

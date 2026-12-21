@@ -70,7 +70,7 @@ def test_unadjusted_answer_reaches_a_method_with_optional_covariates():
     # Studio passes the answer: the run call in studio.py hands mode() to run_options
     import inspect
     from dynborrow.app import studio
-    assert "S.run_options(available(), chosen, values(), cutoff(), mode(), REGISTER)" in inspect.getsource(studio)
+    assert "S.run_options(available(), chosen, values(), cutoff(), mode(), REGISTER, ds())" in inspect.getsource(studio)
     from dynborrow.screening import uses_covariates
     assert uses_covariates(R, "COMMENSURATE", com["params"], ds) is False
     assert uses_covariates(R, "COMMENSURATE", {}, ds) is True
@@ -205,9 +205,9 @@ def test_commensurate_groups_and_labels_follow_the_covariate_answer():
     import inspect
     from dynborrow.app import studio
     src = inspect.getsource(studio)
-    assert "plain = [m for m in chosen if not S.covariate_chip(m, mode())]" in src
-    assert "adjusted = [m for m in chosen if S.covariate_chip(m, mode())]" in src
-    assert 'S.adjustment_label(mid, row.get("uses_covariates") if row and row.get("status") == "ok" else None, mode())' in src   # method page: the fit wins
+    assert "plain = [m for m in chosen if not S.covariate_chip(m, mode(), ds())]" in src
+    assert "adjusted = [m for m in chosen if S.covariate_chip(m, mode(), ds())]" in src
+    assert 'S.adjustment_label(mid, row.get("uses_covariates") if row and row.get("status") == "ok" else None, mode(), ds())' in src   # method page: the fit wins
     assert "S.adjustment_label(mid)" not in src and "S.adjustment_label(m)" not in src and "S.covariate_chip(mid)" not in src
 
 
@@ -1319,3 +1319,35 @@ def test_continuous_robust_map_waits_for_the_analysts_centre():
             {"type": "set_value", "method_id": "RMAP", "param": "beta_prior", "value": -40}]
     kept = S.check_actions(acts, ["RMAP", "SAM"], {"RMAP": {"param": "beta_prior", "required": True}, "SAM": {"param": "delta", "required": False}})
     assert [(a["method_id"], a["value"]) for a in kept] == [("RMAP", "historical_mean"), ("RMAP", -40)]
+
+
+def test_power_priors_have_optional_covariates_on_survival_only():
+    """PP_FIXED and NPP (2.0) fit covariates on a survival endpoint only, with their hdbayes engine, and only when every
+    external study is participant-level (screening.covariates_possible): there they follow the covariate answer like
+    COMMENSURATE; otherwise (binary, continuous, or an external study given as interval summaries) they are unadjusted."""
+    from dynborrow.screening import _row_uses_covariates, covariates_possible, uses_covariates
+    pskm, _ = _ds("synthetic_pskm_v1")                       # survival, every external study participant-level
+    mixed, _ = _ds("synthetic_pskm_v1")                      # the same with an external study given as interval summaries
+    mixed["historical"] = [*mixed["historical"], dict(mixed["historical"][0], study_id="S2", format="interval_summary")]
+    binary = dict(pskm, endpoint={"type": "binary"})
+    sel = ["NO_BORROW", "PP_FIXED", "NPP"]
+    for mid in ("PP_FIXED", "NPP"):
+        assert R.get(mid).participant_level("survival") == "optional" and R.get(mid).participant_level("binary") is False
+        assert S.covariates_optional(R, mid, pskm) and not S.covariates_optional(R, mid, mixed)
+        assert not S.covariates_optional(R, mid, binary)
+        assert S.keep_for_mode(mid, "adjust", R, pskm) and S.keep_for_mode(mid, "ignore", R, pskm)
+        assert not S.keep_for_mode(mid, "adjust", R, mixed) and S.keep_for_mode(mid, "ignore", R, mixed)
+        assert S.adjustment_label(mid, mode="adjust", dataset=pskm) == "regression-adjusted"
+        assert S.adjustment_label(mid, mode="adjust", dataset=mixed) == "unadjusted"
+        assert S.adjustment_label(mid, True) == "regression-adjusted" and S.adjustment_label(mid, False) == "unadjusted"
+        # the engine decides: the reference engines fit no covariates
+        ref = {"engine": "analytic" if mid == "PP_FIXED" else "quadrature"}
+        assert uses_covariates(R, mid, None, pskm) and not uses_covariates(R, mid, ref, pskm)
+        assert not covariates_possible(mid, mixed) and not uses_covariates(R, mid, None, mixed)
+        cfg = {"method_id": mid, "params": {}}
+        stored = {"engine": {"name": ref["engine"]}, "borrowing": {"conflict_diagnostics": {"covariates": ["age_std"]}}}
+        assert _row_uses_covariates(R, cfg, stored, pskm) is False
+        assert _row_uses_covariates(R, cfg, dict(stored, engine={"name": "hdbayes"}), pskm) is True
+    assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=pskm)["overrides"] == \
+        {"PP_FIXED": {"adjust": False}, "NPP": {"adjust": False}}
+    assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=mixed)["overrides"] == {}

@@ -20,9 +20,11 @@ that validated statistical engines will execute after the analyst confirms it. Y
    as the known sampling SD, except in COMMENSURATE's psborrow2 engine, which estimates one common residual SD, and in
    `PS_PP`, which estimates each stratum's current SD; `PS_PP` combines strata with its own weights, so its difference is
    stratum-weighted and need not equal its treatment row minus its control row). Survival: the RMST difference at t* `rmst_difference` = `rmst_treatment - rmst_control` is the
-   primary quantity, with `rmst_control`, `survival_control` (and `survival_treatment`) at t*; `log_hr`, the marginal log
-   hazard ratio of a proportional-hazards working model, is secondary and only on request. Requests for other estimands
-   (odds ratio, ratio of means, median survival, a covariate-adjusted (conditional) hazard ratio, ...) are unsupported.
+   primary quantity, with `rmst_control`, `survival_control` (and `survival_treatment`) at t*; `log_hr`, the log hazard ratio
+   of a proportional-hazards model, is secondary and only on request; it is marginal, except for `PP_FIXED` and `NPP` with
+   their default engine hdbayes when the dataset has participant-level covariates for the current trial and every
+   external study and `adjust` is not false: then it is conditional on those covariates (each result says which). Requests
+   for other estimands (odds ratio, ratio of means, median survival, ...) are unsupported.
 5. Borrowing concerns the control arm only. Requests to borrow for the treatment arm are unsupported.
 6. When historical data exist, include a `NO_BORROW` anchor (role `anchor_no_borrowing`) and a `FULL_POOL` anchor
    (role `anchor_full_pooling`) unless the analyst explicitly declines them; they frame every borrowing result.
@@ -132,7 +134,15 @@ t*). The methods that run on it are the ones `list_methods` shows for a survival
   ratio; `log_hr_prior` {dist: normal, mean, sd}, default N(0, 10^2). `clinical_margin` is not used.
 - Decision rules: `rmst_difference` greater than 0 means the treatment arm survives longer up to t*; `log_hr` less than 0
   means a lower hazard on treatment.
-- `PP_FIXED`: `a0` as for binary (it discounts every historical study's interval likelihoods); `engine` analytic only.
+- `PP_FIXED`: `a0` as for binary, one value for all historical studies with the default engine; `engine` hdbayes (the
+  default: hdbayes pwe.pp, the proportional-hazards model of Psioda, Soukup & Ibrahim 2018, CmdStan, a few seconds; fits
+  the participant-level covariates when the current trial and every external study come as records with them; with any
+  external study as interval summaries, or `adjust` false, it fits the interval summaries without covariates) or analytic
+  (the previous independent-hazard closed form, one a0 per study allowed). With hdbayes, a0 = 0 and a0 = 1 are not the
+  same model as `NO_BORROW` and `FULL_POOL` (those keep independent treatment and control hazards).
+- `NPP`: `a0_prior` as for binary; `engine` hdbayes (the default: hdbayes pwe.npp, the same proportional-hazards model
+  with log C(a0) by bridge sampling, about half a minute; covariates as for PP_FIXED; gives `log_hr`) or quadrature (the
+  previous independent-hazard engine, no `log_hr`). It needs at least one historical study.
 - `DISCOUNT_PRIOR` (bayesDP's bdpsurvival, method "fixed"): the binary parameters, except `p_hat_method` monte_carlo only
   (`number_mcmc` default 100,000); historical studies are pooled into one.
 - `SAM` (one constant hazard per arm): `delta` in hazard units (events per unit of time) — required (rule 3); `prior_odds`

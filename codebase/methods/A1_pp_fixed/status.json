@@ -66,7 +66,7 @@
   "endpoint_gaps": {
     "binary": "无缺口：平台已经有 binary 引擎（闭式解，在方法登记表 src/dynborrow/register/methods.yaml 里状态为 ready，可以在 dashboard 上运行），并用 BayesPPD 做过交叉核对。",
     "continuous": "无缺口（2026-10-26 起）：平台有了 continuous 引擎（engine，即平台里调用这个方法的 R 代码）engines/R/22_engines_continuous.R 的 engine_pp_fixed_normal，用已知方差的正态模型闭式解（把每个臂的样本标准差当作已知的抽样标准差），register（平台的方法登记表 src/dynborrow/register/methods.yaml）里 PP_FIXED 1.1 登记了 binary 和 continuous。平台的 BayesPPD 交叉核对引擎仍只做 binary。如果以后要和现成包对照，要注意它们拟合的不是同一个模型：BayesPPD 给每个历史数据集各自一个方差，hdbayes、psborrow2、powerprior 假设所有数据共用一个方差，所以后验本来就不同，不能直接拿来互相当参照（工作计划 platform_todo_detail.md §5.1 列出的“看似可比、其实不可比”的陷阱之一）。dashboard 网页的数据选择框暂时只列 binary 数据（网页还只会显示计数和率，要等下一阶段改），continuous 目前通过 runner、agent 的规划工具和 R engine 运行。",
-    "survival": "无缺口（2026-10-27 起）：平台 engine（平台里调用这个方法的 R 代码）已经接上 survival，是 engines/R/25_survival.R 的 engine_pp_fixed_survival。模型是分段指数（PWE：把时间切成几段，每段风险是常数）：对照组每一段的风险用 Gamma 共轭先验，历史研究每一段的 Poisson 似然（事件数和暴露时间）乘 a0 次方，再加上当前对照组的数据；治疗组用自己的风险、不借用。register（平台的方法登记表 src/dynborrow/register/methods.yaml）里 PP_FIXED 1.2 登记了 survival。估计量按 Steve 和徐老师 2026-10-27 定的：主要是 t* 时刻的 RMST 差（限制平均生存时间之差，治疗减对照），默认 t* 取两个当前组最大随访时间里较小的那个、不超过最后一个分段点，用户可以改；另外报对照组 RMST 和 t* 时的生存率，需要时报边际 log HR（比例风险工作模型、不调整协变量）。验证是闭式解（engines 的 test-survival.R）。还没做的：hdbayes / psborrow2 的 PWE power prior 没有拿来对照（需要 CmdStan）；BayesPPDSurv 默认连治疗效应一起借用，口径不同，不拿来比。",
+    "survival": "无缺口：PP_FIXED 2.0（2026-12-20）起 survival 的默认 engine 是 hdbayes 0.2.0 的 pwe.pp（engines/R/35_engine_power_prior_survival.R），即 Psioda, Soukup & Ibrahim (2018) 的比例风险（PH）模型：分段指数（PWE），当前对照和外部对照共用每一段的基线风险（hdbayes 默认的 half-normal(0, 10) 初始先验），治疗效应是 log HR（用方案里的 log HR 先验，不借用），每个外部病人的对数似然乘同一个 a0（hdbayes 把外部研究叠在一起，所以只有一个 a0），RMST、t* 时生存率和 log HR 出自同一次拟合。有参与者层面数据且每个外部研究都有时用协变量（log HR 是条件的，RMST 和生存率按当前试验参与者平均）；只有区间汇总时，把每组的区间事件数和暴露时间还原成整数个伪病人，似然完全相同。旧 engine（engine_pp_fixed_survival，各组各段独立的 Gamma 风险）保留为 engine analytic，EB_PP 仍调用它；每个外部研究各用一个 a0 只能用它。a0 = 0 / 1 时这个 PH 模型不等于 NO_BORROW / FULL_POOL（它们仍是各组各段独立的 Gamma 风险）。没做的：psborrow2（没有 normalized power prior）、BayesPPDSurv（它的 normalized 版本不共用基线，借不到对照风险）。",
     "count": "（不在第一版范围内）平台没有 count 引擎。现成代码有 BayesPPD 的 Poisson 模型和 hdbayes 的 poisson GLM，论文方面只有一般 GLM 的定义，没有专门针对计数终点的应用。"
   },
   "todos": {
@@ -76,9 +76,7 @@
       "在 Rockfish 或任何装了 CmdStan（Stan 的命令行编译环境）的电脑上补跑 smoke_test.R 里的 hdbayes 部分，并记录结果（smoke_test.R 会写进 smoke_result.json）。这一段用 glm.pp(y ~ 1, binomial(\"logit\"), a0.vals = 0.5) 拟合 logit 截距模型（500 次 warmup、500 次抽样、1 条链、seed 20261019）。因为 hdbayes 在截距上用的是 N(0, 10²) 先验而不是 Beta(1,1)，按设计它只会接近、不会等于闭式解。"
     ],
     "continuous": [],
-    "survival": [
-      "（可选）跨包对照：同一份数据、同一个固定 a0，用 hdbayes 的 PWE power prior 拟合，和平台 engine 的对照组各区间风险、t* 时生存率比较，后验均值相差在 3 × MCSE（Monte Carlo 标准误）以内就算完成。hdbayes 需要 CmdStan，在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
-    ],
+    "survival": [],
     "general": [
       "把 runs/README.md 里拟定的第 1–4 项复现运行做成正式的 runs/<k>/ 文件夹，每个文件夹放 input.json、params.json、seed、expected.json、actual.json 和 CHECK.md（这是 Yao Zhao 清单的第 4 项任务：3–5 个保存了输入、固定了种子和超参数、并和可信参照核对过的可复现运行）。其中第 1、2 项已经存在于 engines 测试集，第 3 项的 a0 = 0.5 已在 smoke_test.R 里跑过，第 4 项就是上面的 C8。"
     ]
@@ -125,11 +123,11 @@
   "validation_by_endpoint": {
     "binary": "validated (check): closed form and BayesPPD in the engines test-suite",
     "continuous": "validated (check): platform engine engine_pp_fixed_normal equals the closed form to 1e-12 (engines test-continuous.R, 2026-10-26); BayesPPD / hdbayes / psborrow2 / powerprior not run by us",
-    "survival": "validated (check): platform engine engine_pp_fixed_survival equals the closed forms (Gamma prior and posterior per interval, exact posterior means of S(t*) and RMST within Monte Carlo error, a0 = 0 / 1 = NO_BORROW / FULL_POOL; engines test-survival.R, 2026-10-27); earlier: RWD_two_steps in-house PWE power prior (rstan) used, unchecked; hdbayes / psborrow2 / BayesPPDSurv not run by us"
+    "survival": "validated (check): hdbayes engine (PP_FIXED 2.0, engines test-survival-power-prior-hdbayes.R, 2026-12-20): the pseudo-patients carry exactly each group's interval events and exposure and hdbayes' own log likelihood of them equals the interval Poisson form; with the priors made equal the log HR posterior equals the previous engine's exact PH quadrature within MCSE; a0 = 0 equals hdbayes' pwe.post; two external studies under one a0 equal their summed data. Previous engine (now engine analytic): closed forms, test-survival.R (2026-10-27)"
   },
   "validation_summary_en": {
     "binary": "Matches the closed-form posterior to 1e-12, including the a0 = 0 and 1 limits; BayesPPD's two.grp.fixed.a0 agrees with the closed form to 1e-10.",
     "continuous": "Matches the closed-form normal posterior to 1e-12, including the no-borrowing and full-pooling limits; the BayesPPD, hdbayes, psborrow2 and powerprior versions were not run.",
-    "survival": "Matches the closed-form Gamma prior and posterior per interval; posterior means of survival at t* and RMST match exact values within Monte Carlo error."
+    "survival": "hdbayes pwe.pp: exact data construction, log HR equal to an exact quadrature when the priors match (within MCSE), a0 = 0 equal to hdbayes' pwe.post."
   }
 }

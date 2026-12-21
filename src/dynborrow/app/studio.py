@@ -656,7 +656,7 @@ def server(input, output, session):
             except Exception as e:  # noqa: BLE001 - the page opens whatever the check finds; the error is shown in its place
                 ck[key], ck[key + "_error"] = None, f"{type(e).__name__}: {e}"
         check.set(ck)
-        listed_now = [a for a in avail if S.keep_for_mode(a, m, REGISTER)]
+        listed_now = [a for a in avail if S.keep_for_mode(a, m, REGISTER, d)]
         selected.set(list(S.starting_set(listed_now, d, m)))
         cutoff.set(next((r["probability"] for r in plan.get("decision_rules", []) if r.get("probability") is not None), 0.975))
         alpha.set(round(1 - cutoff(), 6))
@@ -915,7 +915,7 @@ def server(input, output, session):
         return d["endpoint"]["type"] if d else None
 
     def listed() -> list[str]:
-        return [m for m in available() if S.keep_for_mode(m, mode(), REGISTER)]
+        return [m for m in available() if S.keep_for_mode(m, mode(), REGISTER, ds())]
 
     def suggested() -> dict:
         d = ds()
@@ -958,7 +958,7 @@ def server(input, output, session):
             return
         mode.set(m)
         with reactive.isolate():
-            selected.set(list(S.starting_set([a for a in available() if S.keep_for_mode(a, m, REGISTER)], ds(), m)))
+            selected.set(list(S.starting_set([a for a in available() if S.keep_for_mode(a, m, REGISTER, ds())], ds(), m)))
 
     def apply_value(mid, param, value) -> str | None:
         if isinstance(value, float) and value.is_integer() and param == "total_borrow":
@@ -1073,7 +1073,7 @@ def server(input, output, session):
                 sets.append(f"{r['param']} = {r['value']}{tag}")
             items.append(ui.tags.li(
                 ui.span(class_="dot", style=f"background:{_color(mid)}"),
-                ui.div(ui.div(ui.tags.b(S.method_name(mid, REGISTER)), ui.span(f"  {S.adjustment_label(mid, mode=mode())}", class_="src"),
+                ui.div(ui.div(ui.tags.b(S.method_name(mid, REGISTER)), ui.span(f"  {S.adjustment_label(mid, mode=mode(), dataset=ds())}", class_="src"),
                               ui.span("  benchmark", class_="src") if mid in ANCHORS else None),
                        ui.div("; ".join(sets) if sets else "no settings", class_="src", style="margin-top:2px"), style="min-width:0"),
                 ui.span(S.typical_runtime(mid, REGISTER, _ep())["label"], class_="set")))
@@ -1101,7 +1101,7 @@ def server(input, output, session):
             return
         try:   # draft the exact plan that will run, so the analyst approves what executes
             s = RunSession(d, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=4)
-            s.compare_all(S.run_options(available(), chosen, values(), cutoff(), mode(), REGISTER))
+            s.compare_all(S.run_options(available(), chosen, values(), cutoff(), mode(), REGISTER, ds()))
             if s.error or s.state.get("status") != "needs_review":
                 raise RuntimeError(s.error or f"the plan could not be prepared (status {s.state.get('status')})")
         except Exception as e:
@@ -1321,7 +1321,7 @@ def server(input, output, session):
             v = next(iter((values().get(mid) or {}).values()), None)
             g = S.plan_guide(mid, ds(), v) if mid not in ANCHORS else {}
             out.append({"method_id": mid, "name": S.method_name(mid, REGISTER), "how": S.method_how(mid),
-                        "adjustment": S.adjustment_label(mid, mode=mode()), "benchmark": mid in ANCHORS,
+                        "adjustment": S.adjustment_label(mid, mode=mode(), dataset=ds()), "benchmark": mid in ANCHORS,
                         "selected": mid in ANCHORS or mid in selected(), "suggested_because": sug.get(mid),
                         "analyst_sets": g.get("set"), "good_to_know": g.get("note"),
                         "caution": S.caution(mid, ds()), "typical_time": S.typical_runtime(mid, REGISTER, _ep())["label"]})
@@ -1550,8 +1550,8 @@ def server(input, output, session):
             chips = [ui.span(rt["label"], class_="chip warm" if rt["remote"] else "chip")]
             if mid in sug and not locked:
                 chips.insert(0, ui.span("suggested", class_="chip blue"))
-            if S.covariate_chip(mid, mode()):
-                chips.append(ui.span(S.covariate_chip(mid, mode()), class_="chip", title=S.adjustment_label(mid, mode=mode())))
+            if S.covariate_chip(mid, mode(), ds()):
+                chips.append(ui.span(S.covariate_chip(mid, mode(), ds()), class_="chip", title=S.adjustment_label(mid, mode=mode(), dataset=ds())))
             if S.inference_word(mid):
                 chips.append(ui.span(S.inference_word(mid).lower(), class_="chip"))
             if on and not locked:       # the primary analysis can be chosen here too, on every page
@@ -1752,14 +1752,14 @@ def server(input, output, session):
         cov_card = None
         if q:
             names = ", ".join(q["covariates"][:6]) + ("…" if len(q["covariates"]) > 6 else "")
-            adj = [m for m in available() if S.adjustment_label(m, mode=mode()) != "unadjusted"]
+            adj = [m for m in available() if S.adjustment_label(m, mode=mode(), dataset=ds()) != "unadjusted"]
             cov_card = ui.div(
                 ui.div(f"Covariates ({names})", class_="kick"),
                 ui.div("Which analyses do you want?", class_="t"),
                 ui.div(*[ui.tags.button(lbl, class_="on" if mode() == k else None, onclick=js("cov_mode", k)) for k, lbl in q["choices"].items()],
                        class_="seg"),
                 ui.div(q["why"], class_="m"),
-                ui.div("Adjusted here: " + ", ".join(f"{S.METHOD_INFO.get(m, {}).get('short', m)} ({S.adjustment_label(m, mode=mode())})" for m in adj)
+                ui.div("Adjusted here: " + ", ".join(f"{S.METHOD_INFO.get(m, {}).get('short', m)} ({S.adjustment_label(m, mode=mode(), dataset=ds())})" for m in adj)
                        + (". SAM and PS-SAM are related analyses, but PS-SAM builds its prior from trimmed, re-weighted external controls, so their external information differs." if {"SAM", "PS_SAM"} <= set(available()) else "."),
                        class_="m") if adj else None,
                 class_="scard")
@@ -1929,8 +1929,8 @@ def server(input, output, session):
         chosen = [m for m in listed() if m in selected()]
         vals = values()
         q = question()
-        plain = [m for m in chosen if not S.covariate_chip(m, mode())]
-        adjusted = [m for m in chosen if S.covariate_chip(m, mode())]
+        plain = [m for m in chosen if not S.covariate_chip(m, mode(), ds())]
+        adjusted = [m for m in chosen if S.covariate_chip(m, mode(), ds())]
         muted = "color:var(--muted);font-size:.84rem"
 
         prim = primary()
@@ -2253,7 +2253,7 @@ def server(input, output, session):
             verdict_chip = ui.span("decision rule met" if v["meets"] else "decision rule not met", class_="chip ok" if v["meets"] else "chip")
         cs = S.cautions(result, row)
         head = ui.div(ui.div(ui.div(ui.tags.h1(S.method_name(mid, REGISTER)), verdict_chip,
-                                    ui.span(S.adjustment_label(mid, row.get("uses_covariates") if row and row.get("status") == "ok" else None, mode()) if mid not in ANCHORS else "benchmark", class_="chip"),
+                                    ui.span(S.adjustment_label(mid, row.get("uses_covariates") if row and row.get("status") == "ok" else None, mode(), ds()) if mid not in ANCHORS else "benchmark", class_="chip"),
                                     style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"),
                              ui.div(S.method_how(mid), class_="how"),
                              ui.div(S.caution(mid, d), class_="mwarn", style="margin-top:4px") if S.caution(mid, d) else None),

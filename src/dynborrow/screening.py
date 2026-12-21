@@ -244,14 +244,37 @@ def _thresholds() -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ 2. methods
+# PP_FIXED and NPP fit covariates only on a survival endpoint, only with their hdbayes engine (the schema default there),
+# and only when the current trial and every external study come as participant-level records: with any external study
+# as interval summaries the engine fits the summaries without covariates (35_engine_power_prior_survival.R).
+POWER_PRIOR_SURVIVAL = ("PP_FIXED", "NPP")
+POWER_PRIOR_COVARIATE_ENGINE = "hdbayes"
+
+
+def covariates_possible(method_id: str, dataset: dict | None, params: dict | None = None) -> bool:
+    """Whether a method whose covariates are optional can fit them on this dataset with these params: the dataset has
+    covariate columns; for PP_FIXED and NPP on survival also engine hdbayes (the default) and every external study as
+    participant-level records. The screening, the Studio and the planning tools use this one rule."""
+    cols = ((dataset or {}).get("participant_level") or {}).get("columns") or {}
+    if not cols.get("covariates"):
+        return False
+    if method_id in POWER_PRIOR_SURVIVAL and ((dataset or {}).get("endpoint") or {}).get("type") == "survival":
+        if (params or {}).get("engine", POWER_PRIOR_COVARIATE_ENGINE) != POWER_PRIOR_COVARIATE_ENGINE:
+            return False
+        hist = (dataset or {}).get("historical") or []
+        return bool(hist) and all(h.get("format") == "participant_level" for h in hist)
+    return True
+
+
 def uses_covariates(register: MethodRegister, method_id: str, params: dict | None = None, dataset: dict | None = None) -> bool:
     """Whether the method fits participant-level covariates: always for participant_level: true; for
-    participant_level: optional (COMMENSURATE) only when the dataset is given and has covariate columns and the
-    configuration's `adjust` is not false (the engine's rule); without a dataset, False."""
-    req = register.get(method_id).data_requirements.get("participant_level")
+    participant_level: optional (COMMENSURATE; PP_FIXED and NPP on survival) only when the dataset is given, the method
+    can fit them there (covariates_possible) and the configuration's `adjust` is not false (the engine's rule); without
+    a dataset, False."""
+    endpoint = ((dataset or {}).get("endpoint") or {}).get("type")
+    req = register.get(method_id).participant_level(endpoint)
     if req == "optional":
-        cols = ((dataset or {}).get("participant_level") or {}).get("columns") or {}
-        return bool(cols.get("covariates")) and (params or {}).get("adjust", True) is not False
+        return covariates_possible(method_id, dataset, params) and (params or {}).get("adjust", True) is not False
     return req is True
 
 
@@ -265,10 +288,15 @@ def fitted_covariates(result: dict | None) -> bool | None:
 
 def _row_uses_covariates(register: MethodRegister, config: dict, result: dict | None, dataset: dict) -> bool:
     """A result row's covariate flag: for a method whose covariates are optional, what the successful fit actually did
-    (fitted_covariates); otherwise, and before a result exists, what the configuration asks for (uses_covariates)."""
+    (fitted_covariates; for PP_FIXED / NPP, the engine the result used); otherwise, and before a result exists, what the configuration asks for (uses_covariates)."""
     asked = uses_covariates(register, config["method_id"], config.get("params"), dataset)
-    if result is None or register.get(config["method_id"]).data_requirements.get("participant_level") != "optional":
+    endpoint = ((dataset or {}).get("endpoint") or {}).get("type")
+    if result is None or register.get(config["method_id"]).participant_level(endpoint) != "optional":
         return asked
+    # PP_FIXED / NPP: only a result of their hdbayes engine can have fitted covariates, whatever the configuration asked
+    if config["method_id"] in POWER_PRIOR_SURVIVAL and endpoint == "survival" and \
+            ((result.get("engine") or {}).get("name")) != POWER_PRIOR_COVARIATE_ENGINE:
+        return False
     fitted = fitted_covariates(result)
     return asked if fitted is None else fitted
 
@@ -400,8 +428,8 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
         questions.append(f"Clinical margin set to {plan['estimand']['clinical_margin']} (platform example value).")
     if decision_probability is None:
         questions += decision_rule_questions(plan)
-    # a configuration the plan's gates refuse (e.g. survival NPP while the estimand includes log_hr) is left out with the
-    # gates' reason instead of blocking the whole comparison; anchors are never dropped
+    # a configuration the plan's gates refuse (e.g. survival NPP with engine quadrature while the estimand includes
+    # log_hr) is left out with the gates' reason instead of blocking the whole comparison; anchors are never dropped
     from .agent.tools import PlanningToolbox   # local import: agent.tools imports this module
     box = PlanningToolbox(dataset, register, dataset_dir=dataset_dir)
     # srEC is checked last (below): its time grid depends on t*, which becomes PSKM's tau when PSKM stays in the plan

@@ -27,9 +27,11 @@ from ..screening import (
     ANCHORS,
     AUC_POOR_OVERLAP,
     OUTSIDE_SUPPORT_POOR,
+    POWER_PRIOR_SURVIVAL,
     SMD_NEGLIGIBLE,
     SMD_SUBSTANTIAL,
     UNSET_DEFAULTS,
+    covariates_possible,
 )
 
 # ---------------------------------------------------------------------------------------------- method catalogue
@@ -147,6 +149,9 @@ COMMENSURATE_SECONDS = {"binary": 15, "continuous": 7}
 # fit; the bootstrap option: n_boot + 1 fits); survival 11.7 s per srEC_Surv fit at n_grid 10, and the default runs
 # n_boot + 1 = 51 fits, about 10 minutes (Skipjack's cores are slower: 29 s per fit there).
 SREC_SECONDS = {"continuous": 2, "survival": 600}
+# PP_FIXED / NPP on survival (hdbayes, CmdStan), Mac mini 2026-12-20, synthetic_survival_v1, 20,000 draws: PP_FIXED about
+# 6 s; NPP about 30 s the first time for an external data set (log C(a0) on 19 a0 values), about 5 s after that.
+POWER_PRIOR_SURVIVAL_SECONDS = {"PP_FIXED": 6, "NPP": 30}
 COMMENSURATE_FIRST_COMPILE = 3
 
 
@@ -171,6 +176,8 @@ def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | No
         seconds = COMMENSURATE_SECONDS.get(endpoint or "binary", TYPICAL_SECONDS["COMMENSURATE"])
     if method_id == "SREC":
         seconds = SREC_SECONDS.get(endpoint or "continuous", 2)
+    if endpoint == "survival" and engine == "hdbayes":
+        seconds = POWER_PRIOR_SURVIVAL_SECONDS.get(method_id, seconds)
     remote = site == "rockfish"
     if seconds < 60:
         label = f"≈{seconds} s"
@@ -199,25 +206,38 @@ ADJUSTMENT = {"PSCL": "PS-stratified", "PSKM": "PS-stratified", "PS_SAM": "PS-we
               "SREC": "regression-adjusted (AIPW)", "PS_COMMENSURATE": "PS-weighted or matched"}
 
 
-# methods whose covariates are optional (participant_level: optional): adjusted only in a result that fitted them
-ADJUSTMENT_OPTIONAL = {"COMMENSURATE": "regression-adjusted"}
+# methods whose covariates are optional (participant_level: optional): adjusted only in a result that fitted them.
+# None = on every endpoint; otherwise only on the endpoints listed (the register's participant_level per endpoint).
+ADJUSTMENT_OPTIONAL = {"COMMENSURATE": "regression-adjusted", "PP_FIXED": "regression-adjusted", "NPP": "regression-adjusted"}
+OPTIONAL_ENDPOINTS = {"COMMENSURATE": None, "PP_FIXED": {"survival"}, "NPP": {"survival"}}
 
 
-def optional_adjusted(method_id: str, uses_covariates: bool | None = None, mode: str | None = None) -> bool:
+def _endpoint(dataset: dict | None) -> str | None:
+    return ((dataset or {}).get("endpoint") or {}).get("type")
+
+
+def optional_adjusted(method_id: str, uses_covariates: bool | None = None, mode: str | None = None,
+                      dataset: dict | None = None) -> bool:
     """Whether a method whose covariates are optional is adjusted: after a run, as the result row says
     (`uses_covariates`, screening.comparison_table); before, as the analyst's covariate answer says (run_options
-    passes adjust = mode != 'ignore', so 'adjust' and 'both' fit covariates)."""
+    passes adjust = mode != 'ignore', so 'adjust' and 'both' fit covariates) where its covariates are optional: PP_FIXED
+    and NPP only on a survival dataset whose external studies are all participant-level (screening.covariates_possible;
+    without the dataset, not adjusted)."""
     if method_id not in ADJUSTMENT_OPTIONAL:
         return False
     if uses_covariates is not None:
         return bool(uses_covariates)
+    eps = OPTIONAL_ENDPOINTS.get(method_id)
+    if eps is not None and (_endpoint(dataset) not in eps or not covariates_possible(method_id, dataset)):
+        return False
     return mode in ("adjust", "both")
 
 
-def adjustment_label(method_id: str, uses_covariates: bool | None = None, mode: str | None = None) -> str:
+def adjustment_label(method_id: str, uses_covariates: bool | None = None, mode: str | None = None,
+                     dataset: dict | None = None) -> str:
     """How a method treats covariates. For a method whose covariates are optional, pass the result row's
-    `uses_covariates` after a run, or the analyst's covariate answer `mode` before one."""
-    if optional_adjusted(method_id, uses_covariates, mode):
+    `uses_covariates` after a run, or the analyst's covariate answer `mode` (and the dataset) before one."""
+    if optional_adjusted(method_id, uses_covariates, mode, dataset):
         return ADJUSTMENT_OPTIONAL[method_id]
     return ADJUSTMENT.get(method_id, "unadjusted")
 
@@ -243,22 +263,28 @@ def covariate_question(cov: dict | None) -> dict | None:
             "default": "both" if verdict in ("moderate", "substantial") else "ignore", "choices": COVARIATE_MODES}
 
 
-def uses_covariates(register: MethodRegister, method_id: str) -> bool:
-    """Whether the method needs participant-level covariates (participant_level: true). A method with
-    participant_level: optional (COMMENSURATE) fits them or not as its `adjust` parameter says: see covariates_optional."""
-    return register.get(method_id).data_requirements.get("participant_level") is True
+def uses_covariates(register: MethodRegister, method_id: str, dataset: dict | None = None) -> bool:
+    """Whether the method needs participant-level covariates (participant_level: true) on the dataset's endpoint. A
+    method with participant_level: optional (COMMENSURATE; PP_FIXED and NPP on survival) fits them or not as its
+    `adjust` parameter says: see covariates_optional."""
+    return register.get(method_id).participant_level(_endpoint(dataset)) is True
 
 
-def covariates_optional(register: MethodRegister, method_id: str) -> bool:
-    return register.get(method_id).data_requirements.get("participant_level") == "optional"
+def covariates_optional(register: MethodRegister, method_id: str, dataset: dict | None = None) -> bool:
+    """participant_level: optional on the dataset's endpoint; PP_FIXED and NPP also need every external study as
+    participant-level records (screening.covariates_possible), otherwise they are unadjusted only."""
+    if register.get(method_id).participant_level(_endpoint(dataset)) != "optional":
+        return False
+    return method_id not in POWER_PRIOR_SURVIVAL or covariates_possible(method_id, dataset)
 
 
-def keep_for_mode(method_id: str, mode: str | None, register: MethodRegister) -> bool:
+def keep_for_mode(method_id: str, mode: str | None, register: MethodRegister, dataset: dict | None = None) -> bool:
     """Whether a method belongs to the list under the analyst's covariate answer (anchors always do; a method whose
-    covariates are optional belongs to both lists and runs adjusted or not as the answer says, see run_options)."""
-    if method_id in ANCHORS or mode in (None, "both") or covariates_optional(register, method_id):
+    covariates are optional on this dataset belongs to both lists and runs adjusted or not as the answer says, see
+    run_options)."""
+    if method_id in ANCHORS or mode in (None, "both") or covariates_optional(register, method_id, dataset):
         return True
-    cov = uses_covariates(register, method_id)
+    cov = uses_covariates(register, method_id, dataset)
     return cov if mode == "adjust" else not cov
 
 
@@ -323,10 +349,10 @@ def inference_word(method_id: str) -> str | None:
     return "Frequentist" if method_id in FREQUENTIST else "Bayesian"
 
 
-def covariate_chip(method_id: str, mode: str | None = None) -> str | None:
-    """'adjusts for covariates' for a covariate-adjusted method; one whose covariates are optional is adjusted under
-    the analyst's answer `mode` 'adjust' or 'both'."""
-    return "adjusts for covariates" if method_id in ADJUSTMENT or optional_adjusted(method_id, None, mode) else None
+def covariate_chip(method_id: str, mode: str | None = None, dataset: dict | None = None) -> str | None:
+    """'adjusts for covariates' for a covariate-adjusted method; one whose covariates are optional (on this dataset) is
+    adjusted under the analyst's answer `mode` 'adjust' or 'both'."""
+    return "adjusts for covariates" if method_id in ADJUSTMENT or optional_adjusted(method_id, None, mode, dataset) else None
 
 
 def benchmark_lines(dataset: dict) -> list[tuple[str, str]]:
@@ -810,10 +836,11 @@ def check_value(method_id: str, param: str, value: Any, register: MethodRegister
 
 # ---------------------------------------------------------------------------------------------- run options
 def run_options(available: list[str], selected: list[str], values: dict[str, dict], decision_probability: float,
-                mode: str | None = None, register: MethodRegister | None = None) -> dict:
+                mode: str | None = None, register: MethodRegister | None = None, dataset: dict | None = None) -> dict:
     """compare-all screen options for one run: every available non-anchor method that is not selected is excluded;
     the analyst's values become overrides (an unset value, None, is left to the method's default); the decision cut-off
-    is the analyst's. The covariate answer `mode` reaches the methods whose covariates are optional as params.adjust:
+    is the analyst's. The covariate answer `mode` reaches the methods whose covariates are optional on the
+    `dataset` (COMMENSURATE; PP_FIXED and NPP on survival with every external study participant-level) as params.adjust:
     'ignore' (outcome-based) fits them without covariates, 'adjust' and 'both' with (when the data have them); None
     (no answer passed) leaves the method's default."""
     exclude = [m for m in available if m not in ANCHORS and m not in selected]
@@ -821,7 +848,7 @@ def run_options(available: list[str], selected: list[str], values: dict[str, dic
     if mode in ("adjust", "ignore", "both"):
         reg = register or MethodRegister()
         for m in selected:
-            if m not in ANCHORS and covariates_optional(reg, m):
+            if m not in ANCHORS and covariates_optional(reg, m, dataset):
                 given[m] = {**given.get(m, {}), "adjust": mode != "ignore"}
     overrides = {m: v for m, v in given.items() if v}
     return {"exclude": exclude, "overrides": overrides, "decision_probability": float(decision_probability)}
