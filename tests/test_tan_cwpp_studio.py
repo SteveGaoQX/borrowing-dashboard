@@ -209,7 +209,7 @@ def test_a_log_hr_marked_not_estimable_gets_no_verdict(run):
     assert v["how"].startswith("no conclusion") and "treated patients have no event" in v["how"]
 
 
-@pytest.mark.parametrize("method_id", ["SREC", "TAN_TWO_STEP", "CWPP"])
+@pytest.mark.parametrize("method_id", ["SREC", "TAN_TWO_STEP", "CWPP", "PSCL", "PSKM", "PS_PP", "PS_COMMENSURATE"])
 def test_register_text_lists_are_plain_strings(method_id):
     # an unquoted "x: y" or comma inside a YAML flow list turns one sentence into a dict or several pieces (Codex review of PR 86)
     for key, value in REG.get(method_id).doc().items():
