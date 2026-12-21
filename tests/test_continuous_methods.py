@@ -24,7 +24,9 @@ def _crohn() -> dict:
 
 
 def _cfg(cid: str, method_id: str, params: dict) -> dict:
-    return {"config_id": cid, "method_id": method_id, "role": "comparator", "params": params, "label": cid}
+    # TEST_THEN_POOL 2.0's model changed whatever the values: an unversioned approval is refused (register default_changes)
+    pin = {"method_version": MethodRegister().get(method_id).version} if method_id == "TEST_THEN_POOL" else {}
+    return {"config_id": cid, "method_id": method_id, "role": "comparator", "params": params, "label": cid, **pin}
 
 
 def _pooled_historical(ds: dict) -> tuple[float, float]:
@@ -35,7 +37,7 @@ def _pooled_historical(ds: dict) -> tuple[float, float]:
 def test_register_parameters_and_compatibility():
     reg = MethodRegister()
     assert reg.validate_params("TEST_THEN_POOL", {}, "continuous") == {"alpha_test": 0.05}
-    assert reg.validate_params("TEST_THEN_POOL", {})["test"] == "chisq"                      # binary unchanged
+    assert reg.validate_params("TEST_THEN_POOL", {})["test"] == "fisher"                     # binary: Fisher exact (2.0)
     with pytest.raises(ParamError):
         reg.validate_params("TEST_THEN_POOL", {"test": "chisq"}, "continuous")               # the z-test is the only test
     dp = reg.validate_params("DISCOUNT_PRIOR", {}, "continuous")
@@ -104,14 +106,20 @@ def test_crohn_runs_end_to_end(tmp_path):
     assert ttp["borrowing"]["conflict_diagnostics"]["p_value"] == pytest.approx(p, rel=1e-9)
     pooled = p > 0.05
     assert ttp["borrowing"]["weight"]["value"] == float(pooled)
-    expect = (cc["mean"] / se_c ** 2 + m_h * prec_h) / (1 / se_c ** 2 + prec_h) if pooled else cc["mean"]
+    # TEST_THEN_POOL 2.0 (Li, Liu & Snavely 2020 Section 2.1): the pooled control mean and variance by patients
+    hs = ds["historical"]; n_all = cc["n"] + sum(h["n"] for h in hs)
+    by_patients = (cc["n"] * cc["mean"] + sum(h["n"] * h["mean"] for h in hs)) / n_all
+    se_patients = math.sqrt(cc["n"] * cc["sd"] ** 2 + sum(h["n"] * h["sd"] ** 2 for h in hs)) / n_all
+    expect = by_patients if pooled else cc["mean"]
     assert ttp["estimates"]["mean_control"]["estimate"] == pytest.approx(expect, rel=1e-12)
     assert ttp["decision_probabilities"] == [] and ttp["frequentist_decisions"][0]["direction"] == "less"   # CDAI: lower is better
     assert ttp["estimates"]["mean_difference"]["interval"]["type"] == "wald_confidence"
-    for cid, anchor in (("ttp_always", "full_pool"), ("ttp_never", "no_borrow")):
-        got, ref = by[cid]["estimates"]["mean_control"], by[anchor]["estimates"]["mean_control"]
-        assert got["estimate"] == pytest.approx(ref["mean"], rel=1e-5) and got["se"] == pytest.approx(ref["sd"], rel=1e-5)
-        assert comparison_summary(by[cid])["borrowed_fraction"] == pytest.approx(by[cid]["borrowing"]["weight"]["value"], abs=1e-9)
+    got, ref = by["ttp_never"]["estimates"]["mean_control"], by["no_borrow"]["estimates"]["mean_control"]
+    assert got["estimate"] == pytest.approx(ref["mean"], rel=1e-5) and got["se"] == pytest.approx(ref["sd"], rel=1e-5)
+    assert comparison_summary(by["ttp_never"])["borrowed_fraction"] == pytest.approx(0, abs=1e-9)
+    got = by["ttp_always"]["estimates"]["mean_control"]      # by patients; FULL_POOL weights by precision (the same if the sds agree)
+    assert got["estimate"] == pytest.approx(by_patients, rel=1e-12) and got["se"] == pytest.approx(se_patients, rel=1e-12)
+    assert comparison_summary(by["ttp_always"])["borrowed_fraction"] > 0.5
     # discount prior: alpha in [0, 1]; fix_alpha 0.5 is the power prior a0 = 0.5 of the same plan
     dp = by["dp"]
     assert dp["borrowing"]["weight"]["definition"] == "discount_alpha" and 0 <= dp["borrowing"]["weight"]["value"] <= 1

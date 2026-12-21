@@ -207,7 +207,8 @@ def test_the_stated_directions_hold_on_the_engines(tmp_path):
         for mid, param, values, fixed in grid:
             for i, v in enumerate(values):
                 plan["configurations"].append({"config_id": f"{mid.lower()}__{param}_{i}", "method_id": mid, "role": "comparator",
-                                               "params": v if isinstance(v, dict) else {**fixed, param: v}, "label": "check", "rationale": "check"})
+                                               "params": v if isinstance(v, dict) else {**fixed, param: v}, "label": "check", "rationale": "check",
+                                               **({"method_version": REG.get(mid).version} if mid == "TEST_THEN_POOL" else {})})
         plan["status"] = "confirmed"
         plan["confirmation"] = {"confirmed_by": "test", "confirmed_at": "2026-11-18T00:00:00", "plan_hash": plan_hash(plan)}
         rec = run_plan(plan, ds, REG, out_root=tmp_path, workers=4, dataset_dir=DATA)

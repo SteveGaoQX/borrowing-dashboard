@@ -1452,3 +1452,17 @@ def test_one_study_eb_rmap_is_not_read_as_mcmc(tmp_path):
         out[name] = r
     assert not SR._uses_mcmc(out["one"]), out["one"]["engine"]
     assert SR._uses_mcmc(out["several"])
+
+
+def test_test_then_pool_2_studio_reads_the_engine_only():
+    """A two-sided Fisher acceptance set with gaps gets no range claim; a binary TEST_THEN_POOL 2.0 rule the engine
+    leaves undecided (a margin, another quantity) gets no Wald test from the Studio either."""
+    ds, _ = _ds("synthetic_pscl_imbalanced_v1")
+    gap = json.loads(json.dumps(ds))
+    gap["historical"] = [{**ds["historical"][0], "x": 0, "n": 8}]; gap["current"]["control"]["n"] = 119
+    assert S.ttp_pooling_range(gap, 0.05) is None                # 44 and 45 reject, 46 pools
+    rule = {"name": "margin", "quantity": "risk_difference", "direction": "greater", "threshold": 0.1}
+    res = {"method_id": "TEST_THEN_POOL", "method_version": "2.0", "frequentist_decisions": [],
+           "estimates": {"p_control": {"estimate": 0.3, "se": 0.05}, "risk_difference": {"estimate": 0.3, "se": 0.05}}}
+    assert S.frequentist_p(res, rule) == (None, None)
+    assert S.frequentist_p({**res, "method_version": "1.2"}, rule)[0] is not None   # 1.x results keep their Wald reading

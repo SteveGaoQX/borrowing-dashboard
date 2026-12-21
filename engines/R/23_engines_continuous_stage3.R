@@ -45,17 +45,19 @@ engine_test_then_pool_normal <- function(dataset, params, estimand, execution, r
   }
   d <- tt$mean - m_c; se_d <- sqrt(tt$se^2 + se_c^2)
   z <- stats::qnorm(1 - (1 - level) / 2)
-  fs <- function(est, se, note) list(estimate = est, se = se, se_method = "known-sd plug-in: sd / sqrt(n) per arm; pooled arms weighted by patients",
+  # a patient-weighted pooled mean is not the maximum-likelihood common mean when the sds differ (that weights by precision)
+  pooled_basis <- if (pooled) "estimating_equation" else "maximum_likelihood"
+  fs <- function(est, se, note, basis = "maximum_likelihood") list(estimate = est, se = se, se_method = "known-sd plug-in: sd / sqrt(n) per arm; pooled arms weighted by patients",
                                      interval = list(type = "wald_confidence", level = level, lower = est - z * se, upper = est + z * se),
-                                     basis = "maximum_likelihood", note = note)
+                                     basis = basis, note = note)
   test_label <- "two-sample z-test of the control means (arm sds known), two-sided"
   pool_note <- if (pooled) {
     sprintf("pooled: %g historical controls (%d stud%s) added to %g current controls, weighted by patients", hp$n, hn$H, if (hn$H == 1) "y" else "ies", cc$n)
   } else sprintf("not pooled: %g current controls only", cc$n)
   est <- list(
-    mean_control = fs(m_c, se_c, pool_note),
+    mean_control = fs(m_c, se_c, pool_note, pooled_basis),
     mean_treatment = fs(tt$mean, tt$se, "current treatment arm only"),
-    mean_difference = fs(d, se_d, "treatment minus (possibly pooled) control"))
+    mean_difference = fs(d, se_d, "treatment minus (possibly pooled) control", pooled_basis))
   draws <- list(mean_control = list(est = m_c, se = se_c), mean_treatment = list(est = tt$mean, se = tt$se), mean_difference = list(est = d, se = se_d))
   fdec <- lapply(rules, function(r) {
     q <- draws[[r$quantity]]

@@ -45,7 +45,9 @@ test_that("continuous test-then-pool equals the closed form: z-test, pooling dec
     expect_equal(c(e$mean_treatment$estimate, e$mean_treatment$se), c(ds$current$treatment$mean, b$se_t), tolerance = 1e-12)
     expect_equal(c(e$mean_difference$estimate, e$mean_difference$se), c(b$d, b$se_d), tolerance = 1e-12)
     expect_equal(c(e$mean_difference$interval$lower, e$mean_difference$interval$upper), b$d + c(-1, 1) * b$q * b$se_d, tolerance = 1e-12)
-    for (k in names(e)) { expect_equal(e[[k]]$interval$type, "wald_confidence"); expect_equal(e[[k]]$basis, "maximum_likelihood") }
+    for (k in names(e)) expect_equal(e[[k]]$interval$type, "wald_confidence")
+    expect_equal(e$mean_treatment$basis, "maximum_likelihood")
+    expect_equal(c(e$mean_control$basis, e$mean_difference$basis), rep(if (b$pooled) "estimating_equation" else "maximum_likelihood", 2))
     expect_null(e$p_control)
     expect_equal(r$borrowing$weight$value, as.numeric(b$pooled))
     expect_equal(r$borrowing$weight$definition, "pooling_indicator")

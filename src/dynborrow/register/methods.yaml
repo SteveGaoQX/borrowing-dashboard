@@ -1677,8 +1677,7 @@ methods:
     status: ready
     endpoints: [binary, continuous]
     default_changes:
-      - {version: "2.0", endpoints: [binary], params: [test], note: "step one's default test became Fisher exact (was the Pearson chi-square)"}
-      - {version: "2.0", endpoints: [binary], always: true, note: "decision rules became the paper's one-sided Fisher exact test of treatment against the control (were one-sided Wald z-tests); other comparisons get no decision"}
+      - {version: "2.0", endpoints: [binary], always: true, note: "both steps became Fisher exact tests (step one was the Pearson chi-square by default, step two a one-sided Wald z-test), and only the paper's comparison gets a decision"}
       - {version: "2.0", endpoints: [continuous], always: true, note: "the historical arms and the pooled control are combined by patients, Li et al. 2020 (were by precision)"}
     references:
       - Viele, Berry, Neuenschwander, Amzal, Chen, Enas, Hobbs, Ibrahim, Kinnersley, Lindborg, Micallef, Roychoudhury, Thompson (2014) Use of historical control data for assessing treatment effects in clinical trials. Pharmaceutical Statistics 13:41-54.

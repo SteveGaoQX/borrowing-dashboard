@@ -32,6 +32,8 @@ test_that("alpha_test = 0 always pools and alpha_test = 1 never pools; bad input
   est <- example_estimand(); ex <- example_execution()
   conf <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 200, x = 140)), xc = 9, nc = 30)
   expect_equal(engine_test_then_pool(conf, list(alpha_test = 0), est, ex)$borrowing$weight$value, 1)
+  far <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 600, x = 600)), xc = 0, nc = 600)   # Fisher p underflows to 0
+  expect_equal(engine_test_then_pool(far, list(alpha_test = 0), est, ex)$borrowing$weight$value, 1)
   expect_equal(engine_test_then_pool(conf, list(alpha_test = 1), est, ex)$borrowing$weight$value, 0)
   expect_error(engine_test_then_pool(conf, list(alpha_test = 2), est, ex), "alpha_test")
   expect_error(engine_test_then_pool(conf, list(test = "z"), est, ex), "test must be")

@@ -43,7 +43,7 @@ engine_test_then_pool <- function(dataset, params, estimand, execution, rules = 
     stat <- NA_real_; pval <- unname(tt$p.value); test_label <- "Fisher exact, two-sided"
   } else stop("test must be 'chisq' or 'fisher'")
   if (is.na(pval)) pval <- 1  # both rates 0 or 1: no evidence of a difference
-  pooled <- pval > alpha
+  pooled <- alpha == 0 || pval > alpha   # alpha_test = 0 pools even when the Fisher p-value underflows to 0
   x_use <- if (pooled) xc + Xh else xc
   n_use <- if (pooled) nc + Nh else nc
   p_c <- x_use / n_use; p_t <- xt / nt; rd <- p_t - p_c
@@ -71,7 +71,7 @@ engine_test_then_pool <- function(dataset, params, estimand, execution, rules = 
   fdec <- lapply(Filter(paper_rule, rules), function(r) {
     ft <- stats::fisher.test(matrix(c(xt, x_use, nt - xt, n_use - x_use), nrow = 2), alternative = r$direction)
     list(name = r$name, quantity = r$quantity, direction = r$direction, threshold = r$threshold, p_value = unname(ft$p.value),
-         statistic = NA_real_, test = sprintf("one-sided Fisher exact test, treatment vs %scontrol", if (pooled) "pooled " else ""))
+         statistic = NULL, test = sprintf("one-sided Fisher exact test, treatment vs %scontrol", if (pooled) "pooled " else ""))
   })
   skipped <- vapply(Filter(Negate(paper_rule), rules), function(r) r$name %||% r$quantity, "")
   skip_warning <- if (length(skipped)) sprintf(

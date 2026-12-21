@@ -212,17 +212,15 @@ def test_leap_register_parameters_equal_engine_reads():
 
 
 def test_test_then_pool_2_approvals():
-    """TEST_THEN_POOL 2.0 changed the binary test and decision and the continuous weights: approvals under 1.x, and
-    unversioned ones on either endpoint, are refused (the binary decision and the continuous weights changed whatever
-    the values: default_changes always); a 2.0 approval passes."""
+    """TEST_THEN_POOL 2.0 changed the binary tests and the continuous weights whatever the values: approvals under 1.x
+    and unversioned ones are refused on both endpoints (default_changes always); a 2.0 approval passes."""
     from dynborrow.engine.runner import approval_issues
     reg = MethodRegister()
     assert reg.get("TEST_THEN_POOL").version == "2.0" and reg.validate_params("TEST_THEN_POOL", {}, "binary")["test"] == "fisher"
     cfg = {"config_id": "t", "method_id": "TEST_THEN_POOL", "params": {"alpha_test": 0.05}}
     assert "approved under TEST_THEN_POOL 1.2" in approval_issues({**cfg, "method_version": "1.2"}, reg, "binary")
-    assert "leaves test to the default" in approval_issues(cfg, reg, "binary")
-    named = {**cfg, "params": {"alpha_test": 0.05, "test": "chisq"}}
-    assert "decision rules became" in approval_issues(named, reg, "binary")
+    assert "both steps became Fisher exact" in approval_issues(cfg, reg, "binary")
+    assert "both steps became Fisher exact" in approval_issues({**cfg, "params": {"alpha_test": 0.05, "test": "chisq"}}, reg, "binary")
     assert "combined by patients" in approval_issues(cfg, reg, "continuous")
     assert approval_issues({**cfg, "method_version": "2.0"}, reg, "binary") is None
     assert approval_issues({**cfg, "method_version": "2.0"}, reg, "continuous") is None

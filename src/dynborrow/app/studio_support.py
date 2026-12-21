@@ -494,7 +494,11 @@ def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float,
             pv = fisher_exact([[X, N - X], [x, int(n_c) - x]]).pvalue
             if pv > alpha:
                 pooled.append(x)
-        return (min(pooled), max(pooled), X / N) if pooled else None
+        # the two-sided Fisher acceptance set can have gaps (e.g. 0/8 external against 119 current: 44 and 45 reject, 46
+        # pools); a range is stated only when it has none
+        if not pooled or max(pooled) - min(pooled) + 1 != len(pooled):
+            return None
+        return min(pooled), max(pooled), X / N
     if ep == "continuous":
         hs = dataset.get("historical") or []
         if not hs or not arm.get("sd") or any(not h.get("n") or h.get("sd") is None or h.get("mean") is None for h in hs):
@@ -927,6 +931,9 @@ def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | 
         return float(d["p_value"]), d.get("test") or "engine test"
     if not rule:
         return None, None
+    major = str(result.get("method_version") or "").split(".")[0]
+    if result.get("method_id") == "TEST_THEN_POOL" and major.isdigit() and int(major) >= 2 and "p_control" in (result.get("estimates") or {}):
+        return None, None      # binary 2.0 tests only the paper's comparison; the engine gives no decision for this rule
     est = (result.get("estimates") or {}).get(rule.get("quantity")) or {}
     point = est.get("estimate", est.get("mean"))
     se = est.get("se")
