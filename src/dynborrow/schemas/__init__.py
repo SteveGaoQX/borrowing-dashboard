@@ -119,7 +119,8 @@ def read_participant_level(path, ds: dict):
 def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str]:
     """Errors in the participant-level records. Mirrors pl_issues() in engines/R/03_participant_level.R.
 
-    Rejects: missing file or columns, labels outside current/historical and treatment/control, outcomes that are not 0/1
+    Rejects: missing file or columns, a covariate that is also the outcome or a design column, labels outside
+    current/historical and treatment/control, outcomes that are not 0/1
     (binary) or not numeric (continuous), missing or non-numeric covariates, historical treatment rows, and records that
     disagree with the aggregate view (counts for binary; n, mean and sd to 1e-6 relative for continuous).
     """
@@ -140,6 +141,11 @@ def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str
     if miss:
         return [f"participant_level: missing column(s): {', '.join(miss)}"]
     errors: list[str] = []
+    design = [cols["id"], cols["source"], cols["arm"], *outcome_cols] + ([cols["study"]] if cols.get("study") else [])
+    clash = [c for c in cols.get("covariates", []) if c in design]
+    if clash:   # the outcome (or a label) as a predictor would fit the outcome on itself
+        errors.append(f"participant_level: covariate {', '.join(clash)} is also a record column (the outcome, arm, source, study or id); "
+                      "list only baseline covariates")
     src, arm = df[cols["source"]], df[cols["arm"]]
     if df[cols["id"]].duplicated().any():
         errors.append("participant_level: duplicated participant ids")

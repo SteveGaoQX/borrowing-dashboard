@@ -212,9 +212,9 @@ ADJUSTMENT = {"PSCL": "PS-stratified", "PSKM": "PS-stratified", "PS_SAM": "PS-we
 
 
 # methods whose covariates can be optional: adjusted only in a result that fitted them, and before a run only on an
-# endpoint where the register's participant_level is 'optional' (Method.participant_level: COMMENSURATE everywhere;
-# PP_FIXED on every endpoint; NPP on continuous and survival)
-ADJUSTMENT_OPTIONAL = {"COMMENSURATE": "regression-adjusted", "PP_FIXED": "regression-adjusted", "NPP": "regression-adjusted"}
+# endpoint where the register's participant_level is 'optional' (Method.participant_level: COMMENSURATE and RMAP
+# everywhere; PP_FIXED on every endpoint; NPP on continuous and survival)
+ADJUSTMENT_OPTIONAL = {"COMMENSURATE": "regression-adjusted", "RMAP": "regression-adjusted", "PP_FIXED": "regression-adjusted", "NPP": "regression-adjusted"}
 
 
 @functools.lru_cache(maxsize=None)

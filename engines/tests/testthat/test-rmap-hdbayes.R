@@ -69,7 +69,8 @@ test_that("several historical studies: the engine's draws are those of a direct 
   cf <- rmap_covariate_frame(ds)
   set.seed(7)
   direct <- suppressWarnings(hdbayes::glm.rmap(cf$formula, stats::binomial("logit"), c(list(cf$current), unname(cf$historical)), w = 0.8,
-                                               meta.mean.mean = rep(0, 6), meta.mean.sd = c(2, rep(10, 4), 10), meta.sd.mean = 0, meta.sd.sd = 1,
+                                               meta.mean.mean = rep(0, 6), meta.mean.sd = c(2, rep(10, 4), 10), meta.sd.mean = 0,
+                                               meta.sd.sd = c(rep(1, 5), 1e-6 * 10),   # the treatment coefficient outside the heterogeneity
                                                norm.vague.mean = rep(0, 6), norm.vague.sd = c(2, rep(10, 4), 10),
                                                iter_warmup = 500, iter_sampling = 1000, chains = 2, seed = 7, refresh = 0, show_messages = FALSE))
   expect_equal(cd$posterior_informative_weight, direct$post.weight.bhm)
@@ -133,4 +134,34 @@ test_that("continuous endpoint with covariates: the intercept centre is still re
   expect_named(out$estimates, c("mean_control", "mean_treatment", "mean_difference"))
   expect_true(all(is.finite(unlist(out$estimates$mean_difference[c("mean", "sd")]))))
   expect_match(out$borrowing$prior_description, "pooled mean of all historical patients")
+})
+
+# the continuous example with the outcome (records and summaries) multiplied by k
+rh_scaled <- function(k) {
+  ds <- example_json("synthetic_pscl_continuous_imbalanced_v1"); df <- read_participant_level(ds)
+  df$outcome <- df$outcome * k
+  dir <- tempfile("rh"); dir.create(dir); utils::write.csv(df, file.path(dir, "p.csv"), row.names = FALSE)
+  ds$participant_level$path <- "p.csv"; attr(ds, "base_dir") <- dir
+  for (a in c("treatment", "control")) { ds$current[[a]]$mean <- ds$current[[a]]$mean * k; ds$current[[a]]$sd <- ds$current[[a]]$sd * k }
+  ds$historical <- lapply(ds$historical, function(h) { h$mean <- h$mean * k; h$sd <- h$sd * k; h })
+  ds
+}
+
+test_that("continuous: the results do not depend on the outcome units (the variance prior scales with sigma_h^2)", {
+  skip_hdbayes()
+  est <- utils::modifyList(rh_est, list(quantity = "mean_difference"))
+  pr <- c(rh_fast, list(beta_prior = list(mean = "historical_mean")))
+  a <- engine_rmap_rbest_normal(rh_scaled(1), pr, est, rh_ex())
+  b <- engine_rmap_rbest_normal(rh_scaled(10), pr, est, rh_ex())
+  expect_lt(abs(b$estimates$mean_difference$mean / 10 - a$estimates$mean_difference$mean), 0.1 * a$estimates$mean_difference$sd)
+  expect_equal(b$estimates$mean_difference$sd / 10, a$estimates$mean_difference$sd, tolerance = 0.05)
+  expect_equal(b$borrowing$conflict_diagnostics$posterior_informative_weight, a$borrowing$conflict_diagnostics$posterior_informative_weight, tolerance = 0.05)
+})
+
+test_that("an outcome listed among the covariates is refused (it would be regressed on itself)", {
+  ds <- rh_binary(); df <- read_participant_level(ds)
+  ds$participant_level$columns$covariates <- list("outcome", "x1")
+  expect_match(pl_issues(ds, df), "covariate outcome is also a record column", all = FALSE)
+  cf <- rmap_covariate_frame(ds)
+  expect_match(cf$why, "is also a record column")
 })

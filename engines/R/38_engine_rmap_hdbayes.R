@@ -26,8 +26,13 @@
 #               (unit information sigma_h by default); the vague intercept is the unit-information N(robust_mean, sigma_h^2
 #               / robust_n) RBesT's robustify builds (robust_mean defaults to m0); slopes N(0, (covariate_prior_scale
 #               sigma_h)^2); treatment trt_prior (default N(0, (100 sigma_h)^2)); s_k ~ HalfNormal(tau scale, default
-#               sigma_h / 2); each study's outcome sd ~ HalfNormal(10 sigma_h). sigma_h: RBesT's reference scale of the
-#               historical arms.
+#               sigma_h / 2); each study's outcome variance ~ HalfNormal((10 sigma_h)^2) (hdbayes puts its half-normal
+#               prior on the variance, its `dispersion`, not on the sd; with the scale in squared outcome units the
+#               results do not depend on the units). sigma_h: RBesT's reference scale of the historical arms.
+# Several studies: the treatment coefficient is kept out of the heterogeneity model. glm.rmap's between-study sd would
+# also apply to it, and the current study's treatment coefficient would then be meta mean + sd x deviation, with prior
+# variance trt_sd^2 + tau^2 instead of trt_sd^2 (the history has no treatment arm to inform that sd). Its half-normal
+# scale is set to 1e-6 x trt_sd, so the prior is trt_prior.
 RMAP_HDBAYES_VERSION <- "0.2.0"
 
 # The records split by study: current trial (y, trt, covariates) and one data frame per historical study, covariates
@@ -106,7 +111,7 @@ rmap_hdbayes_settings_normal <- function(params, dataset, K) {
   c(st, list(cont = TRUE, tau_scale = params$tau_prior$scale %||% (sigma_h / 2), sigma_h = sigma_h, beta_prior = bp,
              meta_mean = c(bp$mean, rep(0, K), tp$mean), meta_sd = c(bp$sd, rep(csc * sigma_h, K), tp$sd),
              vague_mean = c(m_rob, rep(0, K), tp$mean), vague_sd = c(sigma_h / sqrt(n_rob), rep(csc * sigma_h, K), tp$sd),
-             robust_mean = m_rob, robust_n = n_rob, disp_sd = 10 * sigma_h, trt_prior = tp))
+             robust_mean = m_rob, robust_n = n_rob, disp_sd = (10 * sigma_h)^2, trt_prior = tp))
 }
 
 # The hdbayes fit. Returns the mixture draws of the current study's coefficients, the posterior weight of the
@@ -128,16 +133,17 @@ rmap_hdbayes_fit <- function(cf, st, seed) {
   common <- list(iter_warmup = st$warmup, iter_sampling = st$sampling, chains = st$chains, seed = seed, refresh = 0, show_messages = FALSE,
                  output_dir = out_dir)
   set.seed(seed)
-  msgs <- character()
+  msgs <- character(); wmsgs <- character()
   log_out <- utils::capture.output(res <- suppressWarnings(withCallingHandlers(tryCatch({
     if (length(cf$historical) >= 2) {
       do.call(hdbayes::glm.rmap, c(list(formula = cf$formula, family = fam, data.list = data_list, w = 1 - st$w_rob,
-                                        meta.mean.mean = st$meta_mean, meta.mean.sd = st$meta_sd, meta.sd.mean = 0, meta.sd.sd = st$tau_scale,
+                                        meta.mean.mean = st$meta_mean, meta.mean.sd = st$meta_sd, meta.sd.mean = 0,
+                                        meta.sd.sd = c(rep(st$tau_scale, length(st$meta_sd) - 1L), 1e-6 * st$trt_prior$sd),
                                         norm.vague.mean = st$vague_mean, norm.vague.sd = st$vague_sd), disp, common))
     } else {
       rmap_hdbayes_single_study(cf, st, fam, data_list, disp, common)
     }
-  }, error = function(e) e), warning = function(w) invokeRestart("muffleWarning"),
+  }, error = function(e) e), warning = function(w) { wmsgs <<- c(wmsgs, conditionMessage(w)); invokeRestart("muffleWarning") },
      message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") })))
   # cmdstanr reports divergent transitions per fit as a message "N of M (x%) transitions ended with a divergence"
   div <- regmatches(msgs, regexpr("[0-9]+ of [0-9]+ \\([^)]*\\) transitions ended with a divergence", msgs))
@@ -159,6 +165,8 @@ rmap_hdbayes_fit <- function(cf, st, seed) {
        weight = unname(res$post.weight.bhm %||% res$post.weight.pp),
        diag = list(max_rhat = max(di[["max_rhat"]], dv[["max_rhat"]]), min_ess_bulk = min(di[["min_ess_bulk"]], dv[["min_ess_bulk"]]),
                    divergent_transitions = n_div, draws_retained = nrow(d), hdbayes_version = ver,
+                   # hdbayes's own convergence warnings (glm.logml.map warns on the historical-only fit's R-hat / ESS)
+                   hdbayes_warnings = unique(grep("r-?hat|ess|effective sample|converge", wmsgs, ignore.case = TRUE, value = TRUE)),
                    route = if (length(cf$historical) >= 2) "hdbayes::glm.rmap" else "hdbayes::glm.post: one intercept (power prior a0 = 1) mixed with own current intercept and shared slopes, as glm.rmap mixes"))
 }
 
@@ -172,13 +180,11 @@ rmap_hdbayes_fit <- function(cf, st, seed) {
 # conflict.) Priors: alpha and alpha_hist the MAP intercept prior (meta_mean[1], meta_sd[1]); alpha_cur the vague
 # intercept (vague_mean[1], vague_sd[1]); slopes and treatment as in the vague prior. Weights: prior 1 - robust_weight
 # and robust_weight times each model's marginal likelihood of the current data given the history,
-# m(current and history) / m(history) (hdbayes::glm.logml.post; m(history) is the same in both and cancels, kept for
-# the diagnostics); draws resampled from the two posteriors as glm.rmap does.
+# m(current and history) / m(history) (hdbayes::glm.logml.post; m(history) is the same in both and cancels, so it is not
+# fitted); draws resampled from the two posteriors as glm.rmap does, kept in the sampled order.
 rmap_hdbayes_single_study <- function(cf, st, fam, data_list, disp, common) {
   K <- length(cf$covariates)
   post <- function(f, d, m, s) do.call(hdbayes::glm.post, c(list(formula = f, family = fam, data.list = list(d), beta.mean = m, beta.sd = s), disp, common))
-  slopes <- paste(cf$covariates, collapse = " + ")
-  rhs <- function(...) stats::as.formula(paste("y ~", paste(c(..., cf$covariates), collapse = " + ")))
   cur <- data_list[[1]]; hist <- data_list[[2]]
   both <- rbind(cbind(cur, a_cur = 1, a_hist = 0), cbind(hist, a_cur = 0, a_hist = 1))
   i_mean <- st$meta_mean[1]; i_sd <- st$meta_sd[1]
@@ -187,10 +193,8 @@ rmap_hdbayes_single_study <- function(cf, st, fam, data_list, disp, common) {
   d_inf <- post(cf$formula, both[, names(cur)], c(i_mean, s_mean, t_mean), c(i_sd, s_sd, t_sd))
   d_sep <- post(stats::as.formula(paste("y ~ 0 + a_cur + a_hist +", paste(c(cf$covariates, "trt"), collapse = " + "))), both,
                 c(st$vague_mean[1], i_mean, s_mean, t_mean), c(st$vague_sd[1], i_sd, s_sd, t_sd))
-  d_hist <- post(if (K) rhs() else y ~ 1, hist, c(i_mean, s_mean), c(i_sd, s_sd))
   lm_inf <- hdbayes::glm.logml.post(post.samples = d_inf)$logml; lm_sep <- hdbayes::glm.logml.post(post.samples = d_sep)$logml
-  lm_hist <- hdbayes::glm.logml.post(post.samples = d_hist)$logml
-  lw <- c(log(1 - st$w_rob) + lm_inf - lm_hist, log(st$w_rob) + lm_sep - lm_hist)
+  lw <- c(log(1 - st$w_rob) + lm_inf, log(st$w_rob) + lm_sep)
   wt <- exp(lw[1] - (max(lw) + log(sum(exp(lw - max(lw))))))
   vn <- c("(Intercept)", cf$covariates, "trt")
   a <- as.data.frame(posterior::merge_chains(d_inf))[, vn, drop = FALSE]
@@ -198,9 +202,10 @@ rmap_hdbayes_single_study <- function(cf, st, fam, data_list, disp, common) {
   m <- min(nrow(a), nrow(b))
   pick <- stats::rbinom(m, 1, wt) == 1
   rows <- sample.int(m, m, replace = TRUE)
-  d <- posterior::as_draws_df(rbind(a[rows[pick], , drop = FALSE], b[rows[!pick], , drop = FALSE]))
+  mix <- a[rows, , drop = FALSE]; mix[!pick, ] <- b[rows[!pick], , drop = FALSE]   # draw i from the part picked for it
+  d <- posterior::as_draws_df(mix)
   list(post.samples = d, post.weight.pp = wt, post.samples.pp = d_inf, post.samples.vague = d_sep,
-       logml = list(together = lm_inf, own_intercepts = lm_sep, historical = lm_hist))
+       logml = list(together = lm_inf, own_intercepts = lm_sep))
 }
 
 # The covariate route when it applies: returns the result, or NULL with the reason the covariates were not used (or
@@ -253,6 +258,7 @@ engine_rmap_hdbayes <- function(dataset, params, estimand, execution, rules, cf)
   if (H == 2) warns <- c(warns, "only 2 historical studies: the between-study sds are driven by their prior")
   if (is.finite(f$diag$max_rhat) && f$diag$max_rhat > 1.05) warns <- c(warns, sprintf("max Rhat %.3f > 1.05: MCMC may not have converged", f$diag$max_rhat))
   if (f$diag$divergent_transitions > 0) warns <- c(warns, sprintf("%d divergent transitions over the hdbayes fits (Stan); the estimates may be biased if many", f$diag$divergent_transitions))
+  if (length(f$diag$hdbayes_warnings)) warns <- c(warns, paste("hdbayes:", f$diag$hdbayes_warnings))
   if (is.finite(f$diag$min_ess_bulk) && f$diag$min_ess_bulk < 400) warns <- c(warns, sprintf("min bulk ESS %.0f < 400: increase mcmc sampling", f$diag$min_ess_bulk))
   out$warnings <- warns
   out$engine <- engine_meta("hdbayes", "hdbayes", if (H >= 2) "glm.rmap" else "glm.post (pooled) + glm.post (own current intercept, shared slopes), mixed as glm.rmap")

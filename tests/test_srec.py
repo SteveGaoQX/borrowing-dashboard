@@ -11,6 +11,7 @@ from dynborrow.app import views
 from dynborrow.engine.runner import ExecutionRefused, gate_plan
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister, srec_data_issues
+from dynborrow.schemas import SchemaError
 from dynborrow.survival import arm_summary
 
 R = MethodRegister()
@@ -69,7 +70,8 @@ def test_run_gate_refuses_what_the_engine_cannot_run():
     assert "SREC" not in [c["method_id"] for c in plan["configurations"]]
     plan["configurations"].append({"config_id": "srec", "method_id": "SREC", "role": "comparator", "params": {},
                                    "label": "srEC", "rationale": "added by hand"})
-    with pytest.raises(ExecutionRefused, match="srec: srEC: covariate outcome is also a record column"):
+    # the dataset check at the gate refuses it for every method that reads the records (participant_level_issues)
+    with pytest.raises(SchemaError, match="participant_level: covariate outcome is also a record column"):
         gate_plan(plan, ds, R, dataset_dir=DATASETS)
 
 

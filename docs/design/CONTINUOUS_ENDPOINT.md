@@ -85,7 +85,7 @@ Survival comes after continuous; its estimand (which log HR, or RMST) is still o
   binary intercept N(0, beta_prior_sd^2), slopes N(0, covariate_prior_scale^2) per covariate sd (default 10), treatment
   trt_prior (default N(0, 10^2)), the same in the MAP hyperprior and the vague part; continuous intercept from beta_prior
   (centre required), vague intercept the unit-information N(robust_mean, sigma_h^2 / robust_n), slopes
-  N(0, (covariate_prior_scale sigma_h)^2) (default 100), outcome sd HalfNormal(10 sigma_h). hdbayes, bridgesampling,
+  N(0, (covariate_prior_scale sigma_h)^2) (default 100), outcome variance HalfNormal((10 sigma_h)^2) (hdbayes puts the half-normal on the variance); the treatment coefficient stays out of the between-study model. hdbayes, bridgesampling,
   instantiate and their dependencies are now in engines/renv.lock. Not done: prior ESS on this route (no mixture).
 - **SAM**: informative prior = the pooled normal (precision-weighted historical means) or the MAP mixture; weight
   w = 1 / (1 + R) from SAMprior's summary-data likelihood-ratio test at margin delta with the current-control mean, n
