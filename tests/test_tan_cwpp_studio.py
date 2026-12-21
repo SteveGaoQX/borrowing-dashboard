@@ -207,3 +207,12 @@ def test_a_log_hr_marked_not_estimable_gets_no_verdict(run):
     v = next(x for x in S.verdicts(rows, [res], plan) if x["config_id"] == "tan")
     assert v["value"] is None and v["meets"] is None
     assert v["how"].startswith("no conclusion") and "treated patients have no event" in v["how"]
+
+
+@pytest.mark.parametrize("method_id", ["SREC", "TAN_TWO_STEP", "CWPP"])
+def test_register_text_lists_are_plain_strings(method_id):
+    # an unquoted "x: y" or comma inside a YAML flow list turns one sentence into a dict or several pieces (Codex review of PR 86)
+    for key, value in REG.get(method_id).doc().items():
+        if isinstance(value, list) and key not in ("engines", "references"):
+            assert all(isinstance(x, str) for x in value), (method_id, key)
+    assert len(REG.get(method_id).doc()["support_boundaries"]) == 1

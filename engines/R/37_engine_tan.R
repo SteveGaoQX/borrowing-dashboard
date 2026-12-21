@@ -98,24 +98,42 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
     list(v = v, w = ww)
   }
   diverges <- function(ww) grep("infinite|converge", ww, value = TRUE, ignore.case = TRUE)
-  # the step-1 coefficient, the same Cox fit as TAN_method()'s step 1
-  step1 <- function(dd) unname(stats::coef(suppressWarnings(survival::coxph(survival::Surv(time, event) ~ E, data = dd[dd$Z == 0, ])))[1])
+  # TAN_method()'s step 2 with every weight 1, line for line: used when c = 0 and step 1 has no coefficient (every
+  # external control censored before the first trial-control event, or no control events), where TAN_method()
+  # computes exp(-0 * NA) = NA and coxph would drop the external rows (Codex review of PR 86)
+  pooled_fit <- function(dd) {
+    data2 <- dd; data2$w <- 1
+    hm <- survival::coxph(survival::Surv(time, event) ~ Z, data = data2, weights = w)
+    tab <- summary(survival::survfit(hm, newdata = data.frame(Z = c(0, 1))), rmean = hs$value)$table
+    rv <- tab[, grep("rmean", colnames(tab))]
+    list(est_diff = rv[2] - rv[1], estimate_mean = stats::coef(hm)["Z"], estimate_se = sqrt(stats::vcov(hm)["Z", "Z"]), w_TAN = 1)
+  }
+  # drop one copy of each of drop's warnings from ww
+  minus <- function(ww, drop) { for (x in drop) { i <- match(x, ww); if (!is.na(i)) ww <- ww[-i] }; ww }
   tan_fit <- function(dd, strict = FALSE) {
     why <- no_events(dd)
     if (length(why) && strict) stop(paste(why, collapse = "; "), call. = FALSE)
+    # step 1, the same Cox fit as TAN_method()'s: its coefficient for the checks below and the diagnostics, its warnings
+    # to tell them apart from step 2's (TAN_method() passes up both together)
+    s1 <- grab(survival::coxph(survival::Surv(time, event) ~ E, data = dd[dd$Z == 0, ]))
+    b <- unname(stats::coef(s1$v)[1])
+    if (!is.finite(b) && c_adj > 0)
+      stop(sprintf("Tan two-step: step 1 (external vs trial controls) has no log HR on these data%s, so the weight exp(-c |b|) is undefined; c = 0 pools the external controls with weight 1",
+                   if (length(why)) paste0(" (", paste(why, collapse = "; "), ")") else " (no external control is at risk at a trial-control event)"), call. = FALSE)
     # exp(-c |b|) is exactly 0 in floating point when c |b| > about 745 (c = 100 with a diverging step 1): coxph
     # refuses zero case weights, so TAN_method() cannot run
-    b <- step1(dd)
     if (is.finite(b) && exp(-c_adj * abs(b)) == 0)
       stop(sprintf("Tan two-step: the external weight exp(-c |b|) is 0 to machine precision (c = %g, step-1 log HR of external vs trial controls %.3g%s), and coxph cannot fit zero weights; use a smaller c",
                    c_adj, b, if (length(why)) paste0("; ", paste(why, collapse = "; ")) else ""), call. = FALSE)
-    g <- grab(e$TAN_method(dd, c_adj_TAN = c_adj, rmst_tau = hs$value, power_eta = 0.975)); out <- g$v
-    # TAN_method() passes up the warnings of both its Cox fits together: refit each here to tell them apart (the same
-    # data and weights). Step 1 counts only when c > 0 (with c = 0 the weight is 1 whatever it gives).
+    g <- if (is.finite(b)) grab(e$TAN_method(dd, c_adj_TAN = c_adj, rmst_tau = hs$value, power_eta = 0.975)) else grab(pooled_fit(dd))
+    out <- g$v
+    # step 2 refitted (the same data and weights) for its own warnings and model-based variance. Step 1 counts only
+    # when c > 0: with c = 0 the weight is 1 whatever it gives, so its warnings are left out of what is reported
     dw <- dd; dw$w <- ifelse(dw$E == 1, out$w_TAN, 1)
     f2 <- grab(survival::coxph(survival::Surv(time, event) ~ Z, data = dw, weights = w))
     bad2 <- diverges(f2$w)
-    bad1 <- if (c_adj > 0) diverges(grab(survival::coxph(survival::Surv(time, event) ~ E, data = dd[dd$Z == 0, ]))$w) else character()
+    bad1 <- if (c_adj > 0) diverges(s1$w) else character()
+    if (c_adj == 0 && is.finite(b)) g$w <- minus(g$w, s1$w)
     if (length(bad1)) why <- c(why, sprintf("coxph, step 1: %s", trimws(bad1[1])))
     if (length(bad2)) why <- c(why, sprintf("coxph: %s", trimws(bad2[1])))
     if (!length(why) && out$w_TAN < 1e-3) {
@@ -131,7 +149,7 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
     if (length(why) && strict) stop(paste(why, collapse = "; "), call. = FALSE)
     if (!is.finite(out$estimate_mean) || !is.finite(out$estimate_se) || out$estimate_se <= 0)
       stop("Tan two-step: the weighted Cox fit gave no finite log HR or SE", call. = FALSE)
-    attr(out, "warnings") <- g$w; attr(out, "not_estimable") <- why
+    attr(out, "warnings") <- g$w; attr(out, "not_estimable") <- why; attr(out, "step1") <- b
     out
   }
   ev_ctl <- c(trial = sum(d$event[d$Z == 0 & d$E == 0]), external = sum(d$event[d$E == 1]))
@@ -144,8 +162,8 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
   # coxph's variance: robust (sandwich) by default when a weight is not a whole number; with w = 1 (c = 0, or no
   # difference in step 1) every weight is 1 and it is the usual model-based (information) variance
   robust <- wt != round(wt)
-  # the step-1 coefficient itself, for the diagnostics (from the weight it is lost when c = 0)
-  b1 <- step1(d)
+  # the step-1 coefficient itself, for the diagnostics (from the weight it is lost when c = 0; null when step 1 has none)
+  b1 <- attr(r, "step1"); if (!is.finite(b1)) b1 <- NULL
   estimates <- list(log_hr = list(estimate = est, se = se,
     se_method = if (robust) "robust (sandwich) SE of the weighted Cox fit (coxph's default with non-integer weights); the weight w is treated as fixed"
                 else "model-based (information) SE of the Cox fit: with w = 1 every weight is 1 and coxph uses its usual variance",
@@ -172,7 +190,7 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
   warns <- c(warns, rb$warnings)
   wr <- wald_rule_decisions(estimates, rules, "Tan two-step")
   fdec <- wr$decisions; warns <- c(warns, wr$warnings)
-  diag <- list(c = c_adj, log_hr_external_vs_trial_control = b1, abs_log_hr_external_vs_trial_control = abs(b1),
+  diag <- list(c = c_adj, log_hr_external_vs_trial_control = b1, abs_log_hr_external_vs_trial_control = if (is.null(b1)) NULL else abs(b1),
                n_treated = recs$n[["treated"]], n_trial_control = recs$n[["trial_control"]], n_external = recs$n[["external"]],
                events_trial_control = ev_ctl[["trial"]], events_external = ev_ctl[["external"]],
                bootstrap = list(n_boot = B, n_ok = bb$n_ok, errors = bb$errors))
