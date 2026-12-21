@@ -65,6 +65,12 @@ def test_sam_binary_prior_odds_is_exposed_and_read():
     assert "SAM 2.0 on binary" in approval_issues(cfg, reg, "binary") and "SAM 2.0 on continuous" in approval_issues(cfg, reg, "continuous")
     assert approval_issues({**cfg, "params": {"delta": 0.1, "informative_prior": "pooled_beta"}}, reg, "binary") is None
     assert approval_issues(cfg, reg, "survival") is None
+    asked = {**cfg, "params": {"delta": 0.1, "informative_prior": "map"}}       # the MAP route itself changed too
+    assert "runs informative_prior map" in approval_issues(asked, reg, "binary")
+    assert approval_issues({**asked, "method_version": "2.0"}, reg, "binary") is None
+    for bad in ({"chains": 0}, {"iter": 50}, {"adapt_delta": 0.9}):
+        with pytest.raises(ParamError):
+            reg.validate_params("SAM", {"delta": 0.1, "mcmc": bad}, "binary")
     for bad in (0, -1, "1"):
         with pytest.raises(ParamError):
             reg.validate_params("SAM", {"delta": 0.1, "prior_odds": bad})

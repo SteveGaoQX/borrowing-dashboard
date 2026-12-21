@@ -380,7 +380,8 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             grid = grid.rstrip(". ")
             flags = [grid, *[w for w in flags if w != grid]]
         slow = [w for w in warns if EFFICIENCY_RE.search(w) and w not in flags]
-        own_flag = r["method_id"] not in RHAT_UNFLAGGED or not str(result.get("method_version") or "1").startswith("1.")
+        major = str(result.get("method_version") or "").split(".")[0]
+        own_flag = r["method_id"] not in RHAT_UNFLAGGED or (major.isdigit() and int(major) >= 2)   # SAM 2.0 flags R-hat itself
         limit = RHAT_ENGINE_LIMIT if own_flag else RHAT_UNFLAGGED_LIMIT
         limit_words = f"the engine flags above {limit:g}" if own_flag else f"limit {limit:g}; the engine sets none"
         if flags or (rhat is not None and rhat > limit) or div > 0:

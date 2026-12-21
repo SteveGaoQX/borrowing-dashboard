@@ -1204,6 +1204,8 @@ def test_rhat_uses_the_engines_own_flag_and_warnings_are_read_evenly():
     assert cv["status"] == "Fail" and "limit 1.01; the engine sets none" in cv["line"] and out["failed"] == {"s": ["convergence"]}
     cv, out = one(dict(sam, method_version="2.0"), "SAM")          # SAM 2.0 flags R-hat above 1.05 itself
     assert cv["status"] == "Pass" and not out["failed"]
+    cv, out = one(dict(sam, method_version="unversioned"), "SAM")  # an unversioned result keeps the stricter limit
+    assert cv["status"] == "Fail"
     for w in ("Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.",
               "EXNEX fit: min effective sample size of theta = 210 (< 400)", "The largest R-hat is 1.07, indicating chains have not mixed."):
         cv, out = one(_mcmc_result("a", rhat=1.0, warnings=[w]))

@@ -602,6 +602,7 @@ methods:
     version: "2.0"
     default_changes:
       - {version: "2.0", endpoints: [binary, continuous], params: [informative_prior], note: "with two or more historical studies the default informative prior became the MAP prior (it was the pooled historical data)"}
+      - {version: "2.0", endpoints: [binary, continuous], when: {informative_prior: map}, note: "the MAP prior's binary tau default became HalfNormal(1) (was 0.5), at most 4 mixture components (was 3), and one historical study is used directly"}
     status: ready
     endpoints: [binary, continuous, survival]
     references:
@@ -651,7 +652,7 @@ methods:
         tau_prior: {type: object, required: [scale], properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, description: "MAP prior only: between-study SD on the logit scale; absent = HalfNormal(1), the SAMprior binary vignette's and RMAP's"}
         beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "MAP prior only: SD of the normal prior on the MAP intercept (logit scale, RBesT gMAP beta.prior), as for RMAP"}
         n_components: {type: integer, minimum: 1, maximum: 4, description: "MAP prior only: maximum number of Beta components in the mixture approximation (RBesT automixfit, lowest AIC); absent = 4, as for RMAP"}
-        mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}, description: "MAP prior only: gMAP sampler settings, as for RMAP"}
+        mcmc: {type: object, additionalProperties: false, properties: {chains: {type: integer, minimum: 1, default: 4}, iter: {type: integer, minimum: 200, default: 6000, description: "per chain, warmup included"}, warmup: {type: integer, minimum: 100, default: 2000, description: "below iter"}}, description: "MAP prior only: gMAP sampler settings, as for RMAP"}
         nf_prior: {type: object, properties: {dist: {const: beta}, a: {type: number}, b: {type: number}}, default: {dist: beta, a: 1, b: 1}}
         prior_odds: {type: number, exclusiveMinimum: 0, description: "prior odds p(H0: no conflict) / p(H1) in SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight w = 1 / (1 + R) (method LRT, the default). Below 1 favours conflict, so the method borrows less: as delta -> 0 the weight tends to prior_odds / (1 + prior_odds) instead of 1/2 (for an informative mean inside [0.01, 0.99], where SAMprior clips the alternatives) (binary since SAM 1.3, 2026-10-31)"}
     params_schema_by_endpoint:
@@ -665,7 +666,7 @@ methods:
           tau_prior: {type: object, additionalProperties: false, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, description: "MAP prior only; as for RMAP (default HalfNormal(sigma_h / 2), the SAMprior continuous vignette's)"}
           beta_prior: {type: object, additionalProperties: false, properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "MAP prior only: N(mean, sd^2) on the MAP intercept; default N(0, (100 sigma_h)^2)"}
           n_components: {type: integer, minimum: 1, maximum: 4, description: "MAP prior only: maximum number of normal components in the mixture approximation (RBesT automixfit, lowest AIC); absent = 4, as for RMAP"}
-          mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}, description: "MAP prior only: gMAP sampler settings, as for RMAP"}
+          mcmc: {type: object, additionalProperties: false, properties: {chains: {type: integer, minimum: 1, default: 4}, iter: {type: integer, minimum: 200, default: 6000, description: "per chain, warmup included"}, warmup: {type: integer, minimum: 100, default: 2000, description: "below iter"}}, description: "MAP prior only: gMAP sampler settings, as for RMAP"}
           nf_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "non-informative component N(mean, sd^2); default SAMprior's unit-information N(theta_h, sigma_h^2)"}
           prior_odds: {type: number, exclusiveMinimum: 0, description: "prior odds p(H0: no conflict) / p(H1) in SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight w = 1 / (1 + R) (method LRT, the default). Below 1 favours conflict, so the method borrows less: as delta -> 0 the weight tends to prior_odds / (1 + prior_odds) instead of 1/2"}
       survival:
