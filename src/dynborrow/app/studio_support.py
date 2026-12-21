@@ -77,6 +77,11 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": "Compares the current and external controls with a two-sided posterior tail probability (it behaves "
                "like a p-value: near 1 when they look alike, but not the probability that they agree) and turns it "
                "into the power-prior weight through a discount function (Weibull by default)."},
+    "EB_PP": {"name": "Empirical Bayes power prior", "short": "EB power prior",
+        "how": "A power prior whose discount is set from the data: the value that makes the current control mean most "
+               "likely (empirical Bayes). Full borrowing when the current and external means are within their combined "
+               "standard error of each other, less the further apart they are. Several external studies are combined "
+               "into one with one common discount. Continuous outcomes only. Bayesian."},
     "ELASTIC_PRIOR": {"name": "Elastic prior (step)", "short": "Elastic prior",
         "how": "Measures how far the current controls are from the external ones (a chi-square or t statistic scaled "
                "by sample size) and uses the external posterior as the control prior when that is below a threshold, "
@@ -128,8 +133,6 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "centred on the external controls', with one commensurability parameter learned from the data: the "
                "more the two disagree, the less is borrowed. The treatment effect is a hazard ratio (proportional "
                "hazards). Bayesian."},
-    "EB_PP": {"name": "Empirical Bayes power prior", "short": "EB power prior",
-        "how": ""},
     "BHM_EXNEX": {"name": "EXNEX prior (external studies may also be non-exchangeable)", "short": "EXNEX",
         "how": ""},
     "MEM": {"name": "Multisource exchangeability model (MEM)", "short": "MEM",
@@ -589,6 +592,7 @@ def does_line(method_id: str, dataset: dict) -> str:
         "PP_FIXED": "Counts a fixed share a0 of the external data.",
         "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
         "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
+        "EB_PP": "Discount set by the data: full borrowing when the means are close, less the further apart.",
         "ELASTIC_PRIOR": "All or nothing: uses the external controls unless they look too different; q0 sets how different.",
         "ADJ_REG": "Regression on the covariates with the external controls included.",
     }

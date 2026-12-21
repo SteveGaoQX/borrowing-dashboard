@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-21"
 changelog:
+  - "2026-12-21: EB_PP 0.2 -> 1.0, validation_pending -> ready, continuous only (method cards items 46, 52, 53): binary is not offered and the survival extension is out of the register (its engine stays in engines/R, not reachable from plans); the continuous model is unchanged (Gravestock and Held 2017 equation (4); several historical studies pooled with one common delta, Gravestock and Held 2019 Pooled)"
   - "2026-12-21: SAM 1.4 -> 2.0 (Steve, 2026-12-20: several historical studies use the MAP prior; SAM method card, decisions 1 and 4): binary and continuous with two or more historical studies use the MAP prior as the informative component by default (was the pooled studies), fitted as for RMAP: binary tau ~ HalfNormal(1) (the SAMprior vignette's; was HalfNormal(0.5) on the map option), continuous HalfNormal(sigma_h / 2), at most 4 mixture components (was 3); n_components and mcmc are settings; warnings for 2 studies and gMAP Rhat > 1.05. One study unchanged (the paper's prior from the study). theta_h is always the informative mean and the weight method follows prior_odds (the engine no longer reads theta_h or method_w). Survival unchanged"
   - "2026-12-21: NO_BORROW 1.2 -> 2.0 and FULL_POOL 1.2 -> 2.0 (Steve, 2026-12-20, method cards item 38): the anchors default to hdbayes, the model of PP_FIXED's engine at a0 = 0 / 1 (binary and continuous: glm.post on the current trial / glm.pp at a0 = 1; survival: pwe.post / pwe.pp at a0 = 1, proportional hazards), covariates following adjust; the closed form stays as engine analytic, which the benchmarks, simulations and stored specs name. The runner refuses saved 1.x anchor analyses that name no engine"
   - "2026-12-21: PP_FIXED 2.0 -> 3.0 and NPP 2.0 -> 3.0 (Steve, 2026-12-20, method cards items 35 and 36): binary NPP defaults to hdbayes glm.npp (logistic, one a0 per historical study each with its own C(a0) by bridge sampling on a refined a0 grid, covariates from the records; quadrature stays as the reference and the benchmarks, simulations and stored specs name it); the binary intercept prior of the hdbayes engines is N(0, 1.8^2), close to Beta(1, 1) on the control rate (was hdbayes' N(0, 10^2)). Continuous and survival unchanged. The runner refuses saved binary PP_FIXED 2.x analyses on hdbayes and binary NPP 1.x / 2.x analyses on the default engine"
@@ -268,7 +269,7 @@ methods:
       interval, which gives the model the same likelihood as the patients themselves (summaries no set of whole patients can
       have are refused). The plan's Gamma priors are not used. At a0 = 0 / 1 this is the model of NO_BORROW / FULL_POOL (hdbayes pwe.post / pwe.pp at a0 = 1);
       their analytic reference engine instead gives each arm its own hazard in every interval with Gamma priors.
-      Survival reference engine analytic (the previous survival engine, kept as a reference and used by EB_PP): in every
+      Survival reference engine analytic (the previous survival engine, kept as a reference): in every
       interval k the Poisson likelihood of a historical study's events r_hk with exposure E_hk raised to a0 gives the
       control hazard prior Gamma(a + sum_h a0_h r_hk, b + sum_h a0_h E_hk) with Gamma(a, b) = control_vague_prior.
     weight_definition: a0_fixed (analyst-specified discount in [0, 1]; the same a0 applies to every historical study unless a vector is given)
@@ -338,7 +339,7 @@ methods:
               max_treedepth: {type: integer, minimum: 1}
     engines:
       - {name: hdbayes, package: hdbayes, function: "glm.pp (binary, continuous; glm_pp.stan with get.stan.data.pp, 35_engine_power_prior_hdbayes.R); pwe.pp (survival; get.pwe.stan.data.pp + pwe_pp, 35_engine_power_prior_survival.R)", site: local_if_stan, note: "the default engine on every endpoint, with covariates; hdbayes 0.2.0 pinned, CmdStan; a program missing from the installed package is compiled into DYNBORROW_CMDSTAN_CACHE and reused; runs locally where DYNBORROW_LOCAL_STAN=1"}
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form, no covariates; reference for tests and benchmarks (continuous: engine_pp_fixed_normal, arm sds known; survival: engine_pp_fixed_survival, the previous survival engine, also used by EB_PP)"}
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form, no covariates; reference for tests and benchmarks (continuous: engine_pp_fixed_normal, arm sds known; survival: engine_pp_fixed_survival, the previous survival engine)"}
       - {name: BayesPPD, package: BayesPPD, function: two.grp.fixed.a0, note: "package engine; cross-check of analytic only; binary"}
     assumptions:
       - the discount is chosen before seeing the current data (not data-adaptive)
@@ -1273,15 +1274,18 @@ methods:
     name: Empirical-Bayes power prior
     family: power_prior
     review_row: A3a
-    version: "0.2"
-    status: validation_pending
-    endpoints: [binary, continuous, survival]
-    reason: binary author implementation has worked-example checks but no platform adapter or completed OC reproduction; continuous closed-form and the in-house survival extension are available in development mode.
+    version: "1.0"
+    status: ready
+    endpoints: [continuous]
     references:
       - "Gravestock and Held (2017), Adaptive power priors with empirical Bayes for clinical trials, Pharmaceutical Statistics 16:349-360. https://doi.org/10.1002/pst.1814; Supplement A.3 equations (3)-(4) and A.1 normal posterior."
-    model: Continuous uses Gravestock and Held (2017) Supplement A.3 equation (4) for one history, known SEs and a flat initial control prior, with the A.1 normal posterior; several historical studies follow Gravestock and Held (2019) Pooled, one common delta, which with known SEs is equation (4) for the studies combined into one precision-weighted mean and SE. Survival uses the normalized power prior with discounts selected by maximizing the current control marginal likelihood. Survival uses independent Gamma-PWE hazards and jointly estimated study-specific discounts shared across intervals (Combined), or one common discount (Pooled). Posterior inference conditions on the estimated discounts.
-    weight_definition: continuous weight is the marginal-MLE historical likelihood exponent delta; survival weight is the exposure-weighted mean of marginal-MLE discounts; individual study discounts and borrowed events are reported in diagnostics
-    ess_definition: continuous prior ESS is current-control SD squared times discounted historical precision; survival prior ENE is the sum of Gamma shapes; borrowed events are the discounted historical event counts
+      - "Gravestock and Held (2019), Power priors based on multiple historical studies for binary outcomes, Biometrical Journal 61:1201-1218. https://doi.org/10.1002/bimj.201700246; the Pooled approach (one common delta for all historical studies)."
+    model: Continuous endpoint only. The historical control likelihood is raised to a power delta in [0, 1], and delta is the value that maximizes the marginal likelihood of the current control mean (empirical Bayes); with known SEs and a flat initial control prior this maximum has the closed form of Gravestock and Held (2017) Supplement A.3 equation (4), and the control posterior is the A.1 normal posterior at that delta. Several historical studies follow Gravestock and Held (2019) Pooled, one common delta for all of them, which with known SEs is equation (4) for the studies combined into one precision-weighted mean and SE. Posterior inference conditions on the estimated delta. Only the control arm borrows.
+    weight_definition: the marginal-MLE historical likelihood exponent delta (one common delta for all historical studies)
+    ess_definition: prior ESS is current-control SD squared times the discounted historical precision
+    param_guide:
+      engine: "analytic only: delta from Gravestock and Held (2017) equation (4) in closed form, then the conjugate normal posterior of the control mean; several historical studies are combined into one precision-weighted mean and SE first."
+      initial_prior: "flat only: the initial control prior of the paper's closed form; the plan's control_vague_prior is not used by this method."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema: {type: object, properties: {}, additionalProperties: false}
     params_schema_by_endpoint:
@@ -1291,22 +1295,15 @@ methods:
         properties:
           engine: {type: string, const: analytic, default: analytic}
           initial_prior: {type: string, const: flat, default: flat}
-      survival:
-        type: object
-        additionalProperties: false
-        properties:
-          engine: {type: string, const: marginal_mle, default: marginal_mle}
-          weight_mode: {type: string, enum: [combined, pooled], default: combined}
-          grid_size: {type: integer, minimum: 65, maximum: 4097, default: 257}
     engines:
       - {name: analytic, package: borrowengines, site: local, endpoints: [continuous]}
-      - {name: marginal_mle, package: borrowengines, site: local, endpoints: [survival]}
-    assumptions: ["continuous uses known positive SEs and a flat initial control prior; several historical studies are pooled into one with one common delta", "survival assumes independent censoring and prespecified common time intervals with positive proper Gamma baseline priors", "no covariates"]
+    assumptions: ["known positive SEs and a flat initial control prior", "several historical studies share one delta (Pooled)", "no covariates"]
     validation_evidence:
-      - "2026-11-30: continuous equation (4) checked against all 81 reviewed conflict-grid values at absolute tolerance 1e-12; R dispatcher, posterior integration and Python-to-R schema round-trip tests in test-eb-pp-normal.R and test_eb_pp_normal.py; saved results in runs/continuous_closed_form."
-      - "2026-11-07: test-eb-pp-survival.R compares the normalized marginal with direct Gamma integration (1e-8), independently optimized objectives (1e-7), exact conditional survival/RMST moments within Monte Carlo error, and independent log-HR integration (1e-5); test_eb_pp_survival.py checks pending gates, schema/parameter parity and SciPy round trips."
-      - "Survival reference checks and censored survival OC are in runs/7 and runs/8. OC report bias, coverage, rejection and Monte Carlo uncertainty; they do not establish uniform type I error control."
-    support_boundaries: ["survival is an in-house A3a extension; the StudyPrior snapshot has no survival implementation", "discounts use current control data only", "discount estimation uncertainty is not propagated", "log HR is a separately labelled proportional-hazards working model", "continuous requires at least one history and known positive SEs with a flat initial control prior; several histories are pooled into one with one common delta (Gravestock and Held 2019 Pooled); shared control_vague_prior is not applied"]
+      - "equation (4) matches all 81 reviewed conflict-grid values at absolute tolerance 1e-12 (runs/continuous_closed_form; test-eb-pp-normal.R); delta equals an independent numerical maximisation of the current control's marginal likelihood on 2,000 random inputs (relative error at most 3.8e-7, the optimizer's precision), and the posterior mean and variance equal numerical integration (codebase/methods/A3a_eb_pp/code/jiayue_continuous_validation)"
+      - "several historical studies: delta equals a numerical maximisation of the marginal likelihood of the product of the study likelihoods raised to one common delta (1e-5), and equals equation (4) on the precision-weighted combined study (1e-12) (test-eb-pp-normal.R, tests/test_eb_pp_normal.py)"
+      - "the Pooled definition reproduces Gravestock and Held (2019) Table 1 Pooled delta 0.251 (the binary cure example, with the authors' StudyPrior; codebase/methods/A3a_eb_pp/smoke_result.json)"
+      - "when delta < 1 the prior-predictive p-value of the resulting prior is 0.3173 by construction: delta puts the current mean one predictive SD from the historical mean"
+    support_boundaries: ["continuous endpoint only, at least one historical study, known positive SEs, flat initial control prior; the plan's control_vague_prior is not used", "several historical studies are pooled into one with one common delta (Gravestock and Held 2019 Pooled); Combined and Separate are not offered", "the uncertainty of the estimated delta is not propagated to the posterior", "binary and survival are not offered"]
 
   - method_id: ELASTIC_PRIOR
     name: Elastic prior (step elastic function)

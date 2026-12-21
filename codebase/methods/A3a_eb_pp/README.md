@@ -1,6 +1,6 @@
 # A3a — Empirical-Bayes power prior
 
-Register id: `EB_PP` (status `validation_pending`, binary and survival) in `src/dynborrow/register/methods.yaml`.
+Register id: `EB_PP` (status `ready`, continuous only) in `src/dynborrow/register/methods.yaml`.
 Review row A3a of `stat_ai/borrowing_review/borrowing_methods_table.md` (refs [9] Gravestock & Held 2017 single study,
 [9b] Gravestock & Held 2019 multiple studies).
 
@@ -76,23 +76,18 @@ Last result (2026-10-19, this Mac): status `ok`, under 1 s.
 
 | Endpoint | Paper | Code | Gap |
 |---|---|---|---|
-| binary | ✓ [9, 9b] | ✓ StudyPrior | validation against the papers' operating characteristics (only worked examples checked so far) |
-| continuous | ✓ [9 Appendix A, closed form] | ◐ `normal.PP.EB` (known-SE normal, numerical optimizer; equals PDCCPP with z = 1 — confirmed in the A3b smoke test to 5e-7) | platform engine `engines/R/32_engine_eb_pp_normal.R` (closed form; known SEs, flat initial prior; several historical studies pooled into one precision-weighted mean and SE with one common delta, Gravestock & Held 2019 Pooled; development mode) is validated; StudyPrior's normal.PP.EB optimizer has a defect and is not used (see below) |
+| binary | ✓ [9, 9b] | ✓ StudyPrior | not offered: no platform engine (method cards item 46) |
+| continuous | ✓ [9 Appendix A, closed form] | ◐ `normal.PP.EB` (known-SE normal, numerical optimizer; equals PDCCPP with z = 1 — confirmed in the A3b smoke test to 5e-7) | platform engine `engines/R/32_engine_eb_pp_normal.R` (closed form; known SEs, flat initial prior; several historical studies pooled into one precision-weighted mean and SE with one common delta, Gravestock & Held 2019 Pooled; in the Studio) is validated; StudyPrior's normal.PP.EB optimizer has a defect and is not used (see below) |
 | count | ✗ | ✗ | research extension (Poisson-Gamma marginal is analytic, but no paper) |
-| survival | ✗ | ◐ in-house Gamma-PWE engine `engines/R/30_engine_eb_pp_survival.R` (development mode; Combined or Pooled discounts) | OC only for one interval, Combined, at most 2 historical studies (runs/8) |
+| survival | ✗ | ◐ in-house Gamma-PWE engine `engines/R/30_engine_eb_pp_survival.R` (Combined or Pooled discounts; not in the register) | shelved (method cards item 53); OC only for one interval, Combined, at most 2 historical studies (runs/8) |
 
 ## TODOs
 
-- Reproduce the operating characteristics of Gravestock & Held 2017 (§4) and 2019 (simulation section) — the
-  validation the register asks for before `EB_PP` can move to `ready`.
-- Write a platform engine `engine_eb_pp` (binary): δ̂ by `optimize()` on the closed-form marginal (H = 1) or multistart
-  for H > 1, then the A1 closed form at δ̂; cross-check against StudyPrior (smoke test already shows agreement).
-- Check the published Biometrical Journal version of Table 1 (mortality rows) against the arXiv version.
-- Decide whether the dashboard exposes Combined, Separate or Pooled for H > 1.
+None for continuous. Binary is not offered and survival is shelved (method cards items 46 and 53).
 
-## Survival extension (pending review)
+## Survival extension (shelved, not in the register)
 
-The in-house [Gamma-PWE survival engine](../../../engines/R/30_engine_eb_pp_survival.R) estimates Combined or Pooled historical discounts by maximizing the current control marginal likelihood. It assumes independent censoring and prespecified shared intervals; posterior inference conditions on the fitted discounts. Log HR uses a separately labelled proportional-hazards working model. It is available in development mode while EB_PP remains validation_pending.
+The in-house [Gamma-PWE survival engine](../../../engines/R/30_engine_eb_pp_survival.R) estimates Combined or Pooled historical discounts by maximizing the current control marginal likelihood. It assumes independent censoring and prespecified shared intervals; posterior inference conditions on the fitted discounts. Log HR uses a separately labelled proportional-hazards working model. The code and its tests stay; the register does not list a survival endpoint for EB_PP, so plans and the Studio cannot reach it.
 
 Reference tests compare direct likelihood integration and independent optimization with the engine; see [run 7](runs/7/CHECK.md). Censored survival operating characteristics are in [run 8](runs/8/CHECK.md). Reproduce with `Rscript codebase/methods/A3a_eb_pp/run_validation.R --reps 5000 --draws 2048`.
 
