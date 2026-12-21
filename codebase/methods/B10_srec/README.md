@@ -39,12 +39,12 @@ all listed covariates enter every model, outcome learner glm, survival grid `n_g
 
 What the Studio adds around the package (the package itself is called as written):
 
-- Survival follow-up beyond the dataset's last time break is censored there before the point fit and the bootstrap,
-  as in the other survival engines; the result warns how many records were censored. These patients are known to be
-  alive at t*. The package counts survival at t* as I(Y > t*), so when t* is the last break (the default when both
-  current arms are followed beyond it) they are censored just after it (1e-6 of t* later); otherwise they would count
-  as not surviving to t*. Nothing after t* enters the estimate (the augmentation stops at t*, the censoring survival
-  is read at t*): the result equals that of the same data censored well after t* (test-srec.R).
+- Survival records keep their own follow-up, also beyond the dataset's last time break (the other survival engines cut
+  it there); the result says how many records are followed beyond it. The package fits its event and censoring Cox
+  models on all follow-up. Cutting would make those records censorings at the last break in its censoring model,
+  `Surv(Y, D == 0)`: a block of tied censorings that changes the covariate coefficients and so the inverse-censoring
+  weights before t*. The estimate itself uses times up to t* only (the augmentation stops at t*, the censoring survival
+  is read at t*), and t* is at most the last break.
 - t* is at most the shorter of the two current arms' longest follow-up and the last time break (as PSKM's tau); the
   last grid point is t* itself; a first grid point t*/n_grid before the earliest follow-up time is refused (the
   package's cumulative-hazard lookup fails there). The times and the grid are both divided by t*; a time within 1e-9

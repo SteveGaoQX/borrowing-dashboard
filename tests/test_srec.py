@@ -78,7 +78,8 @@ def test_run_gate_keeps_t_star_within_the_current_trials_follow_up(tmp_path):
     import csv
     import random
     ds = _surv_with_covariates()
-    rows = list(csv.DictReader(open(DATASETS / ds["participant_level"]["path"], newline="")))
+    with open(DATASETS / ds["participant_level"]["path"], newline="") as fh:
+        rows = list(csv.DictReader(fh))
     rnd = random.Random(1)
     for r in rows:
         r["x1"], r["x2"] = f"{rnd.gauss(0, 1):.4f}", str(rnd.randint(0, 1))
@@ -164,7 +165,8 @@ def _surv_records(tmp_path):
     import csv
     import random
     ds = _surv_with_covariates()
-    rows = list(csv.DictReader(open(DATASETS / ds["participant_level"]["path"], newline="")))
+    with open(DATASETS / ds["participant_level"]["path"], newline="") as fh:
+        rows = list(csv.DictReader(fh))
     rnd = random.Random(1)
     for r in rows:
         r["x1"], r["x2"] = f"{rnd.gauss(0, 1):.4f}", str(rnd.randint(0, 1))
@@ -222,3 +224,33 @@ def test_screening_checks_srec_after_pskm(tmp_path):
     assert "PSKM" not in ids and "SREC" in ids
     assert cp["estimand"].get("t_star") is None
     assert not [q for q in cp["review_questions"] if q.startswith("SREC is available but not included")]
+
+
+def test_srec_grid_check_matches_the_engine_at_the_tolerance():
+    """The planning check repeats engine_srec()'s snapping step by step: 0.250000001 with t* = 1 and n_grid = 4 is not within
+    1e-9 of 0.25 in floating point, so the engine refuses it, and so does the check."""
+    from dynborrow.survival import srec_grid_refuses
+    assert abs(0.250000001 - 0.25) > 1e-9
+    assert srec_grid_refuses(0.250000001, 4)
+    assert not srec_grid_refuses(0.25 + 5e-10, 4) and not srec_grid_refuses(0.1, 4)
+    assert not srec_grid_refuses(1.3 / 3.9, 3)
+
+
+def test_compare_all_reads_the_records_once_for_the_srec_check(tmp_path, monkeypatch):
+    """comparison_plan() validates every candidate and sensitivity value; the earliest follow-up time for the srEC check is
+    read from the participant records once per toolbox, not once per call."""
+    import inspect
+
+    from dynborrow import schemas
+    from dynborrow.screening import comparison_plan
+    real, reads = schemas.read_participant_level, []
+
+    def counting(*a, **k):
+        if any(f.function == "srec_survival_issues" for f in inspect.stack()):
+            reads.append(1)
+        return real(*a, **k)
+    monkeypatch.setattr(schemas, "read_participant_level", counting)
+    d = _surv_records(tmp_path)
+    cp = comparison_plan(d, R, tmp_path)
+    assert "SREC" in [c["method_id"] for c in cp["configurations"]]
+    assert len(reads) == 1

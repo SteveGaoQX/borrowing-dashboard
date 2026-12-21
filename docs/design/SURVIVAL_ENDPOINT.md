@@ -57,7 +57,10 @@ Design choices in this batch (proposed in the 2026-10-27 review of Jiayue's pack
 
 - `endpoint.type = "survival"` with `endpoint.time_unit` (e.g. months; every time, exposure and hazard is in it) and
   `endpoint.time_breaks` 0 = b_0 < b_1 < ... < b_K: the cut points of the PWE model. Intervals are (b_{k-1}, b_k]; follow-up
-  beyond b_K is censored at b_K.
+  beyond b_K is censored at b_K. srEC is the exception: it passes each record's own follow-up to the package, whose event
+  and censoring Cox models use all follow-up. Cut records would enter its censoring model as a block of tied
+  censorings at b_K, which moves the covariate coefficients and the inverse-censoring weights before t*. Its estimate uses
+  times up to t* only (codebase/methods/B10_srec/README.md).
 - **The current trial comes as participant-level records** (`participant_level` is required for survival): columns id,
   source (current / historical), arm (treatment / control), time, event (1 = event, 0 = censored), optionally study and
   covariates. Each current arm also carries its summary `{n, events, max_followup, interval_events, interval_exposure}`

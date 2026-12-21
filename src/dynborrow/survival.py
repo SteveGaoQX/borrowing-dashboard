@@ -126,6 +126,18 @@ def t_star_of(ds: dict, estimand: dict | None) -> float:
 SREC_TIME_TOL = 1e-9
 
 
+def srec_grid_refuses(earliest_unit: float, n_grid: int) -> bool:
+    """engine_srec()'s check, step by step: the grid (1..n_grid)/n_grid with its last point exactly 1, a time within
+    SREC_TIME_TOL of a grid point put on it, then refused when the first grid point is before the earliest time."""
+    grid = [k / n_grid for k in range(1, n_grid + 1)]
+    grid[-1] = 1.0
+    y = earliest_unit
+    for g in grid:
+        if abs(y - g) <= SREC_TIME_TOL:
+            y = g
+    return grid[0] < y
+
+
 def srec_survival_issues(ds: dict, estimand: dict | None, params: dict, dataset_dir=None, cache: dict | None = None) -> list[str]:
     """What engine_srec() refuses on a survival endpoint, checked before anything runs (the run gate, the planning tools'
     validate_plan and its sensitivity values, compare-all screening): t* within the current trial's follow-up and the last
@@ -143,7 +155,7 @@ def srec_survival_issues(ds: dict, estimand: dict | None, params: dict, dataset_
         col = ds["participant_level"]["columns"]["time"] if df is not None else None
         cache["time"] = float(df[col].min()) if df is not None and len(df) else None
     ng, t0 = int(params.get("n_grid") or 10), cache["time"]
-    if t0 is not None and ts > 0 and 1 / ng < t0 / ts - SREC_TIME_TOL:     # as engine_srec(), in units of t*
+    if t0 is not None and ts > 0 and srec_grid_refuses(t0 / ts, ng):
         return [f"srEC: the first time-grid point t*/n_grid = {ts / ng:.4g} is before the earliest follow-up time in the "
                 f"data ({t0:.4g}); use a larger t* or a smaller n_grid"]
     return []

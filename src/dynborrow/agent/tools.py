@@ -56,6 +56,7 @@ class PlanningToolbox:
         self.calls: list[ToolCall] = []
         self.submitted_plan: dict | None = None
         self.data_hash = dataset_hash(dataset, dataset_dir)
+        self._srec_earliest: dict = {}      # srEC survival: the records' earliest follow-up time, read once per toolbox
 
     # ---- tool implementations -------------------------------------------------------------------------------
     def describe_dataset(self) -> dict:
@@ -150,7 +151,7 @@ class PlanningToolbox:
             if plan["dataset_ref"]["data_hash"] != self.data_hash:
                 problems.append("dataset_ref.data_hash does not match the dataset under analysis")
             seen = set()
-            earliest: dict = {}                              # srEC survival: the records' earliest follow-up time, read once
+            earliest = self._srec_earliest
             for c in plan["configurations"]:
                 try:
                     m = self.register.get(c["method_id"])

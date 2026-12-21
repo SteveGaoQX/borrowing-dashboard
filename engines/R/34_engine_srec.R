@@ -87,12 +87,13 @@ srec_records <- function(dataset) {
     stop(sprintf("participant_level: %s has %d records but the aggregate view says n = %s", label, sum(mask), format(n)), call. = FALSE)
   chk(src == "current" & arm == "treatment", dataset$current$treatment$n, "current treatment")
   chk(src == "current" & arm == "control", dataset$current$control$n, "current control")
-  # administrative censoring at the last time break, as the other survival engines (25_survival.R): the dataset's
-  # follow-up ends there; the bootstrap resamples these censored records. `admin` marks them: they are known to be alive
-  # at the last break (engine_srec() keeps them alive at t*)
-  last <- tail(surv_breaks(dataset), 1); over <- tm > last
-  tm[over] <- last; ev[over] <- 0
-  list(df = df, labels = labels, time = tm, event = ev, admin = over, n_admin_censored = sum(over), last_break = last)
+  # Records followed beyond the last time break keep their own follow-up (the other survival engines cut them there,
+  # 25_survival.R). srEC_Surv fits its event and censoring Cox models on all follow-up; cut records would enter its
+  # censoring model, Surv(Y, D == 0), as censorings at the cut, a block of tied censorings that changes the covariate
+  # coefficients and so the inverse-censoring weights before t*. The estimate itself uses times up to t* only (t* is at
+  # most the last break): the augmentation stops at t* and the censoring survival is read at t*.
+  last <- tail(surv_breaks(dataset), 1)
+  list(df = df, labels = labels, time = tm, event = ev, n_beyond = sum(tm > last), last_break = last)
 }
 
 # Run expr and keep its warnings (glm separation, non-convergence, rank deficiency, ...) instead of printing them.
@@ -199,10 +200,6 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     # a rounding error to either side of it (a tied death moved across the grid point, or the earliest time just after
     # the first grid point). Times within SREC_TIME_TOL (survival.py) of a grid point are put on it.
     for (g in k_unit) yu[abs(yu - g) <= 1e-9] <- g
-    # Records followed beyond the last break were censored there (srec_records) but are known to be alive at t*; the
-    # package counts survival at t* as I(Y > t*), so at t* = the last break they are censored just after it (1e-6 of t*
-    # later). Nothing after t* enters the estimate: the augmentation stops at t* and the censoring survival is read at t*.
-    yu[recs$admin] <- pmax(yu[recs$admin], 1 + 1e-6)
     # srEC_Surv looks up the baseline cumulative hazard with findInterval(k_grid, times); a grid point before the earliest
     # follow-up time gives index 0 and the fit fails (subscript out of bounds). Refused here, in the units the package
     # gets, as the planning checks (survival.srec_survival_issues); a bootstrap resample where this happens is counted and
@@ -236,8 +233,8 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     interval = list(type = "wald_confidence", level = level, lower = est - z * se, upper = est + z * se),
     basis = "estimating_equation", note = effect_note)), q)
   warns <- c(srec_warn, srec_warning_lines(point_w, boot_w))
-  if (isTRUE(recs$n_admin_censored > 0))
-    warns <- c(warns, sprintf("srEC: %d record(s) followed beyond the last time break %g were censored there", recs$n_admin_censored, recs$last_break))
+  if (isTRUE(recs$n_beyond > 0))
+    warns <- c(warns, sprintf("srEC: %d record(s) are followed beyond the last time break %g; srEC keeps their own follow-up in its event and censoring models (the estimate uses times up to t* only)", recs$n_beyond, recs$last_break))
   fdec <- list()
   for (r in rules) {
     if (!identical(r$quantity, q)) { warns <- c(warns, sprintf("srEC reports only %s: decision rule '%s' on %s not evaluated", q, r$name, r$quantity)); next }
