@@ -1297,7 +1297,7 @@ def server(input, output, session):
         axes = trials().get(mid) or []
         if not axes:
             return {"sets": [], "labels": [], "axes": [], "problems": [], "same": 0}
-        return S.setting_sets(mid, next_params(mid), axes, REGISTER, _ep(), guided(mid))
+        return S.setting_sets(mid, next_params(mid), axes, REGISTER, _ep(), guided(mid), ds())
 
     def all_sets() -> dict:
         """method_id -> the other settings to run next to its own, for every ticked method that has some."""
@@ -1347,7 +1347,7 @@ def server(input, output, session):
         if not errs:
             return {}
         params, ep = next_params(mid), _ep()
-        return {k: v for k, v in errs.items() if S.setting_in_force(mid, k, params, REGISTER, ep)}
+        return {k: v for k, v in errs.items() if S.setting_in_force(mid, k, params, REGISTER, ep, ds())}
 
     def reset_setting(mid, param):
         _drop(extra, mid, param); _drop(drafts, mid, param); _setting_error(mid, param, None)
@@ -3054,7 +3054,7 @@ def server(input, output, session):
         if mid in ANCHORS:
             return None
         ep = _ep()
-        opts = S.axis_options(mid, next_params(mid), REGISTER, ep, guided(mid))
+        opts = S.axis_options(mid, next_params(mid), REGISTER, ep, guided(mid), ds())
         done = trial_results(mid)
         if not opts and done is None:
             return None

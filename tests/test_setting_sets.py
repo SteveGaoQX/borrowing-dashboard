@@ -91,6 +91,12 @@ def test_axis_options_follow_the_settings_in_force():
     assert not any(k.startswith("tau_prior") for k in keys)             # MAP settings only with the map prior
     keys = [o["key"] for o in S.axis_options("SAM", {"informative_prior": "map"}, R, "binary", _guided("SAM"))]
     assert any(k.startswith("tau_prior") for k in keys)
+    # SAM 2.0, with the dataset: the MAP settings are in force by default with several studies, never with one
+    several, one = _ds("synthetic_concordant_v1"), _ds("synthetic_pscl_balanced_v1")
+    tau = lambda p, d: any(o["key"].startswith("tau_prior") for o in S.axis_options("SAM", p, R, "binary", _guided("SAM"), d))
+    assert tau({"delta": 0.1}, several) and not tau({"delta": 0.1, "informative_prior": "pooled_beta"}, several)
+    assert not tau({"delta": 0.1, "informative_prior": "map"}, one)
+    assert S.setting_in_force("SAM", "n_components", {}, R, "binary", several)
     rmap = {o["key"]: o for o in S.axis_options("RMAP", {}, R, "binary", _guided("RMAP"))}
     assert rmap['tau_prior|["scale"]']["label"].endswith(": scale")
     assert not any(k.startswith("engine") for k in rmap)

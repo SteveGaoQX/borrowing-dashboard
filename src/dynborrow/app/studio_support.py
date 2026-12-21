@@ -1091,13 +1091,18 @@ def range_problem(spec: dict, value: Any) -> str | None:
     return None
 
 
-def setting_in_force(method_id: str, param: str, params: dict, register: MethodRegister, endpoint: str) -> bool:
+def setting_in_force(method_id: str, param: str, params: dict, register: MethodRegister, endpoint: str,
+                     dataset: dict | None = None) -> bool:
     """False for a setting used only with another choice (its guide text says 'used only when X = Y') while that
-    choice is not made, e.g. SAM's MAP settings with the pooled prior."""
+    choice is not made, e.g. SAM's MAP settings with the pooled prior. With the dataset, SAM's informative prior is the
+    one the engine fits (SAM 2.0: MAP by default with two or more studies, the study itself with one)."""
     m = register.get(method_id)
     hit = re.search(r"used only when (\w+) = (\w+)", (m.param_guide or {}).get(param, ""))
     if not hit:
         return True
+    if method_id == "SAM" and hit.group(1) == "informative_prior" and dataset is not None \
+            and dataset["endpoint"]["type"] in ("binary", "continuous"):
+        return (hit.group(2) == "map") == sam_uses_map(params, dataset)
     try:
         effective = register.validate_params(method_id, {k: v for k, v in params.items() if v is not None}, endpoint)
     except Exception:
@@ -1140,14 +1145,15 @@ def axis_key(param: str, path: list) -> str:
     return f"{param}|{json.dumps(path)}"
 
 
-def axis_options(method_id: str, params: dict, register: MethodRegister, endpoint: str, guided: list[str]) -> list[dict]:
+def axis_options(method_id: str, params: dict, register: MethodRegister, endpoint: str, guided: list[str],
+                 dataset: dict | None = None) -> list[dict]:
     """The settings a method's 'try several' card can vary: every editable field of the guided settings in force with
     these params ({"key", "label", "param", "path", "field"})."""
     out = []
     for param in guided:
         if (method_id, param) == ("PSKM", "tau"):      # one comparison has one time point t*: tau is not varied
             continue
-        if not setting_in_force(method_id, param, params, register, endpoint):
+        if not setting_in_force(method_id, param, params, register, endpoint, dataset):
             continue
         spec = setting_fields(method_id, param, register, endpoint, params.get(param))
         if not spec["editable"]:
@@ -1197,12 +1203,12 @@ def parse_axis_values(field: dict, raw: str) -> tuple[list, str | None]:
 
 
 def setting_sets(method_id: str, params: dict, axes: list[dict], register: MethodRegister, endpoint: str,
-                 guided: list[str]) -> dict:
+                 guided: list[str], dataset: dict | None = None) -> dict:
     """Every combination of the axes' values, as the changes to run next to `params` (the method's own settings):
     {"sets": [{param: value}], "labels": [[(axis label, value)]], "axes": [{"key", "label", "values", "problem"}],
     "problems": [...], "same": n}. A combination equal to the method's own settings is not added (it runs anyway);
     a combination the register refuses is named in problems and left out."""
-    options = {o["key"]: o for o in axis_options(method_id, params, register, endpoint, guided)}
+    options = {o["key"]: o for o in axis_options(method_id, params, register, endpoint, guided, dataset)}
     used, problems = [], []
     for a in axes[:MAX_AXES]:
         o = options.get(a.get("key"))
@@ -1411,7 +1417,8 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
                 line = "commensurability prior τ ~ " + ("Gamma(0.001, 0.001 σ²), σ the outcome's reference SD" if unset and ep == "continuous"
                                                       else "Gamma(0.001, 0.001)" if unset else v)
             else:
-                line = "between-study heterogeneity τ ~ " + ("HalfNormal(σ_h / 2), σ_h the external reference SD" if unset else v)
+                line = "between-study heterogeneity τ ~ " + (v if not unset else "HalfNormal(1) on the logit scale" if ep == "binary"
+                                                             else "HalfNormal(σ_h / 2), σ_h the external reference SD")
         elif k == "robust_weight":
             line = f"weight of the robust (vague) component = {v}"
         elif k == "robust_mean":
@@ -1421,7 +1428,7 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
         elif k == "beta_prior":
             line = "prior on the MAP mean, N(mean, SD): " + ("N(0, 100 σ_h)" if unset else v)
         elif k == "n_components":
-            line = f"MAP prior approximated by up to {v} mixture components"
+            line = f"MAP prior approximated by up to {'4' if unset else v} mixture components"
         elif k == "robust_n":
             line = f"robust component worth {v} patient{'s' if v != '1' else ''}"
         elif k == "delta":
