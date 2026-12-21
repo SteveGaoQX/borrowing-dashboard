@@ -327,10 +327,12 @@ the current and the historical control hazard under the plan's control vague pri
 (number_mcmc, default 100,000; bayesDP's default 10,000), p_hat = 2 min(q, 1 - q); alpha = alpha_max W(p_hat) with the
 register's discount function (Weibull 3 / 0.135 by default, as on the other endpoints). Control hazards Gamma(a + r_k +
 alpha r0_k, b + E_k + alpha E0_k), the fixed power prior with a0 = alpha, so the comparison block is PP_FIXED's.
-Treatment hazards from their own posteriors. Log HR: bayesDP's two-arm effect, per draw the interval log hazard ratios
-averaged with weights 1 / their variance across draws, not a proportional-hazards model; RMST and survival at t* from
-the same draws. Random numbers follow bayesDP's order and log-Gamma sampler, so with number_mcmc = n_draws and its
-Gamma(0.1, 0.1) priors the engine equals the 1.3.9 functions draw for draw (test-discount-survival.R sources them from
+Treatment hazards from their own posteriors; RMST and survival at t* from these draws (an RMST difference whose two
+RMSTs round to the same number, as with no events in either arm, is decided on the first-order term in the hazards).
+Log HR: the platform's PH working model with this control prior (PP_FIXED with a0 = alpha), so the comparison page
+means one thing by it; bayesDP's two-arm effect (interval log hazard ratios averaged with weights 1 / their variance
+across draws, no PH model) is in conflict_diagnostics.bayesdp_log_hr. Random numbers follow bayesDP's order and log-Gamma sampler, so with number_mcmc = n_draws and its
+Gamma(0.1, 0.1) priors the engine's draws (discount_surv_draws) equal the 1.3.9 functions' draw for draw (test-discount-survival.R sources them from
 `engines/tests/testthat/fixtures/bayesdp_1.3.9_survival_core.R`). Defaults differ from bayesDP's: the platform's control
 vague and treatment priors (Gamma(0.001, 0.001)) instead of a0 = b0 = 0.1, and the Weibull discount function instead of
 identity. Not offered: method = "mc", treatment-arm borrowing, bayesDP's own cut points.
