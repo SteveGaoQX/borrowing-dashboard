@@ -168,10 +168,14 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             derived_values["informative_prior"] = ("map (two or more historical studies)" if several else
                                                    "the historical study itself (one study)")
         if method_id in ("SAM", "RMAP") and endpoint in ("binary", "continuous"):
-            # the MAP fit's engine defaults (engines/R/14_engine_rmap.R map_with_defaults, 22_engines_continuous.R)
-            derived_values.setdefault("tau_prior", "HalfNormal(1) on the logit scale" if endpoint == "binary"
-                                      else "HalfNormal(σ_h / 2), σ_h the external reference SD")
-            derived_values.setdefault("n_components", "4")
+            # the MAP fit's engine defaults (engines/R/14_engine_rmap.R map_with_defaults, 22_engines_continuous.R); one
+            # historical study is used directly, with no MAP fit and so no heterogeneity prior
+            if len(dataset.get("historical") or []) >= 2:
+                derived_values.setdefault("tau_prior", "HalfNormal(1) on the logit scale" if endpoint == "binary"
+                                          else "HalfNormal(σ_h / 2), σ_h the external reference SD")
+                derived_values.setdefault("n_components", "4")
+            else:
+                derived_values.setdefault("tau_prior", "not used: one historical study")
         rows = []
         for key, prop in props.items():
             if key not in guide:

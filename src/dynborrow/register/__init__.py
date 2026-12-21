@@ -281,7 +281,8 @@ def endpoint_param_issues(method_id: str, params: dict, endpoint: str | None) ->
     if method_id in ("SAM", "RMAP") and endpoint in ("binary", "continuous") and isinstance(mc, dict):
         # RBesT::gMAP's sampler (engines/R/14_engine_rmap.R, 22_engines_continuous.R): iter 6000 and warmup 2000 when omitted
         it, wu = mc.get("iter", 6000), mc.get("warmup", 2000)
-        if isinstance(it, int) and isinstance(wu, int) and wu >= it:
+        num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)   # 500.0 passes the schema as an integer
+        if num(it) and num(wu) and int(wu) >= int(it):
             out.append(f"{method_id}: the MAP prior's mcmc warmup ({wu}{'' if 'warmup' in mc else ', the default'}) must be "
                        f"below iter ({it}{'' if 'iter' in mc else ', the default'}), which includes the warmup")
     return out
