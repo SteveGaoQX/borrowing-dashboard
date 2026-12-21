@@ -652,7 +652,8 @@ def field_label(method_id: str, param: str, endpoint: str) -> str:
     if param == "delta":
         return f"δ, clinically significant difference in the {_quantity(endpoint)}"
     return {"a0": "a0, the share of the external data counted",
-            "total_borrow": "Patients' worth to borrow at most"}.get(param, param)
+            "total_borrow": "Patients' worth to borrow at most",
+            "c": "c, how fast the Tan weight falls"}.get(param, param)
 
 
 # ---------------------------------------------------------------------------------------------- analyst values
@@ -747,6 +748,9 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
     if param == "total_borrow":
         return (f"How many external patients' worth of information to borrow at most (the current control arm has {n_c})."
                 if n_c else "How many external patients' worth of information to borrow at most.")
+    if (method_id, param) == ("TAN_TWO_STEP", "c"):
+        return ("Every external control gets the weight exp(-c |log HR of external vs trial controls|): 0 = pooled whatever "
+                "the difference, larger = less borrowing for the same difference. The paper chose 8.25 by simulating its design.")
     return ""
 
 

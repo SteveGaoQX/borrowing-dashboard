@@ -120,6 +120,10 @@ def cwpp_data_issues(dataset: dict) -> list[str]:
     if agg:
         out.append("CWPP needs every external study as participant-level records with covariates; interval summaries only: "
                    + ", ".join(agg))
+    elif hist and all(h.get("n") is not None and h.get("interval_events") is not None for h in hist):
+        cen = sum(int(h["n"]) - int(sum(h["interval_events"])) for h in hist)    # the summaries agree with the records
+        if cen < 5:
+            out.append(f"CWPP needs at least 5 censored external controls for its censoring model; the external studies have {cen}")
     return out
 
 

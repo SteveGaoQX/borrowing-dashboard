@@ -103,6 +103,21 @@ engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
   if (length(B) != 1 || is.na(B) || B < 2) stop("CWPP: n_boot must be at least 2", call. = FALSE)
   level <- execution$credible_level %||% 0.95
   z <- stats::qnorm(1 - (1 - level) / 2)
+  # An arm of the trial without events makes the treatment coefficient minus or plus infinity: glm stops at a large
+  # finite value with a finite SE, so it is refused before the fit (and a bootstrap resample like that fails), and a
+  # weighted fit that did not converge is refused after it. fit_adaptive_ph() itself checks neither.
+  events_check <- function(dd) {
+    ev <- c(treated = sum(dd$event[dd$Z == 1]), `trial control` = sum(dd$event[dd$Z == 0 & dd$E == 0]))
+    if (any(ev == 0))
+      stop(sprintf("CWPP: the %s patients have no event, the log HR of treatment vs control is not estimable",
+                   paste(names(ev)[ev == 0], collapse = " and ")), call. = FALSE)
+  }
+  converged_check <- function(fit) {
+    if (!isTRUE(fit$fit$converged))
+      stop("CWPP: the weighted Poisson fit did not converge, the log HR is not estimable", call. = FALSE)
+    fit
+  }
+  events_check(d)
   msgs <- character(); w <- character()
   set.seed(execution$seed)
   r <- withCallingHandlers(
@@ -110,6 +125,7 @@ engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
                       rmst_tau = hs$value, power_eta = 0.975),
     message = function(cnd) { msgs <<- c(msgs, trimws(conditionMessage(cnd))); invokeRestart("muffleMessage") },
     warning = function(cnd) { w <<- c(w, conditionMessage(cnd)); invokeRestart("muffleWarning") })
+  converged_check(r)
   est <- unname(r$log_HR); se <- unname(r$se)
   if (!is.finite(est) || !is.finite(se) || se <= 0) stop("CWPP: the weighted Poisson fit gave no finite log HR or SE", call. = FALSE)
   covs <- paste(recs$labels, collapse = ", ")
@@ -121,8 +137,10 @@ engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
   warns <- if (length(w)) sprintf("CWPP (glm): %s", unique(w)) else character()
   if (recs$n_beyond > 0)
     warns <- c(warns, sprintf("CWPP: %d record(s) are followed beyond the last time break %g; the fits use each record's own follow-up", recs$n_beyond, recs$last_break))
-  bb <- rmst_boot_draws(d, function(dd) e$fit_adaptive_ph(dd, cutpts = cuts, cov.names = recs$xs, nsamp_param = nsamp, c_star = c_star,
-                                                          p_star = p_star, q = q, rmst_tau = hs$value, power_eta = 0.975)$rmst$diff,
+  bb <- rmst_boot_draws(d, function(dd) {
+                          events_check(dd)
+                          converged_check(e$fit_adaptive_ph(dd, cutpts = cuts, cov.names = recs$xs, nsamp_param = nsamp, c_star = c_star,
+                                                            p_star = p_star, q = q, rmst_tau = hs$value, power_eta = 0.975))$rmst$diff },
                         B = B, seed = execution$seed)
   rb <- rmst_boot_estimate(r$rmst$diff, bb, B, level, "CWPP", "weighted_likelihood",
                            sprintf("RMST difference at t* = %g (treatment minus control) of the weighted model, standardised over the trial's patients (fit_adaptive_ph); SE by bootstrap with the same cut points", hs$value))

@@ -1,0 +1,152 @@
+"""TAN_TWO_STEP and CWPP in the Studio: their results in the results table, the CSV export and the grid (an RMST
+difference with a bootstrap SE and a labelled log HR, or a log HR only when the bootstrap gave no SE), a verdict when
+either is the primary analysis under the RMST rule, and the run gate refusing what the engines refuse."""
+import copy
+import csv
+import json
+
+import pytest
+
+from dynborrow import EXAMPLES_DIR
+from dynborrow.app import studio_support as S
+from dynborrow.app.views import quantity_keys, results_display, results_table
+from dynborrow.engine.runner import ExecutionRefused, gate_plan, run_plan
+from dynborrow.provenance import dataset_hash
+from dynborrow.register import MethodRegister, cwpp_data_issues
+from dynborrow.screening import comparison_plan, comparison_table
+from dynborrow.survival import external_control_issues
+
+DATASETS = EXAMPLES_DIR / "datasets"
+REG = MethodRegister()
+RULES = [{"name": "rmst_superiority", "quantity": "rmst_difference", "direction": "greater", "threshold": 0.0, "probability": 0.975},
+         {"name": "hazard_reduction", "quantity": "log_hr", "direction": "less", "threshold": 0.0}]
+
+
+def _ds(name: str = "synthetic_pskm_v1") -> dict:
+    return json.loads((DATASETS / f"{name}.json").read_text())
+
+
+def _plan(ds: dict, configs: list, t_star=12, dataset_dir=DATASETS) -> dict:
+    return {
+        "schema_version": "0.1", "plan_id": "test-tan-cwpp",
+        "request": {"text": "Tan and CWPP on the example", "received_at": "2026-12-20T00:00:00"},
+        "dataset_ref": {"dataset_id": ds["dataset_id"], "data_hash": dataset_hash(ds, dataset_dir)},
+        "estimand": {"quantities": ["rmst_difference", "log_hr"],
+                     "treatment_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001},
+                     "control_vague_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001}, "clinical_margin": None, "t_star": t_star},
+        "configurations": configs, "decision_rules": RULES,
+        "execution": {"seed": 20261220, "n_draws": 20000, "credible_level": 0.95},
+        "status": "confirmed", "missing_specifications": [], "unsupported_requests": [],
+        "agent": {"backend": "test", "model": "none", "prompt_version": "0"},
+    }
+
+
+NB = {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "No borrowing"}
+TAN = {"config_id": "tan", "method_id": "TAN_TWO_STEP", "role": "primary", "params": {}, "label": "Tan two-step"}
+CWPP = {"config_id": "cwpp", "method_id": "CWPP", "role": "comparator", "params": {"n_boot": 3}, "label": "CWPP"}
+
+
+@pytest.fixture(scope="module")
+def run(tmp_path_factory):
+    ds = _ds()
+    plan = _plan(ds, [NB, TAN, CWPP])
+    rec = run_plan(plan, ds, REG, out_root=tmp_path_factory.mktemp("runs"), dataset_dir=DATASETS)
+    assert all(r["status"] == "ok" for r in rec.results), [r.get("error") for r in rec.results]
+    return ds, plan, rec.results
+
+
+def test_tables_show_the_rmst_difference_and_a_labelled_log_hr(run):
+    ds, plan, results = run
+    t = results_table(results, "survival")
+    by = t.set_index("config_id")
+    assert by.loc["tan", "log HR label"] == "marginal" and by.loc["cwpp", "log HR label"] == "conditional"
+    assert by.loc["no_borrow", "log HR point"] == "—" or by.loc["no_borrow", "log HR label"] in ("marginal", "")
+    assert isinstance(by.loc["tan", "RMST diff point"], float) and isinstance(by.loc["cwpp", "RMST diff point"], float)
+    g = results_display(results, "survival").set_index("configuration")
+    assert g.loc["cwpp", "log HR"].endswith("conditional") and g.loc["tan", "log HR"].endswith("marginal")
+    t.to_csv(index=False)                                              # the Studio CSV and the analysis package
+
+
+def test_tables_take_a_log_hr_only_result_in_any_order(run):
+    """A fit whose bootstrap gave no RMST SE reports the log HR only: no KeyError, a dash for the RMST difference,
+    and the survival columns even when such a result comes first."""
+    ds, plan, results = run
+    only = copy.deepcopy([r for r in results if r["config_id"] in ("tan", "cwpp")])
+    for r in only:
+        del r["estimates"]["rmst_difference"]
+    assert quantity_keys(only, None) == ("rmst_control", "rmst_difference")
+    for batch in (only, [results[0]] + only):
+        t = results_table(batch, "survival").set_index("config_id")
+        assert t.loc["tan", "RMST diff point"] == "—" and isinstance(t.loc["tan", "log HR point"], float)
+        g = results_display(batch, "survival").set_index("configuration")
+        assert g.loc["cwpp", "RMST difference"] == "—" and g.loc["cwpp", "log HR"].endswith("conditional")
+
+
+def test_a_tan_or_cwpp_primary_is_judged_under_the_rmst_rule(run):
+    ds, plan, results = run
+    rows = comparison_table(results, plan, ds, REG)
+    v = {x["config_id"]: x for x in S.verdicts(rows, results, plan)}
+    for cid in ("tan", "cwpp"):
+        assert v[cid]["kind"] == "p_value" and v[cid]["meets"] is not None, v[cid]
+        r = next(r for r in results if r["config_id"] == cid)
+        d = next(d for d in r["frequentist_decisions"] if d["quantity"] == "rmst_difference")
+        assert v[cid]["value"] == pytest.approx(d["p_value"])
+
+
+def test_run_gate_refuses_interval_summaries_and_a_t_star_beyond_follow_up():
+    old = _ds("synthetic_survival_v1")
+    with pytest.raises(ExecutionRefused, match="tan: Tan two-step needs every external study as participant-level"):
+        gate_plan(_plan(old, [NB, TAN]), old, REG, dataset_dir=DATASETS)
+    ds = _ds()
+    mf = min(float(ds["current"][a]["max_followup"]) for a in ("treatment", "control"))
+    gate_plan(_plan(ds, [NB, TAN, CWPP], t_star=12), ds, REG, dataset_dir=DATASETS)
+    for cfg, name in ((TAN, "Tan two-step"), (CWPP, "CWPP")):
+        with pytest.raises(ExecutionRefused, match=rf"{cfg['config_id']}: {name}: t\* = {mf + 1:g} is beyond the follow-up"):
+            gate_plan(_plan(ds, [NB, cfg], t_star=mf + 1), ds, REG, dataset_dir=DATASETS)
+
+
+def test_events_and_censorings_the_fits_need(tmp_path):
+    ds = _ds()
+    assert external_control_issues("TAN_TWO_STEP", ds, {"t_star": 12}, DATASETS) == []
+    assert external_control_issues("CWPP", ds, {"t_star": 12}, DATASETS) == []
+    with open(DATASETS / ds["participant_level"]["path"], newline="") as fh:
+        rows = list(csv.DictReader(fh))
+
+    def write(rows, name):
+        with open(tmp_path / name, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+        d = copy.deepcopy(ds); d["participant_level"]["path"] = name
+        return d
+
+    treated = lambda r: r["source"] == "current" and r["arm"] == "treatment"
+    d = write([dict(r, event="0") if treated(r) else r for r in rows], "no_treated_events.csv")
+    assert external_control_issues("TAN_TWO_STEP", d, {"t_star": 12}, tmp_path) == [
+        "Tan two-step: the treated patients have no event: the hazard ratio is not estimable"]
+    assert "CWPP: the treated patients have no event: the hazard ratio is not estimable" in external_control_issues("CWPP", d, {"t_star": 12}, tmp_path)
+    ext = [i for i, r in enumerate(rows) if r["source"] == "historical"]
+    few = [dict(r, event="1") if i in ext[3:] else r for i, r in enumerate(rows)]           # three external censorings
+    d = write(few, "few_censored.csv")
+    assert external_control_issues("CWPP", d, {"t_star": 12}, tmp_path) == [
+        "CWPP: fewer than 5 external controls are censored: the censoring model is not estimable (freq_ppp_repaired.R needs 5)"]
+    # the summaries alone can say so (compare-all screening has no records)
+    s = copy.deepcopy(ds); h = s["historical"][0]; h["interval_events"][-1] += h["n"] - sum(h["interval_events"]) - 3
+    assert cwpp_data_issues(s) == ["CWPP needs at least 5 censored external controls for its censoring model; the external studies have 3"]
+    assert not next(r for r in REG.compatibility(s) if r["method_id"] == "CWPP")["compatible"]
+
+
+def test_tan_c_is_an_analyst_value_in_studio():
+    ds = _ds()
+    plan = comparison_plan(ds, REG, DATASETS, overrides={"PSKM": {"tau": 12}})
+    vals, src = S.initial_values(plan, ds)
+    assert vals["TAN_TWO_STEP"] == {"c": None} and src["TAN_TWO_STEP"] == "unset"
+    assert "8.25" in S.value_source_note("unset", "TAN_TWO_STEP", "survival")
+    assert "exp(-c" in S.value_hint("TAN_TWO_STEP", "c", ds)
+    assert S.check_value("TAN_TWO_STEP", "c", 3.0, REG, "survival", ds) is None
+    assert S.check_value("TAN_TWO_STEP", "c", -1, REG, "survival", ds) is not None
+
+
+def test_agent_prompts_follow_the_log_hr_label():
+    from pathlib import Path
+    d = Path(__file__).resolve().parents[1] / "src" / "dynborrow" / "agent" / "prompts"
+    assert "survival.log_hr.label" in (d / "explanation_system.md").read_text()
+    assert "conditional on the covariates" in (d / "planning_system.md").read_text()

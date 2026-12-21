@@ -162,6 +162,54 @@ def srec_survival_issues(ds: dict, estimand: dict | None, params: dict, dataset_
     return []
 
 
+def external_control_issues(method_id: str, ds: dict, estimand: dict | None, dataset_dir=None,
+                            cache: dict | None = None, data: bool = True) -> list[str]:
+    """What engine_tan() (TAN_TWO_STEP) and engine_cwpp() (CWPP) refuse before any fit, checked by the run gate and the
+    planning tools: the data (register.tan_data_issues / cwpp_data_issues), t* within the current trial's follow-up,
+    and from the records the events each fit needs (Tan: an event in the treated, the trial controls and the external
+    controls; CWPP: an event in each trial arm and at least 5 external censorings). `cache` keeps the counts read;
+    data=False leaves out the data rules (the planning tools report them through the register's compatibility)."""
+    from .register import cwpp_data_issues, tan_data_issues
+    name = "Tan two-step" if method_id == "TAN_TWO_STEP" else "CWPP"
+    issues = tan_data_issues(ds) if method_id == "TAN_TWO_STEP" else cwpp_data_issues(ds)
+    if issues:
+        return issues if data else []
+    ts = t_star_of(ds, estimand)
+    mf = min(float(ds["current"][a]["max_followup"]) for a in ("treatment", "control"))
+    if ts > mf:
+        issues.append(f"{name}: t* = {ts:g} is beyond the follow-up of the current trial (the shorter of the two arms' "
+                      f"longest follow-up is {mf:.4g})")
+    cache = {} if cache is None else cache
+    if "counts" not in cache:
+        cache["counts"] = _record_counts(ds, dataset_dir)
+    n = cache["counts"]
+    if n is None:
+        return issues
+    need = {"TAN_TWO_STEP": [("treated_events", 1, "the treated patients have no event: the hazard ratio is not estimable"),
+                             ("control_events", 1, "the trial controls have no event: step 1 is undefined"),
+                             ("external_events", 1, "the external controls have no event: step 1 is undefined")],
+            "CWPP": [("treated_events", 1, "the treated patients have no event: the hazard ratio is not estimable"),
+                     ("control_events", 1, "the trial controls have no event: the hazard ratio is not estimable"),
+                     ("external_censored", 5, "fewer than 5 external controls are censored: the censoring model is not "
+                                              "estimable (freq_ppp_repaired.R needs 5)")]}[method_id]
+    issues += [f"{name}: {why}" for key, k, why in need if n[key] < k]
+    return issues
+
+
+def _record_counts(ds: dict, dataset_dir=None) -> dict | None:
+    """Events and censorings by group, read from the participant-level records (None without records)."""
+    from .schemas import participant_level_path, read_participant_level
+    path = participant_level_path(ds, dataset_dir) if ds.get("participant_level") else None
+    df = read_participant_level(path, ds) if path is not None and path.exists() else None
+    if df is None:
+        return None
+    cols = ds["participant_level"]["columns"]
+    src, arm, ev = df[cols["source"]].astype(str), df[cols["arm"]].astype(str), df[cols["event"]].astype(int)
+    cur, ext = src == "current", src == "historical"
+    return {"treated_events": int(ev[cur & (arm == "treatment")].sum()), "control_events": int(ev[cur & (arm == "control")].sum()),
+            "external_events": int(ev[ext].sum()), "external_censored": int((ev[ext] == 0).sum())}
+
+
 def breaks_issues(ds: dict) -> list[str]:
     b = ds["endpoint"].get("time_breaks") or []
     if len(b) < 2 or b[0] != 0 or any(not (b[i + 1] > b[i]) for i in range(len(b) - 1)) or not all(math.isfinite(x) for x in b):

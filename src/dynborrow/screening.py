@@ -73,6 +73,7 @@ ANALYST_CHOICES = {
     "PSCL": ("total_borrow", "number of external patients' worth of information to borrow"),
     "PS_PP": ("total_borrow", "number of external patients' worth of information to borrow"),
     "PS_SAM": ("delta", "clinical margin of the PS-SAM likelihood-ratio test"),
+    "TAN_TWO_STEP": ("c", "decay constant c of the Tan weight exp(-c |log HR of external vs trial controls|)"),
 }
 
 # Compare-all's optional parameter grids: each method's main borrowing parameter, and the values that are run in addition
@@ -93,7 +94,8 @@ DEFAULT_GRIDS = {
 }
 # An analyst's choice that neither the plan nor the register sets runs at a default the engine derives; the review question
 # names it instead of printing "None" (found 2026-11-18 on continuous PS-SAM).
-UNSET_DEFAULTS: dict[tuple[str, str], str] = {}   # PS_SAM 1.2: continuous delta is required, no derived default left
+UNSET_DEFAULTS: dict[tuple[str, str], str] = {   # PS_SAM 1.2: continuous delta is required, no derived default left
+    ("TAN_TWO_STEP", "survival"): "c = 8.25, the paper's design value"}
 # a gridded configuration's label carries no parameter value: the value is in its parameters and in the table's own column
 # Methods added by compare-all with a platform example value for a parameter that has no register default (the analyst
 # can change it); PSKM's and the PS power prior's A follow PSCL's rule (Steve, 2026-12-19 and 2026-12-20).

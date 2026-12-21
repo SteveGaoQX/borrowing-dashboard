@@ -133,6 +133,11 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
             issues = _srec_gate_issues(dataset, plan, full, endpoint, dataset_dir, earliest)
             if issues:
                 raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
+        if m.method_id in ("TAN_TWO_STEP", "CWPP"):
+            from ..survival import external_control_issues
+            issues = external_control_issues(m.method_id, dataset, plan.get("estimand"), dataset_dir, earliest)
+            if issues:
+                raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
         if endpoint == "survival":
             from ..survival import survival_param_issues
             issues = survival_param_issues(m.method_id, full, dataset, plan["execution"]["n_draws"])

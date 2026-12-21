@@ -67,7 +67,9 @@ one external group):
   the trial controls and the external controls are resampled separately and both steps are redone, so the SE includes
   the estimated weight. Decision rules on `log_hr` and `rmst_difference` are one-sided Wald z-tests;
 - refuses an external study given as interval summaries, a control group (trial or external) with no event (step 1
-  undefined) and a t* beyond the current trial's follow-up;
+  undefined), treated patients with no event, a Cox fit that coxph calls possibly infinite or not converged (separation),
+  and a t* beyond the current trial's follow-up; the run gate checks the data, t* and the events first;
+- the SE is coxph's robust SE when the weight is not a whole number, its usual model-based SE when w = 1 (c = 0);
 - `TAN_method.R`'s `library(dplyr)` and `library(survival)` would attach both packages in the engine process; the file
   is sourced into an environment where they do nothing and the functions it uses are supplied.
 

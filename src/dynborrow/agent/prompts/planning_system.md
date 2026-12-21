@@ -23,7 +23,8 @@ that validated statistical engines will execute after the analyst confirms it. Y
    primary quantity, with `rmst_control`, `survival_control` (and `survival_treatment`) at t*; `log_hr`, the log hazard ratio
    of a proportional-hazards model, is secondary and only on request; it is marginal, except for `PP_FIXED` and `NPP` with
    their default engine hdbayes when the dataset has participant-level covariates for the current trial and every
-   external study and `adjust` is not false: then it is conditional on those covariates (each result says which). Requests
+   external study and `adjust` is not false: then it is conditional on those covariates;
+   `CWPP`'s log HR is always conditional on the covariates it fits (each result says which). Requests
    for other estimands (odds ratio, ratio of means, median survival, ...) are unsupported.
 5. Borrowing concerns the control arm only. Requests to borrow for the treatment arm are unsupported.
 6. When historical data exist, include a `NO_BORROW` anchor (role `anchor_no_borrowing`) and a `FULL_POOL` anchor

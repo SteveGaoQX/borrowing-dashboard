@@ -57,6 +57,11 @@ test_that("TAN_TWO_STEP gives exactly what TAN_method() gives on the same record
   r <- run_configuration(tan_cfg(), ds)
   expect_equal(r$borrowing$conflict_diagnostics$abs_log_hr_external_vs_trial_control, abs(b1), tolerance = 1e-12)
   expect_equal(r$borrowing$weight$value, exp(-8.25 * abs(b1)), tolerance = 1e-12)
+  expect_match(r$estimates$log_hr$se_method, "^robust")
+  # c = 0: every weight is 1, coxph's usual variance; the step-1 coefficient is still reported
+  expect_equal(r0$borrowing$conflict_diagnostics$log_hr_external_vs_trial_control, b1, tolerance = 1e-12)
+  expect_match(r0$estimates$log_hr$se_method, "^model-based")
+  expect_equal(r0$estimates$log_hr$se, unname(sqrt(diag(vcov(f)))), tolerance = 1e-9)
 })
 
 test_that("TAN_TWO_STEP attaches no package in the engine process", {
@@ -125,4 +130,16 @@ test_that("TAN_TWO_STEP refuses what it cannot run", {
   ds3 <- ds; ds3$participant_level$path <- tmp
   expect_error(engine_tan(ds3, list(), list(t_star = 12), list(seed = 1)), "step 1 is undefined, the external controls have no event")
   expect_error(engine_tan(ds, list(c = -1), list(t_star = 12), list(seed = 1)), "c must be a number >= 0")
+  # no event among the treated: the step-2 coefficient is minus infinity
+  df1 <- df; df1$event[df1$source == "current" & df1$arm == "treatment"] <- 0L
+  tmp1 <- tempfile(fileext = ".csv"); utils::write.csv(df1, tmp1, row.names = FALSE)
+  ds4 <- ds; ds4$participant_level$path <- tmp1
+  expect_error(engine_tan(ds4, list(), list(t_star = 12), list(seed = 1)), "treated patients have no event")
+  # separation with events in every group: every treated patient outlives every control, so no treated event has a
+  # control at risk and the step-2 coefficient diverges; coxph warns, and the engine refuses rather than report it
+  df2 <- df; tr <- df2$source == "current" & df2$arm == "treatment"
+  df2$time[tr] <- max(df2$time[!tr]) + seq_len(sum(tr)) / sum(tr)
+  tmp2 <- tempfile(fileext = ".csv"); utils::write.csv(df2, tmp2, row.names = FALSE)
+  ds5 <- ds; ds5$participant_level$path <- tmp2
+  expect_error(engine_tan(ds5, list(), list(t_star = 12), list(seed = 1)), "a Cox fit is not estimable \\(coxph: .*infinite")
 })

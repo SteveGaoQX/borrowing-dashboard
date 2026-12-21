@@ -30,12 +30,17 @@ QUANTITY_LABELS = {"p_control": "control response rate", "risk_difference": "ris
 EFFECT_QUANTITIES = ("risk_difference", "mean_difference", "rmst_difference", "log_hr")
 
 
+def log_hr_label(result: dict) -> str:
+    """'marginal' or 'conditional' (CWPP: adjusted for the covariates), as the engine labels its log HR."""
+    return ((result.get("survival") or {}).get("log_hr") or {}).get("label") or ""
+
+
 def quantity_keys(results: list[dict], endpoint: str | None = None) -> tuple[str, str]:
     """(control quantity, effect quantity) of a run: ("p_control", "risk_difference") or ("mean_control", "mean_difference").
     The estimates decide; when there are none (every configuration failed), the dataset's endpoint type does."""
     for r in results:
         e = r.get("estimates") or {}
-        if "rmst_difference" in e or "rmst_control" in e:
+        if "rmst_difference" in e or "rmst_control" in e or "log_hr" in e or "survival_control" in e:
             return "rmst_control", "rmst_difference"
         if "mean_difference" in e or "mean_control" in e:
             return "mean_control", "mean_difference"
@@ -110,20 +115,25 @@ def results_table(results: list[dict], endpoint: str | None = None) -> pd.DataFr
         num, iv = (lambda v: round(v, 4)), (lambda s: f"[{s['interval']['lower']:.4f}, {s['interval']['upper']:.4f}]")
     else:
         num, iv = (lambda v: float(f"{v:.10g}")), (lambda s: f"[{s['interval']['lower']:.10g}, {s['interval']['upper']:.10g}]")
+    with_hr = ctrl == "rmst_control" and any(r["status"] == "ok" and "log_hr" in (r.get("estimates") or {}) for r in results)
     rows = []
     for r in results:
         if r["status"] != "ok":
             rows.append({"config_id": r["config_id"], "method": r["method_id"], "status": "FAILED", "error": (r.get("error") or "")[:120]})
             continue
         e = r["estimates"]; b = r.get("borrowing", {})
-        pc, rd = e.get(ctrl), e[eff]    # a method that reports only the effect (SREC) has no control estimate
+        pc, rd = e.get(ctrl), e.get(eff)    # SREC reports only the effect; a fit whose effect has no SE has none
+        hr = e.get("log_hr") if with_hr else None
         w = b.get("weight") or {}
         ess = {x["definition"]: round(x["value"], 1) for x in b.get("prior_ess", []) if x.get("value") is not None}
         rows.append({"config_id": r["config_id"], "method": r["method_id"], "engine": r["engine"]["name"],
                      f"{ctrl} point": num(point(pc)) if pc else "—",
                      **({f"{ctrl} {int(pc['interval']['level']*100)}% {pc['interval']['type']}": iv(pc)} if pc else {}),   # each row its own interval type
-                     f"{el} point": num(point(rd)), "point type": "posterior mean" if "mean" in rd else "frequentist estimate", f"{el} interval": iv(rd),
-                     f"{eb} basis": rd.get("basis", ""),
+                     f"{el} point": num(point(rd)) if rd else "—",
+                     "point type": ("posterior mean" if "mean" in rd else "frequentist estimate") if rd else "", f"{el} interval": iv(rd) if rd else "—",
+                     f"{eb} basis": rd.get("basis", "") if rd else "",
+                     **({"log HR point": num(point(hr)) if hr else "—", "log HR interval": iv(hr) if hr else "—",
+                         "log HR label": log_hr_label(r) if hr else ""} if with_hr else {}),
                      "weight": None if not w else round(w["value"], 4), "weight definition": w.get("definition", ""),
                      "prior ESS": json.dumps(ess), "P(rules)": "; ".join(f"{d['name']}={d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", [])),
                      "site": (r.get("provenance", {}).get("executed_on") or "local") + (f" (job {r['provenance'].get('slurm_job_id')})" if r.get("provenance", {}).get("slurm_job_id") else ""),
@@ -359,15 +369,17 @@ def results_display(results: list[dict], endpoint: str | None = None) -> pd.Data
     ctrl, eff = quantity_keys(results, endpoint); cont = ctrl in ("mean_control", "rmst_control"); surv = ctrl == "rmst_control"
     cn, en = ("control RMST", "RMST difference") if surv else (("control mean", "mean difference") if cont else ("p_control", "risk difference"))
     en_ess = "prior ENE (borrowed)" if surv else "ELIR ESS (borrowed)"   # survival: effective number of events
+    with_hr = surv and any(r["status"] == "ok" and "log_hr" in (r.get("estimates") or {}) for r in results)
     rows = []
     for r in results:
         if r["status"] != "ok":
             rows.append({"configuration": r["config_id"], "method": r["method_id"], cn: "failed", en: (r.get("error") or "")[:80],
-                         "interval": "", "weight": "", "prior ESS": "", "P(rule)": "", en_ess: "", **({"borrowed events": ""} if surv else {}),
+                         "interval": "", **({"log HR": ""} if with_hr else {}), "weight": "", "prior ESS": "", "P(rule)": "", en_ess: "", **({"borrowed events": ""} if surv else {}),
                          "PP tail": "", "anchor position": "", "site": "", "warnings": ""})
             continue
         e = r["estimates"]; b = r.get("borrowing", {}) or {}
-        pc, rd = e.get(ctrl), e[eff]    # no control estimate: SREC reports only the effect
+        pc, rd = e.get(ctrl), e.get(eff)    # no control estimate: SREC reports only the effect; no effect: no SE for it
+        hr = e.get("log_hr") if with_hr else None
         w = b.get("weight") or {}
         cmp = comparison_summary(r); pos = positions.get(r["config_id"], {})
         elir = (f"{cmp['prior_ess_elir']:.1f}  (+{cmp['borrowed_ess']:.1f})" if cmp.get("prior_ess_elir") is not None and cmp.get("borrowed_ess") is not None else "—")
@@ -379,8 +391,9 @@ def results_display(results: list[dict], endpoint: str | None = None) -> pd.Data
         prov = r.get("provenance", {}) or {}
         site = (prov.get("executed_on") or "local") + (f" · job {prov.get('slurm_job_id')}" if prov.get("slurm_job_id") else "")
         rows.append({"configuration": r["config_id"], "method": r["method_id"],
-                     cn: fmt_estimate(pc, cont) if pc else "—", en: fmt_estimate(rd, cont, signed=True),
-                     "interval": f"{int(rd['interval']['level'] * 100)}% {rd['interval']['type'].replace('_', ' ')}" + ("" if "mean" in rd else " (frequentist)"),
+                     cn: fmt_estimate(pc, cont) if pc else "—", en: fmt_estimate(rd, cont, signed=True) if rd else "—",
+                     "interval": (f"{int(rd['interval']['level'] * 100)}% {rd['interval']['type'].replace('_', ' ')}" + ("" if "mean" in rd else " (frequentist)")) if rd else "—",
+                     **({"log HR": (fmt_estimate(hr, True, signed=True) + (f"  {log_hr_label(r)}" if log_hr_label(r) else "")) if hr else "—"} if with_hr else {}),
                      "weight": (f"{w['value']:.3f}  {w['definition'].replace('_', ' ')}" if w and w.get("value") is not None and w.get("definition") not in (None, "none") else "—"),
                      "prior ESS": ess or "—", "P(rule)": prob or "—", en_ess: elir,
                      **({"borrowed events": f"{cmp['borrowed_events']:.1f}" if cmp.get("borrowed_events") is not None else "—"} if surv else {}),
