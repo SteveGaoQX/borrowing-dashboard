@@ -13,26 +13,29 @@ test_that("binary T is the scaled Pearson chi-square and the threshold is the ex
                  max(cs[2], cs[4])^(-1 / 4) * unname(suppressWarnings(stats::prop.test(c(cs[1], cs[3]), c(cs[2], cs[4]), correct = FALSE))$statistic), tolerance = 1e-12)
   }
   expect_identical(elastic_T_binary(0, 50, 0, 30), 0)
-  # mirror-image current counts give the same statistic and the same decision (20/40 historical, 30 current controls)
-  expect_identical(elastic_T_binary(20, 40, 10, 30), elastic_T_binary(20, 40, 20, 30))
-  thr <- elastic_threshold_binary(20, 40, 30, 0.91)
-  expect_identical(elastic_T_binary(20, 40, 10, 30) <= thr, elastic_T_binary(20, 40, 20, 30) <= thr)
-  expect_identical(elastic_T_binary(44, 88, 15, 41), elastic_T_binary(44, 88, 26, 41))
-  # distinct statistics stay distinct (no rounding): a large historical study
-  expect_false(elastic_T_binary(41382, 86286, 60, 147) == elastic_T_binary(41382, 86286, 81, 147))
-  thr <- elastic_threshold_binary(41382, 86286, 147, 0.91)
-  acc <- which(vapply(0:147, function(x) elastic_T_binary(41382, 86286, x, 147), 0) <= thr) - 1
-  expect_equal(acc, 61:81)
+  # exact ties merge, near values stay apart: the decision for x_c, through the engine's table
+  decide <- function(xh, nh, nc, q0) { tab <- elastic_binary_table(xh, nh, nc); thr <- elastic_threshold_binary(xh, nh, nc, q0, tab)
+                                       tab$group <= attr(thr, "group") }
+  d1 <- decide(20, 40, 30, 0.91); expect_identical(d1[10 + 1], d1[20 + 1])                 # mirror counts
+  t2 <- elastic_binary_table(44, 88, 41)
+  expect_identical(t2$group[15 + 1], t2$group[26 + 1])
+  t3 <- elastic_binary_table(18, 90, 36)                                                    # 3 and 12 of 36: chi-square 2.52 both
+  expect_identical(t3$group[3 + 1], t3$group[12 + 1]); expect_identical(t3$T[3 + 1], t3$T[12 + 1])
+  d3 <- decide(18, 90, 36, 0.91); expect_identical(d3[3 + 1], d3[12 + 1])
+  t4 <- elastic_binary_table(41382, 86286, 147)                                             # distinct, 13th digit apart
+  expect_false(t4$group[60 + 1] == t4$group[81 + 1])
+  expect_equal(which(decide(41382, 86286, 147, 0.91)) - 1, 61:81)
+  # the threshold group: cumulative probability reaches q0 there and not before
   for (cs in list(list(x = 60, n = 200, nc = 30, q0 = 0.91), list(x = 12, n = 40, nc = 60, q0 = 0.95), list(x = 5, n = 50, nc = 25, q0 = 0.8))) {
-    thr <- elastic_threshold_binary(cs$x, cs$n, cs$nc, cs$q0)
-    k <- 0:cs$nc; tk <- vapply(k, function(x) elastic_T_binary(cs$x, cs$n, x, cs$nc), 0); pk <- dbinom(k, cs$nc, cs$x / cs$n)
-    expect_gte(sum(pk[tk <= thr]), cs$q0 - 1e-12); expect_lt(sum(pk[tk < thr]), cs$q0)   # the smallest t with P(T <= t) >= q0
+    tab <- elastic_binary_table(cs$x, cs$n, cs$nc); thr <- elastic_threshold_binary(cs$x, cs$n, cs$nc, cs$q0, tab)
+    gq <- attr(thr, "group")
+    expect_gte(sum(tab$prob[tab$group <= gq]), cs$q0 - 1e-12); expect_lt(sum(tab$prob[tab$group < gq]), cs$q0)
     set.seed(5); xs <- rbinom(400000, cs$nc, cs$x / cs$n)
-    expect_lt(abs(mean(vapply(xs, function(x) elastic_T_binary(cs$x, cs$n, x, cs$nc), 0) <= thr) - sum(pk[tk <= thr])), 4 * sqrt(0.25 / 400000))
+    expect_lt(abs(mean(tab$group[xs + 1] <= gq) - sum(tab$prob[tab$group <= gq])), 4 * sqrt(0.25 / 400000))
   }
 })
 
-test_that("continuous T is the scaled two-sample t statistic and the threshold its t quantile", {
+test_that("continuous T is the scaled two-sample t statistic and the threshold its quantile with the history fixed", {
   h <- list(n = 100, mean = 10, sd = 4); cc <- list(n = 30, mean = 11.3, sd = 4.6)
   exact_sample <- function(n, m, s) { z <- scale(seq_len(n))[, 1]; m + s * z }
   tt <- stats::t.test(exact_sample(h$n, h$mean, h$sd), exact_sample(cc$n, cc$mean, cc$sd), var.equal = TRUE)
