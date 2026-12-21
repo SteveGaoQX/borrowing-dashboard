@@ -66,7 +66,11 @@ The paper has the binary model only; the survival version follows psborrow2's PS
    grid (40 steps to the last break, the breaks and t*), each step's hazard set so the cumulative hazard is exact at
    every grid point: survival at t* and on the curves is exact. RMST at t* comes from the Weibull closed form,
    lambda^(-1/k) / k * Gamma(1/k) * P(1/k, lambda t^k) (`ps_commensurate_weibull_rmst`, passed to `assemble_survival`
-   as `rmst`), checked against numerical integration to 1e-8 for shapes 0.3 to 4, small and large lambda. The log-HR definition shown with the result names the fitted model (its own treatment coefficient).
+   as `rmst`), on the log scale from log(lambda). When the cumulative hazard lambda t^k at t* is below 1e-8 (also when it
+   underflows to 0, e.g. a very large shape with t* below 1) the same quantity comes from its series,
+   t * exp(-x) * (1 + x/(a+1) + x^2/((a+1)(a+2))) with a = 1/k, so RMST tends to t*. Checked against numerical
+   integration to 1e-8 for shapes 0.3 to 4, small and large lambda, to 1e-12 on both sides of the 1e-8 switch, and in
+   the limits (lambda = 1, k = 1100, t* = 0.5 gives 0.5; overflow gives Gamma(1 + 1/k) lambda^(-1/k)). The log-HR definition shown with the result names the fitted model (its own treatment coefficient).
 6. Refused with the reason: an unknown model, tau_fixed, pem with one interval, no patient followed into the last
    interval (pem; also at the plan gate, `survival_param_issues`), an event at time 0 (pem and Weibull), and every step-1 refusal of the binary version.
 
