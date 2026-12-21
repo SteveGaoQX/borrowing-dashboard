@@ -63,6 +63,33 @@ discount_surv_draws <- function(pr, vague, tp, cc, tt, r0, E0, nd, seed, breaks)
        bayesdp_log_hr = if (!is.null(bl)) bl[keep])
 }
 
+# One arm's survival or RMST at t* against a threshold, without the rounding of S = exp(-H) to 1 (or RMST to t*) when
+# the cumulative hazard is tiny (no events under a flat prior). Gamma hazards are strictly positive, so 0 < S < 1 and
+# 0 < RMST < t*: thresholds at or outside that support are decided exactly. Inside it, draws whose value rounds to the
+# upper end are decided on the log scale: S < c  <=>  log H > log(-log c), and RMST < c  <=>  t* - RMST > t* - c with
+# t* - RMST = sum_k lambda_k c_k to first order (c_k as in discount_rmst_sign).
+discount_arm_rule <- function(log_l, quantity, threshold, direction, t, b) {
+  rmst <- startsWith(quantity, "rmst_")
+  top <- if (rmst) t else 1
+  less <- identical(direction, "less")
+  if (threshold >= top) return(rep(less, nrow(log_l)))
+  if (threshold <= 0) return(rep(!less, nrow(log_l)))
+  v <- if (rmst) rmst_at(exp(log_l), t, b) else surv_at(exp(log_l), t, b)
+  hit <- if (less) v < threshold else v > threshold
+  edge <- which(v >= top)
+  if (length(edge)) {
+    lo <- head(b, -1)
+    w <- if (rmst) ifelse(t > lo, (pmin(b[-1], t) - lo)^2 / 2 + (b[-1] - lo) * pmax(0, t - b[-1]), 0) else pmax(0, pmin(b[-1], t) - lo)
+    keep <- w > 0
+    m <- log_l[edge, keep, drop = FALSE] + rep(log(w[keep]), each = length(edge)); mx <- apply(m, 1, max)
+    lg <- ifelse(is.finite(mx), mx + log(rowSums(exp(m - mx))), -Inf)     # log H(t*), or log(t* - RMST) to first order;
+                                                                          # -Inf where every Gamma draw underflowed to 0
+    below <- lg > (if (rmst) log(t - threshold) else log(-log(threshold)))  # the value is below the threshold
+    hit[edge] <- if (less) below else !below
+  }
+  hit
+}
+
 # RMST difference draws whose two RMSTs round to the same number (hazards so small that both equal t*, e.g. no events in
 # either arm under a flat prior) are decided on the first-order term: RMST = t* - sum_k lambda_k c_k + O(lambda^2), with
 # c_k = the integral over [0, t*] of the time spent in interval k, compared on the log scale.
@@ -101,6 +128,12 @@ engine_discount_prior_survival <- function(dataset, params, estimand, execution,
       p <- mean(hit)
       out$decision_probabilities[[j]] <- decision_entry(r, p, "monte_carlo", draws_probability_se(hit, p))
     }
+    q <- as.character(r$quantity)
+    if (q %in% c("survival_treatment", "survival_control", "rmst_treatment", "rmst_control")) {
+      hit <- discount_arm_rule(if (endsWith(q, "_treatment")) dr$log_lt else dr$log_lc, q, r$threshold, r$direction, out$survival$t_star, b)
+      p <- mean(hit)
+      out$decision_probabilities[[j]] <- decision_entry(r, p, "monte_carlo", draws_probability_se(hit, p))
+    }
   }
   bl <- dr$bayesdp_log_hr
   level <- execution$credible_level %||% 0.95
@@ -108,8 +141,9 @@ engine_discount_prior_survival <- function(dataset, params, estimand, execution,
     prior_ess = list(list(value = sum(prior$shape), definition = "gamma_shape_events",
                           note = "effective number of events of the control prior: the sum over intervals of the Gamma shapes (the ELIR ENE of a Gamma prior on the hazard)")),
     weight = list(value = alpha, definition = "discount_alpha",
-                  note = sprintf("alpha = alpha_max x %s(p_hat); p_hat = 2 min(q, 1 - q) = %.4f, q = P(inverse-variance weighted mean of the interval log hazard differences, historical minus current, > 0) by Monte Carlo (%d draws, bayesDP 1.3.9 method = 'fixed'); data-dependent, not a prespecified a0%s",
-                                 pr$discount_function, cmp$p_hat, dr$number_mcmc, if (pr$fix_alpha) " (fix_alpha: alpha held at alpha_max)" else "")),
+                  note = if (pr$fix_alpha) sprintf("fix_alpha: alpha is held at alpha_max = %g, a prespecified power prior a0 that does not depend on the data (p_hat = %.4f is reported but not used)", pr$alpha_max, cmp$p_hat)
+                         else sprintf("alpha = alpha_max x %s(p_hat); p_hat = 2 min(q, 1 - q) = %.4f, q = P(inverse-variance weighted mean of the interval log hazard differences, historical minus current, > 0) by Monte Carlo (%d draws, bayesDP 1.3.9 method = 'fixed'); data-dependent, not a prespecified a0",
+                                      pr$discount_function, cmp$p_hat, dr$number_mcmc)),
     conflict_diagnostics = list(q = cmp$q, p_hat_two_sided = cmp$p_hat, interval_weights = I(cmp$weights),
                                 discount_function = pr$discount_function, alpha_max = pr$alpha_max,
                                 weibull_shape = pr$weibull_shape, weibull_scale = pr$weibull_scale, fix_alpha = pr$fix_alpha,

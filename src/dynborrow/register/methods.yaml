@@ -938,8 +938,10 @@ methods:
       - Jiang, Nie & Yuan (2023) Elastic priors to dynamically borrow information from historical data in clinical trials. Biometrics 79:49-60 (equations 1, 5, 6; Section 2.1.2).
       - Zhenyu's reproduction of the paper's tables, codebase/methods/A8_elastic_prior/code (binary_calibrated.R and normal_optimized.R, step functions binary_step_elastic and normal_step_elastic).
     model: >
-      The control prior is the historical posterior stretched by g(T): binary Beta(g (a + x_h), g (b + n_h - x_h)),
-      continuous N(ybar_h, sigma_h^2 / (n_h g)). T measures how far the current control is from the historical one:
+      The control prior is the power prior with a0 = g(T) on the estimand's control prior (the same prior as PP_FIXED at
+      a0 = g): binary Beta(a + g x_h, b + g (n_h - x_h)) with Beta(a, b) the control prior; continuous normal with
+      precision 1 / s0^2 + g n_h / sigma_h^2 and mean the precision-weighted average of the control prior's mean m0 and
+      ybar_h, which is the paper's N(ybar_h, sigma_h^2 / (n_h g)) when the control prior is flat. T measures how far the current control is from the historical one:
       binary max(n_c, n_h)^(-1/4) x the Pearson chi-square of the 2 x 2 table, continuous max(n_c, n_h)^(-1/4) x the absolute
       two-sample t statistic with the pooled sd. Step elastic function (the paper's equation 5): g = 1 when T <= t_q0, else
       g = 0, the vague prior alone. t_q0 is the q0 quantile of T when the current control comes from the historical estimate,
@@ -1196,7 +1198,7 @@ methods:
       alpha_max: "Cap on the weight alpha: 0 = no borrowing, 1 = the curve's full weight."
       weibull_scale: "Where the Weibull curve switches from little to much weight, on the scale of the agreement probability p. A larger scale demands more agreement, so it borrows less at the same p."
       weibull_shape: "How sharply the weight switches around the scale: a larger shape gives less weight below the scale and more above it."
-      engine: "Which implementation: analytic (the default; the agreement probability by quadrature) or, on a binary endpoint, the bayesDP package as a cross-check, whose agreement probability is a Monte Carlo estimate."
+      engine: "Which implementation. Binary and continuous: analytic (the default; the agreement probability by quadrature) or, on a binary endpoint, the bayesDP package as a cross-check, whose agreement probability is a Monte Carlo estimate. Survival has one implementation, which calls bayesDP 1.3.9 (method fixed); its agreement probability is a Monte Carlo estimate."
       fix_alpha: "false (default) = the weight alpha follows the agreement between the data. true holds alpha at alpha_max whatever the data show, which makes the method a fixed power prior (a check)."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:

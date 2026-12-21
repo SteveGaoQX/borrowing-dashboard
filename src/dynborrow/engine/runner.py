@@ -97,6 +97,8 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
             raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id}, which has no {endpoint} engine")
         if m.method_id == "EB_PP" and endpoint == "continuous" and len(dataset.get("historical", [])) != 1:
             raise ExecutionRefused("gate: continuous EB_PP requires exactly one historical study")
+        if m.method_id == "ELASTIC_PRIOR" and len(dataset.get("historical", [])) != 1:
+            raise ExecutionRefused("gate: ELASTIC_PRIOR requires exactly one historical study (the paper's single-study elastic prior)")
         full = register.validate_params(m.method_id, c.get("params"), endpoint)
         if m.method_id == "SREC":
             issues = _srec_gate_issues(dataset, plan, full, endpoint, dataset_dir, earliest)

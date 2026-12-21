@@ -73,7 +73,10 @@ elastic_binary_table <- function(xh, nh, nc) {
 # the smallest tie group whose cumulative probability under agreement reaches q0; returns its T and its group rank
 elastic_threshold_binary <- function(xh, nh, nc, q0, tab = elastic_binary_table(xh, nh, nc)) {
   pg <- rowsum(tab$prob, tab$group, reorder = TRUE)[, 1]
-  gq <- which(cumsum(pg) >= q0 * (1 - 1e-12))[1]
+  # q0 itself is the target; the slack only absorbs the rounding of the summed binomial probabilities (a few ulps per
+  # term), so a group just below q0 (e.g. 0.9099999999992 for q0 = 0.91) is not taken for one that reaches it
+  slack <- 1e-15 + 4 * .Machine$double.eps * length(pg)
+  gq <- unname(which(cumsum(pg) >= q0 - slack)[1])
   structure(tab$T[match(gq, tab$group)], group = gq)
 }
 
