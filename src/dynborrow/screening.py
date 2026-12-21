@@ -325,7 +325,7 @@ def method_overview(dataset: dict, register: MethodRegister | None = None, datas
     covariates = covariates or assess_covariates(dataset, dataset_dir)
     verdict = covariates["verdict"]
     rows = []
-    for r in register.compatibility(dataset):
+    for r in register.compatibility(dataset, dataset_dir=dataset_dir):
         cov = uses_covariates(register, r["method_id"], None, dataset)
         if r["method_id"] in ANCHORS:
             note = "anchor: every comparison is read against it"
@@ -365,7 +365,7 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
         raise ValueError(f"decision_probability must be a number in [0.5, 1), not {decision_probability!r}")
     register = register or MethodRegister()
     overrides = overrides or {}
-    available = {r["method_id"] for r in register.compatibility(dataset) if r["compatible"]}
+    available = {r["method_id"] for r in register.compatibility(dataset, dataset_dir=dataset_dir) if r["compatible"]}
     plan = example_plan(dataset, clinical_margin=clinical_margin, include_sensitivity=False, dataset_dir=dataset_dir,
                         seed=seed, n_draws=n_draws, plan_id=f"compare-all-{dataset['dataset_id']}",
                         request_text=request_text or "Compare every available borrowing method on this dataset against the anchors.")

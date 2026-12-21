@@ -415,8 +415,10 @@ methods:
       (continuous, sigma = sd_h), robustified as above. tau_prior, n_components and (continuous) beta_prior are then not used.
       With participant-level records that list covariates (and adjust not false): hdbayes 0.2.0 instead of RBesT. One GLM
       per study (logit for binary, normal for continuous) with intercept, covariate slopes (covariates centred and per sd
-      over all records) and treatment; several historical studies: hdbayes glm.rmap, every coefficient exchangeable across
-      the studies with a between-study SD ~ HalfNormal(tau_prior scale), the MAP prior mixed with a vague normal prior with
+      over all records) and treatment; several historical studies: hdbayes glm.rmap, the intercept and every covariate slope
+      exchangeable across the studies with a between-study SD ~ HalfNormal(tau_prior scale) each, the treatment coefficient
+      with a near-zero between-study SD (half-normal scale 10^-6 x its prior SD, so its prior stays trt_prior and
+      tau_prior does not act on it), the MAP prior mixed with a vague normal prior with
       weight robust_weight and the posterior weight from the two marginal likelihoods (bridge sampling). One historical
       study: no MAP; the current trial pooled with the study (one intercept, power prior a0 = 1), mixed in the same way
       with a model that gives the current trial its own intercept but shares the slopes, so the slopes always come from
@@ -1421,8 +1423,8 @@ methods:
       all records together; several historical studies stacked into one historical data set with one gamma. Fitted with
       the authors' package hdbayes 0.2.0 (glm.leap, CmdStan). Effects averaged over all current patients from the
       exchangeable class's coefficients: risk difference (binary) or mean difference (continuous).
-    weight_definition: leap_exchangeability_posterior_mean (posterior mean of gamma; gamma x n0 is the expected number of historical patients borrowed)
-    ess_definition: not reported (no closed-form prior for the control parameter); conflict_diagnostics gives gamma's posterior and the expected number of exchangeable historical patients
+    weight_definition: leap_exchangeability_posterior_mean (posterior mean of gamma, the mixing weight of the exchangeable class; gamma x n0 is a mixing-weight equivalent in patients, not the expected number of the observed historical patients in that class)
+    ess_definition: not reported (no closed-form prior for the control parameter); conflict_diagnostics gives gamma's posterior and gamma x n0 (gamma_times_n_historical, a mixing-weight equivalent)
     param_guide:
       gamma_upper: "Upper bound of gamma, the share of historical patients that can be exchangeable. Default min(n / n0, 1), the paper's rule, so that the historical data cannot outweigh the current trial; a number in (0, 1] can be set. With many more historical than current patients this bound can leave little borrowing."
       gamma_prior: "Beta(a, b) prior on gamma before truncation; default Beta(1, 1), hdbayes's default. The paper's simulations use Beta(0.95, 0.95)."

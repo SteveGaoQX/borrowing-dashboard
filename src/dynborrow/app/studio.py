@@ -1594,7 +1594,7 @@ def server(input, output, session):
         items = listed()
         sug_ids = [m for m in items if m in sug]
         other = [m for m in items if m not in sug]
-        hidden = [r for r in REGISTER.compatibility(d) if not r["compatible"] and r["method_id"] not in ANCHORS]
+        hidden = [r for r in REGISTER.compatibility(d, dataset_dir=ds_dir()) if not r["compatible"] and r["method_id"] not in ANCHORS]
         not_listed = [m for m in available() if m not in items]
         groups = {"Validation pending": [], "Not implemented": [], "Not for these data": []}
         for r in hidden:

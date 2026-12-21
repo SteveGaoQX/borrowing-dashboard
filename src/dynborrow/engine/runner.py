@@ -129,6 +129,11 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
         if m.method_id == "ELASTIC_PRIOR" and len(dataset.get("historical", [])) != 1:
             raise ExecutionRefused("gate: ELASTIC_PRIOR requires exactly one historical study (the paper's single-study elastic prior)")
         full = register.validate_params(m.method_id, c.get("params"), endpoint)
+        if m.method_id == "LEAP":
+            from ..register import leap_data_issues
+            issues = leap_data_issues(dataset, dataset_dir)
+            if issues:
+                raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
         if m.method_id == "SREC":
             issues = _srec_gate_issues(dataset, plan, full, endpoint, dataset_dir, earliest)
             if issues:

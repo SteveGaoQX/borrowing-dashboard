@@ -54,6 +54,32 @@ def ps_commensurate_data_issues(dataset: dict) -> list[str]:
     return out
 
 
+def leap_data_issues(dataset: dict, dataset_dir: Path | None = None) -> list[str]:
+    """Binary LEAP needs a covariate with more than two values among the historical patients, since only they enter the
+    mixture (leap_frame() in engines/R/40_engine_leap.R). Read from the participant-level records when they can be
+    found (dataset_dir, or an absolute path); otherwise nothing is checked here and the engine refuses at run time."""
+    if dataset["endpoint"]["type"] != "binary":
+        return []
+    cols = (dataset.get("participant_level") or {}).get("columns") or {}
+    covs = list(cols.get("covariates") or [])
+    if not covs or not cols.get("source"):
+        return []
+    from ..schemas import participant_level_path, read_participant_level
+    path = participant_level_path(dataset, dataset_dir)
+    if path is None or not Path(path).exists():
+        return []
+    try:
+        df = read_participant_level(path, dataset)
+    except Exception:   # unreadable records are the dataset check's to report
+        return []
+    hist = df[df[cols["source"]].astype(str) != "current"]
+    if any(c in hist.columns and hist[c].dropna().nunique() > 2 for c in covs):
+        return []
+    return ["LEAP on a binary outcome needs at least one covariate with more than two values among the historical "
+            "patients, such as age (only they enter the mixture; with binary covariates only the exchangeability "
+            "probability is barely identified)"]
+
+
 def srec_data_issues(dataset: dict) -> list[str]:
     """What srEC (SREC) needs from a dataset beyond the endpoint; the same rules as srec_records() in
     engines/R/34_engine_srec.R. Checked by the register's compatibility, the example plans and the run gate."""
@@ -309,7 +335,7 @@ class MethodRegister:
         return [d for d in (self.get(method_id).raw.get("default_changes") or [])
                 if endpoint is None or endpoint in (d.get("endpoints") or [endpoint])]
 
-    def compatibility(self, dataset: dict, allow_pending: bool = False) -> list[dict]:
+    def compatibility(self, dataset: dict, allow_pending: bool = False, dataset_dir: Path | None = None) -> list[dict]:
         """For each method: can it run on this dataset, and if not, why (catalogue evidence for exclusions)."""
         n_hist = len(dataset.get("historical", []))
         has_pl = dataset.get("participant_level") is not None
@@ -334,6 +360,8 @@ class MethodRegister:
             if m.method_id == "PSKM" and endpoint == "survival":
                 from ..survival import pskm_data_issues
                 reasons += pskm_data_issues(dataset)
+            if m.method_id == "LEAP" and has_pl and endpoint in m.endpoints:
+                reasons += leap_data_issues(dataset, dataset_dir)   # record-aware: only where the records can be read
             if m.method_id == "SREC" and has_pl and endpoint in m.endpoints:
                 reasons += srec_data_issues(dataset)
             if m.method_id == "TAN_TWO_STEP" and endpoint in m.endpoints:

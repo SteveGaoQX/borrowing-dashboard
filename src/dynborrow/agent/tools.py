@@ -120,7 +120,7 @@ class PlanningToolbox:
         }
 
     def list_methods(self) -> dict:
-        rows = self.register.compatibility(self.dataset)
+        rows = self.register.compatibility(self.dataset, dataset_dir=self.dataset_dir)
         from ..screening import example_values    # the platform's example values for this dataset (e.g. PSKM total_borrow)
         return {"register_version": self.register.version,
                 "executable_and_compatible": [dict(r, example_values=ex) if (ex := example_values(r["method_id"], self.dataset)) else r
@@ -130,7 +130,7 @@ class PlanningToolbox:
 
     def assess_covariates(self) -> dict:
         out = assess_covariates(self.dataset, self.dataset_dir)
-        out["covariate_aware_methods"] = [r["method_id"] for r in self.register.compatibility(self.dataset)
+        out["covariate_aware_methods"] = [r["method_id"] for r in self.register.compatibility(self.dataset, dataset_dir=self.dataset_dir)
                                           if r["compatible"] and uses_covariates(self.register, r["method_id"], None, self.dataset)]
         return out
 
@@ -174,7 +174,7 @@ class PlanningToolbox:
                                 m.method_id, self.dataset, plan["estimand"], self.dataset_dir, earliest, data=False, params=full)]
                 except ParamError as e:
                     problems.append(f"{c['config_id']}: {e}")
-                comp = {r["method_id"]: r for r in self.register.compatibility(self.dataset)}.get(m.method_id)
+                comp = {r["method_id"]: r for r in self.register.compatibility(self.dataset, dataset_dir=self.dataset_dir)}.get(m.method_id)
                 if comp and not comp["compatible"]:
                     problems.append(f"{c['config_id']}: {m.method_id} is not compatible with this dataset: {'; '.join(comp['reasons'])}")
                 seen.add(m.method_id)
