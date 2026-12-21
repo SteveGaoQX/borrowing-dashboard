@@ -82,6 +82,18 @@ test_that("SAM survival log-hazard draws stay finite for shapes far below 1 (an 
   res <- run_configuration(surv_env("SAM", list(delta = .01)), sam_ds(trt_r = c(0, 0, 0)))
   expect_identical(res$status, "ok")
   expect_true(is.finite(res$estimates$log_hr$mean) && is.finite(res$estimates$log_hr$sd))
+  # no events in either arm, equal exposure, flat Gamma(0.001, 0.001) priors and a history far away (informative weight
+  # negligible): the two hazards have the same posterior, so P(RMST difference > 0) = P(log HR < 0) = 1/2, although both
+  # RMSTs round to t* in most draws
+  rules <- list(list(name = "rmst", quantity = "rmst_difference", direction = "greater", threshold = 0),
+                list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0))
+  none <- sam_ds(ctl_r = c(0, 0, 0), trt_r = c(0, 0, 0), trt_E = c(150, 130, 200), hist = list(list(r = c(100, 100, 100), E = c(300, 300, 400))))
+  res <- run_configuration(surv_env("SAM", list(delta = .1, nf_prior = list(dist = "gamma", shape = .001, rate = .001)), rules = rules), none)
+  expect_identical(res$status, "ok")
+  expect_lt(res$borrowing$conflict_diagnostics$posterior_informative_weight, 1e-10)
+  p <- vapply(res$decision_probabilities, function(d) d$posterior_probability, 0)
+  expect_identical(p[1], p[2])
+  expect_lt(abs(p[1] - .5), 5 * sqrt(.25 / 40000))
 })
 
 test_that("SAM survival ENE: one Gamma component gives its shape; a mixture equals the ELIR of the log hazard (Fisher's identity, numerical)", {
@@ -116,7 +128,7 @@ test_that("SAM survival run: weight, RMST, survival and log HR match the exponen
   a1 <- .1 + rh; b1 <- .1 + Eh
   w <- sam_surv_weight(a1 / b1, .01, rc, Ec)$w
   expect_equal(res$borrowing$weight$value, w, tolerance = 1e-12)
-  post <- sam_surv_postmix(c(w, 1 - w), c(a1, .1), c(b1, .1), rc, Ec)
+  post <- sam_surv_postmix(log(c(w, 1 - w)), c(a1, .1), c(b1, .1), rc, Ec)
   t <- 12
   S <- function(t, wts, a, b) sum(wts * (b / (b + t))^a)
   RM <- function(t, wts, a, b) stats::integrate(Vectorize(function(u) S(u, wts, a, b)), 0, t, rel.tol = 1e-10)$value
