@@ -27,7 +27,11 @@ Binary NPP's log C_h(a0). For each historical study, `glm_npp_prior` is sampled 
 values from 0 to 1, `NPP_SURVIVAL_A0_GRID`) and `bridgesampling::bridge_sampler` gives log C_h(a0) with the log density
 of hdbayes' `glm.npp.lognc` (a0 x the study's logistic log likelihood + the initial prior); log C_h(0) = 0. The treatment
 column is left out of the history's design, since every external patient is a control and its prior integrates to 1.
-`glm_npp_posterior` then interpolates log C_h linearly. Where the a0 posterior sits between grid values whose
+`glm_npp_posterior` then interpolates log C_h linearly. As in hdbayes (`glm.npp`'s `lognc` has one column per
+historical data set, each from that data set alone) and in `lm.npp`, every study's power prior is normalized on its own:
+with several studies sharing the coefficients, the product of the C_h(a0_h) is not the normalizer of their joint power
+prior, so the a0's prior before the current data is the stated Beta only with one study (two identical 30/100 studies
+under Beta(1, 1): prior mean of a0 about 0.56 rather than 0.5). We follow hdbayes' definition. Where the a0 posterior sits between grid values whose
 interpolation error is large, the grid is refined there (the survival rule, up to 4 rounds) and the fit repeated. log C
 is cached by its inputs (in memory and under the CmdStan cache folder), so a second fit on the same external data takes
 about 2 s. Warnings: the grid still unresolved, a log C fit with bulk ESS below 1,000 or Rhat above 1.1.

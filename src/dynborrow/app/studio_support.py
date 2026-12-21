@@ -445,8 +445,9 @@ def _count_range(lo: float, hi: float, n: int, tie: float = 1e-9) -> tuple[int, 
 
 
 def npp_share_when_rates_match(dataset: dict, shift: float = 0.0) -> tuple[int, int] | None:
-    """Binary endpoint: (posterior mean of a0 times the number of external controls, rounded; that number) when the
-    current control rate equals the pooled external rate plus `shift`; uniform prior on a0 (the plans' default).
+    """Binary endpoint, NPP's quadrature reference (one common a0, no covariates): (posterior mean of a0 times the number
+    of external controls, rounded; that number) when the current control rate equals the pooled external rate plus
+    `shift`; uniform prior on a0 (the plans' default). Not shown in the plan card, whose default engine is hdbayes.
     The first number is the posterior-mean discounted amount of external information, not an exact effective
     sample size."""
     if dataset["endpoint"]["type"] != "binary":
@@ -603,9 +604,10 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
     shown = _fmt(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
     s = note = None
     if method_id == "NPP":
-        share = npp_share_when_rates_match(dataset)
-        if share:
-            note = f"Never borrows all: on average about {share[0]} of {share[1]} even when the rates match."
+        # no number: the default engine (hdbayes, one a0 per study, covariates) is not the common-a0 quadrature that
+        # npp_share_when_rates_match computes
+        if ep == "binary":
+            note = "Never borrows all, even when the rates match; each external study gets its own discount."
         elif ep == "continuous":
             note = "Never borrows all, even when the means match; borrows less when the SDs differ too."
     elif method_id in ("SAM", "PS_SAM"):

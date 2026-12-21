@@ -608,13 +608,14 @@ def km_fig(ds: dict, records: pd.DataFrame | None) -> go.Figure:
 PH_TREATMENT_METHODS = {"SURV_EXNEX", "COMMENSURATE_SURV"}
 # survival methods with their own treatment model that is not the shared piecewise one: SAM 1.4's one constant hazard
 OWN_TREATMENT_MODELS = {"SAM": "exponential"}
-PH_TREATMENT_ENGINES = {"PP_FIXED": {"hdbayes"}, "NPP": {"hdbayes"}}
+PH_TREATMENT_ENGINES = {"PP_FIXED": {"hdbayes"}, "NPP": {"hdbayes"}, "NO_BORROW": {"hdbayes"}, "FULL_POOL": {"hdbayes"}}
 
 
 def ph_treatment(r: dict) -> bool:
     """Whether this result's treatment curve comes from its own PH model, decided by the result itself: SURV_EXNEX 1.x
     results (before 2.0) had the shared conjugate treatment arm, 2.0 records its model in conflict_diagnostics;
-    PP_FIXED and NPP by the engine that ran (hdbayes)."""
+    PP_FIXED, NPP and the anchors NO_BORROW and FULL_POOL by the engine that ran (hdbayes; their engine analytic shares
+    the conjugate treatment arm)."""
     if r["method_id"] == "SURV_EXNEX":
         model = ((r.get("borrowing") or {}).get("conflict_diagnostics") or {}).get("model") or ""
         return model.startswith("proportional hazards")

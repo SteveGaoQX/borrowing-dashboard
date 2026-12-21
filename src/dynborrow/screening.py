@@ -263,8 +263,8 @@ def covariates_possible(method_id: str, dataset: dict | None, params: dict | Non
     covariates) and records the engine can use (patient_frame in engines/R/05_wrapper_helpers.R): on survival every
     external study as participant-level records; on binary and continuous (one record file for all groups) a study
     column when there are several historical studies whose discounts can differ (NPP, or PP_FIXED with different a0
-    values; otherwise the engine falls back to the summary data). The screening, the Studio and the planning tools use
-    this one rule."""
+    values; otherwise the engine falls back to the summary data); NO_BORROW also with no historical study (binary,
+    continuous). The screening, the Studio and the planning tools use this one rule."""
     cols = ((dataset or {}).get("participant_level") or {}).get("columns") or {}
     if not cols.get("covariates"):
         return False
@@ -279,7 +279,8 @@ def covariates_possible(method_id: str, dataset: dict | None, params: dict | Non
         return bool(hist) and all(h.get("format") == "participant_level" for h in hist)
     a0 = p.get("a0")
     differ = method_id == "NPP" or (isinstance(a0, list) and len(set(a0)) > 1)
-    return bool(hist) and (len(hist) == 1 or not differ or bool(cols.get("study")))
+    # NO_BORROW (glm.post) fits the current trial's records also when there is no historical study
+    return (bool(hist) or method_id == "NO_BORROW") and (len(hist) <= 1 or not differ or bool(cols.get("study")))
 
 
 def uses_covariates(register: MethodRegister, method_id: str, params: dict | None = None, dataset: dict | None = None) -> bool:
