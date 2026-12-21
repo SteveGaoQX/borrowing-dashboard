@@ -4,9 +4,10 @@
 # status: ready | validation_pending | implementation_needed | research_extension | deferred
 # Only status == ready entries are in the executable set. Statuses are updated only with validation evidence.
 register_version: "0.1.0"
-updated: "2026-12-20"
+updated: "2026-12-21"
 changelog:
   - "2026-12-20: PP_FIXED 1.2 -> 2.0 and NPP 1.3 -> 2.0 (Steve, 2026-12-20, method cards items 23 and 24): on binary and continuous endpoints PP_FIXED's default engine is hdbayes glm.pp, a regression power prior with covariates when the data have them (logistic; gaussian with one variance for all patients, estimated), one a0 per historical study, only the control borrowed; on the continuous endpoint NPP's default engine is hdbayes lm.npp (variance estimated and shared, one a0 per study). The closed-form / quadrature engines stay as references (benchmarks pin them); binary NPP is unchanged (survival: the entry below); 1.x analyses on the changed endpoints are refused (docs/design/POWER_PRIOR_HDBAYES.md)"
+  - "2026-12-21: PS_COMMENSURATE 1.0 -> 1.1: survival endpoint added (the paper has binary only): the same step 1 (PS weighting by default, or matching) on the survival participant records, then psborrow2's survival commensurate model with the patient weights, as psborrow2's PS-weighted survival example; model pem (default, the dataset's time breaks), exponential or weibull_ph; tau ~ Gamma(0.01, 0.01) by default. Binary unchanged"
   - "2026-12-20: ELASTIC_PRIOR 0.0 -> 1.0 (ready, binary and continuous; Steve, 2026-12-20: into Studio, step version only): the paper's step elastic function with an exactly computed threshold t_q0, q0 required, one historical study; logistic version, several studies, covariates in T and survival not done."
   - "2026-12-20: DISCOUNT_PRIOR 1.1 -> 1.2 (Steve, 2026-12-20: discount prior survival into Studio): survival endpoint added, bayesDP 1.3.9 bdpsurvival(method = 'fixed') on the dataset's intervals, control arm only, historical studies pooled, Monte Carlo p_hat (100,000 draws), the PH working-model log HR as the other methods (bayesDP's weighted log HR in the diagnostics); method = 'mc' and treatment borrowing not offered."
   - "2026-12-20: SAM 1.3 -> 1.4 (Steve, 2026-12-20: put SAM survival into Studio, following the paper): survival endpoint added, the paper's exponential model (Yang et al. 2023, Web Appendix D) with the SAM mixture of Gamma priors on the control hazard, delta on the hazard scale (required, no default), vague component Gamma(0.1, 0.1) as the paper's example; binary and continuous unchanged"
@@ -1600,13 +1601,14 @@ methods:
     name: Propensity score commensurate prior (weighting or matching)
     family: covariate_aware
     review_row: B6
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary]
+    endpoints: [binary, survival]
     references:
       - Wang, Lu, Lin, Li, Yue (2022) Propensity score-integrated Bayesian methods for augmenting the control arm of a randomized controlled trial using real-world data (IPTW and matched commensurate priors, binary outcome).
       - AugRCT (the authors' R code, GitHub, 0.1.0) psmatch, followed for matching.
       - psborrow2 (Roche/Genentech, CRAN) borrowing_hierarchical_commensurate with weight_var, the engine of step 2.
+      - psborrow2 vignette 'propensity_scores' (IPTW + hierarchical commensurate prior + survival outcome, tau ~ Gamma(0.01, 0.01)), followed for the survival endpoint; the paper has the binary model only.
     model: >
       Two steps. Step 1: the propensity score of current-trial membership, by main-effects logistic regression on the
       listed covariates, all current patients (both arms) against the external controls. route = weighting (default):
@@ -1619,14 +1621,24 @@ methods:
       alpha_ext for current or external controls, plus beta for treatment; alpha_c ~ N(alpha_ext, 1/tau). Defaults as the
       paper: tau ~ Gamma(1, 1) (the paper's sigma^2 ~ IG(1, 1)), alpha_ext ~ N(0, 100^2); beta ~ N(0, 100^2). p_control =
       plogis(alpha_c), p_treatment = plogis(alpha_c + beta). Historical studies are pooled into one external cohort.
+      Survival (not in the paper; psborrow2's survival models with the same step 1): every patient's log-likelihood
+      multiplied by its weight; current control log hazard ~ N(external log hazard, 1/tau), one log HR beta for treatment
+      (proportional hazards). model = pem (default): piecewise exponential on the dataset's time breaks, one pair of log
+      hazards per interval and one tau for every interval (psborrow2 centres the external hazards on the current ones on
+      this route; the flag is passed reversed, as in COMMENSURATE_SURV, so the current hazards are centred on the external
+      ones); model = exponential: one constant hazard per source; model = weibull_ph: Weibull PH with one shape for everyone,
+      shape ~ Exponential(rate 1e-4). Defaults: tau ~ Gamma(0.01, 0.01) (psborrow2's PS-weighted survival example), external
+      log hazard N(0, 10^2), log HR from the estimand's log_hr_prior. Follow-up beyond the last time break is censored there.
+      RMST and survival at t* and the log HR come from the one fit.
     weight_definition: commensurate_tau_posterior_median (precision of the commensurability prior; larger = more borrowing; not a 0-1 weight); the external weight total (or the number kept by matching) is in conflict_diagnostics.ps_step
     ess_definition: none (no prior ESS, as COMMENSURATE)
     param_guide:
       route: "weighting (default) keeps every external control with a propensity-score weight; matching keeps N_E - N_CD external controls matched 1:1 to the current patients, each with weight 1."
       weight_scale: "Weighting only: the external weights add up to the number of external controls (n_external, the paper; default) or to their Kish effective sample size (kish), which borrows less when the weights are uneven."
-      tau_prior: "Prior Gamma(shape, rate) on the commensurability precision tau between the current and the external control log-odds; a large tau borrows more. Default Gamma(1, 1), the paper's sigma^2 ~ IG(1, 1)."
+      tau_prior: "Prior Gamma(shape, rate) on the commensurability precision tau between the current and the external control log-odds; a large tau borrows more. Default Gamma(1, 1), the paper's sigma^2 ~ IG(1, 1). Survival: on the control log hazards, default Gamma(0.01, 0.01), psborrow2's PS-weighted survival example; Gamma(0.001, 0.001) (most psborrow2 examples, COMMENSURATE_SURV's default) and Gamma(1, 1) are the other usual choices."
       baseline_prior: "Prior on the external control log-odds; default N(0, 100^2), the paper's."
       trt_prior: "Prior on the treatment log odds ratio; default N(0, 100^2)."
+      model: "Survival only: the outcome model psborrow2 fits. pem (default): piecewise exponential on the dataset's time breaks, the hazard free in each interval; exponential: one constant hazard; weibull_ph: Weibull proportional hazards, a hazard that rises or falls steadily over time."
     data_requirements: {historical_studies: ">=1 external source with participant-level records", participant_level: true}
     params_schema:
       type: object
@@ -1638,6 +1650,17 @@ methods:
         baseline_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 100}, description: "prior on the external control log-odds alpha_ext; a given prior must have both mean and sd"}
         trt_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 100}, description: "prior on the treatment log odds ratio; a given prior must have both mean and sd"}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000, description: "per chain, warmup included"}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.99}, max_treedepth: {type: integer, default: 12}}}
+    params_schema_by_endpoint:
+      survival:
+        type: object
+        additionalProperties: false
+        properties:
+          route: {enum: [weighting, matching], default: weighting}
+          weight_scale: {enum: [n_external, kish], default: n_external, description: "weighting only: what the external weights add up to"}
+          model: {enum: [pem, exponential, weibull_ph], default: pem, description: "pem: piecewise exponential on the dataset's time breaks; exponential: one constant hazard; weibull_ph: Weibull proportional hazards"}
+          tau_prior: {type: object, additionalProperties: false, required: [shape, rate], properties: {dist: {const: gamma}, shape: {type: number, exclusiveMinimum: 0}, rate: {type: number, exclusiveMinimum: 0}}, default: {dist: gamma, shape: 0.01, rate: 0.01}, description: "prior on the commensurability precision of the control log hazards; a given prior must have both shape and rate"}
+          baseline_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {dist: {const: normal}, mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, default: {dist: normal, mean: 0, sd: 10}, description: "prior on the external control log hazard(s); a given prior must have both mean and sd"}
+          mcmc: {type: object, additionalProperties: false, properties: {chains: {type: integer, minimum: 2}, iter: {type: integer, minimum: 2, description: "per chain, warmup included; default warmup + n_draws / chains"}, warmup: {type: integer, minimum: 1}, adapt_delta: {type: number, minimum: 0.1, exclusiveMaximum: 1}, max_treedepth: {type: integer, minimum: 1}}}
     engines:
       - {name: psborrow2, package: psborrow2, function: "glm PS -> weights or MatchIt optimal matching -> create_analysis_obj(borrowing_hierarchical_commensurate, weight_var) -> mcmc_sample", site: local_if_stan, note: "CmdStan; the same psborrow2 wrapper as COMMENSURATE, with one likelihood weight per patient; matching needs MatchIt and optmatch"}
     assumptions: [no unmeasured confounding of trial membership; adequate PS overlap; external controls pooled into one cohort; the tau prior sets how quickly borrowing is withdrawn under conflict and is prespecified]
@@ -1645,6 +1668,9 @@ methods:
       - "the engine's draws equal a direct psborrow2 fit with the same patient rows, weights and seed (test-ps-commensurate.R, 2026-12-20)"
       - "step 1 equals an independent computation: the weights from glm() rescaled to n_external or Kish, and matching keeps N_E - N_CD external controls, all among those MatchIt matches (test-ps-commensurate.R)"
       - "every external weight 0 gives the current-only analysis (psborrow2 borrowing_none with the same priors) within Monte Carlo error (test-ps-commensurate.R)"
-      - "input refusal with the reason: no covariates, a covariate that is a record column (outcome, arm, source, study, id), no external participant records, a continuous or survival endpoint, matching with N_E <= N_CD or fewer external controls than current patients (test-ps-commensurate.R)"
-    support_boundaries: [binary only (the paper has the binary model only); requires participant-level covariates for current and external patients; the outcome model has no covariates; matching results depend on the seed (N_E - N_CD kept at random); the paper's Beta(1, 1) prior on the treated rate is replaced by psborrow2's logistic treatment coefficient with prior N(0, 100^2); no prior ESS]
+      - "input refusal with the reason: no covariates, a covariate that is a record column (outcome, arm, source, study, id), no external participant records, a continuous endpoint, matching with N_E <= N_CD or fewer external controls than current patients (test-ps-commensurate.R)"
+      - "survival: each of the three models (pem, exponential, weibull_ph) gives the draws of a direct psborrow2 fit with the same patient rows, weights and seed, survival at t* recomputed by hand (test-ps-commensurate-survival.R, 2026-12-21)"
+      - "survival: with every external weight 1 the pem model agrees with COMMENSURATE_SURV (same priors, interval totals instead of patient rows) within Monte Carlo error; every external weight 0 gives psborrow2 borrowing_none within Monte Carlo error (exponential and pem); the weighted interval totals psborrow2 builds are checked against the records on every pem fit"
+      - "survival refusals: no covariates, external studies without participant records, tau_fixed, an unknown model, pem with one interval, Weibull with an event at time 0, separation of current and external patients (test-ps-commensurate-survival.R)"
+    support_boundaries: [binary and survival (the paper has the binary model only; survival follows psborrow2's PS-weighted survival example); no continuous endpoint; requires participant-level covariates for current and external patients; the outcome model has no covariates; matching results depend on the seed (N_E - N_CD kept at random); the paper's Beta(1, 1) prior on the treated rate is replaced by psborrow2's logistic treatment coefficient with prior N(0, 100^2); no prior ESS; survival: proportional hazards for treatment, no covariates in the outcome model, follow-up beyond the last time break censored]
     diagnostics_required: [PS distributions of current and external patients, standardized mean differences before and after weighting or matching, external weight total and Kish size, tau posterior, R-hat and divergent transitions]

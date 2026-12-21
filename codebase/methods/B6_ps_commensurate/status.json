@@ -44,7 +44,7 @@
       "note": "AstraZeneca; commensurate-type prior on piecewise baseline log-hazards with RJMCMC split points and covariates; no PS stage"
     }
   ],
-  "chosen": "Studio engine PS_COMMENSURATE 1.0 (engines/R/36_engine_ps_commensurate.R): glm PS -> weights (sum = n external, Kish option) or MatchIt optimal matching -> psborrow2 borrowing_hierarchical_commensurate with weight_var (binary)",
+  "chosen": "Studio engine PS_COMMENSURATE 1.1: glm PS -> weights (sum = n external, Kish option) or MatchIt optimal matching -> psborrow2 borrowing_hierarchical_commensurate with weight_var; binary engines/R/36_engine_ps_commensurate.R, survival engines/R/37_engine_ps_commensurate_survival.R (outcome_surv_pem by default, outcome_surv_exponential or outcome_surv_weibull_ph; tau ~ Gamma(0.01, 0.01))",
   "chosen_reason": "Steve 12-20 定：一个方法里提供加权和 matching 两种，默认加权（\"在方法里面提供两种选项，默认用加权\"）；权重照原文合计等于 historical 人数，Kish 作选项；matching 照作者代码（optimal，全部 current 配 historical）；包 psborrow2。psBayesborrow 不进 Studio。设置和没做的清单见 docs/design/PS_COMMENSURATE.md。",
   "local_status": "saved",
   "local_path": "codebase/packages/psBayesborrow",
@@ -69,13 +69,11 @@
   "todos": {
     "binary": [],
     "continuous": [],
-    "survival": [
-      "接 survival：把卡 3 的 survival commensurate wrapper（31_engine_commensurate_survival.R）拆出能收每人权重的函数，PS 权重接进去；三种 model，默认 piecewise exponential（Steve 12-20 定）"
-    ],
+    "survival": [],
     "general": []
   },
-  "updated": "2026-12-20",
-  "updated_by": "PS_COMMENSURATE 1.0 引擎（binary，加权 + matching，包 psborrow2）；PS_COMMENSURATE_MATCHED 并进 route = matching；四条核对见 engines/tests/testthat/test-ps-commensurate.R",
+  "updated": "2026-12-21",
+  "updated_by": "PS_COMMENSURATE 1.1：survival 接上（同样的第一步，psborrow2 的三种 survival model，默认 piecewise exponential，τ 默认 Gamma(0.01, 0.01)）；四条核对见 engines/tests/testthat/test-ps-commensurate-survival.R",
   "validation_by_endpoint": {
     "binary": "validated (check): runs/1 psBayesborrow vs psborrow2 (2 priors; strong-borrowing prior not within 2 MCSE: both seed sets pooled z 2.11 / 1.90, a gap of 0.005, about 1 % of the posterior SD; the tau-integrated prototype agrees with psborrow2); runs/2 fences vs glm; runs/3 tau -> large vs separate-intercept MLE (0.106 MLE-SE, over the 0.1 tolerance: half-Cauchy scale 1e3 still leaves 10.5 % of the posterior at tau < 1, so the fit still borrows; likelihood skewness explains 0.033 MLE-SE); runs/4 500-rep OC between the fences (noborrow's null rejection rate above its 2-MCSE bound in 2 of 4 scenarios); whether binary counts as validated is open (Sijia to decide, with Steve if needed); runs/6 psborrow2 weighted route vs weighted glm; flagged: tau -> 0 not samplable in psBayesborrow, divergences in its borrowing fits",
     "continuous": "validated (check): runs/1 psBayesborrow vs psborrow2 (z <= 1.08); runs/2 fences vs lm; runs/3 tau -> large; flagged: tau -> 0 failed (z 3.72, sampler); a rerun with the same seeds on the Mac mini gave z 0.12, the divergences recur",

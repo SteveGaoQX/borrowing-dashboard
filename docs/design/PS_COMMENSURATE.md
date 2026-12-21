@@ -1,4 +1,4 @@
-# PS_COMMENSURATE: propensity score commensurate prior (binary)
+# PS_COMMENSURATE: propensity score commensurate prior (binary and survival)
 
 Register entry `PS_COMMENSURATE` 1.0 (review row B6). Method: Wang, Lu, Lin, Li, Yue (2022), the IPTW and matched
 commensurate priors for augmenting the control arm with real-world data (binary outcome). Code:
@@ -35,6 +35,42 @@ commensurate priors for augmenting the control arm with real-world data (binary 
 - The SMDs compare the external controls with all current participants (both arms), the population the PS is fitted on; Studio's SMD plot and cautions name that population and say "after matching" for the matching route.
 - Studio reads the PS diagnostics from `borrowing.ps_diagnostics` (SMD before and after, weights and Kish size, PS histogram); the method is labelled "PS-weighted or matched".
 
+## Survival (PS_COMMENSURATE 1.1)
+
+Code: `engines/R/37_engine_ps_commensurate_survival.R`; tests: `engines/tests/testthat/test-ps-commensurate-survival.R`.
+The paper has the binary model only; the survival version follows psborrow2's PS-weighted survival example (vignette
+`propensity_scores`: IPTW weights, hierarchical commensurate prior, survival outcome, tau ~ Gamma(0.01, 0.01)).
+
+1. Records: the survival participant records read as PSKM reads them (`pskm_frame`: time, event, arm, source and the
+   covariates; every external study as participant records). Follow-up beyond the last time break is censored there.
+2. Step 1 is the binary one unchanged: `ps_commensurate_ps`, then `ps_commensurate_weights` (weighting, default) or
+   `ps_commensurate_match` (matching).
+3. Step 2, psborrow2 with one row per patient and its weight (`weight_var`); current control log hazard
+   ~ N(external log hazard, 1/tau); treatment hazard = control hazard x exp(beta) (proportional hazards); no covariates in
+   the outcome model. `model`:
+   - `pem` (default): `outcome_surv_pem` with cut points at the dataset's inner time breaks, one pair of log hazards per
+     interval, one tau. psborrow2 0.0.5.1 centres the external hazards on the current ones on this route, so the flag is
+     passed reversed (current rows `ext = 1`), as COMMENSURATE_SURV does; the weighted events and exposure per interval
+     that psborrow2 builds are checked against the records before every fit (`commensurate_survival_check_mapping`).
+   - `exponential`: `outcome_surv_exponential`, one constant hazard per source (psborrow2's own direction: current
+     centred on external).
+   - `weibull_ph`: `outcome_surv_weibull_ph`, one shape for everyone, shape ~ Exponential(rate 1e-4) (the vignette's).
+4. Defaults: tau ~ Gamma(0.01, 0.01); external log hazard N(0, 10^2) (COMMENSURATE_SURV's); log HR prior from the
+   estimand's `log_hr_prior`; MCMC as COMMENSURATE_SURV (`commensurate_survival_params`: 4 chains, 1000 warmup,
+   n_draws kept, adapt_delta 0.99).
+5. Summaries: RMST and survival at t* of both arms and the log HR from the one fit (`assemble_survival`). pem and
+   exponential hazards are constant within the dataset's intervals. The Weibull hazard goes in on a grid of 400 steps to
+   the last break (plus the breaks and t*), each step's hazard set so the cumulative hazard is exact at every grid point:
+   survival at t* is exact, RMST integrates between grid points.
+6. Refused with the reason: an unknown model, tau_fixed, pem with one interval, no patient followed into the last
+   interval (pem), a Weibull event at time 0, and every step-1 refusal of the binary version.
+
+Checks (test-ps-commensurate-survival.R): (1) each model's draws equal a direct psborrow2 fit with the same rows, weights
+and seed, survival at t* recomputed by hand; with every external weight 1, pem agrees with COMMENSURATE_SURV within Monte
+Carlo error; (2) step 1 on the survival records equals glm / MatchIt, and the weighted interval totals equal the
+dataset's interval summaries; (3) every external weight 0 equals psborrow2 `borrowing_none` within Monte Carlo error;
+(4) the refusals above.
+
 ## Decisions and where each is implemented and checked
 
 | Decision | Source | Code | Test |
@@ -44,6 +80,9 @@ commensurate priors for augmenting the control arm with real-world data (binary 
 | Matching as the authors' code; MatchIt underneath | Steve 2026-12-20 ("跟作者在作者的代码一样吧") | `ps_commensurate_match` | check 2 |
 | Wrap psborrow2 | Steve 2026-12-20 (survival: "直接包一下就好了"; binary follows the same wrapper) | `commensurate_psborrow2_fit(pf, weights)` | check 1 |
 | Check plan: four items | Steve 2026-12-20 (item 4: "可以的") | — | checks 1–4 |
+| Survival: wrap psborrow2, three models, default piecewise exponential on the time breaks | method card `ps_commensurate/survival.md`, decisions 1–2 | `37_engine_ps_commensurate_survival.R` param `model` | survival check 1 |
+| Survival tau ~ Gamma(0.01, 0.01) by default | Steve 2026-12-20 ("那我觉得 C 吧，C 用 C") | `PS_COMMENSURATE_SURV_DEFAULTS` | survival check 1 |
+| Survival checks: the same four as binary | Steve 2026-12-20 ("可以，照这四条做") | — | survival checks 1–4 |
 
 ## 没做的、和原文对不上的
 
@@ -51,7 +90,7 @@ This section is the same text as the method card `borrowing_review/method_cards/
 everything not done for this method is recorded here and nowhere else in the repository.
 
 1. **没做**：continuous。原文只有 binary。
-2. **还没做**：survival（你 12-20 定了做，包 psborrow2 的三种 model，默认 piecewise exponential）。要先把卡 3 的 survival commensurate wrapper 拆出一个能收每人权重的函数，等卡 3 的小 PR 合了再接。
+2. **survival 照 psborrow2 做**：原文没有 survival；包 psborrow2 的三种 model（默认 piecewise exponential），τ 默认 Gamma(0.01, 0.01)，见上面 Survival 一节。
 3. **和原文不同**：原文 treatment 组用自己的 $\theta_E\sim\mathrm{Beta}(1,1)$；包 psborrow2 后 treatment 是 logistic model 里的系数 $\beta\sim N(0,100^2)$。样本量不太小时两者差别很小。
 4. **没做**：原文文字里的 matching（greedy nearest 1:1，treated 配全部 control）。照你定的用作者代码的配法（optimal，全部 current 配 historical）。
 5. **没做**：原文 §2.4.7 再乘 SS/N_CH、把借用缩到指定人数。默认合计等于 historical 人数，另有 Kish 选项。

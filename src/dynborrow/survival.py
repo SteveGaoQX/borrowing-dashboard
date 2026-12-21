@@ -370,6 +370,16 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
             if tau > mf:
                 out.append(f"PSKM: tau = {tau:g} is beyond the follow-up of the current trial (the shorter of the two arms' "
                            f"longest follow-up is {mf:.4g}); choose a time point within it")
+    if method_id == "PS_COMMENSURATE":
+        out += pskm_data_issues(ds, "PS commensurate prior")
+        if params.get("model", "pem") == "pem" and K < 2:
+            out.append("PS commensurate prior: the piecewise exponential model needs at least two intervals (psborrow2 needs one "
+                       "cut point between 0 and the last time break); choose model exponential or add a time break")
+        mc = params.get("mcmc") or {}
+        chains, warmup = mc.get("chains", 4), mc.get("warmup", 1000)
+        iterations = mc.get("iter", warmup + math.ceil((n_draws or 20000) / chains))
+        if iterations <= warmup or chains * (iterations - warmup) < 1000:
+            out.append("PS commensurate prior needs at least 1000 retained draws and iter greater than warmup")
     if method_id == "SAM":
         def _exposure(arms):
             try:
@@ -445,28 +455,30 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
     return out
 
 
-def pskm_data_issues(ds: dict) -> list[str]:
-    """What PSKM needs from a survival dataset beyond the endpoint: covariates in the participant records, and every
-    external study as participant records (its propensity score needs each patient's covariates)."""
+def pskm_data_issues(ds: dict, who: str = "PSKM") -> list[str]:
+    """What PSKM (and PS commensurate on survival, who = its name) needs from a survival dataset beyond the endpoint:
+    covariates in the participant records, and every external study as participant records (its propensity score needs
+    each patient's covariates). The same rules as pskm_frame() in engines/R/33_engine_pskm.R."""
     out = []
     pl = ds.get("participant_level") or {}
     cols = pl.get("columns") or {}
     if not cols.get("covariates"):
-        out.append("PSKM needs covariates in the participant-level records (the propensity score is fitted on them)")
+        out.append(f"{who} needs covariates in the participant-level records (the propensity score is fitted on them)")
     mapped = {cols.get(k) for k in ("id", "source", "arm", "study", "time", "event")} - {None}
     clash = [c for c in cols.get("covariates") or [] if c in mapped]
     if clash:
-        out.append("PSKM: covariate " + ", ".join(clash) + " is also a record column (time, event, arm, source, study or id); "
+        out.append(f"{who}: covariate " + ", ".join(clash) + " is also a record column (time, event, arm, source, study or id); "
                    "the propensity score must not be fitted on the outcome or the design columns")
     hist = ds.get("historical") or []
     if not hist:
-        out.append("PSKM needs at least one external control study")
+        out.append(f"{who} needs at least one external control study")
     agg = [h["study_id"] for h in hist if h.get("format") != "participant_level"]
     if agg:
-        out.append("PSKM needs every external study as participant-level records with covariates; interval summaries only: " + ", ".join(agg))
+        out.append(f"{who} needs every external study as participant-level records with covariates; interval summaries only: " + ", ".join(agg))
     no_n = [h["study_id"] for h in hist if h.get("format") == "participant_level" and not h.get("n")]
     if no_n:
-        out.append("PSKM needs the number of patients (n) of every external study, for the starting amount of borrowing: " + ", ".join(no_n))
+        why = "for the starting amount of borrowing" if who == "PSKM" else "to check the records against the study"
+        out.append(f"{who} needs the number of patients (n) of every external study, {why}: " + ", ".join(no_n))
     return out
 
 
