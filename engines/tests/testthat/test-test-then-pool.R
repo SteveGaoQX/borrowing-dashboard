@@ -63,10 +63,11 @@ test_that("step two is the paper's one-sided Fisher exact test of treatment agai
   expect_equal(engine_test_then_pool(d, list(alpha_test = 1), est, ex, list(less))$frequentist_decisions[[1]]$p_value,
                stats::fisher.test(matrix(c(d$current$treatment$x, 9, d$current$treatment$n - d$current$treatment$x, 21), 2), alternative = "less")$p.value)
   # a margin, or another quantity: no decision, and a warning that says so
-  other <- list(modifyList(sup, list(name = "margin", threshold = 0.1)), list(name = "rate", quantity = "p_treatment", direction = "greater", threshold = 0.3))
+  other <- list(modifyList(sup, list(name = "margin", threshold = 0.1)), list(name = "rate", quantity = "p_treatment", direction = "greater", threshold = 0.3),
+                modifyList(sup, list(name = "tiny", threshold = 1e-9)))
   r <- engine_test_then_pool(d, list(), est, ex, c(list(sup), other))
   expect_identical(vapply(r$frequentist_decisions, function(x) x$name, ""), "sup")
-  expect_match(paste(r$warnings, collapse = " "), "no decision for margin, rate")
+  expect_match(paste(r$warnings, collapse = " "), "no decision for margin, rate, tiny")
   expect_match(paste(r$warnings, collapse = " "), "Li, Liu & Snavely 2020")
   # both current arms without events: Fisher gives p = 1, no rejection (the Wald test needed a zero-SE rule here)
   z <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 300, x = 90)), xc = 0, nc = 20)
@@ -88,6 +89,7 @@ test_that("the dispatcher carries the Fisher decision; a TEST_THEN_POOL 1.x anal
   expect_equal(old$status, "failed"); expect_match(old$error, "made before TEST_THEN_POOL 2.0")
   expect_match(run_configuration(env(list(alpha_test = 0.05), "1.2", list()), d)$error, "made before TEST_THEN_POOL 2.0")   # chi-square default
   expect_equal(run_configuration(env(list(alpha_test = 0.05, test = "chisq"), "1.2", list()), d)$status, "ok")   # same numbers
+  expect_match(run_configuration(env(list(alpha_test = 0, test = "fisher"), "1.2", list()), d)$error, "made before TEST_THEN_POOL 2.0")   # 2.0 always pools at 0
 })
 
 test_that("test-then-pool warns first, without refusing, when an arm is at 0 or all responders", {

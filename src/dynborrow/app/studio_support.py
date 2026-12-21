@@ -473,12 +473,26 @@ def _npp_a0(n_c: int, x_c: float, xh: tuple, nh: tuple) -> float | None:
         return None
 
 
+@functools.lru_cache(maxsize=256)
+def _ttp_fisher_range(X: int, N: int, n_c: int, alpha: float) -> tuple[int, int] | None:
+    """The current control counts x for which the two-sided Fisher exact test of x / n_c against X / N does not reject
+    at alpha (the engine pools), as (lowest, highest); None when that set has gaps (e.g. 0/8 external against 119 current:
+    44 and 45 reject, 46 pools) or is empty. alpha 0 pools every count, as the engine does. Cached: it runs on each render."""
+    from scipy.stats import fisher_exact
+    if alpha == 0:
+        return 0, n_c
+    pooled = [x for x in range(n_c + 1) if fisher_exact([[X, N - X], [x, n_c - x]]).pvalue > alpha]
+    if not pooled or pooled[-1] - pooled[0] + 1 != len(pooled):
+        return None
+    return pooled[0], pooled[-1]
+
+
 def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float, float] | None:
     """Test-then-pool: (lowest, highest) current control count of events (binary) or mean (continuous) for which the
     equality test does not reject, so all external controls are pooled, and the pooled external rate or mean. Binary:
     two-sided Fisher exact test on the pooled historical counts (the engine's test, TEST_THEN_POOL 2.0); continuous:
     two-sided z-test against the external mean combined by patients (Li, Liu & Snavely 2020)."""
-    from scipy.stats import fisher_exact, norm
+    from scipy.stats import norm
     ep = dataset["endpoint"]["type"]
     arm = _arm(dataset)
     n_c = arm.get("n")
@@ -489,16 +503,8 @@ def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float,
         X, N = sum(xh), sum(nh)
         if not N:
             return None
-        pooled = []
-        for x in range(int(n_c) + 1):
-            pv = fisher_exact([[X, N - X], [x, int(n_c) - x]]).pvalue
-            if pv > alpha:
-                pooled.append(x)
-        # the two-sided Fisher acceptance set can have gaps (e.g. 0/8 external against 119 current: 44 and 45 reject, 46
-        # pools); a range is stated only when it has none
-        if not pooled or max(pooled) - min(pooled) + 1 != len(pooled):
-            return None
-        return min(pooled), max(pooled), X / N
+        rng = _ttp_fisher_range(int(X), int(N), int(n_c), float(alpha))
+        return (rng[0], rng[1], X / N) if rng else None
     if ep == "continuous":
         hs = dataset.get("historical") or []
         if not hs or not arm.get("sd") or any(not h.get("n") or h.get("sd") is None or h.get("mean") is None for h in hs):

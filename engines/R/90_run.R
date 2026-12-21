@@ -92,8 +92,8 @@ run_configuration <- function(envelope, dataset) {
       if (identical(cfg$method_id, "TEST_THEN_POOL") && grepl("^1\\.", envelope$method_version %||% "")) {
         hs <- dataset$historical %||% list()
         changed <- if (is_continuous(dataset)) {
-          length(hs) >= 2 || any(vapply(hs, function(s) !isTRUE(all.equal(as.numeric(s$sd), as.numeric(dataset$current$control$sd))), TRUE))
-        } else is.null(cfg$params$test) || length(rules) > 0
+          length(hs) >= 2 || any(vapply(hs, function(s) !identical(as.numeric(s$sd), as.numeric(dataset$current$control$sd)), TRUE))
+        } else is.null(cfg$params$test) || length(rules) > 0 || identical(as.numeric(cfg$params$alpha_test %||% 0.05), 0)   # 2.0 pools at 0 whatever the p-value
         if (changed)
           stop(sprintf("this TEST_THEN_POOL %s analysis was made before TEST_THEN_POOL 2.0, which tests binary data with Fisher exact tests in both steps (the chi-square and one-sided Wald tests before) and pools continuous controls by patients (Li, Liu & Snavely 2020; by precision before), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit 46af810", envelope$method_version), call. = FALSE)
       }

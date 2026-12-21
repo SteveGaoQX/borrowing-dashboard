@@ -1461,6 +1461,7 @@ def test_test_then_pool_2_studio_reads_the_engine_only():
     gap = json.loads(json.dumps(ds))
     gap["historical"] = [{**ds["historical"][0], "x": 0, "n": 8}]; gap["current"]["control"]["n"] = 119
     assert S.ttp_pooling_range(gap, 0.05) is None                # 44 and 45 reject, 46 pools
+    assert S.ttp_pooling_range(gap, 0)[:2] == (0, 119)           # alpha 0 pools every count, as the engine does
     rule = {"name": "margin", "quantity": "risk_difference", "direction": "greater", "threshold": 0.1}
     res = {"method_id": "TEST_THEN_POOL", "method_version": "2.0", "frequentist_decisions": [],
            "estimates": {"p_control": {"estimate": 0.3, "se": 0.05}, "risk_difference": {"estimate": 0.3, "se": 0.05}}}

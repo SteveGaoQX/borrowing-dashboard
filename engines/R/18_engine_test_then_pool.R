@@ -66,7 +66,7 @@ engine_test_then_pool <- function(dataset, params, estimand, execution, rules = 
     p_treatment = fs(p_t, se_t, wt, "wilson_score_confidence", "current treatment arm only"),
     risk_difference = fs(rd, se_rd, nr, "newcombe_hybrid_score_confidence", "treatment minus (possibly pooled) control; Newcombe 1998 method 10"))
   # step 2: the paper's comparison only (treatment vs control, difference 0), one-sided Fisher exact; other rules get none
-  paper_rule <- function(r) identical(r$quantity, "risk_difference") && isTRUE(all.equal(r$threshold %||% 0, 0)) &&
+  paper_rule <- function(r) identical(r$quantity, "risk_difference") && identical(as.numeric(r$threshold %||% 0), 0) &&
     r$direction %in% c("greater", "less")
   fdec <- lapply(Filter(paper_rule, rules), function(r) {
     ft <- stats::fisher.test(matrix(c(xt, x_use, nt - xt, n_use - x_use), nrow = 2), alternative = r$direction)
