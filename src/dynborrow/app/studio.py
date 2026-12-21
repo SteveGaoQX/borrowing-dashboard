@@ -33,10 +33,12 @@ from .. import EXAMPLES_DIR, RUNS_DIR, ingest, tidy
 from ..agent.adapters import make_adapter
 from ..agent.explain import ExplanationToolbox
 from ..agent.orchestrator import AgentTrace, WorkflowSession
+from ..engine.runner import expand_configurations, sensitivity_changes
 from ..param_guide import parameter_guide, show_value
 from ..register import MethodRegister
 from ..schemas import check_dataset
-from ..screening import ANCHORS, assess_covariates, comparison_plan, prior_ess_unit
+from ..screening import ANCHORS, assess_covariates, comparison_plan, example_values, prior_ess_unit
+from ..survival import t_star_of
 from . import studio_panels as P
 from . import studio_results as SR
 from . import studio_support as S
@@ -59,10 +61,10 @@ if DEFAULT_PROVIDER not in PROVIDERS:
 ENDPOINT_WORDS = {"binary": "binary", "continuous": "continuous outcome", "survival": "time to event"}
 ENDPOINT_TITLES = {"binary": "Binary outcome", "continuous": "Continuous outcome", "survival": "Time to event"}
 # parameters a reader cares about first; the rest of a method's settings go under "More settings"
-MAIN_PARAMS = {"PP_FIXED": ("a0",), "NPP": ("a0_prior",), "RMAP": ("robust_weight", "tau_prior"), "SAM": ("delta",),
+MAIN_PARAMS = {"PP_FIXED": ("a0",), "NPP": ("a0_prior",), "RMAP": ("robust_weight", "tau_prior"), "EB_RMAP": ("gamma", "tau_prior"), "LEAP": ("gamma_upper",), "SAM": ("delta",),
                "COMMENSURATE": ("tau_prior",), "DISCOUNT_PRIOR": ("weibull_scale", "weibull_shape", "alpha_max"),
-               "TEST_THEN_POOL": ("alpha_test",), "PSCL": ("total_borrow", "n_strata"), "PS_SAM": ("delta", "trim"),
-               "SURV_EXNEX": ("ex_probability",)}
+               "TEST_THEN_POOL": ("alpha_test",), "ELASTIC_PRIOR": ("q0",), "PSCL": ("total_borrow", "n_strata"), "PS_PP": ("total_borrow", "n_strata"), "PS_SAM": ("delta", "trim"),
+               "SURV_EXNEX": ("ex_probability",), "PSKM": ("tau", "total_borrow", "test_sides", "n_strata")}
 
 
 class RunSession(WorkflowSession):
@@ -176,7 +178,9 @@ def _external_size(hist: list[dict]) -> str:
 # the tests, the OC simulator and the planning requests; a hidden example can still be opened by id.
 HIDDEN_EXAMPLES = frozenset({"synthetic_concordant_v1", "synthetic_conflict_v1", "synthetic_pscl_balanced_v1",
                              "synthetic_pscl_imbalanced_drift_neg_v1", "synthetic_pscl_imbalanced_drift_v1",
-                             "synthetic_pscl_imbalanced_v1"})
+                             "synthetic_pscl_imbalanced_v1",
+                             # PSKM's test dataset (survival, participant-level); Demo 7 is the survival example
+                             "synthetic_pskm_v1"})
 
 
 def _example_cards() -> list[dict]:
@@ -232,10 +236,14 @@ def delta_details(mid: str, endpoint: str, hint: str, params: dict | None = None
     (studio_support.sam_weight_reading works the numbers out for the dataset). The hint can hold an uploaded endpoint
     name, so it is escaped."""
     binary = endpoint == "binary"
+    surv = endpoint == "survival"
     who = "PS-SAM" if mid == "PS_SAM" else "SAM"
-    what = "rate" if binary else "mean"
-    th = ("the external " + what + " after re-weighting" if mid == "PS_SAM" else "the external " + what)
+    what = "rate" if binary else "hazard" if surv else "mean"
+    th = ("the external " + what if mid != "PS_SAM" else
+          "the mean of the informative prior, (1 + Σw·y) / (2 + n*) from the re-weighted external controls" if binary else
+          "the mean of the informative prior, the re-weighted external mean")
     lik = ("θ<sup>x</sup>(1 − θ)<sup>n − x</sup> for x of the n concurrent controls" if binary
+           else "θ<sup>r</sup> e<sup>−θE</sup> for r events in follow-up time E of the concurrent controls (one constant hazard)" if surv
            else "the normal likelihood of the concurrent control mean")
     q = (params or {}).get("prior_odds")
     q = q if isinstance(q, (int, float)) and not isinstance(q, bool) and q != 1 else None
@@ -253,9 +261,9 @@ def delta_details(mid: str, endpoint: str, hint: str, params: dict | None = None
         f"<p style='margin:6px 0'>L(θ) = {lik}; θ<sub>h</sub> = {th}"
         + ("; θ<sub>h</sub> ± δ kept within 0.01–0.99" if binary else "") + ".</p>"
         "<ul style='margin:4px 0 0;padding-left:18px'>"
-        + band
+        + ("" if surv and not q else band)
         + "<li>A larger δ does not always mean more borrowing: try two or three values.</li></ul>"
-        "<p style='margin:6px 0 0;color:var(--muted)'>Yang et al. (2023), Biometrics 79:2857–2868"
+        "<p style='margin:6px 0 0;color:var(--muted)'>Yang et al. (2023), Biometrics 79:2857–2868" + (", Web Appendix D" if surv else "")
         + ("; Zhao et al. (2025), J Biopharm Stat 35:1067–1082" if mid == "PS_SAM" else "") + ".</p>")
     return ui.tags.details(ui.tags.summary(f"How {who} uses δ", style="cursor:pointer;color:var(--accent-dk)"),
                            ui.HTML(html), style="margin-top:6px;font-size:.78rem;line-height:1.4;color:var(--ink2)")
@@ -511,6 +519,7 @@ def server(input, output, session):
     extra = reactive.Value({})            # method_id -> {setting: value}: every other setting changed on the method's page
     extra_errors = reactive.Value({})     # method_id -> {setting: message}
     drafts = reactive.Value({})           # method_id -> {setting: value}: a prior with numbers still empty, not used yet
+    trials = reactive.Value({})           # method_id -> [{"key", "raw"}]: up to two settings to try at several values
     cutoff = reactive.Value(0.975)
     alpha = reactive.Value(0.025)          # one-sided level of the frequentist methods, set apart from the Bayesian cut-off
     view = reactive.Value("compare")      # 'compare' or a method_id
@@ -660,7 +669,16 @@ def server(input, output, session):
         RUN["readout"] = S.readout(rows, RUN["verdicts"], s.plan, REGISTER)
         RUN["summary"] = S.summary_lines(rows, RUN["verdicts"], s.plan, s.record.results, REGISTER)
         with reactive.isolate():
-            ck = check() or {}
+            ck = dict(check() or {})
+            d = ds()
+        # the outcome check at the confirmed plan's t* (PSKM's tau, or the analyst's), not the dataset's default
+        ts = (s.plan.get("estimand") or {}).get("t_star")
+        if d and d["endpoint"]["type"] == "survival" and ts is not None:
+            try:
+                ck["outcome"] = S.outcome_check(d, t_star=float(ts))
+            except Exception:  # noqa: BLE001 - keep the data page's check
+                pass
+        RUN["check"] = ck
         RUN["checks"] = SR.run_checks(ck.get("cov"), ck.get("outcome"), rows, s.record.results, REGISTER)
         rule = next((r for r in s.plan.get("decision_rules", []) if r.get("probability") is not None), None)
         cut = rule.get("probability") if rule else None
@@ -695,12 +713,13 @@ def server(input, output, session):
         cov = assess_covariates(d, directory)
         q = S.covariate_question(cov)
         plan = comparison_plan(d, REGISTER, directory)
-        avail = list(dict.fromkeys(c["method_id"] for c in plan["configurations"] if c["method_id"] not in ANCHORS))
+        avail = list(dict.fromkeys([c["method_id"] for c in plan["configurations"] if c["method_id"] not in ANCHORS]
+                                   + S.required_methods(d, REGISTER)))   # listed with an empty field; runs once chosen
         vals, vsrc = S.initial_values(plan, d)     # an unset value (None) keeps its field; the method's default applies
         m = q["default"] if q else None
         ds.set(d); ds_dir.set(directory); ds_label.set(label); question.set(q); mode.set(m); dir_src.set(None)
         base_plan.set(plan); available.set(avail); values.set(vals); values_src.set(vsrc); value_errors.set({})
-        extra.set({}); extra_errors.set({}); drafts.set({})
+        extra.set({}); extra_errors.set({}); drafts.set({}); trials.set({})
         ck = {}
         for key, fn in (("cov", lambda: S.covariate_check(d, directory)), ("outcome", lambda: S.outcome_check(d))):
             try:
@@ -708,7 +727,7 @@ def server(input, output, session):
             except Exception as e:  # noqa: BLE001 - the page opens whatever the check finds; the error is shown in its place
                 ck[key], ck[key + "_error"] = None, f"{type(e).__name__}: {e}"
         check.set(ck)
-        listed_now = [a for a in avail if S.keep_for_mode(a, m, REGISTER)]
+        listed_now = [a for a in avail if S.keep_for_mode(a, m, REGISTER, d)]
         selected.set(list(S.starting_set(listed_now, d, m)))
         cutoff.set(next((r["probability"] for r in plan.get("decision_rules", []) if r.get("probability") is not None), 0.975))
         alpha.set(round(1 - cutoff(), 6))
@@ -1131,7 +1150,7 @@ def server(input, output, session):
         return d["endpoint"]["type"] if d else None
 
     def listed() -> list[str]:
-        return [m for m in available() if S.keep_for_mode(m, mode(), REGISTER)]
+        return [m for m in available() if S.keep_for_mode(m, mode(), REGISTER, ds())]
 
     def suggested() -> dict:
         d = ds()
@@ -1161,19 +1180,26 @@ def server(input, output, session):
             return
         mode.set(m)
         with reactive.isolate():
-            selected.set(list(S.starting_set([a for a in available() if S.keep_for_mode(a, m, REGISTER)], ds(), m)))
+            selected.set(list(S.starting_set([a for a in available() if S.keep_for_mode(a, m, REGISTER, ds())], ds(), m)))
 
     def apply_value(mid, param, value) -> str | None:
         if isinstance(value, float) and value.is_integer() and param == "total_borrow":
             value = int(value)
         empty = value is None or (isinstance(value, float) and math.isnan(value))
-        if empty and S.initial_values(base_plan() or {}, ds())[1].get(mid) == "unset":
+        start = S.initial_values(base_plan() or {}, ds())[1].get(mid)
+        if empty and start == "required":
+            # clearing a value without a default leaves it unchosen; the run waits for it
+            errs = dict(value_errors()); errs.pop(mid, None); value_errors.set(errs)
+            vals = dict(values()); vals[mid] = {param: None}; values.set(vals)
+            src = dict(values_src()); src[mid] = "required"; values_src.set(src)
+            return None
+        if empty and start == "unset":
             # clearing a value the plan leaves to the method's default goes back to that default, not to an error
             errs = dict(value_errors()); errs.pop(mid, None); value_errors.set(errs)
             vals = dict(values()); vals[mid] = {param: None}; values.set(vals)
             src = dict(values_src()); src[mid] = "unset"; values_src.set(src)
             return None
-        err = S.check_value(mid, param, value, REGISTER, ds()["endpoint"]["type"])
+        err = S.check_value(mid, param, value, REGISTER, ds()["endpoint"]["type"], dataset=ds())
         errs = dict(value_errors())
         if err:
             errs[mid] = err
@@ -1194,8 +1220,9 @@ def server(input, output, session):
     def next_params(mid: str) -> dict:
         """The settings the next run uses for one method: the plan's, then its main value, then the ones changed on its page."""
         cfg = next((c for c in (base_plan() or {}).get("configurations", []) if c["method_id"] == mid), None)
-        p = dict((cfg or {}).get("params") or {})
-        p.update({k: x for k, x in (values().get(mid) or {}).items() if x is not None})
+        # a method the first plan left out (a value without a default) starts from the planner's example values
+        p = dict((cfg or {}).get("params") or {}) if cfg else (example_values(mid, ds()) if ds() else {})
+        p.update({k: S.required_override(mid, k, x) for k, x in (values().get(mid) or {}).items() if x is not None})
         p.update(extra().get(mid) or {})
         return p
 
@@ -1279,6 +1306,57 @@ def server(input, output, session):
         _setting_error(mid, param, None)
         return None
 
+    def guided(mid: str) -> list[str]:
+        return list(REGISTER.get(mid).param_guide or {})
+
+    def tried(mid: str) -> dict:
+        """The several-settings card of one method, worked out against the settings of the next run."""
+        axes = trials().get(mid) or []
+        if not axes:
+            return {"sets": [], "labels": [], "axes": [], "problems": [], "same": 0}
+        return S.setting_sets(mid, next_params(mid), axes, REGISTER, _ep(), guided(mid))
+
+    def all_sets() -> dict:
+        """method_id -> the other settings to run next to its own, for every ticked method that has some."""
+        return {m: t["sets"] for m in listed() if m in selected() and (trials().get(m)) and (t := tried(m))["sets"]}
+
+    def trial_problems(mid: str) -> list[str]:
+        t = tried(mid)
+        return [a["problem"] for a in t["axes"] if a["problem"]] + t["problems"]
+
+    def _set_trial(mid, i, **change):
+        cur = [dict(a) for a in (trials().get(mid) or [])]
+        while len(cur) <= i:
+            cur.append({"key": "", "raw": ""})
+        cur[i].update(change)
+        cur = [a for a in cur if a.get("key")][:S.MAX_AXES]
+        t = dict(trials()); t[mid] = cur
+        if not cur:
+            t.pop(mid, None)
+        trials.set(t)
+
+    @reactive.effect
+    @reactive.event(input.trial_axis)
+    def _trial_axis():
+        v = input.trial_axis() or {}
+        mid, i = v.get("mid"), v.get("i")
+        if mid in available() and isinstance(i, int) and 0 <= i < S.MAX_AXES:
+            _set_trial(mid, i, key=v.get("key") or "", raw="")
+
+    @reactive.effect
+    @reactive.event(input.trial_values)
+    def _trial_values():
+        v = input.trial_values() or {}
+        mid, i = v.get("mid"), v.get("i")
+        if mid in available() and isinstance(i, int) and 0 <= i < len(trials().get(mid) or []):
+            _set_trial(mid, i, raw=str(v.get("raw") or "")[:200])
+
+    @reactive.effect
+    @reactive.event(input.trial_clear)
+    def _trial_clear():
+        mid = (input.trial_clear() or {}).get("mid")
+        t = dict(trials()); t.pop(mid, None); trials.set(t)
+
     def active_errors(mid) -> dict:
         """The problems of the settings in force for the next run: a setting used only with another choice (SAM's MAP
         settings with the pooled prior) cannot block the run while that choice is not made."""
@@ -1361,7 +1439,8 @@ def server(input, output, session):
         return list(ANCHORS) + [m for m in listed() if m in selected()]
 
     def current_signature() -> str:
-        return S.run_signature([m for m in listed() if m in selected()], S.merged_values(values(), extra()), cutoff(), mode(), alpha())
+        return S.run_signature([m for m in listed() if m in selected()], S.merged_values(values(), extra()), cutoff(), mode(), alpha(),
+                               all_sets())
 
     def plan_with_cutoff() -> dict:
         p = dict(base_plan() or {})
@@ -1388,11 +1467,16 @@ def server(input, output, session):
                     return " (input value)"
                 return " (default)" if r["source"] in ("register default", "engine default") else ""
             sets = S.setting_lines(mid, rows, d, plan, tag_of)
-            adj = S.adjustment_label(mid)
+            for sens in plan.get("sensitivity", []):
+                if sens["base_config_id"] == c["config_id"]:
+                    tries = ["; ".join(f"{S.setting_name(k)} {show_value(v)}" for k, v in ch.items()) for ch in sensitivity_changes(sens)]
+                    sets.append(f"also run with {len(tries)} other setting{'s' if len(tries) > 1 else ''}: " + " | ".join(tries))
+            adj = S.adjustment_label(mid, mode=mode(), dataset=ds())
             items.append(ui.tags.li(
                 ui.span(class_="dot", style=f"background:{_color(mid)}"),
                 ui.div(ui.div(ui.tags.b(S.method_name(mid, REGISTER)),
-                              ui.span(f"  {adj}", class_="src") if adj != "unadjusted" else None),
+                              ui.span(f"  {adj}", class_="src") if adj != "unadjusted" else None,
+                              ui.span("  benchmark", class_="src") if mid in ANCHORS else None),
                        ui.div("; ".join(sets), class_="src", style="margin-top:2px") if sets else None, style="min-width:0"),
                 ui.span(S.typical_runtime(mid, REGISTER, _ep())["label"], class_="set")))
         return items
@@ -1408,29 +1492,52 @@ def server(input, output, session):
         if bad:
             ui.notification_show("Fix the value of " + ", ".join(S.method_name(m) for m in bad) + " first.", type="warning", duration=6)
             return
+        unchosen = [m for m in chosen if values_src().get(m) == "required"]
+        if unchosen:
+            ui.notification_show("Choose " + "; ".join(f"{S.field_label(m, next(iter(values()[m])), d['endpoint']['type']).lower()} for "
+                                                         f"{S.method_name(m)}" for m in unchosen)
+                                 + " first: it has no default.", type="warning", duration=8)
+            return
         bad = [m for m in chosen if active_errors(m)]
         if bad:
             ui.notification_show("Fix the settings of " + ", ".join(S.method_name(m) for m in bad) + " first (on the method's page).",
                                  type="warning", duration=8)
             return
+        bad = [m for m in chosen if trial_problems(m)]
+        if bad:
+            ui.notification_show("Fix the values to try for " + ", ".join(S.method_name(m) for m in bad)
+                                 + " first (Try several settings, on the method's page), or clear them.", type="warning", duration=8)
+            return
+        sets = all_sets()
+        n_sets = sum(len(v) for v in sets.values())
+        if n_sets > S.MAX_SETS_PER_RUN:
+            ui.notification_show(f"{n_sets} analyses with other settings; at most {S.MAX_SETS_PER_RUN} in one run. "
+                                 "Try fewer values, or fewer methods at once.", type="warning", duration=8)
+            return
         try:   # draft the exact plan that will run, so the analyst approves what executes
             s = RunSession(d, REGISTER, dataset_dir=ds_dir(), out_root=STUDIO_RUNS, workers=4)
             if SHARED_MODE:
                 shared_work.append(s)
-            s.compare_all(S.run_options(available(), chosen, S.merged_values(values(), extra()), cutoff()))
+            s.compare_all(S.run_options(available(), chosen, S.merged_values(values(), extra()), cutoff(), mode(), REGISTER, ds(), sets=sets))
             if s.error or s.state.get("status") != "needs_review":
                 raise RuntimeError(s.error or f"the plan could not be prepared (status {s.state.get('status')})")
         except Exception as e:
             ui.notification_show(f"Plan not prepared: {e}", type="error", duration=12)
             return
         plan = s.plan
+        dropped = [q for q in plan.get("review_questions", []) if " left out: " in q and q.split(":")[0] in sets]
+        if dropped:      # a set the plan's own checks refused (rare: the page checks each set against the register first)
+            ui.notification_show("Not run: " + " ".join(dropped), type="warning", duration=12)
         PENDING.clear(); PENDING.update(session=s, sig=current_signature(), chosen=chosen, alpha=alpha(), values=dict(values()),
-                                        values_src=dict(values_src()), extra={m: dict(v) for m, v in extra().items()})
+                                        values_src=dict(values_src()), extra={m: dict(v) for m, v in extra().items()},
+                                        axes={m: [{"label": a["label"], "param": a["param"], "path": a["path"]} for a in tried(m)["axes"]]
+                                              for m in sets})
         ep = d["endpoint"]
         eq = next((r["quantity"] for r in plan.get("decision_rules", [])), None)
         prob = next((r["probability"] for r in plan.get("decision_rules", []) if r.get("probability") is not None), cutoff())
         dref = plan.get("dataset_ref") or {}
-        secs = S.batch_seconds([c["method_id"] for c in plan["configurations"]], REGISTER, endpoint=_ep())
+        every = expand_configurations(plan)
+        secs = S.batch_seconds([c["method_id"] for c in every], REGISTER, endpoint=_ep())
         remote = any(S.typical_runtime(c["method_id"], REGISTER, _ep())["remote"] for c in plan["configurations"])
         facts = [("Data", f"{data_name(ds_label(), d.get('title'))} (fingerprint {str(dref.get('data_hash', ''))[7:19]})"),
                  ("Outcome", f"{ep.get('name', '')}: {ENDPOINT_WORDS.get(ep['type'], ep['type'])}, "
@@ -1438,13 +1545,17 @@ def server(input, output, session):
                              + {"assistant": " (worked out by the assistant; turn it round on the data card if it is wrong)",
                                 "rule": " (set by rule: the event is adverse; turn it round on the data card if it is wrong)",
                                 "analyst": " (chosen by you)"}.get((dir_src() or {}).get("by"), "")),
-                 ("Effect", QUANTITY_LABELS.get(eq, eq or "")),
+                 ("Effect", QUANTITY_LABELS.get(eq, eq or "")
+                  + (f"; t* = {S.time_text(t_star_of(d, plan.get('estimand')))} {ep.get('time_unit') or 'time units'}, the same for every method"
+                     + (" (PSKM's tau)" if any(c["method_id"] == "PSKM" for c in plan["configurations"]) else "")
+                     if ep["type"] == "survival" else "")),
                  ("Covariates", _covariates_row(plan)),
                  ("Decision", f"{S.plan_hypothesis(plan)['null']} Reject H₀ if P({S.plan_hypothesis(plan)['event']} | data) > {prob:g} "
                               f"(Bayesian) or one-sided p < {alpha():g} (frequentist).")]
         ui.modal_show(ui.modal(
             ui.tags.table(*[ui.tags.tr(ui.tags.td(k, class_="k"), ui.tags.td(v)) for k, v in facts], class_="spec"),
-            ui.div(f"{len(plan['configurations'])} analyses", class_="kick", style="margin-top:14px"),
+            ui.div(f"{len(every)} analyses" + (f" ({len(every) - len(plan['configurations'])} of them with other settings)"
+                                               if len(every) > len(plan["configurations"]) else ""), class_="kick", style="margin-top:14px"),
             ui.tags.ul(*spec_rows(plan), class_="confirm-list"),
             ui.p(f"Total estimated time: about {secs} seconds" + ("; those marked 'cluster' run on Rockfish and may wait in its queue." if remote else "."),
                  style="font-size:.8rem;color:var(--muted)"),
@@ -1466,7 +1577,7 @@ def server(input, output, session):
         try:
             RUN.clear()
             RUN.update(session=s, sig=PENDING.get("sig"), started=time.time(), finished=None, error=None, chosen=PENDING.get("chosen"),
-                       alpha=PENDING.get("alpha"), values=PENDING.get("values"), values_src=PENDING.get("values_src"), extra=PENDING.get("extra") or {},
+                       alpha=PENDING.get("alpha"), values=PENDING.get("values"), values_src=PENDING.get("values_src"), extra=PENDING.get("extra") or {}, axes=PENDING.get("axes") or {},
                        rule=SR.rule_record(s.plan, PENDING.get("alpha"), name))
             EXP.clear(); EXP["session"] = None
             RUN["approval_file"] = str(SR.save_approval(STUDIO_RUNS, RUN["rule"]))
@@ -1583,7 +1694,7 @@ def server(input, output, session):
         from .studio_report import method_appendix
         rec = RUN["record"]
         d = ds()
-        return method_appendix(dataset=d, label=ds_label(), check=check(), plan=RUN["plan"], rule=RUN.get("rule"),
+        return method_appendix(dataset=d, label=ds_label(), check=RUN.get("check") or check(), plan=RUN["plan"], rule=RUN.get("rule"),
                                test=RUN.get("test"), effect=P.effect_rows(RUN["rows"], d, REGISTER),
                                control=P.control_rows(RUN["rows"], rec.results, d, RUN["plan"], REGISTER),
                                checks=(RUN.get("checks") or {}).get("checks", []), rows=RUN["rows"],
@@ -1613,10 +1724,11 @@ def server(input, output, session):
         q = question()
         if not q:
             return "none recorded in the data"
-        adj = [S.short_name(c["method_id"], REGISTER) for c in plan["configurations"]
-               if S.covariate_chip(c["method_id"]) and c["method_id"] not in S.ANCHORS]
-        adj = list(dict.fromkeys(adj))
-        return f"{', '.join(q['covariates'])}; " + (f"adjusted for by {', '.join(adj)}" if adj else "no chosen method adjusts for them")
+        mids = [c["method_id"] for c in plan["configurations"]]
+        adj = list(dict.fromkeys(S.short_name(m, REGISTER) for m in mids if S.covariate_chip(m, mode(), ds())))
+        ps = S.ps_fit_words(mids) if mode() != "ignore" else None
+        return (f"{', '.join(q['covariates'])}; " + (f"adjusted for by {', '.join(adj)}" if adj else "no chosen method adjusts for them")
+                + (f"; propensity score on these covariates (main effects), fitted by {ps}" if ps else ""))
 
     def rule_context() -> dict:
         """The shown run's test results, for the assistant and the explanation: no primary analysis, every method tested
@@ -1645,16 +1757,17 @@ def server(input, output, session):
             v = next(iter((values().get(mid) or {}).values()), None)
             g = S.plan_guide(mid, ds(), v, next_params(mid)) if mid not in ANCHORS else {}
             out.append({"method_id": mid, "name": S.method_name(mid, REGISTER), "how": S.method_how(mid),
-                        "adjustment": S.adjustment_label(mid), "benchmark": mid in ANCHORS,
+                        "adjustment": S.adjustment_label(mid, mode=mode(), dataset=ds()), "benchmark": mid in ANCHORS,
                         "selected": mid in ANCHORS or mid in selected(), "suggested_because": sug.get(mid),
                         "analyst_sets": g.get("set"), "good_to_know": g.get("note"),
-                        "caution": S.caution(mid, ds()), "typical_time": S.typical_runtime(mid, REGISTER, _ep())["label"]})
+                        "caution": S.caution(mid, ds()), "typical_time": S.typical_runtime(mid, REGISTER, _ep())["label"],
+                        "other_settings_to_try_next_run": (all_sets().get(mid) or None) if mid not in ANCHORS else None})
         return out
 
     def guide_for_assistant() -> list[dict]:
         plan = RUN.get("plan") if RUN.get("plan") else base_plan()
         try:
-            g = parameter_guide(plan, ds(), REGISTER)
+            g = guide_with_required(plan, ds())
         except Exception:
             return []
         keep = set(selected()) | set(ANCHORS) | {view()}
@@ -1673,7 +1786,7 @@ def server(input, output, session):
                     walk(y)
             elif isinstance(x, (int, float)) and not isinstance(x, bool):
                 nums.add(float(x))
-        walk(values()); walk(extra())
+        walk(values()); walk(extra()); walk(all_sets()); walk((RUN.get("plan") or {}).get("sensitivity", []))
         plan = RUN.get("plan") or base_plan() or {}
         for c in plan.get("configurations", []):
             for x in (c.get("params") or {}).values():
@@ -1692,7 +1805,8 @@ def server(input, output, session):
         facts = box.get_results() if box is not None else None
         ctx = S.assistant_context(dataset=ds(), question=question(), mode=mode(), methods=method_rows_for_assistant(),
                                   values={m: {"param": next(iter(v)), "value": next(iter(v.values())),
-                                              "set_by": {"yours": "the analyst", "unset": S.value_source_note("unset", m, _ep())}.get(
+                                              "set_by": {"yours": "the analyst", "unset": S.value_source_note("unset", m, _ep()),
+                                                         "required": "no default: not chosen yet, the method does not run until the analyst chooses"}.get(
                                                   values_src().get(m), "prefilled example, not chosen by the analyst"),
                                               "meaning": S.value_hint(m, next(iter(v)), ds())} for m, v in values().items() if v and m in listed()},
                                   decision_rule=S.rule_text(plan_with_cutoff(), ds()), guide=guide_for_assistant(), facts=facts,
@@ -1703,7 +1817,8 @@ def server(input, output, session):
         if changed:
             ctx["other_settings_set_by_analyst"] = changed
         prov, mdl = provider(), model_name()
-        avail, vals, allowed = list(ANCHORS) + listed(), {m: {"param": next(iter(v))} for m, v in values().items() if v}, allowed_numbers()
+        avail, allowed = list(ANCHORS) + listed(), allowed_numbers()
+        vals = {m: {"param": next(iter(v)), "required": (m, _ep()) in S.REQUIRED_VALUES} for m, v in values().items() if v}
 
         def work():
             t0 = time.time()
@@ -1780,7 +1895,8 @@ def server(input, output, session):
             else:
                 if act["method_id"] not in selected():
                     selected.set(list(selected()) + [act["method_id"]])
-                msg = f"Set {act['param']} = {act['value']:g} for {S.method_name(act['method_id'], REGISTER)}. Press Run to use it."
+                shown = act["value"] if isinstance(act["value"], str) else S.time_text(act["value"])
+                msg = f"Set {act['param']} = {shown} for {S.method_name(act['method_id'], REGISTER)}. Press Run to use it."
         else:
             view.set("compare"); nav_push("workspace", "compare"); msg = "Showing the comparison."
         note(msg)
@@ -1873,6 +1989,8 @@ def server(input, output, session):
                 return ui.span("failed", class_="mres fail")
             warn = ui.span("⚠", class_="mres warnmark", title="a check failed: see 'To check' under the results") if mid in caution_of else None
             if v["value"] is None:
+                if (v.get("how") or "").startswith("no conclusion"):   # the engine marks the quantity not estimable
+                    return ui.TagList(ui.span("no conclusion", class_="mres not", title=v["how"]), warn)
                 return warn
             row = next((x for x in (RUN.get("test") or {}).get("rows", []) if x["method_id"] == mid), None)
             txt = row["text"] if row else (f"p {v['value']:.3f}" if v["kind"] == "p_value" else f"P {1 - v['value']:.3f}")
@@ -1885,8 +2003,8 @@ def server(input, output, session):
             chips = [ui.span(rt["label"], class_="chip warm" if rt["remote"] else "chip")]
             if mid in sug and not locked:
                 chips.insert(0, ui.span("suggested", class_="chip blue"))
-            if S.covariate_chip(mid):
-                chips.append(ui.span(S.covariate_chip(mid), class_="chip", title=S.adjustment_label(mid)))
+            if S.covariate_chip(mid, mode(), ds()):
+                chips.append(ui.span(S.covariate_chip(mid, mode(), ds()), class_="chip", title=S.adjustment_label(mid, mode=mode(), dataset=ds())))
             if S.inference_word(mid):
                 chips.append(ui.span(S.inference_word(mid).lower(), class_="chip"))
             why = sug.get(mid) if mid in sug else None
@@ -1906,9 +2024,10 @@ def server(input, output, session):
                 live = S.value_meaning(mid, param, value, d, next_params(mid))
                 extra = ui.div(
                     ui.div(ui.tags.label(S.field_label(mid, param, d["endpoint"]["type"])), style="margin-bottom:4px"),
-                    ui.div(ui.tags.input(type="number", value=f"{value:g}" if isinstance(value, (int, float)) else "",
+                    ui.div(ui.tags.input(type="number", value=S.time_text(value) if isinstance(value, (int, float)) else "",
                                          step="any", title=S.value_hint(mid, param, d),
                                          onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: this.valueAsNumber}})"),
+                           historical_mean_button(mid, param, d),
                            ui.span(S.value_source_note(src.get(mid), mid, d["endpoint"]["type"]), class_="hint", style="margin:0"),
                            class_="mval-row"),
                     ui.div(live, class_="live", style="margin-top:4px;line-height:1.35") if live else None,
@@ -1918,9 +2037,10 @@ def server(input, output, session):
             link = None
             if on and not locked:
                 n = n_changed.get(mid, 0)
-                link = ui.div(ui.tags.a("All settings" + (f" · {n} changed" if n else "") + " ›", href="#", class_="mlink",
-                                        onclick=f"event.preventDefault();{js_view('open_method', mid)}"),
-                              ui.span(" · a setting needs fixing", class_="err") if mid in bad_settings else None,
+                k = len(all_sets().get(mid) or [])
+                link = ui.div(ui.tags.a("All settings" + (f" · {n} changed" if n else "") + (f" · {k} more to try" if k else "") + " ›",
+                                        href="#", class_="mlink", onclick=f"event.preventDefault();{js_view('open_method', mid)}"),
+                              ui.span(" · a setting needs fixing", class_="err") if mid in bad_settings or trial_problems(mid) else None,
                               class_="mset")
             return ui.TagList(head, extra, link)
 
@@ -1928,7 +2048,7 @@ def server(input, output, session):
         items = listed()
         sug_ids = [m for m in items if m in sug]
         other = [m for m in items if m not in sug]
-        hidden = [r for r in REGISTER.compatibility(d) if not r["compatible"] and r["method_id"] not in ANCHORS]
+        hidden = [r for r in REGISTER.compatibility(d, dataset_dir=ds_dir()) if not r["compatible"] and r["method_id"] not in ANCHORS]
         not_listed = [m for m in available() if m not in items]
         groups = {"Validation pending": [], "Not implemented": [], "Not for these data": []}
         for r in hidden:
@@ -2083,14 +2203,14 @@ def server(input, output, session):
         cov_card = None
         if q:
             names = ", ".join(q["covariates"][:6]) + ("…" if len(q["covariates"]) > 6 else "")
-            adj = [m for m in available() if S.adjustment_label(m) != "unadjusted"]
+            adj = [m for m in available() if S.adjustment_label(m, mode=mode(), dataset=ds()) != "unadjusted"]
             cov_card = ui.div(
                 ui.div(f"Covariates ({names})", class_="kick"),
                 ui.div("Which analyses do you want?", class_="t"),
                 ui.div(*[ui.tags.button(lbl, class_="on" if mode() == k else None, onclick=js("cov_mode", k)) for k, lbl in q["choices"].items()],
                        class_="seg"),
                 ui.div(q["why"], class_="m"),
-                ui.div("Adjusted here: " + ", ".join(f"{S.METHOD_INFO.get(m, {}).get('short', m)} ({S.adjustment_label(m)})" for m in adj)
+                ui.div("Adjusted here: " + ", ".join(f"{S.METHOD_INFO.get(m, {}).get('short', m)} ({S.adjustment_label(m, mode=mode(), dataset=ds())})" for m in adj)
                        + (". SAM and PS-SAM are related analyses, but PS-SAM builds its prior from trimmed, re-weighted external controls, so their external information differs." if {"SAM", "PS_SAM"} <= set(available()) else "."),
                        class_="m") if adj else None,
                 class_="scard")
@@ -2260,8 +2380,8 @@ def server(input, output, session):
         chosen = [m for m in listed() if m in selected()]
         vals = values()
         q = question()
-        plain = [m for m in chosen if not S.covariate_chip(m)]
-        adjusted = [m for m in chosen if S.covariate_chip(m)]
+        plain = [m for m in chosen if not S.covariate_chip(m, mode(), ds())]
+        adjusted = [m for m in chosen if S.covariate_chip(m, mode(), ds())]
         muted = "color:var(--muted);font-size:.84rem"
 
         def item(m):
@@ -2307,12 +2427,22 @@ def server(input, output, session):
         ex = s.exec_state or {}
         latest = ex.get("latest") or {}
         items = []
-        for c in (s.plan or {}).get("configurations", []):
+        plan = s.plan or {}
+        shown = []
+        for c in plan.get("configurations", []):       # each method, then its analyses at other settings
+            shown.append((c, None))
+            extra = [x for x in expand_configurations({"configurations": [c], "sensitivity":
+                     [e for e in plan.get("sensitivity", []) if e["base_config_id"] == c["config_id"]]})[1:]]
+            changes = [ch for e in plan.get("sensitivity", []) if e["base_config_id"] == c["config_id"] for ch in sensitivity_changes(e)]
+            shown += list(zip(extra, changes))
+        for c, change in shown:
             st = latest.get(c["config_id"])
             mark = (ui.span(class_="spin") if st in ("SUBMITTING", "RUNNING") else
                     ui.span("✓", class_="okmark") if st == "DONE" else ui.span("✗", class_="failmark") if st == "FAILED" else ui.span("•", class_="waitmark"))
             words = {"SUBMITTING": "sent to the cluster", "RUNNING": "running", "DONE": "done", "FAILED": "failed"}.get(st, "waiting")
-            items.append(ui.tags.li(mark, ui.span(S.method_name(c["method_id"], REGISTER)),
+            name = S.method_name(c["method_id"], REGISTER) + ("" if change is None else
+                   " · " + ", ".join(f"{S.setting_name(k)} {show_value(v)}" for k, v in change.items()))
+            items.append(ui.tags.li(mark, ui.span(name),
                                     ui.span(words + " · typically " + S.typical_runtime(c["method_id"], REGISTER, _ep())["label"], class_="st")))
         el = time.time() - (RUN.get("started") or time.time())
         return ui.div(ui.div(ui.tags.h3("Running"), ui.span(f"{el:.0f} s so far · approved by {analyst()} · you can keep reading other pages", class_="sub"),
@@ -2515,6 +2645,9 @@ def server(input, output, session):
                  ("Engine", engine),
                  ("Prior", S.external_words(b.get("prior_description")) or "—"),
                  ("Weight", S.external_words(". ".join(x.rstrip(".") for x in (S.weight_words(b.get("weight")), (b.get("weight") or {}).get("note")) if x)) or "—")]
+        tests = S.survival_tests_line(result)
+        if tests:
+            facts.append(("Tests", tests))
         notes = (RUN.get("checks") or {}).get("row_notes", {}).get(c["config_id"], [])
         return ui.div(
             ui.tags.table(*[ui.tags.tr(ui.tags.td(k, class_="k"), ui.tags.td(v)) for k, v in facts], class_="spec"),
@@ -2597,7 +2730,7 @@ def server(input, output, session):
             verdict_chip = ui.span("decision rule met" if v["meets"] else "decision rule not met", class_="chip ok" if v["meets"] else "chip")
         cs = S.cautions(result, row)
         head = ui.div(ui.div(ui.div(ui.tags.h1(S.method_name(mid, REGISTER)), verdict_chip,
-                                    ui.span(S.adjustment_label(mid) if mid not in ANCHORS else "benchmark", class_="chip"),
+                                    ui.span(S.adjustment_label(mid, row.get("uses_covariates") if row and row.get("status") == "ok" else None, mode(), ds()) if mid not in ANCHORS else "benchmark", class_="chip"),
                                     style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"),
                              ui.div(S.method_how(mid), class_="how"),
                              ui.div(S.caution(mid, d), class_="mwarn", style="margin-top:4px") if S.caution(mid, d) else None),
@@ -2654,6 +2787,9 @@ def server(input, output, session):
             parts.append(ui.tags.details(ui.tags.summary(f"Engine notes ({len(notes)})"), ui.tags.ul(*[ui.tags.li(n) for n in notes]),
                                          class_="card2 data-details"))
         parts.append(settings_card(mid))
+        tc = trial_card(mid)
+        if tc is not None:
+            parts.append(tc)
         if result:
             diag = ps_card(result)
             if diag is not None:
@@ -2681,10 +2817,10 @@ def server(input, output, session):
         choice = values().get(mid) or {}
         if param in choice:                       # the method's main value: also in the method list
             cur = choice[param]                   # None: not set, the method's default applies
-            shown = f"{cur:g}" if isinstance(cur, (int, float)) and not isinstance(cur, bool) else ""
+            shown = S.time_text(cur) if isinstance(cur, (int, float)) and not isinstance(cur, bool) else ""   # in full: re-saving never rounds it
             return ui.div(ui.div(ui.tags.input(type="number", step="any", value=shown,
                                                onchange=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: this.valueAsNumber}})"),
-                                 class_="inline-edit"),
+                                 historical_mean_button(mid, param, d), class_="inline-edit"),
                           ui.div(S.value_meaning(mid, param, cur, d, next_params(mid)) or "", class_="src"),
                           ui.div(S.value_source_note(values_src().get(mid), mid, ep), class_="src"),
                           ui.div(value_errors()[mid], class_="err") if mid in value_errors() else None)
@@ -2733,11 +2869,27 @@ def server(input, output, session):
                       ui.div(f"per-study values {show_value(lst)}; a number here applies to every one", class_="src") if lst else None,
                       status, ui.div(err, class_="err") if err else None)
 
+    def guide_with_required(plan: dict, d: dict) -> list[dict]:
+        """parameter_guide plus an entry for each method waiting for a value without a default (not in the plan yet)."""
+        g = parameter_guide(plan, d, REGISTER)
+        have = {e["method_id"] for e in g}
+        need = [{"field": f"{m} {S.REQUIRED_VALUES[(m, d['endpoint']['type'])][0]}", "question": ""}
+                for m in S.required_methods(d, REGISTER) if m not in have]
+        return g + (parameter_guide({"configurations": [], "missing_specifications": need}, d, REGISTER) if need else [])
+
+    def historical_mean_button(mid: str, param: str, d: dict):
+        """For a value without a default that may be the pooled historical mean (robust MAP's centre, continuous)."""
+        if d["endpoint"]["type"] != "continuous" or mid not in ("RMAP", "EB_RMAP"):
+            return None
+        return ui.tags.button("Use the mean of all historical patients", class_="btn2", type="button",
+                              title="Patient-weighted: sum of n x mean over the historical studies, divided by their total n",
+                              onclick=f"studioSend('set_value', {{mid: {json.dumps(mid)}, param: {json.dumps(param)}, value: {json.dumps(S.HISTORICAL_MEAN)}}})")
+
     def settings_card(mid: str):
         d = ds()
         ran = bool(RUN.get("plan")) and any(c["method_id"] == mid for c in RUN["plan"]["configurations"])
         try:
-            entry = next((e for e in parameter_guide(next_plan(), d, REGISTER) if e["method_id"] == mid), None)
+            entry = next((e for e in guide_with_required(next_plan(), d) if e["method_id"] == mid), None)
         except Exception:
             entry = None
         try:
@@ -2807,6 +2959,175 @@ def server(input, output, session):
         return ui.div(ui.div(ui.tags.h3("Settings"), ui.span(sub, class_="sub"), class_="card2-h"),
                       ui.div(*body, class_="card2-b"), class_="card2")
 
+    def _dig(value, path):
+        for k in path:
+            value = value.get(k) if isinstance(value, dict) else (value[k] if isinstance(value, list) and len(value) > k else None)
+        return value
+
+    def trial_results(mid: str):
+        """The last run's analyses of this method at the settings tried, next to its own: one table row each, and for two
+        settings a grid of the evidence (rows: the first setting, columns: the second)."""
+        rows = RUN.get("rows") or []
+        family = [r for r in rows if r["method_id"] == mid]
+        if not any(r.get("base_config_id") for r in family):
+            return None
+        axes = (RUN.get("axes") or {}).get(mid) or []
+        verdict = {x["config_id"]: x for x in RUN.get("verdicts") or []}
+        cont = family[0]["control_quantity"] in ("mean_control", "rmst_control")
+        cut = (RUN.get("readout") or {}).get("cut")
+
+        def val(r, a):
+            return _dig((r.get("grid_settings") or {}).get(a["param"]), a["path"])
+
+        def evidence(r):
+            v = verdict.get(r["config_id"]) or {}
+            if r["status"] != "ok":
+                return ui.span("failed", class_="chip bad"), None
+            if v.get("kind") == "probability":
+                txt = f"P = {v['value']:.3f}"
+            elif v.get("kind") == "p_value":
+                txt = f"p = {v['value']:.3f}"
+            else:
+                return ui.span("—"), None
+            return ui.span(txt), v.get("meets")
+
+        notes = (RUN.get("checks") or {}).get("row_notes") or {}
+        res = {x["config_id"]: x for x in (RUN["record"].results if RUN.get("record") else [])}
+
+        def checks_of(r):
+            out = list(notes.get(r["config_id"], []))
+            out += [c for c in S.cautions(res.get(r["config_id"]), r) if c not in out]
+            return out
+
+        body = []
+        for r in family:
+            ev, meets = evidence(r)
+            warn = checks_of(r)
+            ept, eci = _est(r.get("effect"), cont, signed=True)
+            cpt, _ = _est(r.get("control"), cont)
+            ess = r.get("prior_ess_elir")
+            own = not r.get("base_config_id")
+            body.append(ui.tags.tr(
+                *[ui.tags.td(S.show_axis_value(val(r, a)), class_="num") for a in axes],
+                ui.tags.td(ept, ui.div(eci, class_="src"), class_="num"),
+                ui.tags.td(cpt, class_="num"),
+                ui.tags.td(ev, class_="num"),
+                ui.tags.td(ui.span("met", class_="chip ok") if meets else (ui.span("not met", class_="chip") if meets is False else "—")),
+                ui.tags.td(f"{ess:.0f}" if isinstance(ess, (int, float)) else "—", class_="num"),
+                ui.tags.td(ui.span(f"⚠ {len(warn)} to check", class_="chip warn", title=" ".join(warn)) if warn else "", ui.tags.ul(*[ui.tags.li(w) for w in warn], class_="src twarn") if warn else None),
+                ui.tags.td("the method's own settings" if own else "", class_="src"),
+                class_="anchor" if own else None))
+        head = ui.tags.thead(ui.tags.tr(*[ui.tags.th(a["label"]) for a in axes], ui.tags.th("Treatment effect"), ui.tags.th("Control arm"),
+                                        ui.tags.th("Evidence"), ui.tags.th("Decision rule"), ui.tags.th(f"Prior ESS ({prior_ess_unit(rows)})"),
+                                        ui.tags.th("Check"), ui.tags.th("")))
+        out = [ui.div(ui.tags.table(head, ui.tags.tbody(*body), class_="t2"), class_="tscroll")]
+        def norm(v):          # 1 and 1.0 are the same value (a default may be an integer, a typed value a float)
+            return ("n", float(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) else ("o", json.dumps(v, sort_keys=True, default=str))
+
+        kinds = {(verdict.get(r["config_id"]) or {}).get("kind") for r in family} - {None}
+        sides = {(verdict.get(r["config_id"]) or {}).get("sides") for r in family} - {None}
+        if kinds == {"p_value"}:
+            level = S.frequentist_level(RUN.get("alpha"), cut)
+            # PSKM's two-sided test is judged at twice the one-sided level, in the direction of benefit
+            rule_words = ("" if not isinstance(level, (int, float)) else
+                          f" (two-sided p below {2 * level:.3g}, in the direction of benefit)" if sides == {"two-sided"} else
+                          f" (one-sided p below {level:.3g}; two-sided p below {2 * level:.3g})" if "two-sided" in sides else
+                          f" (one-sided p below {level:.3g})")
+        elif kinds == {"probability"} and isinstance(cut, (int, float)):
+            rule_words = f" (posterior probability above {cut:g})"
+        else:
+            rule_words = ""
+        if len(axes) == 2:
+            xs = list({norm(val(r, axes[0])): val(r, axes[0]) for r in reversed(family)}.values())[::-1]
+            ys = list({norm(val(r, axes[1])): val(r, axes[1]) for r in reversed(family)}.values())[::-1]
+            if len(xs) > 1 and len(ys) > 1:
+                def key(v):
+                    return (0, v) if isinstance(v, (int, float)) and not isinstance(v, bool) else (1, str(v))
+                xs.sort(key=key); ys.sort(key=key)
+                at = {}
+                for r in family:
+                    at.setdefault((norm(val(r, axes[0])), norm(val(r, axes[1]))), r)
+                grid_rows = []
+                for x in xs:
+                    cells = []
+                    for y in ys:
+                        r = at.get((norm(x), norm(y)))
+                        if r is None:
+                            cells.append(ui.tags.td("—", class_="num")); continue
+                        ev, meets = evidence(r)
+                        cells.append(ui.tags.td(ev, class_="num " + ("gmet" if meets else "gno" if meets is False else ""),
+                                                title="the method's own settings" if not r.get("base_config_id") else None))
+                    grid_rows.append(ui.tags.tr(ui.tags.th(S.show_axis_value(x)), *cells))
+                out.append(ui.div(
+                    ui.div(f"Evidence by {axes[0]['label']} (rows) and {axes[1]['label']} (columns); green meets the decision rule"
+                           + rule_words + ".", class_="note"),
+                    ui.div(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th(""), *[ui.tags.th(S.show_axis_value(y)) for y in ys])),
+                                         ui.tags.tbody(*grid_rows), class_="t2 tgrid"), class_="tscroll"), style="margin-top:12px"))
+        return ui.TagList(*out)
+
+    def trial_card(mid: str):
+        """Try several settings: up to two of the method's settings, a few values each; every combination runs next to
+        the method's own settings in the next run, and the last run's analyses at the settings tried are listed here."""
+        if mid in ANCHORS:
+            return None
+        ep = _ep()
+        opts = S.axis_options(mid, next_params(mid), REGISTER, ep, guided(mid))
+        done = trial_results(mid)
+        if not opts and done is None:
+            return None
+        axes = trials().get(mid) or []
+        t = tried(mid)
+        by_key = {a["key"]: a for a in t["axes"]}
+        body = []
+        if done is not None:
+            body += [ui.div("In the last run", class_="kick"), done]
+        if opts:
+            if done is not None:
+                body.append(ui.div("Next run", class_="kick", style="margin-top:16px"))
+            body.append(ui.p(f"Choose one or two settings and a few values of each (up to {S.MAX_AXIS_VALUES}, separated by commas). Every "
+                             f"combination runs in the next run next to the settings above, at most {S.MAX_SETS} more analyses.",
+                             class_="note", style="margin-top:0"))
+            for i in range(min(len(axes) + 1, S.MAX_AXES)):
+                a = axes[i] if i < len(axes) else {"key": "", "raw": ""}
+                o = next((x for x in opts if x["key"] == a["key"]), None)
+                sel = ui.tags.select(
+                    ui.tags.option("choose a setting" if i == 0 else "a second setting (optional)", value=""),
+                    *[ui.tags.option(x["label"], value=x["key"], selected="selected" if x["key"] == a["key"] else None) for x in opts],
+                    onchange=f"studioSend('trial_axis', {{mid: {json.dumps(mid)}, i: {i}, key: this.value, t: Date.now()}})")
+                inp = None
+                if o is not None:
+                    f = o["field"]
+                    if f["kind"] == "choice":
+                        hint = "e.g. " + ", ".join(map(str, f["options"]))
+                    elif f["kind"] == "yesno":
+                        hint = "yes, no"
+                    else:
+                        lo, hi = f.get("min"), f.get("max")
+                        cur = f.get("value")
+                        hint = ("now " + S.show_axis_value(cur) + "; " if isinstance(cur, (int, float)) and not isinstance(cur, bool) else "") + \
+                               ("values " + (f"{'>' if f.get('min_open') else '≥'} {lo:g}" if lo is not None else "")
+                                + (" and " if lo is not None and hi is not None else "")
+                                + (f"{'<' if f.get('max_open') else '≤'} {hi:g}" if hi is not None else "") if lo is not None or hi is not None else "e.g. 0.5, 1, 2")
+                    inp = ui.tags.input(type="text", value=a.get("raw", ""), placeholder=hint, class_="tvals", **{"aria-label": f"values of {o['label']}"},
+                                        onchange=f"studioSend('trial_values', {{mid: {json.dumps(mid)}, i: {i}, raw: this.value, t: Date.now()}})")
+                prob = (by_key.get(a["key"]) or {}).get("problem") if a.get("raw") else None
+                body.append(ui.div(ui.div(sel, inp, class_="inline-edit trow"), ui.div(prob, class_="err") if prob else None))
+            if t["problems"]:
+                body.append(ui.tags.ul(*[ui.tags.li(p) for p in t["problems"]], class_="err"))
+            if t["sets"]:
+                words = " × ".join(f"{a['label']} " + "/".join(S.show_axis_value(v) for v in a["values"]) for a in t["axes"])
+                body.append(ui.div(ui.tags.b(f"{len(t['sets'])} more analys{'is' if len(t['sets']) == 1 else 'es'}"), f" in the next run: {words}"
+                                   + (" (the combination equal to the settings above runs once, as the method's own)" if t["same"] else "") + ".",
+                                   class_="note"))
+                if mid not in selected():
+                    body.append(ui.div("Add this method to the analysis (tick it in the list) to run them.", class_="note"))
+            if axes:
+                body.append(ui.div(ui.tags.a("clear", href="#", class_="mlink", onclick=f"event.preventDefault();{js('trial_clear', {'mid': mid, 't': time.time()})}"),
+                                   class_="src", style="margin-top:6px"))
+        return ui.div(ui.div(ui.tags.h3("Try several settings"), ui.span("each combination is a separate analysis of the same data", class_="sub"),
+                             class_="card2-h"),
+                      ui.div(*body, class_="card2-b"), class_="card2", id=f"try-{mid}")
+
     def ps_card(result: dict):
         ps = (result.get("borrowing") or {}).get("ps_diagnostics")
         if not ps:
@@ -2819,7 +3140,7 @@ def server(input, output, session):
         facts = [("External controls dropped for poor overlap", f"{trim.get('n_trimmed', 0)} of {trim.get('n_external', 0)}"
                   + (f" ({tf:.0%})" if tf is not None else ""), tf is not None and tf > thr.get("trimmed_fraction", 0.2)),
                  ("Effective size of the kept external controls (Kish)", f"{kish:.1f}" if isinstance(kish, (int, float)) else "—", False),
-                 ("Largest covariate imbalance after weighting (|SMD|)", f"{worst:.2f}" if worst is not None else "—",
+                 (f"Largest covariate imbalance {S.after_text(ps)} (|SMD|)", f"{worst:.2f}" if worst is not None else "—",
                   worst is not None and worst > thr.get("abs_smd", 0.1))]
         lis = [ui.tags.li(ui.span(k), ui.tags.b(v, style="margin-left:auto;color:" + ("var(--bad)" if flag else "var(--ink)")),
                           style="display:flex;gap:10px;padding:5px 0;border-bottom:1px solid var(--line2);font-size:.86rem") for k, v, flag in facts]

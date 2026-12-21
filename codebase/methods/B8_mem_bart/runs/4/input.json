@@ -1,0 +1,3 @@
+{
+ "data": "simulated in run.R with the smoke-test data-generating process (common.R gen_source), seed 20261128: primary n = 120 (1:1), s1 n = 150 (1:1, no shift), s2 n = 150 (1:1, outcome shift +0.3); covariates x1, x2, x3; true PATE 1"
+}

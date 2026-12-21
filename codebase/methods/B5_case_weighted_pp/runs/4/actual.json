@@ -1,0 +1,57 @@
+{
+  "title": "Survival integration and invariances",
+  "mathematical_checks": "passed",
+  "accuracy_status": "targets_met",
+  "test_groups": 2,
+  "assertions_passed": 21,
+  "required_numerical_checks": 20,
+  "required_failures": 0,
+  "values_compared": 22,
+  "approximation_diagnostics": 0,
+  "approximation_targets_not_met": 0,
+  "outputs": {},
+  "repairs": {
+    "terminal_censoring": {
+      "original_count": 52,
+      "repaired_count": 27,
+      "raw_terminal_count": 27
+    },
+    "RMST_zero_included": {
+      "original": 2.69416463803561,
+      "repaired": 5.2458075555955,
+      "expected": 5.2458075555955
+    },
+    "RMST_zero_omitted": {
+      "original": 3.93469340287367,
+      "repaired": 5.2458075555955,
+      "expected": 5.2458075555955
+    },
+    "RMST_time_scale": {
+      "original": 1000000000000,
+      "repaired": 632120558828.557,
+      "expected": 632120558828.558
+    }
+  },
+  "provenance": {
+    "engine": "codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R",
+    "baseline_revision": "edf404e",
+    "baseline_engine": "codebase/own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R",
+    "baseline_blob": "0cb2f84cef219e181c3fe7abb32d8b092ea3ff07",
+    "current_blob": "40a64e57a6a6fbf2951bcef506803a92e606487a",
+    "R": "R version 4.5.1 (2025-06-13)",
+    "platform": "aarch64-apple-darwin20",
+    "packages": {
+      "testthat": "3.3.2",
+      "jsonlite": "2.0.0",
+      "survival": "3.8.3",
+      "MASS": "7.3.65",
+      "ks": "1.15.3"
+    },
+    "RNGkind": [
+      "Mersenne-Twister",
+      "Inversion",
+      "Rejection"
+    ],
+    "elapsed_seconds": 1.816
+  }
+}

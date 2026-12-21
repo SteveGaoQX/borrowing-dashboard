@@ -119,7 +119,8 @@ def read_participant_level(path, ds: dict):
 def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str]:
     """Errors in the participant-level records. Mirrors pl_issues() in engines/R/03_participant_level.R.
 
-    Rejects: missing file or columns, labels outside current/historical and treatment/control, outcomes that are not 0/1
+    Rejects: missing file or columns, a covariate that is also the outcome or a design column, labels outside
+    current/historical and treatment/control, outcomes that are not 0/1
     (binary) or not numeric (continuous), missing or non-numeric covariates, historical treatment rows, and records that
     disagree with the aggregate view (counts for binary; n, mean and sd to 1e-6 relative for continuous).
     """
@@ -140,6 +141,11 @@ def participant_level_issues(ds: dict, base_dir: Path | None = None) -> list[str
     if miss:
         return [f"participant_level: missing column(s): {', '.join(miss)}"]
     errors: list[str] = []
+    design = [cols["id"], cols["source"], cols["arm"], *outcome_cols] + ([cols["study"]] if cols.get("study") else [])
+    clash = [c for c in cols.get("covariates", []) if c in design]
+    if clash:   # the outcome (or a label) as a predictor would fit the outcome on itself
+        errors.append(f"participant_level: covariate {', '.join(clash)} is also a record column (the outcome, arm, source, study or id); "
+                      "list only baseline covariates")
     src, arm = df[cols["source"]], df[cols["arm"]]
     if df[cols["id"]].duplicated().any():
         errors.append("participant_level: duplicated participant ids")
@@ -219,10 +225,17 @@ def estimand_endpoint_issues(plan: dict, endpoint: str, dataset: dict | None = N
     allowed = ENDPOINT_QUANTITIES.get(endpoint, ())
     est = plan.get("estimand", {})
     npp_log_hr_error = []
-    if endpoint == "survival" and any(c.get("method_id") == "NPP" for c in plan.get("configurations", [])):
+    # NPP 2.0's survival engine (hdbayes, the default) gives the log HR; its previous engine (quadrature, kept as a
+    # reference) does not: in a configuration, or as a value of a sensitivity grid on `engine` of an NPP configuration
+    npp_ids = {c.get("config_id") for c in plan.get("configurations", []) if c.get("method_id") == "NPP"}
+    quad = any(c.get("method_id") == "NPP" and (c.get("params") or {}).get("engine") == "quadrature" for c in plan.get("configurations", []))
+    quad = quad or any(sv.get("base_config_id") in npp_ids and sv.get("param") == "engine" and "quadrature" in (sv.get("values") or [])
+                       for sv in plan.get("sensitivity", []))
+    if endpoint == "survival" and quad:
         requested = set(est.get("quantities", [])) | {r.get("quantity") for r in plan.get("decision_rules", [])}
         if "log_hr" in requested:
-            npp_log_hr_error.append("survival NPP does not yet support log_hr; request survival and RMST quantities only")
+            npp_log_hr_error.append("survival NPP with engine quadrature (the previous engine) does not support log_hr; "
+                                    "use the default engine hdbayes, or request survival and RMST quantities only")
     errors = [f"estimand quantity {q!r} does not belong to a {endpoint} endpoint (use {', '.join(allowed)})"
               for q in est.get("quantities", []) if q not in allowed]
     errors += npp_log_hr_error
@@ -238,6 +251,9 @@ def estimand_endpoint_issues(plan: dict, endpoint: str, dataset: dict | None = N
         last = float(dataset["endpoint"]["time_breaks"][-1])
         if not 0 < float(est["t_star"]) <= last:
             errors.append(f"estimand.t_star = {est['t_star']} must lie in (0, {last:g}], the last time break of the dataset")
+    if endpoint == "survival" and dataset is not None:
+        from ..survival import pskm_t_star_issues     # local: survival imports this module
+        errors += pskm_t_star_issues(plan, dataset)
     return errors
 
 
@@ -249,6 +265,9 @@ def plan_semantic_issues(plan: dict) -> list[str]:
     for s in plan.get("sensitivity", []):
         if s["base_config_id"] not in ids:
             errors.append(f"sensitivity base_config_id {s['base_config_id']!r} is not a configuration")
+        sets = [json.dumps(x, sort_keys=True) for x in s.get("sets", [])]
+        if len(set(sets)) != len(sets):
+            errors.append(f"sensitivity on {s['base_config_id']!r}: the same set of settings is listed twice")
     return errors
 
 

@@ -79,9 +79,11 @@ table, defects in upstream packages, open decisions, and the questions they aske
 5. A14's engine default stays chi-square (as registered and tested); Fisher reproduces Viele and is available via
    `test = "fisher"`. Changing the default is a register decision.
 6. A15 stays one folder until the row split (hdbayes ensemble vs Schwartz SPx) is agreed.
-7. **No emails to method authors** (Steve, 2026-10-19). Hyperparameters follow the paper; where the paper is silent the
-   agent will tune them later. Package defects stay recorded in the row README and are worked around in our adapters.
-8. **A16 ABB stays parked; no email to the authors** (Steve, 2026-10-19).
+7. Hyperparameters follow the paper; where the paper is silent the
+   agent will tune them later.
+   Package defects are recorded in the row README. Whether to fix one in a vendored snapshot or work around it in our
+   adapter is decided case by case for each defect (Steve, 2026-12-20: "我觉得这个得 case by case 分析").
+8. **A16 ABB stays parked.**
 9. **A8 elastic prior is assigned by Prof. Xu to an undergraduate** (Steve, 2026-10-19; the assignment is in email). The
    A8 folder's README is the specification for that student; our side does not implement it.
 10. Smoke tests may read `stat_ai/master_dataset` (MDS-1) when present and skip that part otherwise; the skip is logged
@@ -111,7 +113,8 @@ table, defects in upstream packages, open decisions, and the questions they aske
   survival code exists (a local copy was in `stat_ai/workspace 2/RDB_008_…`, now in `methods/B10_srec/code/`). The 0.5
   snapshot agrees with 2.0 to 1e-15 on the continuous example. `srEC_Surv` returns no standard error (bootstrap needed).
   `sources.md` line 55 wrongly says the two SelectiveIntegrative repositories are the same.
-- **B9**: no authors' code; the chosen code is the closed-form exponential two-step in MDS-1 `run_M6_TAN.R` plus the
+- **B9** (update 2026-12-18: Steve chose the Cox version only; `run_M6_TAN.R` was removed from the repo, the original
+  stays in `stat_ai/master_dataset/reference/`): no authors' code; the chosen code is the closed-form exponential two-step in MDS-1 `run_M6_TAN.R` plus the
   Cox version `TAN_method.R` (copied into `methods/B9_tan_two_step/code/`). The "validated on Rockfish 2026-09-15"
   statement in the review table could not be matched to any script or output on this Mac (the StatsBench RDB_006 run
   used a wrong baseline hazard); the paper's power 0.885 / type I 0.097 anchors have not been reproduced here.
@@ -135,8 +138,10 @@ table, defects in upstream packages, open decisions, and the questions they aske
 
 ## 2026-10-20 — Steve's answers and the second pass over his own code
 
-Decisions (Steve): the validation rule above is accepted; B12 PIP is reopened as a kept row (WOW uses it); this work stays
-within the stat_ai / borrowing-platform scope — no recommendations about Steve's papers (WOW, T-RECS).
+Decisions recorded here (no record of Steve's own words for them): the validation rule above is used; B12 PIP is
+reopened as a kept row (WOW uses it); this work stays within the stat_ai / borrowing-platform scope — no recommendations
+about Steve's papers (WOW, T-RECS). Asked on 2026-12-20 whether he had accepted the validation rule, Steve said:
+「我觉得如果我真的仔细的看了一下，然后我把那些所有呃需要我决定的，我已经决定好了，那就过了呀，不要再不要再反复的那种审核。」
 
 Checks run this morning (numbers recorded in each folder):
 

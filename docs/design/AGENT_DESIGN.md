@@ -94,7 +94,7 @@ observed counts [new].
   - continuous: the control mean and the mean difference [new];
   - survival [new, open]: which log HR is meant has to be settled first. The lesson from MDS-1 is that one dataset can
     have three different "log HR" truths: conditional, unadjusted Cox limit and unadjusted exponential limit.
-    Settled 2026-10-27 (Steve with Prof. Xu): the RMST difference at t* is the default estimand, the log HR an alternative
+    Current default: the RMST difference at t* is the default estimand, the log HR an alternative
     labelled marginal or conditional; first batch in docs/design/SURVIVAL_ENDPOINT.md [exists].
 
 **Reason**: likelihood, estimand and ESS definition all differ by endpoint, and validation is already recorded per
@@ -413,11 +413,11 @@ not implemented yet.
         "additionalProperties": false,
         "properties": {
           "tau_prior": {"type": "object", "properties": {"dist": {"enum": ["HalfNormal"]}, "scale": {"type": "number", "exclusiveMinimum": 0}},
-                        "default": {"dist": "HalfNormal", "scale": 0.5}},
+                        "default": {"dist": "HalfNormal", "scale": 1}},
           "robust_weight": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.2, "description": "weight of the vague component; 0 = plain MAP"},
           "robust_mean": {"type": "number", "const": 0.5, "default": 0.5, "description": "centre m of the vague (robust) component, built by RBesT robustify(): Beta(2m, 2(1-m)). Fixed at 0.5 for the binary endpoint, which gives the uniform Beta(1, 1): every other centre gives a Beta parameter below 1, where the ELIR ESS that every result reports is undefined (Steve, 2026-10-25; to be reopened with a continuous endpoint). Unused when robust_weight = 0"},
           "beta_prior_sd": {"type": "number", "exclusiveMinimum": 0, "default": 2, "description": "SD of the normal prior N(0, sd^2) on the MAP intercept mu, the mean control rate on the logit scale (RBesT gMAP beta.prior); 2 is the RBesT default for binary data, about one patient's information at p = 0.5; matters with few historical studies or rare events"},
-          "n_components": {"type": "integer", "minimum": 1, "maximum": 4, "default": 3, "description": "maximum number of Beta components in the mixture approximation of the MAP prior: RBesT automixfit fits 1..n_components components and keeps the lowest AIC (penalty k = 6, favours fewer components); the number used is reported as conflict_diagnostics.n_mixture_components_map"},
+          "n_components": {"type": "integer", "minimum": 1, "maximum": 4, "default": 4, "description": "maximum number of Beta components in the mixture approximation of the MAP prior: RBesT automixfit fits 1..n_components components and keeps the lowest AIC (penalty k = 6, favours fewer components); the number used is reported as conflict_diagnostics.n_mixture_components_map"},
           "mcmc": {"type": "object", "properties": {"chains": {"type": "integer", "default": 4}, "iter": {"type": "integer", "default": 6000},
                                                     "warmup": {"type": "integer", "default": 2000}}}
         }

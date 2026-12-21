@@ -17,7 +17,7 @@ cont_estimand <- function(t_mean = 0, t_sd = 1000, c_mean = 0, c_sd = 1000)
   list(quantities = list("mean_control", "mean_treatment", "mean_difference"),
        treatment_prior = list(dist = "normal", mean = t_mean, sd = t_sd), control_vague_prior = list(dist = "normal", mean = c_mean, sd = c_sd))
 cont_env <- function(method_id, params = list(), rules = list(), estimand = cont_estimand(), seed = 11, n_draws = 40000)
-  list(config = list(config_id = tolower(method_id), method_id = method_id, role = "primary", label = method_id, params = params),
+  list(config = list(config_id = tolower(method_id), method_id = method_id, role = "primary", label = method_id, params = closed_form_anchor(method_id, params)),
        estimand = estimand, execution = list(seed = seed, n_draws = n_draws, credible_level = 0.95), decision_rules = rules,
        data_hash = "sha256:test", config_hash = "sha256:test", method_version = "test")
 mix_matrix <- function(cpm) rbind(vapply(cpm, `[[`, 0, "weight"), vapply(cpm, `[[`, 0, "mean"), vapply(cpm, `[[`, 0, "sd"))

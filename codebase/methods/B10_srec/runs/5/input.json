@@ -1,0 +1,20 @@
+{
+  "source": "simulated here (smoke_test.R data, repeated); no paper data: the Biometrika simulation is a plasmode on non-public data (runs/3)",
+  "design": "trial n = 300, A ~ Bernoulli(2/3); 300 external controls; X1 ~ N(0, 1) in the trial and N(0.3, 1) in the ECs, X2 ~ Bernoulli(0.5), X3 ~ N(0, 1); Y = 1 + X1 + 0.5 X2 - 0.5 X3 + A + N(0, 1) in the trial; ECs the same with A = 0 plus a bias on a random share of ECs",
+  "true_ate": 1,
+  "scenarios": {
+    "none": {
+      "biased_share": 0,
+      "bias": 0
+    },
+    "bias2": {
+      "biased_share": 0.3,
+      "bias": 2
+    },
+    "bias05": {
+      "biased_share": 0.3,
+      "bias": 0.5
+    }
+  },
+  "check_formulas_datasets": "20 seeds x (no bias, 30 % with +2)"
+}

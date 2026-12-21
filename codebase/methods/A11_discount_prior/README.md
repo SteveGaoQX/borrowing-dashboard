@@ -13,11 +13,12 @@ discount when historical treatment data exist).
 |---|---|---|---|---|---|---|
 | 1 | **bayesDP** (`bdpbinomial`, `bdpnormal`, `bdpsurvival`, `bdplogit`, `bdplm`, `alpha_discount`, `probability_discount`) | cran (GitHub source by the maintainer; Haddad is a co-author) | 1.3.8 (loaded 1.3.8) | https://github.com/graemeleehickey/bayesDP · https://cran.r-project.org/package=bayesDP | binary, continuous, survival (piecewise exponential), logistic / linear regression | `codebase/packages/bayesDP` (commit 1d34726, 2026-06-25) |
 | 2 | `engine_discount_prior` (exact p̂ by quadrature, conjugate Beta posterior; bayesDP `method = "fixed"` semantics) and `engine_discount_prior_bayesdp` (cross-check engine) | in-house | borrowengines 0.1.0 | `engines/R/20_engine_discount_prior.R` (this repository) | binary | in-house file in `engines/` |
+| 3 | `engine_discount_prior_survival` (calls bayesDP 1.3.9's own survival functions, as `bdpsurvival(method = "fixed")`, on interval summaries, control only) | wrapper | borrowengines 0.1.0 | `engines/R/40_engine_discount_survival.R` (this repository) | survival | in-house file in `engines/` |
 
 No authors' scripts or journal-supplement code were found: the source paper (Haddad et al. 2017, *J Biopharm Stat*) is
 paywalled and has not been read (review table §6 item 4); bayesDP is the implementation its DESCRIPTION cites.
 
-**We use bayesDP 1.3.8.** It is the reference implementation (co-authored by the method's first author), on CRAN, with
+**We use bayesDP 1.3.9** (CRAN binary; installed with its new dependency detectseparation and that package's ROI, ROI.plugin.lpsolve, lpSolveAPI, registry, slam). It is the reference implementation (co-authored by the method's first author), on CRAN, with
 its own conjugate-pinned tests; it is in the engines renv library as a binary (it has compiled code in `src/`, so it must
 not be source-installed on this Mac). The in-house analytic engine is the platform's primary engine and is cross-checked
 against it.
@@ -40,7 +41,7 @@ expectations, including conjugate-pinned posteriors) was run against the install
 
 ## Versions
 
-Loaded bayesDP 1.3.8 = review table = snapshot DESCRIPTION = engines renv.lock. Binary built under R 4.5.2, loads in 4.5.1
+Loaded bayesDP 1.3.9 = engines renv.lock; the source snapshot in `codebase/packages/bayesDP` and the 2026-10-19 checks above are 1.3.8 (1.3.9 changed the survival code and added input checks; the binary and continuous engine tests pass unchanged under 1.3.9). Binary built under R 4.5.2, loads in 4.5.1
 with a warning. Note the package default `discount_function = "identity"` and `method = "mc"`, whereas the platform
 register defaults to `"weibull"` and uses `method = "fixed"`; always pass both explicitly.
 
@@ -59,7 +60,7 @@ register defaults to `"weibull"` and uses `method = "fixed"`; always pass both e
 ## Endpoint gaps
 
 - **Continuous:** none since 2026-10-27 (platform engine with the known-sd convention, cross-checked against `bdpnormal`).
-- **Survival:** the requested fixed-alpha PWE numerical check is complete using installed bayesDP 1.3.8. See [survival validation](code/jiayue_survival_validation/README.md) for the explicit Gamma reference, results, environment and rerun commands. No paper-table reproduction is claimed.
+- **Survival:** platform engine since 2026-12-20 (DISCOUNT_PRIOR 1.2, `engine_discount_prior_survival`, engines/R/40_engine_discount_survival.R): bayesDP 1.3.9 `bdpsurvival(method = "fixed")` on the dataset's intervals, control arm only, historical studies pooled; the engine calls bayesDP 1.3.9's internal `posterior_survival()` and `bdp_survival_effect()` on one row per interval and refuses any other version (1.3.8 has the survival errors fixed in 1.3.9); test-discount-survival.R checks every draw against the public `bdpsurvival()` on patient-level data. Earlier, the requested fixed-alpha PWE numerical check is complete using installed bayesDP 1.3.8. See [survival validation](code/jiayue_survival_validation/README.md) for the explicit Gamma reference, results, environment and rerun commands. No paper-table reproduction is claimed.
 - **Count:** absent from the package; paper side unread (paywalled).
 
 ## TODOs

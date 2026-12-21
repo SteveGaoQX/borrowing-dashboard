@@ -9,11 +9,11 @@ pscl_dataset <- function(name) {
   ds <- read_json_file(p); attr(ds, "base_dir") <- dirname(p); ds
 }
 
-pscl_env <- function(A, allocation = "distance", n_strata = 5, rules = list()) {
+pscl_env <- function(A, n_strata = 5, rules = list()) {
   list(config = list(config_id = "pscl", method_id = "PSCL", role = "primary", label = "PSCL",
-                     params = list(total_borrow = A, n_strata = n_strata, allocation = allocation, stderr_method = "jk")),
+                     params = list(total_borrow = A, n_strata = n_strata, stderr_method = "jk")),
        estimand = example_estimand(), execution = example_execution(seed = 7), decision_rules = rules,
-       data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.0")
+       data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.2")
 }
 
 # write a modified copy of an example dataset (records and/or aggregate counts) to a temp dir
@@ -26,20 +26,22 @@ modified_dataset <- function(name, edit_records = identity, edit_dataset = ident
   ds <- edit_dataset(ds); attr(ds, "base_dir") <- dir; ds
 }
 
-test_that("psrwe matches the independent implementation (estimates, SEs, intervals, allocation)", {
+test_that("psrwe matches the independent implementation (estimates, SEs, intervals, allocation, strata on all current)", {
   for (name in c("balanced", "imbalanced", "imbalanced_drift")) {
     ds <- pscl_dataset(name)
     af <- pl_analysis_frame(ds, read_participant_level(ds))
-    for (alloc in c("distance", "inverse_distance")) for (A in c(0, 40, 150)) {
-      r <- run_configuration(pscl_env(A, alloc), ds)
-      expect_equal(r$status, "ok", info = paste(name, alloc, A))
+    for (A in c(0, 40, 150)) {
+      r <- run_configuration(pscl_env(A), ds)
+      expect_equal(r$status, "ok", info = paste(name, A))
       st <- r$borrowing$ps_diagnostics$strata
       ovl <- vapply(st, `[[`, numeric(1), "overlap")
-      ref <- pscl_reference(af$frame, af$covariates, 5, A, alloc, 0.95, ovl = ovl)
+      ref <- pscl_reference(af$frame, af$covariates, 5, A, "distance", 0.95, ovl = ovl)
+      expect_equal(vapply(st, `[[`, numeric(1), "n_current_control") + vapply(st, `[[`, numeric(1), "n_current_treatment"),
+                   ref$strata$n_current_control + ref$strata$n_current_treatment)
       for (q in c("p_control", "p_treatment", "risk_difference")) {
         e <- r$estimates[[q]]
-        expect_equal(e$estimate, ref[[q]]$estimate, tolerance = 1e-12, info = paste(name, alloc, A, q))
-        expect_equal(e$se, ref[[q]]$se, tolerance = 1e-12, info = paste(name, alloc, A, q))
+        expect_equal(e$estimate, ref[[q]]$estimate, tolerance = 1e-12, info = paste(name, A, q))
+        expect_equal(e$se, ref[[q]]$se, tolerance = 1e-12, info = paste(name, A, q))
         expect_equal(c(e$interval$lower, e$interval$upper), c(ref[[q]]$lower, ref[[q]]$upper), tolerance = 1e-12)
         expect_equal(e$interval$type, "wald_confidence")
         expect_equal(e$basis, "composite_likelihood")
@@ -50,7 +52,7 @@ test_that("psrwe matches the independent implementation (estimates, SEs, interva
       expect_equal(vapply(st, function(x) x$external$estimate, numeric(1)), ref$strata$external, tolerance = 1e-12)
       expect_equal(r$borrowing$ps_diagnostics$trimming$n_trimmed, ref$n_trimmed)
       # overlap computed independently (own kernel-density integration) agrees with psrwe's to quadrature error
-      expect_lt(max(abs(ovl - pscl_reference(af$frame, af$covariates, 5, A, alloc)$strata$overlap)), 1e-3)
+      expect_lt(max(abs(ovl - pscl_reference(af$frame, af$covariates, 5, A, "distance")$strata$overlap)), 1e-3)
     }
   }
 })
@@ -61,13 +63,14 @@ test_that("total_borrow = 0 is the current-only analysis (degenerate check)", {
   expect_equal(r0$status, "ok")
   expect_equal(r0$borrowing$weight$value, 0)
   expect_true(all(vapply(r0$borrowing$ps_diagnostics$strata, `[[`, numeric(1), "n_borrow") == 0))
-  # 50 current controls in 5 quantile strata of 10 each, so the stratified control rate is the crude rate exactly
+  # strata are weighted by their current-control counts, so without borrowing the control rate is the crude rate
   cc <- ds$current$control
   expect_equal(r0$estimates$p_control$estimate, cc$x / cc$n, tolerance = 1e-14)
   # by hand from the strata psrwe assigned: post-stratified current-only rates, binomial Wald SEs
   df <- read_participant_level(ds)
   af <- pl_analysis_frame(ds, df)
-  ps <- psrwe_est(af$frame, v_covs = af$covariates, v_grp = "grp", cur_grp_level = 1, v_arm = "arm", ctl_arm_level = "control", nstrata = 5)
+  ps <- psrwe_est(af$frame, v_covs = af$covariates, v_grp = "grp", cur_grp_level = 1, v_arm = "arm", ctl_arm_level = "control", nstrata = 5,
+                  stra_ctl_only = FALSE)
   d <- ps$data[ps$data$grp == 1, ]
   by <- split(d, d[["_strata_"]])
   rate <- function(s, a) mean(s$y[s$arm == a]); n <- function(s, a) sum(s$arm == a)
@@ -94,8 +97,8 @@ test_that("a single stratum is the pooled composite likelihood over the retained
   expect_equal(r$status, "ok")
   af <- pl_analysis_frame(ds, read_participant_level(ds)); fr <- af$frame
   ps <- stats::glm(stats::reformulate(af$covariates, "grp"), family = stats::binomial(), data = fr)$fitted.values
-  cc <- fr$grp == 1 & fr$arm == "control"
-  keep <- fr$grp == 0 & ps > min(ps[cc]) & ps <= max(ps[cc])
+  cc <- fr$grp == 1 & fr$arm == "control"; cur <- fr$grp == 1
+  keep <- fr$grp == 0 & ps > min(ps[cur]) & ps <= max(ps[cur])
   y1 <- fr$y[cc]; y0 <- fr$y[keep]
   expect_equal(r$borrowing$ps_diagnostics$trimming$n_retained, sum(keep))
   expect_equal(r$borrowing$weight$value, A)  # one stratum takes the whole amount
@@ -103,6 +106,18 @@ test_that("a single stratum is the pooled composite likelihood over the retained
   pt <- mean(fr$y[fr$grp == 1 & fr$arm == "treatment"])
   expect_equal(r$estimates$p_treatment$estimate, pt, tolerance = 1e-14)
   expect_equal(r$estimates$risk_difference$estimate, pt - r$estimates$p_control$estimate, tolerance = 1e-14)
+})
+
+test_that("a stratum with too few current controls is refused with a clear message", {
+  # strata cut on all current participants: with 7 strata the balanced example has a stratum with one current control
+  r <- run_configuration(pscl_env(0, n_strata = 7), pscl_dataset("balanced"))
+  expect_equal(r$status, "failed")
+  expect_match(r$error, "too few current controls.*Use fewer strata")
+  # a saved PSCL 1.1 analysis is not silently rerun with the new strata
+  env <- pscl_env(40); env$method_version <- "1.1"
+  r11 <- run_configuration(env, pscl_dataset("balanced"))
+  expect_equal(r11$status, "failed")
+  expect_match(r11$error, "PSCL 1.1 analysis .*commit 55b753b")
 })
 
 test_that("borrowing more lowers the control-rate SE when sources agree", {
@@ -135,10 +150,13 @@ test_that("diagnostics flag poor overlap and show imbalance removed by stratific
   r <- run_configuration(pscl_env(50), pscl_dataset("poor_overlap"))
   expect_equal(r$status, "ok")
   dg <- r$borrowing$ps_diagnostics
-  expect_gt(dg$trimming$n_trimmed / dg$trimming$n_external, 0.5)
+  # strata and trimming on all current participants (since 2026-12-18): about a quarter of the external controls trimmed
+  # (more than half when strata were cut on the current controls only)
+  expect_gt(dg$trimming$n_trimmed / dg$trimming$n_external, 0.2)
   expect_true(any(grepl("poor overlap", r$warnings)))
-  expect_true(any(grepl("realised borrowing", r$warnings)))
-  expect_lt(r$borrowing$weight$value, 50)
+  rbig <- run_configuration(pscl_env(250), pscl_dataset("poor_overlap"))
+  expect_true(any(grepl("realised borrowing", rbig$warnings)))
+  expect_lt(rbig$borrowing$weight$value, 250)
   h <- dg$ps_histogram
   expect_equal(length(h$breaks), length(h$current_control) + 1)
   expect_equal(sum(h$external_retained) + sum(h$external_trimmed), dg$trimming$n_external)
@@ -150,4 +168,26 @@ test_that("diagnostics flag poor overlap and show imbalance removed by stratific
                           pscl_dataset("balanced"))
   expect_length(rr$decision_probabilities, 0)
   expect_true(any(grepl("frequentist", rr$warnings)))
+})
+
+test_that("a treatment arm with no (or only) responders is analysed with a zero-SE warning, not refused", {
+  for (val in c(0L, 1L)) {
+    ds <- modified_dataset("balanced",
+      edit_records = function(x) { x$outcome[x$source == "current" & x$arm == "treatment"] <- val; x },
+      edit_dataset = function(z) { z$current$treatment$x <- if (val == 1L) z$current$treatment$n else 0L; z })
+    r <- run_configuration(pscl_env(30), ds)
+    expect_equal(r$status, "ok")
+    expect_equal(r$estimates$p_treatment$estimate, as.numeric(val))
+    expect_equal(r$estimates$p_treatment$se, 0)
+    expect_true(any(grepl("treatment rate 0 or 1", r$warnings)))
+  }
+  # both current arms at 0: both zero-SE warnings, and the effect SE is 0 wherever nothing is borrowed
+  ds <- modified_dataset("balanced",
+    edit_records = function(x) { x$outcome[x$source == "current"] <- 0L; x },
+    edit_dataset = function(z) { z$current$treatment$x <- 0L; z$current$control$x <- 0L; z })
+  r <- run_configuration(pscl_env(0), ds)
+  expect_equal(r$status, "ok")
+  expect_true(any(grepl("treatment rate 0 or 1", r$warnings)))
+  expect_true(any(grepl("control rate 0 or 1", r$warnings)))
+  expect_equal(r$estimates$risk_difference$se, 0)
 })

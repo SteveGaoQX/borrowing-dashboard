@@ -11,7 +11,7 @@ from dynborrow.agent.adapters import AdapterResult
 from dynborrow.engine.runner import RunRecord
 
 SAVED = EXAMPLES_DIR / "runs" / "synthetic_concordant_v1"
-NOT_SAVED = ["DISCOUNT_PRIOR", "TEST_THEN_POOL", "COMMENSURATE"]   # the saved example run has no results for these
+NOT_SAVED = ["DISCOUNT_PRIOR", "TEST_THEN_POOL", "COMMENSURATE", "EB_RMAP"]   # the saved example run has no results for these
 
 
 class FakeAdapter:
@@ -136,17 +136,26 @@ def test_rejection_never_executes(dataset, execute):
 
 
 def test_live_engines_on_the_imbalanced_example(tmp_path):
-    """Real R engines (no model): every available method except the Stan one runs, and the two covariate-aware methods
+    """Real R engines (no model): every available method except COMMENSURATE (psborrow2) runs, and the two PS methods
     move the control estimate towards the current-trial truth (0.391), which the aggregate-data methods cannot do here
-    because the external controls' raw rate (0.44) equals the current controls'."""
+    because the external controls' raw rate (0.44) equals the current controls'. FULL_POOL runs its closed form (the
+    aggregate-data reference; on hdbayes it fits the covariates too); PP_FIXED and NPP run hdbayes where CmdStan is
+    installed, their reference engines elsewhere."""
+    from conftest import cmdstan_available
     p = EXAMPLES_DIR / "datasets" / "synthetic_pscl_imbalanced_v1.json"
     ds = json.loads(p.read_text())
-    graph, config, state = start(ds, None, {"exclude": ["COMMENSURATE"]}, dataset_dir=p.parent, out_root=tmp_path, workers=4)
+    overrides = {"FULL_POOL": {"engine": "analytic"}} | ({} if cmdstan_available() else
+                                                         {"PP_FIXED": {"engine": "analytic"}, "NPP": {"engine": "quadrature"}, "NO_BORROW": {"engine": "analytic"}})
+    opts = {"exclude": ["COMMENSURATE", "PS_COMMENSURATE"], "overrides": overrides}
+    graph, config, state = start(ds, None, opts, dataset_dir=p.parent, out_root=tmp_path, workers=4)
     assert review_of(graph, config)["screening"]["covariates"]["verdict"] == "substantial"
     state = approve(graph, config)
     assert state["status"] == "complete", state.get("error")
     rows = {r["method_id"]: r for r in state["comparison"]}
-    assert all(r["status"] == "ok" for r in rows.values()), {m: r["error"] for m, r in rows.items() if r["status"] != "ok"}
+    # methods fitted through hdbayes (CmdStan) fail with this message where CmdStan is missing, as on GitHub's CI
+    no_stan = {m for m, r in rows.items() if "CmdStan was not found" in (r.get("error") or "")}
+    assert no_stan <= {"RMAP", "LEAP"}, no_stan
+    assert all(r["status"] == "ok" for m, r in rows.items() if m not in no_stan), {m: r["error"] for m, r in rows.items() if r["status"] != "ok"}
     truth = ds["provenance"]["truth"]["p_control"]
     full_pool = abs(rows["FULL_POOL"]["control"]["point"] - truth)
     for m in ("PSCL", "PS_SAM"):

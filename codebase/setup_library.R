@@ -20,10 +20,13 @@ cat("library:", lib, "\nlibPaths:", paste(.libPaths(), collapse = "\n          "
 # CRAN packages wanted for smoke tests that are not in engines/renv (binary only)
 cran_wanted <- c("psBayesborrow", "BayesPPDSurv", "borrowr", "bhmbasket", "OncoBayes2", "beastt", "tipmap",
                  "BayesCTDesign", "BayesFBHborrow", "powerprior", "NAPrior", "basket", "rdborrow", "InfluenceBorrowing",
-                 "historicalborrow", "MatchIt", "loo", "posterior", "survival")
+                 "historicalborrow", "MatchIt", "loo", "posterior", "survival",
+                 # SelectiveIntegrative (below) uses caret (NAMESPACE import) and nleqslv (srEC's calibration) without
+                 # listing them in its DESCRIPTION, so its dependency install does not bring them: installed here first
+                 "caret", "nleqslv")
 # GitHub-only packages: snapshot folder -> package subfolder (relative to codebase/packages/<name>/)
-github_wanted <- list(StudyPrior = "StudyPrior/StudyPrior", EBrmap = "EBrmap", SelectiveIntegrative = "SelectiveIntegrative",
-                      intFRT = "intFRT", ElasticIntegrative = "ElasticIntegrative", npowerPrioR = "npowerPrioR",
+github_wanted <- list(StudyPrior = "StudyPrior/StudyPrior", EBrmap = "EBrmap", SelectiveIntegrative = "SelectiveIntegrative_Gaochenyin",
+                      ElasticIntegrative = "ElasticIntegrative", npowerPrioR = "npowerPrioR",
                       exnexstan = "exnexstan", historicalborrowlong = "historicalborrowlong")
 
 is_installed <- function(p) nzchar(system.file(package = p, lib.loc = .libPaths()))
@@ -50,7 +53,10 @@ read_deps <- function(desc) {
 for (p in names(github_wanted)) {
   src <- file.path(root, "codebase", "packages", github_wanted[[p]])
   if (!file.exists(file.path(src, "DESCRIPTION"))) { note(p, "no DESCRIPTION in snapshot", src); next }
-  if (is_installed(p)) { note(p, "already installed", "codebase/.library"); next }
+  # an installed copy older than the snapshot (e.g. SelectiveIntegrative 2.0 against the Studio's 2.0.1) is replaced
+  want <- unname(read.dcf(file.path(src, "DESCRIPTION"), fields = "Version")[1, 1])
+  old <- is_installed(p) && package_version(ver(p)) < package_version(want)
+  if (is_installed(p) && !old) { note(p, "already installed", "codebase/.library"); next }
   if (dir.exists(file.path(src, "src"))) { note(p, "has src/ (compiled code)", "needs compilation"); next }
   deps <- read_deps(file.path(src, "DESCRIPTION"))
   missing <- deps[!vapply(deps, is_installed, logical(1))]
@@ -61,7 +67,10 @@ for (p in names(github_wanted)) {
     if (length(still)) { note(p, "dependency unavailable as binary", paste(still, collapse = ", ")); next }
   }
   res <- tryCatch({ install.packages(src, lib = lib, repos = NULL, type = "source", quiet = TRUE); is_installed(p) }, error = function(e) FALSE)
-  note(p, if (isTRUE(res)) "installed (pure-R source from snapshot)" else "source install failed", "")
+  # the library searched first must now hold the snapshot's version, or an older copy elsewhere still wins
+  if (isTRUE(res) && package_version(ver(p)) < package_version(want)) res <- FALSE
+  note(p, if (isTRUE(res)) "installed (pure-R source from snapshot)" else "source install failed",
+       if (old) sprintf("the installed copy was older than the snapshot's %s", want) else "")
 }
 
 tab <- do.call(rbind, log)

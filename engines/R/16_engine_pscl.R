@@ -18,6 +18,8 @@ engine_pscl_psrwe <- function(dataset, params, estimand, execution, rules = list
   if (A < 0) stop("total_borrow must be >= 0")
   S <- as.integer(params$n_strata %||% 5)
   alloc <- params$allocation %||% "distance"
+  if (!identical(alloc, "distance"))
+    stop("PSCL allocation must be 'distance' (overlap r_s / sum(r)); other psrwe allocations are not offered")
   se_m <- params$stderr_method %||% "jk"
   level <- execution$credible_level %||% 0.95
   cont <- is_continuous(dataset)
@@ -25,7 +27,8 @@ engine_pscl_psrwe <- function(dataset, params, estimand, execution, rules = list
   q <- if (cont) c("mean_control", "mean_treatment", "mean_difference") else c("p_control", "p_treatment", "risk_difference")
   set.seed(execution$seed)
   ps_obj <- psrwe::psrwe_est(af$frame, v_covs = af$covariates, v_grp = "grp", cur_grp_level = 1, v_arm = "arm",
-                             ctl_arm_level = "control", ps_method = "logistic", nstrata = S, trim_ab = "both", stra_ctl_only = TRUE)
+                             ctl_arm_level = "control", ps_method = "logistic", nstrata = S, trim_ab = "both", stra_ctl_only = FALSE)
+  pscl_check_strata(ps_obj, S, continuous = cont)
   bor <- psrwe::psrwe_borrow(ps_obj, total_borrow = A, method = alloc)
   fit <- psrwe::psrwe_compl(bor, v_outcome = "y", outcome_type = if (cont) "continuous" else "binary", stderr_method = se_m)
   fit <- psrwe::psrwe_ci(fit, method_ci = "wald", conf_int = level)
@@ -57,10 +60,27 @@ engine_pscl_psrwe <- function(dataset, params, estimand, execution, rules = list
        borrowing = list(
          weight = list(value = realised, definition = "ps_borrow_total",
                        note = sprintf("requested total_borrow = %g, realised %.4g external controls' worth of information; allocation '%s'; per-stratum lambda_s = N_borrow,s / n_ext,s in ps_diagnostics; not a power-prior a0", A, realised, alloc)),
-         prior_description = sprintf("PSCL: %d PS strata from current-control quantiles; external likelihood in stratum s raised to lambda_s; total borrowing %g split by '%s'", S, A, alloc),
+         prior_description = sprintf("PSCL: %d PS strata from quantiles of the PS of all current participants; external likelihood in stratum s raised to lambda_s; total borrowing %g split by '%s'", S, A, alloc),
          ps_diagnostics = diag$table),
        warnings = warns,
        engine = engine_meta("psrwe", "psrwe", "psrwe_est -> psrwe_borrow -> psrwe_compl -> psrwe_ci(wald)"))
+}
+
+# Strata are cut on all current participants, so a stratum can hold very few current controls. psrwe computes a
+# stratum's overlap from its current controls (a kernel density, which needs at least 2) whenever the stratum has at
+# least min_n0 external controls; a continuous outcome needs 2 for the sample SD; a stratum without current controls
+# has no control estimate. Stop with a clear message instead of inside psrwe or with an undefined SE.
+# Shared with exec/simulate_pscl.R so that simulated replicates fail exactly when the engine would.
+pscl_check_strata <- function(ps_obj, S, continuous = FALSE, min_n0 = PSCL_THRESHOLDS$min_external_per_stratum) {
+  d <- ps_obj$data; st <- as.integer(d[["_strata_"]])
+  n_cc <- tabulate(st[d[["_grp_"]] == 1 & d[["_arm_"]] == 0], S)
+  n_ex <- tabulate(st[d[["_grp_"]] == 0], S)
+  bad <- which(n_cc == 0 | (n_cc == 1 & (continuous | n_ex >= min_n0)))
+  if (length(bad))
+    stop(sprintf("PSCL: stratum %s has too few current controls (%s; at least %s). Use fewer strata (n_strata = %d now)",
+                 paste(bad, collapse = ", "), paste(n_cc[bad], collapse = ", "),
+                 if (continuous) "2 for a continuous outcome" else sprintf("1, and 2 when the stratum has %d or more external controls", min_n0), S))
+  invisible(TRUE)
 }
 
 # Diagnostics required before a PSCL result is read: per-stratum table, trimming, PS overlap,
@@ -70,7 +90,7 @@ pscl_diagnostics <- function(ps_obj, fit, labels, total_borrow, allocation, leve
   ps <- d[["_ps_"]]; grp <- d[["_grp_"]]; arm <- d[["_arm_"]]; st <- as.integer(d[["_strata_"]])
   S <- ps_obj$nstrata
   cc <- grp == 1 & arm == 0; ct <- grp == 1 & arm == 1; ex <- grp == 0; kept <- ex & !is.na(st)
-  cuts <- stats::quantile(ps[cc], seq(0, 1, length.out = S + 1), names = FALSE)
+  cuts <- stats::quantile(ps[grp == 1], seq(0, 1, length.out = S + 1), names = FALSE)
   tb <- fit$Borrow
   se <- function(part) fit[[part]]$Stratum_Estimate
   strata <- lapply(seq_len(S), function(k) list(
@@ -99,7 +119,7 @@ pscl_diagnostics <- function(ps_obj, fit, labels, total_borrow, allocation, leve
   n_trim <- sum(ex & is.na(st)); n_ext <- sum(ex)
   thr <- PSCL_THRESHOLDS
   flags <- character()
-  if (n_trim > 0) flags <- c(flags, sprintf("%d of %d external controls trimmed (PS outside the current-control range [%.4g, %.4g])", n_trim, n_ext, cuts[1], cuts[S + 1]))
+  if (n_trim > 0) flags <- c(flags, sprintf("%d of %d external controls trimmed (PS outside the range of the current trial [%.4g, %.4g])", n_trim, n_ext, cuts[1], cuts[S + 1]))
   if (n_trim / n_ext > thr$trimmed_fraction) flags <- c(flags, sprintf("poor overlap: %.0f%% of external controls trimmed (heuristic threshold %.0f%%)", 100 * n_trim / n_ext, 100 * thr$trimmed_fraction))
   ign <- which(tb$N_RWD < thr$min_external_per_stratum)
   if (length(ign)) flags <- c(flags, sprintf("stratum %s: fewer than %d external controls; psrwe sets its overlap to 0 and borrows nothing there", paste(ign, collapse = ", "), thr$min_external_per_stratum))
@@ -112,11 +132,15 @@ pscl_diagnostics <- function(ps_obj, fit, labels, total_borrow, allocation, leve
   zero <- which(tb$N_Borrow == 0 & (se("Control")$StdErr == 0))
   if (length(zero)) flags <- c(flags, sprintf("stratum %s: %s without borrowing, so its SE is 0", paste(zero, collapse = ", "),
                                               if (continuous) "all current-control outcomes equal" else "control rate 0 or 1, binomial Wald"))
+  zt <- which(se("Treatment")$StdErr == 0)
+  if (length(zt)) flags <- c(flags, sprintf("stratum %s: %s, so its treatment SE is 0 and the effect SE there reflects the control side only",
+                                            paste(zt, collapse = ", "),
+                                            if (continuous) "all current-treatment outcomes equal" else "treatment rate 0 or 1, binomial Wald"))
   list(flags = flags, table = list(
     ps_model = sprintf("logistic regression of current-trial membership on %s (psrwe ps_method = logistic)", paste(unname(labels), collapse = ", ")),
-    stratification = sprintf("%d strata at quantiles of the current-control PS; trim_ab = both", S),
+    stratification = sprintf("%d strata at quantiles of the PS of all current participants (psrwe stra_ctl_only = FALSE, as in Chen et al. 2020); trim_ab = both", S),
     allocation = list(method = allocation, total_borrow_requested = total_borrow, total_borrow_realised = realised,
-                      rule = if (allocation == "distance") "proportion_s = overlap_s / sum(overlap)" else "proportion_s = (1/(1 - overlap_s)) / sum(1/(1 - overlap))"),
+                      rule = "proportion_s = overlap_s / sum(overlap)"),
     overlap_metric = "overlapping coefficient of current-control and external-control PS densities within stratum (psrwe calls it 'Distance'; higher = more similar)",
     overlap_overall = summary(ps_obj)$Overall$Distance,
     trimming = list(n_external = n_ext, n_trimmed = n_trim, n_retained = n_ext - n_trim,

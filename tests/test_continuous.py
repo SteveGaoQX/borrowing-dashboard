@@ -16,6 +16,7 @@ from dynborrow.engine.runner import ExecutionRefused, run_plan
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister, ParamError
 from dynborrow.schemas import check_dataset, check_plan, estimand_endpoint_issues, participant_level_issues, schema_errors
+from conftest import reference_power_prior_engines
 
 DATASETS = EXAMPLES_DIR / "datasets"
 CONTINUOUS = ("rbest_crohn", "synthetic_pscl_continuous_imbalanced_v1")
@@ -71,12 +72,12 @@ def test_register_parameters_and_compatibility_by_endpoint():
         reg.validate_params("SAM", {"delta": 20, "informative_prior": "pooled_beta"}, "continuous")
     with pytest.raises(ParamError):
         reg.validate_params("PP_FIXED", {"a0": 0.5, "engine": "BayesPPD"}, "continuous")
-    with pytest.raises(ParamError, match="has no continuous engine"):
-        reg.validate_params("EB_PP", {}, "continuous")
+    assert reg.validate_params("EB_PP", {}, "continuous") == {"engine": "analytic", "initial_prior": "flat"}
     assert reg.validate_params("PSCL", {"total_borrow": 40}, "continuous")["n_strata"] == 5
     rows = {r["method_id"]: r for r in reg.compatibility(_load("rbest_crohn"))}
     assert all(rows[m]["compatible"] for m in ("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE"))
-    assert "endpoint 'continuous' not supported" in rows["EB_PP"]["reasons"]
+    assert "endpoint 'continuous' not supported" not in rows["EB_PP"]["reasons"]
+    assert not any("historical stud" in r for r in rows["EB_PP"]["reasons"])   # several studies are pooled (EB_PP 0.2)
     assert not rows["PSCL"]["compatible"]
     assert {r["method_id"]: r for r in reg.compatibility(_load("synthetic_pscl_continuous_imbalanced_v1"))}["PSCL"]["compatible"]
 
@@ -84,16 +85,12 @@ def test_register_parameters_and_compatibility_by_endpoint():
 def test_gates_refuse_a_binary_estimand_or_method_on_a_continuous_dataset(plan_factory, tmp_path):
     reg = MethodRegister()
     ds = _load("rbest_crohn")
-    plan = plan_factory(ds, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "nb"}])
+    plan = plan_factory(ds, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "nb"}])
     assert estimand_endpoint_issues(plan, "continuous")
     with pytest.raises(ExecutionRefused, match="estimand does not match"):
         run_plan(plan, ds, reg, out_root=tmp_path)
     plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
     assert estimand_endpoint_issues(plan, "continuous") == [] and estimand_endpoint_issues(plan, "binary")
-    # every ready method has a continuous engine since stage 3; a binary-only method still under validation is refused
-    plan["configurations"].append({"config_id": "eb_pp", "method_id": "EB_PP", "role": "comparator", "params": {}, "label": "eb_pp"})
-    with pytest.raises(ExecutionRefused, match="EB_PP, which has no continuous engine"):
-        run_plan(plan, ds, reg, out_root=tmp_path, allow_pending=True)
 
 
 def test_planning_tools_describe_and_default_a_continuous_dataset():
@@ -103,9 +100,13 @@ def test_planning_tools_describe_and_default_a_continuous_dataset():
     assert d["validation"]["ok"] and d["current"]["control"]["mean"] == -63.1
     w = [h["n"] / h["sd"] ** 2 for h in ds["historical"]]   # precision-weighted (all Crohn sds are 88, so n-weighting gives the same)
     assert d["historical_pooled"]["mean"] == pytest.approx(sum(wi * h["mean"] for wi, h in zip(w, ds["historical"])) / sum(w), abs=1e-4)
-    cfgs = [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing"},
+    cfgs = [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}},
             {"config_id": "rmap", "method_id": "RMAP", "role": "primary", "params": {"robust_weight": 0.2, "robust_mean": -50}}]
-    check = tb.validate_plan({"request": {"text": "rMAP on the Crohn data", "received_at": "2026-10-26T00:00:00"}, "configurations": cfgs})
+    req = {"text": "rMAP on the Crohn data", "received_at": "2026-10-26T00:00:00"}
+    check = tb.validate_plan({"request": req, "configurations": cfgs})
+    assert not check["ok"] and any("beta_prior" in p for p in check["problems"])   # the centre has no default (RMAP 1.6)
+    cfgs[1]["params"]["beta_prior"] = {"mean": "historical_mean"}
+    check = tb.validate_plan({"request": req, "configurations": cfgs})
     assert check["ok"], check["problems"]
     est = check["normalised_plan"]["estimand"]
     assert est["quantities"] == ["mean_control", "mean_treatment", "mean_difference"] and est["control_vague_prior"]["dist"] == "normal"
@@ -126,7 +127,7 @@ def _closed_form_control(ds: dict, a0: float, s0: float) -> tuple[float, float]:
 def test_crohn_example_plan_runs_end_to_end(tmp_path):
     ds = _load("rbest_crohn")
     reg = MethodRegister()
-    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
+    plan = reference_power_prior_engines(example_plan(ds, status="confirmed", dataset_dir=DATASETS), always=True)   # the closed forms below
     check_plan(plan)
     assert plan["estimand"]["clinical_margin"] == pytest.approx(0.5 * ds["current"]["control"]["sd"], rel=1e-3)
     assert plan["decision_rules"][0]["direction"] == "less"            # CDAI: lower is better
@@ -145,7 +146,8 @@ def test_crohn_example_plan_runs_end_to_end(tmp_path):
     pos = {p["config_id"]: p for p in anchor_positions(rec.results)}
     assert pos["pp_a0_0.5"]["ess_position"] == pytest.approx(0.5, abs=1e-6)
     assert pos["full_pool"]["position_control_estimate"] == pytest.approx(1.0) and pos["pp_a0_0.5"]["position_p_control"] is None
-    for cid in ("rmap", "sam"):
+    assert "rmap" not in by       # continuous robust MAP waits for the analyst's centre of its intercept prior (RMAP 1.6)
+    for cid in ("sam",):
         assert 0 < pos[cid]["ess_position"] < 1
         assert comparison_summary(by[cid])["sigma_ref"] == pytest.approx(ds["current"]["control"]["sd"])
     facts = results_facts(plan, rec.results, ds)
@@ -155,7 +157,7 @@ def test_crohn_example_plan_runs_end_to_end(tmp_path):
 
 def test_participant_level_continuous_example_runs_end_to_end(tmp_path):
     ds = _load("synthetic_pscl_continuous_imbalanced_v1")
-    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
+    plan = reference_power_prior_engines(example_plan(ds, status="confirmed", dataset_dir=DATASETS))   # no CmdStan: reference engines
     assert any(c["method_id"] == "PSCL" for c in plan["configurations"])
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
@@ -165,3 +167,36 @@ def test_participant_level_continuous_example_runs_end_to_end(tmp_path):
     truth = ds["provenance"]["truth"]["mean_difference"]
     md = pscl["estimates"]["mean_difference"]
     assert md["interval"]["lower"] < truth < md["interval"]["upper"]
+
+
+def test_explanation_facts_carry_the_intercept_prior_robust_map_used():
+    # RMAP 1.6: with historical_mean the centre is patient-weighted; the dataset block's pooled mean is precision-weighted,
+    # so the explanation agent needs the centre that was used as a fact of its own
+    from dynborrow.agent.explain import quotables
+    ds = json.loads(json.dumps(_load("rbest_crohn")))
+    for h, sd in zip(ds["historical"], (60, 88, 120, 70, 90, 100)):
+        h["sd"] = sd
+    n = [h["n"] for h in ds["historical"]]; m = [h["mean"] for h in ds["historical"]]
+    centre = sum(a * b for a, b in zip(n, m)) / sum(n)
+    bp = {"mean": centre, "sd": 85.0, "mean_source": "historical_mean", "sd_source": "unit_information"}
+    res = [{"config_id": "rmap", "method_id": "RMAP", "status": "ok", "estimates": {},
+            "borrowing": {"weight": {"value": 0.8, "definition": "rmap_prespecified_informative_weight"},
+                          "conflict_diagnostics": {"beta_prior": bp, "tau_prior": {"dist": "HalfNormal", "scale": 44}}}}]
+    plan = {"configurations": [{"config_id": "rmap", "method_id": "RMAP", "role": "primary", "params": {"beta_prior": {"mean": "historical_mean"}}}]}
+    facts = results_facts(plan, res, ds)
+    cd = facts["configurations"][0]["borrowing"]["conflict_diagnostics"]
+    assert cd["intercept_prior_mean"] == pytest.approx(centre) and cd["intercept_prior_sd"] == 85.0
+    assert cd["intercept_prior_centre"] == "the patient-weighted mean of all historical patients"
+    assert abs(facts["dataset"]["pooled_historical"]["mean"] - centre) > 0.05      # differs from the precision-weighted mean
+    q = quotables(facts)["configurations/rmap/borrowing/conflict_diagnostics/intercept_prior_mean"]
+    assert q.value == pytest.approx(centre, abs=1e-3) and q.kind.startswith(("fix", "outcome"))
+    # a narrow prior far from zero keeps the digits its sd needs
+    narrow = dict(res[0], borrowing={"conflict_diagnostics": {"beta_prior": dict(bp, mean=1000.45, sd=0.02)}})
+    qn = quotables(results_facts(plan, [narrow], ds))["configurations/rmap/borrowing/conflict_diagnostics/intercept_prior_mean"]
+    assert "1000.45" in qn.text
+    tiny = dict(res[0], borrowing={"conflict_diagnostics": {"beta_prior": dict(bp, mean=12.34564, sd=0.00001)}})
+    ft = results_facts(plan, [tiny], ds)
+    assert ft["configurations"][0]["borrowing"]["conflict_diagnostics"]["intercept_prior_mean"] == pytest.approx(12.34564, abs=1e-6)
+    assert "12.34564" in quotables(ft)["configurations/rmap/borrowing/conflict_diagnostics/intercept_prior_mean"].text
+    # binary results and results without the record are unchanged
+    assert "intercept_prior_mean" not in results_facts(plan, [dict(res[0], borrowing={"conflict_diagnostics": {}})], ds)["configurations"][0]["borrowing"]["conflict_diagnostics"]

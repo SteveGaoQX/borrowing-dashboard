@@ -96,12 +96,19 @@ def points() -> list[dict]:
     return out
 
 
+# PS_SAM 1.2 changed the binary prior and the continuous default vague component; result files without this version
+# are not collected together with new ones
+PS_SAM_VERSION = "1.2"
+
+
 def configurations(sc: BenchmarkScenario) -> list[dict]:
     s_c = current_control_sd(sc)
     slopes = dict(zip(COVARIATES, sc.beta))
     ps_sam = {"delta": round(0.2 * s_c, 8), "trim": [0.01, 0.99], "prior_odds": 0.3}
+    if sc.outcome == "continuous":   # the plan's vague component, as designed (PS_SAM 1.2's default is SAMprior's unit-information prior)
+        ps_sam["nf_prior"] = {"mean": 0, "sd": float(f"{100 * s_c:.6g}")}
     adj = lambda cid, p: {"config_id": cid, "method_id": "ADJ_REG", "params": p}
-    return [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}},
+    return [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {"engine": "analytic"}},
             {"config_id": "pscl_A0", "method_id": "PSCL", "params": {"total_borrow": 0}},
             {"config_id": "pscl_A5", "method_id": "PSCL", "params": {"total_borrow": 5}},
             {"config_id": "ps_sam", "method_id": "PS_SAM", "params": ps_sam},
@@ -125,7 +132,7 @@ def spec_for(c: dict, reps: int) -> dict:
     return {"cell_id": c["cell_id"], "grid": GRID, "endpoint": sc.outcome, "option": c["option"], "point": c["point"], "note": c["note"],
             "seed": c["seed"], "reps": reps, "scenario_class": "BenchmarkScenario", "scenario_parameters": asdict(sc), "truth": truth,
             "configurations": configurations(sc), "estimand": estimand, "execution": dict(EXEC), "rule": dict(RULE),
-            "reference_config": "adj_trial", "benchmark_outputs": True}
+            "reference_config": "adj_trial", "benchmark_outputs": True, "ps_sam_version": PS_SAM_VERSION}
 
 
 def _logistic_fit(X: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -217,7 +224,7 @@ def collect(out_dir: Path, reps: int) -> None:
         oc = json.loads((out_dir / f"{c['cell_id']}.oc.json").read_text())
         ck = json.loads((out_dir / f"{c['cell_id']}.check.json").read_text())
         want = json.loads(json.dumps(spec_for(c, reps)))
-        for key in ("seed", "reps", "scenario_parameters", "truth", "estimand", "execution", "rule", "reference_config", "benchmark_outputs"):
+        for key in ("seed", "reps", "scenario_parameters", "truth", "estimand", "execution", "rule", "reference_config", "benchmark_outputs", "ps_sam_version"):
             if not _same(oc["cell"].get(key), want[key]):                 # R writes 15 significant digits, Python 17
                 raise SystemExit(f"{c['cell_id']}: {key} differs from the current design")
         if not _same([[r["config_id"], r["method_id"], r.get("params") or {}] for r in oc["results"]],

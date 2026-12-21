@@ -21,7 +21,7 @@ from ..schemas import ENDPOINT_QUANTITIES
 from .tools import ToolCall, ToolSpec, round_outcome
 
 EXPLAIN_PROMPT_PATH = Path(__file__).parent / "prompts" / "explanation_system.md"
-EXPLAIN_PROMPT_VERSION = "explanation-v0.3"
+EXPLAIN_PROMPT_VERSION = "explanation-v0.4"  # 0.4: each configuration's own log HR label (marginal / conditional), mixed runs said to differ
 _NUM = re.compile(r"(?<![\w.])([-−+]?\d+(?:\.\d+)?(?:[eE][-−+]?\d+)?)(\s?%)?")
 _REF = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 _SENTENCE_END = re.compile(r"(?<=[.!?。！？])\s+|\n+")
@@ -40,9 +40,36 @@ def _summary(est: dict | None, r: Callable[[Any], Any] = _r) -> dict | None:
             "interval_type": iv.get("type"), "level": iv.get("level"), "basis": est.get("basis")}
 
 
+def _is_num(x: Any) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
 def _number_list(v: Any) -> bool:
-    """Per-interval numbers (survival: e.g. SURV_EXNEX's posterior exchangeability probabilities)."""
-    return isinstance(v, list) and bool(v) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)
+    """Per-interval numbers (survival: e.g. SURV_EXNEX's posterior exchangeability probabilities). An entry may be missing
+    (None, or "NA" as R writes it: an interval where the quantity is not reported) as long as one is a number."""
+    return isinstance(v, list) and any(_is_num(x) for x in v) and all(_is_num(x) or x is None or x == "NA" for x in v)
+
+
+def _intercept_prior(cd: dict, endpoint: str) -> dict:
+    """The normal prior on the MAP intercept that a continuous RMAP fit used (RMAP 1.6), lifted out of its nested
+    record: its centre can be the patient-weighted mean of all historical patients, which differs from the
+    precision-weighted pooled mean of the dataset block when the historical sds differ."""
+    bp = cd.get("beta_prior")
+    if endpoint != "continuous" or not isinstance(bp, dict):
+        return {}
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
+    out = {}
+    if num(bp.get("sd")):
+        out["intercept_prior_sd"] = round_outcome(bp["sd"])
+    if num(bp.get("mean")):
+        # rounded like the other outcome facts, but never coarser than the prior's own sd needs (_outcome_decimals)
+        m, d = float(bp["mean"]), _outcome_decimals(abs(float(bp["mean"])), bp.get("sd") if num(bp.get("sd")) and bp["sd"] > 0 else None)
+        r = round_outcome(m)
+        out["intercept_prior_mean"] = round(m, d + 1) if d is not None and abs(r - m) > 10 ** -(d + 1) else r
+    centre = {"historical_mean": "the patient-weighted mean of all historical patients", "number": "set by the analyst"}.get(bp.get("mean_source"))
+    if centre:
+        out["intercept_prior_centre"] = centre
+    return out
 
 
 def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
@@ -92,8 +119,9 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
             "frequentist_decisions": [{"name": d.get("name"), "p_value": _r(d.get("p_value"))} for d in r.get("frequentist_decisions", []) or []],
             "borrowing": {"weight": {"value": _r((b.get("weight") or {}).get("value")), "definition": (b.get("weight") or {}).get("definition"), "note": (b.get("weight") or {}).get("note")},
                           "prior_ess": [{"value": _r(e.get("value")), "definition": e.get("definition")} for e in b.get("prior_ess", []) or []],
-                          "conflict_diagnostics": {k: (_r(v) if not isinstance(v, list) else [_r(x) for x in v]) for k, v in (b.get("conflict_diagnostics") or {}).items()
-                                                   if isinstance(v, (int, float, str)) or (endpoint == "survival" and _number_list(v))},
+                          "conflict_diagnostics": {k: (_r(v) if not isinstance(v, list) else [None if x == "NA" else _r(x) for x in v]) for k, v in (b.get("conflict_diagnostics") or {}).items()
+                                                   if isinstance(v, (int, float, str)) or (endpoint == "survival" and _number_list(v))}
+                                                  | _intercept_prior(b.get("conflict_diagnostics") or {}, endpoint),
                           # common currency across methods (same definitions for every configuration; see get_method_doc / compare.py)
                           "comparison": {k: _r(v) for k, v in comparison_summary(r).items()},
                           "anchor_position": {k: _r(pos.get(k)) for k in position_keys}},
@@ -119,20 +147,28 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
 # or an ESS, the definition that is printed with it.
 
 WEIGHT_LABELS = {
+    "eb_marginal_mle_delta": "empirical-Bayes fitted historical likelihood exponent",
     "a0_fixed": "fixed power-prior weight a0",
     "a0_posterior_mean": "posterior mean of the power-prior weight a0",
     "eb_marginal_mle_exposure_fraction": "exposure-weighted mean of the empirical-Bayes fitted historical discounts",
     "commensurate_tau_posterior_median": "posterior median of the commensurability precision tau, not a weight between zero and one",
     "discount_alpha": "discount-function weight alpha",
+    "elastic_g": "elastic step weight g (1 = the whole external posterior used as the control prior, 0 = not used)",
     "exnex_prior_ex_probability": "prior exchangeability probability, mean over the intervals",
     "external_weight_fixed": "fixed weight of each external control in the outcome model",
     "pooling_indicator": "pooling indicator, one when the history was pooled",
     "ps_borrow_total": "realised total borrowing in external controls' worth of information, not a power-prior a0",
+    "eb_rmap_informative_weight": "weight of the MAP component after the vague weight was chosen from the current control data",
+    "leap_exchangeability_posterior_mean": "posterior mean probability that a historical patient is exchangeable with the current trial",
     "rmap_posterior_informative_weight": "posterior weight of the informative MAP component",
     "rmap_prespecified_informative_weight": "prespecified weight of the informative MAP component",
     "sam_data_dependent_weight": "SAM data-dependent weight",
+    "selected_external_count": "number of external controls srEC kept, not a weight between zero and one",
+    "tan_two_step_weight": "Tan two-step weight of every external control in the Cox fit, exp(-c |log HR of external vs trial controls|)",
+    "cwpp_mean_case_weight": "mean case weight of the external control rows in the CWPP fit (one row per patient and interval)",
 }
 ESS_LABELS = {   # the whole wording printed in brackets after the number
+    "a0_weighted_external_n": "external controls counted at their study's a0",
     "beta_a_plus_b": "Beta a + b definition",
     "elir": "ELIR definition",
     "elir_events": "ELIR definition, in events",
@@ -246,6 +282,8 @@ def _kind(path: tuple, endpoint: str) -> str:
         return "level"
     if "estimates" in path and key in ("point", "sd", "lower", "upper"):
         return "fix3" if endpoint == "binary" else "outcome"
+    if key in ("intercept_prior_mean", "intercept_prior_sd"):     # outcome units (continuous RMAP)
+        return "outcome"
     if key in _COUNT_KEYS:
         return "count"
     if key in _ESS_KEYS or (len(path) > 3 and path[3] == "prior_ess"):
@@ -335,6 +373,10 @@ def quotables(facts: dict) -> dict[str, Quotable]:
                 arm = next((h for h in arm if str(h.get("study_id")) == key), {}) if isinstance(arm, list) else (arm or {}).get(key, {})
             sd = arm.get("sd") if isinstance(arm, dict) else None   # the pooled mean has no sd of its own: the smallest arm sd
             d = _outcome_decimals(abs(float(v)), sd if isinstance(sd, (int, float)) and sd > 0 else min(arm_sds, default=None))
+            kind = f"fix{d}" if d is not None else kind
+        elif kind == "outcome" and cfg and path[-1] == "intercept_prior_mean":   # the digits its own sd needs
+            sd = ((cfg.get("borrowing") or {}).get("conflict_diagnostics") or {}).get("intercept_prior_sd")
+            d = _outcome_decimals(abs(float(v)), sd if isinstance(sd, (int, float)) and sd > 0 else None)
             kind = f"fix{d}" if d is not None else kind
         tag, family = _tag(path, cfg, endpoint) if cfg else (None, None)
         text = format_number(v, kind) + (f" ({tag})" if tag else "")

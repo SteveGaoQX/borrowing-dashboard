@@ -60,7 +60,9 @@ def test_rmap_tool_gates_run_before_any_engine_call(tmp_path):
 
     prep = tool.prepare(dict(args, params={}))
     assert prep["status"] == "prepared"
-    assert prep["params_resolved"] == args["params"]  # the saved run used the register defaults
+    # the saved run (2026-10-19) used the register defaults of its time: tau_prior scale 0.5 (until RMAP 1.3) and
+    # n_components 3 (until RMAP 1.4); every other default is unchanged
+    assert prep["params_resolved"] == dict(args["params"], tau_prior={"dist": "HalfNormal", "scale": 1}, n_components=4)
     assert set(prep["param_sources"].values()) == {"register_default"}
 
 

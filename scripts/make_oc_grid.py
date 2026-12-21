@@ -54,16 +54,17 @@ from dynborrow.sim import track_s_binary as ts
 calibration_configurations = ts.calibration_configurations   # the Track-S ladders (mirrors make_oc_grid_continuous.py)
 
 CONFIGURATIONS = [
-    {"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}},
-    {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {}},
-    {"config_id": "pp_a0_0.5", "method_id": "PP_FIXED", "params": {"a0": 0.5}},
-    {"config_id": "npp", "method_id": "NPP", "params": {"a0_prior": {"dist": "beta", "a": 1, "b": 1}, "grid_size": 1001}},
+    {"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {"engine": "analytic"}},
+    {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {"engine": "analytic"}},
+    {"config_id": "pp_a0_0.5", "method_id": "PP_FIXED", "params": {"a0": 0.5, "engine": "analytic"}},   # the grid's engine (default now hdbayes)
+    {"config_id": "npp", "method_id": "NPP", "params": {"a0_prior": {"dist": "beta", "a": 1, "b": 1}, "grid_size": 1001, "engine": "quadrature"}},   # the grid's engine (binary default now hdbayes)
     {"config_id": "sam_d0.15", "method_id": "SAM", "params": {"delta": 0.15, "informative_prior": "pooled_beta"}},
-    {"config_id": "rmap_w0.2", "method_id": "RMAP", "params": {"tau_prior": {"dist": "HalfNormal", "scale": 0.5}, "robust_weight": 0.2,
+    {"config_id": "rmap_w0.2", "method_id": "RMAP", "params": {"tau_prior": {"dist": "HalfNormal", "scale": 0.5}, "robust_weight": 0.2, "n_components": 3,   # 3: the engine default before RMAP 1.4
                                                               "mcmc": {"chains": 2, "iter": 2000, "warmup": 500}}},
     {"config_id": "ttp_a0.05", "method_id": "TEST_THEN_POOL", "params": {"alpha_test": 0.05, "test": "chisq"}},
     {"config_id": "commensurate", "method_id": "COMMENSURATE", "params": {"tau_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001},
-                                                                         "mcmc": {"chains": 2, "iter": 1500, "warmup": 500, "adapt_delta": 0.95}}},
+                                                                         "mcmc": {"chains": 2, "iter": 1500, "warmup": 500, "adapt_delta": 0.95},
+                                                                         "engine": "rstan"}},   # the grid's engine, written out (default now psborrow2)
     {"config_id": "discount_weibull", "method_id": "DISCOUNT_PRIOR", "params": {"discount_function": "weibull", "alpha_max": 1}},
 ]
 P_C = 0.30

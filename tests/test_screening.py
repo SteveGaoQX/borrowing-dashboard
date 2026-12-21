@@ -55,7 +55,10 @@ def test_shifted_external_covariates_are_a_substantial_imbalance(name):
     assert smd["x1"] > 0.25 and smd["x2"] > 0.25              # the generator shifts the external x1, x2 by 0.5 SD
     rows = {r["method_id"]: r for r in method_overview(ds, dataset_dir=d, covariates=cov)}
     assert rows["PSCL"]["available"] and rows["PSCL"]["covariate_note"].startswith("priority")
-    assert "may be biased" in rows["PP_FIXED"]["covariate_note"]
+    assert "may be biased" in rows["SAM"]["covariate_note"]
+    # PP_FIXED and NPP (hdbayes, their default engine) fit the covariates on binary and continuous endpoints
+    assert rows["PP_FIXED"]["uses_covariates"] and rows["PP_FIXED"]["covariate_note"].startswith("priority")
+    assert rows["NPP"]["uses_covariates"] and rows["NPP"]["covariate_note"].startswith("priority")
     assert rows["NO_BORROW"]["covariate_note"].startswith("anchor")
 
 
@@ -92,7 +95,8 @@ def test_planning_agent_tool():
     box = PlanningToolbox(ds, dataset_dir=d)
     assert "assess_covariates" in {s.name for s in box.specs()}
     out = box.dispatch("assess_covariates", {})
-    assert out["verdict"] == "substantial" and out["covariate_aware_methods"] == ["PSCL", "PS_SAM"]
+    # the anchors, PP_FIXED, NPP, RMAP and COMMENSURATE: covariates optional, the data have them
+    assert out["verdict"] == "substantial" and out["covariate_aware_methods"] == ["NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "PSCL", "PS_SAM", "PS_PP", "COMMENSURATE", "LEAP", "PS_COMMENSURATE"]
     ds, d = load("synthetic_conflict_v1")
     assert PlanningToolbox(ds, dataset_dir=d).dispatch("assess_covariates", {})["covariate_aware_methods"] == []
 
@@ -115,10 +119,13 @@ def test_plan_has_every_available_ready_method_and_passes_the_gates(name):
 
 
 def test_a_method_the_plan_cannot_carry_is_left_out_with_its_reason():
-    """Survival NPP has no log HR yet, while the survival estimand reports one: NPP is listed, not run, and the gates'
-    reason goes to the review questions."""
+    """Survival NPP's previous engine (quadrature) has no log HR, while the survival estimand reports one: asked for, NPP
+    is listed, not run, and the gates' reason goes to the review questions. Its default engine (hdbayes) gives the log HR
+    and runs."""
     ds, d = load("synthetic_survival_v1")
     plan = comparison_plan(ds, dataset_dir=d)
+    assert "NPP" in [c["method_id"] for c in plan["configurations"]]
+    plan = comparison_plan(ds, dataset_dir=d, overrides={"NPP": {"engine": "quadrature"}})
     assert "NPP" not in [c["method_id"] for c in plan["configurations"]]
     assert any(q.startswith("NPP is available but not included") and "log_hr" in q for q in plan["review_questions"])
 
@@ -304,12 +311,13 @@ def test_a_grid_value_the_method_refuses_is_left_out_and_named():
     assert PlanningToolbox(ds, dataset_dir=d).validate_plan(none_left)["ok"]
 
 
-def test_no_grid_for_a_value_the_engine_derives_from_the_data():
-    """Continuous PS-SAM runs with delta = 0.2 current-control sd, set by the engine: nothing to scale at planning time."""
+def test_continuous_ps_sam_delta_is_the_clinical_margin_and_gets_a_grid():
+    """PS_SAM 1.2: continuous delta is required; the plan gives the clinical margin, which the grid scales."""
     ds, d = load("synthetic_pscl_continuous_imbalanced_v1")
     plan = comparison_plan(ds, dataset_dir=d, grids=True)
-    assert not any(g["base_config_id"] in ("ps_sam",) for g in plan["sensitivity"])
-    assert any(q.startswith("PS_SAM: no parameter grid") for q in plan["review_questions"])
+    m = plan["estimand"]["clinical_margin"]
+    assert next(g for g in plan["sensitivity"] if g["base_config_id"] == "ps_sam")["values"] == pytest.approx([0.5 * m, 1.5 * m])
+    assert not any(q.startswith("PS_SAM: no parameter grid") for q in plan["review_questions"])
     with_delta = comparison_plan(ds, dataset_dir=d, grids=True, overrides={"PS_SAM": {"delta": 2.0}})
     assert next(g for g in with_delta["sensitivity"] if g["base_config_id"] == "ps_sam")["values"] == [1.0, 3.0]
 
@@ -410,18 +418,18 @@ def test_the_explanation_describes_a_grid_result_with_the_value_it_ran_with(data
     plan = example_plan(dataset, include_sensitivity=True)
     facts = {c["config_id"]: c for c in results_facts(plan, all_saved_results(), dataset)["configurations"]}
     grid = facts["pp_a0_0.5__a0_0p25"]
-    assert grid["role"] == "sensitivity" and grid["params"] == {"a0": 0.25} and "a0 = 0.25" in grid["label"]
-    assert facts["pp_a0_0.5"]["role"] == "primary" and facts["pp_a0_0.5"]["params"] == {"a0": 0.5}
+    assert grid["role"] == "sensitivity" and grid["params"] == {"a0": 0.25, "engine": "hdbayes"} and "a0 = 0.25" in grid["label"]
+    assert facts["pp_a0_0.5"]["role"] == "primary" and facts["pp_a0_0.5"]["params"] == {"a0": 0.5, "engine": "hdbayes"}
 
 
 # ------------------------------------------------------------------------------------------- review questions (2026-11-18)
-def test_an_unset_choice_names_the_documented_default_not_none():
-    """Continuous PS-SAM has no delta in the plan and no register default: the engine uses 0.2 x the current-control sd.
-    The question used to read "is set to None (platform example value)"."""
+def test_continuous_ps_sam_delta_is_an_example_value_never_none():
+    """PS_SAM 1.2: continuous PS-SAM takes the clinical margin as delta, shown as a platform example value like SAM's.
+    Before 1.2 the plan left it unset (the question once read "is set to None (platform example value)")."""
     ds, d = load("synthetic_pscl_continuous_imbalanced_v1")
     questions = comparison_plan(ds, dataset_dir=d)["review_questions"]
     ps_sam = [q for q in questions if q.startswith("PS_SAM: ")]
-    assert len(ps_sam) == 1 and "documented default" in ps_sam[0] and "0.2 x the current-control sd" in ps_sam[0]
+    assert len(ps_sam) == 1 and "is set to 3.295 (platform example value)" in ps_sam[0]
     assert not any("None" in q for q in questions)
     assert any(q.startswith("SAM: ") and "is set to 3.295 (platform example value)" in q for q in questions)   # a set value is still shown
     # a value the analyst gives is no question at all, as before
@@ -459,3 +467,34 @@ def test_comparison_plan_takes_a_cutoff_for_every_endpoint(name):
     assert strip(base) == strip(cut)                       # only the cut-off changes, not the side or the quantity
     with pytest.raises(ValueError):
         comparison_plan(ds, reg, d, decision_probability=0.4)
+
+
+def test_optional_covariate_flag_follows_what_the_fit_did():
+    # COMMENSURATE's covariates are optional: before a result the flag follows the request; after a successful fit it
+    # follows the engine's diagnostics, so a summary-only reference fit (rstan, quadrature) or psborrow2's fallback to
+    # the summary data is read as unadjusted even on data with covariates
+    from dynborrow.screening import _row_uses_covariates, fitted_covariates
+    ds, d = load("synthetic_pscl_imbalanced_v1")
+    reg = MethodRegister()
+    cfg = {"config_id": "c", "method_id": "COMMENSURATE", "params": {}}
+    with_cov = {"status": "ok", "borrowing": {"conflict_diagnostics": {"covariates": [{"covariate": "x1"}]}}}
+    without = {"status": "ok", "borrowing": {"conflict_diagnostics": {"tau_posterior_median": 1.0}}}
+    assert fitted_covariates(with_cov) is True and fitted_covariates(without) is False and fitted_covariates({}) is None
+    assert _row_uses_covariates(reg, cfg, None, ds) is True                       # asked: adjust defaults to true
+    assert _row_uses_covariates(reg, cfg, with_cov, ds) is True
+    assert _row_uses_covariates(reg, cfg, without, ds) is False                   # the fit used no covariates
+    assert _row_uses_covariates(reg, dict(cfg, params={"adjust": False}), None, ds) is False
+    assert _row_uses_covariates(reg, {"config_id": "p", "method_id": "PSCL", "params": {}}, without, ds) is True
+    # PP_FIXED / NPP: a stored result is adjusted only when the engine it used is hdbayes; the reference engines
+    # (PP_FIXED analytic or BayesPPD, NPP quadrature, BayesPPD or NPP) are never adjusted, whatever the configuration
+    # asked for or the diagnostics say
+    hd = dict(with_cov, engine={"name": "hdbayes", "package": "hdbayes"})
+    for mid, refs in (("PP_FIXED", ("analytic", "BayesPPD")), ("NPP", ("quadrature", "BayesPPD", "NPP"))):
+        c = {"config_id": "x", "method_id": mid, "params": {"engine": "hdbayes"}}
+        assert _row_uses_covariates(reg, c, hd, ds) is True
+        for ref in refs:
+            assert _row_uses_covariates(reg, c, dict(with_cov, engine={"name": ref}), ds) is False
+    cds, _ = load("synthetic_pscl_continuous_imbalanced_v1")
+    c = {"config_id": "x", "method_id": "NPP", "params": {"engine": "hdbayes"}}
+    assert _row_uses_covariates(reg, c, hd, cds) is True
+    assert _row_uses_covariates(reg, c, dict(with_cov, engine={"name": "quadrature"}), cds) is False

@@ -694,5 +694,1006 @@
   ],
   "R": "R version 4.3.3 (2024-02-29)",
   "SelectiveIntegrative": "2.0",
-  "run_at": "2026-11-16 19:34:24 UTC"
+  "run_at": "2026-11-16 19:34:24 UTC",
+  "rule": "|ours - paper| <= 0.1 (reading error, x 10 scale) + 2 MC SE",
+  "rule_checks": [
+    {
+      "criterion": "Fig. 1, setting 1, N0 50, AIPW: |bias| x10",
+      "ours": 0.0891,
+      "paper": 0.42,
+      "tolerance": 0.5232,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 50, AIPW: SE x10",
+      "ours": 4.7311,
+      "paper": 2.75,
+      "tolerance": 0.3995,
+      "pass": false,
+      "gap": 1.5816
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 50, AIPW: RMSE x10",
+      "ours": 4.7319,
+      "paper": 2.8,
+      "tolerance": 0.3995,
+      "pass": false,
+      "gap": 1.5324
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 50, ACW: |bias| x10",
+      "ours": 0.0243,
+      "paper": 0.1,
+      "tolerance": 0.1834,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 50, ACW: SE x10",
+      "ours": 0.9329,
+      "paper": 0.82,
+      "tolerance": 0.1591,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 50, ACW: RMSE x10",
+      "ours": 0.9332,
+      "paper": 0.82,
+      "tolerance": 0.1591,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 50, selective: |bias| x10",
+      "ours": 0.094,
+      "paper": 0.35,
+      "tolerance": 0.4768,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 50, selective: SE x10",
+      "ours": 4.2122,
+      "paper": 1.85,
+      "tolerance": 0.3667,
+      "pass": false,
+      "gap": 1.9956
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 50, selective: RMSE x10",
+      "ours": 4.2133,
+      "paper": 1.87,
+      "tolerance": 0.3667,
+      "pass": false,
+      "gap": 1.9766
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 100, AIPW: |bias| x10",
+      "ours": 0.0119,
+      "paper": 0.1,
+      "tolerance": 0.2914,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 100, AIPW: SE x10",
+      "ours": 2.1401,
+      "paper": 1.88,
+      "tolerance": 0.2355,
+      "pass": false,
+      "gap": 0.0246
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 100, AIPW: RMSE x10",
+      "ours": 2.1401,
+      "paper": 1.88,
+      "tolerance": 0.2355,
+      "pass": false,
+      "gap": 0.0246
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 100, ACW: |bias| x10",
+      "ours": 0.0013,
+      "paper": 0.03,
+      "tolerance": 0.1744,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 100, ACW: SE x10",
+      "ours": 0.8315,
+      "paper": 0.83,
+      "tolerance": 0.1526,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 100, ACW: RMSE x10",
+      "ours": 0.8315,
+      "paper": 0.83,
+      "tolerance": 0.1526,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 100, selective: |bias| x10",
+      "ours": 0.1092,
+      "paper": 0.12,
+      "tolerance": 0.2619,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 100, selective: SE x10",
+      "ours": 1.8099,
+      "paper": 1.53,
+      "tolerance": 0.2146,
+      "pass": false,
+      "gap": 0.0653
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 100, selective: RMSE x10",
+      "ours": 1.8132,
+      "paper": 1.53,
+      "tolerance": 0.2146,
+      "pass": false,
+      "gap": 0.0686
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 200, AIPW: |bias| x10",
+      "ours": 0.0166,
+      "paper": 0.22,
+      "tolerance": 0.2551,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 200, AIPW: SE x10",
+      "ours": 1.7344,
+      "paper": 1.3,
+      "tolerance": 0.2098,
+      "pass": false,
+      "gap": 0.2246
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 200, AIPW: RMSE x10",
+      "ours": 1.7345,
+      "paper": 1.32,
+      "tolerance": 0.2098,
+      "pass": false,
+      "gap": 0.2047
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 200, ACW: |bias| x10",
+      "ours": 0.0022,
+      "paper": 0.1,
+      "tolerance": 0.1868,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 200, ACW: SE x10",
+      "ours": 0.9701,
+      "paper": 0.8,
+      "tolerance": 0.1614,
+      "pass": false,
+      "gap": 0.0086
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 200, ACW: RMSE x10",
+      "ours": 0.9701,
+      "paper": 0.8,
+      "tolerance": 0.1614,
+      "pass": false,
+      "gap": 0.0087
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 200, selective: |bias| x10",
+      "ours": 0.0888,
+      "paper": 0.12,
+      "tolerance": 0.2156,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 200, selective: SE x10",
+      "ours": 1.2929,
+      "paper": 0.97,
+      "tolerance": 0.1818,
+      "pass": false,
+      "gap": 0.141
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 200, selective: RMSE x10",
+      "ours": 1.2959,
+      "paper": 0.97,
+      "tolerance": 0.1818,
+      "pass": false,
+      "gap": 0.1441
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 300, AIPW: |bias| x10",
+      "ours": 0.0308,
+      "paper": 0.05,
+      "tolerance": 0.2388,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 300, AIPW: SE x10",
+      "ours": 1.5517,
+      "paper": 1.05,
+      "tolerance": 0.1982,
+      "pass": false,
+      "gap": 0.3035
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 300, AIPW: RMSE x10",
+      "ours": 1.552,
+      "paper": 1.04,
+      "tolerance": 0.1982,
+      "pass": false,
+      "gap": 0.3138
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 300, ACW: |bias| x10",
+      "ours": 0.0005,
+      "paper": 0.05,
+      "tolerance": 0.1882,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 300, ACW: SE x10",
+      "ours": 0.9859,
+      "paper": 0.83,
+      "tolerance": 0.1624,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 300, ACW: RMSE x10",
+      "ours": 0.9859,
+      "paper": 0.8,
+      "tolerance": 0.1624,
+      "pass": false,
+      "gap": 0.0235
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 300, selective: |bias| x10",
+      "ours": 0.0237,
+      "paper": 0.07,
+      "tolerance": 0.1955,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 300, selective: SE x10",
+      "ours": 1.0674,
+      "paper": 0.88,
+      "tolerance": 0.1676,
+      "pass": false,
+      "gap": 0.0198
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 300, selective: RMSE x10",
+      "ours": 1.0676,
+      "paper": 0.88,
+      "tolerance": 0.1676,
+      "pass": false,
+      "gap": 0.0201
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 400, AIPW: |bias| x10",
+      "ours": 0.0279,
+      "paper": 0.05,
+      "tolerance": 0.19,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 400, AIPW: SE x10",
+      "ours": 1.0059,
+      "paper": 1.0,
+      "tolerance": 0.1637,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 400, AIPW: RMSE x10",
+      "ours": 1.0062,
+      "paper": 1.0,
+      "tolerance": 0.1637,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 400, ACW: |bias| x10",
+      "ours": 0.029,
+      "paper": 0.05,
+      "tolerance": 0.1746,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 400, ACW: SE x10",
+      "ours": 0.8346,
+      "paper": 0.8,
+      "tolerance": 0.1528,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 400, ACW: RMSE x10",
+      "ours": 0.8351,
+      "paper": 0.82,
+      "tolerance": 0.1528,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 400, selective: |bias| x10",
+      "ours": 0.0492,
+      "paper": 0.07,
+      "tolerance": 0.1797,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 400, selective: SE x10",
+      "ours": 0.891,
+      "paper": 0.83,
+      "tolerance": 0.1564,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 1, N0 400, selective: RMSE x10",
+      "ours": 0.8923,
+      "paper": 0.84,
+      "tolerance": 0.1564,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 50, AIPW: |bias| x10",
+      "ours": 0.1512,
+      "paper": 0.1,
+      "tolerance": 0.4159,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 50, AIPW: SE x10",
+      "ours": 3.532,
+      "paper": 4.0,
+      "tolerance": 0.3236,
+      "pass": false,
+      "gap": 0.1444
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 50, AIPW: RMSE x10",
+      "ours": 3.5352,
+      "paper": 4.0,
+      "tolerance": 0.3236,
+      "pass": false,
+      "gap": 0.1412
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 50, ACW: |bias| x10",
+      "ours": 2.0145,
+      "paper": 2.43,
+      "tolerance": 0.1634,
+      "pass": false,
+      "gap": 0.252
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 50, ACW: SE x10",
+      "ours": 0.7093,
+      "paper": 0.63,
+      "tolerance": 0.1449,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 50, ACW: RMSE x10",
+      "ours": 2.1358,
+      "paper": 2.5,
+      "tolerance": 0.1449,
+      "pass": false,
+      "gap": 0.2193
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 50, selective: |bias| x10",
+      "ours": 0.0072,
+      "paper": 0.08,
+      "tolerance": 0.3941,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 50, selective: SE x10",
+      "ours": 3.288,
+      "paper": 3.5,
+      "tolerance": 0.3082,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 50, selective: RMSE x10",
+      "ours": 3.288,
+      "paper": 3.5,
+      "tolerance": 0.3082,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 100, AIPW: |bias| x10",
+      "ours": 0.0738,
+      "paper": 0.25,
+      "tolerance": 0.3477,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 100, AIPW: SE x10",
+      "ours": 2.7696,
+      "paper": 1.97,
+      "tolerance": 0.2753,
+      "pass": false,
+      "gap": 0.5243
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 100, AIPW: RMSE x10",
+      "ours": 2.7706,
+      "paper": 1.97,
+      "tolerance": 0.2753,
+      "pass": false,
+      "gap": 0.5252
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 100, ACW: |bias| x10",
+      "ours": 2.0032,
+      "paper": 2.38,
+      "tolerance": 0.1597,
+      "pass": false,
+      "gap": 0.2171
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 100, ACW: SE x10",
+      "ours": 0.6678,
+      "paper": 0.62,
+      "tolerance": 0.1423,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 100, ACW: RMSE x10",
+      "ours": 2.1116,
+      "paper": 2.45,
+      "tolerance": 0.1423,
+      "pass": false,
+      "gap": 0.1962
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 100, selective: |bias| x10",
+      "ours": 0.1476,
+      "paper": 0.27,
+      "tolerance": 0.3315,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 100, selective: SE x10",
+      "ours": 2.5887,
+      "paper": 2.0,
+      "tolerance": 0.2639,
+      "pass": false,
+      "gap": 0.3248
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 100, selective: RMSE x10",
+      "ours": 2.5929,
+      "paper": 2.03,
+      "tolerance": 0.2639,
+      "pass": false,
+      "gap": 0.299
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 200, AIPW: |bias| x10",
+      "ours": 0.0394,
+      "paper": 0.38,
+      "tolerance": 0.2424,
+      "pass": false,
+      "gap": 0.0982
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 200, AIPW: SE x10",
+      "ours": 1.5921,
+      "paper": 1.55,
+      "tolerance": 0.2008,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 200, AIPW: RMSE x10",
+      "ours": 1.5926,
+      "paper": 1.6,
+      "tolerance": 0.2008,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 200, ACW: |bias| x10",
+      "ours": 1.9121,
+      "paper": 2.43,
+      "tolerance": 0.1643,
+      "pass": false,
+      "gap": 0.3536
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 200, ACW: SE x10",
+      "ours": 0.7187,
+      "paper": 0.63,
+      "tolerance": 0.1455,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 200, ACW: RMSE x10",
+      "ours": 2.0427,
+      "paper": 2.5,
+      "tolerance": 0.1455,
+      "pass": false,
+      "gap": 0.3118
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 200, selective: |bias| x10",
+      "ours": 0.0763,
+      "paper": 0.33,
+      "tolerance": 0.2409,
+      "pass": false,
+      "gap": 0.0129
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 200, selective: SE x10",
+      "ours": 1.5748,
+      "paper": 1.6,
+      "tolerance": 0.1997,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 200, selective: RMSE x10",
+      "ours": 1.5766,
+      "paper": 1.65,
+      "tolerance": 0.1997,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 300, AIPW: |bias| x10",
+      "ours": 0.0295,
+      "paper": 0.1,
+      "tolerance": 0.2137,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 300, AIPW: SE x10",
+      "ours": 1.2716,
+      "paper": 1.08,
+      "tolerance": 0.1805,
+      "pass": false,
+      "gap": 0.0111
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 300, AIPW: RMSE x10",
+      "ours": 1.272,
+      "paper": 1.08,
+      "tolerance": 0.1805,
+      "pass": false,
+      "gap": 0.0114
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 300, ACW: |bias| x10",
+      "ours": 1.7883,
+      "paper": 2.22,
+      "tolerance": 0.1694,
+      "pass": false,
+      "gap": 0.2623
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 300, ACW: SE x10",
+      "ours": 0.7763,
+      "paper": 0.63,
+      "tolerance": 0.1491,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 300, ACW: RMSE x10",
+      "ours": 1.9495,
+      "paper": 2.28,
+      "tolerance": 0.1491,
+      "pass": false,
+      "gap": 0.1813
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 300, selective: |bias| x10",
+      "ours": 0.0364,
+      "paper": 0.0,
+      "tolerance": 0.2125,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 300, selective: SE x10",
+      "ours": 1.2573,
+      "paper": 1.1,
+      "tolerance": 0.1796,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 300, selective: RMSE x10",
+      "ours": 1.2578,
+      "paper": 1.12,
+      "tolerance": 0.1796,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 400, AIPW: |bias| x10",
+      "ours": 0.0274,
+      "paper": 0.32,
+      "tolerance": 0.1971,
+      "pass": false,
+      "gap": 0.0955
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 400, AIPW: SE x10",
+      "ours": 1.0861,
+      "paper": 0.9,
+      "tolerance": 0.1688,
+      "pass": false,
+      "gap": 0.0173
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 400, AIPW: RMSE x10",
+      "ours": 1.0864,
+      "paper": 0.95,
+      "tolerance": 0.1688,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 400, ACW: |bias| x10",
+      "ours": 1.7361,
+      "paper": 2.25,
+      "tolerance": 0.1711,
+      "pass": false,
+      "gap": 0.3428
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 400, ACW: SE x10",
+      "ours": 0.7952,
+      "paper": 0.62,
+      "tolerance": 0.1503,
+      "pass": false,
+      "gap": 0.0248
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 400, ACW: RMSE x10",
+      "ours": 1.9095,
+      "paper": 2.3,
+      "tolerance": 0.1503,
+      "pass": false,
+      "gap": 0.2401
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 400, selective: |bias| x10",
+      "ours": 0.0236,
+      "paper": 0.25,
+      "tolerance": 0.1984,
+      "pass": false,
+      "gap": 0.0279
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 400, selective: SE x10",
+      "ours": 1.1003,
+      "paper": 0.93,
+      "tolerance": 0.1697,
+      "pass": false,
+      "gap": 0.0006
+    },
+    {
+      "criterion": "Fig. 1, setting 2, N0 400, selective: RMSE x10",
+      "ours": 1.1005,
+      "paper": 0.95,
+      "tolerance": 0.1697,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 50, AIPW: |bias| x10",
+      "ours": 0.1701,
+      "paper": 0.08,
+      "tolerance": 0.392,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 50, AIPW: SE x10",
+      "ours": 3.2644,
+      "paper": 3.55,
+      "tolerance": 0.3067,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 50, AIPW: RMSE x10",
+      "ours": 3.2688,
+      "paper": 3.55,
+      "tolerance": 0.3067,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 50, ACW: |bias| x10",
+      "ours": 0.921,
+      "paper": 0.93,
+      "tolerance": 0.165,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 50, ACW: SE x10",
+      "ours": 0.7264,
+      "paper": 0.72,
+      "tolerance": 0.146,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 50, ACW: RMSE x10",
+      "ours": 1.173,
+      "paper": 1.18,
+      "tolerance": 0.146,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 50, selective: |bias| x10",
+      "ours": 0.3237,
+      "paper": 0.55,
+      "tolerance": 0.339,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 50, selective: SE x10",
+      "ours": 2.6725,
+      "paper": 3.05,
+      "tolerance": 0.2692,
+      "pass": false,
+      "gap": 0.1083
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 50, selective: RMSE x10",
+      "ours": 2.692,
+      "paper": 3.1,
+      "tolerance": 0.2692,
+      "pass": false,
+      "gap": 0.1388
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 100, AIPW: |bias| x10",
+      "ours": 0.0448,
+      "paper": 0.05,
+      "tolerance": 0.2974,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 100, AIPW: SE x10",
+      "ours": 2.2073,
+      "paper": 1.93,
+      "tolerance": 0.2397,
+      "pass": false,
+      "gap": 0.0376
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 100, AIPW: RMSE x10",
+      "ours": 2.2078,
+      "paper": 1.95,
+      "tolerance": 0.2397,
+      "pass": false,
+      "gap": 0.018
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 100, ACW: |bias| x10",
+      "ours": 0.8909,
+      "paper": 0.87,
+      "tolerance": 0.1651,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 100, ACW: SE x10",
+      "ours": 0.7274,
+      "paper": 0.68,
+      "tolerance": 0.1461,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 100, ACW: RMSE x10",
+      "ours": 1.1502,
+      "paper": 1.12,
+      "tolerance": 0.1461,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 100, selective: |bias| x10",
+      "ours": 0.2391,
+      "paper": 0.43,
+      "tolerance": 0.2763,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 100, selective: SE x10",
+      "ours": 1.9711,
+      "paper": 1.77,
+      "tolerance": 0.2248,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 100, selective: RMSE x10",
+      "ours": 1.9856,
+      "paper": 1.82,
+      "tolerance": 0.2248,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 200, AIPW: |bias| x10",
+      "ours": 0.0093,
+      "paper": 0.25,
+      "tolerance": 0.2292,
+      "pass": false,
+      "gap": 0.0116
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 200, AIPW: SE x10",
+      "ours": 1.4441,
+      "paper": 1.6,
+      "tolerance": 0.1914,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 200, AIPW: RMSE x10",
+      "ours": 1.4441,
+      "paper": 1.63,
+      "tolerance": 0.1914,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 200, ACW: |bias| x10",
+      "ours": 0.7863,
+      "paper": 0.8,
+      "tolerance": 0.1704,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 200, ACW: SE x10",
+      "ours": 0.7876,
+      "paper": 0.72,
+      "tolerance": 0.1499,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 200, ACW: RMSE x10",
+      "ours": 1.113,
+      "paper": 1.1,
+      "tolerance": 0.1499,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 200, selective: |bias| x10",
+      "ours": 0.1393,
+      "paper": 0.02,
+      "tolerance": 0.2241,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 200, selective: SE x10",
+      "ours": 1.3877,
+      "paper": 1.52,
+      "tolerance": 0.1879,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 200, selective: RMSE x10",
+      "ours": 1.3946,
+      "paper": 1.55,
+      "tolerance": 0.1879,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 300, AIPW: |bias| x10",
+      "ours": 0.0324,
+      "paper": 0.08,
+      "tolerance": 0.2026,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 300, AIPW: SE x10",
+      "ours": 1.1475,
+      "paper": 1.02,
+      "tolerance": 0.1726,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 300, AIPW: RMSE x10",
+      "ours": 1.1479,
+      "paper": 1.03,
+      "tolerance": 0.1726,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 300, ACW: |bias| x10",
+      "ours": 0.7625,
+      "paper": 0.92,
+      "tolerance": 0.1701,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 300, ACW: SE x10",
+      "ours": 0.7834,
+      "paper": 0.74,
+      "tolerance": 0.1496,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 300, ACW: RMSE x10",
+      "ours": 1.0932,
+      "paper": 1.18,
+      "tolerance": 0.1496,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 300, selective: |bias| x10",
+      "ours": 0.1521,
+      "paper": 0.33,
+      "tolerance": 0.2052,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 300, selective: SE x10",
+      "ours": 1.1762,
+      "paper": 1.02,
+      "tolerance": 0.1745,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 300, selective: RMSE x10",
+      "ours": 1.186,
+      "paper": 1.05,
+      "tolerance": 0.1745,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 400, AIPW: |bias| x10",
+      "ours": 0.0544,
+      "paper": 0.02,
+      "tolerance": 0.1841,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 400, AIPW: SE x10",
+      "ours": 0.9401,
+      "paper": 0.93,
+      "tolerance": 0.1595,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 400, AIPW: RMSE x10",
+      "ours": 0.9417,
+      "paper": 0.92,
+      "tolerance": 0.1595,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 400, ACW: |bias| x10",
+      "ours": 0.7578,
+      "paper": 0.77,
+      "tolerance": 0.1682,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 400, ACW: SE x10",
+      "ours": 0.7625,
+      "paper": 0.75,
+      "tolerance": 0.1483,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 400, ACW: RMSE x10",
+      "ours": 1.0751,
+      "paper": 1.08,
+      "tolerance": 0.1483,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 400, selective: |bias| x10",
+      "ours": 0.1407,
+      "paper": 0.22,
+      "tolerance": 0.1859,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 400, selective: SE x10",
+      "ours": 0.9604,
+      "paper": 0.95,
+      "tolerance": 0.1608,
+      "pass": true
+    },
+    {
+      "criterion": "Fig. 1, setting 3, N0 400, selective: RMSE x10",
+      "ours": 0.9706,
+      "paper": 0.97,
+      "tolerance": 0.1608,
+      "pass": true
+    }
+  ],
+  "n_checks": 135,
+  "n_passed": 86,
+  "verdict": "partly reproduced",
+  "pass": false
 }

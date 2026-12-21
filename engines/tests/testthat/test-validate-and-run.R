@@ -10,9 +10,9 @@ test_that("validation catches x > n, duplicate ids, wrong arm", {
 
 test_that("run_configuration returns a schema-shaped result and fails safely", {
   d <- example_dataset()
-  env <- list(config = list(config_id = "c1", method_id = "PP_FIXED", role = "primary", params = list(a0 = 0.5), label = "PP 0.5"),
+  env <- list(config = list(config_id = "c1", method_id = "PP_FIXED", role = "primary", params = list(a0 = 0.5, engine = "analytic"), label = "PP 0.5"),
               estimand = example_estimand(), execution = example_execution(), decision_rules = list(list(name = "sup", quantity = "risk_difference", direction = "greater", threshold = 0, probability = 0.975)),
-              data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.0")
+              data_hash = "sha256:test", config_hash = "sha256:test", method_version = "2.0")
   r <- run_configuration(env, d)
   expect_equal(r$status, "ok")
   expect_equal(r$decision_probabilities[[1]]$name, "sup")

@@ -60,7 +60,7 @@ for arg in "$@"; do
     --restore-r)
       echo "== restoring R library (this compiles packages; be patient)"
       have Rscript || { fail "R required"; exit 1; }
-      ( cd engines && RENV_PATHS_LIBRARY="$ROOT/engines/renv/library" Rscript -e 'options(repos=c(CRAN="https://cloud.r-project.org")); if (!requireNamespace("renv", quietly=TRUE)) install.packages("renv"); renv::restore(prompt=FALSE)' ) && ok "renv restore done" || fail "renv restore failed";;
+      ( cd engines && RENV_PATHS_LIBRARY="$ROOT/engines/renv/library" Rscript -e 'options(repos=c(CRAN="https://cloud.r-project.org")); if (!requireNamespace("renv", quietly=TRUE)) install.packages("renv"); renv::restore(packages="caret", prompt=FALSE); renv::restore(prompt=FALSE)' ) && ok "renv restore done" || fail "renv restore failed";;
     --test)
       echo "== running tests"
       [ -x .venv/bin/pytest ] && .venv/bin/pytest -q tests || warn "pytest not available"

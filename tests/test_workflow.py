@@ -215,9 +215,12 @@ def test_confirmation_check_repeats_at_execution(dataset, execute):
 def test_noninteractive_confirmation_accepts_explicit_defaults_and_notes(dataset):
     template = workflow.example_template(dataset)
     plan = copy.deepcopy(template)
-    plan["configurations"][-1]["params"]["engine"] = "analytic"
+    pp = next(c for c in plan["configurations"] if c["method_id"] == "PP_FIXED")
+    assert template["configurations"][plan["configurations"].index(pp)]["params"]["engine"] == "analytic"   # named in the template
     plan["review_questions"] = ["Interpret the conflict diagnostics carefully."]
     assert matches_example(plan, template)
+    pp["params"].pop("engine")                       # left to the default, PP_FIXED 2.0 runs hdbayes: not the example
+    assert not matches_example(plan, template)
 
 
 @pytest.mark.parametrize("change", ["discount", "prior", "draws", "question", "method"])

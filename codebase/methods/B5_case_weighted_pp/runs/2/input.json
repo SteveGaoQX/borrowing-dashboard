@@ -1,0 +1,22 @@
+{
+  "title": "Compatibility and calibration functions",
+  "inputs": {
+    "hazards": {
+      "event": [0.2, 0.4],
+      "censoring": [0.1, 0.05]
+    },
+    "coefficients": {
+      "x1": 0.25,
+      "x2": -0.2
+    },
+    "observation_covariates": {
+      "x1": 0.6,
+      "x2": 1
+    },
+    "scaled_observations_z": [0.05, 0.3, 1, 2, 5],
+    "predictive_draws": 65536,
+    "predictive_seeds": [72000, 72001],
+    "p_values": [1, 1.5, 3],
+    "t_values": [0, 0.95, 0.99]
+  }
+}

@@ -8,6 +8,16 @@ current control data and g is a monotone **elastic function** (logistic or step)
 trial by simulation, from a clinically significant difference δ and a power–type-I utility, so borrowing is strong when the
 data agree and switches off when they differ by about δ; the prior effective sample size is simply g(T)·n_h.
 
+## In the platform
+
+`engines/R/41_engine_elastic_prior.R` (ELASTIC_PRIOR 1.0, binary and continuous, in Studio): the step elastic function of
+equation (5). T as in the paper and in Zhenyu's scripts; the threshold t_q0 (historical data held fixed, as in their
+calibration) is computed exactly instead of from simulated trials (binary: enumerating x_c ~ Binomial(n_c, x_h / n_h);
+continuous: one integral over the chi-square of the current sd, depending on n_h and n_c only); q0 is
+required (the paper picks it at the design stage). g = 1 uses the historical posterior as the control prior, g = 0 the
+vague prior alone, so the result is PP_FIXED's at a0 = g. One historical study. Not done: the logistic elastic function
+and its calibration, several studies (elastic MAP), covariates in T, survival.
+
 ## Candidate code
 
 | # | name | kind | version | URL | endpoints | snapshot |

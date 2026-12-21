@@ -41,6 +41,16 @@
         "binary"
       ],
       "note": "platform adapter around SAMprior + RBesT::postmix"
+    },
+    {
+      "name": "engine_sam_survival",
+      "kind": "in-house",
+      "version": "borrowengines 0.1.0 (SAM 1.4)",
+      "url": "engines/R/39_engine_sam_survival.R",
+      "endpoints": [
+        "survival"
+      ],
+      "note": "论文 Web Appendix D 的 exponential model：每个 arm 一个常数 hazard，Gamma mixture prior 闭式更新；weight 每次运行都和 SAMprior::SAM_weight（gammaMix）对一遍"
     }
   ],
   "chosen": "SAMprior",
@@ -56,7 +66,7 @@
     "summary": "结论是 codebase confirmed，即所选代码在一个小例子上跑通了。2026-10-19 在这台 Mac（Steve 的 MacBook，StevedeMBP，R 4.5.1）上运行冒烟测试 smoke_test.R（在一个很小的例子上把所选代码跑一遍），例子是 binary：历史对照 20/80，当前对照 13/30，治疗组 18/30，δ（临床上有意义的差值）= 0.15，信息先验成分 Beta(21, 61)（历史数据在 Beta(1,1) 上合并），模糊成分 Beta(1,1)，权重用 LRT（似然比检验），版本是 SAMprior 3.0.0 加 RBesT 1.12.0。结果是 SAM 权重 w = 0.1029（当前对照率 0.433 对历史 0.256 属于冲突，所以权重低），与论文公式一致到 1e-10，对照率 p_c 的后验均值 0.4268，与手写的共轭混合更新一致到 1e-10，P(p_t > p_c) = 0.906。冒烟测试只跑了 binary，continuous 和生存的路径没有跑。"
   },
   "simulation_validation_status": "partially validated",
-  "validation_evidence": "整体记为 partially validated（只有部分终点有验证）：binary 和 continuous 有依据，生存没有。binary 记为 validated (check + package)，即既有我们自己的核对，也有官方包的标准用法：engines 测试（engines/tests/testthat/ 下的平台测试）里 test-package-engines.R 确认权重等于 SAMprior::SAM_weight 和论文的 LRT（似然比检验）公式（容差 1e-10），test-reference-runs.R 确认后验等于共轭混合更新（容差 1e-8），2026-10-19 重跑全部通过。binary 还有两项独立核对：MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的 M1_SAM 参考运行被一个完全独立的基础 R 重写在 16 个量上全部复现（最差相差 1.7e-5，见 reference/run_M1_SAM.R、answers/M1_SAM.csv、tolerances.csv），SAM 论文 Table 1 Case 1 也用基础 R 精确枚举复现了，八个格子都在 0.0115 以内（stat_ai/workspace 2/RDB_001，reproduce_sam_table1_case1.R）。continuous 记为 validated (check + package)：2026-10-26 平台接上了 continuous（engines/R/22_engines_continuous.R 的 engine_sam_samprior_normal，走 SAMprior 的 normMix 路线），engines 测试 test-continuous.R 在 RBesT 的 Crohn 例子上确认权重等于 SAMprior::SAM_weight 和闭式的正态 LRT 公式（容差 1e-10），在合成数据上确认用汇总量（均值、n、标准差）算的权重等于 SAM_weight 用原始个体数据算的权重（容差 1e-8），先验等于 SAMprior::SAM_prior，后验等于 RBesT::postmix；另外 WOW 论文也按标准方式调用了 SAMprior 的 normMix。论文 Table 2（正态终点）还没有复现。生存记为 used, unchecked（用过但没核对）：只有 T-RECS 项目的 SAM_survival.R 用过，从没大规模跑过。以上核对都还没有存成 runs/ 下的可重跑文件夹。",
+  "validation_evidence": "整体记为 partially validated：三个终点都有核对，但论文的 Table 2（正态）和 Table S4（生存）没有复现，核对也还没有存成 runs/ 下的可重跑文件夹。binary 记为 validated (check + package)，即既有我们自己的核对，也有官方包的标准用法：engines 测试（engines/tests/testthat/ 下的平台测试）里 test-package-engines.R 确认权重等于 SAMprior::SAM_weight 和论文的 LRT（似然比检验）公式（容差 1e-10），test-reference-runs.R 确认后验等于共轭混合更新（容差 1e-8），2026-10-19 重跑全部通过。binary 还有两项独立核对：MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的 M1_SAM 参考运行被一个完全独立的基础 R 重写在 16 个量上全部复现（最差相差 1.7e-5，见 reference/run_M1_SAM.R、answers/M1_SAM.csv、tolerances.csv），SAM 论文 Table 1 Case 1 也用基础 R 精确枚举复现了，八个格子都在 0.0115 以内（stat_ai/workspace 2/RDB_001，reproduce_sam_table1_case1.R）。continuous 记为 validated (check + package)：2026-10-26 平台接上了 continuous（engines/R/22_engines_continuous.R 的 engine_sam_samprior_normal，走 SAMprior 的 normMix 路线），engines 测试 test-continuous.R 在 RBesT 的 Crohn 例子上确认权重等于 SAMprior::SAM_weight 和闭式的正态 LRT 公式（容差 1e-10），在合成数据上确认用汇总量（均值、n、标准差）算的权重等于 SAM_weight 用原始个体数据算的权重（容差 1e-8），先验等于 SAMprior::SAM_prior，后验等于 RBesT::postmix；另外 WOW 论文也按标准方式调用了 SAMprior 的 normMix。论文 Table 2（正态终点）还没有复现。生存（SAM 1.4，2026-12-20 接进平台）记为 validated (check + package)：engines/R/39_engine_sam_survival.R 照论文 Web Appendix D 的 exponential model 写，weight 在 test-sam-survival.R 里和 SAMprior::SAM_weight（gammaMix，LRT 和 PPR，含没有 event、λ_h − δ < 0、几千个 event 的情形）一致到 1e-10，后验和 prior × likelihood 的数值积分一致到 1e-7，RMST、survival 和 log HR 和 exponential model 的闭式一致；tests/test_sam_survival.py 查了注册、compare-all 要求填 δ 和 Python 到 R 的整条路径。论文 Table S4 没有复现。T-RECS 项目的 SAM_survival.R 是另一份代码，不接平台。以上核对都还没有存成 runs/ 下的可重跑文件夹。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
@@ -112,12 +122,12 @@
   "validation_by_endpoint": {
     "binary": "validated (check + package): engines tests (weight = paper LRT formula, conjugate posterior); WOW through SAMprior",
     "continuous": "validated (check + package): engines test-continuous.R: weight = SAMprior SAM_weight and the closed-form normal LRT (1e-10; raw-data weight 1e-8), prior = SAM_prior, posterior = postmix (2026-10-26); WOW through SAMprior normMix",
-    "survival": "used, unchecked: RWD_survival SAM_survival.R follows SAMprior's exponential route; never run at scale"
+    "survival": "validated (check + package): engines test-sam-survival.R: weight = SAMprior SAM_weight (gammaMix, LRT and PPR) to 1e-10, posterior = numerical integration of prior x likelihood, RMST / survival / log HR = exponential closed forms (SAM 1.4, 2026-12-20); Table S4 not reproduced"
   },
   "validation_summary_en": {
     "binary": "Weights equal SAMprior's SAM_weight and the paper's LRT formula to 1e-10; posteriors equal the conjugate mixture update; SAMprior also used in our earlier simulation study.",
     "continuous": "Weights equal SAMprior's SAM_weight and the closed-form normal LRT to 1e-10 (1e-8 from raw data); prior and posterior equal SAM_prior and postmix; SAMprior also used in our earlier study.",
-    "survival": "Our earlier survival study's exponential SAM code (SAMprior's exponential route) was used but never run at scale or checked against a reference."
+    "survival": "Platform engine, the paper's exponential model: weights equal SAMprior's SAM_weight to 1e-10; posterior, RMST, survival and log HR match exact references. Table S4 not reproduced."
   },
   "notes": ""
 }

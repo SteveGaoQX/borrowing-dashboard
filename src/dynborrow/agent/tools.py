@@ -3,6 +3,7 @@ dicts so that the LangGraph workflow calls the same code with either subscriptio
 posterior; nothing here reads the benchmark answers."""
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import json
 import math
@@ -11,12 +12,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from ..engine.runner import sensitivity_changes
 from ..provenance import dataset_hash
 from ..register import MethodRegister, ParamError, UnknownMethod
 from ..screening import assess_covariates, uses_covariates
 from ..schemas import SchemaError, check_dataset, estimand_endpoint_issues, plan_semantic_issues, schema_errors, dataset_semantic_issues
 
-PROMPT_VERSION = "planning-v0.11"  # 0.11 (2026-11-18): the agent edits a code-recommended starting draft; 0.10: new tool assess_covariates; 0.9: same prompt file, now run through the LangGraph harness and a subscription CLI
+PROMPT_VERSION = "planning-v0.22"  # 0.22: binary NPP default engine hdbayes (per-study a0, covariates), quadrature reference; NO_BORROW / FULL_POOL default engine hdbayes (PP_FIXED's model at a0 = 0 / 1, covariates); continuous EB_PP pools several historical studies; 0.21: PP_FIXED binary/continuous and continuous NPP default engine hdbayes (covariates, estimated sd, per-study a0), analytic / quadrature references; 0.20: survival PP_FIXED / NPP default engine hdbayes (PH, covariates, conditional log HR), NPP on survival listed; 0.19: survival method COMMENSURATE_SURV (ready); 0.18: new method PS_PP; rule 3 exception for the PSKM / PS_PP total_borrow example value; 0.17: new survival method PSKM (tau required with no default and equal to t_star, total_borrow example from list_methods example_values, test_sides); 0.16: continuous RMAP beta_prior.mean required, no default (historical_mean or a number; ask when not given), sd default unit_information; 0.15: PS-SAM delta required on a continuous endpoint, continuous vague component SAMprior's unit-information (PS_SAM 1.2); 0.14: RMAP binary tau_prior default 1 (was 0.5) and n_components default 4 (was 3); 0.13: continuous COMMENSURATE default engine psborrow2 (covariates, estimated sd), quadrature / rstan references; 0.12: continuous EB_PP scope; 0.11 (2026-11-18): the agent edits a code-recommended starting draft; 0.10: new tool assess_covariates; 0.9: same prompt file, now run through the LangGraph harness and a subscription CLI
 
 
 def round_outcome(x: Any) -> Any:
@@ -56,6 +58,16 @@ class PlanningToolbox:
         self.calls: list[ToolCall] = []
         self.submitted_plan: dict | None = None
         self.data_hash = dataset_hash(dataset, dataset_dir)
+        self._srec_earliest: dict = {}      # srEC survival: the records' earliest follow-up time, read once per toolbox
+        self._compat_rows: list[dict] | None = None   # the register's compatibility for this dataset, worked out once
+
+    def _compatibility(self) -> list[dict]:
+        """The register's compatibility rows for this toolbox's dataset. The dataset and its folder are fixed for the
+        toolbox (data_hash is taken once), so the scan, which reads the participant-level records for LEAP, runs once;
+        each caller gets its own copy."""
+        if self._compat_rows is None:
+            self._compat_rows = self.register.compatibility(self.dataset, dataset_dir=self.dataset_dir)
+        return copy.deepcopy(self._compat_rows)
 
     # ---- tool implementations -------------------------------------------------------------------------------
     def describe_dataset(self) -> dict:
@@ -119,16 +131,18 @@ class PlanningToolbox:
         }
 
     def list_methods(self) -> dict:
-        rows = self.register.compatibility(self.dataset)
+        rows = self._compatibility()
+        from ..screening import example_values    # the platform's example values for this dataset (e.g. PSKM total_borrow)
         return {"register_version": self.register.version,
-                "executable_and_compatible": [r for r in rows if r["compatible"]],
+                "executable_and_compatible": [dict(r, example_values=ex) if (ex := example_values(r["method_id"], self.dataset)) else r
+                                              for r in rows if r["compatible"]],
                 "excluded": [{"method_id": r["method_id"], "name": r["name"], "status": r["status"], "reasons": r["reasons"]} for r in rows if not r["compatible"]],
                 "status_definitions": self.register.status_definitions}
 
     def assess_covariates(self) -> dict:
         out = assess_covariates(self.dataset, self.dataset_dir)
-        out["covariate_aware_methods"] = [r["method_id"] for r in self.register.compatibility(self.dataset)
-                                          if r["compatible"] and uses_covariates(self.register, r["method_id"])]
+        out["covariate_aware_methods"] = [r["method_id"] for r in self._compatibility()
+                                          if r["compatible"] and uses_covariates(self.register, r["method_id"], None, self.dataset)]
         return out
 
     def get_method_doc(self, method_id: str) -> dict:
@@ -148,6 +162,8 @@ class PlanningToolbox:
             if plan["dataset_ref"]["data_hash"] != self.data_hash:
                 problems.append("dataset_ref.data_hash does not match the dataset under analysis")
             seen = set()
+            earliest = self._srec_earliest
+            compat = {r["method_id"]: r for r in self._compatibility()}
             for c in plan["configurations"]:
                 try:
                     m = self.register.get(c["method_id"])
@@ -158,26 +174,47 @@ class PlanningToolbox:
                     problems.append(f"{c['config_id']}: {m.method_id} has status {m.status} and is not executable; list it under unsupported_requests instead")
                 try:
                     full = self.register.validate_params(m.method_id, c.get("params"), self.dataset["endpoint"]["type"])
+                    from ..register import endpoint_param_issues
+                    problems += [f"{c['config_id']}: {x}" for x in endpoint_param_issues(m.method_id, full, self.dataset["endpoint"]["type"])]
                     if self.dataset["endpoint"]["type"] == "survival":
                         from ..survival import survival_param_issues
                         problems += [f"{c['config_id']}: {x}" for x in survival_param_issues(m.method_id, full, self.dataset, plan["execution"]["n_draws"])]
+                        if m.method_id == "SREC":
+                            from ..survival import srec_survival_issues
+                            problems += [f"{c['config_id']}: {x}" for x in srec_survival_issues(self.dataset, plan["estimand"], full, self.dataset_dir, earliest)]
+                        if m.method_id in ("TAN_TWO_STEP", "CWPP"):
+                            from ..survival import external_control_issues
+                            problems += [f"{c['config_id']}: {x}" for x in external_control_issues(
+                                m.method_id, self.dataset, plan["estimand"], self.dataset_dir, earliest, data=False, params=full)]
                 except ParamError as e:
                     problems.append(f"{c['config_id']}: {e}")
-                comp = {r["method_id"]: r for r in self.register.compatibility(self.dataset)}.get(m.method_id)
+                comp = compat.get(m.method_id)
                 if comp and not comp["compatible"]:
                     problems.append(f"{c['config_id']}: {m.method_id} is not compatible with this dataset: {'; '.join(comp['reasons'])}")
                 seen.add(m.method_id)
             for s in plan.get("sensitivity", []):
                 base = next((c for c in plan["configurations"] if c["config_id"] == s["base_config_id"]), None)
                 if base:
-                    for v in s["values"]:
+                    for change in sensitivity_changes(s):
                         try:
-                            full = self.register.validate_params(base["method_id"], dict(base.get("params", {}), **{s["param"]: v}),
+                            full = self.register.validate_params(base["method_id"], dict(base.get("params", {}), **change),
                                                                  self.dataset["endpoint"]["type"])
+                            from ..register import endpoint_param_issues
+                            problems += [f"sensitivity on {s['base_config_id']}: {x}"
+                                         for x in endpoint_param_issues(base["method_id"], full, self.dataset["endpoint"]["type"])]
                             if self.dataset["endpoint"]["type"] == "survival":
                                 from ..survival import survival_param_issues
                                 problems += [f"sensitivity on {s['base_config_id']}: {x}"
                                              for x in survival_param_issues(base["method_id"], full, self.dataset, plan["execution"]["n_draws"])]
+                                if base["method_id"] == "SREC":
+                                    from ..survival import srec_survival_issues
+                                    problems += [f"sensitivity on {s['base_config_id']}: {x}"
+                                                 for x in srec_survival_issues(self.dataset, plan["estimand"], full, self.dataset_dir, earliest)]
+                                if base["method_id"] in ("TAN_TWO_STEP", "CWPP"):
+                                    from ..survival import external_control_issues
+                                    problems += [f"sensitivity on {s['base_config_id']} ({', '.join(f'{k} = {x2}' for k, x2 in change.items())}): {x}"
+                                                 for x in external_control_issues(base["method_id"], self.dataset, plan["estimand"],
+                                                                                  self.dataset_dir, earliest, data=False, params=full)]
                         except ParamError as e:
                             problems.append(f"sensitivity on {s['base_config_id']}: {e}")
             if plan["configurations"] and self.dataset.get("historical") and "NO_BORROW" not in seen:
@@ -207,6 +244,8 @@ class PlanningToolbox:
             est.setdefault("quantities", ["rmst_control", "rmst_treatment", "rmst_difference", "survival_control", "survival_treatment"])
             est.setdefault("treatment_prior", dict(SURVIVAL_VAGUE_PRIOR))
             est.setdefault("control_vague_prior", dict(SURVIVAL_VAGUE_PRIOR))
+            from ..survival import align_pskm_t_star   # PSKM's tau is every method's t* unless the plan sets t*
+            align_pskm_t_star(plan)
         elif self.dataset["endpoint"]["type"] == "continuous":
             # same convention as plans.example_plan: flat normal priors N(0, (100 sigma_ref)^2), sigma_ref = current-control sd
             flat = {"dist": "normal", "mean": 0, "sd": float(f"{100 * float(self.dataset['current']['control']['sd']):.6g}")}

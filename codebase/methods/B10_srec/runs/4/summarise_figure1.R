@@ -2,6 +2,7 @@
 # Metrics are multiplied by 10 to match the scale of Figure 1 (the pilot's SEs agree with the plotted values at x 10).
 args <- commandArgs(FALSE); here <- dirname(normalizePath(sub("^--file=", "", args[grepl("^--file=", args)])))
 source(file.path(here, "sim_b10.R")); suppressMessages(library(jsonlite))
+if (packageVersion("SelectiveIntegrative") < "2.0") stop("runs/4 used SelectiveIntegrative 2.0 (codebase/packages/SelectiveIntegrative_Gaochenyin)")
 a <- commandArgs(TRUE); REPS <- if (length(a)) as.integer(a[1]) else 500L
 files <- list.files(file.path(here, "results"), pattern = sprintf("^fig1_.*_reps%d\\.rds$", REPS), full.names = TRUE)
 if (!length(files)) stop("no results for ", REPS, " replications in results/")

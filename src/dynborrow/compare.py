@@ -99,9 +99,12 @@ def anchor_positions(results: list[dict]) -> list[dict[str, Any]]:
         notes = []
         p0, p1 = _point(pc0), _point(pc1)
         if p0 is not None and p1 is not None and abs(p1 - p0) < gap_pc:
-            notes.append("anchors' control estimates coincide (history agrees with the current controls): estimate position undefined; read the ESS position instead")
+            notes.append("anchors' control estimates coincide (history agrees with the current controls): estimate position undefined"
+                         + ("; read the ESS position instead" if row["ess_position"] is not None else ""))
         if _ess(r) is None:
             notes.append("no ELIR ESS for this engine (no Beta- or normal-mixture effective prior)")
+        elif _ess(nb) is None or _ess(fp) is None:   # NO_BORROW / FULL_POOL 2.0 on hdbayes report no ELIR ESS
+            notes.append("the anchors report no ELIR ESS (engine hdbayes): ESS position undefined")
         if "mean" not in (pc or {}):
             notes.append("frequentist estimate: decision-probability and precision positions not defined")
         if notes:

@@ -46,24 +46,92 @@ class RunRecord:
         return asdict(self)
 
 
+def sensitivity_changes(s: dict) -> list[dict]:
+    """The parameter changes of one sensitivity entry, one dict per configuration it adds: {param: value} for each value
+    of a one-parameter grid, or each item of `sets` (several parameters changed together)."""
+    if "sets" in s:
+        return [dict(x) for x in s["sets"]]
+    return [{s["param"]: v} for v in s["values"]]
+
+
+def sensitivity_name(s: dict) -> str:
+    """The parameter(s) a sensitivity entry varies, as a name: "a0", or "delta, prior_odds" for sets."""
+    if "sets" in s:
+        names: list[str] = []
+        for x in s["sets"]:
+            names += [k for k in x if k not in names]
+        return ", ".join(names)
+    return s["param"]
+
+
+def _show_change(v) -> str:
+    return json.dumps(v, sort_keys=True) if isinstance(v, (list, dict)) else str(v)
+
+
 def expand_configurations(plan: dict) -> list[dict]:
     """Materialise sensitivity grids into concrete configurations (role = sensitivity)."""
     configs = [copy.deepcopy(c) for c in plan["configurations"]]
     by_id = {c["config_id"]: c for c in configs}
     for s in plan.get("sensitivity", []):
         base = by_id[s["base_config_id"]]
-        for i, v in enumerate(s["values"]):
+        for i, change in enumerate(sensitivity_changes(s)):
             c = copy.deepcopy(base)
-            if isinstance(v, (list, dict)):   # e.g. one value per interval: a short, file- and Slurm-safe id; the label keeps the value
-                tag = f"v{i + 1}_{hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()[:8]}"
+            if "sets" in s:          # several settings at once: a short id; the label names every changed value
+                tag = f"set{i + 1}_{hashlib.sha256(json.dumps(change, sort_keys=True).encode()).hexdigest()[:8]}"
+                c["config_id"] = f"{base['config_id']}__{tag}"
+                c["label"] = f"{base['label']} (" + ", ".join(f"{k} = {_show_change(x)}" for k, x in change.items()) + ")"
             else:
-                tag = str(v).replace('.', 'p')
-            c["config_id"] = f"{base['config_id']}__{s['param']}_{tag}"
+                v = change[s["param"]]
+                if isinstance(v, (list, dict)):   # e.g. one value per interval: a short, file- and Slurm-safe id; the label keeps the value
+                    tag = f"v{i + 1}_{hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()[:8]}"
+                else:
+                    tag = str(v).replace('.', 'p')
+                c["config_id"] = f"{base['config_id']}__{s['param']}_{tag}"
+                c["label"] = f"{base['label']} ({s['param']} = {v})"
             c["role"] = "sensitivity"
-            c["params"] = dict(base.get("params", {}), **{s["param"]: v})
-            c["label"] = f"{base['label']} ({s['param']} = {v})"
+            c["params"] = dict(base.get("params", {}), **change)
             configs.append(c)
     return configs
+
+
+def _major(version: str | None) -> str:
+    return str(version or "").split(".")[0]
+
+
+def approval_issues(cfg: dict, register: MethodRegister, endpoint: str) -> str | None:
+    """Whether an approved configuration still says exactly what will run (pinning: register.pin_configuration).
+    Approved with a method_version: the register's version must have the same major number (a major version changes
+    the model or a default). Approved without one (a plan drafted before pinning): refused when it leaves to its default
+    a parameter whose default changed on this endpoint (register default_changes), since what was approved is then
+    unclear; naming the parameter, or approving the plan again, settles it. An entry with `when` (the model of an engine
+    changed) is refused when the configuration runs those values, named or by default; only approving it again settles it."""
+    m = register.get(cfg["method_id"])
+    v = cfg.get("method_version")
+    if v is not None:
+        if _major(v) != _major(m.version):
+            return (f"{cfg['config_id']} was approved under {m.method_id} {v}, and the register now has {m.method_id} {m.version}, "
+                    "whose model or defaults differ; draft the plan again and approve it")
+        return None
+    params = cfg.get("params") or {}
+    for d in register.default_changes(m.method_id, endpoint):
+        when = d.get("when")
+        if when:
+            try:
+                full = register.validate_params(m.method_id, params, endpoint)
+            except Exception:              # invalid parameters are refused by the gate's own check
+                full = params
+            if all(full.get(k) == v for k, v in when.items()):
+                said = ", ".join(f"{k} {v}" for k, v in when.items())
+                return (f"{cfg['config_id']} was approved without a recorded method version and runs {said}, whose model changed in "
+                        f"{m.method_id} {d['version']} on {endpoint} endpoints ({d.get('note', '')}); approve the plan again "
+                        f"(it then runs {m.method_id} {m.version})")
+            continue
+        left = [p for p in d.get("params", []) if p not in params]
+        if left:
+            return (f"{cfg['config_id']} was approved without a recorded method version and leaves {', '.join(left)} to the default, "
+                    f"which changed in {m.method_id} {d['version']} on {endpoint} endpoints ({d.get('note', '')}); approve the plan again "
+                    f"(it then runs {m.method_id} {m.version}), or name {', '.join(left)} in the configuration")
+    return None
 
 
 def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending: bool = False,
@@ -85,6 +153,7 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
     mismatch = estimand_endpoint_issues(plan, endpoint, dataset)
     if mismatch:
         raise ExecutionRefused("gate: estimand does not match the dataset's endpoint: " + "; ".join(mismatch))
+    earliest: dict = {}                                      # the records' earliest follow-up time, read once
     for c in expand_configurations(plan):
         m = register.get(c["method_id"])
         if m.status != "ready":
@@ -94,13 +163,50 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
                 raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id} with status {m.status}; not executable")
         if endpoint not in m.endpoints:
             raise ExecutionRefused(f"gate: {c['config_id']} uses {m.method_id}, which has no {endpoint} engine")
+        issue = approval_issues(c, register, endpoint)
+        if issue:
+            raise ExecutionRefused("gate: " + issue)
+        if m.method_id == "EB_PP" and not dataset.get("historical"):
+            raise ExecutionRefused("gate: EB_PP requires at least one historical study")
+        if m.method_id == "ELASTIC_PRIOR" and len(dataset.get("historical", [])) != 1:
+            raise ExecutionRefused("gate: ELASTIC_PRIOR requires exactly one historical study (the paper's single-study elastic prior)")
         full = register.validate_params(m.method_id, c.get("params"), endpoint)
+        if m.method_id == "LEAP":
+            from ..register import leap_data_issues
+            issues = leap_data_issues(dataset, dataset_dir)
+            if issues:
+                raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
+        if m.method_id == "SREC":
+            issues = _srec_gate_issues(dataset, plan, full, endpoint, dataset_dir, earliest)
+            if issues:
+                raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
+        if m.method_id in ("TAN_TWO_STEP", "CWPP"):
+            from ..survival import external_control_issues
+            issues = external_control_issues(m.method_id, dataset, plan.get("estimand"), dataset_dir, earliest, params=full)
+            if issues:
+                raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
         if endpoint == "survival":
             from ..survival import survival_param_issues
             issues = survival_param_issues(m.method_id, full, dataset, plan["execution"]["n_draws"])
-            if issues:
-                raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
+        else:
+            from ..register import endpoint_param_issues
+            issues = endpoint_param_issues(m.method_id, full, endpoint)
+        if issues:
+            raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
     return notes
+
+
+def _srec_gate_issues(dataset: dict, plan: dict, params: dict, endpoint: str, dataset_dir: Path | None,
+                      earliest: dict) -> list[str]:
+    """What srec_records() and engine_srec() in engines/R/34_engine_srec.R refuse, checked before any fit: the data
+    (register.srec_data_issues) and, for survival, t* and the time grid (survival.srec_survival_issues, shared with the
+    planning tools and compare-all screening)."""
+    from ..register import srec_data_issues
+    issues = srec_data_issues(dataset)
+    if endpoint != "survival" or issues:
+        return issues
+    from ..survival import srec_survival_issues
+    return srec_survival_issues(dataset, plan.get("estimand"), params, dataset_dir, earliest)
 
 
 def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str, endpoint: str = "binary") -> dict:

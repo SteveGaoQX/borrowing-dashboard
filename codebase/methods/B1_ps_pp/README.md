@@ -1,6 +1,7 @@
 # B1 — PS-integrated power prior (PS-PP)
 
-Register id: `PS_PP` (status `deferred`, binary) in `src/dynborrow/register/methods.yaml`.
+Register id: `PS_PP` 1.0 (status `ready`, binary and continuous) in `src/dynborrow/register/methods.yaml`; engine
+`engines/R/35_engine_ps_pp.R`, settings and what is not done in `docs/design/PS_PP.md`.
 Review row B1 of `stat_ai/borrowing_review/borrowing_methods_table.md` (refs [46] Wang et al. 2019, [47] Lu et al. 2022;
 IPW / empirical-Bayes variants [66] [67]; survival code side: beastt, method paper Psioda et al. 2025).
 
@@ -42,12 +43,10 @@ Ref [67] (Wang, Zhang & Tiwari 2024, IPW + Bayesian bootstrap + EB power prior) 
 
 ## What we use and why
 
-Two methods, two packages: **psrwe `psrwe_powerp`** for binary/continuous (it is the method authors' code and shares the
-PS / strata / budget machinery with B2 PSCL, which the platform already validated), and **beastt** for survival (the
-only code with a survival PS-integrated power prior, and the only one with independent numerical tests — Stan reference
-models in `tests/testthat/code_for_tte_tests_Stan.R` — which need Stan compilation, i.e. Rockfish). beastt is also run
-on the binary example because it is a genuinely different estimator (IPW + robust mixture vs strata + budget).
-psborrow2 needs CmdStan, so it is a cross-check for Rockfish or any computer with CmdStan (T3).
+Studio runs one method under this name: the stratified PS power prior of Wang 2019 / Lu 2022 through the authors'
+package, **psrwe `psrwe_powerp`** (prior_type fixed), with the same strata and borrowing amounts as PSCL. beastt
+(Psioda 2025) and psborrow2 are not in Studio; `docs/design/PS_PP.md` lists them under what is not done. The beastt
+notes above and the smoke test below are the October package check, kept as found.
 
 ## Smoke test
 

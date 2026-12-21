@@ -8,11 +8,12 @@
   "commit_date": "2025-05-14",
   "kind": "R package",
   "package": "SelectiveIntegrative",
-  "version": "2.0",
+  "version": "2.0.1",
   "license": "MIT + file LICENSE",
   "snapshot_date": "2026-11-16",
   "n_files": "12",
   "mb": "0.1",
   "excluded": "0",
-  "status": "snapshot"
+  "status": "snapshot",
+  "local_changes": "2.0.1 (Steve, 2026-12-20): R/srEC_Surv.R, the 10 predict(<coxph>, type = 'risk') calls get reference = 'zero', the reference of basehaz(centered = FALSE); upstream mixes the two, so survival curves and the selection depended on where covariates are zero (x1 + 60: 232 -> 1 external controls kept). DESCRIPTION Version 2.0 -> 2.0.1. Nothing else changed: the '* len' factor in the augmentation is kept and engine_srec() gives the time in units of t* (codebase/methods/B10_srec/README.md)."
 }

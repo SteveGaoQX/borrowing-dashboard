@@ -1,0 +1,97 @@
+{
+  "provenance": {
+    "engine": "codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R",
+    "baseline_revision": "edf404e",
+    "baseline_engine": "codebase/own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R",
+    "baseline_blob": "0cb2f84cef219e181c3fe7abb32d8b092ea3ff07",
+    "current_blob": "40a64e57a6a6fbf2951bcef506803a92e606487a",
+    "R": "R version 4.5.1 (2025-06-13)",
+    "platform": "aarch64-apple-darwin20",
+    "packages": {
+      "testthat": "3.3.2",
+      "jsonlite": "2.0.0",
+      "survival": "3.8.3",
+      "MASS": "7.3.65",
+      "ks": "1.15.3"
+    },
+    "RNGkind": [
+      "Mersenne-Twister",
+      "Inversion",
+      "Rejection"
+    ],
+    "elapsed_seconds": 1.816
+  },
+  "conditional_on_weights": true,
+  "cutoff_quantile": 0.975,
+  "fit_settings_common": {
+    "cutpoints": [0, 5],
+    "cov_names": ["x1", "x2"],
+    "c_star": 0.5,
+    "q": 20,
+    "rmst_tau": 10,
+    "power_eta": 0.975,
+    "p_star": 1.5
+  },
+  "cases": {
+    "terminal_censoring": {
+      "fixture_seed": 61001,
+      "fit_seed": 71001,
+      "Box_p_values": "replaced by 0.4",
+      "nsamp_param": 1,
+      "nrep": 2048
+    },
+    "compatible": {
+      "fixture_seed": 61001,
+      "fixture": "external_shift 0, external_censor 0.10",
+      "fit_seed": 73001,
+      "nsamp_param": 2,
+      "nrep": 2048
+    },
+    "shift": {
+      "fixture_seed": 61002,
+      "fixture": "external_shift log(2), external_censor 0.10",
+      "fit_seed": 73002,
+      "nsamp_param": 2,
+      "nrep": 2048
+    },
+    "heavy_censoring": {
+      "fixture_seed": 61003,
+      "fixture": "external_shift 0, external_censor 0.20",
+      "fit_seed": 73003,
+      "nsamp_param": 2,
+      "nrep": 2048
+    },
+    "guard_no_external_censoring": {
+      "fixture_seed": 61009,
+      "fixture": "external_censor 0.20; external censorings before time 5 turned into events",
+      "fit_seed": 73009,
+      "nsamp_param": 1,
+      "nrep": 256,
+      "expected": "stops with the no-censoring message"
+    },
+    "short_external_followup": {
+      "fixture_seed": 61010,
+      "fixture": "external follow-up cut at 4.5 (cut points 0, 5) and, second, at 8 (cut points 0, 3, 9); trial followed to 12",
+      "fit_seed": 73010,
+      "nsamp_param": 1,
+      "nrep": 256
+    }
+  },
+  "original_default_draws": {
+    "nsamp_param": 5,
+    "nrep": 10000
+  },
+  "reference_discount_mapping": "g_c(A,t/2,400) = authors g(2A,t)",
+  "tolerance_policy": {
+    "coefficients_absolute": 1e-06,
+    "score_absolute": 1e-05,
+    "SE_absolute": 1e-05,
+    "SE_reason": "default glm IRLS covariance approximation",
+    "RMST_absolute": 1e-08,
+    "Box_exact_integral_absolute": 1e-09,
+    "Box_KDE_accuracy_target": 0.03,
+    "Box_KDE_target_is_diagnostic": true,
+    "authors_KDE_agreement": "1/65536 with identical predictive draws"
+  },
+  "scope": "existing numeric-covariate PWE variant; no OC calibration or full-paper equivalence"
+}

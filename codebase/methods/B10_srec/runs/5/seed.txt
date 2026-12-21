@@ -1,0 +1,2 @@
+check_formulas.R: data seed 20261202 + s, s = 1..20 (the same seeds for both bias shares); set.seed(1) before each srEC call.
+selection_sim.R, final_se_check.R, r_post.R, paper_variants.R: seed 20261202 + 10000 k + r, k = 1, 2, 3 for none, bias2, bias05, r = 1..reps.

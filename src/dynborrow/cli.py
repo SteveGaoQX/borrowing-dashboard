@@ -28,7 +28,7 @@ def validate_dataset(path: Path):
         typer.echo(f"  warning: {w}")
     reg = MethodRegister()
     typer.echo("compatibility:")
-    for row in reg.compatibility(ds):
+    for row in reg.compatibility(ds, dataset_dir=path.parent):
         flag = "yes" if row["compatible"] else "no "
         typer.echo(f"  [{flag}] {row['method_id']:<16} {row['status']:<22} {'; '.join(row['reasons'])}")
 

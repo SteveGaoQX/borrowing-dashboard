@@ -1,5 +1,10 @@
 # PS-SAM as a platform method (2026-10-27)
 
+**PS_SAM 1.2 (2026-12-18).** Steve chose to follow the paper and the authors' code: the binary informative prior carries
+the paper's initial Beta(1, 1); the continuous vague component is SAMprior's unit-information prior; continuous delta is
+required. The delta and vague-component choices described under "Where the defaults come from" are the 1.0 / 1.1 ones;
+the table gives the 1.2 values. Results and simulations computed before 1.2 were not rerun.
+
 On 2026-10-27 Steve picked "PS-SAM on binary and continuous data" from the list of next steps and decided the default
 setup: "PS score 我们自己 rockfish 上弄过，先默认用那个，然后把这个 setup 需要记录一下" (use the propensity-score setup we ran on
 Rockfish as the default, and record it). This note says what was built and why the defaults are what they are; the
@@ -32,8 +37,9 @@ choices:
 | PS use | weighting | weighting | weighting |
 | trim | [0.1, 0.9] | [0.1, 0.9] | [0.1, 0.9] |
 | SAM test | LRT on the current-control records | the same | LRT |
-| delta | 0.2 x 0.5 (0.5 = the simulation's residual SD) | continuous: 0.2 x current-control sd; binary: required | required |
-| vague component | N(0, 5^2), the analysis's vague prior | the plan's `control_vague_prior` | unit-information normal / Beta(1, 1) |
+| delta | 0.2 x 0.5 (0.5 = the simulation's residual SD) | required on both endpoints (1.2; before, continuous 0.2 x current-control sd) | required |
+| vague component | N(0, 5^2), the analysis's vague prior | continuous: SAMprior's unit-information normal (1.2; before, the plan's `control_vague_prior`); binary: the plan's `control_vague_prior` | unit-information normal / Beta(1, 1) |
+| binary informative prior | — (continuous only) | Beta(1 + sum w*y, 1 + n* - sum w*y), the paper's initial Beta(1, 1) (1.2; before, the package's Beta without it) | Beta(sum w*y, n* - sum w*y) |
 
 Two choices had to be translated, because RWD_lang's numbers belong to its own simulation:
 
@@ -101,4 +107,5 @@ register's `validation_evidence` lists the numbers.
   engine (a failed configuration with a clear message), not by the runner's plan gate.
 - The trimming range is absolute (SAMprior's rule). On the platform's examples (50 current : 300 external controls) it
   drops almost half of the external controls and leaves |SMD| up to 0.17 after weighting, where [0.01, 0.99] balances to
-  0.05 (HYPERPARAMS.md section 1). It stays at RWD_lang's value by Steve's decision; the diagnostics show it.
+  0.05 (HYPERPARAMS.md section 1). It stays at [0.1, 0.9], SAMprior's default (the paper gives it as an example); the
+  diagnostics show it.

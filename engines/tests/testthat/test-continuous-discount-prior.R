@@ -47,7 +47,7 @@ test_that("fix_alpha and alpha_max reproduce PP_FIXED and NO_BORROW; with a flat
   for (ds in list(cont_dataset(), dp_one(13))) {
     for (a in c(1, 0.5)) {
       r <- run_configuration(cont_env("DISCOUNT_PRIOR", list(fix_alpha = TRUE, alpha_max = a)), ds)
-      p <- run_configuration(cont_env("PP_FIXED", list(a0 = a)), ds)
+      p <- run_configuration(cont_env("PP_FIXED", list(a0 = a, engine = "analytic")), ds)
       expect_equal(r$estimates$mean_control, p$estimates$mean_control, tolerance = 1e-12)
       expect_equal(mix_matrix(r$borrowing$control_prior_mixture), mix_matrix(p$borrowing$control_prior_mixture), tolerance = 1e-12)
       expect_equal(r$borrowing$prior_ess[[1]]$value, p$borrowing$prior_ess[[1]]$value, tolerance = 1e-12)

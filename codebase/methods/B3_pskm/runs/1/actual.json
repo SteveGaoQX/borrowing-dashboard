@@ -1,0 +1,285 @@
+{
+  "versions": {
+    "R": "R version 4.5.1 (2025-06-13)",
+    "psrwe": "3.2.2",
+    "survival": "3.8.3"
+  },
+  "n_checks": 7,
+  "n_passed": 6,
+  "verdict": "partly passed",
+  "pass": false,
+  "tau": 12,
+  "data_sets": 20,
+  "rmst_se_ratio_minus_1": {
+    "median": 0.00771447096411715,
+    "min": 0.000110238843241683,
+    "max": 0.031956709564984
+  },
+  "per_data_set": [
+    {
+      "seed": 20261020,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 2.1316282072803e-14,
+      "lrk_se": 8.88178419700125e-16,
+      "rmst": 8.88178419700125e-16,
+      "rmst_se_psrwe": 0.674617750348423,
+      "rmst_se_survfit": 0.670334502997939,
+      "rmst_se_next": 0.674617750348423
+    },
+    {
+      "seed": 20261021,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 1.37667655053519e-14,
+      "lrk_se": 0,
+      "rmst": 5.55111512312578e-16,
+      "rmst_se_psrwe": 0.668629698256657,
+      "rmst_se_survfit": 0.660453032443358,
+      "rmst_se_next": 0.668629698256657
+    },
+    {
+      "seed": 20261022,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 3.5527136788005e-15,
+      "lrk_se": 0,
+      "rmst": 2.22044604925031e-16,
+      "rmst_se_psrwe": 0.646676096382983,
+      "rmst_se_survfit": 0.646604815416097,
+      "rmst_se_next": 0.646676096382983
+    },
+    {
+      "seed": 20261023,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 0,
+      "lrk_se": 0,
+      "rmst": 7.7715611723761e-16,
+      "rmst_se_psrwe": 0.663610756597451,
+      "rmst_se_survfit": 0.649595154857167,
+      "rmst_se_next": 0.663610756597451
+    },
+    {
+      "seed": 20261024,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 8.88178419700125e-15,
+      "lrk_se": 0,
+      "rmst": 4.44089209850063e-16,
+      "rmst_se_psrwe": 0.629280840555103,
+      "rmst_se_survfit": 0.628572018163597,
+      "rmst_se_next": 0.629280840555103
+    },
+    {
+      "seed": 20261025,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 1.77635683940025e-15,
+      "lrk_se": 8.88178419700125e-16,
+      "rmst": 1.11022302462516e-15,
+      "rmst_se_psrwe": 0.596576641259546,
+      "rmst_se_survfit": 0.596021543021693,
+      "rmst_se_next": 0.596576641259546
+    },
+    {
+      "seed": 20261026,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 3.5527136788005e-15,
+      "lrk_se": 0,
+      "rmst": 2.22044604925031e-16,
+      "rmst_se_psrwe": 0.71312606203266,
+      "rmst_se_survfit": 0.7076236469823,
+      "rmst_se_next": 0.71312606203266
+    },
+    {
+      "seed": 20261027,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 1.24344978758018e-14,
+      "lrk_se": 0,
+      "rmst": 7.7715611723761e-16,
+      "rmst_se_psrwe": 0.669217476337403,
+      "rmst_se_survfit": 0.653444630197371,
+      "rmst_se_next": 0.669217476337403
+    },
+    {
+      "seed": 20261028,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 2.66453525910038e-15,
+      "lrk_se": 0,
+      "rmst": 7.7715611723761e-16,
+      "rmst_se_psrwe": 0.612500280994582,
+      "rmst_se_survfit": 0.60108299659041,
+      "rmst_se_next": 0.612500280994582
+    },
+    {
+      "seed": 20261029,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 3.5527136788005e-15,
+      "lrk_se": 8.88178419700125e-16,
+      "rmst": 6.66133814775094e-16,
+      "rmst_se_psrwe": 0.641927831870228,
+      "rmst_se_survfit": 0.640168173968368,
+      "rmst_se_next": 0.641927831870228
+    },
+    {
+      "seed": 20261030,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 1.06581410364015e-14,
+      "lrk_se": 8.88178419700125e-16,
+      "rmst": 4.44089209850063e-16,
+      "rmst_se_psrwe": 0.68003953226681,
+      "rmst_se_survfit": 0.676285879217037,
+      "rmst_se_next": 0.68003953226681
+    },
+    {
+      "seed": 20261031,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 8.88178419700125e-16,
+      "lrk_se": 0,
+      "rmst": 3.33066907387547e-16,
+      "rmst_se_psrwe": 0.670395599199395,
+      "rmst_se_survfit": 0.649635389726762,
+      "rmst_se_next": 0.670395599199395
+    },
+    {
+      "seed": 20261032,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 4.44089209850063e-15,
+      "lrk_se": 8.88178419700125e-16,
+      "rmst": 5.55111512312578e-16,
+      "rmst_se_psrwe": 0.67982039811353,
+      "rmst_se_survfit": 0.678688436946635,
+      "rmst_se_next": 0.67982039811353
+    },
+    {
+      "seed": 20261033,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 1.77635683940025e-15,
+      "lrk_se": 0,
+      "rmst": 4.9960036108132e-16,
+      "rmst_se_psrwe": 0.671337870981471,
+      "rmst_se_survfit": 0.66623911914873,
+      "rmst_se_next": 0.671337870981471
+    },
+    {
+      "seed": 20261034,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 1.06581410364015e-14,
+      "lrk_se": 0,
+      "rmst": 1.11022302462516e-15,
+      "rmst_se_psrwe": 0.681149349406385,
+      "rmst_se_survfit": 0.673238393887954,
+      "rmst_se_next": 0.681149349406385
+    },
+    {
+      "seed": 20261035,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 3.5527136788005e-15,
+      "lrk_se": 8.88178419700125e-16,
+      "rmst": 2.22044604925031e-16,
+      "rmst_se_psrwe": 0.652279769667902,
+      "rmst_se_survfit": 0.633541792183215,
+      "rmst_se_next": 0.652279769667902
+    },
+    {
+      "seed": 20261036,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 7.99360577730113e-15,
+      "lrk_se": 0,
+      "rmst": 2.22044604925031e-16,
+      "rmst_se_psrwe": 0.666858293226242,
+      "rmst_se_survfit": 0.66224194118702,
+      "rmst_se_next": 0.666858293226242
+    },
+    {
+      "seed": 20261037,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 4.44089209850063e-15,
+      "lrk_se": 0,
+      "rmst": 7.7715611723761e-16,
+      "rmst_se_psrwe": 0.646209010125413,
+      "rmst_se_survfit": 0.641905170024169,
+      "rmst_se_next": 0.646209010125413
+    },
+    {
+      "seed": 20261038,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 1.77635683940025e-15,
+      "lrk_se": 8.88178419700125e-16,
+      "rmst": 1.11022302462516e-16,
+      "rmst_se_psrwe": 0.62816128684474,
+      "rmst_se_survfit": 0.621845783707743,
+      "rmst_se_next": 0.62816128684474
+    },
+    {
+      "seed": 20261039,
+      "km": 0,
+      "km_se": 0,
+      "lrk": 1.77635683940025e-15,
+      "lrk_se": 4.44089209850063e-16,
+      "rmst": 1.11022302462516e-15,
+      "rmst_se_psrwe": 0.638111594230072,
+      "rmst_se_survfit": 0.62973021364363,
+      "rmst_se_next": 0.638111594230072
+    }
+  ],
+  "checks": [
+    {
+      "check": "KM survival at tau, both arms = survfit",
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "KM Greenwood SE at tau, both arms = survfit",
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "log-rank O - E at tau = survdiff",
+      "max_abs_diff": 2.1316282072803e-14,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "log-rank SD at tau = sqrt(survdiff variance)",
+      "max_abs_diff": 8.88178419700125e-16,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "RMST difference at tau = survfit rmean",
+      "max_abs_diff": 1.11022302462516e-15,
+      "tolerance": 1e-10,
+      "pass": true
+    },
+    {
+      "check": "RMST SE (naive) = survfit se(rmean) of the two arms",
+      "max_abs_diff": 0.0207602094726334,
+      "tolerance": 1e-10,
+      "pass": false,
+      "gap": 0.0207602093726333
+    },
+    {
+      "check": "RMST SE (naive) = the same formula integrated to the first event time after tau",
+      "max_abs_diff": 0,
+      "tolerance": 1e-10,
+      "pass": true
+    }
+  ]
+}

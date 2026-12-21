@@ -11,6 +11,7 @@ from dynborrow.engine.runner import run_plan
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister, ParamError
 from dynborrow.schemas import schema_errors
+from conftest import reference_power_prior_engines
 
 DATASETS = EXAMPLES_DIR / "datasets"
 
@@ -24,7 +25,8 @@ def test_register_entry_parameters_and_their_sources():
     m = reg.get("PS_SAM")
     assert m.status == "ready" and m.endpoints == ["binary", "continuous"] and m.data_requirements["participant_level"] is True
     assert reg.validate_params("PS_SAM", {"delta": 0.15}) == {"delta": 0.15, "trim": [0.1, 0.9]}
-    assert reg.validate_params("PS_SAM", {}, "continuous") == {"trim": [0.1, 0.9]}   # delta: the engine's default 0.2 x current-control sd
+    with pytest.raises(ParamError):
+        reg.validate_params("PS_SAM", {}, "continuous")                              # continuous: delta is required too (PS_SAM 1.2)
     assert reg.validate_params("PS_SAM", {"delta": 20, "nf_prior": {"mean": 0, "sd": 50}}, "continuous")["delta"] == 20
     with pytest.raises(ParamError):
         reg.validate_params("PS_SAM", {})                                            # binary: delta is required
@@ -38,7 +40,8 @@ def test_register_entry_parameters_and_their_sources():
     for ep in ("binary", "continuous"):
         props = m.params_schema_for(ep)["properties"]
         assert "RWD_lang" in props["trim"]["description"] and "control_vague_prior" in props["nf_prior"]["description"]
-    assert "0.2 x the current-control sd" in m.params_schema_for("continuous")["properties"]["delta"]["description"]
+    assert "required" in m.params_schema_for("continuous")["properties"]["delta"]["description"]
+    assert "unit-information" in m.params_schema_for("continuous")["properties"]["nf_prior"]["description"]
     assert "required" in m.params_schema_for("binary")["properties"]["delta"]["description"]
 
 
@@ -57,10 +60,13 @@ def test_compatibility_needs_participant_level_records():
 ])
 def test_example_plan_runs_ps_sam_end_to_end(name, quantities, tmp_path):
     ds = _load(name)
-    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
+    plan = reference_power_prior_engines(example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False))   # no CmdStan: reference engines
     cfg = next(c for c in plan["configurations"] if c["method_id"] == "PS_SAM")
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
-    assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
+    # RMAP with participant-level covariates fits through hdbayes (CmdStan); GitHub's CI has no CmdStan
+    ran = [r for r in rec.results if "CmdStan was not found" not in (r.get("error") or "")]
+    assert all(r["method_id"] == "RMAP" for r in rec.results if r not in ran)
+    assert [r["status"] for r in ran] == ["ok"] * len(ran), [r.get("error") for r in ran]
     r = next(r for r in rec.results if r["method_id"] == "PS_SAM")
     assert schema_errors(r, "result") == []
     assert set(r["estimates"]) == set(quantities)
@@ -71,12 +77,11 @@ def test_example_plan_runs_ps_sam_end_to_end(name, quantities, tmp_path):
     assert [c["component"] for c in b["control_prior_mixture"]] == ["ps_informative_1", "vague"]
     assert 0 < b["comparison"]["borrowed_fraction"] < 1
     cd = b["conflict_diagnostics"]
+    assert cfg["params"] == {"delta": plan["estimand"]["clinical_margin"]} and cd["delta"] == pytest.approx(plan["estimand"]["clinical_margin"])
     if quantities[0] == "p_control":
-        assert cfg["params"] == {"delta": plan["estimand"]["clinical_margin"]} and cd["delta"] == pytest.approx(plan["estimand"]["clinical_margin"])
+        assert cd["nf_prior_source"] == "the plan's control_vague_prior"
     else:
-        assert cfg["params"] == {} and cd["delta"] == pytest.approx(0.2 * ds["current"]["control"]["sd"], rel=1e-6)
-        assert cd["delta_source"].startswith("default 0.2 x current-control sd")
-    assert cd["nf_prior_source"] == "the plan's control_vague_prior"
+        assert cd["nf_prior_source"].startswith("SAMprior's default unit-information")
     p = r["decision_probabilities"][0]["posterior_probability"]
     assert 0 <= p <= 1
     # the envelope sent to R carries the register defaults; the run record lists the call with its parameters
@@ -89,7 +94,7 @@ def test_example_plan_runs_ps_sam_end_to_end(name, quantities, tmp_path):
 
 def test_aggregate_only_data_is_refused_with_a_clear_message(plan_factory, tmp_path):
     ds = _load("synthetic_concordant_v1")
-    plan = plan_factory(ds, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "nb"},
+    plan = plan_factory(ds, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "nb"},
                              {"config_id": "ps_sam", "method_id": "PS_SAM", "role": "primary", "params": {"delta": 0.15}, "label": "PS-SAM"}])
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path)
     by = {r["config_id"]: r for r in rec.results}
@@ -116,21 +121,21 @@ def test_dashboard_figures_read_ps_sam_and_pscl_diagnostics():
     assert len(hp.layout.shapes) == 3 and "stratum boundaries" in hp.layout.xaxis.title.text
 
 
-def test_sensitivity_rows_resolve_a_default_delta(tmp_path):
-    """Codex review 2026-10-27: a continuous PS-SAM configuration leaves delta to the engine's default (0.2 x current-control
-    sd), and the sensitivity view indexed params['delta'] of the base configuration (KeyError)."""
+def test_sensitivity_rows_read_the_continuous_delta(tmp_path):
+    """Continuous PS-SAM takes the plan's clinical margin as delta (PS_SAM 1.2: delta required); the sensitivity view
+    reads it from the base configuration."""
     from dynborrow.app import app
     ds = _load("synthetic_pscl_continuous_imbalanced_v1")
     plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
     base = next(c for c in plan["configurations"] if c["method_id"] == "PS_SAM")
-    assert "delta" not in base["params"]
+    assert base["params"]["delta"] == plan["estimand"]["clinical_margin"]
     plan["configurations"] = [base]
     plan["sensitivity"] = [{"base_config_id": base["config_id"], "param": "delta", "values": [0.5, 2.0]}]
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
     rows = app.sens_rows(base, "delta", [0.5, 2.0], rec.results, "continuous")
-    default = 0.2 * ds["current"]["control"]["sd"]
-    assert [v for v, _ in rows][1:] == [0.5, 2.0] and rows[0][0] == pytest.approx(default, rel=1e-6)
-    assert app.effective_param(base, "delta", rec.results, "continuous") == pytest.approx(default, rel=1e-6)
+    margin = plan["estimand"]["clinical_margin"]
+    assert [v for v, _ in rows][1:] == [0.5, 2.0] and rows[0][0] == pytest.approx(margin, rel=1e-6)
+    assert app.effective_param(base, "delta", rec.results, "continuous") == pytest.approx(margin, rel=1e-6)
     # a register default fills a parameter the plan left out; an explicit value wins; unknown -> None
     assert app.effective_param({"config_id": "r", "method_id": "RMAP", "params": {}}, "robust_weight", [], "binary") == 0.2
     assert app.effective_param({"config_id": "s", "method_id": "SAM", "params": {"delta": 0.1}}, "delta", [], "binary") == 0.1

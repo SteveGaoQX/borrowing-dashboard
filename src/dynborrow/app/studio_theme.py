@@ -150,6 +150,15 @@ body{margin:0} .container-fluid{padding:0!important}
 .inline-edit select{border:1px solid #D1D5DB;border-radius:8px;padding:3px 6px;font-size:.82rem;background:#fff;max-width:180px}
 .inline-edit .fld{display:inline-flex;flex-direction:column;gap:1px;margin:0}
 .inline-edit .fld .fl{font-size:.68rem;color:var(--muted);line-height:1.2}
+.trow{margin:6px 0}
+.trow select{max-width:300px}
+.inline-edit input.tvals{width:260px;max-width:100%}
+.tscroll{overflow-x:auto}
+.tgrid th:first-child{background:#FAFBFC}
+.tgrid td.gmet{background:var(--ok-soft);color:#166534;font-weight:600}
+.tgrid td.gno{background:#F9FAFB;color:var(--ink2)}
+ul.twarn{margin:4px 0 0;padding-left:16px;max-width:260px}
+ul.err{color:var(--bad);font-size:.8rem;margin:6px 0;padding-left:18px}
 .inline-edit .pfx{font-family:var(--mono);font-size:.8rem;color:var(--ink2);align-self:flex-end;padding-bottom:5px}
 .ptable .err{color:var(--bad);font-size:.74rem;margin-top:3px}
 .ptable td:nth-child(3){min-width:230px}

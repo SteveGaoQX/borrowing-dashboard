@@ -36,8 +36,9 @@ import numpy as np
 import pandas as pd
 
 from .compare import anchor_positions
-from .engine.runner import expand_configurations
+from .engine.runner import expand_configurations, sensitivity_changes, sensitivity_name
 from .plans import example_plan
+from .survival import align_pskm_t_star
 from .register import MethodRegister
 from .schemas import participant_level_path, read_participant_level
 
@@ -54,15 +55,25 @@ EXTRA_METHODS = {
                        "rationale": "Discount set by the agreement between the historical and current controls."},
     "TEST_THEN_POOL": {"label": "Test-then-pool (alpha = 0.05)",
                        "rationale": "Pools the historical controls only if a test does not reject their equality with the current controls."},
+    "PS_PP": {"label": "PS-integrated power prior",
+              "rationale": "Propensity-score strata as PSCL, with a fixed power prior on each stratum's external controls."},
     "COMMENSURATE": {"label": "Commensurate prior (register defaults)",
                      "rationale": "Hierarchical shrinkage of the current towards the historical control parameter; the commensurability is learned."},
+    "TAN_TWO_STEP": {"label": "Tan two-step (c = 8.25, the paper's)",
+                     "rationale": "One weight for all external controls from their Cox hazard ratio against the current controls, then a weighted Cox comparison of treatment with control; reports the log hazard ratio."},
+    "CWPP": {"label": "Case-weighted power prior (register defaults: cut at the median external censoring time)",
+             "rationale": "Each external control row weighted by a Box p-value against the trial's predictive distribution, shrunk and discounted overall; covariate-adjusted log hazard ratio from the weighted piecewise-exponential model."},
+    "PS_COMMENSURATE": {"label": "PS commensurate prior (register defaults)",
+                        "rationale": "External controls brought in by the propensity score (weighting by default, or matching), then a commensurate prior that borrows less when the control outcomes disagree."},
 }
 # parameters for which the example plan chooses a value that the analyst should confirm
 ANALYST_CHOICES = {
     "PP_FIXED": ("a0", "fixed discount of the historical data"),
     "SAM": ("delta", "clinical margin of the SAM likelihood-ratio test"),
     "PSCL": ("total_borrow", "number of external patients' worth of information to borrow"),
+    "PS_PP": ("total_borrow", "number of external patients' worth of information to borrow"),
     "PS_SAM": ("delta", "clinical margin of the PS-SAM likelihood-ratio test"),
+    "TAN_TWO_STEP": ("c", "decay constant c of the Tan weight exp(-c |log HR of external vs trial controls|)"),
 }
 
 # Compare-all's optional parameter grids: each method's main borrowing parameter, and the values that are run in addition
@@ -76,15 +87,40 @@ DEFAULT_GRIDS = {
     "SAM": {"param": "delta", "factors": [0.5, 1.5]},
     "TEST_THEN_POOL": {"param": "alpha_test", "values": [0.01, 0.1]},
     "PSCL": {"param": "total_borrow", "factors": [0.5, 1.5]},
+    "PSKM": {"param": "total_borrow", "factors": [0.5, 1.5]},
+    "PS_PP": {"param": "total_borrow", "factors": [0.5, 1.5]},
     "PS_SAM": {"param": "delta", "factors": [0.5, 1.5]},
     "SURV_EXNEX": {"param": "ex_probability", "values": [0.2, 0.8]},
 }
 # An analyst's choice that neither the plan nor the register sets runs at a default the engine derives; the review question
 # names it instead of printing "None" (found 2026-11-18 on continuous PS-SAM).
-UNSET_DEFAULTS = {("PS_SAM", "continuous"): "0.2 x the current-control sd"}
+UNSET_DEFAULTS: dict[tuple[str, str], str] = {   # PS_SAM 1.2: continuous delta is required, no derived default left
+    ("TAN_TWO_STEP", "survival"): "c = 8.25, the paper's design value"}
 # a gridded configuration's label carries no parameter value: the value is in its parameters and in the table's own column
-GRID_LABELS = {"PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
-               "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX"}
+# Methods added by compare-all with a platform example value for a parameter that has no register default (the analyst
+# can change it); PSKM's and the PS power prior's A follow PSCL's rule (Steve, 2026-12-19 and 2026-12-20).
+def example_values(method_id: str, dataset: dict) -> dict:
+    if method_id in ("PSKM", "PS_PP") and dataset.get("historical"):
+        from .plans import pscl_default_total_borrow
+        return {"total_borrow": pscl_default_total_borrow(dataset)}
+    return {}
+
+
+# Parameters without a default, in words the analyst can act on (shown when compare-all leaves the method out)
+REQUIRED_CHOICES = {
+    ("RMAP", "continuous"): ("needs an analyst choice: the centre of the prior on the MAP intercept (beta_prior.mean) has no default. "
+                             "Choose historical_mean (the pooled mean of all historical patients), a number in outcome units, "
+                             "or tell the agent how you want it chosen"),
+    ("SAM", "survival"): ("needs an analyst choice: delta, the smallest difference of the control hazard (events per unit of "
+                          "time) that you would call clinically important, has no default. Set it from the protocol"),
+    ("PSKM", "survival"): ("needs an analyst choice: the time point tau of the comparison (survival at tau, RMST up to tau) "
+                           "has no default. Set it from the estimand, within the current trial's follow-up"),
+    ("ELASTIC_PRIOR", "binary"): "needs an analyst choice: q0 (the quantile of the agreement statistic T, when the two sets of controls agree, that sets the borrowing threshold) has no default. The paper chooses it at the design stage; its examples use 0.91 (binary) and 0.987 (continuous)",
+    ("ELASTIC_PRIOR", "continuous"): "needs an analyst choice: q0 (the quantile of the agreement statistic T, when the two sets of controls agree, that sets the borrowing threshold) has no default. The paper chooses it at the design stage; its examples use 0.91 (binary) and 0.987 (continuous)",
+}
+GRID_LABELS = {"ELASTIC_PRIOR": "Elastic prior", "PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
+               "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX",
+               "PSKM": "PS-stratified Kaplan-Meier", "PS_PP": "PS-integrated power prior"}
 
 
 # ------------------------------------------------------------------------------------------------ 1. covariates
@@ -214,8 +250,73 @@ def _thresholds() -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ 2. methods
-def uses_covariates(register: MethodRegister, method_id: str) -> bool:
-    return register.get(method_id).data_requirements.get("participant_level") is True
+# PP_FIXED, NPP and the anchors NO_BORROW and FULL_POOL (PP_FIXED's engine at a0 = 0 / 1) fit covariates only with their
+# hdbayes engine and only from participant-level records the engine can use (covariates_possible); their reference
+# engines fit the summary data without covariates.
+POWER_PRIOR_METHODS = ("PP_FIXED", "NPP", "NO_BORROW", "FULL_POOL")
+POWER_PRIOR_COVARIATE_ENGINE = "hdbayes"
+
+
+def covariates_possible(method_id: str, dataset: dict | None, params: dict | None = None) -> bool:
+    """Whether a method whose covariates are optional can fit them on this dataset with these params: the dataset has
+    covariate columns, and for PP_FIXED, NPP, NO_BORROW and FULL_POOL also engine hdbayes (the default; the reference engines use no
+    covariates) and records the engine can use (patient_frame in engines/R/05_wrapper_helpers.R): on survival every
+    external study as participant-level records; on binary and continuous (one record file for all groups) a study
+    column when there are several historical studies whose discounts can differ (NPP, or PP_FIXED with different a0
+    values; otherwise the engine falls back to the summary data); NO_BORROW also with no historical study (binary,
+    continuous). The screening, the Studio and the planning tools use this one rule."""
+    cols = ((dataset or {}).get("participant_level") or {}).get("columns") or {}
+    if not cols.get("covariates"):
+        return False
+    if method_id not in POWER_PRIOR_METHODS:
+        return True
+    endpoint = ((dataset or {}).get("endpoint") or {}).get("type")
+    p = params or {}
+    if p.get("engine", POWER_PRIOR_COVARIATE_ENGINE) != POWER_PRIOR_COVARIATE_ENGINE:
+        return False
+    hist = (dataset or {}).get("historical") or []
+    if endpoint == "survival":
+        return bool(hist) and all(h.get("format") == "participant_level" for h in hist)
+    a0 = p.get("a0")
+    differ = method_id == "NPP" or (isinstance(a0, list) and len(set(a0)) > 1)
+    # NO_BORROW (glm.post) fits the current trial's records also when there is no historical study
+    return (bool(hist) or method_id == "NO_BORROW") and (len(hist) <= 1 or not differ or bool(cols.get("study")))
+
+
+def uses_covariates(register: MethodRegister, method_id: str, params: dict | None = None, dataset: dict | None = None) -> bool:
+    """Whether the method fits participant-level covariates: always for participant_level: true; for
+    participant_level: optional on the dataset's endpoint (COMMENSURATE; PP_FIXED; NPP on continuous and survival)
+    only when the dataset is given, the method can fit them there (covariates_possible) and the configuration's
+    `adjust` is not false (the engine's rule); without a dataset, False."""
+    endpoint = ((dataset or {}).get("endpoint") or {}).get("type")
+    req = register.get(method_id).participant_level(endpoint)
+    if req == "optional":
+        return covariates_possible(method_id, dataset, params) and (params or {}).get("adjust", True) is not False
+    return req is True
+
+
+def fitted_covariates(result: dict | None) -> bool | None:
+    """What a successful result says it fitted: True when the engine fitted covariates (borrowing.conflict_diagnostics
+    lists them), False when its diagnostics list none (the summary-only reference engines, or psborrow2 falling back to
+    the summary data); None when the result has no conflict diagnostics."""
+    cd = ((result or {}).get("borrowing") or {}).get("conflict_diagnostics")
+    return bool(cd.get("covariates")) if isinstance(cd, dict) else None
+
+
+def _row_uses_covariates(register: MethodRegister, config: dict, result: dict | None, dataset: dict) -> bool:
+    """A result row's covariate flag: for a method whose covariates are optional, what the successful fit actually did
+    (fitted_covariates; for PP_FIXED / NPP on every endpoint, only a result of the hdbayes engine); otherwise, and before a result exists, what the configuration asks for (uses_covariates)."""
+    asked = uses_covariates(register, config["method_id"], config.get("params"), dataset)
+    endpoint = ((dataset or {}).get("endpoint") or {}).get("type")
+    if result is None or register.get(config["method_id"]).participant_level(endpoint) != "optional":
+        return asked
+    # PP_FIXED / NPP: only a result of their hdbayes engine can have fitted covariates, whatever the configuration asked
+    # (the references PP_FIXED analytic / BayesPPD and NPP quadrature / BayesPPD / NPP never do)
+    if config["method_id"] in POWER_PRIOR_METHODS and \
+            ((result.get("engine") or {}).get("name")) != POWER_PRIOR_COVARIATE_ENGINE:
+        return False
+    fitted = fitted_covariates(result)
+    return asked if fitted is None else fitted
 
 
 def method_overview(dataset: dict, register: MethodRegister | None = None, dataset_dir: Path | None = None,
@@ -226,8 +327,8 @@ def method_overview(dataset: dict, register: MethodRegister | None = None, datas
     covariates = covariates or assess_covariates(dataset, dataset_dir)
     verdict = covariates["verdict"]
     rows = []
-    for r in register.compatibility(dataset):
-        cov = uses_covariates(register, r["method_id"])
+    for r in register.compatibility(dataset, dataset_dir=dataset_dir):
+        cov = uses_covariates(register, r["method_id"], None, dataset)
         if r["method_id"] in ANCHORS:
             note = "anchor: every comparison is read against it"
         elif cov and r["compatible"]:
@@ -266,7 +367,7 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
         raise ValueError(f"decision_probability must be a number in [0.5, 1), not {decision_probability!r}")
     register = register or MethodRegister()
     overrides = overrides or {}
-    available = {r["method_id"] for r in register.compatibility(dataset) if r["compatible"]}
+    available = {r["method_id"] for r in register.compatibility(dataset, dataset_dir=dataset_dir) if r["compatible"]}
     plan = example_plan(dataset, clinical_margin=clinical_margin, include_sensitivity=False, dataset_dir=dataset_dir,
                         seed=seed, n_draws=n_draws, plan_id=f"compare-all-{dataset['dataset_id']}",
                         request_text=request_text or "Compare every available borrowing method on this dataset against the anchors.")
@@ -278,17 +379,35 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
     example_params = {c["method_id"]: dict(c["params"]) for c in plan["configurations"]}   # before any override
     endpoint = dataset["endpoint"]["type"]
     skipped = []
-    for mid in [m for m in register.ids() if m in available and m not in present]:
+    prefill_questions: list[str] = []
+    for mid in [m for m in register.ids() if m in available and m not in present and m not in exclude]:   # excluded: no questions
         meta = EXTRA_METHODS.get(mid, {"label": f"{register.get(mid).name} (register defaults)",
                                        "rationale": "Available on this dataset; run with the register's default parameters."})
-        params = overrides.get(mid, {})
+        params = {**example_values(mid, dataset), **overrides.get(mid, {})}
         try:
             register.validate_params(mid, params, endpoint)
         except Exception as e:   # a parameter without a default: the analyst has to choose it
-            skipped.append({"method_id": mid, "reason": f"needs an analyst choice: {e}"})
+            bp = params.get("beta_prior") if isinstance(params, dict) else "malformed"
+            needs_centre = mid == "RMAP" and endpoint == "continuous" and (bp is None or (isinstance(bp, dict) and bp.get("mean") is None))
+            needs_tau = mid == "PSKM" and params.get("tau") is None
+            needs_delta = mid == "SAM" and endpoint == "survival" and params.get("delta") is None
+            needs_q0 = mid == "ELASTIC_PRIOR" and params.get("q0") is None
+            reason = REQUIRED_CHOICES[(mid, endpoint)] if (needs_centre or needs_tau or needs_delta or needs_q0) else f"needs an analyst choice: {e}"
+            # the platform's example values the analyst has not replaced, so that whoever adds the method uses them
+            ex = {k: v for k, v in example_values(mid, dataset).items() if k not in overrides.get(mid, {})}
+            if ex:
+                reason += "; when it is added, use " + ", ".join(f"{k} = {v}" for k, v in ex.items()) + " (the platform's example for these data)"
+            skipped.append({"method_id": mid, "reason": reason})
             continue
         plan["configurations"].append({"config_id": mid.lower(), "method_id": mid, "role": "comparator", "params": dict(params),
                                        "label": meta["label"], "rationale": meta["rationale"]})
+        # the platform's example values, kept apart from the overrides: a prefilled value passed back unchanged (Studio
+        # sends every field) is still the example, not the analyst's
+        example_params[mid] = {**example_params.get(mid, {}), **example_values(mid, dataset)}
+        if mid == "PSKM" and params.get("total_borrow") == example_params[mid].get("total_borrow"):   # PS_PP: ANALYST_CHOICES
+            prefill_questions.append(f"PSKM: number of external patients' worth of information to borrow is set to "
+                                     f"{params['total_borrow']} (platform example: 80% of the current control arm, at most "
+                                     f"the number of external controls); change it if the protocol says otherwise.")
     plan["configurations"] = [c for c in plan["configurations"]
                               if c["method_id"] in available and (c["method_id"] in ANCHORS or c["method_id"] not in exclude)]
     for c in plan["configurations"]:          # comparing all methods side by side: none of them is the primary analysis
@@ -296,37 +415,47 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             c["role"] = "comparator"
     questions = []
     for c in plan["configurations"]:
+        changed: dict = {}
         if c["method_id"] in overrides:
             c["params"] = {**c["params"], **overrides[c["method_id"]]}
-            c["rationale"] = c.get("rationale", "") + " Parameters " + ", ".join(sorted(overrides[c["method_id"]])) + " set by the analyst."
             # The example plan's label and configuration id name its own values ("Power prior a0 = 0.5", pp_a0_0.5), and an
             # added method's label says "register defaults". Once the analyst changes a parameter, both are rewritten from
-            # the parameters that will run, so the table never attributes a result to values that were not executed.
+            # the parameters that will run, so the table never attributes a result to values that were not executed. A
+            # value equal to the platform's example (Studio passes its prefilled fields back) stays labelled as the example.
             changed = {k: v for k, v in overrides[c["method_id"]].items()
                        if k not in example_params.get(c["method_id"], {}) or example_params[c["method_id"]][k] != v}
             if changed:
+                c["rationale"] = c.get("rationale", "") + " Parameters " + ", ".join(sorted(changed)) + " set by the analyst."
                 c["config_id"] = c["method_id"].lower()
                 c["label"] = (f"{register.get(c['method_id']).name} ("
                               + ", ".join(f"{k} = {_show(v)}" for k, v in sorted(changed.items())) + "; set by the analyst)")
-        if c["method_id"] in ANALYST_CHOICES and c["method_id"] not in overrides:
+        if c["method_id"] in ANALYST_CHOICES and ANALYST_CHOICES[c["method_id"]][0] not in changed:
             key, what = ANALYST_CHOICES[c["method_id"]]
-            value = c["params"].get(key, register.validate_params(c["method_id"], c["params"], endpoint).get(key))
+            if key in c["params"]:
+                value = c["params"][key]
+            else:   # invalid parameters elsewhere in the configuration: the method is dropped below with the reason
+                try:
+                    value = register.validate_params(c["method_id"], c["params"], endpoint).get(key)
+                except Exception:
+                    continue
             if value is None:
                 detail = UNSET_DEFAULTS.get((c["method_id"], endpoint))
                 questions.append(f"{c['method_id']}: {what} is not set, so the method's documented default for this endpoint applies"
                                  + (f" ({detail})" if detail else "") + "; set it if the protocol says otherwise.")
             else:
                 questions.append(f"{c['method_id']}: {what} is set to {value} (platform example value); change it if the protocol says otherwise.")
+    questions += prefill_questions
     if plan["estimand"].get("clinical_margin") is not None and clinical_margin is None:
         questions.append(f"Clinical margin set to {plan['estimand']['clinical_margin']} (platform example value).")
     if decision_probability is None:
         questions += decision_rule_questions(plan)
-    # a configuration the plan's gates refuse (e.g. survival NPP while the estimand includes log_hr) is left out with the
-    # gates' reason instead of blocking the whole comparison; anchors are never dropped
+    # a configuration the plan's gates refuse (e.g. survival NPP with engine quadrature while the estimand includes
+    # log_hr) is left out with the gates' reason instead of blocking the whole comparison; anchors are never dropped
     from .agent.tools import PlanningToolbox   # local import: agent.tools imports this module
     box = PlanningToolbox(dataset, register, dataset_dir=dataset_dir)
+    # srEC is checked last (below): its time grid depends on t*, which becomes PSKM's tau when PSKM stays in the plan
     for c in list(plan["configurations"]):
-        if c["method_id"] in ANCHORS:
+        if c["method_id"] in ANCHORS or c["method_id"] == "SREC":
             continue
         own = re.compile(rf"(?<![A-Za-z0-9_])({re.escape(c['method_id'])}|{re.escape(c['config_id'])})(?![A-Za-z0-9_])")
         problems = [p for p in box.validate_plan(plan)["problems"] if own.search(p)]
@@ -334,8 +463,40 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             plan["configurations"].remove(c)
             skipped.append({"method_id": c["method_id"], "reason": "; ".join(problems)})
             questions = [q for q in questions if not q.startswith(c["method_id"] + ":")]
+    # PSKM's tau is the time point of the estimand: the other survival methods report RMST and survival at the same t*
+    # (after the gates' check, so a tau they refuse never becomes the plan's t*)
+    if endpoint == "survival":
+        last = float(dataset["endpoint"]["time_breaks"][-1])
+        for c in [c for c in plan["configurations"] if c["method_id"] == "PSKM" and (c["params"].get("tau") or 0) > last]:
+            plan["configurations"].remove(c)
+            skipped.append({"method_id": "PSKM", "reason": f"tau = {c['params']['tau']:g} is beyond the last time break "
+                            f"({last:g}), the furthest time point the other survival methods estimate; set tau at most {last:g} "
+                            f"to compare them at the same time point"})
+            questions = [q for q in questions if not q.startswith("PSKM:")]
+    if endpoint == "survival" and plan["estimand"].get("t_star") is None and align_pskm_t_star(plan)["estimand"].get("t_star") is not None:
+        questions.append(f"t* = {plan['estimand']['t_star']:g}: the time point you set for PSKM (tau), used for every method's "
+                         f"RMST and survival so that the rows compare the same quantity.")
+    # srEC with the final t* (PSKM's tau if PSKM stayed in the plan, else the plan's or the default t*)
+    for c in [c for c in plan["configurations"] if c["method_id"] == "SREC"]:
+        own = re.compile(rf"(?<![A-Za-z0-9_])({re.escape(c['method_id'])}|{re.escape(c['config_id'])})(?![A-Za-z0-9_])")
+        problems = [p for p in box.validate_plan(plan)["problems"] if own.search(p)]
+        if problems:
+            plan["configurations"].remove(c)
+            skipped.append({"method_id": "SREC", "reason": "; ".join(problems)})
+            questions = [q for q in questions if not q.startswith("SREC:")]
     if grids:
-        questions += _add_grids(plan, box, register, endpoint, {**DEFAULT_GRIDS, **(grids if isinstance(grids, dict) else {})})
+        specs = {**DEFAULT_GRIDS, **(grids if isinstance(grids, dict) else {})}
+        if isinstance(specs.get("PSKM"), dict) and specs["PSKM"].get("param") == "tau":   # one comparison, one time point
+            specs.pop("PSKM")
+            questions.append("PSKM: no grid on tau: one comparison has one time point t* for every method; run another "
+                             "comparison for another tau.")
+        pskm = specs.get("PSKM")
+        if isinstance(pskm, dict) and isinstance(pskm.get("sets"), list) and any(isinstance(x, dict) and "tau" in x for x in pskm["sets"]):
+            kept = [x for x in pskm["sets"] if not (isinstance(x, dict) and "tau" in x)]
+            specs["PSKM"] = {"sets": kept} if kept else None
+            questions.append("PSKM: other values of tau left out: one comparison has one time point t* for every method; run "
+                             "another comparison for another tau.")
+        questions += _add_grids(plan, box, register, endpoint, specs)
         in_plan = {c["method_id"] for c in plan["configurations"]} - set(ANCHORS)
         questions += [f"{mid}: the grid given for it is not used, because the method is not in this plan."
                       for mid in (grids if isinstance(grids, dict) else {}) if grids[mid] and mid not in in_plan]
@@ -344,7 +505,7 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
     if excluded:
         plan["review_questions"].append("Left out on request: " + ", ".join(excluded) + ".")
     plan["agent"] = {"backend": "none", "model": "deterministic screening (dynborrow.screening)", "prompt_version": "n/a"}
-    return plan
+    return register.pin_plan(plan, endpoint)   # the engine and method version each configuration will run
 
 
 def decision_rule_questions(plan: dict) -> list[str]:
@@ -385,8 +546,12 @@ def _add_grids(plan: dict, box, register: MethodRegister, endpoint: str, specs: 
         spec = specs.get(c["method_id"])
         if not spec or c["method_id"] in ANCHORS:
             continue
+        if isinstance(spec, dict) and "sets" in spec:
+            notes += _add_sets(plan, box, register, endpoint, c, spec["sets"])
+            continue
         if not isinstance(spec, dict) or not isinstance(spec.get("param"), str):
-            raise ValueError(f"grid for {c['method_id']} must be {{'param': name, 'values': [...]}} or {{'param': name, 'factors': [...]}}")
+            raise ValueError(f"grid for {c['method_id']} must be {{'param': name, 'values': [...]}}, {{'param': name, 'factors': [...]}}"
+                             " or {'sets': [{name: value, ...}, ...]}")
         param = spec["param"]
         base = c["params"].get(param, register.validate_params(c["method_id"], c["params"], endpoint).get(param))
         values = _grid_values(spec, base)
@@ -416,6 +581,40 @@ def _add_grids(plan: dict, box, register: MethodRegister, endpoint: str, specs: 
     return notes
 
 
+def _add_sets(plan: dict, box, register: MethodRegister, endpoint: str, c: dict, sets: Any) -> list[str]:
+    """Several settings changed together, run next to a configuration (the Studio's "try several settings"): each set
+    maps parameter names to the values that replace the configuration's. A set that changes nothing or repeats another is
+    dropped; a set the plan's gates refuse is left out and named."""
+    if not isinstance(sets, list) or not all(isinstance(x, dict) and x and all(isinstance(k, str) for k in x) for x in sets):
+        raise ValueError(f"sets for {c['method_id']} must be a list of {{name: value}} dicts, each changing at least one setting")
+    try:
+        full = register.validate_params(c["method_id"], c["params"], endpoint)
+    except Exception:
+        full = dict(c["params"])
+    kept, refused, seen = [], [], set()
+    for x in sets:
+        key = json.dumps(x, sort_keys=True, default=str)
+        if key in seen or all(c["params"].get(k, full.get(k)) == v for k, v in x.items()):
+            continue
+        seen.add(key)
+        trial = dict(plan, sensitivity=plan.get("sensitivity", []) + [{"base_config_id": c["config_id"], "sets": [x]}])
+        problems = [p for p in box.validate_plan(trial)["problems"] if p.startswith(f"sensitivity on {c['config_id']}:")]
+        (refused if problems else kept).append((x, problems))
+    notes = []
+    if kept:
+        # as for a one-parameter grid: the configuration is named after the method and its label carries no value (the
+        # example plan's "Power prior a0 = 0.5" would contradict a set with a0 = 0.25); each row's values are in its settings
+        c["config_id"] = c["method_id"].lower()
+        c["label"] = GRID_LABELS.get(c["method_id"], register.get(c["method_id"]).name)
+        plan.setdefault("sensitivity", []).append({"base_config_id": c["config_id"], "sets": [x for x, _ in kept]})
+        notes.append(f"{c['method_id']}: also run with {len(kept)} other set{'s' if len(kept) > 1 else ''} of settings: "
+                     + "; ".join(", ".join(f"{k} = {_show(v)}" for k, v in x.items()) for x, _ in kept) + ".")
+    for x, problems in refused:
+        notes.append(f"{c['method_id']}: settings " + ", ".join(f"{k} = {_show(v)}" for k, v in x.items())
+                     + " left out: " + problems[0].split(": ", 1)[-1])
+    return notes
+
+
 def _show(value: Any) -> str:
     """A parameter value in a label: numbers compactly, anything structured as JSON."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -439,26 +638,31 @@ EFFECT = {"binary": ("p_control", "risk_difference"), "continuous": ("mean_contr
 
 def _table_order(plan: dict, register: MethodRegister, endpoint: str) -> list[tuple[dict, dict]]:
     """(configuration, grid) in table order: the plan's order, each base configuration together with its grid values,
-    sorted by the value where every value is a number. grid = {"base_config_id", "param", "value"} or {}."""
+    sorted by the value where every value is a number. grid = {"base_config_id", "param", "value", "settings"} or {}:
+    param names the varied parameter(s), settings maps each of them to this configuration's value."""
     by_id = {c["config_id"]: c for c in plan["configurations"]}
     members: dict[str, list[tuple[dict, dict]]] = {}
     for s in plan.get("sensitivity", []):
         base = by_id[s["base_config_id"]]
+        name = sensitivity_name(s)
+        keys = list(dict.fromkeys(k for change in sensitivity_changes(s) for k in change))
         if s["base_config_id"] not in members:
             try:
                 full = register.validate_params(base["method_id"], base.get("params"), endpoint)
             except Exception:
                 full = {}
-            members[s["base_config_id"]] = [(base, {"base_config_id": None, "param": s["param"],
-                                                    "value": (base.get("params") or {}).get(s["param"], full.get(s["param"]))})]
+            own = {k: (base.get("params") or {}).get(k, full.get(k)) for k in keys}
+            members[s["base_config_id"]] = [(base, {"base_config_id": None, "param": name,
+                                                    "value": own if "sets" in s else own[s["param"]], "settings": own})]
         # this grid's configurations exactly as the runner names them: expand the base with this one grid. A plan may
         # split one parameter's grid over several entries; each configuration is listed once.
         listed = {c["config_id"] for c, _ in members[s["base_config_id"]]}
-        for c in expand_configurations({"configurations": [base], "sensitivity": [s]})[1:]:
+        for c, change in zip(expand_configurations({"configurations": [base], "sensitivity": [s]})[1:], sensitivity_changes(s)):
             if c["config_id"] not in listed:
                 listed.add(c["config_id"])
-                members[s["base_config_id"]].append((c, {"base_config_id": s["base_config_id"], "param": s["param"],
-                                                         "value": c["params"][s["param"]]}))
+                members[s["base_config_id"]].append((c, {"base_config_id": s["base_config_id"], "param": name,
+                                                         "value": change if "sets" in s else change[s["param"]],
+                                                         "settings": {k: c["params"].get(k) for k in keys}}))
     out = []
     for c in plan["configurations"]:
         family = members.get(c["config_id"], [(c, {})])
@@ -491,8 +695,8 @@ def comparison_table(results: list[dict], plan: dict, dataset: dict, register: M
         rows.append({
             "config_id": c["config_id"], "method_id": c["method_id"], "label": labels[c["config_id"]],
             "role": c.get("role"), "base_config_id": grid.get("base_config_id"),
-            "grid_param": grid.get("param"), "grid_value": grid.get("value"),
-            "uses_covariates": uses_covariates(register, c["method_id"]), "status": r.get("status"),
+            "grid_param": grid.get("param"), "grid_value": grid.get("value"), "grid_settings": grid.get("settings"),
+            "uses_covariates": _row_uses_covariates(register, c, r if ok else None, dataset), "status": r.get("status"),
             "error": r.get("error"),
             "control": _summary(est.get(control_q)), "effect": _summary(est.get(effect_q)),
             "control_quantity": control_q, "effect_quantity": effect_q,

@@ -204,7 +204,7 @@ def test_failed_revision_keeps_the_plan_confirmable(session):
 
 def test_compare_all_from_the_dashboard_session(session):
     """The dashboard's compare-all button: the program drafts the plan, the analyst confirms, the table and explanation follow."""
-    not_saved = ["DISCOUNT_PRIOR", "TEST_THEN_POOL", "COMMENSURATE"]     # the saved example run has no results for these
+    not_saved = ["DISCOUNT_PRIOR", "TEST_THEN_POOL", "COMMENSURATE", "EB_RMAP"]     # the saved example run has no results for these
     result = session.compare_all({"exclude": not_saved})
     assert result.accepted and session.state["status"] == "needs_review"
     assert session.adapter.calls == [] and not session.engine_calls       # no model call, nothing executed before confirmation
@@ -237,7 +237,9 @@ def test_planning_agent_starts_from_the_code_recommendation(session, dataset):
     assert not any(q.startswith("Decision rule ") or "0.975" in q for q in draft["review_questions"])
 
 
-def test_starting_draft_names_a_documented_default_instead_of_an_example_value(tmp_path):
+def test_starting_draft_shows_continuous_ps_sam_delta_as_an_example_value(tmp_path):
+    # PS_SAM 1.2: continuous delta is required and the draft carries the clinical margin, as for SAM; no question may read
+    # "None (platform example value)"
     path = EXAMPLES_DIR / "datasets" / "synthetic_pscl_continuous_imbalanced_v1.json"
     ds = json.loads(path.read_text())
     adapter = Adapter(workflow.example_template(ds))
@@ -246,7 +248,7 @@ def test_starting_draft_names_a_documented_default_instead_of_an_example_value(t
     draft = human["starting_draft"]
     assert "PS_SAM" in [c["method_id"] for c in draft["configurations"]]
     questions = draft["review_questions"]
-    assert any(q.startswith("PS_SAM: ") and "documented default" in q for q in questions)
+    assert any(q.startswith("PS_SAM: ") and "(platform example value)" in q for q in questions)
     assert not any("None (platform example value)" in q for q in questions)
     assert any(q.startswith("SAM: ") and "(platform example value)" in q for q in questions)   # a real example value
 

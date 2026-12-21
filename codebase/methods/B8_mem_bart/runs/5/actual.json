@@ -1,0 +1,200 @@
+{
+  "versions": {
+    "R": "R version 4.5.1 (2025-06-13)",
+    "borrowr": "0.2.0",
+    "BART": "2.9.10"
+  },
+  "n_checks": 15,
+  "n_passed": 15,
+  "verdict": "passed",
+  "pass": true,
+  "source": "borrowr src/cwbart.cpp line 82: double *ixp = &xpv[0]; (empty test-set vector); used only when np > 0 (line 373)",
+  "pate_mean": 0.935182229811985,
+  "post_probs": [8.7861571748542e-20, 3.58717581872234e-14, 0.999999754237641, 2.45762323428058e-07],
+  "checks": [
+    {
+      "check": "wbart without a test set: exactly one warning, the bounds-check message",
+      "pass": true,
+      "detail": "subscript out of bounds (index 0 >= vector size 0)"
+    },
+    {
+      "check": "wbart with a one-row test set: no warning",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "same seed, with / without a test set: yhat.train",
+      "ours": {
+        "n": 126000,
+        "first": [2.45238145216463, 2.48235072778675, 2.79788376018434, 2.28074551334018, 2.75526419293897],
+        "mean": 2.79934941680912,
+        "md5": "43b5ae901cc6bb2dceeaa5f69856fcdb"
+      },
+      "reference": {
+        "n": 126000,
+        "first": [2.45238145216463, 2.48235072778675, 2.79788376018434, 2.28074551334018, 2.75526419293897],
+        "mean": 2.79934941680912,
+        "md5": "43b5ae901cc6bb2dceeaa5f69856fcdb"
+      },
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "same seed, with / without a test set: sigma",
+      "ours": {
+        "n": 400,
+        "first": [1.35853213775906, 1.36925778220199, 1.37504559720292, 1.25001576196946, 1.20829060763991],
+        "mean": 1.23803308163928,
+        "md5": "c9a00d4d18be3514ff9b587d3637aaa3"
+      },
+      "reference": {
+        "n": 400,
+        "first": [1.35853213775906, 1.36925778220199, 1.37504559720292, 1.25001576196946, 1.20829060763991],
+        "mean": 1.23803308163928,
+        "md5": "c9a00d4d18be3514ff9b587d3637aaa3"
+      },
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "same seed, with / without a test set: varcount",
+      "ours": {
+        "n": 1200,
+        "first": [10, 11, 9, 12, 10],
+        "mean": 14.5725,
+        "md5": "ec2ff87081afd024c87a2472516328a6"
+      },
+      "reference": {
+        "n": 1200,
+        "first": [10, 11, 9, 12, 10],
+        "mean": 14.5725,
+        "md5": "ec2ff87081afd024c87a2472516328a6"
+      },
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "same seed, with / without a test set: yhat.train.mean",
+      "ours": {
+        "n": 420,
+        "first": [2.30021951027968, 1.71285066726702, 1.58564933085863, 1.69248476280716, 1.2280717737999],
+        "mean": 2.79934941680911,
+        "md5": "e5d68a9b49bd2034dab6415b75296e3c"
+      },
+      "reference": {
+        "n": 420,
+        "first": [2.30021951027968, 1.71285066726702, 1.58564933085863, 1.69248476280716, 1.2280717737999],
+        "mean": 2.79934941680911,
+        "md5": "e5d68a9b49bd2034dab6415b75296e3c"
+      },
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "same seed, with / without a test set: identical trees",
+      "pass": true
+    },
+    {
+      "check": "pate(BART): 6 warnings, one per BART fit, all the bounds-check message",
+      "pass": true,
+      "detail": "subscript out of bounds (index 0 >= vector size 0)"
+    },
+    {
+      "check": "pate(BART) with a one-row test set inside wbart: no warning",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "pate(BART), same seed, with / without the test row: pate_post",
+      "ours": {
+        "n": 300,
+        "first": [0.703430875774892, 0.848314887812586, 0.893845022214224, 0.837432840486236, 0.86728972284574],
+        "mean": 0.935182229811985,
+        "md5": "3bac58623a7aa9edd19c58911043ec80"
+      },
+      "reference": {
+        "n": 300,
+        "first": [0.703430875774892, 0.848314887812586, 0.893845022214224, 0.837432840486236, 0.86728972284574],
+        "mean": 0.935182229811985,
+        "md5": "3bac58623a7aa9edd19c58911043ec80"
+      },
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "pate(BART), same seed, with / without the test row: log_marg_like",
+      "ours": [-702.113698258771, -689.193999922556, -658.235174079285, -673.454074766502],
+      "reference": [-702.113698258771, -689.193999922556, -658.235174079285, -673.454074766502],
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "pate(BART), same seed, with / without the test row: post_probs",
+      "ours": [8.7861571748542e-20, 3.58717581872234e-14, 0.999999754237641, 2.45762323428058e-07],
+      "reference": [8.7861571748542e-20, 3.58717581872234e-14, 0.999999754237641, 2.45762323428058e-07],
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "pate(BART), same seed, with / without the test row: mem_pate_post",
+      "ours": {
+        "n": 1200,
+        "first": [0.483279785715989, 0.108670852095621, 0.524490767551137, 0.228210269896273, -0.0838232289710154],
+        "mean": 0.466026179929905,
+        "md5": "243ebc4b4dcf4c8cb0cb5fdac1fa713f"
+      },
+      "reference": {
+        "n": 1200,
+        "first": [0.483279785715989, 0.108670852095621, 0.524490767551137, 0.228210269896273, -0.0838232289710154],
+        "mean": 0.466026179929905,
+        "md5": "243ebc4b4dcf4c8cb0cb5fdac1fa713f"
+      },
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "pate(BART), same seed, with / without the test row: EY0",
+      "ours": {
+        "n": 300,
+        "first": [1.96190175106586, 1.95662929710787, 1.9929590757127, 1.89155315288485, 1.97827698663881],
+        "mean": 1.88792447257304,
+        "md5": "974257a35ae61e378882b449931e57aa"
+      },
+      "reference": {
+        "n": 300,
+        "first": [1.96190175106586, 1.95662929710787, 1.9929590757127, 1.89155315288485, 1.97827698663881],
+        "mean": 1.88792447257304,
+        "md5": "974257a35ae61e378882b449931e57aa"
+      },
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    },
+    {
+      "check": "pate(BART), same seed, with / without the test row: EY1",
+      "ours": {
+        "n": 300,
+        "first": [2.7133797473004, 2.8054690324371, 2.87201365505575, 2.662666506366, 2.86048892633602],
+        "mean": 2.82448543034813,
+        "md5": "652f0a4e69bf0c3cb1d5aee9eee8b17e"
+      },
+      "reference": {
+        "n": 300,
+        "first": [2.7133797473004, 2.8054690324371, 2.87201365505575, 2.662666506366, 2.86048892633602],
+        "mean": 2.82448543034813,
+        "md5": "652f0a4e69bf0c3cb1d5aee9eee8b17e"
+      },
+      "max_abs_diff": 0,
+      "tolerance": 0,
+      "pass": true
+    }
+  ]
+}

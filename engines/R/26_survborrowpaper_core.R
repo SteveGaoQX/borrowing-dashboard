@@ -428,6 +428,29 @@ for (k in 1:K) {
 "
 
 # ----- A. Input validation and data adapters (no statistical model change) -----
+# dashboard: one historical study (not in her package or the paper). Each interval's EX part is that study's own estimate,
+# theta_ck ~ N(ex.mean[k], ex.sd[k]^2) with ex.mean = log(r_hk / E_hk) and ex.sd = 1 / sqrt(r_hk), instead of a MAP prior
+# whose between-study heterogeneity one study cannot inform; NEX part, indicators and likelihood as in EXNEX. Only the
+# target study is in the data (N_total = 1, target_index = 1), so the PH treatment block below is unchanged.
+.paper_models$EXNEX_ONE <- "model {
+  for (j in 1:N_total) {
+    for (k in 1:K) {
+      Z[j,k] ~ dbern(p.exch[j,k])
+      theta.ex[j,k] ~ dnorm(ex.mean[k], pow(ex.sd[k], -2))
+      mu.nex[j,k] ~ dnorm(prior.mu.mean.nex[j,k], pow(prior.mu.sd.nex[j,k], -2))
+      theta[j,k] <- Z[j,k] * theta.ex[j,k] + (1 - Z[j,k]) * mu.nex[j,k]
+      hazard[j,k] <- exp(theta[j,k])
+      events[j,k] ~ dpois(exposure[j,k] * hazard[j,k])
+    }
+  }
+  for (k in 1:K) {
+    theta.target[k] <- theta[target_index,k]
+    hazard.target[k] <- hazard[target_index,k]
+    Z.target[k] <- Z[target_index,k]
+  }
+}
+"
+
 .paper_assert <- function(ok,msg) if(!isTRUE(ok)) stop(msg,call.=FALSE)
 .paper_vector <- function(x,K,name,positive=FALSE) {
   if(length(x)==1L) x<-rep(x,K)
@@ -524,10 +547,11 @@ survival_prior <- function(initial_mean,initial_sd,rho_mean,rho_sd,
   prior[keys]
 }
 # ----- B. Core fit: same paper model, different input dimensions -----
-fit_survival_borrowing <- function(data,method=c('MAP','EXNEX','STRAT','MAP_PRIOR','EX'),
+fit_survival_borrowing <- function(data,method=c('MAP','EXNEX','STRAT','MAP_PRIOR','EX','EXNEX_ONE'),
     prior,time_breaks=NULL,target_study=NULL,data_type=c('aggregate','individual'),time_unit=NULL,
     nex_mean=NULL,nex_sd=NULL,ex_probability=.5,control=list(),seed=201,
-    treatment=NULL) {  # dashboard: optional list(events, exposure, beta_prior = c(mean, sd)) for the target study's treatment arm
+    treatment=NULL,    # dashboard: optional list(events, exposure, beta_prior = c(mean, sd)) for the target study's treatment arm
+    ex_prior=NULL) {   # dashboard: EXNEX_ONE's per-interval EX part, list(mean, sd)
   method<-match.arg(method);data_type<-match.arg(data_type)
   if(inherits(data,'paper_survival_data')) {
     .paper_assert(is.null(time_breaks)&&is.null(target_study)&&is.null(time_unit),
@@ -564,6 +588,16 @@ fit_survival_borrowing <- function(data,method=c('MAP','EXNEX','STRAT','MAP_PRIO
   if(actual%in%c('EX','EXNEX')) jd<-c(jd,list(N_total=N,target_index=ti,
     events=unname(input$events),exposure=unname(input$exposure)))
   nex<-NULL
+  if(actual=='EXNEX_ONE') {
+    .paper_assert(is.list(ex_prior),'EXNEX_ONE needs ex_prior = list(mean, sd)')
+    em<-.paper_vector(ex_prior$mean,K,'ex_prior mean');es<-.paper_vector(ex_prior$sd,K,'ex_prior sd',TRUE)
+    nm<-.paper_vector(nex_mean,K,'nex_mean');ns<-.paper_vector(nex_sd,K,'nex_sd',TRUE)
+    pe<-.paper_vector(ex_probability,K,'ex_probability')
+    .paper_assert(all(pe>=0&pe<=1),'EX probabilities outside [0,1]')
+    jd<-list(K=K,N_total=1L,target_index=1L,events=unname(input$events[ti,,drop=FALSE]),exposure=unname(input$exposure[ti,,drop=FALSE]),
+      ex.mean=em,ex.sd=es,p.exch=matrix(pe,1),prior.mu.mean.nex=matrix(nm,1),prior.mu.sd.nex=matrix(ns,1))
+    pars<-c(node,'Z.target');nex<-list(mean=nm,sd=ns,prior_ex_probability=pe)
+  }
   if(actual=='EXNEX') {
     nm<-.paper_vector(nex_mean,K,'nex_mean');ns<-.paper_vector(nex_sd,K,'nex_sd',TRUE)
     pe<-.paper_vector(ex_probability,K,'ex_probability')
@@ -590,7 +624,7 @@ fit_survival_borrowing <- function(data,method=c('MAP','EXNEX','STRAT','MAP_PRIO
   model_text<-.paper_models[[actual]]
   # dashboard: proportional-hazards treatment arm of the target study (EX / EXNEX only); absent = her model unchanged
   if(!is.null(treatment)) {
-    .paper_assert(actual%in%c('EX','EXNEX'),'A treatment arm is only modelled with EX or EXNEX')
+    .paper_assert(actual%in%c('EX','EXNEX','EXNEX_ONE'),'A treatment arm is only modelled with EX, EXNEX or EXNEX_ONE')
     te<-.paper_vector(treatment$events,K,'treatment events');tx<-.paper_vector(treatment$exposure,K,'treatment exposure')
     .paper_assert(all(te>=0&te==floor(te))&&all(tx>=0)&&!any(te>0&tx==0),'Invalid treatment observations')
     bp<-as.numeric(treatment$beta_prior);.paper_assert(length(bp)==2&&all(is.finite(bp))&&bp[2]>0,'Invalid beta prior')
@@ -606,7 +640,7 @@ fit_survival_borrowing <- function(data,method=c('MAP','EXNEX','STRAT','MAP_PRIO
   stats::update(model,ctl$n_burnin,progress.bar='none')
   samples<-rjags::coda.samples(model,pars,n.iter=ctl$n_iter,thin=ctl$thin,progress.bar='none')
   x<-as.matrix(samples);theta<-x[,paste0(node,'[',seq_len(K),']'),drop=FALSE]
-  out<-structure(list(method=method,computation=if(method%in%c('MAP','EX','EXNEX')) 'MAC joint analysis' else actual,
+  out<-structure(list(method=method,computation=if(method%in%c('MAP','EX','EXNEX')) 'MAC joint analysis' else if(actual=='EXNEX_ONE') 'one historical study, EX part fixed' else actual,
     inference=if(actual=='MAP_PRIOR') 'historical posterior predictive prior' else 'target posterior',
     input=input,prior=prior,nex=nex,control=ctl,seed=seed,model_source=model_text,jags_data=jd,
     samples=samples,theta_draws=theta,hazard_draws=exp(theta),validation_status='not_fully_validated',
@@ -614,7 +648,7 @@ fit_survival_borrowing <- function(data,method=c('MAP','EXNEX','STRAT','MAP_PRIO
       'MAC/MAP equivalence requires identical hierarchy and hyperpriors.',
       'STRAT uses the single-study special case of Appendix B initial hierarchy.',
       'Table2 Combined reporting and median-survival definitions remain unresolved.')),class='paper_survival_fit')
-  if(actual=='EXNEX') {
+  if(actual%in%c('EXNEX','EXNEX_ONE')) {
     z<-x[,paste0('Z.target[',seq_len(K),']'),drop=FALSE]
     out$posterior_ex_probability<-colMeans(z)
     out$indicator_switches<-do.call(rbind,lapply(seq_along(samples),function(i){

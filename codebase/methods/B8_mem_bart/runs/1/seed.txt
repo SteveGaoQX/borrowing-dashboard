@@ -1,0 +1,1 @@
+set.seed(20261128) before each of the three pate() calls (one per exch_prob setting). The closed-form reference has no randomness.

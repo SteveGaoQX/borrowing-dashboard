@@ -97,10 +97,13 @@ def test_rows(rows: list[dict], verdicts: list[dict], cut: float | None, level: 
             val, thr = 1.0 - float(v["value"]), 1.0 - cut
             text = f"P({hyp['complement']}) {_fmt_vs(val, thr, bool(v.get('meets')))}"
         elif v.get("kind") == "p_value" and v.get("value") is not None and level is not None:
-            val, thr = float(v["value"]), level
-            text = f"p {_fmt_vs(val, thr, bool(v.get('meets')))}"
+            # a two-sided test (PSKM's test_sides two_sided) is judged at twice the one-sided level (verdicts' level)
+            val, thr = float(v["value"]), float(v.get("level") or level)
+            text = f"{'two-sided ' if v.get('sides') == 'two-sided' else ''}p {_fmt_vs(val, thr, bool(v.get('meets')))}"
         else:
-            val, thr, text = None, None, ("no result" if r.get("status") != "ok" else "not judged")
+            val, thr = None, None
+            text = ("no result" if r.get("status") != "ok" else
+                    "no conclusion" if (v.get("how") or "").startswith("no conclusion") else "not judged")
         out.append({"config_id": r["config_id"], "method_id": r["method_id"], "name": name, "value": val,
                     "threshold": thr, "text": text, "rejects": bool(v.get("meets")) if val is not None else None})
     judged = [x for x in out if x["rejects"] is not None]
@@ -117,8 +120,10 @@ def test_rows(rows: list[dict], verdicts: list[dict], cut: float | None, level: 
     shared = ths[0] if ths and all(math.isclose(t, ths[0], rel_tol=1e-9, abs_tol=0.0) for t in ths) else None
     note = (f"Rejects H₀ in the shaded zone, below {shared:g}: one-sided p, or posterior P({hyp['complement']})."
             if shared is not None else
-            f"Each row rejects H₀ below its own mark: one-sided p below {level:g} (frequentist), posterior "
-            f"P({hyp['complement']}) below {1 - cut:g} (Bayesian)." if cut is not None and level is not None else "")
+            f"Each row rejects H₀ below its own mark: one-sided p below {level:g} (frequentist"
+            + (f"; two-sided p below {2 * level:g}, in the direction of benefit" if any(
+                (by.get(x["config_id"]) or {}).get("sides") == "two-sided" for x in out if x["value"] is not None) else "")
+            + f"), posterior P({hyp['complement']}) below {1 - cut:g} (Bayesian)." if cut is not None and level is not None else "")
     return {"rows": out, "sentence": sentence, "shared_threshold": shared, "note": note}
 
 
@@ -307,9 +312,14 @@ def reweighted_external(method_id: str, result: dict | None) -> float | None:
     return None
 
 
+REWEIGHTING = ("PS_SAM", "PSCL", "PSKM", "PS_PP", "PS_COMMENSURATE")
+
+
 def _reweighted_clause(out: list[dict], res: dict, cc: float, ext: float, f, word: str) -> str:
     """Steve 2026-11-30: say the rate the covariate-adjusted methods actually borrow, next to the raw external rate."""
-    adjusted = [x for x in out if S.covariate_chip(x["method_id"]) and x["point"] is not None]
+    # only the methods that weight or stratify the external controls on a propensity score; the regression methods (LEAP,
+    # srEC, CWPP) and the optional-covariate methods fit a model instead
+    adjusted = [x for x in out if x["method_id"] in REWEIGHTING and x["point"] is not None]
     known, unknown = [], []
     for x in adjusted:
         v = reweighted_external(x["method_id"], res.get(x["config_id"]))

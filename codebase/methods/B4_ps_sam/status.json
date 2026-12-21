@@ -22,7 +22,7 @@
     {
       "name": "engines/R/24_engine_ps_sam.R (engine_ps_sam)",
       "kind": "in-house",
-      "version": "borrowengines 0.1.0 (PS_SAM method 1.0, 2026-10-27)",
+      "version": "borrowengines 0.1.0 (PS_SAM method 1.2, 2026-12-18; 1.0 2026-10-27)",
       "url": "engines/R/24_engine_ps_sam.R",
       "endpoints": [
         "binary",

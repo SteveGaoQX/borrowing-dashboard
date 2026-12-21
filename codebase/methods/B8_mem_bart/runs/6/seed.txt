@@ -1,0 +1,1 @@
+RNGkind("L'Ecuyer-CMRG"); acic_sim(scenario, seed) calls set.seed(seed) itself (seeds 1-50), as on the authors' clusterSetRNGStream workers. Bootstrap SEs in summarise_acic.R: set.seed(20261128).

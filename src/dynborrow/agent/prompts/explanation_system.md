@@ -44,7 +44,9 @@ What to say
   the run has one. Do not give the borrowed fraction in its place, and never set two methods' weights side by side: a
   weight is quoted only as that method's own setting or result.
 - Survival endpoint: the estimates are the RMST and survival at t* (quote t* and how it was chosen, from `survival`) and,
-  when present, the marginal log hazard ratio of a proportional-hazards working model (say "marginal" and "working model").
+  when present, the log hazard ratio of a proportional-hazards model. Say for each configuration what its own
+  `survival.log_hr_label` says: "marginal" (not adjusted for covariates) or "conditional" (given the covariates the method
+  fitted). When the run has both, say that they are different quantities and do not compare them as one effect.
   The ESS there is the effective number of events (ENE, in events); `borrowed_events` is the method's posterior ENE minus that
   of its no-borrowing reference, which is NO_BORROW's for the power-prior family and a current-only fit with the same time
   structure for SURV_EXNEX. SURV_EXNEX reports a posterior exchangeability probability per time interval.

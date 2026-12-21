@@ -1,0 +1,6 @@
+{
+ "pass_rule": "pass = all 15 checks in actual.json pass (exact)",
+ "reference": "the same fits with a one-row test set: no warning and bit-identical training output, PATE draws, MEM log likelihoods and probabilities",
+ "warning": "subscript out of bounds (index 0 >= vector size 0)",
+ "source": "borrowr src/cwbart.cpp line 82: double *ixp = &xpv[0]; (x.test empty); ixp used only when np > 0 (line 373)"
+}

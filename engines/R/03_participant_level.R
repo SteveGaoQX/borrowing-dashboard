@@ -38,6 +38,9 @@ pl_issues <- function(dataset, df) {
   miss <- setdiff(need, names(df))
   if (length(miss)) return(sprintf("participant_level: missing column(s): %s", paste(miss, collapse = ", ")))
   err <- character()
+  clash <- intersect(covs, c(cols$id, cols$source, cols$arm, cols$outcome, cols$study))
+  if (length(clash))   # the outcome (or a label) as a predictor would fit the outcome on itself
+    err <- c(err, sprintf("participant_level: covariate %s is also a record column (outcome, arm, source, study or id); list only baseline covariates", paste(clash, collapse = ", ")))
   src <- df[[cols$source]]; arm <- df[[cols$arm]]; y <- df[[cols$outcome]]
   if (anyDuplicated(df[[cols$id]])) err <- c(err, "participant_level: duplicated participant ids")
   if (!all(src %in% c("current", "historical"))) err <- c(err, "participant_level: source must be 'current' or 'historical'")
