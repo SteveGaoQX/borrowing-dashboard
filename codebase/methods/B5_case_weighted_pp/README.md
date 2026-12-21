@@ -91,6 +91,35 @@ same records and seed (defaults, and the authors' p 3, c 0.495, q 400 with two c
 the SD of `fit_adaptive_ph()` refitted on resamples drawn the same way; `tests/test_cwpp.py` checks
 the register, compare-all, the Studio tables and one run through the runner with the result schema.
 
+## Studio, continuous
+
+The paper and the authors' code are survival only. On a continuous endpoint `CWPP` runs the code of the RWD_lang
+project (`codebase/own_projects/RWD_lang/R/func/methods/bayes_ppp_func.R` and `weighted_lm.stan`; Steve and Lang
+Lang's continuous study), in `engines/R/38_engine_cwpp_continuous.R`:
+- `compute_post_param_gibbs()` and `compute_bayes_ppp_w()` are called as written: a Bayesian linear regression of the
+  outcome on the covariates, fitted to the trial controls (Gibbs, 400 draws), and each external control's Box p-value
+  under it, averaged over the draws, as its case weight. No shrinkage towards 0.5, no overall discount;
+- the last step, `compute_bayes_ppp_estimator()`, takes exactly two covariates named `X` and `X_cat` (and dplyr), so the
+  engine does that step itself, with the same settings (rstan, one chain, 3,000 warmup, 5,000 iterations, every 10th
+  kept: 200 draws). `engines/inst/stan/cwpp_weighted_lm.stan` is `weighted_lm.stan` with a covariate matrix in place of
+  its two covariates; priors and the weighted target are unchanged (the whole normal log density times the weight,
+  σ included);
+- the treatment coefficient is reported as the mean difference with a credible interval and decision probabilities
+  from the 200 draws; the seed of the run is passed to all three steps, as the code passes one seed.
+
+Differences from the paper (survival version and its normal example), as the code has them: no shrinkage or discount
+(the paper's Web Appendix B shows that such weights raise type I error); the weights multiply σ's part of the log
+density too, which pulls σ down because the high weights go to external controls with small residuals (on the example
+`synthetic_pscl_continuous_imbalanced_v1`: σ 5.1 in the weighted fit against 6.1 from least squares on the trial, and a
+95% interval narrower than full pooling's); the weight model is fitted on the trial controls only (the authors' survival
+code fits both trial arms). RWD_lang's own experiment 27 found type I error 0.13–0.25 at nominal 0.05 (result page in the
+Rockfish backup, not in this repository).
+
+`engines/tests/testthat/test-cwpp-continuous.R` checks that the engine's case weights equal a direct call of the two
+functions, that they agree with the closed-form Box p-value for a normal predictive, 2(1 − Φ(|y − μ|/σ)) averaged over the
+draws, to the code's Monte Carlo error, and that `cwpp_weighted_lm.stan` has the same log density as `weighted_lm.stan`
+with two covariates (1e-10). No binary version: the paper, the authors' code and the RWD_lang code have none.
+
 ## Candidate code
 
 | # | name | kind | version | URL | endpoints | snapshot path |
@@ -138,7 +167,7 @@ On Rockfish the same script will also fit `com_cauchy.stan` via `02B-commensurat
 | endpoint | status |
 |---|---|
 | survival | covered (PWE PH, 2 intervals, covariates hard-coded as age and sex2 in formulas and in the Stan data block) |
-| continuous | contested (platform_todo_detail.md §9 item 2): paper's Web Appendices B/C use a normal endpoint only for the type I error argument; unknown-σ² handling and calibration not given |
+| continuous | in Studio with the RWD_lang project's code (section "Studio, continuous" above); the paper's Web Appendices B/C use a normal endpoint only for the type I error argument (σ known, no covariates), and the paper has no continuous method |
 | binary, count | need new derivation: with a discrete predictive, Box's p-value is degenerate and the "uniform weights under compatibility" premise fails (T6-1, T6-2) |
 
 ## TODOs
@@ -152,4 +181,3 @@ On Rockfish the same script will also fit `com_cauchy.stan` via `02B-commensurat
 - The existing callable in-house function accepts covariate names and cut points; its supported PWE variant and
   remaining differences from the published simulation driver are recorded in code/VALIDATION_NOTES.md.
 - Vendor the supplement into `codebase/packages/` (vendor_packages.py only handles clones).
-- Decide B5-continuous (student vs research) — open question in platform_todo_draft.md.

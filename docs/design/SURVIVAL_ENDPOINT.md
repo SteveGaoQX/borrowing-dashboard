@@ -114,8 +114,8 @@ data are built by hdbayes' own `get.pwe.stan.data.pp` / `get.pwe.stan.data.npp`,
   PP_FIXED / NPP plans need it too (old ones: engine analytic / quadrature, or re-confirmation).
 
 **Engines.** `engine: hdbayes` is the survival default. The previous engines stay as named references: PP_FIXED `analytic`
-(`engine_pp_fixed_survival`, independent Gamma hazards per arm, per-study a0, log HR by a separate PH quadrature; EB_PP
-calls it) and NPP `quadrature` (`engine_npp_quadrature_survival`, Zhenyu Tan's, Gamma hazards with closed-form C(a0), no
+(`engine_pp_fixed_survival`, independent Gamma hazards per arm, per-study a0, log HR by a separate PH quadrature; the
+shelved EB_PP survival engine calls it) and NPP `quadrature` (`engine_npp_quadrature_survival`, Zhenyu Tan's, Gamma hazards with closed-form C(a0), no
 log HR; its log_hr refusal now applies only to it). Zhenyu's `28_engine_npp_survival.R` is kept as that reference and in
 its tests. No benchmark script stored survival PP_FIXED / NPP results, so none needed pinning.
 
@@ -509,7 +509,7 @@ The first two are also checked at the gate (`survival_param_issues`); the third 
 
 ## A3a empirical-Bayes power prior extension
 
-The development-mode EB_PP survival engine uses Gamma-PWE hazards with study-specific Combined or common Pooled discounts estimated by current-control marginal likelihood. Inference conditions on fitted discounts. See `codebase/methods/A3a_eb_pp/runs/7` and `runs/8` for independent reference checks and operating characteristics. Log HR uses a separate proportional-hazards working model. EB_PP remains validation_pending.
+The EB_PP survival engine (shelved: EB_PP 1.0 is continuous only, and the register lists no survival endpoint for it) uses Gamma-PWE hazards with study-specific Combined or common Pooled discounts estimated by current-control marginal likelihood. Inference conditions on fitted discounts. See `codebase/methods/A3a_eb_pp/runs/7` and `runs/8` for independent reference checks and operating characteristics. Log HR uses a separate proportional-hazards working model.
 
 ## A8c SAM prior: SAM 1.4, the paper's exponential model (ready)
 

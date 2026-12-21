@@ -75,7 +75,7 @@ Only methods marked `ready` run in Studio.
 | Propensity-score-stratified Kaplan–Meier | | | ✓ | psrwe |
 | Selective borrowing (srEC) | | ✓ | ✓ | SelectiveIntegrative |
 | Tan two-step hybrid control | | | ✓ | authors' code |
-| Case-weighted power prior | | | ✓ | authors' code |
+| Case-weighted power prior | | ✓ | ✓ | authors' code (survival); RWD_lang project code (continuous) |
 
 A covariate-adjusted regression with g-computation (binary, continuous) is in the register as a benchmark reference
 for method comparisons; it is not offered in Studio.
