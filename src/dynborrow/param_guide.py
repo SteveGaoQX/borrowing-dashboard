@@ -162,6 +162,11 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             effective["informative_prior"] = "map" if several else ("pooled_beta" if endpoint == "binary" else "pooled_normal")
             derived_values["informative_prior"] = ("map (two or more historical studies)" if several else
                                                    "the historical study itself (one study)")
+        if method_id in ("SAM", "RMAP") and endpoint in ("binary", "continuous"):
+            # the MAP fit's engine defaults (engines/R/14_engine_rmap.R map_with_defaults, 22_engines_continuous.R)
+            derived_values.setdefault("tau_prior", "HalfNormal(1) on the logit scale" if endpoint == "binary"
+                                      else "HalfNormal(σ_h / 2), σ_h the external reference SD")
+            derived_values.setdefault("n_components", "4")
         rows = []
         for key, prop in props.items():
             if key not in guide:
