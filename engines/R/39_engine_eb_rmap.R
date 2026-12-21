@@ -43,17 +43,27 @@ eb_rmap_gamma <- function(params, default) {
   g
 }
 
-# The binary weight table covers every possible control count 0..n and is a deterministic function of the MAP prior,
-# n and gamma, so it is memoised for the R process: a fixed-history simulation computes it once per configuration.
-# Not in the MAP cache, whose entries are MAP priors (sim_map_priors lists every entry). At most 50 tables are kept.
-eb_rmap_tables <- new.env(parent = emptyenv())
-eb_rmap_tables$entries <- list()
-eb_rmap_table_binary <- function(map_mix, vague, gamma, n) {
-  key <- list(unclass(map_mix), unclass(vague), gamma, n)
-  for (e in eb_rmap_tables$entries) if (identical(e$key, key)) return(e$table)
-  tab <- suppressMessages(eb_rmap_env()$EB_rMAP(eb_rmap_classed(map_mix, "beta"), vague, ppp_cut = gamma, n = n))
-  eb_rmap_tables$entries <- c(utils::tail(eb_rmap_tables$entries, 49), list(list(key = key, table = tab)))
-  tab
+# Binary: the authors' EB_rMAP loop body (codebase/packages/EBrmap/R/EB_rMAP.R) for the observed count only. EB_rMAP
+# itself evaluates every count 0..n, and RBesT's pmix sums the predictive from 0 up to each count, which is quadratic in
+# the control sample size; the weight at the observed count is the same (test-eb-rmap.R checks every count against
+# EB_rMAP). w_EB = the smallest w on 0, 0.01, ..., 1 with ppp >= gamma, else 1 (ppp NA). Memoised for the R process, so a
+# fixed-history simulation evaluates each distinct count once per configuration (at most 500 kept).
+eb_rmap_weights <- new.env(parent = emptyenv())
+eb_rmap_weights$entries <- list()
+eb_rmap_weight_binary <- function(map_mix, vague, gamma, n, y) {
+  key <- list(unclass(map_mix), unclass(vague), gamma, n, y)
+  for (e in eb_rmap_weights$entries) if (identical(e$key, key)) return(e$value)
+  a <- c(vague)[2]; b <- c(vague)[3]
+  w <- seq(0, 1, 0.01)
+  ppp <- vapply(w, function(wi) {
+    rmap <- suppressMessages(RBesT::robustify(map_mix, weight = wi, mean = a / (a + b), n = a + b - 1))
+    p_lower <- RBesT::pmix(RBesT::preddist(rmap, n = n), y)
+    if (p_lower < 0.5) 2 * p_lower else 2 * (1 - p_lower)
+  }, numeric(1))
+  pass <- which(ppp >= gamma)
+  value <- if (length(pass)) list(w = w[pass[1]], ppp = ppp[pass[1]]) else list(w = 1, ppp = NA_real_)
+  eb_rmap_weights$entries <- c(utils::tail(eb_rmap_weights$entries, 499), list(list(key = key, value = value)))
+  value
 }
 
 eb_rmap_weight_row <- function(obj, y) {
@@ -83,7 +93,7 @@ engine_eb_rmap <- function(dataset, params, estimand, execution, rules = list())
   fm <- if (single) rmap_single_study_binary(hc) else fit_map_mixture(hc, params, execution)   # 14_engine_rmap.R
   map_mix <- fm$map_mix
   vague <- RBesT::mixbeta(c(1, 1, 1))     # the paper's vague Beta(1, 1); EB_rMAP robustifies with mean a/(a+b), n = a+b-1
-  wr <- eb_rmap_weight_row(eb_rmap_table_binary(map_mix, vague, gamma, nc), xc)
+  wr <- eb_rmap_weight_binary(map_mix, vague, gamma, nc, xc)
   w <- wr$w
   # w_EB = 1 keeps the vague part only: the same prior as robustify(weight = 1), without MAP components of weight 0
   prior <- if (w >= 1) vague else if (w > 0) RBesT::robustify(map_mix, weight = w, mean = 0.5, n = 1) else map_mix
@@ -97,20 +107,22 @@ engine_eb_rmap <- function(dataset, params, estimand, execution, rules = list())
                  hc$H, fm$tau_prior$dist %||% "HalfNormal", fm$tau_prior$scale, ncol(map_mix)),
     sprintf(", vague part Beta(1, 1) with weight w_EB = %g chosen from the current control (%g/%g events) at gamma = %g", w, xc, nc, gamma))
   b <- eb_rmap_borrowing(w, wr$ppp, gamma, post, K, desc,
-                         list(tau_posterior = tau_sum, tau_prior = fm$tau_prior, n_mixture_components_map = ncol(map_mix), max_rhat = fm$max_rhat, map_ess = ess_all(map_mix)))
+                         c(list(tau_posterior = tau_sum, tau_prior = fm$tau_prior, n_mixture_components_map = ncol(map_mix)),
+                           if (!single) list(max_rhat = fm$max_rhat), list(map_ess = ess_all(map_mix))))   # one study: no MCMC
   out$borrowing <- c(list(prior_ess = ess_all(prior)), b,
                      list(control_prior_mixture = mixture_components(prior, "map", "robust", if (w > 0) 1 else 0)))
   out$warnings <- eb_rmap_warnings(hc$H, wr$ppp, fm$max_rhat)
   out$engine <- engine_meta("EBrmap", "RBesT", paste0("EBrmap 1.0 EB_rMAP/wEB (codebase/packages/EBrmap, commit 1092266) + ",
-                                                    if (single) "mixbeta/robustify/postmix (one historical study, no gMAP)" else "gMAP/automixfit/robustify/postmix"))
+                                                    if (single) "mixbeta/robustify/postmix (one historical study used directly, no MCMC)" else "gMAP/automixfit/robustify/postmix"))
   out
 }
 
-eb_rmap_warnings <- function(H, ppp, max_rhat) {
+eb_rmap_warnings <- function(H, ppp, max_rhat, vague_note = NULL) {
   w <- character()
   if (H == 1) w <- c(w, "one historical study: used directly as the MAP part (the study's own posterior), not a MAP prior")
   if (H == 2) w <- c(w, "only 2 historical studies: between-study heterogeneity tau is driven by its prior")
-  if (is.na(ppp)) w <- c(w, "no vague weight on 0, 0.01, ..., 1 reached the ppp cutoff gamma: w_EB = 1, the vague part only (no borrowing)")
+  if (is.na(ppp)) w <- c(w, if (is.null(vague_note)) "no vague weight on 0, 0.01, ..., 1 reached the ppp cutoff gamma: w_EB = 1, the vague part Beta(1, 1) only (no borrowing)"
+                            else paste0("no vague weight on 0, 0.01, ..., 1 reached the ppp cutoff gamma: w_EB = 1, the MAP part gets weight 0; ", vague_note))
   if (is.finite(max_rhat) && max_rhat > 1.05) w <- c(w, sprintf("gMAP max Rhat = %.3f (> 1.05): MCMC may not have converged", max_rhat))
   w
 }
@@ -158,13 +170,16 @@ engine_eb_rmap_normal <- function(dataset, params, estimand, execution, rules = 
     sprintf(", vague part N(%.6g, %.6g^2) with weight w_EB = %g chosen from the current control mean %.6g (n = %g) at gamma = %g; %s (known), used in the predictive of the control mean and in the update",
             m_rob, sigma / sqrt(n_rob), w, cc$mean, cc$n, gamma, sig_txt))
   b <- eb_rmap_borrowing(w, wr$ppp, gamma, post, K, desc,
-                         list(sigma = sigma, sigma_source = if (identical(sig, "current_control_sd")) "current_control_sd" else "analyst",
-                              tau_posterior = tau_sum, tau_prior = fm$tau_prior, beta_prior = bp_req, sigma_historical = fm$sigma_h,
-                              n_mixture_components_map = ncol(map_mix), max_rhat = fm$max_rhat, map_ess = ess_all_normal(map_mix, sigma)))
+                         c(list(sigma = sigma, sigma_source = if (identical(sig, "current_control_sd")) "current_control_sd" else "analyst",
+                                tau_posterior = tau_sum, tau_prior = fm$tau_prior, beta_prior = bp_req, sigma_historical = fm$sigma_h,
+                                n_mixture_components_map = ncol(map_mix), map_ess = ess_all_normal(map_mix, sigma)),
+                           if (!single) list(max_rhat = fm$max_rhat)))   # one study: no MCMC, no R-hat field
   out$borrowing <- c(list(prior_ess = lapply(ess_all_normal(prior, sigma), function(e) c(e, list(note = sprintf("patients with SD sigma = %.4g", sigma))))), b,
                      list(control_prior_mixture = normal_components(prior, "map", "robust", if (w > 0) 1 else 0)))
-  out$warnings <- eb_rmap_warnings(hn$H, wr$ppp, fm$max_rhat)
+  out$warnings <- eb_rmap_warnings(hn$H, wr$ppp, fm$max_rhat,
+                                   vague_note = sprintf("the vague part N(%.6g, %.6g^2) remains, centred on %s and worth robust_n = %g patient%s, so the historical data still shape the prior through its centre",
+                                                        m_rob, sigma / sqrt(n_rob), if (is.null(params$robust_mean)) "the historical MAP mean" else "robust_mean", n_rob, if (n_rob == 1) "" else "s"))
   out$engine <- engine_meta("EBrmap", "RBesT", paste0("EBrmap 1.0 EB_rMAP/wEB (codebase/packages/EBrmap, commit 1092266) + ",
-                                                    if (single) "mixnorm/robustify/postmix (one historical study, no gMAP)" else "gMAP(gaussian)/automixfit/robustify/postmix"))
+                                                    if (single) "mixnorm/robustify/postmix (one historical study used directly, no MCMC)" else "gMAP(gaussian)/automixfit/robustify/postmix"))
   out
 }
