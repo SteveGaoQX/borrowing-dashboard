@@ -329,8 +329,10 @@ def test_analyst_values_start_from_the_example_and_the_analysts_value_wins():
     # the assistant may propose it too: every analyst value is offered, set or not
     act = {"type": "set_value", "method_id": "PS_SAM", "param": "delta", "value": 2.5, "label": ""}
     assert S.check_actions([act], ["PS_SAM"], {m: {"param": next(iter(v))} for m, v in vals.items()})[0]["value"] == 2.5
-    binary, d2 = _ds("synthetic_pscl_balanced_v1")             # binary: every analyst value has an example
-    assert set(S.initial_values(comparison_plan(binary, R, d2), binary)[1].values()) == {"example"}
+    binary, d2 = _ds("synthetic_pscl_balanced_v1")             # binary: every analyst value has an example, except elastic q0
+    vals2, src2 = S.initial_values(comparison_plan(binary, R, d2), binary)
+    assert src2.pop("ELASTIC_PRIOR") == "required" and vals2["ELASTIC_PRIOR"] == {"q0": None}
+    assert set(src2.values()) == {"example"}
 
 
 def test_render_markdown_escapes_html_and_drops_unsafe_links():

@@ -10,9 +10,13 @@ bin_env <- function(method_id, params) list(config = list(config_id = "x", metho
 test_that("binary T is the scaled Pearson chi-square and the threshold is the exact q0 quantile under agreement", {
   for (cs in list(c(60, 200, 9, 30), c(140, 200, 9, 30), c(5, 50, 0, 25), c(30, 40, 12, 60))) {
     expect_equal(elastic_T_binary(cs[1], cs[2], cs[3], cs[4]),
-                 max(cs[2], cs[4])^(-1 / 4) * unname(suppressWarnings(stats::prop.test(c(cs[1], cs[3]), c(cs[2], cs[4]), correct = FALSE))$statistic), tolerance = 1e-12)
+                 max(cs[2], cs[4])^(-1 / 4) * unname(suppressWarnings(stats::prop.test(c(cs[1], cs[3]), c(cs[2], cs[4]), correct = FALSE))$statistic), tolerance = 1e-10)   # T is kept to 12 significant digits
   }
   expect_identical(elastic_T_binary(0, 50, 0, 30), 0)
+  # mirror-image current counts give the same statistic and the same decision (20/40 historical, 30 current controls)
+  expect_identical(elastic_T_binary(20, 40, 10, 30), elastic_T_binary(20, 40, 20, 30))
+  thr <- elastic_threshold_binary(20, 40, 30, 0.91)
+  expect_identical(elastic_T_binary(20, 40, 10, 30) <= thr, elastic_T_binary(20, 40, 20, 30) <= thr)
   for (cs in list(list(x = 60, n = 200, nc = 30, q0 = 0.91), list(x = 12, n = 40, nc = 60, q0 = 0.95), list(x = 5, n = 50, nc = 25, q0 = 0.8))) {
     thr <- elastic_threshold_binary(cs$x, cs$n, cs$nc, cs$q0)
     k <- 0:cs$nc; tk <- vapply(k, function(x) elastic_T_binary(cs$x, cs$n, x, cs$nc), 0); pk <- dbinom(k, cs$nc, cs$x / cs$n)
@@ -27,12 +31,16 @@ test_that("continuous T is the scaled two-sample t statistic and the threshold i
   exact_sample <- function(n, m, s) { z <- scale(seq_len(n))[, 1]; m + s * z }
   tt <- stats::t.test(exact_sample(h$n, h$mean, h$sd), exact_sample(cc$n, cc$mean, cc$sd), var.equal = TRUE)
   expect_equal(elastic_T_normal(h, cc), max(h$n, cc$n)^(-1 / 4) * abs(unname(tt$statistic)), tolerance = 1e-12)
-  thr <- elastic_threshold_normal(100, 30, 0.987)
-  set.seed(7); R <- 100000
-  x0 <- matrix(rnorm(R * 100, 10, 4), R); xc <- matrix(rnorm(R * 30, 10, 4), R)
-  sp <- sqrt((99 * apply(x0, 1, var) + 29 * apply(xc, 1, var)) / 128)
-  Ts <- 100^(-1 / 4) * abs(rowMeans(x0) - rowMeans(xc)) / (sp * sqrt(1 / 100 + 1 / 30))
-  expect_lt(abs(mean(Ts <= thr) - 0.987), 4 * sqrt(0.987 * 0.013 / R))
+  # threshold: the q0 quantile with the historical sample fixed, as Zhenyu's T_distr (normal_optimized.R) simulates it
+  for (cs in list(c(100, 30, 0.987), c(30, 30, 0.95), c(25, 60, 0.9))) {
+    nh <- cs[1]; nc <- cs[2]; q0 <- cs[3]
+    thr <- elastic_threshold_normal(nh, nc, q0)
+    set.seed(7); R <- 100000; u0 <- 10; sig0 <- 4
+    xc <- matrix(rnorm(R * nc, u0, sig0), R)
+    sp <- sqrt(((nh - 1) * sig0^2 + (nc - 1) * apply(xc, 1, var)) / (nh + nc - 2))
+    Ts <- max(nh, nc)^(-1 / 4) * abs(u0 - rowMeans(xc)) / (sp * sqrt(1 / nh + 1 / nc))
+    expect_lt(abs(mean(Ts <= thr) - q0), 4 * sqrt(q0 * (1 - q0) / R))
+  }
 })
 
 test_that("ELASTIC_PRIOR is PP_FIXED with a0 = 1 under agreement and a0 = 0 under conflict", {

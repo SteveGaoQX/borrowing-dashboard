@@ -31,7 +31,7 @@
         "binary",
         "continuous"
       ],
-      "note": "论文式 (5) 的 step elastic function；门槛 t_q0 精确算（binary 枚举 binomial，continuous 用 t 分布），q0 由用户给，没有默认值；一个 historical study；g = 1 / 0 时就是 a0 = 1 / 0 的 PP_FIXED"
+      "note": "论文式 (5) 的 step elastic function；门槛 t_q0 精确算，historical 数据固定、按它模拟 current（和论文的校准、Zhenyu 的 T_distr 一样）：binary 枚举 binomial，continuous 对 current SD 的 chi-square 做一次积分，q0 由用户给，没有默认值；一个 historical study；g = 1 / 0 时就是 a0 = 1 / 0 的 PP_FIXED"
     }
   ],
   "chosen": "codebase/methods/A8_elastic_prior/code/（Zhenyu Tan 的五个脚本）",
@@ -74,7 +74,7 @@
   "updated_by": "Claude 2026-12-20：step 版接进平台和 Studio（Steve 12-20：只做 step 版）",
   "validation_by_endpoint": {
     "binary": "validated (check): binary_calibrated.R 全量重跑，论文正文 Table 2 的 16 个拒绝率全部在容差内（EP1 八格和论文印出来的数完全相同，EP2 最多差 0.2 个百分点）；runs/1_binary_table2（Rockfish，2026-11-10）；平台引擎（step 版）：T 等于 prop.test 的 chi-square 乘 max(n)^(-1/4)，门槛满足 P(T ≤ t) ≥ q0 > P(T < t)，g = 1 / 0 时结果和 PP_FIXED a0 = 1 / 0 完全相同（test-elastic-prior.R）",
-    "continuous": "validated (check): normal_optimized.R 对正文 Table 1，16 个拒绝率全部在容差内（EP1 八格和论文印出来的数完全相同，EP2 最多差 0.3）；带协变量的脚本对 SI Table 2，用原阈值 0.912 时 16 格全部在容差内（最多差 0.2）；runs/2_normal_table1、runs/5_covariate_si_table2（Rockfish，2026-11-10）；平台引擎（step 版）：T 等于 t.test(var.equal = TRUE) 的统计量乘 max(n)^(-1/4)，10 万次模拟的 P(T ≤ t_q0) 等于 q0，g = 1 / 0 时等于 PP_FIXED（test-elastic-prior.R）",
+    "continuous": "validated (check): normal_optimized.R 对正文 Table 1，16 个拒绝率全部在容差内（EP1 八格和论文印出来的数完全相同，EP2 最多差 0.3）；带协变量的脚本对 SI Table 2，用原阈值 0.912 时 16 格全部在容差内（最多差 0.2）；runs/2_normal_table1、runs/5_covariate_si_table2（Rockfish，2026-11-10）；平台引擎（step 版）：T 等于 t.test(var.equal = TRUE) 的统计量乘 max(n)^(-1/4)，historical 固定、10 万次模拟 current 的 P(T ≤ t_q0) 等于 q0（三组 n_h、n_c、q0），g = 1 / 0 时等于 PP_FIXED（test-elastic-prior.R）",
     "survival": "validated (check), in part: survival_optimized.R 对 SI Table 1。按脚本自己校准的阈值 0.9708，历史和当前一致的 4 个场景 8 格都在容差内，不一致的 4 个场景 8 格都没对上；换成原代码的阈值 0.922，不一致的 8 格回到容差以内，一致的 4 个场景里有 3 个反而对不上（场景 1 的一类错误 12.9%）。原因见“验证依据”；runs/3_survival_si_table1（Rockfish，2026-11-10）"
   },
   "validation_summary_en": {
