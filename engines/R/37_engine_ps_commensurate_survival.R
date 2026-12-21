@@ -144,10 +144,23 @@ ps_commensurate_survival_fit <- function(fr, w, b, model, pr, beta, execution) {
 # t* comes from its closed form (ps_commensurate_weibull_rmst), not from the grid.
 ps_commensurate_weibull_grid <- function(b, ts) sort(unique(c(seq(0, b[length(b)], length.out = 41), b, ts)))
 
-# Weibull RMST(t) = int_0^t exp(-lambda u^k) du = lambda^(-1/k) / k * Gamma(1/k) * P(1/k, lambda t^k), P the regularised
-# lower incomplete gamma; on the log scale so that a small lambda t^k (RMST close to t) does not underflow.
-ps_commensurate_weibull_rmst <- function(lambda, k, t)
-  exp(lgamma(1 / k) + stats::pgamma(lambda * t^k, shape = 1 / k, log.p = TRUE) - log(k) - log(lambda) / k)
+# Weibull RMST(t) = int_0^t exp(-lambda u^k) du = lambda^(-a) * Gamma(a + 1) * P(a, x), with a = 1/k, x = lambda t^k (the
+# cumulative hazard at t) and P the regularised lower incomplete gamma. Takes log(lambda) and works on the log scale.
+# When x is negligible (below 1e-8, including x = 0 after underflow, e.g. a very large shape with t below 1) the same
+# quantity is t * exp(-x) * sum_n x^n / ((a+1)...(a+n)); three terms leave a relative error below 1e-24, and RMST -> t.
+PS_COMMENSURATE_WEIBULL_SMALL_X <- 1e-8
+ps_commensurate_weibull_rmst <- function(log_lambda, k, t) {
+  n <- max(length(log_lambda), length(k), length(t))
+  log_lambda <- rep_len(log_lambda, n); k <- rep_len(k, n); t <- rep_len(t, n)
+  a <- 1 / k; log_x <- log_lambda + k * log(t); x <- exp(log_x)
+  small <- log_x < log(PS_COMMENSURATE_WEIBULL_SMALL_X)
+  out <- numeric(n)
+  xs <- x[small]; as <- a[small]
+  out[small] <- t[small] * exp(-xs + log1p(xs / (as + 1) * (1 + xs / (as + 2))))
+  big <- !small
+  out[big] <- exp(lgamma(a[big] + 1) - a[big] * log_lambda[big] + stats::pgamma(x[big], shape = a[big], log.p = TRUE))
+  out
+}
 
 # The log-HR definition shown with each model's result (assemble_survival's default describes a piecewise-exponential
 # working model added to a method; here the log HR is the fitted model's own treatment coefficient).
@@ -171,8 +184,8 @@ ps_commensurate_survival_summary <- function(f, dataset, estimand, execution, ru
   Lt <- Lc * exp(f$beta)
   loghr <- if (wants_log_hr(estimand, rules)) list(draws = f$beta, basis = "mcmc") else NULL
   rm <- if (identical(f$model, "weibull_ph")) {
-    lam <- exp(f$current_log_hazard[, 1])
-    list(control = ps_commensurate_weibull_rmst(lam, f$shape, ts), treatment = ps_commensurate_weibull_rmst(lam * exp(f$beta), f$shape, ts))
+    ll <- f$current_log_hazard[, 1]
+    list(control = ps_commensurate_weibull_rmst(ll, f$shape, ts), treatment = ps_commensurate_weibull_rmst(ll + f$beta, f$shape, ts))
   }
   out <- assemble_survival(Lc, ds, estimand, execution, rules, log_hr = loghr, basis = "mcmc", chains = f$chains, treatment_hazards = Lt, rmst = rm)
   out$survival$time_breaks <- b

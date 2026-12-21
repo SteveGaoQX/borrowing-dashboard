@@ -77,8 +77,27 @@ test_that("Weibull: the closed-form RMST equals numerical integration, also for 
   }
   for (k in c(0.3, 0.6, 1, 2, 4)) for (lam in c(1e-6, 0.05, 1, 20)) for (t in c(1, 12, 1000)) {
     ref <- num(lam, k, t)
-    expect_equal(ps_commensurate_weibull_rmst(lam, k, t), ref, tolerance = 1e-8, label = sprintf("k %g, lambda %g, t %g", k, lam, t))
+    expect_equal(ps_commensurate_weibull_rmst(log(lam), k, t), ref, tolerance = 1e-8, label = sprintf("k %g, lambda %g, t %g", k, lam, t))
   }
+})
+
+test_that("Weibull: RMST is right when the cumulative hazard at t underflows or is negligible, on both sides of the switch, and when it overflows", {
+  num <- function(lam, k, t) stats::integrate(function(u) exp(-lam * u^k), 0, t, rel.tol = 1e-13, abs.tol = 0)$value
+  # lambda = 1, k = 1100, t = 0.5: lambda t^k underflows to 0 on the ordinary scale; RMST = 0.5 - 0.5^1101 / 1101
+  expect_equal(ps_commensurate_weibull_rmst(0, 1100, 0.5), 0.5, tolerance = 1e-14)
+  expect_equal(ps_commensurate_weibull_rmst(log(1e-300), 50, 1e-3), 1e-3, tolerance = 1e-14)
+  expect_equal(ps_commensurate_weibull_rmst(-Inf, 2, 3), 3)                       # lambda = 0
+  expect_equal(ps_commensurate_weibull_rmst(0.3, 2, 0), 0)                        # t = 0
+  # cumulative hazard just below and just above the 1e-8 switch, small and large shapes
+  for (k in c(0.3, 1, 4, 200)) for (x in c(1e-12, 0.99e-8, 1.01e-8, 1e-6)) {
+    t <- 2; lam <- x / t^k
+    expect_equal(ps_commensurate_weibull_rmst(log(lam), k, t), num(lam, k, t), tolerance = 1e-12, label = sprintf("k %g, x %g", k, x))
+  }
+  # lambda t^k overflows: RMST is its limit Gamma(1 + 1/k) lambda^(-1/k)
+  expect_equal(ps_commensurate_weibull_rmst(log(1e300), 4, 1e3), gamma(1.25) * 1e-75, tolerance = 1e-12)
+  # vectorised over draws, mixing both branches
+  ll <- c(0, log(0.05), log(1e-300)); k <- c(1100, 1, 50); t <- c(0.5, 12, 1e-3)
+  expect_equal(ps_commensurate_weibull_rmst(ll, k, t), mapply(ps_commensurate_weibull_rmst, ll, k, t))
 })
 
 test_that("Weibull: RMST and survival at t* in the result are exact for each shape, with t* far below the last break", {
