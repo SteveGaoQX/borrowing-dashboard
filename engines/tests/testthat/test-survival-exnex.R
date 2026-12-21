@@ -156,6 +156,41 @@ test_that("a saved SURV_EXNEX 1.0 analysis is refused, not rerun with the PH mod
   expect_match(r$error, "SURV_EXNEX 1.0 analysis was made before SURV_EXNEX 2.0.*commit d7025a8")
 })
 
+test_that("a saved SURV_EXNEX 2.0 analysis is refused: 2.1 changed eta's default prior and the STRAT reference's", {
+  env <- surv_env("SURV_EXNEX"); env$method_version <- "2.0"
+  r <- run_configuration(env, surv_dataset())
+  expect_equal(r$status, "failed")
+  expect_match(r$error, "SURV_EXNEX 2.0 analysis used one prior of eta.*commit bf3d01f")
+})
+
+test_that("eta's default centre is the pooled historical log hazard (RN2020's log 0.31 on Fiocco); no historical events needs a number", {
+  hs <- hist_surv(fiocco_dataset())
+  expect_equal(surv_exnex_eta_centre("historical_pooled", hs), log(sum(hs$r) / sum(hs$E)))
+  expect_equal(round(exp(surv_exnex_eta_centre("historical_pooled", hs)), 2), 0.31)          # the paper's "log(0.31)"
+  expect_equal(surv_exnex_eta_centre(-2, hs), -2)
+  expect_error(surv_exnex_eta_centre("pooled", hs), "a number or")
+  none <- list(r = matrix(0, 2, 3), E = matrix(100, 2, 3))
+  expect_error(surv_exnex_eta_centre("historical_pooled", none), "at least one historical event")
+  expect_identical(SURV_EXNEX_HYPERPRIORS$initial_mean, "historical_pooled"); expect_equal(SURV_EXNEX_HYPERPRIORS$initial_sd, 1)
+})
+
+test_that("default hyperpriors: the analysis uses eta ~ N(log pooled historical hazard, 1), the STRAT reference N(0, 10^2)", {
+  ds <- surv_dataset()
+  r <- run_configuration(surv_env("SURV_EXNEX", list(mcmc = list(chains = 2, adapt = 200, burnin = 500, iter = 1000))), ds)
+  expect_equal(r$status, "ok")
+  cd <- r$borrowing$conflict_diagnostics; hs <- hist_surv(ds)
+  expect_equal(cd$hyperpriors$initial_mean, log(sum(hs$r) / sum(hs$E)))
+  expect_equal(cd$hyperpriors$initial_sd, 1)
+  expect_match(cd$eta_centre_source, "historical events")
+  expect_equal(cd$strat_eta, list(mean = 0, sd = 10))
+  expect_match(r$borrowing$comparison$borrowed_events_reference, "eta ~ N(0, 10^2)", fixed = TRUE)
+  # a centre given as a number is used as given, and STRAT still keeps N(0, 10^2)
+  r2 <- run_configuration(surv_env("SURV_EXNEX", list(hyperpriors = list(initial_mean = -3, initial_sd = 2), mcmc = list(chains = 2, adapt = 200, burnin = 500, iter = 1000))), ds)
+  expect_equal(r2$borrowing$conflict_diagnostics$hyperpriors$initial_mean, -3)
+  expect_equal(r2$borrowing$conflict_diagnostics$eta_centre_source, "plan")
+  expect_equal(r2$borrowing$conflict_diagnostics$strat_eta, list(mean = 0, sd = 10))
+})
+
 test_that("SURV_EXNEX refuses one interval and a dataset without history", {
   r <- run_configuration(surv_env("SURV_EXNEX"), surv_dataset(breaks = c(0, 12), ctl = list(r = 9, E = 400), trt = list(r = 6, E = 420),
                                                                hist = list(list(r = 30, E = 1200))))

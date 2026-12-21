@@ -109,9 +109,10 @@ Design choices in this batch (proposed in the 2026-10-27 review of Jiayue's pack
   probability `ex_probability` (default 0.5), otherwise N(`nex_mean`, `nex_sd`^2) (default: the MAP prior mean of the
   interval, sd 1 = about one event). One indicator per interval: it can stop borrowing in one interval only. It is not the
   global robust MAP of the binary and continuous RMAP (one weight for the whole curve; the review §3.6 compares the two);
-  Steve kept only the per-interval version. `ex_probability = 1` is the exchangeable MAP / MAC analysis (checklist A5
-  survival). One set of hyperpriors (defaults: eta ~ N(0, 10^2), rho ~ N(0, 1), tau_time ~ logN(log 0.25, 0.707293^2),
-  w ~ U(0, 1)) serves the four JAGS fits:
+  only the per-interval version is offered. `ex_probability = 1` is the exchangeable MAP / MAC analysis (checklist A5
+  survival). Hyperpriors (SURV_EXNEX 2.1; defaults: eta ~ N(log(pooled historical events / exposure), 1), the paper's
+  analysis prior, RN2020 Sec. 3.1 (ii); rho ~ N(0, 1), tau_time ~ logN(log 0.25, 0.707293^2), w ~ U(0, 1)) serve fits 1-3;
+  the STRAT reference (fit 4) uses the same except eta ~ N(0, 10^2) (Sec. 3.1 (iii)). The four JAGS fits:
   1. MAP_PRIOR: the historical studies plus a study without data, for the MAP prior (the ENE and the default NEX centres);
   2. PH: EXNEX with the historical studies, the current control and the current treatment arm under proportional
      hazards (RN2020 eq. (12)): the hazard draws of both arms and the log HR behind every estimate;
@@ -200,8 +201,7 @@ are steadier. A dashboard user who wants the ENE to the event should lengthen `m
   dataset's default), a card with the posterior survival curves of the control arm by method and the shared treatment
   arm, t\* and the log-HR label; the grid shows control RMST, RMST difference, prior ENE (borrowed) and borrowed events;
   the a0 slider works as for the other endpoints, and SURV_EXNEX's exchangeability probability has one too (one value
-  for every interval; each value is a JAGS fit of about a minute, on Rockfish when the app runs on the Mac. Steve,
-  2026-11-10: slow is acceptable as long as it can be called).
+  for every interval; each value is a JAGS fit of about a minute, on Rockfish when the app runs on the Mac).
 
 ## Example
 
@@ -238,11 +238,11 @@ further substantive issues.
   break, review §2.9(c)).
 - The other methods on survival (RMAP as a global robust MAP, SAM, commensurate, discount prior, test-then-pool, PSCL,
   PS-SAM): each needs its own PWE formulation. NPP was added on 2026-11-06 (Zhenyu Tan, reviewed 2026-11-10; section
-  above). Steve, 2026-10-27 and again 2026-11-10: survival offers only the per-interval robust version (SURV_EXNEX); a
+  above). Survival offers only the per-interval robust version (SURV_EXNEX); a
   global rMAP (one weight for the whole curve) or an AFT rMAP comes later if it is needed.
 - Operating characteristics for survival (`engines/R/80_simulate.R` is binary and continuous), with each method checked
-  against its own matching truth; the default t\* rule then has to be fixed per replicate. Steve, 2026-11-10: not as a
-  study of its own; one simulation that controls the type I error across all methods, once the methods are done.
+  against its own matching truth; the default t\* rule then has to be fixed per replicate. Not as a
+  study of its own: one simulation that controls the type I error across all methods, once the methods are done.
 - ~~An LLM benchmark of the planning agent on survival requests~~: done 2026-10-28, `benchmark/requests_survival.yaml`
   (14 requests), 14/14 with planning-v0.8, and the explanation step on the example run (verified, 42 numbers); see
   docs/EVALUATION.md §3. (Before it, a two-request smoke on 2026-10-27.)

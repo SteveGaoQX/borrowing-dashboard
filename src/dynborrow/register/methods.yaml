@@ -6,13 +6,14 @@
 register_version: "0.1.0"
 updated: "2026-12-20"
 changelog:
+  - "2026-12-20: SURV_EXNEX 2.0 -> 2.1: eta's default prior is the paper's analysis prior N(log(pooled historical events / exposure), 1) (RN2020 Sec. 3.1 (ii); was N(0, 10^2)), used for the MAP prior derivation and the analysis; the stratified current-only reference keeps eta ~ N(0, 10^2) (Sec. 3.1 (iii)) whatever the analysis hyperpriors. hyperpriors.initial_mean takes a number or historical_pooled. A saved 2.0 analysis is refused"
   - "2026-12-20: PS_COMMENSURATE 0.0 -> 1.0 (ready, binary; Steve, 2026-12-20: one method with both weighting and matching, weighting by default; defaults as the paper; matching as the authors' code; wrap psborrow2): step 1 PS weights (sum = number of external controls, Kish as an option) or optimal 1:1 matching of all current patients, step 2 psborrow2's commensurate prior with likelihood weights, tau ~ Gamma(1, 1). The separate entry PS_COMMENSURATE_MATCHED is removed (now route = matching)"
   - "2026-12-20: COMMENSURATE_SURV 0.1 -> 1.0 (Steve, 2026-12-20: wrap psborrow2, tau prior Gamma(0.001, 0.001)): the engine is psborrow2's piecewise exponential model (outcome_surv_pem + borrowing_hierarchical_commensurate, CmdStan), pinned to psborrow2 0.0.5.1 with its three defects on this route worked around; the model is unchanged (one tau shared by every interval, no smoothing between intervals, treatment in the same proportional-hazards model). Defaults: tau ~ Gamma(0.001, 0.001) (was Gamma(2, 2)), historical log hazards N(0, 10^2) (was N(log 0.1, 2^2)). tau_fixed and the rstan engine are gone (the prototype stays a test reference); one interval, or interval summaries no set of patients can have, are refused. Status stays validation_pending"
   - "2026-12-20: new entry PSKM 1.0 (ready, survival only; Steve, 2026-12-19/20): PS-stratified Kaplan-Meier borrowing (Chen et al. 2024) with strata on all current participants, A prefilled at min(0.8 n_C, n_E), tau required with no default, survival difference + RMST difference + stratified log-rank all computed (RMST difference reported first), simple jackknife SE, one-sided 0.025 by default or two-sided 0.05, 5 strata (docs/design/PSKM.md)"
   - "2026-12-20: SREC 1.0 (srEC, review row B10; Steve, 2026-12-20): continuous and survival, no binary. Continuous SE from the paper's Eq. (4) by default, bootstrap as an option; survival SE by the paper's bootstrap (n_boot 50)"
   - "2026-12-19: RMAP 1.5 -> 1.6 (Steve, 2026-12-18: the analyst must choose the centre): on a continuous endpoint beta_prior.mean, the centre of the normal prior on the MAP intercept mu, is required and has no default: \"historical_mean\" (the pooled mean of all historical patients) or a number in outcome units; the run refuses without it, and the result records the resolved centre and where it came from. beta_prior.sd defaults to \"unit_information\" = sigma_h, the unit-information scale of the RBesT normal-endpoint article (was 100 sigma_h, now available as \"wide\"). SAM with informative_prior = map is unchanged"
   - "2026-12-18: PS_SAM 1.1 -> 1.2 (Steve, 2026-12-18: follow the paper and the authors' code): binary informative prior gains the paper's initial Beta(1, 1), Beta(1 + sum w*y, 1 + n* - sum w*y) (Zhao et al. 2025, section 2.2.2; SAMprior's PS_prior.beta has none), so retained external controls that are all responders or all non-responders are no longer refused; continuous vague component defaults to SAMprior's unit-information N(theta_h, s*^2) instead of the plan's control_vague_prior (a weight of 0 is then no longer exactly NO_BORROW); continuous delta is required, the 0.2 x current-control sd default is gone (example plans give the clinical margin). A saved PS_SAM 1.0 / 1.1 analysis is refused on replay (reproduce it at commit 4693aaf). Earlier PS-SAM results and the operating characteristics below were computed before 1.2 and not rerun"
-  - "2026-12-18: SURV_EXNEX 1.0 -> 2.0: one model for the estimates, the paper's proportional-hazards model (RN2020 eq. (12); the authors' MAPSURV code): RMST, survival and the log HR of both arms come from one EXNEX fit with treatment hazard = current control hazard x exp(log_hr). The treatment arm's separate conjugate Gamma hazards are gone (Steve 2026-12-18: keep the paper's PH model). The borrowed-events comparison stays on the control data alone. A saved 1.0 analysis is refused"
+  - "2026-12-18: SURV_EXNEX 1.0 -> 2.0: one model for the estimates, the paper's proportional-hazards model (RN2020 eq. (12); the authors' MAPSURV code): RMST, survival and the log HR of both arms come from one EXNEX fit with treatment hazard = current control hazard x exp(log_hr). The treatment arm's separate conjugate Gamma hazards are gone. The borrowed-events comparison stays on the control data alone. A saved 1.0 analysis is refused"
   - "2026-12-18: RMAP 1.4 -> 1.5: a binary tau_prior must give its scale (the engine got an empty scale before); the binary engine refuses a robust_weight outside [0, 1] when called directly; method text corrected (robustify, not mixcombine; plain MAP only approximately equals the hierarchical model; the vague centre matters whenever the robust weight is above 0; continuous validation tolerances as tested). Prefit MAP check reports read the tau median again"
   - "2026-12-18: RMAP 1.3 -> 1.4: n_components default 4 (was 3) on both endpoints, RBesT automixfit's own default Nc = 1:4; the maximum stays 4 and the parameter text names the source. AIC still picks 1..4, so the number used is reported as before"
   - "2026-12-18: RMAP 1.2 -> 1.3: the binary tau_prior default is HalfNormal(1) (was 0.5), as in Schmidli et al. (2014) and the RBesT binary vignette; the parameter guide marks tau_prior as the most important setting and gives how much each scale borrows from existing runs. Plans that state tau_prior are unchanged; the planning prompt (planning-v0.13) and the code starting draft (plans.py) use 1"
@@ -928,7 +929,7 @@ methods:
     name: Survival EXNEX (interval-specific exchangeability, piecewise exponential)
     family: hierarchical
     review_row: A7
-    version: "2.0"
+    version: "2.1"
     status: ready
     endpoints: [survival]
     references:
@@ -938,14 +939,14 @@ methods:
       Piecewise-exponential hazards on the dataset's time breaks; log hazards theta_jk of every study j and interval k.
       Historical studies are exchangeable: theta_jk ~ N(mu_k, tau_k^2), tau_k ~ HalfNormal(heterogeneity_sd), and the
       mean log hazards are linked over time (RN2020 Appendix B code: mu_1 ~ N(eta, tau_time^2), mu_k ~ N(mu_{k-1} + rho_{k-1},
-      w tau_time^2), eta ~ N(initial_mean, initial_sd^2), rho ~ N(rho_mean, rho_sd^2), w ~ U(discount), tau_time ~
+      w tau_time^2), eta ~ N(initial_mean, initial_sd^2), default the paper's analysis prior N(log pooled historical hazard, 1), rho ~ N(rho_mean, rho_sd^2), w ~ U(discount), tau_time ~
       logN(time_log_mean, time_log_sd^2)). The current control is exchangeable in interval k with prior probability
       ex_probability_k and otherwise follows its own N(nex_mean_k, nex_sd_k^2) (NEX); one indicator per interval, so the
       method can stop borrowing in one interval only. This is not the global robust MAP of the binary and continuous RMAP
-      (one weight for the whole curve): Steve kept only the per-interval version (2026-10-27). ex_probability = 1 is the
+      (one weight for the whole curve): only the per-interval version is offered. ex_probability = 1 is the
       exchangeable MAP / MAC analysis (checklist A5 survival). Jiayue's survborrowpaper 0.1.1 JAGS core, vendored
       (engines/R/26_survborrowpaper_core.R); one set of hyperpriors serves the MAP prior derivation (ENE, default NEX
-      centres), the analysis and the stratified current-only reference. The treatment arm follows the paper's
+      centres) and the analysis; the stratified current-only reference keeps the paper's eta ~ N(0, 10^2) (RN2020 Sec. 3.1). The treatment arm follows the paper's
       proportional-hazards model (RN2020 eq. (12)): treatment hazard = current control hazard x exp(log_hr) in every
       interval, log_hr ~ the estimand's log_hr_prior. RMST, survival and the log HR of both arms come from this one fit.
       The posterior ENE and borrowed events are computed from the EXNEX fit of the current control data alone, since under
@@ -956,7 +957,7 @@ methods:
       ex_probability: "Prior probability that the current control is exchangeable with the historical studies in an interval: 1 = the exchangeable (MAP) analysis. A smaller value gives more weight to the vague non-exchangeable component and borrows less."
       nex_sd: "SD of the non-exchangeable (vague) component on the log-hazard scale; 1 is about one event of information. A smaller SD makes that component informative around its centre."
       nex_mean: "Centre of the non-exchangeable component on the log-hazard scale; default the MAP prior mean of each interval."
-      hyperpriors: "Hyperpriors of the exchangeable part: the mean log hazard, its change over the intervals and the between-study SDs (tau). They set how much the historical studies may differ: wider priors on the between-study SDs give a wider exchangeable component, which borrows less."
+      hyperpriors: "Hyperpriors of the exchangeable part: the mean log hazard (eta, default centred at the pooled historical log hazard with sd 1, the paper's analysis prior), its change over the intervals and the between-study SDs (tau). They set how much the historical studies may differ: wider priors on the between-study SDs give a wider exchangeable component, which borrows less."
     data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: false, time_intervals: ">=2"}
     params_schema:
       type: object
@@ -982,10 +983,10 @@ methods:
         hyperpriors:
           type: object
           additionalProperties: false
-          description: "hyperpriors shared by the MAP prior derivation, the EXNEX analysis and the STRAT reference (log hazards per the dataset's time unit). Defaults: eta ~ N(0, 10^2), rho ~ N(0, 1), tau_k ~ HalfNormal(0.5), tau_time ~ logN(log 0.25, 0.707293^2), w ~ U(0, 1) (RN2020 Appendix B, the STRAT / MAP-derivation choices; the Fiocco EX analysis used eta ~ N(-1.1711, 1))"
+          description: "hyperpriors shared by the MAP prior derivation and the EXNEX analysis (log hazards per the dataset's time unit). Defaults: eta ~ N(log(historical events / exposure), 1), rho ~ N(0, 1), tau_k ~ HalfNormal(0.5), tau_time ~ logN(log 0.25, 0.707293^2), w ~ U(0, 1) (RN2020 Sec. 3.1 (ii), the Fiocco EX analysis: eta ~ N(log 0.31, 1), 0.31 the pooled historical hazard). The STRAT reference uses the same except eta ~ N(0, 10^2) (Sec. 3.1 (iii))"
           properties:
-            initial_mean: {type: number, default: 0}
-            initial_sd: {type: number, exclusiveMinimum: 0, default: 10}
+            initial_mean: {anyOf: [{type: number}, {const: historical_pooled}], default: historical_pooled, description: "centre of eta: historical_pooled = log(all historical events / all historical exposure), or a number"}
+            initial_sd: {type: number, exclusiveMinimum: 0, default: 1}
             rho_mean: {type: number, default: 0}
             rho_sd: {type: number, exclusiveMinimum: 0, default: 1}
             heterogeneity_sd: {type: number, exclusiveMinimum: 0, default: 0.5, description: "scale of the half-normal prior of every tau_k (between-study SD of the log hazard)"}
