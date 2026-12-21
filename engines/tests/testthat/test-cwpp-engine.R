@@ -87,7 +87,7 @@ test_that("CWPP attaches no package, labels its log HR conditional and evaluates
 test_that("CWPP refuses what it cannot run", {
   r <- run_configuration(cwpp_cfg(), example_dataset())
   expect_equal(r$status, "failed")
-  expect_match(r$error, "survival endpoint only")
+  expect_match(r$error, "no binary version")   # example_dataset() is binary; continuous: test-cwpp-continuous.R
   skip_if_not(cwpp_ready(), CWPP_SKIP)
   ds <- cwpp_ds()
   ds2 <- ds; ds2$participant_level$columns$covariates <- list()

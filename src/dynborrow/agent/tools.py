@@ -175,6 +175,11 @@ class PlanningToolbox:
                     full = self.register.validate_params(m.method_id, c.get("params"), self.dataset["endpoint"]["type"])
                     from ..register import endpoint_param_issues
                     problems += [f"{c['config_id']}: {x}" for x in endpoint_param_issues(m.method_id, full, self.dataset["endpoint"]["type"])]
+                    if m.method_id == "CWPP" and self.dataset["endpoint"]["type"] == "continuous":
+                        other = sorted({r.get("quantity") for r in plan.get("decision_rules", [])} - {"mean_difference"})
+                        if other:
+                            problems.append(f"{c['config_id']}: CWPP on a continuous endpoint reports mean_difference only; "
+                                            "decision rule quantity not available: " + ", ".join(map(str, other)))
                     if self.dataset["endpoint"]["type"] == "survival":
                         from ..survival import survival_param_issues
                         problems += [f"{c['config_id']}: {x}" for x in survival_param_issues(m.method_id, full, self.dataset, plan["execution"]["n_draws"])]

@@ -1554,8 +1554,8 @@ def server(input, output, session):
                 chips.insert(0, ui.span("suggested", class_="chip blue"))
             if S.covariate_chip(mid, mode(), ds()):
                 chips.append(ui.span(S.covariate_chip(mid, mode(), ds()), class_="chip", title=S.adjustment_label(mid, mode=mode(), dataset=ds())))
-            if S.inference_word(mid):
-                chips.append(ui.span(S.inference_word(mid).lower(), class_="chip"))
+            if S.inference_word(mid, _ep()):
+                chips.append(ui.span(S.inference_word(mid, _ep()).lower(), class_="chip"))
             if on and not locked:       # the primary analysis can be chosen here too, on every page
                 chips.insert(0, ui.tags.button("★ primary" if mid == prim else "☆ make primary",
                                                class_="chip prim-chip" + (" on" if mid == prim else ""),
@@ -1939,7 +1939,7 @@ def server(input, output, session):
 
         def item(m):
             g = S.plan_guide(m, d, next(iter((vals.get(m) or {}).values()), None))
-            word = S.inference_word(m)
+            word = S.inference_word(m, _ep())
             on = m == prim
             return ui.tags.li(
                 ui.div(ui.tags.button("★ Primary" if on else "Make primary", class_="prim" + (" on" if on else ""),
@@ -2126,7 +2126,7 @@ def server(input, output, session):
                 ess = ui.div(ui.div(ui.div(class_="fill", style=f"width:{100 * frac:.1f}%"), class_="essbar"),
                              ui.span(f"{c['ess']:.0f}", class_="essn"), class_="sc-ess", title=f"prior ESS {c['ess']:.0f} of {c['ess_full']:.0f} ({unit}) with full pooling")
             else:
-                ess = ui.div("—", class_="sc-ess src", title="frequentist: no prior" if S.inference_word(c["method_id"]) == "Frequentist" else None)
+                ess = ui.div("—", class_="sc-ess src", title="frequentist: no prior" if S.inference_word(c["method_id"], _ep()) == "Frequentist" else None)
             summary = ui.tags.summary(
                 ui.span(c["role"], class_="role " + c["role"].lower()),
                 ui.span(ui.span(class_="dot", style=f"background:{_color(c['method_id'])}"), c["name"],

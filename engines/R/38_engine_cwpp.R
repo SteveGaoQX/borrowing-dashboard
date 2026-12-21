@@ -13,7 +13,8 @@
 # interval has no external censoring. By default one cut at the median external censoring time, the authors' cut of
 # their separate censoring model (supplement 02A1-fit-initial-models.R; they cut the event model at the median event
 # time): with administrative censoring, which comes late, a cut at the median event time leaves the first interval
-# without external censoring. The analyst can set other cut points. Survival only (the paper and its code).
+# without external censoring. The analyst can set other cut points. The paper and its code are survival only; the
+# continuous version (RWD_lang code) is in 38_engine_cwpp_continuous.R; no binary version.
 
 CWPP_CACHE <- new.env()
 cwpp_load <- function() {
@@ -87,7 +88,8 @@ cwpp_default_cuts <- function(d) {
 }
 
 engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
-  if (!is_survival(dataset)) stop("CWPP in the Studio has a survival version only (the paper and its code)", call. = FALSE)
+  if (is_continuous(dataset)) return(engine_cwpp_continuous(dataset, params, estimand, execution, rules))   # 38_engine_cwpp_continuous.R
+  if (!is_survival(dataset)) stop("CWPP has no binary version (the paper, the authors' code and the RWD_lang code have none)", call. = FALSE)
   e <- cwpp_load()
   recs <- cwpp_records(dataset); d <- recs$d
   cuts <- if (length(params$cut_points)) sort(unique(as.numeric(unlist(params$cut_points)))) else cwpp_default_cuts(d)
