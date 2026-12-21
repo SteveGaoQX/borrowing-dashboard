@@ -535,7 +535,7 @@ register's discount function (Weibull 3 / 0.135 by default, as on the other endp
 alpha r0_k, b + E_k + alpha E0_k), the fixed power prior with a0 = alpha, so the comparison block is PP_FIXED's.
 Treatment hazards from their own posteriors; RMST and survival at t* from these draws (an RMST difference whose two
 RMSTs round to the same number, as with no events in either arm, is decided on the first-order term in the hazards).
-Log HR: the platform's PH working model with this control prior (PP_FIXED with a0 = alpha), so the comparison page
+Log HR: the platform's PH working model with this control prior (PP_FIXED's analytic engine with a0 = alpha), so the comparison page
 means one thing by it; bayesDP's two-arm effect (interval log hazard ratios averaged with weights 1 / their variance
 across draws, no PH model) is in conflict_diagnostics.bayesdp_log_hr. The draws come from bayesDP 1.3.9 itself (its internal posterior_survival for each arm, treatment first, on one row per
 interval; bdp_survival_effect for its log HR); other bayesDP versions are refused. With number_mcmc = n_draws and

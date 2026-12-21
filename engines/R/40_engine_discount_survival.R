@@ -8,7 +8,7 @@
 #                (fix_alpha: alpha = alpha_max)
 #   control      lambda_k ~ Gamma(a + r_k + alpha r0_k, b + E_k + alpha E0_k), a power prior on the pooled history
 #   treatment    lambda_tk ~ Gamma(treatment_prior + r_tk, E_tk)
-#   log HR       the platform's proportional-hazards working model with this control prior (as PP_FIXED with a0 = alpha),
+#   log HR       the platform's proportional-hazards working model with this control prior (as PP_FIXED's analytic engine with a0 = alpha),
 #                so it means the same as every other method's log HR on the comparison page; bayesDP's own two-arm
 #                effect (per draw, the interval log hazard ratios averaged with weights 1 / their variance across draws,
 #                no PH model) is reported in conflict_diagnostics$bayesdp_log_hr

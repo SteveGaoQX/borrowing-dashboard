@@ -68,8 +68,8 @@ test_that("DISCOUNT_PRIOR survival equals bayesDP 1.3.9 bdpsurvival(method = 'fi
     expect_equal(res$estimates$survival_control$mean, mean(S(fit$posterior_control$posterior_log_hazard)), tolerance = 1e-12)
     expect_equal(res$estimates$survival_treatment$mean, mean(S(fit$posterior_treatment$posterior_log_hazard)), tolerance = 1e-12)
     expect_equal(res$borrowing$conflict_diagnostics$bayesdp_log_hr$mean, mean(fit$final$posterior_loghazard), tolerance = 1e-12)
-    # the reported log HR: PP_FIXED's PH working model with a0 = alpha
-    pp <- run_configuration(surv_env("PP_FIXED", list(a0 = dr$alpha), rules = rules, estimand = est, n_draws = n), ds)
+    # the reported log HR: PP_FIXED's analytic engine (its PH working model) with a0 = alpha
+    pp <- run_configuration(surv_env("PP_FIXED", list(a0 = dr$alpha, engine = "analytic"), rules = rules, estimand = est, n_draws = n), ds)
     expect_equal(res$estimates$log_hr, pp$estimates$log_hr, tolerance = 1e-10)
     p1 <- res$decision_probabilities[[1]]$posterior_probability; p2 <- pp$decision_probabilities[[1]]$posterior_probability
     expect_lt(abs(p1 - p2), 5 * sqrt(2 * max(p2 * (1 - p2), 1 / n) / n))   # same distribution, its own random draws
