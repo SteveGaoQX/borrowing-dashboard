@@ -76,7 +76,9 @@ Only methods marked `ready` run in Studio.
 | Selective borrowing (srEC) | | ✓ | ✓ | SelectiveIntegrative |
 | Tan two-step hybrid control | | | ✓ | authors' code |
 | Case-weighted power prior | | | ✓ | authors' code |
-| Covariate-adjusted regression with g-computation (benchmark) | ✓ | ✓ | | base R |
+
+A covariate-adjusted regression with g-computation (binary, continuous) is in the register as a benchmark reference
+for method comparisons; it is not offered in Studio.
 
 The following methods are in the register but do not run in Studio yet:
 
