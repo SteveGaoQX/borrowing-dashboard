@@ -171,7 +171,7 @@ class PlanningToolbox:
                         if m.method_id in ("TAN_TWO_STEP", "CWPP"):
                             from ..survival import external_control_issues
                             problems += [f"{c['config_id']}: {x}" for x in external_control_issues(
-                                m.method_id, self.dataset, plan["estimand"], self.dataset_dir, earliest, data=False)]
+                                m.method_id, self.dataset, plan["estimand"], self.dataset_dir, earliest, data=False, params=full)]
                 except ParamError as e:
                     problems.append(f"{c['config_id']}: {e}")
                 comp = {r["method_id"]: r for r in self.register.compatibility(self.dataset)}.get(m.method_id)

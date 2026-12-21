@@ -884,6 +884,14 @@
         "se_method": {
           "type": "string"
         },
+        "estimable": {
+          "type": "boolean",
+          "description": "false when the engine judges the quantity not estimable on these data (e.g. an arm without events); the numbers are reported but no decision rule is judged on it"
+        },
+        "not_estimable": {
+          "type": "string",
+          "description": "why the quantity is not estimable (with estimable = false)"
+        },
         "interval": {
           "type": "object",
           "additionalProperties": false,

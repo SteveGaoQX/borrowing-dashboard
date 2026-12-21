@@ -150,6 +150,10 @@ engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
     basis = "weighted_likelihood",
     note = sprintf("log hazard ratio, treatment vs control, conditional on %s, from the piecewise-exponential model with cut points %s and the external control rows case-weighted", covs, paste(format(cuts), collapse = ", "))))
   warns <- if (length(w)) sprintf("CWPP (glm): %s", unique(w)) else character()
+  if (length(ne)) {   # reported, but no rule is judged on it
+    estimates$log_hr$estimable <- FALSE
+    estimates$log_hr$not_estimable <- paste(ne, collapse = "; ")
+  }
   if (length(ne))
     warns <- c(sprintf("CWPP: the log HR of treatment vs control is probably not estimable on these data (%s); its estimate, interval and test are not meaningful",
                        paste(ne, collapse = "; ")), warns)

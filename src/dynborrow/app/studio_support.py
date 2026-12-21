@@ -907,7 +907,10 @@ def _norm_cdf(z: float) -> float:
 
 def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | None]:
     """One-sided p-value of a frequentist result for the plan's decision rule: the engine's own test when it reports
-    one, else computed from the estimate and its standard error (Wald). (p, how) or (None, None)."""
+    one, else computed from the estimate and its standard error (Wald). (p, how) or (None, None): also when the engine
+    marks the rule's quantity not estimable (estimable = false; Tan two-step, CWPP), which has no conclusion."""
+    if not_estimable(result, rule):
+        return None, None
     d = engine_decision(result, rule)
     if d is not None:
         return float(d["p_value"]), d.get("test") or "engine test"
@@ -921,6 +924,14 @@ def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | 
     z = (float(point) - float(rule.get("threshold", 0))) / float(se)
     p = 1 - _norm_cdf(z) if rule.get("direction") == "greater" else _norm_cdf(z)
     return p, "one-sided Wald test from the estimate and its standard error"
+
+
+def not_estimable(result: dict, rule: dict | None) -> str | None:
+    """Why the engine marks the rule's quantity not estimable on these data (its estimate has estimable = false), else None."""
+    est = (result.get("estimates") or {}).get((rule or {}).get("quantity")) or {}
+    if est.get("estimable") is False:
+        return est.get("not_estimable") or "not estimable on these data"
+    return None
 
 
 def engine_decision(result: dict, rule: dict | None) -> dict | None:
@@ -1029,6 +1040,9 @@ def verdicts(rows: list[dict], results: list[dict], plan: dict, alpha: float | N
                          meets=float(row["decision_probability"]) > cut)
             else:
                 res = by_id.get(row["config_id"], {})
+                why = not_estimable(res, rule)
+                if why:
+                    v.update(how=f"no conclusion: the {rule.get('quantity')} is not estimable on these data ({why})")
                 p, how = frequentist_p(res, rule)
                 if p is not None and level is not None:
                     # a two-sided p (PSKM's test_sides two_sided) is judged at twice the one-sided level, in the rule's

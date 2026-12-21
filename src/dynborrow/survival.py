@@ -163,11 +163,13 @@ def srec_survival_issues(ds: dict, estimand: dict | None, params: dict, dataset_
 
 
 def external_control_issues(method_id: str, ds: dict, estimand: dict | None, dataset_dir=None,
-                            cache: dict | None = None, data: bool = True) -> list[str]:
+                            cache: dict | None = None, data: bool = True, params: dict | None = None) -> list[str]:
     """What engine_tan() (TAN_TWO_STEP) and engine_cwpp() (CWPP) refuse before any fit, checked by the run gate and the
     planning tools: the data (register.tan_data_issues / cwpp_data_issues), t* within the current trial's follow-up,
     and from the records what the fit cannot run without (CWPP: an event among the trial controls and at least 5
-    external censorings). Other groups without events run, with a warning from the engine that the log HR is not
+    external censorings; the cut points, the analyst's from `params` or the default median external censoring time,
+    strictly between 0 and the longest follow-up and with external censoring in every interval external follow-up
+    reaches). Other groups without events run, with a warning from the engine that the log HR is not
     estimable (Steve 2026-12-20). `cache` keeps the counts read;
     data=False leaves out the data rules (the planning tools report them through the register's compatibility)."""
     from .register import cwpp_data_issues, tan_data_issues
@@ -191,7 +193,34 @@ def external_control_issues(method_id: str, ds: dict, estimand: dict | None, dat
                      ("external_censored", 5, "fewer than 5 external controls are censored: the censoring model is not "
                                               "estimable (freq_ppp_repaired.R needs 5)")]}[method_id]
     issues += [f"{name}: {why}" for key, k, why in need if n[key] < k]
+    if method_id == "CWPP" and not issues:
+        issues += _cwpp_cut_issues(n, (params or {}).get("cut_points"))
     return issues
+
+
+def _cwpp_cut_issues(n: dict, cut_points) -> list[str]:
+    """engine_cwpp()'s cut-point bounds and fit_adaptive_ph()'s stop for an interval without external censoring
+    (freq_ppp_repaired.R): survSplit puts a time equal to a cut in the earlier interval, so interval k is (lo, hi]."""
+    ext = n["external_records"]
+    cens = sorted(t for t, e in ext if e == 0)
+    if cut_points:
+        cuts = sorted({float(c) for c in cut_points})
+    else:
+        m = len(cens)
+        cuts = [cens[m // 2] if m % 2 else (cens[m // 2 - 1] + cens[m // 2]) / 2]
+    if any(not math.isfinite(c) or c <= 0 or c >= n["max_time"] for c in cuts):
+        return [f"CWPP: cut points must lie strictly between 0 and the longest follow-up ({n['max_time']:.4g})"]
+    bounds = [0.0] + cuts + [math.inf]
+    empty = []
+    for lo, hi in zip(bounds[:-1], bounds[1:]):
+        reached = [t for t, _ in ext if t > lo]
+        if reached and not any(lo < t <= hi for t in cens):
+            empty.append(f"{lo:g} to {min(max(reached), hi):g}")
+    if empty:
+        return [f"CWPP: the external controls have no censoring from time {', '.join(empty)}, an interval of the censoring "
+                f"model (cut points {', '.join(f'{c:g}' for c in cuts)}); the censoring rate cannot be estimated there. "
+                "Use fewer cut points."]
+    return []
 
 
 def _record_counts(ds: dict, dataset_dir=None) -> dict | None:
@@ -204,7 +233,9 @@ def _record_counts(ds: dict, dataset_dir=None) -> dict | None:
     cols = ds["participant_level"]["columns"]
     src, arm, ev = df[cols["source"]].astype(str), df[cols["arm"]].astype(str), df[cols["event"]].astype(int)
     cur, ext = src == "current", src == "historical"
-    return {"treated_events": int(ev[cur & (arm == "treatment")].sum()), "control_events": int(ev[cur & (arm == "control")].sum()),
+    tm = df[cols["time"]].astype(float)
+    return {"external_records": list(zip(tm[ext].tolist(), ev[ext].tolist())), "max_time": float(tm.max()),
+            "treated_events": int(ev[cur & (arm == "treatment")].sum()), "control_events": int(ev[cur & (arm == "control")].sum()),
             "external_events": int(ev[ext].sum()), "external_censored": int((ev[ext] == 0).sum())}
 
 

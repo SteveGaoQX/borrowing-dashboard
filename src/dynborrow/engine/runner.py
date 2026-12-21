@@ -135,7 +135,7 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
                 raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
         if m.method_id in ("TAN_TWO_STEP", "CWPP"):
             from ..survival import external_control_issues
-            issues = external_control_issues(m.method_id, dataset, plan.get("estimand"), dataset_dir, earliest)
+            issues = external_control_issues(m.method_id, dataset, plan.get("estimand"), dataset_dir, earliest, params=full)
             if issues:
                 raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
         if endpoint == "survival":

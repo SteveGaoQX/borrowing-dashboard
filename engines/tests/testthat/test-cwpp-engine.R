@@ -106,11 +106,15 @@ test_that("CWPP reports a log HR that is not estimable with a warning at the top
   ds <- cwpp_ds(); df <- read_participant_level(ds); df$event[df$source == "current" & df$arm == "treatment"] <- 0L
   tmp <- tempfile(fileext = ".csv"); utils::write.csv(df, tmp, row.names = FALSE)
   ds4 <- ds; ds4$participant_level$path <- tmp
-  r <- run_configuration(cwpp_cfg(list(n_boot = 2)), ds4)
+  r <- run_configuration(cwpp_cfg(list(n_boot = 2), rules = list(list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0))), ds4)
   expect_equal(r$status, "ok")
   expect_lt(r$estimates$log_hr$estimate, -10)
   expect_match(r$warnings[[1]], "probably not estimable on these data \\(the treated patients have no event")
   expect_null(r$estimates$rmst_difference)
+  # reported but marked, and no rule is judged on it
+  expect_false(r$estimates$log_hr$estimable)
+  expect_length(r$frequentist_decisions, 0)
+  expect_true(any(grepl("decision rule 'hr' on log_hr not evaluated", unlist(r$warnings))))
   # the trial controls without events stop fit_adaptive_ph() itself; the message says why
   df2 <- read_participant_level(ds); df2$event[df2$source == "current" & df2$arm == "control"] <- 0L
   tmp2 <- tempfile(fileext = ".csv"); utils::write.csv(df2, tmp2, row.names = FALSE)

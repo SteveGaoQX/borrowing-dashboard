@@ -142,6 +142,20 @@ def test_events_and_censorings_the_fits_need(tmp_path):
     assert not next(r for r in REG.compatibility(s) if r["method_id"] == "CWPP")["compatible"]
 
 
+def test_cwpp_gate_checks_the_cut_points():
+    ds = _ds()
+    ok = external_control_issues("CWPP", ds, {"t_star": 12}, DATASETS, params={"cut_points": None})
+    assert ok == []                                    # the default cut, the median external censoring time
+    assert external_control_issues("CWPP", ds, {"t_star": 12}, DATASETS, params={"cut_points": [100]}) == [
+        "CWPP: cut points must lie strictly between 0 and the longest follow-up (29.57)"]
+    early = external_control_issues("CWPP", ds, {"t_star": 12}, DATASETS, params={"cut_points": [6]})
+    assert len(early) == 1 and "no censoring from time 0 to 6" in early[0]
+    # the run gate passes the configuration's parameters, sensitivity configurations included
+    plan = _plan(ds, [NB, dict(CWPP, params={"cut_points": [6], "n_boot": 3})])
+    with pytest.raises(ExecutionRefused, match="no censoring from time 0 to 6"):
+        gate_plan(plan, ds, REG, dataset_dir=DATASETS)
+
+
 def test_tan_c_is_an_analyst_value_in_studio():
     ds = _ds()
     plan = comparison_plan(ds, REG, DATASETS, overrides={"PSKM": {"tau": 12}})
@@ -153,8 +167,29 @@ def test_tan_c_is_an_analyst_value_in_studio():
     assert S.check_value("TAN_TWO_STEP", "c", -1, REG, "survival", ds) is not None
 
 
-def test_agent_prompts_follow_the_log_hr_label():
+def test_agent_prompts_follow_the_log_hr_label(run):
     from pathlib import Path
+
+    from dynborrow.agent.explain import results_facts
+    ds, plan, results = run
     d = Path(__file__).resolve().parents[1] / "src" / "dynborrow" / "agent" / "prompts"
-    assert "survival.log_hr.label" in (d / "explanation_system.md").read_text()
+    assert "survival.log_hr_label" in (d / "explanation_system.md").read_text()
     assert "conditional on the covariates" in (d / "planning_system.md").read_text()
+    # the field the prompt names is the one the explanation tool gives
+    labels = {c["config_id"]: c["survival"]["log_hr_label"] for c in results_facts(plan, results, ds)["configurations"]}
+    assert labels["tan"] == "marginal" and labels["cwpp"] == "conditional"
+
+
+def test_a_log_hr_marked_not_estimable_gets_no_verdict(run):
+    ds, plan, results = run
+    plan = copy.deepcopy(plan); plan["decision_rules"] = [dict(RULES[1], probability=0.975)]
+    rule = plan["decision_rules"][0]
+    res = copy.deepcopy(next(r for r in results if r["config_id"] == "tan"))
+    assert S.frequentist_p(res, rule)[0] is not None
+    res["estimates"]["log_hr"].update(estimable=False, not_estimable="the treated patients have no event")
+    res["frequentist_decisions"] = [d for d in res["frequentist_decisions"] if d["quantity"] != "log_hr"]
+    assert S.frequentist_p(res, rule) == (None, None)
+    rows = comparison_table([res], plan, ds, REG)
+    v = next(x for x in S.verdicts(rows, [res], plan) if x["config_id"] == "tan")
+    assert v["value"] is None and v["meets"] is None
+    assert v["how"].startswith("no conclusion") and "treated patients have no event" in v["how"]

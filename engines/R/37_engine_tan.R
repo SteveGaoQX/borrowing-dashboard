@@ -80,8 +80,10 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
   #     B9) or the treated (step 2);
   #   - coxph's "coefficient may be infinite" / no convergence in either step;
   #   - separation that only the nearly-zero-weight external rows keep finite (edge sweep 2026-12-20: w = 9e-6, step-2
-  #     log HR -6.5 with no coxph warning): the trial-only fit (external weight 0) warns, or the model-based SE is more
-  #     than 5 times the robust one.
+  #     log HR -6.5 with no coxph warning): with w below 1e-3 the trial-only fit (external weight 0) warns; with a
+  #     larger weight the external event times can make the pooled fit estimable although the trial alone is
+  #     separated, so only the weighted fit itself is judged. Or the model-based SE is more than 5 times the robust one.
+  # A log HR like that is reported with estimable = FALSE and no rule is judged on it.
   # A bootstrap resample with any of these (strict) fails and is left out of the RMST SE.
   no_events <- function(dd) {
     ev <- c(`trial control` = sum(dd$event[dd$Z == 0 & dd$E == 0]), external = sum(dd$event[dd$E == 1]))
@@ -94,15 +96,24 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
     list(v = v, w = ww)
   }
   diverges <- function(ww) grep("infinite|converge", ww, value = TRUE, ignore.case = TRUE)
+  # the step-1 coefficient, the same Cox fit as TAN_method()'s step 1
+  step1 <- function(dd) unname(stats::coef(suppressWarnings(survival::coxph(survival::Surv(time, event) ~ E, data = dd[dd$Z == 0, ])))[1])
   tan_fit <- function(dd, strict = FALSE) {
     why <- no_events(dd)
     if (length(why) && strict) stop(paste(why, collapse = "; "), call. = FALSE)
+    # exp(-c |b|) is exactly 0 in floating point when c |b| > about 745 (c = 100 with a diverging step 1): coxph
+    # refuses zero case weights, so TAN_method() cannot run
+    b <- step1(dd)
+    if (is.finite(b) && exp(-c_adj * abs(b)) == 0)
+      stop(sprintf("Tan two-step: the external weight exp(-c |b|) is 0 to machine precision (c = %g, step-1 log HR of external vs trial controls %.3g%s), and coxph cannot fit zero weights; use a smaller c",
+                   c_adj, b, if (length(why)) paste0("; ", paste(why, collapse = "; ")) else ""), call. = FALSE)
     g <- grab(e$TAN_method(dd, c_adj_TAN = c_adj, rmst_tau = hs$value, power_eta = 0.975)); out <- g$v
     bad <- diverges(g$w)
     if (length(bad)) why <- c(why, sprintf("coxph: %s", trimws(bad[1])))
-    if (!length(why)) {
+    if (!length(why) && out$w_TAN < 1e-3) {
       tr <- grab(survival::coxph(survival::Surv(time, event) ~ Z, data = dd[dd$E == 0, ]))
-      if (length(diverges(tr$w))) why <- c(why, "the trial-only Cox fit's coefficient may be infinite (separation in the trial)")
+      if (length(diverges(tr$w)))
+        why <- c(why, sprintf("the trial-only Cox fit's coefficient may be infinite (separation in the trial) and the external weight %.2g is negligible", out$w_TAN))
     }
     if (!length(why) && out$w_TAN != round(out$w_TAN)) {
       dw <- dd; dw$w <- ifelse(dw$E == 1, out$w_TAN, 1)
@@ -127,9 +138,8 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
   # coxph's variance: robust (sandwich) by default when a weight is not a whole number; with w = 1 (c = 0, or no
   # difference in step 1) every weight is 1 and it is the usual model-based (information) variance
   robust <- wt != round(wt)
-  # the step-1 coefficient itself, for the diagnostics (from the weight it is lost when c = 0); the same Cox fit as
-  # TAN_method()'s step 1
-  b1 <- unname(stats::coef(suppressWarnings(survival::coxph(survival::Surv(time, event) ~ E, data = d[d$Z == 0, ])))[1])
+  # the step-1 coefficient itself, for the diagnostics (from the weight it is lost when c = 0)
+  b1 <- step1(d)
   estimates <- list(log_hr = list(estimate = est, se = se,
     se_method = if (robust) "robust (sandwich) SE of the weighted Cox fit (coxph's default with non-integer weights); the weight w is treated as fixed"
                 else "model-based (information) SE of the Cox fit: with w = 1 every weight is 1 and coxph uses its usual variance",
@@ -138,6 +148,10 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
     note = sprintf("log hazard ratio, treatment vs control, from the Cox partial likelihood of all records with the external controls weighted w = %.4g (c = %g); no covariates", wt, c_adj)))
   warns <- if (length(w)) sprintf("Tan two-step (coxph): %s", unique(w)) else character()
   ne <- attr(r, "not_estimable")
+  if (length(ne)) {
+    estimates$log_hr$estimable <- FALSE
+    estimates$log_hr$not_estimable <- paste(ne, collapse = "; ")
+  }
   if (length(ne))
     warns <- c(sprintf("Tan two-step: the log HR of treatment vs control is probably not estimable on these data (%s); its estimate, interval and test are not meaningful",
                        paste(ne, collapse = "; ")), warns)

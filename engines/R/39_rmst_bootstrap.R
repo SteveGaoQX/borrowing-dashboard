@@ -49,6 +49,11 @@ wald_rule_decisions <- function(estimates, rules, label) {
                                 paste(names(estimates), collapse = " and "), rl$name, rl$quantity))
       next
     }
+    if (isFALSE(e$estimable)) {
+      warns <- c(warns, sprintf("%s: decision rule '%s' on %s not evaluated, the %s is not estimable on these data (no conclusion)",
+                                label, rl$name, rl$quantity, rl$quantity))
+      next
+    }
     zz <- (e$estimate - rl$threshold) / e$se
     p <- if (identical(rl$direction, "greater")) stats::pnorm(zz, lower.tail = FALSE) else stats::pnorm(zz)
     fdec[[length(fdec) + 1]] <- list(name = rl$name, quantity = rl$quantity, direction = rl$direction, threshold = rl$threshold,

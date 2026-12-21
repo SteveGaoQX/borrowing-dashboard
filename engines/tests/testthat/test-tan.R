@@ -134,10 +134,16 @@ test_that("TAN_TWO_STEP reports a log HR that is not estimable with a warning at
   df1 <- df; df1$event[df1$source == "current" & df1$arm == "treatment"] <- 0L
   tmp1 <- tempfile(fileext = ".csv"); utils::write.csv(df1, tmp1, row.names = FALSE)
   ds4 <- ds; ds4$participant_level$path <- tmp1
-  r <- run_configuration(tan_cfg(list(n_boot = 3)), ds4)
+  hr_rule <- list(list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0))
+  r <- run_configuration(tan_cfg(list(n_boot = 3), rules = hr_rule), ds4)
   expect_equal(r$status, "ok")
   expect_lt(r$estimates$log_hr$estimate, -10)
   expect_match(r$warnings[[1]], "probably not estimable on these data \\(the treated patients have no event")
+  # the numbers are reported, but marked, and no rule is judged on them
+  expect_false(r$estimates$log_hr$estimable)
+  expect_match(r$estimates$log_hr$not_estimable, "the treated patients have no event")
+  expect_length(r$frequentist_decisions, 0)
+  expect_true(any(grepl("decision rule 'hr' on log_hr not evaluated, the log_hr is not estimable", unlist(r$warnings))))
   expect_null(r$estimates$rmst_difference)                   # every resample fails the same way: no RMST SE
   expect_equal(r$borrowing$conflict_diagnostics$bootstrap$n_ok, 0)
   # separation with events in every group: every treated patient outlives every control, so no treated event has a
@@ -156,14 +162,35 @@ test_that("TAN_TWO_STEP reports a log HR that is not estimable with a warning at
   r <- run_configuration(tan_cfg(list(n_boot = 3)), ds3)
   expect_equal(r$status, "ok")
   expect_match(r$warnings[[1]], "step 1 is undefined: the external patients have no event")
-  # separation inside the trial only: every treated patient outlives every trial control, the external controls do not;
-  # the step-2 fit stays finite through the external rows, without a coxph warning, but the trial-only fit diverges
+  # with c = 100 the step-1 coefficient near -21 makes exp(-c |b|) exactly 0, and coxph cannot fit zero weights
+  expect_error(engine_tan(ds3, list(c = 100, n_boot = 3), list(t_star = 12), list(seed = 1)),
+               "external weight exp\\(-c \\|b\\|\\) is 0 to machine precision \\(c = 100.*use a smaller c")
+  # separation inside the trial only: every treated patient outlives every trial control, the external controls do not
   df3 <- df; tr <- df3$source == "current" & df3$arm == "treatment"
-  ct <- df3$source == "current" & df3$arm == "control"
+  ct <- df3$source == "current" & df3$arm == "control"; ex <- df3$source == "historical"
   df3$time[tr] <- max(df3$time[ct]) + seq_len(sum(tr)) / sum(tr)
   tmp3 <- tempfile(fileext = ".csv"); utils::write.csv(df3, tmp3, row.names = FALSE)
   ds6 <- ds; ds6$participant_level$path <- tmp3
-  r <- run_configuration(tan_cfg(list(n_boot = 3)), ds6)
+  # with a real weight (the default c gives w = 0.25, and c = 0 pools) the external event times overlap the treated
+  # ones and the pooled fit is estimable: no warning, a test, an RMST from the resamples (Codex review of PR 77)
+  for (p in list(list(n_boot = 3), list(n_boot = 3, c = 0))) {
+    r <- run_configuration(tan_cfg(p, rules = hr_rule), ds6)
+    expect_equal(r$status, "ok")
+    expect_false(any(grepl("not estimable", unlist(r$warnings))))
+    expect_null(r$estimates$log_hr$estimable)
+    expect_length(r$frequentist_decisions, 1)
+    expect_false(is.null(r$estimates$rmst_difference))
+    expect_equal(r$borrowing$conflict_diagnostics$bootstrap$n_ok, 3)
+  }
+  # with a negligible weight (external follow-up 5 times longer: w about 3e-5) only the nearly-zero-weight external
+  # rows keep the step-2 fit finite, without a coxph warning, and the trial-only fit diverges (the edge sweep's case)
+  df5 <- df3; df5$time[ex] <- df5$time[ex] * 5
+  tmp5 <- tempfile(fileext = ".csv"); utils::write.csv(df5, tmp5, row.names = FALSE)
+  ds7 <- ds; ds7$participant_level$path <- tmp5
+  r <- run_configuration(tan_cfg(list(n_boot = 3), rules = hr_rule), ds7)
   expect_equal(r$status, "ok")
-  expect_match(r$warnings[[1]], "probably not estimable on these data")
+  expect_lt(r$borrowing$weight$value, 1e-3)
+  expect_match(r$warnings[[1]], "trial-only Cox fit's coefficient may be infinite \\(separation in the trial\\) and the external weight .* is negligible")
+  expect_false(r$estimates$log_hr$estimable)
+  expect_length(r$frequentist_decisions, 0)
 })

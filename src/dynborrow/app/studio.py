@@ -1539,6 +1539,8 @@ def server(input, output, session):
                 return ui.span("failed", class_="mres fail")
             warn = ui.span("⚠", class_="mres warnmark", title="a check failed: see the checks above the results") if mid in caution_of else None
             if v["value"] is None:
+                if (v.get("how") or "").startswith("no conclusion"):   # the engine marks the quantity not estimable
+                    return ui.TagList(ui.span("no conclusion", class_="mres not", title=v["how"]), warn)
                 return warn
             txt = f"P {v['value']:.3f}" if v["kind"] == "probability" else f"p {v['value']:.3f}"
             return ui.TagList(ui.span(txt, class_="mres " + ("meets" if v["meets"] else "not"),

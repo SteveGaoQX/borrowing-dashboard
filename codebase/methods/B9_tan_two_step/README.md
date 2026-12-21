@@ -70,8 +70,11 @@ one external group):
   checks these first. A log HR that is probably not estimable comes with a first warning (coxph stops near -20 with a
   finite SE; such bootstrap resamples are left out): a group without events (trial controls or external controls, step
   1 undefined; the treated), a coefficient coxph calls possibly infinite or not converged in either step, separation in
-  the trial that the nearly-zero-weight external rows keep finite (the trial-only Cox fit diverges), or a model-based
-  SE more than 5 times the robust SE;
+  the trial that the nearly-zero-weight external rows keep finite (the trial-only Cox fit diverges while the external
+  weight is below 1e-3; with a real weight the external event times can make the pooled fit estimable), or a
+  model-based SE more than 5 times the robust SE. Such a log HR is marked `estimable: false` and no decision rule is
+  judged on it (the Studio shows no conclusion). A c so large that exp(-c |b|) is 0 to machine precision is refused,
+  because coxph cannot fit zero weights;
 - the SE is coxph's robust SE when the weight is not a whole number, its usual model-based SE when w = 1 (c = 0);
 - `TAN_method.R`'s `library(dplyr)` and `library(survival)` would attach both packages in the engine process; the file
   is sourced into an environment where they do nothing and the functions it uses are supplied.
