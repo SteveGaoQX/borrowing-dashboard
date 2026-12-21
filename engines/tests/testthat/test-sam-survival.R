@@ -93,6 +93,8 @@ test_that("SAM survival log-hazard draws stay finite for shapes far below 1 (an 
   expect_lt(res$borrowing$conflict_diagnostics$posterior_informative_weight, 1e-10)
   p <- vapply(res$decision_probabilities, function(d) d$posterior_probability, 0)
   expect_identical(p[1], p[2])
+  se <- vapply(res$decision_probabilities, function(d) d$mc_se, 0)
+  expect_identical(se[1], se[2]); expect_equal(se[1], sqrt(p[1] * (1 - p[1]) / 40000), tolerance = 1e-12)
   expect_lt(abs(p[1] - .5), 5 * sqrt(.25 / 40000))
 })
 
