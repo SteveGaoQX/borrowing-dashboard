@@ -63,7 +63,7 @@ commensurate_reference_warning <- function(dataset, pr, engine) {
 commensurate_zero_events_warning <- function(dataset) {
   cc <- dataset$current$control; ct <- dataset$current$treatment
   if (!is_continuous(dataset) && identical(as.numeric(cc$x), 0) && identical(as.numeric(ct$x), 0))
-    "both current arms have 0 events: the risk difference is pinned near 0 by the data and the logit-scale model is poorly identified; read the results with care"
+    "both current arms have 0 events: the treatment effect is weakly identified on the logit scale and rests largely on the priors; check how the results change with the priors (prior sensitivity)"
   else character()
 }
 

@@ -328,6 +328,9 @@ class MethodRegister:
                 reasons.append(f"needs >= {need} historical stud{'y' if need == 1 else 'ies'}, dataset has {n_hist}")
             if m.participant_level(endpoint) is True and not has_pl:
                 reasons.append("needs participant-level covariates; dataset has aggregate counts only")
+            if m.method_id == "COMMENSURATE_SURV" and endpoint == "survival":
+                from ..survival import commensurate_surv_data_issues
+                reasons += commensurate_surv_data_issues(dataset)
             if m.method_id == "PSKM" and endpoint == "survival":
                 from ..survival import pskm_data_issues
                 reasons += pskm_data_issues(dataset)

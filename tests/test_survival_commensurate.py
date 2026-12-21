@@ -59,6 +59,18 @@ def test_one_interval_and_an_empty_last_interval_are_refused_at_the_gate():
         arm["interval_exposure"][-1] = 0
     assert any("last interval" in m for m in survival_param_issues("COMMENSURATE_SURV", {}, empty))
     assert survival_param_issues("COMMENSURATE_SURV", {}, ds) == []
+    # list_methods / compatibility do not advertise it for the same data
+    comp = {r["method_id"]: r for r in MethodRegister().compatibility(one)}["COMMENSURATE_SURV"]
+    assert not comp["compatible"] and any("needs >= 2 time intervals" in m for m in comp["reasons"])
+    comp = {r["method_id"]: r for r in MethodRegister().compatibility(empty)}["COMMENSURATE_SURV"]
+    assert not comp["compatible"] and any("last interval" in m for m in comp["reasons"])
+    assert {r["method_id"]: r for r in MethodRegister().compatibility(ds)}["COMMENSURATE_SURV"]["compatible"]
+
+
+def test_studio_describes_commensurate_surv():
+    from dynborrow.app.studio_support import METHOD_INFO
+    assert METHOD_INFO["COMMENSURATE_SURV"]["how"]
+    assert "validation pending" not in MethodRegister().get("COMMENSURATE_SURV").raw["support_boundaries"]
 
 
 @pytest.mark.skipif(os.environ.get("DYNBORROW_LOCAL_STAN") != "1", reason="Stan compilation disabled")

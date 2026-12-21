@@ -1092,7 +1092,7 @@ methods:
     model: "psborrow2's piecewise exponential commensurate model on the dataset's time breaks. Historical control (all studies pooled into one): log hazard per interval ~ N(baseline_prior), independent over intervals. Current control: log hazard per interval ~ N(historical log hazard of that interval, 1/tau), one precision tau shared by every interval, no smoothing between intervals; tau ~ Gamma(0.001, 0.001) by default. Treatment: hazard = current control hazard x exp(beta) in every interval (proportional hazards), beta ~ the estimand's log_hr_prior, not borrowed. RMST, survival and the log HR come from this one fit; the estimand's Gamma control and treatment priors are not used. Each group's events and exposure per interval are handed to psborrow2 as weighted records with exactly those totals (no covariates)."
     weight_definition: "commensurate_tau_posterior_median (shared precision of control log hazards; not a probability)"
     ess_definition: "none"
-    data_requirements: {historical_studies: ">=1", participant_level: false}
+    data_requirements: {historical_studies: ">=1", participant_level: false, time_intervals: ">=2"}
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       engine: "Which implementation: psborrow2 (version 0.0.5.1, the piecewise exponential commensurate model), the only engine on a survival endpoint."
       baseline_prior: "Prior on the external controls' log hazard in each interval, normal; vague by default, N(0, 10^2)."
@@ -1135,7 +1135,7 @@ methods:
     validation_evidence:
       - "psborrow2 wrapper vs the A4 prototype (our own Stan program, same model), same data, intervals and priors (baseline N(0, 10^2), tau Gamma(0.001, 0.001)), two datasets (one historical study in agreement; two historical studies in conflict): log HR and the three interval control log hazards differ by at most 2.6 combined MCSE (test-survival-commensurate.R). Weighted records reproduce each group's events and exposure exactly; psborrow2's Stan data are checked against the dataset's totals before every fit."
       - "Prototype (reference): fixed-tau one-interval posterior checked against independent numerical integration; three treatment-data cases checked against independent Gaussian quadrature; a three-interval random-tau case compared with psborrow2 0.0.5.1 using an explicit indicator reversal. See A4 runs/6-10."
-    support_boundaries: [validation pending, prior sensitivity not established, no independent gamma treatment prior, psborrow2 0.0.5.1 only]
+    support_boundaries: [prior sensitivity not established, no independent gamma treatment prior, psborrow2 0.0.5.1 only]
 
   - method_id: EB_PP
     name: Empirical-Bayes power prior

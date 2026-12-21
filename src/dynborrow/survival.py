@@ -340,6 +340,17 @@ def read_records(path, ds: dict) -> "pd.DataFrame":
     return df
 
 
+def commensurate_surv_data_issues(ds: dict) -> list[str]:
+    """What COMMENSURATE_SURV needs from the intervals beyond their number (the register's compatibility uses it too, so
+    list_methods does not offer the method for data it then refuses): follow-up in the last interval."""
+    K = len(ds["endpoint"]["time_breaks"]) - 1
+    if K >= 2 and not any(float((arm.get("interval_exposure") or [0] * K)[K - 1] or 0) > 0
+                          for arm in [ds["current"]["treatment"], ds["current"]["control"], *ds.get("historical", [])]):
+        return ["COMMENSURATE_SURV: no arm has follow-up in the last interval; psborrow2 drops a cut point at or beyond "
+                "the longest follow-up, so leave the empty interval out of time_breaks"]
+    return []
+
+
 def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int | None = None) -> list[str]:
     """Dataset-dependent parameter rules the register's JSON Schema cannot express, checked by the gate and the planning
     tools before anything runs (mirrors the checks in engines/R/25_survival.R and 27_engine_surv_exnex.R)."""
@@ -353,10 +364,8 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
         if K < 2:
             out.append("COMMENSURATE_SURV needs at least two intervals: psborrow2's piecewise exponential model needs one cut "
                        "point between 0 and the last time break")
-        elif not any(float((arm.get("interval_exposure") or [0] * K)[K - 1] or 0) > 0
-                     for arm in [ds["current"]["treatment"], ds["current"]["control"], *ds.get("historical", [])]):
-            out.append("COMMENSURATE_SURV: no arm has follow-up in the last interval; psborrow2 drops a cut point at or beyond "
-                       "the longest follow-up, so leave the empty interval out of time_breaks")
+        else:
+            out += commensurate_surv_data_issues(ds)
         mc = params.get("mcmc") or {}
         chains, warmup = mc.get("chains", 4), mc.get("warmup", 1000)
         iterations = mc.get("iter", warmup + math.ceil((n_draws or 20000) / chains))

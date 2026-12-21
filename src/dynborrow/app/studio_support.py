@@ -124,7 +124,10 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "current patients, then borrows them through a commensurate prior, which borrows less when the "
                "control outcomes disagree. Bayesian."},
     "COMMENSURATE_SURV": {"name": "Commensurate prior (piecewise-exponential survival)", "short": "Commensurate (survival)",
-        "how": ""},
+        "how": "Splits follow-up into intervals with a constant hazard in each. The current control's log hazards are "
+               "centred on the external controls', with one commensurability parameter learned from the data: the "
+               "more the two disagree, the less is borrowed. The treatment effect is a hazard ratio (proportional "
+               "hazards). Bayesian."},
     "EB_PP": {"name": "Empirical Bayes power prior", "short": "EB power prior",
         "how": ""},
     "BHM_EXNEX": {"name": "EXNEX prior (external studies may also be non-exchangeable)", "short": "EXNEX",

@@ -6,7 +6,8 @@ test_that("unreliable_fit_warning: max Rhat above 1.1 or divergences in more tha
   expect_length(unreliable_fit_warning(ok), 0)
   expect_length(unreliable_fit_warning(utils::modifyList(ok, list(max_rhat = 1.09))), 0)
   w <- unreliable_fit_warning(utils::modifyList(ok, list(max_rhat = 1.77)))
-  expect_match(w, "^results not reliable: .*max Rhat 1.77 > 1.1")
+  expect_match(w, "^results not reliable: .*max Rhat 1.770 > 1.1")
+  expect_match(unreliable_fit_warning(utils::modifyList(ok, list(max_rhat = 1.101))), "max Rhat 1.101 > 1.1", fixed = TRUE)
   expect_length(unreliable_fit_warning(utils::modifyList(ok, list(divergent_transitions = 40L))), 0)   # exactly 1%
   w <- unreliable_fit_warning(utils::modifyList(ok, list(divergent_transitions = 2651L)))
   expect_match(w, "2651 divergent transitions in 4000 draws, more than 1%")
@@ -29,6 +30,19 @@ test_that("lead_warnings_first moves the not-reliable warnings to the front and 
 test_that("commensurate_zero_events_warning: binary with both current arms at 0 events only", {
   ds <- list(endpoint = list(type = "binary"), current = list(control = list(n = 30, x = 0), treatment = list(n = 30, x = 0)))
   expect_match(commensurate_zero_events_warning(ds), "^both current arms have 0 events")
+  expect_match(commensurate_zero_events_warning(ds), "weakly identified.*prior sensitivity")
   ds$current$treatment$x <- 1
   expect_length(commensurate_zero_events_warning(ds), 0)
+})
+
+test_that("SURV_EXNEX: an unconverged MAP fit leads only when its draws set the NEX centres; one chain has no R-hat", {
+  bad <- list(max_rhat = 1.4, min_ess = 50); good <- list(max_rhat = 1.01, min_ess = 2000)
+  expect_length(surv_exnex_map_warning(NULL, TRUE), 0)
+  expect_length(surv_exnex_map_warning(good, TRUE), 0)
+  expect_match(surv_exnex_map_warning(bad, TRUE), "^results not reliable: the default NEX centres come from the MAP prior fit")
+  w <- surv_exnex_map_warning(bad, FALSE)
+  expect_match(w, "^the MAP prior fit did not converge .*the estimates do not use it")
+  expect_equal(lead_warnings_first(c("x", w)), c("x", w))                            # not moved to the front
+  expect_match(surv_exnex_fit_stat(list(max_rhat = -Inf, min_ess = 80)), "max Rhat not available \\(one chain\\)")
+  expect_true(surv_exnex_unconverged(list(max_rhat = -Inf, min_ess = 80)))
 })
