@@ -106,8 +106,10 @@ engine_sam_survival <- function(dataset, params, estimand, execution, rules = li
     w_pkg <- tryCatch(unname(as.numeric(suppressMessages(SAMprior::SAM_weight(
       if.prior = RBesT::mixgamma(c(1, inf$a, inf$b), likelihood = "exp"), theta.h = lambda_h,
       method.w = if (odds == 1) "LRT" else "PPR", prior.odds = odds, delta = delta, u = cc$r, w = cc$E)))),
-      error = function(e) NA_real_)
-    if (length(w_pkg) != 1 || !is.finite(w_pkg)) {
+      error = function(e) structure(NA_real_, error = conditionMessage(e)))
+    if (!is.null(attr(w_pkg, "error"))) {
+      paste("failed to run:", attr(w_pkg, "error"))
+    } else if (length(w_pkg) != 1 || !is.finite(w_pkg)) {
       "not conclusive: SAMprior::SAM_weight gave no finite weight for these data"
     } else if (abs(w_pkg - sw$w) > 1e-8) {
       stop(sprintf("SAM weight %.10g differs from SAMprior::SAM_weight %.10g", sw$w, w_pkg), call. = FALSE)
@@ -125,6 +127,16 @@ engine_sam_survival <- function(dataset, params, estimand, execution, rules = li
   Lc <- matrix(lc, nd, K); Lt <- matrix(lt, nd, K)   # one constant hazard over every interval
   lhr <- if (wants_log_hr(estimand, rules)) list(draws = log_lt - log_lc, basis = "monte_carlo") else NULL
   out <- assemble_survival(Lc, dataset, estimand, execution, rules, log_hr = lhr, treatment_hazards = Lt)
+  # With one constant hazard per arm, RMST difference > 0 exactly when lambda_t < lambda_c. Decide that on the log hazards:
+  # when both hazards are tiny (no events in either arm under a flat prior) both RMSTs round to t* and would tie.
+  for (j in seq_along(rules)) {
+    r <- rules[[j]]
+    if (identical(as.character(r$quantity), "rmst_difference") && isTRUE(r$threshold == 0)) {
+      hit <- if (identical(r$direction, "greater")) log_lt < log_lc else log_lt > log_lc
+      p <- mean(hit)
+      out$decision_probabilities[[j]] <- decision_entry(r, p, "monte_carlo", draws_probability_se(hit, p, 1L))
+    }
+  }
   if (!is.null(lhr)) {
     out$survival$log_hr$definition <- "log hazard ratio of the exponential model (one constant hazard per arm): log(lambda_t / lambda_c), the model's own proportional-hazards parameter"
     out$survival$log_hr$prior <- NULL
