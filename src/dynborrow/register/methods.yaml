@@ -1009,6 +1009,7 @@ methods:
       q: "Steepness of the overall discount around c_star: larger = closer to an on/off switch (the authors' scripts use 400 with c_star 0.495)."
       n_param_draws: "Parameter draws over which each Box p-value is averaged: more = less Monte Carlo noise in the weights and slower."
       n_boot: "Bootstrap resamples for the SE of the RMST difference (the three groups resampled separately, the whole fit redone). Each is a full fit, about 3 s on 500 patients: 100 take about 5 minutes."
+      engine: "Continuous endpoint only, one choice (rstan): the RWD_lang Gibbs fit, Box p-value weights and the weighted linear model in Stan. It sets where the fit runs, not the model."
     data_requirements: {historical_studies: ">=1, every one participant-level", participant_level: true}
     params_schema:
       type: object
