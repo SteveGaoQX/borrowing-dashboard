@@ -119,7 +119,7 @@ test_that("check 4: inputs the method cannot use are refused with the reason", {
   expect_error(run(psc_data(covariates = c("x1", "outcome"))), "covariate outcome is also a record column")
   nopl <- psc_data(); nopl$participant_level <- NULL
   expect_error(run(nopl), "participant-level records")
-  expect_error(run(example_json("synthetic_pscl_continuous_imbalanced_v1")), "binary outcomes only")
+  expect_error(run(example_json("synthetic_pscl_continuous_imbalanced_v1")), "binary and survival outcomes only")
   expect_error(run(psc_data(), list(route = "nearest")), "route must be")
   expect_error(run(psc_data(), list(weight_scale = "max")), "weight_scale must be")
 })

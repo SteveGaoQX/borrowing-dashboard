@@ -370,7 +370,10 @@ class MethodRegister:
                 reasons += cwpp_data_issues(dataset)
             if m.method_id == "PS_PP" and has_pl and endpoint in m.endpoints:
                 reasons += ps_pp_data_issues(dataset)
-            if m.method_id == "PS_COMMENSURATE" and has_pl and endpoint in m.endpoints:
+            if m.method_id == "PS_COMMENSURATE" and endpoint == "survival":
+                from ..survival import pskm_data_issues
+                reasons += pskm_data_issues(dataset, "PS commensurate prior")
+            elif m.method_id == "PS_COMMENSURATE" and has_pl and endpoint in m.endpoints:
                 reasons += ps_commensurate_data_issues(dataset)
             need_k = _min_required(m.data_requirements.get("time_intervals"))
             n_k = len(dataset["endpoint"].get("time_breaks") or []) - 1

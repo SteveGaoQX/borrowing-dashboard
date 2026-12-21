@@ -16,8 +16,9 @@ PS_COMMENSURATE_DEFAULTS <- list(tau_prior = list(dist = "gamma", shape = 1, rat
 
 engine_ps_commensurate <- function(dataset, params, estimand, execution, rules = list()) {
   need_package("psborrow2")
-  if (is_continuous(dataset) || is_survival(dataset))
-    stop("PS commensurate prior: binary outcomes only (the paper has the binary model only)", call. = FALSE)
+  if (is_continuous(dataset))
+    stop("PS commensurate prior: binary and survival outcomes only (the paper has the binary model; the survival version wraps psborrow2's survival models)", call. = FALSE)
+  if (is_survival(dataset)) return(engine_ps_commensurate_survival(dataset, params, estimand, execution, rules))
   route <- params$route %||% "weighting"
   if (!route %in% c("weighting", "matching")) stop("route must be 'weighting' or 'matching'", call. = FALSE)
   scale <- params$weight_scale %||% "n_external"

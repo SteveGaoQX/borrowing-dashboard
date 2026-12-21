@@ -17,7 +17,7 @@ check_continuous_engine <- function(method_id, params) {
 }
 # Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
 # survival data only.
-SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM", "DISCOUNT_PRIOR", "TAN_TWO_STEP", "CWPP")
+SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM", "DISCOUNT_PRIOR", "TAN_TWO_STEP", "CWPP", "PS_COMMENSURATE")
 SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV", "PSKM", "TAN_TWO_STEP", "CWPP")
 
 # PP_FIXED and NPP 2.0 fit hdbayes' proportional-hazards power priors (35_engine_power_prior_survival.R); their previous
@@ -131,7 +131,7 @@ run_configuration <- function(envelope, dataset) {
         PS_PP = engine_ps_pp_psrwe(dataset, params, est, exec, rules),
         PSKM = engine_pskm_psrwe(dataset, params, est, exec, rules),   # survival only (33_engine_pskm.R)
         PS_SAM = engine_ps_sam(dataset, params, est, exec, rules),
-        PS_COMMENSURATE = engine_ps_commensurate(dataset, params, est, exec, rules),   # binary only (36_engine_ps_commensurate.R)
+        PS_COMMENSURATE = engine_ps_commensurate(dataset, params, est, exec, rules),   # binary (36_...R) and survival (37_engine_ps_commensurate_survival.R)
         SREC = engine_srec(dataset, params, est, exec, rules),   # continuous and survival; no binary (34_engine_srec.R)
         TAN_TWO_STEP = engine_tan(dataset, params, est, exec, rules),   # survival only (37_engine_tan.R)
         CWPP = engine_cwpp(dataset, params, est, exec, rules),   # survival only (38_engine_cwpp.R)
