@@ -2413,7 +2413,7 @@ def server(input, output, session):
         facts = [("External controls dropped for poor overlap", f"{trim.get('n_trimmed', 0)} of {trim.get('n_external', 0)}"
                   + (f" ({tf:.0%})" if tf is not None else ""), tf is not None and tf > thr.get("trimmed_fraction", 0.2)),
                  ("Effective size of the kept external controls (Kish)", f"{kish:.1f}" if isinstance(kish, (int, float)) else "—", False),
-                 ("Largest covariate imbalance after weighting (|SMD|)", f"{worst:.2f}" if worst is not None else "—",
+                 (f"Largest covariate imbalance {S.after_text(ps)} (|SMD|)", f"{worst:.2f}" if worst is not None else "—",
                   worst is not None and worst > thr.get("abs_smd", 0.1))]
         lis = [ui.tags.li(ui.span(k), ui.tags.b(v, style="margin-left:auto;color:" + ("var(--bad)" if flag else "var(--ink)")),
                           style="display:flex;gap:10px;padding:5px 0;border-bottom:1px solid var(--line2);font-size:.86rem") for k, v, flag in facts]

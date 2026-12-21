@@ -483,13 +483,15 @@ def smd_fig(diag: dict) -> go.Figure:
     fig = go.Figure()
     # PSCL rows carry within_strata, PS-SAM rows after_weighting; a missing SMD (constant covariate) is left out
     for key, name, col, sym in (("before", "before trimming", "#9CA3AF", "circle"), ("after_trimming", "after trimming", "#C7612B", "diamond"),
-                                ("within_strata", "within strata (pooled)", "#2F855A", "square"), ("after_weighting", "after PS weighting", "#2F855A", "triangle-up")):
+                                ("within_strata", "within strata (pooled)", "#2F855A", "square"),
+                                ("after_weighting", (diag.get("smd") or {}).get("after_label", "after PS weighting"), "#2F855A", "triangle-up")):
         if not any(key in r for r in rows):
             continue
         fig.add_trace(go.Scatter(x=[abs(r[key]) if r.get(key) is not None else None for r in rows], y=[r["covariate"] for r in rows], mode="markers", name=name, marker=dict(size=11, color=col, symbol=sym),
                                  hovertemplate=f"{name}<br>%{{y}}: |SMD| %{{x:.3f}}<extra></extra>"))
     fig.add_vline(x=thr, line=dict(color="#B42318", dash="dash", width=1), annotation_text=f"threshold {thr}", annotation_position="top", annotation_font=dict(size=10, color="#B42318"))
-    fig.update_xaxes(title="absolute standardised mean difference, external vs current control", rangemode="tozero"); fig.update_yaxes(autorange="reversed")
+    ref = (diag.get("smd") or {}).get("reference", "current control")   # PS commensurate and ADJ_REG: all current participants
+    fig.update_xaxes(title=f"absolute standardised mean difference, external vs {ref}", rangemode="tozero"); fig.update_yaxes(autorange="reversed")
     return _style(fig, 60 * max(len(rows), 2) + 120)
 
 
