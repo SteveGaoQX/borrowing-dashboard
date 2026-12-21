@@ -80,8 +80,11 @@ ps_commensurate_ps <- function(fr, covs) {
   if (!isTRUE(fit$converged) || any(!is.finite(fit$coefficients[!is.na(fit$coefficients)])))
     stop("PS commensurate prior: the propensity-score logistic regression did not converge", call. = FALSE)
   eps <- 1e-8
-  # strictly disjoint ranges: everyone sharing one PS (a constant covariate leaves only the intercept) is full overlap
-  if (max(ps[!cur]) < min(ps[cur]) || max(ps[cur]) < min(ps[!cur]) || any(ps < eps | ps > 1 - eps))
+  # everyone sharing one PS (a constant covariate leaves only the intercept) is full overlap; otherwise ranges that
+  # only touch at an endpoint are quasi-complete separation (a subgroup with no external patients) and are refused
+  same <- diff(range(ps)) <= 1e-12
+  apart <- !same && (max(ps[!cur]) <= min(ps[cur]) || max(ps[cur]) <= min(ps[!cur]))
+  if (apart || any(ps < eps | ps > 1 - eps))
     stop("PS commensurate prior: the covariates separate current and external patients (the propensity scores of the two groups do not overlap, or some are 0 or 1), so the external controls cannot be weighted or matched to the current patients",
          call. = FALSE)
   ps
