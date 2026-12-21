@@ -38,7 +38,7 @@ from ..param_guide import parameter_guide, show_value
 from ..register import MethodRegister
 from ..schemas import check_dataset
 from ..survival import t_star_of
-from ..screening import ANCHORS, assess_covariates, comparison_plan, prior_ess_unit
+from ..screening import ANCHORS, assess_covariates, comparison_plan, example_values, prior_ess_unit
 from . import studio_panels as P
 from . import studio_results as SR
 from . import studio_support as S
@@ -1197,9 +1197,15 @@ def server(input, output, session):
     def next_params(mid: str) -> dict:
         """The settings the next run uses for one method: the plan's, then its main value, then the ones changed on its page."""
         cfg = next((c for c in (base_plan() or {}).get("configurations", []) if c["method_id"] == mid), None)
-        p = dict((cfg or {}).get("params") or {})
-        p.update({k: x for k, x in (values().get(mid) or {}).items() if x is not None})
-        p.update(extra().get(mid) or {})
+        # a method the draft left out (a value to choose first, PSKM's tau) starts from the platform's example values,
+        # as the comparison plan adds it once that value is in
+        p = dict((cfg or {}).get("params") or (example_values(mid, ds()) if ds() else {}))
+        p.update({k: S.required_override(mid, k, x) for k, x in (values().get(mid) or {}).items() if x is not None})
+        for k, x in (extra().get(mid) or {}).items():   # a page edit of a prior keeps the main value's centre (RMAP beta_prior)
+            p[k] = {**p[k], **x} if isinstance(x, dict) and isinstance(p.get(k), dict) else x
+        m = mode()
+        if m in ("adjust", "ignore", "both") and S.covariates_optional(REGISTER, mid, ds()):
+            p["adjust"] = m != "ignore"             # as run_options sets it: the covariate answer decides adjust
         return p
 
     def next_plan() -> dict:
@@ -2725,7 +2731,11 @@ def server(input, output, session):
                 evl, ev, evd = f"Posterior P({S.plan_hypothesis(RUN.get('plan'))['event']})", f"{v['value']:.3f}", f"rule: above {cut:g}"
             elif v and v.get("kind") == "p_value":
                 level = S.frequentist_level(RUN.get("alpha"), cut)     # the level the verdict used, not 1 - cut
-                evl, ev, evd = "One-sided p (frequentist)", f"{v['value']:.3f}", f"rule: below {level:.3g}; {v.get('how')}"
+                two = v.get("sides") == "two-sided"         # the verdict's own level: 2 x level, benefit direction only
+                evl = "Two-sided p (frequentist)" if two else "One-sided p (frequentist)"
+                evd = (f"rule: below {2 * level:.3g}, in the direction of benefit only; {v.get('how')}" if two
+                       else f"rule: below {level:.3g}; {v.get('how')}")
+                ev = f"{v['value']:.3f}"
             else:
                 evl, ev, evd = "Evidence", "—", "no decision for this method"
             kpis = ui.div(
@@ -3001,7 +3011,9 @@ def server(input, output, session):
         kinds = {(verdict.get(r["config_id"]) or {}).get("kind") for r in family} - {None}
         if kinds == {"p_value"}:
             level = S.frequentist_level(RUN.get("alpha"), cut)
-            rule_words = f" (one-sided p below {level:.3g})" if isinstance(level, (int, float)) else ""
+            two = any((verdict.get(r["config_id"]) or {}).get("sides") == "two-sided" for r in family)
+            rule_words = ((f" (two-sided p below {2 * level:.3g}, in the direction of benefit only)" if two
+                           else f" (one-sided p below {level:.3g})") if isinstance(level, (int, float)) else "")
         elif kinds == {"probability"} and isinstance(cut, (int, float)):
             rule_words = f" (posterior probability above {cut:g})"
         else:

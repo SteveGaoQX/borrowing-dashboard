@@ -116,7 +116,10 @@ def test_rows(rows: list[dict], verdicts: list[dict], cut: float | None, level: 
         sentence = f"{len(yes)} of {len(judged)} methods reject H₀: {_list(yes)}."
     ths = [x["threshold"] for x in out if x["threshold"] is not None]
     shared = ths[0] if ths and all(math.isclose(t, ths[0], rel_tol=1e-9, abs_tol=0.0) for t in ths) else None
-    note = (f"Rejects H₀ in the shaded zone, below {shared:g}: one-sided p, or posterior P({hyp['complement']})."
+    two = any((by.get(x["config_id"]) or {}).get("sides") == "two-sided" for x in out)
+    note = (f"Rejects H₀ in the shaded zone, below {shared:g}: "
+            + ("p (a two-sided p only in the direction of benefit)" if two else "one-sided p")
+            + f", or posterior P({hyp['complement']})."
             if shared is not None else
             f"Each row rejects H₀ below its own mark: one-sided p below {level:g} (frequentist"
             + (f"; two-sided p below {2 * level:g}, in the direction of benefit only" if any(
@@ -330,10 +333,14 @@ def _reweighted_clause(out: list[dict], res: dict, cc: float, ext: float, f, wor
             text += f"{lead} ({shown}) {'is' if one else 'are'} closer to the concurrent {word} than the raw external {word} ({f(ext)})."
         else:
             text += f"{lead} {'is' if one else 'are'} {shown}, against the raw external {f(ext)} and the concurrent {f(cc)}."
-    if unknown:
-        one = len(unknown) == 1
-        text += (f" {_list(unknown)} borrow{'s' if one else ''} external controls re-weighted on the covariates, so how much "
-                 f"{'it moves' if one else 'they move'} it need not follow how much {'it borrows' if one else 'they borrow'}.")
+    ps = {"PSCL", "PS_SAM", "PS_PP", "PS_COMMENSURATE", "PSKM"}      # propensity-score methods re-weight or stratify
+    by_name = {x["name"]: x["method_id"] for x in adjusted}
+    for group, how in (([n for n in unknown if by_name.get(n) in ps], "borrow{s} external controls re-weighted on the covariates"),
+                       ([n for n in unknown if by_name.get(n) not in ps], "adjust{s} for the covariates in {its} outcome model")):
+        if group:
+            one = len(group) == 1
+            text += (f" {_list(group)} " + how.format(s="s" if one else "", its="its" if one else "their") + ", so how much "
+                     f"{'it moves' if one else 'they move'} it need not follow how much {'it borrows' if one else 'they borrow'}.")
     return text
 
 

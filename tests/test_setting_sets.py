@@ -10,7 +10,7 @@ from dynborrow.engine.runner import expand_configurations, sensitivity_changes, 
 from dynborrow.param_guide import parameter_guide
 from dynborrow.register import MethodRegister
 from dynborrow.schemas import SchemaError, check_plan
-from dynborrow.screening import comparison_plan, comparison_table
+from dynborrow.screening import DEFAULT_GRIDS, comparison_plan, comparison_table
 
 R = MethodRegister()
 DATA = EXAMPLES_DIR / "datasets"
@@ -196,3 +196,18 @@ def test_benchmark_scoring_reads_a_one_parameter_set_as_its_grid():
     assert out["checks"]["sensitivity:delta"] is True
     _, joint = _sam_plan()                       # two parameters at once: not a one-parameter grid, scored as missing
     assert mod.score_plan(joint, {"sensitivity": [{"method_id": "SAM", "param": "delta", "values": [0.05, 0.2]}]})["checks"]["sensitivity:delta"] is False
+
+
+def test_merge_review_fixes_2026_12_21():
+    """Studio sync with main (Codex review of the merge): PSKM's tau is one time point per comparison, so a set that
+    changes it is left out with the reason and tau is not offered as an axis; the bootstrap notes follow n_boot."""
+    ds = _ds("synthetic_pskm_v1")
+    plan = comparison_plan(ds, dataset_dir=DATA, overrides={"PSKM": {"tau": 12, "total_borrow": 64}},
+                           grids={**{m: None for m in DEFAULT_GRIDS}, "PSKM": {"sets": [{"tau": 6}, {"total_borrow": 32}]}})
+    sens = [s for s in plan.get("sensitivity", []) if s["base_config_id"] == "pskm"]
+    assert sens == [{"base_config_id": "pskm", "sets": [{"total_borrow": 32}]}]
+    said = json.dumps(plan, ensure_ascii=False)
+    assert "tau = 6 left out" in said and "one time point" in said
+    assert "tau" not in {a["param"] for a in S.axis_options("PSKM", {"tau": 12, "total_borrow": 64}, R, "survival", _guided("PSKM"))}
+    assert "200 resamples" in S.plan_guide("TAN_TWO_STEP", ds, None, {"n_boot": 200})["note"]
+    assert "200 full refits" in S.plan_guide("CWPP", ds, None, {"n_boot": 200})["note"]
