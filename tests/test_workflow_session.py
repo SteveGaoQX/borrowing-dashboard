@@ -204,7 +204,7 @@ def test_failed_revision_keeps_the_plan_confirmable(session):
 
 def test_compare_all_from_the_dashboard_session(session):
     """The dashboard's compare-all button: the program drafts the plan, the analyst confirms, the table and explanation follow."""
-    not_saved = ["DISCOUNT_PRIOR", "TEST_THEN_POOL", "COMMENSURATE"]     # the saved example run has no results for these
+    not_saved = ["DISCOUNT_PRIOR", "TEST_THEN_POOL", "COMMENSURATE", "EB_RMAP"]     # the saved example run has no results for these
     result = session.compare_all({"exclude": not_saved})
     assert result.accepted and session.state["status"] == "needs_review"
     assert session.adapter.calls == [] and not session.engine_calls       # no model call, nothing executed before confirmation

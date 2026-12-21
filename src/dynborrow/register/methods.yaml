@@ -921,13 +921,72 @@ methods:
     reason: binary case defined in the appendix of Pan et al. (2017); no public code.
 
   - method_id: EB_RMAP
-    name: Empirical-Bayes robust MAP
+    name: Empirical Bayes robust MAP prior (EB-rMAP)
     family: hierarchical
     review_row: A6
-    version: "0.0"
-    status: validation_pending
-    endpoints: [binary]
-    reason: authors' package EBrmap (GitHub) covers binary; needs validation against the paper's Table 3 (binary, gamma = 0.80); Table 4 is the time-to-event simulation.
+    version: "1.0"
+    status: ready
+    endpoints: [binary, continuous]
+    references:
+      - Zhang, Shen, Li, Ye, Chiang (2023) An empirical Bayes approach for robust meta-analytic-predictive priors. Pharmaceutical Statistics 22:846-860.
+      - Schmidli, Gsteiger, Roychoudhury, O'Hagan, Spiegelhalter, Neuenschwander (2014) Robust meta-analytic-predictive priors in clinical trials with historical control information. Biometrics 70:1023-1032.
+    model: >
+      The robust MAP prior f_w = (1 - w) MAP + w vague, with the vague weight chosen from the current control data
+      instead of fixed in advance: w_EB is the smallest w on 0, 0.01, ..., 1 whose prior predictive p-value (ppp) of the
+      observed current control result is at least gamma; if no w reaches gamma, w_EB = 1 (vague part only). Then the usual
+      conjugate update of f_{w_EB} with the current control; the treatment arm is not borrowed. The ppp is
+      2 min{P_w(Y_C >= y_C), P_w(Y_C <= y_C)} as in the authors' package (for a binary count its upper tail is
+      P_w(Y_C >= y_C + 1), so the authors' code never chooses a smaller vague weight than the paper's formula (3)).
+      The weight comes from the authors' package EBrmap 1.0 (EB_rMAP, wEB; code loaded from codebase/packages/EBrmap).
+      MAP part as in RMAP: RBesT gMAP + automixfit for two or more historical studies; one historical study is used
+      directly, Beta(1 + x_h, 1 + n_h - x_h) (binary) or N(mean_h, sd_h^2 / n_h) (continuous). Binary vague part
+      Beta(1, 1). Continuous: the outcome SD sigma is treated as known (default the current control's sample SD, or a
+      number); the ppp is that of the control mean, Ybar_C | theta ~ N(theta, sigma^2 / n_C); the vague part is
+      N(robust_mean, sigma^2 / robust_n), the authors' unit-information choice; the weight is evaluated at the observed
+      mean itself rather than at the nearest point of the package's grid.
+    weight_definition: eb_rmap_informative_weight (1 - w_EB, the weight left on the MAP part after w_EB was chosen from the current control data); posterior informative weight in conflict_diagnostics (rmap_posterior_informative_weight)
+    ess_definition: elir (default), moment, morita of the whole prior f_{w_EB} — all three reported, never averaged; continuous in patients with SD sigma
+    param_guide:
+      gamma: "The only tuning parameter: the ppp cutoff. The vague weight is the smallest that makes the current control result at least this compatible with the prior (ppp >= gamma). A higher gamma borrows less: with gamma = 0.85 the MAP part alone is accepted only when the current control is within about 0.19 predictive SDs of the MAP prediction. Default the paper's value, 0.80 binary and 0.85 continuous."
+      sigma: "The outcome SD used in the predictive of the current control mean and in the update (treated as known). Default the current control's sample SD; a number can be given. It is the patients' SD, not the SD of the vague part: putting the vague part's SD here widens the predictive and borrows more."
+      tau_prior: "Prior on the between-study SD tau of the MAP part (HalfNormal scale; logit scale for binary, outcome units for continuous). As in RMAP; not used with one historical study."
+      robust_mean: "Centre of the vague part (continuous endpoint; default the MAP prior mean). The binary vague part is Beta(1, 1)."
+      robust_n: "Information of the vague part in patients with SD sigma (continuous endpoint); 1 = unit information, the paper's choice."
+      beta_prior_sd: "SD of the prior on the MAP intercept (logit scale), as in RMAP; not used with one historical study."
+      beta_prior: "Prior on the MAP intercept (outcome units), as in RMAP: its centre has no default (historical_mean or a number); not used with one historical study."
+      n_components: "Largest number of mixture components used to approximate the MAP prior (default and maximum 4). An approximation setting, not a borrowing parameter."
+    data_requirements: {historical_studies: ">=1 (>=3 recommended for tau identification)", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        gamma: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, default: 0.8, description: "ppp cutoff; w_EB is the smallest vague weight on 0, 0.01, ..., 1 with ppp >= gamma (paper's binary value 0.80)"}
+        tau_prior: {type: object, required: [scale], properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, default: {dist: HalfNormal, scale: 1}}
+        beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "SD of the normal prior N(0, sd^2) on the MAP intercept (logit scale), as in RMAP"}
+        n_components: {type: integer, minimum: 1, maximum: 4, default: 4, description: "maximum number of Beta components in the mixture approximation of the MAP prior (RBesT automixfit)"}
+        mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
+    params_schema_by_endpoint:
+      continuous:
+        type: object
+        additionalProperties: false
+        required: [beta_prior]
+        properties:
+          gamma: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, default: 0.85, description: "ppp cutoff (paper's continuous value 0.85)"}
+          sigma: {anyOf: [{type: number, exclusiveMinimum: 0}, {const: current_control_sd}], default: current_control_sd, description: "outcome SD treated as known: the current control's sample SD (default) or a number"}
+          tau_prior: {type: object, additionalProperties: false, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, description: "between-study SD prior in outcome units; default HalfNormal(sigma_h / 2), as in RMAP"}
+          robust_mean: {type: number, description: "centre of the vague part N(robust_mean, sigma^2 / robust_n); default the MAP prior mean"}
+          robust_n: {type: number, exclusiveMinimum: 0, default: 1, description: "information of the vague part in patients with SD sigma; 1 = unit information"}
+          beta_prior: {type: object, additionalProperties: false, required: [mean], properties: {mean: {anyOf: [{type: number}, {const: historical_mean}]}, sd: {anyOf: [{type: number, exclusiveMinimum: 0}, {enum: [unit_information, wide]}], default: unit_information}}, description: "prior on the MAP intercept, as in RMAP; not used with one historical study"}
+          n_components: {type: integer, minimum: 1, maximum: 4, default: 4, description: "maximum number of normal components in the mixture approximation of the MAP prior"}
+          mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}}
+    engines:
+      - {name: EBrmap, package: RBesT, function: "EBrmap 1.0 EB_rMAP / wEB (codebase/packages/EBrmap, commit 1092266) + RBesT gMAP -> automixfit -> robustify -> postmix", note: "engine_eb_rmap, engine_eb_rmap_normal (39_engine_eb_rmap.R)"}
+    assumptions: [exchangeable historical control rates (logit scale) or means; the current control result is a fair check of the prior's compatibility; continuous outcome SD known]
+    validation_evidence:
+      - "binary: the weight equals the authors' EB_rMAP / wEB on the same MAP prior for control counts 15, 22, 30 of 50 (3 historical studies), and the update equals RBesT postmix (test-eb-rmap.R); one historical study: equals EB_rMAP on Beta(1 + x_h, 1 + n_h - x_h)"
+      - "binary, earlier checks (codebase/methods/A6_eb_rmap): the authors' function and the WAIC_gated / WOW copy give the same weights; the MDS-1 script gives the same weights"
+      - "continuous: the authors' vignette settings (Crohn data, sigma 88, gamma 0.85, vague N(-50, 88^2), tau HalfNormal(44)): the weight equals EB_rMAP at the observed mean and is within 0.01 of wEB on a 0.1-spaced grid"
+    support_boundaries: [no covariates (the paper lists them as future work); gamma is the only tuning parameter and its operating characteristics depend on n_C; binary ppp follows the authors' code, not formula (3); continuous outcome SD treated as known; the weight grid is 0.01]
 
   - method_id: SURV_EXNEX
     name: Survival EXNEX (interval-specific exchangeability, piecewise exponential)
