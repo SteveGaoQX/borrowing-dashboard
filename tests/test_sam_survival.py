@@ -106,6 +106,10 @@ def test_studio_helpers_for_survival_delta():
     assert lo == step and hi == pytest.approx(30 * step) and step == pytest.approx(lam / 20, rel=0.06)
     assert "SAM" in S.starting_set(MethodRegister().ids(), ds, None)
     assert "SAM" not in S.starting_set(MethodRegister().ids(), ds, "adjust")
+    # the survival delta hint does not displace the MAP-centre hint of RMAP and EB-rMAP on a continuous endpoint
+    cont = {"endpoint": {"type": "continuous", "name": "score"}, "historical": [], "current": {}}
+    for m in ("RMAP", "EB_RMAP"):
+        assert S.value_hint(m, "beta_prior", cont).startswith("No default: choose the centre")
 
 
 def test_survival_curves_draw_sam_treatment_arm_separately():
