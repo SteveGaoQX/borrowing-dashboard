@@ -9,7 +9,7 @@ INK, ACCENT, ACCENT2, OK, WARN, BAD, MUTED = "#15213B", "#1F5FA8", "#C7612B", "#
 # one colour per method, shared by every chart (same palette as the OC figures)
 METHOD_COLORS = {"NO_BORROW": "#6B7280", "FULL_POOL": "#111827", "PP_FIXED": "#9CA3AF", "NPP": "#1F5FA8", "RMAP": "#C7612B", "SAM": "#2F855A",
                  "TEST_THEN_POOL": "#B7791F", "COMMENSURATE": "#7C3AED", "DISCOUNT_PRIOR": "#DB2777", "PSCL": "#0E7490", "PS_PP": "#0369A1", "PS_SAM": "#4D7C0F", "PSKM": "#155E75",
-                 "SREC": "#854D0E", "TAN_TWO_STEP": "#9F1239"}
+                 "SREC": "#854D0E", "TAN_TWO_STEP": "#9F1239", "CWPP": "#6D28D9"}
 STATUS_KIND = {"ready": "ok", "validation_pending": "warn", "implementation_needed": "muted", "research_extension": "muted", "deferred": "muted"}
 ROLE_KIND = {"anchor_no_borrowing": "muted", "anchor_full_pooling": "muted", "primary": "info", "comparator": "ink", "sensitivity": "warn"}
 

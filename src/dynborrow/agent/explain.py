@@ -157,6 +157,7 @@ WEIGHT_LABELS = {
     "sam_data_dependent_weight": "SAM data-dependent weight",
     "selected_external_count": "number of external controls srEC kept, not a weight between zero and one",
     "tan_two_step_weight": "Tan two-step weight of every external control in the Cox fit, exp(-c |log HR of external vs trial controls|)",
+    "cwpp_mean_case_weight": "mean case weight of the external control rows in the CWPP fit (one row per patient and interval)",
 }
 ESS_LABELS = {   # the whole wording printed in brackets after the number
     "beta_a_plus_b": "Beta a + b definition",

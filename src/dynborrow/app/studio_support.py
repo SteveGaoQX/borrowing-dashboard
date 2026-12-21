@@ -92,6 +92,10 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": "Compares the external controls with the current controls in a Cox model, turns their hazard ratio into one "
                "weight for every external control (1 when they agree, smaller the more they differ; c sets how fast), "
                "then compares treatment with the weighted controls in a second Cox model. Frequentist."},
+    "CWPP": {"name": "Case-weighted power prior (survival)", "short": "Case-weighted PP",
+        "how": "Gives every external control its own weight in each time interval: how typical its observed time is under "
+               "the current trial's model, given its covariates; all weights shrink when the external controls look "
+               "atypical overall. Reports a covariate-adjusted hazard ratio. Frequentist fit."},
     "SURV_EXNEX": {"name": "Robust MAP prior for survival (EXNEX per interval)", "short": "EXNEX (survival)",
         "how": "A MAP prior for the control hazard in each time interval. In each interval the current control is "
                "exchangeable with the external data with a preset probability that the data update; otherwise it gets a "
@@ -115,7 +119,7 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": ""},
 }
 
-FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG", "PSKM", "SREC", "TAN_TWO_STEP"}
+FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG", "PSKM", "SREC", "TAN_TWO_STEP", "CWPP"}
 
 
 def method_name(method_id: str, register: MethodRegister | None = None) -> str:
@@ -193,7 +197,7 @@ def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int 
 COVARIATE_MODES = {"adjust": "Covariate-adjusted", "ignore": "Outcome-based", "both": "Both"}  # Steve 2026-11-30
 # How a method uses the covariates; every other method compares the external controls as they are.
 ADJUSTMENT = {"PSCL": "PS-stratified", "PSKM": "PS-stratified", "PS_SAM": "PS-weighted", "ADJ_REG": "regression-adjusted", "PS_PP": "PS-stratified",
-              "SREC": "regression-adjusted (AIPW)", "PS_COMMENSURATE": "PS-weighted or matched"}
+              "SREC": "regression-adjusted (AIPW)", "PS_COMMENSURATE": "PS-weighted or matched", "CWPP": "regression-adjusted (PH model)"}
 
 
 # methods whose covariates are optional (participant_level: optional): adjusted only in a result that fitted them
@@ -515,6 +519,7 @@ def does_line(method_id: str, dataset: dict) -> str:
                  f"part takes weight when the concurrent controls disagree."),
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
         "TAN_TWO_STEP": "One weight for all external controls, from their hazard ratio against the current controls; reports a hazard ratio.",
+        "CWPP": "Weights each external control by how typical its time is under the trial's model; reports an adjusted hazard ratio.",
         "PP_FIXED": "Counts a fixed share a0 of the external data.",
         "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
         "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
@@ -571,6 +576,9 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
     elif method_id == "TAN_TWO_STEP":
         s = f"c = {shown}" if shown else "c = 8.25 (the paper's)"
         note = "Reports a hazard ratio, not RMST; choose c by simulating your design."
+    elif method_id == "CWPP":
+        s = "one cut at the median external censoring time"
+        note = "Reports a covariate-adjusted hazard ratio, not RMST; every interval needs external censorings."
     if note is None:
         note = caution(method_id, dataset)
     return {"does": does_line(method_id, dataset), "set": s, "note": note}

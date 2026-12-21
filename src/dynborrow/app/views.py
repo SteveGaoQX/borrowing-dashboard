@@ -227,7 +227,7 @@ def weights_png_uri(results: list[dict]) -> str:
 _FONT = dict(family="IBM Plex Sans, system-ui, sans-serif", size=12, color="#15213B")
 _METHOD_COLORS = {"NO_BORROW": "#6B7280", "FULL_POOL": "#111827", "PP_FIXED": "#9CA3AF", "NPP": "#1F5FA8", "RMAP": "#C7612B", "SAM": "#2F855A",
                   "TEST_THEN_POOL": "#B7791F", "COMMENSURATE": "#7C3AED", "DISCOUNT_PRIOR": "#DB2777", "PSCL": "#0E7490", "PS_PP": "#0369A1", "PS_SAM": "#4D7C0F",
-                  "SURV_EXNEX": "#C7612B", "PSKM": "#155E75", "SREC": "#854D0E", "TAN_TWO_STEP": "#9F1239"}
+                  "SURV_EXNEX": "#C7612B", "PSKM": "#155E75", "SREC": "#854D0E", "TAN_TWO_STEP": "#9F1239", "CWPP": "#6D28D9"}
 
 
 def _style(fig: go.Figure, height: int, title: str | None = None) -> go.Figure:

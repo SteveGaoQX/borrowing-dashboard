@@ -1,7 +1,7 @@
 {
   "row_id": "B5",
   "slug": "case_weighted_pp",
-  "method_id": null,
+  "method_id": "CWPP",
   "name": "Case-weighted power prior (Kwiatkowski et al. 2024)",
   "endpoints_in_scope": [
     "survival"
@@ -69,14 +69,14 @@
       "评估并解决有限 KDE 的近似精度限制：run 2 的众数案例误差为 0.05667，未满足 0.03 目标。后续可比较抽样量、带宽/密度方法与精确条件 Box 计算；不得只扩大验收容差或隐藏失败。",
       "在原研究的数据生成器上重跑已标记的原假设偏差场景，分开比较固定权重、原始 Box 权重和收缩/折扣权重，明确此次删失修复对结果的影响。当前数学核对不自动清除旧研究的 flagged 记录。",
       "如需与论文完整等价，需逐项确定删失分区、剩余时间插补、删失率截断和校准设置；MDS-1 旧版本对照及论文 OC 复现仍待做。",
-      "dashboard 接入（登记、调度、schema 和 Python 集成测试）另做；Stan commensurate 变体及其它旧项目副本保持待验证。"
+      "censoring model 单独切点（像作者那样：event 切在 event 时间中位数，censoring 切在外部 censoring 时间中位数）：要改 freq_ppp_repaired.R 的 censoring 拟合和 one_box_p 里 censoring 时间的抽法（从每行起点按分段指数抽），并重做 runs 的核对。做完、核对完再把 Studio 的默认切点换过来。现在 Studio 默认一个切点，放在外部 censoring 时间中位数，因为两个模型共用切点，切在 event 中位数时行政删失的数据前一段没有外部 censoring。"
     ],
     "general": [
       "把补充材料代码正式收进 codebase/packages/，再让本文件夹指向那里；现在的 scripts/vendor_packages.py 只能处理 git 克隆的仓库，要先扩展它，让它能处理期刊补充材料压缩包。完成标准：codebase/packages/ 里有这份代码和 SOURCE.md。"
     ]
   },
-  "updated": "2026-11-29",
-  "updated_by": "Zhenyu（PR 16）：只数每个人最后一行的 censoring，RMST 修复已由 3740870 并入 own_projects 副本；修好的版本放进方法文件夹",
+  "updated": "2026-12-20",
+  "updated_by": "CWPP 接进 Studio（engines/R/38_engine_cwpp.R 原样调用 fit_adaptive_ph()；报 conditional log HR，RMST 放诊断；默认切点 = 外部 censoring 时间中位数）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
