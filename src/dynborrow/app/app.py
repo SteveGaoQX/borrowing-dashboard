@@ -484,7 +484,7 @@ def server(input, output, session):
 
     @render.ui
     def ds_compat():
-        rows = REGISTER.compatibility(req(dataset()))
+        rows = REGISTER.compatibility(req(dataset()), dataset_dir=dataset_dir())
         body = [[ui.span(r["method_id"], class_="mono"), status_pill(r["status"]), pill("compatible", "ok") if r["compatible"] else pill("not available", "muted"),
                  ui.span((lambda t: t if len(t) <= 110 else t[:107] + "…")("; ".join(r["reasons"])) or "—", class_="small muted", title="; ".join(r["reasons"]) or None)] for r in rows]
         return table(body, ["method", "status", "this dataset", "reasons"])
@@ -529,7 +529,7 @@ def server(input, output, session):
     @render.ui
     def method_grid():
         f = input.status_filter(); ds = dataset()
-        compat = {r["method_id"]: r for r in REGISTER.compatibility(ds)} if ds else {}
+        compat = {r["method_id"]: r for r in REGISTER.compatibility(ds, dataset_dir=dataset_dir())} if ds else {}
         cards = []
         for r in REGISTER.table():
             if f == "ready" and r["status"] != "ready" or f == "pending" and r["status"] == "ready":
@@ -590,7 +590,7 @@ def server(input, output, session):
         the dataset, so it follows every way a dataset arrives (example picker, upload)."""
         ds = dataset()
         try:
-            runnable = [r["method_id"] for r in REGISTER.compatibility(ds) if r["compatible"] and r["method_id"] not in ("NO_BORROW", "FULL_POOL")] if ds else []
+            runnable = [r["method_id"] for r in REGISTER.compatibility(ds, dataset_dir=dataset_dir()) if r["compatible"] and r["method_id"] not in ("NO_BORROW", "FULL_POOL")] if ds else []
         except Exception:
             runnable = []
         ui.update_selectize("cmp_exclude", choices=runnable, selected=[])

@@ -3,6 +3,7 @@ dicts so that the LangGraph workflow calls the same code with either subscriptio
 posterior; nothing here reads the benchmark answers."""
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import json
 import math
@@ -57,6 +58,15 @@ class PlanningToolbox:
         self.submitted_plan: dict | None = None
         self.data_hash = dataset_hash(dataset, dataset_dir)
         self._srec_earliest: dict = {}      # srEC survival: the records' earliest follow-up time, read once per toolbox
+        self._compat_rows: list[dict] | None = None   # the register's compatibility for this dataset, worked out once
+
+    def _compatibility(self) -> list[dict]:
+        """The register's compatibility rows for this toolbox's dataset. The dataset and its folder are fixed for the
+        toolbox (data_hash is taken once), so the scan, which reads the participant-level records for LEAP, runs once;
+        each caller gets its own copy."""
+        if self._compat_rows is None:
+            self._compat_rows = self.register.compatibility(self.dataset, dataset_dir=self.dataset_dir)
+        return copy.deepcopy(self._compat_rows)
 
     # ---- tool implementations -------------------------------------------------------------------------------
     def describe_dataset(self) -> dict:
@@ -120,7 +130,7 @@ class PlanningToolbox:
         }
 
     def list_methods(self) -> dict:
-        rows = self.register.compatibility(self.dataset, dataset_dir=self.dataset_dir)
+        rows = self._compatibility()
         from ..screening import example_values    # the platform's example values for this dataset (e.g. PSKM total_borrow)
         return {"register_version": self.register.version,
                 "executable_and_compatible": [dict(r, example_values=ex) if (ex := example_values(r["method_id"], self.dataset)) else r
@@ -130,7 +140,7 @@ class PlanningToolbox:
 
     def assess_covariates(self) -> dict:
         out = assess_covariates(self.dataset, self.dataset_dir)
-        out["covariate_aware_methods"] = [r["method_id"] for r in self.register.compatibility(self.dataset, dataset_dir=self.dataset_dir)
+        out["covariate_aware_methods"] = [r["method_id"] for r in self._compatibility()
                                           if r["compatible"] and uses_covariates(self.register, r["method_id"], None, self.dataset)]
         return out
 
@@ -152,6 +162,7 @@ class PlanningToolbox:
                 problems.append("dataset_ref.data_hash does not match the dataset under analysis")
             seen = set()
             earliest = self._srec_earliest
+            compat = {r["method_id"]: r for r in self._compatibility()}
             for c in plan["configurations"]:
                 try:
                     m = self.register.get(c["method_id"])
@@ -174,7 +185,7 @@ class PlanningToolbox:
                                 m.method_id, self.dataset, plan["estimand"], self.dataset_dir, earliest, data=False, params=full)]
                 except ParamError as e:
                     problems.append(f"{c['config_id']}: {e}")
-                comp = {r["method_id"]: r for r in self.register.compatibility(self.dataset, dataset_dir=self.dataset_dir)}.get(m.method_id)
+                comp = compat.get(m.method_id)
                 if comp and not comp["compatible"]:
                     problems.append(f"{c['config_id']}: {m.method_id} is not compatible with this dataset: {'; '.join(comp['reasons'])}")
                 seen.add(m.method_id)

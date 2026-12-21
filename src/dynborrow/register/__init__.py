@@ -72,6 +72,8 @@ def leap_data_issues(dataset: dict, dataset_dir: Path | None = None) -> list[str
         df = read_participant_level(path, dataset)
     except Exception:   # unreadable records are the dataset check's to report
         return []
+    if cols["source"] not in df.columns:   # a missing source column is the dataset check's to report
+        return []
     hist = df[df[cols["source"]].astype(str) != "current"]
     if any(c in hist.columns and hist[c].dropna().nunique() > 2 for c in covs):
         return []
