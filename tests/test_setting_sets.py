@@ -198,3 +198,12 @@ def test_benchmark_scoring_reads_a_one_parameter_set_as_its_grid():
     assert out["checks"]["sensitivity:delta"] is True
     _, joint = _sam_plan()                       # two parameters at once: not a one-parameter grid, scored as missing
     assert mod.score_plan(joint, {"sensitivity": [{"method_id": "SAM", "param": "delta", "values": [0.05, 0.2]}]})["checks"]["sensitivity:delta"] is False
+
+
+def test_studio_fixes_2026_12_21():
+    """PSKM's tau is one time point per comparison, so it is not offered as a 'try several' axis; the bootstrap notes
+    follow n_boot; a sensitivity problem that names its values still counts as that configuration's problem."""
+    ds = _ds("synthetic_pskm_v1")
+    assert "tau" not in {a["param"] for a in S.axis_options("PSKM", {"tau": 12, "total_borrow": 64}, R, "survival", _guided("PSKM"))}
+    assert "200 resamples" in S.plan_guide("TAN_TWO_STEP", ds, None, {"n_boot": 200})["note"]
+    assert "200 full refits" in S.plan_guide("CWPP", ds, None, {"n_boot": 200})["note"]

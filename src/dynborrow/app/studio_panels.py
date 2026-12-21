@@ -118,7 +118,10 @@ def test_rows(rows: list[dict], verdicts: list[dict], cut: float | None, level: 
         sentence = f"{len(yes)} of {len(judged)} methods reject H₀: {_list(yes)}."
     ths = [x["threshold"] for x in out if x["threshold"] is not None]
     shared = ths[0] if ths and all(math.isclose(t, ths[0], rel_tol=1e-9, abs_tol=0.0) for t in ths) else None
-    note = (f"Rejects H₀ in the shaded zone, below {shared:g}: one-sided p, or posterior P({hyp['complement']})."
+    two = any((by.get(x["config_id"]) or {}).get("sides") == "two-sided" for x in out if x["value"] is not None)
+    note = (f"Rejects H₀ in the shaded zone, below {shared:g}: "
+            + ("p (a two-sided p only in the direction of benefit)" if two else "one-sided p")
+            + f", or posterior P({hyp['complement']})."
             if shared is not None else
             f"Each row rejects H₀ below its own mark: one-sided p below {level:g} (frequentist"
             + (f"; two-sided p below {2 * level:g}, in the direction of benefit" if any(

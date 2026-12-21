@@ -653,10 +653,12 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None, params: dict | 
         note = "Early and late follow-up can borrow different amounts."
     elif method_id == "TAN_TWO_STEP":
         s = f"c = {shown}" if shown else "c = 8.25 (the paper's)"
-        note = "The RMST SE is a bootstrap (100 resamples); choose c by simulating your design."
+        note = f"The RMST SE is a bootstrap ({params.get('n_boot') or 100} resamples); choose c by simulating your design."
     elif method_id == "CWPP":
         s = "one cut at the median external censoring time"
-        note = "Hazard ratio adjusted for the covariates; RMST SE by bootstrap, 100 full refits (about 5 minutes); every interval needs external censorings."
+        nb = params.get("n_boot") or 100
+        note = (f"Hazard ratio adjusted for the covariates; RMST SE by bootstrap, {nb} full refits (about {max(1, round(nb * 3 / 60))} "
+                "minutes); every interval needs external censorings.")
     if note is None:
         note = caution(method_id, dataset)
     return {"does": does_line(method_id, dataset), "set": s, "note": note}
@@ -1128,6 +1130,8 @@ def axis_options(method_id: str, params: dict, register: MethodRegister, endpoin
     these params ({"key", "label", "param", "path", "field"})."""
     out = []
     for param in guided:
+        if (method_id, param) == ("PSKM", "tau"):      # one comparison has one time point t*: tau is not varied
+            continue
         if not setting_in_force(method_id, param, params, register, endpoint):
             continue
         spec = setting_fields(method_id, param, register, endpoint, params.get(param))
@@ -1385,6 +1389,8 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
             line = f"power-prior weight a0 = {v}"
         elif k == "a0_prior":
             line = f"prior on the power parameter a0: {v}"
+        elif k == "tau_prior" and method_id == "COMMENSURATE_SURV":
+            line = "commensurability prior τ ~ " + ("Gamma(0.001, 0.001)" if unset else v)
         elif k == "tau_prior":
             if method_id == "COMMENSURATE":
                 line = "commensurability prior τ ~ " + ("Gamma(0.001, 0.001 σ²), σ the outcome's reference SD" if unset and ep == "continuous"

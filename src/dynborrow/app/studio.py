@@ -1201,7 +1201,12 @@ def server(input, output, session):
         # a method the first plan left out (a value without a default) starts from the planner's example values
         p = dict((cfg or {}).get("params") or {}) if cfg else (example_values(mid, ds()) if ds() else {})
         p.update({k: S.required_override(mid, k, x) for k, x in (values().get(mid) or {}).items() if x is not None})
-        p.update(extra().get(mid) or {})
+        for k, x in (extra().get(mid) or {}).items():   # a page edit of a prior keeps the main value's centre (RMAP beta_prior)
+            p[k] = {**p[k], **x} if isinstance(x, dict) and isinstance(p.get(k), dict) else x
+        m = mode()
+        if m in ("adjust", "ignore", "both") and "adjust" not in (extra().get(mid) or {}) \
+                and S.covariates_optional(REGISTER, mid, ds()):
+            p["adjust"] = m != "ignore"             # as run_options sets it: the covariate answer, unless the page set adjust
         return p
 
     def next_plan() -> dict:
@@ -2726,7 +2731,11 @@ def server(input, output, session):
                 evl, ev, evd = f"Posterior P({S.plan_hypothesis(RUN.get('plan'))['event']})", f"{v['value']:.3f}", f"rule: above {cut:g}"
             elif v and v.get("kind") == "p_value":
                 level = S.frequentist_level(RUN.get("alpha"), cut)     # the level the verdict used, not 1 - cut
-                evl, ev, evd = "One-sided p (frequentist)", f"{v['value']:.3f}", f"rule: below {level:.3g}; {v.get('how')}"
+                two = v.get("sides") == "two-sided"         # the verdict's own level: 2 x level, benefit direction only
+                evl = "Two-sided p (frequentist)" if two else "One-sided p (frequentist)"
+                evd = (f"rule: below {2 * level:.3g}, in the direction of benefit only; {v.get('how')}" if two
+                       else f"rule: below {level:.3g}; {v.get('how')}")
+                ev = f"{v['value']:.3f}"
             else:
                 evl, ev, evd = "Evidence", "—", "no decision for this method"
             kpis = ui.div(

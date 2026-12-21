@@ -567,7 +567,7 @@ def _add_grids(plan: dict, box, register: MethodRegister, endpoint: str, specs: 
         kept, refused = [], []
         for v in values:
             trial = dict(plan, sensitivity=plan.get("sensitivity", []) + [{"base_config_id": c["config_id"], "param": param, "values": [v]}])
-            problems = [p for p in box.validate_plan(trial)["problems"] if p.startswith(f"sensitivity on {c['config_id']}:")]
+            problems = [p for p in box.validate_plan(trial)["problems"] if p.startswith((f"sensitivity on {c['config_id']}:", f"sensitivity on {c['config_id']} ("))]
             (refused if problems else kept).append(v)
         if not kept:                       # no grid after all: the configuration keeps its own name
             c["config_id"], c["label"] = named
@@ -598,7 +598,7 @@ def _add_sets(plan: dict, box, register: MethodRegister, endpoint: str, c: dict,
             continue
         seen.add(key)
         trial = dict(plan, sensitivity=plan.get("sensitivity", []) + [{"base_config_id": c["config_id"], "sets": [x]}])
-        problems = [p for p in box.validate_plan(trial)["problems"] if p.startswith(f"sensitivity on {c['config_id']}:")]
+        problems = [p for p in box.validate_plan(trial)["problems"] if p.startswith((f"sensitivity on {c['config_id']}:", f"sensitivity on {c['config_id']} ("))]
         (refused if problems else kept).append((x, problems))
     notes = []
     if kept:
