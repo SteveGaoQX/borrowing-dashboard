@@ -92,9 +92,11 @@ fit_map_mixture_normal_uncached <- function(hn, params, execution) {
 
 # One historical study (RMAP 1.7, Steve 2026-12-20): no MAP; the study is used directly as the informative component,
 # N(mean_h, sd_h^2 / n_h) with RBesT reference scale sigma = sd_h, then robustified as usual (see 14_engine_rmap.R).
-rmap_single_study_normal <- function(hn) {
-  mix <- RBesT::mixnorm(c(1, hn$mean, hn$se), sigma = hn$sd)
-  list(map_mix = mix, summary = NULL, max_rhat = NA_real_, sigma_h = hn$sd, tau_prior = NULL, beta_prior = NULL, single_study = TRUE)
+rmap_single_study_normal <- function(hn) {   # cached as rmap_single_study_binary (14_engine_rmap.R)
+  map_fit_cached(list("normal_single_study", hn, list()),
+                 function() list(map_mix = RBesT::mixnorm(c(1, hn$mean, hn$se), sigma = hn$sd), summary = NULL, max_rhat = NA_real_,
+                                 sigma_h = hn$sd, tau_prior = NULL, beta_prior = NULL, single_study = TRUE),
+                 legacy = FALSE, missing_note = RMAP_SINGLE_STUDY_MISSING)
 }
 
 engine_rmap_rbest_normal <- function(dataset, params, estimand, execution, rules = list()) {
@@ -121,10 +123,10 @@ engine_rmap_rbest_normal <- function(dataset, params, estimand, execution, rules
   out <- assemble_from_control_normal_mixture(post[1, ], post[2, ], post[3, ], dataset, estimand, execution, rules, basis_control = "mixture_exact")
   post_inf_w <- if (has_rob) 1 - unname(post[1, K]) else 1
   rob_sd <- fm$sigma_h / sqrt(n_rob)
-  rob_desc <- if (has_rob) sprintf("robust component N(%.6g, %.6g^2) = RBesT robustify(mean = %.6g, n = %g, sigma = %.4g) with prespecified weight %g", m_rob, rob_sd, m_rob, n_rob, fm$sigma_h, w_rob) else "no robust component (robust_weight = 0, plain MAP)"
+  rob_desc <- if (has_rob) sprintf("robust component N(%.6g, %.6g^2) = RBesT robustify(mean = %.6g, n = %g, sigma = %.4g) with prespecified weight %g", m_rob, rob_sd, m_rob, n_rob, fm$sigma_h, w_rob) else if (single) "no robust component (robust_weight = 0, the study's own prior only)" else "no robust component (robust_weight = 0, plain MAP)"
   tau_sum <- tryCatch(as.list(fm$summary$tau[1, ]), error = function(e) NULL)
   out$borrowing <- list(
-    prior_ess = lapply(ess_all_normal(prior, fm$sigma_h), function(e) c(e, list(note = sprintf("patients with the historical reference SD %.4g (RBesT sigma of the MAP fit)", fm$sigma_h)))),
+    prior_ess = lapply(ess_all_normal(prior, fm$sigma_h), function(e) c(e, list(note = if (single) sprintf("patients with the historical study's SD %.4g", fm$sigma_h) else sprintf("patients with the historical reference SD %.4g (RBesT sigma of the MAP fit)", fm$sigma_h)))),
     weight = list(value = 1 - w_rob, definition = "rmap_prespecified_informative_weight",
                   note = sprintf("%s; posterior informative weight %.4g (reported separately in conflict_diagnostics)", rob_desc, post_inf_w)),
     conflict_diagnostics = list(posterior_informative_weight = post_inf_w, posterior_informative_weight_definition = "rmap_posterior_informative_weight",
@@ -143,7 +145,8 @@ engine_rmap_rbest_normal <- function(dataset, params, estimand, execution, rules
   if (hn$H == 2) warns <- c(warns, "only 2 historical studies: between-study heterogeneity tau is driven by its prior")
   if (is.finite(fm$max_rhat) && fm$max_rhat > 1.05) warns <- c(warns, sprintf("gMAP max Rhat = %.3f (> 1.05): MCMC may not have converged", fm$max_rhat))
   out$warnings <- warns
-  out$engine <- engine_meta("RBesT", "RBesT", if (single) "mixnorm/robustify/postmix (one historical study, no gMAP)" else "gMAP(gaussian)/automixfit/robustify/postmix")
+  if (single) out$borrowing$conflict_diagnostics$max_rhat <- NULL   # no MCMC on this route
+  out$engine <- engine_meta("RBesT", "RBesT", if (single) "mixnorm/robustify/postmix (one historical study used directly, no MCMC)" else "gMAP(gaussian)/automixfit/robustify/postmix")
   out
 }
 

@@ -202,7 +202,6 @@ test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cach
   expect_false(identical(sim_map_priors_file(f2), o_pre$map_priors))
   expect_true(all(vapply(o_pre$results, `[[`, 0, "failed") == 0))
   # a history the frozen cache does not hold: every RMAP replicate fails with a clear message, nothing is refitted
-  # (two studies: with one, RMAP 1.7 uses the study directly and fits no MAP prior, so no cache is looked up)
   other <- sim_cont_spec(list(rm1), reps = 3, hist = list(list(study_id = "H1", n = 50, mean = 50, sd = 10), list(study_id = "H2", n = 60, mean = 51, sd = 10)))
   o_miss <- simulate_oc(other, map_cache = f, verbose = FALSE)
   expect_equal(o_miss$results[[1]]$failed, 3)
@@ -211,6 +210,36 @@ test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cach
   o_red <- simulate_oc(sim_cont_spec(list(rm1), reps = 2, history_mode = "redraw"), verbose = FALSE)
   expect_null(o_red$map_priors)
   expect_null(getOption("borrowengines.map_cache"))                               # the option is restored
+})
+
+test_that("one historical study: the direct prior is recorded among the MAP priors, and a cache without it refuses", {
+  one <- list(list(study_id = "H1", n = 100, mean = 50, sd = 10))
+  rm1 <- cfg("rmap_w0.2", "RMAP", list(robust_weight = 0.2, beta_prior = list(mean = "historical_mean"), mcmc = light_mcmc))
+  sp1 <- sim_cont_spec(list(rm1), reps = 3, hist = one)
+  out <- simulate_oc(sp1, verbose = FALSE)
+  expect_true(all(vapply(out$results, `[[`, 0, "failed") == 0))
+  expect_length(out$map_priors, 1)                                              # its identity enters the run's provenance
+  expect_equal(out$map_priors[[1]]$endpoint, "normal_single_study")
+  expect_equal(c(out$map_priors[[1]]$par1, out$map_priors[[1]]$par2), c(50, 1))  # N(mean_h, sd_h^2 / n_h)
+  expect_equal(out$map_priors[[1]]$components, "normal {weight, mean, sd}")
+  # a new prefit holds it (so the grid has a digest), with a report whose "refit" is the same prior
+  cache <- sim_prefit_map(list(sp1), seed = 101)
+  expect_length(ls(cache), 1)
+  rep <- sim_map_report(cache, check_seed = 202)
+  expect_equal(rep[[1]]$refit$map_mean, rep[[1]]$fit$map_mean)
+  f <- tempfile(fileext = ".rds"); saveRDS(cache, f)
+  o_pre <- simulate_oc(sp1, map_cache = f, verbose = FALSE)
+  expect_true(all(vapply(o_pre$results, `[[`, 0, "failed") == 0))
+  expect_identical(sim_map_priors_file(f), o_pre$map_priors)
+  # a frozen cache prefit before RMAP 1.7 holds a MAP prior fitted to the one study under the gMAP key: refused
+  old <- new.env(parent = emptyenv())
+  hn <- hist_normal(sim_dataset(sp1, 101, "continuous", "fixed"))
+  k_old <- list("normal", hn, list(tau_prior = list(dist = "HalfNormal", scale = 5)))
+  assign(map_cache_name(k_old), list(map_mix = RBesT::mixnorm(c(1, 50, 5), sigma = 10), cache_key = k_old, fit_seed = 101, max_rhat = 1), envir = old)
+  f_old <- tempfile(fileext = ".rds"); saveRDS(old, f_old)
+  o_old <- simulate_oc(sp1, map_cache = f_old, verbose = FALSE)
+  expect_equal(o_old$results[[1]]$failed, 3)
+  expect_match(o_old$results[[1]]$first_error, "prefit the cache again")
 })
 
 test_that("binary borrowed patients: 0 without borrowing, a0 sum n_h for a fixed power prior, all or none for test-then-pool", {
