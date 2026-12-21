@@ -156,6 +156,7 @@ WEIGHT_LABELS = {
     "rmap_prespecified_informative_weight": "prespecified weight of the informative MAP component",
     "sam_data_dependent_weight": "SAM data-dependent weight",
     "selected_external_count": "number of external controls srEC kept, not a weight between zero and one",
+    "tan_two_step_weight": "Tan two-step weight of every external control in the Cox fit, exp(-c |log HR of external vs trial controls|)",
 }
 ESS_LABELS = {   # the whole wording printed in brackets after the number
     "beta_a_plus_b": "Beta a + b definition",

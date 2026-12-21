@@ -88,6 +88,10 @@ METHOD_INFO: dict[str, dict[str, str]] = {
     "SREC": {"name": "Selective borrowing of external controls (srEC)", "short": "srEC",
         "how": "Drops the external controls whose estimated bias is not zero, then combines the rest with the trial by a "
                "doubly robust estimator."},
+    "TAN_TWO_STEP": {"name": "Tan two-step hybrid control arm", "short": "Tan two-step",
+        "how": "Compares the external controls with the current controls in a Cox model, turns their hazard ratio into one "
+               "weight for every external control (1 when they agree, smaller the more they differ; c sets how fast), "
+               "then compares treatment with the weighted controls in a second Cox model. Frequentist."},
     "SURV_EXNEX": {"name": "Robust MAP prior for survival (EXNEX per interval)", "short": "EXNEX (survival)",
         "how": "A MAP prior for the control hazard in each time interval. In each interval the current control is "
                "exchangeable with the external data with a preset probability that the data update; otherwise it gets a "
@@ -111,7 +115,7 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": ""},
 }
 
-FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG", "PSKM", "SREC"}
+FREQUENTIST = {"TEST_THEN_POOL", "PSCL", "ADJ_REG", "PSKM", "SREC", "TAN_TWO_STEP"}
 
 
 def method_name(method_id: str, register: MethodRegister | None = None) -> str:
@@ -510,6 +514,7 @@ def does_line(method_id: str, dataset: dict) -> str:
         "RMAP": (f"Meta-analysis of {'the external study' if n_h == 1 else f'the {n_h} external studies'}; a vague "
                  f"part takes weight when the concurrent controls disagree."),
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
+        "TAN_TWO_STEP": "One weight for all external controls, from their hazard ratio against the current controls; reports a hazard ratio.",
         "PP_FIXED": "Counts a fixed share a0 of the external data.",
         "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
         "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
@@ -563,6 +568,9 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         note = "Borrows less the more the external studies differ."
     elif method_id == "SURV_EXNEX":
         note = "Early and late follow-up can borrow different amounts."
+    elif method_id == "TAN_TWO_STEP":
+        s = f"c = {shown}" if shown else "c = 8.25 (the paper's)"
+        note = "Reports a hazard ratio, not RMST; choose c by simulating your design."
     if note is None:
         note = caution(method_id, dataset)
     return {"does": does_line(method_id, dataset), "set": s, "note": note}

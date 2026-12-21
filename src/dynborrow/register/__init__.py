@@ -87,6 +87,19 @@ def srec_data_issues(dataset: dict) -> list[str]:
             out.append("srEC needs every external study as participant-level records with covariates; interval summaries "
                        "only: " + ", ".join(agg))
     return out
+def tan_data_issues(dataset: dict) -> list[str]:
+    """What the Tan two-step (TAN_TWO_STEP) needs from a survival dataset beyond the endpoint; the same rules as
+    tan_records() in engines/R/37_engine_tan.R."""
+    hist = dataset.get("historical") or []
+    if not hist:
+        return ["Tan two-step needs at least one external control study"]
+    agg = [str(h.get("study_id")) for h in hist if h.get("format") != "participant_level"]
+    if agg:
+        return ["Tan two-step needs every external study as participant-level records (its Cox fits use each patient's "
+                "time); interval summaries only: " + ", ".join(agg)]
+    return []
+
+
 STATUSES = ("ready", "validation_pending", "implementation_needed", "research_extension", "deferred")
 # audience: "analyst" (default) = shown by the dashboard, the agent tools and the gates; "benchmark" = a reference estimator
 # of the fair-start benchmark (docs/design/BENCHMARK_TRACK_P.md), run by the benchmark drivers through the R dispatcher and
@@ -253,6 +266,8 @@ class MethodRegister:
                 reasons += pskm_data_issues(dataset)
             if m.method_id == "SREC" and has_pl and endpoint in m.endpoints:
                 reasons += srec_data_issues(dataset)
+            if m.method_id == "TAN_TWO_STEP" and endpoint in m.endpoints:
+                reasons += tan_data_issues(dataset)
             if m.method_id == "PS_PP" and has_pl and endpoint in m.endpoints:
                 reasons += ps_pp_data_issues(dataset)
             if m.method_id == "PS_COMMENSURATE" and has_pl and endpoint in m.endpoints:

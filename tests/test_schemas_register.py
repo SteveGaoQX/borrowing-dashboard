@@ -18,7 +18,7 @@ def test_dataset_semantic_errors(dataset):
 def test_register_statuses_and_params():
     reg = MethodRegister()
     assert {m.status for m in reg.methods.values()} <= set(STATUSES)
-    assert {m.method_id for m in reg.executable()} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "COMMENSURATE", "DISCOUNT_PRIOR", "SURV_EXNEX", "PSKM", "SREC", "PS_PP", "PS_COMMENSURATE"}
+    assert {m.method_id for m in reg.executable()} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP", "RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "COMMENSURATE", "DISCOUNT_PRIOR", "SURV_EXNEX", "PSKM", "SREC", "PS_PP", "PS_COMMENSURATE", "TAN_TWO_STEP"}
     assert reg.validate_params("PP_FIXED", {"a0": 0.5}) == {"a0": 0.5, "engine": "analytic"}
     with pytest.raises(ParamError):
         reg.validate_params("PP_FIXED", {"a0": 1.5})

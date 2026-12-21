@@ -1,7 +1,7 @@
 {
   "row_id": "B9",
   "slug": "tan_two_step",
-  "method_id": null,
+  "method_id": "TAN_TWO_STEP",
   "name": "Frequentist two-step hybrid control arm (Tan et al. 2022)",
   "endpoints_in_scope": [
     "survival"
@@ -63,17 +63,11 @@
   "todos": {
     "binary": [],
     "continuous": [],
-    "survival": [
-      "找到综述表里说的 2026-09-15 在 Rockfish 上“已验证”的那次运行（用 Web Appendix C 参数和 c = 8.25 复现论文的 power 0.885 和最大一类错误 0.097），把脚本和输出复制进 runs/。这台 Mac（Steve 的 MacBook）上找不到它，可能在 Rockfish 的 ~/research_project/RWD_survival 或 /scratch4/yxu70/… 下。找到并复制进去就算完成，找不到就做下一条（工作计划编号 T3-8）。2026-10-27 在 Rockfish 家目录以及 /scratch4 的 StatsBench、qgao13 下搜过，没找到（/scratch4 的搜索有时间限制，可能不完整）。",
-      "（可选）复现 Tan 2022 论文自己的数字：论文的模拟两步都用指数模型（Web Appendix C 参数：lambda0 0.043，p_lost 0.05，w_down 0.6，d_target 655，每月入组 34 人，c 8.25），我们现在只留 Cox 版本，所以这只能作为“Cox 版在论文设定下的表现”，不是逐数复现。Sijia 的 PR 31 用已删掉的指数版本做过这件事，怎么处理待定。",
-      "SE：coxph 在权重不是整数时默认给 robust（sandwich）方差，TAN_method.R 照这个默认；论文没说用哪种。smoke test 同时记了 model-based SE（0.135 对 robust 0.129）。"
-    ],
-    "general": [
-      "把 TAN_method 包装成平台引擎（engines/R/），并在 register（src/dynborrow/register/methods.yaml）里加一个条目，B9 目前还没有 method_id。引擎能被平台调用、登记表里有 B9 的条目就算完成。"
-    ]
+    "survival": [],
+    "general": []
   },
-  "updated": "2026-12-18",
-  "updated_by": "Steve 2026-12-18 定了只用 Cox，删掉指数版本 run_M6_TAN.R",
+  "updated": "2026-12-20",
+  "updated_by": "Tan two-step 接进 Studio（TAN_TWO_STEP，engines/R/37_engine_tan.R 原样调用 TAN_method()；报 log HR 和 robust SE，c 默认 8.25）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
