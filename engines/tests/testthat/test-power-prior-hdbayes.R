@@ -438,6 +438,13 @@ test_that("binary NPP: a setting of another engine is refused where the run is d
   refused(list(engine = "quadrature", mcmc = list(chains = 2)), "mcmc applies only for engine hdbayes or BayesPPD or NPP")
   refused(list(engine = "BayesPPD", grid_size = 401), "grid_size applies only for engine quadrature")
   refused(list(engine = "NPP", a0_grid = c(0, 0.5, 1)), "a0_grid applies only for engine hdbayes")
+  # direct calls of the engines (engine_npp_quadrature is exported) check their own settings too
+  est <- example_estimand(); ex <- example_execution(31)
+  expect_error(engine_npp_quadrature(ds, list(a0_grid = c(0, 0.5, 1)), est, ex), "a0_grid applies only for engine hdbayes")
+  expect_error(engine_npp_quadrature(ds, list(mcmc = list(chains = 2)), est, ex), "mcmc applies only")
+  expect_error(engine_npp_hdbayes(ds, list(grid_size = 401), est, ex), "grid_size applies only for engine quadrature")
+  expect_error(engine_npp_bayesppd(ds, list(grid_size = 401), est, ex), "grid_size applies only for engine quadrature")
+  expect_error(engine_npp_npp(ds, list(a0_grid = c(0, 0.5, 1)), est, ex), "a0_grid applies only for engine hdbayes")
   expect_true(npp_binary_settings_check(list(engine = "quadrature", grid_size = 401)))
   expect_true(npp_binary_settings_check(list(a0_grid = c(0, 0.5, 1), mcmc = list(chains = 2))))
 })

@@ -463,14 +463,16 @@ pp_hdbayes_run <- function(dataset, params, estimand, execution, rules, model, l
 engine_pp_fixed_hdbayes <- function(dataset, params, estimand, execution, rules = list())
   pp_hdbayes_run(dataset, params, estimand, execution, rules, "pp")
 
-engine_npp_hdbayes <- function(dataset, params, estimand, execution, rules = list())
+engine_npp_hdbayes <- function(dataset, params, estimand, execution, rules = list()) {
+  if (identical(endpoint_type(dataset), "binary")) npp_binary_settings_check(params, "hdbayes")
   pp_hdbayes_run(dataset, params, estimand, execution, rules, "npp")
+}
 
-# Binary NPP: the settings each engine reads (register.NPP_BINARY_ENGINE_SETTINGS in Python, checked again here where
-# every run, a direct one or a replayed envelope, is dispatched): a setting of another engine is refused, not ignored.
+# Binary NPP: the settings each engine reads (register.NPP_BINARY_ENGINE_SETTINGS in Python, checked again where
+# run_configuration() dispatches NPP and at each binary NPP engine's entry, for direct calls): a setting of another
+# engine is refused, not ignored. `eng`: the engine that runs (default: the one params names, else hdbayes).
 NPP_BINARY_ENGINE_SETTINGS <- list(hdbayes = c("a0_grid", "mcmc"), quadrature = "grid_size", BayesPPD = "mcmc", NPP = "mcmc")
-npp_binary_settings_check <- function(params) {
-  eng <- params$engine %||% "hdbayes"
+npp_binary_settings_check <- function(params, eng = params$engine %||% "hdbayes") {
   stray <- setdiff(intersect(names(params), unique(unlist(NPP_BINARY_ENGINE_SETTINGS))), NPP_BINARY_ENGINE_SETTINGS[[eng]])
   for (k in sort(stray))
     stop(sprintf("NPP on binary: %s applies only for engine %s", k,

@@ -3,6 +3,7 @@
 # likelihood) and say so.
 engine_npp_npp <- function(dataset, params, estimand, execution, rules = list()) {
   if (is_continuous(dataset)) stop("the NPP package engine is binary only; use engine 'quadrature' for a continuous endpoint", call. = FALSE)
+  npp_binary_settings_check(params, "NPP")
   need_package("NPP")
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("NPP requires at least one historical study")
