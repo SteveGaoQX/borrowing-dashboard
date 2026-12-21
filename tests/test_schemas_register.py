@@ -173,3 +173,4 @@ def test_map_sampler_warmup_below_iter():
     assert issue("SAM", {"iter": 500}) and "below iter" in issue("SAM", {"iter": 500})[0]
     assert issue("RMAP", {"warmup": 7000}) and issue("SAM", {"warmup": 6000}, "continuous")
     assert issue("SAM", {"iter": 3000, "warmup": 1000}) == [] and issue("RMAP", {}) == []
+    assert issue("SAM", {"iter": 500.0})                       # an integer-valued number passes the schema as an integer
