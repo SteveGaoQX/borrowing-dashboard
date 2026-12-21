@@ -121,7 +121,7 @@ Every ready method except `SURV_EXNEX` and `PSKM` also runs on a continuous endp
   unit-information prior around the PS-weighted external mean (not the plan's `control_vague_prior`).
 
 Survival endpoint (`describe_dataset` gives the time breaks, the time unit, events and exposure per interval and the default
-t*). Only `NO_BORROW`, `FULL_POOL`, `PP_FIXED`, `SURV_EXNEX` and `PSKM` run on it (`list_methods` shows it):
+t*). The methods that run on it are the ones `list_methods` shows for a survival endpoint:
 - `estimand`: priors `{dist: gamma, shape, rate}` on every interval hazard; without a specification use Gamma(0.001, 0.001)
   for both (the tools fill this in). `t_star`: the horizon of the RMST and survival quantities in the dataset's time unit, at
   most the last time break; leave it out (or null) for the default, the smaller of the two current arms' maximum follow-up
@@ -130,6 +130,10 @@ t*). Only `NO_BORROW`, `FULL_POOL`, `PP_FIXED`, `SURV_EXNEX` and `PSKM` run on i
 - Decision rules: `rmst_difference` greater than 0 means the treatment arm survives longer up to t*; `log_hr` less than 0
   means a lower hazard on treatment.
 - `PP_FIXED`: `a0` as for binary (it discounts every historical study's interval likelihoods); `engine` analytic only.
+- `DISCOUNT_PRIOR` (bayesDP's bdpsurvival, method "fixed"): the binary parameters, except `p_hat_method` monte_carlo only
+  (`number_mcmc` default 100,000); historical studies are pooled into one.
+- `SAM` (one constant hazard per arm): `delta` in hazard units (events per unit of time) — required (rule 3); `prior_odds`
+  optional; `nf_prior` Gamma(0.1, 0.1) by default.
 - `SURV_EXNEX` (interval-specific exchangeability, Roychoudhury & Neuenschwander 2020): `ex_probability` default 0.5 (scalar
   or one per interval; 1 = the exchangeable MAP analysis); `nex_mean` default the MAP prior mean of each interval; `nex_sd`
   default 1 (about one event); `hyperpriors` and `mcmc` with documented defaults. It is not the global robust MAP of RMAP: a

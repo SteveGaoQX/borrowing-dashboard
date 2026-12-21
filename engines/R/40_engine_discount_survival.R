@@ -8,11 +8,13 @@
 #                (fix_alpha: alpha = alpha_max)
 #   control      lambda_k ~ Gamma(a + r_k + alpha r0_k, b + E_k + alpha E0_k), a power prior on the pooled history
 #   treatment    lambda_tk ~ Gamma(treatment_prior + r_tk, E_tk)
-#   log HR       bayesDP's two-arm effect: per draw, the interval differences log lambda_tk - log lambda_k averaged with
-#                weights proportional to 1 / their variance across draws (no proportional-hazards model)
+#   log HR       the platform's proportional-hazards working model with this control prior (as PP_FIXED with a0 = alpha),
+#                so it means the same as every other method's log HR on the comparison page; bayesDP's own two-arm
+#                effect (per draw, the interval log hazard ratios averaged with weights 1 / their variance across draws,
+#                no PH model) is reported in conflict_diagnostics$bayesdp_log_hr
 # Random numbers in bayesDP's order (treatment, then the control's current and historical comparison draws, then the
 # control posterior) with its log-Gamma sampler, so that with number_mcmc = n_draws and the same priors the draws equal
-# bdpsurvival's (checked in test-discount-survival.R against the 1.3.9 source).
+# bdpsurvival's (discount_surv_draws; checked draw for draw in test-discount-survival.R against the 1.3.9 source).
 
 discount_surv_params <- function(params) {
   p <- discount_params(params)
@@ -47,6 +49,38 @@ discount_surv_p_hat <- function(cur, hist, n) {
   list(p_hat = 2 * min(q, 1 - q), q = q, weights = w)
 }
 
+# The draws of bdpsurvival(method = "fixed") for a two-arm trial: log hazards of both arms (nd x K), the comparison, alpha
+# and bayesDP's weighted log HR draws.
+discount_surv_draws <- function(pr, vague, tp, cc, tt, r0, E0, nd, seed) {
+  set.seed(seed)
+  log_lt <- discount_log_gamma_matrix(nd, tp$shape + tt$r, tp$rate + tt$E)
+  cmp <- discount_surv_p_hat(list(shape = vague$shape + cc$r, rate = vague$rate + cc$E),
+                             list(shape = vague$shape + r0, rate = vague$rate + E0), pr$number_mcmc)
+  alpha <- if (pr$fix_alpha) pr$alpha_max else discount_alpha(cmp$p_hat, pr$discount_function, pr$alpha_max, pr$weibull_shape, pr$weibull_scale)
+  prior <- list(shape = vague$shape + alpha * r0, rate = vague$rate + alpha * E0)
+  log_lc <- discount_log_gamma_matrix(nd, prior$shape + cc$r, prior$rate + cc$E)
+  d <- log_lt - log_lc
+  v <- apply(d, 2, stats::var)
+  bdp_lhr <- if (all(is.finite(v) & v > 0)) { w <- min(v) / v; drop(d %*% (w / sum(w))) }
+  list(log_lt = log_lt, log_lc = log_lc, cmp = cmp, alpha = alpha, prior = prior, bayesdp_log_hr = bdp_lhr)
+}
+
+# RMST difference draws whose two RMSTs round to the same number (hazards so small that both equal t*, e.g. no events in
+# either arm under a flat prior) are decided on the first-order term: RMST = t* - sum_k lambda_k c_k + O(lambda^2), with
+# c_k = the integral over [0, t*] of the time spent in interval k, compared on the log scale.
+discount_rmst_sign <- function(log_lt, log_lc, t, b) {
+  d <- rmst_at(exp(log_lt), t, b) - rmst_at(exp(log_lc), t, b)
+  tie <- which(d == 0)
+  if (length(tie)) {
+    lo <- head(b, -1); hi <- pmin(b[-1], t)
+    c_k <- ifelse(t > lo, (hi - lo)^2 / 2 + (b[-1] - lo) * pmax(0, t - b[-1]), 0)
+    keep <- c_k > 0
+    lse <- function(m) { m <- m[, keep, drop = FALSE] + rep(log(c_k[keep]), each = nrow(m)); mx <- apply(m, 1, max); mx + log(rowSums(exp(m - mx))) }
+    d[tie] <- lse(log_lc[tie, , drop = FALSE]) - lse(log_lt[tie, , drop = FALSE])
+  }
+  sign(d)
+}
+
 engine_discount_prior_survival <- function(dataset, params, estimand, execution, rules = list()) {
   pr <- discount_surv_params(params)
   hs <- hist_surv(dataset)
@@ -56,27 +90,21 @@ engine_discount_prior_survival <- function(dataset, params, estimand, execution,
   cc <- arm_surv(dataset$current$control); tt <- arm_surv(dataset$current$treatment)
   r0 <- colSums(hs$r); E0 <- colSums(hs$E); K <- hs$K
   nd <- execution$n_draws
-
-  set.seed(execution$seed)
-  log_lt <- discount_log_gamma_matrix(nd, tp$shape + tt$r, tp$rate + tt$E)
-  cmp <- discount_surv_p_hat(list(shape = vague$shape + cc$r, rate = vague$rate + cc$E),
-                             list(shape = vague$shape + r0, rate = vague$rate + E0), pr$number_mcmc)
-  alpha <- if (pr$fix_alpha) pr$alpha_max else discount_alpha(cmp$p_hat, pr$discount_function, pr$alpha_max, pr$weibull_shape, pr$weibull_scale)
-  prior <- list(shape = vague$shape + alpha * r0, rate = vague$rate + alpha * E0)
-  log_lc <- discount_log_gamma_matrix(nd, prior$shape + cc$r, prior$rate + cc$E)
-
-  lhr <- if (wants_log_hr(estimand, rules)) {
-    d <- log_lt - log_lc
-    v <- apply(d, 2, stats::var)
-    if (any(!is.finite(v) | v <= 0)) stop("cannot weight the interval log hazard ratios: their variances must be positive and finite", call. = FALSE)
-    w <- min(v) / v
-    list(draws = drop(d %*% (w / sum(w))), basis = "monte_carlo")
+  dr <- discount_surv_draws(pr, vague, tp, cc, tt, r0, E0, nd, execution$seed)
+  cmp <- dr$cmp; alpha <- dr$alpha; prior <- dr$prior
+  lhr <- if (wants_log_hr(estimand, rules)) function() c(log_hr_gamma_quadrature(prior$shape, prior$rate, cc, tt, log_hr_prior(estimand), nd), list(basis = "quadrature")) else NULL
+  out <- assemble_survival(exp(dr$log_lc), dataset, estimand, execution, rules, log_hr = lhr, treatment_hazards = exp(dr$log_lt))
+  for (j in seq_along(rules)) {
+    r <- rules[[j]]
+    if (identical(as.character(r$quantity), "rmst_difference") && isTRUE(r$threshold == 0)) {
+      sg <- discount_rmst_sign(dr$log_lt, dr$log_lc, out$survival$t_star, surv_breaks(dataset))
+      hit <- if (identical(r$direction, "greater")) sg > 0 else sg < 0
+      p <- mean(hit)
+      out$decision_probabilities[[j]] <- decision_entry(r, p, "monte_carlo", draws_probability_se(hit, p))
+    }
   }
-  out <- assemble_survival(exp(log_lc), dataset, estimand, execution, rules, log_hr = lhr, treatment_hazards = exp(log_lt))
-  if (!is.null(lhr)) {
-    out$survival$log_hr$definition <- "bayesDP's two-arm log hazard ratio: per draw, the interval log hazard ratios log(lambda_t / lambda_c) averaged with weights proportional to 1 / their posterior variance (no proportional-hazards model; the arms' interval hazards are estimated separately)"
-    out$survival$log_hr$prior <- NULL
-  }
+  bl <- dr$bayesdp_log_hr
+  level <- execution$credible_level %||% 0.95
   out$borrowing <- list(
     prior_ess = list(list(value = sum(prior$shape), definition = "gamma_shape_events",
                           note = "effective number of events of the control prior: the sum over intervals of the Gamma shapes (the ELIR ENE of a Gamma prior on the hazard)")),
@@ -87,7 +115,10 @@ engine_discount_prior_survival <- function(dataset, params, estimand, execution,
                                 discount_function = pr$discount_function, alpha_max = pr$alpha_max,
                                 weibull_shape = pr$weibull_shape, weibull_scale = pr$weibull_scale, fix_alpha = pr$fix_alpha,
                                 p_hat_method = "monte_carlo", number_mcmc = pr$number_mcmc,
-                                historical_events = I(r0), historical_exposure = I(E0), n_historical_studies = hs$H),
+                                historical_events = I(r0), historical_exposure = I(E0), n_historical_studies = hs$H,
+                                bayesdp_log_hr = if (!is.null(bl)) list(mean = mean(bl), lower = unname(stats::quantile(bl, (1 - level) / 2)),
+                                                                        upper = unname(stats::quantile(bl, 1 - (1 - level) / 2)), level = level,
+                                                                        definition = "bayesDP's two-arm log hazard ratio: per draw, the interval log hazard ratios averaged with weights 1 / their variance across draws (no proportional-hazards model)")),
     prior_description = sprintf("control hazard of each of %d intervals ~ Gamma(%g + alpha r0_k, %g + alpha E0_k), the pooled historical controls' Poisson likelihood raised to alpha = %.4f (p_hat = %.4f); bayesDP 1.3.9 bdpsurvival(method = 'fixed')",
                                 K, vague$shape, vague$rate, alpha, cmp$p_hat),
     control_prior_mixture = lapply(seq_len(K), function(k) list(weight = 1, shape = prior$shape[k], rate = prior$rate[k], interval = k, component = "discount_power_prior")),

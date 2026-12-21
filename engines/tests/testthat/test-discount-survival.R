@@ -1,7 +1,8 @@
 # DISCOUNT_PRIOR 1.2 on a survival endpoint (40_engine_discount_survival.R): bayesDP 1.3.9 bdpsurvival(method = "fixed"),
 # control arm only. Reference: the 1.3.9 survival functions (fixtures/bayesdp_1.3.9_survival_core.R) on the same
 # per-interval summaries, the same priors and the same seed, so p_hat, alpha and every draw must be identical; plus the
-# closed-form Gamma posterior and the power-prior limits.
+# closed-form Gamma posterior and the power-prior limits. The reported log HR is the platform's PH working model with the
+# discount control prior (equal to PP_FIXED with a0 = alpha); bayesDP's weighted log HR is checked draw for draw too.
 
 bdp139 <- function() {
   skip_if_not_installed("bayesDP")
@@ -48,15 +49,28 @@ test_that("DISCOUNT_PRIOR survival equals bayesDP 1.3.9 bdpsurvival(method = 'fi
     res <- run_configuration(env, cs$ds)
     expect_identical(res$status, "ok")
     ref <- bdp_reference(cs$ds, cs$pr, n, env$execution$seed)
-    if (!isTRUE(cs$pr$fix_alpha)) expect_identical(res$borrowing$conflict_diagnostics$p_hat_two_sided, ref$control$p_hat)
-    expect_equal(res$borrowing$weight$value, ref$control$alpha_discount, tolerance = 1e-14)
-    # survival at t* from the package's control and treatment log hazards
-    ts <- res$survival$t_star; b <- unlist(cs$ds$endpoint$time_breaks)
+    # the engine's own draws, through the same helper it uses
+    ds <- cs$ds; pr <- discount_surv_params(c(cs$pr, list(number_mcmc = n)))
+    r0 <- Reduce(`+`, lapply(ds$historical, function(h) unlist(h$interval_events)))
+    E0 <- Reduce(`+`, lapply(ds$historical, function(h) unlist(h$interval_exposure)))
+    dr <- discount_surv_draws(pr, g01, g01, arm_surv(ds$current$control), arm_surv(ds$current$treatment), r0, E0, n, env$execution$seed)
+    expect_identical(unname(dr$log_lc), unname(ref$control$posterior_log_hazard))
+    expect_identical(unname(dr$log_lt), unname(ref$treatment$posterior_log_hazard))
+    expect_identical(unname(dr$bayesdp_log_hr), unname(ref$log_hr))
+    if (!isTRUE(cs$pr$fix_alpha)) expect_identical(dr$cmp$p_hat, ref$control$p_hat)
+    expect_identical(dr$alpha, ref$control$alpha_discount)
+    # the run reports those draws
+    expect_equal(res$borrowing$weight$value, dr$alpha, tolerance = 0)
+    ts <- res$survival$t_star; b <- unlist(ds$endpoint$time_breaks)
     S <- function(lh) exp(-drop(exp(lh) %*% pmax(0, pmin(ts, b[-1]) - b[-length(b)])))
     expect_equal(res$estimates$survival_control$mean, mean(S(ref$control$posterior_log_hazard)), tolerance = 1e-12)
     expect_equal(res$estimates$survival_treatment$mean, mean(S(ref$treatment$posterior_log_hazard)), tolerance = 1e-12)
-    expect_equal(res$estimates$log_hr$mean, mean(ref$log_hr), tolerance = 1e-12)
-    expect_equal(res$decision_probabilities[[1]]$posterior_probability, mean(ref$log_hr < 0), tolerance = 1e-14)
+    expect_equal(res$borrowing$conflict_diagnostics$bayesdp_log_hr$mean, mean(ref$log_hr), tolerance = 1e-12)
+    # the reported log HR: PP_FIXED's PH working model with a0 = alpha (one historical study; pooled studies share alpha)
+    pp <- run_configuration(surv_env("PP_FIXED", list(a0 = dr$alpha), rules = rules, estimand = est, n_draws = n), ds)
+    expect_equal(res$estimates$log_hr, pp$estimates$log_hr, tolerance = 1e-10)
+    p1 <- res$decision_probabilities[[1]]$posterior_probability; p2 <- pp$decision_probabilities[[1]]$posterior_probability
+    expect_lt(abs(p1 - p2), 5 * sqrt(2 * max(p2 * (1 - p2), 1 / n) / n))   # same distribution, its own random draws
   }
 })
 
@@ -82,6 +96,23 @@ test_that("DISCOUNT_PRIOR survival: closed-form control posterior, power-prior l
   expect_equal(d1$borrowing$comparison$prior_ess_elir, fp$borrowing$comparison$prior_ess_elir)
   expect_lt(abs(d0$estimates$rmst_control$mean - nb$estimates$rmst_control$mean), 5 * nb$estimates$rmst_control$sd / sqrt(40000))
   expect_lt(abs(d1$estimates$rmst_control$mean - fp$estimates$rmst_control$mean), 5 * fp$estimates$rmst_control$sd / sqrt(40000))
+})
+
+test_that("DISCOUNT_PRIOR survival: RMST superiority with no events in either arm is decided on the hazards, not on ties", {
+  # one interval, no events, equal exposure, no borrowing: both arms have the same posterior, so P(RMST difference > 0) = 1/2
+  ds <- surv_dataset(breaks = c(0, 12), ctl = list(r = 0, E = 100), trt = list(r = 0, E = 100), hist = list(list(r = 5, E = 50)))
+  rules <- list(list(name = "rmst", quantity = "rmst_difference", direction = "greater", threshold = 0))
+  res <- run_configuration(surv_env("DISCOUNT_PRIOR", list(fix_alpha = TRUE, alpha_max = 0), rules = rules), ds)
+  expect_identical(res$status, "ok")
+  dp <- res$decision_probabilities[[1]]
+  expect_lt(abs(dp$posterior_probability - 0.5), 5 * dp$mc_se)
+  # the tie rule agrees with the plain comparison wherever the RMSTs differ
+  set.seed(3); lt <- matrix(log(rgamma(2000 * 2, 3, 30)), ncol = 2); lc <- matrix(log(rgamma(2000 * 2, 3, 30)), ncol = 2)
+  b <- c(0, 4, 12)
+  expect_identical(discount_rmst_sign(lt, lc, 10, b), sign(rmst_at(exp(lt), 10, b) - rmst_at(exp(lc), 10, b)))
+  tiny <- discount_rmst_sign(lt - 800, lc - 800, 10, b)
+  c_k <- c(4^2 / 2 + 4 * 6, 6^2 / 2)
+  expect_identical(tiny, sign(drop(exp(lc) %*% c_k) - drop(exp(lt) %*% c_k)))
 })
 
 test_that("DISCOUNT_PRIOR survival borrows less under conflict and refuses what it cannot do", {
