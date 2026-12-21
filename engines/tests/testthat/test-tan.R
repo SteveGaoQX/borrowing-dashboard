@@ -130,16 +130,28 @@ test_that("TAN_TWO_STEP refuses what it cannot run", {
   ds3 <- ds; ds3$participant_level$path <- tmp
   expect_error(engine_tan(ds3, list(), list(t_star = 12), list(seed = 1)), "step 1 is undefined, the external controls have no event")
   expect_error(engine_tan(ds, list(c = -1), list(t_star = 12), list(seed = 1)), "c must be a number >= 0")
-  # no event among the treated: the step-2 coefficient is minus infinity
+})
+
+test_that("TAN_TWO_STEP reports a log HR that is not estimable with a warning at the top", {
+  skip_if_not(tan_ready(), TAN_SKIP)
+  ds <- tan_ds(); df <- read_participant_level(ds)
+  # no event among the treated: the step-2 coefficient is minus infinity (coxph stops near -20 with a finite SE)
   df1 <- df; df1$event[df1$source == "current" & df1$arm == "treatment"] <- 0L
   tmp1 <- tempfile(fileext = ".csv"); utils::write.csv(df1, tmp1, row.names = FALSE)
   ds4 <- ds; ds4$participant_level$path <- tmp1
-  expect_error(engine_tan(ds4, list(), list(t_star = 12), list(seed = 1)), "treated patients have no event")
+  r <- run_configuration(tan_cfg(list(n_boot = 3)), ds4)
+  expect_equal(r$status, "ok")
+  expect_lt(r$estimates$log_hr$estimate, -10)
+  expect_match(r$warnings[[1]], "probably not estimable on these data \\(the treated patients have no event")
+  expect_null(r$estimates$rmst_difference)                   # every resample fails the same way: no RMST SE
+  expect_equal(r$borrowing$conflict_diagnostics$bootstrap$n_ok, 0)
   # separation with events in every group: every treated patient outlives every control, so no treated event has a
-  # control at risk and the step-2 coefficient diverges; coxph warns, and the engine refuses rather than report it
+  # control at risk and the step-2 coefficient diverges; coxph warns
   df2 <- df; tr <- df2$source == "current" & df2$arm == "treatment"
   df2$time[tr] <- max(df2$time[!tr]) + seq_len(sum(tr)) / sum(tr)
   tmp2 <- tempfile(fileext = ".csv"); utils::write.csv(df2, tmp2, row.names = FALSE)
   ds5 <- ds; ds5$participant_level$path <- tmp2
-  expect_error(engine_tan(ds5, list(), list(t_star = 12), list(seed = 1)), "a Cox fit is not estimable \\(coxph: .*infinite")
+  r <- run_configuration(tan_cfg(list(n_boot = 3)), ds5)
+  expect_equal(r$status, "ok")
+  expect_match(r$warnings[[1]], "probably not estimable on these data \\(coxph: .*infinite")
 })

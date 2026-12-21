@@ -74,30 +74,31 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
   mf <- min(max(d$time[d$Z == 1]), max(d$time[d$Z == 0 & d$E == 0]))
   if (hs$value > mf)
     stop(sprintf("Tan two-step: t* = %g is beyond the follow-up of the current trial (the shorter of the two arms' longest follow-up is %.4g)", hs$value, mf), call. = FALSE)
-  # Step 1 is undefined when either control group has no event, step 2 when the treated have none: coxph then returns a
-  # diverging coefficient with a finite SE (smoke test of B9), so these are refused here (and a bootstrap resample like
-  # that fails); TAN_method() itself does not check.
+  # Step 1 is undefined when either control group has no event: coxph then returns a diverging coefficient with a
+  # normal-looking weight (smoke test of B9), so it is refused here (and a bootstrap resample like that fails);
+  # TAN_method() itself does not check.
   step1_check <- function(dd) {
     ev <- c(trial = sum(dd$event[dd$Z == 0 & dd$E == 0]), external = sum(dd$event[dd$E == 1]))
     if (any(ev == 0))
       stop(sprintf("Tan two-step: step 1 is undefined, the %s controls have no event (the log HR of external vs trial controls cannot be estimated)",
                    paste(names(ev)[ev == 0], collapse = " and ")), call. = FALSE)
-    if (sum(dd$event[dd$Z == 1]) == 0)
-      stop("Tan two-step: the treated patients have no event, the log HR of treatment vs control is not estimable", call. = FALSE)
     ev
   }
-  # TAN_method() with coxph's warnings kept; a coefficient coxph calls possibly infinite (separation: every event in one
-  # group before the other's) or a fit that did not converge is refused, in either step, rather than reported.
-  tan_fit <- function(dd) {
+  # TAN_method() with coxph's warnings kept. Treated patients without events, or a coefficient coxph calls possibly
+  # infinite or not converged (separation), make the log HR not estimable: coxph stops at a large finite value with a
+  # finite SE. Steve 2026-12-20: report the result with a warning (these are corner cases), not refuse it. A bootstrap
+  # resample like that (strict) fails and is left out of the RMST SE.
+  tan_fit <- function(dd, strict = FALSE) {
     ww <- character()
     out <- withCallingHandlers(e$TAN_method(dd, c_adj_TAN = c_adj, rmst_tau = hs$value, power_eta = 0.975),
                                warning = function(cnd) { ww <<- c(ww, conditionMessage(cnd)); invokeRestart("muffleWarning") })
     bad <- grep("infinite|converge", ww, value = TRUE, ignore.case = TRUE)
-    if (length(bad))
-      stop(sprintf("Tan two-step: a Cox fit is not estimable (coxph: %s)", trimws(bad[1])), call. = FALSE)
+    why <- c(if (sum(dd$event[dd$Z == 1]) == 0) "the treated patients have no event",
+             if (length(bad)) sprintf("coxph: %s", trimws(bad[1])))
+    if (length(why) && strict) stop(paste(why, collapse = "; "), call. = FALSE)
     if (!is.finite(out$estimate_mean) || !is.finite(out$estimate_se) || out$estimate_se <= 0)
       stop("Tan two-step: the weighted Cox fit gave no finite log HR or SE", call. = FALSE)
-    attr(out, "warnings") <- ww
+    attr(out, "warnings") <- ww; attr(out, "not_estimable") <- why
     out
   }
   ev_ctl <- step1_check(d)
@@ -120,10 +121,14 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
     basis = "weighted_likelihood",
     note = sprintf("log hazard ratio, treatment vs control, from the Cox partial likelihood of all records with the external controls weighted w = %.4g (c = %g); no covariates", wt, c_adj)))
   warns <- if (length(w)) sprintf("Tan two-step (coxph): %s", unique(w)) else character()
+  ne <- attr(r, "not_estimable")
+  if (length(ne))
+    warns <- c(sprintf("Tan two-step: the log HR of treatment vs control is probably not estimable on these data (%s); its estimate, interval and test are not meaningful",
+                       paste(ne, collapse = "; ")), warns)
   if (recs$n_beyond > 0)
     warns <- c(warns, sprintf("Tan two-step: %d record(s) are followed beyond the last time break %g; the Cox fits use each record's own follow-up", recs$n_beyond, recs$last_break))
   rm <- unname(r$est_diff)
-  bb <- rmst_boot_draws(d, function(dd) { step1_check(dd); unname(tan_fit(dd)$est_diff) },
+  bb <- rmst_boot_draws(d, function(dd) { step1_check(dd); unname(tan_fit(dd, strict = TRUE)$est_diff) },
                         B = B, seed = execution$seed)
   rb <- rmst_boot_estimate(rm, bb, B, level, "Tan two-step", "weighted_likelihood",
                            sprintf("RMST difference at t* = %g (treatment minus control) from survfit() on the weighted Cox fit (TAN_method); SE by bootstrap", hs$value))

@@ -97,9 +97,18 @@ test_that("CWPP refuses what it cannot run", {
   # the authors' event cut (median event time, about 6) leaves the first interval without external censoring
   expect_error(engine_cwpp(ds, list(cut_points = list(6)), list(t_star = 12), list(seed = 1)), "no censoring from time 0")
   expect_error(engine_cwpp(ds, list(cut_points = list(100)), list(t_star = 12), list(seed = 1)), "strictly between 0 and the longest follow-up")
-  # every treated patient censored: no finite treatment coefficient, refused before the fit
-  df <- read_participant_level(ds); df$event[df$source == "current" & df$arm == "treatment"] <- 0L
+})
+
+test_that("CWPP reports a log HR that is not estimable with a warning at the top", {
+  skip_if_not(cwpp_ready(), CWPP_SKIP)
+  # every treated patient censored: no finite treatment coefficient; glm stops near -20 with SE about 1000 and no
+  # warning of its own
+  ds <- cwpp_ds(); df <- read_participant_level(ds); df$event[df$source == "current" & df$arm == "treatment"] <- 0L
   tmp <- tempfile(fileext = ".csv"); utils::write.csv(df, tmp, row.names = FALSE)
   ds4 <- ds; ds4$participant_level$path <- tmp
-  expect_error(engine_cwpp(ds4, list(n_boot = 2), list(t_star = 12), list(seed = 1)), "treated patients have no event")
+  r <- run_configuration(cwpp_cfg(list(n_boot = 2)), ds4)
+  expect_equal(r$status, "ok")
+  expect_lt(r$estimates$log_hr$estimate, -10)
+  expect_match(r$warnings[[1]], "probably not estimable on these data \\(the treated patients have no event")
+  expect_null(r$estimates$rmst_difference)
 })

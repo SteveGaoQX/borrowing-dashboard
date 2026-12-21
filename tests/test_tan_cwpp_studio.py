@@ -120,9 +120,13 @@ def test_events_and_censorings_the_fits_need(tmp_path):
 
     treated = lambda r: r["source"] == "current" and r["arm"] == "treatment"
     d = write([dict(r, event="0") if treated(r) else r for r in rows], "no_treated_events.csv")
+    # runs, with the engine's warning that the log HR is not estimable (Steve 2026-12-20: a corner case)
+    assert external_control_issues("TAN_TWO_STEP", d, {"t_star": 12}, tmp_path) == []
+    assert external_control_issues("CWPP", d, {"t_star": 12}, tmp_path) == []
+    external = lambda r: r["source"] == "historical"
+    d = write([dict(r, event="0") if external(r) else r for r in rows], "no_external_events.csv")
     assert external_control_issues("TAN_TWO_STEP", d, {"t_star": 12}, tmp_path) == [
-        "Tan two-step: the treated patients have no event: the hazard ratio is not estimable"]
-    assert "CWPP: the treated patients have no event: the hazard ratio is not estimable" in external_control_issues("CWPP", d, {"t_star": 12}, tmp_path)
+        "Tan two-step: the external controls have no event: step 1 is undefined"]
     ext = [i for i, r in enumerate(rows) if r["source"] == "historical"]
     few = [dict(r, event="1") if i in ext[3:] else r for i, r in enumerate(rows)]           # three external censorings
     d = write(few, "few_censored.csv")

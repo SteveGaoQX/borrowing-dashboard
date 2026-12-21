@@ -166,8 +166,9 @@ def external_control_issues(method_id: str, ds: dict, estimand: dict | None, dat
                             cache: dict | None = None, data: bool = True) -> list[str]:
     """What engine_tan() (TAN_TWO_STEP) and engine_cwpp() (CWPP) refuse before any fit, checked by the run gate and the
     planning tools: the data (register.tan_data_issues / cwpp_data_issues), t* within the current trial's follow-up,
-    and from the records the events each fit needs (Tan: an event in the treated, the trial controls and the external
-    controls; CWPP: an event in each trial arm and at least 5 external censorings). `cache` keeps the counts read;
+    and from the records the events each fit needs (Tan: an event among the trial controls and among the external
+    controls, for step 1; CWPP: at least 5 external censorings). A trial arm without events runs, with a warning from
+    the engine that the log HR is not estimable (Steve 2026-12-20). `cache` keeps the counts read;
     data=False leaves out the data rules (the planning tools report them through the register's compatibility)."""
     from .register import cwpp_data_issues, tan_data_issues
     name = "Tan two-step" if method_id == "TAN_TWO_STEP" else "CWPP"
@@ -185,12 +186,9 @@ def external_control_issues(method_id: str, ds: dict, estimand: dict | None, dat
     n = cache["counts"]
     if n is None:
         return issues
-    need = {"TAN_TWO_STEP": [("treated_events", 1, "the treated patients have no event: the hazard ratio is not estimable"),
-                             ("control_events", 1, "the trial controls have no event: step 1 is undefined"),
+    need = {"TAN_TWO_STEP": [("control_events", 1, "the trial controls have no event: step 1 is undefined"),
                              ("external_events", 1, "the external controls have no event: step 1 is undefined")],
-            "CWPP": [("treated_events", 1, "the treated patients have no event: the hazard ratio is not estimable"),
-                     ("control_events", 1, "the trial controls have no event: the hazard ratio is not estimable"),
-                     ("external_censored", 5, "fewer than 5 external controls are censored: the censoring model is not "
+            "CWPP": [("external_censored", 5, "fewer than 5 external controls are censored: the censoring model is not "
                                               "estimable (freq_ppp_repaired.R needs 5)")]}[method_id]
     issues += [f"{name}: {why}" for key, k, why in need if n[key] < k]
     return issues
