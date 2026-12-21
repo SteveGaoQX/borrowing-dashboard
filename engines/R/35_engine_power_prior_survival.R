@@ -41,7 +41,8 @@ engine_power_prior_survival <- function(method_id, dataset, params, estimand, ex
     stop(sprintf("survival %s: %s %s only for engine %s", method_id, paste(stray, collapse = ", "), if (length(stray) > 1) "apply" else "applies",
                  if (identical(eng, "hdbayes")) "quadrature" else "hdbayes"), call. = FALSE)
   if (method_id %in% c("NO_BORROW", "FULL_POOL")) {
-    if (!is.null(params$a0)) stop(sprintf("%s takes no a0", method_id), call. = FALSE)
+    # checked by name: a0 is no setting of the anchors (or of NPP, whose parameters this function also reads), only refused
+    if ("a0" %in% names(params)) stop(sprintf("%s takes no a0", method_id), call. = FALSE)
     a0 <- if (identical(method_id, "NO_BORROW")) 0 else 1
     return(switch(eng,
       hdbayes = if (a0 == 0) engine_no_borrow_survival_hdbayes(dataset, params, estimand, execution, rules)

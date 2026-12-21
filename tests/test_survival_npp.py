@@ -37,7 +37,7 @@ def test_survival_npp_register_and_gate():
     assert reg.validate_params("NPP", {}, "survival") == {
         "a0_prior": {"dist": "beta", "a": 1, "b": 1}, "engine": "hdbayes", "adjust": True}
     assert reg.validate_params("NPP", {"engine": "quadrature"}, "survival")["engine"] == "quadrature"
-    assert reg.get("NPP").version == "2.0"
+    assert reg.get("NPP").version == "3.0"                   # 3.0 changed the binary default; survival is as in 2.0
     gate_plan(plan, ds, reg, dataset_dir=DATASETS)
     gate_plan(reg.pin_plan(_inputs(engine=None)[1], "survival"), ds, reg, dataset_dir=DATASETS)   # as drafted: engine recorded
     with pytest.raises(ExecutionRefused, match="approved without a recorded method version.*NPP 2.0 on survival"):

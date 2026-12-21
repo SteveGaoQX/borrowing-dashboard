@@ -46,6 +46,8 @@ def test_lower_is_better_binary_reports_the_probability_of_fewer_events(tmp_path
         ds["endpoint"]["direction"] = direction
         plan = example_plan(ds, status="confirmed", include_sensitivity=False, dataset_dir=DATASETS)
         plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] == "NO_BORROW"]
+        for c in plan["configurations"]:
+            c["params"] = {**c.get("params", {}), "engine": "analytic"}   # the closed form (default hdbayes: MCMC)
         check_plan(plan)
         rec = run_plan(plan, ds, reg, out_root=tmp_path / direction, dataset_dir=DATASETS)
         (res,) = rec.results
