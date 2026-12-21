@@ -563,6 +563,8 @@ def km_fig(ds: dict, records: pd.DataFrame | None) -> go.Figure:
 # survival methods whose treatment arm is part of their proportional-hazards model (treatment hazard = control hazard x
 # exp(log_hr)), so its curve depends on the method; the others share the conjugate treatment arm
 PH_TREATMENT_METHODS = {"SURV_EXNEX", "COMMENSURATE_SURV"}
+# survival methods with their own treatment model that is not the shared piecewise one: SAM 1.4's one constant hazard
+OWN_TREATMENT_MODELS = {"SAM": "exponential"}
 
 
 def ph_treatment(r: dict) -> bool:
@@ -574,9 +576,17 @@ def ph_treatment(r: dict) -> bool:
     return r["method_id"] in PH_TREATMENT_METHODS
 
 
+def own_treatment(r: dict) -> str | None:
+    """The label of this result's own treatment model, None when it shares the conjugate piecewise treatment arm."""
+    if ph_treatment(r):
+        return "proportional hazards"
+    return OWN_TREATMENT_MODELS.get(r["method_id"])
+
+
 def survival_curves_fig(results: list[dict]) -> go.Figure:
     """Posterior median S(t) of the control arm for every configuration (95% band for the anchors), the shared treatment
-    arm once (it does not depend on the borrowing method), each proportional-hazards method's own treatment curve, and t*."""
+    arm once (it does not depend on the borrowing method), each own-model method's treatment curve (proportional hazards,
+    SAM's exponential), and t*."""
     ok = [r for r in results if r["status"] == "ok" and (r.get("survival") or {}).get("curves")]
     fig = go.Figure()
     for r in ok:
@@ -588,17 +598,17 @@ def survival_curves_fig(results: list[dict]) -> go.Figure:
         fig.add_trace(go.Scatter(x=cv["time"], y=cv["control"]["median"], mode="lines", line=dict(color=col, width=2), name=f"control · {r['config_id']}",
                                  hovertemplate=f"control · {r['config_id']}<br>t %{{x:.3g}}<br>S %{{y:.3f}}<extra></extra>"))
     if ok:
-        shared = [r for r in ok if not ph_treatment(r)]
+        shared = [r for r in ok if not own_treatment(r)]
         if shared:
             cv = shared[0]["survival"]["curves"]
             fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines", line=dict(color="#1F5FA8", width=2, dash="dash"),
                                      name="treatment (shared)" if len(shared) < len(ok) else "treatment (all methods)"))
         for r in ok:
-            if ph_treatment(r):
+            if own_treatment(r):
                 cv = r["survival"]["curves"]
                 fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines",
                                          line=dict(color=_METHOD_COLORS.get(r["method_id"], "#1F5FA8"), width=2, dash="dash"),
-                                         name=f"treatment · {r['config_id']} (proportional hazards)"))
+                                         name=f"treatment · {r['config_id']} ({own_treatment(r)})"))
         ts = ok[0]["survival"]["t_star"]
         fig.add_vline(x=ts, line=dict(color="#B42318", dash="dash", width=1), annotation_text=f"t* = {ts:.4g}", annotation_position="top",
                       annotation_font=dict(size=10, color="#B42318"))

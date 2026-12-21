@@ -21,26 +21,40 @@ sam_surv_hist <- function(dataset) {
   list(H = hs$H, r = if (hs$H) sum(hs$r) else 0, E = if (hs$H) sum(hs$E) else 0)
 }
 
+log1pexp <- function(x) ifelse(x > 35, x, log1p(exp(pmin(x, 35))))
+
 # Likelihood ratio R and weight w (closed form; equal to SAMprior::SAM_weight on the same inputs, checked in the tests).
-# A hazard at or below 0 has likelihood 0 (dgamma of a negative value), as in SAMprior.
+# A negative hazard has likelihood 0 (dgamma of a negative value), as in SAMprior; a zero hazard has likelihood 1 when there
+# are no events (SAMprior's dgamma(0, shape = 1, rate = E) up to the same constant) and 0 otherwise. The weights are also
+# returned on the log scale, log w and log(1 - w), so that neither is lost to rounding when R is extreme.
 sam_surv_weight <- function(lambda_h, delta, r, E, prior_odds = 1) {
-  ll <- function(l) if (l > 0) r * log(l) - l * E else -Inf
+  ll <- function(l) if (l > 0) r * log(l) - l * E else if (l == 0 && r == 0) 0 else -Inf
   lr <- max(ll(lambda_h - delta), ll(lambda_h + delta)) - ll(lambda_h)
-  R <- exp(lr)
-  list(R = R, w = 1 / (1 + R / prior_odds))
+  x <- lr - log(prior_odds)                      # log(R / prior_odds)
+  list(R = exp(lr), log_R = lr, w = 1 / (1 + exp(x)), log_w = c(-log1pexp(x), -log1pexp(-x)))
 }
 
-# Conjugate update of a Gamma mixture (weights w, shapes a, rates b) by r events in exposure E.
-sam_surv_postmix <- function(w, a, b, r, E) {
-  lm <- ifelse(w > 0, log(w) + a * log(b) - lgamma(a) + lgamma(a + r) - (a + r) * log(b + E), -Inf)
+# Conjugate update of a Gamma mixture (log weights lw, shapes a, rates b) by r events in exposure E.
+sam_surv_postmix <- function(lw, a, b, r, E) {
+  lm <- lw + a * log(b) - lgamma(a) + lgamma(a + r) - (a + r) * log(b + E)
   pw <- exp(lm - max(lm)); pw <- pw / sum(pw)
   list(w = pw, a = a + r, b = b + E)
 }
 
-rgammamix <- function(nd, mix) {
-  comp <- sample.int(length(mix$w), nd, replace = TRUE, prob = mix$w)
-  rgamma(nd, shape = mix$a[comp], rate = mix$b[comp])
+# Draws of log(lambda), lambda ~ a Gamma mixture: log Gamma(a) = log Gamma(a + 1) + log(U) / a for a shape below 1, where
+# rgamma itself underflows to 0 (half of the draws at shape 0.001, a zero-event arm under the default vague prior).
+# Shapes of 1 or more use rgamma directly (the same random numbers as rgamma(nd, a, b)).
+rloggamma <- function(nd, a, b) {
+  a <- rep_len(a, nd); b <- rep_len(b, nd); small <- a < 1
+  out <- log(rgamma(nd, shape = ifelse(small, a + 1, a), rate = b))
+  if (any(small)) out[small] <- out[small] + log(stats::runif(sum(small))) / a[small]
+  out
 }
+rloggammamix <- function(nd, mix) {
+  comp <- sample.int(length(mix$w), nd, replace = TRUE, prob = mix$w)
+  rloggamma(nd, mix$a[comp], mix$b[comp])
+}
+rgammamix <- function(nd, mix) exp(rloggammamix(nd, mix))
 
 # Effective number of events of a Gamma mixture on the hazard: the ELIR (Neuenschwander et al. 2020) of the prior of the
 # log hazard eta with one event as the unit of information, E_prior[-d^2 log p(eta) / d eta^2]. One Gamma(a, b) component
@@ -54,9 +68,16 @@ sam_surv_ene <- function(mix) {
     g <- a - b * exp(e); h <- -b * exp(e)
     -(sum(p * (h + g^2)) - sum(p * g)^2) * dens
   }, numeric(1))
-  # integrate on the log-hazard scale between wide quantiles of every component
-  lo <- min(log(stats::qgamma(1e-12, a, b))); hi <- max(log(stats::qgamma(1 - 1e-12, a, b)))
-  stats::integrate(f, lo, hi, subdivisions = 2000L, rel.tol = 1e-8)$value
+  # integrate on the log-hazard scale piece by piece, the pieces cut at quantiles of every component, so that a narrow
+  # component inside a wide one is not stepped over
+  eta_q <- function(p, a, b) {          # quantile of log(lambda); qgamma underflows to 0 far in the left tail of a small shape
+    q <- stats::qgamma(p, a, b)
+    ifelse(q > 0 & is.finite(q), log(q), (log(p) + lgamma(a + 1)) / a - log(b))
+  }
+  ps <- c(1e-12, 1e-8, 1e-4, 0.01, 0.1, 0.5, 0.9, 0.99, 1 - 1e-4, 1 - 1e-8, 1 - 1e-12)
+  cuts <- sort(unique(unlist(lapply(seq_along(a), function(k) eta_q(ps, a[k], b[k])))))
+  sum(vapply(seq_len(length(cuts) - 1L), function(j)
+    stats::integrate(f, cuts[j], cuts[j + 1L], subdivisions = 1000L, rel.tol = 1e-9, abs.tol = 1e-12)$value, numeric(1)))
 }
 
 engine_sam_survival <- function(dataset, params, estimand, execution, rules = list()) {
@@ -77,23 +98,32 @@ engine_sam_survival <- function(dataset, params, estimand, execution, rules = li
   inf <- list(a = nf$shape + hs$r, b = nf$rate + hs$E)
   lambda_h <- inf$a / inf$b
   sw <- sam_surv_weight(lambda_h, delta, cc$r, cc$E, odds)
-  if (requireNamespace("SAMprior", quietly = TRUE) && requireNamespace("RBesT", quietly = TRUE)) {
-    # the authors' package on the same inputs (its gammaMix method takes the summed events u and exposure w)
-    w_pkg <- unname(as.numeric(suppressMessages(SAMprior::SAM_weight(
+  # the authors' package on the same inputs (its gammaMix method takes the summed events u and exposure w); the run stops
+  # if the two differ by more than 1e-8 and records whether the check ran
+  check <- if (!requireNamespace("SAMprior", quietly = TRUE) || !requireNamespace("RBesT", quietly = TRUE)) {
+    "not run: SAMprior or RBesT is not installed"
+  } else {
+    w_pkg <- tryCatch(unname(as.numeric(suppressMessages(SAMprior::SAM_weight(
       if.prior = RBesT::mixgamma(c(1, inf$a, inf$b), likelihood = "exp"), theta.h = lambda_h,
-      method.w = if (odds == 1) "LRT" else "PPR", prior.odds = odds, delta = delta, u = cc$r, w = cc$E))))
-    if (is.finite(w_pkg) && abs(w_pkg - sw$w) > 1e-8) stop(sprintf("SAM weight %.10g differs from SAMprior::SAM_weight %.10g", sw$w, w_pkg), call. = FALSE)
+      method.w = if (odds == 1) "LRT" else "PPR", prior.odds = odds, delta = delta, u = cc$r, w = cc$E)))),
+      error = function(e) NA_real_)
+    if (length(w_pkg) != 1 || !is.finite(w_pkg)) {
+      "not conclusive: SAMprior::SAM_weight gave no finite weight for these data"
+    } else if (abs(w_pkg - sw$w) > 1e-8) {
+      stop(sprintf("SAM weight %.10g differs from SAMprior::SAM_weight %.10g", sw$w, w_pkg), call. = FALSE)
+    } else sprintf("agrees with SAMprior::SAM_weight (difference %.1e)", abs(w_pkg - sw$w))
   }
-  prior <- list(w = c(sw$w, 1 - sw$w), a = c(inf$a, nf$shape), b = c(inf$b, nf$rate))
-  post <- sam_surv_postmix(prior$w, prior$a, prior$b, cc$r, cc$E)
+  prior <- list(w = exp(sw$log_w), a = c(inf$a, nf$shape), b = c(inf$b, nf$rate))
+  post <- sam_surv_postmix(sw$log_w, prior$a, prior$b, cc$r, cc$E)
 
   nd <- execution$n_draws
   set.seed(execution$seed)
-  lc <- rgammamix(nd, post)
-  lt <- rgamma(nd, shape = tp$shape + tt$r, rate = tp$rate + tt$E)
+  log_lc <- rloggammamix(nd, post)
+  log_lt <- rloggamma(nd, tp$shape + tt$r, tp$rate + tt$E)
+  lc <- exp(log_lc); lt <- exp(log_lt)
   K <- length(surv_breaks(dataset)) - 1L
   Lc <- matrix(lc, nd, K); Lt <- matrix(lt, nd, K)   # one constant hazard over every interval
-  lhr <- if (wants_log_hr(estimand, rules)) list(draws = log(lt) - log(lc), basis = "monte_carlo") else NULL
+  lhr <- if (wants_log_hr(estimand, rules)) list(draws = log_lt - log_lc, basis = "monte_carlo") else NULL
   out <- assemble_survival(Lc, dataset, estimand, execution, rules, log_hr = lhr, treatment_hazards = Lt)
   if (!is.null(lhr)) {
     out$survival$log_hr$definition <- "log hazard ratio of the exponential model (one constant hazard per arm): log(lambda_t / lambda_c), the model's own proportional-hazards parameter"
@@ -124,15 +154,15 @@ engine_sam_survival <- function(dataset, params, estimand, execution, rules = li
     weight = list(value = sw$w, definition = "sam_data_dependent_weight",
                   note = sprintf("w = 1/(1+R%s), R = %.4g from the likelihood-ratio test with lambda_h = %.4g and delta = %g (hazard per unit of time); this weight depends on the current data",
                                  if (odds == 1) "" else sprintf(" / %g", odds), sw$R, lambda_h, delta)),
-    conflict_diagnostics = list(likelihood_ratio_R = sw$R, lambda_h = lambda_h, delta = delta, prior_odds = odds,
+    conflict_diagnostics = list(likelihood_ratio_R = sw$R, log_likelihood_ratio = sw$log_R, weight_check = check, lambda_h = lambda_h, delta = delta, prior_odds = odds,
                                 method = if (odds == 1) "LRT" else "PPR",
                                 historical_events = hs$r, historical_exposure = hs$E, n_historical_studies = hs$H,
                                 control_events = cc$r, control_exposure = cc$E,
                                 posterior_informative_weight = post$w[1]),
     prior_description = sprintf("SAM prior of the control hazard, exponential model (one constant hazard per arm over the whole follow-up, the time intervals summed; Yang et al. 2023, Web Appendix D): %.4g x Gamma(%g, %g) [historical, %d stud%s summed] + %.4g x Gamma(%g, %g) [vague]",
-                                sw$w, inf$a, inf$b, hs$H, if (hs$H == 1) "y" else "ies", 1 - sw$w, nf$shape, nf$rate),
+                                prior$w[1], inf$a, inf$b, hs$H, if (hs$H == 1) "y" else "ies", prior$w[2], nf$shape, nf$rate),
     comparison = cmp)
   out$warnings <- c(if (hs$H > 1) sprintf("%d historical studies are added up into one informative component (the paper has one study; no MAP prior on survival yet)", hs$H))
-  out$engine <- engine_meta("closed_form", "borrowengines", "engine_sam_survival (weight checked against SAMprior::SAM_weight)")
+  out$engine <- engine_meta("closed_form", "borrowengines", paste0("engine_sam_survival (SAMprior weight check: ", check, ")"))
   out
 }
