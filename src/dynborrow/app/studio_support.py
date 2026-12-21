@@ -1422,6 +1422,8 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
     for r in rows:
         k, v, tag = r["param"], str(r["value"]), tag_of(r)
         unset = v in ("not set", "", "None")
+        if v.endswith("not used: one historical study"):      # RMAP / SAM use the one study directly (parameter guide)
+            continue
         if k == "engine" or (k == "drop_external" and (unset or v.lower() == "false")) or (k == "tau_fixed" and (unset or v in ("0", "0.0"))):
             continue
         if k == "a0":
