@@ -155,6 +155,10 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
         if m.method_id == "CWPP" and endpoint == "continuous":
             from ..register import cwpp_data_issues
             issues = cwpp_data_issues(dataset)
+            other = sorted({r.get("quantity") for r in plan.get("decision_rules", [])} - {"mean_difference"})
+            if other:
+                issues.append("CWPP on a continuous endpoint reports mean_difference only; decision rule quantity not available: "
+                              + ", ".join(map(str, other)))
             if issues:
                 raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
         elif m.method_id in ("TAN_TWO_STEP", "CWPP"):

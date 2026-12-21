@@ -4,8 +4,8 @@
 # parameter draws, up to the code's Monte Carlo error; the Gibbs draws centre on least squares; cwpp_weighted_lm.stan
 # has the same log density as RWD_lang's weighted_lm.stan with two covariates (X, X_cat); and the wiring.
 
-cwppc_ready <- function() all(vapply(c("MASS", "rstan"), requireNamespace, logical(1), quietly = TRUE))
-CWPPC_SKIP <- "MASS / rstan not installed"
+cwppc_ready <- function() all(vapply(c("MASS", "rstan"), requireNamespace, logical(1), quietly = TRUE)) && Sys.getenv("DYNBORROW_LOCAL_STAN") == "1"
+CWPPC_SKIP <- "MASS / rstan not installed, or Stan models are not compiled on this machine (set DYNBORROW_LOCAL_STAN=1 where R can build them)"
 cwppc_ds <- function() {
   p <- file.path(Sys.getenv("BORROWENGINES_ROOT"), "..", "examples", "datasets", "synthetic_pscl_continuous_imbalanced_v1.json")
   ds <- read_json_file(p); attr(ds, "base_dir") <- dirname(p); ds
@@ -96,8 +96,8 @@ test_that("CWPP continuous fills the result schema through the runner", {
   expect_identical(again$estimates$mean_difference$mean, md$mean)
 })
 
-test_that("CWPP continuous refuses what it cannot run", {
-  skip_if_not(cwppc_ready(), CWPPC_SKIP)
+test_that("CWPP continuous refuses what it cannot run, before any fit", {
+  skip_if_not_installed("MASS")
   ds <- cwppc_ds()
   expect_error(engine_cwpp(ds, list(p_star = 3), list(), list(seed = 1)), "takes no parameters.*p_star")
   expect_error(engine_cwpp(ds, list(), list(), list(seed = 1), list(list(name = "a", quantity = "mean_control", direction = "greater", threshold = 0))),
@@ -106,6 +106,7 @@ test_that("CWPP continuous refuses what it cannot run", {
   expect_error(engine_cwpp(nocov, list(), list(), list(seed = 1)), "at least one covariate")
   noext <- ds; noext$historical <- list()
   expect_error(engine_cwpp(noext, list(), list(), list(seed = 1)), "external")
+  expect_error(engine_cwpp(ds, list(engine = "other"), list(), list(seed = 1)), "one engine, rstan")
   bin <- ds; bin$endpoint$type <- "binary"
   expect_error(engine_cwpp(bin, list(), list(), list(seed = 1)), "no binary version")
 })

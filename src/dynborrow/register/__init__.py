@@ -134,8 +134,13 @@ def cwpp_data_issues(dataset: dict) -> list[str]:
     if (dataset.get("endpoint") or {}).get("type") == "continuous":
         pl = dataset.get("participant_level") or {}
         out = [] if pl else ["CWPP needs participant-level records with covariates"]
-        if pl and not (pl.get("columns") or {}).get("covariates"):
+        covs = list((pl.get("columns") or {}).get("covariates") or [])
+        if pl and not covs:
             out.append("CWPP needs at least one covariate in the participant-level records")
+        n_c = ((dataset.get("current") or {}).get("control") or {}).get("n")
+        if covs and n_c is not None and int(n_c) <= len(covs) + 1:
+            out.append(f"CWPP: the linear regression of the trial controls on the intercept and {len(covs)} covariate(s) "
+                       f"needs more trial controls than coefficients (the trial has {int(n_c)})")
         if not dataset.get("historical"):
             out.append("CWPP needs at least one external control study")
         return out

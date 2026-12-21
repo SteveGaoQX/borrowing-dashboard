@@ -67,6 +67,11 @@ engine_cwpp_continuous <- function(dataset, params, estimand, execution, rules =
   if (length(extra))
     stop(sprintf("CWPP on a continuous endpoint takes no parameters (the RWD_lang code has none); %s apply to the survival version only",
                  paste(extra, collapse = ", ")), call. = FALSE)
+  if (!is.null(params$engine) && !identical(params$engine, "rstan"))
+    stop(sprintf("CWPP on a continuous endpoint has one engine, rstan (got '%s')", params$engine), call. = FALSE)
+  bad <- setdiff(vapply(rules, function(r) as.character(r$quantity), ""), "mean_difference")
+  if (length(bad))
+    stop(sprintf("CWPP on a continuous endpoint reports mean_difference only; decision rule quantity not available: %s", paste(unique(bad), collapse = ", ")), call. = FALSE)
   e <- cwpp_cont_load()
   recs <- cwpp_cont_records(dataset)
   ctl <- recs$z == 0 & recs$E == 0; ext <- recs$E == 1
@@ -90,9 +95,6 @@ engine_cwpp_continuous <- function(dataset, params, estimand, execution, rules =
   level <- execution$credible_level %||% 0.95
   covs <- paste(recs$labels, collapse = ", ")
   md <- draw_summary(theta, level, basis = "mcmc")
-  bad <- setdiff(vapply(rules, function(r) as.character(r$quantity), ""), "mean_difference")
-  if (length(bad))
-    stop(sprintf("CWPP on a continuous endpoint reports mean_difference only; decision rule quantity not available: %s", paste(unique(bad), collapse = ", ")), call. = FALSE)
   dp <- decision_probs(rules, list(mean_difference = theta), basis = "mcmc", chains = attr(cd, "chains"))
   # sigma of the trial-only fit, next to the weighted fit's: the weights multiply sigma's part of the log density too
   ols_sigma <- stats::sigma(stats::lm(recs$y[!ext] ~ recs$z[!ext] + recs$X[!ext, , drop = FALSE]))
