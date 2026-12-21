@@ -17,7 +17,7 @@ check_continuous_engine <- function(method_id, params) {
 }
 # Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
 # survival data only.
-SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM")
+SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM", "DISCOUNT_PRIOR")
 SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV", "PSKM")
 
 check_survival_engine <- function(method_id, params) {
@@ -97,7 +97,7 @@ run_configuration <- function(envelope, dataset) {
         SREC = engine_srec(dataset, params, est, exec, rules),   # continuous and survival; no binary (34_engine_srec.R)
         ADJ_REG = engine_adj_reg(dataset, params, est, exec, rules),   # benchmark-only reference (28_engine_adjusted_regression.R)
         TEST_THEN_POOL = engine_test_then_pool(dataset, params, est, exec, rules),
-        DISCOUNT_PRIOR = switch(params$engine %||% "analytic",
+        DISCOUNT_PRIOR = if (is_survival(dataset)) engine_discount_prior_survival(dataset, params, est, exec, rules) else switch(params$engine %||% "analytic",   # survival: 40_engine_discount_survival.R
                                 analytic = engine_discount_prior(dataset, params, est, exec, rules),
                                 bayesDP = engine_discount_prior_bayesdp(dataset, params, est, exec, rules),
                                 stop("unknown DISCOUNT_PRIOR engine: ", params$engine)),
