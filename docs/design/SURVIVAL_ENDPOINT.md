@@ -236,8 +236,8 @@ further substantive issues.
 - **PSKM** (psrwe, checklist B3, already validated): a covariate-aware route on records, frequentist; next in line.
 - **Conditional (covariate-adjusted) HR** and any covariate model; median survival (needs extrapolation beyond the last
   break, review §2.9(c)).
-- The other methods on survival (RMAP as a global robust MAP, SAM, commensurate, discount prior, test-then-pool, PSCL,
-  PS-SAM): each needs its own PWE formulation. NPP was added on 2026-11-06 (Zhenyu Tan, reviewed 2026-11-10; section
+- The other methods on survival (RMAP as a global robust MAP, discount prior, test-then-pool, PSCL, PS-SAM): each needs
+  its own formulation (SAM has the paper's exponential one, section below; commensurate has COMMENSURATE_SURV). NPP was added on 2026-11-06 (Zhenyu Tan, reviewed 2026-11-10; section
   above). Survival offers only the per-interval robust version (SURV_EXNEX); a
   global rMAP (one weight for the whole curve) or an AFT rMAP comes later if it is needed.
 - Operating characteristics for survival (`engines/R/80_simulate.R` is binary and continuous), with each method checked

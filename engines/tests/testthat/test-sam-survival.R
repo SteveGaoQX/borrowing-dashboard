@@ -28,7 +28,9 @@ test_that("SAM survival weight equals SAMprior::SAM_weight (LRT and PPR), also w
   skip_if_not_installed("SAMprior"); skip_if_not_installed("RBesT")
   cases <- list(c(r = 19, E = 480, rh = 46, Eh = 1260, delta = .01), c(r = 0, E = 300, rh = 46, Eh = 1260, delta = .02),
                 c(r = 60, E = 480, rh = 46, Eh = 1260, delta = .05), c(r = 3, E = 900, rh = 46, Eh = 1260, delta = .2),
-                c(r = 4000, E = 80000, rh = 5000, Eh = 100000, delta = 1e-4), c(r = 5, E = 50, rh = 0, Eh = 100, delta = .05))
+                c(r = 4000, E = 80000, rh = 5000, Eh = 100000, delta = 1e-4), c(r = 5, E = 50, rh = 0, Eh = 100, delta = .05),
+                # no events and the lower alternative exactly at hazard 0 (likelihood 1 there, not 0)
+                c(r = 0, E = 50, rh = 9.9, Eh = 99.9, delta = 0.1))
   for (cs in cases) for (odds in c(1, .3, 4)) {
     a <- .1 + cs[["rh"]]; b <- .1 + cs[["Eh"]]; lh <- a / b
     mine <- sam_surv_weight(lh, cs[["delta"]], cs[["r"]], cs[["E"]], odds)
@@ -37,7 +39,7 @@ test_that("SAM survival weight equals SAMprior::SAM_weight (LRT and PPR), also w
                                                  delta = cs[["delta"]], u = cs[["r"]], w = cs[["E"]]))
     expect_equal(mine$w, unname(as.numeric(pkg)), tolerance = 1e-10, info = paste(c(cs, odds = odds), collapse = " "))
     # the paper's LRT form with the exponential likelihood written out
-    L <- function(l) if (l > 0) l^cs[["r"]] * exp(-l * cs[["E"]]) else 0
+    L <- function(l) if (l > 0) l^cs[["r"]] * exp(-l * cs[["E"]]) else if (l == 0 && cs[["r"]] == 0) 1 else 0
     if (cs[["r"]] < 100) expect_equal(mine$R, max(L(lh - cs[["delta"]]), L(lh + cs[["delta"]])) / L(lh), tolerance = 1e-9)
   }
 })
@@ -45,14 +47,41 @@ test_that("SAM survival weight equals SAMprior::SAM_weight (LRT and PPR), also w
 test_that("SAM survival posterior equals numerical integration of prior x likelihood; one component is the conjugate update", {
   for (cs in list(c(w = .3, r = 19, E = 480), c(w = .9, r = 0, E = 300), c(w = .05, r = 60, E = 480), c(w = .5, r = 2, E = 20))) {
     a <- c(46.1, .1); b <- c(1260.1, .1)
-    post <- sam_surv_postmix(c(cs[["w"]], 1 - cs[["w"]]), a, b, cs[["r"]], cs[["E"]])
+    post <- sam_surv_postmix(log(c(cs[["w"]], 1 - cs[["w"]])), a, b, cs[["r"]], cs[["E"]])
     ref <- sam_numeric_posterior(cs[["w"]], a, b, cs[["r"]], cs[["E"]])
     expect_equal(sum(post$w * post$a / post$b), ref$mean, tolerance = 1e-7)
     for (q in qgamma(c(.1, .5, .9), post$a[1], post$b[1]))
       expect_equal(sum(post$w * pgamma(q, post$a, post$b)), ref$cdf(q), tolerance = 1e-6)
   }
-  one <- sam_surv_postmix(c(1, 0), c(46.1, .1), c(1260.1, .1), 19, 480)
+  one <- sam_surv_postmix(log(c(1, 0)), c(46.1, .1), c(1260.1, .1), 19, 480)
   expect_equal(one$w, c(1, 0)); expect_equal(one$a[1], 65.1); expect_equal(one$b[1], 1740.1)
+  # a weight that rounds to 1 keeps its vague part: history 100 / 100000, current 70 / 10000, delta 0.028. Reference:
+  # posterior informative weight m1 / (m1 + R m0), from the log marginal likelihoods and log R written out here
+  a <- c(100.1, .1); b <- c(100000.1, .1); lh <- a[1] / b[1]
+  sw <- sam_surv_weight(lh, .028, 70, 10000)
+  expect_identical(sw$w, 1)
+  expect_lt(lh - .028, 0)     # the lower alternative is a negative hazard: likelihood 0, so R comes from the upper one
+  lR <- (70 * log(lh + .028) - (lh + .028) * 1e4) - (70 * log(lh) - lh * 1e4)
+  lm <- a * log(b) - lgamma(a) + lgamma(a + 70) - (a + 70) * log(b + 1e4)
+  post <- sam_surv_postmix(sw$log_w, a, b, 70, 1e4)
+  expect_equal(post$w[1], 1 / (1 + exp(lR + lm[2] - lm[1])), tolerance = 1e-8)
+  expect_lt(post$w[1], 1e-5)
+})
+
+test_that("SAM survival log-hazard draws stay finite for shapes far below 1 (an arm with no events)", {
+  set.seed(1)
+  for (cs in list(c(a = .001, b = 5), c(a = .1, b = .1), c(a = 2.5, b = 300))) {
+    x <- rloggamma(2e5, cs[["a"]], cs[["b"]])
+    expect_true(all(is.finite(x)))
+    # log Gamma(a, b) has mean digamma(a) - log(b) and variance trigamma(a)
+    expect_lt(abs(mean(x) - (digamma(cs[["a"]]) - log(cs[["b"]]))), 5 * sqrt(trigamma(cs[["a"]]) / 2e5))
+    expect_equal(var(x), trigamma(cs[["a"]]), tolerance = .03)
+  }
+  # shapes of 1 or more use rgamma's own draws
+  set.seed(2); x <- rloggamma(10, 3, 2); set.seed(2); expect_equal(x, log(rgamma(10, 3, 2)))
+  res <- run_configuration(surv_env("SAM", list(delta = .01)), sam_ds(trt_r = c(0, 0, 0)))
+  expect_identical(res$status, "ok")
+  expect_true(is.finite(res$estimates$log_hr$mean) && is.finite(res$estimates$log_hr$sd))
 })
 
 test_that("SAM survival ENE: one Gamma component gives its shape; a mixture equals the ELIR of the log hazard (Fisher's identity, numerical)", {
@@ -65,6 +94,15 @@ test_that("SAM survival ENE: one Gamma component gives its shape; a mixture equa
   ref <- sam_pieces(integrand, -300, max(log(qgamma(1 - 1e-14, mix$a, mix$b))))
   expect_equal(sam_surv_ene(mix), ref, tolerance = 1e-6)
   expect_lt(sam_surv_ene(mix), 46.1)
+  # a narrow informative component inside the wide vague one: history 2000 / 1e6, current 20 / 1e4, delta 4e-4 (weight 0.59)
+  a <- c(2000.1, .1); b <- c(1e6 + .1, .1)
+  w <- sam_surv_weight(a[1] / b[1], 4e-4, 20, 1e4)$w
+  narrow <- list(w = c(w, 1 - w), a = a, b = b)
+  logp2 <- function(e) log(sum(narrow$w * dgamma(exp(e), narrow$a, narrow$b)) * exp(e))
+  integrand2 <- Vectorize(function(e) ((logp2(e + h) - logp2(e - h)) / (2 * h))^2 * exp(logp2(e)))
+  ref2 <- sam_pieces(integrand2, -300, max(log(qgamma(1 - 1e-14, narrow$a, narrow$b))), n = 3000)
+  expect_equal(sam_surv_ene(narrow), ref2, tolerance = 1e-5)
+  expect_gt(sam_surv_ene(narrow), 1000)
 })
 
 test_that("SAM survival run: weight, RMST, survival and log HR match the exponential model's closed forms", {
@@ -123,4 +161,6 @@ test_that("SAM survival: several historical studies are added up and say so; nf_
   expect_match(run_configuration(surv_env("SAM", list()), sam_ds())$error, "delta")
   expect_match(run_configuration(surv_env("SAM", list(delta = .01)), sam_ds(hist = list()))$error, "historical")
   expect_match(run_configuration(surv_env("SAM", list(delta = .01)), sam_ds(ctl_r = c(0, 0, 0), ctl_E = c(0, 0, 0)))$error, "exposure")
+  expect_match(res$borrowing$conflict_diagnostics$weight_check, "^agrees with SAMprior")
+  expect_match(res$engine[["function"]], "SAMprior weight check: agrees")
 })

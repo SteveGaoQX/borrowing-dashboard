@@ -42,6 +42,13 @@ def test_register_survival_schema_matches_engine_and_needs_delta():
     from test_register_engine_parity import _engine_reads, _schema_params
     assert _engine_reads(("39_engine_sam_survival.R", "engine_sam_survival")) == _schema_params("SAM", "survival") == {"delta", "nf_prior", "prior_odds"}
     assert "historical" in survival_param_issues("SAM", {"delta": 0.01}, dict(_ds(), historical=[]))[0]
+    # an interval-summary history with no follow-up is refused before anything runs, as the engine would
+    ds = _ds()
+    empty = [dict(h, interval_events=[0] * len(h["interval_events"]), interval_exposure=[0] * len(h["interval_exposure"]))
+             for h in ds["historical"]]
+    assert survival_param_issues("SAM", {"delta": 0.01}, dict(ds, historical=empty)) == \
+        ["SAM needs historical follow-up: the historical studies' total exposure is 0"]
+    assert survival_param_issues("SAM", {"delta": 0.01}, ds) == []
 
 
 def test_compare_all_asks_for_delta_on_survival_and_runs_with_it():
@@ -99,3 +106,16 @@ def test_studio_helpers_for_survival_delta():
     assert lo == step and hi == pytest.approx(30 * step) and step == pytest.approx(lam / 20, rel=0.06)
     assert "SAM" in S.starting_set(MethodRegister().ids(), ds, None)
     assert "SAM" not in S.starting_set(MethodRegister().ids(), ds, "adjust")
+
+
+def test_survival_curves_draw_sam_treatment_arm_separately():
+    """SAM's treatment arm is its own constant hazard, not the shared piecewise arm: the figure draws it on its own."""
+    from dynborrow.app import views
+    sam = {"method_id": "SAM", "config_id": "sam", "status": "ok",
+           "survival": {"t_star": 1, "time_unit": "months", "curves": {"time": [0, 1], "control": {"median": [1, .9], "lower": [1, .8], "upper": [1, .95]},
+                                   "treatment": {"median": [1, .95]}}}}
+    nb = {**sam, "method_id": "NO_BORROW", "config_id": "no_borrow",
+          "survival": {"curves": {**sam["survival"]["curves"], "treatment": {"median": [1, .93]}}}}
+    assert views.own_treatment(sam) == "exponential" and views.own_treatment(nb) is None
+    names = {t.name: list(t.y) for t in views.survival_curves_fig([sam, nb]).data}
+    assert names["treatment (shared)"] == [1, .93] and names["treatment · sam (exponential)"] == [1, .95]

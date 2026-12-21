@@ -292,8 +292,18 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
             if tau > mf:
                 out.append(f"PSKM: tau = {tau:g} is beyond the follow-up of the current trial (the shorter of the two arms' "
                            f"longest follow-up is {mf:.4g}); choose a time point within it")
-    if method_id == "SAM" and H < 1:
-        out.append("SAM needs at least one historical study")
+    if method_id == "SAM":
+        def _exposure(arms):
+            try:
+                return sum(sum(float(x) for x in a.get("interval_exposure") or []) for a in arms)
+            except (TypeError, ValueError):
+                return None
+        if H < 1:
+            out.append("SAM needs at least one historical study")
+        elif _exposure(ds.get("historical", [])) == 0:
+            out.append("SAM needs historical follow-up: the historical studies' total exposure is 0")
+        if _exposure([ds.get("current", {}).get("control", {})]) == 0:
+            out.append("SAM needs current control follow-up: the control arm's total exposure is 0")
     if method_id == "EB_PP" and H < 1:
         out.append("EB_PP needs at least one historical study")
     if method_id == "PP_FIXED" and isinstance(a0, list) and H and len(a0) not in (1, H):
