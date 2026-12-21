@@ -6,8 +6,7 @@
 # g = 1 when T <= t_q0 and 0 otherwise; g = 0 means the vague prior alone (the paper's "no borrowing"). t_q0 is the q0
 # quantile of T when the current control comes from the historical estimate and the historical data are held fixed (the
 # congruent case, as in the paper's calibration and Zhenyu's T_distr), computed exactly: binary by enumerating
-# x_c ~ Binomial(n_c, x_h / n_h) (the smallest t with P(T <= t) >= q0; T rounded to 12 significant digits so that equal
-# statistics stay equal); continuous with ybar_c ~ N(ybar_h, s_h^2 / n_c) and (n_c - 1) s_c^2 / s_h^2 ~ chi-square(n_c - 1),
+# x_c ~ Binomial(n_c, x_h / n_h) (the smallest t with P(T <= t) >= q0); continuous with ybar_c ~ N(ybar_h, s_h^2 / n_c) and (n_c - 1) s_c^2 / s_h^2 ~ chi-square(n_c - 1),
 # whose T distribution depends on n_h and n_c only (s_h cancels): P(T <= t) is one integral over the chi-square. The paper picks
 # q0 by a utility search at the design stage and the authors' examples hard-code it (0.91 binary, 0.987 continuous in the
 # replication scripts), so q0 is required here. With g in {0, 1} the prior is the fixed power prior with a0 = g on the
@@ -15,11 +14,13 @@
 # Not here: the logistic g (equation 2) and its calibration, several historical studies (the paper's elastic MAP),
 # covariates in T (Appendix H), survival.
 
+# The 2 x 2 Pearson chi-square in its count form N (ad - bc)^2 / (row1 row2 col1 col2): the numerator is an exact integer
+# and the denominator multiplies the column totals first, so mirror-image tables give the identical number.
 elastic_T_binary <- function(xh, nh, xc, nc) {
-  ph <- (xh + xc) / (nh + nc)
-  if (ph <= 0 || ph >= 1) return(0)   # all responders or none in both groups: no difference
-  O <- c(xh, nh - xh, xc, nc - xc); E <- c(nh * ph, nh * (1 - ph), nc * ph, nc * (1 - ph))
-  signif(max(nh, nc)^(-1 / 4) * sum((O - E)^2 / E), 12)
+  c1 <- xh + xc; c2 <- nh + nc - c1
+  if (c1 <= 0 || c2 <= 0) return(0)   # all responders or none in both groups: no difference
+  D <- xh * (nc - xc) - (nh - xh) * xc
+  max(nh, nc)^(-1 / 4) * (nh + nc) * D^2 / ((nh * nc) * (c1 * c2))
 }
 
 elastic_threshold_binary <- function(xh, nh, nc, q0) {
@@ -37,14 +38,19 @@ elastic_T_normal <- function(h, cc) {
 }
 
 # T = m |Z| / sqrt(n_c) / sqrt((n_h - 1 + W) / (n_h + n_c - 2) x (1 / n_h + 1 / n_c)), Z ~ N(0, 1), W ~ chi-square(n_c - 1)
+# integrated over the chi-square's probability scale, u = pchisq(w), so the quadrature sees all of its mass for any n_c
 elastic_cdf_normal <- function(t, nh, nc) {
   m <- max(nh, nc)^(-1 / 4)
   k <- function(w) sqrt(nc * (nh - 1 + w) / (nh + nc - 2) * (1 / nh + 1 / nc)) / m
-  stats::integrate(function(w) (2 * stats::pnorm(t * k(w)) - 1) * stats::dchisq(w, nc - 1), 0, Inf, rel.tol = 1e-10)$value
+  stats::integrate(function(u) 2 * stats::pnorm(t * k(stats::qchisq(u, nc - 1))) - 1, 0, 1, rel.tol = 1e-10, subdivisions = 1000L)$value
 }
 elastic_threshold_normal <- function(nh, nc, q0) {
   if (nc < 2) stop("ELASTIC_PRIOR needs at least two current control patients on a continuous endpoint (T uses their sd)", call. = FALSE)
-  hi <- 1; while (elastic_cdf_normal(hi, nh, nc) < q0) hi <- 2 * hi
+  hi <- 1
+  while (elastic_cdf_normal(hi, nh, nc) < q0) {
+    hi <- 2 * hi
+    if (hi > 1e6) stop("could not bracket the elastic threshold (q0 too close to 1)", call. = FALSE)
+  }
   stats::uniroot(function(t) elastic_cdf_normal(t, nh, nc) - q0, c(0, hi), tol = 1e-12)$root
 }
 

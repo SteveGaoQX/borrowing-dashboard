@@ -10,13 +10,19 @@ bin_env <- function(method_id, params) list(config = list(config_id = "x", metho
 test_that("binary T is the scaled Pearson chi-square and the threshold is the exact q0 quantile under agreement", {
   for (cs in list(c(60, 200, 9, 30), c(140, 200, 9, 30), c(5, 50, 0, 25), c(30, 40, 12, 60))) {
     expect_equal(elastic_T_binary(cs[1], cs[2], cs[3], cs[4]),
-                 max(cs[2], cs[4])^(-1 / 4) * unname(suppressWarnings(stats::prop.test(c(cs[1], cs[3]), c(cs[2], cs[4]), correct = FALSE))$statistic), tolerance = 1e-10)   # T is kept to 12 significant digits
+                 max(cs[2], cs[4])^(-1 / 4) * unname(suppressWarnings(stats::prop.test(c(cs[1], cs[3]), c(cs[2], cs[4]), correct = FALSE))$statistic), tolerance = 1e-12)
   }
   expect_identical(elastic_T_binary(0, 50, 0, 30), 0)
   # mirror-image current counts give the same statistic and the same decision (20/40 historical, 30 current controls)
   expect_identical(elastic_T_binary(20, 40, 10, 30), elastic_T_binary(20, 40, 20, 30))
   thr <- elastic_threshold_binary(20, 40, 30, 0.91)
   expect_identical(elastic_T_binary(20, 40, 10, 30) <= thr, elastic_T_binary(20, 40, 20, 30) <= thr)
+  expect_identical(elastic_T_binary(44, 88, 15, 41), elastic_T_binary(44, 88, 26, 41))
+  # distinct statistics stay distinct (no rounding): a large historical study
+  expect_false(elastic_T_binary(41382, 86286, 60, 147) == elastic_T_binary(41382, 86286, 81, 147))
+  thr <- elastic_threshold_binary(41382, 86286, 147, 0.91)
+  acc <- which(vapply(0:147, function(x) elastic_T_binary(41382, 86286, x, 147), 0) <= thr) - 1
+  expect_equal(acc, 61:81)
   for (cs in list(list(x = 60, n = 200, nc = 30, q0 = 0.91), list(x = 12, n = 40, nc = 60, q0 = 0.95), list(x = 5, n = 50, nc = 25, q0 = 0.8))) {
     thr <- elastic_threshold_binary(cs$x, cs$n, cs$nc, cs$q0)
     k <- 0:cs$nc; tk <- vapply(k, function(x) elastic_T_binary(cs$x, cs$n, x, cs$nc), 0); pk <- dbinom(k, cs$nc, cs$x / cs$n)
@@ -32,7 +38,7 @@ test_that("continuous T is the scaled two-sample t statistic and the threshold i
   tt <- stats::t.test(exact_sample(h$n, h$mean, h$sd), exact_sample(cc$n, cc$mean, cc$sd), var.equal = TRUE)
   expect_equal(elastic_T_normal(h, cc), max(h$n, cc$n)^(-1 / 4) * abs(unname(tt$statistic)), tolerance = 1e-12)
   # threshold: the q0 quantile with the historical sample fixed, as Zhenyu's T_distr (normal_optimized.R) simulates it
-  for (cs in list(c(100, 30, 0.987), c(30, 30, 0.95), c(25, 60, 0.9))) {
+  for (cs in list(c(100, 30, 0.987), c(30, 30, 0.95), c(25, 60, 0.9), c(100, 200, 0.987))) {
     nh <- cs[1]; nc <- cs[2]; q0 <- cs[3]
     thr <- elastic_threshold_normal(nh, nc, q0)
     set.seed(7); R <- 100000; u0 <- 10; sig0 <- 4
