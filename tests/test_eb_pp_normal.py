@@ -31,6 +31,12 @@ def test_registration_and_pending_gates():
         with pytest.raises(ParamError): reg.validate_params("EB_PP", params, "continuous")
     from test_register_engine_parity import _engine_reads, _schema_params
     assert _engine_reads(("32_engine_eb_pp_normal.R","engine_eb_pp_normal")) == _schema_params("EB_PP","continuous")
+    # several historical studies are pooled (0.2); none is refused before anything runs, also in development mode
+    none = dict(data, historical=[])
+    plan0 = base_plan(none, plan["configurations"])
+    plan0["estimand"], plan0["decision_rules"] = plan["estimand"], plan["decision_rules"]
+    with pytest.raises(ExecutionRefused, match="EB_PP requires at least one historical study"):
+        gate_plan(plan0, none, reg, allow_pending=True)
 
 
 @pytest.mark.parametrize("current, expected", [(.4,1),(.9,.1/.23),(1.5,.1/1.19),(2.4,.1/3.98)])

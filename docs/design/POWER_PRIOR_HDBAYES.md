@@ -33,8 +33,13 @@ with several studies sharing the coefficients, the product of the C_h(a0_h) is n
 prior, so the a0's prior before the current data is the stated Beta only with one study (two identical 30/100 studies
 under Beta(1, 1): prior mean of a0 about 0.56 rather than 0.5). We follow hdbayes' definition. Where the a0 posterior sits between grid values whose
 interpolation error is large, the grid is refined there (the survival rule, up to 4 rounds) and the fit repeated. log C
-is cached by its inputs (in memory and under the CmdStan cache folder), so a second fit on the same external data takes
-about 2 s. Warnings: the grid still unresolved, a log C fit with bulk ESS below 1,000 or Rhat above 1.1.
+is cached by its inputs (in memory and under the CmdStan cache folder) together with each grid fit's Rhat, bulk ESS,
+divergent transitions and treedepth hits, so a second fit on the same external data takes about 2 s and reports the
+same diagnostics. Warnings: the grid still unresolved after 4 rounds (it starts with "results not reliable": the
+numbers are returned, and the Studio fails the sampling-convergence check, so the rule outcome is "discuss", not
+"holds"; survival NPP the same), a log C fit with bulk ESS below 1,000, Rhat above 1.1, divergent transitions or
+treedepth hits. Stan data vectors are 1-d arrays, so a study of one patient, or one study, keeps its vector shape
+also when hdbayes' precompiled programs are used (they are loaded with their source, so cmdstanr knows the types).
 
 Rows. With participant-level records and `adjust` true (the default) the records and their covariates are fitted;
 otherwise rows are rebuilt from the summary data without covariates: binary, one row per patient from the counts;

@@ -257,6 +257,29 @@ def _min_required(spec: Any) -> int:
     return int(m.group(1)) if m else 0
 
 
+# Binary NPP: the settings each engine reads (engines/R: 35_engine_power_prior_hdbayes.R, 11_engine_npp.R,
+# 12_engine_bayesppd.R, 13_engine_npp_pkg.R); a setting of another engine would be silently ignored.
+NPP_BINARY_ENGINE_SETTINGS = {"hdbayes": {"a0_grid", "mcmc"}, "quadrature": {"grid_size"}, "BayesPPD": {"mcmc"}, "NPP": {"mcmc"}}
+
+
+def endpoint_param_issues(method_id: str, params: dict, endpoint: str | None) -> list[str]:
+    """Parameter rules the JSON Schema cannot express on binary and continuous endpoints, checked by the gate and the
+    planning tools before anything runs (survival: survival.survival_param_issues). `params` as validated (engine filled)."""
+    out: list[str] = []
+    if method_id == "NPP" and endpoint == "binary":
+        engine = params.get("engine", "hdbayes")
+        own = NPP_BINARY_ENGINE_SETTINGS.get(engine, set())
+        for k in sorted(set().union(*NPP_BINARY_ENGINE_SETTINGS.values()) - own):
+            if k in params:
+                users = [e for e, s in NPP_BINARY_ENGINE_SETTINGS.items() if k in s]
+                out.append(f"NPP on binary: {k} applies only for engine {' or '.join(users)}")
+        grid = params.get("a0_grid")
+        if engine == "hdbayes" and isinstance(grid, list) and (len(grid) < 3 or grid[0] != 0 or grid[-1] != 1
+                                                                or any(b <= a for a, b in zip(grid, grid[1:]))):
+            out.append("NPP: a0_grid must increase strictly from 0 to 1 with at least 3 values")
+    return out
+
+
 class MethodRegister:
     def __init__(self, path: Path | None = None, include_benchmark: bool = False):
         self.path = Path(path) if path else REGISTER_PATH

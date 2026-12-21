@@ -165,7 +165,8 @@ pp_hdbayes_model <- function(cs, model) {
   src <- system.file("bin", "stan", paste0(model, ".stan"), package = "hdbayes")
   if (!nzchar(src)) stop(sprintf("hdbayes %s has no Stan program %s", utils::packageVersion("hdbayes"), model), call. = FALSE)
   exe <- file.path(dirname(src), if (.Platform$OS.type == "windows") paste0(model, ".exe") else model)
-  if (file.exists(exe) && file.mtime(exe) >= file.mtime(src)) return(cmdstanr::cmdstan_model(exe_file = exe))
+  # with its source, so cmdstanr knows the data types (an executable alone writes a length-1 vector as a scalar)
+  if (file.exists(exe) && file.mtime(exe) >= file.mtime(src)) return(cmdstanr::cmdstan_model(stan_file = src, exe_file = exe, compile = FALSE))
   cmdstan_cached(cs, {
     f <- cmdstanr::write_stan_file(readLines(src, warn = FALSE), dir = cs$cache_dir,
                                    basename = sprintf("hdbayes-%s-%s", utils::packageVersion("hdbayes"), model))
@@ -200,14 +201,15 @@ npp_glm_lognc <- function(cs, hist_df, formula, bp, grid, mc, seed) {
   keep <- colnames(X0) != "trt"
   X0 <- X0[, keep, drop = FALSE]
   n0 <- nrow(X0); p0 <- ncol(X0); y0 <- as.numeric(hist_df$y)
-  prior <- list(n0 = n0, p = p0, y0 = y0, X0 = unname(X0), beta_mean = array(bp$mean[keep], dim = p0), beta_sd = array(bp$sd[keep], dim = p0),
-                disp_mean = 0, disp_sd = 10, dist = 1L, link = 3L, offs0 = rep(0, n0))
+  # vectors as 1-d arrays: a study of one patient (or one coefficient) stays a vector in the Stan data
+  prior <- list(n0 = n0, p = p0, y0 = array(y0, dim = n0), X0 = unname(X0), beta_mean = array(bp$mean[keep], dim = p0), beta_sd = array(bp$sd[keep], dim = p0),
+                disp_mean = 0, disp_sd = 10, dist = 1L, link = 3L, offs0 = array(0, dim = n0))
   lmc <- list(chains = mc$chains, warmup = 1000L, iter = 2000L, adapt_delta = mc$adapt_delta, max_treedepth = mc$max_treedepth)
-  key <- digest::digest(list(prior, lmc, seed, cs$version, as.character(utils::packageVersion("hdbayes")), "glm_npp_prior/glm.pp.lognc/v1"))
+  key <- digest::digest(list(prior, lmc, seed, cs$version, as.character(utils::packageVersion("hdbayes")), "glm_npp_prior/glm.pp.lognc/v2"))
   f <- file.path(cs$cache_dir, "hdbayes_lognc", paste0(key, ".rds"))
   have <- .hdbayes_lognc[[key]]
   if (is.null(have) && file.exists(f)) have <- tryCatch(readRDS(f), error = function(e) NULL)
-  if (is.null(have)) have <- data.frame(a0 = 0, lognc = 0, min_ess_bulk = NA_real_, max_rhat = NA_real_)
+  if (is.null(have)) have <- data.frame(a0 = 0, lognc = 0, min_ess_bulk = NA_real_, max_rhat = NA_real_, divergent_transitions = 0L, max_treedepth_hits = 0L)
   todo <- setdiff(grid, have$a0)
   if (length(todo)) {
     vars <- sprintf("beta[%d]", seq_len(p0))
@@ -218,7 +220,7 @@ npp_glm_lognc <- function(cs, hist_df, formula, bp, grid, mc, seed) {
       on.exit(cmdstan_remove_files(fit), add = TRUE)
       cmdstan_check_chains(fit, sm$log, label)
       d <- fit$draws(variables = vars, format = "draws_matrix")
-      summ <- posterior::summarise_draws(d)
+      dg <- cmdstan_fit_diagnostics(fit, vars)    # kept with the estimate, so a cached value reports them too
       dat <- list(a0 = a, y0 = y0, X0 = unname(X0), beta_mean = as.numeric(prior$beta_mean), beta_sd = as.numeric(prior$beta_sd), offs0 = rep(0, n0))
       log_density <- function(pars, data) {     # glm.npp.lognc()'s, for dist 1 (Bernoulli), link 3 (logit)
         beta <- pars[sprintf("beta[%d]", seq_along(data$beta_mean))]
@@ -227,7 +229,8 @@ npp_glm_lognc <- function(cs, hist_df, formula, bp, grid, mc, seed) {
       lb <- stats::setNames(rep(-Inf, p0), vars); ub <- stats::setNames(rep(Inf, p0), vars)
       set.seed(npp_node_seed(seed, a))
       utils::capture.output(bs <- bridgesampling::bridge_sampler(samples = unclass(as.matrix(d)), log_posterior = log_density, data = dat, lb = lb, ub = ub, silent = TRUE))
-      data.frame(a0 = a, lognc = bs$logml, min_ess_bulk = min(summ$ess_bulk, na.rm = TRUE), max_rhat = max(summ$rhat, na.rm = TRUE))
+      data.frame(a0 = a, lognc = bs$logml, min_ess_bulk = dg$min_ess_bulk, max_rhat = dg$max_rhat,
+                 divergent_transitions = dg$divergent_transitions, max_treedepth_hits = dg$max_treedepth_hits)
     })
     new <- do.call(rbind, rows)
     if (any(!is.finite(new$lognc))) stop("hdbayes log C(a0): bridge sampling gave a non-finite value", call. = FALSE)
@@ -264,6 +267,9 @@ npp_glm_fit <- function(dd, bp, ap, params, mc, seed) {
     standat <- hdbayes:::get.stan.data.npp(formula = dd$formula, family = stats::binomial("logit"), data.list = dd$data.list,
                                            a0.lognc = grid, lognc = L, beta.mean = bp$mean, beta.sd = bp$sd,
                                            a0.shape1 = as.numeric(ap$a), a0.shape2 = as.numeric(ap$b))
+    # get.stan.data.npp gives plain length-1 bounds for one study; the program declares vectors (npp_lm_standat's vecK)
+    vecK <- function(x) array(as.numeric(x), dim = Kd)
+    standat$a0_lower <- vecK(standat$a0_lower); standat$a0_upper <- vecK(standat$a0_upper)
     sm <- pp_hdbayes_sample("glm_npp_posterior", standat, mc, seed, "hdbayes glm.npp")
     cmdstan_check_chains(sm$fit, sm$log, "hdbayes glm.npp sampling")
     A <- sm$fit$draws(variables = sprintf("a0s[%d]", seq_len(Kd)), format = "draws_matrix")
@@ -279,6 +285,8 @@ npp_glm_fit <- function(dd, bp, ap, params, mc, seed) {
        lognc = list(a0_grid = grid, lognc_by_study = L, refinements = rounds, resolved = resolved,
                     max_interpolation_error = max(vapply(fin, `[[`, 0, "max_err")),
                     min_ess_bulk = if (nrow(ok)) min(ok$min_ess_bulk) else NA_real_, max_rhat = if (nrow(ok)) max(ok$max_rhat) else NA_real_,
+                    divergent_transitions = as.integer(sum(ok$divergent_transitions)), divergent_nodes = as.integer(sum(ok$divergent_transitions > 0)),
+                    max_treedepth_hits = as.integer(sum(ok$max_treedepth_hits)),
                     a0_central_99 = apply(A, 2, stats::quantile, c(0.005, 0.995))))
 }
 
@@ -394,7 +402,8 @@ pp_hdbayes_summary <- function(f, dataset, estimand, execution, rules = list()) 
           if (cont) list(outcome_sd_posterior_median = stats::median(dr$sd)),
           if (!is.null(lg)) list(a0_grid = I(lg$a0_grid), lognc_by_study = lapply(seq_len(ncol(lg$lognc_by_study)), function(k) I(lg$lognc_by_study[, k])),
                                  a0_grid_refinements = lg$refinements, a0_grid_resolved = lg$resolved,
-                                 lognc_max_interpolation_error = lg$max_interpolation_error, lognc_min_ess_bulk = lg$min_ess_bulk, lognc_max_rhat = lg$max_rhat),
+                                 lognc_max_interpolation_error = lg$max_interpolation_error, lognc_min_ess_bulk = lg$min_ess_bulk, lognc_max_rhat = lg$max_rhat,
+                                 lognc_divergent_transitions = lg$divergent_transitions, lognc_max_treedepth_hits = lg$max_treedepth_hits),
           list(n_external_by_study = as.list(setNames(hc_n, hc_id)), n_external_fitted = sum(dd$n_by_study), n_historical_studies = f$H,
                historical_studies_fitted = if (is_post) "none (current trial only)" else if (f$by_study) "one data set per study, each with its own a0" else "external controls as one data set (one common a0)",
                patient_data = pf$source, patient_data_note = pf$note, covariates = cov_rows,
@@ -438,8 +447,10 @@ pp_hdbayes_run <- function(dataset, params, estimand, execution, rules, model, l
   out <- pp_hdbayes_summary(f, dataset, estimand, execution, rules)
   lg <- f$lognc
   out$warnings <- c(f$data$frame$warnings, mcmc_warnings(f$diag),
-                    if (!is.null(lg) && !lg$resolved) sprintf("log C(a0): after %d refinements the a0 grid (%d values) still does not resolve where the a0 posteriors sit (estimated interpolation error of log C up to %.2g); the a0 posterior may be inaccurate",
+                    if (!is.null(lg) && !lg$resolved) sprintf("results not reliable: log C(a0): after %d refinements the a0 grid (%d values) still does not resolve where the a0 posteriors sit (estimated interpolation error of log C up to %.2g); the a0 posterior may be inaccurate",
                                                               lg$refinements, length(lg$a0_grid), lg$max_interpolation_error),
+                    if (!is.null(lg) && lg$divergent_transitions > 0) sprintf("log C(a0): %d divergent transitions in the power prior sampling (at %d a0 values)", lg$divergent_transitions, lg$divergent_nodes),
+                    if (!is.null(lg) && lg$max_treedepth_hits > 0) sprintf("log C(a0): %d iterations hit max treedepth in the power prior sampling", lg$max_treedepth_hits),
                     if (!is.null(lg) && is.finite(lg$min_ess_bulk) && lg$min_ess_bulk < 1000) sprintf("log C(a0): bulk ESS %.0f (below 1000) in the power prior sampling", lg$min_ess_bulk),
                     if (!is.null(lg) && is.finite(lg$max_rhat) && lg$max_rhat > 1.1) sprintf("log C(a0): Rhat %.3f (above 1.1) in the power prior sampling", lg$max_rhat))
   out$engine <- if (model == "post") engine_meta("hdbayes", "hdbayes", "glm.post (glm_post.stan with get.stan.data.post)")
@@ -452,8 +463,11 @@ pp_hdbayes_run <- function(dataset, params, estimand, execution, rules, model, l
 engine_pp_fixed_hdbayes <- function(dataset, params, estimand, execution, rules = list())
   pp_hdbayes_run(dataset, params, estimand, execution, rules, "pp")
 
-engine_npp_hdbayes <- function(dataset, params, estimand, execution, rules = list())
+engine_npp_hdbayes <- function(dataset, params, estimand, execution, rules = list()) {
+  # binary only: the continuous schema fills grid_size by default for either engine
+  if (!is_continuous(dataset) && "grid_size" %in% names(params)) stop("NPP: grid_size applies only for engine quadrature", call. = FALSE)
   pp_hdbayes_run(dataset, params, estimand, execution, rules, "npp")
+}
 
 # The anchors (2.0): NO_BORROW = glm.post on the current trial; FULL_POOL = glm.pp with a0 = 1 for every historical study.
 engine_no_borrow_hdbayes <- function(dataset, params, estimand, execution, rules = list())

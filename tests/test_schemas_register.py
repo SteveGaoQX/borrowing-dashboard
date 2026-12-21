@@ -119,3 +119,20 @@ def test_an_approved_plan_records_the_engine_and_the_method_version():
     # PP_FIXED 3.0 (binary intercept prior): a plan approved under 2.0 is refused, as for any major version
     pp2 = {**by["PP_FIXED"], "method_version": "2.0"}
     assert "approved under PP_FIXED 2.0" in approval_issues(pp2, reg, "binary")
+    # unpinned and naming engine hdbayes: the binary model of that engine changed in 3.0 (intercept prior), so naming it
+    # does not settle it; the reference engine and the other endpoints (model unchanged) do
+    # binary NPP: a setting of another engine, or an a0 grid R would reject, is refused before anything runs
+    from dynborrow.register import endpoint_param_issues
+    npp_issue = lambda p: endpoint_param_issues("NPP", reg.validate_params("NPP", p, "binary"), "binary")
+    assert npp_issue({}) == [] and npp_issue({"engine": "quadrature", "grid_size": 401}) == []
+    assert npp_issue({"grid_size": 401}) == ["NPP on binary: grid_size applies only for engine quadrature"]
+    assert npp_issue({"engine": "quadrature", "a0_grid": [0, 0.5, 1]}) == ["NPP on binary: a0_grid applies only for engine hdbayes"]
+    assert npp_issue({"engine": "quadrature", "mcmc": {"chains": 2}}) == ["NPP on binary: mcmc applies only for engine hdbayes or BayesPPD or NPP"]
+    assert "increase strictly" in npp_issue({"a0_grid": [0, 0.5, 0.3, 1]})[0]
+    stray = copy.deepcopy(plan)
+    next(c for c in stray["configurations"] if c["method_id"] == "NPP")["params"]["grid_size"] = 401
+    with pytest.raises(ExecutionRefused, match="grid_size applies only for engine quadrature"):
+        gate_plan(stray, ds, reg, dataset_dir=EXAMPLES_DIR / "datasets")
+    hd = {**pp, "params": {**pp["params"], "engine": "hdbayes"}}
+    assert "runs engine hdbayes, whose model changed in PP_FIXED 3.0 on binary" in approval_issues(hd, reg, "binary")
+    assert approval_issues(hd, reg, "continuous") is None and approval_issues(hd, reg, "survival") is None

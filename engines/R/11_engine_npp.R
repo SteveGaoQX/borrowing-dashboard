@@ -28,6 +28,7 @@ npp_a0_nodes <- function(llik, a, b, G) {
 engine_npp_quadrature <- function(dataset, params, estimand, execution, rules = list()) {
   if (is_survival(dataset)) return(engine_npp_quadrature_survival(dataset, params, estimand, execution, rules))
   if (is_continuous(dataset)) return(engine_npp_quadrature_normal(dataset, params, estimand, execution, rules))  # 23_engines_continuous_stage3.R
+  if ("a0_grid" %in% names(params)) stop("NPP: a0_grid applies only for engine hdbayes", call. = FALSE)
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("NPP requires at least one historical study")
   ap <- params$a0_prior %||% list(dist = "beta", a = 1, b = 1)

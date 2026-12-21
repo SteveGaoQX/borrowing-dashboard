@@ -375,6 +375,10 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         div_reported = _has_key(result, "divergent_transitions")
         warns = [" ".join(str(w).split()).rstrip(". ") for w in result.get("warnings") or []]
         flags = [w for w in warns if CONVERGENCE_RE.search(w)]
+        grid = S.unresolved_a0_grid(result)            # NPP hdbayes: log C(a0) too coarse where a0 sits (warned, not refused)
+        if grid:
+            grid = grid.rstrip(". ")
+            flags = [grid, *[w for w in flags if w != grid]]
         slow = [w for w in warns if EFFICIENCY_RE.search(w) and w not in flags]
         own_flag = r["method_id"] not in RHAT_UNFLAGGED
         limit = RHAT_ENGINE_LIMIT if own_flag else RHAT_UNFLAGGED_LIMIT

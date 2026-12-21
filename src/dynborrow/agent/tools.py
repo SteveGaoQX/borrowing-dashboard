@@ -173,6 +173,8 @@ class PlanningToolbox:
                     problems.append(f"{c['config_id']}: {m.method_id} has status {m.status} and is not executable; list it under unsupported_requests instead")
                 try:
                     full = self.register.validate_params(m.method_id, c.get("params"), self.dataset["endpoint"]["type"])
+                    from ..register import endpoint_param_issues
+                    problems += [f"{c['config_id']}: {x}" for x in endpoint_param_issues(m.method_id, full, self.dataset["endpoint"]["type"])]
                     if self.dataset["endpoint"]["type"] == "survival":
                         from ..survival import survival_param_issues
                         problems += [f"{c['config_id']}: {x}" for x in survival_param_issues(m.method_id, full, self.dataset, plan["execution"]["n_draws"])]
@@ -196,6 +198,9 @@ class PlanningToolbox:
                         try:
                             full = self.register.validate_params(base["method_id"], dict(base.get("params", {}), **{s["param"]: v}),
                                                                  self.dataset["endpoint"]["type"])
+                            from ..register import endpoint_param_issues
+                            problems += [f"sensitivity on {s['base_config_id']}: {x}"
+                                         for x in endpoint_param_issues(base["method_id"], full, self.dataset["endpoint"]["type"])]
                             if self.dataset["endpoint"]["type"] == "survival":
                                 from ..survival import survival_param_issues
                                 problems += [f"sensitivity on {s['base_config_id']}: {x}"
