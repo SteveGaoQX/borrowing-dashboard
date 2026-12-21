@@ -23,13 +23,15 @@ all_reps <- read_records_csv(get_arg("--reps"))          # id, study, source and
 covs <- c("x1", "x2", "x3", "x4")
 truth <- spec$truth; level <- spec$level %||% 0.95; z <- stats::qnorm(1 - (1 - level) / 2)
 A_grid <- as.numeric(unlist(spec$total_borrow)); S <- as.integer(spec$n_strata %||% 5); alloc <- spec$allocation %||% "distance"
+if (!identical(alloc, "distance")) stop("PSCL allocation must be 'distance'")
 est_anchor <- list(treatment_prior = list(dist = "beta", a = 1, b = 1), control_vague_prior = list(dist = "beta", a = 1, b = 1))
 rules <- list(list(name = "rule", quantity = "risk_difference", direction = "greater", threshold = 0, probability = spec$rule_probability %||% 0.975))
 
 fit_pscl <- function(d) {
   fr <- data.frame(grp = as.integer(d$source == "current"), arm = d$arm, y = d$outcome, d[covs])
   ps <- psrwe_est(fr, v_covs = covs, v_grp = "grp", cur_grp_level = 1, v_arm = "arm", ctl_arm_level = "control",
-                  ps_method = "logistic", nstrata = S, trim_ab = "both", stra_ctl_only = TRUE)
+                  ps_method = "logistic", nstrata = S, trim_ab = "both", stra_ctl_only = FALSE)
+  pscl_check_strata(ps, S)          # same refusal as the engine (R/16_engine_pscl.R); counted as a failed replicate
   n_ext <- sum(fr$grp == 0); trimmed <- sum(ps$data[["_grp_"]] == 0 & is.na(ps$data[["_strata_"]]))
   lapply(A_grid, function(A) {
     fit <- psrwe_compl(psrwe_borrow(ps, total_borrow = A, method = alloc), v_outcome = "y", outcome_type = "binary", stderr_method = "jk")
@@ -85,6 +87,7 @@ for (r in results) cat(sprintf("  %-12s RD bias %+.4f rmse %.4f cover %.3f rejec
                                r$rd$coverage, r$rd$rejection_rate, r$p_control$bias,
                                if (!is.null(r$mean_borrowed)) sprintf(" | borrowed %.1f trimmed %.0f%% SE/SD %.2f", r$mean_borrowed, 100 * r$mean_trimmed_frac, r$mean_se_rd / r$rd$sd_estimate) else ""))
 out <- list(cell = spec, reps = R, results = results,
+            estimator = list(method_id = "PSCL", version = "1.2", strata = "quantiles of the PS of all current participants (stra_ctl_only = FALSE)"),
             provenance = list(r_version = R.version.string, package_versions = package_versions(), timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
                               seconds = as.numeric(difftime(Sys.time(), t0, units = "secs"))))
 jsonlite::write_json(out, out_path, auto_unbox = TRUE, digits = NA, null = "null", pretty = TRUE)

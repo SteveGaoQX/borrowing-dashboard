@@ -1,0 +1,37 @@
+{
+ "psrwe_est": {
+  "v_covs": [
+   "x1",
+   "x2",
+   "x3"
+  ],
+  "ps_method": "logistic",
+  "nstrata": 5,
+  "stra_ctl_only": false,
+  "trim_ab": "both"
+ },
+ "psrwe_borrow": {
+  "total_borrow": [
+   30,
+   100
+  ],
+  "method": "distance",
+  "metric": "ovl",
+  "min_n0": 10
+ },
+ "pred_tp (tau)": 12,
+ "stderr_method": [
+  "naive",
+  "jk",
+  "sjk"
+ ],
+ "tolerances": {
+  "propensity scores": 1e-08,
+  "strata": "0 differences",
+  "overlap coefficient": 0.002,
+  "n_s from psrwe's r_s": 1e-10,
+  "n_s from our r_s": 0.2,
+  "KM": 1e-12,
+  "RMST, log-rank, every SE": 1e-10
+ }
+}

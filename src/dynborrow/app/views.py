@@ -27,8 +27,13 @@ def point_label(results: list[dict]) -> str:
 QUANTITY_LABELS = {"p_control": "control response rate", "risk_difference": "risk difference (treatment − control)",
                    "mean_control": "control mean", "mean_difference": "mean difference (treatment − control)",
                    "rmst_control": "control RMST at t*", "rmst_difference": "RMST difference at t* (treatment − control)",
-                   "survival_control": "control survival at t*", "log_hr": "log hazard ratio (marginal, PH working model)"}
+                   "survival_control": "control survival at t*", "log_hr": "log hazard ratio (PH model; marginal or conditional, per result)"}
 EFFECT_QUANTITIES = ("risk_difference", "mean_difference", "rmst_difference", "log_hr")
+
+
+def log_hr_label(result: dict) -> str:
+    """'marginal' or 'conditional' (CWPP: adjusted for the covariates), as the engine labels its log HR."""
+    return ((result.get("survival") or {}).get("log_hr") or {}).get("label") or ""
 
 
 def quantity_keys(results: list[dict], endpoint: str | None = None) -> tuple[str, str]:
@@ -36,7 +41,7 @@ def quantity_keys(results: list[dict], endpoint: str | None = None) -> tuple[str
     The estimates decide; when there are none (every configuration failed), the dataset's endpoint type does."""
     for r in results:
         e = r.get("estimates") or {}
-        if "rmst_difference" in e or "rmst_control" in e:
+        if "rmst_difference" in e or "rmst_control" in e or "log_hr" in e or "survival_control" in e:
             return "rmst_control", "rmst_difference"
         if "mean_difference" in e or "mean_control" in e:
             return "mean_control", "mean_difference"
@@ -64,7 +69,8 @@ def fmt_estimate(s: dict, continuous: bool, signed: bool = False) -> str:
 
 # Weights on the [0, 1] scale; ps_borrow_total is a number of patients and is shown in the table only.
 FRACTION_WEIGHTS = {"a0_fixed", "a0_posterior_mean", "a0_posterior_median", "rmap_prespecified_informative_weight",
-                    "rmap_posterior_informative_weight", "sam_data_dependent_weight", "exnex_prior_ex_probability"}
+                    "rmap_posterior_informative_weight", "sam_data_dependent_weight", "exnex_prior_ex_probability",
+                    "eb_rmap_informative_weight", "leap_exchangeability_posterior_mean"}
 
 
 def dataset_tables(ds: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -110,19 +116,25 @@ def results_table(results: list[dict], endpoint: str | None = None) -> pd.DataFr
         num, iv = (lambda v: round(v, 4)), (lambda s: f"[{s['interval']['lower']:.4f}, {s['interval']['upper']:.4f}]")
     else:
         num, iv = (lambda v: float(f"{v:.10g}")), (lambda s: f"[{s['interval']['lower']:.10g}, {s['interval']['upper']:.10g}]")
+    with_hr = ctrl == "rmst_control" and any(r["status"] == "ok" and "log_hr" in (r.get("estimates") or {}) for r in results)
     rows = []
     for r in results:
         if r["status"] != "ok":
             rows.append({"config_id": r["config_id"], "method": r["method_id"], "status": "FAILED", "error": (r.get("error") or "")[:120]})
             continue
         e = r["estimates"]; b = r.get("borrowing", {})
-        pc, rd = e[ctrl], e[eff]
+        pc, rd = e.get(ctrl), e.get(eff)    # SREC reports only the effect; a fit whose effect has no SE has none
+        hr = e.get("log_hr") if with_hr else None
         w = b.get("weight") or {}
         ess = {x["definition"]: round(x["value"], 1) for x in b.get("prior_ess", []) if x.get("value") is not None}
         rows.append({"config_id": r["config_id"], "method": r["method_id"], "engine": r["engine"]["name"],
-                     f"{ctrl} point": num(point(pc)), f"{ctrl} {int(pc['interval']['level']*100)}% {pc['interval']['type']}": iv(pc),
-                     f"{el} point": num(point(rd)), "point type": "posterior mean" if "mean" in rd else "frequentist estimate", f"{el} interval": iv(rd),
-                     f"{eb} basis": rd.get("basis", ""),
+                     f"{ctrl} point": num(point(pc)) if pc else "—",
+                     **({f"{ctrl} {int(pc['interval']['level']*100)}% {pc['interval']['type']}": iv(pc)} if pc else {}),   # each row its own interval type
+                     f"{el} point": num(point(rd)) if rd else "—",
+                     "point type": ("posterior mean" if "mean" in rd else "frequentist estimate") if rd else "", f"{el} interval": iv(rd) if rd else "—",
+                     f"{eb} basis": rd.get("basis", "") if rd else "",
+                     **({"log HR point": num(point(hr)) if hr else "—", "log HR interval": iv(hr) if hr else "—",
+                         "log HR label": log_hr_label(r) if hr else ""} if with_hr else {}),
                      "weight": None if not w else round(w["value"], 4), "weight definition": w.get("definition", ""),
                      "prior ESS": json.dumps(ess), "P(rules)": "; ".join(f"{d['name']}={d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", [])),
                      "site": (r.get("provenance", {}).get("executed_on") or "local") + (f" (job {r['provenance'].get('slurm_job_id')})" if r.get("provenance", {}).get("slurm_job_id") else ""),
@@ -131,7 +143,7 @@ def results_table(results: list[dict], endpoint: str | None = None) -> pd.DataFr
 
 
 def forest_plot(results: list[dict], quantity: str = "risk_difference", title: str | None = None) -> go.Figure:
-    ok = [r for r in results if r["status"] == "ok"]
+    ok = [r for r in results if r["status"] == "ok" and quantity in r["estimates"]]   # no row for a method without this quantity
     labels = [f"{r['config_id']} ({r['method_id']})" for r in ok]
     means = [point(r["estimates"][quantity]) for r in ok]
     lo = [r["estimates"][quantity]["interval"]["lower"] for r in ok]
@@ -186,7 +198,7 @@ def forest_png_uri(results: list[dict], quantity: str, title: str, truth: float 
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    ok = [r for r in results if r["status"] == "ok"][::-1]
+    ok = [r for r in results if r["status"] == "ok" and quantity in r["estimates"]][::-1]
     labels = [f"{r['config_id']} ({r['method_id']})" for r in ok]
     means = [point(r["estimates"][quantity]) for r in ok]
     lo = [r["estimates"][quantity]["interval"]["lower"] for r in ok]
@@ -226,8 +238,8 @@ def weights_png_uri(results: list[dict]) -> str:
 # ---- interactive figures (plotly, rendered through shinywidgets) ---------------------------------------------------
 _FONT = dict(family="IBM Plex Sans, system-ui, sans-serif", size=12, color="#15213B")
 _METHOD_COLORS = {"NO_BORROW": "#6B7280", "FULL_POOL": "#111827", "PP_FIXED": "#9CA3AF", "NPP": "#1F5FA8", "RMAP": "#C7612B", "SAM": "#2F855A",
-                  "TEST_THEN_POOL": "#B7791F", "COMMENSURATE": "#7C3AED", "DISCOUNT_PRIOR": "#DB2777", "PSCL": "#0E7490", "PS_SAM": "#4D7C0F",
-                  "SURV_EXNEX": "#C7612B"}
+                  "TEST_THEN_POOL": "#B7791F", "COMMENSURATE": "#7C3AED", "DISCOUNT_PRIOR": "#DB2777", "ELASTIC_PRIOR": "#9D174D", "PSCL": "#0E7490", "PS_PP": "#0369A1", "PS_SAM": "#4D7C0F",
+                  "SURV_EXNEX": "#C7612B", "PSKM": "#155E75", "SREC": "#854D0E", "TAN_TWO_STEP": "#9F1239", "CWPP": "#6D28D9"}
 
 
 def _style(fig: go.Figure, height: int, title: str | None = None) -> go.Figure:
@@ -284,9 +296,32 @@ def means_fig(ds: dict) -> go.Figure:
     return _style(fig, 60 * len(pts) + 90)
 
 
+def log_hr_kind(r: dict) -> str | None:
+    """'marginal' or 'conditional' (on the covariates the result fitted): each result's own label for its log HR."""
+    return ((r.get("survival") or {}).get("log_hr") or {}).get("label")
+
+
+def log_hr_note(results: list[dict]) -> str | None:
+    """What the log HRs of these results estimate, from each result's own label and definition; when the results
+    estimate different quantities (marginal and conditional), says so and which result is which."""
+    ok = [r for r in results if r.get("status") == "ok" and ((r.get("survival") or {}).get("log_hr") or {}).get("computed")]
+    if not ok:
+        return None
+    kinds: dict[str, list[dict]] = {}
+    for r in ok:
+        kinds.setdefault(log_hr_kind(r) or "marginal", []).append(r)
+    if len(kinds) == 1:
+        (k, rs), = kinds.items()
+        defs = list(dict.fromkeys(r["survival"]["log_hr"].get("definition") for r in rs if r["survival"]["log_hr"].get("definition")))
+        return f"log HR: {k} — " + " / ".join(defs) if defs else f"log HR: {k}"
+    parts = [f"{k}: {', '.join(r['config_id'] for r in rs)}" for k, rs in sorted(kinds.items())]
+    return ("log HR: these results estimate different quantities and are not directly comparable — " + "; ".join(parts)
+            + ". A conditional log HR is the treatment effect given the covariates a method fitted; a marginal one is not adjusted for them.")
+
+
 def forest_fig(results: list[dict], quantity: str, truth: float | None = None) -> go.Figure:
-    ok = [r for r in results if r["status"] == "ok"][::-1]
-    labels = [f"{r['config_id']}  ·  {r['method_id']}" for r in ok]
+    ok = [r for r in results if r["status"] == "ok" and quantity in r["estimates"]][::-1]
+    labels = [f"{r['config_id']}  ·  {r['method_id']}" + (f"  ·  {log_hr_kind(r) or 'marginal'}" if quantity == "log_hr" else "") for r in ok]
     means = [point(r["estimates"][quantity]) for r in ok]
     lo = [r["estimates"][quantity]["interval"]["lower"] for r in ok]; hi = [r["estimates"][quantity]["interval"]["upper"] for r in ok]
     itypes = [r["estimates"][quantity]["interval"]["type"].replace("_", " ") for r in ok]
@@ -302,6 +337,9 @@ def forest_fig(results: list[dict], quantity: str, truth: float | None = None) -
     if truth is not None:
         fig.add_vline(x=truth, line=dict(color="#B42318", dash="dash", width=1), annotation_text="truth (synthetic)", annotation_position="top", annotation_font=dict(size=10, color="#B42318"))
     xt = QUANTITY_LABELS.get(quantity, quantity.replace("_", " "))
+    if quantity == "log_hr":
+        kinds = sorted({log_hr_kind(r) or "marginal" for r in ok})
+        xt = f"log hazard ratio ({kinds[0]})" if len(kinds) == 1 else "log hazard ratio (marginal and conditional: different quantities)"
     fig.update_xaxes(title=f"{xt} — {point_label(ok)}; {', '.join(sorted(set(itypes)))} interval")
     return _style(fig, 46 * max(len(ok), 2) + 110)
 
@@ -332,15 +370,17 @@ def results_display(results: list[dict], endpoint: str | None = None) -> pd.Data
     ctrl, eff = quantity_keys(results, endpoint); cont = ctrl in ("mean_control", "rmst_control"); surv = ctrl == "rmst_control"
     cn, en = ("control RMST", "RMST difference") if surv else (("control mean", "mean difference") if cont else ("p_control", "risk difference"))
     en_ess = "prior ENE (borrowed)" if surv else "ELIR ESS (borrowed)"   # survival: effective number of events
+    with_hr = surv and any(r["status"] == "ok" and "log_hr" in (r.get("estimates") or {}) for r in results)
     rows = []
     for r in results:
         if r["status"] != "ok":
             rows.append({"configuration": r["config_id"], "method": r["method_id"], cn: "failed", en: (r.get("error") or "")[:80],
-                         "interval": "", "weight": "", "prior ESS": "", "P(rule)": "", en_ess: "", **({"borrowed events": ""} if surv else {}),
+                         "interval": "", **({"log HR": ""} if with_hr else {}), "weight": "", "prior ESS": "", "P(rule)": "", en_ess: "", **({"borrowed events": ""} if surv else {}),
                          "PP tail": "", "anchor position": "", "site": "", "warnings": ""})
             continue
         e = r["estimates"]; b = r.get("borrowing", {}) or {}
-        pc, rd = e[ctrl], e[eff]
+        pc, rd = e.get(ctrl), e.get(eff)    # no control estimate: SREC reports only the effect; no effect: no SE for it
+        hr = e.get("log_hr") if with_hr else None
         w = b.get("weight") or {}
         cmp = comparison_summary(r); pos = positions.get(r["config_id"], {})
         elir = (f"{cmp['prior_ess_elir']:.1f}  (+{cmp['borrowed_ess']:.1f})" if cmp.get("prior_ess_elir") is not None and cmp.get("borrowed_ess") is not None else "—")
@@ -352,8 +392,9 @@ def results_display(results: list[dict], endpoint: str | None = None) -> pd.Data
         prov = r.get("provenance", {}) or {}
         site = (prov.get("executed_on") or "local") + (f" · job {prov.get('slurm_job_id')}" if prov.get("slurm_job_id") else "")
         rows.append({"configuration": r["config_id"], "method": r["method_id"],
-                     cn: fmt_estimate(pc, cont), en: fmt_estimate(rd, cont, signed=True),
-                     "interval": f"{int(rd['interval']['level'] * 100)}% {rd['interval']['type'].replace('_', ' ')}" + ("" if "mean" in rd else " (frequentist)"),
+                     cn: fmt_estimate(pc, cont) if pc else "—", en: fmt_estimate(rd, cont, signed=True) if rd else "—",
+                     "interval": (f"{int(rd['interval']['level'] * 100)}% {rd['interval']['type'].replace('_', ' ')}" + ("" if "mean" in rd else " (frequentist)")) if rd else "—",
+                     **({"log HR": (fmt_estimate(hr, True, signed=True) + (f"  {log_hr_label(r)}" if log_hr_label(r) else "")) if hr else "—"} if with_hr else {}),
                      "weight": (f"{w['value']:.3f}  {w['definition'].replace('_', ' ')}" if w and w.get("value") is not None and w.get("definition") not in (None, "none") else "—"),
                      "prior ESS": ess or "—", "P(rule)": prob or "—", en_ess: elir,
                      **({"borrowed events": f"{cmp['borrowed_events']:.1f}" if cmp.get("borrowed_events") is not None else "—"} if surv else {}),
@@ -435,8 +476,9 @@ def sens_fig(rows: list[tuple[float, dict]], param: str, base_value: float | Non
     fig = make_subplots(rows=1, cols=2, subplot_titles=(QUANTITY_LABELS[eff], QUANTITY_LABELS[ctrl]), horizontal_spacing=0.1)
     for col, q in ((1, eff), (2, ctrl)):
         nf = ".4f" if q in ("p_control", "risk_difference") else ".4g"
-        xs = [x for x, _ in rows]; m = [point(r["estimates"][q]) for _, r in rows]
-        lo = [r["estimates"][q]["interval"]["lower"] for _, r in rows]; hi = [r["estimates"][q]["interval"]["upper"] for _, r in rows]
+        have = [(x, r) for x, r in rows if q in r["estimates"]]   # a method without a control estimate leaves that panel empty
+        xs = [x for x, _ in have]; m = [point(r["estimates"][q]) for _, r in have]
+        lo = [r["estimates"][q]["interval"]["lower"] for _, r in have]; hi = [r["estimates"][q]["interval"]["upper"] for _, r in have]
         fig.add_trace(go.Scatter(x=xs, y=hi, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"), row=1, col=col)
         fig.add_trace(go.Scatter(x=xs, y=lo, mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(31,95,168,0.12)", showlegend=False, hoverinfo="skip"), row=1, col=col)
         fig.add_trace(go.Scatter(x=xs, y=m, mode="lines+markers", line=dict(color="#1F5FA8", width=2), marker=dict(size=8, color="#1F5FA8"), name=q.replace("_", " "),
@@ -462,10 +504,10 @@ def ps_hist_fig(diag: dict) -> go.Figure:
     for name, key, col in groups:
         if key in h:
             fig.add_trace(go.Bar(x=centers, y=h[key], width=width, name=name, marker_color=col, opacity=0.55, hovertemplate=f"{name}<br>PS %{{x:.2f}}: %{{y}}<extra></extra>"))
-    for st in diag.get("strata") or []:
-        fig.add_vline(x=st["ps_lower"], line=dict(color="#9CA3AF", dash="dot", width=1))
-    if diag.get("strata"):
-        fig.add_vline(x=diag["strata"][-1]["ps_upper"], line=dict(color="#9CA3AF", dash="dot", width=1))
+    edges = [st.get("ps_lower") for st in diag.get("strata") or []] + [(diag.get("strata") or [{}])[-1].get("ps_upper")]
+    for x in edges:        # stratum boundaries, when the engine reports them
+        if isinstance(x, (int, float)):
+            fig.add_vline(x=x, line=dict(color="#9CA3AF", dash="dot", width=1))
     for x in h.get("trim") or []:   # PS-SAM: the trimming range of the external controls
         fig.add_vline(x=x, line=dict(color="#B42318", dash="dash", width=1))
     fig.update_layout(barmode="overlay", bargap=0.02)
@@ -481,13 +523,15 @@ def smd_fig(diag: dict) -> go.Figure:
     fig = go.Figure()
     # PSCL rows carry within_strata, PS-SAM rows after_weighting; a missing SMD (constant covariate) is left out
     for key, name, col, sym in (("before", "before trimming", "#9CA3AF", "circle"), ("after_trimming", "after trimming", "#C7612B", "diamond"),
-                                ("within_strata", "within strata (pooled)", "#2F855A", "square"), ("after_weighting", "after PS weighting", "#2F855A", "triangle-up")):
+                                ("within_strata", "within strata (pooled)", "#2F855A", "square"),
+                                ("after_weighting", (diag.get("smd") or {}).get("after_label", "after PS weighting"), "#2F855A", "triangle-up")):
         if not any(key in r for r in rows):
             continue
         fig.add_trace(go.Scatter(x=[abs(r[key]) if r.get(key) is not None else None for r in rows], y=[r["covariate"] for r in rows], mode="markers", name=name, marker=dict(size=11, color=col, symbol=sym),
                                  hovertemplate=f"{name}<br>%{{y}}: |SMD| %{{x:.3f}}<extra></extra>"))
     fig.add_vline(x=thr, line=dict(color="#B42318", dash="dash", width=1), annotation_text=f"threshold {thr}", annotation_position="top", annotation_font=dict(size=10, color="#B42318"))
-    fig.update_xaxes(title="absolute standardised mean difference, external vs current control", rangemode="tozero"); fig.update_yaxes(autorange="reversed")
+    ref = (diag.get("smd") or {}).get("reference", "current control")   # PS commensurate and ADJ_REG: all current participants
+    fig.update_xaxes(title=f"absolute standardised mean difference, external vs {ref}", rangemode="tozero"); fig.update_yaxes(autorange="reversed")
     return _style(fig, 60 * max(len(rows), 2) + 120)
 
 
@@ -558,9 +602,40 @@ def km_fig(ds: dict, records: pd.DataFrame | None) -> go.Figure:
     return _style(fig, 380)
 
 
+# survival methods whose treatment arm is part of their proportional-hazards model (treatment hazard = control hazard x
+# exp(log_hr)), so its curve depends on the method; the others share the conjugate treatment arm. PP_FIXED and NPP
+# are PH models only with their hdbayes engine (2.0); their reference engines (analytic, quadrature) share the
+# conjugate treatment arm.
+PH_TREATMENT_METHODS = {"SURV_EXNEX", "COMMENSURATE_SURV"}
+# survival methods with their own treatment model that is not the shared piecewise one: SAM 1.4's one constant hazard
+OWN_TREATMENT_MODELS = {"SAM": "exponential"}
+PH_TREATMENT_ENGINES = {"PP_FIXED": {"hdbayes"}, "NPP": {"hdbayes"}, "NO_BORROW": {"hdbayes"}, "FULL_POOL": {"hdbayes"}}
+
+
+def ph_treatment(r: dict) -> bool:
+    """Whether this result's treatment curve comes from its own PH model, decided by the result itself: SURV_EXNEX 1.x
+    results (before 2.0) had the shared conjugate treatment arm, 2.0 records its model in conflict_diagnostics;
+    PP_FIXED, NPP and the anchors NO_BORROW and FULL_POOL by the engine that ran (hdbayes; their engine analytic shares
+    the conjugate treatment arm)."""
+    if r["method_id"] == "SURV_EXNEX":
+        model = ((r.get("borrowing") or {}).get("conflict_diagnostics") or {}).get("model") or ""
+        return model.startswith("proportional hazards")
+    if r["method_id"] in PH_TREATMENT_ENGINES:
+        return ((r.get("engine") or {}).get("name") or "") in PH_TREATMENT_ENGINES[r["method_id"]]
+    return r["method_id"] in PH_TREATMENT_METHODS
+
+
+def own_treatment(r: dict) -> str | None:
+    """The label of this result's own treatment model, None when it shares the conjugate piecewise treatment arm."""
+    if ph_treatment(r):
+        return "proportional hazards"
+    return OWN_TREATMENT_MODELS.get(r["method_id"])
+
+
 def survival_curves_fig(results: list[dict]) -> go.Figure:
-    """Posterior median S(t) of the control arm for every configuration (95% band for the anchors), the treatment arm once
-    (it does not depend on the borrowing method), and t*."""
+    """Posterior median S(t) of the control arm for every configuration (95% band for the anchors), the shared treatment
+    arm once (it does not depend on the borrowing method), each own-model method's treatment curve (proportional hazards,
+    SAM's exponential), and t*."""
     ok = [r for r in results if r["status"] == "ok" and (r.get("survival") or {}).get("curves")]
     fig = go.Figure()
     for r in ok:
@@ -572,8 +647,17 @@ def survival_curves_fig(results: list[dict]) -> go.Figure:
         fig.add_trace(go.Scatter(x=cv["time"], y=cv["control"]["median"], mode="lines", line=dict(color=col, width=2), name=f"control · {r['config_id']}",
                                  hovertemplate=f"control · {r['config_id']}<br>t %{{x:.3g}}<br>S %{{y:.3f}}<extra></extra>"))
     if ok:
-        cv = ok[0]["survival"]["curves"]
-        fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines", line=dict(color="#1F5FA8", width=2, dash="dash"), name="treatment (all methods)"))
+        shared = [r for r in ok if not own_treatment(r)]
+        if shared:
+            cv = shared[0]["survival"]["curves"]
+            fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines", line=dict(color="#1F5FA8", width=2, dash="dash"),
+                                     name="treatment (shared)" if len(shared) < len(ok) else "treatment (all methods)"))
+        for r in ok:
+            if own_treatment(r):
+                cv = r["survival"]["curves"]
+                fig.add_trace(go.Scatter(x=cv["time"], y=cv["treatment"]["median"], mode="lines",
+                                         line=dict(color=_METHOD_COLORS.get(r["method_id"], "#1F5FA8"), width=2, dash="dash"),
+                                         name=f"treatment · {r['config_id']} ({own_treatment(r)})"))
         ts = ok[0]["survival"]["t_star"]
         fig.add_vline(x=ts, line=dict(color="#B42318", dash="dash", width=1), annotation_text=f"t* = {ts:.4g}", annotation_position="top",
                       annotation_font=dict(size=10, color="#B42318"))

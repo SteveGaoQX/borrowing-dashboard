@@ -1,4 +1,5 @@
-# A2 Gamma-PWE NPP: references use adaptive integration, not npp_a0_nodes.
+# A2 Gamma-PWE NPP (engine "quadrature", the previous survival engine, kept as a reference since NPP 2.0; the default
+# hdbayes engine: test-survival-power-prior-hdbayes.R): references use adaptive integration, not npp_a0_nodes.
 surv_npp_reference <- function(ds, est, a = 1, b = 1) {
   hs <- hist_surv(ds); cc <- arm_surv(ds$current$control)
   sh <- est$control_vague_prior$shape; rt <- est$control_vague_prior$rate
@@ -34,7 +35,7 @@ test_that("survival NPP matches adaptive integration for one and several interva
   conflict <- surv_dataset(breaks = c(0, 12), ctl = list(r = 3, E = 100), trt = list(r = 2, E = 100),
                            hist = list(list(r = 10000, E = 10000)))
   for (ds in list(one, multi, empty, conflict)) {
-    r <- run_configuration(surv_env("NPP", estimand = est, n_draws = 60000), ds)
+    r <- run_configuration(surv_env("NPP", list(engine = "quadrature"), estimand = est, n_draws = 60000), ds)
     expect_equal(r$status, "ok", info = r$error)
     ref <- surv_npp_reference(ds, est)
     expect_equal(r$borrowing$weight$value, ref$a0, tolerance = 1e-6)

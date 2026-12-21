@@ -30,7 +30,7 @@ need_gamma_prior <- function(p, label) {
 }
 
 # t*: the plan's estimand.t_star, or by default the smaller of the two current arms' maximum follow-up, capped at the last
-# time break (Steve and Prof. Xu, 2026-10-27).
+# time break.
 survival_t_star <- function(dataset, estimand) {
   last <- tail(surv_breaks(dataset), 1)
   ts <- estimand$t_star
@@ -48,9 +48,18 @@ survival_t_star <- function(dataset, estimand) {
 # Time each interval contributes up to t: d_k(t) = max(0, min(t, b_k) - b_{k-1}).
 interval_overlap <- function(t, b) pmax(0, pmin(t, b[-1]) - b[-length(b)])
 
-# Survival S(t) and RMST(t) = int_0^t S(u) du for every row of a draws x K hazard matrix L.
-surv_at <- function(L, t, b) as.numeric(exp(-L %*% interval_overlap(t, b)))
-rmst_at <- function(L, t, b) {
+# Survival S(t) and RMST(t) = int_0^t S(u) du for every row of a draws x K hazard matrix L. With M (draws x N, a
+# covariate model's hazard multipliers exp(x_i' gamma) of N participants, draw by draw), the average over the N
+# participants of S_i(t) and RMST_i(t), patient i's hazards being L x M[, i] (worked through in blocks of columns).
+surv_at <- function(L, t, b, M = NULL) {
+  H <- as.numeric(L %*% interval_overlap(t, b))
+  if (is.null(M)) return(exp(-H))
+  acc <- numeric(length(H))
+  for (j in split(seq_len(ncol(M)), ceiling(seq_len(ncol(M)) / 200))) acc <- acc + rowSums(exp(-H * M[, j, drop = FALSE]))
+  acc / ncol(M)
+}
+rmst_at <- function(L, t, b, M = NULL) {
+  if (!is.null(M)) return(Reduce(`+`, lapply(seq_len(ncol(M)), function(i) rmst_at(L * M[, i], t, b))) / ncol(M))
   d <- interval_overlap(t, b); K <- length(d)
   x <- sweep(L, 2, d, `*`)
   H <- x; if (K > 1) for (k in 2:K) H[, k] <- H[, k - 1] + x[, k]
@@ -132,7 +141,12 @@ SURVIVAL_QUANTITY_NOTE <- c(rmst_control = "RMST of the control arm up to t*", r
 # decision probabilities and posterior curves of S(t) on a grid. `log_hr` is NULL, a list(draws, mean, sd, quantile, basis)
 # or a function returning one, called after the treatment draws so that asking for log_hr leaves the RMST draws unchanged.
 # `chains` (MCMC control draws stacked chain by chain) makes the Monte Carlo SE use the effective sample size.
-assemble_survival <- function(Lc, dataset, estimand, execution, rules, log_hr = NULL, basis = "monte_carlo", chains = NULL, treatment_hazards = NULL) {
+# `population` (draws x N hazard multipliers of a covariate model, see surv_at) averages every survival and RMST over
+# those N participants (Lc and treatment_hazards are then the hazards at covariates 0).
+# rmst: optional list(control =, treatment =) of RMST-at-t* draws (one per row of Lc) computed by the engine from its own
+# model (PS commensurate Weibull, closed form); when given, they replace the piecewise-constant integral of Lc / Lt.
+assemble_survival <- function(Lc, dataset, estimand, execution, rules, log_hr = NULL, basis = "monte_carlo", chains = NULL, treatment_hazards = NULL,
+                              population = NULL, rmst = NULL) {
   level <- execution$credible_level %||% 0.95
   b <- surv_breaks(dataset)
   ts <- survival_t_star(dataset, estimand)
@@ -148,8 +162,13 @@ assemble_survival <- function(Lc, dataset, estimand, execution, rules, log_hr = 
       stop("treatment hazards must be a finite nonnegative matrix matching control draws", call. = FALSE)
   }
   if (is.function(log_hr)) log_hr <- log_hr()
-  draws <- list(rmst_control = rmst_at(Lc, ts$value, b), rmst_treatment = rmst_at(Lt, ts$value, b),
-                survival_control = surv_at(Lc, ts$value, b), survival_treatment = surv_at(Lt, ts$value, b))
+  M <- population
+  if (!is.null(M) && (!is.matrix(M) || nrow(M) != nd || !ncol(M) || any(!is.finite(M)) || any(M <= 0)))
+    stop("population must be a finite positive matrix with one row per draw", call. = FALSE)
+  if (!is.null(rmst) && (length(rmst$control) != nd || length(rmst$treatment) != nd || any(!is.finite(c(rmst$control, rmst$treatment)))))
+    stop("rmst draws must be finite, one per control-hazard draw", call. = FALSE)
+  draws <- list(rmst_control = rmst$control %||% rmst_at(Lc, ts$value, b, M), rmst_treatment = rmst$treatment %||% rmst_at(Lt, ts$value, b, M),
+                survival_control = surv_at(Lc, ts$value, b, M), survival_treatment = surv_at(Lt, ts$value, b, M))
   draws$rmst_difference <- draws$rmst_treatment - draws$rmst_control
   est <- lapply(draws[c("rmst_control", "rmst_treatment", "rmst_difference", "survival_control", "survival_treatment")],
                 draw_summary, level = level, basis = basis)
@@ -165,13 +184,13 @@ assemble_survival <- function(Lc, dataset, estimand, execution, rules, log_hr = 
   if (length(missing)) stop(sprintf("decision rule quantity not available: %s", paste(missing, collapse = ", ")), call. = FALSE)
   grid <- sort(unique(c(seq(0, tail(b, 1), length.out = 41), b, ts$value)))
   band <- function(L) {
-    S <- vapply(grid, function(t) surv_at(L, t, b), numeric(nd))
+    S <- vapply(grid, function(t) surv_at(L, t, b, M), numeric(nd))
     list(median = unname(apply(S, 2, stats::median)), lower = unname(apply(S, 2, stats::quantile, (1 - level) / 2)),
          upper = unname(apply(S, 2, stats::quantile, 1 - (1 - level) / 2)))
   }
   list(estimates = est,
-       # from the draws (basis monte_carlo or mcmc, with the Monte Carlo SE). Treatment hazards drawn here are independent
-       # draws even when the control's are MCMC (SURV_EXNEX); log_hr draws from its quadrature are independent (inverse
+       # from the draws (basis monte_carlo or mcmc, with the Monte Carlo SE). Treatment hazards drawn here (when no
+       # treatment_hazards are passed) are independent draws even when the control's are MCMC; log_hr draws from its quadrature are independent (inverse
        # CDF), MCMC draws of it are labelled as its estimate is
        decision_probabilities = decision_probs(rules, draws, chains = chains,
                                                basis = c(list(default = basis, log_hr = if (is.null(log_hr$quantile)) log_hr$basis %||% "mcmc" else "monte_carlo"),

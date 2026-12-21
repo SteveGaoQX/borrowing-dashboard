@@ -23,8 +23,8 @@ def _cfg(cid, method, params, role="comparator"):
 @pytest.fixture(scope="module")
 def run3(dataset, tmp_path_factory):
     from conftest import base_plan
-    plan = base_plan(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing"), _cfg("pool", "FULL_POOL", {}, "anchor_full_pooling"),
-                               _cfg("pp_0.5", "PP_FIXED", {"a0": 0.5}, "primary")])
+    plan = base_plan(dataset, [_cfg("nb", "NO_BORROW", {"engine": "analytic"}, "anchor_no_borrowing"), _cfg("pool", "FULL_POOL", {"engine": "analytic"}, "anchor_full_pooling"),
+                               _cfg("pp_0.5", "PP_FIXED", {"a0": 0.5, "engine": "analytic"}, "primary")])   # exact numbers below
     rec = run_plan(plan, dataset, MethodRegister(), out_root=tmp_path_factory.mktemp("explain"))
     return plan, rec
 
@@ -165,7 +165,7 @@ def test_calculate_refuses_what_cannot_be_computed_or_compared(run3, dataset):
 
 
 def test_submission_gate_rejects_then_keeps_the_last_attempt_flagged(dataset, plan_factory, tmp_path):
-    plan = plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing")])
+    plan = plan_factory(dataset, [_cfg("nb", "NO_BORROW", {"engine": "analytic"}, "anchor_no_borrowing")])
     rec = run_plan(plan, dataset, MethodRegister(), out_root=tmp_path)
     tb = ExplanationToolbox(plan, rec.results, dataset, MethodRegister(), max_attempts=2)
     tb.dispatch("get_results", {})
@@ -204,7 +204,7 @@ class _ScriptedExplainer:
 
 def test_session_explain_end_to_end_with_scripted_backend(dataset, plan_factory, tmp_path):
     s = WorkflowSession(dataset, _ScriptedExplainer(), out_root=tmp_path)
-    s.load_plan(plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing"), _cfg("pool", "FULL_POOL", {}, "anchor_full_pooling")]))
+    s.load_plan(plan_factory(dataset, [_cfg("nb", "NO_BORROW", {"engine": "analytic"}, "anchor_no_borrowing"), _cfg("pool", "FULL_POOL", {"engine": "analytic"}, "anchor_full_pooling")]))
     s.confirm_and_run("test analyst")
     with pytest.raises(RuntimeError):
         WorkflowSession(dataset, _ScriptedExplainer()).explain()

@@ -1,0 +1,1 @@
+Data: set.seed(20261128). Fit for (nprior, seed s): set.seed(s), s = 1..10.

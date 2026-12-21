@@ -129,7 +129,7 @@ def test_ladders_zero_limits_and_register():
             assert m in ts.ZERO_LIMIT_ALIASES
         else:
             assert by[m][-1]["config_id"] == lim                                  # the ladder ends in its zero-borrowing limit
-    assert by["PP_FIXED"][-1]["params"] == {"a0": 0} and by["RMAP"][-1]["params"]["robust_weight"] == 1
+    assert by["PP_FIXED"][-1]["params"] == {"a0": 0, "engine": "analytic"} and by["RMAP"][-1]["params"]["robust_weight"] == 1
     assert by["TEST_THEN_POOL"][-1]["params"]["alpha_test"] == 1 and by["DISCOUNT_PRIOR"][-1]["params"]["alpha_max"] == 0
     assert by["COMMENSURATE"][-1]["params"]["drop_external"] is True and by["COMMENSURATE"][-1]["params"]["tau_fixed"] == 1
     nb = [c for c in cs if c["method_id"] == "NO_BORROW"]
@@ -218,7 +218,7 @@ def test_selection_budget_slack_zero_limits_and_references():
 def test_collector_track_s_rows_and_ledger():
     collect = _script("collect_oc")
     h = ts.draw_history("homog3", 1)
-    cfgs = [ts.calibration_configurations()[0], {"config_id": "nb_p0.95", "method_id": "NO_BORROW", "params": {}, "rule": {"probability": 0.95}}]
+    cfgs = [ts.calibration_configurations()[0], {"config_id": "nb_p0.95", "method_id": "NO_BORROW", "params": {"engine": "analytic"}, "rule": {"probability": 0.95}}]
     spec = ts.scenario_spec("homog3", h, "conditional", 20, -0.25, 0.0, "certify", "acceptance", 100, cfgs, ["nb_p0.95"])
     d = {"scenario": {k: v for k, v in spec.items() if k != "configurations"}, "endpoint": "binary", "history_mode": "fixed",
          "truth": {"true_effect": 0.0, "rule": {"probability": 0.975}}, "reference_config": "no_borrow",
@@ -358,7 +358,7 @@ def test_joint_configurations_ids_parameters_and_register():
     sizes = {m: len(v) for m, v in by.items()}
     assert sizes == {"NO_BORROW": 23, "FULL_POOL": 1, "PP_FIXED": 10, "NPP": 20, "RMAP": 29, "SAM": 30, "DISCOUNT_PRIOR": 73,
                      "COMMENSURATE": 19, "TEST_THEN_POOL": 17}
-    assert by["FULL_POOL"][0] == {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {}}
+    assert by["FULL_POOL"][0] == {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {"engine": "analytic"}}
     # power prior: a0 x 300 historical patients = the borrowed patients in the id
     pp = {ts.joint_parameters(c["config_id"])[1]["borrowed_patients"]: c["params"]["a0"] for c in by["PP_FIXED"]}
     assert sorted(pp) == [0, 1, 2, 3, 5, 8, 12, 20, 30, 50] and all(a0 * 300 == pytest.approx(m) for m, a0 in pp.items())
@@ -368,7 +368,7 @@ def test_joint_configurations_ids_parameters_and_register():
         assert a / (a + b) == pytest.approx(p["a0_mean"]) and a + b == pytest.approx(p["a0_concentration"])
     assert {(ts.joint_parameters(c["config_id"])[1]["tau_scale"], c["params"]["tau_prior"]["scale"]) for c in by["RMAP"]} == \
         {(s, s) for s in (0.125, 0.25, 0.5, 1.0)}
-    assert next(c for c in by["RMAP"] if c["config_id"] == "rmap_w1")["params"] == {"robust_weight": 1, "tau_prior": ts.RMAP_TAU}
+    assert next(c for c in by["RMAP"] if c["config_id"] == "rmap_w1")["params"] == {"robust_weight": 1, "tau_prior": ts.RMAP_TAU, "n_components": 3}
     # SAM: delta in SD_REF units, every prior odds explicit (odds 1 = the likelihood-ratio weight)
     s = next(c for c in by["SAM"] if c["config_id"] == "sam_d0.35sd_q1")["params"]
     assert s == {"delta": round(0.35 * ts.SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": 1.0}
@@ -414,7 +414,7 @@ def test_joint_screening_bundle_grid_script_and_cost(banks, tmp_path, monkeypatc
     assert [c["config_id"] for c in cal_prefit[0]["configurations"]] == ["rmap_w0.05"]   # the calibration prefit as before
     # PP a0 follows the design's total size; a subset keeps no_borrow
     sub, _, sub_prefit = ts.joint_screening_bundle({"single1": banks["single1"]}, 1, "repeated", (20,), 10, ["no_borrow", "pp_m30"])
-    assert [c["params"] for c in sub[0]["configurations"]] == [{}, {"a0": 0.1}] and sub_prefit == []
+    assert [c["params"] for c in sub[0]["configurations"]] == [{"engine": "analytic"}, {"a0": 0.1, "engine": "analytic"}] and sub_prefit == []
     with pytest.raises(SystemExit, match="keep no_borrow"):
         ts.joint_screening_bundle({"single1": banks["single1"]}, 1, "repeated", (20,), 10, ["pp_m30"])
     # the grid script: same bundle, a register check, a cost estimate from the pilot's ledger
@@ -450,10 +450,10 @@ def test_addon_bundle_pairs_with_the_pilot_and_records_its_engines(banks, tmp_pa
     ids = ts.joint_addon_config_ids()
     assert ids[0] == "no_borrow" and len(ids) == 1 + 5 * 2 + 3 + 3 and not set(ids[1:]) & set(ts.joint_config_ids())
     cfg = {c["config_id"]: c for c in ts.joint_addon_configurations("homog3")}
-    assert cfg["pp_a0_0.3"] == {"config_id": "pp_a0_0.3", "method_id": "PP_FIXED", "params": {"a0": 0.3}}   # a0 itself, not patients
+    assert cfg["pp_a0_0.3"] == {"config_id": "pp_a0_0.3", "method_id": "PP_FIXED", "params": {"a0": 0.3, "engine": "analytic"}}   # a0 itself, not patients
     assert cfg["sam_d0.2sd_q0.75"]["params"] == {"delta": round(0.2 * ts.SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": 0.75}
-    assert cfg["rmap_t0.01_w0.5"]["params"] == {"robust_weight": 0.5, "tau_prior": {"dist": "HalfNormal", "scale": 0.01}}
-    assert ts.CONFIG_LABELS["rmap_t0.01_w0.5"] == "wow_mix50" and ts.resolve_joint_config("pp_a0_0.5", "single1")["params"] == {"a0": 0.5}
+    assert cfg["rmap_t0.01_w0.5"]["params"] == {"robust_weight": 0.5, "tau_prior": {"dist": "HalfNormal", "scale": 0.01}, "n_components": 3}
+    assert ts.CONFIG_LABELS["rmap_t0.01_w0.5"] == "wow_mix50" and ts.resolve_joint_config("pp_a0_0.5", "single1")["params"] == {"a0": 0.5, "engine": "analytic"}
     common = {d: banks[d] for d in ts.JOINT_DESIGNS}
     pilot, _, _ = ts.joint_pp_screening_bundle(common, 2, "conditional", None, 500, methods=ts.joint_methods("pilot"))
     add, refused, prefit = ts.joint_pp_screening_bundle(common, 2, "conditional", None, 500, config_set="addon")
@@ -557,11 +557,32 @@ def test_rare_event_family(banks, tmp_path, monkeypatch):
 
 def test_calibration_bundle_is_byte_identical_to_main(tmp_path, monkeypatch):
     """The one-parameter ladders' screening bundle, written by main b4b223e (--calibration --k 2 --reps 10): its files'
-    SHA-256 digests. Every change on the joint grids must leave this path byte for byte as it was."""
+    SHA-256 digests. Every change on the joint grids must leave this path byte for byte as it was. The one exception is
+    COMMENSURATE's engine, written out as rstan in every configuration (the register default is psborrow2), PP_FIXED's
+    engine, written out as analytic (the register default is hdbayes since PP_FIXED 2.0), NPP's engine, written out as
+    quadrature (the binary default is hdbayes since NPP 3.0), the anchors' engine, written out as analytic (the default
+    is hdbayes since NO_BORROW / FULL_POOL 2.0), and RMAP's n_components, written
+    out as 3 (the default before RMAP 1.4): with those keys taken out again, specs.jsonl is main's byte for byte."""
     import hashlib
     grid = _script("make_oc_grid")
     monkeypatch.setattr(sys, "argv", ["make_oc_grid.py", "--calibration", "--k", "2", "--reps", "10", "--out", str(tmp_path)])
     grid.main()
+    specs = [json.loads(line) for line in (tmp_path / "specs.jsonl").read_text().splitlines()]
+    com = [c for s in specs for c in s["configurations"] if c["method_id"] == "COMMENSURATE"]
+    assert com and all(c["params"].pop("engine") == "rstan" for c in com)
+    pp = [c for s in specs for c in s["configurations"] if c["method_id"] == "PP_FIXED"]
+    assert pp and all(c["params"].pop("engine") == "analytic" for c in pp)
+    npp = [c for s in specs for c in s["configurations"] if c["method_id"] == "NPP"]
+    assert npp and all(c["params"].pop("engine") == "quadrature" for c in npp)
+    anchors = [c for s in specs for c in s["configurations"] if c["method_id"] in ("NO_BORROW", "FULL_POOL")]
+    assert anchors and all(c["params"].pop("engine") == "analytic" for c in anchors)
+    rmap = [c for s in specs for c in s["configurations"] if c["method_id"] == "RMAP"]
+    assert rmap and all(c["params"].pop("n_components") == 3 for c in rmap)
+    prefit = [json.loads(line) for line in (tmp_path / "prefit_specs.jsonl").read_text().splitlines()]
+    pre = [c for s in prefit for c in s["configurations"]]                 # the MAP prefits carry the same settings,
+    assert pre and all(c["params"].pop("n_components") == 3 for c in pre)  # so their cache keys match the fits'
+    (tmp_path / "prefit_specs.jsonl").write_text("".join(json.dumps(s, separators=(",", ":")) + "\n" for s in prefit))
+    (tmp_path / "specs.jsonl").write_text("".join(json.dumps(s, separators=(",", ":")) + "\n" for s in specs))
     main_sha = {"specs.jsonl": "9302c897846c637cb6747c32b8e772a335df3c49f9ee3add3eacddada93ac11f",
                 "prefit_specs.jsonl": "51d3c1d1efcabb6f0beb1963d2ef9b36a1bb8a01968cd5a080d2d5b35f4dd995",
                 "index.txt": "66247c05e69e6324127b6d38d80901de16fb617a6acddd0fce842e41ee3aa3c0",

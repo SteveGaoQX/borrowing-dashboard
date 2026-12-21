@@ -1,6 +1,6 @@
 {
   "name": "psioda_BMA_basket",
-  "scope": "kept",
+  "scope": "parked",
   "rows": "A15",
   "role": "Psioda BMA for basket trials (model averaging over borrowing)",
   "upstream": "https://github.com/psioda/BIOSTS-BMA-BASKET",

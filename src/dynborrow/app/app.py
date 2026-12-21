@@ -26,7 +26,7 @@ from ..schemas import SchemaError, check_dataset, participant_level_path
 from ..screening import prior_ess_note
 from ..survival import read_records
 from .theme import CSS, FONTS, METHOD_COLORS, callout, empty, kpi, make_theme, page_head, pill, role_pill, status_pill, stepper, table, timeline
-from .views import (QUANTITY_LABELS, comparison_display, dataset_tables, fmt_estimate, forest_fig, km_fig, means_fig, oc_metric_fig,
+from .views import (QUANTITY_LABELS, comparison_display, log_hr_note, dataset_tables, fmt_estimate, forest_fig, km_fig, means_fig, oc_metric_fig,
                     plan_tables, ps_hist_fig, quantity_keys, rates_fig, reproduce_r_script, results_display, results_table, screening_tables,
                     sens_fig, smd_fig, survival_curves_fig, weights_fig, plotly_html)
 
@@ -44,10 +44,11 @@ DEFAULT_REQUESTS = {
     "survival": "Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5 and the survival EXNEX method for the RMST difference at the default t*, with the control RMST and survival at t* and the log hazard ratio. 95% credible intervals.",
 }
 # Parameters that the Results page can vary on a slider: method -> {param: (min, max, step, label)}
-SENS_PARAMS = {"PP_FIXED": {"a0": (0.0, 1.0, 0.05, "discount a0")}, "RMAP": {"robust_weight": (0.0, 1.0, 0.05, "robust (vague) weight")},
+SENS_PARAMS = {"PP_FIXED": {"a0": (0.0, 1.0, 0.05, "discount a0")}, "RMAP": {"robust_weight": (0.0, 1.0, 0.05, "robust (vague) weight")}, "EB_RMAP": {"gamma": (0.5, 0.95, 0.05, "ppp cutoff gamma")},
                "SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")}, "TEST_THEN_POOL": {"alpha_test": (0.005, 0.3, 0.005, "test level alpha")},
+               "ELASTIC_PRIOR": {"q0": (0.5, 0.995, 0.005, "q0 (quantile of T under agreement)")},
                "DISCOUNT_PRIOR": {"alpha_max": (0.0, 1.0, 0.05, "alpha_max"), "weibull_scale": (0.05, 0.5, 0.005, "Weibull scale")},
-               "PSCL": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}, "PS_SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")},
+               "PSCL": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}, "PS_PP": {"total_borrow": (0, 300, 10, "total borrowing A (patients)")}, "PS_SAM": {"delta": (0.02, 0.4, 0.01, "clinical margin delta")},
                # one value for every interval; each value is a JAGS fit of about a minute (Steve 2026-11-10: slow is acceptable)
                "SURV_EXNEX": {"ex_probability": (0.0, 1.0, 0.05, "exchangeability probability (all intervals)")}}
 
@@ -70,13 +71,21 @@ def sens_params(method_id: str, ds: dict | None) -> dict:
     if method_id in ("SAM", "PS_SAM") and ds and ds["endpoint"]["type"] == "continuous":
         step = float(f"{float(ds['current']['control']['sd']) / 20:.2g}")
         return {"delta": (step, round(30 * step, 10), step, "clinical margin delta (outcome units)")}
+    if method_id == "SAM" and ds and ds["endpoint"]["type"] == "survival":
+        # delta on the hazard scale: 5% to 150% of the external hazard (SAM's exponential model)
+        from .studio_support import historical_hazard
+        lam = historical_hazard(ds)
+        if not lam:
+            return {}
+        step = float(f"{lam / 20:.2g}")
+        return {"delta": (step, round(30 * step, 10), step, "clinical margin delta (events per unit of time)")}
     return SENS_PARAMS.get(method_id, {})
 
 
 def effective_param(cfg: dict, param: str, results: list[dict], endpoint: str | None = None):
     """The value of `param` a configuration ran with: its own, else the register default, else the value the engine
-    recorded in conflict_diagnostics (a default it derives from the data, such as PS-SAM's continuous delta = 0.2 x the
-    current-control sd); None when none of these has it."""
+    recorded in conflict_diagnostics (a default it derives from the data; PS-SAM's continuous delta was one before
+    PS_SAM 1.2); None when none of these has it."""
     params = cfg.get("params") or {}
     if param in params:
         return _one_number(params[param])
@@ -475,7 +484,7 @@ def server(input, output, session):
 
     @render.ui
     def ds_compat():
-        rows = REGISTER.compatibility(req(dataset()))
+        rows = REGISTER.compatibility(req(dataset()), dataset_dir=dataset_dir())
         body = [[ui.span(r["method_id"], class_="mono"), status_pill(r["status"]), pill("compatible", "ok") if r["compatible"] else pill("not available", "muted"),
                  ui.span((lambda t: t if len(t) <= 110 else t[:107] + "…")("; ".join(r["reasons"])) or "—", class_="small muted", title="; ".join(r["reasons"]) or None)] for r in rows]
         return table(body, ["method", "status", "this dataset", "reasons"])
@@ -520,7 +529,7 @@ def server(input, output, session):
     @render.ui
     def method_grid():
         f = input.status_filter(); ds = dataset()
-        compat = {r["method_id"]: r for r in REGISTER.compatibility(ds)} if ds else {}
+        compat = {r["method_id"]: r for r in REGISTER.compatibility(ds, dataset_dir=dataset_dir())} if ds else {}
         cards = []
         for r in REGISTER.table():
             if f == "ready" and r["status"] != "ready" or f == "pending" and r["status"] == "ready":
@@ -581,7 +590,7 @@ def server(input, output, session):
         the dataset, so it follows every way a dataset arrives (example picker, upload)."""
         ds = dataset()
         try:
-            runnable = [r["method_id"] for r in REGISTER.compatibility(ds) if r["compatible"] and r["method_id"] not in ("NO_BORROW", "FULL_POOL")] if ds else []
+            runnable = [r["method_id"] for r in REGISTER.compatibility(ds, dataset_dir=dataset_dir()) if r["compatible"] and r["method_id"] not in ("NO_BORROW", "FULL_POOL")] if ds else []
         except Exception:
             runnable = []
         ui.update_selectize("cmp_exclude", choices=runnable, selected=[])
@@ -939,10 +948,10 @@ def server(input, output, session):
         ok = [r for r in res if r.get("status") == "ok" and r.get("survival")]
         if not ok:
             return None
-        sv = ok[0]["survival"]; lh = sv.get("log_hr") or {}
-        note = (f"t* = {sv['t_star']:.4g} {sv.get('time_unit', '')} ({sv['t_star_source']}). "
-                + (f"log HR: {lh.get('label')} — {lh.get('definition')}" if lh.get("computed") else "log HR not requested in this plan."))
-        return _card("Posterior survival curves (control by method; treatment arm shared)", ui.p(note, class_="meta"), ui.output_ui("surv_plot"))
+        sv = ok[0]["survival"]
+        # each result's own log HR label (marginal, or conditional on the covariates it fitted); mixed ones are said to differ
+        note = f"t* = {sv['t_star']:.4g} {sv.get('time_unit', '')} ({sv['t_star_source']}). " + (log_hr_note(ok) or "log HR not requested in this plan.")
+        return _card("Posterior survival curves (control by method; treatment arm shared, except the proportional-hazards methods' own)", ui.p(note, class_="meta"), ui.output_ui("surv_plot"))
 
     @render.ui
     def surv_plot():
@@ -1072,7 +1081,7 @@ def server(input, output, session):
                  (pill(f"{n_fail} failed", "bad") if n_fail else None), pill(f"run {res['record'].run_id}", "muted")]
         ctrl, eff = quantity_keys([r for _, r in rows], _endpoint()); cont = ctrl in ("mean_control", "rmst_control")
         cn, en = {"mean_control": ("control mean", "mean difference"), "rmst_control": ("control RMST", "RMST difference")}.get(ctrl, ("p_control", "risk difference"))
-        tbl_rows = [[f"{x:g}", fmt_estimate(r["estimates"][ctrl], cont), fmt_estimate(r["estimates"][eff], cont, signed=True),
+        tbl_rows = [[f"{x:g}", fmt_estimate(r["estimates"][ctrl], cont) if ctrl in r["estimates"] else "—", fmt_estimate(r["estimates"][eff], cont, signed=True),
                      "; ".join(f"{d['name']} {d['posterior_probability']:.3f}" for d in r.get("decision_probabilities", []) or []) or "—",
                      (f"{(r.get('borrowing') or {}).get('weight', {}).get('value'):.3f}" if (r.get('borrowing') or {}).get('weight', {}).get('value') is not None else "—")]
                     for x, r in sorted(rows, key=lambda t: t[0])]

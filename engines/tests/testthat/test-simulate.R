@@ -17,7 +17,7 @@ sim_cont_spec <- function(configs, reps = 25, history_mode = "fixed", current_sd
                        treatment_prior = list(dist = "normal", mean = 0, sd = 1000), control_vague_prior = list(dist = "normal", mean = 0, sd = 1000)),
        execution = list(n_draws = 4000, credible_level = 0.95), rule = list(threshold = 0, probability = 0.975))
 }
-cfg <- function(id, method, params = list()) list(config_id = id, method_id = method, params = params)
+cfg <- function(id, method, params = list()) list(config_id = id, method_id = method, params = closed_form_anchor(method, params))
 light_mcmc <- list(chains = 2, iter = 1200, warmup = 400)
 
 test_that("continuous replicates come from the sufficient statistics, current trial first, fixed history unchanged", {
@@ -76,7 +76,7 @@ test_that("a configuration's own decision threshold and extra paired references 
     if (!is.null(refs)) sp$paired_references <- refs
     sp
   }
-  nb <- cfg("nb", "NO_BORROW"); nb90 <- c(cfg("nb90", "NO_BORROW"), list(rule = list(probability = 0.9))); pp <- cfg("pp", "PP_FIXED", list(a0 = 0.3))
+  nb <- cfg("nb", "NO_BORROW"); nb90 <- c(cfg("nb90", "NO_BORROW"), list(rule = list(probability = 0.9))); pp <- cfg("pp", "PP_FIXED", list(a0 = 0.3, engine = "analytic"))
   f <- tempfile(fileext = ".csv")
   o <- simulate_oc(bin(list(nb, nb90, pp), refs = list("nb90", "nb")), reps_out = f, verbose = FALSE)
   reps <- utils::read.csv(f); p <- split(reps$prob, reps$config_id)
@@ -118,7 +118,7 @@ test_that("spec checks: endpoint, history mode, methods without a continuous eng
 })
 
 test_that("summaries: no borrowing gains nothing, a fixed power prior gains exactly sigma^2 a0 sum n_h / s_h^2, paired differences", {
-  sp <- sim_cont_spec(list(cfg("nb", "NO_BORROW"), cfg("pp", "PP_FIXED", list(a0 = 0.5)), cfg("fp", "FULL_POOL")), reps = 40)
+  sp <- sim_cont_spec(list(cfg("nb", "NO_BORROW"), cfg("pp", "PP_FIXED", list(a0 = 0.5, engine = "analytic")), cfg("fp", "FULL_POOL")), reps = 40)
   f <- tempfile(fileext = ".csv")
   out <- simulate_oc(sp, reps_out = f, verbose = FALSE)
   res <- setNames(out$results, vapply(out$results, `[[`, "", "config_id"))
@@ -144,7 +144,7 @@ test_that("summaries: no borrowing gains nothing, a fixed power prior gains exac
 })
 
 test_that("the paired reference is the NO_BORROW configuration wherever it sits; undefined metrics get their own denominators", {
-  o <- simulate_oc(sim_cont_spec(list(cfg("pp", "PP_FIXED", list(a0 = 0.5)), cfg("nb", "NO_BORROW")), reps = 12), verbose = FALSE)
+  o <- simulate_oc(sim_cont_spec(list(cfg("pp", "PP_FIXED", list(a0 = 0.5, engine = "analytic")), cfg("nb", "NO_BORROW")), reps = 12), verbose = FALSE)
   expect_equal(o$reference_config, "nb")
   expect_equal(o$results[[2]]$rejection_diff_vs_reference, 0)
   v <- matrix(NA_real_, 4, length(SIM_FIELDS), dimnames = list(NULL, SIM_FIELDS))
@@ -156,7 +156,7 @@ test_that("the paired reference is the NO_BORROW configuration wherever it sits;
 })
 
 test_that("each configuration sees the same data and random numbers whatever the configuration order", {
-  a <- cfg("sam", "SAM", list(delta = 5, informative_prior = "pooled_normal")); b <- cfg("pp", "PP_FIXED", list(a0 = 0.25))
+  a <- cfg("sam", "SAM", list(delta = 5, informative_prior = "pooled_normal")); b <- cfg("pp", "PP_FIXED", list(a0 = 0.25, engine = "analytic"))
   o1 <- simulate_oc(sim_cont_spec(list(a, b), reps = 15), verbose = FALSE)
   o2 <- simulate_oc(sim_cont_spec(list(b, a), reps = 15), verbose = FALSE)
   keep <- c("bias", "rmse", "coverage", "rejection_rate", "mean_interval_width", "mean_weight", "mean_precision_gain", "mean_prior_ess")
@@ -175,7 +175,8 @@ test_that("lower is better: the rule tests P(MD < 0) and the effect is signed ac
 })
 
 test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cache is frozen; redraw keeps no cache", {
-  rm1 <- cfg("rmap_w0.2", "RMAP", list(robust_weight = 0.2, mcmc = light_mcmc)); rm2 <- cfg("rmap_w0.5", "RMAP", list(robust_weight = 0.5, mcmc = light_mcmc))
+  bp <- list(mean = "historical_mean")
+  rm1 <- cfg("rmap_w0.2", "RMAP", list(robust_weight = 0.2, beta_prior = bp, mcmc = light_mcmc)); rm2 <- cfg("rmap_w0.5", "RMAP", list(robust_weight = 0.5, beta_prior = bp, mcmc = light_mcmc))
   sp <- sim_cont_spec(list(cfg("nb", "NO_BORROW"), rm1, rm2), reps = 6)
   out <- simulate_oc(sp, verbose = FALSE)
   expect_length(out$map_priors, 1)
@@ -201,7 +202,7 @@ test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cach
   expect_false(identical(sim_map_priors_file(f2), o_pre$map_priors))
   expect_true(all(vapply(o_pre$results, `[[`, 0, "failed") == 0))
   # a history the frozen cache does not hold: every RMAP replicate fails with a clear message, nothing is refitted
-  other <- sim_cont_spec(list(rm1), reps = 3, hist = list(list(study_id = "H1", n = 50, mean = 50, sd = 10)))
+  other <- sim_cont_spec(list(rm1), reps = 3, hist = list(list(study_id = "H1", n = 50, mean = 50, sd = 10), list(study_id = "H2", n = 60, mean = 51, sd = 10)))
   o_miss <- simulate_oc(other, map_cache = f, verbose = FALSE)
   expect_equal(o_miss$results[[1]]$failed, 3)
   expect_match(o_miss$results[[1]]$first_error, "not in the prefit MAP cache")
@@ -211,11 +212,41 @@ test_that("fixed history: one MAP fit shared by RMAP configurations; prefit cach
   expect_null(getOption("borrowengines.map_cache"))                               # the option is restored
 })
 
+test_that("one historical study: the direct prior is recorded among the MAP priors, and a cache without it refuses", {
+  one <- list(list(study_id = "H1", n = 100, mean = 50, sd = 10))
+  rm1 <- cfg("rmap_w0.2", "RMAP", list(robust_weight = 0.2, beta_prior = list(mean = "historical_mean"), mcmc = light_mcmc))
+  sp1 <- sim_cont_spec(list(rm1), reps = 3, hist = one)
+  out <- simulate_oc(sp1, verbose = FALSE)
+  expect_true(all(vapply(out$results, `[[`, 0, "failed") == 0))
+  expect_length(out$map_priors, 1)                                              # its identity enters the run's provenance
+  expect_equal(out$map_priors[[1]]$endpoint, "normal_single_study")
+  expect_equal(c(out$map_priors[[1]]$par1, out$map_priors[[1]]$par2), c(50, 1))  # N(mean_h, sd_h^2 / n_h)
+  expect_equal(out$map_priors[[1]]$components, "normal {weight, mean, sd}")
+  # a new prefit holds it (so the grid has a digest), with a report whose "refit" is the same prior
+  cache <- sim_prefit_map(list(sp1), seed = 101)
+  expect_length(ls(cache), 1)
+  rep <- sim_map_report(cache, check_seed = 202)
+  expect_equal(rep[[1]]$refit$map_mean, rep[[1]]$fit$map_mean)
+  f <- tempfile(fileext = ".rds"); saveRDS(cache, f)
+  o_pre <- simulate_oc(sp1, map_cache = f, verbose = FALSE)
+  expect_true(all(vapply(o_pre$results, `[[`, 0, "failed") == 0))
+  expect_identical(sim_map_priors_file(f), o_pre$map_priors)
+  # a frozen cache prefit before RMAP 1.7 holds a MAP prior fitted to the one study under the gMAP key: refused
+  old <- new.env(parent = emptyenv())
+  hn <- hist_normal(sim_dataset(sp1, 101, "continuous", "fixed"))
+  k_old <- list("normal", hn, list(tau_prior = list(dist = "HalfNormal", scale = 5)))
+  assign(map_cache_name(k_old), list(map_mix = RBesT::mixnorm(c(1, 50, 5), sigma = 10), cache_key = k_old, fit_seed = 101, max_rhat = 1), envir = old)
+  f_old <- tempfile(fileext = ".rds"); saveRDS(old, f_old)
+  o_old <- simulate_oc(sp1, map_cache = f_old, verbose = FALSE)
+  expect_equal(o_old$results[[1]]$failed, 3)
+  expect_match(o_old$results[[1]]$first_error, "prefit the cache again")
+})
+
 test_that("binary borrowed patients: 0 without borrowing, a0 sum n_h for a fixed power prior, all or none for test-then-pool", {
   sp <- list(scenario_id = "bp", seed = 17, reps = 40, engine_seed_offset = 1000000, history_mode = "fixed",
              n_treatment = 40, n_control = 20, p_treatment = 0.3, p_control = 0.3,
              historical = list(list(study_id = "H1", n = 100, x = 30), list(study_id = "H2", n = 50, x = 14)),
-             configurations = list(cfg("nb", "NO_BORROW"), cfg("pp", "PP_FIXED", list(a0 = 0.1)),
+             configurations = list(cfg("nb", "NO_BORROW"), cfg("pp", "PP_FIXED", list(a0 = 0.1, engine = "analytic")),
                                    cfg("ttp0", "TEST_THEN_POOL", list(alpha_test = 0)), cfg("ttp1", "TEST_THEN_POOL", list(alpha_test = 1)),
                                    cfg("sam", "SAM", list(delta = 0.1)), cfg("disc", "DISCOUNT_PRIOR", list(alpha_max = 0.5))),
              estimand = list(quantities = list("p_control", "p_treatment", "risk_difference"),

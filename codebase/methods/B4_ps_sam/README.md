@@ -28,8 +28,11 @@ packages loaded here: MatchIt 4.8.1, RBesT 1.12.0 (engines renv).
 ## What we use and why
 
 SAMprior 3.0.0 — the authors' implementation and the only one with the PS step — through the platform engine (#2), which
-calls it the way Steve and Lang Lang did in RWD_lang (Steve's decision, 2026-10-27; every default with its source line in
-`HYPERPARAMS.md`). `engines/tests/testthat/test-ps-sam.R` checks it: the smoke-test numbers below come out of the engine,
+takes the PS step as Steve and Lang Lang ran it in RWD_lang (Steve, 2026-10-27, confirmed as his words 2026-12-18); since
+PS_SAM 1.2 the binary informative prior carries the paper's initial Beta(1, 1), the continuous vague component is
+SAMprior's unit-information prior and continuous delta is required (Steve, 2026-12-18: follow the paper and the authors'
+code). Every default with its source is in `HYPERPARAMS.md`. `engines/tests/testthat/test-ps-sam.R` checks it: the
+smoke-test numbers below plus the initial Beta(1, 1) come out of the engine,
 the PS prior equals an independent glm / trimming / Kish recomputation, the SAM weight the closed-form LRT, continuous
 results the direct package calls, and RWD_lang's own block is reproduced on one of its simulated datasets to 1e-10.
 
@@ -48,7 +51,8 @@ independent glm / trimming / Kish recomputation exactly; Matching gives Beta(25,
 
 - The informative Beta prior is **Beta(Σw*y, n* − Σw*y)** (Weighting) or **Beta(x_h, n_h − x_h)** (Matching), with no
   initial Beta(1, 1); the roxygen text of `PS_prior` says Beta(a + …, b + …) with a = b = 1. With all external outcomes
-  0 or all 1 the code would give a zero shape parameter (not tested).
+  0 or all 1 the code gives a zero shape parameter (Beta(0, n*), checked 2026-12-18). The platform adds the Beta(1, 1)
+  since PS_SAM 1.2.
 - Weighting trims on the **absolute** PS range `trim = c(0.1, 0.9)`; the PS is P(current | x) estimated on current +
   external controls, so with 50 current vs 300 external controls most PS are small and 140 of 300 external controls were
   trimmed in the smoke test. The trimming bounds need to be set relative to the current/external size ratio.
@@ -89,7 +93,7 @@ meets it at prior odds 0.003 (delta 0.1 SD: 0.049 and 0.044, fresh 0.053 and 0.0
 
 - T5-7 survival PS-SAM (exponential), internal acceptance: unit weights reduce to plain SAM; perfect balance equals the
   unweighted fit; w → 0 under extreme conflict and → 1 under full compatibility.
-- Whether the missing Beta(1, 1) initial prior in `PS_prior.beta` is intended stays open (the paper's sections 2.2.1 and
-  2.2.2 include it; no contact with the authors without Steve's OK); the platform follows the code and refuses the
-  all-0 / all-1 case.
+- Done 2026-12-18 (PS_SAM 1.2): the platform adds the paper's initial Beta(1, 1) that `PS_prior.beta` leaves out
+  (sections 2.2.1 and 2.2.2), so the all-0 / all-1 case runs. Whether to ask the authors is decided per method, not per
+  discrepancy (Steve, 2026-12-18); following the paper settles this one.
 - Done 2026-10-27: continuous check (engine tests, instead of a separate smoke run) and the engine adapter (`PS_SAM` ready).

@@ -1,0 +1,337 @@
+{
+  "checks": [
+    {
+      "case": "interval_0_z_0.05",
+      "quantity": "exact_Box_p",
+      "expected": 0.0591917811592883,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "equal-density roots and independent exponential integration"
+    },
+    {
+      "case": "interval_0_z_0.05",
+      "quantity": "KDE_Box_p",
+      "expected": 0.0591917811592883,
+      "absolute_tolerance": 0.03,
+      "values_compared": 1,
+      "required": false,
+      "reference": "accuracy diagnostic against ideal log-time Box p; retain all failed targets"
+    },
+    {
+      "case": "interval_0_z_0.05",
+      "quantity": "authors_KDE_Box_p",
+      "expected": 0.056488037109375,
+      "absolute_tolerance": 1.52587890625e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "verbatim published KDE/scoring statements with identical draws"
+    },
+    {
+      "case": "interval_0_z_0.3",
+      "quantity": "exact_Box_p",
+      "expected": 0.353171650816383,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "equal-density roots and independent exponential integration"
+    },
+    {
+      "case": "interval_0_z_0.3",
+      "quantity": "KDE_Box_p",
+      "expected": 0.353171650816383,
+      "absolute_tolerance": 0.03,
+      "values_compared": 1,
+      "required": false,
+      "reference": "accuracy diagnostic against ideal log-time Box p; retain all failed targets"
+    },
+    {
+      "case": "interval_0_z_0.3",
+      "quantity": "authors_KDE_Box_p",
+      "expected": 0.342132568359375,
+      "absolute_tolerance": 1.52587890625e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "verbatim published KDE/scoring statements with identical draws"
+    },
+    {
+      "case": "interval_0_z_1",
+      "quantity": "exact_Box_p",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "equal-density roots and independent exponential integration"
+    },
+    {
+      "case": "interval_0_z_1",
+      "quantity": "KDE_Box_p",
+      "expected": 1,
+      "absolute_tolerance": 0.03,
+      "values_compared": 1,
+      "required": false,
+      "reference": "accuracy diagnostic against ideal log-time Box p; retain all failed targets"
+    },
+    {
+      "case": "interval_0_z_1",
+      "quantity": "authors_KDE_Box_p",
+      "expected": 0.983551025390625,
+      "absolute_tolerance": 1.52587890625e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "verbatim published KDE/scoring statements with identical draws"
+    },
+    {
+      "case": "interval_0_z_2",
+      "quantity": "exact_Box_p",
+      "expected": 0.469275428138239,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "equal-density roots and independent exponential integration"
+    },
+    {
+      "case": "interval_0_z_2",
+      "quantity": "KDE_Box_p",
+      "expected": 0.469275428138239,
+      "absolute_tolerance": 0.03,
+      "values_compared": 1,
+      "required": false,
+      "reference": "accuracy diagnostic against ideal log-time Box p; retain all failed targets"
+    },
+    {
+      "case": "interval_0_z_2",
+      "quantity": "authors_KDE_Box_p",
+      "expected": 0.497756958007812,
+      "absolute_tolerance": 1.52587890625e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "verbatim published KDE/scoring statements with identical draws"
+    },
+    {
+      "case": "interval_0_z_5",
+      "quantity": "exact_Box_p",
+      "expected": 0.0410222216502616,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "equal-density roots and independent exponential integration"
+    },
+    {
+      "case": "interval_0_z_5",
+      "quantity": "KDE_Box_p",
+      "expected": 0.0410222216502616,
+      "absolute_tolerance": 0.03,
+      "values_compared": 1,
+      "required": false,
+      "reference": "accuracy diagnostic against ideal log-time Box p; retain all failed targets"
+    },
+    {
+      "case": "interval_0_z_5",
+      "quantity": "authors_KDE_Box_p",
+      "expected": 0.0538177490234375,
+      "absolute_tolerance": 1.52587890625e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "verbatim published KDE/scoring statements with identical draws"
+    },
+    {
+      "case": "interval_1_z_0.05",
+      "quantity": "exact_Box_p",
+      "expected": 0.0591917811592883,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "equal-density roots and independent exponential integration"
+    },
+    {
+      "case": "interval_1_z_0.05",
+      "quantity": "KDE_Box_p",
+      "expected": 0.0591917811592883,
+      "absolute_tolerance": 0.03,
+      "values_compared": 1,
+      "required": false,
+      "reference": "accuracy diagnostic against ideal log-time Box p; retain all failed targets"
+    },
+    {
+      "case": "interval_1_z_0.05",
+      "quantity": "authors_KDE_Box_p",
+      "expected": 0.05853271484375,
+      "absolute_tolerance": 1.52587890625e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "verbatim published KDE/scoring statements with identical draws"
+    },
+    {
+      "case": "interval_1_z_0.3",
+      "quantity": "exact_Box_p",
+      "expected": 0.353171650816383,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "equal-density roots and independent exponential integration"
+    },
+    {
+      "case": "interval_1_z_0.3",
+      "quantity": "KDE_Box_p",
+      "expected": 0.353171650816383,
+      "absolute_tolerance": 0.03,
+      "values_compared": 1,
+      "required": false,
+      "reference": "accuracy diagnostic against ideal log-time Box p; retain all failed targets"
+    },
+    {
+      "case": "interval_1_z_0.3",
+      "quantity": "authors_KDE_Box_p",
+      "expected": 0.360763549804688,
+      "absolute_tolerance": 1.52587890625e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "verbatim published KDE/scoring statements with identical draws"
+    },
+    {
+      "case": "interval_1_z_1",
+      "quantity": "exact_Box_p",
+      "expected": 1,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "equal-density roots and independent exponential integration"
+    },
+    {
+      "case": "interval_1_z_1",
+      "quantity": "KDE_Box_p",
+      "expected": 1,
+      "absolute_tolerance": 0.03,
+      "values_compared": 1,
+      "required": false,
+      "reference": "accuracy diagnostic against ideal log-time Box p; retain all failed targets"
+    },
+    {
+      "case": "interval_1_z_1",
+      "quantity": "authors_KDE_Box_p",
+      "expected": 0.943328857421875,
+      "absolute_tolerance": 1.52587890625e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "verbatim published KDE/scoring statements with identical draws"
+    },
+    {
+      "case": "interval_1_z_2",
+      "quantity": "exact_Box_p",
+      "expected": 0.469275428138239,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "equal-density roots and independent exponential integration"
+    },
+    {
+      "case": "interval_1_z_2",
+      "quantity": "KDE_Box_p",
+      "expected": 0.469275428138239,
+      "absolute_tolerance": 0.03,
+      "values_compared": 1,
+      "required": false,
+      "reference": "accuracy diagnostic against ideal log-time Box p; retain all failed targets"
+    },
+    {
+      "case": "interval_1_z_2",
+      "quantity": "authors_KDE_Box_p",
+      "expected": 0.464157104492188,
+      "absolute_tolerance": 1.52587890625e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "verbatim published KDE/scoring statements with identical draws"
+    },
+    {
+      "case": "interval_1_z_5",
+      "quantity": "exact_Box_p",
+      "expected": 0.0410222216502616,
+      "absolute_tolerance": 1e-09,
+      "values_compared": 1,
+      "required": true,
+      "reference": "equal-density roots and independent exponential integration"
+    },
+    {
+      "case": "interval_1_z_5",
+      "quantity": "KDE_Box_p",
+      "expected": 0.0410222216502616,
+      "absolute_tolerance": 0.03,
+      "values_compared": 1,
+      "required": false,
+      "reference": "accuracy diagnostic against ideal log-time Box p; retain all failed targets"
+    },
+    {
+      "case": "interval_1_z_5",
+      "quantity": "authors_KDE_Box_p",
+      "expected": 0.045501708984375,
+      "absolute_tolerance": 1.52587890625e-05,
+      "values_compared": 1,
+      "required": true,
+      "reference": "verbatim published KDE/scoring statements with identical draws"
+    },
+    {
+      "case": "shrink_p_1",
+      "quantity": "weights[worst=1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-15,
+      "values_compared": 7,
+      "required": true,
+      "reference": "unchanged supplement rotate3 function"
+    },
+    {
+      "case": "shrink_p_1.5",
+      "quantity": "weights[worst=1]",
+      "expected": -1.11022302462516e-16,
+      "absolute_tolerance": 1e-15,
+      "values_compared": 7,
+      "required": true,
+      "reference": "unchanged supplement rotate3 function"
+    },
+    {
+      "case": "shrink_p_3",
+      "quantity": "weights[worst=1]",
+      "expected": 0,
+      "absolute_tolerance": 1e-15,
+      "values_compared": 7,
+      "required": true,
+      "reference": "unchanged supplement rotate3 function"
+    },
+    {
+      "case": "discount_t_0",
+      "quantity": "discount[worst=1]",
+      "expected": 0.5,
+      "absolute_tolerance": 1e-14,
+      "values_compared": 7,
+      "required": true,
+      "reference": "g_c(A,t/2,400) equals authors g(2A,t)"
+    },
+    {
+      "case": "discount_t_0.95",
+      "quantity": "discount[worst=1]",
+      "expected": 3.04823495097186e-83,
+      "absolute_tolerance": 1e-14,
+      "values_compared": 7,
+      "required": true,
+      "reference": "g_c(A,t/2,400) equals authors g(2A,t)"
+    },
+    {
+      "case": "discount_t_0.99",
+      "quantity": "discount[worst=1]",
+      "expected": 1.0225689071173e-86,
+      "absolute_tolerance": 1e-14,
+      "values_compared": 7,
+      "required": true,
+      "reference": "g_c(A,t/2,400) equals authors g(2A,t)"
+    },
+    {
+      "case": "shrink_boundaries",
+      "quantity": "weights[worst=1]",
+      "expected": 0,
+      "absolute_tolerance": 0,
+      "values_compared": 3,
+      "required": true,
+      "reference": "endpoints and symmetry center"
+    }
+  ]
+}

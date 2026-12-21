@@ -18,7 +18,7 @@ echo "== cmake: $(command -v cmake || echo MISSING) $(cmake --version 2>/dev/nul
 # CRAN first: on 2026-10-18 the compute node could not read PPM's package index, and every package built from source anyway.
 REPOS='c(CRAN = "https://cloud.r-project.org", PPM = "https://packagemanager.posit.co/cran/__linux__/rhel8/latest")'
 echo "== 1/4 renv restore"
-Rscript -e "options(repos = $REPOS, Ncpus = as.integer(Sys.getenv('R_INSTALL_NCPUS', '4'))); if (!requireNamespace('renv', quietly = TRUE)) install.packages('renv'); renv::restore(prompt = FALSE, repos = $REPOS)" || echo "!! renv restore reported errors (see above)"
+Rscript -e "options(repos = $REPOS, Ncpus = as.integer(Sys.getenv('R_INSTALL_NCPUS', '4'))); if (!requireNamespace('renv', quietly = TRUE)) install.packages('renv'); renv::restore(packages = 'caret', prompt = FALSE, repos = $REPOS); renv::restore(prompt = FALSE, repos = $REPOS)" || echo "!! renv restore reported errors (see above)"
 echo "== 2/4 CmdStan"
 Rscript -e "options(repos = c(stan = 'https://stan-dev.r-universe.dev', $REPOS)); if (!requireNamespace('cmdstanr', quietly = TRUE)) renv::install('cmdstanr', prompt = FALSE); library(cmdstanr); ex <- Sys.getenv('CMDSTAN'); if (nzchar(ex) && dir.exists(ex)) set_cmdstan_path(ex) else install_cmdstan(dir = Sys.getenv('CMDSTAN_DIR'), cores = ${SLURM_CPUS_PER_TASK:-4}, quiet = FALSE); cat('CmdStan', as.character(cmdstan_version()), 'at', cmdstan_path(), '\n')" || echo "!! CmdStan step failed"
 echo "== 3/4 CmdStan-dependent packages into the project library"

@@ -94,7 +94,7 @@ Then paste the outcomes into `validation_evidence` (what was compared with what,
 .venv/bin/python scripts/demo_run.py          # if the example plan should include the method, add it in src/dynborrow/plans.py
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same two suites. Keep `renv.lock` in sync when you add an R package
+CI (`.github/workflows/ci.yml`) runs the same two suites on every push to main; pull requests are not run there, so run the full suites on the Mac mini before asking for a merge. Keep `renv.lock` in sync when you add an R package
 (`renv::install()` then `renv::snapshot(type = "all")`) and `pyproject.toml` for Python packages.
 
 ## Checklist

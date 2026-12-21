@@ -146,10 +146,10 @@ def test_setting_sets_reject_ranges_and_register_refusals():
 
 def test_run_options_and_signature_carry_the_sets():
     sets = {"SAM": SAM_SETS, "RMAP": [{"robust_weight": 0.5}]}
-    opts = S.run_options(["SAM", "RMAP", "PP_FIXED"], ["SAM"], {"SAM": {"delta": 0.1}}, 0.975, sets)
+    opts = S.run_options(["SAM", "RMAP", "PP_FIXED"], ["SAM"], {"SAM": {"delta": 0.1}}, 0.975, sets=sets)
     assert opts["grids"]["SAM"] == {"sets": SAM_SETS} and "RMAP" not in [m for m, g in opts["grids"].items() if g]
     assert all(opts["grids"][m] is None for m in ("PP_FIXED", "TEST_THEN_POOL"))     # no platform grids
-    assert "grids" not in S.run_options(["SAM"], ["SAM"], {}, 0.975, {})
+    assert "grids" not in S.run_options(["SAM"], ["SAM"], {}, 0.975, sets={})
     a = S.run_signature(["SAM"], {}, 0.975, None, 0.025)
     assert a == S.run_signature(["SAM"], {}, 0.975, None, 0.025, {})
     assert a != S.run_signature(["SAM"], {}, 0.975, None, 0.025, {"SAM": SAM_SETS})

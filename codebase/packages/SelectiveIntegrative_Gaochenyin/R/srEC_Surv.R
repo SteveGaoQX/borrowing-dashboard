@@ -89,18 +89,18 @@ srEC_Surv <- function(data_rt,
     risk.event <- predict(fit.surv.obj,
                           newdata = data.frame(R = 1,
                                                dat[, X.pred.f]),
-                          type = 'risk')
+                          type = 'risk', reference = 'zero')  # Studio 2.0.1: same reference as basehaz(centered = FALSE)
 
     risk.event.A1 <- predict(fit.surv.obj,
                              newdata = data.frame(R = 1,
                                                   A = 1,
                                                   dat[, setdiff(X.pred.f, 'A')]),
-                             type = 'risk')
+                             type = 'risk', reference = 'zero')  # Studio 2.0.1: same reference as basehaz(centered = FALSE)
 
     risk.cens <- predict(fit.cens.obj,
                          newdata = data.frame(R = 1,
                                               dat[, X.pred.c]),
-                         type = 'risk')
+                         type = 'risk', reference = 'zero')  # Studio 2.0.1: same reference as basehaz(centered = FALSE)
 
     # basic cumulative hazard and hazard
     event.cumhaz <- event.base$hazard[findInterval(time_grid,
@@ -239,39 +239,39 @@ srEC_Surv <- function(data_rt,
       model_list$risk.event.R1 <- predict(fit.surv.obj,
                                           newdata = data.frame(R = 1,
                                                                dat.combine[, X.pred.f]),
-                                          type = 'risk')
+                                          type = 'risk', reference = 'zero')  # Studio 2.0.1: same reference as basehaz(centered = FALSE)
       model_list$risk.event.R0 <- predict(fit.surv.obj,
                                           newdata = data.frame(R = 0,
                                                                dat.combine[, X.pred.f]),
-                                          type = 'risk')
+                                          type = 'risk', reference = 'zero')  # Studio 2.0.1: same reference as basehaz(centered = FALSE)
 
       risk.event.R1A0 <- predict(fit.surv.obj,
                                  newdata = data.frame(R = 1,
                                                       A = 0,
                                                       dat.combine[, setdiff(X.pred.f, 'A')]),
-                                 type = 'risk')
+                                 type = 'risk', reference = 'zero')  # Studio 2.0.1: same reference as basehaz(centered = FALSE)
 
       risk.event.R0A0 <- predict(fit.surv.obj,
                                  newdata = data.frame(R = 0,
                                                       A = 0,
                                                       dat.combine[, setdiff(X.pred.f, 'A')]),
-                                 type = 'risk')
+                                 type = 'risk', reference = 'zero')  # Studio 2.0.1: same reference as basehaz(centered = FALSE)
 
 
 
       risk.cens <- predict(fit.cens.obj,
                            newdata = dat.combine[, c('R', X.pred.c)],
-                           type = 'risk')
+                           type = 'risk', reference = 'zero')  # Studio 2.0.1: same reference as basehaz(centered = FALSE)
 
       risk.cens.R1 <- predict(fit.cens.obj,
                               newdata = data.frame(R = 1,
                                                    dat.combine[, setdiff(X.pred.c, 'A')]),
-                              type = 'risk')
+                              type = 'risk', reference = 'zero')  # Studio 2.0.1: same reference as basehaz(centered = FALSE)
 
       risk.cens.R0 <- predict(fit.cens.obj,
                               newdata = data.frame(R = 0,
                                                    dat.combine[, setdiff(X.pred.c, 'A')]),
-                              type = 'risk')
+                              type = 'risk', reference = 'zero')  # Studio 2.0.1: same reference as basehaz(centered = FALSE)
       # basic cumulative hazard and hazard
       event.cumhaz.R0 <- event.base.R0$hazard[findInterval(time_grid,
                                                            event.base.R0$time)]

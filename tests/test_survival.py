@@ -7,16 +7,17 @@ import json
 import math
 import os
 import re
+import subprocess
 
 import pandas as pd
 import pytest
 
-from dynborrow import EXAMPLES_DIR
+from dynborrow import ENGINES_DIR, EXAMPLES_DIR
 from dynborrow.agent.explain import results_facts
 from dynborrow.agent.tools import PlanningToolbox
 from dynborrow.app import views
 from dynborrow.compare import anchor_positions, comparison_summary
-from dynborrow.engine.runner import ExecutionRefused, gate_plan, run_plan
+from dynborrow.engine.runner import RSCRIPT, ExecutionRefused, gate_plan, run_plan
 from dynborrow.plans import example_plan
 from dynborrow.register import MethodRegister, ParamError
 from dynborrow.schemas import check_dataset, check_plan, estimand_endpoint_issues, participant_level_issues, schema_errors
@@ -26,6 +27,29 @@ from dynborrow.survival import (arm_summary, default_t_star, interval_summary, k
 DATASETS = EXAMPLES_DIR / "datasets"
 NAME = "synthetic_survival_v1"
 HAS_JAGS = os.environ.get("DYNBORROW_LOCAL_JAGS") == "1"
+
+
+def _has_hdbayes() -> bool:
+    """Whether the default survival engine of PP_FIXED and NPP (hdbayes + cmdstanr + CmdStan, Stan compiled locally) can
+    run here; CI's R library has no hdbayes."""
+    if os.environ.get("DYNBORROW_LOCAL_STAN") != "1":
+        return False
+    probe = ("ok <- requireNamespace('hdbayes', quietly = TRUE) && requireNamespace('cmdstanr', quietly = TRUE) && "
+             "!is.null(tryCatch(cmdstanr::cmdstan_version(error_on_NA = FALSE), error = function(e) NULL)); cat(if (isTRUE(ok)) 'yes' else 'no')")
+    try:
+        out = subprocess.run([RSCRIPT, "-e", probe], cwd=str(ENGINES_DIR), capture_output=True, text=True, timeout=120, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return out.stdout.strip().endswith("yes")
+
+
+def _reference_engines(plan: dict) -> dict:
+    """PP_FIXED, NPP and the anchors on their reference engines (analytic, quadrature: closed form / quadrature in R, no hdbayes or
+    CmdStan), for the tests that check the rest of the pipeline; the default engine has its own test below."""
+    for c in plan["configurations"]:
+        if c["method_id"] in ("PP_FIXED", "NPP", "NO_BORROW", "FULL_POOL"):
+            c["params"] = {**c.get("params", {}), "engine": "quadrature" if c["method_id"] == "NPP" else "analytic"}
+    return plan
 
 
 def _load(name: str = NAME) -> dict:
@@ -109,14 +133,33 @@ def test_survival_schema_rules():
 def test_register_on_a_survival_dataset():
     reg = MethodRegister(); ds = _load()
     comp = {r["method_id"]: r for r in reg.compatibility(ds)}
-    assert {m for m, r in comp.items() if r["compatible"]} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP"}
+    assert {m for m, r in comp.items() if r["compatible"]} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "SAM", "DISCOUNT_PRIOR", "COMMENSURATE_SURV"}
     assert "endpoint 'survival' not supported" in comp["RMAP"]["reasons"]
     assert "endpoint 'binary' not supported" in {r["method_id"]: r for r in reg.compatibility(_load("synthetic_concordant_v1"))}["SURV_EXNEX"]["reasons"]
     one = copy.deepcopy(ds); one["endpoint"]["time_breaks"] = [0, 24]
     assert any("needs >= 2 time intervals" in x for x in {r["method_id"]: r for r in reg.compatibility(one)}["SURV_EXNEX"]["reasons"])
-    assert reg.validate_params("PP_FIXED", {"a0": 0.3}, "survival") == {"a0": 0.3, "engine": "analytic"}
-    with pytest.raises(ParamError):
-        reg.validate_params("PP_FIXED", {"a0": 0.3, "engine": "BayesPPD"}, "survival")
+    # PP_FIXED 2.0: hdbayes' proportional-hazards pwe.pp is the survival default; the previous engine stays as analytic
+    assert reg.validate_params("PP_FIXED", {"a0": 0.3}, "survival") == {"a0": 0.3, "engine": "hdbayes", "adjust": True}
+    assert reg.validate_params("PP_FIXED", {"a0": 0.3, "engine": "analytic"}, "survival")["engine"] == "analytic"
+    assert reg.validate_params("PP_FIXED", {"a0": 0.3}, "binary") == {"a0": 0.3, "adjust": True, "engine": "hdbayes"}
+    assert reg.get("PP_FIXED").version == "3.0"
+    for bad in ({"engine": "BayesPPD"}, {"baseline_prior": {"dist": "gamma", "sd": 1}}, {"baseline_prior": {"dist": "half_normal", "sd": 0}},
+                {"mcmc": {"chains": 1}}, {"adjust": "yes"}):
+        with pytest.raises(ParamError):
+            reg.validate_params("PP_FIXED", {"a0": 0.3, **bad}, "survival")
+    # what the schema cannot say: one a0 for the stacked studies, settings of the other engine, enough draws
+    issues = lambda p: survival_param_issues("PP_FIXED", reg.validate_params("PP_FIXED", p, "survival"), ds, 20000)
+    assert issues({"a0": [0.5, 0.5, 0.5]}) == []
+    assert any("one a0 for all historical studies" in x for x in issues({"a0": [0.2, 0.5, 0.9]}))
+    assert issues({"a0": [0.2, 0.5, 0.9], "engine": "analytic"}) == []
+    assert any("apply only for engine hdbayes" in x for x in issues({"a0": 0.5, "engine": "analytic", "mcmc": {"chains": 4}, "baseline_prior": {"dist": "half_normal", "sd": 5}}))
+    assert any("1000 retained draws" in x for x in issues({"a0": 0.5, "mcmc": {"chains": 2, "warmup": 100, "iter": 300}}))
+    # the anchors (NO_BORROW / FULL_POOL 2.0) run PP_FIXED's engines: the same checks
+    for mid in ("NO_BORROW", "FULL_POOL"):
+        anchor = lambda p: survival_param_issues(mid, reg.validate_params(mid, p, "survival"), ds, 20000)
+        assert anchor({}) == [] and anchor({"engine": "analytic"}) == []
+        assert any("apply only for engine hdbayes" in x for x in anchor({"engine": "analytic", "mcmc": {"chains": 4}, "baseline_prior": {"dist": "half_normal", "sd": 5}}))
+        assert any("1000 retained draws" in x for x in anchor({"mcmc": {"chains": 2, "warmup": 100, "iter": 300}}))
     p = reg.validate_params("SURV_EXNEX", {}, "survival")
     assert p["ex_probability"] == 0.5 and p["nex_sd"] == 1 and "nex_mean" not in p
     for bad in ({"ex_probability": 1.5}, {"nex_sd": 0}, {"hyperpriors": {"heterogeneity_sd": -1}}, {"mcmc": {"chains": 0}}, {"robust_weight": 0.2}):
@@ -129,7 +172,10 @@ def test_register_on_a_survival_dataset():
 
 def test_register_survival_engine_reads_equal_the_schema():
     from test_register_engine_parity import _engine_reads, _schema_params
-    assert _engine_reads(("25_survival.R", "engine_pp_fixed_survival")) == _schema_params("PP_FIXED", "survival")
+    # PP_FIXED 2.0: the hdbayes engine and the previous one (engine analytic) together read exactly the schema's parameters
+    f = "35_engine_power_prior_survival.R"
+    assert _engine_reads((f, "engine_power_prior_survival"), (f, "engine_pp_fixed_survival_hdbayes"), (f, "power_prior_surv_params"),
+                         ("25_survival.R", "engine_pp_fixed_survival")) == _schema_params("PP_FIXED", "survival")
     assert _engine_reads(("27_engine_surv_exnex.R", "engine_surv_exnex")) == _schema_params("SURV_EXNEX", "survival")
 
 
@@ -152,7 +198,7 @@ def test_gates_on_a_survival_dataset(plan_factory):
         gate_plan(bad, ds, reg, dataset_dir=DATASETS)
     # survival settings in a binary plan are refused
     b = _load("synthetic_concordant_v1")
-    bp = plan_factory(b, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "nb"}])
+    bp = plan_factory(b, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "nb"}])
     bp["estimand"]["t_star"] = 12
     assert any("survival setting" in e for e in estimand_endpoint_issues(bp, "binary", b))
 
@@ -165,8 +211,8 @@ def test_planning_tools_describe_and_default_a_survival_dataset():
     assert d["default_t_star"]["value"] == pytest.approx(default_t_star(ds)[0])
     assert d["historical_pooled"]["events"] == sum(sum(h["interval_events"]) for h in ds["historical"])
     lm = tb.list_methods()
-    assert {m["method_id"] for m in lm["executable_and_compatible"]} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP"}
-    plan = {"request": {"text": "x"}, "configurations": [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing"},
+    assert {m["method_id"] for m in lm["executable_and_compatible"]} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "SAM", "DISCOUNT_PRIOR", "COMMENSURATE_SURV"}
+    plan = {"request": {"text": "x"}, "configurations": [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}},
                                                          {"config_id": "ex", "method_id": "SURV_EXNEX", "role": "primary"}]}
     v = tb.validate_plan(plan)
     assert v["ok"], v["problems"]
@@ -180,7 +226,7 @@ def test_planning_tools_describe_and_default_a_survival_dataset():
 @pytest.fixture(scope="module")
 def survival_run(tmp_path_factory):
     ds = _load()
-    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
+    plan = _reference_engines(example_plan(ds, status="confirmed", dataset_dir=DATASETS))
     if not HAS_JAGS:
         plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] != "SURV_EXNEX"]
     return ds, plan, run_plan(plan, ds, MethodRegister(), out_root=tmp_path_factory.mktemp("runs"), dataset_dir=DATASETS)
@@ -248,9 +294,28 @@ def test_survival_views(survival_run):
         assert "surv_exnex" in views.weights_fig(rec.results).data[0].x
     fig = views.survival_curves_fig(rec.results)
     assert len(fig.data) >= len(rec.results) + 1
+    names = [d.name for d in fig.data]
+    if HAS_JAGS:   # SURV_EXNEX's treatment arm is its own PH curve, not the shared one
+        assert "treatment · surv_exnex (proportional hazards)" in names and "treatment (shared)" in names
+    else:
+        assert "treatment (all methods)" in names
     views.forest_fig(rec.results, "rmst_difference", ds["provenance"]["truth"]["rmst_difference"])
     views.forest_fig(rec.results, "log_hr", ds["provenance"]["truth"]["log_hr"])
     assert "rmst_difference" in views.reproduce_r_script("runs/x", ["no_borrow"])
+
+
+def test_survival_curves_keep_a_saved_exnex_1_result_on_the_shared_treatment_arm():
+    curves = {"time": [0.0, 1.0], "control": {"median": [1.0, 0.8], "lower": [1.0, 0.7], "upper": [1.0, 0.9]},
+              "treatment": {"median": [1.0, 0.85], "lower": [1.0, 0.8], "upper": [1.0, 0.9]}}
+    base = {"status": "ok", "survival": {"curves": curves, "t_star": 1.0, "time_unit": "years"}}
+    old = dict(base, config_id="surv_exnex", method_id="SURV_EXNEX", method_version="1.0", borrowing={"conflict_diagnostics": {}})
+    new = dict(base, config_id="surv_exnex2", method_id="SURV_EXNEX", method_version="2.0",
+               borrowing={"conflict_diagnostics": {"model": "proportional hazards (RN2020 eq. (12)): ..."}})
+    assert not views.ph_treatment(old) and views.ph_treatment(new)
+    names = [d.name for d in views.survival_curves_fig([old]).data]
+    assert "treatment (all methods)" in names and not any("proportional hazards" in n for n in names)
+    names = [d.name for d in views.survival_curves_fig([old, new]).data]
+    assert "treatment (shared)" in names and "treatment · surv_exnex2 (proportional hazards)" in names
 
 
 def test_dashboard_offers_the_survival_example():
@@ -309,7 +374,7 @@ def _one_interval(tmp_path):
 def test_one_interval_dataset_runs_end_to_end(tmp_path):
     ds = _one_interval(tmp_path)
     assert check_dataset(ds, tmp_path) == []
-    plan = example_plan(ds, status="confirmed", dataset_dir=tmp_path)
+    plan = _reference_engines(example_plan(ds, status="confirmed", dataset_dir=tmp_path))
     assert "SURV_EXNEX" not in {c["method_id"] for c in plan["configurations"]}   # needs >= 2 intervals
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path / "runs", dataset_dir=tmp_path)
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
@@ -384,3 +449,112 @@ def test_vector_sensitivity_values_get_safe_configuration_ids():
     assert vec[0]["params"]["ex_probability"] == [0.1, 0.2, 0.3, 0.4, 0.5, 0.6] and "[0.1, 0.2" in vec[0]["label"]
     assert "surv_exnex__ex_probability_0p7" in cfgs   # scalar values keep their readable ids
     assert [c["config_id"] for c in expand_configurations(plan)] == list(cfgs)   # deterministic
+
+
+@pytest.mark.parametrize("local_stan", ["1", None])
+def test_hdbayes_engine_site_follows_local_stan(monkeypatch, local_stan):
+    """The hdbayes engines run here where Stan programs are compiled locally (DYNBORROW_LOCAL_STAN=1), else on the cluster;
+    the reference engines always run here."""
+    monkeypatch.delenv("DYNBORROW_DEFAULT_SITE", raising=False)
+    if local_stan is None:
+        monkeypatch.delenv("DYNBORROW_LOCAL_STAN", raising=False)
+    else:
+        monkeypatch.setenv("DYNBORROW_LOCAL_STAN", local_stan)
+    reg = MethodRegister()
+    for mid, ref in (("PP_FIXED", "analytic"), ("NPP", "quadrature")):
+        assert reg.get(mid).site_for("hdbayes") == ("local" if local_stan == "1" else "rockfish")
+        assert reg.get(mid).site_for(ref) == "local"
+
+
+@pytest.mark.skipif(not _has_hdbayes(), reason="hdbayes, cmdstanr or CmdStan not available (or DYNBORROW_LOCAL_STAN != 1)")
+def test_default_power_prior_engines_run_end_to_end(tmp_path):
+    """PP_FIXED, NPP and NO_BORROW with their default survival engine (hdbayes): the plan as drafted, no engine given."""
+    ds = _load()
+    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
+    plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] in ("NO_BORROW", "PP_FIXED")]
+    plan["configurations"].append({"config_id": "npp", "method_id": "NPP", "role": "comparator", "params": {}, "label": "NPP", "rationale": "default engine"})
+    plan = MethodRegister().pin_plan(plan, "survival")        # as drafted: the default engine and the method version recorded
+    rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path / "runs", dataset_dir=DATASETS)
+    assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
+    by = {r["method_id"]: r for r in rec.results}
+    for mid in ("PP_FIXED", "NPP", "NO_BORROW"):
+        r = by[mid]
+        assert r["engine"]["name"] == "hdbayes" and schema_errors(r, "result") == []
+        assert views.ph_treatment(r)                           # its own PH treatment curve, also for the anchor
+        covs = r["borrowing"]["conflict_diagnostics"]["covariates"]
+        assert r["survival"]["log_hr"]["label"] == ("conditional" if covs else "marginal")
+
+
+def test_views_read_the_model_and_the_log_hr_label_of_each_result():
+    """The treatment curve of PP_FIXED / NPP is their own only with the hdbayes engine; the log HR is labelled per result,
+    and a run with marginal and conditional log HRs says they differ."""
+    def res(cid, mid, engine, label):
+        return {"config_id": cid, "method_id": mid, "status": "ok", "engine": {"name": engine},
+                "survival": {"log_hr": {"computed": True, "label": label, "definition": f"{label} log HR"}}}
+    pp_h, pp_a = res("pp", "PP_FIXED", "hdbayes", "conditional"), res("pp_ref", "PP_FIXED", "analytic", "marginal")
+    npp_h, npp_q = res("npp", "NPP", "hdbayes", "marginal"), res("npp_ref", "NPP", "quadrature", "marginal")
+    nb = res("nb", "NO_BORROW", "analytic", "marginal")
+    assert views.ph_treatment(pp_h) and views.ph_treatment(npp_h) and views.ph_treatment(res("nb_h", "NO_BORROW", "hdbayes", "marginal"))
+    assert not any(views.ph_treatment(r) for r in (pp_a, npp_q, nb))
+    assert views.log_hr_note([nb, npp_h]) == "log HR: marginal — marginal log HR"
+    mixed = views.log_hr_note([nb, pp_h])
+    assert "not directly comparable" in mixed and "conditional: pp" in mixed and "marginal: nb" in mixed
+    assert "marginal" not in views.QUANTITY_LABELS["log_hr"].split("(")[0]
+
+
+def test_surv_exnex_pooled_eta_centre_needs_historical_events():
+    """SURV_EXNEX 2.1+: the default centre of eta is log(historical events / exposure), which does not exist when two or
+    more historical studies have no events; the gate says so (omitted or explicit historical_pooled), a number passes,
+    one historical study does not use eta, and neither plan proposes the configuration."""
+    from dynborrow.screening import comparison_plan
+    ds = _load(); z = copy.deepcopy(ds)
+    for h in z["historical"]:
+        h["interval_events"] = [0] * len(h["interval_events"])
+    msg = "the historical studies have no events"
+    assert len(z["historical"]) >= 2
+    assert any(msg in x for x in survival_param_issues("SURV_EXNEX", {}, z))
+    assert any(msg in x for x in survival_param_issues("SURV_EXNEX", {"hyperpriors": {"initial_mean": "historical_pooled"}}, z))
+    assert not any(msg in x for x in survival_param_issues("SURV_EXNEX", {"hyperpriors": {"initial_mean": -3}}, z))
+    assert not any(msg in x for x in survival_param_issues("SURV_EXNEX", {}, ds))
+    assert not any(msg in x for x in survival_param_issues("SURV_EXNEX", {}, dict(z, historical=z["historical"][:1])))
+    assert "SURV_EXNEX" not in {c["method_id"] for c in example_plan(z, dataset_dir=DATASETS)["configurations"]}
+    p = comparison_plan(z, MethodRegister(), DATASETS)
+    assert "SURV_EXNEX" not in {c["method_id"] for c in p["configurations"]}
+    assert any(q.startswith("SURV_EXNEX is available but not included") and msg in q for q in p["review_questions"])
+    assert "SURV_EXNEX" in {c["method_id"] for c in example_plan(ds, dataset_dir=DATASETS)["configurations"]}
+
+
+def test_surv_exnex_one_study_without_exposure_in_an_interval_needs_nex_mean():
+    """One historical study is also the default NEX centre (27_engine_surv_exnex.R): an interval it never reached has
+    none, so the default configuration is refused before running and neither plan proposes it; nex_mean passes."""
+    from dynborrow.screening import comparison_plan
+    ds = _load(); one = copy.deepcopy(ds); one["historical"] = one["historical"][:1]
+    h = one["historical"][0]
+    h["interval_exposure"][-1] = 0; h["interval_events"][-1] = 0
+    K = len(h["interval_exposure"])
+    msg = f"the historical study has no exposure in interval {K}, so there is no default NEX centre there; give nex_mean"
+    assert any(msg in x for x in survival_param_issues("SURV_EXNEX", {}, one))
+    assert not any("NEX centre" in x for x in survival_param_issues("SURV_EXNEX", {"nex_mean": -3}, one))
+    assert not any("NEX centre" in x for x in survival_param_issues("SURV_EXNEX", {}, dict(one, historical=ds["historical"][:1])))
+    assert "SURV_EXNEX" not in [c["method_id"] for c in example_plan(one, dataset_dir=DATASETS)["configurations"]]
+    assert "SURV_EXNEX" not in [c["method_id"] for c in comparison_plan(one, MethodRegister(), DATASETS)["configurations"]]
+
+
+def test_explanation_facts_keep_a_partly_reported_ex_probability_vector():
+    """SURV_EXNEX with one historical study reports no posterior exchangeability probability where the study has no
+    exposure (R writes the NA as "NA"); the facts keep the other intervals' probabilities at their positions."""
+    from dynborrow.agent.explain import quotables
+    ds = _load()
+    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
+    cfg = dict(next(c for c in plan["configurations"] if c["method_id"] == "NO_BORROW"), config_id="exnex", method_id="SURV_EXNEX")
+    plan["configurations"] = [cfg]
+    res = {"config_id": "exnex", "method_id": "SURV_EXNEX", "status": "ok", "estimates": {}, "decision_probabilities": [],
+           "borrowing": {"weight": {"value": 0.333, "definition": "exnex_prior_ex_probability"},
+                         "conflict_diagnostics": {"posterior_ex_probability": [0.81234, "NA", 0.4], "ex_not_eligible_intervals": [2]}}}
+    cd = results_facts(plan, [res], ds)["configurations"][0]["borrowing"]["conflict_diagnostics"]
+    assert cd["posterior_ex_probability"] == [0.8123, None, 0.4]
+    q = quotables(results_facts(plan, [res], ds))
+    keys = [k for k in q if k.endswith("posterior_ex_probability/1") or k.endswith("posterior_ex_probability/3")]
+    assert len(keys) == 2 and not any(k.endswith("posterior_ex_probability/2") for k in q)
+    res["borrowing"]["conflict_diagnostics"]["posterior_ex_probability"] = ["NA", "NA"]   # nothing reported: left out
+    assert "posterior_ex_probability" not in results_facts(plan, [res], ds)["configurations"][0]["borrowing"]["conflict_diagnostics"]

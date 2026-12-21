@@ -1,6 +1,6 @@
 # A1 — Power prior with fixed a0
 
-Register id: `PP_FIXED` (status `ready`, binary only) in `src/dynborrow/register/methods.yaml`.
+Register id: `PP_FIXED` (status `ready`, binary, continuous and survival) in `src/dynborrow/register/methods.yaml`.
 Review row A1 of `stat_ai/borrowing_review/borrowing_methods_table.md` (refs [1] Ibrahim & Chen 2000, [2] Ibrahim et al. 2015).
 
 **Method.** The historical likelihood raised to a fixed power a0 in [0, 1] is used as the prior for the current
@@ -31,11 +31,15 @@ covariate-aware (Group B, B1 PS-integrated power prior) method; it should be cla
 
 ## What we use and why
 
-**Primary: the in-house closed-form engine** `engines/R/10_engine_pp_fixed.R::engine_pp_fixed_analytic` (borrowengines
-0.1.0). For a binary endpoint the posterior is conjugate, so a closed form is exact and needs no sampler. Cross-check
-package: **BayesPPD::two.grp.fixed.a0** through `engines/R/12_engine_bayesppd.R` — BayesPPD is the only implementation of
-this row that has been checked against an external reference (SAS PROC MCMC; see `platform_todo_detail.md` T2), and it
-also returns the closed form. hdbayes / psborrow2 are the route to survival and covariates but need CmdStan (Rockfish).
+**Binary and continuous (PP_FIXED 2.0): hdbayes `glm.pp`** through `engines/R/35_engine_power_prior_hdbayes.R`
+(Steve, 2026-12-20): a regression power prior, logistic or normal with one variance for all patients, with the
+participant-level covariates when the data have them, one a0 per historical study, only the control borrowed
+(docs/design/POWER_PRIOR_HDBAYES.md, which also says why hdbayes and not psborrow2). It needs CmdStan.
+**Reference engines**, kept for tests and benchmarks: the in-house closed form
+`engines/R/10_engine_pp_fixed.R::engine_pp_fixed_analytic` (binary conjugate Beta; continuous with the arm sds known) and
+**BayesPPD::two.grp.fixed.a0** through `engines/R/12_engine_bayesppd.R` — BayesPPD is the only implementation of this row
+that has been checked against an external reference (SAS PROC MCMC; see `platform_todo_detail.md` T2), and it returns
+the closed form.
 
 ## Smoke test
 
@@ -53,10 +57,10 @@ the logit intercept instead of Beta(1, 1)). Runtime under 1 s.
 
 | Endpoint | Platform engine | Code that exists | Gap |
 |---|---|---|---|
-| binary | ready (closed form + BayesPPD) | BayesPPD, hdbayes, psborrow2, StudyPrior | none |
-| continuous | ready since 2026-10-26 (closed form, arm sd known: `engine_pp_fixed_normal`, engines/R/22_engines_continuous.R; checked in test-continuous.R) | BayesPPD (separate variance per historical dataset), hdbayes, psborrow2, powerprior (common variance) | none for the engine; a cross-package comparison would need matching variance models (trap 2 in platform_todo_detail.md §5.1) |
+| binary | ready: hdbayes `glm.pp` (logistic, covariates); closed form + BayesPPD as references (test-power-prior-hdbayes.R, test-pp-fixed-analytic.R) | BayesPPD, hdbayes, psborrow2, StudyPrior | none |
+| continuous | ready: hdbayes `glm.pp` (normal, one variance estimated, covariates); the closed form with the arm sds known (`engine_pp_fixed_normal`) as reference (test-power-prior-hdbayes.R, test-continuous.R) | BayesPPD (separate variance per historical dataset), hdbayes, psborrow2, powerprior (common variance) | none |
 | count | none | BayesPPD (Poisson), hdbayes (poisson GLM) | engine; paper side only GLM-general (no dedicated count application) |
-| survival | none | hdbayes (PWE, AFT, cure; CmdStan), BayesPPDSurv (PWE), psborrow2 (Exp, WeibPH, PWE) | engine; Rockfish for hdbayes / psborrow2; BayesPPDSurv borrows on the treatment effect by default |
+| survival | ready (PP_FIXED 2.0, 2026-12-20): hdbayes `pwe.pp` (`engines/R/35_engine_power_prior_survival.R`), the proportional-hazards model of Psioda, Soukup & Ibrahim (2018); the previous Gamma-PWE engine (`engine_pp_fixed_survival`) stays as engine `analytic` | hdbayes (PWE, AFT, cure; CmdStan), BayesPPDSurv (PWE), psborrow2 (Exp, WeibPH, PWE) | per-study a0 only with engine analytic; not done: BayesPPDSurv (its normalized version does not share the baseline), psborrow2 (no normalized power prior). Comparison with the previous engine: `runs/survival_hdbayes/` and docs/design/SURVIVAL_ENDPOINT.md |
 
 ## TODOs
 

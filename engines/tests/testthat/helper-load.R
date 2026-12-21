@@ -18,3 +18,7 @@ example_estimand <- function() list(quantities = list("p_control", "p_treatment"
                                     treatment_prior = list(dist = "beta", a = 1, b = 1),
                                     control_vague_prior = list(dist = "beta", a = 1, b = 1))
 example_execution <- function(seed = 1, n_draws = 20000) list(seed = seed, n_draws = n_draws, credible_level = 0.95)
+# The anchors' closed form (engine analytic), which these tests check; their default engine since NO_BORROW / FULL_POOL
+# 2.0, hdbayes, has its own tests (test-power-prior-hdbayes.R, test-survival-power-prior-hdbayes.R).
+closed_form_anchor <- function(method_id, params = list())
+  if (method_id %in% c("NO_BORROW", "FULL_POOL") && is.null(params$engine)) c(params, list(engine = "analytic")) else params

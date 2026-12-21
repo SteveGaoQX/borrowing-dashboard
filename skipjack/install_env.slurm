@@ -71,7 +71,7 @@ mkdir -p "$RENV_PATHS_LIBRARY" "$CMDSTAN_DIR"
 # ---- renv ----------------------------------------------------------------------------------------------------------
 if has renv; then
   echo "== renv restore (engines/renv.lock; lockfile R 4.5.1, env R 4.4.1: the same mismatch Rockfish has, versions are pinned)"
-  (cd "$PROJECT/engines" && Rscript -e "options(repos = c(CRAN = '$CRAN'), Ncpus = $NCPU); renv::restore(prompt = FALSE)") || step_fail renv
+  (cd "$PROJECT/engines" && Rscript -e "options(repos = c(CRAN = '$CRAN'), Ncpus = $NCPU); renv::restore(packages = 'caret', prompt = FALSE); renv::restore(prompt = FALSE)") || step_fail renv   # caret first: SelectiveIntegrative imports it without listing it
 fi
 
 # ---- extra ---------------------------------------------------------------------------------------------------------

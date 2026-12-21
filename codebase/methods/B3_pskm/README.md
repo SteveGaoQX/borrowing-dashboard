@@ -45,13 +45,14 @@ cd borrowing-dashboard && Rscript codebase/methods/B3_pskm/smoke_test.R      # a
 Binary / continuous / count: not applicable (survival-only row). Within survival: single external source only
 (psrwe pools; MDS-1 pools H1–H4); no covariate adjustment in the outcome model (covariates only in the PS).
 
+## Validation runs
+
+`runs/` (details in `runs/README.md`): the no-borrowing case equals survfit / survdiff except the naive RMST SE, which
+psrwe integrates to the first event time after τ (0.8 % too large; this is the 0.6454 vs 0.6385 of the smoke test);
+given psrwe's borrowing amounts, a base-R rewrite of the estimator and its SEs equals psrwe to 1e-12 (its own borrowing amounts differ by up to 0.0011 patients); Chen et al. (2024) Tables 4–7 reproduced in 128 of 129
+checks on Cannon. With borrowing, psrwe's naive KM SE is survfit's infinitesimal jackknife, which is what the paper's
+"conventional" column uses.
+
 ## TODOs
 
-- Promote the degenerate check (T3-6) and the MDS-1 replicate check to saved runs; run all 25 MDS-1 replicates × 3
-  settings with 3.2-2 against the reference answers (about 8 min) and the 1000-rep M7 OCs on Rockfish.
 - Register entry (`PSKM`) and engine adapter, if B3 is to be callable by the agent.
-- Document the small RMST-SE difference: in the degenerate case psrwe's RMST-difference SE (0.6454) differs from the
-  root-sum-of-squares of `survfit`'s per-arm `se(rmean)` (0.6385) by about 1%; the point estimates agree to 1e-15.
-  Cause not investigated.
-- Confirm the M7 adapter's note that psrwe 3.2 weights the arm-specific overall curves by arm counts, so
-  S_T − S_C from `RCT_Summary` does not equal the reported effect (the effect uses all current patients).

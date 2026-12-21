@@ -102,6 +102,9 @@
         },
         "log_hr": {
           "$ref": "#/$defs/summary"
+        },
+        "survival_difference": {
+          "$ref": "#/$defs/summary"
         }
       }
     },
@@ -184,7 +187,8 @@
                   "historical_n_pooled",
                   "normal_precision_sigma_ref",
                   "gamma_shape_events",
-                  "elir_events"
+                  "elir_events",
+                  "a0_weighted_external_n"
                 ]
               },
               "note": {
@@ -213,16 +217,23 @@
                 "a0_posterior_mean",
                 "a0_posterior_median",
                 "eb_marginal_mle_exposure_fraction",
+                "eb_marginal_mle_delta",
                 "rmap_prespecified_informative_weight",
                 "rmap_posterior_informative_weight",
+                "eb_rmap_informative_weight",
+                "leap_exchangeability_posterior_mean",
                 "sam_data_dependent_weight",
                 "ps_borrow_total",
                 "pooling_indicator",
                 "commensurate_tau_posterior_median",
                 "discount_alpha",
+                "elastic_g",
                 "none",
                 "exnex_prior_ex_probability",
-                "external_weight_fixed"
+                "external_weight_fixed",
+                "selected_external_count",
+                "tan_two_step_weight",
+                "cwpp_mean_case_weight"
               ]
             },
             "note": {
@@ -583,6 +594,13 @@
           },
           "test": {
             "type": "string"
+          },
+          "sides": {
+            "enum": [
+              "one-sided",
+              "two-sided"
+            ],
+            "description": "absent = one-sided; two-sided p-values are judged at twice the one-sided level (one-sided 0.025 / two-sided 0.05), and only in the rule's direction"
           }
         }
       }
@@ -722,6 +740,115 @@
               }
             }
           }
+        },
+        "tests": {
+          "type": "array",
+          "description": "frequentist tests of a survival engine at t* (PSKM: RMST difference, survival difference, stratified log-rank)",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "statistic",
+              "estimate",
+              "se",
+              "sides",
+              "alpha",
+              "rejects"
+            ],
+            "properties": {
+              "statistic": {
+                "enum": [
+                  "rmst_difference",
+                  "survival_difference",
+                  "logrank"
+                ]
+              },
+              "definition": {
+                "type": "string"
+              },
+              "estimate": {
+                "type": "number"
+              },
+              "se": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "favourable_direction": {
+                "enum": [
+                  "positive",
+                  "negative"
+                ]
+              },
+              "sides": {
+                "enum": [
+                  "one-sided",
+                  "two-sided"
+                ]
+              },
+              "alpha": {
+                "type": "number"
+              },
+              "p_value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "rejects": {
+                "type": "boolean"
+              },
+              "favourable": {
+                "type": "boolean"
+              },
+              "note": {
+                "type": "string",
+                "description": "why z and p_value are absent (the test was not computed)"
+              }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "z",
+                  "p_value"
+                ],
+                "not": {
+                  "required": [
+                    "note"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "note"
+                ],
+                "properties": {
+                  "rejects": {
+                    "const": false
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "z"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "p_value"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "favourable"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
         }
       }
     }
@@ -757,6 +884,14 @@
         "se_method": {
           "type": "string"
         },
+        "estimable": {
+          "type": "boolean",
+          "description": "false when the engine judges the quantity not estimable on these data (e.g. an arm without events); the numbers are reported but no decision rule is judged on it"
+        },
+        "not_estimable": {
+          "type": "string",
+          "description": "why the quantity is not estimable (with estimable = false)"
+        },
         "interval": {
           "type": "object",
           "additionalProperties": false,
@@ -790,7 +925,9 @@
           "enum": [
             "composite_likelihood",
             "maximum_likelihood",
-            "weighted_likelihood"
+            "weighted_likelihood",
+            "ps_stratified_km",
+            "estimating_equation"
           ]
         },
         "note": {

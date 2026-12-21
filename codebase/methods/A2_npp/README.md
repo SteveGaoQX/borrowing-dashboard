@@ -1,6 +1,6 @@
 # A2 — Normalized power prior (random a0)
 
-Register id: `NPP` (status `ready`, binary, continuous and Gamma-PWE survival) in `src/dynborrow/register/methods.yaml`.
+Register id: `NPP` (status `ready`, binary, continuous and survival) in `src/dynborrow/register/methods.yaml`.
 Review row A2 of `stat_ai/borrowing_review/borrowing_methods_table.md` (refs [4] Duan et al. 2006, [5] Neuenschwander
 et al. 2009, [6] Carvalho & Ibrahim 2021; NAPP in [2]).
 
@@ -39,9 +39,29 @@ external reference) and **BayesPPD::two.grp.random.a0** (slice sampler), via `en
 `12_engine_bayesppd.R`. Formulation differences the engines label: BayesPPD gives each historical study its own
 independent a0; NPP takes one historical dataset, so several studies are pooled.
 
+**Continuous (NPP 2.0): hdbayes `lm.npp`** through `engines/R/35_engine_power_prior_hdbayes.R` (Steve, 2026-12-20): the
+normal linear model with one variance for all patients, estimated, an independent a0_h ~ Beta(a, b) per historical study,
+the exact normalizing constant, and the participant-level covariates when the data have them
+(docs/design/POWER_PRIOR_HDBAYES.md). Because the variance is shared, a0 also falls when the external sds differ from
+the current ones. The quadrature engine with the arm sds known (`engine_npp_quadrature_normal`) is kept as the
+continuous reference for tests and benchmarks. Binary stays on quadrature.
+
 ## Smoke test
 
-### Survival implementation (2026-11-06)
+### Survival: hdbayes pwe.npp (NPP 2.0, 2026-12-20)
+
+The survival default is hdbayes 0.2.0 `pwe.npp`
+([engine](../../../engines/R/35_engine_power_prior_survival.R)): the proportional-hazards piecewise-exponential model,
+baseline hazards shared by the current and external controls with hdbayes' half-normal(0, 10) initial prior, the log HR
+as the treatment coefficient (the plan's log HR prior), covariates from participant-level records when every external
+study has them, one a0 ~ Beta(c, d) for all external studies, and log C(a0) from `pwe.npp.lognc` (bridge sampling) on an
+a0 grid, kept for reuse with the same external data; the grid is refined where the a0 posterior sits when it does not
+resolve it (a precise, conflicting history), checked against numerical integration. RMST, survival at t* and the log HR come from one fit, so log_hr is
+available. With summary-only data each arm and external study becomes whole pseudo-patients with exactly its events and
+exposure per interval (same likelihood). Tests: `engines/tests/testthat/test-survival-power-prior-hdbayes.R`. Comparison
+with the previous engine below: `../A1_pp_fixed/runs/survival_hdbayes/` and docs/design/SURVIVAL_ENDPOINT.md.
+
+### Previous survival engine (2026-11-06; engine `quadrature`, kept as a reference)
 
 The dedicated [survival engine](../../../engines/R/28_engine_npp_survival.R) uses
 piecewise-exponential hazards on the dataset's time breaks, proper independent
@@ -95,9 +115,9 @@ and BayesPPD 1.1.3 (0.4265, 0.3500) short chains (2000 draws after 500 burn-in) 
 | Endpoint | Platform engine | Code that exists | Gap |
 |---|---|---|---|
 | binary | ready (quadrature + NPP + BayesPPD) | NPP, BayesPPD, hdbayes, npowerPrioR | none |
-| continuous | platform engine `engine_npp_quadrature_normal` (2026-10-27, arm sds known, closed-form C(a0)), equal to numerical integration of the definition | NPP (`NormalNPP_MCMC`), BayesPPD, hdbayes `lm.npp` / `glm.npp`: one shared unknown variance, a different formulation (a0 also reacts to the sample variances) | optional C6/C7 comparisons (no shared-variance entry: Steve, 2026-10-27) |
+| continuous | hdbayes `lm.npp` (one shared variance estimated, one a0 per study, covariates; test-power-prior-hdbayes.R); reference `engine_npp_quadrature_normal` (arm sds known, closed-form C(a0)), equal to numerical integration of the definition | NPP (`NormalNPP_MCMC`), BayesPPD, hdbayes `lm.npp` / `glm.npp` | none |
 | count | none | NPP `PoissonNPP_MCMC` (analytic constant), BayesPPD, hdbayes | engine (Poisson-Gamma constant is analytic) |
-| survival | local Gamma-PWE quadrature engine (2026-11-06), survival/RMST only | hdbayes `pwe.npp`, `aft.npp` (non-PH), `curepwe.npp` (CmdStan); BayesPPDSurv `phm.random.a0` (approximation only) | log_hr, covariates, and external package comparison remain open; these packages need not use the same model |
+| survival | hdbayes `pwe.npp` (NPP 2.0, 2026-12-20; PH, log HR, covariates from records); the previous Gamma-PWE quadrature engine stays as engine `quadrature` (survival/RMST only) | hdbayes `pwe.npp`, `aft.npp` (non-PH), `curepwe.npp` (CmdStan); BayesPPDSurv `phm.random.a0` (approximation only) | per-study a0 (hdbayes stacks the external studies); BayesPPDSurv not done (its normalized version does not share the baseline) |
 
 ## TODOs
 

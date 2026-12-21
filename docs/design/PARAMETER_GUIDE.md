@@ -104,6 +104,8 @@ What the runs show, and what the sentences therefore say:
 - **SURV_EXNEX `ex_probability`**: more borrowing as it grows; 1 is the exchangeable (MAP) analysis. A smaller `nex_sd`
   makes the non-exchangeable component informative around its centre (the MAP mean by default), so the borrowed
   fraction rises at 0.5.
+- **COMMENSURATE_SURV `tau_prior`**: on the survival example, Gamma(1, 0.001) (prior mean of tau 1000) gives a control
+  RMST posterior sd of 0.36 against 0.96 under Gamma(1, 10) (prior mean 0.1): more weight on a large tau borrows more.
 
 Not checked by a run, stated from the model's definition: COMMENSURATE (`tau_prior`, `tau_fixed`, `drop_external`, the
 two vague priors), DISCOUNT_PRIOR `fix_alpha` and `discount_function`, SURV_EXNEX `nex_mean` and `hyperpriors`, RMAP's

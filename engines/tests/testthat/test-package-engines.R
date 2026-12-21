@@ -42,6 +42,28 @@ test_that("rMAP engine runs, labels ESS definitions, and robust weight updates u
   expect_true(abs(sum(vapply(r_conc$borrowing$control_prior_mixture, `[[`, numeric(1), "weight")) - 1) < 1e-8)
 })
 
+test_that("rMAP with one historical study uses the study directly, not a MAP prior (RMAP 1.7)", {
+  skip_if_not_installed("RBesT")
+  # binary: informative component Beta(1 + x_h, 1 + n_h - x_h), robustified with Beta(1, 1); exact conjugate posterior
+  ds <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30)), xc = 9, nc = 30)
+  r <- engine_rmap_rbest(ds, list(robust_weight = 0.2), example_estimand(), example_execution(seed = 5, n_draws = 20000))
+  mix <- r$borrowing$control_prior_mixture
+  expect_equal(c(mix[[1]]$weight, mix[[1]]$a, mix[[1]]$b), c(0.8, 31, 71))
+  expect_equal(c(mix[[2]]$weight, mix[[2]]$a, mix[[2]]$b), c(0.2, 1, 1))
+  post <- RBesT::postmix(RBesT::mixbeta(c(0.8, 31, 71), c(0.2, 1, 1)), r = 9, n = 30)
+  expect_equal(r$borrowing$conflict_diagnostics$posterior_informative_weight, unname(post[1, 1]), tolerance = 1e-10)
+  expect_match(r$borrowing$prior_description, "one historical study used directly.*not a MAP prior")
+  expect_true(any(grepl("not a MAP prior", r$warnings)))
+  expect_gt(r$borrowing$conflict_diagnostics$map_ess[[1]]$value, 100)   # ~102 patients, not the ~9 a one-study gMAP gives
+  # continuous: N(mean_h, sd_h^2 / n_h) with sigma = sd_h; the intercept prior is not used
+  dc <- cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, mean = 10, sd = 4)))
+  rc <- engine_rmap_rbest(dc, list(robust_weight = 0.2, beta_prior = list(mean = "historical_mean")), cont_estimand(), list(seed = 3, n_draws = 20000))
+  m1 <- rc$borrowing$control_prior_mixture[[1]]
+  expect_equal(c(m1$weight, m1$mean, m1$sd), c(0.8, 10, 0.4))
+  expect_equal(rc$borrowing$conflict_diagnostics$sigma_historical, 4)
+  expect_match(rc$borrowing$prior_description, "one historical study used directly.*beta_prior is not used")
+})
+
 test_that("rMAP robust component follows robust_mean by the RBesT rule, Beta(2m, 2(1 - m))", {
   skip_if_not_installed("RBesT")
   map <- RBesT::mixbeta(c(0.6, 20, 60), c(0.4, 5, 12))
@@ -58,6 +80,84 @@ test_that("rMAP robust component follows robust_mean by the RBesT rule, Beta(2m,
   expect_error(rmap_check_robust_component(0.2, 0.7), "ELIR")
   expect_true(rmap_check_robust_component(0.2, 0.5))
   expect_true(rmap_check_robust_component(0, 0.3))      # no robust component, nothing to check
+  # called directly (no register check), a robust weight outside [0, 1] is refused before any MCMC
+  for (bad in list(-0.1, 1.5, NA_real_, "0.2"))
+    expect_error(engine_rmap_rbest(example_dataset(), list(robust_weight = bad), example_estimand(), example_execution()), "robust_weight must lie in")
+})
+
+test_that("MAP settings whose defaults changed are filled before the cache key; SAM keeps the old ones", {
+  expect_equal(map_with_defaults(list())[c("tau_prior", "n_components")], list(tau_prior = list(dist = "HalfNormal", scale = 1), n_components = 4L))
+  expect_equal(map_with_defaults(list(), tau_scale = 0.5, n_components = 3L)$tau_prior$scale, 0.5)
+  given <- list(tau_prior = list(dist = "HalfNormal", scale = 0.25), n_components = 2L)
+  expect_identical(map_with_defaults(given)[names(given)], given)                  # explicit values are never replaced
+  expect_null(map_with_defaults(list(), tau_scale = NULL)$tau_prior)              # continuous: tau default unchanged
+  # a frozen cache made before RMAP 1.3 / 1.4 stored an omitted setting as NULL; it must not answer for the new defaults
+  hc <- hist_counts(example_dataset()); keys <- c("tau_prior", "n_components", "mcmc", "beta_prior_sd")
+  cache <- new.env(); cache$.frozen <- TRUE
+  old_key <- paste(deparse(list("binomial", hc, map_settings(list(), keys)), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = "")
+  assign(old_key, list(stale = TRUE), envir = cache)
+  old <- options(borrowengines.map_cache = cache); on.exit(options(old))
+  expect_error(fit_map_mixture(hc, list(), list(seed = 1)), "not in the prefit MAP cache")
+  # but a key that asks for exactly the old defaults (the benchmarks pin them) is answered by that entry
+  pinned <- list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 3L)
+  expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$stale)
+  expect_true(fit_map_mixture(hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 3), list(seed = 1))$stale)
+  expect_true(fit_map_mixture(hc, list(tau_prior = list(scale = 0.5), n_components = 3L), list(seed = 1))$stale)   # dist implied
+  assign(old_key, list(tau_prior = list(dist = "HalfNormal", scale = 1)), envir = cache)                              # fitted with another tau
+  expect_error(fit_map_mixture(hc, pinned, list(seed = 1)), "not in the prefit MAP cache")
+  assign(old_key, list(stale = TRUE), envir = cache)
+  expect_error(fit_map_mixture(hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 4L), list(seed = 1)), "not in the prefit MAP cache")
+  expect_error(fit_map_mixture(hc, list(tau_prior = list(dist = "HalfNormal", scale = 1), n_components = 3L), list(seed = 1)), "not in the prefit MAP cache")
+  # an entry stored with the tau prior written out and n_components NULL (the Track S pilot's prefit file)
+  part <- map_settings(list(tau_prior = list(dist = "HalfNormal", scale = 0.5)), keys)
+  assign(paste(deparse(list("binomial", hc, part), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = ""),
+         list(pilot = TRUE), envir = cache)
+  expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$pilot)
+  # the caller leaves dist implied while the entry wrote it out (only n_components omitted): found, not refitted
+  expect_true(fit_map_mixture(hc, list(tau_prior = list(scale = 0.5), n_components = 3L), list(seed = 1))$pilot)
+  # and the other way round: an entry with dist implied answers a key with it written out
+  rm(list = ls(cache), envir = cache)
+  imp <- map_settings(list(tau_prior = list(scale = 0.5)), keys)
+  assign(paste(deparse(list("binomial", hc, imp), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = ""),
+         list(implied = TRUE), envir = cache)
+  expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$implied)
+  # an entry with scale written before dist
+  rm(list = ls(cache), envir = cache)
+  rev <- map_settings(list(tau_prior = list(scale = 0.5, dist = "HalfNormal"), n_components = 3L), keys)
+  assign(paste(deparse(list("binomial", hc, rev), control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")), collapse = ""),
+         list(reversed = TRUE), envir = cache)
+  expect_true(fit_map_mixture(hc, list(tau_prior = list(scale = 0.5), n_components = 3L), list(seed = 1))$reversed)
+  expect_true(fit_map_mixture(hc, pinned, list(seed = 1))$reversed)
+  # continuous: only n_components had an old default in the key; a NULL tau prior stays as it is, a written-out one is
+  # also tried with dist implied
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = NULL, n_components = 3L))), 1)
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 4L))), 2)
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = list(dist = "HalfCauchy", scale = 0.5), n_components = 4L))), 0)
+  # continuous intercept prior: {mean: 0, sd: "wide"} is what a NULL meant before RMAP 1.6; any other prior has no alias
+  wide <- map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = 0, sd = "wide"), n_components = 4L)))
+  expect_length(wide, 3); expect_null(wide[[2]][[3]]$beta_prior); expect_identical(wide[[3]][[3]]$beta_prior, list()); expect_true("beta_prior" %in% names(wide[[2]][[3]]))
+  expect_silent(nohm <- map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = "historical_mean", sd = "wide"), n_components = 4L))))
+  expect_length(nohm, 0)
+  # a mean-only prior before 1.6 had sd 100 sigma_h: {mean: -40, sd: "wide"} finds it
+  m40 <- map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = -40, sd = "wide"), n_components = 4L)))
+  expect_length(m40, 1); expect_identical(m40[[1]][[3]]$beta_prior, list(mean = -40))
+  # {mean: 0, sd: 88} finds an entry written {sd: 88}; a non-zero centre has no such alias
+  s88 <- map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = 0, sd = 88), n_components = 4L)))
+  expect_length(s88, 1); expect_identical(s88[[1]][[3]]$beta_prior, list(sd = 88))
+  expect_length(map_legacy_keys(list("normal", hc, list(tau_prior = NULL, beta_prior = list(mean = 5, sd = 88), n_components = 4L))), 0)
+})
+
+test_that("an old prefit entry is checked against a refit with its own settings, not today's defaults", {
+  # sim_map_report() refits each entry with another seed; a NULL setting meant the default of its time
+  expect_equal(map_settings_as_fitted("binomial", list(tau_prior = NULL, n_components = NULL, mcmc = NULL)),
+               list(tau_prior = list(dist = "HalfNormal", scale = 0.5), n_components = 3L, mcmc = NULL))
+  expect_equal(map_settings_as_fitted("normal", list(tau_prior = NULL, beta_prior = NULL, n_components = NULL)),
+               list(tau_prior = NULL, beta_prior = NULL, n_components = 3L))
+  # a binary fit that recorded its tau prior is refitted with that one
+  expect_equal(map_settings_as_fitted("binomial", list(tau_prior = NULL, n_components = 3L), list(dist = "HalfNormal", scale = 1))$tau_prior,
+               list(dist = "HalfNormal", scale = 1))
+  now <- list(tau_prior = list(dist = "HalfNormal", scale = 1), n_components = 4L)
+  expect_identical(map_settings_as_fitted("binomial", now), now)
 })
 
 test_that("SAM weight falls under conflict and the engine reproduces SAMprior::SAM_weight", {

@@ -9,7 +9,7 @@ surv_estimand <- function(t_star = NULL, log_hr = TRUE, shape = 0.001, rate = 0.
   e
 }
 surv_env <- function(method_id, params = list(), rules = list(), estimand = surv_estimand(), seed = 11, n_draws = 40000)
-  list(config = list(config_id = tolower(method_id), method_id = method_id, role = "primary", label = method_id, params = params),
+  list(config = list(config_id = tolower(method_id), method_id = method_id, role = "primary", label = method_id, params = closed_form_anchor(method_id, params)),
        estimand = estimand, execution = list(seed = seed, n_draws = n_draws, credible_level = 0.95), decision_rules = rules,
        data_hash = "sha256:test", config_hash = "sha256:test", method_version = "test")
 
@@ -45,7 +45,9 @@ fiocco_dataset <- function(fx = fiocco_fixture()) {
   b <- as.numeric(unlist(fx$time_breaks))
   ev <- lapply(fx$events, function(x) as.numeric(unlist(x))); ex <- lapply(fx$exposure, function(x) as.numeric(unlist(x)))
   tgt <- fx$target_study
-  ds <- surv_dataset(breaks = b, ctl = list(r = ev[[tgt]], E = ex[[tgt]]), trt = list(r = ev[[tgt]], E = ex[[tgt]]),
+  # RN2020's Fiocco analysis has no treatment arm: an arm without exposure leaves SURV_EXNEX's proportional-hazards fit
+  # equal to the paper's control-only EXNEX (the treatment likelihood is constant); its treatment estimates mean nothing
+  ds <- surv_dataset(breaks = b, ctl = list(r = ev[[tgt]], E = ex[[tgt]]), trt = list(r = 0 * ev[[tgt]], E = 0 * ex[[tgt]]),
                      hist = lapply(setdiff(seq_along(ev), tgt), function(j) list(r = ev[[j]], E = ex[[j]])))
   ds$endpoint$time_unit <- "years"
   ds

@@ -1,0 +1,13 @@
+{
+ "pass_rule": "pass = all 7 checks in actual.json pass (every |psrwe - reference| <= 1e-10 over the 20 data sets)",
+ "reference": "survival 3.8.3 on the current trial, computed in run.R: survfit KM and Greenwood SE per arm at tau; survdiff on the data cut at tau (O - E of the treated arm, sqrt of its variance); survfit rmean up to tau (RMST difference, SE = sqrt of the sum of the two arms' se(rmean)^2). Check 7 compares psrwe's RMST SE with the same variance formula integrated to the first event time after tau.",
+ "checks": [
+  "KM survival at tau, both arms",
+  "KM Greenwood SE at tau, both arms",
+  "log-rank O - E at tau",
+  "log-rank SD at tau",
+  "RMST difference at tau",
+  "RMST SE (naive) = survfit",
+  "RMST SE (naive) = formula integrated to the first event time after tau"
+ ]
+}

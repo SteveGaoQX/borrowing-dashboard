@@ -27,7 +27,7 @@ beta_mix_post <- function(w, a, b, x, n) {
 # Studio run 20261129T191541-840a3f: current controls 17/50, treated 50/100, one history 123/300, Beta(1, 1) priors
 ex_ds <- function() example_dataset(hist = list(list(study_id = "EXT1", arm = "control", n = 300, x = 123)), xt = 50, nt = 100, xc = 17, nc = 50)
 ex_env <- function(method_id, params = list(), rules = list(list(name = "superiority", quantity = "risk_difference", direction = "greater", threshold = 0, probability = 0.975)))
-  list(config = list(config_id = tolower(method_id), method_id = method_id, role = "comparator", params = params, label = method_id),
+  list(config = list(config_id = tolower(method_id), method_id = method_id, role = "comparator", params = closed_form_anchor(method_id, params), label = method_id),
        estimand = example_estimand(), execution = list(seed = 20261020, n_draws = 20000, credible_level = 0.95), decision_rules = rules,
        data_hash = "sha256:test", config_hash = "sha256:test", method_version = "test")
 
@@ -148,7 +148,7 @@ test_that("every binary quantity and direction through the engine; a harmful-out
                 list(name = "pc_gt", quantity = "p_control", direction = "greater", threshold = 0.3),
                 list(name = "pc_lt", quantity = "p_control", direction = "less", threshold = 0.3),
                 list(name = "pt_lt", quantity = "p_treatment", direction = "less", threshold = 0.45))
-  pp <- run_configuration(ex_env("PP_FIXED", list(a0 = 0.25), rules), ex_ds())   # control Beta(1 + 17 + 30.75, 1 + 33 + 44.25)
+  pp <- run_configuration(ex_env("PP_FIXED", list(a0 = 0.25, engine = "analytic"), rules), ex_ds())   # control Beta(1 + 17 + 30.75, 1 + 33 + 44.25)
   dp <- setNames(lapply(pp$decision_probabilities, `[[`, "posterior_probability"), vapply(pp$decision_probabilities, `[[`, "", "name"))
   ac <- 1 + 17 + 0.25 * 123; bc <- 1 + 33 + 0.25 * 177
   expect_equal(dp$rd_lt, swapped(-0.05, 1, ac, bc, 51, 51, FALSE), tolerance = 1e-9)
@@ -194,7 +194,7 @@ test_that("rules computed from draws say so: basis and Monte Carlo SE (independe
   d <- sr$decision_probabilities[[1]]
   expect_equal(d$basis, "monte_carlo"); expect_equal(d$mc_se, sqrt(d$posterior_probability * (1 - d$posterior_probability) / 40000))
   # continuous normal mixtures are exact
-  cr <- run_configuration(cont_env("PP_FIXED", list(a0 = 0.5), list(list(name = "sup", quantity = "mean_difference", direction = "greater", threshold = 0))), cont_dataset())
+  cr <- run_configuration(cont_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), list(list(name = "sup", quantity = "mean_difference", direction = "greater", threshold = 0))), cont_dataset())
   expect_equal(cr$decision_probabilities[[1]]$basis, "exact"); expect_false("mc_se" %in% names(cr$decision_probabilities[[1]]))
 })
 
