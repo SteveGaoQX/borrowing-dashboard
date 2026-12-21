@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-20"
 changelog:
+  - "2026-12-20: DISCOUNT_PRIOR 1.1 -> 1.2 (Steve, 2026-12-20: discount prior survival into Studio): survival endpoint added, bayesDP 1.3.9 bdpsurvival(method = 'fixed') on the dataset's intervals, control arm only, historical studies pooled, Monte Carlo p_hat (100,000 draws), bayesDP's weighted log HR; method = 'mc' and treatment borrowing not offered."
   - "2026-12-20: SAM 1.3 -> 1.4 (Steve, 2026-12-20: put SAM survival into Studio, following the paper): survival endpoint added, the paper's exponential model (Yang et al. 2023, Web Appendix D) with the SAM mixture of Gamma priors on the control hazard, delta on the hazard scale (required, no default), vague component Gamma(0.1, 0.1) as the paper's example; binary and continuous unchanged"
   - "2026-12-20: SURV_EXNEX 2.0 -> 2.1: eta's default prior is the paper's analysis prior N(log(pooled historical events / exposure), 1) (RN2020 Sec. 3.1 (ii); was N(0, 10^2)), used for the MAP prior derivation and the analysis; the stratified current-only reference keeps eta ~ N(0, 10^2) (Sec. 3.1 (iii)) whatever the analysis hyperpriors. hyperpriors.initial_mean takes a number or historical_pooled. A saved 2.0 analysis is refused"
   - "2026-12-20: PS_COMMENSURATE 0.0 -> 1.0 (ready, binary; Steve, 2026-12-20: one method with both weighting and matching, weighting by default; defaults as the paper; matching as the authors' code; wrap psborrow2): step 1 PS weights (sum = number of external controls, Kish as an option) or optimal 1:1 matching of all current patients, step 2 psborrow2's commensurate prior with likelihood weights, tau ~ Gamma(1, 1). The separate entry PS_COMMENSURATE_MATCHED is removed (now route = matching)"
@@ -1119,12 +1120,12 @@ methods:
     name: Bayesian discount prior (stochastic-comparison power prior)
     family: discrepancy_weighted
     review_row: A11
-    version: "1.1"
+    version: "1.2"
     status: ready
-    endpoints: [binary, continuous]
+    endpoints: [binary, continuous, survival]
     references:
       - Haddad, Himes, Thompson, Irony, Nair (2017) Incorporation of stochastic engineering models as prior information in Bayesian medical device trials. Journal of Biopharmaceutical Statistics 27:1089-1103.
-      - bayesDP (CRAN; Balcome, Musgrove, Haddad): bdpbinomial and bdpnormal, discount_function weibull / scaledweibull / identity.
+      - bayesDP (CRAN; Balcome, Musgrove, Haddad): bdpbinomial and bdpnormal, discount_function weibull / scaledweibull / identity; bdpsurvival 1.3.9 for the survival endpoint.
     model: >
       Power prior on the pooled historical controls whose exponent alpha is chosen by the data. A stochastic comparison
       of the current and the historical control rate under their independent Beta posteriors gives
@@ -1137,8 +1138,15 @@ methods:
       in closed form (with a flat vague prior p_hat is the two-sided p-value of test-then-pool's z-test); the control prior
       is the vague prior times the pooled historical likelihood raised to alpha, i.e. the fixed power prior with a0 = alpha.
       bayesDP's bdpnormal draws each arm's variance from its posterior instead (t-type posteriors of the means).
+      Survival (bayesDP 1.3.9 bdpsurvival, method = "fixed"; the paper has one sentence on survival): piecewise-exponential
+      control hazards on the dataset's intervals, historical studies pooled. Per interval, separate Gamma posteriors of the current
+      and the historical control hazard under the control vague prior; their log hazard differences are averaged with weights
+      1 / (trigamma + trigamma), q = P(that average > 0) by Monte Carlo, p_hat = 2 min(q, 1 - q), alpha as above. Control hazard
+      of interval k ~ Gamma(a + r_k + alpha r0_k, b + E_k + alpha E0_k); treatment hazards from their own Gamma posteriors. The
+      log HR is bayesDP's: per draw, the interval log hazard ratios averaged with weights 1 / their variance across draws (no
+      proportional-hazards model); RMST and survival at t* from the same draws. Not offered: method = "mc", treatment-arm borrowing.
     weight_definition: discount_alpha (data-dependent power-prior exponent on the pooled historical controls, in [0, alpha_max]; never prespecified)
-    ess_definition: beta_a_plus_b of the control prior (a + b + alpha n_0), comparable to the fixed power prior's; continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd)
+    ess_definition: beta_a_plus_b of the control prior (a + b + alpha n_0), comparable to the fixed power prior's; continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd); survival gamma_shape_events (sum of the interval Gamma shapes, the ENE)
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       discount_function: "The curve that turns the agreement between the historical and current controls (a posterior probability p) into the weight alpha: weibull (default), scaledweibull, or identity (alpha = p)."
       alpha_max: "Cap on the weight alpha: 0 = no borrowing, 1 = the curve's full weight."
@@ -1172,9 +1180,22 @@ methods:
           p_hat_method: {enum: [exact, monte_carlo], default: exact, description: "exact = closed form from the two normal posteriors; monte_carlo = the same comparison by simulation"}
           number_mcmc: {type: integer, minimum: 1000, default: 10000, description: "draws for the Monte Carlo p_hat"}
           engine: {enum: [analytic], default: analytic, description: "the bayesDP engine is binary-only here: bdpnormal treats the arm variances as unknown (it is the continuous cross-check in the tests)"}
+      survival:
+        type: object
+        additionalProperties: false
+        properties:
+          discount_function: {enum: [weibull, scaledweibull, identity], default: weibull}
+          alpha_max: {type: number, minimum: 0, maximum: 1, default: 1, description: "cap on alpha; 0 = no borrowing"}
+          weibull_shape: {type: number, exclusiveMinimum: 0, default: 3}
+          weibull_scale: {type: number, exclusiveMinimum: 0, default: 0.135}
+          fix_alpha: {type: boolean, default: false, description: "true holds alpha at alpha_max (a fixed power prior; degenerate check)"}
+          p_hat_method: {enum: [monte_carlo], default: monte_carlo, description: "bayesDP's method = 'fixed' estimates p_hat by Monte Carlo; no closed form on survival"}
+          number_mcmc: {type: integer, minimum: 1000, default: 100000, description: "draws for the Monte Carlo p_hat"}
+          engine: {enum: [analytic], default: analytic, description: "engine_discount_prior_survival, bayesDP 1.3.9 bdpsurvival(method = 'fixed') on the dataset's interval summaries"}
     engines:
       - {name: analytic, package: borrowengines, function: engine_discount_prior, site: local, note: "exact p_hat by quadrature, conjugate posterior; primary; continuous: closed-form p_hat and normal power prior, engine_discount_prior_normal"}
       - {name: bayesDP, package: bayesDP, function: "bdpbinomial(method = 'fixed')", site: local, note: "cross-check engine; Monte Carlo p_hat; binary only"}
+      - {name: analytic, package: borrowengines, function: engine_discount_prior_survival, site: local, note: "survival (40_engine_discount_survival.R): bayesDP 1.3.9 bdpsurvival(method = 'fixed') on the interval summaries, control arm only"}
     assumptions: [historical studies pooled into one external cohort; alpha reacts to the difference in rates (means for a continuous endpoint) only (through p_hat), so a small historical sample with a similar rate or mean borrows fully; Weibull shape and scale set how fast borrowing is withdrawn and must be prespecified; p_hat is a two-sided tail probability, not a probability of exchangeability]
     validation_evidence:
       - "bayesDP 1.3.8 bdpbinomial(method = 'fixed', 200,000 draws) vs the analytic engine on concordant, conflicting and mildly shifted history, Weibull and identity discount functions: p_hat within 0.01, alpha within 0.02, p_c posterior mean and sd within 0.005, RD mean within 0.01; with fix_alpha the two agree to 0.003 (test-discount-prior.R, 65 assertions, R 4.5.1 2026-10-18)"
@@ -1182,6 +1203,7 @@ methods:
       - alpha near 1 under agreement (p_hat > 0.5) and below 1e-6 under 30% vs 70% conflict; Weibull withdraws borrowing faster than the identity function under a mild shift (test-discount-prior.R)
       - "continuous: p_hat, alpha, the control prior and posterior equal the closed form to 1e-12; fix_alpha with alpha_max 1 / 0.5 equals PP_FIXED a0 = 1 / 0.5 and alpha_max = 0 equals NO_BORROW to 1e-12; with a flat vague prior p_hat equals the two-sided p-value of the test-then-pool z-test; the Monte Carlo p_hat agrees with the closed form within Monte Carlo error (test-continuous-discount-prior.R, 2026-10-27)"
       - "continuous vs bayesDP 1.3.8 bdpnormal(method = 'fixed'): bdpnormal draws each arm's variance from its posterior (sigma^2 ~ Inv-Gamma((N - 1) / 2, (N - 1) s^2 / 2), mean ~ N(ybar, sigma^2 / N)), so its posteriors of the means are t-type, while the engine treats the sds as known. With each arm's n multiplied by 10^4 and its sd by 100 (same standard errors, variance pinned) bdpnormal equals the engine within Monte Carlo error: p_hat, alpha, and the control posterior mean and sd at bdpnormal's alpha. On the data as given, bdpnormal's p_hat equals the exact t-based p_hat computed by numerical integration and its no-borrowing posterior sd is the t factor sqrt((N - 1) / (N - 3)) larger, so the remaining difference is the variance treatment and nothing else (test-continuous-discount-prior.R, 2026-10-27)"
+      - "survival (DISCOUNT_PRIOR 1.2): with number_mcmc = n_draws and Gamma(0.1, 0.1) priors the engine reproduces bayesDP 1.3.9's posterior_survival / bdp_survival_effect (its R source, run on the same interval summaries and seed) draw for draw: p_hat identical, alpha, survival at t* and the log HR to 1e-12, for identity, Weibull, scaled Weibull, two pooled studies and fix_alpha; the control posterior equals the closed-form Gamma survival at t*; fix_alpha with alpha_max 0 / 1 gives NO_BORROW / FULL_POOL (ENE exactly, RMST within Monte Carlo error) (test-discount-survival.R)"
     support_boundaries: [one alpha for all historical studies (pooled); no treatment-arm borrowing; alpha_max < 1 caps borrowing but does not change the comparison; operating characteristics depend strongly on the Weibull scale, so report a sensitivity grid over it; continuous arm sd treated as known]
 
   - method_id: TEST_THEN_POOL

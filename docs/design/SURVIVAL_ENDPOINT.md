@@ -236,8 +236,9 @@ further substantive issues.
 - **PSKM** (psrwe, checklist B3, already validated): a covariate-aware route on records, frequentist; next in line.
 - **Conditional (covariate-adjusted) HR** and any covariate model; median survival (needs extrapolation beyond the last
   break, review §2.9(c)).
-- The other methods on survival (RMAP as a global robust MAP, discount prior, test-then-pool, PSCL, PS-SAM): each needs
-  its own formulation (SAM has the paper's exponential one, section below; commensurate has COMMENSURATE_SURV). NPP was added on 2026-11-06 (Zhenyu Tan, reviewed 2026-11-10; section
+- The other methods on survival (RMAP as a global robust MAP, test-then-pool, PSCL, PS-SAM): each needs its own
+  formulation (SAM has the paper's exponential one and the discount prior bayesDP's, sections below; commensurate has
+  COMMENSURATE_SURV). NPP was added on 2026-11-06 (Zhenyu Tan, reviewed 2026-11-10; section
   above). Survival offers only the per-interval robust version (SURV_EXNEX); a
   global rMAP (one weight for the whole curve) or an AFT rMAP comes later if it is needed.
 - Operating characteristics for survival (`engines/R/80_simulate.R` is binary and continuous), with each method checked
@@ -314,4 +315,23 @@ The exponential model and the other rows' piecewise hazards answer RMST at t* wi
 constant over time the SAM row's control RMST differs from the no-borrowing row's even at weight 0. Compare-all leaves SAM
 out on survival until delta is set; Studio asks for it like PSKM's tau. Not done: PWE version (the paper gives no formula),
 MAP prior for several studies, Table S4.
+
+## A11 discount prior: DISCOUNT_PRIOR 1.2, bayesDP 1.3.9 method = "fixed" (ready)
+
+`engines/R/40_engine_discount_survival.R`. The paper has one sentence on survival; the method is bayesDP's
+`bdpsurvival`, taken from 1.3.9 (the installed 1.3.8 counts the initial prior 1 + alpha times and has three errors in
+method = "mc"; upstream issues 16 and 17). On the dataset's time intervals and per-interval summaries, historical studies
+pooled (with a warning when there are several), control arm only. Comparison: per interval, separate Gamma posteriors of
+the current and the historical control hazard under the plan's control vague prior; the interval log hazard differences
+(historical minus current) averaged with weights 1 / (trigamma + trigamma); q = P(average > 0) by Monte Carlo
+(number_mcmc, default 100,000; bayesDP's default 10,000), p_hat = 2 min(q, 1 - q); alpha = alpha_max W(p_hat) with the
+register's discount function (Weibull 3 / 0.135 by default, as on the other endpoints). Control hazards Gamma(a + r_k +
+alpha r0_k, b + E_k + alpha E0_k), the fixed power prior with a0 = alpha, so the comparison block is PP_FIXED's.
+Treatment hazards from their own posteriors. Log HR: bayesDP's two-arm effect, per draw the interval log hazard ratios
+averaged with weights 1 / their variance across draws, not a proportional-hazards model; RMST and survival at t* from
+the same draws. Random numbers follow bayesDP's order and log-Gamma sampler, so with number_mcmc = n_draws and its
+Gamma(0.1, 0.1) priors the engine equals the 1.3.9 functions draw for draw (test-discount-survival.R sources them from
+`engines/tests/testthat/fixtures/bayesdp_1.3.9_survival_core.R`). Defaults differ from bayesDP's: the platform's control
+vague and treatment priors (Gamma(0.001, 0.001)) instead of a0 = b0 = 0.1, and the Weibull discount function instead of
+identity. Not offered: method = "mc", treatment-arm borrowing, bayesDP's own cut points.
 

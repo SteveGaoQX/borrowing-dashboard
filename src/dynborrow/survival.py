@@ -304,6 +304,8 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
             out.append("SAM needs historical follow-up: the historical studies' total exposure is 0")
         if _exposure([ds.get("current", {}).get("control", {})]) == 0:
             out.append("SAM needs current control follow-up: the control arm's total exposure is 0")
+    if method_id == "DISCOUNT_PRIOR" and H < 1:
+        out.append("DISCOUNT_PRIOR needs at least one historical study")
     if method_id == "EB_PP" and H < 1:
         out.append("EB_PP needs at least one historical study")
     if method_id == "PP_FIXED" and isinstance(a0, list) and H and len(a0) not in (1, H):

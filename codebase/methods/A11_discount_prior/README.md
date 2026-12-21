@@ -13,6 +13,7 @@ discount when historical treatment data exist).
 |---|---|---|---|---|---|---|
 | 1 | **bayesDP** (`bdpbinomial`, `bdpnormal`, `bdpsurvival`, `bdplogit`, `bdplm`, `alpha_discount`, `probability_discount`) | cran (GitHub source by the maintainer; Haddad is a co-author) | 1.3.8 (loaded 1.3.8) | https://github.com/graemeleehickey/bayesDP · https://cran.r-project.org/package=bayesDP | binary, continuous, survival (piecewise exponential), logistic / linear regression | `codebase/packages/bayesDP` (commit 1d34726, 2026-06-25) |
 | 2 | `engine_discount_prior` (exact p̂ by quadrature, conjugate Beta posterior; bayesDP `method = "fixed"` semantics) and `engine_discount_prior_bayesdp` (cross-check engine) | in-house | borrowengines 0.1.0 | `engines/R/20_engine_discount_prior.R` (this repository) | binary | in-house file in `engines/` |
+| 3 | `engine_discount_prior_survival` (bayesDP 1.3.9 `bdpsurvival(method = "fixed")` on interval summaries, control only) | in-house | borrowengines 0.1.0 | `engines/R/40_engine_discount_survival.R` (this repository) | survival | in-house file in `engines/` |
 
 No authors' scripts or journal-supplement code were found: the source paper (Haddad et al. 2017, *J Biopharm Stat*) is
 paywalled and has not been read (review table §6 item 4); bayesDP is the implementation its DESCRIPTION cites.
@@ -59,7 +60,7 @@ register defaults to `"weibull"` and uses `method = "fixed"`; always pass both e
 ## Endpoint gaps
 
 - **Continuous:** none since 2026-10-27 (platform engine with the known-sd convention, cross-checked against `bdpnormal`).
-- **Survival:** the requested fixed-alpha PWE numerical check is complete using installed bayesDP 1.3.8. See [survival validation](code/jiayue_survival_validation/README.md) for the explicit Gamma reference, results, environment and rerun commands. No paper-table reproduction is claimed.
+- **Survival:** platform engine since 2026-12-20 (DISCOUNT_PRIOR 1.2, `engine_discount_prior_survival`, engines/R/40_engine_discount_survival.R): bayesDP 1.3.9 `bdpsurvival(method = "fixed")` on the dataset's intervals, control arm only, historical studies pooled; equals the 1.3.9 source draw for draw in test-discount-survival.R (the installed 1.3.8 has the survival errors fixed in 1.3.9). Earlier, the requested fixed-alpha PWE numerical check is complete using installed bayesDP 1.3.8. See [survival validation](code/jiayue_survival_validation/README.md) for the explicit Gamma reference, results, environment and rerun commands. No paper-table reproduction is claimed.
 - **Count:** absent from the package; paper side unread (paywalled).
 
 ## TODOs
