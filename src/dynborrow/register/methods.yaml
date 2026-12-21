@@ -1340,7 +1340,7 @@ methods:
         gamma_prior: {type: object, additionalProperties: false, required: [a, b], properties: {a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {a: 1, b: 1}, description: "Beta(a, b) prior on gamma (hdbayes prob.conc for K = 2)"}
         mcmc: {type: object, additionalProperties: false, properties: {chains: {type: integer, minimum: 2, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, minimum: 1, default: 2000}, adapt_delta: {type: number, minimum: 0.1, exclusiveMaximum: 1, default: 0.8}}}
     engines:
-      - {name: hdbayes, package: hdbayes, function: "glm.leap (K = 2)", note: "engine_leap (40_engine_leap.R): design matrix built over all records, gamma bound min(n / n0, 1), g-computation over current patients"}
+      - {name: hdbayes, package: hdbayes, function: "glm.leap (K = 2)", site: local_if_stan, note: "engine_leap (40_engine_leap.R): design matrix built over all records, gamma bound min(n / n0, 1), g-computation over current patients"}
     assumptions: [some historical patients are exchangeable with the current trial given the covariates; the covariates identify the classes (binary needs one that is not 0/1)]
     validation_evidence:
       - "hdbayes 0.2.0 glm.leap against an independent program from the paper's formulas (no hdbayes, no Stan; codebase/methods/A10_leap/code/review_2026-11-18): unrestricted gamma 0.860 vs 0.860 (binary), 0.465 vs 0.462 (continuous); extremes gamma near 1 = pooling and near 0 = no borrowing (Jiayue's validation)"

@@ -259,7 +259,7 @@ engine_rmap_hdbayes <- function(dataset, params, estimand, execution, rules, cf)
   if (is.finite(f$diag$max_rhat) && f$diag$max_rhat > 1.05) warns <- c(warns, sprintf("max Rhat %.3f > 1.05: MCMC may not have converged", f$diag$max_rhat))
   if (f$diag$divergent_transitions > 0) warns <- c(warns, sprintf("%d divergent transitions over the hdbayes fits (Stan); the estimates may be biased if many", f$diag$divergent_transitions))
   if (length(f$diag$hdbayes_warnings)) warns <- c(warns, paste("hdbayes:", f$diag$hdbayes_warnings))
-  if (is.finite(f$diag$min_ess_bulk) && f$diag$min_ess_bulk < 400) warns <- c(warns, sprintf("min bulk ESS %.0f < 400: increase mcmc sampling", f$diag$min_ess_bulk))
+  if (is.finite(f$diag$min_ess_bulk) && f$diag$min_ess_bulk < 400) warns <- c(warns, sprintf("min bulk effective sample size %.0f < 400: increase mcmc sampling", f$diag$min_ess_bulk))
   out$warnings <- warns
   out$engine <- engine_meta("hdbayes", "hdbayes", if (H >= 2) "glm.rmap" else "glm.post (pooled) + glm.post (own current intercept, shared slopes), mixed as glm.rmap")
   out$n_draws <- f$diag$draws_retained

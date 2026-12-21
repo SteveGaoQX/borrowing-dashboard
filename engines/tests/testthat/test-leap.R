@@ -22,6 +22,15 @@ test_that("LEAP refuses data it cannot fit: no records, no covariates, binary co
   expect_error(leap_frame(no_cov), "at least one covariate")
   bin_only <- ds; bin_only$participant_level$columns$covariates <- list("x3", "x4")   # 0/1 columns
   expect_error(leap_frame(bin_only), "more than two values")
+  # a covariate that varies only in the current trial: the historical mixture sees binary covariates only
+  df <- read_participant_level(ds); h <- df$source == "historical"
+  df$x1[h] <- round(df$x1[h] > stats::median(df$x1[h])); df$x2[h] <- 0
+  dir <- tempfile("leap"); dir.create(dir); utils::write.csv(df, file.path(dir, "p.csv"), row.names = FALSE)
+  cur_only <- ds; cur_only$participant_level$path <- "p.csv"; attr(cur_only, "base_dir") <- dir
+  expect_error(leap_frame(cur_only), "more than two values among the historical patients")
+  # the outcome listed as a covariate would be regressed on itself (pl_issues)
+  self <- ds; self$participant_level$columns$covariates <- list("x1", "outcome")
+  expect_error(leap_frame(self), "covariate outcome is also a record column")
   lf <- leap_frame(ds)
   expect_true(all(lf$historical$trt == 0))
   expect_equal(unname(colMeans(rbind(lf$current, lf$historical)[, lf$covariates])), rep(0, length(lf$covariates)), tolerance = 1e-12)   # scaled over all records together

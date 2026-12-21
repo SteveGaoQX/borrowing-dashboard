@@ -38,10 +38,10 @@ leap_frame <- function(dataset) {
   sdk <- vapply(af$covariates, function(k) stats::sd(fr[[k]]), numeric(1))
   bad <- !is.finite(sdk) | sdk <= 0
   if (any(bad)) stop(sprintf("LEAP: covariate(s) %s do not vary over the records", paste(unname(af$labels[bad]), collapse = ", ")), call. = FALSE)
-  if (!is_continuous(dataset)) {
-    nval <- vapply(af$covariates, function(k) length(unique(fr[[k]])), integer(1))
+  if (!is_continuous(dataset)) {   # only the historical records enter the mixture, so the check is on them
+    nval <- vapply(af$covariates, function(k) length(unique(fr[[k]][fr$grp == 0L])), integer(1))
     if (all(nval <= 2))
-      stop("LEAP on a binary outcome needs at least one covariate with more than two values, such as age (Alt et al. 2024, Section 7: with binary covariates only the exchangeability probability is barely identified from the data)", call. = FALSE)
+      stop("LEAP on a binary outcome needs at least one covariate with more than two values among the historical patients, such as age (Alt et al. 2024, Section 7: with binary covariates only the exchangeability probability is barely identified from the data)", call. = FALSE)
   }
   ctr <- vapply(af$covariates, function(k) mean(fr[[k]]), numeric(1))
   for (k in af$covariates) fr[[k]] <- (fr[[k]] - ctr[[k]]) / sdk[[k]]
@@ -129,13 +129,15 @@ engine_leap <- function(dataset, params, estimand, execution, rules = list()) {
   gm <- mean(f$exch)
   out <- list(
     estimates = lapply(draws, draw_summary, level = level, basis = "mcmc"),
-    decision_probabilities = decision_probs(rules, draws, basis = "mcmc"),
+    decision_probabilities = decision_probs(rules, draws, basis = "mcmc", chains = st$chains),   # draws in chain order
     borrowing = list(
       weight = list(value = gm, definition = "leap_exchangeability_posterior_mean",
-                    note = sprintf("posterior mean of gamma, the probability that a historical patient is exchangeable with the current trial (prior Beta(%g, %g) on [0, %.4g]); about %.1f of the %d historical patients' worth", st$prob_conc[1], st$prob_conc[2], st$gamma_upper, gm * n0, n0)),
+                    note = sprintf("posterior mean of gamma, the probability that a historical patient is exchangeable with the current trial (prior Beta(%g, %g) on [0, %.4g]); gamma x n0 = %.1f of the %d historical patients, a mixing-weight equivalent, not the expected number of these patients in the exchangeable class", st$prob_conc[1], st$prob_conc[2], st$gamma_upper, gm * n0, n0)),
       conflict_diagnostics = c(list(gamma_posterior_mean = gm, gamma_posterior_quantiles = unname(stats::quantile(f$exch, c(0.025, 0.5, 0.975))),
                                     gamma_upper = st$gamma_upper, gamma_upper_rule = st$gamma_upper_rule, gamma_prior = list(a = st$prob_conc[1], b = st$prob_conc[2]),
-                                    exchangeable_patients_expected = gm * n0, n_current = n, n_historical = n0,
+                                    gamma_times_n_historical = gm * n0,
+                                    gamma_times_n_historical_definition = "posterior mean of gamma times the number of historical patients: a mixing-weight equivalent, not the expected number of the observed historical patients in the exchangeable class (their membership also depends on their outcomes)",
+                                    n_current = n, n_historical = n0,
                                     historical_studies_stacked = length(dataset$historical %||% list()),
                                     patient_data = "participant_level", covariates = labels,
                                     averaging_population = sprintf("all %d current-trial participants (both arms)", n)),
@@ -152,7 +154,7 @@ engine_leap <- function(dataset, params, estimand, execution, rules = list()) {
     warns <- c(warns, sprintf("gamma presses against its upper bound %.4g: the bound, not the data, limits the borrowing", st$gamma_upper))
   if (is.finite(f$diag$max_rhat) && f$diag$max_rhat > 1.05) warns <- c(warns, sprintf("max Rhat %.3f > 1.05: MCMC may not have converged", f$diag$max_rhat))
   if (f$diag$divergent_transitions > 0) warns <- c(warns, sprintf("%d divergent transitions (Stan); the estimates may be biased if many", f$diag$divergent_transitions))
-  if (is.finite(f$diag$min_ess_bulk) && f$diag$min_ess_bulk < 400) warns <- c(warns, sprintf("min bulk ESS %.0f < 400: increase mcmc sampling", f$diag$min_ess_bulk))
+  if (is.finite(f$diag$min_ess_bulk) && f$diag$min_ess_bulk < 400) warns <- c(warns, sprintf("min bulk effective sample size %.0f < 400: increase mcmc sampling", f$diag$min_ess_bulk))
   out$warnings <- warns
   out$engine <- engine_meta("hdbayes", "hdbayes", "glm.leap (K = 2), design matrix and gamma bound built by the wrapper")
   out$n_draws <- f$diag$draws_retained
