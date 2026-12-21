@@ -17,7 +17,7 @@ check_continuous_engine <- function(method_id, params) {
 }
 # Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
 # survival data only.
-SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM", "DISCOUNT_PRIOR", "TAN_TWO_STEP", "CWPP", "PS_COMMENSURATE")
+SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM", "ELASTIC_PRIOR", "DISCOUNT_PRIOR", "TAN_TWO_STEP", "CWPP", "PS_COMMENSURATE")
 SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV", "PSKM", "TAN_TWO_STEP", "CWPP")
 
 # PP_FIXED and NPP 2.0 fit hdbayes' proportional-hazards power priors (35_engine_power_prior_survival.R); their previous
@@ -180,7 +180,7 @@ run_configuration <- function(envelope, dataset) {
         CWPP = engine_cwpp(dataset, params, est, exec, rules),   # survival only (38_engine_cwpp.R)
         ADJ_REG = engine_adj_reg(dataset, params, est, exec, rules),   # benchmark-only reference (28_engine_adjusted_regression.R)
         TEST_THEN_POOL = engine_test_then_pool(dataset, params, est, exec, rules),
-        ELASTIC_PRIOR = engine_elastic_prior(dataset, params, est, exec, rules),   # binary and continuous, step version (41_engine_elastic_prior.R)
+        ELASTIC_PRIOR = if (is_survival(dataset)) engine_elastic_survival(dataset, params, est, exec, rules) else engine_elastic_prior(dataset, params, est, exec, rules),   # step version: binary and continuous 41_engine_elastic_prior.R, survival 42_engine_elastic_survival.R
         DISCOUNT_PRIOR = if (is_survival(dataset)) engine_discount_prior_survival(dataset, params, est, exec, rules) else switch(params$engine %||% "analytic",   # survival: 40_engine_discount_survival.R
                                 analytic = engine_discount_prior(dataset, params, est, exec, rules),
                                 bayesDP = engine_discount_prior_bayesdp(dataset, params, est, exec, rules),
@@ -201,7 +201,7 @@ run_configuration <- function(envelope, dataset) {
     # prior-predictive tail of the current control count (binary), mean (continuous) or total events (survival, with the ENE
     # and the borrowed events; 25_survival.R). Absent when the engine has no mixture effective prior (Beta for binary,
     # normal for continuous, Gamma or normal-on-the-log-hazard per interval for survival).
-    cmp <- tryCatch(if ((identical(cfg$method_id, "EB_PP") && is_continuous(dataset)) || (identical(cfg$method_id, "SAM") && is_survival(dataset))) res$borrowing$comparison
+    cmp <- tryCatch(if ((identical(cfg$method_id, "EB_PP") && is_continuous(dataset)) || (cfg$method_id %in% c("SAM", "ELASTIC_PRIOR") && is_survival(dataset))) res$borrowing$comparison
                     else if (is_survival(dataset)) comparison_block_survival(res$borrowing %||% list(), dataset, est, exec)
                     else (if (is_continuous(dataset)) comparison_block_normal else comparison_block)(res$borrowing %||% list(), dataset, est), error = function(e) {
       warns <<- c(warns, paste("comparison metrics not computed:", conditionMessage(e))); NULL })

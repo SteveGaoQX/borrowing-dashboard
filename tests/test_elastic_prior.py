@@ -1,4 +1,4 @@
-"""ELASTIC_PRIOR 1.0 (step elastic prior, Jiang, Nie & Yuan 2023) through the Python gates and the Studio helpers."""
+"""ELASTIC_PRIOR 1.1 (step elastic prior, Jiang, Nie & Yuan 2023) through the Python gates and the Studio helpers."""
 import json
 import math
 
@@ -9,7 +9,9 @@ from dynborrow.app import studio_support as S
 from dynborrow.engine.runner import ExecutionRefused, run_plan
 from dynborrow.register import MethodRegister, ParamError
 from dynborrow.schemas import validate
+from dynborrow.plans import example_plan
 from dynborrow.screening import comparison_plan
+from dynborrow.survival import survival_param_issues
 
 DATASETS = EXAMPLES_DIR / "datasets"
 
@@ -25,7 +27,7 @@ def _cfg(cid, params):
 def test_register_and_compatibility(dataset):
     reg = MethodRegister()
     m = reg.get("ELASTIC_PRIOR")
-    assert m.status == "ready" and m.version == "1.0" and m.endpoints == ["binary", "continuous"]
+    assert m.status == "ready" and m.version == "1.1" and m.endpoints == ["binary", "continuous", "survival"]
     with pytest.raises(ParamError):
         reg.validate_params("ELASTIC_PRIOR", {})
     for bad in (0, 1, 1.2):
@@ -34,8 +36,14 @@ def test_register_and_compatibility(dataset):
     rows = {r["method_id"]: r for r in reg.compatibility(dataset)}
     assert not rows["ELASTIC_PRIOR"]["compatible"] and "exactly one historical study" in " ".join(rows["ELASTIC_PRIOR"]["reasons"])
     assert {r["method_id"]: r for r in reg.compatibility(_one_study(dataset))}["ELASTIC_PRIOR"]["compatible"]
+    # survival: the one external study must be participant records (H1 is; H2 has interval summaries only)
     surv = json.loads((DATASETS / "synthetic_survival_v1.json").read_text())
-    assert not {r["method_id"]: r for r in reg.compatibility(_one_study(surv))}["ELASTIC_PRIOR"]["compatible"]
+    assert {r["method_id"]: r for r in reg.compatibility(_one_study(surv))}["ELASTIC_PRIOR"]["compatible"]
+    summ = dict(surv, historical=surv["historical"][1:2])
+    row = {r["method_id"]: r for r in reg.compatibility(summ)}["ELASTIC_PRIOR"]
+    assert not row["compatible"] and "participant records" in " ".join(row["reasons"])
+    assert "participant records" in survival_param_issues("ELASTIC_PRIOR", {"q0": 0.9}, summ)[0]
+    assert survival_param_issues("ELASTIC_PRIOR", {"q0": 0.9}, _one_study(surv)) == []
 
 
 def test_end_to_end_binary(dataset, plan_factory, tmp_path):
@@ -83,3 +91,43 @@ def test_compare_all_and_studio_helpers(dataset):
     assert S.check_value("ELASTIC_PRIOR", "q0", 0.9, MethodRegister(), "binary") is None
     assert S.check_value("ELASTIC_PRIOR", "q0", 1.5, MethodRegister(), "binary")
     assert "All or nothing" in S.does_line("ELASTIC_PRIOR", ds)
+
+
+def test_survival_schema_matches_engine_and_needs_q0():
+    reg = MethodRegister()
+    assert reg.validate_params("ELASTIC_PRIOR", {"q0": 0.995}, "survival") == {
+        "q0": 0.995, "hazard_prior": {"dist": "gamma", "shape": 0.1, "rate": 0.1},
+        "hr_prior": {"dist": "gamma", "shape": 0.01, "rate": 0.01}, "engine": "analytic"}
+    for bad in ({}, {"q0": 1}, {"q0": 0.9, "hazard_prior": {"dist": "beta", "a": 1, "b": 1}}, {"q0": 0.9, "hr_prior": {"dist": "gamma", "shape": 0, "rate": 1}}):
+        with pytest.raises(ParamError):
+            reg.validate_params("ELASTIC_PRIOR", bad, "survival")
+    from test_register_engine_parity import _engine_reads, _schema_params
+    assert _engine_reads(("42_engine_elastic_survival.R", "engine_elastic_survival")) == _schema_params("ELASTIC_PRIOR", "survival") \
+        == {"q0", "hazard_prior", "hr_prior", "engine"}
+
+
+def test_survival_end_to_end_and_compare_all(tmp_path):
+    ds = _one_study(json.loads((DATASETS / "synthetic_survival_v1.json").read_text()))
+    plan = comparison_plan(ds, dataset_dir=DATASETS)
+    q = [x for x in plan["review_questions"] if x.startswith("ELASTIC_PRIOR is available but not included")]
+    assert len(q) == 1 and "log-rank" in q[0] and "0.995" in q[0]
+    assert "ELASTIC_PRIOR" in S.required_methods(ds, MethodRegister())
+    assert "0.995" in S.value_hint("ELASTIC_PRIOR", "q0", ds) and "log-rank" in S.does_line("ELASTIC_PRIOR", ds)
+    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
+    plan.pop("sensitivity", None)
+    plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] == "NO_BORROW"] + [
+        {"config_id": "el", "method_id": "ELASTIC_PRIOR", "role": "primary", "params": {"q0": 0.995}, "label": "elastic"},
+        {"config_id": "el_lo", "method_id": "ELASTIC_PRIOR", "role": "comparator", "params": {"q0": 0.5}, "label": "elastic low"}]
+    rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
+    res = {r["config_id"]: r for r in rec.results}
+    for cid in ("el", "el_lo"):
+        r = res[cid]
+        assert r["status"] == "ok", r.get("error")
+        validate(r, "result")
+        d = r["borrowing"]["conflict_diagnostics"]
+        g = r["borrowing"]["weight"]["value"]
+        assert g in (0, 1) and (d["statistic"] <= d["threshold"]) == (g == 1)
+        assert "log_hr" in r["estimates"] and "rmst_difference" in r["estimates"]
+        assert "own proportional-hazards model" in r["survival"]["log_hr"]["definition"]
+    # a lower q0 has a lower threshold for the same data
+    assert res["el_lo"]["borrowing"]["conflict_diagnostics"]["threshold"] < res["el"]["borrowing"]["conflict_diagnostics"]["threshold"]

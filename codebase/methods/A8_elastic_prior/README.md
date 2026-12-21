@@ -16,7 +16,12 @@ calibration) is computed exactly instead of from simulated trials (binary: enume
 continuous: one integral over the chi-square of the current sd, depending on n_h and n_c only); q0 is
 required (the paper picks it at the design stage). g = 1 uses the historical posterior as the control prior, g = 0 the
 vague prior alone, so the result is PP_FIXED's at a0 = g. One historical study. Not done: the logistic elastic function
-and its calibration, several studies (elastic MAP), covariates in T, survival.
+and its calibration, several studies (elastic MAP), covariates in T.
+
+`engines/R/42_engine_elastic_survival.R` (ELASTIC_PRIOR 1.1, survival, in Studio): the Appendix E model (proportional
+hazards, piecewise-constant baseline, one hazard ratio) with the step g; T from the log-rank statistic of the participant
+records (with censoring, unlike Zhenyu's script), t_q0 from 20,000 simulated agreeing trials, hazard prior Gamma(0.1, 0.1),
+hazard-ratio prior Gamma(0.01, 0.01); exact posterior by one-dimensional quadrature. See docs/design/SURVIVAL_ENDPOINT.md.
 
 ## Candidate code
 

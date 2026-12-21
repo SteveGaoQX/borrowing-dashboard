@@ -530,6 +530,25 @@ constant over time the SAM row's control RMST differs from the no-borrowing row'
 out on survival until delta is set; Studio asks for it like PSKM's tau. Not done: PWE version (the paper gives no formula),
 MAP prior for several studies, Table S4.
 
+## A8 elastic prior: ELASTIC_PRIOR 1.1, the paper's Appendix E model, step version (ready)
+
+`engines/R/42_engine_elastic_survival.R`. Jiang, Nie & Yuan (2023), Supporting Information Appendix E (model) and F
+(elastic function). Proportional hazards with a piecewise-constant baseline on the dataset's time breaks and one hazard
+ratio; the control hazard of each interval gets Gamma(kappa + g D_hk, upsilon + g E_hk), Gamma(kappa, upsilon) =
+`hazard_prior` (default Gamma(0.1, 0.1), the appendix's example); the hazard ratio gets `hr_prior` (default Gamma(0.01,
+0.01), from Zhenyu's reproduction; the appendix gives none). Step g only: g = 1 when T <= t_q0, else 0 (the vague prior
+alone). T = max(n_c, n_h)^(-1/4) x |log-rank Z| of the current control against the historical controls from the participant
+records, follow-up cut at the last time break, so the historical study must be records. t_q0: the q0 quantile of T over
+20,000 simulated agreeing current control arms (event times from the historical events / exposure per interval, censoring
+from the Kaplan-Meier estimate of the current control's own censoring, historical records fixed; seed = the plan's). The
+posterior needs no MCMC: the hazard ratio's marginal posterior is one-dimensional and log-concave, drawn by inverse CDF on a
+grid (`log_hr_gamma_quadrature` with a Gamma prior on the hazard ratio), then each control hazard from its conditional Gamma;
+treatment hazards are the control hazards times the hazard ratio, so RMST and survival at t* come from the PH model's draws.
+`log_hr` is the model's own beta. Comparison block supplied by the engine, its no-borrowing end being the method's own vague
+prior (so g = 0 borrows nothing). One historical study, no covariates, q0 required (compare-all and Studio ask for it).
+Not done: the logistic g, several studies, covariates. The paper's survival table was matched only in part by Zhenyu's
+script (codebase/methods/A8_elastic_prior/runs/3_survival_si_table1); this engine was not run against it.
+
 ## A11 discount prior: DISCOUNT_PRIOR 1.2, bayesDP 1.3.9 method = "fixed" (ready)
 
 `engines/R/40_engine_discount_survival.R`. The paper has one sentence on survival; the method is bayesDP's

@@ -117,6 +117,7 @@ REQUIRED_CHOICES = {
                            "has no default. Set it from the estimand, within the current trial's follow-up"),
     ("ELASTIC_PRIOR", "binary"): "needs an analyst choice: q0 (the quantile of the agreement statistic T, when the two sets of controls agree, that sets the borrowing threshold) has no default. The paper chooses it at the design stage; its examples use 0.91 (binary) and 0.987 (continuous)",
     ("ELASTIC_PRIOR", "continuous"): "needs an analyst choice: q0 (the quantile of the agreement statistic T, when the two sets of controls agree, that sets the borrowing threshold) has no default. The paper chooses it at the design stage; its examples use 0.91 (binary) and 0.987 (continuous)",
+    ("ELASTIC_PRIOR", "survival"): "needs an analyst choice: q0 (the quantile of the log-rank agreement statistic T, when the two sets of controls agree, that sets the borrowing threshold) has no default. The paper chooses it at the design stage; the code that reproduces its survival example uses 0.995",
 }
 GRID_LABELS = {"ELASTIC_PRIOR": "Elastic prior", "PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
                "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX",

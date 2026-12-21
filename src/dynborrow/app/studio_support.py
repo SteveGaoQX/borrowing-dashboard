@@ -78,7 +78,7 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "like a p-value: near 1 when they look alike, but not the probability that they agree) and turns it "
                "into the power-prior weight through a discount function (Weibull by default)."},
     "ELASTIC_PRIOR": {"name": "Elastic prior (step)", "short": "Elastic prior",
-        "how": "Measures how far the current controls are from the external ones (a chi-square or t statistic scaled "
+        "how": "Measures how far the current controls are from the external ones (a chi-square, t or log-rank statistic scaled "
                "by sample size) and uses the external posterior as the control prior when that is below a threshold, "
                "the vague prior when above. The threshold is the q0 quantile of the statistic for agreeing controls."},
     "TEST_THEN_POOL": {"name": "Test-then-pool", "short": "Test-then-pool",
@@ -595,7 +595,9 @@ def does_line(method_id: str, dataset: dict) -> str:
         "PP_FIXED": "Counts a fixed share a0 of the external data.",
         "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
         "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
-        "ELASTIC_PRIOR": "All or nothing: uses the external controls unless they look too different; q0 sets how different.",
+        "ELASTIC_PRIOR": ("All or nothing on a proportional-hazards model: uses the external controls unless a log-rank test "
+                          "makes them look too different; q0 sets how different." if ep == "survival" else
+                          "All or nothing: uses the external controls unless they look too different; q0 sets how different."),
         "ADJ_REG": "Regression on the covariates with the external controls included.",
     }
     return lines.get(method_id) or METHOD_INFO.get(method_id, {}).get("how", "")
@@ -684,6 +686,7 @@ REQUIRED_VALUES = {
     ("SAM", "survival"): ("delta", "δ, the clinically important difference of the control hazard"),
     ("ELASTIC_PRIOR", "binary"): ("q0", "q0, the target share of agreeing trials that borrow"),
     ("ELASTIC_PRIOR", "continuous"): ("q0", "q0, the target share of agreeing trials that borrow"),
+    ("ELASTIC_PRIOR", "survival"): ("q0", "q0, the target share of agreeing trials that borrow"),
 }
 # what the field under a required value says before it is chosen
 REQUIRED_NOTES = {
@@ -693,6 +696,7 @@ REQUIRED_NOTES = {
     ("SAM", "survival"): "no default: set it from the protocol, in events per unit of time; the run waits for it",
     ("ELASTIC_PRIOR", "binary"): "no default: choose q0 from your design (the paper's example: 0.91); the run waits for it",
     ("ELASTIC_PRIOR", "continuous"): "no default: choose q0 from your design (the paper's example: 0.987); the run waits for it",
+    ("ELASTIC_PRIOR", "survival"): "no default: choose q0 from your design (the paper's survival example, as reproduced: 0.995); the run waits for it",
 }
 
 
@@ -740,7 +744,10 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
         return ("No default: the external controls are used in full when the agreement statistic is below its q0 quantile "
                 "for agreeing controls, and not at all above it. A larger q0 borrows under larger differences; with a binary "
                 "outcome the statistic takes few values, so agreeing trials may borrow more often than q0. Choose it "
-                "from your design; the paper's examples use 0.91 (binary) and 0.987 (continuous).")
+                "from your design; the paper's examples use 0.91 (binary) and 0.987 (continuous), and the code that "
+                "reproduces its survival example 0.995."
+                + (" On survival the statistic is the log-rank test of the concurrent against the external controls, and "
+                   "the model has proportional hazards with one hazard ratio." if endpoint == "survival" else ""))
     if endpoint == "continuous" and method_id in ("RMAP", "EB_RMAP") and param == "beta_prior":   # the centre of the MAP intercept
         return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "
                 "units: the pooled mean of all historical patients, or your own number. Its SD is one patient's information.")

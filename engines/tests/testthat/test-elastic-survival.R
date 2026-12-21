@@ -1,0 +1,152 @@
+# ELASTIC_PRIOR 1.1 on a survival endpoint (42_engine_elastic_survival.R). References are independent of the engine's
+# helpers: survival::survdiff for the log-rank statistic, a separately written simulation for the threshold, numerical
+# integration over the hazard ratio for the posterior.
+
+# Records of a current trial (treatment, control) and one historical control study from piecewise-exponential hazards
+# with uniform censoring, written to a CSV next to the dataset; the summaries are computed from the records.
+es_records_dataset <- function(seed = 3, n = c(trt = 60, ctl = 40, hist = 80), lam_c = c(.05, .08, .06), hr = .7, hist_ratio = 1,
+                               breaks = c(0, 4, 8, 14), cens_max = 20, hist_format = "participant_level", two_studies = FALSE) {
+  set.seed(seed)
+  sim <- function(m, lam) {
+    t <- vapply(seq_len(m), function(i) { s <- 0; for (k in seq_along(lam)) { x <- rexp(1, lam[k]); w <- breaks[k + 1] - breaks[k]
+      if (x < w) return(s + x); s <- s + w }; Inf }, 0)
+    cz <- runif(m, 6, cens_max)
+    data.frame(time = pmin(t, cz), event = as.integer(t <= cz))
+  }
+  parts <- list(cbind(source = "current", arm = "treatment", study = "current", sim(n[["trt"]], lam_c * hr)),
+                cbind(source = "current", arm = "control", study = "current", sim(n[["ctl"]], lam_c)),
+                cbind(source = "historical", arm = "control", study = "H1", sim(n[["hist"]], lam_c * hist_ratio)))
+  if (two_studies) parts <- c(parts, list(cbind(source = "historical", arm = "control", study = "H2", sim(30, lam_c))))
+  df <- do.call(rbind, parts); df$id <- seq_len(nrow(df))
+  dir <- tempfile("es"); dir.create(dir)
+  utils::write.csv(df[c("id", "source", "arm", "study", "time", "event")], file.path(dir, "p.csv"), row.names = FALSE)
+  last <- tail(breaks, 1)
+  summ <- function(m) {
+    t <- pmin(df$time[m], last); e <- df$event[m] == 1 & df$time[m] <= last
+    list(r = tabulate(findInterval(t[e], breaks, left.open = TRUE, rightmost.closed = TRUE), length(breaks) - 1),
+         E = vapply(seq_len(length(breaks) - 1), function(k) sum(pmax(0, pmin(t, breaks[k + 1]) - breaks[k])), 0),
+         n = sum(m), mf = max(df$time[m]))
+  }
+  arm <- function(s) list(n = s$n, events = sum(s$r), max_followup = s$mf, interval_events = as.list(s$r), interval_exposure = as.list(s$E))
+  hs <- lapply(c("H1", if (two_studies) "H2"), function(id) { s <- summ(df$study == id)
+    list(study_id = id, arm = "control", format = hist_format, n = s$n, interval_events = as.list(s$r), interval_exposure = as.list(s$E)) })
+  ds <- list(schema_version = "0.1", dataset_id = "elastic_surv_test",
+             endpoint = list(type = "survival", name = "OS", direction = "higher_is_better", time_unit = "months", time_breaks = as.list(breaks)),
+             design = list(arms = 2, randomized = TRUE),
+             current = list(treatment = arm(summ(df$source == "current" & df$arm == "treatment")), control = arm(summ(df$source == "current" & df$arm == "control"))),
+             historical = hs,
+             participant_level = list(path = "p.csv", columns = list(id = "id", source = "source", arm = "arm", study = "study", time = "time", event = "event")),
+             provenance = list(source = "synthetic", created_at = "2026-12-21"))
+  attr(ds, "base_dir") <- dir
+  ds
+}
+es_exec <- list(seed = 7, n_draws = 20000, credible_level = 0.95)
+
+test_that("the log-rank Z is survival::survdiff's, with its sign, ties and censoring; T scales |Z| by max(n_c, n_h)^(-1/4)", {
+  set.seed(1)
+  for (i in 1:5) {
+    t1 <- round(rexp(37, .1), 1); e1 <- rbinom(37, 1, .7); t0 <- round(rexp(61, .07), 1); e0 <- rbinom(61, 1, .8)
+    z <- elastic_logrank_z(t1, e1, t0, e0)
+    sd <- survival::survdiff(survival::Surv(c(t1, t0), c(e1, e0)) ~ rep(1:0, c(37, 61)))
+    expect_equal(z^2, sd$chisq, tolerance = 1e-10)
+    expect_equal(sign(z), sign(sd$obs[2] - sd$exp[2]))      # group "1" is the second level
+    expect_equal(elastic_T_survival(t1, e1, t0, e0), 61^(-1 / 4) * abs(z))
+  }
+  expect_equal(elastic_logrank_z(c(1, 2), c(0, 0), c(3, 4), c(0, 0)), 0)
+})
+
+test_that("the censoring distribution is the Kaplan-Meier of the censoring times, the rest at the longest follow-up", {
+  t <- c(2, 3, 3, 5, 7, 8, 10); e <- c(1, 0, 1, 0, 1, 0, 1)
+  cd <- elastic_censoring_dist(t, e)
+  expect_equal(sum(cd$prob), 1)
+  km <- survival::survfit(survival::Surv(t, 1 - e) ~ 1)
+  expect_equal(cd$time, c(3, 5, 8, 10))
+  expect_equal(1 - cumsum(cd$prob)[1:3], summary(km, times = c(3, 5, 8))$surv, tolerance = 1e-12)
+})
+
+test_that("the threshold is the q0 quantile of T under agreement: a separately written simulation agrees within simulation error", {
+  ds <- es_records_dataset()
+  rec <- elastic_surv_records(ds); b <- unlist(ds$endpoint$time_breaks)
+  set.seed(5); th <- elastic_threshold_survival(rec$h, rec$cc, b, 0.9)
+  expect_gte(mean(th$sims <= th$threshold), 0.9); expect_lt(mean(th$sims < th$threshold), 0.9)
+  # independent: interval-by-interval exponentials at the historical events / exposure, censoring resampled from the
+  # current control's censoring Kaplan-Meier with survfit's own quantiles, survdiff for the statistic
+  r <- unlist(ds$historical[[1]]$interval_events); E <- unlist(ds$historical[[1]]$interval_exposure); lam <- r / E
+  km <- survival::survfit(survival::Surv(rec$cc$time, 1 - rec$cc$event) ~ 1)
+  set.seed(99)
+  ref <- vapply(1:4000, function(i) {
+    x <- vapply(seq_along(rec$cc$time), function(j) { s <- 0; for (k in seq_along(lam)) { y <- rexp(1, lam[k]); w <- b[k + 1] - b[k]
+      if (y < w) return(s + y); s <- s + w }; Inf }, 0)
+    u <- runif(length(x)); cz <- vapply(u, function(v) { k <- which(km$surv <= 1 - v & km$n.event > 0); if (length(k)) km$time[k[1]] else max(rec$cc$time) }, 0)
+    tt <- pmin(x, cz, 14); ev <- as.integer(x <= pmin(cz, 14))
+    sdf <- survival::survdiff(survival::Surv(c(tt, rec$h$time), c(ev, rec$h$event)) ~ rep(1:0, c(length(tt), length(rec$h$time))))
+    max(length(tt), length(rec$h$time))^(-1 / 4) * sqrt(sdf$chisq)
+  }, 0)
+  # P(T <= engine threshold) under the reference simulation is 0.9 within about 4 binomial SEs of 4000 draws
+  expect_lt(abs(mean(ref <= th$threshold) - 0.9), 4 * sqrt(.09 / 4000) + 0.003)
+})
+
+test_that("the posterior is exact: the hazard ratio by numerical integration, the control hazards by their conditional Gamma", {
+  ds <- es_records_dataset()
+  res <- engine_elastic_survival(ds, list(q0 = 0.95), surv_estimand(), es_exec)
+  g <- res$borrowing$weight$value
+  expect_true(g %in% c(0, 1))
+  hs <- hist_surv(ds); cc <- arm_surv(ds$current$control); tt <- arm_surv(ds$current$treatment)
+  a <- 0.1 + g * hs$r[1, ]; bb <- 0.1 + g * hs$E[1, ]
+  expect_equal(vapply(res$borrowing$control_prior_mixture, `[[`, 0, "shape"), a)
+  ck <- a + cc$r + tt$r
+  # posterior of HR: Gamma(0.01, 0.01) prior x PH likelihood with the control hazards integrated out
+  kern <- function(h) exp(vapply(h, function(x) (0.01 - 1 + sum(tt$r)) * log(x) - 0.01 * x - sum(ck * log(bb + cc$E + x * tt$E)), 0) - 100)
+  Z <- stats::integrate(kern, 0, Inf, rel.tol = 1e-10)$value
+  m_log <- stats::integrate(function(h) log(h) * kern(h), 0, Inf, rel.tol = 1e-10)$value / Z
+  expect_equal(res$estimates$log_hr$mean, m_log, tolerance = 1e-6)
+  p_less <- stats::integrate(kern, 0, 1, rel.tol = 1e-10)$value / Z
+  # control hazard of interval 1: E[theta_1] = E_HR[ck_1 / (bb_1 + E_c1 + HR E_t1)]
+  e_theta1 <- stats::integrate(function(h) ck[1] / (bb[1] + cc$E[1] + h * tt$E[1]) * kern(h), 0, Inf, rel.tol = 1e-10)$value / Z
+  set.seed(es_exec$seed)
+  q <- log_hr_gamma_quadrature(a, bb, cc, tt, list(dist = "gamma_hr", shape = 0.01, rate = 0.01), es_exec$n_draws)
+  expect_equal(mean(q$draws < 0), p_less, tolerance = 4 * sqrt(p_less * (1 - p_less) / es_exec$n_draws))
+  expect_equal(q$quantile(p_less), 0, tolerance = 1e-4)
+  L1 <- rgamma(es_exec$n_draws, ck[1], bb[1] + cc$E[1] + exp(q$draws) * tt$E[1])
+  expect_equal(mean(L1), e_theta1, tolerance = 4 * sd(L1) / sqrt(es_exec$n_draws) / e_theta1)
+  expect_equal(res$survival$log_hr$label, "marginal")
+  expect_true(all(c("rmst_difference", "survival_control", "log_hr") %in% names(res$estimates)))
+})
+
+test_that("g follows T against the threshold: agreeing data borrow, a 3-fold historical hazard does not; a larger q0 has a larger threshold", {
+  same <- es_records_dataset(seed = 11, n = c(trt = 60, ctl = 60, hist = 120))
+  far <- es_records_dataset(seed = 11, n = c(trt = 60, ctl = 60, hist = 120), hist_ratio = 3)
+  r_same <- engine_elastic_survival(same, list(q0 = 0.95), surv_estimand(), es_exec)
+  r_far <- engine_elastic_survival(far, list(q0 = 0.95), surv_estimand(), es_exec)
+  d <- r_same$borrowing$conflict_diagnostics
+  expect_equal(d$g, as.numeric(d$statistic <= d$threshold)); expect_equal(d$g, 1)
+  expect_equal(r_far$borrowing$conflict_diagnostics$g, 0)
+  expect_equal(r_far$borrowing$prior_ess[[1]]$value, 0.3)          # the vague prior alone: 3 intervals x 0.1
+  thr <- vapply(c(.5, .8, .95), function(q) engine_elastic_survival(same, list(q0 = q), surv_estimand(), es_exec)$borrowing$conflict_diagnostics$threshold, 0)
+  expect_true(all(diff(thr) > 0))
+  # the same seed gives the same threshold and draws
+  again <- engine_elastic_survival(same, list(q0 = 0.95), surv_estimand(), es_exec)
+  expect_identical(again$estimates, r_same$estimates)
+})
+
+test_that("ELASTIC_PRIOR survival refuses interval summaries, several studies, a missing q0 and records that disagree", {
+  expect_error(engine_elastic_survival(es_records_dataset(hist_format = "interval_summary"), list(q0 = .9), surv_estimand(), es_exec), "participant records")
+  expect_error(engine_elastic_survival(es_records_dataset(two_studies = TRUE), list(q0 = .9), surv_estimand(), es_exec), "exactly one historical study")
+  expect_error(engine_elastic_survival(es_records_dataset(), list(), surv_estimand(), es_exec), "requires q0")
+  bad <- es_records_dataset(); bad$historical[[1]]$interval_events[[1]] <- bad$historical[[1]]$interval_events[[1]] + 1
+  expect_error(engine_elastic_survival(bad, list(q0 = .9), surv_estimand(), es_exec), "records give events")
+})
+
+test_that("ELASTIC_PRIOR runs on survival through the dispatcher, with the comparison block", {
+  ds <- es_records_dataset()
+  env <- surv_env("ELASTIC_PRIOR", list(q0 = 0.9), rules = list(list(name = "hr_below_1", quantity = "log_hr", direction = "less", threshold = 0, prob_threshold = 0.975)))
+  env$execution$n_draws <- 20000
+  out <- run_configuration(env, ds)
+  expect_identical(out$status, "ok")
+  cmp <- out$borrowing$comparison
+  # the no-borrowing end is the method's own vague prior Gamma(0.1, 0.1) per interval, so g = 0 borrows nothing
+  expect_equal(cmp$vague_prior_ess_elir, 0.3); expect_equal(cmp$full_pooling_ess_elir, 0.3 + sum(unlist(ds$historical[[1]]$interval_events)))
+  g <- out$borrowing$weight$value
+  expect_equal(cmp$borrowed_fraction, g, tolerance = 1e-12)
+  expect_gt(out$decision_probabilities[[1]]$posterior_probability, 0.5)
+})

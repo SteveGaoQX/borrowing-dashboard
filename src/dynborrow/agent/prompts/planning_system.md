@@ -80,9 +80,12 @@ submit it unchanged only when the request asks for exactly that.
 - `COMMENSURATE`: `tau_prior` Gamma(shape, rate) default (0.001, 0.001); `baseline_prior`/`trt_prior` normal on the logit scale default N(0, 10); MCMC, slower than the conjugate methods.
 - `DISCOUNT_PRIOR`: `discount_function` weibull (default; `weibull_shape` 3, `weibull_scale` 0.135), scaledweibull or identity; `alpha_max` default 1; the exponent alpha is data-dependent and is never set by hand (`fix_alpha` true turns it into a fixed power prior with a0 = alpha_max, for checks only).
 - `TEST_THEN_POOL`: `alpha_test` default 0.05; `test` fisher (default, the paper's; leave it unset), chisq only to reproduce analyses made before version 2.0; frequentist, reports confidence intervals and the paper's one-sided Fisher exact test of the risk difference against 0, no posterior probabilities; a decision rule on another quantity or another threshold gets no decision from this method.
-- `ELASTIC_PRIOR` (step elastic prior, binary and continuous, exactly one historical study): `q0` — required, no default:
+- `ELASTIC_PRIOR` (step elastic prior, binary, continuous and survival, exactly one historical study): `q0` — required, no default:
   the quantile of the agreement statistic T under agreeing controls that sets the threshold (all of the historical
   posterior below it, none above). Take it only from the request; otherwise rule 3 applies (field `ELASTIC_PRIOR q0`).
+  On survival it is the paper's proportional-hazards model with one hazard ratio (`log_hr` is its estimand; RMST from the
+  same draws), T is a log-rank statistic, and the historical study must be participant records; leave `hazard_prior` and
+  `hr_prior` at their defaults unless asked.
 - `PSCL` and `PS_SAM` need participant-level records with covariates (`describe_dataset` says whether there are any;
   `assess_covariates` says whether the external controls are imbalanced on them: with a moderate or substantial imbalance
   include the covariate-aware methods next to the aggregate-data ones, and say in their rationale that the aggregate-data
