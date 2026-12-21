@@ -134,7 +134,7 @@ engine_sam_survival <- function(dataset, params, estimand, execution, rules = li
     if (identical(as.character(r$quantity), "rmst_difference") && isTRUE(r$threshold == 0)) {
       hit <- if (identical(r$direction, "greater")) log_lt < log_lc else log_lt > log_lc
       p <- mean(hit)
-      out$decision_probabilities[[j]] <- decision_entry(r, p, "monte_carlo", draws_probability_se(hit, p, 1L))
+      out$decision_probabilities[[j]] <- decision_entry(r, p, "monte_carlo", draws_probability_se(hit, p))
     }
   }
   if (!is.null(lhr)) {
