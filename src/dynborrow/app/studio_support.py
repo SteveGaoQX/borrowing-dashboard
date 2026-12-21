@@ -604,8 +604,8 @@ REQUIRED_VALUES = {
     ("EB_RMAP", "continuous"): ("beta_prior", "Centre of the prior on the mean control outcome (MAP intercept)"),
     ("PSKM", "survival"): ("tau", "τ, the time point of the comparison"),
     ("SAM", "survival"): ("delta", "δ, the clinically important difference of the control hazard"),
-    ("ELASTIC_PRIOR", "binary"): ("q0", "q0, the share of agreeing trials that borrow"),
-    ("ELASTIC_PRIOR", "continuous"): ("q0", "q0, the share of agreeing trials that borrow"),
+    ("ELASTIC_PRIOR", "binary"): ("q0", "q0, the target share of agreeing trials that borrow"),
+    ("ELASTIC_PRIOR", "continuous"): ("q0", "q0, the target share of agreeing trials that borrow"),
 }
 # what the field under a required value says before it is chosen
 REQUIRED_NOTES = {
@@ -660,7 +660,8 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
                    f"every method is compared at it)." if lim else "."))
     if method_id == "ELASTIC_PRIOR" and param == "q0":
         return ("No default: the external controls are used in full when the agreement statistic is below its q0 quantile "
-                "for agreeing controls, and not at all above it. A larger q0 borrows under larger differences. Choose it "
+                "for agreeing controls, and not at all above it. A larger q0 borrows under larger differences; with a binary "
+                "outcome the statistic takes few values, so agreeing trials may borrow more often than q0. Choose it "
                 "from your design; the paper's examples use 0.91 (binary) and 0.987 (continuous).")
     if endpoint == "continuous" and method_id in ("RMAP", "EB_RMAP") and param == "beta_prior":   # the centre of the MAP intercept
         return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "

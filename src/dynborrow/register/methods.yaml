@@ -938,16 +938,17 @@ methods:
       binary max(n_c, n_h)^(-1/4) x the Pearson chi-square of the 2 x 2 table, continuous max(n_c, n_h)^(-1/4) x the absolute
       two-sample t statistic with the pooled sd. Step elastic function (the paper's equation 5): g = 1 when T <= t_q0, else
       g = 0, the vague prior alone. t_q0 is the q0 quantile of T when the current control comes from the historical estimate,
-      computed exactly (binary: enumerating x_c ~ Binomial(n_c, x_h / n_h), the smallest t with P(T <= t) >= q0; continuous:
-      the t distribution with n_h + n_c - 2 df). With g in {0, 1} the prior is the fixed power prior with a0 = g on the
+      with the historical data held fixed, as in the paper's calibration, and computed exactly (binary: enumerating
+      x_c ~ Binomial(n_c, x_h / n_h), the smallest t with P(T <= t) >= q0; continuous: ybar_c ~ N(ybar_h, s_h^2 / n_c) and
+      s_c^2 from its chi-square, a distribution that depends on n_h and n_c only). With g in {0, 1} the prior is the fixed power prior with a0 = g on the
       plan's control vague prior, so the posterior and decision are PP_FIXED's at that a0. Treatment arm not borrowed.
       One historical study. Not offered: the logistic elastic function and its calibration, several studies (the paper's
       elastic MAP), covariates in T, survival.
     weight_definition: elastic_g (0 or 1; data-dependent, from T against t_q0)
     ess_definition: as PP_FIXED with a0 = g (beta_a_plus_b; continuous normal_precision_sigma_ref); the paper's g x n_h is in conflict_diagnostics.prior_ess_paper
     param_guide:
-      q0: "The share of trials with agreeing controls that should borrow: the threshold of T is its q0 quantile when the current control matches the historical one. Larger q0 borrows under larger differences. Required: the paper chooses it at the design stage (its examples use 0.91 for binary and 0.987 for continuous)."
-      engine: "analytic only."
+      q0: "The target share of trials with agreeing controls that borrow: the threshold of T is its q0 quantile when the current control matches the historical one (binary T is discrete, so the actual share can be higher). Larger q0 borrows under larger differences. Required: the paper chooses it at the design stage (its examples use 0.91 for binary and 0.987 for continuous)."
+      engine: "analytic only: T and its threshold in closed form or by exact enumeration, then the conjugate posterior of the fixed power prior with a0 = g."
     data_requirements: {historical_studies: ">=1 (exactly one)", participant_level: false}
     params_schema:
       type: object
@@ -961,7 +962,7 @@ methods:
     assumptions: [one historical study; the threshold assumes the historical estimate is the truth under agreement; continuous T assumes equal sds (pooled sd) and the posterior treats the arm sds as known]
     validation_evidence:
       - "binary: T equals the Pearson chi-square of prop.test(correct = FALSE) x max(n_c, n_h)^(-1/4); P(T <= t_q0) >= q0 > P(T < t_q0) under the enumerated distribution, and 400,000 simulated trials agree with P(T <= t_q0) within simulation error; g = 1 / 0 gives PP_FIXED a0 = 1 / 0 exactly (test-elastic-prior.R)"
-      - "continuous: T equals the two-sample t statistic of t.test(var.equal = TRUE) on data with the summary means and sds x max(n_c, n_h)^(-1/4); P(T <= t_q0) for 100,000 simulated trials with equal means and sds equals q0 within simulation error; g = 1 / 0 gives PP_FIXED a0 = 1 / 0 (test-elastic-prior.R)"
+      - "continuous: T equals the two-sample t statistic of t.test(var.equal = TRUE) on data with the summary means and sds x max(n_c, n_h)^(-1/4); P(T <= t_q0) for 100,000 current samples drawn from the fixed historical mean and sd (as Zhenyu's T_distr) equals q0 within simulation error, three (n_h, n_c, q0) settings; g = 1 / 0 gives PP_FIXED a0 = 1 / 0 (test-elastic-prior.R)"
       - "T is computed as in Zhenyu's binary_step_elastic and normal_step_elastic (the same formulas); those scripts estimate t_q0 from 50,000 simulated trials with q0 fixed per setting, here it is exact and q0 is the analyst's"
       - "a larger q0 borrows under a larger difference; one historical study only, q0 required (test-elastic-prior.R, tests/test_elastic_prior.py)"
     support_boundaries: [step elastic function only; one historical study; binary and continuous; q0 has no default]

@@ -4,9 +4,11 @@
 #   continuous  theta_c ~ N(ybar_h, sigma_h^2 / (n_h g)),         T = max(n_c, n_h)^(-1/4) x |ybar_c - ybar_h| / (s_p sqrt(1/n_h + 1/n_c))
 #               (s_p the pooled sd, as in the paper)
 # g = 1 when T <= t_q0 and 0 otherwise; g = 0 means the vague prior alone (the paper's "no borrowing"). t_q0 is the q0
-# quantile of T when the current control comes from the historical estimate (the congruent case), computed exactly:
-# binary by enumerating x_c ~ Binomial(n_c, x_h / n_h) (the smallest t with P(T <= t) >= q0); continuous from the t
-# distribution with n_h + n_c - 2 degrees of freedom, which is T's distribution under equal means and sds. The paper picks
+# quantile of T when the current control comes from the historical estimate and the historical data are held fixed (the
+# congruent case, as in the paper's calibration and Zhenyu's T_distr), computed exactly: binary by enumerating
+# x_c ~ Binomial(n_c, x_h / n_h) (the smallest t with P(T <= t) >= q0; T rounded to 12 significant digits so that equal
+# statistics stay equal); continuous with ybar_c ~ N(ybar_h, s_h^2 / n_c) and (n_c - 1) s_c^2 / s_h^2 ~ chi-square(n_c - 1),
+# whose T distribution depends on n_h and n_c only (s_h cancels): P(T <= t) is one integral over the chi-square. The paper picks
 # q0 by a utility search at the design stage and the authors' examples hard-code it (0.91 binary, 0.987 continuous in the
 # replication scripts), so q0 is required here. With g in {0, 1} the prior is the fixed power prior with a0 = g on the
 # plan's control vague prior, so the posterior is PP_FIXED's.
@@ -17,7 +19,7 @@ elastic_T_binary <- function(xh, nh, xc, nc) {
   ph <- (xh + xc) / (nh + nc)
   if (ph <= 0 || ph >= 1) return(0)   # all responders or none in both groups: no difference
   O <- c(xh, nh - xh, xc, nc - xc); E <- c(nh * ph, nh * (1 - ph), nc * ph, nc * (1 - ph))
-  max(nh, nc)^(-1 / 4) * sum((O - E)^2 / E)
+  signif(max(nh, nc)^(-1 / 4) * sum((O - E)^2 / E), 12)
 }
 
 elastic_threshold_binary <- function(xh, nh, nc, q0) {
@@ -34,7 +36,17 @@ elastic_T_normal <- function(h, cc) {
   max(h$n, cc$n)^(-1 / 4) * abs(cc$mean - h$mean) / (sp * sqrt(1 / h$n + 1 / cc$n))
 }
 
-elastic_threshold_normal <- function(nh, nc, q0) max(nh, nc)^(-1 / 4) * stats::qt((1 + q0) / 2, nh + nc - 2)
+# T = m |Z| / sqrt(n_c) / sqrt((n_h - 1 + W) / (n_h + n_c - 2) x (1 / n_h + 1 / n_c)), Z ~ N(0, 1), W ~ chi-square(n_c - 1)
+elastic_cdf_normal <- function(t, nh, nc) {
+  m <- max(nh, nc)^(-1 / 4)
+  k <- function(w) sqrt(nc * (nh - 1 + w) / (nh + nc - 2) * (1 / nh + 1 / nc)) / m
+  stats::integrate(function(w) (2 * stats::pnorm(t * k(w)) - 1) * stats::dchisq(w, nc - 1), 0, Inf, rel.tol = 1e-10)$value
+}
+elastic_threshold_normal <- function(nh, nc, q0) {
+  if (nc < 2) stop("ELASTIC_PRIOR needs at least two current control patients on a continuous endpoint (T uses their sd)", call. = FALSE)
+  hi <- 1; while (elastic_cdf_normal(hi, nh, nc) < q0) hi <- 2 * hi
+  stats::uniroot(function(t) elastic_cdf_normal(t, nh, nc) - q0, c(0, hi), tol = 1e-12)$root
+}
 
 engine_elastic_prior <- function(dataset, params, estimand, execution, rules = list()) {
   q0 <- params$q0
@@ -52,7 +64,7 @@ engine_elastic_prior <- function(dataset, params, estimand, execution, rules = l
     stat <- elastic_T_normal(h, cc); thr <- elastic_threshold_normal(h$n, cc$n, q0)
     nh <- h$n; diff_note <- sprintf("historical mean %.4g vs current control mean %.4g", h$mean, cc$mean)
     t_label <- "max(n_c, n_h)^(-1/4) x |two-sample t statistic| (pooled sd)"
-    thr_label <- sprintf("t_q0 = max(n_c, n_h)^(-1/4) x qt((1 + q0) / 2, df = %g)", h$n + cc$n - 2)
+    thr_label <- "t_q0 = the q0 quantile of T with the historical mean and sd fixed and the current control drawn from them (exact; depends on n_h and n_c only)"
   } else {
     hc <- hist_counts(dataset)
     xc <- dataset$current$control$x; nc <- dataset$current$control$n

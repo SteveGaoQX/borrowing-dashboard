@@ -148,6 +148,7 @@ WEIGHT_LABELS = {
     "eb_marginal_mle_exposure_fraction": "exposure-weighted mean of the empirical-Bayes fitted historical discounts",
     "commensurate_tau_posterior_median": "posterior median of the commensurability precision tau, not a weight between zero and one",
     "discount_alpha": "discount-function weight alpha",
+    "elastic_g": "elastic step weight g (1 = the whole external posterior used as the control prior, 0 = not used)",
     "exnex_prior_ex_probability": "prior exchangeability probability, mean over the intervals",
     "external_weight_fixed": "fixed weight of each external control in the outcome model",
     "pooling_indicator": "pooling indicator, one when the history was pooled",
