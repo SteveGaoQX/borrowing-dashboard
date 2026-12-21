@@ -102,6 +102,8 @@ def _pskm_taus(plan: dict) -> list[tuple[str, float]]:
             if isinstance(g, dict) and g.get("base_config_id") == c.get("config_id") and g.get("param") == "tau" \
                     and isinstance(g.get("values"), list):
                 out += [(f"{c.get('config_id')} (grid)", v) for v in g["values"] if num(v)]
+            if isinstance(g, dict) and g.get("base_config_id") == c.get("config_id") and isinstance(g.get("sets"), list):
+                out += [(f"{c.get('config_id')} (grid)", x["tau"]) for x in g["sets"] if isinstance(x, dict) and num(x.get("tau"))]
     return out
 
 

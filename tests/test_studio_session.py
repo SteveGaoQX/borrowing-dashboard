@@ -54,7 +54,7 @@ class _Client:
 @pytest.mark.parametrize("example", ["synthetic_pscl_imbalanced_v1", "synthetic_pscl_continuous_imbalanced_v1", "synthetic_survival_v1"])
 def test_open_example_render_and_run_drafts_the_plan(studio_app, example, tmp_path, monkeypatch):
     """Binary and continuous with covariates (the covariate answer and the optional-covariate methods), survival
-    without: the method list and the setup bar render without an error, and Run (PP_FIXED primary, NPP beside it)
+    without: the method list and the setup bar render without an error, and Run (PP_FIXED and NPP)
     drafts a plan and asks for approval."""
     from starlette.testclient import TestClient
     monkeypatch.setattr(studio_app, "STUDIO_RUNS", tmp_path)
@@ -68,7 +68,7 @@ def test_open_example_render_and_run_drafts_the_plan(studio_app, example, tmp_pa
             c.send("update", {"cov_mode": "both"})
             assert c.errors() == {}, c.errors()
             assert "adjusts for covariates" in c.html("method_panel")
-        for k, v in (("select_all", "none"), ("toggle_method", "PP_FIXED"), ("set_primary", "PP_FIXED")):
+        for k, v in (("select_all", "none"), ("toggle_method", "PP_FIXED")):      # no primary analysis in this studio
             c.send("update", {k: v})
         c.send("update", {"toggle_method": "NPP"})
         assert c.errors() == {}, c.errors()

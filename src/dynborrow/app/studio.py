@@ -37,7 +37,7 @@ from ..engine.runner import expand_configurations, sensitivity_changes
 from ..param_guide import parameter_guide, show_value
 from ..register import MethodRegister
 from ..schemas import check_dataset
-from ..screening import ANCHORS, assess_covariates, comparison_plan, prior_ess_unit
+from ..screening import ANCHORS, assess_covariates, comparison_plan, example_values, prior_ess_unit
 from ..survival import t_star_of
 from . import studio_panels as P
 from . import studio_results as SR
@@ -166,7 +166,9 @@ def _external_size(hist: list[dict]) -> str:
 # the tests, the OC simulator and the planning requests; a hidden example can still be opened by id.
 HIDDEN_EXAMPLES = frozenset({"synthetic_concordant_v1", "synthetic_conflict_v1", "synthetic_pscl_balanced_v1",
                              "synthetic_pscl_imbalanced_drift_neg_v1", "synthetic_pscl_imbalanced_drift_v1",
-                             "synthetic_pscl_imbalanced_v1"})
+                             "synthetic_pscl_imbalanced_v1",
+                             # PSKM's test dataset (survival, participant-level); Demo 7 is the survival example
+                             "synthetic_pskm_v1"})
 
 
 def _example_cards() -> list[dict]:
@@ -1196,8 +1198,9 @@ def server(input, output, session):
     def next_params(mid: str) -> dict:
         """The settings the next run uses for one method: the plan's, then its main value, then the ones changed on its page."""
         cfg = next((c for c in (base_plan() or {}).get("configurations", []) if c["method_id"] == mid), None)
-        p = dict((cfg or {}).get("params") or {})
-        p.update({k: x for k, x in (values().get(mid) or {}).items() if x is not None})
+        # a method the first plan left out (a value without a default) starts from the planner's example values
+        p = dict((cfg or {}).get("params") or {}) if cfg else (example_values(mid, ds()) if ds() else {})
+        p.update({k: S.required_override(mid, k, x) for k, x in (values().get(mid) or {}).items() if x is not None})
         p.update(extra().get(mid) or {})
         return p
 
@@ -2996,9 +2999,14 @@ def server(input, output, session):
             return ("n", float(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) else ("o", json.dumps(v, sort_keys=True, default=str))
 
         kinds = {(verdict.get(r["config_id"]) or {}).get("kind") for r in family} - {None}
+        sides = {(verdict.get(r["config_id"]) or {}).get("sides") for r in family} - {None}
         if kinds == {"p_value"}:
             level = S.frequentist_level(RUN.get("alpha"), cut)
-            rule_words = f" (one-sided p below {level:.3g})" if isinstance(level, (int, float)) else ""
+            # PSKM's two-sided test is judged at twice the one-sided level, in the direction of benefit
+            rule_words = ("" if not isinstance(level, (int, float)) else
+                          f" (two-sided p below {2 * level:.3g}, in the direction of benefit)" if sides == {"two-sided"} else
+                          f" (one-sided p below {level:.3g}; two-sided p below {2 * level:.3g})" if "two-sided" in sides else
+                          f" (one-sided p below {level:.3g})")
         elif kinds == {"probability"} and isinstance(cut, (int, float)):
             rule_words = f" (posterior probability above {cut:g})"
         else:

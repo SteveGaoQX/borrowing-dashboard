@@ -312,9 +312,14 @@ def reweighted_external(method_id: str, result: dict | None) -> float | None:
     return None
 
 
+REWEIGHTING = ("PS_SAM", "PSCL", "PSKM", "PS_PP", "PS_COMMENSURATE")
+
+
 def _reweighted_clause(out: list[dict], res: dict, cc: float, ext: float, f, word: str) -> str:
     """Steve 2026-11-30: say the rate the covariate-adjusted methods actually borrow, next to the raw external rate."""
-    adjusted = [x for x in out if S.covariate_chip(x["method_id"]) and x["point"] is not None]
+    # only the methods that weight or stratify the external controls on a propensity score; the regression methods (LEAP,
+    # srEC, CWPP) and the optional-covariate methods fit a model instead
+    adjusted = [x for x in out if x["method_id"] in REWEIGHTING and x["point"] is not None]
     known, unknown = [], []
     for x in adjusted:
         v = reweighted_external(x["method_id"], res.get(x["config_id"]))

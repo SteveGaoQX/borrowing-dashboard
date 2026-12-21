@@ -490,6 +490,12 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             specs.pop("PSKM")
             questions.append("PSKM: no grid on tau: one comparison has one time point t* for every method; run another "
                              "comparison for another tau.")
+        pskm = specs.get("PSKM")
+        if isinstance(pskm, dict) and isinstance(pskm.get("sets"), list) and any(isinstance(x, dict) and "tau" in x for x in pskm["sets"]):
+            kept = [x for x in pskm["sets"] if not (isinstance(x, dict) and "tau" in x)]
+            specs["PSKM"] = {"sets": kept} if kept else None
+            questions.append("PSKM: other values of tau left out: one comparison has one time point t* for every method; run "
+                             "another comparison for another tau.")
         questions += _add_grids(plan, box, register, endpoint, specs)
         in_plan = {c["method_id"] for c in plan["configurations"]} - set(ANCHORS)
         questions += [f"{mid}: the grid given for it is not used, because the method is not in this plan."

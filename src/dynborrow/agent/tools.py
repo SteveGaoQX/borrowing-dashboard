@@ -212,7 +212,7 @@ class PlanningToolbox:
                                                  for x in srec_survival_issues(self.dataset, plan["estimand"], full, self.dataset_dir, earliest)]
                                 if base["method_id"] in ("TAN_TWO_STEP", "CWPP"):
                                     from ..survival import external_control_issues
-                                    problems += [f"sensitivity on {s['base_config_id']} ({s['param']} = {v}): {x}"
+                                    problems += [f"sensitivity on {s['base_config_id']} ({', '.join(f'{k} = {x2}' for k, x2 in change.items())}): {x}"
                                                  for x in external_control_issues(base["method_id"], self.dataset, plan["estimand"],
                                                                                   self.dataset_dir, earliest, data=False, params=full)]
                         except ParamError as e:

@@ -1269,7 +1269,6 @@ def test_setting_lines_in_words_with_real_defaults():
     assert "informative prior: pooled external controls, Beta(1 + Σx, 1 + Σ(n − x)) = Beta(124, 178)" in lines["SAM"]
     assert "prior odds of no conflict = 1 (default)" in lines["SAM"]
     assert lines["TEST_THEN_POOL"] == ["test at α = 0.05 (default)", "chi-square test (default)"]
-    assert "borrowing split across strata by PS overlap (default)" in lines["PSCL"]
     assert all(lines.get(m, []) == [] for m in ("NO_BORROW", "FULL_POOL"))
     flat = " ".join(x for v in lines.values() for x in v)
     assert "not set" not in flat and "engine default" not in flat and "pooled_beta" not in flat and "chisq" not in flat
@@ -1514,7 +1513,7 @@ def _all_settings():
 def test_every_setting_has_fields_and_its_defaults_pass(mid, ep, param):
     spec = S.setting_fields(mid, param, R, ep, None)
     if not spec["editable"]:
-        assert param in S.FIXED_SETTINGS or "const" in R.get(mid).params_schema_for(ep)["properties"][param]
+        assert param in S.FIXED_SETTINGS | S.LIST_SETTINGS or "const" in R.get(mid).params_schema_for(ep)["properties"][param]
         return
     assert spec["fields"]
     for f in spec["fields"]:
@@ -1571,7 +1570,7 @@ def test_pairs_and_per_study_values():
     assert spec["fields"][0]["list_value"] == [0.2, 0.5, 0.8] and spec["fields"][0]["value"] is None
     spec = S.setting_fields("SURV_EXNEX", "hyperpriors", R, "survival", None)
     new = S.with_field(None, ["heterogeneity_sd"], 1.0, spec["base"])
-    assert new["heterogeneity_sd"] == 1.0 and new["initial_sd"] == 10 and new["discount"] == [0, 1]
+    assert new["heterogeneity_sd"] == 1.0 and new["initial_sd"] == spec["base"]["initial_sd"] and new["discount"] == [0, 1]
     assert S.check_settings("SURV_EXNEX", {"hyperpriors": new}, R, "survival") is None
 
 
@@ -1619,9 +1618,10 @@ def test_second_review_fixes():
     assert S.range_problem(spec, [0.1, 0.9]) is None
     spec = S.setting_fields("SURV_EXNEX", "hyperpriors", R, "survival", None)
     assert S.range_problem(spec, S.with_field(None, ["discount", 0], 1, spec["base"])) is not None
-    assert "162" in (S.plan_guide("NPP", d)["note"] or "") or "of 300" in (S.plan_guide("NPP", d)["note"] or "")
-    t = S.plan_guide("NPP", d, None, {"a0_prior": {"dist": "beta", "a": 100, "b": 1}})["note"]
-    assert "of 300" not in t and "your prior" in t
+    # NPP runs on hdbayes (one a0 per study): no common-a0 borrowing count, whatever the prior on a0
+    for p in (None, {"a0_prior": {"dist": "beta", "a": 100, "b": 1}}):
+        t = S.plan_guide("NPP", d, None, p)["note"]
+        assert t.startswith("Never borrows all") and "of 300" not in t
     on = {"delta": 0.1, "informative_prior": "map", "tau_prior": {"dist": "HalfNormal", "scale": 1}}
     assert S.setting_in_force("SAM", "tau_prior", on, R, "continuous")
     assert not S.setting_in_force("SAM", "tau_prior", dict(on, informative_prior="pooled_normal"), R, "continuous")

@@ -909,6 +909,8 @@ def check_value(method_id: str, param: str, value: Any, register: MethodRegister
 # (with its range), a choice, yes / no, or the numbers inside a prior (Beta(a, b), HalfNormal(scale), N(mean, sd) ...).
 # The engine is the platform's choice (other engines need packages the Studio does not install); a constant is fixed.
 FIXED_SETTINGS = {"engine"}
+# a list of any length (NPP's a0 grid, CWPP's cut points): kept as the plan or the method's default sets it
+LIST_SETTINGS = {"a0_grid", "cut_points"}
 FIELD_WORDS = {"a": "a", "b": "b", "scale": "scale", "shape": "shape", "rate": "rate", "mean": "mean", "sd": "SD",
                "initial_mean": "mean of the first log hazard", "initial_sd": "SD of the first log hazard",
                "rho_mean": "mean of the change between intervals", "rho_sd": "SD of the change between intervals",
@@ -921,7 +923,7 @@ def _number_branch(prop: dict) -> dict | None:
     """The number (or integer) form of a property, also inside oneOf (a scalar or one value per study / interval)."""
     if prop.get("type") in ("number", "integer"):
         return prop
-    for o in prop.get("oneOf") or []:
+    for o in (prop.get("oneOf") or []) + (prop.get("anyOf") or []):   # anyOf: a number or a named default
         if o.get("type") in ("number", "integer"):
             return o
     return None
@@ -935,6 +937,11 @@ def _leaf(path: list, label: str, prop: dict, value: Any, default: Any) -> dict 
     num = _number_branch(prop)
     if num is None:
         return None
+    numeric = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    if not numeric(default):          # a named default ('n_over_n0', 'current_control_sd'): the field stays empty
+        default = None
+    if not numeric(value) and not isinstance(value, list):
+        value = None
     lo, lo_open = (num["exclusiveMinimum"], True) if "exclusiveMinimum" in num else (num.get("minimum"), False)
     hi, hi_open = (num["exclusiveMaximum"], True) if "exclusiveMaximum" in num else (num.get("maximum"), False)
     return {"path": path, "label": label, "kind": "integer" if num.get("type") == "integer" else "number",
@@ -954,6 +961,8 @@ def setting_fields(method_id: str, param: str, register: MethodRegister, endpoin
         return {"editable": False, "fields": [], "why": "chosen by the platform"}
     if "const" in prop:
         return {"editable": False, "fields": [], "why": "fixed for this endpoint"}
+    if param in LIST_SETTINGS:
+        return {"editable": False, "fields": [], "why": "a list of values: the method's default"}
     if prop.get("type") == "object":
         cur = current if isinstance(current, dict) else (default if isinstance(default, dict) else {})
         dflt = default if isinstance(default, dict) else {}
@@ -1256,7 +1265,7 @@ def run_options(available: list[str], selected: list[str], values: dict[str, dic
         reg = register or MethodRegister()
         for m in [*ANCHORS, *selected]:
             if (m in ANCHORS or m in available) and covariates_optional(reg, m, dataset):
-                given[m] = {**given.get(m, {}), "adjust": mode != "ignore"}
+                given[m] = {"adjust": mode != "ignore", **given.get(m, {})}   # a value set on the method's page wins
     overrides = {m: v for m, v in given.items() if v}
     out = {"exclude": exclude, "overrides": overrides, "decision_probability": float(decision_probability)}
     tried = {m: {"sets": list(v)} for m, v in (sets or {}).items() if v and m in selected}
@@ -1345,7 +1354,8 @@ SETTING_NAMES = {
     "discount_function": "discount function", "alpha_max": "maximum discount weight", "weibull_shape": "Weibull shape",
     "weibull_scale": "Weibull scale", "fix_alpha": "fixed discount weight", "alpha_test": "test level",
     "test": "test", "ex_probability": "prior probability of exchangeability", "nex_mean": "non-exchangeable mean",
-    "nex_sd": "non-exchangeable SD", "hyperpriors": "hyperpriors"}
+    "nex_sd": "non-exchangeable SD", "hyperpriors": "hyperpriors", "a0_grid": "grid of a0 values for log C(a0)",
+    "cut_points": "cut points", "adjust": "covariate adjustment", "q0": "q0"}
 
 
 def setting_name(param: str) -> str:
@@ -1369,7 +1379,7 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
     for r in rows:
         k, v, tag = r["param"], str(r["value"]), tag_of(r)
         unset = v in ("not set", "", "None")
-        if k == "engine" or (k == "drop_external" and (unset or v.lower() == "false")) or (k == "tau_fixed" and v in ("0", "0.0")):
+        if k == "engine" or (k == "drop_external" and (unset or v.lower() == "false")) or (k == "tau_fixed" and (unset or v in ("0", "0.0"))):
             continue
         if k == "a0":
             line = f"power-prior weight a0 = {v}"
@@ -1413,8 +1423,8 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
             elif ep == "binary":
                 a, b = _vague_beta(plan)
                 line = f"non-informative prior: Beta({a:g}, {b:g})" + (", the plan's control prior" if method_id == "PS_SAM" else "")
-            elif method_id == "PS_SAM":
-                line = "non-informative prior: the plan's control prior"
+            elif method_id == "PS_SAM":       # engine 24: SAMprior's unit-information normal on the PS-weighted external data
+                line = "non-informative prior: unit-information normal at the PS-weighted external mean and SD (SAMprior's)"
             else:
                 line = "non-informative prior: unit-information normal, N(mean, SD) = N(θ_h, σ_h) (SAMprior's)"
         elif k == "prior_odds":
@@ -1428,6 +1438,10 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
                     "inverse_distance": "borrowing split across strata by 1 / (1 − PS overlap)"}.get(v, f"borrowing split across strata: {v}")
         elif k == "trim":
             line = f"PS trim {v}"
+        elif k == "baseline_prior" and ep == "survival" and method_id in ("NO_BORROW", "FULL_POOL", "PP_FIXED", "NPP"):
+            line = "prior on each interval's baseline hazard: " + ("half-normal(0, 10), hdbayes' default" if unset else f"half-normal, {v}")
+        elif k == "baseline_prior" and ep == "survival":
+            line = "prior on the external control log hazard in each interval, N(mean, SD): " + ("N(0, 10)" if unset else v)
         elif k == "baseline_prior":
             line = "prior on the external control " + ("mean: the plan's control prior" if unset and ep == "continuous"
                                                          else "log-odds, N(mean, SD): N(0, 10)" if unset
@@ -1460,8 +1474,8 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
             line = f"non-exchangeable SD = {v}"
         elif k == "hyperpriors":
             line = "hyperpriors: " + ("the reference paper's" if unset else v)
-        else:
-            line = f"{setting_name(k)} = {v}"
+        else:     # a setting the engine fills in when the plan leaves it out (NPP's a0 grid, CWPP's cut points, ...)
+            line = f"{setting_name(k)}: the method's default" if unset else f"{setting_name(k)} = {v}"
         out.append(line + tag)
     return out
 
