@@ -189,3 +189,8 @@ def test_eb_rmap_register_parameters_equal_engine_reads():
     continuous = _engine_reads(("39_engine_eb_rmap.R", "engine_eb_rmap_normal"), ("39_engine_eb_rmap.R", "eb_rmap_gamma"),
                                ("22_engines_continuous.R", "fit_map_mixture_normal"), ("22_engines_continuous.R", "fit_map_mixture_normal_uncached"))
     assert continuous == _schema_params("EB_RMAP", "continuous")
+
+
+def test_leap_register_parameters_equal_engine_reads():
+    reads = _engine_reads(("40_engine_leap.R", "engine_leap"), ("40_engine_leap.R", "leap_settings"))
+    assert reads == _schema_params("LEAP") == _schema_params("LEAP", "continuous")

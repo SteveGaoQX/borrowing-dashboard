@@ -151,7 +151,7 @@ def test_live_engines_on_the_imbalanced_example(tmp_path):
     rows = {r["method_id"]: r for r in state["comparison"]}
     # methods fitted through hdbayes (CmdStan) fail with this message where CmdStan is missing, as on GitHub's CI
     no_stan = {m for m, r in rows.items() if "CmdStan was not found" in (r.get("error") or "")}
-    assert no_stan <= {"RMAP"}, no_stan
+    assert no_stan <= {"RMAP", "LEAP"}, no_stan
     assert all(r["status"] == "ok" for m, r in rows.items() if m not in no_stan), {m: r["error"] for m, r in rows.items() if r["status"] != "ok"}
     truth = ds["provenance"]["truth"]["p_control"]
     full_pool = abs(rows["FULL_POOL"]["control"]["point"] - truth)

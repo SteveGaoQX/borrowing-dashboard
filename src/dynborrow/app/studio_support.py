@@ -61,6 +61,11 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "smallest weight that makes the current controls compatible enough with the prior (prior predictive "
                "p-value at least γ). Current controls close to the prediction keep all of the MAP prior; the further "
                "away they are, the more weight goes to the vague component. Bayesian."},
+    "LEAP": {"name": "Latent exchangeability prior (LEAP)", "short": "LEAP",
+        "how": "Decides patient by patient: each external patient either resembles the current trial's patients "
+               "(same regression on the covariates) or belongs to a separate group with its own regression. The "
+               "share that resembles them is learned from the data, capped so that the external patients cannot "
+               "outweigh the current trial. Needs patient records with covariates. Bayesian."},
     "SAM": {"name": "Self-adapting mixture (SAM) prior", "short": "SAM",
         "how": "Mixes the external information with a vague prior. The weight is a smooth function of a likelihood "
                "ratio on the current controls: 'same as the external estimate' against 'off by the clinically "
@@ -116,8 +121,6 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": ""},
     "BHM_EXNEX": {"name": "EXNEX prior (external studies may also be non-exchangeable)", "short": "EXNEX",
         "how": ""},
-    "LEAP": {"name": "Latent exchangeability prior (LEAP)", "short": "LEAP",
-        "how": ""},
     "MEM": {"name": "Multisource exchangeability model (MEM)", "short": "MEM",
         "how": ""},
 }
@@ -145,7 +148,7 @@ def method_how(method_id: str) -> str:
 # any wait in the cluster's queue. COMMENSURATE (psborrow2, CmdStan), measured on the Mac mini on 2026-12-18 with the
 # compiled program cached: about 15 s binary (covariates, pseudo-patient rows) and 7 s continuous; the first fit of a
 # model compiles it, about 3 s more (COMMENSURATE_FIRST_COMPILE).
-TYPICAL_SECONDS = {"RMAP": 3, "EB_RMAP": 8, "PSCL": 3, "PS_PP": 10, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "PS_COMMENSURATE": 10, "SURV_EXNEX": 90, "COMMENSURATE_SURV": 10}
+TYPICAL_SECONDS = {"RMAP": 3, "EB_RMAP": 8, "LEAP": 40, "PSCL": 3, "PS_PP": 10, "PS_SAM": 3, "ADJ_REG": 3, "PSKM": 3, "COMMENSURATE": 15, "PS_COMMENSURATE": 10, "SURV_EXNEX": 90, "COMMENSURATE_SURV": 10}
 COMMENSURATE_SECONDS = {"binary": 15, "continuous": 7}
 # SREC on the Mac mini, 2026-12-20, 300 trial + 300 external patients, one core: continuous 0.3 s per fit (Eq. (4) SE: one
 # fit; the bootstrap option: n_boot + 1 fits); survival 11.7 s per srEC_Surv fit at n_grid 10, and the default runs
@@ -561,6 +564,7 @@ def does_line(method_id: str, dataset: dict) -> str:
                  "; a vague part takes weight when the concurrent controls disagree."),
         "EB_RMAP": (f"Robust MAP from {'the external study itself' if n_h == 1 else f'a meta-analysis of the {n_h} external studies'}; "
                     f"the vague weight is chosen from how well the concurrent controls fit."),
+        "LEAP": "Borrows the external patients who look exchangeable with the current ones, given the covariates.",
         "SURV_EXNEX": "Borrows the control hazard interval by interval, where it fits.",
         "PP_FIXED": "Counts a fixed share a0 of the external data.",
         "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",

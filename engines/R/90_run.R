@@ -4,7 +4,7 @@
 # docs/design/PS_SAM.md; ADJ_REG, docs/design/BENCHMARK_TRACK_P.md); every other method refuses a continuous dataset here instead of failing somewhere inside a
 # binary engine. For methods with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first
 # is the default).
-CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "EB_RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "ADJ_REG", "EB_PP", "SREC", "PS_PP", "ELASTIC_PRIOR")
+CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "EB_RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "ADJ_REG", "EB_PP", "SREC", "PS_PP", "ELASTIC_PRIOR", "LEAP")
 CONTINUOUS_ENGINES <- list(EB_PP = "analytic", PP_FIXED = c("hdbayes", "analytic"), DISCOUNT_PRIOR = "analytic", NPP = c("hdbayes", "quadrature"), COMMENSURATE = c("psborrow2", "quadrature", "rstan"))
 
 check_continuous_engine <- function(method_id, params) {
@@ -119,6 +119,7 @@ run_configuration <- function(envelope, dataset) {
           stop("unknown engine for NPP")),
         RMAP = engine_rmap_rbest(dataset, params, est, exec, rules),
         EB_RMAP = engine_eb_rmap(dataset, params, est, exec, rules),   # 39_engine_eb_rmap.R
+        LEAP = engine_leap(dataset, params, est, exec, rules),   # 40_engine_leap.R
         SURV_EXNEX = engine_surv_exnex(dataset, params, est, exec, rules),
         COMMENSURATE_SURV = engine_commensurate_survival(dataset, params, est, exec, rules),
         EB_PP = if (is_continuous(dataset)) engine_eb_pp_normal(dataset, params, est, exec, rules) else engine_eb_pp_survival(dataset, params, est, exec, rules),

@@ -154,6 +154,7 @@ WEIGHT_LABELS = {
     "pooling_indicator": "pooling indicator, one when the history was pooled",
     "ps_borrow_total": "realised total borrowing in external controls' worth of information, not a power-prior a0",
     "eb_rmap_informative_weight": "weight of the MAP component after the vague weight was chosen from the current control data",
+    "leap_exchangeability_posterior_mean": "posterior mean probability that a historical patient is exchangeable with the current trial",
     "rmap_posterior_informative_weight": "posterior weight of the informative MAP component",
     "rmap_prespecified_informative_weight": "prespecified weight of the informative MAP component",
     "sam_data_dependent_weight": "SAM data-dependent weight",

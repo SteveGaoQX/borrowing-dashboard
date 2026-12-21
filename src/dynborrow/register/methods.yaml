@@ -1305,13 +1305,48 @@ methods:
     reason: "EXNEX (Neuenschwander et al. 2016): each study, historical or current, is exchangeable with the others with a prior probability and otherwise keeps a weakly informative prior of its own, so a single historical study can be set apart, which robust MAP cannot do. The plain hierarchical model (every control arm exchangeable) is RMAP with robust weight 0 and is not listed separately (Steve, 2026-11-29). Implementations are basket-trial oriented (bhmbasket, OncoBayes2, exnexstan)."
 
   - method_id: LEAP
-    name: Latent exchangeability prior
+    name: Latent exchangeability prior (LEAP)
     family: hierarchical
     review_row: A10
-    version: "0.0"
-    status: research_extension
-    endpoints: [binary]
-    reason: not identifiable for i.i.d. Bernoulli outcomes without covariates (Alt et al. 2024); requires CmdStan via hdbayes.
+    version: "1.0"
+    status: ready
+    endpoints: [binary, continuous]
+    references:
+      - Alt, Chang, Jiang, Liu, Mo, Xia, Ibrahim (2024) LEAP - the latent exchangeability prior for borrowing information from historical data. Biometrics 80(3) ujae083.
+    model: >
+      Patient-level borrowing. Each historical patient is exchangeable with the current trial with probability gamma (it
+      shares the current trial's regression coefficients and, continuous, its variance) or belongs to a second class with
+      its own coefficients; current patients are all in the first class. Logistic (binary) or normal linear (continuous)
+      regression on the listed covariates and a treatment indicator (historical patients are controls, trt = 0).
+      gamma ~ Beta(a, b) truncated to [0, gamma_upper], default upper bound min(n / n0, 1) with n the current trial's
+      patients and n0 the historical patients (paper, Section 3.4); K = 2 classes; coefficients N(0, 10^2) in both
+      classes; continuous: half-normal(0, 10) on each class's variance (the paper puts it on the SD), the outcome centred
+      and scaled by the mean and SD of all records before the fit and converted back. Covariates centred and scaled over
+      all records together; several historical studies stacked into one historical data set with one gamma. Fitted with
+      the authors' package hdbayes 0.2.0 (glm.leap, CmdStan). Effects averaged over all current patients from the
+      exchangeable class's coefficients: risk difference (binary) or mean difference (continuous).
+    weight_definition: leap_exchangeability_posterior_mean (posterior mean of gamma; gamma x n0 is the expected number of historical patients borrowed)
+    ess_definition: not reported (no closed-form prior for the control parameter); conflict_diagnostics gives gamma's posterior and the expected number of exchangeable historical patients
+    param_guide:
+      gamma_upper: "Upper bound of gamma, the share of historical patients that can be exchangeable. Default min(n / n0, 1), the paper's rule, so that the historical data cannot outweigh the current trial; a number in (0, 1] can be set. With many more historical than current patients this bound can leave little borrowing."
+      gamma_prior: "Beta(a, b) prior on gamma before truncation; default Beta(1, 1), hdbayes's default. The paper's simulations use Beta(0.95, 0.95)."
+      mcmc: "Chains, iterations and warmup of the CmdStan fit, and adapt_delta. gamma often mixes slowly on a binary outcome: when the bulk ESS warning appears, raise iter."
+    data_requirements: {historical_studies: ">=1 external source with participant-level records and at least one covariate (binary: one with more than two values)", participant_level: true}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        gamma_upper: {anyOf: [{const: n_over_n0}, {type: number, exclusiveMinimum: 0, maximum: 1}], default: n_over_n0, description: "upper bound of gamma: min(n / n0, 1) (default, paper Section 3.4) or a number in (0, 1]"}
+        gamma_prior: {type: object, additionalProperties: false, required: [a, b], properties: {a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {a: 1, b: 1}, description: "Beta(a, b) prior on gamma (hdbayes prob.conc for K = 2)"}
+        mcmc: {type: object, additionalProperties: false, properties: {chains: {type: integer, minimum: 2, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, minimum: 1, default: 2000}, adapt_delta: {type: number, minimum: 0.1, exclusiveMaximum: 1, default: 0.8}}}
+    engines:
+      - {name: hdbayes, package: hdbayes, function: "glm.leap (K = 2)", note: "engine_leap (40_engine_leap.R): design matrix built over all records, gamma bound min(n / n0, 1), g-computation over current patients"}
+    assumptions: [some historical patients are exchangeable with the current trial given the covariates; the covariates identify the classes (binary needs one that is not 0/1)]
+    validation_evidence:
+      - "hdbayes 0.2.0 glm.leap against an independent program from the paper's formulas (no hdbayes, no Stan; codebase/methods/A10_leap/code/review_2026-11-18): unrestricted gamma 0.860 vs 0.860 (binary), 0.465 vs 0.462 (continuous); extremes gamma near 1 = pooling and near 0 = no borrowing (Jiayue's validation)"
+      - "2026-12-20 review: the Stan program matches the paper's model; reruns reproduce the saved numbers; with gamma capped (binary 0.261, continuous 0.5) hdbayes and the independent program agree (largest |z| 1.98)"
+      - "engine equals a direct glm.leap call on the same frame and seed; with gamma_upper 0.001 the continuous mean difference equals the current trial's least-squares coefficient (test-leap.R)"
+    support_boundaries: [participant-level records with covariates only; one gamma for all historical studies; K = 2 classes; no prior ESS; binary needs a covariate with more than two values; gamma can mix slowly on binary outcomes]
 
   - method_id: DISCOUNT_PRIOR
     name: Bayesian discount prior (stochastic-comparison power prior)

@@ -53,7 +53,7 @@ if DEFAULT_PROVIDER not in PROVIDERS:
 ENDPOINT_WORDS = {"binary": "binary", "continuous": "continuous outcome", "survival": "time to event"}
 ENDPOINT_TITLES = {"binary": "Binary outcome", "continuous": "Continuous outcome", "survival": "Time to event"}
 # parameters a reader cares about first; the rest of a method's settings go under "More settings"
-MAIN_PARAMS = {"PP_FIXED": ("a0",), "NPP": ("a0_prior",), "RMAP": ("robust_weight", "tau_prior"), "EB_RMAP": ("gamma", "tau_prior"), "SAM": ("delta",),
+MAIN_PARAMS = {"PP_FIXED": ("a0",), "NPP": ("a0_prior",), "RMAP": ("robust_weight", "tau_prior"), "EB_RMAP": ("gamma", "tau_prior"), "LEAP": ("gamma_upper",), "SAM": ("delta",),
                "COMMENSURATE": ("tau_prior",), "DISCOUNT_PRIOR": ("weibull_scale", "weibull_shape", "alpha_max"),
                "TEST_THEN_POOL": ("alpha_test",), "ELASTIC_PRIOR": ("q0",), "PSCL": ("total_borrow", "n_strata"), "PS_PP": ("total_borrow", "n_strata"), "PS_SAM": ("delta", "trim"),
                "SURV_EXNEX": ("ex_probability",), "PSKM": ("tau", "total_borrow", "test_sides", "n_strata")}

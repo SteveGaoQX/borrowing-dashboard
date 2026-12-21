@@ -221,6 +221,7 @@
                 "rmap_prespecified_informative_weight",
                 "rmap_posterior_informative_weight",
                 "eb_rmap_informative_weight",
+                "leap_exchangeability_posterior_mean",
                 "sam_data_dependent_weight",
                 "ps_borrow_total",
                 "pooling_indicator",
