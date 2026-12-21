@@ -136,3 +136,30 @@ def test_an_approved_plan_records_the_engine_and_the_method_version():
     hd = {**pp, "params": {**pp["params"], "engine": "hdbayes"}}
     assert "runs engine hdbayes, whose model changed in PP_FIXED 3.0 on binary" in approval_issues(hd, reg, "binary")
     assert approval_issues(hd, reg, "continuous") is None and approval_issues(hd, reg, "survival") is None
+
+
+def test_register_prose_lists_are_quoted_sentences():
+    """assumptions, support_boundaries and validation_evidence are prose. In a YAML flow list an unquoted ", " ends an
+    item and an unquoted ": " makes a dict, so a sentence can silently load as pieces. Read the source itself: every item
+    is a plain scalar, and every item of a flow list is quoted, so what loads is exactly what is written between quotes."""
+    import yaml
+    from dynborrow.register import REGISTER_PATH
+    root = yaml.compose(REGISTER_PATH.read_text())
+    methods = dict((k.value, v) for k, v in root.value)["methods"] if isinstance(root, yaml.MappingNode) else root
+    bad = []
+    for m in methods.value:
+        fields = {k.value: v for k, v in m.value}
+        for key in ("assumptions", "support_boundaries", "validation_evidence"):
+            node = fields.get(key)
+            if node is None:
+                continue
+            where = f"{fields['method_id'].value}.{key} (line {node.start_mark.line + 1})"
+            if not isinstance(node, yaml.SequenceNode):
+                bad.append(f"{where}: not a list")
+                continue
+            for item in node.value:
+                if not isinstance(item, yaml.ScalarNode):
+                    bad.append(f"{where}: an item loads as a {type(item).__name__}")
+                elif node.flow_style and item.style not in ('"', "'"):
+                    bad.append(f"{where}: unquoted flow-list item {item.value[:60]!r}")
+    assert not bad, "\n".join(bad)
