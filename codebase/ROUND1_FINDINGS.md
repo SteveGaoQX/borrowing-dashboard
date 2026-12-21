@@ -80,7 +80,9 @@ table, defects in upstream packages, open decisions, and the questions they aske
    `test = "fisher"`. Changing the default is a register decision.
 6. A15 stays one folder until the row split (hdbayes ensemble vs Schwartz SPx) is agreed.
 7. Hyperparameters follow the paper; where the paper is silent the
-   agent will tune them later. Package defects stay recorded in the row README and are worked around in our adapters.
+   agent will tune them later.
+   Package defects are recorded in the row README. Whether to fix one in a vendored snapshot or work around it in our
+   adapter is decided case by case for each defect (Steve, 2026-12-20: "我觉得这个得 case by case 分析").
 8. **A16 ABB stays parked.**
 9. **A8 elastic prior is assigned by Prof. Xu to an undergraduate** (Steve, 2026-10-19; the assignment is in email). The
    A8 folder's README is the specification for that student; our side does not implement it.
