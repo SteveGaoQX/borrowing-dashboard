@@ -24,27 +24,35 @@ elastic_T_binary <- function(xh, nh, xc, nc) {
   max(nh, nc)^(-1 / 4) * (nh + nc) * D^2 / ((nh * nc) * (c1 * c2))
 }
 
-# error-free product: a * b = p + e exactly (Dekker), for doubles holding integers
-elastic_two_prod <- function(a, b) {
-  sp <- function(x) { t <- 134217729 * x; hi <- t - (t - x); c(hi, x - hi) }
-  p <- a * b; as <- sp(a); bs <- sp(b)
-  c(p, ((as[1] * bs[1] - p) + as[1] * bs[2] + as[2] * bs[1]) + as[2] * bs[2])
+# Exact comparison of integer products D_a^2 q_b and D_b^2 q_a (up to about 2^159) with base-2^24 limbs; every factor is
+# an integer below 2^53, so each limb product is exact in a double.
+elastic_limbs <- function(x) { out <- numeric(0); while (x > 0) { r <- x %% 16777216; out <- c(out, r); x <- (x - r) / 16777216 }; out }
+elastic_bigmul <- function(a, b) {
+  if (!length(a) || !length(b)) return(numeric(0))
+  res <- numeric(length(a) + length(b))
+  for (i in seq_along(a)) for (j in seq_along(b)) res[i + j - 1] <- res[i + j - 1] + a[i] * b[j]
+  for (k in seq_len(length(res) - 1)) { carry <- floor(res[k] / 16777216); res[k] <- res[k] - carry * 16777216; res[k + 1] <- res[k + 1] + carry }
+  while (length(res) && res[length(res)] == 0) res <- res[-length(res)]
+  res
+}
+elastic_bigcmp <- function(a, b) {
+  if (length(a) != length(b)) return(sign(length(a) - length(b)))
+  for (k in rev(seq_along(a))) if (a[k] != b[k]) return(sign(a[k] - b[k]))
+  0
 }
 
 # T for every x_c = 0..n_c and an exact tie-group rank (1 = smallest): within a run of nearly equal values the order and
-# ties come from comparing num_a den_b with num_b den_a exactly; every member of a tie group gets the group's T.
+# ties come from comparing D_a^2 q_b with D_b^2 q_a exactly (q = col1 col2); every member of a tie group gets the group's T.
 elastic_binary_table <- function(xh, nh, nc) {
   k <- 0:nc
   c1 <- xh + k; c2 <- nh + nc - c1
-  D <- xh * (nc - k) - (nh - xh) * k
-  num <- ifelse(c1 > 0 & c2 > 0, D^2, 0); den <- ifelse(c1 > 0 & c2 > 0, c1 * c2, 1)
+  ok <- c1 > 0 & c2 > 0
+  D <- ifelse(ok, abs(xh * (nc - k) - (nh - xh) * k), 0); q <- ifelse(ok, c1 * c2, 1)
+  if (any(D >= 2^53 | q >= 2^53)) stop("ELASTIC_PRIOR: sample sizes too large for the exact comparison of the statistics", call. = FALSE)
   Tf <- vapply(k, function(x) elastic_T_binary(xh, nh, x, nc), numeric(1))
-  exact <- all(num < 2^53 & den < 2^53)
-  cmp <- function(a, b) {   # sign of T_a - T_b
-    if (!exact) return(sign(Tf[a] - Tf[b]))
-    l <- elastic_two_prod(num[a], den[b]); r <- elastic_two_prod(num[b], den[a])
-    sign((l[1] - r[1]) + (l[2] - r[2]))
-  }
+  Dl <- lapply(D, elastic_limbs); ql <- lapply(q, elastic_limbs)
+  cmp <- function(a, b) elastic_bigcmp(elastic_bigmul(elastic_bigmul(Dl[[a]], Dl[[a]]), ql[[b]]),
+                                       elastic_bigmul(elastic_bigmul(Dl[[b]], Dl[[b]]), ql[[a]]))
   o <- order(Tf)
   grp <- integer(length(k)); g <- 0L; i <- 1L
   while (i <= length(o)) {   # a run of values within 1e-12 of each other (relative), ordered and tied exactly
@@ -58,15 +66,15 @@ elastic_binary_table <- function(xh, nh, nc) {
     }
     i <- j + 1L
   }
-  for (q in unique(grp)) Tf[grp == q] <- Tf[grp == q][1]
+  Tf <- Tf[match(seq_len(g), grp)][grp]   # one T per tie group
   list(T = Tf, group = grp, prob = stats::dbinom(k, nc, xh / nh))
 }
 
 # the smallest tie group whose cumulative probability under agreement reaches q0; returns its T and its group rank
 elastic_threshold_binary <- function(xh, nh, nc, q0, tab = elastic_binary_table(xh, nh, nc)) {
-  pg <- vapply(seq_len(max(tab$group)), function(q) sum(tab$prob[tab$group == q]), numeric(1))
+  pg <- rowsum(tab$prob, tab$group, reorder = TRUE)[, 1]
   gq <- which(cumsum(pg) >= q0 * (1 - 1e-12))[1]
-  structure(tab$T[which(tab$group == gq)[1]], group = gq)
+  structure(tab$T[match(gq, tab$group)], group = gq)
 }
 
 elastic_T_normal <- function(h, cc) {
