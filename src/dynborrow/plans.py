@@ -153,7 +153,8 @@ def _example_plan_survival(dataset: dict, a0: float, seed: int, n_draws: int, pl
             {"config_id": f"pp_a0_{a0}", "method_id": "PP_FIXED", "role": "primary", "params": {"a0": a0}, "label": f"Power prior a0 = {a0}",
              "rationale": "Fixed discount of the historical interval likelihoods, chosen before seeing the current data."},
         ]
-        if len(dataset["endpoint"]["time_breaks"]) >= 3:
+        from .survival import survival_param_issues
+        if len(dataset["endpoint"]["time_breaks"]) >= 3 and not survival_param_issues("SURV_EXNEX", {"ex_probability": 0.5}, dataset, n_draws):
             cfgs.append({"config_id": "surv_exnex", "method_id": "SURV_EXNEX", "role": "comparator", "params": {"ex_probability": 0.5},
                          "label": "Survival EXNEX (ex_probability = 0.5)",
                          "rationale": "Interval-specific exchangeability (RN2020): borrowing stops in the intervals where the current control conflicts; documented defaults (NEX centre = MAP prior mean, NEX sd 1, RN2020 hyperpriors)."})

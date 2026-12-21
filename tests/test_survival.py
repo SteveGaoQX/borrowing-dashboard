@@ -495,3 +495,25 @@ def test_views_read_the_model_and_the_log_hr_label_of_each_result():
     mixed = views.log_hr_note([nb, pp_h])
     assert "not directly comparable" in mixed and "conditional: pp" in mixed and "marginal: nb" in mixed
     assert "marginal" not in views.QUANTITY_LABELS["log_hr"].split("(")[0]
+
+
+def test_surv_exnex_pooled_eta_centre_needs_historical_events():
+    """SURV_EXNEX 2.1+: the default centre of eta is log(historical events / exposure), which does not exist when two or
+    more historical studies have no events; the gate says so (omitted or explicit historical_pooled), a number passes,
+    one historical study does not use eta, and neither plan proposes the configuration."""
+    from dynborrow.screening import comparison_plan
+    ds = _load(); z = copy.deepcopy(ds)
+    for h in z["historical"]:
+        h["interval_events"] = [0] * len(h["interval_events"])
+    msg = "the historical studies have no events"
+    assert len(z["historical"]) >= 2
+    assert any(msg in x for x in survival_param_issues("SURV_EXNEX", {}, z))
+    assert any(msg in x for x in survival_param_issues("SURV_EXNEX", {"hyperpriors": {"initial_mean": "historical_pooled"}}, z))
+    assert not any(msg in x for x in survival_param_issues("SURV_EXNEX", {"hyperpriors": {"initial_mean": -3}}, z))
+    assert not any(msg in x for x in survival_param_issues("SURV_EXNEX", {}, ds))
+    assert not any(msg in x for x in survival_param_issues("SURV_EXNEX", {}, dict(z, historical=z["historical"][:1])))
+    assert "SURV_EXNEX" not in {c["method_id"] for c in example_plan(z, dataset_dir=DATASETS)["configurations"]}
+    p = comparison_plan(z, MethodRegister(), DATASETS)
+    assert "SURV_EXNEX" not in {c["method_id"] for c in p["configurations"]}
+    assert any(q.startswith("SURV_EXNEX is available but not included") and msg in q for q in p["review_questions"])
+    assert "SURV_EXNEX" in {c["method_id"] for c in example_plan(ds, dataset_dir=DATASETS)["configurations"]}

@@ -209,3 +209,52 @@ test_that("a current control with 0 events still runs; the warnings say so first
   lead <- which(startsWith(w, "results not reliable") | startsWith(w, "borrowed events not reliable"))
   expect_true(all(seq_len(k) %in% c(lead, k)))   # only not-reliable warnings come before it
 })
+
+test_that("one historical study: the EX part is the study's own N(log(r/E), 1/r); 0.5 events where it has none", {
+  os <- surv_exnex_one_study(c(20, 0, 7), c(400, 300, 0))
+  expect_equal(os$mean[1:2], log(c(20, 0.5) / c(400, 300)))
+  expect_equal(os$sd[1:2], 1 / sqrt(c(20, 0.5)))
+  expect_true(is.na(os$mean[3])); expect_equal(os$zero_events, 2L); expect_equal(os$no_exposure, 3L)
+  ds <- surv_dataset(hist = list(list(r = c(20, 14, 0), E = c(400, 340, 520))))
+  r <- run_configuration(surv_env("SURV_EXNEX", list(mcmc = list(chains = 2, adapt = 200, burnin = 500, iter = 1000))), ds)
+  expect_equal(r$status, "ok")
+  cd <- r$borrowing$conflict_diagnostics
+  expect_match(cd$ex_source, "^one historical study")
+  expect_equal(cd$nex_mean, log(c(20, 14, 0.5) / c(400, 340, 520)))
+  expect_equal(cd$map_prior_ene, 34.5, tolerance = 0.01)            # ELIR of N(m, 1/r) with sigma 1 = r
+  expect_null(cd$diagnostics$map_prior)
+  expect_setequal(names(cd$diagnostics), c("proportional_hazards", "exnex", "strat"))
+  w <- unlist(r$warnings)
+  expect_true(any(startsWith(w, "one historical study: each interval's EX part")))
+  expect_true(any(grepl("no events in interval 3: its EX part there uses 0.5 events", w, fixed = TRUE)))
+  expect_false(any(grepl("tau_k is driven by its prior", w)))
+  # an interval without historical exposure needs a NEX centre from the plan, and then does not borrow
+  ds0 <- surv_dataset(hist = list(list(r = c(20, 14, 0), E = c(400, 340, 0))))
+  r0 <- run_configuration(surv_env("SURV_EXNEX", list(mcmc = list(chains = 2, adapt = 200, burnin = 500, iter = 1000))), ds0)
+  expect_equal(r0$status, "failed"); expect_match(r0$error, "no exposure in interval 3.*give nex_mean")
+  r1 <- run_configuration(surv_env("SURV_EXNEX", list(nex_mean = -3, mcmc = list(chains = 2, adapt = 200, burnin = 500, iter = 1000))), ds0)
+  expect_equal(r1$status, "ok")
+  expect_true(any(grepl("no exposure in interval 3: no borrowing there", unlist(r1$warnings), fixed = TRUE)))
+})
+
+test_that("EXNEX_ONE with ex_probability = 1 is the conjugate-by-quadrature posterior of N(m, s^2) prior x Poisson", {
+  ds <- surv_dataset(hist = list(list(r = c(20, 14, 9), E = c(400, 340, 520))))
+  os <- surv_exnex_one_study(c(20, 14, 9), c(400, 340, 520)); cc <- arm_surv(ds$current$control)
+  f <- fit_survival_borrowing(surv_exnex_input(ds), "EXNEX_ONE", survival_prior(0, 10, 0, 1, 0.5, log(0.25), 0.707293, c(0, 1)),
+                              nex_mean = os$mean, nex_sd = 1, ex_probability = 1, seed = 5, ex_prior = list(mean = os$mean, sd = os$sd),
+                              control = list(n_chains = 2L, n_adapt = 500L, n_burnin = 1000L, n_iter = 10000L, thin = 1L))
+  for (k in 1:3) {
+    post <- function(t) dnorm(t, os$mean[k], os$sd[k]) * dpois(cc$r[k], cc$E[k] * exp(t))
+    z <- integrate(post, -12, 3)$value
+    exact <- integrate(function(t) t * post(t), -12, 3)$value / z
+    expect_lt(abs(mean(f$theta_draws[, k]) - exact), 0.01)
+  }
+  expect_equal(unname(f$posterior_ex_probability), c(1, 1, 1))
+})
+
+test_that("a saved SURV_EXNEX 2.1 analysis with one historical study is refused", {
+  env <- surv_env("SURV_EXNEX"); env$method_version <- "2.1"
+  r <- run_configuration(env, surv_dataset(hist = list(list(r = c(20, 14, 9), E = c(400, 340, 520)))))
+  expect_equal(r$status, "failed")
+  expect_match(r$error, "SURV_EXNEX 2.1 analysis has one historical study.*commit 979b8e6")
+})

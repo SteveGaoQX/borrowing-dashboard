@@ -72,6 +72,9 @@ run_configuration <- function(envelope, dataset) {
       # silently get another prior, or another borrowed-events reference
       if (identical(cfg$method_id, "SURV_EXNEX") && identical(envelope$method_version %||% "", "2.0"))
         stop(sprintf("this SURV_EXNEX %s analysis used one prior of eta for every fit (default N(0, 10^2)); SURV_EXNEX 2.1 centres it at the pooled historical log hazard with sd 1 (the paper's analysis prior) and gives the stratified reference its own N(0, 10^2), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit bf3d01f", envelope$method_version), call. = FALSE)
+      # SURV_EXNEX 2.2: with one historical study the EX part is that study itself, no longer a MAP prior
+      if (identical(cfg$method_id, "SURV_EXNEX") && identical(envelope$method_version %||% "", "2.1") && length(dataset$historical %||% list()) == 1)
+        stop(sprintf("this SURV_EXNEX %s analysis has one historical study, which SURV_EXNEX 2.2 uses directly in each interval (N(log(r/E), 1/r)) instead of through a MAP prior, so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit 979b8e6", envelope$method_version), call. = FALSE)
       # COMMENSURATE_SURV 1.0 is fitted by psborrow2 with other default priors (tau Gamma(0.001, 0.001), baseline N(0, 10^2))
       if (identical(cfg$method_id, "COMMENSURATE_SURV") && grepl("^0\\.", envelope$method_version %||% ""))
         stop(sprintf("this COMMENSURATE_SURV %s analysis was made with the prototype engine before COMMENSURATE_SURV 1.0 (psborrow2, default tau prior Gamma(0.001, 0.001) and baseline prior N(0, 10^2)), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit cbc8de3", envelope$method_version), call. = FALSE)

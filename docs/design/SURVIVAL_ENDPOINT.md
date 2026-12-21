@@ -318,7 +318,11 @@ Design choices in this batch (proposed in the 2026-10-27 review of Jiayue's pack
   only the per-interval version is offered. `ex_probability = 1` is the exchangeable MAP / MAC analysis (checklist A5
   survival). Hyperpriors (SURV_EXNEX 2.1; defaults: eta ~ N(log(pooled historical events / exposure), 1), the paper's
   analysis prior, RN2020 Sec. 3.1 (ii); rho ~ N(0, 1), tau_time ~ logN(log 0.25, 0.707293^2), w ~ U(0, 1)) serve fits 1-3;
-  the STRAT reference (fit 4) uses the same except eta ~ N(0, 10^2) (Sec. 3.1 (iii)). The four JAGS fits:
+  the STRAT reference (fit 4) uses the same except eta ~ N(0, 10^2) (Sec. 3.1 (iii)). With one historical study
+  (SURV_EXNEX 2.2) there is no MAP prior and no fit 1: each interval's EX part is that study's own estimate
+  N(log(r/E), 1/r) (0.5 events where it has none; no borrowing where it has no exposure), the default NEX centre is the
+  same estimate, and fits 2 and 3 use the EXNEX_ONE model (the EXNEX model without the hierarchy and time structure).
+  The four JAGS fits:
   1. MAP_PRIOR: the historical studies plus a study without data, for the MAP prior (the ENE and the default NEX centres);
   2. PH: EXNEX with the historical studies, the current control and the current treatment arm under proportional
      hazards (RN2020 eq. (12)): the hazard draws of both arms and the log HR behind every estimate;

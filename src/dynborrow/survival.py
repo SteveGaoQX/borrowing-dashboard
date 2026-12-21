@@ -420,7 +420,12 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
         v = params.get(key)
         if isinstance(v, list) and len(v) != K:
             out.append(f"SURV_EXNEX: {key} has {len(v)} values; give one or one per time interval ({K})")
-    disc = (params.get("hyperpriors") or {}).get("discount")
+    hp = params.get("hyperpriors") or {}
+    hist_events = sum(sum(h.get("interval_events") or [h.get("events", 0)]) for h in ds.get("historical", []))
+    if H >= 2 and hp.get("initial_mean", "historical_pooled") == "historical_pooled" and hist_events == 0:
+        out.append("SURV_EXNEX: the historical studies have no events, so the default centre of eta (the log of the pooled "
+                   "historical hazard) cannot be computed; give hyperpriors.initial_mean as a number")
+    disc = hp.get("discount")
     if disc is not None and not disc[0] < disc[1]:
         out.append("SURV_EXNEX: hyperpriors.discount must be [lower, upper] with lower < upper")
     mc = params.get("mcmc") or {}

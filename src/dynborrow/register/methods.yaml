@@ -11,6 +11,7 @@ changelog:
   - "2026-12-20: DISCOUNT_PRIOR 1.1 -> 1.2 (Steve, 2026-12-20: discount prior survival into Studio): survival endpoint added, bayesDP 1.3.9 bdpsurvival(method = 'fixed') on the dataset's intervals, control arm only, historical studies pooled, Monte Carlo p_hat (100,000 draws), the PH working-model log HR as the other methods (bayesDP's weighted log HR in the diagnostics); method = 'mc' and treatment borrowing not offered."
   - "2026-12-20: SAM 1.3 -> 1.4 (Steve, 2026-12-20: put SAM survival into Studio, following the paper): survival endpoint added, the paper's exponential model (Yang et al. 2023, Web Appendix D) with the SAM mixture of Gamma priors on the control hazard, delta on the hazard scale (required, no default), vague component Gamma(0.1, 0.1) as the paper's example; binary and continuous unchanged"
   - "2026-12-21: COMMENSURATE_SURV 1.0 validation_pending -> ready (survival only): psborrow2's piecewise exponential commensurate model enters the Studio's method list and the planning tools; the model and its defaults are unchanged"
+  - "2026-12-21: SURV_EXNEX 2.1 -> 2.2: with one historical study the EX part of each interval is that study's own estimate N(log(r/E), 1/r) instead of a MAP prior whose between-study heterogeneity one study cannot inform (0.5 events in an interval without events; no borrowing in an interval without exposure); the default NEX centre is the same estimate. Two or more studies are unchanged. The gate refuses the default eta centre (historical_pooled) when two or more historical studies have no events, and the example and comparison plans leave SURV_EXNEX out then. A saved 2.1 analysis with one historical study is refused"
   - "2026-12-20: SURV_EXNEX 2.0 -> 2.1: eta's default prior is the paper's analysis prior N(log(pooled historical events / exposure), 1) (RN2020 Sec. 3.1 (ii); was N(0, 10^2)), used for the MAP prior derivation and the analysis; the stratified current-only reference keeps eta ~ N(0, 10^2) (Sec. 3.1 (iii)) whatever the analysis hyperpriors. hyperpriors.initial_mean takes a number or historical_pooled. A saved 2.0 analysis is refused"
   - "2026-12-20: PS_COMMENSURATE 0.0 -> 1.0 (ready, binary; Steve, 2026-12-20: one method with both weighting and matching, weighting by default; defaults as the paper; matching as the authors' code; wrap psborrow2): step 1 PS weights (sum = number of external controls, Kish as an option) or optimal 1:1 matching of all current patients, step 2 psborrow2's commensurate prior with likelihood weights, tau ~ Gamma(1, 1). The separate entry PS_COMMENSURATE_MATCHED is removed (now route = matching)"
   - "2026-12-20: RMAP 1.7 -> 1.8 (Steve, 2026-12-18 and 2026-12-20: covariates through hdbayes; one study with covariates uses the study itself): when the dataset has participant-level records with covariates and adjust is not false, RMAP fits one GLM per study with hdbayes 0.2.0, glm.rmap for several historical studies and, for one, the current trial pooled with the study (power prior a0 = 1) mixed as glm.rmap mixes with a model that gives the current trial its own intercept but shares the slopes (Steve, 2026-12-20 19:32: a vague part with vague slopes almost never wins, even under clear conflict); new settings adjust, covariate_prior_scale and trt_prior; participant_level is optional. Without covariates: unchanged (RBesT)"
@@ -1303,7 +1304,7 @@ methods:
     name: Survival EXNEX (interval-specific exchangeability, piecewise exponential)
     family: hierarchical
     review_row: A7
-    version: "2.1"
+    version: "2.2"
     status: ready
     endpoints: [survival]
     references:
@@ -1317,7 +1318,7 @@ methods:
       logN(time_log_mean, time_log_sd^2)). The current control is exchangeable in interval k with prior probability
       ex_probability_k and otherwise follows its own N(nex_mean_k, nex_sd_k^2) (NEX); one indicator per interval, so the
       method can stop borrowing in one interval only. This is not the global robust MAP of the binary and continuous RMAP
-      (one weight for the whole curve): only the per-interval version is offered. ex_probability = 1 is the
+      (one weight for the whole curve): only the per-interval version is offered. With one historical study there is no MAP prior: each interval's EX part is that study's own estimate N(log(r/E), 1/r) (0.5 events where it has none; no borrowing in an interval where it has no exposure), and the hyperpriors serve only the STRAT reference. ex_probability = 1 is the
       exchangeable MAP / MAC analysis (checklist A5 survival). Jiayue's survborrowpaper 0.1.1 JAGS core, vendored
       (engines/R/26_survborrowpaper_core.R); one set of hyperpriors serves the MAP prior derivation (ENE, default NEX
       centres) and the analysis; the stratified current-only reference keeps the paper's eta ~ N(0, 10^2) (RN2020 Sec. 3.1). The treatment arm follows the paper's
