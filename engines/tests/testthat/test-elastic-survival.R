@@ -59,6 +59,8 @@ test_that("the log-rank Z is survival::survdiff's, with its sign, ties and censo
   h <- list(t = c(.5, 1, 1, 1, 1), e = c(1, 0, 0, 0, 0))
   expect_identical(as.numeric(elastic_T_survival(c(.5, .5, 1, 1), c(1, 1, 0, 0), h$t, h$e)),
                    as.numeric(elastic_T_survival(c(1, 1, 1, 1), c(0, 0, 0, 0), h$t, h$e)))
+  # an observed-minus-expected of exactly 0 (1 - 3/9 - 2/3) is 0, not a rounding residual
+  expect_identical(as.numeric(elastic_logrank_z(c(1, 1, 3), c(1, 0, 0), c(2, 2, 2, 2, 3, 3), c(0, 0, 0, 0, 1, 1))), 0)
   # large tied trials: the variance's products exceed R's integers
   t1 <- rep(1:5, each = 200); t0 <- rep(1:5, each = 300); e1 <- rep(c(1, 0), 500); e0 <- rep(c(1, 1, 0), 500)
   sd <- survival::survdiff(survival::Surv(c(t1, t0), c(e1, e0)) ~ rep(1:0, c(1000, 1500)))
@@ -197,7 +199,7 @@ test_that("RMST against 0 is decided by the hazard ratio and one arm's survival 
   expect_equal(p[1], p[2], tolerance = 4 * sqrt(.25 / es_exec$n_draws))   # the same event, from two kinds of draws
   expect_equal(p[3], 1); expect_identical(res$decision_probabilities[[3]]$basis, "exact")
   expect_true(p[4] > 0 && p[4] < 1); expect_identical(res$decision_probabilities[[4]]$basis, "monte_carlo")
-  expect_true(any(grepl("no events: the hazard ratio rests on its prior", res$warnings)))
+  expect_true(any(grepl("no events: the hazard ratio rests on its prior and the treatment follow-up", res$warnings)))
 })
 
 test_that("the hazard ratio's posterior is resolved also with a very flat prior and no treatment events", {

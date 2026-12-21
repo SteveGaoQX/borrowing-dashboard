@@ -38,7 +38,9 @@ elastic_logrank_z <- function(t1, e1, t0, e0) {
   Y <- as.numeric(length(tt) - findInterval(u, so, left.open = TRUE))     # at risk: time >= u
   Y1 <- as.numeric(length(t1) - findInterval(u, s1, left.open = TRUE))
   d <- as.numeric(tabulate(match(tt[ee == 1], u), length(u))); d1 <- as.numeric(tabulate(match(tt[ee == 1 & g1], u), length(u)))
-  oe <- sum(d1 - Y1 * d / Y)
+  ex <- Y1 * d / Y
+  oe <- sum(d1 - ex)
+  if (abs(oe) <= 1e-10 * sum(d1 + ex)) oe <- 0     # zero in exact arithmetic, left over from rounding the fractions
   v <- sum(ifelse(Y > 1, Y1 * (Y - Y1) * d * (Y - d) / (Y^2 * (Y - 1)), 0))
   if (!(v > 0)) return(structure(0, variance = 0))
   structure(oe / sqrt(v), variance = v)
@@ -213,7 +215,7 @@ engine_elastic_survival <- function(dataset, params, estimand, execution, rules 
                                                         dataset, estimand, execution)
   if (identical(attr(stat, "variance"), 0))
     out$warnings <- c(out$warnings, "the log-rank statistic of the current against the historical controls has zero variance, so it carries no information: T = 0 and the historical data are borrowed in full whatever q0")
-  if (sum(tt$r) == 0) out$warnings <- c(out$warnings, "the treatment arm has no events: the hazard ratio rests on its prior")
+  if (sum(tt$r) == 0) out$warnings <- c(out$warnings, "the treatment arm has no events: the hazard ratio rests on its prior and the treatment follow-up alone, so it is sensitive to hr_prior")
   out$engine <- engine_meta("analytic", "borrowengines", "engine_elastic_survival (step elastic function, Jiang, Nie & Yuan 2023 Appendix E-F; exact quadrature for the hazard ratio)")
   out
 }
