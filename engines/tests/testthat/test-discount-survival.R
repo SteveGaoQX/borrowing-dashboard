@@ -1,72 +1,66 @@
 # DISCOUNT_PRIOR 1.2 on a survival endpoint (40_engine_discount_survival.R): bayesDP 1.3.9 bdpsurvival(method = "fixed"),
-# control arm only. Reference: the 1.3.9 survival functions (fixtures/bayesdp_1.3.9_survival_core.R) on the same
-# per-interval summaries, the same priors and the same seed, so p_hat, alpha and every draw must be identical; plus the
-# closed-form Gamma posterior and the power-prior limits. The reported log HR is the platform's PH working model with the
-# discount control prior (equal to PP_FIXED with a0 = alpha); bayesDP's weighted log HR is checked draw for draw too.
+# control arm only, through bayesDP's own internal functions on per-interval summaries. Reference: the public
+# bayesDP::bdpsurvival() on patient-level data with the same breaks, priors and seed; the dataset carries that fit's interval
+# events and exposure, so p_hat, alpha and every draw must be identical. Plus the closed-form Gamma posterior and the
+# power-prior limits. The reported log HR is the platform's PH working model with the discount control prior (equal to
+# PP_FIXED with a0 = alpha); bayesDP's weighted log HR is checked draw for draw too.
 
-bdp139 <- function() {
-  skip_if_not_installed("bayesDP")
-  e <- new.env(parent = asNamespace("bayesDP"))
-  sys.source(test_path("fixtures", "bayesdp_1.3.9_survival_core.R"), envir = e)
-  e
-}
-
-# one row per interval: bdp_survival_source only sums status and exposure within each interval
-bdp_rows <- function(r, E) data.frame(interval = factor(seq_along(r), levels = seq_along(r)), status = r, exposure = E)
+g01 <- list(dist = "gamma", shape = 0.1, rate = 0.1)
 
 disc_ds <- function(ctl_r = c(8, 6, 5), ctl_E = c(150, 130, 200), hist = list(list(r = c(20, 14, 12), E = c(400, 340, 520))),
                     breaks = c(0, 3, 6, 12), trt_r = c(6, 4, 3), trt_E = c(160, 150, 240))
   surv_dataset(breaks = breaks, ctl = list(r = ctl_r, E = ctl_E), trt = list(r = trt_r, E = trt_E), hist = hist)
 
-g01 <- list(dist = "gamma", shape = 0.1, rate = 0.1)
-
-bdp_reference <- function(ds, pr, n, seed, a0 = 0.1) {
-  e <- bdp139()
-  b <- unlist(ds$endpoint$time_breaks); inner <- b[-c(1, length(b))]
-  ctl <- ds$current$control; trt <- ds$current$treatment
-  r0 <- Reduce(`+`, lapply(ds$historical, function(h) unlist(h$interval_events)))
-  E0 <- Reduce(`+`, lapply(ds$historical, function(h) unlist(h$interval_exposure)))
+# patient-level data -> bayesDP::bdpsurvival fit and the platform dataset with the fit's own interval summaries
+bdp_case <- function(seed_data, hazards, n = c(t = 80, c = 60, h = 150), breaks = c(3, 6), cens = 12, pr, n_mcmc, seed) {
+  set.seed(seed_data)
+  arm <- function(m, h, trt, hist) { tm <- rexp(m, h); data.frame(time = pmin(tm, cens), status = as.numeric(tm <= cens), treatment = trt, historical = hist) }
+  cur <- rbind(arm(n[["t"]], hazards[1], 1, 0), arm(n[["c"]], hazards[2], 0, 0)); his <- arm(n[["h"]], hazards[3], 0, 1)
   set.seed(seed)
-  args <- list(surv_time = NULL, discount_function = pr$discount_function, alpha_max = pr$alpha_max, fix_alpha = isTRUE(pr$fix_alpha),
-               a0 = a0, b0 = a0, number_mcmc = n, weibull_shape = pr$weibull_shape, weibull_scale = pr$weibull_scale,
-               breaks = inner, arm2 = TRUE, method = "fixed")
-  pt <- do.call(e$posterior_survival, c(list(S = bdp_rows(unlist(trt$interval_events), unlist(trt$interval_exposure)), S0 = NULL), args))
-  pc <- do.call(e$posterior_survival, c(list(S = bdp_rows(unlist(ctl$interval_events), unlist(ctl$interval_exposure)), S0 = bdp_rows(r0, E0)), args))
-  list(treatment = pt, control = pc, log_hr = drop(e$bdp_survival_effect(pt, pc)))
+  fit <- bayesDP::bdpsurvival(survival::Surv(time, status) ~ treatment, data = cur, data0 = his, breaks = breaks, a0 = 0.1, b0 = 0.1,
+                              discount_function = pr$discount_function, alpha_max = c(1, pr$alpha_max), fix_alpha = isTRUE(pr$fix_alpha),
+                              number_mcmc = n_mcmc, weibull_shape = c(3, pr$weibull_shape), weibull_scale = c(0.135, pr$weibull_scale),
+                              method = "fixed")
+  sp <- fit$args1$data; K <- length(breaks) + 1
+  summ <- function(rows) { d <- sp[rows, ]; k <- as.integer(d$interval)
+    list(r = vapply(seq_len(K), function(j) sum(d$status[k == j]), 0), E = vapply(seq_len(K), function(j) sum(d$exposure[k == j]), 0)) }
+  ct <- summ(sp$historical == 0 & sp$treatment == 0); tt <- summ(sp$historical == 0 & sp$treatment == 1); ht <- summ(sp$historical == 1)
+  ds <- surv_dataset(breaks = c(0, breaks, cens), ctl = ct, trt = tt, hist = list(ht))
+  list(fit = fit, ds = ds)
 }
 
 test_that("DISCOUNT_PRIOR survival equals bayesDP 1.3.9 bdpsurvival(method = 'fixed') draw for draw", {
+  skip_if_not_installed("bayesDP")
+  skip_if_not(identical(as.character(utils::packageVersion("bayesDP")), "1.3.9"))
   est <- surv_estimand(); est$control_vague_prior <- g01; est$treatment_prior <- g01
   rules <- list(list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0))
-  cases <- list(list(ds = disc_ds(), pr = list(discount_function = "identity", alpha_max = 1, weibull_shape = 3, weibull_scale = 0.135)),
-                list(ds = disc_ds(ctl_r = c(14, 11, 9)), pr = list(discount_function = "weibull", alpha_max = 1, weibull_shape = 3, weibull_scale = 0.135)),
-                list(ds = disc_ds(), pr = list(discount_function = "scaledweibull", alpha_max = 0.6, weibull_shape = 2, weibull_scale = 0.3)),
-                list(ds = disc_ds(hist = list(list(r = c(20, 14, 12), E = c(400, 340, 520)), list(r = c(9, 8, 0), E = c(200, 180, 0)))),
-                     pr = list(discount_function = "identity", alpha_max = 1, weibull_shape = 3, weibull_scale = 0.135, fix_alpha = TRUE)))
-  for (cs in cases) {
-    n <- 20000
+  cases <- list(list(h = c(0.04, 0.06, 0.06), pr = list(discount_function = "identity", alpha_max = 1, weibull_shape = 3, weibull_scale = 0.135)),
+                list(h = c(0.04, 0.09, 0.05), pr = list(discount_function = "weibull", alpha_max = 1, weibull_shape = 3, weibull_scale = 0.135)),
+                list(h = c(0.05, 0.07, 0.06), pr = list(discount_function = "scaledweibull", alpha_max = 0.6, weibull_shape = 2, weibull_scale = 0.3)),
+                list(h = c(0.05, 0.07, 0.06), pr = list(discount_function = "identity", alpha_max = 0.7, weibull_shape = 3, weibull_scale = 0.135, fix_alpha = TRUE)))
+  for (i in seq_along(cases)) {
+    cs <- cases[[i]]; n <- 20000
     env <- surv_env("DISCOUNT_PRIOR", c(cs$pr, list(number_mcmc = n)), rules = rules, estimand = est, n_draws = n)
-    res <- run_configuration(env, cs$ds)
+    bc <- bdp_case(10 + i, cs$h, pr = cs$pr, n_mcmc = n, seed = env$execution$seed)
+    ds <- bc$ds; fit <- bc$fit
+    res <- run_configuration(env, ds)
     expect_identical(res$status, "ok")
-    ref <- bdp_reference(cs$ds, cs$pr, n, env$execution$seed)
-    # the engine's own draws, through the same helper it uses
-    ds <- cs$ds; pr <- discount_surv_params(c(cs$pr, list(number_mcmc = n)))
-    r0 <- Reduce(`+`, lapply(ds$historical, function(h) unlist(h$interval_events)))
-    E0 <- Reduce(`+`, lapply(ds$historical, function(h) unlist(h$interval_exposure)))
-    dr <- discount_surv_draws(pr, g01, g01, arm_surv(ds$current$control), arm_surv(ds$current$treatment), r0, E0, n, env$execution$seed)
-    expect_identical(unname(dr$log_lc), unname(ref$control$posterior_log_hazard))
-    expect_identical(unname(dr$log_lt), unname(ref$treatment$posterior_log_hazard))
-    expect_identical(unname(dr$bayesdp_log_hr), unname(ref$log_hr))
-    if (!isTRUE(cs$pr$fix_alpha)) expect_identical(dr$cmp$p_hat, ref$control$p_hat)
-    expect_identical(dr$alpha, ref$control$alpha_discount)
+    pr <- discount_surv_params(c(cs$pr, list(number_mcmc = n)))
+    r0 <- unlist(ds$historical[[1]]$interval_events); E0 <- unlist(ds$historical[[1]]$interval_exposure)
+    dr <- discount_surv_draws(pr, g01, g01, arm_surv(ds$current$control), arm_surv(ds$current$treatment), r0, E0, n, env$execution$seed, breaks = c(3, 6))
+    expect_identical(unname(dr$log_lc), unname(fit$posterior_control$posterior_log_hazard))
+    expect_identical(unname(dr$log_lt), unname(fit$posterior_treatment$posterior_log_hazard))
+    expect_identical(unname(dr$bayesdp_log_hr), unname(drop(fit$final$posterior_loghazard)))
+    if (!isTRUE(cs$pr$fix_alpha)) expect_identical(dr$cmp$p_hat, fit$posterior_control$p_hat)
+    expect_identical(dr$alpha, fit$posterior_control$alpha_discount)
     # the run reports those draws
     expect_equal(res$borrowing$weight$value, dr$alpha, tolerance = 0)
     ts <- res$survival$t_star; b <- unlist(ds$endpoint$time_breaks)
     S <- function(lh) exp(-drop(exp(lh) %*% pmax(0, pmin(ts, b[-1]) - b[-length(b)])))
-    expect_equal(res$estimates$survival_control$mean, mean(S(ref$control$posterior_log_hazard)), tolerance = 1e-12)
-    expect_equal(res$estimates$survival_treatment$mean, mean(S(ref$treatment$posterior_log_hazard)), tolerance = 1e-12)
-    expect_equal(res$borrowing$conflict_diagnostics$bayesdp_log_hr$mean, mean(ref$log_hr), tolerance = 1e-12)
-    # the reported log HR: PP_FIXED's PH working model with a0 = alpha (one historical study; pooled studies share alpha)
+    expect_equal(res$estimates$survival_control$mean, mean(S(fit$posterior_control$posterior_log_hazard)), tolerance = 1e-12)
+    expect_equal(res$estimates$survival_treatment$mean, mean(S(fit$posterior_treatment$posterior_log_hazard)), tolerance = 1e-12)
+    expect_equal(res$borrowing$conflict_diagnostics$bayesdp_log_hr$mean, mean(fit$final$posterior_loghazard), tolerance = 1e-12)
+    # the reported log HR: PP_FIXED's PH working model with a0 = alpha
     pp <- run_configuration(surv_env("PP_FIXED", list(a0 = dr$alpha), rules = rules, estimand = est, n_draws = n), ds)
     expect_equal(res$estimates$log_hr, pp$estimates$log_hr, tolerance = 1e-10)
     p1 <- res$decision_probabilities[[1]]$posterior_probability; p2 <- pp$decision_probabilities[[1]]$posterior_probability
@@ -125,4 +119,7 @@ test_that("DISCOUNT_PRIOR survival borrows less under conflict and refuses what 
   expect_match(run_configuration(surv_env("DISCOUNT_PRIOR", list(p_hat_method = "exact")), disc_ds())$error, "Monte Carlo")
   expect_match(run_configuration(surv_env("DISCOUNT_PRIOR", list(engine = "bayesDP")), disc_ds())$error, "analytic")
   expect_match(run_configuration(surv_env("DISCOUNT_PRIOR", list()), disc_ds(hist = list()))$error, "historical")
+  # draws use the first n_draws of number_mcmc; a larger n_draws raises number_mcmc
+  big <- run_configuration(surv_env("DISCOUNT_PRIOR", list(number_mcmc = 1000), n_draws = 3000), disc_ds())
+  expect_identical(big$borrowing$conflict_diagnostics$number_mcmc, 3000L)
 })

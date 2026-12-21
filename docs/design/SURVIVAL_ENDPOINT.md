@@ -331,9 +331,10 @@ Treatment hazards from their own posteriors; RMST and survival at t* from these 
 RMSTs round to the same number, as with no events in either arm, is decided on the first-order term in the hazards).
 Log HR: the platform's PH working model with this control prior (PP_FIXED with a0 = alpha), so the comparison page
 means one thing by it; bayesDP's two-arm effect (interval log hazard ratios averaged with weights 1 / their variance
-across draws, no PH model) is in conflict_diagnostics.bayesdp_log_hr. Random numbers follow bayesDP's order and log-Gamma sampler, so with number_mcmc = n_draws and its
-Gamma(0.1, 0.1) priors the engine's draws (discount_surv_draws) equal the 1.3.9 functions' draw for draw (test-discount-survival.R sources them from
-`engines/tests/testthat/fixtures/bayesdp_1.3.9_survival_core.R`). Defaults differ from bayesDP's: the platform's control
+across draws, no PH model) is in conflict_diagnostics.bayesdp_log_hr. The draws come from bayesDP 1.3.9 itself (its internal posterior_survival for each arm, treatment first, on one row per
+interval; bdp_survival_effect for its log HR); other bayesDP versions are refused. With number_mcmc = n_draws and
+Gamma(0.1, 0.1) priors they equal the public bdpsurvival(method = 'fixed') on patient-level data draw for draw
+(test-discount-survival.R); a larger n_draws raises number_mcmc. Defaults differ from bayesDP's: the platform's control
 vague and treatment priors (Gamma(0.001, 0.001)) instead of a0 = b0 = 0.1, and the Weibull discount function instead of
 identity. Not offered: method = "mc", treatment-arm borrowing, bayesDP's own cut points.
 

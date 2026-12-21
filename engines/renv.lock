@@ -569,6 +569,60 @@
       "NeedsCompilation": "no",
       "Repository": "CRAN"
     },
+    "ROI": {
+      "Package": "ROI",
+      "Version": "1.0-2",
+      "Source": "Repository",
+      "Title": "R Optimization Infrastructure",
+      "Authors@R": "c( person(\"Kurt\", \"Hornik\", role = \"aut\", email = \"Kurt.Hornik@R-project.org\", comment = c(ORCID = \"0000-0003-4198-9911\")), person(\"David\", \"Meyer\", role = \"aut\"), person(\"Florian\", \"Schwendinger\", role = \"aut\", email = \"FlorianSchwendinger@gmx.at\", comment = c(ORCID = \"0000-0002-3983-9773\")), person(\"Stefan\", \"Theussl\", role = c(\"aut\", \"cre\"), email = \"Stefan.Theussl@R-Project.org\", comment = c(ORCID = \"0000-0002-6523-4620\")), person(\"Diethelm\", \"Wuertz\", role = \"ctb\") )",
+      "Description": "The R Optimization Infrastructure ('ROI') <doi:10.18637/jss.v094.i15> is a sophisticated framework for handling optimization problems in R. Additional information can be found on the 'ROI' homepage <https://roi.r-forge.r-project.org/>.",
+      "Depends": [
+        "R (>= 2.10)"
+      ],
+      "Imports": [
+        "methods",
+        "registry (>= 0.5)",
+        "slam",
+        "utils",
+        "checkmate"
+      ],
+      "Suggests": [
+        "numDeriv"
+      ],
+      "License": "GPL-3",
+      "Encoding": "UTF-8",
+      "URL": "https://roi.r-forge.r-project.org/, https://r-forge.r-project.org/projects/roi/",
+      "RoxygenNote": "7.3.3",
+      "NeedsCompilation": "no",
+      "Author": "Kurt Hornik [aut] (ORCID: <https://orcid.org/0000-0003-4198-9911>), David Meyer [aut], Florian Schwendinger [aut] (ORCID: <https://orcid.org/0000-0002-3983-9773>), Stefan Theussl [aut, cre] (ORCID: <https://orcid.org/0000-0002-6523-4620>), Diethelm Wuertz [ctb]",
+      "Maintainer": "Stefan Theussl <Stefan.Theussl@R-Project.org>",
+      "Repository": "CRAN"
+    },
+    "ROI.plugin.lpsolve": {
+      "Package": "ROI.plugin.lpsolve",
+      "Version": "1.0-3",
+      "Source": "Repository",
+      "Title": "'lp_solve' Plugin for the 'R' Optimization Infrastructure",
+      "Authors@R": "person(\"Florian\", \"Schwendinger\", role = c(\"aut\", \"cre\"), email = \"FlorianSchwendinger@gmx.at\")",
+      "Description": "Enhances the 'R' Optimization Infrastructure ('ROI') package with the 'lp_solve' solver.",
+      "Imports": [
+        "stats",
+        "methods",
+        "utils",
+        "checkmate",
+        "ROI (>= 0.3-0)",
+        "lpSolveAPI (>= 5.5.2.0-1)"
+      ],
+      "Suggests": [
+        "slam"
+      ],
+      "License": "GPL-3",
+      "URL": "https://roigrp.gitlab.io, https://gitlab.com/roigrp/solver/ROI.plugin.lpsolve",
+      "NeedsCompilation": "no",
+      "Author": "Florian Schwendinger [aut, cre]",
+      "Maintainer": "Florian Schwendinger <FlorianSchwendinger@gmx.at>",
+      "Repository": "CRAN"
+    },
     "Rcpp": {
       "Package": "Rcpp",
       "Version": "1.1.2",
@@ -1099,27 +1153,29 @@
     },
     "bayesDP": {
       "Package": "bayesDP",
-      "Version": "1.3.8",
+      "Version": "1.3.9",
       "Source": "Repository",
       "Type": "Package",
       "Title": "Implementation of the Bayesian Discount Prior Approach for Clinical Trials",
-      "Authors@R": "c( person(\"Shawn\", \"Balcome\",  role = \"aut\"), person(\"Donnie\", \"Musgrove\",  role = \"aut\"), person(\"Tarek\", \"Haddad\", email = \"tarek.d.haddad@medtronic.com\", role = \"aut\"), person(\"Graeme L.\", \"Hickey\", email = \"graemeleehickey@gmail.com\", role = c(\"cre\", \"aut\"), comment = c(ORCID = \"0000-0002-4989-0054\")), person(\"Christopher\", \"Jackson\", email = \"chris.jackson@mrc-bsu.cam.ac.uk\", role = \"ctb\", comment = \"For the ppexp R code that was ported to C++.\"))",
+      "Authors@R": "c( person(\"Shawn\", \"Balcome\", role = \"aut\"), person(\"Donnie\", \"Musgrove\", role = \"aut\"), person(\"Tarek\", \"Haddad\", email = \"tarek.d.haddad@medtronic.com\", role = \"aut\"), person(\"Graeme L.\", \"Hickey\", email = \"graemeleehickey@gmail.com\", role = c(\"cre\", \"aut\"), comment = c(ORCID = \"0000-0002-4989-0054\")), person(\"Christopher\", \"Jackson\", email = \"chris.jackson@mrc-bsu.cam.ac.uk\", role = \"ctb\", comment = \"For the ppexp R code that was ported to C++.\"))",
       "Depends": [
         "R (>= 3.6.0)",
         "ggplot2",
         "methods",
         "survival"
       ],
-      "Description": "Functions for data augmentation using the Bayesian discount prior  method for single arm and two-arm clinical trials, as described in Haddad  et al. (2017) <doi:10.1080/10543406.2017.1300907>. The discount power prior  methodology was developed in collaboration with the The Medical Device  Innovation Consortium (MDIC) Computer Modeling & Simulation Working Group.",
+      "Description": "Functions for data augmentation using the Bayesian discount prior method for single arm and two-arm clinical trials, as described in Haddad et al. (2017) <doi:10.1080/10543406.2017.1300907>. The discount power prior methodology was developed in collaboration with the Medical Device Innovation Consortium (MDIC) Computer Modeling & Simulation Working Group.",
       "LazyLoad": "yes",
       "License": "GPL-3 | file LICENSE",
       "URL": "https://github.com/graemeleehickey/bayesDP, https://graemeleehickey.github.io/bayesDP/, https://CRAN.R-project.org/package=bayesDP",
       "BugReports": "https://github.com/graemeleehickey/bayesDP/issues",
       "NeedsCompilation": "yes",
-      "Repository": "CRAN",
       "Imports": [
+        "detectseparation",
+        "generics",
         "MCMCpack",
-        "Rcpp"
+        "Rcpp",
+        "tibble"
       ],
       "LinkingTo": [
         "Rcpp",
@@ -1128,14 +1184,19 @@
       "RoxygenNote": "7.3.3",
       "Encoding": "UTF-8",
       "Suggests": [
+        "broom",
         "covr",
         "knitr",
+        "modelsummary",
+        "posterior",
         "rmarkdown",
-        "testthat"
+        "testthat",
+        "withr"
       ],
       "VignetteBuilder": "knitr",
       "Author": "Shawn Balcome [aut], Donnie Musgrove [aut], Tarek Haddad [aut], Graeme L. Hickey [cre, aut] (ORCID: <https://orcid.org/0000-0002-4989-0054>), Christopher Jackson [ctb] (For the ppexp R code that was ported to C++.)",
-      "Maintainer": "Graeme L. Hickey <graemeleehickey@gmail.com>"
+      "Maintainer": "Graeme L. Hickey <graemeleehickey@gmail.com>",
+      "Repository": "CRAN"
     },
     "bayesplot": {
       "Package": "bayesplot",
@@ -1793,6 +1854,45 @@
       "Collate": "'assertions.R' 'authors-at-r.R' 'built.R' 'classes.R' 'collate.R' 'constants.R' 'deps.R' 'desc-package.R' 'description.R' 'encoding.R' 'find-package-root.R' 'latex.R' 'non-oo-api.R' 'package-archives.R' 'read.R' 'remotes.R' 'str.R' 'syntax_checks.R' 'urls.R' 'utils.R' 'validate.R' 'version.R'",
       "NeedsCompilation": "no",
       "Author": "Gábor Csárdi [aut, cre], Kirill Müller [aut], Jim Hester [aut], Maëlle Salmon [ctb] (<https://orcid.org/0000-0002-2815-0399>), Posit Software, PBC [cph, fnd]",
+      "Repository": "CRAN"
+    },
+    "detectseparation": {
+      "Package": "detectseparation",
+      "Version": "0.5.0",
+      "Source": "Repository",
+      "Title": "Detect and Check for Separation and Infinite Maximum Likelihood Estimates",
+      "Authors@R": "c(person(given = \"Ioannis\", family = \"Kosmidis\", role = c(\"aut\", \"cre\"), email = \"ioannis.kosmidis@warwick.ac.uk\", comment = c(ORCID = \"0000-0003-1556-0302\")), person(given = \"Dirk\", family = \"Schumacher\", role = \"aut\", email = \"mail@dirk-schumacher.net\"), person(given = \"Florian\", family = \"Schwendinger\", role = \"aut\", email = \"FlorianSchwendinger@gmx.at\"), person(given = \"Kjell\", family = \"Konis\", role = \"ctb\", email = \"kjell.konis@me.com\"))",
+      "Description": "Provides pre-fit methods for detecting separation and assessing whether a finite likelihood maximizer exists in binomial- and Poisson-response generalized linear models. Separation detection can optionally distinguish complete from quasi-complete separation in binomial models. Both detection methods can be supplied directly to glm() and classify maximum likelihood estimates of individual regression parameters.  The result of either method can be used to classify estimates of linear combinations, accounting for aliasing in the original parameterization.  Following Kosmidis (2026) <doi:10.48550/arXiv.2612.17104>, estimates are classified as finite if they stay bounded along every likelihood-maximizing sequence, as diverging if they tend to positive or negative infinity along every such sequence, or as indeterminate. Supported binomial links include logit, probit, complementary log-log, cauchit and log. Poisson models require a continuous, strictly increasing inverse link from the real line onto the positive real numbers, as in log-linear regression. The pre-fit methods use linear programming, including the separation tests of Konis (2007) <https://ora.ox.ac.uk/objects/uuid:8f9ee0d0-d78e-4101-9ab4-f9cbceed2a2a>, with 'ROI' or 'lpSolveAPI'. In log-binomial models, geometric separation and the existence of a finite likelihood maximizer are assessed separately.  The finiteness check follows Schwendinger et al. (2021) <doi:10.1007/s00180-021-01084-5>. Post-fit diagnostics apply to binomial and Poisson models, and to multinomial models such as the baseline-category and adjacent-category logit models fitted with the methods in the 'brglm2' R package <doi:10.32614/CRAN.package.brglm2>. They refit the model with increasing limits on iteratively reweighted least squares iterations and monitor ratios of estimated standard errors relative to the first iteration. Growth in these ratios can indicate separation, following Lesaffre and Albert (1989) <doi:10.1111/j.2517-6161.1989.tb01752.x>.",
+      "URL": "https://github.com/ikosmidis/detectseparation",
+      "BugReports": "https://github.com/ikosmidis/detectseparation/issues",
+      "Imports": [
+        "ROI",
+        "ROI.plugin.lpsolve",
+        "lpSolveAPI"
+      ],
+      "Depends": [
+        "R (>= 3.3.0)"
+      ],
+      "License": "GPL-3",
+      "Encoding": "UTF-8",
+      "LazyData": "true",
+      "Suggests": [
+        "knitr",
+        "rmarkdown",
+        "covr",
+        "brglm2",
+        "AER",
+        "tinytest",
+        "ROI.plugin.ecos",
+        "ROI.plugin.glpk",
+        "ROI.plugin.alabama",
+        "ROI.plugin.neos"
+      ],
+      "VignetteBuilder": "knitr",
+      "Config/roxygen2/version": "8.1.1",
+      "NeedsCompilation": "no",
+      "Author": "Ioannis Kosmidis [aut, cre] (ORCID: <https://orcid.org/0000-0003-1556-0302>), Dirk Schumacher [aut], Florian Schwendinger [aut], Kjell Konis [ctb]",
+      "Maintainer": "Ioannis Kosmidis <ioannis.kosmidis@warwick.ac.uk>",
       "Repository": "CRAN"
     },
     "diagram": {
@@ -3195,6 +3295,22 @@
       "Author": "Aki Vehtari [aut], Jonah Gabry [cre, aut], Måns Magnusson [aut], Yuling Yao [aut], Paul-Christian Bürkner [aut], Topi Paananen [aut], Andrew Gelman [aut], Ben Goodrich [ctb], Juho Piironen [ctb], Bruno Nicenboim [ctb], Leevi Lindgren [ctb], Visruth Srimath Kandali [ctb], Florence Bockting [ctb]",
       "Repository": "CRAN"
     },
+    "lpSolveAPI": {
+      "Package": "lpSolveAPI",
+      "Version": "5.5.2.0-17.15",
+      "Source": "Repository",
+      "Title": "R Interface to 'lp_solve' Version 5.5.2.0",
+      "Authors@R": "c(person(family = \"lp_solve\", role = \"aut\", email = \"https://lpsolve.sourceforge.net/\"), person(given = \"Kjell\", family = \"Konis\", role = \"aut\"), person(given = \"Florian\", family = \"Schwendinger\", role = c(\"aut\", \"cre\"), email = \"FlorianSchwendinger@gmx.at\"), person(given = \"Kurt\", family = \"Hornik\", role = \"ctb\"))",
+      "Description": "The lpSolveAPI package provides an R interface to 'lp_solve', a Mixed Integer Linear Programming (MILP) solver with support for pure linear, (mixed) integer/binary, semi-continuous and special ordered sets (SOS) models.",
+      "URL": "https://github.com/FlorianSchwendinger/lpSolveAPI",
+      "BugReports": "https://github.com/FlorianSchwendinger/lpSolveAPI/issues",
+      "License": "LGPL-2",
+      "RoxygenNote": "7.2.0",
+      "NeedsCompilation": "yes",
+      "Author": "lp_solve [aut], Kjell Konis [aut], Florian Schwendinger [aut, cre], Kurt Hornik [ctb]",
+      "Maintainer": "Florian Schwendinger <FlorianSchwendinger@gmx.at>",
+      "Repository": "CRAN"
+    },
     "lubridate": {
       "Package": "lubridate",
       "Version": "1.9.5",
@@ -4590,6 +4706,25 @@
       "Maintainer": "Max Kuhn <max@posit.co>",
       "Repository": "CRAN"
     },
+    "registry": {
+      "Package": "registry",
+      "Version": "0.5-1",
+      "Source": "Repository",
+      "Type": "Package",
+      "Title": "Infrastructure for R Package Registries",
+      "Author": "David Meyer",
+      "Maintainer": "David Meyer <David.Meyer@R-project.org>",
+      "Description": "Provides a generic infrastructure for creating and using registries.",
+      "Depends": [
+        "R (>= 2.6.0)"
+      ],
+      "Imports": [
+        "utils"
+      ],
+      "License": "GPL-2",
+      "NeedsCompilation": "no",
+      "Repository": "CRAN"
+    },
     "renv": {
       "Package": "renv",
       "Version": "1.3.1",
@@ -4995,6 +5130,30 @@
       "NeedsCompilation": "no",
       "Repository": "CRAN",
       "Encoding": "UTF-8"
+    },
+    "slam": {
+      "Package": "slam",
+      "Version": "0.1-57",
+      "Source": "Repository",
+      "Title": "Sparse Lightweight Arrays and Matrices",
+      "Authors@R": "c(person(\"Kurt\", \"Hornik\", role = c(\"aut\", \"cre\"), email = \"Kurt.Hornik@R-project.org\", comment = c(ORCID = \"0000-0003-4198-9911\")), person(\"David\", \"Meyer\", role = \"aut\", email = \"David.Meyer@R-project.org\", comment = c(ORCID = \"0000-0002-5196-3048\")), person(\"Christian\", \"Buchta\", role = \"aut\"))",
+      "Description": "Data structures and algorithms for sparse arrays and matrices, based on index arrays and simple triplet representations, respectively.",
+      "Depends": [
+        "R (>= 3.4.0)"
+      ],
+      "Imports": [
+        "stats"
+      ],
+      "Enhances": [
+        "Matrix",
+        "SparseM",
+        "spam"
+      ],
+      "License": "GPL-2",
+      "NeedsCompilation": "yes",
+      "Author": "Kurt Hornik [aut, cre] (ORCID: <https://orcid.org/0000-0003-4198-9911>), David Meyer [aut] (ORCID: <https://orcid.org/0000-0002-5196-3048>), Christian Buchta [aut]",
+      "Maintainer": "Kurt Hornik <Kurt.Hornik@R-project.org>",
+      "Repository": "CRAN"
     },
     "sparsevctrs": {
       "Package": "sparsevctrs",

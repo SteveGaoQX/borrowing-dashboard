@@ -86,12 +86,12 @@
   "validation_by_endpoint": {
     "binary": "validated (check): analytic engine vs bayesDP, fixed alpha = PP_FIXED to 1e-10 (engines test-suite, 65 expectations)",
     "continuous": "validated (check): closed form to 1e-12; bayesDP bdpnormal with the variances pinned within Monte Carlo error; on raw data the difference is the t-vs-normal variance treatment (engines test-continuous-discount-prior.R)",
-    "survival": "validated (check): platform engine (DISCOUNT_PRIOR 1.2, 2026-12-20) equals bayesDP 1.3.9's survival functions (its R source on the same interval summaries and seed) draw for draw: both arms' log hazard draws, p_hat, alpha and bayesDP's weighted log HR identical (identity, Weibull, scaled Weibull, two pooled studies, fix_alpha); reported log HR = the platform's PH working model, equal to PP_FIXED with a0 = alpha; closed-form Gamma check; fix_alpha 0 / 1 = NO_BORROW / FULL_POOL (test-discount-survival.R). Earlier: Jiayue's fixed-alpha check of installed 1.3.8 (code/jiayue_survival_validation), whose formula counts the initial prior 1 + alpha times (fixed in 1.3.9)."
+    "survival": "validated (check): platform engine (DISCOUNT_PRIOR 1.2, 2026-12-20) wraps bayesDP 1.3.9: the engine calls bayesDP 1.3.9's own survival functions (posterior_survival, bdp_survival_effect) on the interval summaries and refuses other versions; against the public bdpsurvival(method = 'fixed') on patient-level data with the same breaks, priors and seed, both arms' log hazard draws, p_hat, alpha and bayesDP's weighted log HR draws are identical (identity, Weibull, scaled Weibull, fix_alpha); reported log HR = the platform's PH working model, equal to PP_FIXED with a0 = alpha; closed-form Gamma check; fix_alpha 0 / 1 = NO_BORROW / FULL_POOL (test-discount-survival.R). Earlier: Jiayue's fixed-alpha check of installed 1.3.8 (code/jiayue_survival_validation), whose formula counts the initial prior 1 + alpha times (fixed in 1.3.9)."
   },
   "validation_summary_en": {
     "binary": "Our analytic engine agrees with bayesDP's bdpbinomial (alpha within 0.02, posterior means within 0.005); with alpha fixed it equals the fixed power prior to 1e-10.",
     "continuous": "Matches the closed form to 1e-12; bayesDP's bdpnormal, which treats variances as unknown, agrees within Monte Carlo error once variances are pinned.",
-    "survival": "Platform engine equals bayesDP 1.3.9's method 'fixed' draw for draw on the same summaries and seed; closed-form and no-borrowing / full-pooling limits checked."
+    "survival": "Platform engine calls bayesDP 1.3.9 and equals bdpsurvival(method = 'fixed') draw for draw on the same data and seed; closed-form and no-borrowing / full-pooling limits checked."
   },
   "own_project_summary": "",
   "notes": "",
