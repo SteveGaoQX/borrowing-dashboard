@@ -12,9 +12,10 @@
 #                so it means the same as every other method's log HR on the comparison page; bayesDP's own two-arm
 #                effect (per draw, the interval log hazard ratios averaged with weights 1 / their variance across draws,
 #                no PH model) is reported in conflict_diagnostics$bayesdp_log_hr
-# Random numbers in bayesDP's order (treatment, then the control's current and historical comparison draws, then the
-# control posterior) with its log-Gamma sampler, so that with number_mcmc = n_draws and the same priors the draws equal
-# bdpsurvival's (discount_surv_draws; checked draw for draw in test-discount-survival.R against the 1.3.9 source).
+# The draws come from bayesDP 1.3.9 itself: its internal posterior_survival() (what bdpsurvival calls once per arm, treatment
+# first) on one row per interval with the dataset's events and exposure, and bdp_survival_effect() for its log HR. With
+# the same seed, priors and number_mcmc the draws equal bdpsurvival's on the patient-level data (test-discount-survival.R).
+# Only bayesDP 1.3.9 is accepted: 1.3.8 adds the baseline prior alpha extra times in the survival posterior.
 
 discount_surv_params <- function(params) {
   p <- discount_params(params)
@@ -27,42 +28,34 @@ discount_surv_params <- function(params) {
   p
 }
 
-# bayesDP 1.3.9 bdp_log_gamma: log of Gamma(shape, rate) draws; for a shape below 1, Gamma(a) = Gamma(a + 1) U^(1/a)
-discount_log_gamma <- function(n, shape, rate) {
-  shape <- rep_len(shape, n); rate <- rep_len(rate, n); small <- shape < 1
-  draws <- log(rgamma(n, shape + small, rate = 1)) - log(rate)
-  draws[small] <- draws[small] + log(stats::runif(sum(small))) / shape[small]
-  if (any(!is.finite(draws))) stop("log-Gamma draws exceed numerical precision; use a less extreme vague prior", call. = FALSE)
-  draws
-}
-discount_log_gamma_matrix <- function(n, shape, rate) vapply(seq_along(shape), function(k) discount_log_gamma(n, shape[k], rate[k]), numeric(n))
-
-# p_hat of bdpsurvival(method = "fixed") for one arm of a two-arm trial
-discount_surv_p_hat <- function(cur, hist, n) {
-  lc <- discount_log_gamma_matrix(n, cur$shape, cur$rate)
-  lh <- discount_log_gamma_matrix(n, hist$shape, hist$rate)
-  v <- trigamma(cur$shape) + trigamma(hist$shape)
-  if (any(!is.finite(v) | v <= 0)) stop("log-hazard variances exceed numerical precision; use a less extreme vague prior", call. = FALSE)
-  w <- min(v) / v; w <- w / sum(w)
-  contrast <- drop((lh - lc) %*% w)
-  q <- mean(contrast > 0) + 0.5 * mean(contrast == 0)
-  list(p_hat = 2 * min(q, 1 - q), q = q, weights = w)
+discount_bayesdp <- function() {
+  if (!requireNamespace("bayesDP", quietly = TRUE)) stop("DISCOUNT_PRIOR on a survival endpoint needs the R package bayesDP 1.3.9", call. = FALSE)
+  v <- as.character(utils::packageVersion("bayesDP"))
+  if (!identical(v, "1.3.9")) stop(sprintf("DISCOUNT_PRIOR on a survival endpoint needs bayesDP 1.3.9 (installed: %s; 1.3.8's survival posterior is wrong)", v), call. = FALSE)
+  asNamespace("bayesDP")
 }
 
-# The draws of bdpsurvival(method = "fixed") for a two-arm trial: log hazards of both arms (nd x K), the comparison, alpha
-# and bayesDP's weighted log HR draws.
-discount_surv_draws <- function(pr, vague, tp, cc, tt, r0, E0, nd, seed) {
+# One arm's interval summaries in the layout bayesDP's internal functions read (interval index, events, exposure)
+discount_bdp_rows <- function(r, E) data.frame(interval = seq_along(r), status = r, exposure = E)
+
+# bdpsurvival(method = "fixed") for a two-arm trial on interval summaries; returns the first nd draws of both arms' log
+# hazards, the comparison, alpha and bayesDP's log HR draws.
+discount_surv_draws <- function(pr, vague, tp, cc, tt, r0, E0, nd, seed, breaks) {
+  ns <- discount_bayesdp()
+  M <- as.integer(max(pr$number_mcmc, nd))
+  arm <- function(S, S0, prior) ns$posterior_survival(S = S, S0 = S0, surv_time = NULL, discount_function = pr$discount_function,
+                                                       alpha_max = pr$alpha_max, fix_alpha = pr$fix_alpha, a0 = prior$shape, b0 = prior$rate,
+                                                       number_mcmc = M, weibull_shape = pr$weibull_shape, weibull_scale = pr$weibull_scale,
+                                                       breaks = breaks, arm2 = TRUE, method = "fixed")
   set.seed(seed)
-  log_lt <- discount_log_gamma_matrix(nd, tp$shape + tt$r, tp$rate + tt$E)
-  cmp <- discount_surv_p_hat(list(shape = vague$shape + cc$r, rate = vague$rate + cc$E),
-                             list(shape = vague$shape + r0, rate = vague$rate + E0), pr$number_mcmc)
-  alpha <- if (pr$fix_alpha) pr$alpha_max else discount_alpha(cmp$p_hat, pr$discount_function, pr$alpha_max, pr$weibull_shape, pr$weibull_scale)
-  prior <- list(shape = vague$shape + alpha * r0, rate = vague$rate + alpha * E0)
-  log_lc <- discount_log_gamma_matrix(nd, prior$shape + cc$r, prior$rate + cc$E)
-  d <- log_lt - log_lc
-  v <- apply(d, 2, stats::var)
-  bdp_lhr <- if (all(is.finite(v) & v > 0)) { w <- min(v) / v; drop(d %*% (w / sum(w))) }
-  list(log_lt = log_lt, log_lc = log_lc, cmp = cmp, alpha = alpha, prior = prior, bayesdp_log_hr = bdp_lhr)
+  trt <- arm(discount_bdp_rows(tt$r, tt$E), NULL, tp)
+  ctl <- arm(discount_bdp_rows(cc$r, cc$E), discount_bdp_rows(r0, E0), vague)
+  bl <- tryCatch(drop(ns$bdp_survival_effect(trt, ctl)), error = function(e) NULL)
+  keep <- seq_len(nd)
+  list(log_lt = trt$posterior_log_hazard[keep, , drop = FALSE], log_lc = ctl$posterior_log_hazard[keep, , drop = FALSE],
+       cmp = list(p_hat = ctl$p_hat), alpha = ctl$alpha_discount, number_mcmc = M,
+       prior = list(shape = vague$shape + ctl$alpha_discount * r0, rate = vague$rate + ctl$alpha_discount * E0),
+       bayesdp_log_hr = if (!is.null(bl)) bl[keep])
 }
 
 # RMST difference draws whose two RMSTs round to the same number (hazards so small that both equal t*, e.g. no events in
@@ -90,7 +83,8 @@ engine_discount_prior_survival <- function(dataset, params, estimand, execution,
   cc <- arm_surv(dataset$current$control); tt <- arm_surv(dataset$current$treatment)
   r0 <- colSums(hs$r); E0 <- colSums(hs$E); K <- hs$K
   nd <- execution$n_draws
-  dr <- discount_surv_draws(pr, vague, tp, cc, tt, r0, E0, nd, execution$seed)
+  b <- surv_breaks(dataset)
+  dr <- discount_surv_draws(pr, vague, tp, cc, tt, r0, E0, nd, execution$seed, breaks = b[-c(1, length(b))])
   cmp <- dr$cmp; alpha <- dr$alpha; prior <- dr$prior
   lhr <- if (wants_log_hr(estimand, rules)) function() c(log_hr_gamma_quadrature(prior$shape, prior$rate, cc, tt, log_hr_prior(estimand), nd), list(basis = "quadrature")) else NULL
   out <- assemble_survival(exp(dr$log_lc), dataset, estimand, execution, rules, log_hr = lhr, treatment_hazards = exp(dr$log_lt))
@@ -110,11 +104,11 @@ engine_discount_prior_survival <- function(dataset, params, estimand, execution,
                           note = "effective number of events of the control prior: the sum over intervals of the Gamma shapes (the ELIR ENE of a Gamma prior on the hazard)")),
     weight = list(value = alpha, definition = "discount_alpha",
                   note = sprintf("alpha = alpha_max x %s(p_hat); p_hat = 2 min(q, 1 - q) = %.4f, q = P(inverse-variance weighted mean of the interval log hazard differences, historical minus current, > 0) by Monte Carlo (%d draws, bayesDP 1.3.9 method = 'fixed'); data-dependent, not a prespecified a0%s",
-                                 pr$discount_function, cmp$p_hat, pr$number_mcmc, if (pr$fix_alpha) " (fix_alpha: alpha held at alpha_max)" else "")),
-    conflict_diagnostics = list(q = cmp$q, p_hat_two_sided = cmp$p_hat, interval_weights = I(cmp$weights),
+                                 pr$discount_function, cmp$p_hat, dr$number_mcmc, if (pr$fix_alpha) " (fix_alpha: alpha held at alpha_max)" else "")),
+    conflict_diagnostics = list(p_hat_two_sided = cmp$p_hat,
                                 discount_function = pr$discount_function, alpha_max = pr$alpha_max,
                                 weibull_shape = pr$weibull_shape, weibull_scale = pr$weibull_scale, fix_alpha = pr$fix_alpha,
-                                p_hat_method = "monte_carlo", number_mcmc = pr$number_mcmc,
+                                p_hat_method = "monte_carlo", number_mcmc = dr$number_mcmc, bayesdp_version = "1.3.9",
                                 historical_events = I(r0), historical_exposure = I(E0), n_historical_studies = hs$H,
                                 bayesdp_log_hr = if (!is.null(bl)) list(mean = mean(bl), lower = unname(stats::quantile(bl, (1 - level) / 2)),
                                                                         upper = unname(stats::quantile(bl, 1 - (1 - level) / 2)), level = level,
@@ -125,6 +119,6 @@ engine_discount_prior_survival <- function(dataset, params, estimand, execution,
     survival_ene = list(posterior = prior$shape + cc$r, reference = vague$shape + cc$r,
                         reference_label = "no borrowing: the control vague prior and the current control data (closed form)"))
   out$warnings <- c(if (hs$H > 1) sprintf("%d historical studies are pooled into one historical control (bayesDP has one historical data set)", hs$H))
-  out$engine <- engine_meta("analytic", "borrowengines", "engine_discount_prior_survival (bayesDP 1.3.9 bdpsurvival method = 'fixed')")
+  out$engine <- engine_meta("analytic", "borrowengines", "engine_discount_prior_survival (bayesDP 1.3.9 posterior_survival, as bdpsurvival method = 'fixed')")
   out
 }
