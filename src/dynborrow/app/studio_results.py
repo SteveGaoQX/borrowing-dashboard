@@ -294,7 +294,7 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             attention[r["config_id"]].append("balance")
             bal_attn = True
         elif worst[0] > limit:
-            where = "after weighting" if worst[2] == "after_weighting" else "within the strata"
+            where = S.after_text(ps) if worst[2] == "after_weighting" else "within the strata"
             bal_items.append(f"{name}: {worst[1]} still differs {where} (|SMD| {worst[0]:.2f}; limit {limit:g}).")
             row_notes[r["config_id"]].append(f"Balance after adjustment failed: {worst[1]} still differs {where} "
                                              f"(|SMD| {worst[0]:.2f}; limit {limit:g}).")

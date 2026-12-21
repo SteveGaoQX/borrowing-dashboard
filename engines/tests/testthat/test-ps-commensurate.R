@@ -46,6 +46,9 @@ test_that("check 1: the engine equals a direct psborrow2 fit with the same rows,
     }
     cd <- r$borrowing$conflict_diagnostics
     expect_lt(cd$max_rhat, 1.05); expect_equal(r$borrowing$ps_diagnostics$route, route)
+    # pooled = the external controls in the fit (weight > 0): all 300 when weighting, the 50 kept when matching
+    expect_equal(cd$n_external_pooled, sum(w[fr$grp == 0L] > 0)); expect_equal(cd$n_external_cohort, 300L)
+    expect_equal(cd$n_external_pooled, if (route == "weighting") 300L else 50L)
     expect_equal(r$n_draws, 2L * 1000L)                                     # the draws kept, not execution$n_draws
     expect_match(r$borrowing$prior_description, "tau ~ Gamma\\(shape 1, rate 1\\)")
   }
@@ -100,6 +103,9 @@ test_that("check 4: complete separation of current and external patients is refu
   expect_error(ps_commensurate_ps(fr, c("z", "x")), "the covariates separate current and external patients")
   fr$z[c(1, 11)] <- fr$z[c(11, 1)]                                       # one patient on each side swapped: overlap
   expect_true(all(is.finite(ps_commensurate_ps(fr, c("z", "x")))))
+  # a constant covariate with equal group sizes: every patient has PS 1/2, full overlap, not separation
+  fr$k <- 3
+  expect_equal(ps_commensurate_ps(fr, "k"), rep(0.5, 20))
 })
 
 test_that("check 4: inputs the method cannot use are refused with the reason", {

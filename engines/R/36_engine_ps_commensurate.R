@@ -42,7 +42,7 @@ engine_ps_commensurate <- function(dataset, params, estimand, execution, rules =
   # step 2: the outcome model has no covariates (as the paper); the frame keeps only outcome, arm and source
   pf <- list(data = data.frame(y = fr$y, trt = as.integer(fr$arm == "treatment"), ext = as.integer(fr$grp == 0L)),
              covariates = character(), labels = character(), source = "participant_level",
-             n_current = sum(fr$grp == 1L), n_external = sum(fr$grp == 0L), warnings = character(),
+             n_current = sum(fr$grp == 1L), n_external = sum(fr$grp == 0L & w > 0), warnings = character(),   # in the fit: weight > 0
              note = sprintf("participant-level records: %d current-trial patients and %d external controls; external controls %s",
                             sum(fr$grp == 1L), sum(fr$grp == 0L), if (route == "weighting") "weighted by the propensity score" else "matched on the propensity score"))
   pr <- commensurate_params(list(tau_prior = params$tau_prior %||% PS_COMMENSURATE_DEFAULTS$tau_prior,
@@ -54,6 +54,7 @@ engine_ps_commensurate <- function(dataset, params, estimand, execution, rules =
   ext_w <- w[fr$grp == 0L]
   # the propensity-score diagnostics in the structure Studio's balance and overlap checks read (as PS-SAM and ADJ_REG)
   out$borrowing$ps_diagnostics <- ps_commensurate_diagnostics(fr, af$covariates, af$labels, ps, w, route, scale)
+  out$borrowing$conflict_diagnostics$n_external_cohort <- sum(fr$grp == 0L)   # all external controls with records; n_external_pooled = those with weight > 0
   out$borrowing$prior_description <- paste0(
     sprintf("PS commensurate prior: step 1 %s (propensity score of current-trial membership by logistic regression on %s); step 2 ",
             if (route == "weighting") sprintf("weights e/(1 - e) on the external controls, adding up to %s (%.4g)",
@@ -79,7 +80,8 @@ ps_commensurate_ps <- function(fr, covs) {
   if (!isTRUE(fit$converged) || any(!is.finite(fit$coefficients[!is.na(fit$coefficients)])))
     stop("PS commensurate prior: the propensity-score logistic regression did not converge", call. = FALSE)
   eps <- 1e-8
-  if (max(ps[!cur]) <= min(ps[cur]) || max(ps[cur]) <= min(ps[!cur]) || any(ps < eps | ps > 1 - eps))
+  # strictly disjoint ranges: everyone sharing one PS (a constant covariate leaves only the intercept) is full overlap
+  if (max(ps[!cur]) < min(ps[cur]) || max(ps[cur]) < min(ps[!cur]) || any(ps < eps | ps > 1 - eps))
     stop("PS commensurate prior: the covariates separate current and external patients (the propensity scores of the two groups do not overlap, or some are 0 or 1), so the external controls cannot be weighted or matched to the current patients",
          call. = FALSE)
   ps
@@ -145,6 +147,7 @@ ps_commensurate_diagnostics <- function(fr, covs, labels, ps, w, route, scale) {
                         n_external = sum(ext), n_kept = sum(kept),
                         max_rescaled_weight = max(we), weight_ratio_max_min = if (min(we[we > 0]) > 0) max(we) / min(we[we > 0]) else NA_real_),
        smd = list(definition = "(external mean - current mean) / sqrt((var_current + var_external) / 2) over all current participants; after_weighting uses the PS-weighted (weighting) or the kept (matching) external controls",
+                  reference = "all current participants", after_label = if (route == "weighting") "after PS weighting" else "after PS matching",
                   rows = smd),
        ps_histogram = c(list(breaks = br, current_control = h(cc), current_treatment = h(ct), external_retained = h(kept)),
                         if (route == "matching") list(external_not_kept = h(ext & !kept))),

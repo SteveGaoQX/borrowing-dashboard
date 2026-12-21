@@ -1263,6 +1263,11 @@ def render_reply(text: str, box, allowed_numbers: set[float] | None = None) -> d
 SERIOUS_WORDS = ("divergent", "r-hat", "rhat", "did not converge", "not converge", "failed", "unstable", "singular", "non-finite")
 
 
+def after_text(ps: dict) -> str:
+    """How a PS method's after-adjustment SMD is described: 'after weighting', or 'after matching' for a matching route."""
+    return "after matching" if ps.get("route") == "matching" else "after weighting"
+
+
 def cautions(result: dict | None, row: dict | None = None) -> list[str]:
     """Short warnings to show next to a method's verdict: too many external controls dropped for poor overlap, a
     covariate still imbalanced after the adjustment, a clear conflict between the current controls and the prior the
@@ -1283,7 +1288,7 @@ def cautions(result: dict | None, row: dict | None = None) -> list[str]:
                  for k in ("after_weighting", "within_strata") if x.get(k) is not None]
         worst = max(after, default=None)
         if worst and worst[0] > thr.get("abs_smd", 0.1):
-            where = "after weighting" if worst[2] == "after_weighting" else "within the strata"
+            where = after_text(ps) if worst[2] == "after_weighting" else "within the strata"
             out.append(f"{worst[1]} is still imbalanced {where} (|SMD| {worst[0]:.2f}; limit {thr.get('abs_smd', 0.1):g}).")
     p = (row or {}).get("prior_predictive_p")
     if (row or {}).get("method_id") not in ("NO_BORROW", "FULL_POOL") and isinstance(p, (int, float)) and p < 0.05:
