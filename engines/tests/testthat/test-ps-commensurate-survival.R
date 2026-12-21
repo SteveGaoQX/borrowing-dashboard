@@ -65,7 +65,56 @@ test_that("check 1: each model equals a direct psborrow2 fit with the same rows,
     expect_equal(r$survival$time_breaks, unlist(ds$endpoint$time_breaks))
     expect_match(r$borrowing$prior_description, "tau ~ Gamma\\(0.01, 0.01\\)")
     expect_equal(r$borrowing$ps_diagnostics$route, route)
+    expect_null(r$survival$note)   # not a field of the result schema
+    expect_equal(r$survival$log_hr$definition, PS_COMMENSURATE_SURV_LOG_HR[[model]])
   }
+})
+
+test_that("Weibull: RMST and survival at t* equal the closed form, also when t* is far below the last break", {
+  # RMST(t) = lambda^(-1/k) / k * Gamma(1/k) * P(Gamma(1/k) <= lambda t^k) for S(t) = exp(-lambda t^k)
+  rmst_w <- function(lam, k, t) lam^(-1 / k) / k * gamma(1 / k) * stats::pgamma(lam * t^k, 1 / k)
+  ds <- pcs_data(); ds$endpoint$time_breaks <- list(0, 1000)
+  est <- list(quantities = list("rmst_control", "rmst_treatment", "survival_control", "log_hr"), t_star = 1)
+  set.seed(3); nd <- 2000
+  for (case in list(list(a = stats::rnorm(nd, 0, 1e-3), k = 2 + stats::rnorm(nd, 0, 1e-3)),         # the shape 2, rate 1 example
+                    list(a = stats::rnorm(nd, -0.5, 0.3), k = stats::runif(nd, 0.6, 2.5)))) {
+    beta <- stats::rnorm(nd, -0.2, 0.1)
+    f <- list(model = "weibull_ph", breaks = c(0, 1000), current_log_hazard = matrix(case$a), external_log_hazard = matrix(case$a),
+              beta = beta, tau = stats::rgamma(nd, 1), shape = case$k, chains = 2L,
+              diag = list(max_rhat = 1, divergent_transitions = 0L, max_treedepth_hits = 0L, draws_retained = nd),
+              pr = commensurate_survival_params(list(tau_prior = PS_COMMENSURATE_SURV_DEFAULTS$tau_prior), list()),
+              beta_prior = log_hr_prior(est), note = NULL)
+    r <- ps_commensurate_survival_summary(f, ds, est, pcs_ex(), list())
+    lam <- exp(case$a)
+    expect_equal(r$estimates$rmst_control$mean, mean(rmst_w(lam, case$k, 1)), tolerance = 1e-6)
+    expect_equal(r$estimates$rmst_treatment$mean, mean(rmst_w(lam * exp(beta), case$k, 1)), tolerance = 1e-6)
+    expect_equal(r$estimates$survival_control$mean, mean(exp(-lam)), tolerance = 1e-10)
+    expect_match(r$borrowing$conflict_diagnostics$summary_grid, "1000 steps to t\\*")
+  }
+  expect_equal(r$survival$time_breaks, c(0, 1000))
+})
+
+test_that("piecewise exponential: a patient censored at time 0 is left out of the fit (no exposure, no event), not refused", {
+  pcs_skip()
+  ds <- pcs_data(); fr <- survival_records_frame(ds, who = "PS commensurate prior")$frame
+  pr <- commensurate_survival_params(list(tau_prior = PS_COMMENSURATE_SURV_DEFAULTS$tau_prior, mcmc = pcs_mc), pcs_ex())
+  b <- unlist(ds$endpoint$time_breaks); w <- rep(1, nrow(fr))
+  k <- which(fr$grp == 1L & fr$arm == "control")[1]
+  z <- fr; z$time[k] <- 0; z$event[k] <- 0
+  f0 <- ps_commensurate_survival_fit(z, w, b, "pem", pr, log_hr_prior(pcs_est), pcs_ex())
+  f1 <- ps_commensurate_survival_fit(fr[-k, ], w[-k], b, "pem", pr, log_hr_prior(pcs_est), pcs_ex())
+  expect_equal(f0$beta, f1$beta, tolerance = 1e-12)
+  z$event[k] <- 1
+  expect_error(ps_commensurate_survival_fit(z, w, b, "pem", pr, log_hr_prior(pcs_est), pcs_ex()), "event at time 0")
+})
+
+test_that("a tau or baseline prior given without dist is read as Gamma / normal", {
+  pcs_skip()
+  ds <- pcs_data()
+  r0 <- engine_ps_commensurate(ds, list(model = "exponential", mcmc = pcs_mc), pcs_est, pcs_ex())
+  r1 <- engine_ps_commensurate(ds, list(model = "exponential", mcmc = pcs_mc, tau_prior = list(shape = 0.01, rate = 0.01),
+                                        baseline_prior = list(mean = 0, sd = 10)), pcs_est, pcs_ex())
+  expect_equal(r1$estimates$log_hr$mean, r0$estimates$log_hr$mean, tolerance = 1e-12)
 })
 
 test_that("check 1: with every external weight 1 the piecewise exponential model is COMMENSURATE_SURV's model", {

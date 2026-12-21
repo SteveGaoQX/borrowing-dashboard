@@ -32,8 +32,10 @@ engine_ps_commensurate_survival <- function(dataset, params, estimand, execution
   if (!model %in% PS_COMMENSURATE_SURV_MODELS)
     stop(sprintf("model must be one of %s", paste(PS_COMMENSURATE_SURV_MODELS, collapse = ", ")), call. = FALSE)
   if (!is.null(params$tau_fixed)) stop("PS commensurate prior has no tau_fixed: psborrow2 estimates tau from its Gamma prior (tau_prior)", call. = FALSE)
-  pr <- commensurate_survival_params(list(tau_prior = params$tau_prior %||% PS_COMMENSURATE_SURV_DEFAULTS$tau_prior,
-                                          baseline_prior = params$baseline_prior %||% PS_COMMENSURATE_SURV_DEFAULTS$baseline_prior,
+  # the register's schema lets a given prior leave out dist (each has one family): fill it in before the shared checks
+  with_dist <- function(p, d) if (is.list(p) && is.null(p$dist)) c(list(dist = d), p) else p
+  pr <- commensurate_survival_params(list(tau_prior = with_dist(params$tau_prior %||% PS_COMMENSURATE_SURV_DEFAULTS$tau_prior, "gamma"),
+                                          baseline_prior = with_dist(params$baseline_prior %||% PS_COMMENSURATE_SURV_DEFAULTS$baseline_prior, "normal"),
                                           mcmc = params$mcmc), execution)
   af <- survival_records_frame(dataset, who = "PS commensurate prior")
   fr <- af$frame
@@ -82,6 +84,8 @@ ps_commensurate_survival_fit <- function(fr, w, b, model, pr, beta, execution) {
     if (!any(w > 0 & time > b[K]))
       stop(sprintf("no patient has follow-up in the last interval (%g, %g]: psborrow2 drops a cut point at or beyond the longest follow-up; leave the empty interval out of time_breaks", b[K], last), call. = FALSE)
   }
+  if (identical(model, "pem") && any(w > 0 & event == 1 & time <= 0))
+    stop("the piecewise exponential model in psborrow2 cannot take an event at time 0 (its interval split needs every time above 0); choose model 'exponential'", call. = FALSE)
   if (identical(model, "weibull_ph") && any(w > 0 & event == 1 & time <= 0))
     stop("the Weibull model cannot use an event at time 0 (its density is 0 or infinite there); choose model 'pem' or 'exponential'", call. = FALSE)
   cs <- cmdstan_setup("psborrow2")
@@ -93,6 +97,9 @@ ps_commensurate_survival_fit <- function(fr, w, b, model, pr, beta, execution) {
   # 31_engine_commensurate_survival.R); pem: external rows ext = 0 (they get alpha1, the baseline prior), current ext = 1
   ext <- if (identical(model, "pem")) as.numeric(cur) else as.numeric(!cur)
   M <- data.frame(time = time, cens = 1 - event, trt = trt, ext = ext, w = w)
+  # pem: psborrow2 splits the rows at the cut points, which needs every time above 0; a patient censored at time 0 adds
+  # nothing to the likelihood (no exposure, no event), so the row is left out of the fit (the patient stays in step 1)
+  if (identical(model, "pem")) M <- M[time > 0, , drop = FALSE]
   dm <- psborrow2::create_data_matrix(M, outcome = c("time", "cens"), trt_flag_col = "trt", ext_flag_col = "ext", weight_var = "w")
   base <- psborrow2::prior_normal(pr$baseline_prior$mean, pr$baseline_prior$sd)
   outcome <- switch(model,
@@ -131,9 +138,25 @@ ps_commensurate_survival_fit <- function(fr, w, b, model, pr, beta, execution) {
 }
 
 # Summaries from the draws. pem and exponential hazards are constant within the dataset's intervals and go to
-# assemble_survival() as they are. The Weibull hazard is not: it goes in on a fine grid (the dataset's breaks, t* and 400
-# equal steps to the last break), each step's hazard set so that the cumulative hazard is exact at every grid point;
-# survival at t* is then exact and RMST is the integral of the piecewise-exponential interpolation between grid points.
+# assemble_survival() as they are. The Weibull hazard is not: it goes in on a fine grid (the dataset's breaks, 1000 equal
+# steps from 0 to t*, 200 from t* to the last break and the 40 steps of the survival curves), each step's hazard set so
+# that the cumulative hazard is exact at every grid point; survival at t* and on the curves is then exact, and RMST
+# integrates the piecewise-exponential interpolation between grid points (relative error about 1e-6 or less for the
+# shapes met in practice; checked against the closed form in test-ps-commensurate-survival.R).
+PS_COMMENSURATE_WEIBULL_STEPS <- c(to_t_star = 1000L, beyond = 200L)
+ps_commensurate_weibull_grid <- function(b, ts) {
+  last <- b[length(b)]
+  sort(unique(c(seq(0, ts, length.out = PS_COMMENSURATE_WEIBULL_STEPS[["to_t_star"]] + 1L),
+                if (last > ts) seq(ts, last, length.out = PS_COMMENSURATE_WEIBULL_STEPS[["beyond"]] + 1L),
+                seq(0, last, length.out = 41), b)))
+}
+
+# The log-HR definition shown with each model's result (assemble_survival's default describes a piecewise-exponential
+# working model added to a method; here the log HR is the fitted model's own treatment coefficient).
+PS_COMMENSURATE_SURV_LOG_HR <- c(
+  pem = "log hazard ratio of psborrow2's piecewise exponential proportional-hazards model (treatment vs control, no covariates in the outcome model, patients weighted by step 1): the model's own treatment coefficient, the same in every interval",
+  exponential = "log hazard ratio of psborrow2's exponential model (one constant hazard per arm, no covariates in the outcome model, patients weighted by step 1): log(lambda_t / lambda_c), the model's own treatment coefficient",
+  weibull_ph = "log hazard ratio of psborrow2's Weibull proportional-hazards model (one shape for everyone, no covariates in the outcome model, patients weighted by step 1): the model's own treatment coefficient")
 ps_commensurate_survival_summary <- function(f, dataset, estimand, execution, rules) {
   b <- f$breaks; K <- length(b) - 1L
   ts <- survival_t_star(dataset, estimand)$value
@@ -142,7 +165,7 @@ ps_commensurate_survival_summary <- function(f, dataset, estimand, execution, ru
     pem = exp(f$current_log_hazard),
     exponential = matrix(exp(f$current_log_hazard[, 1]), length(f$beta), K),
     weibull_ph = {
-      g <- sort(unique(c(seq(0, b[K + 1L], length.out = 401), b, ts)))
+      g <- ps_commensurate_weibull_grid(b, ts)
       ds$endpoint$time_breaks <- as.list(g)
       H <- outer(exp(f$current_log_hazard[, 1]), rep(1, length(g))) * outer(rep(1, length(f$shape)), g)^f$shape
       t(t(H[, -1, drop = FALSE] - H[, -length(g), drop = FALSE]) / diff(g))
@@ -151,8 +174,7 @@ ps_commensurate_survival_summary <- function(f, dataset, estimand, execution, ru
   loghr <- if (wants_log_hr(estimand, rules)) list(draws = f$beta, basis = "mcmc") else NULL
   out <- assemble_survival(Lc, ds, estimand, execution, rules, log_hr = loghr, basis = "mcmc", chains = f$chains, treatment_hazards = Lt)
   out$survival$time_breaks <- b
-  if (identical(f$model, "weibull_ph"))
-    out$survival$note <- "Weibull hazards summarised on a grid of 400 steps to the last time break; survival at t* is exact, RMST integrates between grid points"
+  out$survival$log_hr$definition <- PS_COMMENSURATE_SURV_LOG_HR[[f$model]]
   mcse <- function(v) { e <- survival_ess(v, f$chains); if (is.finite(e)) stats::sd(v) / sqrt(e) else NA_real_ }
   model_text <- c(pem = sprintf("piecewise exponential on the %d intervals of the time breaks (log hazards per interval, one tau for every interval)", K),
                   exponential = "exponential (one constant hazard per source)",
@@ -165,6 +187,9 @@ ps_commensurate_survival_summary <- function(f, dataset, estimand, execution, ru
                                   control_log_hazard_mean = unname(colMeans(f$current_log_hazard)),
                                   external_log_hazard_mean = unname(colMeans(f$external_log_hazard)),
                                   weibull_shape_mean = if (!is.null(f$shape)) mean(f$shape),
+                                  summary_grid = if (identical(f$model, "weibull_ph"))
+                                    sprintf("Weibull hazards summarised on a grid (%d steps to t*, %d beyond, plus the time breaks): survival exact at the grid points, RMST integrated between them",
+                                            PS_COMMENSURATE_WEIBULL_STEPS[["to_t_star"]], PS_COMMENSURATE_WEIBULL_STEPS[["beyond"]]),
                                   posterior_mcse = list(log_hr = mcse(f$beta), tau = mcse(f$tau))),
                              f$diag),
     prior_description = sprintf("psborrow2 %s; current control log hazard N(external log hazard, 1/tau), tau ~ Gamma(%g, %g); external log hazard N(%g, %g^2); treatment PH log HR N(%g, %g^2); no covariates in the outcome model",

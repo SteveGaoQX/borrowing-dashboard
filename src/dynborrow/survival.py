@@ -375,6 +375,12 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
         if params.get("model", "pem") == "pem" and K < 2:
             out.append("PS commensurate prior: the piecewise exponential model needs at least two intervals (psborrow2 needs one "
                        "cut point between 0 and the last time break); choose model exponential or add a time break")
+        elif params.get("model", "pem") == "pem" and not any(
+                float((arm.get("interval_exposure") or [0] * K)[K - 1] or 0) > 0
+                for arm in [ds["current"]["treatment"], ds["current"]["control"], *ds.get("historical", [])]):
+            out.append("PS commensurate prior: no arm has follow-up in the last interval; psborrow2's piecewise exponential "
+                       "model drops a cut point at or beyond the longest follow-up, so leave the empty interval out of "
+                       "time_breaks or choose model exponential")
         mc = params.get("mcmc") or {}
         chains, warmup = mc.get("chains", 4), mc.get("warmup", 1000)
         iterations = mc.get("iter", warmup + math.ceil((n_draws or 20000) / chains))
