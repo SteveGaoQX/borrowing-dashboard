@@ -246,9 +246,25 @@ cmdstan_fit_diagnostics <- function(fit, pars) {
        adapt_delta = md$adapt_delta, max_treedepth = as.integer(md$max_treedepth))
 }
 
-# The result warnings the rstan engines give for the same diagnostics.
+# A fit whose sampler clearly did not converge still returns its numbers (corner cases are warned, not refused), but the
+# result's first warning says they are not reliable: max Rhat above 1.1, or divergent transitions in more than 1% of the
+# retained draws. run_configuration() (90_run.R) puts warnings that start with "results not reliable" first.
+UNRELIABLE_RHAT <- 1.1
+UNRELIABLE_DIVERGENT_SHARE <- 0.01
+unreliable_fit_warning <- function(diag) {
+  rh <- diag$max_rhat %||% NA_real_; dv <- as.integer(diag$divergent_transitions %||% 0L); nd <- diag$draws_retained %||% NA_real_
+  bad_rhat <- is.finite(rh) && rh > UNRELIABLE_RHAT
+  bad_div <- is.finite(nd) && nd > 0 && dv > UNRELIABLE_DIVERGENT_SHARE * nd
+  if (!bad_rhat && !bad_div) return(character())
+  sprintf("results not reliable: the sampler did not converge (%s); do not use these numbers. Lengthen mcmc or check the data (for example arms with no events)",
+          paste(c(if (bad_rhat) sprintf("max Rhat %.2f > %.1f", rh, UNRELIABLE_RHAT),
+                  if (bad_div) sprintf("%d divergent transitions in %d draws, more than %d%%", dv, as.integer(nd), as.integer(100 * UNRELIABLE_DIVERGENT_SHARE))),
+                collapse = "; "))
+}
+
+# The result warnings the rstan engines give for the same diagnostics; the not-reliable warning first when it applies.
 mcmc_warnings <- function(diag) {
-  w <- character()
+  w <- unreliable_fit_warning(diag)
   if (is.finite(diag$max_rhat %||% NA_real_) && diag$max_rhat > 1.05) w <- c(w, sprintf("max Rhat %.3f > 1.05", diag$max_rhat))
   if ((diag$divergent_transitions %||% 0L) > 0) w <- c(w, sprintf("%d divergent transitions", as.integer(diag$divergent_transitions)))
   if ((diag$max_treedepth_hits %||% 0L) > 0) w <- c(w, sprintf("%d iterations hit max treedepth", as.integer(diag$max_treedepth_hits)))

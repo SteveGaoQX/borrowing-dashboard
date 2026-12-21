@@ -58,6 +58,15 @@ commensurate_reference_warning <- function(dataset, pr, engine) {
   else character()
 }
 
+# Both current arms with no events: the data cannot separate the arms' response rates from 0, the log-odds of both run to
+# minus infinity and the sampler drifts; the result is kept but says so first.
+commensurate_zero_events_warning <- function(dataset) {
+  cc <- dataset$current$control; ct <- dataset$current$treatment
+  if (!is_continuous(dataset) && identical(as.numeric(cc$x), 0) && identical(as.numeric(ct$x), 0))
+    "both current arms have 0 events: the risk difference is pinned near 0 by the data and the logit-scale model is poorly identified; read the results with care"
+  else character()
+}
+
 # ---- default engine: psborrow2 ----------------------------------------------------------------------------------------
 engine_commensurate_psborrow2 <- function(dataset, params, estimand, execution, rules = list()) {
   if (is_continuous(dataset)) return(engine_commensurate_normal(dataset, params, estimand, execution, rules))  # 23_...
@@ -76,7 +85,7 @@ engine_commensurate_psborrow2 <- function(dataset, params, estimand, execution, 
 commensurate_psborrow2_run <- function(dataset, pr, estimand, execution, rules = list()) {
   f <- commensurate_psborrow2_fit(dataset, pr, execution)
   out <- commensurate_psborrow2_summary(f, dataset, pr, execution, rules)
-  out$warnings <- c(f$frame$warnings, mcmc_warnings(f$diag))
+  out$warnings <- c(commensurate_zero_events_warning(dataset), f$frame$warnings, mcmc_warnings(f$diag))
   out$engine <- engine_meta("psborrow2", "psborrow2", "create_analysis_obj(borrowing_hierarchical_commensurate) + mcmc_sample")
   out$n_draws <- f$diag$draws_retained   # the draws actually kept (chains x sampling iterations), not execution$n_draws
   out
@@ -331,6 +340,6 @@ engine_commensurate_rstan <- function(dataset, params, estimand, execution, rule
   out <- commensurate_summarise(f$draws, dataset, estimand, execution, rules,
                                 engine_meta("rstan", "rstan", "sampling(commensurate_logit.stan)"), pr$tau_prior, pr$tau_fixed, hc, f$diag, f$chain_draws)
   if (drop) out$borrowing$prior_description <- paste0(out$borrowing$prior_description, "; external likelihood DROPPED (drop_external): no borrowing")
-  out$warnings <- c(commensurate_reference_warning(dataset, pr, "rstan"), mcmc_warnings(f$diag))
+  out$warnings <- c(commensurate_zero_events_warning(dataset), commensurate_reference_warning(dataset, pr, "rstan"), mcmc_warnings(f$diag))
   out
 }

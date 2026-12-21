@@ -1,0 +1,34 @@
+# Corner cases are warned, not refused: a fit that clearly did not converge keeps its numbers, and its first warning says
+# they are not reliable (05_wrapper_helpers.R unreliable_fit_warning; 90_run.R lead_warnings_first).
+
+test_that("unreliable_fit_warning: max Rhat above 1.1 or divergences in more than 1% of draws", {
+  ok <- list(max_rhat = 1.02, divergent_transitions = 3L, draws_retained = 4000L)
+  expect_length(unreliable_fit_warning(ok), 0)
+  expect_length(unreliable_fit_warning(utils::modifyList(ok, list(max_rhat = 1.09))), 0)
+  w <- unreliable_fit_warning(utils::modifyList(ok, list(max_rhat = 1.77)))
+  expect_match(w, "^results not reliable: .*max Rhat 1.77 > 1.1")
+  expect_length(unreliable_fit_warning(utils::modifyList(ok, list(divergent_transitions = 40L))), 0)   # exactly 1%
+  w <- unreliable_fit_warning(utils::modifyList(ok, list(divergent_transitions = 2651L)))
+  expect_match(w, "2651 divergent transitions in 4000 draws, more than 1%")
+  expect_length(unreliable_fit_warning(list(max_rhat = 1.0, divergent_transitions = 500L)), 0)   # no draw count: Rhat only
+  mw <- mcmc_warnings(list(max_rhat = 1.77, divergent_transitions = 2651L, max_treedepth_hits = 1835L, draws_retained = 4000L))
+  expect_match(mw[1], "^results not reliable")
+  expect_equal(mw[-1], c("max Rhat 1.770 > 1.05", "2651 divergent transitions", "1835 iterations hit max treedepth"))
+})
+
+test_that("lead_warnings_first moves the not-reliable warnings to the front and keeps the rest in order", {
+  w <- c("Maximum number of iterations reached.", "strat fit: max Rhat 1.4", "borrowed events not reliable: x",
+         "both current arms have 0 events: y", "results not reliable: z")
+  expect_equal(lead_warnings_first(w), w[c(5, 3, 4, 1, 2)])
+  expect_equal(lead_warnings_first(c("x", "the current control has 0 events: a", "results not reliable: b")),
+               c("results not reliable: b", "the current control has 0 events: a", "x"))
+  expect_equal(lead_warnings_first(character()), character())
+  expect_equal(lead_warnings_first(c("a", "b")), c("a", "b"))
+})
+
+test_that("commensurate_zero_events_warning: binary with both current arms at 0 events only", {
+  ds <- list(endpoint = list(type = "binary"), current = list(control = list(n = 30, x = 0), treatment = list(n = 30, x = 0)))
+  expect_match(commensurate_zero_events_warning(ds), "^both current arms have 0 events")
+  ds$current$treatment$x <- 1
+  expect_length(commensurate_zero_events_warning(ds), 0)
+})

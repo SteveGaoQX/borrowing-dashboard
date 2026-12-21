@@ -27,6 +27,16 @@ check_survival_engine <- function(method_id, params) {
     stop(sprintf("method '%s' has no engine for a survival endpoint yet (survival: %s)", method_id, paste(SURVIVAL_METHODS, collapse = ", ")), call. = FALSE)
   invisible(TRUE)
 }
+# Warnings that say a result's numbers (or one of its comparison figures) cannot be used come first, in the order of
+# these prefixes, then the data warnings that explain them, then package messages and routine diagnostics in their order.
+LEAD_WARNING_PREFIXES <- c("results not reliable", "borrowed events not reliable", "both current arms have 0 events",
+                           "the current control has 0 events")
+lead_warnings_first <- function(w) {
+  w <- as.character(w)
+  rank <- vapply(w, function(x) { k <- which(startsWith(x, LEAD_WARNING_PREFIXES)); if (length(k)) k[1] else length(LEAD_WARNING_PREFIXES) + 1L }, 1L)
+  unname(w[order(rank, seq_along(w))])
+}
+
 run_configuration <- function(envelope, dataset) {
   cfg <- envelope$config
   est <- envelope$estimand
@@ -138,7 +148,7 @@ run_configuration <- function(envelope, dataset) {
     frequentist_decisions = res$frequentist_decisions,
     borrowing = res$borrowing,
     survival = res$survival,
-    warnings = I(unique(c(warns, res$warnings))),
+    warnings = I(lead_warnings_first(unique(c(warns, res$warnings)))),
     provenance = list(
       data_hash = envelope$data_hash %||% "unknown",
       config_hash = envelope$config_hash %||% "unknown",

@@ -198,3 +198,14 @@ test_that("SURV_EXNEX refuses one interval and a dataset without history", {
   r <- run_configuration(surv_env("SURV_EXNEX"), surv_dataset(hist = list()))
   expect_equal(r$status, "failed"); expect_match(r$error, "at least one historical study")
 })
+
+test_that("a current control with 0 events still runs; the warnings say so first", {
+  ds <- surv_dataset(ctl = list(r = c(0, 0, 0), E = c(150, 130, 200)))
+  r <- run_configuration(surv_env("SURV_EXNEX", list(mcmc = list(chains = 2, adapt = 200, burnin = 300, iter = 500))), ds)
+  expect_equal(r$status, "ok")
+  w <- unlist(r$warnings)
+  k <- which(startsWith(w, "the current control has 0 events"))
+  expect_length(k, 1)
+  lead <- which(startsWith(w, "results not reliable") | startsWith(w, "borrowed events not reliable"))
+  expect_true(all(seq_len(k) %in% c(lead, k)))   # only not-reliable warnings come before it
+})

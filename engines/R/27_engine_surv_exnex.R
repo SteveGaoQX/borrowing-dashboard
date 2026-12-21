@@ -146,6 +146,19 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
                         reference_label = sprintf("STRAT: the current control alone with the same time structure and hyperpriors, except eta ~ N(%g, %g^2) (JAGS)", SURV_EXNEX_STRAT_ETA$mean, SURV_EXNEX_STRAT_ETA$sd)),
     survival_prior_predictive = list(mu = mu))
   warns <- character()
+  # fits that clearly did not mix lead the warnings (run_configuration puts them first): the PH fit gives every estimate,
+  # the EXNEX and MAP fits the ENE figures, STRAT only the no-borrowing reference of "borrowed events"
+  bad <- function(d) (is.finite(d$max_rhat) && d$max_rhat > UNRELIABLE_RHAT) || (is.finite(d$min_ess) && d$min_ess < 100)
+  stat <- function(d) sprintf("max Rhat %.2f, min effective sample size %.0f", d$max_rhat, d$min_ess)
+  if (bad(dg$proportional_hazards))
+    warns <- c(warns, sprintf("results not reliable: the proportional-hazards fit behind every estimate did not converge (%s); do not use these numbers. Lengthen mcmc or check the data", stat(dg$proportional_hazards)))
+  ene_bad <- Filter(function(nm) bad(dg[[nm]]), intersect(c("map_prior", "exnex", "strat"), names(dg)))
+  if (length(ene_bad))
+    warns <- c(warns, sprintf("borrowed events not reliable: the %s fit%s did not converge (%s); the estimates come from the proportional-hazards fit",
+                              paste(ene_bad, collapse = " and "), if (length(ene_bad) > 1) "s" else "",
+                              paste(vapply(ene_bad, function(nm) paste0(nm, ": ", stat(dg[[nm]])), ""), collapse = "; ")))
+  if (sum(arm_surv(dataset$current$control)$r) == 0)
+    warns <- c(warns, "the current control has 0 events: its hazards rest mostly on the borrowed information, and the no-borrowing reference mixes slowly")
   for (nm in names(dg)) {
     d <- dg[[nm]]
     what <- if (nm == "proportional_hazards") "the log hazards and log HR" else "the log hazards"
