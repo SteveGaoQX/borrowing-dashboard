@@ -44,5 +44,14 @@ test_that("SURV_EXNEX: an unconverged MAP fit leads only when its draws set the 
   expect_match(w, "^the MAP prior fit did not converge .*the estimates do not use it")
   expect_equal(lead_warnings_first(c("x", w)), c("x", w))                            # not moved to the front
   expect_match(surv_exnex_fit_stat(list(max_rhat = -Inf, min_ess = 80)), "max Rhat not available \\(one chain\\)")
+  # nex_mean given and every ex_probability 0: neither the prior ENE nor the prior predictive check uses the MAP draws
+  w0 <- surv_exnex_map_warning(bad, FALSE, uses_map = FALSE)
+  expect_match(w0, "only the MAP prior's own summaries")
+  expect_false(grepl("prior ENE and the prior predictive check", w0, fixed = TRUE))
+  # zero current control events: say where the NEX centres come from; "nothing is borrowed" only when they are the plan's
+  expect_match(surv_exnex_zero_control_note(c(0, 0), nex_given = TRUE, one = FALSE), "centres set in the plan; nothing is borrowed with ex_probability 0")
+  n1 <- surv_exnex_zero_control_note(c(0, 0), nex_given = FALSE, one = TRUE)
+  expect_match(n1, "centres come from the historical data \\(the study's log\\(r / E\\)\\); nothing is borrowed beyond the NEX prior")
+  expect_match(surv_exnex_zero_control_note(c(0.5, 0), nex_given = FALSE, one = FALSE), "otherwise the NEX prior .*the MAP prior means")
   expect_true(surv_exnex_unconverged(list(max_rhat = -Inf, min_ess = 80)))
 })

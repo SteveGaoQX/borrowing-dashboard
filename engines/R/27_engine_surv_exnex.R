@@ -34,11 +34,23 @@ surv_exnex_unconverged <- function(d) (is.finite(d$max_rhat) && d$max_rhat > UNR
 surv_exnex_fit_stat <- function(d) sprintf("max Rhat %s, min effective sample size %.0f",
                                            if (is.finite(d$max_rhat)) sprintf("%.3f", d$max_rhat) else "not available (one chain)", d$min_ess)
 # The MAP fit feeds the analysis only through the default NEX centres (`feeds`: several studies, nex_mean omitted, some
-# ex_probability < 1); otherwise it gives only the prior ENE and the prior predictive check.
-surv_exnex_map_warning <- function(d, feeds) {
+# ex_probability < 1). Otherwise it gives the prior ENE and the prior predictive check where some interval uses the MAP
+# component (`uses_map`: some ex_probability > 0), and else only the standalone MAP summaries.
+surv_exnex_map_warning <- function(d, feeds, uses_map = TRUE) {
   if (is.null(d) || !surv_exnex_unconverged(d)) return(character())
   if (feeds) sprintf("results not reliable: the default NEX centres come from the MAP prior fit, which did not converge (%s); lengthen mcmc or give nex_mean", surv_exnex_fit_stat(d))
-  else sprintf("the MAP prior fit did not converge (%s): the prior ENE and the prior predictive check are not reliable; the estimates do not use it", surv_exnex_fit_stat(d))
+  else if (uses_map) sprintf("the MAP prior fit did not converge (%s): the prior ENE and the prior predictive check are not reliable; the estimates do not use it", surv_exnex_fit_stat(d))
+  else sprintf("the MAP prior fit did not converge (%s): only the MAP prior's own summaries (map_prior_ene, map_prior_mean_log_hazard) are not reliable; with ex_probability 0 and nex_mean given, nothing else uses it", surv_exnex_fit_stat(d))
+}
+
+# What the current control's hazards rest on when it has no events: the NEX prior (its centres from the plan, or from the
+# historical data when nex_mean is omitted) and, where ex_probability > 0, the borrowed information.
+surv_exnex_zero_control_note <- function(pe, nex_given, one) {
+  centres <- if (nex_given) "N(nex_mean, nex_sd^2) with the centres set in the plan" else
+    sprintf("N(nex_mean, nex_sd^2) whose centres come from the historical data (%s)", if (one) "the study's log(r / E)" else "the MAP prior means")
+  sprintf("the current control has 0 events: its hazards rest mostly on the priors (%s), and the no-borrowing reference mixes slowly",
+          if (all(pe <= 0)) paste0("the NEX prior ", centres, if (nex_given) "; nothing is borrowed with ex_probability 0" else "; nothing is borrowed beyond the NEX prior with ex_probability 0")
+          else paste0("the borrowed information where exchangeable, otherwise the NEX prior ", centres))
 }
 
 # eta's centre: a number, or "historical_pooled" = log(all historical events / all historical exposure), the paper's
@@ -216,15 +228,14 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   bad <- surv_exnex_unconverged; stat <- surv_exnex_fit_stat
   if (bad(dg$proportional_hazards))
     warns <- c(warns, sprintf("results not reliable: the proportional-hazards fit behind every estimate did not converge (%s); do not use these numbers. Lengthen mcmc or check the data", stat(dg$proportional_hazards)))
-  warns <- c(warns, surv_exnex_map_warning(dg$map_prior, feeds = !one && is.null(params$nex_mean) && any(pe < 1)))
+  warns <- c(warns, surv_exnex_map_warning(dg$map_prior, feeds = !one && is.null(params$nex_mean) && any(pe < 1), uses_map = any(pe > 0)))
   ene_bad <- Filter(function(nm) bad(dg[[nm]]), intersect(c("exnex", "strat", "reference"), names(dg)))
   if (length(ene_bad))
     warns <- c(warns, sprintf("borrowed events not reliable: the %s fit%s did not converge (%s); the estimates come from the proportional-hazards fit",
                               paste(ene_bad, collapse = " and "), if (length(ene_bad) > 1) "s" else "",
                               paste(vapply(ene_bad, function(nm) paste0(nm, ": ", stat(dg[[nm]])), ""), collapse = "; ")))
   if (sum(arm_surv(dataset$current$control)$r) == 0)
-    warns <- c(warns, sprintf("the current control has 0 events: its hazards rest mostly on the priors (%s), and the no-borrowing reference mixes slowly",
-                              if (all(pe <= 0)) "the NEX prior N(nex_mean, nex_sd^2); nothing is borrowed with ex_probability 0" else "the borrowed information where exchangeable, otherwise the NEX prior"))
+    warns <- c(warns, surv_exnex_zero_control_note(pe, nex_given = !is.null(params$nex_mean), one = one))
   for (nm in names(dg)) {
     d <- dg[[nm]]
     what <- if (nm == "proportional_hazards") "the log hazards and log HR" else "the log hazards"
