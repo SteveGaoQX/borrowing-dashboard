@@ -18,8 +18,9 @@
 #   2. PH         historical studies + current control + treatment arm (EXNEX, proportional hazards) -> the estimates:
 #                 control and treatment hazards, log HR, posterior exchangeability probabilities;
 #   3. EXNEX      historical studies + the current control only  -> posterior ENE of the control data, compared with
-#   4. STRAT      the current control alone (same time structure) -> the reference ENE. The ENE pair is on the control
-#                 data only: under PH the treatment arm also informs the control hazards, which is not borrowing.
+#   4. STRAT      the current control alone (same time structure) -> the reference ENE (one historical study: the
+#                 one-study model with ex_probability 0, the current control alone under the same NEX prior). The ENE
+#                 pair is on the control data only: under PH the treatment arm also informs the control hazards, which is not borrowing.
 # ENE (RN2020 Sec. 2.3): per interval a normal mixture is fitted to the draws
 # (RBesT::automixfit) and its ELIR ESS taken with sigma = 1 (one event); the prior of interval k is
 # ex_probability_k MAP_k + (1 - ex_probability_k) N(nex_mean_k, nex_sd_k^2) (RBesT::robustify), summed over intervals.
@@ -83,7 +84,7 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   if (K < 2) stop("SURV_EXNEX needs at least 2 time intervals (its time structure links neighbouring intervals)")
   hp <- utils::modifyList(SURV_EXNEX_HYPERPRIORS, params$hyperpriors %||% list())
   one <- hs$H == 1   # one historical study: the EX part is that study itself, no MAP prior and no eta
-  eta_source <- if (one) "not used: one historical study (the STRAT reference has its own eta)" else
+  eta_source <- if (one) "not used: one historical study (no time structure)" else
     if (identical(hp$initial_mean, "historical_pooled")) sprintf("log(%g historical events / %g exposure)", sum(hs$r), sum(hs$E)) else "plan"
   hp$initial_mean <- if (one) NA_real_ else surv_exnex_eta_centre(hp$initial_mean, hs)
   strat_prior <- survival_prior(SURV_EXNEX_STRAT_ETA$mean, SURV_EXNEX_STRAT_ETA$sd, hp$rho_mean, hp$rho_sd, hp$heterogeneity_sd, hp$time_log_mean,
@@ -109,6 +110,7 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
       os$mean
     } else .paper_vector(as.numeric(unlist(params$nex_mean)), K, "nex_mean")
     ex_prior <- list(mean = ifelse(is.na(os$mean), nex_mean, os$mean), sd = ifelse(is.na(os$sd), nex_sd, os$sd))
+    pe[os$no_exposure] <- 0   # nothing to be exchangeable with there: NEX only, the indicator is not active
     set.seed(seed)
     map <- list(theta_draws = vapply(seq_len(K), function(k) stats::rnorm(nd, ex_prior$mean[k], ex_prior$sd[k]), numeric(nd)))
     exnex_method <- "EXNEX_ONE"
@@ -123,8 +125,13 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   beta <- unname(as.matrix(ph$samples)[, "beta.trt"])
   fit <- fit_survival_borrowing(input, exnex_method, prior, nex_mean = nex_mean, nex_sd = nex_sd, ex_probability = pe, control = ctl, seed = seed + 10L,
                                 ex_prior = ex_prior)
-  # STRAT mixes slowly where the current control has no events (review Sec. 4); it is small, so it runs twice as long, thinned by 2
-  strat <- fit_survival_borrowing(input, "STRAT", strat_prior, control = utils::modifyList(ctl, list(n_iter = 2L * ctl$n_iter, thin = 2L * ctl$thin)), seed = seed + 20L)
+  # no-borrowing reference for the borrowed events. Several studies: STRAT, the current control alone with the same time
+  # structure and hyperpriors; it mixes slowly where the current control has no events (review Sec. 4), so it runs twice
+  # as long, thinned by 2. One study: the matched model with ex_probability 0, the current control alone under the same
+  # NEX prior N(nex_mean, nex_sd^2) per interval (the one-study model has no time structure, so STRAT would not match it).
+  strat <- if (one) fit_survival_borrowing(input, "EXNEX_ONE", prior, nex_mean = nex_mean, nex_sd = nex_sd, ex_probability = rep(0, K),
+                                           control = ctl, seed = seed + 20L, ex_prior = ex_prior) else
+    fit_survival_borrowing(input, "STRAT", strat_prior, control = utils::modifyList(ctl, list(n_iter = 2L * ctl$n_iter, thin = 2L * ctl$thin)), seed = seed + 20L)
   lhr <- if (wants_log_hr(estimand, rules)) list(draws = beta, basis = "mcmc") else NULL
   Lc <- ph$hazard_draws; Lt <- Lc * exp(beta)   # per draw and interval: treatment hazard = control hazard x exp(log HR)
   set.seed(execution$seed)
@@ -152,7 +159,8 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   nex <- matrix(stats::rnorm(nd * K, rep(nex_mean, each = nd), rep(nex_sd, each = nd)), nd, K)
   mu <- as.numeric(exp(ifelse(Z, th, nex)) %*% cc$E)
   dg <- list(map_prior = if (!one) jags_diagnostics(map, "theta.pred"), proportional_hazards = jags_diagnostics(ph, "theta.target", extra = "beta.trt"),
-             exnex = jags_diagnostics(fit, "theta.target"), strat = jags_diagnostics(strat, "theta"))
+             exnex = jags_diagnostics(fit, "theta.target"))
+  dg[[if (one) "reference" else "strat"]] <- jags_diagnostics(strat, if (one) "theta.target" else "theta")
   dg <- Filter(Negate(is.null), dg)
   hp_out <- hp; hp_out$discount <- as.numeric(unlist(hp$discount))
   out$borrowing <- list(
@@ -161,7 +169,10 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
     weight = list(value = mean(pe), definition = "exnex_prior_ex_probability",
                   note = sprintf("prior exchangeability probability per interval: %s; posterior: %s (conflict_diagnostics)",
                                  paste(signif(pe, 3), collapse = ", "), paste(signif(ph$posterior_ex_probability, 3), collapse = ", "))),
-    conflict_diagnostics = list(posterior_ex_probability = unname(ph$posterior_ex_probability), prior_ex_probability = pe,
+    conflict_diagnostics = list(posterior_ex_probability = replace(unname(ph$posterior_ex_probability), if (one) os$no_exposure else integer(), NA),
+                                ex_not_eligible_intervals = if (one) os$no_exposure else integer(),
+                                ex_not_eligible_note = if (one && length(os$no_exposure)) "intervals without historical exposure: NEX only (prior ex_probability set to 0), no exchangeability probability reported" else NULL,
+                                prior_ex_probability = pe,
                                 posterior_ex_probability_definition = "posterior probability that the current control is exchangeable with the historical studies in each interval (mean of the JAGS indicator in the proportional-hazards fit)",
                                 model = "proportional hazards (RN2020 eq. (12)): treatment hazard = current control hazard x exp(beta) in every interval; RMST, survival and log HR from this one fit",
                                 treatment_log_hr_prior = list(dist = "normal", mean = bp$mean, sd = bp$sd),
@@ -169,7 +180,7 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
                                 ex_source = if (one) "one historical study: each interval's EX part is that study's own estimate N(log(r / E), 1 / r), not a MAP prior" else "MAP prior of the historical studies (MAC joint fit)",
                                 nex_mean = nex_mean, nex_mean_source = if (!is.null(params$nex_mean)) "plan" else if (one) "the historical study's log(r / E) in each interval" else "MAP prior mean of each interval (same hyperpriors)",
                                 nex_sd = nex_sd, hyperpriors = hp_out, eta_centre_source = eta_source,
-                                strat_eta = SURV_EXNEX_STRAT_ETA, map_prior_ene = sum(vapply(map_mix, surv_elir, numeric(1))),
+                                strat_eta = if (!one) SURV_EXNEX_STRAT_ETA, map_prior_ene = sum(vapply(map_mix, surv_elir, numeric(1))),
                                 map_prior_mean_log_hazard = if (one) ex_prior$mean else unname(colMeans(map$theta_draws)), mcmc = ctl, diagnostics = dg),
     prior_description = paste0(if (one) sprintf("SURV_EXNEX: one historical study, %d intervals; current control exchangeable in each interval with prior probability %s with the historical study's own estimate N(log(r/E), 1/r) of the log hazard, otherwise N(nex_mean, %s^2)",
                                                 K, paste(unique(signif(pe, 3)), collapse = "/"), paste(unique(signif(nex_sd, 3)), collapse = "/")) else
@@ -179,7 +190,8 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
                                sprintf("; treatment arm under proportional hazards, log HR ~ N(%g, %g^2)", bp$mean, bp$sd)),
     control_prior_mixture = comps,
     survival_ene = list(posterior = post_ene, reference = ref_ene,
-                        reference_label = sprintf("STRAT: the current control alone with the same time structure and hyperpriors, except eta ~ N(%g, %g^2) (JAGS)", SURV_EXNEX_STRAT_ETA$mean, SURV_EXNEX_STRAT_ETA$sd)),
+                        reference_label = if (one) "the current control alone under the same NEX prior N(nex_mean, nex_sd^2) in each interval (the one-study model with ex_probability 0, JAGS)" else
+                          sprintf("STRAT: the current control alone with the same time structure and hyperpriors, except eta ~ N(%g, %g^2) (JAGS)", SURV_EXNEX_STRAT_ETA$mean, SURV_EXNEX_STRAT_ETA$sd)),
     survival_prior_predictive = list(mu = mu))
   warns <- character()
   # fits that clearly did not mix lead the warnings (run_configuration puts them first): the PH fit gives every estimate,
@@ -188,7 +200,7 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   stat <- function(d) sprintf("max Rhat %.2f, min effective sample size %.0f", d$max_rhat, d$min_ess)
   if (bad(dg$proportional_hazards))
     warns <- c(warns, sprintf("results not reliable: the proportional-hazards fit behind every estimate did not converge (%s); do not use these numbers. Lengthen mcmc or check the data", stat(dg$proportional_hazards)))
-  ene_bad <- Filter(function(nm) bad(dg[[nm]]), intersect(c("map_prior", "exnex", "strat"), names(dg)))
+  ene_bad <- Filter(function(nm) bad(dg[[nm]]), intersect(c("map_prior", "exnex", "strat", "reference"), names(dg)))
   if (length(ene_bad))
     warns <- c(warns, sprintf("borrowed events not reliable: the %s fit%s did not converge (%s); the estimates come from the proportional-hazards fit",
                               paste(ene_bad, collapse = " and "), if (length(ene_bad) > 1) "s" else "",
@@ -204,7 +216,7 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   if (one) {
     warns <- c(warns, "one historical study: each interval's EX part is that study's own estimate N(log(r / E), 1 / r), not a MAP prior (one study cannot inform the between-study heterogeneity)")
     if (length(os$zero_events)) warns <- c(warns, sprintf("the historical study has no events in interval%s %s: its EX part there uses 0.5 events", if (length(os$zero_events) > 1) "s" else "", paste(os$zero_events, collapse = ", ")))
-    if (length(os$no_exposure)) warns <- c(warns, sprintf("the historical study has no exposure in interval%s %s: no borrowing there (EX part = NEX part)", if (length(os$no_exposure) > 1) "s" else "", paste(os$no_exposure, collapse = ", ")))
+    if (length(os$no_exposure)) warns <- c(warns, sprintf("the historical study has no exposure in interval%s %s: no borrowing there (NEX only, no exchangeability probability)", if (length(os$no_exposure) > 1) "s" else "", paste(os$no_exposure, collapse = ", ")))
   } else if (hs$H < 3) warns <- c(warns, "only 2 historical studies: the between-study heterogeneity tau_k is driven by its prior")
   out$warnings <- warns
   out$engine <- engine_meta("survborrowpaper", "rjags", "fit_survival_borrowing (survborrowpaper 0.1.1 core, vendored) MAP_PRIOR / EXNEX with the treatment arm under PH (estimates) / EXNEX and STRAT (ENE)")

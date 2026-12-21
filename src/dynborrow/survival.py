@@ -425,6 +425,12 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
     if H >= 2 and hp.get("initial_mean", "historical_pooled") == "historical_pooled" and hist_events == 0:
         out.append("SURV_EXNEX: the historical studies have no events, so the default centre of eta (the log of the pooled "
                    "historical hazard) cannot be computed; give hyperpriors.initial_mean as a number")
+    if H == 1 and params.get("nex_mean") is None:   # mirrors 27_engine_surv_exnex.R: the study is also the default NEX centre
+        exp1 = ds["historical"][0].get("interval_exposure") or []
+        gaps = [k + 1 for k, e in enumerate(exp1) if float(e) <= 0]
+        if gaps:
+            out.append(f"SURV_EXNEX: the historical study has no exposure in interval{'s' if len(gaps) > 1 else ''} "
+                       f"{', '.join(map(str, gaps))}, so there is no default NEX centre there; give nex_mean")
     disc = hp.get("discount")
     if disc is not None and not disc[0] < disc[1]:
         out.append("SURV_EXNEX: hyperpriors.discount must be [lower, upper] with lower < upper")

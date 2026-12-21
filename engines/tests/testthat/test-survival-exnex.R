@@ -223,7 +223,14 @@ test_that("one historical study: the EX part is the study's own N(log(r/E), 1/r)
   expect_equal(cd$nex_mean, log(c(20, 14, 0.5) / c(400, 340, 520)))
   expect_equal(cd$map_prior_ene, 34.5, tolerance = 0.01)            # ELIR of N(m, 1/r) with sigma 1 = r
   expect_null(cd$diagnostics$map_prior)
-  expect_setequal(names(cd$diagnostics), c("proportional_hazards", "exnex", "strat"))
+  expect_setequal(names(cd$diagnostics), c("proportional_hazards", "exnex", "reference"))
+  # the no-borrowing reference is the matched one-study model with ex_probability 0, not STRAT's time-smoothed fit
+  expect_match(r$borrowing$comparison$borrowed_events_reference, "same NEX prior")
+  expect_null(cd$strat_eta)
+  # rho_sd / time_log_sd do not enter the one-study model, so they change neither the fit nor the borrowed events
+  r2 <- run_configuration(surv_env("SURV_EXNEX", list(hyperpriors = list(rho_sd = 0.1, time_log_sd = 0.1),
+                                                     mcmc = list(chains = 2, adapt = 200, burnin = 500, iter = 1000))), ds)
+  expect_equal(r2$borrowing$comparison$borrowed_events, r$borrowing$comparison$borrowed_events)
   w <- unlist(r$warnings)
   expect_true(any(startsWith(w, "one historical study: each interval's EX part")))
   expect_true(any(grepl("no events in interval 3: its EX part there uses 0.5 events", w, fixed = TRUE)))
@@ -235,6 +242,10 @@ test_that("one historical study: the EX part is the study's own N(log(r/E), 1/r)
   r1 <- run_configuration(surv_env("SURV_EXNEX", list(nex_mean = -3, mcmc = list(chains = 2, adapt = 200, burnin = 500, iter = 1000))), ds0)
   expect_equal(r1$status, "ok")
   expect_true(any(grepl("no exposure in interval 3: no borrowing there", unlist(r1$warnings), fixed = TRUE)))
+  cd1 <- r1$borrowing$conflict_diagnostics
+  expect_equal(cd1$prior_ex_probability, c(0.5, 0.5, 0))                     # not eligible: NEX only
+  expect_true(is.na(cd1$posterior_ex_probability[3])); expect_true(all(is.finite(cd1$posterior_ex_probability[1:2])))
+  expect_equal(cd1$ex_not_eligible_intervals, 3L)
 })
 
 test_that("EXNEX_ONE with ex_probability = 1 is the conjugate-by-quadrature posterior of N(m, s^2) prior x Poisson", {

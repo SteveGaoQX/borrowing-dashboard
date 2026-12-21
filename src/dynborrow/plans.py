@@ -157,7 +157,12 @@ def _example_plan_survival(dataset: dict, a0: float, seed: int, n_draws: int, pl
         if len(dataset["endpoint"]["time_breaks"]) >= 3 and not survival_param_issues("SURV_EXNEX", {"ex_probability": 0.5}, dataset, n_draws):
             cfgs.append({"config_id": "surv_exnex", "method_id": "SURV_EXNEX", "role": "comparator", "params": {"ex_probability": 0.5},
                          "label": "Survival EXNEX (ex_probability = 0.5)",
-                         "rationale": "Interval-specific exchangeability (RN2020): borrowing stops in the intervals where the current control conflicts; documented defaults (NEX centre = MAP prior mean, NEX sd 1, RN2020 hyperpriors)."})
+                         "rationale": ("Interval-specific exchangeability with the single historical study (RN2020's EXNEX, the EX part being "
+                                       "that study's own estimate per interval): borrowing stops in the intervals where the current control "
+                                       "conflicts; NEX centre = the study's estimate, NEX sd 1."
+                                       if len(dataset.get("historical", [])) == 1 else
+                                       "Interval-specific exchangeability (RN2020): borrowing stops in the intervals where the current control "
+                                       "conflicts; documented defaults (NEX centre = MAP prior mean, NEX sd 1, RN2020 hyperpriors).")})
         if dataset.get("participant_level") and not srec_data_issues(dataset):
             cfgs.append(_srec_config())
     higher = dataset["endpoint"].get("direction", "higher_is_better") == "higher_is_better"

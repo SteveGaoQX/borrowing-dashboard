@@ -517,3 +517,19 @@ def test_surv_exnex_pooled_eta_centre_needs_historical_events():
     assert "SURV_EXNEX" not in {c["method_id"] for c in p["configurations"]}
     assert any(q.startswith("SURV_EXNEX is available but not included") and msg in q for q in p["review_questions"])
     assert "SURV_EXNEX" in {c["method_id"] for c in example_plan(ds, dataset_dir=DATASETS)["configurations"]}
+
+
+def test_surv_exnex_one_study_without_exposure_in_an_interval_needs_nex_mean():
+    """One historical study is also the default NEX centre (27_engine_surv_exnex.R): an interval it never reached has
+    none, so the default configuration is refused before running and neither plan proposes it; nex_mean passes."""
+    from dynborrow.screening import comparison_plan
+    ds = _load(); one = copy.deepcopy(ds); one["historical"] = one["historical"][:1]
+    h = one["historical"][0]
+    h["interval_exposure"][-1] = 0; h["interval_events"][-1] = 0
+    K = len(h["interval_exposure"])
+    msg = f"the historical study has no exposure in interval {K}, so there is no default NEX centre there; give nex_mean"
+    assert any(msg in x for x in survival_param_issues("SURV_EXNEX", {}, one))
+    assert not any("NEX centre" in x for x in survival_param_issues("SURV_EXNEX", {"nex_mean": -3}, one))
+    assert not any("NEX centre" in x for x in survival_param_issues("SURV_EXNEX", {}, dict(one, historical=ds["historical"][:1])))
+    assert "SURV_EXNEX" not in [c["method_id"] for c in example_plan(one, dataset_dir=DATASETS)["configurations"]]
+    assert "SURV_EXNEX" not in [c["method_id"] for c in comparison_plan(one, MethodRegister(), DATASETS)["configurations"]]

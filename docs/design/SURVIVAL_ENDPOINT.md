@@ -320,8 +320,11 @@ Design choices in this batch (proposed in the 2026-10-27 review of Jiayue's pack
   analysis prior, RN2020 Sec. 3.1 (ii); rho ~ N(0, 1), tau_time ~ logN(log 0.25, 0.707293^2), w ~ U(0, 1)) serve fits 1-3;
   the STRAT reference (fit 4) uses the same except eta ~ N(0, 10^2) (Sec. 3.1 (iii)). With one historical study
   (SURV_EXNEX 2.2) there is no MAP prior and no fit 1: each interval's EX part is that study's own estimate
-  N(log(r/E), 1/r) (0.5 events where it has none; no borrowing where it has no exposure), the default NEX centre is the
-  same estimate, and fits 2 and 3 use the EXNEX_ONE model (the EXNEX model without the hierarchy and time structure).
+  N(log(r/E), 1/r) (0.5 events where it has none), the default NEX centre is the same estimate, and fits 2 and 3 use
+  the EXNEX_ONE model (the EXNEX model without the hierarchy and time structure). An interval the study never reached
+  has no EX part: NEX only (ex_probability 0 there, no exchangeability probability reported), and nex_mean must be
+  given. The no-borrowing reference (fit 4) is then EXNEX_ONE with ex_probability 0, the current control alone under
+  the same NEX prior, so that the borrowed events compare matched models.
   The four JAGS fits:
   1. MAP_PRIOR: the historical studies plus a study without data, for the MAP prior (the ENE and the default NEX centres);
   2. PH: EXNEX with the historical studies, the current control and the current treatment arm under proportional
