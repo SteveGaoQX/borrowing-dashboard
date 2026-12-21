@@ -154,6 +154,20 @@ def test_cwpp_gate_checks_the_cut_points():
     plan = _plan(ds, [NB, dict(CWPP, params={"cut_points": [6], "n_boot": 3})])
     with pytest.raises(ExecutionRefused, match="no censoring from time 0 to 6"):
         gate_plan(plan, ds, REG, dataset_dir=DATASETS)
+    # a cut only the external follow-up reaches (external to 29.57, the trial to 29.44)
+    late = external_control_issues("CWPP", ds, {"t_star": 12}, DATASETS, params={"cut_points": [29.5]})
+    assert late == ["CWPP: cut points must lie before the end of the current trial's follow-up (29.44): the trial's event "
+                    "model is fitted on the trial's records alone"]
+
+
+def test_planning_checks_cwpp_cut_points_in_a_sensitivity_grid():
+    from dynborrow.agent.tools import PlanningToolbox
+    ds = _ds()
+    plan = _plan(ds, [NB, CWPP])
+    plan["sensitivity"] = [{"base_config_id": "cwpp", "param": "cut_points", "values": [[6]]}]
+    tb = PlanningToolbox(ds, REG, dataset_dir=DATASETS)
+    probs = tb.validate_plan(plan)["problems"]
+    assert any(p.startswith("sensitivity on cwpp (cut_points = [6]): CWPP: the external controls have no censoring from time 0 to 6") for p in probs), probs
 
 
 def test_tan_c_is_an_analyst_value_in_studio():

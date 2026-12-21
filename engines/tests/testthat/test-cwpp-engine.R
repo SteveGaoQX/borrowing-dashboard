@@ -97,6 +97,10 @@ test_that("CWPP refuses what it cannot run", {
   # the authors' event cut (median event time, about 6) leaves the first interval without external censoring
   expect_error(engine_cwpp(ds, list(cut_points = list(6)), list(t_star = 12), list(seed = 1)), "no censoring from time 0")
   expect_error(engine_cwpp(ds, list(cut_points = list(100)), list(t_star = 12), list(seed = 1)), "strictly between 0 and the longest follow-up")
+  # a cut that only the external follow-up reaches: the trial's event model has one interval only (Codex review of PR 77)
+  df <- read_participant_level(ds); cut <- (max(df$time[df$source == "current"]) + max(df$time)) / 2
+  expect_true(cut < max(df$time))
+  expect_error(engine_cwpp(ds, list(cut_points = list(cut)), list(t_star = 12), list(seed = 1)), "before the end of the current trial's follow-up")
 })
 
 test_that("CWPP reports a log HR that is not estimable with a warning at the top", {
