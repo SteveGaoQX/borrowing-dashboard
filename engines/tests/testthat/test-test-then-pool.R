@@ -65,3 +65,26 @@ test_that("decision rules become one-sided Wald tests and the dispatcher carries
   expect_equal(fd$p_value, stats::pnorm(rd$estimate / rd$se, lower.tail = FALSE))
   expect_match(r$warnings[[1]], "one-sided Wald")
 })
+
+test_that("test-then-pool warns first, without refusing, when an arm is at 0 or all responders", {
+  est <- example_estimand(); ex <- example_execution()
+  rules <- list(list(name = "rd", quantity = "risk_difference", direction = "greater", threshold = 0))
+  ds <- function(xt, nt, xc, nc, xh, nh) { d <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = nh, x = xh)), xc = xc, nc = nc)
+                                           d$current$treatment$x <- xt; d$current$treatment$n <- nt; d }
+  a <- engine_test_then_pool(ds(0, 40, 9, 30, 27, 100), list(), est, ex, rules)      # treatment 0/40
+  b <- engine_test_then_pool(ds(40, 40, 9, 30, 30, 100), list(), est, ex, rules)     # treatment 40/40
+  c0 <- engine_test_then_pool(ds(0, 40, 0, 30, 28, 100), list(), est, ex, rules)    # both current arms 0, not pooled
+  for (r in list(a, b, c0)) {
+    expect_match(r$warnings[1], "Wald SE is 0")
+    expect_match(r$warnings[2], "one-sided Wald z-tests")
+    expect_true(is.finite(r$estimates$risk_difference$interval$lower))   # still reported
+  }
+  expect_match(a$warnings[1], "treatment arm has 0 of 40"); expect_match(b$warnings[1], "treatment arm has 40 of 40")
+  expect_equal(c0$borrowing$weight$value, 0)
+  expect_match(c0$warnings[1], "control arm has 0 of 30 responders and the treatment arm has 0 of 40")
+  # the current control at 0 is not a problem once pooled: the pooled control rate is not at a boundary
+  p <- engine_test_then_pool(ds(5, 40, 0, 30, 1, 100), list(alpha_test = 0), est, ex, rules)
+  expect_equal(p$borrowing$weight$value, 1); expect_false(any(grepl("Wald SE is 0", p$warnings)))
+  n <- engine_test_then_pool(ds(12, 40, 9, 30, 27, 100), list(), est, ex)            # no edge, no rules: no warnings
+  expect_length(n$warnings, 0)
+})
