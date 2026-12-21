@@ -125,8 +125,12 @@ def test_events_and_censorings_the_fits_need(tmp_path):
     assert external_control_issues("CWPP", d, {"t_star": 12}, tmp_path) == []
     external = lambda r: r["source"] == "historical"
     d = write([dict(r, event="0") if external(r) else r for r in rows], "no_external_events.csv")
-    assert external_control_issues("TAN_TWO_STEP", d, {"t_star": 12}, tmp_path) == [
-        "Tan two-step: the external controls have no event: step 1 is undefined"]
+    assert external_control_issues("TAN_TWO_STEP", d, {"t_star": 12}, tmp_path) == []      # runs, with a warning
+    control = lambda r: r["source"] == "current" and r["arm"] == "control"
+    d = write([dict(r, event="0") if control(r) else r for r in rows], "no_control_events.csv")
+    assert external_control_issues("TAN_TWO_STEP", d, {"t_star": 12}, tmp_path) == []
+    assert external_control_issues("CWPP", d, {"t_star": 12}, tmp_path) == [
+        "CWPP: the trial controls have no event: fit_adaptive_ph() cannot fit the trial's event model"]
     ext = [i for i, r in enumerate(rows) if r["source"] == "historical"]
     few = [dict(r, event="1") if i in ext[3:] else r for i, r in enumerate(rows)]           # three external censorings
     d = write(few, "few_censored.csv")

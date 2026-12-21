@@ -124,11 +124,6 @@ test_that("TAN_TWO_STEP refuses what it cannot run", {
   mf <- min(max(df$time[df$source == "current" & df$arm == "treatment"]), max(df$time[df$source == "current" & df$arm == "control"]))
   if (mf < tail(surv_breaks(ds), 1))
     expect_error(engine_tan(ds, list(), list(t_star = (mf + tail(surv_breaks(ds), 1)) / 2), list(seed = 1)), "beyond the follow-up")
-  # no event among the external controls: step 1 undefined
-  tmp <- tempfile(fileext = ".csv"); df0 <- df; df0$event[df0$source == "historical"] <- 0L
-  utils::write.csv(df0, tmp, row.names = FALSE)
-  ds3 <- ds; ds3$participant_level$path <- tmp
-  expect_error(engine_tan(ds3, list(), list(t_star = 12), list(seed = 1)), "step 1 is undefined, the external controls have no event")
   expect_error(engine_tan(ds, list(c = -1), list(t_star = 12), list(seed = 1)), "c must be a number >= 0")
 })
 
@@ -154,4 +149,21 @@ test_that("TAN_TWO_STEP reports a log HR that is not estimable with a warning at
   r <- run_configuration(tan_cfg(list(n_boot = 3)), ds5)
   expect_equal(r$status, "ok")
   expect_match(r$warnings[[1]], "probably not estimable on these data \\(coxph: .*infinite")
+  # no event among the external controls: step 1 undefined (the weight looks normal)
+  df0 <- df; df0$event[df0$source == "historical"] <- 0L
+  tmp <- tempfile(fileext = ".csv"); utils::write.csv(df0, tmp, row.names = FALSE)
+  ds3 <- ds; ds3$participant_level$path <- tmp
+  r <- run_configuration(tan_cfg(list(n_boot = 3)), ds3)
+  expect_equal(r$status, "ok")
+  expect_match(r$warnings[[1]], "step 1 is undefined: the external patients have no event")
+  # separation inside the trial only: every treated patient outlives every trial control, the external controls do not;
+  # the step-2 fit stays finite through the external rows, without a coxph warning, but the trial-only fit diverges
+  df3 <- df; tr <- df3$source == "current" & df3$arm == "treatment"
+  ct <- df3$source == "current" & df3$arm == "control"
+  df3$time[tr] <- max(df3$time[ct]) + seq_len(sum(tr)) / sum(tr)
+  tmp3 <- tempfile(fileext = ".csv"); utils::write.csv(df3, tmp3, row.names = FALSE)
+  ds6 <- ds; ds6$participant_level$path <- tmp3
+  r <- run_configuration(tan_cfg(list(n_boot = 3)), ds6)
+  expect_equal(r$status, "ok")
+  expect_match(r$warnings[[1]], "probably not estimable on these data")
 })

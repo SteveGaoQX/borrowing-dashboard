@@ -107,10 +107,14 @@ engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
   # finite value with a finite SE, without a warning; a weighted fit that did not converge is no better.
   # fit_adaptive_ph() itself checks neither. Steve 2026-12-20: report the result with a warning (corner cases), not
   # refuse it. A bootstrap resample like that (strict) fails and is left out of the RMST SE.
+  # glm can report converged with the coefficient at minus 19 and SE about 1100 (treated without events, edge sweep
+  # 2026-12-20), so a log HR beyond +-10 or an SE above 100 is taken as not estimable too.
   not_estimable <- function(dd, fit = NULL) {
     ev <- c(treated = sum(dd$event[dd$Z == 1]), `trial control` = sum(dd$event[dd$Z == 0 & dd$E == 0]))
     c(if (any(ev == 0)) sprintf("the %s patients have no event", paste(names(ev)[ev == 0], collapse = " and ")),
-      if (!is.null(fit) && !isTRUE(fit$fit$converged)) "the weighted Poisson fit did not converge")
+      if (!is.null(fit) && !isTRUE(fit$fit$converged)) "the weighted Poisson fit did not converge",
+      if (!is.null(fit) && !any(ev == 0) && is.finite(fit$log_HR) && is.finite(fit$se) && (abs(fit$log_HR) > 10 || fit$se > 100))
+        sprintf("log HR %.3g with SE %.3g", fit$log_HR, fit$se))
   }
   strict_fit <- function(dd) {
     why <- not_estimable(dd)
@@ -123,11 +127,19 @@ engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
   }
   msgs <- character(); w <- character()
   set.seed(execution$seed)
-  r <- withCallingHandlers(
+  # The trial controls without events stop fit_adaptive_ph() with an R error about a sequence ("'from' must be a finite
+  # number"); the message then says why.
+  r <- tryCatch(withCallingHandlers(
     e$fit_adaptive_ph(d, cutpts = cuts, cov.names = recs$xs, nsamp_param = nsamp, c_star = c_star, p_star = p_star, q = q,
                       rmst_tau = hs$value, power_eta = 0.975),
     message = function(cnd) { msgs <<- c(msgs, trimws(conditionMessage(cnd))); invokeRestart("muffleMessage") },
-    warning = function(cnd) { w <<- c(w, conditionMessage(cnd)); invokeRestart("muffleWarning") })
+    warning = function(cnd) { w <<- c(w, conditionMessage(cnd)); invokeRestart("muffleWarning") }),
+    error = function(err) {
+      why <- not_estimable(d)
+      if (!length(why)) stop(err)
+      stop(sprintf("CWPP: %s, so fit_adaptive_ph() cannot fit the trial's event model (%s)", paste(why, collapse = "; "),
+                   conditionMessage(err)), call. = FALSE)
+    })
   ne <- not_estimable(d, r)
   est <- unname(r$log_HR); se <- unname(r$se)
   if (!is.finite(est) || !is.finite(se) || se <= 0) stop("CWPP: the weighted Poisson fit gave no finite log HR or SE", call. = FALSE)

@@ -66,11 +66,12 @@ one external group):
   gives its SE; the engine's SE is a bootstrap (`n_boot`, default 100; `engines/R/39_rmst_bootstrap.R`): the treated,
   the trial controls and the external controls are resampled separately and both steps are redone, so the SE includes
   the estimated weight. Decision rules on `log_hr` and `rmst_difference` are one-sided Wald z-tests;
-- refuses an external study given as interval summaries, a control group (trial or external) with no event (step 1
-  undefined) and a t* beyond the current trial's follow-up; the run gate checks these first. Treated patients with no
-  event, or a Cox fit that coxph calls possibly infinite or not converged (separation), give the result with a warning
-  at the top that the log HR is not estimable (coxph stops near -20 with a finite SE); such bootstrap resamples are left
-  out;
+- refuses an external study given as interval summaries and a t* beyond the current trial's follow-up; the run gate
+  checks these first. A log HR that is probably not estimable comes with a first warning (coxph stops near -20 with a
+  finite SE; such bootstrap resamples are left out): a group without events (trial controls or external controls, step
+  1 undefined; the treated), a coefficient coxph calls possibly infinite or not converged in either step, separation in
+  the trial that the nearly-zero-weight external rows keep finite (the trial-only Cox fit diverges), or a model-based
+  SE more than 5 times the robust SE;
 - the SE is coxph's robust SE when the weight is not a whole number, its usual model-based SE when w = 1 (c = 0);
 - `TAN_method.R`'s `library(dplyr)` and `library(survival)` would attach both packages in the engine process; the file
   is sourced into an environment where they do nothing and the functions it uses are supplied.

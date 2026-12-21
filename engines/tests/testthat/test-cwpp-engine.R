@@ -111,4 +111,9 @@ test_that("CWPP reports a log HR that is not estimable with a warning at the top
   expect_lt(r$estimates$log_hr$estimate, -10)
   expect_match(r$warnings[[1]], "probably not estimable on these data \\(the treated patients have no event")
   expect_null(r$estimates$rmst_difference)
+  # the trial controls without events stop fit_adaptive_ph() itself; the message says why
+  df2 <- read_participant_level(ds); df2$event[df2$source == "current" & df2$arm == "control"] <- 0L
+  tmp2 <- tempfile(fileext = ".csv"); utils::write.csv(df2, tmp2, row.names = FALSE)
+  ds5 <- ds; ds5$participant_level$path <- tmp2
+  expect_error(engine_cwpp(ds5, list(n_boot = 2), list(t_star = 12), list(seed = 1)), "the trial control patients have no event, so fit_adaptive_ph\\(\\) cannot fit")
 })
