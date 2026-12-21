@@ -162,6 +162,14 @@ test_that("TAN_TWO_STEP reports a log HR that is not estimable with a warning at
   r <- run_configuration(tan_cfg(list(n_boot = 3)), ds3)
   expect_equal(r$status, "ok")
   expect_match(r$warnings[[1]], "step 1 is undefined: the external patients have no event")
+  # with c = 0 the weight is 1 whatever step 1 gives: the pooled fit is judged on its own (Codex review of PR 77)
+  r <- run_configuration(tan_cfg(list(n_boot = 3, c = 0), rules = list(list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0))), ds3)
+  expect_equal(r$status, "ok")
+  expect_equal(r$borrowing$weight$value, 1)
+  expect_false(any(grepl("not estimable", unlist(r$warnings))))
+  expect_null(r$estimates$log_hr$estimable)
+  expect_length(r$frequentist_decisions, 1)
+  expect_false(is.null(r$estimates$rmst_difference))
   # with c = 100 the step-1 coefficient near -21 makes exp(-c |b|) exactly 0, and coxph cannot fit zero weights
   expect_error(engine_tan(ds3, list(c = 100, n_boot = 3), list(t_star = 12), list(seed = 1)),
                "external weight exp\\(-c \\|b\\|\\) is 0 to machine precision \\(c = 100.*use a smaller c")

@@ -151,6 +151,20 @@ test_that("survival SREC equals srec_surv_boot() on the same data and grid", {
   expect_match(res$borrowing$weight$note, "Every record, borrowed or not, enters the trial-membership model and the Cox models for events and for censoring")
 })
 
+test_that("survival SREC puts a warning first when an arm of the current trial has no events", {
+  skip_if_not(srec_surv_ready(), SREC_SURV_SKIP)
+  f <- srec_surv_fixture(); ds <- f$ds
+  res <- engine_srec(ds, list(n_boot = 3, n_grid = 4), list(t_star = 4), list(seed = 5, credible_level = 0.95))
+  expect_false(any(grepl("has 0 events|have 0 events", res$warnings)))
+  p <- file.path(attr(ds, "base_dir"), "p.csv"); df <- utils::read.csv(p)
+  for (a in c("treatment", "control")) {
+    d0 <- df; d0$event[d0$source == "current" & d0$arm == a] <- 0L; utils::write.csv(d0, p, row.names = FALSE)
+    res <- engine_srec(ds, list(n_boot = 3, n_grid = 4), list(t_star = 4), list(seed = 5, credible_level = 0.95))
+    expect_true(is.finite(res$estimates$rmst_difference$estimate))          # reported, not refused
+    expect_match(res$warnings[[1]], sprintf("^srEC: the current %s arm has 0 events", a))
+  }
+})
+
 test_that("survival SREC refuses one covariate, a design column as covariate and external interval summaries", {
   skip_if_not(srec_surv_ready(), SREC_SURV_SKIP)
   ex <- list(seed = 5, credible_level = 0.95)

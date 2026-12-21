@@ -210,6 +210,11 @@ def _cwpp_cut_issues(n: dict, cut_points) -> list[str]:
         cuts = [cens[m // 2] if m % 2 else (cens[m // 2 - 1] + cens[m // 2]) / 2]
     if any(not math.isfinite(c) or c <= 0 or c >= n["max_time"] for c in cuts):
         return [f"CWPP: cut points must lie strictly between 0 and the longest follow-up ({n['max_time']:.4g})"]
+    # fit_adaptive_ph() fits the trial's event model on the trial rows alone: an interval the trial does not reach has
+    # no rows there (one level only: glm cannot fit it)
+    if any(c >= n["max_current_time"] for c in cuts):
+        return [f"CWPP: cut points must lie before the end of the current trial's follow-up ({n['max_current_time']:.4g}): "
+                "the trial's event model is fitted on the trial's records alone"]
     bounds = [0.0] + cuts + [math.inf]
     empty = []
     for lo, hi in zip(bounds[:-1], bounds[1:]):
@@ -235,6 +240,7 @@ def _record_counts(ds: dict, dataset_dir=None) -> dict | None:
     cur, ext = src == "current", src == "historical"
     tm = df[cols["time"]].astype(float)
     return {"external_records": list(zip(tm[ext].tolist(), ev[ext].tolist())), "max_time": float(tm.max()),
+            "max_current_time": float(tm[cur].max()),
             "treated_events": int(ev[cur & (arm == "treatment")].sum()), "control_events": int(ev[cur & (arm == "control")].sum()),
             "external_events": int(ev[ext].sum()), "external_censored": int((ev[ext] == 0).sum())}
 

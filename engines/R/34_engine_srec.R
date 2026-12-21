@@ -233,6 +233,16 @@ engine_srec <- function(dataset, params, estimand, execution, rules = list()) {
     interval = list(type = "wald_confidence", level = level, lower = est - z * se, upper = est + z * se),
     basis = "estimating_equation", note = effect_note)), q)
   warns <- c(srec_warn, srec_warning_lines(point_w, boot_w))
+  # an arm of the current trial without events (edge sweep 2026-12-20): the RMST difference stays finite and close to
+  # PSKM's, but the Cox models inside srEC have no event in that arm, so this comes first (a warning, not a refusal)
+  if (is_survival(dataset)) {
+    cols <- dataset$participant_level$columns
+    cur <- recs$df[[cols$source]] == "current"; arm <- recs$df[[cols$arm]]
+    zero <- c(treatment = sum(recs$event[cur & arm == "treatment"]), control = sum(recs$event[cur & arm == "control"])) == 0
+    if (any(zero))
+      warns <- c(sprintf("srEC: the current %s %s 0 events: the Cox models inside srEC have no event there (a coefficient may diverge); the RMST difference stays finite, read it with care",
+                         paste(names(zero)[zero], collapse = " and "), if (sum(zero) > 1) "arms have" else "arm has"), warns)
+  }
   if (isTRUE(recs$n_beyond > 0))
     warns <- c(warns, sprintf("srEC: %d record(s) are followed beyond the last time break %g; srEC keeps their own follow-up in its event and censoring models (the estimate uses times up to t* only)", recs$n_beyond, recs$last_break))
   fdec <- list()

@@ -93,6 +93,10 @@ engine_cwpp <- function(dataset, params, estimand, execution, rules = list()) {
   cuts <- if (length(params$cut_points)) sort(unique(as.numeric(unlist(params$cut_points)))) else cwpp_default_cuts(d)
   if (!length(cuts) || any(!is.finite(cuts)) || any(cuts <= 0) || any(cuts >= max(d$time)))
     stop(sprintf("CWPP: cut points must lie strictly between 0 and the longest follow-up (%.4g)", max(d$time)), call. = FALSE)
+  # fit_adaptive_ph() fits the trial's event model on the trial rows alone: an interval the trial does not reach has
+  # no rows there (one level only: glm cannot fit it)
+  if (any(cuts >= max(d$time[d$E == 0])))
+    stop(sprintf("CWPP: cut points must lie before the end of the current trial's follow-up (%.4g): the trial's event model is fitted on the trial's records alone", max(d$time[d$E == 0])), call. = FALSE)
   hs <- survival_t_star(dataset, estimand)
   mf <- min(max(d$time[d$Z == 1]), max(d$time[d$Z == 0 & d$E == 0]))
   if (hs$value > mf)

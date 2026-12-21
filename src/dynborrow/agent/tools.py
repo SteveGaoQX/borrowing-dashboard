@@ -193,6 +193,11 @@ class PlanningToolbox:
                                     from ..survival import srec_survival_issues
                                     problems += [f"sensitivity on {s['base_config_id']}: {x}"
                                                  for x in srec_survival_issues(self.dataset, plan["estimand"], full, self.dataset_dir, earliest)]
+                                if base["method_id"] in ("TAN_TWO_STEP", "CWPP"):
+                                    from ..survival import external_control_issues
+                                    problems += [f"sensitivity on {s['base_config_id']} ({s['param']} = {v}): {x}"
+                                                 for x in external_control_issues(base["method_id"], self.dataset, plan["estimand"],
+                                                                                  self.dataset_dir, earliest, data=False, params=full)]
                         except ParamError as e:
                             problems.append(f"sensitivity on {s['base_config_id']}: {e}")
             if plan["configurations"] and self.dataset.get("historical") and "NO_BORROW" not in seen:

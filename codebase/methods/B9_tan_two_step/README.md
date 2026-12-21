@@ -69,7 +69,8 @@ one external group):
 - refuses an external study given as interval summaries and a t* beyond the current trial's follow-up; the run gate
   checks these first. A log HR that is probably not estimable comes with a first warning (coxph stops near -20 with a
   finite SE; such bootstrap resamples are left out): a group without events (trial controls or external controls, step
-  1 undefined; the treated), a coefficient coxph calls possibly infinite or not converged in either step, separation in
+  1 undefined; the treated), a coefficient coxph calls possibly infinite or not converged in either step (step 1 and
+  the control groups count only when c > 0: with c = 0 the weight is 1 whatever step 1 gives), separation in
   the trial that the nearly-zero-weight external rows keep finite (the trial-only Cox fit diverges while the external
   weight is below 1e-3; with a real weight the external event times can make the pooled fit estimable), or a
   model-based SE more than 5 times the robust SE. Such a log HR is marked `estimable: false` and no decision rule is

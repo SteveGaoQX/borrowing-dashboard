@@ -85,9 +85,11 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
   #     separated, so only the weighted fit itself is judged. Or the model-based SE is more than 5 times the robust one.
   # A log HR like that is reported with estimable = FALSE and no rule is judged on it.
   # A bootstrap resample with any of these (strict) fails and is left out of the RMST SE.
+  # With c = 0 the weight is 1 whatever step 1 gives, so a step 1 without events does not touch the pooled fit
+  # (Codex review of PR 77): only the treated, and the pooled fit itself, are judged.
   no_events <- function(dd) {
     ev <- c(`trial control` = sum(dd$event[dd$Z == 0 & dd$E == 0]), external = sum(dd$event[dd$E == 1]))
-    c(if (any(ev == 0)) sprintf("step 1 is undefined: the %s patients have no event", paste(names(ev)[ev == 0], collapse = " and ")),
+    c(if (c_adj > 0 && any(ev == 0)) sprintf("step 1 is undefined: the %s patients have no event", paste(names(ev)[ev == 0], collapse = " and ")),
       if (sum(dd$event[dd$Z == 1]) == 0) "the treated patients have no event")
   }
   grab <- function(expr) {
@@ -108,17 +110,21 @@ engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
       stop(sprintf("Tan two-step: the external weight exp(-c |b|) is 0 to machine precision (c = %g, step-1 log HR of external vs trial controls %.3g%s), and coxph cannot fit zero weights; use a smaller c",
                    c_adj, b, if (length(why)) paste0("; ", paste(why, collapse = "; ")) else ""), call. = FALSE)
     g <- grab(e$TAN_method(dd, c_adj_TAN = c_adj, rmst_tau = hs$value, power_eta = 0.975)); out <- g$v
-    bad <- diverges(g$w)
-    if (length(bad)) why <- c(why, sprintf("coxph: %s", trimws(bad[1])))
+    # TAN_method() passes up the warnings of both its Cox fits together: refit each here to tell them apart (the same
+    # data and weights). Step 1 counts only when c > 0 (with c = 0 the weight is 1 whatever it gives).
+    dw <- dd; dw$w <- ifelse(dw$E == 1, out$w_TAN, 1)
+    f2 <- grab(survival::coxph(survival::Surv(time, event) ~ Z, data = dw, weights = w))
+    bad2 <- diverges(f2$w)
+    bad1 <- if (c_adj > 0) diverges(grab(survival::coxph(survival::Surv(time, event) ~ E, data = dd[dd$Z == 0, ]))$w) else character()
+    if (length(bad1)) why <- c(why, sprintf("coxph, step 1: %s", trimws(bad1[1])))
+    if (length(bad2)) why <- c(why, sprintf("coxph: %s", trimws(bad2[1])))
     if (!length(why) && out$w_TAN < 1e-3) {
       tr <- grab(survival::coxph(survival::Surv(time, event) ~ Z, data = dd[dd$E == 0, ]))
       if (length(diverges(tr$w)))
         why <- c(why, sprintf("the trial-only Cox fit's coefficient may be infinite (separation in the trial) and the external weight %.2g is negligible", out$w_TAN))
     }
     if (!length(why) && out$w_TAN != round(out$w_TAN)) {
-      dw <- dd; dw$w <- ifelse(dw$E == 1, out$w_TAN, 1)
-      f2 <- suppressWarnings(survival::coxph(survival::Surv(time, event) ~ Z, data = dw, weights = w))
-      naive <- sqrt(f2$naive.var[1, 1])
+      naive <- sqrt(f2$v$naive.var[1, 1])
       if (is.finite(naive) && naive > 5 * out$estimate_se)
         why <- c(why, sprintf("the model-based SE %.3g is more than 5 times the robust SE %.3g", naive, out$estimate_se))
     }
