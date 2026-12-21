@@ -295,3 +295,23 @@ The first two are also checked at the gate (`survival_param_issues`); the third 
 ## A3a empirical-Bayes power prior extension
 
 The development-mode EB_PP survival engine uses Gamma-PWE hazards with study-specific Combined or common Pooled discounts estimated by current-control marginal likelihood. Inference conditions on fitted discounts. See `codebase/methods/A3a_eb_pp/runs/7` and `runs/8` for independent reference checks and operating characteristics. Log HR uses a separate proportional-hazards working model. EB_PP remains validation_pending.
+
+## A8c SAM prior: SAM 1.4, the paper's exponential model (ready)
+
+`engines/R/39_engine_sam_survival.R`. Yang et al. (2023), Supporting Information Web Appendix D: one constant hazard per
+arm over the whole follow-up, so the engine sums each arm's and each historical study's interval events and exposure up to
+the last time break. Control prior w Gamma(a + r_h, b + E_h) + (1 - w) Gamma(a, b), Gamma(a, b) = `nf_prior` (default
+Gamma(0.1, 0.1), the paper's example; the package's default Gamma(0.001, 0.001) is too flat: a weight lowered by a conflict
+comes back in the posterior), historical studies added up (the paper has one; no MAP prior on survival). LRT weight with
+delta on the hazard scale (events per unit of the dataset's time unit), required, no default; `prior_odds` as on the other
+endpoints. The weight is computed in closed form and compared with `SAMprior::SAM_weight` (gammaMix) on every run. Posterior:
+each component updated by (r_c, E_c), weights by the marginal likelihoods (the paper's printed weight formula has typos).
+Treatment: Gamma(treatment_prior + r_t, E_t) on its one hazard. RMST and survival at t* come from the constant hazards; the
+log HR is log(lambda_t / lambda_c) per draw, the model's own PH parameter, so P(RMST difference > 0) = P(log HR < 0).
+Comparison block: the ENE of the mixture prior of the one control hazard (ELIR of the log hazard, one event per unit; a
+single Gamma(a, b) gives a, as for the other rows), between the vague a and full pooling a + r_h; supplied by the engine.
+The exponential model and the other rows' piecewise hazards answer RMST at t* with different models: when the hazard is not
+constant over time the SAM row's control RMST differs from the no-borrowing row's even at weight 0. Compare-all leaves SAM
+out on survival until delta is set; Studio asks for it like PSKM's tau. Not done: PWE version (the paper gives no formula),
+MAP prior for several studies, Table S4.
+

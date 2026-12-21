@@ -105,6 +105,8 @@ REQUIRED_CHOICES = {
     ("RMAP", "continuous"): ("needs an analyst choice: the centre of the prior on the MAP intercept (beta_prior.mean) has no default. "
                              "Choose historical_mean (the pooled mean of all historical patients), a number in outcome units, "
                              "or tell the agent how you want it chosen"),
+    ("SAM", "survival"): ("needs an analyst choice: delta, the smallest difference of the control hazard (events per unit of "
+                          "time) that you would call clinically important, has no default. Set it from the protocol"),
     ("PSKM", "survival"): ("needs an analyst choice: the time point tau of the comparison (survival at tau, RMST up to tau) "
                            "has no default. Set it from the estimand, within the current trial's follow-up"),
 }
@@ -340,7 +342,8 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             bp = params.get("beta_prior") if isinstance(params, dict) else "malformed"
             needs_centre = mid == "RMAP" and endpoint == "continuous" and (bp is None or (isinstance(bp, dict) and bp.get("mean") is None))
             needs_tau = mid == "PSKM" and params.get("tau") is None
-            reason = REQUIRED_CHOICES[(mid, endpoint)] if (needs_centre or needs_tau) else f"needs an analyst choice: {e}"
+            needs_delta = mid == "SAM" and endpoint == "survival" and params.get("delta") is None
+            reason = REQUIRED_CHOICES[(mid, endpoint)] if (needs_centre or needs_tau or needs_delta) else f"needs an analyst choice: {e}"
             # the platform's example values the analyst has not replaced, so that whoever adds the method uses them
             ex = {k: v for k, v in example_values(mid, dataset).items() if k not in overrides.get(mid, {})}
             if ex:

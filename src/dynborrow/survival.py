@@ -292,6 +292,8 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
             if tau > mf:
                 out.append(f"PSKM: tau = {tau:g} is beyond the follow-up of the current trial (the shorter of the two arms' "
                            f"longest follow-up is {mf:.4g}); choose a time point within it")
+    if method_id == "SAM" and H < 1:
+        out.append("SAM needs at least one historical study")
     if method_id == "EB_PP" and H < 1:
         out.append("EB_PP needs at least one historical study")
     if method_id == "PP_FIXED" and isinstance(a0, list) and H and len(a0) not in (1, H):

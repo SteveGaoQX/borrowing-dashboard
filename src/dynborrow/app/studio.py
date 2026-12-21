@@ -195,12 +195,14 @@ def delta_details(mid: str, endpoint: str, hint: str):
     (studio_support.sam_weight_reading works the numbers out for the dataset). The hint can hold an uploaded endpoint
     name, so it is escaped."""
     binary = endpoint == "binary"
+    surv = endpoint == "survival"
     who = "PS-SAM" if mid == "PS_SAM" else "SAM"
-    what = "rate" if binary else "mean"
+    what = "rate" if binary else "hazard" if surv else "mean"
     th = ("the external " + what if mid != "PS_SAM" else
           "the mean of the informative prior, (1 + Σw·y) / (2 + n*) from the re-weighted external controls" if binary else
           "the mean of the informative prior, the re-weighted external mean")
     lik = ("θ<sup>x</sup>(1 − θ)<sup>n − x</sup> for x of the n concurrent controls" if binary
+           else "θ<sup>r</sup> e<sup>−θE</sup> for r events in follow-up time E of the concurrent controls (one constant hazard)" if surv
            else "the normal likelihood of the concurrent control mean")
     html = (
         f"<p style='margin:6px 0'>{html_escape(hint)}</p>"
@@ -210,10 +212,10 @@ def delta_details(mid: str, endpoint: str, hint: str):
         f"<p style='margin:6px 0'>L(θ) = {lik}; θ<sub>h</sub> = {th}"
         + ("; θ<sub>h</sub> ± δ kept within 0.01–0.99" if binary else "") + ".</p>"
         "<ul style='margin:4px 0 0;padding-left:18px'>"
-        + (f"<li>w &gt; ½ while the concurrent {what} is within {'about ' if binary else ''}δ/2 of θ<sub>h</sub>"
+        + ("" if surv else f"<li>w &gt; ½ while the concurrent {what} is within {'about ' if binary else ''}δ/2 of θ<sub>h</sub>"
            + (" (not near 0% or 100%)" if binary else "") + ", whatever the sample size.</li>")
         + "<li>A larger δ does not always mean more borrowing: try two or three values.</li></ul>"
-        "<p style='margin:6px 0 0;color:var(--muted)'>Yang et al. (2023), Biometrics 79:2857–2868"
+        "<p style='margin:6px 0 0;color:var(--muted)'>Yang et al. (2023), Biometrics 79:2857–2868" + (", Web Appendix D" if surv else "")
         + ("; Zhao et al. (2025), J Biopharm Stat 35:1067–1082" if mid == "PS_SAM" else "") + ".</p>")
     return ui.tags.details(ui.tags.summary(f"How {who} uses δ", style="cursor:pointer;color:var(--accent-dk)"),
                            ui.HTML(html), style="margin-top:6px;font-size:.78rem;line-height:1.4;color:var(--ink2)")
