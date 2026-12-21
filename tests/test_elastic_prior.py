@@ -129,5 +129,8 @@ def test_survival_end_to_end_and_compare_all(tmp_path):
         assert g in (0, 1) and (d["statistic"] <= d["threshold"]) == (g == 1)
         assert "log_hr" in r["estimates"] and "rmst_difference" in r["estimates"]
         assert "own proportional-hazards model" in r["survival"]["log_hr"]["definition"]
+    # its treatment curve is its own (PH model), one per configuration
+    from dynborrow.app import views
+    assert views.ph_treatment(res["el"]) and views.ph_treatment(res["el_lo"])
     # a lower q0 has a lower threshold for the same data
     assert res["el_lo"]["borrowing"]["conflict_diagnostics"]["threshold"] < res["el"]["borrowing"]["conflict_diagnostics"]["threshold"]

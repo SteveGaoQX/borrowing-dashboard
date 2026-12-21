@@ -53,6 +53,10 @@ test_that("the log-rank Z is survival::survdiff's, with its sign, ties and censo
     expect_equal(elastic_T_survival(t1, e1, t0, e0), 61^(-1 / 4) * abs(z))
   }
   expect_equal(elastic_logrank_z(c(1, 2), c(0, 0), c(3, 4), c(0, 0)), 0)
+  # large tied trials: the variance's products exceed R's integers
+  t1 <- rep(1:5, each = 200); t0 <- rep(1:5, each = 300); e1 <- rep(c(1, 0), 500); e0 <- rep(c(1, 1, 0), 500)
+  sd <- survival::survdiff(survival::Surv(c(t1, t0), c(e1, e0)) ~ rep(1:0, c(1000, 1500)))
+  expect_equal(elastic_logrank_z(t1, e1, t0, e0)^2, sd$chisq, tolerance = 1e-10)
 })
 
 test_that("the censoring distribution is the Kaplan-Meier of the censoring times, the rest at the longest follow-up", {
@@ -111,6 +115,10 @@ test_that("the posterior is exact: the hazard ratio by numerical integration, th
   expect_equal(mean(L1), e_theta1, tolerance = 4 * sd(L1) / sqrt(es_exec$n_draws) / e_theta1)
   expect_equal(res$survival$log_hr$label, "marginal")
   expect_true(all(c("rmst_difference", "survival_control", "log_hr") %in% names(res$estimates)))
+  # log_hr only when the plan asks for it; the RMST draws do not change
+  no_hr <- engine_elastic_survival(ds, list(q0 = 0.95), surv_estimand(log_hr = FALSE), es_exec)
+  expect_false("log_hr" %in% names(no_hr$estimates)); expect_false(no_hr$survival$log_hr$computed)
+  expect_identical(no_hr$estimates$rmst_difference, res$estimates$rmst_difference)
 })
 
 test_that("g follows T against the threshold: agreeing data borrow, a 3-fold historical hazard does not; a larger q0 has a larger threshold", {
@@ -135,6 +143,10 @@ test_that("ELASTIC_PRIOR survival refuses interval summaries, several studies, a
   expect_error(engine_elastic_survival(es_records_dataset(), list(), surv_estimand(), es_exec), "requires q0")
   bad <- es_records_dataset(); bad$historical[[1]]$interval_events[[1]] <- bad$historical[[1]]$interval_events[[1]] + 1
   expect_error(engine_elastic_survival(bad, list(q0 = .9), surv_estimand(), es_exec), "records give events")
+  bad <- es_records_dataset(); bad$current$control$interval_exposure[[2]] <- bad$current$control$interval_exposure[[2]] * 1.01
+  expect_error(engine_elastic_survival(bad, list(q0 = .9), surv_estimand(), es_exec), "records give exposure")
+  bad <- es_records_dataset(); bad$historical[[1]]$n <- bad$historical[[1]]$n + 1
+  expect_error(engine_elastic_survival(bad, list(q0 = .9), surv_estimand(), es_exec), "records but the dataset says n")
 })
 
 test_that("ELASTIC_PRIOR runs on survival through the dispatcher, with the comparison block", {

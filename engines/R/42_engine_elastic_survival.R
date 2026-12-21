@@ -33,10 +33,10 @@ elastic_logrank_z <- function(t1, e1, t0, e0) {
   u <- sort(unique(tt[ee == 1]))
   if (!length(u)) return(0)
   so <- sort(tt); s1 <- sort(t1)
-  Y <- length(tt) - findInterval(u, so, left.open = TRUE)     # at risk: time >= u
-  Y1 <- length(t1) - findInterval(u, s1, left.open = TRUE)
-  k <- match(tt[ee == 1], u)
-  d <- tabulate(k, length(u)); d1 <- tabulate(match(tt[ee == 1 & g1], u), length(u))
+  # all counts as doubles: their products overflow R's integers in large trials
+  Y <- as.numeric(length(tt) - findInterval(u, so, left.open = TRUE))     # at risk: time >= u
+  Y1 <- as.numeric(length(t1) - findInterval(u, s1, left.open = TRUE))
+  d <- as.numeric(tabulate(match(tt[ee == 1], u), length(u))); d1 <- as.numeric(tabulate(match(tt[ee == 1 & g1], u), length(u)))
   oe <- sum(d1 - Y1 * d / Y)
   v <- sum(ifelse(Y > 1, Y1 * (Y - Y1) * d * (Y - d) / (Y^2 * (Y - 1)), 0))
   if (!(v > 0)) return(0)
@@ -103,14 +103,22 @@ elastic_surv_records <- function(dataset) {
   b <- surv_breaks(dataset); last <- tail(b, 1)
   cut <- function(m) list(time = pmin(tm[m], last), event = as.integer(ev[m] == 1 & tm[m] <= last))
   out <- list(h = cut(hmask), cc = cut(src == "current" & arm == "control"))
-  agree <- function(rec, want, label) {
-    got <- tabulate(findInterval(rec$time[rec$event == 1], b, left.open = TRUE, rightmost.closed = TRUE), length(b) - 1L)
-    if (!length(rec$time) || !identical(as.numeric(got), as.numeric(unlist(want))))
+  # events per interval exactly, exposure per interval to 1e-6 relative and n where given, as survival.records_issues
+  agree <- function(rec, s, label) {
+    K <- length(b) - 1L
+    got <- tabulate(findInterval(rec$time[rec$event == 1], b, left.open = TRUE, rightmost.closed = TRUE), K)
+    if (!length(rec$time) || !identical(as.numeric(got), as.numeric(unlist(s$interval_events))))
       stop(sprintf("participant_level: the %s records give events %s per interval but the dataset says %s", label,
-                   paste(got, collapse = ","), paste(unlist(want), collapse = ",")), call. = FALSE)
+                   paste(got, collapse = ","), paste(unlist(s$interval_events), collapse = ",")), call. = FALSE)
+    ex <- vapply(seq_len(K), function(k) sum(pmax(0, pmin(rec$time, b[k + 1]) - b[k])), 0); want <- as.numeric(unlist(s$interval_exposure))
+    if (length(want) != K || any(abs(ex - want) > 1e-6 * pmax(abs(ex), abs(want))))
+      stop(sprintf("participant_level: the %s records give exposure %s per interval but the dataset says %s", label,
+                   paste(signif(ex, 7), collapse = ","), paste(want, collapse = ",")), call. = FALSE)
+    if (!is.null(s$n) && length(rec$time) != as.numeric(s$n))
+      stop(sprintf("participant_level: the %s has %d records but the dataset says n = %s", label, length(rec$time), format(s$n)), call. = FALSE)
   }
-  agree(out$h, hist$interval_events, sprintf("historical study %s", hist$study_id))
-  agree(out$cc, dataset$current$control$interval_events, "current control")
+  agree(out$h, hist, sprintf("historical study %s", hist$study_id))
+  agree(out$cc, dataset$current$control, "current control")
   out
 }
 
@@ -144,9 +152,11 @@ engine_elastic_survival <- function(dataset, params, estimand, execution, rules 
   Lc <- matrix(stats::rgamma(nd * K, shape = rep(pr$shape + cc$r + tt$r, each = nd),
                              rate = rep(pr$rate + cc$E, each = nd) + outer(hr, tt$E)), nd, K)
   Lt <- Lc * hr
+  # beta's draws always make the treatment hazards; its summary only when the plan asks for log_hr
+  want_hr <- wants_log_hr(estimand, rules)
   out <- assemble_survival(Lc, dataset, estimand, execution, rules, treatment_hazards = Lt,
-                           log_hr = c(q, list(basis = "quadrature")))
-  out$survival$log_hr <- list(computed = TRUE, label = "marginal",
+                           log_hr = if (want_hr) c(q, list(basis = "quadrature")))
+  if (want_hr) out$survival$log_hr <- list(computed = TRUE, label = "marginal",
                               definition = "log hazard ratio beta (no covariates) of the method's own proportional-hazards model (Appendix E): treatment hazard = control hazard x exp(beta) in every interval; RMST and survival at t* come from the same draws",
                               prior = list(dist = "gamma", on = "hazard ratio exp(beta)", shape = hrp$shape, rate = hrp$rate))
   note <- sprintf("step elastic function: T = %.4g %s t_q0 = %.4g (q0 = %g) -> g = %d (%s)", stat, if (g == 1) "<=" else ">", thr, q0, g,

@@ -619,6 +619,8 @@ def ph_treatment(r: dict) -> bool:
     if r["method_id"] == "SURV_EXNEX":
         model = ((r.get("borrowing") or {}).get("conflict_diagnostics") or {}).get("model") or ""
         return model.startswith("proportional hazards")
+    if r["method_id"] == "ELASTIC_PRIOR":                    # survival: its own PH model (42_engine_elastic_survival.R)
+        return bool(r.get("survival"))
     if r["method_id"] in PH_TREATMENT_ENGINES:
         return ((r.get("engine") or {}).get("name") or "") in PH_TREATMENT_ENGINES[r["method_id"]]
     return r["method_id"] in PH_TREATMENT_METHODS

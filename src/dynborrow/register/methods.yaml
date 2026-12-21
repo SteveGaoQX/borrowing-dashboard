@@ -1348,7 +1348,7 @@ methods:
       Not offered: the logistic elastic function and its calibration, several studies (the paper's elastic MAP), covariates
       in T.
     weight_definition: elastic_g (0 or 1; data-dependent, from T against t_q0)
-    ess_definition: as PP_FIXED's analytic engine with a0 = g (beta_a_plus_b; continuous normal_precision_sigma_ref); the paper's g x n_h is in conflict_diagnostics.prior_ess_paper
+    ess_definition: as PP_FIXED's analytic engine with a0 = g (beta_a_plus_b; continuous normal_precision_sigma_ref); binary and continuous also give the paper's g x n_h in conflict_diagnostics.prior_ess_paper; survival gives the effective number of events, the sum of the control prior's Gamma shapes (gamma_shape_events), with the historical patients and events in conflict_diagnostics
     param_guide:
       q0: "The target share of trials with agreeing controls that borrow: the threshold of T is its q0 quantile when the current control matches the historical one (binary T is discrete, so the actual share can be higher). Larger q0 borrows under larger differences. Required: the paper chooses it at the design stage (its examples use 0.91 for binary and 0.987 for continuous)."
       engine: "analytic only: the threshold by exact enumeration (binary) or by numerical integration and root finding (continuous), then the conjugate posterior of the fixed power prior with a0 = g; survival: the threshold from 20,000 simulated agreeing trials, then the exact posterior of the proportional-hazards model (one-dimensional quadrature for the hazard ratio)."
