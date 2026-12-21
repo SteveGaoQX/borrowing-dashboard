@@ -44,10 +44,9 @@ def test_sam_register_parameters_are_read_and_known_gaps_are_listed():
     reads = _engine_reads(("15_engine_sam.R", "engine_sam_samprior"), ("14_engine_rmap.R", "fit_map_mixture"), ("14_engine_rmap.R", "fit_map_mixture_uncached"))
     schema = _schema_params("SAM")
     assert schema <= reads, schema - reads
-    # Engine settings the SAM entry does not expose (found 2026-10-25, not yet decided): theta_h and method_w of
-    # SAMprior::SAM_weight, and n_components and mcmc of the MAP branch (prior_odds is exposed since SAM 1.3, 2026-10-31).
-    # Listed so that a new gap or a fix shows up here.
-    assert reads - schema == {"theta_h", "method_w", "n_components", "mcmc"}
+    # SAM 2.0 (2026-12-21): the engine no longer reads theta_h or method_w (theta_h is the informative mean, the weight
+    # method follows prior_odds), and the MAP branch's n_components and mcmc are in the schema
+    assert reads == schema
 
 
 def test_sam_binary_prior_odds_is_exposed_and_read():
@@ -57,7 +56,21 @@ def test_sam_binary_prior_odds_is_exposed_and_read():
     reg = MethodRegister()
     assert reg.validate_params("SAM", {"delta": 0.1, "prior_odds": 0.1})["prior_odds"] == 0.1
     assert "prior_odds" not in reg.validate_params("SAM", {"delta": 0.1})   # no default: earlier plans unchanged
-    assert reg.get("SAM").version == "1.4"
+    assert reg.get("SAM").version == "2.0"
+    # SAM 2.0 changed the binary / continuous default informative prior (MAP with two or more studies): an approval
+    # under 1.x, or one without a version that leaves informative_prior to the default, is refused; pinning it settles it
+    from dynborrow.engine.runner import approval_issues
+    cfg = {"config_id": "s", "method_id": "SAM", "params": {"delta": 0.1}}
+    assert "approved under SAM 1.4" in approval_issues({**cfg, "method_version": "1.4"}, reg, "binary")
+    assert "SAM 2.0 on binary" in approval_issues(cfg, reg, "binary") and "SAM 2.0 on continuous" in approval_issues(cfg, reg, "continuous")
+    assert approval_issues({**cfg, "params": {"delta": 0.1, "informative_prior": "pooled_beta"}}, reg, "binary") is None
+    assert approval_issues(cfg, reg, "survival") is None
+    asked = {**cfg, "params": {"delta": 0.1, "informative_prior": "map"}}       # the MAP route itself changed too
+    assert "runs informative_prior map" in approval_issues(asked, reg, "binary")
+    assert approval_issues({**asked, "method_version": "2.0"}, reg, "binary") is None
+    for bad in ({"chains": 0}, {"iter": 50}, {"adapt_delta": 0.9}):
+        with pytest.raises(ParamError):
+            reg.validate_params("SAM", {"delta": 0.1, "mcmc": bad}, "binary")
     for bad in (0, -1, "1"):
         with pytest.raises(ParamError):
             reg.validate_params("SAM", {"delta": 0.1, "prior_odds": bad})
@@ -133,7 +146,7 @@ def test_continuous_register_parameters_equal_engine_reads():
                          ("22_engines_continuous.R", "fit_map_mixture_normal_uncached"))
     schema = _schema_params("SAM", "continuous")
     assert schema <= reads, schema - reads
-    assert reads - schema == {"n_components", "mcmc"}   # the same MAP-branch settings the binary SAM entry leaves out
+    assert reads == schema                              # SAM 2.0: the MAP branch's n_components and mcmc are settings too
 
 
 def test_continuous_stage3_register_parameters_equal_engine_reads():

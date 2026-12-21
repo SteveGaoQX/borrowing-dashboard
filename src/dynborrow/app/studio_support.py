@@ -791,15 +791,26 @@ def value_meaning(method_id: str, param: str, value: Any, dataset: dict, params:
     return None
 
 
-def sam_default_weight(params: dict | None) -> str | None:
-    """None when SAM's weight is the default likelihood-ratio weight on the pooled external data, else what changes it
-    (the borrowing window on the page is worked out for the default only)."""
+def sam_uses_map(params: dict | None, dataset: dict | None) -> bool:
+    """Whether SAM's informative component is a MAP prior: SAM 2.0 fits one by default with two or more historical studies
+    (binary, continuous) and uses a single study directly, even when map is asked for (engines/R/15, 22)."""
+    ip = (params or {}).get("informative_prior")
+    if dataset is None:
+        return ip == "map"
+    if dataset["endpoint"]["type"] not in ("binary", "continuous"):
+        return False
+    return len(dataset.get("historical") or []) >= 2 and ip in (None, "map")
+
+
+def sam_default_weight(params: dict | None, dataset: dict | None = None) -> str | None:
+    """None when SAM's weight is the likelihood-ratio weight on the external data used directly (pooled, or the one
+    study), else what changes it (the borrowing window on the page is worked out for that case only)."""
     params = params or {}
     q = params.get("prior_odds")
     why = []
     if isinstance(q, (int, float)) and not isinstance(q, bool) and q != 1:
         why.append("prior odds")
-    if params.get("informative_prior") == "map":
+    if sam_uses_map(params, dataset):
         why.append("MAP prior")
     return " and ".join(why) or None
 
@@ -816,8 +827,12 @@ def delta_reading(method_id: str, value: float, dataset: dict, params: dict | No
         return None
     head = f"{value * 100:.0f} points" if binary else None
     body = None
-    changed = sam_default_weight(params) if method_id == "SAM" else None
-    if changed:
+    changed = sam_default_weight(params, dataset) if method_id == "SAM" else None
+    if changed == "MAP prior":
+        # SAM 2.0: several historical studies take the MAP prior, whose mean is known only after the fit
+        body = (f"borrows mostly if the concurrent control {'rate' if binary else 'mean'} is within about δ/2 of the MAP "
+                "prior's mean, computed when the analysis runs.")
+    elif changed:
         body = f"where it borrows depends on your {changed}; the results show the weight it used."
     elif method_id == "SAM":
         r = sam_weight_reading(dataset, value)
@@ -1412,6 +1427,9 @@ def setting_lines(method_id: str, rows: list[dict], dataset: dict, plan: dict | 
         elif k == "delta":
             line = "δ = " + ("0.2 × the concurrent-control SD" if "current-control sd" in v else v)
         elif k == "informative_prior":
+            # SAM 2.0's default by study count, as the parameter guide words it: map with two or more studies, the study itself with one
+            if v.startswith("map") or v.startswith("the historical study itself"):
+                v = "map" if len(hist) >= 2 else ("pooled_beta" if ep == "binary" else "pooled_normal")
             if v == "pooled_beta" and hist and all(h.get("x") is not None and h.get("n") for h in hist):
                 a, b = _vague_beta(plan)
                 X, N = sum(h["x"] for h in hist), sum(h["n"] for h in hist)

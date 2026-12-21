@@ -440,6 +440,16 @@ def test_delta_explainer_escapes_the_endpoint_name():
     assert "<img" not in html and "&lt;img" in html
 
 
+def test_sam_delta_line_with_several_studies_waits_for_the_map_mean():
+    """SAM 2.0: two or more historical studies take the MAP prior, whose mean is known only after the fit, so the delta
+    line gives the band around it in words, not counts from the pooled data."""
+    ds, _ = _ds("synthetic_concordant_v1")             # 3 historical studies
+    line = S.delta_reading("SAM", 0.1, ds)
+    assert "MAP prior's mean" in line and "concurrent controls have the outcome" not in line
+    one, _ = _ds("synthetic_pscl_imbalanced_v1")       # one study: the counts from that study, as before
+    assert "concurrent controls have the outcome" in S.delta_reading("SAM", 0.1, one)
+
+
 def test_delta_reading_survives_extreme_values_and_missing_counts():
     """Valid but extreme values must not break the page: large arms, delta near 1 or near 0, clipped alternatives, and
     historical summaries without a patient count."""
@@ -1130,9 +1140,13 @@ def test_rhat_uses_the_engines_own_flag_and_warnings_are_read_evenly():
         return next(c for c in out["checks"] if c["key"] == "convergence"), out
     cv, out = one(_mcmc_result("a", rhat=1.03))
     assert cv["status"] == "Pass" and "the engine flags above 1.05" in cv["items"][0] and not out["failed"]
-    sam = dict(_mcmc_result("s", rhat=1.03), method_id="SAM")
+    sam = dict(_mcmc_result("s", rhat=1.03), method_id="SAM", method_version="1.4")
     cv, out = one(sam, "SAM")
     assert cv["status"] == "Fail" and "limit 1.01; the engine sets none" in cv["line"] and out["failed"] == {"s": ["convergence"]}
+    cv, out = one(dict(sam, method_version="2.0"), "SAM")          # SAM 2.0 flags R-hat above 1.05 itself
+    assert cv["status"] == "Pass" and not out["failed"]
+    cv, out = one(dict(sam, method_version="unversioned"), "SAM")  # an unversioned result keeps the stricter limit
+    assert cv["status"] == "Fail"
     for w in ("Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.",
               "EXNEX fit: min effective sample size of theta = 210 (< 400)", "The largest R-hat is 1.07, indicating chains have not mixed."):
         cv, out = one(_mcmc_result("a", rhat=1.0, warnings=[w]))
@@ -1553,7 +1567,7 @@ def test_ranges_and_choices():
     n = S.setting_fields("RMAP", "n_components", R, "binary", None)["fields"][0]
     assert n["kind"] == "integer" and S.field_problem(n, 2.5) == "Enter a whole number."
     c = S.setting_fields("SAM", "informative_prior", R, "binary", None)["fields"][0]
-    assert c["kind"] == "choice" and c["options"] == ["map", "pooled_beta"] and c["value"] == "pooled_beta"
+    assert c["kind"] == "choice" and c["options"] == ["map", "pooled_beta"] and c["value"] is None   # SAM 2.0: by study count
     y = S.setting_fields("DISCOUNT_PRIOR", "fix_alpha", R, "binary", None)["fields"][0]
     assert y["kind"] == "yesno" and S.field_problem(y, True) is None
     assert not S.setting_fields("NPP", "engine", R, "binary", None)["editable"]
@@ -1599,9 +1613,14 @@ def test_readouts_follow_the_changed_settings():
     d = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_pscl_balanced_v1.json").read_text())
     plain = S.value_meaning("SAM", "delta", 0.15, d)
     assert "borrows mostly if" in plain
-    for params in ({"prior_odds": 0.01}, {"informative_prior": "map"}):
-        t = S.value_meaning("SAM", "delta", 0.15, d, params)
-        assert "borrows mostly" not in t and "depends on your" in t
+    t = S.value_meaning("SAM", "delta", 0.15, d, {"prior_odds": 0.01})
+    assert "borrows mostly" not in t and "depends on your" in t
+    # SAM 2.0: map with one historical study uses the study itself, so the window is the same; with several studies the
+    # MAP prior's mean is known only after the fit
+    assert S.value_meaning("SAM", "delta", 0.15, d, {"informative_prior": "map"}) == plain
+    three = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_concordant_v1.json").read_text())
+    assert "MAP prior's mean" in S.value_meaning("SAM", "delta", 0.1, three)
+    assert "MAP prior's mean" not in S.value_meaning("SAM", "delta", 0.1, three, {"informative_prior": "pooled_beta"})
     assert S.value_meaning("SAM", "delta", 0.15, d, {"prior_odds": 1}) == plain
     g = S.plan_guide("TEST_THEN_POOL", d, None, {"alpha_test": 0.1})
     assert g["set"] == "test at 10%"

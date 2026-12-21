@@ -183,7 +183,7 @@ test_that("continuous SAM: weight equals SAMprior and the closed-form LRT, prior
   expect_equal(r$estimates$mean_control$mean, unname(summary(post)["mean"]), tolerance = 1e-10)
   expect_equal(r$estimates$mean_control$sd, unname(summary(post)["sd"]), tolerance = 1e-10)
   # an explicit non-informative component replaces SAMprior's default
-  rn <- run_configuration(cont_env("SAM", list(delta = delta, nf_prior = list(mean = -40, sd = 200)), crohn_rules, crohn_estimand()), ds)
+  rn <- run_configuration(cont_env("SAM", list(delta = delta, informative_prior = "pooled_normal", nf_prior = list(mean = -40, sd = 200)), crohn_rules, crohn_estimand()), ds)
   M <- mix_matrix(rn$borrowing$control_prior_mixture)
   expect_equal(M[2:3, 2], c(-40, 200))
   # the MAP informative prior runs too
@@ -191,7 +191,17 @@ test_that("continuous SAM: weight equals SAMprior and the closed-form LRT, prior
                                                  mcmc = list(chains = 2, iter = 3000, warmup = 1000)), crohn_rules, crohn_estimand(), seed = 5), ds)
   expect_equal(rm$status, "ok")
   expect_true(rm$borrowing$conflict_diagnostics$n_components >= 1)
+  # SAM 2.0: with 6 historical studies the MAP prior is the default, tau ~ HalfNormal(sigma_h / 2) (the SAMprior vignette's)
+  rd <- run_configuration(cont_env("SAM", list(delta = delta, mcmc = list(chains = 2, iter = 3000, warmup = 1000)), crohn_rules, crohn_estimand(), seed = 5), ds)
+  expect_equal(rd$status, "ok")
+  expect_match(rd$borrowing$conflict_diagnostics$informative_prior, sprintf("^MAP prior from 6 historical studies .*HalfNormal\\(%.4g\\)", CROHN_SIGMA / 2))
   expect_equal(run_configuration(cont_env("SAM", list(delta = delta, informative_prior = "pooled_beta")), ds)$status, "failed")
+  # a saved SAM 1.x analysis that the 2.0 defaults would change is refused; one that pinned the pooled prior still runs
+  old <- cont_env("SAM", list(delta = delta), crohn_rules, crohn_estimand()); old$method_version <- "1.4"
+  r_old <- run_configuration(old, ds)
+  expect_equal(r_old$status, "failed"); expect_match(r_old$error, "made before SAM 2.0.*commit d1e8297")
+  old$config$params$informative_prior <- "pooled_normal"
+  expect_equal(run_configuration(old, ds)$status, "ok")
 })
 
 test_that("continuous SAM prior odds: SAMprior's PPR weight, odds 1 = LRT, the delta -> 0 limit is odds / (1 + odds)", {
@@ -201,7 +211,7 @@ test_that("continuous SAM prior odds: SAMprior's PPR weight, odds 1 = LRT, the d
   hn <- hist_normal(ds); cc <- arm_normal(ds$current$control)
   prec <- sum(1 / hn$se^2); m_pool <- sum(hn$mean / hn$se^2) / prec
   if_prior <- RBesT::mixnorm(c(1, m_pool, sqrt(1 / prec)), sigma = CROHN_SIGMA)
-  run <- function(p) run_configuration(cont_env("SAM", p, crohn_rules, crohn_estimand()), ds)
+  run <- function(p) run_configuration(cont_env("SAM", c(p, list(informative_prior = "pooled_normal")), crohn_rules, crohn_estimand()), ds)   # the pooled prior: if_prior below
   base <- run(list(delta = delta)); one <- run(list(delta = delta, prior_odds = 1)); q <- run(list(delta = delta, prior_odds = 0.25))
   expect_equal(q$status, "ok")
   # odds 1 is the default: the same weight, method, prior and posterior (Steve, 2026-10-28: earlier outputs unchanged)

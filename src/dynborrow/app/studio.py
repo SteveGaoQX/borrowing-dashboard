@@ -219,7 +219,7 @@ def _est(s: dict | None, cont: bool, signed=False) -> tuple[str, str]:
     return pt, ci
 
 
-def delta_details(mid: str, endpoint: str, hint: str, params: dict | None = None):
+def delta_details(mid: str, endpoint: str, hint: str, params: dict | None = None, dataset: dict | None = None):
     """'How SAM uses δ', short: what δ is, the weight's formula as SAMprior computes it, and two things that follow
     (studio_support.sam_weight_reading works the numbers out for the dataset). The hint can hold an uploaded endpoint
     name, so it is escaped."""
@@ -235,7 +235,7 @@ def delta_details(mid: str, endpoint: str, hint: str, params: dict | None = None
            else "the normal likelihood of the concurrent control mean")
     q = (params or {}).get("prior_odds")
     q = q if isinstance(q, (int, float)) and not isinstance(q, bool) and q != 1 else None
-    if mid == "SAM" and (params or {}).get("informative_prior") == "map":
+    if mid == "SAM" and S.sam_uses_map(params, dataset):
         th = "the mean of the MAP prior"
     weight = (f"w = qR / (1 + qR) with your prior odds q = {q:g},&nbsp;&nbsp; " if q else "w = R / (1 + R),&nbsp;&nbsp; ")
     band = (f"<li>With q = {q:g}, w &gt; ½ only where R &gt; 1/q: a {'narrower' if q < 1 else 'wider'} band than with q = 1.</li>" if q else
@@ -2011,7 +2011,7 @@ def server(input, output, session):
                            class_="mval-row"),
                     ui.div(live, class_="live", style="margin-top:4px;line-height:1.35") if live else None,
                     ui.div(errs[mid], class_="err") if mid in errs else None,
-                    delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, param, d), next_params(mid)) if param == "delta" else None,
+                    delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, param, d), next_params(mid), d) if param == "delta" else None,
                     class_="mval")
             link = None
             if on and not locked:
@@ -2928,7 +2928,7 @@ def server(input, output, session):
         if tech:
             body.append(ui.div("Sampling and accuracy settings (" + ", ".join(tech) + ") change precision and run time, not the model.", class_="note"))
         if mid in ("SAM", "PS_SAM"):
-            body.append(delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, "delta", d), next_params(mid)))
+            body.append(delta_details(mid, d["endpoint"]["type"], S.value_hint(mid, "delta", d), next_params(mid), d))
         if mine or (drafts().get(mid) or {}) or (extra_errors().get(mid) or {}):
             body.append(ui.div(ui.tags.button("Back to the defaults", class_="btn2", onclick=js("reset_all_settings", {"mid": mid, "t": time.time()})),
                                style="margin-top:10px"))

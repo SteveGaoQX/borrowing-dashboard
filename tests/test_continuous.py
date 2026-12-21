@@ -65,7 +65,7 @@ def test_participant_level_records_must_agree_with_continuous_aggregates(tmp_pat
 
 def test_register_parameters_and_compatibility_by_endpoint():
     reg = MethodRegister()
-    assert reg.validate_params("SAM", {"delta": 20}, "continuous") == {"delta": 20, "informative_prior": "pooled_normal"}
+    assert reg.validate_params("SAM", {"delta": 20}, "continuous") == {"delta": 20}      # informative prior: by study count (SAM 2.0)
     with pytest.raises(ParamError):
         reg.validate_params("SAM", {"delta": 20})                       # binary: delta is a rate difference <= 1
     with pytest.raises(ParamError):

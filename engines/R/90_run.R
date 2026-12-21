@@ -85,6 +85,15 @@ run_configuration <- function(envelope, dataset) {
       # RMAP 1.7: one historical study is used directly, not through gMAP; a saved one-study analysis would silently change
       if (identical(cfg$method_id, "RMAP") && length(dataset$historical %||% list()) == 1 && grepl("^1\\.[0-6]$", envelope$method_version %||% ""))
         stop(sprintf("this RMAP %s analysis with one historical study was made before RMAP 1.7, which uses that study directly as the informative component instead of a MAP prior fitted to one study, so the numbers differ. Rerun it as a new analysis, or reproduce it at commit 993ee77", envelope$method_version), call. = FALSE)
+      # SAM 2.0 (binary, continuous): two or more historical studies take the MAP prior by default (tau HalfNormal(1) on
+      # binary, at most 4 components), one study is used directly even when map is asked for, and theta_h / method_w are
+      # no longer settings; a saved 1.x analysis that met any of these would silently get other numbers
+      if (identical(cfg$method_id, "SAM") && !is_survival(dataset) && grepl("^1\\.", envelope$method_version %||% "")) {
+        sam_ip <- cfg$params$informative_prior
+        if ((is.null(sam_ip) && length(dataset$historical %||% list()) >= 2) || identical(sam_ip, "map") ||
+            !is.null(cfg$params$theta_h) || !is.null(cfg$params$method_w))
+          stop(sprintf("this SAM %s analysis was made before SAM 2.0, which uses the MAP prior by default with two or more historical studies (tau ~ HalfNormal(1) on binary, at most 4 mixture components), uses one historical study directly and fixes theta_h at the informative prior's mean, so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit d1e8297", envelope$method_version), call. = FALSE)
+      }
       # PP_FIXED / NPP 2.0 on survival: hdbayes' proportional-hazards model (RMST, survival and log HR from one fit, one a0
       # for all external studies, half-normal baseline prior); a saved 1.x survival analysis would silently get other numbers
       if (cfg$method_id %in% c("PP_FIXED", "NPP") && is_survival(dataset) && grepl("^1\\.", envelope$method_version %||% ""))

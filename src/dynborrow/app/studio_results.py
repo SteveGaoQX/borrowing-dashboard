@@ -66,7 +66,7 @@ CHECK_NAMES = {"covariates": "Covariates", "control_outcome": "Control outcome",
 CHECK_ORDER = tuple(CHECK_NAMES)
 STATUS_RANK = {"Fail": 0, "Attention": 1, "Info": 2, "Not run": 3, "Not applicable": 4, "Pass": 5}
 # R-hat: the engine's own flag decides. Every engine that records R-hat flags a fit above 1.05 itself (RMAP, commensurate,
-# EXNEX, the continuous engines), except SAM's MAP fit, which records it without a flag: for that one the page uses 1.01
+# EXNEX, the continuous engines, SAM 2.0's MAP fit), except SAM 1.x's MAP fit, which recorded it without a flag: for that one the page uses 1.01
 # (Vehtari et al. 2021; implementation_checklist.md: "引擎只给数没给标记时，Rhat > 1.01 … 算 Fail").
 RHAT_ENGINE_LIMIT = 1.05
 RHAT_UNFLAGGED_LIMIT = 1.01
@@ -292,7 +292,8 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             grid = grid.rstrip(". ")
             flags = [grid, *[w for w in flags if w != grid]]
         slow = [w for w in warns if EFFICIENCY_RE.search(w) and w not in flags]
-        own_flag = r["method_id"] not in RHAT_UNFLAGGED
+        major = str(result.get("method_version") or "").split(".")[0]
+        own_flag = r["method_id"] not in RHAT_UNFLAGGED or (major.isdigit() and int(major) >= 2)   # SAM 2.0 flags R-hat itself
         limit = RHAT_ENGINE_LIMIT if own_flag else RHAT_UNFLAGGED_LIMIT
         limit_words = f"the engine flags above {limit:g}" if own_flag else f"limit {limit:g}; the engine sets none"
         if flags or (rhat is not None and rhat > limit) or div > 0:
