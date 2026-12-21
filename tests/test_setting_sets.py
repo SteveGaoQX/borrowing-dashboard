@@ -103,7 +103,11 @@ def test_axis_options_follow_the_settings_in_force():
     assert nc["same"] == 1 and nc["sets"] == [{"n_components": 3}]
     both = S.setting_sets("SAM", {"delta": 0.1}, [{"key": ax["informative_prior"]["key"], "raw": "map, pooled_beta"},
                                                  {"key": ax["n_components"]["key"], "raw": "2, 3"}], R, "binary", _guided("SAM"), several)
-    assert all(s.get("informative_prior") != "pooled_beta" for s in both["sets"]) and any("not used" in p for p in both["problems"])
+    assert all(s.get("informative_prior") != "pooled_beta" for s in both["sets"]) and any("not used" in p for p in both["left_out"])
+    assert both["problems"] == [] and len(both["sets"]) == 2                  # left-out combinations do not block the others
+    same = S.setting_sets("SAM", {"delta": 0.1}, [{"key": ax["informative_prior"]["key"], "raw": "map"},
+                                                 {"key": ax["n_components"]["key"], "raw": "4"}], R, "binary", _guided("SAM"), several)
+    assert same["same"] == 1 and same["sets"] == []
     rmap = {o["key"]: o for o in S.axis_options("RMAP", {}, R, "binary", _guided("RMAP"))}
     assert rmap['tau_prior|["scale"]']["label"].endswith(": scale")
     assert not any(k.startswith("engine") for k in rmap)

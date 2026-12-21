@@ -1296,7 +1296,7 @@ def server(input, output, session):
         """The several-settings card of one method, worked out against the settings of the next run."""
         axes = trials().get(mid) or []
         if not axes:
-            return {"sets": [], "labels": [], "axes": [], "problems": [], "same": 0}
+            return {"sets": [], "labels": [], "axes": [], "problems": [], "same": 0, "left_out": []}
         return S.setting_sets(mid, next_params(mid), axes, REGISTER, _ep(), guided(mid), ds())
 
     def all_sets() -> dict:
@@ -3097,6 +3097,8 @@ def server(input, output, session):
                 body.append(ui.div(ui.div(sel, inp, class_="inline-edit trow"), ui.div(prob, class_="err") if prob else None))
             if t["problems"]:
                 body.append(ui.tags.ul(*[ui.tags.li(p) for p in t["problems"]], class_="err"))
+            if t.get("left_out"):
+                body.append(ui.tags.ul(*[ui.tags.li(p) for p in t["left_out"]], class_="note"))
             if t["sets"]:
                 words = " × ".join(f"{a['label']} " + "/".join(S.show_axis_value(v) for v in a["values"]) for a in t["axes"])
                 body.append(ui.div(ui.tags.b(f"{len(t['sets'])} more analys{'is' if len(t['sets']) == 1 else 'es'}"), f" in the next run: {words}"

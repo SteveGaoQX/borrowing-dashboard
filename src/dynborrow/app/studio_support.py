@@ -1219,7 +1219,7 @@ def setting_sets(method_id: str, params: dict, axes: list[dict], register: Metho
                      "values": values, "problem": problem})
     if len({u["key"] for u in used}) < len(used):
         problems.append("Choose two different settings.")
-    out = {"sets": [], "labels": [], "axes": used, "problems": problems, "same": 0}
+    out = {"sets": [], "labels": [], "axes": used, "problems": problems, "same": 0, "left_out": []}
     if problems or not used or any(u["problem"] for u in used):
         return out
     try:          # the method's own settings with its defaults filled in: a combination equal to them is not added
@@ -1228,6 +1228,7 @@ def setting_sets(method_id: str, params: dict, axes: list[dict], register: Metho
         effective = dict(params)
     if method_id == "SAM" and dataset is not None and endpoint in ("binary", "continuous") and sam_uses_map(params, dataset):
         # the MAP fit's engine defaults (engines/R/14_engine_rmap.R map_with_defaults): 4 components, binary tau HalfNormal(1)
+        effective.setdefault("informative_prior", "map")
         effective.setdefault("n_components", 4)
         if endpoint == "binary":
             effective.setdefault("tau_prior", {"dist": "HalfNormal", "scale": 1})
@@ -1242,8 +1243,8 @@ def setting_sets(method_id: str, params: dict, axes: list[dict], register: Metho
         full = dict(params, **changed)
         idle = [u for u, _ in combo if not setting_in_force(method_id, u["param"], full, register, endpoint, dataset)]
         if idle:      # e.g. a MAP setting next to the pooled prior: the engine ignores it, so the run would repeat another
-            problems.append(" × ".join(f"{uu['label']} {show_axis_value(vv)}" for uu, vv in combo)
-                            + f": {setting_name(idle[0]['param'])} is not used with these settings; left out")
+            out["left_out"].append(" × ".join(f"{uu['label']} {show_axis_value(vv)}" for uu, vv in combo)
+                                   + f": {setting_name(idle[0]['param'])} is not used with these settings, so it is left out")
             continue
         if all(_same_value(effective.get(k, params.get(k)), x) for k, x in changed.items()):
             out["same"] += 1
