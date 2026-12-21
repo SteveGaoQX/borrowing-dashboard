@@ -109,8 +109,10 @@ REQUIRED_CHOICES = {
                           "time) that you would call clinically important, has no default. Set it from the protocol"),
     ("PSKM", "survival"): ("needs an analyst choice: the time point tau of the comparison (survival at tau, RMST up to tau) "
                            "has no default. Set it from the estimand, within the current trial's follow-up"),
+    ("ELASTIC_PRIOR", "binary"): "needs an analyst choice: q0 (the quantile of the agreement statistic T, when the two sets of controls agree, that sets the borrowing threshold) has no default. The paper chooses it at the design stage; its examples use 0.91 (binary) and 0.987 (continuous)",
+    ("ELASTIC_PRIOR", "continuous"): "needs an analyst choice: q0 (the quantile of the agreement statistic T, when the two sets of controls agree, that sets the borrowing threshold) has no default. The paper chooses it at the design stage; its examples use 0.91 (binary) and 0.987 (continuous)",
 }
-GRID_LABELS = {"PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
+GRID_LABELS = {"ELASTIC_PRIOR": "Elastic prior", "PP_FIXED": "Fixed power prior", "RMAP": "Robust MAP prior", "SAM": "SAM prior", "TEST_THEN_POOL": "Test-then-pool",
                "PSCL": "PS-integrated composite likelihood", "PS_SAM": "PS-SAM prior", "SURV_EXNEX": "Survival EXNEX",
                "PSKM": "PS-stratified Kaplan-Meier", "PS_PP": "PS-integrated power prior"}
 
@@ -343,7 +345,8 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
             needs_centre = mid == "RMAP" and endpoint == "continuous" and (bp is None or (isinstance(bp, dict) and bp.get("mean") is None))
             needs_tau = mid == "PSKM" and params.get("tau") is None
             needs_delta = mid == "SAM" and endpoint == "survival" and params.get("delta") is None
-            reason = REQUIRED_CHOICES[(mid, endpoint)] if (needs_centre or needs_tau or needs_delta) else f"needs an analyst choice: {e}"
+            needs_q0 = mid == "ELASTIC_PRIOR" and params.get("q0") is None
+            reason = REQUIRED_CHOICES[(mid, endpoint)] if (needs_centre or needs_tau or needs_delta or needs_q0) else f"needs an analyst choice: {e}"
             # the platform's example values the analyst has not replaced, so that whoever adds the method uses them
             ex = {k: v for k, v in example_values(mid, dataset).items() if k not in overrides.get(mid, {})}
             if ex:

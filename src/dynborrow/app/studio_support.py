@@ -68,6 +68,10 @@ METHOD_INFO: dict[str, dict[str, str]] = {
         "how": "Compares the current and external controls with a two-sided posterior tail probability (it behaves "
                "like a p-value: near 1 when they look alike, but not the probability that they agree) and turns it "
                "into the power-prior weight through a discount function (Weibull by default)."},
+    "ELASTIC_PRIOR": {"name": "Elastic prior (step)", "short": "Elastic prior",
+        "how": "Measures how far the current controls are from the external ones (a chi-square or t statistic scaled "
+               "by sample size) and uses the external posterior as the control prior when that is below a threshold, "
+               "the vague prior when above. The threshold is the q0 quantile of the statistic for agreeing controls."},
     "TEST_THEN_POOL": {"name": "Test-then-pool", "short": "Test-then-pool",
         "how": "Tests whether the two sets of controls differ: pools them when the test does not reject (which does "
                "not show that they agree), otherwise uses the current trial only. Frequentist."},
@@ -522,6 +526,7 @@ def does_line(method_id: str, dataset: dict) -> str:
         "PP_FIXED": "Counts a fixed share a0 of the external data.",
         "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
         "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
+        "ELASTIC_PRIOR": "All or nothing: uses the external controls unless they look too different; q0 sets how different.",
         "ADJ_REG": "Regression on the covariates with the external controls included.",
     }
     return lines.get(method_id) or METHOD_INFO.get(method_id, {}).get("how", "")
@@ -545,6 +550,9 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         s = f"δ = {shown}" if shown else ("δ to set" if (method_id, ep) in REQUIRED_VALUES else "δ: method default")
         note = ("Not monotone in δ: try two or three values." if method_id == "SAM" else
                 "Drops external controls with a propensity score outside 0.1–0.9; its page shows how many.")
+    elif method_id == "ELASTIC_PRIOR":
+        s = f"q0 = {shown}" if shown else "q0 to set"
+        note = "All or nothing, like test-then-pool: try two or three values of q0."
     elif method_id == "TEST_THEN_POOL":
         s = "test at 5%"
         try:
@@ -596,6 +604,8 @@ REQUIRED_VALUES = {
     ("EB_RMAP", "continuous"): ("beta_prior", "Centre of the prior on the mean control outcome (MAP intercept)"),
     ("PSKM", "survival"): ("tau", "τ, the time point of the comparison"),
     ("SAM", "survival"): ("delta", "δ, the clinically important difference of the control hazard"),
+    ("ELASTIC_PRIOR", "binary"): ("q0", "q0, the share of agreeing trials that borrow"),
+    ("ELASTIC_PRIOR", "continuous"): ("q0", "q0, the share of agreeing trials that borrow"),
 }
 # what the field under a required value says before it is chosen
 REQUIRED_NOTES = {
@@ -603,6 +613,8 @@ REQUIRED_NOTES = {
     ("EB_RMAP", "continuous"): "no default: use the mean of all historical patients or enter your own number; the run waits for it",
     ("PSKM", "survival"): "no default: set the time point from your estimand; the run waits for it",
     ("SAM", "survival"): "no default: set it from the protocol, in events per unit of time; the run waits for it",
+    ("ELASTIC_PRIOR", "binary"): "no default: choose q0 from your design (the paper's example: 0.91); the run waits for it",
+    ("ELASTIC_PRIOR", "continuous"): "no default: choose q0 from your design (the paper's example: 0.987); the run waits for it",
 }
 
 
@@ -646,6 +658,10 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
         return (f"No default: the time point at which survival and RMST are compared, in {unit}, from your estimand"
                 + (f" (at most {floor_text(lim)}: within the current trial's follow-up and the last time break, so that "
                    f"every method is compared at it)." if lim else "."))
+    if method_id == "ELASTIC_PRIOR" and param == "q0":
+        return ("No default: the external controls are used in full when the agreement statistic is below its q0 quantile "
+                "for agreeing controls, and not at all above it. A larger q0 borrows under larger differences. Choose it "
+                "from your design; the paper's examples use 0.91 (binary) and 0.987 (continuous).")
     if endpoint == "continuous" and method_id in ("RMAP", "EB_RMAP") and param == "beta_prior":   # the centre of the MAP intercept
         return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "
                 "units: the pooled mean of all historical patients, or your own number. Its SD is one patient's information.")

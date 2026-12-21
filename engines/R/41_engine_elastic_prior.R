@@ -1,0 +1,74 @@
+# Elastic prior, step version (ELASTIC_PRIOR 1.0): Jiang, Nie & Yuan (2023), Biometrics 79:49-60, equations (1), (5), (6).
+# The control prior is the historical posterior "stretched" by g(T) in {0, 1}:
+#   binary      theta_c ~ Beta(g (a + x_h), g (b + n_h - x_h)),  T = max(n_c, n_h)^(-1/4) x Pearson chi-square of the 2 x 2 table
+#   continuous  theta_c ~ N(ybar_h, sigma_h^2 / (n_h g)),         T = max(n_c, n_h)^(-1/4) x |ybar_c - ybar_h| / (s_p sqrt(1/n_h + 1/n_c))
+#               (s_p the pooled sd, as in the paper)
+# g = 1 when T <= t_q0 and 0 otherwise; g = 0 means the vague prior alone (the paper's "no borrowing"). t_q0 is the q0
+# quantile of T when the current control comes from the historical estimate (the congruent case), computed exactly:
+# binary by enumerating x_c ~ Binomial(n_c, x_h / n_h) (the smallest t with P(T <= t) >= q0); continuous from the t
+# distribution with n_h + n_c - 2 degrees of freedom, which is T's distribution under equal means and sds. The paper picks
+# q0 by a utility search at the design stage and the authors' examples hard-code it (0.91 binary, 0.987 continuous in the
+# replication scripts), so q0 is required here. With g in {0, 1} the prior is the fixed power prior with a0 = g on the
+# plan's control vague prior, so the posterior is PP_FIXED's.
+# Not here: the logistic g (equation 2) and its calibration, several historical studies (the paper's elastic MAP),
+# covariates in T (Appendix H), survival.
+
+elastic_T_binary <- function(xh, nh, xc, nc) {
+  ph <- (xh + xc) / (nh + nc)
+  if (ph <= 0 || ph >= 1) return(0)   # all responders or none in both groups: no difference
+  O <- c(xh, nh - xh, xc, nc - xc); E <- c(nh * ph, nh * (1 - ph), nc * ph, nc * (1 - ph))
+  max(nh, nc)^(-1 / 4) * sum((O - E)^2 / E)
+}
+
+elastic_threshold_binary <- function(xh, nh, nc, q0) {
+  k <- 0:nc
+  tk <- vapply(k, function(x) elastic_T_binary(xh, nh, x, nc), numeric(1))
+  pk <- stats::dbinom(k, nc, xh / nh)
+  o <- order(tk)
+  cdf <- cumsum(pk[o])
+  tk[o][which(cdf >= q0 * (1 - 1e-12))[1]]
+}
+
+elastic_T_normal <- function(h, cc) {
+  sp <- sqrt(((h$n - 1) * h$sd^2 + (cc$n - 1) * cc$sd^2) / (h$n + cc$n - 2))
+  max(h$n, cc$n)^(-1 / 4) * abs(cc$mean - h$mean) / (sp * sqrt(1 / h$n + 1 / cc$n))
+}
+
+elastic_threshold_normal <- function(nh, nc, q0) max(nh, nc)^(-1 / 4) * stats::qt((1 + q0) / 2, nh + nc - 2)
+
+engine_elastic_prior <- function(dataset, params, estimand, execution, rules = list()) {
+  q0 <- params$q0
+  if (is.null(q0)) stop("ELASTIC_PRIOR requires q0 (the quantile of T under agreement that sets the borrowing threshold); it has no default", call. = FALSE)
+  q0 <- as.numeric(q0)
+  if (length(q0) != 1 || !is.finite(q0) || q0 <= 0 || q0 >= 1) stop("q0 must be a number strictly between 0 and 1", call. = FALSE)
+  if (!identical(params$engine %||% "analytic", "analytic")) stop("ELASTIC_PRIOR has only the analytic engine", call. = FALSE)
+  if (is_survival(dataset)) stop("ELASTIC_PRIOR runs on binary and continuous endpoints only", call. = FALSE)
+  H <- length(dataset$historical %||% list())
+  if (H != 1) stop(sprintf("ELASTIC_PRIOR uses exactly one historical study (the step version of the paper's single-study prior); this dataset has %d", H), call. = FALSE)
+  if (is_continuous(dataset)) {
+    hn <- hist_normal(dataset); h <- list(n = hn$n, mean = hn$mean, sd = hn$sd)
+    cc <- arm_normal(dataset$current$control)
+    if (h$n + cc$n <= 2) stop("ELASTIC_PRIOR needs more than two patients in the historical and current control groups together", call. = FALSE)
+    stat <- elastic_T_normal(h, cc); thr <- elastic_threshold_normal(h$n, cc$n, q0)
+    nh <- h$n; diff_note <- sprintf("historical mean %.4g vs current control mean %.4g", h$mean, cc$mean)
+    t_label <- "max(n_c, n_h)^(-1/4) x |two-sample t statistic| (pooled sd)"
+    thr_label <- sprintf("t_q0 = max(n_c, n_h)^(-1/4) x qt((1 + q0) / 2, df = %g)", h$n + cc$n - 2)
+  } else {
+    hc <- hist_counts(dataset)
+    xc <- dataset$current$control$x; nc <- dataset$current$control$n
+    stat <- elastic_T_binary(hc$x, hc$n, xc, nc); thr <- elastic_threshold_binary(hc$x, hc$n, nc, q0)
+    nh <- hc$n; diff_note <- sprintf("historical rate %.4g vs current control rate %.4g", hc$x / hc$n, xc / nc)
+    t_label <- "max(n_c, n_h)^(-1/4) x Pearson chi-square of the 2 x 2 table (no continuity correction)"
+    thr_label <- sprintf("t_q0 = the q0 quantile of T over x_c ~ Binomial(%g, %.4g), enumerated", nc, hc$x / hc$n)
+  }
+  g <- as.numeric(stat <= thr)
+  out <- engine_pp_fixed_analytic(dataset, list(a0 = g), estimand, execution, rules)
+  out$borrowing$weight <- list(value = g, definition = "elastic_g",
+                               note = sprintf("step elastic function: T = %.4g %s t_q0 = %.4g (q0 = %g) -> g = %d (%s)",
+                                              stat, if (g == 1) "<=" else ">", thr, q0, g, if (g == 1) "the whole historical posterior" else "the vague prior alone"))
+  out$borrowing$conflict_diagnostics <- list(statistic = stat, statistic_definition = t_label, threshold = thr, threshold_definition = thr_label,
+                                             q0 = q0, g = g, historical_sample_size = nh, prior_ess_paper = g * nh, difference = diff_note)
+  out$borrowing$prior_description <- sprintf("elastic prior (step): %s; control prior = %s", out$borrowing$weight$note, out$borrowing$prior_description)
+  out$engine <- engine_meta("analytic", "borrowengines", "engine_elastic_prior (step elastic function, Jiang, Nie & Yuan 2023 eq. 5)")
+  out
+}

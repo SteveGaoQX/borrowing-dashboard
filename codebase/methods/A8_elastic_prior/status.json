@@ -21,6 +21,17 @@
         "survival"
       ],
       "note": "五个脚本：binary（EP1 / EP2）、normal、带协变量的 normal、多个历史研究（elastic MAP）、survival；2026-11-10 复核过，和论文的对比记在 runs/；还没接进平台"
+    },
+    {
+      "name": "engine_elastic_prior（平台引擎，step 版）",
+      "kind": "in-house",
+      "version": "borrowengines 0.1.0 (ELASTIC_PRIOR 1.0)",
+      "url": "engines/R/41_engine_elastic_prior.R",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "note": "论文式 (5) 的 step elastic function；门槛 t_q0 精确算（binary 枚举 binomial，continuous 用 t 分布），q0 由用户给，没有默认值；一个 historical study；g = 1 / 0 时就是 a0 = 1 / 0 的 PP_FIXED"
     }
   ],
   "chosen": "codebase/methods/A8_elastic_prior/code/（Zhenyu Tan 的五个脚本）",
@@ -40,8 +51,8 @@
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "代码已复核（2026-11-10），EP1 / EP2 的 16 个拒绝率都在论文正文 Table 2 的容差以内；还没接进平台。binary_calibrated.R 实现了两种 elastic function：EP1 是 logistic 形式，EP2 是阶梯函数，含校准步骤。它是模拟脚本：自己生成数据、自己校准，不能直接吃平台的数据，接平台要另写引擎。还有一点和论文的公式不同：g（借用程度）小于 0.01 时被抬到 0.01（原代码就这样），所以借用不会完全关掉，PESS 最小是 1 个病人。",
-    "continuous": "代码已复核（2026-11-10），拒绝率都在论文正文 Table 1 和 SI Table 2 的容差以内（SI Table 2 是用原阈值 0.912 时）；还没接进平台。normal_optimized.R 是正态终点的 EP1 / EP2，normal_covariate_optimized.R 是带协变量的版本（EPC1 / EPC2）。要注意：这两个脚本沿用了原代码的方差更新 nc·var(xc)，严格的写法是 (nc − 1)·var(xc)（R 的 var() 已经除以 nc − 1），nc = 25 时把平方和多算约 4%。用这个写法，脚本的拒绝率都在论文的容差以内（作者当年是不是这么写的，没有原代码，无法确认），所以脚本里保留；接平台时引擎要用严格的写法。多个历史研究的脚本默认已经改成严格的写法，三个脚本在这一点上不一样。",
+    "binary": "平台引擎（2026-12-20，ELASTIC_PRIOR 1.0，Studio 里可用）：只做 step 版，一个 historical study，q0 必填。没做：logistic 版和它的校准、多个 study（论文的 elastic MAP）、T 里放 covariates。 代码已复核（2026-11-10），EP1 / EP2 的 16 个拒绝率都在论文正文 Table 2 的容差以内；还没接进平台。binary_calibrated.R 实现了两种 elastic function：EP1 是 logistic 形式，EP2 是阶梯函数，含校准步骤。它是模拟脚本：自己生成数据、自己校准，不能直接吃平台的数据，接平台要另写引擎。还有一点和论文的公式不同：g（借用程度）小于 0.01 时被抬到 0.01（原代码就这样），所以借用不会完全关掉，PESS 最小是 1 个病人。",
+    "continuous": "平台引擎（2026-12-20，ELASTIC_PRIOR 1.0，Studio 里可用）：只做 step 版，一个 historical study，q0 必填。没做：logistic 版和它的校准、多个 study（论文的 elastic MAP）、T 里放 covariates。 代码已复核（2026-11-10），拒绝率都在论文正文 Table 1 和 SI Table 2 的容差以内（SI Table 2 是用原阈值 0.912 时）；还没接进平台。normal_optimized.R 是正态终点的 EP1 / EP2，normal_covariate_optimized.R 是带协变量的版本（EPC1 / EPC2）。要注意：这两个脚本沿用了原代码的方差更新 nc·var(xc)，严格的写法是 (nc − 1)·var(xc)（R 的 var() 已经除以 nc − 1），nc = 25 时把平方和多算约 4%。用这个写法，脚本的拒绝率都在论文的容差以内（作者当年是不是这么写的，没有原代码，无法确认），所以脚本里保留；接平台时引擎要用严格的写法。多个历史研究的脚本默认已经改成严格的写法，三个脚本在这一点上不一样。",
     "survival": "代码已复核（2026-11-10），论文 SI Table 1 只对上一部分（见“验证依据”）；还没接进平台。survival_optimized.R 是 SI 附录 E 的 PWE（分段指数）版本，所有区间共用一个 g；文件开头写明修了原代码的两处问题（没有定义的 n0，EP2 不借用分支传的值），我们核对过这两处确实在。脚本只处理不带删失的数据：模拟的事件时间不删失，统计事件数时把每个观测都当作事件。论文没交代模拟里的删失机制。真实数据有删失，接平台时引擎必须带删失指示，log-rank 统计量也要按删失算。",
     "count": "（第一版不做 count）论文没有定义 count 版本。SI 附录 E 的 gamma 构造可以直接类推到 gamma–Poisson，但必须先选一个 count 的一致性统计量。"
   },
@@ -52,7 +63,6 @@
       "（可选）换回 msm 1.7 之前的 rpexp() 生成历史样本重跑，看整张表能不能都回到论文的数。现在已经确认的是：用脚本校准的阈值时一致的场景对得上、不一致的对不上，用原代码的阈值 0.922 时不一致的对得上、一致的大多对不上（runs/3_survival_si_table1）；脚本开头说原因是 msm 改了随机数用法，这一点还没验证。结果记进 runs/3_survival_si_table1 就算完成。"
     ],
     "general": [
-      "接进平台：写引擎、在方法登记表 src/dynborrow/register/methods.yaml 里登记 ELASTIC_PRIOR、加测试，做法见仓库根目录的 CONTRIBUTING.md 3.2；谁来做还没定。引擎和这些模拟脚本不一样的地方：吃平台的数据而不是自己生成；方差更新用 (nc − 1)·var(xc)；survival 带删失；g = 0 时的先验要明确定义；elastic function 和有效性阈值要按用户的样本量和临床差值重新校准（脚本里的分位数是原代码按论文的设定选好的，换了设定不能照搬）。",
       "两个闭式检查还没做：g ≡ 1（g 是 elastic function，把一致性统计量映射成借用程度）时结果应等于完全合并；校准解要满足 g(T_q0) = C1、g(T_q1) = C2 到 1e-12。做完记进 runs/。",
       "把 smoke_test.R 改成调用 code/ 里的脚本跑一个几秒钟的小例子（脚本里 quick <- TRUE 是 100 次试验的快速模式）；现在它还是 10 月没有代码时的占位脚本。"
     ],
@@ -60,11 +70,11 @@
       "（可选，第一版不做 count）定义一个 count 版本：先选定 count 的一致性统计量，再按 SI（论文补充材料）附录 E 的 gamma–Poisson 类比构造先验，写出我们自己的定义就算完成（工作计划编号 T5-4，介于“学生按论文实现”和“需要新推导”之间）。"
     ]
   },
-  "updated": "2026-11-10",
-  "updated_by": "Claude 2026-11-10：复核 Zhenyu 的提交 8764cc1（自己读代码、Rockfish 全量重跑、Codex 独立审），和论文的对比记进 runs/，认领删掉（Steve：没有大问题就直接收进来）",
+  "updated": "2026-12-20",
+  "updated_by": "Claude 2026-12-20：step 版接进平台和 Studio（Steve 12-20：只做 step 版）",
   "validation_by_endpoint": {
-    "binary": "validated (check): binary_calibrated.R 全量重跑，论文正文 Table 2 的 16 个拒绝率全部在容差内（EP1 八格和论文印出来的数完全相同，EP2 最多差 0.2 个百分点）；runs/1_binary_table2（Rockfish，2026-11-10）",
-    "continuous": "validated (check): normal_optimized.R 对正文 Table 1，16 个拒绝率全部在容差内（EP1 八格和论文印出来的数完全相同，EP2 最多差 0.3）；带协变量的脚本对 SI Table 2，用原阈值 0.912 时 16 格全部在容差内（最多差 0.2）；runs/2_normal_table1、runs/5_covariate_si_table2（Rockfish，2026-11-10）",
+    "binary": "validated (check): binary_calibrated.R 全量重跑，论文正文 Table 2 的 16 个拒绝率全部在容差内（EP1 八格和论文印出来的数完全相同，EP2 最多差 0.2 个百分点）；runs/1_binary_table2（Rockfish，2026-11-10）；平台引擎（step 版）：T 等于 prop.test 的 chi-square 乘 max(n)^(-1/4)，门槛满足 P(T ≤ t) ≥ q0 > P(T < t)，g = 1 / 0 时结果和 PP_FIXED a0 = 1 / 0 完全相同（test-elastic-prior.R）",
+    "continuous": "validated (check): normal_optimized.R 对正文 Table 1，16 个拒绝率全部在容差内（EP1 八格和论文印出来的数完全相同，EP2 最多差 0.3）；带协变量的脚本对 SI Table 2，用原阈值 0.912 时 16 格全部在容差内（最多差 0.2）；runs/2_normal_table1、runs/5_covariate_si_table2（Rockfish，2026-11-10）；平台引擎（step 版）：T 等于 t.test(var.equal = TRUE) 的统计量乘 max(n)^(-1/4)，10 万次模拟的 P(T ≤ t_q0) 等于 q0，g = 1 / 0 时等于 PP_FIXED（test-elastic-prior.R）",
     "survival": "validated (check), in part: survival_optimized.R 对 SI Table 1。按脚本自己校准的阈值 0.9708，历史和当前一致的 4 个场景 8 格都在容差内，不一致的 4 个场景 8 格都没对上；换成原代码的阈值 0.922，不一致的 8 格回到容差以内，一致的 4 个场景里有 3 个反而对不上（场景 1 的一类错误 12.9%）。原因见“验证依据”；runs/3_survival_si_table1（Rockfish，2026-11-10）"
   },
   "validation_summary_en": {
