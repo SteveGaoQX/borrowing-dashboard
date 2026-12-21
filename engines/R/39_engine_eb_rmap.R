@@ -112,8 +112,8 @@ engine_eb_rmap <- function(dataset, params, estimand, execution, rules = list())
   out$borrowing <- c(list(prior_ess = ess_all(prior)), b,
                      list(control_prior_mixture = mixture_components(prior, "map", "robust", if (w > 0) 1 else 0)))
   out$warnings <- eb_rmap_warnings(hc$H, wr$ppp, fm$max_rhat)
-  out$engine <- engine_meta("EBrmap", "RBesT", paste0("EBrmap 1.0 EB_rMAP/wEB (codebase/packages/EBrmap, commit 1092266) + ",
-                                                    if (single) "mixbeta/robustify/postmix (one historical study used directly, no MCMC)" else "gMAP/automixfit/robustify/postmix"))
+  out$engine <- engine_meta("EBrmap", "RBesT", paste0("eb_rmap_weight_binary (the authors' EB_rMAP loop body at the observed count; reference: EBrmap 1.0 EB_rMAP, codebase/packages/EBrmap, commit 1092266) + ",
+                                                    if (single) "mixbeta/robustify/postmix (one historical study used directly, no sampling)" else "gMAP/automixfit/robustify/postmix"))
   out
 }
 
@@ -177,9 +177,11 @@ engine_eb_rmap_normal <- function(dataset, params, estimand, execution, rules = 
   out$borrowing <- c(list(prior_ess = lapply(ess_all_normal(prior, sigma), function(e) c(e, list(note = sprintf("patients with SD sigma = %.4g", sigma))))), b,
                      list(control_prior_mixture = normal_components(prior, "map", "robust", if (w > 0) 1 else 0)))
   out$warnings <- eb_rmap_warnings(hn$H, wr$ppp, fm$max_rhat,
-                                   vague_note = sprintf("the vague part N(%.6g, %.6g^2) remains, centred on %s and worth robust_n = %g patient%s, so the historical data still shape the prior through its centre",
-                                                        m_rob, sigma / sqrt(n_rob), if (is.null(params$robust_mean)) "the historical MAP mean" else "robust_mean", n_rob, if (n_rob == 1) "" else "s"))
+                                   vague_note = sprintf("the vague part N(%.6g, %.6g^2) remains, worth robust_n = %g patient%s and centred on %s",
+                                                        m_rob, sigma / sqrt(n_rob), n_rob, if (n_rob == 1) "" else "s",
+                                                        if (is.null(params$robust_mean)) "the historical MAP mean, so the historical data still shape the prior through its centre"
+                                                        else "robust_mean as set in the plan"))
   out$engine <- engine_meta("EBrmap", "RBesT", paste0("EBrmap 1.0 EB_rMAP/wEB (codebase/packages/EBrmap, commit 1092266) + ",
-                                                    if (single) "mixnorm/robustify/postmix (one historical study used directly, no MCMC)" else "gMAP(gaussian)/automixfit/robustify/postmix"))
+                                                    if (single) "mixnorm/robustify/postmix (one historical study used directly, no sampling)" else "gMAP(gaussian)/automixfit/robustify/postmix"))
   out
 }

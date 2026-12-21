@@ -51,7 +51,7 @@ test_that("binary EB-rMAP with one historical study uses the study's Beta, as th
     expect_equal(r$borrowing$conflict_diagnostics$w_eb, ev$wEB(tab, xc))
     expect_match(r$borrowing$prior_description, "Beta(1 + 30, 1 + 100 - 30)", fixed = TRUE)
     expect_match(r$warnings, "one historical study", all = FALSE)
-    expect_match(r$engine$`function`, "one historical study used directly, no MCMC", fixed = TRUE)
+    expect_match(r$engine$`function`, "one historical study used directly, no sampling", fixed = TRUE)
     expect_false(grepl("gMAP", r$engine$`function`, fixed = TRUE))            # Studio would read gMAP as MCMC
     expect_false("max_rhat" %in% names(r$borrowing$conflict_diagnostics))    # and an R-hat field, even empty, too
   }
@@ -126,8 +126,14 @@ test_that("continuous EB-rMAP with one historical study uses the study itself an
   expect_equal(rg$borrowing$conflict_diagnostics$w_eb, 1)
   wg <- unlist(rg$warnings)
   expect_true(any(grepl("w_EB = 1, the MAP part gets weight 0; the vague part N(10, ", wg, fixed = TRUE)))
-  expect_true(any(grepl("centred on the historical MAP mean and worth robust_n = 1 patient,", wg, fixed = TRUE)))
+  expect_true(any(grepl("worth robust_n = 1 patient and centred on the historical MAP mean, so the historical data", wg, fixed = TRUE)))
   expect_false(any(grepl("no borrowing", wg, fixed = TRUE)))
+  # robust_mean set by the analyst: the vague part is centred there, and nothing says history shapes it
+  rr <- run_configuration(cont_env("EB_RMAP", list(robust_mean = 10)), gone)
+  expect_equal(rr$borrowing$conflict_diagnostics$w_eb, 1)
+  wr <- unlist(rr$warnings)
+  expect_true(any(grepl("the vague part N(10, ", wr, fixed = TRUE) & grepl("centred on robust_mean as set in the plan", wr, fixed = TRUE)))
+  expect_false(any(grepl("historical data still shape", wr, fixed = TRUE)))
 })
 
 test_that("binary EB-rMAP: with no weight reaching gamma the vague Beta(1, 1) alone is used, which is no borrowing", {

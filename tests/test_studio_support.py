@@ -1386,3 +1386,25 @@ def test_power_priors_take_the_covariate_answer_where_they_can_fit_covariates():
     for mid in ("PP_FIXED", "NPP"):
         assert S.adjustment_label(mid, mode="adjust") == "unadjusted"                         # no dataset: not adjusted
         assert S.adjustment_label(mid, True) == "regression-adjusted" and S.adjustment_label(mid, False) == "unadjusted"
+
+
+def test_one_study_eb_rmap_is_not_read_as_mcmc(tmp_path):
+    """EB-rMAP with one historical study uses the study directly (no gMAP fit, no chains): the Studio's convergence check
+    must not ask it for an R-hat. With several studies it fits gMAP and is checked."""
+    from dynborrow.engine.runner import run_plan
+    from dynborrow.plans import example_plan
+    reg = MethodRegister()
+    ds = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_concordant_v1.json").read_text())
+    one = dict(ds, historical=ds["historical"][:1])
+    out = {}
+    for name, d in (("one", one), ("several", ds)):
+        plan = example_plan(d, status="confirmed", include_sensitivity=False)
+        base = next(c for c in plan["configurations"] if c["method_id"] == "NO_BORROW")
+        plan["configurations"] = [dict(base, config_id="eb", method_id="EB_RMAP", params={}, role="primary")]
+        plan = reg.pin_plan(plan, "binary")
+        rec = run_plan(plan, d, reg, out_root=tmp_path / name)
+        r = rec.results[0]
+        assert r["status"] == "ok", r.get("error")
+        out[name] = r
+    assert not SR._uses_mcmc(out["one"]), out["one"]["engine"]
+    assert SR._uses_mcmc(out["several"])
