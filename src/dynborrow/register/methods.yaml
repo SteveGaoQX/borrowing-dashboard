@@ -9,6 +9,7 @@ changelog:
   - "2026-12-20: ELASTIC_PRIOR 0.0 -> 1.0 (ready, binary and continuous; Steve, 2026-12-20: into Studio, step version only): the paper's step elastic function with an exactly computed threshold t_q0, q0 required, one historical study; logistic version, several studies, covariates in T and survival not done."
   - "2026-12-20: DISCOUNT_PRIOR 1.1 -> 1.2 (Steve, 2026-12-20: discount prior survival into Studio): survival endpoint added, bayesDP 1.3.9 bdpsurvival(method = 'fixed') on the dataset's intervals, control arm only, historical studies pooled, Monte Carlo p_hat (100,000 draws), the PH working-model log HR as the other methods (bayesDP's weighted log HR in the diagnostics); method = 'mc' and treatment borrowing not offered."
   - "2026-12-20: SAM 1.3 -> 1.4 (Steve, 2026-12-20: put SAM survival into Studio, following the paper): survival endpoint added, the paper's exponential model (Yang et al. 2023, Web Appendix D) with the SAM mixture of Gamma priors on the control hazard, delta on the hazard scale (required, no default), vague component Gamma(0.1, 0.1) as the paper's example; binary and continuous unchanged"
+  - "2026-12-21: COMMENSURATE_SURV 1.0 validation_pending -> ready (survival only): psborrow2's piecewise exponential commensurate model enters the Studio's method list and the planning tools; the model and its defaults are unchanged"
   - "2026-12-20: SURV_EXNEX 2.0 -> 2.1: eta's default prior is the paper's analysis prior N(log(pooled historical events / exposure), 1) (RN2020 Sec. 3.1 (ii); was N(0, 10^2)), used for the MAP prior derivation and the analysis; the stratified current-only reference keeps eta ~ N(0, 10^2) (Sec. 3.1 (iii)) whatever the analysis hyperpriors. hyperpriors.initial_mean takes a number or historical_pooled. A saved 2.0 analysis is refused"
   - "2026-12-20: PS_COMMENSURATE 0.0 -> 1.0 (ready, binary; Steve, 2026-12-20: one method with both weighting and matching, weighting by default; defaults as the paper; matching as the authors' code; wrap psborrow2): step 1 PS weights (sum = number of external controls, Kish as an option) or optimal 1:1 matching of all current patients, step 2 psborrow2's commensurate prior with likelihood weights, tau ~ Gamma(1, 1). The separate entry PS_COMMENSURATE_MATCHED is removed (now route = matching)"
   - "2026-12-20: RMAP 1.6 -> 1.7 (Steve, 2026-12-20: with one historical study, no MAP): with a single historical study the between-study SD rests on its prior alone and the MAP prior is very wide (binary, tau ~ HalfNormal(1), 100 patients at 30%: MAP ESS 8.9 against 102 for the study itself), so the study is used directly as the informative component, Beta(1 + x_h, 1 + n_h - x_h) (binary) or N(mean_h, sd_h^2 / n_h) (continuous), and robustified as before (the Mix50 construction). Results say this is not a MAP prior. Two or more studies: unchanged"
@@ -833,9 +834,9 @@ methods:
     family: hierarchical
     review_row: A4
     version: "1.0"
-    status: validation_pending
+    status: ready
     endpoints: [survival]
-    reason: "psborrow2 wrapper available in development mode; agrees with the A4 prototype on the same data, intervals and priors; not yet in the Studio's method list."
+    reason: "psborrow2 wrapper; agrees with the A4 prototype on the same data, intervals and priors."
     references:
       - "psborrow2 (Roche/Genentech, CRAN) 0.0.5.1: outcome_surv_pem + borrowing_hierarchical_commensurate, the engine of this entry."
       - "Hobbs, Carlin and Sargent (2013), Clinical Trials 10:430-440 (piecewise exponential commensurate prior, one tau per interval) and Murray et al. (2014), Biometrics 70:185-191 (one shared tau plus smoothing between neighbouring intervals): the published versions closest to this model; neither is this model."
@@ -843,6 +844,10 @@ methods:
     weight_definition: "commensurate_tau_posterior_median (shared precision of control log hazards; not a probability)"
     ess_definition: "none"
     data_requirements: {historical_studies: ">=1", participant_level: false}
+    param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
+      engine: "Which implementation: psborrow2 (version 0.0.5.1, the piecewise exponential commensurate model), the only engine on a survival endpoint."
+      baseline_prior: "Prior on the external controls' log hazard in each interval, normal; vague by default, N(0, 10^2)."
+      tau_prior: "Prior on tau, the commensurability precision shared by every interval, Gamma(shape, rate); default Gamma(0.001, 0.001). More prior weight on a large tau pulls the current control's log hazards toward the external ones and borrows more."
     params_schema:
       type: object
       additionalProperties: false

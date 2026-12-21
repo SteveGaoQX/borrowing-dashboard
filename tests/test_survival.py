@@ -109,7 +109,7 @@ def test_survival_schema_rules():
 def test_register_on_a_survival_dataset():
     reg = MethodRegister(); ds = _load()
     comp = {r["method_id"]: r for r in reg.compatibility(ds)}
-    assert {m for m, r in comp.items() if r["compatible"]} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "SAM", "DISCOUNT_PRIOR"}
+    assert {m for m, r in comp.items() if r["compatible"]} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "SAM", "DISCOUNT_PRIOR", "COMMENSURATE_SURV"}
     assert "endpoint 'survival' not supported" in comp["RMAP"]["reasons"]
     assert "endpoint 'binary' not supported" in {r["method_id"]: r for r in reg.compatibility(_load("synthetic_concordant_v1"))}["SURV_EXNEX"]["reasons"]
     one = copy.deepcopy(ds); one["endpoint"]["time_breaks"] = [0, 24]
@@ -165,7 +165,7 @@ def test_planning_tools_describe_and_default_a_survival_dataset():
     assert d["default_t_star"]["value"] == pytest.approx(default_t_star(ds)[0])
     assert d["historical_pooled"]["events"] == sum(sum(h["interval_events"]) for h in ds["historical"])
     lm = tb.list_methods()
-    assert {m["method_id"] for m in lm["executable_and_compatible"]} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "SAM", "DISCOUNT_PRIOR"}
+    assert {m["method_id"] for m in lm["executable_and_compatible"]} == {"NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "SAM", "DISCOUNT_PRIOR", "COMMENSURATE_SURV"}
     plan = {"request": {"text": "x"}, "configurations": [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing"},
                                                          {"config_id": "ex", "method_id": "SURV_EXNEX", "role": "primary"}]}
     v = tb.validate_plan(plan)
