@@ -62,11 +62,11 @@ The paper has the binary model only; the survival version follows psborrow2's PS
    estimand's `log_hr_prior`; MCMC as COMMENSURATE_SURV (`commensurate_survival_params`: 4 chains, 1000 warmup,
    n_draws kept, adapt_delta 0.99).
 5. Summaries: RMST and survival at t* of both arms and the log HR from the one fit (`assemble_survival`). pem and
-   exponential hazards are constant within the dataset's intervals. The Weibull hazard goes in on a grid (1000 equal
-   steps from 0 to t*, 200 from t* to the last break, the 40 steps of the survival curves and the breaks), each step's
-   hazard set so the cumulative hazard is exact at every grid point: survival at t* and on the curves is exact, RMST
-   integrates between grid points and matches the closed form (incomplete gamma) to 1e-6, also with t* far below the
-   last break. The log-HR definition shown with the result names the fitted model (its own treatment coefficient).
+   exponential hazards are constant within the dataset's intervals. The Weibull hazard goes in on the survival curves'
+   grid (40 steps to the last break, the breaks and t*), each step's hazard set so the cumulative hazard is exact at
+   every grid point: survival at t* and on the curves is exact. RMST at t* comes from the Weibull closed form,
+   lambda^(-1/k) / k * Gamma(1/k) * P(1/k, lambda t^k) (`ps_commensurate_weibull_rmst`, passed to `assemble_survival`
+   as `rmst`), checked against numerical integration to 1e-8 for shapes 0.3 to 4, small and large lambda. The log-HR definition shown with the result names the fitted model (its own treatment coefficient).
 6. Refused with the reason: an unknown model, tau_fixed, pem with one interval, no patient followed into the last
    interval (pem; also at the plan gate, `survival_param_issues`), an event at time 0 (pem and Weibull), and every step-1 refusal of the binary version.
 
@@ -74,9 +74,9 @@ Checks (test-ps-commensurate-survival.R): (1) each model's draws equal a direct 
 and seed, survival at t* recomputed by hand; with every external weight 1, pem agrees with COMMENSURATE_SURV within Monte
 Carlo error; (2) step 1 on the survival records equals glm / MatchIt, and the weighted interval totals equal the
 dataset's interval summaries; (3) every external weight 0 equals psborrow2 `borrowing_none` within Monte Carlo error;
-(4) the refusals above. Also: Weibull RMST against the closed form; a patient censored at time 0 under pem gives the fit
+(4) the refusals above. Also: the Weibull closed-form RMST against numerical integration, and the result's RMST shape by shape; a patient censored at time 0 under pem gives the fit
 without that row; a prior without `dist` gives the default's draws; Python -> R -> result schema for weibull_ph and
-exponential (`tests/test_ps_commensurate.py`).
+exponential and pem (`tests/test_ps_commensurate.py`).
 
 ## Decisions and where each is implemented and checked
 

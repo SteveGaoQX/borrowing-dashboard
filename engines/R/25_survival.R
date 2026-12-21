@@ -143,8 +143,10 @@ SURVIVAL_QUANTITY_NOTE <- c(rmst_control = "RMST of the control arm up to t*", r
 # `chains` (MCMC control draws stacked chain by chain) makes the Monte Carlo SE use the effective sample size.
 # `population` (draws x N hazard multipliers of a covariate model, see surv_at) averages every survival and RMST over
 # those N participants (Lc and treatment_hazards are then the hazards at covariates 0).
+# rmst: optional list(control =, treatment =) of RMST-at-t* draws (one per row of Lc) computed by the engine from its own
+# model (PS commensurate Weibull, closed form); when given, they replace the piecewise-constant integral of Lc / Lt.
 assemble_survival <- function(Lc, dataset, estimand, execution, rules, log_hr = NULL, basis = "monte_carlo", chains = NULL, treatment_hazards = NULL,
-                              population = NULL) {
+                              population = NULL, rmst = NULL) {
   level <- execution$credible_level %||% 0.95
   b <- surv_breaks(dataset)
   ts <- survival_t_star(dataset, estimand)
@@ -163,7 +165,9 @@ assemble_survival <- function(Lc, dataset, estimand, execution, rules, log_hr = 
   M <- population
   if (!is.null(M) && (!is.matrix(M) || nrow(M) != nd || !ncol(M) || any(!is.finite(M)) || any(M <= 0)))
     stop("population must be a finite positive matrix with one row per draw", call. = FALSE)
-  draws <- list(rmst_control = rmst_at(Lc, ts$value, b, M), rmst_treatment = rmst_at(Lt, ts$value, b, M),
+  if (!is.null(rmst) && (length(rmst$control) != nd || length(rmst$treatment) != nd || any(!is.finite(c(rmst$control, rmst$treatment)))))
+    stop("rmst draws must be finite, one per control-hazard draw", call. = FALSE)
+  draws <- list(rmst_control = rmst$control %||% rmst_at(Lc, ts$value, b, M), rmst_treatment = rmst$treatment %||% rmst_at(Lt, ts$value, b, M),
                 survival_control = surv_at(Lc, ts$value, b, M), survival_treatment = surv_at(Lt, ts$value, b, M))
   draws$rmst_difference <- draws$rmst_treatment - draws$rmst_control
   est <- lapply(draws[c("rmst_control", "rmst_treatment", "rmst_difference", "survival_control", "survival_treatment")],

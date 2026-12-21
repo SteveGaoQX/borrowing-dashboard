@@ -70,26 +70,36 @@ test_that("check 1: each model equals a direct psborrow2 fit with the same rows,
   }
 })
 
-test_that("Weibull: RMST and survival at t* equal the closed form, also when t* is far below the last break", {
-  # RMST(t) = lambda^(-1/k) / k * Gamma(1/k) * P(Gamma(1/k) <= lambda t^k) for S(t) = exp(-lambda t^k)
-  rmst_w <- function(lam, k, t) lam^(-1 / k) / k * gamma(1 / k) * stats::pgamma(lam * t^k, 1 / k)
+test_that("Weibull: the closed-form RMST equals numerical integration, also for decreasing hazards and a small lambda", {
+  num <- function(lam, k, t) {   # piecewise on log-spaced pieces, so a long flat tail does not defeat integrate()
+    p <- sort(unique(c(0, pmin(t, 10^(-3:3)), t)))
+    sum(vapply(seq_len(length(p) - 1), function(j) stats::integrate(function(u) exp(-lam * u^k), p[j], p[j + 1], rel.tol = 1e-12, abs.tol = 0)$value, 0))
+  }
+  for (k in c(0.3, 0.6, 1, 2, 4)) for (lam in c(1e-6, 0.05, 1, 20)) for (t in c(1, 12, 1000)) {
+    ref <- num(lam, k, t)
+    expect_equal(ps_commensurate_weibull_rmst(lam, k, t), ref, tolerance = 1e-8, label = sprintf("k %g, lambda %g, t %g", k, lam, t))
+  }
+})
+
+test_that("Weibull: RMST and survival at t* in the result are exact for each shape, with t* far below the last break", {
+  num <- function(lam, k, t) stats::integrate(function(u) exp(-lam * u^k), 0, t, rel.tol = 1e-12, abs.tol = 0)$value
   ds <- pcs_data(); ds$endpoint$time_breaks <- list(0, 1000)
   est <- list(quantities = list("rmst_control", "rmst_treatment", "survival_control", "log_hr"), t_star = 1)
-  set.seed(3); nd <- 2000
-  for (case in list(list(a = stats::rnorm(nd, 0, 1e-3), k = 2 + stats::rnorm(nd, 0, 1e-3)),         # the shape 2, rate 1 example
-                    list(a = stats::rnorm(nd, -0.5, 0.3), k = stats::runif(nd, 0.6, 2.5)))) {
-    beta <- stats::rnorm(nd, -0.2, 0.1)
-    f <- list(model = "weibull_ph", breaks = c(0, 1000), current_log_hazard = matrix(case$a), external_log_hazard = matrix(case$a),
-              beta = beta, tau = stats::rgamma(nd, 1), shape = case$k, chains = 2L,
+  set.seed(3); nd <- 1000
+  for (k0 in c(0.6, 1, 2)) {                     # one shape at a time: errors of opposite sign cannot cancel
+    a <- stats::rnorm(nd, 0, 0.2); k <- k0 + stats::rnorm(nd, 0, 1e-3); beta <- stats::rnorm(nd, -0.2, 0.1)
+    f <- list(model = "weibull_ph", breaks = c(0, 1000), current_log_hazard = matrix(a), external_log_hazard = matrix(a),
+              beta = beta, tau = stats::rgamma(nd, 1), shape = k, chains = 2L,
               diag = list(max_rhat = 1, divergent_transitions = 0L, max_treedepth_hits = 0L, draws_retained = nd),
               pr = commensurate_survival_params(list(tau_prior = PS_COMMENSURATE_SURV_DEFAULTS$tau_prior), list()),
               beta_prior = log_hr_prior(est), note = NULL)
     r <- ps_commensurate_survival_summary(f, ds, est, pcs_ex(), list())
-    lam <- exp(case$a)
-    expect_equal(r$estimates$rmst_control$mean, mean(rmst_w(lam, case$k, 1)), tolerance = 1e-6)
-    expect_equal(r$estimates$rmst_treatment$mean, mean(rmst_w(lam * exp(beta), case$k, 1)), tolerance = 1e-6)
+    lam <- exp(a)
+    expect_equal(r$estimates$rmst_control$mean, mean(mapply(num, lam, k, 1)), tolerance = 1e-8, label = paste("rmst_control, shape", k0))
+    expect_equal(r$estimates$rmst_treatment$mean, mean(mapply(num, lam * exp(beta), k, 1)), tolerance = 1e-8, label = paste("rmst_treatment, shape", k0))
     expect_equal(r$estimates$survival_control$mean, mean(exp(-lam)), tolerance = 1e-10)
-    expect_match(r$borrowing$conflict_diagnostics$summary_grid, "1000 steps to t\\*")
+    expect_lte(length(r$survival$curves$time), 45)   # the curves stay on their own small grid
+    expect_match(r$borrowing$conflict_diagnostics$summary_grid, "closed form")
   }
   expect_equal(r$survival$time_breaks, c(0, 1000))
 })
