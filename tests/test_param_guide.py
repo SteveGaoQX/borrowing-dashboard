@@ -138,7 +138,7 @@ def test_continuous_ps_sam_delta_is_set_in_the_plan():
     r = rows_of(parameter_guide(comparison_plan(ds, dataset_dir=DATA, overrides={"RMAP": {"beta_prior": {"mean": "historical_mean"}}}), ds, REG))
     delta = r[("PS_SAM", "delta")]   # PS_SAM 1.2: required, the plan's clinical margin (before: the engine's 0.2 x sd)
     assert (delta["value"], delta["source"], delta["default"]) == ("3.295", "set in the plan", "required, no default")
-    assert r[("RMAP", "tau_prior")]["value"] == "not used: one historical study" and r[("RMAP", "robust_n")]["value"] == "1"
+    assert r[("RMAP", "tau_prior")]["value"].endswith("not used: one historical study") and r[("RMAP", "robust_n")]["value"] == "1"
     assert ("RMAP", "beta_prior") in r and ("RMAP", "beta_prior_sd") not in r           # the continuous schema, not the binary one
 
 
@@ -243,4 +243,17 @@ def test_one_study_map_settings_are_marked_unused():
     plan = comparison_plan(one, dataset_dir=DATA, overrides={"RMAP": {"tau_prior": {"dist": "HalfNormal", "scale": 0.5}}})
     r = rows_of(parameter_guide(plan, one, REG))
     assert r[("RMAP", "tau_prior")]["value"].endswith("not used: one historical study")
-    assert r[("RMAP", "n_components")]["value"] == "not used: one historical study"
+    assert r[("RMAP", "n_components")]["value"] == "4, not used: one historical study"
+
+
+def test_one_study_unused_map_settings_keep_their_source_and_open_questions():
+    """With one historical study, an unused MAP setting keeps its register / engine source, and one the plan asks for
+    still needs a value (the runner blocks on it)."""
+    one = load("synthetic_pscl_balanced_v1")
+    plan = example_plan(one, include_sensitivity=False)
+    plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] != "RMAP"]
+    r = rows_of(parameter_guide(comparison_plan(one, dataset_dir=DATA), one, REG))
+    assert r[("RMAP", "n_components")]["source"] == "register default" and r[("RMAP", "n_components")]["value"] == "4, not used: one historical study"
+    plan["missing_specifications"] = [{"field": "RMAP.tau_prior", "question": "Which between-study SD prior?", "blocking": True}]
+    g = {e["method_id"]: {x["param"]: x for x in e["rows"]} for e in parameter_guide(plan, one, REG)}
+    assert g["RMAP"]["tau_prior"]["needs_value"] and g["RMAP"]["tau_prior"]["value"] == "—; not used: one historical study"
