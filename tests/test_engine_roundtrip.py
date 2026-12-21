@@ -21,8 +21,8 @@ def test_gates_refuse_unconfirmed_and_stale_plans(dataset, plan_factory, tmp_pat
     plan["dataset_ref"]["data_hash"] = "sha256:" + "0" * 64
     with pytest.raises(ExecutionRefused, match="hash"):
         run_plan(plan, dataset, reg, out_root=tmp_path)
-    plan = plan_factory(dataset, [_cfg("ebpp", "EB_PP", {})])
-    with pytest.raises(ExecutionRefused, match="validation_pending"):
+    plan = plan_factory(dataset, [_cfg("cpp", "CALIBRATED_PP", {})])
+    with pytest.raises(ExecutionRefused, match="status implementation_needed; not executable"):
         run_plan(plan, dataset, reg, out_root=tmp_path)
     plan = plan_factory(dataset, [_cfg("nb", "NO_BORROW", {"engine": "analytic"}, "anchor_no_borrowing")],
                         missing_specifications=[{"field": "estimand.clinical_margin", "question": "what margin?", "blocking": True}])

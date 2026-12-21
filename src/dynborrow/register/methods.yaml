@@ -7,6 +7,8 @@ register_version: "0.1.0"
 updated: "2026-12-21"
 changelog:
   - "2026-12-21: TEST_THEN_POOL 1.2 -> 2.0 (test-then-pool method card, decisions 1-3): binary step one is the two-sided Fisher exact test by default (was the Pearson chi-square, which misses the paper's 109-149 pooling range; chi-square stays as test = chisq to reproduce 1.x); step two is the paper's one-sided Fisher exact test of treatment against the (pooled) control, difference 0 (was a one-sided Wald z-test), and a decision rule on another quantity or another threshold gets no decision, with a warning; continuous follows Li, Liu & Snavely (2020) Section 2.1: the historical arms and, after pooling, the control arm are combined by patients (was by precision; the same with one study whose sd equals the current control's). The R replay guard refuses 1.x analyses whose numbers change"
+  - "2026-12-21: CWPP 1.1 -> 1.2 (method cards item 13): gains the continuous endpoint, the RWD_lang project's code (bayes_ppp_func.R, weighted_lm.stan; a covariate matrix in place of its two fixed covariates), Bayesian, mean difference; survival unchanged. No binary version"
+  - "2026-12-21: EB_PP 0.2 -> 1.0, validation_pending -> ready, continuous only (method cards items 46, 52, 53): binary is not offered and the survival extension is out of the register (its engine stays in engines/R, not reachable from plans); the continuous model is unchanged (Gravestock and Held 2017 equation (4); several historical studies pooled with one common delta, Gravestock and Held 2019 Pooled)"
   - "2026-12-21: SAM 1.4 -> 2.0 (Steve, 2026-12-20: several historical studies use the MAP prior; SAM method card, decisions 1 and 4): binary and continuous with two or more historical studies use the MAP prior as the informative component by default (was the pooled studies), fitted as for RMAP: binary tau ~ HalfNormal(1) (the SAMprior vignette's; was HalfNormal(0.5) on the map option), continuous HalfNormal(sigma_h / 2), at most 4 mixture components (was 3); n_components and mcmc are settings; warnings for 2 studies and gMAP Rhat > 1.05. One study unchanged (the paper's prior from the study). theta_h is always the informative mean and the weight method follows prior_odds (the engine no longer reads theta_h or method_w). Survival unchanged"
   - "2026-12-21: NO_BORROW 1.2 -> 2.0 and FULL_POOL 1.2 -> 2.0 (Steve, 2026-12-20, method cards item 38): the anchors default to hdbayes, the model of PP_FIXED's engine at a0 = 0 / 1 (binary and continuous: glm.post on the current trial / glm.pp at a0 = 1; survival: pwe.post / pwe.pp at a0 = 1, proportional hazards), covariates following adjust; the closed form stays as engine analytic, which the benchmarks, simulations and stored specs name. The runner refuses saved 1.x anchor analyses that name no engine"
   - "2026-12-21: PP_FIXED 2.0 -> 3.0 and NPP 2.0 -> 3.0 (Steve, 2026-12-20, method cards items 35 and 36): binary NPP defaults to hdbayes glm.npp (logistic, one a0 per historical study each with its own C(a0) by bridge sampling on a refined a0 grid, covariates from the records; quadrature stays as the reference and the benchmarks, simulations and stored specs name it); the binary intercept prior of the hdbayes engines is N(0, 1.8^2), close to Beta(1, 1) on the control rate (was hdbayes' N(0, 10^2)). Continuous and survival unchanged. The runner refuses saved binary PP_FIXED 2.x analyses on hdbayes and binary NPP 1.x / 2.x analyses on the default engine"
@@ -269,7 +271,7 @@ methods:
       interval, which gives the model the same likelihood as the patients themselves (summaries no set of whole patients can
       have are refused). The plan's Gamma priors are not used. At a0 = 0 / 1 this is the model of NO_BORROW / FULL_POOL (hdbayes pwe.post / pwe.pp at a0 = 1);
       their analytic reference engine instead gives each arm its own hazard in every interval with Gamma priors.
-      Survival reference engine analytic (the previous survival engine, kept as a reference and used by EB_PP): in every
+      Survival reference engine analytic (the previous survival engine, kept as a reference): in every
       interval k the Poisson likelihood of a historical study's events r_hk with exposure E_hk raised to a0 gives the
       control hazard prior Gamma(a + sum_h a0_h r_hk, b + sum_h a0_h E_hk) with Gamma(a, b) = control_vague_prior.
     weight_definition: a0_fixed (analyst-specified discount in [0, 1]; the same a0 applies to every historical study unless a vector is given)
@@ -339,7 +341,7 @@ methods:
               max_treedepth: {type: integer, minimum: 1}
     engines:
       - {name: hdbayes, package: hdbayes, function: "glm.pp (binary, continuous; glm_pp.stan with get.stan.data.pp, 35_engine_power_prior_hdbayes.R); pwe.pp (survival; get.pwe.stan.data.pp + pwe_pp, 35_engine_power_prior_survival.R)", site: local_if_stan, note: "the default engine on every endpoint, with covariates; hdbayes 0.2.0 pinned, CmdStan; a program missing from the installed package is compiled into DYNBORROW_CMDSTAN_CACHE and reused; runs locally where DYNBORROW_LOCAL_STAN=1"}
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form, no covariates; reference for tests and benchmarks (continuous: engine_pp_fixed_normal, arm sds known; survival: engine_pp_fixed_survival, the previous survival engine, also used by EB_PP)"}
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form, no covariates; reference for tests and benchmarks (continuous: engine_pp_fixed_normal, arm sds known; survival: engine_pp_fixed_survival, the previous survival engine)"}
       - {name: BayesPPD, package: BayesPPD, function: two.grp.fixed.a0, note: "package engine; cross-check of analytic only; binary"}
     assumptions:
       - the discount is chosen before seeing the current data (not data-adaptive)
@@ -962,12 +964,12 @@ methods:
     diagnostics_required: [the weight w and c, the absolute log HR of external vs trial controls, events in each control group, bootstrap resamples fitted]
 
   - method_id: CWPP
-    name: Case-weighted power prior (survival)
+    name: Case-weighted power prior
     family: covariate_aware
     review_row: B5
-    version: "1.1"
+    version: "1.2"
     status: ready
-    endpoints: [survival]
+    endpoints: [continuous, survival]
     references:
       - "Kwiatkowski, Zhu, Li, Pang, Lieberman, Psioda (2024) Case weighted power priors for hybrid control analyses with time-to-event data. Biometrics 80(2):ujae019."
     model: >
@@ -987,7 +989,20 @@ methods:
       one-sided Wald z-tests. Cut points: one set for the event and the censoring
       model; by default one cut at the median external censoring time (the authors' censoring cut; they cut the event
       model at the median event time).
-    weight_definition: cwpp_mean_case_weight (mean final case weight of the external control rows, one row per patient and interval reached); not a single power-prior a0
+      Continuous endpoint (the paper and the authors' code are survival only): the RWD_lang project's code
+      (codebase/own_projects/RWD_lang/R/func/methods/bayes_ppp_func.R, weighted_lm.stan), its functions called as written:
+      compute_post_param_gibbs() fits a Bayesian linear regression of the outcome on the covariates to the trial controls
+      (Gibbs, beta ~ N(0, 10^6 I), 1/sigma^2 ~ Gamma(1, 1), 400 draws); compute_bayes_ppp_w() gives each external
+      control the Box p-value of its outcome under N(x'beta, sigma^2), averaged over the draws (100 predictive draws per
+      parameter draw), as its case weight, with no shrinkage and no overall discount. The weighted linear model
+      y ~ N(beta0 + theta z + x'beta, sigma) is then sampled in Stan with weight 1 for the trial records and the case weight
+      for each external control, the whole normal log density weighted (sigma included), normal(0, 1000) priors on the
+      coefficients and half-Cauchy(0, 1000) on sigma, one chain, 3,000 warmup, 5,000 iterations, every 10th kept (200
+      draws), as compute_bayes_ppp_estimator() runs it. That function and weighted_lm.stan take exactly two covariates named
+      X and X_cat; the engine's cwpp_weighted_lm.stan is weighted_lm.stan with a covariate matrix in their place. theta,
+      the treatment coefficient, is reported as the mean difference (credible interval, decision probabilities from the
+      draws). No binary version.
+    weight_definition: "cwpp_mean_case_weight (mean final case weight of the external controls; survival: of the external control rows, one row per patient and interval reached); not a single power-prior a0"
     ess_definition: none
     param_guide:
       cut_points: "Cut points of the piecewise-exponential event and censoring models. Default: one cut at the median external censoring time. Every interval must contain external censorings, or the fit stops."
@@ -996,6 +1011,7 @@ methods:
       q: "Steepness of the overall discount around c_star: larger = closer to an on/off switch (the authors' scripts use 400 with c_star 0.495)."
       n_param_draws: "Parameter draws over which each Box p-value is averaged: more = less Monte Carlo noise in the weights and slower."
       n_boot: "Bootstrap resamples for the SE of the RMST difference (the three groups resampled separately, the whole fit redone). Each is a full fit, about 3 s on 500 patients: 100 take about 5 minutes."
+      engine: "Continuous endpoint only, one choice (rstan): the RWD_lang Gibbs fit, Box p-value weights and the weighted linear model in Stan. It sets where the fit runs, not the model."
     data_requirements: {historical_studies: ">=1, every one participant-level", participant_level: true}
     params_schema:
       type: object
@@ -1007,13 +1023,21 @@ methods:
         q: {type: number, exclusiveMinimum: 0, maximum: 1000, default: 20, description: "steepness of the overall discount"}
         n_param_draws: {type: integer, minimum: 1, maximum: 100, default: 5, description: "parameter draws per Box p-value"}
         n_boot: {type: integer, minimum: 2, maximum: 2000, default: 100, description: "bootstrap resamples for the SE of the RMST difference (each one a full fit, about 3 s)"}
+    params_schema_by_endpoint:
+      continuous:   # the RWD_lang code has no settings; engine only routes the Stan fit (local where DYNBORROW_LOCAL_STAN=1)
+        type: object
+        additionalProperties: false
+        properties:
+          engine: {enum: [rstan], default: rstan, description: "the continuous version's only engine (rstan); survival runs fit_adaptive_ph"}
     engines:
-      - {name: fit_adaptive_ph, package: ks, function: "fit_adaptive_ph(data, cutpts, cov.names, nsamp_param, c_star, p_star, q, rmst_tau = t*, power_eta)", note: "frequentist; codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R"}
-    assumptions: ["proportional hazards with piecewise-constant baseline hazard; the covariates enter the hazard linearly; the trial's event model is the reference for the external controls; censoring of the external controls follows the external censoring model"]
+      - {name: fit_adaptive_ph, package: ks, function: "fit_adaptive_ph(data, cutpts, cov.names, nsamp_param, c_star, p_star, q, rmst_tau = t*, power_eta)", note: "frequentist; survival; codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R"}
+      - {name: rstan, package: rstan, function: "compute_post_param_gibbs + compute_bayes_ppp_w (RWD_lang bayes_ppp_func.R) + sampling(cwpp_weighted_lm.stan)", site: local_if_stan, note: "Bayesian; continuous; engines/R/38_engine_cwpp_continuous.R"}
+    assumptions: ["survival: proportional hazards with piecewise-constant baseline hazard; the covariates enter the hazard linearly; the trial's event model is the reference for the external controls; censoring of the external controls follows the external censoring model", "continuous: a normal linear model with the covariates as main effects and one residual SD, shared by the trial and the external controls; the trial controls' regression is the reference for the external controls"]
     validation_evidence:
       - "fit_adaptive_ph(): fixed-weight fits, censoring counts and RMST match independent likelihood and integration checks (93 of 93 required); one of 10 Box-p KDE accuracy diagnostics misses its target (codebase/methods/B5_case_weighted_pp/runs, test-cwpp-survival.R). The engine gives exactly what fit_adaptive_ph() gives on the same records and seed (test-cwpp.R)."
-    support_boundaries: ["survival only; needs participant-level covariates (numeric, none of them a design column) and every external study as participant-level records, pooled into one external group; at least 5 external censorings; one set of cut points for the event and the censoring model, and every interval must contain external censorings (the fit stops otherwise; the authors cut the censoring model separately); refuses a t* beyond the shorter of the two current arms' longest follow-up; records keep their own follow-up beyond the last time break; the log HR is conditional on the covariates, unlike the unadjusted log HR of the other survival methods; the RMST has no SE and is not an estimate of the comparison table; the case weights carry Monte Carlo error (Box p-values from 10,000 predictive draws, n_param_draws parameter draws; the seed fixes them); confidence intervals, never credible; no decision probabilities; the SE treats the weights as fixed; treated without events, a weighted fit that does not converge, or a log HR beyond +-10 or SE above 100 gives the result with a first warning that the log HR is not estimable, marked estimable = false so no rule is judged on it (no conclusion); trial controls without events stop fit_adaptive_ph(), and the run gate refuses them before the run, as it refuses cut points outside (0, longest follow-up), at or beyond the end of the current trial's follow-up (the trial's event model is fitted on its records alone), or with an interval external follow-up reaches without external censoring; the planning check applies the same to every value of a sensitivity grid"]
-    diagnostics_required: [cut points and their source, the mean Box p-value and the overall discount, min / mean / max case weight, RMST of both arms at t*, bootstrap resamples fitted]
+      - "continuous: the engine's case weights equal a direct call of the RWD_lang functions (compute_post_param_gibbs, compute_bayes_ppp_w) on the same records and seed, and agree with the paper's Box p-value for a normal predictive, 2 (1 - Phi(|y - mu| / sigma)) averaged over the draws, to the code's Monte Carlo error (within 0.02, 300 external controls); cwpp_weighted_lm.stan's log density equals RWD_lang's weighted_lm.stan's with two covariates (1e-10) and the weighted likelihood written out (test-cwpp-continuous.R). Not checked against another implementation of a continuous case-weighted power prior (there is none) and no operating characteristics simulated here; RWD_lang's own experiment 27 found type I error 0.13-0.25 at nominal 0.05 (Rockfish backup, not in the repository)"
+    support_boundaries: ["survival: needs participant-level covariates (numeric, none of them a design column) and every external study as participant-level records, pooled into one external group; at least 5 external censorings; one set of cut points for the event and the censoring model, and every interval must contain external censorings (the fit stops otherwise; the authors cut the censoring model separately); refuses a t* beyond the shorter of the two current arms' longest follow-up; records keep their own follow-up beyond the last time break; the log HR is conditional on the covariates, unlike the unadjusted log HR of the other survival methods; the RMST has no SE and is not an estimate of the comparison table; the case weights carry Monte Carlo error (Box p-values from 10,000 predictive draws, n_param_draws parameter draws; the seed fixes them); confidence intervals, never credible; no decision probabilities; the SE treats the weights as fixed; treated without events, a weighted fit that does not converge, or a log HR beyond +-10 or SE above 100 gives the result with a first warning that the log HR is not estimable, marked estimable = false so no rule is judged on it (no conclusion); trial controls without events stop fit_adaptive_ph(), and the run gate refuses them before the run, as it refuses cut points outside (0, longest follow-up), at or beyond the end of the current trial's follow-up (the trial's event model is fitted on its records alone), or with an interval external follow-up reaches without external censoring; the planning check applies the same to every value of a sensitivity grid", "continuous: the RWD_lang code as written where it is general, so the case weights are not shrunk or discounted (the paper's Web Appendix B shows such weights raise type I error) and the weights multiply sigma's part of the log density too, which pulls sigma down because the high weights go to external controls with small residuals; one chain of 200 kept draws (decision probabilities carry Monte Carlo error, reported as mc_se); the weight model is fitted on the trial controls only and needs more trial controls than coefficients, with covariates not collinear among them; every external study pooled into one external group; reports mean_difference only, and the run gate refuses a decision rule on another quantity; takes no parameters"]
+    diagnostics_required: [cut points and their source, the mean Box p-value and the overall discount, min / mean / max case weight, RMST of both arms at t*, bootstrap resamples fitted, "continuous: min / mean / max case weight, sigma of the weighted fit next to the trial-only least-squares sigma, MCMC diagnostics"]
 
   - method_id: ADJ_REG
     name: Covariate-adjusted regression with g-computation (benchmark reference, modular)
@@ -1274,15 +1298,18 @@ methods:
     name: Empirical-Bayes power prior
     family: power_prior
     review_row: A3a
-    version: "0.2"
-    status: validation_pending
-    endpoints: [binary, continuous, survival]
-    reason: binary author implementation has worked-example checks but no platform adapter or completed OC reproduction; continuous closed-form and the in-house survival extension are available in development mode.
+    version: "1.0"
+    status: ready
+    endpoints: [continuous]
     references:
       - "Gravestock and Held (2017), Adaptive power priors with empirical Bayes for clinical trials, Pharmaceutical Statistics 16:349-360. https://doi.org/10.1002/pst.1814; Supplement A.3 equations (3)-(4) and A.1 normal posterior."
-    model: Continuous uses Gravestock and Held (2017) Supplement A.3 equation (4) for one history, known SEs and a flat initial control prior, with the A.1 normal posterior; several historical studies follow Gravestock and Held (2019) Pooled, one common delta, which with known SEs is equation (4) for the studies combined into one precision-weighted mean and SE. Survival uses the normalized power prior with discounts selected by maximizing the current control marginal likelihood. Survival uses independent Gamma-PWE hazards and jointly estimated study-specific discounts shared across intervals (Combined), or one common discount (Pooled). Posterior inference conditions on the estimated discounts.
-    weight_definition: continuous weight is the marginal-MLE historical likelihood exponent delta; survival weight is the exposure-weighted mean of marginal-MLE discounts; individual study discounts and borrowed events are reported in diagnostics
-    ess_definition: continuous prior ESS is current-control SD squared times discounted historical precision; survival prior ENE is the sum of Gamma shapes; borrowed events are the discounted historical event counts
+      - "Gravestock and Held (2019), Power priors based on multiple historical studies for binary outcomes, Biometrical Journal 61:1201-1218. https://doi.org/10.1002/bimj.201700246; the Pooled approach (one common delta for all historical studies)."
+    model: Continuous endpoint only. The historical control likelihood is raised to a power delta in [0, 1], and delta is the value that maximizes the marginal likelihood of the current control mean (empirical Bayes); with known SEs and a flat initial control prior this maximum has the closed form of Gravestock and Held (2017) Supplement A.3 equation (4), and the control posterior is the A.1 normal posterior at that delta. Several historical studies follow Gravestock and Held (2019) Pooled, one common delta for all of them, which with known SEs is equation (4) for the studies combined into one precision-weighted mean and SE. Posterior inference conditions on the estimated delta. Only the control arm borrows.
+    weight_definition: the marginal-MLE historical likelihood exponent delta (one common delta for all historical studies)
+    ess_definition: prior ESS is current-control SD squared times the discounted historical precision
+    param_guide:
+      engine: "analytic only: delta from Gravestock and Held (2017) equation (4) in closed form, then the conjugate normal posterior of the control mean; several historical studies are combined into one precision-weighted mean and SE first."
+      initial_prior: "flat only: the initial control prior of the paper's closed form; the plan's control_vague_prior is not used by this method."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema: {type: object, properties: {}, additionalProperties: false}
     params_schema_by_endpoint:
@@ -1292,22 +1319,15 @@ methods:
         properties:
           engine: {type: string, const: analytic, default: analytic}
           initial_prior: {type: string, const: flat, default: flat}
-      survival:
-        type: object
-        additionalProperties: false
-        properties:
-          engine: {type: string, const: marginal_mle, default: marginal_mle}
-          weight_mode: {type: string, enum: [combined, pooled], default: combined}
-          grid_size: {type: integer, minimum: 65, maximum: 4097, default: 257}
     engines:
       - {name: analytic, package: borrowengines, site: local, endpoints: [continuous]}
-      - {name: marginal_mle, package: borrowengines, site: local, endpoints: [survival]}
-    assumptions: ["continuous uses known positive SEs and a flat initial control prior; several historical studies are pooled into one with one common delta", "survival assumes independent censoring and prespecified common time intervals with positive proper Gamma baseline priors", "no covariates"]
+    assumptions: ["known positive SEs and a flat initial control prior", "several historical studies share one delta (Pooled)", "no covariates"]
     validation_evidence:
-      - "2026-11-30: continuous equation (4) checked against all 81 reviewed conflict-grid values at absolute tolerance 1e-12; R dispatcher, posterior integration and Python-to-R schema round-trip tests in test-eb-pp-normal.R and test_eb_pp_normal.py; saved results in runs/continuous_closed_form."
-      - "2026-11-07: test-eb-pp-survival.R compares the normalized marginal with direct Gamma integration (1e-8), independently optimized objectives (1e-7), exact conditional survival/RMST moments within Monte Carlo error, and independent log-HR integration (1e-5); test_eb_pp_survival.py checks pending gates, schema/parameter parity and SciPy round trips."
-      - "Survival reference checks and censored survival OC are in runs/7 and runs/8. OC report bias, coverage, rejection and Monte Carlo uncertainty; they do not establish uniform type I error control."
-    support_boundaries: ["survival is an in-house A3a extension; the StudyPrior snapshot has no survival implementation", "discounts use current control data only", "discount estimation uncertainty is not propagated", "log HR is a separately labelled proportional-hazards working model", "continuous requires at least one history and known positive SEs with a flat initial control prior; several histories are pooled into one with one common delta (Gravestock and Held 2019 Pooled); shared control_vague_prior is not applied"]
+      - "equation (4) matches all 81 reviewed conflict-grid values at absolute tolerance 1e-12 (runs/continuous_closed_form; test-eb-pp-normal.R); delta equals an independent numerical maximisation of the current control's marginal likelihood on 2,000 random inputs (relative error at most 3.8e-7, the optimizer's precision), and the posterior mean and variance equal numerical integration (codebase/methods/A3a_eb_pp/code/jiayue_continuous_validation)"
+      - "several historical studies: delta equals a numerical maximisation of the marginal likelihood of the product of the study likelihoods raised to one common delta (1e-5), and equals equation (4) on the precision-weighted combined study (1e-12) (test-eb-pp-normal.R, tests/test_eb_pp_normal.py)"
+      - "the Pooled definition reproduces Gravestock and Held (2019) Table 1 Pooled delta 0.251 (the binary cure example, with the authors' StudyPrior; codebase/methods/A3a_eb_pp/smoke_result.json)"
+      - "when delta < 1 the prior-predictive p-value of the resulting prior is 0.3173 by construction: delta puts the current mean one predictive SD from the historical mean"
+    support_boundaries: ["continuous endpoint only, at least one historical study, known positive SEs, flat initial control prior; the plan's control_vague_prior is not used", "several historical studies are pooled into one with one common delta (Gravestock and Held 2019 Pooled); Combined and Separate are not offered", "the uncertainty of the estimated delta is not propagated to the posterior", "binary and survival are not offered"]
 
   - method_id: ELASTIC_PRIOR
     name: Elastic prior (step elastic function)

@@ -216,4 +216,4 @@ def test_register_text_lists_are_plain_strings(method_id):
     for key, value in REG.get(method_id).doc().items():
         if isinstance(value, list) and key not in ("engines", "references"):
             assert all(isinstance(x, str) for x in value), (method_id, key)
-    assert len(REG.get(method_id).doc()["support_boundaries"]) == 1
+    assert len(REG.get(method_id).doc()["support_boundaries"]) == (2 if method_id == "CWPP" else 1)   # CWPP: survival, continuous

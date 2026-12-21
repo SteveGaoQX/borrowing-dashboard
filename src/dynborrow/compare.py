@@ -105,7 +105,9 @@ def anchor_positions(results: list[dict]) -> list[dict[str, Any]]:
             notes.append("no ELIR ESS for this engine (no Beta- or normal-mixture effective prior)")
         elif _ess(nb) is None or _ess(fp) is None:   # NO_BORROW / FULL_POOL 2.0 on hdbayes report no ELIR ESS
             notes.append("the anchors report no ELIR ESS (engine hdbayes): ESS position undefined")
-        if "mean" not in (pc or {}):
+        if pc is None and r.get("decision_probabilities"):   # Bayesian without a control estimate (CWPP continuous)
+            notes.append("no control-arm estimate: estimate and precision positions not defined")
+        elif "mean" not in (pc or {}):
             notes.append("frequentist estimate: decision-probability and precision positions not defined")
         if notes:
             row["note"] = "; ".join(notes)
