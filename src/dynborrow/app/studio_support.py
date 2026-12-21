@@ -646,7 +646,7 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
         return (f"No default: the time point at which survival and RMST are compared, in {unit}, from your estimand"
                 + (f" (at most {floor_text(lim)}: within the current trial's follow-up and the last time break, so that "
                    f"every method is compared at it)." if lim else "."))
-    if (method_id, endpoint) == ("RMAP", "continuous") and param == REQUIRED_VALUES[(method_id, endpoint)][0]:
+    if endpoint == "continuous" and method_id in ("RMAP", "EB_RMAP") and param == "beta_prior":   # the centre of the MAP intercept
         return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "
                 "units: the pooled mean of all historical patients, or your own number. Its SD is one patient's information.")
     name = dataset["endpoint"].get("name", "outcome")
