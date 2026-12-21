@@ -44,6 +44,8 @@ def test_register_and_compatibility(dataset):
     assert not row["compatible"] and "participant records" in " ".join(row["reasons"])
     assert "participant records" in survival_param_issues("ELASTIC_PRIOR", {"q0": 0.9}, summ)[0]
     assert survival_param_issues("ELASTIC_PRIOR", {"q0": 0.9}, _one_study(surv)) == []
+    none = _one_study(surv); none["historical"] = [dict(none["historical"][0], interval_exposure=[0] * len(none["historical"][0]["interval_exposure"]))]
+    assert "no follow-up" in survival_param_issues("ELASTIC_PRIOR", {"q0": 0.9}, none)[0]
 
 
 def test_end_to_end_binary(dataset, plan_factory, tmp_path):

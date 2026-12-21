@@ -118,6 +118,16 @@ test_that("the posterior is exact: the hazard ratio by numerical integration, th
   L1 <- rgamma(es_exec$n_draws, ck[1], bb[1] + cc$E[1] + exp(q$draws) * tt$E[1])
   expect_equal(mean(L1), e_theta1, tolerance = 4 * sd(L1) / sqrt(es_exec$n_draws) / e_theta1)
   expect_equal(res$survival$log_hr$label, "marginal")
+  # the engine's own hazard draws: survival of each arm at t* against its integral over the hazard ratio's posterior,
+  # given HR the control hazards are independent Gammas, so E[S_c(t)] = prod_k (R_k / (R_k + d_k))^c_k with
+  # R_k = rate_k + E_ck + HR E_tk, and S_t(t) uses HR d_k in place of d_k
+  t <- res$survival$t_star; dk <- interval_overlap(t, unlist(ds$endpoint$time_breaks))
+  es <- function(h, trt) vapply(h, function(x) { R <- bb + cc$E + x * tt$E; prod((R / (R + (if (trt) x else 1) * dk))^ck) }, 0)
+  for (trt in c(FALSE, TRUE)) {
+    want <- stats::integrate(function(h) es(h, trt) * kern(h), 0, Inf, rel.tol = 1e-10)$value / Z
+    got <- res$estimates[[if (trt) "survival_treatment" else "survival_control"]]
+    expect_equal(got$mean, want, tolerance = 4 * got$sd / sqrt(es_exec$n_draws) / want)
+  }
   expect_true(all(c("rmst_difference", "survival_control", "log_hr") %in% names(res$estimates)))
   # log_hr only when the plan asks for it; the RMST draws do not change
   no_hr <- engine_elastic_survival(ds, list(q0 = 0.95), surv_estimand(log_hr = FALSE), es_exec)
@@ -151,6 +161,10 @@ test_that("ELASTIC_PRIOR survival refuses interval summaries, several studies, a
   expect_error(engine_elastic_survival(bad, list(q0 = .9), surv_estimand(), es_exec), "records give exposure")
   bad <- es_records_dataset(); bad$historical[[1]]$n <- bad$historical[[1]]$n + 1
   expect_error(engine_elastic_survival(bad, list(q0 = .9), surv_estimand(), es_exec), "records but the dataset says n")
+  # historical rows of a treatment arm are never borrowed as controls
+  bad <- es_records_dataset(); f <- file.path(attr(bad, "base_dir"), "p.csv"); df <- utils::read.csv(f)
+  df$arm[df$source == "historical"][1] <- "treatment"; utils::write.csv(df, f, row.names = FALSE)
+  expect_error(engine_elastic_survival(bad, list(q0 = .9), surv_estimand(), es_exec), "historical rows must be control arm")
 })
 
 test_that("ELASTIC_PRIOR runs on survival through the dispatcher, with the comparison block", {
