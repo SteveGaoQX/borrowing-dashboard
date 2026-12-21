@@ -823,6 +823,56 @@ methods:
     support_boundaries: [survival only; every external study must be participant-level (pooled into one external group); refuses when either control group (trial or external) has no event, where step 1 is undefined; refuses a t* beyond the shorter of the two current arms' longest follow-up (as PSKM's tau); records keep their own follow-up beyond the last time break; no covariates; confidence intervals, never credible; no decision probabilities; the SE treats w as fixed; the RMST difference has no SE and is not an estimate of the comparison table; the paper's numbers have not been reproduced with the Cox version (the paper simulates with exponential models)]
     diagnostics_required: [the weight w and c, the absolute log HR of external vs trial controls, events in each control group, RMST difference at t*]
 
+  - method_id: CWPP
+    name: Case-weighted power prior (survival)
+    family: covariate_aware
+    review_row: B5
+    version: "1.0"
+    status: ready
+    endpoints: [survival]
+    references:
+      - "Kwiatkowski, Zhu, Li, Pang, Lieberman, Psioda (2024) Case weighted power priors for hybrid control analyses with time-to-event data. Biometrics 80(2):ujae019."
+    model: >
+      Frequentist fit of the paper's weighted piecewise-exponential model, through fit_adaptive_ph() in
+      codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R, called as written (Steve's RWD_survival rewrite with
+      censoring counted once per person and the stop for an interval without external censoring; its differences from the
+      authors' supplement scripts are in the B5 README). Records are split at the cut points; a Poisson GLM with the
+      covariates and one log hazard per interval is the proportional-hazards model. Every external control row (one per
+      patient and interval reached) gets a Box p-value: where its observed time in the interval falls in the predictive
+      distribution of min(event, censoring) from the trial's event model and the external censoring model, averaged over
+      n_param_draws parameter draws. The p-values are shrunk towards 0.5 (p_star) and multiplied by one overall discount
+      1 / (1 + exp(-q (mean p - c_star))); the weighted GLM of all records gives the log HR of treatment vs control,
+      conditional on the covariates, with its model-based SE (weights treated as fixed). Decision rules on log_hr are
+      one-sided Wald z-tests. fit_adaptive_ph() also gives the RMST of both arms at t*, standardised over the trial's
+      patients, without an SE; they are reported in the diagnostics. Cut points: one set for the event and the censoring
+      model; by default one cut at the median external censoring time (the authors' censoring cut; they cut the event
+      model at the median event time).
+    weight_definition: cwpp_mean_case_weight (mean final case weight of the external control rows, one row per patient and interval reached); not a single power-prior a0
+    ess_definition: none
+    param_guide:
+      cut_points: "Cut points of the piecewise-exponential event and censoring models. Default: one cut at the median external censoring time. Every interval must contain external censorings, or the fit stops."
+      p_star: "Shrinkage of each Box p-value towards 0.5: 1 = none, larger = case weights closer together. The paper's choice is 3; this code's default 1.5."
+      c_star: "Centre of the overall discount: when the mean Box p-value falls well below it, all external controls are discounted. With q, sets how sharply."
+      q: "Steepness of the overall discount around c_star: larger = closer to an on/off switch (the authors' scripts use 400 with c_star 0.495)."
+      n_param_draws: "Parameter draws over which each Box p-value is averaged: more = less Monte Carlo noise in the weights and slower."
+    data_requirements: {historical_studies: ">=1, every one participant-level", participant_level: true}
+    params_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        cut_points: {type: array, items: {type: number, exclusiveMinimum: 0}, minItems: 1, description: "cut points of the event and censoring models; default one cut at the median external censoring time"}
+        p_star: {type: number, minimum: 1, maximum: 10, default: 1.5, description: "shrinkage of the Box p-values towards 0.5"}
+        c_star: {type: number, minimum: 0, maximum: 1, default: 0.5, description: "centre of the overall discount"}
+        q: {type: number, exclusiveMinimum: 0, maximum: 1000, default: 20, description: "steepness of the overall discount"}
+        n_param_draws: {type: integer, minimum: 1, maximum: 100, default: 5, description: "parameter draws per Box p-value"}
+    engines:
+      - {name: fit_adaptive_ph, package: ks, function: "fit_adaptive_ph(data, cutpts, cov.names, nsamp_param, c_star, p_star, q, rmst_tau = t*, power_eta)", note: "frequentist; codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R"}
+    assumptions: [proportional hazards with piecewise-constant baseline hazard; the covariates enter the hazard linearly; the trial's event model is the reference for the external controls; censoring of the external controls follows the external censoring model]
+    validation_evidence:
+      - "fit_adaptive_ph(): fixed-weight fits, censoring counts and RMST match independent likelihood and integration checks (93 of 93 required); one of 10 Box-p KDE accuracy diagnostics misses its target (codebase/methods/B5_case_weighted_pp/runs, test-cwpp-survival.R). The engine gives exactly what fit_adaptive_ph() gives on the same records and seed (test-cwpp.R)."
+    support_boundaries: [survival only; needs participant-level covariates (numeric, none of them a design column) and every external study as participant-level records, pooled into one external group; at least 5 external censorings; one set of cut points for the event and the censoring model, and every interval must contain external censorings (the fit stops otherwise; the authors cut the censoring model separately); refuses a t* beyond the shorter of the two current arms' longest follow-up; records keep their own follow-up beyond the last time break; the log HR is conditional on the covariates, unlike the unadjusted log HR of the other survival methods; the RMST has no SE and is not an estimate of the comparison table; the case weights carry Monte Carlo error (Box p-values from 10,000 predictive draws, n_param_draws parameter draws; the seed fixes them); confidence intervals, never credible; no decision probabilities; the SE treats the weights as fixed]
+    diagnostics_required: [cut points and their source, the mean Box p-value and the overall discount, min / mean / max case weight, RMST of both arms at t*]
+
   - method_id: ADJ_REG
     name: Covariate-adjusted regression with g-computation (benchmark reference, modular)
     family: covariate_aware

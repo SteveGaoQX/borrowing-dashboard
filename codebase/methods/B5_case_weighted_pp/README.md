@@ -64,6 +64,28 @@ weights treated as fixed; a case-weighted commensurate prior in Stan (`com_a0.st
 Paper: Kwiatkowski E, Zhu J, Li X, Pang H, Lieberman G, Psioda MA (2024). *Biometrics* 80(2):ujae019,
 doi:10.1093/biomtc/ujae019 (PMC10968526; arXiv 2305.05913). Review row B5.
 
+## Studio
+
+`CWPP` (`engines/R/38_engine_cwpp.R`, register entry in `src/dynborrow/register/methods.yaml`) calls
+`fit_adaptive_ph()` from `code/freq_ppp_repaired.R` as written, on the participant-level records with every listed
+covariate (every external study pooled into one external group):
+- reports the log HR of treatment vs control, conditional on the covariates, with the weighted GLM's model-based SE and
+  a Wald interval; decision rules on `log_hr` are one-sided Wald z-tests;
+- the RMST of both arms at t* that `fit_adaptive_ph()` also returns has no SE, so it is in the diagnostics, not an
+  estimate;
+- cut points: the code uses one set for the event and the censoring model and stops when an interval has no external
+  censoring. The default is one cut at the median external censoring time (the authors' censoring cut). The authors'
+  event cut, the median event time, would leave the first interval without external censoring on data with
+  administrative censoring (the example `synthetic_pskm_v1`: external censorings at 18-30 months, median event time 6).
+  Separate censoring cut points, as the authors have them, are a TODO; the default changes once that is done and checked;
+- defaults p_star 1.5, c_star 0.5, q 20, n_param_draws 5 as in the code; the seed is set before the fit;
+- `freq_ppp_repaired.R`'s `require()` calls would attach MASS, ks and survival in the engine process; the file is sourced
+  into an environment where they do nothing.
+
+`engines/tests/testthat/test-cwpp-engine.R` checks that the engine gives exactly what `fit_adaptive_ph()` gives on the
+same records and seed (defaults, and the authors' p 3, c 0.495, q 400 with two cut points); `tests/test_cwpp.py` checks
+the register, compare-all, the Studio tables and one run through the runner with the result schema.
+
 ## Candidate code
 
 | # | name | kind | version | URL | endpoints | snapshot path |

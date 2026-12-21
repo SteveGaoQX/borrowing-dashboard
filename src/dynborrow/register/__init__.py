@@ -100,6 +100,29 @@ def tan_data_issues(dataset: dict) -> list[str]:
     return []
 
 
+def cwpp_data_issues(dataset: dict) -> list[str]:
+    """What the case-weighted power prior (CWPP) needs from a survival dataset beyond the endpoint; the same rules as
+    cwpp_records() in engines/R/38_engine_cwpp.R."""
+    pl = dataset.get("participant_level") or {}
+    cols = pl.get("columns") or {}
+    covs = list(cols.get("covariates") or [])
+    hist = dataset.get("historical") or []
+    out: list[str] = []
+    if not covs:
+        out.append("CWPP needs at least one covariate in the participant-level records")
+    mapped = {cols.get(k) for k in ("id", "source", "arm", "study", "time", "event")} - {None}
+    clash = [c for c in covs if c in mapped]
+    if clash:
+        out.append("CWPP: covariate " + ", ".join(clash) + " is also a record column (time, event, arm, source, study or id)")
+    if not hist:
+        out.append("CWPP needs at least one external control study")
+    agg = [str(h.get("study_id")) for h in hist if h.get("format") != "participant_level"]
+    if agg:
+        out.append("CWPP needs every external study as participant-level records with covariates; interval summaries only: "
+                   + ", ".join(agg))
+    return out
+
+
 STATUSES = ("ready", "validation_pending", "implementation_needed", "research_extension", "deferred")
 # audience: "analyst" (default) = shown by the dashboard, the agent tools and the gates; "benchmark" = a reference estimator
 # of the fair-start benchmark (docs/design/BENCHMARK_TRACK_P.md), run by the benchmark drivers through the R dispatcher and
@@ -308,6 +331,8 @@ class MethodRegister:
                 reasons += srec_data_issues(dataset)
             if m.method_id == "TAN_TWO_STEP" and endpoint in m.endpoints:
                 reasons += tan_data_issues(dataset)
+            if m.method_id == "CWPP" and has_pl and endpoint in m.endpoints:
+                reasons += cwpp_data_issues(dataset)
             if m.method_id == "PS_PP" and has_pl and endpoint in m.endpoints:
                 reasons += ps_pp_data_issues(dataset)
             if m.method_id == "PS_COMMENSURATE" and has_pl and endpoint in m.endpoints:

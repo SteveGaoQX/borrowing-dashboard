@@ -232,7 +232,8 @@
                 "exnex_prior_ex_probability",
                 "external_weight_fixed",
                 "selected_external_count",
-                "tan_two_step_weight"
+                "tan_two_step_weight",
+                "cwpp_mean_case_weight"
               ]
             },
             "note": {
