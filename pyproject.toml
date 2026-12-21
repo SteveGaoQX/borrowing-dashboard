@@ -1,7 +1,7 @@
 [project]
 name = "dynborrow"
 version = "0.1.0"
-description = "AI-agent-assisted dashboard for dynamic borrowing of historical/external control information (EN.553.734 final project 07)"
+description = "Borrowing Studio: compare methods for borrowing historical and external control data in two-arm trials (binary, continuous, time to event)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
