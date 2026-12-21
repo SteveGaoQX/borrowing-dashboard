@@ -225,6 +225,7 @@
                 "pooling_indicator",
                 "commensurate_tau_posterior_median",
                 "discount_alpha",
+                "elastic_g",
                 "none",
                 "exnex_prior_ex_probability",
                 "external_weight_fixed",

@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-20"
 changelog:
+  - "2026-12-20: ELASTIC_PRIOR 0.0 -> 1.0 (ready, binary and continuous; Steve, 2026-12-20: into Studio, step version only): the paper's step elastic function with an exactly computed threshold t_q0, q0 required, one historical study; logistic version, several studies, covariates in T and survival not done."
   - "2026-12-20: DISCOUNT_PRIOR 1.1 -> 1.2 (Steve, 2026-12-20: discount prior survival into Studio): survival endpoint added, bayesDP 1.3.9 bdpsurvival(method = 'fixed') on the dataset's intervals, control arm only, historical studies pooled, Monte Carlo p_hat (100,000 draws), the PH working-model log HR as the other methods (bayesDP's weighted log HR in the diagnostics); method = 'mc' and treatment borrowing not offered."
   - "2026-12-20: SAM 1.3 -> 1.4 (Steve, 2026-12-20: put SAM survival into Studio, following the paper): survival endpoint added, the paper's exponential model (Yang et al. 2023, Web Appendix D) with the SAM mixture of Gamma priors on the control hazard, delta on the hazard scale (required, no default), vague component Gamma(0.1, 0.1) as the paper's example; binary and continuous unchanged"
   - "2026-12-20: SURV_EXNEX 2.0 -> 2.1: eta's default prior is the paper's analysis prior N(log(pooled historical events / exposure), 1) (RN2020 Sec. 3.1 (ii); was N(0, 10^2)), used for the MAP prior derivation and the analysis; the stratified current-only reference keeps eta ~ N(0, 10^2) (Sec. 3.1 (iii)) whatever the analysis hyperpriors. hyperpriors.initial_mean takes a number or historical_pooled. A saved 2.0 analysis is refused"
@@ -922,13 +923,48 @@ methods:
     support_boundaries: [survival is an in-house A3a extension; the StudyPrior snapshot has no survival implementation, discounts use current control data only, discount estimation uncertainty is not propagated, log HR is a separately labelled proportional-hazards working model, continuous requires exactly one history and known positive SEs with a flat initial control prior; shared control_vague_prior is not applied]
 
   - method_id: ELASTIC_PRIOR
-    name: Elastic prior
+    name: Elastic prior (step elastic function)
     family: discrepancy_weighted
     review_row: A8
-    version: "0.0"
-    status: implementation_needed
-    endpoints: [binary]
-    reason: fully specified in Jiang et al. (2023) incl. calibration, but no public code exists.
+    version: "1.0"
+    status: ready
+    endpoints: [binary, continuous]
+    references:
+      - Jiang, Nie & Yuan (2023) Elastic priors to dynamically borrow information from historical data in clinical trials. Biometrics 79:49-60 (equations 1, 5, 6; Section 2.1.2).
+      - Zhenyu's reproduction of the paper's tables, codebase/methods/A8_elastic_prior/code (binary_calibrated.R and normal_optimized.R, step functions binary_step_elastic and normal_step_elastic).
+    model: >
+      The control prior is the historical posterior stretched by g(T): binary Beta(g (a + x_h), g (b + n_h - x_h)),
+      continuous N(ybar_h, sigma_h^2 / (n_h g)). T measures how far the current control is from the historical one:
+      binary max(n_c, n_h)^(-1/4) x the Pearson chi-square of the 2 x 2 table, continuous max(n_c, n_h)^(-1/4) x the absolute
+      two-sample t statistic with the pooled sd. Step elastic function (the paper's equation 5): g = 1 when T <= t_q0, else
+      g = 0, the vague prior alone. t_q0 is the q0 quantile of T when the current control comes from the historical estimate,
+      computed exactly (binary: enumerating x_c ~ Binomial(n_c, x_h / n_h), the smallest t with P(T <= t) >= q0; continuous:
+      the t distribution with n_h + n_c - 2 df). With g in {0, 1} the prior is the fixed power prior with a0 = g on the
+      plan's control vague prior, so the posterior and decision are PP_FIXED's at that a0. Treatment arm not borrowed.
+      One historical study. Not offered: the logistic elastic function and its calibration, several studies (the paper's
+      elastic MAP), covariates in T, survival.
+    weight_definition: elastic_g (0 or 1; data-dependent, from T against t_q0)
+    ess_definition: as PP_FIXED with a0 = g (beta_a_plus_b; continuous normal_precision_sigma_ref); the paper's g x n_h is in conflict_diagnostics.prior_ess_paper
+    param_guide:
+      q0: "The share of trials with agreeing controls that should borrow: the threshold of T is its q0 quantile when the current control matches the historical one. Larger q0 borrows under larger differences. Required: the paper chooses it at the design stage (its examples use 0.91 for binary and 0.987 for continuous)."
+      engine: "analytic only."
+    data_requirements: {historical_studies: ">=1 (exactly one)", participant_level: false}
+    params_schema:
+      type: object
+      additionalProperties: false
+      required: [q0]
+      properties:
+        q0: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, description: "quantile of T under agreement that sets the borrowing threshold; no default"}
+        engine: {enum: [analytic], default: analytic}
+    engines:
+      - {name: analytic, package: borrowengines, function: engine_elastic_prior, site: local, note: "engines/R/41_engine_elastic_prior.R; exact threshold, then PP_FIXED with a0 = g"}
+    assumptions: [one historical study; the threshold assumes the historical estimate is the truth under agreement; continuous T assumes equal sds (pooled sd) and the posterior treats the arm sds as known]
+    validation_evidence:
+      - "binary: T equals the Pearson chi-square of prop.test(correct = FALSE) x max(n_c, n_h)^(-1/4); P(T <= t_q0) >= q0 > P(T < t_q0) under the enumerated distribution, and 400,000 simulated trials agree with P(T <= t_q0) within simulation error; g = 1 / 0 gives PP_FIXED a0 = 1 / 0 exactly (test-elastic-prior.R)"
+      - "continuous: T equals the two-sample t statistic of t.test(var.equal = TRUE) on data with the summary means and sds x max(n_c, n_h)^(-1/4); P(T <= t_q0) for 100,000 simulated trials with equal means and sds equals q0 within simulation error; g = 1 / 0 gives PP_FIXED a0 = 1 / 0 (test-elastic-prior.R)"
+      - "T is computed as in Zhenyu's binary_step_elastic and normal_step_elastic (the same formulas); those scripts estimate t_q0 from 50,000 simulated trials with q0 fixed per setting, here it is exact and q0 is the analyst's"
+      - "a larger q0 borrows under a larger difference; one historical study only, q0 required (test-elastic-prior.R, tests/test_elastic_prior.py)"
+    support_boundaries: [step elastic function only; one historical study; binary and continuous; q0 has no default]
 
   - method_id: CALIBRATED_PP
     name: Calibrated power prior

@@ -243,6 +243,8 @@ class MethodRegister:
                 reasons.append(f"endpoint {endpoint!r} not supported")
             if m.method_id == "EB_PP" and endpoint == "continuous" and n_hist != 1:
                 reasons.append("continuous EB_PP requires exactly one historical study")
+            if m.method_id == "ELASTIC_PRIOR" and n_hist > 1:
+                reasons.append("ELASTIC_PRIOR uses exactly one historical study (the paper's elastic MAP for several is not implemented)")
             need = _min_required(m.data_requirements.get("historical_studies"))
             if n_hist < need:
                 reasons.append(f"needs >= {need} historical stud{'y' if need == 1 else 'ies'}, dataset has {n_hist}")
