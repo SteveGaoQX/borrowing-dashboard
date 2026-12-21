@@ -138,7 +138,7 @@ def test_continuous_ps_sam_delta_is_set_in_the_plan():
     r = rows_of(parameter_guide(comparison_plan(ds, dataset_dir=DATA, overrides={"RMAP": {"beta_prior": {"mean": "historical_mean"}}}), ds, REG))
     delta = r[("PS_SAM", "delta")]   # PS_SAM 1.2: required, the plan's clinical margin (before: the engine's 0.2 x sd)
     assert (delta["value"], delta["source"], delta["default"]) == ("3.295", "set in the plan", "required, no default")
-    assert r[("RMAP", "tau_prior")]["value"] == "not set" and r[("RMAP", "robust_n")]["value"] == "1"
+    assert r[("RMAP", "tau_prior")]["value"] == "HalfNormal(σ_h / 2), σ_h the external reference SD" and r[("RMAP", "robust_n")]["value"] == "1"
     assert ("RMAP", "beta_prior") in r and ("RMAP", "beta_prior_sd") not in r           # the continuous schema, not the binary one
 
 
@@ -227,3 +227,11 @@ def test_the_stated_directions_hold_on_the_engines(tmp_path):
     # a very small delta: the weight goes to prior_odds / (1 + prior_odds), 1/2 only at unit odds
     for ds in ("concordant", "conflict"):
         assert abs(weight[(ds, "sam__delta_2")] - 0.5) < 0.05 and abs(weight[(ds, "sam__delta_3")] - 0.1 / 1.1) < 0.02
+
+
+def test_sam_map_defaults_are_named():
+    """SAM 2.0 with several studies fits a MAP prior: the guide names the engine's tau prior and component defaults."""
+    ds = load("synthetic_concordant_v1")
+    r = rows_of(parameter_guide(comparison_plan(ds, dataset_dir=DATA), ds, REG))
+    assert r[("SAM", "tau_prior")]["value"] == "HalfNormal(1) on the logit scale"
+    assert r[("SAM", "n_components")]["value"] == "4"

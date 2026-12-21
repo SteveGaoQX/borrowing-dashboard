@@ -277,6 +277,13 @@ def endpoint_param_issues(method_id: str, params: dict, endpoint: str | None) ->
         if engine == "hdbayes" and isinstance(grid, list) and (len(grid) < 3 or grid[0] != 0 or grid[-1] != 1
                                                                 or any(b <= a for a, b in zip(grid, grid[1:]))):
             out.append("NPP: a0_grid must increase strictly from 0 to 1 with at least 3 values")
+    mc = params.get("mcmc")
+    if method_id in ("SAM", "RMAP") and endpoint in ("binary", "continuous") and isinstance(mc, dict):
+        # RBesT::gMAP's sampler (engines/R/14_engine_rmap.R, 22_engines_continuous.R): iter 6000 and warmup 2000 when omitted
+        it, wu = mc.get("iter", 6000), mc.get("warmup", 2000)
+        if isinstance(it, int) and isinstance(wu, int) and wu >= it:
+            out.append(f"{method_id}: the MAP prior's mcmc warmup ({wu}{'' if 'warmup' in mc else ', the default'}) must be "
+                       f"below iter ({it}{'' if 'iter' in mc else ', the default'}), which includes the warmup")
     return out
 
 

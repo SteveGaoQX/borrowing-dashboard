@@ -163,3 +163,13 @@ def test_register_prose_lists_are_quoted_sentences():
                 elif node.flow_style and item.style not in ('"', "'"):
                     bad.append(f"{where}: unquoted flow-list item {item.value[:60]!r}")
     assert not bad, "\n".join(bad)
+
+
+def test_map_sampler_warmup_below_iter():
+    """RBesT::gMAP needs iterations after the warmup: SAM and RMAP refuse warmup >= iter, defaults included."""
+    from dynborrow.register import MethodRegister, endpoint_param_issues
+    reg = MethodRegister()
+    issue = lambda m, mc, ep="binary": endpoint_param_issues(m, reg.validate_params(m, {"mcmc": mc, **({"delta": 0.1} if m == "SAM" else {})}, ep), ep)
+    assert issue("SAM", {"iter": 500}) and "below iter" in issue("SAM", {"iter": 500})[0]
+    assert issue("RMAP", {"warmup": 7000}) and issue("SAM", {"warmup": 6000}, "continuous")
+    assert issue("SAM", {"iter": 3000, "warmup": 1000}) == [] and issue("RMAP", {}) == []
