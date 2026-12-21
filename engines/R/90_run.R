@@ -85,6 +85,18 @@ run_configuration <- function(envelope, dataset) {
       # RMAP 1.7: one historical study is used directly, not through gMAP; a saved one-study analysis would silently change
       if (identical(cfg$method_id, "RMAP") && length(dataset$historical %||% list()) == 1 && grepl("^1\\.[0-6]$", envelope$method_version %||% ""))
         stop(sprintf("this RMAP %s analysis with one historical study was made before RMAP 1.7, which uses that study directly as the informative component instead of a MAP prior fitted to one study, so the numbers differ. Rerun it as a new analysis, or reproduce it at commit 993ee77", envelope$method_version), call. = FALSE)
+      # TEST_THEN_POOL 2.0: binary tests with Fisher exact by default (was the chi-square) and its decision rules are
+      # one-sided Fisher exact tests (were Wald z-tests); continuous pools by patients (was by precision, the same only
+      # with one historical study whose sd equals the current control's). A saved 1.x analysis that met any of these
+      # would silently get other numbers
+      if (identical(cfg$method_id, "TEST_THEN_POOL") && grepl("^1\\.", envelope$method_version %||% "")) {
+        hs <- dataset$historical %||% list()
+        changed <- if (is_continuous(dataset)) {
+          length(hs) >= 2 || any(vapply(hs, function(s) !isTRUE(all.equal(as.numeric(s$sd), as.numeric(dataset$current$control$sd))), TRUE))
+        } else is.null(cfg$params$test) || length(rules) > 0
+        if (changed)
+          stop(sprintf("this TEST_THEN_POOL %s analysis was made before TEST_THEN_POOL 2.0, which tests binary data with Fisher exact tests in both steps (the chi-square and one-sided Wald tests before) and pools continuous controls by patients (Li, Liu & Snavely 2020; by precision before), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit 46af810", envelope$method_version), call. = FALSE)
+      }
       # SAM 2.0 (binary, continuous): two or more historical studies take the MAP prior by default (tau HalfNormal(1) on
       # binary, at most 4 components), one study is used directly even when map is asked for, and theta_h / method_w are
       # no longer settings; a saved 1.x analysis that met any of these would silently get other numbers

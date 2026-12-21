@@ -58,7 +58,10 @@ test_that("fix_alpha and alpha_max reproduce PP_FIXED and NO_BORROW; with a flat
     expect_equal(r0$estimates$mean_control, nb$estimates$mean_control, tolerance = 1e-12)
     flat <- cont_estimand(c_sd = 1e8)
     dp <- engine_discount_prior(ds, list(), flat, dp_ex()); tp <- engine_test_then_pool(ds, list(), flat, dp_ex())
-    expect_equal(dp$borrowing$conflict_diagnostics$p_hat_two_sided, tp$borrowing$conflict_diagnostics$p_value, tolerance = 1e-10)
+    # the same z-test when there is one historical study (TEST_THEN_POOL 2.0 combines several studies by patients, Li 2020;
+    # the discount prior by precision)
+    if (length(ds$historical) == 1)
+      expect_equal(dp$borrowing$conflict_diagnostics$p_hat_two_sided, tp$borrowing$conflict_diagnostics$p_value, tolerance = 1e-10)
   }
 })
 

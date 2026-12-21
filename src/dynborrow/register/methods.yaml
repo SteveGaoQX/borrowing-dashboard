@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-21"
 changelog:
+  - "2026-12-21: TEST_THEN_POOL 1.2 -> 2.0 (test-then-pool method card, decisions 1-3): binary step one is the two-sided Fisher exact test by default (was the Pearson chi-square, which misses the paper's 109-149 pooling range; chi-square stays as test = chisq to reproduce 1.x); step two is the paper's one-sided Fisher exact test of treatment against the (pooled) control, difference 0 (was a one-sided Wald z-test), and a decision rule on another quantity or another threshold gets no decision, with a warning; continuous follows Li, Liu & Snavely (2020) Section 2.1: the historical arms and, after pooling, the control arm are combined by patients (was by precision; the same with one study whose sd equals the current control's). The R replay guard refuses 1.x analyses whose numbers change"
   - "2026-12-21: SAM 1.4 -> 2.0 (Steve, 2026-12-20: several historical studies use the MAP prior; SAM method card, decisions 1 and 4): binary and continuous with two or more historical studies use the MAP prior as the informative component by default (was the pooled studies), fitted as for RMAP: binary tau ~ HalfNormal(1) (the SAMprior vignette's; was HalfNormal(0.5) on the map option), continuous HalfNormal(sigma_h / 2), at most 4 mixture components (was 3); n_components and mcmc are settings; warnings for 2 studies and gMAP Rhat > 1.05. One study unchanged (the paper's prior from the study). theta_h is always the informative mean and the weight method follows prior_odds (the engine no longer reads theta_h or method_w). Survival unchanged"
   - "2026-12-21: NO_BORROW 1.2 -> 2.0 and FULL_POOL 1.2 -> 2.0 (Steve, 2026-12-20, method cards item 38): the anchors default to hdbayes, the model of PP_FIXED's engine at a0 = 0 / 1 (binary and continuous: glm.post on the current trial / glm.pp at a0 = 1; survival: pwe.post / pwe.pp at a0 = 1, proportional hazards), covariates following adjust; the closed form stays as engine analytic, which the benchmarks, simulations and stored specs name. The runner refuses saved 1.x anchor analyses that name no engine"
   - "2026-12-21: PP_FIXED 2.0 -> 3.0 and NPP 2.0 -> 3.0 (Steve, 2026-12-20, method cards items 35 and 36): binary NPP defaults to hdbayes glm.npp (logistic, one a0 per historical study each with its own C(a0) by bridge sampling on a refined a0 grid, covariates from the records; quadrature stays as the reference and the benchmarks, simulations and stored specs name it); the binary intercept prior of the hdbayes engines is N(0, 1.8^2), close to Beta(1, 1) on the control rate (was hdbayes' N(0, 10^2)). Continuous and survival unchanged. The runner refuses saved binary PP_FIXED 2.x analyses on hdbayes and binary NPP 1.x / 2.x analyses on the default engine"
@@ -1672,52 +1673,61 @@ methods:
     name: Test-then-pool (frequentist dynamic pooling)
     family: frequentist
     review_row: A14
-    version: "1.2"
+    version: "2.0"
     status: ready
     endpoints: [binary, continuous]
+    default_changes:
+      - {version: "2.0", endpoints: [binary], params: [test], note: "step one's default test became Fisher exact (was the Pearson chi-square)"}
+      - {version: "2.0", endpoints: [binary], always: true, note: "decision rules became the paper's one-sided Fisher exact test of treatment against the control (were one-sided Wald z-tests); other comparisons get no decision"}
+      - {version: "2.0", endpoints: [continuous], always: true, note: "the historical arms and the pooled control are combined by patients, Li et al. 2020 (were by precision)"}
     references:
       - Viele, Berry, Neuenschwander, Amzal, Chen, Enas, Hobbs, Ibrahim, Kinnersley, Lindborg, Micallef, Roychoudhury, Thompson (2014) Use of historical control data for assessing treatment effects in clinical trials. Pharmaceutical Statistics 13:41-54.
+      - Li, Liu, Snavely (2020) Revisit of test-then-pool methods and some practical considerations. Pharmaceutical Statistics 19(5):498-517, Section 2.1 (the continuous version).
       - Newcombe (1998) Interval estimation for the difference between independent proportions: comparison of eleven methods. Statistics in Medicine 17:873-890 (method 10).
       - Wilson (1927) Probable inference, the law of succession, and statistical inference. JASA 22:209-212.
     model: >
-      Two-sided test of equal control rates between the pooled historical controls and the current control arm
-      (Pearson chi-square without continuity correction, or Fisher exact). p > alpha_test: historical controls are pooled
-      into the current control arm; otherwise the current controls stand alone. Rates are maximum-likelihood proportions;
-      single-rate intervals are Wilson score intervals, the risk-difference interval is Newcombe's hybrid score interval.
-      Decision rules are reported as one-sided Wald z-tests, not posterior probabilities.
-      Continuous (arm sd known): two-sided z-test of the current control mean against the precision-weighted pooled
-      historical mean, z = (ybar_c - m_h) / sqrt(se_c^2 + se_h^2) with se = sd / sqrt(n); p > alpha_test pools every historical
-      arm with the current control (precision-weighted mean of all control arms, the maximum-likelihood estimate of one
-      common mean), otherwise the current control mean stands alone; Wald z intervals. This is Viele et al.'s equality test
-      on the mean, the same test as the WOW project's TestAndPool_normal; the equivalence-test variant attributed to
-      Li, Liu & Snavely (2020) is not implemented.
+      Binary (Viele et al. 2014): two-sided Fisher exact test of equal control rates between the historical controls
+      (several studies added up, which treats them as exchangeable) and the current control arm. p > alpha_test: the
+      historical controls are pooled into the current control arm; otherwise the current controls stand alone. Step two
+      is the paper's comparison only: a one-sided Fisher exact test of treatment against the (pooled) control, risk
+      difference against 0; a decision rule on another quantity or another threshold gets no decision (Li, Liu & Snavely
+      2020's score test could do it; not done). Rates are maximum-likelihood proportions; single-rate intervals are Wilson
+      score intervals, the risk-difference interval is Newcombe's hybrid score interval. test = chisq (Pearson, no
+      continuity correction) only reproduces analyses made before version 2.0. No covariates.
+      Continuous (Li, Liu & Snavely 2020 Section 2.1; Viele has no continuous version; arm sds treated as known): the
+      historical arms combined by patients, m_h = sum n_k ybar_k / N_h with variance sum n_k sd_k^2 / N_h^2; two-sided
+      z-test z = (ybar_c - m_h) / sqrt(se_c^2 + var_h); p > alpha_test pools by patients, (n_c ybar_c + N_h m_h) / (n_c + N_h)
+      with variance (n_c sd_c^2 + sum n_k sd_k^2) / (n_c + N_h)^2, otherwise the current control mean stands alone; Wald z
+      intervals; decision rules are one-sided z-tests. Not done: Li's lower second-step level alpha* (Section 2.4), the
+      meta-analysis of several studies suggested in Section 6, and the equivalence version (Section 2.2).
     weight_definition: pooling_indicator (1 = history pooled in full, 0 = not used); a binary, data-dependent decision, not a discount or a mixture weight
     ess_definition: historical_n_pooled (number of historical control patients actually pooled); not a Beta-prior ESS
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       alpha_test: "Significance level of the test that the historical and current control parameters are equal. The historical controls are pooled when the test does not reject: 0 always pools, 1 never pools, and a larger level pools less often."
-      test: "The test of equal response rates: chi-square (default) or Fisher's exact test."
+      test: "The test of equal response rates in step one: Fisher's exact test (default; the test that reproduces the paper's pooling range). chisq, the Pearson chi-square, only reproduces analyses made before version 2.0."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
       additionalProperties: false
       properties:
         alpha_test: {type: number, minimum: 0, maximum: 1, default: 0.05, description: "significance level of the equality test; 0 always pools, 1 never pools"}
-        test: {enum: [chisq, fisher], default: chisq}
+        test: {enum: [fisher, chisq], default: fisher, description: "step one's test; chisq only to reproduce analyses made before TEST_THEN_POOL 2.0"}
     params_schema_by_endpoint:
       continuous:
         type: object
         additionalProperties: false
         properties:
-          alpha_test: {type: number, minimum: 0, maximum: 1, default: 0.05, description: "significance level of the two-sided z-test of equal control means (arm sds treated as known); 0 always pools, 1 never pools"}
+          alpha_test: {type: number, minimum: 0, maximum: 1, default: 0.05, description: "significance level of the two-sided z-test of equal control means (arm sds treated as known, the historical arms combined by patients); 0 always pools, 1 never pools"}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_test_then_pool, note: "base R: prop.test / fisher.test, Wilson, Newcombe; continuous: z-test and Wald z intervals, engine_test_then_pool_normal"}
+      - {name: analytic, package: borrowengines, function: engine_test_then_pool, note: "base R: fisher.test (prop.test for test = chisq), Wilson, Newcombe; continuous: z-test and Wald z intervals, engine_test_then_pool_normal"}
     assumptions: ["historical studies are exchangeable with each other (pooled before testing); the equality test has limited power with small current control arms, so pooling can happen under real conflict; continuous arm sds are treated as known, so the test is a z-test (no t correction for small arms)"]
     validation_evidence:
       - Wilson interval equals prop.test(correct = FALSE) to 1e-10; Newcombe method 10 reproduces the published example 56/70 vs 48/80 -> (0.0524, 0.3339) within 5e-4 (engines/tests/testthat/test-test-then-pool.R, 2026-10-18)
-      - pooled estimate equals (x_c + sum x_h) / (n_c + sum n_h) under agreement and x_c / n_c under conflict; p-values equal prop.test / fisher.test; alpha_test = 0 always pools, alpha_test = 1 never pools
+      - pooled estimate equals (x_c + sum x_h) / (n_c + sum n_h) under agreement and x_c / n_c under conflict; p-values equal fisher.test / prop.test; alpha_test = 0 always pools, alpha_test = 1 never pools
+      - "2.0: Fisher exact reproduces Viele et al. (2014) Section 2.1's pooling range, 109 to 149 of 200 current controls against 65/100 at alpha 0.10 (R engine and the Studio's pooling-range text); step two equals fisher.test(alternative = greater / less) on treatment vs the (pooled) control; continuous pooling equals Li et al. (2020) Section 2.1's patient-weighted mean and variance, and its pooling region |ybar_c - ybar_h| < z sqrt(sd^2 (1/n_c + 1/n_h)) (test-test-then-pool.R, test-continuous-test-then-pool.R)"
       - end-to-end through the Python gates with schema validation (tests/test_test_then_pool.py)
-      - "continuous: z, p-value, pooling decision, estimates, SEs and Wald limits equal the closed form to 1e-12; the p-value, the decision and the pooled / unpooled mean and SE equal the WOW project's TestAndPool_normal (codebase/own_projects/WAIC_gated/func/TAP_function.R) to 1e-10; alpha_test = 0 / 1 equal FULL_POOL / NO_BORROW with a flat vague prior; pooling stops exactly where |z| crosses qnorm(1 - alpha_test / 2) (test-continuous-test-then-pool.R, tests/test_continuous_methods.py, 2026-10-27)"
-    support_boundaries: ["frequentist confidence intervals, never credible; continuous arm sd treated as known; no posterior probabilities (decision rules become one-sided Wald tests); the all-or-nothing pooling makes operating characteristics discontinuous in the historical rate"]
+      - "continuous: z, p-value, pooling decision, estimates, SEs and Wald limits equal the closed form to 1e-12; the p-value and the decision equal the WOW project's TestAndPool_normal (codebase/own_projects/WAIC_gated/func/TAP_function.R) to 1e-10, and the pooled mean and SE too when the sds agree (patient and precision weights then coincide); alpha_test = 1 equals NO_BORROW and, when every sd is the same, alpha_test = 0 equals FULL_POOL, with a flat vague prior; pooling stops exactly where |z| crosses qnorm(1 - alpha_test / 2) (test-continuous-test-then-pool.R, tests/test_continuous_methods.py, 2026-10-27)"
+    support_boundaries: ["frequentist confidence intervals, never credible; continuous arm sd treated as known; no posterior probabilities (binary: only the paper's comparison, a one-sided Fisher exact test of the risk difference against 0; continuous: one-sided z-tests); the all-or-nothing pooling makes operating characteristics discontinuous in the historical rate"]
 
   - method_id: MEM
     name: Multisource exchangeability model

@@ -17,7 +17,7 @@
         "binary",
         "continuous"
       ],
-      "note": "base R: prop.test / fisher.test, Wilson and Newcombe intervals; continuous: z-test of the control means and Wald z intervals (engine_test_then_pool_normal, engines/R/23_engines_continuous_stage3.R)"
+      "note": "TEST_THEN_POOL 2.0. Binary (Viele et al. 2014): Fisher exact in both steps (fisher.test; the chi-square stays as test = chisq to reproduce 1.x), step two only the paper's comparison, Wilson and Newcombe intervals; continuous (Li, Liu & Snavely 2020 Section 2.1): z-test of the control means, arms combined by patients, Wald z intervals (engine_test_then_pool_normal, engines/R/23_engines_continuous_stage3.R)"
     },
     {
       "name": "ElasticIntegrative",

@@ -428,17 +428,20 @@ def test_sam_weight_reading_matches_samprior_lrt_and_ignores_the_sample_size():
 
 
 def test_test_then_pool_range_is_where_the_engine_test_does_not_reject():
-    from scipy.stats import chi2_contingency
+    from scipy.stats import fisher_exact
     ds, _ = _ds("synthetic_pscl_imbalanced_v1")
     X, N = ds["historical"][0]["x"], ds["historical"][0]["n"]
     for n in (50, 300):                                # the page gives counts: exact where a rounded rate is not
         big = json.loads(json.dumps(ds)); big["current"]["control"]["n"] = n
         lo, hi, ph = S.ttp_pooling_range(big)
         assert ph == pytest.approx(X / N)
-        for x in range(n + 1):                         # prop.test(correct = FALSE) = Pearson chi-square, no correction
-            pools = chi2_contingency([[x, n - x], [X, N - X]], correction=False)[1] > 0.05
+        for x in range(n + 1):                         # the engine's two-sided Fisher exact test (TEST_THEN_POOL 2.0)
+            pools = fisher_exact([[x, n - x], [X, N - X]]).pvalue > 0.05
             assert pools == (lo <= x <= hi)
-    assert S.ttp_pooling_range(big)[:2] == (109, 155)
+    # Viele et al. (2014) Section 2.1: 65 of 100 historical responders, 200 current controls, alpha 0.10 -> 109 to 149
+    viele = json.loads(json.dumps(ds))
+    viele["historical"] = [{**ds["historical"][0], "x": 65, "n": 100}]; viele["current"]["control"]["n"] = 200
+    assert S.ttp_pooling_range(viele, 0.10)[:2] == (109, 149)
 
 
 def test_plan_guide_numbers_and_words():

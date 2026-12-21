@@ -475,10 +475,10 @@ def _npp_a0(n_c: int, x_c: float, xh: tuple, nh: tuple) -> float | None:
 
 def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float, float] | None:
     """Test-then-pool: (lowest, highest) current control count of events (binary) or mean (continuous) for which the
-    equality test does not reject, so all external controls are pooled, and the pooled external rate or mean. Binary: Pearson chi-square without continuity
-    correction on the pooled historical counts (the engine's default test); continuous: two-sided z-test against the
-    precision-weighted external mean."""
-    from scipy.stats import norm
+    equality test does not reject, so all external controls are pooled, and the pooled external rate or mean. Binary:
+    two-sided Fisher exact test on the pooled historical counts (the engine's test, TEST_THEN_POOL 2.0); continuous:
+    two-sided z-test against the external mean combined by patients (Li, Liu & Snavely 2020)."""
+    from scipy.stats import fisher_exact, norm
     ep = dataset["endpoint"]["type"]
     arm = _arm(dataset)
     n_c = arm.get("n")
@@ -491,21 +491,17 @@ def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float,
             return None
         pooled = []
         for x in range(int(n_c) + 1):
-            pp = (x + X) / (n_c + N)
-            if pp <= 0 or pp >= 1:
-                pv = 1.0
-            else:
-                z = (x / n_c - X / N) / math.sqrt(pp * (1 - pp) * (1 / n_c + 1 / N))
-                pv = 2 * norm.sf(abs(z))
+            pv = fisher_exact([[X, N - X], [x, int(n_c) - x]]).pvalue
             if pv > alpha:
                 pooled.append(x)
         return (min(pooled), max(pooled), X / N) if pooled else None
     if ep == "continuous":
-        h = _hist_normal(dataset)
-        if h is None or not arm.get("sd"):
+        hs = dataset.get("historical") or []
+        if not hs or not arm.get("sd") or any(not h.get("n") or h.get("sd") is None or h.get("mean") is None for h in hs):
             return None
-        m_h, se_h = h
-        var = arm["sd"] * arm["sd"] / n_c + se_h * se_h
+        N = sum(h["n"] for h in hs)
+        m_h = sum(h["n"] * h["mean"] for h in hs) / N
+        var = arm["sd"] * arm["sd"] / n_c + sum(h["n"] * h["sd"] ** 2 for h in hs) / N ** 2
         if not math.isfinite(var) or var <= 0:
             return None
         hw = norm.ppf(1 - alpha / 2) * math.sqrt(var)
