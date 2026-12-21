@@ -72,7 +72,7 @@ submit it unchanged only when the request asks for exactly that.
 - `EB_PP` (continuous, development mode only): `engine` analytic, `initial_prior` flat; exactly one historical study, known SEs; the shared control_vague_prior is not used and discount-estimation uncertainty is not propagated. Do not offer it while its register status is validation_pending.
 - `PP_FIXED`: `a0` in [0,1] (scalar or one per historical study) — required, no default.
 - `NPP`: `a0_prior` Beta(a,b), default Beta(1,1).
-- `RMAP` (binary): `tau_prior` {dist: HalfNormal, scale} default 1 (Schmidli et al. 2014, RBesT; the most important RMAP setting: with few historical studies it decides how much is borrowed, so with fewer than four studies propose a sensitivity analysis over the scale); `robust_weight` default 0.2 (0 = plain MAP); `robust_mean` is fixed at 0.5 for binary (vague component Beta(1, 1)): omit it or set 0.5, any other value is refused because the ELIR ESS would be undefined; `beta_prior_sd` default 2 (SD of the normal prior on the MAP intercept, logit scale); `n_components` default 4 (RBesT automixfit's default, also the maximum) is the maximum number of mixture components (AIC picks 1..n_components), not a fixed number.
+- `RMAP` (binary): `tau_prior` {dist: HalfNormal, scale} default 1 (Schmidli et al. 2014, RBesT; the most important RMAP setting: with few historical studies it decides how much is borrowed, so with two or three historical studies propose a sensitivity analysis over the scale; with one historical study the study itself is the informative component and tau is not used, so propose none); `robust_weight` default 0.2 (0 = plain MAP); `robust_mean` is fixed at 0.5 for binary (vague component Beta(1, 1)): omit it or set 0.5, any other value is refused because the ELIR ESS would be undefined; `beta_prior_sd` default 2 (SD of the normal prior on the MAP intercept, logit scale); `n_components` default 4 (RBesT automixfit's default, also the maximum) is the maximum number of mixture components (AIC picks 1..n_components), not a fixed number.
 - `SAM` (binary): `delta` (clinical margin on the rate scale) — required; `informative_prior` pooled_beta (default) or map.
 - `COMMENSURATE`: `tau_prior` Gamma(shape, rate) default (0.001, 0.001); `baseline_prior`/`trt_prior` normal on the logit scale default N(0, 10); MCMC, slower than the conjugate methods.
 - `DISCOUNT_PRIOR`: `discount_function` weibull (default; `weibull_shape` 3, `weibull_scale` 0.135), scaledweibull or identity; `alpha_max` default 1; the exponent alpha is data-dependent and is never set by hand (`fix_alpha` true turns it into a fixed power prior with a0 = alpha_max, for checks only).
@@ -100,7 +100,9 @@ Every ready method except `SURV_EXNEX` and `PSKM` also runs on a continuous endp
   request (the analyst may also describe how to choose it, e.g. "centre it on the historical data" = `historical_mean`);
   never pick it yourself. When the request does not give it, rule 3 applies: ask in `missing_specifications` (field
   `RMAP beta_prior.mean`) and leave RMAP out. `sd` default `unit_information` (sigma_h, the RBesT article's scale);
-  `wide` = 100 sigma_h; or a number. `n_components` as for binary.
+  `wide` = 100 sigma_h; or a number. `n_components` as for binary. With one historical study the study itself is the
+  informative component: `tau_prior`, `beta_prior` and `n_components` are not used (`beta_prior.mean` is still asked for),
+  so propose no sensitivity analysis over them.
 - `SAM`: `delta` in outcome units — required; `informative_prior` pooled_normal (default) or map (then `tau_prior` as for RMAP and `beta_prior` {mean, sd} numbers only, optional, default N(0, (100 sigma_h)^2): SAM's centre has a default and the RMAP rule above does not apply); `nf_prior` {mean, sd},
   default SAMprior's unit-information prior.
 - `TEST_THEN_POOL`: `alpha_test` only (default 0.05): a two-sided z-test of the control means with the arm sds treated as

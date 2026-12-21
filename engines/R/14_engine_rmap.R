@@ -5,11 +5,11 @@
 # Inactive unless options(borrowengines.map_cache = <environment>) is set: an analysis always fits its own MAP prior.
 # An entry records the seed it was fitted with and its key; a frozen cache (a prefit file loaded by the simulator,
 # exec/prefit_map.R) refuses to fit a prior it does not hold.
-map_fit_cached <- function(key, fit, seed = NULL) {
+map_fit_cached <- function(key, fit, seed = NULL, legacy = TRUE, missing_note = "") {
   cache <- getOption("borrowengines.map_cache")
   if (!is.environment(cache)) return(fit())
   k <- map_cache_name(key)
-  if (!exists(k, envir = cache, inherits = FALSE)) {
+  if (legacy && !exists(k, envir = cache, inherits = FALSE)) {
     for (old in map_legacy_keys(key)) {
       if (!exists(map_cache_name(old), envir = cache, inherits = FALSE)) next
       v <- get(map_cache_name(old), envir = cache, inherits = FALSE)
@@ -18,7 +18,7 @@ map_fit_cached <- function(key, fit, seed = NULL) {
     }
   }
   if (!exists(k, envir = cache, inherits = FALSE)) {
-    if (isTRUE(cache$.frozen)) stop("this history and these MAP settings are not in the prefit MAP cache (exec/prefit_map.R)", call. = FALSE)
+    if (isTRUE(cache$.frozen)) stop(paste0("this history and these MAP settings are not in the prefit MAP cache (exec/prefit_map.R)", missing_note), call. = FALSE)
     v <- fit(); v$cache_key <- key; v$fit_seed <- seed
     assign(k, v, envir = cache)
   }
@@ -162,8 +162,15 @@ rmap_check_robust_component <- function(robust_weight, robust_mean) {
 # prior alone and the MAP prior is very wide (binary, tau ~ HalfNormal(1), 100 patients at 30%: MAP ESS 8.9, against 102
 # for the study itself), so the study is used directly as the informative component, Beta(1 + x_h, 1 + n_h - x_h) (the
 # Mix50 construction: robustified as usual). This is not a meta-analytic-predictive prior; results say so.
+# The direct prior goes through the MAP cache under its own endpoint tag, so a fixed-history simulation records it among
+# its MAP priors (sim_map_priors, the digest certification compares) and a frozen cache prefit before RMAP 1.7, which
+# holds a MAP prior fitted to the one study instead, refuses rather than letting the run use another prior unnoticed.
+# No legacy keys: no earlier entry is this prior.
+RMAP_SINGLE_STUDY_MISSING <- "; with one historical study RMAP 1.7 uses the study directly, and a cache prefit before RMAP 1.7 holds a MAP prior fitted to that study instead: prefit the cache again"
 rmap_single_study_binary <- function(hc) {
-  list(map_mix = RBesT::mixbeta(c(1, 1 + hc$x, 1 + hc$n - hc$x)), summary = NULL, max_rhat = NA_real_, tau_prior = NULL, single_study = TRUE)
+  map_fit_cached(list("binomial_single_study", hc, list()),
+                 function() list(map_mix = RBesT::mixbeta(c(1, 1 + hc$x, 1 + hc$n - hc$x)), summary = NULL, max_rhat = NA_real_, tau_prior = NULL, single_study = TRUE),
+                 legacy = FALSE, missing_note = RMAP_SINGLE_STUDY_MISSING)
 }
 
 engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list()) {
@@ -181,7 +188,7 @@ engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list
   post <- RBesT::postmix(prior, r = xc, n = nc)
   K <- ncol(post); n_rob <- if (w_rob > 0) 1 else 0
   rob_ab <- if (n_rob) unname(prior[2:3, ncol(prior)]) else c(NA_real_, NA_real_)
-  rob_desc <- if (n_rob) sprintf("robust component Beta(%g, %g) = RBesT robustify(mean = %g) with prespecified weight %g", rob_ab[1], rob_ab[2], m_rob, w_rob) else "no robust component (robust_weight = 0, plain MAP)"
+  rob_desc <- if (n_rob) sprintf("robust component Beta(%g, %g) = RBesT robustify(mean = %g) with prespecified weight %g", rob_ab[1], rob_ab[2], m_rob, w_rob) else if (isTRUE(fm$single_study)) "no robust component (robust_weight = 0, the study's own prior only)" else "no robust component (robust_weight = 0, plain MAP)"
   out <- assemble_from_control_mixture(post[1, ], post[2, ], post[3, ], dataset, estimand, execution, rules, basis_control = "mixture_exact")
   post_inf_w <- if (n_rob) 1 - unname(post[1, K]) else 1
   tau_sum <- tryCatch(as.list(fm$summary$tau[1, ]), error = function(e) NULL)
@@ -204,6 +211,7 @@ engine_rmap_rbest <- function(dataset, params, estimand, execution, rules = list
   if (hc$H == 2) warns <- c(warns, "only 2 historical studies: between-study heterogeneity tau is driven by its prior")
   if (is.finite(fm$max_rhat) && fm$max_rhat > 1.05) warns <- c(warns, sprintf("gMAP max Rhat = %.3f (> 1.05): MCMC may not have converged", fm$max_rhat))
   out$warnings <- warns
-  out$engine <- engine_meta("RBesT", "RBesT", if (hc$H == 1) "mixbeta/robustify/postmix (one historical study, no gMAP)" else "gMAP/automixfit/robustify/postmix")
+  if (isTRUE(fm$single_study)) out$borrowing$conflict_diagnostics$max_rhat <- NULL   # no MCMC on this route
+  out$engine <- engine_meta("RBesT", "RBesT", if (hc$H == 1) "mixbeta/robustify/postmix (one historical study used directly, no MCMC)" else "gMAP/automixfit/robustify/postmix")
   out
 }

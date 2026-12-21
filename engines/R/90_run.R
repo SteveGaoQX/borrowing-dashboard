@@ -61,13 +61,13 @@ run_configuration <- function(envelope, dataset) {
       # COMMENSURATE_SURV 1.0 is fitted by psborrow2 with other default priors (tau Gamma(0.001, 0.001), baseline N(0, 10^2))
       if (identical(cfg$method_id, "COMMENSURATE_SURV") && grepl("^0\\.", envelope$method_version %||% ""))
         stop(sprintf("this COMMENSURATE_SURV %s analysis was made with the prototype engine before COMMENSURATE_SURV 1.0 (psborrow2, default tau prior Gamma(0.001, 0.001) and baseline prior N(0, 10^2)), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit cbc8de3", envelope$method_version), call. = FALSE)
-      # RMAP 1.7: one historical study is used directly, not through gMAP; a saved one-study analysis would silently change
-      if (identical(cfg$method_id, "RMAP") && length(dataset$historical %||% list()) == 1 && grepl("^1\\.[0-6]$", envelope$method_version %||% ""))
-        stop(sprintf("this RMAP %s analysis with one historical study was made before RMAP 1.7, which uses that study directly as the informative component instead of a MAP prior fitted to one study, so the numbers differ. Rerun it as a new analysis, or reproduce it at commit 993ee77", envelope$method_version), call. = FALSE)
-      # RMAP 1.6 (continuous): the intercept prior's centre has no default and its sd default became sigma_h (was 100 sigma_h),
+      # RMAP 1.6 (continuous; checked before the RMAP 1.7 guard, since 993ee77 also refuses these): the intercept prior's centre has no default and its sd default became sigma_h (was 100 sigma_h),
       # so a saved continuous RMAP analysis from before would silently get another prior
       if (identical(cfg$method_id, "RMAP") && is_continuous(dataset) && grepl("^1\\.[0-5]$", envelope$method_version %||% ""))
         stop(sprintf("this continuous RMAP %s analysis was made before RMAP 1.6, whose prior on the MAP intercept has no default centre and a unit-information sd (it was N(0, (100 sigma_h)^2) unless set), so the numbers may differ. Rerun it as a new analysis with the centre chosen, or reproduce it at commit 4693aaf", envelope$method_version), call. = FALSE)
+      # RMAP 1.7: one historical study is used directly, not through gMAP; a saved one-study analysis would silently change
+      if (identical(cfg$method_id, "RMAP") && length(dataset$historical %||% list()) == 1 && grepl("^1\\.[0-6]$", envelope$method_version %||% ""))
+        stop(sprintf("this RMAP %s analysis with one historical study was made before RMAP 1.7, which uses that study directly as the informative component instead of a MAP prior fitted to one study, so the numbers differ. Rerun it as a new analysis, or reproduce it at commit 993ee77", envelope$method_version), call. = FALSE)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)

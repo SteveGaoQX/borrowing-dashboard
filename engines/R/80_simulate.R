@@ -354,7 +354,7 @@ sim_map_priors <- function(cache) {
     fm <- get(k, envir = cache); mix <- fm$map_mix; kp <- fm$cache_key
     list(endpoint = kp[[1]], settings = kp[[3]], fit_seed = fm$fit_seed, max_rhat = fm$max_rhat, n_components = ncol(mix),
          weight = unname(mix[1, ]), par1 = unname(mix[2, ]), par2 = unname(mix[3, ]),
-         components = if (identical(kp[[1]], "normal")) "normal {weight, mean, sd}" else "beta {weight, a, b}")
+         components = if (kp[[1]] %in% c("normal", "normal_single_study")) "normal {weight, mean, sd}" else "beta {weight, a, b}")
   })
 }
 
@@ -391,7 +391,7 @@ sim_prefit_map <- function(specs, seed, cache = new.env(parent = emptyenv())) {
 sim_map_report <- function(cache, check_seed) {
   probs <- c(0.025, 0.25, 0.5, 0.75, 0.975)
   lapply(ls(cache), function(k) {
-    fm <- get(k, envir = cache); kp <- fm$cache_key; normal <- identical(kp[[1]], "normal"); mix <- fm$map_mix
+    fm <- get(k, envir = cache); kp <- fm$cache_key; normal <- kp[[1]] %in% c("normal", "normal_single_study"); mix <- fm$map_mix
     summ <- function(f) {
       mx <- f$map_mix; s <- summary(mx)
       draws <- tryCatch(suppressWarnings(as.matrix(f$map_mcmc)[, "theta_resp_pred"]), error = function(e) NULL)
@@ -402,8 +402,11 @@ sim_map_report <- function(cache, check_seed) {
            tau_median = tryCatch({ tq <- f$summary$tau; unname(tq[1, intersect(c("median", "50%"), colnames(tq))[1]]) }, error = function(e) NA_real_), n_components = ncol(mx))
     }
     # refit with the settings the entry was fitted with (an old entry's NULL meant the defaults of its time), so only the seed differs
-    fitted <- map_settings_as_fitted(kp[[1]], kp[[3]], if (normal) NULL else fm$tau_prior)
-    refit <- if (normal) fit_map_mixture_normal_uncached(kp[[2]], fitted, list(seed = check_seed)) else fit_map_mixture_uncached(kp[[2]], fitted, list(seed = check_seed))
+    # one historical study (RMAP 1.7): the study itself, no MCMC and no seed, so the "refit" is the same prior
+    refit <- if (isTRUE(fm$single_study)) fm else {
+      fitted <- map_settings_as_fitted(kp[[1]], kp[[3]], if (normal) NULL else fm$tau_prior)
+      if (normal) fit_map_mixture_normal_uncached(kp[[2]], fitted, list(seed = check_seed)) else fit_map_mixture_uncached(kp[[2]], fitted, list(seed = check_seed))
+    }
     list(endpoint = kp[[1]], studies = kp[[2]], settings = kp[[3]], fit_seed = fm$fit_seed, probs = probs,
          mixture = list(weight = unname(mix[1, ]), par1 = unname(mix[2, ]), par2 = unname(mix[3, ])),
          sigma_reference = fm$sigma_h, fit = summ(fm), check_seed = check_seed, refit = summ(refit))
