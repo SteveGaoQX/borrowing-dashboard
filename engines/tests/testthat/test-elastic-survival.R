@@ -48,24 +48,28 @@ test_that("the log-rank Z is survival::survdiff's, with its sign, ties and censo
     t1 <- round(rexp(37, .1), 1); e1 <- rbinom(37, 1, .7); t0 <- round(rexp(61, .07), 1); e0 <- rbinom(61, 1, .8)
     z <- elastic_logrank_z(t1, e1, t0, e0)
     sd <- survival::survdiff(survival::Surv(c(t1, t0), c(e1, e0)) ~ rep(1:0, c(37, 61)))
-    expect_equal(z^2, sd$chisq, tolerance = 1e-10)
-    expect_equal(sign(z), sign(sd$obs[2] - sd$exp[2]))      # group "1" is the second level
-    expect_equal(elastic_T_survival(t1, e1, t0, e0), 61^(-1 / 4) * abs(z))
+    expect_equal(as.numeric(z)^2, sd$chisq, tolerance = 1e-10)
+    expect_equal(sign(as.numeric(z)), unname(sign(sd$obs[2] - sd$exp[2])))      # group "1" is the second level
+    expect_equal(as.numeric(elastic_T_survival(t1, e1, t0, e0)), 61^(-1 / 4) * abs(as.numeric(z)))
   }
-  expect_equal(elastic_logrank_z(c(1, 2), c(0, 0), c(3, 4), c(0, 0)), 0)
+  expect_equal(as.numeric(elastic_logrank_z(c(1, 2), c(0, 0), c(3, 4), c(0, 0))), 0)
+  # censored before the first event of the other group: no information, flagged by a zero variance
+  expect_identical(attr(elastic_logrank_z(c(1, 2), c(0, 0), c(3, 4), c(1, 1)), "variance"), 0)
   # large tied trials: the variance's products exceed R's integers
   t1 <- rep(1:5, each = 200); t0 <- rep(1:5, each = 300); e1 <- rep(c(1, 0), 500); e0 <- rep(c(1, 1, 0), 500)
   sd <- survival::survdiff(survival::Surv(c(t1, t0), c(e1, e0)) ~ rep(1:0, c(1000, 1500)))
-  expect_equal(elastic_logrank_z(t1, e1, t0, e0)^2, sd$chisq, tolerance = 1e-10)
+  expect_equal(as.numeric(elastic_logrank_z(t1, e1, t0, e0))^2, sd$chisq, tolerance = 1e-10)
 })
 
 test_that("the censoring distribution is the Kaplan-Meier of the censoring times, the rest at the longest follow-up", {
   t <- c(2, 3, 3, 5, 7, 8, 10); e <- c(1, 0, 1, 0, 1, 0, 1)
   cd <- elastic_censoring_dist(t, e)
   expect_equal(sum(cd$prob), 1)
-  km <- survival::survfit(survival::Surv(t, 1 - e) ~ 1)
+  # by hand, events before censorings at a tie: at 3 the event leaves first, so 5 at risk and 1 censored
   expect_equal(cd$time, c(3, 5, 8, 10))
-  expect_equal(1 - cumsum(cd$prob)[1:3], summary(km, times = c(3, 5, 8))$surv, tolerance = 1e-12)
+  expect_equal(1 - cumsum(cd$prob)[1:3], cumprod(c(4 / 5, 3 / 4, 1 / 2)), tolerance = 1e-12)
+  tie <- elastic_censoring_dist(c(1, 1, 2), c(1, 0, 0))
+  expect_equal(tie$prob[1], 1 / 2)
 })
 
 test_that("the threshold is the q0 quantile of T under agreement: a separately written simulation agrees within simulation error", {
@@ -161,4 +165,25 @@ test_that("ELASTIC_PRIOR runs on survival through the dispatcher, with the compa
   g <- out$borrowing$weight$value
   expect_equal(cmp$borrowed_fraction, g, tolerance = 1e-12)
   expect_gt(out$decision_probabilities[[1]]$posterior_probability, 0.5)
+})
+
+test_that("RMST against 0 is decided by the hazard ratio and one arm's survival at the edge of its support exactly, also with no events", {
+  ds <- es_records_dataset(lam_c = c(1e-4, 1e-4, 1e-4), n = c(trt = 30, ctl = 30, hist = 40))
+  expect_equal(sum(unlist(ds$current$treatment$interval_events)) + sum(unlist(ds$current$control$interval_events)), 0)
+  rules <- list(list(name = "rd", quantity = "rmst_difference", direction = "greater", threshold = 0, prob_threshold = .9),
+                list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0, prob_threshold = .9),
+                list(name = "st", quantity = "survival_treatment", direction = "less", threshold = 1, prob_threshold = .9),
+                list(name = "rt", quantity = "rmst_treatment", direction = "less", threshold = 0.999999 * 14, prob_threshold = .9))
+  res <- engine_elastic_survival(ds, list(q0 = 0.9), surv_estimand(t_star = 14), es_exec, rules)
+  p <- vapply(res$decision_probabilities, `[[`, 0, "posterior_probability")
+  expect_equal(p[1], p[2], tolerance = 4 * sqrt(.25 / es_exec$n_draws))   # the same event, from two kinds of draws
+  expect_equal(p[3], 1); expect_identical(res$decision_probabilities[[3]]$basis, "exact")
+  expect_true(p[4] > 0 && p[4] < 1); expect_identical(res$decision_probabilities[[4]]$basis, "monte_carlo")
+  expect_true(any(grepl("no events: the hazard ratio rests on its prior", res$warnings)))
+})
+
+test_that("a log-rank comparison without information is flagged", {
+  ds <- es_records_dataset(lam_c = c(1e-4, 1e-4, 1e-4), n = c(trt = 30, ctl = 30, hist = 40))
+  res <- engine_elastic_survival(ds, list(q0 = 0.9), surv_estimand(), es_exec)
+  expect_true(any(grepl("has no information", res$warnings))); expect_equal(res$borrowing$weight$value, 1)
 })

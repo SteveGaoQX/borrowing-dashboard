@@ -27,11 +27,12 @@
 ELASTIC_SURV_NSIM <- 20000L
 
 # Log-rank Z of group 1 (current control) against group 0 (historical controls), observed minus expected events of group 1
-# over the square root of the hypergeometric variance; 0 when there is no event or no variance.
+# over the square root of the hypergeometric variance; 0 when there is no event or no variance (attribute "variance" 0:
+# the two groups were never both at risk at an event time, so the statistic says nothing).
 elastic_logrank_z <- function(t1, e1, t0, e0) {
   tt <- c(t1, t0); ee <- c(e1, e0); g1 <- c(rep(TRUE, length(t1)), rep(FALSE, length(t0)))
   u <- sort(unique(tt[ee == 1]))
-  if (!length(u)) return(0)
+  if (!length(u)) return(structure(0, variance = 0))
   so <- sort(tt); s1 <- sort(t1)
   # all counts as doubles: their products overflow R's integers in large trials
   Y <- as.numeric(length(tt) - findInterval(u, so, left.open = TRUE))     # at risk: time >= u
@@ -39,11 +40,12 @@ elastic_logrank_z <- function(t1, e1, t0, e0) {
   d <- as.numeric(tabulate(match(tt[ee == 1], u), length(u))); d1 <- as.numeric(tabulate(match(tt[ee == 1 & g1], u), length(u)))
   oe <- sum(d1 - Y1 * d / Y)
   v <- sum(ifelse(Y > 1, Y1 * (Y - Y1) * d * (Y - d) / (Y^2 * (Y - 1)), 0))
-  if (!(v > 0)) return(0)
-  oe / sqrt(v)
+  if (!(v > 0)) return(structure(0, variance = 0))
+  structure(oe / sqrt(v), variance = v)
 }
 
-elastic_T_survival <- function(t1, e1, t0, e0) max(length(t1), length(t0))^(-1 / 4) * abs(elastic_logrank_z(t1, e1, t0, e0))
+elastic_T_survival <- function(t1, e1, t0, e0) { z <- elastic_logrank_z(t1, e1, t0, e0)
+  structure(max(length(t1), length(t0))^(-1 / 4) * abs(as.numeric(z)), variance = attr(z, "variance")) }
 
 # Event times from a piecewise-constant hazard lam on breaks b (inverse cumulative hazard); Inf beyond the last break.
 elastic_rpwe <- function(n, lam, b) {
@@ -55,12 +57,16 @@ elastic_rpwe <- function(n, lam, b) {
   out
 }
 
-# The current control's censoring distribution: Kaplan-Meier with censoring as the event (an event time counts as
-# censored for it). Returns the support and probabilities; the mass left after the last censoring time sits at the arm's
-# longest follow-up, so no simulated patient is followed longer than anyone in the arm.
+# The current control's censoring distribution: Kaplan-Meier with censoring as the event. At a time with both an event and
+# a censoring the event comes first (as in the simulation, an event at the censoring time is observed), so the patients
+# with an event at that time are no longer at risk of censoring there. Returns the support and probabilities; the mass
+# left after the last censoring time sits at the arm's longest follow-up, so no simulated patient is followed longer than
+# anyone in the arm.
 elastic_censoring_dist <- function(t, e) {
-  fit <- survival::survfit(survival::Surv(t, 1 - e) ~ 1)
-  tm <- fit$time[fit$n.event > 0]; s <- fit$surv[fit$n.event > 0]
+  tm <- sort(unique(t[e == 0]))
+  risk <- vapply(tm, function(c) sum(t > c) + sum(t == c & e == 0), 0)
+  cens <- vapply(tm, function(c) sum(t == c & e == 0), 0)
+  s <- cumprod(1 - cens / risk)
   p <- -diff(c(1, s))
   list(time = c(tm, max(t)), prob = pmax(c(p, 1 - sum(p)), 0))
 }
@@ -139,7 +145,7 @@ engine_elastic_survival <- function(dataset, params, estimand, execution, rules 
   stat <- elastic_T_survival(rec$cc$time, rec$cc$event, rec$h$time, rec$h$event)
   th <- elastic_threshold_survival(rec$h, rec$cc, b, q0)
   thr <- th$threshold
-  g <- as.numeric(stat <= thr)
+  g <- as.numeric(as.numeric(stat) <= thr)
 
   hs <- hist_surv(dataset)
   pr <- pp_fixed_gamma_prior(hs, g, vague)                     # Gamma(kappa + g D_hk, upsilon + g E_hk)
@@ -149,13 +155,35 @@ engine_elastic_survival <- function(dataset, params, estimand, execution, rules 
   q <- log_hr_gamma_quadrature(pr$shape, pr$rate, cc, tt, list(dist = "gamma_hr", shape = hrp$shape, rate = hrp$rate), nd)
   K <- hs$K
   hr <- exp(q$draws)
-  Lc <- matrix(stats::rgamma(nd * K, shape = rep(pr$shape + cc$r + tt$r, each = nd),
-                             rate = rep(pr$rate + cc$E, each = nd) + outer(hr, tt$E)), nd, K)
-  Lt <- Lc * hr
+  # log hazards (rloggamma, 39_engine_sam_survival.R: no underflow to 0 at small shapes), so that decisions near the
+  # edges of the support can be made on the log scale
+  log_lc <- matrix(rloggamma(nd * K, rep(pr$shape + cc$r + tt$r, each = nd), rep(pr$rate + cc$E, each = nd) + outer(hr, tt$E)), nd, K)
+  log_lt <- log_lc + q$draws
+  Lc <- exp(log_lc); Lt <- exp(log_lt)
   # beta's draws always make the treatment hazards; its summary only when the plan asks for log_hr
   want_hr <- wants_log_hr(estimand, rules)
   out <- assemble_survival(Lc, dataset, estimand, execution, rules, treatment_hazards = Lt,
                            log_hr = if (want_hr) c(q, list(basis = "quadrature")))
+  # Rules whose draws can round: RMST difference against 0 is decided by the hazard ratio (under proportional hazards
+  # RMST_t > RMST_c exactly when beta < 0); one arm's survival or RMST as discount_arm_rule decides it (exact outside the
+  # support, on the log scale where the value rounds to its upper end).
+  for (j in seq_along(rules)) {
+    r <- rules[[j]]; qn <- as.character(r$quantity)
+    if (identical(qn, "rmst_difference") && isTRUE(r$threshold == 0)) {
+      hit <- if (identical(r$direction, "greater")) q$draws < 0 else q$draws > 0
+      p <- mean(hit)
+      out$decision_probabilities[[j]] <- decision_entry(r, p, "monte_carlo", draws_probability_se(hit, p))
+    } else if (qn %in% c("survival_treatment", "survival_control", "rmst_treatment", "rmst_control")) {
+      top <- if (startsWith(qn, "rmst_")) out$survival$t_star else 1
+      if (r$threshold >= top || r$threshold <= 0) {
+        out$decision_probabilities[[j]] <- decision_entry(r, as.numeric(identical(r$direction, "less") == (r$threshold >= top)), "exact")
+      } else {
+        hit <- discount_arm_rule(if (endsWith(qn, "_treatment")) log_lt else log_lc, qn, r$threshold, r$direction, out$survival$t_star, b)
+        p <- mean(hit)
+        out$decision_probabilities[[j]] <- decision_entry(r, p, "monte_carlo", draws_probability_se(hit, p))
+      }
+    }
+  }
   if (want_hr) out$survival$log_hr <- list(computed = TRUE, label = "marginal",
                               definition = "log hazard ratio beta (no covariates) of the method's own proportional-hazards model (Appendix E): treatment hazard = control hazard x exp(beta) in every interval; RMST and survival at t* come from the same draws",
                               prior = list(dist = "gamma", on = "hazard ratio exp(beta)", shape = hrp$shape, rate = hrp$rate))
@@ -171,14 +199,16 @@ engine_elastic_survival <- function(dataset, params, estimand, execution, rules 
     survival_ene = list(posterior = pr$shape + cc$r, reference = vague$shape + cc$r,
                         reference_label = "no borrowing: the vague hazard prior and the current control data (closed form)"),
     conflict_diagnostics = list(
-      statistic = stat, statistic_definition = "max(n_c, n_h)^(-1/4) x |log-rank Z| of the current control against the historical controls (participant records, follow-up cut at the last time break)",
+      statistic = as.numeric(stat), statistic_definition = "max(n_c, n_h)^(-1/4) x |log-rank Z| of the current control against the historical controls (participant records, follow-up cut at the last time break)",
       threshold = thr, threshold_definition = sprintf("t_q0 = the q0 quantile of T over %d simulated current control arms that agree with the historical one (event times from the historical piecewise-exponential hazard estimates, censoring from the Kaplan-Meier estimate of the current control's censoring), historical records fixed; seed %s", ELASTIC_SURV_NSIM, format(execution$seed)),
-      share_of_agreeing_trials_at_or_below = mean(th$sims <= stat),
+      share_of_agreeing_trials_at_or_below = mean(th$sims <= as.numeric(stat)),
       q0 = q0, g = g, historical_sample_size = length(rec$h$time), historical_events = sum(rec$h$event),
       difference = sprintf("historical events / exposure %.4g vs current control %.4g (whole follow-up)", sum(hs$r) / sum(hs$E), sum(cc$r) / sum(cc$E))))
   # the comparison block here, so that its no-borrowing end is this method's vague prior, not the plan's (90_run.R keeps it)
   out$borrowing$comparison <- comparison_block_survival(c(out$borrowing, list(vague_prior = list(dist = "gamma", shape = vague$shape, rate = vague$rate))),
                                                         dataset, estimand, execution)
+  if (identical(attr(stat, "variance"), 0))
+    out$warnings <- c(out$warnings, "the log-rank comparison of the current and historical controls has no information (the two groups are never both at risk at an event time), so T = 0 and the historical data are borrowed in full whatever q0")
   if (sum(tt$r) == 0) out$warnings <- c(out$warnings, "the treatment arm has no events: the hazard ratio rests on its prior")
   out$engine <- engine_meta("analytic", "borrowengines", "engine_elastic_survival (step elastic function, Jiang, Nie & Yuan 2023 Appendix E-F; exact quadrature for the hazard ratio)")
   out
