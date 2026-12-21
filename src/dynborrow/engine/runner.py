@@ -124,8 +124,6 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
         issue = approval_issues(c, register, endpoint)
         if issue:
             raise ExecutionRefused("gate: " + issue)
-        if m.method_id == "EB_PP" and endpoint == "continuous" and len(dataset.get("historical", [])) != 1:
-            raise ExecutionRefused("gate: continuous EB_PP requires exactly one historical study")
         if m.method_id == "ELASTIC_PRIOR" and len(dataset.get("historical", [])) != 1:
             raise ExecutionRefused("gate: ELASTIC_PRIOR requires exactly one historical study (the paper's single-study elastic prior)")
         full = register.validate_params(m.method_id, c.get("params"), endpoint)

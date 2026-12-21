@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-21"
 changelog:
+  - "2026-12-21: EB_PP 0.1 -> 0.2 (Steve, 2026-12-20, method cards item 52): continuous with several historical studies runs Gravestock & Held (2019) Pooled, one common delta: the studies combined into one precision-weighted mean and SE (known SEs), then equation (4) as before; one study unchanged. Status stays validation_pending"
   - "2026-12-20: PP_FIXED 1.2 -> 2.0 and NPP 1.3 -> 2.0 (Steve, 2026-12-20, method cards items 23 and 24): on binary and continuous endpoints PP_FIXED's default engine is hdbayes glm.pp, a regression power prior with covariates when the data have them (logistic; gaussian with one variance for all patients, estimated), one a0 per historical study, only the control borrowed; on the continuous endpoint NPP's default engine is hdbayes lm.npp (variance estimated and shared, one a0 per study). The closed-form / quadrature engines stay as references (benchmarks pin them); binary NPP is unchanged (survival: the entry below); 1.x analyses on the changed endpoints are refused (docs/design/POWER_PRIOR_HDBAYES.md)"
   - "2026-12-21: PS_COMMENSURATE 1.0 -> 1.1: survival endpoint added (the paper has binary only): the same step 1 (PS weighting by default, or matching) on the survival participant records, then psborrow2's survival commensurate model with the patient weights, as psborrow2's PS-weighted survival example; model pem (default, the dataset's time breaks), exponential or weibull_ph; tau ~ Gamma(0.01, 0.01) by default. Binary unchanged"
   - "2026-12-20: ELASTIC_PRIOR 0.0 -> 1.0 (ready, binary and continuous; Steve, 2026-12-20: into Studio, step version only): the paper's step elastic function with an exactly computed threshold t_q0, q0 required, one historical study; logistic version, several studies, covariates in T and survival not done."
@@ -1144,13 +1145,13 @@ methods:
     name: Empirical-Bayes power prior
     family: power_prior
     review_row: A3a
-    version: "0.1"
+    version: "0.2"
     status: validation_pending
     endpoints: [binary, continuous, survival]
     reason: binary author implementation has worked-example checks but no platform adapter or completed OC reproduction; continuous closed-form and the in-house survival extension are available in development mode.
     references:
       - "Gravestock and Held (2017), Adaptive power priors with empirical Bayes for clinical trials, Pharmaceutical Statistics 16:349-360. https://doi.org/10.1002/pst.1814; Supplement A.3 equations (3)-(4) and A.1 normal posterior."
-    model: Continuous uses Gravestock and Held (2017) Supplement A.3 equation (4) for one history, known SEs and a flat initial control prior, with the A.1 normal posterior. Survival uses the normalized power prior with discounts selected by maximizing the current control marginal likelihood. Survival uses independent Gamma-PWE hazards and jointly estimated study-specific discounts shared across intervals (Combined), or one common discount (Pooled). Posterior inference conditions on the estimated discounts.
+    model: Continuous uses Gravestock and Held (2017) Supplement A.3 equation (4) for one history, known SEs and a flat initial control prior, with the A.1 normal posterior; several historical studies follow Gravestock and Held (2019) Pooled, one common delta, which with known SEs is equation (4) for the studies combined into one precision-weighted mean and SE. Survival uses the normalized power prior with discounts selected by maximizing the current control marginal likelihood. Survival uses independent Gamma-PWE hazards and jointly estimated study-specific discounts shared across intervals (Combined), or one common discount (Pooled). Posterior inference conditions on the estimated discounts.
     weight_definition: continuous weight is the marginal-MLE historical likelihood exponent delta; survival weight is the exposure-weighted mean of marginal-MLE discounts; individual study discounts and borrowed events are reported in diagnostics
     ess_definition: continuous prior ESS is current-control SD squared times discounted historical precision; survival prior ENE is the sum of Gamma shapes; borrowed events are the discounted historical event counts
     data_requirements: {historical_studies: ">=1", participant_level: false}
@@ -1172,7 +1173,7 @@ methods:
     engines:
       - {name: analytic, package: borrowengines, site: local, endpoints: [continuous]}
       - {name: marginal_mle, package: borrowengines, site: local, endpoints: [survival]}
-    assumptions: [continuous uses one historical study with known positive SEs and a flat initial control prior, survival assumes independent censoring and prespecified common time intervals with positive proper Gamma baseline priors, no covariates]
+    assumptions: [continuous uses known positive SEs and a flat initial control prior; several historical studies are pooled into one with one common delta, survival assumes independent censoring and prespecified common time intervals with positive proper Gamma baseline priors, no covariates]
     validation_evidence:
       - "2026-11-30: continuous equation (4) checked against all 81 reviewed conflict-grid values at absolute tolerance 1e-12; R dispatcher, posterior integration and Python-to-R schema round-trip tests in test-eb-pp-normal.R and test_eb_pp_normal.py; saved results in runs/continuous_closed_form."
       - "2026-11-07: test-eb-pp-survival.R compares the normalized marginal with direct Gamma integration (1e-8), independently optimized objectives (1e-7), exact conditional survival/RMST moments within Monte Carlo error, and independent log-HR integration (1e-5); test_eb_pp_survival.py checks pending gates, schema/parameter parity and SciPy round trips."

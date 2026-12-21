@@ -77,7 +77,7 @@ def test_register_parameters_and_compatibility_by_endpoint():
     rows = {r["method_id"]: r for r in reg.compatibility(_load("rbest_crohn"))}
     assert all(rows[m]["compatible"] for m in ("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE"))
     assert "endpoint 'continuous' not supported" not in rows["EB_PP"]["reasons"]
-    assert "continuous EB_PP requires exactly one historical study" in rows["EB_PP"]["reasons"]
+    assert not any("historical stud" in r for r in rows["EB_PP"]["reasons"])   # several studies are pooled (EB_PP 0.2)
     assert not rows["PSCL"]["compatible"]
     assert {r["method_id"]: r for r in reg.compatibility(_load("synthetic_pscl_continuous_imbalanced_v1"))}["PSCL"]["compatible"]
 
@@ -91,10 +91,6 @@ def test_gates_refuse_a_binary_estimand_or_method_on_a_continuous_dataset(plan_f
         run_plan(plan, ds, reg, out_root=tmp_path)
     plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
     assert estimand_endpoint_issues(plan, "continuous") == [] and estimand_endpoint_issues(plan, "binary")
-    # EB_PP continuous supports exactly one history; the Crohn dataset has several.
-    plan["configurations"].append({"config_id": "eb_pp", "method_id": "EB_PP", "role": "comparator", "params": {}, "label": "eb_pp"})
-    with pytest.raises(ExecutionRefused, match="continuous EB_PP requires exactly one historical study"):
-        run_plan(plan, ds, reg, out_root=tmp_path, allow_pending=True)
 
 
 def test_planning_tools_describe_and_default_a_continuous_dataset():

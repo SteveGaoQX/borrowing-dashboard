@@ -53,13 +53,21 @@ def test_python_r_roundtrip(tmp_path, current, expected):
     assert any("flat" in w for w in result["warnings"])
 
 
-def test_multiple_histories_rejected_before_r():
-    data, _ = inputs(.4)
-    data["historical"].append(dict(data["historical"][0], study_id="H2"))
-    _, plan = inputs(.4)
+def test_several_histories_run_pooled(tmp_path):
+    """Several historical studies: Gravestock & Held (2019) Pooled, one common delta (the gates no longer refuse them)."""
+    data, _ = inputs(.9)
+    data["historical"].append(dict(study_id="H2", arm="control", n=30, mean=.2, sd=1))
+    _, plan = inputs(.9)
     from dynborrow.provenance import dataset_hash
     plan["dataset_ref"]["data_hash"] = dataset_hash(data)
-    with pytest.raises(ExecutionRefused, match="exactly one historical"):
-        gate_plan(plan,data,MethodRegister(),allow_pending=True)
-    row = next(r for r in MethodRegister().compatibility(data,allow_pending=True) if r["method_id"]=="EB_PP")
-    assert not row["compatible"]
+    gate_plan(plan, data, MethodRegister(), allow_pending=True)
+    row = next(r for r in MethodRegister().compatibility(data, allow_pending=True) if r["method_id"] == "EB_PP")
+    assert row["compatible"], row
+    result = run_plan(plan, data, MethodRegister(), out_root=tmp_path, allow_pending=True).results[0]
+    assert result["status"] == "ok", result.get("error")
+    assert not schema_errors(result, "result")
+    # the two studies as one: precision 10 + 30 = 40, mean (10 x .4 + 30 x .2) / 40 = .25; equation (4) with vh = 1/40, vc = .02
+    vh, vc, d = 1 / 40, .02, .9 - .25
+    expected = 1 if d**2 <= vh + vc else vh / (d**2 - vc)
+    assert result["borrowing"]["weight"]["value"] == pytest.approx(expected, abs=1e-12)
+    assert result["borrowing"]["conflict_diagnostics"]["pooled_historical_mean"] == pytest.approx(.25, abs=1e-12)

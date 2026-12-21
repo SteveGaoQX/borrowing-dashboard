@@ -50,8 +50,10 @@ reject(eb_pp_normal_closed_form(.4,NA,sqrt(.1),sqrt(.02)))
 d <- make_data(grid[1,]); d$historical <- c(d$historical,d$historical)
 d$historical[[2]]$study_id <- 'H2'
 stopifnot(validate_dataset(d)$ok)
-rejected <- run_configuration(env,d)
-stopifnot(rejected$status=='failed', grepl('exactly one historical study', rejected$error, fixed=TRUE))
+# two identical studies: Gravestock & Held (2019) Pooled, the same as one study with the SE divided by sqrt(2)
+pooled <- run_configuration(env,d); one <- run_configuration(env,make_data(grid[1,]))
+stopifnot(pooled$status=='ok', grepl('Pooled', pooled$borrowing$prior_description, fixed=TRUE),
+          isTRUE(all.equal(pooled$borrowing$conflict_diagnostics$historical_se, one$borrowing$conflict_diagnostics$historical_se/sqrt(2), tolerance=1e-12)))
 d$historical <- list();stopifnot(run_configuration(env,d)$status=='failed')
 bad <- env;bad$config$params$initial_prior <- 'normal';stopifnot(run_configuration(bad,make_data(grid[1,]))$status=='failed')
 stopifnot(eb_pp_normal_closed_form(.4,.4,sqrt(.1),sqrt(.02))$delta==1)
