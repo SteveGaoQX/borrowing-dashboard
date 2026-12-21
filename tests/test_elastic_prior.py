@@ -46,6 +46,9 @@ def test_register_and_compatibility(dataset):
     assert survival_param_issues("ELASTIC_PRIOR", {"q0": 0.9}, _one_study(surv)) == []
     none = _one_study(surv); none["historical"] = [dict(none["historical"][0], interval_exposure=[0] * len(none["historical"][0]["interval_exposure"]))]
     assert "no follow-up" in survival_param_issues("ELASTIC_PRIOR", {"q0": 0.9}, none)[0]
+    huge = _one_study(surv); huge["historical"] = [dict(huge["historical"][0], interval_exposure=[10 ** 400] + huge["historical"][0]["interval_exposure"][1:])]
+    row = {r["method_id"]: r for r in reg.compatibility(huge)}["ELASTIC_PRIOR"]
+    assert not row["compatible"] and "finite" in " ".join(row["reasons"])
 
 
 def test_end_to_end_binary(dataset, plan_factory, tmp_path):

@@ -108,6 +108,8 @@ elastic_surv_records <- function(dataset) {
   tm <- suppressWarnings(as.numeric(df[[cols$time]])); ev <- suppressWarnings(as.numeric(df[[cols$event]]))
   if (anyNA(tm) || any(tm < 0) || anyNA(ev) || !all(ev %in% c(0, 1)))
     stop("participant_level: time must be numeric and >= 0, event 0 or 1, with no missing values", call. = FALSE)
+  # times equal up to rounding (e.g. 0.3 and 0.30000000000000004) become one time, as survival::survdiff treats them
+  tm <- as.numeric(survival::aeqSurv(survival::Surv(tm, ev))[, 1])
   if (any(src == "historical" & arm != "control")) stop("participant_level: historical rows must be control arm", call. = FALSE)
   hmask <- src == "historical"
   if (!is.null(cols$study)) hmask <- hmask & as.character(df[[cols$study]]) == as.character(hist$study_id)

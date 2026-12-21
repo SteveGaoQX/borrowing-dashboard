@@ -518,11 +518,11 @@ def elastic_surv_data_issues(ds: dict) -> list[str]:
     hist = ds.get("historical") or []
     if len(hist) != 1:
         return []   # the one-study rule is reported by the register for every endpoint
-    try:
-        exposure = sum(float(x) for x in hist[0].get("interval_exposure") or [])
-    except (TypeError, ValueError):
-        exposure = 0.0
-    if not exposure > 0:
+    nums = _interval_numbers(hist[0].get("interval_exposure"), len(ds["endpoint"].get("time_breaks") or []) - 1)
+    if nums is None:
+        return [f"ELASTIC_PRIOR: external study {hist[0].get('study_id')} has interval exposure that is not a list of finite, "
+                "non-negative numbers, one per interval"]
+    if not sum(nums) > 0:
         return [f"ELASTIC_PRIOR: external study {hist[0].get('study_id')} has no follow-up (total exposure 0), so there is nothing to borrow"]
     if hist[0].get("format") != "participant_level":
         return [f"ELASTIC_PRIOR on a survival endpoint needs the external study as participant records (its log-rank statistic "

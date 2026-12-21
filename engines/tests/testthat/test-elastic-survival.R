@@ -167,6 +167,17 @@ test_that("ELASTIC_PRIOR survival refuses interval summaries, several studies, a
   expect_error(engine_elastic_survival(bad, list(q0 = .9), surv_estimand(), es_exec), "records give exposure")
   bad <- es_records_dataset(); bad$historical[[1]]$n <- bad$historical[[1]]$n + 1
   expect_error(engine_elastic_survival(bad, list(q0 = .9), surv_estimand(), es_exec), "records but the dataset says n")
+  # times equal up to rounding are one time, as survdiff has them: a current control censored 2 ulps after a historical
+  # event (within the same interval), written with all 17 digits
+  near <- es_records_dataset(); f <- file.path(attr(near, "base_dir"), "p.csv"); df <- utils::read.csv(f)
+  h_t <- df$time[df$source == "historical" & df$event == 1 & df$time > 4.5 & df$time < 7.5][1]
+  k <- which(df$source == "current" & df$arm == "control" & df$event == 0 & df$time > 4 & df$time < 8)[1]
+  df$time[k] <- h_t * (1 + 2 * .Machine$double.eps)
+  ct <- pmin(df$time[df$source == "current" & df$arm == "control"], 14)
+  near$current$control$interval_exposure <- as.list(vapply(1:3, function(j) sum(pmax(0, pmin(ct, c(4, 8, 14)[j]) - c(0, 4, 8)[j])), 0))
+  df$time <- sprintf("%.17g", df$time); utils::write.csv(df, f, row.names = FALSE)
+  rec <- elastic_surv_records(near)
+  expect_true(any(rec$cc$time[rec$cc$event == 0] == h_t))
   # historical rows of a treatment arm are never borrowed as controls
   bad <- es_records_dataset(); f <- file.path(attr(bad, "base_dir"), "p.csv"); df <- utils::read.csv(f)
   df$arm[df$source == "historical"][1] <- "treatment"; utils::write.csv(df, f, row.names = FALSE)
