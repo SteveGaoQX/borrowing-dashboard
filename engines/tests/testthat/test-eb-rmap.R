@@ -51,7 +51,17 @@ test_that("binary EB-rMAP with one historical study uses the study's Beta, as th
     expect_equal(r$borrowing$conflict_diagnostics$w_eb, ev$wEB(tab, xc))
     expect_match(r$borrowing$prior_description, "Beta(1 + 30, 1 + 100 - 30)", fixed = TRUE)
     expect_match(r$warnings, "one historical study", all = FALSE)
-    expect_match(r$engine$`function`, "no gMAP", fixed = TRUE)
+    expect_match(r$engine$`function`, "one historical study used directly, no MCMC", fixed = TRUE)
+    expect_false(grepl("gMAP", r$engine$`function`, fixed = TRUE))            # Studio would read gMAP as MCMC
+    expect_false("max_rhat" %in% names(r$borrowing$conflict_diagnostics))    # and an R-hat field, even empty, too
+  }
+  # the weight at the observed count equals the authors' EB_rMAP table at every count 0..n
+  map3 <- fit_map_mixture(hist_counts(eb_bin_ds(eb_h3, 15)), list(), list(seed = 3))$map_mix
+  for (mm in list(eb_rmap_classed(study, "beta"), map3)) {
+    full <- ev$EB_rMAP(mm, RBesT::mixbeta(c(1, 1, 1)), ppp_cut = 0.8, n = 30)
+    pt <- lapply(0:30, function(y) eb_rmap_weight_binary(mm, RBesT::mixbeta(c(1, 1, 1)), 0.8, 30, y))
+    expect_equal(vapply(pt, `[[`, 0, "w"), full$wdt$w_eb)
+    expect_equal(vapply(pt, `[[`, 0, "ppp"), suppressWarnings(as.numeric(full$wdt$ppp_eb)))
   }
   expect_error(engine_eb_rmap(eb_bin_ds(h1, 15), list(gamma = 1), eb_bin_est, list(seed = 3)), "gamma")
   expect_error(engine_eb_rmap(eb_bin_ds(list(), 15), list(), eb_bin_est, list(seed = 3)), "at least one historical study")
@@ -108,4 +118,21 @@ test_that("continuous EB-rMAP with one historical study uses the study itself an
   far <- cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, mean = 10, sd = 4)), ctl = list(n = 30, mean = 13, sd = 4.2))
   rf <- run_configuration(cont_env("EB_RMAP"), far)
   expect_gt(rf$borrowing$conflict_diagnostics$w_eb, 0.5)
+  expect_false("max_rhat" %in% names(r$borrowing$conflict_diagnostics))   # one study: no MCMC, so no R-hat field
+  expect_false(grepl("gMAP", r$engine$`function`, fixed = TRUE))
+  # no weight reaches gamma: w_EB = 1, but the vague part is centred on the historical mean, so it is not "no borrowing"
+  gone <- cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, mean = 10, sd = 4)), ctl = list(n = 30, mean = 40, sd = 4.2))
+  rg <- run_configuration(cont_env("EB_RMAP"), gone)
+  expect_equal(rg$borrowing$conflict_diagnostics$w_eb, 1)
+  wg <- unlist(rg$warnings)
+  expect_true(any(grepl("w_EB = 1, the MAP part gets weight 0; the vague part N(10, ", wg, fixed = TRUE)))
+  expect_true(any(grepl("centred on the historical MAP mean and worth robust_n = 1 patient,", wg, fixed = TRUE)))
+  expect_false(any(grepl("no borrowing", wg, fixed = TRUE)))
+})
+
+test_that("binary EB-rMAP: with no weight reaching gamma the vague Beta(1, 1) alone is used, which is no borrowing", {
+  skip_if_not_installed("RBesT")
+  r <- engine_eb_rmap(eb_bin_ds(eb_h3, 0), list(), eb_bin_est, list(seed = 3, n_draws = 4000))
+  expect_equal(r$borrowing$conflict_diagnostics$w_eb, 1)
+  expect_match(r$warnings, "w_EB = 1, the vague part Beta(1, 1) only (no borrowing)", fixed = TRUE, all = FALSE)
 })
