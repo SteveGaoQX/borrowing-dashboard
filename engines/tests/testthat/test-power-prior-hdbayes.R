@@ -425,7 +425,19 @@ test_that("binary NPP, one study of one patient, programs loaded as executables 
   expect_identical(d2$lognc_divergent_transitions, d1$lognc_divergent_transitions)
   expect_identical(d2$lognc_max_treedepth_hits, d1$lognc_max_treedepth_hits)
   expect_equal(r2$estimates, r1$estimates)
-  # settings of another engine are refused, not ignored
-  expect_error(engine_npp_hdbayes(ds, list(grid_size = 401), example_estimand(), example_execution(31)), "grid_size applies only for engine quadrature")
-  expect_error(engine_npp_quadrature(ds, list(a0_grid = c(0, 0.5, 1)), example_estimand(), example_execution(31)), "a0_grid applies only for engine hdbayes")
+})
+
+test_that("binary NPP: a setting of another engine is refused where the run is dispatched (direct runs and replayed envelopes)", {
+  ds <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30)), xc = 9, nc = 30, xt = 15, nt = 30)
+  refused <- function(params, pattern) {
+    r <- run_configuration(hd_env("NPP", params), ds)
+    expect_equal(r$status, "failed"); expect_match(r$error, pattern)
+  }
+  refused(list(grid_size = 401), "grid_size applies only for engine quadrature")
+  refused(list(engine = "quadrature", a0_grid = c(0, 0.5, 1)), "a0_grid applies only for engine hdbayes")
+  refused(list(engine = "quadrature", mcmc = list(chains = 2)), "mcmc applies only for engine hdbayes or BayesPPD or NPP")
+  refused(list(engine = "BayesPPD", grid_size = 401), "grid_size applies only for engine quadrature")
+  refused(list(engine = "NPP", a0_grid = c(0, 0.5, 1)), "a0_grid applies only for engine hdbayes")
+  expect_true(npp_binary_settings_check(list(engine = "quadrature", grid_size = 401)))
+  expect_true(npp_binary_settings_check(list(a0_grid = c(0, 0.5, 1), mcmc = list(chains = 2))))
 })

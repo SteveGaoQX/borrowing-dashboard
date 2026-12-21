@@ -37,8 +37,10 @@ is cached by its inputs (in memory and under the CmdStan cache folder) together 
 divergent transitions and treedepth hits, so a second fit on the same external data takes about 2 s and reports the
 same diagnostics. Warnings: the grid still unresolved after 4 rounds (it starts with "results not reliable": the
 numbers are returned, and the Studio fails the sampling-convergence check, so the rule outcome is "discuss", not
-"holds"; survival NPP the same), a log C fit with bulk ESS below 1,000, Rhat above 1.1, divergent transitions or
-treedepth hits. Stan data vectors are 1-d arrays, so a study of one patient, or one study, keeps its vector shape
+"holds"), a log C fit with bulk ESS below 1,000, Rhat above 1.1, divergent transitions or treedepth hits. Survival
+NPP (pwe.npp) keeps and reports the same grid-fit diagnostics and warnings. Binary NPP's settings of another engine
+(`grid_size`, `a0_grid`, `mcmc`) are refused before anything runs (the gate and the planning tools) and again where the
+R dispatcher runs the configuration, so a direct run or a replayed envelope cannot drop them. Stan data vectors are 1-d arrays, so a study of one patient, or one study, keeps its vector shape
 also when hdbayes' precompiled programs are used (they are loaded with their source, so cmdstanr knows the types).
 
 Rows. With participant-level records and `adjust` true (the default) the records and their covariates are fitted;

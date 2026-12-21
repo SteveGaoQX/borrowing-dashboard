@@ -285,7 +285,7 @@ npp_glm_fit <- function(dd, bp, ap, params, mc, seed) {
        lognc = list(a0_grid = grid, lognc_by_study = L, refinements = rounds, resolved = resolved,
                     max_interpolation_error = max(vapply(fin, `[[`, 0, "max_err")),
                     min_ess_bulk = if (nrow(ok)) min(ok$min_ess_bulk) else NA_real_, max_rhat = if (nrow(ok)) max(ok$max_rhat) else NA_real_,
-                    divergent_transitions = as.integer(sum(ok$divergent_transitions)), divergent_nodes = as.integer(sum(ok$divergent_transitions > 0)),
+                    divergent_transitions = as.integer(sum(ok$divergent_transitions)), divergent_nodes = length(unique(ok$a0[ok$divergent_transitions > 0])),
                     max_treedepth_hits = as.integer(sum(ok$max_treedepth_hits)),
                     a0_central_99 = apply(A, 2, stats::quantile, c(0.005, 0.995))))
 }
@@ -463,10 +463,19 @@ pp_hdbayes_run <- function(dataset, params, estimand, execution, rules, model, l
 engine_pp_fixed_hdbayes <- function(dataset, params, estimand, execution, rules = list())
   pp_hdbayes_run(dataset, params, estimand, execution, rules, "pp")
 
-engine_npp_hdbayes <- function(dataset, params, estimand, execution, rules = list()) {
-  # binary only: the continuous schema fills grid_size by default for either engine
-  if (!is_continuous(dataset) && "grid_size" %in% names(params)) stop("NPP: grid_size applies only for engine quadrature", call. = FALSE)
+engine_npp_hdbayes <- function(dataset, params, estimand, execution, rules = list())
   pp_hdbayes_run(dataset, params, estimand, execution, rules, "npp")
+
+# Binary NPP: the settings each engine reads (register.NPP_BINARY_ENGINE_SETTINGS in Python, checked again here where
+# every run, a direct one or a replayed envelope, is dispatched): a setting of another engine is refused, not ignored.
+NPP_BINARY_ENGINE_SETTINGS <- list(hdbayes = c("a0_grid", "mcmc"), quadrature = "grid_size", BayesPPD = "mcmc", NPP = "mcmc")
+npp_binary_settings_check <- function(params) {
+  eng <- params$engine %||% "hdbayes"
+  stray <- setdiff(intersect(names(params), unique(unlist(NPP_BINARY_ENGINE_SETTINGS))), NPP_BINARY_ENGINE_SETTINGS[[eng]])
+  for (k in sort(stray))
+    stop(sprintf("NPP on binary: %s applies only for engine %s", k,
+                 paste(names(NPP_BINARY_ENGINE_SETTINGS)[vapply(NPP_BINARY_ENGINE_SETTINGS, function(s) k %in% s, logical(1))], collapse = " or ")), call. = FALSE)
+  invisible(TRUE)
 }
 
 # The anchors (2.0): NO_BORROW = glm.post on the current trial; FULL_POOL = glm.pp with a0 = 1 for every historical study.

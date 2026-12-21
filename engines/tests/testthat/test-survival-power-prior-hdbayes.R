@@ -323,6 +323,11 @@ test_that("NPP: the a0 grid is refined where the a0 posterior sits; E[a0] and S_
   expect_lt(abs(cd$a0_posterior_mean - ref[["a0_mean"]]), 4 * cd$a0_posterior_mcse + 0.1 * ref[["a0_mean"]])
   sc <- r$estimates$survival_control
   expect_lt(abs(sc$mean - ref[["survival_control"]]), 4 * sqrt(2) * sc$sd / sqrt(1000) + 0.005)   # the fixed grid gave 0.520 vs 0.577
+  # the grid fits' divergences and treedepth hits are kept with log C: a second run (log C from the cache) reports the same
+  expect_true(is.numeric(cd$lognc_divergent_transitions) && cd$lognc_divergent_transitions >= 0)
+  rc <- run_configuration(surv_env("NPP", list(mcmc = list(chains = 4, warmup = 1000, iter = 3000)), n_draws = 8000), ds)
+  expect_identical(rc$borrowing$conflict_diagnostics$lognc_divergent_transitions, cd$lognc_divergent_transitions)
+  expect_identical(rc$borrowing$conflict_diagnostics$lognc_max_treedepth_hits, cd$lognc_max_treedepth_hits)
   # a grid whose values all sit in a narrow band (Codex, second round): control 4 events / 100, treatment 3 / 100, an
   # external study with no events in 10000 exposure, grid 0, 1e-4, ..., 2e-3, 1. Numerical integration: E[a0] 0.00997,
   # S_c(10) 0.751; that grid, even with the exact log C interpolated, gives 0.0047 and 0.705, and the interpolated

@@ -132,12 +132,16 @@ run_configuration <- function(envelope, dataset) {
           analytic = engine_pp_fixed_analytic(dataset, params, est, exec, rules),
           BayesPPD = engine_pp_fixed_bayesppd(dataset, params, est, exec, rules),
           stop("unknown engine for PP_FIXED")),
-        NPP = switch(params$engine %||% pp_default_engine("NPP", dataset),
+        NPP = {
+          # binary: a setting of another engine is refused (35_engine_power_prior_hdbayes.R)
+          if (identical(endpoint_type(dataset), "binary")) npp_binary_settings_check(params)
+          switch(params$engine %||% pp_default_engine("NPP", dataset),
           hdbayes = engine_npp_hdbayes(dataset, params, est, exec, rules),
           quadrature = engine_npp_quadrature(dataset, params, est, exec, rules),
           BayesPPD = engine_npp_bayesppd(dataset, params, est, exec, rules),
           NPP = engine_npp_npp(dataset, params, est, exec, rules),
-          stop("unknown engine for NPP")),
+          stop("unknown engine for NPP"))
+        },
         RMAP = engine_rmap_rbest(dataset, params, est, exec, rules),
         EB_RMAP = engine_eb_rmap(dataset, params, est, exec, rules),   # 39_engine_eb_rmap.R
         LEAP = engine_leap(dataset, params, est, exec, rules),   # 40_engine_leap.R

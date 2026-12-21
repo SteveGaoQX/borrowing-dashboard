@@ -399,21 +399,25 @@ npp_survival_lognc <- function(cs, sd, grid, mc, seed) {
   prior <- sd[c("n0", "J", "p", "y0", "X0", "intindx0", "death_ind0", "breaks", "beta_mean", "beta_sd", "hazard_mean", "hazard_sd")]
   # pwe.npp.lognc's own MCMC defaults (1000 warmup, 1000 draws per chain), whatever the main fit uses
   lmc <- list(chains = mc$chains, warmup = 1000L, iter = 2000L, adapt_delta = mc$adapt_delta, max_treedepth = mc$max_treedepth)
-  key <- digest::digest(list(prior, lmc, seed, cs$version, cs$hdbayes_version, "pwe_pp_prior/pwe.pp.lognc/node-seed-v1"))
+  key <- digest::digest(list(prior, lmc, seed, cs$version, cs$hdbayes_version, "pwe_pp_prior/pwe.pp.lognc/node-seed-v2"))
   f <- file.path(cs$cache_dir, "hdbayes_lognc", paste0(key, ".rds"))
   have <- .hdbayes_lognc[[key]]
   if (is.null(have) && file.exists(f)) have <- tryCatch(readRDS(f), error = function(e) NULL)
-  if (is.null(have)) have <- data.frame(a0 = 0, lognc = 0, min_ess_bulk = NA_real_, max_rhat = NA_real_)
+  if (is.null(have)) have <- data.frame(a0 = 0, lognc = 0, min_ess_bulk = NA_real_, max_rhat = NA_real_, divergent_transitions = 0L, max_treedepth_hits = 0L)
   todo <- setdiff(grid, have$a0)
   if (length(todo)) {
     rows <- lapply(todo, function(a) {
       fit <- hdbayes_sample(cs, "pwe_pp_prior", c(prior, list(a0 = a)), lmc, npp_node_seed(seed, a), sprintf("hdbayes power prior sampling at a0 = %g", a))
+      # the sampler's divergences and treedepth hits, kept with the estimate so that a cached value reports them too
+      sdg <- fit$sampler_diagnostics(format = "draws_array")
+      div <- as.integer(sum(sdg[, , "divergent__"])); td <- as.integer(sum(sdg[, , "treedepth__"] >= fit$metadata()$max_treedepth))
       d <- fit$draws(format = "draws_df"); cmdstan_remove_files(fit)
       attr(d, "data") <- c(prior, list(a0 = a))
       summ <- posterior::summarise_draws(d)
       set.seed(npp_node_seed(seed, a))
       utils::capture.output(res <- hdbayes:::pwe.pp.lognc(post.samples = d, is.prior = TRUE, bridge.args = list(silent = TRUE)))
-      data.frame(a0 = a, lognc = res$lognc, min_ess_bulk = min(summ$ess_bulk, na.rm = TRUE), max_rhat = max(summ$rhat, na.rm = TRUE))
+      data.frame(a0 = a, lognc = res$lognc, min_ess_bulk = min(summ$ess_bulk, na.rm = TRUE), max_rhat = max(summ$rhat, na.rm = TRUE),
+                 divergent_transitions = div, max_treedepth_hits = td)
     })
     new <- do.call(rbind, rows)
     if (any(!is.finite(new$lognc))) stop("hdbayes log C(a0): bridge sampling gave a non-finite value", call. = FALSE)
@@ -503,6 +507,8 @@ engine_npp_survival_hdbayes <- function(dataset, params, estimand, execution, ru
                                        lognc_max_interpolation_error = finer$max_err,
                                        lognc_min_ess_bulk = if (nrow(lognc_ok)) min(lognc_ok$min_ess_bulk) else NA_real_,
                                        lognc_max_rhat = if (nrow(lognc_ok)) max(lognc_ok$max_rhat) else NA_real_,
+                                       lognc_divergent_transitions = as.integer(sum(lognc_ok$divergent_transitions)),
+                                       lognc_max_treedepth_hits = as.integer(sum(lognc_ok$max_treedepth_hits)),
                                        covariates = I(unname(pd$labels)), data_source = pd$source, data_note = pd$note, historical_studies_pooled = hs$H,
                                        log_hr_posterior_mcse = out$mcse$log_hr, control_log_hazard_mcse = out$mcse$control_log_hazards), out$diag),
          prior_description = sprintf("hdbayes pwe.npp: proportional hazards, baseline hazard of each of %d intervals shared by current and external controls, half-normal(0, %g) initial prior; external log likelihood x a0 divided by C(a0), a0 ~ Beta(%g, %g), log C(a0) by bridge sampling on %d a0 values (pwe.npp.lognc; the grid refined where the a0 posterior sits) and interpolated linearly; log HR ~ N(%g, %g^2)%s. %s",
@@ -513,7 +519,10 @@ engine_npp_survival_hdbayes <- function(dataset, params, estimand, execution, ru
   lw <- c(if (!resolved) sprintf("results not reliable: log C(a0): after %d refinements the a0 grid (%d values) still does not resolve where the a0 posterior sits (central 99%% %.3g to %.3g; estimated interpolation error of log C up to %.2g); the a0 posterior may be inaccurate",
                                   rounds, length(grid), stats::quantile(a0, 0.005), stats::quantile(a0, 0.995), finer$max_err),
           if (any(lognc_ok$min_ess_bulk < 1000)) sprintf("log C(a0): bulk ESS below 1000 at a0 = %s", paste(signif(lognc_ok$a0[lognc_ok$min_ess_bulk < 1000], 3), collapse = ", ")),
-          if (any(lognc_ok$max_rhat > 1.1)) sprintf("log C(a0): Rhat above 1.1 at a0 = %s", paste(signif(lognc_ok$a0[lognc_ok$max_rhat > 1.1], 3), collapse = ", ")))
+          if (any(lognc_ok$max_rhat > 1.1)) sprintf("log C(a0): Rhat above 1.1 at a0 = %s", paste(signif(lognc_ok$a0[lognc_ok$max_rhat > 1.1], 3), collapse = ", ")),
+          if (any(lognc_ok$divergent_transitions > 0)) sprintf("log C(a0): %d divergent transitions in the power prior sampling at a0 = %s", as.integer(sum(lognc_ok$divergent_transitions)),
+                                                               paste(signif(lognc_ok$a0[lognc_ok$divergent_transitions > 0], 3), collapse = ", ")),
+          if (any(lognc_ok$max_treedepth_hits > 0)) sprintf("log C(a0): %d iterations hit max treedepth in the power prior sampling", as.integer(sum(lognc_ok$max_treedepth_hits))))
   out$warnings <- c(out$warnings, lw,
                     "Survival NPP comparison ENE and prior-predictive metrics use a plug-in prior at posterior mean a0; survival/RMST estimates integrate over a0.")
   out$engine <- engine_meta("hdbayes", "hdbayes", "pwe.npp (pwe.npp.lognc on the a0 grid, get.pwe.stan.data.npp + its Stan program pwe_npp, CmdStan)")
