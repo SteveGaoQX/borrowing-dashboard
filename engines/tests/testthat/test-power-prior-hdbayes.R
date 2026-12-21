@@ -409,3 +409,23 @@ test_that("binary intercept prior N(0, 1.8^2): with no events and no borrowing t
   expect_gt(r$estimates$p_control$mean, 0.02); expect_lt(r$estimates$p_control$mean, 0.045)
   expect_match(r$borrowing$prior_description, "N\\(0, 1.8\\^2\\)")
 })
+
+test_that("binary NPP, one study of one patient, programs loaded as executables alone: the Stan data keep their vector shapes; the grid fits' divergences are cached and reported", {
+  skip_if_not(hd_ok(), no_hd)
+  ds <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 1, x = 1)), xc = 9, nc = 30, xt = 15, nt = 30)
+  # a precompiled hdbayes program loaded without its source: cmdstanr then writes a plain length-1 vector as a scalar,
+  # so a0_lower / a0_upper (one study) and y0 / offs0 (one patient) must be 1-d arrays
+  e <- environment(pp_hdbayes_sample); orig <- e$pp_hdbayes_model
+  assign("pp_hdbayes_model", function(cs, model) cmdstanr::cmdstan_model(exe_file = orig(cs, model)$exe_file()), envir = e)
+  on.exit(assign("pp_hdbayes_model", orig, envir = e), add = TRUE)
+  r1 <- engine_npp_hdbayes(ds, list(mcmc = hd_fast), example_estimand(), example_execution(31))
+  r2 <- engine_npp_hdbayes(ds, list(mcmc = hd_fast), example_estimand(), example_execution(31))   # log C(a0) from the cache
+  d1 <- r1$borrowing$conflict_diagnostics; d2 <- r2$borrowing$conflict_diagnostics
+  expect_true(is.numeric(d1$lognc_divergent_transitions) && d1$lognc_divergent_transitions >= 0)
+  expect_identical(d2$lognc_divergent_transitions, d1$lognc_divergent_transitions)
+  expect_identical(d2$lognc_max_treedepth_hits, d1$lognc_max_treedepth_hits)
+  expect_equal(r2$estimates, r1$estimates)
+  # settings of another engine are refused, not ignored
+  expect_error(engine_npp_hdbayes(ds, list(grid_size = 401), example_estimand(), example_execution(31)), "grid_size applies only for engine quadrature")
+  expect_error(engine_npp_quadrature(ds, list(a0_grid = c(0, 0.5, 1)), example_estimand(), example_execution(31)), "a0_grid applies only for engine hdbayes")
+})

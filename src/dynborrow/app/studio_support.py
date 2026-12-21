@@ -1354,6 +1354,24 @@ def render_reply(text: str, box, allowed_numbers: set[float] | None = None) -> d
 SERIOUS_WORDS = ("divergent", "r-hat", "rhat", "did not converge", "not converge", "failed", "unstable", "singular", "non-finite")
 
 
+def _false_anywhere(obj, key: str) -> bool:
+    if isinstance(obj, dict):
+        return obj.get(key) is False or any(_false_anywhere(v, key) for v in obj.values())
+    if isinstance(obj, list):
+        return any(_false_anywhere(v, key) for v in obj)
+    return False
+
+
+def unresolved_a0_grid(result: dict | None) -> str | None:
+    """NPP on engine hdbayes (binary glm.npp, survival pwe.npp): when the a0 grid of log C(a0) was still too coarse
+    where the a0 posterior sits after the last refinement (a0_grid_resolved false), the engine's warning about it (or a
+    short line); None otherwise. The numbers are returned, warned, not refused: the run checks fail it as convergence."""
+    if not _false_anywhere(result or {}, "a0_grid_resolved"):
+        return None
+    said = [" ".join(str(w).split()) for w in (result or {}).get("warnings") or [] if "a0 grid" in str(w)]
+    return said[0] if said else "log C(a0): the a0 grid does not resolve where the a0 posterior sits; the a0 posterior may be inaccurate"
+
+
 def after_text(ps: dict) -> str:
     """How a PS method's after-adjustment SMD is described: 'after weighting', or 'after matching' for a matching route."""
     return "after matching" if ps.get("route") == "matching" else "after weighting"
@@ -1384,9 +1402,12 @@ def cautions(result: dict | None, row: dict | None = None) -> list[str]:
     p = (row or {}).get("prior_predictive_p")
     if (row or {}).get("method_id") not in ("NO_BORROW", "FULL_POOL") and isinstance(p, (int, float)) and p < 0.05:
         out.append(f"The current controls conflict with the prior this method borrowed (prior-predictive p = {p:.3f}).")
+    grid = unresolved_a0_grid(result)
+    if grid:
+        out.append(grid[:200])
     for w in result.get("warnings") or []:
         text = str(w).strip()
-        if any(s in text.lower() for s in SERIOUS_WORDS) and text not in out:
+        if any(s in text.lower() for s in SERIOUS_WORDS) and text not in out and " ".join(text.split()) != grid:
             out.append(text[:200])
     return out
 

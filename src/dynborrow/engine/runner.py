@@ -75,7 +75,8 @@ def approval_issues(cfg: dict, register: MethodRegister, endpoint: str) -> str |
     Approved with a method_version: the register's version must have the same major number (a major version changes
     the model or a default). Approved without one (a plan drafted before pinning): refused when it leaves to its default
     a parameter whose default changed on this endpoint (register default_changes), since what was approved is then
-    unclear; naming the parameter, or approving the plan again, settles it."""
+    unclear; naming the parameter, or approving the plan again, settles it. An entry with `when` (the model of an engine
+    changed) is refused when the configuration runs those values, named or by default; only approving it again settles it."""
     m = register.get(cfg["method_id"])
     v = cfg.get("method_version")
     if v is not None:
@@ -83,8 +84,21 @@ def approval_issues(cfg: dict, register: MethodRegister, endpoint: str) -> str |
             return (f"{cfg['config_id']} was approved under {m.method_id} {v}, and the register now has {m.method_id} {m.version}, "
                     "whose model or defaults differ; draft the plan again and approve it")
         return None
+    params = cfg.get("params") or {}
     for d in register.default_changes(m.method_id, endpoint):
-        left = [p for p in d.get("params", []) if p not in (cfg.get("params") or {})]
+        when = d.get("when")
+        if when:
+            try:
+                full = register.validate_params(m.method_id, params, endpoint)
+            except Exception:              # invalid parameters are refused by the gate's own check
+                full = params
+            if all(full.get(k) == v for k, v in when.items()):
+                said = ", ".join(f"{k} {v}" for k, v in when.items())
+                return (f"{cfg['config_id']} was approved without a recorded method version and runs {said}, whose model changed in "
+                        f"{m.method_id} {d['version']} on {endpoint} endpoints ({d.get('note', '')}); approve the plan again "
+                        f"(it then runs {m.method_id} {m.version})")
+            continue
+        left = [p for p in d.get("params", []) if p not in params]
         if left:
             return (f"{cfg['config_id']} was approved without a recorded method version and leaves {', '.join(left)} to the default, "
                     f"which changed in {m.method_id} {d['version']} on {endpoint} endpoints ({d.get('note', '')}); approve the plan again "
@@ -124,6 +138,8 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
         issue = approval_issues(c, register, endpoint)
         if issue:
             raise ExecutionRefused("gate: " + issue)
+        if m.method_id == "EB_PP" and not dataset.get("historical"):
+            raise ExecutionRefused("gate: EB_PP requires at least one historical study")
         if m.method_id == "ELASTIC_PRIOR" and len(dataset.get("historical", [])) != 1:
             raise ExecutionRefused("gate: ELASTIC_PRIOR requires exactly one historical study (the paper's single-study elastic prior)")
         full = register.validate_params(m.method_id, c.get("params"), endpoint)
@@ -144,8 +160,11 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
         if endpoint == "survival":
             from ..survival import survival_param_issues
             issues = survival_param_issues(m.method_id, full, dataset, plan["execution"]["n_draws"])
-            if issues:
-                raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
+        else:
+            from ..register import endpoint_param_issues
+            issues = endpoint_param_issues(m.method_id, full, endpoint)
+        if issues:
+            raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
     return notes
 
 

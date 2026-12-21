@@ -510,7 +510,7 @@ engine_npp_survival_hdbayes <- function(dataset, params, estimand, execution, ru
                                      if (length(pd$covariates)) sprintf("; covariates %s, N(0, 10^2), shared and discounted", paste(pd$labels, collapse = ", ")) else "",
                                      POWER_PRIOR_SURVIVAL_ANCHORS)),
     bw)
-  lw <- c(if (!resolved) sprintf("log C(a0): after %d refinements the a0 grid (%d values) still does not resolve where the a0 posterior sits (central 99%% %.3g to %.3g; estimated interpolation error of log C up to %.2g); the a0 posterior may be inaccurate",
+  lw <- c(if (!resolved) sprintf("results not reliable: log C(a0): after %d refinements the a0 grid (%d values) still does not resolve where the a0 posterior sits (central 99%% %.3g to %.3g; estimated interpolation error of log C up to %.2g); the a0 posterior may be inaccurate",
                                   rounds, length(grid), stats::quantile(a0, 0.005), stats::quantile(a0, 0.995), finer$max_err),
           if (any(lognc_ok$min_ess_bulk < 1000)) sprintf("log C(a0): bulk ESS below 1000 at a0 = %s", paste(signif(lognc_ok$a0[lognc_ok$min_ess_bulk < 1000], 3), collapse = ", ")),
           if (any(lognc_ok$max_rhat > 1.1)) sprintf("log C(a0): Rhat above 1.1 at a0 = %s", paste(signif(lognc_ok$a0[lognc_ok$max_rhat > 1.1], 3), collapse = ", ")))

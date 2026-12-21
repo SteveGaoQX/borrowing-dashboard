@@ -989,6 +989,31 @@ def test_check_thresholds():
     assert st["overlap"]["status"] == "Attention" and "low overlap in stratum 1" in st["overlap"]["line"]
 
 
+def test_an_unresolved_npp_a0_grid_fails_convergence_and_is_a_caution():
+    """NPP on hdbayes returns its numbers with a warning when log C(a0)'s grid is still too coarse after the last
+    refinement (warned, not refused); healthy MCMC must not make that a Pass or an unqualified "holds"."""
+    w = ("results not reliable: log C(a0): after 4 refinements the a0 grid (40 values) still does not resolve where the "
+         "a0 posteriors sit (estimated interpolation error of log C up to 0.3); the a0 posterior may be inaccurate")
+    res = _mcmc_result("n", rhat=1.001, warnings=[w])
+    res["method_id"] = "NPP"
+    res["borrowing"]["conflict_diagnostics"]["a0_grid_resolved"] = False
+    rows = [{"config_id": "n", "method_id": "NPP", "status": "ok"}]
+    out = SR.run_checks(None, None, rows, [res])
+    cv = next(c for c in out["checks"] if c["key"] == "convergence")
+    assert cv["status"] == "Fail" and "a0 grid" in cv["line"] and out["failed"] == {"n": ["convergence"]}
+    assert SR.rule_outcome("n", [{"config_id": "n", "status": "ok", "kind": "probability", "value": 0.99, "meets": True}],
+                           out["failed"])["key"] == "discuss"
+    assert S.cautions(res)[0].startswith("results not reliable: log C(a0)") and len(S.cautions(res)) == 1
+    # the same flag without the warning text (an older result): a short line, still a failure
+    res2 = dict(res, warnings=[])
+    assert "a0 grid does not resolve" in S.cautions(res2)[0]
+    assert next(c for c in SR.run_checks(None, None, rows, [res2])["checks"] if c["key"] == "convergence")["status"] == "Fail"
+    res["borrowing"]["conflict_diagnostics"]["a0_grid_resolved"] = True
+    res["warnings"] = []
+    assert next(c for c in SR.run_checks(None, None, rows, [res])["checks"] if c["key"] == "convergence")["status"] == "Pass"
+    assert S.cautions(res) == []
+
+
 def test_validation_words_from_the_review_table():
     w = SR.validation_words
     assert w("validated (check)") == ("Checked", None)
