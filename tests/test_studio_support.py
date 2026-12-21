@@ -447,7 +447,7 @@ def test_plan_guide_numbers_and_words():
     assert S.plan_guide("TEST_THEN_POOL", ds) == {
         "does": "All or nothing: pools all external controls unless a test finds a difference.", "set": "test at 5%",
         "note": "Pools all of them if 15–29 of the 50 concurrent controls have the outcome."}
-    assert S.plan_guide("NPP", ds)["note"] == "Never borrows all: on average about 162 of 300 even when the rates match."
+    assert S.plan_guide("NPP", ds)["note"] == "Never borrows all, even when the rates match; each external study gets its own discount."
     assert S.plan_guide("PSCL", ds, 40)["set"] == "up to 40 patients"
     assert S.plan_guide("SAM", ds, 0.15)["set"] == "δ = 0.15" and S.plan_guide("PS_SAM", ds, None)["set"] == "δ: method default"
     for mid in ("NPP", "SAM", "PS_SAM", "TEST_THEN_POOL", "PSCL", "RMAP", "SURV_EXNEX", "PP_FIXED", "COMMENSURATE",
@@ -1362,6 +1362,9 @@ def test_power_priors_take_the_covariate_answer_where_they_can_fit_covariates():
         assert _row_uses_covariates(R, cfg, stored, ds) is False
         assert _row_uses_covariates(R, cfg, dict(stored, engine={"name": "hdbayes"}), ds) is True
     for ds in (binary, cont, pskm):
+        # NO_BORROW (glm.post) fits the current trial's records also with no historical study (binary, continuous)
+        if ds is not pskm:
+            assert covariates_possible("NO_BORROW", dict(ds, historical=[])) and not covariates_possible("FULL_POOL", dict(ds, historical=[]))
         # the anchors (PP_FIXED's engine at a0 = 0 / 1) take the answer too, whether or not they are in the selection
         assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=ds)["overrides"] == {
             "NO_BORROW": {"adjust": False}, "FULL_POOL": {"adjust": False}, "PP_FIXED": {"adjust": False}, "NPP": {"adjust": False}}

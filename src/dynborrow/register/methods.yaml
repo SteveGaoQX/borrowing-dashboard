@@ -386,7 +386,9 @@ methods:
       Binary (engine hdbayes, the default): hdbayes' normalized power prior for the logistic model (glm.npp), fitted with
       CmdStan to one row per patient: intercept + beta x treatment + covariate slopes, the model of PP_FIXED's binary
       engine. Each historical study is its own data set with its own a0_h ~ Beta(a, b), the a0's independent, and its power
-      prior is divided by its own C_h(a0_h). log C_h(a0) is estimated as hdbayes' glm.npp.lognc does (MCMC from that
+      prior is divided by its own C_h(a0_h) (hdbayes' definition: with several studies the product of the C_h is not the
+      normalizer of their joint power prior, so the a0's prior given no current data is the stated Beta only for one
+      study; continuous lm.npp is the same). log C_h(a0) is estimated as hdbayes' glm.npp.lognc does (MCMC from that
       study's power prior with hdbayes' glm_npp_prior program, then bridge sampling) on an a0 grid shared by the studies
       (log C(0) = 0 exactly), interpolated linearly by hdbayes, and kept for reuse with the same data; the grid is refined
       where any study's a0 posterior sits until the estimated interpolation error of log C there is small, refitting up to

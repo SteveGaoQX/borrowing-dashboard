@@ -129,7 +129,7 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
     parameters: MCMC and numerical-accuracy settings only (tests/test_param_guide.py keeps it to those; anything that
     changes the model or the borrowing, an engine choice included, has guide text).
 
-    Methods come from the plan's configurations (anchors have no parameters and are left out), then from its missing
+    Methods come from the plan's configurations (the anchors are left out: their only settings are the engine, adjust and MCMC), then from its missing
     specifications: a method the agent held back because a required value is missing gets its entry too, so the
     analyst sees the range and the meaning of the value being asked for."""
     register = register or MethodRegister()

@@ -154,6 +154,12 @@ def test_register_on_a_survival_dataset():
     assert issues({"a0": [0.2, 0.5, 0.9], "engine": "analytic"}) == []
     assert any("apply only for engine hdbayes" in x for x in issues({"a0": 0.5, "engine": "analytic", "mcmc": {"chains": 4}, "baseline_prior": {"dist": "half_normal", "sd": 5}}))
     assert any("1000 retained draws" in x for x in issues({"a0": 0.5, "mcmc": {"chains": 2, "warmup": 100, "iter": 300}}))
+    # the anchors (NO_BORROW / FULL_POOL 2.0) run PP_FIXED's engines: the same checks
+    for mid in ("NO_BORROW", "FULL_POOL"):
+        anchor = lambda p: survival_param_issues(mid, reg.validate_params(mid, p, "survival"), ds, 20000)
+        assert anchor({}) == [] and anchor({"engine": "analytic"}) == []
+        assert any("apply only for engine hdbayes" in x for x in anchor({"engine": "analytic", "mcmc": {"chains": 4}, "baseline_prior": {"dist": "half_normal", "sd": 5}}))
+        assert any("1000 retained draws" in x for x in anchor({"mcmc": {"chains": 2, "warmup": 100, "iter": 300}}))
     p = reg.validate_params("SURV_EXNEX", {}, "survival")
     assert p["ex_probability"] == 0.5 and p["nex_sd"] == 1 and "nex_mean" not in p
     for bad in ({"ex_probability": 1.5}, {"nex_sd": 0}, {"hyperpriors": {"heterogeneity_sd": -1}}, {"mcmc": {"chains": 0}}, {"robust_weight": 0.2}):
@@ -462,7 +468,7 @@ def test_hdbayes_engine_site_follows_local_stan(monkeypatch, local_stan):
 
 @pytest.mark.skipif(not _has_hdbayes(), reason="hdbayes, cmdstanr or CmdStan not available (or DYNBORROW_LOCAL_STAN != 1)")
 def test_default_power_prior_engines_run_end_to_end(tmp_path):
-    """PP_FIXED and NPP with their default survival engine (hdbayes): the plan as drafted, no engine given."""
+    """PP_FIXED, NPP and NO_BORROW with their default survival engine (hdbayes): the plan as drafted, no engine given."""
     ds = _load()
     plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
     plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] in ("NO_BORROW", "PP_FIXED")]
@@ -471,13 +477,12 @@ def test_default_power_prior_engines_run_end_to_end(tmp_path):
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path / "runs", dataset_dir=DATASETS)
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
     by = {r["method_id"]: r for r in rec.results}
-    for mid in ("PP_FIXED", "NPP"):
+    for mid in ("PP_FIXED", "NPP", "NO_BORROW"):
         r = by[mid]
         assert r["engine"]["name"] == "hdbayes" and schema_errors(r, "result") == []
-        assert views.ph_treatment(r)
+        assert views.ph_treatment(r)                           # its own PH treatment curve, also for the anchor
         covs = r["borrowing"]["conflict_diagnostics"]["covariates"]
         assert r["survival"]["log_hr"]["label"] == ("conditional" if covs else "marginal")
-    assert not views.ph_treatment(by["NO_BORROW"])
 
 
 def test_views_read_the_model_and_the_log_hr_label_of_each_result():
@@ -488,8 +493,8 @@ def test_views_read_the_model_and_the_log_hr_label_of_each_result():
                 "survival": {"log_hr": {"computed": True, "label": label, "definition": f"{label} log HR"}}}
     pp_h, pp_a = res("pp", "PP_FIXED", "hdbayes", "conditional"), res("pp_ref", "PP_FIXED", "analytic", "marginal")
     npp_h, npp_q = res("npp", "NPP", "hdbayes", "marginal"), res("npp_ref", "NPP", "quadrature", "marginal")
-    nb = res("nb", "NO_BORROW", "borrowengines", "marginal")
-    assert views.ph_treatment(pp_h) and views.ph_treatment(npp_h)
+    nb = res("nb", "NO_BORROW", "analytic", "marginal")
+    assert views.ph_treatment(pp_h) and views.ph_treatment(npp_h) and views.ph_treatment(res("nb_h", "NO_BORROW", "hdbayes", "marginal"))
     assert not any(views.ph_treatment(r) for r in (pp_a, npp_q, nb))
     assert views.log_hr_note([nb, npp_h]) == "log HR: marginal — marginal log HR"
     mixed = views.log_hr_note([nb, pp_h])

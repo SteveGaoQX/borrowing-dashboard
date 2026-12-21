@@ -105,7 +105,7 @@ pwe_pseudo_records <- function(r, E, b, label, max_rows = 1e6) {
 # covariates, labels, source, note, warnings, expected = events and exposure per interval of the groups current control,
 # current treatment and external (all studies) that the Stan data must carry, X = covariates of the current-trial
 # participants, the population the RMST and survival are averaged over).
-power_prior_surv_data <- function(dataset, adjust = TRUE, who = "PP_FIXED") {
+power_prior_surv_data <- function(dataset, adjust = TRUE, who = "PP_FIXED", current_only = FALSE) {
   if (!is.logical(adjust) || length(adjust) != 1 || is.na(adjust)) stop("adjust must be true or false", call. = FALSE)
   b <- surv_breaks(dataset); bK <- tail(b, 1)
   hs <- hist_surv(dataset)
@@ -145,7 +145,8 @@ power_prior_surv_data <- function(dataset, adjust = TRUE, who = "PP_FIXED") {
   # a group with no follow-up at all (every interval 0 events and 0 exposure) gives no rows
   rows <- function(v, trt, label) { pr <- pwe_pseudo_records(v$r, v$E, b, label); pr$trt <- rep(as.integer(trt), nrow(pr)); pr }
   cur <- rbind(rows(agg$control, 0L, "current control"), rows(agg$treatment, 1L, "current treatment"))
-  ext <- if (hs$H) do.call(rbind, lapply(seq_len(hs$H), function(h)
+  # current_only (NO_BORROW): no external pseudo-patients, which an external summary might not allow
+  ext <- if (hs$H && !current_only) do.call(rbind, lapply(seq_len(hs$H), function(h)
     rows(list(r = hs$r[h, ], E = hs$E[h, ]), 0L, sprintf("historical study %s", hs$id[h]))))
   if (no_ext_info || (!is.null(ext) && !nrow(ext))) ext <- NULL
   if (!nrow(cur)) stop("the current trial has no follow-up in the time breaks", call. = FALSE)
@@ -341,7 +342,7 @@ engine_pp_fixed_survival_hdbayes <- function(dataset, params, estimand, executio
 engine_no_borrow_survival_hdbayes <- function(dataset, params, estimand, execution, rules = list()) {
   pr <- power_prior_surv_params(params, execution)
   hs <- hist_surv(dataset)
-  pd <- power_prior_surv_data(dataset, pr$adjust, "NO_BORROW")
+  pd <- power_prior_surv_data(dataset, pr$adjust, "NO_BORROW", current_only = TRUE)
   pd$external <- NULL; pd$expected$external <- NULL
   pd$warnings <- setdiff(pd$warnings, grep("nothing is borrowed", pd$warnings, value = TRUE))
   cs <- hdbayes_setup()

@@ -453,14 +453,14 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
         out.append("EB_PP needs at least one historical study")
     if method_id == "PP_FIXED" and isinstance(a0, list) and H and len(a0) not in (1, H):
         out.append(f"PP_FIXED: a0 has {len(a0)} values; give one or one per historical study ({H})")
-    if method_id in ("PP_FIXED", "NPP"):
+    if method_id in ("PP_FIXED", "NPP", "NO_BORROW", "FULL_POOL"):   # the anchors run PP_FIXED's engines (2.0)
         engine = params.get("engine", "hdbayes")
         stray = (["grid_size"] if engine == "hdbayes" else ["baseline_prior", "mcmc", "a0_grid"])
         stray = [k for k in stray if k in params]
         if stray:
             out.append(f"{method_id} on survival: {', '.join(stray)} {'apply' if len(stray) > 1 else 'applies'} only for engine "
                        f"{'quadrature' if engine == 'hdbayes' else 'hdbayes'}")
-    if method_id in ("PP_FIXED", "NPP") and params.get("engine", "hdbayes") == "hdbayes":
+    if method_id in ("PP_FIXED", "NPP", "NO_BORROW", "FULL_POOL") and params.get("engine", "hdbayes") == "hdbayes":
         # hdbayes' pwe.pp / pwe.npp (engines/R/35_engine_power_prior_survival.R): one a0 for the stacked external studies
         if method_id == "PP_FIXED" and isinstance(a0, list) and len(set(a0)) > 1:
             out.append("PP_FIXED on survival (hdbayes) takes one a0 for all historical studies; per-study a0 needs engine analytic")

@@ -183,6 +183,10 @@ test_that("anchors on hdbayes: NO_BORROW = pwe.post (also with no history), FULL
   bare <- surv_dataset(hist = list())
   expect_equal(run_configuration(env("NO_BORROW", list(), 9), bare)$status, "ok")
   expect_equal(run_configuration(env("FULL_POOL", list(), 9), bare)$status, "failed")
+  # an external summary that cannot be rebuilt as pseudo-patients stops PP_FIXED, not NO_BORROW (it uses no external rows)
+  odd <- surv_dataset(hist = list(list(r = c(1, 1, 5), E = c(150, 100, 200))))
+  expect_equal(run_configuration(env("PP_FIXED", list(a0 = 0.5), 10), odd)$status, "failed")
+  expect_equal(run_configuration(env("NO_BORROW", list(), 10), odd)$status, "ok")
   # engine analytic: the previous closed form (independent Gamma hazards per arm), as before 2.0
   an <- run_configuration(surv_env("NO_BORROW", estimand = est), ds)
   expect_equal(an$engine$name, "analytic"); expect_match(an$borrowing$prior_description, "Gamma")
