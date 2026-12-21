@@ -203,7 +203,7 @@ test_that("binary SAM prior odds (SAM 1.3): odds 1 is the LRT weight unchanged, 
   for (bad in list(0, -1, c(1, 2), Inf)) expect_error(engine_sam_samprior(d, list(delta = 0.15, prior_odds = bad), est, ex), "prior_odds")
 })
 
-test_that("SAM 1.5: two or more historical studies use the MAP prior by default, the SAMprior binary vignette's fit", {
+test_that("SAM 2.0: two or more historical studies use the MAP prior by default, the SAMprior binary vignette's fit", {
   skip_if_not_installed("SAMprior"); skip_if_not_installed("RBesT")
   # the SAMprior binary vignette (Example_binary.Rmd): ASAS20, 9 historical studies, gMAP with tau ~ HalfNormal(1),
   # beta.prior 2, automixfit; current control 10 of 35, delta 0.2

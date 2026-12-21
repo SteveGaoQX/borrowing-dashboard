@@ -470,6 +470,16 @@ def test_delta_explainer_escapes_the_endpoint_name():
     assert "<img" not in html and "&lt;img" in html
 
 
+def test_sam_delta_line_with_several_studies_waits_for_the_map_mean():
+    """SAM 2.0: two or more historical studies take the MAP prior, whose mean is known only after the fit, so the delta
+    line gives the band around it in words, not counts from the pooled data."""
+    ds, _ = _ds("synthetic_concordant_v1")             # 3 historical studies
+    line = S.delta_reading("SAM", 0.1, ds)
+    assert "MAP prior's mean" in line and "concurrent controls have the outcome" not in line
+    one, _ = _ds("synthetic_pscl_imbalanced_v1")       # one study: the counts from that study, as before
+    assert "concurrent controls have the outcome" in S.delta_reading("SAM", 0.1, one)
+
+
 def test_delta_reading_survives_extreme_values_and_missing_counts():
     """Valid but extreme values must not break the page: large arms, delta near 1 or near 0, clipped alternatives, and
     historical summaries without a patient count."""
@@ -1189,9 +1199,11 @@ def test_rhat_uses_the_engines_own_flag_and_warnings_are_read_evenly():
         return next(c for c in out["checks"] if c["key"] == "convergence"), out
     cv, out = one(_mcmc_result("a", rhat=1.03))
     assert cv["status"] == "Pass" and "the engine flags above 1.05" in cv["items"][0] and not out["failed"]
-    sam = dict(_mcmc_result("s", rhat=1.03), method_id="SAM")
+    sam = dict(_mcmc_result("s", rhat=1.03), method_id="SAM", method_version="1.4")
     cv, out = one(sam, "SAM")
     assert cv["status"] == "Fail" and "limit 1.01; the engine sets none" in cv["line"] and out["failed"] == {"s": ["convergence"]}
+    cv, out = one(dict(sam, method_version="2.0"), "SAM")          # SAM 2.0 flags R-hat above 1.05 itself
+    assert cv["status"] == "Pass" and not out["failed"]
     for w in ("Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.",
               "EXNEX fit: min effective sample size of theta = 210 (< 400)", "The largest R-hat is 1.07, indicating chains have not mixed."):
         cv, out = one(_mcmc_result("a", rhat=1.0, warnings=[w]))

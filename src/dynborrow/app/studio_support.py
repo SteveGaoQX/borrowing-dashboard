@@ -795,7 +795,11 @@ def delta_reading(method_id: str, value: float, dataset: dict) -> str | None:
         return None
     head = f"{value * 100:.0f} points" if binary else None
     body = None
-    if method_id == "SAM":
+    if method_id == "SAM" and ep in ("binary", "continuous") and len(dataset.get("historical") or []) >= 2:
+        # SAM 2.0: several historical studies take the MAP prior, whose mean is known only after the fit
+        body = (f"borrows mostly if the concurrent control {'rate' if binary else 'mean'} is within about δ/2 of the MAP "
+                "prior's mean, computed when the analysis runs.")
+    elif method_id == "SAM":
         r = sam_weight_reading(dataset, value)
         if r:
             lo, hi = r[0], r[1]

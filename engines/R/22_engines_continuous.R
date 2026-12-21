@@ -170,7 +170,7 @@ engine_sam_samprior_normal <- function(dataset, params, estimand, execution, rul
   if (is.null(delta)) stop("SAM requires params$delta (clinically significant difference on the outcome-mean scale)")
   cc <- arm_normal(dataset$current$control)
   sigma_h <- hist_sigma_ref(hn)
-  # SAM 1.5: the MAP prior by default with two or more historical studies (tau ~ HalfNormal(sigma_h / 2), the vignette's;
+  # SAM 2.0: the MAP prior by default with two or more historical studies (tau ~ HalfNormal(sigma_h / 2), the vignette's;
   # at most 4 components, as RMAP), the study itself with one; informative_prior = pooled_normal pools them instead
   ip_type <- params$informative_prior %||% if (hn$H >= 2) "map" else "pooled_normal"
   if (!ip_type %in% c("map", "pooled_normal")) stop("informative_prior must be 'pooled_normal' or 'map' for a continuous endpoint")

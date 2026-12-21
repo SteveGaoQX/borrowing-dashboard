@@ -2,7 +2,7 @@
 # of prior-data conflict at a clinically significant margin delta. With prior_odds (SAM 1.3, 2026-10-31, as the continuous
 # SAM 1.2) the likelihood ratio R is divided by the prior odds p(H0: no conflict) / p(H1), SAMprior's posterior-
 # probability-ratio weight w = 1 / (1 + R / prior_odds); odds 1 (the default) is the LRT weight, unchanged.
-# Informative component (SAM 1.5): with two or more historical studies the MAP prior by default (the paper's Section 2.1
+# Informative component (SAM 2.0): with two or more historical studies the MAP prior by default (the paper's Section 2.1
 # and application; SAMprior's vignettes fit it with RBesT gMAP), fitted as for RMAP (tau ~ HalfNormal(1) on the logit
 # scale, the vignette's; intercept N(0, 2^2); at most 4 Beta components); with one study the paper's
 # Beta(a + x_h, b + n_h - x_h). informative_prior = pooled_beta adds the studies up instead. theta_h is the informative

@@ -150,9 +150,14 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             effective = register.validate_params(method_id, params, endpoint)
         except Exception:                  # e.g. a required value is still missing
             effective = dict(params)
-        derived_values = {}
+        derived_values, set_notes = {}, {}
+        if method_id == "SAM" and endpoint in ("binary", "continuous") and params.get("informative_prior") == "map" \
+                and len(dataset.get("historical") or []) < 2:
+            # SAM 2.0: map asked for with one historical study uses the study itself; the MAP settings are not in force
+            effective["informative_prior"] = "pooled_beta" if endpoint == "binary" else "pooled_normal"
+            set_notes["informative_prior"] = " (one historical study: the study itself is used, no MAP fit)"
         if method_id == "SAM" and endpoint in ("binary", "continuous") and "informative_prior" not in params:
-            # SAM 1.5: the MAP prior by default with two or more historical studies, the study itself with one
+            # SAM 2.0: the MAP prior by default with two or more historical studies, the study itself with one
             several = len(dataset.get("historical") or []) >= 2
             effective["informative_prior"] = "map" if several else ("pooled_beta" if endpoint == "binary" else "pooled_normal")
             derived_values["informative_prior"] = ("map (two or more historical studies)" if several else
@@ -165,7 +170,7 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             if only_when and key not in params and key not in asked and str(effective.get(only_when.group(1))) != only_when.group(2):
                 continue                   # not in force here; a parameter the plan sets or asks for is always listed
             if key in params:
-                value, source = (time_point_text(params[key]) if key in TIME_POINTS else show_value(params[key])), "set in the plan"
+                value, source = (time_point_text(params[key]) if key in TIME_POINTS else show_value(params[key])) + set_notes.get(key, ""), "set in the plan"
             elif key in asked or (config is None and key in required):
                 value, source = "—", "needs your value"
             elif "default" in prop:

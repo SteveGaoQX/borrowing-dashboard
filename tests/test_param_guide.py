@@ -119,7 +119,7 @@ def test_guide_of_a_gridded_compare_all_plan():
 def test_a_parameter_used_only_under_another_setting_is_listed_only_then():
     ds = load("synthetic_conflict_v1")
     plan = comparison_plan(ds, dataset_dir=DATA)
-    # SAM 1.5: three historical studies, so the MAP prior is the default and its settings are in force
+    # SAM 2.0: three historical studies, so the MAP prior is the default and its settings are in force
     r = rows_of(parameter_guide(plan, ds, REG))
     assert ("SAM", "tau_prior") in r and ("SAM", "beta_prior_sd") in r
     assert r[("SAM", "informative_prior")]["value"] == "map (two or more historical studies)"
@@ -128,6 +128,9 @@ def test_a_parameter_used_only_under_another_setting_is_listed_only_then():
     one = load("synthetic_pscl_balanced_v1")                                            # one study: the study itself
     r1 = rows_of(parameter_guide(comparison_plan(one, dataset_dir=DATA), one, REG))
     assert ("SAM", "tau_prior") not in r1 and r1[("SAM", "informative_prior")]["value"] == "the historical study itself (one study)"
+    asked_map = comparison_plan(one, dataset_dir=DATA, overrides={"SAM": {"informative_prior": "map"}})
+    r2 = rows_of(parameter_guide(asked_map, one, REG))                                   # map with one study: the study itself
+    assert ("SAM", "tau_prior") not in r2 and "the study itself is used" in r2[("SAM", "informative_prior")]["value"]
 
 
 def test_continuous_ps_sam_delta_is_set_in_the_plan():
@@ -191,8 +194,10 @@ def test_guide_handles_plans_without_methods_and_the_survival_endpoint(dataset):
 def test_the_stated_directions_hold_on_the_engines(tmp_path):
     """A guard for the sentences that say which way a parameter moves the borrowing (analytic engines, a few seconds).
     SAM's delta is the one that is not monotone: more borrowing when the data agree, less when they conflict."""
-    grid = [("PP_FIXED", "a0", [0.25, 0.75], {"engine": "analytic"}), ("SAM", "delta", [0.075, 0.225, 0.005, {"delta": 0.005, "prior_odds": 0.1}], {}),
-            ("SAM", "prior_odds", [0.1, 10], {"delta": 0.15}),
+    pooled = {"informative_prior": "pooled_beta"}      # SAM's closed form (several studies take the MAP prior by default)
+    grid = [("PP_FIXED", "a0", [0.25, 0.75], {"engine": "analytic"}),
+            ("SAM", "delta", [0.075, 0.225, 0.005, {"delta": 0.005, "prior_odds": 0.1, **pooled}], pooled),
+            ("SAM", "prior_odds", [0.1, 10], {"delta": 0.15, **pooled}),
             ("TEST_THEN_POOL", "alpha_test", [0.01, 0.3], {}), ("DISCOUNT_PRIOR", "weibull_scale", [0.07, 0.27], {})]
     weight = {}
     for name in ("synthetic_concordant_v1", "synthetic_conflict_v1"):
