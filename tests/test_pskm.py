@@ -31,7 +31,7 @@ def _plan(ds: dict, params: dict, rules: list | None = None, t_star=None) -> dic
                      "treatment_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001},
                      "control_vague_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001}, "clinical_margin": None, "t_star": t_star},
         "configurations": [
-            {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "No borrowing"},
+            {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "No borrowing"},
             {"config_id": "pskm", "method_id": "PSKM", "role": "primary", "params": params, "label": "PSKM"}],
         "decision_rules": rules if rules is not None else
         [{"name": "rmst_superiority", "quantity": "rmst_difference", "direction": "greater", "threshold": 0.0, "probability": 0.975}],

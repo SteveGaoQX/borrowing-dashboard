@@ -50,12 +50,12 @@ def cmdstan_available() -> bool:
 
 
 def reference_power_prior_engines(plan: dict, always: bool = False) -> dict:
-    """PP_FIXED and NPP with their reference engines (analytic, quadrature) instead of the hdbayes default (PP_FIXED 2.0,
-    continuous NPP 2.0): `always` for tests that check the closed forms; otherwise only where CmdStan is missing (GitHub
+    """PP_FIXED, NPP and the anchors with their reference engines (analytic, quadrature) instead of the hdbayes default
+    (PP_FIXED 2.0, NPP 2.0 on continuous and 3.0 on binary, NO_BORROW / FULL_POOL 2.0): `always` for tests that check the closed forms; otherwise only where CmdStan is missing (GitHub
     CI), for tests about something else, and with CmdStan the default engines run. The hdbayes path has its own tests."""
     if always or not cmdstan_available():
         for c in plan["configurations"]:
-            if c["method_id"] in ("PP_FIXED", "NPP"):
-                c["params"] = {**c.get("params", {}), "engine": "analytic" if c["method_id"] == "PP_FIXED" else "quadrature"}
+            if c["method_id"] in ("PP_FIXED", "NPP", "NO_BORROW", "FULL_POOL"):
+                c["params"] = {**c.get("params", {}), "engine": "quadrature" if c["method_id"] == "NPP" else "analytic"}
                 c["params"].pop("adjust", None)
     return plan

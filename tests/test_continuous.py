@@ -85,7 +85,7 @@ def test_register_parameters_and_compatibility_by_endpoint():
 def test_gates_refuse_a_binary_estimand_or_method_on_a_continuous_dataset(plan_factory, tmp_path):
     reg = MethodRegister()
     ds = _load("rbest_crohn")
-    plan = plan_factory(ds, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "nb"}])
+    plan = plan_factory(ds, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "nb"}])
     assert estimand_endpoint_issues(plan, "continuous")
     with pytest.raises(ExecutionRefused, match="estimand does not match"):
         run_plan(plan, ds, reg, out_root=tmp_path)
@@ -100,7 +100,7 @@ def test_planning_tools_describe_and_default_a_continuous_dataset():
     assert d["validation"]["ok"] and d["current"]["control"]["mean"] == -63.1
     w = [h["n"] / h["sd"] ** 2 for h in ds["historical"]]   # precision-weighted (all Crohn sds are 88, so n-weighting gives the same)
     assert d["historical_pooled"]["mean"] == pytest.approx(sum(wi * h["mean"] for wi, h in zip(w, ds["historical"])) / sum(w), abs=1e-4)
-    cfgs = [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing"},
+    cfgs = [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}},
             {"config_id": "rmap", "method_id": "RMAP", "role": "primary", "params": {"robust_weight": 0.2, "robust_mean": -50}}]
     req = {"text": "rMAP on the Crohn data", "received_at": "2026-10-26T00:00:00"}
     check = tb.validate_plan({"request": req, "configurations": cfgs})

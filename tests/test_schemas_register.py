@@ -84,7 +84,8 @@ def test_an_approved_plan_records_the_engine_and_the_method_version():
     plan = example_plan(ds, dataset_dir=EXAMPLES_DIR / "datasets", status="confirmed")
     by = {c["method_id"]: c for c in plan["configurations"]}
     assert all(c["method_version"] == reg.get(c["method_id"]).version for c in plan["configurations"])
-    assert by["PP_FIXED"]["params"]["engine"] == "hdbayes" and by["NPP"]["params"]["engine"] == "quadrature"
+    assert by["PP_FIXED"]["params"]["engine"] == "hdbayes" and by["NPP"]["params"]["engine"] == "hdbayes"
+    assert by["NO_BORROW"]["params"]["engine"] == "hdbayes" and by["FULL_POOL"]["params"]["engine"] == "hdbayes"
     assert "engine" not in by["SAM"]["params"]                                  # no engine choice: nothing added
     check_plan(plan)
     assert reg.pin_plan(plan, "binary") == plan                                 # idempotent
@@ -100,10 +101,21 @@ def test_an_approved_plan_records_the_engine_and_the_method_version():
     # binary in 2.0; refused until approved again or the engine is named
     saved = json.loads((EXAMPLES_DIR / "runs" / "synthetic_concordant_v1" / "plan.json").read_text())
     assert not any("method_version" in c for c in saved["configurations"])
-    with pytest.raises(ExecutionRefused, match="approved without a recorded method version.*PP_FIXED 2.0 on binary"):
+    with pytest.raises(ExecutionRefused, match="approved without a recorded method version"):
         gate_plan(saved, ds, reg, dataset_dir=EXAMPLES_DIR / "datasets")
     pp = next(c for c in saved["configurations"] if c["method_id"] == "PP_FIXED")
+    assert "PP_FIXED 2.0 on binary" in approval_issues(pp, reg, "binary")
+    # the anchors' default engine changed on every endpoint in 2.0 (closed form -> hdbayes); naming it settles it
+    for mid in ("NO_BORROW", "FULL_POOL"):
+        a = next(c for c in saved["configurations"] if c["method_id"] == mid)
+        assert all(f"{mid} 2.0 on {e}" in approval_issues(a, reg, e) for e in ("binary", "continuous", "survival"))
+        assert approval_issues({**a, "params": {"engine": "analytic"}}, reg, "binary") is None
     assert approval_issues({**pp, "params": {**pp["params"], "engine": "analytic"}}, reg, "binary") is None
-    # NPP's default changed on continuous only; the binary NPP of the saved plan is not ambiguous
+    # NPP's default engine changed on continuous and survival in 2.0 and on binary in 3.0: the saved plan's NPP, which
+    # names no engine, is ambiguous on every endpoint; naming the engine settles it
     npp = next(c for c in saved["configurations"] if c["method_id"] == "NPP")
-    assert approval_issues(npp, reg, "binary") is None and "NPP 2.0 on continuous" in approval_issues(npp, reg, "continuous")
+    assert "NPP 3.0 on binary" in approval_issues(npp, reg, "binary") and "NPP 2.0 on continuous" in approval_issues(npp, reg, "continuous")
+    assert approval_issues({**npp, "params": {**npp["params"], "engine": "quadrature"}}, reg, "binary") is None
+    # PP_FIXED 3.0 (binary intercept prior): a plan approved under 2.0 is refused, as for any major version
+    pp2 = {**by["PP_FIXED"], "method_version": "2.0"}
+    assert "approved under PP_FIXED 2.0" in approval_issues(pp2, reg, "binary")

@@ -50,7 +50,7 @@ base._run_oc().code_commit = _commit
 
 def configurations(name: str) -> list[dict]:
     h = base.history(ENDPOINT, name)
-    cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}}]
+    cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {"engine": "analytic"}}]
     for k in base.ODDS_DELTA_SD:
         for o in LOW_ODDS:
             cfgs.append({"config_id": f"ps_sam_d{k:g}sd_t10_o{o:g}", "method_id": "PS_SAM",

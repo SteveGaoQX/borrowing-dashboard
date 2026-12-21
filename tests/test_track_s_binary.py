@@ -218,7 +218,7 @@ def test_selection_budget_slack_zero_limits_and_references():
 def test_collector_track_s_rows_and_ledger():
     collect = _script("collect_oc")
     h = ts.draw_history("homog3", 1)
-    cfgs = [ts.calibration_configurations()[0], {"config_id": "nb_p0.95", "method_id": "NO_BORROW", "params": {}, "rule": {"probability": 0.95}}]
+    cfgs = [ts.calibration_configurations()[0], {"config_id": "nb_p0.95", "method_id": "NO_BORROW", "params": {"engine": "analytic"}, "rule": {"probability": 0.95}}]
     spec = ts.scenario_spec("homog3", h, "conditional", 20, -0.25, 0.0, "certify", "acceptance", 100, cfgs, ["nb_p0.95"])
     d = {"scenario": {k: v for k, v in spec.items() if k != "configurations"}, "endpoint": "binary", "history_mode": "fixed",
          "truth": {"true_effect": 0.0, "rule": {"probability": 0.975}}, "reference_config": "no_borrow",
@@ -358,7 +358,7 @@ def test_joint_configurations_ids_parameters_and_register():
     sizes = {m: len(v) for m, v in by.items()}
     assert sizes == {"NO_BORROW": 23, "FULL_POOL": 1, "PP_FIXED": 10, "NPP": 20, "RMAP": 29, "SAM": 30, "DISCOUNT_PRIOR": 73,
                      "COMMENSURATE": 19, "TEST_THEN_POOL": 17}
-    assert by["FULL_POOL"][0] == {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {}}
+    assert by["FULL_POOL"][0] == {"config_id": "full_pool", "method_id": "FULL_POOL", "params": {"engine": "analytic"}}
     # power prior: a0 x 300 historical patients = the borrowed patients in the id
     pp = {ts.joint_parameters(c["config_id"])[1]["borrowed_patients"]: c["params"]["a0"] for c in by["PP_FIXED"]}
     assert sorted(pp) == [0, 1, 2, 3, 5, 8, 12, 20, 30, 50] and all(a0 * 300 == pytest.approx(m) for m, a0 in pp.items())
@@ -414,7 +414,7 @@ def test_joint_screening_bundle_grid_script_and_cost(banks, tmp_path, monkeypatc
     assert [c["config_id"] for c in cal_prefit[0]["configurations"]] == ["rmap_w0.05"]   # the calibration prefit as before
     # PP a0 follows the design's total size; a subset keeps no_borrow
     sub, _, sub_prefit = ts.joint_screening_bundle({"single1": banks["single1"]}, 1, "repeated", (20,), 10, ["no_borrow", "pp_m30"])
-    assert [c["params"] for c in sub[0]["configurations"]] == [{}, {"a0": 0.1, "engine": "analytic"}] and sub_prefit == []
+    assert [c["params"] for c in sub[0]["configurations"]] == [{"engine": "analytic"}, {"a0": 0.1, "engine": "analytic"}] and sub_prefit == []
     with pytest.raises(SystemExit, match="keep no_borrow"):
         ts.joint_screening_bundle({"single1": banks["single1"]}, 1, "repeated", (20,), 10, ["pp_m30"])
     # the grid script: same bundle, a register check, a cost estimate from the pilot's ledger
@@ -559,7 +559,9 @@ def test_calibration_bundle_is_byte_identical_to_main(tmp_path, monkeypatch):
     """The one-parameter ladders' screening bundle, written by main b4b223e (--calibration --k 2 --reps 10): its files'
     SHA-256 digests. Every change on the joint grids must leave this path byte for byte as it was. The one exception is
     COMMENSURATE's engine, written out as rstan in every configuration (the register default is psborrow2), PP_FIXED's
-    engine, written out as analytic (the register default is hdbayes since PP_FIXED 2.0), and RMAP's n_components, written
+    engine, written out as analytic (the register default is hdbayes since PP_FIXED 2.0), NPP's engine, written out as
+    quadrature (the binary default is hdbayes since NPP 3.0), the anchors' engine, written out as analytic (the default
+    is hdbayes since NO_BORROW / FULL_POOL 2.0), and RMAP's n_components, written
     out as 3 (the default before RMAP 1.4): with those keys taken out again, specs.jsonl is main's byte for byte."""
     import hashlib
     grid = _script("make_oc_grid")
@@ -570,6 +572,10 @@ def test_calibration_bundle_is_byte_identical_to_main(tmp_path, monkeypatch):
     assert com and all(c["params"].pop("engine") == "rstan" for c in com)
     pp = [c for s in specs for c in s["configurations"] if c["method_id"] == "PP_FIXED"]
     assert pp and all(c["params"].pop("engine") == "analytic" for c in pp)
+    npp = [c for s in specs for c in s["configurations"] if c["method_id"] == "NPP"]
+    assert npp and all(c["params"].pop("engine") == "quadrature" for c in npp)
+    anchors = [c for s in specs for c in s["configurations"] if c["method_id"] in ("NO_BORROW", "FULL_POOL")]
+    assert anchors and all(c["params"].pop("engine") == "analytic" for c in anchors)
     rmap = [c for s in specs for c in s["configurations"] if c["method_id"] == "RMAP"]
     assert rmap and all(c["params"].pop("n_components") == 3 for c in rmap)
     prefit = [json.loads(line) for line in (tmp_path / "prefit_specs.jsonl").read_text().splitlines()]

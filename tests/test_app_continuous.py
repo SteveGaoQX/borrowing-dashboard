@@ -67,7 +67,8 @@ def test_result_views_use_means_and_the_mean_difference(crohn_run):
     disp = views.results_display(res)
     assert {"control mean", "mean difference"} <= set(disp.columns) and "p_control" not in disp.columns
     nb = disp[disp.configuration == "no_borrow"].iloc[0]
-    assert nb["control mean"].startswith("-63.") and nb["anchor position"] == "0.00"
+    # NO_BORROW 2.0 (hdbayes glm.post, the variance estimated): near the current control mean -63.1
+    assert float(nb["control mean"].split()[0]) == pytest.approx(-63.1, abs=1.0) and nb["anchor position"] == "0.00"
     tab = views.results_table(res)
     assert {"mean_control point", "mean diff point", "mean diff interval", "MD basis"} <= set(tab.columns)
     fig = views.forest_fig(res, "mean_difference", None)
@@ -108,7 +109,7 @@ def test_sam_delta_slider_follows_the_outcome_scale():
 
 
 def test_prompts_describe_the_continuous_endpoint():
-    assert PROMPT_VERSION == "planning-v0.21"
+    assert PROMPT_VERSION == "planning-v0.22"
     planning = (PROMPTS / "planning_system.md").read_text()
     for needle in ("binary, continuous or survival", "mean_difference", "pooled_normal", "lower_is_better", "params_schema_by_endpoint"):
         assert needle in planning, needle

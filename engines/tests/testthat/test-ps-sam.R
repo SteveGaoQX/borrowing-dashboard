@@ -20,7 +20,8 @@ ps_sam_env <- function(params = list(), estimand = example_estimand(), rules = l
        estimand = estimand, execution = example_execution(seed = seed, n_draws = n_draws), decision_rules = rules,
        data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.2")
 anchor_env <- function(method_id, estimand) {
-  e <- ps_sam_env(estimand = estimand); e$config$method_id <- method_id; e$config$config_id <- tolower(method_id); e
+  e <- ps_sam_env(estimand = estimand); e$config$method_id <- method_id; e$config$config_id <- tolower(method_id)
+  e$config$params <- closed_form_anchor(method_id); e
 }
 normal_estimand <- function(mean = 0, sd = 1000)
   list(quantities = list("mean_control", "mean_treatment", "mean_difference"),

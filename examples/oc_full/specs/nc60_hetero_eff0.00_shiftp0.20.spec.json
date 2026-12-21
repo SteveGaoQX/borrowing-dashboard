@@ -31,12 +31,16 @@
   {
    "config_id": "no_borrow",
    "method_id": "NO_BORROW",
-   "params": {}
+   "params": {
+    "engine": "analytic"
+   }
   },
   {
    "config_id": "full_pool",
    "method_id": "FULL_POOL",
-   "params": {}
+   "params": {
+    "engine": "analytic"
+   }
   },
   {
    "config_id": "pp_a0_0.5",
@@ -55,7 +59,8 @@
      "a": 1,
      "b": 1
     },
-    "grid_size": 1001
+    "grid_size": 1001,
+    "engine": "quadrature"
    }
   },
   {

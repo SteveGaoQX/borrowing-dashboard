@@ -73,8 +73,8 @@ submit it unchanged only when the request asks for exactly that.
 
 ## Method parameters (see get_method_doc for the schemas)
 - `EB_PP` (continuous, development mode only): `engine` analytic, `initial_prior` flat; one or more historical studies (several are pooled into one precision-weighted mean and SE with one common delta, Gravestock & Held 2019 Pooled), known SEs; the shared control_vague_prior is not used and discount-estimation uncertainty is not propagated. Do not offer it while its register status is validation_pending.
-- `PP_FIXED`: `a0` in [0,1] (scalar or one per historical study) — required, no default. `engine` hdbayes (the default; MCMC, about 1 s): a logistic regression power prior that fits the participant-level covariates when the dataset has them (`adjust` false fits the summary data only); only the control is borrowed. With covariates, a0 = 0 / 1 is not the same model as `NO_BORROW` / `FULL_POOL`, which use no covariates. analytic and BayesPPD are reference engines for tests and benchmarks, not for analyses.
-- `NPP` (binary): `a0_prior` Beta(a,b), default Beta(1,1); one a0 for all historical studies; `engine` quadrature (the default; BayesPPD and NPP are cross-checks).
+- `PP_FIXED`: `a0` in [0,1] (scalar or one per historical study) — required, no default. `engine` hdbayes (the default; MCMC, about 1 s): a logistic regression power prior that fits the participant-level covariates when the dataset has them (`adjust` false fits the summary data only); only the control is borrowed. a0 = 0 / 1 is the model of `NO_BORROW` / `FULL_POOL`. analytic and BayesPPD are reference engines for tests and benchmarks, not for analyses.
+- `NPP` (binary): `a0_prior` Beta(a,b), default Beta(1,1), the prior of each historical study's own a0; `engine` hdbayes (the default; MCMC, with log C(a0) by bridge sampling estimated once per set of external data and then reused): a logistic regression normalized power prior with participant-level covariates as for `PP_FIXED`. quadrature (one common a0, no covariates) is a reference engine for tests and benchmarks; BayesPPD and NPP are cross-checks.
 - `RMAP` (binary): `tau_prior` {dist: HalfNormal, scale} default 1 (Schmidli et al. 2014, RBesT; the most important RMAP setting: with few historical studies it decides how much is borrowed, so with two or three historical studies propose a sensitivity analysis over the scale; with one historical study the study itself is the informative component and tau is not used, so propose none); `robust_weight` default 0.2 (0 = plain MAP); `robust_mean` is fixed at 0.5 for binary (vague component Beta(1, 1)): omit it or set 0.5, any other value is refused because the ELIR ESS would be undefined; `beta_prior_sd` default 2 (SD of the normal prior on the MAP intercept, logit scale); `n_components` default 4 (RBesT automixfit's default, also the maximum) is the maximum number of mixture components (AIC picks 1..n_components), not a fixed number.
 - `SAM` (binary): `delta` (clinical margin on the rate scale) — required; `informative_prior` pooled_beta (default) or map.
 - `COMMENSURATE`: `tau_prior` Gamma(shape, rate) default (0.001, 0.001); `baseline_prior`/`trt_prior` normal on the logit scale default N(0, 10); MCMC, slower than the conjugate methods.
@@ -93,7 +93,10 @@ submit it unchanged only when the request asks for exactly that.
   5. `PS_SAM` (binary): `delta` (clinical margin on the
   rate scale) — required; `trim` default [0.1, 0.9] (PS range of the external controls kept, SAMprior's default); `nf_prior`
   Beta(a, b), default the plan's `control_vague_prior`.
-- `NO_BORROW`, `FULL_POOL`: no parameters.
+- `NO_BORROW`, `FULL_POOL`: no parameters to set. Their default `engine` hdbayes is PP_FIXED's engine at a0 = 0 / 1 (the
+  current trial only / every external control at full weight; MCMC, about 1 s), with the participant-level covariates
+  when the dataset has them (`adjust` false: the summary data only); analytic (the closed form) is a reference engine for
+  tests and benchmarks.
 
 Every ready method except `SURV_EXNEX` and `PSKM` also runs on a continuous endpoint (`list_methods` shows it), and eight of them take different parameters
 (`get_method_doc` lists them under `params_schema_by_endpoint.continuous`):
@@ -139,8 +142,8 @@ t*). The methods that run on it are the ones `list_methods` shows for a survival
   default: hdbayes pwe.pp, the proportional-hazards model of Psioda, Soukup & Ibrahim 2018, CmdStan, a few seconds; fits
   the participant-level covariates when the current trial and every external study come as records with them; with any
   external study as interval summaries, or `adjust` false, it fits the interval summaries without covariates) or analytic
-  (the previous independent-hazard closed form, one a0 per study allowed). With hdbayes, a0 = 0 and a0 = 1 are not the
-  same model as `NO_BORROW` and `FULL_POOL` (those keep independent treatment and control hazards).
+  (the previous independent-hazard closed form, one a0 per study allowed). With hdbayes, a0 = 0 and a0 = 1 are the
+  model of `NO_BORROW` and `FULL_POOL` (their default engine is the same proportional-hazards model).
 - `NPP`: `a0_prior` as for binary; `engine` hdbayes (the default: hdbayes pwe.npp, the same proportional-hazards model
   with log C(a0) by bridge sampling, about half a minute; covariates as for PP_FIXED; gives `log_hr`) or quadrature (the
   previous independent-hazard engine, no `log_hr`). It needs at least one historical study.

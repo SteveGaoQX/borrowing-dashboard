@@ -5,7 +5,7 @@
 # binary engine. For methods with several engines, CONTINUOUS_ENGINES lists the ones with a continuous path (the first
 # is the default).
 CONTINUOUS_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "RMAP", "EB_RMAP", "SAM", "PSCL", "PS_SAM", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "NPP", "COMMENSURATE", "ADJ_REG", "EB_PP", "SREC", "PS_PP", "ELASTIC_PRIOR", "LEAP")
-CONTINUOUS_ENGINES <- list(EB_PP = "analytic", PP_FIXED = c("hdbayes", "analytic"), DISCOUNT_PRIOR = "analytic", NPP = c("hdbayes", "quadrature"), COMMENSURATE = c("psborrow2", "quadrature", "rstan"))
+CONTINUOUS_ENGINES <- list(EB_PP = "analytic", NO_BORROW = c("hdbayes", "analytic"), FULL_POOL = c("hdbayes", "analytic"), PP_FIXED = c("hdbayes", "analytic"), DISCOUNT_PRIOR = "analytic", NPP = c("hdbayes", "quadrature"), COMMENSURATE = c("psborrow2", "quadrature", "rstan"))
 
 check_continuous_engine <- function(method_id, params) {
   if (!(method_id %in% CONTINUOUS_METHODS))
@@ -22,7 +22,7 @@ SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV", "PSKM", "TAN_TWO_S
 
 # PP_FIXED and NPP 2.0 fit hdbayes' proportional-hazards power priors (35_engine_power_prior_survival.R); their previous
 # engines stay as named references (the first engine listed is the default).
-SURVIVAL_ENGINES <- list(PP_FIXED = c("hdbayes", "analytic"), NPP = c("hdbayes", "quadrature"))
+SURVIVAL_ENGINES <- list(NO_BORROW = c("hdbayes", "analytic"), FULL_POOL = c("hdbayes", "analytic"), PP_FIXED = c("hdbayes", "analytic"), NPP = c("hdbayes", "quadrature"))
 check_survival_engine <- function(method_id, params) {
   ok <- SURVIVAL_ENGINES[[method_id]]
   if (!is.null(ok) && !((params$engine %||% ok[1]) %in% ok))
@@ -101,14 +101,32 @@ run_configuration <- function(envelope, dataset) {
       if (identical(cfg$method_id, "RMAP") && length(unlist(dataset$participant_level$columns$covariates)) && !identical(cfg$params$adjust, FALSE) &&
           grepl("^1\\.[0-7]$", envelope$method_version %||% ""))
         stop(sprintf("this RMAP %s analysis was made before RMAP 1.8, which fits the dataset's participant-level covariates with hdbayes (earlier versions fitted the summary data without covariates), so the numbers differ. Rerun it as a new analysis, rerun it with adjust: false for the summary-data fit, or reproduce it at the commit before RMAP 1.8", envelope$method_version), call. = FALSE)
+      # PP_FIXED 3.0 / NPP 3.0 on binary: the intercept prior N(0, 1.8^2) (close to Beta(1, 1) on the control rate; was
+      # hdbayes' N(0, 10^2)) and, for NPP, hdbayes glm.npp (one a0 per study, covariates) instead of quadrature
+      if (identical(cfg$method_id, "PP_FIXED") && identical(endpoint_type(dataset), "binary") && grepl("^2\\.", envelope$method_version %||% "") &&
+          identical(params$engine %||% "hdbayes", "hdbayes"))
+        stop(sprintf("this binary PP_FIXED %s analysis was made before PP_FIXED 3.0, whose prior on the logit intercept became N(0, 1.8^2), close to Beta(1, 1) on the control rate (it was N(0, 10^2)), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit 64e257f9", envelope$method_version), call. = FALSE)
+      if (identical(cfg$method_id, "NPP") && identical(endpoint_type(dataset), "binary") && grepl("^[12]\\.", envelope$method_version %||% "") && is.null(params$engine))
+        stop(sprintf("this binary NPP %s analysis was made before NPP 3.0, whose default engine on the binary endpoint became hdbayes glm.npp (a logistic regression with covariates when the data have them, one a0 per historical study, intercept prior N(0, 1.8^2); it was quadrature with one common a0), so the numbers may differ. Rerun it as a new analysis, name engine quadrature, or reproduce it at commit 64e257f9", envelope$method_version), call. = FALSE)
+      # NO_BORROW / FULL_POOL 2.0: hdbayes (glm.post / pwe.post; glm.pp / pwe.pp at a0 = 1), covariates when the data
+      # have them; a saved 1.x analysis (closed form, no engine parameter) would silently get other numbers
+      if (cfg$method_id %in% c("NO_BORROW", "FULL_POOL") && grepl("^1\\.", envelope$method_version %||% "") && is.null(params$engine))
+        stop(sprintf("this %s %s analysis was made before %s 2.0, whose default engine became hdbayes (a regression on the patients with the priors of PP_FIXED's engine, covariates when the data have them; survival: proportional hazards; it was the closed form), so the numbers may differ. Rerun it as a new analysis, name engine analytic, or reproduce it at commit 64e257f9",
+                     cfg$method_id, envelope$method_version, cfg$method_id), call. = FALSE)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)
       out <- if (is_survival(dataset) && cfg$method_id %in% names(SURVIVAL_ENGINES))
         engine_power_prior_survival(cfg$method_id, dataset, params, est, exec, rules)   # 35_engine_power_prior_survival.R
       else switch(cfg$method_id,
-        NO_BORROW = engine_pp_fixed_analytic(dataset, list(a0 = 0), est, exec, rules),
-        FULL_POOL = engine_pp_fixed_analytic(dataset, list(a0 = 1), est, exec, rules),
+        NO_BORROW = switch(params$engine %||% "hdbayes",   # 35_engine_power_prior_hdbayes.R; analytic: the closed form, a reference
+          hdbayes = engine_no_borrow_hdbayes(dataset, params, est, exec, rules),
+          analytic = engine_pp_fixed_analytic(dataset, list(a0 = 0), est, exec, rules),
+          stop("unknown engine for NO_BORROW (hdbayes, or analytic: the closed form, kept as a reference)")),
+        FULL_POOL = switch(params$engine %||% "hdbayes",
+          hdbayes = engine_full_pool_hdbayes(dataset, params, est, exec, rules),
+          analytic = engine_pp_fixed_analytic(dataset, list(a0 = 1), est, exec, rules),
+          stop("unknown engine for FULL_POOL (hdbayes, or analytic: the closed form, kept as a reference)")),
         PP_FIXED = switch(params$engine %||% pp_default_engine("PP_FIXED", dataset),   # 35_engine_power_prior_hdbayes.R
           hdbayes = engine_pp_fixed_hdbayes(dataset, params, est, exec, rules),
           analytic = engine_pp_fixed_analytic(dataset, params, est, exec, rules),

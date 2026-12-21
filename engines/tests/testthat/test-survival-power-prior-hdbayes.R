@@ -94,7 +94,7 @@ test_that("dispatch: hdbayes is the survival default, the previous engines stay 
   expect_equal(r$status, "failed"); expect_match(r$error, "grid_size applies only for engine quadrature")
 })
 
-test_that("a saved survival PP_FIXED 1.x / NPP 1.x analysis is refused; binary NPP 1.x and survival 2.0 are not", {
+test_that("a saved survival PP_FIXED 1.x / NPP 1.x analysis is refused, binary NPP 1.x without an engine too; survival 2.0 is not", {
   ds <- surv_dataset()
   for (m in list(c("PP_FIXED", "1.2"), c("NPP", "1.3"))) {
     env <- surv_env(m[1], if (m[1] == "PP_FIXED") list(a0 = 0.5) else list()); env$method_version <- m[2]
@@ -104,9 +104,11 @@ test_that("a saved survival PP_FIXED 1.x / NPP 1.x analysis is refused; binary N
   }
   env <- surv_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), estimand = surv_estimand(log_hr = FALSE)); env$method_version <- "2.0"
   expect_equal(run_configuration(env, ds)$status, "ok")
-  # binary: PP_FIXED 1.x is refused too (its binary engine changed in 2.0, test-power-prior-hdbayes.R); NPP 1.x still runs
+  # binary NPP 1.x: refused when it names no engine (the binary default became hdbayes in NPP 3.0), runs on quadrature
   benv <- list(config = list(config_id = "npp", method_id = "NPP", role = "primary", params = list(), label = "npp"),
                estimand = example_estimand(), execution = example_execution(), decision_rules = list(), method_version = "1.3")
+  expect_equal(run_configuration(benv, example_dataset())$status, "failed")
+  benv$config$params <- list(engine = "quadrature")
   expect_equal(run_configuration(benv, example_dataset())$status, "ok")
 })
 
@@ -131,7 +133,7 @@ test_that("with the priors made equal, the hdbayes log HR equals the previous en
   both <- run_configuration(surv_env("PP_FIXED", list(a0 = a0, mcmc = small_mcmc),
                                      c(log_hr_rule, list(list(name = "rmst", quantity = "rmst_difference", direction = "greater", threshold = 0))), seed = 4), ds)
   expect_equal(both$decision_probabilities[[1]]$posterior_probability, both$decision_probabilities[[2]]$posterior_probability)
-  expect_match(both$borrowing$weight$note, "not the model of NO_BORROW / FULL_POOL")
+  expect_match(both$borrowing$weight$note, "this proportional-hazards model is NO_BORROW / FULL_POOL")
   expect_equal(both$survival$log_hr$label, "marginal"); expect_equal(both$provenance$n_draws, 4000L)
 })
 
@@ -161,6 +163,29 @@ test_that("a0 = 0 equals hdbayes' own pwe.post on the current data; external stu
     expect_lt(abs(a$estimates[[q]]$mean - m$estimates[[q]]$mean), 4 * se, label = q)
   }
   expect_equal(a$borrowing$comparison$borrowed_fraction, 0.6, tolerance = 1e-12)
+})
+
+test_that("anchors on hdbayes: NO_BORROW = pwe.post (also with no history), FULL_POOL = pwe.pp at a0 = 1; analytic stays by name", {
+  skip_hdbayes_fit()
+  ds <- surv_dataset(); est <- surv_estimand()
+  env <- function(m, params, seed) { e <- surv_env(m, c(params, list(mcmc = small_mcmc)), log_hr_rule, estimand = est, seed = seed); e$config$params$engine <- NULL; e }
+  nb <- run_configuration(env("NO_BORROW", list(), 5), ds)
+  expect_equal(nb$status, "ok", info = nb$error); expect_equal(nb$engine$name, "hdbayes"); expect_match(nb$engine[["function"]], "^pwe.post")
+  expect_equal(nb$borrowing$weight$value, 0); expect_match(nb$borrowing$prior_description, "^no borrowing \\(hdbayes pwe.post\\)")
+  pp0 <- run_configuration(env("PP_FIXED", list(a0 = 0), 6), ds)
+  fp <- run_configuration(env("FULL_POOL", list(), 7), ds); pp1 <- run_configuration(env("PP_FIXED", list(a0 = 1), 8), ds)
+  expect_match(fp$borrowing$prior_description, "^full pooling \\(hdbayes pwe.pp at a0 = 1\\)"); expect_equal(fp$borrowing$weight$value, 1)
+  for (q in c("log_hr", "rmst_control", "survival_control")) {
+    expect_lt(abs(nb$estimates[[q]]$mean - pp0$estimates[[q]]$mean), 4 * sqrt(2) * nb$estimates[[q]]$sd / sqrt(400), label = paste("NO_BORROW", q))
+    expect_lt(abs(fp$estimates[[q]]$mean - pp1$estimates[[q]]$mean), 4 * sqrt(2) * fp$estimates[[q]]$sd / sqrt(400), label = paste("FULL_POOL", q))
+  }
+  # no historical study: NO_BORROW runs, FULL_POOL refuses
+  bare <- surv_dataset(hist = list())
+  expect_equal(run_configuration(env("NO_BORROW", list(), 9), bare)$status, "ok")
+  expect_equal(run_configuration(env("FULL_POOL", list(), 9), bare)$status, "failed")
+  # engine analytic: the previous closed form (independent Gamma hazards per arm), as before 2.0
+  an <- run_configuration(surv_env("NO_BORROW", estimand = est), ds)
+  expect_equal(an$engine$name, "analytic"); expect_match(an$borrowing$prior_description, "Gamma")
 })
 
 test_that("NPP: hdbayes' log C(a0) equals the exact integrals; a0 falls under conflict; the log HR is given", {

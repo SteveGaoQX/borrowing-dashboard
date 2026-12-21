@@ -29,7 +29,7 @@ def _plan(ds: dict, params: dict) -> dict:
                      "treatment_prior": {"dist": "beta", "a": 1, "b": 1}, "control_vague_prior": {"dist": "beta", "a": 1, "b": 1},
                      "clinical_margin": None},
         "configurations": [
-            {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "No borrowing"},
+            {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "No borrowing"},
             {"config_id": "ps_pp", "method_id": "PS_PP", "role": "primary", "params": params, "label": "PS power prior"}],
         "decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0, "probability": 0.975}],
         "execution": {"seed": 20261220, "n_draws": 4000, "credible_level": 0.95},

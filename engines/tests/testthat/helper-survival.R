@@ -9,7 +9,7 @@ surv_estimand <- function(t_star = NULL, log_hr = TRUE, shape = 0.001, rate = 0.
   e
 }
 surv_env <- function(method_id, params = list(), rules = list(), estimand = surv_estimand(), seed = 11, n_draws = 40000)
-  list(config = list(config_id = tolower(method_id), method_id = method_id, role = "primary", label = method_id, params = params),
+  list(config = list(config_id = tolower(method_id), method_id = method_id, role = "primary", label = method_id, params = closed_form_anchor(method_id, params)),
        estimand = estimand, execution = list(seed = seed, n_draws = n_draws, credible_level = 0.95), decision_rules = rules,
        data_hash = "sha256:test", config_hash = "sha256:test", method_version = "test")
 

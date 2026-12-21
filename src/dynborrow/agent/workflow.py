@@ -116,14 +116,14 @@ def matches_example(plan: dict, template: dict) -> bool:
 
 
 def example_template(dataset: dict, *, dataset_dir: Path | None = None) -> dict:
-    """Reuse the established builder, keeping only the inexpensive example engines: PP_FIXED with its closed-form
-    engine (analytic), named, since its default (hdbayes) needs CmdStan."""
+    """Reuse the established builder, keeping only the inexpensive example engines: PP_FIXED and the anchors with
+    their closed-form engine (analytic), named, since their default (hdbayes) needs CmdStan."""
     plan = example_plan(dataset, request_text=EXAMPLE_REQUEST, include_sensitivity=False,
                         dataset_dir=dataset_dir)
     plan["configurations"] = [c for c in plan["configurations"]
                               if c["method_id"] in EXAMPLE_METHODS]
     for c in plan["configurations"]:
-        if c["method_id"] == "PP_FIXED":
+        if c["method_id"] in ("PP_FIXED", "NO_BORROW", "FULL_POOL"):
             c["params"] = {**c.get("params", {}), "engine": "analytic"}
     return plan
 

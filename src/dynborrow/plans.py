@@ -145,11 +145,11 @@ def _example_plan_survival(dataset: dict, a0: float, seed: int, n_draws: int, pl
                            include_sensitivity: bool, status: str, dataset_dir: Path | None) -> dict:
     has_hist = bool(dataset.get("historical"))
     cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "No borrowing",
-             "rationale": "Current control data only (vague Gamma hazards); reference for every borrowing result."}]
+             "rationale": "Current trial only (proportional hazards, the power prior's model at a0 = 0); reference for every borrowing result."}]
     if has_hist:
         cfgs += [
             {"config_id": "full_pool", "method_id": "FULL_POOL", "role": "anchor_full_pooling", "params": {}, "label": "Full pooling",
-             "rationale": "Historical controls' events and exposure added to the current control's in every interval (a0 = 1)."},
+             "rationale": "Historical controls treated as exchangeable with the current controls in every interval (a0 = 1)."},
             {"config_id": f"pp_a0_{a0}", "method_id": "PP_FIXED", "role": "primary", "params": {"a0": a0}, "label": f"Power prior a0 = {a0}",
              "rationale": "Fixed discount of the historical interval likelihoods, chosen before seeing the current data."},
         ]

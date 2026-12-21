@@ -18,7 +18,7 @@ def _cfg(cid, method, params, role="comparator"):
 
 
 def _two_config_plan(dataset, plan_factory):
-    return plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing"), _cfg("pp50", "PP_FIXED", {"a0": 0.5}, "primary")])
+    return plan_factory(dataset, [_cfg("nb", "NO_BORROW", {"engine": "analytic"}, "anchor_no_borrowing"), _cfg("pp50", "PP_FIXED", {"a0": 0.5}, "primary")])
 
 
 def _patched_run(monkeypatch, failing_cid, behaviour):
@@ -56,7 +56,7 @@ def test_engine_timeout_is_reported_not_raised(dataset, plan_factory, tmp_path, 
 
 def test_missing_r_runtime_is_reported(dataset, plan_factory, tmp_path, monkeypatch):
     monkeypatch.setattr(R, "RSCRIPT", "/nonexistent/Rscript")
-    rec = R.run_plan(plan_factory(dataset, [_cfg("nb", "NO_BORROW", {}, "anchor_no_borrowing")]), dataset, MethodRegister(), out_root=tmp_path)
+    rec = R.run_plan(plan_factory(dataset, [_cfg("nb", "NO_BORROW", {"engine": "analytic"}, "anchor_no_borrowing")]), dataset, MethodRegister(), out_root=tmp_path)
     assert rec.results[0]["status"] == "failed" and "could not start the R engine" in rec.results[0]["error"]
 
 

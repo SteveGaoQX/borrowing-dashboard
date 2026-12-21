@@ -150,7 +150,7 @@ def scenario(endpoint: str, name: str, drift: float, effect_sd: float) -> dict:
 
 def configurations(endpoint: str, name: str, family: str) -> list[dict]:
     h = history(endpoint, name)
-    cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}}]
+    cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {"engine": "analytic"}}]
     if family in ("pscl", "pscl_fine"):
         return cfgs + [{"config_id": f"pscl_A{a}", "method_id": "PSCL", "params": {"total_borrow": a}} for a in (PSCL_A if family == "pscl" else PSCL_A_FINE)]
     # continuous "": the plan's vague component, pinned since PS_SAM 1.2 made SAMprior's unit-information prior the default
@@ -165,7 +165,7 @@ def configurations(endpoint: str, name: str, family: str) -> list[dict]:
                         p["nf_prior"] = nf
                     cfgs.append({"config_id": f"ps_sam_d{k:g}sd_{tname}{vname}_o{o:g}", "method_id": "PS_SAM", "params": p})
         return cfgs
-    cfgs.append({"config_id": "full_pool", "method_id": "FULL_POOL", "params": {}})
+    cfgs.append({"config_id": "full_pool", "method_id": "FULL_POOL", "params": {"engine": "analytic"}})
     for k in PS_SAM_DELTA_SD:
         for tname, trim in TRIMS.items():
             for vname, nf in vague.items():

@@ -94,7 +94,7 @@ def test_example_plan_runs_ps_sam_end_to_end(name, quantities, tmp_path):
 
 def test_aggregate_only_data_is_refused_with_a_clear_message(plan_factory, tmp_path):
     ds = _load("synthetic_concordant_v1")
-    plan = plan_factory(ds, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "nb"},
+    plan = plan_factory(ds, [{"config_id": "nb", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "nb"},
                              {"config_id": "ps_sam", "method_id": "PS_SAM", "role": "primary", "params": {"delta": 0.15}, "label": "PS-SAM"}])
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path)
     by = {r["config_id"]: r for r in rec.results}

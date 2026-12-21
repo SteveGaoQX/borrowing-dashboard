@@ -41,7 +41,7 @@ def _plan(ds: dict, configs: list, t_star=12, dataset_dir=DATASETS) -> dict:
     }
 
 
-NB = {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {}, "label": "No borrowing"}
+NB = {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "No borrowing"}
 TAN = {"config_id": "tan", "method_id": "TAN_TWO_STEP", "role": "primary", "params": {}, "label": "Tan two-step"}
 CWPP = {"config_id": "cwpp", "method_id": "CWPP", "role": "comparator", "params": {"n_boot": 3}, "label": "CWPP"}
 

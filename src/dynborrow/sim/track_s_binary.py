@@ -210,10 +210,10 @@ def calibration_configurations() -> list:
     commensurate tau ~ Gamma(1, 1 / (T v)) with v = P_POP (1 - P_POP), a prior mean of T current-control patients' worth
     of precision on the logit scale (the binary analogue of the continuous ladder's Gamma(1, sigma^2 / T))."""
     v = P_POP * (1 - P_POP)
-    out = [_cfg("no_borrow", "NO_BORROW", {})]
-    out += [_cfg(f"nb_p{t:g}", "NO_BORROW", {}, t) for t in R2_THRESHOLDS if t != 0.975]
-    # PP_FIXED: the analytic engine written out (the register default is hdbayes since PP_FIXED 2.0), so the grids stay
-    # comparable with the stored results
+    out = [_cfg("no_borrow", "NO_BORROW", {"engine": "analytic"})]
+    out += [_cfg(f"nb_p{t:g}", "NO_BORROW", {"engine": "analytic"}, t) for t in R2_THRESHOLDS if t != 0.975]
+    # NO_BORROW and PP_FIXED: the analytic engine written out (the register default is hdbayes since NO_BORROW 2.0 and
+    # PP_FIXED 2.0), so the grids stay comparable with the stored results
     out += [_cfg(f"pp_a0_{a:g}", "PP_FIXED", {"a0": a, "engine": "analytic"}) for a in (0.5, 0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0)]
     out += [_cfg(f"rmap_w{w:g}", "RMAP", {"robust_weight": w, "tau_prior": dict(RMAP_TAU), "n_components": RMAP_N_COMPONENTS}) for w in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 1)]
     out += [_cfg(f"sam_d{d:g}sd", "SAM", {"delta": round(d * SD_REF, 6), "informative_prior": "pooled_beta"})
@@ -224,7 +224,7 @@ def calibration_configurations() -> list:
     out += [_cfg(f"discount_scale{s:g}", "DISCOUNT_PRIOR", {"discount_function": "weibull", "alpha_max": 1, "weibull_scale": s})
             for s in (0.135, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 5.0)]
     out.append(_cfg("discount_amax0", "DISCOUNT_PRIOR", {"discount_function": "weibull", "alpha_max": 0}))
-    out += [_cfg(f"npp_b{b:g}", "NPP", {"a0_prior": {"dist": "beta", "a": 1, "b": b}}) for b in (1, 2, 5, 10, 30, 100, 300, 1000)]
+    out += [_cfg(f"npp_b{b:g}", "NPP", {"a0_prior": {"dist": "beta", "a": 1, "b": b}, "engine": "quadrature"}) for b in (1, 2, 5, 10, 30, 100, 300, 1000)]
     # COMMENSURATE: the rstan reference engine written out (the register default is psborrow2), so
     # the grids stay comparable with the stored results
     out += [_cfg(f"commensurate_T{t:g}", "COMMENSURATE", {"tau_prior": {"dist": "gamma", "shape": 1, "rate": round(1 / (t * v), 10)},
@@ -252,7 +252,7 @@ def r2_grid(step: float) -> list:
 
 def r2_config(t: float) -> dict:
     """A trial-only member at threshold t outside the stored ladder (retuned from replicate-level scores): nb_s<t>."""
-    return _cfg(f"nb_s{t:g}", "NO_BORROW", {}, t)
+    return _cfg(f"nb_s{t:g}", "NO_BORROW", {"engine": "analytic"}, t)
 
 
 def resolve_config(config_id: str) -> dict:
@@ -350,16 +350,16 @@ def joint_config(config_id: str, design: str) -> dict:
     method, p = joint_parameters(config_id)
     v = variance_unit_of(design)
     if method == "NO_BORROW":
-        return _cfg(config_id, method, {}, None if config_id == "no_borrow" else p["threshold"])
+        return _cfg(config_id, method, {"engine": "analytic"}, None if config_id == "no_borrow" else p["threshold"])
     if method == "FULL_POOL":
-        return _cfg(config_id, method, {})
+        return _cfg(config_id, method, {"engine": "analytic"})
     if method == "PP_FIXED":
         if "a0" in p:                                   # an a0 value (the add-on grid; the calibration ladder's ids and params)
             return _cfg(config_id, method, {"a0": p["a0"], "engine": "analytic"})
         return _cfg(config_id, method, {"a0": round(p["borrowed_patients"] / history_total(design), 12), "engine": "analytic"})
     if method == "NPP":
         m, c = p["a0_mean"], p["a0_concentration"]
-        return _cfg(config_id, method, {"a0_prior": {"dist": "beta", "a": round(m * c, 10), "b": round((1 - m) * c, 10)}})
+        return _cfg(config_id, method, {"a0_prior": {"dist": "beta", "a": round(m * c, 10), "b": round((1 - m) * c, 10)}, "engine": "quadrature"})
     if method == "RMAP":
         return _cfg(config_id, method, {"robust_weight": 1 if config_id == "rmap_w1" else p["robust_weight"],
                                         "tau_prior": {"dist": "HalfNormal", "scale": p["tau_scale"]}, "n_components": RMAP_N_COMPONENTS})
