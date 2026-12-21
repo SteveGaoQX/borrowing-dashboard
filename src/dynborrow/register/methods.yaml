@@ -1321,7 +1321,7 @@ methods:
       logN(time_log_mean, time_log_sd^2)). The current control is exchangeable in interval k with prior probability
       ex_probability_k and otherwise follows its own N(nex_mean_k, nex_sd_k^2) (NEX); one indicator per interval, so the
       method can stop borrowing in one interval only. This is not the global robust MAP of the binary and continuous RMAP
-      (one weight for the whole curve): only the per-interval version is offered. With one historical study there is no MAP prior: each interval's EX part is that study's own estimate N(log(r/E), 1/r) (0.5 events where it has none; no borrowing in an interval where it has no exposure), and the hyperpriors serve only the STRAT reference. ex_probability = 1 is the
+      (one weight for the whole curve): only the per-interval version is offered. With one historical study there is no MAP prior: each interval's EX part is that study's own estimate N(log(r/E), 1/r) (0.5 events where it has none; no borrowing in an interval where it has no exposure), the hyperpriors are not used (the one-study model has no time structure), and the no-borrowing reference of the borrowed events is the same one-study model with ex_probability 0 (the current control alone under the NEX prior in each interval), not STRAT; an interval with ex_probability 0 adds exactly 0 borrowed events. ex_probability = 1 is the
       exchangeable MAP / MAC analysis (checklist A5 survival). Jiayue's survborrowpaper 0.1.1 JAGS core, vendored
       (engines/R/26_survborrowpaper_core.R); one set of hyperpriors serves the MAP prior derivation (ENE, default NEX
       centres) and the analysis; the stratified current-only reference keeps the paper's eta ~ N(0, 10^2) (RN2020 Sec. 3.1). The treatment arm follows the paper's
@@ -1330,7 +1330,7 @@ methods:
       The posterior ENE and borrowed events are computed from the EXNEX fit of the current control data alone, since under
       PH the treatment arm also informs the control hazards, which is not borrowing.
     weight_definition: exnex_prior_ex_probability (mean over intervals of the prespecified ex_probability); the posterior exchangeability probability of each interval is reported separately in conflict_diagnostics
-    ess_definition: elir_events (prior ENE, RN2020 Sec. 2.3; per interval ELIR with sigma = 1 of ex_probability MAP_k + (1 - ex_probability) NEX_k, summed); the comparison block adds the posterior ENE and the borrowed events (posterior ENE minus the stratified current-only fit's)
+    ess_definition: elir_events (prior ENE, RN2020 Sec. 2.3; per interval ELIR with sigma = 1 of ex_probability MAP_k + (1 - ex_probability) NEX_k, summed); the comparison block adds the posterior ENE and the borrowed events (posterior ENE minus the no-borrowing reference's; with several studies the stratified current-only fit STRAT, with one study the matched one-study model with ex_probability 0)
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       ex_probability: "Prior probability that the current control is exchangeable with the historical studies in an interval: 1 = the exchangeable (MAP) analysis. A smaller value gives more weight to the vague non-exchangeable component and borrows less."
       nex_sd: "SD of the non-exchangeable (vague) component on the log-hazard scale; 1 is about one event of information. A smaller SD makes that component informative around its centre."
@@ -1361,7 +1361,7 @@ methods:
         hyperpriors:
           type: object
           additionalProperties: false
-          description: "hyperpriors shared by the MAP prior derivation and the EXNEX analysis (log hazards per the dataset's time unit). Defaults: eta ~ N(log(historical events / exposure), 1), rho ~ N(0, 1), tau_k ~ HalfNormal(0.5), tau_time ~ logN(log 0.25, 0.707293^2), w ~ U(0, 1) (RN2020 Sec. 3.1 (ii), the Fiocco EX analysis: eta ~ N(log 0.31, 1), 0.31 the pooled historical hazard). The STRAT reference uses the same except eta ~ N(0, 10^2) (Sec. 3.1 (iii))"
+          description: "hyperpriors shared by the MAP prior derivation and the EXNEX analysis (log hazards per the dataset's time unit). Defaults: eta ~ N(log(historical events / exposure), 1), rho ~ N(0, 1), tau_k ~ HalfNormal(0.5), tau_time ~ logN(log 0.25, 0.707293^2), w ~ U(0, 1) (RN2020 Sec. 3.1 (ii), the Fiocco EX analysis: eta ~ N(log 0.31, 1), 0.31 the pooled historical hazard). The STRAT reference (several historical studies) uses the same except eta ~ N(0, 10^2) (Sec. 3.1 (iii)). With one historical study they are not used"
           properties:
             initial_mean: {anyOf: [{type: number}, {const: historical_pooled}], default: historical_pooled, description: "centre of eta: historical_pooled = log(all historical events / all historical exposure), or a number"}
             initial_sd: {type: number, exclusiveMinimum: 0, default: 1}
@@ -1382,7 +1382,7 @@ methods:
             iter: {type: integer, minimum: 1}
             thin: {type: integer, minimum: 1, default: 1}
     engines:
-      - {name: survborrowpaper, package: rjags, function: "fit_survival_borrowing (survborrowpaper 0.1.1 core): MAP_PRIOR, EXNEX with the treatment arm under PH (the estimates), EXNEX and STRAT (the borrowed events)", site: local_if_jags, note: "JAGS; runs locally where JAGS and rjags are installed (set DYNBORROW_LOCAL_JAGS=1: Rockfish), otherwise on Rockfish"}
+      - {name: survborrowpaper, package: rjags, function: "fit_survival_borrowing (survborrowpaper 0.1.1 core): MAP_PRIOR, EXNEX with the treatment arm under PH (the estimates), EXNEX and STRAT (the borrowed events; one historical study: EXNEX_ONE and the matched EXNEX_ONE with ex_probability 0)", site: local_if_jags, note: "JAGS; runs locally where JAGS and rjags are installed (set DYNBORROW_LOCAL_JAGS=1: Rockfish), otherwise on Rockfish"}
     assumptions:
       - piecewise-constant hazards on the dataset's time breaks; independent censoring
       - historical studies exchangeable with each other in every interval; the time structure links neighbouring intervals

@@ -246,6 +246,15 @@ test_that("one historical study: the EX part is the study's own N(log(r/E), 1/r)
   expect_equal(cd1$prior_ex_probability, c(0.5, 0.5, 0))                     # not eligible: NEX only
   expect_true(is.na(cd1$posterior_ex_probability[3])); expect_true(all(is.finite(cd1$posterior_ex_probability[1:2])))
   expect_equal(cd1$ex_not_eligible_intervals, 3L)
+  # the weight note says the same (no probability, not 0), and interval 3 adds exactly nothing to the borrowed events
+  expect_match(r1$borrowing$weight$note, "posterior: [^;]*not reported \\(no historical exposure\\) \\(conflict_diagnostics\\)$")
+  se1 <- r1$borrowing$survival_ene
+  expect_identical(se1$posterior[3], se1$reference[3])
+  expect_match(r1$engine[["function"]], "matched EXNEX_ONE with ex_probability 0")
+  # ex_probability 0 everywhere: the analysis is the reference, so the borrowed events are exactly 0 (not MC noise)
+  rz <- run_configuration(surv_env("SURV_EXNEX", list(ex_probability = 0, mcmc = list(chains = 2, adapt = 200, burnin = 500, iter = 1000))), ds)
+  expect_equal(rz$status, "ok")
+  expect_identical(rz$borrowing$comparison$borrowed_events, 0)
 })
 
 test_that("EXNEX_ONE with ex_probability = 1 is the conjugate-by-quadrature posterior of N(m, s^2) prior x Poisson", {

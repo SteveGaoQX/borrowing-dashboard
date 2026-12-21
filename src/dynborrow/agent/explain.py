@@ -40,9 +40,14 @@ def _summary(est: dict | None, r: Callable[[Any], Any] = _r) -> dict | None:
             "interval_type": iv.get("type"), "level": iv.get("level"), "basis": est.get("basis")}
 
 
+def _is_num(x: Any) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
 def _number_list(v: Any) -> bool:
-    """Per-interval numbers (survival: e.g. SURV_EXNEX's posterior exchangeability probabilities)."""
-    return isinstance(v, list) and bool(v) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)
+    """Per-interval numbers (survival: e.g. SURV_EXNEX's posterior exchangeability probabilities). An entry may be missing
+    (None, or "NA" as R writes it: an interval where the quantity is not reported) as long as one is a number."""
+    return isinstance(v, list) and any(_is_num(x) for x in v) and all(_is_num(x) or x is None or x == "NA" for x in v)
 
 
 def _intercept_prior(cd: dict, endpoint: str) -> dict:
@@ -114,7 +119,7 @@ def results_facts(plan: dict, results: list[dict], dataset: dict) -> dict:
             "frequentist_decisions": [{"name": d.get("name"), "p_value": _r(d.get("p_value"))} for d in r.get("frequentist_decisions", []) or []],
             "borrowing": {"weight": {"value": _r((b.get("weight") or {}).get("value")), "definition": (b.get("weight") or {}).get("definition"), "note": (b.get("weight") or {}).get("note")},
                           "prior_ess": [{"value": _r(e.get("value")), "definition": e.get("definition")} for e in b.get("prior_ess", []) or []],
-                          "conflict_diagnostics": {k: (_r(v) if not isinstance(v, list) else [_r(x) for x in v]) for k, v in (b.get("conflict_diagnostics") or {}).items()
+                          "conflict_diagnostics": {k: (_r(v) if not isinstance(v, list) else [None if x == "NA" else _r(x) for x in v]) for k, v in (b.get("conflict_diagnostics") or {}).items()
                                                    if isinstance(v, (int, float, str)) or (endpoint == "survival" and _number_list(v))}
                                                   | _intercept_prior(b.get("conflict_diagnostics") or {}, endpoint),
                           # common currency across methods (same definitions for every configuration; see get_method_doc / compare.py)

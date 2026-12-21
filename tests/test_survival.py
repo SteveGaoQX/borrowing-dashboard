@@ -533,3 +533,23 @@ def test_surv_exnex_one_study_without_exposure_in_an_interval_needs_nex_mean():
     assert not any("NEX centre" in x for x in survival_param_issues("SURV_EXNEX", {}, dict(one, historical=ds["historical"][:1])))
     assert "SURV_EXNEX" not in [c["method_id"] for c in example_plan(one, dataset_dir=DATASETS)["configurations"]]
     assert "SURV_EXNEX" not in [c["method_id"] for c in comparison_plan(one, MethodRegister(), DATASETS)["configurations"]]
+
+
+def test_explanation_facts_keep_a_partly_reported_ex_probability_vector():
+    """SURV_EXNEX with one historical study reports no posterior exchangeability probability where the study has no
+    exposure (R writes the NA as "NA"); the facts keep the other intervals' probabilities at their positions."""
+    from dynborrow.agent.explain import quotables
+    ds = _load()
+    plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
+    cfg = dict(next(c for c in plan["configurations"] if c["method_id"] == "NO_BORROW"), config_id="exnex", method_id="SURV_EXNEX")
+    plan["configurations"] = [cfg]
+    res = {"config_id": "exnex", "method_id": "SURV_EXNEX", "status": "ok", "estimates": {}, "decision_probabilities": [],
+           "borrowing": {"weight": {"value": 0.333, "definition": "exnex_prior_ex_probability"},
+                         "conflict_diagnostics": {"posterior_ex_probability": [0.81234, "NA", 0.4], "ex_not_eligible_intervals": [2]}}}
+    cd = results_facts(plan, [res], ds)["configurations"][0]["borrowing"]["conflict_diagnostics"]
+    assert cd["posterior_ex_probability"] == [0.8123, None, 0.4]
+    q = quotables(results_facts(plan, [res], ds))
+    keys = [k for k in q if k.endswith("posterior_ex_probability/1") or k.endswith("posterior_ex_probability/3")]
+    assert len(keys) == 2 and not any(k.endswith("posterior_ex_probability/2") for k in q)
+    res["borrowing"]["conflict_diagnostics"]["posterior_ex_probability"] = ["NA", "NA"]   # nothing reported: left out
+    assert "posterior_ex_probability" not in results_facts(plan, [res], ds)["configurations"][0]["borrowing"]["conflict_diagnostics"]

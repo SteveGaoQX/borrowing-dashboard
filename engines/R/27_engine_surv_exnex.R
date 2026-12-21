@@ -158,6 +158,11 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   })
   post_ene <- vapply(seq_len(K), function(k) surv_elir(surv_mixfit(fit$theta_draws[, k], seed + 100L + k)), numeric(1))
   ref_ene <- vapply(seq_len(K), function(k) surv_elir(surv_mixfit(strat$theta_draws[, k], seed + 200L + k)), numeric(1))
+  # one study: an interval with ex_probability 0 (set, or no historical exposure) has the same posterior in the analysis
+  # and in the matched reference (intervals are independent in the one-study model), so its ENE is the reference's and
+  # it adds exactly 0 to the borrowed events instead of Monte Carlo noise
+  if (one) post_ene[pe <= 0] <- ref_ene[pe <= 0]
+  post_ex <- replace(unname(ph$posterior_ex_probability), if (one) os$no_exposure else integer(), NA)   # NA: not eligible
   comps <- unlist(lapply(seq_len(K), function(k) {
     m <- prior_mix[[k]]; J <- ncol(m); has_nex <- pe[k] < 1
     lapply(seq_len(J), function(j) list(weight = unname(m[1, j]), mean = unname(m[2, j]), sd = unname(m[3, j]), interval = k,
@@ -180,8 +185,8 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
                           note = "prior ENE: per interval the ELIR ESS (sigma = 1, one event) of ex_probability MAP_k + (1 - ex_probability) NEX_k, summed over intervals")),
     weight = list(value = mean(pe), definition = "exnex_prior_ex_probability",
                   note = sprintf("prior exchangeability probability per interval: %s; posterior: %s (conflict_diagnostics)",
-                                 paste(signif(pe, 3), collapse = ", "), paste(signif(ph$posterior_ex_probability, 3), collapse = ", "))),
-    conflict_diagnostics = list(posterior_ex_probability = replace(unname(ph$posterior_ex_probability), if (one) os$no_exposure else integer(), NA),
+                                 paste(signif(pe, 3), collapse = ", "), paste(ifelse(is.na(post_ex), "not reported (no historical exposure)", signif(post_ex, 3)), collapse = ", "))),
+    conflict_diagnostics = list(posterior_ex_probability = post_ex,
                                 ex_not_eligible_intervals = if (one) os$no_exposure else integer(),
                                 ex_not_eligible_note = if (one && length(os$no_exposure)) "intervals without historical exposure: NEX only (prior ex_probability set to 0), no exchangeability probability reported" else NULL,
                                 prior_ex_probability = pe,
@@ -232,6 +237,8 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
     if (length(os$no_exposure)) warns <- c(warns, sprintf("the historical study has no exposure in interval%s %s: no borrowing there (NEX only, no exchangeability probability)", if (length(os$no_exposure) > 1) "s" else "", paste(os$no_exposure, collapse = ", ")))
   } else if (hs$H < 3) warns <- c(warns, "only 2 historical studies: the between-study heterogeneity tau_k is driven by its prior")
   out$warnings <- warns
-  out$engine <- engine_meta("survborrowpaper", "rjags", "fit_survival_borrowing (survborrowpaper 0.1.1 core, vendored) MAP_PRIOR / EXNEX with the treatment arm under PH (estimates) / EXNEX and STRAT (ENE)")
+  out$engine <- engine_meta("survborrowpaper", "rjags", paste("fit_survival_borrowing (survborrowpaper 0.1.1 core, vendored)",
+    if (one) "EXNEX_ONE with the treatment arm under PH (estimates) / EXNEX_ONE and the matched EXNEX_ONE with ex_probability 0 (ENE; one historical study, no MAP prior)" else
+      "MAP_PRIOR / EXNEX with the treatment arm under PH (estimates) / EXNEX and STRAT (ENE)"))
   out
 }
