@@ -77,7 +77,7 @@ Last result (2026-10-19, this Mac): status `ok`, under 1 s.
 | Endpoint | Paper | Code | Gap |
 |---|---|---|---|
 | binary | ✓ [9, 9b] | ✓ StudyPrior | validation against the papers' operating characteristics (only worked examples checked so far) |
-| continuous | ✓ [9 Appendix A, closed form] | ◐ `normal.PP.EB` (known-SE normal, numerical optimizer; equals PDCCPP with z = 1 — confirmed in the A3b smoke test to 5e-7) | platform engine `engines/R/32_engine_eb_pp_normal.R` (closed form; one historical study, known SEs, flat initial prior; development mode) is validated; StudyPrior's normal.PP.EB optimizer has a defect and is not used (see below) |
+| continuous | ✓ [9 Appendix A, closed form] | ◐ `normal.PP.EB` (known-SE normal, numerical optimizer; equals PDCCPP with z = 1 — confirmed in the A3b smoke test to 5e-7) | platform engine `engines/R/32_engine_eb_pp_normal.R` (closed form; known SEs, flat initial prior; several historical studies pooled into one precision-weighted mean and SE with one common delta, Gravestock & Held 2019 Pooled; development mode) is validated; StudyPrior's normal.PP.EB optimizer has a defect and is not used (see below) |
 | count | ✗ | ✗ | research extension (Poisson-Gamma marginal is analytic, but no paper) |
 | survival | ✗ | ◐ in-house Gamma-PWE engine `engines/R/30_engine_eb_pp_survival.R` (development mode; Combined or Pooled discounts) | OC only for one interval, Combined, at most 2 historical studies (runs/8) |
 
