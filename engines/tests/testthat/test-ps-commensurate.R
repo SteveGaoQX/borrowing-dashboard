@@ -106,6 +106,11 @@ test_that("check 4: complete separation of current and external patients is refu
   # a constant covariate with equal group sizes: every patient has PS 1/2, full overlap, not separation
   fr$k <- 3
   expect_equal(ps_commensurate_ps(fr, "k"), rep(0.5, 20))
+  # quasi-complete separation: ranges touch at one end. 100 current and 100 external at x = 0, 10 more current at x = 1;
+  # glm.fit converges with PS 0.5 and about 1 - 6e-8 (inside the 0/1 guard), but no external patient has x = 1
+  q <- data.frame(grp = c(rep(1L, 100), rep(0L, 100), rep(1L, 10)), x = c(rep(0, 200), rep(1, 10)))
+  q$arm <- ifelse(q$grp == 1L, rep(c("treatment", "control"), length.out = 210), "control"); q$y <- 0L
+  expect_error(ps_commensurate_ps(q, "x"), "the covariates separate current and external patients")
 })
 
 test_that("check 4: inputs the method cannot use are refused with the reason", {
