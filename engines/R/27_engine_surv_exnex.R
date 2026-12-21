@@ -53,6 +53,18 @@ surv_exnex_zero_control_note <- function(pe, nex_given, one) {
           else paste0("the borrowed information where exchangeable, otherwise the NEX prior ", centres))
 }
 
+# The EXNEX fit and the no-borrowing reference give only the borrowed events. With one study and ex_probability 0
+# everywhere (`exact_zero`), every interval's posterior ENE is the reference's, so the borrowed events are exactly 0
+# whatever those fits did, and nothing is flagged.
+surv_exnex_ene_warning <- function(dg, exact_zero = FALSE) {
+  if (exact_zero) return(character())
+  ene_bad <- Filter(function(nm) surv_exnex_unconverged(dg[[nm]]), intersect(c("exnex", "strat", "reference"), names(dg)))
+  if (!length(ene_bad)) return(character())
+  sprintf("borrowed events not reliable: the %s fit%s did not converge (%s); the estimates come from the proportional-hazards fit",
+          paste(ene_bad, collapse = " and "), if (length(ene_bad) > 1) "s" else "",
+          paste(vapply(ene_bad, function(nm) paste0(nm, ": ", surv_exnex_fit_stat(dg[[nm]])), ""), collapse = "; "))
+}
+
 # eta's centre: a number, or "historical_pooled" = log(all historical events / all historical exposure), the paper's
 # "overall estimated log-hazard" (log hazard per the dataset's time unit)
 surv_exnex_eta_centre <- function(value, hs) {
@@ -229,11 +241,7 @@ engine_surv_exnex <- function(dataset, params, estimand, execution, rules = list
   if (bad(dg$proportional_hazards))
     warns <- c(warns, sprintf("results not reliable: the proportional-hazards fit behind every estimate did not converge (%s); do not use these numbers. Lengthen mcmc or check the data", stat(dg$proportional_hazards)))
   warns <- c(warns, surv_exnex_map_warning(dg$map_prior, feeds = !one && is.null(params$nex_mean) && any(pe < 1), uses_map = any(pe > 0)))
-  ene_bad <- Filter(function(nm) bad(dg[[nm]]), intersect(c("exnex", "strat", "reference"), names(dg)))
-  if (length(ene_bad))
-    warns <- c(warns, sprintf("borrowed events not reliable: the %s fit%s did not converge (%s); the estimates come from the proportional-hazards fit",
-                              paste(ene_bad, collapse = " and "), if (length(ene_bad) > 1) "s" else "",
-                              paste(vapply(ene_bad, function(nm) paste0(nm, ": ", stat(dg[[nm]])), ""), collapse = "; ")))
+  warns <- c(warns, surv_exnex_ene_warning(dg, exact_zero = one && all(pe <= 0)))
   if (sum(arm_surv(dataset$current$control)$r) == 0)
     warns <- c(warns, surv_exnex_zero_control_note(pe, nex_given = !is.null(params$nex_mean), one = one))
   for (nm in names(dg)) {

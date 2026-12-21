@@ -248,8 +248,13 @@ test_that("one historical study: the EX part is the study's own N(log(r/E), 1/r)
   expect_equal(cd1$ex_not_eligible_intervals, 3L)
   # the weight note says the same (no probability, not 0), and interval 3 adds exactly nothing to the borrowed events
   expect_match(r1$borrowing$weight$note, "posterior: [^;]*not reported \\(no historical exposure\\) \\(conflict_diagnostics\\)$")
-  se1 <- r1$borrowing$survival_ene
+  # (run_configuration drops the engine-internal survival_ene, so read it from the engine itself)
+  e1 <- surv_env("SURV_EXNEX", list(nex_mean = -3, mcmc = list(chains = 2, adapt = 200, burnin = 500, iter = 1000)))
+  se1 <- engine_surv_exnex(ds0, e1$config$params, e1$estimand, e1$execution, e1$decision_rules)$borrowing$survival_ene
+  expect_length(se1$posterior, 3); expect_length(se1$reference, 3)
+  expect_true(all(is.finite(se1$posterior)) && all(is.finite(se1$reference)))
   expect_identical(se1$posterior[3], se1$reference[3])
+  expect_false(identical(se1$posterior[1:2], se1$reference[1:2]))     # the exposed intervals (ex_probability 0.5) borrow
   expect_match(r1$engine[["function"]], "matched EXNEX_ONE with ex_probability 0")
   # ex_probability 0 everywhere: the analysis is the reference, so the borrowed events are exactly 0 (not MC noise)
   rz <- run_configuration(surv_env("SURV_EXNEX", list(ex_probability = 0, mcmc = list(chains = 2, adapt = 200, burnin = 500, iter = 1000))), ds)
