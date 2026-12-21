@@ -42,22 +42,39 @@ engine_pp_fixed_normal <- function(dataset, params, estimand, execution, rules =
 
 # ---- MAP / robust MAP with RBesT's gaussian family ----------------------------------------------------------------------
 # gMAP(cbind(mean, se) ~ 1 | study, weights = n, family = gaussian) as in RBesT's normal-endpoint article. tau_prior$scale
-# and beta_prior$sd are in data units; null means the article's choices relative to the historical reference scale:
-# tau ~ HalfNormal(sigma_h / 2) and an intercept prior N(beta_prior$mean, (100 sigma_h)^2) (the article itself uses
-# N(0, sigma^2) for the Crohn data). The fitted mixture keeps RBesT's reference scale sigma_h = sqrt(sum n / sum 1/se^2).
-fit_map_mixture_normal <- function(hn, params, execution)
+# and beta_prior$sd are in data units; null means tau ~ HalfNormal(sigma_h / 2) (the article's choice). The intercept
+# prior N(beta_prior$mean, beta_prior$sd^2): RMAP (1.6) requires its centre, a number or "historical_mean" (the pooled mean
+# of all historical patients, sum n_h mean_h / sum n_h), and its sd defaults to "unit_information" = sigma_h, the article's
+# N(0, sigma^2) scale (engine_rmap_rbest_normal fills it); "wide" = 100 sigma_h. SAM with informative_prior = map keeps
+# the earlier fill-in, mean 0 and sd 100 sigma_h. The fitted mixture keeps RBesT's reference scale sigma_h = sqrt(sum n / sum 1/se^2).
+resolve_beta_prior_normal <- function(bp, hn, sigma_h) {
+  bp <- bp %||% list()
+  m <- bp$mean %||% 0
+  mean_source <- if (identical(m, "historical_mean")) "historical_mean" else if (is.null(bp$mean)) "default 0 (SAM)" else "number"
+  if (identical(m, "historical_mean")) m <- sum(hn$n * hn$mean) / sum(hn$n)
+  if (!is.numeric(m) || length(m) != 1 || !is.finite(m)) stop("beta_prior$mean must be a number or \"historical_mean\"", call. = FALSE)
+  s <- bp$sd %||% "wide"
+  sd_source <- if (is.character(s)) s else "number"
+  s <- if (identical(s, "unit_information")) sigma_h else if (identical(s, "wide")) 100 * sigma_h else s
+  if (!is.numeric(s) || length(s) != 1 || !is.finite(s) || s <= 0)
+    stop("beta_prior$sd must be a positive number, \"unit_information\" or \"wide\"", call. = FALSE)
+  list(mean = m, sd = s, mean_source = mean_source, sd_source = sd_source)
+}
+
+fit_map_mixture_normal <- function(hn, params, execution) {
+  params <- map_with_defaults(params, tau_scale = NULL)   # 14_engine_rmap.R; the continuous tau default (sigma_h / 2) is unchanged
   map_fit_cached(list("normal", hn, map_settings(params, c("tau_prior", "beta_prior", "n_components", "mcmc"))),   # 14_engine_rmap.R
                  function() fit_map_mixture_normal_uncached(hn, params, execution), execution$seed)
+}
 
 fit_map_mixture_normal_uncached <- function(hn, params, execution) {
   need_package("RBesT"); need_package("rstan")
   sigma_h <- hist_sigma_ref(hn)
   tau <- params$tau_prior %||% list()
   tau_scale <- tau$scale %||% (sigma_h / 2)
-  bp <- params$beta_prior %||% list()
-  bp_mean <- bp$mean %||% 0
-  bp_sd <- bp$sd %||% (100 * sigma_h)
-  Nc <- as.integer(params$n_components %||% 3)
+  bp <- resolve_beta_prior_normal(params$beta_prior, hn, sigma_h)
+  bp_mean <- bp$mean; bp_sd <- bp$sd
+  Nc <- as.integer(params$n_components %||% 4)   # at most 4 components, RBesT automixfit's default Nc = 1:4 (RMAP 1.4; 3 before)
   mc <- params$mcmc %||% list()
   hist_df <- data.frame(study = factor(hn$id, levels = hn$id), y = hn$mean, y_se = hn$se, n = hn$n)
   set.seed(execution$seed)
@@ -70,19 +87,37 @@ fit_map_mixture_normal_uncached <- function(hn, params, execution) {
   s <- tryCatch(summary(map_mcmc), error = function(e) NULL)
   rhat <- tryCatch(as.numeric(map_mcmc$Rhat.max), error = function(e) NA_real_)
   list(map_mcmc = map_mcmc, map_mix = map_mix, summary = s, max_rhat = rhat, sigma_h = sigma_h,
-       tau_prior = list(dist = tau$dist %||% "HalfNormal", scale = tau_scale), beta_prior = list(mean = bp_mean, sd = bp_sd))
+       tau_prior = list(dist = tau$dist %||% "HalfNormal", scale = tau_scale), beta_prior = bp)
+}
+
+# One historical study (RMAP 1.7, Steve 2026-12-20): no MAP; the study is used directly as the informative component,
+# N(mean_h, sd_h^2 / n_h) with RBesT reference scale sigma = sd_h, then robustified as usual (see 14_engine_rmap.R).
+rmap_single_study_normal <- function(hn) {   # cached as rmap_single_study_binary (14_engine_rmap.R)
+  map_fit_cached(list("normal_single_study", hn, list()),
+                 function() list(map_mix = RBesT::mixnorm(c(1, hn$mean, hn$se), sigma = hn$sd), summary = NULL, max_rhat = NA_real_,
+                                 sigma_h = hn$sd, tau_prior = NULL, beta_prior = NULL, single_study = TRUE),
+                 legacy = FALSE, missing_note = RMAP_SINGLE_STUDY_MISSING)
 }
 
 engine_rmap_rbest_normal <- function(dataset, params, estimand, execution, rules = list()) {
   hn <- hist_normal(dataset)
   if (hn$H == 0) stop("RMAP requires at least one historical study")
+  cov <- rmap_try_covariates(dataset, params, estimand, execution, rules)   # 38_engine_rmap_hdbayes.R
+  if (length(cov)) return(cov)
   w_rob <- params$robust_weight %||% 0.2
   if (w_rob < 0 || w_rob > 1) stop("robust_weight must lie in [0, 1]")
   n_rob <- params$robust_n %||% 1
   if (n_rob <= 0) stop("robust_n must be > 0")
+  # the centre of the intercept prior has no default: the analyst chooses it (Steve, 2026-12-18; RMAP 1.6)
+  if (is.null(params$beta_prior$mean))
+    stop("RMAP on a continuous endpoint needs the centre of the prior on the MAP intercept: set beta_prior$mean to \"historical_mean\" (the pooled mean of all historical patients) or to a number in outcome units, or tell the planning agent how to choose it", call. = FALSE)
+  if (is.null(params$beta_prior$sd)) params$beta_prior$sd <- "unit_information"
   cc <- arm_normal(dataset$current$control)
-  fm <- fit_map_mixture_normal(hn, params, execution)
+  single <- hn$H == 1
+  fm <- if (single) rmap_single_study_normal(hn) else fit_map_mixture_normal(hn, params, execution)
   map_mix <- fm$map_mix
+  # the intercept prior as this request resolves it (a cache hit may carry another spelling of the same prior); unused with one study
+  bp_req <- if (single) NULL else resolve_beta_prior_normal(params$beta_prior, hn, fm$sigma_h)
   m_rob <- params$robust_mean %||% unname(summary(map_mix)["mean"])
   prior <- if (w_rob > 0) suppressMessages(RBesT::robustify(map_mix, weight = w_rob, mean = m_rob, n = n_rob, sigma = fm$sigma_h)) else map_mix
   post <- suppressMessages(RBesT::postmix(prior, m = cc$mean, se = cc$se))
@@ -90,24 +125,30 @@ engine_rmap_rbest_normal <- function(dataset, params, estimand, execution, rules
   out <- assemble_from_control_normal_mixture(post[1, ], post[2, ], post[3, ], dataset, estimand, execution, rules, basis_control = "mixture_exact")
   post_inf_w <- if (has_rob) 1 - unname(post[1, K]) else 1
   rob_sd <- fm$sigma_h / sqrt(n_rob)
-  rob_desc <- if (has_rob) sprintf("robust component N(%.6g, %.6g^2) = RBesT robustify(mean = %.6g, n = %g, sigma = %.4g) with prespecified weight %g", m_rob, rob_sd, m_rob, n_rob, fm$sigma_h, w_rob) else "no robust component (robust_weight = 0, plain MAP)"
+  rob_desc <- if (has_rob) sprintf("robust component N(%.6g, %.6g^2) = RBesT robustify(mean = %.6g, n = %g, sigma = %.4g) with prespecified weight %g", m_rob, rob_sd, m_rob, n_rob, fm$sigma_h, w_rob) else if (single) "no robust component (robust_weight = 0, the study's own prior only)" else "no robust component (robust_weight = 0, plain MAP)"
   tau_sum <- tryCatch(as.list(fm$summary$tau[1, ]), error = function(e) NULL)
   out$borrowing <- list(
-    prior_ess = lapply(ess_all_normal(prior, fm$sigma_h), function(e) c(e, list(note = sprintf("patients with the historical reference SD %.4g (RBesT sigma of the MAP fit)", fm$sigma_h)))),
+    prior_ess = lapply(ess_all_normal(prior, fm$sigma_h), function(e) c(e, list(note = if (single) sprintf("patients with the historical study's SD %.4g", fm$sigma_h) else sprintf("patients with the historical reference SD %.4g (RBesT sigma of the MAP fit)", fm$sigma_h)))),
     weight = list(value = 1 - w_rob, definition = "rmap_prespecified_informative_weight",
                   note = sprintf("%s; posterior informative weight %.4g (reported separately in conflict_diagnostics)", rob_desc, post_inf_w)),
     conflict_diagnostics = list(posterior_informative_weight = post_inf_w, posterior_informative_weight_definition = "rmap_posterior_informative_weight",
-                                tau_posterior = tau_sum, tau_prior = fm$tau_prior, beta_prior = fm$beta_prior, sigma_historical = fm$sigma_h,
+                                tau_posterior = tau_sum, tau_prior = fm$tau_prior, beta_prior = bp_req, sigma_historical = fm$sigma_h,
                                 n_mixture_components_map = ncol(map_mix), max_rhat = fm$max_rhat, map_ess = ess_all_normal(map_mix, fm$sigma_h)),
-    prior_description = sprintf("MAP prior from %d historical studies (normal random effects on the mean, tau ~ %s(%.4g), intercept ~ N(%g, %.4g^2)), %d-component normal mixture%s",
-                                hn$H, fm$tau_prior$dist, fm$tau_prior$scale, fm$beta_prior$mean, fm$beta_prior$sd, ncol(map_mix),
-                                if (has_rob) sprintf(", robustified with weight %g on N(%.6g, %.6g^2)", w_rob, m_rob, rob_sd) else ""),
+    prior_description = paste0(
+      if (single)
+        sprintf("one historical study used directly as the informative component, N(%.6g, %.6g^2) (its mean and SE; not a MAP prior: with one study the between-study SD would rest on its prior alone; the intercept prior beta_prior is not used)", hn$mean, hn$se)
+      else sprintf("MAP prior from %d historical studies (normal random effects on the mean, tau ~ %s(%.4g), intercept ~ N(%.6g, %.4g^2), centre %s), %d-component normal mixture",
+                   hn$H, fm$tau_prior$dist, fm$tau_prior$scale, bp_req$mean, bp_req$sd,
+                   if (identical(bp_req$mean_source, "historical_mean")) "the pooled mean of all historical patients" else "set by the analyst", ncol(map_mix)),
+      if (has_rob) sprintf(", robustified with weight %g on N(%.6g, %.6g^2)", w_rob, m_rob, rob_sd) else ""),
     control_prior_mixture = normal_components(prior, "map", "robust", if (has_rob) 1 else 0))
   warns <- character()
-  if (hn$H < 3) warns <- c(warns, sprintf("only %d historical stud%s: between-study heterogeneity tau is driven by its prior", hn$H, if (hn$H == 1) "y" else "ies"))
+  if (single) warns <- c(warns, "one historical study: used directly as the informative component (its mean and SE), not a MAP prior; the intercept prior beta_prior is not used")
+  if (hn$H == 2) warns <- c(warns, "only 2 historical studies: between-study heterogeneity tau is driven by its prior")
   if (is.finite(fm$max_rhat) && fm$max_rhat > 1.05) warns <- c(warns, sprintf("gMAP max Rhat = %.3f (> 1.05): MCMC may not have converged", fm$max_rhat))
-  out$warnings <- warns
-  out$engine <- engine_meta("RBesT", "RBesT", "gMAP(gaussian)/automixfit/robustify/postmix")
+  out$warnings <- c(attr(cov, "why"), warns)
+  if (single) out$borrowing$conflict_diagnostics$max_rhat <- NULL   # no MCMC on this route
+  out$engine <- engine_meta("RBesT", "RBesT", if (single) "mixnorm/robustify/postmix (one historical study used directly, no MCMC)" else "gMAP(gaussian)/automixfit/robustify/postmix")
   out
 }
 
@@ -137,7 +178,7 @@ engine_sam_samprior_normal <- function(dataset, params, estimand, execution, rul
     if_prior <- RBesT::mixnorm(informative = c(1, m_pool, sqrt(1 / prec)), sigma = sigma_h)
     if_desc <- sprintf("pooled historical N(%.6g, %.6g^2)", m_pool, sqrt(1 / prec))
   } else if (identical(ip_type, "map")) {
-    fm <- fit_map_mixture_normal(hn, params, execution)
+    fm <- fit_map_mixture_normal(hn, map_with_defaults(params, tau_scale = NULL, n_components = 3L), execution)   # SAM keeps 3 components (RMAP default before 1.4)
     if_prior <- fm$map_mix; map_info <- list(max_rhat = fm$max_rhat, n_components = ncol(fm$map_mix))
     if_desc <- sprintf("MAP prior (%d components) from %d studies", ncol(fm$map_mix), hn$H)
   } else stop("informative_prior must be 'pooled_normal' or 'map' for a continuous endpoint")

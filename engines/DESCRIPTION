@@ -14,5 +14,5 @@ License: MIT + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.3)
 Imports: jsonlite, stats, utils
-Suggests: RBesT, BayesPPD, NPP, SAMprior, MatchIt, psrwe, rstan, coda, bayesDP, testthat (>= 3.0.0)
+Suggests: RBesT, BayesPPD, NPP, SAMprior, MatchIt, psrwe, rstan, coda, bayesDP, borrowr, testthat (>= 3.0.0)
 Config/testthat/edition: 3

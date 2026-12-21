@@ -1,0 +1,4 @@
+{
+ "data": "ACIC 2016 (aciccomp2016 0.1-0, GitHub vdorie/aciccomp commit 4ec804c): input_2016 covariates, dgp_2016(input_2016, scenario, seed) for scenarios 1-77",
+ "per replicate (the authors' acic_sim())": "400 observations sampled, 200 primary and 200 supplemental, 100 treated and 100 untreated in each; SATE of the primary source as the truth; delta = 0 (no difference between sources)"
+}

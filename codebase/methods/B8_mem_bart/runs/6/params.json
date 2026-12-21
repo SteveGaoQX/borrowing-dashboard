@@ -1,0 +1,23 @@
+{
+ "scenarios": "1-77",
+ "replicates": "50 per scenario (seeds 1-50), as in the paper's Figure 2",
+ "delta": 0,
+ "varying": "treatment",
+ "estimators (acic_sim names)": {
+  "BART_NB": "nbbart (no borrowing MEM of the BART fit)",
+  "BART": "bart (Pr(Z = 1) = 1/2)",
+  "BART_log2r": "bartlogp (Pr(Z = 1) = (1/2)^log2 r)",
+  "BART_r2": "bartp2 (Pr(Z = 1) = (1/2)^(r/2))",
+  "BLM_r": "blmp (bayesian_lm, model_prior power)"
+ },
+ "ndpost": 100,
+ "packages": {
+  "borrowr": "0.2.0",
+  "BART": "2.9.10",
+  "glmnet": "5.2",
+  "aciccomp2016": "0.1-0",
+  "R": "4.5.1 (Cannon)"
+ },
+ "metrics": "per scenario: bias = mean(estimate - SATE), root MSE = sqrt(mean((estimate - SATE)^2)) (the authors' R/summary-ACIC.R); box plot over the 77 scenarios = boxplot.stats()",
+ "agreement": "|ours - paper| <= 3 sqrt(2 SE^2 + 0.006^2); SE from 1,000 bootstrap resamples of the replicates within each scenario"
+}

@@ -1,0 +1,17 @@
+{
+ "psrwe_est": {
+  "v_covs": [
+   "x1",
+   "x2",
+   "x3"
+  ],
+  "nstrata": 1,
+  "stra_ctl_only": false
+ },
+ "psrwe_borrow": {
+  "total_borrow": 0
+ },
+ "pred_tp (tau)": 12,
+ "stderr_method": "naive",
+ "tolerance": 1e-10
+}

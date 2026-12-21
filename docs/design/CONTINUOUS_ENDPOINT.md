@@ -7,8 +7,8 @@ planning tools) for the methods whose continuous version is either closed form o
 
 | Method | Continuous engine | Check (engines/tests/testthat/test-continuous.R, tests/test_continuous.py) |
 |---|---|---|
-| NO_BORROW, FULL_POOL, PP_FIXED | closed form, normal likelihood with known (plug-in) variance | posterior, prior and prior ESS equal the closed form to 1e-12; a0 = 0 / 1 equal the anchors |
-| RMAP | RBesT `gMAP(cbind(mean, se) ~ 1 | study, weights = n, family = gaussian)` → `automixfit` → `robustify` → `postmix` | RBesT normal-endpoint article (Crohn's disease, sigma = 88, its tau and intercept priors, robust weight 0.2 at mean -50): prior and posterior mixtures through the engine equal the direct RBesT calls with the same seed to 1e-10; decision probabilities within Monte Carlo error of `RBesT::pmixdiff`; ESS equals `RBesT::ess` |
+| NO_BORROW, FULL_POOL, PP_FIXED (engine `analytic`, the reference; default hdbayes, docs/design/POWER_PRIOR_HDBAYES.md) | closed form, normal likelihood with known (plug-in) variance | posterior, prior and prior ESS equal the closed form to 1e-12; a0 = 0 / 1 equal the anchors |
+| RMAP | RBesT `gMAP(cbind(mean, se) ~ 1 | study, weights = n, family = gaussian)` → `automixfit` → `robustify` → `postmix` | RBesT normal-endpoint article (Crohn's disease, sigma = 88, its tau and intercept priors, robust weight 0.2 at mean -50): with the same seed, the prior mixture and the treatment posterior through the engine equal the direct RBesT calls to 1e-10, the control posterior mean and SD to 1e-8 and its interval to 1e-6 (the posterior mixture is not compared component by component); decision probabilities equal `RBesT::pmixdiff` to 1e-8; ESS equals `RBesT::ess` |
 | SAM | SAMprior `SAM_weight.normMix` (summary-data LRT) + `SAM_prior.normMix` + RBesT `postmix` | weight equals `SAM_weight` and 1 / (1 + R) with the closed-form normal LRT to 1e-10, and `SAM_weight` on the raw current-control records to 1e-8; prior equals `SAM_prior`, posterior equals `postmix` |
 | PSCL | psrwe `psrwe_compl(outcome_type = "continuous")` | estimates, SEs, Wald limits, per-stratum A_s and lambda_s equal the independent `pscl_reference(outcome_type = "continuous")` to 1e-12; total_borrow = 0 is the post-stratified current-only analysis |
 
@@ -50,12 +50,43 @@ Survival comes after continuous; its estimand (which log HR, or RMST) is still o
   control adds n_c / sd_c^2. Prior ESS = sigma_ref^2 x prior precision (`normal_precision_sigma_ref`). The BayesPPD
   cross-check engine stays binary.
 - **RMAP**: `beta_prior` and `tau_prior` are in data units. Defaults when not given: tau ~ HalfNormal(sigma_h / 2), the
-  article's conservative choice; intercept prior N(0, (100 sigma_h)^2), effectively flat (RBesT's own default is
+  article's conservative choice. The intercept prior N(m0, s0^2) has no default centre: the analyst chooses m0, either
+  `historical_mean` (the pooled mean of all historical patients, sum n_h mean_h / sum n_h) or a number, and the run
+  refuses without it. s0 defaults to `unit_information` = sigma_h, the article's unit-information N(0, sigma^2) scale;
+  `wide` = 100 sigma_h, effectively flat, was the default before RMAP 1.6 (RBesT's own default is
   N(0, (100 tau_guess)^2) with tau_guess = max(sigma_h / 10, sd of the study means), which is only 100 units wide for a
-  single study; the article uses the unit-information N(0, sigma^2)). The robust component is RBesT's unit-information
+  single study). The robust component is RBesT's unit-information
   normal N(robust_mean, sigma_h^2 / robust_n); robust_mean defaults to the MAP prior mean (RBesT's default; the article
   recommends choosing it explicitly). Unlike binary, any robust_mean is allowed: the ELIR ESS of a normal component is
   always defined. ESS (elir, moment, morita) is `RBesT::ess(sigma = sigma_h)`.
+- **RMAP with one historical study** (RMAP 1.7, both endpoints): no MAP prior. With one study the between-study SD rests
+  on its prior alone and the MAP prior is very wide (binary, tau ~ HalfNormal(1), 100 patients at 30%: MAP ESS 8.9,
+  against 102 for the study itself). The study is the informative component itself: Beta(1 + x_h, 1 + n_h - x_h) on a
+  binary endpoint, N(mean_h, sd_h^2 / n_h) with sigma = sd_h on a continuous one, robustified as above. tau_prior,
+  n_components and beta_prior are not used; the continuous register still asks for beta_prior's centre, and the result
+  says it was not used. Results and warnings say the prior is not a MAP prior. SAM with `informative_prior: map` keeps
+  fitting gMAP to one study.
+- **RMAP with participant-level covariates** (RMAP 1.8, both endpoints; engines/R/38_engine_rmap_hdbayes.R): when the
+  records list covariates and adjust is not false, hdbayes 0.2.0 replaces RBesT. One GLM per study (logit or normal) with
+  intercept, slopes (covariates centred and per sd over all records) and treatment; the treatment coefficient is not
+  borrowed. Several historical studies: `hdbayes::glm.rmap` as it is (every coefficient exchangeable across studies,
+  between-study SD ~ HalfNormal(tau_prior scale); MAP and vague parts mixed by marginal likelihood). One historical study
+  (no MAP): the current trial pooled with the study (one intercept, power prior a0 = 1), mixed with a model that gives
+  the current trial its own intercept but shares the slopes, both fitted with `hdbayes::glm.post` and weighted with
+  `glm.logml.post` as glm.rmap weights. The vague part shares the slopes because a vague part with vague slopes (as in
+  glm.rmap) must learn every slope again: the marginal likelihood penalizes each one and the vague part almost never
+  wins. In a simulation with one study of 300 at 0.29, 150 current patients, 4 covariates, a current control rate of 0.46
+  kept the informative weight at 1.00 (control estimate 0.36); with shared slopes it fell to 0.23 (0.48), close to the
+  covariate-free RBesT result (0.44). With one study the slopes therefore always come from the history; only the control
+  level is robustified. Checks: the engine equals a direct `glm.rmap` call with the same data, priors and seed
+  (test-rmap-hdbayes.R); without covariates (a noise covariate with slope prior sd 0.001), three studies of 100/120/90,
+  hdbayes and RBesT agree: 15/50 current controls, weight 0.953 vs 0.945, control mean 0.3042 vs 0.3037; 30/50, weight
+  0.446 vs 0.428, 0.5772 vs 0.5798 (their vague parts differ: N(0, 2^2) on the logit against Beta(1, 1)). Priors:
+  binary intercept N(0, beta_prior_sd^2), slopes N(0, covariate_prior_scale^2) per covariate sd (default 10), treatment
+  trt_prior (default N(0, 10^2)), the same in the MAP hyperprior and the vague part; continuous intercept from beta_prior
+  (centre required), vague intercept the unit-information N(robust_mean, sigma_h^2 / robust_n), slopes
+  N(0, (covariate_prior_scale sigma_h)^2) (default 100), outcome variance HalfNormal((10 sigma_h)^2) (hdbayes puts the half-normal on the variance); the treatment coefficient stays out of the between-study model. hdbayes, bridgesampling,
+  instantiate and their dependencies are now in engines/renv.lock. Not done: prior ESS on this route (no mixture).
 - **SAM**: informative prior = the pooled normal (precision-weighted historical means) or the MAP mixture; weight
   w = 1 / (1 + R) from SAMprior's summary-data likelihood-ratio test at margin delta with the current-control mean, n
   and sd (method LRT); with `prior_odds` other than 1 (Steve, 2026-10-28) SAMprior's posterior-probability-ratio weight
@@ -171,7 +202,8 @@ prior also carries the historical variance and a0 reacts to how well the sample 
 like every continuous method here, reacts to the means only. The exact check of the engine is therefore numerical
 integration of its definition; the package comparison confirms the direction of the difference. Steve decided on
 2026-10-27 not to add shared- or unknown-variance versions (of NPP or the discount prior): every continuous method keeps
-the known-sd convention. He also kept the commensurate default tau prior below.
+the known-sd convention except COMMENSURATE from version 2.0, whose default engine (psborrow2) estimates one outcome sd
+for all patients (its quadrature and Stan references keep the known sds). He also kept the commensurate default tau prior below.
 
 **COMMENSURATE: engine and defaults.** The binary engine needs MCMC because the logistic likelihood is not conjugate. With
 the arm sds known the continuous model is normal given tau, so the default engine integrates tau numerically and is exact

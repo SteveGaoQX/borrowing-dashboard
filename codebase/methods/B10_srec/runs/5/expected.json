@@ -1,0 +1,15 @@
+{
+ "n_checks": 14,
+ "pass_rule": [
+  "check_formulas.R, 40 data sets (20 seeds x no / 30 % biased ECs): our AIPW from the paper's formula equals srEC's AIPW, max |difference| <= 1e-10",
+  "the same 40 data sets: our ACW (Eq. 2) with srEC's estimate of r equals srEC's ACW, max |difference| <= 1e-8",
+  "selection_sim.R, 500 replicates per scenario (none, bias +2, bias +0.5): the selective estimator (ACW.final) and AIPW each have |bias| <= 2 MC SE and 95 % Wald coverage within 2 MC SE of 0.95 ([0.9305, 0.9695]); 2 estimators x 2 criteria x 3 scenarios = 12 checks"
+ ],
+ "reported": [
+  "ACW with the paper's r (Remark 1) against srEC's ACW, in SE units",
+  "full-borrowing ACW bias and coverage under each r",
+  "share of biased and unbiased ECs kept by the selection",
+  "why ACW.final under-covers: coverage by number of ECs kept, r and the trial-control weight after selection (r_post.R), the AIPW-ACW covariance fixed (final_se_check.R), the paper's pr(b = 0) and b-hat put back (paper_variants.R)"
+ ],
+ "truth": "ATE = 1 (linear outcome model, check_formulas.R / selection_sim.R)"
+}

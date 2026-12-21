@@ -1,0 +1,1 @@
+Replicate r of configuration c: set.seed(20261203 + 100000 c + r), r = 1, ..., 3000. truth.R: set.seed(20261203) and 20261204.

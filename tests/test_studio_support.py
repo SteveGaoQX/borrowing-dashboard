@@ -1,4 +1,5 @@
 """Studio dashboard rules (src/dynborrow/app/studio_support.py) and the analyst's decision cut-off in compare-all plans."""
+import copy
 import json
 import math
 from pathlib import Path
@@ -48,18 +49,61 @@ def test_covariate_question_and_mode_filter():
     assert S.keep_for_mode("NO_BORROW", "adjust", R) is True
 
 
+def test_unadjusted_answer_reaches_a_method_with_optional_covariates():
+    # COMMENSURATE fits participant-level covariates when the data have them (participant_level: optional, adjust
+    # default true). The analyst's "Outcome-based" answer must reach the engine as adjust = false; it used to run the
+    # adjusted model under that answer.
+    ds, d = _ds("synthetic_pscl_balanced_v1")
+    assert S.keep_for_mode("COMMENSURATE", "ignore", R) and S.keep_for_mode("COMMENSURATE", "adjust", R)
+    sel = ["SAM", "COMMENSURATE"]
+    ign = S.run_options(sel, sel, {"COMMENSURATE": {"tau_prior": None}}, 0.975, mode="ignore", register=R)
+    assert ign["overrides"] == {"COMMENSURATE": {"adjust": False}}
+    assert S.run_options(sel, sel, {}, 0.975, mode="adjust", register=R)["overrides"] == {"COMMENSURATE": {"adjust": True}}
+    assert S.run_options(sel, sel, {}, 0.975, mode="both", register=R)["overrides"] == {"COMMENSURATE": {"adjust": True}}
+    assert S.run_options(sel, sel, {}, 0.975)["overrides"] == {}                 # no answer passed: the method's default
+    plan = comparison_plan(ds, R, d, overrides=ign["overrides"])
+    com = next(c for c in plan["configurations"] if c["method_id"] == "COMMENSURATE")
+    assert com["params"]["adjust"] is False
+    for mode in ("adjust", "both"):                                            # adjusted or the default answer: covariates fitted
+        o = S.run_options(sel, sel, {}, 0.975, mode=mode, register=R)["overrides"]
+        c = next(c for c in comparison_plan(ds, R, d, overrides=o)["configurations"] if c["method_id"] == "COMMENSURATE")
+        assert c["params"]["adjust"] is True
+    # Studio passes the answer: the run call in studio.py hands mode() to run_options
+    import inspect
+    from dynborrow.app import studio
+    assert "S.run_options(available(), chosen, S.merged_values(values(), extra()), cutoff(), mode(), REGISTER, ds()," in inspect.getsource(studio)
+    from dynborrow.screening import uses_covariates
+    assert uses_covariates(R, "COMMENSURATE", com["params"], ds) is False
+    assert uses_covariates(R, "COMMENSURATE", {}, ds) is True
+    agg, _ = _ds("synthetic_conflict_v1")                                      # summary data only: nothing to adjust for
+    assert uses_covariates(R, "COMMENSURATE", {}, agg) is False and uses_covariates(R, "PSCL") is True
+
+
 def test_typical_runtime_uses_the_endpoints_engine(monkeypatch):
     monkeypatch.setenv("DYNBORROW_DEFAULT_SITE", "local")
     monkeypatch.delenv("DYNBORROW_LOCAL_STAN", raising=False)
     monkeypatch.delenv("DYNBORROW_LOCAL_JAGS", raising=False)
     # a machine that does not compile Stan or run JAGS: those fits go to the cluster
-    assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is True          # rstan
-    assert S.typical_runtime("COMMENSURATE", R, "continuous")["remote"] is False     # quadrature, local
+    assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is True          # psborrow2 (CmdStan)
+    assert S.typical_runtime("COMMENSURATE", R, "continuous")["remote"] is True      # psborrow2 on this endpoint too (COMMENSURATE 2.0)
     assert S.typical_runtime("SURV_EXNEX", R, "survival")["label"].endswith("cluster")
+    # the default engine comes from the register schema of the endpoint, also for a method with a required parameter
+    # (PP_FIXED's a0): hdbayes (CmdStan) on binary and continuous for both (binary NPP since NPP 3.0)
+    for mid in ("PP_FIXED", "NPP"):
+        for e in ("binary", "continuous", "survival"):
+            assert S._default_engine(mid, R, e) == R.get(mid).params_schema_for(e)["properties"]["engine"]["default"]
+    assert [S._default_engine("PP_FIXED", R, e) for e in ("binary", "continuous")] == ["hdbayes", "hdbayes"]
+    assert [S._default_engine("NPP", R, e) for e in ("binary", "continuous")] == ["hdbayes", "hdbayes"]
+    assert S.typical_runtime("PP_FIXED", R, "binary")["remote"] is True and S.typical_runtime("NPP", R, "continuous")["remote"] is True
+    assert S.typical_runtime("NPP", R, "binary")["remote"] is True and S.typical_runtime("NPP", R, "binary")["seconds"] == 40
     # a machine with local Stan and JAGS: nothing goes to the cluster
     monkeypatch.setenv("DYNBORROW_LOCAL_STAN", "1")
     monkeypatch.setenv("DYNBORROW_LOCAL_JAGS", "1")
     assert S.typical_runtime("COMMENSURATE", R, "binary")["remote"] is False
+    # measured with the compiled program cached; the first fit compiles it
+    assert S.typical_runtime("COMMENSURATE", R, "binary")["seconds"] == 15
+    assert S.typical_runtime("COMMENSURATE", R, "continuous")["seconds"] == 7
+    assert S.typical_runtime("COMMENSURATE", R, "continuous")["label"] == "≈7 s (+3 s first run)"
     assert not S.typical_runtime("SURV_EXNEX", R, "survival")["label"].endswith("cluster")
     assert S.batch_seconds(["NO_BORROW", "FULL_POOL", "SAM"], R, endpoint="binary") == 2
 
@@ -151,6 +195,54 @@ def test_analyst_values_and_hints():
     assert S.check_value("SAM", "delta", 2.0, R, "binary") is not None
 
 
+def test_commensurate_groups_and_labels_follow_the_covariate_answer():
+    # the ready view groups the chosen methods by covariate_chip(m, mode()): "Adjust for covariates first" when it is set,
+    # "Borrow as is" otherwise; COMMENSURATE (covariates optional) follows the analyst's answer, as the run does
+    chosen = ["NO_BORROW", "PSCL", "COMMENSURATE", "SAM"]
+    group = lambda mode: ([m for m in chosen if not S.covariate_chip(m, mode)], [m for m in chosen if S.covariate_chip(m, mode)])
+    plain, adjusted = group("adjust")
+    assert "COMMENSURATE" in adjusted and "COMMENSURATE" not in plain
+    plain, adjusted = group("both")
+    assert "COMMENSURATE" in adjusted
+    plain, adjusted = group("ignore")
+    assert "COMMENSURATE" in plain and "COMMENSURATE" not in adjusted
+    assert group(None)[0] == ["NO_BORROW", "COMMENSURATE", "SAM"]           # no answer (no covariates): as before
+    assert "PSCL" in group("ignore")[1] and "SAM" in group("adjust")[0]     # the other methods do not move
+    assert S.adjustment_label("COMMENSURATE", mode="adjust") == "regression-adjusted"
+    assert S.adjustment_label("COMMENSURATE", mode="ignore") == "unadjusted"
+    assert S.adjustment_label("COMMENSURATE", False, "adjust") == "unadjusted"   # a result that fitted none wins
+    # Studio passes the answer at every pre-run label and at the grouping
+    import inspect
+    from dynborrow.app import studio
+    src = inspect.getsource(studio)
+    assert "plain = [m for m in chosen if not S.covariate_chip(m, mode(), ds())]" in src
+    assert "adjusted = [m for m in chosen if S.covariate_chip(m, mode(), ds())]" in src
+    assert 'S.adjustment_label(mid, row.get("uses_covariates") if row and row.get("status") == "ok" else None, mode(), ds())' in src   # method page: the fit wins
+    assert "S.adjustment_label(mid)" not in src and "S.adjustment_label(m)" not in src and "S.covariate_chip(mid)" not in src
+
+
+def test_commensurate_with_covariates_is_read_as_adjusted():
+    # COMMENSURATE (participant_level: optional) is adjusted only in a result that fitted covariates
+    assert S.adjustment_label("COMMENSURATE") == "unadjusted"
+    assert S.adjustment_label("COMMENSURATE", False) == "unadjusted"
+    assert S.adjustment_label("COMMENSURATE", True) == "regression-adjusted"
+    # the anchors (engine hdbayes, NO_BORROW / FULL_POOL 2.0) follow their result row like the power priors
+    assert S.adjustment_label("NO_BORROW", True) == "regression-adjusted" and S.adjustment_label("NO_BORROW", False) == "unadjusted"
+    assert S.adjustment_label("PSCL") == "PS-stratified"
+    plan = {"decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0,
+                                "probability": 0.975}]}
+    eff = lambda p, lo, hi: {"point": p, "lower": lo, "upper": hi, "interval_type": "equal_tailed_credible"}
+    row = lambda cid, mid, p, cov: {"config_id": cid, "method_id": mid, "status": "ok", "effect": eff(p, p - 0.15, p + 0.15),
+                                    "control_quantity": "p_control", "decision_probability": 0.9, "prior_predictive_p": 0.5,
+                                    "uses_covariates": cov}
+    results = [{"config_id": c, "status": "ok", "borrowing": {}, "warnings": []} for c in ("no_borrow", "comm")]
+    for cov, words in ((True, "1 unadjusted analyses: +0.150 (No borrowing). 1 covariate-adjusted: +0.120"),
+                       (False, "Treatment effect across 2 analyses")):
+        rows = [row("no_borrow", "NO_BORROW", 0.15, False), row("comm", "COMMENSURATE", 0.12, cov)]
+        sm = S.summary_lines(rows, S.verdicts(rows, results, plan), plan, results, R)
+        assert words in sm["effect"], sm["effect"]
+
+
 def test_cautions_and_summary_lines_lead_with_effects():
     plan = {"decision_rules": [{"name": "superiority", "quantity": "risk_difference", "direction": "greater", "threshold": 0.0,
                                 "probability": 0.975}]}
@@ -200,19 +292,18 @@ def test_frequentist_level_is_independent_of_the_bayesian_cutoff():
     assert S.frequentist_level(None, None) is None
 
 
-def test_unset_value_keeps_its_field_and_is_left_to_the_methods_default():
-    ds, d = _ds("synthetic_pscl_continuous_imbalanced_v1")    # continuous PS-SAM: the plan leaves delta to the engine
+def test_analyst_values_start_from_the_example_and_the_analysts_value_wins():
+    ds, d = _ds("synthetic_pscl_continuous_imbalanced_v1")    # continuous PS-SAM 1.2: delta required, the plan's margin
     plan = comparison_plan(ds, R, d)
     vals, src = S.initial_values(plan, ds)
-    assert vals["PS_SAM"] == {"delta": None} and src["PS_SAM"] == "unset"
+    assert vals["PS_SAM"] == {"delta": pytest.approx(3.295)} and src["PS_SAM"] == "example"
     assert src["SAM"] == "example" and vals["SAM"]["delta"] == pytest.approx(3.295)
-    note = S.value_source_note("unset", "PS_SAM", "continuous")
-    assert note.startswith("not set") and "0.2 x the current-control sd" in note
+    assert S.value_source_note("unset", "PS_SAM", "continuous").startswith("not set")
     assert S.value_source_note("yours", "PS_SAM", "continuous") == "your value"
     assert S.value_source_note("example", "SAM", "continuous").startswith("prefilled example")
-    # unset is no override (the method's default applies); a value the analyst enters is one, and the plan takes it
+    # example values run as they are; a value the analyst enters replaces one, and the plan takes it
     opts = S.run_options(["SAM", "PS_SAM"], ["SAM", "PS_SAM"], vals, 0.975)
-    assert "PS_SAM" not in opts["overrides"] and opts["overrides"]["SAM"] == vals["SAM"]
+    assert opts["overrides"]["SAM"] == vals["SAM"]
     mine = S.run_options(["SAM", "PS_SAM"], ["PS_SAM"], {**vals, "PS_SAM": {"delta": 2.5}}, 0.975)
     assert mine["overrides"] == {"PS_SAM": {"delta": 2.5}} and mine["exclude"] == ["SAM"]
     ran = comparison_plan(ds, R, d, overrides=mine["overrides"], exclude=mine["exclude"], decision_probability=0.975)
@@ -220,8 +311,10 @@ def test_unset_value_keeps_its_field_and_is_left_to_the_methods_default():
     # the assistant may propose it too: every analyst value is offered, set or not
     act = {"type": "set_value", "method_id": "PS_SAM", "param": "delta", "value": 2.5, "label": ""}
     assert S.check_actions([act], ["PS_SAM"], {m: {"param": next(iter(v))} for m, v in vals.items()})[0]["value"] == 2.5
-    binary, d2 = _ds("synthetic_pscl_balanced_v1")             # binary: every analyst value has an example
-    assert set(S.initial_values(comparison_plan(binary, R, d2), binary)[1].values()) == {"example"}
+    binary, d2 = _ds("synthetic_pscl_balanced_v1")             # binary: every analyst value has an example, except elastic q0
+    vals2, src2 = S.initial_values(comparison_plan(binary, R, d2), binary)
+    assert src2.pop("ELASTIC_PRIOR") == "required" and vals2["ELASTIC_PRIOR"] == {"q0": None}
+    assert set(src2.values()) == {"example"}
 
 
 def test_render_markdown_escapes_html_and_drops_unsafe_links():
@@ -324,7 +417,7 @@ def test_plan_guide_numbers_and_words():
     assert S.plan_guide("TEST_THEN_POOL", ds) == {
         "does": "All or nothing: pools all external controls unless a test finds a difference.", "set": "test at 5%",
         "note": "Pools all of them if 15–29 of the 50 concurrent controls have the outcome."}
-    assert S.plan_guide("NPP", ds)["note"] == "Never borrows all: on average about 162 of 300 even when the rates match."
+    assert S.plan_guide("NPP", ds)["note"] == "Never borrows all, even when the rates match; each external study gets its own discount."
     assert S.plan_guide("PSCL", ds, 40)["set"] == "up to 40 patients"
     assert S.plan_guide("SAM", ds, 0.15)["set"] == "δ = 0.15" and S.plan_guide("PS_SAM", ds, None)["set"] == "δ: method default"
     for mid in ("NPP", "SAM", "PS_SAM", "TEST_THEN_POOL", "PSCL", "RMAP", "SURV_EXNEX", "PP_FIXED", "COMMENSURATE",
@@ -333,7 +426,7 @@ def test_plan_guide_numbers_and_words():
         assert g["does"] and len(g["does"].split()) <= 16                       # one short line each
         assert g["note"] is None or len(g["note"].split()) <= 16
     assert S.value_meaning("SAM", "delta", 0.10, ds) == "10 points: borrows mostly if 20–24 of the 50 concurrent controls have the outcome."
-    assert S.value_meaning("PS_SAM", "delta", 0.10, ds) == "10 points; works like SAM around the re-weighted external rate."
+    assert S.value_meaning("PS_SAM", "delta", 0.10, ds) == "10 points; works like SAM around the informative prior's mean (re-weighted external controls plus Beta(1, 1))."
     assert S.field_label("SAM", "delta", "binary") == "δ, clinically significant difference in the control rate"
     assert [m for m, _ in S.benchmark_lines(ds)] == ["NO_BORROW", "FULL_POOL"]
     assert S.inference_word("PSCL") == "Frequentist" and S.inference_word("SAM") == "Bayesian" and S.inference_word("NO_BORROW") is None
@@ -839,6 +932,29 @@ def test_check_thresholds():
     assert st["overlap"]["status"] == "Attention" and "low overlap in stratum 1" in st["overlap"]["line"]
 
 
+def test_an_unresolved_npp_a0_grid_fails_convergence_and_is_a_caution():
+    """NPP on hdbayes returns its numbers with a warning when log C(a0)'s grid is still too coarse after the last
+    refinement (warned, not refused); healthy MCMC must not make that a Pass or an unqualified "holds"."""
+    w = ("results not reliable: log C(a0): after 4 refinements the a0 grid (40 values) still does not resolve where the "
+         "a0 posteriors sit (estimated interpolation error of log C up to 0.3); the a0 posterior may be inaccurate")
+    res = _mcmc_result("n", rhat=1.001, warnings=[w])
+    res["method_id"] = "NPP"
+    res["borrowing"]["conflict_diagnostics"]["a0_grid_resolved"] = False
+    rows = [{"config_id": "n", "method_id": "NPP", "status": "ok"}]
+    out = SR.run_checks(None, None, rows, [res])
+    cv = next(c for c in out["checks"] if c["key"] == "convergence")
+    assert cv["status"] == "Fail" and "a0 grid" in cv["line"] and out["failed"] == {"n": ["convergence"]}
+    assert S.cautions(res)[0].startswith("results not reliable: log C(a0)") and len(S.cautions(res)) == 1
+    # the same flag without the warning text (an older result): a short line, still a failure
+    res2 = dict(res, warnings=[])
+    assert "a0 grid does not resolve" in S.cautions(res2)[0]
+    assert next(c for c in SR.run_checks(None, None, rows, [res2])["checks"] if c["key"] == "convergence")["status"] == "Fail"
+    res["borrowing"]["conflict_diagnostics"]["a0_grid_resolved"] = True
+    res["warnings"] = []
+    assert next(c for c in SR.run_checks(None, None, rows, [res])["checks"] if c["key"] == "convergence")["status"] == "Pass"
+    assert S.cautions(res) == []
+
+
 def test_validation_words_from_the_review_table():
     w = SR.validation_words
     assert w("validated (check)") == ("Checked", None)
@@ -955,7 +1071,7 @@ def test_convergence_says_what_was_reported():
     na = dict(rmap, borrowing={"weight": {"max_rhat": None}})       # the engine wrote NA
     out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [na])
     assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"
-    plain = dict(rmap, borrowing={}, engine={"package": "RBesT", "function": "gMAP/automixfit/mixcombine/postmix"})
+    plain = dict(rmap, borrowing={}, engine={"package": "RBesT", "function": "gMAP/automixfit/robustify/postmix"})
     out = SR.run_checks(None, None, [{"config_id": "r", "method_id": "RMAP", "status": "ok"}], [plain])
     assert next(c for c in out["checks"] if c["key"] == "convergence")["status"] == "Attention"      # sampled, no R-hat
     dp = {"config_id": "d", "method_id": "DISCOUNT_PRIOR", "status": "ok", "warnings": [], "estimates": {}, "borrowing": {},
@@ -1043,6 +1159,35 @@ def test_checks_name_what_did_not_run_and_pscl_short_of_its_request():
     st = {c["key"]: c for c in out["checks"]}
     assert st["balance"]["status"] == st["overlap"]["status"] == "Not run"
     assert "gave no result (PSCL, PS-SAM)" in st["balance"]["line"]
+    # COMMENSURATE with covariates adjusts by regression: it is named as not covered, never counted as a PS method
+    com_row = {"config_id": "com", "method_id": "COMMENSURATE", "label": "commensurate", "uses_covariates": True, "status": "ok"}
+    com_res = {"config_id": "com", "method_id": "COMMENSURATE", "status": "ok", "estimates": {},
+               "borrowing": {"conflict_diagnostics": {"covariates": [{"covariate": "x1"}]}}}
+    only = SR.run_checks(None, None, [r for r in rows if r["method_id"] not in ("PSCL", "PS_SAM")] + [com_row],
+                         [r for r in results if r["method_id"] not in ("PSCL", "PS_SAM")] + [com_res], R)
+    st = {c["key"]: c for c in only["checks"]}
+    assert st["balance"]["status"] == st["overlap"]["status"] == "Not applicable"
+    for key in ("balance", "overlap"):
+        assert st[key]["line"].startswith("No propensity-score method in this run.")
+        assert "Regression adjustment (Commensurate) is not covered by the balance and overlap checks." in st[key]["line"]
+    both = SR.run_checks(None, None, rows + [com_row], results + [com_res], R)
+    st = {c["key"]: c for c in both["checks"]}
+    assert "Regression adjustment (Commensurate) is not covered" in st["balance"]["line"]
+    assert "Every adjusted method" not in st["balance"]["line"] + st["overlap"]["line"]
+    failed_com = SR.run_checks(None, None, [r for r in rows if r["method_id"] not in ("PSCL", "PS_SAM")] + [dict(com_row, status="failed")],
+                               [r for r in results if r["method_id"] not in ("PSCL", "PS_SAM")] + [dict(com_res, status="failed")], R)
+    assert {c["key"]: c["status"] for c in failed_com["checks"]}["balance"] == "Not applicable"   # not a missing PS method
+    # a PS result without its diagnostics stays a PS method: never named as regression adjustment
+    bare = [dict(r, borrowing={k: v for k, v in (r.get("borrowing") or {}).items() if k != "ps_diagnostics"})
+            if r["method_id"] == "PSCL" else r for r in results]
+    out = SR.run_checks(None, None, rows, bare, R)
+    lines = " ".join(c["line"] for c in out["checks"])
+    assert "Regression adjustment (PSCL)" not in lines and "Regression adjustment" not in lines
+    # a failed ADJ_REG is a regression method, not a missing propensity-score method
+    adj_row = {"config_id": "adj", "method_id": "ADJ_REG", "label": "adj", "uses_covariates": True, "status": "failed"}
+    out = SR.run_checks(None, None, [r for r in rows if r["method_id"] not in ("PSCL", "PS_SAM")] + [adj_row],
+                        [r for r in results if r["method_id"] not in ("PSCL", "PS_SAM")] + [{"config_id": "adj", "method_id": "ADJ_REG", "status": "failed"}], R)
+    assert {c["key"]: c["status"] for c in out["checks"]}["balance"] == "Not applicable"
     # a configuration whose result is missing did not run; it did not fail
     nr_rows = [dict(r, status="not run") if r["config_id"] == "npp" else r for r in rows]
     nr_v = [dict(x, status="not run", meets=None, value=None) if x["config_id"] == "npp" else x for x in v]
@@ -1124,7 +1269,7 @@ def test_setting_lines_in_words_with_real_defaults():
     assert "informative prior: pooled external controls, Beta(1 + Σx, 1 + Σ(n − x)) = Beta(124, 178)" in lines["SAM"]
     assert "prior odds of no conflict = 1 (default)" in lines["SAM"]
     assert lines["TEST_THEN_POOL"] == ["test at α = 0.05 (default)", "chi-square test (default)"]
-    assert "borrowing split across strata by PS overlap (default)" in lines["PSCL"]
+    assert "5 PS strata (default)" in lines["PSCL"]          # the allocation rule is no longer a setting (PSCL 1.2)
     assert all(lines.get(m, []) == [] for m in ("NO_BORROW", "FULL_POOL"))
     flat = " ".join(x for v in lines.values() for x in v)
     assert "not set" not in flat and "engine default" not in flat and "pooled_beta" not in flat and "chisq" not in flat
@@ -1333,11 +1478,12 @@ def test_start_page_lists_the_demos_not_the_six_old_examples():
     ids = [c["id"] for c in studio.EXAMPLES]
     assert ids[:4] == ["demo1_borrowing_helps", "demo2_external_worse", "demo3_external_better", "demo4_covariates_explain"]
     assert not studio.HIDDEN_EXAMPLES & set(ids) and all(h in studio.DATASETS for h in studio.HIDDEN_EXAMPLES)
-    assert len(ids) == 9
-    assert list(studio._example_names().values()) == ["Demo 5: poor overlap", "Demo 6: continuous outcome", "Demo 7: survival outcome"]
+    assert len(ids) == 10
+    assert list(studio._example_names().values()) == ["Demo 5: poor overlap", "Demo 6: continuous outcome", "Demo 7: survival with covariates",
+                                                      "Demo 8: survival outcome"]
     assert ids == ["demo1_borrowing_helps", "demo2_external_worse", "demo3_external_better", "demo4_covariates_explain",
                    "synthetic_pscl_poor_overlap_v1", "rbest_as_placebo", "synthetic_pscl_continuous_imbalanced_v1",
-                   "rbest_crohn", "synthetic_survival_v1"]          # Steve 2026-11-30: demos numbered on, before real data
+                   "rbest_crohn", "synthetic_pskm_v1", "synthetic_survival_v1"]          # Steve 2026-11-30: demos numbered on, before real data
     assert studio.data_name("demo3_external_better", "Demo 3: external controls better") == "Demo 3: external controls better"
 
 
@@ -1348,8 +1494,8 @@ def test_start_page_upload_left_examples_right():
     html = str(studio.start_screen())
     assert html.index("upload-hero") < html.index("ex-list")
     assert "Your own data" in html and "Examples" in html and "Choose a CSV file" in html
-    assert html.count('class="ex-row"') == len(studio.EXAMPLES) == 9
-    assert html.count("concurrent controls</span>") == 9 and "patient-level" in html and "Covariate imbalance" in html
+    assert html.count('class="ex-row"') == len(studio.EXAMPLES) == 10
+    assert html.count("concurrent controls</span>") == 10 and "patient-level" in html and "Covariate imbalance" in html
     assert "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" in studio.STUDIO_CSS
     assert "event.target.closest(&apos;#open_upload&apos;)" in html          # a click inside the button: no 2nd dialog (Codex)
 
@@ -1369,7 +1515,8 @@ def _all_settings():
 def test_every_setting_has_fields_and_its_defaults_pass(mid, ep, param):
     spec = S.setting_fields(mid, param, R, ep, None)
     if not spec["editable"]:
-        assert param in S.FIXED_SETTINGS or "const" in R.get(mid).params_schema_for(ep)["properties"][param]
+        prop = R.get(mid).params_schema_for(ep)["properties"][param]
+        assert param in S.FIXED_SETTINGS or "const" in prop or prop.get("type") == "array"     # lists keep the method's default
         return
     assert spec["fields"]
     for f in spec["fields"]:
@@ -1426,7 +1573,7 @@ def test_pairs_and_per_study_values():
     assert spec["fields"][0]["list_value"] == [0.2, 0.5, 0.8] and spec["fields"][0]["value"] is None
     spec = S.setting_fields("SURV_EXNEX", "hyperpriors", R, "survival", None)
     new = S.with_field(None, ["heterogeneity_sd"], 1.0, spec["base"])
-    assert new["heterogeneity_sd"] == 1.0 and new["initial_sd"] == 10 and new["discount"] == [0, 1]
+    assert new["heterogeneity_sd"] == 1.0 and new["initial_sd"] == 1 and new["discount"] == [0, 1]      # SURV_EXNEX 2.x: eta ~ N(., 1)
     assert S.check_settings("SURV_EXNEX", {"hyperpriors": new}, R, "survival") is None
 
 
@@ -1474,10 +1621,132 @@ def test_second_review_fixes():
     assert S.range_problem(spec, [0.1, 0.9]) is None
     spec = S.setting_fields("SURV_EXNEX", "hyperpriors", R, "survival", None)
     assert S.range_problem(spec, S.with_field(None, ["discount", 0], 1, spec["base"])) is not None
-    assert "162" in (S.plan_guide("NPP", d)["note"] or "") or "of 300" in (S.plan_guide("NPP", d)["note"] or "")
+    assert "each external study gets its own discount" in (S.plan_guide("NPP", d)["note"] or "")   # NPP 3.0: hdbayes, no common-a0 share
     t = S.plan_guide("NPP", d, None, {"a0_prior": {"dist": "beta", "a": 100, "b": 1}})["note"]
-    assert "of 300" not in t and "your prior" in t
+    assert "of 300" not in t                       # no share number under any prior on a0 (the default engine has none)
     on = {"delta": 0.1, "informative_prior": "map", "tau_prior": {"dist": "HalfNormal", "scale": 1}}
     assert S.setting_in_force("SAM", "tau_prior", on, R, "continuous")
     assert not S.setting_in_force("SAM", "tau_prior", dict(on, informative_prior="pooled_normal"), R, "continuous")
     assert S.setting_in_force("SAM", "prior_odds", on, R, "continuous")
+
+
+def test_continuous_robust_map_waits_for_the_analysts_centre():
+    # RMAP 1.6: the centre of the intercept prior has no default; compare-all leaves RMAP out and says what to choose,
+    # the page lists it with an empty field, and the analyst's choice becomes beta_prior {mean: ...}
+    reg = MethodRegister()
+    ds = json.loads((EXAMPLES_DIR / "datasets" / "rbest_crohn.json").read_text())
+    plan = comparison_plan(ds, reg)
+    assert "RMAP" not in {c["method_id"] for c in plan["configurations"]}
+    assert any(q.startswith("RMAP is available but not included") and "historical_mean" in q for q in plan["review_questions"])
+    assert S.required_methods(ds, reg) == ["RMAP", "EB_RMAP"]   # EB-rMAP needs the same centre
+    vals, src = S.initial_values(plan, ds)
+    assert vals["RMAP"] == {"beta_prior": None} and src["RMAP"] == "required"
+    assert "no default" in S.value_source_note("required", "RMAP", "continuous")
+    assert S.field_label("RMAP", "beta_prior", "continuous").startswith("Centre of the prior")
+    assert S.check_value("RMAP", "beta_prior", None, reg, "continuous") == "Enter a value."
+    assert S.check_value("RMAP", "beta_prior", S.HISTORICAL_MEAN, reg, "continuous") is None
+    assert S.check_value("RMAP", "beta_prior", -50, reg, "continuous") is None
+    pooled = sum(h["n"] * h["mean"] for h in ds["historical"]) / sum(h["n"] for h in ds["historical"])
+    assert S.pooled_historical_mean(ds) == pytest.approx(pooled)
+    assert f"{pooled:.4g}" in S.value_meaning("RMAP", "beta_prior", S.HISTORICAL_MEAN, ds)
+    opts = S.run_options(["RMAP"], ["RMAP"], {"RMAP": {"beta_prior": S.HISTORICAL_MEAN}}, 0.975)
+    assert opts["overrides"] == {"RMAP": {"beta_prior": {"mean": "historical_mean"}}}
+    assert S.run_options(["RMAP"], ["RMAP"], {"RMAP": {"beta_prior": None}}, 0.975)["overrides"] == {}
+    ran = comparison_plan(ds, reg, overrides=opts["overrides"])
+    assert [c["params"]["beta_prior"] for c in ran["configurations"] if c["method_id"] == "RMAP"] == [{"mean": "historical_mean"}]
+    # a centre given with an invalid sd: the reason names the real problem, not the missing centre
+    bad = comparison_plan(ds, reg, overrides={"RMAP": {"beta_prior": {"mean": 0, "sd": -5}}})
+    q = next(q for q in bad["review_questions"] if q.startswith("RMAP is available but not included"))
+    assert "historical_mean (the pooled mean" not in q and "sd" in q
+    # excluded on request: no question about its centre
+    assert not any("beta_prior" in q for q in comparison_plan(ds, reg, exclude=["RMAP", "EB_RMAP"])["review_questions"])
+    odd = comparison_plan(ds, reg, overrides={"RMAP": {"beta_prior": "historical_mean"}})   # not an object: skipped, no crash
+    assert any(q.startswith("RMAP is available but not included: needs an analyst choice: RMAP params") for q in odd["review_questions"])
+    # the binary endpoint has a default intercept prior: nothing to wait for
+    binary = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_conflict_v1.json").read_text())
+    assert S.required_methods(binary, reg) == [] and "RMAP" not in S.initial_values(comparison_plan(binary, reg), binary)[0]
+    # the assistant may propose historical_mean only for the value without a default, and numbers as before
+    acts = [{"type": "set_value", "method_id": "RMAP", "param": "beta_prior", "value": "historical_mean"},
+            {"type": "set_value", "method_id": "SAM", "param": "delta", "value": "historical_mean"},
+            {"type": "set_value", "method_id": "RMAP", "param": "beta_prior", "value": -40}]
+    kept = S.check_actions(acts, ["RMAP", "SAM"], {"RMAP": {"param": "beta_prior", "required": True}, "SAM": {"param": "delta", "required": False}})
+    assert [(a["method_id"], a["value"]) for a in kept] == [("RMAP", "historical_mean"), ("RMAP", -40)]
+
+
+def test_power_priors_take_the_covariate_answer_where_they_can_fit_covariates():
+    """PP_FIXED and NPP fit covariates only with their hdbayes engine and only from records it can use
+    (screening.covariates_possible, one rule for every endpoint): on survival every external study participant-level; on
+    binary and continuous a study column when several historical studies can get different discounts (NPP, or PP_FIXED
+    with different a0 values). There they follow the covariate answer like COMMENSURATE; otherwise (an external study
+    given as interval summaries, records without a study column, a reference engine) they are unadjusted."""
+    from dynborrow.screening import _row_uses_covariates, covariates_possible, uses_covariates
+    binary, _ = _ds("synthetic_pscl_imbalanced_v1")              # participant-level records with covariates and a study column
+    cont, _ = _ds("synthetic_pscl_continuous_imbalanced_v1")
+    pskm, _ = _ds("synthetic_pskm_v1")                            # survival, every external study participant-level
+    mixed = copy.deepcopy(pskm)                                   # the same with an external study given as interval summaries
+    mixed["historical"] = [*mixed["historical"], dict(mixed["historical"][0], study_id="S2", format="interval_summary")]
+    sel = ["NO_BORROW", "PP_FIXED", "NPP"]
+    assert [R.get("PP_FIXED").participant_level(e) for e in ("binary", "continuous", "survival")] == ["optional"] * 3
+    assert [R.get("NPP").participant_level(e) for e in ("binary", "continuous", "survival")] == ["optional"] * 3
+    fits = [(m, ds) for ds in (binary, cont, pskm) for m in ("PP_FIXED", "NPP", "NO_BORROW", "FULL_POOL")]
+    for mid, ds in fits:
+        assert covariates_possible(mid, ds) and S.covariates_optional(R, mid, ds)
+        assert S.keep_for_mode(mid, "adjust", R, ds) and S.keep_for_mode(mid, "ignore", R, ds)
+        assert S.adjustment_label(mid, mode="adjust", dataset=ds) == "regression-adjusted" and S.covariate_chip(mid, "both", ds)
+        # the engine decides: the reference engines fit no covariates, before a run and in a stored result
+        ref = {"engine": "quadrature" if mid == "NPP" else "analytic"}
+        assert uses_covariates(R, mid, None, ds) and not uses_covariates(R, mid, ref, ds)
+        assert not uses_covariates(R, mid, {"adjust": False}, ds)
+        stored = {"engine": {"name": ref["engine"]}, "borrowing": {"conflict_diagnostics": {"covariates": ["x1"]}}}
+        cfg = {"method_id": mid, "params": {}}
+        assert _row_uses_covariates(R, cfg, stored, ds) is False
+        assert _row_uses_covariates(R, cfg, dict(stored, engine={"name": "hdbayes"}), ds) is True
+    for ds in (binary, cont, pskm):
+        # NO_BORROW (glm.post) fits the current trial's records also with no historical study (binary, continuous)
+        if ds is not pskm:
+            assert covariates_possible("NO_BORROW", dict(ds, historical=[])) and not covariates_possible("FULL_POOL", dict(ds, historical=[]))
+        # the anchors (PP_FIXED's engine at a0 = 0 / 1) take the answer too, whether or not they are in the selection
+        assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=ds)["overrides"] == {
+            "NO_BORROW": {"adjust": False}, "FULL_POOL": {"adjust": False}, "PP_FIXED": {"adjust": False}, "NPP": {"adjust": False}}
+    assert S.run_options(sel, sel, {}, 0.975, mode="adjust", register=R)["overrides"] == {}      # no dataset: nothing passed
+    # survival with an external study as interval summaries: the engine fits the summaries without covariates
+    for mid in ("PP_FIXED", "NPP"):
+        assert not covariates_possible(mid, mixed) and not uses_covariates(R, mid, None, mixed)
+        assert not S.keep_for_mode(mid, "adjust", R, mixed) and S.keep_for_mode(mid, "ignore", R, mixed)
+        assert S.adjustment_label(mid, mode="adjust", dataset=mixed) == "unadjusted"
+    assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=mixed)["overrides"] == {}
+    # binary / continuous with two historical studies and records without a study column: one common a0 still fits the
+    # covariates; per-study discounts (NPP, PP_FIXED with different a0 values) cannot, so the engine uses the summary data
+    for ds in (binary, cont):
+        two = copy.deepcopy(ds)
+        two["historical"] = [*two["historical"], dict(two["historical"][0], study_id="EXT2")]
+        nostudy = copy.deepcopy(two)
+        del nostudy["participant_level"]["columns"]["study"]
+        assert covariates_possible("PP_FIXED", nostudy, {"a0": 0.5}) and covariates_possible("PP_FIXED", nostudy, {"a0": [0.5, 0.5]})
+        assert not covariates_possible("PP_FIXED", nostudy, {"a0": [0.5, 0.2]}) and covariates_possible("PP_FIXED", two, {"a0": [0.5, 0.2]})
+        assert not covariates_possible("NPP", nostudy) and covariates_possible("NPP", two)
+    for mid in ("PP_FIXED", "NPP"):
+        assert S.adjustment_label(mid, mode="adjust") == "unadjusted"                         # no dataset: not adjusted
+        assert S.adjustment_label(mid, True) == "regression-adjusted" and S.adjustment_label(mid, False) == "unadjusted"
+
+
+def test_one_study_eb_rmap_is_not_read_as_mcmc(tmp_path):
+    """EB-rMAP with one historical study uses the study directly (no gMAP fit, no chains): the Studio's convergence check
+    must not ask it for an R-hat. With several studies it fits gMAP and is checked."""
+    from dynborrow.engine.runner import run_plan
+    from dynborrow.plans import example_plan
+    reg = MethodRegister()
+    ds = json.loads((EXAMPLES_DIR / "datasets" / "synthetic_concordant_v1.json").read_text())
+    one = dict(ds, historical=ds["historical"][:1])
+    out = {}
+    for name, d in (("one", one), ("several", ds)):
+        plan = example_plan(d, status="confirmed", include_sensitivity=False)
+        base = next(c for c in plan["configurations"] if c["method_id"] == "NO_BORROW")
+        plan["configurations"] = [dict(base, config_id="eb", method_id="EB_RMAP", params={}, role="primary")]
+        plan = reg.pin_plan(plan, "binary")
+        rec = run_plan(plan, d, reg, out_root=tmp_path / name)
+        r = rec.results[0]
+        assert r["status"] == "ok", r.get("error")
+        out[name] = r
+    assert not SR._uses_mcmc(out["one"]), out["one"]["engine"]
+    assert SR._uses_mcmc(out["several"])

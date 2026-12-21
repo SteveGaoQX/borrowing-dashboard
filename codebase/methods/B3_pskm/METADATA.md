@@ -16,7 +16,7 @@ for each external control; the stratum curves are averaged with current-trial we
 - **PS-integrated log-rank statistic** (cumulative weighted O − E with its variance up to τ);
 - **RMST difference up to τ.**
 
-Standard errors: Greenwood-type ("naive") or jackknife (within stratum `jk`, simple `sjk` — the paper's Appendix A.1 —
+Standard errors: "naive" (survfit's: Greenwood without borrowing, infinitesimal jackknife with fractional weights) or jackknife (within stratum `jk`, simple `sjk` — the paper's Appendix A.1 —
 or complex `cjk` refitting the PS), or bootstrap.
 
 ## When to use it
@@ -43,10 +43,11 @@ or complex `cjk` refitting the PS), or bootstrap.
 - **Strata cut on controls only vs the whole trial** (`stra_ctl_only`) change the stratum weights; the RCT paper uses the
   whole trial (adapter M7: paper §2.2 and Table 8), psrwe's default is controls only.
 - **Weights of the summaries differ.** The overall effect averages strata by all current patients; psrwe 3.2's
-  arm-specific overall curves use arm counts, so S_T − S_C from the arm curves need not equal the effect (adapter M7).
-- **Variance.** The naive SE is the Greenwood-type 'conventional' variance (paper Table 5 second column, per M7); the
-  jackknife SEs hold the PS model fixed except `cjk`.
-  RMST-difference SE differs slightly (≈1%) from survfit's per-arm SEs in the no-borrowing case (cause not investigated).
+  arm-specific overall curves use arm counts, so S_T − S_C from the arm curves need not equal the effect (adapter M7;
+  confirmed in runs/2).
+- **Variance.** The paper's 'conventional' column is psrwe's naive SE; with borrowing the KM one is survfit's
+  infinitesimal jackknife, not Appendix A's weighted Greenwood (runs/3). The jackknife SEs hold the PS model fixed except
+  `cjk`. The naive RMST SE integrates to the first event time after τ, so it is about 0.8 % too large (runs/1).
 - Single external source only; multiple external studies must be pooled first.
 
 ## References

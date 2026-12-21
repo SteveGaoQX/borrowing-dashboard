@@ -5,6 +5,7 @@
 # (power_twosided, the one that matches the plot best), one-sided z = (est + 0.3) / SE > 1.645, and two-sided against 0.
 args <- commandArgs(FALSE); here <- dirname(normalizePath(sub("^--file=", "", args[grepl("^--file=", args)])))
 source(file.path(here, "sim_b10.R")); suppressMessages(library(jsonlite))
+if (packageVersion("SelectiveIntegrative") < "2.0") stop("runs/4 used SelectiveIntegrative 2.0 (codebase/packages/SelectiveIntegrative_Gaochenyin)")
 a <- commandArgs(TRUE); REPS <- if (length(a)) as.integer(a[1]) else 500L; B <- if (length(a) >= 2) as.integer(a[2]) else 50L
 files <- list.files(file.path(here, "results_fig2"), pattern = sprintf("_reps%d_B%d\\.rds$", REPS, B), full.names = TRUE)
 if (!length(files)) stop("no Figure 2 results in results_fig2/")

@@ -1,0 +1,25 @@
+{
+ "estimator": "bayesian_lm",
+ "ndpost": 20000,
+ "exch_prob": [
+  [
+   0.5,
+   0.5
+  ],
+  [
+   0.2,
+   0.8
+  ],
+  [
+   0.9,
+   0.1
+  ]
+ ],
+ "prior_as_in_the_package": "beta | s2 ~ N((mean y, 0, ...), s2 n (X'X)^-1); s2 ~ inverse gamma with mean s2_hat (OLS residual variance) and SD sqrt(2) s2_hat^2, i.e. b = s2_hat + 1/(2 s2_hat), a = 2 + 1/(2 s2_hat^2)",
+ "tolerances": {
+  "log marginal likelihood": 1e-06,
+  "MEM probabilities": 1e-07,
+  "posterior means": "|z| <= 4 (MC SE of 20,000 draws)",
+  "posterior variances": "5% relative"
+ }
+}

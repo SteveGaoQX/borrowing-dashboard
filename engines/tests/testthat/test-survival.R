@@ -1,6 +1,8 @@
 # Survival endpoint, first batch (docs/design/SURVIVAL_ENDPOINT.md): dataset checks, the piecewise-exponential helpers,
 # NO_BORROW / FULL_POOL / PP_FIXED with conjugate Gamma hazards against closed forms, the default t*, the log-HR
 # quadrature, the comparison block (ENE, borrowed events) and the guards. SURV_EXNEX: test-survival-exnex.R.
+# PP_FIXED runs here with engine "analytic", its previous survival engine (kept as a reference and used by EB_PP); its
+# default survival engine since PP_FIXED 2.0, hdbayes' proportional-hazards pwe.pp: test-survival-power-prior-hdbayes.R.
 
 test_that("survival datasets are validated: time breaks, one value per interval, events = sum, participant-level records required", {
   expect_true(validate_dataset(surv_dataset())$ok)
@@ -57,7 +59,7 @@ test_that("survival power prior: Gamma prior and posterior per interval in close
   for (a0 in list(0.5, c(0.2, 0.9))) {
     a <- rep(a0, length.out = 2)
     shape0 <- 0.001 + colSums(a * hs$r); rate0 <- 0.001 + colSums(a * hs$E)
-    r <- run_configuration(surv_env("PP_FIXED", list(a0 = a0), rule, estimand = surv_estimand(log_hr = FALSE), n_draws = nd), ds)
+    r <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = a0), rule, estimand = surv_estimand(log_hr = FALSE), n_draws = nd), ds)
     expect_equal(r$status, "ok")
     cpm <- r$borrowing$control_prior_mixture
     expect_equal(vapply(cpm, `[[`, 0, "shape"), shape0, tolerance = 1e-12)
@@ -88,13 +90,13 @@ test_that("survival power prior: Gamma prior and posterior per interval in close
   }
   # anchors: a0 = 0 is NO_BORROW, a0 = 1 is FULL_POOL (same seed, same draws)
   e <- surv_estimand()
-  r0 <- run_configuration(surv_env("PP_FIXED", list(a0 = 0), estimand = e), ds); rn <- run_configuration(surv_env("NO_BORROW", estimand = e), ds)
-  r1 <- run_configuration(surv_env("PP_FIXED", list(a0 = 1), estimand = e), ds); rf <- run_configuration(surv_env("FULL_POOL", estimand = e), ds)
+  r0 <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = 0), estimand = e), ds); rn <- run_configuration(surv_env("NO_BORROW", estimand = e), ds)
+  r1 <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = 1), estimand = e), ds); rf <- run_configuration(surv_env("FULL_POOL", estimand = e), ds)
   expect_equal(r0$estimates, rn$estimates); expect_equal(r1$estimates, rf$estimates)
   expect_equal(vapply(rf$borrowing$control_prior_mixture, `[[`, 0, "shape"), 0.001 + colSums(hs$r), tolerance = 1e-12)
   expect_equal(rn$borrowing$weight$definition, "none")
   # with no historical study only the vague prior is left
-  rh <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5), estimand = e), surv_dataset(hist = list()))
+  rh <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = 0.5), estimand = e), surv_dataset(hist = list()))
   expect_equal(rh$estimates$rmst_control, run_configuration(surv_env("NO_BORROW", estimand = e), surv_dataset(hist = list()))$estimates$rmst_control)
   expect_equal(vapply(rh$borrowing$control_prior_mixture, `[[`, 0, "shape"), rep(0.001, 3))
   expect_equal(rh$borrowing$comparison$prior_ess_elir, 0.003, tolerance = 1e-12)
@@ -127,7 +129,7 @@ test_that("log HR quadrature equals integrate() of its one-dimensional posterior
   expect_equal(q2$sd, sqrt(vcov(g)[K + 1, K + 1]), tolerance = 0.02)
   # through the engine: label, basis and the decision probability on log_hr
   rule <- list(list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0))
-  r <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5), rule), ds)
+  r <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = 0.5), rule), ds)
   expect_equal(r$estimates$log_hr$basis, "quadrature")
   expect_equal(r$estimates$log_hr$mean, m, tolerance = 1e-6)
   expect_equal(r$survival$log_hr$label, "marginal"); expect_true(r$survival$log_hr$computed)
@@ -142,7 +144,7 @@ test_that("log HR quadrature equals integrate() of its one-dimensional posterior
 test_that("survival comparison block: ENE = sum of Gamma shapes, a common a0 is the borrowed fraction, borrowed events, prior-predictive tails", {
   ds <- surv_dataset(); hs <- hist_surv(ds); cc <- arm_surv(ds$current$control)
   for (a0 in c(0, 0.3, 1)) {
-    r <- run_configuration(surv_env("PP_FIXED", list(a0 = a0), estimand = surv_estimand(log_hr = FALSE)), ds)
+    r <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = a0), estimand = surv_estimand(log_hr = FALSE)), ds)
     cm <- r$borrowing$comparison
     expect_equal(cm$prior_ess_elir, 3 * 0.001 + a0 * sum(hs$r), tolerance = 1e-12)
     expect_equal(cm$prior_ene_by_interval, 0.001 + a0 * colSums(hs$r), tolerance = 1e-12)
@@ -170,7 +172,7 @@ test_that("survival comparison block: ENE = sum of Gamma shapes, a common a0 is 
 
 test_that("survival guards: methods without a survival engine, SURV_EXNEX off survival, non-gamma priors and missing rule quantities", {
   ds <- surv_dataset()
-  for (m in c("RMAP", "SAM", "COMMENSURATE", "TEST_THEN_POOL", "DISCOUNT_PRIOR", "PSCL", "PS_SAM")) {
+  for (m in c("RMAP", "COMMENSURATE", "TEST_THEN_POOL", "PSCL", "PS_SAM")) {
     r <- run_configuration(surv_env(m), ds)
     expect_equal(r$status, "failed"); expect_match(r$error, "no engine for a survival endpoint")
   }
@@ -181,7 +183,7 @@ test_that("survival guards: methods without a survival engine, SURV_EXNEX off su
   expect_equal(r$status, "failed"); expect_match(r$error, "gamma prior")
   r <- run_configuration(surv_env("NO_BORROW", rules = list(list(name = "x", quantity = "mean_difference", direction = "greater", threshold = 0))), ds)
   expect_equal(r$status, "failed"); expect_match(r$error, "not available")
-  r <- run_configuration(surv_env("PP_FIXED", list(a0 = c(0.5, 0.5, 0.5))), ds)
+  r <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = c(0.5, 0.5, 0.5))), ds)
   expect_equal(r$status, "failed"); expect_match(r$error, "one value per historical study")
 })
 
@@ -189,7 +191,7 @@ test_that("the synthetic example: estimates near the generator's truth, borrowin
   ds <- example_json("synthetic_survival_v1"); tr <- ds$provenance$truth
   rn <- run_configuration(surv_env("NO_BORROW", n_draws = 20000), ds)
   rf <- run_configuration(surv_env("FULL_POOL", n_draws = 20000), ds)
-  rp <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5), n_draws = 20000), ds)
+  rp <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = 0.5), n_draws = 20000), ds)
   for (r in list(rn, rf, rp)) expect_equal(r$status, "ok")
   w <- function(r) r$estimates$rmst_control$interval$upper - r$estimates$rmst_control$interval$lower
   expect_lt(w(rf), w(rp)); expect_lt(w(rp), w(rn))
@@ -246,7 +248,7 @@ test_that("Monte Carlo SE of MCMC draws uses their effective sample size (autoco
 
 test_that("one interval: the result JSON keeps prior_ene_by_interval an array; asking for log_hr leaves the RMST draws unchanged", {
   ds <- surv_dataset(breaks = c(0, 12), ctl = list(r = 9, E = 400), trt = list(r = 6, E = 420), hist = list(list(r = 30, E = 1200)))
-  r <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5)), ds)
+  r <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = 0.5)), ds)
   expect_equal(r$status, "ok")
   f <- tempfile(fileext = ".json"); write_result_json(r, f)
   back <- jsonlite::fromJSON(f, simplifyVector = FALSE)
@@ -254,8 +256,8 @@ test_that("one interval: the result JSON keeps prior_ene_by_interval an array; a
   expect_true(is.list(back$survival$time_breaks))
   unlink(f)
   ds2 <- surv_dataset()
-  with_hr <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5)), ds2)
-  without <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5), estimand = surv_estimand(log_hr = FALSE)), ds2)
+  with_hr <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = 0.5)), ds2)
+  without <- run_configuration(surv_env("PP_FIXED", list(engine = "analytic", a0 = 0.5), estimand = surv_estimand(log_hr = FALSE)), ds2)
   for (q in c("rmst_control", "rmst_treatment", "rmst_difference", "survival_control", "survival_treatment"))
     expect_equal(with_hr$estimates[[q]], without$estimates[[q]])
 })

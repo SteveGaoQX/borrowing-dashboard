@@ -25,6 +25,17 @@ def _is_number(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+# time points are shown as entered: a Kaplan-Meier curve can jump between 13.1644 and 13.164399999
+TIME_POINTS = {"tau", "t_star"}
+
+
+def time_point_text(v: Any) -> str:
+    if _is_number(v) and not isinstance(v, bool):
+        r = repr(float(v))
+        return r[:-2] if r.endswith(".0") else r
+    return show_value(v)
+
+
 def show_value(v: Any) -> str:
     """A parameter value as an analyst reads it: Beta(1, 1), HalfNormal(0.5), N(0, 10), a list, a compact number."""
     if isinstance(v, bool):
@@ -57,6 +68,19 @@ def _bounds(prop: dict) -> str:
     return ""
 
 
+def _alternatives(prop: dict) -> list[str]:
+    """The alternatives of an anyOf field, e.g. ['a number > 0', 'unit_information', 'wide']."""
+    out = []
+    for a in prop.get("anyOf", []):
+        if "const" in a:
+            out.append(show_value(a["const"]))
+        elif "enum" in a:
+            out += [show_value(x) for x in a["enum"]]
+        elif a.get("type") in ("number", "integer"):
+            out.append("a number" + (f" {_bounds(a)}" if _bounds(a) else ""))
+    return out
+
+
 def allowed_text(prop: dict) -> str:
     """What the register accepts for one parameter, from its JSON schema."""
     if "const" in prop:
@@ -84,7 +108,8 @@ def allowed_text(prop: dict) -> str:
         parts = [k for k in sub if k != "dist"]
         if known and set(parts) == set(args):
             name, parts = known, list(args)
-        limits = [f"{k} {_bounds(sub[k])}" for k in parts if _bounds(sub[k])]
+        limits = [f"{k} {_bounds(sub[k])}" if _bounds(sub[k]) else f"{k}: " + " or ".join(_alternatives(sub[k]))
+                  for k in parts if _bounds(sub[k]) or "anyOf" in sub[k]]
         head = f"{name}({', '.join(parts)})" if name else "{" + ", ".join(parts) + "}"
         return head + (" with " + ", ".join(limits) if limits else "")
     return ""
@@ -105,7 +130,7 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
     parameters: MCMC and numerical-accuracy settings only (tests/test_param_guide.py keeps it to those; anything that
     changes the model or the borrowing, an engine choice included, has guide text).
 
-    Methods come from the plan's configurations (anchors have no parameters and are left out), then from its missing
+    Methods come from the plan's configurations (the anchors are left out: their only settings are the engine, adjust and MCMC), then from its missing
     specifications: a method the agent held back because a required value is missing gets its entry too, so the
     analyst sees the range and the meaning of the value being asked for."""
     register = register or MethodRegister()
@@ -138,7 +163,7 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             if only_when and key not in params and key not in asked and str(effective.get(only_when.group(1))) != only_when.group(2):
                 continue                   # not in force here; a parameter the plan sets or asks for is always listed
             if key in params:
-                value, source = show_value(params[key]), "set in the plan"
+                value, source = (time_point_text(params[key]) if key in TIME_POINTS else show_value(params[key])), "set in the plan"
             elif key in asked or (config is None and key in required):
                 value, source = "—", "needs your value"
             elif "default" in prop:

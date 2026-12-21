@@ -2,10 +2,14 @@
 
 Status (2026-11-16, Sijia): **done, Figures 1 and 2, 500 replicates in all 15 cells.** Figure 1 (point estimates): 7,500
 srEC_Surv fits, Harvard FASRC Cannon job 61192538, about 20 minutes. Figure 2 (95% Wald intervals with a B = 50 bootstrap
-SE): 382,500 fits, job 61219736 (480 tasks), about an hour once it started. Result: the pattern of both figures is
-reproduced in all three settings; the numbers agree within the reading error of the plots for Setting Three and Setting
-One, and for full borrowing (ACW) in Setting One; the gaps are listed below and all trace back to Setting Two's ACW bias
-and to a small-N0 SE issue in Setting One.
+SE): 382,500 fits, job 61219736 (480 tasks), about an hour once it started. Result: partly reproduced. The pattern of both
+figures holds in all three settings and Setting Three matches best; the misses come from Setting Two's ACW bias and the
+AIPW / selective SE in Setting One.
+
+actual.json: `pass` false, 86/135 numbers of Figure 1 within reading error + 2 MC SE (0.1 on the ×10 scale);
+actual_figure2.json: `pass` false, 104/135 of Figure 2 (0.02). Most misses are the two gaps below:
+Setting Two ACW (bias 1.74–2.01 vs about 2.4, coverage 0.18–0.36 vs 0.03–0.10) and the AIPW / selective SE in Setting
+One (too large at small N0, still 0.2–0.3 above the plot at N0 200–300). `verdict.py` lists every miss with its gap.
 
 ## What is reproduced
 
@@ -109,6 +113,7 @@ Rscript codebase/methods/B10_srec/runs/4/summarise_figure1.R 500   # writes figu
 sbatch fig2_cannon.slurm                                            # on Cannon, from the runs/4 folder; results_fig2/
 Rscript codebase/methods/B10_srec/runs/4/consolidate_figure2.R 500 50  # one file per (setting, N0) cell, in chunk order
 Rscript codebase/methods/B10_srec/runs/4/summarise_figure2.R 500 50 # writes figure2_comparison.csv and actual_figure2.json
+python3 verdict.py                                                  # (in runs/4) pass / verdict over every plotted number
 ```
 
 ## Not done here

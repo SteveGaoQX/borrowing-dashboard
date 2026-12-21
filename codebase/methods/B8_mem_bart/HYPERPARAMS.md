@@ -17,10 +17,10 @@ compliance_var, ndpost = 1000, model_prior = c("none", "power", "powerlog"), ...
 | `model_prior` | `"none"` uses `exch_prob`; `"power"` sets exch_prob = (1/2)^(p+1), `"powerlog"` (1/2)^log2(p+1), p = number of model columns (overrides `exch_prob`) | `"none"` | `?pate` refers to Boatman et al. for the rationale (not checked in the paper this round); both shrink the prior exchangeability probability as the model grows | when many covariates make full exchangeability implausible |
 | `ndpost` | posterior draws of the PATE per MEM | 1000 | ≥ 1000 for reporting | — |
 | `ntree` (via `...`) | number of trees in BART | 200 | default; fewer trees run faster but fit less flexibly | smoke tests only |
-| `nprior` (via `...`) | prior-tree draws for the BART marginal-likelihood estimate | 100 | larger reduces MC error in MEM probabilities | if MEM probabilities are not near 0/1, increase and check stability across seeds |
+| `nprior` (via `...`) | prior-tree draws for the BART marginal-likelihood estimate | 100 | larger reduces MC error in MEM probabilities: with an intermediate source the SD of P(exchangeable) between seeds is 0.18 at 100 and 0.11 at 400 (runs/3) | if MEM probabilities are not near 0/1, increase and check stability across seeds |
 | `nskip` (via `...`) | BART burn-in | 100 (borrowr `wbart()` default) | — | convergence concerns |
 | BART prior on leaves | N(0, γσ²) with γ = 1/(16·ntree·σ̂²) (package-fixed) | fixed | — | not exposed |
-| BLM prior | β ~ N(0, 100·I), σ² ~ IG(0.1, 0.1) per the manual (code centres the intercept prior at mean(Y)) | fixed | — | not exposed |
+| BLM prior | per source or pooled set: β \| σ² ~ N((mean y, 0, …), σ² n (X'X)⁻¹); σ² ~ inverse gamma with mean s² (least-squares residual variance) and SD √2 s⁴, i.e. b = s² + 1/(2s²), a = 2 + 1/(2s⁴) (`R/bayes_lm.R`; the manual's N(0, 100 I), IG(0.1, 0.1) is not what the code does; runs/1 reproduces the code's version exactly). Its tightness depends on the units of y. The paper uses a = 2.5, b = 1.5 s² (SD √2 s², unit-free); the platform keeps the package's version (Steve, 2026-12-20) | fixed | — | not exposed |
 | seed | `set.seed()` before `pate()` (R RNG) | none | always fix | — |
 
 ## Settings used in `smoke_test.R` (2026-10-19)

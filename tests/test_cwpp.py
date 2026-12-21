@@ -1,0 +1,88 @@
+"""CWPP (case-weighted power prior, survival): register, compatibility, compare-all and Studio handling, and one round
+trip through the R engine with the result schema checked. The engine's numbers are checked against fit_adaptive_ph()
+itself in engines/tests/testthat/test-cwpp-engine.R."""
+import json
+
+import pytest
+
+from dynborrow import EXAMPLES_DIR
+from dynborrow.app import studio_support as S
+from dynborrow.engine.runner import run_plan
+from dynborrow.provenance import dataset_hash
+from dynborrow.register import MethodRegister
+from dynborrow.screening import comparison_plan
+
+DATASETS = EXAMPLES_DIR / "datasets"
+REG = MethodRegister()
+
+
+def _ds(name: str = "synthetic_pskm_v1") -> dict:
+    return json.loads((DATASETS / f"{name}.json").read_text())
+
+
+def _plan(ds: dict, params: dict, rules: list, t_star=12) -> dict:
+    return {
+        "schema_version": "0.1", "plan_id": "test-cwpp",
+        "request": {"text": "CWPP on the example", "received_at": "2026-12-20T00:00:00"},
+        "dataset_ref": {"dataset_id": ds["dataset_id"], "data_hash": dataset_hash(ds, DATASETS)},
+        "estimand": {"quantities": ["rmst_difference", "log_hr"],
+                     "treatment_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001},
+                     "control_vague_prior": {"dist": "gamma", "shape": 0.001, "rate": 0.001}, "clinical_margin": None, "t_star": t_star},
+        "configurations": [
+            {"config_id": "no_borrow", "method_id": "NO_BORROW", "role": "anchor_no_borrowing", "params": {"engine": "analytic"}, "label": "No borrowing"},
+            {"config_id": "cwpp", "method_id": "CWPP", "role": "primary", "params": params, "label": "CWPP"}],
+        "decision_rules": rules,
+        "execution": {"seed": 20261220, "n_draws": 20000, "credible_level": 0.95},
+        "status": "confirmed", "missing_specifications": [], "unsupported_requests": [],
+        "agent": {"backend": "test", "model": "none", "prompt_version": "0"},
+    }
+
+
+def test_register_entry():
+    m = REG.get("CWPP")
+    assert m.status == "ready" and m.endpoints == ["survival"]
+    assert REG.validate_params("CWPP", {}, "survival") == {"p_star": 1.5, "c_star": 0.5, "q": 20, "n_param_draws": 5, "n_boot": 100}
+    for bad in ({"cut_points": []}, {"cut_points": [0]}, {"p_star": 0.5}, {"c_star": 2}):
+        with pytest.raises(Exception):
+            REG.validate_params("CWPP", bad, "survival")
+
+
+def test_compatibility_needs_covariates_and_participant_level_external_studies():
+    ok = next(r for r in REG.compatibility(_ds()) if r["method_id"] == "CWPP")
+    assert ok["compatible"], ok["reasons"]
+    old = next(r for r in REG.compatibility(_ds("synthetic_survival_v1")) if r["method_id"] == "CWPP")
+    assert not old["compatible"]
+    assert any("covariate" in x for x in old["reasons"]) and any("interval summaries only: H2, H3" in x for x in old["reasons"])
+    binary = next(r for r in REG.compatibility(_ds("synthetic_pscl_balanced_v1")) if r["method_id"] == "CWPP")
+    assert not binary["compatible"]
+
+
+def test_compare_all_adds_it_with_the_register_defaults():
+    plan = comparison_plan(_ds(), REG, DATASETS, overrides={"PSKM": {"tau": 12}})
+    c = next(c for c in plan["configurations"] if c["method_id"] == "CWPP")
+    assert c["params"] == {} and "median external censoring time" in c["label"]
+
+
+def test_studio_names_it_frequentist_and_adjusted():
+    assert S.method_name("CWPP") == "Case-weighted power prior (survival)"
+    assert "CWPP" in S.FREQUENTIST and S.adjustment_label("CWPP") == "regression-adjusted (PH model)"
+    assert "bootstrap" in S.plan_guide("CWPP", _ds())["note"]
+
+
+def test_round_trip(tmp_path):
+    ds = _ds()
+    rules = [{"name": "rmst_superiority", "quantity": "rmst_difference", "direction": "greater", "threshold": 0.0, "probability": 0.975},
+             {"name": "hazard_reduction", "quantity": "log_hr", "direction": "less", "threshold": 0.0}]
+    rec = run_plan(_plan(ds, {"n_boot": 3}, rules), ds, REG, out_root=tmp_path, dataset_dir=DATASETS)
+    by = {r["config_id"]: r for r in rec.results}
+    assert all(r["status"] == "ok" for r in rec.results), [r.get("error") for r in rec.results]
+    r = by["cwpp"]
+    assert list(r["estimates"]) == ["log_hr", "rmst_difference"]
+    rm = r["estimates"]["rmst_difference"]
+    assert rm["se"] > 0 and rm["interval"]["type"] == "wald_confidence" and "bootstrap" in rm["se_method"]
+    assert r["estimates"]["log_hr"]["basis"] == "weighted_likelihood"
+    assert r["survival"]["log_hr"]["computed"] is True and r["survival"]["log_hr"]["label"] == "conditional"
+    assert r["borrowing"]["weight"]["definition"] == "cwpp_mean_case_weight" and 0 <= r["borrowing"]["weight"]["value"] <= 1
+    assert [d["quantity"] for d in r["frequentist_decisions"]] == ["rmst_difference", "log_hr"]
+    d = r["borrowing"]["conflict_diagnostics"]
+    assert d["cut_points_source"].startswith("default") and isinstance(d["rmst"]["difference"], float)

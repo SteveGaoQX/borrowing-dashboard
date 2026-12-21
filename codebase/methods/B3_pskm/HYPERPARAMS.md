@@ -14,7 +14,7 @@
 | `metric`, `min_n0` | overlap measure; minimum external per stratum | `"ovl"`, 10 | ovl, 10 | keep | ovl, 10 |
 | `pred_tp` (τ) | landmark time for S(τ), log-rank up to τ, RMST up to τ | required | 12 months | clinically pre-specified, within follow-up of both sources | 12 |
 | `v_time`, `v_event` | time and event (1 = event) columns | "time", "event" | time, event | — | time, event |
-| `stderr_method` | `naive` (Greenwood / analytic), `jk`, `sjk` (simple jackknife of the combined estimate; paper Appendix A.1), `cjk` (refits PS), `sbs`/`cbs` (bootstrap), `none` | `naive` | sjk primary, naive secondary | sjk for the RCT effect (paper's jackknife column); naive for speed; cjk / bootstrap are slow | sjk for KM; naive for log-rank / RMST and the check |
+| `stderr_method` | `naive` (survfit's: Greenwood, or infinitesimal jackknife with borrowing), `jk`, `sjk` (simple jackknife of the combined estimate; paper Appendix A.1), `cjk` (refits PS), `sbs`/`cbs` (bootstrap), `none` | `naive` | sjk primary, naive secondary | sjk for the RCT effect (paper's jackknife column); naive for speed; cjk / bootstrap are slow | sjk for KM; naive for log-rank / RMST and the check |
 | `n_bootstrap` | bootstrap replicates | 200 | — | ≥ 1000 if used | — |
 | `psrwe_outana`: `method_ci` | Wald or Wilson | wald | wald | wald | wald |
 | `conf_type` | transformation for single-curve intervals | log_log | log_log | log_log for S(t) of one arm | default |

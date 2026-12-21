@@ -1,7 +1,7 @@
 {
   "row_id": "B5",
   "slug": "case_weighted_pp",
-  "method_id": null,
+  "method_id": "CWPP",
   "name": "Case-weighted power prior (Kwiatkowski et al. 2024)",
   "endpoints_in_scope": [
     "survival"
@@ -28,36 +28,36 @@
       "note": "authors' scripts, older than the supplement; not an R package (no DESCRIPTION)"
     },
     {
-      "name": "MDS-1 M5_CWPP reference (run_M5_CWPP.R)",
+      "name": "Steve's RWD_survival fit_adaptive_ph and helpers (platform copy)",
       "kind": "in-house",
-      "version": "stat_ai/master_dataset/reference/run_M5_CWPP.R",
-      "url": "stat_ai/master_dataset/reference/run_M5_CWPP.R",
+      "version": "project commit 3740870 + censoring once per person (Zhenyu, PR 16) + stop when an interval has no external censoring",
+      "url": "codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R",
       "endpoints": [
         "survival"
       ],
-      "note": "re-implementation following the GitHub version (t = 0.95, M = 10) with a closed-form Box p-value instead of ks::kde"
+      "note": "the platform survival code; how it differs from the authors' supplement and the authors' censoring error: README"
     }
   ],
-  "chosen": "case-weighted-power-priors journal supplement code (2023-12-31)",
-  "chosen_reason": "选作者随论文发表的期刊补充材料代码（2023-12-31 版），因为它就是论文正式发布的代码，而且比 GitHub 上的版本（HEAD 7570e7dd，2022-06-30）更新（多了单独的删失分区、新的 rotate3 收缩函数、a0 == 0 的保护和折扣阈值 {0.99, 0}）。主估计量是纯 R：用 ks::kde 算每个外部病人的 Box p 值（先验预测 p 值）作为借用权重，再拟合带权重的 Poisson glm（即 PWE 分段指数比例风险模型），所以在这台 Mac（Steve 的 MacBook）上就能跑；只有两个 commensurate 对照模型需要 CmdStan，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
+  "chosen": "Steve's RWD_survival fit_adaptive_ph, platform copy code/freq_ppp_repaired.R",
+  "chosen_reason": "按 Zhenyu 要求直接复用现有 freq_ppp.R 的 fit_adaptive_ph，不另写生产引擎。期刊补充材料保持不变，作为对应步骤的参照。现有变体保留原来的收缩、全局折扣、事件区间删失模型和无剩余时间插补等选择；这些与作者流程的差别明确记录，不能把局部算数一致解释为整篇论文复现。",
   "local_status": "saved",
-  "local_path": "codebase/methods/B5_case_weighted_pp/code/supplement_2023-12-31",
+  "local_path": "codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R",
   "confirm_status": "codebase confirmed",
   "confirm_evidence": {
-    "where": "mac",
-    "date": "2026-10-19",
-    "command": "Rscript codebase/methods/B5_case_weighted_pp/smoke_test.R",
-    "package_version": "authors' scripts 2023-12-31; ks 1.15.1, hesim 0.5.8, survival 3.8.3",
-    "summary": "2026-10-19 在这台 Mac（Steve 的 MacBook）上跑了 smoke_test.R（作者 2023-12-31 版脚本；ks 1.15.1、hesim 0.5.8、survival 3.8.3），作者代码的主估计量（加权 glm 路线）跑通了，按规则主代码跑通就算 codebase confirmed。用的是作者自己设计里的两个格子，每格 200 个治疗、100 个同期对照、100 个外部病人：无漂移时平均借用权重 a0（power prior 的幂）为 0.440，HR（风险比）0.632 [0.510, 0.784]；外部风险乘 3 的漂移下平均 a0 为 0.424，HR 0.644 [0.515, 0.805]；真实 HR 为 0.729。跳过了两个 Stan commensurate 对照模型，因为它们需要 CmdStan，这台 Mac 上没有，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。"
+    "where": "Windows 11 x64",
+    "date": "2026-11-29",
+    "command": "Rscript --vanilla codebase/methods/B5_case_weighted_pp/run_survival_validation.R",
+    "package_version": "R 4.5.2; ks 1.15.3; survival 3.8.3; MASS 7.3.65",
+    "summary": "直接调用现有生存函数，完成固定权重、三个自适应场景和独立积分核对。119 个实现断言与 93 项必需数值检查通过；另存 10 项 KDE 近似精度诊断，其中 1 项未达到预定 0.03 误差目标。旧版作者脚本的 2026-10-19 冒烟记录仍保留在 smoke_result.json，未覆盖。"
   },
-  "simulation_validation_status": "not validated",
-  "validation_evidence": "整体是 not validated：选用的补充材料代码目前没有任何算数的核对。MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）里虽然有 M5_CWPP 的参考答案（reference/answers/M5_CWPP.csv，容差在 reference/tolerances.csv），但那是按较旧的 GitHub 版本重写的实现算的，不是补充材料代码的结果。补充材料代码能复现论文里的数字，只是因为论文的数字本来就是它算出来的，所以不算独立验证（stat_ai/borrowing_review/platform_todo_evidence.md 的 B5-survival-code 一行）。生存终点在 validation_by_endpoint 里记为 used, flagged：Steve 的 T-RECS 里用过（used）一个自己重写的版本，但被标记了问题（flagged），它和作者代码有几处不同、在原假设下有偏差，而且从没在我们的数据生成器上和作者代码对比过。",
+  "simulation_validation_status": "partially validated",
+  "validation_evidence": "2026-11-29：生存函数（现在是 code/freq_ppp_repaired.R，来自 RWD_survival/freq_ppp.R）的加权 PWE 似然、log-HR Wald 量、删失事件计数及 RMST 已完成独立数学检查，见 runs/1-4。119 个实现断言、93 项必需数值检查通过，覆盖 2873 个标量值；参照包括独立记录分割、原始生存似然的 BFGS 优化与解析 Hessian、删失计数/暴露量闭式 MLE、log-time Box p 的已知密度积分及直接生存积分。作者的原始 KDE 语句和对应收缩/折扣、最终 GLM 语句也作了匹配输入比较，但不声称整条作者流程相同。源文件只增加 17 行、删除 23 行：修复把区间跨越当删失、RMST 标签/时间原点以及小风险率积分的问题。10 项独立 KDE 精度诊断有 1 项失败：真实预测众数上的理想 Box p 为 1，65536 次抽样得到 KDE 权重 0.943328857421875，误差 0.056671142578125，超过预定 0.03。该失败原样保存在 run 2 CSV，未计作通过。旧研究的原假设偏差、论文复现和一类错误校准尚未重跑，整体仍为 partially validated。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
     "binary": "不适用：这一行第一版只做生存。binary 还需要新的方法推导：binary 结局的预测分布只有两个取值，Box p 值（先验预测 p 值，这里用作每个病人的借用权重）会退化成 π̂ 或 1 - π̂ 这样的值，“完全相容时权重服从均匀分布”这个前提不成立，向 0.5 的收缩和折扣函数都得重新定义。工作计划把它列为研究课题（工作计划编号 T6-1）。",
     "continuous": "不适用：第一版这一行只做生存。continuous 能不能做目前有争议：论文只在 Web Appendix B/C 里把正态终点当作论证一类错误的理论工具，没有给出方差未知时怎么处理，也没有给校准方法（工作计划 platform_todo_detail.md §9 第 2 条）。RWD_lang 项目里有一个 continuous 版本，但不在第一版范围内。",
-    "survival": "有代码，主估计量能在这台 Mac（Steve 的 MacBook）上跑，但有两点限制。一是作者脚本把模型写死了：PWE（分段指数）PH（比例风险）模型固定两个区间，协变量固定为 age 和 sex2，R 公式和 Stan 数据块里都是写死的。二是两个 Stan 对照模型 com_cauchy.stan / com_a0.stan 需要 cmdstanr + CmdStan，这台 Mac 上没有，可以在 Rockfish 或任何装了 CmdStan 的电脑上跑。",
+    "survival": "现有可调用生存函数已完成上述条件数学核对，并修复终端删失计数、RMST 区间映射/时间零点与数值积分；接口和默认参数未改。KDE 有已量化的近似精度限制，旧偏差研究尚未重跑。当前变体与期刊代码在删失分区、插补和校准选择上不同；仅比较了对应组件，不是整篇论文复现。尚未接入 dashboard；其它旧副本及 Stan 变体未验证。",
     "count": "需要新的方法推导：计数结局的预测分布是格点分布，会遇到和 binary 一样的问题，只是没那么严重（工作计划编号 T6-2）。"
   },
   "todos": {
@@ -66,17 +66,17 @@
       "（可选，第一版不做）决定 continuous 版本是学生任务（照论文实现，工作计划编号 T5-10）还是研究课题（需要新推导）。决定所需的事实已经清楚：论文 Web Appendix B 报告了正态终点上一个“自适应” case-weighted power prior 的一类错误 0.036，但没说这些自适应权重怎么算，也没说方差 σ² 未知时 case 权重的指数是否作用在方差项上（如果作用，会重新引出 power prior 归一化常数的问题），以及针对生存终点调好的校准能不能直接沿用。完成标准是组里给出决定（工作计划 platform_todo_detail.md §9 第 2 条）。"
     ],
     "survival": [
-      "在 Rockfish 或任何装了 CmdStan 的电脑上重跑 smoke_test.R，让 Stan 的 commensurate 对照模型也跑一遍（02B-commensurate-prior.R 拟合 com_cauchy.stan，这个文件已经是新的 array[N] 语法）；脚本检测到 cmdstanr + CmdStan 时会自动打开这部分。完成标准：smoke_result.json 里有 com_cauchy 的结果（现在 stan_comparators_run 是 false，HR_com_cauchy 是 NA）。",
-      "要用 case-weighted commensurate 变体之前，先把 com_a0.stan 改成新的数组语法：它还是 Stan 2.33 之前的写法（int trt[N]），在 02B-commensurate-prior.R 里被注释掉了；改完要用 CmdStan 编译，可以在 Rockfish 或任何装了 CmdStan 的电脑上做。同时把 E 指示变量的编码写进文档：R 驱动脚本传入的是 E = as.numeric(sim.split$external == 0)（1 = 试验行），而 Stan 注释说 E 是外部数据来源指示，两者相反只会让漂移参数变号，但复用前必须写清楚。",
-      "把作者的脚本改写成一个函数：现在协变量名（age、sex2）、区间个数（两个）和切点都写死在 R 公式和 Stan 数据块里，代码只是模拟驱动脚本，不是可调用的接口。完成标准：协变量名、区间数和切点都能作为参数传入。",
-      "建两个可重复运行的 runs/ 文件夹。runs/1：用补充材料代码跑 MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）的 25 个重复，和 M5（MDS-1 里这个方法的编号）参考答案 reference/answers/M5_CWPP.csv 对比；两个版本在 rotate3 的形式、t 的网格和删失分区上本来就不同，所以结果是一张一致性对照表，不是通过/不通过。runs/2：用作者的数据生成程序（02A-data-gen.R、args_model-2022.RData）跑论文里一个设计格子 500 次重复，和论文报告的一类错误 / power / 偏差在 MC（Monte Carlo）误差内比较；一个格子在这台 Mac（Steve 的 MacBook）上约 11 分钟，完整网格（作者用的是 2400 个任务的 SLURM 阵列，batch.sh）要放到 Rockfish 这样的集群上跑。"
+      "评估并解决有限 KDE 的近似精度限制：run 2 的众数案例误差为 0.05667，未满足 0.03 目标。后续可比较抽样量、带宽/密度方法与精确条件 Box 计算；不得只扩大验收容差或隐藏失败。",
+      "在原研究的数据生成器上重跑已标记的原假设偏差场景，分开比较固定权重、原始 Box 权重和收缩/折扣权重，明确此次删失修复对结果的影响。当前数学核对不自动清除旧研究的 flagged 记录。",
+      "如需与论文完整等价，需逐项确定删失分区、剩余时间插补、删失率截断和校准设置；MDS-1 旧版本对照及论文 OC 复现仍待做。",
+      "censoring model 单独切点（像作者那样：event 切在 event 时间中位数，censoring 切在外部 censoring 时间中位数）：要改 freq_ppp_repaired.R 的 censoring 拟合和 one_box_p 里 censoring 时间的抽法（从每行起点按分段指数抽），并重做 runs 的核对。做完、核对完再把 Studio 的默认切点换过来。现在 Studio 默认一个切点，放在外部 censoring 时间中位数，因为两个模型共用切点，切在 event 中位数时行政删失的数据前一段没有外部 censoring。"
     ],
     "general": [
       "把补充材料代码正式收进 codebase/packages/，再让本文件夹指向那里；现在的 scripts/vendor_packages.py 只能处理 git 克隆的仓库，要先扩展它，让它能处理期刊补充材料压缩包。完成标准：codebase/packages/ 里有这份代码和 SOURCE.md。"
     ]
   },
-  "updated": "2026-11-29",
-  "updated_by": "RWD_survival 的 calc_marginal_rmst 修好（提交 3740870）后重新复制 own_projects 副本，改正“已含 RMST 修复”的说法",
+  "updated": "2026-12-20",
+  "updated_by": "CWPP 接进 Studio（engines/R/38_engine_cwpp.R 原样调用 fit_adaptive_ph()；报 conditional log HR，RMST 放诊断；默认切点 = 外部 censoring 时间中位数）",
   "own_project_use": [
     {
       "project": "RWD_survival (T-RECS survival paper)",
@@ -125,7 +125,54 @@
   ],
   "own_project_summary": "用过四处，都不算验证（生存终点记为 used, flagged）：① T-RECS（RWD_survival）的 R/func/ppp_method/freq_ppp.R（fit_adaptive_ph、one_box_p、f_p、g_c、calc_marginal_rmst；提交 3740870：calc_marginal_rmst 按区间的实际先后取风险率、时间网格从 0 开始、小风险率用 expm1；在这之前切点含 0 时前两段风险率是对调的，exp 25 的 c(0, 3, 200) 就是这样，RMST 输出是错的，log-HR 检验不受影响）是对 Kwiatkowski et al. 2024 的自写重写，用在论文的 exp 25-27（16 个场景 × 500 个种子，p* = 1，另有 exp 13、19-24），最终模型和收缩函数 f_p 与作者代码一致，但和作者的 02-full-sims.R 有五处不同：（1）外部存活者不做剩余时间插补，（2）删失模型建在事件区间上且没有 theta > 0 的上限，（3）全局折扣用 1/(1+exp(-20(A-0.5)))，作者用 1/(1+exp(-200(2A-0.99)))，（4）收缩指数 p* = 1，作者是 3，（5）切点固定，作者用事件时间中位数。它在原假设、PH（比例风险）、无偏移的 exp 25/26 里偏差 -0.128、一类错误 0.008-0.010，固定权重检查（n = 300）显示加权 GLM 无偏、Box 权重带来 +0.029，所以偏差出在权重构造上；另外稿子写的是对 RMST（限制平均生存时间）做检验，代码检验的是 log-HR，它也从没在我们的数据生成器上和作者代码比较过，评级 MODERATE, with deviations。② multi_type_data 的 freq_ppp.R + competitors/adapt_freq_ppp.R（提交 8c60626 / c4d407b）是更旧的副本，用在 exp/7（nc 50/100/150 × 4 种偏移 × HR 1 / 0.72 × 500 个种子，exp/10 复用）：calc_marginal_rmst 查的是 interval<k>，而 GLM 把区间命名为 interval0、interval1（RWD 副本在 2026-03-19 已改为 k - 1），所以第一段用了第二个区间的风险，exp/7 两段基线相同、影响小且决策用 log-HR，但干净数据、HR = 1 时 RMST 偏差 -0.23 到 -0.53，原因不明，原假设下检验水平 0.2-1.6 %，评级 BUGGY (interval mapping)。③ 两个项目里的 case-weighted commensurate 变体（commensurate_ppp.R + com_a0.stan，提交 8842fa3 / 8c60626）有错（区间哑变量错位一格，int_d_1 标的是第二个区间且没有第一区间截距，只有一个协变量时第二个协变量不可识别，a0 向量假定 RCT 行排在前面），但从没用过（run_stan = FALSE），评级 BUGGY, unused；④ RWD_lang（R/func/methods/bayes_ppp_func.R + weighted_lm.stan，提交 56a78e45，2025-04-28，作者 thepianistalex 即 Lang Lang）里有一个 continuous 的贝叶斯 case-weighted power prior（对照组 Gibbs 抽样，每个外部病人一个后验预测相容性权重，Stan 加权似然拟合），用在 exp 16-27，没有任何参照核对，评级 WEAK (run, unchecked)，而综述表把 continuous 版标为有争议（论文没给方差未知时权重怎么算）。",
   "validation_by_endpoint": {
-    "survival": "used, flagged: T-RECS in-house rewrite deviates from the authors' code and shows a null bias; not compared with the authors' code on our generator"
+    "survival": "partially validated (check): existing in-house PWE variant; 119 implementation assertions and 93 required numeric checks pass (runs/1-4). One of 10 ideal Box-p accuracy diagnostics fails (KDE 0.9433288574 vs 1, target 0.03). Historical null-bias studies, paper equivalence and OC calibration remain unresolved; other project copies and Stan variants are not covered."
   },
-  "notes": "RWD_lang 项目里有一个 continuous 版本（Lang Lang 写的贝叶斯 case-weighted power prior），但第一版这一行只做生存，所以不在范围内。"
+  "validation_summary_en": {
+    "survival": "Fixed-weight fits, censoring counts and RMST match independent likelihood and integration checks (93 of 93); one of 10 Box-p KDE accuracy diagnostics misses its target."
+  },
+  "notes": "旧 own_project_use/own_project_summary 与 legacy_validation_evidence 保留历史研究审计，不等于本次对其它副本也作了验证。生存代码在 code/freq_ppp_repaired.R，own_projects 里的副本和上游作者补充材料都没有改；决策仍是 log-HR Wald 检验，RMST 只是点估计。codebase/CHECKLIST.csv、CHECKLIST.xlsx 和 Google 表未手改。",
+  "legacy_validation_evidence": "整体是 not validated：选用的补充材料代码目前没有任何算数的核对。MDS-1（我们自己的基准数据集：一个模拟场景加解析真值，所有方法跑同一份数据，在 stat_ai/master_dataset）里虽然有 M5_CWPP 的参考答案（reference/answers/M5_CWPP.csv，容差在 reference/tolerances.csv），但那是按较旧的 GitHub 版本重写的实现算的，不是补充材料代码的结果。补充材料代码能复现论文里的数字，只是因为论文的数字本来就是它算出来的，所以不算独立验证（stat_ai/borrowing_review/platform_todo_evidence.md 的 B5-survival-code 一行）。生存终点在 validation_by_endpoint 里记为 used, flagged：Steve 的 T-RECS 里用过（used）一个自己重写的版本，但被标记了问题（flagged），它和作者代码有几处不同、在原假设下有偏差，而且从没在我们的数据生成器上和作者代码对比过。",
+  "claims": [
+    {
+      "who": "Zhenyu Tan",
+      "endpoints": [
+        "survival"
+      ],
+      "task": "验证现有 case-weighted PWE 生存实现并修复数学检查发现的问题；KDE 精度与旧研究偏差仍需复核",
+      "state": "待复核",
+      "recorded": "2026-11-29",
+      "where": "分支 Zhenyu/B5-cwpp-survival-validation",
+      "note": "本地数学检查和四个证据运行已完成；提交至本分支供 GitHub PR 复核，保留未解决的近似精度与旧研究偏差标记。"
+    }
+  ],
+  "survival_validation": {
+    "engine": "codebase/methods/B5_case_weighted_pp/code/freq_ppp_repaired.R",
+    "test": "engines/tests/testthat/test-cwpp-survival.R",
+    "runner": "codebase/methods/B5_case_weighted_pp/run_survival_validation.R",
+    "notes": "codebase/methods/B5_case_weighted_pp/code/VALIDATION_NOTES.md",
+    "baseline_revision": "edf404e",
+    "assertions_passed": 119,
+    "required_numeric_checks": 93,
+    "required_failures": 0,
+    "required_scalar_values_compared": 2873,
+    "accuracy_diagnostics": 10,
+    "accuracy_targets_unmet": 1,
+    "KDE_flag": {
+      "actual": 0.943328857421875,
+      "ideal": 1,
+      "absolute_error": 0.056671142578125,
+      "target": 0.03,
+      "draws": 65536,
+      "seed": 72001
+    },
+    "dashboard_registered": false,
+    "historical_OC_rerun": false,
+    "full_paper_equivalence": false,
+    "core_survival_regression_assertions_passed": 216,
+    "baseline_engine": "codebase/own_projects/RWD_survival/R/func/ppp_method/freq_ppp.R",
+    "changes_from_own_projects_copy": [
+      "censoring counted once per person (last row)",
+      "stop when an interval of the censoring model has no external censoring"
+    ]
+  }
 }

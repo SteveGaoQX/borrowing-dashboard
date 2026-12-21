@@ -5,8 +5,9 @@
 ## What it does
 
 Augments the control arm of a current trial (or the single arm of a single-arm study) with participant-level external
-controls. A logistic propensity score for "being in the current trial" is fitted on the covariates; the current-control
-PS is cut into S strata (default 5); external patients outside the current PS range are trimmed. A total amount of
+controls. A logistic propensity score for "being in the current trial" is fitted on the covariates; the PS of all
+current participants is cut into S strata (default 5, as in Chen et al. 2020); external patients outside the current PS
+range are trimmed. A total amount of
 borrowing A — the number of external patients' worth of information, fixed in advance — is split across strata in
 proportion to the overlap of the current and external PS distributions in each stratum (capped at the number of
 external patients there; strata with fewer than 10 external patients borrow nothing). In stratum s the external
@@ -33,8 +34,9 @@ confidence interval for the control rate (or mean), the treatment rate and their
 - **PS overlap.** With poor overlap (about 55% of external patients trimmed in the OC study) PSCL degrades gracefully
   into little borrowing: the realised A falls short of the requested A because a stratum's share is capped and not
   redistributed. Report requested and realised A.
-- **Trimming** is one-sided by design: external patients outside the current PS range are dropped, current patients
-  outside the current-control range are put in the first / last stratum.
+- **Trimming** is one-sided by design: external patients outside the current PS range are dropped.
+- **Overlap from controls only.** The overlap r_s that splits A is computed from current and external controls in each
+  stratum; psrwe fixes this for an RCT (the paper uses all current participants), and no argument changes it.
 - **Small strata.** At A = 0 the stratified Wald test is anti-conservative (type I about 0.033–0.043 against 0.025 with
   about 10 current controls per stratum); SE / empirical SD = 0.92. With borrowing the jackknife SE is close to calibrated
   (SE / SD 0.95–1.02). A stratum with a control rate of 0 or 1 and no borrowing has a binomial SE of 0.
@@ -47,8 +49,8 @@ confidence interval for the control rate (or mean), the treatment rate and their
   Wald test is anti-conservative (type I 0.051–0.058), and some replicates have a stratum without a treated patient
   (no estimate); 3 strata leave a small residual bias under imbalance. Leaving confounders out of the PS model leaves
   their bias (+0.013 on the control rate); a nonlinear true PS fitted with main effects did no harm.
-- **`inverse_distance` allocation gives strata with overlap 0 a share**, and with a single external control there the
-  jackknife SE is undefined (35–37 % of replicates under poor overlap, runs/7). Do not use it with poor overlap.
+- **Only `distance` allocation is offered.** psrwe's `inverse_distance` gives strata with overlap 0 a share, and with a
+  single external control there the jackknife SE is undefined (35–37 % of replicates under poor overlap, runs/7).
 - **SE methods** (runs/6): psrwe's sjk, cjk and sbs are correct; cjk is the only one that carries the PS-estimation
   uncertainty (effect SE 12–45 % larger than jk); cbs is correct but turns the treatment and effect SEs into NA when a
   resample's refit has a stratum without treated patients.

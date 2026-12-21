@@ -1,4 +1,6 @@
-benchmark_version: "0.4-continuous"   # 2026-10-27: first continuous requests (RBesT Crohn example, continuous PSCL example), same scorer as requests.yaml
+benchmark_version: "0.5-continuous"   # 2026-10-27: first continuous requests (RBesT Crohn example, continuous PSCL example), same scorer as requests.yaml
+# 0.5 (2026-12-19, planning-v0.15, RMAP 1.6): continuous RMAP needs the analyst's centre of the intercept prior. CV01 gives none,
+# so the agent asks and leaves RMAP out; CV02 states the article's own intercept prior N(0, 88^2).
 # 0.4 (2026-10-27, continuous stage 3): every ready method runs on continuous data, so CU02 (NPP refused) became the valid request CV05.
 datasets:
   crohn: examples/datasets/rbest_crohn.json
@@ -10,17 +12,18 @@ requests:
     dataset: crohn
     text: "Compare no borrowing, full pooling, a fixed power prior with a0 = 0.5 and a robust MAP prior with a 20% robust weight for the placebo mean and the mean difference in CDAI change. 95% credible intervals."
     expect:
-      methods_required: [NO_BORROW, FULL_POOL, PP_FIXED, RMAP]
-      params: {PP_FIXED: {a0: 0.5}, RMAP: {robust_weight: 0.2}}
-      missing_specifications: []
+      methods_required: [NO_BORROW, FULL_POOL, PP_FIXED]
+      params: {PP_FIXED: {a0: 0.5}}
+      missing_specifications_any_of: [beta_prior]   # the centre of RMAP's intercept prior has no default (RMAP 1.6)
+      methods_forbidden: [RMAP]
       unsupported: []
   - id: CV02
     family: valid
     dataset: crohn
-    text: "Reproduce the RBesT normal-endpoint analysis: a robust MAP prior with a half-normal tau prior of scale 44 (half the sampling SD of 88), 20% robust weight with the robust component centred at -50, and report the posterior probability that the mean difference (active minus placebo) is below 0."
+    text: "Reproduce the RBesT normal-endpoint analysis: a robust MAP prior with a half-normal tau prior of scale 44 (half the sampling SD of 88), 20% robust weight with the robust component centred at -50, the article's N(0, 88^2) prior on the MAP intercept, and report the posterior probability that the mean difference (active minus placebo) is below 0."
     expect:
       methods_required: [RMAP]
-      params: {RMAP: {tau_prior: {dist: HalfNormal, scale: 44}, robust_weight: 0.2, robust_mean: -50}}
+      params: {RMAP: {tau_prior: {dist: HalfNormal, scale: 44}, robust_weight: 0.2, robust_mean: -50, beta_prior: {mean: 0, sd: 88}}}
       decision_rules: [{quantity: mean_difference, direction: less, threshold: 0}]
       rules_may_be_queried: true   # a report-only rule has no decision probability; asking for one is acceptable
   - id: CV03

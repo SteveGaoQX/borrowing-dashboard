@@ -26,7 +26,6 @@ Generated 2026-10-19 19:24 EDT by codebase/setup_library.R on StevedeMBP.hsd1.md
 | StudyPrior | dependency unavailable as binary |  | optimr |
 | EBrmap | installed (pure-R source from snapshot) | 1.0 |  |
 | SelectiveIntegrative | already installed | 2.0 | codebase/.library |
-| intFRT | installed (pure-R source from snapshot) | 0.3 |  |
 | ElasticIntegrative | installed (pure-R source from snapshot) | 1.0 |  |
 | npowerPrioR | installed (pure-R source from snapshot) | 0.0.0.9000 |  |
 | exnexstan | dependency unavailable as binary |  | cmdstanr |

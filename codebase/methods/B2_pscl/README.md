@@ -61,5 +61,8 @@ size, number of strata, inverse_distance, PS-model misspecification and continuo
 ## TODOs
 
 None for this row. Platform decisions, not made here: whether to expose cjk (or sjk / sbs) in methods.yaml (runs/6 recommends cjk as an
-option and cbs not as it is), and whether the engine should guard `inverse_distance` against strata with overlap 0
-(runs/7, finding 3).
+option and cbs not as it is). `inverse_distance` is no longer offered (the engine accepts only `distance`).
+
+**PSCL 1.2 (2026-12-18).** Strata and trimming are now on the PS of all current participants, and only `distance`
+allocation is offered. Every run in `runs/` (1–8) and the OC studies were made before 1.2 (PSCL 1.0 or 1.1, strata on current
+controls only). To reproduce them, check out commit 55b753b; on the current code runs 1, 5 and 6 stop or compare different cuts.

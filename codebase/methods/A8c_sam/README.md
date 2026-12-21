@@ -14,6 +14,7 @@ The posterior is the conjugate mixture update, so everything is closed form.
 | 1 | **SAMprior** (`SAM_weight`, `SAM_prior`, `get_OC`, `calibrate_cutoff_*`, `post_summary_*`, `PS_prior`) | cran (GitHub source by the first author) | 3.0.0 (CRAN 2026-04-27; loaded 3.0.0) | https://github.com/pengyang0411/SAMprior · https://cran.r-project.org/package=SAMprior | binary (`betaMix`), continuous (`normMix`), exponential survival (`gammaMix`, `likelihood = "exp"`; no OC functions) | `codebase/packages/SAMprior` (commit 903e2e3, 2026-04-27) |
 | 2 | Yang et al. 2023 journal supplement `code/code.R` (calls SAMprior 1.0.0: `SAM_weight`, `SAM_prior`, `get_OC` on the ASAS20 MAP example) | journal supplement | written for SAMprior 1.0.0 (2023-08) | https://doi.org/10.1111/biom.13927 (supplementary material) | binary, continuous (examples only) | not saved in `codebase/packages`; local copy `stat_ai/borrowing_review/papers/31_Yang2023_SAM_code_biom13927.zip` |
 | 3 | `engine_sam_samprior` (platform adapter: pooled Beta or MAP informative prior → SAMprior → `RBesT::postmix`) | in-house | borrowengines 0.1.0 | `engines/R/15_engine_sam.R` (this repository) | binary | in-house file in `engines/` |
+| 4 | `engine_sam_survival` (platform adapter: exponential model, closed-form Gamma mixture; weight checked against `SAM_weight.gammaMix`) | in-house | borrowengines 0.1.0 | `engines/R/39_engine_sam_survival.R` (this repository) | survival | in-house file in `engines/` |
 
 Also seen, not evaluated: the SAM Shiny app at https://trialdesign.org (web tool, no code); CRAN `BDIB` 0.1.1 (published
 2026-10-18) implements a self-adapting mixture prior for *longitudinal* data with informative dropout — a different
@@ -56,7 +57,11 @@ RBesT 1.11-0. Both binaries were built under R 4.5.2 and load in R 4.5.1 with a 
 - **Survival:** exponential (constant hazard) only, via `gammaMix` with `likelihood = "exp"`; `get_OC` returns the string
   "Unknown density" for gammaMix (review table §2). Supporting Information Web Appendix D + Table S4 define the exponential
   case; PWE is one sentence, Weibull/AFT nowhere (tier iii, `platform_todo_detail.md` T6-3). Package vague component is
-  Gamma(0.001, 0.001), the SI uses Gamma(0.1, 0.1).
+  Gamma(0.001, 0.001), the SI uses Gamma(0.1, 0.1). Platform adapter since 2026-12-20 (SAM 1.4,
+  `engine_sam_survival`, engines/R/39_engine_sam_survival.R): the Web Appendix D model, one constant hazard per arm (the
+  dataset's intervals summed), vague component Gamma(0.1, 0.1) as the SI, historical studies added up, delta on the hazard
+  scale with no default; closed-form posterior, weight checked against `SAM_weight` (gammaMix) on every run; checked in
+  test-sam-survival.R and tests/test_sam_survival.py. No PWE version, no MAP prior on survival, Table S4 not reproduced.
 - **Count:** not in the paper; the `gammaMix` route computes the right Poisson LRT only if the user passes a Poisson
   `nf.prior` (default `SAM_prior.gammaMix` hardcodes `likelihood = "exp"`) (review table A8c; T3-4).
 

@@ -50,11 +50,11 @@ base._run_oc().code_commit = _commit
 
 def configurations(name: str) -> list[dict]:
     h = base.history(ENDPOINT, name)
-    cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {}}]
+    cfgs = [{"config_id": "no_borrow", "method_id": "NO_BORROW", "params": {"engine": "analytic"}}]
     for k in base.ODDS_DELTA_SD:
         for o in LOW_ODDS:
             cfgs.append({"config_id": f"ps_sam_d{k:g}sd_t10_o{o:g}", "method_id": "PS_SAM",
-                         "params": {"delta": round(k * h["sd"], 8), "trim": base.TRIMS["t10"], "prior_odds": o}})
+                         "params": {"delta": round(k * h["sd"], 8), "trim": base.TRIMS["t10"], "prior_odds": o, "nf_prior": base.plan_vague(h)}})
     return cfgs
 
 
@@ -90,6 +90,8 @@ def collect(out_dir: Path, reps: int) -> None:
     base.check_commits(commits)
     new = base.gains_all_replicates(pd.DataFrame(rows))
     old = pd.read_csv(base.DEST / "oc_summary.csv")
+    if "ps_sam_version" not in old or set(old.ps_sam_version.astype(str)) != {base.PS_SAM_VERSION}:
+        raise SystemExit(f"oc_summary.csv was made before PS_SAM {base.PS_SAM_VERSION}; rerun the base calibration (run + collect) first")
     old = old[(old.endpoint == ENDPOINT) & ((old.method == "NO_BORROW") | old.config.str.fullmatch(DEFAULT_LADDER))]
     old = old.drop_duplicates(["history", "hist_shift_sd", "effect_sd", "config"])
     # the calibration seeds are covariate_calib_v1's: no_borrow must give the committed numbers (stored to 6 digits)
@@ -104,7 +106,8 @@ def collect(out_dir: Path, reps: int) -> None:
     new.to_csv(DEST / "oc_summary_low_odds.csv", index=False)
     both = pd.concat([old, new[new.method == "PS_SAM"]], ignore_index=True)
     cal = base._calibrate_module().calibrate(both, required_drifts=base.DRIFTS)
-    cal = cal[cal.method == "PS_SAM"].assign(ladder="delta x prior odds incl. 0.003-0.0001 (default trim and vague component)")
+    cal = cal[cal.method == "PS_SAM"].assign(ladder="delta x prior odds incl. 0.003-0.0001 (default trim, the plan's vague component)",
+                                             ps_sam_version=base.PS_SAM_VERSION)
     cal.to_csv(DEST / "calibration_ps_sam_odds_low.csv", index=False)
     # every new setting on the validation seeds: largest type I error over the drifts, power, paired gain over no_borrow
     dec, vrows, vcommits = {}, [], set()

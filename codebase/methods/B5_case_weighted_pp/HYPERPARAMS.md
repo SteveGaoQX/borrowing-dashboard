@@ -2,6 +2,21 @@
 
 DRAFT — not yet reviewed
 
+## Existing callable variant (2026-11-29)
+
+The platform's [freq_ppp_repaired.R](code/freq_ppp_repaired.R)
+retains nsamp_param=5, nrep=10000, c_star=.5, p_star=1.5, q=20 and rmst_tau=12;
+power_eta is a required input. The checks explicitly use power_eta=.975.
+The decision is `logHR + qnorm(power_eta)*SE < 0`; its calibration is not established.
+The supplement's discount configuration t=.99 maps to c_star=.495, q=400,
+and p=3 maps to p_star=3. These are configuration equivalences, not new defaults
+or universally calibrated settings. The original choices remain unchanged.
+
+[Saved runs](runs/README.md) state their draw counts, seeds and approximation
+targets. One ideal Box-p accuracy target is not met even at 65,536 predictive
+draws. The fixed-weight tests use test-only substitutions to isolate the actual
+fitting code. The table below is the separate published-supplement configuration.
+
 Chosen implementation: the authors' journal-supplement scripts (`code/supplement_2023-12-31/`). Settings live in
 `01A-config-design-matrix.R`, `01B-config-output-containers.R`, `02A1-fit-initial-models.R` and `02-full-sims.R`;
 there is no function interface.

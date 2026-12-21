@@ -121,8 +121,9 @@ def test_setting_sets_are_every_combination():
     t = S.setting_sets("SAM", {"delta": 0.1}, axes[:1], R, "binary", _guided("SAM"))
     assert t["sets"] == [{"delta": 0.05}, {"delta": 0.2}] and t["same"] == 1
     # a setting inside a prior keeps the prior's other numbers
-    t = S.setting_sets("RMAP", {}, [{"key": 'tau_prior|["scale"]', "raw": "0.25, 1"}], R, "binary", _guided("RMAP"))
-    assert t["sets"] == [{"tau_prior": {"dist": "HalfNormal", "scale": 0.25}}, {"tau_prior": {"dist": "HalfNormal", "scale": 1.0}}]
+    # (RMAP's binary default is HalfNormal(1) since RMAP 1.3, so 1 is the method's own setting and runs once)
+    t = S.setting_sets("RMAP", {}, [{"key": 'tau_prior|["scale"]', "raw": "0.25, 0.5, 1"}], R, "binary", _guided("RMAP"))
+    assert t["sets"] == [{"tau_prior": {"dist": "HalfNormal", "scale": 0.25}}, {"tau_prior": {"dist": "HalfNormal", "scale": 0.5}}] and t["same"] == 1
     # the same setting twice, a value out of range, too many combinations
     assert S.setting_sets("SAM", {}, [axes[0], axes[0]], R, "binary", _guided("SAM"))["problems"] == ["Choose two different settings."]
     bad = S.setting_sets("SAM", {}, [{"key": S.axis_key("delta", []), "raw": "-1"}], R, "binary", _guided("SAM"))
@@ -146,10 +147,10 @@ def test_setting_sets_reject_ranges_and_register_refusals():
 
 def test_run_options_and_signature_carry_the_sets():
     sets = {"SAM": SAM_SETS, "RMAP": [{"robust_weight": 0.5}]}
-    opts = S.run_options(["SAM", "RMAP", "PP_FIXED"], ["SAM"], {"SAM": {"delta": 0.1}}, 0.975, sets)
+    opts = S.run_options(["SAM", "RMAP", "PP_FIXED"], ["SAM"], {"SAM": {"delta": 0.1}}, 0.975, sets=sets)
     assert opts["grids"]["SAM"] == {"sets": SAM_SETS} and "RMAP" not in [m for m, g in opts["grids"].items() if g]
     assert all(opts["grids"][m] is None for m in ("PP_FIXED", "TEST_THEN_POOL"))     # no platform grids
-    assert "grids" not in S.run_options(["SAM"], ["SAM"], {}, 0.975, {})
+    assert "grids" not in S.run_options(["SAM"], ["SAM"], {}, 0.975, sets={})
     a = S.run_signature(["SAM"], {}, 0.975, None, 0.025)
     assert a == S.run_signature(["SAM"], {}, 0.975, None, 0.025, {})
     assert a != S.run_signature(["SAM"], {}, 0.975, None, 0.025, {"SAM": SAM_SETS})

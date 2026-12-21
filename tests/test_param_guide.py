@@ -40,7 +40,7 @@ def test_every_guide_text_belongs_to_a_real_parameter_and_every_required_one_has
             assert set(required) <= set(guide), (method.method_id, endpoint, set(required) - set(guide))
         for key, text in guide.items():
             assert text.endswith(".") and len(text) > 30 and '"' not in text, (method.method_id, key)
-    assert with_guide == 10                      # every ready method except the two anchors, which have no parameters
+    assert with_guide == 22                      # every ready method (the anchors: engine, adjust, baseline_prior)
 
 
 def test_only_numerical_settings_are_left_without_a_text():
@@ -79,9 +79,10 @@ def test_values_and_allowed_ranges_read_like_statistics_not_json():
     assert allowed_text(props("RMAP", "binary")["tau_prior"]) == "HalfNormal(scale) with scale > 0"
     assert allowed_text(props("RMAP", "binary")["robust_mean"]) == "fixed at 0.5"
     assert allowed_text(props("RMAP", "binary")["n_components"]) == "whole number in [1, 4]"
-    assert allowed_text(props("RMAP", "continuous")["beta_prior"]) == "N(mean, sd) with sd > 0"
+    assert allowed_text(props("RMAP", "continuous")["beta_prior"]) == \
+        "N(mean, sd) with mean: a number or historical_mean, sd: a number > 0 or unit_information or wide"
     assert allowed_text(props("PS_SAM", "binary")["trim"]) == "2 values, each a number in [0, 1]"
-    assert allowed_text(props("PSCL", "binary")["allocation"]) == "one of: distance, inverse_distance"
+    assert "allocation" not in props("PSCL", "binary")
     assert allowed_text(props("PSCL", "binary")["total_borrow"]) == "number >= 0"
     assert allowed_text(props("COMMENSURATE", "binary")["tau_prior"]) == "Gamma(shape, rate) with shape > 0, rate > 0"
 
@@ -107,8 +108,8 @@ def test_guide_of_a_gridded_compare_all_plan():
     odds = r[("SAM", "prior_odds")]                                   # optional, no register default: the engine's rule applies
     assert (odds["value"], odds["source"], odds["default"]) == ("not set", "engine default", "engine default")
     by_method = {e["method_id"]: e for e in guide}
-    assert by_method["NPP"]["technical"] == ["grid_size"] and by_method["TEST_THEN_POOL"]["technical"] == []
-    assert r[("PP_FIXED", "engine")]["value"] == "analytic" and r[("PP_FIXED", "engine")]["allowed"] == "one of: analytic, BayesPPD"
+    assert by_method["NPP"]["technical"] == ["grid_size", "mcmc"] and by_method["TEST_THEN_POOL"]["technical"] == []
+    assert r[("PP_FIXED", "engine")]["value"] == "hdbayes" and r[("PP_FIXED", "engine")]["allowed"] == "one of: hdbayes, analytic, BayesPPD"
     assert by_method["PP_FIXED"]["config_id"] == "pp_fixed"
     # the parameters this plan touches come first
     assert [x["param"] for x in by_method["RMAP"]["rows"]][:2] == ["tau_prior", "robust_weight"]
@@ -124,11 +125,11 @@ def test_a_parameter_used_only_under_another_setting_is_listed_only_then():
     assert ("SAM", "tau_prior") in r and ("SAM", "beta_prior_sd") in r
 
 
-def test_a_value_the_engine_derives_is_named():
+def test_continuous_ps_sam_delta_is_set_in_the_plan():
     ds = load("synthetic_pscl_continuous_imbalanced_v1")
-    r = rows_of(parameter_guide(comparison_plan(ds, dataset_dir=DATA), ds, REG))
-    delta = r[("PS_SAM", "delta")]
-    assert (delta["value"], delta["source"], delta["default"]) == ("0.2 x the current-control sd", "engine default", "engine default")
+    r = rows_of(parameter_guide(comparison_plan(ds, dataset_dir=DATA, overrides={"RMAP": {"beta_prior": {"mean": "historical_mean"}}}), ds, REG))
+    delta = r[("PS_SAM", "delta")]   # PS_SAM 1.2: required, the plan's clinical margin (before: the engine's 0.2 x sd)
+    assert (delta["value"], delta["source"], delta["default"]) == ("3.295", "set in the plan", "required, no default")
     assert r[("RMAP", "tau_prior")]["value"] == "not set" and r[("RMAP", "robust_n")]["value"] == "1"
     assert ("RMAP", "beta_prior") in r and ("RMAP", "beta_prior_sd") not in r           # the continuous schema, not the binary one
 
@@ -184,7 +185,7 @@ def test_guide_handles_plans_without_methods_and_the_survival_endpoint(dataset):
 def test_the_stated_directions_hold_on_the_engines(tmp_path):
     """A guard for the sentences that say which way a parameter moves the borrowing (analytic engines, a few seconds).
     SAM's delta is the one that is not monotone: more borrowing when the data agree, less when they conflict."""
-    grid = [("PP_FIXED", "a0", [0.25, 0.75], {}), ("SAM", "delta", [0.075, 0.225, 0.005, {"delta": 0.005, "prior_odds": 0.1}], {}),
+    grid = [("PP_FIXED", "a0", [0.25, 0.75], {"engine": "analytic"}), ("SAM", "delta", [0.075, 0.225, 0.005, {"delta": 0.005, "prior_odds": 0.1}], {}),
             ("SAM", "prior_odds", [0.1, 10], {"delta": 0.15}),
             ("TEST_THEN_POOL", "alpha_test", [0.01, 0.3], {}), ("DISCOUNT_PRIOR", "weibull_scale", [0.07, 0.27], {})]
     weight = {}

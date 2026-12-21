@@ -1,9 +1,11 @@
-# B3 PSKM — proposed validated reproducible runs (task 4)
+# B3 runs
 
-| k | Run | Input | Fixed seed / hyperparameters | Trusted reference and tolerance | Status |
-|---|---|---|---|---|---|
-| 1 | Degenerate case reduces to standard survival analysis (platform_todo_detail T3-6) | simulated RCT + external survival data (generator in `smoke_test.R`, seed 20261019) and MDS-1 replicate 1 | `nstrata = 1`, `total_borrow = 0`, τ = 12, naive SE | `survival::survfit` (KM, Greenwood SE), `survival::survdiff` (O − E, variance up to τ), `survfit` rmean (RMST difference): abs 1e-10 | TODO as a saved run — **passes inside `smoke_test.R`** (max diff 5.8e-15) |
-| 2 | MDS-1 M7 reference answers | `stat_ai/master_dataset/data/mds1_ipd_{null,alt,congruent}.rds`, replicates 1–25 | M7 pinned settings (K = 5, stra_ctl_only FALSE, A = 100, τ = 12, sjk + naive); estimator deterministic | `reference/answers/M7_PSKM.csv` (psrwe 3.2 built from the snapshot), tolerances `reference/tolerances.csv` (θ̂ abs 1e-12, SEs 1e-12, p-values rel 1e-6) — same software, so this is a version-reproduction check, not an independent one | **exists:** `stat_ai/master_dataset/reference/run_M7_PSKM.R` + `reference/answers/M7_PSKM.csv`; replicate 1 `null` reproduced with 3.2-2 to 4.3e-14 in `smoke_test.R`; full 25 × 3 rerun TODO |
-| 3 | MDS-1 truth: bias against the exact marginal estimand | MDS-1, 1000 replicates | M7 pinned settings | `truth/mds1_truth.json` (exact θ_true; the adapter's analytic probability-limit anchor bias ≈ [A/(n_c + A)] × residual gap) with MC SE | TODO (Rockfish; adapter reports measured 0.0385 vs predicted 0.0375 at K = 5, A = 100) |
-| 4 | Independent re-implementation of the weighted KM / jackknife | MDS-1 replicates 1–5 | M7 settings | a base-R weighted product-limit + leave-one-out jackknife (like `pscl_reference` for B2); M7 tolerances for an independent implementation (θ̂ abs 1e-7, z abs 1e-5) | TODO |
-| 5 | Paper reproduction | Chen et al. 2024 simulation design (Tables 4–7: type I error and power with 5 strata) | as in the paper | the paper's tables within MC error | TODO (paper paywalled; settings must be read from the paper) |
+Each `runs/<k>/` has input.json, params.json, seed.txt, expected.json, actual.json, CHECK.md and its scripts; runs/1
+and 2 share `common.R`. psrwe 3.2-2, survival 3.8.3, all run on Harvard Cannon, R 4.5.1 (`3/setup_cannon.sh`).
+actual.json has n_checks, n_passed, verdict and `pass` over every criterion of expected.json.
+
+| # | run | reference and tolerance | result |
+|---|---|---|---|
+| 1 | one stratum, no borrowing, 20 data sets | survival::survfit / survdiff; 1e-10 | partly passed, 6/7: naive RMST SE 0.8 % too large (integral to the next event time after τ) |
+| 2 | the pipeline written again in base R, 10 data sets | psrwe; 1e-10 (overlap 2e-3) | passed, 16/16 |
+| 3 | Chen et al. (2024) Tables 4–7, 14 rows × 3,000 (Cannon) | the paper's tables; 3 MC SE | partly reproduced, 128/129: S1N_K5 log-rank jackknife rate 0.054 vs 0.038, over the limit by 0.0009 |

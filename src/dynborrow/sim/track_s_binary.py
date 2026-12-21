@@ -182,7 +182,8 @@ if len(DESIGNS) > ORIGINAL_LAYOUT_DESIGNS + EXT_LAYOUT_DESIGNS:
 # ---- methods -------------------------------------------------------------------------------------------------------
 R2_THRESHOLDS = (0.99, 0.985, 0.98, 0.975) + tuple(round(0.97 - 0.005 * i, 3) for i in range(19))   # 0.99 .. 0.88
 COMMENSURATE_MCMC = {"chains": 2, "iter": 1500, "warmup": 500, "adapt_delta": 0.95}                   # grid_v1's settings
-RMAP_TAU = {"dist": "HalfNormal", "scale": 0.5}                                                         # the engine's default, written out
+RMAP_TAU = {"dist": "HalfNormal", "scale": 0.5}                                                         # the engine default until RMAP 1.3; kept so stored runs stay comparable
+RMAP_N_COMPONENTS = 3                    # the engine default until RMAP 1.4 (now 4), written out so the grids stay comparable
 # the zero-borrowing limit of each ladder: a configuration of the method's own analysis that borrows nothing. SAM (weight
 # 0: the vague Beta(1, 1) component alone) and NPP (a0 = 0: the Beta(1, 1) initial prior alone) reduce exactly to the
 # no-borrowing analysis, which their parameters can approach but not reach (prior odds > 0, Beta(1, b) with b finite), so
@@ -209,10 +210,12 @@ def calibration_configurations() -> list:
     commensurate tau ~ Gamma(1, 1 / (T v)) with v = P_POP (1 - P_POP), a prior mean of T current-control patients' worth
     of precision on the logit scale (the binary analogue of the continuous ladder's Gamma(1, sigma^2 / T))."""
     v = P_POP * (1 - P_POP)
-    out = [_cfg("no_borrow", "NO_BORROW", {})]
-    out += [_cfg(f"nb_p{t:g}", "NO_BORROW", {}, t) for t in R2_THRESHOLDS if t != 0.975]
-    out += [_cfg(f"pp_a0_{a:g}", "PP_FIXED", {"a0": a}) for a in (0.5, 0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0)]
-    out += [_cfg(f"rmap_w{w:g}", "RMAP", {"robust_weight": w, "tau_prior": dict(RMAP_TAU)}) for w in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 1)]
+    out = [_cfg("no_borrow", "NO_BORROW", {"engine": "analytic"})]
+    out += [_cfg(f"nb_p{t:g}", "NO_BORROW", {"engine": "analytic"}, t) for t in R2_THRESHOLDS if t != 0.975]
+    # NO_BORROW and PP_FIXED: the analytic engine written out (the register default is hdbayes since NO_BORROW 2.0 and
+    # PP_FIXED 2.0), so the grids stay comparable with the stored results
+    out += [_cfg(f"pp_a0_{a:g}", "PP_FIXED", {"a0": a, "engine": "analytic"}) for a in (0.5, 0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0)]
+    out += [_cfg(f"rmap_w{w:g}", "RMAP", {"robust_weight": w, "tau_prior": dict(RMAP_TAU), "n_components": RMAP_N_COMPONENTS}) for w in (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 1)]
     out += [_cfg(f"sam_d{d:g}sd", "SAM", {"delta": round(d * SD_REF, 6), "informative_prior": "pooled_beta"})
             for d in (0.5, 0.35, 0.25, 0.2, 0.15, 0.1, 0.05)]
     out += [_cfg(f"sam_d{d:g}sd_q{q:g}", "SAM", {"delta": round(d * SD_REF, 6), "informative_prior": "pooled_beta", "prior_odds": q})
@@ -221,12 +224,14 @@ def calibration_configurations() -> list:
     out += [_cfg(f"discount_scale{s:g}", "DISCOUNT_PRIOR", {"discount_function": "weibull", "alpha_max": 1, "weibull_scale": s})
             for s in (0.135, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 5.0)]
     out.append(_cfg("discount_amax0", "DISCOUNT_PRIOR", {"discount_function": "weibull", "alpha_max": 0}))
-    out += [_cfg(f"npp_b{b:g}", "NPP", {"a0_prior": {"dist": "beta", "a": 1, "b": b}}) for b in (1, 2, 5, 10, 30, 100, 300, 1000)]
+    out += [_cfg(f"npp_b{b:g}", "NPP", {"a0_prior": {"dist": "beta", "a": 1, "b": b}, "engine": "quadrature"}) for b in (1, 2, 5, 10, 30, 100, 300, 1000)]
+    # COMMENSURATE: the rstan reference engine written out (the register default is psborrow2), so
+    # the grids stay comparable with the stored results
     out += [_cfg(f"commensurate_T{t:g}", "COMMENSURATE", {"tau_prior": {"dist": "gamma", "shape": 1, "rate": round(1 / (t * v), 10)},
-                                                          "mcmc": dict(COMMENSURATE_MCMC)}) for t in (100, 30, 10, 3, 1, 0.3)]
+                                                          "mcmc": dict(COMMENSURATE_MCMC), "engine": "rstan"}) for t in (100, 30, 10, 3, 1, 0.3)]
     # no borrowing in the commensurate analysis: the external likelihood dropped, tau fixed at 1, so the current control
     # log-odds has the proper prior N(0, 10^2 + 1) of the model's own baseline prior (COMMENSURATE 1.2)
-    out.append(_cfg("commensurate_noext", "COMMENSURATE", {"drop_external": True, "tau_fixed": 1, "mcmc": dict(COMMENSURATE_MCMC)}))
+    out.append(_cfg("commensurate_noext", "COMMENSURATE", {"drop_external": True, "tau_fixed": 1, "mcmc": dict(COMMENSURATE_MCMC), "engine": "rstan"}))
     return out
 
 
@@ -247,7 +252,7 @@ def r2_grid(step: float) -> list:
 
 def r2_config(t: float) -> dict:
     """A trial-only member at threshold t outside the stored ladder (retuned from replicate-level scores): nb_s<t>."""
-    return _cfg(f"nb_s{t:g}", "NO_BORROW", {}, t)
+    return _cfg(f"nb_s{t:g}", "NO_BORROW", {"engine": "analytic"}, t)
 
 
 def resolve_config(config_id: str) -> dict:
@@ -345,19 +350,19 @@ def joint_config(config_id: str, design: str) -> dict:
     method, p = joint_parameters(config_id)
     v = variance_unit_of(design)
     if method == "NO_BORROW":
-        return _cfg(config_id, method, {}, None if config_id == "no_borrow" else p["threshold"])
+        return _cfg(config_id, method, {"engine": "analytic"}, None if config_id == "no_borrow" else p["threshold"])
     if method == "FULL_POOL":
-        return _cfg(config_id, method, {})
+        return _cfg(config_id, method, {"engine": "analytic"})
     if method == "PP_FIXED":
         if "a0" in p:                                   # an a0 value (the add-on grid; the calibration ladder's ids and params)
-            return _cfg(config_id, method, {"a0": p["a0"]})
-        return _cfg(config_id, method, {"a0": round(p["borrowed_patients"] / history_total(design), 12)})
+            return _cfg(config_id, method, {"a0": p["a0"], "engine": "analytic"})
+        return _cfg(config_id, method, {"a0": round(p["borrowed_patients"] / history_total(design), 12), "engine": "analytic"})
     if method == "NPP":
         m, c = p["a0_mean"], p["a0_concentration"]
-        return _cfg(config_id, method, {"a0_prior": {"dist": "beta", "a": round(m * c, 10), "b": round((1 - m) * c, 10)}})
+        return _cfg(config_id, method, {"a0_prior": {"dist": "beta", "a": round(m * c, 10), "b": round((1 - m) * c, 10)}, "engine": "quadrature"})
     if method == "RMAP":
         return _cfg(config_id, method, {"robust_weight": 1 if config_id == "rmap_w1" else p["robust_weight"],
-                                        "tau_prior": {"dist": "HalfNormal", "scale": p["tau_scale"]}})
+                                        "tau_prior": {"dist": "HalfNormal", "scale": p["tau_scale"]}, "n_components": RMAP_N_COMPONENTS})
     if method == "SAM":
         return _cfg(config_id, method, {"delta": round(p["delta_sd"] * sd_ref_of(design), 6), "informative_prior": "pooled_beta",
                                         "prior_odds": p["prior_odds"]})
@@ -368,9 +373,10 @@ def joint_config(config_id: str, design: str) -> dict:
                                         "weibull_shape": p["weibull_shape"]})
     if method == "COMMENSURATE":
         if config_id == "commensurate_noext":
-            return _cfg(config_id, method, {"drop_external": True, "tau_fixed": 1, "mcmc": dict(COMMENSURATE_MCMC)})
+            return _cfg(config_id, method, {"drop_external": True, "tau_fixed": 1, "mcmc": dict(COMMENSURATE_MCMC), "engine": "rstan"})
         t, s = p["T"], p["gamma_shape"]
-        return _cfg(config_id, method, {"tau_prior": {"dist": "gamma", "shape": s, "rate": round(s / (t * v), 10)}, "mcmc": dict(COMMENSURATE_MCMC)})
+        return _cfg(config_id, method, {"tau_prior": {"dist": "gamma", "shape": s, "rate": round(s / (t * v), 10)}, "mcmc": dict(COMMENSURATE_MCMC),
+                                        "engine": "rstan"})
     if config_id == "ttp_a1":
         return _cfg(config_id, method, {"alpha_test": 1, "test": "chisq"})
     return _cfg(config_id, method, {"alpha_test": p["alpha_test"], "test": p["test"]})

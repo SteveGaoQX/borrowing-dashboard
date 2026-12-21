@@ -105,3 +105,17 @@ def test_a_label_na_stays_text_while_missing_and_non_numeric_covariates_are_stil
         bad.loc[4, "x2"] = value
         bad.to_csv(out, index=False)
         assert any(message in e for e in participant_level_issues(ds, tmp_path)), value
+
+
+def test_an_outcome_listed_as_a_covariate_is_refused():
+    """The outcome (or a design column) among the covariates would be regressed on itself; mirrors pl_issues() in R."""
+    import json
+    from dynborrow import EXAMPLES_DIR
+    from dynborrow.schemas import participant_level_issues
+    d = EXAMPLES_DIR / "datasets"
+    ds = json.loads((d / "synthetic_pscl_imbalanced_v1.json").read_text())
+    assert participant_level_issues(ds, d) == []
+    ds["participant_level"]["columns"]["covariates"] = ["outcome", "x1"]
+    assert any("covariate outcome is also a record column" in e for e in participant_level_issues(ds, d))
+    ds["participant_level"]["columns"]["covariates"] = ["x1", "arm"]
+    assert any("covariate arm is also a record column" in e for e in participant_level_issues(ds, d))

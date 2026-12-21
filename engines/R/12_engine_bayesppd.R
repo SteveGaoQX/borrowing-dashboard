@@ -37,6 +37,7 @@ engine_pp_fixed_bayesppd <- function(dataset, params, estimand, execution, rules
 # reference; with several it is a different formulation and is labelled as such.
 engine_npp_bayesppd <- function(dataset, params, estimand, execution, rules = list()) {
   if (is_continuous(dataset)) stop("the BayesPPD engine is binary only; use engine 'quadrature' for a continuous endpoint", call. = FALSE)
+  npp_binary_settings_check(params, "BayesPPD")
   need_package("BayesPPD")
   hc <- hist_counts(dataset)
   if (hc$H == 0) stop("NPP requires at least one historical study")

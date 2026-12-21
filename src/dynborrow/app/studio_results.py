@@ -206,7 +206,7 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             attention[r["config_id"]].append("balance")
             bal_attn = True
         elif worst[0] > limit:
-            where = "after weighting" if worst[2] == "after_weighting" else "within the strata"
+            where = S.after_text(ps) if worst[2] == "after_weighting" else "within the strata"
             bal_items.append(f"{name}: {worst[1]} still differs {where} (|SMD| {worst[0]:.2f}; limit {limit:g}).")
             row_notes[r["config_id"]].append(f"Balance after adjustment failed: {worst[1]} still differs {where} "
                                              f"(|SMD| {worst[0]:.2f}; limit {limit:g}).")
@@ -234,6 +234,8 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
                 problems.append(f"low overlap in stratum {', '.join(map(str, low))} (below {ov_limit:g})")
             if few:
                 problems.append(f"fewer than {min_ext} external controls in stratum {', '.join(map(str, few))}, which borrows nothing")
+        if ps.get("overlap_measured") is False:
+            problems.insert(0, "no overlap could be measured (too few external controls left after trimming); nothing borrowed")
         if problems:
             ov_items.append(f"{name}: " + "; ".join(problems) + ".")
             row_notes[r["config_id"]].append("Overlap: " + "; ".join(problems) + ".")
@@ -241,25 +243,36 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
             ov_attn = True
         else:
             ov_items.append(f"{name}: overlap within the engine's limits.")
-    no_result = [r for r in base if r.get("uses_covariates") and (res.get(r["config_id"]) or {}).get("status") != "ok"]
+    # these two checks read propensity-score diagnostics only. Methods are sorted by their adjustment label, not by
+    # whether diagnostics came back: the PS family ("PS-..." labels) is checked (a PS result without diagnostics is not
+    # a pass, as above); a regression-adjusted method (ADJ_REG, SREC, COMMENSURATE that fitted covariates) is named as not
+    # covered, unless its result does carry PS diagnostics (ADJ_REG with PS weighting), which the checks above read.
+    label = lambda r: S.adjustment_label(r["method_id"], r.get("uses_covariates"))
+    no_result = [r for r in base if r.get("uses_covariates") and label(r).startswith("PS-")
+                 and (res.get(r["config_id"]) or {}).get("status") != "ok"]
     gone = ", ".join(S.short_name(r["method_id"], register) for r in no_result)
+    # startswith: SREC's label is "regression-adjusted (AIPW)"
+    regression = [r for r in base if label(r).startswith("regression-adjusted") and (res.get(r["config_id"]) or {}).get("status") == "ok"
+                  and not ((res.get(r["config_id"]) or {}).get("borrowing") or {}).get("ps_diagnostics")]
+    reg_note = (f" Regression adjustment ({', '.join(S.short_name(r['method_id'], register) for r in regression)}) is not "
+                "covered by the balance and overlap checks.") if regression else ""
     if not adj and no_result:
         for key in ("balance", "overlap"):
-            add(key, "Not run", f"The covariate-adjusted method{'s' if len(no_result) > 1 else ''} gave no result ({gone}).")
+            add(key, "Not run", f"The propensity-score method{'s' if len(no_result) > 1 else ''} gave no result ({gone}).{reg_note}")
     elif not adj:
-        add("balance", "Not applicable", "No covariate-adjusted method in this run.")
-        add("overlap", "Not applicable", "No covariate-adjusted method in this run.")
+        add("balance", "Not applicable", f"No propensity-score method in this run.{reg_note}")
+        add("overlap", "Not applicable", f"No propensity-score method in this run.{reg_note}")
     else:
         if no_result:
             bal_items.append(f"{gone}: no result.")
             ov_items.append(f"{gone}: no result.")
         add("balance", "Fail" if bal_fail else ("Attention" if bal_attn else "Pass"),
-            " ".join(i for i in bal_items if "still differs" in i or "reported no" in i or "no balance" in i) if (bal_fail or bal_attn)
-            else "Every adjusted method that ran within the limit." if no_result else "Every adjusted method within the limit.",
+            (" ".join(i for i in bal_items if "still differs" in i or "reported no" in i or "no balance" in i) if (bal_fail or bal_attn)
+             else "Every propensity-score method that ran within the limit." if no_result else "Every propensity-score method within the limit.") + reg_note,
             bal_items)
         add("overlap", "Attention" if ov_attn else "Pass",
-            " ".join(i for i in ov_items if "within the engine" not in i and not i.endswith("no result.")) if ov_attn
-            else "Every adjusted method that ran within the limits." if no_result else "Every adjusted method within the limits.",
+            (" ".join(i for i in ov_items if "within the engine" not in i and not i.endswith("no result.")) if ov_attn
+             else "Every propensity-score method that ran within the limits." if no_result else "Every propensity-score method within the limits.") + reg_note,
             ov_items)
     # 5. sampling convergence (MCMC methods only)
     cv_items, cv_problems, cv_fail, cv_attn, mcmc = [], [], False, False, 0
@@ -274,6 +287,10 @@ def run_checks(cov: dict | None, outcome: dict | None, rows: list[dict], results
         div_reported = _has_key(result, "divergent_transitions")
         warns = [" ".join(str(w).split()).rstrip(". ") for w in result.get("warnings") or []]
         flags = [w for w in warns if CONVERGENCE_RE.search(w)]
+        grid = S.unresolved_a0_grid(result)            # NPP hdbayes: log C(a0) too coarse where a0 sits (warned, not refused)
+        if grid:
+            grid = grid.rstrip(". ")
+            flags = [grid, *[w for w in flags if w != grid]]
         slow = [w for w in warns if EFFICIENCY_RE.search(w) and w not in flags]
         own_flag = r["method_id"] not in RHAT_UNFLAGGED
         limit = RHAT_ENGINE_LIMIT if own_flag else RHAT_UNFLAGGED_LIMIT

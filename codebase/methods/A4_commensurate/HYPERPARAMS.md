@@ -6,22 +6,30 @@
 
 Historical interval log hazards have independent Normal(log(0.1), 2²) priors in the supplied time unit; these provisional values require review for the time scale and clinical setting. Current-control log hazards are Normal(historical log hazard, 1 / tau), with one shared precision tau ~ Gamma(2, 2), shape/rate. The plan's `log_hr_prior` supplies the Normal prior for the single proportional-hazards treatment log hazard ratio; absent that, the survival helper defaults to Normal(0, 10²). These priors are not calibrated to a published trial and prior sensitivity remains to be assessed. `tau_fixed > 0` fixes tau for reference checks; zero estimates tau. Default MCMC uses 4 chains, 1000 warmup and adapt_delta 0.95; total iterations per chain are 1000 plus the requested number of draws divided across chains (rounded up). Historical studies are pooled. The model is exposed as COMMENSURATE_SURV in development mode and remains validation-pending.
 
-## Platform engine (in-house Stan program, register `COMMENSURATE` params_schema)
+## Platform engine (psborrow2 wrapper, register `COMMENSURATE` 2.0 params_schema)
 
 | hyperparameter | meaning | default | how to choose | when to change |
 |---|---|---|---|---|
-| `tau_prior` = Gamma(shape, rate) | prior on the commensurability **precision** τ (α_c ~ N(α_ext, 1/τ)) | Gamma(0.001, 0.001) | Prespecify; elicit via the implied prior on the logit gap α_c − α_ext (e.g. how likely is a gap > 0.5 on the logit scale) and check by simulating type I error / power under drift | Always run a sensitivity grid (e.g. Gamma(0.01, 0.01), Gamma(1, 0.1), a half-normal on 1/√τ); change when operating characteristics under conflict are unacceptable |
-| `baseline_prior` = N(mean, sd) | prior on the external control log-odds α_ext | N(0, 10) | Weakly informative on the logit scale; sd 10 is very flat (sd 2.5 is a common alternative) | If the external cohort is tiny or has 0 / n events |
-| `trt_prior` = N(mean, sd) | prior on the log-OR β (not borrowed) | N(0, 10) | Weakly informative | Rarely; sensitivity only |
-| `tau_fixed` | 0 = estimate τ; > 0 holds τ fixed | 0 | Use only for degenerate checks (τ = 1e6 → pooling, 1e-6 → no borrowing) | Validation runs |
-| `engine` | rstan (primary) or psborrow2 (cross-check, Rockfish) | rstan | — | Cross-validation |
-| `mcmc` chains / iter / warmup / adapt_delta | sampler settings | 4 / 3000 / 1000 / 0.95 (engine also sets max_treedepth 12) | Increase iter if n_eff is low; raise adapt_delta if divergences appear | Divergences, R-hat > 1.01 |
+| `tau_prior` = Gamma(shape, rate) | prior on the commensurability **precision** τ (α_c ~ N(α_ext, 1/τ)); the most important setting | Gamma(0.001, 0.001) | Prespecify. Gamma(0.001, 0.001) is not vague: it puts its mass at very small and very large τ, so it tends to borrow almost nothing or almost everything. Compare it with Gamma(1, x) (a smaller x borrows more); elicit via the implied prior on the gap α_c − α_ext and check type I error / power under drift | Always show the sensitivity; change when operating characteristics under conflict are unacceptable |
+| `baseline_prior` = N(mean, sd) | prior on the external control intercept α_ext (log-odds) | N(0, 10) | Weakly informative on the logit scale; sd 10 is very flat (sd 2.5 is a common alternative) | If the external cohort is tiny or has 0 / n events |
+| `trt_prior` = N(mean, sd) | prior on the treatment coefficient β (log-OR conditional on the covariates; not borrowed); mean and sd both used | N(0, 10) | Weakly informative | Rarely; sensitivity only |
+| `covariate_prior_scale` | prior sd of each covariate slope per sd of that covariate: slope_k ~ N(0, (scale / sd_k)²) per unit, sd_k over the records used | 10 (log-odds per covariate sd) | Wide by default; psborrow2 itself has no default for covariate priors | A smaller value pulls the covariate adjustment toward none |
+| `adjust` | true: fit the participant-level covariates when the dataset has records; false: fit the summary data without covariates | true | — | To compare with and without covariate adjustment |
+| `engine` | psborrow2 (the analysis engine) or rstan (in-house reference for tests and benchmarks: summary data, no covariates, treatment prior centred at 0) | psborrow2 | — | Tests and benchmarks only |
+| `tau_fixed`, `drop_external` | reference engine only: a positive `tau_fixed` holds τ fixed; `drop_external` drops the external likelihood (the no-borrowing end in benchmarks); given with the default engine, the run uses the reference engine (binary rstan, continuous quadrature) and the result notes it | absent | Degenerate checks (τ = 1e6 → pooling, 1e-6 → no borrowing) | Validation runs, benchmarks |
+| `mcmc` chains / iter / warmup / adapt_delta / max_treedepth | sampler settings (iter counts warmup) | 4 / 3000 / 1000 / 0.99 / 12 (adapt_delta 0.95 on the rstan references) | Increase iter if bulk ESS is low; with the default Gamma(0.001, 0.001) tau prior some divergences remain at 0.99 and are reported as warnings | Divergences, R-hat > 1.01 |
 
-Continuous endpoint (2026-10-27, `params_schema_by_endpoint.continuous`): the same parameters in outcome units. Defaults:
-`tau_prior` Gamma(0.001, 0.001 σ_ref²) with σ_ref the current-control sd (the binary default applied to τ σ_ref², so the
-borrowing does not depend on the outcome's units; kept by Steve on 2026-10-27), `baseline_prior` = the plan's control vague
-prior, `trt_prior` N(0, (100 σ_ref)²); `engine` quadrature (default; τ integrated numerically, exact otherwise) or rstan;
-`mcmc` for rstan only.
+Continuous endpoint (`params_schema_by_endpoint.continuous`): the same parameters in outcome units, σ_ref the
+current-control sd. Defaults: `tau_prior` Gamma(0.001, 0.001 σ_ref²) (the binary default applied to τ σ_ref², so the
+borrowing does not depend on the outcome's units), `baseline_prior` = the plan's control vague prior, `trt_prior`
+N(0, (100 σ_ref)²), `covariate_prior_scale` 100 (slope prior sd per covariate sd, in current-control sds:
+slope_k ~ N(0, (100 σ_ref / sd_k)²)), and `sd_prior` = half-Cauchy(σ_ref, 5 σ_ref) on the one outcome sd of all
+patients (psborrow2's form: a Cauchy density restricted to sd > 0; psborrow2 itself has no default). The fit runs on y / σ_ref with
+these priors rescaled (6 significant digits), so with the defaults they are fixed numbers (Gamma(0.001, 0.001),
+N(0, 100²), half-Cauchy(1, 5), slopes N(0, 100²) per covariate sd) and one compiled program serves datasets with
+different sds. The engine is left
+out of a continuous plan to run psborrow2; `quadrature` (τ integrated numerically, exact otherwise) and `rstan` are the
+in-house references with the arm sds known, the only engines that take `tau_fixed`.
 
 ## psBayesborrow `commensurate.bin` (used in the smoke test only — a different definition)
 

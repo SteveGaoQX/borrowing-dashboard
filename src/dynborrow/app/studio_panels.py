@@ -96,9 +96,10 @@ def test_rows(rows: list[dict], verdicts: list[dict], cut: float | None, level: 
         if v.get("kind") == "probability" and v.get("value") is not None and cut is not None:
             val, thr = 1.0 - float(v["value"]), 1.0 - cut
             text = f"P({hyp['complement']}) {_fmt_vs(val, thr, bool(v.get('meets')))}"
-        elif v.get("kind") == "p_value" and v.get("value") is not None and level is not None:
-            val, thr = float(v["value"]), level
-            text = f"p {_fmt_vs(val, thr, bool(v.get('meets')))}"
+        elif v.get("kind") == "p_value" and v.get("value") is not None and v.get("level", level) is not None:
+            # a two-sided test (PSKM) is judged at twice the one-sided level and only in the rule's direction
+            val, thr = float(v["value"]), float(v.get("level", level))
+            text = f"{'two-sided ' if v.get('sides') == 'two-sided' else ''}p {_fmt_vs(val, thr, bool(v.get('meets')))}"
         else:
             val, thr, text = None, None, ("no result" if r.get("status") != "ok" else "not judged")
         out.append({"config_id": r["config_id"], "method_id": r["method_id"], "name": name, "value": val,
@@ -117,8 +118,10 @@ def test_rows(rows: list[dict], verdicts: list[dict], cut: float | None, level: 
     shared = ths[0] if ths and all(math.isclose(t, ths[0], rel_tol=1e-9, abs_tol=0.0) for t in ths) else None
     note = (f"Rejects H₀ in the shaded zone, below {shared:g}: one-sided p, or posterior P({hyp['complement']})."
             if shared is not None else
-            f"Each row rejects H₀ below its own mark: one-sided p below {level:g} (frequentist), posterior "
-            f"P({hyp['complement']}) below {1 - cut:g} (Bayesian)." if cut is not None and level is not None else "")
+            f"Each row rejects H₀ below its own mark: one-sided p below {level:g} (frequentist"
+            + (f"; two-sided p below {2 * level:g}, in the direction of benefit only" if any(
+                (by.get(x["config_id"]) or {}).get("sides") == "two-sided" for x in out) else "")
+            + f"), posterior P({hyp['complement']}) below {1 - cut:g} (Bayesian)." if cut is not None and level is not None else "")
     return {"rows": out, "sentence": sentence, "shared_threshold": shared, "note": note}
 
 
