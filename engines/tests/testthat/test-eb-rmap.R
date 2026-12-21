@@ -51,7 +51,7 @@ test_that("binary EB-rMAP with one historical study uses the study's Beta, as th
     expect_equal(r$borrowing$conflict_diagnostics$w_eb, ev$wEB(tab, xc))
     expect_match(r$borrowing$prior_description, "Beta(1 + 30, 1 + 100 - 30)", fixed = TRUE)
     expect_match(r$warnings, "one historical study", all = FALSE)
-    expect_match(r$engine$`function`, "one historical study used directly, no sampling", fixed = TRUE)
+    expect_match(r$engine$`function`, "one historical study used directly, no chain-based fit", fixed = TRUE)
     expect_false(grepl("gMAP", r$engine$`function`, fixed = TRUE))            # Studio would read gMAP as MCMC
     expect_false("max_rhat" %in% names(r$borrowing$conflict_diagnostics))    # and an R-hat field, even empty, too
   }

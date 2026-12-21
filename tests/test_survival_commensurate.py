@@ -108,3 +108,24 @@ def test_a_malformed_exposure_array_is_an_incompatibility_not_an_exception():
         assert not rows["COMMENSURATE_SURV"]["compatible"]
         assert any("one number per interval" in m for m in rows["COMMENSURATE_SURV"]["reasons"])
         assert "NO_BORROW" in rows
+    # every entry is checked, not just the length and the last one; a summary the engine needs may not be missing
+    def put(d, where, field, f):
+        arm = d["historical"][0] if where == "hist" else d["current"][where]
+        if f is None:
+            arm.pop(field)
+        else:
+            arm[field] = f(arm[field])
+    cases = [("treatment", "interval_exposure", lambda e: ["x"] + e[1:]),
+             ("treatment", "interval_exposure", lambda e: e[:-1] + [None]),
+             ("control", "interval_exposure", lambda e: [-1.0] + e[1:]),
+             ("control", "interval_events", lambda e: [float("inf")] + e[1:]),
+             ("hist", "interval_exposure", lambda e: [10 ** 400] + e[1:]),
+             ("hist", "interval_events", lambda e: [True] + e[1:]),
+             ("hist", "interval_events", None)]
+    for where, field, f in cases:
+        d = json.loads(json.dumps(ds))
+        put(d, where, field, f)
+        msg = commensurate_surv_data_issues(d)
+        assert len(msg) == 1 and field in msg[0] and "does not have one number per interval" in msg[0], (where, field, msg)
+        assert ("historical study" if where == "hist" else f"current {where} arm") in msg[0]
+        assert not {r["method_id"]: r for r in MethodRegister().compatibility(d)}["COMMENSURATE_SURV"]["compatible"]

@@ -113,7 +113,7 @@ engine_eb_rmap <- function(dataset, params, estimand, execution, rules = list())
                      list(control_prior_mixture = mixture_components(prior, "map", "robust", if (w > 0) 1 else 0)))
   out$warnings <- eb_rmap_warnings(hc$H, wr$ppp, fm$max_rhat)
   out$engine <- engine_meta("EBrmap", "RBesT", paste0("eb_rmap_weight_binary (the authors' EB_rMAP loop body at the observed count; reference: EBrmap 1.0 EB_rMAP, codebase/packages/EBrmap, commit 1092266) + ",
-                                                    if (single) "mixbeta/robustify/postmix (one historical study used directly, no sampling)" else "gMAP/automixfit/robustify/postmix"))
+                                                    if (single) "mixbeta/robustify/postmix (one historical study used directly, no chain-based fit)" else "gMAP/automixfit/robustify/postmix"))
   out
 }
 
@@ -182,6 +182,6 @@ engine_eb_rmap_normal <- function(dataset, params, estimand, execution, rules = 
                                                         if (is.null(params$robust_mean)) "the historical MAP mean, so the historical data still shape the prior through its centre"
                                                         else "robust_mean as set in the plan"))
   out$engine <- engine_meta("EBrmap", "RBesT", paste0("EBrmap 1.0 EB_rMAP/wEB (codebase/packages/EBrmap, commit 1092266) + ",
-                                                    if (single) "mixnorm/robustify/postmix (one historical study used directly, no sampling)" else "gMAP(gaussian)/automixfit/robustify/postmix"))
+                                                    if (single) "mixnorm/robustify/postmix (one historical study used directly, no chain-based fit)" else "gMAP(gaussian)/automixfit/robustify/postmix"))
   out
 }

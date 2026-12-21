@@ -346,24 +346,45 @@ def read_records(path, ds: dict) -> "pd.DataFrame":
     return df
 
 
+def _interval_numbers(v, K: int) -> list[float] | None:
+    """K finite, non-negative numbers, or None (not a list, wrong length, a null, a word, a bool, inf or a number too large
+    for a float)."""
+    if not isinstance(v, list) or len(v) != K:
+        return None
+    out = []
+    for x in v:
+        if x is None or isinstance(x, bool):
+            return None
+        try:
+            f = float(x)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not math.isfinite(f) or f < 0:
+            return None
+        out.append(f)
+    return out
+
+
 def commensurate_surv_data_issues(ds: dict) -> list[str]:
     """What COMMENSURATE_SURV needs from the intervals beyond their number (the register's compatibility uses it too, so
-    list_methods does not offer the method for data it then refuses): follow-up in the last interval."""
+    list_methods does not offer the method for data it then refuses): every arm's interval summaries (the engine fits
+    them, not the records), and follow-up in the last interval. A malformed upload gives a reason, never an exception
+    (the table must still render)."""
     K = len((ds.get("endpoint") or {}).get("time_breaks") or []) - 1
     if K < 2:
         return []
-    arms = [(ds.get("current") or {}).get("treatment") or {}, (ds.get("current") or {}).get("control") or {}, *(ds.get("historical") or [])]
+    cur = ds.get("current") or {}
+    hist = ds.get("historical") or []
+    arms = [("current treatment arm", cur.get("treatment")), ("current control arm", cur.get("control"))]
+    arms += [(f"historical study {h.get('study_id', i + 1) if isinstance(h, dict) else i + 1}", h) for i, h in enumerate(hist)]
     last = []
-    for arm in arms:
-        e = arm.get("interval_exposure") if isinstance(arm, dict) else None
-        if e is None:
-            continue        # participant-level arm: no interval summary to read here
-        try:
-            if not isinstance(e, list) or len(e) != K:
-                raise ValueError
-            last.append(float(e[K - 1] or 0))
-        except (TypeError, ValueError):   # a malformed upload: a reason, never an exception (the table must still render)
-            return [f"COMMENSURATE_SURV: an arm's interval_exposure does not have one number per interval ({K}); check the survival summary"]
+    for name, arm in arms:
+        arm = arm if isinstance(arm, dict) else {}
+        for field in ("interval_events", "interval_exposure"):
+            if _interval_numbers(arm.get(field), K) is None:
+                return [f"COMMENSURATE_SURV: the {name}'s {field} is missing or does not have one number per interval ({K}), "
+                        "each finite and not negative; check the survival summary"]
+        last.append(_interval_numbers(arm["interval_exposure"], K)[K - 1])
     if not any(x > 0 for x in last):
         return ["COMMENSURATE_SURV: no arm has follow-up in the last interval; psborrow2 drops a cut point at or beyond "
                 "the longest follow-up, so leave the empty interval out of time_breaks"]
