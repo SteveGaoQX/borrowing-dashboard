@@ -98,6 +98,8 @@ Package, function and file names stay in English, numbers are copied exactly, an
 belong to no endpoint); the checklist shows one column per key, and `count` (out of version one) is kept but not shown.
 Status values (`codebase confirmed`, `validated`, …) stay in English; the sheet's Legend tab explains them in Chinese.
 `validation_summary_en` is the one explanatory field written in English, because the Borrowing Studio shows it.
+These writing rules are for this checklist. The current target is a different table, the professor's minimum set (what
+model each method fits and whether it takes covariates). Steve, 2026-12-20: 「呃，是的，我好像要求过，但是我们现在做的是另外一件事。我们现在是为了做老师是要说的那个 minimum sets，而且具体的每个方法是 run 什么 model，然后是否接受 covariance 那个 minimum sets 的那个表格来做的。现在又 target 又不太一样。」
 The English wording before this change is in git history (commit `07bb283`).
 
 `method_id` is the identifier in `src/dynborrow/register/methods.yaml` when the method is registered there, else `null`.

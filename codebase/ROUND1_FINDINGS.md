@@ -138,8 +138,10 @@ table, defects in upstream packages, open decisions, and the questions they aske
 
 ## 2026-10-20 — Steve's answers and the second pass over his own code
 
-Decisions (Steve): the validation rule above is accepted; B12 PIP is reopened as a kept row (WOW uses it); this work stays
-within the stat_ai / borrowing-platform scope — no recommendations about Steve's papers (WOW, T-RECS).
+Decisions recorded here (no record of Steve's own words for them): the validation rule above is used; B12 PIP is
+reopened as a kept row (WOW uses it); this work stays within the stat_ai / borrowing-platform scope — no recommendations
+about Steve's papers (WOW, T-RECS). Asked on 2026-12-20 whether he had accepted the validation rule, Steve said:
+「我觉得如果我真的仔细的看了一下，然后我把那些所有呃需要我决定的，我已经决定好了，那就过了呀，不要再不要再反复的那种审核。」
 
 Checks run this morning (numbers recorded in each folder):
 
