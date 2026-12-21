@@ -150,6 +150,13 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             effective = register.validate_params(method_id, params, endpoint)
         except Exception:                  # e.g. a required value is still missing
             effective = dict(params)
+        derived_values = {}
+        if method_id == "SAM" and endpoint in ("binary", "continuous") and "informative_prior" not in params:
+            # SAM 1.5: the MAP prior by default with two or more historical studies, the study itself with one
+            several = len(dataset.get("historical") or []) >= 2
+            effective["informative_prior"] = "map" if several else ("pooled_beta" if endpoint == "binary" else "pooled_normal")
+            derived_values["informative_prior"] = ("map (two or more historical studies)" if several else
+                                                   "the historical study itself (one study)")
         rows = []
         for key, prop in props.items():
             if key not in guide:
@@ -164,7 +171,7 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             elif "default" in prop:
                 value, source = show_value(prop["default"]), "register default"
             else:
-                derived = UNSET_DEFAULTS.get((method_id, endpoint)) if key == "delta" else None
+                derived = UNSET_DEFAULTS.get((method_id, endpoint)) if key == "delta" else derived_values.get(key)
                 value, source = (derived or "not set"), "engine default"
             rows.append({"param": key, "value": value, "source": source, "allowed": allowed_text(prop),
                          "default": "required, no default" if key in required else (show_value(prop["default"]) if "default" in prop else "engine default"),

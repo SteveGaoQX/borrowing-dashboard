@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-21"
 changelog:
+  - "2026-12-21: SAM 1.4 -> 1.5 (Steve, 2026-12-20: several historical studies use the MAP prior; SAM method card, decisions 1 and 4): binary and continuous with two or more historical studies use the MAP prior as the informative component by default (was the pooled studies), fitted as for RMAP: binary tau ~ HalfNormal(1) (the SAMprior vignette's; was HalfNormal(0.5) on the map option), continuous HalfNormal(sigma_h / 2), at most 4 mixture components (was 3); n_components and mcmc are settings; warnings for 2 studies and gMAP Rhat > 1.05. One study unchanged (the paper's prior from the study). theta_h is always the informative mean and the weight method follows prior_odds (the engine no longer reads theta_h or method_w). Survival unchanged"
   - "2026-12-21: NO_BORROW 1.2 -> 2.0 and FULL_POOL 1.2 -> 2.0 (Steve, 2026-12-20, method cards item 38): the anchors default to hdbayes, the model of PP_FIXED's engine at a0 = 0 / 1 (binary and continuous: glm.post on the current trial / glm.pp at a0 = 1; survival: pwe.post / pwe.pp at a0 = 1, proportional hazards), covariates following adjust; the closed form stays as engine analytic, which the benchmarks, simulations and stored specs name. The runner refuses saved 1.x anchor analyses that name no engine"
   - "2026-12-21: PP_FIXED 2.0 -> 3.0 and NPP 2.0 -> 3.0 (Steve, 2026-12-20, method cards items 35 and 36): binary NPP defaults to hdbayes glm.npp (logistic, one a0 per historical study each with its own C(a0) by bridge sampling on a refined a0 grid, covariates from the records; quadrature stays as the reference and the benchmarks, simulations and stored specs name it); the binary intercept prior of the hdbayes engines is N(0, 1.8^2), close to Beta(1, 1) on the control rate (was hdbayes' N(0, 10^2)). Continuous and survival unchanged. The runner refuses saved binary PP_FIXED 2.x analyses on hdbayes and binary NPP 1.x / 2.x analyses on the default engine"
   - "2026-12-21: EB_PP 0.1 -> 0.2 (Steve, 2026-12-20, method cards item 52): continuous with several historical studies runs Gravestock & Held (2019) Pooled, one common delta: the studies combined into one precision-weighted mean and SE (known SEs), then equation (4) as before; one study unchanged. Status stays validation_pending"
@@ -598,17 +599,23 @@ methods:
     name: Self-adapting mixture (SAM) prior
     family: discrepancy_weighted
     review_row: A8c
-    version: "1.4"
+    version: "1.5"
     status: ready
     endpoints: [binary, continuous, survival]
     references:
       - Yang, Zhao, Nie, Vallejo, Yuan (2023) SAM: Self-adapting mixture prior to dynamically borrow information from historical data in clinical trials. Biometrics 79:2857-2868.
     model: >
-      Mixture of an informative prior (MAP or pooled-historical Beta) and a vague prior whose weight w is a data-dependent
+      Mixture of an informative prior and a vague prior whose weight w is a data-dependent
       function of a likelihood-ratio test of prior-data conflict given a clinically meaningful margin delta
       (SAMprior::SAM_weight). Posterior via conjugate mixture update. With prior_odds (both endpoints) the likelihood
       ratio R is divided by the odds, w = 1 / (1 + R / prior_odds) (SAMprior's PPR weight; odds 1 = LRT).
-      Continuous (SAMprior normal methods): informative prior pooled-historical normal or the gaussian MAP mixture; LRT
+      Informative prior (SAM 1.5, binary and continuous): with two or more historical studies the MAP prior by default
+      (the paper's Section 2.1 and application; SAMprior's vignettes fit it with RBesT gMAP), fitted as for RMAP and
+      approximated by at most 4 mixture components, tau ~ HalfNormal(1) on the logit scale (binary) or HalfNormal(sigma_h
+      / 2) (continuous), the vignettes' choices; with one study the paper's prior from that study, Beta(a + x_h, b + n_h -
+      x_h) or N(ybar_h, se_h^2); informative_prior = pooled_beta / pooled_normal adds the studies up instead.
+      theta_h is the informative component's mean.
+      Continuous (SAMprior normal methods): LRT
       weight w = 1 / (1 + R) from the current control mean, n and sd at margin delta (outcome units); with prior_odds the
       likelihood ratio R is divided by the odds, w = 1 / (1 + R / prior_odds) (SAMprior's PPR weight; odds 1 = LRT);
       non-informative component SAMprior's unit-information N(theta_h, sigma_h^2) unless nf_prior is given.
@@ -625,11 +632,12 @@ methods:
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       delta: "Clinically meaningful difference between the current and the historical control (response-rate scale for a binary endpoint, outcome units for a continuous one, the control hazard in events per unit of time for survival). The weight comes from a likelihood-ratio test of no difference against a difference of delta. A larger delta makes the weight more decisive in both directions: more borrowing when the data agree, less when they differ by about delta or more; a very small delta pulls the weight towards 1/2 (towards prior_odds / (1 + prior_odds) when prior_odds is set)."
       prior_odds: "Prior odds of no conflict in the weight: 1 (or absent) = the likelihood-ratio weight; below 1 borrows less, above 1 borrows more."
-      informative_prior: "The informative component: the pooled historical data (default) or the MAP prior. The MAP prior allows heterogeneity between studies, so at the same weight it borrows less. Binary and continuous only: on survival the historical studies are added up."
+      informative_prior: "The informative component: the MAP prior (default with two or more historical studies) or the pooled historical data. The MAP prior allows heterogeneity between studies, so at the same weight it borrows less. With one study both are the study itself. Binary and continuous only: on survival the historical studies are added up."
       nf_prior: "The vague component of the mixture; default Beta(1, 1) for a binary endpoint, a unit-information normal prior for a continuous one and Gamma(0.1, 0.1) on the control hazard for survival (the paper's)."
-      tau_prior: "Between-study SD prior of the MAP prior; used only when informative_prior = map (see RMAP)."
-      beta_prior_sd: "Prior SD of the MAP intercept; used only when informative_prior = map (see RMAP)."
-      beta_prior: "Prior on the MAP intercept; used only when informative_prior = map (see RMAP)."
+      tau_prior: "Between-study SD prior of the MAP prior; used only when informative_prior = map, with two or more historical studies (see RMAP)."
+      beta_prior_sd: "Prior SD of the MAP intercept; used only when informative_prior = map, with two or more historical studies (see RMAP)."
+      beta_prior: "Prior on the MAP intercept; used only when informative_prior = map, with two or more historical studies (see RMAP)."
+      n_components: "Largest number of mixture components used to approximate the MAP prior (AIC picks the number); default and maximum 4, as for RMAP. An approximation setting, not a borrowing parameter; used only when informative_prior = map, with two or more historical studies."
     data_requirements: {historical_studies: ">=1", participant_level: false, clinical_margin: required}
     params_schema:
       type: object
@@ -637,9 +645,11 @@ methods:
       required: [delta]
       properties:
         delta: {type: number, exclusiveMinimum: 0, maximum: 1, description: "clinically significant difference on the response-rate scale"}
-        informative_prior: {enum: [map, pooled_beta], default: pooled_beta}
-        tau_prior: {type: object, properties: {dist: {enum: [HalfNormal]}, scale: {type: number}}, description: "used when informative_prior = map"}
-        beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "used when informative_prior = map: SD of the normal prior on the MAP intercept (logit scale, RBesT gMAP beta.prior), as for RMAP"}
+        informative_prior: {enum: [map, pooled_beta], description: "absent: map with two or more historical studies, the study itself (Beta(a + x_h, b + n_h - x_h)) with one; pooled_beta adds the studies up"}
+        tau_prior: {type: object, required: [scale], properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, description: "MAP prior only: between-study SD on the logit scale; absent = HalfNormal(1), the SAMprior binary vignette's and RMAP's"}
+        beta_prior_sd: {type: number, exclusiveMinimum: 0, default: 2, description: "MAP prior only: SD of the normal prior on the MAP intercept (logit scale, RBesT gMAP beta.prior), as for RMAP"}
+        n_components: {type: integer, minimum: 1, maximum: 4, description: "MAP prior only: maximum number of Beta components in the mixture approximation (RBesT automixfit, lowest AIC); absent = 4, as for RMAP"}
+        mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}, description: "MAP prior only: gMAP sampler settings, as for RMAP"}
         nf_prior: {type: object, properties: {dist: {const: beta}, a: {type: number}, b: {type: number}}, default: {dist: beta, a: 1, b: 1}}
         prior_odds: {type: number, exclusiveMinimum: 0, description: "prior odds p(H0: no conflict) / p(H1) in SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight w = 1 / (1 + R) (method LRT, the default). Below 1 favours conflict, so the method borrows less: as delta -> 0 the weight tends to prior_odds / (1 + prior_odds) instead of 1/2 (for an informative mean inside [0.01, 0.99], where SAMprior clips the alternatives) (binary since SAM 1.3, 2026-10-31)"}
     params_schema_by_endpoint:
@@ -649,9 +659,11 @@ methods:
         required: [delta]
         properties:
           delta: {type: number, exclusiveMinimum: 0, description: "clinically significant difference on the outcome-mean scale (outcome units)"}
-          informative_prior: {enum: [map, pooled_normal], default: pooled_normal, description: "pooled_normal: precision-weighted historical means, N(sum(ybar_h / se_h^2) / sum(1 / se_h^2), 1 / sum(1 / se_h^2)); map: gaussian MAP mixture as for RMAP"}
-          tau_prior: {type: object, additionalProperties: false, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, description: "used when informative_prior = map; as for RMAP (default HalfNormal(sigma_h / 2))"}
-          beta_prior: {type: object, additionalProperties: false, properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "used when informative_prior = map; as for RMAP"}
+          informative_prior: {enum: [map, pooled_normal], description: "absent: map (gaussian MAP mixture as for RMAP) with two or more historical studies, the study itself N(ybar_h, se_h^2) with one; pooled_normal: precision-weighted historical means, N(sum(ybar_h / se_h^2) / sum(1 / se_h^2), 1 / sum(1 / se_h^2))"}
+          tau_prior: {type: object, additionalProperties: false, properties: {dist: {enum: [HalfNormal]}, scale: {type: number, exclusiveMinimum: 0}}, description: "MAP prior only; as for RMAP (default HalfNormal(sigma_h / 2), the SAMprior continuous vignette's)"}
+          beta_prior: {type: object, additionalProperties: false, properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "MAP prior only: N(mean, sd^2) on the MAP intercept; default N(0, (100 sigma_h)^2)"}
+          n_components: {type: integer, minimum: 1, maximum: 4, description: "MAP prior only: maximum number of normal components in the mixture approximation (RBesT automixfit, lowest AIC); absent = 4, as for RMAP"}
+          mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 6000}, warmup: {type: integer, default: 2000}}, description: "MAP prior only: gMAP sampler settings, as for RMAP"}
           nf_prior: {type: object, additionalProperties: false, required: [mean, sd], properties: {mean: {type: number}, sd: {type: number, exclusiveMinimum: 0}}, description: "non-informative component N(mean, sd^2); default SAMprior's unit-information N(theta_h, sigma_h^2)"}
           prior_odds: {type: number, exclusiveMinimum: 0, description: "prior odds p(H0: no conflict) / p(H1) in SAMprior's posterior-probability-ratio weight w = 1 / (1 + R / prior_odds); absent or 1 = the likelihood-ratio weight w = 1 / (1 + R) (method LRT, the default). Below 1 favours conflict, so the method borrows less: as delta -> 0 the weight tends to prior_odds / (1 + prior_odds) instead of 1/2"}
       survival:
@@ -672,7 +684,7 @@ methods:
       - "binary prior odds (SAM 1.3): odds 1 gives the LRT weight and decision probabilities bit for bit; other odds give 1 / (1 + R / odds) and SAMprior::SAM_weight(method.w = PPR) to 1e-12; as delta -> 0 the weight tends to odds / (1 + odds) (test-package-engines.R, 2026-10-31)"
       - "continuous: weight equals SAMprior::SAM_weight (summary data) and the closed-form LRT to 1e-10 and SAMprior::SAM_weight on the raw current-control records to 1e-8; prior equals SAMprior::SAM_prior and the posterior RBesT::postmix (test-continuous.R, 2026-10-26)"
       - "survival (SAM 1.4): weight equals SAMprior::SAM_weight (gammaMix, LRT and PPR) to 1e-10 in the tests; every run compares the two again, stops if they differ by more than 1e-8 and records in conflict_diagnostics.weight_check whether the check ran; posterior mixture equals an independent numerical integration of prior x likelihood; one Gamma component gives the conjugate posterior; RMST, survival and log HR draws match the closed forms of the exponential model (test-sam-survival.R)"
-    support_boundaries: ["no covariates; weight is data-dependent so operating characteristics must be simulated; continuous arm sd treated as known; survival is the exponential model only (one constant hazard per arm, no PWE version, historical studies added up)"]
+    support_boundaries: ["no covariates; weight is data-dependent so operating characteristics must be simulated; the MAP prior's between-study SD rests mostly on its prior with 2 historical studies (a warning says so); continuous arm sd treated as known; survival is the exponential model only (one constant hazard per arm, no PWE version, historical studies added up)"]
 
   - method_id: PSCL
     name: Propensity-score-integrated composite likelihood (control augmentation)

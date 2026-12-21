@@ -170,18 +170,25 @@ engine_sam_samprior_normal <- function(dataset, params, estimand, execution, rul
   if (is.null(delta)) stop("SAM requires params$delta (clinically significant difference on the outcome-mean scale)")
   cc <- arm_normal(dataset$current$control)
   sigma_h <- hist_sigma_ref(hn)
-  ip_type <- params$informative_prior %||% "pooled_normal"
-  map_info <- NULL
-  if (identical(ip_type, "pooled_normal")) {
+  # SAM 1.5: the MAP prior by default with two or more historical studies (tau ~ HalfNormal(sigma_h / 2), the vignette's;
+  # at most 4 components, as RMAP), the study itself with one; informative_prior = pooled_normal pools them instead
+  ip_type <- params$informative_prior %||% if (hn$H >= 2) "map" else "pooled_normal"
+  if (!ip_type %in% c("map", "pooled_normal")) stop("informative_prior must be 'pooled_normal' or 'map' for a continuous endpoint")
+  map_info <- NULL; warns <- character()
+  if (identical(ip_type, "map") && hn$H >= 2) {
+    fm <- fit_map_mixture_normal(hn, map_with_defaults(params, tau_scale = NULL), execution)
+    if_prior <- fm$map_mix; map_info <- list(max_rhat = fm$max_rhat, n_components = ncol(fm$map_mix))
+    if_desc <- sprintf("MAP prior from %d historical studies (normal random effects on the mean, tau ~ %s(%.4g)), %d-component normal mixture",
+                       hn$H, fm$tau_prior$dist %||% "HalfNormal", fm$tau_prior$scale, ncol(fm$map_mix))
+    if (hn$H == 2) warns <- c(warns, "only 2 historical studies: between-study heterogeneity tau of the MAP prior is driven by its prior")
+    if (is.finite(fm$max_rhat) && fm$max_rhat > 1.05) warns <- c(warns, sprintf("gMAP max Rhat = %.3f (> 1.05): MCMC may not have converged", fm$max_rhat))
+  } else {
     prec <- sum(1 / hn$se^2)
     m_pool <- sum(hn$mean / hn$se^2) / prec
     if_prior <- RBesT::mixnorm(informative = c(1, m_pool, sqrt(1 / prec)), sigma = sigma_h)
-    if_desc <- sprintf("pooled historical N(%.6g, %.6g^2)", m_pool, sqrt(1 / prec))
-  } else if (identical(ip_type, "map")) {
-    fm <- fit_map_mixture_normal(hn, map_with_defaults(params, tau_scale = NULL, n_components = 3L), execution)   # SAM keeps 3 components (RMAP default before 1.4)
-    if_prior <- fm$map_mix; map_info <- list(max_rhat = fm$max_rhat, n_components = ncol(fm$map_mix))
-    if_desc <- sprintf("MAP prior (%d components) from %d studies", ncol(fm$map_mix), hn$H)
-  } else stop("informative_prior must be 'pooled_normal' or 'map' for a continuous endpoint")
+    if_desc <- sprintf("%s N(%.6g, %.6g^2)", if (hn$H == 1) "historical" else "pooled historical", m_pool, sqrt(1 / prec))
+    if (identical(ip_type, "map")) warns <- c(warns, "one historical study: used directly as the informative component (its mean and SE), not a MAP prior")
+  }
   theta_h <- sum(if_prior[1, ] * if_prior[2, ])   # mixture mean
   # prior odds p(H0: no conflict) / p(H1) (Steve, 2026-10-28): SAMprior applies them only in its PPR weight,
   # w = 1 / (1 + R / prior_odds), which equals the LRT weight at odds 1, so odds 1 (the default) keeps method LRT
@@ -208,7 +215,7 @@ engine_sam_samprior_normal <- function(dataset, params, estimand, execution, rul
                                   nf_prior = nf_desc, posterior_informative_weight = 1 - unname(post[1, ncol(post)])), map_info),
     prior_description = sprintf("SAM prior: %s mixed with %s, data-dependent weight %.4g", if_desc, nf_desc, w),
     control_prior_mixture = normal_components(prior, "informative", "vague", 1))
-  out$warnings <- character()
+  out$warnings <- warns
   out$engine <- engine_meta("SAMprior", "SAMprior", "SAM_weight.normMix/SAM_prior.normMix + RBesT::postmix")
   out
 }

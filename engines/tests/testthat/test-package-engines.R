@@ -85,7 +85,7 @@ test_that("rMAP robust component follows robust_mean by the RBesT rule, Beta(2m,
     expect_error(engine_rmap_rbest(example_dataset(), list(robust_weight = bad), example_estimand(), example_execution()), "robust_weight must lie in")
 })
 
-test_that("MAP settings whose defaults changed are filled before the cache key; SAM keeps the old ones", {
+test_that("MAP settings whose defaults changed are filled before the cache key; keys that pin the old ones still find them", {
   expect_equal(map_with_defaults(list())[c("tau_prior", "n_components")], list(tau_prior = list(dist = "HalfNormal", scale = 1), n_components = 4L))
   expect_equal(map_with_defaults(list(), tau_scale = 0.5, n_components = 3L)$tau_prior$scale, 0.5)
   given <- list(tau_prior = list(dist = "HalfNormal", scale = 0.25), n_components = 2L)
@@ -201,5 +201,39 @@ test_that("binary SAM prior odds (SAM 1.3): odds 1 is the LRT weight unchanged, 
   tiny <- engine_sam_samprior(d, list(delta = 1e-6, prior_odds = 0.1), est, ex)
   expect_equal(tiny$borrowing$weight$value, 0.1 / 1.1, tolerance = 1e-4)   # R - 1 is of order 1e-5 at delta = 1e-6
   for (bad in list(0, -1, c(1, 2), Inf)) expect_error(engine_sam_samprior(d, list(delta = 0.15, prior_odds = bad), est, ex), "prior_odds")
-  expect_error(engine_sam_samprior(d, list(delta = 0.15, prior_odds = 0.1, method_w = "LRT"), est, ex), "PPR")
+})
+
+test_that("SAM 1.5: two or more historical studies use the MAP prior by default, the SAMprior binary vignette's fit", {
+  skip_if_not_installed("SAMprior"); skip_if_not_installed("RBesT")
+  # the SAMprior binary vignette (Example_binary.Rmd): ASAS20, 9 historical studies, gMAP with tau ~ HalfNormal(1),
+  # beta.prior 2, automixfit; current control 10 of 35, delta 0.2
+  n <- c(6, 122, 104, 23, 153, 117, 76, 74, 87); r <- c(1, 35, 31, 10, 56, 55, 28, 21, 35)
+  h <- lapply(seq_along(n), function(i) list(study_id = paste0("S", i), arm = "control", n = n[i], x = r[i]))
+  d <- example_dataset(hist = h, xc = 10, nc = 35)
+  est <- example_estimand(); ex <- example_execution(seed = 22)
+  s <- engine_sam_samprior(d, list(delta = 0.2), est, ex)
+  expect_match(s$borrowing$conflict_diagnostics$informative_prior, "^MAP prior from 9 historical studies .*HalfNormal\\(1\\)")
+  # the same pipeline by hand: gMAP as the vignette (and the engine's sampler settings, same seed), automixfit, SAM_weight
+  set.seed(22)
+  fit <- suppressWarnings(RBesT::gMAP(cbind(r, n - r) ~ 1 | study, data = data.frame(study = factor(paste0("S", seq_along(n))), r = r, n = n),
+                                      family = binomial, tau.dist = "HalfNormal", tau.prior = 1, beta.prior = 2,
+                                      chains = 4L, iter = 6000L, warmup = 2000L))
+  mix <- RBesT::automixfit(fit, Nc = 1:4)
+  w_pkg <- unname(as.numeric(suppressMessages(SAMprior::SAM_weight(if.prior = mix, delta = 0.2, n = 35, r = 10))))
+  expect_equal(s$borrowing$weight$value, w_pkg, tolerance = 1e-10)
+  expect_equal(s$borrowing$conflict_diagnostics$n_components, ncol(mix))
+  # pooled on request; one study is the paper's Beta from the study whatever is asked (with a warning for map)
+  p <- engine_sam_samprior(d, list(delta = 0.2, informative_prior = "pooled_beta"), est, ex)
+  expect_match(p$borrowing$conflict_diagnostics$informative_prior, sprintf("^pooled historical Beta\\(%g, %g\\)", 1 + sum(r), 1 + sum(n - r)))
+  one <- example_dataset(hist = h[2], xc = 10, nc = 35)
+  o <- engine_sam_samprior(one, list(delta = 0.2), est, ex)
+  expect_match(o$borrowing$conflict_diagnostics$informative_prior, "^historical Beta\\(36, 88\\)")
+  expect_length(o$warnings, 0)
+  om <- engine_sam_samprior(one, list(delta = 0.2, informative_prior = "map"), est, ex)
+  expect_identical(om$borrowing$weight$value, o$borrowing$weight$value)
+  expect_match(om$warnings, "one historical study")
+  # two studies: the MAP prior with the warning that tau rests on its prior
+  two <- example_dataset(hist = h[2:3], xc = 10, nc = 35)
+  expect_match(engine_sam_samprior(two, list(delta = 0.2, mcmc = list(chains = 2, iter = 2000, warmup = 1000)), est, ex)$warnings,
+               "only 2 historical studies", all = FALSE)
 })

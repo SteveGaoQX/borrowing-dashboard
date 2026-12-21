@@ -92,7 +92,9 @@ What the runs show, and what the sentences therefore say:
   both directions, and a very small delta pulls the weight towards prior_odds / (1 + prior_odds), which is 1/2 at unit
   odds (checked separately: delta 0.005 gives 0.469 at unit odds and 0.081 at odds 0.1, limit 0.091).
 - **SAM `informative_prior`**: at about the same weight the MAP prior borrows much less than the pooled data, because
-  it allows heterogeneity between studies.
+  it allows heterogeneity between studies. The map values in the table were computed with SAM 1.4's MAP settings
+  (tau ~ HalfNormal(0.5), at most 3 components); since SAM 1.5 the MAP prior is the default with two or more historical
+  studies and uses tau ~ HalfNormal(1) and at most 4 components, as RMAP.
 - **DISCOUNT_PRIOR**: under agreement the weight is 1 whatever the curve; under conflict a larger `weibull_scale` and a
   larger `weibull_shape` both give less weight; `alpha_max` caps it.
 - **TEST_THEN_POOL `alpha_test`**: a larger level pools less often; the conflict example pools at 0.01 and not at 0.05.

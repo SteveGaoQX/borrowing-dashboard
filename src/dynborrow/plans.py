@@ -48,7 +48,7 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
              "rationale": "Random discount, uniform prior on a0; adapts to prior-data conflict."},
             {"config_id": "rmap", "method_id": "RMAP", "role": "comparator", "params": {"tau_prior": {"dist": "HalfNormal", "scale": 1}, "robust_weight": robust_weight},
              "label": f"Robust MAP (w_robust = {robust_weight})", "rationale": "Meta-analytic-predictive prior with a prespecified vague component."},
-            {"config_id": "sam", "method_id": "SAM", "role": "comparator", "params": {"delta": clinical_margin, "informative_prior": "pooled_beta"},
+            {"config_id": "sam", "method_id": "SAM", "role": "comparator", "params": {"delta": clinical_margin},
              "label": f"SAM prior (delta = {clinical_margin})", "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin."},
         ]
     if has_hist and dataset.get("participant_level"):
@@ -99,7 +99,7 @@ def _example_plan_continuous(dataset: dict, clinical_margin: float | None, a0: f
              "rationale": "Random discount, uniform prior on a0; adapts to prior-data conflict."},
             # no robust MAP here: on a continuous endpoint the centre of its intercept prior has no default and the
             # analyst chooses it (RMAP 1.6), so the example cannot run it without choosing for them
-            {"config_id": "sam", "method_id": "SAM", "role": "comparator", "params": {"delta": margin, "informative_prior": "pooled_normal"},
+            {"config_id": "sam", "method_id": "SAM", "role": "comparator", "params": {"delta": margin},
              "label": f"SAM prior (delta = {margin:g})", "rationale": "Data-dependent mixture weight from a likelihood-ratio test at the clinical margin."},
         ]
     if has_hist and dataset.get("participant_level"):

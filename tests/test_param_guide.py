@@ -119,10 +119,15 @@ def test_guide_of_a_gridded_compare_all_plan():
 def test_a_parameter_used_only_under_another_setting_is_listed_only_then():
     ds = load("synthetic_conflict_v1")
     plan = comparison_plan(ds, dataset_dir=DATA)
-    assert ("SAM", "tau_prior") not in rows_of(parameter_guide(plan, ds, REG))          # informative_prior = pooled_beta
-    with_map = comparison_plan(ds, dataset_dir=DATA, overrides={"SAM": {"informative_prior": "map"}})
-    r = rows_of(parameter_guide(with_map, ds, REG))
+    # SAM 1.5: three historical studies, so the MAP prior is the default and its settings are in force
+    r = rows_of(parameter_guide(plan, ds, REG))
     assert ("SAM", "tau_prior") in r and ("SAM", "beta_prior_sd") in r
+    assert r[("SAM", "informative_prior")]["value"] == "map (two or more historical studies)"
+    pooled = comparison_plan(ds, dataset_dir=DATA, overrides={"SAM": {"informative_prior": "pooled_beta"}})
+    assert ("SAM", "tau_prior") not in rows_of(parameter_guide(pooled, ds, REG))
+    one = load("synthetic_pscl_balanced_v1")                                            # one study: the study itself
+    r1 = rows_of(parameter_guide(comparison_plan(one, dataset_dir=DATA), one, REG))
+    assert ("SAM", "tau_prior") not in r1 and r1[("SAM", "informative_prior")]["value"] == "the historical study itself (one study)"
 
 
 def test_continuous_ps_sam_delta_is_set_in_the_plan():
@@ -162,9 +167,10 @@ def test_every_value_a_plan_asks_for_is_marked_whatever_the_setting(dataset):
     guide = {e["method_id"]: {x["param"]: x for x in e["rows"]} for e in parameter_guide(plan, dataset, REG)}
     assert guide["RMAP"]["tau_prior"]["needs_value"] and guide["RMAP"]["robust_weight"]["needs_value"]
     assert guide["RMAP"]["robust_weight"]["value"] == "—" and not guide["RMAP"]["n_components"]["needs_value"]
-    assert guide["SAM"]["tau_prior"]["needs_value"] and guide["SAM"]["tau_prior"]["allowed"] == "HalfNormal(scale)"
+    assert guide["SAM"]["tau_prior"]["needs_value"] and guide["SAM"]["tau_prior"]["allowed"] == "HalfNormal(scale) with scale > 0"
     assert guide["SAM"]["delta"]["needs_value"]                       # required and the method is not in the plan
-    assert "beta_prior_sd" not in guide["SAM"]                        # not asked for and not in force
+    # several historical studies: the MAP prior is SAM's default (1.5), so its intercept SD is in force, at its default
+    assert guide["SAM"]["beta_prior_sd"]["source"] == "register default" and not guide["SAM"]["beta_prior_sd"]["needs_value"]
     # a method that is in the plan and has an open value: the value is marked there
     kept = example_plan(dataset, include_sensitivity=False)
     kept["missing_specifications"] = [{"field": "RMAP.beta_prior_sd", "question": "Which intercept prior SD for RMAP?", "blocking": False}]
