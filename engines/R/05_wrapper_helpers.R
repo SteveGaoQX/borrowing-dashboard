@@ -277,7 +277,7 @@ unreliable_fit_warning <- function(diag) {
   bad_div <- is.finite(nd) && nd > 0 && dv > UNRELIABLE_DIVERGENT_SHARE * nd
   if (!bad_rhat && !bad_div) return(character())
   sprintf("results not reliable: the sampler did not converge (%s); do not use these numbers. Lengthen mcmc or check the data (for example arms with no events)",
-          paste(c(if (bad_rhat) sprintf("max Rhat %.2f > %.1f", rh, UNRELIABLE_RHAT),
+          paste(c(if (bad_rhat) sprintf("max Rhat %.3f > %g", rh, UNRELIABLE_RHAT),
                   if (bad_div) sprintf("%d divergent transitions in %d draws, more than %d%%", dv, as.integer(nd), as.integer(100 * UNRELIABLE_DIVERGENT_SHARE))),
                 collapse = "; "))
 }
