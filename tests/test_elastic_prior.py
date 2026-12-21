@@ -6,7 +6,7 @@ import pytest
 
 from dynborrow import EXAMPLES_DIR
 from dynborrow.app import studio_support as S
-from dynborrow.engine.runner import run_plan
+from dynborrow.engine.runner import ExecutionRefused, run_plan
 from dynborrow.register import MethodRegister, ParamError
 from dynborrow.schemas import validate
 from dynborrow.screening import comparison_plan
@@ -56,6 +56,17 @@ def test_end_to_end_binary(dataset, plan_factory, tmp_path):
         assert (d["statistic"] <= d["threshold"]) == (g == 1)
 
 
+def test_execution_gate_refuses_other_than_one_study(dataset, plan_factory, tmp_path):
+    """A confirmed plan submitted directly is refused before any run starts, as for continuous EB_PP."""
+    reg = MethodRegister()
+    assert len(dataset["historical"]) > 1
+    for ds in (dataset, dict(dataset, dataset_id=dataset["dataset_id"] + "_none", historical=[])):
+        plan = plan_factory(ds, [_cfg("el", {"q0": 0.91})])
+        with pytest.raises(ExecutionRefused, match="ELASTIC_PRIOR requires exactly one historical study"):
+            run_plan(plan, ds, reg, out_root=tmp_path)
+    assert not any(tmp_path.iterdir())
+
+
 def test_compare_all_and_studio_helpers(dataset):
     ds = _one_study(dataset)
     plan = comparison_plan(ds, dataset_dir=DATASETS)
@@ -67,6 +78,8 @@ def test_compare_all_and_studio_helpers(dataset):
     assert "0.91" in S.value_hint("ELASTIC_PRIOR", "q0", ds)
     assert S.plan_guide("ELASTIC_PRIOR", ds)["set"] == "q0 to set"
     assert S.plan_guide("ELASTIC_PRIOR", ds, 0.9)["set"] == "q0 = 0.9"
+    assert S.plan_guide("ELASTIC_PRIOR", ds, 0.5001)["set"] == "q0 = 0.5001"
+    assert S.plan_guide("ELASTIC_PRIOR", ds, 0.98765)["set"] == "q0 = 0.98765"
     assert S.check_value("ELASTIC_PRIOR", "q0", 0.9, MethodRegister(), "binary") is None
     assert S.check_value("ELASTIC_PRIOR", "q0", 1.5, MethodRegister(), "binary")
     assert "All or nothing" in S.does_line("ELASTIC_PRIOR", ds)

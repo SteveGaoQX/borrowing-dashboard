@@ -551,7 +551,8 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None) -> dict[str, st
         note = ("Not monotone in δ: try two or three values." if method_id == "SAM" else
                 "Drops external controls with a propensity score outside 0.1–0.9; its page shows how many.")
     elif method_id == "ELASTIC_PRIOR":
-        s = f"q0 = {shown}" if shown else "q0 to set"
+        # the exact value, not 3 significant digits: 0.5 and 0.5001 can give opposite all-or-nothing decisions
+        s = f"q0 = {float(value)!r}" if shown else "q0 to set"
         note = "All or nothing, like test-then-pool: try two or three values of q0."
     elif method_id == "TEST_THEN_POOL":
         s = "test at 5%"

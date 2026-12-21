@@ -119,6 +119,37 @@ test_that("DISCOUNT_PRIOR survival: RMST superiority with no events in either ar
   expect_identical(tiny, sign(drop(exp(lc) %*% c_k) - drop(exp(lt) %*% c_k)))
 })
 
+test_that("DISCOUNT_PRIOR survival: one arm's survival and RMST rules are not lost to rounding when there are no events", {
+  skip_without_bayesdp139()
+  # no treatment events, exposure 100, t* = 12, Gamma(0.001, 0.001): S_t(12) rounds to 1 in most draws, but S < 1 and
+  # RMST < t* hold in every draw (Gamma hazards are positive)
+  ds <- surv_dataset(breaks = c(0, 12), ctl = list(r = 5, E = 100), trt = list(r = 0, E = 100), hist = list(list(r = 5, E = 100)))
+  rules <- list(list(name = "s1", quantity = "survival_treatment", direction = "less", threshold = 1),
+                list(name = "r1", quantity = "rmst_treatment", direction = "less", threshold = 12),
+                list(name = "s0", quantity = "survival_treatment", direction = "greater", threshold = 0),
+                list(name = "s2", quantity = "survival_treatment", direction = "greater", threshold = 1),
+                list(name = "si", quantity = "survival_treatment", direction = "less", threshold = 1 - 1e-12),
+                list(name = "ri", quantity = "rmst_treatment", direction = "less", threshold = 12 - 1e-9),
+                list(name = "sc", quantity = "survival_control", direction = "less", threshold = 0.6))
+  env <- surv_env("DISCOUNT_PRIOR", list(), rules = rules)
+  env$estimand$treatment_prior <- list(dist = "gamma", shape = 0.001, rate = 0.001)
+  res <- run_configuration(env, ds)
+  expect_identical(res$status, "ok")
+  pp <- vapply(res$decision_probabilities, function(d) d$posterior_probability, 0)
+  expect_equal(pp[1:4], c(1, 1, 1, 0))
+  # inside the support: decided on the log scale where the plain value rounds to 1 (or t*), so close to the exact answer
+  b <- c(0, 12)
+  set.seed(1); ll <- matrix(log(rgamma(4000, 0.001, 100.001)), ncol = 1)
+  H <- exp(ll[, 1]) * 12
+  expect_identical(discount_arm_rule(ll, "survival_treatment", 1 - 1e-12, "less", 12, b), H > -log1p(-1e-12))
+  expect_identical(discount_arm_rule(ll, "rmst_treatment", 12 - 1e-9, "less", 12, b), exp(ll[, 1]) * 72 > 1e-9)
+  expect_gt(pp[5], 0); expect_gt(pp[6], 0)
+  # away from the boundary the plain comparison is used unchanged
+  set.seed(2); lm <- matrix(log(rgamma(2000 * 2, 3, 30)), ncol = 2); b2 <- c(0, 4, 12)
+  expect_identical(discount_arm_rule(lm, "survival_control", 0.6, "less", 10, b2), surv_at(exp(lm), 10, b2) < 0.6)
+  expect_identical(discount_arm_rule(lm, "rmst_control", 7, "greater", 10, b2), rmst_at(exp(lm), 10, b2) > 7)
+})
+
 test_that("DISCOUNT_PRIOR survival borrows less under conflict and refuses what it cannot do", {
   skip_without_bayesdp139()
   agree <- run_configuration(surv_env("DISCOUNT_PRIOR", list()), disc_ds(ctl_r = c(7, 5, 4)))

@@ -70,9 +70,7 @@
     "continuous": [
       "把 continuous 的核对存成 runs/ 下的可重跑文件夹（每个 runs/<k>/ 放 input.json、params.json、seed、expected.json、actual.json、CHECK.md），包括钉住方差后与 bdpnormal 的对比和原始数据上的 t 分布对比。做完的标志是这些文件夹能重跑通过。"
     ],
-    "survival": [
-      "由 Steve 定：平台以后做生存版折扣先验时，初始先验用 bayesDP 生存版的写法（算 1 + α 次），还是标准幂先验的写法（算一次，和二分类引擎、bdpbinomial 一致）。a0 = b0 = 0.1 时两者的风险率均值差约 1%，a0 = b0 = 1 时约 10%。做出决定就算完成。"
-    ],
+    "survival": [],
     "general": [
       "把已有的核对存成 runs/ 下可重跑的文件夹（每个 runs/<k>/ 放 input.json、params.json、seed、expected.json、actual.json、CHECK.md），清单在 runs/README.md：binary 的两项 engines 测试（engines/tests/testthat/ 下的平台测试，一项是 bayesDP 与解析引擎一致，另一项是 fix_alpha 等于固定幂先验 PP_FIXED、alpha_max = 0 等于不借用），以及 bayesDP 上游测试（含 bdpnormal，覆盖 continuous，要记下种子和期望值）。runs/README.md 还提议了一条 binary 的 OC（operating characteristics，即一类错误、power 等模拟性质）曲线：对冒烟测试 smoke_test.R 的设计（历史 n_h = 80，当前对照和治疗各 30 人）在真实对照率 0.15–0.45 上用解析引擎精确枚举，并在几个格点上与 bayesDP 对比（容差 0.01）。做完的标志是这些核对各有自己的 runs/<k>/ 文件夹，并能重跑通过。",
       "决定平台要不要提供 bayesDP 的 method = 'mc'：它对每个 Monte Carlo 抽样各算一次 p̂（当前对照与历史对照两个后验的“随机比较”概率，越小说明越不一致）和 α（幂先验指数），是和 'fixed'（只算一个 α）不同的估计量，结果更嘈杂，也不是平台验证的那个估计量。另外 bayesDP 的默认值是 method = 'mc' 和 discount_function = 'identity'，平台用的是 'fixed' 和 'weibull'，所以调用时两个参数都要显式写明。做完的标志是这个决定被记录下来。"

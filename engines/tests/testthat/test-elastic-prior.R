@@ -94,3 +94,16 @@ test_that("ELASTIC_PRIOR refuses what it does not do", {
   expect_match(run_configuration(bin_env("ELASTIC_PRIOR", list(q0 = 0.9)), example_dataset())$error, "exactly one historical study")
   expect_match(run_configuration(surv_env("ELASTIC_PRIOR", list(q0 = 0.9)), surv_dataset())$error, "survival")
 })
+
+test_that("ELASTIC_PRIOR binary: the threshold group reaches q0 itself, not a value just below it", {
+  # 245999/251868 historical responders, 4 current controls: the smallest statistic's probability is 0.9099999999992,
+  # below q0 = 0.91, so the threshold is the next group and the 3 responders' table is not excluded from borrowing
+  tab <- elastic_binary_table(245999, 251868, 4)
+  pg <- rowsum(tab$prob, tab$group, reorder = TRUE)[, 1]
+  expect_lt(pg[1], 0.91); expect_gt(0.91 - pg[1], 1e-13)
+  expect_identical(attr(elastic_threshold_binary(245999, 251868, 4, 0.91), "group"), 2L)
+  expect_identical(attr(elastic_threshold_binary(245999, 251868, 4, pg[[1]]), "group"), 1L)
+  # an exact cumulative equal to q0 still counts: historical rate 1/2, two controls, P(central count) = 1/2
+  expect_identical(attr(elastic_threshold_binary(1, 2, 2, 0.5), "group"), 1L)
+  expect_identical(attr(elastic_threshold_binary(1, 2, 2, 0.5001), "group"), 2L)
+})
