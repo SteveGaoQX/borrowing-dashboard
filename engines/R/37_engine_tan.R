@@ -1,0 +1,123 @@
+# Tan two-step (Tan, Segal, Curtis et al. 2022, Contemporary Clinical Trials Communications): a frequentist hybrid control
+# arm with one data-dependent weight for all external controls. The engine calls TAN_method() from
+# codebase/methods/B9_tan_two_step/code/TAN_method.R as written (Cox in both steps; the authors released no code):
+#   step 1, controls only:  coxph(Surv(time, event) ~ E), w = exp(-c |beta_ext|)   (E = 1: external control)
+#   step 2, all records:    coxph(Surv(time, event) ~ Z, weights = w on external controls, 1 otherwise)
+# The log HR of treatment vs control is step 2's coefficient with coxph's robust (sandwich) SE, the default with
+# non-integer weights; w is treated as fixed. TAN_method() also returns the RMST difference at t* from survfit() on the
+# step-2 fit; it gives no SE for it, so it is reported in the diagnostics, not as an estimate. No covariates (the paper
+# leaves covariate balancing to the analyst, before the two steps). Survival only (the paper has no other endpoint).
+
+TAN_CACHE <- new.env()
+tan_load <- function() {
+  if (!is.null(TAN_CACHE$e)) return(TAN_CACHE$e)
+  for (p in c("survival", "dplyr")) need_package(p)
+  repo <- normalizePath(file.path(Sys.getenv("BORROWENGINES_ROOT", "."), ".."), mustWork = FALSE)
+  f <- file.path(repo, "codebase", "methods", "B9_tan_two_step", "code", "TAN_method.R")
+  if (!file.exists(f)) stop("TAN_method.R not found: ", f, call. = FALSE)
+  # TAN_method.R calls library() / require() on dplyr and survival, which would attach them in the engine process (dplyr
+  # masks filter, lag, setdiff, union, ... for every engine run after it). The file is used as written; it is sourced into
+  # an environment whose parent holds the functions it uses, with library() and require() there doing nothing.
+  imp <- new.env(parent = globalenv())
+  imp$library <- function(...) invisible(NULL); imp$require <- function(...) invisible(TRUE)
+  imp$`%>%` <- dplyr::`%>%`; imp$filter <- dplyr::filter
+  for (fn in c("coxph", "Surv", "survfit")) assign(fn, getExportedValue("survival", fn), envir = imp)
+  e <- new.env(parent = imp)
+  sys.source(f, envir = e)
+  TAN_CACHE$e <- e
+  e
+}
+
+# The records TAN_method() needs, as its columns time, event, Z (1 = current treatment) and E (1 = external control).
+# The same rules as tan_data_issues() in src/dynborrow/register. Every external study must be participant-level (the
+# Cox fits need each patient's time); they are pooled into one external group, with one weight, as in the paper.
+tan_records <- function(dataset) {
+  if (is.null(dataset$participant_level)) stop("Tan two-step needs participant-level records", call. = FALSE)
+  hist <- dataset$historical %||% list()
+  if (!length(hist)) stop("Tan two-step needs external (historical) controls", call. = FALSE)
+  agg <- vapply(hist, function(h) !identical(h$format, "participant_level"), logical(1))
+  if (any(agg)) stop(sprintf("Tan two-step needs every external study as participant-level records (its Cox fits use each patient's time); interval summaries only: %s",
+                             paste(vapply(hist[agg], function(h) as.character(h$study_id), ""), collapse = ", ")), call. = FALSE)
+  cols <- dataset$participant_level$columns
+  df <- read_participant_level(dataset)
+  miss <- setdiff(c(cols$source, cols$arm, cols$time, cols$event), names(df))
+  if (length(miss)) stop(sprintf("participant_level: missing column(s): %s", paste(miss, collapse = ", ")), call. = FALSE)
+  src <- df[[cols$source]]; arm <- df[[cols$arm]]
+  tm <- suppressWarnings(as.numeric(df[[cols$time]])); ev <- suppressWarnings(as.numeric(df[[cols$event]]))
+  err <- character()
+  if (!all(src %in% c("current", "historical"))) err <- c(err, "source must be 'current' or 'historical'")
+  if (!all(arm %in% c("treatment", "control"))) err <- c(err, "arm must be 'treatment' or 'control'")
+  if (anyNA(tm) || any(tm < 0)) err <- c(err, "time must be numeric, >= 0, with no missing values")
+  if (anyNA(ev) || !all(ev %in% c(0, 1))) err <- c(err, "event must be 0 (censored) or 1 (event)")
+  if (any(src == "historical" & arm != "control")) err <- c(err, "historical rows must be control arm")
+  if (length(err)) stop(paste0("participant_level: ", err, collapse = "; "), call. = FALSE)
+  d <- data.frame(time = tm, event = ev, Z = as.integer(src == "current" & arm == "treatment"), E = as.integer(src == "historical"))
+  n <- c(treated = sum(d$Z == 1), trial_control = sum(d$Z == 0 & d$E == 0), external = sum(d$E == 1))
+  if (any(n == 0)) stop("Tan two-step needs records of current treated patients, current controls and external controls", call. = FALSE)
+  chk <- function(m, k, label) if (!is.null(k) && m != as.numeric(k))
+    stop(sprintf("participant_level: %s has %d records but the aggregate view says n = %s", label, m, format(k)), call. = FALSE)
+  chk(n[["treated"]], dataset$current$treatment$n, "current treatment")
+  chk(n[["trial_control"]], dataset$current$control$n, "current control")
+  last <- tail(surv_breaks(dataset), 1)
+  list(d = d, n = n, n_beyond = sum(tm > last), last_break = last)
+}
+
+engine_tan <- function(dataset, params, estimand, execution, rules = list()) {
+  if (!is_survival(dataset)) stop("Tan two-step has a survival version only (the paper and TAN_method.R)", call. = FALSE)
+  e <- tan_load()
+  recs <- tan_records(dataset); d <- recs$d
+  c_adj <- as.numeric(params$c %||% 8.25)
+  if (length(c_adj) != 1 || !is.finite(c_adj) || c_adj < 0) stop("Tan two-step: c must be a number >= 0", call. = FALSE)
+  hs <- survival_t_star(dataset, estimand)
+  # t* within the current trial's follow-up, as PSKM and srEC: TAN_method's RMST reads the fitted curves up to t*
+  mf <- min(max(d$time[d$Z == 1]), max(d$time[d$Z == 0 & d$E == 0]))
+  if (hs$value > mf)
+    stop(sprintf("Tan two-step: t* = %g is beyond the follow-up of the current trial (the shorter of the two arms' longest follow-up is %.4g)", hs$value, mf), call. = FALSE)
+  # Step 1 is undefined when either control group has no event: coxph then returns a diverging coefficient with a
+  # normal-looking weight (smoke test of B9), so it is refused here; TAN_method() itself does not check.
+  ev_ctl <- c(trial = sum(d$event[d$Z == 0 & d$E == 0]), external = sum(d$event[d$E == 1]))
+  if (any(ev_ctl == 0))
+    stop(sprintf("Tan two-step: step 1 is undefined, the %s controls have no event (the log HR of external vs trial controls cannot be estimated)",
+                 paste(names(ev_ctl)[ev_ctl == 0], collapse = " and ")), call. = FALSE)
+  level <- execution$credible_level %||% 0.95
+  z <- stats::qnorm(1 - (1 - level) / 2)
+  w <- character()
+  r <- withCallingHandlers(e$TAN_method(d, c_adj_TAN = c_adj, rmst_tau = hs$value, power_eta = 0.975),
+                           warning = function(cnd) { w <<- c(w, conditionMessage(cnd)); invokeRestart("muffleWarning") })
+  est <- unname(r$estimate_mean); se <- unname(r$estimate_se); wt <- unname(r$w_TAN)
+  if (!is.finite(est) || !is.finite(se) || se <= 0) stop("Tan two-step: the weighted Cox fit gave no finite log HR or SE", call. = FALSE)
+  estimates <- list(log_hr = list(estimate = est, se = se,
+    se_method = "robust (sandwich) SE of the weighted Cox fit (coxph's default with non-integer weights); the weight w is treated as fixed",
+    interval = list(type = "wald_confidence", level = level, lower = est - z * se, upper = est + z * se),
+    basis = "weighted_likelihood",
+    note = sprintf("log hazard ratio, treatment vs control, from the Cox partial likelihood of all records with the external controls weighted w = %.4g (c = %g); no covariates", wt, c_adj)))
+  warns <- if (length(w)) sprintf("Tan two-step (coxph): %s", unique(w)) else character()
+  if (recs$n_beyond > 0)
+    warns <- c(warns, sprintf("Tan two-step: %d record(s) are followed beyond the last time break %g; the Cox fits use each record's own follow-up", recs$n_beyond, recs$last_break))
+  fdec <- list()
+  for (rl in rules) {
+    if (!identical(rl$quantity, "log_hr")) { warns <- c(warns, sprintf("Tan two-step reports only log_hr with a standard error: decision rule '%s' on %s not evaluated", rl$name, rl$quantity)); next }
+    zz <- (est - rl$threshold) / se
+    p <- if (identical(rl$direction, "greater")) stats::pnorm(zz, lower.tail = FALSE) else stats::pnorm(zz)
+    fdec[[length(fdec) + 1]] <- list(name = rl$name, quantity = rl$quantity, direction = rl$direction, threshold = rl$threshold,
+                                     p_value = p, statistic = zz, test = "one-sided Wald z-test")
+  }
+  rm <- r$est_diff
+  diag <- list(c = c_adj, abs_log_hr_external_vs_trial_control = if (c_adj > 0) -log(wt) / c_adj else NA_real_,
+               n_treated = recs$n[["treated"]], n_trial_control = recs$n[["trial_control"]], n_external = recs$n[["external"]],
+               events_trial_control = ev_ctl[["trial"]], events_external = ev_ctl[["external"]],
+               rmst_difference = list(estimate = unname(rm), t_star = hs$value,
+                                      note = "TAN_method's RMST difference at t* from survfit() on the weighted Cox fit (treatment minus control); TAN_method gives no SE for it"))
+  list(estimates = estimates, decision_probabilities = list(), frequentist_decisions = fdec,
+    borrowing = list(
+      weight = list(value = wt, definition = "tan_two_step_weight",
+                    note = sprintf("every external control enters the step-2 Cox partial likelihood with weight w = exp(-c |log HR of external vs trial controls|) = %.4g (c = %g); 1 = pooled, 0 = not borrowed", wt, c_adj)),
+      prior_description = sprintf("Tan two-step: %d external controls pooled with the trial controls in a Cox model of treatment vs control, weighted w = %.4g; no covariates", recs$n[["external"]], wt),
+      conflict_diagnostics = diag),
+    survival = list(t_star = hs$value, t_star_source = hs$source, time_unit = dataset$endpoint$time_unit %||% "unspecified",
+                    time_breaks = surv_breaks(dataset),
+                    log_hr = list(computed = TRUE, label = "marginal",
+                                  definition = "Cox proportional-hazards coefficient of treatment vs control, no covariates; external controls weighted w")),
+    warnings = warns,
+    engine = engine_meta("TAN_method", "survival", "TAN_method(data, c_adj_TAN, rmst_tau = t*, power_eta) from codebase/methods/B9_tan_two_step/code/TAN_method.R"))
+}

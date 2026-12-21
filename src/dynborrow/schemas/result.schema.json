@@ -231,7 +231,8 @@
                 "none",
                 "exnex_prior_ex_probability",
                 "external_weight_fixed",
-                "selected_external_count"
+                "selected_external_count",
+                "tan_two_step_weight"
               ]
             },
             "note": {

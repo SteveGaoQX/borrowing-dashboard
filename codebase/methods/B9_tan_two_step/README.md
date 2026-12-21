@@ -55,11 +55,20 @@ full-pooling fits. Result on the mini 2026-12-18: **ok** (see `smoke_result.json
 | binary, continuous, count | no paper, no code. The two-step recipe is model-agnostic (any regression with a weight), but c would need recalibrating per endpoint. |
 | covariates | the paper's models contain no covariates; covariate balancing is a prerequisite step (§2.3). A covariate-adjusted version is not defined in the paper. |
 
-## TODOs
+## Studio
 
-- Locate the "Rockfish run, validated 2026-09-15" that reproduces the paper's anchors (power 0.885, max type I error
-  0.097 with Web Appendix C parameters λ0 = 0.043, p_lost = 0.05, w_down = 0.6, d_target = 655, accrual 34/month,
-  c = 8.25). Not found on this Mac; copy script and output into `runs/` when found, or run task T3-8 of
-  `platform_todo_detail.md`.
-- Wrap `TAN_method()` as an engine (`engines/`) with a register entry (B9 has no `method_id` in `methods.yaml`). Keep
-  coxph's robust SE as in `TAN_method.R`, and check for zero events in either control group before calling it.
+`TAN_TWO_STEP` (`engines/R/37_engine_tan.R`, register entry in `src/dynborrow/register/methods.yaml`) calls
+`TAN_method()` from `code/TAN_method.R` as written, on the participant-level records (every external study pooled into
+one external group):
+- reports the log HR of treatment vs control with coxph's robust SE and a Wald interval; decision rules on `log_hr`
+  are one-sided Wald z-tests;
+- `c` defaults to 8.25, the paper's design value (Web Appendix C);
+- the RMST difference at t* that `TAN_method()` also returns has no SE, so it is in the diagnostics, not an estimate;
+- refuses an external study given as interval summaries, a control group (trial or external) with no event (step 1
+  undefined) and a t* beyond the current trial's follow-up;
+- `TAN_method.R`'s `library(dplyr)` and `library(survival)` would attach both packages in the engine process; the file
+  is sourced into an environment where they do nothing and the functions it uses are supplied.
+
+`engines/tests/testthat/test-tan.R` checks that the engine gives exactly what `TAN_method()` gives on the same records
+(c = 0, 8.25, 30); `tests/test_tan.py` checks the register, compare-all, the Studio tables and one run through the
+runner with the result schema.

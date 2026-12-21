@@ -1,0 +1,105 @@
+# TAN_TWO_STEP (37_engine_tan.R): the engine is wiring around TAN_method() in
+# codebase/methods/B9_tan_two_step/code/TAN_method.R, which its smoke test checks against two coxph fits written out
+# independently. Here: the engine gives exactly what TAN_method() gives on the same records, refuses what it cannot run,
+# and fills the result schema.
+
+tan_ready <- function() all(vapply(c("survival", "dplyr"), requireNamespace, logical(1), quietly = TRUE))
+TAN_SKIP <- "survival / dplyr not installed"
+tan_ds <- function() {
+  p <- file.path(Sys.getenv("BORROWENGINES_ROOT"), "..", "examples", "datasets", "synthetic_pskm_v1.json")
+  ds <- read_json_file(p); attr(ds, "base_dir") <- dirname(p); ds
+}
+tan_cfg <- function(params = list(), estimand = list(t_star = 12), rules = list())
+  list(config = list(config_id = "tan", method_id = "TAN_TWO_STEP", role = "comparator", label = "Tan", params = params),
+       estimand = estimand, execution = list(seed = 7, n_draws = 1000, credible_level = 0.95), decision_rules = rules,
+       data_hash = "sha256:test", config_hash = "sha256:test", method_version = "1.0")
+# the records as TAN_method() takes them, built here independently of the engine
+tan_direct <- function(ds, c, tau) {
+  att <- c("package:dplyr", "package:survival") %in% search()   # TAN_method.R attaches them; detached again below
+  on.exit(for (p in c("package:dplyr", "package:survival")[!att]) if (p %in% search()) detach(p, character.only = TRUE))
+  df <- read_participant_level(ds)
+  d <- data.frame(time = df$time, event = df$event, Z = as.integer(df$source == "current" & df$arm == "treatment"),
+                  E = as.integer(df$source == "historical"))
+  e <- new.env()
+  suppressPackageStartupMessages(sys.source(file.path(Sys.getenv("BORROWENGINES_ROOT"), "..", "codebase", "methods", "B9_tan_two_step", "code", "TAN_method.R"), envir = e))
+  e$TAN_method(d, c_adj_TAN = c, rmst_tau = tau, power_eta = 0.975)
+}
+
+test_that("TAN_TWO_STEP gives exactly what TAN_method() gives on the same records", {
+  skip_if_not(tan_ready(), TAN_SKIP)
+  ds <- tan_ds()
+  for (cc in c(8.25, 0, 30)) {
+    ref <- tan_direct(ds, cc, 12)
+    r <- run_configuration(tan_cfg(list(c = cc), rules = list(list(name = "sup", quantity = "log_hr", direction = "less", threshold = 0))), ds)
+    expect_equal(r$status, "ok")
+    expect_identical(r$estimates$log_hr$estimate, unname(ref$estimate_mean))
+    expect_identical(r$estimates$log_hr$se, unname(ref$estimate_se))
+    expect_identical(r$borrowing$weight$value, unname(ref$w_TAN))
+    expect_identical(r$borrowing$conflict_diagnostics$rmst_difference$estimate, unname(ref$est_diff))
+    # the one-sided rule at 0 is TAN_method's own z statistic
+    expect_identical(r$frequentist_decisions[[1]]$statistic, unname(ref$z_score))
+    expect_equal(r$frequentist_decisions[[1]]$p_value, pnorm(unname(ref$z_score)), tolerance = 1e-15)
+    z <- qnorm(0.975)
+    expect_equal(c(r$estimates$log_hr$interval$lower, r$estimates$log_hr$interval$upper),
+                 unname(ref$estimate_mean) + c(-1, 1) * z * unname(ref$estimate_se), tolerance = 1e-15)
+  }
+  # c = 0 pools the external controls with weight 1: the unweighted Cox fit of all records
+  r0 <- run_configuration(tan_cfg(list(c = 0)), ds)
+  expect_equal(r0$borrowing$weight$value, 1)
+  df <- read_participant_level(ds)
+  f <- survival::coxph(survival::Surv(time, event) ~ I(as.integer(source == "current" & arm == "treatment")), data = df)
+  expect_equal(r0$estimates$log_hr$estimate, unname(coef(f)), tolerance = 1e-9)
+  # the default c is the paper's 8.25
+  expect_identical(run_configuration(tan_cfg(), ds)$estimates, run_configuration(tan_cfg(list(c = 8.25)), ds)$estimates)
+  # the diagnostics: |log HR of external vs trial controls| from step 1
+  ctl <- df[!(df$source == "current" & df$arm == "treatment"), ]
+  b1 <- unname(coef(survival::coxph(survival::Surv(time, event) ~ I(as.integer(source == "historical")), data = ctl)))
+  r <- run_configuration(tan_cfg(), ds)
+  expect_equal(r$borrowing$conflict_diagnostics$abs_log_hr_external_vs_trial_control, abs(b1), tolerance = 1e-12)
+  expect_equal(r$borrowing$weight$value, exp(-8.25 * abs(b1)), tolerance = 1e-12)
+})
+
+test_that("TAN_TWO_STEP attaches no package in the engine process", {
+  skip_if_not(tan_ready(), TAN_SKIP)
+  before <- search()
+  TAN_CACHE$e <- NULL
+  r <- run_configuration(tan_cfg(), tan_ds())
+  expect_equal(r$status, "ok")
+  expect_identical(search(), before)
+})
+
+test_that("TAN_TWO_STEP evaluates rules on log_hr only and fills the survival block", {
+  skip_if_not(tan_ready(), TAN_SKIP)
+  r <- run_configuration(tan_cfg(rules = list(list(name = "rmst", quantity = "rmst_difference", direction = "greater", threshold = 0),
+                                              list(name = "hr", quantity = "log_hr", direction = "greater", threshold = -0.5))), tan_ds())
+  expect_equal(length(r$frequentist_decisions), 1)
+  expect_equal(r$frequentist_decisions[[1]]$p_value,
+               pnorm((r$estimates$log_hr$estimate + 0.5) / r$estimates$log_hr$se, lower.tail = FALSE), tolerance = 1e-15)
+  expect_true(any(grepl("rule 'rmst' on rmst_difference not evaluated", unlist(r$warnings))))
+  expect_true(r$survival$log_hr$computed)
+  expect_equal(r$survival$t_star, 12)
+  expect_equal(names(r$estimates), "log_hr")
+  expect_equal(r$borrowing$weight$definition, "tan_two_step_weight")
+})
+
+test_that("TAN_TWO_STEP refuses what it cannot run", {
+  r <- run_configuration(tan_cfg(), example_dataset())
+  expect_equal(r$status, "failed")
+  expect_match(r$error, "survival endpoint only")
+  skip_if_not(tan_ready(), TAN_SKIP)
+  ds <- tan_ds()
+  # an external study given as interval summaries
+  ds2 <- ds; ds2$historical[[1]]$format <- "interval_summary"
+  expect_error(engine_tan(ds2, list(), list(t_star = 12), list(seed = 1)), "interval summaries only: EXT1")
+  # t* beyond the current trial's follow-up
+  df <- read_participant_level(ds)
+  mf <- min(max(df$time[df$source == "current" & df$arm == "treatment"]), max(df$time[df$source == "current" & df$arm == "control"]))
+  if (mf < tail(surv_breaks(ds), 1))
+    expect_error(engine_tan(ds, list(), list(t_star = (mf + tail(surv_breaks(ds), 1)) / 2), list(seed = 1)), "beyond the follow-up")
+  # no event among the external controls: step 1 undefined
+  tmp <- tempfile(fileext = ".csv"); df0 <- df; df0$event[df0$source == "historical"] <- 0L
+  utils::write.csv(df0, tmp, row.names = FALSE)
+  ds3 <- ds; ds3$participant_level$path <- tmp
+  expect_error(engine_tan(ds3, list(), list(t_star = 12), list(seed = 1)), "step 1 is undefined, the external controls have no event")
+  expect_error(engine_tan(ds, list(c = -1), list(t_star = 12), list(seed = 1)), "c must be a number >= 0")
+})

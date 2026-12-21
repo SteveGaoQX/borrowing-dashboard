@@ -59,6 +59,8 @@ EXTRA_METHODS = {
               "rationale": "Propensity-score strata as PSCL, with a fixed power prior on each stratum's external controls."},
     "COMMENSURATE": {"label": "Commensurate prior (register defaults)",
                      "rationale": "Hierarchical shrinkage of the current towards the historical control parameter; the commensurability is learned."},
+    "TAN_TWO_STEP": {"label": "Tan two-step (c = 8.25, the paper's)",
+                     "rationale": "One weight for all external controls from their Cox hazard ratio against the current controls, then a weighted Cox comparison of treatment with control; reports the log hazard ratio."},
     "PS_COMMENSURATE": {"label": "PS commensurate prior (register defaults)",
                         "rationale": "External controls brought in by the propensity score (weighting by default, or matching), then a commensurate prior that borrows less when the control outcomes disagree."},
 }
