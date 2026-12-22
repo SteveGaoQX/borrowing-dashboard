@@ -119,15 +119,15 @@ def test_plan_has_every_available_ready_method_and_passes_the_gates(name):
 
 
 def test_a_method_the_plan_cannot_carry_is_left_out_with_its_reason():
-    """Survival NPP's previous engine (quadrature) has no log HR, while the survival estimand reports one: asked for, NPP
-    is listed, not run, and the gates' reason goes to the review questions. Its default engine (hdbayes) gives the log HR
-    and runs."""
-    ds, d = load("synthetic_survival_v1")
-    plan = comparison_plan(ds, dataset_dir=d)
-    assert "NPP" in [c["method_id"] for c in plan["configurations"]]
-    plan = comparison_plan(ds, dataset_dir=d, overrides={"NPP": {"engine": "quadrature"}})
+    """Survival NPP runs on records (hdbayes) and on interval summaries (quadrature, the log HR from the working model):
+    in the plan either way. An override the gates refuse (hdbayes named on interval summaries) leaves it listed, not run,
+    with the gates' reason in the review questions."""
+    for name in ("synthetic_pskm_v1", "synthetic_survival_v1"):
+        ds, d = load(name)
+        assert "NPP" in [c["method_id"] for c in comparison_plan(ds, dataset_dir=d)["configurations"]]
+    plan = comparison_plan(ds, dataset_dir=d, overrides={"NPP": {"engine": "hdbayes"}})
     assert "NPP" not in [c["method_id"] for c in plan["configurations"]]
-    assert any(q.startswith("NPP is available but not included") and "log_hr" in q for q in plan["review_questions"])
+    assert any(q.startswith("NPP is available but not included") and "interval summaries only" in q for q in plan["review_questions"])
 
 
 def test_analyst_choices_are_review_questions_and_overrides_replace_them():
@@ -418,8 +418,8 @@ def test_the_explanation_describes_a_grid_result_with_the_value_it_ran_with(data
     plan = example_plan(dataset, include_sensitivity=True)
     facts = {c["config_id"]: c for c in results_facts(plan, all_saved_results(), dataset)["configurations"]}
     grid = facts["pp_a0_0.5__a0_0p25"]
-    assert grid["role"] == "sensitivity" and grid["params"] == {"a0": 0.25, "engine": "hdbayes"} and "a0 = 0.25" in grid["label"]
-    assert facts["pp_a0_0.5"]["role"] == "primary" and facts["pp_a0_0.5"]["params"] == {"a0": 0.5, "engine": "hdbayes"}
+    assert grid["role"] == "sensitivity" and grid["params"] == {"a0": 0.25, "engine": "analytic"} and "a0 = 0.25" in grid["label"]
+    assert facts["pp_a0_0.5"]["role"] == "primary" and facts["pp_a0_0.5"]["params"] == {"a0": 0.5, "engine": "analytic"}
 
 
 # ------------------------------------------------------------------------------------------- review questions (2026-11-18)

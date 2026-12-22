@@ -1076,7 +1076,7 @@ def server(input, output, session):
                 ui.div(ui.div(ui.tags.b(S.method_name(mid, REGISTER)), ui.span(f"  {S.adjustment_label(mid, mode=mode(), dataset=ds())}", class_="src"),
                               ui.span("  benchmark", class_="src") if mid in ANCHORS else None),
                        ui.div("; ".join(sets) if sets else "no settings", class_="src", style="margin-top:2px"), style="min-width:0"),
-                ui.span(S.typical_runtime(mid, REGISTER, _ep())["label"], class_="set")))
+                ui.span(S.typical_runtime(mid, REGISTER, _ep(), ds())["label"], class_="set")))
         return items
 
     @reactive.effect
@@ -1118,8 +1118,8 @@ def server(input, output, session):
         eq = next((r["quantity"] for r in plan.get("decision_rules", [])), None)
         prob = next((r["probability"] for r in plan.get("decision_rules", []) if r.get("probability") is not None), cutoff())
         dref = plan.get("dataset_ref") or {}
-        secs = S.batch_seconds([c["method_id"] for c in plan["configurations"]], REGISTER, endpoint=_ep())
-        remote = any(S.typical_runtime(c["method_id"], REGISTER, _ep())["remote"] for c in plan["configurations"])
+        secs = S.batch_seconds([c["method_id"] for c in plan["configurations"]], REGISTER, endpoint=_ep(), dataset=ds())
+        remote = any(S.typical_runtime(c["method_id"], REGISTER, _ep(), ds())["remote"] for c in plan["configurations"])
         facts = [("Data", f"{d.get('title') or ds_label()} (fingerprint {str(dref.get('data_hash', ''))[7:19]})"),
                  ("Outcome", f"{ep.get('name', '')}: {ENDPOINT_WORDS.get(ep['type'], ep['type'])}, "
                              f"{'higher' if ep.get('direction', 'higher_is_better') == 'higher_is_better' else 'lower'} is better"
@@ -1324,7 +1324,7 @@ def server(input, output, session):
                         "adjustment": S.adjustment_label(mid, mode=mode(), dataset=ds()), "benchmark": mid in ANCHORS,
                         "selected": mid in ANCHORS or mid in selected(), "suggested_because": sug.get(mid),
                         "analyst_sets": g.get("set"), "good_to_know": g.get("note"),
-                        "caution": S.caution(mid, ds()), "typical_time": S.typical_runtime(mid, REGISTER, _ep())["label"]})
+                        "caution": S.caution(mid, ds()), "typical_time": S.typical_runtime(mid, REGISTER, _ep(), ds())["label"]})
         return out
 
     def guide_for_assistant() -> list[dict]:
@@ -1548,7 +1548,7 @@ def server(input, output, session):
 
         def row(mid, locked=False):
             on = locked or mid in sel
-            rt = S.typical_runtime(mid, REGISTER, _ep())
+            rt = S.typical_runtime(mid, REGISTER, _ep(), ds())
             chips = [ui.span(rt["label"], class_="chip warm" if rt["remote"] else "chip")]
             if mid in sug and not locked:
                 chips.insert(0, ui.span("suggested", class_="chip blue"))
@@ -1603,7 +1603,7 @@ def server(input, output, session):
         def grey(r, why):
             return ui.tags.li(ui.tags.b(S.method_name(r["method_id"], REGISTER)), (": " + why) if why else None)
         n_run = len(run_ids())
-        secs = S.batch_seconds(run_ids(), REGISTER, endpoint=_ep())
+        secs = S.batch_seconds(run_ids(), REGISTER, endpoint=_ep(), dataset=ds())
         return ui.div(
             ui.div(
                 ui.div(ui.tags.h2("Methods"), ui.span(f"{len(sel & set(items))} of {len(items)} selected"), class_="panel-title"),
@@ -1996,7 +1996,7 @@ def server(input, output, session):
                     ui.span("✓", class_="okmark") if st == "DONE" else ui.span("✗", class_="failmark") if st == "FAILED" else ui.span("•", class_="waitmark"))
             words = {"SUBMITTING": "sent to the cluster", "RUNNING": "running", "DONE": "done", "FAILED": "failed"}.get(st, "waiting")
             items.append(ui.tags.li(mark, ui.span(S.method_name(c["method_id"], REGISTER)),
-                                    ui.span(words + " · typically " + S.typical_runtime(c["method_id"], REGISTER, _ep())["label"], class_="st")))
+                                    ui.span(words + " · typically " + S.typical_runtime(c["method_id"], REGISTER, _ep(), ds())["label"], class_="st")))
         el = time.time() - (RUN.get("started") or time.time())
         return ui.div(ui.div(ui.tags.h3("Running"), ui.span(f"{el:.0f} s so far · approved by {analyst()} · you can keep reading other pages", class_="sub"),
                              class_="card2-h"),
@@ -2168,6 +2168,7 @@ def server(input, output, session):
             engine += f" (package {pkg} {pv[pkg]})"
         facts = [("Method", f"{S.method_name(c['method_id'], REGISTER)}, version {result.get('method_version') or '—'}"),
                  ("Engine", engine),
+                 *([("Data", S.calculation_words(result))] if S.calculation_words(result) else []),
                  ("Prior", S.external_words(b.get("prior_description")) or "—"),
                  ("Weight", S.external_words(". ".join(x.rstrip(".") for x in (S.weight_words(b.get("weight")), (b.get("weight") or {}).get("note")) if x)) or "—")]
         tests = S.survival_tests_line(result)

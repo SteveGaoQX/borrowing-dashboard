@@ -1,7 +1,7 @@
 # PP_FIXED 2.0 and NPP 2.0 on a survival endpoint: hdbayes' proportional-hazards power priors
-# (35_engine_power_prior_survival.R; docs/design/SURVIVAL_ENDPOINT.md). Checked here: the pseudo-patients carry exactly
-# the interval summaries, and hdbayes' own log likelihood of them equals the interval Poisson form; summaries no set of
-# whole patients can have are refused; with the priors made equal, the log HR posterior equals the previous engine's
+# (35_engine_power_prior_survival.R; docs/design/SURVIVAL_ENDPOINT.md). Checked here: hdbayes is fitted to the records
+# only (summaries go to the direct calculation), and hdbayes' own log likelihood of them equals the interval Poisson
+# form; with the priors made equal, the log HR posterior equals the previous engine's
 # exact PH quadrature; a0 = 0 equals hdbayes' own pwe.post; external studies are stacked under one a0; hdbayes' log C(a0)
 # equals the exact integrals; NPP's a0 falls under conflict; the covariate route on records; dispatch and version
 # refusal. Fits need hdbayes, cmdstanr and CmdStan, and run only where Stan programs may be compiled
@@ -15,44 +15,38 @@ skip_hdbayes_fit <- function() {
 small_mcmc <- list(chains = 4, warmup = 500, iter = 1500)                                        # 4,000 draws
 log_hr_rule <- list(list(name = "hr", quantity = "log_hr", direction = "less", threshold = 0))
 
-test_that("pseudo-patients carry exactly each group's events and exposure per interval; impossible summaries are refused", {
-  b <- c(0, 3, 6, 12)
-  for (v in list(list(r = c(8, 6, 5), E = c(150, 130, 200)), list(r = c(20, 14, 12), E = c(400, 340, 520)),
-                 list(r = c(0, 6, 0), E = c(150, 130, 0)), list(r = c(0, 0, 0), E = c(0, 0, 0)), list(r = c(3, 0, 0), E = c(0.5, 0, 0)))) {
-    pr <- pwe_pseudo_records(v$r, v$E, b, "g")
-    got <- pwe_interval_stats(pr$time, pr$event, b)
-    expect_equal(got$r, v$r); expect_equal(got$E, v$E, tolerance = 1e-12)
-    expect_true(all(pr$event %in% c(0, 1)))
-  }
-  # summaries of real (simulated) patients are always rebuilt, also with follow-up beyond the last break
-  set.seed(5)
-  for (i in 1:20) {
-    n <- sample(5:300, 1); t <- rexp(n, runif(1, 0.02, 0.3)); cens <- runif(n, 0, 20); e <- as.integer(t <= cens)
-    tt <- pmin(t, cens); bb <- sort(unique(c(0, round(runif(sample(1:5, 1), 0.5, 15), 2), 16)))
-    s <- pwe_interval_stats(tt, e, bb)
-    pr <- pwe_pseudo_records(s$r, s$E, bb, "sim")
-    got <- pwe_interval_stats(pr$time, pr$event, bb)
-    expect_equal(got$r, s$r); expect_equal(got$E, s$E, tolerance = 1e-10)
-  }
-  # the example dataset's interval summaries (two external studies given only as summaries)
-  ex <- example_json("synthetic_survival_v1"); bx <- surv_breaks(ex)
-  for (h in ex$historical) {
-    pr <- pwe_pseudo_records(as.numeric(unlist(h$interval_events)), as.numeric(unlist(h$interval_exposure)), bx, h$study_id)
-    expect_equal(pwe_interval_stats(pr$time, pr$event, bx)$E, as.numeric(unlist(h$interval_exposure)), tolerance = 1e-12)
-  }
-  # 34 patients must still be followed in (6, 12] to give 200 of exposure there; they spend 102 in (3, 6]
-  expect_error(pwe_pseudo_records(c(1, 1, 5), c(150, 100, 200), b, "current control"), "interval 2 .* has exposure 100, less than the 102 .* no set of whole patients")
-  expect_error(pwe_pseudo_records(c(1, 2, 0), c(150, 0, 0), b, "x"), "2 events but no exposure of its own")
-  # no exposure in the first interval but exposure later: only patients entering late could do that
-  expect_error(pwe_pseudo_records(c(0, 6, 0), c(0, 130, 200), b, "x"), "interval 1 .* has exposure 0")
-  expect_error(pwe_pseudo_records(c(1.5, 1, 0), c(150, 10, 0), b, "x"), "events whole")
+# hdbayes is fitted to participant-level records: the summary fixtures as records that reproduce them (helper-records.R)
+surv_rec <- function(...) as_records(surv_dataset(...))
+
+test_that("records route: hdbayes gets the records (censored at the last break); summaries only are refused, never rebuilt", {
+  ds <- surv_dataset()
+  expect_error(power_prior_surv_data(ds, who = "PP_FIXED"), "external studies H1, H2 have interval summaries only")
+  expect_equal(route_engine("PP_FIXED", ds), "analytic"); expect_equal(route_engine("NPP", ds), "quadrature")
+  expect_equal(route_engine("FULL_POOL", ds), "analytic"); expect_equal(route_engine("COMMENSURATE_SURV", ds), "rstan")
+  expect_equal(route_engine("NO_BORROW", ds), "hdbayes")          # the current trial's records are enough
+  rd <- as_records(ds); pd <- power_prior_surv_data(rd)
+  expect_equal(pd$source, "participant_level"); expect_length(pd$covariates, 0); expect_match(pd$note, "no covariates in the records")
+  hs <- hist_surv(ds)
+  expect_equal(pd$expected$external$r, colSums(hs$r)); expect_equal(pd$expected$external$E, colSums(hs$E), tolerance = 1e-10)
+  expect_equal(route_engine("PP_FIXED", rd), "hdbayes"); expect_equal(route_engine("COMMENSURATE_SURV", rd), "psborrow2")
+  p0 <- power_prior_surv_data(rd, who = "NO_BORROW", current_only = TRUE)
+  expect_null(p0$external); expect_equal(nrow(p0$current), sum(pd$current$trt == 1) + sum(pd$current$trt == 0))
+  # follow-up beyond the last time break is censored there
+  ex <- example_json("synthetic_pskm_v1"); bx <- surv_breaks(ex)
+  px <- power_prior_surv_data(ex)
+  expect_true(all(c(px$current$time, px$external$time) <= tail(bx, 1)))
+  # the example dataset with two external studies as interval summaries: the summaries, with the reason
+  sv <- example_json("synthetic_survival_v1")
+  expect_equal(route_engine("NPP", sv), "quadrature")
+  expect_equal(route_calculation("NPP", sv, list(), "quadrature"),
+               list(route = "summary", engine = "quadrature", endpoint = "survival", records_not_used = "external studies H2, H3 have interval summaries only"))
 })
 
 test_that("hdbayes' own log likelihood of the pseudo-patients equals the interval Poisson form; the data check catches a wrong row", {
   skip_if_not_installed("hdbayes")
-  ds <- surv_dataset(); b <- surv_breaks(ds); K <- length(b) - 1L
+  ds <- surv_rec(); b <- surv_breaks(ds); K <- length(b) - 1L
   pd <- power_prior_surv_data(ds)
-  expect_equal(pd$source, "summary")
+  expect_equal(pd$source, "participant_level")
   sd <- power_prior_surv_standat(hdbayes:::get.pwe.stan.data.pp, pd, ds, surv_estimand(), list(baseline_sd = 10), a0 = 0.4)
   expect_equal(colnames(sd$X1), "trt"); expect_equal(sd$a0, 0.4)
   hs <- hist_surv(ds); cc <- arm_surv(ds$current$control); tt <- arm_surv(ds$current$treatment)
@@ -72,7 +66,7 @@ test_that("hdbayes' own log likelihood of the pseudo-patients equals the interva
 })
 
 test_that("dispatch: hdbayes is the survival default, the previous engines stay by name, unknown engines and per-study a0 are refused", {
-  ds <- surv_dataset()
+  ds <- surv_rec()
   r <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), estimand = surv_estimand(log_hr = FALSE)), ds)
   expect_equal(r$engine$name, "analytic")
   r <- run_configuration(surv_env("NPP", list(engine = "quadrature"), estimand = surv_estimand(log_hr = FALSE)), ds)
@@ -81,7 +75,7 @@ test_that("dispatch: hdbayes is the survival default, the previous engines stay 
   expect_equal(r$status, "failed"); expect_match(r$error, "engine 'BayesPPD' does not exist; use engine 'hdbayes' or 'analytic'")
   r <- run_configuration(surv_env("PP_FIXED", list(a0 = c(0.2, 0.9))), ds)
   expect_equal(r$status, "failed"); expect_match(r$error, "takes one a0 for all historical studies")
-  r <- run_configuration(surv_env("NPP", list()), surv_dataset(hist = list()))
+  r <- run_configuration(surv_env("NPP", list()), surv_rec(hist = list()))
   expect_equal(r$status, "failed"); expect_match(r$error, "at least one historical study")
   r <- run_configuration(surv_env("NPP", list(a0_grid = c(0, 0.5))), ds)
   expect_equal(r$status, "failed"); expect_match(r$error, "a0_grid")
@@ -95,7 +89,7 @@ test_that("dispatch: hdbayes is the survival default, the previous engines stay 
 })
 
 test_that("a saved survival PP_FIXED 1.x / NPP 1.x analysis is refused, binary NPP 1.x without an engine too; survival 2.0 is not", {
-  ds <- surv_dataset()
+  ds <- surv_rec()
   for (m in list(c("PP_FIXED", "1.2"), c("NPP", "1.3"))) {
     env <- surv_env(m[1], if (m[1] == "PP_FIXED") list(a0 = 0.5) else list()); env$method_version <- m[2]
     r <- run_configuration(env, ds)
@@ -114,7 +108,7 @@ test_that("a saved survival PP_FIXED 1.x / NPP 1.x analysis is refused, binary N
 
 test_that("with the priors made equal, the hdbayes log HR equals the previous engine's exact PH quadrature (within MCSE)", {
   skip_hdbayes_fit()
-  ds <- surv_dataset(); a0 <- 0.5
+  ds <- surv_rec(); a0 <- 0.5
   # previous engine: control prior Gamma(1 + a0 r_h, 1e-8 + a0 E_h), the posterior of log HR by quadrature (exact);
   # hdbayes: half-normal(0, 1e4) (flat over these hazards: Gamma(1, 0) up to exp(-lambda^2 / 2e8)) x the same L^a0
   e_old <- surv_estimand(); e_old$control_vague_prior <- list(dist = "gamma", shape = 1, rate = 1e-8)
@@ -139,7 +133,7 @@ test_that("with the priors made equal, the hdbayes log HR equals the previous en
 
 test_that("a0 = 0 equals hdbayes' own pwe.post on the current data; external studies are stacked under one a0", {
   skip_hdbayes_fit()
-  ds <- surv_dataset(); est <- surv_estimand()
+  ds <- surv_rec(); est <- surv_estimand()
   r0 <- run_configuration(surv_env("PP_FIXED", list(a0 = 0, mcmc = small_mcmc), log_hr_rule, estimand = est, seed = 5), ds)
   expect_equal(r0$status, "ok", info = r0$error)
   # hdbayes' pwe.post (its data function and its Stan program) on the same rows of the current trial
@@ -154,7 +148,7 @@ test_that("a0 = 0 equals hdbayes' own pwe.post on the current data; external stu
   S_post <- mean(surv_at(do.call(cbind, post[sprintf("lambda[%d]", 1:3)]), r0$survival$t_star, surv_breaks(ds)))
   expect_lt(abs(r0$estimates$survival_control$mean - S_post), 4 * sqrt(2) * r0$estimates$survival_control$sd / sqrt(1000))
   # stacking: two external studies under one a0 = their summed events and exposure as one study
-  merged <- surv_dataset(hist = list(list(r = c(35, 26, 21), E = c(700, 600, 900))))
+  merged <- surv_rec(hist = list(list(r = c(35, 26, 21), E = c(700, 600, 900))))
   a <- run_configuration(surv_env("PP_FIXED", list(a0 = c(0.6, 0.6), mcmc = small_mcmc), log_hr_rule, estimand = est, seed = 7), ds)
   m <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.6, mcmc = small_mcmc), log_hr_rule, estimand = est, seed = 8), merged)
   expect_equal(a$borrowing$weight$value, 0.6); expect_match(a$borrowing$weight$note, "one a0 for all historical studies")
@@ -167,7 +161,7 @@ test_that("a0 = 0 equals hdbayes' own pwe.post on the current data; external stu
 
 test_that("anchors on hdbayes: NO_BORROW = pwe.post (also with no history), FULL_POOL = pwe.pp at a0 = 1; analytic stays by name", {
   skip_hdbayes_fit()
-  ds <- surv_dataset(); est <- surv_estimand()
+  ds <- surv_rec(); est <- surv_estimand()
   env <- function(m, params, seed) { e <- surv_env(m, c(params, list(mcmc = small_mcmc)), log_hr_rule, estimand = est, seed = seed); e$config$params$engine <- NULL; e }
   nb <- run_configuration(env("NO_BORROW", list(), 5), ds)
   expect_equal(nb$status, "ok", info = nb$error); expect_equal(nb$engine$name, "hdbayes"); expect_match(nb$engine[["function"]], "^pwe.post")
@@ -180,13 +174,16 @@ test_that("anchors on hdbayes: NO_BORROW = pwe.post (also with no history), FULL
     expect_lt(abs(fp$estimates[[q]]$mean - pp1$estimates[[q]]$mean), 4 * sqrt(2) * fp$estimates[[q]]$sd / sqrt(400), label = paste("FULL_POOL", q))
   }
   # no historical study: NO_BORROW runs, FULL_POOL refuses
-  bare <- surv_dataset(hist = list())
+  bare <- surv_rec(hist = list())
   expect_equal(run_configuration(env("NO_BORROW", list(), 9), bare)$status, "ok")
   expect_equal(run_configuration(env("FULL_POOL", list(), 9), bare)$status, "failed")
-  # an external summary that cannot be rebuilt as pseudo-patients stops PP_FIXED, not NO_BORROW (it uses no external rows)
-  odd <- surv_dataset(hist = list(list(r = c(1, 1, 5), E = c(150, 100, 200))))
-  expect_equal(run_configuration(env("PP_FIXED", list(a0 = 0.5), 10), odd)$status, "failed")
-  expect_equal(run_configuration(env("NO_BORROW", list(), 10), odd)$status, "ok")
+  # an external study as interval summaries: hdbayes named for PP_FIXED is refused (the summaries go to analytic);
+  # NO_BORROW uses no external rows
+  part <- ds; part$historical[[2]]$format <- "interval_summary"
+  e <- env("PP_FIXED", list(a0 = 0.5), 10); e$config$params$engine <- "hdbayes"
+  r <- run_configuration(e, part)
+  expect_equal(r$status, "failed"); expect_match(r$error, "external study H2 has interval summaries only")
+  expect_equal(run_configuration(env("NO_BORROW", list(), 10), part)$status, "ok")
   # engine analytic: the previous closed form (independent Gamma hazards per arm), as before 2.0
   an <- run_configuration(surv_env("NO_BORROW", estimand = est), ds)
   expect_equal(an$engine$name, "analytic"); expect_match(an$borrowing$prior_description, "Gamma")
@@ -194,8 +191,8 @@ test_that("anchors on hdbayes: NO_BORROW = pwe.post (also with no history), FULL
 
 test_that("NPP: hdbayes' log C(a0) equals the exact integrals; a0 falls under conflict; the log HR is given", {
   skip_hdbayes_fit()
-  ds <- surv_dataset(); est <- surv_estimand()
-  conflict <- surv_dataset(hist = list(list(r = c(60, 42, 36), E = c(400, 340, 520)), list(r = c(45, 36, 27), E = c(330, 260, 380))))   # about three times the hazards
+  ds <- surv_rec(); est <- surv_estimand()
+  conflict <- surv_rec(hist = list(list(r = c(60, 42, 36), E = c(400, 340, 520)), list(r = c(45, 36, 27), E = c(330, 260, 380))))   # about three times the hazards
   grid <- c(0, 0.01, 0.05, 0.2, 0.5, 1)
   rc <- run_configuration(surv_env("NPP", list(a0_grid = grid, mcmc = small_mcmc), log_hr_rule, estimand = est, seed = 9), ds)
   rx <- run_configuration(surv_env("NPP", list(a0_grid = grid, mcmc = small_mcmc), log_hr_rule, estimand = est, seed = 9), conflict)
@@ -228,7 +225,8 @@ test_that("covariate route: participant-level records with covariates, condition
   ds <- example_json("synthetic_pskm_v1")
   pd <- power_prior_surv_data(ds)
   expect_equal(pd$source, "participant_level"); expect_equal(ncol(pd$X), 3L); expect_equal(nrow(pd$X), 200L)
-  expect_equal(power_prior_surv_data(ds, adjust = FALSE)$source, "summary")
+  p0 <- power_prior_surv_data(ds, adjust = FALSE)                       # the same records without covariates
+  expect_equal(p0$source, "participant_level"); expect_length(p0$covariates, 0); expect_match(p0$note, "adjust = false")
   r <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5, mcmc = small_mcmc), log_hr_rule, seed = 3), ds)
   expect_equal(r$status, "ok", info = r$error)
   expect_equal(r$survival$log_hr$label, "conditional"); expect_match(r$survival$log_hr$definition, "age_std, stage3, ecog1")
@@ -241,21 +239,20 @@ test_that("covariate route: participant-level records with covariates, condition
   non <- ds; for (h in seq_along(non$historical)) non$historical[[h]]$n <- NULL
   expect_equal(power_prior_surv_data(non)$source, "participant_level")
   expect_error(survival_records_frame(non), "has no n")
-  # a dataset whose external studies are partly interval summaries: no covariates (synthetic_survival_v1 lists none)
+  # a dataset whose external studies are partly interval summaries: hdbayes refuses (the summaries go to analytic)
   sv <- example_json("synthetic_survival_v1")
-  expect_equal(power_prior_surv_data(sv)$source, "summary")
-  # records that disagree with the summaries are not used, and the result says why
+  expect_error(power_prior_surv_data(sv), "interval summaries only")
+  # records that disagree with the summaries are refused
   bad <- ds; bad$historical[[1]]$interval_events[[1]] <- bad$historical[[1]]$interval_events[[1]] + 1
-  pb <- power_prior_surv_data(bad)
-  expect_equal(pb$source, "summary"); expect_match(pb$warnings, "records disagree with the interval summaries of external")
+  expect_error(power_prior_surv_data(bad), "records disagree with the interval summaries of external")
 })
 
 test_that("an external study with no follow-up gives no rows; with none left PP_FIXED fits the current data and NPP refuses", {
   zero <- list(r = c(0, 0, 0), E = c(0, 0, 0))
-  ds <- surv_dataset(hist = list(list(r = c(20, 15, 12), E = c(400, 350, 500)), zero))
+  ds <- surv_rec(hist = list(list(r = c(20, 15, 12), E = c(400, 350, 500)), zero))
   pd <- power_prior_surv_data(ds)
   expect_equal(sum(pd$external$event), 47); expect_true(all(pd$external$trt == 0))
-  only <- surv_dataset(hist = list(zero))
+  only <- surv_rec(hist = list(zero))
   po <- power_prior_surv_data(only)
   expect_null(po$external); expect_null(po$expected$external); expect_match(po$warnings, "nothing is borrowed")
   expect_true(all(c("time", "event", "trt") %in% names(po$current)))
@@ -311,7 +308,7 @@ npp_one_interval_reference <- function(rc, Ec, rt, Et, r0, E0, t, hn_sd = 10, lh
 test_that("NPP: the a0 grid is refined where the a0 posterior sits; E[a0] and S_c match numerical integration", {
   skip_hdbayes_fit()
   # one 24-month interval: control 30 events / 1500 exposure, treatment 20 / 1500, history 5000 / 100000 (2.5 times the hazard)
-  ds <- surv_dataset(breaks = c(0, 24), ctl = list(r = 30, E = 1500), trt = list(r = 20, E = 1500), hist = list(list(r = 5000, E = 1e5)))
+  ds <- surv_rec(breaks = c(0, 24), ctl = list(r = 30, E = 1500), trt = list(r = 20, E = 1500), hist = list(list(r = 5000, E = 1e5)))
   ref <- npp_one_interval_reference(30, 1500, 20, 1500, 5000, 1e5, 24)
   expect_equal(unname(ref["a0_mean"]), 0.0017, tolerance = 0.02)
   r <- run_configuration(surv_env("NPP", list(mcmc = list(chains = 4, warmup = 1000, iter = 3000)), n_draws = 8000), ds)
@@ -332,7 +329,7 @@ test_that("NPP: the a0 grid is refined where the a0 posterior sits; E[a0] and S_
   # external study with no events in 10000 exposure, grid 0, 1e-4, ..., 2e-3, 1. Numerical integration: E[a0] 0.00997,
   # S_c(10) 0.751; that grid, even with the exact log C interpolated, gives 0.0047 and 0.705, and the interpolated
   # posterior's central 99% holds 18 of its values, so counting values was not enough: the gap 0.002 to 1 is cut
-  ds2 <- surv_dataset(breaks = c(0, 10), ctl = list(r = 4, E = 100), trt = list(r = 3, E = 100), hist = list(list(r = 0, E = 1e4)))
+  ds2 <- surv_rec(breaks = c(0, 10), ctl = list(r = 4, E = 100), trt = list(r = 3, E = 100), hist = list(list(r = 0, E = 1e4)))
   ref2 <- npp_one_interval_reference(4, 100, 3, 100, 0, 1e4, 10)
   expect_equal(unname(ref2["a0_mean"]), 0.00997, tolerance = 0.02)
   r2 <- run_configuration(surv_env("NPP", list(a0_grid = c(0, (1:20) * 1e-4, 1), mcmc = list(chains = 4, warmup = 1000, iter = 3000)),
@@ -348,10 +345,10 @@ test_that("NPP: the a0 grid is refined where the a0 posterior sits; E[a0] and S_
 
 test_that("one interval and no external study run", {
   skip_hdbayes_fit()
-  one <- surv_dataset(breaks = c(0, 12), ctl = list(r = 9, E = 400), trt = list(r = 6, E = 420), hist = list(list(r = 30, E = 1200)))
+  one <- surv_rec(breaks = c(0, 12), ctl = list(r = 9, E = 400), trt = list(r = 6, E = 420), hist = list(list(r = 30, E = 1200)))
   r <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5, mcmc = small_mcmc), log_hr_rule), one)
   expect_equal(r$status, "ok", info = r$error)
   f <- tempfile(fileext = ".json"); write_result_json(r, f); unlink(f)
-  r <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5, mcmc = small_mcmc), log_hr_rule), surv_dataset(hist = list()))
+  r <- run_configuration(surv_env("PP_FIXED", list(a0 = 0.5, mcmc = small_mcmc), log_hr_rule), surv_rec(hist = list()))
   expect_equal(r$status, "ok", info = r$error); expect_equal(r$borrowing$weight$value, 0)
 })

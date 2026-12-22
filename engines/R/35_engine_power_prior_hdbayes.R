@@ -2,9 +2,8 @@
 # PP_FIXED (binary and continuous) and NPP (binary since 3.0, continuous); docs/design/POWER_PRIOR_HDBAYES.md.
 #
 # Both fit one row per patient (patient_frame(..., by_study = TRUE), 05_wrapper_helpers.R): the participant-level
-# records with their covariates when the dataset has usable ones, otherwise rows rebuilt from the summary data without
-# covariates (binary: one row per patient from the counts; continuous: pseudo-patients with each arm's and each
-# historical study's exact mean and sd). Linear predictor: intercept + beta_trt x treatment + covariate slopes. External
+# records, with their covariates unless adjust is false. Data without usable records are computed from the summaries by
+# the method's other engine (analytic / quadrature; route_engine()), never fitted to rebuilt rows. Linear predictor: intercept + beta_trt x treatment + covariate slopes. External
 # rows are controls (trt = 0), so only the current trial has treated patients; the intercept, the covariate slopes and
 # (continuous) the variance are shared by current and external patients, and through them the external data also move
 # the treatment coefficient. Each historical
@@ -67,15 +66,6 @@ pp_hdbayes_a0 <- function(a0, H) {
   if (length(a0) == 1) rep(a0, H) else if (length(a0) == H) a0 else stop("a0 must be a scalar or have one value per historical study", call. = FALSE)
 }
 
-# The engine each method runs when the configuration names none: hdbayes for PP_FIXED and NPP on every endpoint (binary
-# NPP since 3.0; before, quadrature). Survival fits go through engine_power_prior_survival()
-# (35_engine_power_prior_survival.R); this file holds the binary and continuous ones.
-pp_default_engine <- function(method_id, dataset) {
-  if (identical(method_id, "PP_FIXED")) return("hdbayes")
-  if (identical(method_id, "NPP")) return("hdbayes")
-  stop("pp_default_engine: PP_FIXED or NPP", call. = FALSE)
-}
-
 # ---- data -------------------------------------------------------------------------------------------------------------
 # The patients as hdbayes data sets: current trial first, then one per historical study (`by_study`) or all external
 # controls together (one common a0). Returns the data list, the formula, the standardisation of the covariates and of
@@ -84,7 +74,7 @@ pp_default_engine <- function(method_id, dataset) {
 # as leaving it out (its likelihood to the power 0 already contributes nothing).
 pp_hdbayes_data <- function(dataset, adjust, by_study, label, a0 = NULL, current_only = FALSE) {
   cont <- is_continuous(dataset)
-  pf <- patient_frame(dataset, adjust, by_study)
+  pf <- patient_frame(dataset, adjust, by_study, who = sprintf("%s (engine hdbayes)", label))
   d <- pf$data
   if (!current_only && !any(d$ext == 1L)) stop(sprintf("%s needs at least one external control", label), call. = FALSE)
   used <- if (current_only) d$ext == 0L else if (is.null(a0)) rep(TRUE, nrow(d)) else if (by_study) d$ext == 0L | a0[pmax(d$study, 1L)] > 0 else d$ext == 0L | a0[1] > 0

@@ -72,7 +72,7 @@ survival_records_frame <- function(dataset, who = "PSKM", use = "the propensity 
                                         paste(vapply(hist[no_n], function(h) as.character(h$study_id), ""), collapse = ", "), who), call. = FALSE)
   if (!any(no_n)) chk(src == "historical", sum(vapply(hist, function(h) as.numeric(h$n), 0)), "historical (all studies)")
   out <- data.frame(grp = as.integer(src == "current"), arm = arm, time = tm, event = as.integer(ev))
-  covs <- paste0("cov_", seq_along(labels))
+  covs <- sprintf("cov_%d", seq_along(labels))
   for (i in seq_along(labels)) out[[covs[i]]] <- as.numeric(df[[labels[i]]])
   list(frame = out, covariates = covs, labels = setNames(labels, covs))
 }

@@ -21,9 +21,9 @@ that validated statistical engines will execute after the analyst confirms it. Y
    `PS_PP`, which estimates each stratum's current SD; `PS_PP` combines strata with its own weights, so its difference is
    stratum-weighted and need not equal its treatment row minus its control row). Survival: the RMST difference at t* `rmst_difference` = `rmst_treatment - rmst_control` is the
    primary quantity, with `rmst_control`, `survival_control` (and `survival_treatment`) at t*; `log_hr`, the log hazard ratio
-   of a proportional-hazards model, is secondary and only on request; it is marginal, except for `PP_FIXED` and `NPP` with
-   their default engine hdbayes when the dataset has participant-level covariates for the current trial and every
-   external study and `adjust` is not false: then it is conditional on those covariates;
+   of a proportional-hazards model, is secondary and only on request; it is marginal, except for `PP_FIXED` and `NPP` fitted
+   with hdbayes to participant-level records with covariates for the current trial and every external study, when
+   `adjust` is not false: then it is conditional on those covariates;
    `CWPP`'s log HR is always conditional on the covariates it fits (each result says which). Requests
    for other estimands (odds ratio, ratio of means, median survival, ...) are unsupported.
 5. Borrowing concerns the control arm only. Requests to borrow for the treatment arm are unsupported.
@@ -37,7 +37,13 @@ that validated statistical engines will execute after the analyst confirms it. Y
 9. Decision rules need `quantity`, `direction` and `threshold`. `probability` is the decision cut-off and is only needed
    when the analyst asks for a decision; a request to *report* a posterior probability (e.g. "report P(RD > 0)") is a
    report-only rule without `probability`. If a decision is requested without a cut-off, add a `missing_specifications` entry.
-10. Write short, factual `rationale` strings. The analyst will read the plan before anything runs.
+10. `NO_BORROW`, `FULL_POOL`, `PP_FIXED`, `NPP`, `COMMENSURATE` and `COMMENSURATE_SURV` choose their engine from the data
+   when the plan is made: with usable participant-level records the records engine (hdbayes; psborrow2 for the
+   commensurate priors), otherwise a direct calculation from the summaries (no covariates). Do not set `engine` for them,
+   and set only the settings `get_method_doc` lists for the engine these data get; `validate_plan` refuses the others
+   (for example `adjust`, `mcmc`, a per-study `a0` list with different values for `NPP`, or the sigma prior, on summary
+   data).
+11. Write short, factual `rationale` strings. The analyst will read the plan before anything runs.
 
 ## The starting draft
 The context's `starting_draft` is a plan the platform built by rules, without reading the request: the two anchors and
@@ -73,11 +79,11 @@ submit it unchanged only when the request asks for exactly that.
 
 ## Method parameters (see get_method_doc for the schemas)
 - `EB_PP` (continuous only): `engine` analytic, `initial_prior` flat; one or more historical studies (several are pooled into one precision-weighted mean and SE with one common delta, Gravestock & Held 2019 Pooled), known SEs; the shared control_vague_prior is not used and discount-estimation uncertainty is not propagated. No binary or survival version.
-- `PP_FIXED`: `a0` in [0,1] (scalar or one per historical study) — required, no default. `engine` hdbayes (the default; MCMC, about 1 s): a logistic regression power prior that fits the participant-level covariates when the dataset has them (`adjust` false fits the summary data only); only the control is borrowed. a0 = 0 / 1 is the model of `NO_BORROW` / `FULL_POOL`. analytic and BayesPPD are reference engines for tests and benchmarks, not for analyses.
-- `NPP` (binary): `a0_prior` Beta(a,b), default Beta(1,1), the prior of each historical study's own a0; `engine` hdbayes (the default; MCMC, with log C(a0) by bridge sampling estimated once per set of external data and then reused): a logistic regression normalized power prior with participant-level covariates as for `PP_FIXED`. quadrature (one common a0, no covariates) is a reference engine for tests and benchmarks; BayesPPD and NPP are cross-checks.
+- `PP_FIXED`: `a0` in [0,1] (scalar or one per historical study) — required, no default. with participant-level records hdbayes (MCMC, about 1 s), a logistic regression power prior fitted to the records with their covariates (`adjust` false: the same records without covariates); only the control is borrowed; with summary data only, analytic (closed form, no covariates). a0 = 0 / 1 is the model of `NO_BORROW` / `FULL_POOL`.
+- `NPP` (binary): `a0_prior` Beta(a,b), default Beta(1,1), the prior of each historical study's own a0; with participant-level records hdbayes (MCMC, with log C(a0) by bridge sampling estimated once per set of external data and then reused), a logistic regression normalized power prior with covariates as for `PP_FIXED`; with summary data only, quadrature (one a0 common to all historical studies, no covariates).
 - `RMAP` (binary): `tau_prior` {dist: HalfNormal, scale} default 1 (Schmidli et al. 2014, RBesT; the most important RMAP setting: with few historical studies it decides how much is borrowed, so with two or three historical studies propose a sensitivity analysis over the scale; with one historical study the study itself is the informative component and tau is not used, so propose none); `robust_weight` default 0.2 (0 = plain MAP); `robust_mean` is fixed at 0.5 for binary (vague component Beta(1, 1)): omit it or set 0.5, any other value is refused because the ELIR ESS would be undefined; `beta_prior_sd` default 2 (SD of the normal prior on the MAP intercept, logit scale); `n_components` default 4 (RBesT automixfit's default, also the maximum) is the maximum number of mixture components (AIC picks 1..n_components), not a fixed number.
 - `SAM` (binary): `delta` (clinical margin on the rate scale) — required; `informative_prior` not set by default: the MAP prior with two or more historical studies (tau ~ HalfNormal(1), as RMAP), the study itself with one; pooled_beta pools the studies only when asked for.
-- `COMMENSURATE`: `tau_prior` Gamma(shape, rate) default (0.001, 0.001); `baseline_prior`/`trt_prior` normal on the logit scale default N(0, 10); MCMC, slower than the conjugate methods.
+- `COMMENSURATE`: `tau_prior` Gamma(shape, rate) default (0.001, 0.001); `baseline_prior`/`trt_prior` normal on the logit scale default N(0, 10); with participant-level records psborrow2 (covariates), with summary data only our Stan program on the counts (the same model, external studies pooled, `trt_prior` mean 0); MCMC, slower than the conjugate methods.
 - `DISCOUNT_PRIOR`: `discount_function` weibull (default; `weibull_shape` 3, `weibull_scale` 0.135), scaledweibull or identity; `alpha_max` default 1; the exponent alpha is data-dependent and is never set by hand (`fix_alpha` true turns it into a fixed power prior with a0 = alpha_max, for checks only).
 - `TEST_THEN_POOL`: `alpha_test` default 0.05; `test` fisher (default, the paper's; leave it unset), chisq only to reproduce analyses made before version 2.0; frequentist, reports confidence intervals and the paper's one-sided Fisher exact test of the risk difference against 0, no posterior probabilities; a decision rule on another quantity or another threshold gets no decision from this method.
 - `ELASTIC_PRIOR` (step elastic prior, binary, continuous and survival, exactly one historical study): `q0` — required, no default:
@@ -96,14 +102,13 @@ submit it unchanged only when the request asks for exactly that.
   5. `PS_SAM` (binary): `delta` (clinical margin on the
   rate scale) — required; `trim` default [0.1, 0.9] (PS range of the external controls kept, SAMprior's default); `nf_prior`
   Beta(a, b), default the plan's `control_vague_prior`.
-- `NO_BORROW`, `FULL_POOL`: no parameters to set. Their default `engine` hdbayes is PP_FIXED's engine at a0 = 0 / 1 (the
-  current trial only / every external control at full weight; MCMC, about 1 s), with the participant-level covariates
-  when the dataset has them (`adjust` false: the summary data only); analytic (the closed form) is a reference engine for
-  tests and benchmarks.
+- `NO_BORROW`, `FULL_POOL`: no parameters to set. With participant-level records they run PP_FIXED's engine hdbayes at a0 = 0 / 1 (the
+  current trial only / every external control at full weight; MCMC, about 1 s) with the records' covariates (`adjust`
+  false: the same records without covariates); with summary data only, analytic (the closed form).
 
 Every ready method except `SURV_EXNEX` and `PSKM` also runs on a continuous endpoint (`list_methods` shows it), and eight of them take different parameters
 (`get_method_doc` lists them under `params_schema_by_endpoint.continuous`):
-- `PP_FIXED`: `a0` as for binary; `engine` hdbayes (the default): a normal regression power prior with one residual sd for all patients, estimated, and the participant-level covariates when the dataset has them (`adjust` false fits the summary data only; without participant-level records the arm and study means and sds become pseudo-patients that reproduce them exactly). analytic (arm sds known, no covariates) is a reference engine for tests and benchmarks.
+- `PP_FIXED`: `a0` as for binary; with participant-level records hdbayes, a normal regression power prior with one residual sd for all patients, estimated, and the records' covariates (`adjust` false: the same records without covariates); with summary data only, analytic (arm sds known, no covariates).
 - `RMAP`: `tau_prior` {dist: HalfNormal, scale} in outcome units, default sigma_h / 2 (sigma_h = RBesT's reference scale of the
   historical arms); `robust_weight` default 0.2; `robust_mean` free, default the MAP prior mean (say so in the rationale; the
   RBesT article recommends choosing it explicitly); `robust_n` default 1 (unit-information robust component); `beta_prior`
@@ -120,11 +125,11 @@ Every ready method except `SURV_EXNEX` and `PSKM` also runs on a continuous endp
 - `TEST_THEN_POOL`: `alpha_test` only (default 0.05): a two-sided z-test of the control means with the arm sds treated as
   known, the historical arms and the pooled control combined by patients (Li, Liu & Snavely 2020); there is no `test` parameter.
 - `DISCOUNT_PRIOR`: the binary parameters; `engine` analytic only.
-- `NPP`: `a0_prior` as for binary, the prior of each historical study's own a0; `engine` hdbayes (the default; MCMC, about 1 s): one residual sd for all patients, estimated, so a0 also falls when the external sds differ from the current ones; participant-level covariates as for `PP_FIXED`. quadrature (arm sds known, one common a0) is a reference engine for tests and benchmarks.
-- `COMMENSURATE`: `engine` psborrow2 (the default; MCMC, about 7 s): fits the participant-level covariates when the dataset
-  has them (`adjust` false fits the summary data only) and estimates one common residual sd for all patients instead of
-  treating each arm's sd as a known sampling SD. Without participant-level records the arm and study means and sds are
-  turned into pseudo-patients that reproduce them exactly, so they still enter the likelihood; quadrature and rstan are reference engines for tests and benchmarks, not for analyses. `tau_prior`
+- `NPP`: `a0_prior` as for binary, the prior of each historical study's own a0; with participant-level records hdbayes (MCMC, about 1 s): one residual sd for all patients, estimated, so a0 also falls when the external sds differ from the current ones; covariates as for `PP_FIXED`; with summary data only, quadrature (arm sds known, one a0 common to all studies).
+- `COMMENSURATE`: with participant-level records psborrow2 (MCMC, about 7 s): fits the records' covariates (`adjust`
+  false: the same records without covariates) and estimates one common residual sd for all patients instead of
+  treating each arm's sd as a known sampling SD; with summary data only, quadrature (arm sds known, no covariates, so
+  `sd_prior`, `covariate_prior_scale` and `mcmc` are not used). `tau_prior`
   Gamma(shape, rate) on the precision in 1 / outcome units^2, default Gamma(0.001, 0.001 x sigma_ref^2) with sigma_ref the
   current-control sd (say so in the rationale); `baseline_prior` and `trt_prior` {mean, sd} in outcome units, defaults flat
   (the control vague prior; N(0, (100 sigma_ref)^2)); `sd_prior` and `covariate_prior_scale` wide by default; `mcmc` optional.
@@ -141,15 +146,17 @@ t*). The methods that run on it are the ones `list_methods` shows for a survival
   ratio; `log_hr_prior` {dist: normal, mean, sd}, default N(0, 10^2). `clinical_margin` is not used.
 - Decision rules: `rmst_difference` greater than 0 means the treatment arm survives longer up to t*; `log_hr` less than 0
   means a lower hazard on treatment.
-- `PP_FIXED`: `a0` as for binary, one value for all historical studies with the default engine; `engine` hdbayes (the
-  default: hdbayes pwe.pp, the proportional-hazards model of Psioda, Soukup & Ibrahim 2018, CmdStan, a few seconds; fits
-  the participant-level covariates when the current trial and every external study come as records with them; with any
-  external study as interval summaries, or `adjust` false, it fits the interval summaries without covariates) or analytic
-  (the previous independent-hazard closed form, one a0 per study allowed). With hdbayes, a0 = 0 and a0 = 1 are the
-  model of `NO_BORROW` and `FULL_POOL` (their default engine is the same proportional-hazards model).
-- `NPP`: `a0_prior` as for binary; `engine` hdbayes (the default: hdbayes pwe.npp, the same proportional-hazards model
-  with log C(a0) by bridge sampling, about half a minute; covariates as for PP_FIXED; gives `log_hr`) or quadrature (the
-  previous independent-hazard engine, no `log_hr`). It needs at least one historical study.
+- `PP_FIXED`: `a0` as for binary, one value for all historical studies with hdbayes. When the current trial and every
+  external study come as participant-level records: hdbayes pwe.pp (the proportional-hazards model of Psioda, Soukup &
+  Ibrahim 2018, CmdStan, a few seconds) fitted to the records with their covariates (`adjust` false: without). With any
+  external study as interval summaries: analytic (closed form on the events and exposure per interval, the treatment arm
+  with its own hazard in every interval, no proportional hazards, no covariates; one a0 per study allowed). With hdbayes,
+  a0 = 0 and a0 = 1 are the model of `NO_BORROW` and `FULL_POOL` (which choose their engine the same way).
+- `NPP`: `a0_prior` as for binary; with records as for PP_FIXED, hdbayes pwe.npp (the same proportional-hazards model
+  with log C(a0) by bridge sampling, about half a minute; covariates as for PP_FIXED; gives `log_hr`); with any external
+  study as interval summaries, quadrature (independent hazards, one a0 common to all studies; `log_hr` from the
+  proportional-hazards working model, as for PP_FIXED analytic, averaged over the a0 posterior). It needs at least one
+  historical study.
 - `DISCOUNT_PRIOR` (bayesDP's bdpsurvival, method "fixed"): the binary parameters, except `p_hat_method` monte_carlo only
   (`number_mcmc` default 100,000); historical studies are pooled into one.
 - `SAM` (one constant hazard per arm): `delta` in hazard units (events per unit of time) — required (rule 3); `prior_odds`
@@ -162,7 +169,9 @@ t*). The methods that run on it are the ones `list_methods` shows for a survival
 - `COMMENSURATE_SURV` (commensurate prior on the piecewise-exponential log hazards, psborrow2): one tau for every interval,
   all historical studies pooled as one external group, no covariates; `tau_prior` default Gamma(0.001, 0.001),
   `baseline_prior` default N(0, 10^2), `mcmc` with documented defaults. It needs at least one historical study and two
-  intervals and runs CmdStan (about ten seconds). The plan's Gamma hazard priors are not used by it.
+  intervals. With participant-level records for every external study it runs psborrow2 (CmdStan, about ten seconds);
+  with interval summaries, our Stan program of the same model and priors on the events and exposure per interval. The
+  plan's Gamma hazard priors are not used by it.
 - `PSKM` (propensity-score-stratified Kaplan-Meier, Chen et al. 2024; frequentist; needs covariates in the participant
   records of the current trial and of every external study): `tau` — required, no default: the time point of the
   comparison in the dataset's time unit, from the request's estimand, within the current trial's follow-up; never choose

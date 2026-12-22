@@ -179,6 +179,11 @@ POWER_PRIOR_SURVIVAL_SECONDS = {"PP_FIXED": 6, "NPP": 30}
 # log C(a0) per study (two studies about 40 s, three about 50 s, eight about 275 s), later fits reuse it (about 2 s).
 POWER_PRIOR_BINARY_SECONDS = {"NPP": 40}
 COMMENSURATE_FIRST_COMPILE = 3
+# The calculation from the summaries (data_route.py: a dataset without usable participant-level records), Mac mini
+# 2026-12-21, rbest_as_placebo and rbest_crohn, 8,000 draws: analytic and quadrature about 1.3 s; COMMENSURATE binary
+# rstan (our Stan program on the counts, compiled program cached) about 2 s, continuous quadrature about 1 s;
+# COMMENSURATE_SURV rstan on synthetic_survival_v1 about 2 s.
+SUMMARY_SECONDS = {"COMMENSURATE": 3, "COMMENSURATE_SURV": 3}
 
 
 def _default_engine(method_id: str, register: MethodRegister, endpoint: str | None) -> str | None:
@@ -192,15 +197,32 @@ def _default_engine(method_id: str, register: MethodRegister, endpoint: str | No
     return ((schema.get("properties") or {}).get("engine") or {}).get("default")
 
 
-def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | None = None) -> dict[str, Any]:
+def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | None = None,
+                    dataset: dict | None = None) -> dict[str, Any]:
     """{'seconds', 'label', 'remote'}: how long one fit usually takes and whether it runs on the cluster (COMMENSURATE:
-    with its compiled program cached; the label adds the first compile)."""
+    with its compiled program cached; the label adds the first compile). With the dataset, a method whose engine
+    follows the data (data_route.py) is timed with the engine the plan would pin."""
     engine = _default_engine(method_id, register, endpoint)
+    summary = False
+    if dataset is not None:
+        from ..data_route import RECORDS_ENGINE, routed_engine
+        routed = routed_engine(method_id, dataset, {})
+        if routed:
+            engine, summary = routed, routed != RECORDS_ENGINE[method_id]
     try:
         site = register.get(method_id).site_for(engine)
     except Exception:
         site = "local"
     seconds = TYPICAL_SECONDS.get(method_id, 2)
+    if summary:
+        seconds = SUMMARY_SECONDS.get(method_id, 2)
+        label = f"≈{seconds} s"
+        if method_id in ("COMMENSURATE", "COMMENSURATE_SURV") and engine == "rstan":
+            label += f" (+{COMMENSURATE_FIRST_COMPILE} s first run)"
+        remote = site == "rockfish"
+        if remote:
+            label += " · cluster"
+        return {"seconds": seconds, "label": label, "remote": remote}
     if method_id == "COMMENSURATE":
         seconds = COMMENSURATE_SECONDS.get(endpoint or "binary", TYPICAL_SECONDS["COMMENSURATE"])
     if method_id == "SREC":
@@ -223,9 +245,25 @@ def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | No
     return {"seconds": seconds, "label": label, "remote": remote}
 
 
-def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int = 4, endpoint: str | None = None) -> int:
+def calculation_words(result: dict | None) -> str | None:
+    """The results page's one sentence on what a routed method was fitted to (result.calculation, data_route.py): the
+    participant-level records, or the summaries and what that calculation does differently; plus why records in the
+    dataset were not used. None for other methods and for results from before the calculation was recorded."""
+    calc = (result or {}).get("calculation")
+    if not isinstance(calc, dict) or calc.get("route") not in ("records", "summary"):
+        return None
+    from ..data_route import calculation_text
+    endpoint = (result or {}).get("endpoint") or calc.get("endpoint")
+    text = calculation_text(calc["route"], result.get("method_id"), endpoint, calc.get("engine"))
+    if calc.get("records_not_used"):
+        text += f" The participant-level records were not used: {calc['records_not_used']}."
+    return text
+
+
+def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int = 4, endpoint: str | None = None,
+                  dataset: dict | None = None) -> int:
     """Rough time of one run of these methods (local fits in parallel batches, cluster fits in parallel with them)."""
-    rts = [typical_runtime(m, register, endpoint) for m in method_ids]
+    rts = [typical_runtime(m, register, endpoint, dataset) for m in method_ids]
     local = [r["seconds"] for r in rts if not r["remote"]]
     remote = [r["seconds"] for r in rts if r["remote"]]
     t_local = sum(sorted(local, reverse=True)[i] for i in range(0, len(local), max(workers, 1))) if local else 0

@@ -17,7 +17,7 @@ from ..register import MethodRegister, ParamError, UnknownMethod
 from ..screening import assess_covariates, uses_covariates
 from ..schemas import SchemaError, check_dataset, estimand_endpoint_issues, plan_semantic_issues, schema_errors, dataset_semantic_issues
 
-PROMPT_VERSION = "planning-v0.26"  # 0.26: ELASTIC_PRIOR on survival (PH model, log-rank T, historical records required); 0.25: TEST_THEN_POOL 2.0 (binary Fisher exact in both steps, only the paper's comparison; continuous by patients); 0.24: EB_PP ready, continuous only (no binary or survival version); 0.23: SAM 2.0 binary/continuous informative prior by study count (MAP with two or more), pooled only when asked for; 0.22: binary NPP default engine hdbayes (per-study a0, covariates), quadrature reference; NO_BORROW / FULL_POOL default engine hdbayes (PP_FIXED's model at a0 = 0 / 1, covariates); continuous EB_PP pools several historical studies; 0.21: PP_FIXED binary/continuous and continuous NPP default engine hdbayes (covariates, estimated sd, per-study a0), analytic / quadrature references; 0.20: survival PP_FIXED / NPP default engine hdbayes (PH, covariates, conditional log HR), NPP on survival listed; 0.19: survival method COMMENSURATE_SURV (ready); 0.18: new method PS_PP; rule 3 exception for the PSKM / PS_PP total_borrow example value; 0.17: new survival method PSKM (tau required with no default and equal to t_star, total_borrow example from list_methods example_values, test_sides); 0.16: continuous RMAP beta_prior.mean required, no default (historical_mean or a number; ask when not given), sd default unit_information; 0.15: PS-SAM delta required on a continuous endpoint, continuous vague component SAMprior's unit-information (PS_SAM 1.2); 0.14: RMAP binary tau_prior default 1 (was 0.5) and n_components default 4 (was 3); 0.13: continuous COMMENSURATE default engine psborrow2 (covariates, estimated sd), quadrature / rstan references; 0.12: continuous EB_PP scope; 0.11 (2026-11-18): the agent edits a code-recommended starting draft; 0.10: new tool assess_covariates; 0.9: same prompt file, now run through the LangGraph harness and a subscription CLI
+PROMPT_VERSION = "planning-v0.27"  # 0.27: NO_BORROW, FULL_POOL, PP_FIXED, NPP, COMMENSURATE, COMMENSURATE_SURV choose their engine from the data (records engine on participant-level records, the direct calculation on summaries; no rebuilt rows), engine not set by the agent, settings the chosen engine does not read refused; 0.26: ELASTIC_PRIOR on survival (PH model, log-rank T, historical records required); 0.25: TEST_THEN_POOL 2.0 (binary Fisher exact in both steps, only the paper's comparison; continuous by patients); 0.24: EB_PP ready, continuous only (no binary or survival version); 0.23: SAM 2.0 binary/continuous informative prior by study count (MAP with two or more), pooled only when asked for; 0.22: binary NPP default engine hdbayes (per-study a0, covariates), quadrature reference; NO_BORROW / FULL_POOL default engine hdbayes (PP_FIXED's model at a0 = 0 / 1, covariates); continuous EB_PP pools several historical studies; 0.21: PP_FIXED binary/continuous and continuous NPP default engine hdbayes (covariates, estimated sd, per-study a0), analytic / quadrature references; 0.20: survival PP_FIXED / NPP default engine hdbayes (PH, covariates, conditional log HR), NPP on survival listed; 0.19: survival method COMMENSURATE_SURV (ready); 0.18: new method PS_PP; rule 3 exception for the PSKM / PS_PP total_borrow example value; 0.17: new survival method PSKM (tau required with no default and equal to t_star, total_borrow example from list_methods example_values, test_sides); 0.16: continuous RMAP beta_prior.mean required, no default (historical_mean or a number; ask when not given), sd default unit_information; 0.15: PS-SAM delta required on a continuous endpoint, continuous vague component SAMprior's unit-information (PS_SAM 1.2); 0.14: RMAP binary tau_prior default 1 (was 0.5) and n_components default 4 (was 3); 0.13: continuous COMMENSURATE default engine psborrow2 (covariates, estimated sd), quadrature / rstan references; 0.12: continuous EB_PP scope; 0.11 (2026-11-18): the agent edits a code-recommended starting draft; 0.10: new tool assess_covariates; 0.9: same prompt file, now run through the LangGraph harness and a subscription CLI
 
 
 def round_outcome(x: Any) -> Any:
@@ -172,9 +172,13 @@ class PlanningToolbox:
                 if m.status != "ready":
                     problems.append(f"{c['config_id']}: {m.method_id} has status {m.status} and is not executable; list it under unsupported_requests instead")
                 try:
-                    full = self.register.validate_params(m.method_id, c.get("params"), self.dataset["endpoint"]["type"])
+                    from ..data_route import with_engine     # the engine pin_plan will record (it follows the data)
+                    full = self.register.validate_params(m.method_id, with_engine(m.method_id, c.get("params"), self.dataset),
+                                                         self.dataset["endpoint"]["type"])
                     from ..register import endpoint_param_issues
                     problems += [f"{c['config_id']}: {x}" for x in endpoint_param_issues(m.method_id, full, self.dataset["endpoint"]["type"])]
+                    from ..data_route import engine_data_issues
+                    problems += [f"{c['config_id']}: {x}" for x in engine_data_issues(m.method_id, c.get("params"), self.dataset)]
                     if m.method_id == "CWPP" and self.dataset["endpoint"]["type"] == "continuous":
                         other = sorted({r.get("quantity") for r in plan.get("decision_rules", [])} - {"mean_difference"})
                         if other:
@@ -201,11 +205,16 @@ class PlanningToolbox:
                 if base:
                     for v in s["values"]:
                         try:
-                            full = self.register.validate_params(base["method_id"], dict(base.get("params", {}), **{s["param"]: v}),
-                                                                 self.dataset["endpoint"]["type"])
+                            # a grid value runs with the engine pinned on its base configuration (expand_configurations)
+                            from ..data_route import with_engine
+                            pv = dict(with_engine(base["method_id"], base.get("params"), self.dataset), **{s["param"]: v})
+                            full = self.register.validate_params(base["method_id"], pv, self.dataset["endpoint"]["type"])
                             from ..register import endpoint_param_issues
                             problems += [f"sensitivity on {s['base_config_id']}: {x}"
                                          for x in endpoint_param_issues(base["method_id"], full, self.dataset["endpoint"]["type"])]
+                            from ..data_route import engine_data_issues
+                            problems += [f"sensitivity on {s['base_config_id']}: {x}" for x in engine_data_issues(
+                                base["method_id"], pv, self.dataset)]
                             if self.dataset["endpoint"]["type"] == "survival":
                                 from ..survival import survival_param_issues
                                 problems += [f"sensitivity on {s['base_config_id']}: {x}"

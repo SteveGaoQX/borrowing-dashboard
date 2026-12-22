@@ -6,6 +6,7 @@
 register_version: "0.1.0"
 updated: "2026-12-21"
 changelog:
+  - "2026-12-21: NO_BORROW 2.0 -> 3.0 (a major version: on survival data whose external studies include interval summaries, engine hdbayes now fits the current trial's records with their covariates, where 2.0 fitted unadjusted rows; plans approved under 2.0 are drafted and approved again), FULL_POOL 2.0 -> 2.1, PP_FIXED 3.0 -> 3.1, NPP 3.0 -> 3.1, COMMENSURATE 2.0 -> 2.1, COMMENSURATE_SURV 1.0 -> 1.1 (data_route.py): the engine is chosen from the data when the plan is made. With usable participant-level records the records engine (hdbayes, psborrow2) is fitted to the real records; with summary data only the method is computed directly from the summaries (analytic for NO_BORROW, FULL_POOL and PP_FIXED; quadrature for NPP; COMMENSURATE rstan on binary counts and quadrature on continuous; COMMENSURATE_SURV engine rstan, our Stan program with psborrow2's model and default priors). Patient rows are no longer rebuilt from summaries; a records engine named on summary data, and a setting the chosen engine does not read, are refused. The result records which calculation ran (result.calculation)."
   - "2026-12-21: ELASTIC_PRIOR 1.0 -> 1.1 (Steve, 2026-12-20: the survival version into Studio, step version only): survival endpoint added, the paper's Supporting Information Appendix E model (proportional hazards, piecewise-constant baseline on the time breaks, one hazard ratio) with the step elastic prior Gamma(kappa + g D_h, upsilon + g E_h) on each interval's control hazard; T = max(n_c, n_h)^(-1/4) x |log-rank Z| from the participant records (the historical study must be records); t_q0 from 20,000 simulated agreeing current control arms (historical records fixed, censoring from the current control's own); hazard prior Gamma(0.1, 0.1) as the appendix's example, hazard-ratio prior Gamma(0.01, 0.01) from Zhenyu's reproduction (the appendix gives none); q0 required. Binary and continuous unchanged"
   - "2026-12-21: TEST_THEN_POOL 1.2 -> 2.0 (test-then-pool method card, decisions 1-3): binary step one is the two-sided Fisher exact test by default (was the Pearson chi-square, which misses the paper's 109-149 pooling range; chi-square stays as test = chisq to reproduce 1.x); step two is the paper's one-sided Fisher exact test of treatment against the (pooled) control, difference 0 (was a one-sided Wald z-test), and a decision rule on another quantity or another threshold gets no decision, with a warning; continuous follows Li, Liu & Snavely (2020) Section 2.1: the historical arms and, after pooling, the control arm are combined by patients (was by precision; the same with one study whose sd equals the current control's). The R replay guard refuses 1.x analyses whose numbers change"
   - "2026-12-21: CWPP 1.1 -> 1.2 (method cards item 13): gains the continuous endpoint, the RWD_lang project's code (bayes_ppp_func.R, weighted_lm.stan; a covariate matrix in place of its two fixed covariates), Bayesian, mean difference; survival unchanged. No binary version"
@@ -79,7 +80,7 @@ methods:
     name: No borrowing (anchor)
     family: anchor
     review_row: null
-    version: "2.0"
+    version: "3.0"
     status: ready
     endpoints: [binary, continuous, survival]
     default_changes:
@@ -94,10 +95,9 @@ methods:
       treatment and slopes N(0, 10^2) on the fitted scale); control and treatment summaries averaged over all
       current-trial participants (g-computation). Survival: hdbayes pwe.post, proportional hazards on the dataset's time
       breaks with half-normal(0, 10) baseline hazards and the plan's log_hr_prior; RMST, survival at t* and the log HR
-      from one fit. Covariates come from the participant-level records when the dataset has them and adjust is true
-      (survival: when every external study has records, the rule of PP_FIXED's engine), otherwise the summary data as
-      patient rows. The plan's Beta / Gamma priors are not used by this engine.
-      Reference engine analytic (tests and benchmarks): control response rate p_c ~ Beta(a, b) vague prior
+      from one fit. hdbayes is fitted to the current trial's participant-level records, with their covariates unless
+      adjust is false; rows are never rebuilt from the summaries. The plan's Beta / Gamma priors are not used by this engine.
+      Engine analytic (the calculation from the summaries, chosen when the plan is made if the dataset has no usable participant-level records; no covariates): control response rate p_c ~ Beta(a, b) vague prior
       (plan.estimand.control_vague_prior) updated with the current control data only, treatment Beta prior per plan,
       risk difference from independent posteriors; continuous: control mean ~ N(m0, s0^2) updated with the current
       control mean (arm sd known); survival: every interval hazard of the control arm ~ Gamma(shape, rate) updated with
@@ -105,8 +105,8 @@ methods:
     weight_definition: none
     ess_definition: "hdbayes, binary and continuous: a0_weighted_external_n = 0 (no external patients; no comparison-block ELIR ESS); survival: gamma_shape_events of the plan's vague Gamma prior (plug-in comparison). Reference engine analytic: beta_a_plus_b (a + b of the Beta prior actually used for the control arm); continuous normal_precision_sigma_ref (sigma_ref^2 / prior variance, sigma_ref = current-control sd); survival gamma_shape_events (sum of the Gamma shapes, in events)"
     param_guide:   # what each main parameter does (dashboard parameter guide)
-      adjust: "true (default) fits the participant-level covariates when the dataset has them (survival: when every external study has them), as the power prior does; false fits the summary data without covariates."
-      engine: "Which implementation: hdbayes (the default on every endpoint: the power prior's regression at a0 = 0, the current trial only, with covariates; survival: proportional hazards). analytic (closed form, no covariates; continuous arm sds known; survival: each arm its own hazard per interval, Gamma priors) is kept as a reference for tests and benchmarks."
+      adjust: "Engine hdbayes: true (default) fits the covariates in the participant-level records, as the power prior does; false fits the same records without covariates."
+      engine: "Which calculation, chosen from the data when the plan is made: hdbayes on participant-level records (the power prior's regression at a0 = 0, the current trial only, with covariates; survival: proportional hazards); analytic on summary data (closed form, no covariates; continuous arm sds known; survival: each arm its own hazard per interval, Gamma priors)."
       baseline_prior: "Survival only: the half-normal prior on every interval's baseline hazard (hdbayes' default sd 10, in events per time unit), as in the power prior."
     data_requirements: {historical_studies: 0, participant_level: {binary: optional, continuous: optional, survival: optional}}
     params_schema:
@@ -114,7 +114,7 @@ methods:
       additionalProperties: false
       properties:
         engine: {enum: [hdbayes, analytic], default: hdbayes, description: "hdbayes: the analysis engine (glm.post on the current trial, covariates; 35_engine_power_prior_hdbayes.R). analytic: the closed form without covariates, a reference for tests and benchmarks"}
-        adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the participant-level covariates when the dataset has usable records; false fits the summary data without covariates"}
+        adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the covariates in the participant-level records; false fits the same records without covariates"}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000, description: "per chain, warmup included"}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.95}, max_treedepth: {type: integer, default: 10}}, description: "engine hdbayes"}
     params_schema_by_endpoint:
       survival:
@@ -143,7 +143,7 @@ methods:
               max_treedepth: {type: integer, minimum: 1}
     engines:
       - {name: hdbayes, package: hdbayes, function: "glm.post (binary, continuous; engine_no_borrow_hdbayes in 35_engine_power_prior_hdbayes.R); pwe.post (survival; 35_engine_power_prior_survival.R)", site: local_if_stan, note: "the default engine, with covariates"}
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "reference: closed-form Beta; a0 = 0; continuous: closed-form normal (engine_pp_fixed_normal); survival: conjugate Gamma hazards (engine_pp_fixed_survival)"}
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "summary data: closed-form Beta; a0 = 0; continuous: closed-form normal (engine_pp_fixed_normal); survival: conjugate Gamma hazards (engine_pp_fixed_survival)"}
     assumptions: ["the regression model of PP_FIXED's engine on the current trial (logistic; gaussian with one variance; survival: proportional hazards, piecewise-constant baseline hazards on the dataset's time breaks, independent censoring); analytic: independent binomial sampling (binary), normal sampling of the arm mean with known sd (continuous), piecewise-constant hazards per arm (survival)"]
     validation_evidence: ["closed-form; checked against scipy.stats.beta in the Python test-suite", "continuous: closed-form normal posterior (test-continuous.R, 2026-10-26)", "survival: Gamma posterior of every interval hazard, survival at t* (exact posterior mean) and RMST (exact posterior mean by numerical integration) within Monte Carlo error (test-survival.R, 2026-10-27)"]
     support_boundaries: ["binary, continuous and survival endpoints"]
@@ -152,7 +152,7 @@ methods:
     name: Full pooling of historical controls (anchor)
     family: anchor
     review_row: A1
-    version: "2.0"
+    version: "2.1"
     status: ready
     endpoints: [binary, continuous, survival]
     default_changes:
@@ -166,15 +166,15 @@ methods:
       N(0, 1.8^2)); only the current trial has treated patients. Survival: hdbayes pwe.pp at a0 = 1, proportional
       hazards with the baseline hazards shared by current and external controls, half-normal(0, 10) baseline prior,
       the plan's log_hr_prior. Covariates as for PP_FIXED. The plan's Beta / Gamma priors are not used by this engine.
-      Reference engine analytic (tests and benchmarks): historical control counts added to the current control
+      Engine analytic (the calculation from the summaries, chosen when the plan is made if the dataset has no usable participant-level records; no covariates): historical control counts added to the current control
       likelihood with weight 1 under the plan's Beta prior; continuous: every historical arm mean enters with its full
       precision n_h / sd_h^2 (arm sds known); survival: every historical study's events and exposure added to the
       current control's in each interval (independent Gamma hazards per arm).
     weight_definition: a0_fixed (= 1)
     ess_definition: "hdbayes, binary and continuous: a0_weighted_external_n = the external patients fitted (no comparison-block ELIR ESS); survival: gamma_shape_events at a0 = 1 (plug-in comparison). Reference engine analytic: beta_a_plus_b; continuous normal_precision_sigma_ref; survival gamma_shape_events"
     param_guide:   # what each main parameter does (dashboard parameter guide)
-      adjust: "true (default) fits the participant-level covariates when the dataset has them (survival: when every external study has them), as the power prior does; false fits the summary data without covariates."
-      engine: "Which implementation: hdbayes (the default on every endpoint: the power prior's regression at a0 = 1, external controls at full weight, with covariates; survival: proportional hazards). analytic (closed form, no covariates; continuous arm sds known; survival: each arm its own hazard per interval, Gamma priors) is kept as a reference for tests and benchmarks."
+      adjust: "Engine hdbayes: true (default) fits the covariates in the participant-level records, as the power prior does; false fits the same records without covariates."
+      engine: "Which calculation, chosen from the data when the plan is made: hdbayes on participant-level records (the power prior's regression at a0 = 1, external controls at full weight, with covariates; survival: proportional hazards); analytic on summary data (closed form, no covariates; continuous arm sds known; survival: each arm its own hazard per interval, Gamma priors)."
       baseline_prior: "Survival only: the half-normal prior on every interval's baseline hazard (hdbayes' default sd 10, in events per time unit), as in the power prior."
     data_requirements: {historical_studies: ">=1", participant_level: {binary: optional, continuous: optional, survival: optional}}
     params_schema:
@@ -182,7 +182,7 @@ methods:
       additionalProperties: false
       properties:
         engine: {enum: [hdbayes, analytic], default: hdbayes, description: "hdbayes: the analysis engine (glm.pp at a0 = 1, covariates; 35_engine_power_prior_hdbayes.R). analytic: the closed form without covariates, a reference for tests and benchmarks"}
-        adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the participant-level covariates when the dataset has usable records; false fits the summary data without covariates"}
+        adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the covariates in the participant-level records; false fits the same records without covariates"}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000, description: "per chain, warmup included"}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.95}, max_treedepth: {type: integer, default: 10}}, description: "engine hdbayes"}
     params_schema_by_endpoint:
       survival:
@@ -211,7 +211,7 @@ methods:
               max_treedepth: {type: integer, minimum: 1}
     engines:
       - {name: hdbayes, package: hdbayes, function: "glm.pp at a0 = 1 (binary, continuous; engine_full_pool_hdbayes in 35_engine_power_prior_hdbayes.R); pwe.pp at a0 = 1 (survival; 35_engine_power_prior_survival.R)", site: local_if_stan, note: "the default engine, with covariates"}
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "reference: closed-form Beta; a0 = 1; continuous: closed-form normal (engine_pp_fixed_normal); survival: conjugate Gamma hazards (engine_pp_fixed_survival)"}
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "summary data: closed-form Beta; a0 = 1; continuous: closed-form normal (engine_pp_fixed_normal); survival: conjugate Gamma hazards (engine_pp_fixed_survival)"}
     assumptions: ["historical and current control response rates (binary), means (continuous) or interval hazards (survival) identical, given the covariates when they are fitted"]
     validation_evidence: ["closed-form", "continuous: closed-form normal posterior (test-continuous.R, 2026-10-26)", "survival: equals PP_FIXED with a0 = 1, Gamma posterior with all events and exposure pooled (test-survival.R, 2026-10-27)"]
     support_boundaries: ["binary, continuous and survival endpoints"]
@@ -220,7 +220,7 @@ methods:
     name: Power prior with fixed discount a0
     family: power_prior
     review_row: A1
-    version: "3.0"
+    version: "3.1"
     status: ready
     endpoints: [binary, continuous, survival]
     # parameters whose default changed with a major version: a plan approved before plans recorded the method version
@@ -244,11 +244,10 @@ methods:
       shared by current and external patients, so the external data also move the treatment coefficient through them. Binary: logistic model; p_control, p_treatment and the risk difference are
       averaged over all current-trial participants (both arms), draw by draw (g-computation; without covariates
       plogis(intercept) and plogis(intercept + beta)). Continuous: normal model with one variance for all patients (both
-      current arms and every historical study), estimated; the mean difference is beta. The covariates come from the
-      participant-level records when the dataset has them and adjust is true (the default); without usable records the
-      rows are rebuilt from the summary data without covariates (binary: one row per patient from the counts;
-      continuous: pseudo-patients with each arm's and each study's exact mean and sd, the same likelihood as the patients'
-      own outcomes). Priors on the fitted scale: treatment coefficient and slopes ~ N(0, 10^2) (hdbayes' default; on the
+      current arms and every historical study), estimated; the mean difference is beta. hdbayes is fitted to the
+      participant-level records, with their covariates unless adjust is false (several historical studies with different
+      a0 need a study column). Data without usable records are computed from the summaries by engine analytic (below),
+      chosen when the plan is made; rows are never rebuilt from the summaries. Priors on the fitted scale: treatment coefficient and slopes ~ N(0, 10^2) (hdbayes' default; on the
       logit scale for a binary endpoint); binary intercept (the control log odds at the covariate means) ~ N(0, 1.8^2),
       close to Beta(1, 1) on the control rate (hdbayes' default N(0, 10^2) puts most of its mass near rates 0 and 1); the
       continuous intercept takes the plan's control_vague_prior, and the variance ~ half-normal(0, 10^2) in units of
@@ -257,22 +256,22 @@ methods:
       At a0 = 0 / 1 this is the model of NO_BORROW / FULL_POOL (their default engine, hdbayes glm.post / glm.pp). Why hdbayes and not psborrow2: hdbayes gives every historical study its own a0 (psborrow2 one power
       parameter for all), has the fixed, normalized and no-borrowing power priors in one package with one set of default
       priors (psborrow2 has no normalized power prior), and comes from Ibrahim's group, who introduced the power prior.
-      Reference engine analytic (tests and benchmarks): pi(p_c | D_h, a0) proportional to prod_h L_h(p_c)^a0_h x
+      Engine analytic (the calculation from the summaries, chosen when the plan is made if the dataset has no usable participant-level records; no covariates): pi(p_c | D_h, a0) proportional to prod_h L_h(p_c)^a0_h x
       Beta(a, b), so Beta(a + sum a0_h x_h, b + sum a0_h (n_h - x_h)), then the current control; continuous with the arm
       sds known, the normal prior with precision 1/s0^2 + sum(a0_h n_h / sd_h^2). BayesPPD: binary cross-check of the
-      analytic engine.
+      analytic engine (named only).
       Survival (hdbayes pwe.pp, the model of Psioda, Soukup & Ibrahim 2018): proportional hazards on the dataset's time breaks,
       hazard = lambda_k x exp(log_hr x treatment + covariates x gamma) in interval k; the baseline hazards lambda_k are shared by
       the current and the external controls, with hdbayes' half-normal(0, 10) initial prior (baseline_prior); log_hr has the
       plan's log_hr_prior and is not borrowed; covariate slopes N(0, 10^2), shared. Every external patient's log likelihood is
       multiplied by one a0 (hdbayes stacks the external studies). RMST, survival at t* and the log HR of both arms come from
-      this one CmdStan fit. Covariates come from the participant-level records when every external study has them and adjust
-      is true; then the log HR is conditional on them and RMST and survival are averaged over the current-trial participants.
-      Otherwise each arm and external study is given as whole pseudo-patients with exactly its events and exposure per
-      interval, which gives the model the same likelihood as the patients themselves (summaries no set of whole patients can
-      have are refused). The plan's Gamma priors are not used. At a0 = 0 / 1 this is the model of NO_BORROW / FULL_POOL (hdbayes pwe.post / pwe.pp at a0 = 1);
+      this one CmdStan fit. hdbayes is fitted to the participant-level records of the current trial and of every external
+      study (follow-up beyond the last time break censored there), with their covariates unless adjust is false; with
+      covariates the log HR is conditional on them and RMST and survival are averaged over the current-trial participants.
+      When an external study has interval summaries only, the method is computed from the summaries by engine analytic. The plan's Gamma priors are not used. At a0 = 0 / 1 this is the model of NO_BORROW / FULL_POOL (hdbayes pwe.post / pwe.pp at a0 = 1);
       their analytic reference engine instead gives each arm its own hazard in every interval with Gamma priors.
-      Survival reference engine analytic (the previous survival engine, kept as a reference): in every
+      Survival engine analytic (the calculation from the interval summaries; the treatment arm has its own hazard in
+      every interval, no proportional hazards; the log HR from a proportional-hazards working model): in every
       interval k the Poisson likelihood of a historical study's events r_hk with exposure E_hk raised to a0 gives the
       control hazard prior Gamma(a + sum_h a0_h r_hk, b + sum_h a0_h E_hk) with Gamma(a, b) = control_vague_prior.
     weight_definition: a0_fixed (analyst-specified discount in [0, 1]; the same a0 applies to every historical study unless a vector is given)
@@ -280,7 +279,7 @@ methods:
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       a0: "Weight of the historical likelihood, fixed in advance: 0 = no borrowing, 1 = full pooling; the historical controls count as a0 times their information. A larger a0 borrows more, whatever the data show. One value for all studies or one per study."
       adjust: "true (default) fits the participant-level covariates when the dataset has them (survival: when every external study has them); false fits the summary data without covariates. a0 = 0 and 1 are the No borrowing and Full pooling anchors, with the same covariates."
-      engine: "Which implementation: hdbayes (the default on every endpoint: a regression power prior with covariates, the continuous variance estimated; survival: proportional hazards, one a0 for all external studies). analytic (closed form, no covariates; continuous arm sds known; survival: each arm its own hazard per interval, Gamma priors) and, on a binary endpoint, BayesPPD are kept as references for tests and benchmarks."
+      engine: "Which calculation, chosen from the data when the plan is made: hdbayes on participant-level records (a regression power prior with covariates, the continuous variance estimated; survival: proportional hazards, one a0 for all external studies); analytic on summary data (closed form, no covariates; continuous arm sds known; survival: each arm its own hazard per interval, Gamma priors). BayesPPD, on a binary endpoint, is a cross-check named only."
       baseline_prior: "Survival only: the half-normal prior on every interval's baseline hazard (hdbayes' default sd 10, in events per time unit). A smaller sd pulls the hazards toward 0; with any realistic hazard the default is nearly flat."
     data_requirements: {historical_studies: ">=1", participant_level: {binary: optional, continuous: optional, survival: optional}}
     params_schema:
@@ -293,7 +292,7 @@ methods:
           oneOf:
             - {type: number, minimum: 0, maximum: 1}
             - {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 1}
-        adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the participant-level covariates when the dataset has usable records; false fits the summary data without covariates"}
+        adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the covariates in the participant-level records; false fits the same records without covariates"}
         engine: {enum: [hdbayes, analytic, BayesPPD], default: hdbayes, description: "hdbayes: the analysis engine (glm.pp, logistic, covariates). analytic (closed-form Beta) and BayesPPD: references for tests and benchmarks, no covariates"}
         mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000, description: "per chain, warmup included"}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.95}, max_treedepth: {type: integer, default: 10}}, description: "engine hdbayes"}
     params_schema_by_endpoint:
@@ -307,7 +306,7 @@ methods:
             oneOf:
               - {type: number, minimum: 0, maximum: 1}
               - {type: array, items: {type: number, minimum: 0, maximum: 1}, minItems: 1}
-          adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the participant-level covariates when the dataset has usable records; false fits the summary data without covariates"}
+          adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the covariates in the participant-level records; false fits the same records without covariates"}
           engine: {enum: [hdbayes, analytic], default: hdbayes, description: "hdbayes: the analysis engine (glm.pp, gaussian, one variance for all patients estimated, covariates). analytic: closed form with the arm sds known, no covariates, a reference for tests and benchmarks; the BayesPPD cross-check is binary-only"}
           mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000, description: "per chain, warmup included"}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.95}, max_treedepth: {type: integer, default: 10}}, description: "engine hdbayes"}
       survival:
@@ -342,7 +341,7 @@ methods:
               max_treedepth: {type: integer, minimum: 1}
     engines:
       - {name: hdbayes, package: hdbayes, function: "glm.pp (binary, continuous; glm_pp.stan with get.stan.data.pp, 35_engine_power_prior_hdbayes.R); pwe.pp (survival; get.pwe.stan.data.pp + pwe_pp, 35_engine_power_prior_survival.R)", site: local_if_stan, note: "the default engine on every endpoint, with covariates; hdbayes 0.2.0 pinned, CmdStan; a program missing from the installed package is compiled into DYNBORROW_CMDSTAN_CACHE and reused; runs locally where DYNBORROW_LOCAL_STAN=1"}
-      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form, no covariates; reference for tests and benchmarks (continuous: engine_pp_fixed_normal, arm sds known; survival: engine_pp_fixed_survival, the previous survival engine)"}
+      - {name: analytic, package: borrowengines, function: engine_pp_fixed_analytic, note: "closed form, no covariates; the calculation for summary data (continuous: engine_pp_fixed_normal, arm sds known; survival: engine_pp_fixed_survival, treatment hazards separate)"}
       - {name: BayesPPD, package: BayesPPD, function: two.grp.fixed.a0, note: "package engine; cross-check of analytic only; binary"}
     assumptions:
       - the discount is chosen before seeing the current data (not data-adaptive)
@@ -362,7 +361,7 @@ methods:
     name: Normalized power prior (random a0)
     family: power_prior
     review_row: A2
-    version: "3.0"
+    version: "3.1"
     status: ready
     endpoints: [binary, continuous, survival]
     default_changes:
@@ -384,10 +383,10 @@ methods:
       with equal means). Priors (hdbayes' defaults on the fitted scale y / sigma_ref, sigma_ref = the current-control sd):
       coefficients given the variance ~ N(mean, variance x 10^2), the intercept's mean and sd from the plan's
       control_vague_prior; variance ~ inverse-gamma(2.1, 1.1) in units of sigma_ref^2. Covariates enter centred and
-      divided by their sd over the records used; without usable records the rows are pseudo-patients with each arm's and
-      each study's exact mean and sd (the same likelihood as the patients' own outcomes); control and treatment means are
+      divided by their sd over the records used; data without usable records are computed by engine quadrature (below);
+      control and treatment means are
       averaged over all current-trial participants. hdbayes was chosen over psborrow2, which has no normalized power prior.
-      Reference engine quadrature (continuous, tests and benchmarks; arm sds known): the conditional prior N(m0, s0^2) x
+      Engine quadrature (continuous, the calculation from the summaries, chosen when the plan is made if the dataset has no usable participant-level records; no covariates; arm sds known): the conditional prior N(m0, s0^2) x
       prod_h N(ybar_h; mu, se_h^2)^a0 / C(a0) with one a0 common to all studies, normal with precision P(a0) = 1/s0^2 +
       a0 W, so p(a0 | D) is proportional to Beta(a0; c, d) N(ybar_c; mean, se_c^2 + 1/P(a0)), integrated on the logit scale
       in two passes.
@@ -404,10 +403,10 @@ methods:
       C_h(a0): it is 0 in every historical row, so its coefficient meets only its own prior. Priors: intercept (the control
       log odds at the covariate means) ~ N(0, 1.8^2), close to Beta(1, 1) on the control rate; treatment log odds ratio and
       slopes ~ N(0, 10^2) (hdbayes' default). External rows are controls, so only the current trial has treated patients;
-      p_control, p_treatment and the risk difference are averaged over all current-trial participants (g-computation). The
-      covariates come from the participant-level records when the dataset has them and adjust is true (a study column when
-      there are several historical studies); otherwise one row per patient from the counts.
-      Reference engine quadrature (binary, tests and benchmarks): pi(p_c, a0 | D_h) = L(p_c | D_h)^a0 x Beta(a, b) / C(a0) x
+      p_control, p_treatment and the risk difference are averaged over all current-trial participants (g-computation). hdbayes is
+      fitted to the participant-level records (a study column when there are several historical studies), with their
+      covariates unless adjust is false; data without usable records are computed from the summaries by engine quadrature.
+      Engine quadrature (binary, the calculation from the summaries, chosen when the plan is made if the dataset has no usable participant-level records; no covariates; one a0 common to all historical studies): pi(p_c, a0 | D_h) = L(p_c | D_h)^a0 x Beta(a, b) / C(a0) x
       Beta(a0; c, d) with C(a0) = B(a + a0 sum x_h, b + a0 sum(n_h - x_h)) analytic and one common a0; the posterior of a0
       is a one-dimensional density integrated on the logit scale in two passes (a wide pass finds the mass, a uniform pass
       over it integrates; the Beta mass beyond a0 = 1e-15 and 1 - 1e-15 sits at a0 = 0 and 1). BayesPPD and NPP are binary
@@ -422,14 +421,17 @@ methods:
       report the grid used, the number of refinements and the estimated error). a0 is
       updated by both current arms. RMST, survival at t* and the log HR all come from the one CmdStan fit and integrate over
       a0. The plan's Gamma priors are not used. At a0 = 0 / 1 (a Beta prior concentrated at an end) it approaches the NO_BORROW / FULL_POOL
-      model (hdbayes pwe.post / pwe.pp at a0 = 1). The previous engine (quadrature: Gamma hazards with a closed-form C(a0), treatment hazards separate,
-      no log HR) is kept as a reference.
+      model (hdbayes pwe.post / pwe.pp at a0 = 1). Engine quadrature (the calculation from the interval summaries when an external study has no records): Gamma
+      hazards with a closed-form C(a0), one a0 common to all studies, the treatment arm with its own hazards (no proportional
+      hazards); the log HR from the proportional-hazards working model of the closed-form engines, its control prior the
+      mixture over a0 with the a0 posterior weights (the log HR posterior mixed over a0; a0's posterior is the method's own,
+      from the current controls, the same a0 as for RMST: the treatment arm does not move a0).
     weight_definition: "a0_posterior_mean (binary and continuous hdbayes: the mean over historical studies of each study's posterior mean of a0; also reports the posterior median; a0 is a random discount, not a mixture weight)"
     ess_definition: "binary and continuous (hdbayes): a0_weighted_external_n at the posterior means, sum of E[a0_h] x n_h (plug-in; no comparison-block ELIR ESS); binary reference quadrature beta_a_plus_b evaluated at the posterior mean of a0 (approximate; labelled); continuous reference quadrature normal_precision_sigma_ref at the posterior mean of a0; survival gamma_shape_events at posterior mean a0 (plug-in comparison only)"
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       a0_prior: "Prior Beta(a, b) on the discount a0, which the data then update; Beta(1, 1) is flat. More prior mass near 1 (a > b) borrows more, more mass near 0 (a < b) borrows less. A prior concentrated near 1 keeps borrowing even when the data conflict. Binary and continuous (hdbayes): each historical study has its own a0 with this prior."
       adjust: "true (default) fits the participant-level covariates when the dataset has them (survival: when every external study has them); false fits the summary data without covariates."
-      engine: "Which implementation. Continuous: hdbayes (the default: one variance for all patients, estimated, one a0 per historical study, covariates); quadrature (arm sds known, one a0 common to all studies) is kept as a reference for tests and benchmarks. Survival: hdbayes (the default, proportional hazards) or quadrature (the previous engine, kept as a reference). Binary: hdbayes (the default: logistic, one a0 per historical study, covariates); quadrature (one a0 common to all historical studies, so with more than one study a different model; no covariates) is kept as a reference, with the BayesPPD and NPP packages as cross-checks."
+      engine: "Which calculation, chosen from the data when the plan is made: hdbayes on participant-level records (binary logistic, continuous one variance for all patients, estimated; one a0 per historical study; covariates; survival proportional hazards, one a0 for all external studies); quadrature on summary data (one a0 common to all historical studies, so with more than one study a different model; no covariates; continuous arm sds known; survival treatment hazards separate, the log HR from the proportional-hazards working model mixed over a0). BayesPPD and NPP, on a binary endpoint, are cross-checks named only."
       a0_grid: "Binary and survival (hdbayes): the starting a0 values at which log C(a0) is estimated (from 0 to 1); hdbayes interpolates linearly between them. Values are added where the a0 posterior sits when the grid does not resolve it (a conflicting, precise history); each value costs one MCMC fit, once per external data set."
       baseline_prior: "Survival only: the half-normal prior on every interval's baseline hazard (hdbayes' default sd 10)."
     data_requirements: {historical_studies: ">=1", participant_level: {binary: optional, continuous: optional, survival: optional}}
@@ -439,7 +441,7 @@ methods:
       properties:
         a0_prior: {type: object, properties: {dist: {const: beta}, a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {dist: beta, a: 1, b: 1}}
         engine: {enum: [hdbayes, quadrature, BayesPPD, NPP], default: hdbayes, description: "hdbayes: the analysis engine (glm.npp, logistic, one a0 per historical study, covariates; 35_engine_power_prior_hdbayes.R). quadrature (one common a0, closed-form C(a0)): a reference for tests and benchmarks; BayesPPD and NPP: cross-checks"}
-        adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the participant-level covariates when the dataset has usable records; false fits the summary data without covariates"}
+        adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the covariates in the participant-level records; false fits the same records without covariates"}
         grid_size: {type: integer, minimum: 201, description: "engine quadrature: a0 nodes per pass on the logit scale (default 2001): pass 1 between 1e-15 and 1 - 1e-15 (plus 201 across the bulk of the Beta prior), pass 2 over the region that holds the posterior mass; plus nodes at 0 and 1"}
         a0_grid:
           type: array
@@ -453,7 +455,7 @@ methods:
         additionalProperties: false
         properties:
           a0_prior: {type: object, additionalProperties: false, required: [dist, a, b], properties: {dist: {const: beta}, a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {dist: beta, a: 1, b: 1}}
-          engine: {enum: [hdbayes, quadrature], default: hdbayes, description: "hdbayes: pwe.npp, proportional hazards (35_engine_power_prior_survival.R); quadrature: the previous engine (Gamma hazards, closed-form C(a0), no log HR), kept as a reference"}
+          engine: {enum: [hdbayes, quadrature], default: hdbayes, description: "hdbayes: pwe.npp, proportional hazards (35_engine_power_prior_survival.R); quadrature: the calculation from the interval summaries (Gamma hazards, closed-form C(a0), one a0 for all studies; log HR from the PH working model mixed over a0)"}
           grid_size: {type: integer, minimum: 201, description: "quadrature engine only: a0 nodes per pass on the shared two-pass logit grid (default 2001)"}
           a0_grid:
             type: array
@@ -484,12 +486,12 @@ methods:
         additionalProperties: false
         properties:
           a0_prior: {type: object, properties: {dist: {const: beta}, a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {dist: beta, a: 1, b: 1}, description: "Beta prior of each historical study's a0 (hdbayes: independent per study; quadrature: one common a0)"}
-          adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the participant-level covariates when the dataset has usable records; false fits the summary data without covariates"}
+          adjust: {type: boolean, default: true, description: "engine hdbayes: true fits the covariates in the participant-level records; false fits the same records without covariates"}
           engine: {enum: [hdbayes, quadrature], default: hdbayes, description: "hdbayes: the analysis engine (lm.npp, one variance for all patients estimated, one a0 per study, covariates). quadrature: arm sds known, one common a0, no covariates, a reference for tests and benchmarks. The BayesPPD and NPP engines are binary-only here"}
           grid_size: {type: integer, minimum: 201, default: 2001, description: "engine quadrature: a0 nodes per pass on the logit scale: pass 1 between 1e-15 and 1 - 1e-15 (plus 201 across the bulk of the Beta prior), pass 2 over the region that holds the posterior mass; plus nodes at 0 and 1"}
           mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000, description: "per chain, warmup included"}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.95}, max_treedepth: {type: integer, default: 10}}, description: "engine hdbayes"}
     engines:
-      - {name: quadrature, package: borrowengines, function: engine_npp_quadrature, note: "1-D numerical integration, one common a0; reference on binary (Beta initial prior), continuous (engine_npp_quadrature_normal, arm sds known) and survival (engine_npp_quadrature_survival, the previous survival engine: analytic Gamma normalization; survival/RMST only)"}
+      - {name: quadrature, package: borrowengines, function: engine_npp_quadrature, note: "1-D numerical integration, one common a0; the calculation for summary data on binary (Beta initial prior), continuous (engine_npp_quadrature_normal, arm sds known) and survival (engine_npp_quadrature_survival: analytic Gamma normalization; survival/RMST only)"}
       - {name: hdbayes, package: hdbayes, function: "lm.npp (continuous; lm_npp.stan, 35_engine_power_prior_hdbayes.R); pwe.npp.lognc on the a0 grid, then pwe.npp (survival; 35_engine_power_prior_survival.R)", site: local_if_stan, note: "the default engine on continuous and survival, with covariates; hdbayes 0.2.0 pinned, CmdStan; survival log C(a0) kept in DYNBORROW_CMDSTAN_CACHE for the same external data"}
       - {name: BayesPPD, package: BayesPPD, function: two.grp.random.a0, note: "slice sampler; cross-check; binary only"}
       - {name: NPP, package: NPP, function: BerNPP_MCMC, note: "analytic normalizing constant (lbeta); cross-check; binary only"}
@@ -1142,7 +1144,7 @@ methods:
     name: Hierarchical commensurate prior (control-baseline commensurability)
     family: hierarchical
     review_row: A4
-    version: "2.0"
+    version: "2.1"
     status: ready
     endpoints: [binary, continuous]
     references:
@@ -1161,10 +1163,10 @@ methods:
       p_treatment and the risk difference are averaged over all current-trial participants (both arms), draw by draw
       (g-computation; without covariates plogis(alpha_c) and plogis(alpha_c + beta)). Continuous: normal model with one
       outcome sd for all patients, estimated (the arm sds of the summary data are not used as known); the mean difference is
-      beta. The covariates come from the participant-level records when the dataset has them and adjust is true (the
-      default). Without usable records the rows are rebuilt from the summary data, without covariates: binary, one row per
-      patient from the counts; continuous, pseudo-patients whose mean and sd equal each arm's and each historical study's
-      exactly, which gives the model the same likelihood as the patients' own outcomes. This is the psborrow2 formulation
+      beta. psborrow2 is fitted to the participant-level records, with their covariates unless adjust is false. Data
+      without usable records are computed from the summaries, without covariates: binary by engine rstan (the same model
+      and default priors on the counts, our own Stan program; external studies pooled), continuous by engine quadrature
+      (arm sds known). This is the psborrow2 formulation
       (one scalar precision on the intercept); hdbayes' per-coefficient spike-and-slab commensurate prior is a different
       formulation and would be a separate entry. Defaults: tau ~ Gamma(0.001, 0.001) (binary) or Gamma(0.001, 0.001
       sigma_ref^2) (continuous, sigma_ref = the current-control sd, so the borrowing does not depend on the units of the
@@ -1186,10 +1188,10 @@ methods:
       trt_prior: "Prior on the treatment effect (log odds ratio conditional on the covariates for a binary endpoint, outcome units for a continuous one); its mean and sd are both used; vague by default."
       covariate_prior_scale: "Prior sd of each covariate slope per sd of that covariate: on the log-odds scale for a binary endpoint (default 10), in current-control sds for a continuous one (default 100). Wide by default; a smaller value pulls the covariate adjustment toward none."
       sd_prior: "Continuous endpoint: prior on the outcome sd shared by all patients, half-Cauchy(location, scale) as psborrow2 writes it (a Cauchy density restricted to sd > 0); by default location sigma_ref and scale 5 x sigma_ref, which is wide."
-      adjust: "true (default) fits the participant-level covariates when the dataset has them; false fits the summary data without covariates."
-      engine: "Which implementation: psborrow2, the analysis engine and the default. rstan (binary) and quadrature or rstan (continuous) are our own programs without covariates, kept as references for tests and benchmarks and not offered for analyses."
-      tau_fixed: "Reference engines only, used only when engine = rstan (continuous also quadrature): a positive value holds tau fixed, a check of the limits rather than an analysis setting; given without that engine, the run uses the reference engine and says so."
-      drop_external: "Reference engine only, used only when engine = rstan: true drops the external controls' likelihood, the commensurate analysis's own no-borrowing reference in benchmarks; given without that engine, the run uses the reference engine and says so."
+      adjust: "Engine psborrow2: true (default) fits the covariates in the participant-level records; false fits the same records without covariates."
+      engine: "Which calculation, chosen from the data when the plan is made: psborrow2 on participant-level records (covariates; continuous one outcome sd, estimated); on summary data our own programs without covariates: rstan on the counts (binary), quadrature with the arm sds known (continuous; rstan there is a cross-check named only)."
+      tau_fixed: "Engine rstan (continuous also quadrature) only: a positive value holds tau fixed, a check of the limits rather than an analysis setting."
+      drop_external: "Engine rstan (binary) only: true drops the external controls' likelihood, the commensurate analysis's own no-borrowing reference in benchmarks."
     data_requirements: {historical_studies: ">=1", participant_level: optional}
     params_schema:
       type: object
@@ -1220,8 +1222,8 @@ methods:
           mcmc: {type: object, properties: {chains: {type: integer, default: 4}, iter: {type: integer, default: 3000, description: "per chain, warmup included"}, warmup: {type: integer, default: 1000}, adapt_delta: {type: number, default: 0.99, description: "psborrow2 default 0.99; the rstan reference engines use 0.95 when absent"}, max_treedepth: {type: integer, default: 12}}, description: "psborrow2 and rstan engines"}
     engines:
       - {name: psborrow2, package: psborrow2, function: "create_analysis_obj(borrowing_hierarchical_commensurate) -> mcmc_sample", site: local_if_stan, note: "the analysis engine, both endpoints, with covariates; CmdStan (the CMDSTAN environment variable or cmdstanr's default location). Compiled programs are kept in DYNBORROW_CMDSTAN_CACHE (default tools::R_user_dir('dynborrow', 'cache')) and reused across runs. Runs locally where DYNBORROW_LOCAL_STAN=1, otherwise on Rockfish"}
-      - {name: rstan, package: rstan, function: "sampling(engines/inst/stan/commensurate_logit.stan)", site: local_if_stan, note: "reference for tests and benchmarks, no covariates: our own Stan program on the counts (binary; treatment prior centred at 0) or on the means with the arm sds known (continuous, commensurate_normal.stan); compiled once and cached"}
-      - {name: quadrature, package: borrowengines, function: engine_commensurate_normal, site: local, note: "reference for tests and benchmarks, continuous only, no covariates: tau integrated numerically, everything else exact, arm sds known"}
+      - {name: rstan, package: rstan, function: "sampling(engines/inst/stan/commensurate_logit.stan)", site: local_if_stan, note: "no covariates: binary, the calculation for summary data, our own Stan program on the counts (treatment prior centred at 0; adapt_delta 0.99 as psborrow2); continuous, a cross-check on the means with the arm sds known (commensurate_normal.stan); compiled once and cached"}
+      - {name: quadrature, package: borrowengines, function: engine_commensurate_normal, site: local, note: "continuous only, no covariates, the calculation for summary data: tau integrated numerically, everything else exact, arm sds known"}
     assumptions: ["external controls exchangeable with each other (pooled); the covariate slopes are the same for current and external patients, main effects only, no covariate-by-treatment interaction; the Gamma prior on tau sets how quickly borrowing is withdrawn under conflict and is a design choice to prespecify; priors on the logit scale, so the no-borrowing limit is logit-normal rather than Beta(1,1); continuous: one outcome sd for all patients (both current arms and the external controls), estimated, and the default tau prior is set relative to sigma_ref (the current-control sd)"]
     validation_evidence:
       - "binary, no covariates, psborrow2 0.0.5.1 (CmdStan 2.40.0) against our rstan 2.32.7 reference program on the same model, concordant and conflicting data (external 30% vs current 30%; external 70% vs current 30%), 4 chains x 5000 draws each: posterior mean of p_c within 0.01, of RD within 0.012, sd of p_c within 0.01, log posterior-median tau within 0.5 (test-commensurate.R; Rockfish job 32154842, 2026-10-18, 27/27 assertions, psborrow2 then the cross-check engine; rerun on the Mac mini 2026-12-18 with psborrow2 the default engine)"
@@ -1234,32 +1236,32 @@ methods:
       - "continuous, Crohn example (rbest_crohn: six historical studies with sd 88, current arm sds 62 and 87), psborrow2 default engine: the outcome sd's posterior median equals the pooled residual sd around the three means (about 88, not the control arm's 62) within 3%, and the control mean lies between the current control's -63.1 and the external weighted mean -44.8 (tests/test_continuous_methods.py, Mac mini 2026-12-18)"
       - "continuous, psborrow2 fitted to y / sigma_ref (the default) agrees with the same fit in outcome units within 0.1 posterior sd for the means, 8% for their sds, a factor exp(0.35) for the tau median and 3% for the outcome sd median (800 patients, external mean 11.5); two datasets with sds 4.2 and 9.66 and default priors use one compiled program, while the fit in outcome units needs a second (test-continuous-commensurate.R, Mac mini 2026-12-18)"
       - "divergent transitions of the psborrow2 engine, whose Stan program is centred (alpha_c ~ normal(alpha_ext, 1 / sqrt(tau))), out of 4 x 5000 draws, binary, Gamma(0.001, 0.001): adapt_delta 0.95 gives 41 and 1 on the agreeing and conflicting test data, 115 on synthetic_concordant_v1 and 516 on synthetic_conflict_v1; on the two examples adapt_delta 0.8 gives 597 and 823, 0.99 (the default, 1.5 to 2.5 times slower than 0.95) gives 2 and 25, and Gamma(0.5, 0.125) at 0.95 gives 0 and 0; the posterior means of p_c and RD move by less than 0.002 across adapt_delta. Continuous test data: 0. Counts, max Rhat and min bulk ESS are in conflict_diagnostics and divergences become result warnings (Mac mini 2026-12-18)"
-    support_boundaries: ["covariates only from participant-level records, main effects with slopes shared by current and external patients; without usable records the summary data are fitted without covariates; continuous: one outcome sd for all patients, estimated, and an arm or historical study with fewer than 2 patients cannot be rebuilt from the summary data; treatment effect never borrowed; MCMC with CmdStan (a compile of a few seconds the first time a program is used, then reused; a continuous baseline prior that is not proportional to sigma_ref, e.g. fixed in outcome units while the current sd varies across simulated datasets, needs a new program per dataset) — Rhat and divergent transitions are reported and should be checked; sensitivity to the tau prior must be shown, not assumed; no prior ESS"]
+    support_boundaries: ["covariates only from participant-level records, main effects with slopes shared by current and external patients; without usable records the method is computed from the summaries without covariates (continuous: arm sds known); psborrow2 continuous: one outcome sd for all patients, estimated; treatment effect never borrowed; MCMC with CmdStan (a compile of a few seconds the first time a program is used, then reused; a continuous baseline prior that is not proportional to sigma_ref, e.g. fixed in outcome units while the current sd varies across simulated datasets, needs a new program per dataset) — Rhat and divergent transitions are reported and should be checked; sensitivity to the tau prior must be shown, not assumed; no prior ESS"]
 
   - method_id: COMMENSURATE_SURV
     name: Commensurate prior for survival (piecewise exponential, psborrow2)
     family: hierarchical
     review_row: A4
-    version: "1.0"
+    version: "1.1"
     status: ready
     endpoints: [survival]
     reason: "psborrow2 wrapper; agrees with the A4 prototype on the same data, intervals and priors."
     references:
       - "psborrow2 (Roche/Genentech, CRAN) 0.0.5.1: outcome_surv_pem + borrowing_hierarchical_commensurate, the engine of this entry."
       - "Hobbs, Carlin and Sargent (2013), Clinical Trials 10:430-440 (piecewise exponential commensurate prior, one tau per interval) and Murray et al. (2014), Biometrics 70:185-191 (one shared tau plus smoothing between neighbouring intervals): the published versions closest to this model; neither is this model."
-    model: "psborrow2's piecewise exponential commensurate model on the dataset's time breaks. Historical control (all studies pooled into one): log hazard per interval ~ N(baseline_prior), independent over intervals. Current control: log hazard per interval ~ N(historical log hazard of that interval, 1/tau), one precision tau shared by every interval, no smoothing between intervals; tau ~ Gamma(0.001, 0.001) by default. Treatment: hazard = current control hazard x exp(beta) in every interval (proportional hazards), beta ~ the estimand's log_hr_prior, not borrowed. RMST, survival and the log HR come from this one fit; the estimand's Gamma control and treatment priors are not used. Each group's events and exposure per interval are handed to psborrow2 as weighted records with exactly those totals (no covariates)."
+    model: "psborrow2's piecewise exponential commensurate model on the dataset's time breaks. Historical control (all studies pooled into one): log hazard per interval ~ N(baseline_prior), independent over intervals. Current control: log hazard per interval ~ N(historical log hazard of that interval, 1/tau), one precision tau shared by every interval, no smoothing between intervals; tau ~ Gamma(0.001, 0.001) by default. Treatment: hazard = current control hazard x exp(beta) in every interval (proportional hazards), beta ~ the estimand's log_hr_prior, not borrowed. RMST, survival and the log HR come from this one fit; the estimand's Gamma control and treatment priors are not used. psborrow2 is fitted to the participant-level records of the current trial and of every external study (follow-up beyond the last time break censored there; no covariates). When an external study has interval summaries only, engine rstan fits the same model and default priors (adapt_delta 0.99, max_treedepth 12) to each group's events and exposure per interval with our own Stan program (commensurate_survival.stan); the engine is chosen from the data when the plan is made."
     weight_definition: "commensurate_tau_posterior_median (shared precision of control log hazards; not a probability)"
     ess_definition: "none"
     data_requirements: {historical_studies: ">=1", participant_level: false, time_intervals: ">=2"}
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
-      engine: "Which implementation: psborrow2 (version 0.0.5.1, the piecewise exponential commensurate model), the only engine on a survival endpoint."
+      engine: "Which calculation, chosen from the data when the plan is made: psborrow2 (version 0.0.5.1) on participant-level records; rstan (our own Stan program, the same model and priors) on interval summaries."
       baseline_prior: "Prior on the external controls' log hazard in each interval, normal; vague by default, N(0, 10^2)."
       tau_prior: "Prior on tau, the commensurability precision shared by every interval, Gamma(shape, rate); default Gamma(0.001, 0.001). More prior weight on a large tau pulls the current control's log hazards toward the external ones and borrows more."
     params_schema:
       type: object
       additionalProperties: false
       properties:
-        engine: {type: string, const: psborrow2, default: psborrow2}
+        engine: {type: string, enum: [psborrow2, rstan], default: psborrow2}
         baseline_prior:
           type: object
           additionalProperties: false
@@ -1288,10 +1290,11 @@ methods:
             adapt_delta: {type: number, minimum: 0.1, exclusiveMaximum: 1}
             max_treedepth: {type: integer, minimum: 1}
     engines:
-      - {name: psborrow2, package: psborrow2, function: engine_commensurate_survival, site: local_if_stan, note: "psborrow2 0.0.5.1 only (its external flag is passed reversed, see engines/R/31_engine_commensurate_survival.R); CmdStan; compiled programs kept in DYNBORROW_CMDSTAN_CACHE"}
+      - {name: psborrow2, package: psborrow2, function: engine_commensurate_survival, site: local_if_stan, note: "psborrow2 0.0.5.1 only (its external flag is passed reversed, see engines/R/31_engine_commensurate_survival.R); CmdStan; compiled programs kept in DYNBORROW_CMDSTAN_CACHE; fitted to the participant-level records"}
+      - {name: rstan, package: rstan, function: engine_commensurate_survival_summaries, site: local_if_stan, note: "the calculation for interval summaries: sampling(commensurate_survival.stan), the same model and psborrow2's default priors, Poisson likelihood of each group's events and exposure per interval"}
     assumptions: ["pooled historical controls", "independent censoring", "prespecified common intervals (at least two)", "one precision shared by every interval", "no smoothing between intervals", "proportional treatment hazards", "no covariates"]
     validation_evidence:
-      - "psborrow2 wrapper vs the A4 prototype (our own Stan program, same model), same data, intervals and priors (baseline N(0, 10^2), tau Gamma(0.001, 0.001)), two datasets (one historical study in agreement; two historical studies in conflict): log HR and the three interval control log hazards differ by at most 2.6 combined MCSE (test-survival-commensurate.R). Weighted records reproduce each group's events and exposure exactly; psborrow2's Stan data are checked against the dataset's totals before every fit."
+      - "psborrow2 wrapper vs the A4 prototype (our own Stan program, same model), same data, intervals and priors (baseline N(0, 10^2), tau Gamma(0.001, 0.001)), two datasets (one historical study in agreement; two historical studies in conflict): log HR and the three interval control log hazards differ by at most 2.6 combined MCSE (test-survival-commensurate.R). psborrow2's Stan data are checked against the dataset's interval totals before every fit."
       - "Prototype (reference): fixed-tau one-interval posterior checked against independent numerical integration; three treatment-data cases checked against independent Gaussian quadrature; a three-interval random-tau case compared with psborrow2 0.0.5.1 using an explicit indicator reversal. See A4 runs/6-10."
     support_boundaries: ["prior sensitivity not established", "no independent gamma treatment prior", "psborrow2 0.0.5.1 only"]
 

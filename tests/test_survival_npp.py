@@ -16,8 +16,8 @@ from dynborrow.schemas import schema_errors
 DATASETS = EXAMPLES_DIR / "datasets"
 
 
-def _inputs(engine="quadrature"):
-    ds = json.loads((DATASETS / "synthetic_survival_v1.json").read_text())
+def _inputs(engine="quadrature", name="synthetic_survival_v1"):
+    ds = json.loads((DATASETS / f"{name}.json").read_text())
     plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS)
     plan.pop("sensitivity", None)
     plan["estimand"]["quantities"] = ["rmst_control", "rmst_treatment", "rmst_difference",
@@ -37,18 +37,18 @@ def test_survival_npp_register_and_gate():
     assert reg.validate_params("NPP", {}, "survival") == {
         "a0_prior": {"dist": "beta", "a": 1, "b": 1}, "engine": "hdbayes", "adjust": True}
     assert reg.validate_params("NPP", {"engine": "quadrature"}, "survival")["engine"] == "quadrature"
-    assert reg.get("NPP").version == "3.0"                   # 3.0 changed the binary default; survival is as in 2.0
+    assert reg.get("NPP").version == "3.1"                   # 3.1: the engine follows the data (summaries -> quadrature)
     gate_plan(plan, ds, reg, dataset_dir=DATASETS)
-    gate_plan(reg.pin_plan(_inputs(engine=None)[1], "survival"), ds, reg, dataset_dir=DATASETS)   # as drafted: engine recorded
+    gate_plan(reg.pin_plan(_inputs(engine=None)[1], "survival", ds), ds, reg, dataset_dir=DATASETS)   # as drafted: engine recorded
     with pytest.raises(ExecutionRefused, match="approved without a recorded method version.*NPP 2.0 on survival"):
         gate_plan(_inputs(engine=None)[1], ds, reg, dataset_dir=DATASETS)                    # an older plan: approve it again
     for p in ({"engine": "NPP"}, {"engine": "BayesPPD"}, {"grid_size": 200},
               {"a0_prior": {"dist": "beta", "a": 0, "b": 1}}, {"a0_grid": [0, 2, 1]}, {"a0_grid": [0, 1]}):
         with pytest.raises(ParamError):
             reg.validate_params("NPP", p, "survival")
-    for p, msg in (({"a0_grid": [0, 0.5, 0.3, 1]}, "a0_grid"), ({"grid_size": 2001}, "grid_size applies only for engine quadrature"),
+    for p, msg in (({"a0_grid": [0, 0.5, 0.3, 1]}, "a0_grid"), ({"engine": "hdbayes", "grid_size": 2001}, "grid_size applies only for engine quadrature"),
                    ({"engine": "quadrature", "a0_grid": [0, 0.5, 1]}, "a0_grid applies only for engine hdbayes")):
-        bad = _inputs(engine=None)[1]; bad["configurations"][0]["params"] = p; bad = reg.pin_plan(bad, "survival")
+        bad = _inputs(engine=None)[1]; bad["configurations"][0]["params"] = p; bad = reg.pin_plan(bad, "survival", ds)
         with pytest.raises(ExecutionRefused, match=msg):
             gate_plan(bad, ds, reg, dataset_dir=DATASETS)
     from test_register_engine_parity import _engine_reads, _schema_params
@@ -57,26 +57,25 @@ def test_survival_npp_register_and_gate():
                          ("28_engine_npp_survival.R", "engine_npp_quadrature_survival")) == _schema_params("NPP", "survival")
 
 
-@pytest.mark.parametrize("in_rule", [False, True])
-def test_survival_npp_refuses_log_hr_before_execution(in_rule):
-    """Only the previous engine (quadrature) has no log HR; the default hdbayes engine gives one."""
-    for engine in ("quadrature", None):
-        ds, plan = _inputs(engine)
-        if in_rule:
-            plan["decision_rules"][0]["quantity"] = "log_hr"
-        else:
-            plan["estimand"]["quantities"].append("log_hr")
-        if engine:
-            with pytest.raises(ExecutionRefused, match="engine quadrature .* does not support log_hr"):
-                gate_plan(plan, ds, MethodRegister(), dataset_dir=DATASETS)
-        else:
-            plan = MethodRegister().pin_plan(plan, "survival")   # as drafted: the default engine recorded
-            gate_plan(plan, ds, MethodRegister(), dataset_dir=DATASETS)
-            # a sensitivity grid that switches the default configuration to the previous engine is refused as well
-            plan["sensitivity"] = [{"base_config_id": "npp_survival", "param": "engine", "values": ["quadrature"]}]
-            with pytest.raises(ExecutionRefused, match="engine quadrature .* does not support log_hr"):
-                gate_plan(plan, ds, MethodRegister(), dataset_dir=DATASETS)
-
+def test_survival_npp_gives_the_working_model_log_hr_on_interval_summaries(tmp_path):
+    """On interval summaries (quadrature) the log HR comes from the closed-form engines' proportional-hazards working
+    model, mixed over the a0 posterior; labelled like theirs. On records (hdbayes) the plan pins hdbayes."""
+    ds, plan = _inputs(None)
+    plan["estimand"]["quantities"].append("log_hr")
+    plan["decision_rules"].append({"name": "hr", "quantity": "log_hr", "direction": "less", "threshold": 0, "probability": 0.975})
+    plan["execution"]["n_draws"] = 4000
+    plan = MethodRegister().pin_plan(plan, "survival", ds)
+    assert plan["configurations"][0]["params"]["engine"] == "quadrature"
+    rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
+    r = rec.results[0]
+    assert r["status"] == "ok", r.get("error")
+    assert schema_errors(r, "result") == []
+    assert r["survival"]["log_hr"]["computed"] and r["survival"]["log_hr"]["label"] == "marginal"
+    assert "proportional-hazards piecewise-exponential working model" in r["survival"]["log_hr"]["definition"]
+    assert r["estimates"]["log_hr"]["sd"] > 0
+    rec_ds, plan = _inputs(None, "synthetic_pskm_v1")                        # every study as records
+    plan["estimand"]["quantities"].append("log_hr")
+    assert MethodRegister().pin_plan(plan, "survival", rec_ds)["configurations"][0]["params"]["engine"] == "hdbayes"
 
 def _reference(ds, est):
     """Adaptive scipy quadrature, independent of the R grid and helpers."""

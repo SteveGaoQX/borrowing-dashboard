@@ -21,10 +21,13 @@ near <- function(a, b, k = 0.1, label = "") {
   expect_lt(abs(a$mean - b$mean), tol, label = paste(label, "mean"))
 }
 pl_binary_ds <- function() example_json("synthetic_pscl_imbalanced_v1")
+# hdbayes is fitted to participant-level records: the summary fixtures as records that reproduce them (helper-records.R)
+rec_binary <- function(...) as_records(example_dataset(...))
+rec_cont <- function(...) as_records(cont_dataset(...))
 
 # ---- data (no Stan) ----------------------------------------------------------------------------------------------------
 test_that("patient rows per historical study: counts by study; by_study = FALSE is the frame commensurate gets", {
-  ds <- example_dataset()
+  ds <- rec_binary()
   p1 <- patient_frame(ds, by_study = TRUE)
   d <- p1$data
   expect_equal(names(d), c("y", "trt", "ext", "study"))
@@ -34,21 +37,21 @@ test_that("patient rows per historical study: counts by study; by_study = FALSE 
   p0 <- patient_frame(ds)
   expect_equal(names(p0$data), c("y", "trt", "ext"))
   expect_equal(nrow(p0$data), 270); expect_equal(sum(p0$data$y[p0$data$ext == 1]), 50)
-  cds <- cont_dataset()
+  cds <- rec_cont()
   pc <- patient_frame(cds, by_study = TRUE)$data
   expect_equal(as.vector(tapply(pc$y[pc$study > 0], pc$study[pc$study > 0], mean)), c(10, 11))
   expect_equal(as.vector(tapply(pc$y[pc$study > 0], pc$study[pc$study > 0], sd)), c(4, 5))
   expect_false("study" %in% names(patient_frame(cds)$data))
 })
 
-test_that("records without a study column cannot give two historical studies their own a0: summary rows, with a warning", {
+test_that("records without a study column cannot give two historical studies their own a0: the summaries are used", {
   ds <- pl_binary_ds()
   ds$historical <- list(list(study_id = "A", arm = "control", n = 100, x = 40), list(study_id = "B", arm = "control", n = 200, x = 92))
   ds$participant_level$columns$study <- NULL           # records that do not say which study an external control is from
-  pf <- patient_frame(ds, by_study = TRUE)
-  expect_equal(pf$source, "summary")
-  expect_match(pf$warnings, "no study column")
-  expect_equal(as.vector(table(pf$data$study)), c(150, 100, 200))
+  expect_error(patient_frame(ds, by_study = TRUE), "no study column")
+  expect_equal(route_engine("NPP", ds), "quadrature"); expect_equal(route_engine("PP_FIXED", ds, list(a0 = c(0.3, 0.6))), "analytic")
+  expect_match(route_calculation("NPP", ds, list(), "quadrature")$records_not_used, "no study column")
+  expect_equal(route_engine("PP_FIXED", ds, list(a0 = 0.5)), "hdbayes")   # one common a0: the records are fine
   expect_equal(patient_frame(ds)$source, "participant_level")        # pooled history: the records are fine
   # with one common a0 the external controls form one data set, so the records and their covariates are used
   dd <- pp_hdbayes_data(ds, TRUE, FALSE, "PP_FIXED")
@@ -56,7 +59,7 @@ test_that("records without a study column cannot give two historical studies the
 })
 
 test_that("lm.npp data with the treatment column zero in the history: no NA, and the normal equations hold", {
-  dd <- pp_hdbayes_data(cont_dataset(), TRUE, TRUE, "NPP")
+  dd <- pp_hdbayes_data(rec_cont(), TRUE, TRUE, "NPP")
   sd <- npp_lm_standat(dd$formula, dd$data.list, c(0, 0), c(10, 10), 1, 1)
   expect_false(anyNA(sd$hist_mle))
   for (k in 1:2) {
@@ -72,38 +75,40 @@ test_that("settings and default engines", {
   expect_error(pp_hdbayes_a0(c(0.3, 0.2), 3), "one value per historical study")
   expect_error(pp_hdbayes_a0(1.2, 1), "a0 must lie in")
   expect_error(pp_hdbayes_mcmc(list(iter = 100, warmup = 100)), "iter > warmup")
-  expect_equal(pp_default_engine("PP_FIXED", example_dataset()), "hdbayes")
-  expect_equal(pp_default_engine("PP_FIXED", cont_dataset()), "hdbayes")
-  expect_equal(pp_default_engine("NPP", cont_dataset()), "hdbayes")
-  expect_equal(pp_default_engine("NPP", example_dataset()), "hdbayes")                       # NPP 3.0
-  expect_equal(pp_hdbayes_beta_prior(example_dataset(), example_estimand(), 3, 1), list(mean = c(0, 0, 0), sd = c(1.8, 10, 10)))
+  for (m in c("PP_FIXED", "NPP", "NO_BORROW", "FULL_POOL")) {           # records: hdbayes; summaries: the direct calculation
+    expect_equal(route_engine(m, rec_binary()), "hdbayes"); expect_equal(route_engine(m, rec_cont()), "hdbayes")
+    direct <- if (m == "NPP") "quadrature" else "analytic"
+    expect_equal(route_engine(m, example_dataset()), direct); expect_equal(route_engine(m, cont_dataset()), direct)
+  }
+  expect_error(patient_frame(example_dataset(), who = "PP_FIXED (engine hdbayes)"), "summary data only")
+  expect_equal(pp_hdbayes_beta_prior(rec_binary(), example_estimand(), 3, 1), list(mean = c(0, 0, 0), sd = c(1.8, 10, 10)))
   expect_error(npp_a0_grid(list(a0_grid = c(0, 0.5))), "at least 3 values")
 })
 
 test_that("saved analyses whose numbers would change are refused: PP_FIXED 1.x, binary PP_FIXED 2.x, continuous NPP 1.x, binary NPP 1.x / 2.x on its default engine", {
   for (v in c("1.2", "1.0")) {
-    r <- run_configuration(hd_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), version = v), example_dataset())
+    r <- run_configuration(hd_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), version = v), rec_binary())
     expect_equal(r$status, "failed"); expect_match(r$error, sprintf("PP_FIXED %s analysis was made before PP_FIXED 2.0.*commit cbc8de3", v))
-    r <- run_configuration(hd_env("NPP", list(engine = "quadrature"), cont_estimand(), version = v), cont_dataset())
+    r <- run_configuration(hd_env("NPP", list(engine = "quadrature"), cont_estimand(), version = v), rec_cont())
     expect_equal(r$status, "failed"); expect_match(r$error, sprintf("continuous NPP %s analysis was made before NPP 2.0", v))
   }
-  r <- run_configuration(hd_env("PP_FIXED", list(a0 = 0.5), version = "2.0"), example_dataset())
+  r <- run_configuration(hd_env("PP_FIXED", list(a0 = 0.5), version = "2.0"), rec_binary())
   expect_equal(r$status, "failed"); expect_match(r$error, "binary PP_FIXED 2.0 analysis was made before PP_FIXED 3.0.*N\\(0, 1.8\\^2\\).*commit 64e257f9")
-  expect_equal(run_configuration(hd_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), version = "2.0"), example_dataset())$status, "ok")   # unchanged
+  expect_equal(run_configuration(hd_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), version = "2.0"), rec_binary())$status, "ok")   # unchanged
   for (v in c("1.3", "2.0")) {
-    r <- run_configuration(hd_env("NPP", list(), version = v), example_dataset())
+    r <- run_configuration(hd_env("NPP", list(), version = v), rec_binary())
     expect_equal(r$status, "failed"); expect_match(r$error, sprintf("binary NPP %s analysis was made before NPP 3.0.*name engine quadrature", v))
-    r <- run_configuration(hd_env("NPP", list(engine = "quadrature"), version = v), example_dataset())   # the engine it ran, named: unchanged
+    r <- run_configuration(hd_env("NPP", list(engine = "quadrature"), version = v), rec_binary())   # the engine it ran, named: unchanged
     expect_equal(r$status, "ok"); expect_equal(r$engine$name, "quadrature")
   }
   # continuous PP_FIXED 2.0 is unchanged in 3.0
-  expect_equal(run_configuration(hd_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), cont_estimand(), version = "2.0"), cont_dataset())$status, "ok")
+  expect_equal(run_configuration(hd_env("PP_FIXED", list(a0 = 0.5, engine = "analytic"), cont_estimand(), version = "2.0"), rec_cont())$status, "ok")
 })
 
 # ---- fits -------------------------------------------------------------------------------------------------------------
 test_that("binary, no covariates: agrees with the closed form in large samples (per-study a0 too); default engine is hdbayes", {
   skip_if_not(hd_ok(), no_hd)
-  big <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 2000, x = 600), list(study_id = "H2", arm = "control", n = 1500, x = 540)),
+  big <- rec_binary(hist = list(list(study_id = "H1", arm = "control", n = 2000, x = 600), list(study_id = "H2", arm = "control", n = 1500, x = 540)),
                          xc = 120, nc = 400, xt = 200, nt = 400)
   for (a0 in list(0.5, c(0.2, 0.8))) {
     r <- run_configuration(hd_env("PP_FIXED", list(a0 = a0, mcmc = list(chains = 4, iter = 2000, warmup = 500))), big)
@@ -125,9 +130,9 @@ test_that("binary, no covariates: agrees with the closed form in large samples (
 
 test_that("a study with a0 = 0 is the same fit as leaving it out", {
   skip_if_not(hd_ok(), no_hd)
-  ds <- example_dataset()
+  ds <- rec_binary()
   a <- engine_pp_fixed_hdbayes(ds, list(a0 = c(0, 0.6), mcmc = hd_fast), example_estimand(), example_execution(9))
-  b <- engine_pp_fixed_hdbayes(example_dataset(hist = ds$historical[2]), list(a0 = 0.6, mcmc = hd_fast), example_estimand(), example_execution(9))
+  b <- engine_pp_fixed_hdbayes(rec_binary(hist = ds$historical[2]), list(a0 = 0.6, mcmc = hd_fast), example_estimand(), example_execution(9))
   for (q in names(a$estimates)) near(a$estimates[[q]], b$estimates[[q]], k = 0.05, label = q)
 })
 
@@ -194,9 +199,9 @@ test_that("binary with covariates: a0 = 0 equals hdbayes' glm.post on the curren
     ref <- list(mean = mean(g[[if (q == "p_control") "control" else "difference"]]), sd = sd(g[[if (q == "p_control") "control" else "difference"]]))
     near(nb$estimates[[q]], ref, label = paste("NO_BORROW vs glm.post", q))
   }
-  # adjust = false: the summary data, no covariates
+  # adjust = false: the same records, no covariates
   r0 <- engine_pp_fixed_hdbayes(ds, list(a0 = 0.5, adjust = FALSE, mcmc = hd_fast), example_estimand(), ex)
-  expect_equal(r0$borrowing$conflict_diagnostics$patient_data, "summary")
+  expect_equal(r0$borrowing$conflict_diagnostics$patient_data, "participant_level")
 })
 
 test_that("anchors on hdbayes: NO_BORROW = glm.post (also with no history), FULL_POOL = PP_FIXED at a0 = 1; the runner routes and refuses", {
@@ -207,7 +212,7 @@ test_that("anchors on hdbayes: NO_BORROW = glm.post (also with no history), FULL
          decision_rules = list(), method_version = v, data_hash = "x", config_hash = "y")
   ds <- pl_binary_ds()
   # no historical data at all: NO_BORROW still runs (the current rows only); FULL_POOL needs a historical study
-  bare <- example_dataset(hist = list())
+  bare <- rec_binary(hist = list())
   nb0 <- run_configuration(env("NO_BORROW", list(mcmc = hd_fast)), bare)
   expect_equal(nb0$status, "ok"); expect_equal(nb0$engine$name, "hdbayes"); expect_equal(nb0$borrowing$weight$value, 0)
   # a beta(1, 1)-like intercept prior: near the closed form Beta(1 + 9, 1 + 21) for the control rate
@@ -223,9 +228,9 @@ test_that("anchors on hdbayes: NO_BORROW = glm.post (also with no history), FULL
     expect_equal(a$borrowing$prior_ess[[1]]$value, b$borrowing$prior_ess[[1]]$value)
     expect_equal(vapply(a$borrowing$conflict_diagnostics$covariates, `[[`, "", "name"), c("x1", "x2", "x3", "x4"))
   }
-  # adjust = false: the summary data; engine analytic: the closed form as before
+  # adjust = false: the same records without covariates; engine analytic: the closed form as before
   na <- run_configuration(env("NO_BORROW", list(adjust = FALSE, mcmc = hd_fast)), ds)
-  expect_equal(na$borrowing$conflict_diagnostics$patient_data, "summary")
+  expect_equal(na$borrowing$conflict_diagnostics$patient_data, "participant_level")
   cf <- run_configuration(env("FULL_POOL", list(engine = "analytic")), ds)
   expect_equal(cf$engine$name, "analytic"); expect_match(cf$borrowing$prior_description, "^control prior Beta")
   # FULL_POOL takes no a0; a saved 1.x anchor analysis that names no engine is refused, one that names analytic runs
@@ -234,7 +239,7 @@ test_that("anchors on hdbayes: NO_BORROW = glm.post (also with no history), FULL
   expect_equal(old$status, "failed"); expect_match(old$error, "before NO_BORROW 2.0.*64e257f9")
   expect_equal(run_configuration(env("NO_BORROW", list(engine = "analytic"), "1.2"), ds)$status, "ok")
   # continuous: NO_BORROW on hdbayes, FULL_POOL = PP_FIXED at a0 = 1
-  cd <- cont_dataset(); ce <- cont_estimand()
+  cd <- rec_cont(); ce <- cont_estimand()
   cn <- run_configuration(env("NO_BORROW", list(mcmc = hd_fast), est = ce), cd)
   expect_equal(cn$status, "ok"); expect_equal(cn$engine$name, "hdbayes")
   expect_lt(abs(cn$estimates$mean_control$mean - 10.4), 3 * cn$estimates$mean_control$sd)
@@ -245,7 +250,7 @@ test_that("anchors on hdbayes: NO_BORROW = glm.post (also with no history), FULL
 
 test_that("continuous, equal sds: PP_FIXED agrees with the closed form (arm sds known) in large samples", {
   skip_if_not(hd_ok(), no_hd)
-  ds <- cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 600, mean = 10.2, sd = 4.2), list(study_id = "H2", arm = "control", n = 400, mean = 10.8, sd = 4.2)),
+  ds <- rec_cont(hist = list(list(study_id = "H1", arm = "control", n = 600, mean = 10.2, sd = 4.2), list(study_id = "H2", arm = "control", n = 400, mean = 10.8, sd = 4.2)),
                      trt = list(n = 300, mean = 12.5, sd = 4.2), ctl = list(n = 300, mean = 10.4, sd = 4.2))
   for (a0 in list(0.5, c(0.1, 0.9))) {
     r <- run_configuration(cont_env("PP_FIXED", list(a0 = a0, mcmc = list(chains = 4, iter = 2000, warmup = 500))), ds)
@@ -261,9 +266,10 @@ test_that("continuous, equal sds: PP_FIXED agrees with the closed form (arm sds 
 
 test_that("continuous fits are scale invariant: outcome x 10 gives every summary x 10", {
   skip_if_not(hd_ok(), no_hd)
-  ds <- cont_dataset(); big <- ds
+  base <- cont_dataset(); big <- base
   sc <- function(a) { a$mean <- 10 * a$mean; a$sd <- 10 * a$sd; a }
-  big$current$control <- sc(ds$current$control); big$current$treatment <- sc(ds$current$treatment); big$historical <- lapply(ds$historical, sc)
+  big$current$control <- sc(base$current$control); big$current$treatment <- sc(base$current$treatment); big$historical <- lapply(base$historical, sc)
+  ds <- rec_cont(); big <- as_records(big)                    # the records x 10 as well
   e1 <- cont_estimand(c_sd = 420); e10 <- cont_estimand(c_sd = 4200)
   for (m in c("PP_FIXED", "NPP")) {
     p <- list(mcmc = hd_fast); if (m == "PP_FIXED") p$a0 <- c(0.3, 0.7)
@@ -296,9 +302,9 @@ test_that("continuous with covariates: the mean difference is the treatment coef
 
 test_that("continuous NPP: a0 per study falls under conflict and when the sample sds disagree; Beta priors at the ends approach PP_FIXED a0 = 0 / 1", {
   skip_if_not(hd_ok(), no_hd)
-  conc <- cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 150, mean = 10.6, sd = 4.2)))
-  conf <- cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 150, mean = 15, sd = 4.2)))
-  sdis <- cont_dataset(hist = list(list(study_id = "H1", arm = "control", n = 150, mean = 10.6, sd = 9)))
+  conc <- rec_cont(hist = list(list(study_id = "H1", arm = "control", n = 150, mean = 10.6, sd = 4.2)))
+  conf <- rec_cont(hist = list(list(study_id = "H1", arm = "control", n = 150, mean = 15, sd = 4.2)))
+  sdis <- rec_cont(hist = list(list(study_id = "H1", arm = "control", n = 150, mean = 10.6, sd = 9)))
   w <- function(d, p = list()) run_configuration(cont_env("NPP", c(p, list(mcmc = hd_fast))), d)
   a_conc <- w(conc); a_conf <- w(conf); a_sdis <- w(sdis)
   expect_equal(a_conc$engine$name, "hdbayes")
@@ -323,7 +329,7 @@ test_that("continuous NPP: a0 per study falls under conflict and when the sample
 # One historical study, no covariates: everything below is a one- or two-dimensional integral, computed on grids.
 # intercept alpha ~ N(0, 1.8^2), treatment log OR gamma ~ N(0, 10^2); L0 = the history's Bernoulli likelihood of alpha.
 npp_one_ds <- function(x0 = 30, n0 = 100, xc = 9, nc = 30, xt = 30, nt = 60)
-  example_dataset(hist = list(list(study_id = "H1", arm = "control", n = n0, x = x0)), xc = xc, nc = nc, xt = xt, nt = nt)
+  rec_binary(hist = list(list(study_id = "H1", arm = "control", n = n0, x = x0)), xc = xc, nc = nc, xt = xt, nt = nt)
 npp_grid_reference <- function(ds, a = 1, b = 1) {
   h <- ds$historical[[1]]; cc <- ds$current$control; tt <- ds$current$treatment
   al <- seq(-9, 9, length.out = 3601); ga <- seq(-12, 12, length.out = 2401); da <- diff(al[1:2]); dg <- diff(ga[1:2])
@@ -372,14 +378,14 @@ test_that("binary NPP: the a0 posterior and the control rate equal the grid inte
 
 test_that("binary NPP with two studies: one a0 per study, each with its own C(a0); identical studies get the same a0", {
   skip_if_not(hd_ok(), no_hd)
-  same <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30), list(study_id = "H2", arm = "control", n = 100, x = 30)))
+  same <- rec_binary(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30), list(study_id = "H2", arm = "control", n = 100, x = 30)))
   r <- run_configuration(hd_env("NPP", list(mcmc = list(chains = 4, iter = 3000, warmup = 1000))), same)
   m <- unlist(r$borrowing$conflict_diagnostics$a0_posterior_mean_by_study)
   s <- unlist(r$borrowing$conflict_diagnostics$a0_posterior_sd_by_study)
   expect_lt(abs(m[1] - m[2]), 4 * max(s) / sqrt(1000))
   expect_length(r$borrowing$conflict_diagnostics$lognc_by_study, 2)
   expect_equal(r$borrowing$conflict_diagnostics$lognc_by_study[[1]], r$borrowing$conflict_diagnostics$lognc_by_study[[2]])   # same data, same cache
-  mixed <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30), list(study_id = "H2", arm = "control", n = 100, x = 60)))
+  mixed <- rec_binary(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30), list(study_id = "H2", arm = "control", n = 100, x = 60)))
   m2 <- unlist(run_configuration(hd_env("NPP", list(mcmc = hd_fast)), mixed)$borrowing$conflict_diagnostics$a0_posterior_mean_by_study)
   expect_lt(m2[2], m2[1] - 0.15)
 })
@@ -401,7 +407,7 @@ test_that("binary intercept prior N(0, 1.8^2): with no events and no borrowing t
   skip_if_not(hd_ok(), no_hd)
   # 0 events in 30 current controls, a0 = 0: Beta(1, 1) gives a posterior mean of 1 / 32 = 0.031; N(0, 10^2) on the
   # logit gave 0.0035. Reference: the one-dimensional integral with the 1.8 prior.
-  ds <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30)), xc = 0, nc = 30)
+  ds <- rec_binary(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30)), xc = 0, nc = 30)
   r <- run_configuration(hd_env("PP_FIXED", list(a0 = 0, mcmc = list(chains = 4, iter = 3000, warmup = 1000))), ds)
   al <- seq(-15, 8, length.out = 20001); w <- exp(30 * plogis(-al, log.p = TRUE) + dnorm(al, 0, 1.8, log = TRUE))
   ref <- sum(w * plogis(al)) / sum(w)
@@ -412,7 +418,7 @@ test_that("binary intercept prior N(0, 1.8^2): with no events and no borrowing t
 
 test_that("binary NPP, one study of one patient, programs loaded as executables alone: the Stan data keep their vector shapes; the grid fits' divergences are cached and reported", {
   skip_if_not(hd_ok(), no_hd)
-  ds <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 1, x = 1)), xc = 9, nc = 30, xt = 15, nt = 30)
+  ds <- rec_binary(hist = list(list(study_id = "H1", arm = "control", n = 1, x = 1)), xc = 9, nc = 30, xt = 15, nt = 30)
   # a precompiled hdbayes program loaded without its source: cmdstanr then writes a plain length-1 vector as a scalar,
   # so a0_lower / a0_upper (one study) and y0 / offs0 (one patient) must be 1-d arrays
   e <- environment(pp_hdbayes_sample); orig <- e$pp_hdbayes_model
@@ -428,7 +434,7 @@ test_that("binary NPP, one study of one patient, programs loaded as executables 
 })
 
 test_that("binary NPP: a setting of another engine is refused where the run is dispatched (direct runs and replayed envelopes)", {
-  ds <- example_dataset(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30)), xc = 9, nc = 30, xt = 15, nt = 30)
+  ds <- rec_binary(hist = list(list(study_id = "H1", arm = "control", n = 100, x = 30)), xc = 9, nc = 30, xt = 15, nt = 30)
   refused <- function(params, pattern) {
     r <- run_configuration(hd_env("NPP", params), ds)
     expect_equal(r$status, "failed"); expect_match(r$error, pattern)
