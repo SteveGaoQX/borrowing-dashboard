@@ -102,7 +102,7 @@ Table 1 是论文里 covariates 的 summary，比如年龄的平均值和 SD、�
 
 - **甲的 7 个**：EXNEX、NPP、Commensurate（这两个不带 covariates）、SAM、Discount prior、Tan two-step、Elastic prior。
 - **5 个的格**：historical 只有每段的 events 和 exposure，少了 Tan two-step 和 Elastic prior。这两个要知道每个病人随访了多久、有没有 event，所以两边都要 IPD。
-- **⑦⑧⑨ 这一版不做**：current 是用户自己的 trial，应该有 IPD，程序也只收 IPD。从统计上说，上面 5 个方法只要 current 每个 arm 每段的 events 和 exposure 也能算。
+- **⑦⑧⑨ 这一版不做**：current 是用户自己的 trial，应该有 IPD，程序也只收 IPD。从统计上说，上面 5 个方法只要 current 每个 arm 每段的 events 和 exposure 也能算（RMST 算到哪个时间点 $`t^*`$ 要另外指定）。
 
 **看这三张表要注意两点：**
 
@@ -131,43 +131,43 @@ Table 1 是论文里 covariates 的 summary，比如年龄的平均值和 SD、�
 
 ### 2.1 为什么甲的方法只要 summary statistics，不要 IPD
 
-**一句话**：甲只比两边 control 总体的 outcome，不看 covariates。这时每个病人的数据对结果的影响，全部包含在几个总数里。
+**一句话**：甲只比两边 control 总体的 outcome，不看 covariates。Binary 和 continuous 的甲，每个病人的数据对结果的影响全部包含在几个总数里，所以都不要 IPD。Survival 的甲有 5 个也是这样，Tan two-step 和 Elastic prior 例外（见下面 Survival 那一段）。
 
-**例子**：current control 40 人，12 个 events；historical control 100 人，45 个 events。把 40 个病人里谁有 event 换一换，只要还是 12 个，下面每个方法的结果都不变。所以知道 12/40 和 45/100 就够了。
+**例子**：current control 40 人，12 个 events；historical control 100 人，45 个 events。把 40 个病人里谁有 event 换一换，只要还是 12 个，下面每个方法的结果都不变。所以知道 12/40 和 45/100 就够了。Treatment arm 也一样，只要 n 和 events。
 
 **公式**：把每个病人的 likelihood 乘起来，只剩总数。下面写的是取 $`a_0`$ 次方的 historical；current 就是 $`a_0=1`$ 。
 
 | | 每个病人的 likelihood 乘起来 | 只用到 |
 |---|---|---|
 | Binary | $`\prod_i\big[p^{y_i}(1-p)^{1-y_i}\big]^{a_0}=p^{a_0y}(1-p)^{a_0(n-y)}`$ | 人数 $`n`$ 、events $`y`$ |
-| Continuous（normal model） | $`\prod_i\big[N(y_i\mid\mu,\sigma^2)\big]^{a_0}\propto\Big[\sigma^{-n}\exp\Big(-\dfrac{(n-1)s^2+n(\bar y-\mu)^2}{2\sigma^2}\Big)\Big]^{a_0}`$ | 人数 $`n`$ 、mean $`\bar y`$ 、SD $`s`$ |
+| Continuous（normal model） | $`\prod_i\big[N(y_i\mid\mu,\sigma^2)\big]^{a_0}=\Big[(2\pi\sigma^2)^{-n/2}\exp\Big(-\dfrac{(n-1)s^2+n(\bar y-\mu)^2}{2\sigma^2}\Big)\Big]^{a_0}`$ | 人数 $`n`$ 、mean $`\bar y`$ 、SD $`s`$ |
 | Survival（每段时间内 hazard 不变） | $`\prod_k\lambda_k^{a_0r_k}e^{-a_0\lambda_kE_k}`$ | 每段的 events $`r_k`$ 、exposure $`E_k`$ |
 
-**Binary 和 continuous 的 10 个方法，逐个看**：估 control 的 outcome 用的都是上面的 likelihood。决定借多少的那一步，也只用到同样的数：
+**Binary 和 continuous 的 10 个方法，逐个看**：各个方法的 model 不一样，但估 control 的 outcome 和决定借多少，都只用到上面这些数。下表写的是决定借多少的那一步：
 
 | 方法 | 决定借多少时算什么 | Binary 用到 | Continuous 用到 |
 |---|---|---|---|
 | NPP | $`a_0`$ 的 posterior。归一化常数 $`C(a_0)`$ 是上面的式子乘 prior 再积分，也只用到这些数 | 两边的 n、events | 两边的 n、mean、SD |
 | Commensurate | $`\tau`$ 的 posterior：两边 control 的 log odds 或 mean 差多少 | 两边的 n、events | 两边的 n、mean、SD |
-| Robust MAP | 在 historical 部分和 vague 部分下，看到 current control 数据的概率各是多少 | 两边的 n、events | 两边的 n、mean、SD |
-| SAM | 比较两个 likelihood：current control 和 historical 一样，还是差了 $`\delta`$ | 两边的 n、events | 两边的 n、mean、SD |
-| Discount prior | 两边 control 各自的 posterior，再算一边比另一边低的概率 | 两边的 n、events | 两边的 n、mean、SD |
+| Robust MAP | 在 historical 部分和 vague 部分下，看到 current control 数据的概率（continuous 是 density）各是多少 | 两边的 n、events | 两边的 n、mean、SD |
+| SAM | 比较两个 likelihood：current control 和 historical 一样，还是高或低了 $`\delta`$ （两个方向取更像的那个） | 两边的 n、events | 两边的 n、mean、SD |
+| Discount prior | 两边 control 各自的 posterior，算出一边比另一边低的概率，再换成 two-sided 的 $`\hat p`$ | 两边的 n、events | 两边的 n、mean、SD |
 | Test-then-pool | 检验两边 control 有没有差异 | 2×2 表（Fisher exact test） | 两边的 n、mean、SD（z-test） |
 | Elastic prior | 两边差异的统计量 $`T`$ | 2×2 表（chi-square） | 两边的 n、mean、SD（t 统计量） |
 | EB power prior | 两边 mean 的差和各自的 standard error | 不做 binary | 两边的 n、mean、SD |
-| EB-rMAP | 按 prior 预测，current control 的数据反不反常（p 值） | 两边的 n、events | 两边的 n、mean、SD |
-| PIP | 按 prior 预测，current control 的数据反不反常（p 值） | 两边的 n、events | 两边的 n、mean、SD |
+| EB-rMAP | 按 prior 预测，current control 的结果这么高或这么低的概率（two-sided p 值） | 两边的 n、events | 两边的 n、mean、SD |
+| PIP | 按 prior 预测，和 current control 的结果一样少见或更少见的概率（p 值） | 两边的 n、events | 两边的 n、mean、SD |
 
-有几个 historical study 时，每个 study 各要一组这样的数。Reference methods（No borrowing、Full pooling、Fixed power prior）也一样：likelihood 是上面的式子， $`a_0`$ 是 0、1 或用户填的数。
+有几个 historical study 时，每个 study 各要一组这样的数（Elastic prior 只收一个 study）。Reference methods（No borrowing、Full pooling、Fixed power prior）也一样：likelihood 是上面的式子， $`a_0`$ 是 0、1 或用户填的数。
 
 **Survival**：EXNEX、NPP、Commensurate、SAM、Discount prior 都假设每段时间内 hazard 不变（SAM 是整段 follow-up 一个 hazard），所以 historical 有每段的 events 和 exposure 就够。Tan two-step 用 Cox，Elastic prior 用 log-rank，要比较每个 event 发生时还有谁在随访，所以要 IPD。
 
-**什么时候不行**：看 covariates 时，每个病人的概率、mean 或 hazard 都不一样，乘起来合不成总数。所以 NPP、Commensurate、Robust MAP 带 covariates 时，以及乙、丙里用 [PS]、[regression]、[doubly robust] 的方法，都要 IPD。
+**什么时候不行**：看 covariates 时，每个病人的概率、mean 或 hazard 都不一样，只有 outcome 的总数不够，还要知道每个病人的 covariates 配的是哪个 outcome。所以 NPP、Commensurate、Robust MAP 带 covariates 时，以及乙、丙里用 [PS]、[regression]、[doubly robust] 的方法，都要 IPD。
 
-**程序怎么算**：
+**程序怎么算**（不看 covariates，只有 summary statistics 时）：
 
-- Robust MAP、SAM、Discount prior、Test-then-pool、Elastic prior、EB power prior、EB-rMAP、PIP：直接用 n 和 events，或 n、mean、SD。
-- NPP、Commensurate 和三个 reference methods：用的 package（hdbayes、psborrow2）只收每个病人一行的数据。所以程序现在先按 summary statistics 排出这些行，比如 45/100 排成 45 行 1、55 行 0，再交给 package。这些行不是真实的病人，也不当成 IPD 用。按上面的公式，它们的 likelihood 和直接用 45、100 完全一样，所以结果不受影响。正在改成直接用 summary statistics 算，不再排这些行（第 6 节）。
+- Robust MAP、SAM、Discount prior、Test-then-pool、Elastic prior、EB power prior、EB-rMAP、PIP：直接用 n 和 events，或 n、mean、SD。Survival 的 EXNEX、SAM、Discount prior 直接用 events 和 exposure。
+- NPP、Commensurate 和三个 reference methods：用的 package（hdbayes、psborrow2）只收每个病人一行的数据。所以程序现在先按 summary statistics 排出这些行，比如 45/100 排成 45 行 1、55 行 0，再交给 package。这些行不是真实的病人，也不当成 IPD 用。按上面的公式，model 和 prior 一样时，用这些行和直接用 45、100 得到的 posterior 一样。Continuous 排出的行 n、mean、SD 不变，survival 排出的行每段的 events 和 exposure 不变，也是同样的道理。正在改成直接用 summary statistics 算，不再排这些行（第 6 节）；直接算用的 prior 或对 SD 的处理不完全一样，人数少时结果的差别会明显一些，写在第 4 节各方法里。
 
 ## 3. 主表
 
