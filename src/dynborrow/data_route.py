@@ -67,7 +67,7 @@ DIRECT_DIFFERENCE = {
     ("PP_FIXED", "survival"): f"closed form; {_SURV_OWN}",
     ("NPP", "binary"): f"numerical integration over {_ONE_A0}",
     ("NPP", "continuous"): f"numerical integration over {_ONE_A0}; {_SD}",
-    ("NPP", "survival"): f"numerical integration over {_ONE_A0}; {_SURV_OWN}; no log HR",
+    ("NPP", "survival"): f"numerical integration over {_ONE_A0}; {_SURV_OWN}",
     ("COMMENSURATE", "binary"): "the same commensurate model with the external studies pooled, fitted to the counts with our own Stan program",
     ("COMMENSURATE", "continuous"): f"numerical integration over tau with the external studies pooled; {_SD}",
     ("COMMENSURATE_SURV", "survival"): "the same commensurate model, fitted to the events and exposure with our own Stan program",

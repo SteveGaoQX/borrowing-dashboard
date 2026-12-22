@@ -423,7 +423,8 @@ methods:
       a0. The plan's Gamma priors are not used. At a0 = 0 / 1 (a Beta prior concentrated at an end) it approaches the NO_BORROW / FULL_POOL
       model (hdbayes pwe.post / pwe.pp at a0 = 1). Engine quadrature (the calculation from the interval summaries when an external study has no records): Gamma
       hazards with a closed-form C(a0), one a0 common to all studies, the treatment arm with its own hazards (no proportional
-      hazards), no log HR.
+      hazards); the log HR from the proportional-hazards working model of the closed-form engines, its control prior the
+      mixture over a0 with the a0 posterior weights (the log HR posterior mixed over a0).
     weight_definition: "a0_posterior_mean (binary and continuous hdbayes: the mean over historical studies of each study's posterior mean of a0; also reports the posterior median; a0 is a random discount, not a mixture weight)"
     ess_definition: "binary and continuous (hdbayes): a0_weighted_external_n at the posterior means, sum of E[a0_h] x n_h (plug-in; no comparison-block ELIR ESS); binary reference quadrature beta_a_plus_b evaluated at the posterior mean of a0 (approximate; labelled); continuous reference quadrature normal_precision_sigma_ref at the posterior mean of a0; survival gamma_shape_events at posterior mean a0 (plug-in comparison only)"
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
@@ -453,7 +454,7 @@ methods:
         additionalProperties: false
         properties:
           a0_prior: {type: object, additionalProperties: false, required: [dist, a, b], properties: {dist: {const: beta}, a: {type: number, exclusiveMinimum: 0}, b: {type: number, exclusiveMinimum: 0}}, default: {dist: beta, a: 1, b: 1}}
-          engine: {enum: [hdbayes, quadrature], default: hdbayes, description: "hdbayes: pwe.npp, proportional hazards (35_engine_power_prior_survival.R); quadrature: the previous engine (Gamma hazards, closed-form C(a0), no log HR), kept as a reference"}
+          engine: {enum: [hdbayes, quadrature], default: hdbayes, description: "hdbayes: pwe.npp, proportional hazards (35_engine_power_prior_survival.R); quadrature: the calculation from the interval summaries (Gamma hazards, closed-form C(a0), one a0 for all studies; log HR from the PH working model mixed over a0)"}
           grid_size: {type: integer, minimum: 201, description: "quadrature engine only: a0 nodes per pass on the shared two-pass logit grid (default 2001)"}
           a0_grid:
             type: array

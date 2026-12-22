@@ -101,7 +101,7 @@ test_that("survival power prior: Gamma prior and posterior per interval in close
   expect_equal(vapply(rh$borrowing$control_prior_mixture, `[[`, 0, "shape"), rep(0.001, 3))
   expect_equal(rh$borrowing$comparison$prior_ess_elir, 0.003, tolerance = 1e-12)
   expect_equal(rh$borrowing$comparison$full_pooling_ess_elir, 0.003, tolerance = 1e-12)
-  expect_length(rh$warnings, 0)
+  expect_equal(as.character(rh$warnings), "participant-level records not used: the configuration names engine analytic; computed directly from the summaries, without covariates")
 })
 
 test_that("log HR quadrature equals integrate() of its one-dimensional posterior and approaches the Poisson-regression estimate", {

@@ -93,12 +93,10 @@ test_that("NPP borrowing responds to conflict and is stable under grid refinemen
   }
 })
 
-test_that("survival NPP refuses unsupported requests and invalid settings", {
+test_that("survival NPP refuses invalid settings", {
   ds <- surv_dataset(); est <- surv_estimand(log_hr = FALSE)
   run <- function(p = list(), e = est, d = ds, rules = list())
     engine_npp_quadrature(d, p, e, example_execution(n_draws = 1000), rules)
-  expect_error(run(e = surv_estimand()), "does not yet support log_hr")
-  expect_error(run(rules = list(list(quantity = "log_hr"))), "does not yet support log_hr")
   expect_error(run(list(engine = "NPP")), "quadrature")
   dispatched <- run_configuration(surv_env("NPP", list(engine = "NPP"), estimand = est), ds)
   expect_equal(dispatched$status, "failed")
@@ -116,4 +114,46 @@ test_that("without control information a0 retains its prior", {
                               est, example_execution(n_draws = 1000))
   expect_equal(r$borrowing$weight$value, 2/7, tolerance = 1e-6)
   expect_equal(r$borrowing$conflict_diagnostics$a0_posterior_sd, sqrt(2*5/(7^2*8)), tolerance = 1e-6)
+})
+
+# The log HR: the closed-form engines' proportional-hazards working model (log_hr_gamma_quadrature), its control prior the
+# mixture over the a0 nodes with their posterior weights.
+test_that("survival NPP log HR: the PH working model mixed over the a0 posterior", {
+  ds <- surv_dataset(); est <- surv_estimand(shape = 1, rate = 10)
+  ex <- example_execution(n_draws = 20000)
+  npp <- function(p = list(), d = ds) engine_npp_quadrature(d, p, est, ex)
+  lh <- function(r) r$estimates$log_hr
+  # a0 prior concentrated at 0.5: the fixed power prior at a0 = 0.5
+  a <- lh(npp(list(a0_prior = list(dist = "beta", a = 50000, b = 50000))))
+  b <- lh(engine_pp_fixed_survival(ds, list(a0 = 0.5), est, ex))
+  expect_lt(abs(a$mean - b$mean), 0.002); expect_lt(abs(a$sd / b$sd - 1), 0.005)
+  expect_lt(abs(a$interval$lower - b$interval$lower), 0.005); expect_lt(abs(a$interval$upper - b$interval$upper), 0.005)
+  # external studies without follow-up carry no information: no borrowing
+  empty <- ds; for (h in seq_along(empty$historical)) { empty$historical[[h]]$interval_events <- as.list(c(0, 0, 0)); empty$historical[[h]]$interval_exposure <- as.list(c(0, 0, 0)) }
+  a <- lh(npp(d = empty)); b <- lh(engine_pp_fixed_survival(ds, list(a0 = 0), est, ex))   # no borrowing: a0 = 0
+  expect_lt(abs(a$mean - b$mean), 1e-6); expect_lt(abs(a$sd - b$sd), 1e-6)
+  # a finer a0 grid leaves it unchanged
+  a <- lh(npp()); b <- lh(npp(list(grid_size = 8001)))
+  expect_lt(abs(a$mean - b$mean), 1e-4); expect_lt(abs(a$sd / b$sd - 1), 1e-3)
+  expect_equal(npp()$survival$log_hr$definition, LOG_HR_LABEL)
+  # against draws: a0 from its posterior weights, then for that a0 a Gibbs chain of the working model (control hazards
+  # given beta are Gamma; beta given the hazards by random-walk Metropolis), the last state kept
+  hs <- hist_surv(ds); cc <- arm_surv(ds$current$control); tt <- arm_surv(ds$current$treatment)
+  vague <- est$control_vague_prior
+  nodes <- npp_a0_nodes(function(x) npp_survival_log_marginal(x, hs, cc, vague), 1, 1, 2001L)
+  w <- exp(nodes$lw - max(nodes$lw)); w <- w / sum(w)
+  set.seed(7); N <- 20000; K <- hs$K
+  a0 <- sample(nodes$a0, N, replace = TRUE, prob = w)
+  sh <- outer(a0, colSums(hs$r)) + vague$shape + matrix(cc$r + tt$r, N, K, byrow = TRUE)
+  rt0 <- outer(a0, colSums(hs$E)) + vague$rate + matrix(cc$E, N, K, byrow = TRUE)
+  beta <- rep(0, N)
+  lpb <- function(b, L) dnorm(b, 0, 10, log = TRUE) + b * sum(tt$r) - exp(b) * drop(L %*% tt$E)
+  for (it in 1:300) {
+    L <- matrix(rgamma(N * K, sh, rt0 + outer(exp(beta), tt$E)), N, K)
+    for (m in 1:3) { prop <- beta + rnorm(N, 0, 0.4); acc <- log(runif(N)) < lpb(prop, L) - lpb(beta, L); beta[acc] <- prop[acc] }
+  }
+  a <- lh(npp())
+  expect_lt(abs(mean(beta) - a$mean), 4 * a$sd / sqrt(N)); expect_lt(abs(sd(beta) / a$sd - 1), 0.03)
+  qb <- stats::quantile(beta, c(0.025, 0.5, 0.975), names = FALSE)
+  expect_lt(max(abs(qb - c(a$interval$lower, a$median, a$interval$upper))), 0.03)
 })

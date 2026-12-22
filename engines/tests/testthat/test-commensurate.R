@@ -355,5 +355,6 @@ test_that("the result records the engine that ran: reference-only settings on re
   calc <- route_calculation("COMMENSURATE", ds, list(tau_fixed = 1), "rstan")
   expect_equal(calc[c("route", "engine")], list(route = "summary", engine = "rstan"))
   expect_match(calc$records_not_used, "tau_fixed, drop_external")
+  expect_equal(route_calculation("COMMENSURATE", ds, list(), "rstan")$records_not_used, "the configuration names engine rstan")
   expect_null(route_calculation("COMMENSURATE", example_dataset(), list(), "rstan")$records_not_used)   # no records at all
 })

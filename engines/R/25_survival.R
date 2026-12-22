@@ -107,10 +107,12 @@ LOG_HR_LABEL <- "marginal log hazard ratio (treatment vs control, no covariates)
 # prior: N(mean, sd^2) on beta, or list(dist = "gamma_hr", shape, rate), a Gamma prior on the hazard ratio exp(beta) (the
 # elastic prior's, 42_engine_elastic_survival.R), whose log density on the beta scale is shape beta - rate exp(beta) and keeps
 # the posterior log-concave.
-log_hr_gamma_quadrature <- function(shape, rate, cc, tt, prior, nd, n_grid = 4001) {
+# The working model's log posterior density of beta (up to a constant) with its score and information, for the Gamma
+# control prior (shape_k, rate_k); lp is vectorised over beta. Shared by log_hr_gamma_quadrature and, for NPP's mixture
+# over a0, log_hr_gamma_mixture.
+log_hr_working_model <- function(shape, rate, cc, tt, prior) {
   c_k <- shape + cc$r + tt$r; la <- log(rate + cc$E)
   lb <- ifelse(tt$E > 0, log(pmax(tt$E, .Machine$double.xmin)), -Inf)
-  lse <- function(beta) { x <- beta + lb; m <- pmax(la, x); m + log1p(exp(-abs(la - x))) }
   if (identical(prior$dist, "gamma_hr")) {
     centre <- 0
     lpr <- function(b) prior$shape * b - prior$rate * exp(b); spr <- function(b) prior$shape - prior$rate * exp(b); ipr <- function(b) prior$rate * exp(b)
@@ -118,9 +120,32 @@ log_hr_gamma_quadrature <- function(shape, rate, cc, tt, prior, nd, n_grid = 400
     centre <- prior$mean
     lpr <- function(b) dnorm(b, prior$mean, prior$sd, log = TRUE); spr <- function(b) -(b - prior$mean) / prior$sd^2; ipr <- function(b) 1 / prior$sd^2
   }
-  lp <- function(beta) lpr(beta) + beta * sum(tt$r) - vapply(beta, function(b) sum(c_k * lse(b)), numeric(1))
+  lp <- function(beta) {
+    out <- lpr(beta) + beta * sum(tt$r)
+    for (k in seq_along(c_k)) if (is.finite(lb[k])) {
+      x <- beta + lb[k]; m <- pmax(la[k], x); out <- out - c_k[k] * (m + log1p(exp(-abs(la[k] - x))))
+    } else out <- out - c_k[k] * la[k]
+    out
+  }
   score <- function(b) spr(b) + sum(tt$r) - sum(c_k * stats::plogis(b + lb - la))
   info <- function(b) { p <- stats::plogis(b + lb - la); ipr(b) + sum(c_k * p * (1 - p)) }
+  list(lp = lp, score = score, info = info, centre = centre)
+}
+
+# Mean, sd, quantile function and inverse-CDF draws of a density given on a grid (trapezoid rule, uneven steps allowed).
+log_hr_grid_summary <- function(g, dens, nd) {
+  n_grid <- length(g)
+  w <- diff(g); cdf <- c(0, cumsum(w * (dens[-1] + dens[-n_grid]) / 2)); Z <- tail(cdf, 1)
+  dens <- dens / Z; cdf <- cdf / Z
+  q <- function(p) stats::approx(cdf, g, xout = p, ties = "ordered")$y
+  m <- sum(w * (g[-1] * dens[-1] + g[-n_grid] * dens[-n_grid]) / 2)
+  v <- sum(w * ((g[-1] - m)^2 * dens[-1] + (g[-n_grid] - m)^2 * dens[-n_grid]) / 2)
+  list(draws = q(stats::runif(nd)), mean = m, sd = sqrt(v), quantile = q, grid = range(g), n_grid = n_grid)
+}
+
+log_hr_gamma_quadrature <- function(shape, rate, cc, tt, prior, nd, n_grid = 4001) {
+  wm <- log_hr_working_model(shape, rate, cc, tt, prior)
+  lp <- wm$lp; score <- wm$score; info <- wm$info; centre <- wm$centre
   lo <- centre - 1; hi <- centre + 1; width <- 1
   for (it in 1:200) { if (score(lo) > 0) break; width <- 2 * width; lo <- centre - width }
   width <- 1
@@ -151,13 +176,41 @@ log_hr_gamma_quadrature <- function(shape, rate, cc, tt, prior, nd, n_grid = 400
       stop(sprintf("the hazard ratio's posterior is too wide to integrate accurately with hr_prior Gamma(%g, %g) (%d treatment events); use a larger shape, such as the default 0.01", prior$shape, prior$rate, as.integer(sum(tt$r))), call. = FALSE)
     n_grid <- length(g)
   }
-  dens <- exp(lg - max(lg))
-  w <- diff(g); cdf <- c(0, cumsum(w * (dens[-1] + dens[-n_grid]) / 2)); Z <- tail(cdf, 1)
-  dens <- dens / Z; cdf <- cdf / Z
-  q <- function(p) stats::approx(cdf, g, xout = p, ties = "ordered")$y
-  m <- sum(w * (g[-1] * dens[-1] + g[-n_grid] * dens[-n_grid]) / 2)
-  v <- sum(w * ((g[-1] - m)^2 * dens[-1] + (g[-n_grid] - m)^2 * dens[-n_grid]) / 2)
-  list(draws = q(stats::runif(nd)), mean = m, sd = sqrt(v), quantile = q, grid = c(lo, hi), n_grid = n_grid)
+  out <- log_hr_grid_summary(g, exp(lg - max(lg)), nd)
+  out$grid <- c(lo, hi)
+  out
+}
+
+# The same working model when the control prior is a mixture over a0 (NPP: Gamma(shape(a0), rate(a0)) at the a0 nodes
+# with posterior weights w): the log HR posterior is the mixture sum_j w_j p(beta | data, a0_j). Each node's density is
+# evaluated on one common grid and normalised there, then mixed; mean, sd, interval and draws come from the mixture.
+# The grid spans the per-node ranges of log_hr_gamma_quadrature at the smallest, the weighted mean and the largest a0
+# that carry weight, widened until every node's log density is 40 units below its top at both ends, with at least 100
+# points per posterior sd of the narrowest node. Normal prior on beta only (the estimand's log_hr_prior).
+log_hr_gamma_mixture <- function(shapes, rates, w, cc, tt, prior, nd, n_grid = 4001) {
+  keep <- which(w > max(w) * 1e-14)
+  shapes <- shapes[keep]; rates <- rates[keep]; w <- w[keep] / sum(w[keep])
+  am <- sum(w * seq_along(w))
+  probe <- unique(c(1L, as.integer(round(am)), length(w)))
+  fits <- lapply(probe, function(j) log_hr_gamma_quadrature(shapes[[j]], rates[[j]], cc, tt, prior, 1L, n_grid))
+  lo <- min(vapply(fits, function(f) f$grid[1], 0)); hi <- max(vapply(fits, function(f) f$grid[2], 0))
+  sd0 <- min(vapply(fits, `[[`, 0, "sd"))
+  wms <- lapply(seq_along(w), function(j) log_hr_working_model(shapes[[j]], rates[[j]], cc, tt, prior))
+  for (it in 1:20) {
+    G <- as.integer(min(200001, max(n_grid, ceiling(100 * (hi - lo) / sd0) + 1)))
+    g <- seq(lo, hi, length.out = G)
+    dens <- numeric(G); wide <- FALSE
+    for (j in seq_along(w)) {
+      lg <- wms[[j]]$lp(g); top <- max(lg)
+      if (lg[1] > top - 40 || lg[G] > top - 40) { wide <- TRUE; break }
+      d <- exp(lg - top); step <- diff(g)
+      dens <- dens + w[j] * d / sum(step * (d[-1] + d[-G]) / 2)
+    }
+    if (!wide) break
+    half <- (hi - lo); lo <- lo - half / 2; hi <- hi + half / 2
+  }
+  if (wide) stop("log HR mixture over a0: could not bound the range of the posterior", call. = FALSE)
+  log_hr_grid_summary(g, dens, nd)
 }
 
 SURVIVAL_QUANTITY_NOTE <- c(rmst_control = "RMST of the control arm up to t*", rmst_treatment = "RMST of the treatment arm up to t*",

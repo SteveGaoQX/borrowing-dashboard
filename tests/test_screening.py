@@ -119,15 +119,15 @@ def test_plan_has_every_available_ready_method_and_passes_the_gates(name):
 
 
 def test_a_method_the_plan_cannot_carry_is_left_out_with_its_reason():
-    """Survival NPP from interval summaries (quadrature) has no log HR, while the survival estimand reports one: on such
-    data NPP is listed, not run, and the gates' reason goes to the review questions. On records (hdbayes) it runs."""
-    ds, d = load("synthetic_pskm_v1")
-    plan = comparison_plan(ds, dataset_dir=d)
-    assert "NPP" in [c["method_id"] for c in plan["configurations"]]
-    ds, d = load("synthetic_survival_v1")
-    plan = comparison_plan(ds, dataset_dir=d)
+    """Survival NPP runs on records (hdbayes) and on interval summaries (quadrature, the log HR from the working model):
+    in the plan either way. An override the gates refuse (hdbayes named on interval summaries) leaves it listed, not run,
+    with the gates' reason in the review questions."""
+    for name in ("synthetic_pskm_v1", "synthetic_survival_v1"):
+        ds, d = load(name)
+        assert "NPP" in [c["method_id"] for c in comparison_plan(ds, dataset_dir=d)["configurations"]]
+    plan = comparison_plan(ds, dataset_dir=d, overrides={"NPP": {"engine": "hdbayes"}})
     assert "NPP" not in [c["method_id"] for c in plan["configurations"]]
-    assert any(q.startswith("NPP is available but not included") and "log_hr" in q for q in plan["review_questions"])
+    assert any(q.startswith("NPP is available but not included") and "interval summaries only" in q for q in plan["review_questions"])
 
 
 def test_analyst_choices_are_review_questions_and_overrides_replace_them():

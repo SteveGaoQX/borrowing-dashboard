@@ -154,8 +154,9 @@ t*). The methods that run on it are the ones `list_methods` shows for a survival
   a0 = 0 and a0 = 1 are the model of `NO_BORROW` and `FULL_POOL` (which choose their engine the same way).
 - `NPP`: `a0_prior` as for binary; with records as for PP_FIXED, hdbayes pwe.npp (the same proportional-hazards model
   with log C(a0) by bridge sampling, about half a minute; covariates as for PP_FIXED; gives `log_hr`); with any external
-  study as interval summaries, quadrature (independent hazards, one a0 common to all studies, no `log_hr`: leave `NPP`
-  out when `log_hr` is requested on such data, and say why). It needs at least one historical study.
+  study as interval summaries, quadrature (independent hazards, one a0 common to all studies; `log_hr` from the
+  proportional-hazards working model, as for PP_FIXED analytic, averaged over the a0 posterior). It needs at least one
+  historical study.
 - `DISCOUNT_PRIOR` (bayesDP's bdpsurvival, method "fixed"): the binary parameters, except `p_hat_method` monte_carlo only
   (`number_mcmc` default 100,000); historical studies are pooled into one.
 - `SAM` (one constant hazard per arm): `delta` in hazard units (events per unit of time) — required (rule 3); `prior_odds`
