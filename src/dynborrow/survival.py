@@ -451,6 +451,8 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
             out.append("SAM needs current control follow-up: the control arm's total exposure is 0")
     if method_id == "DISCOUNT_PRIOR" and H < 1:
         out.append("DISCOUNT_PRIOR needs at least one historical study")
+    if method_id == "ELASTIC_PRIOR":
+        out += elastic_surv_data_issues(ds)
     if method_id == "EB_PP" and H < 1:
         out.append("EB_PP needs at least one historical study")
     if method_id == "PP_FIXED" and isinstance(a0, list) and H and len(a0) not in (1, H):
@@ -510,6 +512,24 @@ def survival_param_issues(method_id: str, params: dict, ds: dict, n_draws: int |
     elif chains * (it // thin) < 1000:
         out.append(f"SURV_EXNEX: mcmc keeps {chains * (it // thin)} draws (chains x iter / thin); the survival summaries need at least 1000")
     return out
+
+
+def elastic_surv_data_issues(ds: dict) -> list[str]:
+    """What the elastic prior needs on a survival endpoint: exactly one external study, given as participant records (the
+    log-rank statistic T needs each patient's time and event). The same rules as engines/R/42_engine_elastic_survival.R."""
+    hist = ds.get("historical") or []
+    if len(hist) != 1:
+        return []   # the one-study rule is reported by the register for every endpoint
+    nums = _interval_numbers(hist[0].get("interval_exposure"), len(ds["endpoint"].get("time_breaks") or []) - 1)
+    if nums is None:
+        return [f"ELASTIC_PRIOR: external study {hist[0].get('study_id')} has interval exposure that is not a list of finite, "
+                "non-negative numbers, one per interval"]
+    if not sum(nums) > 0:
+        return [f"ELASTIC_PRIOR: external study {hist[0].get('study_id')} has no follow-up (total exposure 0), so there is nothing to borrow"]
+    if hist[0].get("format") != "participant_level":
+        return [f"ELASTIC_PRIOR on a survival endpoint needs the external study as participant records (its log-rank statistic "
+                f"needs each patient's time and event); study {hist[0].get('study_id')} has interval summaries only"]
+    return []
 
 
 def pskm_data_issues(ds: dict, who: str = "PSKM") -> list[str]:

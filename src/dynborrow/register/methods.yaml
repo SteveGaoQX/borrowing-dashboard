@@ -6,6 +6,8 @@
 register_version: "0.1.0"
 updated: "2026-12-21"
 changelog:
+  - "2026-12-21: ELASTIC_PRIOR 1.0 -> 1.1 (Steve, 2026-12-20: the survival version into Studio, step version only): survival endpoint added, the paper's Supporting Information Appendix E model (proportional hazards, piecewise-constant baseline on the time breaks, one hazard ratio) with the step elastic prior Gamma(kappa + g D_h, upsilon + g E_h) on each interval's control hazard; T = max(n_c, n_h)^(-1/4) x |log-rank Z| from the participant records (the historical study must be records); t_q0 from 20,000 simulated agreeing current control arms (historical records fixed, censoring from the current control's own); hazard prior Gamma(0.1, 0.1) as the appendix's example, hazard-ratio prior Gamma(0.01, 0.01) from Zhenyu's reproduction (the appendix gives none); q0 required. Binary and continuous unchanged"
+  - "2026-12-21: TEST_THEN_POOL 1.2 -> 2.0 (test-then-pool method card, decisions 1-3): binary step one is the two-sided Fisher exact test by default (was the Pearson chi-square, which misses the paper's 109-149 pooling range; chi-square stays as test = chisq to reproduce 1.x); step two is the paper's one-sided Fisher exact test of treatment against the (pooled) control, difference 0 (was a one-sided Wald z-test), and a decision rule on another quantity or another threshold gets no decision, with a warning; continuous follows Li, Liu & Snavely (2020) Section 2.1: the historical arms and, after pooling, the control arm are combined by patients (was by precision; the same with one study whose sd equals the current control's). The R replay guard refuses 1.x analyses whose numbers change"
   - "2026-12-21: CWPP 1.1 -> 1.2 (method cards item 13): gains the continuous endpoint, the RWD_lang project's code (bayes_ppp_func.R, weighted_lm.stan; a covariate matrix in place of its two fixed covariates), Bayesian, mean difference; survival unchanged. No binary version"
   - "2026-12-21: EB_PP 0.2 -> 1.0, validation_pending -> ready, continuous only (method cards items 46, 52, 53): binary is not offered and the survival extension is out of the register (its engine stays in engines/R, not reachable from plans); the continuous model is unchanged (Gravestock and Held 2017 equation (4); several historical studies pooled with one common delta, Gravestock and Held 2019 Pooled)"
   - "2026-12-21: SAM 1.4 -> 2.0 (Steve, 2026-12-20: several historical studies use the MAP prior; SAM method card, decisions 1 and 4): binary and continuous with two or more historical studies use the MAP prior as the informative component by default (was the pooled studies), fitted as for RMAP: binary tau ~ HalfNormal(1) (the SAMprior vignette's; was HalfNormal(0.5) on the map option), continuous HalfNormal(sigma_h / 2), at most 4 mixture components (was 3); n_components and mcmc are settings; warnings for 2 studies and gMAP Rhat > 1.05. One study unchanged (the paper's prior from the study). theta_h is always the informative mean and the weight method follows prior_odds (the engine no longer reads theta_h or method_w). Survival unchanged"
@@ -1332,12 +1334,12 @@ methods:
     name: Elastic prior (step elastic function)
     family: discrepancy_weighted
     review_row: A8
-    version: "1.0"
+    version: "1.1"
     status: ready
-    endpoints: [binary, continuous]
+    endpoints: [binary, continuous, survival]
     references:
       - Jiang, Nie & Yuan (2023) Elastic priors to dynamically borrow information from historical data in clinical trials. Biometrics 79:49-60 (equations 1, 5, 6; Section 2.1.2).
-      - Zhenyu's reproduction of the paper's tables, codebase/methods/A8_elastic_prior/code (binary_calibrated.R and normal_optimized.R, step functions binary_step_elastic and normal_step_elastic).
+      - Zhenyu's reproduction of the paper's tables, codebase/methods/A8_elastic_prior/code (binary_calibrated.R and normal_optimized.R, step functions binary_step_elastic and normal_step_elastic; survival_optimized.R for the survival appendix).
     model: >
       The control prior is the power prior with a0 = g(T) on the estimand's control prior (the same prior as PP_FIXED's analytic engine at
       a0 = g): binary Beta(a + g x_h, b + g (n_h - x_h)) with Beta(a, b) the control prior; continuous normal with
@@ -1350,13 +1352,28 @@ methods:
       x_c ~ Binomial(n_c, x_h / n_h), the smallest t with P(T <= t) >= q0; continuous: ybar_c ~ N(ybar_h, s_h^2 / n_c) and
       s_c^2 from its chi-square, a distribution that depends on n_h and n_c only). With g in {0, 1} the prior is the fixed power prior with a0 = g on the
       plan's control vague prior, so the posterior and decision are those of PP_FIXED's analytic engine at that a0. Treatment arm not borrowed.
-      One historical study. Not offered: the logistic elastic function and its calibration, several studies (the paper's
-      elastic MAP), covariates in T, survival.
+      One historical study.
+      Survival (ELASTIC_PRIOR 1.1, 42_engine_elastic_survival.R): the paper's Supporting Information Appendix E model,
+      proportional hazards with a piecewise-constant baseline on the dataset's time breaks, lambda(t | S) = theta_k exp(beta S).
+      Control prior theta_k ~ Gamma(kappa + g D_hk, upsilon + g E_hk), Gamma(kappa, upsilon) = hazard_prior (default
+      Gamma(0.1, 0.1), the appendix's example), D_hk and E_hk the historical events and exposure; HR = exp(beta) ~ hr_prior
+      (default Gamma(0.01, 0.01), from Zhenyu's reproduction; the appendix gives no prior for beta). T = max(n_c, n_h)^(-1/4)
+      x |log-rank Z| of the current control against the historical controls from the participant records (follow-up cut at
+      the last time break), so the historical study must be given as records. t_q0 is the q0 quantile of T over 20,000
+      simulated current control arms that agree with the historical one: event times from the historical
+      piecewise-exponential estimates (events / exposure per interval), censoring from the Kaplan-Meier estimate of the
+      current control's censoring, the historical records fixed. Posterior without MCMC: beta's marginal posterior is
+      one-dimensional and log-concave, drawn on a grid by inverse CDF, then each theta_k from its conditional Gamma; the
+      treatment hazards are theta_k exp(beta). log_hr is the model's beta; RMST and survival at t* come from the same draws.
+      Not offered: the logistic elastic function and its calibration, several studies (the paper's elastic MAP), covariates
+      in T.
     weight_definition: elastic_g (0 or 1; data-dependent, from T against t_q0)
-    ess_definition: as PP_FIXED's analytic engine with a0 = g (beta_a_plus_b; continuous normal_precision_sigma_ref); the paper's g x n_h is in conflict_diagnostics.prior_ess_paper
+    ess_definition: as PP_FIXED's analytic engine with a0 = g (beta_a_plus_b; continuous normal_precision_sigma_ref); binary and continuous also give the paper's g x n_h in conflict_diagnostics.prior_ess_paper; survival gives the effective number of events, the sum of the control prior's Gamma shapes (gamma_shape_events), with the historical patients and events in conflict_diagnostics
     param_guide:
       q0: "The target share of trials with agreeing controls that borrow: the threshold of T is its q0 quantile when the current control matches the historical one (binary T is discrete, so the actual share can be higher). Larger q0 borrows under larger differences. Required: the paper chooses it at the design stage (its examples use 0.91 for binary and 0.987 for continuous)."
-      engine: "analytic only: the threshold by exact enumeration (binary) or by numerical integration and root finding (continuous), then the conjugate posterior of the fixed power prior with a0 = g."
+      engine: "analytic only: the threshold by exact enumeration (binary) or by numerical integration and root finding (continuous), then the conjugate posterior of the fixed power prior with a0 = g; survival: the threshold from 20,000 simulated agreeing trials, then the exact posterior of the proportional-hazards model (one-dimensional quadrature for the hazard ratio)."
+      hazard_prior: "Survival only: the vague Gamma prior of each interval's control hazard, also the start of the historical posterior (default Gamma(0.1, 0.1), the appendix's example)."
+      hr_prior: "Survival only: the Gamma prior of the hazard ratio (default Gamma(0.01, 0.01); the appendix gives none, this is the one used to reproduce its survival example)."
     data_requirements: {historical_studies: ">=1 (exactly one)", participant_level: false}
     params_schema:
       type: object
@@ -1365,15 +1382,26 @@ methods:
       properties:
         q0: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, description: "quantile of T under agreement that sets the borrowing threshold; no default"}
         engine: {enum: [analytic], default: analytic}
+    params_schema_by_endpoint:
+      survival:
+        type: object
+        additionalProperties: false
+        required: [q0]
+        properties:
+          q0: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, description: "quantile of the log-rank T under agreement that sets the borrowing threshold; no default"}
+          hazard_prior: {type: object, additionalProperties: false, required: [dist, shape, rate], properties: {dist: {const: gamma}, shape: {type: number, exclusiveMinimum: 0}, rate: {type: number, exclusiveMinimum: 0}}, default: {dist: gamma, shape: 0.1, rate: 0.1}, description: "vague Gamma(shape, rate) prior of each interval's control hazard (the appendix's example 0.1, 0.1)"}
+          hr_prior: {type: object, additionalProperties: false, required: [dist, shape, rate], properties: {dist: {const: gamma}, shape: {type: number, exclusiveMinimum: 0}, rate: {type: number, exclusiveMinimum: 0}}, default: {dist: gamma, shape: 0.01, rate: 0.01}, description: "Gamma(shape, rate) prior of the hazard ratio exp(beta)"}
+          engine: {enum: [analytic], default: analytic}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_elastic_prior, site: local, note: "engines/R/41_engine_elastic_prior.R; exact threshold, then PP_FIXED's analytic engine with a0 = g"}
+      - {name: analytic, package: borrowengines, function: engine_elastic_prior, site: local, note: "engines/R/41_engine_elastic_prior.R; exact threshold, then PP_FIXED's analytic engine with a0 = g; survival: engine_elastic_survival, engines/R/42_engine_elastic_survival.R"}
     assumptions: ["one historical study; the threshold assumes the historical estimate is the truth under agreement; continuous T assumes equal sds (pooled sd) and the posterior treats the arm sds as known"]
     validation_evidence:
       - "binary: T equals the Pearson chi-square of prop.test(correct = FALSE) x max(n_c, n_h)^(-1/4); P(T <= t_q0) >= q0 > P(T < t_q0) under the enumerated distribution, and 400,000 simulated trials agree with P(T <= t_q0) within simulation error; g = 1 / 0 gives PP_FIXED a0 = 1 / 0 exactly (test-elastic-prior.R)"
       - "continuous: T equals the two-sample t statistic of t.test(var.equal = TRUE) on data with the summary means and sds x max(n_c, n_h)^(-1/4); P(T <= t_q0) for 100,000 current samples drawn from the fixed historical mean and sd (as Zhenyu's T_distr) equals q0 within simulation error, three (n_h, n_c, q0) settings; g = 1 / 0 gives PP_FIXED a0 = 1 / 0 (test-elastic-prior.R)"
       - "T is computed as in Zhenyu's binary_step_elastic and normal_step_elastic (the same formulas); those scripts estimate t_q0 from 50,000 simulated trials with q0 fixed per setting, here it is exact and q0 is the analyst's"
       - "a larger q0 borrows under a larger difference; one historical study only, q0 required (test-elastic-prior.R, tests/test_elastic_prior.py)"
-    support_boundaries: ["step elastic function only; one historical study; binary and continuous; q0 has no default"]
+      - "survival (1.1): the log-rank Z equals survival::survdiff (chi-square and sign) with ties and censoring; P(T <= t_q0) under a separately written simulation (interval-by-interval exponentials, survfit's censoring distribution, survdiff) is q0 within simulation error; the hazard ratio's posterior mean of log HR and P(HR < 1) equal numerical integration of the PH likelihood with the control hazards integrated out, and the control hazards' posterior mean equals its conditional-Gamma integral; g = 1 when the historical hazards match, 0 at three times the hazard; the threshold rises with q0 (test-elastic-survival.R). The paper's survival table was matched only in part by Zhenyu's script (the script's own cutoff matches the four agreeing scenarios, not the 3-fold ones); this engine was not run against the table"
+    support_boundaries: ["step elastic function only; one historical study; q0 has no default; survival: proportional hazards with one hazard ratio, the historical study as participant records, no covariates"]
 
   - method_id: CALIBRATED_PP
     name: Calibrated power prior
@@ -1692,52 +1720,60 @@ methods:
     name: Test-then-pool (frequentist dynamic pooling)
     family: frequentist
     review_row: A14
-    version: "1.2"
+    version: "2.0"
     status: ready
     endpoints: [binary, continuous]
+    default_changes:
+      - {version: "2.0", endpoints: [binary], always: true, note: "both steps became Fisher exact tests (step one was the Pearson chi-square by default, step two a one-sided Wald z-test), and only the paper's comparison gets a decision"}
+      - {version: "2.0", endpoints: [continuous], always: true, note: "the historical arms and the pooled control are combined by patients, Li et al. 2020 (were by precision)"}
     references:
       - Viele, Berry, Neuenschwander, Amzal, Chen, Enas, Hobbs, Ibrahim, Kinnersley, Lindborg, Micallef, Roychoudhury, Thompson (2014) Use of historical control data for assessing treatment effects in clinical trials. Pharmaceutical Statistics 13:41-54.
+      - Li, Liu, Snavely (2020) Revisit of test-then-pool methods and some practical considerations. Pharmaceutical Statistics 19(5):498-517, Section 2.1 (the continuous version).
       - Newcombe (1998) Interval estimation for the difference between independent proportions: comparison of eleven methods. Statistics in Medicine 17:873-890 (method 10).
       - Wilson (1927) Probable inference, the law of succession, and statistical inference. JASA 22:209-212.
     model: >
-      Two-sided test of equal control rates between the pooled historical controls and the current control arm
-      (Pearson chi-square without continuity correction, or Fisher exact). p > alpha_test: historical controls are pooled
-      into the current control arm; otherwise the current controls stand alone. Rates are maximum-likelihood proportions;
-      single-rate intervals are Wilson score intervals, the risk-difference interval is Newcombe's hybrid score interval.
-      Decision rules are reported as one-sided Wald z-tests, not posterior probabilities.
-      Continuous (arm sd known): two-sided z-test of the current control mean against the precision-weighted pooled
-      historical mean, z = (ybar_c - m_h) / sqrt(se_c^2 + se_h^2) with se = sd / sqrt(n); p > alpha_test pools every historical
-      arm with the current control (precision-weighted mean of all control arms, the maximum-likelihood estimate of one
-      common mean), otherwise the current control mean stands alone; Wald z intervals. This is Viele et al.'s equality test
-      on the mean, the same test as the WOW project's TestAndPool_normal; the equivalence-test variant attributed to
-      Li, Liu & Snavely (2020) is not implemented.
+      Binary (Viele et al. 2014): two-sided Fisher exact test of equal control rates between the historical controls
+      (several studies added up, which treats them as exchangeable) and the current control arm. p > alpha_test: the
+      historical controls are pooled into the current control arm; otherwise the current controls stand alone. Step two
+      is the paper's comparison only: a one-sided Fisher exact test of treatment against the (pooled) control, risk
+      difference against 0; a decision rule on another quantity or another threshold gets no decision (Li, Liu & Snavely
+      2020's score test could do it; not done). Rates are maximum-likelihood proportions; single-rate intervals are Wilson
+      score intervals, the risk-difference interval is Newcombe's hybrid score interval. test = chisq (Pearson, no
+      continuity correction) only reproduces analyses made before version 2.0. No covariates.
+      Continuous (Li, Liu & Snavely 2020 Section 2.1; Viele has no continuous version; arm sds treated as known): the
+      historical arms combined by patients, m_h = sum n_k ybar_k / N_h with variance sum n_k sd_k^2 / N_h^2; two-sided
+      z-test z = (ybar_c - m_h) / sqrt(se_c^2 + var_h); p > alpha_test pools by patients, (n_c ybar_c + N_h m_h) / (n_c + N_h)
+      with variance (n_c sd_c^2 + sum n_k sd_k^2) / (n_c + N_h)^2, otherwise the current control mean stands alone; Wald z
+      intervals; decision rules are one-sided z-tests. Not done: Li's lower second-step level alpha* (Section 2.4), the
+      meta-analysis of several studies suggested in Section 6, and the equivalence version (Section 2.2).
     weight_definition: pooling_indicator (1 = history pooled in full, 0 = not used); a binary, data-dependent decision, not a discount or a mixture weight
     ess_definition: historical_n_pooled (number of historical control patients actually pooled); not a Beta-prior ESS
     param_guide:   # what each main parameter does (dashboard parameter guide; directions checked with engine runs, docs/design/PARAMETER_GUIDE.md)
       alpha_test: "Significance level of the test that the historical and current control parameters are equal. The historical controls are pooled when the test does not reject: 0 always pools, 1 never pools, and a larger level pools less often."
-      test: "The test of equal response rates: chi-square (default) or Fisher's exact test."
+      test: "The test of equal response rates in step one: Fisher's exact test (default; the test that reproduces the paper's pooling range). chisq, the Pearson chi-square, only reproduces analyses made before version 2.0."
     data_requirements: {historical_studies: ">=1", participant_level: false}
     params_schema:
       type: object
       additionalProperties: false
       properties:
         alpha_test: {type: number, minimum: 0, maximum: 1, default: 0.05, description: "significance level of the equality test; 0 always pools, 1 never pools"}
-        test: {enum: [chisq, fisher], default: chisq}
+        test: {enum: [fisher, chisq], default: fisher, description: "step one's test; chisq only to reproduce analyses made before TEST_THEN_POOL 2.0"}
     params_schema_by_endpoint:
       continuous:
         type: object
         additionalProperties: false
         properties:
-          alpha_test: {type: number, minimum: 0, maximum: 1, default: 0.05, description: "significance level of the two-sided z-test of equal control means (arm sds treated as known); 0 always pools, 1 never pools"}
+          alpha_test: {type: number, minimum: 0, maximum: 1, default: 0.05, description: "significance level of the two-sided z-test of equal control means (arm sds treated as known, the historical arms combined by patients); 0 always pools, 1 never pools"}
     engines:
-      - {name: analytic, package: borrowengines, function: engine_test_then_pool, note: "base R: prop.test / fisher.test, Wilson, Newcombe; continuous: z-test and Wald z intervals, engine_test_then_pool_normal"}
+      - {name: analytic, package: borrowengines, function: engine_test_then_pool, note: "base R: fisher.test (prop.test for test = chisq), Wilson, Newcombe; continuous: z-test and Wald z intervals, engine_test_then_pool_normal"}
     assumptions: ["historical studies are exchangeable with each other (pooled before testing); the equality test has limited power with small current control arms, so pooling can happen under real conflict; continuous arm sds are treated as known, so the test is a z-test (no t correction for small arms)"]
     validation_evidence:
       - Wilson interval equals prop.test(correct = FALSE) to 1e-10; Newcombe method 10 reproduces the published example 56/70 vs 48/80 -> (0.0524, 0.3339) within 5e-4 (engines/tests/testthat/test-test-then-pool.R, 2026-10-18)
-      - pooled estimate equals (x_c + sum x_h) / (n_c + sum n_h) under agreement and x_c / n_c under conflict; p-values equal prop.test / fisher.test; alpha_test = 0 always pools, alpha_test = 1 never pools
+      - pooled estimate equals (x_c + sum x_h) / (n_c + sum n_h) under agreement and x_c / n_c under conflict; p-values equal fisher.test / prop.test; alpha_test = 0 always pools, alpha_test = 1 never pools
+      - "2.0: Fisher exact reproduces Viele et al. (2014) Section 2.1's pooling range, 109 to 149 of 200 current controls against 65/100 at alpha 0.10 (R engine and the Studio's pooling-range text); step two equals fisher.test(alternative = greater / less) on treatment vs the (pooled) control; continuous pooling equals Li et al. (2020) Section 2.1's patient-weighted mean and variance, and its pooling region |ybar_c - ybar_h| < z sqrt(sd^2 (1/n_c + 1/n_h)) (test-test-then-pool.R, test-continuous-test-then-pool.R)"
       - end-to-end through the Python gates with schema validation (tests/test_test_then_pool.py)
-      - "continuous: z, p-value, pooling decision, estimates, SEs and Wald limits equal the closed form to 1e-12; the p-value, the decision and the pooled / unpooled mean and SE equal the WOW project's TestAndPool_normal (codebase/own_projects/WAIC_gated/func/TAP_function.R) to 1e-10; alpha_test = 0 / 1 equal FULL_POOL / NO_BORROW with a flat vague prior; pooling stops exactly where |z| crosses qnorm(1 - alpha_test / 2) (test-continuous-test-then-pool.R, tests/test_continuous_methods.py, 2026-10-27)"
-    support_boundaries: ["frequentist confidence intervals, never credible; continuous arm sd treated as known; no posterior probabilities (decision rules become one-sided Wald tests); the all-or-nothing pooling makes operating characteristics discontinuous in the historical rate"]
+      - "continuous: z, p-value, pooling decision, estimates, SEs and Wald limits equal the closed form to 1e-12; the p-value and the decision equal the WOW project's TestAndPool_normal (codebase/own_projects/WAIC_gated/func/TAP_function.R) to 1e-10, and the pooled mean and SE too when the sds agree (patient and precision weights then coincide); alpha_test = 1 equals NO_BORROW and, when every sd is the same, alpha_test = 0 equals FULL_POOL, with a flat vague prior; pooling stops exactly where |z| crosses qnorm(1 - alpha_test / 2) (test-continuous-test-then-pool.R, tests/test_continuous_methods.py, 2026-10-27)"
+    support_boundaries: ["frequentist confidence intervals, never credible; continuous arm sd treated as known; no posterior probabilities (binary: only the paper's comparison, a one-sided Fisher exact test of the risk difference against 0; continuous: one-sided z-tests); the all-or-nothing pooling makes operating characteristics discontinuous in the historical rate"]
 
   - method_id: MEM
     name: Multisource exchangeability model

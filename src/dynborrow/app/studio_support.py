@@ -84,7 +84,7 @@ METHOD_INFO: dict[str, dict[str, str]] = {
                "standard error of each other, less the further apart they are. Several external studies are combined "
                "into one with one common discount. Continuous outcomes only. Bayesian."},
     "ELASTIC_PRIOR": {"name": "Elastic prior (step)", "short": "Elastic prior",
-        "how": "Measures how far the current controls are from the external ones (a chi-square or t statistic scaled "
+        "how": "Measures how far the current controls are from the external ones (a chi-square, t or log-rank statistic scaled "
                "by sample size) and uses the external posterior as the control prior when that is below a threshold, "
                "the vague prior when above. The threshold is the q0 quantile of the statistic for agreeing controls."},
     "TEST_THEN_POOL": {"name": "Test-then-pool", "short": "Test-then-pool",
@@ -488,11 +488,25 @@ def _npp_a0(n_c: int, x_c: float, xh: tuple, nh: tuple) -> float | None:
         return None
 
 
+@functools.lru_cache(maxsize=256)
+def _ttp_fisher_range(X: int, N: int, n_c: int, alpha: float) -> tuple[int, int] | None:
+    """The current control counts x for which the two-sided Fisher exact test of x / n_c against X / N does not reject
+    at alpha (the engine pools), as (lowest, highest); None when that set has gaps (e.g. 0/8 external against 119 current:
+    44 and 45 reject, 46 pools) or is empty. alpha 0 pools every count, as the engine does. Cached: it runs on each render."""
+    from scipy.stats import fisher_exact
+    if alpha == 0:
+        return 0, n_c
+    pooled = [x for x in range(n_c + 1) if fisher_exact([[X, N - X], [x, n_c - x]]).pvalue > alpha]
+    if not pooled or pooled[-1] - pooled[0] + 1 != len(pooled):
+        return None
+    return pooled[0], pooled[-1]
+
+
 def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float, float] | None:
     """Test-then-pool: (lowest, highest) current control count of events (binary) or mean (continuous) for which the
-    equality test does not reject, so all external controls are pooled, and the pooled external rate or mean. Binary: Pearson chi-square without continuity
-    correction on the pooled historical counts (the engine's default test); continuous: two-sided z-test against the
-    precision-weighted external mean."""
+    equality test does not reject, so all external controls are pooled, and the pooled external rate or mean. Binary:
+    two-sided Fisher exact test on the pooled historical counts (the engine's test, TEST_THEN_POOL 2.0); continuous:
+    two-sided z-test against the external mean combined by patients (Li, Liu & Snavely 2020)."""
     from scipy.stats import norm
     ep = dataset["endpoint"]["type"]
     arm = _arm(dataset)
@@ -504,23 +518,15 @@ def ttp_pooling_range(dataset: dict, alpha: float = 0.05) -> tuple[float, float,
         X, N = sum(xh), sum(nh)
         if not N:
             return None
-        pooled = []
-        for x in range(int(n_c) + 1):
-            pp = (x + X) / (n_c + N)
-            if pp <= 0 or pp >= 1:
-                pv = 1.0
-            else:
-                z = (x / n_c - X / N) / math.sqrt(pp * (1 - pp) * (1 / n_c + 1 / N))
-                pv = 2 * norm.sf(abs(z))
-            if pv > alpha:
-                pooled.append(x)
-        return (min(pooled), max(pooled), X / N) if pooled else None
+        rng = _ttp_fisher_range(int(X), int(N), int(n_c), float(alpha))
+        return (rng[0], rng[1], X / N) if rng else None
     if ep == "continuous":
-        h = _hist_normal(dataset)
-        if h is None or not arm.get("sd"):
+        hs = dataset.get("historical") or []
+        if not hs or not arm.get("sd") or any(not h.get("n") or h.get("sd") is None or h.get("mean") is None for h in hs):
             return None
-        m_h, se_h = h
-        var = arm["sd"] * arm["sd"] / n_c + se_h * se_h
+        N = sum(h["n"] for h in hs)
+        m_h = sum(h["n"] * h["mean"] for h in hs) / N
+        var = arm["sd"] * arm["sd"] / n_c + sum(h["n"] * h["sd"] ** 2 for h in hs) / N ** 2
         if not math.isfinite(var) or var <= 0:
             return None
         hw = norm.ppf(1 - alpha / 2) * math.sqrt(var)
@@ -607,7 +613,9 @@ def does_line(method_id: str, dataset: dict) -> str:
         "COMMENSURATE": "Pulls the concurrent control estimate toward the external one, less when they differ.",
         "DISCOUNT_PRIOR": "Discounts the external data by how different the two control groups look.",
         "EB_PP": "Discount set by the data: full borrowing when the means are close, less the further apart.",
-        "ELASTIC_PRIOR": "All or nothing: uses the external controls unless they look too different; q0 sets how different.",
+        "ELASTIC_PRIOR": ("All or nothing on a proportional-hazards model: uses the external controls unless a log-rank test "
+                          "makes them look too different; q0 sets how different." if ep == "survival" else
+                          "All or nothing: uses the external controls unless they look too different; q0 sets how different."),
         "ADJ_REG": "Regression on the covariates with the external controls included.",
     }
     return lines.get(method_id) or METHOD_INFO.get(method_id, {}).get("how", "")
@@ -705,6 +713,7 @@ REQUIRED_VALUES = {
     ("SAM", "survival"): ("delta", "δ, the clinically important difference of the control hazard"),
     ("ELASTIC_PRIOR", "binary"): ("q0", "q0, the target share of agreeing trials that borrow"),
     ("ELASTIC_PRIOR", "continuous"): ("q0", "q0, the target share of agreeing trials that borrow"),
+    ("ELASTIC_PRIOR", "survival"): ("q0", "q0, the target share of agreeing trials that borrow"),
 }
 # what the field under a required value says before it is chosen
 REQUIRED_NOTES = {
@@ -714,6 +723,7 @@ REQUIRED_NOTES = {
     ("SAM", "survival"): "no default: set it from the protocol, in events per unit of time; the run waits for it",
     ("ELASTIC_PRIOR", "binary"): "no default: choose q0 from your design (the paper's example: 0.91); the run waits for it",
     ("ELASTIC_PRIOR", "continuous"): "no default: choose q0 from your design (the paper's example: 0.987); the run waits for it",
+    ("ELASTIC_PRIOR", "survival"): "no default: choose q0 from your design (the paper's survival example, as reproduced: 0.995); the run waits for it",
 }
 
 
@@ -761,7 +771,10 @@ def value_hint(method_id: str, param: str, dataset: dict) -> str:
         return ("No default: the external controls are used in full when the agreement statistic is below its q0 quantile "
                 "for agreeing controls, and not at all above it. A larger q0 borrows under larger differences; with a binary "
                 "outcome the statistic takes few values, so agreeing trials may borrow more often than q0. Choose it "
-                "from your design; the paper's examples use 0.91 (binary) and 0.987 (continuous).")
+                "from your design; the paper's examples use 0.91 (binary) and 0.987 (continuous), and the code that "
+                "reproduces its survival example 0.995."
+                + (" On survival the statistic is the log-rank test of the concurrent against the external controls, and "
+                   "the model has proportional hazards with one hazard ratio." if endpoint == "survival" else ""))
     if endpoint == "continuous" and method_id in ("RMAP", "EB_RMAP") and param == "beta_prior":   # the centre of the MAP intercept
         return ("No default: choose the centre of the normal prior on the mean control outcome across studies, in outcome "
                 "units: the pooled mean of all historical patients, or your own number. Its SD is one patient's information.")
@@ -1364,6 +1377,9 @@ def frequentist_p(result: dict, rule: dict | None) -> tuple[float | None, str | 
         return float(d["p_value"]), d.get("test") or "engine test"
     if not rule:
         return None, None
+    major = str(result.get("method_version") or "").split(".")[0]
+    if result.get("method_id") == "TEST_THEN_POOL" and major.isdigit() and int(major) >= 2 and "p_control" in (result.get("estimates") or {}):
+        return None, None      # binary 2.0 tests only the paper's comparison; the engine gives no decision for this rule
     est = (result.get("estimates") or {}).get(rule.get("quantity")) or {}
     point = est.get("estimate", est.get("mean"))
     se = est.get("se")

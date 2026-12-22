@@ -104,7 +104,8 @@ def approval_issues(cfg: dict, register: MethodRegister, endpoint: str) -> str |
     the model or a default). Approved without one (a plan drafted before pinning): refused when it leaves to its default
     a parameter whose default changed on this endpoint (register default_changes), since what was approved is then
     unclear; naming the parameter, or approving the plan again, settles it. An entry with `when` (the model of an engine
-    changed) is refused when the configuration runs those values, named or by default; only approving it again settles it."""
+    changed) is refused when the configuration runs those values, named or by default; only approving it again settles it.
+    An entry with `always: true` (the model changed whatever the values) refuses every such configuration on its endpoints."""
     m = register.get(cfg["method_id"])
     v = cfg.get("method_version")
     if v is not None:
@@ -114,6 +115,10 @@ def approval_issues(cfg: dict, register: MethodRegister, endpoint: str) -> str |
         return None
     params = cfg.get("params") or {}
     for d in register.default_changes(m.method_id, endpoint):
+        if d.get("always"):
+            return (f"{cfg['config_id']} was approved without a recorded method version, and the model of {m.method_id} changed in "
+                    f"{m.method_id} {d['version']} on {endpoint} endpoints ({d.get('note', '')}); approve the plan again "
+                    f"(it then runs {m.method_id} {m.version})")
         when = d.get("when")
         if when:
             try:

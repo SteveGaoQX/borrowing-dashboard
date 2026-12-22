@@ -401,6 +401,9 @@ class MethodRegister:
             if m.method_id == "COMMENSURATE_SURV" and endpoint == "survival":
                 from ..survival import commensurate_surv_data_issues
                 reasons += commensurate_surv_data_issues(dataset)
+            if m.method_id == "ELASTIC_PRIOR" and endpoint == "survival":
+                from ..survival import elastic_surv_data_issues
+                reasons += elastic_surv_data_issues(dataset)
             if m.method_id == "PSKM" and endpoint == "survival":
                 from ..survival import pskm_data_issues
                 reasons += pskm_data_issues(dataset)

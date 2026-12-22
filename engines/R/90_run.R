@@ -17,7 +17,7 @@ check_continuous_engine <- function(method_id, params) {
 }
 # Survival endpoint (docs/design/SURVIVAL_ENDPOINT.md): the conjugate power-prior family and SURV_EXNEX; SURV_EXNEX runs on
 # survival data only.
-SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM", "DISCOUNT_PRIOR", "TAN_TWO_STEP", "CWPP", "PS_COMMENSURATE")
+SURVIVAL_METHODS <- c("NO_BORROW", "FULL_POOL", "PP_FIXED", "SURV_EXNEX", "NPP", "COMMENSURATE_SURV", "EB_PP", "PSKM", "SREC", "SAM", "ELASTIC_PRIOR", "DISCOUNT_PRIOR", "TAN_TWO_STEP", "CWPP", "PS_COMMENSURATE")
 SURVIVAL_ONLY_METHODS <- c("SURV_EXNEX", "COMMENSURATE_SURV", "PSKM", "TAN_TWO_STEP")
 
 # PP_FIXED and NPP 2.0 fit hdbayes' proportional-hazards power priors (35_engine_power_prior_survival.R); their previous
@@ -85,6 +85,18 @@ run_configuration <- function(envelope, dataset) {
       # RMAP 1.7: one historical study is used directly, not through gMAP; a saved one-study analysis would silently change
       if (identical(cfg$method_id, "RMAP") && length(dataset$historical %||% list()) == 1 && grepl("^1\\.[0-6]$", envelope$method_version %||% ""))
         stop(sprintf("this RMAP %s analysis with one historical study was made before RMAP 1.7, which uses that study directly as the informative component instead of a MAP prior fitted to one study, so the numbers differ. Rerun it as a new analysis, or reproduce it at commit 993ee77", envelope$method_version), call. = FALSE)
+      # TEST_THEN_POOL 2.0: binary tests with Fisher exact by default (was the chi-square) and its decision rules are
+      # one-sided Fisher exact tests (were Wald z-tests); continuous pools by patients (was by precision, the same only
+      # with one historical study whose sd equals the current control's). A saved 1.x analysis that met any of these
+      # would silently get other numbers
+      if (identical(cfg$method_id, "TEST_THEN_POOL") && grepl("^1\\.", envelope$method_version %||% "")) {
+        hs <- dataset$historical %||% list()
+        changed <- if (is_continuous(dataset)) {
+          length(hs) >= 2 || any(vapply(hs, function(s) !identical(as.numeric(s$sd), as.numeric(dataset$current$control$sd)), TRUE))
+        } else is.null(cfg$params$test) || length(rules) > 0 || identical(as.numeric(cfg$params$alpha_test %||% 0.05), 0)   # 2.0 pools at 0 whatever the p-value
+        if (changed)
+          stop(sprintf("this TEST_THEN_POOL %s analysis was made before TEST_THEN_POOL 2.0, which tests binary data with Fisher exact tests in both steps (the chi-square and one-sided Wald tests before) and pools continuous controls by patients (Li, Liu & Snavely 2020; by precision before), so the numbers may differ. Rerun it as a new analysis, or reproduce it at commit 46af810", envelope$method_version), call. = FALSE)
+      }
       # SAM 2.0 (binary, continuous): two or more historical studies take the MAP prior by default (tau HalfNormal(1) on
       # binary, at most 4 components), one study is used directly even when map is asked for, and theta_h / method_w are
       # no longer settings; a saved 1.x analysis that met any of these would silently get other numbers
@@ -168,7 +180,7 @@ run_configuration <- function(envelope, dataset) {
         CWPP = engine_cwpp(dataset, params, est, exec, rules),   # survival (38_engine_cwpp.R) and continuous (38_engine_cwpp_continuous.R)
         ADJ_REG = engine_adj_reg(dataset, params, est, exec, rules),   # benchmark-only reference (28_engine_adjusted_regression.R)
         TEST_THEN_POOL = engine_test_then_pool(dataset, params, est, exec, rules),
-        ELASTIC_PRIOR = engine_elastic_prior(dataset, params, est, exec, rules),   # binary and continuous, step version (41_engine_elastic_prior.R)
+        ELASTIC_PRIOR = if (is_survival(dataset)) engine_elastic_survival(dataset, params, est, exec, rules) else engine_elastic_prior(dataset, params, est, exec, rules),   # step version: binary and continuous 41_engine_elastic_prior.R, survival 42_engine_elastic_survival.R
         DISCOUNT_PRIOR = if (is_survival(dataset)) engine_discount_prior_survival(dataset, params, est, exec, rules) else switch(params$engine %||% "analytic",   # survival: 40_engine_discount_survival.R
                                 analytic = engine_discount_prior(dataset, params, est, exec, rules),
                                 bayesDP = engine_discount_prior_bayesdp(dataset, params, est, exec, rules),
@@ -189,7 +201,7 @@ run_configuration <- function(envelope, dataset) {
     # prior-predictive tail of the current control count (binary), mean (continuous) or total events (survival, with the ENE
     # and the borrowed events; 25_survival.R). Absent when the engine has no mixture effective prior (Beta for binary,
     # normal for continuous, Gamma or normal-on-the-log-hazard per interval for survival).
-    cmp <- tryCatch(if ((identical(cfg$method_id, "EB_PP") && is_continuous(dataset)) || (identical(cfg$method_id, "SAM") && is_survival(dataset))) res$borrowing$comparison
+    cmp <- tryCatch(if ((identical(cfg$method_id, "EB_PP") && is_continuous(dataset)) || (cfg$method_id %in% c("SAM", "ELASTIC_PRIOR") && is_survival(dataset))) res$borrowing$comparison
                     else if (is_survival(dataset)) comparison_block_survival(res$borrowing %||% list(), dataset, est, exec)
                     else (if (is_continuous(dataset)) comparison_block_normal else comparison_block)(res$borrowing %||% list(), dataset, est), error = function(e) {
       warns <<- c(warns, paste("comparison metrics not computed:", conditionMessage(e))); NULL })

@@ -92,7 +92,9 @@ test_that("ELASTIC_PRIOR refuses what it does not do", {
   expect_match(run_configuration(bin_env("ELASTIC_PRIOR", list()), one_hist_bin())$error, "q0")
   expect_match(run_configuration(bin_env("ELASTIC_PRIOR", list(q0 = 1)), one_hist_bin())$error, "between 0 and 1")
   expect_match(run_configuration(bin_env("ELASTIC_PRIOR", list(q0 = 0.9)), example_dataset())$error, "exactly one historical study")
-  expect_match(run_configuration(surv_env("ELASTIC_PRIOR", list(q0 = 0.9)), surv_dataset())$error, "survival")
+  # survival (42_engine_elastic_survival.R, test-elastic-survival.R): one study, and its records, are needed
+  expect_match(run_configuration(surv_env("ELASTIC_PRIOR", list(q0 = 0.9)), surv_dataset())$error, "exactly one historical study")
+  expect_match(run_configuration(surv_env("ELASTIC_PRIOR", list(q0 = 0.9)), surv_dataset(hist = list(list(r = c(20, 14, 12), E = c(400, 340, 520)))))$error, "participant records")
 })
 
 test_that("ELASTIC_PRIOR binary: the threshold group reaches q0 itself, not a value just below it", {

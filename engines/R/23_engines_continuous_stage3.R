@@ -12,13 +12,18 @@ hist_pooled_normal <- function(hn) {
   list(mean = sum(hn$mean / hn$se^2) / prec, se = sqrt(1 / prec), prec = prec, n = sum(hn$n), studies = hn$H)
 }
 
-# ---- test-then-pool (Viele et al. 2014, Section 2.1 item 4 and Section 2.3) --------------------------------------------
-# H0: mu_c = mu_h, tested with the two-sample z-test of the current control mean against the pooled historical mean,
-# z = (ybar_c - m_h) / sqrt(se_c^2 + se_h^2), two-sided p = 2 pnorm(-|z|); this is also the test of the WOW project's
-# TestAndPool_normal (codebase/own_projects/WAIC_gated/func/TAP_function.R). p > alpha_test: the historical arms are
-# pooled with the current control (precision-weighted mean of all control arms, the maximum-likelihood estimate of one
-# common mean when the SDs are known); otherwise the current control mean stands alone. Wald z intervals; decision
-# rules are one-sided Wald z-tests, as for binary.
+# ---- test-then-pool, continuous (Li, Liu & Snavely 2020, Pharm Stat 19:498-517, Section 2.1) ---------------------------
+# Viele et al. (2014) is binary only; Li et al. Section 2.1 gives the continuous version (arm SDs known, one historical
+# study). The historical arms are combined by patients, m_h = sum n_k ybar_k / N_h with Var = sum n_k sd_k^2 / N_h^2
+# (several studies added up, as for binary). H0: mu_c = mu_h with the two-sided z-test z = (ybar_c - m_h) / sqrt(se_c^2 + se_h^2).
+# p > alpha_test: the control mean is pooled by patients, (n_c ybar_c + N_h m_h) / (n_c + N_h), Var = (n_c sd_c^2 +
+# sum n_k sd_k^2) / (n_c + N_h)^2 (Li's pooled estimator); otherwise the current control mean stands alone. Wald z
+# intervals; the decision rule is a one-sided z-test. Not done: Li's Section 2.4 lower second-step level alpha*, the
+# meta-analysis of several studies suggested in Section 6, and the equivalence version of Section 2.2.
+hist_by_patients_normal <- function(hn) {
+  N <- sum(hn$n); s2 <- hn$se^2 * hn$n        # each arm's sd^2 = se^2 n
+  list(mean = sum(hn$n * hn$mean) / N, se = sqrt(sum(hn$n * s2)) / N, n = N, studies = hn$H)
+}
 engine_test_then_pool_normal <- function(dataset, params, estimand, execution, rules = list()) {
   hn <- hist_normal(dataset)
   if (hn$H == 0) stop("TEST_THEN_POOL requires at least one historical study")
@@ -27,26 +32,32 @@ engine_test_then_pool_normal <- function(dataset, params, estimand, execution, r
   level <- execution$credible_level %||% 0.95
   vague <- need_normal_prior(estimand$control_vague_prior, "estimand.control_vague_prior")
   cc <- arm_normal(dataset$current$control); tt <- arm_normal(dataset$current$treatment)
-  hp <- hist_pooled_normal(hn)
+  hp <- hist_by_patients_normal(hn)
   z_eq <- (cc$mean - hp$mean) / sqrt(cc$se^2 + hp$se^2)
   pval <- 2 * stats::pnorm(-abs(z_eq))
   pooled <- alpha == 0 || pval > alpha   # alpha_test = 0 pools even when the p-value underflows to 0
-  prec_c <- 1 / cc$se^2 + if (pooled) hp$prec else 0
-  m_c <- (cc$mean / cc$se^2 + if (pooled) hp$prec * hp$mean else 0) / prec_c
-  se_c <- sqrt(1 / prec_c)
+  if (pooled) {
+    n_all <- cc$n + hp$n
+    m_c <- (cc$n * cc$mean + hp$n * hp$mean) / n_all
+    se_c <- sqrt(cc$n * (cc$se^2 * cc$n) + hp$n^2 * hp$se^2) / n_all
+  } else {
+    m_c <- cc$mean; se_c <- cc$se
+  }
   d <- tt$mean - m_c; se_d <- sqrt(tt$se^2 + se_c^2)
   z <- stats::qnorm(1 - (1 - level) / 2)
-  fs <- function(est, se, note) list(estimate = est, se = se, se_method = "known-sd plug-in: sd / sqrt(n) per arm; pooled arms precision-weighted",
+  # a patient-weighted pooled mean is not the maximum-likelihood common mean when the sds differ (that weights by precision)
+  pooled_basis <- if (pooled) "estimating_equation" else "maximum_likelihood"
+  fs <- function(est, se, note, basis = "maximum_likelihood") list(estimate = est, se = se, se_method = "known-sd plug-in: sd / sqrt(n) per arm; pooled arms weighted by patients",
                                      interval = list(type = "wald_confidence", level = level, lower = est - z * se, upper = est + z * se),
-                                     basis = "maximum_likelihood", note = note)
+                                     basis = basis, note = note)
   test_label <- "two-sample z-test of the control means (arm sds known), two-sided"
   pool_note <- if (pooled) {
-    sprintf("pooled: %g historical controls (%d stud%s, precision-weighted mean) added to %g current controls", hp$n, hn$H, if (hn$H == 1) "y" else "ies", cc$n)
+    sprintf("pooled: %g historical controls (%d stud%s) added to %g current controls, weighted by patients", hp$n, hn$H, if (hn$H == 1) "y" else "ies", cc$n)
   } else sprintf("not pooled: %g current controls only", cc$n)
   est <- list(
-    mean_control = fs(m_c, se_c, pool_note),
+    mean_control = fs(m_c, se_c, pool_note, pooled_basis),
     mean_treatment = fs(tt$mean, tt$se, "current treatment arm only"),
-    mean_difference = fs(d, se_d, "treatment minus (possibly pooled) control"))
+    mean_difference = fs(d, se_d, "treatment minus (possibly pooled) control", pooled_basis))
   draws <- list(mean_control = list(est = m_c, se = se_c), mean_treatment = list(est = tt$mean, se = tt$se), mean_difference = list(est = d, se = se_d))
   fdec <- lapply(rules, function(r) {
     q <- draws[[r$quantity]]
@@ -56,8 +67,8 @@ engine_test_then_pool_normal <- function(dataset, params, estimand, execution, r
          test = "one-sided Wald z-test, known-sd SE")
   })
   # Normal-prior equivalent of the pooling decision (for the cross-method comparison only; the estimator is frequentist):
-  # pooled = vague prior updated with every historical arm (the FULL_POOL prior), not pooled = vague prior alone.
-  cpm <- if (pooled) pp_fixed_normal_prior(hn, rep(1, hn$H), vague) else vague
+  # pooled = vague prior updated with the historical arms combined by patients, not pooled = vague prior alone.
+  cpm <- if (pooled) normal_update(vague$mean, vague$sd, hp$mean, hp$se) else vague
   list(estimates = est,
        decision_probabilities = list(),
        frequentist_decisions = fdec,

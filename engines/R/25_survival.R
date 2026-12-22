@@ -104,17 +104,27 @@ LOG_HR_LABEL <- "marginal log hazard ratio (treatment vs control, no covariates)
 # decreases strictly, so the mode is the root of the score, bracketed by expanding an interval until the signs differ. The
 # curvature at the mode gives a scale sd0; the range mode +- 15 sd0 is widened until both ends are 40 log units below the
 # mode, and the trapezoid grid has at least 100 points per sd0 (4001 to 200001 points); draws by inverse CDF.
+# prior: N(mean, sd^2) on beta, or list(dist = "gamma_hr", shape, rate), a Gamma prior on the hazard ratio exp(beta) (the
+# elastic prior's, 42_engine_elastic_survival.R), whose log density on the beta scale is shape beta - rate exp(beta) and keeps
+# the posterior log-concave.
 log_hr_gamma_quadrature <- function(shape, rate, cc, tt, prior, nd, n_grid = 4001) {
   c_k <- shape + cc$r + tt$r; la <- log(rate + cc$E)
   lb <- ifelse(tt$E > 0, log(pmax(tt$E, .Machine$double.xmin)), -Inf)
   lse <- function(beta) { x <- beta + lb; m <- pmax(la, x); m + log1p(exp(-abs(la - x))) }
-  lp <- function(beta) dnorm(beta, prior$mean, prior$sd, log = TRUE) + beta * sum(tt$r) - vapply(beta, function(b) sum(c_k * lse(b)), numeric(1))
-  score <- function(b) -(b - prior$mean) / prior$sd^2 + sum(tt$r) - sum(c_k * stats::plogis(b + lb - la))
-  info <- function(b) { p <- stats::plogis(b + lb - la); 1 / prior$sd^2 + sum(c_k * p * (1 - p)) }
-  lo <- prior$mean - 1; hi <- prior$mean + 1; width <- 1
-  for (it in 1:200) { if (score(lo) > 0) break; width <- 2 * width; lo <- prior$mean - width }
+  if (identical(prior$dist, "gamma_hr")) {
+    centre <- 0
+    lpr <- function(b) prior$shape * b - prior$rate * exp(b); spr <- function(b) prior$shape - prior$rate * exp(b); ipr <- function(b) prior$rate * exp(b)
+  } else {
+    centre <- prior$mean
+    lpr <- function(b) dnorm(b, prior$mean, prior$sd, log = TRUE); spr <- function(b) -(b - prior$mean) / prior$sd^2; ipr <- function(b) 1 / prior$sd^2
+  }
+  lp <- function(beta) lpr(beta) + beta * sum(tt$r) - vapply(beta, function(b) sum(c_k * lse(b)), numeric(1))
+  score <- function(b) spr(b) + sum(tt$r) - sum(c_k * stats::plogis(b + lb - la))
+  info <- function(b) { p <- stats::plogis(b + lb - la); ipr(b) + sum(c_k * p * (1 - p)) }
+  lo <- centre - 1; hi <- centre + 1; width <- 1
+  for (it in 1:200) { if (score(lo) > 0) break; width <- 2 * width; lo <- centre - width }
   width <- 1
-  for (it in 1:200) { if (score(hi) < 0) break; width <- 2 * width; hi <- prior$mean + width }
+  for (it in 1:200) { if (score(hi) < 0) break; width <- 2 * width; hi <- centre + width }
   if (!(score(lo) > 0 && score(hi) < 0)) stop("log HR quadrature: could not bracket the posterior mode")
   mode <- stats::uniroot(score, c(lo, hi), tol = 1e-12)$root
   sd0 <- 1 / sqrt(info(mode))
@@ -123,7 +133,25 @@ log_hr_gamma_quadrature <- function(shape, rate, cc, tt, prior, nd, n_grid = 400
   for (it in 1:60) { if (lp(hi) < lmax - 40) break; hi <- mode + (hi - mode) * 2 }
   n_grid <- as.integer(min(200001, max(n_grid, ceiling(100 * (hi - lo) / sd0) + 1)))
   g <- seq(lo, hi, length.out = n_grid)
-  lg <- lp(g); dens <- exp(lg - max(lg))
+  lg <- lp(g)
+  # A Gamma prior on the hazard ratio with a small shape and no treatment events leaves a tail thousands of log units long
+  # on one side and a steep edge on the other, which the capped uniform grid cannot resolve: halve every grid step across
+  # which the log density, where it matters (within 30 log units of its top), changes by more than 0.1, until none does;
+  # refuse if that needs more than a million points. The trapezoid sums below take uneven steps.
+  if (identical(prior$dist, "gamma_hr")) {
+    for (it in 1:60) {
+      top <- max(lg); near <- lg > top - 30
+      bad <- which(abs(diff(lg)) > 0.1 & (near[-1] | near[-length(g)]))
+      if (!length(bad)) break
+      mid <- (g[bad] + g[bad + 1]) / 2
+      o <- order(c(g, mid)); g <- c(g, mid)[o]; lg <- c(lg, lp(mid))[o]
+      if (length(g) > 1e6) break
+    }
+    if (length(bad))
+      stop(sprintf("the hazard ratio's posterior is too wide to integrate accurately with hr_prior Gamma(%g, %g) (%d treatment events); use a larger shape, such as the default 0.01", prior$shape, prior$rate, as.integer(sum(tt$r))), call. = FALSE)
+    n_grid <- length(g)
+  }
+  dens <- exp(lg - max(lg))
   w <- diff(g); cdf <- c(0, cumsum(w * (dens[-1] + dens[-n_grid]) / 2)); Z <- tail(cdf, 1)
   dens <- dens / Z; cdf <- cdf / Z
   q <- function(p) stats::approx(cdf, g, xout = p, ties = "ordered")$y
@@ -277,7 +305,8 @@ comparison_block_survival <- function(borrowing, dataset, estimand, execution = 
   cpm <- borrowing$control_prior_mixture
   if (is.null(cpm) || !length(cpm)) return(NULL)
   hs <- hist_surv(dataset); K <- hs$K
-  vague <- need_gamma_prior(estimand$control_vague_prior, "estimand.control_vague_prior")
+  # the no-borrowing end of the scale: the engine's own vague hazard prior where it has one (borrowing$vague_prior), else the plan's
+  vague <- need_gamma_prior(borrowing$vague_prior %||% estimand$control_vague_prior, "estimand.control_vague_prior")
   cc <- arm_surv(dataset$current$control)
   by_k <- split(cpm, vapply(cpm, function(k) as.integer(k$interval), integer(1)))
   if (!identical(sort(as.integer(names(by_k))), seq_len(K))) stop("control_prior_mixture needs components for every interval")
