@@ -28,7 +28,7 @@ def example_plan(dataset: dict, clinical_margin: float | None = None, a0: float 
     Survival (docs/design/SURVIVAL_ENDPOINT.md): anchors, the fixed power prior and SURV_EXNEX on the
     RMST at the default t*, Gamma(0.001, 0.001) hazard priors, the marginal log HR as a secondary quantity."""
     from .register import MethodRegister
-    pin = lambda plan: MethodRegister().pin_plan(plan, dataset["endpoint"]["type"])   # the engine and method version it runs
+    pin = lambda plan: MethodRegister().pin_plan(plan, dataset["endpoint"]["type"], dataset)   # the engine and method version it runs
     if dataset["endpoint"]["type"] == "survival":
         return pin(_example_plan_survival(dataset, a0, seed, n_draws, plan_id, request_text, include_sensitivity, status, dataset_dir))
     if dataset["endpoint"]["type"] == "continuous":

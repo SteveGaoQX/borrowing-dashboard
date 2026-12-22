@@ -39,8 +39,8 @@ print("wrote", sorted(p.name for p in out.glob("*.json")))
 # expected values (for demo 4 also with the adjusted control estimates close to the true control rate); a demo shows a
 # pattern, not how often it occurs. tests/test_demo_examples.py runs the engines and checks each point.
 #   demo 1  borrowing helps: external controls agree, the effect is real, the current control arm is small
-#   demo 2  external controls worse and no true effect: full pooling and NPP reject (false positives; NPP
-#           gives each study its own a0 and still borrows about half), robust MAP, SAM and test-then-pool do not
+#   demo 2  external controls worse and no true effect: full pooling rejects (a false positive); NPP (computed from the
+#           summaries, one a0 common to the three studies), robust MAP, SAM and test-then-pool do not
 HIST3 = [{"study_id": "H1", "n": 100}, {"study_id": "H2", "n": 80}, {"study_id": "H3", "n": 120}]
 demo1 = make_dataset("demo1_borrowing_helps", seed=3804, p_treatment=0.50, p_control=0.30, n_treatment=60, n_control=30,
                      historical=[dict(h, p=0.30) for h in HIST3],

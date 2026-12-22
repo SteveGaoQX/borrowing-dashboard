@@ -26,8 +26,6 @@ npp_survival_log_marginal <- function(a0, hs, cc, vague) {
 engine_npp_quadrature_survival <- function(dataset, params, estimand, execution, rules = list()) {
   if (!identical(params$engine %||% "quadrature", "quadrature"))
     stop("survival NPP has only the quadrature engine", call. = FALSE)
-  if (wants_log_hr(estimand, rules))
-    stop("survival NPP does not yet support log_hr; request survival and RMST quantities only", call. = FALSE)
   hs <- hist_surv(dataset)
   if (hs$H == 0) stop("NPP requires at least one historical study", call. = FALSE)
   vague <- need_gamma_prior(estimand$control_vague_prior, "estimand.control_vague_prior")
@@ -51,7 +49,15 @@ engine_npp_quadrature_survival <- function(dataset, params, estimand, execution,
   Lc <- vapply(seq_len(hs$K), function(k)
     rgamma(nd, vague$shape + a_draw * sum(hs$r[, k]) + cc$r[k],
                rate = vague$rate + a_draw * sum(hs$E[, k]) + cc$E[k]), numeric(nd))
-  out <- assemble_survival(Lc, dataset, estimand, execution, rules)
+  # log HR: the proportional-hazards working model of the closed-form engines (25_survival.R), its control prior the
+  # mixture over the a0 nodes with their posterior weights (log_hr_gamma_mixture)
+  tt <- arm_surv(dataset$current$treatment)
+  lhr <- if (wants_log_hr(estimand, rules)) function() {
+    prs <- lapply(nodes$a0, npp_survival_prior, hs = hs, vague = vague)
+    c(log_hr_gamma_mixture(lapply(prs, `[[`, "shape"), lapply(prs, `[[`, "rate"), w, cc, tt, log_hr_prior(estimand), nd),
+      list(basis = "quadrature"))
+  } else NULL
+  out <- assemble_survival(Lc, dataset, estimand, execution, rules, log_hr = lhr)
   pr <- npp_survival_prior(am, hs, vague)
   note <- "Gamma prior evaluated at posterior mean a0 for comparison only; plug-in ENE is not the ESS of the full NPP mixture"
   out$borrowing <- list(
@@ -65,7 +71,8 @@ engine_npp_quadrature_survival <- function(dataset, params, estimand, execution,
       list(weight = 1, shape = pr$shape[k], rate = pr$rate[k], interval = k, component = "npp_plug_in_a0_posterior_mean")),
     survival_ene = list(posterior = pr$shape + cc$r, reference = vague$shape + cc$r,
                         reference_label = "no borrowing Gamma posterior; NPP ENE uses plug-in a0"))
-  out$warnings <- "Survival NPP comparison ENE and prior-predictive metrics use a plug-in prior at posterior mean a0; survival/RMST estimates integrate over a0."
+  out$warnings <- paste0("Survival NPP comparison ENE and prior-predictive metrics use a plug-in prior at posterior mean a0; survival/RMST estimates integrate over a0.",
+                         if (!is.null(lhr)) " The log HR integrates over the same a0 posterior (from the current controls); the treatment arm does not inform a0." else "")
   out$engine <- engine_meta("quadrature", "borrowengines", "engine_npp_quadrature_survival")
   out
 }

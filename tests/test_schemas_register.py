@@ -84,11 +84,12 @@ def test_an_approved_plan_records_the_engine_and_the_method_version():
     plan = example_plan(ds, dataset_dir=EXAMPLES_DIR / "datasets", status="confirmed")
     by = {c["method_id"]: c for c in plan["configurations"]}
     assert all(c["method_version"] == reg.get(c["method_id"]).version for c in plan["configurations"])
-    assert by["PP_FIXED"]["params"]["engine"] == "hdbayes" and by["NPP"]["params"]["engine"] == "hdbayes"
-    assert by["NO_BORROW"]["params"]["engine"] == "hdbayes" and by["FULL_POOL"]["params"]["engine"] == "hdbayes"
+    # summary data: the calculation from the summaries is recorded (tests/test_data_route.py has the records cases)
+    assert by["PP_FIXED"]["params"]["engine"] == "analytic" and by["NPP"]["params"]["engine"] == "quadrature"
+    assert by["NO_BORROW"]["params"]["engine"] == "analytic" and by["FULL_POOL"]["params"]["engine"] == "analytic"
     assert "engine" not in by["SAM"]["params"]                                  # no engine choice: nothing added
     check_plan(plan)
-    assert reg.pin_plan(plan, "binary") == plan                                 # idempotent
+    assert reg.pin_plan(plan, "binary", ds) == plan                                 # idempotent
     named = reg.pin_configuration({**by["PP_FIXED"], "params": {"a0": 0.5, "engine": "analytic"}}, "binary")
     assert named["params"]["engine"] == "analytic"                             # a named engine is kept
     gate_plan(plan, ds, reg, dataset_dir=EXAMPLES_DIR / "datasets")             # pinned now: passes
@@ -130,8 +131,8 @@ def test_an_approved_plan_records_the_engine_and_the_method_version():
     assert npp_issue({"engine": "quadrature", "mcmc": {"chains": 2}}) == ["NPP on binary: mcmc applies only for engine hdbayes or BayesPPD or NPP"]
     assert "increase strictly" in npp_issue({"a0_grid": [0, 0.5, 0.3, 1]})[0]
     stray = copy.deepcopy(plan)
-    next(c for c in stray["configurations"] if c["method_id"] == "NPP")["params"]["grid_size"] = 401
-    with pytest.raises(ExecutionRefused, match="grid_size applies only for engine quadrature"):
+    next(c for c in stray["configurations"] if c["method_id"] == "NPP")["params"]["a0_grid"] = [0, 0.5, 1]   # summary data: quadrature
+    with pytest.raises(ExecutionRefused, match="a0_grid applies only for engine hdbayes"):
         gate_plan(stray, ds, reg, dataset_dir=EXAMPLES_DIR / "datasets")
     hd = {**pp, "params": {**pp["params"], "engine": "hdbayes"}}
     assert "runs engine hdbayes, whose model changed in PP_FIXED 3.0 on binary" in approval_issues(hd, reg, "binary")

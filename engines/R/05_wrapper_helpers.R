@@ -1,8 +1,9 @@
 # Helpers for engines that wrap a package's own model and fit it with CmdStan (psborrow2's commensurate prior is the
 # first, 19_engine_commensurate.R). Each helper is small and independent, so another wrapper can use any of them:
+#   route_engine()             the engine a method fitted to patient rows runs when none is named: the records engine
+#                              with usable participant-level records, otherwise the calculation from the summaries
 #   patient_frame()            one row per patient (outcome, treatment flag, external flag, covariates): the participant-
-#                              level records when they can be used, otherwise rows rebuilt from the summary data
-#   pseudo_patients()          n values whose mean and sd (n - 1 denominator) equal given values exactly
+#                              level records (never rows rebuilt from summaries)
 #   gcomp_draws()              per-draw control and treatment means averaged over the covariates of a population
 #   cmdstan_setup()            psborrow2 / cmdstanr / CmdStan present, the persistent compile cache, the CmdStan version
 #   cmdstan_cached()           evaluate a compile step with that cache and a lock shared by every R process
@@ -13,98 +14,105 @@
 #   cmdstan_remove_files()     delete a fit's CSV and data files once its draws have been read
 #   mcse_mean_chains()         Monte Carlo standard error of a posterior mean from chain-ordered draws
 
-# ---- patient rows -----------------------------------------------------------------------------------------------
-# n values with mean `mean` and sd `sd` exactly (sd with the n - 1 denominator, as the dataset's arm sd): evenly spaced
-# normal quantiles, centred and rescaled. A normal likelihood with a common mean and sd for the group depends on the data
-# only through n, the sum and the sum of squares, which these values reproduce, so for an outcome model without
-# covariates they stand in for the group's patients exactly.
-pseudo_patients <- function(n, mean, sd, label = "group") {
-  n <- suppressWarnings(as.numeric(n)); mean <- suppressWarnings(as.numeric(mean)); sd <- suppressWarnings(as.numeric(sd))
-  if (length(n) != 1 || !is.finite(n) || n < 2 || n != round(n))
-    stop(sprintf("%s: rebuilding patients from a mean and an sd needs n >= 2 (n = %s)", label, format(n)), call. = FALSE)
-  if (length(mean) != 1 || !is.finite(mean) || length(sd) != 1 || !is.finite(sd) || sd < 0)
-    stop(sprintf("%s: needs a finite mean and an sd >= 0", label), call. = FALSE)
-  z <- stats::qnorm(stats::ppoints(n))
-  mean + sd * (z - mean(z)) / stats::sd(z)
+# ---- which calculation runs ---------------------------------------------------------------------------------------
+# The methods fitted to patient rows (hdbayes: the power priors and their anchors; psborrow2: the commensurate prior) are
+# fitted to participant-level records only; with summary data only, or records these engines cannot use, they are
+# computed directly from the summaries. Rows are never rebuilt from summaries. Python decides this when a plan is drafted
+# (src/dynborrow/data_route.py) and names the engine in the plan; route_engine() applies the same rule for a configuration
+# that names none (tests/test_data_route.py checks that the two agree).
+ROUTE_RECORDS_ENGINE <- c(NO_BORROW = "hdbayes", FULL_POOL = "hdbayes", PP_FIXED = "hdbayes", NPP = "hdbayes",
+                          COMMENSURATE = "psborrow2", COMMENSURATE_SURV = "psborrow2")
+route_direct_engine <- function(method_id, dataset) {
+  ep <- endpoint_type(dataset)
+  if (method_id %in% c("NO_BORROW", "FULL_POOL", "PP_FIXED")) return("analytic")
+  if (identical(method_id, "NPP")) return("quadrature")
+  if (identical(method_id, "COMMENSURATE")) return(if (identical(ep, "continuous")) "quadrature" else "rstan")
+  if (identical(method_id, "COMMENSURATE_SURV")) return("rstan")
+  NULL
 }
 
+# Why the records engine cannot fit this method on this dataset (NULL: it can). The dataset's own checks (records that
+# disagree with the summaries are refused) are not repeated here. Mirrors data_route.records_reason.
+route_records_reason <- function(method_id, dataset, params = list()) {
+  pl <- dataset$participant_level
+  hist <- dataset$historical %||% list()
+  if (is.null(pl)) return("the dataset has summary data only")
+  if (is_survival(dataset)) {
+    if (identical(method_id, "NO_BORROW")) return(NULL)
+    agg <- vapply(hist, function(h) !identical(h$format, "participant_level"), logical(1))
+    if (any(agg)) {
+      ids <- vapply(hist[agg], function(h) as.character(h$study_id), character(1))
+      return(sprintf("external stud%s %s %s interval summaries only", if (length(ids) == 1) "y" else "ies",
+                     paste(ids, collapse = ", "), if (length(ids) == 1) "has" else "have"))
+    }
+    return(NULL)
+  }
+  if (method_id %in% c("PP_FIXED", "NPP") && length(hist) > 1 && is.null(pl$columns$study)) {
+    a0 <- unlist(params$a0)
+    if (identical(method_id, "NPP") || length(unique(a0)) > 1)
+      return(sprintf("the records have no study column, so their %d historical studies cannot each get their own discount", length(hist)))
+  }
+  NULL
+}
+
+route_engine <- function(method_id, dataset, params = list()) {
+  if (is.null(route_records_reason(method_id, dataset, params))) ROUTE_RECORDS_ENGINE[[method_id]]
+  else route_direct_engine(method_id, dataset) %||% ROUTE_RECORDS_ENGINE[[method_id]]
+}
+
+# The result's record of the calculation: "records" when the engine was fitted to the participant-level records,
+# "summary" when it was computed from the summaries; `why` when records exist but could not be used.
+route_calculation <- function(method_id, dataset, params, engine_name) {
+  rec <- identical(engine_name, ROUTE_RECORDS_ENGINE[[method_id]])
+  why <- if (!rec && !is.null(dataset$participant_level)) route_records_reason(method_id, dataset, params)
+  # usable records, yet the calculation from the summaries ran: COMMENSURATE's tau_fixed / drop_external send the run
+  # there, otherwise the configuration named that engine
+  if (!rec && is.null(why) && !is.null(dataset$participant_level))
+    why <- if (identical(method_id, "COMMENSURATE") && (!is.null(params$tau_fixed) || isTRUE(params$drop_external)))
+      "the settings given (tau_fixed, drop_external) are read only by the calculation from the summaries"
+    else sprintf("the configuration names engine %s", engine_name)
+  c(list(route = if (rec) "records" else "summary", engine = engine_name, endpoint = dataset$endpoint$type),
+    if (!is.null(why)) list(records_not_used = why))
+}
+
+# ---- patient rows -----------------------------------------------------------------------------------------------
 # The patients a wrapped model is fitted to, as one data frame `data` with columns y, trt (1 = treatment arm), ext
-# (1 = external control) and the covariates cov_1..cov_k (`labels` maps them to the dataset's column names).
-# Participant-level records are used when the dataset has them, `adjust` is TRUE, they list at least one covariate and
-# pl_issues() accepts them (so they agree with the summary data and hold the external controls of every historical
-# study). Otherwise the rows are rebuilt from the summary data, without covariates: binary, one row per patient from the
-# counts; continuous, pseudo_patients() per arm and per historical study. Historical studies become one external group
-# (ext = 1). When records were there and covariates were wanted but cannot be used, `warnings` says why.
+# (1 = external control) and the covariates cov_1..cov_k (`labels` maps them to the dataset's column names): the
+# participant-level records, which pl_issues() must accept (so they agree with the summary data and hold the external
+# controls of every historical study). Covariates are fitted when `adjust` is TRUE and the records list some. Without
+# usable records this stops: such data are computed from the summaries by another engine (route_engine()), never fitted
+# to rows rebuilt from them. `who` names the method in that message.
 # by_study = TRUE (models that give each historical study its own discount, e.g. the hdbayes power priors) adds a column
-# study: 0 for the current trial, h for the h-th entry of dataset$historical; binary summary rows are then built study by
-# study, and records are used only if they say which study each external control comes from (a study column, or a single
-# historical study). by_study = FALSE (the default, commensurate) returns exactly the frame it always did.
-patient_frame <- function(dataset, adjust = TRUE, by_study = FALSE) {
+# study: 0 for the current trial, h for the h-th entry of dataset$historical; the records must then say which study each
+# external control comes from (a study column, or a single historical study).
+patient_frame <- function(dataset, adjust = TRUE, by_study = FALSE, who = "this engine") {
   if (!is.logical(adjust) || length(adjust) != 1 || is.na(adjust)) stop("adjust must be true or false", call. = FALSE)
   pl <- dataset$participant_level
-  covs <- unlist(pl$columns$covariates)
   hist_ids <- vapply(dataset$historical %||% list(), function(h) as.character(h$study_id), character(1))
-  why <- NULL
-  if (!is.null(pl) && adjust && length(covs)) {
-    df <- tryCatch(read_participant_level(dataset), error = function(e) e)
-    iss <- if (inherits(df, "error")) conditionMessage(df) else pl_issues(dataset, df)
-    if (!length(iss) && by_study && length(hist_ids) > 1 && is.null(pl$columns$study))
-      iss <- sprintf("the records have no study column, so their %d historical studies cannot each get their own discount", length(hist_ids))
-    if (!length(iss)) {
-      af <- pl_analysis_frame(dataset, df)
-      fr <- af$frame
-      data <- data.frame(y = fr$y, trt = as.integer(fr$arm == "treatment"), ext = as.integer(fr$grp == 0L))
-      if (by_study) {
-        st <- if (length(hist_ids) > 1) match(as.character(df[[pl$columns$study]]), hist_ids) else rep(1L, nrow(df))
-        data$study <- ifelse(data$ext == 1L, st, 0L)
-      }
-      for (k in af$covariates) data[[k]] <- fr[[k]]
-      return(list(data = data, covariates = af$covariates, labels = af$labels, source = "participant_level",
-                  n_current = sum(data$ext == 0L), n_external = sum(data$ext == 1L), warnings = character(),
-                  note = sprintf("participant-level records: %d current-trial patients and %d external controls; covariates %s",
-                                 sum(data$ext == 0L), sum(data$ext == 1L), paste(af$labels, collapse = ", "))))
-    }
-    why <- paste(iss, collapse = "; ")
+  refuse <- function(why) stop(sprintf("%s is fitted to participant-level records, and %s; on these data the method is computed directly from the summaries: draft the configuration again (it then names that calculation)",
+                                       who, why), call. = FALSE)
+  if (is.null(pl)) refuse("the dataset has summary data only")
+  df <- tryCatch(read_participant_level(dataset), error = function(e) e)
+  iss <- if (inherits(df, "error")) conditionMessage(df) else pl_issues(dataset, df)
+  if (!length(iss) && by_study && length(hist_ids) > 1 && is.null(pl$columns$study))
+    iss <- sprintf("the records have no study column, so their %d historical studies cannot each get their own discount", length(hist_ids))
+  if (length(iss)) refuse(paste(iss, collapse = "; "))
+  af <- pl_analysis_frame(dataset, df)
+  fr <- af$frame
+  data <- data.frame(y = fr$y, trt = as.integer(fr$arm == "treatment"), ext = as.integer(fr$grp == 0L))
+  if (by_study) {
+    st <- if (length(hist_ids) > 1) match(as.character(df[[pl$columns$study]]), hist_ids) else rep(1L, nrow(df))
+    data$study <- ifelse(data$ext == 1L, st, 0L)
   }
-  cur <- dataset$current; hist <- dataset$historical %||% list()
-  if (is_continuous(dataset)) {
-    groups <- c(list(list(arm = cur$control, trt = 0L, ext = 0L, study = 0L, label = "current control"),
-                     list(arm = cur$treatment, trt = 1L, ext = 0L, study = 0L, label = "current treatment")),
-                lapply(seq_along(hist), function(h) list(arm = hist[[h]], trt = 0L, ext = 1L, study = h,
-                                                         label = sprintf("historical study %s", hist[[h]]$study_id))))
-    data <- do.call(rbind, lapply(groups, function(g) {
-      r <- data.frame(y = pseudo_patients(g$arm$n, g$arm$mean, g$arm$sd, g$label), trt = g$trt, ext = g$ext)
-      if (by_study) r$study <- g$study
-      r
-    }))
-    how <- "pseudo-patients with each arm's and each historical study's exact mean and sd"
-  } else {
-    rows <- function(n, x, trt, ext, label, study = NULL) {
-      n <- as.numeric(n); x <- as.numeric(x)
-      if (!is.finite(n) || !is.finite(x) || n < 0 || x < 0 || x > n || n != round(n) || x != round(x))
-        stop(sprintf("%s: counts must be whole numbers with 0 <= x <= n", label), call. = FALSE)
-      r <- data.frame(y = c(rep(1L, x), rep(0L, n - x)), trt = rep(trt, n), ext = rep(ext, n))
-      if (!is.null(study)) r$study <- rep(as.integer(study), n)
-      r
-    }
-    hc <- hist_counts(dataset)
-    ext_rows <- if (by_study) do.call(rbind, c(list(rows(0, 0, 0L, 1L, "historical studies", 1L)),
-                                               lapply(seq_len(hc$H), function(h) rows(hc$n[h], hc$x[h], 0L, 1L, sprintf("historical study %s", hc$id[h]), h))))
-                else rows(sum(hc$n), sum(hc$x), 0L, 1L, "historical studies")
-    data <- rbind(rows(cur$control$n, cur$control$x, 0L, 0L, "current control", if (by_study) 0L),
-                  rows(cur$treatment$n, cur$treatment$x, 1L, 0L, "current treatment", if (by_study) 0L),
-                  ext_rows)
-    how <- "one row per patient from the counts"
-  }
-  warns <- if (is.null(why)) character() else
-    sprintf("covariates not used: the participant-level records cannot be used (%s); fitted to the summary data without covariates", why)
-  note <- sprintf("summary data (%s): %d current-trial patients and %d external controls, no covariates%s", how,
-                  sum(data$ext == 0L), sum(data$ext == 1L),
-                  if (!is.null(why)) " (the records could not be used)"
-                  else if (!is.null(pl) && !adjust) " (adjust = false)"
-                  else if (!is.null(pl)) " (the records list no covariates)" else "")
-  list(data = data, covariates = character(), labels = setNames(character(), character()), source = "summary",
-       n_current = sum(data$ext == 0L), n_external = sum(data$ext == 1L), warnings = warns, note = note)
+  covs <- if (adjust) af$covariates else character()
+  for (k in covs) data[[k]] <- fr[[k]]
+  labels <- if (length(covs)) af$labels[covs] else setNames(character(), character())
+  list(data = data, covariates = covs, labels = labels, source = "participant_level",
+       n_current = sum(data$ext == 0L), n_external = sum(data$ext == 1L), warnings = character(),
+       note = sprintf("participant-level records: %d current-trial patients and %d external controls; %s",
+                      sum(data$ext == 0L), sum(data$ext == 1L),
+                      if (length(covs)) paste("covariates", paste(labels, collapse = ", "))
+                      else if (length(af$covariates)) "covariates not fitted (adjust = false)" else "no covariates in the records"))
 }
 
 # ---- g-computation over posterior draws ----------------------------------------------------------------------------

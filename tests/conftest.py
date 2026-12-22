@@ -34,7 +34,7 @@ def base_plan(ds: dict, configurations: list[dict], status: str = "confirmed", *
     }
     plan.update(extra)
     # as a drafted plan: each configuration records its method version and engine (register.pin_configuration)
-    return MethodRegister().pin_plan(plan, ds["endpoint"]["type"])
+    return MethodRegister().pin_plan(plan, ds["endpoint"]["type"], ds)
 
 
 @pytest.fixture

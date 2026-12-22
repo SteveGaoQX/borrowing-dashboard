@@ -224,21 +224,8 @@ def estimand_endpoint_issues(plan: dict, endpoint: str, dataset: dict | None = N
     with the dataset given, t_star must lie within the last time break."""
     allowed = ENDPOINT_QUANTITIES.get(endpoint, ())
     est = plan.get("estimand", {})
-    npp_log_hr_error = []
-    # NPP 2.0's survival engine (hdbayes, the default) gives the log HR; its previous engine (quadrature, kept as a
-    # reference) does not: in a configuration, or as a value of a sensitivity grid on `engine` of an NPP configuration
-    npp_ids = {c.get("config_id") for c in plan.get("configurations", []) if c.get("method_id") == "NPP"}
-    quad = any(c.get("method_id") == "NPP" and (c.get("params") or {}).get("engine") == "quadrature" for c in plan.get("configurations", []))
-    quad = quad or any(sv.get("base_config_id") in npp_ids and sv.get("param") == "engine" and "quadrature" in (sv.get("values") or [])
-                       for sv in plan.get("sensitivity", []))
-    if endpoint == "survival" and quad:
-        requested = set(est.get("quantities", [])) | {r.get("quantity") for r in plan.get("decision_rules", [])}
-        if "log_hr" in requested:
-            npp_log_hr_error.append("survival NPP with engine quadrature (the previous engine) does not support log_hr; "
-                                    "use the default engine hdbayes, or request survival and RMST quantities only")
     errors = [f"estimand quantity {q!r} does not belong to a {endpoint} endpoint (use {', '.join(allowed)})"
               for q in est.get("quantities", []) if q not in allowed]
-    errors += npp_log_hr_error
     errors += [f"decision rule {r.get('name')!r} uses {r['quantity']!r}, not a {endpoint} quantity"
                for r in plan.get("decision_rules", []) if r.get("quantity") not in allowed]
     for key in ("treatment_prior", "control_vague_prior"):

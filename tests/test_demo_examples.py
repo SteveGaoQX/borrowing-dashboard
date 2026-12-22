@@ -129,11 +129,10 @@ def test_demo1_borrowing_helps(runs):
 
 def test_demo2_external_controls_worse_pooling_gives_a_false_positive(runs):
     r = runs["demo2_external_worse"]
-    for cid in ("full_pool", "npp"):
-        assert _rejects(r[cid]), cid                                  # no true effect: these rejections are false
-    # NPP gives each of the three external studies its own a0 (hdbayes glm.npp) and still borrows about half
-    assert r["npp"]["borrowing"]["weight"]["value"] > 0.3
-    for cid in ("no_borrow", "rmap", "sam", "test_then_pool"):
+    assert _rejects(r["full_pool"])                                   # no true effect: this rejection is false
+    # summary data only: NPP is computed directly with one a0 common to the three external studies (about 0.30)
+    assert r["npp"]["engine"]["name"] == "quadrature" and abs(r["npp"]["borrowing"]["weight"]["value"] - 0.30) < 0.02
+    for cid in ("no_borrow", "npp", "rmap", "sam", "test_then_pool"):
         assert not _rejects(r[cid]), cid                              # the methods that see the conflict do not reject
     assert r["test_then_pool"]["borrowing"]["weight"]["value"] == 0 and r["sam"]["borrowing"]["weight"]["value"] < 0.1
 

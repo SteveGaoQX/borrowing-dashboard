@@ -180,6 +180,11 @@ POWER_PRIOR_SURVIVAL_SECONDS = {"PP_FIXED": 6, "NPP": 30}
 # log C(a0) per study (two studies about 40 s, three about 50 s, eight about 275 s), later fits reuse it (about 2 s).
 POWER_PRIOR_BINARY_SECONDS = {"NPP": 40}
 COMMENSURATE_FIRST_COMPILE = 3
+# The calculation from the summaries (data_route.py: a dataset without usable participant-level records), Mac mini
+# 2026-12-21, rbest_as_placebo and rbest_crohn, 8,000 draws: analytic and quadrature about 1.3 s; COMMENSURATE binary
+# rstan (our Stan program on the counts, compiled program cached) about 2 s, continuous quadrature about 1 s;
+# COMMENSURATE_SURV rstan on synthetic_survival_v1 about 2 s.
+SUMMARY_SECONDS = {"COMMENSURATE": 3, "COMMENSURATE_SURV": 3}
 
 
 def _default_engine(method_id: str, register: MethodRegister, endpoint: str | None) -> str | None:
@@ -193,15 +198,32 @@ def _default_engine(method_id: str, register: MethodRegister, endpoint: str | No
     return ((schema.get("properties") or {}).get("engine") or {}).get("default")
 
 
-def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | None = None) -> dict[str, Any]:
+def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | None = None,
+                    dataset: dict | None = None) -> dict[str, Any]:
     """{'seconds', 'label', 'remote'}: how long one fit usually takes and whether it runs on the cluster (COMMENSURATE:
-    with its compiled program cached; the label adds the first compile)."""
+    with its compiled program cached; the label adds the first compile). With the dataset, a method whose engine
+    follows the data (data_route.py) is timed with the engine the plan would pin."""
     engine = _default_engine(method_id, register, endpoint)
+    summary = False
+    if dataset is not None:
+        from ..data_route import RECORDS_ENGINE, routed_engine
+        routed = routed_engine(method_id, dataset, {})
+        if routed:
+            engine, summary = routed, routed != RECORDS_ENGINE[method_id]
     try:
         site = register.get(method_id).site_for(engine)
     except Exception:
         site = "local"
     seconds = TYPICAL_SECONDS.get(method_id, 2)
+    if summary:
+        seconds = SUMMARY_SECONDS.get(method_id, 2)
+        label = f"≈{seconds} s"
+        if method_id in ("COMMENSURATE", "COMMENSURATE_SURV") and engine == "rstan":
+            label += f" (+{COMMENSURATE_FIRST_COMPILE} s first run)"
+        remote = site == "rockfish"
+        if remote:
+            label += " · cluster"
+        return {"seconds": seconds, "label": label, "remote": remote}
     if method_id == "COMMENSURATE":
         seconds = COMMENSURATE_SECONDS.get(endpoint or "binary", TYPICAL_SECONDS["COMMENSURATE"])
     if method_id == "SREC":
@@ -224,9 +246,25 @@ def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | No
     return {"seconds": seconds, "label": label, "remote": remote}
 
 
-def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int = 4, endpoint: str | None = None) -> int:
+def calculation_words(result: dict | None) -> str | None:
+    """The results page's one sentence on what a routed method was fitted to (result.calculation, data_route.py): the
+    participant-level records, or the summaries and what that calculation does differently; plus why records in the
+    dataset were not used. None for other methods and for results from before the calculation was recorded."""
+    calc = (result or {}).get("calculation")
+    if not isinstance(calc, dict) or calc.get("route") not in ("records", "summary"):
+        return None
+    from ..data_route import calculation_text
+    endpoint = (result or {}).get("endpoint") or calc.get("endpoint")
+    text = calculation_text(calc["route"], result.get("method_id"), endpoint, calc.get("engine"))
+    if calc.get("records_not_used"):
+        text += f" The participant-level records were not used: {calc['records_not_used']}."
+    return text
+
+
+def batch_seconds(method_ids: list[str], register: MethodRegister, workers: int = 4, endpoint: str | None = None,
+                  dataset: dict | None = None) -> int:
     """Rough time of one run of these methods (local fits in parallel batches, cluster fits in parallel with them)."""
-    rts = [typical_runtime(m, register, endpoint) for m in method_ids]
+    rts = [typical_runtime(m, register, endpoint, dataset) for m in method_ids]
     local = [r["seconds"] for r in rts if not r["remote"]]
     remote = [r["seconds"] for r in rts if r["remote"]]
     t_local = sum(sorted(local, reverse=True)[i] for i in range(0, len(local), max(workers, 1))) if local else 0
@@ -462,7 +500,7 @@ def _count_range(lo: float, hi: float, n: int, tie: float = 1e-9) -> tuple[int, 
 def npp_share_when_rates_match(dataset: dict, shift: float = 0.0) -> tuple[int, int] | None:
     """Binary endpoint, NPP's quadrature reference (one common a0, no covariates): (posterior mean of a0 times the number
     of external controls, rounded; that number) when the current control rate equals the pooled external rate plus
-    `shift`; uniform prior on a0 (the plans' default). Not shown in the plan card, whose default engine is hdbayes.
+    `shift`; uniform prior on a0 (the plans' default). Not shown in the plan card (plan_guide).
     The first number is the posterior-mean discounted amount of external information, not an exact effective
     sample size."""
     if dataset["endpoint"]["type"] != "binary":
@@ -632,12 +670,15 @@ def plan_guide(method_id: str, dataset: dict, value: Any = None, params: dict | 
     shown = _fmt(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
     s = note = None
     if method_id == "NPP":
-        # no number: the default engine (hdbayes, one a0 per study, covariates) is not the common-a0 quadrature that
-        # npp_share_when_rates_match computes
+        # no number: on patient records the engine (hdbayes, one a0 per study, covariates) is not the common-a0 quadrature
+        # that npp_share_when_rates_match computes; from summaries (data_route.py) one a0 is common to all studies
+        from ..data_route import RECORDS_ENGINE, routed_engine
+        records = routed_engine("NPP", dataset, params) == RECORDS_ENGINE["NPP"]
+        shared = "; one discount covers all external studies." if len(dataset.get("historical") or []) > 1 else "."
         if ep == "binary":
-            note = "Never borrows all, even when the rates match; each external study gets its own discount."
+            note = "Never borrows all, even when the rates match" + ("; each external study gets its own discount." if records else shared)
         elif ep == "continuous":
-            note = "Never borrows all, even when the means match; borrows less when the SDs differ too."
+            note = "Never borrows all, even when the means match" + ("; borrows less when the SDs differ too." if records else shared)
     elif method_id in ("SAM", "PS_SAM"):
         s = f"δ = {shown}" if shown else ("δ to set" if (method_id, ep) in REQUIRED_VALUES else "δ: method default")
         trim = params.get("trim") if isinstance(params.get("trim"), list) and len(params["trim"]) == 2 else [0.1, 0.9]

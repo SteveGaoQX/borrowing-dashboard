@@ -421,6 +421,11 @@ def test_plan_guide_numbers_and_words():
         "does": "All or nothing: pools all external controls unless a test finds a difference.", "set": "test at 5%",
         "note": "Pools all of them if 15–29 of the 50 concurrent controls have the outcome."}
     assert S.plan_guide("NPP", ds)["note"] == "Never borrows all, even when the rates match; each external study gets its own discount."
+    # summary data only: NPP is computed directly with one a0 common to all external studies
+    three, _ = _ds("demo2_external_worse")
+    assert S.plan_guide("NPP", three)["note"] == "Never borrows all, even when the rates match; one discount covers all external studies."
+    one = dict(three, historical=three["historical"][:1])
+    assert S.plan_guide("NPP", one)["note"] == "Never borrows all, even when the rates match."
     assert S.plan_guide("PSCL", ds, 40)["set"] == "up to 40 patients"
     assert S.plan_guide("SAM", ds, 0.15)["set"] == "δ = 0.15" and S.plan_guide("PS_SAM", ds, None)["set"] == "δ: method default"
     for mid in ("NPP", "SAM", "PS_SAM", "TEST_THEN_POOL", "PSCL", "RMAP", "SURV_EXNEX", "PP_FIXED", "COMMENSURATE",
@@ -1734,7 +1739,8 @@ def test_power_priors_take_the_covariate_answer_where_they_can_fit_covariates():
         assert not covariates_possible(mid, mixed) and not uses_covariates(R, mid, None, mixed)
         assert not S.keep_for_mode(mid, "adjust", R, mixed) and S.keep_for_mode(mid, "ignore", R, mixed)
         assert S.adjustment_label(mid, mode="adjust", dataset=mixed) == "unadjusted"
-    assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=mixed)["overrides"] == {}
+    # NO_BORROW fits the current trial's records, so it still takes the answer
+    assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=mixed)["overrides"] == {"NO_BORROW": {"adjust": False}}
     # binary / continuous with two historical studies and records without a study column: one common a0 still fits the
     # covariates; per-study discounts (NPP, PP_FIXED with different a0 values) cannot, so the engine uses the summary data
     for ds in (binary, cont):
@@ -1763,7 +1769,7 @@ def test_one_study_eb_rmap_is_not_read_as_mcmc(tmp_path):
         plan = example_plan(d, status="confirmed", include_sensitivity=False)
         base = next(c for c in plan["configurations"] if c["method_id"] == "NO_BORROW")
         plan["configurations"] = [dict(base, config_id="eb", method_id="EB_RMAP", params={}, role="primary")]
-        plan = reg.pin_plan(plan, "binary")
+        plan = reg.pin_plan(plan, "binary", d)
         rec = run_plan(plan, d, reg, out_root=tmp_path / name)
         r = rec.results[0]
         assert r["status"] == "ok", r.get("error")

@@ -108,7 +108,7 @@ def test_guide_of_a_gridded_compare_all_plan():
     odds = r[("SAM", "prior_odds")]                                   # optional, no register default: the engine's rule applies
     assert (odds["value"], odds["source"], odds["default"]) == ("not set", "engine default", "engine default")
     by_method = {e["method_id"]: e for e in guide}
-    assert by_method["NPP"]["technical"] == ["grid_size", "mcmc"] and by_method["TEST_THEN_POOL"]["technical"] == []
+    assert by_method["NPP"]["technical"] == ["mcmc"] and by_method["TEST_THEN_POOL"]["technical"] == []
     assert r[("PP_FIXED", "engine")]["value"] == "hdbayes" and r[("PP_FIXED", "engine")]["allowed"] == "one of: hdbayes, analytic, BayesPPD"
     assert by_method["PP_FIXED"]["config_id"] == "pp_fixed"
     # the parameters this plan touches come first

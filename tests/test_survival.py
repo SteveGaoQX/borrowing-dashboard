@@ -142,7 +142,7 @@ def test_register_on_a_survival_dataset():
     assert reg.validate_params("PP_FIXED", {"a0": 0.3}, "survival") == {"a0": 0.3, "engine": "hdbayes", "adjust": True}
     assert reg.validate_params("PP_FIXED", {"a0": 0.3, "engine": "analytic"}, "survival")["engine"] == "analytic"
     assert reg.validate_params("PP_FIXED", {"a0": 0.3}, "binary") == {"a0": 0.3, "adjust": True, "engine": "hdbayes"}
-    assert reg.get("PP_FIXED").version == "3.0"
+    assert reg.get("PP_FIXED").version == "3.1"
     for bad in ({"engine": "BayesPPD"}, {"baseline_prior": {"dist": "gamma", "sd": 1}}, {"baseline_prior": {"dist": "half_normal", "sd": 0}},
                 {"mcmc": {"chains": 1}}, {"adjust": "yes"}):
         with pytest.raises(ParamError):
@@ -468,12 +468,12 @@ def test_hdbayes_engine_site_follows_local_stan(monkeypatch, local_stan):
 
 @pytest.mark.skipif(not _has_hdbayes(), reason="hdbayes, cmdstanr or CmdStan not available (or DYNBORROW_LOCAL_STAN != 1)")
 def test_default_power_prior_engines_run_end_to_end(tmp_path):
-    """PP_FIXED, NPP and NO_BORROW with their default survival engine (hdbayes): the plan as drafted, no engine given."""
-    ds = _load()
+    """PP_FIXED, NPP and NO_BORROW on records (every study participant-level): hdbayes, the plan as drafted, no engine given."""
+    ds = json.loads((DATASETS / "synthetic_pskm_v1.json").read_text())
     plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
     plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] in ("NO_BORROW", "PP_FIXED")]
     plan["configurations"].append({"config_id": "npp", "method_id": "NPP", "role": "comparator", "params": {}, "label": "NPP", "rationale": "default engine"})
-    plan = MethodRegister().pin_plan(plan, "survival")        # as drafted: the default engine and the method version recorded
+    plan = MethodRegister().pin_plan(plan, "survival", ds)        # as drafted: the default engine and the method version recorded
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path / "runs", dataset_dir=DATASETS)
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
     by = {r["method_id"]: r for r in rec.results}

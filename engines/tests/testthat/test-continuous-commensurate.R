@@ -107,17 +107,20 @@ test_that("dispatcher, decision rules and guards", {
   expect_equal(r$status, "ok"); expect_equal(r$decision_probabilities[[1]]$name, "sup")
   expect_true(is.finite(r$provenance$mc_se_mean_difference))
   expect_equal(r$engine$name, "quadrature")
-  # (an explicit engine = "psborrow2" is refused by engines/R/90_run.R, whose CONTINUOUS_ENGINES lists only the
-  # reference engines; a configuration without an engine runs psborrow2)
+  # a configuration without an engine runs the one the data allow (summary data: quadrature)
   bad <- run_configuration(cont_env("COMMENSURATE", list(engine = "nonsense")), com_ds())
   expect_equal(bad$status, "failed"); expect_match(bad$error, "COMMENSURATE engine 'nonsense' has no continuous-endpoint path", fixed = TRUE)
   expect_error(commensurate_params_normal(list(engine = "nonsense"), com_ds(), cont_estimand()), "no continuous-endpoint path")
-  # reference settings without an engine run the quadrature reference, with a note
+  # summary data without an engine: quadrature, the same numbers as named
   fx <- run_configuration(cont_env("COMMENSURATE", list(tau_fixed = 1)), com_ds())
   expect_equal(fx$status, "ok"); expect_equal(fx$engine$name, "quadrature")
   expect_equal(fx$estimates, run_configuration(cont_env("COMMENSURATE", c(qd, list(tau_fixed = 1))), com_ds())$estimates)
-  expect_match(fx$warnings[[1]], "^tau_fixed given: ran the reference engine 'quadrature'")
-  expect_match(fx$borrowing$conflict_diagnostics$engine_note, "no fixed tau")
+  expect_equal(fx$calculation, list(route = "summary", engine = "quadrature", endpoint = "continuous"))
+  # psborrow2 named with tau_fixed: the quadrature reference runs, with a note
+  fp <- run_configuration(cont_env("COMMENSURATE", list(tau_fixed = 1, engine = "psborrow2")), com_ds())
+  expect_equal(fp$status, "ok"); expect_equal(fp$engine$name, "quadrature")
+  expect_match(fp$warnings[[1]], "^tau_fixed given: ran the reference engine 'quadrature'")
+  expect_match(fp$borrowing$conflict_diagnostics$engine_note, "no fixed tau")
   # drop_external exists only for the binary reference: refused on the continuous endpoint, whatever the engine
   for (eng in list(NULL, "psborrow2", "quadrature", "rstan")) {
     dx <- run_configuration(cont_env("COMMENSURATE", list(tau_fixed = 1, drop_external = TRUE, engine = eng)), com_ds())
@@ -136,8 +139,8 @@ test_that("dispatcher, decision rules and guards", {
   expect_error(engine_commensurate_normal(cont_dataset(hist = list()), list(), cont_estimand(), com_ex()), "requires at least one")
   expect_error(engine_commensurate_normal(com_ds(), list(tau_prior = list(dist = "gamma", shape = 0, rate = 1)), cont_estimand(), com_ex()), "tau_prior")
   expect_error(engine_commensurate_normal(com_ds(), list(sd_prior = list(dist = "HalfCauchy", location = 1, scale = 0)), cont_estimand(), com_ex()), "sd_prior")
-  # pseudo-patients need two patients per group (an sd); checked before anything is compiled
-  expect_error(engine_commensurate_normal(com_ds(n_h = 1), list(), cont_estimand(), com_ex()), "historical study H1: rebuilding patients from a mean and an sd needs n >= 2")
+  # psborrow2 is fitted to records only; summary data are refused before anything is compiled
+  expect_error(engine_commensurate_normal(com_ds(), list(engine = "psborrow2"), cont_estimand(), com_ex()), "summary data only")
   # the default settings of the psborrow2 engine, from the current-control sd (4.2)
   pr <- com_pr(com_ds())
   expect_equal(pr$engine, "psborrow2")
@@ -177,8 +180,8 @@ test_that("psborrow2 normal outcome (CmdStan, outcome sd pinned) agrees with the
     ds <- com_ds(mean_h = mean_h, sd = 10, n_h = 150, n_c = 40, n_t = 60)
     pr <- com_pr(ds)
     q <- run_configuration(cont_env("COMMENSURATE", qd), ds)
-    df <- rbind(data.frame(y = pseudo_patients(40, 10.4, 10), trt = 0L, ext = 0L), data.frame(y = pseudo_patients(60, 12.5, 10), trt = 1L, ext = 0L),
-                data.frame(y = pseudo_patients(150, mean_h, 10), trt = 0L, ext = 1L))
+    df <- rbind(data.frame(y = fixture_values(40, 10.4, 10), trt = 0L, ext = 0L), data.frame(y = fixture_values(60, 12.5, 10), trt = 1L, ext = 0L),
+                data.frame(y = fixture_values(150, mean_h, 10), trt = 0L, ext = 1L))
     an <- psborrow2::create_analysis_obj(
       data_matrix = psborrow2::create_data_matrix(df, outcome = "y", trt_flag_col = "trt", ext_flag_col = "ext"),
       outcome = psborrow2::outcome_cont_normal("y", baseline_prior = psborrow2::prior_normal(pr$baseline_prior$mean, pr$baseline_prior$sd),
@@ -199,7 +202,7 @@ test_that("psborrow2 normal outcome (CmdStan, outcome sd pinned) agrees with the
   }
 })
 
-test_that("default engine psborrow2 (outcome sd estimated) agrees with the quadrature reference (arm sds known) for equal arm sds and large n", {
+test_that("psborrow2 on records (outcome sd estimated) agrees with quadrature on their summaries (arm sds known) for equal arm sds and large n", {
   skip_if_not(com_cmdstan_ok(), no_cmdstan)
   # With every arm's sd equal to s the pseudo-patients' residual sd is s, and with N = 800 patients the posterior of the
   # common sd is concentrated there (relative sd about 1 / sqrt(2 N) = 2.5%). Given the sd, the means' posterior is the
@@ -210,10 +213,10 @@ test_that("default engine psborrow2 (outcome sd estimated) agrees with the quadr
   for (mean_h in c(10, 11.5)) {
     ds <- com_ds(mean_h = mean_h, sd = 4.2, n_h = 400, n_c = 200, n_t = 200)
     q <- run_configuration(cont_env("COMMENSURATE", qd), ds)
-    p <- run_configuration(cont_env("COMMENSURATE", list(mcmc = mc)), ds)
+    p <- run_configuration(cont_env("COMMENSURATE", list(mcmc = mc)), as_records(ds))   # psborrow2 on records with these summaries
     expect_equal(p$status, "ok"); expect_equal(p$engine$name, "psborrow2")
     cd <- p$borrowing$conflict_diagnostics
-    expect_equal(cd$patient_data, "summary"); expect_lte(cd$max_rhat, 1.01)
+    expect_equal(cd$patient_data, "participant_level"); expect_lte(cd$max_rhat, 1.01)
     expect_lt(abs(cd$outcome_sd_posterior_median / 4.2 - 1), 0.03)
     expect_true(cd$sd_prior$default_from_sigma_ref); expect_equal(c(cd$sd_prior$location, cd$sd_prior$scale), c(4.2, 21))
     for (k in c("mean_control", "mean_treatment", "mean_difference")) {
@@ -248,10 +251,10 @@ test_that("psborrow2 with participant-level covariates: the mean difference is t
   expect_equal(r$status, "ok"); expect_equal(r$engine$name, "psborrow2")
   expect_equal(r$borrowing$conflict_diagnostics$patient_data, "participant_level")
   expect_match(r$borrowing$prior_description, "covariates x1, x2, x3, x4")
-  # adjust = false: the summary data (pseudo-patients), no covariates
+  # adjust = false: the same records, no covariates
   r0 <- run_configuration(cont_env("COMMENSURATE", list(adjust = FALSE, mcmc = list(chains = 2, iter = 2000, warmup = 1000)), estimand = est), ds)
   expect_equal(r0$status, "ok"); expect_equal(r0$engine$name, "psborrow2")
-  expect_equal(r0$borrowing$conflict_diagnostics$patient_data, "summary"); expect_null(r0$borrowing$conflict_diagnostics$covariates)
+  expect_equal(r0$borrowing$conflict_diagnostics$patient_data, "participant_level"); expect_null(r0$borrowing$conflict_diagnostics$covariates)
   expect_match(r0$borrowing$prior_description, "no covariates")
   expect_equal(r0$borrowing$conflict_diagnostics$draws_retained, 2000L)
 })
@@ -263,8 +266,9 @@ test_that("psborrow2 continuous is fitted to y / sigma_ref: the posterior of the
   ds <- com_ds(mean_h = 11.5, sd = 4.2, n_h = 400, n_c = 200, n_t = 200)
   est <- cont_estimand(c_sd = signif(100 * 4.2, 6))
   pr <- com_pr(ds, list(mcmc = mc), est)
-  a <- commensurate_psborrow2_fit(ds, pr, com_ex(5))                          # y / sigma_ref (the default)
-  b <- commensurate_psborrow2_fit(ds, pr, com_ex(6), standardize = FALSE)     # outcome units
+  rd <- as_records(ds)                                                         # psborrow2 is fitted to records
+  a <- commensurate_psborrow2_fit(rd, pr, com_ex(5))                          # y / sigma_ref (the default)
+  b <- commensurate_psborrow2_fit(rd, pr, com_ex(6), standardize = FALSE)     # outcome units
   expect_match(a$diag$fitted_outcome_unit, "^y / sigma_ref"); expect_equal(b$diag$fitted_outcome_unit, "outcome units")
   sa <- commensurate_psborrow2_summary(a, ds, pr, com_ex()); sb <- commensurate_psborrow2_summary(b, ds, pr, com_ex())
   for (k in c("mean_control", "mean_treatment", "mean_difference")) {
@@ -279,12 +283,12 @@ test_that("psborrow2 continuous is fitted to y / sigma_ref: the posterior of the
   files <- function(code) { f <- list.files(cmdstan_setup()$cache_dir, pattern = "^model_"); if (code) grep("\\.stan$", f, value = TRUE) else f[!grepl("\\.[A-Za-z]+$", f)] }
   quick <- list(mcmc = list(chains = 2, iter = 600, warmup = 300))
   for (sr in c(1.234564, 7.654321)) {
-    d <- com_ds(sd = sr)
+    d <- as_records(com_ds(sd = sr))
     r <- commensurate_psborrow2_fit(d, com_pr(d, quick, cont_estimand(c_sd = signif(100 * sr, 6))), com_ex(5))
     expect_equal(c(length(files(TRUE)), length(files(FALSE))), c(1L, 1L), label = sprintf("Stan files and programs after sd %g", sr))
   }
   # in outcome units the second dataset needs its own program (psborrow2 writes the prior numbers into the code)
-  d <- com_ds(sd = 7.654321)
+  d <- as_records(com_ds(sd = 7.654321))
   commensurate_psborrow2_fit(d, com_pr(d, quick, cont_estimand(c_sd = signif(100 * 7.654321, 6))), com_ex(5), standardize = FALSE)
   expect_equal(length(files(FALSE)), 2L)
 })
