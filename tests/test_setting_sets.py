@@ -224,3 +224,19 @@ def test_studio_fixes_2026_12_21():
     assert "tau" not in {a["param"] for a in S.axis_options("PSKM", {"tau": 12, "total_borrow": 64}, R, "survival", _guided("PSKM"))}
     assert "200 resamples" in S.plan_guide("TAN_TWO_STEP", ds, None, {"n_boot": 200})["note"]
     assert "200 full refits" in S.plan_guide("CWPP", ds, None, {"n_boot": 200})["note"]
+
+
+def test_summary_data_offers_only_what_the_direct_calculation_reads():
+    """demo 2 has summary data only: NPP and COMMENSURATE are computed directly, without covariates, and a treatment
+    prior not centred at 0 is refused on the page, not first when the plan runs."""
+    d, p = _ds("demo2_external_worse"), _ds("demo3_external_better")
+
+    def names(mid, data):
+        return {o["param"] for o in S.axis_options(mid, {}, R, "binary", _guided(mid), data)}
+    assert names("NPP", d) == {"a0_prior"}
+    assert not names("COMMENSURATE", d) & {"adjust", "covariate_prior_scale"} and "tau_prior" in names("COMMENSURATE", d)
+    assert "adjust" in names("NPP", p) and {"adjust", "covariate_prior_scale"} <= names("COMMENSURATE", p)
+    moved = {"trt_prior": {"mean": 1, "sd": 10}}
+    assert "mean must be 0" in S.check_settings("COMMENSURATE", moved, R, "binary", d)
+    assert S.check_settings("COMMENSURATE", moved, R, "binary", p) is None
+    assert S.check_settings("NPP", {"a0_prior": {"dist": "beta", "a": 2, "b": 1}}, R, "binary", d) is None

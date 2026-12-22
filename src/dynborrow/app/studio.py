@@ -1303,7 +1303,7 @@ def server(input, output, session):
             _setting_error(mid, param, msg)
             return msg
         _drop(drafts, mid, param)
-        err = S.check_settings(mid, {**next_params(mid), param: new}, REGISTER, ep)
+        err = S.check_settings(mid, {**next_params(mid), param: new}, REGISTER, ep, ds())
         if err:
             _setting_error(mid, param, err)
             return err

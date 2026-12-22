@@ -1184,14 +1184,20 @@ def setting_in_force(method_id: str, param: str, params: dict, register: MethodR
     return str(effective.get(hit.group(1))) == hit.group(2)
 
 
-def check_settings(method_id: str, params: dict, register: MethodRegister, endpoint: str) -> str | None:
-    """None when the register accepts a method's whole set of settings, else its first problem in one sentence."""
+def check_settings(method_id: str, params: dict, register: MethodRegister, endpoint: str, dataset: dict | None = None) -> str | None:
+    """None when the register accepts a method's whole set of settings, else its first problem in one sentence. With the
+    dataset, also the settings that the calculation the data allow does not read (data_route.engine_data_issues)."""
     try:
         register.validate_params(method_id, {k: v for k, v in params.items() if v is not None}, endpoint)
     except Exception as e:
         msg = str(e).split("\n")[0]
         msg = re.sub(r"^\w+ params: ", "", msg).split("; ")[0]
         return msg[:200]
+    if dataset is not None:
+        from ..data_route import engine_data_issues
+        issues = engine_data_issues(method_id, {k: v for k, v in params.items() if v is not None}, dataset)
+        if issues:
+            return issues[0]
     return None
 
 
@@ -1221,9 +1227,16 @@ def axis_key(param: str, path: list) -> str:
 def axis_options(method_id: str, params: dict, register: MethodRegister, endpoint: str, guided: list[str],
                  dataset: dict | None = None) -> list[dict]:
     """The settings a method's 'try several' card can vary: every editable field of the guided settings in force with
-    these params ({"key", "label", "param", "path", "field"})."""
+    these params ({"key", "label", "param", "path", "field"}). With the dataset, a method whose engine follows the data
+    (data_route.py) offers only what that engine reads."""
+    offered = None
+    if dataset is not None:
+        from ..data_route import offered_settings, routed_engine
+        offered = offered_settings(method_id, endpoint, params.get("engine") or routed_engine(method_id, dataset, params))
     out = []
     for param in guided:
+        if offered is not None and param not in offered:
+            continue
         if (method_id, param) == ("PSKM", "tau"):      # one comparison has one time point t*: tau is not varied
             continue
         if not setting_in_force(method_id, param, params, register, endpoint, dataset):
@@ -1333,7 +1346,7 @@ def setting_sets(method_id: str, params: dict, axes: list[dict], register: Metho
                 problems.append(" × ".join(f"{uu['label']} {show_axis_value(vv)}" for uu, vv in combo) + f": {bad}")
                 break
         else:
-            bad = check_settings(method_id, full, register, endpoint)
+            bad = check_settings(method_id, full, register, endpoint, dataset)
             if bad:
                 problems.append(" × ".join(f"{uu['label']} {show_axis_value(vv)}" for uu, vv in combo) + f": {bad}")
                 continue
