@@ -66,7 +66,7 @@ Current 和 historical（就是 external control）各是哪种数据，决定�
 
 表里的"—"：current 没有 covariates，historical 多了 Table 1 也用不上，按 ⑥、⑨ 看。
 
-Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例。⑩ 比 ③ 多了 Table 1，所以有方法可以用上 covariates（4.23–4.25）。
+Table 1 是论文里 covariates 的 summary，比如年龄的平均值和 SD、男女比例。⑩ 比 ③ 多了 Table 1，所以有方法可以用上 covariates（4.23–4.25）。
 
 **每一格有哪些方法**，三种 endpoint 各一张表。Reference methods 不算在内。
 
@@ -98,11 +98,16 @@ Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例�
 |---|---|---|---|---|
 | **Current：IPD + covariates** | ① 甲 7 个<br>乙 1 个：PS-stratified KM<br>丙 4 个：NPP（带 covariates）、PS commensurate、srEC、Case-weighted power prior | ② 甲 7 个 | ③ 甲 5 个 | ⑩ 甲 5 个<br>丙 1 个：BASIS |
 | **Current：IPD，没有 covariates** | ④ 甲 7 个 | ⑤ 甲 7 个 | ⑥ 甲 5 个 | — |
-| **Current：只有 summary statistics** | ⑦ 不能用 | ⑧ 不能用 | ⑨ 不能用 | — |
+| **Current：只有 summary statistics** | ⑦ 这一版不做 | ⑧ 这一版不做 | ⑨ 这一版不做 | — |
 
 - **甲的 7 个**：EXNEX、NPP、Commensurate（这两个不带 covariates）、SAM、Discount prior、Tan two-step、Elastic prior。
-- **5 个的格**：historical 只有每段的 events 和 exposure，少了 Tan two-step 和 Elastic prior。这两个要知道每个病人什么时候出 event，所以两边都要 IPD。
-- **⑦⑧⑨ 不能用**：survival 的 current 必须有 IPD。
+- **5 个的格**：historical 只有每段的 events 和 exposure，少了 Tan two-step 和 Elastic prior。这两个要知道每个病人随访了多久、有没有 event，所以两边都要 IPD。
+- **⑦⑧⑨ 这一版不做**：current 是用户自己的 trial，应该有 IPD，程序也只收 IPD。从统计上说，上面 5 个方法只要 current 每个 arm 每段的 events 和 exposure 也能算。
+
+**看这三张表要注意两点：**
+
+- **情况 ① 也能用情况 ⑩ 的方法**：historical 有 IPD 和 covariates 时，可以自己算出 summary statistics 和 Table 1，再用 BASIS、Entropy balancing 或 CARB。表里只在 ⑩ 列，① 不重复数。
+- **Entropy balancing 在情况 ⑩ 还多要一样东西**：决定借不借时，要知道 historical 的 covariates 和 outcome 平均值之间的 covariance matrix，一般的 Table 1 里没有（4.25）。
 
 **每种数据具体是什么：**
 
@@ -116,9 +121,9 @@ Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例�
 
 - **要调整 covariate shift（乙、丙），两边都要有 covariates 的信息**：情况 ① 两边都有 IPD 和 covariates；情况 ⑩ 的 historical 有 outcome 的 summary statistics 和 Table 1，要用 BASIS 或 Entropy balancing（4.23、4.25）。
 - **Binary、continuous 不看 covariates 的方法，①–⑨ 都能用**：binary 可以直接用 n 和 events 算，continuous 直接用 n、mean、SD 算。
-  - No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 有两种算法：两边都有 IPD 时用每个病人一行的数据做 regression；只有 summary statistics 时直接用公式或 summary 的 likelihood 算，写在第 4 节"只有 summary statistics 时"那一行。两种算法的 prior 和对 SD 的处理不完全一样，所以结果会差一点。
-  - 两边都只有 summary statistics（情况 ⑨）也能算。比如 continuous：current control 40 人，mean 5.0，SD 2；historical 100 人，mean 5.4，SD 2。Mean 的 standard error 是 $`\text{SD}/\sqrt n`$ ，分别是 0.32 和 0.20，知道 mean 和 standard error 就能决定怎么合并。
-- **Survival 的 current 必须有 IPD**，所以只用到情况 ①–⑥ 和 ⑩。Historical 只有 summary statistics 时（情况 ③、⑥），能不能用看方法：piecewise exponential 的方法可以，直接用每段的 events 和 exposure 算，但 Studio 的上传页还不能收这种数据（第 6 节）；Tan two-step 和 Elastic prior 不行，因为要每个人的随访时间。
+  - No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 有两种算法：两边都有 IPD 时用每个病人一行的数据做 regression；只有 summary statistics 时直接用公式或 summary 的 likelihood 算，写在第 4 节"只有 summary statistics 时"那一行。Likelihood 用到的数据一样，但两种算法的 prior 和对 SD 的处理不完全一样，所以结果不会完全相同，人数少时差得更明显。
+  - 两边都只有 summary statistics（情况 ⑨）也能算。比如 continuous：current control 40 人，mean 5.0，SD 2；historical 100 人，mean 5.4，SD 2。Mean 的 standard error 是 $`\text{SD}/\sqrt n`$ ，分别是 0.32 和 0.20，有 n、mean、SD 就够算。
+- **Survival 的 current 这一版只收 IPD**，所以只用到情况 ①–⑥ 和 ⑩。Historical 只有 summary statistics 时（情况 ③、⑥），能不能用看方法：不带 covariates 的 EXNEX、NPP、Commensurate、SAM、Discount prior 和 reference methods 可以，直接用每段的 events 和 exposure 算，但 Studio 的上传页还不能收这种数据（第 6 节）；Tan two-step 和 Elastic prior 不行，因为要每个人的随访时间。
 - **情况 ⑦–⑨ 不常见**：current 是用户自己的 trial，一般有 IPD。
 - **为什么 No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 不看 covariates 时不用 IPD**：把每个病人的 likelihood 乘起来，剩下的只有 summary statistics。以取 $`a_0`$ 次方的 historical 为例：
   - Binary（ $`n`$ 个人， $`y`$ 个 events）： $`\prod_i\big[p^{y_i}(1-p)^{1-y_i}\big]^{a_0}=p^{a_0y}(1-p)^{a_0(n-y)}`$ ，只用到 $`n`$ 和 $`y`$ 。
@@ -165,7 +170,7 @@ Reference methods（No borrowing、Full pooling、Fixed power prior，带不带 
 最后三列写的是：你手上的数据是第 2 节的哪种情况时，可以用这个方法。
 
 - **①–⑨**：①到⑨ 随便哪种情况都能用。比如 binary 的 SAM 只要两边的 n 和 events，①到⑨ 都有这两个数（有 IPD 时加起来就是）。
-- **①–⑥**：survival 的 current 必须有 IPD，所以 ⑦⑧⑨ 不能用。
+- **①–⑥**：survival 的 current 这一版只收 IPD，所以没有 ⑦⑧⑨。
 - **①、②、④、⑤**：两边都要有 IPD，有没有 covariates 都行。
 - **①**：两边都要有 IPD 和 covariates。
 - **⑩**：historical 要有 Table 1。
@@ -342,7 +347,7 @@ Survival 上的 robust MAP。时间切成几段，每段 current control 的 log
 | 结果怎么算 | 带 treatment 的那一次 fit 出全部结果：log HR 就是 $`\gamma`$ ；每个 draw 上由 $`\lambda_{Ck}`$ 、 $`\lambda_{Tk}`$ 算 $`t^*`$ 时的 survival 和 RMST。 $`t^*`$ 默认取两个 current arm 里较短的最长随访，不超过最后一个切点。Prior ESS：每段把 $`\pi_k\,\text{MAP}_k+(1-\pi_k)\,\text{NEX}_k`$ 用 ELIR 算成 events，各段加起来（effective number of events）。借了多少 events：只用 current control 的 EXNEX fit 的 posterior ENE，减去不借参照的 posterior ENE |
 | 一个 historical study | 不做 MAP，EX 部分直接用那个 study： $`\theta_{Ck}\sim N(\log(r_{hk}/E_{hk}),\ 1/r_{hk})`$ ；某段没有 event 时按 0.5 个 event 算，没有 exposure 的段不借； $`\eta`$ 、 $`\rho`$ 、 $`\tau`$ 这些 prior 用不上；不借的参照换成同一个 model、每段 $`\pi_k=0`$ |
 | Current 要什么 | IPD（程序算成每个 arm 每段的 events 和 exposure） |
-| External 要什么 | 每个 study 每段的 events 和 exposure（或 IPD）；至少两段；historical 一个 event 都没有时， $`\eta`$ 的中心要填一个数 |
+| External 要什么 | 每个 study 每段的 events 和 exposure（或 IPD）；至少两段；两个以上 study 合起来一个 event 都没有时， $`\eta`$ 的中心要填一个数；只有一个 study、某段没有 exposure 时，那一段的 $`m_k`$ 要填一个数 |
 | Covariates | 不用 |
 | 报什么 | Log HR、RMST difference、每个 arm 在 $`t^*`$ 时的 survival；prior ESS（整个 prior，加了 NEX 以后的 events）、posterior ENE 和借了多少 events；每段 current 可交换的 posterior 概率 |
 
@@ -560,7 +565,7 @@ Mixture prior： $`(1-\psi)\times`$ historical 部分 $`+\ \psi\times`$ weak 部
 | Prior（默认） | Control 每层从 Beta(1,1) 起，再乘 external 的 power likelihood；treatment 每层 Beta(1,1) | Control 每层 $`\theta_s`$ 不另加 prior，只有 external 的 power likelihood；current 的 SD $`\tau_s\sim`$ half-Cauchy(0, 2.5)（在 outcome 原单位上）；treatment 每层 $`\theta\sim N(0,1000^2)`$ ，SD 也是 half-Cauchy(0, 2.5) |
 | 符号 | $`y_{Cs}`$ 、 $`y_{Hs}`$ ：第 $`s`$ 层 current control、external control 的 events； $`n_{Cs}`$ 、 $`n_{Hs}`$ ：人数； $`a_s`$ ：第 $`s`$ 层的 power | $`\bar y_{Hs}`$ 、 $`s_{Hs}`$ 、 $`n_{Hs}`$ ：第 $`s`$ 层 external control 的 mean、SD、人数； $`\tau_s`$ ：第 $`s`$ 层 current 的 SD； $`a_s`$ ：第 $`s`$ 层的 power |
 | 结果怎么算 | 每个 posterior draw 上：control 按每层 current control 人数加权，treatment 按每层 current treatment 人数加权，差值按每层 current 全部人数加权（psrwe 的做法），所以报的差不一定正好等于两组相减 | 每个 posterior draw 上：control mean 按每层 current control 人数加权，treatment 按 current treatment 人数加权，mean difference 按每层 current 全部人数加权 |
-| Current 要什么 | IPD 加 covariates；**任何一层 external 不到 10 人就停下**（和 PSCL 不同），建议少切几层；每层至少一个 current control（binary 要用 kernel density 算重叠时要两个） | 同左；每层至少两个 current control |
+| Current 要什么 | IPD 加 covariates；**任何一层 external 不到 10 人就停下**（和 PSCL 不同），建议少切几层；每层至少一个 current control（binary 要用 kernel density 算重叠时要两个）和一个 current treatment；每层两边的 PS 要有重叠 | 同左；每层两个 arm 各至少两个病人，outcome 不能全一样 |
 | External 要什么 | IPD 加 covariates；几个 study 合成一组 | 同左 |
 | Covariates | [PS] | 同左 |
 | 报什么 | Risk difference 的 posterior；另报 $`A`$ （要求的和实际借的）和每层的 $`a_s`$ | Mean difference 的 posterior；另报 $`A`$ 和每层的 $`a_s`$ |
@@ -829,7 +834,7 @@ Morikawa, Komukai & Hattori (2026) 的方法。论文里两个版本的缩写是
 | PIP（binary、continuous） | 在 PR 3，合并前要改：continuous 的 weak 部分、几个 study 用 MAP、 $`\psi`$ 网格 0.01 |
 | Binary、continuous 一边是 IPD、一边是 summary statistics（情况 ③、⑥、⑦、⑧） | 上传的一张表只能全是每个病人一行，或者全是每组一行，不能混。现在要用户先把有 IPD 的那边算成 n、events 或 n、mean、SD，两边都按 summary statistics 上传 |
 | Survival 的情况 ③、⑥（historical 只有每段的 events 和 exposure） | 方法能跑；Studio 的上传页现在 survival 只收每个病人一行，还要加上传入口 |
-| 只有 summary statistics 时，No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 直接算 | 程序现在的做法：hdbayes 和 psborrow2 只收每个病人一行的数据，所以程序先按 summary statistics 排出这些行再跑，比如 45/100 排成 45 行 1、55 行 0。这些行不是真实的病人，只是为了让 package 能读。不看 covariates 时，第 2 节的公式说明这样得到的 likelihood 和直接用 summary statistics 完全一样，所以这一步不会改变结果。要改成：不排这些行，直接用 summary statistics 算 |
+| 只有 summary statistics 时，No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 直接算 | 程序现在的做法：hdbayes 和 psborrow2 只收每个病人一行的数据，所以程序先按 summary statistics 排出这些行再跑，比如 45/100 排成 45 行 1、55 行 0。这些行不是真实的病人，只是为了让 package 能读。不看 covariates 时，第 2 节的公式说明这样得到的 likelihood 和直接用 summary statistics 完全一样，所以这一步不会改变结果。要改成：不排这些行，直接用 summary statistics 算。Survival 的 NPP 直接算时还要补上 log HR，现在只有 RMST 和 survival |
 | No borrowing 在情况 ②、③ 调整 covariates | 只用 current 的 covariates 就够，但现在的程序要求 external 也有；要改代码 |
 | 情况 ⑩ 用 Table 1 的方法（BASIS、Entropy balancing、CARB） | 做不做还没定；要做的话，要加代码和填 Table 1 的上传入口 |
 
