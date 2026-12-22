@@ -95,7 +95,7 @@ Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例�
 - **要调整 covariate shift（乙、丙），两边都要有 covariates 的信息**：情况 ① 两边都有 IPD 和 covariates；情况 ⑩ 的 historical 有 outcome 的 summary statistics 和 Table 1，要用 BASIS 或 Entropy balancing（4.23、4.25）。
 - **Binary、continuous 不看 covariates 的方法，①–⑨ 都能用**：binary 可以直接用 n 和 events 算，continuous 直接用 n、mean、SD 算。
   - No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 有两种算法：两边都有 IPD 时用每个病人一行的数据做 regression；只有 summary statistics 时直接用公式或 summary 的 likelihood 算，写在第 4 节"只有 summary statistics 时"那一行。两种算法的 prior 和对 SD 的处理不完全一样，所以结果会差一点。
-  - Continuous 只有 n、mean、SD 时，只能用 normal model；想换别的分布就要 IPD。
+  - 两边都只有 summary statistics（情况 ⑨）也能算。比如 continuous：current control 40 人，mean 5.0，SD 2；historical 100 人，mean 5.4，SD 2。Mean 的 standard error 是 $`\text{SD}/\sqrt n`$ ，分别是 0.32 和 0.20，知道 mean 和 standard error 就能决定怎么合并。
 - **Survival 的 current 必须有 IPD**，所以只用到情况 ①–⑥ 和 ⑩。Historical 只有 summary statistics 时（情况 ③、⑥），能不能用看方法：piecewise exponential 的方法可以，直接用每段的 events 和 exposure 算，但 Studio 的上传页还不能收这种数据（第 6 节）；Tan two-step 和 Elastic prior 不行，因为要每个人的随访时间。
 - **情况 ⑦–⑨ 不常见**：current 是用户自己的 trial，一般有 IPD。
 - **不从 summary statistics 还原 IPD。** 比如只知道 10 个人里 3 个有 event，不能造出 3 行 1、7 行 0 再去跑。必须要 IPD 的方法，只有 summary statistics 时就不能用。
